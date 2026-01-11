@@ -21,7 +21,7 @@ MonoBehaviour:
   - animationTarget: 9
     blendMode: 1
     animatedProperties: 8
-    interpolation: 0
+    interpolation: 4
     keyframes:
     - normalizedTime: 0
       position: {x: 0, y: 0, z: 0}
@@ -32,7 +32,7 @@ MonoBehaviour:
       interpolationOverride: 0
     - normalizedTime: 0.5
       position: {x: 0, y: 0, z: 0}
-      rotation: 2.38
+      rotation: 4.11
       scale: {x: 1, y: 1}
       imageIndex: -1
       overrideInterpolation: 0
@@ -156,6 +156,120 @@ MonoBehaviour:
     - normalizedTime: 0.39748424
       position: {x: 0, y: 0, z: 0}
       rotation: -3.47
+      scale: {x: 1, y: 1}
+      imageIndex: -1
+      overrideInterpolation: 0
+      interpolationOverride: 0
+    - normalizedTime: 1
+      position: {x: 0, y: 0, z: 0}
+      rotation: 0
+      scale: {x: 1, y: 1}
+      imageIndex: -1
+      overrideInterpolation: 0
+      interpolationOverride: 0
+  - animationTarget: 10
+    blendMode: 0
+    animatedProperties: 127
+    interpolation: 0
+    keyframes:
+    - normalizedTime: 0
+      position: {x: 0, y: 0, z: 0}
+      rotation: 0
+      scale: {x: 1, y: 1}
+      imageIndex: -1
+      overrideInterpolation: 0
+      interpolationOverride: 0
+    - normalizedTime: 1
+      position: {x: 0, y: 0, z: 0}
+      rotation: 0
+      scale: {x: 1, y: 1}
+      imageIndex: -1
+      overrideInterpolation: 0
+      interpolationOverride: 0
+  - animationTarget: 11
+    blendMode: 0
+    animatedProperties: 127
+    interpolation: 0
+    keyframes:
+    - normalizedTime: 0
+      position: {x: 0, y: 0, z: 0}
+      rotation: 0
+      scale: {x: 1, y: 1}
+      imageIndex: -1
+      overrideInterpolation: 0
+      interpolationOverride: 0
+    - normalizedTime: 1
+      position: {x: 0, y: 0, z: 0}
+      rotation: 0
+      scale: {x: 1, y: 1}
+      imageIndex: -1
+      overrideInterpolation: 0
+      interpolationOverride: 0
+  - animationTarget: 12
+    blendMode: 0
+    animatedProperties: 11
+    interpolation: 0
+    keyframes:
+    - normalizedTime: 0
+      position: {x: 0, y: 0, z: 0}
+      rotation: 0
+      scale: {x: 1, y: 1}
+      imageIndex: -1
+      overrideInterpolation: 0
+      interpolationOverride: 0
+    - normalizedTime: 1
+      position: {x: 0, y: 0, z: 0}
+      rotation: 0
+      scale: {x: 1, y: 1}
+      imageIndex: -1
+      overrideInterpolation: 0
+      interpolationOverride: 0
+  - animationTarget: 13
+    blendMode: 0
+    animatedProperties: 11
+    interpolation: 0
+    keyframes:
+    - normalizedTime: 0
+      position: {x: 0, y: 0, z: 0}
+      rotation: 0
+      scale: {x: 1, y: 1}
+      imageIndex: -1
+      overrideInterpolation: 0
+      interpolationOverride: 0
+    - normalizedTime: 1
+      position: {x: 0, y: 0, z: 0}
+      rotation: 0
+      scale: {x: 1, y: 1}
+      imageIndex: -1
+      overrideInterpolation: 0
+      interpolationOverride: 0
+  - animationTarget: 14
+    blendMode: 0
+    animatedProperties: 11
+    interpolation: 0
+    keyframes:
+    - normalizedTime: 0
+      position: {x: 0, y: 0, z: 0}
+      rotation: 0
+      scale: {x: 1, y: 1}
+      imageIndex: -1
+      overrideInterpolation: 0
+      interpolationOverride: 0
+    - normalizedTime: 1
+      position: {x: 0, y: 0, z: 0}
+      rotation: 0
+      scale: {x: 1, y: 1}
+      imageIndex: -1
+      overrideInterpolation: 0
+      interpolationOverride: 0
+  - animationTarget: 15
+    blendMode: 0
+    animatedProperties: 11
+    interpolation: 0
+    keyframes:
+    - normalizedTime: 0
+      position: {x: 0, y: 0, z: 0}
+      rotation: 0
       scale: {x: 1, y: 1}
       imageIndex: -1
       overrideInterpolation: 0
