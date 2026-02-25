@@ -32,6 +32,16 @@ public class AnimationTargetAuthoring : MonoBehaviour
             
             AddComponent(entity, new AnimationTargetPose());
             AddComponent(entity, new PostTransformMatrix { Value = float4x4.identity });
+            
+            AddComponent(entity, new ImageIndex
+            {
+                index = authoring.baseImageIndex,
+                onUpdate = true
+            });
+            AddComponent(entity, new ImageIndexOverride
+            {
+                Value = 0
+            });
         }
     }
 }
