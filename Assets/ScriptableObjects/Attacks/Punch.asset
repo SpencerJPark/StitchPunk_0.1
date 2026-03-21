@@ -15,6 +15,6 @@ MonoBehaviour:
   attackType: 2
   attackDelivery: 1
   damageBehaviour: 1
-  damageAmount: 15
-  range: 2
+  damageAmount: 5
+  range: 1.5
   cooldown: 0.25
