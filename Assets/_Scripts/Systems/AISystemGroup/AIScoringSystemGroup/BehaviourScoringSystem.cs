@@ -71,7 +71,7 @@ public partial struct MotivationScoringJob : IJobEntity
 
     public void Execute(
         ref DynamicBuffer<ActionOption> options,
-        in  DynamicBuffer<Behaviour>   motivations,
+        in  DynamicBuffer<Motivation>   motivations,
         in  Awareness                   awareness,
         in  LocalTransform              transform,
         EnabledRefRO<NeedsAction>       needsAction)
@@ -84,9 +84,9 @@ public partial struct MotivationScoringJob : IJobEntity
 
         for (int m = 0; m < motivations.Length; m++)
         {
-            Behaviour behaviour = motivations[m];
+            Motivation motivation = motivations[m];
 
-            switch (behaviour.scoringMode)
+            switch (motivation.scoringMode)
             {
                 case ScoringMode.Interaction:
                     nearby.Clear();
@@ -97,7 +97,7 @@ public partial struct MotivationScoringJob : IJobEntity
                         pos,
                         awareness.range,
                         cellSize,
-                        behaviour.behaviourType,
+                        motivation.motivationType,
                         ref nearby);
 
                     for (int i = 0; i < nearby.Length; i++)
@@ -113,7 +113,7 @@ public partial struct MotivationScoringJob : IJobEntity
                         {
                             for (int entryIndex = 0; entryIndex < satisfaction.Length; entryIndex++)
                             {
-                                if (satisfaction[entryIndex].behaviourType != behaviour.behaviourType)
+                                if (satisfaction[entryIndex].motivationType != motivation.motivationType)
                                     continue;
                                 interactionMultiplier = satisfaction[entryIndex].multiplier;
                                 break;
@@ -121,27 +121,27 @@ public partial struct MotivationScoringJob : IJobEntity
                         }
 
                         float baseScore = AIUtils.ScoreInteraction(
-                            candidate, pos, behaviour.value,
-                            awareness.range, behaviour.behaviourType,
+                            candidate, pos, motivation.value,
+                            awareness.range, motivation.motivationType,
                             ref scoringLibrary, ref transformLookup);
 
-                        float finalScore = baseScore * behaviour.contextMultiplier * interactionMultiplier;
-                        AIUtils.AddActionOption(ref options, ref candidate, finalScore, behaviour.behaviourType);
+                        float finalScore = baseScore * motivation.contextMultiplier * interactionMultiplier;
+                        AIUtils.AddActionOption(ref options, ref candidate, finalScore, motivation.motivationType);
                     }
                     break;
 
                 case ScoringMode.Action:
                     float score = AIUtils.EvaluateScoringCurve(
-                        ref scoringLibrary, behaviour.behaviourType, behaviour.value)
-                        * behaviour.contextMultiplier;
+                        ref scoringLibrary, motivation.motivationType, motivation.value)
+                        * motivation.contextMultiplier;
 
                     if (score > 0f)
                     {
                         options.Add(new ActionOption
                         {
-                            score         = score,
-                            category      = behaviour.actionCategory,
-                            behaviourType = behaviour.behaviourType,
+                            utilityScore         = score,
+                            category      = motivation.actionCategory,
+                            motivationType = motivation.motivationType,
                             targetEntity  = Entity.Null,
                         });
                     }
