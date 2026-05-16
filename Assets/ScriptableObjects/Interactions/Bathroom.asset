@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bd6950638a9447e9909905a0b4058d91, type: 3}
   m_Name: Bathroom
   m_EditorClassIdentifier: StitchPunk.Data::InteractionSO
-  interactionActionType: 16
+  interactionActionType: 3
   priority: 1
   maxOccupants: 1
   motivationSatisfaction:
