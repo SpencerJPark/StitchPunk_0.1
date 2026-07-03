@@ -417,6 +417,14 @@ public partial struct BehaviorExecutionJob : IJobEntity
                 break;
 
             default:
+                // No interpreter arm — bake validation (BehaviorCommandCatalog) should have
+                // warned already; this is the runtime backstop for data that slipped past it.
+                if (loggingEnabled)
+                {
+                    LogUtil.Log(ref ecb, entityIndex,
+                        $"[BehaviorExecution] Unimplemented command {cmd.type.Name()} in {stateMachine.activeBehavior.Name()} — skipping",
+                        LogLevel.Warning, timestamp, category: LogCategory.StateMachine);
+                }
                 break;
         }
 
