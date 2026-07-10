@@ -71,7 +71,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Texture2D_Array:
-        m_Texture: {fileID: 18700000, guid: 804ddce1a4451d9418a3a297753cbb7a, type: 3}
+        m_Texture: {fileID: 18700000, guid: d7d25faa35891e949acedcb2fd3b7987, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _TextureArray_35172cf51cc441b1bfb7a71938a5f1f8_MainTex_2972538029_Texture2D:
