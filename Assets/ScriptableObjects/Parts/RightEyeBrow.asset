@@ -14,41 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.Data::PartDefinitionSO
   id: 13
   group: Hair
-  ranges:
-  - tag: Alt
-    min: 0
-    max: 2
-    step: 2
-    randomizable: 1
-  - tag: Dark
-    min: 4
-    max: 12
-    step: 2
-    randomizable: 1
-  - tag: Brown
-    min: 14
-    max: 22
-    step: 2
-    randomizable: 1
-  - tag: LightBrown
-    min: 24
-    max: 32
-    step: 2
-    randomizable: 1
-  - tag: Blonde
-    min: 34
-    max: 42
-    step: 2
-    randomizable: 1
-  - tag: Grey
-    min: 44
-    max: 52
-    step: 2
-    randomizable: 1
-  - tag: Red
-    min: 54
-    max: 62
-    step: 2
-    randomizable: 1
-  defaultSettleSpeed: 0
-  zones: []
+  textureArray: {fileID: 18700000, guid: d7d25faa35891e949acedcb2fd3b7987, type: 3}
+  designs: []
