@@ -4,6 +4,7 @@
     "references": [
         "StitchPunk.AnimationToolkit.Runtime",
         "StitchPunk.AnimationToolkit.Authoring",
+        "StitchPunk.AnimationToolkitMigration.Runtime",
         "StitchPunk.Data",
         "Unity.Entities",
         "Unity.Scenes",
