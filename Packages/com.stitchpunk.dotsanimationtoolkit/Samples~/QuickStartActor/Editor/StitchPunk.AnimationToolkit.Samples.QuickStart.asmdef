@@ -5,6 +5,7 @@
         "StitchPunk.AnimationToolkit.Runtime",
         "StitchPunk.AnimationToolkit.Authoring",
         "Unity.Entities",
+        "Unity.Collections",
         "Unity.Mathematics"
     ],
     "includePlatforms": [
