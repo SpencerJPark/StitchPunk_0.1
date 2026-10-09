@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: MaleHair_Cutout
   m_EditorClassIdentifier: DotsAnimationToolkit.Editor::DotsAnimationToolkit.Editor.CutoutAsset
   flipbook: {fileID: 18700000, guid: f62a60eae866fb94ea9d6550aadee444, type: 3}
-  pixelsPerUnit: 525.741
+  pixelsPerUnit: 538.61
   outlinePixels:
   - {x: 41.097675, y: 57.37857}
   - {x: 128.69412, y: 45.95294}
@@ -23,11 +23,11 @@ MonoBehaviour:
   - {x: 127.775, y: 244.075}
   - {x: 61.749996, y: 219.75}
   - {x: 33.045456, y: 191.04546}
-  originPixels: {x: 126, y: 40}
-  artPositionWorld: {x: 0.008927543, y: 1.4228643}
+  originPixels: {x: 125, y: 195}
+  artPositionWorld: {x: 0.007528942, y: 1.7211437}
   innerEdges: []
   facing: 0
-  normalMode: 1
+  normalMode: 0
   roundness: 0.5
   fitVertexBudget: 8
   fitPaddingPixels: 2

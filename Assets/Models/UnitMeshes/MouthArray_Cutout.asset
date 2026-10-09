@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 571debd1ffe39b34aafc4f2fc0d473bf, type: 3}
+  m_Name: MouthArray_Cutout
+  m_EditorClassIdentifier: DotsAnimationToolkit.Editor::DotsAnimationToolkit.Editor.CutoutAsset
+  flipbook: {fileID: 18700000, guid: d540bacedc6f866479336283fb59b8c7, type: 3}
+  pixelsPerUnit: 546.4687
+  outlinePixels:
+  - {x: 0.000000028082724, y: 22.6}
+  - {x: 4.555556, y: 16.222221}
+  - {x: 22.545454, y: 1}
+  - {x: 37.416664, y: 1}
+  - {x: 58.942924, y: 14.595531}
+  - {x: 64, y: 35.66667}
+  - {x: 64, y: 57.166668}
+  - {x: -0.000000834465, y: 55.033333}
+  originPixels: {x: 32, y: 36}
+  artPositionWorld: {x: -0.0281457, y: 1.486751}
+  innerEdges: []
+  facing: 0
+  normalMode: 0
+  roundness: 0.5
+  fitVertexBudget: 8
+  fitPaddingPixels: 2
+  referenceImage: {fileID: 2800000, guid: d568409bb2bed7949a1accb86084a7f6, type: 3}
+  referenceRectWorld:
+    serializedVersion: 2
+    x: -1
+    y: 0
+    width: 2
+    height: 2
+  referenceOpacity: 0.6
+  outputMesh: {fileID: 4300000, guid: 0315628c27854bd41baa96e179fec848, type: 2}
+  outputPath: Assets/Models/UnitMeshes/MouthArray.asset
