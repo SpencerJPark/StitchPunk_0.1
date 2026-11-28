@@ -496,3 +496,25 @@ Guards measured on a capture by a small script, not by eye:
   - pass: tall cliffs now on screen, plan shapes freeform and varied (A1, A2, A3 data);
   - fail A4/A5: the lip is a flat cream stripe, the face is barely darker than a Stone top, and the foot apron is heavy on a 0.7 m ledge.
   Next: `Spencer/NaturalCliffs_Resume_Wave5.md`. ⏸ posted, continued.
+- 2026-11-28 Wave 5 look round 2. **The lip/foot ribbons were never on the ground.** `TerraceDressingBuilder` emitted every row at
+  one flat height per column (the chain point / foot height), but a terraced top is base terrain + a constant level offset
+  (measured: ground - base = 0.70 exactly on a Low plateau, ribbon - base 0.29..1.04). Only 13-76 % of lip vertices per tile
+  sat on the ground; the rest floated (the "cream stripe") or were buried (whole lips missing). Fixes:
+  - W5-L1 worker: each ribbon vertex = anchor + base(vertex) - base(anchor) (`BuildLipAndFootMesh` 4-arg overload, sampler
+    from `TerraceTileAssembly`); orchestrator one-liner: the foot's base is read at the foot offset, where its height is measured.
+    Lip on the ground 96-99 % on every tile; foot 94-99 % on 6 tiles, 50-80 % on -1_0 / -1_1 / 0_-1 (buried, likely sunken pits: invisible, not ugly).
+  - The top fillet is part of the wall strip and runs OUTWARD from the outline, so the lip started 0.25 m inward left a plain
+    ground band between the rim line and the lip (grey on Stone, green on grass) plus holes behind the rim. The lip now starts
+    5 cm onto the fillet (`LipOverlapOntoFilletMetres`): band gone, the 1-px seam crack gone.
+  - W5-L2 worker: foot apron by step height (uv1.y = step / 3 m; the art midline moves toward the wall, the colour leans toward
+    the rim rock on Low ledges). Tall cliffs unchanged.
+  - The pale blue "slivers" were holes showing the camera background (129,155,157), not the `_CLIFFS` slope texture: toggling
+    `_CLIFFS` changed 0 pixels. W5-L3's ground-shader mask was reverted (unproven). The lip overlap covers them.
+  - "Ghost wall slivers above one ledge" = edit-mode tree cards (`tree1` / `TestTree`, zero depth) seen edge-on; they billboard in Play. Not terrain.
+  Measured: G1 on Stone tops 0.17-0.51 (pass, limit 0.75), so round-1 item 2 was the floating lip, not the face colour.
+  Fixtures 36 pass / 0 fail / 1 known Inconclusive; ramp hole check 10 ramps, 0 holes, worst pinhole 32 px.
+  **Open, A8:** a wall gap at the 0_-1 / 1_-1 seam (50.0, 7.9, -60.2): one tile's wall ends on the seam, the next starts at a
+  different height on a sloped ledge. Mesh/seam bug, not ribbons. Sheet `sheet_05_round2.png`. ⏸ posted, continued.
+  Capture traps: an edit-mode `Camera.Render` right after `RebuildTiles` in the same call (or while Unity is unfocused) draws
+  only the background; run `unity_focus.ps1` and capture in a separate call. Disabling an open subscene's renderer does not
+  hide it from the capture (Entities draw it), so A/B by colour (`Shader.SetGlobalVector("_TerraceRimRock", red)`), not by `enabled`.
