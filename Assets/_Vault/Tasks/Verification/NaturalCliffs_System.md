@@ -1,5 +1,5 @@
 ---
-status: BUILDING 2026-11-28, waves 0-4b done, wave 5 C1 + C2 + look round 1 done (A4/A5 lip, face and apron fail; sunken gaps, AlongCliff, tall ramps parked). S2 Play spike owed to the owner. Resume with `Spencer/NaturalCliffs_Resume_Wave5.md` and this log. Supersedes TerraceCliffEdges_System.md from wave 4 on.
+status: BUILT 2026-11-28, awaiting owner play-test (Tasks/Verification/verify-natural-cliffs.md). Waves 0-5 done; look round 2 passes A4/A5/A6 on the sheet. Open: A7 (no tall plateau away from a tile border; sunken worn gaps and AlongCliff parked), A8 wall gap at one seam, S2 Play spike, G2 reroll 2 s budget. Supersedes TerraceCliffEdges_System.md from wave 4 on.
 parent: Tasks/Plans/Terraces_System.md (levels, walls, ramps), Tasks/Plans/TerrainEdgeTiles_System.md (ground biome edge tiles, unchanged)
 references: Tasks/References/Edges1.png (tall cliff, full profile), Edges2.png (low ledge that fades in and out, left side; short cliff, right), Edges3.png (soft low edge, apron under the lip)
 good earlier capture: Tasks/Captures/Terraces_2026-11-21/r4_06_gameplay_camera.png (rounded freeform outline, striated wall: the starting point)
@@ -495,7 +495,7 @@ Guards measured on a capture by a small script, not by eye:
   nothing. 3x3 regenerated: holes 0, plan 0. **Look round 1** (`sheet_05_round1.png` vs Edges1):
   - pass: tall cliffs now on screen, plan shapes freeform and varied (A1, A2, A3 data);
   - fail A4/A5: the lip is a flat cream stripe, the face is barely darker than a Stone top, and the foot apron is heavy on a 0.7 m ledge.
-  Next: `Spencer/NaturalCliffs_Resume_Wave5.md`. ⏸ posted, continued.
+  Next: `Spencer/NaturalCliffs_Resume_Wave5.md` (archived). ⏸ posted, continued.
 - 2026-11-28 Wave 5 look round 2. **The lip/foot ribbons were never on the ground.** `TerraceDressingBuilder` emitted every row at
   one flat height per column (the chain point / foot height), but a terraced top is base terrain + a constant level offset
   (measured: ground - base = 0.70 exactly on a Low plateau, ribbon - base 0.29..1.04). Only 13-76 % of lip vertices per tile
@@ -518,3 +518,16 @@ Guards measured on a capture by a small script, not by eye:
   Capture traps: an edit-mode `Camera.Render` right after `RebuildTiles` in the same call (or while Unity is unfocused) draws
   only the background; run `unity_focus.ps1` and capture in a separate call. Disabling an open subscene's renderer does not
   hide it from the capture (Entities draw it), so A/B by colour (`Shader.SetGlobalVector("_TerraceRimRock", red)`), not by `enabled`.
+- 2026-11-28 Wave 5 section 3, then retired. **Sunken worn gaps still parked**, one cause fixed:
+  - `ReplaceGeneratedRamps` read the step kind at the ramp CENTRE, which is level 0 for 6 of 7 sunken gaps (kinds 0 ->
+    `TerraceLevelOffsetMetres(0, -1)` = -3, Tall), while the lower end was level -1 with kinds 8 (-0.7) in 7 of 7. W5-R2: a
+    sunken ramp reads its step kind at its lower end (kept).
+  - Re-enabled, the hole check gave 17 ramps, 3 holes, all sunken. The worst, (-128, 94), crosses no pit edge: an 8 m slab
+    flat on level-0 ground (ground 4.80-4.94 along it), with its outline showing, and the ramp mesh's lower end at 4.79 where
+    the pit floor is ~4.5. So the planner still emits sunken candidates that do not straddle the pit rim, and the ramp mesh
+    does not drop into the pit. Parked again (`SpawnSunkenWornGapRamps = false`). Next: candidate filter
+    (lower end level -1 AND upper end level 0, measured on the levels array) + the 6-arg ramp mesh's lower-end height on a sunken step.
+  - **AlongCliff left parked, recorded:** the 3x3 has 0 tall Straight ramps and 0 AlongCliff. Every tall region either touches a
+    tile border (kept, no ramp, NC-D8) or fits no Straight ramp and is demoted to Low with worn gaps, so no tall plateau away
+    from the border exists to test a landing notch on. A7 stays open.
+  Retired to `Tasks/Verification/` with `verify-natural-cliffs.md`.
