@@ -98,7 +98,7 @@ public static class TerrainGenerateTool
     }
 
     // Only objects named GeneratedTerraceRamp are replaced; hand-placed ramps keep their own names.
-    // Sunken worn gaps stay parked: the planner puts their lower end on level 0, so the ramp floats over the pit (wave 4b).
+    // Sunken gaps read their step kind at the lower end; still parked: some candidates cross no pit edge and the ramp does not drop into the pit (wave 5).
     const bool SpawnGeneratedWornGapRamps = true;
     const bool SpawnSunkenWornGapRamps = false;
 
@@ -124,8 +124,15 @@ public static class TerrainGenerateTool
             ramp.runMetres = placement.runMetres > 0f ? placement.runMetres : 9f;
             ramp.risesToTheRight = placement.risesToTheRight;
             ramp.lowerLevel = placement.lowerLevel;
-            int centreCellX = Mathf.Clamp(Mathf.FloorToInt(placement.centreWorld.x - tileMinCorner.x), 0, TerrainTileData.TerraceCellsPerSide - 1);
-            int centreCellZ = Mathf.Clamp(Mathf.FloorToInt(placement.centreWorld.y - tileMinCorner.y), 0, TerrainTileData.TerraceCellsPerSide - 1);
+            Vector2 stepKindSampleWorld = placement.centreWorld;
+            if (placement.lowerLevel < 0)
+            {
+                float yawRadians = placement.yawDegrees * Mathf.Deg2Rad;
+                Vector2 forward = new Vector2(Mathf.Sin(yawRadians), Mathf.Cos(yawRadians));
+                stepKindSampleWorld = placement.centreWorld - forward * (ramp.runMetres * 0.5f);
+            }
+            int centreCellX = Mathf.Clamp(Mathf.FloorToInt(stepKindSampleWorld.x - tileMinCorner.x), 0, TerrainTileData.TerraceCellsPerSide - 1);
+            int centreCellZ = Mathf.Clamp(Mathf.FloorToInt(stepKindSampleWorld.y - tileMinCorner.y), 0, TerrainTileData.TerraceCellsPerSide - 1);
             int centreCellIndex = centreCellZ * TerrainTileData.TerraceCellsPerSide + centreCellX;
             byte stepKindsAtCentre = tileData.baseTerraceStepKinds != null && centreCellIndex < tileData.baseTerraceStepKinds.Length
                 ? tileData.baseTerraceStepKinds[centreCellIndex]
