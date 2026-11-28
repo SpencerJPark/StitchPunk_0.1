@@ -319,7 +319,9 @@ public static class TerraceTileAssembly
             {
                 Vector2 tileMin = tile.tileData.WorldMinCorner();
                 Func<Vector2, int> edgeSetIndexAtWorldXZ = BuildEdgeSetSampler(tile, tileMin);
-                dressingMesh = TerraceDressingBuilder.BuildLipAndFootMesh(chains, edgeSetIndexAtWorldXZ, tileMin);
+                TerrainTileData dressingTileData = tile.tileData;
+                Func<Vector2, float> baseHeightAtWorldXZ = (Vector2 worldXZ) => dressingTileData.SampleBilinear(worldXZ.x, worldXZ.y) + TerrainTileData.GroundTopHeightMetres;
+                dressingMesh = TerraceDressingBuilder.BuildLipAndFootMesh(chains, edgeSetIndexAtWorldXZ, tileMin, baseHeightAtWorldXZ);
             }
         }
 

@@ -8,6 +8,7 @@ public static class TerraceDressingBuilder
 {
     const float DefaultFootOffsetMetres = 1.5f;
     const float RibbonLiftMetres = 0.015f;
+    const float LipOverlapOntoFilletMetres = 0.05f;
     const float RibbonWidthMetres = 1.55f;
     const float ArtCellMetres = 2f;
     const float ArtMidLineFromWallMetres = 0.55f;
@@ -21,6 +22,13 @@ public static class TerraceDressingBuilder
     // submesh 0 = lip ribbon over the flat top beside the bevel, submesh 1 = foot ribbon over the lower ground beyond the foot bevel.
     // uv0 = (arc / 2, v), uv1.x = chain start phase, colour = (set / 2, next set / 2, biome blend, fade); see Painted/CliffEdgeRibbon.
     public static Mesh BuildLipAndFootMesh(IReadOnlyList<TerraceOutlineChain> chains, Func<Vector2, int> edgeSetIndexAtWorldXZ, Vector2 tileMinCornerWorldXZ)
+    {
+        return BuildLipAndFootMesh(chains, edgeSetIndexAtWorldXZ, tileMinCornerWorldXZ, null);
+    }
+
+    // Terraced ground = base terrain + a constant level offset, so each vertex follows the base terrain under it.
+    public static Mesh BuildLipAndFootMesh(IReadOnlyList<TerraceOutlineChain> chains, Func<Vector2, int> edgeSetIndexAtWorldXZ, Vector2 tileMinCornerWorldXZ,
+                                           Func<Vector2, float> baseHeightAtWorldXZ)
     {
         if (chains == null || chains.Count == 0)
             return null;
@@ -56,8 +64,8 @@ public static class TerraceDressingBuilder
                     bool fadeAtStart = runStart > 0 || !IsOnTileBorder(chain.points[0], tileCentreWorldXZ, tileMinCornerWorldXZ);
                     bool fadeAtEnd = pointIndex < pointCount || !IsOnTileBorder(chain.points[pointCount - 1], tileCentreWorldXZ, tileMinCornerWorldXZ);
                     RibbonRun run = new RibbonRun(chain, outwardNormals, arcMetres, leftTurnPerMetre, runStart, pointIndex, fadeAtStart, fadeAtEnd);
-                    AddRibbon(buffers, run, false, edgeSetIndexAtWorldXZ, tileCentreWorldXZ);
-                    AddRibbon(buffers, run, true, edgeSetIndexAtWorldXZ, tileCentreWorldXZ);
+                    AddRibbon(buffers, run, false, edgeSetIndexAtWorldXZ, tileCentreWorldXZ, baseHeightAtWorldXZ);
+                    AddRibbon(buffers, run, true, edgeSetIndexAtWorldXZ, tileCentreWorldXZ, baseHeightAtWorldXZ);
                 }
                 runStart = -1;
             }
@@ -118,7 +126,7 @@ public static class TerraceDressingBuilder
     }
 
     static void AddRibbon(RibbonBuffers buffers, in RibbonRun run, bool isFoot,
-                          Func<Vector2, int> edgeSetIndexAtWorldXZ, Vector2 tileCentreWorldXZ)
+                          Func<Vector2, int> edgeSetIndexAtWorldXZ, Vector2 tileCentreWorldXZ, Func<Vector2, float> baseHeightAtWorldXZ)
     {
         int columnCount = run.endPoint - run.firstPoint;
         int rowCount = RowAcrossMetres.Length;
@@ -135,15 +143,23 @@ public static class TerraceDressingBuilder
             Vector3 point = run.chain.points[pointIndex];
             Vector2 outward = run.outwardNormals[pointIndex];
             float arc = run.arcMetres[pointIndex];
-            float topRound = HasValue(run.chain.topRoundMetres, pointIndex) ? run.chain.topRoundMetres[pointIndex] : 0f;
             float footOffset = GetFootOffset(run.chain, pointIndex);
 
             // The lip steps inward (to the left of travel), the foot outward (to the right); the offset side decides which curvature squeezes the rows.
-            float startMetres = isFoot ? footOffset : topRound;
+            // The top fillet runs outward from the outline (wall strip); the lip starts 5 cm onto it so no crack shows at the seam.
+            float startMetres = isFoot ? footOffset : -LipOverlapOntoFilletMetres;
             float squeezeCurvature = isFoot ? -run.leftTurnPerMetre[pointIndex] : run.leftTurnPerMetre[pointIndex];
             float maxOffsetMetres = squeezeCurvature > 1e-4f ? CurvatureClampFraction / squeezeCurvature : float.MaxValue;
             float sideSign = isFoot ? 1f : -1f;
             float height = isFoot ? GetFootHeight(run.chain, pointIndex) : point.y;
+            // The foot height is measured at the foot offset, not at the outline point, so the base is read there too.
+            Vector2 anchorLocalXZ = new Vector2(point.x, point.z) + (isFoot ? outward * startMetres : Vector2.zero);
+            float baseAtChainPoint = baseHeightAtWorldXZ != null ? baseHeightAtWorldXZ(anchorLocalXZ + tileCentreWorldXZ) : 0f;
+
+            // Low ledges get a narrower, lighter foot apron; 3 m and taller keep the full one.
+            float stepHeightMetres = point.y - GetFootHeight(run.chain, pointIndex);
+            float apronStrength01 = Mathf.Clamp01(stepHeightMetres / 3f);
+            float artMidLineMetres = isFoot ? ArtMidLineFromWallMetres * Mathf.Lerp(0.35f, 1f, apronStrength01) : ArtMidLineFromWallMetres;
 
             Vector2 biomeProbeLocal = new Vector2(point.x, point.z) + outward * sideSign * (startMetres + RibbonWidthMetres * 0.5f);
             int biomeSet = edgeSetIndexAtWorldXZ != null ? edgeSetIndexAtWorldXZ(biomeProbeLocal + tileCentreWorldXZ) : 0;
@@ -174,10 +190,15 @@ public static class TerraceDressingBuilder
                 float acrossMetres = RowAcrossMetres[rowIndex];
                 float clampedAcross = Mathf.Min(acrossMetres, Mathf.Max(0f, maxOffsetMetres - startMetres));
                 float reach = sideSign * (startMetres + clampedAcross);
-                buffers.positions.Add(new Vector3(point.x + outward.x * reach, height + RibbonLiftMetres, point.z + outward.y * reach));
+                float vertexX = point.x + outward.x * reach;
+                float vertexZ = point.z + outward.y * reach;
+                float vertexHeight = height;
+                if (baseHeightAtWorldXZ != null)
+                    vertexHeight += baseHeightAtWorldXZ(new Vector2(vertexX, vertexZ) + tileCentreWorldXZ) - baseAtChainPoint;
+                buffers.positions.Add(new Vector3(vertexX, vertexHeight + RibbonLiftMetres, vertexZ));
                 buffers.normals.Add(Vector3.up);
-                buffers.uvs.Add(new Vector2(arc / ArtCellMetres, 0.5f + (acrossMetres - ArtMidLineFromWallMetres) / ArtCellMetres));
-                buffers.phaseUvs.Add(new Vector2(run.chain.startArcPhase, 0f));
+                buffers.uvs.Add(new Vector2(arc / ArtCellMetres, 0.5f + (acrossMetres - artMidLineMetres) / ArtCellMetres));
+                buffers.phaseUvs.Add(new Vector2(run.chain.startArcPhase, isFoot ? apronStrength01 : 1f));
                 buffers.colours.Add(colour);
             }
         }

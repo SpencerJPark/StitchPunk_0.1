@@ -1,5 +1,6 @@
 // Painted/CliffEdgeRibbon  -  one ribbon along a terrace lip or foot that carries the hand-drawn straight-edge art (NC-D15).
 // Vertex contract: uv0.x = arc metres / 2, uv0.y = 0.225 (wall side) .. 1.0 (far side), uv1.x = chain startArcPhase,
+// uv1.y = foot apron strength (step height / 3 m, clamped; 1 = full dark apron, lip always 1),
 // colour.r = set index / 2 (0 grass-over-dirt, 0.5 forest-over-grass, 1 stone-over-dirt), colour.g = next set / 2,
 // colour.b = blend toward next set, colour.a = fade (dithered; 0 draws nothing).
 // Per 2 m segment one of 16 pieces (4 straight cases x 2 variants x mirror) is picked by hash; where the atlas coverage
@@ -210,7 +211,8 @@ Shader "Painted/CliffEdgeRibbon"
                 float3 tile = RibbonClip(IN.uv, IN.color, IN.positionCS);
                 float3 normalWS = normalize(IN.normalWS);
 
-                float3 rockColour = _RibbonSide < 0.5 ? _TerraceRimRock.rgb : _TerraceFootRock.rgb;
+                float3 footRockColour = lerp(lerp(_TerraceRimRock.rgb, _TerraceFootRock.rgb, 0.35), _TerraceFootRock.rgb, IN.uv.w);
+                float3 rockColour = _RibbonSide < 0.5 ? _TerraceRimRock.rgb : footRockColour;
                 float3 baseColour = lerp(rockColour, float3(1, 1, 1), saturate(tile.g * 0.35));
 
                 float3 lighting;
