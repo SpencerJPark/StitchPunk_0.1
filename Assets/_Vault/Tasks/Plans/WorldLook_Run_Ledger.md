@@ -174,3 +174,35 @@ the margin's value to the face's value with no edge. The shoulder has no colour 
 
 **Next (round 5, two leads):** (A) shaders: D-8, delete the shoulder lift and its torn edge. (B) find and switch off the Edges2
 tooth strip (rim and bank) and the Edges3 lip / contour strokes through existing properties; report sources.
+
+## Entry 6 (2026-11-29, Phase 1 round 5: authored rim strip, teeth and strokes off) — FAIL; lip band gone, Edges2 reads as rock
+
+**Changed.** `PaintedCliffFace.shader`: shoulder lift, `faceColour*0.85` lerp and `rimSpillMask` deleted; `atlasPlanarBlend` 0 on all
+7 `SampleAtlasBlendedForUpFacing` calls; `lightingNormalWS` flattens the fillet normal to the wall's outward normal; `rimInk` faded
+in over 0.3-0.5 m; new `_RimTransitionTex` + `_RimTransition` (default (0,0,0.4,8)). New `Tools/terrain_edge_mock/rim_transition_strip.py`
+-> `Assets/PaintedGround/Textures/Cliffs/RimTransitionStrip.png` (authored dab list, 5 clusters). `EdgeRecreationScenes.cs`:
+`RimTransitionValues` (1,1,0.4,8) bound on the shared `M_CliffFace_Rock.mat`; Edges2 tuft atlases off (stone `EdgeTufts_MossCap`
+4.0/0.95 -> none, grass/forest `EdgeTufts_ForestGrass` 1.6/0.85 -> none); Edges3 `_RimDarken` (0.6,0,0,0) -> 0, `_RimDarkenWidth` 1.8 ->
+0.001; `Edges2WallFaceColour` (0.90,0.85,1.00) -> (0.315,0.2975,0.35); `Edges2WallLipColour` and `rainGrey.wallLipColour` -> face colour.
+
+**Verdict (director: Edges1 full size, Edges2/3 thumbnails; structure only):**
+
+| Scene | R3 rim | Other | Biggest structural difference |
+|---|---|---|---|
+| Edges1 | FAIL, new cause: the pale lip band is GONE (first time), but the rim strip is drawn upside down and mid-wall: dabs are stalagmites, solid at ~40 % depth with a hard pale horizontal line there, thinning UPWARD toward the rim | R8 join still closed. R2: almost no margin visible on the top; a faint lilac sliver at the rim | Inverted rim strip with a hard horizontal line across the face |
+| Edges2 | closer: teeth gone; a thin pale stroke still outlines the top | R4/R7: face now darker than the lit ground, the outcrop reads as a rock mass for the first time | Stroke around the top; no margin, no cap overhang |
+| Edges3 | FAIL: lip stroke around every top remains; contour ring weaker | small white inverted dabs on rock walls whose top is sand (wrong fill colour, wrong place) | Stroked lips |
+
+**Bugs, not look calls:** (1) strip v is flipped (PNG row 0 is the top, Unity v 0 is the bottom) and the v clamp smears the solid row
+into a line; (2) dab colour is the snow colour on every wall regardless of what the top's fill is.
+**Kept:** deleting the shoulder treatment removed the lip band on all three scenes. Do not add any shoulder brightening back.
+**Strikes:** R3 strike 4 (cause changed: now a bug). R2 strike 3 on Edges1/Edges2 -> escalation next round: the margin gets an
+authored mask too (D-9).
+
+**Decision D-9:** the top margin is driven by the same kind of authored cluster mask as the rim strip, sampled in (along-rim,
+distance-from-rim) space; the wall field gains what is needed to give the ground an along-rim coordinate, or, if that breaks the
+10 ms bake budget, the mask is sampled in world XZ at a scale where its clusters read (never a noise threshold).
+**Decision D-10:** rim dabs take the TOP's fill colour through one per-grade "cap" colour and cover value; cover 0 = no dabs.
+
+**Next (round 6, two leads):** (A) wall shader + strip: flip v, no clamp line, re-author dabs as clusters (not beaded stacks), D-10.
+(B) ground shader: D-9 margin mask; remove the remaining top stroke on Edges2/Edges3.
