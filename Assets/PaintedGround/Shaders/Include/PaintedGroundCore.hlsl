@@ -203,6 +203,10 @@ float _TerrainGroundExposureBoost;  // lighting is multiplied by 1 + this (0 = o
 float _StitchShadowSoftening;     // 0 = each material's own shadow strength, 1 = no cast shadows anywhere
 float _StitchShadowBandHardness;  // 0 = soft painted falloff, 1 = hard cel edge on shadows and form shading
 
+// Cloud dapple (MC-L7), global and outside any CBUFFER; all 0 when unset = off.
+float4 _TerrainCloudDapple;  // x = strength 0..1, y = metres per noise cell, z = scroll speed m/s, w unused
+float2 _TerrainCloudWind;    // unit direction on XZ; a zero vector is treated as (1, 0)
+
 // Coloured light through glass, written by TintedGlassShadowFeature. Params x = 0 when the feature is absent.
 float4x4 _StitchTintedShadowWorldToLight;  // world position -> (u, v, depth01), depth01 = 0 nearest the sun
 float4 _StitchTintedShadowParams;          // x = enabled, y = depth bias, z = strength
@@ -233,6 +237,35 @@ float StitchBandedLightAmount(float lightAmount, float bandCentre, float bandHal
     float banded = smoothstep(bandCentre - bandHalfWidth, bandCentre + bandHalfWidth, lightAmount);
     return lerp(lightAmount, banded, saturate(_StitchShadowBandHardness));
 }
+
+float StitchCloudHash(float2 cell)
+{
+    return frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+}
+
+float StitchCloudValueNoise(float2 position)
+{
+    float2 cell = floor(position);
+    float2 local = frac(position);
+    float2 smoothLocal = local * local * (3.0 - 2.0 * local);
+    float bottom = lerp(StitchCloudHash(cell), StitchCloudHash(cell + float2(1, 0)), smoothLocal.x);
+    float top = lerp(StitchCloudHash(cell + float2(0, 1)), StitchCloudHash(cell + float2(1, 1)), smoothLocal.x);
+    return lerp(bottom, top, smoothLocal.y);
+}
+
+// 1 = fully sunlit, 1 - strength = deep inside a cloud shadow. Returns 1 when the dial is unset.
+float StitchCloudSunMultiplier(float3 positionWS)
+{
+    if (_TerrainCloudDapple.x <= 0.0 || _TerrainCloudDapple.y <= 0.0)
+        return 1.0;
+
+    float2 wind = _TerrainCloudWind;
+    wind = dot(wind, wind) < 1e-6 ? float2(1, 0) : normalize(wind);
+    float2 samplePosition = (positionWS.xz + wind * (_Time.y * _TerrainCloudDapple.z)) / _TerrainCloudDapple.y;
+    float noise = StitchCloudValueNoise(samplePosition) * 0.65 + StitchCloudValueNoise(samplePosition * 2.3 + 17.0) * 0.35;
+    float cloudShadow = smoothstep(0.45, 0.7, noise);
+    return lerp(1.0, 1.0 - saturate(_TerrainCloudDapple.x), cloudShadow);
+}
 #endif
 
 void PaintedLighting_float(float3 positionWS, float3 normalWS, float2 screenUV,
@@ -262,7 +295,7 @@ void PaintedLighting_float(float3 positionWS, float3 normalWS, float2 screenUV,
     float ndl   = lerp(1.0, formShading, ndotlInfluence);
 
     lighting = SampleSH(half3(0, 1, 0)) * ambientTint * lerp(float3(1, 1, 1), _TerrainAmbientColor.rgb, _TerrainAmbientColor.a);
-    lighting += mainLight.color * StitchTintedSunlight(positionWS) * (shade * ndl);
+    lighting += mainLight.color * StitchTintedSunlight(positionWS) * (shade * ndl * StitchCloudSunMultiplier(positionWS));
 
     #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
         #if USE_CLUSTER_LIGHT_LOOP

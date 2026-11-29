@@ -280,7 +280,7 @@ public static class TerrainAreaFiller
                             }
                             if (navigationLayer >= 0)
                             {
-                                SetLayerRecursively(instance, navigationLayer);
+                                SetLayerOnColliderObjects(instance, navigationLayer);
                             }
                         }
                         result.interactableCount++;
@@ -452,7 +452,7 @@ public static class TerrainAreaFiller
             instance.GetComponent<TerrainScatterMarker>().sourceFeatureId = entry.featureId;
             if (placeable.blocksNavigation && navigationLayer >= 0)
             {
-                SetLayerRecursively(instance, navigationLayer);
+                SetLayerOnColliderObjects(instance, navigationLayer);
             }
             rowsResult.interactableCount++;
         }
@@ -651,13 +651,45 @@ public static class TerrainAreaFiller
         return created.transform;
     }
 
-    private static void SetLayerRecursively(GameObject root, int layer)
+    // Renderers stay off the navigation layer so the outline mask (layers 7 to 10) skips them; the nav baker only needs colliders.
+    private static void SetLayerOnColliderObjects(GameObject root, int layer)
     {
-        root.layer = layer;
+        if (root.GetComponent<Collider>() != null)
+        {
+            root.layer = layer;
+        }
         for (int childIndex = 0; childIndex < root.transform.childCount; childIndex++)
         {
-            SetLayerRecursively(root.transform.GetChild(childIndex).gameObject, layer);
+            SetLayerOnColliderObjects(root.transform.GetChild(childIndex).gameObject, layer);
         }
+    }
+
+    // One-off repair for instances placed before SetLayerOnColliderObjects replaced SetLayerRecursively.
+    public static int MoveTreeRenderersOffNavigationLayer(UnityEngine.SceneManagement.Scene scene)
+    {
+        int navigationLayer = LayerMask.NameToLayer(NavigationWallLayerName);
+        int movedCount = 0;
+        TerrainScatterMarker[] markers = Object.FindObjectsByType<TerrainScatterMarker>(FindObjectsInactive.Include);
+        for (int markerIndex = 0; markerIndex < markers.Length; markerIndex++)
+        {
+            if (markers[markerIndex].gameObject.scene != scene)
+            {
+                continue;
+            }
+            Transform[] descendants = markers[markerIndex].GetComponentsInChildren<Transform>(true);
+            for (int descendantIndex = 0; descendantIndex < descendants.Length; descendantIndex++)
+            {
+                GameObject descendant = descendants[descendantIndex].gameObject;
+                if (descendant.layer == navigationLayer
+                    && descendant.GetComponent<Renderer>() != null
+                    && descendant.GetComponent<Collider>() == null)
+                {
+                    descendant.layer = 0;
+                    movedCount++;
+                }
+            }
+        }
+        return movedCount;
     }
 }
 #endif
