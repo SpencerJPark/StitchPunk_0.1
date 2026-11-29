@@ -9,6 +9,8 @@ SHEET = os.path.join(HERE, "..", "..", "Assets", "_Vault", "Tasks", "References"
 OUT = os.path.join(HERE, "previews", "owner_geometry_trace.png")
 PANEL_X0, PANEL_X1, PANEL_Y0, PANEL_Y1 = 8, 996, 38, 593
 REF_W, REF_H = 2000, 1125
+sys.path.insert(0, HERE)
+from look_outlines import smooth_polyline, merge_scene_outlines
 # name -> (a point known to be inside the region in panel pixels, simplify epsilon)
 # Existing C# arrays: sand runs counter-clockwise on screen, shelf clockwise; connector follows the shelf.
 WANT_CLOCKWISE = {"sand": False, "connector": True, "shelf": True}
@@ -21,6 +23,7 @@ REGIONS = {
 sheet = cv2.imread(SHEET)
 panel = sheet[PANEL_Y0:PANEL_Y1, PANEL_X0:PANEL_X1].copy()
 hsv = cv2.cvtColor(panel, cv2.COLOR_BGR2HSV)
+region_points = {}
 stroke = cv2.inRange(hsv, (10, 150, 170), (25, 255, 255))
 stroke = cv2.morphologyEx(stroke, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
 height, width = stroke.shape
@@ -54,5 +57,12 @@ for name, (seed, epsilon) in REGIONS.items():
     print("// %s: %d points, signed area %.0f (positive = clockwise on screen)" % (name, len(pts), area / 2))
     print(", ".join("new Vector2(%d, %d)" % p for p in pts))
     print()
+    region_points[name] = pts
 
 cv2.imwrite(OUT, cv2.resize(debug, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST))
+
+if "--json" in sys.argv:
+    rim_polylines = [smooth_polyline(region_points["sand"], closed=True)]
+    foot_polylines = [smooth_polyline(region_points["shelf"], closed=True), smooth_polyline(region_points["connector"], closed=True)]
+    merge_scene_outlines("Edges3", rim_polylines, foot_polylines)
+    print("// wrote Edges3: rim %s, foot %s points" % ([len(line) for line in rim_polylines], [len(line) for line in foot_polylines]))
