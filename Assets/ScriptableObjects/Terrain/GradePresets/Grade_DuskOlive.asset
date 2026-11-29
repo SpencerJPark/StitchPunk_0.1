@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f9bd6a6932f90d4c99efde616532772, type: 3}
+  m_Name: Grade_DuskOlive
+  m_EditorClassIdentifier: StitchPunk.Data::TerrainGradePreset
+  ambientTint: {r: 0.75, g: 0.72, b: 0.55, a: 1}
+  ambientBlend: 0.4
+  sunColour: {r: 1, g: 0.85, b: 0.6, a: 1}
+  sunIntensity: 0.9
+  sunEulerAngles: {x: 45, y: -40, z: 0}
+  cloudStrength: 0.3
+  cloudScaleMetres: 22
+  cloudSpeedMetresPerSecond: 1.5
+  cloudWind: {x: 1, y: 0.3}
+  postExposure: -0.9
+  contrast: 10
+  colourFilter: {r: 0.9, g: 0.85, b: 0.65, a: 1}
+  saturation: -25
+  hueShift: 0
+  wallFaceColour: {r: 0.3, g: 0.27, b: 0.24, a: 1}
+  wallLipColour: {r: 0.4, g: 0.36, b: 0.3, a: 1}
+  wallFootColour: {r: 0.18, g: 0.16, b: 0.13, a: 1}

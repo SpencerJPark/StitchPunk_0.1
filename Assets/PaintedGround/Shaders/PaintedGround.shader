@@ -70,6 +70,7 @@ Shader "Painted/Ground"
         [NoScaleOffset] _BlendNoiseTex ("Brush noise (tileable)", 2D) = "gray" {}
         _BlendNoiseSize   ("Brush noise size (m)", Float) = 7
         _BlendNoiseAmount ("Edge wobble", Range(0, 1)) = 0.25
+        _ContactShadowStrength ("Contact Shadow", Range(0, 1)) = 0.6
         _RimColor ("Highlight rim (A = strength)", Color) = (0.95, 0.92, 0.80, 0.55)
         _InkColor ("Ink line (A = strength)", Color) = (0.12, 0.10, 0.12, 0.75)
 
@@ -127,6 +128,7 @@ Shader "Painted/Ground"
             half   _SecondBlend;
             half   _MacroStrength;
             half   _BlendNoiseAmount;
+            half   _ContactShadowStrength;
             half   _CliffStart;
             half   _CliffEnd;
             half   _ShadowStrength;
@@ -261,6 +263,7 @@ Shader "Painted/Ground"
                 float3 normalOS   : NORMAL;
                 half4  color      : COLOR;
                 float4 uv0        : TEXCOORD0;   // z = terrace level of this vertex
+                float2 uv2        : TEXCOORD2;   // x = metres to the nearest wall foot on the low side, 1.5 = none
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -272,6 +275,7 @@ Shader "Painted/Ground"
                 half4  color      : TEXCOORD2;
                 half   fogFactor  : TEXCOORD3;
                 float  terraceLevel : TEXCOORD4;
+                float  distanceToWallFoot : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -282,6 +286,7 @@ Shader "Painted/Ground"
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
+                OUT.distanceToWallFoot = IN.uv2.x;
 
                 // Only the depth is pushed: texturing and lighting at the pushed spot shifted the paint and put the stand-in under the
                 // real ground's shadow, so mid-zoom the two layers did not match.
@@ -465,6 +470,11 @@ Shader "Painted/Ground"
                 half  macroStrengthForView = _MacroStrength;
             #endif
                 PaintedFinish_float(col, macroNoise, _MacroDark.rgb, _MacroLight.rgb, macroStrengthForView, rim, _RimColor, ink, inkColorForView, col);
+
+                // Contact shadow at wall feet; a stream of 0 means the mesh carries no plateau data.
+                float contactShadow = (IN.distanceToWallFoot > 0.0001)
+                    ? (1.0 - smoothstep(0.0, 1.5, IN.distanceToWallFoot)) * (float)_ContactShadowStrength : 0.0;
+                col *= 1.0 - contactShadow * 0.55;
 
                 // ---- lighting -------------------------------------------------------------
                 float3 lighting;
