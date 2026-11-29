@@ -27,6 +27,8 @@ public class TerrainGradePreset : ScriptableObject
     public float hueShift;
 
     public Color wallFaceColour = new Color(0.17f, 0.19f, 0.27f);
+    [Tooltip("One uniform multiplier on the wall's main-light term (walls do not receive the sun's shadow map).")]
+    [Range(0f, 1f)] public float wallFaceShade01 = 0.6f;
     public Color wallLipColour = new Color(0.30f, 0.33f, 0.42f);
     public Color wallFootColour = new Color(0.10f, 0.11f, 0.16f);
 

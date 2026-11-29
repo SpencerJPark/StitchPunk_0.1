@@ -11,6 +11,7 @@ public class TerrainGradeApplier : MonoBehaviour
     static readonly int CloudDapplePropertyId = Shader.PropertyToID("_TerrainCloudDapple");
     static readonly int CloudWindPropertyId = Shader.PropertyToID("_TerrainCloudWind");
     static readonly int CliffFaceColourPropertyId = Shader.PropertyToID("_CliffFaceColour");
+    static readonly int CliffFaceShadePropertyId = Shader.PropertyToID("_CliffFaceShade");
     static readonly int CliffLipColourPropertyId = Shader.PropertyToID("_CliffLipColour");
     static readonly int CliffFootColourPropertyId = Shader.PropertyToID("_CliffFootColour");
     static readonly int CliffSnowColourPropertyId = Shader.PropertyToID("_CliffSnowColour");
@@ -115,6 +116,7 @@ public class TerrainGradeApplier : MonoBehaviour
         Shader.SetGlobalVector(CloudDapplePropertyId, new Vector4(preset.cloudStrength, preset.cloudScaleMetres, preset.cloudSpeedMetresPerSecond, 0f));
         Shader.SetGlobalVector(CloudWindPropertyId, new Vector4(preset.cloudWind.x, preset.cloudWind.y, preset.cloudStretchAlongWind, preset.cloudAmbientShare));
         Shader.SetGlobalVector(CliffFaceColourPropertyId, (Vector4)preset.wallFaceColour.linear);
+        Shader.SetGlobalFloat(CliffFaceShadePropertyId, preset.wallFaceShade01);
         Shader.SetGlobalVector(CliffLipColourPropertyId, (Vector4)preset.wallLipColour.linear);
         Shader.SetGlobalVector(CliffFootColourPropertyId, (Vector4)preset.wallFootColour.linear);
         Shader.SetGlobalVector(CliffSnowColourPropertyId, (Vector4)preset.wallSnowColour.linear);
