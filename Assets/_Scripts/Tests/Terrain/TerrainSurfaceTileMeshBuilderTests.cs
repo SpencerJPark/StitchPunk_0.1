@@ -398,6 +398,72 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void StackedWallEndMatchesTheThroughWallFace()
+        {
+            // B's front wall ends at (10, -10), the interior of A's single front piece; B's end must follow A's leaned face, not its own deeper lean.
+            const float LowerPlateauHeightMetres = 6.5f;
+            const float LowerWallHeightWithOverlapMetres = 6.66f;
+            const float LowerFaceTopHeightMetres = 6.58f;
+            const float FrontEdgeZ = -10f;
+            const float LowerWallLeanDegrees = 8f;
+            const float OffsetToleranceMetres = 0.02f;
+            float lowerFaceOutwardOffsetAtFootMetres = Mathf.Tan(LowerWallLeanDegrees * Mathf.Deg2Rad) * LowerPlateauHeightMetres;
+
+            List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
+            {
+                new TerrainSurfacePlateauInput
+                {
+                    outlineWorld = new[] { new float2(-10f, -10f), new float2(20f, -10f), new float2(20f, 10f), new float2(-10f, 10f) },
+                    heightMetres = 6.5f, parentIndex = -1, ledgeMetres = 3f, stableId = 0
+                },
+                new TerrainSurfacePlateauInput
+                {
+                    outlineWorld = new[] { new float2(0f, -10f), new float2(10f, -10f), new float2(10f, 5f), new float2(0f, 5f) },
+                    heightMetres = 9.1f, parentIndex = -1, ledgeMetres = 3f, stableId = 1
+                }
+            };
+            TerrainSurfaceField field = TerrainSurfaceField.Build(plateaus, new List<TerrainSurfaceRampInput>());
+            TerrainTileData tileDataToDispose;
+            TerrainSurfaceTileBuild build;
+            TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = false;
+            try { build = BuildReliefTile(new Vector2Int(0, 0), field, out tileDataToDispose); }
+            finally { TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = true; }
+            List<Vector2> heightUvs = new List<Vector2>();
+            List<Vector2> wallHeightUvs = new List<Vector2>();
+            build.tileMesh.GetUVs(0, heightUvs);
+            build.tileMesh.GetUVs(1, wallHeightUvs);
+            Vector3[] vertices = build.tileMesh.vertices;
+            DisposeBuild(build, tileDataToDispose);
+
+            int tallWallEndVertexCount = 0;
+            float worstTallWallEndError = 0f;
+            List<float> throughWallFootOffsets = new List<float>();
+            for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
+            {
+                Vector3 vertex = vertices[vertexIndex];
+                float wallHeight = wallHeightUvs[vertexIndex].x;
+                if (vertex.z > 0f) continue;
+                float outwardOffset = FrontEdgeZ - vertex.z;
+                if (wallHeight > 9.0f && wallHeight < 9.5f && Mathf.Abs(vertex.x - 10f) < 0.05f)
+                {
+                    float expectedOffsetMetres = lowerFaceOutwardOffsetAtFootMetres * Mathf.Clamp01((LowerFaceTopHeightMetres - vertex.y) / LowerWallHeightWithOverlapMetres);
+                    tallWallEndVertexCount++;
+                    worstTallWallEndError = Mathf.Max(worstTallWallEndError, Mathf.Abs(outwardOffset - expectedOffsetMetres));
+                }
+                else if (wallHeight > 6.5f && wallHeight < 6.8f && heightUvs[vertexIndex].y < 0.01f && Mathf.Abs(vertex.x - 10f) < 0.6f)
+                {
+                    throughWallFootOffsets.Add(outwardOffset);
+                }
+            }
+            Assert.That(tallWallEndVertexCount, Is.GreaterThanOrEqualTo(10), "the tall wall's end column exists");
+            Assert.That(worstTallWallEndError, Is.LessThan(OffsetToleranceMetres), "the tall wall's end lies on the through wall's face");
+            Assert.That(throughWallFootOffsets.Count, Is.GreaterThanOrEqualTo(2), "the through wall has foot vertices beside the junction");
+            float smallestThroughWallOffset = Mathf.Min(throughWallFootOffsets.ToArray());
+            float largestThroughWallOffset = Mathf.Max(throughWallFootOffsets.ToArray());
+            Assert.That(largestThroughWallOffset - smallestThroughWallOffset, Is.LessThan(OffsetToleranceMetres), "the through wall is not tapered by the tall wall's end");
+        }
+
+        [Test]
         public void LeanedWallsStayClosedAtACornerNextToATJunction()
         {
             // Reproduces the Edges1 left-tier slot: a crumble notch right beside the T-junction J = (0, -10).

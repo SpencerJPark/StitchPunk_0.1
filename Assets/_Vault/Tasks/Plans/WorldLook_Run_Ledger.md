@@ -726,3 +726,40 @@ taper their lean to zero at their own end. The reference's tier step measures >=
 
 **Next (round 18, three leads on separate files):** (A) builder: walls of different height agree on lean where they meet (the
 seam). (B) shaders: D-39, D-38's shader/scene side, panel seams in the face ink. (C) layout: D-40, D-41.
+
+## Entry 21 (2026-11-29, Phase 1 round 18: stacked-wall join rule, clump shadows, ink cracks, tier 2.6 m, Edges3 margin scale deleted) — FAIL
+
+**Changed.** Builder (`TerrainSurfaceTileMeshBuilder.cs`): a wall end landing on the interior of another wall on the same side takes
+that through-wall's face offset per height and blends back to its own lean over max(1, 1.5 x the through-wall's foot offset) m;
+through-walls are no longer tapered because another wall ends on them; foot mitre skips T-ends. New fixture
+`StackedWallEndMatchesTheThroughWallFace`. Wall shader: rim clump lighting = `PaintedLighting_float` at the pixel lifted to the rim
+height with the shadow map (was unshadowed); ink `crackSegmentKeep` smoothstep 0.40/0.48 -> 0.52/0.60, `bodyFineCutThreshold`
+0.22 -> 0.32. Scenes: `Edges3RockMarginWidthScale` deleted (D-38); `Edges1LeftTierExtraMetres` 1.5 -> 2.6 (D-40);
+`Edges2BankRidgeHeightMetres` 0.6 -> 0.4, `Edges2BankRidgeWidthMetres` 0.9 -> 0.5.
+**D-41 WITHDRAWN.** Lead C's verifier traced the Edges2 reference: the "second tier" is a ~40 px (~0.8 m) step behind trees. Too
+weak for a second plateau under D-4. The director read a ledge into that region. Also found: the stored reference trace for
+Edges2's rim (`look_outlines.json`) is 25-28 px off a fresh trace in four places and has no rounded right end, so Edges2's R1
+number is measured against a poor trace: re-trace before trusting it.
+
+**Fixtures (`TerrainSurfaceTileMeshBuilderTests`): 23 / 24.** `ShippedReliefScaleLeavesTheFaceAsOneRuledSurface` now passes. FAIL:
+the new `StackedWallEndMatchesTheThroughWallFace` (tall wall's end 0.914 m off the through wall's face, tolerance 0.02). 0.914 is
+6.5 m x tan(8 deg), i.e. the tall wall's end is still at ZERO offset (or the test compares against the wrong line): the new rule
+is not taking effect in the case it was written for.
+
+**Round 18 verdict (director, contact sheet):**
+- Edges1: the tier is taller and reads as the reference's raised block. NEW DEFECT: a pale textured rectangle sits at the foot's
+  inside corner under the join (about x 1090-1200, y 330-400 at 2000 px), where the wedge was: mesh showing through at the join.
+  The seam below the join is still visible. The rim clumps STILL glare cream-white against the bluish snow above them: adding
+  the shadow map did not fix it, so it is their COLOUR, not their lighting. Suspect: the same sRGB-readback-used-as-linear error
+  round 16 found for Edges2's fringe colour, here in the cap/snow colour the clumps use (round 16 left Edges1's on purpose).
+- Edges2: bank thinner; outcrop unchanged.
+- Edges3: with the shared margin width the dark rock now takes large bites out of the sand on every side, not only the south.
+
+**Decisions:**
+- D-42 Any colour the wall shader receives as "the average of a ground layer" is converted to the wall shader's colour space
+  and multiplied by that layer's tint, for every scene and every use (cap/snow colour, fringe colour). No per-scene exception.
+- D-43 The stacked-wall fixture decides the builder change: it must pass, and the pale rectangle at the Edges1 join must go, or
+  the builder change is reverted.
+
+**Next (round 19, two leads):** (A) D-42 and Edges3's margin reach (why it bites inward on the north and east; the reference's band
+is on the south and east only). (B) builder: D-43. Then three verifiers.

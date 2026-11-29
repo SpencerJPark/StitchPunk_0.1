@@ -239,7 +239,8 @@ public static class TerrainSurfaceTileMeshBuilder
         // Only end columns: every shared point of two pieces is an end of both; an interior column at another plateau's wall end is a T-junction the lean/relief taper owns.
         WeldPieceEndColumns(context.positions, context.uvs, context.uvs1, context.wallVertexIndices, context.wallFootOutwardMetres, context.wallLeanDegrees, context.wallLowerDirections, context.wallReliefGrids);
         stageCumulativeMilliseconds.Add(stageStopwatch.Elapsed.TotalMilliseconds);
-        TaperLeanNearUnpartneredWallEnds(context.positions, context.uvs1, context.wallVertexIndices, context.wallFootOutwardMetres, context.wallReliefGrids, context.tileRootWorld, context.tileMin, context.tileMax, context.wallOutlineDistanceToUnpartneredEndMetres);
+        List<int> tEndListIndices = new List<int>();
+        TaperLeanNearUnpartneredWallEnds(context.positions, context.uvs1, context.wallVertexIndices, context.wallFootOutwardMetres, context.wallReliefGrids, context.tileRootWorld, context.tileMin, context.tileMax, context.wallOutlineDistanceToUnpartneredEndMetres, context.wallLowerDirections, tEndListIndices);
         stageCumulativeMilliseconds.Add(stageStopwatch.Elapsed.TotalMilliseconds);
         List<int> pieceEndListIndices = new List<int>(context.wallReliefGrids.Count * 2 * ReliefRowCount);
         foreach (WallReliefGrid grid in context.wallReliefGrids)
@@ -250,7 +251,16 @@ public static class TerrainSurfaceTileMeshBuilder
                 pieceEndListIndices.Add(grid.firstListIndex + row * grid.vertexColumnCount + grid.vertexColumnCount - 1);
             }
         }
-        ApplyFaceLean(context.positions, context.normals, context.wallVertexIndices, context.wallLowerDirections, context.wallFootOutwardMetres, context.wallLeanDegrees, pieceEndListIndices);
+        // T-end entries leave the mitre grouping: it averages coincident feet and would erase the per-vertex offset that matches the through wall's face.
+        List<int> mitreCandidateListIndices = pieceEndListIndices;
+        if (tEndListIndices.Count > 0)
+        {
+            HashSet<int> tEndListIndexSet = new HashSet<int>(tEndListIndices);
+            mitreCandidateListIndices = new List<int>(pieceEndListIndices.Count);
+            foreach (int pieceEndListIndex in pieceEndListIndices)
+                if (!tEndListIndexSet.Contains(pieceEndListIndex)) mitreCandidateListIndices.Add(pieceEndListIndex);
+        }
+        ApplyFaceLean(context.positions, context.normals, context.wallVertexIndices, context.wallLowerDirections, context.wallFootOutwardMetres, context.wallLeanDegrees, mitreCandidateListIndices);
         stageCumulativeMilliseconds.Add(stageStopwatch.Elapsed.TotalMilliseconds);
         MakeWallAlongUvContinuousAcrossMinorCreases(context.positions, context.normals, context.uvs, context.wallVertexIndices, context.wallPieceIndexPerListEntry, pieceEndListIndices);
         stageCumulativeMilliseconds.Add(stageStopwatch.Elapsed.TotalMilliseconds);
@@ -1098,14 +1108,113 @@ public static class TerrainSurfaceTileMeshBuilder
         }
     }
 
-    // Runs on pre-lean positions, where every wall vertex lies on the outline: a wall ending against the middle of another wall (a T) has no partner,
-    // so lean and relief both fade toward that end, measured along the outline so coincident feet of adjacent pieces get one shared factor.
-    private static void TaperLeanNearUnpartneredWallEnds(List<Vector3> positions, List<Vector2> uvs1, List<int> wallVertexIndices, List<float> footOutwardMetres, List<WallReliefGrid> reliefGrids, float2 tileRootWorld, float2 tileMin, float2 tileMax, List<float> outlineDistanceToUnpartneredEndMetres)
+    private struct WallThroughEnd
+    {
+        public int gridIndex;
+        public int endColumn;
+        public Vector3 endPosition;
+        public float throughBottomY;
+        public float throughTopY;
+        public float throughVisibleHeightMetres;
+    }
+
+    // A T-end is a wall end whose point lies strictly inside another collinear same-side wall (the through wall), which no piece split at that point.
+    private static bool TryFindThroughWallAtEnd(List<WallReliefGrid> reliefGrids, int ownGridIndex, int endColumn, List<Vector3> positions, List<int> wallVertexIndices, List<Vector2> lowerDirections, out WallThroughEnd throughEnd)
+    {
+        throughEnd = default(WallThroughEnd);
+        WallReliefGrid ownGrid = reliefGrids[ownGridIndex];
+        int endListIndex = ownGrid.firstListIndex + endColumn;
+        Vector3 endPosition = positions[wallVertexIndices[endListIndex]];
+        Vector2 ownLowerDirection = lowerDirections[endListIndex];
+        const float onSegmentToleranceMetres = 2e-3f;
+        const float insideMarginMetres = 1e-3f;
+        for (int gridIndex = 0; gridIndex < reliefGrids.Count; gridIndex++)
+        {
+            if (gridIndex == ownGridIndex) continue;
+            WallReliefGrid candidate = reliefGrids[gridIndex];
+            if (Vector2.Dot(lowerDirections[candidate.firstListIndex], ownLowerDirection) <= 0.5f) continue;
+            int lastColumn = candidate.vertexColumnCount - 1;
+            int topRowStart = candidate.firstListIndex + (candidate.vertexRowCount - 1) * candidate.vertexColumnCount;
+            Vector3 startFoot = positions[wallVertexIndices[candidate.firstListIndex]];
+            Vector3 endFoot = positions[wallVertexIndices[candidate.firstListIndex + lastColumn]];
+            Vector2 segment = new Vector2(endFoot.x - startFoot.x, endFoot.z - startFoot.z);
+            float segmentLength = segment.magnitude;
+            if (segmentLength < 4f * insideMarginMetres) continue;
+            Vector2 toEnd = new Vector2(endPosition.x - startFoot.x, endPosition.z - startFoot.z);
+            float along = Vector2.Dot(toEnd, segment) / segmentLength;
+            float across = (toEnd - segment * (along / segmentLength)).magnitude;
+            if (across > onSegmentToleranceMetres) continue;
+            float segmentT = along / segmentLength;
+            if (segmentT <= insideMarginMetres / segmentLength || segmentT >= 1f - insideMarginMetres / segmentLength) continue;
+            float bottomY = Mathf.Lerp(startFoot.y, endFoot.y, segmentT);
+            float topY = Mathf.Lerp(positions[wallVertexIndices[topRowStart]].y, positions[wallVertexIndices[topRowStart + lastColumn]].y, segmentT);
+            float visibleHeightMetres = topY - bottomY - 2f * WallOverlapMetres;
+            if (visibleHeightMetres <= 0f) continue;
+            throughEnd.gridIndex = ownGridIndex;
+            throughEnd.endColumn = endColumn;
+            throughEnd.endPosition = endPosition;
+            throughEnd.throughBottomY = bottomY;
+            throughEnd.throughTopY = topY;
+            throughEnd.throughVisibleHeightMetres = visibleHeightMetres;
+            return true;
+        }
+        return false;
+    }
+
+    private static void MatchTEndFootOffsetsToThroughWallFace(List<WallThroughEnd> throughEnds, List<WallReliefGrid> reliefGrids, List<Vector3> positions, List<int> wallVertexIndices, List<float> footOutwardMetres)
+    {
+        foreach (WallThroughEnd throughEnd in throughEnds)
+        {
+            WallReliefGrid grid = reliefGrids[throughEnd.gridIndex];
+            float throughFullFootOutwardMetres = throughEnd.throughVisibleHeightMetres * math.tan(math.radians(LeanDegreesClampedForVisibleHeight(throughEnd.throughVisibleHeightMetres)));
+            float throughHeightMetres = throughEnd.throughTopY - throughEnd.throughBottomY;
+            float blendDistanceMetres = math.max(1f, 1.5f * throughFullFootOutwardMetres);
+            for (int column = 0; column < grid.vertexColumnCount; column++)
+            {
+                Vector3 columnPosition = positions[wallVertexIndices[grid.firstListIndex + column]];
+                float distanceToEndMetres = math.distance(new float2(columnPosition.x, columnPosition.z), new float2(throughEnd.endPosition.x, throughEnd.endPosition.z));
+                float ownWeight = math.smoothstep(0f, blendDistanceMetres, distanceToEndMetres);
+                for (int row = 0; row < grid.vertexRowCount; row++)
+                {
+                    int listIndex = grid.firstListIndex + row * grid.vertexColumnCount + column;
+                    float throughFaceOffsetMetres = throughFullFootOutwardMetres * Mathf.Clamp01((throughEnd.throughTopY - positions[wallVertexIndices[listIndex]].y) / throughHeightMetres);
+                    footOutwardMetres[listIndex] = Mathf.Lerp(throughFaceOffsetMetres, footOutwardMetres[listIndex], ownWeight);
+                }
+            }
+        }
+    }
+
+    // Runs on pre-lean positions, where every wall vertex lies on the outline. Free ends (no partner) taper lean and relief to zero, measured along the outline
+    // so coincident feet of adjacent pieces get one shared factor; T-ends match the through wall's face at that height and blend back to their own; through walls are not tapered by T-ends.
+    private static void TaperLeanNearUnpartneredWallEnds(List<Vector3> positions, List<Vector2> uvs1, List<int> wallVertexIndices, List<float> footOutwardMetres, List<WallReliefGrid> reliefGrids, float2 tileRootWorld, float2 tileMin, float2 tileMax, List<float> outlineDistanceToUnpartneredEndMetres, List<Vector2> wallLowerDirections, List<int> tEndListIndices)
     {
         outlineDistanceToUnpartneredEndMetres.Clear();
         for (int listIndex = 0; listIndex < wallVertexIndices.Count; listIndex++)
             outlineDistanceToUnpartneredEndMetres.Add(float.MaxValue);
         if (reliefGrids.Count == 0) return;
+
+        const float tileBorderToleranceMetres = 1e-3f;
+        List<WallThroughEnd> throughEnds = new List<WallThroughEnd>();
+        HashSet<int> throughEndKeys = new HashSet<int>();
+        for (int gridIndex = 0; gridIndex < reliefGrids.Count; gridIndex++)
+        {
+            WallReliefGrid endGrid = reliefGrids[gridIndex];
+            for (int endSide = 0; endSide < 2; endSide++)
+            {
+                int endColumn = endSide == 0 ? 0 : endGrid.vertexColumnCount - 1;
+                Vector3 endPosition = positions[wallVertexIndices[endGrid.firstListIndex + endColumn]];
+                float2 endWorld = new float2(endPosition.x + tileRootWorld.x, endPosition.z + tileRootWorld.y);
+                bool onTileBorder = math.abs(endWorld.x - tileMin.x) < tileBorderToleranceMetres || math.abs(endWorld.x - tileMax.x) < tileBorderToleranceMetres
+                    || math.abs(endWorld.y - tileMin.y) < tileBorderToleranceMetres || math.abs(endWorld.y - tileMax.y) < tileBorderToleranceMetres;
+                if (onTileBorder) continue;
+                WallThroughEnd throughEnd;
+                if (!TryFindThroughWallAtEnd(reliefGrids, gridIndex, endColumn, positions, wallVertexIndices, wallLowerDirections, out throughEnd)) continue;
+                throughEnds.Add(throughEnd);
+                throughEndKeys.Add(gridIndex * 2 + endSide);
+                for (int row = 0; row < endGrid.vertexRowCount; row++)
+                    tEndListIndices.Add(endGrid.firstListIndex + row * endGrid.vertexColumnCount + endColumn);
+            }
+        }
 
         Dictionary<Vector3Int, int> gridCountByPosition = new Dictionary<Vector3Int, int>();
         foreach (WallReliefGrid grid in reliefGrids)
@@ -1122,13 +1231,15 @@ public static class TerrainSurfaceTileMeshBuilder
         }
 
         List<float2> unpartneredEndsWorld = new List<float2>();
-        const float tileBorderToleranceMetres = 1e-3f;
-        foreach (WallReliefGrid grid in reliefGrids)
+        for (int gridIndex = 0; gridIndex < reliefGrids.Count; gridIndex++)
         {
+            WallReliefGrid grid = reliefGrids[gridIndex];
             int middleRow = grid.vertexRowCount / 2;
             int[] endColumns = { 0, grid.vertexColumnCount - 1 };
-            foreach (int endColumn in endColumns)
+            for (int endSide = 0; endSide < 2; endSide++)
             {
+                int endColumn = endColumns[endSide];
+                if (throughEndKeys.Contains(gridIndex * 2 + endSide)) continue;
                 Vector3 endPosition = positions[wallVertexIndices[grid.firstListIndex + middleRow * grid.vertexColumnCount + endColumn]];
                 if (gridCountByPosition[ReliefCoincidenceKey(endPosition)] > 1) continue;
                 float2 endWorld = new float2(endPosition.x + tileRootWorld.x, endPosition.z + tileRootWorld.y);
@@ -1137,7 +1248,11 @@ public static class TerrainSurfaceTileMeshBuilder
                 if (!onTileBorder) unpartneredEndsWorld.Add(endWorld);
             }
         }
-        if (unpartneredEndsWorld.Count == 0) return;
+        if (unpartneredEndsWorld.Count == 0)
+        {
+            MatchTEndFootOffsetsToThroughWallFace(throughEnds, reliefGrids, positions, wallVertexIndices, footOutwardMetres);
+            return;
+        }
 
         const float endBucketCellMetres = 4f;
         Dictionary<Vector2Int, List<float2>> endsByCell = new Dictionary<Vector2Int, List<float2>>();
@@ -1199,6 +1314,7 @@ public static class TerrainSurfaceTileMeshBuilder
                 }
             }
         }
+        MatchTEndFootOffsetsToThroughWallFace(throughEnds, reliefGrids, positions, wallVertexIndices, footOutwardMetres);
     }
 
     // Offsets are measured from the vertex positions before relief, in world metres, so the same wall point gets the same push in every tile.

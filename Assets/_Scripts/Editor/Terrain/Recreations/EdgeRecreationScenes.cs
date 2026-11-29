@@ -25,13 +25,14 @@ public static class EdgeRecreationScenes
     // Look round 1: wall heights are fitted to the reference's rim-to-foot pixel gaps (about 50 px per metre here); the reference wall
     // grows taller toward the right, so one plateau per wall (nested steps read as separate towers and were removed).
     const float Edges1MainHeightMetres = 6.5f;
-    const float Edges1LeftTierExtraMetres = 1.5f;
+    const float Edges1LeftTierExtraMetres = 2.6f;
     // 4 m spans about 200 px at this camera, the reference wall height; 8.5 m spanned 460 px (measured round 5).
     const float Edges2OutcropHeightMetres = 4f;
     // With the DirtBank lean this slope spans ~2 m, the reference's 30-50 px bank band at the back-left of the frame (0.6 m drew ~17 px, round 9a).
     // Round 14 (observer): the bank read as a wide even dark band; 0.75 m narrows the slope toward the reference's thin curvy step.
-    const float Edges2BankRidgeHeightMetres = 0.6f;
-    const float Edges2BankRidgeWidthMetres = 0.9f;
+    const float Edges2BankRidgeHeightMetres = 0.4f;
+    // Round 18C: verifier saw both sides at the same tone and a 15-25 px lip, so it stays a ridge but thinner (was 0.6 m x 0.9 m: 60-80 px face band).
+    const float Edges2BankRidgeWidthMetres = 0.5f;
 
     // Rim control points sit on the reference's soft rim lobes (look_outlines.json, 2000 x 1125 pixel space).
     static readonly Vector2[] Edges1LeftTierRim =
@@ -533,7 +534,6 @@ public static class EdgeRecreationScenes
         foreach (Color pixel in pixels) sum += pixel;
         return sum / pixels.Length;
     }
-    const float Edges3RockMarginWidthScale = 0.5f;
     // Round 9B (D-16): top lit brighter than the shaded face; round 8 measured top/face 0.83-0.90, reference ~1.4-1.7 (Edges1/3), target ~1.3.
     const float RecreationRockMarginTopLightGain = 1.0f;
     // Mid grey-blue rock: the rock margin reuses this colour, so it sits between the snow fill and the dark face.
@@ -693,7 +693,6 @@ public static class EdgeRecreationScenes
             if (groundMaterial.HasProperty("_RockMargin"))
             {
                 Vector4 rockMargin = RecreationRockMargin;
-                if (referenceNumber == 3) rockMargin.y = Edges3RockMarginWidthScale;
                 groundMaterial.SetVector("_RockMargin", rockMargin);
             }
             if (groundMaterial.HasProperty("_RockMarginTopLightGain"))
