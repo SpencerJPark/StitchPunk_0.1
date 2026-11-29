@@ -305,8 +305,8 @@ namespace StitchPunk.Tests
             float denseMeanSum = 0f;
             for (uint seed = 1u; seed <= 8u; seed++)
             {
-                sparseMeanSum += MeanDistanceToPolygon(TerrainOutlineDetail.BuildDetailedOutline(sparse, TerrainOutlineDetailSettings.Shared, seed), sparse);
-                denseMeanSum += MeanDistanceToPolygon(TerrainOutlineDetail.BuildDetailedOutline(dense, TerrainOutlineDetailSettings.Shared, seed), sparse);
+                sparseMeanSum += MeanDistanceToPolygon(TerrainOutlineDetail.BuildDetailedOutline(sparse, TerrainOutlineDetailSettings.Rock, seed), sparse);
+                denseMeanSum += MeanDistanceToPolygon(TerrainOutlineDetail.BuildDetailedOutline(dense, TerrainOutlineDetailSettings.Rock, seed), sparse);
             }
             float sparseMean = sparseMeanSum / 8f;
             float denseMean = denseMeanSum / 8f;

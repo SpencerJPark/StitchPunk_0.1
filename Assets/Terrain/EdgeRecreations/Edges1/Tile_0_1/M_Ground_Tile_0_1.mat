@@ -74,6 +74,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _WallFieldTex:
+        m_Texture: {fileID: 3741763781637604923, guid: 63ee08296269cd2439096488ad676e01, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _BlendNoiseAmount: 0.039
@@ -115,11 +119,11 @@ Material:
     - _EdgeBandFootColour: {r: 0.4, g: 0.44, b: 0.55, a: 1}
     - _EdgeBandInk: {r: 1.5, g: 0, b: 0.8, a: 0.35}
     - _EdgeBandTop: {r: 0, g: 0, b: 0, a: 1}
-    - _EdgeBandTopColour: {r: 0.4, g: 0.43, b: 0.54, a: 1}
-    - _EdgeBandTopRamp: {r: 0.6, g: 0.25, b: 0.7, a: 0}
+    - _EdgeBandTopColour: {r: 0.62, g: 0.65, b: 0.78, a: 1}
+    - _EdgeBandTopRamp: {r: 0.6, g: 0.25, b: 1, a: 0}
     - _EdgeBandWidthClamp: {r: 0.12, g: 2.8, b: 0, a: 0}
     - _EdgeBandWidthPerWallMetre: {r: 0.28, g: 0.14, b: 0, a: 0}
-    - _EdgeBandWidthShape: {r: 9, g: 0.15, b: 1.3, a: 0.35}
+    - _EdgeBandWidthShape: {r: 9, g: 0.7, b: 1.3, a: 0.35}
     - _FootDrift: {r: 0, g: 0.65, b: 0, a: 0}
     - _FootHatch: {r: 0, g: 0, b: 0, a: 0}
     - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}
@@ -136,5 +140,6 @@ Material:
     - _SplatBounds: {r: -50, g: 50, b: 100, a: 100}
     - _TerraceCornerOrigin: {r: 0, g: 0, b: 2, a: 0}
     - _TileSizes: {r: 12, g: 12, b: 12, a: 8}
+    - _WallFieldBounds: {r: -50, g: 50, b: 100, a: 100}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

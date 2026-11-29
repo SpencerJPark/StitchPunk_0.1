@@ -1380,6 +1380,35 @@ loop). Read that section once. Differences for this spec:
     snow fill in the same world projection (MC-L4 rim continuity); Edges2 face: owner paints the Plateau atlas, or a reference-matched
     atlas built by hand-placed planes.
 
+- 2026-11-29 **look round 19 (owner: "is the art just bad?... the bottoms of the walls are being ignored for edges"; orchestrator ran
+  small workers, judged by capture).** Sheets `Tasks/Captures/MovableCliffs_LookRound19_2026-11-29/sheet_edgesN_round19.png`.
+  - **Causes found (debug view, do not re-derive):** (1) with edge tiles on, the FOOT band was tested against the band layer's splat
+    SDF, i.e. the plateau's painted outline; the wall leans outward, so the band sat under the wall mesh and never showed. (2) uv2/uv3
+    wall distances over big plateau quads are not a field (round 17 lead): masks came out as axis-aligned rectangles. (3) The wall
+    mesh was doing texture work: full-strength relief, skirt wedges, ledge shade and outline notches/chunks read as chunky blocks.
+  - **Built:** per-tile **wall field** (`TerrainSurfaceTileMeshBuilder.BakeWallFieldPixels`, 256x256 RGBAHalf sub-asset "WallField" of
+    the tile data, bound by `TerrainTileBuilder.ApplyWallFieldTexture` as `_WallFieldTex` + `_WallFieldBounds`): r/g = unsigned metres
+    to the nearest foot/rim line, b/a = that wall's foot/rim height; `PaintedGround.SampleWallField` picks the side from the pixel's
+    own height (one-sided 8-bit values bled across the wall under bilinear filtering). Band tile corners, ramp and every former uv2/uv3
+    read use it. Bake 45 ms -> 9 ms (scalar loop, squared minima, bounds skip). Formation scales `LookTuning*Scale` shipped at
+    shoulder 1, skirt 0, relief 0.25; `_LedgeShade` 0, `_ReliefShade` 0.15. `RimAndFootDabGrid` reworked: coverage decided at the dab
+    centre and thinning with depth (solid, clusters, dots), dabs 1.5x taller than wide, broken lip. Edges1 slab band lighter and
+    continuous (top colour .62/.65/.78, min width fraction 0.7). `TerrainOutlineDetailSettings.Shared`: notches, juts, breakaway slabs
+    and arc chunks off, jitter 0.15, crumble 0.35 (new `crumbleStrength01` / `arcChunkStrength01`; `Rock` keeps 1/1).
+  - **Owner, mid-round:** "still missing the edges where the snowy top turns into the cliff side before it curves" (= the flagstone
+    slab band beside the rim; shoulder restored to full size after I had shrunk it). `References/sheet_edges3_groundGeometry.png`:
+    yellow lines mark the real geometry; outlines are smooth lobes and every torn/rocky edge is texture inside them. Edges3 sand, shelf
+    and a new connector retraced from those lines (`Tools/terrain_edge_mock/trace_owner_geometry.py`). `References/wide-world.jpg` is
+    the end goal for generated worlds.
+  - **Verdict (harsh). A0 FAIL on all three.** Edges1 closest yet: top -> slab band -> snow over the shoulder -> calm face -> foot
+    dabs + talus now reads in the right order; rim snow too bright and opaque on the lit side, rim outline straight-segmented, face
+    lacks the dense vertical ink columns. Edges3: outline follows the yellow lines, but the sand step still reads as a dark strap,
+    needles red leaks through the sand paint at the right, sand does not grey toward its edge. Edges2: face still pale banded plaster.
+  - **Fixtures:** terrain group 197/197. `LowWallStaysLumpy` now pins the unscaled formation; the spacing-independence test uses `Rock`.
+  - **Next:** Edges3 repaint the sand region from the new outline + wet-rock ramp inside it (texture, not a step wall); Edges1 rim
+    snow as translucent ring dabs matching the top fill; smooth (spline) outline sampling so rims stop reading as polylines; Edges2
+    face atlas (needs painted art). RandomWorld not rebuilt this round: rebuild and check before trusting the new defaults in game.
+
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff
 style and plateau rules (count, size, height range, stacking chance, ramp rule), scatter and decal sets, structure

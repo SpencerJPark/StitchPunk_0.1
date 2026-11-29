@@ -303,8 +303,9 @@ Shader "Painted/CliffFace"
                 return saturate(accumulatedMask);
             }
 
-            // Same dab look as SnowDabGrid, but rim and foot coverage are decided at the dab centre, so every dab edge stays round
-            // and the lower boundary of the spill is ragged dab by dab. Spill depth per dab is heavy-tailed: most hug the rim, a few hang deep.
+            // Snow spill over the rim and climb from the foot. A dab exists when its cell hash is below a coverage decided at the dab
+            // centre: solid in the first 0.25 of the depth, then falling off (wandering reach along the wall, clumped mid-depth).
+            // Dabs are evaluated in a space where height is divided by 1.5, so they read round under the downward camera.
             float RimAndFootDabGrid(float2 position, float cellMetres, float2 offsetMetres, float radiusMin, float radiusMax,
                                     float rimCoverage, float rimDepth, float footClimb, float seed, float wallHeight,
                                     float peakOpacityMin, float peakOpacityMax, out float ringTerm)
@@ -312,7 +313,8 @@ Shader "Painted/CliffFace"
                 ringTerm = 1.0;
                 if (rimCoverage <= 0.0 && footClimb <= 0.0)
                     return 0.0;
-                float2 gridPosition = (position + offsetMetres) / cellMetres;
+                float2 stretchedCellMetres = float2(cellMetres, cellMetres * 1.5);
+                float2 gridPosition = (position + offsetMetres) / stretchedCellMetres;
                 float2 baseCell = floor(gridPosition);
                 float accumulatedMask = 0.0;
                 float strongestContribution = 0.0;
@@ -323,36 +325,50 @@ Shader "Painted/CliffFace"
                         float2 cell = baseCell + float2(offsetX, offsetY);
                         float threshold = SnowCellHash(cell, seed);
                         float2 jitter = float2(SnowCellHash(cell, seed + 10.0), SnowCellHash(cell, seed + 20.0)) - 0.5;
-                        float2 centre = (cell + 0.5 + jitter * 0.6) * cellMetres;
+                        float2 centre = (cell + 0.5 + jitter * 0.6) * stretchedCellMetres;
                         float centreAlongMetres = centre.x - offsetMetres.x;
                         float centreHeightAboveFoot = centre.y - offsetMetres.y;
                         float centreHeightBelowTop = wallHeight - centreHeightAboveFoot;
 
-                        float depthHash = SnowCellHash(cell, seed + 50.0);
-                        float perDabDepth = rimDepth * lerp(0.12, 1.0, depthHash * depthHash);
-                        float alongClumpBreak = smoothstep(0.35, 0.65, BandValueNoise(centreAlongMetres / 1.8 + 63.1));
-                        float centreRimCoverage = centreHeightBelowTop < perDabDepth ? rimCoverage * alongClumpBreak : 0.0;
-                        float footReach = footClimb * lerp(0.3, 1.0, SnowCellHash(cell, seed + 60.0));
-                        float centreFootCoverage = (footClimb > 0.0 && centreHeightAboveFoot < footReach) ? 0.85 : 0.0;
-                        float coverage = max(centreRimCoverage, centreFootCoverage);
-                        if (coverage <= 0.0 || threshold >= coverage * 1.5)
+                        float rimCoverageAtCentre = 0.0;
+                        float rimDepthFraction = 1.0;
+                        if (rimCoverage > 0.0)
+                        {
+                            float rimReach = max(rimDepth * lerp(0.6, 1.4, BandValueNoise(centreAlongMetres / 3.0 + 41.3)), 0.001);
+                            rimDepthFraction = saturate(centreHeightBelowTop / rimReach);
+                            rimCoverageAtCentre = rimCoverage * pow(1.0 - smoothstep(0.0, 1.0, rimDepthFraction), 1.5);
+                            if (centreHeightBelowTop < 0.1 * rimDepth)
+                                rimCoverageAtCentre = 1.0;
+                        }
+                        float footCoverageAtCentre = 0.0;
+                        float footDepthFraction = 1.0;
+                        if (footClimb > 0.0)
+                        {
+                            float footReach = max(footClimb * lerp(0.6, 1.4, BandValueNoise(centreAlongMetres / 3.0 + 77.9)), 0.001);
+                            footDepthFraction = saturate(centreHeightAboveFoot / footReach);
+                            footCoverageAtCentre = 0.85 * pow(1.0 - smoothstep(0.0, 1.0, footDepthFraction), 1.5);
+                            if (centreHeightAboveFoot < 0.08 * footClimb)
+                                footCoverageAtCentre = 1.0;
+                        }
+                        float baseCoverage = max(rimCoverageAtCentre, footCoverageAtCentre);
+                        if (baseCoverage <= 0.0 || threshold >= baseCoverage * 1.5)
                             continue;
-                        float clump = centreHeightBelowTop < 0.15 ? 1.0 : SnowClumpField(float2(centreAlongMetres, centreHeightAboveFoot));
-                        if (threshold >= coverage * clump)
+                        float midDepthFraction = rimCoverageAtCentre >= footCoverageAtCentre ? rimDepthFraction : footDepthFraction;
+                        float clump = lerp(1.0, SnowClumpField(float2(centreAlongMetres, centreHeightAboveFoot)), smoothstep(0.2, 0.5, midDepthFraction));
+                        if (threshold >= baseCoverage * clump)
                             continue;
-                        float radius = lerp(radiusMin, radiusMax, SnowCellHash(cell, seed + 30.0));
+                        float coverageFraction = saturate(baseCoverage);
+                        float radius = lerp(radiusMin, radiusMax, SnowCellHash(cell, seed + 30.0)) * lerp(0.5, 1.0, coverageFraction);
                         float2 delta = (position + offsetMetres) - centre;
-                        float2 squashedDelta = float2(delta.x / 1.25, delta.y);
-                        float normalisedDistance = length(squashedDelta) / radius;
-                        float dabMask = 1.0 - smoothstep(0.35, 1.0, normalisedDistance);
+                        float2 stretchedDelta = float2(delta.x, delta.y / 1.5);
+                        float normalisedDistance = length(stretchedDelta) / max(radius, 0.001);
+                        float dabMask = 1.0 - smoothstep(0.65, 1.0, normalisedDistance);
 
                         float peakOpacity = lerp(peakOpacityMin, peakOpacityMax, SnowCellHash(cell, seed + 40.0));
-                        float rimFade = lerp(1.0, 0.45, saturate(centreHeightBelowTop / max(rimDepth, 0.001)));
-                        float footFull = footClimb > 0.0 ? 1.0 - smoothstep(0.0, max(footClimb, 0.001), centreHeightAboveFoot) : 0.0;
-                        float contribution = dabMask * peakOpacity * max(rimFade, footFull);
+                        float contribution = dabMask * lerp(peakOpacity, 1.0, coverageFraction * coverageFraction);
 
                         float centreToRing = lerp(0.4, 1.0, smoothstep(0.3, 0.6, normalisedDistance));
-                        float lowerThird = lerp(0.4, 1.0, smoothstep(-0.5, -0.2, delta.y / radius));
+                        float lowerThird = lerp(0.4, 1.0, smoothstep(-0.5, -0.2, stretchedDelta.y / max(radius, 0.001)));
                         float dabRingTerm = centreToRing * lowerThird;
 
                         accumulatedMask = 1.0 - (1.0 - accumulatedMask) * (1.0 - contribution);
@@ -649,10 +665,16 @@ Shader "Painted/CliffFace"
                     float upFacingSnowMask = 0.0;
 
                     float snowMask = saturate(1.0 - (1.0 - maskA) * (1.0 - maskB) * (1.0 - maskC) * (1.0 - upFacingSnowMask));
+                    // Solid snow lip so no dark or hatched strip shows between the plateau top and the spill.
+                    float lipCutNoise = 0.16 * (SnowValueNoise2D(float2(IN.uv.x / 0.12, heightBelowTop / 0.1) + 9.7) - 0.5);
+                    // Broken along the wall: a continuous lip read as white piping on the shoulder (round 19).
+                    float lipBreakNoise = smoothstep(0.35, 0.6, SnowValueNoise2D(float2(IN.uv.x / 0.9, 3.3)) * 0.7 + SnowValueNoise2D(float2(IN.uv.x / 0.3, 7.1)) * 0.3);
+                    snowMask = max(snowMask, lipBreakNoise * 0.85 * (1.0 - smoothstep(0.05 * rimDepth, 0.14 * rimDepth, heightBelowTop + lipCutNoise)));
                     float ringTerm = maskA >= maskB ? (maskA >= maskC ? ringTermA : ringTermC) : (maskB >= maskC ? ringTermB : ringTermC);
                     ringTerm = lerp(ringTerm, 1.0, upFacingSnowMask);
                     float3 snowBlueTint = _CliffSnowColour.rgb * float3(0.78, 0.84, 1.0);
-                    float3 snowAlbedo = lerp(snowBlueTint, _CliffSnowColour.rgb, ringTerm) * lerp(1.0, facetTone, 0.4);
+                    // 0.82: unshaded rim snow on the sun-facing shoulder came out brighter than the lit ground snow beside it (round 19).
+                    float3 snowAlbedo = 0.82 * lerp(snowBlueTint, _CliffSnowColour.rgb, ringTerm) * lerp(1.0, facetTone, 0.4 * smoothstep(0.3 * rimDepth, 0.45 * rimDepth, heightBelowTop));
                     albedo = lerp(albedo, snowAlbedo, snowMask);
                     float droopValueNoise = 0.88 + 0.24 * SnowValueNoise2D(float2(IN.uv.x, heightBelowTop) / 0.25);
                     albedo = lerp(albedo, _CliffSnowColour.rgb * droopValueNoise * droopEdgeFactor, droopMask);

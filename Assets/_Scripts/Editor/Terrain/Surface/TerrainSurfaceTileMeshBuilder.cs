@@ -16,6 +16,8 @@ public sealed class TerrainSurfaceTileBuild
     public int wallQuadCount;
     public int groundTriangleCount;
     public int crackCatcherTriangleCount;
+    // 256x256 row-major wall-distance field (R foot, G rim, B foot wall height, A rim wall height); null when the tile has no walls.
+    public Color[] wallFieldPixels;
 }
 
 // Pure mesh generation for one tile of the movable-cliff surface field; no scene or AssetDatabase access.
@@ -27,6 +29,8 @@ public static class TerrainSurfaceTileMeshBuilder
     public const float EndAlongNudgeMetres = 0.006f;
     public const float CrackCatcherDropMetres = 0.05f;
     public const float WallOverlapMetres = 0.08f;
+    public const int WallFieldResolution = 256;
+    public const float WallFieldReachMetres = 4f;
 
     private const int CellsPerSide = 100;
     private const int GridVerticesPerSide = 101;
@@ -41,6 +45,11 @@ public static class TerrainSurfaceTileMeshBuilder
     // uv2 wall distances (foot x, rim y) clamp here; 3.0 metres means no wall is in reach. The shader contact shadow still fades over 1.5 m.
     private const float WallDistanceReachMetres = 3.0f;
     private const float ContactShadowHeightToleranceMetres = 0.25f;
+
+    // Shipped formation scales chosen in look round 19 (2026-11-29); still settable from execute_code for A/B captures.
+    public static float LookTuningShoulderScale = 1f;
+    public static float LookTuningSkirtScale = 0f;
+    public static float LookTuningReliefScale = 0.25f;
 
     private struct WallFootSegment
     {
@@ -186,7 +195,7 @@ public static class TerrainSurfaceTileMeshBuilder
     // Per-stage durations of the most recent Build, read by the orchestrator for the G2 budget.
     public static string LastBuildStageTimings = "";
 
-    private static readonly string[] BuildStageNames = { "bucket", "cells", "weld", "taper", "lean", "uvContinuity", "relief", "creaseNormals", "contactShadow", "tileMesh", "collider+offsets" };
+    private static readonly string[] BuildStageNames = { "bucket", "cells", "weld", "taper", "lean", "uvContinuity", "relief", "creaseNormals", "contactShadow", "wallField", "tileMesh", "collider+offsets" };
 
     public static TerrainSurfaceTileBuild Build(TerrainTileData data, TerrainSurfaceField field, float verticalOffsetMetres)
     {
@@ -254,7 +263,10 @@ public static class TerrainSurfaceTileMeshBuilder
         stageCumulativeMilliseconds.Add(stageStopwatch.Elapsed.TotalMilliseconds);
         FillGroundContactShadowDistances(context);
         stageCumulativeMilliseconds.Add(stageStopwatch.Elapsed.TotalMilliseconds);
+        Color[] wallFieldPixels = BakeWallFieldPixels(context);
+        stageCumulativeMilliseconds.Add(stageStopwatch.Elapsed.TotalMilliseconds);
         TerrainSurfaceTileBuild result = new TerrainSurfaceTileBuild();
+        result.wallFieldPixels = wallFieldPixels;
         result.tileMesh = CreateTileMesh(context);
         stageCumulativeMilliseconds.Add(stageStopwatch.Elapsed.TotalMilliseconds);
         result.tallWallColliderMesh = CreateColliderMesh(context);
@@ -1288,6 +1300,9 @@ public static class TerrainSurfaceTileMeshBuilder
                 shoulderOutward *= tJunctionTaper;
                 skirtOutward *= tJunctionTaper;
                 reliefOutward *= tJunctionTaper;
+                shoulderOutward *= LookTuningShoulderScale;
+                skirtOutward *= LookTuningSkirtScale;
+                reliefOutward *= LookTuningReliefScale;
                 float magnitude = shoulderOutward + skirtOutward + reliefOutward;
                 if (!SharedRockFormationEnabled)
                 {
@@ -1931,6 +1946,124 @@ public static class TerrainSurfaceTileMeshBuilder
             contactShadowFootRimDistances[vertexIndex] = new Vector2(nearestDistance, nearestRimDistance);
             contactShadowWallHeights[vertexIndex] = new Vector2(nearestFootWallHeight, nearestRimWallHeight);
         }
+    }
+
+    private static float DistanceToSegmentClamped(float2 point, float2 segmentStart, float2 segmentEnd)
+    {
+        float2 delta = segmentEnd - segmentStart;
+        float lengthSquared = math.dot(delta, delta);
+        float2 offset = point - segmentStart;
+        float parameter = lengthSquared > 1e-12f ? math.saturate(math.dot(offset, delta) / lengthSquared) : 0f;
+        return math.length(offset - delta * parameter);
+    }
+
+    private static Color[] BakeWallFieldPixels(BuildContext context)
+    {
+        if (context.wallFootSegments.Count == 0) return null;
+
+        int resolution = WallFieldResolution;
+        int pixelCount = resolution * resolution;
+        float texelSizeMetres = TerrainTileData.TileSizeMetres / resolution;
+        float reachSquared = WallFieldReachMetres * WallFieldReachMetres;
+        float[] footDistancesSquared = new float[pixelCount];
+        float[] rimDistancesSquared = new float[pixelCount];
+        float[] nearestWallDistancesSquared = new float[pixelCount];
+        float[] footHeights = new float[pixelCount];
+        float[] rimHeights = new float[pixelCount];
+        for (int pixelIndex = 0; pixelIndex < pixelCount; pixelIndex++)
+        {
+            footDistancesSquared[pixelIndex] = reachSquared;
+            rimDistancesSquared[pixelIndex] = reachSquared;
+            nearestWallDistancesSquared[pixelIndex] = float.MaxValue;
+        }
+
+        int segmentCount = context.wallFootSegments.Count;
+        for (int segmentIndex = 0; segmentIndex < segmentCount; segmentIndex++)
+        {
+            WallFootSegment segment = context.wallFootSegments[segmentIndex];
+            float footStartX = segment.start.x;
+            float footStartZ = segment.start.y;
+            float footDeltaX = segment.end.x - footStartX;
+            float footDeltaZ = segment.end.y - footStartZ;
+            float footDeltaLengthSquared = footDeltaX * footDeltaX + footDeltaZ * footDeltaZ;
+            float footInverseLengthSquared = footDeltaLengthSquared > 1e-12f ? 1f / footDeltaLengthSquared : 0f;
+            float rimStartX = segment.rimStart.x;
+            float rimStartZ = segment.rimStart.y;
+            float rimDeltaX = segment.rimEnd.x - rimStartX;
+            float rimDeltaZ = segment.rimEnd.y - rimStartZ;
+            float rimDeltaLengthSquared = rimDeltaX * rimDeltaX + rimDeltaZ * rimDeltaZ;
+            float rimInverseLengthSquared = rimDeltaLengthSquared > 1e-12f ? 1f / rimDeltaLengthSquared : 0f;
+            float segmentFootHeight = segment.footHeightMetres;
+            float segmentRimHeight = segment.rimHeightMetres;
+
+            float segmentMinX = Mathf.Min(Mathf.Min(footStartX, segment.end.x), Mathf.Min(rimStartX, segment.rimEnd.x));
+            float segmentMaxX = Mathf.Max(Mathf.Max(footStartX, segment.end.x), Mathf.Max(rimStartX, segment.rimEnd.x));
+            float segmentMinZ = Mathf.Min(Mathf.Min(footStartZ, segment.end.y), Mathf.Min(rimStartZ, segment.rimEnd.y));
+            float segmentMaxZ = Mathf.Max(Mathf.Max(footStartZ, segment.end.y), Mathf.Max(rimStartZ, segment.rimEnd.y));
+            float tileMinX = context.tileMin.x;
+            float tileMinZ = context.tileMin.y;
+            int firstPixelX = Mathf.Max(0, (int)Mathf.Floor((segmentMinX - WallFieldReachMetres - tileMinX) / texelSizeMetres - 0.5f));
+            int lastPixelX = Mathf.Min(resolution - 1, (int)Mathf.Ceil((segmentMaxX + WallFieldReachMetres - tileMinX) / texelSizeMetres - 0.5f));
+            int firstPixelZ = Mathf.Max(0, (int)Mathf.Floor((segmentMinZ - WallFieldReachMetres - tileMinZ) / texelSizeMetres - 0.5f));
+            int lastPixelZ = Mathf.Min(resolution - 1, (int)Mathf.Ceil((segmentMaxZ + WallFieldReachMetres - tileMinZ) / texelSizeMetres - 0.5f));
+
+            for (int pixelZ = firstPixelZ; pixelZ <= lastPixelZ; pixelZ++)
+            {
+                float texelZ = tileMinZ + (pixelZ + 0.5f) * texelSizeMetres;
+                float boundsGapZ = segmentMinZ - texelZ;
+                if (texelZ - segmentMaxZ > boundsGapZ) boundsGapZ = texelZ - segmentMaxZ;
+                if (boundsGapZ < 0f) boundsGapZ = 0f;
+                float boundsGapZSquared = boundsGapZ * boundsGapZ;
+                if (boundsGapZSquared >= reachSquared) continue;
+                int rowStartIndex = pixelZ * resolution;
+
+                for (int pixelX = firstPixelX; pixelX <= lastPixelX; pixelX++)
+                {
+                    int pixelIndex = rowStartIndex + pixelX;
+                    float texelX = tileMinX + (pixelX + 0.5f) * texelSizeMetres;
+                    float boundsGapX = segmentMinX - texelX;
+                    if (texelX - segmentMaxX > boundsGapX) boundsGapX = texelX - segmentMaxX;
+                    if (boundsGapX < 0f) boundsGapX = 0f;
+                    float boundsDistanceSquared = boundsGapX * boundsGapX + boundsGapZSquared;
+                    float nearestWallSquared = nearestWallDistancesSquared[pixelIndex];
+                    if (boundsDistanceSquared >= reachSquared || boundsDistanceSquared >= nearestWallSquared) continue;
+
+                    float footOffsetX = texelX - footStartX;
+                    float footOffsetZ = texelZ - footStartZ;
+                    float footParameter = (footOffsetX * footDeltaX + footOffsetZ * footDeltaZ) * footInverseLengthSquared;
+                    if (footParameter < 0f) footParameter = 0f; else if (footParameter > 1f) footParameter = 1f;
+                    float footGapX = footOffsetX - footDeltaX * footParameter;
+                    float footGapZ = footOffsetZ - footDeltaZ * footParameter;
+                    float footDistanceSquared = footGapX * footGapX + footGapZ * footGapZ;
+
+                    float rimOffsetX = texelX - rimStartX;
+                    float rimOffsetZ = texelZ - rimStartZ;
+                    float rimParameter = (rimOffsetX * rimDeltaX + rimOffsetZ * rimDeltaZ) * rimInverseLengthSquared;
+                    if (rimParameter < 0f) rimParameter = 0f; else if (rimParameter > 1f) rimParameter = 1f;
+                    float rimGapX = rimOffsetX - rimDeltaX * rimParameter;
+                    float rimGapZ = rimOffsetZ - rimDeltaZ * rimParameter;
+                    float rimDistanceSquared = rimGapX * rimGapX + rimGapZ * rimGapZ;
+
+                    if (footDistanceSquared < footDistancesSquared[pixelIndex]) footDistancesSquared[pixelIndex] = footDistanceSquared;
+                    if (rimDistanceSquared < rimDistancesSquared[pixelIndex]) rimDistancesSquared[pixelIndex] = rimDistanceSquared;
+
+                    float wallDistanceSquared = footDistanceSquared < rimDistanceSquared ? footDistanceSquared : rimDistanceSquared;
+                    if (wallDistanceSquared < nearestWallSquared)
+                    {
+                        nearestWallDistancesSquared[pixelIndex] = wallDistanceSquared;
+                        footHeights[pixelIndex] = segmentFootHeight;
+                        rimHeights[pixelIndex] = segmentRimHeight;
+                    }
+                }
+            }
+        }
+
+        Color[] pixels = new Color[pixelCount];
+        for (int pixelIndex = 0; pixelIndex < pixelCount; pixelIndex++)
+        {
+            pixels[pixelIndex] = new Color(Mathf.Sqrt(footDistancesSquared[pixelIndex]), Mathf.Sqrt(rimDistancesSquared[pixelIndex]), footHeights[pixelIndex], rimHeights[pixelIndex]);
+        }
+        return pixels;
     }
 
     // Vertex order is start-bottom, end-bottom, end-top, start-top; (0,1,2) faces the left of start->end.

@@ -673,8 +673,23 @@ namespace StitchPunk.Tests
         {
             TerrainTileData flatTileData;
             TerrainTileData shapedTileData;
-            TerrainSurfaceTileBuild flatBuild = BuildFormationTile(0.6f, false, out flatTileData);
-            TerrainSurfaceTileBuild shapedBuild = BuildFormationTile(0.6f, true, out shapedTileData);
+            // The shipped relief scale is quartered (look round 19); this pins the unscaled formation maths.
+            float shippedReliefScale = TerrainSurfaceTileMeshBuilder.LookTuningReliefScale;
+            float shippedSkirtScale = TerrainSurfaceTileMeshBuilder.LookTuningSkirtScale;
+            TerrainSurfaceTileMeshBuilder.LookTuningReliefScale = 1f;
+            TerrainSurfaceTileMeshBuilder.LookTuningSkirtScale = 1f;
+            TerrainSurfaceTileBuild flatBuild;
+            TerrainSurfaceTileBuild shapedBuild;
+            try
+            {
+                flatBuild = BuildFormationTile(0.6f, false, out flatTileData);
+                shapedBuild = BuildFormationTile(0.6f, true, out shapedTileData);
+            }
+            finally
+            {
+                TerrainSurfaceTileMeshBuilder.LookTuningReliefScale = shippedReliefScale;
+                TerrainSurfaceTileMeshBuilder.LookTuningSkirtScale = shippedSkirtScale;
+            }
             List<Vector3> flatWallVertices = WallVerticesInWorld(flatBuild, new Vector2Int(0, 0));
             List<Vector3> shapedWallVertices = WallVerticesInWorld(shapedBuild, new Vector2Int(0, 0));
             List<Vector2> shapedUvs0 = new List<Vector2>();

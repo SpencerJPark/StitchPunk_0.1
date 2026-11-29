@@ -166,8 +166,14 @@ public static class TerrainOutlineDetail
         }
 
         List<float2> preCrumbleOutline = new List<float2>(outline);
-        outline = CrumbleOutline(outline, seed);
-        outline = AddArcLengthChunks(outline, seed);
+        if (settings.crumbleStrength01 > 0f)
+        {
+            outline = CrumbleOutline(outline, seed, settings.crumbleStrength01);
+        }
+        if (settings.arcChunkStrength01 > 0f)
+        {
+            outline = AddArcLengthChunks(outline, seed, settings.arcChunkStrength01);
+        }
         // A wall cannot fit a hairpin wedge; the rim tore open (round 12).
         RemoveSpikes(outline);
         if (SelfIntersects(outline))
@@ -292,7 +298,7 @@ public static class TerrainOutlineDetail
     public static ArcChunkShapeSample SampleArcChunkShape(float width, uint seed)
     {
         Unity.Mathematics.Random rng = new Unity.Mathematics.Random(math.max(1u, math.hash(new uint2(seed ^ ArcChunkSalt, 0u))));
-        ArcChunk chunk = RollArcChunk(ref rng, 0f, width);
+        ArcChunk chunk = RollArcChunk(ref rng, 0f, width, 1f);
         return new ArcChunkShapeSample
         {
             width = width,
@@ -303,12 +309,12 @@ public static class TerrainOutlineDetail
         };
     }
 
-    private static ArcChunk RollArcChunk(ref Unity.Mathematics.Random rng, float startArc, float endArc)
+    private static ArcChunk RollArcChunk(ref Unity.Mathematics.Random rng, float startArc, float endArc, float depthStrength01)
     {
         float width = endArc - startArc;
         bool isJut = rng.NextFloat() >= ArcChunkBiteChance;
         float depthCapFraction = isJut ? ArcChunkJutDepthCapFractionOfWidth : ArcChunkDepthCapFractionOfWidth;
-        float depth = math.min(rng.NextFloat(ArcChunkDepthMinMetres, ArcChunkDepthMaxMetres), width * depthCapFraction);
+        float depth = math.min(rng.NextFloat(ArcChunkDepthMinMetres, ArcChunkDepthMaxMetres), width * depthCapFraction) * depthStrength01;
         bool nearSideIsSteep = rng.NextFloat() < 0.5f;
         float steepMinFraction = isJut ? ArcChunkJutSteepSkewMinFractionOfDepth : ArcChunkSteepSkewMinFractionOfDepth;
         float steepMaxFraction = isJut ? ArcChunkJutSteepSkewMaxFractionOfDepth : ArcChunkSteepSkewMaxFractionOfDepth;
@@ -356,7 +362,7 @@ public static class TerrainOutlineDetail
     }
 
     // Plan-outline character must not depend on how densely the control polygon was traced, so chunks are laid by arc length.
-    private static List<float2> AddArcLengthChunks(List<float2> outline, uint seed)
+    private static List<float2> AddArcLengthChunks(List<float2> outline, uint seed, float depthStrength01)
     {
         if (outline.Count < 3)
         {
@@ -376,7 +382,7 @@ public static class TerrainOutlineDetail
         List<float2> spans = LayArcChunkSpans(totalArc, seed);
         for (int spanIndex = 0; spanIndex < spans.Count; spanIndex++)
         {
-            ArcChunk chunk = RollArcChunk(ref rng, spans[spanIndex].x, spans[spanIndex].y);
+            ArcChunk chunk = RollArcChunk(ref rng, spans[spanIndex].x, spans[spanIndex].y, depthStrength01);
             bool gapIsStraight = rng.NextFloat() < StraightGapChance;
             chunk.gapEndArc = spanIndex + 1 < spans.Count ? spans[spanIndex + 1].x : totalArc - 0.1f;
             chunk.gapAfterIsStraight = gapIsStraight && chunk.gapEndArc > chunk.endArc + 0.5f;
@@ -575,18 +581,18 @@ public static class TerrainOutlineDetail
     }
 
     // MC-D4b: rocky at every scale. Runs stay straight; breaks push sideways so corners are hard, never a wiggle.
-    private static List<float2> CrumbleOutline(List<float2> outline, uint seed)
+    private static List<float2> CrumbleOutline(List<float2> outline, uint seed, float strength01)
     {
         if (outline.Count < 3)
         {
             return outline;
         }
-        List<float2> coarse = CrumbleLevel(outline, seed, CoarseCrumbleSalt, false);
+        List<float2> coarse = CrumbleLevel(outline, seed, CoarseCrumbleSalt, false, strength01);
         if (SelfIntersects(coarse))
         {
             coarse = outline;
         }
-        List<float2> fine = CrumbleLevel(coarse, seed, FineCrumbleSalt, true);
+        List<float2> fine = CrumbleLevel(coarse, seed, FineCrumbleSalt, true, strength01);
         if (SelfIntersects(fine))
         {
             fine = coarse;
@@ -594,7 +600,7 @@ public static class TerrainOutlineDetail
         return fine;
     }
 
-    private static List<float2> CrumbleLevel(List<float2> polygon, uint seed, uint salt, bool isFineLevel)
+    private static List<float2> CrumbleLevel(List<float2> polygon, uint seed, uint salt, bool isFineLevel, float strength01)
     {
         List<float2> crumbled = new List<float2>(polygon.Count * 3);
         for (int segmentIndex = 0; segmentIndex < polygon.Count; segmentIndex++)
@@ -604,17 +610,17 @@ public static class TerrainOutlineDetail
             float2 segmentEnd = polygon[(segmentIndex + 1) % polygon.Count];
             if (isFineLevel)
             {
-                AppendFineCrumbledSegment(crumbled, segmentStart, segmentEnd, ref rng);
+                AppendFineCrumbledSegment(crumbled, segmentStart, segmentEnd, ref rng, strength01);
             }
             else
             {
-                AppendCoarseCrumbledSegment(crumbled, segmentStart, segmentEnd, ref rng);
+                AppendCoarseCrumbledSegment(crumbled, segmentStart, segmentEnd, ref rng, strength01);
             }
         }
         return crumbled;
     }
 
-    private static void AppendCoarseCrumbledSegment(List<float2> output, float2 segmentStart, float2 segmentEnd, ref Unity.Mathematics.Random rng)
+    private static void AppendCoarseCrumbledSegment(List<float2> output, float2 segmentStart, float2 segmentEnd, ref Unity.Mathematics.Random rng, float strength01)
     {
         output.Add(segmentStart);
         float2 delta = segmentEnd - segmentStart;
@@ -638,13 +644,13 @@ public static class TerrainOutlineDetail
             float previousDistance = breakIndex == 0 ? 0f : breakDistances[breakIndex - 1];
             float nextDistance = breakIndex == breakDistances.Count - 1 ? length : breakDistances[breakIndex + 1];
             float shorterNeighbourRun = math.min(breakDistances[breakIndex] - previousDistance, nextDistance - breakDistances[breakIndex]);
-            float pushMetres = math.min(rng.NextFloat(CoarsePushMinMetres, CoarsePushMaxMetres), shorterNeighbourRun * CoarsePushCapFractionOfRun);
+            float pushMetres = math.min(rng.NextFloat(CoarsePushMinMetres, CoarsePushMaxMetres), shorterNeighbourRun * CoarsePushCapFractionOfRun) * strength01;
             float signedPush = rng.NextBool() ? pushMetres : -pushMetres;
             output.Add(segmentStart + direction * breakDistances[breakIndex] + outwardNormal * signedPush);
         }
     }
 
-    private static void AppendFineCrumbledSegment(List<float2> output, float2 segmentStart, float2 segmentEnd, ref Unity.Mathematics.Random rng)
+    private static void AppendFineCrumbledSegment(List<float2> output, float2 segmentStart, float2 segmentEnd, ref Unity.Mathematics.Random rng, float strength01)
     {
         output.Add(segmentStart);
         float2 delta = segmentEnd - segmentStart;
@@ -662,12 +668,12 @@ public static class TerrainOutlineDetail
         float previousPush = 0f;
         while (length - cursor >= FineSubRunMinMetres)
         {
-            if (rng.NextFloat() < FineBiteChancePerBreak)
+            if (rng.NextFloat() < FineBiteChancePerBreak * strength01)
             {
                 float biteWidth = rng.NextFloat(FineBiteWidthMinMetres, FineBiteWidthMaxMetres);
                 if (cursor + biteWidth <= length - FineSubRunMinMetres)
                 {
-                    float biteDepth = rng.NextFloat(FineBiteDepthMinMetres, FineBiteDepthMaxMetres);
+                    float biteDepth = rng.NextFloat(FineBiteDepthMinMetres, FineBiteDepthMaxMetres) * strength01;
                     float signedDepth = rng.NextBool() ? biteDepth : -biteDepth;
                     output.Add(segmentStart + direction * cursor + outwardNormal * signedDepth);
                     // The far side steps back at a different depth, so a bite reads as a broken chunk, not a rectangular notch.
@@ -676,7 +682,7 @@ public static class TerrainOutlineDetail
                     continue;
                 }
             }
-            float pushMetres = rng.NextFloat(FinePushMinMetres, FinePushMaxMetres);
+            float pushMetres = rng.NextFloat(FinePushMinMetres, FinePushMaxMetres) * strength01;
             float signedPush = math.clamp(previousPush * 0.6f + (rng.NextBool() ? pushMetres : -pushMetres) * 0.7f, -FinePushMaxMetres, FinePushMaxMetres);
             previousPush = signedPush;
             output.Add(segmentStart + direction * cursor + outwardNormal * signedPush);

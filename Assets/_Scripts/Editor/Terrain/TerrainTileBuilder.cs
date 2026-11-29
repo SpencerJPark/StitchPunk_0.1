@@ -102,8 +102,64 @@ public static class TerrainTileBuilder
         EditorUtility.SetDirty(tileData);
         EditorUtility.SetDirty(mesh);
         EditorUtility.SetDirty(tile);
+        ApplyWallFieldTexture(tile, tileData);
         AssetDatabase.SaveAssetIfDirty(tileData);
         EditorSceneManager.MarkSceneDirty(tile.gameObject.scene);
+    }
+
+    const string WallFieldTextureName = "WallField";
+
+    static void ApplyWallFieldTexture(TerrainTile tile, TerrainTileData tileData)
+    {
+        MeshRenderer tileRenderer = tile.GetComponent<MeshRenderer>();
+        Material groundMaterial = tileRenderer != null ? tileRenderer.sharedMaterial : null;
+
+        if (!lastBuildWasSurface || lastSurfaceBuild.wallFieldPixels == null)
+        {
+            if (groundMaterial != null && groundMaterial.HasProperty("_WallFieldBounds"))
+            {
+                groundMaterial.SetVector("_WallFieldBounds", Vector4.zero);
+                groundMaterial.SetTexture("_WallFieldTex", null);
+                EditorUtility.SetDirty(groundMaterial);
+            }
+            return;
+        }
+
+        int resolution = TerrainSurfaceTileMeshBuilder.WallFieldResolution;
+        Texture2D texture = null;
+        foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(tileData)))
+        {
+            Texture2D candidate = asset as Texture2D;
+            if (candidate != null && candidate.name == WallFieldTextureName)
+            {
+                texture = candidate;
+                break;
+            }
+        }
+
+        if (texture == null)
+        {
+            texture = new Texture2D(resolution, resolution, TextureFormat.RGBAHalf, false, true);
+            texture.name = WallFieldTextureName;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+            AssetDatabase.AddObjectToAsset(texture, tileData);
+        }
+        else if (texture.width != resolution || texture.height != resolution || texture.format != TextureFormat.RGBAHalf)
+        {
+            texture.Reinitialize(resolution, resolution, TextureFormat.RGBAHalf, false);
+        }
+
+        texture.SetPixels(lastSurfaceBuild.wallFieldPixels);
+        texture.Apply(false, false);
+        EditorUtility.SetDirty(texture);
+
+        if (groundMaterial == null || !groundMaterial.HasProperty("_WallFieldTex")) return;
+        Vector2 minCorner = tileData.WorldMinCorner();
+        groundMaterial.SetTexture("_WallFieldTex", texture);
+        groundMaterial.SetVector("_WallFieldBounds",
+            new Vector4(minCorner.x, minCorner.y, TerrainTileData.TileSizeMetres, TerrainTileData.TileSizeMetres));
+        EditorUtility.SetDirty(groundMaterial);
     }
 
     [MenuItem("Stitch Punk/Terrain/Rebuild Selected Tile Mesh")]
