@@ -30,6 +30,23 @@ public static class TerrainOutlineDetail
     private const float FineBiteWidthMaxMetres = 0.6f;
     private const float FineBiteDepthMinMetres = 0.15f;
     private const float FineBiteDepthMaxMetres = 0.35f;
+    private const uint ArcChunkSalt = 0x85EBCA6Bu;
+    private const float ArcChunkGapMinMetres = 1.5f;
+    private const float ArcChunkGapMaxMetres = 5f;
+    private const float ArcChunkWidthMinMetres = 0.7f;
+    private const float ArcChunkWidthMaxMetres = 2.6f;
+    private const float ArcChunkDepthMinMetres = 0.3f;
+    private const float ArcChunkDepthMaxMetres = 1f;
+    private const float ArcChunkDepthCapFractionOfWidth = 0.6f;
+    private const float ArcChunkBiteChance = 0.65f;
+    private const float ArcChunkSkewMinFractionOfDepth = 0.5f;
+    private const float ArcChunkSkewMaxFractionOfDepth = 1.4f;
+    private const float ArcChunkSkewSumMaxFractionOfWidth = 0.8f;
+    private const float ArcChunkBreakMinFraction = 0.3f;
+    private const float ArcChunkBreakMaxFraction = 0.7f;
+    private const float ArcChunkBreakOffsetFractionOfDepth = 0.35f;
+    private const float ArcChunkFarDepthMinFraction = 0.55f;
+    private const float ArcChunkMaxCornerTurnDegrees = 60f;
 
     private class NotchFeature
     {
@@ -66,6 +83,22 @@ public static class TerrainOutlineDetail
             return control;
         }
 
+        // The whole pipeline runs relative to the first control point so float rounding does not depend on world position.
+        float2 pipelineOrigin = control[0];
+        for (int pointIndex = 0; pointIndex < control.Count; pointIndex++)
+        {
+            control[pointIndex] -= pipelineOrigin;
+        }
+        List<float2> relativeResult = BuildDetailedOutlineRelativeToOrigin(control, settings, seed);
+        for (int pointIndex = 0; pointIndex < relativeResult.Count; pointIndex++)
+        {
+            relativeResult[pointIndex] += pipelineOrigin;
+        }
+        return relativeResult;
+    }
+
+    private static List<float2> BuildDetailedOutlineRelativeToOrigin(List<float2> control, in TerrainOutlineDetailSettings settings, uint seed)
+    {
         List<EdgeDetail> edges = new List<EdgeDetail>(control.Count);
         for (int edgeIndex = 0; edgeIndex < control.Count; edgeIndex++)
         {
@@ -121,6 +154,7 @@ public static class TerrainOutlineDetail
 
         List<float2> preCrumbleOutline = new List<float2>(outline);
         outline = CrumbleOutline(outline, seed);
+        outline = AddArcLengthChunks(outline, seed);
         // A wall cannot fit a hairpin wedge; the rim tore open (round 12).
         RemoveSpikes(outline);
         if (SelfIntersects(outline))
@@ -133,6 +167,303 @@ public static class TerrainOutlineDetail
         // Dropping a close neighbour can leave a new sharp corner, so the spike pass runs last as well.
         RemoveSpikes(outline);
         return outline;
+    }
+
+    private struct ArcChunk
+    {
+        public float startArc;
+        public float endArc;
+        public float nearSkew;
+        public float farSkew;
+        public float nearDepth;
+        public float farDepth;
+        public float outwardSign;
+        public float breakFraction;
+        public float breakDepthOffset;
+        public float gapEndArc;
+        public bool gapAfterIsStraight;
+    }
+
+    private const float StraightGapChance = 0.7f;
+    private const float StraightGapMaxDeviationMetres = 0.35f;
+
+    // Removes the points inside a gap so it becomes one clean straight run; null when that would cut a bend.
+    private static List<float2> StraightenGap(List<float2> outline, float gapStartArc, float gapEndArc)
+    {
+        int count = outline.Count;
+        float[] cumulative = ComputeCumulativeArc(outline);
+        if (gapEndArc >= cumulative[count] - 0.05f || gapEndArc - gapStartArc < 0.2f)
+        {
+            return null;
+        }
+        int startSegment = FindSegmentIndex(cumulative, count, gapStartArc);
+        int endSegment = FindSegmentIndex(cumulative, count, gapEndArc);
+        float2 startDirection = SegmentDirection(outline, startSegment);
+        float2 endDirection = SegmentDirection(outline, endSegment);
+        float2 startPoint = outline[startSegment] + startDirection * (gapStartArc - cumulative[startSegment]);
+        float2 endPoint = outline[endSegment] + endDirection * (gapEndArc - cumulative[endSegment]);
+        float2 runDirection = math.normalizesafe(endPoint - startPoint);
+        float2 runNormal = new float2(runDirection.y, -runDirection.x);
+        List<float2> result = new List<float2>(count + 2);
+        bool startPointAdded = false;
+        bool endPointAdded = false;
+        for (int vertexIndex = 0; vertexIndex < count; vertexIndex++)
+        {
+            float vertexArc = cumulative[vertexIndex];
+            if (vertexArc <= gapStartArc + 1e-4f)
+            {
+                result.Add(outline[vertexIndex]);
+                continue;
+            }
+            if (!startPointAdded)
+            {
+                startPointAdded = true;
+                if (result.Count == 0 || cumulative[vertexIndex - 1] < gapStartArc - 1e-4f)
+                {
+                    result.Add(startPoint);
+                }
+            }
+            if (vertexArc < gapEndArc - 1e-4f)
+            {
+                if (math.abs(math.dot(outline[vertexIndex] - startPoint, runNormal)) > StraightGapMaxDeviationMetres)
+                {
+                    return null;
+                }
+                continue;
+            }
+            if (!endPointAdded)
+            {
+                endPointAdded = true;
+                if (vertexArc > gapEndArc + 1e-4f)
+                {
+                    result.Add(endPoint);
+                }
+            }
+            result.Add(outline[vertexIndex]);
+        }
+        return result;
+    }
+
+    // Plan-outline character must not depend on how densely the control polygon was traced, so chunks are laid by arc length.
+    private static List<float2> AddArcLengthChunks(List<float2> outline, uint seed)
+    {
+        if (outline.Count < 3)
+        {
+            return outline;
+        }
+        // Work relative to the first point so float rounding does not depend on where the outline sits in the world.
+        float2 origin = outline[0];
+        List<float2> relativeOutline = new List<float2>(outline.Count);
+        for (int pointIndex = 0; pointIndex < outline.Count; pointIndex++)
+        {
+            relativeOutline.Add(outline[pointIndex] - origin);
+        }
+        outline = relativeOutline;
+        float totalArc = ComputeCumulativeArc(outline)[outline.Count];
+        Unity.Mathematics.Random rng = new Unity.Mathematics.Random(math.max(1u, math.hash(new uint2(seed ^ ArcChunkSalt, 0u))));
+        List<ArcChunk> chunks = new List<ArcChunk>();
+        float arc = rng.NextFloat(0f, ArcChunkGapMaxMetres);
+        while (true)
+        {
+            float width = rng.NextFloat(ArcChunkWidthMinMetres, ArcChunkWidthMaxMetres);
+            float depth = math.min(rng.NextFloat(ArcChunkDepthMinMetres, ArcChunkDepthMaxMetres), width * ArcChunkDepthCapFractionOfWidth);
+            ArcChunk chunk = new ArcChunk
+            {
+                startArc = arc,
+                endArc = arc + width,
+                nearSkew = depth * rng.NextFloat(ArcChunkSkewMinFractionOfDepth, ArcChunkSkewMaxFractionOfDepth),
+                farSkew = depth * rng.NextFloat(ArcChunkSkewMinFractionOfDepth, ArcChunkSkewMaxFractionOfDepth),
+                nearDepth = depth,
+                farDepth = depth * rng.NextFloat(ArcChunkFarDepthMinFraction, 1f),
+                outwardSign = rng.NextFloat() < ArcChunkBiteChance ? -1f : 1f,
+                breakFraction = rng.NextFloat(ArcChunkBreakMinFraction, ArcChunkBreakMaxFraction),
+                breakDepthOffset = depth * rng.NextFloat(-ArcChunkBreakOffsetFractionOfDepth, ArcChunkBreakOffsetFractionOfDepth),
+            };
+            // Keep a floor: slanted sides must not eat the whole chunk width.
+            float skewSum = chunk.nearSkew + chunk.farSkew;
+            float skewSumLimit = width * ArcChunkSkewSumMaxFractionOfWidth;
+            if (skewSum >= skewSumLimit)
+            {
+                float skewScale = skewSumLimit / skewSum;
+                chunk.nearSkew *= skewScale;
+                chunk.farSkew *= skewScale;
+            }
+            float gap = rng.NextFloat(ArcChunkGapMinMetres, ArcChunkGapMaxMetres);
+            // Drawn last so every earlier random sequence is unchanged.
+            bool gapIsStraight = rng.NextFloat() < StraightGapChance;
+            if (chunk.endArc >= totalArc - 0.1f)
+            {
+                break;
+            }
+            chunk.gapEndArc = chunk.endArc + gap;
+            chunk.gapAfterIsStraight = gapIsStraight;
+            chunks.Add(chunk);
+            arc = chunk.endArc + gap;
+        }
+
+        // Last chunk first: earlier arc positions stay valid while later ones are rewritten.
+        for (int chunkIndex = chunks.Count - 1; chunkIndex >= 0; chunkIndex--)
+        {
+            if (chunks[chunkIndex].gapAfterIsStraight)
+            {
+                List<float2> straightened = StraightenGap(outline, chunks[chunkIndex].endArc, chunks[chunkIndex].gapEndArc);
+                if (straightened != null && !SelfIntersects(straightened))
+                {
+                    outline = straightened;
+                }
+            }
+            List<float2> chunked = BuildChunkedOutline(outline, chunks[chunkIndex]);
+            if (chunked != null && !SelfIntersects(chunked))
+            {
+                outline = chunked;
+            }
+        }
+        List<float2> absoluteOutline = new List<float2>(outline.Count);
+        for (int pointIndex = 0; pointIndex < outline.Count; pointIndex++)
+        {
+            absoluteOutline.Add(outline[pointIndex] + origin);
+        }
+        return absoluteOutline;
+    }
+
+    private static float[] ComputeCumulativeArc(List<float2> polygon)
+    {
+        float[] cumulative = new float[polygon.Count + 1];
+        for (int pointIndex = 0; pointIndex < polygon.Count; pointIndex++)
+        {
+            cumulative[pointIndex + 1] = cumulative[pointIndex] + math.distance(polygon[pointIndex], polygon[(pointIndex + 1) % polygon.Count]);
+        }
+        return cumulative;
+    }
+
+    private static int FindSegmentIndex(float[] cumulative, int segmentCount, float arc)
+    {
+        int segmentIndex = 0;
+        while (segmentIndex < segmentCount - 1 && cumulative[segmentIndex + 1] <= arc)
+        {
+            segmentIndex++;
+        }
+        return segmentIndex;
+    }
+
+    private static float2 SegmentDirection(List<float2> polygon, int segmentIndex)
+    {
+        return math.normalizesafe(polygon[(segmentIndex + 1) % polygon.Count] - polygon[segmentIndex]);
+    }
+
+    private static float2 OutwardNormalOf(float2 direction)
+    {
+        return new float2(direction.y, -direction.x);
+    }
+
+    private static float TurnDegreesBetween(float2 firstDirection, float2 secondDirection)
+    {
+        return math.degrees(math.acos(math.clamp(math.dot(firstDirection, secondDirection), -1f, 1f)));
+    }
+
+    private static float ChunkDepthAtArc(ArcChunk chunk, float arc)
+    {
+        float nearEnd = chunk.startArc + chunk.nearSkew;
+        float farStart = chunk.endArc - chunk.farSkew;
+        if (arc <= nearEnd)
+        {
+            return chunk.nearSkew > 1e-5f ? chunk.nearDepth * (arc - chunk.startArc) / chunk.nearSkew : chunk.nearDepth;
+        }
+        if (arc >= farStart)
+        {
+            return chunk.farSkew > 1e-5f ? chunk.farDepth * (chunk.endArc - arc) / chunk.farSkew : chunk.farDepth;
+        }
+        float floorLength = math.max(farStart - nearEnd, 1e-5f);
+        float breakArc = nearEnd + chunk.breakFraction * floorLength;
+        float breakDepth = math.lerp(chunk.nearDepth, chunk.farDepth, chunk.breakFraction) + chunk.breakDepthOffset;
+        if (arc <= breakArc)
+        {
+            return math.lerp(chunk.nearDepth, breakDepth, (arc - nearEnd) / math.max(breakArc - nearEnd, 1e-5f));
+        }
+        return math.lerp(breakDepth, chunk.farDepth, (arc - breakArc) / math.max(farStart - breakArc, 1e-5f));
+    }
+
+    // Returns null when the span crosses a sharp corner, so a chunk never folds over it.
+    private static List<float2> BuildChunkedOutline(List<float2> outline, ArcChunk chunk)
+    {
+        int count = outline.Count;
+        float[] cumulative = ComputeCumulativeArc(outline);
+        if (chunk.endArc >= cumulative[count] - 0.05f)
+        {
+            return null;
+        }
+        int startSegment = FindSegmentIndex(cumulative, count, chunk.startArc);
+        int endSegment = FindSegmentIndex(cumulative, count, chunk.endArc);
+        if (TurnDegreesBetween(SegmentDirection(outline, startSegment), SegmentDirection(outline, endSegment)) > ArcChunkMaxCornerTurnDegrees)
+        {
+            return null;
+        }
+        for (int vertexIndex = startSegment + 1; vertexIndex <= endSegment; vertexIndex++)
+        {
+            if (TurnDegreesBetween(SegmentDirection(outline, vertexIndex - 1), SegmentDirection(outline, vertexIndex)) > ArcChunkMaxCornerTurnDegrees)
+            {
+                return null;
+            }
+        }
+
+        List<float> entryArcs = new List<float>();
+        List<float2> entryPoints = new List<float2>();
+        float[] sampleArcs = new float[]
+        {
+            chunk.startArc,
+            chunk.startArc + chunk.nearSkew,
+            chunk.endArc - chunk.farSkew,
+            chunk.endArc,
+            chunk.startArc + chunk.nearSkew + chunk.breakFraction * (chunk.endArc - chunk.farSkew - chunk.startArc - chunk.nearSkew),
+        };
+        for (int sampleIndex = 0; sampleIndex < sampleArcs.Length; sampleIndex++)
+        {
+            float sampleArc = sampleArcs[sampleIndex];
+            int segmentIndex = FindSegmentIndex(cumulative, count, sampleArc);
+            float2 direction = SegmentDirection(outline, segmentIndex);
+            float2 onOutline = outline[segmentIndex] + direction * (sampleArc - cumulative[segmentIndex]);
+            InsertEntrySorted(entryArcs, entryPoints, sampleArc, onOutline + OutwardNormalOf(direction) * chunk.outwardSign * ChunkDepthAtArc(chunk, sampleArc));
+        }
+        for (int vertexIndex = startSegment + 1; vertexIndex <= endSegment; vertexIndex++)
+        {
+            float vertexArc = cumulative[vertexIndex];
+            if (vertexArc <= chunk.startArc + 1e-4f || vertexArc >= chunk.endArc - 1e-4f)
+            {
+                continue;
+            }
+            // Between the skew points the floor is two straight segments around the break sample, so interior vertices are dropped.
+            if (vertexArc > chunk.startArc + chunk.nearSkew && vertexArc < chunk.endArc - chunk.farSkew)
+            {
+                continue;
+            }
+            float2 averagedNormal = math.normalizesafe(OutwardNormalOf(SegmentDirection(outline, vertexIndex - 1)) + OutwardNormalOf(SegmentDirection(outline, vertexIndex)));
+            InsertEntrySorted(entryArcs, entryPoints, vertexArc, outline[vertexIndex] + averagedNormal * chunk.outwardSign * ChunkDepthAtArc(chunk, vertexArc));
+        }
+
+        List<float2> result = new List<float2>(count + entryPoints.Count);
+        bool startVertexCoincides = chunk.startArc - cumulative[startSegment] < 1e-4f;
+        int keepUntilIndex = startVertexCoincides ? startSegment - 1 : startSegment;
+        for (int pointIndex = 0; pointIndex <= keepUntilIndex; pointIndex++)
+        {
+            result.Add(outline[pointIndex]);
+        }
+        result.AddRange(entryPoints);
+        for (int pointIndex = endSegment + 1; pointIndex < count; pointIndex++)
+        {
+            result.Add(outline[pointIndex]);
+        }
+        return result;
+    }
+
+    private static void InsertEntrySorted(List<float> entryArcs, List<float2> entryPoints, float arc, float2 point)
+    {
+        int insertIndex = entryArcs.Count;
+        while (insertIndex > 0 && entryArcs[insertIndex - 1] > arc)
+        {
+            insertIndex--;
+        }
+        entryArcs.Insert(insertIndex, arc);
+        entryPoints.Insert(insertIndex, point);
     }
 
     private static void RemoveSpikes(List<float2> outline)

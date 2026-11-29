@@ -519,7 +519,9 @@ Shader "Painted/CliffFace"
                     // The rolled shoulder carries the top's snow as dense dabs that drift over the edge, not a solid band (round 10d).
                     float shoulderFacing = smoothstep(0.45, 0.75, normalWS.y) * step(heightBelowTop, heightAboveFoot);
                     // The round-12 rounded shoulder is always present; dense snow on it read as the rejected pale band, so it is sparse.
-                    rimLocalCoverage = max(rimLocalCoverage, rimCoverage * 0.45 * shoulderFacing);
+                    rimLocalCoverage = max(rimLocalCoverage, rimCoverage * 0.15 * shoulderFacing);
+                    // Break the rim spill along the run so it reads as separate clumps, not a continuous white roll.
+                    rimLocalCoverage *= smoothstep(0.35, 0.65, BandValueNoise(IN.uv.x / 1.8 + 63.1));
                     float footLocalCoverage = 0.0;
                     if (footClimb > 0.0)
                         footLocalCoverage = 0.85 * (1.0 - smoothstep(0.0, footClimb * (0.4 + 0.8 * noiseAlongFine), heightAboveFoot));
@@ -534,15 +536,10 @@ Shader "Painted/CliffFace"
                     float maskB = SnowDabGrid(wallPosition, 0.23 * snowDabScale, float2(0.117, 0.083), 0.06 * snowDabScale, 0.28 * snowDabScale, dabCoverage, 2.0, wallHeight, 0.55, 0.85, rimDepth, footClimb, ringTermB);
                     float maskC = SnowDabGrid(wallPosition, 0.15, float2(0.051, 0.139), 0.02, 0.045, _CliffSnowCover.z * 0.06, 3.0, wallHeight, 0.5, 0.5, 0.0, 0.0, ringTermC);
 
-                    // Solid band in the top 4 cm (fades over 4-10 cm) joins the lip to the snowy top, only along under half the run.
-                    float rimSolidMask = saturate(rimCoverage * 4.0) * (1.0 - smoothstep(0.04, 0.10, heightBelowTop))
-                                       * smoothstep(0.45, 0.7, BandValueNoise(IN.uv.x / 2.3 + 41.7));
-
                     float upFacingSnowMask = 0.0;
 
-                    float snowMask = saturate(1.0 - (1.0 - maskA) * (1.0 - maskB) * (1.0 - maskC) * (1.0 - rimSolidMask) * (1.0 - upFacingSnowMask));
+                    float snowMask = saturate(1.0 - (1.0 - maskA) * (1.0 - maskB) * (1.0 - maskC) * (1.0 - upFacingSnowMask));
                     float ringTerm = maskA >= maskB ? (maskA >= maskC ? ringTermA : ringTermC) : (maskB >= maskC ? ringTermB : ringTermC);
-                    ringTerm = lerp(ringTerm, 1.0, rimSolidMask);
                     ringTerm = lerp(ringTerm, 1.0, upFacingSnowMask);
                     float3 snowBlueTint = _CliffSnowColour.rgb * float3(0.78, 0.84, 1.0);
                     float3 snowAlbedo = lerp(snowBlueTint, _CliffSnowColour.rgb, ringTerm) * lerp(1.0, facetTone, 0.4);

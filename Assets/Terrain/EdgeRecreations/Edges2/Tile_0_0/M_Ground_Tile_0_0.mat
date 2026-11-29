@@ -82,6 +82,7 @@ Material:
     - _CliffStart: 0.45
     - _CliffTileSize: 6
     - _ContactShadowStrength: 0.6
+    - _EdgeBandDabCoreRatio: 2.4
     - _EdgeBandTileMetres: 3
     - _FootDriftSourceLayer: 3
     - _FootDriftWidth: 1.2
@@ -116,6 +117,7 @@ Material:
     - _EdgeBandTopColour: {r: 0.44, g: 0.42, b: 0.38, a: 1}
     - _EdgeBandWidthClamp: {r: 0.12, g: 1.6, b: 0, a: 0}
     - _EdgeBandWidthPerWallMetre: {r: 0.12, g: 0.12, b: 0, a: 0}
+    - _EdgeBandWidthShape: {r: 8, g: 0.1, b: 1.5, a: 0.3}
     - _FootDrift: {r: 0, g: 0, b: 0, a: 0}
     - _FootHatch: {r: 1, g: 0, b: 0, a: 0}
     - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}

@@ -99,6 +99,8 @@ Shader "Painted/Ground"
         _EdgeBandTopColour ("Edge band top tint", Color) = (1, 1, 1, 1)
         _EdgeBandFootColour ("Edge band foot tint", Color) = (1, 1, 1, 1)
         _EdgeBandInk ("Edge band ink (x width px, y strength, z keep top dabs, w break fraction)", Vector) = (1.5, 0.8, 0.8, 0.3)
+        _EdgeBandWidthShape ("Edge band width shape (x noise wavelength m, 0 = off; y min fraction, z max fraction, w inner raggedness m)", Vector) = (0, 0, 0, 0)
+        _EdgeBandDabCoreRatio ("Edge band top: ground this many times brighter than the band keeps its dabs", Float) = 2.4
         _RimColor ("Highlight rim (A = strength)", Color) = (0.95, 0.92, 0.80, 0.55)
         _InkColor ("Ink line (A = strength)", Color) = (0.12, 0.10, 0.12, 0.75)
 
@@ -171,6 +173,8 @@ Shader "Painted/Ground"
             half4  _EdgeBandTopColour;
             half4  _EdgeBandFootColour;
             float4 _EdgeBandInk;
+            float4 _EdgeBandWidthShape;
+            float  _EdgeBandDabCoreRatio;
             float  _FringeSize;
             float  _FringeStretch;
             float  _SplatGradStep;
@@ -710,13 +714,23 @@ Shader "Painted/Ground"
                         + 0.3 * (PaintedRaggedValueNoise(wxz / 0.9 + 37.9) - 0.5)
                         // Small bites so the boundary reads broken rock, not a smooth curve (round 12).
                         + 0.24 * (step(0.62, PaintedRaggedValueNoise(wxz / 0.35 + 5.3)) - 0.3);
+                    if (_EdgeBandWidthShape.x > 0.0)
+                    {
+                        float topWidthNoise = 0.7 * PaintedRaggedValueNoise(wxz / _EdgeBandWidthShape.x + 211.3)
+                            + 0.3 * PaintedRaggedValueNoise(wxz / (_EdgeBandWidthShape.x * 0.37) + 147.1);
+                        float topShapedWidth = topBaseWidth * lerp(_EdgeBandWidthShape.y, _EdgeBandWidthShape.z, smoothstep(0.3, 0.7, topWidthNoise));
+                        // Raggedness fades out where the band is nearly gone so bites cannot create a band from nothing.
+                        float topRaggedness = _EdgeBandWidthShape.w * (PaintedRaggedValueNoise(wxz / 0.8 + 301.7) - 0.5) * 2.0
+                            + 0.24 * (step(0.62, PaintedRaggedValueNoise(wxz / 0.35 + 5.3)) - 0.3);
+                        topLocalWidth = topShapedWidth + topRaggedness * saturate(topShapedWidth / 0.3);
+                    }
                     topLocalWidth = min(topLocalWidth, 2.85);
                     float topCut = IN.distanceToWallRim - topLocalWidth;
                     float topMask = 1.0 - smoothstep(-edgeBandRimDistanceAA, edgeBandRimDistanceAA, topCut);
                     float3 topBandColour = (float3)_EdgeBandTopColour.rgb * edgeBandSlabSample * 2.0;
                     // Snow dabs and other bright ground paint stay on top of the rock.
                     // Only dab cores survive (snow between dabs is ~2x the band): at 1.35 every snow pixel hid the band (round 12).
-                    float topGroundIsBrighter = step(2.4 * Luminance(topBandColour), Luminance(col));
+                    float topGroundIsBrighter = step(_EdgeBandDabCoreRatio * Luminance(topBandColour), Luminance(col));
                     topMask *= 1.0 - edgeBandKeepTopDabs * topGroundIsBrighter;
                     col = lerp(col, topBandColour, saturate(topMask * edgeBandTopStrength));
                     float topInkMask = (1.0 - smoothstep(0.0, edgeBandInkPixelWidth * edgeBandRimDistanceAA, abs(topCut)))
@@ -731,6 +745,15 @@ Shader "Painted/Ground"
                     float footLocalWidth = footBaseWidth * lerp(0.45, 1.4, PaintedRaggedValueNoise(wxz / 3.5 + 53.1))
                         + 0.3 * (PaintedRaggedValueNoise(wxz / 0.9 + 91.7) - 0.5)
                         + 0.24 * (step(0.62, PaintedRaggedValueNoise(wxz / 0.35 + 29.1)) - 0.3);
+                    if (_EdgeBandWidthShape.x > 0.0)
+                    {
+                        float footWidthNoise = 0.7 * PaintedRaggedValueNoise(wxz / _EdgeBandWidthShape.x + 419.9)
+                            + 0.3 * PaintedRaggedValueNoise(wxz / (_EdgeBandWidthShape.x * 0.37) + 263.3);
+                        float footShapedWidth = footBaseWidth * lerp(_EdgeBandWidthShape.y, _EdgeBandWidthShape.z, smoothstep(0.3, 0.7, footWidthNoise));
+                        float footRaggedness = _EdgeBandWidthShape.w * (PaintedRaggedValueNoise(wxz / 0.8 + 503.9) - 0.5) * 2.0
+                            + 0.24 * (step(0.62, PaintedRaggedValueNoise(wxz / 0.35 + 29.1)) - 0.3);
+                        footLocalWidth = footShapedWidth + footRaggedness * saturate(footShapedWidth / 0.3);
+                    }
                     footLocalWidth = min(footLocalWidth, 2.85);
                     float footCut = IN.distanceToWallFoot - footLocalWidth;
                     float footMask = 1.0 - smoothstep(-edgeBandFootDistanceAA, edgeBandFootDistanceAA, footCut);

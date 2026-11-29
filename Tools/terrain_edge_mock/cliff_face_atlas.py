@@ -1247,13 +1247,150 @@ def build_plateau_blocks():
     return grey, alpha
 
 
+PLATEAU_STACKED_SEED = 91
+PLATEAU_STACKED_TARGET_BODY_MEAN = 0.43
+PLATEAU_STACKED_MERGE_CHANCE = 0.25
+PLATEAU_STACKED_WARM_CHANCE = 0.25
+PLATEAU_STACKED_PREVIEW_PATH = os.path.join(PLATEAU_PREVIEW_DIRECTORY, "CliffFace_PlateauStacked_preview.png")
+
+
+def build_plateau_stacked_labels(rng):
+    column_index = np.arange(WIDTH, dtype=np.float32)
+    row_index = np.arange(HEIGHT, dtype=np.float32)[:, None]
+    tops = [0.0]
+    while tops[-1] < HEIGHT + 200:
+        tops.append(tops[-1] + float(rng.uniform(77.0, 230.0)))
+    boundaries = []
+    for top in tops:
+        wobble = periodic_noise(1, WIDTH, rng.uniform(90.0, 220.0), 1.0, rng)[0] * 11.0
+        boundaries.append(top + wobble)
+    boundaries[0] = np.full(WIDTH, -4.0, dtype=np.float64)
+    boundary_stack = np.array(boundaries, dtype=np.float32)
+    course_of_pixel = np.zeros((HEIGHT, WIDTH), dtype=np.int32)
+    for course in range(1, len(boundaries)):
+        course_of_pixel += (row_index >= boundary_stack[course][None, :]).astype(np.int32)
+    course_of_pixel = np.clip(course_of_pixel - 1, 0, len(tops) - 2)
+    labels = np.zeros((HEIGHT, WIDTH), dtype=np.int32)
+    spans_per_course = []
+    next_label = 1
+    for course in range(len(tops) - 1):
+        start = rng.uniform(0.0, WIDTH)
+        edges = [start]
+        while edges[-1] - start < WIDTH:
+            edges.append(edges[-1] + float(rng.uniform(154.0, 448.0)))
+        edges[-1] = start + WIDTH
+        edges = np.array(edges)
+        slants = rng.uniform(-0.12, 0.12, len(edges))
+        slants[-1] = slants[0]
+        middle_row = (tops[course] + tops[course + 1]) * 0.5
+        spans = []
+        for index in range(len(edges) - 1):
+            left = edges[index] + slants[index] * (row_index - middle_row)
+            right = edges[index + 1] + slants[index + 1] * (row_index - middle_row)
+            position = np.mod(column_index[None, :] - left, WIDTH)
+            width_here = np.mod(right - left, WIDTH)
+            inside = (position < width_here) & (course_of_pixel == course)
+            labels = np.where(inside, next_label, labels)
+            spans.append((float(edges[index]), float(edges[index + 1]), next_label))
+            next_label += 1
+        spans_per_course.append(spans)
+    parent = list(range(next_label))
+    for course in range(1, len(spans_per_course)):
+        for x0, x1, label in spans_per_course[course]:
+            if rng.random() >= PLATEAU_STACKED_MERGE_CHANCE:
+                continue
+            center = ((x0 + x1) * 0.5) % WIDTH
+            for above_x0, above_x1, above_label in spans_per_course[course - 1]:
+                if ((center - above_x0) % WIDTH) < (above_x1 - above_x0):
+                    parent[label] = parent[above_label]
+                    break
+    lookup = np.array([parent[index] for index in range(next_label)], dtype=np.int32)
+    return lookup[labels]
+
+
+def shift_rows_wrapped_free(image, shift):
+    shifted = np.roll(image, shift, axis=0)
+    if shift > 0:
+        shifted[:shift] = 0
+    return shifted
+
+
+def build_plateau_stacked():
+    rng = np.random.default_rng(PLATEAU_STACKED_SEED)
+    labels = build_plateau_stacked_labels(rng)
+    grid_x, grid_y = np.meshgrid(np.arange(WIDTH, dtype=np.float32), np.arange(HEIGHT, dtype=np.float32))
+    warp_x = grid_x + 16.0 * periodic_noise(HEIGHT, WIDTH, 40.0, 40.0, rng).astype(np.float32)
+    warp_y = grid_y + 12.0 * periodic_noise(HEIGHT, WIDTH, 50.0, 30.0, rng).astype(np.float32)
+    labels = cv2.remap(labels.astype(np.float32), warp_x, warp_y, cv2.INTER_NEAREST, borderMode=cv2.BORDER_WRAP).astype(np.int32)
+    label_count = int(labels.max()) + 1
+    row_grid = np.broadcast_to(np.arange(HEIGHT, dtype=np.float32)[:, None], (HEIGHT, WIDTH))
+    row_min = np.full(label_count, 1e9, dtype=np.float32)
+    row_max = np.full(label_count, -1e9, dtype=np.float32)
+    np.minimum.at(row_min, labels.ravel(), row_grid.ravel())
+    np.maximum.at(row_max, labels.ravel(), row_grid.ravel())
+    mass_height = np.maximum(row_max - row_min, 8.0)
+    relative_y = (row_grid - row_min[labels]) / mass_height[labels]
+
+    tone = 0.56 + rng.uniform(-0.06, 0.06, label_count)
+    value = tone[labels].astype(np.float32)
+    any_edge = ((labels != np.roll(labels, 1, axis=1)) | (labels != np.roll(labels, 1, axis=0))).astype(np.uint8)
+    inner_distance = cv2.distanceTransform((1 - any_edge).astype(np.uint8), cv2.DIST_L2, 5)
+    value = value + 0.14 * (smoothstep(0.0, 40.0, inner_distance) - 0.5)
+    value = value + 0.05 * (1.0 - smoothstep(0.0, 0.30, relative_y))
+    value = value - 0.08 * smoothstep(0.70, 1.0, relative_y)
+
+    edge_below = (labels != np.roll(labels, -1, axis=0)).astype(np.float32)
+    edge_below[-1, :] = 0.0
+    shadow = np.zeros((HEIGHT, WIDTH), np.float32)
+    for offset in range(1, 11):
+        shadow = np.maximum(shadow, shift_rows_wrapped_free(edge_below, offset) * (1.0 - (offset - 1) / 10.0))
+    value = value - 0.15 * shadow
+    edge_left = (labels != np.roll(labels, 1, axis=1)).astype(np.float32)
+    lit = np.zeros((HEIGHT, WIDTH), np.float32)
+    for offset in range(0, 14):
+        lit = np.maximum(lit, np.roll(edge_left, offset, axis=1) * (1.0 - offset / 14.0))
+    value = value + 0.03 * lit
+
+    value = value + 0.012 * periodic_noise(HEIGHT, WIDTH, 1.5, 1.5, rng) + 0.02 * periodic_noise(HEIGHT, WIDTH, 22.0, 16.0, rng)
+    depth = 1.0 - 0.38 * smoothstep(0.0, 1.0, np.clip(row_grid / (7.0 * PIXELS_PER_METER), 0.0, 1.0))
+    value = value * depth
+    value = value * (PLATEAU_STACKED_TARGET_BODY_MEAN / float(value[77:512].mean()))
+
+    edge_mask = np.zeros((HEIGHT, WIDTH), np.uint8)
+    for shift_axis, shift_amount in ((1, 1), (0, 1)):
+        edge_mask |= (labels != np.roll(labels, shift_amount, axis=shift_axis)).astype(np.uint8)
+    edge_mask[0, :] = 1
+    crevice = dilate_wrapped(edge_mask, 2).astype(np.float32)
+    breaks = smoothstep(-0.2, 0.2, periodic_noise(HEIGHT, WIDTH, 16.0, 10.0, rng) + 0.05)
+    ink = crevice * breaks
+    crack_mask = np.zeros((HEIGHT, WIDTH), np.float32)
+    for _ in range(int(rng.integers(6, 11))):
+        walk_crack(crack_mask, rng, rng.uniform(0.0, WIDTH), rng.uniform(20.0, 500.0),
+                   rng.uniform(1.0, 4.0) * PIXELS_PER_METER, rng.uniform(-8.0, 8.0), "vertical", 1, 4.0, 900.0)
+    ink_alpha = np.clip(np.maximum(blur_wrapped(ink, 0.6), 0.9 * blur_wrapped(crack_mask, 0.5)), 0.0, 1.0)
+    value = value * (1.0 - ink_alpha) + PLATEAU_INK_VALUE * ink_alpha
+    value = np.clip(value, 0.0, 1.0)
+
+    warm_masses = (rng.random(label_count) < PLATEAU_STACKED_WARM_CHANCE).astype(np.float32) * 0.45
+    warmth = blur_wrapped(warm_masses[labels], 1.2) * (1.0 - ink_alpha)
+    grey = np.clip(value * 255.0, 0, 255).astype(np.uint8)
+    alpha = (255 - np.round(255.0 * np.clip(warmth, 0.0, 1.0))).astype(np.uint8)
+    os.makedirs(PLATEAU_PREVIEW_DIRECTORY, exist_ok=True)
+    cv2.imwrite(PLATEAU_STACKED_PREVIEW_PATH, cv2.resize(grey, (WIDTH // 2, HEIGHT // 2), interpolation=cv2.INTER_AREA))
+    print("PlateauStacked body mean rows 77-512 %.3f, ink fraction (alpha>0.3) %.3f, masses %d, warm area %.3f" % (
+        grey[77:512].mean() / 255.0, float((ink_alpha > 0.3).mean()), len(np.unique(labels)), (1.0 - alpha / 255.0).mean()))
+    return grey, alpha
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--style", default="Rock", choices=sorted(list(STYLES) + ["Strata", "Plateau", "PlateauLegacy"]))
+    parser.add_argument("--style", default="Rock", choices=sorted(list(STYLES) + ["Strata", "Plateau", "PlateauBlocks", "PlateauLegacy"]))
     parser.add_argument("--out", required=True)
     arguments = parser.parse_args()
     alpha = None
     if arguments.style == "Plateau":
+        grey, alpha = build_plateau_stacked()
+    elif arguments.style == "PlateauBlocks":
         grey, alpha = build_plateau_blocks()
     elif arguments.style == "PlateauLegacy":
         grey, alpha = build_plateau()

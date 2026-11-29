@@ -260,6 +260,61 @@ namespace StitchPunk.Tests
             }
         }
 
+        private static List<float2> SubdivideEveryEdge(IReadOnlyList<float2> polygon, float spacingMetres)
+        {
+            List<float2> dense = new List<float2>();
+            for (int pointIndex = 0; pointIndex < polygon.Count; pointIndex++)
+            {
+                float2 start = polygon[pointIndex];
+                float2 end = polygon[(pointIndex + 1) % polygon.Count];
+                int pieceCount = math.max(1, (int)math.ceil(math.length(end - start) / spacingMetres));
+                for (int pieceIndex = 0; pieceIndex < pieceCount; pieceIndex++)
+                    dense.Add(math.lerp(start, end, pieceIndex / (float)pieceCount));
+            }
+            return dense;
+        }
+
+        private static float MeanDistanceToPolygon(IReadOnlyList<float2> points, IReadOnlyList<float2> polygon)
+        {
+            float sum = 0f;
+            for (int pointIndex = 0; pointIndex < points.Count; pointIndex++)
+            {
+                float best = float.MaxValue;
+                for (int segmentIndex = 0; segmentIndex < polygon.Count; segmentIndex++)
+                {
+                    float2 start = polygon[segmentIndex];
+                    float2 segment = polygon[(segmentIndex + 1) % polygon.Count] - start;
+                    float fraction = math.saturate(math.dot(points[pointIndex] - start, segment) / math.max(math.dot(segment, segment), 1e-8f));
+                    best = math.min(best, math.distance(points[pointIndex], start + segment * fraction));
+                }
+                sum += best;
+            }
+            return sum / points.Count;
+        }
+
+        [Test]
+        public void OutlineRaggednessDoesNotDependOnControlPointSpacing()
+        {
+            List<float2> sparse = new List<float2>
+            {
+                new float2(0f, 0f), new float2(38f, 2f), new float2(40f, 14f), new float2(30f, 25f), new float2(8f, 22f), new float2(-2f, 12f),
+            };
+            List<float2> dense = SubdivideEveryEdge(sparse, 2.5f);
+
+            float sparseMeanSum = 0f;
+            float denseMeanSum = 0f;
+            for (uint seed = 1u; seed <= 8u; seed++)
+            {
+                sparseMeanSum += MeanDistanceToPolygon(TerrainOutlineDetail.BuildDetailedOutline(sparse, TerrainOutlineDetailSettings.Shared, seed), sparse);
+                denseMeanSum += MeanDistanceToPolygon(TerrainOutlineDetail.BuildDetailedOutline(dense, TerrainOutlineDetailSettings.Shared, seed), sparse);
+            }
+            float sparseMean = sparseMeanSum / 8f;
+            float denseMean = denseMeanSum / 8f;
+
+            Assert.GreaterOrEqual(denseMean, sparseMean * 0.75f, "dense " + denseMean + " vs sparse " + sparseMean);
+            Assert.GreaterOrEqual(denseMean, 0.25f, "dense mean deviation " + denseMean);
+        }
+
         [Test]
         public void ShoreOutlineKeepsHardCornersLikeRock()
         {

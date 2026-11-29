@@ -364,6 +364,64 @@ namespace StitchPunk.Tests
             return true;
         }
 
+        [Test]
+        public void NoGroundTriangleSpansAWallWhereTheOutlineCrossesAGridCorner()
+        {
+            // Every vertex sits on an integer grid corner and the edges run at varied diagonal slopes, so cells are split with the outline entering through a corner.
+            float2[] integerCornerOutline =
+            {
+                new float2(-12f, -8f), new float2(-6f, -11f), new float2(-3f, -9f), new float2(-2f, -6f),
+                new float2(4f, -3f), new float2(11f, 5f), new float2(5f, 9f), new float2(-8f, 6f)
+            };
+            // Copied from a real game failure: the outline crosses the grid corner (115, -100) of tile (1, -1).
+            float2[] gameCaseOutline =
+            {
+                new float2(113.3965f, -101.7957f), new float2(113.8984f, -101.2591f), new float2(114.2051f, -100.7577f), new float2(115f, -100f),
+                new float2(114.6228f, -99.22976f), new float2(114.4866f, -98.91389f), new float2(114.1575f, -98.42699f), new float2(100f, -98.42699f), new float2(100f, -101.7957f)
+            };
+            float integerCornerSpread = WorstGroundTriangleSpreadAwayFromWalls(integerCornerOutline, new Vector2Int(0, 0));
+            float gameCaseSpread = WorstGroundTriangleSpreadAwayFromWalls(gameCaseOutline, new Vector2Int(1, -1));
+            string spreadMessage = "integer-corner worst spread " + integerCornerSpread + " m, game-case worst spread " + gameCaseSpread + " m";
+            Assert.That(integerCornerSpread, Is.LessThan(1.5f), "a ground triangle spans the 6 m wall; " + spreadMessage);
+            Assert.That(gameCaseSpread, Is.LessThan(1.5f), "a ground triangle spans the 6 m wall; " + spreadMessage);
+        }
+
+        // Zero-plan-area slivers between the seam-shifted cut and the unshifted field outline are harmless, so they are skipped.
+        private static float WorstGroundTriangleSpreadAwayFromWalls(float2[] outline, Vector2Int coordinate)
+        {
+            TerrainTileData tileDataToDispose;
+            TerrainSurfaceTileBuild build = BuildReliefTile(coordinate, BuildPlateauField(outline, 6f), out tileDataToDispose);
+            List<Vector2> wallHeightUvs = new List<Vector2>();
+            build.tileMesh.GetUVs(1, wallHeightUvs);
+            Vector3[] vertices = build.tileMesh.vertices;
+            int[] groundTriangles = build.tileMesh.GetTriangles(0);
+            DisposeBuild(build, tileDataToDispose);
+
+            float worstSpreadMetres = 0f;
+            for (int triangleStart = 0; triangleStart + 2 < groundTriangles.Length; triangleStart += 3)
+            {
+                float lowestMetres = float.MaxValue;
+                float highestMetres = float.MinValue;
+                bool touchesWall = false;
+                for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
+                {
+                    int vertexIndex = groundTriangles[triangleStart + cornerIndex];
+                    if (wallHeightUvs[vertexIndex].x > 0f) touchesWall = true;
+                    lowestMetres = math.min(lowestMetres, vertices[vertexIndex].y);
+                    highestMetres = math.max(highestMetres, vertices[vertexIndex].y);
+                }
+                if (touchesWall) continue;
+                Vector3 cornerA = vertices[groundTriangles[triangleStart]];
+                Vector3 cornerB = vertices[groundTriangles[triangleStart + 1]];
+                Vector3 cornerC = vertices[groundTriangles[triangleStart + 2]];
+                float planAreaSquareMetres = math.abs((cornerB.x - cornerA.x) * (cornerC.z - cornerA.z) - (cornerC.x - cornerA.x) * (cornerB.z - cornerA.z)) * 0.5f;
+                // 0.3 mm shards between the seam-shifted cut and the field outline are invisible; the game hole was a 0.196 m^2 triangle.
+                if (planAreaSquareMetres < 1e-3f) continue;
+                worstSpreadMetres = math.max(worstSpreadMetres, highestMetres - lowestMetres);
+            }
+            return worstSpreadMetres;
+        }
+
         private static List<Vector3> WallVerticesInWorld(TerrainSurfaceTileBuild build, Vector2Int coordinate)
         {
             List<Vector2> wallHeightUvs = new List<Vector2>();
@@ -634,8 +692,10 @@ namespace StitchPunk.Tests
         }
 
         [Test]
-        public void ShoulderRollsTheRimAndKeepsTheTopEdge()
+        public void ShoulderRollsTheRimAndTucksTheTopRowUnderTheGround()
         {
+            float2 outlineCentroid = float2.zero;
+            foreach (float2 outlineCorner in FormationTestOutline) outlineCentroid += outlineCorner / FormationTestOutline.Length;
             TerrainTileData flatTileData;
             TerrainTileData shapedTileData;
             TerrainSurfaceTileBuild flatBuild = BuildFormationTile(6f, false, out flatTileData);
@@ -648,7 +708,9 @@ namespace StitchPunk.Tests
             Vector3[] shapedVertices = shapedBuild.tileMesh.vertices;
             Vector3[] shapedNormals = shapedBuild.tileMesh.normals;
             int topRowVertexCount = 0;
-            float largestTopEdgeDrift = 0f;
+            float largestOutwardTopRowDrift = 0f;
+            int tuckedInwardVertexCount = 0;
+            int tuckedDownVertexCount = 0;
             float largestShoulderNormalY = -1f;
             int wallVertexOrdinal = 0;
             for (int vertexIndex = 0; vertexIndex < shapedVertices.Length; vertexIndex++)
@@ -661,13 +723,19 @@ namespace StitchPunk.Tests
                 if (heightBelowTop >= 1e-3f) continue;
                 topRowVertexCount++;
                 float2 topDrift = new float2(shapedVertices[vertexIndex].x - flatVertex.x, shapedVertices[vertexIndex].z - flatVertex.z);
-                largestTopEdgeDrift = math.max(largestTopEdgeDrift, math.length(topDrift));
+                float2 radialOutward = math.normalizesafe(new float2(flatVertex.x, flatVertex.z) - outlineCentroid);
+                float outwardDrift = math.dot(topDrift, radialOutward);
+                largestOutwardTopRowDrift = math.max(largestOutwardTopRowDrift, outwardDrift);
+                if (outwardDrift <= -0.04f) tuckedInwardVertexCount++;
+                if (flatVertex.y - shapedVertices[vertexIndex].y >= 0.1f) tuckedDownVertexCount++;
             }
 
             DisposeBuild(flatBuild, flatTileData);
             DisposeBuild(shapedBuild, shapedTileData);
             Assert.That(topRowVertexCount, Is.GreaterThan(0));
-            Assert.That(largestTopEdgeDrift, Is.LessThan(1e-3f), "the top row stays on the flat rim edge");
+            Assert.That(largestOutwardTopRowDrift, Is.LessThan(1e-3f), "no top-row vertex moves outward of the flat rim");
+            Assert.That(tuckedInwardVertexCount, Is.GreaterThanOrEqualTo(topRowVertexCount / 2), "top row tucked inward under the ground edge");
+            Assert.That(tuckedDownVertexCount, Is.GreaterThanOrEqualTo(topRowVertexCount / 2), "top row sits below the ground edge");
             Assert.That(largestShoulderNormalY, Is.GreaterThan(0.5f), "the shoulder just under the rim faces up");
         }
 
@@ -711,6 +779,198 @@ namespace StitchPunk.Tests
                 normals.Add(wallNormal);
                 uvs.Add(new Vector2(Vector3.Dot(corner, direction), corner.y));
             }
+        }
+
+        [Test]
+        public void NoRayFallsThroughTheRimFromThePlateauSide()
+        {
+            const float PlateauTopMetres = 6f;
+            TerrainTileData formationTileData;
+            TerrainSurfaceTileBuild build = BuildFormationTile(PlateauTopMetres, true, out formationTileData);
+            Vector3[] vertices = build.tileMesh.vertices;
+            List<int[]> submeshIndices = new List<int[]>();
+            for (int submesh = 0; submesh < build.tileMesh.subMeshCount; submesh++) submeshIndices.Add(build.tileMesh.GetIndices(submesh));
+
+            float signedDoubleArea = 0f;
+            for (int cornerIndex = 0; cornerIndex < FormationTestOutline.Length; cornerIndex++)
+            {
+                float2 current = FormationTestOutline[cornerIndex];
+                float2 next = FormationTestOutline[(cornerIndex + 1) % FormationTestOutline.Length];
+                signedDoubleArea += current.x * next.y - next.x * current.y;
+            }
+            // For a counter-clockwise polygon the outward normal of an edge direction (x, y) is (y, -x).
+            float outwardSign = signedDoubleArea >= 0f ? 1f : -1f;
+
+            float[] segmentFractions = { 0.25f, 0.5f, 0.75f };
+            float[] rimLiftMetres = { 0.01f, 0.03f, 0.06f };
+            float[] descentDegrees = { 30f, 40f, 55f };
+            int missCount = 0;
+            int rayCount = 0;
+            string firstMiss = "";
+            for (int segmentIndex = 0; segmentIndex < FormationTestOutline.Length; segmentIndex++)
+            {
+                float2 segmentStart = FormationTestOutline[segmentIndex];
+                float2 segmentVector = FormationTestOutline[(segmentIndex + 1) % FormationTestOutline.Length] - segmentStart;
+                float2 outwardNormal = math.normalize(new float2(segmentVector.y, -segmentVector.x)) * outwardSign;
+                foreach (float fraction in segmentFractions)
+                {
+                    float2 rimPlan = segmentStart + segmentVector * fraction;
+                    foreach (float lift in rimLiftMetres)
+                    {
+                        foreach (float descent in descentDegrees)
+                        {
+                            float descentRadians = descent * Mathf.Deg2Rad;
+                            Vector3 rayDirection = new Vector3(outwardNormal.x * Mathf.Cos(descentRadians), -Mathf.Sin(descentRadians), outwardNormal.y * Mathf.Cos(descentRadians));
+                            Vector3 rimPoint = new Vector3(rimPlan.x, PlateauTopMetres + lift, rimPlan.y);
+                            Vector3 origin = rimPoint - rayDirection * 4f;
+                            rayCount++;
+                            if (RayHitsAnyFrontFacingTriangleAbove(origin, rayDirection, float.MinValue, vertices, submeshIndices)) continue;
+                            missCount++;
+                            if (firstMiss.Length == 0) firstMiss = "segment " + segmentIndex + " fraction " + fraction + " h " + lift + " angle " + descent;
+                        }
+                    }
+                }
+            }
+
+            DisposeBuild(build, formationTileData);
+            Assert.That(missCount, Is.EqualTo(0), missCount + " of " + rayCount + " grazing rays hit nothing; first: " + firstMiss);
+        }
+
+        private static float DistanceToOutlineAlong(float2 origin, float2 direction)
+        {
+            float nearestDistance = float.MaxValue;
+            for (int cornerIndex = 0; cornerIndex < FormationTestOutline.Length; cornerIndex++)
+            {
+                float2 edgeStart = FormationTestOutline[cornerIndex];
+                float2 edgeVector = FormationTestOutline[(cornerIndex + 1) % FormationTestOutline.Length] - edgeStart;
+                float denominator = direction.x * edgeVector.y - direction.y * edgeVector.x;
+                if (math.abs(denominator) < 1e-9f) continue;
+                float2 toEdge = edgeStart - origin;
+                float rayDistance = (toEdge.x * edgeVector.y - toEdge.y * edgeVector.x) / denominator;
+                float edgeFraction = (toEdge.x * direction.y - toEdge.y * direction.x) / denominator;
+                if (rayDistance > 0f && edgeFraction >= 0f && edgeFraction <= 1f) nearestDistance = math.min(nearestDistance, rayDistance);
+            }
+            return nearestDistance;
+        }
+
+        // Moller-Trumbore over both faces; true only when the NEAREST hit is front-facing (winding normal opposing the ray).
+        // A ray that slips into the hollow rock first meets a back face, even if it later lands on lower ground beyond the plateau.
+        private static bool RayHitsAnyFrontFacingTriangleAbove(Vector3 origin, Vector3 rayDirection, float minimumHitHeight, Vector3[] vertices, List<int[]> submeshIndices)
+        {
+            float nearestHitDistance = float.MaxValue;
+            bool nearestHitIsFrontFacing = false;
+            foreach (int[] indices in submeshIndices)
+            {
+                for (int indexOffset = 0; indexOffset + 2 < indices.Length; indexOffset += 3)
+                {
+                    Vector3 cornerA = vertices[indices[indexOffset]];
+                    Vector3 edgeAB = vertices[indices[indexOffset + 1]] - cornerA;
+                    Vector3 edgeAC = vertices[indices[indexOffset + 2]] - cornerA;
+                    Vector3 triangleNormal = Vector3.Cross(edgeAB, edgeAC);
+                    bool isFrontFacing = Vector3.Dot(triangleNormal, rayDirection) < 0f;
+                    Vector3 pVector = Vector3.Cross(rayDirection, edgeAC);
+                    float determinant = Vector3.Dot(edgeAB, pVector);
+                    if (Mathf.Abs(determinant) < 1e-9f) continue;
+                    Vector3 toOrigin = origin - cornerA;
+                    float barycentricU = Vector3.Dot(toOrigin, pVector) / determinant;
+                    // A ray exactly on a shared edge can miss both triangles by a rounding hair; the GPU rasterises shared edges watertight.
+                    const float SharedEdgeTolerance = 1e-5f;
+                    if (barycentricU < -SharedEdgeTolerance || barycentricU > 1f + SharedEdgeTolerance) continue;
+                    Vector3 qVector = Vector3.Cross(toOrigin, edgeAB);
+                    float barycentricV = Vector3.Dot(rayDirection, qVector) / determinant;
+                    if (barycentricV < -SharedEdgeTolerance || barycentricU + barycentricV > 1f + SharedEdgeTolerance) continue;
+                    float hitDistance = Vector3.Dot(edgeAC, qVector) / determinant;
+                    if (hitDistance <= 0f || hitDistance >= nearestHitDistance) continue;
+                    if (origin.y + rayDirection.y * hitDistance < minimumHitHeight) continue;
+                    nearestHitDistance = hitDistance;
+                    nearestHitIsFrontFacing = isFrontFacing;
+                }
+            }
+            return nearestHitIsFrontFacing;
+        }
+
+        [Test]
+        public void SharedGroundVerticesAgreeWhereTheSurfaceIsContinuous()
+        {
+            List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
+            {
+                new TerrainSurfacePlateauInput
+                {
+                    outlineWorld = new[] { new float2(-10.3f, -9.6f), new float2(10.4f, -9.6f), new float2(10.4f, 10.2f), new float2(-10.3f, 10.2f) },
+                    heightMetres = 6f, parentIndex = -1, ledgeMetres = 3f, stableId = 0
+                }
+            };
+            List<TerrainSurfaceRampInput> ramps = new List<TerrainSurfaceRampInput>
+            {
+                new TerrainSurfaceRampInput
+                {
+                    plateauIndex = 0, edgePointWorld = new float2(0.37f, -9.6f), outwardDirection = new float2(0f, -1f),
+                    widthMetres = 5.3f, runMetres = 8f, protrudes = true
+                }
+            };
+            TerrainSurfaceField field = TerrainSurfaceField.Build(plateaus, ramps);
+            TerrainTileData rampTileData;
+            TerrainSurfaceTileBuild build = BuildReliefTile(new Vector2Int(0, 0), field, out rampTileData);
+            Vector3[] vertices = build.tileMesh.vertices;
+            int[] groundIndices = build.tileMesh.GetIndices(0);
+
+            // Crack catchers are two triangles over four consecutive fresh vertices, (i, i+1, i+2) then (i+2, i+1, i+3); they sit below the ground on purpose.
+            HashSet<int> crackCatcherVertices = new HashSet<int>();
+            for (int indexOffset = 0; indexOffset + 5 < groundIndices.Length; indexOffset += 6)
+            {
+                int first = groundIndices[indexOffset];
+                bool isCatcher = groundIndices[indexOffset + 1] == first + 1 && groundIndices[indexOffset + 2] == first + 2
+                    && groundIndices[indexOffset + 3] == first + 2 && groundIndices[indexOffset + 4] == first + 1 && groundIndices[indexOffset + 5] == first + 3;
+                if (!isCatcher) continue;
+                for (int offset = 0; offset < 4; offset++) crackCatcherVertices.Add(first + offset);
+            }
+
+            Dictionary<Vector2Int, List<float>> heightsByCorner = new Dictionary<Vector2Int, List<float>>();
+            for (int indexOffset = 0; indexOffset + 2 < groundIndices.Length; indexOffset += 3)
+            {
+                Vector3 cornerA = vertices[groundIndices[indexOffset]];
+                Vector3 cornerB = vertices[groundIndices[indexOffset + 1]];
+                Vector3 cornerC = vertices[groundIndices[indexOffset + 2]];
+                float area = Mathf.Abs((cornerB.x - cornerA.x) * (cornerC.z - cornerA.z) - (cornerB.z - cornerA.z) * (cornerC.x - cornerA.x)) * 0.5f;
+                if (area <= 1e-4f) continue;
+                for (int cornerOffset = 0; cornerOffset < 3; cornerOffset++)
+                {
+                    int vertexIndex = groundIndices[indexOffset + cornerOffset];
+                    if (crackCatcherVertices.Contains(vertexIndex)) continue;
+                    Vector3 vertex = vertices[vertexIndex];
+                    if (Mathf.Abs(vertex.x - Mathf.Round(vertex.x)) > 1e-4f || Mathf.Abs(vertex.z - Mathf.Round(vertex.z)) > 1e-4f) continue;
+                    Vector2Int key = new Vector2Int(Mathf.RoundToInt(vertex.x), Mathf.RoundToInt(vertex.z));
+                    List<float> heights;
+                    if (!heightsByCorner.TryGetValue(key, out heights)) { heights = new List<float>(); heightsByCorner[key] = heights; }
+                    heights.Add(vertex.y);
+                }
+            }
+
+            float worstDisagreement = 0f;
+            Vector2Int worstCorner = Vector2Int.zero;
+            float probeMetres = 0.002f;
+            float2[] probeOffsets = { new float2(probeMetres, 0f), new float2(-probeMetres, 0f), new float2(0f, probeMetres), new float2(0f, -probeMetres) };
+            foreach (KeyValuePair<Vector2Int, List<float>> entry in heightsByCorner)
+            {
+                float lowest = float.MaxValue;
+                float highest = float.MinValue;
+                foreach (float height in entry.Value) { lowest = Mathf.Min(lowest, height); highest = Mathf.Max(highest, height); }
+                if (highest - lowest <= 0.01f) continue;
+                float2 corner = new float2(entry.Key.x, entry.Key.y);
+                float lowestProbe = float.MaxValue;
+                float highestProbe = float.MinValue;
+                foreach (float2 probeOffset in probeOffsets)
+                {
+                    float probed = field.OffsetAt(corner + probeOffset);
+                    lowestProbe = Mathf.Min(lowestProbe, probed);
+                    highestProbe = Mathf.Max(highestProbe, probed);
+                }
+                if (highestProbe - lowestProbe >= TerrainSurfaceField.WallThresholdMetres) continue;
+                if (highest - lowest > worstDisagreement) { worstDisagreement = highest - lowest; worstCorner = entry.Key; }
+            }
+
+            DisposeBuild(build, rampTileData);
+            Assert.That(worstDisagreement, Is.LessThanOrEqualTo(0.01f), "worst shared ground vertex disagreement " + worstDisagreement + " m at " + worstCorner);
         }
 
         [Test]
