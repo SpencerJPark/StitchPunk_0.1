@@ -41,6 +41,11 @@ public class TerrainGradePreset : ScriptableObject
     public Color wallLowBankColour = new Color(0.42f, 0.32f, 0.22f);
     [Tooltip("Low bank shape: x = visible band width variation 0-1 (dark ragged lower part), y = needle litter 0-1 instead of hatching, z = pale top edge strength 0-1.")]
     public Vector3 wallLowBankShape = new Vector3(0f, 0f, 1f);
+    [Tooltip("Rock-skin walls this low or lower draw as one flat painted colour (wallPaintedStepColour), no face atlas and no ink; 0 = off.")]
+    public float wallPaintedStepMaxHeightMetres;
+    public Color wallPaintedStepColour = new Color(0.25f, 0.26f, 0.27f);
+    [Tooltip("1 = no dashed ink line along any rim; 0 keeps the rim dashes.")]
+    [Range(0f, 1f)] public float wallRimInkOff;
 
     public Color wallSnowColour = new Color(0.86f, 0.89f, 0.95f);
     [Tooltip("x = rim lip coverage 0-1, y = rim lip depth metres, z = body speck density 0-1, w = foot climb metres; all zero = no snow.")]

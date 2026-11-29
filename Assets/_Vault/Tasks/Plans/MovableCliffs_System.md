@@ -1341,6 +1341,44 @@ loop). Read that section once. Differences for this spec:
   - **Next lead:** every remaining straight edge near a wall comes from uv2 interpolated over large plateau and ground quads (wall
     cut, foot drift, contact shadow, hatch). Either subdivide the ground mesh within ~3 m of a wall or bake a per-tile wall-distance
     texture and read it at corners, then delete the wall cut for good. Edges3 bottom run: outline detail (A14), not paint.
+- 2026-11-29 **look round 18 (owner: "looks bad, still visually quite off"; relayed: "it's clearly not a clean transition... a weird,
+  messy, disjointed thing. It looks unclean, like an AI made it").** Owner calls: every part is wrong (ground surfaces, cliff faces,
+  edges, water and shelves); redo the art, judging each texture against a reference crop before shader work; all three scenes
+  together. Method: subtract before adding; one transition per boundary. Target crops `Tasks/Captures/MovableCliffs_LookRound18_2026-11-29/targets/`.
+  Measure: `Tools/terrain_edge_mock/boundary_profile.py N capture label` (luminance along lines across each boundary; pass = no more
+  steps than the reference). Round 17 baseline: Edges3 +5 steps (the reference is one smooth ramp over ~0.7 m; ours drops at once,
+  then spikes at the ink, the step ribbon and the cobble edges), Edges2 rim +11, Edges1 0 (its reference is itself full of dab steps,
+  so the metric is weak there; judge by eye).
+  - **Zones, reference vs capture (counts must match before tuning):**
+    - Edges3 sand right. Reference 4: pale pebbled sand / sand greys and tears over 1-2 m / smooth dark wet-rock wash with a few
+      cracks / shelf under water. Capture 6: sand / straight-ish tile tear / blotchy mottle band / striped wall ribbon with ink /
+      cobble patches and pale blobs / shelf. Remove: ribbon stripes + ink, cobbles, blobs; make the band a wash; add the ramp.
+    - Edges1 rim. Reference 2: snow dabs on big pale slabs / the same dabs continue over the shoulder onto the dark face, no line.
+      Capture 4: snow / Voronoi slab cut by a hard edge / dashed rim ink on a straight rim / pale shoulder bench. Remove: rim ink,
+      cell pattern; keep dabs over the shoulder.
+    - Edges1 foot. Reference 2: dark face / soft dab drift climbing the face and thinning onto teal frost-ring ground. Capture 3:
+      face / snow wedges on the skirt / dabs on scribble-grass ground with a straight tone edge. Fix the ground fill (rings).
+    - Edges2 rim. Reference 3: dark moss top / moss droops over a thin chipped grey lip / dark brown-grey face. Capture 4: top /
+      khaki slab band / dashed rim ink / pale plaster face. Remove rim ink; redo the face atlas.
+  - **Built (round 18):** art redrawn against the target crops (`targets/compare_*.png`): `EdgeBand_WetRock` (smooth dark wash, few
+    cracks) and `EdgeBand_SnowSlab` (big plates, no cell grid) in `edge_band_fills.py`; `Fill_BlueGround` (frost rings),
+    `Fill_ForestFloor` (patchy dark olive + scribbles), `Fill_Sand` (outlined pebbles) in `ground_fill_placeholders.py`;
+    `CliffFace_Rock` one soft mass with few forked cracks, `CliffFace_Plateau` soft masses (old stacked path kept as `PlateauStacked`).
+    Shaders: `PaintedGround._EdgeBandTopRamp` (x width, y darken, z band pattern strength): the band layer darkens toward its band,
+    driven by the splat SDF. `Painted/CliffFace` + `TerrainGradePreset.wallPaintedStepMaxHeightMetres/Colour` (rock walls this low draw
+    one flat colour, no atlas, no ink) and `wallRimInkOff` (no dashed rim ink); all default off, RandomWorld identical (1 px).
+    Values: talus cobbles, water islands and band ink off on all scenes; rim ink off on all three presets; RainGrey painted step 1.9 m.
+  - **Result (captures 18a-c, sheets `sheet_edgesN_round18.png`):** Edges3 (18c): pale pebbled sand, torn edge, dark wet-rock wash; no
+    cobbles, blobs, ribbon stripes or ink; profile +3 steps (was +5); sand too dark (.437 vs .573), the dark step and the underwater
+    shelf walls read as dark straps. Edges1 (18a): one soft dark face mass, frost-ring lower ground, no rim ink; the reference face
+    carries the same ring dabs as the top and a broad foot drift, ours a clean face and a white strip. Edges2 (18b): ground and outcrop
+    top now match on value (.188/.185, .159/.156) and read patchy; the outcrop face still reads smooth pale plaster; rim +8 steps.
+  - **Verdict (harsh). A0 FAIL on all three; the boundaries are cleaner but the scenes do not yet read as the references.** A4 PASS
+    all. A12 MARGINAL (structure right, values off). The procedural placeholder art has reached its limit on two items: the Edges2
+    face and the Edges1 face dabs need painted art (or ring-dab stamping in the wall shader), not another generator pass.
+  - **Next:** Edges3 `Fill_Sand` gain x~1.35 and a painted-step colour matching the lit band; Edges1 face ring dabs from the top's
+    snow fill in the same world projection (MC-L4 rim continuity); Edges2 face: owner paints the Plateau atlas, or a reference-matched
+    atlas built by hand-placed planes.
 
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff

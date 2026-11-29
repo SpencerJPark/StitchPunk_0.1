@@ -129,6 +129,157 @@ def build_mottle(rng: numpy.random.Generator) -> numpy.ndarray:
     return image
 
 
+def wrapped_gaussian_blur(image: numpy.ndarray, sigma: float) -> numpy.ndarray:
+    """Gaussian blur in the frequency domain, so the result tiles by construction."""
+    size = image.shape[0]
+    frequency = numpy.fft.fftfreq(size)
+    frequency_y, frequency_x = numpy.meshgrid(frequency, frequency, indexing="ij")
+    kernel = numpy.exp(-2.0 * (numpy.pi * sigma) ** 2 * (frequency_x ** 2 + frequency_y ** 2))
+    return numpy.real(numpy.fft.ifft2(numpy.fft.fft2(image) * kernel)).astype(numpy.float32)
+
+
+def soft_wrapped_field(sigma: float, rng: numpy.random.Generator) -> numpy.ndarray:
+    """Zero-mean, unit-deviation blurred white noise: smooth blobs with no lattice artefacts."""
+    field = wrapped_gaussian_blur(rng.standard_normal((TEXTURE_SIZE, TEXTURE_SIZE)).astype(numpy.float32), sigma)
+    return (field - field.mean()) / field.std()
+
+
+def rasterise_polyline(points: list, alpha_along_length, line_width: float) -> numpy.ndarray:
+    """Soft 0..1 coverage of a polyline whose points wrap modulo the texture size.
+    alpha_along_length maps 0..1 progress along the line to an opacity."""
+    raster = numpy.zeros((TEXTURE_SIZE, TEXTURE_SIZE), dtype=numpy.float32)
+    segment_lengths = [float(numpy.hypot(*(numpy.array(points[index + 1]) - numpy.array(points[index]))))
+                       for index in range(len(points) - 1)]
+    total_length = sum(segment_lengths)
+    travelled = 0.0
+    for index, segment_length in enumerate(segment_lengths):
+        step_count = max(int(segment_length / 0.6), 1)
+        fractions = numpy.arange(step_count) / step_count
+        start = numpy.array(points[index])
+        end = numpy.array(points[index + 1])
+        positions = start[None, :] + (end - start)[None, :] * fractions[:, None]
+        progress = (travelled + fractions * segment_length) / total_length
+        alphas = alpha_along_length(progress).astype(numpy.float32)
+        pixel_x = numpy.floor(positions[:, 0]).astype(int) % TEXTURE_SIZE
+        pixel_y = numpy.floor(positions[:, 1]).astype(int) % TEXTURE_SIZE
+        numpy.maximum.at(raster, (pixel_y, pixel_x), alphas)
+        travelled += segment_length
+    sigma = max(line_width * 0.5, 0.6)
+    blurred = wrapped_gaussian_blur(raster, sigma)
+    return numpy.clip(blurred * sigma * numpy.sqrt(2.0 * numpy.pi) * 1.1, 0.0, 1.0)
+
+
+def fade_at_both_ends(progress: numpy.ndarray) -> numpy.ndarray:
+    return numpy.clip(numpy.sin(progress * numpy.pi) * 2.2, 0.0, 1.0)
+
+
+def wandering_points(start: numpy.ndarray, heading: float, segment_count: int, segment_length_range: tuple,
+                     turn_sigma: float, rng: numpy.random.Generator) -> list:
+    points = [start.copy()]
+    for segment_index in range(segment_count):
+        heading += rng.normal(0, turn_sigma)
+        length = rng.uniform(*segment_length_range)
+        points.append(points[-1] + numpy.array([numpy.cos(heading), numpy.sin(heading)]) * length)
+    return points
+
+
+def build_wet_rock(rng: numpy.random.Generator) -> numpy.ndarray:
+    """Dark wet rock wash: broad soft value shifts, a few thin wandering cracks, faint paler streaks."""
+    field = soft_wrapped_field(170.0, rng) * 0.7 + soft_wrapped_field(70.0, rng) * 0.3 + soft_wrapped_field(28.0, rng) * 0.04
+    field = (field - field.mean()) / field.std()
+    image = 0.5 + field * 0.075
+    image += soft_wrapped_field(2.5, rng) * 0.006
+    for streak_index in range(4):
+        start = rng.uniform(0, TEXTURE_SIZE, size=2)
+        points = wandering_points(start, rng.uniform(0, 2 * numpy.pi), 4, (120, 260), 0.25, rng)
+        image += rasterise_polyline(points, fade_at_both_ends, 14.0) * 0.035
+    for crack_index in range(int(rng.integers(4, 7))):
+        start = rng.uniform(0, TEXTURE_SIZE, size=2)
+        points = wandering_points(start, rng.uniform(0, 2 * numpy.pi), int(rng.integers(3, 7)), (70, 190), 0.4, rng)
+        crack = rasterise_polyline(points, fade_at_both_ends, rng.uniform(2.2, 3.4))
+        image -= crack * rng.uniform(0.17, 0.26)
+    image = normalise_mean(image)
+    low, high = numpy.percentile(image, [10, 90])
+    print("EdgeBand_WetRock p90-p10 spread", round(float(high - low), 4))
+    return image
+
+
+def label_plates_on_torus(crack_coverage: numpy.ndarray, grid_size: int = 256) -> numpy.ndarray:
+    """Flood-fill the regions between cracks on a coarse torus grid; returns labels at full resolution."""
+    block = TEXTURE_SIZE // grid_size
+    blocked = (crack_coverage.reshape(grid_size, block, grid_size, block).max(axis=(1, 3)) > 0.25)
+    labels = numpy.full((grid_size, grid_size), -1, dtype=numpy.int32)
+    next_label = 0
+    for start_y in range(grid_size):
+        for start_x in range(grid_size):
+            if blocked[start_y, start_x] or labels[start_y, start_x] >= 0:
+                continue
+            stack = [(start_y, start_x)]
+            labels[start_y, start_x] = next_label
+            while stack:
+                current_y, current_x = stack.pop()
+                for neighbour_y, neighbour_x in (((current_y + 1) % grid_size, current_x), ((current_y - 1) % grid_size, current_x),
+                                                 (current_y, (current_x + 1) % grid_size), (current_y, (current_x - 1) % grid_size)):
+                    if not blocked[neighbour_y, neighbour_x] and labels[neighbour_y, neighbour_x] < 0:
+                        labels[neighbour_y, neighbour_x] = next_label
+                        stack.append((neighbour_y, neighbour_x))
+            next_label += 1
+    return numpy.repeat(numpy.repeat(labels, block, axis=0), block, axis=1)
+
+
+def wrapping_crack_points(fixed_coordinate: float, waypoint_count: int, sideways_sigma: float, horizontal: bool) -> list:
+    # Both ends share the fixed coordinate so the line closes across the tile edge.
+    points = []
+    for waypoint_index in range(waypoint_count + 1):
+        along = waypoint_index / waypoint_count * TEXTURE_SIZE
+        is_end = waypoint_index in (0, waypoint_count)
+        sideways = 0.0 if is_end else float(numpy.random.default_rng(int(fixed_coordinate * 1000) + waypoint_index).normal(0, sideways_sigma))
+        across = fixed_coordinate + sideways
+        points.append(numpy.array([along, across]) if horizontal else numpy.array([across, along]))
+    return points
+
+
+def build_snow_slab(rng: numpy.random.Generator) -> numpy.ndarray:
+    """Pale slab: a few long wrapping cracks split the tile into big plates, each with its own gentle tone."""
+    full_alpha = lambda progress: numpy.ones_like(progress)
+    crack_layers = []
+    for row in rng.uniform(0.0, 1.0, size=2) * TEXTURE_SIZE:
+        points = wrapping_crack_points(float(row), int(rng.integers(5, 8)), 55.0, True)
+        crack_layers.append(rasterise_polyline(points, full_alpha, 3.2))
+    for column in rng.uniform(0.0, 1.0, size=2) * TEXTURE_SIZE:
+        points = wrapping_crack_points(float(column), int(rng.integers(4, 7)), 60.0, False)
+        crack_layers.append(rasterise_polyline(points, full_alpha, 3.0))
+    plate_crack_coverage = numpy.maximum.reduce(crack_layers)
+    labels = label_plates_on_torus(plate_crack_coverage)
+    label_tones = rng.uniform(-0.06, 0.06, size=int(labels.max()) + 2).astype(numpy.float32)
+    plate_tone = wrapped_gaussian_blur(label_tones[labels], 3.0)
+    image = 0.52 + plate_tone + soft_wrapped_field(110.0, rng) * 0.03 + soft_wrapped_field(40.0, rng) * 0.008
+    image += soft_wrapped_field(2.0, rng) * 0.006
+    cracks = plate_crack_coverage
+    # Short side cracks that fade out, so not every line is a plate border.
+    for branch_index in range(3):
+        start = rng.uniform(0, TEXTURE_SIZE, size=2)
+        points = wandering_points(start, rng.uniform(0, 2 * numpy.pi), int(rng.integers(2, 4)), (80, 200), 0.3, rng)
+        cracks = numpy.maximum(cracks, rasterise_polyline(points, lambda progress: numpy.clip(1.6 - progress * 1.6, 0, 1), 2.2))
+    image = image * (1.0 - cracks) + 0.25 * cracks
+    print("EdgeBand_SnowSlab plates", int(len(numpy.unique(labels[labels >= 0]))))
+    return normalise_mean(image)
+
+
+COMPARE_FOLDER = os.path.join("Assets", "_Vault", "Tasks", "Captures", "MovableCliffs_LookRound18_2026-11-29", "targets")
+
+
+def save_comparison(image: numpy.ndarray, target_file_name: str, compare_name: str) -> None:
+    target = Image.open(os.path.join(COMPARE_FOLDER, target_file_name)).convert("RGB")
+    target_height = target.height
+    byte_image = (numpy.clip(image, 0, 1) * 255.0 + 0.5).astype(numpy.uint8)
+    texture = Image.fromarray(numpy.stack([byte_image] * 3, axis=-1), "RGB").resize((target_height, target_height), Image.LANCZOS)
+    canvas = Image.new("RGB", (target.width + texture.width, target_height))
+    canvas.paste(target, (0, 0))
+    canvas.paste(texture, (target.width, 0))
+    canvas.save(os.path.join(COMPARE_FOLDER, "compare_" + compare_name + ".png"))
+
+
 def save_greyscale(image: numpy.ndarray, path: str) -> None:
     byte_image = (numpy.clip(image, 0, 1) * 255.0 + 0.5).astype(numpy.uint8)
     Image.fromarray(numpy.stack([byte_image] * 3, axis=-1), "RGB").save(path)
@@ -137,13 +288,22 @@ def save_greyscale(image: numpy.ndarray, path: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out-folder", default=os.path.join("Assets", "PaintedGround", "Textures", "EdgeBands"))
+    parser.add_argument("--only-new", action="store_true", help="build only EdgeBand_WetRock and EdgeBand_SnowSlab")
     arguments = parser.parse_args()
     os.makedirs(arguments.out_folder, exist_ok=True)
     rng = numpy.random.default_rng(RANDOM_SEED)
     mottle_rng = numpy.random.default_rng(RANDOM_SEED + 1)
-    for file_name, builder, builder_rng in (("EdgeBand_Slab.png", build_slab, rng), ("EdgeBand_Talus.png", build_talus, rng),
-                                            ("EdgeBand_Mottle.png", build_mottle, mottle_rng)):
+    builds = [("EdgeBand_WetRock.png", build_wet_rock, numpy.random.default_rng(RANDOM_SEED + 2)),
+              ("EdgeBand_SnowSlab.png", build_snow_slab, numpy.random.default_rng(RANDOM_SEED + 3))]
+    if not arguments.only_new:
+        builds = [("EdgeBand_Slab.png", build_slab, rng), ("EdgeBand_Talus.png", build_talus, rng),
+                  ("EdgeBand_Mottle.png", build_mottle, mottle_rng)] + builds
+    for file_name, builder, builder_rng in builds:
         image = builder(builder_rng)
+        if file_name == "EdgeBand_WetRock.png":
+            save_comparison(image, "E3_wetrock_wash.png", "wetrock")
+        elif file_name == "EdgeBand_SnowSlab.png":
+            save_comparison(image, "E1_rim_slab.png", "snowslab")
         path = os.path.join(arguments.out_folder, file_name)
         save_greyscale(image, path)
         print(file_name, "mean", round(float(image.mean()), 4))

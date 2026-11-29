@@ -74,6 +74,8 @@ Shader "Painted/CliffFace"
         float  _CliffGradeFaceAtlasMetres;
         float4 _CliffWarmPlaneTint;
         float4 _CliffLowBank;
+        float4 _CliffPaintedStep;
+        float  _CliffRimInkOff;
         float4 _CliffWallShape;
 
         TEXTURE2D(_FaceAtlas);
@@ -601,9 +603,14 @@ Shader "Painted/CliffFace"
                     albedo = lerp(albedo, bankBaseColour * 0.15, bandSeamMask * bandSeamKept);
                 }
 
+                // Rock-skin steps this low draw as one flat painted colour: no atlas columns, hatching or ink.
+                bool isPaintedStep = IN.wallSkin < 0.5 && _CliffPaintedStep.w > 0.0 && wallHeight <= _CliffPaintedStep.w;
+                if (isPaintedStep)
+                    albedo = _CliffPaintedStep.rgb * lerp(0.9, 1.05, BandValueNoise(IN.uv.x / 2.0));
+
                 // Relief walls (uv1.y >= 1): recesses dark, bulged column faces lifted. Flat walls carry 0 and skip this.
                 // Zero relief is exactly 1.0, so a >= 1.0 test flipped per pixel on interpolation rounding (the shoulder stipple, round 12).
-                if (IN.reliefCode >= 0.5)
+                if (!isPaintedStep && IN.reliefCode >= 0.5)
                 {
                     float reliefFraction = saturate(IN.reliefCode - 1.0);
                     albedo *= lerp(1.0 - 0.55 * _ReliefShade, 1.0 + 0.25 * _ReliefShade, smoothstep(0.0, 1.0, reliefFraction));
@@ -612,12 +619,13 @@ Shader "Painted/CliffFace"
                     albedo *= 1.0 + 0.5 * _LedgeShade * treadZone * smoothstep(0.35, 0.75, facetNormalWS.y);
                 }
 
-                float facetTone = FacetToneStep(normalWS);
+                float facetTone = isPaintedStep ? 1.0 : FacetToneStep(normalWS);
                 albedo *= facetTone;
                 // Jitter hash flips value across minor creases, so soft tone mutes it.
-                albedo *= 1.0 + _FacetValueJitter * (1.0 - 0.8 * _FacetToneSoftness) * FacetValueHash(normalWS);
+                if (!isPaintedStep)
+                    albedo *= 1.0 + _FacetValueJitter * (1.0 - 0.8 * _FacetToneSoftness) * FacetValueHash(normalWS);
 
-                if (dot(_CliffSnowCover, 1.0) > 0.0)
+                if (!isPaintedStep && dot(_CliffSnowCover, 1.0) > 0.0)
                 {
                     float rimCoverage = _CliffSnowCover.x;
                     float rimDepth = max(_CliffSnowCover.y, 0.001);
@@ -872,6 +880,8 @@ Shader "Painted/CliffFace"
 
             float WallInkMask(float alongMetres, float heightAboveFoot, float wallHeight)
             {
+                if (_CliffPaintedStep.w > 0.0 && wallHeight <= _CliffPaintedStep.w)
+                    return 0.0;
                 if (wallHeight < 0.3)
                     return 0.0;
 
@@ -898,7 +908,7 @@ Shader "Painted/CliffFace"
                 {
                     float dashes = smoothstep(0.58, 0.68, InkValueNoise(alongMetres / 1.1 + 5.3));
                     float chips = step(0.3, InkValueNoise(alongMetres / 0.35 + 17.9));
-                    rimInk = dashes * chips;
+                    rimInk = dashes * chips * (1.0 - saturate(_CliffRimInkOff));
                 }
                 return footFade * rimInk;
             }

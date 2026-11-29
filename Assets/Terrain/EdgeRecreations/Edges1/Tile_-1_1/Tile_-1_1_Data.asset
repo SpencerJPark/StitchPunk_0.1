@@ -51034,7 +51034,7 @@ MonoBehaviour:
   areaMask: {fileID: 0}
   handAuthored: 0
   revision: 88
-  compositedRevision: 87
+  compositedRevision: 88
 --- !u!43 &1637483619824669227
 Mesh:
   m_ObjectHideFlags: 0

@@ -19,7 +19,8 @@ FILL_GAIN = {
     "Fill_Snow": 1.1,
     # Round 14: lower ground measured .388 vs the reference .318.
     "Fill_BlueGround": 1.15,
-    "Fill_ForestFloor": (0.95, 1.1, 1.25),
+    # Round 18a: scaled by reference/capture in the Edges2 frame ((47,47,38) / (37,34,24)); the DuskOlive grade warms the fill.
+    "Fill_ForestFloor": (1.207, 1.521, 1.979),
     # Round 9: x(0.74, 0.90, 1.12) so the Edges2 pit floor renders the reference's cool (34,38,36), not (46,42,32).
     "Fill_DarkBank": (1.05 * 0.74, 1.2 * 0.90, 1.5 * 1.12),
     # Round 14: x0.93 once the wet dapple was off (sand .616 vs .573).
@@ -31,7 +32,8 @@ FILL_GAIN = {
     "Fill_Needles": (1.9, 1.3, 1.25),
     # Forest-floor gain times (0.81, 0.98, 1.30): the rendered rock top must read cooler and darker than the ground.
     # Round 9b: a further x(0.83, 0.87, 1.05) once rendered ((42,46,37) vs (35,40,39)).
-    "Fill_OutcropTop": (0.95 * 0.81 * 0.83, 1.1 * 0.98 * 0.87, 1.25 * 1.30 * 1.05),
+    # Round 18: rescaled for the redrawn forest floor it derives from (was blue (32,43,51) vs reference (35,40,39)).
+    "Fill_OutcropTop": (0.814, 1.203, 2.424),
 }
 
 
@@ -267,24 +269,66 @@ def build_snow(rng):
     return rgb
 
 
-def build_blue_ground(rng):
-    rgb = base_with_variation(rng, (74, 96, 110), 0.07, (200, 100))
-    frost_acceptance = clump_acceptance(rng, 200, 0.01, 0.5, 0.5)
-    frost, frost_ring, frost_tone = paint_round_smudges(rng, frost_acceptance, 8, 40, FROST_COVERAGE, 0.3, 0.2, 0.4, 0.9, 4000)
-    frost_colour = np.array((158, 176, 186), dtype=np.float64)[None, None, :] * frost_tone[..., None] * (1.0 - 0.15 * frost_ring[..., None])
-    rgb = rgb * (1.0 - 0.7 * frost[..., None]) + frost_colour * 0.7 * frost[..., None]
+def paint_frost_dabs(rng, acceptance, radius_low, radius_high, count):
+    """Soft pale discs, most drawn as rings (brighter rim, darker centre). Returns (lift, centre_shade) layers."""
+    lift = np.zeros((SIZE, SIZE))
+    centre_shade = np.zeros((SIZE, SIZE))
+    for dab_index in range(count):
+        radius = radius_low + (radius_high - radius_low) * rng.random() ** 1.6
+        extent = int(radius * 1.3) + 3
+        offsets_y, offsets_x = np.mgrid[-extent:extent + 1, -extent:extent + 1].astype(np.float64)
+        squash = rng.uniform(0.7, 1.0)
+        angle = rng.uniform(0.0, np.pi)
+        local_long = offsets_x * np.cos(angle) + offsets_y * np.sin(angle)
+        local_short = -offsets_x * np.sin(angle) + offsets_y * np.cos(angle)
+        distance = np.sqrt((local_long / radius) ** 2 + (local_short / (radius * squash)) ** 2)
+        disc = smoothstep(1.05, 0.6, distance)
+        strength = rng.uniform(0.25, 0.55)
+        if rng.random() < 0.7:
+            rim = np.exp(-((distance - 0.85) / 0.14) ** 2)
+            lift_patch = np.clip(disc * 0.3 + rim * 0.7, 0.0, 1.0) * strength
+            shade_patch = smoothstep(0.55, 0.0, distance) * 0.5 * strength
+        else:
+            lift_patch = disc * strength * 0.8
+            shade_patch = np.zeros_like(disc)
+        centre_y, centre_x = clustered_position(rng, acceptance)
+        region = wrapped_region(centre_y, centre_x, lift_patch.shape[0], lift_patch.shape[1])
+        lift[region] = np.maximum(lift[region], lift_patch)
+        centre_shade[region] = np.maximum(centre_shade[region], shade_patch)
+    return lift, centre_shade
 
-    tuft_layer = np.zeros((SIZE, SIZE))
-    for cluster_index in range(520):
+
+def scatter_grass_flick_fans(rng, cluster_count, length_low, length_high):
+    layer = np.zeros((SIZE, SIZE))
+    for cluster_index in range(cluster_count):
         base_y, base_x = int(rng.integers(0, SIZE)), int(rng.integers(0, SIZE))
-        for stroke_index in range(int(rng.integers(3, 8))):
-            length = int(rng.integers(10, 26))
-            points_y, points_x, angles = wandering_path(rng, base_y + rng.integers(-3, 4), base_x + rng.integers(-5, 6), length, -np.pi / 2 + rng.normal(0.0, 0.3), 0, 0.03)
-            draw_path(tuft_layer, points_y, points_x, 2, 1.0)
-    rgb = composite(rgb, tuft_layer * 0.85, (45, 62, 72))
-    ticks = scatter_strokes(rng, 450, 4, 9, 0.0, 3.0, 2, 0.05)
-    rgb = composite(rgb, ticks * 0.6, (170, 188, 196))
-    return rgb
+        fan_angle = rng.uniform(-np.pi, 0.0)
+        for stroke_index in range(int(rng.integers(3, 6))):
+            points_y, points_x, angles = wandering_path(rng, base_y + rng.integers(-4, 5), base_x + rng.integers(-9, 10), int(rng.integers(length_low, length_high + 1)), fan_angle + rng.normal(0.0, 0.15), 0, 0.09)
+            draw_path(layer, points_y, points_x, 1, 1.0)
+    return blur_wrapped(layer, 0.5) * 1.6
+
+
+def build_blue_ground(rng):
+    rgb = base_with_variation(rng, (65, 84, 100), 0.06, (200, 100))
+    frost_acceptance = clump_acceptance(rng, 160, 0.07, 0.5, 0.5)
+    lift, centre_shade = paint_frost_dabs(rng, frost_acceptance, 12, 34, 620)
+    lift = blur_wrapped(lift, 2.2)
+    centre_shade = blur_wrapped(centre_shade, 2.5)
+
+    pitted_mask = smoothstep(0.2, 1.3, unit_field(rng, 60)) * frost_acceptance
+    grain = blur_wrapped(rng.standard_normal((SIZE, SIZE)), 1.6)
+    pitted = blur_wrapped(pitted_mask * smoothstep(-0.8, 0.8, grain / grain.std()), 1.0)
+    lift = lift + 0.45 * blur_wrapped(pitted_mask, 10.0)
+    lift = np.maximum(lift, pitted * 0.9)
+
+    rgb = composite(rgb, np.clip(lift, 0.0, 1.0) * 0.7, (150, 172, 186))
+    rgb = rgb * (1.0 - 0.3 * centre_shade[..., None])
+
+    light_flicks = scatter_grass_flick_fans(rng, 200, 9, 20)
+    dark_flicks = scatter_grass_flick_fans(rng, 90, 9, 18)
+    rgb = composite(rgb, np.clip(dark_flicks, 0.0, 1.0) * 0.5, (38, 54, 66))
+    return composite(rgb, np.clip(light_flicks, 0.0, 1.0) * 0.35, (150, 172, 188))
 
 
 def build_litter(rng, base, mottling, light_colour, dark_colour, light_count, dark_count, twig_count, twig_colour):
@@ -297,8 +341,29 @@ def build_litter(rng, base, mottling, light_colour, dark_colour, light_count, da
     return composite(rgb, twigs * 0.8, twig_colour)
 
 
+def scatter_scribble_tufts(rng, cluster_count, length_low, length_high, thickness):
+    """Short wobbly strokes in little groups of two or three, biased horizontal like hand-drawn grass marks."""
+    layer = np.zeros((SIZE, SIZE))
+    for cluster_index in range(cluster_count):
+        base_y, base_x = int(rng.integers(0, SIZE)), int(rng.integers(0, SIZE))
+        for stroke_index in range(int(rng.integers(2, 4))):
+            points_y, points_x, angles = wandering_path(rng, base_y + rng.integers(-6, 7), base_x + rng.integers(-10, 11), int(rng.integers(length_low, length_high + 1)), rng.normal(0.0, 0.7), 0, 0.22)
+            draw_path(layer, points_y, points_x, thickness, 1.0)
+    return blur_wrapped(layer, 1.0) * 2.0
+
+
 def build_forest_floor(rng):
-    return build_litter(rng, (62, 61, 48), 0.10, (92, 86, 62), (38, 38, 30), 9000, 9000, 160, (34, 30, 23))
+    large_field = unit_field(rng, 320) * 0.8 + unit_field(rng, 150) * 0.6
+    warm_field = unit_field(rng, 260)
+    rgb = np.array((50, 46, 30), dtype=np.float64)[None, None, :] * (1.0 + 0.2 * large_field[..., None])
+    rgb[..., 0] *= 1.0 + 0.06 * warm_field
+    rgb[..., 2] *= 1.0 - 0.06 * warm_field
+    rgb = rgb * (1.0 + 0.03 * unit_field(rng, 40)[..., None])
+
+    rgb = composite(rgb, np.clip(scatter_scribble_tufts(rng, 60, 14, 30, 2), 0.0, 1.0) * 0.3, (78, 82, 52))
+    rgb = composite(rgb, np.clip(scatter_scribble_tufts(rng, 150, 14, 34, 2), 0.0, 1.0) * 0.5, (28, 31, 20))
+    rgb = composite(rgb, scatter_flecks(rng, 500, 1.0, 2.2, 0.5, 0.9), (84, 78, 50))
+    return composite(rgb, scatter_flecks(rng, 500, 1.0, 2.2, 0.5, 0.9), (28, 28, 20))
 
 
 def build_outcrop_top(rng):
@@ -319,27 +384,42 @@ def stamp_pebbles_with_shadow_edge(rgb, pebbles, pebble_colour, shadow_strength)
     return composite(rgb, pebbles * 0.95, pebble_colour)
 
 
+def stamp_outlined_pebble(rgb, rng, centre_y, centre_x, semi_long, outline_colour, fill_colour):
+    """Blue-grey oval with a 1-2 px darker ring around a slightly darker fill, composited in place."""
+    semi_short = semi_long * rng.uniform(0.5, 0.9)
+    extent = int(semi_long) + 3
+    offsets_y, offsets_x = np.mgrid[-extent:extent + 1, -extent:extent + 1].astype(np.float64)
+    angle = rng.uniform(0.0, np.pi)
+    local_long = offsets_x * np.cos(angle) + offsets_y * np.sin(angle)
+    local_short = -offsets_x * np.sin(angle) + offsets_y * np.cos(angle)
+    distance = np.sqrt((local_long / semi_long) ** 2 + (local_short / semi_short) ** 2)
+    pixels_from_edge = (distance - 1.0) * semi_short
+    fill_alpha = smoothstep(0.5, -0.5, pixels_from_edge) * 0.4
+    ring_alpha = np.clip(1.0 - np.abs(pixels_from_edge + 0.5) / rng.uniform(0.8, 1.3), 0.0, 1.0) * 0.8
+    region = wrapped_region(centre_y, centre_x, distance.shape[0], distance.shape[1])
+    patch = rgb[region]
+    patch = patch * (1.0 - fill_alpha[..., None]) + np.array(fill_colour, dtype=np.float64) * fill_alpha[..., None]
+    rgb[region] = patch * (1.0 - ring_alpha[..., None]) + np.array(outline_colour, dtype=np.float64) * ring_alpha[..., None]
+
+
 def build_sand(rng):
-    # Blobs wider than ~4 px stay under 3/255 so the sand reads as grain, not fog.
-    rgb = base_with_variation(rng, SAND_BASE_COLOUR, 0.015, (240, 110, 40))
+    broad_field = unit_field(rng, 200) * 0.6 + unit_field(rng, 80) * 0.5
+    rgb = np.array((165, 174, 179), dtype=np.float64)[None, None, :] * (1.0 + 0.09 * broad_field[..., None]) * (1.0 + 0.03 * unit_field(rng, 25)[..., None])
     for flecks_darker in (True, False):
         grain_layer = np.zeros((SIZE, SIZE))
         grain_rows = rng.integers(0, SIZE, 90000)
         grain_columns = rng.integers(0, SIZE, 90000)
         grain_layer[grain_rows, grain_columns] = rng.uniform(0.4, 1.0, 90000)
-        grain_layer = np.maximum(grain_layer, np.roll(grain_layer, 1, axis=int(rng.integers(0, 2))) * 0.8 * (rng.random() < 0.5))
-        tone = 0.88 if flecks_darker else 1.12
-        rgb = rgb * (1.0 + (tone - 1.0) * grain_layer[..., None])
+        rgb = rgb * (1.0 + (-0.08 if flecks_darker else 0.07) * grain_layer[..., None])
 
-    pebble_acceptance = clump_acceptance(rng, 120, 0.08, 0.1, 0.7)
-    small_pebbles = scatter_pebbles(rng, pebble_acceptance, SAND_SMALL_PEBBLES, 1.0, 2.5)
-    rgb = stamp_pebbles_with_shadow_edge(rgb, small_pebbles, (132, 142, 156), 0.55)
-    stone_acceptance = clump_acceptance(rng, 160, 0.05, 0.2, 0.7)
-    stones = scatter_pebbles(rng, stone_acceptance, SAND_STONES, 3.0, 4.5)
-    rgb = stamp_pebbles_with_shadow_edge(rgb, stones, (118, 128, 143), 0.65)
-    pale_grains = scatter_pebbles(rng, pebble_acceptance, SAND_PALE_GRAINS, 0.8, 1.4)
-    rgb = composite(rgb, pale_grains * 0.7, (232, 230, 222))
-    return add_sand_big_value_blobs(np.random.default_rng(SAND_BLOB_SEED), rgb)
+    drift_acceptance = clump_acceptance(rng, 80, 0.12, 0.2, 0.6)
+    for dot_index in range(1600):
+        dot_y, dot_x = clustered_position(rng, drift_acceptance)
+        stamp_outlined_pebble(rgb, rng, dot_y, dot_x, rng.uniform(1.6, 2.6), (96, 108, 118), (120, 132, 142))
+    for pebble_index in range(1100):
+        pebble_y, pebble_x = clustered_position(rng, drift_acceptance)
+        stamp_outlined_pebble(rgb, rng, pebble_y, pebble_x, rng.uniform(3.0, 7.5), (66, 78, 92), (108, 120, 132))
+    return rgb
 
 
 def add_sand_big_value_blobs(blob_rng, rgb):
