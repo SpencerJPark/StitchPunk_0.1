@@ -280,9 +280,10 @@ float StitchCloudAmbientMultiplier(float3 positionWS)
 }
 #endif
 
-void PaintedLighting_float(float3 positionWS, float3 normalWS, float2 screenUV,
-                           float3 ambientTint, float shadowStrength, float ndotlInfluence,
-                           float pointBoost, out float3 lighting)
+// ignoreMainShadowMap > 0.5: the main light's shadow-map term is replaced by one uniform factor (uniformMainLightShade); used by cliff walls so they never self-shadow.
+void PaintedLightingCore(float3 positionWS, float3 normalWS, float2 screenUV,
+                         float3 ambientTint, float shadowStrength, float ndotlInfluence,
+                         float pointBoost, float ignoreMainShadowMap, float uniformMainLightShade, out float3 lighting)
 {
 #ifdef SHADERGRAPH_PREVIEW
     lighting = float3(1, 1, 1);
@@ -304,7 +305,8 @@ void PaintedLighting_float(float3 positionWS, float3 normalWS, float2 screenUV,
     float castShadow  = StitchBandedLightAmount(mainLight.shadowAttenuation, 0.5, 0.05);
     float formShading = StitchBandedLightAmount(saturate(dot(normalWS, mainLight.direction)), 0.025, 0.025);
     float shade = lerp(1.0, castShadow, shadowStrength * (1.0 - saturate(_StitchShadowSoftening)));
-    float ndl   = lerp(1.0, formShading, ndotlInfluence);
+    shade = ignoreMainShadowMap > 0.5 ? uniformMainLightShade : shade;
+    float ndl  = lerp(1.0, formShading, ndotlInfluence);
 
     lighting = SampleSH(half3(0, 1, 0)) * ambientTint * lerp(float3(1, 1, 1), _TerrainAmbientColor.rgb, _TerrainAmbientColor.a);
     lighting *= StitchCloudAmbientMultiplier(positionWS);
@@ -330,6 +332,20 @@ void PaintedLighting_float(float3 positionWS, float3 normalWS, float2 screenUV,
     lighting *= 1.0 + _TerrainGroundExposureBoost;
     lighting += _TerrainLightningFlash.xxx;
 #endif
+}
+
+void PaintedLighting_float(float3 positionWS, float3 normalWS, float2 screenUV,
+                           float3 ambientTint, float shadowStrength, float ndotlInfluence,
+                           float pointBoost, out float3 lighting)
+{
+    PaintedLightingCore(positionWS, normalWS, screenUV, ambientTint, shadowStrength, ndotlInfluence, pointBoost, 0.0, 1.0, lighting);
+}
+
+void PaintedLightingUnshadowedFace_float(float3 positionWS, float3 normalWS, float2 screenUV,
+                                         float3 ambientTint, float ndotlInfluence,
+                                         float pointBoost, float faceShade, out float3 lighting)
+{
+    PaintedLightingCore(positionWS, normalWS, screenUV, ambientTint, 0.0, ndotlInfluence, pointBoost, 1.0, faceShade, lighting);
 }
 
 #endif // PAINTED_GROUND_CORE_INCLUDED

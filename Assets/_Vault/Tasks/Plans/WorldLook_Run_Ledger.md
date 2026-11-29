@@ -377,3 +377,35 @@ concentric rings (check whether they are the same shadow terminator on low leani
 margin presence; dotted line under the rim (rim strip).
 
 **Next (round 10):** one lead on D-17, then re-measure. A second lead checks Edges2 margin presence with debug view 2 notes.
+
+## Entry 12 (2026-11-29, Phase 1 round 10: walls do not self-shadow) — FAIL; saw-tooth band gone
+
+**Changed.** `PaintedGroundCore.hlsl`: `PaintedLighting_float` body moved to `PaintedLightingCore` (ground unchanged), new
+`PaintedLightingUnshadowedFace_float` (shadow-map term replaced by one uniform factor). `PaintedCliffFace.shader` uses it with global
+`_CliffFaceShade` (1 when no grade). `TerrainGradePreset.wallFaceShade01` (new, default 0.6; NightBlue 0.40, DuskOlive 0.40,
+RainGrey 0.45), pushed by `TerrainGradeApplier`. `RecreationRockMarginTopLightGain` 1.5 -> 1.0 (reversal: FROZEN at 1.0).
+Offline gate showed CS1061 on `wallFaceShade01` for MonoBehaviours and Editor (stale Data DLL); Editor compile clean.
+
+**Measured:** top/face value ratio Edges1 1.04, Edges2 0.90, Edges3 1.04; dHue 1.8 / 5.9 / 3.4 deg. Lead's prediction was ~1.5
+(ambient is not scaled by the shade, as it warned).
+
+**Verdict (director: Edges1 full size, Edges3 thumbnail):**
+- Edges1 R4: the saw-tooth band is GONE; the face is a calm dark mass with vertical cracks. What remains is a soft horizontal
+  step about a quarter of the way down (a slightly lighter strip above it), following the rim. Still a horizontal band -> FAIL.
+- Edges1 R2/D-13: margin and face are now the same rock at the same value (ratio 1.04); reads as the wall turning over the rim.
+  Reference wants the top clearly lighter (1.4-1.7).
+- Edges3: rings unchanged.
+- Lost, accepted: tree and prop shadows no longer fall across wall faces.
+
+**Cause of the remaining step and of the Edges3 rings (lead's read + verifier):** real geometry. The wall mesh has 14 relief rows:
+foot and skirt, FOUR STACKED COURSES, shoulder, with per-block level offsets (1.8 m blocks). Stacked courses are horizontal strata
+drawn with mesh, which spec section 1 item 3 and zone 4 ("no stacked blocks, no chunky 3D relief") rule out.
+
+**Decision D-18:** `LookTuningReliefScale` 0.25 -> 0 (same direction as round 19's 1 -> 0.25, not a reversal): the wall is shoulder,
+one plain face, foot. If 0 still leaves course rows with different normals or levels, the courses are collapsed in the builder
+so the face is a single ruled surface between shoulder and foot. One formation for all walls stays (MC-D14).
+**Decision D-19:** the wall's shade factor scales its whole lighting (ambient included), since a face turned from the light also
+sees less sky; one move of `wallFaceShade01` per grade to land the ratio at ~1.45, then it is left alone.
+
+**Next (round 11, two leads):** (A) D-18 + D-19. (B) foot, rubric R5, all scenes: contact shadow and cast shadow on the lower
+ground from the wall field, sparse climbing dabs instead of a stripe; plus why Edges2's top shows no margin.

@@ -71,6 +71,7 @@ Shader "Painted/CliffFace"
         float4 _CliffLipColour;
         float4 _CliffFootColour;
         float  _CliffGradeColoursEnabled;
+        float  _CliffFaceShade;
         float4 _CliffSnowColour;
         float4 _CliffSnowCover;
         float4 _CliffSnowDroop;
@@ -644,8 +645,10 @@ Shader "Painted/CliffFace"
                 }
 
                 float3 lighting;
-                PaintedLighting_float(IN.positionWS, lightingNormalWS, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
-                                      _ShadowStrength, _NdotLInfluence, _PointLightBoost, lighting);
+                // Round 10: the wall never samples the main light's shadow map (its own terminator striped the face); one uniform face shade instead. Ungraded worlds: 1.
+                float wallFaceShade = _CliffGradeColoursEnabled > 0.5 ? saturate(_CliffFaceShade) : 1.0;
+                PaintedLightingUnshadowedFace_float(IN.positionWS, lightingNormalWS, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
+                                                    _NdotLInfluence, _PointLightBoost, wallFaceShade, lighting);
 
                 float3 col = MixFog(albedo * lighting, IN.fogFactor);
                 return half4((half3)col, 1);

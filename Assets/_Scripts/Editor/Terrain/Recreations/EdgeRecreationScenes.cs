@@ -424,6 +424,8 @@ public static class EdgeRecreationScenes
             nightBlue.cloudAmbientShare = 0.9f;
             // Round 18: no dashed rim ink at the wall top; the edge is drawn by the band ramp alone.
             nightBlue.wallRimInkOff = 1f;
+            // Look round 10: walls ignore the shadow map; one face shade sets the top/face ratio (estimate, retune from a capture).
+            nightBlue.wallFaceShade01 = 0.4f;
             EditorUtility.SetDirty(nightBlue);
         }
 
@@ -456,6 +458,7 @@ public static class EdgeRecreationScenes
             duskOlive.wallSnowDroop = new Vector4(1f, 0.3f, 1.2f, 0.7f);
             // Round 18: no dashed rim ink at the wall top.
             duskOlive.wallRimInkOff = 1f;
+            duskOlive.wallFaceShade01 = 0.4f;
             EditorUtility.SetDirty(duskOlive);
         }
 
@@ -477,6 +480,7 @@ public static class EdgeRecreationScenes
             // Round 18: no rim ink. Round 20 (2026-11-29): water lowered so the steps are exposed and the flat colour read as a strap;
             // restore 1.9 only if the shelves go back under water.
             rainGrey.wallRimInkOff = 1f;
+            rainGrey.wallFaceShade01 = 0.45f;
             rainGrey.wallPaintedStepMaxHeightMetres = 0f;
             rainGrey.wallPaintedStepColour = new Color(0.22f, 0.23f, 0.24f);
             EditorUtility.SetDirty(rainGrey);
@@ -491,7 +495,7 @@ public static class EdgeRecreationScenes
     static readonly Vector4 RecreationRockMargin = new Vector4(1f, 1f, 0.35f, 1f);
     const float Edges3RockMarginWidthScale = 0.5f;
     // Round 9B (D-16): top lit brighter than the shaded face; round 8 measured top/face 0.83-0.90, reference ~1.4-1.7 (Edges1/3), target ~1.3.
-    const float RecreationRockMarginTopLightGain = 1.5f;
+    const float RecreationRockMarginTopLightGain = 1.0f;
     // Mid grey-blue rock: the rock margin reuses this colour, so it sits between the snow fill and the dark face.
     static readonly Color Edges1TopBandColour = new Color(0.34f, 0.37f, 0.46f);
 
