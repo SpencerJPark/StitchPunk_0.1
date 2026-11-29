@@ -81,6 +81,7 @@ Material:
     - _NdotLInfluence: 0.15
     - _PatchSize: 35
     - _PointLightBoost: 1
+    - _RimDarkenWidth: 0.8
     - _SecondBlend: 1
     - _SecondScale: 0.61
     - _ShadowStrength: 0.6
@@ -95,6 +96,8 @@ Material:
     - _MacroDark: {r: 0.35999998, g: 0.38999996, b: 0.45, a: 1}
     - _MacroLight: {r: 0.58, g: 0.54999995, b: 0.47999996, a: 1}
     - _RimColor: {r: 0.95, g: 0.92, b: 0.8, a: 0}
+    - _RimDarken: {r: 0, g: 0, b: 0, a: 0.6}
+    - _RimDarkenColor: {r: 0.54999995, g: 0.58, b: 0.62, a: 1}
     - _SplatBounds: {r: -50, g: -50, b: 100, a: 100}
     - _TerraceCornerOrigin: {r: 0, g: 0, b: 2, a: 0}
     - _TileSizes: {r: 12, g: 12, b: 12, a: 12}

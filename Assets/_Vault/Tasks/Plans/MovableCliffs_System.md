@@ -1,5 +1,5 @@
 ---
-status: waves 0-2 built 2026-11-28 (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+status: waves 0-2 built 2026-11-28; look rounds 1-2 done, round 3 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
 owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
 references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
 look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
@@ -327,6 +327,34 @@ loop). Read that section once. Differences for this spec:
   - Edges3 (RainGrey): FAIL, values inverted: water .51/.19 (water surface renders pale), sand .30/.51 (sand top took
     the shelf colour: PaintGround mapping for the sand plateau). Needs L12 water + shore.
   - MC-L8: the stone cobble is painted into T_Fill_Stone itself, not shader code; a quieter fill is an art swap.
+
+- 2026-11-28 **look round 2** (sheets `Tasks/Captures/MovableCliffs_LookRound2_2026-11-28/sheet_edgesN_round2.png`). Built:
+  `EdgeRecreationCapture` (Editor helper: `OpenRecreation(n)`, `RebuildAndPaint(n)` = rebuild, water, paint, rebuild,
+  `Capture(n, folder, label)`, `CaptureAll`, works in edit mode), MC-L5 tufts (`Utils/Terrain/TerrainEdgeTuftPlacement`
+  world-noise clumps; mesher exposes `wallEdges`; assembly `EdgeTufts` child, one submesh + material per palette layer,
+  `Painted/EdgeTuft`; `TerrainPaletteLayer.edgeTuftAtlas`; placeholder atlases `edge_tuft_atlas.py`), wet rim
+  (mesher uv2.y = distance to the high-side rim; ground `_RimDarken` per layer from `TerrainPaletteLayer.rimDarken`),
+  water (`_SunInfluence`, `_LightingMax`, broken `_FoamLine*`; Edges3 has its own `WaterProfile_Edges3`), DirtBank hatching,
+  trees (tree1 pine cards at traced positions, `ReplaceTreesInOpenScene`).
+  - **Bug fixed (game too):** `TerrainWaterBaker` decided wet texels from base height only, so a plateau inside a water
+    body was marked shallow and the compositor painted it river-bed dirt. It now adds `surfaceOffsetMetres`.
+  - **Light trap:** the template's `View/Lighting1/Directional Light` is INACTIVE; round 1's scenes were lit by a second
+    light. The recreation scenes now keep one light, active, set as `RenderSettings.sun`.
+  - **Sun:** behind the cliff (yaw 160-200) casts the shadow toward the camera, but the face renders black (Edges1 face
+    luminance 0.001; cast shadow x0.4 and facet step 0.78 do not explain 0; lead not chased). Settled on side-front
+    sun (pitch 40-45, yaw 75): tree and outcrop cast shadows show on the ground (A7 partly), facets differ in tone.
+  - **Capture traps:** a light or preset change and `Camera.Render` in the same `execute_code` call renders the OLD
+    lighting; set in one call, capture in the next. After `OpenRecreation` or `RebuildAndPaint`, live baking lags: an
+    early capture shows camera-background holes (blue ground, missing outcrop). Focus Unity, wait, capture again.
+  - Verdict (harsh): **Edges3** close on value (sand 100 / water 28-41 / shelf 68-84 vs ref 121 / 40-55 / 77-85),
+    wet rim and moss tufts read; fails A12 (no visible broken foam line offshore, sand wall band 0.15 m above water),
+    A14 (sand outline smooth). **Edges2** best so far: pine forest, rim tufts droop over the outcrop, tree shadows; face
+    .23 vs .26; bank hatching not readable (0.6 m bank), A13 open. **Edges1** fails: face 0.06 vs 0.18 because all
+    styles share `M_CliffFace_Rock` and its `_FaceColour` is the Edges2 brown (round 1 retuned the material per capture);
+    the grade's `_CliffFaceColour` globals are not read by the shader. Snow tufts hang over the rim (A5 partly: the right
+    run reads as an even comb).
+  - Next: face shader reads the grade wall colours (or one face material per style/scene); foam line visible + sand
+    0.4 m; rocky sand outline; tuft clump contrast; then round 3 on all three sheets.
 
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff

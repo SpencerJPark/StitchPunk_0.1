@@ -157,7 +157,7 @@ MonoBehaviour:
   cellsPerSide: 100
   layerCount: 1
   coordinate: {x: 0, y: 1}
-  bakedFromTileDataRevision: 5
+  bakedFromTileDataRevision: 11
   bakedFromBlockerHash: 0
 --- !u!64 &469274325
 MeshCollider:
@@ -329,7 +329,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: b8dfab0a208de894ca686356f7a88095, type: 2}
+  - {fileID: 2100000, guid: e2f18251db2f99e42a926bbe385b04f1, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

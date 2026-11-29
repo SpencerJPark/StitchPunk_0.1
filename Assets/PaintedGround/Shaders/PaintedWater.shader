@@ -39,6 +39,16 @@ Shader "Painted/Water"
         _RippleSpeed  ("Ripple speed", Range(0, 1)) = 0.06
         _RippleCut    ("Ripple threshold", Range(0.3, 0.9)) = 0.62
         _RippleColor  ("Ripple colour (A = strength)", Color) = (0.75, 0.82, 0.85, 0.35)
+
+        [Header(Foam line)]
+        _FoamLineColor    ("Foam line colour (A = strength, 0 = off)", Color) = (0.85, 0.9, 0.9, 0)
+        _FoamLineOffset   ("Foam line offset from shore (m)", Range(0, 3)) = 0.45
+        _FoamLineWidth    ("Foam line width (m)", Range(0.01, 1)) = 0.07
+        _FoamLineBreakup  ("Foam line breakup", Range(0, 1)) = 0.35
+
+        [Header(Lighting)]
+        _SunInfluence ("Sun influence", Range(0, 1)) = 1
+        _LightingMax  ("Lighting max", Range(0.5, 2)) = 2
     }
 
     SubShader
@@ -84,6 +94,12 @@ Shader "Painted/Water"
                 float _RippleSize;
                 float _RippleSpeed;
                 half  _RippleCut;
+                half4 _FoamLineColor;
+                float _FoamLineOffset;
+                float _FoamLineWidth;
+                half  _FoamLineBreakup;
+                half  _SunInfluence;
+                half  _LightingMax;
             CBUFFER_END
 
             #ifdef UNITY_DOTS_INSTANCING_ENABLED
@@ -178,9 +194,18 @@ Shader "Painted/Water"
                 col.rgb = lerp(col.rgb, _ShoreColor.rgb, shore);
                 col.a   = lerp(col.a, 1.0h, shore);
 
+                // broken pale line a little offshore; ripple noise removes part of it so it reads as dashes
+                float lineDistance = abs(d - _FoamLineOffset);
+                half foamLine = 1.0h - smoothstep(_FoamLineWidth * 0.5, _FoamLineWidth, lineDistance);
+                half lineKeep = smoothstep(_FoamLineBreakup - 0.1h, _FoamLineBreakup + 0.1h, n2);
+                foamLine *= lineKeep * (1.0h - shore) * _FoamLineColor.a;
+                col.rgb = lerp(col.rgb, _FoamLineColor.rgb, foamLine);
+                col.a   = lerp(col.a, 1.0h, foamLine);
+
                 // main light colour + ambient only, so it sits with the ground's flat lighting
                 Light mainLight = GetMainLight();
-                half3 lighting = SampleSH(half3(0, 1, 0)) + mainLight.color;
+                half3 lighting = SampleSH(half3(0, 1, 0)) + mainLight.color * _SunInfluence;
+                lighting = min(lighting, (half3)_LightingMax);
                 col.rgb *= lighting;
 
                 col.rgb = MixFog(col.rgb, IN.fogFactor);

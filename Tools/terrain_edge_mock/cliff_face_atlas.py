@@ -76,6 +76,32 @@ def walk_crack(mask, rng, start_x, start_y, length_px, lean_deg, kind, fork_coun
         walk_crack(mask, rng, fork_x, fork_y, length_px * rng.uniform(0.2, 0.4), fork_lean, kind, 0, row_low, row_high)
 
 
+def apply_ink_hatching(image):
+    # Own RNG so the shared stream (and the Rock/Shore output) is untouched.
+    hatch_rng = np.random.default_rng(2301)
+    hatch_mask = np.zeros((HEIGHT, WIDTH), dtype=np.float32)
+    band_top, band_bottom = LIP_ROWS + 25, BODY_END_ROW - 25
+    band_height = BODY_ROWS
+    column = float(hatch_rng.uniform(0, 60))
+    while column < WIDTH:
+        group_width = hatch_rng.uniform(50.0, 130.0)
+        if hatch_rng.random() < 0.4:
+            column += group_width + hatch_rng.uniform(40.0, 120.0)  # missing group
+            continue
+        slant = hatch_rng.uniform(0.35, 0.6)
+        group_top = hatch_rng.uniform(band_top, band_top + band_height * 0.35)
+        stroke_x = column
+        while stroke_x < column + group_width:
+            length = band_height * hatch_rng.uniform(0.30, 0.70)
+            start_y = float(np.clip(group_top + hatch_rng.uniform(-30.0, 60.0), band_top, band_bottom - length))
+            end_x = stroke_x - slant * length
+            draw_wrapped_segment(hatch_mask, (stroke_x, start_y), (end_x, start_y + length), 2)
+            stroke_x += hatch_rng.uniform(14.0, 38.0)
+        column += group_width + hatch_rng.uniform(50.0, 170.0)
+    hatch_mask = np.clip(hatch_mask, 0.0, 1.0)
+    return image * (1.0 - hatch_mask) + 22.0 * hatch_mask
+
+
 def build(style_name):
     style = STYLES[style_name]
     rng = np.random.default_rng(style["seed"])
@@ -114,6 +140,9 @@ def build(style_name):
     mask = np.clip(mask, 0.0, 1.0)
     crack_value = rng.uniform(style["crack_value"][0], style["crack_value"][1])
     image = image * (1.0 - mask) + crack_value * mask
+
+    if style_name == "DirtBank":
+        image = apply_ink_hatching(image)
 
     # Foot band: darker, soft gradient up into the body, pale pebbles.
     row_values = np.arange(HEIGHT, dtype=np.float32)

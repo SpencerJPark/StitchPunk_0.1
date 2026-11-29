@@ -10,6 +10,10 @@ public struct TerrainPaletteLayer
     public Color tint;
     public byte navCostByte;
     public float footstepSoundId;
+    [Tooltip("Tuft cards hanging over cliff rims and rising at cliff feet; null = no tufts on this layer.")]
+    public Texture2D edgeTuftAtlas;
+    [Range(0f, 1f), Tooltip("Dark wet band on this ground along a cliff rim.")]
+    public float rimDarken;
 }
 
 [CreateAssetMenu(menuName = "Stitch Punk/Terrain/Palette", fileName = "TerrainPalette")]
@@ -67,6 +71,11 @@ public class TerrainPalette : ScriptableObject
         {
             groundMaterial.SetVector("_TileSizes", new Vector4(
                 dirt.tileSizeMetres, grass.tileSizeMetres, forest.tileSizeMetres, stone.tileSizeMetres));
+        }
+        if (groundMaterial.HasProperty("_RimDarken"))
+        {
+            groundMaterial.SetVector("_RimDarken", new Vector4(
+                dirt.rimDarken, grass.rimDarken, forest.rimDarken, stone.rimDarken));
         }
         if (groundMaterial.HasProperty("_FringeSize"))
             groundMaterial.SetFloat("_FringeSize", fringeSizeMetres);

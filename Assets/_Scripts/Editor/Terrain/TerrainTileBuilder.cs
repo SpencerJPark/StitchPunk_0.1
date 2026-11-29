@@ -61,7 +61,7 @@ public static class TerrainTileBuilder
     {
         if (lastBuildWasSurface)
         {
-            TerrainSurfaceTileAssembly.ApplySurfaceChildren(tile, meshUsed, lastSurfaceBuild.tallWallColliderMesh, persist);
+            TerrainSurfaceTileAssembly.ApplySurfaceChildren(tile, meshUsed, lastSurfaceBuild, persist);
             return;
         }
 

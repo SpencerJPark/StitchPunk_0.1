@@ -157,7 +157,7 @@ MonoBehaviour:
   cellsPerSide: 100
   layerCount: 1
   coordinate: {x: -1, y: 1}
-  bakedFromTileDataRevision: 3
+  bakedFromTileDataRevision: 7
   bakedFromBlockerHash: 0
 --- !u!64 &1528418563
 MeshCollider:

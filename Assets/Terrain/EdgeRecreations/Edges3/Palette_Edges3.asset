@@ -19,6 +19,8 @@ MonoBehaviour:
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
+    edgeTuftAtlas: {fileID: 0}
+    rimDarken: 0
   grass:
     displayName: Grass
     layerTexture: {fileID: 2800000, guid: 1394ce64d6463aa408826ba939a951fe, type: 3}
@@ -26,6 +28,8 @@ MonoBehaviour:
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
+    edgeTuftAtlas: {fileID: 0}
+    rimDarken: 0
   forest:
     displayName: Forest
     layerTexture: {fileID: 2800000, guid: 2937ba69a070d874781991d2f22e7464, type: 3}
@@ -33,6 +37,8 @@ MonoBehaviour:
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
+    edgeTuftAtlas: {fileID: 2800000, guid: f3b94c59e4d5a344089cb840f0dacdec, type: 3}
+    rimDarken: 0
   stone:
     displayName: Stone
     layerTexture: {fileID: 2800000, guid: bd3ff1a436f7dae47b7581331bed93d8, type: 3}
@@ -40,6 +46,8 @@ MonoBehaviour:
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
+    edgeTuftAtlas: {fileID: 0}
+    rimDarken: 0.6
   edgeFringeStrip: {fileID: 0}
   fringeSizeMetres: 3
   fringeStretch: 1
