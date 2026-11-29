@@ -104,6 +104,7 @@ Shader "Painted/Ground"
         _EdgeBandFootKeepDrift ("Edge band foot: keep foot drift snow dabs 0-1", Float) = 0
         _EdgeBandTopRamp ("Edge band top ramp (x width m, y darken 0-1, z texture pattern strength 0-1, w unused)", Vector) = (0, 0, 1, 0)
         _RockMargin ("Rock margin on the top surface (x strength 0 = off, y width scale, z lift toward fill 0-1, w fill-wins strength 0-1)", Vector) = (0, 1, 0.35, 1)
+        _RockMarginTopLightGain ("Rock margin lit-top lighting gain (1 = lit like the ground)", Range(0.5, 3)) = 1
         [NoScaleOffset] _MarginClusterTex ("Rock margin fill-priority mask (R, 12 m tile, repeat)", 2D) = "white" {}
         [NoScaleOffset] _WallFieldTex ("Wall field (R foot dist, G rim dist, B foot wall height, A rim wall height)", 2D) = "white" {}
         _WallFieldBounds ("Wall field bounds (minX, minZ, sizeX, sizeZ; z 0 = off)", Vector) = (0, 0, 0, 0)
@@ -184,6 +185,7 @@ Shader "Painted/Ground"
             float  _EdgeBandFootKeepDrift;
             float4 _EdgeBandTopRamp;
             float4 _RockMargin;
+            float  _RockMarginTopLightGain;
             float4 _WallFieldBounds;
             float  _FringeSize;
             float  _FringeStretch;
@@ -890,11 +892,18 @@ Shader "Painted/Ground"
                     topMask *= 1.0 - edgeBandKeepTopDabs * topGroundIsBrighter;
                     // Rock margin (round 6B): an authored fill-priority mask (12 m tile, MarginClusterMask.png) is thresholded against a rim-distance ramp,
                     // so fill is solid far from the rim, then big patches with bare lanes, then a few small patches, then bare rock at the rim.
-                    float rockMarginWanderNoise = 0.65 * PaintedRaggedValueNoise(wxz / 9.0 + 211.3) + 0.35 * PaintedRaggedValueNoise(wxz / 14.0 + 147.1);
+                    // Round 9B: wander period 5-8 m (was 9-14) and range 0.7-3.0 m (was 1.2-3.0) so the bare band visibly breathes along one rim.
+                    float rockMarginWanderNoise = 0.65 * PaintedRaggedValueNoise(wxz / 5.0 + 211.3) + 0.35 * PaintedRaggedValueNoise(wxz / 8.0 + 147.1);
                     // Summed value noises cluster near 0.5, so a tight smoothstep stretches them over the full range.
-                    float rockMarginWidth = min(lerp(1.2, 3.0, smoothstep(0.35, 0.65, rockMarginWanderNoise)) * _RockMargin.y, 2.9);
+                    float rockMarginWidth = min(lerp(0.7, 3.0, smoothstep(0.35, 0.65, rockMarginWanderNoise)) * _RockMargin.y, 2.9);
                     float rockMarginClusterPriority = SAMPLE_TEXTURE2D(_MarginClusterTex, sampler_trilinear_repeat, wxz / 12.0).r;
-                    float rockMarginFillThreshold = lerp(1.05, -0.05, saturate(wallRimDistance / rockMarginWidth));
+                    // Piecewise threshold fitted to the mask's histogram so fill covers ~10 / 35 / 70 % of the margin at 25 / 50 / 75 % of the width
+                    // (the old straight ramp gave 4 / 22 / 41 %). Mask is 0 over ~30 % of the tile, so 0.04 at 75 % keeps 70 % reachable.
+                    float rockMarginWidthFraction = saturate(wallRimDistance / rockMarginWidth);
+                    float rockMarginFillThreshold = rockMarginWidthFraction < 0.25 ? lerp(1.05, 0.62, rockMarginWidthFraction / 0.25)
+                        : rockMarginWidthFraction < 0.5 ? lerp(0.62, 0.32, (rockMarginWidthFraction - 0.25) / 0.25)
+                        : rockMarginWidthFraction < 0.75 ? lerp(0.32, 0.04, (rockMarginWidthFraction - 0.5) / 0.25)
+                        : lerp(0.04, -0.05, (rockMarginWidthFraction - 0.75) / 0.25);
                     float rockMarginFillCoverage = smoothstep(rockMarginFillThreshold - 0.04, rockMarginFillThreshold + 0.04, rockMarginClusterPriority);
                     float rockMarginInside = 1.0 - smoothstep(rockMarginWidth - 0.12, rockMarginWidth, wallRimDistance);
                     float rockMarginMask = rockMarginInside * (1.0 - rockMarginFillCoverage * _RockMargin.w);
@@ -1025,6 +1034,8 @@ Shader "Painted/Ground"
                 PaintedLighting_float(StrategicProxyShadingPosition(posWS), n, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
                                       _ShadowStrength, _NdotLInfluence, _PointLightBoost, lighting);
 
+                // D-16: the margin is a lit top, the wall face below it a shaded vertical; one uniform gain over the whole margin (no rim-distance term, hue untouched).
+                lighting *= lerp(1.0, _RockMarginTopLightGain, edgeDebugMarginMask);
                 col *= lighting;
                 col = MixFog(col, IN.fogFactor);
                 if (_GroundEdgeDebugView > 1.5)

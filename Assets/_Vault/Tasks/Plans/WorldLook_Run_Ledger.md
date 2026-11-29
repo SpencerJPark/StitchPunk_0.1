@@ -342,3 +342,38 @@ both shaders (top/face value ratio measured on the reference and matched as a ra
 
 **Next (round 9, two leads):** (A) wall shader + formation: remove every horizontal band, tone step, rib and tier from the face.
 (B) ground: margin breaks up under the fill on all three scenes and is lit as a top (D-16); report enlarges rim/foot crops.
+
+## Entry 11 (2026-11-29, Phase 1 round 9: face band sources removed, margin lit + broken up) — FAIL; root cause of the Edges1 saw-tooth band found by probe
+
+**Changed.** `PaintedCliffFace.shader`: low-bank branch `paleEdgeMask`, `visibleBandDepth`, `belowBandMask`, `bandSeamMask` deleted,
+`bankColour` ramp 0.55-1.0 -> 0.93-1.0; face samples the atlas BODY row only (mirrored repeat), foot/lip rows and `footFade` /
+`lipFade` removed; `FacetToneStep` bypassed (`facetTone` 1), `_LedgeShade` / `treadZone` lines deleted. `cliff_face_atlas.py`:
+`ROCK_SOFT_STRATA_AMPLITUDE` 3.5 -> 0; `CliffFace_Plateau.png` re-authored from terraced ledges to vertical folds and cracks
+(row-mean spread 0.066 -> 0.0095). `PaintedGround.shader`: `_RockMarginTopLightGain` (new, scenes set 1.5); margin wander periods
+9/14 m -> 5/8 m, range 1.2-3.0 -> 0.7-3.0 m; piecewise fill threshold (fill 10/35/70 % at 25/50/75 % of width, was 4/22/41 %).
+`look_round_report.py`: crops with a short side under 120 px are upscaled.
+
+**Measured (rim_margin_measure):** top/face value ratio Edges1 0.93, Edges2 0.94, Edges3 1.02 (round 8: 0.90 / 0.83 / 0.88);
+dHue 1.1 / 9.7 / 2.2 deg. Reference ratio per lead B's verifier: ~1.4-1.7 (Edges1, Edges3).
+
+**Verdict (director: Edges1 full size, Edges2/3 thumbnails):**
+- Edges1 R4 FAIL: the light band under the rim with the dark SAW-TOOTH lower edge is still there, unchanged by any of the removals.
+- Edges1 R2: margin is the wall's rock, lighter than before; reads as a saturated lilac band. Value relation still short of the reference.
+- Edges2: the outcrop is now a dark rock mass with vertical streaks (ribs gone at thumbnail size). No margin on its top yet.
+- Edges3: the concentric rings round each top remain.
+
+**Probe (director, two calls): main light shadows OFF on Edges1 -> the saw-tooth band disappears completely.** So the band is the
+SHADOW MAP: the rounded shoulder is lit, the face below it is in the wall's own shadow, and the terminator is a stair-stepped
+shadow-map edge. Not the atlas, not a tone step, not the low-bank branch. Rounds 4-9 chased it in the wrong place. With shadows
+off the whole face is evenly lit and pale, and only a faint relief ledge line remains about a quarter of the way down.
+
+**Decision D-17 (replaces the gain in D-16):** cliff walls do not receive the main light's shadow map (no self-shadowing). The
+face takes ONE uniform shade factor from the grade (a vertical face away from the light), the shoulder included, so there is no
+terminator anywhere on the wall. Walls still CAST shadows onto the ground (the foot's cast shadow needs it). The top/face ratio
+then comes from that shade factor; `_RockMarginTopLightGain` goes back to 1 and is removed if the ratio holds without it.
+
+**Still open after this:** faint relief ledge line (mesh, `LookTuningReliefScale` 0.25, frozen: needs its own decision); Edges3
+concentric rings (check whether they are the same shadow terminator on low leaning walls before touching anything else); Edges2
+margin presence; dotted line under the rim (rim strip).
+
+**Next (round 10):** one lead on D-17, then re-measure. A second lead checks Edges2 margin presence with debug view 2 notes.

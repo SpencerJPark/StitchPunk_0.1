@@ -72,6 +72,18 @@ def fit_into(image, cell_width, cell_height):
     return image.resize((max(1, int(round(image.width * scale))), max(1, int(round(image.height * scale)))), Image.LANCZOS)
 
 
+SMALL_CROP_SHORT_SIDE = 120
+ENLARGED_CROP_MIN_SHORT_SIDE = 240
+
+
+def enlarge_small_crop(crop):
+    short_side = min(crop.width, crop.height)
+    if short_side >= SMALL_CROP_SHORT_SIDE or short_side <= 0:
+        return crop
+    factor = int(math.ceil(ENLARGED_CROP_MIN_SHORT_SIDE / short_side))
+    return crop.resize((crop.width * factor, crop.height * factor), Image.LANCZOS)
+
+
 def resample_polylines(polylines):
     samples = []
     for polyline in polylines or []:
@@ -192,9 +204,17 @@ def build_scene_row(scene_name, reference_image, our_image, reference_outlines, 
 
     header_height = 44
     zone_names = list(zone_rectangles.keys())
-    pair_cell_width = CONTACT_WIDTH // PAIRS_PER_LINE
-    pair_cell_height = CROP_CELL_HEIGHT + 26
-    pair_lines = int(math.ceil(len(zone_names) / PAIRS_PER_LINE)) if zone_names else 0
+    zone_crop_pairs = []
+    for zone_name in zone_names:
+        left, top, width, height = [int(value) for value in zone_rectangles[zone_name]]
+        box = (left, top, left + width, top + height)
+        zone_crop_pairs.append((enlarge_small_crop(reference_image.crop(box)), enlarge_small_crop(our_image.crop(box))))
+    cell_width = max([CROP_CELL_WIDTH] + [pair[0].width for pair in zone_crop_pairs])
+    cell_height = max([CROP_CELL_HEIGHT] + [pair[0].height for pair in zone_crop_pairs])
+    pairs_per_line = max(1, min(PAIRS_PER_LINE, CONTACT_WIDTH // (cell_width * 2 + 24)))
+    pair_cell_width = CONTACT_WIDTH // pairs_per_line
+    pair_cell_height = cell_height + 26
+    pair_lines = int(math.ceil(len(zone_names) / pairs_per_line)) if zone_names else 0
     row = Image.new("RGB", (CONTACT_WIDTH, header_height + PANEL_HEIGHT + 8 + pair_lines * pair_cell_height), BACKGROUND_COLOUR)
     draw = ImageDraw.Draw(row)
     draw_label(draw, (8, 2), scene_name, 22)
@@ -203,14 +223,12 @@ def build_scene_row(scene_name, reference_image, our_image, reference_outlines, 
         draw_label(draw, (index * PANEL_WIDTH + 8, 24), label, 16)
         row.paste(panel, (index * PANEL_WIDTH, header_height))
     for index, zone_name in enumerate(zone_names):
-        left, top, width, height = [int(value) for value in zone_rectangles[zone_name]]
-        box = (left, top, left + width, top + height)
-        reference_crop = fit_into(reference_image.crop(box), CROP_CELL_WIDTH, CROP_CELL_HEIGHT)
-        our_crop = fit_into(our_image.crop(box), CROP_CELL_WIDTH, CROP_CELL_HEIGHT)
-        cell_x = (index % PAIRS_PER_LINE) * pair_cell_width + 8
-        cell_y = header_height + PANEL_HEIGHT + 8 + (index // PAIRS_PER_LINE) * pair_cell_height
+        reference_crop = fit_into(zone_crop_pairs[index][0], cell_width, cell_height)
+        our_crop = fit_into(zone_crop_pairs[index][1], cell_width, cell_height)
+        cell_x = (index % pairs_per_line) * pair_cell_width + 8
+        cell_y = header_height + PANEL_HEIGHT + 8 + (index // pairs_per_line) * pair_cell_height
         row.paste(reference_crop, (cell_x, cell_y))
-        row.paste(our_crop, (cell_x + CROP_CELL_WIDTH + 8, cell_y))
+        row.paste(our_crop, (cell_x + cell_width + 8, cell_y))
         draw_label(draw, (cell_x, cell_y + max(reference_crop.height, our_crop.height) + 4), "%s:%s ref | ours" % (scene_name, zone_name), 14)
     return row
 
@@ -269,8 +287,8 @@ def main():
         for zone_name, rectangle in scene_zones.items():
             left, top, width, height = [int(value) for value in rectangle]
             box = (left, top, left + width, top + height)
-            reference_image.crop(box).save(os.path.join(crops_folder, "%s_%s_ref.png" % (scene_name, zone_name)))
-            our_image.crop(box).save(os.path.join(crops_folder, "%s_%s_ours.png" % (scene_name, zone_name)))
+            enlarge_small_crop(reference_image.crop(box)).save(os.path.join(crops_folder, "%s_%s_ref.png" % (scene_name, zone_name)))
+            enlarge_small_crop(our_image.crop(box)).save(os.path.join(crops_folder, "%s_%s_ours.png" % (scene_name, zone_name)))
             ours_statistics = zone_statistics(our_image, rectangle)
             reference_statistics = zone_statistics(reference_image, rectangle)
             spread_ratio = None

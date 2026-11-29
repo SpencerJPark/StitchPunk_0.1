@@ -486,6 +486,7 @@ def apply_ragged_lip(image, rng, lip_image):
 
 
 ROCK_SOFT_FOLD_AMPLITUDE = 9.0
+ROCK_SOFT_STRATA_AMPLITUDE = 0.0  # was 3.5; the shader mirrors the body vertically, so no horizontal banding (noise still drawn to keep the rng stream)
 ROCK_SOFT_CRACK_COUNT = 7
 ROCK_SOFT_CRACK_VALUE = 78.0
 ROCK_SOFT_CRACK_STRENGTH = 0.75
@@ -499,7 +500,7 @@ def build_rock_soft_body(body_rng):
     cloud = periodic_noise(BODY_ROWS, WIDTH, 30.0, 30.0, body_rng)
     grain = periodic_noise(BODY_ROWS, WIDTH, 1.6, 1.6, body_rng)
     body = (ROCK_BODY_TARGET + ROCK_SOFT_FOLD_AMPLITUDE * (0.7 * folds + 0.5 * wide_folds)
-            + 3.5 * strata + 3.0 * cloud + 1.5 * grain)
+            + ROCK_SOFT_STRATA_AMPLITUDE * strata + 3.0 * cloud + 1.5 * grain)
 
     period = BODY_ROWS
     crack_layer = np.zeros((3 * period, WIDTH), dtype=np.float32)
@@ -1495,38 +1496,49 @@ def build_plateau_stacked():
 
 PLATEAU_SOFT_SEED = 207
 PLATEAU_SOFT_RECESS_RATIO = 0.6
+PLATEAU_SOFT_BASE_VALUE = 0.60
+PLATEAU_SOFT_FOLD_SIGMA_X = 26.0
+PLATEAU_SOFT_FOLD_SIGMA_Y = 300.0
+PLATEAU_SOFT_WIDE_FOLD_SIGMA_X = 70.0
+PLATEAU_SOFT_WIDE_FOLD_SIGMA_Y = 180.0
+PLATEAU_SOFT_FOLD_AMPLITUDE = 0.035
+PLATEAU_SOFT_WIDE_FOLD_WEIGHT = 0.5
+PLATEAU_SOFT_FOLD_WEIGHT = 0.7
+PLATEAU_SOFT_MOTTLE_AMPLITUDE = 0.02
+PLATEAU_SOFT_GRAIN_AMPLITUDE = 0.008
+PLATEAU_SOFT_RECESS_STREAK_SIGMA_X = 14.0
+PLATEAU_SOFT_RECESS_STREAK_SIGMA_Y = 260.0
+PLATEAU_SOFT_RECESS_STRENGTH = 0.25
+PLATEAU_SOFT_VERTICAL_DRIFT = 0.06
+PLATEAU_SOFT_CRACK_COUNT_MIN = 4
+PLATEAU_SOFT_CRACK_COUNT_MAX = 8
+PLATEAU_SOFT_CRACK_LEAN_LIMIT_DEGREES = 10.0
+PLATEAU_SOFT_WARM_SIGMA_X = 60.0
+PLATEAU_SOFT_WARM_SIGMA_Y = 240.0
 
 
 def build_plateau_soft_body(rng):
-    # A few big smooth planes: terraced low-frequency field, broad soft recesses where planes meet, no strokes.
+    # One calm mass: tall thin noise only, so the value varies across columns and barely down rows (no ledges, no strata).
     row_grid = np.broadcast_to(np.arange(HEIGHT, dtype=np.float32)[:, None], (HEIGHT, WIDTH))
-    field = periodic_noise(HEIGHT, WIDTH, 260.0, 80.0, rng).astype(np.float32)
-    field = field + 0.12 * periodic_noise(HEIGHT, WIDTH, 70.0, 30.0, rng).astype(np.float32)
-    terrace = field * 0.62 + 0.5
-    fraction = terrace - np.floor(terrace)
-    ledge = np.exp(-((fraction - 0.5) / 0.12) ** 2).astype(np.float32)
-    recess = blur_wrapped(ledge, 9.0)
-    recess = recess / float(recess.max())
-    plane_tone = 0.60 + 0.05 * periodic_noise(HEIGHT, WIDTH, 100.0, 40.0, rng).astype(np.float32)
-    lit_top = smoothstep(0.55, 0.30, fraction) * smoothstep(0.0, 0.2, fraction) * 0.10
-    value = plane_tone + lit_top
-    value = value * (1.0 - (1.0 - PLATEAU_SOFT_RECESS_RATIO) * recess)
-    value = value + 0.02 * periodic_noise(HEIGHT, WIDTH, 30.0, 20.0, rng) + 0.008 * periodic_noise(HEIGHT, WIDTH, 1.5, 1.5, rng)
-    value = value * (1.0 - 0.30 * smoothstep(0.0, 1.0, np.clip(row_grid / (7.0 * PIXELS_PER_METER), 0.0, 1.0)))
+    folds = periodic_noise(HEIGHT, WIDTH, PLATEAU_SOFT_FOLD_SIGMA_X, PLATEAU_SOFT_FOLD_SIGMA_Y, rng).astype(np.float32)
+    wide_folds = periodic_noise(HEIGHT, WIDTH, PLATEAU_SOFT_WIDE_FOLD_SIGMA_X, PLATEAU_SOFT_WIDE_FOLD_SIGMA_Y, rng).astype(np.float32)
+    value = PLATEAU_SOFT_BASE_VALUE + PLATEAU_SOFT_FOLD_AMPLITUDE * (PLATEAU_SOFT_FOLD_WEIGHT * folds + PLATEAU_SOFT_WIDE_FOLD_WEIGHT * wide_folds)
+    value = value + PLATEAU_SOFT_MOTTLE_AMPLITUDE * periodic_noise(HEIGHT, WIDTH, 30.0, 30.0, rng)
+    value = value + PLATEAU_SOFT_GRAIN_AMPLITUDE * periodic_noise(HEIGHT, WIDTH, 1.5, 1.5, rng)
+    recess_streaks = periodic_noise(HEIGHT, WIDTH, PLATEAU_SOFT_RECESS_STREAK_SIGMA_X, PLATEAU_SOFT_RECESS_STREAK_SIGMA_Y, rng).astype(np.float32)
+    recess = smoothstep(0.3, 1.2, recess_streaks)
+    value = value * (1.0 - (1.0 - PLATEAU_SOFT_RECESS_RATIO) * PLATEAU_SOFT_RECESS_STRENGTH * recess)
+    value = value * (1.0 - PLATEAU_SOFT_VERTICAL_DRIFT * smoothstep(0.0, 1.0, np.clip(row_grid / (HEIGHT - 1), 0.0, 1.0)))
     value = blur_wrapped(value.astype(np.float32), 2.0)
 
     crack_mask = np.zeros((HEIGHT, WIDTH), np.float32)
-    for _ in range(int(rng.integers(3, 7))):
+    for _ in range(int(rng.integers(PLATEAU_SOFT_CRACK_COUNT_MIN, PLATEAU_SOFT_CRACK_COUNT_MAX + 1))):
         walk_crack(crack_mask, rng, rng.uniform(0.0, WIDTH), rng.uniform(20.0, 600.0),
-                   rng.uniform(1.0, 3.0) * PIXELS_PER_METER, rng.uniform(-10.0, 10.0), "vertical", 1, 4.0, 900.0)
+                   rng.uniform(1.0, 3.0) * PIXELS_PER_METER,
+                   rng.uniform(-PLATEAU_SOFT_CRACK_LEAN_LIMIT_DEGREES, PLATEAU_SOFT_CRACK_LEAN_LIMIT_DEGREES), "vertical", 1, 4.0, 900.0)
     crack_alpha = 0.7 * blur_wrapped((crack_mask > 0.1).astype(np.float32), 0.7)
 
-    darkest_threshold = float(np.quantile(recess[recess > 0.2], 0.90))
-    column_index = np.arange(WIDTH, dtype=np.float32)[None, :]
-    stripes = (np.mod(column_index + row_grid * 0.5, 9.0) < 1.6).astype(np.float32)
-    hatch_alpha = 0.35 * blur_wrapped(stripes * (recess >= darkest_threshold), 0.5)
-
-    ink_alpha = np.clip(np.maximum(crack_alpha, hatch_alpha), 0.0, 1.0)
+    ink_alpha = np.clip(crack_alpha, 0.0, 1.0)
     ink_value = 0.15
     ink_contribution = float((ink_value * ink_alpha).mean())
     open_mean = float((np.clip(value, 0.0, 1.0) * (1.0 - ink_alpha)).mean())
@@ -1538,7 +1550,7 @@ def build_plateau_soft_body(rng):
 def build_plateau_soft():
     rng = np.random.default_rng(PLATEAU_SOFT_SEED)
     value, ink_alpha = build_plateau_soft_body(rng)
-    warm_field = periodic_noise(HEIGHT, WIDTH, 120.0, 60.0, rng)
+    warm_field = periodic_noise(HEIGHT, WIDTH, PLATEAU_SOFT_WARM_SIGMA_X, PLATEAU_SOFT_WARM_SIGMA_Y, rng)
     warmth = smoothstep(0.4, 1.4, warm_field) * 0.40 * (1.0 - ink_alpha)
     grey = np.clip(value * 255.0, 0, 255).astype(np.uint8)
     alpha = (255 - np.round(255.0 * np.clip(warmth, 0.0, 1.0))).astype(np.uint8)
