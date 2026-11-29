@@ -64,6 +64,15 @@ def draw_plot(reference_values, capture_values, title):
     return plot
 
 
+def boundary_step_counts(scene_number, reference_luminance, capture_luminance):
+    step_counts = {}
+    for line_name, start, end in PROFILE_LINES.get(scene_number, []):
+        reference_steps = count_steps(sample_line(reference_luminance, start, end))
+        capture_steps = count_steps(sample_line(capture_luminance, start, end))
+        step_counts[line_name] = (reference_steps, capture_steps)
+    return step_counts
+
+
 def main():
     if len(sys.argv) != 4:
         print(__doc__)

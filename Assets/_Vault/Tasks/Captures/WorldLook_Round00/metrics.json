@@ -1,0 +1,516 @@
+{
+  "Edges1": {
+    "outline_error_px": {
+      "rim": 25.50303433500776,
+      "foot": 84.6332727019075,
+      "combined": 57.93001754250603
+    },
+    "zones": {
+      "fill": {
+        "ours": {
+          "luminance_mean": 0.43599003553390503,
+          "luminance_spread": 0.07971502095460892,
+          "hue_mean": 227.4176336205173
+        },
+        "ref": {
+          "luminance_mean": 0.38713425397872925,
+          "luminance_spread": 0.13834738731384277,
+          "hue_mean": 226.44904483850482
+        },
+        "spread_ratio": 0.576194625011417
+      },
+      "margin": {
+        "ours": {
+          "luminance_mean": 0.4893915355205536,
+          "luminance_spread": 0.0838843584060669,
+          "hue_mean": 227.25295334390347
+        },
+        "ref": {
+          "luminance_mean": 0.5207950472831726,
+          "luminance_spread": 0.11504926532506943,
+          "hue_mean": 228.08687536534313
+        },
+        "spread_ratio": 0.7291168541498574
+      },
+      "rim": {
+        "ours": {
+          "luminance_mean": 0.6105870008468628,
+          "luminance_spread": 0.13792262971401215,
+          "hue_mean": 221.661591725817
+        },
+        "ref": {
+          "luminance_mean": 0.5093830227851868,
+          "luminance_spread": 0.12653306126594543,
+          "hue_mean": 227.8674990440753
+        },
+        "spread_ratio": 1.0900125890744734
+      },
+      "face": {
+        "ours": {
+          "luminance_mean": 0.17546194791793823,
+          "luminance_spread": 0.038477230817079544,
+          "hue_mean": 226.21859428121286
+        },
+        "ref": {
+          "luminance_mean": 0.16430532932281494,
+          "luminance_spread": 0.028628816828131676,
+          "hue_mean": 227.20294616120376
+        },
+        "spread_ratio": 1.344003527916336
+      },
+      "foot": {
+        "ours": {
+          "luminance_mean": 0.2316325157880783,
+          "luminance_spread": 0.1389564573764801,
+          "hue_mean": 227.87745224722454
+        },
+        "ref": {
+          "luminance_mean": 0.16323493421077728,
+          "luminance_spread": 0.049192387610673904,
+          "hue_mean": 227.1780271224097
+        },
+        "spread_ratio": 2.8247552949905796
+      },
+      "lower_ground": {
+        "ours": {
+          "luminance_mean": 0.34372687339782715,
+          "luminance_spread": 0.026114966720342636,
+          "hue_mean": 210.27898024623445
+        },
+        "ref": {
+          "luminance_mean": 0.3339138925075531,
+          "luminance_spread": 0.03736046329140663,
+          "hue_mean": 208.42452564791606
+        },
+        "spread_ratio": 0.6990000770774543
+      }
+    },
+    "zone_value_order_ours": [
+      "rim",
+      "margin",
+      "fill",
+      "lower_ground",
+      "foot",
+      "face"
+    ],
+    "zone_value_order_ref": [
+      "margin",
+      "rim",
+      "fill",
+      "lower_ground",
+      "face",
+      "foot"
+    ],
+    "value_order_matches": false,
+    "boundary_steps_ours": {
+      "rim_a": 4,
+      "rim_b": 7,
+      "rim_c": 7,
+      "foot_a": 7,
+      "foot_b": 2,
+      "foot_c": 2
+    },
+    "boundary_steps_ref": {
+      "rim_a": 5,
+      "rim_b": 11,
+      "rim_c": 20,
+      "foot_a": 10,
+      "foot_b": 16,
+      "foot_c": 2
+    }
+  },
+  "Edges2": {
+    "outline_error_px": {
+      "rim": 17.46051542649767,
+      "foot": 19.373958892375292,
+      "combined": 18.042037930273313
+    },
+    "zones": {
+      "fill": {
+        "ours": {
+          "luminance_mean": 0.16896425187587738,
+          "luminance_spread": 0.05223509669303894,
+          "hue_mean": 100.99505357404406
+        },
+        "ref": {
+          "luminance_mean": 0.1673622578382492,
+          "luminance_spread": 0.012277315370738506,
+          "hue_mean": 163.3441357312159
+        },
+        "spread_ratio": 4.254602501906481
+      },
+      "margin": {
+        "ours": {
+          "luminance_mean": 0.21570557355880737,
+          "luminance_spread": 0.07138803601264954,
+          "hue_mean": 52.011184176661374
+        },
+        "ref": {
+          "luminance_mean": 0.18798550963401794,
+          "luminance_spread": 0.02875627391040325,
+          "hue_mean": 162.5434310732733
+        },
+        "spread_ratio": 2.482520379207518
+      },
+      "rim": {
+        "ours": {
+          "luminance_mean": 0.2539820969104767,
+          "luminance_spread": 0.10541889071464539,
+          "hue_mean": 47.86532866020116
+        },
+        "ref": {
+          "luminance_mean": 0.22796811163425446,
+          "luminance_spread": 0.07518815994262695,
+          "hue_mean": 127.69665544337225
+        },
+        "spread_ratio": 1.402067703147494
+      },
+      "face": {
+        "ours": {
+          "luminance_mean": 0.2350866198539734,
+          "luminance_spread": 0.1403176337480545,
+          "hue_mean": 76.78886916883592
+        },
+        "ref": {
+          "luminance_mean": 0.24839060008525848,
+          "luminance_spread": 0.021012619137763977,
+          "hue_mean": 30.96505986831855
+        },
+        "spread_ratio": 6.677779330034826
+      },
+      "foot": {
+        "ours": {
+          "luminance_mean": 0.18700344860553741,
+          "luminance_spread": 0.14966782927513123,
+          "hue_mean": 106.67377727595083
+        },
+        "ref": {
+          "luminance_mean": 0.25410985946655273,
+          "luminance_spread": 0.011233254335820675,
+          "hue_mean": 29.903784911162404
+        },
+        "spread_ratio": 13.323639330222363
+      },
+      "lower_ground": {
+        "ours": {
+          "luminance_mean": 0.20850186049938202,
+          "luminance_spread": 0.10546860098838806,
+          "hue_mean": 67.45778165109044
+        },
+        "ref": {
+          "luminance_mean": 0.20709531009197235,
+          "luminance_spread": 0.019412055611610413,
+          "hue_mean": 110.35883937297484
+        },
+        "spread_ratio": 5.433149538542788
+      },
+      "bank": {
+        "ours": {
+          "luminance_mean": 0.18938449025154114,
+          "luminance_spread": 0.06871899962425232,
+          "hue_mean": 44.54573195325469
+        },
+        "ref": {
+          "luminance_mean": 0.18261879682540894,
+          "luminance_spread": 0.03463044762611389,
+          "hue_mean": 87.9316904587813
+        },
+        "spread_ratio": 1.9843520466779403
+      },
+      "cap": {
+        "ours": {
+          "luminance_mean": 0.1545642763376236,
+          "luminance_spread": 0.09761016815900803,
+          "hue_mean": 114.13234299317459
+        },
+        "ref": {
+          "luminance_mean": 0.17031830549240112,
+          "luminance_spread": 0.04804447665810585,
+          "hue_mean": 42.86733488030351
+        },
+        "spread_ratio": 2.0316626373853874
+      }
+    },
+    "zone_value_order_ours": [
+      "rim",
+      "face",
+      "margin",
+      "lower_ground",
+      "bank",
+      "foot",
+      "fill",
+      "cap"
+    ],
+    "zone_value_order_ref": [
+      "foot",
+      "face",
+      "rim",
+      "lower_ground",
+      "margin",
+      "bank",
+      "cap",
+      "fill"
+    ],
+    "value_order_matches": false,
+    "boundary_steps_ours": {
+      "rim_a": 3,
+      "rim_b": 18,
+      "rim_c": 26
+    },
+    "boundary_steps_ref": {
+      "rim_a": 9,
+      "rim_b": 16,
+      "rim_c": 20
+    }
+  },
+  "Edges3": {
+    "outline_error_px": {
+      "rim": 3.3636784968440745,
+      "foot": 32.195792445952,
+      "combined": 3.6103294100559786
+    },
+    "zones": {
+      "fill": {
+        "ours": {
+          "luminance_mean": 0.49424803256988525,
+          "luminance_spread": 0.06117154657840729,
+          "hue_mean": 202.9385584487969
+        },
+        "ref": {
+          "luminance_mean": 0.48948150873184204,
+          "luminance_spread": 0.06001339107751846,
+          "hue_mean": 192.87576943379744
+        },
+        "spread_ratio": 1.0192982846010625
+      },
+      "margin": {
+        "ours": {
+          "luminance_mean": 0.4803650379180908,
+          "luminance_spread": 0.0659058466553688,
+          "hue_mean": 204.87763167370426
+        },
+        "ref": {
+          "luminance_mean": 0.4098915159702301,
+          "luminance_spread": 0.07439897209405899,
+          "hue_mean": 201.3670391056673
+        },
+        "spread_ratio": 0.8858435110104379
+      },
+      "rim": {
+        "ours": {
+          "luminance_mean": 0.40848448872566223,
+          "luminance_spread": 0.10797717422246933,
+          "hue_mean": 206.34672526754014
+        },
+        "ref": {
+          "luminance_mean": 0.3093184530735016,
+          "luminance_spread": 0.09512331336736679,
+          "hue_mean": 204.02759651807074
+        },
+        "spread_ratio": 1.1351283970256676
+      },
+      "face": {
+        "ours": {
+          "luminance_mean": 0.3326483368873596,
+          "luminance_spread": 0.056287627667188644,
+          "hue_mean": 210.34272163614207
+        },
+        "ref": {
+          "luminance_mean": 0.31337007880210876,
+          "luminance_spread": 0.04958118870854378,
+          "hue_mean": 196.56292178504228
+        },
+        "spread_ratio": 1.1352617622394603
+      },
+      "foot": {
+        "ours": {
+          "luminance_mean": 0.28589874505996704,
+          "luminance_spread": 0.0413646474480629,
+          "hue_mean": 210.11306158449534
+        },
+        "ref": {
+          "luminance_mean": 0.21998929977416992,
+          "luminance_spread": 0.035523638129234314,
+          "hue_mean": 205.58957958235726
+        },
+        "spread_ratio": 1.1644259886214103
+      },
+      "lower_ground": {
+        "ours": {
+          "luminance_mean": 0.23820893466472626,
+          "luminance_spread": 0.0394531786441803,
+          "hue_mean": 209.27021383070777
+        },
+        "ref": {
+          "luminance_mean": 0.20370745658874512,
+          "luminance_spread": 0.050648268312215805,
+          "hue_mean": 207.14264997847982
+        },
+        "spread_ratio": 0.7789640190850242
+      },
+      "shore": {
+        "ours": {
+          "luminance_mean": 0.32518815994262695,
+          "luminance_spread": 0.07700599730014801,
+          "hue_mean": 211.50448602606332
+        },
+        "ref": {
+          "luminance_mean": 0.28430843353271484,
+          "luminance_spread": 0.06414353847503662,
+          "hue_mean": 199.55259972530519
+        },
+        "spread_ratio": 1.2005261812944292
+      },
+      "shelf": {
+        "ours": {
+          "luminance_mean": 0.5045526027679443,
+          "luminance_spread": 0.04426022246479988,
+          "hue_mean": 207.17638493997336
+        },
+        "ref": {
+          "luminance_mean": 0.3029332756996155,
+          "luminance_spread": 0.05231444165110588,
+          "hue_mean": 200.04669223975137
+        },
+        "spread_ratio": 0.8460421456847234
+      }
+    },
+    "zone_value_order_ours": [
+      "shelf",
+      "fill",
+      "margin",
+      "rim",
+      "face",
+      "shore",
+      "foot",
+      "lower_ground"
+    ],
+    "zone_value_order_ref": [
+      "fill",
+      "margin",
+      "face",
+      "rim",
+      "shelf",
+      "shore",
+      "foot",
+      "lower_ground"
+    ],
+    "value_order_matches": false,
+    "boundary_steps_ours": {
+      "sand_a": 5,
+      "sand_b": 3,
+      "sand_c": 1
+    },
+    "boundary_steps_ref": {
+      "sand_a": 8,
+      "sand_b": 2,
+      "sand_c": 5
+    }
+  },
+  "WideWorld": {
+    "outline_error_px": {
+      "rim": 59.13264431326482,
+      "foot": 128.8446089354581,
+      "combined": 102.19730433879029
+    },
+    "zones": {
+      "fill": {
+        "ours": {
+          "luminance_mean": 0.27577972412109375,
+          "luminance_spread": 0.105793297290802,
+          "hue_mean": 202.93013944401625
+        },
+        "ref": {
+          "luminance_mean": 0.23012205958366394,
+          "luminance_spread": 0.026789605617523193,
+          "hue_mean": 83.38219189536213
+        },
+        "spread_ratio": 3.9490427295279837
+      },
+      "margin": {
+        "ours": {
+          "luminance_mean": 0.17449955642223358,
+          "luminance_spread": 0.010050006210803986,
+          "hue_mean": 204.53362324764853
+        },
+        "ref": {
+          "luminance_mean": 0.19488486647605896,
+          "luminance_spread": 0.02159906178712845,
+          "hue_mean": 84.30448823804396
+        },
+        "spread_ratio": 0.4652982759090534
+      },
+      "rim": {
+        "ours": {
+          "luminance_mean": 0.17593209445476532,
+          "luminance_spread": 0.04569143429398537,
+          "hue_mean": 203.09866428152475
+        },
+        "ref": {
+          "luminance_mean": 0.2419130802154541,
+          "luminance_spread": 0.03060973435640335,
+          "hue_mean": 84.93958736106137
+        },
+        "spread_ratio": 1.4927092722197057
+      },
+      "face": {
+        "ours": {
+          "luminance_mean": 0.2894747853279114,
+          "luminance_spread": 0.2023674100637436,
+          "hue_mean": 19.929834663150945
+        },
+        "ref": {
+          "luminance_mean": 0.24915309250354767,
+          "luminance_spread": 0.022024651989340782,
+          "hue_mean": 50.872905350764725
+        },
+        "spread_ratio": 9.188222822393874
+      },
+      "foot": {
+        "ours": {
+          "luminance_mean": 0.4479697346687317,
+          "luminance_spread": 0.014502099715173244,
+          "hue_mean": 26.26082893770261
+        },
+        "ref": {
+          "luminance_mean": 0.2202369123697281,
+          "luminance_spread": 0.018409833312034607,
+          "hue_mean": 63.61428044535646
+        },
+        "spread_ratio": 0.7877366116994196
+      },
+      "lower_ground": {
+        "ours": {
+          "luminance_mean": 0.4250777065753937,
+          "luminance_spread": 0.02764725871384144,
+          "hue_mean": 26.895777119374003
+        },
+        "ref": {
+          "luminance_mean": 0.26396217942237854,
+          "luminance_spread": 0.0330963060259819,
+          "hue_mean": 208.5491118815075
+        },
+        "spread_ratio": 0.835357839999946
+      }
+    },
+    "zone_value_order_ours": [
+      "foot",
+      "lower_ground",
+      "face",
+      "fill",
+      "rim",
+      "margin"
+    ],
+    "zone_value_order_ref": [
+      "lower_ground",
+      "face",
+      "rim",
+      "fill",
+      "foot",
+      "margin"
+    ],
+    "value_order_matches": false,
+    "boundary_steps_ours": null,
+    "boundary_steps_ref": null
+  }
+}

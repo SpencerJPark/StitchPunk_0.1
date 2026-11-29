@@ -17,7 +17,7 @@ public static class EdgeRecreationScenes
     const string ScenesFolder = "Assets/Scenes/EdgeRecreations";
     const string CliffStyleFolder = "Assets/ScriptableObjects/Terrain/CliffStyles/";
     const uint FixedDetailSeed = 1201u;
-    static readonly Vector3 FrameCentre = new Vector3(100f, 0f, 100f);
+    internal static readonly Vector3 FrameCentre = new Vector3(100f, 0f, 100f);
 
     // Look round 4 retrace: a taller back-left tier (its east face shows at x 700-760) and a lower front block whose rim
     // runs diagonally from the jut corner at x 775 and then flattens to the right edge.
@@ -528,7 +528,7 @@ public static class EdgeRecreationScenes
         if (groundMaterial.HasProperty("_EdgeBandFootKeepDrift")) groundMaterial.SetFloat("_EdgeBandFootKeepDrift", referenceNumber == 1 ? 1f : 0f);
     }
 
-    static void ApplyRecreationMaterialValues(int referenceNumber)
+    internal static void ApplyRecreationMaterialValues(int referenceNumber)
     {
         (string propertyName, float value)[] groundFloats;
         if (referenceNumber == 1)
@@ -620,7 +620,7 @@ public static class EdgeRecreationScenes
         return TerrainSplatLayer.Stone;
     }
 
-    static TerrainPalette CreateOrUpdatePalette(int referenceNumber, string palettePath)
+    internal static TerrainPalette CreateOrUpdatePalette(int referenceNumber, string palettePath)
     {
         TerrainPalette palette = AssetDatabase.LoadAssetAtPath<TerrainPalette>(palettePath);
         if (palette == null)
@@ -761,7 +761,7 @@ public static class EdgeRecreationScenes
         report.Append("tilesRebuilt=" + rebuiltTiles);
     }
 
-    const string PlateausRootName = "Plateaus";
+    internal const string PlateausRootName = "Plateaus";
 
     // Replaces only the plateaus, water body and trees of the open recreation scene, so its hand-set light, grade and camera survive.
     public static string RelayoutOpenScene(int referenceNumber)
@@ -823,7 +823,7 @@ public static class EdgeRecreationScenes
         return root.childCount;
     }
 
-    static void KeepSingleDirectionalLight()
+    internal static void KeepSingleDirectionalLight()
     {
         List<Light> directionalLights = new List<Light>();
         foreach (Light light in Object.FindObjectsByType<Light>(FindObjectsInactive.Include))
@@ -1136,7 +1136,7 @@ public static class EdgeRecreationScenes
         return material;
     }
 
-    static Camera CreateRecreationCamera(float cameraDistanceMetres)
+    internal static Camera CreateRecreationCamera(float cameraDistanceMetres)
     {
         GameObject cameraObject = new GameObject("RecreationCamera");
         SceneManager.MoveGameObjectToScene(cameraObject, EditorSceneManager.GetActiveScene());
@@ -1152,10 +1152,10 @@ public static class EdgeRecreationScenes
 
     // Owner rule (round 10): every wall is the same rock formation, only textures differ per region; the formation itself is
     // shared in the mesher, and every rock wall here uses this one style so the outline generator is shared too.
-    const string Edges1SnowRockStyleName = "RecreationRock";
+    internal const string Edges1SnowRockStyleName = "RecreationRock";
 
     // A recreation-only copy of a game style, created once; its overrides live in ApplyRecreationWallValues.
-    static TerrainCliffStyle LoadOrCreateStyleCopy(string copyStyleName, string sourceStyleName)
+    internal static TerrainCliffStyle LoadOrCreateStyleCopy(string copyStyleName, string sourceStyleName)
     {
         string copyPath = CliffStyleFolder + "CliffStyle_" + copyStyleName + ".asset";
         TerrainCliffStyle copy = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(copyPath);
@@ -1333,7 +1333,7 @@ public static class EdgeRecreationScenes
         return polygon;
     }
 
-    static TerrainPlateau CreatePlateau(string plateauName, Transform parentTransform, List<Vector2> worldPoints, float heightMetres, TerrainCliffStyle style)
+    internal static TerrainPlateau CreatePlateau(string plateauName, Transform parentTransform, List<Vector2> worldPoints, float heightMetres, TerrainCliffStyle style)
     {
         Vector2 centroid = Vector2.zero;
         for (int pointIndex = 0; pointIndex < worldPoints.Count; pointIndex++)

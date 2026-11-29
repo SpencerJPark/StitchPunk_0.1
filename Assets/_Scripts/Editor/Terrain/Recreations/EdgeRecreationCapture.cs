@@ -64,17 +64,31 @@ public static class EdgeRecreationCapture
         return tiles.Length;
     }
 
-    public static string Capture(int referenceNumber, string outputFolder, string label, int width = 2000, int height = 1125)
+    public static Camera FindPoseCamera()
     {
         GameObject poseObject = GameObject.Find(RecreationCameraObjectName);
-        if (poseObject == null) return "ERROR: no GameObject named " + RecreationCameraObjectName + " in the loaded scenes.";
-        Camera poseCamera = poseObject.GetComponent<Camera>();
-        if (poseCamera == null) return "ERROR: " + RecreationCameraObjectName + " has no Camera component.";
+        return poseObject == null ? null : poseObject.GetComponent<Camera>();
+    }
 
+    public static string Capture(int referenceNumber, string outputFolder, string label, int width = 2000, int height = 1125)
+    {
         string projectRoot = Directory.GetParent(Application.dataPath).FullName;
         string absoluteFolder = Path.IsPathRooted(outputFolder) ? outputFolder : Path.Combine(projectRoot, outputFolder);
         Directory.CreateDirectory(absoluteFolder);
         string outputPath = Path.GetFullPath(Path.Combine(absoluteFolder, "Edges" + referenceNumber + "_" + label + ".png"));
+        return CaptureToFile(outputPath, width, height);
+    }
+
+    public static string CaptureToFile(string outputPngAbsoluteOrProjectRelativePath, int width = 2000, int height = 1125)
+    {
+        Camera poseCamera = FindPoseCamera();
+        if (poseCamera == null) return "ERROR: no " + RecreationCameraObjectName + " camera in the loaded scenes.";
+
+        string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+        string outputPath = Path.GetFullPath(Path.IsPathRooted(outputPngAbsoluteOrProjectRelativePath)
+            ? outputPngAbsoluteOrProjectRelativePath
+            : Path.Combine(projectRoot, outputPngAbsoluteOrProjectRelativePath));
+        Directory.CreateDirectory(Path.GetDirectoryName(outputPath));
 
         GameObject temporaryObject = new GameObject("TempCaptureCam");
         RenderTexture renderTexture = null;

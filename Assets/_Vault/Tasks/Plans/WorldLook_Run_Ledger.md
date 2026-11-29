@@ -1,0 +1,60 @@
+# World Look + World Builder run: ledger
+
+Append only. Spec: `WorldLook_WorldBuilder_Run.md`. After a context summary read spec sections 0-4 and the last three entries here.
+
+## Entry 0 (2026-11-29, start, base commit 8ec30a0a)
+
+**Phase:** 0 (harness), not started. Peer `stitch-punk-b0` idle; working on main.
+
+**Decision D-1 (director, stands for the whole run): references are a STRUCTURE target, not a paint target.**
+The five reference images are screenshots of another studio's game. The owner confirmed (2026-11-29) the goal is the
+terrain generation and edge structure for a dev-side tool, and that the real art style will differ. So:
+
+- Taken from the references: outline shapes (smooth lobes), the five-zone recipe (fill, rock margin, rim, face, foot),
+  zone widths, relative value order between neighbouring zones, tier stacking, banks, shelves, cast and contact shadows.
+- Not taken: hue, grade, mood, brush technique, props, cave mouths, creatures. Colours and textures come from the
+  project's own `TerrainPalette` and the flat-vector direction (`Docs/Terrain`, guide rules A1-A8).
+- No pixel of a reference is copied, traced into a texture, or blended into shipped art. Tracing is for outline
+  geometry of the test layouts only.
+
+**Rubric as amended by D-1** (rows not listed are unchanged):
+
+| Row | Amended pass condition |
+|---|---|
+| R4 Face | One calm mass, vertical cracks only, no horizontal bands, no facet reads as a plane. Colour from the palette; it must sit darker or lighter than the margin in the same direction as the reference. No hue or luminance match |
+| R6 Fills | Each fill reads as a distinct, non-tiling surface at full size in the project's own style; luminance spread within 30 % of the reference zone's (structure of variation, not its colour) |
+| R7 Value order | Brightest-to-darkest ZONE ORDER equals the reference's. Grade and mood are not judged |
+| R8 Scene specific | Edges1: T-junction tier joins with no slot or seam; cast shadow on the lower ground. Edges2: cap overhangs a thin lip, bank is a low slope. Edges3: fill fades into a darker rock margin inside one outline, shelf visible under water, a waterline, no strap wall |
+| R9 Thumbnail | At 500 px a fresh verifier's three most obvious STRUCTURAL differences (shape, zone present or missing, zone order, hard line where the reference has none) are all absent. Colour, style and prop differences never count |
+
+**Harness changes from D-1:** `contact.png` shows reference | ours | outline overlay (no 50/50 pixel blend).
+`metrics.json` keeps outline error, boundary profile step count, zone value ORDER and luminance spread; it drops
+per-zone hue and mean-luminance deltas as pass criteria (still logged for information).
+
+**Next:** Phase 0. Haiku inventory of the existing recreation tools, then workers for H1-H7.
+
+## Entry 1 (2026-11-29, Phase 0 harness built, round 0 baseline)
+
+**Built:** `.claude/agents/round-lead.md`; `LookRoundRunner.Start(round, scenes)` / `Status()`; `WideWorldRecreationScene.Build()`
+(seed 20261129, 5 plateaus, river, pond, 9 tiles); `look_round_report.py`, `look_zones.json`, `look_outlines.json`.
+One `Start` call produced `Tasks/Captures/WorldLook_Round00/contact.png` + `metrics.json` for all four scenes. Gate
+StitchPunk.Editor PASS, Editor console clean. No look parameter changed.
+
+**Round 0 baseline (director's look, structure only per D-1; no verifiers yet):**
+
+| Scene | Outline err px (rim / foot) | Value order | Biggest structural difference |
+|---|---|---|---|
+| Edges1 | 25.5 / 84.6 | differs | Rim is a bright continuous lip stripe (R3) and the rim run is straighter than the reference's lobes (R1); foot is a heavy even dab stripe |
+| Edges2 | 17.5 / 19.4 | differs | Plateau is framed about 2x too large and the face is one pale slab with horizontal banding (R1, R4); trees cover most zones |
+| Edges3 | 3.4 / 32.2 | differs | Shelves stand pale ABOVE the water as raised slabs with a dark strap wall; reference shelves are darker than the fill and sit under the waterline (R8, R7) |
+| WideWorld | 59 / 129 | differs | Phase 2 item: no rock margin on any top, no tier shadow, flat untextured lower ground, camera does not match |
+
+**Harness defects found (fix before round 1 is judged):**
+1. Bake wait never stabilises (60 s cap hit on every scene: exact-hash compare vs drifting cloud dapple or water). Use a tolerance.
+2. Trees and props cover the fixed zones (Edges2 face, foot, cap crops are pine needles). Judged captures hide trees and props.
+3. Edges3 reference `foot` line is the shelf contour, not the foot under the sand rim; Edges1 rim / foot traces sit 15-20 px high in places.
+
+**Decisions:** D-2 judged captures are taken with trees, props and cards hidden (they are out of scope for every rubric row);
+a second capture with them on is kept for the record only. D-3 WideWorld stays out of the Phase 1 verdict, captured every round.
+
+**Next:** harness fix lead (defects 1-3), then round 1 with three scene verifiers.
