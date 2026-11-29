@@ -945,3 +945,37 @@ come from the same map as a normal map + cavity term in the wall shader. A rocky
 
 **Next (round 23):** one lead: the relief map generator with offline preview iterated against the reference; then the builder
 samples its low-passed height and the shader its normal and cavity.
+
+## Entry 27 (2026-11-29, rounds 23-24, geometry: authored relief map, wired into mesh and shader)
+
+**Round 23 (offline).** `Tools/terrain_edge_mock/rock_relief_map.py` authors the wall relief as a height map (2048 x 1024, u = 16
+map-metres tileable, v in three zones: head by metres below the rim, face stretched, toe by metres above the foot; zone depth
+Z = min(2.0, 0.3 H); amplitude 1.10 x clamp(H/5, 0.2, 1) m; low walls blend to a u-blurred copy, k = smoothstep(0.8, 3.0, H)):
+11 upright pillars of unequal width (0.66-1.87 m), convex fronts, a domed head and a toe on each, part-height crevices. Outputs
+`RockRelief_Height / HeightLow / Normal / Cavity.png` + previews (`Tasks/Captures/WorldLook_Round23/`). Low-pass for the mesh:
+fold 7.2 / 9.7 degrees. Two authoring iterations, nine verifier cycles. Offline preview reads as rounded rock pillars.
+
+**Round 24 (wired in).** Builder: the noise formation is deleted (-740 lines); wall vertex displacement = 8 degree lean +
+`TerrainRockReliefMap.SampleProtrusionMetres(along, heightAboveFoot, wallHeight)`; 16 rows per wall (6 / 4 / 6 by zone), one
+column per 0.35 x uScale m; `LookTuningShoulderScale` / `LookTuningSkirtScale` deleted; uv0 = (along-wall metres, height above
+foot), uv1.x = wall height. Wall shader: `RockReliefUv`, perturbed normal from `RockRelief_Normal.png` drives every form term,
+cavity tone `lerp(_RockReliefCavityDark 0.45, 1, smoothstep(0.05, 0.65, cavity))`, ink in cavity bottoms, top paint carried down
+domes by the surface's turn; globals bound by `TerrainGradeApplier.BindRockReliefGlobals` (recreation scenes only so far).
+
+**COST (measured):** heaviest tiles 148-267 ms with 45,440-63,328 wall vertices (one outlier 505 ms on a first build); round 21
+was 1,172-1,213 ms with 239,475. About 5x cheaper; still up to ~1.8x over the 150 ms budget on the heaviest tile.
+
+**Director's look (`Tasks/Captures/WorldLook_Round24/geometry_closeup_ref_above_ours.png`):** first in-engine wall that reads as
+ROCK: upright pillars of unequal width divided by thin dark crooked crevices, a top that turns over with the snow carried onto
+it, a foot that flares into the ground. No slab, no bevel, no cushions. DEFECTS, all visible:
+1. HORIZONTAL BANDS across the whole face: 8-10 evenly spaced soft tone steps. They follow the mesh ROWS, so the mesh is showing
+   (rule G-3 broken). Cause to confirm: per-row normals / the perturbed-normal frame changing per row, or the three-zone v
+   mapping's normal rescale stepping.
+2. The pillars are flat-fronted between crevices in engine (the offline preview's convex fronts with a lit and a dark flank are
+   not coming through): the normal map's along-wall component is weak or lost.
+3. The domed heads do not read: the rim is still a fairly even edge with a bright band, not separate humps.
+4. The toe area dithers into pixel noise where the wall meets the lower ground (the foot fringe / stability term again).
+**Fixtures:** not yet run against the new builder.
+
+**Next (round 25, geometry + its shading only):** the row bands (G-3), convex fronts, domed heads, the toe dither, fixtures, and
+the last of the build cost.

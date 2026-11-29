@@ -386,6 +386,9 @@ public static class EdgeRecreationScenes
     static readonly Vector4 RimTransitionValues = new Vector4(1f, 1f, 0.4f, 8f);
 
     const string MarginClusterMaskPath = "Assets/PaintedGround/Textures/Cliffs/MarginClusterMask.png";
+    // Plain RGB = n * 0.5 + 0.5 data (not a Unity normal-map import); the wall shader unpacks it by hand.
+    const string RockReliefNormalPath = "Assets/PaintedGround/Textures/Cliffs/RockRelief_Normal.png";
+    const string RockReliefCavityPath = "Assets/PaintedGround/Textures/Cliffs/RockRelief_Cavity.png";
 
     static void EnsureDataMaskImportSettings(string texturePath, TextureWrapMode wrapModeV)
     {
@@ -433,6 +436,9 @@ public static class EdgeRecreationScenes
         TerrainGradeApplier.BindMarginAtlasFromWallMaterial(wallMaterial);
         EnsureDataMaskImportSettings(MarginClusterMaskPath, TextureWrapMode.Repeat);
         TerrainGradeApplier.BindMarginClusterMaskGlobal(AssetDatabase.LoadAssetAtPath<Texture2D>(MarginClusterMaskPath));
+        EnsureDataMaskImportSettings(RockReliefNormalPath, TextureWrapMode.Clamp);
+        EnsureDataMaskImportSettings(RockReliefCavityPath, TextureWrapMode.Clamp);
+        TerrainGradeApplier.BindRockReliefGlobals(AssetDatabase.LoadAssetAtPath<Texture2D>(RockReliefNormalPath), AssetDatabase.LoadAssetAtPath<Texture2D>(RockReliefCavityPath));
 
         TerrainGradePreset nightBlue = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_NightBlue.asset");
         if (nightBlue != null)
