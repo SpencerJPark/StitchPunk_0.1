@@ -310,3 +310,35 @@ R2 on Edges1: structure and material right, value order marginally wrong -> stil
 `TerrainGradeApplier`; no game scene has it yet. Recreation globals are lost on a domain reload until the next rebuild.
 
 **Next:** three scene verifiers on the round 8 captures (first full rubric pass, R1-R9). Round 9 from their rows + mine.
+
+## Entry 10 (2026-11-29, round 8 verifier pass: first full rubric R1-R9 on all three scenes)
+
+Three Sonnet verifiers, one per scene, on the round 8 captures (structure only, harsh). A row passes only if verifier AND director agree.
+
+| Row | Edges1 | Edges2 | Edges3 |
+|---|---|---|---|
+| R1 Silhouette | PASS (5.6 px) | FAIL: boxy, straight left edge x~1150-1290, square corner (1800,555) | FAIL (verifier): notch near (1530,435), straight runs on the lower shelf. Director had PASS; now FAIL |
+| R2 Margin | FAIL: reads as a near-constant strip, fill does not break over it, darker than the fill where the reference's is the brightest zone | FAIL: no rock band on the top | FAIL: sand ends at a sharp edge; ring of tiers |
+| R3 Rim | FAIL (verifier: regular dab row). Director: dabs are sparse; disagree -> FAIL stands | FAIL: pale hatched strip + dot row on the bank rim | FAIL: tick row, pale strokes doubling the outline |
+| R4 Face | FAIL: dark saw-tooth horizontal band across the whole face y~340-600, second step y~640-720 | FAIL: horizontal ribs, vertical seams x~1285, 1570, 1850 | FAIL: 3-5 stacked horizontal tone bands (strap) |
+| R5 Foot | FAIL: near-continuous snow line, hard-edged wedge below it, no cast or contact shadow | FAIL: hard edge, no climb, no shadow | FAIL: bright stripe, hard double line |
+| R6 Fills | FAIL: lower_ground spread 1.55 | FAIL: 3.21 / 2.21 | FAIL: shelf spread 1.41 |
+| R7 Value order | FAIL: fill brightest in ours, margin in ref | FAIL | FAIL: shelf brightest in ours |
+| R8 Scene | FAIL (verifier: join reads as a step + seam at x~770; no cast shadow). Director had the join as closed; a seam still shows -> FAIL | FAIL: no cap lip; bank is strip + dark wall | FAIL |
+| R9 Thumbnail | FAIL: face band, rim line + dabs, foot wedge | FAIL | FAIL: concentric tiers, hard tops, ink lines |
+
+Caveats: the zone crops for rim/foot are slivers and were unreadable to two verifiers (harness defect: enlarge those crops in
+the report); the Edges3 verifier did not open the reference image, so its rows rest on the thumbnail pair and metrics.
+
+**What this says:** the most common failure across all three scenes is now R4: horizontal banding on the face (saw-tooth band,
+ribs, stacked tiers). It is also the first item on two of three thumbnails. Margin value: in the reference the margin is a LIT TOP
+surface, brighter than the fill's shadowed parts and far brighter than the face; ours sits below the face. Same hue is met (D-13);
+the top/face value relation is not. That is lighting of tops vs vertical faces, not a rim brightening.
+
+**Decision D-15:** attack order from here follows the verifier table, most common row first: R4 face banding (all scenes), then
+margin value and break-up (R2), then foot (R5), then fills/value order (R6, R7), then Edges2/Edges3 outlines (R1).
+**Decision D-16:** the face is lit as a vertical surface in shade and the top as a lit surface, by one shared lighting rule in
+both shaders (top/face value ratio measured on the reference and matched as a ratio, hue untouched).
+
+**Next (round 9, two leads):** (A) wall shader + formation: remove every horizontal band, tone step, rib and tier from the face.
+(B) ground: margin breaks up under the fill on all three scenes and is lit as a top (D-16); report enlarges rim/foot crops.
