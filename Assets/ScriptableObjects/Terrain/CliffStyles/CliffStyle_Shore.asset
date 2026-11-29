@@ -13,17 +13,17 @@ MonoBehaviour:
   m_Name: CliffStyle_Shore
   m_EditorClassIdentifier: StitchPunk.Data::TerrainCliffStyle
   outlineDetail:
-    runLengthMinMetres: 2
-    runLengthMaxMetres: 12
-    jitterMetres: 1.2
-    notchChancePerRun: 0.05
-    jutChancePerRun: 0.05
-    notchDepthMinMetres: 0.6
-    notchDepthMaxMetres: 2.5
-    notchWidthMinMetres: 1.5
-    notchWidthMaxMetres: 5
-    breakawaySlabChancePerEdge: 0
-    roundness01: 1
+    runLengthMinMetres: 1
+    runLengthMaxMetres: 6
+    jitterMetres: 0.6
+    notchChancePerRun: 0.3
+    jutChancePerRun: 0.25
+    notchDepthMinMetres: 0.4
+    notchDepthMaxMetres: 1.8
+    notchWidthMinMetres: 0.8
+    notchWidthMaxMetres: 3.5
+    breakawaySlabChancePerEdge: 0.1
+    roundness01: 0.2
   tallHeightMinMetres: 0.5
   tallHeightMaxMetres: 1.5
   lowLedgeHeightMinMetres: 0.5

@@ -207,13 +207,28 @@ namespace StitchPunk.Tests
         }
 
         [Test]
-        public void ShoreIsSmootherThanRock()
+        public void ShoreOutlineKeepsHardCornersLikeRock()
         {
+            // A14: sand and shore read rocky, never round or evenly wavy.
+            TerrainOutlineDetailSettings settings = TerrainOutlineDetailSettings.Shore;
             List<float2> control = BuildCounterClockwiseControlPolygon();
-            List<float2> rock = TerrainOutlineDetail.BuildDetailedOutline(control, TerrainOutlineDetailSettings.Rock, 7u);
-            List<float2> shore = TerrainOutlineDetail.BuildDetailedOutline(control, TerrainOutlineDetailSettings.Shore, 7u);
 
-            Assert.Less(MeanOf(TurnAnglesDegrees(shore)), MeanOf(TurnAnglesDegrees(rock)));
+            for (uint seed = 1u; seed <= 20u; seed++)
+            {
+                List<float2> outline = TerrainOutlineDetail.BuildDetailedOutline(control, settings, seed);
+                List<float> turns = TurnAnglesDegrees(outline);
+                int hardCornerCount = 0;
+                int gentleCount = 0;
+                for (int turnIndex = 0; turnIndex < turns.Count; turnIndex++)
+                {
+                    if (turns[turnIndex] > 30f)
+                        hardCornerCount++;
+                    if (turns[turnIndex] >= 3f && turns[turnIndex] <= 15f)
+                        gentleCount++;
+                }
+                Assert.GreaterOrEqual(hardCornerCount, 4, "shore hard corners, seed " + seed);
+                Assert.Less(gentleCount / (float)turns.Count, 0.6f, "shore gentle turn share, seed " + seed);
+            }
         }
     }
 }

@@ -1,4 +1,4 @@
-// MC-D4 / MC-D4b: few control points in, many rocky facets out; roundness only softens dirt and shore.
+// MC-D4 / MC-D4b: few control points in, many rocky facets out; roundness softens dirt banks; shore stays rocky (A14).
 [System.Serializable]
 public struct TerrainOutlineDetailSettings
 {
@@ -56,13 +56,17 @@ public struct TerrainOutlineDetailSettings
         get
         {
             TerrainOutlineDetailSettings settings = Rock;
-            settings.runLengthMinMetres = 2f;
-            settings.runLengthMaxMetres = 12f;
-            settings.jitterMetres = 1.2f;
-            settings.notchChancePerRun = 0.05f;
-            settings.jutChancePerRun = 0.05f;
-            settings.breakawaySlabChancePerEdge = 0f;
-            settings.roundness01 = 1f;
+            settings.runLengthMinMetres = 1f;
+            settings.runLengthMaxMetres = 6f;
+            settings.jitterMetres = 0.6f;
+            settings.notchChancePerRun = 0.3f;
+            settings.jutChancePerRun = 0.25f;
+            settings.notchDepthMinMetres = 0.4f;
+            settings.notchDepthMaxMetres = 1.8f;
+            settings.notchWidthMinMetres = 0.8f;
+            settings.notchWidthMaxMetres = 3.5f;
+            settings.breakawaySlabChancePerEdge = 0.1f;
+            settings.roundness01 = 0.2f;
             return settings;
         }
     }

@@ -1,5 +1,5 @@
 ---
-status: waves 0-2 built 2026-11-28; look rounds 1-2 done, round 3 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+status: waves 0-2 built 2026-11-28; look rounds 1-3 done, round 4 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
 owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
 references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
 look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
@@ -355,6 +355,51 @@ loop). Read that section once. Differences for this spec:
     run reads as an even comb).
   - Next: face shader reads the grade wall colours (or one face material per style/scene); foam line visible + sand
     0.4 m; rocky sand outline; tuft clump contrast; then round 3 on all three sheets.
+
+- 2026-11-28 **look round 3** (sheets `Tasks/Captures/MovableCliffs_LookRound3_2026-11-28/sheet_edgesN_round3.png`). Built:
+  `Painted/CliffFace` reads the grade's `_CliffFace/Lip/FootColour` globals when `_CliffGradeColoursEnabled` = 1 (material
+  values are the fallback); low walls shrink lip/foot bands to 30 % of the wall and show the whole body row once, squeezed.
+  `TerrainGradeApplier` runs at `[DefaultExecutionOrder(100)]` and pushes its globals every Update. Tufts: clump noise
+  contrast-stretched (x2.5), per-edge coverage from a 20 m world noise, Default clump 3.5 m / 1.5 m (fixture
+  `TerrainEdgeTuftPlacementTests`). Water: signed horizontal shore distance baked into the water mesh as uv1 (x metres, y = 1
+  valid), foam line drawn from it (`_FoamLineWobbleMetres`); a water cell is kept if any of its 3 x 3 ground samples is under
+  water (bites smaller than a cell had no water). Shore style rocky (roundness 0.2, notch 0.3, jut 0.25, runs 1-6 m; fixture
+  `ShoreOutlineKeepsHardCornersLikeRock` replaces `ShoreIsSmootherThanRock`, old settings fail 6/20 seeds). Sand 0.4 m.
+  `RecreationLayer` takes a tint (Edges1 lower ground 1.5/1.7/1.75, snow 0.85).
+  - **Black-face lead closed (one probe at a time):** not lighting. Probe 4 (`_ShadowStrength` 0) lifted the back-lit face
+    0.000 -> 0.052; probe 6 (white albedo) gave 0.296. The brown material colour (0.19 sRGB = 0.026 linear) x shade 0.4 x a
+    near-zero ambient lands under the 8-bit floor of the LDR grade. Ruled out on the way: tinted-glass feature (draws only
+    `StitchTintedShadow` passes, clears to white), tonemapping (None). Found on the way: `TerrainLightingBridge` rewrote
+    `_TerrainAmbientColor` every Update with strength 0, so no grade ambient tint ever applied (fixed by execution order).
+  - **Water trap found:** `TerrainWaterBaker` updated the persisted mesh sub-asset with `EditorUtility.CopySerialized`; the CPU
+    mesh had uv1 but the GPU kept the old layout and TEXCOORD1 received uv0 (debug colour proved it; `UploadMeshData` did not
+    help, a Mesh API setter did). The baker now rewrites the mesh through the Mesh API.
+  - **Capture trap:** cloud dapple scrolls with `_Time`; two captures 4 s apart differed 5-10 % per region. The three
+    recreation presets now have cloud speed 0 (static dapple), so round 3 numbers are reproducible; earlier rounds' are not.
+  - **Decisions (recorded, owner asleep):** Edges1 (NightBlue) sun behind the cliff, pitch 65 yaw 165 (cast shadow 3 m onto
+    the lower ground, A7); Edges2 (DuskOlive) keeps the side-front sun 40/75 because the reference face (88,74,56) is brighter
+    than its ground (53,51,39), which a back light cannot give; Edges3 keeps 45/75. NightBlue filter (1, .95, .85), exposure
+    1.3, walls face (.42,.47,.66) lip (.55,.58,.70) foot (.37,.41,.58). DuskOlive walls face (.52,.45,.36) lip (.62,.55,.45)
+    foot (.44,.38,.30). Foot colour about 0.85 of the face everywhere: a darker foot reads as a constant black stripe (A4).
+  - Measured (capture / reference, sRGB luminance, static clouds):
+    Edges1 face .15-.16 / .155, top .47-.54 / .44-.47, lower .20-.24 / .30-.32.
+    Edges2 face .22-.27 / .30, ground .22-.25 / .20.
+    Edges3 sand .39 / .50, water .14 / .17, shelf .31 / .30.
+  - Verdict (harsh). **A0 fails on all three.** Edges1: face value and cast shadow now right, cliff reads as faceted slate,
+    but the top is a flat grey with no snow dabs or slab cracks, the lower ground is a flat dark slate (.22 vs .31, the tint
+    barely moved it: check whether the ground shader clamps `tint`), the right snow run is still close to an even comb, and
+    with the sun behind all facets sit on the "away" tone step, so A3 fails. Edges2: outcrop faces now read brown with facets
+    and creases; ground too warm and brown against the reference's olive grey; **A13: the bank face points away from the
+    camera** (the pit is on the far side), so no face art can ever show; hatching must be drawn on the pit floor beside the
+    foot (ground uv2 already carries distance-to-foot). Edges3: rocky sand outline and a broken foam line now read; missing the
+    dark wet-sand band between the sand top and the foam line, pebble islands, a darker sand top with pebbles (.39 vs .50 but
+    flat); the shelves are soft fuzzy blobs (A14 fails for shelves: they render under water through the depth fade, so their
+    outline blurs); the water is blotchy noise, busier than the reference (A8); the foam line stops at tile seams.
+  - Per item: A1 E1 PASS E2 PASS. A2 E1 FAIL (1 notch in ~60 m) E2 PASS E3 PASS. A3 E1 FAIL E2 PASS. A4 E1 PASS E2 PASS E3
+    FAIL (uniform pale band on the sand edge). A5 E1 FAIL (right run) E2 PASS. A6 E1 FAIL marginal (face/top .30 vs .35 rule;
+    the reference itself is .34) E2 FAIL (face ~ ground; the reference has face > ground, so MC-L9's rule and Edges2 disagree:
+    judge Edges2 by the reference) E3 PASS on order, sand 22 % dark. A7 E1 PASS E2 PASS E3 FAIL. A8 E1 PASS E2 PASS E3 FAIL.
+    A9 PASS all. A10/A11 not in any scene. A12 FAIL (pebbles, wet band). A13 FAIL. A14 E1 PASS E2 PASS E3 FAIL (shelves).
 
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff

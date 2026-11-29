@@ -42,7 +42,8 @@ Shader "Painted/Water"
 
         [Header(Foam line)]
         _FoamLineColor    ("Foam line colour (A = strength, 0 = off)", Color) = (0.85, 0.9, 0.9, 0)
-        _FoamLineOffset   ("Foam line offset from shore (m)", Range(0, 3)) = 0.45
+        _FoamLineOffset   ("Foam line offset from shore (m)", Range(0, 6)) = 0.45
+        _FoamLineWobbleMetres ("Foam line wobble (m)", Range(0, 1)) = 0.25
         _FoamLineWidth    ("Foam line width (m)", Range(0.01, 1)) = 0.07
         _FoamLineBreakup  ("Foam line breakup", Range(0, 1)) = 0.35
 
@@ -97,6 +98,7 @@ Shader "Painted/Water"
                 half4 _FoamLineColor;
                 float _FoamLineOffset;
                 float _FoamLineWidth;
+                float _FoamLineWobbleMetres;
                 half  _FoamLineBreakup;
                 half  _SunInfluence;
                 half  _LightingMax;
@@ -115,6 +117,7 @@ Shader "Painted/Water"
             struct Attributes
             {
                 float4 positionOS : POSITION;
+                float2 shoreUv    : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -123,6 +126,7 @@ Shader "Painted/Water"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 half   fogFactor  : TEXCOORD1;
+                float2 shoreUv    : TEXCOORD2;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -136,6 +140,7 @@ Shader "Painted/Water"
                 OUT.positionWS = TransformObjectToWorld(IN.positionOS.xyz);
                 OUT.positionCS = TransformWorldToHClip(OUT.positionWS);
                 OUT.fogFactor  = ComputeFogFactor(OUT.positionCS.z);
+                OUT.shoreUv    = IN.shoreUv;
                 return OUT;
             }
 
@@ -195,10 +200,13 @@ Shader "Painted/Water"
                 col.a   = lerp(col.a, 1.0h, shore);
 
                 // broken pale line a little offshore; ripple noise removes part of it so it reads as dashes
-                float lineDistance = abs(d - _FoamLineOffset);
+                // shoreUv.y = 1 marks a mesh with baked horizontal shore distance (x); older meshes read 0
+                bool shoreChannelValid = IN.shoreUv.y > 0.5;
+                float lineSource = shoreChannelValid ? IN.shoreUv.x + wobble * _FoamLineWobbleMetres : d;
+                float lineDistance = abs(lineSource - _FoamLineOffset);
                 half foamLine = 1.0h - smoothstep(_FoamLineWidth * 0.5, _FoamLineWidth, lineDistance);
                 half lineKeep = smoothstep(_FoamLineBreakup - 0.1h, _FoamLineBreakup + 0.1h, n2);
-                foamLine *= lineKeep * (1.0h - shore) * _FoamLineColor.a;
+                foamLine *= lineKeep * (shoreChannelValid ? 1.0h : (1.0h - shore)) * _FoamLineColor.a;
                 col.rgb = lerp(col.rgb, _FoamLineColor.rgb, foamLine);
                 col.a   = lerp(col.a, 1.0h, foamLine);
 
@@ -208,8 +216,7 @@ Shader "Painted/Water"
                 lighting = min(lighting, (half3)_LightingMax);
                 col.rgb *= lighting;
 
-                col.rgb = MixFog(col.rgb, IN.fogFactor);
-                return col;
+                col.rgb = MixFog(col.rgb, IN.fogFactor);                return col;
             }
             ENDHLSL
         }

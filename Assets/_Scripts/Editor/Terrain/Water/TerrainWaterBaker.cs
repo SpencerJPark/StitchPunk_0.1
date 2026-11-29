@@ -408,6 +408,40 @@ public static class TerrainWaterBaker
         }
     }
 
+    private static void OverwriteMeshThroughApi(Mesh source, Mesh target)
+    {
+        target.Clear();
+        target.indexFormat = source.indexFormat;
+        target.SetVertices(source.vertices);
+        if (source.normals.Length > 0)
+        {
+            target.SetNormals(source.normals);
+        }
+
+        for (int channelIndex = 0; channelIndex < 4; channelIndex++)
+        {
+            List<Vector4> channel = new List<Vector4>();
+            source.GetUVs(channelIndex, channel);
+            if (channel.Count > 0)
+            {
+                target.SetUVs(channelIndex, channel);
+            }
+        }
+
+        if (source.colors.Length > 0)
+        {
+            target.SetColors(source.colors);
+        }
+
+        target.subMeshCount = source.subMeshCount;
+        for (int subMeshIndex = 0; subMeshIndex < source.subMeshCount; subMeshIndex++)
+        {
+            target.SetTriangles(source.GetTriangles(subMeshIndex), subMeshIndex);
+        }
+
+        target.RecalculateBounds();
+    }
+
     private static void BuildWaterMeshes(
         TerrainTile tile,
         TerrainTileData tileData,
@@ -470,7 +504,8 @@ public static class TerrainWaterBaker
             Mesh persistedMesh;
             if (existingMeshes.TryGetValue(meshName, out persistedMesh))
             {
-                EditorUtility.CopySerialized(meshes[meshIndex], persistedMesh);
+                // CopySerialized leaves the GPU vertex layout stale (a new uv channel never reaches the shader); rewrite through the Mesh API.
+                OverwriteMeshThroughApi(meshes[meshIndex], persistedMesh);
                 persistedMesh.name = meshName;
                 UnityEngine.Object.DestroyImmediate(meshes[meshIndex]);
             }

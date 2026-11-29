@@ -17,6 +17,7 @@ public static class TerrainWaterBodyBuilder
     private const float CellSizeMetres = 2f;
     private const float UvMetresPerUnit = 10f;
     private const byte Covered = 255;
+    private const float ShoreDistanceClampMetres = 6f;
 
     public static Bounds BoundsOf(TerrainWaterBodyStamp body)
     {
@@ -89,7 +90,14 @@ public static class TerrainWaterBodyBuilder
         List<Vector3> vertices = new List<Vector3>();
         List<Vector3> normals = new List<Vector3>();
         List<Vector2> uvs = new List<Vector2>();
+        List<Vector2> shoreUvs = new List<Vector2>();
         List<int> triangles = new List<int>();
+        int cornersPerSide = Mathf.RoundToInt(TileSizeMetres / CellSizeMetres) + 1;
+        float[] shoreDistanceCache = new float[cornersPerSide * cornersPerSide];
+        for (int cacheIndex = 0; cacheIndex < shoreDistanceCache.Length; cacheIndex++)
+        {
+            shoreDistanceCache[cacheIndex] = float.NaN;
+        }
 
         for (int cellZ = 0; cellZ < cellsPerSide; cellZ++)
         {
@@ -111,21 +119,16 @@ public static class TerrainWaterBodyBuilder
                     continue;
                 }
 
-                bool anyCornerBelowLevel =
-                    SampleGroundBilinear(groundHeights, localMinX, localMinZ) < body.waterLevelMetres
-                    || SampleGroundBilinear(groundHeights, localMinX, localMaxZ) < body.waterLevelMetres
-                    || SampleGroundBilinear(groundHeights, localMaxX, localMaxZ) < body.waterLevelMetres
-                    || SampleGroundBilinear(groundHeights, localMaxX, localMinZ) < body.waterLevelMetres;
-                if (!anyCornerBelowLevel)
+                if (!CellHasAnyGroundBelowLevel(groundHeights, localMinX, localMinZ, body.waterLevelMetres))
                 {
                     continue;
                 }
 
                 int firstVertex = vertices.Count;
-                AddCornerVertex(vertices, normals, uvs, localMinX, localMinZ, surfaceY, tileMinX, tileMinZ, halfTile);
-                AddCornerVertex(vertices, normals, uvs, localMinX, localMaxZ, surfaceY, tileMinX, tileMinZ, halfTile);
-                AddCornerVertex(vertices, normals, uvs, localMaxX, localMaxZ, surfaceY, tileMinX, tileMinZ, halfTile);
-                AddCornerVertex(vertices, normals, uvs, localMaxX, localMinZ, surfaceY, tileMinX, tileMinZ, halfTile);
+                AddCornerVertex(vertices, normals, uvs, shoreUvs, shoreDistanceCache, groundHeights, body.waterLevelMetres, localMinX, localMinZ, surfaceY, tileMinX, tileMinZ, halfTile);
+                AddCornerVertex(vertices, normals, uvs, shoreUvs, shoreDistanceCache, groundHeights, body.waterLevelMetres, localMinX, localMaxZ, surfaceY, tileMinX, tileMinZ, halfTile);
+                AddCornerVertex(vertices, normals, uvs, shoreUvs, shoreDistanceCache, groundHeights, body.waterLevelMetres, localMaxX, localMaxZ, surfaceY, tileMinX, tileMinZ, halfTile);
+                AddCornerVertex(vertices, normals, uvs, shoreUvs, shoreDistanceCache, groundHeights, body.waterLevelMetres, localMaxX, localMinZ, surfaceY, tileMinX, tileMinZ, halfTile);
 
                 triangles.Add(firstVertex);
                 triangles.Add(firstVertex + 1);
@@ -147,6 +150,7 @@ public static class TerrainWaterBodyBuilder
         mesh.SetVertices(vertices);
         mesh.SetNormals(normals);
         mesh.SetUVs(0, uvs);
+        mesh.SetUVs(1, shoreUvs);
         mesh.SetTriangles(triangles, 0);
         mesh.RecalculateBounds();
         return mesh;
@@ -156,6 +160,10 @@ public static class TerrainWaterBodyBuilder
         List<Vector3> vertices,
         List<Vector3> normals,
         List<Vector2> uvs,
+        List<Vector2> shoreUvs,
+        float[] shoreDistanceCache,
+        float[] groundHeights,
+        float waterLevelMetres,
         float localFromMinX,
         float localFromMinZ,
         float surfaceY,
@@ -163,11 +171,76 @@ public static class TerrainWaterBodyBuilder
         float tileMinZ,
         float halfTile)
     {
+        // Corners sit on even metres, so the cache is indexed by cell corner.
+        int cornersPerSide = Mathf.RoundToInt(TileSizeMetres / CellSizeMetres) + 1;
+        int cornerIndex = Mathf.RoundToInt(localFromMinZ / CellSizeMetres) * cornersPerSide
+            + Mathf.RoundToInt(localFromMinX / CellSizeMetres);
+        if (float.IsNaN(shoreDistanceCache[cornerIndex]))
+        {
+            shoreDistanceCache[cornerIndex] = ComputeSignedShoreDistanceMetres(
+                groundHeights, waterLevelMetres, localFromMinX, localFromMinZ);
+        }
+        shoreUvs.Add(new Vector2(shoreDistanceCache[cornerIndex], 1f));
+
         vertices.Add(new Vector3(localFromMinX - halfTile, surfaceY, localFromMinZ - halfTile));
         normals.Add(Vector3.up);
         uvs.Add(new Vector2(
             (tileMinX + localFromMinX) / UvMetresPerUnit,
             (tileMinZ + localFromMinZ) / UvMetresPerUnit));
+    }
+
+    // Positive over water, negative over land. Samples outside the tile are skipped, so a shore
+    // just beyond the tile edge reads as the clamp value (seam limitation).
+    private static float ComputeSignedShoreDistanceMetres(
+        float[] groundHeights,
+        float waterLevelMetres,
+        float metresFromMinX,
+        float metresFromMinZ)
+    {
+        bool vertexIsLand = SampleGroundBilinear(groundHeights, metresFromMinX, metresFromMinZ) > waterLevelMetres;
+        int lastIndex = SamplesPerSide - 1;
+        int windowRadius = Mathf.CeilToInt(ShoreDistanceClampMetres);
+        int centreX = Mathf.RoundToInt(metresFromMinX);
+        int centreZ = Mathf.RoundToInt(metresFromMinZ);
+        float nearestSquared = float.MaxValue;
+
+        for (int sampleZ = Mathf.Max(centreZ - windowRadius, 0); sampleZ <= Mathf.Min(centreZ + windowRadius, lastIndex); sampleZ++)
+        {
+            for (int sampleX = Mathf.Max(centreX - windowRadius, 0); sampleX <= Mathf.Min(centreX + windowRadius, lastIndex); sampleX++)
+            {
+                bool sampleIsLand = groundHeights[sampleZ * SamplesPerSide + sampleX] > waterLevelMetres;
+                if (sampleIsLand == vertexIsLand)
+                {
+                    continue;
+                }
+
+                float deltaX = sampleX - metresFromMinX;
+                float deltaZ = sampleZ - metresFromMinZ;
+                nearestSquared = Mathf.Min(nearestSquared, deltaX * deltaX + deltaZ * deltaZ);
+            }
+        }
+
+        float distance = nearestSquared == float.MaxValue
+            ? ShoreDistanceClampMetres
+            : Mathf.Max(Mathf.Sqrt(nearestSquared) - 0.5f, 0f);
+        distance = Mathf.Min(distance, ShoreDistanceClampMetres);
+        return vertexIsLand ? -distance : distance;
+    }
+
+    // Corners alone miss a bite narrower than the cell; ground is 1 m spaced so test all 3 x 3 samples.
+    private static bool CellHasAnyGroundBelowLevel(float[] groundHeights, float localMinX, float localMinZ, float waterLevelMetres)
+    {
+        for (int stepZ = 0; stepZ <= 2; stepZ++)
+        {
+            for (int stepX = 0; stepX <= 2; stepX++)
+            {
+                if (SampleGroundBilinear(groundHeights, localMinX + stepX, localMinZ + stepZ) < waterLevelMetres)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     // Offsets are metres from the tile's min corner; the array is 1 m spaced, index = sz * 101 + sx.
