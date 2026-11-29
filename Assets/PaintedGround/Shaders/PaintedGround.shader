@@ -89,6 +89,16 @@ Shader "Painted/Ground"
         _RimWetMargin ("Rim wet margin per layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
         _RimWetMarginWidth ("Rim wet margin mean width (m)", Float) = 1.2
         _RimWetMarginColor ("Rim wet margin multiplier", Color) = (0.55, 0.58, 0.62, 1)
+        _EdgeBandSlabTex ("Edge band top slab texture (greyscale, mean 0.5)", 2D) = "white" {}
+        _EdgeBandTalusTex ("Edge band foot talus texture (greyscale, mean 0.5)", 2D) = "white" {}
+        _EdgeBandTileMetres ("Edge band texture tile size (m)", Float) = 3
+        _EdgeBandTop ("Edge band top weight per layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
+        _EdgeBandFoot ("Edge band foot weight per lower layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
+        _EdgeBandWidthPerWallMetre ("Edge band width per metre of wall height (x top, y foot)", Vector) = (0.16, 0.14, 0, 0)
+        _EdgeBandWidthClamp ("Edge band width clamp (x min m, y max m)", Vector) = (0.12, 2.2, 0, 0)
+        _EdgeBandTopColour ("Edge band top tint", Color) = (1, 1, 1, 1)
+        _EdgeBandFootColour ("Edge band foot tint", Color) = (1, 1, 1, 1)
+        _EdgeBandInk ("Edge band ink (x width px, y strength, z keep top dabs, w break fraction)", Vector) = (1.5, 0.8, 0.8, 0.3)
         _RimColor ("Highlight rim (A = strength)", Color) = (0.95, 0.92, 0.80, 0.55)
         _InkColor ("Ink line (A = strength)", Color) = (0.12, 0.10, 0.12, 0.75)
 
@@ -153,6 +163,14 @@ Shader "Painted/Ground"
             float4 _RimWetMargin;
             float  _RimWetMarginWidth;
             half4  _RimWetMarginColor;
+            float  _EdgeBandTileMetres;
+            float4 _EdgeBandTop;
+            float4 _EdgeBandFoot;
+            float4 _EdgeBandWidthPerWallMetre;
+            float4 _EdgeBandWidthClamp;
+            half4  _EdgeBandTopColour;
+            half4  _EdgeBandFootColour;
+            float4 _EdgeBandInk;
             float  _FringeSize;
             float  _FringeStretch;
             float  _SplatGradStep;
@@ -268,6 +286,8 @@ Shader "Painted/Ground"
             TEXTURE2D(_LayerGTex);
             TEXTURE2D(_LayerBTex);
             TEXTURE2D(_CliffTex);
+            TEXTURE2D(_EdgeBandSlabTex);
+            TEXTURE2D(_EdgeBandTalusTex);
             TEXTURE2D(_MacroTex);
             TEXTURE2D(_BlendNoiseTex);
             TEXTURE2D(_FringeTex);
@@ -300,6 +320,7 @@ Shader "Painted/Ground"
                 half4  color      : COLOR;
                 float4 uv0        : TEXCOORD0;   // z = terrace level of this vertex
                 float2 uv2        : TEXCOORD2;   // x = metres to the nearest wall foot on the low side, 3.0 = none; y = metres to the nearest cliff rim on the high side, 3.0 = none
+                float2 uv3        : TEXCOORD3;   // x = height (m) of the nearest wall on the low side, y = on the high side; 0 = unknown
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -313,6 +334,7 @@ Shader "Painted/Ground"
                 float  terraceLevel : TEXCOORD4;
                 float  distanceToWallFoot : TEXCOORD5;
                 float  distanceToWallRim : TEXCOORD6;
+                float2 adjacentWallHeights : TEXCOORD7;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -325,6 +347,7 @@ Shader "Painted/Ground"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
                 OUT.distanceToWallFoot = IN.uv2.x;
                 OUT.distanceToWallRim = IN.uv2.y;
+                OUT.adjacentWallHeights = IN.uv3;
 
                 // Only the depth is pushed: texturing and lighting at the pushed spot shifted the paint and put the stand-in under the
                 // real ground's shadow, so mid-zoom the two layers did not match.
@@ -630,11 +653,6 @@ Shader "Painted/Ground"
                     col = lerp(col, col * 0.88, saturate((1.0 - rimWetDappleDryness) * rimWetDappleStrength * 0.5));
                 }
 
-                // Contact shadow at wall feet; a stream of 0 means the mesh carries no plateau data.
-                float contactShadow = (IN.distanceToWallFoot > 0.0001)
-                    ? (1.0 - smoothstep(0.0, 1.5, IN.distanceToWallFoot)) * (float)_ContactShadowStrength : 0.0;
-                col *= 1.0 - contactShadow * 0.55;
-
                 // Darken toward the cliff rim on the high side; a stream of 0 means no rim data.
                 float rimDarkenStrength = dot(rimDarkenWeights, _RimDarken);
                 float rimDarkenBand = 0.0;
@@ -668,6 +686,65 @@ Shader "Painted/Ground"
                     float rimWetMarginMask = 1.0 - smoothstep(-rimWetMarginSoftness, rimWetMarginSoftness, rimWetMarginCut);
                     col = lerp(col, col * (float3)_RimWetMarginColor.rgb, saturate(rimWetMarginMask * rimWetMarginStrength));
                 }
+
+                // Edge bands: crisp textured rock slab inside the rim (top) and rubble outside the foot (foot); width follows wall height.
+                // Derivatives are taken outside the branches (undefined inside non-uniform control flow).
+                float edgeBandFootDistanceAA = max(fwidth(IN.distanceToWallFoot), 1e-4);
+                float edgeBandRimDistanceAA = max(fwidth(IN.distanceToWallRim), 1e-4);
+                float edgeBandInkPixelWidth = _EdgeBandInk.x;
+                float edgeBandInkStrength = _EdgeBandInk.y;
+                float edgeBandKeepTopDabs = _EdgeBandInk.z;
+                float edgeBandInkBreakFraction = _EdgeBandInk.w;
+                float edgeBandTopStrength = dot(rimDarkenWeights, _EdgeBandTop);
+                float edgeBandFootStrength = dot(rimDarkenWeights, _EdgeBandFoot);
+                float edgeBandTileInverse = 1.0 / max(_EdgeBandTileMetres, 0.01);
+                float3 edgeBandSlabSample = SAMPLE_TEXTURE2D(_EdgeBandSlabTex, sampler_trilinear_repeat, wxz * edgeBandTileInverse).rgb;
+                float3 edgeBandTalusSample = SAMPLE_TEXTURE2D(_EdgeBandTalusTex, sampler_trilinear_repeat, wxz * edgeBandTileInverse).rgb;
+                float edgeBandTopWallHeight = IN.adjacentWallHeights.y > 0.0001 ? IN.adjacentWallHeights.y : 4.0;
+                float edgeBandFootWallHeight = IN.adjacentWallHeights.x > 0.0001 ? IN.adjacentWallHeights.x : 4.0;
+
+                if (edgeBandTopStrength > 0.0001 && IN.distanceToWallRim > 0.0001 && IN.distanceToWallRim < 2.95)
+                {
+                    float topBaseWidth = clamp(edgeBandTopWallHeight * _EdgeBandWidthPerWallMetre.x, _EdgeBandWidthClamp.x, _EdgeBandWidthClamp.y);
+                    float topLocalWidth = topBaseWidth * lerp(0.45, 1.4, PaintedRaggedValueNoise(wxz / 3.5 + 11.3))
+                        + 0.3 * (PaintedRaggedValueNoise(wxz / 0.9 + 37.9) - 0.5)
+                        // Small bites so the boundary reads broken rock, not a smooth curve (round 12).
+                        + 0.24 * (step(0.62, PaintedRaggedValueNoise(wxz / 0.35 + 5.3)) - 0.3);
+                    topLocalWidth = min(topLocalWidth, 2.85);
+                    float topCut = IN.distanceToWallRim - topLocalWidth;
+                    float topMask = 1.0 - smoothstep(-edgeBandRimDistanceAA, edgeBandRimDistanceAA, topCut);
+                    float3 topBandColour = (float3)_EdgeBandTopColour.rgb * edgeBandSlabSample * 2.0;
+                    // Snow dabs and other bright ground paint stay on top of the rock.
+                    // Only dab cores survive (snow between dabs is ~2x the band): at 1.35 every snow pixel hid the band (round 12).
+                    float topGroundIsBrighter = step(2.4 * Luminance(topBandColour), Luminance(col));
+                    topMask *= 1.0 - edgeBandKeepTopDabs * topGroundIsBrighter;
+                    col = lerp(col, topBandColour, saturate(topMask * edgeBandTopStrength));
+                    float topInkMask = (1.0 - smoothstep(0.0, edgeBandInkPixelWidth * edgeBandRimDistanceAA, abs(topCut)))
+                        * edgeBandInkStrength * step(edgeBandInkBreakFraction, PaintedRaggedValueNoise(wxz / 1.6 + 71.7));
+                    // The scene pen colour is tinted (green on Edges3); a band's ink is its own rock darkened (round 12).
+                    col = lerp(col, topBandColour * 0.25, saturate(topInkMask * edgeBandTopStrength));
+                }
+
+                if (edgeBandFootStrength > 0.0001 && IN.distanceToWallFoot > 0.0001 && IN.distanceToWallFoot < 2.95)
+                {
+                    float footBaseWidth = clamp(edgeBandFootWallHeight * _EdgeBandWidthPerWallMetre.y, _EdgeBandWidthClamp.x, _EdgeBandWidthClamp.y);
+                    float footLocalWidth = footBaseWidth * lerp(0.45, 1.4, PaintedRaggedValueNoise(wxz / 3.5 + 53.1))
+                        + 0.3 * (PaintedRaggedValueNoise(wxz / 0.9 + 91.7) - 0.5)
+                        + 0.24 * (step(0.62, PaintedRaggedValueNoise(wxz / 0.35 + 29.1)) - 0.3);
+                    footLocalWidth = min(footLocalWidth, 2.85);
+                    float footCut = IN.distanceToWallFoot - footLocalWidth;
+                    float footMask = 1.0 - smoothstep(-edgeBandFootDistanceAA, edgeBandFootDistanceAA, footCut);
+                    float3 footBandColour = (float3)_EdgeBandFootColour.rgb * edgeBandTalusSample * 2.0;
+                    col = lerp(col, footBandColour, saturate(footMask * edgeBandFootStrength));
+                    float footInkMask = (1.0 - smoothstep(0.0, edgeBandInkPixelWidth * edgeBandFootDistanceAA, abs(footCut)))
+                        * edgeBandInkStrength * step(edgeBandInkBreakFraction, PaintedRaggedValueNoise(wxz / 1.6 + 17.9));
+                    col = lerp(col, footBandColour * 0.25, saturate(footInkMask * edgeBandFootStrength));
+                }
+
+                // Contact shadow at wall feet; a stream of 0 means the mesh carries no plateau data. After the bands so it darkens the foot band too.
+                float contactShadow = (IN.distanceToWallFoot > 0.0001)
+                    ? (1.0 - smoothstep(0.0, 1.5, IN.distanceToWallFoot)) * (float)_ContactShadowStrength : 0.0;
+                col *= 1.0 - contactShadow * 0.55;
 
                 // Low-ledge foot: darker dirt strip plus diagonal ink hatching on the low side beside a wall foot (uv2.x; 0 = no data).
                 float footHatchStrength = dot(rimDarkenWeights, _FootHatch);

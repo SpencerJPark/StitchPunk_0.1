@@ -4,6 +4,7 @@ using Unity.Mathematics;
 // MC-D4 / MC-D4b: plateau-local outline detail; never reads world position, so moving a plateau never reshapes it.
 public static class TerrainOutlineDetail
 {
+    public const float MinimumOutlineCornerDegrees = 35f;
     private const float MinPointSpacingMetres = 0.2f;
     private const float DefaultNotchSideSkewDegrees = 15f;
     private const float RaggedBiteSkewThresholdDegrees = 30f;
@@ -118,10 +119,46 @@ public static class TerrainOutlineDetail
             RemoveCloseNeighbours(outline, isControl);
         }
 
+        List<float2> preCrumbleOutline = new List<float2>(outline);
         outline = CrumbleOutline(outline, seed);
+        // A wall cannot fit a hairpin wedge; the rim tore open (round 12).
+        RemoveSpikes(outline);
+        if (SelfIntersects(outline))
+        {
+            outline = preCrumbleOutline;
+            RemoveSpikes(outline);
+        }
         isControl = new List<bool>(new bool[outline.Count]);
         RemoveCloseNeighbours(outline, isControl);
+        // Dropping a close neighbour can leave a new sharp corner, so the spike pass runs last as well.
+        RemoveSpikes(outline);
         return outline;
+    }
+
+    private static void RemoveSpikes(List<float2> outline)
+    {
+        bool removedAny = true;
+        while (removedAny && outline.Count > 3)
+        {
+            removedAny = false;
+            for (int vertexIndex = 0; vertexIndex < outline.Count && outline.Count > 3; vertexIndex++)
+            {
+                float2 toPrevious = outline[(vertexIndex + outline.Count - 1) % outline.Count] - outline[vertexIndex];
+                float2 toNext = outline[(vertexIndex + 1) % outline.Count] - outline[vertexIndex];
+                float cornerDegrees = 0f;
+                float productOfLengths = math.length(toPrevious) * math.length(toNext);
+                if (productOfLengths > 1e-9f)
+                {
+                    cornerDegrees = math.degrees(math.acos(math.clamp(math.dot(toPrevious, toNext) / productOfLengths, -1f, 1f)));
+                }
+                if (cornerDegrees < MinimumOutlineCornerDegrees)
+                {
+                    outline.RemoveAt(vertexIndex);
+                    vertexIndex--;
+                    removedAny = true;
+                }
+            }
+        }
     }
 
     // MC-D4b: rocky at every scale. Runs stay straight; breaks push sideways so corners are hard, never a wiggle.

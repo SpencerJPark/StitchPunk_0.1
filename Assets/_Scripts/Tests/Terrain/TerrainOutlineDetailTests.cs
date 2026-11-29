@@ -226,6 +226,41 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void DetailedOutlineHasNoHairpinSpikes()
+        {
+            List<float2> irregular = new List<float2>
+            {
+                new float2(0f, 0f), new float2(18f, -4f), new float2(34f, 3f), new float2(40f, 17f),
+                new float2(30f, 24f), new float2(21f, 38f), new float2(8f, 30f), new float2(-3f, 14f),
+            };
+            List<List<float2>> controlPolygons = new List<List<float2>>
+            {
+                new List<float2> { new float2(0f, 0f), new float2(40f, 0f), new float2(40f, 30f), new float2(0f, 30f) },
+                BuildCounterClockwiseControlPolygon(),
+                irregular,
+            };
+
+            foreach (List<float2> control in controlPolygons)
+            {
+                for (uint seed = 1u; seed <= 300u; seed++)
+                {
+                    List<float2> outline = TerrainOutlineDetail.BuildDetailedOutline(control, TerrainOutlineDetailSettings.Shared, seed);
+                    Assert.GreaterOrEqual(outline.Count, control.Count * 3, "crumble survives, seed " + seed);
+
+                    float smallestCornerDegrees = 180f;
+                    for (int vertexIndex = 0; vertexIndex < outline.Count; vertexIndex++)
+                    {
+                        float2 toPrevious = outline[(vertexIndex + outline.Count - 1) % outline.Count] - outline[vertexIndex];
+                        float2 toNext = outline[(vertexIndex + 1) % outline.Count] - outline[vertexIndex];
+                        float cosine = math.dot(toPrevious, toNext) / math.max(math.length(toPrevious) * math.length(toNext), 1e-9f);
+                        smallestCornerDegrees = math.min(smallestCornerDegrees, math.degrees(math.acos(math.clamp(cosine, -1f, 1f))));
+                    }
+                    Assert.GreaterOrEqual(smallestCornerDegrees, TerrainOutlineDetail.MinimumOutlineCornerDegrees - 0.01f, "smallest corner, seed " + seed);
+                }
+            }
+        }
+
+        [Test]
         public void ShoreOutlineKeepsHardCornersLikeRock()
         {
             // A14: sand and shore read rocky, never round or evenly wavy.

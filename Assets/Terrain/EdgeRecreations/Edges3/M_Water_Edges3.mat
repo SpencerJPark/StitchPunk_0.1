@@ -43,12 +43,12 @@ Material:
     - _FoamRaggedness: 0.6
     - _FoamWidth: 0
     - _GlintAmount: 0.3
-    - _IslandReachMetres: 2
-    - _IslandScaleMetres: 0.3
+    - _IslandReachMetres: 0.9
+    - _IslandScaleMetres: 0.18
     - _KelpScaleMetres: 1.2
     - _LightingMax: 1
     - _RippleCut: 0.62
-    - _RippleDabDensity: 0.45
+    - _RippleDabDensity: 0.25
     - _RippleDabFlow: 1
     - _RippleDabFlowAngle: 15
     - _RippleDabSizeMetres: 1.1
@@ -56,18 +56,18 @@ Material:
     - _RippleSpeed: 0.06
     - _ShoreWidth: 0
     - _SunInfluence: 0.25
-    - _WetBandWidthMetres: 1.2
-    - _WetBandWidthVariation: 1
+    - _WetBandWidthMetres: 0.5
+    - _WetBandWidthVariation: 0.3
     m_Colors:
     - _DeepColor: {r: 0.26, g: 0.37, b: 0.44, a: 1}
     - _FoamColor: {r: 0.55, g: 0.62, b: 0.62, a: 1}
-    - _FoamLineColor: {r: 0.8, g: 0.85, b: 0.86, a: 0.7}
+    - _FoamLineColor: {r: 0.8, g: 0.85, b: 0.86, a: 0.85}
     - _FoamLineInkColor: {r: 0.1, g: 0.17, b: 0.2, a: 0}
     - _IslandColor: {r: 0.72, g: 0.71, b: 0.66, a: 1}
     - _KelpColor: {r: 0.12, g: 0.2, b: 0.24, a: 0.3}
     - _RippleColor: {r: 0.62, g: 0.68, b: 0.72, a: 0.12}
-    - _RippleDabColor: {r: 0.82, g: 0.9, b: 0.92, a: 0.55}
-    - _ShallowColor: {r: 0.3, g: 0.35, b: 0.38, a: 0.42}
+    - _RippleDabColor: {r: 0.82, g: 0.9, b: 0.92, a: 0.3}
+    - _ShallowColor: {r: 0.3, g: 0.35, b: 0.38, a: 0.58}
     - _ShoreColor: {r: 0.92, g: 0.95, b: 0.93, a: 1}
     - _WetBandColor: {r: 0.55, g: 0.57, b: 0.57, a: 1}
   m_BuildTextureStacks: []

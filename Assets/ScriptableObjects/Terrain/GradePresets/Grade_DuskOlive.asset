@@ -28,8 +28,8 @@ MonoBehaviour:
   colourFilter: {r: 0.92, g: 0.95, b: 0.86, a: 1}
   saturation: -40
   hueShift: 0
-  wallFaceColour: {r: 0.93, g: 0.88, b: 1.04, a: 1}
-  wallLipColour: {r: 0.93, g: 0.88, b: 1.04, a: 1}
+  wallFaceColour: {r: 0.84, g: 0.8, b: 0.94, a: 1}
+  wallLipColour: {r: 0.84, g: 0.8, b: 0.94, a: 1}
   wallFootColour: {r: 0.51, g: 0.51, b: 0.61, a: 1}
   wallFaceAtlas: {fileID: 2800000, guid: afc834d64acd25743a1a0875b19de009, type: 3}
   wallFaceAtlasMetresTall: 8

@@ -38,6 +38,14 @@ Material:
         m_Texture: {fileID: 2800000, guid: cf14ec1a21328eb4ebf456a969412c48, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _EdgeBandSlabTex:
+        m_Texture: {fileID: 2800000, guid: b7a6e4c3439150946be6d0825f780b87, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EdgeBandTalusTex:
+        m_Texture: {fileID: 2800000, guid: c5a73140d402f5e4f884b272adc66387, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _FringeTex:
         m_Texture: {fileID: 2800000, guid: b814c64dc471e42478868629ea691943, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -74,6 +82,7 @@ Material:
     - _CliffStart: 0.45
     - _CliffTileSize: 6
     - _ContactShadowStrength: 0.6
+    - _EdgeBandTileMetres: 3
     - _FootDriftSourceLayer: 2
     - _FootDriftWidth: 1.3
     - _FootHatchSpacing: 0.12
@@ -87,7 +96,7 @@ Material:
     - _PatchSize: 35
     - _PointLightBoost: 1
     - _RimDarkenRaggedness: 1
-    - _RimDarkenWidth: 0.5
+    - _RimDarkenWidth: 0.001
     - _RimWetDappleReach: 2.9
     - _RimWetMarginWidth: 0.6
     - _SecondBlend: 1
@@ -100,6 +109,13 @@ Material:
     - _UseSecond: 1
     m_Colors:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
+    - _EdgeBandFoot: {r: 1, g: 1, b: 0, a: 0}
+    - _EdgeBandFootColour: {r: 0.45, g: 0.47, b: 0.48, a: 1}
+    - _EdgeBandInk: {r: 1.5, g: 0.8, b: 0, a: 0.25}
+    - _EdgeBandTop: {r: 0, g: 0, b: 0, a: 1}
+    - _EdgeBandTopColour: {r: 0.4, g: 0.42, b: 0.44, a: 1}
+    - _EdgeBandWidthClamp: {r: 0.35, g: 2.2, b: 0, a: 0}
+    - _EdgeBandWidthPerWallMetre: {r: 0.6, g: 0.25, b: 0, a: 0}
     - _FootDrift: {r: 0, g: 0, b: 0, a: 1}
     - _FootHatch: {r: 0, g: 0, b: 0, a: 0}
     - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}
@@ -110,8 +126,8 @@ Material:
     - _RimColor: {r: 0.95, g: 0.92, b: 0.8, a: 0}
     - _RimDarken: {r: 0, g: 0, b: 0, a: 0.8}
     - _RimDarkenColor: {r: 0.54999995, g: 0.58, b: 0.62, a: 1}
-    - _RimWetDapple: {r: 0, g: 0, b: 0, a: 0.6}
-    - _RimWetMargin: {r: 0, g: 0, b: 0, a: 1}
+    - _RimWetDapple: {r: 0, g: 0, b: 0, a: 0}
+    - _RimWetMargin: {r: 0, g: 0, b: 0, a: 0}
     - _RimWetMarginColor: {r: 0.62, g: 0.64, b: 0.67, a: 1}
     - _SplatBounds: {r: -150, g: -50, b: 100, a: 100}
     - _TerraceCornerOrigin: {r: 0, g: 0, b: 2, a: 0}
