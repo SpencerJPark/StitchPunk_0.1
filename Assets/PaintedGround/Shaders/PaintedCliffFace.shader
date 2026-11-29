@@ -656,6 +656,13 @@ Shader "Painted/CliffFace"
                 if (!isPaintedStep)
                     albedo *= 1.0 + _FacetValueJitter * (1.0 - 0.8 * _FacetToneSoftness) * FacetValueHash(normalWS);
 
+                // Round the shoulder: flatten the up-facing atlas blend toward plain face colour, and ramp from the top's lifted margin value to face value over 0.45 m.
+                if (!isPaintedStep)
+                {
+                    albedo = lerp(albedo, faceColour * 0.85, upFacing * 0.6);
+                    albedo = lerp(albedo * 1.12, albedo, smoothstep(0.0, 0.45, heightBelowTop));
+                }
+
                 if (!isPaintedStep && dot(_CliffSnowCover, 1.0) > 0.0)
                 {
                     float rimCoverage = _CliffSnowCover.x;
@@ -678,11 +685,21 @@ Shader "Painted/CliffFace"
                     float upFacingSnowMask = 0.0;
 
                     // Round 2B: no forced lip or even dab row on the rim; sparse irregular dabs (the ground shader's own noise) spill over the face rock and thin out with depth.
-                    float rimSpillMask = (rimCoverage > 0.0001 && droopStrength <= 0.0) ? RimFillDabCoverage(IN.positionWS.xz, 0.0) * (1.0 - smoothstep(0.0, rimDepth, heightBelowTop)) : 0.0;
+                    // Spill is capped to ~0.4 m below the rim with an irregular lower edge in wall coordinates: sampling world XZ alone smeared one dab down the whole column.
+                    float rimSpillMask = 0.0;
+                    if (rimCoverage > 0.0001 && droopStrength <= 0.0)
+                    {
+                        float spillDepthLimit = lerp(0.18, 0.42, SnowValueNoise2D(float2(IN.uv.x, 0.0) / 0.35));
+                        float spillTornDepth = heightBelowTop + 0.12 * (SnowValueNoise2D(float2(IN.uv.x, heightBelowTop) / 0.2) - 0.5);
+                        float spillExtent = 1.0 - smoothstep(spillDepthLimit - 0.06, spillDepthLimit, spillTornDepth);
+                        spillExtent *= step(heightBelowTop, spillDepthLimit + 0.1); // hard zero below the limit
+                        rimSpillMask = RimFillDabCoverage(IN.positionWS.xz, 0.0) * spillExtent;
+                        rimSpillMask = smoothstep(0.35, 0.5, rimSpillMask); // hard-ish: opaque fill, no translucent ghosting
+                    }
                     float snowMask = saturate(1.0 - (1.0 - maskA) * (1.0 - maskB) * (1.0 - maskC) * (1.0 - upFacingSnowMask) * (1.0 - rimSpillMask));
                     float ringTerm = maskA >= maskB ? (maskA >= maskC ? ringTermA : ringTermC) : (maskB >= maskC ? ringTermB : ringTermC);
                     ringTerm = lerp(ringTerm, 1.0, upFacingSnowMask);
-                    ringTerm = lerp(ringTerm, 0.85, rimSpillMask);
+                    ringTerm = lerp(ringTerm, 1.0, rimSpillMask); // equals the top fill colour
                     float3 snowBlueTint = _CliffSnowColour.rgb * float3(0.78, 0.84, 1.0);
                     // 0.82: unshaded rim snow on the sun-facing shoulder came out brighter than the lit ground snow beside it (round 19).
                     float3 snowAlbedo = 0.82 * lerp(snowBlueTint, _CliffSnowColour.rgb, ringTerm) * lerp(1.0, facetTone, 0.4 * smoothstep(0.3 * rimDepth, 0.45 * rimDepth, heightBelowTop));

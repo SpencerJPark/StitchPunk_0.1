@@ -35,12 +35,12 @@ public static class EdgeRecreationScenes
     // Rim control points sit on the reference's soft rim lobes (look_outlines.json, 2000 x 1125 pixel space).
     static readonly Vector2[] Edges1LeftTierRim =
     {
-        new Vector2(0, 268), new Vector2(150, 272), new Vector2(300, 277), new Vector2(450, 283), new Vector2(600, 288), new Vector2(755, 293)
+        new Vector2(0, 262), new Vector2(110, 276), new Vector2(230, 268), new Vector2(360, 284), new Vector2(490, 279), new Vector2(620, 292), new Vector2(755, 293)
     };
 
     static readonly Vector2[] Edges1LeftTierEastSide =
     {
-        new Vector2(753, 245), new Vector2(738, 200), new Vector2(725, 185), new Vector2(670, 115), new Vector2(615, 0)
+        new Vector2(756, 240), new Vector2(753, 170), new Vector2(758, 100), new Vector2(754, 0)
     };
 
     static readonly Vector2[] Edges1Rim =
@@ -59,16 +59,16 @@ public static class EdgeRecreationScenes
     // Look round 1: control points on the reference's lobed front (look_outlines.json): a small recess at the cave, then a long soft swell to the east end.
     static readonly Vector2[] Edges2Rim =
     {
-        new Vector2(1232, 0), new Vector2(1236, 60), new Vector2(1249, 118), new Vector2(1283, 168), new Vector2(1306, 222), new Vector2(1363, 211),
+        new Vector2(1252, 0), new Vector2(1230, 42), new Vector2(1232, 84), new Vector2(1249, 118), new Vector2(1283, 168), new Vector2(1306, 222), new Vector2(1363, 211),
         new Vector2(1422, 217), new Vector2(1478, 241), new Vector2(1507, 244), new Vector2(1565, 226), new Vector2(1625, 228), new Vector2(1684, 237),
-        new Vector2(1741, 256), new Vector2(1794, 285), new Vector2(1820, 300)
+        new Vector2(1741, 256), new Vector2(1790, 278), new Vector2(1816, 292), new Vector2(1832, 306)
     };
 
     // The outcrop ends at x ~1850 and its east side runs straight back north, seen nearly edge-on; the round 9 diagonal side
     // faced the camera and read as a dark board at x 1890-1990.
     static readonly Vector2[] Edges2OutcropEastSide =
     {
-        new Vector2(1838, 312), new Vector2(1850, 220), new Vector2(1846, 110), new Vector2(1842, 0)
+        new Vector2(1850, 312), new Vector2(1868, 262), new Vector2(1872, 190), new Vector2(1860, 110), new Vector2(1866, 40), new Vector2(1856, 0)
     };
 
     // Edges3 heights (look round 4): deep water over a floor at 0 so the shelves read as crisp slabs, not depth-fade blobs.
@@ -1283,7 +1283,8 @@ public static class EdgeRecreationScenes
         List<Vector2> polygon = new List<Vector2>(rim.Count + leftFront.Count + 4);
         polygon.Add(extendedFirst);
         polygon.AddRange(leftFront);
-        polygon.AddRange(rim);
+        // Skip rim[0]: the main front starts exactly at the tier's corner, so tier wall and main wall are one face with no jog or seam.
+        for (int rimIndex = 1; rimIndex < rim.Count; rimIndex++) polygon.Add(rim[rimIndex]);
         polygon.Add(extendedLast);
         polygon.Add(new Vector2(extendedLast.x + Edges1SidewaysMetres, extendedLast.y + Edges1FarMetres));
         polygon.Add(new Vector2(extendedFirst.x - Edges1SidewaysMetres, extendedFirst.y + Edges1FarMetres));

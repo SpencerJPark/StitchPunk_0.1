@@ -305,6 +305,8 @@ Shader "Painted/Ground"
             TEXTURE2D(_MacroTex);
             TEXTURE2D(_BlendNoiseTex);
             TEXTURE2D(_FringeTex);
+            // Global set by TerrainGradeApplier (same as PaintedCliffFace); outside the CBUFFER. Used to match the rock margin to the wall shoulder.
+            float4 _CliffFaceColour;
             TEXTURE2D(_SplatMap);
             TEXTURE2D(_TerraceCornerLevels);
             // Ink look globals (TerrainLightingBridge), deliberately outside the material CBUFFER.
@@ -883,14 +885,26 @@ Shader "Painted/Ground"
                     // Rock margin: rock out to a width wandering 0.5-3 m; world-XZ fill dabs cover it more densely toward the inner edge (solid there, ~10-20% at the rim).
                     // Dab coverage is a world pattern, not a luminance test (bright snow/sand always beat the rock). Colour: band rock lifted toward the fill.
                     float rockMarginNoise = 0.65 * PaintedRaggedValueNoise(wxz / 7.0 + 211.3) + 0.35 * PaintedRaggedValueNoise(wxz / 11.0 + 147.1);
-                    float rockMarginWidth = min(lerp(0.5, 3.0, smoothstep(0.25, 0.75, rockMarginNoise)) * _RockMargin.y, 2.85);
-                    float rockMarginFillFraction = smoothstep(0.0, rockMarginWidth, wallRimDistance);
-                    float rockMarginFillCoverage = RimFillDabCoverage(wxz, rockMarginFillFraction);
-                    float rockMarginInside = 1.0 - smoothstep(rockMarginWidth - 0.12, rockMarginWidth, wallRimDistance);
+                    // Summed value noises cluster near 0.5, so a tight smoothstep stretches them over the full width range.
+                    float rockMarginWidth = min(lerp(0.5, 3.0, smoothstep(0.38, 0.62, rockMarginNoise)) * _RockMargin.y, 2.85);
+                    // Perturbed distance so the inner edge is not a clean offset of the rim.
+                    float rockMarginEdgeDistance = wallRimDistance + (PaintedRaggedValueNoise(wxz / 1.1 + 91.7) - 0.5) * 0.9;
+                    float rockMarginFillFraction = smoothstep(0.0, rockMarginWidth, rockMarginEdgeDistance);
+                    // A second, larger dab scale gives mixed-size fill patches instead of uniform metaballs.
+                    float rockMarginPatchCoverage = RimFillDabCoverage(wxz * 0.37 + 53.7, rockMarginFillFraction);
+                    float rockMarginFillCoverage = max(RimFillDabCoverage(wxz, rockMarginFillFraction), 0.85 * rockMarginPatchCoverage);
+                    float rockMarginInside = 1.0 - smoothstep(rockMarginWidth - 0.12, rockMarginWidth, rockMarginEdgeDistance);
                     float rockMarginMask = rockMarginInside * (1.0 - rockMarginFillCoverage * _RockMargin.w);
                     edgeDebugMarginMask = saturate(rockMarginMask * rockMarginOn);
                     topMask = lerp(topMask, rockMarginMask, rockMarginOn);
-                    topBandColour = lerp(topBandColour, lerp(topBandColour, col, _RockMargin.z), rockMarginOn);
+                    // Boosted slab contrast so cracks read in the margin rock.
+                    float3 rockMarginSlabColour = (float3)_EdgeBandTopColour.rgb * max(0.5 + (edgeBandSlabSample - 0.5) * 2.0, 0.05) * 2.0;
+                    topBandColour = lerp(topBandColour, lerp(rockMarginSlabColour, col, _RockMargin.z), rockMarginOn);
+                    // Seam: at the rim, match the wall shoulder (face colour lifted 1.12) so no knife line shows. Unset global changes nothing.
+                    float3 rockMarginShoulderColour = _CliffFaceColour.rgb * 1.12 * (0.85 + 0.3 * edgeBandSlabSample.r);
+                    float rockMarginShoulderWeight = step(0.0001, dot(_CliffFaceColour.rgb, float3(1.0, 1.0, 1.0)))
+                        * (1.0 - smoothstep(0.0, 0.6, wallRimDistance)) * 0.7 * rockMarginOn;
+                    topBandColour = lerp(topBandColour, rockMarginShoulderColour, rockMarginShoulderWeight);
                     // Upper surface darkens toward its band over the ramp width (reference: sand greys over 1-2 m before it tears).
                     col = lerp(col, lerp(col, topBandColour, 0.5), saturate(edgeTileBandTopRampAmount * _EdgeBandTopRamp.y * edgeBandTopStrength * (1.0 - rockMarginOn)));
                     col = lerp(col, topBandColour, saturate(topMask * edgeBandTopStrength));
