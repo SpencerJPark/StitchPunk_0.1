@@ -809,7 +809,10 @@ Shader "Painted/Ground"
                     float footDriftCoreMask = smoothstep(footDriftCoreThreshold - 0.05, footDriftCoreThreshold + 0.05, footDriftRelativeBrightness)
                         * (1.0 - smoothstep(0.3, 0.45, footDriftDistanceFraction)) * footFringeMask;
                     // Only where the foot band keeps drift snow (Edges1); other scenes keep their drift unchanged.
-                    footDriftDabMask = max(footDriftDabMask, footDriftCoreMask * step(0.0001, _EdgeBandFootKeepDrift));
+                    // Round 17A (D-35..): the dab brightness gate alone passed ~45 % of the foot line; where the scene keeps foot drift the fringe itself (85 % of
+                    // the line, 0.3-1.0 m tufts, already scaled by the wall height) is solid fill, with the dab texture only varying its upper half.
+                    float footDriftSolidFringe = footFringeMask * lerp(1.0, 0.7 + 0.3 * smoothstep(0.5, 0.8, footDriftRelativeBrightness), smoothstep(0.35, 0.7, footDriftDistanceFraction));
+                    footDriftDabMask = max(footDriftDabMask, max(footDriftCoreMask, footDriftSolidFringe) * step(0.0001, _EdgeBandFootKeepDrift));
                     col = lerp(col, footDriftSourceColour, saturate(footDriftDabMask * footDriftStrength));
                     footDriftCarriedMask = saturate(footDriftDabMask * footDriftStrength)
                         * lerp(0.75, 1.0, PaintedRaggedValueNoise(wxz / 0.6 + 811.3));
@@ -917,17 +920,18 @@ Shader "Painted/Ground"
                     // Round 9B: wander period 5-8 m (was 9-14) and range 0.7-3.0 m (was 1.2-3.0) so the bare band visibly breathes along one rim.
                     float rockMarginWanderNoise = 0.65 * PaintedRaggedValueNoise(wxz / 5.0 + 211.3) + 0.35 * PaintedRaggedValueNoise(wxz / 8.0 + 147.1);
                     // Summed value noises cluster near 0.5, so a tight smoothstep stretches them over the full range.
-                    float rockMarginWidth = min(lerp(0.7, 3.0, smoothstep(0.35, 0.65, rockMarginWanderNoise)) * _RockMargin.y, 2.9);
+                    float rockMarginWidth = min(lerp(0.78, 2.65, smoothstep(0.26, 0.78, rockMarginWanderNoise)) * _RockMargin.y, 2.9);
                     float rockMarginClusterPriority = SAMPLE_TEXTURE2D(_MarginClusterTex, sampler_trilinear_repeat, wxz / 12.0).r;
                     // Piecewise threshold fitted to the mask's histogram so fill covers ~10 / 35 / 70 % of the margin at 25 / 50 / 75 % of the width
                     // (the old straight ramp gave 4 / 22 / 41 %). Mask is 0 over ~30 % of the tile, so 0.04 at 75 % keeps 70 % reachable.
                     float rockMarginWidthFraction = saturate(wallRimDistance / rockMarginWidth);
                     // Round 15A (D-29): the fill crosses the rim. 0.628 is the 60th percentile of the round-15 MarginClusterMask.png (40 % of the rim
                     // is fill); PaintedCliffFace.shader PAINTED_MARGIN_RIM_FILL_THRESHOLD must match it. Inner end (0.04 -> -0.05) unchanged.
-                    float rockMarginFillThreshold = rockMarginWidthFraction < 0.25 ? lerp(0.628, 0.45, rockMarginWidthFraction / 0.25)
-                        : rockMarginWidthFraction < 0.5 ? lerp(0.45, 0.25, (rockMarginWidthFraction - 0.25) / 0.25)
-                        : rockMarginWidthFraction < 0.75 ? lerp(0.25, 0.04, (rockMarginWidthFraction - 0.5) / 0.25)
-                        : lerp(0.04, -0.05, (rockMarginWidthFraction - 0.75) / 0.25);
+                    float rockMarginFillThreshold = rockMarginWidthFraction < 0.5 ? lerp(0.635, 0.627, rockMarginWidthFraction / 0.5)
+                        : rockMarginWidthFraction < 0.75 ? lerp(0.627, 0.41, (rockMarginWidthFraction - 0.5) / 0.25)
+                        : lerp(0.41, -0.05, (rockMarginWidthFraction - 0.75) / 0.25);
+                    // Round 17A (D-35): same clumps hold over the outer half (38 / 40 % fill at 0 / 50 % of the width), then close (60 % at 75 %, 100 % at the inner edge).
+                    // Thresholds are percentiles of MarginClusterMask.png R (62nd 0.635, 60th 0.627, 40th 0.41); wall shader PAINTED_MARGIN_RIM_FILL_THRESHOLD = 0.635.
                     float rockMarginFillCoverage = smoothstep(rockMarginFillThreshold - 0.04, rockMarginFillThreshold + 0.04, rockMarginClusterPriority);
                     float rockMarginInside = 1.0 - smoothstep(rockMarginWidth - 0.12, rockMarginWidth, wallRimDistance);
                     float rockMarginMask = rockMarginInside * (1.0 - rockMarginFillCoverage * _RockMargin.w);
@@ -1046,11 +1050,16 @@ Shader "Painted/Ground"
                     float2 wallFootShadowTravelXZ = wallFootSunHorizontalLength > 1e-4 ? -wallFootTowardSun.xz / wallFootSunHorizontalLength : float2(0.0, 0.0);
                     float wallFootShadowFacing = saturate(dot(wallFootOutwardXZ, wallFootShadowTravelXZ));
                     float wallFootSunCotangent = wallFootSunHorizontalLength / max(wallFootTowardSun.y, 0.05);
-                    float wallFootContactTerm = 1.0 - saturate(_WallFootShadow.x) * (1.0 - smoothstep(0.0, max(_WallFootShadow.y, 0.01), wallFootDistance));
+                    // Round 17A: cubic falloff, the same curve the wall uses for its own foot contact shadow, so both sides of the foot line share one gradient.
+                    float wallFootContactFraction = 1.0 - saturate(wallFootDistance / max(_WallFootShadow.y, 0.01));
+                    float wallFootContactTerm = 1.0 - saturate(_WallFootShadow.x) * wallFootContactFraction * wallFootContactFraction * wallFootContactFraction;
                     float wallFootCastLength = min(wallFootShadowWallHeight * wallFootSunCotangent, 2.9);
-                    float wallFootCastTerm = 1.0 - saturate(_WallFootShadow.z) * wallFootShadowFacing * (1.0 - smoothstep(0.0, max(wallFootCastLength, 0.05), wallFootDistance));
+                    // Round 17A: (1 - t)^2 reaches zero value and zero slope at the cast length, so the shadow's end is never a visible knee or band.
+                    float wallFootCastFraction = saturate(wallFootDistance / max(wallFootCastLength, 0.05));
+                    float wallFootCastTerm = 1.0 - saturate(_WallFootShadow.z) * wallFootShadowFacing * (1.0 - wallFootCastFraction) * (1.0 - wallFootCastFraction);
                     col *= wallFootContactTerm * wallFootCastTerm;
-                    wallFootMainShadowMapMute = _WallFootShadow.z > 0.0001 ? 1.0 - smoothstep(1.9, 2.95, wallFootDistance) : 0.0;
+                    // Round 17A: the real shadow map crossfades in over the same stretch the field cast fades out (0.5 x cast length to the 2.95 m cap), not a late 1.9-2.95 m step.
+                    wallFootMainShadowMapMute = _WallFootShadow.z > 0.0001 ? 1.0 - smoothstep(0.5 * wallFootCastLength, 2.95, wallFootDistance) : 0.0;
                 }
 
                 // Low-ledge foot: darker dirt strip plus diagonal ink hatching on the low side beside a wall foot (uv2.x; 0 = no data).
