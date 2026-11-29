@@ -64,7 +64,8 @@ public static class EdgeRecreationScenes
 
     // Edges3 heights (look round 4): deep water over a floor at 0 so the shelves read as crisp slabs, not depth-fade blobs.
     const float Edges3WaterLevelMetres = 1.6f;
-    const float Edges3SandHeightMetres = 1.75f;
+    // A 6 cm step over the water reads as a wet edge; 15 cm read as a kerb.
+    const float Edges3SandHeightMetres = 1.66f;
     const float Edges3ShelfHeightMetres = 1.35f;
     const float Edges3NeedlesHeightMetres = Edges3SandHeightMetres + 0.6f;
 
@@ -170,7 +171,7 @@ public static class EdgeRecreationScenes
         string name = "Edges" + referenceNumber;
         TerrainPalette palette = CreateOrUpdatePalette(referenceNumber, "Assets/Terrain/EdgeRecreations/" + name + "/Palette_" + name + ".asset");
 
-        // Edges3 sea floor is Grass, not Dirt: the stone-dirt edge-tile pair drew a pale shelf band inside every sand edge (round 5).
+        // Edges3 sea floor is Grass, not Dirt (the stone-dirt edge-tile pair drew a pale band inside every sand edge, round 5); its Fill_SeaFloor differs from the Fill_Shelf tops.
         TerrainSplatLayer lowerGroundLayer = TerrainSplatLayer.Grass;
         // Same list and order the field is built from, so topPlateauIndex indexes it directly.
         List<TerrainPlateau> plateaus = TerrainSurfaceTileAssembly.FindLoadedPlateaus();
@@ -227,8 +228,68 @@ public static class EdgeRecreationScenes
             report.Append(tile.name + ": dirt=" + texelsPerLayer[0] + " grass=" + texelsPerLayer[1] + " forest=" + texelsPerLayer[2]
                 + " stone=" + texelsPerLayer[3] + "\n");
         }
+        ApplyRecreationMaterialValues(referenceNumber);
         AssetDatabase.SaveAssets();
         return report.ToString();
+    }
+
+    const string Edges3WaterMaterialPath = "Assets/Terrain/EdgeRecreations/Edges3/M_Water_Edges3.mat";
+
+    // Value tables hand-tuned on the material assets; a rebuild reapplies them so they survive regeneration.
+    static readonly (string propertyName, Vector4 value)[] Edges3WaterColours =
+    {
+        ("_WetBandColor", new Vector4(0.55f, 0.57f, 0.57f, 1f)),
+        ("_FoamLineColor", new Vector4(0.90f, 0.94f, 0.93f, 0.9f)),
+        ("_FoamLineInkColor", new Vector4(0.10f, 0.17f, 0.20f, 0.85f)),
+        ("_RippleDabColor", new Vector4(0.82f, 0.90f, 0.92f, 0.55f)),
+        ("_ShallowColor", new Vector4(0.17f, 0.24f, 0.28f, 0.5f)),
+        ("_DeepColor", new Vector4(0.26f, 0.37f, 0.44f, 1.0f)),
+        ("_IslandColor", new Vector4(0.70f, 0.69f, 0.64f, 0.9f)),
+        ("_KelpColor", new Vector4(0.09f, 0.17f, 0.20f, 0.5f))
+    };
+
+    static readonly (string propertyName, float value)[] Edges3WaterFloats =
+    {
+        ("_WetBandWidthMetres", 1.2f), ("_WetBandWidthVariation", 1f), ("_FoamLineOffset", 0.8f), ("_FoamLineWidth", 0.06f),
+        ("_FoamLineBreakup", 0.35f), ("_FoamLineWobbleMetres", 0.3f), ("_FoamLineWaveMetres", 0.8f), ("_FoamLineWaveScaleMetres", 6f),
+        ("_FoamLineGapScaleMetres", 3f), ("_RippleDabFlow", 1f), ("_RippleDabFlowAngle", 15f), ("_RippleDabSizeMetres", 1.1f),
+        ("_RippleDabDensity", 0.45f), ("_DepthRamp", 0.6f)
+    };
+
+    static void ApplyRecreationMaterialValues(int referenceNumber)
+    {
+        (string propertyName, float value)[] groundFloats;
+        if (referenceNumber == 1)
+            groundFloats = new[] { ("_FootDriftWidth", 1.4f), ("_FootDriftSourceLayer", 3f) };
+        else if (referenceNumber == 2)
+            groundFloats = new[] { ("_FootHatchWidth", 1.2f), ("_FootHatchStripDarken", 0.6f) };
+        else
+            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 1f), ("_FootHatchWidth", 1.2f), ("_FootHatchStripDarken", 0.6f) };
+
+        foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
+        {
+            MeshRenderer tileRenderer = tile.GetComponent<MeshRenderer>();
+            if (tileRenderer == null || tileRenderer.sharedMaterial == null) continue;
+            Material groundMaterial = tileRenderer.sharedMaterial;
+            foreach ((string propertyName, float value) in groundFloats)
+                if (groundMaterial.HasProperty(propertyName)) groundMaterial.SetFloat(propertyName, value);
+            // Snow top's fill drifts onto the lower ground in dabs (Edges1 only).
+            if (referenceNumber == 1 && groundMaterial.HasProperty("_FootDrift")) groundMaterial.SetVector("_FootDrift", new Vector4(0f, 1f, 0f, 0f));
+            EditorUtility.SetDirty(groundMaterial);
+        }
+
+        if (referenceNumber != 3) return;
+        Material waterMaterial = AssetDatabase.LoadAssetAtPath<Material>(Edges3WaterMaterialPath);
+        if (waterMaterial == null)
+        {
+            Debug.LogWarning("[EdgeRecreations] Missing water material " + Edges3WaterMaterialPath);
+            return;
+        }
+        foreach ((string propertyName, Vector4 value) in Edges3WaterColours)
+            if (waterMaterial.HasProperty(propertyName)) waterMaterial.SetColor(propertyName, value);
+        foreach ((string propertyName, float value) in Edges3WaterFloats)
+            if (waterMaterial.HasProperty(propertyName)) waterMaterial.SetFloat(propertyName, value);
+        EditorUtility.SetDirty(waterMaterial);
     }
 
     static TerrainSplatLayer PlateauTopLayer(int referenceNumber, string plateauName)
@@ -259,6 +320,7 @@ public static class EdgeRecreationScenes
         Texture2D sand = LoadFill("Fill_Sand");
         Texture2D shelf = LoadFill("Fill_Shelf");
         Texture2D needles = LoadFill("Fill_Needles");
+        Texture2D seaFloor = LoadFill("Fill_SeaFloor");
 
         Texture2D snowTufts = LoadTufts("EdgeTufts_Snow");
         Texture2D snowPileTufts = LoadTufts("EdgeTufts_SnowPiles");
@@ -287,9 +349,10 @@ public static class EdgeRecreationScenes
         {
             // Shelves sit under water and sand has no tufts (MC-L5); the sand gets the wet rim instead.
             palette.dirt = RecreationLayer(palette.dirt, shelf, null, 0f, 0f);
-            palette.grass = RecreationLayer(palette.grass, shelf, null, 0f, 0f);
+            palette.grass = RecreationLayer(palette.grass, seaFloor, null, 0f, 0f);
             palette.forest = RecreationLayer(palette.forest, needles, mossTufts, 0f, 0f);
-            palette.stone = RecreationLayer(palette.stone, sand, null, 0.6f, 0f);
+            // The needles bank hatches the sand at its foot.
+            palette.stone = RecreationLayer(palette.stone, sand, null, 0.6f, 1f);
         }
         EditorUtility.SetDirty(palette);
         AssetDatabase.SaveAssets();
@@ -480,9 +543,28 @@ public static class EdgeRecreationScenes
     const string Edges2AssetFolder = "Assets/Terrain/EdgeRecreations/Edges2/";
     const string TestTreeMaterialPath = "Assets/Materials/Objects/TestTree.mat";
 
-    static Material LoadOrCreateTreeTintMaterial(string materialName, Color baseColor)
+    const string Edges1AssetFolder = "Assets/Terrain/EdgeRecreations/Edges1/";
+    // Snow-laden pale blue-white; multiplies the blue-grey pine card.
+    static readonly Color Edges1SnowTreeTint = new Color(1.55f, 1.65f, 1.85f, 1f);
+
+    static Texture2D LoadTreeCard(string cardName)
     {
-        string materialPath = Edges2AssetFolder + materialName + ".mat";
+        string cardPath = FillTextureFolder + cardName + ".png";
+        TextureImporter importer = AssetImporter.GetAtPath(cardPath) as TextureImporter;
+        if (importer != null && (importer.wrapMode != TextureWrapMode.Clamp || !importer.alphaIsTransparency))
+        {
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.alphaIsTransparency = true;
+            importer.SaveAndReimport();
+        }
+        Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(cardPath);
+        if (texture == null) Debug.LogWarning("[EdgeRecreations] Missing tree card " + cardPath);
+        return texture;
+    }
+
+    static Material LoadOrCreateTreeTintMaterial(string folder, string materialName, Color baseColor, Texture2D mainTexture)
+    {
+        string materialPath = folder + materialName + ".mat";
         Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
         if (material == null)
         {
@@ -496,6 +578,7 @@ public static class EdgeRecreationScenes
             AssetDatabase.CreateAsset(material, materialPath);
         }
         material.SetColor("_BaseColor", baseColor);
+        if (mainTexture != null) material.SetTexture("_MainTex", mainTexture);
         EditorUtility.SetDirty(material);
         return material;
     }
@@ -538,12 +621,21 @@ public static class EdgeRecreationScenes
         Material testTreeMaterial = null;
         Material khakiMaterial = null;
         Material blueGreyMaterial = null;
-        if (referenceNumber == 2)
+        Material snowMaterial = null;
+        if (referenceNumber == 1 || referenceNumber == 2)
         {
             testTreeMaterial = AssetDatabase.LoadAssetAtPath<Material>(TestTreeMaterialPath);
-            // _BaseColor multiplies the green card art, so pale khaki and blue-grey need values above 1 (round 5 measured).
-            khakiMaterial = LoadOrCreateTreeTintMaterial("M_Tree_Khaki", new Color(1.9f, 1.75f, 1.25f, 1f));
-            blueGreyMaterial = LoadOrCreateTreeTintMaterial("M_Tree_BlueGrey", new Color(1.4f, 1.55f, 1.75f, 1f));
+            Texture2D pineBlueGrey = LoadTreeCard("Pine_BlueGrey");
+            if (referenceNumber == 2)
+            {
+                // The painted pine cards carry their own colour, so the tint is white.
+                khakiMaterial = LoadOrCreateTreeTintMaterial(Edges2AssetFolder, "M_Tree_Khaki", Color.white, LoadTreeCard("Pine_Khaki"));
+                blueGreyMaterial = LoadOrCreateTreeTintMaterial(Edges2AssetFolder, "M_Tree_BlueGrey", Color.white, pineBlueGrey);
+            }
+            else
+            {
+                snowMaterial = LoadOrCreateTreeTintMaterial(Edges1AssetFolder, "M_Tree_Snow", Edges1SnowTreeTint, pineBlueGrey);
+            }
             AssetDatabase.SaveAssets();
         }
 
@@ -558,9 +650,9 @@ public static class EdgeRecreationScenes
             tree.transform.rotation = Quaternion.identity;
             float jitter = 0.85f + 0.3f * Mathf.Abs(Mathf.Sin(treeIndex * 12.9898f + referenceNumber * 78.233f));
             tree.transform.localScale = Vector3.one * (TreeScaleForPixelRow(referenceNumber, treeBase.y) * jitter);
-            if (referenceNumber == 2 && testTreeMaterial != null)
+            if ((referenceNumber == 1 || referenceNumber == 2) && testTreeMaterial != null)
             {
-                Material tintMaterial = IsBlueGreyTreePixel(treeBase) ? blueGreyMaterial : khakiMaterial;
+                Material tintMaterial = referenceNumber == 1 ? snowMaterial : IsBlueGreyTreePixel(treeBase) ? blueGreyMaterial : khakiMaterial;
                 if (tintMaterial != null) TintTreeRenderers(tree, testTreeMaterial, tintMaterial);
             }
         }

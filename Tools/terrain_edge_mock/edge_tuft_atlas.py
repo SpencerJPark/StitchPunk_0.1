@@ -6,6 +6,7 @@ Usage: python edge_tuft_atlas.py
 """
 import math
 import os
+import sys
 import numpy as np
 import cv2
 
@@ -350,14 +351,171 @@ def build_pile_smudges_and_blades(rng, column, rising):
     return smudges, blades
 
 
+DAB_COOL = (170, 184, 210)
+DAB_SWIRL = (140, 156, 190)
+DAB_OUTLINE = (120, 138, 170)
+PILE_TOP = (230, 234, 244)
+DRAPE_TOP = (238, 241, 248)
+PILE_EMPTY_FRACTIONS = [0.62, 0.45, 0.33, 0.5]
+
+
+def paint_soft_dab(colour, alpha, centre_x, centre_y, radius, top_colour):
+    # Softness lives in the colour (cooler toward the lower edge and the outer 20 %), never in the alpha.
+    left = max(0, int(centre_x - radius - 3))
+    right = min(BIG, int(centre_x + radius + 4))
+    top = max(0, int(centre_y - radius - 3))
+    bottom = min(BIG, int(centre_y + radius + 4))
+    if right <= left or bottom <= top:
+        return
+    offset_x = np.arange(left, right, dtype=np.float32)[None, :] - centre_x
+    offset_y = np.arange(top, bottom, dtype=np.float32)[:, None] - centre_y
+    distance = np.sqrt(offset_x * offset_x + offset_y * offset_y)
+    coverage = np.clip((radius - distance) / (1.2 * SUPER) + 0.5, 0.0, 1.0)
+    lower_edge = np.clip(0.5 + 0.5 * offset_y / radius, 0.0, 1.0) ** 1.4
+    outer_rim = np.clip((distance / radius - 0.8) / 0.2, 0.0, 1.0)
+    coolness = np.clip(lower_edge * 0.85 + outer_rim * 0.6, 0.0, 1.0)
+    top_array = np.array(top_colour, dtype=np.float32)
+    cool_array = np.array(DAB_COOL, dtype=np.float32)
+    painted = top_array + (cool_array - top_array) * coolness[..., None]
+    region = colour[top:bottom, left:right]
+    weight = coverage[..., None]
+    region[:] = region * (1.0 - weight) + painted * weight
+    alpha[top:bottom, left:right] = np.maximum(alpha[top:bottom, left:right], coverage)
+
+
+def draw_swirl_on_dab(swirl_layer, centre_x, centre_y, radius, rng):
+    turns = rng.uniform(1.0, 1.6) * 2.0 * math.pi
+    start_angle = rng.uniform(0.0, 2.0 * math.pi)
+    steps = np.linspace(0.0, turns, 40)
+    spiral_radius = radius * (0.1 + 0.42 * steps / turns)
+    points = np.stack([centre_x + spiral_radius * np.cos(start_angle + steps),
+                       centre_y + spiral_radius * np.sin(start_angle + steps) * 0.85], axis=1)
+    cv2.polylines(swirl_layer, [(points).astype(np.int32)], False, 1.0, thickness=int(1.4 * SUPER), lineType=cv2.LINE_AA)
+
+
+def render_dab_card(dabs, rising, top_colour, rng):
+    # dabs: (centre_x, distance_from_anchor, radius) in cell pixels; the anchor is the cell top, or the cell bottom when rising.
+    colour = np.empty((BIG, BIG, 3), dtype=np.float32)
+    colour[:] = np.array(DAB_COOL, dtype=np.float32)
+    alpha = np.zeros((BIG, BIG), dtype=np.float32)
+    swirl_layer = np.zeros((BIG, BIG), dtype=np.float32)
+    for centre_x, anchor_distance, radius in dabs:
+        centre_y = flip_for_rising(anchor_distance, rising)
+        pixel_x, pixel_y, pixel_radius = centre_x * SUPER, centre_y * SUPER, radius * SUPER
+        paint_soft_dab(colour, alpha, pixel_x, pixel_y, pixel_radius, top_colour)
+        if radius > 18.0 and rng.random() < 0.2:
+            draw_swirl_on_dab(swirl_layer, pixel_x, pixel_y, pixel_radius, rng)
+    swirl_layer = cv2.GaussianBlur(swirl_layer, (0, 0), 0.8 * SUPER) * (alpha > 0.9)
+    swirl_array = np.array(DAB_SWIRL, dtype=np.float32)
+    colour = colour + (swirl_array - colour) * np.clip(swirl_layer * 0.45, 0.0, 1.0)[..., None]
+    solid = (alpha > 0.5).astype(np.uint8)
+    eroded = cv2.erode(solid, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(3.0 * SUPER) | 1, int(3.0 * SUPER) | 1)))
+    ring = cv2.GaussianBlur((solid - eroded).astype(np.float32), (0, 0), 0.6 * SUPER)
+    outline_array = np.array(DAB_OUTLINE, dtype=np.float32)
+    colour = colour + (outline_array - colour) * np.clip(ring * 0.9, 0.0, 0.6)[..., None]
+    return finish_card(np.clip(colour, 0, 255).astype(np.uint8), (np.clip(alpha, 0.0, 1.0) * 255.0).astype(np.uint8))
+
+
+SNOW_HANG_FRACTIONS = [0.85, 0.7, 0.55, 0.45]
+SNOW_COVERAGE_TARGETS = [0.52, 0.46, 0.40, 0.36]
+PILE_COVERAGE_TARGETS = [0.42, 0.36, 0.40, 0.32]
+PILE_MOUND_COUNTS = [1, 1, 1, 2]
+
+
+def build_snow_clump_dabs(rng, column, hang_scale=1.0):
+    dabs = []
+    band_x = 0.0
+    while band_x < CELL + 10.0:
+        radius = float(rng.uniform(18.0, 27.0))
+        dabs.append((band_x, radius - float(rng.uniform(-3.0, 9.0)), radius))
+        band_x += radius * float(rng.uniform(0.8, 1.15))
+    gap_count = int(rng.integers(0, 3))
+    gaps = [float(rng.uniform(0.05, 0.2)) * CELL for _ in range(gap_count)]
+    segment_weights = rng.uniform(0.6, 1.4, gap_count + 1)
+    segment_widths = (CELL - sum(gaps)) * segment_weights / segment_weights.sum()
+    hang_fraction = float(np.clip(SNOW_HANG_FRACTIONS[column] * hang_scale, 0.45, 0.85))
+    cursor = 0.0
+    for index in range(gap_count + 1):
+        segment_left = cursor
+        segment_right = cursor + float(segment_widths[index])
+        segment_hang = hang_fraction * CELL * float(rng.uniform(0.75, 1.0))
+        wave_frequency = float(rng.uniform(0.02, 0.05))
+        wave_phase = float(rng.uniform(0.0, 6.28))
+        scallop_x = segment_left + 8.0
+        while scallop_x < segment_right - 6.0:
+            radius = float(rng.uniform(14.0, 26.0))
+            unit = (scallop_x - segment_left) / max(1.0, segment_right - segment_left)
+            taper = 1.0 - 0.45 * (abs(unit - 0.5) * 2.0) ** 3
+            bottom = segment_hang * taper * (0.78 + 0.22 * math.sin(scallop_x * wave_frequency + wave_phase)) * float(rng.uniform(0.88, 1.0))
+            bottom = max(bottom, 48.0)
+            stack_distance = 30.0
+            while stack_distance < bottom - radius:
+                dabs.append((scallop_x, stack_distance, radius))
+                stack_distance += radius * 0.9
+            dabs.append((scallop_x, bottom - radius, radius))
+            scallop_x += radius * float(rng.uniform(0.9, 1.3))
+        cursor = segment_right + (gaps[index] if index < gap_count else 0.0)
+    return dabs
+
+
+def build_pile_cluster_dabs(rng, column, rising, height_scale=1.0):
+    mound_count = PILE_MOUND_COUNTS[column]
+    usable = CELL - 2 * MARGIN
+    empty_fraction = float(rng.uniform(0.1, 0.3))
+    if mound_count == 1:
+        widths = [usable * (1.0 - empty_fraction)]
+        gap_weights = rng.uniform(0.3, 1.0, 2)
+    else:
+        share = float(rng.uniform(0.55, 0.7))
+        widths = [usable * (1.0 - empty_fraction) * share, usable * (1.0 - empty_fraction) * (1.0 - share)]
+        gap_weights = rng.uniform(0.2, 1.0, 3)
+    free = usable - sum(widths)
+    gap_unit = free / gap_weights.sum()
+    cursor = MARGIN + gap_weights[0] * gap_unit
+    dabs = []
+    for index, width in enumerate(widths):
+        mound_height = min(width / float(rng.uniform(2.0, 2.4)) * height_scale, width / 1.75)
+        if index > 0 and mound_count == 2:
+            mound_height *= float(rng.uniform(0.6, 0.85))
+        centre = cursor + width * 0.5
+        step_x = cursor + 8.0
+        while step_x < cursor + width - 6.0:
+            unit = (step_x - centre) / (width * 0.5)
+            profile = mound_height * max(0.0, 1.0 - abs(unit) ** 4.0) ** 0.8 * float(rng.uniform(0.85, 1.0))
+            profile = max(profile, 10.0)
+            radius = float(np.clip(0.5 * profile + 6.0, 12.0, 40.0)) * float(rng.uniform(0.85, 1.1))
+            dabs.append((step_x, max(profile - radius, radius * 0.3), radius))
+            dabs.append((step_x + float(rng.uniform(-6.0, 6.0)), radius * float(rng.uniform(0.3, 0.9)), radius))
+            stack_distance = radius * 1.2
+            while stack_distance < profile - radius:
+                dabs.append((step_x, stack_distance, radius))
+                stack_distance += radius * 0.9
+            step_x += radius * float(rng.uniform(0.7, 1.0))
+        cursor += width + gap_weights[index + 1] * gap_unit
+    dabs.sort(key=lambda dab: -dab[2])
+    return dabs
+
+
+def render_calibrated_dab_card(build_dabs, targets_column, rising, top_colour, rng, seed_rng, target):
+    # Same geometry seed every attempt; only the size scale changes until alpha coverage lands near the target.
+    geometry_seed = int(seed_rng.integers(0, 2 ** 31))
+    scale = 1.0
+    card = None
+    for _ in range(7):
+        card = render_dab_card(build_dabs(np.random.default_rng(geometry_seed), scale), rising, top_colour, np.random.default_rng(geometry_seed + 1))
+        coverage = float((card[..., 3] > 127).mean())
+        if abs(coverage - target) < 0.025:
+            break
+        scale *= float(np.clip(target / max(coverage, 0.02), 0.6, 1.6)) ** 0.8
+    return card
+
+
 def render_snow_drape(palette, rng, rising, column):
-    smudges = build_snow_smudges(rng, column)
-    return render_smudge_card(palette, smudges, rising, rng)
+    return render_calibrated_dab_card(lambda geometry_rng, scale: build_snow_clump_dabs(geometry_rng, column, scale), column, rising, DRAPE_TOP, rng, rng, SNOW_COVERAGE_TARGETS[column])
 
 
 def render_snow_pile(palette, rng, rising, column):
-    smudges, blades = build_pile_smudges_and_blades(rng, column, rising)
-    return render_smudge_card(palette, smudges, rising, rng, with_blades=True)
+    return render_calibrated_dab_card(lambda geometry_rng, scale: build_pile_cluster_dabs(geometry_rng, column, rising, scale), column, rising, PILE_TOP, rng, rng, PILE_COVERAGE_TARGETS[column])
 
 
 def draw_inked_element(colour, alpha, polygon, palette, rising, band):
@@ -428,13 +586,33 @@ def build_atlas(name):
     return atlas
 
 
+PREVIEW_DIRECTORY = "C:/Users/spenc/AppData/Local/Temp/claude/fbb2198090845187/16461881-ba7c-46cb-9b9e-9db356badffe/scratchpad"
+
+
+def report_and_preview(name, rgba):
+    for row in range(2):
+        for column in range(4):
+            cell = rgba[row * CELL:(row + 1) * CELL, column * CELL:(column + 1) * CELL]
+            opaque = cell[..., 3] > 127
+            mean_colour = cell[..., :3][opaque].mean(axis=0).round(1).tolist() if opaque.any() else None
+            print(name, "row", row, "col", column, "coverage", round(float(opaque.mean()), 3), "mean opaque rgb", mean_colour)
+    alpha = rgba[..., 3:4].astype(np.float32) / 255.0
+    background = np.array((40, 50, 75), dtype=np.float32)
+    composite = rgba[..., :3].astype(np.float32) * alpha + background * (1.0 - alpha)
+    preview = cv2.resize(composite.astype(np.uint8), None, fx=1.5, fy=1.5, interpolation=cv2.INTER_NEAREST)
+    cv2.imwrite(PREVIEW_DIRECTORY + "/tufts_preview_" + name + ".png", cv2.cvtColor(preview, cv2.COLOR_RGB2BGR))
+
+
 def main():
     os.makedirs(OUTPUT_DIRECTORY, exist_ok=True)
-    for name in PALETTES:
+    names = sys.argv[1:] or list(PALETTES)
+    for name in names:
         path = os.path.normpath(os.path.join(OUTPUT_DIRECTORY, "EdgeTufts_" + name + ".png"))
         rgba = build_atlas(name)
         cv2.imwrite(path, cv2.cvtColor(rgba, cv2.COLOR_RGBA2BGRA))
         print(path)
+        if name in ("Snow", "SnowPiles"):
+            report_and_preview(name, rgba)
 
 
 if __name__ == "__main__":

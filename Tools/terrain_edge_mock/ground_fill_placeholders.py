@@ -16,20 +16,24 @@ PREVIEW_FOLDER = "C:/Users/spenc/AppData/Local/Temp/claude/fbb2198090845187/1646
 
 FILL_GAIN = {
     "Fill_Snow": 1.1,
-    "Fill_BlueGround": 1.32,
+    "Fill_BlueGround": 1.52,
     "Fill_ForestFloor": (0.95, 1.1, 1.25),
     "Fill_DarkBank": (1.05, 1.2, 1.5),
     "Fill_Sand": 1.0,
-    "Fill_Shelf": 1.0,
+    "Fill_Shelf": 1.4,
+    "Fill_SeaFloor": 1.0,
     "Fill_Needles": (1.9, 1.3, 1.25),
 }
 
 
 SNOW_COVERAGE = 0.55
 FROST_COVERAGE = 0.12
-SHELF_BASE_COLOUR = (178, 178, 174)
-SAND_DARK_PEBBLES = 9000
-SAND_PALE_PEBBLES = 7000
+SHELF_BASE_COLOUR = (150, 140, 128)
+SHELF_STRIATION_COLOUR = (70, 64, 58)
+SEA_FLOOR_COLOUR = (52, 64, 72)
+SAND_BASE_COLOUR = (190, 186, 175)
+SAND_DARK_PEBBLES = 700
+SAND_PALE_PEBBLES = 1500
 
 
 def luminance(rgb):
@@ -275,25 +279,37 @@ def build_dark_bank(rng):
 
 
 def build_sand(rng):
-    rgb = base_with_variation(rng, (190, 186, 174), 0.045, (240, 110))
-    grain_layer = np.zeros((SIZE, SIZE))
-    grain_count = 60000
-    grain_rows = rng.integers(0, SIZE, grain_count)
-    grain_columns = rng.integers(0, SIZE, grain_count)
-    grain_layer[grain_rows, grain_columns] = 1.0
-    rgb = composite(rgb, grain_layer * 0.5, (130, 126, 116))
+    rgb = base_with_variation(rng, SAND_BASE_COLOUR, 0.1, (240, 110, 40))
+    for flecks_darker in (True, False):
+        grain_layer = np.zeros((SIZE, SIZE))
+        grain_rows = rng.integers(0, SIZE, 90000)
+        grain_columns = rng.integers(0, SIZE, 90000)
+        grain_layer[grain_rows, grain_columns] = rng.uniform(0.4, 1.0, 90000)
+        grain_layer = np.maximum(grain_layer, np.roll(grain_layer, 1, axis=int(rng.integers(0, 2))) * 0.8 * (rng.random() < 0.5))
+        tone = 0.88 if flecks_darker else 1.12
+        rgb = rgb * (1.0 + (tone - 1.0) * grain_layer[..., None])
 
     drift_acceptance = clump_acceptance(rng, 120, 0.05, 0.1, 0.7)
-    dark_pebbles = scatter_pebbles(rng, drift_acceptance, SAND_DARK_PEBBLES, 1.0, 3.6)
+    dark_pebbles = scatter_pebbles(rng, drift_acceptance, SAND_DARK_PEBBLES, 1.0, 2.2)
     pale_acceptance = clump_acceptance(rng, 120, 0.05, 0.1, 0.7)
-    pale_pebbles = scatter_pebbles(rng, pale_acceptance, SAND_PALE_PEBBLES, 1.0, 3.2)
-    rgb = composite(rgb, dark_pebbles * 0.95, (88, 88, 90))
-    rgb = composite(rgb, pale_pebbles * 0.95, (228, 226, 218))
+    pale_pebbles = scatter_pebbles(rng, pale_acceptance, SAND_PALE_PEBBLES, 1.0, 2.6)
+    rgb = composite(rgb, dark_pebbles * 0.9, (120, 116, 110))
+    rgb = composite(rgb, pale_pebbles * 0.9, (230, 228, 220))
     return rgb
 
 
+def build_sea_floor(rng):
+    field = (unit_field(rng, 200) + unit_field(rng, 110) + unit_field(rng, 60)) / np.sqrt(3.0)
+    return np.array(SEA_FLOOR_COLOUR, dtype=np.float64)[None, None, :] * (1.0 + 0.05 * field[..., None])
+
+
 def build_shelf(rng):
-    rgb = base_with_variation(rng, SHELF_BASE_COLOUR, 0.075, (180, 70))
+    rgb = base_with_variation(rng, SHELF_BASE_COLOUR, 0.06, (180, 70))
+    slab_alpha = np.zeros((SIZE, SIZE))
+    for slab_index in range(int(rng.integers(4, 6))):
+        alpha, nearest = make_ellipse_patch(rng, 90.0, 170.0, 2, 4, 0.12)
+        stamp_max(slab_alpha, int(rng.integers(0, SIZE)), int(rng.integers(0, SIZE)), alpha * 0.95)
+    rgb = composite(rgb, slab_alpha, (214, 204, 188))
     fine_field = unit_field(rng, 9)
     rgb = rgb * (1.0 + 0.03 * fine_field[..., None])
     striation_ink = np.zeros((SIZE, SIZE))
@@ -302,25 +318,20 @@ def build_shelf(rng):
     along_y, along_x = np.sin(main_angle), np.cos(main_angle)
     across_position = float(rng.uniform(0.0, 40.0))
     while across_position < SIZE * 1.1:
-        across_position += float(rng.uniform(26.0, 100.0))
-        line_curvature = float(rng.normal(0.0, 0.0004))
-        line_angle = main_angle + float(rng.normal(0.0, 0.03))
+        across_position += float(rng.uniform(10.0, 42.0))
+        line_curvature = float(rng.normal(0.0, 0.0005))
+        line_angle = main_angle + float(rng.normal(0.0, 0.04))
         along_position = float(rng.uniform(-300.0, SIZE))
-        for segment_index in range(int(rng.integers(1, 4))):
-            segment_length = int(rng.integers(200, 700))
+        for segment_index in range(int(rng.integers(2, 5))):
+            segment_length = int(rng.integers(150, 601))
             start_y = across_position * across_y + along_position * along_y
             start_x = across_position * across_x + along_position * along_x
             points_y, points_x, angles = curved_path(rng, start_y, start_x, segment_length, line_angle, line_curvature, 0.004)
-            draw_path(striation_ink, points_y, points_x, int(rng.integers(2, 5)), float(rng.uniform(0.55, 1.0)))
-            along_position += segment_length + float(rng.uniform(30.0, 260.0))
-    cracks = np.zeros((SIZE, SIZE))
-    for crack_index in range(int(rng.integers(3, 6))):
-        points_y, points_x, angles = wandering_path(rng, rng.integers(0, SIZE), rng.integers(0, SIZE), int(rng.integers(150, 401)), np.radians(rng.uniform(55.0, 100.0)), int(rng.integers(1, 3)), 0.02)
-        draw_path(cracks, points_y, points_x, 1, 1.0)
+            draw_path(striation_ink, points_y, points_x, int(rng.integers(3, 5)), float(rng.uniform(0.85, 1.0)))
+            along_position += segment_length + float(rng.uniform(20.0, 200.0))
     halo = np.clip(blur_wrapped(striation_ink, 3.0) * 2.0, 0.0, 1.0)
     rgb = rgb * (1.0 - 0.12 * halo[..., None])
-    rgb = composite(rgb, striation_ink, (34, 38, 46))
-    return composite(rgb, cracks * 0.85, (70, 72, 76))
+    return composite(rgb, striation_ink, SHELF_STRIATION_COLOUR)
 
 
 def build_needles(rng):
@@ -346,6 +357,7 @@ FILLS = [
     ("Fill_DarkBank", build_dark_bank, 14),
     ("Fill_Sand", build_sand, 15),
     ("Fill_Shelf", build_shelf, 16),
+    ("Fill_SeaFloor", build_sea_floor, 18),
     ("Fill_Needles", build_needles, 17),
 ]
 
@@ -361,7 +373,7 @@ def main():
         lum = luminance(pixels.astype(np.float64) / 255.0)
         low, high = np.percentile(lum, [10, 90])
         mean_srgb = pixels.reshape(-1, 3).mean(axis=0)
-        print("%s  mean sRGB (%.0f,%.0f,%.0f)  mean lum %.3f  spread p90-p10 %.3f" % (name, mean_srgb[0], mean_srgb[1], mean_srgb[2], lum.mean(), high - low))
+        print("%s  mean sRGB (%.0f,%.0f,%.0f)  lum std %.3f  mean lum %.3f  spread p90-p10 %.3f" % (name, mean_srgb[0], mean_srgb[1], mean_srgb[2], lum.std(), lum.mean(), high - low))
 
 
 if __name__ == "__main__":

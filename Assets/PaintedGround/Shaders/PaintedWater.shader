@@ -47,11 +47,16 @@ Shader "Painted/Water"
         _FoamLineWidth    ("Foam line width (m)", Range(0.01, 1)) = 0.07
         _FoamLineBreakup  ("Foam line breakup", Range(0, 1)) = 0.35
         _FoamLineInkColor ("Foam line ink colour (A = strength, 0 = off)", Color) = (0.12, 0.2, 0.24, 0)
+        _FoamLineWaveMetres ("Foam line meander amplitude (m)", Range(0, 3)) = 0
+        _FoamLineWaveScaleMetres ("Foam line meander scale (m)", Float) = 6
+        _FoamLineGapScaleMetres ("Foam line gap noise scale (m, 0 = fine mix)", Float) = 0
 
         [Header(Ripple dabs)]
         _RippleDabColor      ("Ripple dab colour (A = strength, 0 = off)", Color) = (0.8, 0.88, 0.9, 0)
         _RippleDabSizeMetres ("Ripple dab cell size (m)", Range(0.1, 3)) = 0.6
         _RippleDabDensity    ("Ripple dab density", Range(0, 1)) = 0.35
+        _RippleDabFlow       ("Ripple dab flowing blob shape (above 0.5 = on)", Range(0, 1)) = 0
+        _RippleDabFlowAngle  ("Ripple dab flow angle (degrees)", Float) = 15
 
         [Header(Kelp)]
         _KelpColor       ("Kelp colour (A = strength, 0 = off)", Color) = (0.08, 0.16, 0.2, 0)
@@ -65,6 +70,7 @@ Shader "Painted/Water"
         [Header(Wet band)]
         _WetBandColor ("Wet band colour (A = strength, 0 = off)", Color) = (0.32, 0.34, 0.35, 0)
         _WetBandWidthMetres ("Wet band width (m)", Range(0, 3)) = 1.2
+        _WetBandWidthVariation ("Wet band width variation (0 = even ring, gradient edge when above 0)", Range(0, 1)) = 0
 
         [Header(Glints)]
         _GlintAmount ("Glint amount", Range(0, 1)) = 0.3
@@ -136,6 +142,12 @@ Shader "Painted/Water"
                 half4 _IslandColor;
                 float _IslandScaleMetres;
                 float _IslandReachMetres;
+                half  _WetBandWidthVariation;
+                half  _RippleDabFlow;
+                float _RippleDabFlowAngle;
+                float _FoamLineWaveMetres;
+                float _FoamLineWaveScaleMetres;
+                float _FoamLineGapScaleMetres;
             CBUFFER_END
 
             #ifdef UNITY_DOTS_INSTANCING_ENABLED
@@ -209,6 +221,33 @@ Shader "Painted/Water"
                 return lerp(bottom, top, smoothLocal.y);
             }
 
+            // Irregular flowing teardrop blob: fully jittered centre, flow-aligned axis, lumpy domain-warped outline.
+            float FlowingDabShape(float2 scaled, float2 cell)
+            {
+                float2 center = cell + float2(HashCell(cell + 11.7), HashCell(cell + 29.3));
+                float angleRadians = radians(_RippleDabFlowAngle) + (HashCell(cell + 41.1) - 0.5) * 2.0 * radians(25.0);
+                float2 axisAlong = float2(cos(angleRadians), sin(angleRadians));
+                float2 axisAcross = float2(-axisAlong.y, axisAlong.x);
+
+                float sizeRoll = HashCell(cell + 53.9);
+                float sizeFactor = sizeRoll < 0.8
+                    ? lerp(0.3, 0.6, sizeRoll / 0.8)
+                    : lerp(0.8, 1.5, (sizeRoll - 0.8) / 0.2);
+                float halfHeight = 0.18 * sizeFactor;
+                float halfWidth = min(halfHeight * lerp(1.6, 3.2, HashCell(cell + 71.5)), 2.0);
+
+                float2 offset = scaled - center;
+                float2 local = float2(dot(offset, axisAlong) / halfWidth, dot(offset, axisAcross) / halfHeight);
+                float alongFraction = saturate(local.x * 0.5 + 0.5);
+                local.y /= lerp(1.0, 0.45, alongFraction);
+
+                float2 noiseSeed = cell * 7.31;
+                float2 warp = float2(ValueNoise(local * 1.5 + noiseSeed), ValueNoise(local * 1.5 + noiseSeed + 5.2)) - 0.5;
+                float lumpy = ValueNoise((local + warp * 1.2) * 1.8 + noiseSeed * 1.3) * 2.0 - 1.0;
+                float edgeDistance = length(local) / max(1.0 + 0.3 * lumpy, 0.3);
+                return 1.0 - smoothstep(0.85, 1.0, edgeDistance);
+            }
+
             // One candidate dab per cell: skewed sizes, squashed into dashes, torn outlines, rows snapped inside clusters.
             half RippleDabMask(float2 worldXZ)
             {
@@ -226,6 +265,12 @@ Shader "Painted/Water"
                         float2 cell = baseCell + float2(offsetX, offsetY);
                         float presence = HashCell(cell + 3.1);
                         if (presence >= presenceLimit) continue;
+
+                        if (_RippleDabFlow > 0.5h)
+                        {
+                            mask = max(mask, FlowingDabShape(scaled, cell));
+                            continue;
+                        }
 
                         // Cells in the same 4-wide run share a row band, so neighbours line up into a broken streak.
                         float sharedRow = HashCell(float2(cell.y, floor(cell.x / 4.0)) + 17.9);
@@ -295,8 +340,19 @@ Shader "Painted/Water"
                 bool shoreChannelValid = IN.shoreUv.y > 0.5;
                 float shoreDistanceWobbled = IN.shoreUv.x + wobble * _FoamLineWobbleMetres;
                 half wetBand = 0.0h;
+                float wetBandLocalWidth = _WetBandWidthMetres;
                 if (shoreChannelValid && _WetBandColor.a > 0.0h && _WetBandWidthMetres > 0.001)
-                    wetBand = 1.0h - smoothstep(_WetBandWidthMetres * 0.75, _WetBandWidthMetres, shoreDistanceWobbled);
+                {
+                    if (_WetBandWidthVariation > 0.0h)
+                    {
+                        float widthNoise = ValueNoise(wxz / 4.0) * 0.55 + ValueNoise(wxz / 1.2 + 4.3) * 0.3 + ValueNoise(wxz / 0.4 + 8.9) * 0.15;
+                        widthNoise = lerp(0.25, 1.4, widthNoise);
+                        wetBandLocalWidth = _WetBandWidthMetres * lerp(1.0, widthNoise, _WetBandWidthVariation);
+                        wetBand = (half)pow(1.0 - saturate(shoreDistanceWobbled / max(wetBandLocalWidth, 0.001)), 1.6);
+                    }
+                    else
+                        wetBand = 1.0h - smoothstep(_WetBandWidthMetres * 0.75, _WetBandWidthMetres, shoreDistanceWobbled);
+                }
                 ripple *= (1.0h - wetBand);
 
                 // ---- depth of what is under this pixel ------------------------------------
@@ -369,26 +425,35 @@ Shader "Painted/Water"
                     col.rgb = lerp(col.rgb, wetColor, bandStrength);
                     col.a   = lerp(col.a, 1.0h, bandStrength);
 
-                    float inkDistance = abs(shoreDistanceWobbled - _WetBandWidthMetres * 0.875);
+                    float inkDistance = abs(shoreDistanceWobbled - wetBandLocalWidth * 0.875);
                     half inkKeep = smoothstep(_FoamLineBreakup - 0.1h, _FoamLineBreakup + 0.1h, n2);
-                    half ink = (1.0h - smoothstep(0.015, 0.03, inkDistance)) * inkKeep * _WetBandColor.a;
+                    half inkStrength = _WetBandWidthVariation > 0.0h ? 0.4h : 1.0h;
+                    half ink = (1.0h - smoothstep(0.015, 0.03, inkDistance)) * inkKeep * _WetBandColor.a * inkStrength;
                     col.rgb = lerp(col.rgb, wetColor * 0.6h, ink);
                     col.a   = lerp(col.a, 1.0h, ink);
                 }
 
                 // broken pale line a little offshore; ripple noise removes part of it so it reads as dashes
                 float lineSource = shoreChannelValid ? shoreDistanceWobbled : d;
-                float lineDistance = abs(lineSource - _FoamLineOffset);
+                float lineOffsetMetres = _FoamLineOffset;
+                if (_FoamLineWaveMetres > 0.0)
+                    lineOffsetMetres += (ValueNoise(wxz / max(_FoamLineWaveScaleMetres, 0.1)) - 0.5) * 2.0 * _FoamLineWaveMetres;
+                float lineDistance = abs(lineSource - lineOffsetMetres);
                 half foamLine = 1.0h - smoothstep(_FoamLineWidth * 0.5, _FoamLineWidth, lineDistance);
                 // with the ink line on, a finer noise cuts dashes of roughly 0.3 to 2 m; both lines share the same cut
                 half lineNoise = n2;
                 if (_FoamLineInkColor.a > 0.0h)
-                    lineNoise = (half)(ValueNoise(wxz / 1.1) * 0.6 + ValueNoise(wxz / 0.45 + 3.7) * 0.4);
+                {
+                    if (_FoamLineGapScaleMetres > 0.0)
+                        lineNoise = (half)ValueNoise(wxz / _FoamLineGapScaleMetres);
+                    else
+                        lineNoise = (half)(ValueNoise(wxz / 1.1) * 0.6 + ValueNoise(wxz / 0.45 + 3.7) * 0.4);
+                }
                 half lineKeep = smoothstep(_FoamLineBreakup - 0.1h, _FoamLineBreakup + 0.1h, lineNoise);
                 half lineGate = lineKeep * (shoreChannelValid ? 1.0h : (1.0h - shore));
                 if (_FoamLineInkColor.a > 0.0h)
                 {
-                    float inkDistanceFromLine = abs(lineSource - (_FoamLineOffset + _FoamLineWidth * 1.1));
+                    float inkDistanceFromLine = abs(lineSource - (lineOffsetMetres + _FoamLineWidth * 1.1));
                     half inkLine = (1.0h - smoothstep(_FoamLineWidth * 0.5, _FoamLineWidth, inkDistanceFromLine)) * lineGate * _FoamLineInkColor.a;
                     col.rgb = lerp(col.rgb, _FoamLineInkColor.rgb, inkLine);
                     col.a   = lerp(col.a, 1.0h, inkLine);

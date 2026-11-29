@@ -80,6 +80,9 @@ Shader "Painted/Ground"
         _FootHatchStripDarken ("Foot strip darken", Range(0, 1)) = 0.35
         _FootHatchSpacing ("Foot hatch spacing (m)", Float) = 0.12
         _FootHatchStripColor ("Foot strip warm tint", Color) = (0.42, 0.33, 0.24, 1)
+        _FootDrift ("Foot drift per lower layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
+        _FootDriftWidth ("Foot drift width (m)", Float) = 1.2
+        _FootDriftSourceLayer ("Foot drift source layer 0-3 (Dirt, Grass, Forest, Stone)", Float) = 3
         _RimDarkenRaggedness ("Rim darken raggedness", Range(0, 1)) = 0
         _RimColor ("Highlight rim (A = strength)", Color) = (0.95, 0.92, 0.80, 0.55)
         _InkColor ("Ink line (A = strength)", Color) = (0.12, 0.10, 0.12, 0.75)
@@ -136,6 +139,9 @@ Shader "Painted/Ground"
             float  _FootHatchSpacing;
             half   _FootHatchStripDarken;
             half4  _FootHatchStripColor;
+            float4 _FootDrift;
+            float  _FootDriftWidth;
+            float  _FootDriftSourceLayer;
             half   _RimDarkenRaggedness;
             float  _FringeSize;
             float  _FringeStretch;
@@ -435,6 +441,7 @@ Shader "Painted/Ground"
                 float fringeLen = _FringeSize;
                 float fringeWid = _FringeSize / FRINGE_ASPECT * _FringeStretch;
                 float3 col = InkedLayer(TEXTURE2D_ARGS(_BaseTex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailBaseTex, sampler_BaseTex), wxz, _TileSizes.x, _StitchInkDetailTileMetres.x, patchMask);
+                float3 dirtLayerColour = col;
                 float3 layerRColour = InkedLayer(TEXTURE2D_ARGS(_LayerRTex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_BaseTex), wxz, _TileSizes.y, _StitchInkDetailTileMetres.y, patchMask);
                 float3 layerGColour = InkedLayer(TEXTURE2D_ARGS(_LayerGTex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailGTex, sampler_BaseTex), wxz, _TileSizes.z, _StitchInkDetailTileMetres.z, patchMask);
                 float3 layerBColour = InkedLayer(TEXTURE2D_ARGS(_LayerBTex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailBTex, sampler_BaseTex), wxz, _TileSizes.w, _StitchInkDetailTileMetres.w, patchMask);
@@ -451,6 +458,12 @@ Shader "Painted/Ground"
                 float3 edgeCornerTopRight    = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (edgeCellOrigin + edgeTileCellMetres - _SplatBounds.xy) * edgeSplatScale, 0).rgb;
                 float3 edgeCornerBottomRight = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (edgeCellOrigin + float2(edgeTileCellMetres, 0) - _SplatBounds.xy) * edgeSplatScale, 0).rgb;
                 float3 edgeCornerBottomLeft  = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (edgeCellOrigin - _SplatBounds.xy) * edgeSplatScale, 0).rgb;
+                float3 colourBeforeEdgeTiles = col;
+                // Derivatives stay at top level (uniform control flow); used below to find the direction away from a wall.
+                float2 worldPositionDerivativeX = ddx(wxz);
+                float2 worldPositionDerivativeY = ddy(wxz);
+                float2 wallFootScreenDerivative = float2(ddx(IN.distanceToWallFoot), ddy(IN.distanceToWallFoot));
+                float2 wallRimScreenDerivative = float2(ddx(IN.distanceToWallRim), ddy(IN.distanceToWallRim));
                 PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasR, sampler_linear_clamp, float4(edgeCornerTopLeft.r, edgeCornerTopRight.r, edgeCornerBottomRight.r, edgeCornerBottomLeft.r),
                                             edgeCellCoordinate, 0.0, layerRColour, col, ink, rim, col, ink, rim, layerCoverage);
                 layerWeights *= 1.0 - layerCoverage; layerWeights.y = layerCoverage;
@@ -460,6 +473,43 @@ Shader "Painted/Ground"
                 PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasB, sampler_linear_clamp, float4(edgeCornerTopLeft.b, edgeCornerTopRight.b, edgeCornerBottomRight.b, edgeCornerBottomLeft.b),
                                             edgeCellCoordinate, 31.0, layerBColour, col, ink, rim, col, ink, rim, layerCoverage);
                 layerWeights *= 1.0 - layerCoverage; layerWeights.w = layerCoverage;
+
+                // Dual-grid cells straddling a plateau wall would blend both plateaus; paint and geometry agree, so cut hard at the wall instead.
+                bool wallFootValid = IN.distanceToWallFoot > 0.0001 && IN.distanceToWallFoot < 1.45;
+                bool wallRimValid = IN.distanceToWallRim > 0.0001 && IN.distanceToWallRim < 1.45;
+                float wallReachMetres = 1.5;
+                if (wallFootValid) wallReachMetres = min(wallReachMetres, IN.distanceToWallFoot);
+                if (wallRimValid) wallReachMetres = min(wallReachMetres, IN.distanceToWallRim);
+                float wallCutAmount = 1.0 - smoothstep(1.0, 1.4, wallReachMetres);
+
+                float wallJacobianDeterminant = worldPositionDerivativeX.x * worldPositionDerivativeY.y - worldPositionDerivativeX.y * worldPositionDerivativeY.x;
+                float wallInverseDeterminant = abs(wallJacobianDeterminant) > 1e-12 ? 1.0 / wallJacobianDeterminant : 0.0;
+                float2 wallFootGradient = float2(
+                    wallFootScreenDerivative.x * worldPositionDerivativeY.y - worldPositionDerivativeX.y * wallFootScreenDerivative.y,
+                    worldPositionDerivativeX.x * wallFootScreenDerivative.y - wallFootScreenDerivative.x * worldPositionDerivativeY.x) * wallInverseDeterminant;
+                float2 wallRimGradient = float2(
+                    wallRimScreenDerivative.x * worldPositionDerivativeY.y - worldPositionDerivativeX.y * wallRimScreenDerivative.y,
+                    worldPositionDerivativeX.x * wallRimScreenDerivative.y - wallRimScreenDerivative.x * worldPositionDerivativeY.x) * wallInverseDeterminant;
+                bool wallOnLowSide = wallFootValid && (!wallRimValid || IN.distanceToWallFoot <= IN.distanceToWallRim);
+                float2 awayFromWallGradient = wallOnLowSide ? wallFootGradient : wallRimGradient;
+                float awayFromWallLength = length(awayFromWallGradient);
+                float2 awayFromWallDirection = awayFromWallLength > 1e-6 ? awayFromWallGradient / awayFromWallLength : float2(0, 0);
+
+                float3 hardSplatSample = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (wxz + awayFromWallDirection * 0.3 - _SplatBounds.xy) * edgeSplatScale, 0).rgb;
+                float3 hardCoverage = step(0.5, hardSplatSample);
+                float3 hardColour = colourBeforeEdgeTiles;
+                hardColour = lerp(hardColour, layerRColour, hardCoverage.r);
+                hardColour = lerp(hardColour, layerGColour, hardCoverage.g);
+                hardColour = lerp(hardColour, layerBColour, hardCoverage.b);
+                float4 hardWeights = float4(1, 0, 0, 0);
+                hardWeights *= 1.0 - hardCoverage.r; hardWeights.y = hardCoverage.r;
+                hardWeights *= 1.0 - hardCoverage.g; hardWeights.z = hardCoverage.g;
+                hardWeights *= 1.0 - hardCoverage.b; hardWeights.w = hardCoverage.b;
+                col = lerp(col, hardColour, wallCutAmount);
+                layerWeights = lerp(layerWeights, hardWeights, wallCutAmount);
+                ink *= 1.0 - wallCutAmount;
+                rim *= 1.0 - wallCutAmount;
+
                 if (_TerraceCornerOrigin.w > 0.5)
                 {
                     float terraceMyLevel = round(IN.terraceLevel);
@@ -516,17 +566,50 @@ Shader "Painted/Ground"
             #endif
                 PaintedFinish_float(col, macroNoise, _MacroDark.rgb, _MacroLight.rgb, macroStrengthForView, rim, _RimColor, ink, inkColorForView, col);
 
+            #if defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
+                float4 rimDarkenWeights = layerWeights;
+            #else
+                float4 rimDarkenWeights = float4(1.0 - saturate(w.r + w.g + w.b), w.r, w.g, w.b);
+            #endif
+
+                // Foot drift: soft snow-like dabs of a source layer on the low side of a wall, thinning out away from the foot.
+                float footDriftStrength = dot(rimDarkenWeights, _FootDrift);
+                if (IN.distanceToWallFoot > 0.0001 && IN.distanceToWallFoot < 1.45 && footDriftStrength > 0.0001)
+                {
+                    int footDriftSourceIndex = (int)round(_FootDriftSourceLayer);
+                    float3 footDriftSourceColour = dirtLayerColour;
+                    float3 footDriftSourceAverage = SAMPLE_TEXTURE2D_LOD(_BaseTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb;
+                    if (footDriftSourceIndex == 1)
+                    {
+                        footDriftSourceColour = layerRColour;
+                        footDriftSourceAverage = SAMPLE_TEXTURE2D_LOD(_LayerRTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb;
+                    }
+                    else if (footDriftSourceIndex == 2)
+                    {
+                        footDriftSourceColour = layerGColour;
+                        footDriftSourceAverage = SAMPLE_TEXTURE2D_LOD(_LayerGTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb;
+                    }
+                    else if (footDriftSourceIndex >= 3)
+                    {
+                        footDriftSourceColour = layerBColour;
+                        footDriftSourceAverage = SAMPLE_TEXTURE2D_LOD(_LayerBTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb;
+                    }
+                    float footDriftRelativeBrightness = Luminance(footDriftSourceColour) / max(Luminance(footDriftSourceAverage), 0.02);
+                    // Width stays under the 1.5 "no wall" sentinel in uv2.
+                    float footDriftLocalWidth = clamp(_FootDriftWidth * (0.45 + 0.9 * (float)brush.g), 0.05, 1.4);
+                    float footDriftDistanceFraction = IN.distanceToWallFoot / footDriftLocalWidth;
+                    float footDriftThreshold = lerp(0.8, 1.3, footDriftDistanceFraction);
+                    float footDriftDabMask = smoothstep(footDriftThreshold - 0.05, footDriftThreshold + 0.05, footDriftRelativeBrightness)
+                        * (1.0 - smoothstep(0.75, 1.0, footDriftDistanceFraction));
+                    col = lerp(col, footDriftSourceColour, saturate(footDriftDabMask * footDriftStrength));
+                }
+
                 // Contact shadow at wall feet; a stream of 0 means the mesh carries no plateau data.
                 float contactShadow = (IN.distanceToWallFoot > 0.0001)
                     ? (1.0 - smoothstep(0.0, 1.5, IN.distanceToWallFoot)) * (float)_ContactShadowStrength : 0.0;
                 col *= 1.0 - contactShadow * 0.55;
 
                 // Darken toward the cliff rim on the high side; a stream of 0 means no rim data.
-            #if defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
-                float4 rimDarkenWeights = layerWeights;
-            #else
-                float4 rimDarkenWeights = float4(1.0 - saturate(w.r + w.g + w.b), w.r, w.g, w.b);
-            #endif
                 float rimDarkenStrength = dot(rimDarkenWeights, _RimDarken);
                 float rimDarkenBand = 0.0;
                 if (IN.distanceToWallRim > 0.0001 && IN.distanceToWallRim < 1.45)

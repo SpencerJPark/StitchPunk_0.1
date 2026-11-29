@@ -255,6 +255,72 @@ public static class TerrainWaterBaker
         return tileData == null ? 0f : tileData.SampleBilinearExcludingRiver(worldX, worldZ);
     }
 
+    // The coarse ground grid interpolates the plateau offset down to zero across the first metre inside a plateau edge, so
+    // that band reads as shallow water. Re-rasterise with each sample taking the highest offset among its 3x3 neighbours
+    // (the interpolated ground then stays at plateau height inside the outline) and use that result for plateau texels only.
+    // Underwater plateaus still compare below the surface in the same rasteriser, so they stay water.
+    private static void ReplaceMasksInsidePlateausWithRaisedGroundMasks(
+        TerrainTileData tileData,
+        Vector2Int coordinate,
+        int resolution,
+        IReadOnlyList<TerrainRiverStamp> rivers,
+        IReadOnlyList<(TerrainWaterBody body, TerrainWaterBodyStamp stamp)> bodies,
+        float[] terrainWithoutRiver,
+        float[] newDelta,
+        TerrainSurfaceField surfaceField,
+        byte[] shallow,
+        byte[] deep)
+    {
+        int samplesPerSide = TerrainTileData.HeightSamplesPerSide;
+        float[] raisedGround = new float[TerrainTileData.HeightSampleCount];
+        for (int sampleZ = 0; sampleZ < samplesPerSide; sampleZ++)
+        {
+            for (int sampleX = 0; sampleX < samplesPerSide; sampleX++)
+            {
+                float highestNeighbourOffset = 0f;
+                for (int neighbourZ = Mathf.Max(0, sampleZ - 1); neighbourZ <= Mathf.Min(samplesPerSide - 1, sampleZ + 1); neighbourZ++)
+                {
+                    for (int neighbourX = Mathf.Max(0, sampleX - 1); neighbourX <= Mathf.Min(samplesPerSide - 1, sampleX + 1); neighbourX++)
+                    {
+                        float neighbourOffset = tileData.surfaceOffsetMetres[neighbourZ * 2 * TerrainTileData.SurfaceSamplesPerSide + neighbourX * 2];
+                        highestNeighbourOffset = Mathf.Max(highestNeighbourOffset, neighbourOffset);
+                    }
+                }
+
+                int sampleIndex = sampleZ * samplesPerSide + sampleX;
+                raisedGround[sampleIndex] = terrainWithoutRiver[sampleIndex] + newDelta[sampleIndex] + highestNeighbourOffset;
+            }
+        }
+
+        byte[] raisedShallow = new byte[resolution * resolution];
+        byte[] raisedDeep = new byte[resolution * resolution];
+        TerrainRiverBuilder.RasteriseSurfaceMasks(rivers, coordinate, resolution, raisedGround, raisedShallow, raisedDeep);
+        foreach ((TerrainWaterBody body, TerrainWaterBodyStamp stamp) bodyEntry in bodies)
+        {
+            TerrainWaterBodyBuilder.RasteriseSurfaceMasks(bodyEntry.stamp, coordinate, resolution, raisedGround, raisedShallow, raisedDeep);
+        }
+
+        float tileMinX = coordinate.x * TerrainTileData.TileSizeMetres - TerrainTileData.TileSizeMetres * 0.5f;
+        float tileMinZ = coordinate.y * TerrainTileData.TileSizeMetres - TerrainTileData.TileSizeMetres * 0.5f;
+        float texelSizeMetres = TerrainTileData.TileSizeMetres / resolution;
+        for (int texelZ = 0; texelZ < resolution; texelZ++)
+        {
+            for (int texelX = 0; texelX < resolution; texelX++)
+            {
+                float worldX = tileMinX + (texelX + 0.5f) * texelSizeMetres;
+                float worldZ = tileMinZ + (texelZ + 0.5f) * texelSizeMetres;
+                if (surfaceField.Sample(new Unity.Mathematics.float2(worldX, worldZ)).topPlateauIndex < 0)
+                {
+                    continue;
+                }
+
+                int texelIndex = texelZ * resolution + texelX;
+                shallow[texelIndex] = raisedShallow[texelIndex];
+                deep[texelIndex] = raisedDeep[texelIndex];
+            }
+        }
+    }
+
     public static void BakeTile(
         TerrainTile tile,
         IReadOnlyList<TerrainRiverStamp> rivers,
@@ -320,6 +386,12 @@ public static class TerrainWaterBaker
         foreach ((TerrainWaterBody body, TerrainWaterBodyStamp stamp) bodyEntry in bodies)
         {
             TerrainWaterBodyBuilder.RasteriseSurfaceMasks(bodyEntry.stamp, coordinate, resolution, ground, shallow, deep);
+        }
+
+        if (hasSurfaceOffsets && TerrainSurfaceTileAssembly.TryBuildFieldForTile(tile, out TerrainSurfaceField surfaceField))
+        {
+            ReplaceMasksInsidePlateausWithRaisedGroundMasks(
+                tileData, coordinate, resolution, rivers, bodies, terrainWithoutRiver, newDelta, surfaceField, shallow, deep);
         }
 
         for (int texelIndex = 0; texelIndex < deep.Length; texelIndex++)
