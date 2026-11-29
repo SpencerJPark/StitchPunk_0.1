@@ -22,13 +22,10 @@ public class TerrainTileData : ScriptableObject
     // The ground's top face sits this far under the height data, so decals and feet do not z-fight a floor at zero.
     public const float GroundTopHeightMetres = -0.03f;
 
-    public const int TerraceCellsPerSide = 100;            // 1 m cells, index z * 100 + x, cell 0 = min corner
-    public const byte NoHandTerraceLevel = 255;
-    // Terrace bytes store the signed level plus this bias (stored 0..6 = level -3..+3).
-    public const int TerraceLevelBias = 3;
-    public const int MinTerraceLevel = -3;
-    public const int MaxTerraceLevel = 3;
-    public const byte NoHandTerraceStepKinds = 255;
+    public const int SurfaceSamplesPerSide = 201;          // 0.5 m spacing over the 100 m tile, sample (0,0) = min corner
+    public const float SurfaceSampleSpacingMetres = 0.5f;
+    [HideInInspector] public float[] surfaceOffsetMetres;  // [z * 201 + x], metres above the summed base layers; null = no plateaus
+    public bool HasSurfaceOffsets => surfaceOffsetMetres != null && surfaceOffsetMetres.Length == SurfaceSamplesPerSide * SurfaceSamplesPerSide;
 
     public Vector2Int coordinate;
     public int maskResolution = 256;
@@ -41,13 +38,6 @@ public class TerrainTileData : ScriptableObject
     public float[] roadHeightDelta;
     [Tooltip("Building pads; part of the HeightAt sum.")]
     public float[] areaHeightDelta;
-
-    public byte[] baseTerraceLevels;                        // length 10000, biased bytes (level + TerraceLevelBias), null = all level 0
-    public byte[] handTerraceLevels;                        // length 10000, biased bytes, 255 = no override, null = no overrides
-    // Step kind bits: bit k-1 = step +k, bit k+2 = step -k (k = 1..3); a set bit means Hill, clear means Cliff.
-    public byte[] baseTerraceStepKinds;                     // length 10000, null = all Cliff
-    public byte[] handTerraceStepKinds;                     // length 10000, 255 = no override, null = no overrides
-    [Tooltip("NC-D7 per-tile roll; 0 = world field only. Bumped by the reroll tool.")] public int rollIndex;
 
     public Texture2D baseMask;
     [Tooltip("RGBA paint overlay, A = painted.")]
@@ -67,71 +57,6 @@ public class TerrainTileData : ScriptableObject
 
     [Tooltip("revision the compositor last built compositeSdf from; differs from revision when the tile needs a re-composite")]
     public int compositedRevision = -1;
-
-    public void EnsureHandTerraceLevels()
-    {
-        int expectedLength = TerraceCellsPerSide * TerraceCellsPerSide;
-        if (handTerraceLevels == null || handTerraceLevels.Length != expectedLength)
-        {
-            handTerraceLevels = new byte[expectedLength];
-            Array.Fill(handTerraceLevels, NoHandTerraceLevel);
-        }
-    }
-
-    public void EnsureHandTerraceStepKinds()
-    {
-        int expectedLength = TerraceCellsPerSide * TerraceCellsPerSide;
-        if (handTerraceStepKinds == null || handTerraceStepKinds.Length != expectedLength)
-        {
-            handTerraceStepKinds = new byte[expectedLength];
-            Array.Fill(handTerraceStepKinds, NoHandTerraceStepKinds);
-        }
-    }
-
-    public byte EffectiveTerraceStepKinds(int cellIndex)
-    {
-        if (handTerraceStepKinds != null && cellIndex >= 0 && cellIndex < handTerraceStepKinds.Length
-            && handTerraceStepKinds[cellIndex] != NoHandTerraceStepKinds)
-        {
-            return handTerraceStepKinds[cellIndex];
-        }
-        if (baseTerraceStepKinds != null && cellIndex >= 0 && cellIndex < baseTerraceStepKinds.Length)
-        {
-            return baseTerraceStepKinds[cellIndex];
-        }
-        return 0;
-    }
-
-    public static bool IsHillStep(byte stepKinds, int signedStep)
-    {
-        int magnitude = Math.Abs(signedStep);
-        if (magnitude < 1 || magnitude > 3)
-        {
-            return false;
-        }
-        int bitIndex = signedStep > 0 ? magnitude - 1 : magnitude + 2;
-        return (stepKinds & (1 << bitIndex)) != 0;
-    }
-
-    public static float TerraceLevelOffsetMetres(byte stepKinds, int level, float cliffStepMetres, float hillStepMetres)
-    {
-        float offsetMetres = 0f;
-        if (level > 0)
-        {
-            for (int step = 1; step <= level; step++)
-            {
-                offsetMetres += IsHillStep(stepKinds, step) ? hillStepMetres : cliffStepMetres;
-            }
-        }
-        else if (level < 0)
-        {
-            for (int step = -1; step >= level; step--)
-            {
-                offsetMetres -= IsHillStep(stepKinds, step) ? hillStepMetres : cliffStepMetres;
-            }
-        }
-        return offsetMetres;
-    }
 
     public void EnsureHeightArrays()
     {

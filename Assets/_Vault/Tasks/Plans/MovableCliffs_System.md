@@ -1,5 +1,5 @@
 ---
-status: waves 0-1 built 2026-11-28 (section 8); wave 2 next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+status: waves 0-2 built 2026-11-28 (section 8); wave 2 owner walk open; wave 3 blocked on MC-Q1. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
 owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
 references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
 look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
@@ -271,6 +271,32 @@ loop). Read that section once. Differences for this spec:
   ancestors), `TerrainPlateau` + `TerrainRamp` (MonoBehaviours; pose seeded in OnEnable). Fixtures F1-F4 + rock guard:
   8/8 green, and each of F1, F3, F4 and the rock guard was seen failing with its fix removed (two mutation cycles).
   Note: the self-intersection guard makes one edge's detail depend on earlier edges' accepted features.
+
+- 2026-11-28 **wave 2** built (captures `Tasks/Captures/MovableCliffs_Wave2_2026-11-28/`). New mesher
+  `Editor/Terrain/Surface/TerrainSurfaceTileMeshBuilder` (cells split along outline + ramp edges by
+  `Utils/Terrain/TerrainCellArrangement`, walls where the offset jumps > 0.25 m), `TerrainSurfaceTileAssembly` (walls render
+  child + `CliffWallColliders` on layer 8), `TerrainTileData.surfaceOffsetMetres` 201x201 baked into the height field,
+  `TerrainHeightSampler.TrySampleGroundFloorHeight` (lowest of 4) for floor safety. MC-D10 deleted (15 files, tile-data
+  fields, generator plateau pass, reroll UI). Plateau brush stubbed until wave 4 (MC-D11a). RandomWorld: 3 plateaus
+  (6 m Rock, 3 m stacked, 0.7 m DirtBank across the x=50 seam) + 2 ramps under `Plateaus`; every other tile is flat now.
+  - Walk probe (AI off, 3 m/s): tall ramp up/down 0 pops, 0 airborne frames, max rise 4.8 cm/frame; stacked ramp down 0
+    pops; walking into a 6 m face or a 0.7 m ledge is blocked with no pop; a unit on a 6 m top is stopped by the rim
+    fence. **Decision (orchestrator, MC-Q3 note): every wall gets a layer-8 collider, so units never climb a ledge; tall
+    walls (>= 1.5 m) get a 1.2 m invisible fence above the rim; low ledges stay droppable.** F6 for pits not measured
+    (no pit placed).
+  - Bugs found and fixed on the way: (1) **pre-existing**: tile GameObjects carried BatchingStatic, so in Play a static
+    batch baked the mesh into world space and Entities offset it again; every tile away from the origin drew at twice
+    its position (the "mauve fill" in the wave 0 baseline was the clear colour). `TerrainTileBuilder.ClearStaticBatching`
+    on create and rebuild; RandomWorld's 9 tiles fixed; other worlds fix on their next rebuild. (2) Wall end samples at
+    acute corners read jump 0 (along-nudge). (3) A wall piece half under a ramp was decided at its midpoint (split at
+    crossings, guarded by `WallCoversTheEdgeBeyondANarrowRamp`, seen failing without the split). (4) The 2 mm seam
+    shift exceeded the 1 mm side nudge, so grid-aligned outlines lost every wall (shift now 0.2 mm). (5) Nudged offsets
+    on ramps gave shared vertices different heights (exact value off discontinuities). (6) Wall top/foot vs bilinear
+    ground edge slivers: walls overlap 8 cm above and below; a crack-catcher under-layer sits under every split cell.
+  - **Hole check (magenta, 800x450, top + 8 yaws at 40 degrees): ledge 0 px; tall plateau 4 px in ~2.9 M (two
+    stable sub-pixel spots on the 6 m rim, (95.2, -111.3) and (113.2, -97.4)). Not 0: open item for wave 5.**
+  - B0 comparison: a surface tile rebuilds in 0.27 to 1.2 s (mesh 22 to 74 ms); G1 1.5 s met for one tile.
+  - Look is untouched (flat wall tone, old cliff material); that is wave 3, blocked on MC-Q1.
 
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff

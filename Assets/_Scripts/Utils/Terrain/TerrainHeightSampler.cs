@@ -22,6 +22,35 @@ public static class TerrainHeightSampler
         return false;
     }
 
+    // Lowest of the four samples around the point: a floor that never sits above real ground, even beside a wall the 0.5 m field blurs.
+    public static bool TrySampleGroundFloorHeight(in NativeArray<TerrainTileHeightField> loadedTiles, float3 worldPosition, out float floorHeight)
+    {
+        int2 tileCoordinate = TerrainNavWindowMath.TileCoordinateOf(worldPosition, TileSizeMetres);
+        for (int tileIndex = 0; tileIndex < loadedTiles.Length; tileIndex++)
+        {
+            TerrainTileHeightField tile = loadedTiles[tileIndex];
+            if (!math.all(tile.coordinate == tileCoordinate) || !tile.blob.IsCreated) continue;
+            floorHeight = SampleTileFloor(ref tile.blob.Value, tile.coordinate, worldPosition.x, worldPosition.z);
+            return true;
+        }
+        floorHeight = worldPosition.y;
+        return false;
+    }
+
+    public static float SampleTileFloor(ref TerrainTileHeightBlob tile, int2 tileCoordinate, float worldX, float worldZ)
+    {
+        int lastCell = tile.samplesPerSide - 2;
+        float spanMetres = (tile.samplesPerSide - 1) * tile.sampleSpacingMetres;
+        float2 minCorner = (float2)tileCoordinate * TileSizeMetres - TileSizeMetres * 0.5f;
+        float2 local = math.clamp(new float2(worldX, worldZ) - minCorner, 0f, spanMetres) / tile.sampleSpacingMetres;
+        int2 cell = math.min((int2)local, lastCell);
+
+        int rowStart = cell.y * tile.samplesPerSide + cell.x;
+        float lowerRow = math.min(tile.groundHeights[rowStart], tile.groundHeights[rowStart + 1]);
+        float upperRow = math.min(tile.groundHeights[rowStart + tile.samplesPerSide], tile.groundHeights[rowStart + tile.samplesPerSide + 1]);
+        return math.min(lowerRow, upperRow);
+    }
+
     public static float SampleTile(ref TerrainTileHeightBlob tile, int2 tileCoordinate, float worldX, float worldZ)
     {
         int lastCell = tile.samplesPerSide - 2;

@@ -7,30 +7,17 @@ using UnityEngine.UIElements;
 
 public sealed class TerrainTerracesPanel : TerrainToolPanel
 {
-    static readonly string[] ModeLabels = { "Plateau", "Cliff", "Ramp" };
-
-    static readonly string[] ModeHints =
-    {
-        "Drag to raise a flat plateau one level above where you start. Shift lowers, Ctrl clears your paint.",
-        "Drag over the low side of a hill: it drops one level and the stroke edge becomes a cliff. Shift raises, Ctrl clears.",
-        "Press on the lower ground, drag up across the edge, release: places a ramp."
-    };
+    const string MovedNotice = "Plateau brush is being moved to plateau objects (wave 4). Add a TerrainPlateau from the Plateaus root for now.";
 
     static readonly TerrainKeyHint[] Hints =
     {
-        new TerrainKeyHint { keys = "Drag", action = "paint" },
-        new TerrainKeyHint { keys = "Shift", action = "invert" },
-        new TerrainKeyHint { keys = "Ctrl", action = "clear" },
         new TerrainKeyHint { keys = "[ ]", action = "size" }
     };
 
-    readonly VisualElement segmented;
-    readonly Label modeHint;
     readonly Action refreshBrushSize;
     readonly Action refreshCornerRadius;
     readonly VisualElement cornerRadiusRow;
     readonly VisualElement noProfileState;
-    int lastSegmentedIndex = -1;
 
     public override string DisplayName => "Terraces";
     public override string StatusText => TerrainTerraceBrush.StatusText;
@@ -48,14 +35,7 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
             "Rebuild open tiles", ToolkitIcons.Loop,
             "Rebuild every open tile's terrace meshes (use after changing the corner radius).", RebuildOpenTiles));
 
-        segmented = TerrainUi.MakeSegmented(ModeLabels, (int)TerrainTerraceBrush.ActiveMode, SelectMode);
-        body.Add(segmented);
-
-        VisualElement modeBody;
-        VisualElement modeCard = TerrainUi.MakeCard("Mode", out modeBody);
-        modeHint = TerrainUi.MakeHint(string.Empty);
-        modeBody.Add(modeHint);
-        body.Add(modeCard);
+        body.Add(TerrainUi.MakeHint(MovedNotice));
 
         VisualElement brushBody;
         VisualElement brushCard = TerrainUi.MakeCard("Brush", out brushBody);
@@ -115,12 +95,6 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
         EditorApplication.ExecuteMenuItem("Stitch Punk/Terrain/Terraces/Rebuild All Open Tiles");
     }
 
-    void SelectMode(int modeIndex)
-    {
-        TerrainTerraceBrush.ActiveMode = (TerrainTerraceBrushMode)modeIndex;
-        RefreshControls();
-    }
-
     void OnBrushStateChanged()
     {
         RefreshControls();
@@ -129,13 +103,6 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
 
     void RefreshControls()
     {
-        int modeIndex = (int)TerrainTerraceBrush.ActiveMode;
-        if (modeIndex != lastSegmentedIndex)
-        {
-            lastSegmentedIndex = modeIndex;
-            ToolkitChrome.SetSegmentedSelection(segmented, modeIndex);
-        }
-        modeHint.text = ModeHints[modeIndex];
         refreshBrushSize();
 
         bool hasProfile = TerrainWorldProfile.FindOrCreateInProject() != null;
