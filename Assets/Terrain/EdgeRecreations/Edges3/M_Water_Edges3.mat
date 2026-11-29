@@ -35,11 +35,11 @@ Material:
     - _FoamLineBreakup: 0.35
     - _FoamLineGapScaleMetres: 3
     - _FoamLineMaxDepthMetres: 0.3
-    - _FoamLineOffset: 1.2
+    - _FoamLineOffset: 0.25
     - _FoamLineSmoothSource: 1
-    - _FoamLineWaveMetres: 0.8
-    - _FoamLineWaveScaleMetres: 6
-    - _FoamLineWidth: 0.06
+    - _FoamLineWaveMetres: 0.15
+    - _FoamLineWaveScaleMetres: 3
+    - _FoamLineWidth: 0.1
     - _FoamLineWobbleMetres: 0.3
     - _FoamRaggedness: 0.6
     - _FoamWidth: 0
@@ -55,6 +55,7 @@ Material:
     - _RippleDabSizeMetres: 1.1
     - _RippleSize: 9
     - _RippleSpeed: 0.06
+    - _ShoreSoftMetres: 0.3
     - _ShoreWidth: 0
     - _SunInfluence: 0.25
     - _WetBandWidthMetres: 0.5

@@ -53,6 +53,7 @@ Shader "Painted/Water"
         _FoamLineSmoothSource ("Foam line ignores fine wobble (0/1)", Range(0, 1)) = 0
         _DepthSoftenMetres ("Depth soften radius (m, 0 = off)", Range(0, 4)) = 0
         _FoamLineMaxDepthMetres ("Foam line max water depth (m, 0 = off)", Range(0, 3)) = 0
+        _ShoreSoftMetres ("Opacity fades in over this horizontal shore distance (m, 0 = off)", Range(0, 2)) = 0
 
         [Header(Ripple dabs)]
         _RippleDabColor      ("Ripple dab colour (A = strength, 0 = off)", Color) = (0.8, 0.88, 0.9, 0)
@@ -154,6 +155,7 @@ Shader "Painted/Water"
                 float _DepthSoftenMetres;
                 float _FoamLineMaxDepthMetres;
                 float _FoamLineSmoothSource;
+                float _ShoreSoftMetres;
             CBUFFER_END
 
             #ifdef UNITY_DOTS_INSTANCING_ENABLED
@@ -419,6 +421,13 @@ Shader "Painted/Water"
                 half deep  = smoothstep(0.0, _DepthRamp, colourDepth);
 
                 half4 col = lerp((half4)_ShallowColor, _DeepColor, deep);
+
+                // Soft water edge: against a vertical wall the vertical depth jumps at once, so fade opacity in from the horizontal shore distance.
+                if (_ShoreSoftMetres > 0.0 && shoreChannelValid)
+                {
+                    half shoreSoftOpacity = (half)smoothstep(0.0, _ShoreSoftMetres, max(IN.shoreUv.x, 0.0));
+                    col.a *= lerp(0.35h, 1.0h, shoreSoftOpacity);
+                }
 
                 // kelp blotches: soft rounded dark patches, kept off the shallows next to the shore
                 if (_KelpColor.a > 0.0h)
