@@ -100,12 +100,9 @@ public static class TerrainSurfaceTileMeshBuilder
     public const float ColumnStrengthMaximum = 1.3f;
     public const float CourseLedgeMinimumWallHeightMetres = 3f;
     public const float CourseLedgeFadeInWallMetres = 1f;
-    public const float CourseLedgeAmplitudeFraction = 0.45f;
-    public const float CourseLedgePresenceFraction = 0.6f;
-    public const float CourseLedgeJutBandFraction = 0.75f;
-    public const float CourseLedgeUndercutBandFraction = 0.15f;
-    public const float CourseLedgeUndercutDepth = 0.6f;
-    public const float CourseLedgeSmoothMetres = 0.06f;
+    // Round 16: 0.45 x relief (0.13 m on the 4 m outcrop) was sub-pixel; a joint step is now up to ~1.2 x relief.
+    public const float CourseLedgeAmplitudeFraction = 1.1f;
+    public const float ShoulderStairWeight = 0f;
     public const float CourseLedgeClearOfFootMetres = 0.5f;
     public const float CourseLedgeClearOfTopMetres = 0.6f;
 
@@ -139,7 +136,15 @@ public static class TerrainSurfaceTileMeshBuilder
     public const int ReliefRowCount = 14;
     // Rows are dense (2.5 % of height apart) over the foot and rim 4 intervals so a rounded shoulder and skirt have geometry; the middle is linear.
     private const int ReliefEdgeZoneRowCount = 4;
+    private const int ReliefFootZoneRowCount = 3;
     private const float ReliefEdgeRowSpacingFraction = 0.025f;
+    // ReliefRowCount - ReliefFootZoneRowCount - ReliefEdgeZoneRowCount - 1 middle rows = two per joint.
+    private static readonly float[] CourseJointFractions = { 0.3f, 0.52f, 0.74f };
+    private const float CourseJointGapFraction = 0.016f;
+    // Stacked-rock blocks: one level per course per block, blocks 1.2-2.6 m along the run, offset per course so joints do not line up.
+    public const float CourseBlockMetres = 1.8f;
+    public const float CourseFlushFraction = 0.3f;
+    public const float CourseTilt = 0.3f;
 
     private sealed class BuildContext
     {
@@ -152,13 +157,13 @@ public static class TerrainSurfaceTileMeshBuilder
         public float2 tileMin;
         public float2 tileMax;
         public float2 tileRootWorld;
-        public List<Vector3> positions = new List<Vector3>(25000);
-        public List<Vector3> normals = new List<Vector3>(25000);
-        public List<Vector2> uvs = new List<Vector2>(25000);
-        public List<Vector2> uvs1 = new List<Vector2>(25000);
-        public List<Vector2> uvs2 = new List<Vector2>(25000);
-        public List<Vector2> uvs3 = new List<Vector2>(25000);
-        public List<bool> vertexIsWall = new List<bool>(25000);
+        public List<Vector3> positions = new List<Vector3>(65536);
+        public List<Vector3> normals = new List<Vector3>(65536);
+        public List<Vector2> uvs = new List<Vector2>(65536);
+        public List<Vector2> uvs1 = new List<Vector2>(65536);
+        public List<Vector2> uvs2 = new List<Vector2>(65536);
+        public List<Vector2> uvs3 = new List<Vector2>(65536);
+        public List<bool> vertexIsWall = new List<bool>(65536);
         public List<int> wallVertexIndices = new List<int>(2048);
         public List<Vector2> wallLowerDirections = new List<Vector2>(2048);
         public List<float> wallFootOutwardMetres = new List<float>(2048);
@@ -545,14 +550,26 @@ public static class TerrainSurfaceTileMeshBuilder
     {
         polygon.Add(startCorner);
         if (edgePoints == null) return;
-        List<float2> sorted = new List<float2>(edgePoints);
-        sorted.Sort((float2 first, float2 second) =>
+        // Stable insertion sort: edge runs are tiny, and List.Sort is insertion sort (stable) at this size too.
+        int pointCount = edgePoints.Count;
+        float2[] sorted = new float2[pointCount];
+        for (int pointIndex = 0; pointIndex < pointCount; pointIndex++)
         {
-            float firstKey = alongX ? first.x : first.y;
-            float secondKey = alongX ? second.x : second.y;
-            return ascending ? firstKey.CompareTo(secondKey) : secondKey.CompareTo(firstKey);
-        });
-        for (int pointIndex = 0; pointIndex < sorted.Count; pointIndex++)
+            float2 inserted = edgePoints[pointIndex];
+            float insertedKey = alongX ? inserted.x : inserted.y;
+            int slot = pointIndex;
+            while (slot > 0)
+            {
+                float2 previous = sorted[slot - 1];
+                float previousKey = alongX ? previous.x : previous.y;
+                bool previousComesFirst = ascending ? previousKey.CompareTo(insertedKey) <= 0 : insertedKey.CompareTo(previousKey) <= 0;
+                if (previousComesFirst) break;
+                sorted[slot] = previous;
+                slot--;
+            }
+            sorted[slot] = inserted;
+        }
+        for (int pointIndex = 0; pointIndex < pointCount; pointIndex++)
         {
             float2 point = sorted[pointIndex];
             if (math.length(point - polygon[polygon.Count - 1]) < BorderPointToleranceMetres) continue;
@@ -578,34 +595,42 @@ public static class TerrainSurfaceTileMeshBuilder
 
         float2 centroid = (first + second + third) / 3f;
         bool onRamp = context.field.Sample(centroid).onRamp;
-        float2[] corners = { first, second, third };
-        float2[] interiorPoints = { firstInteriorPoint, secondInteriorPoint, thirdInteriorPoint };
-        float[] heights = new float[3];
-        for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
-        {
-            float cornerOffset = OffsetOnPieceSide(context.field, corners[cornerIndex], interiorPoints[cornerIndex]);
-            context.lowestOffsetInCellMetres = math.min(context.lowestOffsetInCellMetres, cornerOffset);
-            heights[cornerIndex] = context.data.SampleBilinear(corners[cornerIndex].x, corners[cornerIndex].y)
-                + context.verticalOffsetMetres + cornerOffset;
-        }
+        float firstOffset = OffsetOnPieceSide(context.field, first, firstInteriorPoint);
+        float secondOffset = OffsetOnPieceSide(context.field, second, secondInteriorPoint);
+        float thirdOffset = OffsetOnPieceSide(context.field, third, thirdInteriorPoint);
+        float lowestOffset = context.lowestOffsetInCellMetres;
+        lowestOffset = math.min(lowestOffset, firstOffset);
+        lowestOffset = math.min(lowestOffset, secondOffset);
+        lowestOffset = math.min(lowestOffset, thirdOffset);
+        context.lowestOffsetInCellMetres = lowestOffset;
+        float firstHeight = context.data.SampleBilinear(first.x, first.y) + context.verticalOffsetMetres + firstOffset;
+        float secondHeight = context.data.SampleBilinear(second.x, second.y) + context.verticalOffsetMetres + secondOffset;
+        float thirdHeight = context.data.SampleBilinear(third.x, third.y) + context.verticalOffsetMetres + thirdOffset;
 
-        Vector3[] normals = new Vector3[3];
-        for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
-            normals[cornerIndex] = BaseTerrainNormal(context.data, corners[cornerIndex]);
+        Vector3 firstNormal;
+        Vector3 secondNormal;
+        Vector3 thirdNormal;
         if (onRamp)
         {
-            Vector3 firstPoint = new Vector3(first.x, heights[0], first.y);
-            Vector3 secondPoint = new Vector3(second.x, heights[1], second.y);
-            Vector3 thirdPoint = new Vector3(third.x, heights[2], third.y);
+            Vector3 firstPoint = new Vector3(first.x, firstHeight, first.y);
+            Vector3 secondPoint = new Vector3(second.x, secondHeight, second.y);
+            Vector3 thirdPoint = new Vector3(third.x, thirdHeight, third.y);
             Vector3 faceNormal = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint).normalized;
             if (faceNormal.y < 0f) faceNormal = -faceNormal;
-            normals[0] = faceNormal;
-            normals[1] = faceNormal;
-            normals[2] = faceNormal;
+            firstNormal = faceNormal;
+            secondNormal = faceNormal;
+            thirdNormal = faceNormal;
+        }
+        else
+        {
+            firstNormal = BaseTerrainNormal(context.data, first);
+            secondNormal = BaseTerrainNormal(context.data, second);
+            thirdNormal = BaseTerrainNormal(context.data, third);
         }
 
-        for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
-            context.groundIndices.Add(AddVertex(context, corners[cornerIndex], heights[cornerIndex], normals[cornerIndex]));
+        context.groundIndices.Add(AddVertex(context, first, firstHeight, firstNormal));
+        context.groundIndices.Add(AddVertex(context, second, secondHeight, secondNormal));
+        context.groundIndices.Add(AddVertex(context, third, thirdHeight, thirdNormal));
         context.groundTriangleCount++;
     }
 
@@ -1172,47 +1197,58 @@ public static class TerrainSurfaceTileMeshBuilder
     public static void ApplyWallRelief(List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<Vector2> uvs1, List<int> wallVertexIndices, List<Vector2> lowerDirections, List<float> outlineDistanceToUnpartneredEndMetres, List<WallReliefGrid> reliefGrids, float2 tileRootWorld)
     {
         if (reliefGrids.Count == 0) return;
-        Dictionary<Vector3Int, Vector2> outwardSumByPosition = new Dictionary<Vector3Int, Vector2>();
+        Dictionary<long, Vector2> outwardSumByPosition = new Dictionary<long, Vector2>();
+        int largestEntryCount = 0;
+        int largestColumnCount = 0;
         foreach (WallReliefGrid grid in reliefGrids)
         {
-            int entryCount = grid.vertexColumnCount * grid.vertexRowCount;
+            int gridColumnCount = grid.vertexColumnCount;
+            int entryCount = gridColumnCount * grid.vertexRowCount;
+            if (entryCount > largestEntryCount) largestEntryCount = entryCount;
+            if (gridColumnCount > largestColumnCount) largestColumnCount = gridColumnCount;
             for (int offset = 0; offset < entryCount; offset++)
             {
-                if (!IsPieceEndColumn(grid, offset)) continue;
+                int offsetColumn = offset % gridColumnCount;
+                if (offsetColumn != 0 && offsetColumn != gridColumnCount - 1) continue;
                 int listIndex = grid.firstListIndex + offset;
-                Vector3Int key = ReliefCoincidenceKey(positions[wallVertexIndices[listIndex]]);
+                long key = PackReliefCoincidenceKey(positions[wallVertexIndices[listIndex]]);
                 Vector2 sum;
                 outwardSumByPosition.TryGetValue(key, out sum);
                 outwardSumByPosition[key] = sum + lowerDirections[listIndex];
             }
         }
 
+        // Scratch arrays are shared across grids; every entry used is overwritten before it is read.
+        Vector3[] displaced = new Vector3[largestEntryCount];
+        Vector2[] outwardPerVertex = new Vector2[largestEntryCount];
+        WallReliefColumn[] reliefColumns = new WallReliefColumn[largestColumnCount];
         foreach (WallReliefGrid grid in reliefGrids)
         {
             int columnCount = grid.vertexColumnCount;
             int rowCount = grid.vertexRowCount;
-            Vector3[] displaced = new Vector3[columnCount * rowCount];
-            Vector2[] outwardPerVertex = new Vector2[columnCount * rowCount];
+            int gridEntryCount = columnCount * rowCount;
             // Column terms use the top-row (outline) position: at the leaned XZ a relief column changed Voronoi cell partway down a leaned face; per column it follows the face and costs a fraction.
-            WallReliefColumn[] reliefColumns = new WallReliefColumn[columnCount];
             for (int column = 0; column < columnCount; column++)
             {
                 int topVertexIndex = wallVertexIndices[grid.firstListIndex + (rowCount - 1) * columnCount + column];
                 Vector3 topPosition = positions[topVertexIndex];
                 reliefColumns[column] = ComputeWallReliefColumn(new float2(topPosition.x + tileRootWorld.x, topPosition.z + tileRootWorld.y), uvs1[topVertexIndex].x);
             }
-            for (int offset = 0; offset < displaced.Length; offset++)
+            int columnOfOffset = 0;
+            for (int offset = 0; offset < gridEntryCount; offset++)
             {
                 int listIndex = grid.firstListIndex + offset;
-                Vector3 position = positions[wallVertexIndices[listIndex]];
-                Vector2 outward = IsPieceEndColumn(grid, offset) ? outwardSumByPosition[ReliefCoincidenceKey(position)] : lowerDirections[listIndex];
-                outward = outward.sqrMagnitude < 1e-8f ? lowerDirections[listIndex] : outward.normalized;
-                outwardPerVertex[offset] = outward;
                 int wallVertexIndex = wallVertexIndices[listIndex];
+                Vector3 position = positions[wallVertexIndex];
+                Vector2 lowerDirection = lowerDirections[listIndex];
+                Vector2 outward = (columnOfOffset == 0 || columnOfOffset == columnCount - 1) ? outwardSumByPosition[PackReliefCoincidenceKey(position)] : lowerDirection;
+                outward = outward.sqrMagnitude < 1e-8f ? lowerDirection : outward.normalized;
+                outwardPerVertex[offset] = outward;
                 float heightAboveFoot = uvs[wallVertexIndex].y;
                 float wallHeightMetres = uvs1[wallVertexIndex].x;
                 float heightBelowTop = wallHeightMetres - heightAboveFoot;
-                WallReliefColumn reliefColumn = reliefColumns[offset % columnCount];
+                WallReliefColumn reliefColumn = reliefColumns[columnOfOffset];
+                columnOfOffset = columnOfOffset + 1 == columnCount ? 0 : columnOfOffset + 1;
                 RockFormation formation = reliefColumn.formation;
                 float shoulderWidth = reliefColumn.shoulderWidth;
                 float shoulderOutward = 0f;
@@ -1220,7 +1256,8 @@ public static class TerrainSurfaceTileMeshBuilder
                 {
                     float rolledInFraction = (heightBelowTop < shoulderWidth ? heightBelowTop : shoulderWidth) / shoulderWidth;
                     float roundedFraction = Mathf.Sqrt(ScalarSaturate(1f - (1f - rolledInFraction) * (1f - rolledInFraction)));
-                    float shoulderFraction = ScalarLerp(roundedFraction, ShoulderStairFractionForColumn(reliefColumn, rolledInFraction), 0.2f);
+                    // Round 16: the stair weight (0.2) drew a pale stepped tread under the Edges1 rim that read as a bench; the shoulder is a pure roll.
+                    float shoulderFraction = ShoulderStairWeight > 0f ? ScalarLerp(roundedFraction, ShoulderStairFractionForColumn(reliefColumn, rolledInFraction), ShoulderStairWeight) : roundedFraction;
                     shoulderOutward = shoulderWidth * shoulderFraction * reliefColumn.chipVariation;
                 }
 
@@ -1275,18 +1312,66 @@ public static class TerrainSurfaceTileMeshBuilder
                     int offset = row * columnCount + column;
                     int vertexIndex = wallVertexIndices[grid.firstListIndex + offset];
                     positions[vertexIndex] = displaced[offset];
-                    Vector3 alongDelta = displaced[row * columnCount + math.min(column + 1, columnCount - 1)] - displaced[row * columnCount + math.max(column - 1, 0)];
-                    Vector3 upDelta = displaced[math.min(row + 1, rowCount - 1) * columnCount + column] - displaced[math.max(row - 1, 0) * columnCount + column];
-                    Vector3 normal = Vector3.Cross(alongDelta, upDelta);
-                    if (normal.sqrMagnitude < 1e-12f) continue;
-                    normal.Normalize();
-                    if (normal.x * outwardPerVertex[offset].x + normal.z * outwardPerVertex[offset].y < 0f) normal = -normal;
-                    normals[vertexIndex] = normal;
+                    Vector3 alongNext = displaced[row * columnCount + (column + 1 < columnCount ? column + 1 : columnCount - 1)];
+                    Vector3 alongPrevious = displaced[row * columnCount + (column > 0 ? column - 1 : 0)];
+                    Vector3 upNext = displaced[(row + 1 < rowCount ? row + 1 : rowCount - 1) * columnCount + column];
+                    Vector3 upPrevious = displaced[(row > 0 ? row - 1 : 0) * columnCount + column];
+                    float alongX = alongNext.x - alongPrevious.x;
+                    float alongY = alongNext.y - alongPrevious.y;
+                    float alongZ = alongNext.z - alongPrevious.z;
+                    float upX = upNext.x - upPrevious.x;
+                    float upY = upNext.y - upPrevious.y;
+                    float upZ = upNext.z - upPrevious.z;
+                    float normalX = alongY * upZ - alongZ * upY;
+                    float normalY = alongZ * upX - alongX * upZ;
+                    float normalZ = alongX * upY - alongY * upX;
+                    float squaredLength = normalX * normalX + normalY * normalY + normalZ * normalZ;
+                    if (squaredLength < 1e-12f) continue;
+                    // Matches Vector3.Normalize, which returns zero below 1e-5 length.
+                    float length = (float)System.Math.Sqrt(squaredLength);
+                    if (length > 1e-5f)
+                    {
+                        normalX /= length;
+                        normalY /= length;
+                        normalZ /= length;
+                    }
+                    else
+                    {
+                        normalX = 0f;
+                        normalY = 0f;
+                        normalZ = 0f;
+                    }
+                    Vector2 outwardHere = outwardPerVertex[offset];
+                    if (normalX * outwardHere.x + normalZ * outwardHere.y < 0f)
+                    {
+                        normalX = -normalX;
+                        normalY = -normalY;
+                        normalZ = -normalZ;
+                    }
+                    normals[vertexIndex] = new Vector3(normalX, normalY, normalZ);
                 }
             }
 
             RemapUvsToDisplacedArcLength(grid, displaced, wallVertexIndices, uvs);
         }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float ScalarDistance(Vector3 first, Vector3 second)
+    {
+        float deltaX = first.x - second.x;
+        float deltaY = first.y - second.y;
+        float deltaZ = first.z - second.z;
+        return (float)System.Math.Sqrt(deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ);
+    }
+
+    private static long PackReliefCoincidenceKey(Vector3 position)
+    {
+        const int Bias = 1 << 20;
+        long keyX = Mathf.RoundToInt(position.x * FootCoincidenceKeyScale) + Bias;
+        long keyY = Mathf.RoundToInt(position.y * FootCoincidenceKeyScale) + Bias;
+        long keyZ = Mathf.RoundToInt(position.z * FootCoincidenceKeyScale) + Bias;
+        return (keyX << 42) | (keyY << 21) | keyZ;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1323,7 +1408,7 @@ public static class TerrainSurfaceTileMeshBuilder
             float totalLength = 0f;
             for (int column = 1; column < columnCount; column++)
             {
-                totalLength += Vector3.Distance(displaced[row * columnCount + column], displaced[row * columnCount + column - 1]);
+                totalLength += ScalarDistance(displaced[row * columnCount + column], displaced[row * columnCount + column - 1]);
                 cumulativeLength[column] = totalLength;
             }
             if (totalLength < 1e-5f) continue;
@@ -1345,7 +1430,7 @@ public static class TerrainSurfaceTileMeshBuilder
             float totalLength = 0f;
             for (int row = 1; row < rowCount; row++)
             {
-                totalLength += Vector3.Distance(displaced[row * columnCount + column], displaced[(row - 1) * columnCount + column]);
+                totalLength += ScalarDistance(displaced[row * columnCount + column], displaced[(row - 1) * columnCount + column]);
                 cumulativeLength[row] = totalLength;
             }
             if (totalLength < 1e-5f) continue;
@@ -1372,6 +1457,7 @@ public static class TerrainSurfaceTileMeshBuilder
         public float phaseRadians;
         public float bandMetres;
         public float wallHeightMetres;
+        public float4 courseLevels;
     }
 
     private static WallReliefColumn ComputeWallReliefColumn(float2 worldXZ, float wallHeightMetres)
@@ -1425,6 +1511,8 @@ public static class TerrainSurfaceTileMeshBuilder
             column.columnShape = math.sin(columnFalloff * (math.PI * 0.5f)) * (0.5f + 0.5f * cellHash) * strength;
             column.phaseRadians = cellHash * 6.28f;
             column.bandMetres = 0.8f + 0.8f * ReliefHash01(nearestCell.x, nearestCell.y, 4);
+            if (wallHeightMetres > CourseLedgeMinimumWallHeightMetres)
+                column.courseLevels = new float4(CourseBlockLevel(worldXZ, 0), CourseBlockLevel(worldXZ, 1), CourseBlockLevel(worldXZ, 2), CourseBlockLevel(worldXZ, 3));
         }
         return column;
     }
@@ -1464,7 +1552,7 @@ public static class TerrainSurfaceTileMeshBuilder
         return math.lerp(columnProfile, blockProfile, math.saturate(blockiness)) + CourseLedgeProfile(column, heightAboveFootMetres);
     }
 
-    // Per (cell, band) a top lip juts out and the foot of the band is undercut; one rule for every wall, fading in with wall height.
+    // Stacked courses between the joint rows: one level per course per block, steps only at the joints; one rule for every wall, fading in with wall height.
     private static float CourseLedgeProfile(WallReliefColumn column, float heightAboveFootMetres)
     {
         float heightFade = math.saturate((column.wallHeightMetres - CourseLedgeMinimumWallHeightMetres) / CourseLedgeFadeInWallMetres);
@@ -1473,24 +1561,30 @@ public static class TerrainSurfaceTileMeshBuilder
             * (1f - math.smoothstep(column.wallHeightMetres - CourseLedgeClearOfTopMetres - 0.3f, column.wallHeightMetres - CourseLedgeClearOfTopMetres, heightAboveFootMetres));
         if (clearance <= 0f) return 0f;
 
-        int band = (int)math.floor(heightAboveFootMetres / column.bandMetres);
-        float metresIntoBand = heightAboveFootMetres - band * column.bandMetres;
-        float bandFraction = metresIntoBand / column.bandMetres;
-        float smoothFraction = CourseLedgeSmoothMetres / column.bandMetres;
-        bool bandPresent = ReliefHash01(column.nearestCell.x * 31 + band, column.nearestCell.y, 64) < CourseLedgePresenceFraction;
-        bool previousBandPresent = ReliefHash01(column.nearestCell.x * 31 + band - 1, column.nearestCell.y, 64) < CourseLedgePresenceFraction;
-
-        float currentLevel = 0f;
-        if (bandPresent)
+        float heightFraction = heightAboveFootMetres / math.max(column.wallHeightMetres, 0.01f);
+        int course = 0;
+        float courseBottom = ReliefFootZoneRowCount * ReliefEdgeRowSpacingFraction;
+        for (int joint = 0; joint < CourseJointFractions.Length; joint++)
         {
-            float jut = math.smoothstep(CourseLedgeJutBandFraction - smoothFraction, CourseLedgeJutBandFraction + smoothFraction, bandFraction);
-            float undercut = 1f - math.smoothstep(CourseLedgeUndercutBandFraction - smoothFraction, CourseLedgeUndercutBandFraction + smoothFraction, bandFraction);
-            currentLevel = jut - CourseLedgeUndercutDepth * undercut;
+            if (heightFraction < CourseJointFractions[joint]) break;
+            course = joint + 1;
+            courseBottom = CourseJointFractions[joint];
         }
-        // The band below ends on its jutting lip; blend from it so the band boundary is a 6 cm step, not a crack.
-        float previousTopLevel = previousBandPresent ? 1f : 0f;
-        float level = math.lerp(previousTopLevel, currentLevel, math.smoothstep(0f, CourseLedgeSmoothMetres, metresIntoBand));
-        return CourseLedgeAmplitudeFraction * level * heightFade * clearance;
+        float courseTop = course < CourseJointFractions.Length ? CourseJointFractions[course] : 1f;
+        float withinCourse = math.saturate((heightFraction - courseBottom) / math.max(courseTop - courseBottom, 1e-4f));
+        // Each block leans out toward its top, so the next course starting further back leaves a lit tread and a jutting one an overhang.
+        float level = column.courseLevels[course] + CourseTilt * withinCourse;
+        return CourseLedgeAmplitudeFraction * (level - 0.5f - 0.5f * CourseTilt) * heightFade * clearance;
+    }
+
+    private static float CourseBlockLevel(float2 worldXZ, int course)
+    {
+        float2 courseOffset = new float2(ReliefHash01(course, 7, 71), ReliefHash01(course, 7, 72)) * CourseBlockMetres;
+        float2 warpedXZ = worldXZ + courseOffset + (SmoothValueNoise(worldXZ / 3.1f + course * 5.3f, 73) - 0.5f) * 1.6f;
+        int2 blockCell = (int2)math.floor(warpedXZ / CourseBlockMetres);
+        float pick = ReliefHash01(blockCell.x, blockCell.y, 74 + course);
+        if (pick < CourseFlushFraction) return 0.5f + 0.5f * CourseTilt;
+        return math.lerp(0.05f, 1.15f, (pick - CourseFlushFraction) / (1f - CourseFlushFraction));
     }
 
     // A rounded shoulder that is never a knife edge: width wanders 0.6-1.25x along the run, with a 0.85-1.15x chunk jitter per 0.7 m cell.
@@ -1643,16 +1737,18 @@ public static class TerrainSurfaceTileMeshBuilder
         return math.lerp(lowerRow, upperRow, blend.y);
     }
 
-    // Fixed row count for shared vertices; rows bunch toward the foot and rim so a shoulder or skirt has geometry to bend.
+    // Fixed row count for shared vertices: 3 rows over the foot skirt, 4 over the rim shoulder, and the middle rows are the course
+    // joints, two rows each 1.6 % of height apart, so a stacked-rock ledge is a crisp step (round 16: evenly spaced middle rows
+    // 0.5 m apart on a 4 m wall smeared every ledge into a slope).
     private static float ReliefRowFraction(int row)
     {
         if (row >= ReliefRowCount) return 1f;
-        if (row <= ReliefEdgeZoneRowCount) return row * ReliefEdgeRowSpacingFraction;
+        if (row <= ReliefFootZoneRowCount) return row * ReliefEdgeRowSpacingFraction;
         int rowsBelowTop = ReliefRowCount - row;
         if (rowsBelowTop <= ReliefEdgeZoneRowCount) return 1f - rowsBelowTop * ReliefEdgeRowSpacingFraction;
-        float zoneStart = ReliefEdgeZoneRowCount * ReliefEdgeRowSpacingFraction;
-        float middleRowCount = ReliefRowCount - 2 * ReliefEdgeZoneRowCount;
-        return math.lerp(zoneStart, 1f - zoneStart, (row - ReliefEdgeZoneRowCount) / middleRowCount);
+        int middleRow = row - ReliefFootZoneRowCount - 1;
+        float halfGap = 0.5f * CourseJointGapFraction;
+        return CourseJointFractions[middleRow / 2] + (middleRow % 2 == 0 ? -halfGap : halfGap);
     }
 
     private static float ReliefBlockLevel(int2 cell, int band)
@@ -1749,12 +1845,19 @@ public static class TerrainSurfaceTileMeshBuilder
             segmentRimHeights[segmentIndex] = segment.rimHeightMetres;
         }
 
-        for (int vertexIndex = 0; vertexIndex < context.positions.Count; vertexIndex++)
+        List<Vector3> positionList = context.positions;
+        List<bool> vertexIsWallList = context.vertexIsWall;
+        List<Vector2> contactShadowFootRimDistances = context.uvs2;
+        List<Vector2> contactShadowWallHeights = context.uvs3;
+        float tileRootX = context.tileRootWorld.x;
+        float tileRootZ = context.tileRootWorld.y;
+        int totalVertexCount = positionList.Count;
+        for (int vertexIndex = 0; vertexIndex < totalVertexCount; vertexIndex++)
         {
-            if (context.vertexIsWall[vertexIndex]) continue;
-            Vector3 position = context.positions[vertexIndex];
-            float vertexX = position.x + context.tileRootWorld.x;
-            float vertexZ = position.z + context.tileRootWorld.y;
+            if (vertexIsWallList[vertexIndex]) continue;
+            Vector3 position = positionList[vertexIndex];
+            float vertexX = position.x + tileRootX;
+            float vertexZ = position.z + tileRootZ;
             int vertexCellX = Mathf.FloorToInt(vertexX / contactShadowCellSizeMetres);
             int vertexCellZ = Mathf.FloorToInt(vertexZ / contactShadowCellSizeMetres);
             float nearestDistance = WallDistanceReachMetres;
@@ -1769,8 +1872,14 @@ public static class TerrainSurfaceTileMeshBuilder
         for (int nearbyIndex = 0; nearbyIndex < nearbyCount; nearbyIndex++)
         {
             int nearbySegmentIndex = nearbySegments[nearbyIndex];
-            float boundsGapX = Mathf.Max(Mathf.Max(segmentBoundsMinX[nearbySegmentIndex] - vertexX, vertexX - segmentBoundsMaxX[nearbySegmentIndex]), 0f);
-            float boundsGapZ = Mathf.Max(Mathf.Max(segmentBoundsMinZ[nearbySegmentIndex] - vertexZ, vertexZ - segmentBoundsMaxZ[nearbySegmentIndex]), 0f);
+            float boundsGapLowX = segmentBoundsMinX[nearbySegmentIndex] - vertexX;
+            float boundsGapHighX = vertexX - segmentBoundsMaxX[nearbySegmentIndex];
+            float boundsGapX = boundsGapLowX > boundsGapHighX ? boundsGapLowX : boundsGapHighX;
+            if (boundsGapX < 0f) boundsGapX = 0f;
+            float boundsGapLowZ = segmentBoundsMinZ[nearbySegmentIndex] - vertexZ;
+            float boundsGapHighZ = vertexZ - segmentBoundsMaxZ[nearbySegmentIndex];
+            float boundsGapZ = boundsGapLowZ > boundsGapHighZ ? boundsGapLowZ : boundsGapHighZ;
+            if (boundsGapZ < 0f) boundsGapZ = 0f;
             float boundsDistanceSquared = boundsGapX * boundsGapX + boundsGapZ * boundsGapZ;
             if (boundsDistanceSquared >= nearestDistanceSquared && boundsDistanceSquared >= nearestRimDistanceSquared) continue;
             float wallHeightMetres = segmentWallHeights[nearbySegmentIndex];
@@ -1819,8 +1928,8 @@ public static class TerrainSurfaceTileMeshBuilder
                 }
             }
         }
-            context.uvs2[vertexIndex] = new Vector2(nearestDistance, nearestRimDistance);
-            context.uvs3[vertexIndex] = new Vector2(nearestFootWallHeight, nearestRimWallHeight);
+            contactShadowFootRimDistances[vertexIndex] = new Vector2(nearestDistance, nearestRimDistance);
+            contactShadowWallHeights[vertexIndex] = new Vector2(nearestFootWallHeight, nearestRimWallHeight);
         }
     }
 
