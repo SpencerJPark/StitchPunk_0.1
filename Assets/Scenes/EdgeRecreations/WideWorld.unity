@@ -2774,6 +2774,234 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 118417449}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &133017895
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 133017896}
+  - component: {fileID: 133017898}
+  - component: {fileID: 133017897}
+  m_Layer: 0
+  m_Name: WideWorld_River
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &133017896
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 133017895}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 451804921}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &133017897
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 133017895}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8493fee4794ec534b8d8f140654636f9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRiver
+  profile: {fileID: 11400000, guid: 9a96536a242bf944d981a521185a7ab5, type: 2}
+  startWaterLevelMetres: NaN
+  priority: 0
+--- !u!114 &133017898
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 133017895}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dab5c7d4c32e743048dfca98e2d5914f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Splines::UnityEngine.Splines.SplineContainer
+  m_Spline:
+    m_EditModeType: 1
+    m_Knots: []
+    m_MetaData: []
+    m_Closed: 0
+    m_IntData:
+      m_Data: []
+    m_FloatData:
+      m_Data: []
+    m_Float4Data:
+      m_Data: []
+    m_ObjectData:
+      m_Data: []
+  m_Splines:
+  - m_EditModeType: 1
+    m_Knots:
+    - Position:
+        x: 40
+        y: 0
+        z: 101.937225
+      TangentIn:
+        x: -0
+        y: -0
+        z: -2.0014074
+      TangentOut:
+        x: 0
+        y: 0
+        z: 2.0014074
+      Rotation:
+        value:
+          x: 0
+          y: 0.7202418
+          z: 0
+          w: 0.69372314
+    - Position:
+        x: 60
+        y: 0
+        z: 101.18677
+      TangentIn:
+        x: -0
+        y: -0
+        z: -6.6778336
+      TangentOut:
+        x: 0
+        y: 0
+        z: 6.7085934
+      Rotation:
+        value:
+          x: 0
+          y: 0.737854
+          z: 0
+          w: 0.6749604
+    - Position:
+        x: 80
+        y: 0
+        z: 98.35928
+      TangentIn:
+        x: -0
+        y: -0
+        z: -6.6794624
+      TangentOut:
+        x: 0
+        y: 0
+        z: 6.6588526
+      Rotation:
+        value:
+          x: 0
+          y: 0.7166417
+          z: 0
+          w: 0.6974416
+    - Position:
+        x: 100
+        y: 0
+        z: 100.086266
+      TangentIn:
+        x: -0
+        y: -0
+        z: -6.673176
+      TangentOut:
+        x: 0
+        y: 0
+        z: 6.6635814
+      Rotation:
+        value:
+          x: 0
+          y: 0.69906414
+          z: 0
+          w: 0.715059
+    - Position:
+        x: 120
+        y: 0
+        z: 99.26793
+      TangentIn:
+        x: -0
+        y: -0
+        z: -6.6674237
+      TangentOut:
+        x: 0
+        y: 0
+        z: 6.666116
+      Rotation:
+        value:
+          x: 0
+          y: 0.7090648
+          z: 0
+          w: 0.7051433
+    - Position:
+        x: 140
+        y: 0
+        z: 99.86415
+      TangentIn:
+        x: -0
+        y: -0
+        z: -6.658282
+      TangentOut:
+        x: 0
+        y: 0
+        z: 6.723914
+      Rotation:
+        value:
+          x: 0
+          y: 0.73648393
+          z: 0
+          w: 0.67645496
+    - Position:
+        x: 160
+        y: 0
+        z: 95.81743
+      TangentIn:
+        x: -0
+        y: -0
+        z: -2.0405293
+      TangentOut:
+        x: 0
+        y: 0
+        z: 2.0405293
+      Rotation:
+        value:
+          x: 0
+          y: 0.77405334
+          z: 0
+          w: 0.6331203
+    m_MetaData:
+    - Mode: 0
+      Tension: 0.5
+    - Mode: 0
+      Tension: 0.5
+    - Mode: 0
+      Tension: 0.5
+    - Mode: 0
+      Tension: 0.5
+    - Mode: 0
+      Tension: 0.5
+    - Mode: 0
+      Tension: 0.5
+    - Mode: 0
+      Tension: 0.5
+    m_Closed: 0
+    m_IntData:
+      m_Data: []
+    m_FloatData:
+      m_Data: []
+    m_Float4Data:
+      m_Data: []
+    m_ObjectData:
+      m_Data: []
+  m_Knots:
+    m_KnotsLink: []
 --- !u!1 &141027453
 GameObject:
   m_ObjectHideFlags: 0
@@ -8234,68 +8462,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 285837764}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &290190875
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 290190876}
-  - component: {fileID: 290190877}
-  m_Layer: 0
-  m_Name: WideWorld_A_Big
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &290190876
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 290190875}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 81.86376, y: 0, z: 121.77029}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1748091773}
-  m_Father: {fileID: 953451964}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &290190877
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 290190875}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: 15.785675, y: 0.22971344}
-  - {x: 15.0169525, y: 7.5427933}
-  - {x: 6.712425, y: 11.241371}
-  - {x: -1.8659897, y: 10.878868}
-  - {x: -12.009949, y: 10.948936}
-  - {x: -15.911957, y: 3.8331375}
-  - {x: -18.200424, y: -3.8875656}
-  - {x: -9.008926, y: -7.841057}
-  - {x: -2.5722046, y: -14.175568}
-  - {x: 7.342613, y: -11.837166}
-  - {x: 14.711777, y: -6.93338}
-  heightMetres: 8
-  cliffStyle: {fileID: 11400000, guid: 5b36f70f668b164499132e5005a26ecd, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 1201
-  ledgeMetres: 3
 --- !u!1 &295998229
 GameObject:
   m_ObjectHideFlags: 0
@@ -13366,6 +13532,97 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 449057497}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &449586647
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 449586648}
+  - component: {fileID: 449586649}
+  m_Layer: 0
+  m_Name: WideWorld_E_Hollow
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &449586648
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 449586647}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 73.95336, y: 0, z: 86.99994}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1872956646}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &449586649
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 449586647}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: 8.310959, y: 0.000061035156}
+  - {x: 6.1928635, y: 6.146286}
+  - {x: 0.04663849, y: 8.436462}
+  - {x: -6.5597, y: 6.6063995}
+  - {x: -8.166107, y: 0.000061035156}
+  - {x: -5.86644, y: -5.9130173}
+  - {x: 0.04663849, y: -9.327782}
+  - {x: 5.9951706, y: -5.948471}
+  heightMetres: -0.8
+  cliffStyle: {fileID: 11400000, guid: 5b36f70f668b164499132e5005a26ecd, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 1201
+  ledgeMetres: 3
+--- !u!1 &451804920
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 451804921}
+  m_Layer: 0
+  m_Name: WideWorldWater
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &451804921
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 451804920}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 133017896}
+  - {fileID: 1681312203}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &453351117
 GameObject:
   m_ObjectHideFlags: 0
@@ -15846,65 +16103,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 543573203}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &544405543
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 544405544}
-  - component: {fileID: 544405545}
-  m_Layer: 0
-  m_Name: WideWorld_C_Low
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &544405544
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 544405543}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 125.94254, y: 0, z: 120.86301}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 953451964}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &544405545
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 544405543}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: 9.359734, y: 0.13699341}
-  - {x: 7.130699, y: 4.8851166}
-  - {x: 2.1129532, y: 9.462799}
-  - {x: -4.14933, y: 5.966095}
-  - {x: -9.233871, y: 2.8424072}
-  - {x: -10.373222, y: -2.9001694}
-  - {x: -4.9194717, y: -6.759239}
-  - {x: 1.926094, y: -8.341049}
-  - {x: 8.14637, y: -5.2929306}
-  heightMetres: 2.5
-  cliffStyle: {fileID: 11400000, guid: 5b36f70f668b164499132e5005a26ecd, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 1201
-  ledgeMetres: 3
 --- !u!1 &545568320
 GameObject:
   m_ObjectHideFlags: 0
@@ -16668,7 +16866,7 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 576400824}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &582831282
+--- !u!1 &577250159
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -16676,31 +16874,57 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 582831283}
+  - component: {fileID: 577250160}
+  - component: {fileID: 577250161}
   m_Layer: 0
-  m_Name: WideWorldWater
+  m_Name: WideWorld_C_Low
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &582831283
+--- !u!4 &577250160
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 582831282}
+  m_GameObject: {fileID: 577250159}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 125.94254, y: 0, z: 120.86301}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 2044558491}
-  - {fileID: 931046434}
-  m_Father: {fileID: 0}
+  m_Children: []
+  m_Father: {fileID: 1872956646}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &577250161
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 577250159}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: 9.359734, y: 0.13699341}
+  - {x: 7.130699, y: 4.8851166}
+  - {x: 2.1129532, y: 9.462799}
+  - {x: -4.14933, y: 5.966095}
+  - {x: -9.233871, y: 2.8424072}
+  - {x: -10.373222, y: -2.9001694}
+  - {x: -4.9194717, y: -6.759239}
+  - {x: 1.926094, y: -8.341049}
+  - {x: 8.14637, y: -5.2929306}
+  heightMetres: 2.5
+  cliffStyle: {fileID: 11400000, guid: 5b36f70f668b164499132e5005a26ecd, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 1201
+  ledgeMetres: 3
 --- !u!1 &583330007
 GameObject:
   m_ObjectHideFlags: 0
@@ -21500,6 +21724,55 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &776122898
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 776122899}
+  - component: {fileID: 776122900}
+  m_Layer: 0
+  m_Name: Ramp
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &776122899
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 776122898}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1357140009}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &776122900
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 776122898}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 252fb6b1541c3084b9390be6d082eacd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRamp
+  controlEdgeIndex: 0
+  alongEdge01: 0.5
+  widthMetres: 6
+  runMetres: 9
+  protrudes: 1
 --- !u!1 &778389416
 GameObject:
   m_ObjectHideFlags: 0
@@ -23488,66 +23761,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 852062419}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &853113674
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 853113675}
-  - component: {fileID: 853113676}
-  m_Layer: 0
-  m_Name: WideWorld_D_Shelf
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &853113675
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 853113674}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 107.4504, y: 0, z: 91.99362}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 953451964}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &853113676
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 853113674}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: 13.45414, y: 0.006378174}
-  - {x: 11.067261, y: 2.0441208}
-  - {x: 5.678833, y: 4.2160263}
-  - {x: -3.564911, y: 3.3832169}
-  - {x: -12.601036, y: 2.554245}
-  - {x: -16.288422, y: 0.006378174}
-  - {x: -10.419685, y: -2.118866}
-  - {x: -4.565216, y: -4.191429}
-  - {x: 4.992943, y: -3.6403427}
-  - {x: 12.2460785, y: -2.2597504}
-  heightMetres: 1.3
-  cliffStyle: {fileID: 11400000, guid: 5b36f70f668b164499132e5005a26ecd, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 1201
-  ledgeMetres: 3
 --- !u!1 &855170290
 GameObject:
   m_ObjectHideFlags: 0
@@ -25742,55 +25955,6 @@ MonoBehaviour:
       m_Data: []
   m_Knots:
     m_KnotsLink: []
---- !u!1 &931046433
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 931046434}
-  - component: {fileID: 931046435}
-  m_Layer: 0
-  m_Name: WideWorld_Pond
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &931046434
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 931046433}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 582831283}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &931046435
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 931046433}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3f947b8d612836343b9410bfc8660e06, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainWaterBody
-  waterLevelMetres: -0.3
-  boundsMin: {x: 68, y: -50, z: 81}
-  boundsMax: {x: 80, y: 50, z: 93}
-  profile: {fileID: 11400000, guid: 9a96536a242bf944d981a521185a7ab5, type: 2}
-  priority: 0
 --- !u!1 &931536882
 GameObject:
   m_ObjectHideFlags: 0
@@ -26742,42 +26906,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 953080610}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &953451963
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 953451964}
-  m_Layer: 0
-  m_Name: Plateaus
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &953451964
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 953451963}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 290190876}
-  - {fileID: 1008163024}
-  - {fileID: 544405544}
-  - {fileID: 853113675}
-  - {fileID: 1883539152}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &953916252
 GameObject:
   m_ObjectHideFlags: 0
@@ -28848,65 +28976,6 @@ MonoBehaviour:
       y: 1319059288
       z: 4124864142
       w: 3864082935
---- !u!1 &1008163023
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1008163024}
-  - component: {fileID: 1008163025}
-  m_Layer: 0
-  m_Name: WideWorld_B_Tier
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1008163024
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1008163023}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 80.662506, y: 0, z: 122.95258}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 953451964}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1008163025
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1008163023}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: 7.158943, y: 0.047416687}
-  - {x: 6.1366577, y: 4.3419876}
-  - {x: 1.1224594, y: 5.9684525}
-  - {x: -4.1305466, y: 5.6315994}
-  - {x: -7.0234375, y: 2.0763702}
-  - {x: -7.320801, y: -2.0694733}
-  - {x: -3.8829727, y: -5.188362}
-  - {x: 1.1793365, y: -6.1356735}
-  - {x: 6.760315, y: -4.6723404}
-  heightMetres: 11
-  cliffStyle: {fileID: 11400000, guid: 5b36f70f668b164499132e5005a26ecd, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 1201
-  ledgeMetres: 3
 --- !u!1 &1011849726
 GameObject:
   m_ObjectHideFlags: 0
@@ -33162,6 +33231,66 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1221322720}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1223083997
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1223083998}
+  - component: {fileID: 1223083999}
+  m_Layer: 0
+  m_Name: WideWorld_D_Shelf
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1223083998
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1223083997}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 107.4504, y: 0, z: 91.99362}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1872956646}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1223083999
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1223083997}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: 13.45414, y: 0.006378174}
+  - {x: 11.067261, y: 2.0441208}
+  - {x: 5.678833, y: 4.2160263}
+  - {x: -3.564911, y: 3.3832169}
+  - {x: -12.601036, y: 2.554245}
+  - {x: -16.288422, y: 0.006378174}
+  - {x: -10.419685, y: -2.118866}
+  - {x: -4.565216, y: -4.191429}
+  - {x: 4.992943, y: -3.6403427}
+  - {x: 12.2460785, y: -2.2597504}
+  heightMetres: 1.3
+  cliffStyle: {fileID: 11400000, guid: 5b36f70f668b164499132e5005a26ecd, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 1201
+  ledgeMetres: 3
 --- !u!1 &1230595604
 GameObject:
   m_ObjectHideFlags: 0
@@ -36642,6 +36771,68 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1356919924}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1357140008
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1357140009}
+  - component: {fileID: 1357140010}
+  m_Layer: 0
+  m_Name: WideWorld_A_Big
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1357140009
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1357140008}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 81.86376, y: 0, z: 121.77029}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 776122899}
+  m_Father: {fileID: 1872956646}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1357140010
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1357140008}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: 15.785675, y: 0.22971344}
+  - {x: 15.0169525, y: 7.5427933}
+  - {x: 6.712425, y: 11.241371}
+  - {x: -1.8659897, y: 10.878868}
+  - {x: -12.009949, y: 10.948936}
+  - {x: -15.911957, y: 3.8331375}
+  - {x: -18.200424, y: -3.8875656}
+  - {x: -9.008926, y: -7.841057}
+  - {x: -2.5722046, y: -14.175568}
+  - {x: 7.342613, y: -11.837166}
+  - {x: 14.711777, y: -6.93338}
+  heightMetres: 8
+  cliffStyle: {fileID: 11400000, guid: 5b36f70f668b164499132e5005a26ecd, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 1201
+  ledgeMetres: 3
 --- !u!1 &1358805079
 GameObject:
   m_ObjectHideFlags: 0
@@ -38618,6 +38809,65 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1435056702}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1440471011
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1440471012}
+  - component: {fileID: 1440471013}
+  m_Layer: 0
+  m_Name: WideWorld_B_Tier
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1440471012
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1440471011}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 80.662506, y: 0, z: 122.95258}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1872956646}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1440471013
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1440471011}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: 7.158943, y: 0.047416687}
+  - {x: 6.1366577, y: 4.3419876}
+  - {x: 1.1224594, y: 5.9684525}
+  - {x: -4.1305466, y: 5.6315994}
+  - {x: -7.0234375, y: 2.0763702}
+  - {x: -7.320801, y: -2.0694733}
+  - {x: -3.8829727, y: -5.188362}
+  - {x: 1.1793365, y: -6.1356735}
+  - {x: 6.760315, y: -4.6723404}
+  heightMetres: 11
+  cliffStyle: {fileID: 11400000, guid: 5b36f70f668b164499132e5005a26ecd, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 1201
+  ledgeMetres: 3
 --- !u!1 &1442262881
 GameObject:
   m_ObjectHideFlags: 0
@@ -46220,6 +46470,55 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1674375206}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1681312202
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1681312203}
+  - component: {fileID: 1681312204}
+  m_Layer: 0
+  m_Name: WideWorld_Pond
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1681312203
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1681312202}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 451804921}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1681312204
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1681312202}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f947b8d612836343b9410bfc8660e06, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainWaterBody
+  waterLevelMetres: -0.3
+  boundsMin: {x: 68, y: -50, z: 81}
+  boundsMax: {x: 80, y: 50, z: 93}
+  profile: {fileID: 11400000, guid: 9a96536a242bf944d981a521185a7ab5, type: 2}
+  priority: 0
 --- !u!1 &1682105433
 GameObject:
   m_ObjectHideFlags: 0
@@ -48572,55 +48871,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1741880415}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &1748091772
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1748091773}
-  - component: {fileID: 1748091774}
-  m_Layer: 0
-  m_Name: Ramp
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1748091773
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1748091772}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 290190876}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1748091774
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1748091772}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 252fb6b1541c3084b9390be6d082eacd, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRamp
-  controlEdgeIndex: 0
-  alongEdge01: 0.5
-  widthMetres: 6
-  runMetres: 9
-  protrudes: 1
 --- !u!1 &1752788202
 GameObject:
   m_ObjectHideFlags: 0
@@ -51113,6 +51363,42 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1872851216}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1872956645
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1872956646}
+  m_Layer: 0
+  m_Name: Plateaus
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1872956646
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1872956645}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1357140009}
+  - {fileID: 1440471012}
+  - {fileID: 577250160}
+  - {fileID: 1223083998}
+  - {fileID: 449586648}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1874201064
 GameObject:
   m_ObjectHideFlags: 0
@@ -51643,64 +51929,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1881728935}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &1883539151
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1883539152}
-  - component: {fileID: 1883539153}
-  m_Layer: 0
-  m_Name: WideWorld_E_Hollow
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1883539152
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1883539151}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 73.95336, y: 0, z: 86.99994}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 953451964}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1883539153
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1883539151}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: 8.310959, y: 0.000061035156}
-  - {x: 6.1928635, y: 6.146286}
-  - {x: 0.04663849, y: 8.436462}
-  - {x: -6.5597, y: 6.6063995}
-  - {x: -8.166107, y: 0.000061035156}
-  - {x: -5.86644, y: -5.9130173}
-  - {x: 0.04663849, y: -9.327782}
-  - {x: 5.9951706, y: -5.948471}
-  heightMetres: -0.8
-  cliffStyle: {fileID: 11400000, guid: 5b36f70f668b164499132e5005a26ecd, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 1201
-  ledgeMetres: 3
 --- !u!1 &1888400370
 GameObject:
   m_ObjectHideFlags: 0
@@ -56383,234 +56611,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2041542739}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &2044558490
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2044558491}
-  - component: {fileID: 2044558493}
-  - component: {fileID: 2044558492}
-  m_Layer: 0
-  m_Name: WideWorld_River
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &2044558491
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2044558490}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 582831283}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2044558492
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2044558490}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8493fee4794ec534b8d8f140654636f9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRiver
-  profile: {fileID: 11400000, guid: 9a96536a242bf944d981a521185a7ab5, type: 2}
-  startWaterLevelMetres: NaN
-  priority: 0
---- !u!114 &2044558493
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2044558490}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dab5c7d4c32e743048dfca98e2d5914f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Splines::UnityEngine.Splines.SplineContainer
-  m_Spline:
-    m_EditModeType: 1
-    m_Knots: []
-    m_MetaData: []
-    m_Closed: 0
-    m_IntData:
-      m_Data: []
-    m_FloatData:
-      m_Data: []
-    m_Float4Data:
-      m_Data: []
-    m_ObjectData:
-      m_Data: []
-  m_Splines:
-  - m_EditModeType: 1
-    m_Knots:
-    - Position:
-        x: 40
-        y: 0
-        z: 101.937225
-      TangentIn:
-        x: -0
-        y: -0
-        z: -2.0014074
-      TangentOut:
-        x: 0
-        y: 0
-        z: 2.0014074
-      Rotation:
-        value:
-          x: 0
-          y: 0.7202418
-          z: 0
-          w: 0.69372314
-    - Position:
-        x: 60
-        y: 0
-        z: 101.18677
-      TangentIn:
-        x: -0
-        y: -0
-        z: -6.6778336
-      TangentOut:
-        x: 0
-        y: 0
-        z: 6.7085934
-      Rotation:
-        value:
-          x: 0
-          y: 0.737854
-          z: 0
-          w: 0.6749604
-    - Position:
-        x: 80
-        y: 0
-        z: 98.35928
-      TangentIn:
-        x: -0
-        y: -0
-        z: -6.6794624
-      TangentOut:
-        x: 0
-        y: 0
-        z: 6.6588526
-      Rotation:
-        value:
-          x: 0
-          y: 0.7166417
-          z: 0
-          w: 0.6974416
-    - Position:
-        x: 100
-        y: 0
-        z: 100.086266
-      TangentIn:
-        x: -0
-        y: -0
-        z: -6.673176
-      TangentOut:
-        x: 0
-        y: 0
-        z: 6.6635814
-      Rotation:
-        value:
-          x: 0
-          y: 0.69906414
-          z: 0
-          w: 0.715059
-    - Position:
-        x: 120
-        y: 0
-        z: 99.26793
-      TangentIn:
-        x: -0
-        y: -0
-        z: -6.6674237
-      TangentOut:
-        x: 0
-        y: 0
-        z: 6.666116
-      Rotation:
-        value:
-          x: 0
-          y: 0.7090648
-          z: 0
-          w: 0.7051433
-    - Position:
-        x: 140
-        y: 0
-        z: 99.86415
-      TangentIn:
-        x: -0
-        y: -0
-        z: -6.658282
-      TangentOut:
-        x: 0
-        y: 0
-        z: 6.723914
-      Rotation:
-        value:
-          x: 0
-          y: 0.73648393
-          z: 0
-          w: 0.67645496
-    - Position:
-        x: 160
-        y: 0
-        z: 95.81743
-      TangentIn:
-        x: -0
-        y: -0
-        z: -2.0405293
-      TangentOut:
-        x: 0
-        y: 0
-        z: 2.0405293
-      Rotation:
-        value:
-          x: 0
-          y: 0.77405334
-          z: 0
-          w: 0.6331203
-    m_MetaData:
-    - Mode: 0
-      Tension: 0.5
-    - Mode: 0
-      Tension: 0.5
-    - Mode: 0
-      Tension: 0.5
-    - Mode: 0
-      Tension: 0.5
-    - Mode: 0
-      Tension: 0.5
-    - Mode: 0
-      Tension: 0.5
-    - Mode: 0
-      Tension: 0.5
-    m_Closed: 0
-    m_IntData:
-      m_Data: []
-    m_FloatData:
-      m_Data: []
-    m_Float4Data:
-      m_Data: []
-    m_ObjectData:
-      m_Data: []
-  m_Knots:
-    m_KnotsLink: []
 --- !u!1 &2049877835
 GameObject:
   m_ObjectHideFlags: 0
@@ -61248,5 +61248,5 @@ SceneRoots:
   - {fileID: 1389416328}
   - {fileID: 4995071216063961432}
   - {fileID: 736659703}
-  - {fileID: 953451964}
-  - {fileID: 582831283}
+  - {fileID: 1872956646}
+  - {fileID: 451804921}

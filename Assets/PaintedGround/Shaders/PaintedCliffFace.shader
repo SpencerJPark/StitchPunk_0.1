@@ -669,11 +669,17 @@ Shader "Painted/CliffFace"
                     albedo *= 1.0 + _FacetValueJitter * (1.0 - 0.8 * _FacetToneSoftness) * FacetValueHash(normalWS);
 
                 // Rim transition strip: one unconditional sample (derivatives stay valid), used after the snow block and for the face ramp.
+                // PNG row 0 is the rim and Unity's v = 0 is the bottom row, so v = 1 - depthFraction (the generator is not flipped).
+                // depthFraction 0 sits 0.08 m above the rim so dabs wrap the fillet; the mask is zero before the clamp row.
                 float rimTransitionDepthSpan = max(min(_RimTransition.z * wallHeight, wallHeight * 0.4), 0.01);
-                float2 rimTransitionUv = float2(IN.uv.x / max(_RimTransition.w, 0.01), saturate(heightBelowTop / rimTransitionDepthSpan));
-                float4 rimTransitionStrip = SAMPLE_TEXTURE2D_GRAD(_RimTransitionTex, sampler_trilinear_repeat_aniso8, rimTransitionUv,
-                                                                  float2(ddx(IN.uv.x / max(_RimTransition.w, 0.01)), ddx(heightBelowTop / rimTransitionDepthSpan)),
-                                                                  float2(ddy(IN.uv.x / max(_RimTransition.w, 0.01)), ddy(heightBelowTop / rimTransitionDepthSpan)));
+                float rimTransitionFilletLead = 0.08;
+                float rimTransitionDepthFraction = (heightBelowTop + rimTransitionFilletLead) / (rimTransitionDepthSpan + rimTransitionFilletLead);
+                float rimTransitionU = IN.uv.x / max(_RimTransition.w, 0.01);
+                float rimTransitionV = 1.0 - saturate(rimTransitionDepthFraction);
+                float4 rimTransitionStrip = SAMPLE_TEXTURE2D_GRAD(_RimTransitionTex, sampler_trilinear_repeat_aniso8, float2(rimTransitionU, rimTransitionV),
+                                                                  float2(ddx(rimTransitionU), ddx(rimTransitionV)),
+                                                                  float2(ddy(rimTransitionU), ddy(rimTransitionV)));
+                float rimTransitionClampFade = 1.0 - smoothstep(0.85, 1.0, rimTransitionDepthFraction);
                 float rimTransitionLowerHalfFade = 1.0 - smoothstep(0.3 * wallHeight, 0.5 * wallHeight, heightBelowTop);
                 if (!isPaintedStep)
                 {
@@ -718,7 +724,7 @@ Shader "Painted/CliffFace"
                 if (!isPaintedStep && _RimTransition.x > 0.0001)
                 {
                     float rimFillPresence = smoothstep(0.1, 0.6, RimFillDabCoverage(IN.positionWS.xz, saturate(_CliffSnowCover.x)));
-                    float rimTransitionDabMask = smoothstep(0.35, 0.65, rimTransitionStrip.r) * rimFillPresence * _RimTransition.x * rimTransitionLowerHalfFade;
+                    float rimTransitionDabMask = smoothstep(0.35, 0.65, rimTransitionStrip.r) * rimFillPresence * _RimTransition.x * rimTransitionLowerHalfFade * rimTransitionClampFade * saturate(_CliffSnowCover.x * 4.0);
                     float3 rimTransitionFillColour = 0.82 * _CliffSnowColour.rgb * lerp(1.0, facetTone, 0.4);
                     albedo = lerp(albedo, rimTransitionFillColour, saturate(rimTransitionDabMask));
                 }
