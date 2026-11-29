@@ -1,0 +1,312 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using System.Text;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+// Stitch Punk > Terrain > Edge Recreations: terrain laid out from the traced outlines in Tools/terrain_edge_mock/edge_recreations.py
+public static class EdgeRecreationScenes
+{
+    const float ReferenceWidthPixels = 2000f;
+    const float ReferenceHeightPixels = 1125f;
+    const float CameraFieldOfViewDegrees = 30f;
+    const float CameraPitchDegrees = 52f;
+    const float WorldLimitMetres = 150f;
+    const string ScenesFolder = "Assets/Scenes/EdgeRecreations";
+    const string CliffStyleFolder = "Assets/ScriptableObjects/Terrain/CliffStyles/";
+    const uint FixedDetailSeed = 1201u;
+    static readonly Vector3 FrameCentre = new Vector3(100f, 0f, 100f);
+
+    static readonly Vector2[] Edges1Rim =
+    {
+        new Vector2(0, 298), new Vector2(300, 300), new Vector2(310, 296), new Vector2(750, 296), new Vector2(762, 300), new Vector2(860, 345),
+        new Vector2(960, 405), new Vector2(1060, 455), new Vector2(1200, 490), new Vector2(1330, 512), new Vector2(1500, 520),
+        new Vector2(1680, 515), new Vector2(1800, 535), new Vector2(2000, 548)
+    };
+
+    static readonly Vector2[] Edges2Bank =
+    {
+        new Vector2(505, 0), new Vector2(498, 70), new Vector2(480, 150), new Vector2(440, 230), new Vector2(330, 330), new Vector2(240, 400),
+        new Vector2(170, 500), new Vector2(120, 620), new Vector2(40, 720), new Vector2(0, 790)
+    };
+
+    static readonly Vector2[] Edges2Rim =
+    {
+        new Vector2(1228, 8), new Vector2(1236, 120), new Vector2(1290, 182), new Vector2(1300, 240), new Vector2(1400, 242),
+        new Vector2(1500, 252), new Vector2(1560, 216), new Vector2(1700, 236), new Vector2(1790, 292), new Vector2(1835, 300)
+    };
+
+    static readonly Vector2[] Edges3SandOutline =
+    {
+        new Vector2(1000, 0), new Vector2(900, 130), new Vector2(760, 170), new Vector2(700, 250), new Vector2(640, 330), new Vector2(600, 430),
+        new Vector2(600, 500), new Vector2(800, 492), new Vector2(1000, 486), new Vector2(1200, 480), new Vector2(1400, 470),
+        new Vector2(1500, 430), new Vector2(1580, 330), new Vector2(1600, 270), new Vector2(1500, 200), new Vector2(1420, 130),
+        new Vector2(1400, 0)
+    };
+
+    static readonly Vector2[] Edges3ShelfOutline =
+    {
+        new Vector2(880, 620), new Vector2(1000, 600), new Vector2(1500, 560), new Vector2(1700, 600), new Vector2(1830, 720),
+        new Vector2(1840, 860), new Vector2(1300, 882), new Vector2(900, 870), new Vector2(870, 740)
+    };
+
+    static readonly Vector2[] Edges3LeftShelfOutline =
+    {
+        new Vector2(300, 60), new Vector2(700, 130), new Vector2(690, 250), new Vector2(620, 330), new Vector2(580, 480), new Vector2(480, 300),
+        new Vector2(330, 200)
+    };
+
+    static readonly Vector2[] Edges3NeedlesOutline =
+    {
+        new Vector2(1440, 0), new Vector2(1470, 80), new Vector2(1560, 180), new Vector2(1680, 280), new Vector2(1720, 340),
+        new Vector2(2000, 340), new Vector2(2000, 0)
+    };
+
+    [MenuItem("Stitch Punk/Terrain/Edge Recreations/Build Edges1")]
+    static void BuildEdges1FromMenu()
+    {
+        Debug.Log("[EdgeRecreations] " + Build(1));
+    }
+
+    [MenuItem("Stitch Punk/Terrain/Edge Recreations/Build Edges2")]
+    static void BuildEdges2FromMenu()
+    {
+        Debug.Log("[EdgeRecreations] " + Build(2));
+    }
+
+    [MenuItem("Stitch Punk/Terrain/Edge Recreations/Build Edges3")]
+    static void BuildEdges3FromMenu()
+    {
+        Debug.Log("[EdgeRecreations] " + Build(3));
+    }
+
+    public static string Build(int referenceNumber)
+    {
+        if (referenceNumber < 1 || referenceNumber > 3) return "Reference number must be 1, 2 or 3.";
+        if (!AssetDatabase.IsValidFolder("Assets/Scenes/EdgeRecreations")) AssetDatabase.CreateFolder("Assets/Scenes", "EdgeRecreations");
+
+        string name = "Edges" + referenceNumber;
+        TerrainTestWorldBuilder.TerrainWorldBuildTarget target = new TerrainTestWorldBuilder.TerrainWorldBuildTarget
+        {
+            scenePath = ScenesFolder + "/" + name + ".unity",
+            tileFolder = "Assets/Terrain/EdgeRecreations/" + name,
+            subSceneName = name + "_Sub",
+            subScenePath = ScenesFolder + "/" + name + "_Sub.unity",
+            progressTitle = "Edge recreation " + referenceNumber
+        };
+
+        StringBuilder report = new StringBuilder();
+        string worldReport = TerrainTestWorldBuilder.BuildWorld(target, 3, delegate(int tilesPerSide)
+        {
+            PopulateRecreation(referenceNumber, report);
+        });
+        return worldReport + " | " + report;
+    }
+
+    static void PopulateRecreation(int referenceNumber, StringBuilder report)
+    {
+        // Matched to the references' scale: a 1.5 m character stands about 110 px tall there (about 73 px per metre).
+        float cameraDistanceMetres = referenceNumber == 1 ? 30f : referenceNumber == 2 ? 30f : 26f;
+        Camera camera = CreateRecreationCamera(cameraDistanceMetres);
+
+        GameObject plateausRoot = new GameObject("Plateaus");
+        SceneManager.MoveGameObjectToScene(plateausRoot, EditorSceneManager.GetActiveScene());
+        Transform root = plateausRoot.transform;
+
+        TerrainCliffStyle rockStyle = LoadStyle("Rock");
+        TerrainCliffStyle dirtBankStyle = LoadStyle("DirtBank");
+        TerrainCliffStyle shoreStyle = LoadStyle("Shore");
+
+        if (referenceNumber == 1)
+        {
+            CreatePlateau("Edges1_Cliff", root, BuildEdges1Polygon(camera), 7f, rockStyle);
+        }
+        else if (referenceNumber == 2)
+        {
+            List<Vector2> rim = ProjectAll(camera, Edges2Rim, 4.5f);
+            CreatePlateau("Edges2_Outcrop", root, BuildEdges2OutcropPolygon(rim), 4.5f, rockStyle);
+            List<Vector2> bank = ProjectAll(camera, Edges2Bank, 0f);
+            CreatePlateau("Edges2_DirtPit", root, BuildEdges2PitPolygon(bank), -0.6f, dirtBankStyle);
+        }
+        else
+        {
+            CreatePlateau("Edges3_Sand", root, ProjectAll(camera, Edges3SandOutline, 0f), 0.5f, shoreStyle);
+            CreatePlateau("Edges3_Shelf", root, ProjectAll(camera, Edges3ShelfOutline, 0f), 0.2f, rockStyle);
+            CreatePlateau("Edges3_LeftShelf", root, ProjectAll(camera, Edges3LeftShelfOutline, 0f), 0.2f, rockStyle);
+            CreatePlateau("Edges3_Needles", root, ProjectNeedles(camera), 1.4f, rockStyle);
+            CreateWaterBody(root);
+        }
+
+        // New tile subscenes are created closed, so their TerrainTile objects are not loaded until opened.
+        List<Unity.Scenes.SubScene> tileSubScenes = new List<Unity.Scenes.SubScene>();
+        foreach (Unity.Scenes.SubScene subScene in Object.FindObjectsByType<Unity.Scenes.SubScene>(FindObjectsInactive.Include))
+            if (subScene.name.StartsWith("Tile_")) tileSubScenes.Add(subScene);
+        Unity.Scenes.Editor.SubSceneUtility.EditScene(tileSubScenes.ToArray());
+
+        int rebuiltTiles = 0;
+        foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
+        {
+            TerrainTileBuilder.Rebuild(tile);
+            rebuiltTiles++;
+        }
+        if (referenceNumber == 3) TerrainWaterBaker.RebakeAllWater(false);
+        report.Append("plateaus=" + root.childCount + " tilesRebuilt=" + rebuiltTiles);
+    }
+
+    static Camera CreateRecreationCamera(float cameraDistanceMetres)
+    {
+        GameObject cameraObject = new GameObject("RecreationCamera");
+        SceneManager.MoveGameObjectToScene(cameraObject, EditorSceneManager.GetActiveScene());
+        Quaternion rotation = Quaternion.Euler(CameraPitchDegrees, 0f, 0f);
+        cameraObject.transform.rotation = rotation;
+        cameraObject.transform.position = FrameCentre - rotation * Vector3.forward * cameraDistanceMetres;
+        Camera camera = cameraObject.AddComponent<Camera>();
+        camera.fieldOfView = CameraFieldOfViewDegrees;
+        camera.aspect = ReferenceWidthPixels / ReferenceHeightPixels;
+        camera.enabled = false;
+        return camera;
+    }
+
+    static TerrainCliffStyle LoadStyle(string styleName)
+    {
+        TerrainCliffStyle style = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(CliffStyleFolder + "CliffStyle_" + styleName + ".asset");
+        if (style == null) Debug.LogWarning("[EdgeRecreations] Cliff style " + styleName + " not found.");
+        return style;
+    }
+
+    static Vector3 PixelToPlane(Camera camera, float pixelX, float pixelY, float planeY)
+    {
+        camera.aspect = ReferenceWidthPixels / ReferenceHeightPixels;
+        Ray ray = camera.ViewportPointToRay(new Vector3(pixelX / ReferenceWidthPixels, 1f - pixelY / ReferenceHeightPixels, 0f));
+        float distanceAlongRay = (planeY - ray.origin.y) / ray.direction.y;
+        return ray.origin + ray.direction * distanceAlongRay;
+    }
+
+    static List<Vector2> ProjectAll(Camera camera, Vector2[] pixels, float planeY)
+    {
+        List<Vector2> worldPoints = new List<Vector2>(pixels.Length);
+        for (int pixelIndex = 0; pixelIndex < pixels.Length; pixelIndex++)
+        {
+            Vector3 world = PixelToPlane(camera, pixels[pixelIndex].x, pixels[pixelIndex].y, planeY);
+            worldPoints.Add(new Vector2(world.x, world.z));
+        }
+        return worldPoints;
+    }
+
+    // Points on the frame's right or top edge are pushed 30 m past it so the needles bank has no visible end.
+    static List<Vector2> ProjectNeedles(Camera camera)
+    {
+        const float OverscanMetres = 30f;
+        List<Vector2> worldPoints = new List<Vector2>(Edges3NeedlesOutline.Length);
+        for (int pixelIndex = 0; pixelIndex < Edges3NeedlesOutline.Length; pixelIndex++)
+        {
+            Vector2 pixel = Edges3NeedlesOutline[pixelIndex];
+            Vector3 world = PixelToPlane(camera, pixel.x, pixel.y, 0f);
+            Vector2 worldPoint = new Vector2(world.x, world.z);
+            if (pixel.x >= ReferenceWidthPixels) worldPoint.x += OverscanMetres;
+            if (pixel.y <= 0f) worldPoint.y += OverscanMetres;
+            worldPoints.Add(worldPoint);
+        }
+        return worldPoints;
+    }
+
+    static List<Vector2> BuildEdges1Polygon(Camera camera)
+    {
+        const float SidewaysMetres = 30f;
+        const float FarMetres = 70f;
+        List<Vector2> rim = ProjectAll(camera, Edges1Rim, 7f);
+        Vector2 first = rim[0];
+        Vector2 last = rim[rim.Count - 1];
+        Vector2 startDirection = (first - rim[1]).normalized;
+        Vector2 endDirection = (last - rim[rim.Count - 2]).normalized;
+        Vector2 extendedFirst = first + startDirection * SidewaysMetres;
+        Vector2 extendedLast = last + endDirection * SidewaysMetres;
+
+        List<Vector2> polygon = new List<Vector2>(rim.Count + 4);
+        polygon.Add(extendedFirst);
+        polygon.AddRange(rim);
+        polygon.Add(extendedLast);
+        polygon.Add(new Vector2(extendedLast.x + SidewaysMetres, extendedLast.y + FarMetres));
+        polygon.Add(new Vector2(extendedFirst.x - SidewaysMetres, extendedFirst.y + FarMetres));
+        return polygon;
+    }
+
+    static List<Vector2> BuildEdges2OutcropPolygon(List<Vector2> rim)
+    {
+        const float FarMetres = 40f;
+        const float RightMetres = 30f;
+        float farthestZ = float.MinValue;
+        for (int pointIndex = 0; pointIndex < rim.Count; pointIndex++)
+        {
+            if (rim[pointIndex].y > farthestZ) farthestZ = rim[pointIndex].y;
+        }
+        Vector2 first = rim[0];
+        Vector2 last = rim[rim.Count - 1];
+
+        List<Vector2> polygon = new List<Vector2>(rim);
+        polygon.Add(new Vector2(last.x + RightMetres, last.y));
+        polygon.Add(new Vector2(last.x + RightMetres, farthestZ + FarMetres));
+        polygon.Add(new Vector2(first.x, farthestZ + FarMetres));
+        return polygon;
+    }
+
+    static List<Vector2> BuildEdges2PitPolygon(List<Vector2> bank)
+    {
+        const float FarMetres = 40f;
+        const float LeftMetres = 30f;
+        float farthestZ = float.MinValue;
+        float leftmostX = float.MaxValue;
+        for (int pointIndex = 0; pointIndex < bank.Count; pointIndex++)
+        {
+            if (bank[pointIndex].y > farthestZ) farthestZ = bank[pointIndex].y;
+            if (bank[pointIndex].x < leftmostX) leftmostX = bank[pointIndex].x;
+        }
+
+        List<Vector2> polygon = new List<Vector2>(bank);
+        polygon.Add(new Vector2(leftmostX - LeftMetres, bank[bank.Count - 1].y));
+        polygon.Add(new Vector2(leftmostX - LeftMetres, farthestZ + FarMetres));
+        polygon.Add(new Vector2(bank[0].x, farthestZ + FarMetres));
+        return polygon;
+    }
+
+    static TerrainPlateau CreatePlateau(string plateauName, Transform parentTransform, List<Vector2> worldPoints, float heightMetres, TerrainCliffStyle style)
+    {
+        Vector2 centroid = Vector2.zero;
+        for (int pointIndex = 0; pointIndex < worldPoints.Count; pointIndex++)
+        {
+            worldPoints[pointIndex] = new Vector2(
+                Mathf.Clamp(worldPoints[pointIndex].x, -WorldLimitMetres, WorldLimitMetres),
+                Mathf.Clamp(worldPoints[pointIndex].y, -WorldLimitMetres, WorldLimitMetres));
+            centroid += worldPoints[pointIndex];
+        }
+        centroid /= worldPoints.Count;
+
+        GameObject plateauObject = new GameObject(plateauName);
+        plateauObject.transform.SetParent(parentTransform, false);
+        plateauObject.transform.position = new Vector3(centroid.x, 0f, centroid.y);
+        TerrainPlateau plateau = plateauObject.AddComponent<TerrainPlateau>();
+        plateau.controlPointsLocal = new List<Vector2>(worldPoints.Count);
+        for (int pointIndex = 0; pointIndex < worldPoints.Count; pointIndex++)
+        {
+            plateau.controlPointsLocal.Add(worldPoints[pointIndex] - centroid);
+        }
+        plateau.heightMetres = heightMetres;
+        plateau.cliffStyle = style;
+        plateau.detailSeed = FixedDetailSeed;
+        return plateau;
+    }
+
+    static void CreateWaterBody(Transform parentTransform)
+    {
+        const float HalfExtentMetres = 60f;
+        GameObject waterObject = new GameObject("Edges3_Water");
+        waterObject.transform.SetParent(parentTransform, false);
+        TerrainWaterBody water = waterObject.AddComponent<TerrainWaterBody>();
+        water.waterLevelMetres = 0.35f;
+        water.boundsMin = new Vector3(FrameCentre.x - HalfExtentMetres, -50f, FrameCentre.z - HalfExtentMetres);
+        water.boundsMax = new Vector3(FrameCentre.x + HalfExtentMetres, 50f, FrameCentre.z + HalfExtentMetres);
+    }
+}
+#endif

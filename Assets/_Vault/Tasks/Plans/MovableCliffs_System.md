@@ -1,5 +1,5 @@
 ---
-status: waves 0-2 built 2026-11-28 (section 8); wave 2 owner walk open; MC-Q1 answered, wave 3 next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+status: waves 0-2 built 2026-11-28 (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
 owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
 references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
 look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
@@ -297,6 +297,23 @@ loop). Read that section once. Differences for this spec:
     stable sub-pixel spots on the 6 m rim, (95.2, -111.3) and (113.2, -97.4)). Not 0: open item for wave 5.**
   - B0 comparison: a surface tile rebuilds in 0.27 to 1.2 s (mesh 22 to 74 ms); G1 1.5 s met for one tile.
   - Look is untouched (flat wall tone, old cliff material); that is wave 3, blocked on MC-Q1.
+
+- 2026-11-28 **wave 3 part 1** (captures `Tasks/Captures/MovableCliffs_Wave3_2026-11-28/`, sheets `sheet_edgesN_round0.png`).
+  - Recreation scenes built by `Editor/Terrain/Recreations/EdgeRecreationScenes` (menu `Stitch Punk/Terrain/Edge Recreations`):
+    each is a 3 x 3 world from the TerrainWorld template, the recreation on tile (1,1), traced outlines back-projected
+    through `RecreationCamera` (pitch 52, FOV 30). **Camera distance is set by character scale: a 1.5 m character is
+    ~110 px tall in the references (~73 px/m), so 30 m (Edges1, 2) and 26 m (Edges3); at 50-60 m a 7 m cliff read as a
+    thin band.** At this scale MC-L1's 7 m face fills the reference's rim-to-foot span. Layout matches all three
+    (outline pixels re-projected within ~15 px).
+  - Round 0 verdict (harsh, all three fail A0 as expected): default green ground everywhere, placeholder striped wall
+    material, pale water (Edges3), no grade, no tufts, no shadows, no trees/props; Edges2 dirt-bank pit reads only as an
+    ink line. Next: L9 presets + L8 fills, L2/L3 wall shader + placeholder atlas, L5 tufts, L6 contact shadow, L12 shore.
+  - Captures: copy the pose from `RecreationCamera`, render at 2000 x 1125. `BuildWorld` re-bakes the shared
+    `Assets/Terrain/Strategic` layer for the new world: revert those files after a recreation build.
+  - Landed with it: MC-L11 (`TerrainAreaFiller.SetLayerOnColliderObjects` + one-off repair
+    `MoveTreeRenderersOffNavigationLayer(scene)`, not yet run on existing worlds; `TerrainPathBaker` and
+    `TerrainScatterGenerator` keep their own `SetLayerRecursively`, check their props) and MC-L7 (cloud dapple in
+    `PaintedLighting_float`, globals `_TerrainCloudDapple` / `_TerrainCloudWind`, off when unset; not yet seen on screen).
 
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff
