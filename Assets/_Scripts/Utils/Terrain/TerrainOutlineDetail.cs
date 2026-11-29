@@ -96,6 +96,8 @@ public static class TerrainOutlineDetail
             return control;
         }
 
+        control = SmoothControlPolygonWithCatmullRom(control, settings.curveSmoothing01);
+
         // The whole pipeline runs relative to the first control point so float rounding does not depend on world position.
         float2 pipelineOrigin = control[0];
         for (int pointIndex = 0; pointIndex < control.Count; pointIndex++)
@@ -108,6 +110,69 @@ public static class TerrainOutlineDetail
             relativeResult[pointIndex] += pipelineOrigin;
         }
         return relativeResult;
+    }
+
+    private const float CurveSampleChordMetres = 0.5f;
+
+    // Closed centripetal Catmull-Rom through the control points (they stay on the curve), blended toward the straight polyline.
+    private static List<float2> SmoothControlPolygonWithCatmullRom(List<float2> control, float curveSmoothing01)
+    {
+        float blend = math.saturate(curveSmoothing01);
+        if (blend <= 0f)
+        {
+            return control;
+        }
+        List<float2> distinctPoints = new List<float2>(control.Count);
+        foreach (float2 point in control)
+        {
+            if (distinctPoints.Count == 0 || math.distance(distinctPoints[distinctPoints.Count - 1], point) > 1e-4f)
+            {
+                distinctPoints.Add(point);
+            }
+        }
+        while (distinctPoints.Count > 1 && math.distance(distinctPoints[0], distinctPoints[distinctPoints.Count - 1]) <= 1e-4f)
+        {
+            distinctPoints.RemoveAt(distinctPoints.Count - 1);
+        }
+        int pointCount = distinctPoints.Count;
+        if (pointCount < 4)
+        {
+            return control;
+        }
+
+        List<float2> smoothed = new List<float2>();
+        for (int segmentIndex = 0; segmentIndex < pointCount; segmentIndex++)
+        {
+            float2 pointBefore = distinctPoints[(segmentIndex + pointCount - 1) % pointCount];
+            float2 segmentStart = distinctPoints[segmentIndex];
+            float2 segmentEnd = distinctPoints[(segmentIndex + 1) % pointCount];
+            float2 pointAfter = distinctPoints[(segmentIndex + 2) % pointCount];
+
+            float knotStart = math.sqrt(math.distance(pointBefore, segmentStart));
+            float knotSegmentStart = knotStart;
+            float knotSegmentEnd = knotSegmentStart + math.sqrt(math.distance(segmentStart, segmentEnd));
+            float knotAfter = knotSegmentEnd + math.sqrt(math.distance(segmentEnd, pointAfter));
+            float knotBefore = 0f;
+            knotSegmentStart = math.max(knotSegmentStart, 1e-4f);
+            knotSegmentEnd = math.max(knotSegmentEnd, knotSegmentStart + 1e-4f);
+            knotAfter = math.max(knotAfter, knotSegmentEnd + 1e-4f);
+
+            int sampleCount = math.max(1, (int)math.ceil(math.distance(segmentStart, segmentEnd) / CurveSampleChordMetres));
+            for (int sampleIndex = 0; sampleIndex < sampleCount; sampleIndex++)
+            {
+                float fraction = sampleIndex / (float)sampleCount;
+                float knotTime = math.lerp(knotSegmentStart, knotSegmentEnd, fraction);
+                float2 firstA = ((knotSegmentStart - knotTime) * pointBefore + (knotTime - knotBefore) * segmentStart) / (knotSegmentStart - knotBefore);
+                float2 firstB = ((knotSegmentEnd - knotTime) * segmentStart + (knotTime - knotSegmentStart) * segmentEnd) / (knotSegmentEnd - knotSegmentStart);
+                float2 firstC = ((knotAfter - knotTime) * segmentEnd + (knotTime - knotSegmentEnd) * pointAfter) / (knotAfter - knotSegmentEnd);
+                float2 secondA = ((knotSegmentEnd - knotTime) * firstA + (knotTime - knotBefore) * firstB) / (knotSegmentEnd - knotBefore);
+                float2 secondB = ((knotAfter - knotTime) * firstB + (knotTime - knotSegmentStart) * firstC) / (knotAfter - knotSegmentStart);
+                float2 curvePoint = ((knotSegmentEnd - knotTime) * secondA + (knotTime - knotSegmentStart) * secondB) / (knotSegmentEnd - knotSegmentStart);
+                float2 polylinePoint = math.lerp(segmentStart, segmentEnd, fraction);
+                smoothed.Add(math.lerp(polylinePoint, curvePoint, blend));
+            }
+        }
+        return smoothed;
     }
 
     private static List<float2> BuildDetailedOutlineRelativeToOrigin(List<float2> control, in TerrainOutlineDetailSettings settings, uint seed)

@@ -18,6 +18,8 @@ public struct TerrainOutlineDetailSettings
     public float crumbleStrength01;
     // 0 skips the arc-length chunk pass, 1 is the full chunk depth.
     public float arcChunkStrength01;
+    // 0 keeps the control polygon straight; 1 joins the control points with a closed Catmull-Rom curve before any jitter.
+    public float curveSmoothing01;
 
     public static TerrainOutlineDetailSettings Rock
     {
@@ -39,6 +41,7 @@ public struct TerrainOutlineDetailSettings
                 notchSideSkewMaxDegrees = 22f,
                 crumbleStrength01 = 1f,
                 arcChunkStrength01 = 1f,
+                curveSmoothing01 = 0f,
             };
         }
     }
@@ -60,6 +63,8 @@ public struct TerrainOutlineDetailSettings
             settings.crumbleStrength01 = 0.35f;
             settings.arcChunkStrength01 = 0f;
             settings.notchSideSkewMaxDegrees = 40f;
+            // Owner 2026-11-29: outlines are smooth curves, not polylines.
+            settings.curveSmoothing01 = 1f;
             return settings;
         }
     }

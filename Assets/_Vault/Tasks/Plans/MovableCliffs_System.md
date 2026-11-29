@@ -1409,6 +1409,17 @@ loop). Read that section once. Differences for this spec:
     snow as translucent ring dabs matching the top fill; smooth (spline) outline sampling so rims stop reading as polylines; Edges2
     face atlas (needs painted art). RandomWorld not rebuilt this round: rebuild and check before trusting the new defaults in game.
 
+- 2026-11-29 **look round 20, Edges3 only (owner: "lower the water, that's what's making it hard to judge").** Captures
+  `Tasks/Captures/MovableCliffs_LookRound20_2026-11-29/` (a low water, b rock walls, c curves).
+  - Water 1.6 -> 0.75 m (`Edges3WaterBelowShelfMetres` 0.6 under the shelf; restore once the edges pass). With the shelves exposed:
+    outlines were polylines, step walls a flat strap (RainGrey painted step 1.9 -> 0), needles ground leaking into the sand.
+  - `TerrainOutlineDetailSettings.curveSmoothing01` (Shared 1, Rock 0): closed centripetal Catmull-Rom through the control points,
+    sampled every 0.5 m, before jitter/crumble. Global default: every plateau outline is now a curve through its control points.
+  - Result (20c): smooth lobed sand, shelf, connector and left shelf with shaded rock step walls; reads as rock formations for the
+    first time. Open: a smaller needles leak remains on the sand's east side (the ANeedlesFoot-as-sand guess fixed part of it), the
+    sand paint's torn inner edge and dark band still need judging against the yellow-line sheet, water values untouched.
+  - Terrain fixtures 197/197. RandomWorld still not rebuilt on the round 19/20 defaults.
+
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff
 style and plateau rules (count, size, height range, stacking chance, ramp rule), scatter and decal sets, structure
