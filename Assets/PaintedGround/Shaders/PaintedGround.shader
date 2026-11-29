@@ -289,7 +289,7 @@ Shader "Painted/Ground"
                 float3 normalOS   : NORMAL;
                 half4  color      : COLOR;
                 float4 uv0        : TEXCOORD0;   // z = terrace level of this vertex
-                float2 uv2        : TEXCOORD2;   // x = metres to the nearest wall foot on the low side, 1.5 = none; y = metres to the nearest cliff rim on the high side, 1.5 = none
+                float2 uv2        : TEXCOORD2;   // x = metres to the nearest wall foot on the low side, 3.0 = none; y = metres to the nearest cliff rim on the high side, 3.0 = none
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -574,7 +574,7 @@ Shader "Painted/Ground"
 
                 // Foot drift: soft snow-like dabs of a source layer on the low side of a wall, thinning out away from the foot.
                 float footDriftStrength = dot(rimDarkenWeights, _FootDrift);
-                if (IN.distanceToWallFoot > 0.0001 && IN.distanceToWallFoot < 1.45 && footDriftStrength > 0.0001)
+                if (IN.distanceToWallFoot > 0.0001 && IN.distanceToWallFoot < 2.95 && footDriftStrength > 0.0001)
                 {
                     int footDriftSourceIndex = (int)round(_FootDriftSourceLayer);
                     float3 footDriftSourceColour = dirtLayerColour;
@@ -595,8 +595,8 @@ Shader "Painted/Ground"
                         footDriftSourceAverage = SAMPLE_TEXTURE2D_LOD(_LayerBTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb;
                     }
                     float footDriftRelativeBrightness = Luminance(footDriftSourceColour) / max(Luminance(footDriftSourceAverage), 0.02);
-                    // Width stays under the 1.5 "no wall" sentinel in uv2.
-                    float footDriftLocalWidth = clamp(_FootDriftWidth * (0.45 + 0.9 * (float)brush.g), 0.05, 1.4);
+                    // Width stays under the 3.0 "no wall" sentinel in uv2.
+                    float footDriftLocalWidth = clamp(_FootDriftWidth * (0.45 + 0.9 * (float)brush.g), 0.05, 2.9);
                     float footDriftDistanceFraction = IN.distanceToWallFoot / footDriftLocalWidth;
                     float footDriftThreshold = lerp(0.8, 1.3, footDriftDistanceFraction);
                     float footDriftDabMask = smoothstep(footDriftThreshold - 0.05, footDriftThreshold + 0.05, footDriftRelativeBrightness)
@@ -612,11 +612,11 @@ Shader "Painted/Ground"
                 // Darken toward the cliff rim on the high side; a stream of 0 means no rim data.
                 float rimDarkenStrength = dot(rimDarkenWeights, _RimDarken);
                 float rimDarkenBand = 0.0;
-                if (IN.distanceToWallRim > 0.0001 && IN.distanceToWallRim < 1.45)
+                if (IN.distanceToWallRim > 0.0001 && IN.distanceToWallRim < 2.95)
                 {
-                    float rimDarkenBaseWidth = min(_RimDarkenWidth * (0.6 + 0.8 * (float)brush.g), 1.4);
+                    float rimDarkenBaseWidth = min(_RimDarkenWidth * (0.6 + 0.8 * (float)brush.g), 2.9);
                     float rimRaggedNoise = PaintedRaggedEdgeNoise(wxz);
-                    float rimDarkenRaggedWidth = min(rimDarkenBaseWidth * lerp(0.35, 1.6, rimRaggedNoise), 1.4);
+                    float rimDarkenRaggedWidth = min(rimDarkenBaseWidth * lerp(0.35, 1.6, rimRaggedNoise), 2.9);
                     float rimDarkenWidthBlended = max(lerp(rimDarkenBaseWidth, rimDarkenRaggedWidth, saturate(_RimDarkenRaggedness)), 0.001);
                     float rimDarkenFalloff = 1.0 - smoothstep(0.0, rimDarkenWidthBlended, IN.distanceToWallRim);
                     // Ragged mode fades out as a gradient (darkest at the rim); 0 keeps the original smoothstep exactly.
@@ -631,10 +631,10 @@ Shader "Painted/Ground"
                 float2 worldDerivativeX = ddx(wxz);
                 float2 worldDerivativeY = ddy(wxz);
                 float2 distanceDerivative = float2(ddx(IN.distanceToWallFoot), ddy(IN.distanceToWallFoot));
-                if (IN.distanceToWallFoot > 0.0001 && IN.distanceToWallFoot < 1.45 && footHatchStrength > 0.0001)
+                if (IN.distanceToWallFoot > 0.0001 && IN.distanceToWallFoot < 2.95 && footHatchStrength > 0.0001)
                 {
-                    // 1.5 in uv2 means "no wall in reach", so the band must never be wide enough to touch it.
-                    float footHatchBandWidth = clamp(_FootHatchWidth * (0.7 + 0.6 * (float)brush.b), 0.001, 1.4);
+                    // 3.0 in uv2 means "no wall in reach", so the band must never be wide enough to touch it.
+                    float footHatchBandWidth = clamp(_FootHatchWidth * (0.7 + 0.6 * (float)brush.b), 0.001, 2.9);
                     float footHatchBand = 1.0 - smoothstep(0.0, footHatchBandWidth, IN.distanceToWallFoot);
                     float footStripAmount = saturate(footHatchBand * _FootHatchStripDarken * footHatchStrength);
                     col = lerp(col, col * (float3)_FootHatchStripColor.rgb * 2.0, footStripAmount);

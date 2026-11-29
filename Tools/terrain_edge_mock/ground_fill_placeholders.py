@@ -19,8 +19,9 @@ FILL_GAIN = {
     "Fill_BlueGround": 1.52,
     "Fill_ForestFloor": (0.95, 1.1, 1.25),
     "Fill_DarkBank": (1.05, 1.2, 1.5),
-    "Fill_Sand": 1.0,
-    "Fill_Shelf": 1.4,
+    "Fill_Sand": (0.98, 0.96, 0.91),
+    "Fill_Shelf": 1.3,
+    "Fill_MossTop": 1.0,
     "Fill_SeaFloor": 1.0,
     "Fill_Needles": (1.9, 1.3, 1.25),
 }
@@ -32,8 +33,10 @@ SHELF_BASE_COLOUR = (150, 140, 128)
 SHELF_STRIATION_COLOUR = (70, 64, 58)
 SEA_FLOOR_COLOUR = (52, 64, 72)
 SAND_BASE_COLOUR = (190, 186, 175)
-SAND_DARK_PEBBLES = 700
-SAND_PALE_PEBBLES = 1500
+SAND_SMALL_PEBBLES = 1400
+SAND_STONES = 90
+SAND_PALE_GRAINS = 1500
+MOSS_BASE_COLOUR = (44, 58, 42)
 
 
 def luminance(rgb):
@@ -278,8 +281,16 @@ def build_dark_bank(rng):
     return build_litter(rng, (48, 52, 47), 0.08, (76, 80, 68), (26, 29, 27), 8000, 8000, 70, (28, 28, 24))
 
 
+def stamp_pebbles_with_shadow_edge(rgb, pebbles, pebble_colour, shadow_strength):
+    """Pebbles in pebble_colour with a darker rim along their lower edge."""
+    lower_edge = np.clip(np.roll(pebbles, 1, axis=0) - pebbles, 0.0, 1.0)
+    rgb = composite(rgb, lower_edge * shadow_strength, (70, 76, 86))
+    return composite(rgb, pebbles * 0.95, pebble_colour)
+
+
 def build_sand(rng):
-    rgb = base_with_variation(rng, SAND_BASE_COLOUR, 0.1, (240, 110, 40))
+    # Blobs wider than ~4 px stay under 3/255 so the sand reads as grain, not fog.
+    rgb = base_with_variation(rng, SAND_BASE_COLOUR, 0.015, (240, 110, 40))
     for flecks_darker in (True, False):
         grain_layer = np.zeros((SIZE, SIZE))
         grain_rows = rng.integers(0, SIZE, 90000)
@@ -289,13 +300,14 @@ def build_sand(rng):
         tone = 0.88 if flecks_darker else 1.12
         rgb = rgb * (1.0 + (tone - 1.0) * grain_layer[..., None])
 
-    drift_acceptance = clump_acceptance(rng, 120, 0.05, 0.1, 0.7)
-    dark_pebbles = scatter_pebbles(rng, drift_acceptance, SAND_DARK_PEBBLES, 1.0, 2.2)
-    pale_acceptance = clump_acceptance(rng, 120, 0.05, 0.1, 0.7)
-    pale_pebbles = scatter_pebbles(rng, pale_acceptance, SAND_PALE_PEBBLES, 1.0, 2.6)
-    rgb = composite(rgb, dark_pebbles * 0.9, (120, 116, 110))
-    rgb = composite(rgb, pale_pebbles * 0.9, (230, 228, 220))
-    return rgb
+    pebble_acceptance = clump_acceptance(rng, 120, 0.08, 0.1, 0.7)
+    small_pebbles = scatter_pebbles(rng, pebble_acceptance, SAND_SMALL_PEBBLES, 1.0, 2.5)
+    rgb = stamp_pebbles_with_shadow_edge(rgb, small_pebbles, (132, 142, 156), 0.55)
+    stone_acceptance = clump_acceptance(rng, 160, 0.05, 0.2, 0.7)
+    stones = scatter_pebbles(rng, stone_acceptance, SAND_STONES, 3.0, 4.5)
+    rgb = stamp_pebbles_with_shadow_edge(rgb, stones, (118, 128, 143), 0.65)
+    pale_grains = scatter_pebbles(rng, pebble_acceptance, SAND_PALE_GRAINS, 0.8, 1.4)
+    return composite(rgb, pale_grains * 0.7, (232, 230, 222))
 
 
 def build_sea_floor(rng):
@@ -303,35 +315,59 @@ def build_sea_floor(rng):
     return np.array(SEA_FLOOR_COLOUR, dtype=np.float64)[None, None, :] * (1.0 + 0.05 * field[..., None])
 
 
+def shelf_line_bend(across_position, along_position):
+    """Smooth, tileable sideways drift shared by all lines so neighbours bend together and never cross."""
+    turn = 2.0 * np.pi / SIZE
+    return (13.0 * np.sin(turn * (2.0 * along_position + across_position) + 0.7)
+            + 7.0 * np.sin(turn * (3.0 * along_position - 2.0 * across_position) + 2.1))
+
+
+def draw_shelf_striations(rng):
+    ink = np.zeros((SIZE, SIZE))
+    sediment = np.zeros((SIZE, SIZE))
+    lean = 0.27  # columns per row; integer drift over the tile height keeps the lines wrap-safe
+    across_position = float(rng.uniform(0.0, 20.0))
+    while across_position < SIZE:
+        line_across = across_position
+        across_position += float(rng.uniform(21.0, 68.0))
+        along_position = float(rng.uniform(0.0, SIZE))
+        for segment_index in range(int(rng.integers(1, 4))):
+            segment_length = int(rng.integers(170, 600))
+            steps = np.arange(segment_length)
+            rows = (along_position + steps).astype(int)
+            columns = line_across + lean * (along_position + steps) + shelf_line_bend(line_across, along_position + steps)
+            taper = np.sin(np.pi * (steps + 0.5) / segment_length) ** 0.6
+            width = float(rng.uniform(1.0, 1.9))
+            left_columns = np.floor(columns).astype(int)
+            right_weight = columns - left_columns
+            for column_offset, weight in ((0, 1.0 - right_weight), (1, right_weight)):
+                strength = np.clip(weight * taper * width * 1.2, 0.0, 1.0)
+                indices = (rows % SIZE, (left_columns + column_offset) % SIZE)
+                ink[indices] = np.maximum(ink[indices], strength * float(rng.uniform(0.85, 1.0)))
+            for band_offset in range(2, 7):
+                indices = (rows % SIZE, (left_columns + band_offset) % SIZE)
+                sediment[indices] = np.maximum(sediment[indices], taper * (1.0 - (band_offset - 2) / 5.0))
+            along_position += segment_length + float(rng.uniform(40.0, 260.0))
+    return ink, blur_wrapped(sediment, 1.2)
+
+
 def build_shelf(rng):
-    rgb = base_with_variation(rng, SHELF_BASE_COLOUR, 0.06, (180, 70))
-    slab_alpha = np.zeros((SIZE, SIZE))
-    for slab_index in range(int(rng.integers(4, 6))):
-        alpha, nearest = make_ellipse_patch(rng, 90.0, 170.0, 2, 4, 0.12)
-        stamp_max(slab_alpha, int(rng.integers(0, SIZE)), int(rng.integers(0, SIZE)), alpha * 0.95)
-    rgb = composite(rgb, slab_alpha, (214, 204, 188))
-    fine_field = unit_field(rng, 9)
-    rgb = rgb * (1.0 + 0.03 * fine_field[..., None])
-    striation_ink = np.zeros((SIZE, SIZE))
-    main_angle = np.radians(-15.0)
-    across_y, across_x = np.sin(main_angle + np.pi / 2.0), np.cos(main_angle + np.pi / 2.0)
-    along_y, along_x = np.sin(main_angle), np.cos(main_angle)
-    across_position = float(rng.uniform(0.0, 40.0))
-    while across_position < SIZE * 1.1:
-        across_position += float(rng.uniform(10.0, 42.0))
-        line_curvature = float(rng.normal(0.0, 0.0005))
-        line_angle = main_angle + float(rng.normal(0.0, 0.04))
-        along_position = float(rng.uniform(-300.0, SIZE))
-        for segment_index in range(int(rng.integers(2, 5))):
-            segment_length = int(rng.integers(150, 601))
-            start_y = across_position * across_y + along_position * along_y
-            start_x = across_position * across_x + along_position * along_x
-            points_y, points_x, angles = curved_path(rng, start_y, start_x, segment_length, line_angle, line_curvature, 0.004)
-            draw_path(striation_ink, points_y, points_x, int(rng.integers(3, 5)), float(rng.uniform(0.85, 1.0)))
-            along_position += segment_length + float(rng.uniform(20.0, 200.0))
-    halo = np.clip(blur_wrapped(striation_ink, 3.0) * 2.0, 0.0, 1.0)
-    rgb = rgb * (1.0 - 0.12 * halo[..., None])
-    return composite(rgb, striation_ink, SHELF_STRIATION_COLOUR)
+    rgb = base_with_variation(rng, SHELF_BASE_COLOUR, 0.07, (260, 130))
+    ink, sediment = draw_shelf_striations(rng)
+    rgb = rgb * (1.0 - 0.16 * sediment[..., None])
+    return composite(rgb, ink, SHELF_STRIATION_COLOUR)
+
+
+def build_moss_top(rng):
+    rgb = base_with_variation(rng, MOSS_BASE_COLOUR, 0.06, (200, 90))
+    hollow_acceptance = clump_acceptance(rng, 90, 0.02, 0.6, 0.5)
+    hollows = scatter_flecks(rng, 260, 6.0, 16.0, 0.35, 0.7) * smoothstep(0.1, 0.5, hollow_acceptance)
+    rgb = composite(rgb, hollows, (26, 36, 30))
+    clump_field = clump_acceptance(rng, 60, 0.15, 0.0, 0.8)
+    blades_dark = scatter_strokes(rng, 5000, 5, 12, -np.pi / 2.0, 0.45, 1, 0.08, clump_field)
+    blades_light = scatter_strokes(rng, 4500, 5, 11, -np.pi / 2.0, 0.45, 1, 0.08, clump_field)
+    rgb = composite(rgb, blades_dark * 0.7, (34, 52, 36))
+    return composite(rgb, blades_light * 0.55, (78, 98, 62))
 
 
 def build_needles(rng):
@@ -359,6 +395,7 @@ FILLS = [
     ("Fill_Shelf", build_shelf, 16),
     ("Fill_SeaFloor", build_sea_floor, 18),
     ("Fill_Needles", build_needles, 17),
+    ("Fill_MossTop", build_moss_top, 19),
 ]
 
 

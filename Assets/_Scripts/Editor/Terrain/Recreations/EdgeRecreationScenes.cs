@@ -50,9 +50,10 @@ public static class EdgeRecreationScenes
         new Vector2(170, 500), new Vector2(120, 620), new Vector2(40, 720), new Vector2(0, 790)
     };
 
+    // No traced recess behind the cave arch: its two short side walls read as free-standing slabs (round 7); the arch stands in front of one run.
     static readonly Vector2[] Edges2Rim =
     {
-        new Vector2(1228, 0), new Vector2(1236, 110), new Vector2(1290, 175), new Vector2(1300, 235), new Vector2(1306, 210), new Vector2(1384, 204), new Vector2(1390, 226), new Vector2(1440, 222),
+        new Vector2(1228, 0), new Vector2(1236, 110), new Vector2(1290, 175), new Vector2(1300, 218), new Vector2(1440, 222),
         new Vector2(1700, 238), new Vector2(1790, 282), new Vector2(1835, 300)
     };
 
@@ -64,10 +65,12 @@ public static class EdgeRecreationScenes
 
     // Edges3 heights (look round 4): deep water over a floor at 0 so the shelves read as crisp slabs, not depth-fade blobs.
     const float Edges3WaterLevelMetres = 1.6f;
-    // A 6 cm step over the water reads as a wet edge; 15 cm read as a kerb.
+    // A 6 cm step over the water reads as a wet edge; 15 cm read as a kerb; 3 cm z-fights with the water surface in blocks (round 7).
     const float Edges3SandHeightMetres = 1.66f;
     const float Edges3ShelfHeightMetres = 1.35f;
-    const float Edges3NeedlesHeightMetres = Edges3SandHeightMetres + 0.6f;
+    // 0.4 m under the surface: faint ledges under the deep colour (0.65 m vanished entirely, round 7).
+    const float Edges3LeftShelfHeightMetres = 1.2f;
+    const float Edges3NeedlesHeightMetres = Edges3SandHeightMetres + 0.35f;
 
     static readonly Vector2[] Edges3SandOutline =
     {
@@ -78,8 +81,9 @@ public static class EdgeRecreationScenes
 
     static readonly Vector2[] Edges3ShelfOutline =
     {
-        new Vector2(880, 585), new Vector2(1000, 568), new Vector2(1300, 548), new Vector2(1500, 535), new Vector2(1700, 578), new Vector2(1830, 720),
-        new Vector2(1840, 860), new Vector2(1300, 882), new Vector2(900, 870), new Vector2(870, 740)
+        new Vector2(600, 494), new Vector2(800, 492), new Vector2(1000, 484), new Vector2(1300, 474), new Vector2(1450, 434), new Vector2(1550, 354),
+        new Vector2(1620, 330), new Vector2(1700, 578), new Vector2(1830, 720), new Vector2(1840, 860), new Vector2(1300, 882), new Vector2(900, 870),
+        new Vector2(870, 740), new Vector2(840, 610), new Vector2(600, 560)
     };
 
     static readonly Vector2[] Edges3LeftShelfOutline =
@@ -244,27 +248,65 @@ public static class EdgeRecreationScenes
         ("_RippleDabColor", new Vector4(0.82f, 0.90f, 0.92f, 0.55f)),
         ("_ShallowColor", new Vector4(0.17f, 0.24f, 0.28f, 0.5f)),
         ("_DeepColor", new Vector4(0.26f, 0.37f, 0.44f, 1.0f)),
-        ("_IslandColor", new Vector4(0.70f, 0.69f, 0.64f, 0.9f)),
-        ("_KelpColor", new Vector4(0.09f, 0.17f, 0.20f, 0.5f))
+        ("_IslandColor", new Vector4(0.72f, 0.71f, 0.66f, 1f)),
+        // One 3 m kelp blotch at alpha .5 read as a black hole in the left water (round 6).
+        ("_KelpColor", new Vector4(0.12f, 0.20f, 0.24f, 0.3f))
     };
 
     static readonly (string propertyName, float value)[] Edges3WaterFloats =
     {
-        ("_WetBandWidthMetres", 1.2f), ("_WetBandWidthVariation", 1f), ("_FoamLineOffset", 0.8f), ("_FoamLineWidth", 0.06f),
+        ("_WetBandWidthMetres", 1.2f), ("_WetBandWidthVariation", 1f), ("_FoamLineOffset", 1.0f), ("_FoamLineWidth", 0.06f),
         ("_FoamLineBreakup", 0.35f), ("_FoamLineWobbleMetres", 0.3f), ("_FoamLineWaveMetres", 0.8f), ("_FoamLineWaveScaleMetres", 6f),
         ("_FoamLineGapScaleMetres", 3f), ("_RippleDabFlow", 1f), ("_RippleDabFlowAngle", 15f), ("_RippleDabSizeMetres", 1.1f),
-        ("_RippleDabDensity", 0.45f), ("_DepthRamp", 0.6f)
+        ("_RippleDabDensity", 0.45f), ("_DepthRamp", 0.6f), ("_DepthSoftenMetres", 1.6f), ("_FoamLineMaxDepthMetres", 0.32f),
+        ("_KelpScaleMetres", 1.2f), ("_IslandScaleMetres", 0.3f), ("_IslandReachMetres", 2f)
     };
+
+    const string WallMaterialPath = "Assets/PaintedGround/Materials/Terraces/M_CliffFace_Rock.mat";
+    const string GradePresetFolder = "Assets/ScriptableObjects/Terrain/GradePresets/";
+
+    // One wall material serves every scene, so its values are the same for all three; per-scene wall looks ride on the grade preset.
+    static void ApplyRecreationWallValues()
+    {
+        Material wallMaterial = AssetDatabase.LoadAssetAtPath<Material>(WallMaterialPath);
+        if (wallMaterial == null) return;
+        // Minor facet creases inside a straight run read as curtain folds with hard tone steps (round 7).
+        if (wallMaterial.HasProperty("_FacetToneSoftness")) wallMaterial.SetFloat("_FacetToneSoftness", 0.85f);
+        EditorUtility.SetDirty(wallMaterial);
+
+        TerrainGradePreset nightBlue = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_NightBlue.asset");
+        if (nightBlue != null)
+        {
+            nightBlue.wallSnowColour = new Color(0.84f, 0.87f, 0.94f);
+            nightBlue.wallSnowCover = new Vector4(0.9f, 1.4f, 0.45f, 1.6f);
+            // Dapple placement is world-noise luck: picked by a 68-capture sweep scored on region luminance plus pattern correlation (round 7).
+            nightBlue.cloudScaleMetres = 30f;
+            nightBlue.cloudWind = new Vector2(0.342f, 0.940f);
+            nightBlue.cloudStretchAlongWind = 2f;
+            EditorUtility.SetDirty(nightBlue);
+        }
+
+        TerrainGradePreset duskOlive = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_DuskOlive.asset");
+        if (duskOlive != null)
+        {
+            // Scaled by the measured reference / capture face rgb ratio (72,69,64) / (56,55,47), then x0.92 for the open wall (.33 vs .30) (round 7).
+            duskOlive.wallFaceColour = new Color(0.75f, 0.69f, 0.93f);
+            duskOlive.wallLipColour = new Color(0.83f, 0.77f, 1.02f);
+            duskOlive.wallFootColour = new Color(0.63f, 0.58f, 0.80f);
+            EditorUtility.SetDirty(duskOlive);
+        }
+    }
 
     static void ApplyRecreationMaterialValues(int referenceNumber)
     {
         (string propertyName, float value)[] groundFloats;
         if (referenceNumber == 1)
-            groundFloats = new[] { ("_FootDriftWidth", 1.4f), ("_FootDriftSourceLayer", 3f) };
+            groundFloats = new[] { ("_FootDriftWidth", 2.6f), ("_FootDriftSourceLayer", 3f) };
         else if (referenceNumber == 2)
             groundFloats = new[] { ("_FootHatchWidth", 1.2f), ("_FootHatchStripDarken", 0.6f) };
         else
-            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 1f), ("_FootHatchWidth", 1.2f), ("_FootHatchStripDarken", 0.6f) };
+            // The needles bank sheds its own fill onto the sand as a sloped dirt band instead of a hatched step.
+            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 1f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f) };
 
         foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
         {
@@ -274,9 +316,11 @@ public static class EdgeRecreationScenes
             foreach ((string propertyName, float value) in groundFloats)
                 if (groundMaterial.HasProperty(propertyName)) groundMaterial.SetFloat(propertyName, value);
             // Snow top's fill drifts onto the lower ground in dabs (Edges1 only).
-            if (referenceNumber == 1 && groundMaterial.HasProperty("_FootDrift")) groundMaterial.SetVector("_FootDrift", new Vector4(0f, 1f, 0f, 0f));
+            if (groundMaterial.HasProperty("_FootDrift"))
+                groundMaterial.SetVector("_FootDrift", referenceNumber == 1 ? new Vector4(0f, 1f, 0f, 0f) : referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 1f) : Vector4.zero);
             EditorUtility.SetDirty(groundMaterial);
         }
+        ApplyRecreationWallValues();
 
         if (referenceNumber != 3) return;
         Material waterMaterial = AssetDatabase.LoadAssetAtPath<Material>(Edges3WaterMaterialPath);
@@ -343,7 +387,7 @@ public static class EdgeRecreationScenes
             palette.dirt = RecreationLayer(palette.dirt, darkBank, null, 0f, 1f);
             palette.grass = WithTuftShape(RecreationLayer(palette.grass, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
             palette.forest = WithTuftShape(RecreationLayer(palette.forest, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
-            palette.stone = WithTuftShape(RecreationLayer(palette.stone, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
+            palette.stone = WithTuftShape(RecreationLayer(palette.stone, LoadFill("Fill_MossTop"), mossTufts, 0f, 0f), 1.8f, 0.8f);
         }
         else
         {
@@ -352,7 +396,7 @@ public static class EdgeRecreationScenes
             palette.grass = RecreationLayer(palette.grass, seaFloor, null, 0f, 0f);
             palette.forest = RecreationLayer(palette.forest, needles, mossTufts, 0f, 0f);
             // The needles bank hatches the sand at its foot.
-            palette.stone = RecreationLayer(palette.stone, sand, null, 0.6f, 1f);
+            palette.stone = RecreationLayer(palette.stone, sand, null, 0.6f, 0f);
         }
         EditorUtility.SetDirty(palette);
         AssetDatabase.SaveAssets();
@@ -418,6 +462,7 @@ public static class EdgeRecreationScenes
 
         CreatePlateaus(referenceNumber, camera);
         PlaceTrees(referenceNumber, camera, null);
+        if (referenceNumber == 3) PlaceEdges3Props(camera, null);
 
         // New tile subscenes are created closed, so their TerrainTile objects are not loaded until opened.
         List<Unity.Scenes.SubScene> tileSubScenes = new List<Unity.Scenes.SubScene>();
@@ -485,8 +530,9 @@ public static class EdgeRecreationScenes
         else
         {
             CreatePlateau("Edges3_Sand", root, ProjectAll(camera, Edges3SandOutline, Edges3SandHeightMetres), Edges3SandHeightMetres, shoreStyle);
-            CreatePlateau("Edges3_Shelf", root, ProjectAll(camera, Edges3ShelfOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, shoreStyle);
-            CreatePlateau("Edges3_LeftShelf", root, ProjectAll(camera, Edges3LeftShelfOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, shoreStyle);
+            // Overlaps resolve to the later plateau in name-sorted path order, so the shelves sort before "Edges3_Sand" and the sand wins where they overlap.
+            CreatePlateau("Edges3_AShelf", root, ProjectAll(camera, Edges3ShelfOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, shoreStyle);
+            CreatePlateau("Edges3_ALeftShelf", root, ProjectAll(camera, Edges3LeftShelfOutline, Edges3LeftShelfHeightMetres), Edges3LeftShelfHeightMetres, shoreStyle);
             CreatePlateau("Edges3_Needles", root, ProjectNeedles(camera), Edges3NeedlesHeightMetres, dirtBankStyle);
             CreateWaterBody(root);
         }
@@ -528,8 +574,11 @@ public static class EdgeRecreationScenes
         GameObject existingRoot = GameObject.Find(TreesRootName);
         if (existingRoot != null) Object.DestroyImmediate(existingRoot);
         int treeCount = PlaceTrees(referenceNumber, camera, null);
+        GameObject existingProps = GameObject.Find(PropsRootName);
+        if (existingProps != null) Object.DestroyImmediate(existingProps);
+        int propCount = referenceNumber == 3 ? PlaceEdges3Props(camera, null) : 0;
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        return "trees=" + treeCount;
+        return "trees=" + treeCount + " props=" + propCount;
     }
 
     // Card mesh is 7 m tall and a vertical card shows cos(pitch) of its height at about 73 px per metre.
@@ -543,9 +592,10 @@ public static class EdgeRecreationScenes
     const string Edges2AssetFolder = "Assets/Terrain/EdgeRecreations/Edges2/";
     const string TestTreeMaterialPath = "Assets/Materials/Objects/TestTree.mat";
 
-    const string Edges1AssetFolder = "Assets/Terrain/EdgeRecreations/Edges1/";
-    // Snow-laden pale blue-white; multiplies the blue-grey pine card.
-    static readonly Color Edges1SnowTreeTint = new Color(1.55f, 1.65f, 1.85f, 1f);
+    const string Edges3AssetFolder = "Assets/Terrain/EdgeRecreations/Edges3/";
+    const string Edges1AssetFolder ="Assets/Terrain/EdgeRecreations/Edges1/";
+    // Pine_Snow carries its own snow; a tint above 1 on the dense dark cards turned them into saturated blue cones (round 7).
+    static readonly Color Edges1SnowTreeTint = Color.white;
 
     static Texture2D LoadTreeCard(string cardName)
     {
@@ -634,7 +684,7 @@ public static class EdgeRecreationScenes
             }
             else
             {
-                snowMaterial = LoadOrCreateTreeTintMaterial(Edges1AssetFolder, "M_Tree_Snow", Edges1SnowTreeTint, pineBlueGrey);
+                snowMaterial = LoadOrCreateTreeTintMaterial(Edges1AssetFolder, "M_Tree_Snow", Edges1SnowTreeTint, LoadTreeCard("Pine_Snow"));
             }
             AssetDatabase.SaveAssets();
         }
@@ -659,13 +709,64 @@ public static class EdgeRecreationScenes
         return treeBases.Length;
     }
 
+    const string PropsRootName = "Props";
+    // The tree prefab's card mesh is 7 m tall and half as wide; the prop cards (256 x 512) fill it the same way.
+    const float PropCardHeightMetres = 7f;
+    const float PropCardWidthMetres = 3.5f;
+
+    // x, y = base pixel in the 2000 x 1125 reference; sizeMetres is the width, or the height when sizeIsHeight.
+    static readonly (string cardName, Vector2 pixel, float planeMetres, float sizeMetres, bool sizeIsHeight)[] Edges3Props =
+    {
+        ("Prop_RockPile", new Vector2(809, 333), Edges3SandHeightMetres, 2.4f, false),
+        ("Prop_RockPile", new Vector2(1446, 342), Edges3SandHeightMetres, 2.4f, false),
+        ("Prop_RockPile", new Vector2(976, 249), Edges3SandHeightMetres, 2.4f, false),
+        ("Prop_Barrel", new Vector2(911, 347), Edges3SandHeightMetres, 2.8f, false),
+        ("Prop_RockStack", new Vector2(1600, 640), Edges3ShelfHeightMetres, 6.5f, true)
+    };
+
+    static int PlaceEdges3Props(Camera camera, Transform parent)
+    {
+        GameObject treePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TreePrefabPath);
+        Material testTreeMaterial = AssetDatabase.LoadAssetAtPath<Material>(TestTreeMaterialPath);
+        if (treePrefab == null || testTreeMaterial == null)
+        {
+            Debug.LogWarning("[EdgeRecreations] Tree prefab or TestTree material missing; Edges3 props not placed.");
+            return 0;
+        }
+
+        GameObject propsRoot = new GameObject(PropsRootName);
+        SceneManager.MoveGameObjectToScene(propsRoot, EditorSceneManager.GetActiveScene());
+        if (parent != null) propsRoot.transform.SetParent(parent, true);
+
+        int placedCount = 0;
+        for (int propIndex = 0; propIndex < Edges3Props.Length; propIndex++)
+        {
+            (string cardName, Vector2 pixel, float planeMetres, float sizeMetres, bool sizeIsHeight) prop = Edges3Props[propIndex];
+            Texture2D card = LoadTreeCard(prop.cardName);
+            if (card == null) continue;
+            Material tintMaterial = LoadOrCreateTreeTintMaterial(Edges3AssetFolder, "M_" + prop.cardName, Color.white, card);
+            if (tintMaterial == null) continue;
+
+            GameObject propObject = (GameObject)PrefabUtility.InstantiatePrefab(treePrefab, EditorSceneManager.GetActiveScene());
+            propObject.name = prop.cardName + "_" + propIndex;
+            propObject.transform.SetParent(propsRoot.transform, false);
+            propObject.transform.position = PixelToPlane(camera, prop.pixel.x, prop.pixel.y, prop.planeMetres);
+            propObject.transform.rotation = Quaternion.identity;
+            propObject.transform.localScale = Vector3.one * (prop.sizeMetres / (prop.sizeIsHeight ? PropCardHeightMetres : PropCardWidthMetres));
+            TintTreeRenderers(propObject, testTreeMaterial, tintMaterial);
+            placedCount++;
+        }
+        AssetDatabase.SaveAssets();
+        return placedCount;
+    }
+
     static void PlaceEdges2CaveArch(Camera camera, Transform plateausRoot)
     {
         const float WidthMetres = 3.2f;
         const float HeightMetres = 2.6f;
         const float InFrontOfWallMetres = 0.08f;
         const float NotchCentrePixelX = 1345f;
-        const float RecessedWallPixelY = 206f;
+        const float RecessedWallPixelY = 219f;
 
         Vector3 wallFoot = PixelToPlane(camera, NotchCentrePixelX, RecessedWallPixelY, Edges2OutcropHeightMetres);
         wallFoot.y = 0f;
@@ -784,6 +885,8 @@ public static class EdgeRecreationScenes
         List<Vector2> rim = ProjectAll(camera, Edges1Rim, Edges1MainHeightMetres);
         List<Vector2> leftFront = new List<Vector2>(leftTierRim.Count);
         foreach (Vector2 tierPoint in leftTierRim) leftFront.Add(tierPoint + new Vector2(0f, MainFrontSetBackNorthOfTierMetres));
+        // The last point sits exactly on the tier's corner so the main front continues the tier's front; a set-back there left a base-ground notch.
+        leftFront[leftFront.Count - 1] = leftTierRim[leftTierRim.Count - 1];
 
         Vector2 first = leftFront[0];
         Vector2 last = rim[rim.Count - 1];

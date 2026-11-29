@@ -37,8 +37,8 @@ public static class TerrainSurfaceTileMeshBuilder
     private const float NormalProbeMetres = 0.5f;
     private const float BorderPointToleranceMetres = 1e-5f;
 
-    // Contact shadow reads uv2.x; 1.5 metres means no wall foot is near.
-    private const float ContactShadowReachMetres = 1.5f;
+    // uv2 wall distances (foot x, rim y) clamp here; 3.0 metres means no wall is in reach. The shader contact shadow still fades over 1.5 m.
+    private const float WallDistanceReachMetres = 3.0f;
     private const float ContactShadowHeightToleranceMetres = 0.25f;
 
     private struct WallFootSegment
@@ -213,7 +213,7 @@ public static class TerrainSurfaceTileMeshBuilder
         context.normals.Add(normal);
         context.uvs.Add(new Vector2(world.x / TerrainTileData.TileSizeMetres, world.y / TerrainTileData.TileSizeMetres));
         context.uvs1.Add(Vector2.zero);
-        context.uvs2.Add(new Vector2(ContactShadowReachMetres, ContactShadowReachMetres));
+        context.uvs2.Add(new Vector2(WallDistanceReachMetres, WallDistanceReachMetres));
         context.vertexIsWall.Add(false);
         return vertexIndex;
     }
@@ -566,7 +566,7 @@ public static class TerrainSurfaceTileMeshBuilder
         context.normals.Add(normal);
         context.uvs.Add(new Vector2(alongMetres, heightAboveFootMetres));
         context.uvs1.Add(new Vector2(wallHeightMetres, 0f));
-        context.uvs2.Add(new Vector2(ContactShadowReachMetres, ContactShadowReachMetres));
+        context.uvs2.Add(new Vector2(WallDistanceReachMetres, WallDistanceReachMetres));
         context.vertexIsWall.Add(true);
     }
 
@@ -578,7 +578,7 @@ public static class TerrainSurfaceTileMeshBuilder
     private static void FillGroundContactShadowDistances(BuildContext context)
     {
         if (context.wallFootSegments.Count == 0) return;
-        float cellSize = ContactShadowReachMetres;
+        float cellSize = WallDistanceReachMetres;
         Dictionary<long, List<int>> segmentBuckets = new Dictionary<long, List<int>>();
         for (int segmentIndex = 0; segmentIndex < context.wallFootSegments.Count; segmentIndex++)
         {
@@ -611,8 +611,8 @@ public static class TerrainSurfaceTileMeshBuilder
             float2 vertexWorld = new float2(position.x + context.tileRootWorld.x, position.z + context.tileRootWorld.y);
             int vertexCellX = (int)math.floor(vertexWorld.x / cellSize);
             int vertexCellZ = (int)math.floor(vertexWorld.y / cellSize);
-            float nearestDistance = ContactShadowReachMetres;
-            float nearestRimDistance = ContactShadowReachMetres;
+            float nearestDistance = WallDistanceReachMetres;
+            float nearestRimDistance = WallDistanceReachMetres;
             for (int neighbourZ = vertexCellZ - 1; neighbourZ <= vertexCellZ + 1; neighbourZ++)
             {
                 for (int neighbourX = vertexCellX - 1; neighbourX <= vertexCellX + 1; neighbourX++)

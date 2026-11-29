@@ -201,10 +201,15 @@ def draw_ellipse_wrapped(layer, center_x, center_y, axes, start_angle, end_angle
 
 def sample_column_widths(rng):
     for _ in range(20000):
-        count = int(rng.integers(12, 19))
-        raw = 40.0 + rng.gamma(1.6, 70.0, count)
+        count = int(rng.integers(40, 61))
+        raw = 12.0 + rng.gamma(1.6, 18.0, count)
+        for index in range(count):
+            for _ in range(30):
+                if abs(raw[index] - raw[index - 1]) / max(raw[index], raw[index - 1]) >= 0.18:
+                    break
+                raw[index] = 12.0 + rng.gamma(1.6, 18.0)
         widths = raw * WIDTH / raw.sum()
-        if widths.min() < 40.0 or widths.max() > 300.0:
+        if widths.min() < 12.0 or widths.max() > 110.0:
             continue
         if widths.std() / widths.mean() < 0.45:
             continue
@@ -238,8 +243,8 @@ def build_rock_body(rng):
         peak = 0.35 + rng.uniform(-0.08, 0.08)
         distance = np.where(along < peak, (along - peak) / peak, (along - peak) / (1.0 - peak))
         bulge = np.clip(1.0 - distance ** 2, 0.0, 1.0).astype(np.float32)
-        base = rng.uniform(100.0, 140.0)
-        amplitude = rng.uniform(40.0, 65.0)
+        base = rng.uniform(120.0, 140.0)
+        amplitude = rng.uniform(5.0, 12.0)
         segment_count = int(rng.choice([2, 3])) if rng.random() < 0.45 else 1
         slope = rng.uniform(-0.3, 0.3)
         if segment_count > 1:
@@ -248,13 +253,13 @@ def build_rock_body(rng):
                                   + rng.uniform(-0.2, 0.2, segment_count) * spacing) % period)
             shifted_rows = (rows_all - slope * (columns_continuous - left)[None, :]) % period
             segment_index = np.searchsorted(break_rows, shifted_rows) % segment_count
-            segment_offsets = rng.uniform(-12.0, 12.0, segment_count)
+            segment_offsets = rng.uniform(-6.0, 6.0, segment_count)
             value = base + segment_offsets[segment_index] + amplitude * bulge[None, :]
             for break_row in break_rows:
                 x_points = left_wrapped + np.arange(0.04 * width, 0.96 * width + 1.0, 8.0)
                 progress = (x_points - left_wrapped) / width
                 center_y = break_row + slope * (x_points - left_wrapped) + 2.0 * np.sin(x_points * 0.07)
-                half = np.clip(np.sin(math.pi * progress), 0.2, 1.0) * rng.uniform(1.5, 4.0)
+                half = np.clip(np.sin(math.pi * progress), 0.2, 1.0) * rng.uniform(0.8, 2.0)
                 top_points = np.stack([x_points, center_y - half], axis=1)
                 bottom_points = np.stack([x_points, center_y + half], axis=1)
                 draw_polygon_wrapped(crevice_layer, np.concatenate([top_points, bottom_points[::-1]]), y_offsets)
@@ -268,9 +273,9 @@ def build_rock_body(rng):
         sample_rows = np.linspace(run_start, run_start + run_length, int(run_length / 6.0) + 2)
         noise_offset = int(rng.integers(0, period))
         noise_index = (sample_rows.astype(int) + noise_offset) % period
-        center_x = left_wrapped + 11.0 * wobble[noise_index]
-        base_width = 3.0 + 15.0 * rng.random() ** 1.3
-        crevice_width = np.clip(base_width * (0.7 + 0.3 * width_noise[noise_index]), 1.0, 18.0)
+        center_x = left_wrapped + 2.5 * wobble[noise_index]
+        base_width = rng.uniform(5.0, 7.0) if rng.random() < 0.12 else rng.uniform(1.0, 4.0)
+        crevice_width = np.clip(base_width * (0.75 + 0.25 * width_noise[noise_index]), 1.0, 7.0)
         if full_run:
             taper = np.ones_like(sample_rows)
         else:
@@ -292,34 +297,15 @@ def build_rock_body(rng):
     canvas = canvas * (1.0 - 0.94 * crevice_soft) + 24.0 * 0.94 * crevice_soft
 
     fissure_layer = np.zeros((total_rows, WIDTH), dtype=np.float32)
-    for _ in range(int(rng.integers(12, 21))):
+    for _ in range(int(rng.integers(36, 61))):
         start_x = rng.uniform(0.0, WIDTH)
         start_y = rng.uniform(period + 30.0, 2 * period - 120.0)
-        length_px = rng.uniform(0.6, 2.5) * PIXELS_PER_METER
+        length_px = rng.uniform(0.3, 1.5) * PIXELS_PER_METER
         walk_crack(fissure_layer, rng, start_x, start_y, length_px, rng.uniform(-25.0, 25.0), "vertical",
                    int(rng.integers(1, 3)), period + 12, 2 * period - 12)
     fissure_soft = cv2.GaussianBlur(np.clip(fissure_layer, 0.0, 1.0), (0, 0), 0.6)
     canvas = canvas * (1.0 - 0.9 * fissure_soft) + 26.0 * 0.9 * fissure_soft
 
-    dab_layer = np.zeros((total_rows, WIDTH), dtype=np.float32)
-    cluster_count = int(rng.integers(5, 8))
-    cluster_x = rng.uniform(0.0, WIDTH, cluster_count)
-    cluster_y = rng.uniform(0.0, period, cluster_count)
-    edges_relative = column_starts
-    for _ in range(int(rng.integers(30, 61))):
-        cluster = int(rng.integers(0, cluster_count))
-        query_x = cluster_x[cluster] + rng.normal(0.0, 160.0)
-        relative = (query_x - column_shift) % WIDTH
-        column = int(np.searchsorted(edges_relative, relative, side="right")) - 1
-        column_left = column_shift + edges_relative[column]
-        dab_x = column_left + 0.35 * widths[column] + rng.normal(0.0, 0.08 * widths[column])
-        dab_y = (cluster_y[cluster] + rng.normal(0.0, 100.0)) % period
-        radius = rng.uniform(6.0, 26.0)
-        intensity = rng.uniform(0.9, 1.0)
-        draw_ellipse_wrapped(dab_layer, dab_x % WIDTH, dab_y, (radius, radius * rng.uniform(0.6, 1.0)), 0.0, 360.0,
-                             intensity, y_offsets)
-    dab_soft = cv2.GaussianBlur(dab_layer, (0, 0), 1.6)
-    canvas = canvas * (1.0 - dab_soft) + 240.0 * dab_soft
     return canvas[period:2 * period], widths
 
 
@@ -385,6 +371,29 @@ def apply_uneven_foot(image, rng, foot_value, mound_count, pile_count, pebble_co
     return pebble_canvas.astype(np.float32)
 
 
+def apply_gentle_foot_darkening(image, rng):
+    # Multiplicative so the body's column crevices keep reading through the darkened band.
+    band_depth = 0.4 * PIXELS_PER_METER + 0.8 * PIXELS_PER_METER * (
+        0.5 + 0.5 * np.clip(periodic_noise(1, WIDTH, 90.0, 1.0, rng)[0] * 0.8, -1.0, 1.0))
+    rows_from_bottom = (HEIGHT - 1 - np.arange(HEIGHT, dtype=np.float32))[:, None]
+    ramp = np.clip(1.0 - rows_from_bottom / band_depth[None, :], 0.0, 1.0)
+    ramp = ramp * ramp * (3.0 - 2.0 * ramp)
+    darkened = image * (1.0 - 0.28 * ramp)
+
+    pebble_canvas = np.ascontiguousarray(np.clip(darkened, 0, 255).astype(np.uint8))
+    for _ in range(7):
+        center_x = int(rng.integers(0, WIDTH))
+        center_y = int(rng.integers(HEIGHT - 60, HEIGHT - 8))
+        axes = (int(rng.integers(3, 7)), int(rng.integers(2, 5)))
+        fill = int(rng.integers(120, 165))
+        for x_offset in (-WIDTH, 0, WIDTH):
+            center = (center_x + x_offset, center_y)
+            cv2.ellipse(pebble_canvas, center, axes, 0.0, 0, 360, 40, -1, cv2.LINE_AA)
+            cv2.ellipse(pebble_canvas, center, (max(1, axes[0] - 1), max(1, axes[1] - 1)), 0.0, 0, 360, fill, -1,
+                        cv2.LINE_AA)
+    return pebble_canvas.astype(np.float32)
+
+
 def apply_ragged_lip(image, rng, lip_image):
     large = periodic_noise(1, WIDTH, 70.0, 1.0, rng)[0]
     medium = periodic_noise(1, WIDTH, 18.0, 1.0, rng)[0]
@@ -421,7 +430,9 @@ def build_rock():
     raw_mean = float(body.mean())
     body = body + (ROCK_BODY_TARGET - raw_mean)
     image = assemble_banded_image(body)
-    image = apply_uneven_foot(image, rng, 95.0, int(rng.integers(14, 21)), int(rng.integers(8, 13)), 40)
+    # The old mound foot is still run so the shared rng stream (and therefore the lip) stays byte-identical.
+    apply_uneven_foot(image, rng, 95.0, int(rng.integers(14, 21)), int(rng.integers(8, 13)), 40)
+    image = apply_gentle_foot_darkening(image, np.random.default_rng(4471))
     lip_image = 200.0 + 8.0 * periodic_noise(HEIGHT, WIDTH, 8.0, 6.0, rng)
     chips = (periodic_noise(HEIGHT, WIDTH, 5.0, 5.0, rng) > 2.3).astype(np.float32)
     lip_image = lip_image * (1.0 - 0.45 * chips)
@@ -612,21 +623,10 @@ def build_strata_legacy():
 
 
 STRATA_STONE_TARGET = 118.0
-STONE_INK_VALUE = 28.0
-STONE_CREVICE_RATIO = 0.3
-
-
-def sample_stone_block_widths(rng):
-    for _ in range(20000):
-        widths = []
-        total = 0.0
-        while total < WIDTH:
-            widths.append(float(rng.uniform(60.0, 260.0)))
-            total += widths[-1]
-        scaled = np.array(widths) * WIDTH / total
-        if scaled.min() >= 60.0 and scaled.max() <= 260.0:
-            return scaled
-    raise RuntimeError("no stone block width set satisfied the constraints")
+STRATA_CONTRAST = 1.7
+STRATA_CRACK_VALUE = 35.0
+STRATA_TALL_FORM_COUNT = 5
+STRATA_SHORT_FORM_COUNT = 2
 
 
 def unit_periodic_noise(sigma, rng):
@@ -634,84 +634,125 @@ def unit_periodic_noise(sigma, rng):
     return field / (field.std() + 1e-9)
 
 
-def build_stone_block_list(rng):
-    heights = sample_course_heights(rng)
-    starts = np.concatenate([[0.0], np.cumsum(heights)[:-1]])
-    wander = [periodic_noise(1, WIDTH, rng.uniform(200.0, 400.0), 1.0, rng)[0] for _ in heights]
-    wander = [line / (np.abs(line).max() + 1e-9) * rng.uniform(6.0, 14.0) for line in wander]
-    blocks = []
-    for bed_index, height in enumerate(heights):
-        widths = sample_stone_block_widths(rng)
-        left = rng.uniform(0.0, WIDTH)
-        for width in widths:
-            center_x = left + width / 2.0
-            left += width
-            top = starts[bed_index] + wander[bed_index][int(center_x) % WIDTH] + rng.uniform(-8.0, 8.0)
-            bottom = starts[bed_index] + height + wander[(bed_index + 1) % len(heights)][int(center_x) % WIDTH] + rng.uniform(-8.0, 8.0)
-            spans_two = rng.random() < 0.12 and bed_index + 1 < len(heights)
-            if spans_two:
-                bottom += heights[bed_index + 1]
-            blocks.append(dict(center_x=center_x, width=width, top=top, bottom=bottom, spans_two=spans_two))
-    blocks.sort(key=lambda block: block["spans_two"])
-    return blocks
+def sample_rock_form_seeds(rng):
+    spacing = WIDTH / STRATA_TALL_FORM_COUNT
+    offset = rng.uniform(0.0, WIDTH)
+    seeds = []
+    for index in range(STRATA_TALL_FORM_COUNT):
+        seeds.append((offset + (index + 0.5) * spacing + rng.uniform(-0.2, 0.2) * spacing,
+                      rng.uniform(0.0, 1.0) * BODY_ROWS, 0.62 + rng.uniform(-0.08, 0.1)))
+    for _ in range(STRATA_SHORT_FORM_COUNT):
+        seeds.append((rng.uniform(0.0, WIDTH), rng.uniform(0.0, 1.0) * BODY_ROWS, 1.0))
+    return seeds
 
 
-def paint_stone_block(canvas, block, lump, break_field, rng):
-    gap = rng.uniform(4.0, 14.0)
-    half_x = block["width"] / 2.0 - gap / 2.0
-    half_y = (block["bottom"] - block["top"]) / 2.0 - gap / 2.0
-    center_y = (block["top"] + block["bottom"]) / 2.0
-    center_x = block["center_x"]
-    radius = rng.uniform(0.25, 0.45) * 2.0 * min(half_x, half_y)
-    angle = math.radians(rng.uniform(-6.0, 6.0))
-    cos_a, sin_a = math.cos(angle), math.sin(angle)
-    reach = int(math.hypot(half_x, half_y)) + int(gap) + 8
-    rows = np.arange(int(center_y) - reach, int(center_y) + reach)
-    columns = np.arange(int(center_x) - reach, int(center_x) + reach)
-    grid = np.ix_(rows % BODY_ROWS, columns % WIDTH)
-    offset_y = rows.astype(np.float32)[:, None] - center_y
-    offset_x = columns.astype(np.float32)[None, :] - center_x
-    local_x = cos_a * offset_x + sin_a * offset_y
-    local_y = -sin_a * offset_x + cos_a * offset_y
-    corner_x = np.abs(local_x) - (half_x - radius)
-    corner_y = np.abs(local_y) - (half_y - radius)
-    distance = (np.hypot(np.maximum(corner_x, 0.0), np.maximum(corner_y, 0.0))
-                + np.minimum(np.maximum(corner_x, corner_y), 0.0) - radius + 2.6 * lump[grid])
-    crevice_value = STONE_CREVICE_RATIO * STRATA_STONE_TARGET
-    crevice_cover = np.clip(0.5 - (distance - gap * 0.5), 0.0, 1.0)
-    canvas[grid] = canvas[grid] * (1.0 - crevice_cover) + crevice_value * crevice_cover
-    base_value = STRATA_STONE_TARGET * (1.0 + rng.uniform(-0.09, 0.09))
-    along_height = np.clip((local_y + half_y) / (2.0 * half_y + 1e-6), 0.0, 1.0)
-    value = base_value * (1.0 + 0.08 * np.clip(1.0 - along_height * 4.0, 0.0, 1.0)) * np.ones_like(distance)
-    for _ in range(int(rng.integers(0, 3))):
-        chip_x = rng.uniform(-0.6, 0.6) * half_x
-        chip_y = rng.uniform(-0.6, 0.6) * half_y
-        chip_radius = rng.uniform(8.0, 18.0)
-        chip_distance = np.hypot(local_x - chip_x, (local_y - chip_y) * 1.5)
-        value = value * (1.0 - 0.06 * np.clip(1.0 - chip_distance / chip_radius, 0.0, 1.0))
-    ink_width = rng.uniform(3.0, 5.0)
-    ink_amount = np.clip(np.minimum(distance + ink_width + 0.5, 1.0) , 0.0, 1.0)
-    broken = (break_field[grid] > 1.28).astype(np.float32)
-    ink_amount = ink_amount * (1.0 - broken)
-    value = value * (1.0 - ink_amount) + STONE_INK_VALUE * ink_amount
-    cover = np.clip(0.5 - distance, 0.0, 1.0)
-    canvas[grid] = canvas[grid] * (1.0 - cover) + value * cover
+def distance_since_label_changed(labels):
+    # Pixels counted down each column since the form label last changed; two passes make it wrap vertically.
+    row_count = labels.shape[0]
+    distance = np.zeros(labels.shape, dtype=np.float32)
+    running = np.zeros(labels.shape[1], dtype=np.float32)
+    for row in range(2 * row_count):
+        current = row % row_count
+        previous = (row - 1) % row_count
+        running = np.where(labels[current] == labels[previous], running + 1.0, 0.0)
+        if row >= row_count:
+            distance[current] = running
+    return distance
+
+
+def draw_secondary_fractures(mask, rng, seed_x, seed_y, form_width):
+    for _ in range(int(rng.integers(2, 4))):
+        angled = rng.random() < 0.3
+        lean = rng.uniform(-12.0, 12.0)
+        if angled:
+            lean += rng.uniform(25.0, 45.0) * rng.choice([-1.0, 1.0])
+        heading = math.radians(90.0 + lean)
+        length = rng.uniform(0.25, 0.7) * BODY_ROWS
+        x = seed_x + rng.uniform(-0.35, 0.35) * form_width
+        y = seed_y + rng.uniform(-0.45, 0.45) * BODY_ROWS
+        travelled = 0.0
+        while travelled < length:
+            step = rng.uniform(12.0, 28.0)
+            heading += math.radians(rng.normal(0.0, 6.0))
+            next_x, next_y = x + math.cos(heading) * step, y + math.sin(heading) * step
+            if next_y < 4.0 or next_y > BODY_ROWS - 4.0:
+                break
+            # Tapered: both ends fade out instead of ending in a blunt stroke.
+            ramp = min(1.0, travelled / 60.0, (length - travelled) / 60.0)
+            segment = np.zeros_like(mask)
+            draw_wrapped_segment(segment, (x, y), (next_x, next_y), 1)
+            np.maximum(mask, segment * max(0.35, ramp), out=mask)
+            x, y = next_x, next_y
+            travelled += step
 
 
 def build_strata():
     rng = np.random.default_rng(4207)
-    lump = unit_periodic_noise(14.0, rng)
-    break_field = unit_periodic_noise(10.0, rng)
-    canvas = np.full((BODY_ROWS, WIDTH), STONE_CREVICE_RATIO * STRATA_STONE_TARGET, dtype=np.float32)
-    for block in build_stone_block_list(rng):
-        paint_stone_block(canvas, block, lump, break_field, rng)
+    seeds = sample_rock_form_seeds(rng)
+    rows = np.arange(BODY_ROWS, dtype=np.float32)[:, None]
+    columns = np.arange(WIDTH, dtype=np.float32)[None, :]
+    warp_x = 30.0 * unit_periodic_noise(45.0, rng) + 4.0 * unit_periodic_noise(7.0, rng)
+    warp_y = 30.0 * unit_periodic_noise(45.0, rng) + 4.0 * unit_periodic_noise(7.0, rng)
+    distances = np.empty((len(seeds), BODY_ROWS, WIDTH), dtype=np.float32)
+    for index, (seed_x, seed_y, vertical_weight) in enumerate(seeds):
+        delta_x = ((columns + warp_x - seed_x + WIDTH / 2.0) % WIDTH) - WIDTH / 2.0
+        delta_y = ((rows + warp_y - seed_y + BODY_ROWS / 2.0) % BODY_ROWS) - BODY_ROWS / 2.0
+        distances[index] = np.hypot(delta_x, delta_y * vertical_weight)
+    labels = np.argmin(distances, axis=0).astype(np.int32)
+
+    form_bases = np.array([rng.uniform(-10.0, 10.0) for _ in seeds], dtype=np.float32)
+    lit_gains = np.array([rng.uniform(18.0, 28.0) for _ in seeds], dtype=np.float32)
+    shade_gains = np.array([rng.uniform(15.0, 25.0) for _ in seeds], dtype=np.float32)
+
+    # Per-column band heights keep the lit top faces irregular (0.3-0.9 m) instead of a uniform strip.
+    column_wobble = periodic_noise(1, WIDTH, 30.0, 1.0, rng)[0]
+    column_wobble = smoothstep(-1.5, 1.5, column_wobble)[None, :]
+    edge_wobble = 0.85 + 0.15 * unit_periodic_noise(16.0, rng)
+    lit_height = (0.3 + 0.6 * column_wobble) * PIXELS_PER_METER * edge_wobble
+    distance_from_top = distance_since_label_changed(labels)
+    top_lit = np.clip((lit_height - distance_from_top) / 3.0, 0.0, 1.0)
+
+    distance_from_bottom = distance_since_label_changed(labels[::-1])[::-1]
+    underside_height = (0.25 + 0.35 * (1.0 - column_wobble)) * PIXELS_PER_METER * edge_wobble
+    underside = np.clip((underside_height - distance_from_bottom) / 3.0, 0.0, 1.0) * (1.0 - top_lit)
+
+    side_distance = distance_since_label_changed(np.ascontiguousarray(labels.T)).T
+    side_height = 28.0 * (0.7 + 0.3 * unit_periodic_noise(9.0, rng))
+    side_lit = np.clip((side_height - side_distance) / 3.0, 0.0, 1.0) * (1.0 - top_lit) * (1.0 - underside)
+
+    canvas = STRATA_STONE_TARGET + form_bases[labels]
+    canvas = canvas + top_lit * lit_gains[labels] + 0.4 * side_lit * lit_gains[labels]
+    canvas = canvas - underside * shade_gains[labels]
+    mottling = periodic_noise(BODY_ROWS, WIDTH, 40.0, 12.0, rng).astype(np.float32)
+    canvas = canvas + 4.0 * mottling
+
+    fade_noise = unit_periodic_noise(40.0, rng)
+    boundary = np.zeros((BODY_ROWS, WIDTH), dtype=np.float32)
+    boundary[labels != np.roll(labels, 1, axis=0)] = 1.0
+    boundary[labels != np.roll(labels, 1, axis=1)] = 1.0
+    boundary_alpha = np.clip(cv2.GaussianBlur(boundary, (0, 0), 0.7) * 1.6, 0.0, 1.0)
+    boundary_alpha = boundary_alpha * smoothstep(-0.9, 0.2, fade_noise)
+
+    fracture_mask = np.zeros((BODY_ROWS, WIDTH), dtype=np.float32)
+    for seed_x, seed_y, vertical_weight in seeds:
+        draw_secondary_fractures(fracture_mask, rng, seed_x, seed_y, WIDTH / STRATA_TALL_FORM_COUNT)
+    fracture_alpha = np.clip(cv2.GaussianBlur(fracture_mask, (0, 0), 0.6) * 1.5, 0.0, 1.0)
+
+    occlusion = cv2.GaussianBlur(np.maximum(boundary_alpha, fracture_alpha), (0, 0), 4.0)
+    canvas = canvas - 9.0 * occlusion
+    crack_alpha = np.maximum(boundary_alpha, fracture_alpha) * 0.9
+    canvas = canvas * (1.0 - crack_alpha) + STRATA_CRACK_VALUE * crack_alpha
+
     raw_mean = float(canvas.mean())
-    body = canvas * (STRATA_STONE_TARGET / raw_mean)
+    body = canvas + (STRATA_STONE_TARGET - raw_mean)
+    # The round 7 capture's open wall spread was half the reference's (.04-.07 vs .14 luminance), so lift form contrast.
+    body = STRATA_STONE_TARGET + (body - STRATA_STONE_TARGET) * STRATA_CONTRAST
+    print("Strata body std %.1f" % float(body.std()))
     image = assemble_banded_image(body)
     image = apply_uneven_foot(image, rng, 85.0, int(rng.integers(12, 19)), int(rng.integers(6, 11)), 55)
     lip_image = 0.67 * 255.0 + 5.0 * periodic_noise(HEIGHT, WIDTH, 8.0, 5.0, rng)
     image = apply_ragged_lip(image, rng, lip_image)
-    print("Strata stone raw body mean %.1f -> %.1f" % (raw_mean, STRATA_STONE_TARGET))
+    print("Strata raw body mean %.1f -> %.1f, forms %d" % (raw_mean, STRATA_STONE_TARGET, len(seeds)))
     return np.clip(image, 0, 255).astype(np.uint8)
 
 

@@ -18,6 +18,7 @@ Shader "Painted/CliffFace"
         _LipBandRangeMetres ("Lip band height range metres (min, max)", Vector) = (0.12, 1.3, 0, 0)
         _FootBandRangeMetres ("Foot band height range metres (min, max)", Vector) = (0.25, 1.9, 0, 0)
         _FacetValueJitter ("Per-facet value jitter", Range(0, 0.3)) = 0.12
+        _FacetToneSoftness ("Facet tone softness (0 = three hard steps, 1 = continuous)", Range(0, 1)) = 0
 
         [Header(Lighting)]
         _AmbientTint     ("Ambient tint", Color) = (1, 1, 1, 1)
@@ -49,6 +50,7 @@ Shader "Painted/CliffFace"
             float4 _LipBandRangeMetres;
             float4 _FootBandRangeMetres;
             float  _FacetValueJitter;
+            float  _FacetToneSoftness;
             float  _BodyTileMetres;
             float  _ShadowStrength;
             float  _NdotLInfluence;
@@ -60,6 +62,8 @@ Shader "Painted/CliffFace"
         float4 _CliffLipColour;
         float4 _CliffFootColour;
         float  _CliffGradeColoursEnabled;
+        float4 _CliffSnowColour;
+        float4 _CliffSnowCover;
 
         float  _CliffGradeFaceAtlasEnabled;
 
@@ -142,17 +146,33 @@ Shader "Painted/CliffFace"
                 float normalPlanLength = length(normalPlan);
                 if (sunPlanLength < 0.0001 || normalPlanLength < 0.0001)
                     return _FacetToneSteps.y;
-                float facing = dot(normalPlan / normalPlanLength, sunPlan / sunPlanLength);
+                float2 sunDirectionPlan = sunPlan / sunPlanLength;
+                float2 normalDirectionPlan = normalPlan / normalPlanLength;
+                float facing = dot(normalDirectionPlan, sunDirectionPlan);
+                // Sun behind the cliff: every visible facet is "away", so split by which side of the sun line it leans.
+                float side = normalDirectionPlan.x * sunDirectionPlan.y - normalDirectionPlan.y * sunDirectionPlan.x;
+
+                float hardTone;
                 if (facing < -0.33)
                 {
-                    // Sun behind the cliff: every visible facet is "away", so split by which side of the sun line it leans.
-                    float2 sunDirectionPlan = sunPlan / sunPlanLength;
-                    float2 normalDirectionPlan = normalPlan / normalPlanLength;
-                    float side = normalDirectionPlan.x * sunDirectionPlan.y - normalDirectionPlan.y * sunDirectionPlan.x;
                     float sideMultiplier = side < -0.2 ? _BackLitSideSteps.x : (side < 0.2 ? _BackLitSideSteps.y : _BackLitSideSteps.z);
-                    return _FacetToneSteps.x * sideMultiplier;
+                    hardTone = _FacetToneSteps.x * sideMultiplier;
                 }
-                return facing < 0.33 ? _FacetToneSteps.y : _FacetToneSteps.z;
+                else
+                {
+                    hardTone = facing < 0.33 ? _FacetToneSteps.y : _FacetToneSteps.z;
+                }
+                if (_FacetToneSoftness <= 0.0)
+                    return hardTone;
+
+                // Continuous counterpart: flat facets differ slightly across minor creases, real juts still step.
+                float facingTone = facing < 0.0 ? lerp(_FacetToneSteps.x, _FacetToneSteps.y, facing + 1.0)
+                                                : lerp(_FacetToneSteps.y, _FacetToneSteps.z, facing);
+                float sideMultiplierSoft = side < 0.0 ? lerp(_BackLitSideSteps.x, _BackLitSideSteps.y, side + 1.0)
+                                                      : lerp(_BackLitSideSteps.y, _BackLitSideSteps.z, side);
+                float backLitBlend = 1.0 - smoothstep(-0.45, -0.2, facing);
+                float softTone = lerp(facingTone, _FacetToneSteps.x * sideMultiplierSoft, backLitBlend);
+                return lerp(hardTone, softTone, _FacetToneSoftness);
             }
 
             float BandNoiseHash(float cell)
@@ -180,6 +200,71 @@ Shader "Painted/CliffFace"
             {
                 float quantisedAngle = round(atan2(normalWS.z, normalWS.x) * (64.0 / 6.2831853));
                 return frac(sin(quantisedAngle * 12.9898 + 78.233) * 43758.5453) * 2.0 - 1.0;
+            }
+
+            float SnowCellHash(float2 cell, float seed)
+            {
+                return frac(sin(dot(cell, float2(127.1, 311.7)) + seed * 17.31) * 43758.5453);
+            }
+
+            float SnowValueNoise2D(float2 position)
+            {
+                float2 cell = floor(position);
+                float2 blend = frac(position);
+                blend = blend * blend * (3.0 - 2.0 * blend);
+                float lower = lerp(SnowCellHash(cell, 5.0), SnowCellHash(cell + float2(1.0, 0.0), 5.0), blend.x);
+                float upper = lerp(SnowCellHash(cell + float2(0.0, 1.0), 5.0), SnowCellHash(cell + float2(1.0, 1.0), 5.0), blend.x);
+                return lerp(lower, upper, blend.y);
+            }
+
+            // ~40 % of the wall gets near-zero, clump centres get up to 1.5x, so dabs gather in clusters with dark gaps.
+            float SnowClumpField(float2 wallPosition)
+            {
+                float clumpNoise = SnowValueNoise2D(wallPosition / 1.1 + 31.7) * 0.6 + SnowValueNoise2D(wallPosition / 0.45 + 83.1) * 0.4;
+                return smoothstep(0.42, 0.68, clumpNoise) * 1.5;
+            }
+
+            // Jittered grid of soft dabs, a bit wider than tall (3x3 cells searched so big dabs are not clipped at cell edges).
+            // Each cell has a random threshold; the dab shows when it is below coverage scaled by the clump field at the dab centre
+            // (skipped within 0.15 m of the wall top so the lip stays continuous). shade < 1 on a dab's lower third, a faint core > 1.
+            float SnowDabGrid(float2 position, float cellMetres, float2 offsetMetres, float radiusMin, float radiusMax,
+                              float coverage, float seed, float wallHeight, out float shade)
+            {
+                shade = 1.0;
+                if (coverage <= 0.0)
+                    return 0.0;
+                float2 gridPosition = (position + offsetMetres) / cellMetres;
+                float2 baseCell = floor(gridPosition);
+                float bestMask = 0.0;
+                for (int offsetY = -1; offsetY <= 1; offsetY++)
+                {
+                    for (int offsetX = -1; offsetX <= 1; offsetX++)
+                    {
+                        float2 cell = baseCell + float2(offsetX, offsetY);
+                        float threshold = SnowCellHash(cell, seed);
+                        if (threshold >= coverage * 1.5)
+                            continue;
+                        float2 jitter = float2(SnowCellHash(cell, seed + 10.0), SnowCellHash(cell, seed + 20.0)) - 0.5;
+                        float2 centre = (cell + 0.5 + jitter * 0.6) * cellMetres;
+                        float centreHeightBelowTop = wallHeight - (centre.y - offsetMetres.y);
+                        float clump = centreHeightBelowTop < 0.15 ? 1.0 : SnowClumpField(centre - offsetMetres);
+                        if (threshold >= coverage * clump)
+                            continue;
+                        float radius = lerp(radiusMin, radiusMax, SnowCellHash(cell, seed + 30.0));
+                        float2 delta = (position + offsetMetres) - centre;
+                        float2 squashedDelta = float2(delta.x / 1.25, delta.y);
+                        float normalisedDistance = length(squashedDelta) / radius;
+                        float softWidth = min(0.05, radius * 0.8);
+                        float dabMask = 1.0 - smoothstep(radius - softWidth, radius, length(squashedDelta));
+                        if (dabMask > bestMask)
+                        {
+                            bestMask = dabMask;
+                            float lowerShade = lerp(0.86, 1.0, smoothstep(-0.5, -0.2, delta.y / radius));
+                            shade = lowerShade * lerp(1.06, 1.0, smoothstep(0.3, 0.5, normalisedDistance));
+                        }
+                    }
+                }
+                return bestMask;
             }
 
             half4 frag(Varyings IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
@@ -248,8 +333,42 @@ Shader "Painted/CliffFace"
                 float3 albedo = lipValue * lipWeight * lipColour
                               + footValue * footWeight * footColour
                               + bodyValue * bodyWeight * faceColour;
-                albedo *= FacetToneStep(normalWS);
-                albedo *= 1.0 + _FacetValueJitter * FacetValueHash(normalWS);
+                float facetTone = FacetToneStep(normalWS);
+                albedo *= facetTone;
+                // Jitter hash flips value across minor creases, so soft tone mutes it.
+                albedo *= 1.0 + _FacetValueJitter * (1.0 - 0.8 * _FacetToneSoftness) * FacetValueHash(normalWS);
+
+                if (dot(_CliffSnowCover, 1.0) > 0.0)
+                {
+                    float rimCoverage = _CliffSnowCover.x;
+                    float rimDepth = max(_CliffSnowCover.y, 0.001);
+                    float footClimb = _CliffSnowCover.w;
+                    float noiseAlong = BandValueNoise(IN.uv.x / 1.5 + 7.3);
+                    float noiseAlongFine = BandValueNoise(IN.uv.x / 0.6 + 19.1);
+
+                    float rimLocalCoverage = rimCoverage * (1.0 - smoothstep(0.0, rimDepth * (0.5 + 0.9 * noiseAlong), heightBelowTop));
+                    float footLocalCoverage = 0.0;
+                    if (footClimb > 0.0)
+                        footLocalCoverage = 0.85 * (1.0 - smoothstep(0.0, footClimb * (0.4 + 0.8 * noiseAlongFine), heightAboveFoot));
+                    float dabCoverage = max(rimLocalCoverage, footLocalCoverage);
+
+                    float2 wallPosition = float2(IN.uv.x, heightAboveFoot);
+                    float shadeA;
+                    float shadeB;
+                    float shadeC;
+                    float maskA = SnowDabGrid(wallPosition, 0.32, float2(0.0, 0.0), 0.06, 0.28, dabCoverage, 1.0, wallHeight, shadeA);
+                    float maskB = SnowDabGrid(wallPosition, 0.23, float2(0.117, 0.083), 0.06, 0.28, dabCoverage, 2.0, wallHeight, shadeB);
+                    float maskC = SnowDabGrid(wallPosition, 0.15, float2(0.051, 0.139), 0.02, 0.045, _CliffSnowCover.z * 0.06, 3.0, wallHeight, shadeC);
+
+                    // Solid band in the top 4 cm so the lip joins the snowy top with no dark line.
+                    float rimSolidMask = saturate(rimCoverage * 4.0) * (1.0 - smoothstep(0.02, 0.05, heightBelowTop));
+
+                    float snowMask = max(max(maskA, maskB), max(maskC, rimSolidMask));
+                    float snowShade = maskA >= maskB ? (maskA >= maskC ? shadeA : shadeC) : (maskB >= maskC ? shadeB : shadeC);
+                    snowShade = lerp(1.0, snowShade, 1.0 - rimSolidMask);
+                    float3 snowAlbedo = _CliffSnowColour.rgb * snowShade * lerp(1.0, facetTone, 0.4);
+                    albedo = lerp(albedo, snowAlbedo, snowMask);
+                }
 
                 float3 lighting;
                 PaintedLighting_float(IN.positionWS, normalWS, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,

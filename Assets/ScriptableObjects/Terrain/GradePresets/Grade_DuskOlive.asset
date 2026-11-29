@@ -28,7 +28,9 @@ MonoBehaviour:
   colourFilter: {r: 0.92, g: 0.95, b: 0.86, a: 1}
   saturation: -40
   hueShift: 0
-  wallFaceColour: {r: 0.63, g: 0.6, b: 0.76, a: 1}
-  wallLipColour: {r: 0.7, g: 0.67, b: 0.82, a: 1}
-  wallFootColour: {r: 0.53, g: 0.5, b: 0.64, a: 1}
+  wallFaceColour: {r: 0.75, g: 0.69, b: 0.93, a: 1}
+  wallLipColour: {r: 0.83, g: 0.77, b: 1.02, a: 1}
+  wallFootColour: {r: 0.63, g: 0.58, b: 0.8, a: 1}
   wallFaceAtlas: {fileID: 2800000, guid: a92e2383d2e432e4eac2ca50b3a5c536, type: 3}
+  wallSnowColour: {r: 0.86, g: 0.89, b: 0.95, a: 1}
+  wallSnowCover: {x: 0, y: 0, z: 0, w: 0}

@@ -32,4 +32,8 @@ public class TerrainGradePreset : ScriptableObject
 
     [Tooltip("Optional face strip atlas for every movable-cliff wall in the scene; null = the wall material's own.")]
     public Texture2D wallFaceAtlas;
+
+    public Color wallSnowColour = new Color(0.86f, 0.89f, 0.95f);
+    [Tooltip("x = rim lip coverage 0-1, y = rim lip depth metres, z = body speck density 0-1, w = foot climb metres; all zero = no snow.")]
+    public Vector4 wallSnowCover;
 }
