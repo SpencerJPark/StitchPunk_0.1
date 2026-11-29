@@ -778,7 +778,19 @@ Shader "Painted/CliffFace"
 
                 float heightBelowTop = wallHeight - heightAboveFoot;
                 float rimInk = 1.0;
-                if (heightBelowTop < 0.3)
+                if (heightBelowTop >= 0.3)
+                {
+                    // Unbroken full-height creases read as ruled lines; the reference cracks are uneven, broken.
+                    const float bodySegmentKeepLow = 0.40;
+                    const float bodySegmentKeepHigh = 0.47;
+                    const float bodyFineCutThreshold = 0.22;
+                    float bodyKeep = smoothstep(bodySegmentKeepLow, bodySegmentKeepHigh,
+                        InkValueNoise(heightAboveFoot / 1.6 + alongMetres * 3.17 + 41.0));
+                    float bodyFineCut = step(bodyFineCutThreshold,
+                        InkValueNoise(heightAboveFoot / 0.45 + alongMetres * 1.93 + 7.7));
+                    rimInk = bodyKeep * bodyFineCut;
+                }
+                else
                 {
                     float dashes = smoothstep(0.58, 0.68, InkValueNoise(alongMetres / 1.1 + 5.3));
                     float chips = step(0.3, InkValueNoise(alongMetres / 0.35 + 17.9));

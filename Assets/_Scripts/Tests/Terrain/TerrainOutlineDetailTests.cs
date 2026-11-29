@@ -350,6 +350,25 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void JutsHaveSlantedSidesAndAreShallowerThanTheyAreWide()
+        {
+            int jutCount = 0;
+            for (uint seed = 1u; seed <= 200u; seed++)
+            {
+                float width = 0.8f + 4.2f * ((seed % 17u) / 16f);
+                TerrainOutlineDetail.ArcChunkShapeSample sample = TerrainOutlineDetail.SampleArcChunkShape(width, seed);
+                if (!sample.isJut)
+                {
+                    continue;
+                }
+                jutCount++;
+                Assert.LessOrEqual(sample.depth, sample.width * 0.35f + 1e-4f, "seed " + seed + " jut depth " + sample.depth + " width " + sample.width);
+                Assert.GreaterOrEqual(sample.steepSideLength, sample.depth * 0.9f - 1e-4f, "seed " + seed + " steep side " + sample.steepSideLength + " depth " + sample.depth);
+            }
+            Assert.Greater(jutCount, 60, "too few juts sampled to mean anything: " + jutCount);
+        }
+
+        [Test]
         public void ShoreOutlineKeepsHardCornersLikeRock()
         {
             // A14: sand and shore read rocky, never round or evenly wavy.

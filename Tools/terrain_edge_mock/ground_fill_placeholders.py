@@ -24,7 +24,8 @@ FILL_GAIN = {
     "Fill_DarkBank": (1.05 * 0.74, 1.2 * 0.90, 1.5 * 1.12),
     # Round 14: x0.93 once the wet dapple was off (sand .616 vs .573).
     "Fill_Sand": (0.91, 0.89, 0.85),
-    "Fill_Shelf": 1.3,
+    # Round 15: shelf was a pale slab (mean lum .709); gain 1.3 -> 1.0 plus darker base for a dark grey slab.
+    "Fill_Shelf": 1.2,
     "Fill_MossTop": 1.0,
     "Fill_SeaFloor": 1.0,
     "Fill_Needles": (1.9, 1.3, 1.25),
@@ -36,8 +37,14 @@ FILL_GAIN = {
 
 SNOW_COVERAGE = 0.55
 FROST_COVERAGE = 0.12
-SHELF_BASE_COLOUR = (150, 140, 128)
-SHELF_STRIATION_COLOUR = (70, 64, 58)
+SHELF_BASE_COLOUR = (150, 142, 132)
+SHELF_STRIATION_COLOUR = (24, 26, 30)
+SHELF_PALE_CHIP_COLOUR = (190, 186, 178)
+SHELF_FLOW_ANGLE_DEGREES = 35.0
+SAND_BLOB_SEED = 1511
+SAND_BLOB_AMPLITUDE = 0.10
+# The retired wet-dapple pass also lifted the dry sand by ~1.08; restore it so the mean luminance matches the old fill.
+SAND_MEAN_RESTORE = 1.078
 SEA_FLOOR_COLOUR = (52, 64, 72)
 SAND_BASE_COLOUR = (190, 186, 175)
 SAND_SMALL_PEBBLES = 2400
@@ -330,7 +337,15 @@ def build_sand(rng):
     rgb = stamp_pebbles_with_shadow_edge(rgb, stones, (118, 128, 143), 0.65)
     pale_grains = scatter_pebbles(rng, pebble_acceptance, SAND_PALE_GRAINS, 0.8, 1.4)
     rgb = composite(rgb, pale_grains * 0.7, (232, 230, 222))
-    return add_sand_wet_dapple(np.random.default_rng(SAND_WET_SEED), rgb)
+    return add_sand_big_value_blobs(np.random.default_rng(SAND_BLOB_SEED), rgb)
+
+
+def add_sand_big_value_blobs(blob_rng, rgb):
+    # Own RNG so the grain/pebble streams stay identical; mean is restored so only the spread rises.
+    field = unit_field(blob_rng, SIZE // 2) * 0.6 + unit_field(blob_rng, SIZE // 4) * 0.8
+    mean_before = rgb.mean()
+    rgb = rgb * (1.0 + SAND_BLOB_AMPLITUDE * field[..., None])
+    return rgb * (mean_before / rgb.mean()) * SAND_MEAN_RESTORE
 
 
 def add_sand_wet_dapple(wet_rng, rgb):
@@ -352,47 +367,58 @@ def build_sea_floor(rng):
     return np.array(SEA_FLOOR_COLOUR, dtype=np.float64)[None, None, :] * (1.0 + 0.05 * field[..., None])
 
 
-def shelf_line_bend(across_position, along_position):
-    """Smooth, tileable sideways drift shared by all lines so neighbours bend together and never cross."""
-    turn = 2.0 * np.pi / SIZE
-    return (13.0 * np.sin(turn * (2.0 * along_position + across_position) + 0.7)
-            + 7.0 * np.sin(turn * (3.0 * along_position - 2.0 * across_position) + 2.1))
+def tapered_stroke_alpha(points_y, points_x, max_width):
+    """Antialiased stroke along a path, thin to thick to thin, wrapped on the tile."""
+    count = len(points_y)
+    radius = 0.5 * max_width * np.sin(np.pi * (np.arange(count) + 0.5) / count) ** 0.8
+    rows = np.round(points_y).astype(int)
+    columns = np.round(points_x).astype(int)
+    fraction_y = points_y - rows
+    fraction_x = points_x - columns
+    layer = np.zeros((SIZE, SIZE))
+    reach = int(np.ceil(max_width * 0.5)) + 1
+    for offset_y in range(-reach, reach + 1):
+        for offset_x in range(-reach, reach + 1):
+            distance = np.hypot(offset_y - fraction_y, offset_x - fraction_x)
+            coverage = np.clip(radius + 0.5 - distance, 0.0, 1.0)
+            indices = ((rows + offset_y) % SIZE, (columns + offset_x) % SIZE)
+            np.maximum.at(layer, indices, coverage)
+    return layer
 
 
-def draw_shelf_striations(rng):
+def draw_shelf_flow_clusters(rng):
+    """10-16 clusters of 3-6 near-parallel curved, tapered strokes sharing one flow direction."""
     ink = np.zeros((SIZE, SIZE))
-    sediment = np.zeros((SIZE, SIZE))
-    lean = 0.27  # columns per row; integer drift over the tile height keeps the lines wrap-safe
-    across_position = float(rng.uniform(0.0, 20.0))
-    while across_position < SIZE:
-        line_across = across_position
-        across_position += float(rng.uniform(21.0, 68.0))
-        along_position = float(rng.uniform(0.0, SIZE))
-        for segment_index in range(int(rng.integers(1, 4))):
-            segment_length = int(rng.integers(170, 600))
-            steps = np.arange(segment_length)
-            rows = (along_position + steps).astype(int)
-            columns = line_across + lean * (along_position + steps) + shelf_line_bend(line_across, along_position + steps)
-            taper = np.sin(np.pi * (steps + 0.5) / segment_length) ** 0.6
-            width = float(rng.uniform(1.0, 1.9))
-            left_columns = np.floor(columns).astype(int)
-            right_weight = columns - left_columns
-            for column_offset, weight in ((0, 1.0 - right_weight), (1, right_weight)):
-                strength = np.clip(weight * taper * width * 1.2, 0.0, 1.0)
-                indices = (rows % SIZE, (left_columns + column_offset) % SIZE)
-                ink[indices] = np.maximum(ink[indices], strength * float(rng.uniform(0.85, 1.0)))
-            for band_offset in range(2, 7):
-                indices = (rows % SIZE, (left_columns + band_offset) % SIZE)
-                sediment[indices] = np.maximum(sediment[indices], taper * (1.0 - (band_offset - 2) / 5.0))
-            along_position += segment_length + float(rng.uniform(40.0, 260.0))
-    return ink, blur_wrapped(sediment, 1.2)
+    for cluster_index in range(int(rng.integers(10, 17))):
+        centre_y = float(rng.uniform(0.0, SIZE))
+        centre_x = float(rng.uniform(0.0, SIZE))
+        cluster_angle = np.radians(SHELF_FLOW_ANGLE_DEGREES + rng.uniform(-15.0, 15.0))
+        cluster_curvature = float(rng.uniform(-0.0012, 0.0012))
+        across_y = np.cos(cluster_angle)
+        across_x = -np.sin(cluster_angle)
+        spacing = float(rng.uniform(5.0, 16.0))
+        for stroke_index in range(int(rng.integers(3, 7))):
+            sideways = (stroke_index - 2.0) * spacing + float(rng.uniform(-3.0, 3.0))
+            slide = float(rng.uniform(-40.0, 40.0))
+            length = int(rng.uniform(0.15, 0.35) * SIZE)
+            start_y = centre_y + sideways * across_y + slide * np.sin(cluster_angle)
+            start_x = centre_x + sideways * across_x + slide * np.cos(cluster_angle)
+            curvature = cluster_curvature + float(rng.uniform(-0.0004, 0.0004))
+            points_y, points_x, angles = curved_path(rng, start_y, start_x, length, cluster_angle + float(rng.normal(0.0, 0.03)), curvature, 0.004)
+            stroke = tapered_stroke_alpha(points_y, points_x, float(rng.uniform(1.6, 3.6)))
+            ink = np.maximum(ink, stroke * float(rng.uniform(0.35, 0.6)))
+    return ink
 
 
 def build_shelf(rng):
-    rgb = base_with_variation(rng, SHELF_BASE_COLOUR, 0.07, (260, 130))
-    ink, sediment = draw_shelf_striations(rng)
-    rgb = rgb * (1.0 - 0.16 * sediment[..., None])
-    return composite(rgb, ink, SHELF_STRIATION_COLOUR)
+    mottle = unit_field(rng, SIZE // 3) * 0.03 + unit_field(rng, SIZE // 8) * 0.03
+    rgb = np.array(SHELF_BASE_COLOUR, dtype=np.float64)[None, None, :] * (1.0 + mottle[..., None])
+    rgb = composite(rgb, draw_shelf_flow_clusters(rng), SHELF_STRIATION_COLOUR)
+    everywhere = np.ones((SIZE, SIZE))
+    dark_flecks = scatter_pebbles(rng, everywhere, 450, 0.6, 1.5)
+    rgb = composite(rgb, dark_flecks * 0.3, SHELF_STRIATION_COLOUR)
+    pale_chips = scatter_pebbles(rng, everywhere, 70, 1.0, 2.0)
+    return composite(rgb, pale_chips * 0.22, SHELF_PALE_CHIP_COLOUR)
 
 
 def build_moss_top(rng):
@@ -440,11 +466,14 @@ FILLS = [
 def main():
     argument_parser = argparse.ArgumentParser()
     argument_parser.add_argument("--preview-folder", default=DEFAULT_PREVIEW_FOLDER)
+    argument_parser.add_argument("--only", nargs="*", default=None, help="fill names to regenerate; default all")
     parsed_arguments = argument_parser.parse_args()
     preview_folder = parsed_arguments.preview_folder
     os.makedirs(OUTPUT_FOLDER, exist_ok=True)
     os.makedirs(preview_folder, exist_ok=True)
     for name, builder, seed in FILLS:
+        if parsed_arguments.only is not None and name not in parsed_arguments.only:
+            continue
         rgb_255 = builder(np.random.default_rng(seed)) * np.asarray(FILL_GAIN[name], dtype=np.float64)
         pixels = np.round(np.clip(rgb_255, 0.0, 255.0)).astype(np.uint8)
         Image.fromarray(pixels, "RGB").save(os.path.join(OUTPUT_FOLDER, name + ".png"))
