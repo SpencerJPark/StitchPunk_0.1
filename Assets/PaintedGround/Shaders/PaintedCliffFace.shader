@@ -21,6 +21,8 @@ Shader "Painted/CliffFace"
         _FacetToneSoftness ("Facet tone softness (0 = three hard steps, 1 = continuous)", Range(0, 1)) = 0
         _ReliefShade ("Relief shade", Range(0, 1)) = 0
         _LedgeShade ("Ledge shade", Range(0, 1)) = 0
+        [NoScaleOffset] _RimTransitionTex ("Rim transition strip (R dabs, G face ramp)", 2D) = "black" {}
+        _RimTransition ("Rim transition: x dab strength, y face ramp strength, z depth fraction, w metres per tile", Vector) = (0, 0, 0.4, 8)
 
         [Header(Lighting)]
         _AmbientTint     ("Ambient tint", Color) = (1, 1, 1, 1)
@@ -55,6 +57,7 @@ Shader "Painted/CliffFace"
             float  _FacetToneSoftness;
             float  _ReliefShade;
             float  _LedgeShade;
+            float4 _RimTransition;
             float  _BodyTileMetres;
             float  _ShadowStrength;
             float  _NdotLInfluence;
@@ -80,6 +83,7 @@ Shader "Painted/CliffFace"
 
         TEXTURE2D(_FaceAtlas);
         TEXTURE2D(_CliffGradeFaceAtlas);
+        TEXTURE2D(_RimTransitionTex);
         SAMPLER(sampler_linear_repeat);
         SAMPLER(sampler_trilinear_repeat_aniso8);
 
@@ -485,6 +489,7 @@ Shader "Painted/CliffFace"
 
                 float3 normalWS = normalize(IN.normalWS) * (isFrontFace ? 1.0 : -1.0);
                 float upFacing = smoothstep(0.55, 0.8, normalWS.y);
+                float atlasPlanarBlend = 0.0; // wall-uv atlas everywhere: the planar switch on the fillet made the shoulder a different, paler texture
                 float2 planarUvBase = IN.positionWS.xz / 8.0;
                 float2 planarGradX = ddx(planarUvBase);
                 float2 planarGradY = ddy(planarUvBase);
@@ -536,15 +541,15 @@ Shader "Painted/CliffFace"
                 float lipValue;
                 if (_CliffGradeFaceAtlasEnabled > 0.5)
                 {
-                    footValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, footV), footGradX, footGradY, planarUvBase + float2(0.0, 0.1), planarGradX, planarGradY, upFacing).r;
-                    bodyValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, bodyV), bodyGradX, bodyGradY, planarUvBase + float2(0.31, 0.5), planarGradX, planarGradY, upFacing).r;
-                    lipValue  = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, lipV), lipGradX, lipGradY, planarUvBase + float2(0.67, 0.9), planarGradX, planarGradY, upFacing).r;
+                    footValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, footV), footGradX, footGradY, planarUvBase + float2(0.0, 0.1), planarGradX, planarGradY, atlasPlanarBlend).r;
+                    bodyValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, bodyV), bodyGradX, bodyGradY, planarUvBase + float2(0.31, 0.5), planarGradX, planarGradY, atlasPlanarBlend).r;
+                    lipValue  = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, lipV), lipGradX, lipGradY, planarUvBase + float2(0.67, 0.9), planarGradX, planarGradY, atlasPlanarBlend).r;
                 }
                 else
                 {
-                    footValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, footV), footGradX, footGradY, planarUvBase + float2(0.0, 0.1), planarGradX, planarGradY, upFacing).r;
-                    bodyValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, bodyV), bodyGradX, bodyGradY, planarUvBase + float2(0.31, 0.5), planarGradX, planarGradY, upFacing).r;
-                    lipValue  = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, lipV), lipGradX, lipGradY, planarUvBase + float2(0.67, 0.9), planarGradX, planarGradY, upFacing).r;
+                    footValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, footV), footGradX, footGradY, planarUvBase + float2(0.0, 0.1), planarGradX, planarGradY, atlasPlanarBlend).r;
+                    bodyValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, bodyV), bodyGradX, bodyGradY, planarUvBase + float2(0.31, 0.5), planarGradX, planarGradY, atlasPlanarBlend).r;
+                    lipValue  = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, lipV), lipGradX, lipGradY, planarUvBase + float2(0.67, 0.9), planarGradX, planarGradY, atlasPlanarBlend).r;
                 }
 
                 // Foot wins over body, seams blended over 5 cm; the lip band is removed so the body rock continues to the rim.
@@ -563,7 +568,7 @@ Shader "Painted/CliffFace"
                 if (useWholeFaceAtlas)
                 {
                     float2 wholeFaceUv = float2(atlasU, 1.0 - heightBelowTop / _CliffGradeFaceAtlasMetres);
-                    float4 wholeFaceSample = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), wholeFaceUv, wholeFaceGradX, wholeFaceGradY, planarUvBase + float2(0.45, 0.7), planarGradX, planarGradY, upFacing);
+                    float4 wholeFaceSample = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), wholeFaceUv, wholeFaceGradX, wholeFaceGradY, planarUvBase + float2(0.45, 0.7), planarGradX, planarGradY, atlasPlanarBlend);
                     float wholeFaceWarmth = 1.0 - wholeFaceSample.a;
                     float footFade = smoothstep(0.0, min(1.6, wallHeight * 0.45), heightAboveFoot);
                     float lipFade = 1.0 - smoothstep(0.35, 0.7, heightBelowTop);
@@ -650,17 +655,30 @@ Shader "Painted/CliffFace"
                     albedo *= 1.0 + 0.5 * _LedgeShade * treadZone * smoothstep(0.35, 0.75, facetNormalWS.y);
                 }
 
-                float facetTone = isPaintedStep ? 1.0 : FacetToneStep(normalWS);
+                // On the rounded rim fillet the normal tilts up and catches a highlight; light it with the wall's outward horizontal normal instead.
+                float3 horizontalNormalWS = float3(normalWS.x, 0.0, normalWS.z);
+                float horizontalNormalLength = length(horizontalNormalWS);
+                float3 lightingNormalWS = horizontalNormalLength > 0.2
+                    ? lerp(normalWS, horizontalNormalWS / horizontalNormalLength, upFacing)
+                    : normalWS;
+                lightingNormalWS = normalize(lightingNormalWS);
+                float facetTone = isPaintedStep ? 1.0 : FacetToneStep(lightingNormalWS);
                 albedo *= facetTone;
                 // Jitter hash flips value across minor creases, so soft tone mutes it.
                 if (!isPaintedStep)
                     albedo *= 1.0 + _FacetValueJitter * (1.0 - 0.8 * _FacetToneSoftness) * FacetValueHash(normalWS);
 
-                // Round the shoulder: flatten the up-facing atlas blend toward plain face colour, and ramp from the top's lifted margin value to face value over 0.45 m.
+                // Rim transition strip: one unconditional sample (derivatives stay valid), used after the snow block and for the face ramp.
+                float rimTransitionDepthSpan = max(min(_RimTransition.z * wallHeight, wallHeight * 0.4), 0.01);
+                float2 rimTransitionUv = float2(IN.uv.x / max(_RimTransition.w, 0.01), saturate(heightBelowTop / rimTransitionDepthSpan));
+                float4 rimTransitionStrip = SAMPLE_TEXTURE2D_GRAD(_RimTransitionTex, sampler_trilinear_repeat_aniso8, rimTransitionUv,
+                                                                  float2(ddx(IN.uv.x / max(_RimTransition.w, 0.01)), ddx(heightBelowTop / rimTransitionDepthSpan)),
+                                                                  float2(ddy(IN.uv.x / max(_RimTransition.w, 0.01)), ddy(heightBelowTop / rimTransitionDepthSpan)));
+                float rimTransitionLowerHalfFade = 1.0 - smoothstep(0.3 * wallHeight, 0.5 * wallHeight, heightBelowTop);
                 if (!isPaintedStep)
                 {
-                    albedo = lerp(albedo, faceColour * 0.85, upFacing * 0.6);
-                    albedo = lerp(albedo * 1.12, albedo, smoothstep(0.0, 0.45, heightBelowTop));
+                    float3 marginRockValue = faceColour * 1.25;
+                    albedo = lerp(albedo, marginRockValue, rimTransitionStrip.g * _RimTransition.y * 0.10);
                 }
 
                 if (!isPaintedStep && dot(_CliffSnowCover, 1.0) > 0.0)
@@ -686,20 +704,9 @@ Shader "Painted/CliffFace"
 
                     // Round 2B: no forced lip or even dab row on the rim; sparse irregular dabs (the ground shader's own noise) spill over the face rock and thin out with depth.
                     // Spill is capped to ~0.4 m below the rim with an irregular lower edge in wall coordinates: sampling world XZ alone smeared one dab down the whole column.
-                    float rimSpillMask = 0.0;
-                    if (rimCoverage > 0.0001 && droopStrength <= 0.0)
-                    {
-                        float spillDepthLimit = lerp(0.18, 0.42, SnowValueNoise2D(float2(IN.uv.x, 0.0) / 0.35));
-                        float spillTornDepth = heightBelowTop + 0.12 * (SnowValueNoise2D(float2(IN.uv.x, heightBelowTop) / 0.2) - 0.5);
-                        float spillExtent = 1.0 - smoothstep(spillDepthLimit - 0.06, spillDepthLimit, spillTornDepth);
-                        spillExtent *= step(heightBelowTop, spillDepthLimit + 0.1); // hard zero below the limit
-                        rimSpillMask = RimFillDabCoverage(IN.positionWS.xz, 0.0) * spillExtent;
-                        rimSpillMask = smoothstep(0.35, 0.5, rimSpillMask); // hard-ish: opaque fill, no translucent ghosting
-                    }
-                    float snowMask = saturate(1.0 - (1.0 - maskA) * (1.0 - maskB) * (1.0 - maskC) * (1.0 - upFacingSnowMask) * (1.0 - rimSpillMask));
+                    float snowMask = saturate(1.0 - (1.0 - maskA) * (1.0 - maskB) * (1.0 - maskC) * (1.0 - upFacingSnowMask));
                     float ringTerm = maskA >= maskB ? (maskA >= maskC ? ringTermA : ringTermC) : (maskB >= maskC ? ringTermB : ringTermC);
                     ringTerm = lerp(ringTerm, 1.0, upFacingSnowMask);
-                    ringTerm = lerp(ringTerm, 1.0, rimSpillMask); // equals the top fill colour
                     float3 snowBlueTint = _CliffSnowColour.rgb * float3(0.78, 0.84, 1.0);
                     // 0.82: unshaded rim snow on the sun-facing shoulder came out brighter than the lit ground snow beside it (round 19).
                     float3 snowAlbedo = 0.82 * lerp(snowBlueTint, _CliffSnowColour.rgb, ringTerm) * lerp(1.0, facetTone, 0.4 * smoothstep(0.3 * rimDepth, 0.45 * rimDepth, heightBelowTop));
@@ -708,8 +715,16 @@ Shader "Painted/CliffFace"
                     albedo = lerp(albedo, _CliffSnowColour.rgb * droopValueNoise * droopEdgeFactor, droopMask);
                 }
 
+                if (!isPaintedStep && _RimTransition.x > 0.0001)
+                {
+                    float rimFillPresence = smoothstep(0.1, 0.6, RimFillDabCoverage(IN.positionWS.xz, saturate(_CliffSnowCover.x)));
+                    float rimTransitionDabMask = smoothstep(0.35, 0.65, rimTransitionStrip.r) * rimFillPresence * _RimTransition.x * rimTransitionLowerHalfFade;
+                    float3 rimTransitionFillColour = 0.82 * _CliffSnowColour.rgb * lerp(1.0, facetTone, 0.4);
+                    albedo = lerp(albedo, rimTransitionFillColour, saturate(rimTransitionDabMask));
+                }
+
                 float3 lighting;
-                PaintedLighting_float(IN.positionWS, normalWS, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
+                PaintedLighting_float(IN.positionWS, lightingNormalWS, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
                                       _ShadowStrength, _NdotLInfluence, _PointLightBoost, lighting);
 
                 float3 col = MixFog(albedo * lighting, IN.fogFactor);
@@ -952,7 +967,8 @@ Shader "Painted/CliffFace"
                         InkValueNoise(heightAboveFoot / 1.6 + alongMetres * 3.17 + 41.0));
                     float bodyFineCut = step(bodyFineCutThreshold,
                         InkValueNoise(heightAboveFoot / 0.45 + alongMetres * 1.93 + 7.7));
-                    rimInk = bodyKeep * bodyFineCut;
+                    // Fade in over 0.3..0.5 m: the hard start at 0.3 m drew a thin dark line across the top of every wall.
+                    rimInk = bodyKeep * bodyFineCut * smoothstep(0.3, 0.5, heightBelowTop);
                 }
                 else
                 {

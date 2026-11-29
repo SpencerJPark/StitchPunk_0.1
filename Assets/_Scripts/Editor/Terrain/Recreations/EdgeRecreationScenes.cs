@@ -338,16 +338,45 @@ public static class EdgeRecreationScenes
     // Round 14: the high-contrast stacked atlas plus the lighter relief shade measured .395 vs .311 at x0.9 and .234 at x0.56;
     // capture luminance is near linear in this multiplier, so x0.72 of the round 13 value.
     // Round 16: course ledges + ledge shade measured .242 vs .311 at this value x1; x1.285 by the linear fit.
-    static readonly Color Edges2WallFaceColour = new Color(0.90f, 0.85f, 1.00f);
+    // Round 5B: x0.35 (value only) so the face sits below the lit ground, as the reference's does; lip follows it (no separate lip band).
+    static readonly Color Edges2WallFaceColour = new Color(0.315f, 0.2975f, 0.35f);
     // The lip is the face's own stone (observer, round 11: the paler lip read as a cream parapet).
     // Round 14: the reference lip is a thin cool grey stone under the moss, lighter than the warm face but not cream.
-    static readonly Color Edges2WallLipColour = new Color(0.95f, 0.95f, 1.07f);
+    static readonly Color Edges2WallLipColour = Edges2WallFaceColour;
     static readonly Color Edges2WallFootColour = new Color(0.51f, 0.51f, 0.61f);
     const float Edges2FaceAtlasMetresTall = 8f;
     // 1.35 turned the bright warm masses cream (round 10); the reference's warm planes are a gentle shift.
     static readonly Color Edges2WarmPlaneTint = new Color(1.15f, 1.05f, 0.92f);
     // Round 14: lighter toward the reference bank body (103,89,74).
     static readonly Color Edges2LowBankColour = new Color(0.38f, 0.31f, 0.24f);
+
+    const string RimTransitionStripPath = "Assets/PaintedGround/Textures/Cliffs/RimTransitionStrip.png";
+    // x dab strength, y face ramp strength, z depth fraction, w metres per tile.
+    static readonly Vector4 RimTransitionValues = new Vector4(1f, 1f, 0.4f, 8f);
+
+    static void EnsureRimTransitionStripImportSettings()
+    {
+        TextureImporter importer = AssetImporter.GetAtPath(RimTransitionStripPath) as TextureImporter;
+        if (importer == null)
+        {
+            Debug.LogWarning("[EdgeRecreations] Missing rim transition strip " + RimTransitionStripPath);
+            return;
+        }
+        bool differs = importer.sRGBTexture
+            || importer.wrapModeU != TextureWrapMode.Repeat
+            || importer.wrapModeV != TextureWrapMode.Clamp
+            || importer.filterMode != FilterMode.Trilinear
+            || importer.textureCompression != TextureImporterCompression.Uncompressed
+            || !importer.mipmapEnabled;
+        if (!differs) return;
+        importer.sRGBTexture = false;
+        importer.wrapModeU = TextureWrapMode.Repeat;
+        importer.wrapModeV = TextureWrapMode.Clamp;
+        importer.filterMode = FilterMode.Trilinear;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.mipmapEnabled = true;
+        importer.SaveAndReimport();
+    }
 
     static void ApplyRecreationWallValues()
     {
@@ -363,6 +392,10 @@ public static class EdgeRecreationScenes
         if (wallMaterial.HasProperty("_ReliefShade")) wallMaterial.SetFloat("_ReliefShade", 0.15f);
         // Round 19: ledge shade off; at 0.6 it drew wavy horizontal strata bands and the references only have vertical cracks.
         if (wallMaterial.HasProperty("_LedgeShade")) wallMaterial.SetFloat("_LedgeShade", 0f);
+        EnsureRimTransitionStripImportSettings();
+        Texture2D rimTransitionStrip = AssetDatabase.LoadAssetAtPath<Texture2D>(RimTransitionStripPath);
+        if (rimTransitionStrip != null && wallMaterial.HasProperty("_RimTransitionTex")) wallMaterial.SetTexture("_RimTransitionTex", rimTransitionStrip);
+        if (wallMaterial.HasProperty("_RimTransition")) wallMaterial.SetVector("_RimTransition", RimTransitionValues);
         EditorUtility.SetDirty(wallMaterial);
 
         TerrainGradePreset nightBlue = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_NightBlue.asset");
@@ -430,7 +463,7 @@ public static class EdgeRecreationScenes
             // Round 11: lean by height turns the 0.4 m shelf walls into 63 degree lips seen through the water; the reference shelf
             // lip is a pale rounded band, so the RainGrey wall is the shelf's own grey (dark values drew black bars).
             rainGrey.wallFaceColour = new Color(0.50f, 0.52f, 0.53f);
-            rainGrey.wallLipColour = new Color(0.55f, 0.57f, 0.58f);
+            rainGrey.wallLipColour = rainGrey.wallFaceColour; // was (0.55,0.57,0.58): a paler lip band
             rainGrey.wallFootColour = new Color(0.42f, 0.44f, 0.45f);
             // The needles bank leans into a dark wet slope with hatching; the sand step also takes it but shows only its pale top edge.
             // The needles slope is a 2.17 m wall down to the sea floor (mesh uv1, round 10 probe); only leaned walls take the bank look.
@@ -547,7 +580,7 @@ public static class EdgeRecreationScenes
             // A wide ragged wet rim replaces the sand's hard bottom edge (round 8).
             // Round 12 (owner: textures end cleanly at the edge): rim darken, wet margin and wet dapple are off; the rock band carries the edge.
             // Round 15: the rim lane (Dirt = the shelf tops only) fades the shelves toward deep water, as the reference's do.
-            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 1.8f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f),
+            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 0.001f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f),
                 ("_RimWetDappleReach", 2.9f), ("_RimWetMarginWidth", 0.6f) };
 
         Texture2D slabTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_Slab.png");
@@ -596,7 +629,8 @@ public static class EdgeRecreationScenes
                 groundMaterial.SetColor("_RimDarkenColor", Edges2RimLipMultiplier);
             if (referenceNumber == 3)
             {
-                if (groundMaterial.HasProperty("_RimDarken")) groundMaterial.SetVector("_RimDarken", Edges3ShelfRimFadeLayers);
+                // Round 5B: shelf rim fade off (0.6 -> 0), width 1.8 -> 0.001; it drew the inner contour ring parallel to the rim.
+                if (groundMaterial.HasProperty("_RimDarken")) groundMaterial.SetVector("_RimDarken", Vector4.zero);
                 if (groundMaterial.HasProperty("_RimDarkenColor")) groundMaterial.SetColor("_RimDarkenColor", Edges3ShelfRimFadeMultiplier);
             }
             ApplyEdgeBandValues(groundMaterial, referenceNumber, slabTexture, talusTexture);
@@ -673,12 +707,13 @@ public static class EdgeRecreationScenes
         {
             // Dirt is the pit floor beyond the bank; its hatching is the only part of the bank this camera can see (A13).
             palette.dirt = RecreationLayer(palette.dirt, darkBank, null, 0f, 1f);
-            palette.grass = WithTuftShape(RecreationLayer(palette.grass, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
-            palette.forest = WithTuftShape(RecreationLayer(palette.forest, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
+            // Round 5B: tuft atlases off on every Edges2 layer; the evenly spaced dark triangle teeth along the rims came from them.
+            palette.grass = RecreationLayer(palette.grass, forestFloor, null, 0f, 0f);
+            palette.forest = RecreationLayer(palette.forest, forestFloor, null, 0f, 0f);
             // The outcrop top's rim lane lightens into a rounded rock lip (round 8).
             // Round 9: its own cooler, darker moss-and-needle fill (top measured (43,41,30) on the forest floor vs reference (35,40,39)).
             // Round 10: a heavier drooping moss drape over the lip (A13 "grass cap droops over a paler lip").
-            palette.stone = WithTuftShape(RecreationLayer(palette.stone, LoadFill("Fill_OutcropTop"), LoadTufts("EdgeTufts_MossCap"), 1f, 0f), 4.0f, 0.95f);
+            palette.stone = RecreationLayer(palette.stone, LoadFill("Fill_OutcropTop"), null, 1f, 0f);
         }
         else
         {
