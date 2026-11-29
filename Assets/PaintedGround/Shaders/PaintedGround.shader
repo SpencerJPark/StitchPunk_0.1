@@ -747,6 +747,8 @@ Shader "Painted/Ground"
             #endif
                 // Rock margin tops: the layer-boundary highlight rim would outline the top; the margin rock is the boundary there.
                 rim *= 1.0 - step(0.0001, _RockMargin.x) * step(0.0001, wallRimDistance) * (1.0 - step(2.95, wallRimDistance));
+                // Round 14: a pale highlight along a wall foot is never right either; same suppression inside the foot band.
+                rim *= 1.0 - step(0.0001, wallFootDistance) * (1.0 - step(2.95, wallFootDistance));
                 PaintedFinish_float(col, macroNoise, _MacroDark.rgb, _MacroLight.rgb, macroStrengthForView, rim, _RimColor, ink, inkColorForView, col);
 
             #if defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
