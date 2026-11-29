@@ -858,16 +858,12 @@ public static class TerrainSurfaceTileMeshBuilder
     }
 
     public const float MaxFaceLeanDegrees = 70f;
-    public const float LowWallMaximumVisibleHeightMetres = 1.0f;
-    public const float LowWallLeanDegrees = 63f;
-    public const float TallWallMinimumVisibleHeightMetres = 2.5f;
     public const float TallWallLeanDegrees = 8f;
 
-    // Observer rule: a low ledge reads as a slope the eye walks up, a tall wall reads as a near-vertical cliff.
+    // Round 12 (D-23): one angle for every wall, so the foot sits 0.14 x height out from the rim; a 0.6 m step has a 0.08 m riser, not an apron (was 63 deg, 1.2 m out).
     public static float FaceLeanDegreesForWallHeight(float visibleWallHeightMetres)
     {
-        float blend = math.smoothstep(LowWallMaximumVisibleHeightMetres, TallWallMinimumVisibleHeightMetres, visibleWallHeightMetres);
-        return math.lerp(LowWallLeanDegrees, TallWallLeanDegrees, blend);
+        return TallWallLeanDegrees;
     }
 
     private static float LeanDegreesClampedForVisibleHeight(float visibleWallHeightMetres)
