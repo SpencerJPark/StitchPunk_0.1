@@ -178,108 +178,436 @@ def build(style_name):
     return np.clip(image, 0, 255).astype(np.uint8)
 
 
-def build_strata():
-    """Chunky outcrop: horizontal bedding bands, staggered masonry joints. Own RNG; other styles untouched."""
-    rng = np.random.default_rng(4207)
-    rows_3 = 3 * BODY_ROWS
-    canvas = np.full((rows_3, WIDTH), 140.0, dtype=np.float32)
-    grain = np.tile(periodic_noise(BODY_ROWS, WIDTH, 2.5, 2.5, rng), (3, 1))
-    blotch = np.tile(periodic_noise(BODY_ROWS, WIDTH, 40.0, 14.0, rng), (3, 1))
-    band_count = 5
-    thickness = rng.uniform(0.6, 1.5, band_count)
-    thickness = thickness / thickness.sum() * BODY_ROWS
-    starts = np.concatenate([[0.0], np.cumsum(thickness)])
-    band_grey = rng.uniform(0.45, 0.65, band_count) * 255.0
-    wander = [np.clip(periodic_noise(1, WIDTH, 14.0, 1.0, rng)[0] * 1.8, -3.0, 3.0) for _ in range(band_count)]
-    wander.append(wander[0])
-    breaks = [periodic_noise(1, WIDTH, 10.0, 1.0, rng)[0] for _ in range(band_count)]
-    breaks.append(breaks[0])
-    joint_gap_noise = periodic_noise(1, BODY_ROWS, 12.0, 1.0, rng)[0]
-    for repeat in range(3):
-        for band in range(band_count):
-            top = repeat * BODY_ROWS + starts[band] + wander[band]
-            bottom = repeat * BODY_ROWS + starts[band + 1] + wander[band + 1]
-            row_low = max(0, int(top.min()) - 1)
-            row_high = min(rows_3, int(bottom.max()) + 2)
-            rows = np.arange(row_low, row_high, dtype=np.float32)[:, None]
-            block_count = int(rng.integers(4, 9))
-            raw = rng.uniform(192.0, 512.0, block_count)
-            raw = raw / raw.sum() * WIDTH
-            edges = np.concatenate([[0.0], np.cumsum(raw)]) + rng.uniform(0, WIDTH)
-            for block in range(block_count):
-                left = edges[block]
-                right = edges[block + 1]
-                columns = np.arange(int(math.floor(left)), int(math.floor(right)) + 1)
-                wrapped = columns % WIDTH
-                from_top = rows - top[wrapped][None, :]
-                from_bottom = bottom[wrapped][None, :] - rows
-                inside = (from_top >= 0.0) & (from_bottom > 0.0)
-                grey = band_grey[band] + rng.uniform(-7.0, 7.0)
-                value = grey + 7.0 * grain[row_low:row_high][:, wrapped] + 5.0 * blotch[row_low:row_high][:, wrapped]
-                chip_noise = np.abs(periodic_noise(1, WIDTH, 5.0, 1.0, rng)[0])[wrapped][None, :]
-                highlight = np.clip(1.0 - from_top / (5.0 + 4.0 * chip_noise), 0.0, 1.0)
-                shade = np.clip(1.0 - from_bottom / 11.0, 0.0, 1.0)
-                value = value + 30.0 * highlight - 22.0 * shade
-                phase = rng.uniform(0, 6.28)
-                joint_x = left + 3.0 * np.sin(rows * 0.045 + phase)
-                across = columns[None, :] - joint_x
-                gap = (np.abs(joint_gap_noise[rows[:, 0].astype(int) % BODY_ROWS]) > 1.5)[:, None]
-                joint = (np.abs(across) < 1.6) & (from_top > 4.0) & (from_bottom > 3.0) & (~gap)
-                value = value - 14.0 * np.clip(1.0 - across / 9.0, 0.0, 1.0) * (across >= 0)
-                value = np.where(joint, 40.0, value)
-                top_ink = (from_top < 2.2) & (from_top >= 0.0) & (breaks[band][wrapped][None, :] < 1.25)
-                bottom_ink = (from_bottom < 2.2) & (breaks[band + 1][wrapped][None, :] < 1.25)
-                value = np.where(top_ink | bottom_ink, 38.0, value)
-                if rng.random() < 0.45:
-                    radius = rng.uniform(10.0, 22.0)
-                    corner = (across < radius - 3.0 * np.sin(rows * 0.045 + phase)) & (from_top < radius) & (across >= -3.0)
-                    outside = (across - radius) ** 2 + (from_top - radius) ** 2 > radius ** 2
-                    value = np.where(corner & outside & inside, 70.0, value)
-                target = canvas[row_low:row_high]
-                target[:, wrapped] = np.where(inside, value, target[:, wrapped])
-    body = canvas[BODY_ROWS:2 * BODY_ROWS]
+ROCK_BODY_TARGET = 150.0
+STRATA_BODY_TARGET = 140.0
+MORTAR_VALUE = 46.0
 
+
+def draw_polygon_wrapped(layer, points, y_offsets):
+    for x_offset in (-WIDTH, 0, WIDTH):
+        for y_offset in y_offsets:
+            shifted = points + np.array([x_offset, y_offset], dtype=np.float64)
+            fixed = np.round(shifted * 16.0).astype(np.int32).reshape(-1, 1, 2)
+            cv2.fillPoly(layer, [fixed], 1.0, lineType=cv2.LINE_AA, shift=4)
+
+
+def draw_ellipse_wrapped(layer, center_x, center_y, axes, start_angle, end_angle, value, y_offsets=(0,)):
+    axes_fixed = (max(1, int(axes[0])), max(1, int(axes[1])))
+    for x_offset in (-WIDTH, 0, WIDTH):
+        for y_offset in y_offsets:
+            center = (int(round(center_x + x_offset)), int(round(center_y + y_offset)))
+            cv2.ellipse(layer, center, axes_fixed, 0.0, start_angle, end_angle, value, -1, cv2.LINE_AA)
+
+
+def sample_column_widths(rng):
+    for _ in range(20000):
+        count = int(rng.integers(12, 19))
+        raw = 40.0 + rng.gamma(1.6, 70.0, count)
+        widths = raw * WIDTH / raw.sum()
+        if widths.min() < 40.0 or widths.max() > 300.0:
+            continue
+        if widths.std() / widths.mean() < 0.45:
+            continue
+        neighbour = np.roll(widths, -1)
+        if (np.abs(widths - neighbour) / np.maximum(widths, neighbour)).min() < 0.15:
+            continue
+        return widths
+    raise RuntimeError("no column width set satisfied the constraints")
+
+
+def build_rock_body(rng):
+    period = BODY_ROWS
+    total_rows = 3 * period
+    y_offsets = (0, period, 2 * period)
+    widths = sample_column_widths(rng)
+    column_starts = np.concatenate([[0.0], np.cumsum(widths)[:-1]])
+    column_shift = float(rng.uniform(0.0, WIDTH))
+    canvas = np.zeros((total_rows, WIDTH), dtype=np.float32)
+    rows_all = np.arange(total_rows, dtype=np.float32)[:, None]
+    crevice_layer = np.zeros((total_rows, WIDTH), dtype=np.float32)
+    wobble = periodic_noise(1, period, 35.0, 1.0, rng)[0]
+    width_noise = periodic_noise(1, period, 25.0, 1.0, rng)[0]
+
+    for index in range(len(widths)):
+        left = column_shift + column_starts[index]
+        left_wrapped = left % WIDTH
+        width = float(widths[index])
+        columns_continuous = np.arange(int(math.floor(left)), int(math.floor(left + width)))
+        wrapped = columns_continuous % WIDTH
+        along = (columns_continuous - left) / width
+        peak = 0.35 + rng.uniform(-0.08, 0.08)
+        distance = np.where(along < peak, (along - peak) / peak, (along - peak) / (1.0 - peak))
+        bulge = np.clip(1.0 - distance ** 2, 0.0, 1.0).astype(np.float32)
+        base = rng.uniform(100.0, 140.0)
+        amplitude = rng.uniform(40.0, 65.0)
+        segment_count = int(rng.choice([2, 3])) if rng.random() < 0.45 else 1
+        slope = rng.uniform(-0.3, 0.3)
+        if segment_count > 1:
+            spacing = period / segment_count
+            break_rows = np.sort((rng.uniform(0.0, period) + np.arange(segment_count) * spacing
+                                  + rng.uniform(-0.2, 0.2, segment_count) * spacing) % period)
+            shifted_rows = (rows_all - slope * (columns_continuous - left)[None, :]) % period
+            segment_index = np.searchsorted(break_rows, shifted_rows) % segment_count
+            segment_offsets = rng.uniform(-12.0, 12.0, segment_count)
+            value = base + segment_offsets[segment_index] + amplitude * bulge[None, :]
+            for break_row in break_rows:
+                x_points = left_wrapped + np.arange(0.04 * width, 0.96 * width + 1.0, 8.0)
+                progress = (x_points - left_wrapped) / width
+                center_y = break_row + slope * (x_points - left_wrapped) + 2.0 * np.sin(x_points * 0.07)
+                half = np.clip(np.sin(math.pi * progress), 0.2, 1.0) * rng.uniform(1.5, 4.0)
+                top_points = np.stack([x_points, center_y - half], axis=1)
+                bottom_points = np.stack([x_points, center_y + half], axis=1)
+                draw_polygon_wrapped(crevice_layer, np.concatenate([top_points, bottom_points[::-1]]), y_offsets)
+        else:
+            value = base + amplitude * bulge[None, :] + np.zeros((total_rows, 1), dtype=np.float32)
+        canvas[:, wrapped] = value
+
+        full_run = rng.random() < 0.45
+        run_length = float(period) if full_run else rng.uniform(0.25, 0.8) * period
+        run_start = 0.0 if full_run else rng.uniform(0.0, period)
+        sample_rows = np.linspace(run_start, run_start + run_length, int(run_length / 6.0) + 2)
+        noise_offset = int(rng.integers(0, period))
+        noise_index = (sample_rows.astype(int) + noise_offset) % period
+        center_x = left_wrapped + 11.0 * wobble[noise_index]
+        base_width = 3.0 + 15.0 * rng.random() ** 1.3
+        crevice_width = np.clip(base_width * (0.7 + 0.3 * width_noise[noise_index]), 1.0, 18.0)
+        if full_run:
+            taper = np.ones_like(sample_rows)
+        else:
+            from_end = np.minimum(sample_rows - run_start, run_start + run_length - sample_rows)
+            taper = np.clip(from_end / 50.0, 0.15, 1.0)
+        half_width = 0.5 * crevice_width * taper
+        left_points = np.stack([center_x - half_width, sample_rows], axis=1)
+        right_points = np.stack([center_x + half_width, sample_rows], axis=1)
+        draw_polygon_wrapped(crevice_layer, np.concatenate([left_points, right_points[::-1]]), y_offsets)
+
+    grain = np.tile(periodic_noise(period, WIDTH, 2.0, 2.0, rng), (3, 1))
+    tone = np.tile(periodic_noise(period, WIDTH, 25.0, 70.0, rng), (3, 1))
+    canvas = canvas + 6.0 * grain + 8.0 * tone
+
+    crevice_layer = np.clip(crevice_layer, 0.0, 1.0)
+    crevice_soft = cv2.GaussianBlur(crevice_layer, (0, 0), 1.1)
+    occlusion = cv2.GaussianBlur(crevice_layer, (0, 0), 7.0)
+    canvas = canvas - 42.0 * occlusion
+    canvas = canvas * (1.0 - 0.94 * crevice_soft) + 24.0 * 0.94 * crevice_soft
+
+    fissure_layer = np.zeros((total_rows, WIDTH), dtype=np.float32)
+    for _ in range(int(rng.integers(12, 21))):
+        start_x = rng.uniform(0.0, WIDTH)
+        start_y = rng.uniform(period + 30.0, 2 * period - 120.0)
+        length_px = rng.uniform(0.6, 2.5) * PIXELS_PER_METER
+        walk_crack(fissure_layer, rng, start_x, start_y, length_px, rng.uniform(-25.0, 25.0), "vertical",
+                   int(rng.integers(1, 3)), period + 12, 2 * period - 12)
+    fissure_soft = cv2.GaussianBlur(np.clip(fissure_layer, 0.0, 1.0), (0, 0), 0.6)
+    canvas = canvas * (1.0 - 0.9 * fissure_soft) + 26.0 * 0.9 * fissure_soft
+
+    dab_layer = np.zeros((total_rows, WIDTH), dtype=np.float32)
+    cluster_count = int(rng.integers(5, 8))
+    cluster_x = rng.uniform(0.0, WIDTH, cluster_count)
+    cluster_y = rng.uniform(0.0, period, cluster_count)
+    edges_relative = column_starts
+    for _ in range(int(rng.integers(30, 61))):
+        cluster = int(rng.integers(0, cluster_count))
+        query_x = cluster_x[cluster] + rng.normal(0.0, 160.0)
+        relative = (query_x - column_shift) % WIDTH
+        column = int(np.searchsorted(edges_relative, relative, side="right")) - 1
+        column_left = column_shift + edges_relative[column]
+        dab_x = column_left + 0.35 * widths[column] + rng.normal(0.0, 0.08 * widths[column])
+        dab_y = (cluster_y[cluster] + rng.normal(0.0, 100.0)) % period
+        radius = rng.uniform(6.0, 26.0)
+        intensity = rng.uniform(0.9, 1.0)
+        draw_ellipse_wrapped(dab_layer, dab_x % WIDTH, dab_y, (radius, radius * rng.uniform(0.6, 1.0)), 0.0, 360.0,
+                             intensity, y_offsets)
+    dab_soft = cv2.GaussianBlur(dab_layer, (0, 0), 1.6)
+    canvas = canvas * (1.0 - dab_soft) + 240.0 * dab_soft
+    return canvas[period:2 * period], widths
+
+
+def assemble_banded_image(body):
     image = np.zeros((HEIGHT, WIDTH), dtype=np.float32)
     image[LIP_ROWS:BODY_END_ROW] = body
     image[:LIP_ROWS] = body[-LIP_ROWS:]
     image[BODY_END_ROW:] = body[:HEIGHT - BODY_END_ROW]
+    return image
 
-    row_values = np.arange(HEIGHT, dtype=np.float32)
-    foot_mix = smoothstep(BODY_END_ROW, BODY_END_ROW + 40, row_values)[:, None]
-    foot = 100.0 + 8.0 * periodic_noise(HEIGHT, WIDTH, 4.0, 4.0, rng)
-    image = image * (1.0 - foot_mix) + foot * foot_mix
-    foot_layer = np.ascontiguousarray(np.clip(image, 0, 255).astype(np.uint8))
-    for _ in range(95):
+
+def apply_uneven_foot(image, rng, foot_value, mound_count, pile_count, pebble_count):
+    rows_index = np.arange(HEIGHT, dtype=np.float32)[:, None]
+    baseline = 902.0 + 7.0 * periodic_noise(1, WIDTH, 30.0, 1.0, rng)[0]
+    foot_mask = (rows_index >= baseline[None, :]).astype(np.float32)
+    for _ in range(mound_count):
+        center_x = rng.uniform(0.0, WIDTH)
+        half_width = rng.uniform(20.0, 100.0)
+        height = rng.uniform(18.0, 78.0)
+        center_y = 903.0 + rng.uniform(0.0, 14.0)
+        for lump in range(int(rng.integers(1, 4))):
+            lump_scale = 1.0 if lump == 0 else rng.uniform(0.5, 0.8)
+            lump_x = center_x + (rng.uniform(-0.5, 0.5) * half_width if lump > 0 else 0.0)
+            draw_ellipse_wrapped(foot_mask, lump_x % WIDTH, center_y, (half_width * lump_scale, height * lump_scale),
+                                 180.0, 360.0, 1.0)
+    foot_mask = np.clip(foot_mask, 0.0, 1.0)
+    foot_color = foot_value + 8.0 * periodic_noise(HEIGHT, WIDTH, 4.0, 4.0, rng)
+    foot_color = foot_color - 22.0 * np.clip((rows_index - 860.0) / 160.0, 0.0, 1.0)
+    rim = np.clip(foot_mask - np.roll(foot_mask, 4, axis=0), 0.0, 1.0)
+    foot_color = foot_color + 22.0 * rim
+    outline = np.clip(np.roll(foot_mask, -3, axis=0) - foot_mask, 0.0, 1.0)
+    image = image * (1.0 - foot_mask) + foot_color * foot_mask
+    image = image * (1.0 - 0.65 * outline) + 34.0 * 0.65 * outline
+
+    snow_layer = np.zeros((HEIGHT, WIDTH), dtype=np.float32)
+    for _ in range(pile_count):
+        center_x = rng.uniform(0.0, WIDTH)
+        half_width = rng.uniform(15.0, 60.0)
+        height = rng.uniform(8.0, 40.0)
+        center_y = 912.0 + rng.uniform(0.0, 55.0)
+        draw_ellipse_wrapped(snow_layer, center_x, center_y, (half_width, height), 180.0, 360.0, 1.0)
+        draw_ellipse_wrapped(snow_layer, center_x, center_y, (half_width, height * 0.3), 0.0, 180.0, 1.0)
+    snow_layer = np.clip(snow_layer, 0.0, 1.0)
+    snow_outline = np.clip(cv2.dilate(snow_layer, np.ones((5, 5), dtype=np.uint8)) - snow_layer, 0.0, 1.0)
+    snow_color = 224.0 - 26.0 * np.clip((rows_index - 930.0) / 90.0, 0.0, 1.0)
+    image = image * (1.0 - 0.6 * snow_outline) + 70.0 * 0.6 * snow_outline
+    image = image * (1.0 - snow_layer) + snow_color * snow_layer
+
+    pebble_canvas = np.ascontiguousarray(np.clip(image, 0, 255).astype(np.uint8))
+    for _ in range(pebble_count):
         center_x = int(rng.integers(0, WIDTH))
-        center_y = int(rng.integers(BODY_END_ROW + 30, HEIGHT - 6))
-        axes = (int(rng.integers(8, 24)), int(rng.integers(6, 17)))
+        center_y = int(rng.integers(880, HEIGHT - 8))
+        axes = (int(rng.integers(3, 10)), int(rng.integers(3, 8)))
         angle = float(rng.uniform(-25, 25))
-        fill = int(rng.integers(88, 122))
-        for offset in (-WIDTH, 0, WIDTH):
-            center = (center_x + offset, center_y)
-            cv2.ellipse(foot_layer, center, axes, angle, 0, 360, 30, -1, cv2.LINE_AA)
-            cv2.ellipse(foot_layer, center, (max(2, axes[0] - 2), max(2, axes[1] - 2)), angle, 0, 360, fill, -1, cv2.LINE_AA)
-            cv2.ellipse(foot_layer, (center[0] - 2, center[1] - 3), (max(2, axes[0] // 2), max(1, axes[1] // 3)), angle,
-                        180, 360, min(255, fill + 22), 2, cv2.LINE_AA)
-    image = foot_layer.astype(np.float32)
+        fill = int(rng.integers(85, 126))
+        for x_offset in (-WIDTH, 0, WIDTH):
+            center = (center_x + x_offset, center_y)
+            cv2.ellipse(pebble_canvas, center, axes, angle, 0, 360, 30, -1, cv2.LINE_AA)
+            cv2.ellipse(pebble_canvas, center, (max(2, axes[0] - 2), max(2, axes[1] - 2)), angle, 0, 360, fill, -1,
+                        cv2.LINE_AA)
+            cv2.ellipse(pebble_canvas, (center[0] - 2, center[1] - 2), (max(2, axes[0] // 2), max(1, axes[1] // 3)),
+                        angle, 180, 360, min(255, fill + 25), 1, cv2.LINE_AA)
+    return pebble_canvas.astype(np.float32)
 
-    jag = periodic_noise(1, WIDTH, 5.0, 1.0, rng)[0] * 8.0 + periodic_noise(1, WIDTH, 45.0, 1.0, rng)[0] * 9.0
-    edge_row = np.minimum(LIP_ROWS - 24 + jag, LIP_ROWS - 3)[None, :]
-    rows_index = row_values[:, None]
-    lip = 0.80 * 255.0 + 7.0 * periodic_noise(HEIGHT, WIDTH, 8.0, 5.0, rng)
-    lip_mask = (rows_index < edge_row).astype(np.float32)
-    pit_layer = np.zeros((HEIGHT, WIDTH), dtype=np.uint8)
+
+def apply_ragged_lip(image, rng, lip_image):
+    large = periodic_noise(1, WIDTH, 70.0, 1.0, rng)[0]
+    medium = periodic_noise(1, WIDTH, 18.0, 1.0, rng)[0]
+    small = periodic_noise(1, WIDTH, 4.0, 1.0, rng)[0]
+    edge_row = np.clip(125.0 + 38.0 * large + 16.0 * medium + 5.0 * small, 52.0, 198.0)
+    rows_index = np.arange(HEIGHT, dtype=np.float32)[:, None]
+    lip_mask = (rows_index < edge_row[None, :]).astype(np.float32)
+    bite_layer = np.zeros((HEIGHT, WIDTH), dtype=np.float32)
+    overhang_layer = np.zeros((HEIGHT, WIDTH), dtype=np.float32)
+    for _ in range(16):
+        column = int(rng.integers(0, WIDTH))
+        radius = rng.uniform(5.0, 22.0)
+        draw_ellipse_wrapped(bite_layer, column, edge_row[column] - radius * 0.2, (radius * 1.4, radius * 0.8),
+                             0.0, 360.0, 1.0)
+    for _ in range(12):
+        column = int(rng.integers(0, WIDTH))
+        radius = rng.uniform(6.0, 20.0)
+        draw_ellipse_wrapped(overhang_layer, column, edge_row[column] + radius * 0.4, (radius * 1.6, radius * 0.7),
+                             0.0, 360.0, 1.0)
+    lip_mask = np.clip(lip_mask * (1.0 - bite_layer) + overhang_layer, 0.0, 1.0)
+    lip_mask[LIP_ROWS:] = 0.0
+    lip_mask = cv2.GaussianBlur(lip_mask, (0, 0), 0.8)
+    outline = np.clip(cv2.dilate(lip_mask, np.ones((5, 5), dtype=np.uint8)) - lip_mask, 0.0, 1.0)
+    outline[LIP_ROWS:] = 0.0
+    image = image * (1.0 - lip_mask) + lip_image * lip_mask
+    image = image * (1.0 - 0.75 * outline) + 38.0 * 0.75 * outline
+    print("lip edge row min %.0f max %.0f std %.1f" % (edge_row.min(), edge_row.max(), edge_row.std()))
+    return image
+
+
+def build_rock():
+    rng = np.random.default_rng(1109)
+    body, widths = build_rock_body(rng)
+    raw_mean = float(body.mean())
+    body = body + (ROCK_BODY_TARGET - raw_mean)
+    image = assemble_banded_image(body)
+    image = apply_uneven_foot(image, rng, 95.0, int(rng.integers(14, 21)), int(rng.integers(8, 13)), 40)
+    lip_image = 200.0 + 8.0 * periodic_noise(HEIGHT, WIDTH, 8.0, 6.0, rng)
+    chips = (periodic_noise(HEIGHT, WIDTH, 5.0, 5.0, rng) > 2.3).astype(np.float32)
+    lip_image = lip_image * (1.0 - 0.45 * chips)
+    image = apply_ragged_lip(image, rng, lip_image)
+    print("Rock raw body mean %.1f -> %.1f, columns %d, width min %.0f max %.0f CV %.3f"
+          % (raw_mean, ROCK_BODY_TARGET, len(widths), widths.min(), widths.max(), widths.std() / widths.mean()))
+    return np.clip(image, 0, 255).astype(np.uint8)
+
+
+def sample_course_heights(rng):
+    for _ in range(20000):
+        count = int(rng.integers(4, 9))
+        heights = rng.uniform(50.0, 180.0, count)
+        heights = heights / heights.sum() * BODY_ROWS
+        if heights.min() >= 50.0 and heights.max() <= 180.0 and heights.std() / heights.mean() >= 0.25:
+            return heights
+    raise RuntimeError("no course height set satisfied the constraints")
+
+
+def sample_block_widths(rng):
+    for _ in range(20000):
+        widths = []
+        total = 0.0
+        while total < WIDTH:
+            widths.append(float(rng.uniform(100.0, 380.0)))
+            total += widths[-1]
+        scaled = np.array(widths) * WIDTH / total
+        if scaled.min() >= 100.0 and scaled.max() <= 380.0:
+            return scaled
+    raise RuntimeError("no block width set satisfied the constraints")
+
+
+def build_course_lines(rng, heights):
+    starts = np.concatenate([[0.0], np.cumsum(heights)[:-1]])
+    lines = []
+    fades = []
+    for index in range(len(heights)):
+        smooth = periodic_noise(1, WIDTH, rng.uniform(150.0, 300.0), 1.0, rng)[0]
+        gradient = np.abs(np.gradient(smooth)).max()
+        amplitude = min(0.052 / (gradient + 1e-9), 28.0)
+        fine = periodic_noise(1, WIDTH, 9.0, 1.0, rng)[0] * 1.3
+        lines.append(starts[index] + smooth * amplitude + fine)
+        fades.append(smoothstep(-1.0, -0.45, periodic_noise(1, WIDTH, 80.0, 1.0, rng)[0]))
+    lines.append(lines[0] + BODY_ROWS)
+    fades.append(fades[0])
+    return lines, fades
+
+
+def build_course_blocks(rng):
+    widths = sample_block_widths(rng)
+    first_position = rng.uniform(0.0, WIDTH)
+    positions = first_position + np.concatenate([[0.0], np.cumsum(widths)])
+    slants = rng.uniform(-0.07, 0.07, len(widths))
+    gaps = np.where(rng.random(len(widths)) < 0.12, 0.0, 1.2)
+    slants = np.append(slants, slants[0])
+    gaps = np.append(gaps, gaps[0])
+    blocks = []
+    for index in range(len(widths)):
+        blocks.append(dict(top_shift=rng.uniform(-14.0, 14.0), bottom_shift=rng.uniform(-14.0, 14.0), left_position=positions[index], left_slant=slants[index], left_gap=gaps[index],
+                           right_position=positions[index + 1], right_slant=slants[index + 1],
+                           right_gap=gaps[index + 1], offset=rng.uniform(-18.0, 18.0), tilt=rng.uniform(-8.0, 8.0),
+                           shadow_width=rng.uniform(4.0, 10.0), corner_radius=rng.uniform(9.0, 18.0)))
+    return blocks
+
+
+def paint_course_blocks(canvas, grain, blotch, course, repeat):
+    total_rows = canvas.shape[0]
+    top_line, bottom_line = course["top_line"], course["bottom_line"]
+    fade_top, fade_bottom, middle_row = course["fade_top"], course["fade_bottom"], course["middle_row"]
+    row_low = int(math.floor(top_line.min())) - 2
+    row_high = int(math.ceil(bottom_line.max())) + 3
+    rows_local = np.arange(row_low, row_high)
+    rows_canvas = rows_local + repeat * BODY_ROWS
+    valid = (rows_canvas >= 0) & (rows_canvas < total_rows)
+    rows_local, rows_canvas = rows_local[valid], rows_canvas[valid]
+    if rows_local.size == 0:
+        return
+    rows_column = rows_local.astype(np.float32)[:, None]
+    for block in course["blocks"]:
+        columns = np.arange(int(math.floor(block["left_position"])) - 14, int(math.ceil(block["right_position"])) + 15)
+        wrapped = columns % WIDTH
+        columns_row = columns.astype(np.float32)[None, :]
+        left_edge = block["left_position"] + block["left_slant"] * (rows_column - middle_row)
+        right_edge = block["right_position"] + block["right_slant"] * (rows_column - middle_row)
+        across_left = columns_row - left_edge
+        across_right = right_edge - columns_row
+        from_top = rows_column - top_line[wrapped][None, :] - block["top_shift"]
+        from_bottom = bottom_line[wrapped][None, :] + block["bottom_shift"] - rows_column
+        fade_t = fade_top[wrapped][None, :]
+        fade_b = fade_bottom[wrapped][None, :]
+        inside = ((from_top >= 2.4 * fade_t) & (from_bottom > 2.4 * fade_b)
+                  & (across_left >= block["left_gap"]) & (across_right > block["right_gap"]))
+        far = np.float32(999.0)
+        corner_x = np.minimum(np.where(block["left_gap"] > 0, across_left, far),
+                              np.where(block["right_gap"] > 0, across_right, far))
+        corner_y = np.minimum(np.where(fade_t > 0.5, from_top, far), np.where(fade_b > 0.5, from_bottom, far))
+        radius = block["corner_radius"]
+        clipped = (corner_x < radius) & (corner_y < radius) & (((radius - corner_x) ** 2 + (radius - corner_y) ** 2) > radius ** 2)
+        inside = inside & ~clipped
+        index_grid = np.ix_(rows_canvas, wrapped)
+        height = from_top + from_bottom + 1e-3
+        value = (STRATA_BLOCK_BASE + block["offset"] + 9.0 * grain[index_grid] + 11.0 * blotch[index_grid]
+                 + block["tilt"] * (from_top / height - 0.5))
+        top_light = smoothstep(0.0, 1.0, np.clip(1.0 - from_top / 8.0, 0.0, 1.0)) * fade_t
+        bottom_shadow = smoothstep(0.0, 1.0, np.clip(1.0 - from_bottom / block["shadow_width"], 0.0, 1.0)) * fade_b
+        left_weight = 0.6 if block["left_gap"] > 0 else 0.1
+        right_weight = 0.6 if block["right_gap"] > 0 else 0.1
+        left_light = smoothstep(0.0, 1.0, np.clip(1.0 - across_left / 4.0, 0.0, 1.0)) * left_weight
+        right_shadow = smoothstep(0.0, 1.0, np.clip(1.0 - across_right / (0.7 * block["shadow_width"]), 0.0, 1.0)) * right_weight
+        value = value + 30.0 * top_light + 14.0 * left_light - 28.0 * bottom_shadow - 16.0 * right_shadow
+        canvas[index_grid] = np.where(inside, value, canvas[index_grid])
+
+
+STRATA_BLOCK_BASE = 140.0
+
+
+def build_strata():
+    rng = np.random.default_rng(4207)
+    period = BODY_ROWS
+    total_rows = 3 * period
+    y_offsets = (0, period, 2 * period)
+    heights = sample_course_heights(rng)
+    lines, fades = build_course_lines(rng, heights)
+    courses = []
+    for index in range(len(heights)):
+        top_line, bottom_line = lines[index].astype(np.float32), lines[index + 1].astype(np.float32)
+        courses.append(dict(top_line=top_line, bottom_line=bottom_line, fade_top=fades[index].astype(np.float32),
+                            fade_bottom=fades[index + 1].astype(np.float32),
+                            middle_row=float(0.5 * (top_line.mean() + bottom_line.mean())),
+                            blocks=build_course_blocks(rng)))
+    grain = np.tile(periodic_noise(period, WIDTH, 2.5, 2.5, rng), (3, 1)).astype(np.float32)
+    blotch = np.tile(periodic_noise(period, WIDTH, 40.0, 14.0, rng), (3, 1)).astype(np.float32)
+    canvas = np.full((total_rows, WIDTH), MORTAR_VALUE, dtype=np.float32)
+    for repeat in range(3):
+        for course in courses:
+            paint_course_blocks(canvas, grain, blotch, course, repeat)
+
+    chip_count = int(rng.integers(3, 7))
+    for _ in range(chip_count):
+        course = courses[int(rng.integers(0, len(courses)))]
+        block = course["blocks"][int(rng.integers(0, len(course["blocks"])))]
+        use_left = rng.random() < 0.5
+        position = block["left_position"] if use_left else block["right_position"]
+        slant = block["left_slant"] if use_left else block["right_slant"]
+        corner_y = float(course["top_line"][int(position) % WIDTH])
+        corner_x = position + slant * (corner_y - course["middle_row"])
+        radius = rng.uniform(12.0, 30.0)
+        side = 1.0 if use_left else -1.0
+        draw_ellipse_wrapped(canvas, (corner_x + side * radius * 0.3) % WIDTH, corner_y + radius * 0.2,
+                             (radius, radius), 0.0, 360.0, 44.0, y_offsets)
+        draw_ellipse_wrapped(canvas, (corner_x + side * radius * 0.3) % WIDTH, corner_y + radius * 0.2 + 2.0,
+                             (radius - 4.0, radius - 4.0), 0.0, 360.0, 78.0, y_offsets)
+    for _ in range(int(rng.integers(2, 4))):
+        course = courses[int(rng.integers(0, len(courses)))]
+        recess_x = rng.uniform(0.0, WIDTH)
+        top_y = float(course["top_line"][int(recess_x)])
+        bottom_y = float(course["bottom_line"][int(recess_x)])
+        axes_y = min(rng.uniform(14.0, 26.0), 0.3 * (bottom_y - top_y))
+        axes_x = rng.uniform(30.0, 60.0)
+        center_y = 0.5 * (top_y + bottom_y)
+        draw_ellipse_wrapped(canvas, recess_x, center_y, (axes_x, axes_y), 0.0, 360.0, 42.0, y_offsets)
+        draw_ellipse_wrapped(canvas, recess_x, center_y + 3.0, (axes_x - 5.0, max(2.0, axes_y - 5.0)), 0.0, 360.0,
+                             66.0, y_offsets)
+
+    crack_layer = np.zeros((total_rows, WIDTH), dtype=np.float32)
+    for _ in range(22):
+        walk_crack(crack_layer, rng, rng.uniform(0.0, WIDTH), rng.uniform(period + 30.0, 2 * period - 30.0),
+                   rng.uniform(50.0, 160.0), rng.uniform(-30.0, 30.0), "vertical", 1, period + 12, 2 * period - 12)
+    crack_soft = cv2.GaussianBlur(np.clip(crack_layer, 0.0, 1.0), (0, 0), 0.6)
+    canvas = canvas * (1.0 - 0.7 * crack_soft) + 40.0 * 0.7 * crack_soft
+
+    body = canvas[period:2 * period]
+    raw_mean = float(body.mean())
+    body = body + (STRATA_BODY_TARGET - raw_mean)
+    image = assemble_banded_image(body)
+    image = apply_uneven_foot(image, rng, 100.0, int(rng.integers(12, 19)), int(rng.integers(6, 11)), 55)
+    lip_image = 0.80 * 255.0 + 7.0 * periodic_noise(HEIGHT, WIDTH, 8.0, 5.0, rng)
+    pit_layer = np.zeros((HEIGHT, WIDTH), dtype=np.float32)
     for _ in range(26):
-        center_x = int(rng.integers(0, WIDTH))
-        center_y = int(rng.integers(20, LIP_ROWS - 40))
-        axes = (int(rng.integers(3, 8)), int(rng.integers(2, 5)))
-        for offset in (-WIDTH, 0, WIDTH):
-            cv2.ellipse(pit_layer, (center_x + offset, center_y), axes, 0, 0, 360, 255, -1, cv2.LINE_AA)
-    pits = pit_layer.astype(np.float32) / 255.0
-    lip = lip * (1.0 - 0.6 * pits)
-    ink_edge = ((rows_index >= edge_row) & (rows_index < edge_row + 2.5)).astype(np.float32)
-    image = image * (1.0 - lip_mask) + lip * lip_mask
-    image = image * (1.0 - ink_edge) + 40.0 * ink_edge
+        draw_ellipse_wrapped(pit_layer, rng.integers(0, WIDTH), rng.integers(20, LIP_ROWS - 40),
+                             (int(rng.integers(3, 8)), int(rng.integers(2, 5))), 0.0, 360.0, 1.0)
+    lip_image = lip_image * (1.0 - 0.6 * pit_layer)
+    image = apply_ragged_lip(image, rng, lip_image)
+    heights_cv = heights.std() / heights.mean()
+    print("Strata raw body mean %.1f -> %.1f, courses %d, height min %.0f max %.0f CV %.3f"
+          % (raw_mean, STRATA_BODY_TARGET, len(heights), heights.min(), heights.max(), heights_cv))
     return np.clip(image, 0, 255).astype(np.uint8)
 
 
@@ -288,9 +616,16 @@ def main():
     parser.add_argument("--style", default="Rock", choices=sorted(list(STYLES) + ["Strata"]))
     parser.add_argument("--out", required=True)
     arguments = parser.parse_args()
-    grey = build_strata() if arguments.style == "Strata" else build(arguments.style)
+    if arguments.style == "Strata":
+        grey = build_strata()
+    elif arguments.style == "Rock":
+        grey = build_rock()
+    else:
+        grey = build(arguments.style)
     rgba = np.dstack([grey, grey, grey, np.full_like(grey, 255)])
     cv2.imwrite(arguments.out, cv2.cvtColor(rgba, cv2.COLOR_RGBA2BGRA))
+    body_mean = float(grey[LIP_ROWS:BODY_END_ROW].mean())
+    print("%s final body mean %.1f" % (arguments.style, body_mean))
 
 
 if __name__ == "__main__":

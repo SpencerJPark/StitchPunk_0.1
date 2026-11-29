@@ -46,6 +46,21 @@ Shader "Painted/Water"
         _FoamLineWobbleMetres ("Foam line wobble (m)", Range(0, 1)) = 0.25
         _FoamLineWidth    ("Foam line width (m)", Range(0.01, 1)) = 0.07
         _FoamLineBreakup  ("Foam line breakup", Range(0, 1)) = 0.35
+        _FoamLineInkColor ("Foam line ink colour (A = strength, 0 = off)", Color) = (0.12, 0.2, 0.24, 0)
+
+        [Header(Ripple dabs)]
+        _RippleDabColor      ("Ripple dab colour (A = strength, 0 = off)", Color) = (0.8, 0.88, 0.9, 0)
+        _RippleDabSizeMetres ("Ripple dab cell size (m)", Range(0.1, 3)) = 0.6
+        _RippleDabDensity    ("Ripple dab density", Range(0, 1)) = 0.35
+
+        [Header(Kelp)]
+        _KelpColor       ("Kelp colour (A = strength, 0 = off)", Color) = (0.08, 0.16, 0.2, 0)
+        _KelpScaleMetres ("Kelp blotch scale (m)", Range(0.5, 12)) = 3
+
+        [Header(Shore islands)]
+        _IslandColor       ("Island colour (A = strength, 0 = off)", Color) = (0.78, 0.72, 0.6, 0)
+        _IslandScaleMetres ("Island noise scale (m)", Range(0.1, 3)) = 0.5
+        _IslandReachMetres ("Island reach from shore (m)", Range(0.1, 5)) = 1.2
 
         [Header(Wet band)]
         _WetBandColor ("Wet band colour (A = strength, 0 = off)", Color) = (0.32, 0.34, 0.35, 0)
@@ -112,6 +127,15 @@ Shader "Painted/Water"
                 half4 _WetBandColor;
                 float _WetBandWidthMetres;
                 half  _GlintAmount;
+                half4 _FoamLineInkColor;
+                half4 _RippleDabColor;
+                float _RippleDabSizeMetres;
+                half  _RippleDabDensity;
+                half4 _KelpColor;
+                float _KelpScaleMetres;
+                half4 _IslandColor;
+                float _IslandScaleMetres;
+                float _IslandReachMetres;
             CBUFFER_END
 
             #ifdef UNITY_DOTS_INSTANCING_ENABLED
@@ -168,6 +192,83 @@ Shader "Painted/Water"
                 return lerp(perspEye, orthoEye, unity_OrthoParams.w);
             }
 
+            float HashCell(float2 cell)
+            {
+                float2 scrambled = frac(cell * float2(123.34, 456.21));
+                scrambled += dot(scrambled, scrambled + 45.32);
+                return frac(scrambled.x * scrambled.y);
+            }
+
+            float ValueNoise(float2 position)
+            {
+                float2 cell = floor(position);
+                float2 local = frac(position);
+                float2 smoothLocal = local * local * (3.0 - 2.0 * local);
+                float bottom = lerp(HashCell(cell), HashCell(cell + float2(1, 0)), smoothLocal.x);
+                float top = lerp(HashCell(cell + float2(0, 1)), HashCell(cell + float2(1, 1)), smoothLocal.x);
+                return lerp(bottom, top, smoothLocal.y);
+            }
+
+            // One candidate dab per cell: skewed sizes, squashed into dashes, torn outlines, rows snapped inside clusters.
+            half RippleDabMask(float2 worldXZ)
+            {
+                float cellSize = max(_RippleDabSizeMetres, 0.05);
+                float2 scaled = worldXZ / cellSize;
+                float2 baseCell = floor(scaled);
+                // Contrast-stretched so roughly half the sea has no dabs at all.
+                float clusterNoise = smoothstep(0.5, 0.72, ValueNoise(worldXZ / 12.0));
+                float presenceLimit = saturate(_RippleDabDensity * 2.4 * clusterNoise);
+                float mask = 0.0;
+                for (int offsetY = -1; offsetY <= 1; offsetY++)
+                {
+                    for (int offsetX = -2; offsetX <= 2; offsetX++)
+                    {
+                        float2 cell = baseCell + float2(offsetX, offsetY);
+                        float presence = HashCell(cell + 3.1);
+                        if (presence >= presenceLimit) continue;
+
+                        // Cells in the same 4-wide run share a row band, so neighbours line up into a broken streak.
+                        float sharedRow = HashCell(float2(cell.y, floor(cell.x / 4.0)) + 17.9);
+                        float freeRow = HashCell(cell + 29.3);
+                        float rowPosition = lerp(freeRow, 0.5 + (sharedRow - 0.5) * 0.3, 0.75);
+                        float2 center = cell + float2(HashCell(cell + 11.7), rowPosition);
+
+                        float sizeRoll = HashCell(cell + 53.9);
+                        float sizeFactor = sizeRoll < 0.85
+                            ? lerp(0.25, 0.5, sizeRoll / 0.85)
+                            : lerp(0.8, 1.6, (sizeRoll - 0.85) / 0.15);
+                        float halfHeight = 0.18 * sizeFactor;
+                        float squash = lerp(4.0, 8.0, HashCell(cell + 71.5));
+                        // Capped at 2 cells so the 5-wide X search below always reaches every dash.
+                        float halfWidth = min(halfHeight * squash, 2.0);
+                        float2 delta = (scaled - center) / float2(halfWidth, halfHeight);
+
+                        float2 noiseSeed = cell * 7.31;
+                        // Gentle wobble on the long edges, stronger tearing only near the dash ends.
+                        float edgeWobble = ValueNoise(delta * float2(2.5, 0.8) + noiseSeed) * 2.0 - 1.0;
+                        float endTear = ValueNoise(delta * float2(4.0, 3.0) + noiseSeed * 1.7) * 2.0 - 1.0;
+                        float endWeight = smoothstep(0.45, 1.0, abs(delta.x));
+                        float tornRadius = 1.0 + 0.12 * edgeWobble + 0.3 * endWeight * endTear;
+                        float edgeDistance = length(delta) / max(tornRadius, 0.3);
+                        float dabMask = 1.0 - smoothstep(0.9, 1.0, edgeDistance);
+
+                        // Most dabs are cut along X into 2 or 3 dashes by hash-placed gaps.
+                        float pieceCount = HashCell(cell + 63.7) < 0.5 ? 2.0 : 3.0;
+                        float pieceCoord = (delta.x * 0.5 + 0.5) * pieceCount
+                            + (HashCell(cell + 19.1) - 0.5) * 0.2;
+                        float nearestBoundary = round(pieceCoord);
+                        float isInnerBoundary = step(0.5, nearestBoundary) * step(nearestBoundary, pieceCount - 0.5);
+                        float gapDistance = abs(pieceCoord - nearestBoundary);
+                        float splitGate = step(HashCell(cell + 91.3), 0.7);
+                        float gapMask = smoothstep(0.03, 0.07, gapDistance);
+                        dabMask *= lerp(1.0, lerp(1.0, gapMask, isInnerBoundary), splitGate);
+
+                        mask = max(mask, dabMask);
+                    }
+                }
+                return (half)mask;
+            }
+
             half4 frag(Varyings IN) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
@@ -213,12 +314,47 @@ Shader "Painted/Water"
                 float d = vertical + wobble * _EdgeWobble;
 
                 // ---- bands ----------------------------------------------------------------
-                half shore = 1.0h - smoothstep(0.0, max(_ShoreWidth, 0.001), d);
+                // width 0 must switch the stroke / band off entirely (negative wobbled d would otherwise still paint)
+                half shore = _ShoreWidth > 0.001 ? 1.0h - smoothstep(0.0, _ShoreWidth, d) : 0.0h;
                 half foamEdge = _FoamWidth * lerp(1.0h, n2 * 1.6h, _FoamRaggedness);
-                half foam  = (1.0h - smoothstep(_ShoreWidth, _ShoreWidth + max(foamEdge, 0.01), d)) * (1.0h - shore);
+                half foam  = _FoamWidth > 0.001 ? (1.0h - smoothstep(_ShoreWidth, _ShoreWidth + max(foamEdge, 0.01), d)) * (1.0h - shore) : 0.0h;
                 half deep  = smoothstep(0.0, _DepthRamp, vertical);
 
                 half4 col = lerp((half4)_ShallowColor, _DeepColor, deep);
+
+                // kelp blotches: soft rounded dark patches, kept off the shallows next to the shore
+                if (_KelpColor.a > 0.0h)
+                {
+                    float kelpNoise = ValueNoise(wxz / max(_KelpScaleMetres, 0.1)) * 0.7 + ValueNoise(wxz / max(_KelpScaleMetres * 0.4, 0.05) + 9.3) * 0.3;
+                    float kelpShoreFade = shoreChannelValid ? smoothstep(0.6, 1.0, IN.shoreUv.x) : 1.0;
+                    half kelpMask = (half)(smoothstep(0.5, 0.62, kelpNoise) * kelpShoreFade) * _KelpColor.a;
+                    col.rgb = lerp(col.rgb, _KelpColor.rgb, kelpMask);
+                    col.a   = lerp(col.a, 1.0h, kelpMask * 0.5h);
+                }
+
+                // pebble / sand islands just off the sand edge, with a thin dark ink rim where noise is just under the cut
+                if (_IslandColor.a > 0.0h && shoreChannelValid && IN.shoreUv.x > 0.0 && IN.shoreUv.x < _IslandReachMetres)
+                {
+                    float islandNoise = ValueNoise(wxz / max(_IslandScaleMetres, 0.05)) * 0.7 + ValueNoise(wxz / max(_IslandScaleMetres * 0.4, 0.02) + 7.1) * 0.3;
+                    float reachFraction = IN.shoreUv.x / max(_IslandReachMetres, 0.01);
+                    float islandThreshold = lerp(0.5, 0.78, reachFraction);
+                    float edgeFade = smoothstep(0.0, 0.1, IN.shoreUv.x);
+                    half islandMask = (half)(smoothstep(islandThreshold, islandThreshold + 0.025, islandNoise) * edgeFade);
+                    half rimMask = (half)(smoothstep(islandThreshold - 0.06, islandThreshold - 0.03, islandNoise) * (1.0 - smoothstep(islandThreshold - 0.005, islandThreshold + 0.01, islandNoise)) * edgeFade);
+                    col.rgb = lerp(col.rgb, _IslandColor.rgb * 0.35h, rimMask * _IslandColor.a);
+                    col.a   = lerp(col.a, 1.0h, rimMask * _IslandColor.a);
+                    col.rgb = lerp(col.rgb, _IslandColor.rgb, islandMask * _IslandColor.a);
+                    col.a   = lerp(col.a, 1.0h, islandMask * _IslandColor.a);
+                }
+
+                // pale ripple dabs (hash scatter); drift with the ripple speed, static when it is 0
+                if (_RippleDabColor.a > 0.0h)
+                {
+                    half dabMask = RippleDabMask(wxz + float2(t, t * 0.6)) * (1.0h - wetBand) * _RippleDabColor.a;
+                    col.rgb = lerp(col.rgb, _RippleDabColor.rgb, dabMask);
+                    col.a   = lerp(col.a, 1.0h, dabMask * 0.6h);
+                }
+
                 col.rgb = lerp(col.rgb, col.rgb + _RippleColor.rgb * _RippleColor.a, ripple * (1.0h - foam));
                 col.rgb = lerp(col.rgb, _FoamColor.rgb, foam * 0.85h);
                 col.a   = lerp(col.a, 1.0h, foam * 0.6h);
@@ -244,8 +380,20 @@ Shader "Painted/Water"
                 float lineSource = shoreChannelValid ? shoreDistanceWobbled : d;
                 float lineDistance = abs(lineSource - _FoamLineOffset);
                 half foamLine = 1.0h - smoothstep(_FoamLineWidth * 0.5, _FoamLineWidth, lineDistance);
-                half lineKeep = smoothstep(_FoamLineBreakup - 0.1h, _FoamLineBreakup + 0.1h, n2);
-                foamLine *= lineKeep * (shoreChannelValid ? 1.0h : (1.0h - shore)) * _FoamLineColor.a;
+                // with the ink line on, a finer noise cuts dashes of roughly 0.3 to 2 m; both lines share the same cut
+                half lineNoise = n2;
+                if (_FoamLineInkColor.a > 0.0h)
+                    lineNoise = (half)(ValueNoise(wxz / 1.1) * 0.6 + ValueNoise(wxz / 0.45 + 3.7) * 0.4);
+                half lineKeep = smoothstep(_FoamLineBreakup - 0.1h, _FoamLineBreakup + 0.1h, lineNoise);
+                half lineGate = lineKeep * (shoreChannelValid ? 1.0h : (1.0h - shore));
+                if (_FoamLineInkColor.a > 0.0h)
+                {
+                    float inkDistanceFromLine = abs(lineSource - (_FoamLineOffset + _FoamLineWidth * 1.1));
+                    half inkLine = (1.0h - smoothstep(_FoamLineWidth * 0.5, _FoamLineWidth, inkDistanceFromLine)) * lineGate * _FoamLineInkColor.a;
+                    col.rgb = lerp(col.rgb, _FoamLineInkColor.rgb, inkLine);
+                    col.a   = lerp(col.a, 1.0h, inkLine);
+                }
+                foamLine *= lineGate * _FoamLineColor.a;
                 col.rgb = lerp(col.rgb, _FoamLineColor.rgb, foamLine);
                 col.a   = lerp(col.a, 1.0h, foamLine);
 

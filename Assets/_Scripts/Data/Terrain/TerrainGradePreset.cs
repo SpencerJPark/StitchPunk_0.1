@@ -15,6 +15,10 @@ public class TerrainGradePreset : ScriptableObject
     public float cloudScaleMetres = 22f;
     public float cloudSpeedMetresPerSecond = 1.5f;
     public Vector2 cloudWind = new Vector2(1f, 0.3f);
+    [Tooltip("Cloud shadow cells stretched along the wind into long bands; 1 = round.")]
+    [Min(1f)] public float cloudStretchAlongWind = 1f;
+    [Tooltip("Share of the ambient light the cloud shadow also darkens, so back-lit faces show the bands too.")]
+    [Range(0f, 1f)] public float cloudAmbientShare;
 
     public float postExposure;
     public float contrast;

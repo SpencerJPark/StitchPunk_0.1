@@ -89,7 +89,7 @@ public class TerrainGradeApplier : MonoBehaviour
     {
         Shader.SetGlobalVector(AmbientColorPropertyId, new Vector4(preset.ambientTint.r, preset.ambientTint.g, preset.ambientTint.b, preset.ambientBlend));
         Shader.SetGlobalVector(CloudDapplePropertyId, new Vector4(preset.cloudStrength, preset.cloudScaleMetres, preset.cloudSpeedMetresPerSecond, 0f));
-        Shader.SetGlobalVector(CloudWindPropertyId, new Vector4(preset.cloudWind.x, preset.cloudWind.y, 0f, 0f));
+        Shader.SetGlobalVector(CloudWindPropertyId, new Vector4(preset.cloudWind.x, preset.cloudWind.y, preset.cloudStretchAlongWind, preset.cloudAmbientShare));
         Shader.SetGlobalVector(CliffFaceColourPropertyId, (Vector4)preset.wallFaceColour.linear);
         Shader.SetGlobalVector(CliffLipColourPropertyId, (Vector4)preset.wallLipColour.linear);
         Shader.SetGlobalVector(CliffFootColourPropertyId, (Vector4)preset.wallFootColour.linear);

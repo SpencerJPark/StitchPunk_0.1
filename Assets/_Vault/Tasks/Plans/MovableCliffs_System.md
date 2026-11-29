@@ -446,6 +446,62 @@ loop). Read that section once. Differences for this spec:
     A7 E1 PASS E2 PASS E3 FAIL. A8 PASS all (amended rule). A9 PASS all. A10 n/a. A11 E1 partial (stacked tier reads, ledge is a
     band). A12 FAIL (no pebble islands, ink line not broken). A13 FAIL. A14 E1 PASS marginal E2 FAIL marginal (too plain) E3 PASS.
 
+- 2026-11-28 **look round 5** (sheets and 50/50 overlays `Tasks/Captures/MovableCliffs_LookRound5_2026-11-28/sheet_edgesN_round5.png`,
+  `overlay_edgesN_round5.png`; intermediate captures round5a-c kept in the same folder for the A13 and paint probes).
+  - **Observer corrections to round 4 (override its table):** every cliff face read as a wooden plank fence (regular equal-width
+    vertical streaks in the atlas, equal-width facets, ruled rim and foot lines, an Edges1 double ledge band), so A3, A4, A14 FAIL on
+    Edges1 and Edges2 and A0 FAILS on all three. Edges1 snow dabs were petals; the reference has round soft smudges in white masses
+    and large cloud-shadow bands crossing top, face and lower ground (MC-L7). Edges2 outcrop was a thin pale slab; the reference is a
+    dark grey-brown stone mass with trees on top and a cave mouth; pines are larger, khaki and blue-grey. Edges3 shelves were raised
+    cardboard slabs (they sit under the water in the reference), the left arrow slab has no counterpart, the sand rim was polygonal,
+    the foam a thick fuzzy rope, the water flat, the needles bank a black wall.
+  - **Built:** face atlases regenerated (`cliff_face_atlas.py`: Rock = 15 bulging columns, widths 54-297 px, CV .55, forking
+    fissures, frost dabs on bulges; Strata = uneven courses 72-169 px with slanted unaligned joints; ragged lip and foot bands).
+    `PaintedCliffFace`: lip and foot band heights vary along the wall by noise (`_LipBandRangeMetres` .12-1.3, `_FootBandRangeMetres`
+    .25-1.9) and every facet gets a hashed value jitter (`_FacetValueJitter` .12). Cloud dapple: `TerrainGradePreset.cloudStretchAlongWind`
+    and `cloudAmbientShare` (pushed in `_TerrainCloudWind.zw`, now float4) stretch cells into bands and darken ambient too, so back-lit
+    faces carry the bands (NightBlue 3.5 / .6, strength .5, scale 30). Tufts per palette layer: `edgeTuftSizeScale`, `edgeTuftCoverageMin`
+    (0 = default; placement runs once per layer with the same seed). New atlases: `EdgeTufts_SnowPiles` (foot heaps), merged-silhouette
+    `EdgeTufts_Snow`, drooping `EdgeTufts_ForestGrass` cap. Fills: round-smudge snow and frost, darker shelf striations, pebble sand,
+    red-brown needles (gain (1.9,1.3,1.25)). Water: ripple dashes (flat 4-8x, torn ends, clustered streaks), kelp, pebble islands,
+    pale + ink foam line; the old foam band and shore stroke switch off at width 0 (they did not before). Ground: foot hatch strokes run
+    across the band from the foot (direction from the distance gradient, derivatives hoisted out of the branch), warm strip colour, and
+    a ragged gradient wet rim (`_RimDarkenRaggedness`). Layouts: Edges1 tier is a sibling 8 m block (no double ledge); Edges2 outcrop
+    4 m with a cave notch, cave arch card (`cave_arch_card.py`, `Edges2_CaveArch`), tinted pines; Edges3 shelves use the Shore style at
+    0.25 m under water, the arrow slab became a ragged underwater shelf top-left, the lower shelf meets the foam line, needles a 0.6 m
+    DirtBank ledge. `PaintGround` paints from `TerrainSurfaceField.Sample` (the mesher's source), not the clean outlines.
+  - **A13 closed (diagnosis):** the hatch was never on the wrong side. uv2.x = 1.5 means "no wall in reach" but the shader read it as
+    a distance, so round 4's probe width of 6 m hatched every vertex far from walls (the outer ground). Red-ink probe at the real width
+    (0.8 m) put strokes on the pit floor and at the outcrop foot. The reference bank is a sloped hatched band on the pit side under a
+    pale lip, so hatching the pit floor is the design. Fixed: band only where uv2 < 1.45, width capped at 1.4 m.
+  - **Decisions (owner asleep, recorded):** Edges2 outcrop 4 m, not 8.5: measured at this camera 8.5 m spans 460 px, 4 m about 200 px
+    (the reference wall); "thin slab" was mass and colour, not height. Tree tints are `_BaseColor` above 1 (khaki (1.9,1.75,1.25), blue-grey
+    (1.4,1.55,1.75)) because the colour multiplies green card art; `PlaceTrees` rewrites them on every relayout. Edges3 sea floor is Grass
+    and shelves Dirt (both shelf fill) because the stone-dirt pair drew a pale band inside the sand edge. Shore style runs .8-3.5 m, notch
+    .15-.6 m, skew 35: runs of .4-2.2 m with skew 55 shredded the sand into glass shards.
+  - **Found, open (next round):** edge-tile transitions are centred on the paint boundary; at a vertical wall both halves show, so the top
+    layer bleeds onto the lower ground in front of the foot (Edges1 pale strip with an ink edge) and the lower layer onto the rim at juts
+    (teal blobs). Field and paint agree exactly (probe at the foot: both say top plateau), so the fix is no blending across a wall edge in
+    the composite, not the paint. Rim tuft cards at acute corners stick out as long white bars (Edges1 jut).
+  - Measured (capture / reference, sRGB luminance; spread in brackets): Edges1 top .744 / .674 (.41 / .44), top-left .617 / .452, face
+    .158 / .167 (.13 / .06), lower .289 / .318 (.17 / .21). Edges2 ground .169 / .185 (.08 / .11), outcrop top .162 / .156, face .326 / .274
+    (region now crossed by pale tree cards; spread .35 vs .10 says contaminated). Edges3 sand .557 / .573 (.34 / .20), wet band .336 / .337,
+    shelf .315 / .322 (.08 / .13), water .160 / .170 (.040 / .046).
+    Line offsets (fraction of width): Edges1 rim <= 1 % everywhere, foot 2 % left, 4 % right (reference snow mound). Edges2 bank 1-2 %,
+    outcrop foot ~2 %. Edges3 sand 1-2 %, foam 1 %, shelf top and bottom 1 %, needles edge ~2 %.
+  - Verdict (harsh). **A0 FAIL on all three**, but the fence is gone. Edges1: the face now reads as rock columns with fissures and the rim
+    drapes clump with gaps; it fails on the foot (snow piles merge into a flat white strip over a pale painted band), the teal blobs at the
+    juts, a too-bright top-left, and dapple that reads as blotches, not the reference's big diagonal band. Edges2: composition matches
+    (outcrop, cave mouth, drooping cap, pale khaki and blue-grey pines), but the outcrop face still reads as pale boards at thumbnail size
+    and the pines are flat silhouettes with no frond ink (owner art). Edges3: closest; shelves under water with striations, ragged sand,
+    broken foam, flat dashes; fails on a flat even shelf tone, almost invisible pebble islands and kelp, a residual pale band on the sand's
+    left edge, and the needles meeting the sand as a dark wall rather than a soft dirt slope.
+  - Per item: A1 E1 PASS E2 PASS. A2 PASS all. A3 E1 PASS E2 PASS marginal. A4 E1 FAIL (foot strip) E2 PASS E3 PASS marginal. A5 E1 rim
+    PASS foot FAIL, E2 PASS. A6 E1 FAIL marginal (face/top .21 vs .25) E2 PASS by reference E3 PASS. A7 E1 PASS E2 PASS E3 FAIL (no cast
+    shadow). A8 PASS all. A9 PASS all. A10 n/a. A11 n/a (the Edges1 tier is now a sibling). A12 FAIL marginal (ragged, wet rim, broken foam
+    line all read; pebble islands barely visible). A13 FAIL marginal (cause fixed; the band reads thin from this camera, not judged at a
+    crop). A14 PASS all.
+
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff
 style and plateau rules (count, size, height range, stacking chance, ramp rule), scatter and decal sets, structure

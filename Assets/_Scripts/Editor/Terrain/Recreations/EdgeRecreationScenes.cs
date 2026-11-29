@@ -23,7 +23,8 @@ public static class EdgeRecreationScenes
     // runs diagonally from the jut corner at x 775 and then flattens to the right edge.
     const float Edges1MainHeightMetres = 7f;
     const float Edges1LeftTierExtraMetres = 1f;
-    const float Edges1LeftTierLedgeMetres = 0.25f;
+    // 4 m spans about 200 px at this camera, the reference wall height; 8.5 m spanned 460 px (measured round 5).
+    const float Edges2OutcropHeightMetres = 4f;
 
     static readonly Vector2[] Edges1LeftTierRim =
     {
@@ -51,7 +52,7 @@ public static class EdgeRecreationScenes
 
     static readonly Vector2[] Edges2Rim =
     {
-        new Vector2(1228, 0), new Vector2(1236, 110), new Vector2(1290, 175), new Vector2(1300, 235), new Vector2(1440, 222),
+        new Vector2(1228, 0), new Vector2(1236, 110), new Vector2(1290, 175), new Vector2(1300, 235), new Vector2(1306, 210), new Vector2(1384, 204), new Vector2(1390, 226), new Vector2(1440, 222),
         new Vector2(1700, 238), new Vector2(1790, 282), new Vector2(1835, 300)
     };
 
@@ -65,7 +66,7 @@ public static class EdgeRecreationScenes
     const float Edges3WaterLevelMetres = 1.6f;
     const float Edges3SandHeightMetres = 1.75f;
     const float Edges3ShelfHeightMetres = 1.35f;
-    const float Edges3NeedlesHeightMetres = 2.9f;
+    const float Edges3NeedlesHeightMetres = Edges3SandHeightMetres + 0.6f;
 
     static readonly Vector2[] Edges3SandOutline =
     {
@@ -76,14 +77,14 @@ public static class EdgeRecreationScenes
 
     static readonly Vector2[] Edges3ShelfOutline =
     {
-        new Vector2(880, 620), new Vector2(1000, 600), new Vector2(1500, 560), new Vector2(1700, 600), new Vector2(1830, 720),
+        new Vector2(880, 585), new Vector2(1000, 568), new Vector2(1300, 548), new Vector2(1500, 535), new Vector2(1700, 578), new Vector2(1830, 720),
         new Vector2(1840, 860), new Vector2(1300, 882), new Vector2(900, 870), new Vector2(870, 740)
     };
 
     static readonly Vector2[] Edges3LeftShelfOutline =
     {
-        new Vector2(300, 60), new Vector2(700, 130), new Vector2(690, 250), new Vector2(620, 330), new Vector2(580, 480), new Vector2(480, 300),
-        new Vector2(330, 200)
+        new Vector2(60, 40), new Vector2(400, 55), new Vector2(640, 110), new Vector2(700, 135), new Vector2(690, 250), new Vector2(610, 320),
+        new Vector2(420, 300), new Vector2(300, 240), new Vector2(150, 250), new Vector2(40, 200)
     };
 
     static readonly Vector2[] Edges3NeedlesOutline =
@@ -106,14 +107,16 @@ public static class EdgeRecreationScenes
         new Vector3(75, 70, 0f), new Vector3(210, 385, 0f), new Vector3(205, 830, 0f), new Vector3(565, 265, 0f), new Vector3(445, 580, 0f),
         new Vector3(530, 395, 0f), new Vector3(725, 340, 0f), new Vector3(860, 440, 0f), new Vector3(880, 790, 0f), new Vector3(940, 1080, 0f),
         new Vector3(1130, 900, 0f), new Vector3(1265, 835, 0f), new Vector3(1525, 900, 0f), new Vector3(1420, 1120, 0f), new Vector3(1790, 1010, 0f),
-        new Vector3(1940, 1000, 0f), new Vector3(1590, 555, 4.5f), new Vector3(1790, 630, 0f), new Vector3(1945, 470, 0f), new Vector3(1085, 300, 0f),
-        new Vector3(940, 80, 0f), new Vector3(990, 80, 0f), new Vector3(1515, 205, 4.5f), new Vector3(1650, 230, 4.5f), new Vector3(1775, 135, 4.5f),
-        new Vector3(1940, 135, 0f), new Vector3(1520, 20, 4.5f), new Vector3(1790, 20, 4.5f)
+        new Vector3(1940, 1000, 0f), new Vector3(1590, 555, Edges2OutcropHeightMetres), new Vector3(1790, 630, 0f), new Vector3(1945, 470, 0f), new Vector3(1085, 300, 0f),
+        new Vector3(940, 80, 0f), new Vector3(990, 80, 0f), new Vector3(1515, 205, Edges2OutcropHeightMetres), new Vector3(1650, 230, Edges2OutcropHeightMetres),
+        new Vector3(1775, 135, Edges2OutcropHeightMetres), new Vector3(1940, 135, 0f), new Vector3(1520, 20, Edges2OutcropHeightMetres),
+        new Vector3(1790, 20, Edges2OutcropHeightMetres)
     };
 
     static readonly Vector3[] Edges3TreeBases =
     {
-        new Vector3(1610, 25, 2.9f), new Vector3(1815, 100, 2.9f), new Vector3(1960, 80, 2.9f), new Vector3(1990, 20, 2.9f)
+        new Vector3(1610, 25, Edges3NeedlesHeightMetres), new Vector3(1815, 100, Edges3NeedlesHeightMetres),
+        new Vector3(1960, 80, Edges3NeedlesHeightMetres), new Vector3(1990, 20, Edges3NeedlesHeightMetres)
     };
 
     [MenuItem("Stitch Punk/Terrain/Edge Recreations/Build Edges1")]
@@ -167,16 +170,13 @@ public static class EdgeRecreationScenes
         string name = "Edges" + referenceNumber;
         TerrainPalette palette = CreateOrUpdatePalette(referenceNumber, "Assets/Terrain/EdgeRecreations/" + name + "/Palette_" + name + ".asset");
 
-        TerrainSplatLayer lowerGroundLayer = referenceNumber == 3 ? TerrainSplatLayer.Dirt : TerrainSplatLayer.Grass;
-        TerrainPlateau[] plateaus = Object.FindObjectsByType<TerrainPlateau>(FindObjectsInactive.Exclude);
-        System.Array.Sort(plateaus, delegate(TerrainPlateau first, TerrainPlateau second) { return first.heightMetres.CompareTo(second.heightMetres); });
-        List<List<Unity.Mathematics.float2>> outlines = new List<List<Unity.Mathematics.float2>>();
-        List<TerrainSplatLayer> layers = new List<TerrainSplatLayer>();
-        foreach (TerrainPlateau plateau in plateaus)
-        {
-            outlines.Add(plateau.BuildDetailedOutlineWorld());
-            layers.Add(PlateauTopLayer(referenceNumber, plateau.name));
-        }
+        // Edges3 sea floor is Grass, not Dirt: the stone-dirt edge-tile pair drew a pale shelf band inside every sand edge (round 5).
+        TerrainSplatLayer lowerGroundLayer = TerrainSplatLayer.Grass;
+        // Same list and order the field is built from, so topPlateauIndex indexes it directly.
+        List<TerrainPlateau> plateaus = TerrainSurfaceTileAssembly.FindLoadedPlateaus();
+        Color32[] plateauTopColours = new Color32[plateaus.Count];
+        for (int plateauIndex = 0; plateauIndex < plateaus.Count; plateauIndex++)
+            plateauTopColours[plateauIndex] = TerrainSplatCodec.ColourOfLayer(PlateauTopLayer(referenceNumber, plateaus[plateauIndex].name));
 
         StringBuilder report = new StringBuilder();
         foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
@@ -194,18 +194,17 @@ public static class EdgeRecreationScenes
             float texelSizeMetres = TerrainTile.TileSizeMetres / resolution;
             float tileMinX = tile.tileCoordinate.x * TerrainTile.TileSizeMetres - TerrainTile.TileSizeMetres * 0.5f;
             float tileMinZ = tile.tileCoordinate.y * TerrainTile.TileSizeMetres - TerrainTile.TileSizeMetres * 0.5f;
-            for (int plateauIndex = 0; plateauIndex < outlines.Count; plateauIndex++)
+            if (TerrainSurfaceTileAssembly.TryBuildFieldForTile(tile, out TerrainSurfaceField field))
             {
-                List<Unity.Mathematics.float2> outline = outlines[plateauIndex];
-                if (outline.Count < 3) continue;
-                Color32 topColour = TerrainSplatCodec.ColourOfLayer(layers[plateauIndex]);
                 for (int texelY = 0; texelY < resolution; texelY++)
                 {
                     for (int texelX = 0; texelX < resolution; texelX++)
                     {
                         float worldX = tileMinX + (texelX + 0.5f) * texelSizeMetres;
                         float worldZ = tileMinZ + (texelY + 0.5f) * texelSizeMetres;
-                        if (IsInsideOutline(outline, worldX, worldZ)) overlay[texelY * resolution + texelX] = topColour;
+                        int topPlateauIndex = field.Sample(new Unity.Mathematics.float2(worldX, worldZ)).topPlateauIndex;
+                        if (topPlateauIndex >= 0 && topPlateauIndex < plateauTopColours.Length)
+                            overlay[texelY * resolution + texelX] = plateauTopColours[topPlateauIndex];
                     }
                 }
             }
@@ -239,25 +238,9 @@ public static class EdgeRecreationScenes
         {
             if (plateauName.Contains("Needles")) return TerrainSplatLayer.Forest;
             if (plateauName.Contains("Sand")) return TerrainSplatLayer.Stone;
-            return TerrainSplatLayer.Grass;
+            return TerrainSplatLayer.Dirt;
         }
         return TerrainSplatLayer.Stone;
-    }
-
-    static bool IsInsideOutline(List<Unity.Mathematics.float2> outline, float pointX, float pointZ)
-    {
-        bool inside = false;
-        int previousIndex = outline.Count - 1;
-        for (int pointIndex = 0; pointIndex < outline.Count; pointIndex++)
-        {
-            Unity.Mathematics.float2 current = outline[pointIndex];
-            Unity.Mathematics.float2 previous = outline[previousIndex];
-            if ((current.y > pointZ) != (previous.y > pointZ)
-                && pointX < (previous.x - current.x) * (pointZ - current.y) / (previous.y - current.y) + current.x)
-                inside = !inside;
-            previousIndex = pointIndex;
-        }
-        return inside;
     }
 
     static TerrainPalette CreateOrUpdatePalette(int referenceNumber, string palettePath)
@@ -278,17 +261,17 @@ public static class EdgeRecreationScenes
         Texture2D needles = LoadFill("Fill_Needles");
 
         Texture2D snowTufts = LoadTufts("EdgeTufts_Snow");
-        Texture2D frostGrassTufts = LoadTufts("EdgeTufts_FrostGrass");
+        Texture2D snowPileTufts = LoadTufts("EdgeTufts_SnowPiles");
         Texture2D forestGrassTufts = LoadTufts("EdgeTufts_ForestGrass");
         Texture2D mossTufts = LoadTufts("EdgeTufts_Moss");
 
         // Layer tint never reaches the ground material (TerrainPaletteLayer.tint is authoring/strategic only), so values live in the fills.
         if (referenceNumber == 1)
         {
-            palette.dirt = RecreationLayer(palette.dirt, blueGround, frostGrassTufts, 0f, 0f);
-            palette.grass = RecreationLayer(palette.grass, blueGround, frostGrassTufts, 0f, 0f);
-            palette.forest = RecreationLayer(palette.forest, blueGround, frostGrassTufts, 0f, 0f);
-            palette.stone = RecreationLayer(palette.stone, snow, snowTufts, 0f, 0f);
+            palette.dirt = WithTuftShape(RecreationLayer(palette.dirt, blueGround, snowPileTufts, 0f, 0f), 2.4f, 0.5f);
+            palette.grass = WithTuftShape(RecreationLayer(palette.grass, blueGround, snowPileTufts, 0f, 0f), 2.4f, 0.5f);
+            palette.forest = WithTuftShape(RecreationLayer(palette.forest, blueGround, snowPileTufts, 0f, 0f), 2.4f, 0.5f);
+            palette.stone = WithTuftShape(RecreationLayer(palette.stone, snow, snowTufts, 0f, 0f), 1.8f, 0.45f);
             // Reference snow dabs are about 0.5 m across; the fill's dabs come out that size at 8 m per repeat.
             palette.stone.tileSizeMetres = 8f;
         }
@@ -296,9 +279,9 @@ public static class EdgeRecreationScenes
         {
             // Dirt is the pit floor beyond the bank; its hatching is the only part of the bank this camera can see (A13).
             palette.dirt = RecreationLayer(palette.dirt, darkBank, null, 0f, 1f);
-            palette.grass = RecreationLayer(palette.grass, forestFloor, forestGrassTufts, 0f, 0f);
-            palette.forest = RecreationLayer(palette.forest, forestFloor, forestGrassTufts, 0f, 0f);
-            palette.stone = RecreationLayer(palette.stone, forestFloor, forestGrassTufts, 0f, 0f);
+            palette.grass = WithTuftShape(RecreationLayer(palette.grass, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
+            palette.forest = WithTuftShape(RecreationLayer(palette.forest, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
+            palette.stone = WithTuftShape(RecreationLayer(palette.stone, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
         }
         else
         {
@@ -319,8 +302,17 @@ public static class EdgeRecreationScenes
         layer.edgeTuftAtlas = edgeTuftAtlas;
         layer.rimDarken = rimDarken;
         layer.footHatch = footHatch;
+        layer.edgeTuftSizeScale = 0f;
+        layer.edgeTuftCoverageMin = 0f;
         layer.tileSizeMetres = RecreationLayerTileSizeMetres;
         layer.tint = Color.white;
+        return layer;
+    }
+
+    static TerrainPaletteLayer WithTuftShape(TerrainPaletteLayer layer, float tuftSizeScale, float tuftCoverageMin)
+    {
+        layer.edgeTuftSizeScale = tuftSizeScale;
+        layer.edgeTuftCoverageMin = tuftCoverageMin;
         return layer;
     }
 
@@ -413,26 +405,26 @@ public static class EdgeRecreationScenes
         if (referenceNumber == 1)
         {
             List<Vector2> leftTierRim = ProjectAll(camera, Edges1LeftTierRim, Edges1MainHeightMetres + Edges1LeftTierExtraMetres);
-            TerrainPlateau mainBlock = CreatePlateau("Edges1_Cliff", root, BuildEdges1MainPolygon(camera, leftTierRim), Edges1MainHeightMetres, rockStyle);
-            TerrainPlateau leftTier = CreatePlateau("Edges1_LeftTier", root, BuildEdges1LeftTierPolygon(camera, leftTierRim), Edges1LeftTierExtraMetres, rockStyle);
-            leftTier.parent = mainBlock;
-            leftTier.ledgeMetres = Edges1LeftTierLedgeMetres;
+            CreatePlateau("Edges1_Cliff", root, BuildEdges1MainPolygon(camera, leftTierRim), Edges1MainHeightMetres, rockStyle);
+            // Standing on the base ground, not a child; "Edges1_LeftTier" sorts after "Edges1_Cliff" so it wins where the two overlap.
+            CreatePlateau("Edges1_LeftTier", root, BuildEdges1LeftTierPolygon(camera, leftTierRim), Edges1MainHeightMetres + Edges1LeftTierExtraMetres, rockStyle);
         }
         else if (referenceNumber == 2)
         {
             TerrainCliffStyle outcropStyle = LoadStyle("Outcrop");
-            List<Vector2> rim = ProjectAll(camera, Edges2Rim, 4.5f);
-            CreatePlateau("Edges2_Outcrop", root, BuildEdges2OutcropPolygon(rim, ProjectAll(camera, Edges2OutcropEastSide, 4.5f)), 4.5f,
-                outcropStyle != null ? outcropStyle : rockStyle);
+            List<Vector2> rim = ProjectAll(camera, Edges2Rim, Edges2OutcropHeightMetres);
+            CreatePlateau("Edges2_Outcrop", root, BuildEdges2OutcropPolygon(rim, ProjectAll(camera, Edges2OutcropEastSide, Edges2OutcropHeightMetres)),
+                Edges2OutcropHeightMetres, outcropStyle != null ? outcropStyle : rockStyle);
+            PlaceEdges2CaveArch(camera, root);
             List<Vector2> bank = ProjectAll(camera, Edges2Bank, 0f);
             CreatePlateau("Edges2_DirtPit", root, BuildEdges2PitPolygon(bank), -0.6f, dirtBankStyle);
         }
         else
         {
             CreatePlateau("Edges3_Sand", root, ProjectAll(camera, Edges3SandOutline, Edges3SandHeightMetres), Edges3SandHeightMetres, shoreStyle);
-            CreatePlateau("Edges3_Shelf", root, ProjectAll(camera, Edges3ShelfOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, rockStyle);
-            CreatePlateau("Edges3_LeftShelf", root, ProjectAll(camera, Edges3LeftShelfOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, rockStyle);
-            CreatePlateau("Edges3_Needles", root, ProjectNeedles(camera), Edges3NeedlesHeightMetres, rockStyle);
+            CreatePlateau("Edges3_Shelf", root, ProjectAll(camera, Edges3ShelfOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, shoreStyle);
+            CreatePlateau("Edges3_LeftShelf", root, ProjectAll(camera, Edges3LeftShelfOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, shoreStyle);
+            CreatePlateau("Edges3_Needles", root, ProjectNeedles(camera), Edges3NeedlesHeightMetres, dirtBankStyle);
             CreateWaterBody(root);
         }
         return root.childCount;
@@ -482,7 +474,51 @@ public static class EdgeRecreationScenes
     {
         if (referenceNumber == 1) return 0.55f;
         if (referenceNumber == 3) return 1f;
-        return 0.8f + 0.8f * pixelY / ReferenceHeightPixels;
+        return 1.1f * (0.8f + 0.8f * pixelY / ReferenceHeightPixels);
+    }
+
+    const string Edges2AssetFolder = "Assets/Terrain/EdgeRecreations/Edges2/";
+    const string TestTreeMaterialPath = "Assets/Materials/Objects/TestTree.mat";
+
+    static Material LoadOrCreateTreeTintMaterial(string materialName, Color baseColor)
+    {
+        string materialPath = Edges2AssetFolder + materialName + ".mat";
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+        if (material == null)
+        {
+            Material source = AssetDatabase.LoadAssetAtPath<Material>(TestTreeMaterialPath);
+            if (source == null)
+            {
+                Debug.LogWarning("[EdgeRecreations] Missing " + TestTreeMaterialPath);
+                return null;
+            }
+            material = new Material(source);
+            AssetDatabase.CreateAsset(material, materialPath);
+        }
+        material.SetColor("_BaseColor", baseColor);
+        EditorUtility.SetDirty(material);
+        return material;
+    }
+
+    static bool IsBlueGreyTreePixel(Vector3 treeBase)
+    {
+        return treeBase.x >= 1450f || (treeBase.x < 300f && treeBase.y < 450f);
+    }
+
+    static void TintTreeRenderers(GameObject tree, Material testTreeMaterial, Material tintMaterial)
+    {
+        foreach (Renderer renderer in tree.GetComponentsInChildren<Renderer>())
+        {
+            Material[] materials = renderer.sharedMaterials;
+            bool changed = false;
+            for (int materialIndex = 0; materialIndex < materials.Length; materialIndex++)
+            {
+                if (materials[materialIndex] != testTreeMaterial) continue;
+                materials[materialIndex] = tintMaterial;
+                changed = true;
+            }
+            if (changed) renderer.sharedMaterials = materials;
+        }
     }
 
     static int PlaceTrees(int referenceNumber, Camera camera, Transform parent)
@@ -499,6 +535,18 @@ public static class EdgeRecreationScenes
         SceneManager.MoveGameObjectToScene(treesRoot, EditorSceneManager.GetActiveScene());
         if (parent != null) treesRoot.transform.SetParent(parent, true);
 
+        Material testTreeMaterial = null;
+        Material khakiMaterial = null;
+        Material blueGreyMaterial = null;
+        if (referenceNumber == 2)
+        {
+            testTreeMaterial = AssetDatabase.LoadAssetAtPath<Material>(TestTreeMaterialPath);
+            // _BaseColor multiplies the green card art, so pale khaki and blue-grey need values above 1 (round 5 measured).
+            khakiMaterial = LoadOrCreateTreeTintMaterial("M_Tree_Khaki", new Color(1.9f, 1.75f, 1.25f, 1f));
+            blueGreyMaterial = LoadOrCreateTreeTintMaterial("M_Tree_BlueGrey", new Color(1.4f, 1.55f, 1.75f, 1f));
+            AssetDatabase.SaveAssets();
+        }
+
         for (int treeIndex = 0; treeIndex < treeBases.Length; treeIndex++)
         {
             Vector3 treeBase = treeBases[treeIndex];
@@ -510,8 +558,70 @@ public static class EdgeRecreationScenes
             tree.transform.rotation = Quaternion.identity;
             float jitter = 0.85f + 0.3f * Mathf.Abs(Mathf.Sin(treeIndex * 12.9898f + referenceNumber * 78.233f));
             tree.transform.localScale = Vector3.one * (TreeScaleForPixelRow(referenceNumber, treeBase.y) * jitter);
+            if (referenceNumber == 2 && testTreeMaterial != null)
+            {
+                Material tintMaterial = IsBlueGreyTreePixel(treeBase) ? blueGreyMaterial : khakiMaterial;
+                if (tintMaterial != null) TintTreeRenderers(tree, testTreeMaterial, tintMaterial);
+            }
         }
         return treeBases.Length;
+    }
+
+    static void PlaceEdges2CaveArch(Camera camera, Transform plateausRoot)
+    {
+        const float WidthMetres = 3.2f;
+        const float HeightMetres = 2.6f;
+        const float InFrontOfWallMetres = 0.08f;
+        const float NotchCentrePixelX = 1345f;
+        const float RecessedWallPixelY = 206f;
+
+        Vector3 wallFoot = PixelToPlane(camera, NotchCentrePixelX, RecessedWallPixelY, Edges2OutcropHeightMetres);
+        wallFoot.y = 0f;
+        // The wall's outward normal faces the camera, which looks north (+z).
+        Vector3 outwardNormal = Vector3.back;
+
+        GameObject archObject = new GameObject("Edges2_CaveArch");
+        archObject.transform.SetParent(plateausRoot, false);
+        archObject.transform.position = wallFoot + outwardNormal * InFrontOfWallMetres;
+
+        Mesh archMesh = new Mesh { name = "Edges2_CaveArchQuad" };
+        archMesh.vertices = new Vector3[]
+        {
+            new Vector3(-WidthMetres * 0.5f, 0f, 0f), new Vector3(-WidthMetres * 0.5f, HeightMetres, 0f),
+            new Vector3(WidthMetres * 0.5f, HeightMetres, 0f), new Vector3(WidthMetres * 0.5f, 0f, 0f)
+        };
+        archMesh.uv = new Vector2[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
+        archMesh.normals = new Vector3[] { outwardNormal, outwardNormal, outwardNormal, outwardNormal };
+        archMesh.triangles = new int[] { 0, 1, 2, 0, 2, 3 };
+        archMesh.RecalculateBounds();
+        archObject.AddComponent<MeshFilter>().sharedMesh = archMesh;
+        archObject.AddComponent<MeshRenderer>().sharedMaterial = LoadOrCreateCaveArchMaterial();
+    }
+
+    static Material LoadOrCreateCaveArchMaterial()
+    {
+        string materialPath = Edges2AssetFolder + "M_CaveArch.mat";
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+        if (material == null)
+        {
+            Shader cardShader = Shader.Find("Painted/Card");
+            if (cardShader == null)
+            {
+                Debug.LogWarning("[EdgeRecreations] Shader Painted/Card not found.");
+                return null;
+            }
+            material = new Material(cardShader);
+            AssetDatabase.CreateAsset(material, materialPath);
+        }
+
+        string texturePath = "Assets/PaintedGround/Textures/Recreations/CaveArch.png";
+        Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
+        if (texture == null) Debug.LogWarning("[EdgeRecreations] Missing cave arch texture " + texturePath);
+        else material.SetTexture("_MainTex", texture);
+        material.SetColor("_Tint", Color.white);
+        material.SetFloat("_Cutoff", 0.5f);
+        EditorUtility.SetDirty(material);
+        return material;
     }
 
     static Camera CreateRecreationCamera(float cameraDistanceMetres)
@@ -574,14 +684,14 @@ public static class EdgeRecreationScenes
     const float Edges1SidewaysMetres = 30f;
     const float Edges1FarMetres = 70f;
 
-    // The main block's left front runs just in front of the left tier, so the tier (a child, clamped one ledge inside) shows
-    // as one tall face with a thin ledge line; at x 745-775 the outline jogs north, giving the east-facing jut face.
+    // The main block's left front sits behind the tier's front, inside the taller tier, so the only face along the left is
+    // the tier's own; at x 745-775 the outline jogs north, giving the east-facing jut face.
     static List<Vector2> BuildEdges1MainPolygon(Camera camera, List<Vector2> leftTierRim)
     {
-        const float MainFrontAheadOfTierMetres = 0.3f;
+        const float MainFrontSetBackNorthOfTierMetres = 1.5f;
         List<Vector2> rim = ProjectAll(camera, Edges1Rim, Edges1MainHeightMetres);
         List<Vector2> leftFront = new List<Vector2>(leftTierRim.Count);
-        foreach (Vector2 tierPoint in leftTierRim) leftFront.Add(tierPoint + new Vector2(0f, -MainFrontAheadOfTierMetres));
+        foreach (Vector2 tierPoint in leftTierRim) leftFront.Add(tierPoint + new Vector2(0f, MainFrontSetBackNorthOfTierMetres));
 
         Vector2 first = leftFront[0];
         Vector2 last = rim[rim.Count - 1];
