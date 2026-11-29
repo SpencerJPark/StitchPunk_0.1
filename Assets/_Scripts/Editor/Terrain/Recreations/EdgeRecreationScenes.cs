@@ -83,24 +83,43 @@ public static class EdgeRecreationScenes
     const float Edges3NeedlesFootHeightMetres = 1.0f;
     const float Edges3NeedlesFootOutsetMetres = 2.0f;
 
+    // Traced from the owner's yellow geometry lines (sheet_edges3_groundGeometry.png, 2026-11-29); regenerate with
+    // Tools/terrain_edge_mock/trace_owner_geometry.py. The ragged detail in the reference is texture, not outline.
     static readonly Vector2[] Edges3SandOutline =
     {
-        new Vector2(860, 0), new Vector2(780, 80), new Vector2(700, 130), new Vector2(690, 250), new Vector2(625, 330), new Vector2(600, 420),
-        new Vector2(610, 490), new Vector2(800, 488), new Vector2(1000, 480), new Vector2(1300, 470), new Vector2(1450, 430), new Vector2(1550, 350),
-        new Vector2(1600, 280), new Vector2(1500, 200), new Vector2(1450, 120), new Vector2(1400, 0)
+        new Vector2(1690, 389), new Vector2(1658, 348), new Vector2(1617, 251), new Vector2(1597, 229),
+        new Vector2(1545, 221), new Vector2(1466, 180), new Vector2(1435, 113), new Vector2(1423, 101),
+        new Vector2(1423, 77), new Vector2(1399, 36), new Vector2(1397, 12), new Vector2(1354, 0),
+        new Vector2(1202, 0), new Vector2(1178, 8), new Vector2(1142, 38), new Vector2(1073, 47),
+        new Vector2(1045, 63), new Vector2(1014, 69), new Vector2(891, 152), new Vector2(769, 176),
+        new Vector2(753, 192), new Vector2(698, 223), new Vector2(680, 243), new Vector2(668, 302),
+        new Vector2(630, 346), new Vector2(609, 411), new Vector2(589, 441), new Vector2(589, 502),
+        new Vector2(613, 512), new Vector2(704, 522), new Vector2(1018, 508), new Vector2(1087, 532),
+        new Vector2(1188, 532), new Vector2(1217, 526), new Vector2(1302, 547), new Vector2(1362, 549),
+        new Vector2(1423, 508), new Vector2(1451, 478), new Vector2(1621, 405), new Vector2(1660, 399),
+        new Vector2(1684, 405)
     };
 
-    // Round 15 (observer: long straight left side and bottom): retraced by eye with a corner or bite every 50-100 px; the chunk
-    // pass (MC-D15) adds only ~3 chunks on a 38 m outline, so the trace carries the shelf's broken edge.
+    static readonly Vector2[] Edges3ConnectorOutline =
+    {
+        new Vector2(1682, 496), new Vector2(1636, 484), new Vector2(1540, 486), new Vector2(1496, 540),
+        new Vector2(1464, 565), new Vector2(1379, 607), new Vector2(1364, 603), new Vector2(1360, 551),
+        new Vector2(1425, 508), new Vector2(1443, 484), new Vector2(1547, 433), new Vector2(1571, 431),
+        new Vector2(1626, 405), new Vector2(1666, 401), new Vector2(1694, 417)
+    };
+
     static readonly Vector2[] Edges3ShelfOutline =
     {
-        new Vector2(600, 494), new Vector2(800, 492), new Vector2(1000, 484), new Vector2(1300, 474), new Vector2(1450, 434), new Vector2(1550, 354),
-        new Vector2(1620, 330), new Vector2(1660, 420), new Vector2(1700, 500), new Vector2(1745, 560), new Vector2(1730, 600), new Vector2(1790, 640),
-        new Vector2(1815, 700), new Vector2(1800, 745), new Vector2(1835, 780), new Vector2(1790, 800), new Vector2(1700, 815), new Vector2(1650, 835),
-        new Vector2(1560, 842), new Vector2(1500, 870), new Vector2(1440, 862), new Vector2(1360, 882), new Vector2(1290, 872), new Vector2(1240, 898),
-        new Vector2(1150, 880), new Vector2(1080, 890), new Vector2(1010, 886), new Vector2(950, 900), new Vector2(905, 880), new Vector2(880, 845),
-        new Vector2(858, 800), new Vector2(872, 760), new Vector2(860, 715), new Vector2(885, 680), new Vector2(860, 640), new Vector2(840, 610),
-        new Vector2(760, 598), new Vector2(700, 575), new Vector2(600, 560)
+        new Vector2(1840, 838), new Vector2(1812, 856), new Vector2(1763, 866), new Vector2(1704, 866),
+        new Vector2(1662, 856), new Vector2(1589, 854), new Vector2(1504, 889), new Vector2(1291, 872),
+        new Vector2(1223, 856), new Vector2(1000, 862), new Vector2(953, 874), new Vector2(917, 874),
+        new Vector2(885, 864), new Vector2(866, 838), new Vector2(879, 759), new Vector2(895, 721),
+        new Vector2(907, 662), new Vector2(970, 605), new Vector2(1040, 587), new Vector2(1172, 587),
+        new Vector2(1346, 638), new Vector2(1366, 630), new Vector2(1383, 605), new Vector2(1409, 597),
+        new Vector2(1486, 551), new Vector2(1545, 486), new Vector2(1642, 486), new Vector2(1737, 543),
+        new Vector2(1731, 646), new Vector2(1749, 652), new Vector2(1755, 674), new Vector2(1765, 684),
+        new Vector2(1769, 729), new Vector2(1791, 745), new Vector2(1826, 751), new Vector2(1830, 789),
+        new Vector2(1846, 814)
     };
 
     static readonly Vector2[] Edges3LeftShelfOutline =
@@ -337,9 +356,10 @@ public static class EdgeRecreationScenes
         if (wallMaterial.HasProperty("_FacetValueJitter")) wallMaterial.SetFloat("_FacetValueJitter", 0f);
         // Every wall carries the shared formation (MC-D14); uv1.y >= 1 marks it: recesses darken, bulging columns lift.
         // Round 14 (observer): 0.8 darkened every relief groove into a hanging-drape fold and buried the face atlas.
-        if (wallMaterial.HasProperty("_ReliefShade")) wallMaterial.SetFloat("_ReliefShade", 0.45f);
-        // Round 16: course-ledge overhang undersides darken and treads lighten; the ambient-lit face barely shades them on its own.
-        if (wallMaterial.HasProperty("_LedgeShade")) wallMaterial.SetFloat("_LedgeShade", 0.6f);
+        // Round 19: 0.45 with the quartered relief still drew fold shadows; the references' faces are one calm painted mass.
+        if (wallMaterial.HasProperty("_ReliefShade")) wallMaterial.SetFloat("_ReliefShade", 0.15f);
+        // Round 19: ledge shade off; at 0.6 it drew wavy horizontal strata bands and the references only have vertical cracks.
+        if (wallMaterial.HasProperty("_LedgeShade")) wallMaterial.SetFloat("_LedgeShade", 0f);
         EditorUtility.SetDirty(wallMaterial);
 
         TerrainGradePreset nightBlue = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_NightBlue.asset");
@@ -354,8 +374,9 @@ public static class EdgeRecreationScenes
             // Round 10 (observer): the dabs covered most of the top third; fewer, smaller, sparse below the lip.
             // Round 13: no white roll on the tucked shoulder.
             // Round 15: foot climb 1.6 -> 0.9 m; its dabs smeared into pale streaks over the flared skirt (observer: white teeth).
-            nightBlue.wallSnowCover = new Vector4(0.4f, 1.1f, 0.45f, 0.9f);
-            nightBlue.wallSnowDabSizeScale = 0.6f;
+            // Round 19: the dab grids now thin with depth (solid at the rim, clusters, then dots), so the spill can run deep without covering the face.
+            nightBlue.wallSnowCover = new Vector4(0.85f, 2.6f, 0.45f, 1.3f);
+            nightBlue.wallSnowDabSizeScale = 1.3f;
             // Dapple placement is world-noise luck: picked by a 68-capture sweep scored on region luminance plus pattern correlation (round 7).
             nightBlue.cloudScaleMetres = 30f;
             nightBlue.cloudWind = new Vector2(0.342f, 0.940f);
@@ -445,12 +466,14 @@ public static class EdgeRecreationScenes
             // Round 15: a wider slab band so rock reads between the snow dabs (A4); the foot rubble is dark, not pale cobbles.
             widthPerWallMetre = new Vector4(0.28f, 0.14f, 0f, 0f);
             widthClamp = new Vector4(0.12f, 2.8f, 0f, 0f);
-            topColour = new Color(0.40f, 0.43f, 0.54f);
+            // Round 19 (owner: "missing the edges where the snowy top turns into the cliff side"): the slab band was too dark to read as flagstone.
+            topColour = new Color(0.62f, 0.65f, 0.78f);
             footColour = new Color(0.40f, 0.44f, 0.55f);
             // Round 18: no ink along the band edge; a soft top ramp fades the band into the fill.
             ink = new Vector4(1.5f, 0f, 0.8f, 0.35f);
-            topRamp = new Vector4(0.6f, 0.25f, 0.7f, 0f);
-            widthShape = new Vector4(9f, 0.15f, 1.3f, 0.35f);
+            topRamp = new Vector4(0.6f, 0.25f, 1f, 0f);
+            // Round 19: minimum 0.15 -> 0.7 so the slab band runs the whole rim instead of fading in and out.
+            widthShape = new Vector4(9f, 0.7f, 1.3f, 0.35f);
             // Round 16 (observer: the rim ended in bare rock): more of the top's snow dabs survive on the slab band, out to the edge.
             dabCoreRatio = 2.6f;
         }
@@ -784,6 +807,7 @@ public static class EdgeRecreationScenes
             CreatePlateau("Edges3_Sand", root, ProjectAll(camera, Edges3SandOutline, Edges3SandHeightMetres), Edges3SandHeightMetres, sharedRockStyle);
             // Overlaps resolve to the later plateau in name-sorted path order, so the shelves sort before "Edges3_Sand" and the sand wins where they overlap.
             CreatePlateau("Edges3_AShelf", root, ProjectAll(camera, Edges3ShelfOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, sharedRockStyle);
+            CreatePlateau("Edges3_AConnector", root, ProjectAll(camera, Edges3ConnectorOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, sharedRockStyle);
             CreatePlateau("Edges3_ALeftShelf", root, ProjectAll(camera, Edges3LeftShelfOutline, Edges3LeftShelfHeightMetres), Edges3LeftShelfHeightMetres, sharedRockStyle);
             List<Vector2> needlesPoints = ProjectNeedles(camera);
             // "Edges3_ANeedlesFoot" sorts before AShelf, Needles and Sand, so it loses every overlap to them.

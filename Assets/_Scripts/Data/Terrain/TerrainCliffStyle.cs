@@ -14,6 +14,10 @@ public struct TerrainOutlineDetailSettings
     public float breakawaySlabChancePerEdge;
     public float roundness01;
     public float notchSideSkewMaxDegrees;
+    // 0 skips the crumble pass, 1 is the full bite-and-chip look. A zero-initialised struct skips it, so presets set it explicitly.
+    public float crumbleStrength01;
+    // 0 skips the arc-length chunk pass, 1 is the full chunk depth.
+    public float arcChunkStrength01;
 
     public static TerrainOutlineDetailSettings Rock
     {
@@ -33,6 +37,8 @@ public struct TerrainOutlineDetailSettings
                 breakawaySlabChancePerEdge = 0.12f,
                 roundness01 = 0f,
                 notchSideSkewMaxDegrees = 22f,
+                crumbleStrength01 = 1f,
+                arcChunkStrength01 = 1f,
             };
         }
     }
@@ -45,10 +51,14 @@ public struct TerrainOutlineDetailSettings
         {
             TerrainOutlineDetailSettings settings = Rock;
             settings.runLengthMinMetres = 2f;
-            settings.jitterMetres = 0.4f;
-            settings.notchChancePerRun = 0.12f;
-            settings.jutChancePerRun = 0.06f;
-            settings.breakawaySlabChancePerEdge = 0.06f;
+            // Owner 2026-11-29 (sheet_edges3_groundGeometry.png): outlines are smooth lobes, ragged edges are texture;
+            // these were 0.12 / 0.06 / 0.06 / 0.4 / 1 / 1 (notch, jut, slab, jitter, crumble, arc chunk).
+            settings.jitterMetres = 0.15f;
+            settings.notchChancePerRun = 0f;
+            settings.jutChancePerRun = 0f;
+            settings.breakawaySlabChancePerEdge = 0f;
+            settings.crumbleStrength01 = 0.35f;
+            settings.arcChunkStrength01 = 0f;
             settings.notchSideSkewMaxDegrees = 40f;
             return settings;
         }

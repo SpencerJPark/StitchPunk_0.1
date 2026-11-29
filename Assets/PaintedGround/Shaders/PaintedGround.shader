@@ -103,6 +103,8 @@ Shader "Painted/Ground"
         _EdgeBandDabCoreRatio ("Edge band top: ground this many times brighter than the band keeps its dabs", Float) = 2.4
         _EdgeBandFootKeepDrift ("Edge band foot: keep foot drift snow dabs 0-1", Float) = 0
         _EdgeBandTopRamp ("Edge band top ramp (x width m, y darken 0-1, z texture pattern strength 0-1, w unused)", Vector) = (0, 0, 1, 0)
+        [NoScaleOffset] _WallFieldTex ("Wall field (R foot dist, G rim dist, B foot wall height, A rim wall height)", 2D) = "white" {}
+        _WallFieldBounds ("Wall field bounds (minX, minZ, sizeX, sizeZ; z 0 = off)", Vector) = (0, 0, 0, 0)
         _RimColor ("Highlight rim (A = strength)", Color) = (0.95, 0.92, 0.80, 0.55)
         _InkColor ("Ink line (A = strength)", Color) = (0.12, 0.10, 0.12, 0.75)
 
@@ -179,6 +181,7 @@ Shader "Painted/Ground"
             float  _EdgeBandDabCoreRatio;
             float  _EdgeBandFootKeepDrift;
             float4 _EdgeBandTopRamp;
+            float4 _WallFieldBounds;
             float  _FringeSize;
             float  _FringeStretch;
             float  _SplatGradStep;
@@ -294,6 +297,7 @@ Shader "Painted/Ground"
             TEXTURE2D(_LayerGTex);
             TEXTURE2D(_LayerBTex);
             TEXTURE2D(_CliffTex);
+            TEXTURE2D(_WallFieldTex);
             TEXTURE2D(_EdgeBandSlabTex);
             TEXTURE2D(_EdgeBandTalusTex);
             TEXTURE2D(_MacroTex);
@@ -408,6 +412,26 @@ Shader "Painted/Ground"
                 return min(shapedWidth, 3.5);
             }
 
+            // Baked per-tile wall distances; 3.0 is the "no wall" sentinel the vertex streams also use.
+            // The field holds unsigned distances to the nearest foot and rim lines; the pixel's own height says which side of the wall it is on.
+            void SampleWallField(float2 worldXZ, float pixelWorldHeight, float vertexFootDistance, float vertexRimDistance, float2 vertexWallHeights,
+                                 out float footDistance, out float rimDistance, out float2 wallHeights)
+            {
+                footDistance = vertexFootDistance;
+                rimDistance = vertexRimDistance;
+                wallHeights = vertexWallHeights;
+                if (_WallFieldBounds.z > 0.0001)
+                {
+                    float2 wallFieldUv = (worldXZ - _WallFieldBounds.xy) / max(_WallFieldBounds.zw, 0.0001);
+                    float4 wallFieldSample = SAMPLE_TEXTURE2D_LOD(_WallFieldTex, sampler_linear_clamp, wallFieldUv, 0);
+                    float wallHeightMetres = max(wallFieldSample.a - wallFieldSample.b, 0.0);
+                    float pixelIsOnLowSide = step(pixelWorldHeight, (wallFieldSample.a + wallFieldSample.b) * 0.5);
+                    footDistance = lerp(3.0, min(wallFieldSample.r, 3.0), pixelIsOnLowSide);
+                    rimDistance = lerp(min(wallFieldSample.g, 3.0), 3.0, pixelIsOnLowSide);
+                    wallHeights = float2(wallHeightMetres * pixelIsOnLowSide, wallHeightMetres * (1.0 - pixelIsOnLowSide));
+                }
+            }
+
             float TerraceCornerLevel(int2 cornerIndex)
             {
                 int cornersPerSide = (int)(_TerraceCornerOrigin.w + 0.5);
@@ -473,6 +497,10 @@ Shader "Painted/Ground"
 
                 float3 posWS = IN.positionWS;
                 float2 wxz   = posWS.xz;
+                float  wallFootDistance;
+                float  wallRimDistance;
+                float2 wallAdjacentHeights;
+                SampleWallField(wxz, IN.positionWS.y, IN.distanceToWallFoot, IN.distanceToWallRim, IN.adjacentWallHeights, wallFootDistance, wallRimDistance, wallAdjacentHeights);
                 half3  n     = normalize(IN.normalWS);
 
                 // ---- noises -------------------------------------------------------------
@@ -529,8 +557,8 @@ Shader "Painted/Ground"
                 // Derivatives stay at top level (uniform control flow); used below to find the direction away from a wall.
                 float2 worldPositionDerivativeX = ddx(wxz);
                 float2 worldPositionDerivativeY = ddy(wxz);
-                float2 wallFootScreenDerivative = float2(ddx(IN.distanceToWallFoot), ddy(IN.distanceToWallFoot));
-                float2 wallRimScreenDerivative = float2(ddx(IN.distanceToWallRim), ddy(IN.distanceToWallRim));
+                float2 wallFootScreenDerivative = float2(ddx(wallFootDistance), ddy(wallFootDistance));
+                float2 wallRimScreenDerivative = float2(ddx(wallRimDistance), ddy(wallRimDistance));
                 PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasR, sampler_linear_clamp, float4(edgeCornerTopLeft.r, edgeCornerTopRight.r, edgeCornerBottomRight.r, edgeCornerBottomLeft.r),
                                             edgeCellCoordinate, 0.0, layerRColour, col, ink, rim, col, ink, rim, layerCoverage);
                 layerWeights *= 1.0 - layerCoverage; layerWeights.y = layerCoverage;
@@ -542,11 +570,11 @@ Shader "Painted/Ground"
                 layerWeights *= 1.0 - layerCoverage; layerWeights.w = layerCoverage;
 
                 // Dual-grid cells straddling a plateau wall would blend both plateaus; paint and geometry agree, so cut hard at the wall instead.
-                bool wallFootValid = IN.distanceToWallFoot > 0.0001 && IN.distanceToWallFoot < 1.45;
-                bool wallRimValid = IN.distanceToWallRim > 0.0001 && IN.distanceToWallRim < 1.45;
+                bool wallFootValid = wallFootDistance > 0.0001 && wallFootDistance < 1.45;
+                bool wallRimValid = wallRimDistance > 0.0001 && wallRimDistance < 1.45;
                 float wallReachMetres = 1.5;
-                if (wallFootValid) wallReachMetres = min(wallReachMetres, IN.distanceToWallFoot);
-                if (wallRimValid) wallReachMetres = min(wallReachMetres, IN.distanceToWallRim);
+                if (wallFootValid) wallReachMetres = min(wallReachMetres, wallFootDistance);
+                if (wallRimValid) wallReachMetres = min(wallReachMetres, wallRimDistance);
                 float wallCutAmount = 1.0 - smoothstep(1.0, 1.4, wallReachMetres);
 
                 float wallJacobianDeterminant = worldPositionDerivativeX.x * worldPositionDerivativeY.y - worldPositionDerivativeX.y * worldPositionDerivativeY.x;
@@ -557,7 +585,7 @@ Shader "Painted/Ground"
                 float2 wallRimGradient = float2(
                     wallRimScreenDerivative.x * worldPositionDerivativeY.y - worldPositionDerivativeX.y * wallRimScreenDerivative.y,
                     worldPositionDerivativeX.x * wallRimScreenDerivative.y - wallRimScreenDerivative.x * worldPositionDerivativeY.x) * wallInverseDeterminant;
-                bool wallOnLowSide = wallFootValid && (!wallRimValid || IN.distanceToWallFoot <= IN.distanceToWallRim);
+                bool wallOnLowSide = wallFootValid && (!wallRimValid || wallFootDistance <= wallRimDistance);
                 float2 awayFromWallGradient = wallOnLowSide ? wallFootGradient : wallRimGradient;
                 float awayFromWallLength = length(awayFromWallGradient);
                 float2 awayFromWallDirection = awayFromWallLength > 1e-6 ? awayFromWallGradient / awayFromWallLength : float2(0, 0);
@@ -586,7 +614,8 @@ Shader "Painted/Ground"
                 float3 edgeBandLayerPresent = step(0.0001, _EdgeBandTop.yzw);
                 float3 edgeBandLayerMask = edgeBandLayerPresent * step(max(_EdgeBandTop.y, max(_EdgeBandTop.z, _EdgeBandTop.w)) - 0.0001, _EdgeBandTop.yzw);
                 float  edgeBandLayerMaskSum = max(dot(edgeBandLayerMask, float3(1, 1, 1)), 1.0);
-                float  edgeBandActive = dot(edgeBandLayerMask, float3(1, 1, 1)) > 0.5 ? 1.0 : 0.0;
+                float  wallFieldOn = _WallFieldBounds.z > 0.0001 ? 1.0 : 0.0;
+                float  edgeBandActive = (dot(edgeBandLayerMask, float3(1, 1, 1)) > 0.5 || any(_EdgeBandTop.yzw > 0.0001) || any(_EdgeBandFoot > 0.0001)) ? 1.0 : 0.0;
                 float  edgeBandCellMetres = 1.0;
                 float2 edgeBandCellCoordinate = wxz / edgeBandCellMetres;
                 float2 edgeBandCellOrigin = floor(edgeBandCellCoordinate) * edgeBandCellMetres;
@@ -602,8 +631,17 @@ Shader "Painted/Ground"
                     float  edgeBandCornerTopWidth = EdgeBandTileWidthAt(edgeBandCornerPosition, 4.0, _EdgeBandWidthPerWallMetre.x, 11.3);
                     float  edgeBandCornerFootWidth = EdgeBandTileWidthAt(edgeBandCornerPosition, 4.0, _EdgeBandWidthPerWallMetre.y, 53.1);
                     // Top band: inside the layer but within the width of its edge, or across it; foot band: the mirror on the outside.
-                    edgeBandTopCornerInside[edgeBandCornerIndex] = edgeBandCornerLayerSdf < 0.5 + edgeBandCornerTopWidth / 8.0 ? 1.0 : 0.0;
-                    edgeBandFootCornerInside[edgeBandCornerIndex] = edgeBandCornerLayerSdf > 0.5 - edgeBandCornerFootWidth / 8.0 ? 1.0 : 0.0;
+                    float  edgeBandSdfTopInside = edgeBandCornerLayerSdf < 0.5 + edgeBandCornerTopWidth / 8.0 ? 1.0 : 0.0;
+                    float  edgeBandSdfFootInside = edgeBandCornerLayerSdf > 0.5 - edgeBandCornerFootWidth / 8.0 ? 1.0 : 0.0;
+                    // With the wall field on, corners come from the real wall foot / rim distances instead of the layer's painted outline.
+                    float  edgeBandCornerFootDistance; float edgeBandCornerRimDistance; float2 edgeBandCornerWallHeights;
+                    SampleWallField(edgeBandCornerPosition, IN.positionWS.y, 3.0, 3.0, float2(0.0, 0.0), edgeBandCornerFootDistance, edgeBandCornerRimDistance, edgeBandCornerWallHeights);
+                    float  edgeBandFieldTopWidth = EdgeBandTileWidthAt(edgeBandCornerPosition, edgeBandCornerWallHeights.y > 0.0001 ? edgeBandCornerWallHeights.y : 4.0, _EdgeBandWidthPerWallMetre.x, 11.3);
+                    float  edgeBandFieldFootWidth = EdgeBandTileWidthAt(edgeBandCornerPosition, edgeBandCornerWallHeights.x > 0.0001 ? edgeBandCornerWallHeights.x : 4.0, _EdgeBandWidthPerWallMetre.y, 53.1);
+                    float  edgeBandFieldTopInside = edgeBandCornerRimDistance < min(edgeBandFieldTopWidth, 2.9) ? 1.0 : 0.0;
+                    float  edgeBandFieldFootInside = edgeBandCornerFootDistance < min(edgeBandFieldFootWidth, 2.9) ? 1.0 : 0.0;
+                    edgeBandTopCornerInside[edgeBandCornerIndex] = lerp(edgeBandSdfTopInside, edgeBandFieldTopInside, wallFieldOn);
+                    edgeBandFootCornerInside[edgeBandCornerIndex] = lerp(edgeBandSdfFootInside, edgeBandFieldFootInside, wallFieldOn);
                 }
                 float3 edgeBandPixelSplat = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (wxz - _SplatBounds.xy) * edgeSplatScale, 0).rgb;
                 float  edgeBandPixelInsideLayer = step(0.5, dot(edgeBandPixelSplat, edgeBandLayerMask) / edgeBandLayerMaskSum);
@@ -611,8 +649,11 @@ Shader "Painted/Ground"
                 float edgeBandPixelLayerMetres = (dot(edgeBandPixelSplat, edgeBandLayerMask) / edgeBandLayerMaskSum - 0.5) * 8.0;
                 float edgeBandPixelTopWidth = EdgeBandTileWidthAt(wxz, 4.0, _EdgeBandWidthPerWallMetre.x, 11.3);
                 float edgeBandRampWidth = max(_EdgeBandTopRamp.x, 0.0001);
-                edgeTileBandTopRampAmount = (1.0 - smoothstep(edgeBandPixelTopWidth, edgeBandPixelTopWidth + edgeBandRampWidth, edgeBandPixelLayerMetres))
-                    * edgeBandPixelInsideLayer * edgeBandActive * step(0.0001, _EdgeBandTopRamp.x);
+                float edgeBandTopInside = lerp(edgeBandPixelInsideLayer, step(wallRimDistance, 2.95), wallFieldOn);
+                float edgeBandFootInside = lerp(1.0 - edgeBandPixelInsideLayer, step(wallFootDistance, 2.95), wallFieldOn);
+                float edgeBandTopRampMetres = lerp(edgeBandPixelLayerMetres, wallRimDistance, wallFieldOn);
+                edgeTileBandTopRampAmount = (1.0 - smoothstep(edgeBandPixelTopWidth, edgeBandPixelTopWidth + edgeBandRampWidth, edgeBandTopRampMetres))
+                    * edgeBandTopInside * edgeBandActive * step(0.0001, _EdgeBandTopRamp.x);
                 float3 edgeBandDiscardedColour; float edgeBandDiscardedRim;
                 float  edgeBandTopTileInk; float edgeBandTopTileCoverage;
                 float  edgeBandFootTileInk; float edgeBandFootTileCoverage;
@@ -623,10 +664,10 @@ Shader "Painted/Ground"
                                                     float3(1, 1, 1), float3(0, 0, 0), 0.0, 0.0,
                                                     edgeBandDiscardedColour, edgeBandFootTileInk, edgeBandDiscardedRim, edgeBandFootTileCoverage);
                 edgeTileBandFromTiles = edgeBandActive;
-                edgeTileBandTopCoverage = edgeBandTopTileCoverage * edgeBandPixelInsideLayer * edgeBandActive;
-                edgeTileBandTopInk = edgeBandTopTileInk * edgeBandPixelInsideLayer * edgeBandActive;
-                edgeTileBandFootCoverage = edgeBandFootTileCoverage * (1.0 - edgeBandPixelInsideLayer) * edgeBandActive;
-                edgeTileBandFootInk = edgeBandFootTileInk * (1.0 - edgeBandPixelInsideLayer) * edgeBandActive;
+                edgeTileBandTopCoverage = edgeBandTopTileCoverage * edgeBandTopInside * edgeBandActive;
+                edgeTileBandTopInk = edgeBandTopTileInk * edgeBandTopInside * edgeBandActive;
+                edgeTileBandFootCoverage = edgeBandFootTileCoverage * edgeBandFootInside * edgeBandActive;
+                edgeTileBandFootInk = edgeBandFootTileInk * edgeBandFootInside * edgeBandActive;
 
                 if (_TerraceCornerOrigin.w > 0.5)
                 {
@@ -694,7 +735,7 @@ Shader "Painted/Ground"
                 float footDriftStrength = dot(rimDarkenWeights, _FootDrift);
                 float footDriftCarriedMask = 0.0;
                 float3 footDriftCarriedColour = float3(0.0, 0.0, 0.0);
-                if (IN.distanceToWallFoot > 0.0001 && IN.distanceToWallFoot < 2.95 && footDriftStrength > 0.0001)
+                if (wallFootDistance > 0.0001 && wallFootDistance < 2.95 && footDriftStrength > 0.0001)
                 {
                     int footDriftSourceIndex = (int)round(_FootDriftSourceLayer);
                     float3 footDriftSourceColour = dirtLayerColour;
@@ -717,7 +758,7 @@ Shader "Painted/Ground"
                     float footDriftRelativeBrightness = Luminance(footDriftSourceColour) / max(Luminance(footDriftSourceAverage), 0.02);
                     // Width stays under the 3.0 "no wall" sentinel in uv2.
                     float footDriftLocalWidth = clamp(_FootDriftWidth * (0.45 + 0.9 * (float)brush.g), 0.05, 2.9);
-                    float footDriftDistanceFraction = IN.distanceToWallFoot / footDriftLocalWidth;
+                    float footDriftDistanceFraction = wallFootDistance / footDriftLocalWidth;
                     float footDriftThreshold = lerp(0.8, 1.3, footDriftDistanceFraction);
                     float footDriftDabMask = smoothstep(footDriftThreshold - 0.05, footDriftThreshold + 0.05, footDriftRelativeBrightness)
                         * (1.0 - smoothstep(0.75, 1.0, footDriftDistanceFraction));
@@ -743,8 +784,8 @@ Shader "Painted/Ground"
                         + SAMPLE_TEXTURE2D_LOD(_LayerGTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb * rimDarkenWeights.z
                         + SAMPLE_TEXTURE2D_LOD(_LayerBTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb * rimDarkenWeights.w;
                     float rimWetDappleReach = min(_RimWetDappleReach, 2.9) * lerp(0.55, 1.45, PaintedRaggedEdgeNoise(wxz * 0.7));
-                    float rimWetDappleDryness = (IN.distanceToWallRim <= 0.0001 || IN.distanceToWallRim >= 2.95)
-                        ? 1.0 : smoothstep(0.25 * rimWetDappleReach, rimWetDappleReach, IN.distanceToWallRim);
+                    float rimWetDappleDryness = (wallRimDistance <= 0.0001 || wallRimDistance >= 2.95)
+                        ? 1.0 : smoothstep(0.25 * rimWetDappleReach, rimWetDappleReach, wallRimDistance);
                     col = lerp(col, max(col, rimWetDappleLayerAverage * 1.03), saturate(rimWetDappleDryness * rimWetDappleStrength));
                     col = lerp(col, col * 0.88, saturate((1.0 - rimWetDappleDryness) * rimWetDappleStrength * 0.5));
                 }
@@ -752,13 +793,13 @@ Shader "Painted/Ground"
                 // Darken toward the cliff rim on the high side; a stream of 0 means no rim data.
                 float rimDarkenStrength = dot(rimDarkenWeights, _RimDarken);
                 float rimDarkenBand = 0.0;
-                if (IN.distanceToWallRim > 0.0001 && IN.distanceToWallRim < 2.95)
+                if (wallRimDistance > 0.0001 && wallRimDistance < 2.95)
                 {
                     float rimDarkenBaseWidth = min(_RimDarkenWidth * (0.6 + 0.8 * (float)brush.g), 2.9);
                     float rimRaggedNoise = PaintedRaggedEdgeNoise(wxz);
                     float rimDarkenRaggedWidth = min(rimDarkenBaseWidth * lerp(0.35, 1.6, rimRaggedNoise), 2.9);
                     float rimDarkenWidthBlended = max(lerp(rimDarkenBaseWidth, rimDarkenRaggedWidth, saturate(_RimDarkenRaggedness)), 0.001);
-                    float rimDarkenFalloff = 1.0 - smoothstep(0.0, rimDarkenWidthBlended, IN.distanceToWallRim);
+                    float rimDarkenFalloff = 1.0 - smoothstep(0.0, rimDarkenWidthBlended, wallRimDistance);
                     // Ragged mode fades out as a gradient (darkest at the rim); 0 keeps the original smoothstep exactly.
                     float rimDarkenGradient = rimDarkenFalloff * rimDarkenFalloff;
                     rimDarkenBand = lerp(rimDarkenFalloff, rimDarkenGradient, saturate(_RimDarkenRaggedness));
@@ -767,14 +808,14 @@ Shader "Painted/Ground"
 
                 // Ragged wet margin: distance to the clean rim minus three-size noise, cut at zero, gives hard bites and islands instead of an even ring.
                 float rimWetMarginStrength = dot(rimDarkenWeights, _RimWetMargin);
-                float rimWetMarginRimDistanceDerivative = fwidth(IN.distanceToWallRim); // outside the branch: derivatives are undefined inside it
-                if (rimWetMarginStrength > 0.0001 && IN.distanceToWallRim > 0.0001 && IN.distanceToWallRim < 2.95)
+                float rimWetMarginRimDistanceDerivative = fwidth(wallRimDistance); // outside the branch: derivatives are undefined inside it
+                if (rimWetMarginStrength > 0.0001 && wallRimDistance > 0.0001 && wallRimDistance < 2.95)
                 {
                     float rimWetMarginWidth = min(_RimWetMarginWidth, 2.9 / 1.75);
                     float rimWetNoiseLarge = PaintedRaggedValueNoise(wxz / 4.0 + 7.7);
                     float rimWetNoiseMedium = PaintedRaggedValueNoise(wxz / 1.2 + 23.1);
                     float rimWetNoiseSmall = PaintedRaggedValueNoise(wxz / 0.4 + 59.3);
-                    float rimWetMarginCut = IN.distanceToWallRim - rimWetMarginWidth * (0.25 + 1.5 * rimWetNoiseLarge)
+                    float rimWetMarginCut = wallRimDistance - rimWetMarginWidth * (0.25 + 1.5 * rimWetNoiseLarge)
                         // The finer sizes are absolute metres: scaled by a 0.6 m width they only wobbled a smooth arc (round 11).
                         - 0.8 * (rimWetNoiseMedium - 0.5)
                         - 0.4 * (rimWetNoiseSmall - 0.5);
@@ -785,8 +826,8 @@ Shader "Painted/Ground"
 
                 // Edge bands: crisp textured rock slab inside the rim (top) and rubble outside the foot (foot); width follows wall height.
                 // Derivatives are taken outside the branches (undefined inside non-uniform control flow).
-                float edgeBandFootDistanceAA = max(fwidth(IN.distanceToWallFoot), 1e-4);
-                float edgeBandRimDistanceAA = max(fwidth(IN.distanceToWallRim), 1e-4);
+                float edgeBandFootDistanceAA = max(fwidth(wallFootDistance), 1e-4);
+                float edgeBandRimDistanceAA = max(fwidth(wallRimDistance), 1e-4);
                 float edgeBandInkPixelWidth = _EdgeBandInk.x;
                 float edgeBandInkStrength = _EdgeBandInk.y;
                 float edgeBandKeepTopDabs = _EdgeBandInk.z;
@@ -796,10 +837,10 @@ Shader "Painted/Ground"
                 float edgeBandTileInverse = 1.0 / max(_EdgeBandTileMetres, 0.01);
                 float3 edgeBandSlabSample = SAMPLE_TEXTURE2D(_EdgeBandSlabTex, sampler_trilinear_repeat, wxz * edgeBandTileInverse).rgb;
                 float3 edgeBandTalusSample = SAMPLE_TEXTURE2D(_EdgeBandTalusTex, sampler_trilinear_repeat, wxz * edgeBandTileInverse).rgb;
-                float edgeBandTopWallHeight = IN.adjacentWallHeights.y > 0.0001 ? IN.adjacentWallHeights.y : 4.0;
-                float edgeBandFootWallHeight = IN.adjacentWallHeights.x > 0.0001 ? IN.adjacentWallHeights.x : 4.0;
+                float edgeBandTopWallHeight = wallAdjacentHeights.y > 0.0001 ? wallAdjacentHeights.y : 4.0;
+                float edgeBandFootWallHeight = wallAdjacentHeights.x > 0.0001 ? wallAdjacentHeights.x : 4.0;
 
-                if (edgeBandTopStrength > 0.0001 && (edgeTileBandFromTiles > 0.5 || (IN.distanceToWallRim > 0.0001 && IN.distanceToWallRim < 2.95)))
+                if (edgeBandTopStrength > 0.0001 && (edgeTileBandFromTiles > 0.5 || (wallRimDistance > 0.0001 && wallRimDistance < 2.95)))
                 {
                     float topBaseWidth = clamp(edgeBandTopWallHeight * _EdgeBandWidthPerWallMetre.x, _EdgeBandWidthClamp.x, _EdgeBandWidthClamp.y);
                     float topLocalWidth = topBaseWidth * lerp(0.45, 1.4, PaintedRaggedValueNoise(wxz / 3.5 + 11.3))
@@ -817,7 +858,7 @@ Shader "Painted/Ground"
                         topLocalWidth = topShapedWidth + topRaggedness * saturate(topShapedWidth / 0.3);
                     }
                     topLocalWidth = min(topLocalWidth, 2.85);
-                    float topCut = IN.distanceToWallRim - topLocalWidth;
+                    float topCut = wallRimDistance - topLocalWidth;
                     float topMask = 1.0 - smoothstep(-edgeBandRimDistanceAA, edgeBandRimDistanceAA, topCut);
                     topMask = edgeTileBandFromTiles > 0.5 ? edgeTileBandTopCoverage : topMask;
                     float3 topBandColour = (float3)_EdgeBandTopColour.rgb * lerp(float3(0.5, 0.5, 0.5), edgeBandSlabSample, _EdgeBandTopRamp.z) * 2.0;
@@ -836,7 +877,7 @@ Shader "Painted/Ground"
                     col = lerp(col, topBandColour * 0.25, saturate(topInkMask * edgeBandTopStrength));
                 }
 
-                if (edgeBandFootStrength > 0.0001 && (edgeTileBandFromTiles > 0.5 || (IN.distanceToWallFoot > 0.0001 && IN.distanceToWallFoot < 2.95)))
+                if (edgeBandFootStrength > 0.0001 && (edgeTileBandFromTiles > 0.5 || (wallFootDistance > 0.0001 && wallFootDistance < 2.95)))
                 {
                     float footBaseWidth = clamp(edgeBandFootWallHeight * _EdgeBandWidthPerWallMetre.y, _EdgeBandWidthClamp.x, _EdgeBandWidthClamp.y);
                     float footLocalWidth = footBaseWidth * lerp(0.45, 1.4, PaintedRaggedValueNoise(wxz / 3.5 + 53.1))
@@ -852,7 +893,7 @@ Shader "Painted/Ground"
                         footLocalWidth = footShapedWidth + footRaggedness * saturate(footShapedWidth / 0.3);
                     }
                     footLocalWidth = min(footLocalWidth, 2.85);
-                    float footCut = IN.distanceToWallFoot - footLocalWidth;
+                    float footCut = wallFootDistance - footLocalWidth;
                     float footMask = 1.0 - smoothstep(-edgeBandFootDistanceAA, edgeBandFootDistanceAA, footCut);
                     footMask = edgeTileBandFromTiles > 0.5 ? edgeTileBandFootCoverage : footMask;
                     float3 footBandColour = (float3)_EdgeBandFootColour.rgb * lerp(float3(0.5, 0.5, 0.5), edgeBandTalusSample, _EdgeBandTopRamp.z) * 2.0;
@@ -867,8 +908,8 @@ Shader "Painted/Ground"
                 }
 
                 // Contact shadow at wall feet; a stream of 0 means the mesh carries no plateau data. After the bands so it darkens the foot band too.
-                float contactShadow = (IN.distanceToWallFoot > 0.0001)
-                    ? (1.0 - smoothstep(0.0, 1.5, IN.distanceToWallFoot)) * (float)_ContactShadowStrength : 0.0;
+                float contactShadow = (wallFootDistance > 0.0001)
+                    ? (1.0 - smoothstep(0.0, 1.5, wallFootDistance)) * (float)_ContactShadowStrength : 0.0;
                 col *= 1.0 - contactShadow * 0.55;
 
                 // Low-ledge foot: darker dirt strip plus diagonal ink hatching on the low side beside a wall foot (uv2.x; 0 = no data).
@@ -876,12 +917,12 @@ Shader "Painted/Ground"
                 // Derivatives taken before the branch: inside a non-uniform branch they are undefined on band-edge pixels.
                 float2 worldDerivativeX = ddx(wxz);
                 float2 worldDerivativeY = ddy(wxz);
-                float2 distanceDerivative = float2(ddx(IN.distanceToWallFoot), ddy(IN.distanceToWallFoot));
-                if (IN.distanceToWallFoot > 0.0001 && IN.distanceToWallFoot < 2.95 && footHatchStrength > 0.0001)
+                float2 distanceDerivative = float2(ddx(wallFootDistance), ddy(wallFootDistance));
+                if (wallFootDistance > 0.0001 && wallFootDistance < 2.95 && footHatchStrength > 0.0001)
                 {
                     // 3.0 in uv2 means "no wall in reach", so the band must never be wide enough to touch it.
                     float footHatchBandWidth = clamp(_FootHatchWidth * (0.7 + 0.6 * (float)brush.b), 0.001, 2.9);
-                    float footHatchBand = 1.0 - smoothstep(0.0, footHatchBandWidth, IN.distanceToWallFoot);
+                    float footHatchBand = 1.0 - smoothstep(0.0, footHatchBandWidth, wallFootDistance);
                     float footStripAmount = saturate(footHatchBand * _FootHatchStripDarken * footHatchStrength);
                     col = lerp(col, col * (float3)_FootHatchStripColor.rgb * 2.0, footStripAmount);
 
@@ -906,7 +947,7 @@ Shader "Painted/Ground"
                     float strokeLengthRandom = frac(sin(stripeIndex * 12.9898) * 43758.5453);
                     float strokeGapRandom = frac(sin(stripeIndex * 78.233 + 37.719) * 43758.5453);
                     float strokeLength = footHatchBandWidth * lerp(0.4, 1.0, strokeLengthRandom);
-                    float strokePresent = step(0.15, strokeGapRandom) * step(IN.distanceToWallFoot, strokeLength);
+                    float strokePresent = step(0.15, strokeGapRandom) * step(wallFootDistance, strokeLength);
                     col = lerp(col, _FootHatchColor.rgb, saturate(strokeOnStripe * strokePresent * footHatchStrength * 0.85));
                 }
 
