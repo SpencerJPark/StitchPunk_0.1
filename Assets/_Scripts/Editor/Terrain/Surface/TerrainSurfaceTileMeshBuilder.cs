@@ -36,6 +36,18 @@ public static class TerrainSurfaceTileMeshBuilder
     private const float NormalProbeMetres = 0.5f;
     private const float BorderPointToleranceMetres = 1e-5f;
 
+    // Contact shadow reads uv2.x; 1.5 metres means no wall foot is near.
+    private const float ContactShadowReachMetres = 1.5f;
+    private const float ContactShadowHeightToleranceMetres = 0.25f;
+
+    private struct WallFootSegment
+    {
+        public float2 start;
+        public float2 end;
+        public float2 lowerNormal;
+        public float footHeightMetres;
+    }
+
     private sealed class BuildContext
     {
         public TerrainTileData data;
@@ -47,6 +59,10 @@ public static class TerrainSurfaceTileMeshBuilder
         public List<Vector3> positions = new List<Vector3>(25000);
         public List<Vector3> normals = new List<Vector3>(25000);
         public List<Vector2> uvs = new List<Vector2>(25000);
+        public List<Vector2> uvs1 = new List<Vector2>(25000);
+        public List<Vector2> uvs2 = new List<Vector2>(25000);
+        public List<bool> vertexIsWall = new List<bool>(25000);
+        public List<WallFootSegment> wallFootSegments = new List<WallFootSegment>(256);
         public List<int> groundIndices = new List<int>(60000);
         public List<int> wallIndices = new List<int>(1024);
         public List<Vector3> colliderPositions = new List<Vector3>(256);
@@ -94,6 +110,7 @@ public static class TerrainSurfaceTileMeshBuilder
             }
         }
 
+        FillGroundContactShadowDistances(context);
         TerrainSurfaceTileBuild result = new TerrainSurfaceTileBuild();
         result.tileMesh = CreateTileMesh(context);
         result.tallWallColliderMesh = CreateColliderMesh(context);
@@ -191,6 +208,9 @@ public static class TerrainSurfaceTileMeshBuilder
         context.positions.Add(new Vector3(world.x - context.tileRootWorld.x, heightMetres, world.y - context.tileRootWorld.y));
         context.normals.Add(normal);
         context.uvs.Add(new Vector2(world.x / TerrainTileData.TileSizeMetres, world.y / TerrainTileData.TileSizeMetres));
+        context.uvs1.Add(Vector2.zero);
+        context.uvs2.Add(new Vector2(ContactShadowReachMetres, 0f));
+        context.vertexIsWall.Add(false);
         return vertexIndex;
     }
 
@@ -497,10 +517,18 @@ public static class TerrainSurfaceTileMeshBuilder
             float startAlong = math.dot(start, direction);
             float endAlong = math.dot(end, direction);
             int firstVertex = context.positions.Count;
-            AddWallVertex(context, start, startBottom, wallNormal, startAlong);
-            AddWallVertex(context, end, endBottom, wallNormal, endAlong);
-            AddWallVertex(context, end, endTop, wallNormal, endAlong);
-            AddWallVertex(context, start, startTop, wallNormal, startAlong);
+            float startWallHeight = startTop - startBottom;
+            float endWallHeight = endTop - endBottom;
+            AddWallVertex(context, start, startBottom, wallNormal, startAlong, 0f, startWallHeight);
+            AddWallVertex(context, end, endBottom, wallNormal, endAlong, 0f, endWallHeight);
+            AddWallVertex(context, end, endTop, wallNormal, endAlong, endWallHeight, endWallHeight);
+            AddWallVertex(context, start, startTop, wallNormal, startAlong, startWallHeight, startWallHeight);
+            WallFootSegment footSegment = new WallFootSegment();
+            footSegment.start = start;
+            footSegment.end = end;
+            footSegment.lowerNormal = lowerDirection;
+            footSegment.footHeightMetres = math.max(startBottom, endBottom);
+            context.wallFootSegments.Add(footSegment);
             AddQuadIndices(context.wallIndices, firstVertex, lowerSideIsLeft);
             context.wallQuadCount++;
 
@@ -520,11 +548,77 @@ public static class TerrainSurfaceTileMeshBuilder
         return new Vector3(world.x - context.tileRootWorld.x, heightMetres, world.y - context.tileRootWorld.y);
     }
 
-    private static void AddWallVertex(BuildContext context, float2 world, float heightMetres, Vector3 normal, float alongMetres)
+    private static void AddWallVertex(BuildContext context, float2 world, float heightMetres, Vector3 normal, float alongMetres, float heightAboveFootMetres, float wallHeightMetres)
     {
         context.positions.Add(LocalPosition(context, world, heightMetres));
         context.normals.Add(normal);
-        context.uvs.Add(new Vector2(alongMetres, heightMetres));
+        context.uvs.Add(new Vector2(alongMetres, heightAboveFootMetres));
+        context.uvs1.Add(new Vector2(wallHeightMetres, 0f));
+        context.uvs2.Add(new Vector2(ContactShadowReachMetres, 0f));
+        context.vertexIsWall.Add(true);
+    }
+
+    private static long BucketKey(int cellX, int cellZ)
+    {
+        return ((long)cellX << 32) ^ (uint)cellZ;
+    }
+
+    private static void FillGroundContactShadowDistances(BuildContext context)
+    {
+        if (context.wallFootSegments.Count == 0) return;
+        float cellSize = ContactShadowReachMetres;
+        Dictionary<long, List<int>> segmentBuckets = new Dictionary<long, List<int>>();
+        for (int segmentIndex = 0; segmentIndex < context.wallFootSegments.Count; segmentIndex++)
+        {
+            WallFootSegment segment = context.wallFootSegments[segmentIndex];
+            float2 lowerBound = math.min(segment.start, segment.end);
+            float2 upperBound = math.max(segment.start, segment.end);
+            int minCellX = (int)math.floor(lowerBound.x / cellSize);
+            int maxCellX = (int)math.floor(upperBound.x / cellSize);
+            int minCellZ = (int)math.floor(lowerBound.y / cellSize);
+            int maxCellZ = (int)math.floor(upperBound.y / cellSize);
+            for (int cellZ = minCellZ; cellZ <= maxCellZ; cellZ++)
+            {
+                for (int cellX = minCellX; cellX <= maxCellX; cellX++)
+                {
+                    long key = BucketKey(cellX, cellZ);
+                    if (!segmentBuckets.TryGetValue(key, out List<int> bucketSegments))
+                    {
+                        bucketSegments = new List<int>(4);
+                        segmentBuckets.Add(key, bucketSegments);
+                    }
+                    bucketSegments.Add(segmentIndex);
+                }
+            }
+        }
+
+        for (int vertexIndex = 0; vertexIndex < context.positions.Count; vertexIndex++)
+        {
+            if (context.vertexIsWall[vertexIndex]) continue;
+            Vector3 position = context.positions[vertexIndex];
+            float2 vertexWorld = new float2(position.x + context.tileRootWorld.x, position.z + context.tileRootWorld.y);
+            int vertexCellX = (int)math.floor(vertexWorld.x / cellSize);
+            int vertexCellZ = (int)math.floor(vertexWorld.y / cellSize);
+            float nearestDistance = ContactShadowReachMetres;
+            for (int neighbourZ = vertexCellZ - 1; neighbourZ <= vertexCellZ + 1; neighbourZ++)
+            {
+                for (int neighbourX = vertexCellX - 1; neighbourX <= vertexCellX + 1; neighbourX++)
+                {
+                    if (!segmentBuckets.TryGetValue(BucketKey(neighbourX, neighbourZ), out List<int> nearbySegments)) continue;
+                    for (int nearbyIndex = 0; nearbyIndex < nearbySegments.Count; nearbyIndex++)
+                    {
+                        WallFootSegment segment = context.wallFootSegments[nearbySegments[nearbyIndex]];
+                        if (math.dot(vertexWorld - segment.start, segment.lowerNormal) < -0.01f) continue;
+                        if (position.y > segment.footHeightMetres + ContactShadowHeightToleranceMetres) continue;
+                        float2 segmentDelta = segment.end - segment.start;
+                        float parameter = math.saturate(math.dot(vertexWorld - segment.start, segmentDelta) / math.max(math.lengthsq(segmentDelta), 1e-9f));
+                        float distance = math.length(vertexWorld - (segment.start + segmentDelta * parameter));
+                        if (distance < nearestDistance) nearestDistance = distance;
+                    }
+                }
+            }
+            context.uvs2[vertexIndex] = new Vector2(nearestDistance, 0f);
+        }
     }
 
     // Vertex order is start-bottom, end-bottom, end-top, start-top; (0,1,2) faces the left of start->end.
@@ -558,6 +652,8 @@ public static class TerrainSurfaceTileMeshBuilder
         mesh.SetVertices(context.positions);
         mesh.SetNormals(context.normals);
         mesh.SetUVs(0, context.uvs);
+        mesh.SetUVs(1, context.uvs1);
+        mesh.SetUVs(2, context.uvs2);
         mesh.subMeshCount = 2;
         mesh.SetTriangles(context.groundIndices, 0);
         mesh.SetTriangles(context.wallIndices, 1);

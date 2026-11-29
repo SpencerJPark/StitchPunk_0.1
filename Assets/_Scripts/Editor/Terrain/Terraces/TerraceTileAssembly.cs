@@ -15,12 +15,15 @@ public static class TerraceTileAssembly
     public const string RampMeshNamePrefix = "TerraceRampMesh_";
     public const string MaterialFolder = "Assets/PaintedGround/Materials/Terraces";
 
-    const string CliffShaderName = "Painted/Cliff";
+    const string CliffShaderName = "Painted/CliffFace";
+    const string FallbackCliffShaderName = "Painted/Cliff";
     const string WallTexturePath = "Assets/PaintedGround/Textures/Layers/T_Cliff.png";
+    const string WallsLayerName = "Structures";
+    static bool loggedMissingCliffFaceShader;
 
     public static Material GetOrCreateWallMaterial()
     {
-        return GetOrCreateMaterial("M_TerraceWall.mat", 0, 1, 0, 1, WallTexturePath, 2000, false);
+        return GetOrCreateMaterial("M_CliffFace_Rock.mat", 0, 1, 0, 1, WallTexturePath, 2000, false);
     }
 
     static Material GetOrCreateMaterial(
@@ -35,7 +38,16 @@ public static class TerraceTileAssembly
         Shader shader = Shader.Find(CliffShaderName);
         if (shader == null)
         {
-            Debug.LogError("TerraceTileAssembly: shader '" + CliffShaderName + "' not found; terrace materials were not created.");
+            if (!loggedMissingCliffFaceShader)
+            {
+                loggedMissingCliffFaceShader = true;
+                Debug.LogWarning("TerraceTileAssembly: shader '" + CliffShaderName + "' not found; falling back to '" + FallbackCliffShaderName + "'.");
+            }
+            shader = Shader.Find(FallbackCliffShaderName);
+        }
+        if (shader == null)
+        {
+            Debug.LogError("TerraceTileAssembly: shader '" + FallbackCliffShaderName + "' not found; terrace materials were not created.");
             return null;
         }
 
@@ -92,6 +104,11 @@ public static class TerraceTileAssembly
         MeshRenderer meshRenderer = GetOrAdd<MeshRenderer>(child.gameObject);
         filter.sharedMesh = ResolveMeshForChild(tile, filter.sharedMesh, wallsMesh, WallsMeshName, persist);
         meshRenderer.sharedMaterials = new Material[] { wallMaterial };
+        int structuresLayer = LayerMask.NameToLayer(WallsLayerName);
+        if (structuresLayer < 0)
+            Debug.LogWarning("TerraceTileAssembly: layer '" + WallsLayerName + "' does not exist; cliff walls stay off the outline mask.");
+        else
+            child.gameObject.layer = structuresLayer;
     }
 
     // Compacts submesh 1 of the combined tile mesh into a standalone single-submesh mesh, keeping the float4 uv0.
@@ -107,13 +124,17 @@ public static class TerraceTileAssembly
         Vector3[] tileNormals = tileMesh.normals;
         List<Vector4> tileUvs = new List<Vector4>();
         tileMesh.GetUVs(0, tileUvs);
+        List<Vector4> tileUvs1 = new List<Vector4>();
+        tileMesh.GetUVs(1, tileUvs1);
         bool hasNormals = tileNormals != null && tileNormals.Length == tilePositions.Length;
         bool hasUvs = tileUvs.Count == tilePositions.Length;
+        bool hasUvs1 = tileUvs1.Count == tilePositions.Length;
 
         Dictionary<int, int> tileToWallsVertex = new Dictionary<int, int>();
         List<Vector3> wallsPositions = new List<Vector3>();
         List<Vector3> wallsNormals = new List<Vector3>();
         List<Vector4> wallsUvs = new List<Vector4>();
+        List<Vector4> wallsUvs1 = new List<Vector4>();
         int[] wallsIndices = new int[profileIndices.Length];
         for (int indexPosition = 0; indexPosition < profileIndices.Length; indexPosition++)
         {
@@ -125,6 +146,7 @@ public static class TerraceTileAssembly
                 wallsPositions.Add(tilePositions[tileVertex]);
                 wallsNormals.Add(hasNormals ? tileNormals[tileVertex] : Vector3.up);
                 wallsUvs.Add(hasUvs ? tileUvs[tileVertex] : Vector4.zero);
+                wallsUvs1.Add(hasUvs1 ? tileUvs1[tileVertex] : Vector4.zero);
             }
             wallsIndices[indexPosition] = wallsVertex;
         }
@@ -134,6 +156,7 @@ public static class TerraceTileAssembly
         wallsMesh.SetVertices(wallsPositions);
         wallsMesh.SetNormals(wallsNormals);
         wallsMesh.SetUVs(0, wallsUvs);
+        wallsMesh.SetUVs(1, wallsUvs1);
         wallsMesh.SetTriangles(wallsIndices, 0);
         wallsMesh.RecalculateBounds();
         return wallsMesh;

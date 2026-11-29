@@ -1,0 +1,28 @@
+using UnityEngine;
+
+// Mood grade for a scene: shader globals, sun and URP colour adjustments. Value order rule: lit top > lower ground > face, face luminance 0.35 to 0.6 of its top.
+[CreateAssetMenu(menuName = "Stitch Punk/Terrain/Grade Preset")]
+public class TerrainGradePreset : ScriptableObject
+{
+    public Color ambientTint = Color.white;
+    [Range(0f, 1f)] public float ambientBlend;
+
+    public Color sunColour = Color.white;
+    public float sunIntensity = 1f;
+    public Vector3 sunEulerAngles = new Vector3(50f, -30f, 0f);
+
+    [Range(0f, 1f)] public float cloudStrength;
+    public float cloudScaleMetres = 22f;
+    public float cloudSpeedMetresPerSecond = 1.5f;
+    public Vector2 cloudWind = new Vector2(1f, 0.3f);
+
+    public float postExposure;
+    public float contrast;
+    public Color colourFilter = Color.white;
+    public float saturation;
+    public float hueShift;
+
+    public Color wallFaceColour = new Color(0.17f, 0.19f, 0.27f);
+    public Color wallLipColour = new Color(0.30f, 0.33f, 0.42f);
+    public Color wallFootColour = new Color(0.10f, 0.11f, 0.16f);
+}
