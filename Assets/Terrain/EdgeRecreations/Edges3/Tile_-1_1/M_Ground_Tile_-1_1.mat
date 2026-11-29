@@ -142,7 +142,7 @@ Material:
     - _RimWetDapple: {r: 0, g: 0, b: 0, a: 0}
     - _RimWetMargin: {r: 0, g: 0, b: 0, a: 0}
     - _RimWetMarginColor: {r: 0.62, g: 0.64, b: 0.67, a: 1}
-    - _RockMargin: {r: 1, g: 0.5, b: 0.35, a: 1}
+    - _RockMargin: {r: 1, g: 1, b: 0.35, a: 1}
     - _SplatBounds: {r: -150, g: 50, b: 100, a: 100}
     - _TerraceCornerOrigin: {r: 0, g: 0, b: 2, a: 0}
     - _TileSizes: {r: 12, g: 12, b: 12, a: 12}
