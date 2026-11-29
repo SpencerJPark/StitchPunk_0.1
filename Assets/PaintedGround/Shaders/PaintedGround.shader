@@ -103,6 +103,7 @@ Shader "Painted/Ground"
         _EdgeBandDabCoreRatio ("Edge band top: ground this many times brighter than the band keeps its dabs", Float) = 2.4
         _EdgeBandFootKeepDrift ("Edge band foot: keep foot drift snow dabs 0-1", Float) = 0
         _EdgeBandTopRamp ("Edge band top ramp (x width m, y darken 0-1, z texture pattern strength 0-1, w unused)", Vector) = (0, 0, 1, 0)
+        _RockMargin ("Rock margin on the top surface (x strength 0 = off, y width scale, z lift toward fill 0-1, w fill-wins strength 0-1)", Vector) = (0, 1, 0.35, 1)
         [NoScaleOffset] _WallFieldTex ("Wall field (R foot dist, G rim dist, B foot wall height, A rim wall height)", 2D) = "white" {}
         _WallFieldBounds ("Wall field bounds (minX, minZ, sizeX, sizeZ; z 0 = off)", Vector) = (0, 0, 0, 0)
         _RimColor ("Highlight rim (A = strength)", Color) = (0.95, 0.92, 0.80, 0.55)
@@ -181,6 +182,7 @@ Shader "Painted/Ground"
             float  _EdgeBandDabCoreRatio;
             float  _EdgeBandFootKeepDrift;
             float4 _EdgeBandTopRamp;
+            float4 _RockMargin;
             float4 _WallFieldBounds;
             float  _FringeSize;
             float  _FringeStretch;
@@ -832,7 +834,9 @@ Shader "Painted/Ground"
                 float edgeBandInkStrength = _EdgeBandInk.y;
                 float edgeBandKeepTopDabs = _EdgeBandInk.z;
                 float edgeBandInkBreakFraction = _EdgeBandInk.w;
-                float edgeBandTopStrength = dot(rimDarkenWeights, _EdgeBandTop);
+                // Rock margin mode (round 2B): one wall-field mask with a world-XZ wandering width replaces the band/ramp/ink stack on the top.
+                float rockMarginOn = step(0.0001, _RockMargin.x);
+                float edgeBandTopStrength = max(dot(rimDarkenWeights, _EdgeBandTop), _RockMargin.x);
                 float edgeBandFootStrength = dot(rimDarkenWeights, _EdgeBandFoot);
                 float edgeBandTileInverse = 1.0 / max(_EdgeBandTileMetres, 0.01);
                 float3 edgeBandSlabSample = SAMPLE_TEXTURE2D(_EdgeBandSlabTex, sampler_trilinear_repeat, wxz * edgeBandTileInverse).rgb;
@@ -866,15 +870,25 @@ Shader "Painted/Ground"
                     // Only dab cores survive (snow between dabs is ~2x the band): at 1.35 every snow pixel hid the band (round 12).
                     float topGroundIsBrighter = step(_EdgeBandDabCoreRatio * Luminance(topBandColour), Luminance(col));
                     topMask *= 1.0 - edgeBandKeepTopDabs * topGroundIsBrighter;
+                    // Rock margin: weight 1 at the rim falling to 0 at a width wandering 0.5-3 m on 7-11 m world noise; the fill's own bright
+                    // dabs win over it (soft), so the inner edge is torn by the fill, not by a threshold or a line. Colour: band rock lifted toward the fill.
+                    float rockMarginNoise = 0.65 * PaintedRaggedValueNoise(wxz / 7.0 + 211.3) + 0.35 * PaintedRaggedValueNoise(wxz / 11.0 + 147.1);
+                    float rockMarginWidth = min(lerp(0.5, 3.0, smoothstep(0.25, 0.75, rockMarginNoise)) * _RockMargin.y, 2.85);
+                    float rockMarginWeight = 1.0 - smoothstep(0.0, rockMarginWidth, wallRimDistance);
+                    float rockMarginFillBrightness = Luminance(col) / max(Luminance(topBandColour), 0.02);
+                    float rockMarginFillWins = smoothstep(0.6 * _EdgeBandDabCoreRatio, 1.1 * _EdgeBandDabCoreRatio, rockMarginFillBrightness) * _RockMargin.w;
+                    float rockMarginMask = rockMarginWeight * (1.0 - rockMarginFillWins);
+                    topMask = lerp(topMask, rockMarginMask, rockMarginOn);
+                    topBandColour = lerp(topBandColour, lerp(topBandColour, col, _RockMargin.z), rockMarginOn);
                     // Upper surface darkens toward its band over the ramp width (reference: sand greys over 1-2 m before it tears).
-                    col = lerp(col, lerp(col, topBandColour, 0.5), saturate(edgeTileBandTopRampAmount * _EdgeBandTopRamp.y * edgeBandTopStrength));
+                    col = lerp(col, lerp(col, topBandColour, 0.5), saturate(edgeTileBandTopRampAmount * _EdgeBandTopRamp.y * edgeBandTopStrength * (1.0 - rockMarginOn)));
                     col = lerp(col, topBandColour, saturate(topMask * edgeBandTopStrength));
                     edgeDebugBandMask = max(edgeDebugBandMask, saturate(topMask * edgeBandTopStrength));
                     float topInkMask = (1.0 - smoothstep(0.0, edgeBandInkPixelWidth * edgeBandRimDistanceAA, abs(topCut)))
                         * edgeBandInkStrength * step(edgeBandInkBreakFraction, PaintedRaggedValueNoise(wxz / 1.6 + 71.7));
                     topInkMask = edgeTileBandFromTiles > 0.5 ? edgeTileBandTopInk * edgeBandInkStrength * step(edgeBandInkBreakFraction, PaintedRaggedValueNoise(wxz / 1.6 + 71.7)) : topInkMask;
                     // The scene pen colour is tinted (green on Edges3); a band's ink is its own rock darkened (round 12).
-                    col = lerp(col, topBandColour * 0.25, saturate(topInkMask * edgeBandTopStrength));
+                    col = lerp(col, topBandColour * 0.25, saturate(topInkMask * edgeBandTopStrength * (1.0 - rockMarginOn)));
                 }
 
                 if (edgeBandFootStrength > 0.0001 && (edgeTileBandFromTiles > 0.5 || (wallFootDistance > 0.0001 && wallFootDistance < 2.95)))

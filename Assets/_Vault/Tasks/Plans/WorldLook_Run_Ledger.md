@@ -90,3 +90,33 @@ and 10). The reference wall's pixel height varies because of perspective and une
 **Next (round 2, two leads, files do not overlap):** (A) remove the step plateaus, keep rims, headline metric per D-6.
 (B) rock margin + rim in the ground shader, judged on all three scenes: margin of wandering width with the fill breaking up
 over it, no constant-width stripe, no bright lip band.
+
+## Entry 3 (2026-11-29, Phase 1 round 2: steps removed, rock margin + rim attempt) — FAIL
+
+**Changed:** nested step plateaus removed (D-4), `Edges2OutcropHeightMetres` 3 -> 4 (restored). `PaintedCliffFace.shader`: forced
+"solid snow lip" removed; `RimAndFootDabGrid` forced full coverage within 0.1 x rimDepth of the top removed. `PaintedGround.shader`:
+new `_RockMargin` (x strength, y width scale, z lift toward fill, w fill-wins), default (0,1,0.35,1). Scenes: `RecreationRockMargin`
+(1,1,0.35,1), `Edges3RockMarginWidthScale` 1.2, Edges1 `_EdgeBandTopColour` (0.62,0.65,0.78) -> (0.34,0.37,0.46) (`Edges1TopBandColour`).
+Report: `outline_headline_px` = rim `ref_to_ours`.
+
+**Verdict (one verifier on R1-R3 + director's look, structure only):**
+
+| Scene | R1 | R2 margin | R3 rim | Biggest structural difference |
+|---|---|---|---|---|
+| Edges1 | FAIL (rim 2.6 px, but slot at the tier join x~790-840 and a near-straight left run) | FAIL: 0 px of bare rock on the top; ref 40-80 px patchy | FAIL: regular row of pale dabs 40-70 px thick along the whole rim | No rock margin on the top at all |
+| Edges2 | FAIL (rim 2.3 px, but straight left edge and straight diagonal at bottom right, vertical seams x~1290, 1560) | FAIL: fill runs to a sharp edge | FAIL: pale knife-edge stroke + regular green triangle teeth | No rock margin; toothed lip |
+| Edges3 | PASS (rim 3.4 px) | FAIL: constant ~10 px inner outline, no rock patches | FAIL: pale bevelled lip 12-25 px with outline | Constant-width outline instead of a wandering margin |
+
+**Probe (director, one call):** on Edges1 ground materials `_RockMargin` = (1,1,0.35,1), `_WallFieldTex` bound, `_WallFieldBounds`
+valid, keywords `_CLIFFS,_SECOND_SAMPLE,_SPLAT_WORLDTEXTURE` only. So the margin is switched on but draws nothing. Suspects: (a) the
+code sits behind an edge-band keyword or branch that these materials do not enable; (b) "fill wins where its luminance exceeds the
+margin's" is always true for snow and sand, so the fill erases the whole margin.
+
+**Decision D-7:** the fill-wins test must use the fill's DAB COVERAGE mask (a 0-1 pattern), never a luminance comparison between
+fill and margin colours, because every bright fill beats every rock colour.
+
+**Strike count:** R2 fails round 2 (first round it was attempted) on all scenes: strike 1. R3: strike 1.
+
+**Stray files:** `Assets/Terrain/Strategic/Strategic_*` (8 files) are modified by the recreation rebuilds; not committed, not reverted.
+
+**Next (round 3):** one lead: make the margin actually draw (debug view first), D-7 mask, then the rim dab row / teeth / lip outline.
