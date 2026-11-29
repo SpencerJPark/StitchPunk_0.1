@@ -58,10 +58,9 @@ Shader "Painted/CliffFace"
             float  _ReliefShade;
             float  _LedgeShade;
             float4 _RimTransition;
-            #define RIM_CAP_TINT_STRENGTH 0.55
             #define RIM_CAP_MAX_DEPTH_FRACTION 0.25
-            // Must match the ground's rim-end fill threshold (PaintedGround.shader rockMarginFillThreshold at the rim): 60th percentile of MarginClusterMask.png.
-            #define PAINTED_MARGIN_RIM_FILL_THRESHOLD 0.628
+            // Must match the ground's rim-end fill threshold (PaintedGround.shader rockMarginFillThreshold at the rim): 62nd percentile of MarginClusterMask.png (round 17A).
+            #define PAINTED_MARGIN_RIM_FILL_THRESHOLD 0.635
             float  _BodyTileMetres;
             float  _ShadowStrength;
             float  _NdotLInfluence;
@@ -656,12 +655,21 @@ Shader "Painted/CliffFace"
                 float footContactFalloff = 1.0 - saturate(heightAboveFoot / max(_CliffFootContactShadow.y, 0.01));
                 albedo *= 1.0 - saturate(_CliffFootContactShadow.x) * footContactFalloff * footContactFalloff * footContactFalloff;
 
+                // Round 17A (D-36): at the rim a hanging clump IS the top's fill, not a tinted copy of it. Colour: the cap colour at full strength (the ground's fill
+                // is its layer texture, whose average is that colour); lighting: the ground's own (up normal, no face shade) instead of the wall's face shade,
+                // so the clump has the value of the fill beside it. Both fade toward the face only over the clump's lower third. The strip's first rows can
+                // be a gap (its R is the scalloped LOWER edge), so the top ~0.2 m is solid wherever fill reached the rim: no sliver of face between top fill and clump.
+                float rimClumpWeight = 0.0;
+                float3 rimClumpGroundLighting = float3(1.0, 1.0, 1.0);
                 if (!isPaintedStep && _RimTransition.x > 0.0001)
                 {
-                    float rimTransitionDabMask = smoothstep(0.35, 0.65, rimTransitionStrip.r) * rimFillPresence * _RimTransition.x * rimTransitionLowerHalfFade * rimTransitionClampFade * saturate(_CliffSnowCover.x * 4.0);
-                    // One flat tone, lit afterwards with the face around it: no facet darkening, no brightening.
-                    float3 rimTransitionFillColour = lerp(faceAlbedoUnderRimCaps, _CliffSnowColour.rgb, RIM_CAP_TINT_STRENGTH);
+                    float rimTransitionStripEdge = smoothstep(0.35, 0.65, rimTransitionStrip.r);
+                    float rimTransitionSolidTop = 1.0 - smoothstep(0.5 * rimTransitionDepthSpan * 0.5, max(rimTransitionDepthSpan * 0.5, 0.05), heightBelowTop);
+                    float rimTransitionDabMask = max(rimTransitionStripEdge, rimTransitionSolidTop) * rimFillPresence * _RimTransition.x * rimTransitionLowerHalfFade * rimTransitionClampFade * saturate(_CliffSnowCover.x * 4.0);
+                    float rimClumpLowerThirdFade = 1.0 - smoothstep(0.66, 1.0, rimTransitionDepthFraction);
+                    float3 rimTransitionFillColour = lerp(faceAlbedoUnderRimCaps, _CliffSnowColour.rgb, rimClumpLowerThirdFade);
                     albedo = lerp(albedo, rimTransitionFillColour, saturate(rimTransitionDabMask));
+                    rimClumpWeight = saturate(rimTransitionDabMask) * rimClumpLowerThirdFade;
                 }
 
                 float3 lighting;
@@ -669,6 +677,9 @@ Shader "Painted/CliffFace"
                 float wallFaceShade = _CliffGradeColoursEnabled > 0.5 ? saturate(_CliffFaceShade) : 1.0;
                 PaintedLightingUnshadowedFace_float(IN.positionWS, lightingNormalWS, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
                                                     _NdotLInfluence, _PointLightBoost, wallFaceShade, lighting);
+                PaintedLightingUnshadowedFace_float(IN.positionWS, float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
+                                                    _NdotLInfluence, _PointLightBoost, 1.0, rimClumpGroundLighting);
+                lighting = lerp(lighting, rimClumpGroundLighting, rimClumpWeight);
 
                 float3 col = MixFog(albedo * lighting, IN.fogFactor);
                 return half4((half3)col, 1);

@@ -39,11 +39,15 @@ public static class EdgeRecreationScenes
         new Vector2(0, 262), new Vector2(110, 276), new Vector2(230, 268), new Vector2(360, 284), new Vector2(490, 279), new Vector2(620, 292), new Vector2(755, 293)
     };
 
-    // Round 13B: the return wall lies on the camera ray's ground projection (world dx/dz = -0.163 from the tier corner at 755,293), so it is
-    // seen edge-on; the old near-vertical pixel line drifted off that ray and showed as a dark strip. Corner (745,185) matches the reference.
+    // Round 17B: the tier is L-shaped. From the front corner (755,293) its east edge runs north (thin, near edge-on, reference x 753-762), then the
+    // outline turns west along a soft ledge edge (reference curve (747,173) to (603,133)) and rounds a concave corner at about (600,130) into the
+    // taller block's east side, which runs north off the frame at x 597-630 (the reference's dark 35-47 px wall, visible y 0-130).
+    // The area east of that wall and north of the curve is main top (tree base at 703,157); the ledge south of the curve is tier height.
     static readonly Vector2[] Edges1LeftTierEastSide =
     {
-        new Vector2(743, 196), new Vector2(731, 106), new Vector2(720, 23), new Vector2(711, -54)
+        new Vector2(749, 240), new Vector2(750, 205), new Vector2(740, 180), new Vector2(715, 168), new Vector2(680, 160), new Vector2(645, 150),
+        new Vector2(618, 141), new Vector2(603, 128), new Vector2(597, 100), new Vector2(600, 60), new Vector2(609, 20), new Vector2(621, -30),
+        new Vector2(630, -70)
     };
 
     static readonly Vector2[] Edges1Rim =
@@ -81,8 +85,8 @@ public static class EdgeRecreationScenes
     const float Edges3WaterAboveShelfMetres = 0.25f;
     const float Edges3WaterLevelMetres = Edges3ShelfHeightMetres + Edges3WaterAboveShelfMetres;
     // A 6 cm step over the water reads as a wet edge; 15 cm read as a kerb; 3 cm z-fights with the water surface in blocks (round 7).
-    // World Look round 15B (D-30): the reference sand has a south wall ~2 m tall above the waterline, so the sand stands 2.0 m above the water (1.6 m).
-    const float Edges3SandHeightMetres = 3.6f;
+    // Raised to 3.6 in World Look round 15 on a misreading (the reference's grey band under the sand is the rock MARGIN on the top, not a wall); restored to 1.66 in round 17.
+    const float Edges3SandHeightMetres = 1.66f;
     const float Edges3ShelfHeightMetres = 1.35f;
     // 0.3 m under: faint but visible top-left ledges (0.4 m vanished under the deep colour, round 8).
     // Round 14 (observer): at 0.3 m under it read as a pale slab; the reference shows only a faint dark shape there.
@@ -91,9 +95,6 @@ public static class EdgeRecreationScenes
     // A submerged foot makes the needles wall a ~1 m step (63 degree lean); that slope reaches ~2 m out, so the foot extends 2 m.
     // Round 16 (D-32): back to an absolute 1.0 m; the round 15 relative 2.94 m stood out of the water as a dark block.
     const float Edges3NeedlesFootHeightMetres = 1.0f;
-    // Round 15B: shelf-height ring under the sand's south wall so no deep water shows between the wall foot and the shelf (verifier: 50 px gap in round 14).
-    const float Edges3SandFootRingOutsetMetres = 1.5f;
-    const int Edges3SandSouthFirstPointIndex = 25;
     const float Edges3NeedlesFootOutsetMetres = 2.0f;
 
     // Traced from the owner's yellow geometry lines (sheet_edges3_groundGeometry.png, 2026-11-29); regenerate with
@@ -941,7 +942,6 @@ public static class EdgeRecreationScenes
             // Overlaps resolve to the later plateau in name-sorted path order, so the shelves sort before "Edges3_Sand" and the sand wins where they overlap.
             CreatePlateau("Edges3_AShelf", root, ProjectAll(camera, Edges3ShelfOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, sharedRockStyle);
             CreatePlateau("Edges3_AConnector", root, ProjectAll(camera, Edges3ConnectorOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, sharedRockStyle);
-            CreatePlateau("Edges3_ASandFootRing", root, BuildEdges3SandFootRing(camera), Edges3ShelfHeightMetres, sharedRockStyle);
             CreatePlateau("Edges3_ALeftShelf", root, ProjectAll(camera, Edges3LeftShelfOutline, Edges3LeftShelfHeightMetres), Edges3LeftShelfHeightMetres, sharedRockStyle);
             List<Vector2> needlesPoints = ProjectNeedles(camera);
             // "Edges3_ANeedlesFoot" sorts before AShelf, Needles and Sand, so it loses every overlap to them.
@@ -1321,16 +1321,6 @@ public static class EdgeRecreationScenes
             worldPoints.Add(new Vector2(world.x, world.z));
         }
         return worldPoints;
-    }
-
-    // The sand outline's southern run (index 25 to the end, plus point 0) closed by a chord through the sand, pushed outward under the wall.
-    static List<Vector2> BuildEdges3SandFootRing(Camera camera)
-    {
-        List<Vector2> southPixels = new List<Vector2>();
-        for (int pointIndex = Edges3SandSouthFirstPointIndex; pointIndex < Edges3SandOutline.Length; pointIndex++) southPixels.Add(Edges3SandOutline[pointIndex]);
-        southPixels.Add(Edges3SandOutline[0]);
-        List<Vector2> southWorld = ProjectAll(camera, southPixels.ToArray(), Edges3SandHeightMetres);
-        return OffsetPolygonOutward(southWorld, Edges3SandFootRingOutsetMetres);
     }
 
     static List<Vector2> OffsetPolygonOutward(List<Vector2> polygon, float outsetMetres)

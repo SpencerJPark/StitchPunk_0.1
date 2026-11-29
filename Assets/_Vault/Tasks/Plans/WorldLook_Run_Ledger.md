@@ -676,3 +676,53 @@ final report that stands alone.
   fading with depth.
 - D-37 The tier's return wall runs back ~2.5 m and ends in a rounded corner with the top continuing behind it (the tier is a
   raised block set back from the main rim, not a wall to the frame's top).
+
+## Entry 20 (2026-11-29, round 16 verifiers for Edges2/3 + round 17: margin refit, rim clumps as fill, tier re-laid, Edges3 sand restored)
+
+**Round 16 verifiers (reference regions quoted):** Edges2 1 of 9 (R1 PASS at 11.63 px); Edges3 0 of 9. Rubric position on round 16:
+Edges1 3, Edges2 1, Edges3 0.
+- Edges2: the reference outcrop is a TWO-TIER stepped cliff with a long diagonal wall running down-left to the cave; ours is one
+  front-facing rectangular slab. No fill overhangs the rim (reference: grass hangs over it along most of its length). Straight
+  seams at x~1290, 1560, 1780 still split the face into panels. Foot fringe ~40 % with level bottoms; bank ~5 %. Ground marks tile.
+- Edges3: the reference's sand has NO wall: the pale sand greys through a wet-rock band 60-110 px deep (lighter than the water)
+  to the waterline, where a continuous ANGULAR zigzag foam line 3-4 px thick runs across the whole front. Ours (round 16) had a
+  tall near-black wall 140-175 px.
+
+**DIRECTOR ERRORS (two, both from acting on a verifier's wording without looking at the reference):**
+1. D-30 raised Edges3's sand 2 m because round 13's verifier called that grey band "a south wall ~100 px tall". It is the rock
+   MARGIN on the top, inside the outline; spec section 0 says so in its own table ("sand greys into a dark wet-rock margin, then
+   the edge, then water"). Reverted this round: `Edges3SandHeightMetres` 3.6 -> 1.66, `Edges3_ASandFootRing` removed.
+2. D-33 ruled the foam line "soft and curved". The reference's is an angular zigzag. D-33's placement (at the waterline of what
+   stands out of the water) stands; its shape rule is withdrawn.
+**RULE:** before acting on any verifier's description of a reference, the director opens that region of the reference.
+
+**Round 17 changed.** Ground margin: width `lerp(0.78, 2.65, smoothstep(0.26, 0.78, noise))` (simulated 0.79 / 1.60 / 2.57 m at the
+10th / 50th / 90th percentile; was 0.70 / 1.83 / 3.0); fill threshold stops 0.635 at the rim, 0.627 at 50 %, 0.41 at 75 %, -0.05
+at 100 % (coverage 38.5 / 39.6 / 59.7 / 100 %), so the band stays mostly bare over its outer three quarters. Wall:
+`PAINTED_MARGIN_RIM_FILL_THRESHOLD` 0.628 -> 0.635; rim clumps drawn at full fill colour with GROUND-style lighting (up normal, no
+face shade), fading to the face over the lower third; `RIM_CAP_TINT_STRENGTH` deleted; a solid top 0.2 m where fill reaches the
+rim. Foot: ground drift = max(dab, core, solid fringe ~85 %); contact shadow cubic on both sides; cast `(1-t)^2`; shadow-map mute
+fades from half the cast length. Layout: `Edges1LeftTierEastSide` now 13 points forming an L with a rounded inner corner near
+(603,128). Lead B: the face seam below the tier join is in the BUILDER (`TaperLeanNearUnpartneredWallEnds`,
+`TerrainSurfaceTileMeshBuilder.cs:242/1103`; T-junction ends are not welded, line 1667): two walls of different height each
+taper their lean to zero at their own end. The reference's tier step measures >= 130 px (~2.6 m); ours is 1.5 m.
+
+**Round 17 verdict (director, contact sheet):**
+- Edges1: fill clumps now hang over the rim as part of the snow, and bare rock shows between them; the foot fringe is nearly
+  continuous; the tier reads as a raised block with a ledge. The hanging clumps are BRIGHTER than the snow above them (they take
+  no cloud dapple or shadow, so they glare cream-white): a new mismatch between the two sides of the rim.
+- Edges2: unchanged in structure (single slab).
+- Edges3: sand low again; a pale line now follows its south waterline; the wet-rock band between sand and waterline is thin.
+
+**Decisions:**
+- D-38 `Edges3RockMarginWidthScale` (0.5) is DELETED, not tuned: it was added in round 6 to stop the margin eating the exposed
+  shelf tops, which are now under water, and the margin curve it compensated for has been replaced twice. Edges3 uses the shared
+  width like every scene. (Recorded as a removal of a special case; the oscillation rule's concern, a knob going back and forth,
+  does not arise because the knob no longer exists.)
+- D-39 Rim clumps receive exactly the light the top's fill receives at the rim point: same shadow-map sample and same cloud
+  dapple, evaluated at the rim, so the fill is one surface folding over the edge.
+- D-40 `Edges1LeftTierExtraMetres` 1.5 -> 2.6 (measured from the reference; one constant, one plateau).
+- D-41 Edges2's outcrop is laid out as the reference's two tiers with the diagonal wall (two plateaus = two walls; D-4 allows it).
+
+**Next (round 18, three leads on separate files):** (A) builder: walls of different height agree on lean where they meet (the
+seam). (B) shaders: D-39, D-38's shader/scene side, panel seams in the face ink. (C) layout: D-40, D-41.
