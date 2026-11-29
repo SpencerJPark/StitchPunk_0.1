@@ -120,6 +120,9 @@ One function answers "how high is the ground here". The mesh, the units and the 
   colours, what the shoulder carries (snow, moss, sand), the grade preset. Style assets do not change shape. Round 11
   folded the rest in: lean is `FaceLeanDegreesForWallHeight` (63 degrees at <= 1 m, 8 at >= 2.5 m), every plateau uses
   `TerrainOutlineDetailSettings.Shared` + the crumble pass, and a style carries only `wallSkin` (Rock / EarthBank, texture only).
+- **MC-D15 Plan raggedness is independent of wall height and of tracing density (observer, round 13).** A 0.4 m sand step and
+  a 7 m cliff with the same seed get the same plan outline character (runs, corners, bites, jutting chunks); only the vertical
+  relief profile scales with height. Detail is laid by arc length (`TerrainOutlineDetail.AddArcLengthChunks`), not per control edge.
 
 ### Tools (EditorStyleGuide.md applies; audit R01, R02, R07, R12 at minimum; captures before and after)
 - **MC-D11a The brush stays, and it makes objects (owner, 2026-11-28: "I draw the plateau with the brush but can
@@ -972,6 +975,79 @@ loop). Read that section once. Differences for this spec:
 | A12 | n/a | n/a | MARGINAL (rock band + crisp edge; foam streaks, weak islands) |
 | A13 | n/a | MARGINAL (stone lip band now; bank still a band) | n/a |
 | A14 | PASS | PASS | FAIL (sand bottom and shelf edges long straight) |
+
+- 2026-11-29 **look round 13** (sheets, overlays, crops `Tasks/Captures/MovableCliffs_LookRound13_2026-11-29/`).
+  - **Observer corrections to round 12 (override its table):** (1) Edges3 A14 failed four rounds; suspected cause design, not
+    tuning: outline raggedness must not scale with wall height. (2) The Edges3 rock band read as an even picture frame; width must
+    vary ~0-2.5 m from low-frequency noise with an irregular inner boundary. (3) Edges3 foam streaks along the shelf lip; shelves pale
+    straight slabs. (4) Edges1 shoulder snow a white roll, top band hidden under snow, cliff ~20 % too tall. (5) Edges2 untouched two
+    rounds: beige brick face, thin left end, even bank, top/foot bands not showing.
+  - **Decisions (recorded):** **MC-D15 Plan raggedness is independent of wall height and of tracing density; only the vertical relief
+    profile scales with height** (observer, consistent with MC-D14). **Needles bank = a lower wall, not a skin lean exception:** a
+    submerged foot plateau (`Edges3_ANeedlesFoot`, 1.0 m, outline offset 2 m out) makes the needles wall a ~1 m step that takes the
+    shared 63 degree lean; MC-D14 stays one formation with no shape by skin. **Rim tuck:** a formation wall's top row sits 8 cm inside
+    and 4 cm under the ground edge (replaces the +8 cm overlap curtain on the rim side). Edges3 top band takes a mottled wet-rock fill.
+  - **Found:** (1) The outline generator never read height (`BuildDetailedOutline` takes control points + seed only); the A14 cause
+    was detail rolled PER CONTROL EDGE (runs 2-8 m per edge, coarse crumble only on > 2 m segments), so the densely traced Edges3 sand
+    and shelves (15-16 points over 38 m) got mean deviation 0.10 m vs 0.36 m on a sparse trace. A height fixture can never fail, so it
+    was replaced by a spacing fixture (MC-D15 still recorded). (2) RandomWorld holes had three causes, all CPU-ray-cast verified:
+    a ground corner's side picked by a 1 mm nudge toward the triangle centroid lands on the wrong side for sliver triangles and at
+    concave piece corners on an outline vertex sitting on a grid corner (a 0.196 m2 top-ground triangle with one corner 6 m down);
+    the round 12 shoulder rolled outward right under the top row, leaving a slit between the ground edge (g) and the top row (g+0.08)
+    that grazing rays from the plateau side slipped through into the hollow rock; and a mid-round regression (piece-offset fallback)
+    cracked ramp ground 27 cm. (3) A ray-cast fixture must take the NEAREST hit and require it front-facing: rays that slip into the
+    hollow later hit the far side's lower ground and read as hits. A ray exactly on a shared edge can miss both triangles by a
+    rounding hair (1e-5 barycentric tolerance). (4) Final recreation captures after `OpenRecreation` render flat blue or terrain-less
+    until a `TerrainTileBuilder.Rebuild` live-bakes AND some editor time passes; new wall shader variants render cyan unless
+    `ShaderUtil.allowAsyncCompilation = false`.
+  - **Built:** (a) `TerrainOutlineDetail.AddArcLengthChunks`: bites (65 %) and juts laid by arc length (gap 1.5-5 m, width 0.7-2.6 m,
+    depth 0.3-1.0 m capped 0.6 x width), slanted sides 0.5-1.4 x depth, a bent two-segment floor, 70 % of gaps straightened into one
+    run when within 0.35 m; whole pipeline runs relative to control[0] (F2). (b) Mesher: per-corner side from the centroid of the
+    corner's largest incident triangle (`OffsetOnPieceSide`: exact where continuous, else nudge/side probe); rim tuck
+    (`RimTuckInwardMetres` 0.08, `RimTuckDropMetres` 0.04, tapered at T-junctions). (c) `PaintedGround` `_EdgeBandWidthShape`
+    (wavelength, min/max fraction, inner raggedness) + `_EdgeBandDabCoreRatio`. (d) `PaintedCliffFace`: solid rim snow band removed,
+    shoulder snow 0.45 -> 0.15, rim spill broken into clumps. (e) `cliff_face_atlas.py --style Plateau` = `build_plateau_stacked`
+    (stacked rounded masses, mean 0.425, ink 1.4 %); old blocks kept as `PlateauBlocks`. (f) `edge_band_fills.py` writes
+    `EdgeBand_Mottle.png` (Edges3 top band). (g) Layout: Edges1 5.8 m; Edges3 needles foot plateau. (h) Values: Edges3 foam line 4.5 cm,
+    breakup .35, offset 1.2, max depth .3, shallow alpha .62, depth soften 2.0, band (0.50,0.52,0.54) x 0.5/m, shape (11,0,2.6,.35);
+    Edges1 snow cover (.4,1.1,.45,1.6), band shape (9,.15,1.3,.35) ratio 3.4; Edges2 face (0.97,0.92,1.08), band shape (8,.1,1.5,.3).
+    Fixtures, each seen failing with its fix reverted: `NoGroundTriangleSpansAWallWhereTheOutlineCrossesAGridCorner` (HEAD 6 m),
+    `NoRayFallsThroughTheRimFromThePlateauSide` (HEAD 134/135 rays into the hollow), `SharedGroundVerticesAgreeWhereTheSurfaceIsContinuous`
+    (side probe forced: 0.19 m), `OutlineRaggednessDoesNotDependOnControlPointSpacing` (pre-pass dense 0.10 m in scene; first run with
+    a weak pass 0.290 < 0.296). `ShoulderRollsTheRimAndKeepsTheTopEdge` renamed `...AndTucksTheTopRowUnderTheGround`.
+  - **Holes:** RandomWorld `Tile_1_-1` magenta 56 px -> 2 px (two single-pixel pinholes on wall faces at vertical corner creases,
+    view yaw 0); tile reverted with git.
+  - **G2 (FAIL):** recreation tiles rebuild in 0.56-0.73 s, but a wall-heavy tile takes 2.06 s (mesh build 847 ms, 104k vertices) vs
+    B0 0.27-1.2 s (mesh 22-74 ms). The relief grid (22 rows, a column every 0.1-0.35 m) is the cost.
+  - Measured (capture / reference): Edges1 top .651/.674, top-left .470/.452, face .148/.167 (spread .112/.061), lower .388/.318.
+    Edges2 ground .169/.185, ground_left .146/.148, face(wall) .311/.311 rgb (88,77,66)/(89,77,67), outcrop top .150/.156.
+    Edges3 sand .533/.573, wet .313/.337, shelf .331/.322, water .145/.170.
+  - Verdict (harsh, edges first). **A0: Edges1 MARGINAL, Edges2 MARGINAL, Edges3 MARGINAL.** Edges1: right height, one dark
+    columnar mass, rim snow in clumps (no roll); fails on the right rim reading as saw teeth, the top rock band still invisible under
+    snow, lower ground too bright (.388). Edges2: face value matched and soft masses instead of brick, bank has bites and width change;
+    fails on a smooth pale upper face (no stacked lumps visible at the gameplay camera), a thin chipped lip with no moss droop, the bank
+    body still an even dark slope band, west end unchanged. Edges3: first round with ragged sand and shelf outlines (runs, corners,
+    bites, chunks), one thin foam line, mottled band of varying width, shelves at the right value; fails on the sand reading smaller
+    than the reference (band eats it), the left shelf's leaned walls showing through the water as pale debris bars, the sand fill's
+    camouflage blotches, and weak islands.
+
+| A | Edges1 | Edges2 | Edges3 |
+|---|---|---|---|
+| A0 | MARGINAL | MARGINAL | MARGINAL |
+| A1 | PASS | PASS | n/a |
+| A2 | PASS | PASS | PASS (runs, corners, bites) |
+| A3 | PASS | MARGINAL (smooth pale upper face) | PASS |
+| A4 | MARGINAL (top band hidden) | MARGINAL (bank body even) | PASS (band 0-2.2 m) |
+| A5 | PASS | MARGINAL (moss thin) | n/a |
+| A6 | PASS (.148 vs .167) | PASS (.311 vs .311) | PASS |
+| A7 | PASS | PASS | PASS |
+| A8 | PASS | PASS | PASS |
+| A9 | PASS | PASS | PASS |
+| A10 | n/a | n/a | n/a |
+| A11 | n/a | n/a | n/a |
+| A12 | n/a | n/a | MARGINAL (one thin foam line, crisp band; islands weak, left-shelf debris) |
+| A13 | n/a | MARGINAL (bites + width change; lip thin, no droop) | n/a |
+| A14 | MARGINAL (right rim saw teeth) | PASS | PASS (first time) |
 
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff

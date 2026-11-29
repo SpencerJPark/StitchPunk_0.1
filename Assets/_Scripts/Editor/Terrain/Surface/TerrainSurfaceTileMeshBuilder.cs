@@ -89,6 +89,10 @@ public static class TerrainSurfaceTileMeshBuilder
     public const float MaximumColumnSpacingMetres = 0.35f;
     public const float ColumnSpacingFractionOfColumnWidth = 0.3f;
 
+    // The top wall row is tucked under the ground edge so the up-facing shoulder emerges from beneath it; otherwise grazing rays slip between ground edge and top row.
+    public const float RimTuckInwardMetres = 0.08f;
+    public const float RimTuckDropMetres = 0.04f;
+
     // Tests flip this to build a flat reference; the grid is still emitted so vertices pair up by index.
     public static bool SharedRockFormationEnabled = true;
 
@@ -287,6 +291,19 @@ public static class TerrainSurfaceTileMeshBuilder
         return math.abs(nudgedOffset - exactOffset) < TerrainSurfaceField.WallThresholdMetres ? exactOffset : nudgedOffset;
     }
 
+    // cornerInteriorPoint lies inside a triangle of the piece, so a probe toward it is provably on the piece's side of any outline.
+    private static float OffsetOnPieceSide(TerrainSurfaceField field, float2 corner, float2 cornerInteriorPoint)
+    {
+        float2 sideProbe = corner + (cornerInteriorPoint - corner) * 0.25f;
+        float sideOffset = field.OffsetAt(sideProbe);
+        float exactOffset = field.OffsetAt(corner);
+        // Continuous ground (a ramp) must match the unsplit neighbour's exact value, or rays fall through the crack.
+        if (math.abs(exactOffset - sideOffset) < TerrainSurfaceField.WallThresholdMetres) return exactOffset;
+
+        float nearOffset = field.OffsetAt(NudgeToward(corner, cornerInteriorPoint));
+        return math.abs(nearOffset - sideOffset) < TerrainSurfaceField.WallThresholdMetres ? nearOffset : sideOffset;
+    }
+
     private static int AddVertex(BuildContext context, float2 world, float heightMetres, Vector3 normal)
     {
         int vertexIndex = context.positions.Count;
@@ -374,9 +391,32 @@ public static class TerrainSurfaceTileMeshBuilder
     private static void EmitPolygon(BuildContext context, List<float2> piece)
     {
         List<int> triangleCorners = TerrainCellArrangement.TriangulateSimplePolygon(piece);
+        // Per polygon corner: centroid of its largest incident triangle, a point guaranteed inside the piece.
+        float2[] cornerInteriorPoints = new float2[piece.Count];
+        float[] cornerLargestAreas = new float[piece.Count];
+        for (int cornerIndex = 0; cornerIndex < piece.Count; cornerIndex++) cornerLargestAreas[cornerIndex] = -1f;
         for (int cornerIndex = 0; cornerIndex + 2 < triangleCorners.Count; cornerIndex += 3)
         {
-            AddGroundTriangle(context, piece[triangleCorners[cornerIndex]], piece[triangleCorners[cornerIndex + 1]], piece[triangleCorners[cornerIndex + 2]]);
+            float2 first = piece[triangleCorners[cornerIndex]];
+            float2 second = piece[triangleCorners[cornerIndex + 1]];
+            float2 third = piece[triangleCorners[cornerIndex + 2]];
+            float absoluteArea = math.abs((second.x - first.x) * (third.y - first.y) - (second.y - first.y) * (third.x - first.x));
+            float2 triangleCentroid = (first + second + third) / 3f;
+            for (int slot = 0; slot < 3; slot++)
+            {
+                int polygonIndex = triangleCorners[cornerIndex + slot];
+                if (absoluteArea <= cornerLargestAreas[polygonIndex]) continue;
+                cornerLargestAreas[polygonIndex] = absoluteArea;
+                cornerInteriorPoints[polygonIndex] = triangleCentroid;
+            }
+        }
+        for (int cornerIndex = 0; cornerIndex + 2 < triangleCorners.Count; cornerIndex += 3)
+        {
+            int firstIndex = triangleCorners[cornerIndex];
+            int secondIndex = triangleCorners[cornerIndex + 1];
+            int thirdIndex = triangleCorners[cornerIndex + 2];
+            AddGroundTriangle(context, piece[firstIndex], piece[secondIndex], piece[thirdIndex],
+                cornerInteriorPoints[firstIndex], cornerInteriorPoints[secondIndex], cornerInteriorPoints[thirdIndex]);
         }
     }
 
@@ -460,7 +500,7 @@ public static class TerrainSurfaceTileMeshBuilder
         }
     }
 
-    private static void AddGroundTriangle(BuildContext context, float2 first, float2 second, float2 third)
+    private static void AddGroundTriangle(BuildContext context, float2 first, float2 second, float2 third, float2 firstInteriorPoint, float2 secondInteriorPoint, float2 thirdInteriorPoint)
     {
         // Same winding as TerrainMeshBuilder: (x,z) -> (x,z+1) -> (x+1,z) faces up.
         float windingCross = (second.y - first.y) * (third.x - first.x) - (second.x - first.x) * (third.y - first.y);
@@ -470,16 +510,19 @@ public static class TerrainSurfaceTileMeshBuilder
             float2 swap = second;
             second = third;
             third = swap;
+            float2 swapInterior = secondInteriorPoint;
+            secondInteriorPoint = thirdInteriorPoint;
+            thirdInteriorPoint = swapInterior;
         }
 
         float2 centroid = (first + second + third) / 3f;
         bool onRamp = context.field.Sample(centroid).onRamp;
         float2[] corners = { first, second, third };
+        float2[] interiorPoints = { firstInteriorPoint, secondInteriorPoint, thirdInteriorPoint };
         float[] heights = new float[3];
         for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
         {
-            float2 probe = NudgeToward(corners[cornerIndex], centroid);
-            float cornerOffset = OffsetOnSide(context.field, corners[cornerIndex], probe);
+            float cornerOffset = OffsetOnPieceSide(context.field, corners[cornerIndex], interiorPoints[cornerIndex]);
             context.lowestOffsetInCellMetres = math.min(context.lowestOffsetInCellMetres, cornerOffset);
             heights[cornerIndex] = context.data.SampleBilinear(corners[cornerIndex].x, corners[cornerIndex].y)
                 + context.verticalOffsetMetres + cornerOffset;
@@ -1035,7 +1078,14 @@ public static class TerrainSurfaceTileMeshBuilder
                     magnitude = 0f;
                     reliefOutward = 0f;
                 }
-                displaced[offset] = new Vector3(position.x + outward.x * magnitude, position.y, position.z + outward.y * magnitude);
+                float tuckInward = 0f;
+                float tuckDrop = 0f;
+                if (SharedRockFormationEnabled && heightBelowTop < 1e-3f)
+                {
+                    tuckInward = RimTuckInwardMetres * tJunctionTaper;
+                    tuckDrop = (WallOverlapMetres + RimTuckDropMetres) * tJunctionTaper;
+                }
+                displaced[offset] = new Vector3(position.x + outward.x * (magnitude - tuckInward), position.y - tuckDrop, position.z + outward.y * (magnitude - tuckInward));
                 uvs1[wallVertexIndices[listIndex]] = new Vector2(uvs1[wallVertexIndices[listIndex]].x, 1f + math.saturate(reliefOutward / math.max(formation.reliefMetres, 1e-4f) + reliefFootRimCentring));
             }
 

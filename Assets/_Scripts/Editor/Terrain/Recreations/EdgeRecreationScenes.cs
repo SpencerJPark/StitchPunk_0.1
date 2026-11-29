@@ -21,7 +21,8 @@ public static class EdgeRecreationScenes
 
     // Look round 4 retrace: a taller back-left tier (its east face shows at x 700-760) and a lower front block whose rim
     // runs diagonally from the jut corner at x 775 and then flattens to the right edge.
-    const float Edges1MainHeightMetres = 7f;
+    // 7 m drew ~520 px rim-to-foot against the reference's ~430 px, so the cliff was ~20 % too tall.
+    const float Edges1MainHeightMetres = 5.8f;
     const float Edges1LeftTierExtraMetres = 1f;
     // 4 m spans about 200 px at this camera, the reference wall height; 8.5 m spanned 460 px (measured round 5).
     const float Edges2OutcropHeightMetres = 4f;
@@ -76,6 +77,9 @@ public static class EdgeRecreationScenes
     // 0.3 m under: faint but visible top-left ledges (0.4 m vanished under the deep colour, round 8).
     const float Edges3LeftShelfHeightMetres = 1.3f;
     const float Edges3NeedlesHeightMetres = Edges3SandHeightMetres + 0.35f;
+    // A submerged foot makes the needles wall a ~1 m step (63 degree lean); that slope reaches ~2 m out, so the foot extends 2 m.
+    const float Edges3NeedlesFootHeightMetres = 1.0f;
+    const float Edges3NeedlesFootOutsetMetres = 2.0f;
 
     static readonly Vector2[] Edges3SandOutline =
     {
@@ -109,7 +113,8 @@ public static class EdgeRecreationScenes
     // x, y = trunk base pixel in the 2000 x 1125 reference; z = height of the plane the tree stands on.
     static readonly Vector3[] Edges1TreeBases =
     {
-        new Vector3(700, 145, 8f), new Vector3(815, 50, 7f), new Vector3(945, 140, 7f), new Vector3(1175, 55, 7f), new Vector3(1295, 200, 7f)
+        new Vector3(700, 145, Edges1MainHeightMetres + Edges1LeftTierExtraMetres), new Vector3(815, 50, Edges1MainHeightMetres),
+        new Vector3(945, 140, Edges1MainHeightMetres), new Vector3(1175, 55, Edges1MainHeightMetres), new Vector3(1295, 200, Edges1MainHeightMetres)
     };
 
     static readonly Vector3[] Edges2TreeBases =
@@ -250,12 +255,14 @@ public static class EdgeRecreationScenes
         ("_WetBandColor", new Vector4(0.55f, 0.57f, 0.57f, 1f)),
         // Round 11: the reference foam is a soft pale wavy line, not froth with ink specks.
         // Round 12: one thin defined foam line (alpha 0.85).
-        ("_FoamLineColor", new Vector4(0.80f, 0.85f, 0.86f, 0.85f)),
+        // Round 13: foam line alpha 0.75, softer against the shelf.
+        ("_FoamLineColor", new Vector4(0.80f, 0.85f, 0.86f, 0.75f)),
         ("_FoamLineInkColor", new Vector4(0.10f, 0.17f, 0.20f, 0f)),
         ("_RippleDabColor", new Vector4(0.82f, 0.90f, 0.92f, 0.3f)),
         // Round 11: shallow water is translucent and lighter toward the shore (the sea floor shows through).
         // Round 12: shelves read as pale concrete (.393 vs .322); more water over them.
-        ("_ShallowColor", new Vector4(0.30f, 0.35f, 0.38f, 0.58f)),
+        // Round 13: shallow alpha 0.62 with depth soften 2.0 m: shelf .331 vs .322 (0.72 overshot to .235).
+        ("_ShallowColor", new Vector4(0.30f, 0.35f, 0.38f, 0.62f)),
         ("_DeepColor", new Vector4(0.26f, 0.37f, 0.44f, 1.0f)),
         ("_IslandColor", new Vector4(0.72f, 0.71f, 0.66f, 1f)),
         // One 3 m kelp blotch at alpha .5 read as a black hole in the left water (round 6).
@@ -265,10 +272,11 @@ public static class EdgeRecreationScenes
     static readonly (string propertyName, float value)[] Edges3WaterFloats =
     {
         // Round 12: a narrow, cleanly bounded wet band, not a noisy gradient.
-        ("_WetBandWidthMetres", 0.5f), ("_WetBandWidthVariation", 0.3f), ("_FoamLineOffset", 1.0f), ("_FoamLineWidth", 0.09f),
-        ("_FoamLineBreakup", 0.15f), ("_FoamLineWobbleMetres", 0.3f), ("_FoamLineWaveMetres", 0.8f), ("_FoamLineWaveScaleMetres", 6f),
+        // Round 13: one thin broken foam line (offset 1.2, width 0.045, breakup 0.35, soften 2.4, max depth 0.3), not streaks along the shelf lip.
+        ("_WetBandWidthMetres", 0.5f), ("_WetBandWidthVariation", 0.3f), ("_FoamLineOffset", 1.2f), ("_FoamLineWidth", 0.045f),
+        ("_FoamLineBreakup", 0.35f), ("_FoamLineWobbleMetres", 0.3f), ("_FoamLineWaveMetres", 0.8f), ("_FoamLineWaveScaleMetres", 6f),
         ("_FoamLineGapScaleMetres", 3f), ("_RippleDabFlow", 1f), ("_RippleDabFlowAngle", 15f), ("_RippleDabSizeMetres", 1.1f),
-        ("_RippleDabDensity", 0.25f), ("_DepthRamp", 0.9f), ("_DepthSoftenMetres", 1.6f), ("_FoamLineMaxDepthMetres", 0.32f),
+        ("_RippleDabDensity", 0.25f), ("_DepthRamp", 0.9f), ("_DepthSoftenMetres", 2.0f), ("_FoamLineMaxDepthMetres", 0.3f),
         ("_KelpScaleMetres", 1.2f), ("_IslandScaleMetres", 0.18f), ("_IslandReachMetres", 0.9f),
         // Round 12 (owner): the ragged shore foam band was the white froth; only the thin foam line stays. Islands were flat pale blobs.
         ("_FoamWidth", 0f)
@@ -286,7 +294,8 @@ public static class EdgeRecreationScenes
     // Round 11: x1.16 toward the reference wall-only face (rgb (76,67,57) vs (89,77,67)).
     // Round 12: main capture medians (100,89,77)/(105,93,81) vs reference (103,86,73)/(77,73,69), upper quartile ~15 % too light; x0.82.
     // Round 12 recheck: x0.82 overshot (medians (69-80,62-70,52-62), face .249 vs .311), so x0.9 of the round 11 value.
-    static readonly Color Edges2WallFaceColour = new Color(0.84f, 0.80f, 0.94f);
+    // Round 13: stacked-rock atlas (mean 0.425) measured face .265 vs reference .311.
+    static readonly Color Edges2WallFaceColour = new Color(0.97f, 0.92f, 1.08f);
     // The lip is the face's own stone (observer, round 11: the paler lip read as a cream parapet).
     static readonly Color Edges2WallLipColour = Edges2WallFaceColour;
     static readonly Color Edges2WallFootColour = new Color(0.51f, 0.51f, 0.61f);
@@ -317,7 +326,8 @@ public static class EdgeRecreationScenes
             // Soft dabs (round 8) need a deeper spill: the reference scatters them over the upper ~40 % of the 7 m face.
             // Round 9: deeper spill and more specks so sparse dabs reach the lower two thirds.
             // Round 10 (observer): the dabs covered most of the top third; fewer, smaller, sparse below the lip.
-            nightBlue.wallSnowCover = new Vector4(0.75f, 1.6f, 0.45f, 1.6f);
+            // Round 13: no white roll on the tucked shoulder.
+            nightBlue.wallSnowCover = new Vector4(0.4f, 1.1f, 0.45f, 1.6f);
             nightBlue.wallSnowDabSizeScale = 0.6f;
             // Dapple placement is world-noise luck: picked by a 68-capture sweep scored on region luminance plus pattern correlation (round 7).
             nightBlue.cloudScaleMetres = 30f;
@@ -384,6 +394,8 @@ public static class EdgeRecreationScenes
         Color topColour;
         Color footColour;
         Vector4 ink;
+        Vector4 widthShape;
+        float dabCoreRatio;
         if (referenceNumber == 1)
         {
             bandFootLayers = new Vector4(1f, 1f, 1f, 0f);
@@ -392,6 +404,8 @@ public static class EdgeRecreationScenes
             topColour = new Color(0.36f, 0.40f, 0.52f);
             footColour = new Color(0.62f, 0.66f, 0.76f);
             ink = new Vector4(1.5f, 0.55f, 0.8f, 0.35f);
+            widthShape = new Vector4(9f, 0.15f, 1.3f, 0.35f);
+            dabCoreRatio = 3.4f;
         }
         else if (referenceNumber == 2)
         {
@@ -401,16 +415,21 @@ public static class EdgeRecreationScenes
             topColour = new Color(0.44f, 0.42f, 0.38f);
             footColour = new Color(0.34f, 0.30f, 0.25f);
             ink = new Vector4(1.5f, 0.8f, 0f, 0.3f);
+            widthShape = new Vector4(8f, 0.1f, 1.5f, 0.3f);
+            dabCoreRatio = 2.4f;
         }
         else
         {
+            // Round 13: mottled wet rock (the dark cobble band swallowed the sand), long thin and long wide stretches, ~0-2.2 m.
             // The sand step is only ~1.7 m tall and the reference rock band is ~1-2 m, hence the wider top band.
             bandFootLayers = new Vector4(1f, 1f, 0f, 0f);
-            widthPerWallMetre = new Vector4(0.6f, 0.25f, 0f, 0f);
-            widthClamp = new Vector4(0.35f, 2.2f, 0f, 0f);
-            topColour = new Color(0.40f, 0.42f, 0.44f);
+            widthPerWallMetre = new Vector4(0.5f, 0.25f, 0f, 0f);
+            widthClamp = new Vector4(0.35f, 2.5f, 0f, 0f);
+            topColour = new Color(0.50f, 0.52f, 0.54f);
             footColour = new Color(0.45f, 0.47f, 0.48f);
             ink = new Vector4(1.5f, 0.8f, 0f, 0.25f);
+            widthShape = new Vector4(11f, 0f, 2.6f, 0.35f);
+            dabCoreRatio = 2.4f;
         }
         if (groundMaterial.HasProperty("_EdgeBandSlabTex")) groundMaterial.SetTexture("_EdgeBandSlabTex", slabTexture);
         if (groundMaterial.HasProperty("_EdgeBandTalusTex")) groundMaterial.SetTexture("_EdgeBandTalusTex", talusTexture);
@@ -422,6 +441,8 @@ public static class EdgeRecreationScenes
         if (groundMaterial.HasProperty("_EdgeBandTopColour")) groundMaterial.SetColor("_EdgeBandTopColour", topColour);
         if (groundMaterial.HasProperty("_EdgeBandFootColour")) groundMaterial.SetColor("_EdgeBandFootColour", footColour);
         if (groundMaterial.HasProperty("_EdgeBandInk")) groundMaterial.SetVector("_EdgeBandInk", ink);
+        if (groundMaterial.HasProperty("_EdgeBandWidthShape")) groundMaterial.SetVector("_EdgeBandWidthShape", widthShape);
+        if (groundMaterial.HasProperty("_EdgeBandDabCoreRatio")) groundMaterial.SetFloat("_EdgeBandDabCoreRatio", dabCoreRatio);
     }
 
     static void ApplyRecreationMaterialValues(int referenceNumber)
@@ -441,6 +462,12 @@ public static class EdgeRecreationScenes
 
         Texture2D slabTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_Slab.png");
         Texture2D talusTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_Talus.png");
+        // Edges3's wet rock band is mottled, not paved; falls back to the slab until the PNG is imported.
+        if (referenceNumber == 3)
+        {
+            Texture2D mottleTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_Mottle.png");
+            if (mottleTexture != null) slabTexture = mottleTexture;
+        }
         foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
         {
             MeshRenderer tileRenderer = tile.GetComponent<MeshRenderer>();
@@ -681,7 +708,10 @@ public static class EdgeRecreationScenes
             // Overlaps resolve to the later plateau in name-sorted path order, so the shelves sort before "Edges3_Sand" and the sand wins where they overlap.
             CreatePlateau("Edges3_AShelf", root, ProjectAll(camera, Edges3ShelfOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, sharedRockStyle);
             CreatePlateau("Edges3_ALeftShelf", root, ProjectAll(camera, Edges3LeftShelfOutline, Edges3LeftShelfHeightMetres), Edges3LeftShelfHeightMetres, sharedRockStyle);
-            CreatePlateau("Edges3_Needles", root, ProjectNeedles(camera), Edges3NeedlesHeightMetres, dirtBankStyle);
+            List<Vector2> needlesPoints = ProjectNeedles(camera);
+            // "Edges3_ANeedlesFoot" sorts before AShelf, Needles and Sand, so it loses every overlap to them.
+            CreatePlateau("Edges3_ANeedlesFoot", root, OffsetPolygonOutward(needlesPoints, Edges3NeedlesFootOutsetMetres), Edges3NeedlesFootHeightMetres, dirtBankStyle);
+            CreatePlateau("Edges3_Needles", root, needlesPoints, Edges3NeedlesHeightMetres, dirtBankStyle);
             CreateWaterBody(root);
         }
         return root.childCount;
@@ -1056,6 +1086,42 @@ public static class EdgeRecreationScenes
             worldPoints.Add(new Vector2(world.x, world.z));
         }
         return worldPoints;
+    }
+
+    static List<Vector2> OffsetPolygonOutward(List<Vector2> polygon, float outsetMetres)
+    {
+        int count = polygon.Count;
+        float signedArea = 0f;
+        for (int index = 0; index < count; index++)
+        {
+            Vector2 current = polygon[index];
+            Vector2 next = polygon[(index + 1) % count];
+            signedArea += current.x * next.y - next.x * current.y;
+        }
+        // Counter-clockwise (positive area) has outward on the right of each edge direction.
+        float windingSign = signedArea >= 0f ? 1f : -1f;
+        List<Vector2> offset = new List<Vector2>(count);
+        for (int index = 0; index < count; index++)
+        {
+            Vector2 previous = polygon[(index + count - 1) % count];
+            Vector2 current = polygon[index];
+            Vector2 next = polygon[(index + 1) % count];
+            Vector2 incomingDirection = (current - previous).normalized;
+            Vector2 outgoingDirection = (next - current).normalized;
+            Vector2 incomingNormal = new Vector2(incomingDirection.y, -incomingDirection.x) * windingSign;
+            Vector2 outgoingNormal = new Vector2(outgoingDirection.y, -outgoingDirection.x) * windingSign;
+            Vector2 bisector = incomingNormal + outgoingNormal;
+            if (bisector.sqrMagnitude < 0.0001f)
+            {
+                offset.Add(current + incomingNormal * outsetMetres);
+                continue;
+            }
+            bisector.Normalize();
+            float cosineHalfAngle = Mathf.Max(Vector2.Dot(bisector, incomingNormal), 0.0001f);
+            float miterLength = Mathf.Min(outsetMetres / cosineHalfAngle, outsetMetres * 2.5f);
+            offset.Add(current + bisector * miterLength);
+        }
+        return offset;
     }
 
     // Points on the frame's right or top edge are pushed 30 m past it so the needles bank has no visible end.

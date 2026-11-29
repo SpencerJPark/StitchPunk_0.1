@@ -91,6 +91,44 @@ def build_talus(rng: numpy.random.Generator) -> numpy.ndarray:
     return normalise_mean(image)
 
 
+def build_mottle(rng: numpy.random.Generator) -> numpy.ndarray:
+    """Wet mottled rock: soft blotches, lighter pebble dabs with a darker rim, a few short thin cracks. No cell outlines."""
+    field = tileable_noise(5, rng) * 0.5 + tileable_noise(14, rng) * 0.3 + tileable_noise(36, rng) * 0.2
+    field = (field - field.mean()) / field.std()
+    image = 0.5 + numpy.tanh(field * 1.1) * 0.11
+    # Fine grain keeps the wet rock from looking airbrushed.
+    image += (tileable_noise(256, rng) - 0.5) * 0.03
+    offsets = numpy.arange(-26, 27)
+    patch_y, patch_x = numpy.meshgrid(offsets, offsets, indexing="ij")
+    patch_distance = numpy.sqrt(patch_x * patch_x + patch_y * patch_y)
+    for dab_index in range(250):
+        centre_x = int(rng.integers(0, TEXTURE_SIZE))
+        centre_y = int(rng.integers(0, TEXTURE_SIZE))
+        radius = rng.uniform(5.0, 15.0)
+        lift = rng.uniform(0.04, 0.09)
+        rows = (centre_y + offsets) % TEXTURE_SIZE
+        columns = (centre_x + offsets) % TEXTURE_SIZE
+        inside = numpy.clip(1.0 - (patch_distance / radius) ** 2, 0.0, 1.0)
+        rim = numpy.exp(-((patch_distance - radius) / 1.6) ** 2)
+        patch = image[numpy.ix_(rows, columns)]
+        patch = patch + inside * lift - rim * 0.05
+        image[numpy.ix_(rows, columns)] = patch
+    for crack_index in range(int(rng.integers(8, 13))):
+        position = rng.uniform(0, TEXTURE_SIZE, size=2)
+        heading = rng.uniform(0, 2 * numpy.pi)
+        length = int(rng.integers(10, 41))
+        for step in range(length):
+            heading += rng.normal(0, 0.25)
+            position = position + numpy.array([numpy.cos(heading), numpy.sin(heading)])
+            pixel_x = int(position[0]) % TEXTURE_SIZE
+            pixel_y = int(position[1]) % TEXTURE_SIZE
+            image[pixel_y, pixel_x] -= 0.16
+    image = normalise_mean(image)
+    low, high = numpy.percentile(image, [10, 90])
+    print("EdgeBand_Mottle p90-p10 spread", round(float(high - low), 4))
+    return image
+
+
 def save_greyscale(image: numpy.ndarray, path: str) -> None:
     byte_image = (numpy.clip(image, 0, 1) * 255.0 + 0.5).astype(numpy.uint8)
     Image.fromarray(numpy.stack([byte_image] * 3, axis=-1), "RGB").save(path)
@@ -102,8 +140,10 @@ def main() -> None:
     arguments = parser.parse_args()
     os.makedirs(arguments.out_folder, exist_ok=True)
     rng = numpy.random.default_rng(RANDOM_SEED)
-    for file_name, builder in (("EdgeBand_Slab.png", build_slab), ("EdgeBand_Talus.png", build_talus)):
-        image = builder(rng)
+    mottle_rng = numpy.random.default_rng(RANDOM_SEED + 1)
+    for file_name, builder, builder_rng in (("EdgeBand_Slab.png", build_slab, rng), ("EdgeBand_Talus.png", build_talus, rng),
+                                            ("EdgeBand_Mottle.png", build_mottle, mottle_rng)):
+        image = builder(builder_rng)
         path = os.path.join(arguments.out_folder, file_name)
         save_greyscale(image, path)
         print(file_name, "mean", round(float(image.mean()), 4))
