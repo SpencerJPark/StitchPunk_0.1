@@ -556,3 +556,52 @@ panels per scene only.
 
 **Next:** verifiers on Edges1 and Edges3 (round 13 captures) in parallel with round 14 lead on Edges2 (readable face, the pale
 foot stroke, margin and cap on its top) and the contact sheet layout. Round 15 takes the verifiers' rows for Edges1/3.
+
+## Entry 17 (2026-11-29, round 13 verifier pass for Edges1/3 + round 14: Edges2 readable, contact sheet split)
+
+**Round 13 verifiers (measured on 3x crops of both images):**
+- Edges1: R6 PASS; all else FAIL. Numbers: margin ours 20-33 px uniform with ~3 round fill discs per 500 px of rim; reference has
+  no distinct band, fill breaks over rock in 5-6 large irregular clumps per 500 px. Rim: ours ~8 small uniform dabs per 500 px
+  (reads as a row); reference: fill spills irregularly over the top of the face. Foot: our fringe covers ~30 % of the foot line as
+  isolated blobs 20-40 px; reference ~90 % as a continuous tufted fringe 15-50 px. Tier join: dark slab ~40 px wide.
+  The verifier also failed R4 this time (crack trees, seams at x~790, 1450) after passing the same face in round 12.
+- Edges3: R1 PASS (3.35 px, smooth lobe); all else FAIL. Margin ours smooth uniform 15-25 px, reference ragged 25-60 px, widest on
+  the south. A dark stroke 8-10 px outlines the whole sand (reference: ~2 px on the west only). The reference sand has a south
+  WALL ~90-110 px tall down to a foam waterline that runs into the shelf; ours has no riser (sand top 1.66 m, water 1.6 m) and the
+  shelf floats detached. Shelf spread 0.43.
+
+**Director's reading of those rows:**
+1. D-11 over-corrected the rim (bibs -> sparse dots). The structure the reference has is neither: the top's fill REACHES the rim
+   along part of its length and continues over it. The margin mask currently forces bare rock at the rim everywhere (threshold
+   1.05 at the rim), so fill can never cross, and the wall's dabs come from an unrelated strip.
+2. Edges3's sand is the wrong HEIGHT: a layout error.
+3. The Edges1 tier join: the reference itself shows the tier's east wall as a dark strip up to ~100 px wide at (590-760, 0-300).
+   A 40 px shaded return wall is the reference's structure, not a slot. Director PASS, verifier FAIL -> row stays FAIL until a
+   verifier is shown that region of the reference explicitly.
+4. Verifier variance: R4 on Edges1 flipped PASS -> FAIL with no change to the face. Rows are only as stable as their evidence;
+   from now on every verifier row must quote the matching reference region, and a row may not flip without a named change.
+
+**Round 14 changed.** `Edges2WallFaceColour` (0.315, 0.2975, 0.35) -> (0.595, 0.562, 0.66) (x1.89 by arithmetic: face luminance was
+0.17 x the lit lower ground, now ~0.7 x; D-24; corrects the director's round-5 error; FROZEN). Ground: layer-boundary highlight
+(`_RimColor`) suppressed within the wall field's foot band as well as the margin band. Wall: `WallInkMask` hairlines broken into
+jogged segments. `look_round_report.py`: `contact.png` is panels only (2400 x 1904); crops were meant to go to `crops.png`, which
+the round 14 run did NOT produce (missing file: fix).
+
+**Round 14 verdict (director, contact sheet at readable size for the first time):**
+- Edges1: at sheet scale the five zones match the reference's order and proportions. What differs: the reference's top beside
+  the rim is its brightest zone (snow patches right up to and over the rim); its foot is a broad bright continuous fringe.
+- Edges2: the outcrop is a brown rock mass with a readable face. A cream stroke still outlines its foot and the bank ridge.
+- Edges3: sand above water, striated shelf beneath, margin on the east: structurally the reference's scene. Missing: the sand's
+  south wall and waterline; the two left shelves are barely visible.
+- WideWorld: unchanged (Phase 2).
+
+**Decisions:**
+- D-29 (replaces D-11's sparseness rule): the fill crosses the rim. On the top, the margin's fill threshold lets fill reach the rim
+  along roughly 35-45 % of its length, in irregular clumps set by `_MarginClusterTex`; on the wall, rim dabs are drawn where that
+  SAME world-space mask says fill reached the rim, thinning with depth, so every hanging clump is the continuation of a patch
+  above it. The authored strip only shapes the lower edge.
+- D-30 Edges3 sand stands ~2 m above the water (height is layout); its south wall meets a waterline.
+- D-31 Foot fringe is near-continuous: ~85 % of the foot line, tufted, 0.3-1.0 m tall, broken by a few gaps.
+
+**Next (round 15, two leads):** (A) shaders: D-29, D-31, the remaining cream foot stroke, margin width that visibly wanders.
+(B) layout + report: D-30, waterline/foam at shores, `crops.png`.

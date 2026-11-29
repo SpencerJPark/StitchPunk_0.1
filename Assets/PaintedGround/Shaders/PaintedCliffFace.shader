@@ -902,8 +902,13 @@ Shader "Painted/CliffFace"
                     const float bodySegmentKeepLow = 0.40;
                     const float bodySegmentKeepHigh = 0.47;
                     const float bodyFineCutThreshold = 0.22;
-                    float bodyKeep = smoothstep(bodySegmentKeepLow, bodySegmentKeepHigh,
-                        InkValueNoise(heightAboveFoot / 1.6 + alongMetres * 3.17 + 41.0));
+                    // Round 14: each crack (one lattice cell of the crack phase) gets its own sideways jogs and its own gaps, so it is a few
+                    // short broken segments, not one ruler-straight full-height line. Lattice points are where the bands peak, hence the +0.5.
+                    float crackPhase = heightAboveFoot / 1.6 + alongMetres * 3.17 + 41.0;
+                    float crackHash = InkNoiseHash(floor(crackPhase + 0.5));
+                    float crackSideJog = (InkValueNoise(heightAboveFoot / 0.8 + crackHash * 37.0) - 0.5) * 0.7;
+                    float crackSegmentKeep = smoothstep(0.40, 0.48, InkValueNoise(heightAboveFoot / 0.9 + crackHash * 53.0 + 3.0));
+                    float bodyKeep = smoothstep(bodySegmentKeepLow, bodySegmentKeepHigh, InkValueNoise(crackPhase + crackSideJog)) * crackSegmentKeep;
                     float bodyFineCut = step(bodyFineCutThreshold,
                         InkValueNoise(heightAboveFoot / 0.45 + alongMetres * 1.93 + 7.7));
                     // Fade in over 0.3..0.5 m: the hard start at 0.3 m drew a thin dark line across the top of every wall.

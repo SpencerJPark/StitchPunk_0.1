@@ -344,7 +344,7 @@ public static class EdgeRecreationScenes
     // capture luminance is near linear in this multiplier, so x0.72 of the round 13 value.
     // Round 16: course ledges + ledge shade measured .242 vs .311 at this value x1; x1.285 by the linear fit.
     // Round 5B: x0.35 (value only) so the face sits below the lit ground, as the reference's does; lip follows it (no separate lip band).
-    static readonly Color Edges2WallFaceColour = new Color(0.315f, 0.2975f, 0.35f);
+    static readonly Color Edges2WallFaceColour = new Color(0.595f, 0.562f, 0.66f); // round 14: x1.89 (hue kept) -> face luminance ~0.7 of the lit lower ground, was 0.17 (D-24)
     // The lip is the face's own stone (observer, round 11: the paler lip read as a cream parapet).
     // Round 14: the reference lip is a thin cool grey stone under the moss, lighter than the warm face but not cream.
     static readonly Color Edges2WallLipColour = Edges2WallFaceColour;

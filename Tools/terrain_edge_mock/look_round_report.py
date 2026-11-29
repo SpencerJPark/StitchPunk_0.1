@@ -2,7 +2,7 @@
 
 Run: python Tools/terrain_edge_mock/look_round_report.py <roundNumber> [--folder <path>]
 Round folder default: Assets/_Vault/Tasks/Captures/WorldLook_Round<NN>/ (Edges1..3_round<NN>.png, WideWorld_round<NN>.png,
-optional outlines_round<NN>.json). Writes contact.png, crops/, thumb_<scene>.png and metrics.json into that folder.
+optional outlines_round<NN>.json). Writes contact.png (panels only), crops.png (zone pairs), crops/, thumb_<scene>.png and metrics.json into that folder.
 """
 import colorsys  # noqa: F401  (kept out of use; hue comes from PIL HSV)
 import json
@@ -202,7 +202,7 @@ def build_scene_row(scene_name, reference_image, our_image, reference_outlines, 
     draw_outlines(outlined_panel, reference_outlines, REFERENCE_OUTLINE_COLOUR, scale)
     draw_outlines(outlined_panel, our_outlines, OUR_OUTLINE_COLOUR, scale)
 
-    header_height = 44
+    header_height = 26
     zone_names = list(zone_rectangles.keys())
     zone_crop_pairs = []
     for zone_name in zone_names:
@@ -215,22 +215,27 @@ def build_scene_row(scene_name, reference_image, our_image, reference_outlines, 
     pair_cell_width = CONTACT_WIDTH // pairs_per_line
     pair_cell_height = cell_height + 26
     pair_lines = int(math.ceil(len(zone_names) / pairs_per_line)) if zone_names else 0
-    row = Image.new("RGB", (CONTACT_WIDTH, header_height + PANEL_HEIGHT + 8 + pair_lines * pair_cell_height), BACKGROUND_COLOUR)
+    row = Image.new("RGB", (CONTACT_WIDTH, header_height + PANEL_HEIGHT), BACKGROUND_COLOUR)
     draw = ImageDraw.Draw(row)
-    draw_label(draw, (8, 2), scene_name, 22)
-    panel_labels = ["reference", "ours", "ours + outlines (yellow ref, cyan ours)"]
+    panel_labels = [scene_name + " reference", "ours", "ours + outlines (yellow ref, cyan ours)"]
     for index, (panel, label) in enumerate(zip((reference_panel, ours_panel, outlined_panel), panel_labels)):
-        draw_label(draw, (index * PANEL_WIDTH + 8, 24), label, 16)
+        draw_label(draw, (index * PANEL_WIDTH + 8, 4), label, 16)
         row.paste(panel, (index * PANEL_WIDTH, header_height))
+    if not zone_names:
+        return row, None
+    crops_header_height = 30
+    crops_row = Image.new("RGB", (CONTACT_WIDTH, crops_header_height + pair_lines * pair_cell_height), BACKGROUND_COLOUR)
+    draw = ImageDraw.Draw(crops_row)
+    draw_label(draw, (8, 2), scene_name, 22)
     for index, zone_name in enumerate(zone_names):
         reference_crop = fit_into(zone_crop_pairs[index][0], cell_width, cell_height)
         our_crop = fit_into(zone_crop_pairs[index][1], cell_width, cell_height)
         cell_x = (index % pairs_per_line) * pair_cell_width + 8
-        cell_y = header_height + PANEL_HEIGHT + 8 + (index // pairs_per_line) * pair_cell_height
-        row.paste(reference_crop, (cell_x, cell_y))
-        row.paste(our_crop, (cell_x + cell_width + 8, cell_y))
+        cell_y = crops_header_height + (index // pairs_per_line) * pair_cell_height
+        crops_row.paste(reference_crop, (cell_x, cell_y))
+        crops_row.paste(our_crop, (cell_x + cell_width + 8, cell_y))
         draw_label(draw, (cell_x, cell_y + max(reference_crop.height, our_crop.height) + 4), "%s:%s ref | ours" % (scene_name, zone_name), 14)
-    return row
+    return row, crops_row
 
 
 def main():
@@ -261,6 +266,7 @@ def main():
 
     notes = []
     rows = []
+    crops_rows = []
     metrics = {}
     crops_folder = os.path.join(round_folder, "crops")
     for scene_index, scene_name in enumerate(SCENE_NAMES):
@@ -316,7 +322,10 @@ def main():
         scene_metrics["boundary_steps_ref"] = boundary_reference
         metrics[scene_name] = scene_metrics
 
-        rows.append(build_scene_row(scene_name, reference_image, our_image, reference_outlines, our_outlines, scene_zones))
+        panel_row, crops_row = build_scene_row(scene_name, reference_image, our_image, reference_outlines, our_outlines, scene_zones)
+        rows.append(panel_row)
+        if crops_row is not None:
+            crops_rows.append(crops_row)
         thumb_reference = fit_into(reference_image, THUMB_WIDTH, 10000)
         thumb_ours = fit_into(our_image, THUMB_WIDTH, 10000)
         thumb = Image.new("RGB", (THUMB_WIDTH * 2, max(thumb_reference.height, thumb_ours.height)), BACKGROUND_COLOUR)
@@ -334,6 +343,13 @@ def main():
         offset_y += row.height
     contact_path = os.path.join(round_folder, "contact.png")
     contact.save(contact_path)
+    if crops_rows:
+        crops_sheet = Image.new("RGB", (CONTACT_WIDTH, sum(row.height for row in crops_rows)), BACKGROUND_COLOUR)
+        offset_y = 0
+        for row in crops_rows:
+            crops_sheet.paste(row, (0, offset_y))
+            offset_y += row.height
+        crops_sheet.save(os.path.join(round_folder, "crops.png"))
     metrics_path = os.path.join(round_folder, "metrics.json")
     with open(metrics_path, "w", encoding="utf-8") as handle:
         json.dump(metrics, handle, indent=2)
