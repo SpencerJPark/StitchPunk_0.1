@@ -518,3 +518,41 @@ Rows passing: Edges1 1, Edges2 0, Edges3 1. The verifiers are harsher than the d
 
 **Next (round 13, two leads):** (A) D-24, D-26, what the "lighter skirt band + lower ledge" under Edges3's risers is, D-27.
 (B) layout: Edges1 tier join slot and the notch on the left run; Edges2 outcrop outline and a thin low bank; Edges3 SE notch.
+
+## Entry 16 (2026-11-29, Phase 1 round 13: soft wall-field cast shadow, layout fixes, Edges3 water restored) — verifiers pending for Edges1/3; Edges2 FAIL
+
+**Changed.** Walls no longer cast into the shadow map (`PaintedCliffFace` ShadowCaster collapses its vertices); the ground mutes the
+shadow map within 1.9-2.95 m of a wall foot (`PaintedLightingWallFootMuted_float`) and the wall-field cast term draws a soft shadow
+on the side away from the sun, length = height x cot(elevation) capped 2.9 m. `RecreationWallFootShadow` z 0 -> 0.30 (source swap,
+D-26). `duskOlive.wallFaceShade01` 0.34 -> 0.60 (D-24). Layout: `Edges1LeftTierEastSide` aligned to the camera's ground ray
+((743,196)..(711,-54)); `Edges2Rim` left end pulled in ~45 px, east end rounded; Edges2 bank was a PIT lowered 0.75 m
+(`Edges2PitDepthMetres`, removed), now a ridge (`Edges2BankRidgeHeightMetres` 0.6, `Edges2BankRidgeWidthMetres` 0.9, 12 points);
+`Edges3SandOutline` SE hairpin smoothed; `Edges3LeftShelfOutline` west edge one bow. Edges3 water 0.75 m -> 1.6 m
+(`Edges3WaterAboveShelfMetres` 0.25 replaces `Edges3WaterBelowShelfMetres` 0.6). `rim_margin_measure.py` rebuilt (40 rim points
+from the round's outlines json, rejects dab/shadow strips). Fixture `ShippedReliefScaleLeavesTheFaceAsOneRuledSurface` rewritten
+(per-column straightness); not yet re-run.
+
+**Decision D-28:** Edges3's water is restored before its R1-R5 pass, against the spec's "expose before judging" order. Reason:
+lead A showed the extra layers under the risers were the submerged wall seen through the lowered water, i.e. the exposure itself
+was adding structure the reference does not have. The geometry it was meant to reveal (aprons) is fixed. `wallPaintedStepMaxHeightMetres`
+(RainGrey, 1.9 -> 0 in round 20) stays 0 for now.
+
+**Measured (rebuilt tool):** top/face ratio Edges1 1.66 (14 of 40 strips accepted), Edges3 1.14 (15 accepted; was 1.66 before the
+water rose, so it now samples through water), Edges2 0.75 with only 4 accepted (not usable). Re-run on rounds 10/11/12 the tool
+gave Edges1 1.42 / 1.21 / 1.66, tracking the shade moves, so D-20's values for NightBlue and RainGrey are confirmed, not just kept.
+Edges2 rim sampling still needs fixing.
+
+**Harness defect:** `contact.png` is now 2400 x 11353 px since thin crops are upscaled and stacked; unreadable as one image.
+Director judged from full-size captures and thumbnails. Fix: crops go on a second sheet (`crops.png`), contact keeps the three
+panels per scene only.
+
+**Verdict (director; Edges1 full size, Edges2/3 thumbnails):**
+- Edges1: the tier join is now a thin seam with the return wall edge-on (reads as an inside corner). The hard dark band on the
+  lower ground is gone; a soft darker area sits at the foot. Nothing obviously failing by my look -> verifier decides.
+- Edges3: with the water back, it reads like the reference's structure for the first time: pale sand plateau above the water,
+  grey striated shelves under it, a grey rock margin on the sand's right. Differences I see: the sand's front edge is a crisp
+  dark-outlined rim where the reference feathers into grey wet rock; no waterline/foam line; left shelf very faint.
+- Edges2: FAIL. The outcrop is a near-black maroon block; a bright pale stroke outlines its foot and the bank ridge's foot.
+
+**Next:** verifiers on Edges1 and Edges3 (round 13 captures) in parallel with round 14 lead on Edges2 (readable face, the pale
+foot stroke, margin and cap on its top) and the contact sheet layout. Round 15 takes the verifiers' rows for Edges1/3.

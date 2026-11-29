@@ -724,6 +724,8 @@ Shader "Painted/CliffFace"
             #else
                 positionCS.z = max(positionCS.z, UNITY_NEAR_CLIP_VALUE);
             #endif
+                // Round 13A (D-26): walls cast nothing into the main shadow map; the wall field's soft cast term draws the foot shadow.
+                positionCS = float4(0.0, 0.0, -2.0, 1.0);
                 OUT.positionCS = positionCS;
                 return OUT;
             }
