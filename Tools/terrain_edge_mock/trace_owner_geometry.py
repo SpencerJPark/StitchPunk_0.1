@@ -63,6 +63,8 @@ cv2.imwrite(OUT, cv2.resize(debug, None, fx=2, fy=2, interpolation=cv2.INTER_NEA
 
 if "--json" in sys.argv:
     rim_polylines = [smooth_polyline(region_points["sand"], closed=True)]
-    foot_polylines = [smooth_polyline(region_points["shelf"], closed=True), smooth_polyline(region_points["connector"], closed=True)]
-    merge_scene_outlines("Edges3", rim_polylines, foot_polylines)
+    shelf_polylines = [smooth_polyline(region_points["shelf"], closed=True), smooth_polyline(region_points["connector"], closed=True)]
+    from look_outlines import EDGES3_FOOT_CONTROL_POINTS
+    foot_polylines = [smooth_polyline(EDGES3_FOOT_CONTROL_POINTS, closed=False)]
+    merge_scene_outlines("Edges3", rim_polylines, foot_polylines, shelf=shelf_polylines)
     print("// wrote Edges3: rim %s, foot %s points" % ([len(line) for line in rim_polylines], [len(line) for line in foot_polylines]))

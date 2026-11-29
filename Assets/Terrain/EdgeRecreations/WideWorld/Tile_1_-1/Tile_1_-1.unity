@@ -188,7 +188,7 @@ MonoBehaviour:
   cellsPerSide: 100
   layerCount: 1
   coordinate: {x: 1, y: -1}
-  bakedFromTileDataRevision: 6
+  bakedFromTileDataRevision: 9
   bakedFromBlockerHash: 0
 --- !u!64 &1934406358
 MeshCollider:
@@ -228,7 +228,7 @@ MonoBehaviour:
   splatMask: {fileID: 2800000, guid: 14dc975ec13952441adc7058c488f384, type: 3}
   splatSignedDistanceField: {fileID: 2800000, guid: a4da40ef812b81240ac61fa943ed11e7, type: 3}
   tileData: {fileID: 11400000, guid: be51faf754bff8347a887f41916850b4, type: 2}
-  palette: {fileID: 0}
+  palette: {fileID: 11400000, guid: 206a98731db0ab64abb8efd38449de9a, type: 2}
 --- !u!23 &1934406360
 MeshRenderer:
   m_ObjectHideFlags: 0

@@ -12,10 +12,13 @@ CHAIKIN_ITERATIONS = 3
 CONTROL_POINTS = {
     "Edges1": {
         "rim": [[(0, 268), (250, 275), (500, 285), (700, 290), (755, 293)],
-                [(765, 330), (850, 345), (930, 365), (1000, 385), (1071, 400), (1200, 440), (1286, 464), (1429, 500),
-                 (1500, 514), (1571, 500), (1643, 457), (1786, 415), (1893, 436), (2000, 486)]],
-        "foot": [[(0, 700), (150, 712), (350, 714), (500, 702), (600, 678), (700, 666), (800, 660), (900, 662),
-                  (1000, 692), (1143, 765), (1286, 835), (1429, 868), (1571, 900), (1700, 915), (1857, 940), (2000, 950)]],
+                [(765, 335), (850, 343), (930, 360), (1000, 385), (1071, 405), (1150, 425), (1200, 442),
+                 (1300, 470), (1400, 495), (1450, 512), (1500, 530), (1550, 518), (1600, 500), (1650, 480),
+                 (1700, 468), (1750, 470), (1800, 462), (1850, 478), (1900, 488), (2000, 505)]],
+        "foot": [[(0, 722), (100, 722), (200, 725), (250, 785), (290, 805), (330, 815), (370, 812), (400, 795), (450, 770),
+                  (500, 756), (550, 741), (600, 718), (650, 705), (700, 693), (750, 685), (800, 680), (850, 678),
+                  (900, 668), (1000, 702), (1065, 749), (1147, 778), (1230, 818), (1285, 832), (1375, 905),
+                  (1420, 920), (1480, 925), (1530, 910), (1670, 880), (1725, 878), (1835, 903), (1945, 925), (2000, 940)]],
         "closed": False,
     },
     "Edges2": {
@@ -72,12 +75,18 @@ def smooth_polyline(points, closed=False, spacing=10.0):
     return [[round(float(x), 1), round(float(y), 1)] for x, y in zip(xs, ys)]
 
 
-def merge_scene_outlines(scene_name, rim_polylines, foot_polylines):
+# Edges3 foot: where the sand plateau's front wall meets the shelf/water (Edges3.png); the shelf contour lives under key "shelf"
+EDGES3_FOOT_CONTROL_POINTS = [(585, 560), (640, 567), (725, 570), (785, 582), (820, 577), (870, 572), (920, 562), (980, 551),
+                              (1020, 557), (1090, 565), (1140, 572), (1190, 562), (1240, 570), (1320, 582), (1400, 592)]
+
+
+def merge_scene_outlines(scene_name, rim_polylines, foot_polylines, **extra_polylines):
     data = {}
     if os.path.exists(OUTLINES_JSON):
         with open(OUTLINES_JSON, "r", encoding="utf-8") as handle:
             data = json.load(handle)
     data[scene_name] = {"rim": rim_polylines, "foot": foot_polylines}
+    data[scene_name].update(extra_polylines)
     with open(OUTLINES_JSON, "w", encoding="utf-8") as handle:
         json.dump(data, handle, indent=1, sort_keys=True)
 

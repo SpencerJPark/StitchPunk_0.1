@@ -100,22 +100,54 @@ def mean_nearest_distance(reference_samples, our_samples):
     return total / len(reference_samples)
 
 
+OUTLINE_RELEVANCE_RADIUS = 150.0
+OUTLINE_NON_KEY_FIELDS = ("closed",)
+
+
+def nearest_distances(from_samples, to_samples):
+    distances = []
+    for start in range(0, len(from_samples), 512):
+        block = from_samples[start:start + 512]
+        differences = block[:, None, :] - to_samples[None, :, :]
+        distances.append(numpy.sqrt((differences ** 2).sum(axis=2)).min(axis=1))
+    return numpy.concatenate(distances)
+
+
+def symmetric_outline_error(reference_samples, our_samples):
+    """ours_to_ref only counts our samples inside the frame and within 150 px of the reference, so off-screen or unrelated geometry cannot inflate it."""
+    if len(reference_samples) == 0 or len(our_samples) == 0:
+        return None
+    inside = (our_samples[:, 0] >= 0) & (our_samples[:, 0] < FRAME_WIDTH) & (our_samples[:, 1] >= 0) & (our_samples[:, 1] < FRAME_HEIGHT)
+    our_inside = our_samples[inside]
+    ref_to_ours = float(nearest_distances(reference_samples, our_samples).mean())
+    ours_to_ref = None
+    if len(our_inside):
+        to_reference = nearest_distances(our_inside, reference_samples)
+        relevant = to_reference[to_reference <= OUTLINE_RELEVANCE_RADIUS]
+        if len(relevant):
+            ours_to_ref = float(relevant.mean())
+    candidates = [value for value in (ref_to_ours, ours_to_ref) if value is not None]
+    return {"ref_to_ours": ref_to_ours, "ours_to_ref": ours_to_ref, "combined": max(candidates)}
+
+
 def outline_error(reference_entry, our_entry):
     if reference_entry is None or our_entry is None:
         return None
     result = {}
     combined_reference = []
     combined_ours = []
-    for group in ("rim", "foot"):
+    for group in reference_entry:
+        if group in OUTLINE_NON_KEY_FIELDS:
+            continue
         reference_samples = resample_polylines(reference_entry.get(group))
         our_samples = resample_polylines(our_entry.get(group))
-        result[group] = mean_nearest_distance(reference_samples, our_samples)
+        result[group] = symmetric_outline_error(reference_samples, our_samples)
         if len(reference_samples):
             combined_reference.append(reference_samples)
         if len(our_samples):
             combined_ours.append(our_samples)
     if combined_reference and combined_ours:
-        result["combined"] = mean_nearest_distance(numpy.concatenate(combined_reference), numpy.concatenate(combined_ours))
+        result["combined"] = symmetric_outline_error(numpy.concatenate(combined_reference), numpy.concatenate(combined_ours))
     else:
         result["combined"] = None
     return result
@@ -142,7 +174,9 @@ def draw_outlines(image, outline_entry, colour, scale):
     if outline_entry is None:
         return
     draw = ImageDraw.Draw(image)
-    for group in ("rim", "foot"):
+    for group in outline_entry:
+        if group in OUTLINE_NON_KEY_FIELDS:
+            continue
         for polyline in outline_entry.get(group) or []:
             if len(polyline) >= 2:
                 draw.line([(point[0] * scale, point[1] * scale) for point in polyline], fill=colour, width=2)
@@ -286,7 +320,8 @@ def main():
 
     for scene_name, scene_metrics in metrics.items():
         error = scene_metrics["outline_error_px"]
-        combined = None if error is None else error.get("combined")
+        combined_entry = None if error is None else error.get("combined")
+        combined = None if combined_entry is None else combined_entry["combined"]
         ratios = [zone["spread_ratio"] for zone in scene_metrics["zones"].values() if zone["spread_ratio"] is not None]
         ratio_text = "%.2f" % (sum(ratios) / len(ratios)) if ratios else "n/a"
         ours_steps = scene_metrics["boundary_steps_ours"]
