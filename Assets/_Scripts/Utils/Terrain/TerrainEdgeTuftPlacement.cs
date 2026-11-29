@@ -38,6 +38,8 @@ public struct TerrainEdgeTuftSettings
     public float coverageMin;
     public float coverageMax;
     public float minimumWallJumpMetres;
+    public float footLeanFractionMin;
+    public float footLeanFractionMax;
 
     public static TerrainEdgeTuftSettings Default
     {
@@ -59,6 +61,8 @@ public struct TerrainEdgeTuftSettings
             settings.coverageMin = 0.3f;
             settings.coverageMax = 0.95f;
             settings.minimumWallJumpMetres = 0.25f;
+            settings.footLeanFractionMin = 0.25f;
+            settings.footLeanFractionMax = 0.6f;
             return settings;
         }
     }
@@ -70,6 +74,7 @@ public static class TerrainEdgeTuftPlacement
     private const float StepJitterFraction = 0.4f;
     private const float LayerSampleDistanceMetres = 0.6f;
     private const float MaxRiseFractionOfWall = 0.6f;
+    private const float MinClampedWidthFraction = 0.4f;
     private const uint FootNoiseSalt = 0x9E3779B9u;
     // Summed value noise hugs 0.5; stretching it makes the keep test produce real gaps instead of an even comb.
     private const float ContrastStretch = 2.5f;
@@ -104,41 +109,51 @@ public static class TerrainEdgeTuftPlacement
             float2 stepSeedPoint = edge.start + tangent * along;
             uint stepHash = HashPoint(stepSeedPoint, sideSeed);
             float jitter = (Random01(stepHash, 0u) * 2f - 1f) * StepJitterFraction * settings.cardSpacingMetres;
-            float2 stepPoint = edge.start + tangent * math.clamp(along + jitter, 0f, length);
+            float stepAlong = math.clamp(along + jitter, 0f, length);
+            float2 stepPoint = edge.start + tangent * stepAlong;
             along += settings.cardSpacingMetres;
 
             // Card art and size come from the world position of the step, so pieces split at tile seams agree.
             uint pointHash = HashPoint(stepPoint, sideSeed);
             if (ClumpNoise(stepPoint, sideSeed, settings) > coverage + CoverageKeepBias) continue;
 
-            float width = math.lerp(settings.cardWidthMinMetres, settings.cardWidthMaxMetres, Random01(pointHash, 1u));
+            // Neighbouring cards share a clump scale, so size reads as clumps rather than an even comb.
+            float clumpScale = math.lerp(0.55f, 1.5f, ValueNoise(stepPoint / settings.clumpNoiseLargeMetres, sideSeed + 401u));
+            float width = math.lerp(settings.cardWidthMinMetres, settings.cardWidthMaxMetres, Random01(pointHash, 1u)) * clumpScale;
+            float leftAlong = math.max(stepAlong - width * 0.5f, 0f);
+            float rightAlong = math.min(stepAlong + width * 0.5f, length);
+            if (rightAlong - leftAlong < width * MinClampedWidthFraction) continue;
             float2 outward = edge.lowerNormal * settings.outwardOffsetMetres;
-            float2 halfWidth = tangent * (width * 0.5f);
-            float2 leftXZ = stepPoint + outward - halfWidth;
-            float2 rightXZ = stepPoint + outward + halfWidth;
+            float2 leftXZ = edge.start + tangent * leftAlong + outward;
+            float2 rightXZ = edge.start + tangent * rightAlong + outward;
+            float2 bottomLeftXZ = leftXZ;
+            float2 bottomRightXZ = rightXZ;
 
             float bottomY;
             float topY;
             float2 layerSamplePoint;
             if (isFoot)
             {
-                float rise = math.lerp(settings.footRiseMinMetres, settings.footRiseMaxMetres, Random01(pointHash, 2u));
+                float rise = math.lerp(settings.footRiseMinMetres, settings.footRiseMaxMetres, Random01(pointHash, 2u)) * clumpScale;
                 rise = math.min(rise, wallHeight * MaxRiseFractionOfWall);
                 bottomY = edge.footHeightMetres - settings.footRootBelowFootMetres;
                 topY = edge.footHeightMetres + rise;
+                float2 leanOffset = edge.lowerNormal * (rise * math.lerp(settings.footLeanFractionMin, settings.footLeanFractionMax, Random01(pointHash, 3u)));
+                bottomLeftXZ = leftXZ + leanOffset;
+                bottomRightXZ = rightXZ + leanOffset;
                 layerSamplePoint = stepPoint + edge.lowerNormal * LayerSampleDistanceMetres;
             }
             else
             {
-                float hang = math.lerp(settings.rimHangMinMetres, settings.rimHangMaxMetres, Random01(pointHash, 2u));
+                float hang = math.lerp(settings.rimHangMinMetres, settings.rimHangMaxMetres, Random01(pointHash, 2u)) * clumpScale;
                 topY = edge.rimHeightMetres + settings.rimRootAboveRimMetres;
                 bottomY = edge.rimHeightMetres - hang;
                 layerSamplePoint = stepPoint - edge.lowerNormal * LayerSampleDistanceMetres;
             }
 
             TerrainEdgeTuftCard card = new TerrainEdgeTuftCard();
-            card.bottomLeft = new float3(leftXZ.x, bottomY, leftXZ.y);
-            card.bottomRight = new float3(rightXZ.x, bottomY, rightXZ.y);
+            card.bottomLeft = new float3(bottomLeftXZ.x, bottomY, bottomLeftXZ.y);
+            card.bottomRight = new float3(bottomRightXZ.x, bottomY, bottomRightXZ.y);
             card.topRight = new float3(rightXZ.x, topY, rightXZ.y);
             card.topLeft = new float3(leftXZ.x, topY, leftXZ.y);
             card.variantIndex = (int)(Hash(pointHash ^ 0x51ED270Bu) % VariantCount);

@@ -501,6 +501,53 @@ loop). Read that section once. Differences for this spec:
     shadow). A8 PASS all. A9 PASS all. A10 n/a. A11 n/a (the Edges1 tier is now a sibling). A12 FAIL marginal (ragged, wet rim, broken foam
     line all read; pebble islands barely visible). A13 FAIL marginal (cause fixed; the band reads thin from this camera, not judged at a
     crop). A14 PASS all.
+- 2026-11-28 **look round 6** (sheets and overlays `Tasks/Captures/MovableCliffs_LookRound6_2026-11-28/sheet_edgesN_round6.png`,
+  `overlay_edgesN_round6.png`; intermediates round6a/b kept).
+  - **Observer corrections to round 5 (override its table):** Edges1 foot was a jagged flat white paper band (A4, A5 FAIL), rim drapes
+    even white shark-teeth with a dotted line and long white bars at the right-hand jut, teal blobs on the jut rims. Edges2 outcrop read
+    as a wooden shack (brown, grain lines, dark doorway; A0, A3 FAIL; face .326 vs .274), pines too pale, yellow-green, flat silhouettes.
+    Edges3: an even-width grey ring around the sand (A4 FAIL), ripple dashes read as glyphs in rows, shelf striations across open water,
+    foam line almost gone, sand speckle too dark and dense, the needles plateau meeting the sand as a dark wall line.
+  - **Built:** `PaintedGround` edge-tile composite cuts hard at walls (within 1.0-1.4 m of a valid uv2 foot/rim distance it replaces the
+    dual-grid transition with one splat tap 0.3 m away from the wall; ink and rim of the transition fade there). Foot drift
+    (`_FootDrift` per lower layer, `_FootDriftWidth`, `_FootDriftSourceLayer`): the source layer's own fill dabs thin out with distance
+    from the foot. `PaintedWater`: `_WetBandWidthVariation` (noise-varied gradient band, not a ring), `_RippleDabFlow`/`_RippleDabFlowAngle`
+    (irregular flowing tapered blobs, no rows, no cuts), `_FoamLineWaveMetres`/`_FoamLineWaveScaleMetres`/`_FoamLineGapScaleMetres`
+    (wavy line, long dashes). Tuft cards clamped to their wall segment (fixture `CardsNeverOverhangTheirWallSegment`, seen failing with
+    the clamp removed: seed 1 overhangs 0.21 m), clump-scale sizes 0.55-1.5, foot cards lean their bottom edge out 0.25-0.6 x rise.
+    `TerrainWaterBaker` re-rasterises the water masks inside plateaus at plateau height (3x3 max offset), so a plateau just above water
+    no longer gets a 1 m band of river-bed Dirt along its rim. `EdgeRecreationScenes.ApplyRecreationMaterialValues` (run by PaintGround)
+    owns every recreation ground and water value that was hand-set (Edges1 drift, Edges2 hatch 1.2/.6, Edges3 rim raggedness, hatch, all
+    water values); Edges3 sea floor `Fill_SeaFloor`, sand foot-hatched at the needles bank, sand 1.66 m (6 cm over water, was a 15 cm
+    kerb); Edges1 trees `M_Tree_Snow`, Edges2 trees placeholder layered-frond cards `Pine_Khaki`/`Pine_BlueGrey` (`pine_card.py`,
+    PLACEHOLDER, the owner repaints). Atlases regenerated: Strata = rounded ink-outlined stone blocks, no grain, greyscale, body mean 118
+    (was 140); cave arch = 11 rounded blocks round a dark arch; Snow drapes = dab clumps 34-54 % coverage; SnowPiles = wide low mounds;
+    fills Sand (pale fine grain, 700 dark pebbles), Shelf (brown-grey, long striations, gain 1.4), SeaFloor, BlueGround gain 1.52.
+    Presets: NightBlue cloud scale 40, wind (0,1), stretch 3, strength .6, ambient share .5, wall colours x1.25; DuskOlive wall colours
+    grey-mauve (.63,.60,.76); RainGrey sun elevation 30.
+  - **Found:** (1) NightBlue's cloud dapple never drew in the Edges1 frame in rounds 4-5: the stretched world noise put the frame in a
+    cloud gap, and round 5's "dapple blotches" were the snow fill's own dark gaps. Placement is world-position luck, so tune it with a
+    sweep (Terrain.md). (2) Every water-covered texel is Dirt river bed by design (`SurfaceWater_BeatsThePaintOverlay`), so shelf and sea
+    floor cannot differ by layer; Edges3 keeps both on Dirt (`Fill_Shelf`) and hides the bed under open water with `_DeepColor` alpha 1.
+    (3) The Edges1 foot strip, the jut blobs and the Edges3 sand's pale inner band were all the edge-tile transition straddling a wall.
+  - **Decisions (owner asleep, recorded):** game compositor rule kept (deep or shallow water = bed); recreation-scoped opaque deep water
+    instead. Needles bank: hatch band on the sand side, not a ramp (no ramp along a whole edge exists yet). Placeholder pine cards are
+    owner art to repaint (swap guide row owed).
+  - Measured (capture / reference): Edges1 top .677/.674, top-left .522/.452, face .173/.167 (spread .16/.06), lower .317/.318; face/top
+    .256/.248. Edges2 ground .169/.185, ground-left .163/.148, face .241/.274 (rgb 66,60,52 vs 72,69,64; spread .28 vs .10, still crossed
+    by pine cards), outcrop top .162/.156. Edges3 sand .616/.573 (spread .16/.20), wet band .288/.337, shelf .318/.322 (spread .13/.13),
+    water .161/.170 (.036/.046). Line offsets (fraction of frame): layouts unchanged except Edges3 sand height; Edges3 sand 1-2 %, shelf top
+    ~1 %, foam ~3 % high (it hugs the sand at 0.8 m, the reference line sits on the shelf edge) and it also runs up the sand's left side.
+  - Verdict (harsh). **A0 FAIL on all three, marginal on Edges1 and Edges3.** Edges1: foot now buried in fading dabs, rim drapes clump,
+    one dark band over top-left and face, snowy pines; fails on a foot band thinner than the reference's broad drift climbing the face,
+    a thin vertical sliver at the jut and a top-left still .07 bright. Edges2: stone outcrop with a cave arch and darker layered pines;
+    fails because the outcrop reads as a masonry ruin wall (blocks too regular and large, big black crevices) and the pines read as fern
+    fronds; face .03 dark. Edges3: sand meets water directly, foam line visible, shelves striated under water, flowing ripple blobs;
+    fails on the foam line's position, the top-left shelf reading as a pale raised slab, no visible cast shadow, a still-dark wet band.
+  - Per item: A1 E1 PASS E2 PASS. A2 PASS all. A3 E1 PASS E2 PASS (stone blocks, facets differ). A4 E1 PASS marginal (jut sliver) E2 PASS
+    E3 PASS (ring gone). A5 E1 PASS (rim clumps, foot dabs with gaps) E2 PASS. A6 E1 PASS (face/top .256 vs .248) E2 PASS E3 PASS. A7 E1
+    PASS E2 PASS E3 FAIL (sun at 30 deg, still no readable cast shadow). A8 PASS all. A9 PASS all. A10 n/a. A11 n/a. A12 PASS marginal
+    (ragged, wet rim, broken ink, visible foam; islands faint). A13 FAIL marginal (not crop-checked this round). A14 PASS all.
 
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff

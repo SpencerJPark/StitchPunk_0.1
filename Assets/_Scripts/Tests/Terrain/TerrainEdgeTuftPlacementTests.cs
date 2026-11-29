@@ -33,6 +33,39 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void CardsNeverOverhangTheirWallSegment()
+        {
+            const float tolerance = 1e-3f;
+            uint[] seeds = { 12345u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u };
+            foreach (uint seed in seeds)
+            {
+                TerrainSurfaceWallEdge edge = new TerrainSurfaceWallEdge();
+                edge.start = new float2(0f, 0f);
+                edge.end = new float2(EdgeLengthMetres, 0f);
+                edge.lowerNormal = new float2(0f, -1f);
+                edge.rimHeightMetres = 7f;
+                edge.footHeightMetres = 0f;
+
+                List<TerrainEdgeTuftCard> cards = new List<TerrainEdgeTuftCard>();
+                TerrainEdgeTuftPlacement.PlaceCards(new List<TerrainSurfaceWallEdge> { edge }, seed, TerrainEdgeTuftSettings.Default, cards);
+
+                Assert.That(cards.Count, Is.GreaterThan(0), "seed " + seed);
+                for (int cardIndex = 0; cardIndex < cards.Count; cardIndex++)
+                {
+                    float[] cornerAlongs =
+                    {
+                        cards[cardIndex].bottomLeft.x, cards[cardIndex].bottomRight.x,
+                        cards[cardIndex].topLeft.x, cards[cardIndex].topRight.x
+                    };
+                    foreach (float cornerAlong in cornerAlongs)
+                    {
+                        Assert.That(cornerAlong, Is.InRange(-tolerance, EdgeLengthMetres + tolerance), "seed " + seed);
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void RimCardsOnAStraightEdgeKeepRealCoverageAndShowGaps()
         {
             uint[] seeds = { 12345u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u };

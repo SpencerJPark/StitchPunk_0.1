@@ -51,7 +51,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerRTex:
-        m_Texture: {fileID: 2800000, guid: 1394ce64d6463aa408826ba939a951fe, type: 3}
+        m_Texture: {fileID: 2800000, guid: 5657f0062d431524288c10c33c82e1f5, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MacroTex:
@@ -74,9 +74,11 @@ Material:
     - _CliffStart: 0.45
     - _CliffTileSize: 6
     - _ContactShadowStrength: 0.6
+    - _FootDriftSourceLayer: 3
+    - _FootDriftWidth: 1.2
     - _FootHatchSpacing: 0.12
-    - _FootHatchStripDarken: 0.35
-    - _FootHatchWidth: 0.8
+    - _FootHatchStripDarken: 0.6
+    - _FootHatchWidth: 1.2
     - _FringeSize: 3
     - _FringeStretch: 1
     - _MacroSize: 140
@@ -96,7 +98,8 @@ Material:
     - _UseSecond: 1
     m_Colors:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
-    - _FootHatch: {r: 0, g: 0, b: 0, a: 0}
+    - _FootDrift: {r: 0, g: 0, b: 0, a: 0}
+    - _FootHatch: {r: 0, g: 0, b: 0, a: 1}
     - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}
     - _FootHatchStripColor: {r: 0.41999996, g: 0.32999998, b: 0.23999995, a: 1}
     - _InkColor: {r: 0.024620876, g: 0.93207544, b: 0.25639436, a: 1}

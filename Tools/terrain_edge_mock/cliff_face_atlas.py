@@ -538,7 +538,7 @@ def paint_course_blocks(canvas, grain, blotch, course, repeat):
 STRATA_BLOCK_BASE = 140.0
 
 
-def build_strata():
+def build_strata_legacy():
     rng = np.random.default_rng(4207)
     period = BODY_ROWS
     total_rows = 3 * period
@@ -608,6 +608,110 @@ def build_strata():
     heights_cv = heights.std() / heights.mean()
     print("Strata raw body mean %.1f -> %.1f, courses %d, height min %.0f max %.0f CV %.3f"
           % (raw_mean, STRATA_BODY_TARGET, len(heights), heights.min(), heights.max(), heights_cv))
+    return np.clip(image, 0, 255).astype(np.uint8)
+
+
+STRATA_STONE_TARGET = 118.0
+STONE_INK_VALUE = 28.0
+STONE_CREVICE_RATIO = 0.3
+
+
+def sample_stone_block_widths(rng):
+    for _ in range(20000):
+        widths = []
+        total = 0.0
+        while total < WIDTH:
+            widths.append(float(rng.uniform(60.0, 260.0)))
+            total += widths[-1]
+        scaled = np.array(widths) * WIDTH / total
+        if scaled.min() >= 60.0 and scaled.max() <= 260.0:
+            return scaled
+    raise RuntimeError("no stone block width set satisfied the constraints")
+
+
+def unit_periodic_noise(sigma, rng):
+    field = periodic_noise(BODY_ROWS, WIDTH, sigma, sigma, rng).astype(np.float32)
+    return field / (field.std() + 1e-9)
+
+
+def build_stone_block_list(rng):
+    heights = sample_course_heights(rng)
+    starts = np.concatenate([[0.0], np.cumsum(heights)[:-1]])
+    wander = [periodic_noise(1, WIDTH, rng.uniform(200.0, 400.0), 1.0, rng)[0] for _ in heights]
+    wander = [line / (np.abs(line).max() + 1e-9) * rng.uniform(6.0, 14.0) for line in wander]
+    blocks = []
+    for bed_index, height in enumerate(heights):
+        widths = sample_stone_block_widths(rng)
+        left = rng.uniform(0.0, WIDTH)
+        for width in widths:
+            center_x = left + width / 2.0
+            left += width
+            top = starts[bed_index] + wander[bed_index][int(center_x) % WIDTH] + rng.uniform(-8.0, 8.0)
+            bottom = starts[bed_index] + height + wander[(bed_index + 1) % len(heights)][int(center_x) % WIDTH] + rng.uniform(-8.0, 8.0)
+            spans_two = rng.random() < 0.12 and bed_index + 1 < len(heights)
+            if spans_two:
+                bottom += heights[bed_index + 1]
+            blocks.append(dict(center_x=center_x, width=width, top=top, bottom=bottom, spans_two=spans_two))
+    blocks.sort(key=lambda block: block["spans_two"])
+    return blocks
+
+
+def paint_stone_block(canvas, block, lump, break_field, rng):
+    gap = rng.uniform(4.0, 14.0)
+    half_x = block["width"] / 2.0 - gap / 2.0
+    half_y = (block["bottom"] - block["top"]) / 2.0 - gap / 2.0
+    center_y = (block["top"] + block["bottom"]) / 2.0
+    center_x = block["center_x"]
+    radius = rng.uniform(0.25, 0.45) * 2.0 * min(half_x, half_y)
+    angle = math.radians(rng.uniform(-6.0, 6.0))
+    cos_a, sin_a = math.cos(angle), math.sin(angle)
+    reach = int(math.hypot(half_x, half_y)) + int(gap) + 8
+    rows = np.arange(int(center_y) - reach, int(center_y) + reach)
+    columns = np.arange(int(center_x) - reach, int(center_x) + reach)
+    grid = np.ix_(rows % BODY_ROWS, columns % WIDTH)
+    offset_y = rows.astype(np.float32)[:, None] - center_y
+    offset_x = columns.astype(np.float32)[None, :] - center_x
+    local_x = cos_a * offset_x + sin_a * offset_y
+    local_y = -sin_a * offset_x + cos_a * offset_y
+    corner_x = np.abs(local_x) - (half_x - radius)
+    corner_y = np.abs(local_y) - (half_y - radius)
+    distance = (np.hypot(np.maximum(corner_x, 0.0), np.maximum(corner_y, 0.0))
+                + np.minimum(np.maximum(corner_x, corner_y), 0.0) - radius + 2.6 * lump[grid])
+    crevice_value = STONE_CREVICE_RATIO * STRATA_STONE_TARGET
+    crevice_cover = np.clip(0.5 - (distance - gap * 0.5), 0.0, 1.0)
+    canvas[grid] = canvas[grid] * (1.0 - crevice_cover) + crevice_value * crevice_cover
+    base_value = STRATA_STONE_TARGET * (1.0 + rng.uniform(-0.09, 0.09))
+    along_height = np.clip((local_y + half_y) / (2.0 * half_y + 1e-6), 0.0, 1.0)
+    value = base_value * (1.0 + 0.08 * np.clip(1.0 - along_height * 4.0, 0.0, 1.0)) * np.ones_like(distance)
+    for _ in range(int(rng.integers(0, 3))):
+        chip_x = rng.uniform(-0.6, 0.6) * half_x
+        chip_y = rng.uniform(-0.6, 0.6) * half_y
+        chip_radius = rng.uniform(8.0, 18.0)
+        chip_distance = np.hypot(local_x - chip_x, (local_y - chip_y) * 1.5)
+        value = value * (1.0 - 0.06 * np.clip(1.0 - chip_distance / chip_radius, 0.0, 1.0))
+    ink_width = rng.uniform(3.0, 5.0)
+    ink_amount = np.clip(np.minimum(distance + ink_width + 0.5, 1.0) , 0.0, 1.0)
+    broken = (break_field[grid] > 1.28).astype(np.float32)
+    ink_amount = ink_amount * (1.0 - broken)
+    value = value * (1.0 - ink_amount) + STONE_INK_VALUE * ink_amount
+    cover = np.clip(0.5 - distance, 0.0, 1.0)
+    canvas[grid] = canvas[grid] * (1.0 - cover) + value * cover
+
+
+def build_strata():
+    rng = np.random.default_rng(4207)
+    lump = unit_periodic_noise(14.0, rng)
+    break_field = unit_periodic_noise(10.0, rng)
+    canvas = np.full((BODY_ROWS, WIDTH), STONE_CREVICE_RATIO * STRATA_STONE_TARGET, dtype=np.float32)
+    for block in build_stone_block_list(rng):
+        paint_stone_block(canvas, block, lump, break_field, rng)
+    raw_mean = float(canvas.mean())
+    body = canvas * (STRATA_STONE_TARGET / raw_mean)
+    image = assemble_banded_image(body)
+    image = apply_uneven_foot(image, rng, 85.0, int(rng.integers(12, 19)), int(rng.integers(6, 11)), 55)
+    lip_image = 0.67 * 255.0 + 5.0 * periodic_noise(HEIGHT, WIDTH, 8.0, 5.0, rng)
+    image = apply_ragged_lip(image, rng, lip_image)
+    print("Strata stone raw body mean %.1f -> %.1f" % (raw_mean, STRATA_STONE_TARGET))
     return np.clip(image, 0, 255).astype(np.uint8)
 
 
