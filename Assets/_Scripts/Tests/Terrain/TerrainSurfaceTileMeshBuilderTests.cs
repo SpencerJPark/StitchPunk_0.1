@@ -40,7 +40,11 @@ namespace StitchPunk.Tests
                 }
             };
             TerrainSurfaceField field = TerrainSurfaceField.Build(plateaus, ramps);
-            TerrainSurfaceTileBuild build = TerrainSurfaceTileMeshBuilder.Build(tileData, field, 0f);
+            // The ramp/watertight checks read the outline itself, so they build without the rock formation's displacement.
+            TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = false;
+            TerrainSurfaceTileBuild build;
+            try { build = TerrainSurfaceTileMeshBuilder.Build(tileData, field, 0f); }
+            finally { TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = true; }
             tileMesh = build.tileMesh;
             crackCatcherTriangleCount = build.crackCatcherTriangleCount;
         }
@@ -58,14 +62,15 @@ namespace StitchPunk.Tests
             Vector3[] vertices = tileMesh.vertices;
             int[] wallIndices = tileMesh.GetIndices(1);
             List<Vector2> southEdgeQuadSpans = new List<Vector2>();
-            // Each quad adds 4 own vertices and 6 indices; its first triangle starts at the quad's first vertex.
-            for (int indexOffset = 0; indexOffset + 5 < wallIndices.Length; indexOffset += 6)
+            // Walls are grids of cells; a triangle whose three corners lie on the south edge line covers its x span.
+            for (int indexOffset = 0; indexOffset + 2 < wallIndices.Length; indexOffset += 3)
             {
-                int firstVertex = Mathf.Min(wallIndices[indexOffset], Mathf.Min(wallIndices[indexOffset + 1], wallIndices[indexOffset + 2]));
-                Vector3 quadStart = vertices[firstVertex];
-                Vector3 quadEnd = vertices[firstVertex + 1];
-                bool onSouthEdgeLine = Mathf.Abs(quadStart.z - -10f) < 0.01f && Mathf.Abs(quadEnd.z - -10f) < 0.01f;
-                if (onSouthEdgeLine) southEdgeQuadSpans.Add(new Vector2(Mathf.Min(quadStart.x, quadEnd.x), Mathf.Max(quadStart.x, quadEnd.x)));
+                Vector3 cornerA = vertices[wallIndices[indexOffset]];
+                Vector3 cornerB = vertices[wallIndices[indexOffset + 1]];
+                Vector3 cornerC = vertices[wallIndices[indexOffset + 2]];
+                bool onSouthEdgeLine = Mathf.Abs(cornerA.z - -10f) < 0.01f && Mathf.Abs(cornerB.z - -10f) < 0.01f && Mathf.Abs(cornerC.z - -10f) < 0.01f;
+                if (onSouthEdgeLine)
+                    southEdgeQuadSpans.Add(new Vector2(Mathf.Min(cornerA.x, Mathf.Min(cornerB.x, cornerC.x)), Mathf.Max(cornerA.x, Mathf.Max(cornerB.x, cornerC.x))));
             }
 
             // Wall beside the ramp, none across its mouth: a length sum alone lets a missing piece and a wrong one cancel.
@@ -138,6 +143,224 @@ namespace StitchPunk.Tests
                 Assert.That(positions[topIndex], Is.EqualTo(originalPositions[topIndex]), "top vertices must not move");
             foreach (Vector3 normal in normals)
                 Assert.That(normal.y, Is.EqualTo(Mathf.Sin(leanDegrees * Mathf.Deg2Rad)).Within(1e-4f));
+        }
+
+        [Test]
+        public void EveryWallOfALeanedPlateauLeans()
+        {
+            TerrainTileData leanTileData = ScriptableObject.CreateInstance<TerrainTileData>();
+            leanTileData.coordinate = new Vector2Int(0, 0);
+            leanTileData.EnsureHeightArrays();
+            List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
+            {
+                new TerrainSurfacePlateauInput
+                {
+                    outlineWorld = new[] { new float2(-12.3f, -9.7f), new float2(8.9f, -11.2f), new float2(13.1f, 4.4f), new float2(2.2f, 12.6f), new float2(-10.8f, 7.9f) },
+                    heightMetres = 2f, parentIndex = -1, ledgeMetres = 3f, stableId = 0, faceLeanDegrees = 40f
+                }
+            };
+            TerrainSurfaceField field = TerrainSurfaceField.Build(plateaus, new List<TerrainSurfaceRampInput>());
+            // Guards the crease-smoothing pass that flattened leaned normals; relief columns legitimately face sideways, so it is off here.
+            TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = false;
+            TerrainSurfaceTileBuild build;
+            try { build = TerrainSurfaceTileMeshBuilder.Build(leanTileData, field, 0f); }
+            finally { TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = true; }
+            List<Vector2> wallHeightUvs = new List<Vector2>();
+            build.tileMesh.GetUVs(1, wallHeightUvs);
+            Vector3[] normals = build.tileMesh.normals;
+            int wallVertexCount = 0;
+            int unleanedWallVertexCount = 0;
+            for (int vertexIndex = 0; vertexIndex < normals.Length; vertexIndex++)
+            {
+                if (wallHeightUvs[vertexIndex].x <= 0f) continue;
+                wallVertexCount++;
+                if (normals[vertexIndex].y < 0.3f) unleanedWallVertexCount++;
+            }
+            Object.DestroyImmediate(build.tileMesh);
+            Object.DestroyImmediate(build.tallWallColliderMesh);
+            Object.DestroyImmediate(leanTileData);
+            Assert.That(wallVertexCount, Is.GreaterThan(0));
+            Assert.That(unleanedWallVertexCount, Is.EqualTo(0), "wall vertices without the plateau's lean");
+        }
+
+        private static TerrainSurfaceField BuildPlateauField(float2[] outline, float heightMetres)
+        {
+            List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
+            {
+                new TerrainSurfacePlateauInput { outlineWorld = outline, heightMetres = heightMetres, parentIndex = -1, ledgeMetres = 3f, stableId = 0 }
+            };
+            return TerrainSurfaceField.Build(plateaus, new List<TerrainSurfaceRampInput>());
+        }
+
+        private static TerrainSurfaceTileBuild BuildReliefTile(Vector2Int coordinate, TerrainSurfaceField field, out TerrainTileData tileDataToDispose)
+        {
+            tileDataToDispose = ScriptableObject.CreateInstance<TerrainTileData>();
+            tileDataToDispose.coordinate = coordinate;
+            tileDataToDispose.EnsureHeightArrays();
+            return TerrainSurfaceTileMeshBuilder.Build(tileDataToDispose, field, 0f);
+        }
+
+        private static List<Vector3> WallVerticesInWorld(TerrainSurfaceTileBuild build, Vector2Int coordinate)
+        {
+            List<Vector2> wallHeightUvs = new List<Vector2>();
+            build.tileMesh.GetUVs(1, wallHeightUvs);
+            Vector3[] vertices = build.tileMesh.vertices;
+            List<Vector3> wallVertices = new List<Vector3>();
+            for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
+            {
+                if (wallHeightUvs[vertexIndex].x <= 0f) continue;
+                wallVertices.Add(vertices[vertexIndex] + new Vector3(coordinate.x * TerrainTileData.TileSizeMetres, 0f, coordinate.y * TerrainTileData.TileSizeMetres));
+            }
+            return wallVertices;
+        }
+
+        private static void DisposeBuild(TerrainSurfaceTileBuild build, TerrainTileData tileDataToDispose)
+        {
+            Object.DestroyImmediate(build.tileMesh);
+            Object.DestroyImmediate(build.tallWallColliderMesh);
+            Object.DestroyImmediate(tileDataToDispose);
+        }
+
+        [TearDown]
+        public void RestoreSharedRockFormation()
+        {
+            TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = true;
+        }
+
+        private static readonly float2[] FormationTestOutline = { new float2(-12.3f, -9.7f), new float2(8.9f, -11.2f), new float2(13.1f, 4.4f), new float2(2.2f, 12.6f), new float2(-10.8f, 7.9f) };
+
+        private static TerrainSurfaceTileBuild BuildFormationTile(float plateauHeightMetres, bool formationEnabled, out TerrainTileData tileDataToDispose)
+        {
+            TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = formationEnabled;
+            try
+            {
+                return BuildReliefTile(new Vector2Int(0, 0), BuildPlateauField(FormationTestOutline, plateauHeightMetres), out tileDataToDispose);
+            }
+            finally
+            {
+                TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = true;
+            }
+        }
+
+        // Flat and formation builds emit the same grid, so wall vertices pair up by index.
+        private static float LargestPairedWallDisplacement(float plateauHeightMetres, out float largestColliderDifference)
+        {
+            TerrainTileData flatTileData;
+            TerrainTileData shapedTileData;
+            TerrainSurfaceTileBuild flatBuild = BuildFormationTile(plateauHeightMetres, false, out flatTileData);
+            TerrainSurfaceTileBuild shapedBuild = BuildFormationTile(plateauHeightMetres, true, out shapedTileData);
+            Vector3[] flatColliderVertices = flatBuild.tallWallColliderMesh.vertices;
+            Vector3[] shapedColliderVertices = shapedBuild.tallWallColliderMesh.vertices;
+            largestColliderDifference = flatColliderVertices.Length == shapedColliderVertices.Length ? 0f : float.MaxValue;
+            for (int vertexIndex = 0; vertexIndex < math.min(flatColliderVertices.Length, shapedColliderVertices.Length); vertexIndex++)
+                largestColliderDifference = math.max(largestColliderDifference, Vector3.Distance(flatColliderVertices[vertexIndex], shapedColliderVertices[vertexIndex]));
+            List<Vector3> flatWallVertices = WallVerticesInWorld(flatBuild, new Vector2Int(0, 0));
+            List<Vector3> shapedWallVertices = WallVerticesInWorld(shapedBuild, new Vector2Int(0, 0));
+            DisposeBuild(flatBuild, flatTileData);
+            DisposeBuild(shapedBuild, shapedTileData);
+            Assert.That(shapedWallVertices.Count, Is.EqualTo(flatWallVertices.Count), "flat reference emits the same grid");
+            float largestDisplacement = 0f;
+            for (int vertexIndex = 0; vertexIndex < math.min(flatWallVertices.Count, shapedWallVertices.Count); vertexIndex++)
+            {
+                float2 flatPoint = new float2(flatWallVertices[vertexIndex].x, flatWallVertices[vertexIndex].z);
+                float2 shapedPoint = new float2(shapedWallVertices[vertexIndex].x, shapedWallVertices[vertexIndex].z);
+                largestDisplacement = math.max(largestDisplacement, math.length(shapedPoint - flatPoint));
+            }
+            return largestDisplacement;
+        }
+
+        [Test]
+        public void FormationDisplacesTheFaceButNotTheCollider()
+        {
+            float largestColliderDifference;
+            float largestDisplacement = LargestPairedWallDisplacement(6f, out largestColliderDifference);
+            Assert.That(largestColliderDifference, Is.LessThan(1e-5f), "the formation must not touch the collider");
+            Assert.That(largestDisplacement, Is.GreaterThanOrEqualTo(0.2f), "a tall face is pushed out of the flat plane");
+        }
+
+        [Test]
+        public void FormationDisplacementScalesDownWithWallHeight()
+        {
+            float largestColliderDifference;
+            float lowWallDisplacement = LargestPairedWallDisplacement(0.4f, out largestColliderDifference);
+            Assert.That(lowWallDisplacement, Is.LessThanOrEqualTo(0.2f), "a 0.4 m wall gets a proportionally small formation");
+        }
+
+        [Test]
+        public void FormationWallsStayWatertightAcrossATileSeam()
+        {
+            float2[] outline = { new float2(30f, -10f), new float2(70f, -10f), new float2(70f, 10f), new float2(30f, 10f) };
+            TerrainSurfaceField field = BuildPlateauField(outline, 3f);
+            Vector2Int westCoordinate = new Vector2Int(0, 0);
+            Vector2Int eastCoordinate = new Vector2Int(1, 0);
+            TerrainTileData westTileData;
+            TerrainTileData eastTileData;
+            TerrainSurfaceTileBuild westBuild = BuildReliefTile(westCoordinate, field, out westTileData);
+            TerrainSurfaceTileBuild eastBuild = BuildReliefTile(eastCoordinate, field, out eastTileData);
+            List<Vector3> westWallVertices = WallVerticesInWorld(westBuild, westCoordinate);
+            List<Vector3> eastWallVertices = WallVerticesInWorld(eastBuild, eastCoordinate);
+            DisposeBuild(westBuild, westTileData);
+            DisposeBuild(eastBuild, eastTileData);
+
+            const float borderWorldX = 50f;
+            const float toleranceMetres = 1e-3f;
+            int borderVertexCount = 0;
+            int unmatchedBorderVertexCount = 0;
+            foreach (Vector3 westVertex in westWallVertices)
+            {
+                if (math.abs(westVertex.x - borderWorldX) > toleranceMetres) continue;
+                borderVertexCount++;
+                bool matched = false;
+                foreach (Vector3 eastVertex in eastWallVertices)
+                {
+                    if (Vector3.Distance(westVertex, eastVertex) <= toleranceMetres)
+                    {
+                        matched = true;
+                        break;
+                    }
+                }
+                if (!matched) unmatchedBorderVertexCount++;
+            }
+            Assert.That(borderVertexCount, Is.GreaterThan(0));
+            Assert.That(unmatchedBorderVertexCount, Is.EqualTo(0), "border wall vertices without a partner in the neighbour tile");
+        }
+
+        [Test]
+        public void ShoulderRollsTheRimAndKeepsTheTopEdge()
+        {
+            TerrainTileData flatTileData;
+            TerrainTileData shapedTileData;
+            TerrainSurfaceTileBuild flatBuild = BuildFormationTile(6f, false, out flatTileData);
+            TerrainSurfaceTileBuild shapedBuild = BuildFormationTile(6f, true, out shapedTileData);
+            List<Vector3> flatWallVertices = WallVerticesInWorld(flatBuild, new Vector2Int(0, 0));
+            List<Vector2> shapedUvs0 = new List<Vector2>();
+            List<Vector2> shapedUvs1 = new List<Vector2>();
+            shapedBuild.tileMesh.GetUVs(0, shapedUvs0);
+            shapedBuild.tileMesh.GetUVs(1, shapedUvs1);
+            Vector3[] shapedVertices = shapedBuild.tileMesh.vertices;
+            Vector3[] shapedNormals = shapedBuild.tileMesh.normals;
+            int topRowVertexCount = 0;
+            float largestTopEdgeDrift = 0f;
+            float largestShoulderNormalY = -1f;
+            int wallVertexOrdinal = 0;
+            for (int vertexIndex = 0; vertexIndex < shapedVertices.Length; vertexIndex++)
+            {
+                if (shapedUvs1[vertexIndex].x <= 0f) continue;
+                Vector3 flatVertex = flatWallVertices[wallVertexOrdinal++];
+                float heightBelowTop = shapedUvs1[vertexIndex].x - shapedUvs0[vertexIndex].y;
+                if (heightBelowTop >= 0.05f && heightBelowTop <= 0.3f)
+                    largestShoulderNormalY = math.max(largestShoulderNormalY, shapedNormals[vertexIndex].y);
+                if (heightBelowTop >= 1e-3f) continue;
+                topRowVertexCount++;
+                float2 topDrift = new float2(shapedVertices[vertexIndex].x - flatVertex.x, shapedVertices[vertexIndex].z - flatVertex.z);
+                largestTopEdgeDrift = math.max(largestTopEdgeDrift, math.length(topDrift));
+            }
+
+            DisposeBuild(flatBuild, flatTileData);
+            DisposeBuild(shapedBuild, shapedTileData);
+            Assert.That(topRowVertexCount, Is.GreaterThan(0));
+            Assert.That(largestTopEdgeDrift, Is.LessThan(1e-3f), "the top row stays on the flat rim edge");
+            Assert.That(largestShoulderNormalY, Is.GreaterThan(0.5f), "the shoulder just under the rim faces up");
         }
 
         [Test]

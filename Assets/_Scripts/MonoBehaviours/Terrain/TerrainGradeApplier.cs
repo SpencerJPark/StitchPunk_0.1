@@ -22,6 +22,7 @@ public class TerrainGradeApplier : MonoBehaviour
     static readonly int CliffGradeFaceAtlasMetresPropertyId = Shader.PropertyToID("_CliffGradeFaceAtlasMetres");
     static readonly int CliffWarmPlaneTintPropertyId = Shader.PropertyToID("_CliffWarmPlaneTint");
     static readonly int CliffLowBankPropertyId = Shader.PropertyToID("_CliffLowBank");
+    static readonly int CliffWallShapePropertyId = Shader.PropertyToID("_CliffWallShape");
 
     public TerrainGradePreset preset;
     public Light sun;
@@ -106,6 +107,7 @@ public class TerrainGradeApplier : MonoBehaviour
         Shader.SetGlobalVector(CliffWarmPlaneTintPropertyId, (Vector4)preset.wallWarmPlaneTint.linear);
         Color lowBankLinear = preset.wallLowBankColour.linear;
         Shader.SetGlobalVector(CliffLowBankPropertyId, new Vector4(lowBankLinear.r, lowBankLinear.g, lowBankLinear.b, preset.wallLowBankMaxHeightMetres));
+        Shader.SetGlobalVector(CliffWallShapePropertyId, new Vector4(preset.wallLowBankShape.x, preset.wallLowBankShape.y, preset.wallLowBankShape.z, preset.wallSnowDabSizeScale));
         if (preset.wallFaceAtlas != null)
         {
             Shader.SetGlobalTexture(CliffGradeFaceAtlasPropertyId, preset.wallFaceAtlas);

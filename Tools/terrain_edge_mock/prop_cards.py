@@ -255,20 +255,81 @@ def render_barrel():
     return downsample(canvas)
 
 
+WET_ROCK_MID = (68, 72, 70)
+WET_ROCK_SHADOW = (40, 44, 44)
+WET_ROCK_LIT = (110, 112, 106)
+MOSS_LIT = (92, 104, 72)
+MOSS_SHADE = (60, 70, 50)
+
+
+def paint_mask_color(canvas, mask, color):
+    canvas[mask > 0] = rgb_to_bgra(color)
+
+
+def ink_mask_contours(canvas, mask, width):
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    cv2.drawContours(canvas, contours, -1, rgb_to_bgra(ROCK_INK), int(width * SUPERSAMPLE), cv2.LINE_AA)
+
+
 def render_rock_stack():
+    """One squat mossy rock mass with strata cracks, outline chips and a drooping moss cap."""
     rng = np.random.default_rng(21)
     canvas = new_canvas()
-    contact_patch(canvas, CENTER_X, BASE_Y - 4, 110, 11)
-    # (center_x, center_y, radius_x, radius_y, moss); big base first, then the ones that sit on and beside it
-    boulders = [
-        (CENTER_X - 6, BASE_Y - 112, 100, 108, False),
-        (CENTER_X + 64, BASE_Y - 52, 50, 48, False),
-        (CENTER_X - 66, BASE_Y - 38, 46, 36, False),
-        (CENTER_X + 10, BASE_Y - 232, 66, 62, False),
-        (CENTER_X - 30, BASE_Y - 296, 38, 34, True),
-    ]
-    for center_x, center_y, radius_x, radius_y, moss in boulders:
-        paint_boulder(canvas, rng, center_x, center_y, radius_x, radius_y, moss)
+    mass_half_width, mass_half_height = 112.0, 102.0
+    mass_center_y = BASE_Y - mass_half_height + 2
+    top_y = mass_center_y - mass_half_height
+    contact_patch(canvas, CENTER_X, BASE_Y - 4, 118, 11)
+    body_points = rounded_blob(rng, CENTER_X, mass_center_y, mass_half_width, mass_half_height,
+                               squareness=3.3, wobble=0.045, point_count=72)
+    body_mask = fill_mask(body_points)
+    centroid = body_points.mean(axis=0)
+    paint_mask_color(canvas, body_mask, WET_ROCK_MID)
+    shadow_mask = cv2.bitwise_and(body_mask, cv2.bitwise_not(fill_mask(
+        (body_points - centroid) * 0.9 + centroid + np.array([-mass_half_width * 0.14, -mass_half_height * 0.16]))))
+    paint_mask_color(canvas, shadow_mask, WET_ROCK_SHADOW)
+    lit_mask = cv2.bitwise_and(body_mask, fill_mask(
+        (body_points - centroid) * 0.62 + centroid + np.array([-mass_half_width * 0.24, -mass_half_height * 0.2])))
+    paint_mask_color(canvas, lit_mask, WET_ROCK_LIT)
+    inner_mask = cv2.erode(body_mask, np.ones((7 * SUPERSAMPLE, 7 * SUPERSAMPLE), np.uint8))
+    # strata cracks: slightly tilted, stop short of the silhouette so the mass stays one piece
+    for crack_fraction in (0.42, 0.62, 0.8):
+        crack_y = top_y + mass_half_height * 2 * crack_fraction
+        tilt = rng.uniform(-9, 9)
+        crack_points = [(CENTER_X - 120, crack_y - tilt)]
+        for step in range(1, 9):
+            crack_points.append((CENTER_X - 120 + step * 30, crack_y - tilt + 2 * tilt * step / 8 + rng.uniform(-2.5, 2.5)))
+        crack_mask = np.zeros_like(body_mask)
+        cv2.polylines(crack_mask, [scaled(crack_points)], False, 255, int(2.2 * SUPERSAMPLE), cv2.LINE_AA)
+        keep = cv2.bitwise_and(crack_mask, inner_mask)
+        canvas[keep > 100] = rgb_to_bgra(ROCK_INK)
+    cv2.polylines(canvas, [scaled(body_points)], True, rgb_to_bgra(ROCK_INK), int(3.0 * SUPERSAMPLE), cv2.LINE_AA)
+    # chips: small ink notches biting into the outline
+    for chip_fraction in (0.18, 0.5, 0.78):
+        chip_index = int(len(body_points) * chip_fraction)
+        chip_x, chip_y = body_points[chip_index]
+        direction = np.array([CENTER_X - chip_x, mass_center_y - chip_y])
+        direction = direction / np.linalg.norm(direction)
+        tip = np.array([chip_x, chip_y]) + direction * 13
+        side = np.array([-direction[1], direction[0]]) * 9
+        cv2.fillPoly(canvas, [scaled([np.array([chip_x, chip_y]) + side, tip, np.array([chip_x, chip_y]) - side])],
+                     rgb_to_bgra(ROCK_INK), cv2.LINE_AA)
+    # moss cap: band over the top edge plus 4 drooping lobes, allowed to overhang the outline a little
+    cap_region = np.zeros_like(body_mask)
+    cv2.rectangle(cap_region, (0, int((top_y - 14) * SUPERSAMPLE)), (CARD_WIDTH * SUPERSAMPLE, int((top_y + 26) * SUPERSAMPLE)), 255, -1)
+    lobe_centers = [-80, -34, 14, 60, 96]
+    for lobe_center in lobe_centers:
+        lobe_depth = rng.uniform(34, 58)
+        lobe_width = rng.uniform(24, 32)
+        cv2.ellipse(cap_region, (int((CENTER_X + lobe_center) * SUPERSAMPLE), int((top_y + 24) * SUPERSAMPLE)),
+                    (int(lobe_width * SUPERSAMPLE), int(lobe_depth * SUPERSAMPLE)), 0, 0, 360, 255, -1, cv2.LINE_AA)
+    fat_body_mask = cv2.dilate(body_mask, np.ones((6 * SUPERSAMPLE, 6 * SUPERSAMPLE), np.uint8))
+    cap_mask = cv2.bitwise_and(cap_region, fat_body_mask)
+    cap_mask = cv2.morphologyEx(cap_mask, cv2.MORPH_CLOSE, np.ones((5 * SUPERSAMPLE, 5 * SUPERSAMPLE), np.uint8))
+    paint_mask_color(canvas, cap_mask, MOSS_SHADE)
+    cap_lit = cv2.bitwise_and(cap_mask, cv2.erode(cap_mask, np.ones((9 * SUPERSAMPLE, 9 * SUPERSAMPLE), np.uint8)))
+    cap_lit_shifted = np.roll(cap_lit, (-5 * SUPERSAMPLE, -4 * SUPERSAMPLE), axis=(0, 1))
+    paint_mask_color(canvas, cv2.bitwise_and(cap_mask, cap_lit_shifted), MOSS_LIT)
+    ink_mask_contours(canvas, cap_mask, 2.6)
     return binarize_alpha(downsample(canvas))
 
 

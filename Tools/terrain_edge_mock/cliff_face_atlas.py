@@ -766,7 +766,10 @@ PLATEAU_MASS_COLUMNS = 8
 PLATEAU_MASS_ROW_SPACING = 230.0
 PLATEAU_VERTICAL_BIAS = 0.5
 PLATEAU_WARM_MASS_CHANCE = 0.5
-PLATEAU_TARGET_BODY_MEAN = 0.47
+PLATEAU_TARGET_BODY_MEAN = 0.50
+PLATEAU_LIP_VALUE = 0.58
+PLATEAU_TONE_COMPRESSION = 0.25
+PLATEAU_TONE_CEILING = 0.18
 PLATEAU_WRAP_PAD = 24
 PLATEAU_PREVIEW_DIRECTORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews")
 PLATEAU_PREVIEW_PATH = os.path.join(PLATEAU_PREVIEW_DIRECTORY, "plateau_face_preview.png")
@@ -933,35 +936,122 @@ def draw_plateau_wedge_crevices(vertical_fracture_edge, rng):
     return mask.astype(np.float32) / 255.0, value
 
 
+PLATEAU_SUB_ROWS = 600
+PLATEAU_SUB_SPACING = 108.0
+PLATEAU_SUB_VERTICAL_BIAS = 1.15
+
+
+def build_plateau_chip_warp(rng):
+    # Coarse wobble plus chip-scale (4-20 px) jitter so no outline stays a straight polygon side.
+    warp_x = 8.0 * periodic_noise(HEIGHT, WIDTH, 30.0, 30.0, rng) + 4.5 * periodic_noise(HEIGHT, WIDTH, 9.0, 9.0, rng) + 1.2 * periodic_noise(HEIGHT, WIDTH, 3.0, 3.0, rng)
+    warp_y = 8.0 * periodic_noise(HEIGHT, WIDTH, 30.0, 30.0, rng) + 4.5 * periodic_noise(HEIGHT, WIDTH, 9.0, 9.0, rng) + 1.2 * periodic_noise(HEIGHT, WIDTH, 3.0, 3.0, rng)
+    return warp_x.astype(np.float32), warp_y.astype(np.float32)
+
+
+def remap_wrapped(image, warp_x, warp_y, interpolation):
+    grid_x, grid_y = np.meshgrid(np.arange(WIDTH, dtype=np.float32), np.arange(HEIGHT, dtype=np.float32))
+    return cv2.remap(image, grid_x + warp_x, grid_y + warp_y, interpolation, borderMode=cv2.BORDER_WRAP)
+
+
+def build_plateau_sub_labels(labels, warp_x, warp_y, rng):
+    # Second-level voronoi (0.5-1.2 m cells) inside every mass; combined with the mass label into one compact id.
+    rows = PLATEAU_SUB_ROWS
+    spacing = PLATEAU_SUB_SPACING
+    seeds = []
+    column_count = int(round(WIDTH / spacing))
+    row_count = int(math.ceil(rows / spacing)) + 2
+    for column in range(column_count):
+        for row in range(-1, row_count):
+            seeds.append(((column + 0.5 + rng.uniform(-0.45, 0.45) + 0.5 * (row % 2)) * WIDTH / column_count,
+                          (row + 0.5 + rng.uniform(-0.45, 0.45)) * spacing))
+    grid_x, grid_y = np.meshgrid(np.arange(WIDTH, dtype=np.float32), np.arange(rows, dtype=np.float32))
+    grid_x = grid_x + warp_x[:rows] * 1.3
+    grid_y = grid_y + warp_y[:rows] * 1.3
+    best_distance = np.full((rows, WIDTH), np.inf, np.float32)
+    sub = np.zeros((rows, WIDTH), np.int32)
+    for shift_x in (-WIDTH, 0, WIDTH):
+        for seed_index, (seed_x, seed_y) in enumerate(seeds):
+            distance = (grid_x - (seed_x + shift_x)) ** 2 + (PLATEAU_SUB_VERTICAL_BIAS * (grid_y - seed_y)) ** 2
+            closer = distance < best_distance
+            best_distance = np.where(closer, distance, best_distance)
+            sub = np.where(closer, seed_index, sub)
+    sub_full = np.zeros(labels.shape, np.int32)
+    sub_full[:rows] = sub
+    sub_full[rows:] = sub[-1:]
+    combined = labels.astype(np.int64) * 4096 + sub_full
+    _unique, compact = np.unique(combined, return_inverse=True)
+    return compact.reshape(labels.shape).astype(np.int32)
+
+
+def build_plateau_sub_ink(sub_labels, rng):
+    count = int(sub_labels.max()) + 1
+    keep = rng.random(count) < 0.75
+    edge = np.zeros(sub_labels.shape, np.uint8)
+    for axis in (0, 1):
+        neighbour = np.roll(sub_labels, -1, axis=axis)
+        boundary = (sub_labels != neighbour) & (keep[sub_labels] | keep[neighbour])
+        if axis == 0:
+            boundary[-1, :] = False
+        edge[boundary] = 255
+    return dilate_wrapped(edge, 3)
+
+
+def apply_plateau_ledges(values, rng):
+    # Thin lit top line over a fading dark undercut, slightly tilted and broken into segments.
+    for _ledge in range(int(rng.integers(4, 7))):
+        start_x = rng.uniform(0, WIDTH)
+        base_y = rng.uniform(110, 440)
+        tilt = rng.uniform(-0.08, 0.08)
+        segment_start = 0.0
+        total_length = rng.uniform(128, 512)
+        while segment_start < total_length:
+            segment_length = rng.uniform(60, 200)
+            if rng.random() < 0.75:
+                lit_thickness = int(rng.integers(3, 5))
+                shadow_depth = int(rng.integers(6, 15))
+                shadow_strength = rng.uniform(0.08, 0.15)
+                fade = (1.0 - np.arange(shadow_depth, dtype=np.float32) / shadow_depth) * shadow_strength
+                for offset in range(int(min(segment_length, total_length - segment_start))):
+                    along = segment_start + offset
+                    column = int(start_x + along) % WIDTH
+                    top = int(base_y + tilt * along + 3.0 * math.sin(along / 17.0))
+                    values[top:top + lit_thickness, column] += 0.16
+                    values[top + lit_thickness:top + lit_thickness + shadow_depth, column] -= fade[:max(0, min(shadow_depth, HEIGHT - top - lit_thickness))]
+            segment_start += segment_length + rng.uniform(20, 90)
+    return values
+
+
 def build_plateau_lip(rng):
-    bottoms = np.zeros(WIDTH, np.float32)
-    lip_values = np.zeros(WIDTH, np.float32)
-    cursor = 0
-    while cursor < WIDTH:
-        chunk = int(rng.uniform(128, 384))
-        if WIDTH - cursor - chunk < 128:
-            chunk = WIDTH - cursor
-        bottoms[cursor:cursor + chunk] = rng.uniform(38, 77)
-        lip_values[cursor:cursor + chunk] = rng.uniform(0.70, 0.82)
-        cursor += chunk
-    column_index = np.arange(WIDTH, dtype=np.float32)
-    for _notch in range(int(rng.integers(14, 22))):
-        center = rng.uniform(0, WIDTH)
-        half_width = rng.uniform(8, 20)
-        depth = rng.uniform(6, 16)
-        distance = np.minimum(np.abs(column_index - center), np.minimum(np.abs(column_index - center + WIDTH), np.abs(column_index - center - WIDTH)))
-        # Asymmetric V so the notch reads as a broken chip, not a symmetric tooth.
-        skew = rng.uniform(0.5, 1.5)
-        profile = np.clip(1.0 - distance / (half_width * skew), 0.0, 1.0)
-        bottoms = bottoms - depth * profile
-    bottoms = np.clip(bottoms, 26.0, 80.0)
+    # One continuous band; ragged lobed bottom edge, short cracks rising from it, gentle tone drift.
+    bottoms = (56.0 + 12.0 * periodic_noise(2, WIDTH, 45.0, 45.0, rng)[0] + 7.0 * periodic_noise(2, WIDTH, 14.0, 14.0, rng)[0]
+               + 3.0 * periodic_noise(2, WIDTH, 5.0, 5.0, rng)[0]).astype(np.float32)
+    bottoms = np.clip(bottoms, 38.0, 77.0)
     rows = np.arange(HEIGHT, dtype=np.float32)[:, None]
     lip_mask = rows < bottoms[None, :]
-    lip_image = lip_values[None, :] * (1.0 - 0.10 * np.clip(rows / bottoms[None, :], 0.0, 1.0))
-    lip_image = lip_image + 0.025 * periodic_noise(HEIGHT, WIDTH, 2.0, 2.0, rng) + 0.03 * periodic_noise(HEIGHT, WIDTH, 25.0, 10.0, rng)
+    tone = PLATEAU_LIP_VALUE + 0.035 * periodic_noise(2, WIDTH, 70.0, 70.0, rng)[0] + 0.015 * periodic_noise(2, WIDTH, 12.0, 12.0, rng)[0]
+    tone = np.clip(tone, PLATEAU_LIP_VALUE - 0.05, PLATEAU_LIP_VALUE + 0.05)
+    lip_image = tone[None, :] * (1.0 - 0.06 * np.clip(rows / bottoms[None, :], 0.0, 1.0))
+    lip_image = lip_image + 0.012 * periodic_noise(HEIGHT, WIDTH, 2.0, 2.0, rng)
+    crack_mask = np.zeros((HEIGHT, WIDTH), np.uint8)
+    cursor = float(rng.uniform(0, 80))
+    while cursor < WIDTH:
+        column = int(cursor)
+        bottom = float(bottoms[column])
+        crack_height = bottom * rng.uniform(0.33, 0.66)
+        lean = rng.uniform(-0.35, 0.35)
+        for shift_x in (-WIDTH, 0, WIDTH):
+            cv2.line(crack_mask, (column + shift_x, int(bottom)), (int(column + shift_x + lean * crack_height), int(bottom - crack_height)), 255, 3, cv2.LINE_AA)
+        cursor += rng.uniform(64, 192)
+    crack_alpha = blur_wrapped(crack_mask, 0.6).astype(np.float32) / 255.0
+    lip_image = lip_image * (1.0 - crack_alpha) + PLATEAU_INK_VALUE * crack_alpha
     outline = (lip_mask & ~np.roll(lip_mask, -1, axis=0)) | (lip_mask & ~np.roll(lip_mask, -1, axis=1)) | (lip_mask & ~np.roll(lip_mask, 1, axis=1))
     outline = dilate_wrapped(outline.astype(np.uint8) * 255, 6)
-    return lip_mask, lip_image, outline
+    # Ragged dark undercut directly under the lip so it reads as overhanging the face.
+    band_depth = np.clip(14.0 + 5.0 * periodic_noise(2, WIDTH, 1.0, 1.0, rng)[0] * 1.0, 8.0, 20.0)
+    below = rows - bottoms[None, :]
+    shadow_alpha = np.where((below >= 0) & (below < band_depth[None, :]), 1.0 - 0.6 * below / band_depth[None, :], 0.0).astype(np.float32)
+    shadow_value = rng.uniform(0.25, 0.35, WIDTH).astype(np.float32)[None, :]
+    return lip_mask, lip_image, outline, shadow_alpha, shadow_value
 
 
 def write_plateau_previews(grey):
@@ -980,14 +1070,27 @@ def build_plateau():
     seeds = sample_plateau_mass_seeds(rng)
     labels, relative_x, relative_y = build_plateau_mass_labels(seeds)
     values, warmth, facets = shade_plateau_masses(labels, relative_x, relative_y, len(seeds), rng)
+    detail_rng = np.random.default_rng(PLATEAU_SEED + 1)
+    warp_x, warp_y = build_plateau_chip_warp(detail_rng)
+    values = remap_wrapped(values, warp_x, warp_y, cv2.INTER_LINEAR)
+    warmth = remap_wrapped(warmth, warp_x, warp_y, cv2.INTER_LINEAR)
+    facets = remap_wrapped(facets, warp_x, warp_y, cv2.INTER_NEAREST)
+    labels = remap_wrapped(labels, warp_x, warp_y, cv2.INTER_NEAREST)
+    sub_labels = build_plateau_sub_labels(labels, warp_x, warp_y, detail_rng)
+    sub_count = int(sub_labels.max()) + 1
+    sub_tone = detail_rng.uniform(0.05, 0.10, sub_count) * np.where(detail_rng.random(sub_count) < 0.5, -1.0, 1.0)
+    values = values + sub_tone[sub_labels].astype(np.float32)
     values = values + 0.015 * periodic_noise(HEIGHT, WIDTH, 1.3, 1.3, rng) + 0.025 * periodic_noise(HEIGHT, WIDTH, 40.0, 40.0, rng) + 0.02 * periodic_noise(HEIGHT, WIDTH, 6.0, 14.0, rng)
 
     meters_below_rim = np.arange(HEIGHT, dtype=np.float32) / PIXELS_PER_METER
     darkening = np.interp(meters_below_rim, [0.0, 1.4, 4.0, 6.0, 8.0], [1.0, 1.0, 0.65, 0.5, 0.5]).astype(np.float32)
     values = values * darkening[:, None]
-    values = values - 0.08 * build_plateau_overhang_occlusion(labels)
+    values = values - 0.08 * build_plateau_overhang_occlusion(labels) - 0.06 * build_plateau_overhang_occlusion(sub_labels)
     body_rows = slice(77, 512)
     values = values * (PLATEAU_TARGET_BODY_MEAN / float(values[body_rows].mean()))
+    # Soft rock: squeeze mass tone toward the body mean; ink, ledges and crevices are added after and stay dark.
+    values = PLATEAU_TARGET_BODY_MEAN + (values - PLATEAU_TARGET_BODY_MEAN) * PLATEAU_TONE_COMPRESSION
+    values = np.minimum(values, PLATEAU_TARGET_BODY_MEAN + PLATEAU_TONE_CEILING)
 
     mass_ink, vertical_fracture_edge = build_plateau_mass_ink(labels, facets, rng)
     crack_alpha = blur_wrapped(draw_plateau_hairline_cracks(rng), 0.6)
@@ -995,9 +1098,13 @@ def build_plateau():
     values = values - 0.08 * blur_wrapped(crevice_alpha, 6.0) * (1.0 - crevice_alpha)
     ink_alpha = np.maximum(blur_wrapped(mass_ink, 0.7).astype(np.float32) / 255.0, crack_alpha)
     values = values * (1.0 - crevice_alpha) + crevice_value * crevice_alpha
+    sub_ink_alpha = blur_wrapped(build_plateau_sub_ink(sub_labels, detail_rng), 0.7).astype(np.float32) / 255.0
+    ink_alpha = np.maximum(ink_alpha, 0.5 * sub_ink_alpha)
     values = values * (1.0 - ink_alpha) + PLATEAU_INK_VALUE * ink_alpha
+    values = apply_plateau_ledges(values, detail_rng)
 
-    lip_mask, lip_image, lip_outline = build_plateau_lip(rng)
+    lip_mask, lip_image, lip_outline, lip_shadow_alpha, lip_shadow_value = build_plateau_lip(detail_rng)
+    values = values * (1.0 - lip_shadow_alpha) + lip_shadow_value * lip_shadow_alpha
     values = np.where(lip_mask, lip_image, values)
     lip_outline_alpha = blur_wrapped(lip_outline, 0.7).astype(np.float32) / 255.0
     values = values * (1.0 - lip_outline_alpha) + PLATEAU_INK_VALUE * lip_outline_alpha

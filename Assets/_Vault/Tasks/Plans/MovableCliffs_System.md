@@ -111,6 +111,14 @@ One function answers "how high is the ground here". The mesh, the units and the 
 - **MC-D10 Removed in the same wave that replaces them:** `baseTerraceLevels`, `handTerraceLevels`, both step-kind
   arrays, `rollIndex`, `TerraceRamp` + `TerraceRampMeshBuilder`, the noise plateau field and
   raster, the lip and foot ribbons. No migration: generated worlds are regenerated (RandomWorld, TerrainWorld).
+- **MC-D14 One rock formation for every wall (owner, 2026-11-29).** Owner: "in the references it's the same rocky
+  formation for how all the walls are shaped... it's not specialized per region, only difference per region is texture,
+  but the mesh is same rocky pattern." Every wall mesh (cliff, outcrop, sand step, bank) is the same formation built in
+  `TerrainSurfaceTileMeshBuilder`: subdivided grid, bulging relief columns with some stepped blocks, a rounded rim
+  shoulder, a flared foot skirt. Wall height is the only input that scales it (`SharedRockFormation(height)`, calibrated
+  at 7 m: relief 1.0, column 1.6, shoulder 0.6, skirt 0.8 m). Per region only textures differ: face atlas, lip/foot
+  colours, what the shoulder carries (snow, moss, sand), the grade preset. Style assets do not change shape; the
+  remaining per-style geometry (face lean, outline detail of the game's Rock/DirtBank) is folded in round 11.
 
 ### Tools (EditorStyleGuide.md applies; audit R01, R02, R07, R12 at minimum; captures before and after)
 - **MC-D11a The brush stays, and it makes objects (owner, 2026-11-28: "I draw the plateau with the brush but can
@@ -135,7 +143,8 @@ One function answers "how high is the ground here". The mesh, the units and the 
 
 ### Look (each maps to a row of the table in section 1)
 - **MC-L1 Height.** Tall steps 5 to 9 m (style range), low ledges 0.5 to 0.7 m. Face leans back 6 to 10 degrees.
-- **MC-L2 Facets.** Wall vertices only at detailed-outline points; normals flat per facet; face tone quantised to
+- **MC-L2 Facets.** (Amended by MC-D14: the wall is a relief grid, not flat facets; shading comes from its normals and
+  the relief value channel, and every style shares it.) Wall vertices only at detailed-outline points; normals flat per facet; face tone quantised to
   three steps from facet-versus-sun; a 3 to 5 cm ink crease at every corner.
 - **MC-L3 Face art = one strip atlas per style** (`CliffFace_<Style>.png`, tiles along the wall every 16 m): lip band
   (top 0.6 m, chipped, lighter), body (world-metre tiling, ink cracks of uneven length with forks), foot band (bottom
@@ -161,14 +170,16 @@ One function answers "how high is the ground here". The mesh, the units and the 
   (lines 283 and 455), which moves their `tree1` and `StumpCard` renderers to layer 8. Only GameObjects that carry a
   `Collider` get layer 8; renderers keep their prefab layer. `Cards_n` dressing meshes are already on layer 0.
   Their ink stays in the sprite.
-- **MC-L12 Ground edges and the shore are in scope (Edges3, and the Edges2 dirt bank).** One rule for every
+- **MC-L12 Ground edges and the shore are in scope (Edges3, and the Edges2 dirt bank).** (MC-D14: the sand step and the
+  bank are the same rock formation as the cliffs at a smaller height; only their skin differs.) One rule for every
   ground-to-ground and ground-to-water edge, sketched as `ragged` in `edge_recreations.py`: distance to the clean
   outline plus noise at three sizes (about 4 m, 1.2 m, 0.4 m), cut at zero. Then the dressing, each optional per
   edge set: a darker wet rim just inside, pebble or tuft islands just outside, an ink line that breaks and swells,
   a pale foam line following the waterline, and drawn underwater shelves (pale slabs with long ink striations).
   A low ledge (Edges2 left, Edges3 top right) is this edge plus a 0.3 to 0.7 m dark step and hatching.
   How this meets `TerrainEdgeTiles_System.md` (painted 16-case sets) is MC-Q5.
-- **MC-L13 Recreation scenes.** `Assets/Scenes/EdgeRecreations/Edges1.unity`, `Edges2.unity`, `Edges3.unity`: terrain
+- **MC-L13 Recreation scenes.** (MC-D14: every rock wall in the three scenes uses one recreation style,
+  `CliffStyle_RecreationRock`, so the outline generator is shared too; regions differ only by texture and grade.) `Assets/Scenes/EdgeRecreations/Edges1.unity`, `Edges2.unity`, `Edges3.unity`: terrain
   laid out from the outlines traced in `edge_recreations.py` (pixel coordinates at 2000 x 1125), camera matched to
   the screenshot, grade preset per scene (NightBlue, DuskOlive, RainGrey). Characters, creatures and fire are left
   out; trees, rocks and the cave arch are in, because they sell the edges. Every look round captures all three.
@@ -709,6 +720,77 @@ loop). Read that section once. Differences for this spec:
 | A11 | n/a | n/a | n/a |
 | A12 | n/a | n/a | PASS marginal (1 px line) |
 | A13 | n/a | MARGINAL (sloped hatched band, pale edge; even width; no drooping cap) | n/a |
+| A14 | PASS | PASS | PASS |
+
+- 2026-11-29 **look round 10** (sheets and overlays `Tasks/Captures/MovableCliffs_LookRound10_2026-11-29/sheet_edgesN_round10.png`,
+  `overlay_edgesN_round10.png`; intermediates round10a-d kept; game check `GameLeanCheck_RandomWorld_Tile_1_-1.png`).
+  - **Observer corrections to round 9 (recorded):** Edges2 pines all one orange-tan, near-identical copies (half should be
+    blue-grey/teal with navy shadow, khaki pale cream-olive); Edges2 bank reads as a raised kerb/road of even width; Edges1
+    upper face over-frosted, blown-out white blob on the lower ground at sheet x 1450 y 490; Edges3 needles bank met the
+    sand as a grey stone slope band (should be brown dirt with needle litter).
+  - **Owner, mid-round (reprioritised the round):** (1) "the rock formations are really the issue still, the bevels seem
+    off along with the shapes of the cliffs and textures." (2) "3 is off too if you look at the hard edge and water, the
+    edges should be the focus." (3) "in the references it's the same rocky formation for how all the walls are shaped...
+    it's not specialized per region, only difference per region is texture, but the mesh is same rocky pattern." -> MC-D14.
+    Pines, props and dapple were parked; edges first on all three scenes.
+  - **Built:** (a) **Shared rock formation** (MC-D14) in the mesher: every wall piece is a grid (columns every
+    clamp(column/4, 0.08, 0.35) m, 16 end-concentrated rows); `ApplyWallRelief` displaces along the coincident-averaged
+    outward direction by shoulder (quarter-circle roll, width noise, chips) + skirt (concave flare) + relief (cellular
+    columns blended 0.4 toward stepped blocks), all from the vertex's own wall height and world position (watertight
+    across tiles), recomputes normals, writes uv1.y = 1 + relief fraction. Collider untouched. Fixtures:
+    `FormationDisplacesTheFaceButNotTheCollider`, `FormationDisplacementScalesDownWithWallHeight`,
+    `FormationWallsStayWatertightAcrossATileSeam` (shown to fail with tile-local coordinates: 32 border vertices),
+    `ShoulderRollsTheRimAndKeepsTheTopEdge`, `EveryWallOfALeanedPlateauLeans`. (b) **Lean normal bug fixed:**
+    `SmoothMinorWallCreaseNormals` zeroed normal y, so round 9's leaned walls (game included) were lit as vertical.
+    (c) Wall shader: `_ReliefShade` (recess dark, column lift, relief walls only), shoulder rows carry dense rim snow dabs
+    and the lip colour (upper half only), low-bank skin gated on lean (normal y > 0.5) and below the top 12 cm, bank v2
+    via `_CliffWallShape` (ragged visible width, needle litter, pale-edge strength), snow dab size scale.
+    (d) `CliffFace_Plateau` atlas: broken sub-masses, ledges, chipped edges, contrast compressed (screen spread .624 ->
+    .243), lip one ragged band. (e) Edges1: face snow sparser/smaller (`wallSnowCover` (0.75,1.6,0.45,1.6), dab scale
+    0.6); white blob = foot drift blowing out in a sunlit cloud gap -> drift 0.55 at 1.8 m. (f) Edges2: east side
+    retraced edge-on; per-tree colour from the reference (13 of 28 blue-grey), 4 card variants per colour, size jitter
+    0.75-1.25, cards repainted (khaki p98 (207,183,135), blue-grey (146,156,154), dark interiors), tints for the dusk
+    light; moss-cap rim tufts `EdgeTufts_MossCap`. (g) Edges3: needles slope is brown dirt with litter (it is a 2.17 m
+    wall to the sea floor, not 0.35 m), moss blobs off the needles rim, rock stack one squat mossy block.
+    (h) `recreation_compare.py`: Edges2 `face` is wall-only (reads `<capture>_notrees.png`).
+  - **Found:** walls measure from the base terrain (uv1.x is the truth); the grade applier pushes globals on an editor tick,
+    so capture in a later call than the preset change; relief alone barely reads on a back-lit face (round 10b), value
+    has to come from the relief channel too; relief opens a crack where two plateaus' walls meet at a T-junction (Edges1
+    left tier, sheet x ~1380); an acute wedge tip in RandomWorld shows a sky sliver (pre-existing, also in the old mesh).
+  - **Decisions (owner asleep for part, recorded):** MC-D14 (above). Face lean stays per style for one more round (the
+    Edges2 bank and Edges3 needles read only as leaned slopes; round 11 makes lean a function of height). Bank skin is
+    selected by lean + height until a per-plateau skin id exists. The game's Rock/DirtBank outline settings are left
+    untouched this round (RandomWorld uses them); recreation styles Outcrop/Shore are no longer used.
+  - **Game-scene check (brief item 3):** RandomWorld `Tile_1_-1` rebuilt in memory through `TerrainTileBuilder.Rebuild`
+    (then reverted from git, scene not saved): leaned walls with the shared formation show no holes along runs or at
+    obtuse corners and no floating dressing; foot tufts sit at the lean foot and are partly buried by the skirt; one sky
+    sliver at an acute wedge tip predates round 10. Saved RandomWorld meshes still hold the old flat walls until rebuilt.
+  - Measured (capture / reference): Edges1 top .702/.674, top-left .476/.452, face .187/.167 (spread .146/.061), lower
+    .281/.318. Edges2 ground .169/.185, ground_left .155/.148, face(wall) .279/.311 (spread .201/.120; round 9 .200 with
+    trees in), outcrop top .150/.156. Edges3 sand .540/.573, wet .363/.337, shelf .307/.322, water .166/.170.
+  - Verdict (harsh, edges first). **A0: Edges1 MARGINAL (closest yet), Edges2 FAIL, Edges3 FAIL.** Edges1: columns bulge,
+    snow drifts over a rolled shoulder in dabs, foot scalloped; fails on the T-junction crack at the left tier, a hard
+    inked foot line, the dapple band still missing. Edges2: rolled lip and block relief read as rock, but the face is pale
+    crazed plaster (ink cracks too heavy, too light and pink), the shoulder a cream band where the reference lip is grey
+    and mossy, the bank still an even brown band. Edges3: the sand edge is still a crisp polyline with a thin pale lip and
+    an even wet ring (owner: "the hard edge and water"); no crumble, chunks, islands or shallow translucency yet.
+
+| A | Edges1 | Edges2 | Edges3 |
+|---|---|---|---|
+| A0 | MARGINAL (closest yet) | FAIL | FAIL (hard sand edge) |
+| A1 | PASS | PASS | n/a |
+| A2 | PASS | PASS | PASS |
+| A3 | PASS (relief creases) | MARGINAL (crack ink too heavy) | PASS |
+| A4 | PASS | FAIL (bank band even width) | MARGINAL (even wet ring) |
+| A5 | PASS (dabs over the shoulder) | MARGINAL (moss cap thin) | n/a |
+| A6 | PASS (face/top .27 vs .25) | PASS | PASS |
+| A7 | PASS | PASS | PASS |
+| A8 | PASS | PASS | PASS |
+| A9 | PASS | PASS | PASS |
+| A10 | n/a | n/a | n/a |
+| A11 | n/a | n/a | n/a |
+| A12 | n/a | n/a | FAIL (no crumble, islands or translucency; owner) |
+| A13 | n/a | FAIL (bank reads as a band; lip cream not mossy) | n/a |
 | A14 | PASS | PASS | PASS |
 
 ## 9. What comes next (outline only; each becomes its own spec)

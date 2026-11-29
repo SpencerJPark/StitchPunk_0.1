@@ -36,11 +36,15 @@ public class TerrainGradePreset : ScriptableObject
     public float wallFaceAtlasMetresTall;
     [Tooltip("Multiplies face planes the atlas marks warm (atlas alpha below 1); white = off.")]
     public Color wallWarmPlaneTint = Color.white;
-    [Tooltip("Walls lower than this draw as a sloped dirt bank in wallLowBankColour (pale top edge, ink hatching); 0 = off.")]
+    [Tooltip("Walls lower than this and leaned past 30 degrees draw as a sloped dirt bank in wallLowBankColour (pale top edge, ink hatching); 0 = off.")]
     public float wallLowBankMaxHeightMetres;
     public Color wallLowBankColour = new Color(0.42f, 0.32f, 0.22f);
+    [Tooltip("Low bank shape: x = visible band width variation 0-1 (dark ragged lower part), y = needle litter 0-1 instead of hatching, z = pale top edge strength 0-1.")]
+    public Vector3 wallLowBankShape = new Vector3(0f, 0f, 1f);
 
     public Color wallSnowColour = new Color(0.86f, 0.89f, 0.95f);
     [Tooltip("x = rim lip coverage 0-1, y = rim lip depth metres, z = body speck density 0-1, w = foot climb metres; all zero = no snow.")]
     public Vector4 wallSnowCover;
+    [Tooltip("Scales the size of the face snow dabs; 0 or 1 = default.")]
+    public float wallSnowDabSizeScale = 1f;
 }
