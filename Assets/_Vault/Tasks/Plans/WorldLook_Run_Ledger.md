@@ -791,3 +791,50 @@ fill = 1.38 / 1.36 / 1.18. The clump colour had been an authored constant, never
   edge.
 
 **Next:** three verifiers on round 19 (reference regions quoted); round 20 from their rows plus the foot-corner rectangle.
+
+## Entry 23 (2026-11-29, round 19 verifier pass, all three scenes, reference regions quoted)
+
+Rows passing: Edges1 2 (R6, R8), Edges2 0, Edges3 0. Previous pass (round 16): 3 / 1 / 0. Two R7 fails are near-ties in the
+reference (Edges1 margin 0.521 vs rim 0.509; Edges3 face/rim/shelf within 0.03) and are recorded as NEAR-TIE, not as look fails.
+Verifier variance remains large: Edges1's R1 and R7 passed on round 15 and fail on round 19 with no outline change.
+
+**Edges1 (measured on 3x crops):**
+- Foot's inside corner (730-1000, 780-930): a pale mound ~270 x 150 px made of a PIXEL DITHER of light and dark squares with
+  banding lines. Reference: soft fringe and cast shadow.
+- R2: margin width now 25-110 px (ref 15-70) but a flat slab with a hard edge, not lit rock. Fill reaches the rim ~30-35 % (this
+  verifier's reference estimate 60-70 %; round 15's verifier said ~40 % for the same reference: the target is uncertain x2).
+- R3: 3-4 clumps per 500 px (ref 6-8); several are separated from the fill above by a band of bare margin (1100-1250, 450-490).
+- R4: seams at x~790-810 (known builder seam) and x~955; ruler-straight ink strokes (290-350, 650-850).
+- R5: fringe ~85 % (ref ~90 %) but a smooth blob band with no spiky tips; a straight dark step on the lower ground at y~1050-1070.
+- R8: tier side wall ours 45-60 px wide, 380 px long, step 120-170 px; ref 15-25 px wide, 230 px long, step 90-110 px.
+  (So D-40's 2.6 m overshot: the step should be ~2.0 m. One correction, then frozen.)
+
+**Edges2:** single block with a near-horizontal rim; reference has a diagonal rim (1282,172)-(1490,260)-(1562,216) and an upper
+step at (1560-1780, 180-300). Verifier's own trace: foot off ~70 px at x 1390, rim ~48 px at x 1300, bank ~40 px at y 340. Three
+full-height straight dark lines at x~1298, 1570, 1850 (ref: none on the lower face). Foot: three flat-bottomed moss lumps 40-60 px
+(ref: thin contact strip with 10-20 px ragged tufts). Bank: even 30-45 px ribbon (ref: 8-30 px, varying). Ground mottling and
+repeating squiggle glyphs (spread 1.78 / 2.21).
+
+**Edges3 (with the margin-not-wall vocabulary):** a black outline stroke round the sand (6-8 px south, ~22 px NE) where the
+reference has none; a dark ledge 50-60 px under the south edge with a second outline, shelf starting 60 px lower (ref: shelf
+begins at the foam line); margin edges smooth blobs (ref: sand breaks over the wet rock in ragged lobes every 30-60 px); foam a
+faint straight broken sliver (ref: continuous, 4-6 px, angular, full width); left shelf too visible.
+
+**Director's reading:**
+1. Clumps not joining the fill above: the wall samples the cluster mask at ITS OWN world XZ, which sits outward of the rim by the
+   shoulder plus 0.14 x depth (up to ~1 m), so top and wall read different texels of the same mask. Fix: the wall evaluates the
+   mask at the rim point (its XZ pulled back along the outward normal by its own outward offset).
+2. The corner dither: the ground's foot fringe uses a direction "away from the wall" that is undefined in a concave corner.
+3. Two independent verifiers and the director now read a second level in Edges2's reference; lead C's verifier measured it at
+   ~40 px. D-41 is REINSTATED in reduced form: one low upper block (~0.8 m) on the right part, plus the diagonal rim.
+4. Edges3's "dark ledge" is the sand's wall seen through water between the rim and where the shelf begins: the shelf's outline
+   must run UNDER the sand's south edge (layout), and the rim ink is a per-grade strength (the reference's sand has no stroke).
+
+**Decisions:** D-44 wall samples the cluster mask at the rim point. D-45 `Edges1LeftTierExtraMetres` 2.6 -> 2.0 (measured 90-110 px;
+final). D-46 rim/outline ink strength is a per-grade value; RainGrey 0 on tops. D-47 the stored Edges2 reference outline is
+replaced by the fresh traces (three verifiers agree it is wrong). D-48 foot fringe on the ground fades out where the wall field's
+foot gradient is ill-defined (concave corners) instead of dithering.
+
+**Next (round 20, three leads on separate files):** (A) shaders: D-44, D-46, D-48, spiky fringe tips, margin as lit rock.
+(B) layout + trace: D-41 reduced, D-45, D-47, Edges3 shelf under the sand's south edge. (C) water: continuous angular foam line;
+deeper tint on the far shelves.
