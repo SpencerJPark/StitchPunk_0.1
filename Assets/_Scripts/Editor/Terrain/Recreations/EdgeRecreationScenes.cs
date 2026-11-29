@@ -25,6 +25,8 @@ public static class EdgeRecreationScenes
     const float Edges1LeftTierExtraMetres = 1f;
     // 4 m spans about 200 px at this camera, the reference wall height; 8.5 m spanned 460 px (measured round 5).
     const float Edges2OutcropHeightMetres = 4f;
+    // With the DirtBank lean this slope spans ~2 m, the reference's 30-50 px bank band at the back-left of the frame (0.6 m drew ~17 px, round 9a).
+    const float Edges2PitDepthMetres = 1.0f;
 
     static readonly Vector2[] Edges1LeftTierRim =
     {
@@ -271,9 +273,19 @@ public static class EdgeRecreationScenes
     // Hue solved from the open-wall median ((81,70,54) at (.86,.76,.66) vs reference (80,76,72); the dusk ambient is yellow, so blue
     // sits highest), then x0.6 linear for the face region (.352 vs .274) once the atlas contrast was pulled in (round 8b).
     // Then x1.12 for the face region (.247 vs .274) once rolled notches were off (round 8 final).
-    static readonly Color Edges2WallFaceColour = new Color(0.56f, 0.54f, 0.55f);
-    static readonly Color Edges2WallLipColour = new Color(0.67f, 0.64f, 0.64f);
-    static readonly Color Edges2WallFootColour = new Color(0.38f, 0.36f, 0.37f);
+    // Round 9: bluer again on the whole-face atlas, which rendered yellow-beige (b/r 0.75 vs the reference's grey ~0.9).
+    static readonly Color Edges2WallFaceColour = new Color(0.53f, 0.53f, 0.62f);
+    static readonly Color Edges2WallLipColour = new Color(0.63f, 0.62f, 0.70f);
+    static readonly Color Edges2WallFootColour = new Color(0.35f, 0.35f, 0.42f);
+    const float Edges2FaceAtlasMetresTall = 8f;
+    static readonly Color Edges2WarmPlaneTint = new Color(1.35f, 1.12f, 0.85f);
+    static readonly Color Edges2LowBankColour = new Color(0.30f, 0.24f, 0.18f);
+
+    // MC-L1 lean per style. A dirt bank or a shore step leans far enough to read as a slope from above (round 9).
+    static readonly (string styleName, float leanDegrees)[] RecreationFaceLeanDegrees =
+    {
+        ("Rock", 8f), ("Outcrop", 10f), ("DirtBank", 63f), ("Shore", 8f)
+    };
 
     static void ApplyRecreationWallValues()
     {
@@ -290,11 +302,14 @@ public static class EdgeRecreationScenes
         {
             nightBlue.wallSnowColour = new Color(0.84f, 0.87f, 0.94f);
             // Soft dabs (round 8) need a deeper spill: the reference scatters them over the upper ~40 % of the 7 m face.
-            nightBlue.wallSnowCover = new Vector4(1.0f, 2.6f, 0.6f, 1.6f);
+            // Round 9: deeper spill and more specks so sparse dabs reach the lower two thirds.
+            nightBlue.wallSnowCover = new Vector4(1.0f, 3.0f, 1.0f, 1.6f);
             // Dapple placement is world-noise luck: picked by a 68-capture sweep scored on region luminance plus pattern correlation (round 7).
             nightBlue.cloudScaleMetres = 30f;
             nightBlue.cloudWind = new Vector2(0.342f, 0.940f);
             nightBlue.cloudStretchAlongWind = 2f;
+            // The back-lit face sees mostly ambient; a higher share carries the diagonal dapple band across it (round 9).
+            nightBlue.cloudAmbientShare = 0.9f;
             EditorUtility.SetDirty(nightBlue);
         }
 
@@ -307,6 +322,12 @@ public static class EdgeRecreationScenes
             duskOlive.wallFootColour = Edges2WallFootColour;
             Texture2D plateauAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/Cliffs/CliffFace_Plateau.png");
             if (plateauAtlas != null) duskOlive.wallFaceAtlas = plateauAtlas;
+            // Whole-face rock blocks at 128 px per metre; the banded strip squeezed them into plaster on a 4 m wall (round 9).
+            duskOlive.wallFaceAtlasMetresTall = Edges2FaceAtlasMetresTall;
+            duskOlive.wallWarmPlaneTint = Edges2WarmPlaneTint;
+            // The 0.6 m pit wall leans into a slope; the reference bank is a brown band with a pale top edge (measured (103,89,74)).
+            duskOlive.wallLowBankMaxHeightMetres = 1.3f;
+            duskOlive.wallLowBankColour = Edges2LowBankColour;
             EditorUtility.SetDirty(duskOlive);
         }
 
@@ -317,7 +338,18 @@ public static class EdgeRecreationScenes
             rainGrey.wallFaceColour = new Color(0.36f, 0.38f, 0.39f);
             rainGrey.wallLipColour = new Color(0.44f, 0.46f, 0.47f);
             rainGrey.wallFootColour = new Color(0.30f, 0.32f, 0.33f);
+            // The needles bank leans into a dark wet slope with hatching; the sand step also takes it but shows only its pale top edge.
+            rainGrey.wallLowBankMaxHeightMetres = 0.8f;
+            rainGrey.wallLowBankColour = new Color(0.26f, 0.24f, 0.22f);
             EditorUtility.SetDirty(rainGrey);
+        }
+
+        foreach ((string styleName, float leanDegrees) in RecreationFaceLeanDegrees)
+        {
+            TerrainCliffStyle leanedStyle = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(CliffStyleFolder + "CliffStyle_" + styleName + ".asset");
+            if (leanedStyle == null) continue;
+            leanedStyle.faceLeanDegrees = leanDegrees;
+            EditorUtility.SetDirty(leanedStyle);
         }
 
         TerrainCliffStyle outcropStyle = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(CliffStyleFolder + "CliffStyle_Outcrop.asset");
@@ -353,7 +385,8 @@ public static class EdgeRecreationScenes
         else
             // The needles bank sheds its own fill onto the sand as a sloped dirt band instead of a hatched step.
             // A wide ragged wet rim replaces the sand's hard bottom edge (round 8).
-            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 1.7f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f) };
+            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 1.7f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f),
+                ("_RimWetDappleReach", 2.9f) };
 
         foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
         {
@@ -365,6 +398,9 @@ public static class EdgeRecreationScenes
             // Snow top's fill drifts onto the lower ground in dabs (Edges1 only).
             if (groundMaterial.HasProperty("_FootDrift"))
                 groundMaterial.SetVector("_FootDrift", referenceNumber == 1 ? new Vector4(0f, 1f, 0f, 0f) : referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 1f) : Vector4.zero);
+            // Edges3 sand (stone layer): wet dapple gathers toward the water and dries out up the beach (round 9).
+            if (groundMaterial.HasProperty("_RimWetDapple"))
+                groundMaterial.SetVector("_RimWetDapple", referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 0.6f) : Vector4.zero);
             // Edges2 uses the rim lane to lighten: above-1 multipliers turn the dark forest floor into a warm grey rock lip.
             if (referenceNumber == 2 && groundMaterial.HasProperty("_RimDarkenColor"))
                 groundMaterial.SetColor("_RimDarkenColor", Edges2RimLipMultiplier);
@@ -437,8 +473,9 @@ public static class EdgeRecreationScenes
             palette.dirt = RecreationLayer(palette.dirt, darkBank, null, 0f, 1f);
             palette.grass = WithTuftShape(RecreationLayer(palette.grass, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
             palette.forest = WithTuftShape(RecreationLayer(palette.forest, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
-            // The outcrop top is the same forest floor as the ground (trees stand on it); its rim lane lightens into a rounded rock lip (round 8).
-            palette.stone = WithTuftShape(RecreationLayer(palette.stone, forestFloor, mossTufts, 1f, 0f), 1.8f, 0.8f);
+            // The outcrop top's rim lane lightens into a rounded rock lip (round 8).
+            // Round 9: its own cooler, darker moss-and-needle fill (top measured (43,41,30) on the forest floor vs reference (35,40,39)).
+            palette.stone = WithTuftShape(RecreationLayer(palette.stone, LoadFill("Fill_OutcropTop"), mossTufts, 1f, 0f), 1.8f, 0.8f);
         }
         else
         {
@@ -576,7 +613,7 @@ public static class EdgeRecreationScenes
                 Edges2OutcropHeightMetres, outcropStyle != null ? outcropStyle : rockStyle);
             PlaceEdges2CaveMouth(camera, root);
             List<Vector2> bank = ProjectAll(camera, Edges2Bank, 0f);
-            CreatePlateau("Edges2_DirtPit", root, BuildEdges2PitPolygon(bank), -0.6f, dirtBankStyle);
+            CreatePlateau("Edges2_DirtPit", root, BuildEdges2PitPolygon(bank), -Edges2PitDepthMetres, dirtBankStyle);
         }
         else
         {
@@ -777,6 +814,9 @@ public static class EdgeRecreationScenes
         ("Prop_RockStack", new Vector2(1600, 640), Edges3ShelfHeightMetres, 6.5f, true)
     };
 
+    // The rain-grey ambient lifts the stone cards to pale pillows; the reference stones are dark and wet (round 9).
+    static readonly Color Edges3StonePropTint = new Color(0.66f, 0.66f, 0.68f);
+
     static int PlaceEdges3Props(Camera camera, Transform parent)
     {
         GameObject treePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TreePrefabPath);
@@ -797,7 +837,8 @@ public static class EdgeRecreationScenes
             (string cardName, Vector2 pixel, float planeMetres, float sizeMetres, bool sizeIsHeight) prop = Edges3Props[propIndex];
             Texture2D card = LoadTreeCard(prop.cardName);
             if (card == null) continue;
-            Material tintMaterial = LoadOrCreateTreeTintMaterial(Edges3AssetFolder, "M_" + prop.cardName, Color.white, card);
+            Color propTint = prop.cardName == "Prop_Barrel" ? Color.white : Edges3StonePropTint;
+            Material tintMaterial = LoadOrCreateTreeTintMaterial(Edges3AssetFolder, "M_" + prop.cardName, propTint, card);
             if (tintMaterial == null) continue;
 
             GameObject propObject = (GameObject)PrefabUtility.InstantiatePrefab(treePrefab, EditorSceneManager.GetActiveScene());
@@ -831,10 +872,16 @@ public static class EdgeRecreationScenes
         Vector3 wallFoot = Vector3.Lerp(rimWest, rimEast, alongFraction);
         wallFoot.y = 0f;
 
+        // The face leans back (MC-L1): its foot sits height x tan(lean) out from the outline, so the card stands there and tilts with it.
+        float leanRadians = Mathf.Deg2Rad * OutcropFaceLeanDegrees();
+        Vector3 leanedFoot = wallFoot + outwardNormal * (Edges2OutcropHeightMetres * Mathf.Tan(leanRadians) + InFrontOfWallMetres);
+        Vector3 cardUp = Vector3.up * Mathf.Cos(leanRadians) - outwardNormal * Mathf.Sin(leanRadians);
+        Vector3 cardForward = -outwardNormal * Mathf.Cos(leanRadians) - Vector3.up * Mathf.Sin(leanRadians);
+
         GameObject mouthObject = new GameObject("Edges2_CaveMouth");
         mouthObject.transform.SetParent(plateausRoot, false);
-        mouthObject.transform.position = wallFoot + outwardNormal * InFrontOfWallMetres;
-        mouthObject.transform.rotation = Quaternion.LookRotation(-outwardNormal, Vector3.up);
+        mouthObject.transform.position = leanedFoot;
+        mouthObject.transform.rotation = Quaternion.LookRotation(cardForward, cardUp);
 
         Mesh mouthMesh = new Mesh { name = "Edges2_CaveMouthQuad" };
         mouthMesh.vertices = new Vector3[]
@@ -848,6 +895,13 @@ public static class EdgeRecreationScenes
         mouthMesh.RecalculateBounds();
         mouthObject.AddComponent<MeshFilter>().sharedMesh = mouthMesh;
         mouthObject.AddComponent<MeshRenderer>().sharedMaterial = LoadOrCreateCaveMouthMaterial();
+    }
+
+    static float OutcropFaceLeanDegrees()
+    {
+        foreach ((string styleName, float leanDegrees) in RecreationFaceLeanDegrees)
+            if (styleName == "Outcrop") return leanDegrees;
+        return 0f;
     }
 
     static Material LoadOrCreateCaveMouthMaterial()

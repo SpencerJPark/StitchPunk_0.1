@@ -29,4 +29,4 @@ MonoBehaviour:
   tallHeightMaxMetres: 9
   lowLedgeHeightMinMetres: 0.5
   lowLedgeHeightMaxMetres: 0.7
-  faceLeanDegrees: 8
+  faceLeanDegrees: 10

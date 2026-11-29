@@ -65,6 +65,9 @@ public static class TerrainSurfaceTileMeshBuilder
         public List<Vector2> uvs2 = new List<Vector2>(25000);
         public List<bool> vertexIsWall = new List<bool>(25000);
         public List<int> wallVertexIndices = new List<int>(2048);
+        public List<Vector2> wallLowerDirections = new List<Vector2>(2048);
+        public List<float> wallFootOutwardMetres = new List<float>(2048);
+        public List<float> wallLeanDegrees = new List<float>(2048);
         public List<WallFootSegment> wallFootSegments = new List<WallFootSegment>(256);
         public List<TerrainSurfaceWallEdge> wallEdges = new List<TerrainSurfaceWallEdge>(256);
         public List<int> groundIndices =new List<int>(60000);
@@ -114,6 +117,7 @@ public static class TerrainSurfaceTileMeshBuilder
             }
         }
 
+        ApplyFaceLean(context.positions, context.normals, context.wallVertexIndices, context.wallLowerDirections, context.wallFootOutwardMetres, context.wallLeanDegrees);
         MakeWallAlongUvContinuousAcrossMinorCreases(context.positions, context.normals, context.uvs, context.wallVertexIndices);
         SmoothMinorWallCreaseNormals(context.positions, context.normals, context.wallVertexIndices);
         FillGroundContactShadowDistances(context);
@@ -526,13 +530,21 @@ public static class TerrainSurfaceTileMeshBuilder
             int firstVertex = context.positions.Count;
             float startWallHeight = startTop - startBottom;
             float endWallHeight = endTop - endBottom;
-            AddWallVertex(context, start, startBottom, wallNormal, startAlong, 0f, startWallHeight);
-            AddWallVertex(context, end, endBottom, wallNormal, endAlong, 0f, endWallHeight);
-            AddWallVertex(context, end, endTop, wallNormal, endAlong, endWallHeight, endWallHeight);
-            AddWallVertex(context, start, startTop, wallNormal, startAlong, startWallHeight, startWallHeight);
+            // A pit's wall belongs to the pit, which is the lower side; otherwise the upper plateau owns it.
+            int upperPlateauIndex = field.Sample(midpoint - lowerDirection * SideNudgeMetres).topPlateauIndex;
+            int lowerPlateauIndex = field.Sample(midpoint + lowerDirection * SideNudgeMetres).topPlateauIndex;
+            int owningPlateauIndex = upperPlateauIndex >= 0 && upperPlateauIndex != lowerPlateauIndex ? upperPlateauIndex : lowerPlateauIndex;
+            float leanDegrees = math.clamp(field.FaceLeanDegrees(owningPlateauIndex), 0f, MaxFaceLeanDegrees);
+            float leanTangent = math.tan(math.radians(leanDegrees));
+            float startFootOutwardMetres = math.max(0f, startWallHeight - 2f * WallOverlapMetres) * leanTangent;
+            float endFootOutwardMetres = math.max(0f, endWallHeight - 2f * WallOverlapMetres) * leanTangent;
+            AddWallVertex(context, start, startBottom, wallNormal, startAlong, 0f, startWallHeight, lowerDirection, startFootOutwardMetres, leanDegrees);
+            AddWallVertex(context, end, endBottom, wallNormal, endAlong, 0f, endWallHeight, lowerDirection, endFootOutwardMetres, leanDegrees);
+            AddWallVertex(context, end, endTop, wallNormal, endAlong, endWallHeight, endWallHeight, lowerDirection, 0f, leanDegrees);
+            AddWallVertex(context, start, startTop, wallNormal, startAlong, startWallHeight, startWallHeight, lowerDirection, 0f, leanDegrees);
             WallFootSegment footSegment = new WallFootSegment();
-            footSegment.start = start;
-            footSegment.end = end;
+            footSegment.start = start + lowerDirection * startFootOutwardMetres;
+            footSegment.end = end + lowerDirection * endFootOutwardMetres;
             footSegment.lowerNormal = lowerDirection;
             footSegment.footHeightMetres = math.max(startBottom, endBottom);
             footSegment.rimHeightMetres = math.max(startTop, endTop) - WallOverlapMetres;
@@ -541,6 +553,7 @@ public static class TerrainSurfaceTileMeshBuilder
             wallEdge.start = start;
             wallEdge.end = end;
             wallEdge.lowerNormal = lowerDirection;
+            wallEdge.footOutwardMetres = (startFootOutwardMetres + endFootOutwardMetres) * 0.5f;
             wallEdge.footHeightMetres = (startBottom + endBottom) * 0.5f + WallOverlapMetres;
             wallEdge.rimHeightMetres = (startTop + endTop) * 0.5f - WallOverlapMetres;
             context.wallEdges.Add(wallEdge);
@@ -563,15 +576,75 @@ public static class TerrainSurfaceTileMeshBuilder
         return new Vector3(world.x - context.tileRootWorld.x, heightMetres, world.y - context.tileRootWorld.y);
     }
 
-    private static void AddWallVertex(BuildContext context, float2 world, float heightMetres, Vector3 normal, float alongMetres, float heightAboveFootMetres, float wallHeightMetres)
+    private static void AddWallVertex(BuildContext context, float2 world, float heightMetres, Vector3 normal, float alongMetres, float heightAboveFootMetres, float wallHeightMetres, float2 lowerDirection, float footOutwardMetres, float leanDegrees)
     {
         context.wallVertexIndices.Add(context.positions.Count);
+        context.wallLowerDirections.Add(new Vector2(lowerDirection.x, lowerDirection.y));
+        context.wallFootOutwardMetres.Add(footOutwardMetres);
+        context.wallLeanDegrees.Add(leanDegrees);
         context.positions.Add(LocalPosition(context, world, heightMetres));
         context.normals.Add(normal);
         context.uvs.Add(new Vector2(alongMetres, heightAboveFootMetres));
         context.uvs1.Add(new Vector2(wallHeightMetres, 0f));
         context.uvs2.Add(new Vector2(WallDistanceReachMetres, WallDistanceReachMetres));
         context.vertexIsWall.Add(true);
+    }
+
+    public const float MaxFaceLeanDegrees = 70f;
+    private const float FootCoincidenceKeyScale = 1000f;
+
+    // Feet of adjacent pieces share one mitre offset so they stay coincident and a convex corner does not open a wedge of ground.
+    public static void ApplyFaceLean(List<Vector3> positions, List<Vector3> normals, List<int> wallVertexIndices, List<Vector2> lowerDirections, List<float> footOutwardMetres, List<float> leanDegrees)
+    {
+        Dictionary<Vector3Int, List<int>> footGroups = new Dictionary<Vector3Int, List<int>>();
+        for (int listIndex = 0; listIndex < wallVertexIndices.Count; listIndex++)
+        {
+            if (footOutwardMetres[listIndex] <= 0f) continue;
+            Vector3 position = positions[wallVertexIndices[listIndex]];
+            Vector3Int key = new Vector3Int(Mathf.RoundToInt(position.x * FootCoincidenceKeyScale), Mathf.RoundToInt(position.y * FootCoincidenceKeyScale), Mathf.RoundToInt(position.z * FootCoincidenceKeyScale));
+            List<int> group;
+            if (!footGroups.TryGetValue(key, out group))
+            {
+                group = new List<int>(4);
+                footGroups.Add(key, group);
+            }
+            group.Add(listIndex);
+        }
+
+        foreach (List<int> group in footGroups.Values)
+        {
+            Vector2 directionSum = Vector2.zero;
+            float outwardSum = 0f;
+            foreach (int listIndex in group)
+            {
+                directionSum += lowerDirections[listIndex];
+                outwardSum += footOutwardMetres[listIndex];
+            }
+            if (directionSum.sqrMagnitude < 1e-8f) continue;
+            Vector2 mitre = directionSum.normalized;
+            float dotSum = 0f;
+            foreach (int listIndex in group)
+                dotSum += Vector2.Dot(mitre, lowerDirections[listIndex]);
+            float mitreScale = 1f / Mathf.Max(dotSum / group.Count, 0.5f);
+            Vector2 offset = mitre * (outwardSum / group.Count * mitreScale);
+            foreach (int listIndex in group)
+            {
+                int vertexIndex = wallVertexIndices[listIndex];
+                Vector3 position = positions[vertexIndex];
+                position.x += offset.x;
+                position.z += offset.y;
+                positions[vertexIndex] = position;
+            }
+        }
+
+        for (int listIndex = 0; listIndex < wallVertexIndices.Count; listIndex++)
+        {
+            float leanRadians = leanDegrees[listIndex] * Mathf.Deg2Rad;
+            if (leanRadians <= 0f) continue;
+            float horizontalScale = Mathf.Cos(leanRadians);
+            Vector2 lowerDirection = lowerDirections[listIndex];
+            normals[wallVertexIndices[listIndex]] = new Vector3(lowerDirection.x * horizontalScale, Mathf.Sin(leanRadians), lowerDirection.y * horizontalScale).normalized;
+        }
     }
 
     // 30 left the traced Edges1 rim corners (about 35 degrees) as panel seams the reference paints as one curving face (round 8).

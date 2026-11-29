@@ -22,7 +22,9 @@ Shader "Painted/EdgeTuft"
         Tags
         {
             "RenderType" = "TransparentCutout"
-            "Queue" = "AlphaTest"
+            // Transparent range (2501): kept out of the depth copy, else the Roberts depth term inks every card's silhouette against the
+            // wall behind it (round 9, Edges1 rim "white bars with dashed ink"). The art carries its own edges.
+            "Queue" = "AlphaTest+51"
             "RenderPipeline" = "UniversalPipeline"
         }
 

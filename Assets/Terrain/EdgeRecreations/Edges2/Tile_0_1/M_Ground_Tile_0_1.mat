@@ -43,7 +43,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerBTex:
-        m_Texture: {fileID: 2800000, guid: 2b71c90eb4c780641886adb0159fe493, type: 3}
+        m_Texture: {fileID: 2800000, guid: 547923f3ad3eb334686f61f1d0965fbc, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerGTex:
@@ -88,6 +88,7 @@ Material:
     - _PointLightBoost: 1
     - _RimDarkenRaggedness: 1
     - _RimDarkenWidth: 0.4
+    - _RimWetDappleReach: 2.6
     - _SecondBlend: 1
     - _SecondScale: 0.61
     - _ShadowStrength: 0.6
@@ -108,6 +109,7 @@ Material:
     - _RimColor: {r: 0.95, g: 0.92, b: 0.8, a: 0}
     - _RimDarken: {r: 0, g: 0, b: 0, a: 1}
     - _RimDarkenColor: {r: 1.6, g: 1.5, b: 1.5, a: 1}
+    - _RimWetDapple: {r: 0, g: 0, b: 0, a: 0}
     - _SplatBounds: {r: -50, g: 50, b: 100, a: 100}
     - _TerraceCornerOrigin: {r: 0, g: 0, b: 2, a: 0}
     - _TileSizes: {r: 12, g: 12, b: 12, a: 12}

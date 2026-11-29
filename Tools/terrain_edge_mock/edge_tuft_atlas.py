@@ -510,8 +510,82 @@ def render_calibrated_dab_card(build_dabs, targets_column, rising, top_colour, r
     return card
 
 
+OVERHANG_LIT = (232, 236, 246)
+OVERHANG_MID = (198, 208, 228)
+OVERHANG_UNDERSIDE = (140, 156, 192)
+OVERHANG_RIM = (116, 134, 172)
+OVERHANG_HANG_FRACTIONS = [0.85, 0.5, 0.68, 0.38]
+
+
+def smooth_noise_row(rng, length, knot_spacing):
+    knots = rng.uniform(0.0, 1.0, length // knot_spacing + 3).astype(np.float32)
+    return cv2.resize(knots[None, :], (length, 1), interpolation=cv2.INTER_CUBIC)[0]
+
+
+def build_overhang_profile(rng, column, rising):
+    # Depth in cell pixels of the mass below its anchor edge, per BIG column: a union of rounded lobes of uneven size and reach.
+    envelope = 0.3 + 0.7 * smooth_noise_row(rng, CELL, 70)
+    gap_centre = float(rng.uniform(50.0, CELL - 50.0))
+    gap_half_width = float(rng.uniform(16.0, 30.0))
+    column_positions = np.arange(CELL, dtype=np.float32)
+    gap_pull = np.clip(np.abs(column_positions - gap_centre) / gap_half_width, 0.0, 1.0) ** 1.5
+    envelope = envelope * (0.04 + 0.96 * gap_pull)
+    # Thin toward both card ends so adjacent cards meet in slivers instead of vertical walls.
+    end_distance = np.minimum(column_positions, CELL - 1 - column_positions)
+    envelope = envelope * (0.12 + 0.88 * np.clip(end_distance / 40.0, 0.0, 1.0) ** 1.3)
+    hang = OVERHANG_HANG_FRACTIONS[column] * CELL * (0.6 if rising else 1.0)
+    profile = np.full(BIG, 7.0 * SUPER, dtype=np.float32)
+    fine_positions = np.arange(BIG, dtype=np.float32) / SUPER
+    lobe_x = -8.0
+    while lobe_x < CELL + 8.0:
+        radius = float(rng.uniform(11.0, 30.0))
+        sample = int(np.clip(lobe_x, 0, CELL - 1))
+        bottom = max(radius * 0.9, hang * float(envelope[sample]) * float(rng.uniform(0.6, 1.0)))
+        horizontal = np.clip((fine_positions - lobe_x) / radius, -1.0, 1.0)
+        lobe_depth = (bottom - radius * 0.95 + radius * 0.95 * np.sqrt(1.0 - horizontal * horizontal)) * SUPER
+        lobe_depth[np.abs(horizontal) >= 1.0] = 0.0
+        profile = np.maximum(profile, lobe_depth)
+        lobe_x += radius * float(rng.uniform(0.7, 1.2))
+    return profile, gap_centre
+
+
+def shade_overhang(mask, rising, rng):
+    padded = np.vstack([np.ones((SUPER * 4, BIG), dtype=np.uint8), mask])
+    inner_distance = cv2.distanceTransform(padded, cv2.DIST_L2, 5)[SUPER * 4:]
+    wobble = cv2.resize(rng.uniform(-1.0, 1.0, (9, 9)).astype(np.float32), (BIG, BIG), interpolation=cv2.INTER_CUBIC)
+    shade = np.clip(inner_distance / (40.0 * SUPER) + wobble * 0.12, 0.0, 1.0)
+    lit = np.array(OVERHANG_LIT, dtype=np.float32)
+    mid = np.array(OVERHANG_MID, dtype=np.float32)
+    underside = np.array(OVERHANG_UNDERSIDE if not rising else (162, 176, 206), dtype=np.float32)
+    lower = np.clip(shade / 0.4, 0.0, 1.0)[..., None]
+    upper = np.clip((shade - 0.4) / 0.6, 0.0, 1.0)[..., None]
+    colour = np.where(shade[..., None] < 0.4, underside + (mid - underside) * lower, mid + (lit - mid) * upper)
+    colour = cv2.GaussianBlur(colour.astype(np.float32), (0, 0), 1.6 * SUPER)
+    # Faint broken rim only on the lowest edge, so no continuous ink line forms.
+    rim_band = ((inner_distance > 0.0) & (inner_distance < 1.6 * SUPER)).astype(np.float32)
+    broken = (cv2.resize(rng.uniform(0.0, 1.0, (3, 14)).astype(np.float32), (BIG, BIG), interpolation=cv2.INTER_CUBIC) > 0.55).astype(np.float32)
+    rim_weight = cv2.GaussianBlur(rim_band * broken, (0, 0), 0.5 * SUPER) * 0.45
+    rim = np.array(OVERHANG_RIM, dtype=np.float32)
+    return colour + (rim - colour) * rim_weight[..., None]
+
+
 def render_snow_drape(palette, rng, rising, column):
-    return render_calibrated_dab_card(lambda geometry_rng, scale: build_snow_clump_dabs(geometry_rng, column, scale), column, rising, DRAPE_TOP, rng, rng, SNOW_COVERAGE_TARGETS[column])
+    profile, gap_centre = build_overhang_profile(rng, column, rising)
+    rows = np.arange(BIG, dtype=np.float32)[:, None]
+    mask = (rows < profile[None, :]).astype(np.uint8)
+    crumb_count = int(rng.integers(2, 5)) if column % 2 == 0 else int(rng.integers(0, 2))
+    for _ in range(crumb_count):
+        crumb_x = int(rng.uniform(20.0, CELL - 20.0) * SUPER)
+        crumb_radius = int(rng.uniform(3.5, 8.0) * SUPER)
+        crumb_y = int(profile[crumb_x] + rng.uniform(8.0, 26.0) * SUPER)
+        cv2.circle(mask, (crumb_x, crumb_y), crumb_radius, 1, thickness=-1, lineType=cv2.LINE_AA)
+    mask[int(CELL * 0.97 * SUPER):] = 0
+    colour = shade_overhang(mask, rising, rng)
+    alpha = mask.astype(np.float32)
+    if rising:
+        colour = colour[::-1]
+        alpha = alpha[::-1]
+    return finish_card(np.clip(colour, 0, 255).astype(np.uint8), (alpha * 255.0).astype(np.uint8))
 
 
 def render_snow_pile(palette, rng, rising, column):
@@ -604,6 +678,27 @@ def report_and_preview(name, rgba):
     cv2.imwrite(PREVIEW_DIRECTORY + "/tufts_preview_" + name + ".png", cv2.cvtColor(preview, cv2.COLOR_RGB2BGR))
 
 
+def write_snow_tufts_preview(rgba):
+    # Atlas at full size plus a strip of 6 rim cards at their in-game scale (40 px tall), over the cliff-night backdrop.
+    background = np.array((55, 62, 85), dtype=np.float32)
+    alpha = rgba[..., 3:4].astype(np.float32) / 255.0
+    composite = (rgba[..., :3].astype(np.float32) * alpha + background * (1.0 - alpha)).astype(np.uint8)
+    strip_cards = [rgba[0:CELL, column * CELL:(column + 1) * CELL] for column in (0, 1, 2, 3, 0, 2)]
+    strip = np.zeros((40, 6 * 40, 3), dtype=np.uint8)
+    strip[:] = background.astype(np.uint8)
+    for index, card in enumerate(strip_cards):
+        small = cv2.resize(card, (40, 40), interpolation=cv2.INTER_AREA).astype(np.float32)
+        small_alpha = small[..., 3:4] / 255.0
+        strip[:, index * 40:(index + 1) * 40] = (small[..., :3] * small_alpha + background * (1.0 - small_alpha)).astype(np.uint8)
+    strip = cv2.resize(strip, None, fx=4, fy=4, interpolation=cv2.INTER_NEAREST)
+    canvas = np.zeros((composite.shape[0] + strip.shape[0] + 8, composite.shape[1], 3), dtype=np.uint8)
+    canvas[:] = background.astype(np.uint8)
+    canvas[:composite.shape[0]] = composite
+    canvas[composite.shape[0] + 8:, :strip.shape[1]] = strip
+    os.makedirs(PREVIEW_DIRECTORY, exist_ok=True)
+    cv2.imwrite(os.path.join(PREVIEW_DIRECTORY, "snow_tufts_preview.png"), cv2.cvtColor(canvas, cv2.COLOR_RGB2BGR))
+
+
 def main():
     os.makedirs(OUTPUT_DIRECTORY, exist_ok=True)
     names = sys.argv[1:] or list(PALETTES)
@@ -614,6 +709,8 @@ def main():
         print(path)
         if name in ("Snow", "SnowPiles"):
             report_and_preview(name, rgba)
+        if name == "Snow":
+            write_snow_tufts_preview(rgba)
 
 
 if __name__ == "__main__":

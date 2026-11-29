@@ -133,96 +133,211 @@ def draw_rubble(color_image, mask_image, rng):
 
 MOUTH_OUTPUT_PATH = r"C:\Users\spenc\Documents\GitHub\Stitch_Punk\Assets\PaintedGround\Textures\Recreations\CaveMouth.png"
 MOUTH_PREVIEW_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews", "cave_mouth_preview.png")
-MOUTH_CENTER = (256.0, 300.0)
-MOUTH_RADIUS_X = 112.0
-MOUTH_RADIUS_Y = 100.0
-MOUTH_FLOOR_Y = 410
-MOUTH_HALO_WIDTH = 62.0
-MOUTH_CORE_BGR = (12, 12, 14)
-MOUTH_WALL_BGR = (22, 28, 35)
-MOUTH_HALO_BGR = (38, 44, 50)
-MOUTH_MOSS_BGR = (36, 74, 62)
-MOUTH_MOSS_LIT_BGR = (58, 124, 110)
-MOUTH_MOSS_INK_BGR = (18, 36, 30)
-MOUTH_INK_BGR = (10, 10, 12)
+MOUTH_PREVIEW_SMALL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews", "cave_mouth_preview_170.png")
+MOUTH_PREVIEW_BACKGROUND_RGB = (80, 70, 58)
+MOUTH_CENTER_X = 256.0
+MOUTH_FLOOR_Y = 420.0
+MOUTH_TOP_Y = 165.0
+MOUTH_HALF_WIDTH = 176.0
+DOME_VERTEX_COUNT = 15
 
 
-def build_mouth_mask(rng):
-    phases = rng.uniform(0, 6.28, 4)
-    angles = np.linspace(0.0, 2.0 * math.pi, 120, endpoint=False)
-    lumps = (0.13 * np.sin(angles * 2 + phases[0]) + 0.09 * np.sin(angles * 3 + phases[1])
-             + 0.06 * np.sin(angles * 5 + phases[2]) + 0.04 * np.sin(angles * 9 + phases[3]))
-    # lumpy asymmetric top: only the upper half takes the full lumps, plus a shoulder on one side
-    upper = np.clip(np.sin(angles), 0.0, 1.0)
-    radius_scale = 1.0 + lumps * (0.5 + 0.5 * upper) + 0.06 * np.cos(angles - 0.6) * upper
-    points = np.stack([MOUTH_CENTER[0] + MOUTH_RADIUS_X * radius_scale * np.cos(angles),
-                       np.minimum(MOUTH_CENTER[1] - MOUTH_RADIUS_Y * radius_scale * np.sin(angles), MOUTH_FLOOR_Y + 5.0 * np.sin(angles * 4))], axis=1)
+def rgb_to_bgr(rgb):
+    return (rgb[2], rgb[1], rgb[0])
+
+
+MOUTH_CORE_BGR = rgb_to_bgr((10, 8, 7))
+MOUTH_MID_DARK_BGR = rgb_to_bgr((22, 18, 14))
+MOUTH_RIM_BGR = rgb_to_bgr((35, 28, 22))
+MOUTH_RIM_ROCK_BGR = rgb_to_bgr((47, 39, 31))
+MOUTH_FLOOR_LIP_BGR = rgb_to_bgr((84, 72, 57))
+MOUTH_BACKING_BGR = rgb_to_bgr((55, 48, 40))
+ROCK_LIT_RGB = (125.0, 110.0, 92.0)
+ROCK_MID_RGB = (90.0, 80.0, 66.0)
+ROCK_SHADOW_RGB = (55.0, 48.0, 40.0)
+MOUTH_MOSS_BGR = rgb_to_bgr((55, 68, 36))
+MOUTH_MOSS_LIT_BGR = rgb_to_bgr((98, 112, 58))
+MOUTH_MOSS_INK_BGR = rgb_to_bgr((18, 24, 12))
+MOUTH_INK_BGR = rgb_to_bgr((14, 12, 12))
+
+
+def shift_mask(mask, shift_x, shift_y):
+    matrix = np.float32([[1, 0, shift_x], [0, 1, shift_y]])
+    return cv2.warpAffine(mask, matrix, (CARD_SIZE, CARD_SIZE))
+
+
+def filled_mask(polygon):
     mask = np.zeros((CARD_SIZE, CARD_SIZE), np.uint8)
-    cv2.fillPoly(mask, [points.astype(np.int32)], 255)
-    return mask, points
+    cv2.fillPoly(mask, [np.round(polygon).astype(np.int32)], 255)
+    return mask
 
 
-def draw_mouth_moss(color_image, mask_image, points, rng):
-    clump_count = 0
-    for point_index in range(0, len(points), 2):
-        point_x, point_y = points[point_index]
-        if point_y > MOUTH_FLOOR_Y - 25 or rng.random() < 0.4:
+def build_mouth_opening_polygon(rng):
+    height = MOUTH_FLOOR_Y - MOUTH_TOP_Y
+    left_width = MOUTH_HALF_WIDTH * rng.uniform(0.95, 1.05)
+    right_width = MOUTH_HALF_WIDTH * rng.uniform(0.95, 1.05)
+    notch_indices = set(rng.choice(np.arange(2, DOME_VERTEX_COUNT - 2), 3, replace=False).tolist())
+    dome = []
+    for vertex_index, angle in enumerate(np.linspace(math.pi, 0.0, DOME_VERTEX_COUNT)):
+        across = math.cos(angle)
+        up = math.sin(angle)
+        jitter = 1.0
+        if 0 < vertex_index < DOME_VERTEX_COUNT - 1:
+            jitter = 1.0 + rng.uniform(-0.08, 0.08)
+            if vertex_index in notch_indices:
+                jitter *= 0.9
+        half_width = left_width if across < 0 else right_width
+        dome.append((MOUTH_CENTER_X + half_width * math.copysign(abs(across) ** 0.75, across) * jitter,
+                     MOUTH_FLOOR_Y - height * (abs(up) ** 0.8) * jitter))
+    floor_points = []
+    for fraction in (0.25, 0.5, 0.75):
+        floor_x = dome[-1][0] + (dome[0][0] - dome[-1][0]) * fraction
+        floor_points.append((floor_x, MOUTH_FLOOR_Y + rng.uniform(-6, 6)))
+    return np.array(dome + floor_points, dtype=np.float32)
+
+
+def scaled_ragged_copy(polygon, pivot, scale, rng, jitter):
+    pivot_array = np.array(pivot, np.float32)
+    factors = rng.uniform(1.0 - jitter, 1.0 + jitter, (len(polygon), 1)).astype(np.float32)
+    return pivot_array + (polygon - pivot_array) * scale * factors
+
+
+def draw_mouth_interior(color_image, hole_mask, opening, rng):
+    height = MOUTH_FLOOR_Y - MOUTH_TOP_Y
+    color_image[hole_mask > 0] = MOUTH_RIM_BGR
+    mid_polygon = scaled_ragged_copy(opening, (MOUTH_CENTER_X, MOUTH_TOP_Y + 0.5 * height), 0.84, rng, 0.05)
+    cv2.fillPoly(color_image, [np.round(mid_polygon).astype(np.int32)], MOUTH_MID_DARK_BGR)
+    silhouette_layer = color_image.copy()
+    silhouette_pivot = np.array((MOUTH_CENTER_X, MOUTH_TOP_Y + 0.55 * height), np.float32)
+    for dome_index in (2, 4, 6, 8, 10, 12):
+        if rng.random() < 0.25:
             continue
-        base_x = int(point_x + rng.uniform(-6, 6))
-        base_y = int(point_y + rng.uniform(-8, 4))
-        blobs = [(base_x + int(rng.uniform(-16, 16)), base_y + int(rng.uniform(-10, 8)), int(rng.uniform(6, 15))) for _blob in range(int(rng.integers(3, 6)))]
-        for blob_x, blob_y, blob_radius in blobs:
-            cv2.circle(color_image, (blob_x, blob_y), blob_radius + 2, MOUTH_MOSS_INK_BGR, -1, cv2.LINE_AA)
-        for blob_x, blob_y, blob_radius in blobs:
-            cv2.circle(color_image, (blob_x, blob_y), blob_radius, MOUTH_MOSS_BGR, -1, cv2.LINE_AA)
-        for blob_x, blob_y, blob_radius in blobs:
-            if rng.random() < 0.7:
-                cv2.ellipse(color_image, (blob_x - 1, blob_y - blob_radius // 2), (max(blob_radius // 2, 2), max(blob_radius // 3, 2)), 0, 180, 360, MOUTH_MOSS_LIT_BGR, -1, cv2.LINE_AA)
-            cv2.circle(mask_image, (blob_x, blob_y), blob_radius + 2, 255, -1)
-        offset_x, offset_y = base_x, base_y
-        clump_count += 1
-        if point_y < MOUTH_CENTER[1] - 40 and rng.random() < 0.55:
-            length = int(rng.uniform(16, 42))
-            strand_end = (offset_x + int(rng.uniform(-4, 4)), offset_y + length)
-            cv2.line(color_image, (offset_x, offset_y), strand_end, MOUTH_MOSS_INK_BGR, 5, cv2.LINE_AA)
-            cv2.line(color_image, (offset_x, offset_y), strand_end, MOUTH_MOSS_BGR, 3, cv2.LINE_AA)
-            cv2.line(mask_image, (offset_x, offset_y), strand_end, 255, 5)
-    return clump_count
+        anchor = silhouette_pivot + (opening[dome_index] - silhouette_pivot) * rng.uniform(0.8, 0.9)
+        radius_x = rng.uniform(26, 40)
+        radius_y = rng.uniform(22, 34)
+        count = int(rng.integers(6, 9))
+        angles = np.linspace(0, 2 * math.pi, count, endpoint=False)
+        outline = np.stack([anchor[0] + radius_x * rng.uniform(0.75, 1.1, count) * np.cos(angles),
+                            anchor[1] + radius_y * rng.uniform(0.75, 1.1, count) * np.sin(angles)], axis=1)
+        cv2.fillPoly(silhouette_layer, [np.round(outline).astype(np.int32)], MOUTH_RIM_ROCK_BGR)
+        cv2.polylines(silhouette_layer, [np.round(outline).astype(np.int32)], True, MOUTH_MID_DARK_BGR, 2)
+    inside = (hole_mask > 0)[:, :, None]
+    color_image[:] = np.where(inside, silhouette_layer, color_image)
+    core_polygon = scaled_ragged_copy(opening, (MOUTH_CENTER_X, MOUTH_TOP_Y + 0.3 * height), 0.6, rng, 0.08)
+    cv2.fillPoly(color_image, [np.round(core_polygon).astype(np.int32)], MOUTH_CORE_BGR)
+    lip_top = []
+    for lip_x in np.linspace(MOUTH_CENTER_X - 190, MOUTH_CENTER_X + 190, 14):
+        lip_top.append((lip_x, MOUTH_FLOOR_Y - rng.uniform(8, 17)))
+    lip_polygon = np.array(lip_top + [(MOUTH_CENTER_X + 190, MOUTH_FLOOR_Y + 10), (MOUTH_CENTER_X - 190, MOUTH_FLOOR_Y + 10)], np.float32)
+    lip_mask = cv2.bitwise_and(filled_mask(lip_polygon), hole_mask)
+    color_image[lip_mask > 0] = MOUTH_FLOOR_LIP_BGR
+    shadow_under_lip = cv2.bitwise_and(shift_mask(lip_mask, 0, -5), cv2.bitwise_not(lip_mask))
+    color_image[cv2.bitwise_and(shadow_under_lip, hole_mask) > 0] = MOUTH_MID_DARK_BGR
+
+
+def draw_framing_rock(color_image, center_x, center_y, radius_x, radius_y, rng):
+    count = int(rng.integers(9, 13))
+    angles = np.linspace(0, 2 * math.pi, count, endpoint=False) + rng.uniform(0, 0.5)
+    radii = rng.uniform(0.82, 1.08, count)
+    outline = np.stack([center_x + radius_x * radii * np.cos(angles), center_y + radius_y * radii * np.sin(angles)], axis=1)
+    rounded = cv2.GaussianBlur(filled_mask(outline), (0, 0), 6.0)
+    mask = np.where(rounded > 127, 255, 0).astype(np.uint8)
+    lit_crescent = cv2.bitwise_and(mask, cv2.bitwise_not(shift_mask(mask, 0.12 * radius_x, 0.2 * radius_y)))
+    shadow_crescent = cv2.bitwise_and(mask, cv2.bitwise_not(shift_mask(mask, -0.1 * radius_x, -0.18 * radius_y)))
+    tone = rng.uniform(0.94, 1.06)
+    color_image[mask > 0] = rgb_to_bgr(np.array(ROCK_MID_RGB) * tone)
+    color_image[lit_crescent > 0] = rgb_to_bgr(np.array(ROCK_LIT_RGB) * tone)
+    color_image[shadow_crescent > 0] = rgb_to_bgr(np.array(ROCK_SHADOW_RGB) * tone)
+    contours, _hierarchy = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    cv2.polylines(color_image, contours, True, MOUTH_INK_BGR, int(rng.integers(3, 5)), cv2.LINE_8)
+    return mask
+
+
+def draw_moss_clump(color_image, moss_mask, anchor_x, anchor_y, rng):
+    blobs = [(int(anchor_x + rng.uniform(-24, 24)), int(anchor_y + rng.uniform(-7, 5)), int(rng.uniform(8, 15)))
+             for _blob in range(int(rng.integers(4, 7)))]
+    for blob_x, blob_y, blob_radius in blobs:
+        cv2.circle(color_image, (blob_x, blob_y), blob_radius + 3, MOUTH_MOSS_INK_BGR, -1, cv2.LINE_8)
+        cv2.circle(moss_mask, (blob_x, blob_y), blob_radius + 3, 255, -1)
+    for blob_x, blob_y, blob_radius in blobs:
+        cv2.circle(color_image, (blob_x, blob_y), blob_radius, MOUTH_MOSS_BGR, -1, cv2.LINE_8)
+    for blob_x, blob_y, blob_radius in blobs:
+        cv2.ellipse(color_image, (blob_x - 1, blob_y - blob_radius // 3), (max(blob_radius * 2 // 3, 3), max(blob_radius // 2, 3)), 0, 190, 350, MOUTH_MOSS_LIT_BGR, -1, cv2.LINE_8)
+
+
+def draw_hanging_strands(color_image, moss_mask, opening, rng):
+    strand_count = 0
+    for dome_index in range(3, 12):
+        if rng.random() < 0.4:
+            continue
+        start_x = int(opening[dome_index][0] + rng.uniform(-6, 6))
+        start_y = int(opening[dome_index][1] + 4)
+        length = int(rng.uniform(16, 42))
+        sway = int(rng.uniform(-6, 6))
+        path = np.array([(start_x, start_y), (start_x + sway, start_y + length // 2), (start_x + sway // 2, start_y + length)], np.int32)
+        cv2.polylines(color_image, [path], False, MOUTH_MOSS_INK_BGR, 6, cv2.LINE_8)
+        cv2.polylines(moss_mask, [path], False, 255, 6, cv2.LINE_8)
+        cv2.polylines(color_image, [path], False, MOUTH_MOSS_BGR, 3, cv2.LINE_8)
+        cv2.circle(color_image, (path[-1][0], path[-1][1]), 4, MOUTH_MOSS_LIT_BGR, -1, cv2.LINE_8)
+        strand_count += 1
+    return strand_count
 
 
 def build_mouth(rng):
-    hole_mask, points = build_mouth_mask(rng)
+    opening = build_mouth_opening_polygon(rng)
+    hole_mask = filled_mask(opening)
     color_image = np.zeros((CARD_SIZE, CARD_SIZE, 3), np.uint8)
-    mask_image = np.zeros((CARD_SIZE, CARD_SIZE), np.uint8)
-    distance_outside = cv2.distanceTransform(255 - hole_mask, cv2.DIST_L2, 5)
-    distance_inside = cv2.distanceTransform(hole_mask, cv2.DIST_L2, 5)
-    halo_probability = np.clip(1.0 - distance_outside / MOUTH_HALO_WIDTH, 0.0, 1.0) ** 1.4
-    halo_pixels = (rng.random((CARD_SIZE, CARD_SIZE)) < halo_probability) & (distance_outside > 0)
-    halo_tone = rng.uniform(0.85, 1.12, (CARD_SIZE, CARD_SIZE, 1))
-    color_image[halo_pixels] = (np.array(MOUTH_HALO_BGR, np.float32) * halo_tone)[halo_pixels].astype(np.uint8)
-    mask_image[halo_pixels] = 255
-    core_mix = np.clip((distance_inside - 8.0) / 26.0, 0.0, 1.0)[:, :, None]
-    hole_color = np.array(MOUTH_WALL_BGR, np.float32) * (1 - core_mix) + np.array(MOUTH_CORE_BGR, np.float32) * core_mix
-    color_image[hole_mask > 0] = hole_color.astype(np.uint8)[hole_mask > 0]
-    mask_image[hole_mask > 0] = 255
-    contour_points = points.astype(np.int32)
-    segment_index = 0
-    while segment_index < len(contour_points):
-        run = int(rng.integers(5, 14))
-        segment = contour_points[segment_index:segment_index + run + 1]
-        if len(segment) > 1:
-            cv2.polylines(color_image, [segment], False, MOUTH_INK_BGR, 4, cv2.LINE_AA)
-        segment_index += run + int(rng.integers(0, 3))
-    clump_count = draw_mouth_moss(color_image, mask_image, points, rng)
-    alpha = np.where(mask_image > 127, 255, 0).astype(np.uint8)
+    moss_mask = np.zeros((CARD_SIZE, CARD_SIZE), np.uint8)
+    rock_body_mask = np.zeros((CARD_SIZE, CARD_SIZE), np.uint8)
+    alpha_mask = np.zeros((CARD_SIZE, CARD_SIZE), np.uint8)
+
+    backing_mask = cv2.dilate(hole_mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (21, 21)))
+    color_image[backing_mask > 0] = MOUTH_BACKING_BGR
+    alpha_mask |= backing_mask
+    draw_mouth_interior(color_image, hole_mask, opening, rng)
+    cv2.polylines(color_image, [np.round(opening).astype(np.int32)], True, MOUTH_INK_BGR, 4, cv2.LINE_8)
+
+    pivot = np.array((MOUTH_CENTER_X, MOUTH_TOP_Y + 0.5 * (MOUTH_FLOOR_Y - MOUTH_TOP_Y)), np.float32)
+    rock_specs = []
+    for dome_index in (2, 4, 6, 8, 10, 12):
+        radius_x = rng.uniform(36, 50)
+        radius_y = radius_x * rng.uniform(0.75, 0.92)
+        outward = opening[dome_index] - pivot
+        outward /= np.linalg.norm(outward)
+        centre = opening[dome_index] + outward * radius_y * 0.8
+        rock_specs.append((centre[0], centre[1], radius_x, radius_y))
+    for side_sign, dome_index in ((-1.0, 0), (1.0, DOME_VERTEX_COUNT - 1)):
+        radius_x = rng.uniform(60, 72)
+        radius_y = rng.uniform(46, 54)
+        rock_specs.append((opening[dome_index][0] + side_sign * 14.0, MOUTH_FLOOR_Y - 18.0, radius_x, radius_y))
+    mossy_rock_count = 0
+    for center_x, center_y, radius_x, radius_y in rock_specs:
+        mask = draw_framing_rock(color_image, center_x, center_y, radius_x, radius_y, rng)
+        rock_body_mask |= cv2.erode(mask, np.ones((7, 7), np.uint8))
+        alpha_mask |= cv2.dilate(mask, np.ones((3, 3), np.uint8))
+        if center_y < MOUTH_FLOOR_Y - 120 and rng.random() < 0.9:
+            draw_moss_clump(color_image, moss_mask, center_x + rng.uniform(-0.3, 0.3) * radius_x, center_y - radius_y * 0.8, rng)
+            mossy_rock_count += 1
+    strand_count = draw_hanging_strands(color_image, moss_mask, opening, rng)
+    alpha_mask |= moss_mask
+    alpha = np.where(alpha_mask > 127, 255, 0).astype(np.uint8)
     color_image[alpha == 0] = 0
     cv2.imwrite(MOUTH_OUTPUT_PATH, np.dstack([color_image, alpha]))
+
     background = np.zeros_like(color_image)
-    background[:] = (70, 80, 90)
+    background[:] = rgb_to_bgr(MOUTH_PREVIEW_BACKGROUND_RGB)
     weight = (alpha / 255.0)[:, :, None]
+    preview = (color_image * weight + background * (1 - weight)).astype(np.uint8)
     os.makedirs(os.path.dirname(MOUTH_PREVIEW_PATH), exist_ok=True)
-    cv2.imwrite(MOUTH_PREVIEW_PATH, (color_image * weight + background * (1 - weight)).astype(np.uint8))
-    print("CaveMouth written, moss clumps %d" % clump_count)
+    cv2.imwrite(MOUTH_PREVIEW_PATH, preview)
+    cv2.imwrite(MOUTH_PREVIEW_SMALL_PATH, cv2.resize(preview, (170, 170), interpolation=cv2.INTER_AREA))
+
+    interior_pixels = (hole_mask > 0) & (rock_body_mask == 0) & (moss_mask == 0)
+    rock_pixels = (rock_body_mask > 0) & (moss_mask == 0)
+    interior_mean = color_image[interior_pixels].mean(axis=0)[::-1]
+    rock_mean = color_image[rock_pixels].mean(axis=0)[::-1]
+    print("CaveMouth written: rocks %d, mossy rocks %d, strands %d" % (len(rock_specs), mossy_rock_count, strand_count))
+    print("opening interior mean rgb %s, frame rock mean rgb %s" % (np.round(interior_mean, 1), np.round(rock_mean, 1)))
 
 
 def main():
