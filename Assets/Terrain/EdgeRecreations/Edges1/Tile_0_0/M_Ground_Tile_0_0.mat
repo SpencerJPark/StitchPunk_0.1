@@ -27,7 +27,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseTex:
-        m_Texture: {fileID: 2800000, guid: ee7ed0f16e3acb74c983e71312fd6415, type: 3}
+        m_Texture: {fileID: 2800000, guid: f9ff7ffa29d2a1841a419769120995bd, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BlendNoiseTex:
@@ -43,15 +43,15 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerBTex:
-        m_Texture: {fileID: 2800000, guid: 345097c00584a1945ab86164f958103c, type: 3}
+        m_Texture: {fileID: 2800000, guid: a35909b949fd68e4f93c254f0acd4599, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerGTex:
-        m_Texture: {fileID: 2800000, guid: 4069e282caddd034ca6841520ea1ab27, type: 3}
+        m_Texture: {fileID: 2800000, guid: f9ff7ffa29d2a1841a419769120995bd, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerRTex:
-        m_Texture: {fileID: 2800000, guid: 99d6892124294bb4eb789b28540e115f, type: 3}
+        m_Texture: {fileID: 2800000, guid: f9ff7ffa29d2a1841a419769120995bd, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MacroTex:
@@ -73,8 +73,9 @@ Material:
     - _CliffEnd: 0.7
     - _CliffStart: 0.45
     - _CliffTileSize: 6
-    - _FringeSize: 14
-    - _FringeStretch: 0.5
+    - _ContactShadowStrength: 0.6
+    - _FringeSize: 3
+    - _FringeStretch: 1
     - _MacroSize: 140
     - _MacroStrength: 0.6
     - _NdotLInfluence: 0.15
@@ -96,6 +97,6 @@ Material:
     - _RimColor: {r: 0.95, g: 0.92, b: 0.8, a: 0}
     - _SplatBounds: {r: -50, g: -50, b: 100, a: 100}
     - _TerraceCornerOrigin: {r: 0, g: 0, b: 2, a: 0}
-    - _TileSizes: {r: 12, g: 10, b: 14, a: 12}
+    - _TileSizes: {r: 12, g: 12, b: 12, a: 12}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

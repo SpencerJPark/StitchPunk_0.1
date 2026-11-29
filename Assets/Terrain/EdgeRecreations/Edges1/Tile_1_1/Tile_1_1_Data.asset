@@ -91783,15 +91783,15 @@ MonoBehaviour:
   - 0
   - 0
   baseMask: {fileID: 2800000, guid: 01cc5cd74149d6d4a8fbe59616420d24, type: 3}
-  paintOverlay: {fileID: 0}
+  paintOverlay: {fileID: 2800000, guid: aca479a0a100a5e40adddd0ecc1edfb8, type: 3}
   roadMask: {fileID: 0}
   surfaceOverlay: {fileID: 0}
-  compositeSdf: {fileID: 0}
+  compositeSdf: {fileID: 2800000, guid: 8586d7b5e6245ed478e4b8080c84ae0f, type: 3}
   areaEntries: []
   areaMask: {fileID: 0}
   handAuthored: 0
   revision: 3
-  compositedRevision: -1
+  compositedRevision: 3
 --- !u!43 &3623910385071422908
 Mesh:
   m_ObjectHideFlags: 0

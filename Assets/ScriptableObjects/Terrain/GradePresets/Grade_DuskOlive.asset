@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Grade_DuskOlive
   m_EditorClassIdentifier: StitchPunk.Data::TerrainGradePreset
   ambientTint: {r: 0.75, g: 0.72, b: 0.55, a: 1}
-  ambientBlend: 0.4
+  ambientBlend: 0.6
   sunColour: {r: 1, g: 0.85, b: 0.6, a: 1}
   sunIntensity: 0.9
   sunEulerAngles: {x: 45, y: -40, z: 0}
@@ -21,11 +21,11 @@ MonoBehaviour:
   cloudScaleMetres: 22
   cloudSpeedMetresPerSecond: 1.5
   cloudWind: {x: 1, y: 0.3}
-  postExposure: -0.9
-  contrast: 10
-  colourFilter: {r: 0.9, g: 0.85, b: 0.65, a: 1}
-  saturation: -25
+  postExposure: 0.95
+  contrast: 0
+  colourFilter: {r: 0.92, g: 0.95, b: 0.86, a: 1}
+  saturation: -40
   hueShift: 0
-  wallFaceColour: {r: 0.3, g: 0.27, b: 0.24, a: 1}
-  wallLipColour: {r: 0.4, g: 0.36, b: 0.3, a: 1}
-  wallFootColour: {r: 0.18, g: 0.16, b: 0.13, a: 1}
+  wallFaceColour: {r: 0.42, g: 0.39, b: 0.35, a: 1}
+  wallLipColour: {r: 0.52, g: 0.48, b: 0.42, a: 1}
+  wallFootColour: {r: 0.24, g: 0.22, b: 0.19, a: 1}

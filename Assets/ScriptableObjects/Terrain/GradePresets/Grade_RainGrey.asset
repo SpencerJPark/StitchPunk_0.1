@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Grade_RainGrey
   m_EditorClassIdentifier: StitchPunk.Data::TerrainGradePreset
   ambientTint: {r: 0.7, g: 0.75, b: 0.8, a: 1}
-  ambientBlend: 0.5
+  ambientBlend: 0.6
   sunColour: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   sunIntensity: 0.7
   sunEulerAngles: {x: 60, y: -30, z: 0}
@@ -21,8 +21,8 @@ MonoBehaviour:
   cloudScaleMetres: 22
   cloudSpeedMetresPerSecond: 1.5
   cloudWind: {x: 1, y: 0.3}
-  postExposure: -0.6
-  contrast: 5
+  postExposure: 0.9
+  contrast: 0
   colourFilter: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   saturation: -45
   hueShift: 0

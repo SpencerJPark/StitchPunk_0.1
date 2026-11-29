@@ -51204,12 +51204,12 @@ MonoBehaviour:
   - 0
   - 0
   baseMask: {fileID: 2800000, guid: 5126cfdb7a0caa24fbe86d371b987bf3, type: 3}
-  paintOverlay: {fileID: 0}
+  paintOverlay: {fileID: 2800000, guid: 1d80f91ab1e6a664885facc28d32bacc, type: 3}
   roadMask: {fileID: 0}
   surfaceOverlay: {fileID: 0}
-  compositeSdf: {fileID: 0}
+  compositeSdf: {fileID: 2800000, guid: 7e37973fd3d215f4e9bb09e46bfa8a60, type: 3}
   areaEntries: []
   areaMask: {fileID: 0}
   handAuthored: 0
   revision: 3
-  compositedRevision: -1
+  compositedRevision: 3

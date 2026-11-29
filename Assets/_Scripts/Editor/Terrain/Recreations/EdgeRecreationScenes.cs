@@ -105,6 +105,174 @@ public static class EdgeRecreationScenes
         return worldReport + " | " + report;
     }
 
+    const string FillTextureFolder = "Assets/PaintedGround/Textures/Recreations/";
+    const float RecreationLayerTileSizeMetres = 12f;
+
+    // Run after Build with the scene's tile subscenes open. Plateau tops get their layer, everything else the scene's lower ground.
+    public static string PaintGround(int referenceNumber)
+    {
+        if (referenceNumber < 1 || referenceNumber > 3) return "Reference number must be 1, 2 or 3.";
+        string name = "Edges" + referenceNumber;
+        TerrainPalette palette = CreateOrUpdatePalette(referenceNumber, "Assets/Terrain/EdgeRecreations/" + name + "/Palette_" + name + ".asset");
+
+        TerrainSplatLayer lowerGroundLayer = referenceNumber == 3 ? TerrainSplatLayer.Dirt : TerrainSplatLayer.Grass;
+        TerrainPlateau[] plateaus = Object.FindObjectsByType<TerrainPlateau>(FindObjectsInactive.Exclude);
+        System.Array.Sort(plateaus, delegate(TerrainPlateau first, TerrainPlateau second) { return first.heightMetres.CompareTo(second.heightMetres); });
+        List<List<Unity.Mathematics.float2>> outlines = new List<List<Unity.Mathematics.float2>>();
+        List<TerrainSplatLayer> layers = new List<TerrainSplatLayer>();
+        foreach (TerrainPlateau plateau in plateaus)
+        {
+            outlines.Add(plateau.BuildDetailedOutlineWorld());
+            layers.Add(PlateauTopLayer(referenceNumber, plateau.name));
+        }
+
+        StringBuilder report = new StringBuilder();
+        foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
+        {
+            tile.palette = palette;
+            MeshRenderer tileRenderer = tile.GetComponent<MeshRenderer>();
+            if (tileRenderer != null && tileRenderer.sharedMaterial != null) palette.ApplyToMaterial(tileRenderer.sharedMaterial);
+            if (tile.tileData == null) TerrainTileAssets.EnsureTileData(tile);
+
+            int resolution = TerrainTileAssets.MaskResolutionFor(tile);
+            Color32[] overlay = new Color32[resolution * resolution];
+            Color32 lowerColour = TerrainSplatCodec.ColourOfLayer(lowerGroundLayer);
+            for (int texelIndex = 0; texelIndex < overlay.Length; texelIndex++) overlay[texelIndex] = lowerColour;
+
+            float texelSizeMetres = TerrainTile.TileSizeMetres / resolution;
+            float tileMinX = tile.tileCoordinate.x * TerrainTile.TileSizeMetres - TerrainTile.TileSizeMetres * 0.5f;
+            float tileMinZ = tile.tileCoordinate.y * TerrainTile.TileSizeMetres - TerrainTile.TileSizeMetres * 0.5f;
+            for (int plateauIndex = 0; plateauIndex < outlines.Count; plateauIndex++)
+            {
+                List<Unity.Mathematics.float2> outline = outlines[plateauIndex];
+                if (outline.Count < 3) continue;
+                Color32 topColour = TerrainSplatCodec.ColourOfLayer(layers[plateauIndex]);
+                for (int texelY = 0; texelY < resolution; texelY++)
+                {
+                    for (int texelX = 0; texelX < resolution; texelX++)
+                    {
+                        float worldX = tileMinX + (texelX + 0.5f) * texelSizeMetres;
+                        float worldZ = tileMinZ + (texelY + 0.5f) * texelSizeMetres;
+                        if (IsInsideOutline(outline, worldX, worldZ)) overlay[texelY * resolution + texelX] = topColour;
+                    }
+                }
+            }
+
+            int[] texelsPerLayer = new int[4];
+            for (int texelIndex = 0; texelIndex < overlay.Length; texelIndex++)
+            {
+                Color32 texel = overlay[texelIndex];
+                int layerIndex = texel.r > 0 ? 1 : texel.g > 0 ? 2 : texel.b > 0 ? 3 : 0;
+                texelsPerLayer[layerIndex]++;
+            }
+
+            string overlayPath = TerrainTileAssets.PaintOverlayPath(tile.tileCoordinate);
+            TerrainSplatCodec.WritePng(overlayPath, overlay, resolution, false);
+            tile.tileData.paintOverlay = AssetDatabase.LoadAssetAtPath<Texture2D>(overlayPath);
+            TerrainCompositor.Composite(tile);
+            EditorUtility.SetDirty(tile);
+            EditorUtility.SetDirty(tile.tileData);
+            if (tile.gameObject.scene.IsValid()) EditorSceneManager.MarkSceneDirty(tile.gameObject.scene);
+            report.Append(tile.name + ": dirt=" + texelsPerLayer[0] + " grass=" + texelsPerLayer[1] + " forest=" + texelsPerLayer[2]
+                + " stone=" + texelsPerLayer[3] + "\n");
+        }
+        AssetDatabase.SaveAssets();
+        return report.ToString();
+    }
+
+    static TerrainSplatLayer PlateauTopLayer(int referenceNumber, string plateauName)
+    {
+        if (referenceNumber == 2) return plateauName.Contains("DirtPit") ? TerrainSplatLayer.Dirt : TerrainSplatLayer.Stone;
+        if (referenceNumber == 3)
+        {
+            if (plateauName.Contains("Needles")) return TerrainSplatLayer.Forest;
+            if (plateauName.Contains("Sand")) return TerrainSplatLayer.Stone;
+            return TerrainSplatLayer.Grass;
+        }
+        return TerrainSplatLayer.Stone;
+    }
+
+    static bool IsInsideOutline(List<Unity.Mathematics.float2> outline, float pointX, float pointZ)
+    {
+        bool inside = false;
+        int previousIndex = outline.Count - 1;
+        for (int pointIndex = 0; pointIndex < outline.Count; pointIndex++)
+        {
+            Unity.Mathematics.float2 current = outline[pointIndex];
+            Unity.Mathematics.float2 previous = outline[previousIndex];
+            if ((current.y > pointZ) != (previous.y > pointZ)
+                && pointX < (previous.x - current.x) * (pointZ - current.y) / (previous.y - current.y) + current.x)
+                inside = !inside;
+            previousIndex = pointIndex;
+        }
+        return inside;
+    }
+
+    static TerrainPalette CreateOrUpdatePalette(int referenceNumber, string palettePath)
+    {
+        TerrainPalette palette = AssetDatabase.LoadAssetAtPath<TerrainPalette>(palettePath);
+        if (palette == null)
+        {
+            palette = ScriptableObject.CreateInstance<TerrainPalette>();
+            AssetDatabase.CreateAsset(palette, palettePath);
+        }
+
+        Texture2D snow = LoadFill("Fill_Snow");
+        Texture2D blueGround = LoadFill("Fill_BlueGround");
+        Texture2D forestFloor = LoadFill("Fill_ForestFloor");
+        Texture2D darkBank = LoadFill("Fill_DarkBank");
+        Texture2D sand = LoadFill("Fill_Sand");
+        Texture2D shelf = LoadFill("Fill_Shelf");
+        Texture2D needles = LoadFill("Fill_Needles");
+
+        if (referenceNumber == 1)
+        {
+            palette.dirt = RecreationLayer(palette.dirt, blueGround);
+            palette.grass = RecreationLayer(palette.grass, blueGround);
+            palette.forest = RecreationLayer(palette.forest, blueGround);
+            palette.stone = RecreationLayer(palette.stone, snow);
+        }
+        else if (referenceNumber == 2)
+        {
+            palette.dirt = RecreationLayer(palette.dirt, darkBank);
+            palette.grass = RecreationLayer(palette.grass, forestFloor);
+            palette.forest = RecreationLayer(palette.forest, forestFloor);
+            palette.stone = RecreationLayer(palette.stone, forestFloor);
+        }
+        else
+        {
+            palette.dirt = RecreationLayer(palette.dirt, shelf);
+            palette.grass = RecreationLayer(palette.grass, shelf);
+            palette.forest = RecreationLayer(palette.forest, needles);
+            palette.stone = RecreationLayer(palette.stone, sand);
+        }
+        EditorUtility.SetDirty(palette);
+        AssetDatabase.SaveAssets();
+        return palette;
+    }
+
+    static TerrainPaletteLayer RecreationLayer(TerrainPaletteLayer layer, Texture2D texture)
+    {
+        layer.layerTexture = texture;
+        layer.tileSizeMetres = RecreationLayerTileSizeMetres;
+        layer.tint = Color.white;
+        return layer;
+    }
+
+    static Texture2D LoadFill(string fillName)
+    {
+        string fillPath = FillTextureFolder + fillName + ".png";
+        TextureImporter importer = AssetImporter.GetAtPath(fillPath) as TextureImporter;
+        if (importer != null && importer.wrapMode != TextureWrapMode.Repeat)
+        {
+            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.SaveAndReimport();
+        }
+        Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(fillPath);
+        if (texture == null) Debug.LogWarning("[EdgeRecreations] Missing fill texture " + fillPath);
+        return texture;
+    }
+
     static void PopulateRecreation(int referenceNumber, StringBuilder report)
     {
         // Matched to the references' scale: a 1.5 m character stands about 110 px tall there (about 73 px per metre).
