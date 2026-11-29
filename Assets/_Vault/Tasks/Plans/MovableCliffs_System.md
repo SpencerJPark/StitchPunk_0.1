@@ -1,5 +1,5 @@
 ---
-status: waves 0-2 built 2026-11-28 (section 8); wave 2 owner walk open; wave 3 blocked on MC-Q1. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+status: waves 0-2 built 2026-11-28 (section 8); wave 2 owner walk open; MC-Q1 answered, wave 3 next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
 owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
 references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
 look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
@@ -313,9 +313,9 @@ first case of that rule). Double-click a cell opens that tile and frames the Sce
 draw through the existing preview. It grows out of the Tiles panel's Painter2D map.
 
 ## 10. Open decisions
-- [ ] **MC-Q1 (blocks wave 3)** Where does the drawn art come from: ground fills, cliff faces, tufts, dabs, water
-      flecks in the references' hand-drawn style. Owner draws them (as with NatureAtlas), or an outside source.
-      Procedural placeholders cannot pass A0 (section 8).
+- [x] **MC-Q1** (owner, 2026-11-28): **placeholders now, the owner repaints.** Wave 3 builds on generated placeholder
+      atlases (crack routine of `cliff_look_target.py`); the owner paints over them later through the swap guide, as with
+      NatureAtlas. Look rounds judge geometry, value structure and edges now; drawn surfaces wait for the owner's art.
 - [ ] **MC-Q5** Edges by rule (MC-L12, noise-cut in the shader, any outline) or by the painted 16-case edge sets of
       `TerrainEdgeTiles_System.md`, or the rule for shape with painted dressing on top (assumed).
 - [ ] **MC-Q2** Pits (negative plateaus): keep in this spec (assumed, they are free with the field) or defer?
