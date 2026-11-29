@@ -16,7 +16,7 @@ MonoBehaviour:
   ambientBlend: 0.65
   sunColour: {r: 0.8, g: 0.86, b: 1, a: 1}
   sunIntensity: 1
-  sunEulerAngles: {x: 55, y: -35, z: 0}
+  sunEulerAngles: {x: 40, y: 75, z: 0}
   cloudStrength: 0.35
   cloudScaleMetres: 25
   cloudSpeedMetresPerSecond: 1.5
@@ -26,6 +26,6 @@ MonoBehaviour:
   colourFilter: {r: 0.75, g: 0.82, b: 1, a: 1}
   saturation: -25
   hueShift: 0
-  wallFaceColour: {r: 0.21, g: 0.25, b: 0.36, a: 1}
-  wallLipColour: {r: 0.34, g: 0.38, b: 0.5, a: 1}
-  wallFootColour: {r: 0.13, g: 0.15, b: 0.22, a: 1}
+  wallFaceColour: {r: 0.46199998, g: 0.55, b: 0.79200006, a: 2.2}
+  wallLipColour: {r: 0.68, g: 0.76, b: 1, a: 2}
+  wallFootColour: {r: 0.28599998, g: 0.33, b: 0.484, a: 2.2}

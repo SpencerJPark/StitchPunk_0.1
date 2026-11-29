@@ -299,10 +299,19 @@ public static class TerrainWaterBaker
             Array.Copy(newDelta, tileData.riverHeightDelta, newDelta.Length);
         }
 
+        // Plateau objects raise the walkable surface; without this a plateau inside a water body reads as shallow water.
+        bool hasSurfaceOffsets = tileData.HasSurfaceOffsets;
         float[] ground = new float[TerrainTileData.HeightSampleCount];
-        for (int sampleIndex = 0; sampleIndex < ground.Length; sampleIndex++)
+        for (int sampleZ = 0; sampleZ < samplesPerSide; sampleZ++)
         {
-            ground[sampleIndex] = terrainWithoutRiver[sampleIndex] + newDelta[sampleIndex];
+            for (int sampleX = 0; sampleX < samplesPerSide; sampleX++)
+            {
+                int sampleIndex = sampleZ * samplesPerSide + sampleX;
+                float surfaceOffset = hasSurfaceOffsets
+                    ? tileData.surfaceOffsetMetres[sampleZ * 2 * TerrainTileData.SurfaceSamplesPerSide + sampleX * 2]
+                    : 0f;
+                ground[sampleIndex] = terrainWithoutRiver[sampleIndex] + newDelta[sampleIndex] + surfaceOffset;
+            }
         }
 
         byte[] shallow = new byte[resolution * resolution];

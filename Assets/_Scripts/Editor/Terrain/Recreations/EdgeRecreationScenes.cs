@@ -64,6 +64,30 @@ public static class EdgeRecreationScenes
         new Vector2(2000, 340), new Vector2(2000, 0)
     };
 
+    const string TreePrefabPath = "Assets/Prefabs/Terrain/Features/tree1.prefab";
+    const string TreesRootName = "Trees";
+
+    // x, y = trunk base pixel in the 2000 x 1125 reference; z = height of the plane the tree stands on.
+    static readonly Vector3[] Edges1TreeBases =
+    {
+        new Vector3(700, 145, 7f), new Vector3(815, 50, 7f), new Vector3(945, 140, 7f), new Vector3(1175, 55, 7f), new Vector3(1295, 200, 7f)
+    };
+
+    static readonly Vector3[] Edges2TreeBases =
+    {
+        new Vector3(75, 70, 0f), new Vector3(210, 385, 0f), new Vector3(205, 830, 0f), new Vector3(565, 265, 0f), new Vector3(445, 580, 0f),
+        new Vector3(530, 395, 0f), new Vector3(725, 340, 0f), new Vector3(860, 440, 0f), new Vector3(880, 790, 0f), new Vector3(940, 1080, 0f),
+        new Vector3(1130, 900, 0f), new Vector3(1265, 835, 0f), new Vector3(1525, 900, 0f), new Vector3(1420, 1120, 0f), new Vector3(1790, 1010, 0f),
+        new Vector3(1940, 1000, 0f), new Vector3(1590, 555, 4.5f), new Vector3(1790, 630, 0f), new Vector3(1945, 470, 0f), new Vector3(1085, 300, 0f),
+        new Vector3(940, 80, 0f), new Vector3(990, 80, 0f), new Vector3(1515, 205, 4.5f), new Vector3(1650, 230, 4.5f), new Vector3(1775, 135, 4.5f),
+        new Vector3(1940, 135, 4.5f), new Vector3(1520, 20, 4.5f), new Vector3(1790, 20, 4.5f)
+    };
+
+    static readonly Vector3[] Edges3TreeBases =
+    {
+        new Vector3(1610, 25, 1.4f), new Vector3(1815, 100, 1.4f), new Vector3(1960, 80, 1.4f), new Vector3(1990, 20, 1.4f)
+    };
+
     [MenuItem("Stitch Punk/Terrain/Edge Recreations/Build Edges1")]
     static void BuildEdges1FromMenu()
     {
@@ -225,38 +249,63 @@ public static class EdgeRecreationScenes
         Texture2D shelf = LoadFill("Fill_Shelf");
         Texture2D needles = LoadFill("Fill_Needles");
 
+        Texture2D snowTufts = LoadTufts("EdgeTufts_Snow");
+        Texture2D frostGrassTufts = LoadTufts("EdgeTufts_FrostGrass");
+        Texture2D forestGrassTufts = LoadTufts("EdgeTufts_ForestGrass");
+        Texture2D mossTufts = LoadTufts("EdgeTufts_Moss");
+
         if (referenceNumber == 1)
         {
-            palette.dirt = RecreationLayer(palette.dirt, blueGround);
-            palette.grass = RecreationLayer(palette.grass, blueGround);
-            palette.forest = RecreationLayer(palette.forest, blueGround);
-            palette.stone = RecreationLayer(palette.stone, snow);
+            palette.dirt = RecreationLayer(palette.dirt, blueGround, frostGrassTufts, 0f);
+            palette.grass = RecreationLayer(palette.grass, blueGround, frostGrassTufts, 0f);
+            palette.forest = RecreationLayer(palette.forest, blueGround, frostGrassTufts, 0f);
+            palette.stone = RecreationLayer(palette.stone, snow, snowTufts, 0f);
         }
         else if (referenceNumber == 2)
         {
-            palette.dirt = RecreationLayer(palette.dirt, darkBank);
-            palette.grass = RecreationLayer(palette.grass, forestFloor);
-            palette.forest = RecreationLayer(palette.forest, forestFloor);
-            palette.stone = RecreationLayer(palette.stone, forestFloor);
+            palette.dirt = RecreationLayer(palette.dirt, darkBank, null, 0f);
+            palette.grass = RecreationLayer(palette.grass, forestFloor, forestGrassTufts, 0f);
+            palette.forest = RecreationLayer(palette.forest, forestFloor, forestGrassTufts, 0f);
+            palette.stone = RecreationLayer(palette.stone, forestFloor, forestGrassTufts, 0f);
         }
         else
         {
-            palette.dirt = RecreationLayer(palette.dirt, shelf);
-            palette.grass = RecreationLayer(palette.grass, shelf);
-            palette.forest = RecreationLayer(palette.forest, needles);
-            palette.stone = RecreationLayer(palette.stone, sand);
+            // Shelves sit under water and sand has no tufts (MC-L5); the sand gets the wet rim instead.
+            palette.dirt = RecreationLayer(palette.dirt, shelf, null, 0f);
+            palette.grass = RecreationLayer(palette.grass, shelf, null, 0f);
+            palette.forest = RecreationLayer(palette.forest, needles, mossTufts, 0f);
+            palette.stone = RecreationLayer(palette.stone, sand, null, 0.6f);
         }
         EditorUtility.SetDirty(palette);
         AssetDatabase.SaveAssets();
         return palette;
     }
 
-    static TerrainPaletteLayer RecreationLayer(TerrainPaletteLayer layer, Texture2D texture)
+    static TerrainPaletteLayer RecreationLayer(TerrainPaletteLayer layer, Texture2D texture, Texture2D edgeTuftAtlas, float rimDarken)
     {
         layer.layerTexture = texture;
+        layer.edgeTuftAtlas = edgeTuftAtlas;
+        layer.rimDarken = rimDarken;
         layer.tileSizeMetres = RecreationLayerTileSizeMetres;
         layer.tint = Color.white;
         return layer;
+    }
+
+    const string TuftTextureFolder = "Assets/PaintedGround/Textures/Tufts/";
+
+    static Texture2D LoadTufts(string atlasName)
+    {
+        string atlasPath = TuftTextureFolder + atlasName + ".png";
+        TextureImporter importer = AssetImporter.GetAtPath(atlasPath) as TextureImporter;
+        if (importer != null && (importer.wrapMode != TextureWrapMode.Clamp || !importer.alphaIsTransparency))
+        {
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.alphaIsTransparency = true;
+            importer.SaveAndReimport();
+        }
+        Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(atlasPath);
+        if (texture == null) Debug.LogWarning("[EdgeRecreations] Missing tuft atlas " + atlasPath);
+        return texture;
     }
 
     static Texture2D LoadFill(string fillName)
@@ -307,6 +356,8 @@ public static class EdgeRecreationScenes
             CreateWaterBody(root);
         }
 
+        PlaceTrees(referenceNumber, camera, null);
+
         // New tile subscenes are created closed, so their TerrainTile objects are not loaded until opened.
         List<Unity.Scenes.SubScene> tileSubScenes = new List<Unity.Scenes.SubScene>();
         foreach (Unity.Scenes.SubScene subScene in Object.FindObjectsByType<Unity.Scenes.SubScene>(FindObjectsInactive.Include))
@@ -320,7 +371,84 @@ public static class EdgeRecreationScenes
             rebuiltTiles++;
         }
         if (referenceNumber == 3) TerrainWaterBaker.RebakeAllWater(false);
+        KeepSingleDirectionalLight();
         report.Append("plateaus=" + root.childCount + " tilesRebuilt=" + rebuiltTiles);
+    }
+
+    static void KeepSingleDirectionalLight()
+    {
+        List<Light> directionalLights = new List<Light>();
+        foreach (Light light in Object.FindObjectsByType<Light>(FindObjectsInactive.Include))
+            if (light.type == LightType.Directional) directionalLights.Add(light);
+        if (directionalLights.Count < 2) return;
+
+        // The template's "Directional Light" sits inactive under View/Lighting1; keeping it by name alone left the scene unlit.
+        Light keptLight = directionalLights[0];
+        foreach (Light light in directionalLights)
+            if (light.gameObject.activeInHierarchy) { keptLight = light; break; }
+        foreach (Light light in directionalLights)
+            if (light != keptLight) Object.DestroyImmediate(light.gameObject);
+        keptLight.gameObject.SetActive(true);
+        RenderSettings.sun = keptLight;
+    }
+
+    [MenuItem("Stitch Punk/Terrain/Edge Recreations/Replace Trees In Open Scene")]
+    static void ReplaceTreesInOpenSceneFromMenu()
+    {
+        string sceneName = EditorSceneManager.GetActiveScene().name;
+        int referenceNumber = sceneName.StartsWith("Edges") && sceneName.Length > 5 ? sceneName[5] - '0' : 0;
+        Debug.Log("[EdgeRecreations] " + ReplaceTreesInOpenScene(referenceNumber));
+    }
+
+    public static string ReplaceTreesInOpenScene(int referenceNumber)
+    {
+        if (referenceNumber < 1 || referenceNumber > 3) return "Reference number must be 1, 2 or 3.";
+        GameObject cameraObject = GameObject.Find("RecreationCamera");
+        if (cameraObject == null) return "No RecreationCamera in the open scene.";
+        Camera camera = cameraObject.GetComponent<Camera>();
+
+        GameObject existingRoot = GameObject.Find(TreesRootName);
+        if (existingRoot != null) Object.DestroyImmediate(existingRoot);
+        int treeCount = PlaceTrees(referenceNumber, camera, null);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        return "trees=" + treeCount;
+    }
+
+    // Card mesh is 7 m tall and a vertical card shows cos(pitch) of its height at about 73 px per metre.
+    static float TreeScaleForPixelRow(int referenceNumber, float pixelY)
+    {
+        if (referenceNumber == 1) return 0.55f;
+        if (referenceNumber == 3) return 1f;
+        return 0.8f + 0.8f * pixelY / ReferenceHeightPixels;
+    }
+
+    static int PlaceTrees(int referenceNumber, Camera camera, Transform parent)
+    {
+        GameObject treePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TreePrefabPath);
+        if (treePrefab == null)
+        {
+            Debug.LogWarning("[EdgeRecreations] Tree prefab not found at " + TreePrefabPath);
+            return 0;
+        }
+
+        Vector3[] treeBases = referenceNumber == 1 ? Edges1TreeBases : referenceNumber == 2 ? Edges2TreeBases : Edges3TreeBases;
+        GameObject treesRoot = new GameObject(TreesRootName);
+        SceneManager.MoveGameObjectToScene(treesRoot, EditorSceneManager.GetActiveScene());
+        if (parent != null) treesRoot.transform.SetParent(parent, true);
+
+        for (int treeIndex = 0; treeIndex < treeBases.Length; treeIndex++)
+        {
+            Vector3 treeBase = treeBases[treeIndex];
+            Vector3 world = PixelToPlane(camera, treeBase.x, treeBase.y, treeBase.z);
+            GameObject tree = (GameObject)PrefabUtility.InstantiatePrefab(treePrefab, EditorSceneManager.GetActiveScene());
+            tree.name = "Tree_" + treeIndex;
+            tree.transform.SetParent(treesRoot.transform, false);
+            tree.transform.position = world;
+            tree.transform.rotation = Quaternion.identity;
+            float jitter = 0.85f + 0.3f * Mathf.Abs(Mathf.Sin(treeIndex * 12.9898f + referenceNumber * 78.233f));
+            tree.transform.localScale = Vector3.one * (TreeScaleForPixelRow(referenceNumber, treeBase.y) * jitter);
+        }
+        return treeBases.Length;
     }
 
     static Camera CreateRecreationCamera(float cameraDistanceMetres)
@@ -475,6 +603,7 @@ public static class EdgeRecreationScenes
         water.waterLevelMetres = 0.35f;
         water.boundsMin = new Vector3(FrameCentre.x - HalfExtentMetres, -50f, FrameCentre.z - HalfExtentMetres);
         water.boundsMax = new Vector3(FrameCentre.x + HalfExtentMetres, 50f, FrameCentre.z + HalfExtentMetres);
+        water.profile = AssetDatabase.LoadAssetAtPath<TerrainWaterProfile>("Assets/Terrain/EdgeRecreations/Edges3/WaterProfile_Edges3.asset");
     }
 }
 #endif

@@ -11,6 +11,10 @@ public static class TerrainSurfaceTileAssembly
     public const string WallColliderMeshName = "CliffWallColliderMesh";
     public const string WallColliderLayerName = "PathfindingWalls";
     public const float FieldMarginMetres = 12f;
+    public const string EdgeTuftsChildName = "EdgeTufts";
+    public const string EdgeTuftsMeshName = "EdgeTuftsMesh";
+    const int TuftLayerCount = 4;
+    static readonly string[] TuftLayerNames = { "Dirt", "Grass", "Forest", "Stone" };
 
     public static List<TerrainPlateau> FindLoadedPlateaus()
     {
@@ -74,10 +78,12 @@ public static class TerrainSurfaceTileAssembly
         return false;
     }
 
-    public static void ApplySurfaceChildren(TerrainTile tile, Mesh tileMesh, Mesh tallWallColliderMesh, bool persist)
+    public static void ApplySurfaceChildren(TerrainTile tile, Mesh tileMesh, TerrainSurfaceTileBuild build, bool persist)
     {
+        Mesh tallWallColliderMesh = build.tallWallColliderMesh;
         TerraceTileAssembly.RemoveTerraceChildren(tile, persist);
         TerraceTileAssembly.ApplyWallsChild(tile, tileMesh, TerraceTileAssembly.GetOrCreateWallMaterial(), persist);
+        ApplyEdgeTuftsChild(tile, build, persist);
 
         Transform colliderChild = tile.transform.Find(WallColliderChildName);
         if (tallWallColliderMesh == null)
@@ -108,6 +114,220 @@ public static class TerrainSurfaceTileAssembly
         if (tile == null)
             return;
         RemoveWallColliderChild(tile, tile.transform.Find(WallColliderChildName), persist);
+        RemoveEdgeTuftsChild(tile, tile.transform.Find(EdgeTuftsChildName), persist);
+    }
+
+    static void RemoveEdgeTuftsChild(TerrainTile tile, Transform tuftChild, bool persist)
+    {
+        if (tuftChild != null)
+            TerraceTileAssembly.DestroyChildAndMeshes(tuftChild.gameObject, persist);
+        if (persist)
+            TerraceTileAssembly.RemoveSubAssetByName(tile.tileData, EdgeTuftsMeshName);
+    }
+
+    static void ApplyEdgeTuftsChild(TerrainTile tile, TerrainSurfaceTileBuild build, bool persist)
+    {
+        Transform existingChild = tile.transform.Find(EdgeTuftsChildName);
+        Material[] layerMaterials = new Material[TuftLayerCount];
+        Mesh tuftMesh = BuildEdgeTuftMesh(tile, build, layerMaterials);
+        if (tuftMesh == null)
+        {
+            RemoveEdgeTuftsChild(tile, existingChild, persist);
+            return;
+        }
+
+        Transform child = existingChild != null ? existingChild : TerraceTileAssembly.CreateChild(tile.transform, EdgeTuftsChildName);
+        child.gameObject.layer = 0;
+        MeshFilter filter = TerraceTileAssembly.GetOrAdd<MeshFilter>(child.gameObject);
+        MeshRenderer meshRenderer = TerraceTileAssembly.GetOrAdd<MeshRenderer>(child.gameObject);
+        filter.sharedMesh = TerraceTileAssembly.ResolveMeshForChild(tile, filter.sharedMesh, tuftMesh, EdgeTuftsMeshName, persist);
+
+        List<Material> usedMaterials = new List<Material>();
+        for (int layerIndex = 0; layerIndex < TuftLayerCount; layerIndex++)
+        {
+            if (layerMaterials[layerIndex] != null)
+                usedMaterials.Add(layerMaterials[layerIndex]);
+        }
+        meshRenderer.sharedMaterials = usedMaterials.ToArray();
+        meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        meshRenderer.receiveShadows = true;
+    }
+
+    // layerMaterialsOut gets a material per layer that has cards; the mesh's submeshes follow the same layer order.
+    static Mesh BuildEdgeTuftMesh(TerrainTile tile, TerrainSurfaceTileBuild build, Material[] layerMaterialsOut)
+    {
+        if (tile.palette == null || build == null || build.wallEdges == null || build.wallEdges.Count == 0)
+            return null;
+
+        List<TerrainEdgeTuftCard> cards = new List<TerrainEdgeTuftCard>();
+        uint seed = unchecked((uint)(tile.tileCoordinate.x * 73856093) ^ (uint)(tile.tileCoordinate.y * 19349663)) | 1u;
+        TerrainEdgeTuftSettings settings = TerrainEdgeTuftSettings.Default;
+        TerrainEdgeTuftPlacement.PlaceCards(build.wallEdges, seed, in settings, cards);
+        if (cards.Count == 0)
+            return null;
+
+        byte[] layerOfTexel = ReadCompositeLayerPerTexel(tile, out int resolution);
+        if (layerOfTexel == null)
+            return null;
+
+        List<TerrainEdgeTuftCard>[] cardsByLayer = new List<TerrainEdgeTuftCard>[TuftLayerCount];
+        for (int cardIndex = 0; cardIndex < cards.Count; cardIndex++)
+        {
+            int layerIndex = LayerAtWorldPoint(tile, layerOfTexel, resolution, cards[cardIndex].layerSamplePointWorld);
+            if (tile.palette.GetLayer(layerIndex).edgeTuftAtlas == null)
+                continue;
+            if (cardsByLayer[layerIndex] == null)
+                cardsByLayer[layerIndex] = new List<TerrainEdgeTuftCard>();
+            cardsByLayer[layerIndex].Add(cards[cardIndex]);
+        }
+
+        float tileRootX = tile.tileCoordinate.x * TerrainTile.TileSizeMetres;
+        float tileRootZ = tile.tileCoordinate.y * TerrainTile.TileSizeMetres;
+        List<Vector3> positions = new List<Vector3>();
+        List<Vector3> normals = new List<Vector3>();
+        List<Vector2> cardUvs = new List<Vector2>();
+        List<Vector2> variantUvs = new List<Vector2>();
+        List<List<int>> indicesBySubmesh = new List<List<int>>();
+        for (int layerIndex = 0; layerIndex < TuftLayerCount; layerIndex++)
+        {
+            List<TerrainEdgeTuftCard> layerCards = cardsByLayer[layerIndex];
+            if (layerCards == null || layerCards.Count == 0)
+                continue;
+
+            List<int> submeshIndices = new List<int>(layerCards.Count * 6);
+            for (int cardIndex = 0; cardIndex < layerCards.Count; cardIndex++)
+            {
+                TerrainEdgeTuftCard card = layerCards[cardIndex];
+                int firstVertex = positions.Count;
+                positions.Add(CardCornerToTileLocal(card.bottomLeft, tileRootX, tileRootZ));
+                positions.Add(CardCornerToTileLocal(card.bottomRight, tileRootX, tileRootZ));
+                positions.Add(CardCornerToTileLocal(card.topRight, tileRootX, tileRootZ));
+                positions.Add(CardCornerToTileLocal(card.topLeft, tileRootX, tileRootZ));
+
+                Vector3 tangent = (positions[firstVertex + 1] - positions[firstVertex]).normalized;
+                Vector3 outward = Vector3.Cross(tangent, Vector3.up);
+                for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++)
+                {
+                    normals.Add(outward);
+                    variantUvs.Add(new Vector2(card.variantIndex, card.isFoot ? 1f : 0f));
+                }
+                cardUvs.Add(new Vector2(0f, 0f));
+                cardUvs.Add(new Vector2(1f, 0f));
+                cardUvs.Add(new Vector2(1f, 1f));
+                cardUvs.Add(new Vector2(0f, 1f));
+
+                submeshIndices.Add(firstVertex);
+                submeshIndices.Add(firstVertex + 3);
+                submeshIndices.Add(firstVertex + 2);
+                submeshIndices.Add(firstVertex);
+                submeshIndices.Add(firstVertex + 2);
+                submeshIndices.Add(firstVertex + 1);
+            }
+            indicesBySubmesh.Add(submeshIndices);
+            layerMaterialsOut[layerIndex] = GetOrCreateEdgeTuftMaterial(tile.palette, layerIndex);
+        }
+
+        if (indicesBySubmesh.Count == 0)
+            return null;
+
+        Mesh mesh = new Mesh();
+        mesh.indexFormat = positions.Count > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+        mesh.SetVertices(positions);
+        mesh.SetNormals(normals);
+        mesh.SetUVs(0, cardUvs);
+        mesh.SetUVs(1, variantUvs);
+        mesh.subMeshCount = indicesBySubmesh.Count;
+        for (int submeshIndex = 0; submeshIndex < indicesBySubmesh.Count; submeshIndex++)
+            mesh.SetTriangles(indicesBySubmesh[submeshIndex], submeshIndex);
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    static Vector3 CardCornerToTileLocal(float3 worldCorner, float tileRootX, float tileRootZ)
+    {
+        return new Vector3(worldCorner.x - tileRootX, worldCorner.y, worldCorner.z - tileRootZ);
+    }
+
+    static int LayerAtWorldPoint(TerrainTile tile, byte[] layerOfTexel, int resolution, float2 worldPoint)
+    {
+        float tileMinX = tile.tileCoordinate.x * TerrainTile.TileSizeMetres - TerrainTile.TileSizeMetres * 0.5f;
+        float tileMinZ = tile.tileCoordinate.y * TerrainTile.TileSizeMetres - TerrainTile.TileSizeMetres * 0.5f;
+        float texelsPerMetre = resolution / TerrainTile.TileSizeMetres;
+        int texelX = Mathf.Clamp(Mathf.FloorToInt((worldPoint.x - tileMinX) * texelsPerMetre), 0, resolution - 1);
+        int texelY = Mathf.Clamp(Mathf.FloorToInt((worldPoint.y - tileMinZ) * texelsPerMetre), 0, resolution - 1);
+        return layerOfTexel[texelY * resolution + texelX];
+    }
+
+    // Mirrors TerrainCompositor.Composite's layering; the composite itself is only stored as a signed-distance field.
+    static byte[] ReadCompositeLayerPerTexel(TerrainTile tile, out int resolution)
+    {
+        resolution = 0;
+        if (tile.tileData == null)
+            return null;
+
+        Vector2Int coordinate = tile.tileCoordinate;
+        string baseMaskPath = tile.tileData.baseMask != null ? AssetDatabase.GetAssetPath(tile.tileData.baseMask) : null;
+        if (string.IsNullOrEmpty(baseMaskPath))
+            baseMaskPath = TerrainTileAssets.MaskPath(coordinate);
+        if (!System.IO.File.Exists(baseMaskPath))
+            return null;
+
+        Color32[] baseMask = TerrainSplatCodec.ReadPng(baseMaskPath, out resolution);
+        Color32[] paintOverlay = ReadSameResolutionPng(TerrainTileAssets.PaintOverlayPath(coordinate), resolution);
+        Color32[] surfaceOverlay = ReadSameResolutionPng(TerrainTileAssets.SurfaceOverlayPath(coordinate), resolution);
+        Color32[] roadMask = ReadSameResolutionPng(TerrainTileAssets.RoadMaskPath(coordinate), resolution);
+        Color32[] areaMask = TerrainCompositor.ReadAreaMask(tile.tileData, resolution);
+        Color32[] areaLayerColourByIndex = TerrainCompositor.AreaLayerColoursFor(tile.tileData);
+
+        Color32[] composite = new Color32[resolution * resolution];
+        TerrainCompositor.CompositeTexels(baseMask, areaMask, areaLayerColourByIndex, paintOverlay, surfaceOverlay, roadMask,
+            resolution, new RectInt(0, 0, resolution, resolution), composite);
+
+        byte[] layerOfTexel = new byte[composite.Length];
+        for (int texelIndex = 0; texelIndex < composite.Length; texelIndex++)
+        {
+            Color32 texel = composite[texelIndex];
+            layerOfTexel[texelIndex] = (byte)(texel.r > 0 ? 1 : texel.g > 0 ? 2 : texel.b > 0 ? 3 : 0);
+        }
+        return layerOfTexel;
+    }
+
+    static Color32[] ReadSameResolutionPng(string assetPath, int expectedResolution)
+    {
+        if (!System.IO.File.Exists(assetPath))
+            return null;
+        int sourceResolution;
+        Color32[] pixels = TerrainSplatCodec.ReadPng(assetPath, out sourceResolution);
+        return sourceResolution == expectedResolution ? pixels : null;
+    }
+
+    static Material GetOrCreateEdgeTuftMaterial(TerrainPalette palette, int layerIndex)
+    {
+        string paletteFolder = System.IO.Path.GetDirectoryName(AssetDatabase.GetAssetPath(palette)).Replace('\\', '/');
+        string materialPath = paletteFolder + "/M_EdgeTufts_" + palette.name + "_" + TuftLayerNames[layerIndex] + ".mat";
+        Texture2D atlas = palette.GetLayer(layerIndex).edgeTuftAtlas;
+
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+        if (material == null)
+        {
+            Shader tuftShader = Shader.Find("Painted/EdgeTuft");
+            if (tuftShader == null)
+            {
+                Debug.LogWarning("Shader 'Painted/EdgeTuft' not found; edge tufts skipped.");
+                return null;
+            }
+            material = new Material(tuftShader);
+            material.SetTexture("_TuftAtlas", atlas);
+            AssetDatabase.CreateAsset(material, materialPath);
+            return material;
+        }
+
+        if (material.GetTexture("_TuftAtlas") != atlas)
+        {
+            material.SetTexture("_TuftAtlas", atlas);
+            EditorUtility.SetDirty(material);
+        }
+        return material;
     }
 
     static void RemoveWallColliderChild(TerrainTile tile, Transform colliderChild, bool persist)

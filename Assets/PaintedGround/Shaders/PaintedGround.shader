@@ -71,6 +71,9 @@ Shader "Painted/Ground"
         _BlendNoiseSize   ("Brush noise size (m)", Float) = 7
         _BlendNoiseAmount ("Edge wobble", Range(0, 1)) = 0.25
         _ContactShadowStrength ("Contact Shadow", Range(0, 1)) = 0.6
+        _RimDarken ("Rim darken per layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
+        _RimDarkenWidth ("Rim darken width (m)", Float) = 0.8
+        _RimDarkenColor ("Rim darken multiplier", Color) = (0.55, 0.58, 0.62, 1)
         _RimColor ("Highlight rim (A = strength)", Color) = (0.95, 0.92, 0.80, 0.55)
         _InkColor ("Ink line (A = strength)", Color) = (0.12, 0.10, 0.12, 0.75)
 
@@ -117,6 +120,9 @@ Shader "Painted/Ground"
             half4  _InkColor;
             half4  _RimColor;
             float4 _AmbientTint;
+            float4 _RimDarken;
+            half4  _RimDarkenColor;
+            float  _RimDarkenWidth;
             float  _FringeSize;
             float  _FringeStretch;
             float  _SplatGradStep;
@@ -263,7 +269,7 @@ Shader "Painted/Ground"
                 float3 normalOS   : NORMAL;
                 half4  color      : COLOR;
                 float4 uv0        : TEXCOORD0;   // z = terrace level of this vertex
-                float2 uv2        : TEXCOORD2;   // x = metres to the nearest wall foot on the low side, 1.5 = none
+                float2 uv2        : TEXCOORD2;   // x = metres to the nearest wall foot on the low side, 1.5 = none; y = metres to the nearest cliff rim on the high side, 1.5 = none
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -276,6 +282,7 @@ Shader "Painted/Ground"
                 half   fogFactor  : TEXCOORD3;
                 float  terraceLevel : TEXCOORD4;
                 float  distanceToWallFoot : TEXCOORD5;
+                float  distanceToWallRim : TEXCOORD6;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -287,6 +294,7 @@ Shader "Painted/Ground"
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
                 OUT.distanceToWallFoot = IN.uv2.x;
+                OUT.distanceToWallRim = IN.uv2.y;
 
                 // Only the depth is pushed: texturing and lighting at the pushed spot shifted the paint and put the stand-in under the
                 // real ground's shadow, so mid-zoom the two layers did not match.
@@ -475,6 +483,17 @@ Shader "Painted/Ground"
                 float contactShadow = (IN.distanceToWallFoot > 0.0001)
                     ? (1.0 - smoothstep(0.0, 1.5, IN.distanceToWallFoot)) * (float)_ContactShadowStrength : 0.0;
                 col *= 1.0 - contactShadow * 0.55;
+
+                // Darken toward the cliff rim on the high side; a stream of 0 means no rim data.
+            #if defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
+                float4 rimDarkenWeights = layerWeights;
+            #else
+                float4 rimDarkenWeights = float4(1.0 - saturate(w.r + w.g + w.b), w.r, w.g, w.b);
+            #endif
+                float rimDarkenStrength = dot(rimDarkenWeights, _RimDarken);
+                float rimDarkenBand = (IN.distanceToWallRim > 0.0001)
+                    ? 1.0 - smoothstep(0.0, max(_RimDarkenWidth * (0.6 + 0.8 * (float)brush.g), 0.001), IN.distanceToWallRim) : 0.0;
+                col = lerp(col, col * (float3)_RimDarkenColor.rgb, saturate(rimDarkenBand * rimDarkenStrength));
 
                 // ---- lighting -------------------------------------------------------------
                 float3 lighting;

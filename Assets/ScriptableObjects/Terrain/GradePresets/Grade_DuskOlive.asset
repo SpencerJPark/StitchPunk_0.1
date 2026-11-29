@@ -16,7 +16,7 @@ MonoBehaviour:
   ambientBlend: 0.6
   sunColour: {r: 1, g: 0.85, b: 0.6, a: 1}
   sunIntensity: 0.9
-  sunEulerAngles: {x: 45, y: -40, z: 0}
+  sunEulerAngles: {x: 40, y: 75, z: 0}
   cloudStrength: 0.3
   cloudScaleMetres: 22
   cloudSpeedMetresPerSecond: 1.5
