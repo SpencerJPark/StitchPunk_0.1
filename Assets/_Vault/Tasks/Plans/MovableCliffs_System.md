@@ -315,6 +315,19 @@ loop). Read that section once. Differences for this spec:
     `TerrainScatterGenerator` keep their own `SetLayerRecursively`, check their props) and MC-L7 (cloud dapple in
     `PaintedLighting_float`, globals `_TerrainCloudDapple` / `_TerrainCloudWind`, off when unset; not yet seen on screen).
 
+- 2026-11-28 **look round 1** (sheets `sheet_edgesN_round1.png`). Built: Painted/CliffFace + placeholder atlases
+  (`cliff_face_atlas.py`), mesher wall uvs + ground contact-shadow distance (uv2), walls on Structures (inked creases),
+  grade presets + applier, per-scene palettes + painted regions (`EdgeRecreationScenes.PaintGround`, fills from
+  `ground_fill_placeholders.py`). Captures need a `UniversalAdditionalCameraData` with post-processing on, or the grade
+  is missing. Measured luminance vs reference:
+  - Edges1 (NightBlue): top .46/.60, face .14/.15, lower .24/.33. Value order holds; face reads as faceted slate with
+    cracks, lip and creases. Missing: snow dabs (art), tufts (L5), visible cast shadow (A7).
+  - Edges2 (DuskOlive): ground (83,71,51)/(84,75,55), face (73,64,49)/(77,70,61), bank (34,33,26)/(36,41,40): match.
+    Missing: bank hatching + ink (A13), outcrop grass cap, trees.
+  - Edges3 (RainGrey): FAIL, values inverted: water .51/.19 (water surface renders pale), sand .30/.51 (sand top took
+    the shelf colour: PaintGround mapping for the sand plateau). Needs L12 water + shore.
+  - MC-L8: the stone cobble is painted into T_Fill_Stone itself, not shader code; a quieter fill is an art swap.
+
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff
 style and plateau rules (count, size, height range, stacking chance, ramp rule), scatter and decal sets, structure

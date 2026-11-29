@@ -51026,15 +51026,15 @@ MonoBehaviour:
   - 0
   - 0
   baseMask: {fileID: 2800000, guid: 8eb2eccdb948d744d9384bc0421778bd, type: 3}
-  paintOverlay: {fileID: 0}
+  paintOverlay: {fileID: 2800000, guid: 0fdd57d994278854c92cac2bb991a2c3, type: 3}
   roadMask: {fileID: 0}
   surfaceOverlay: {fileID: 0}
-  compositeSdf: {fileID: 0}
+  compositeSdf: {fileID: 2800000, guid: 924772b83f15c634db22f0a348cbf62b, type: 3}
   areaEntries: []
   areaMask: {fileID: 0}
   handAuthored: 0
-  revision: 2
-  compositedRevision: -1
+  revision: 3
+  compositedRevision: 3
 --- !u!43 &2373267671377764964
 Mesh:
   m_ObjectHideFlags: 0
