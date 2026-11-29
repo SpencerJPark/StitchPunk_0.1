@@ -620,9 +620,55 @@ namespace StitchPunk.Tests
         [Test]
         public void ShippedReliefScaleLeavesTheFaceAsOneRuledSurface()
         {
-            float largestColliderDifference;
-            float largestDisplacement = LargestPairedWallDisplacement(6f, out largestColliderDifference);
-            Assert.That(largestDisplacement, Is.LessThan(0.001f), "the shipped relief scale is 0: a calm flat cliff face");
+            // Face band: clear of the shoulder (at most ~0.86 m below the top of a 6 m wall) and of the foot rows.
+            float faceBandLowestHeight = 1f;
+            float faceBandHighestHeight = 4f;
+            TerrainTileData flatTileData;
+            TerrainTileData shapedTileData;
+            TerrainSurfaceTileBuild flatBuild = BuildFormationTile(6f, false, out flatTileData);
+            TerrainSurfaceTileBuild shapedBuild = BuildFormationTile(6f, true, out shapedTileData);
+            List<float> flatHeightsAboveFoot = WallHeightsAboveFootInOrder(flatBuild);
+            List<Vector3> shapedWallVertices = WallVerticesInWorld(shapedBuild, new Vector2Int(0, 0));
+            DisposeBuild(flatBuild, flatTileData);
+            DisposeBuild(shapedBuild, shapedTileData);
+            Assert.That(shapedWallVertices.Count, Is.EqualTo(flatHeightsAboveFoot.Count), "same wall vertex order in both builds");
+
+            // Wall vertices are row-major grids, bottom row first; a new grid starts where the height drops back down.
+            float largestDeviationFromRuledLine = 0f;
+            int checkedVertexCount = 0;
+            int gridStart = 0;
+            while (gridStart < flatHeightsAboveFoot.Count)
+            {
+                int columnCount = 1;
+                while (gridStart + columnCount < flatHeightsAboveFoot.Count && Mathf.Abs(flatHeightsAboveFoot[gridStart + columnCount] - flatHeightsAboveFoot[gridStart]) < 1e-4f) columnCount++;
+                int gridEnd = gridStart + columnCount;
+                while (gridEnd < flatHeightsAboveFoot.Count && flatHeightsAboveFoot[gridEnd] > flatHeightsAboveFoot[gridEnd - 1] - 1e-4f) gridEnd++;
+                int rowCount = (gridEnd - gridStart) / columnCount;
+                for (int column = 0; column < columnCount; column++)
+                {
+                    List<Vector3> faceColumnVertices = new List<Vector3>();
+                    for (int row = 0; row < rowCount; row++)
+                    {
+                        int vertexIndex = gridStart + row * columnCount + column;
+                        float heightAboveFoot = flatHeightsAboveFoot[vertexIndex];
+                        if (heightAboveFoot >= faceBandLowestHeight && heightAboveFoot <= faceBandHighestHeight) faceColumnVertices.Add(shapedWallVertices[vertexIndex]);
+                    }
+                    if (faceColumnVertices.Count < 3) continue;
+                    Vector3 lineStart = faceColumnVertices[0];
+                    Vector3 lineDirection = (faceColumnVertices[faceColumnVertices.Count - 1] - lineStart).normalized;
+                    for (int faceIndex = 1; faceIndex < faceColumnVertices.Count - 1; faceIndex++)
+                    {
+                        Vector3 fromStart = faceColumnVertices[faceIndex] - lineStart;
+                        float distanceFromLine = (fromStart - Vector3.Dot(fromStart, lineDirection) * lineDirection).magnitude;
+                        largestDeviationFromRuledLine = Mathf.Max(largestDeviationFromRuledLine, distanceFromLine);
+                        checkedVertexCount++;
+                    }
+                }
+                gridStart = gridEnd;
+            }
+            Assert.That(checkedVertexCount, Is.GreaterThan(0), "the face band must contain vertices to measure");
+            // Lean is a straight line up the column; relief at scale 1 bends it by decimetres (>= 0.05 m).
+            Assert.That(largestDeviationFromRuledLine, Is.LessThan(0.001f), "the shipped relief scale is 0: each face column is a straight line");
         }
 
         private static void RunWithReliefScalePinnedToOne(System.Action testBody)

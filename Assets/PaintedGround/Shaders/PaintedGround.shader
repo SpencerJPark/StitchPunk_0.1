@@ -82,7 +82,7 @@ Shader "Painted/Ground"
         _FootHatchStripColor ("Foot strip warm tint", Color) = (0.42, 0.33, 0.24, 1)
         _FootDrift ("Foot drift per lower layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
         _FootDriftWidth ("Foot drift width (m)", Float) = 1.2
-        _WallFootShadow ("Wall foot shadow (x contact strength, y contact width m, z cast strength, w cast length fraction of wall height)", Vector) = (0, 0.4, 0, 0.6)
+        _WallFootShadow ("Wall foot shadow (x contact strength, y contact width m, z cast strength, w unused since round 13A: cast length = wall height x cot(sun elevation), clamped 2.9 m)", Vector) = (0, 0.4, 0, 0.6)
         _FootDriftSourceLayer ("Foot drift source layer 0-3 (Dirt, Grass, Forest, Stone)", Float) = 3
         _RimWetDapple ("Rim wet dapple per layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
         _RimWetDappleReach ("Rim wet dapple reach (m)", Float) = 2.6
@@ -1009,22 +1009,46 @@ Shader "Painted/Ground"
                     ? (1.0 - smoothstep(0.0, 1.5, wallFootDistance)) * (float)_ContactShadowStrength : 0.0;
                 col *= 1.0 - contactShadow * 0.55;
 
+                // Derivatives taken before any branch: inside a non-uniform branch they are undefined on band-edge pixels.
+                float2 worldDerivativeX = ddx(wxz);
+                float2 worldDerivativeY = ddy(wxz);
+                float2 distanceDerivative = float2(ddx(wallFootDistance), ddy(wallFootDistance));
+
+                // Outward (away from the wall) unit direction in world XZ = gradient of the foot distance; zero when undefined.
+                float2 wallFootOutwardXZ = float2(0.0, 0.0);
+                float wallFootOutwardDeterminant = worldDerivativeX.x * worldDerivativeY.y - worldDerivativeX.y * worldDerivativeY.x;
+                if (abs(wallFootOutwardDeterminant) > 1e-8)
+                {
+                    float2 wallFootDistanceGradientWorld = float2(
+                        (distanceDerivative.x * worldDerivativeY.y - distanceDerivative.y * worldDerivativeX.y),
+                        (distanceDerivative.y * worldDerivativeX.x - distanceDerivative.x * worldDerivativeY.x)) / wallFootOutwardDeterminant;
+                    float wallFootGradientLength = length(wallFootDistanceGradientWorld);
+                    if (wallFootGradientLength > 1e-4)
+                        wallFootOutwardXZ = wallFootDistanceGradientWorld / wallFootGradientLength;
+                }
+
                 // Wall foot shadow: scalar darkening (hue unchanged) from the wall field only; strengths 0 = off.
+                // The cast term falls on the side the sun travels toward: a wall facing the sun casts nothing, one facing away casts fully.
+                // Length = wall height x cot(sun elevation), clamped to the 2.9 m the wall field reaches. The shadow map is muted over the
+                // same reach so this soft term replaces it instead of stacking on its hard edge.
+                float wallFootMainShadowMapMute = 0.0;
                 if (wallFootDistance > 0.0001 && wallFootDistance < 2.95)
                 {
                     float wallFootShadowWallHeight = wallAdjacentHeights.x > 0.0001 ? wallAdjacentHeights.x : 4.0;
+                    float3 wallFootTowardSun = _MainLightPosition.xyz;
+                    float wallFootSunHorizontalLength = length(wallFootTowardSun.xz);
+                    float2 wallFootShadowTravelXZ = wallFootSunHorizontalLength > 1e-4 ? -wallFootTowardSun.xz / wallFootSunHorizontalLength : float2(0.0, 0.0);
+                    float wallFootShadowFacing = saturate(dot(wallFootOutwardXZ, wallFootShadowTravelXZ));
+                    float wallFootSunCotangent = wallFootSunHorizontalLength / max(wallFootTowardSun.y, 0.05);
                     float wallFootContactTerm = 1.0 - saturate(_WallFootShadow.x) * (1.0 - smoothstep(0.0, max(_WallFootShadow.y, 0.01), wallFootDistance));
-                    float wallFootCastLength = min(max(_WallFootShadow.w, 0.0) * wallFootShadowWallHeight, 2.9);
-                    float wallFootCastTerm = 1.0 - saturate(_WallFootShadow.z) * (1.0 - smoothstep(0.0, max(wallFootCastLength, 0.05), wallFootDistance));
+                    float wallFootCastLength = min(wallFootShadowWallHeight * wallFootSunCotangent, 2.9);
+                    float wallFootCastTerm = 1.0 - saturate(_WallFootShadow.z) * wallFootShadowFacing * (1.0 - smoothstep(0.0, max(wallFootCastLength, 0.05), wallFootDistance));
                     col *= wallFootContactTerm * wallFootCastTerm;
+                    wallFootMainShadowMapMute = _WallFootShadow.z > 0.0001 ? 1.0 - smoothstep(1.9, 2.95, wallFootDistance) : 0.0;
                 }
 
                 // Low-ledge foot: darker dirt strip plus diagonal ink hatching on the low side beside a wall foot (uv2.x; 0 = no data).
                 float footHatchStrength = dot(rimDarkenWeights, _FootHatch);
-                // Derivatives taken before the branch: inside a non-uniform branch they are undefined on band-edge pixels.
-                float2 worldDerivativeX = ddx(wxz);
-                float2 worldDerivativeY = ddy(wxz);
-                float2 distanceDerivative = float2(ddx(wallFootDistance), ddy(wallFootDistance));
                 if (wallFootDistance > 0.0001 && wallFootDistance < 2.95 && footHatchStrength > 0.0001)
                 {
                     // 3.0 in uv2 means "no wall in reach", so the band must never be wide enough to touch it.
@@ -1060,8 +1084,8 @@ Shader "Painted/Ground"
 
                 // ---- lighting -------------------------------------------------------------
                 float3 lighting;
-                PaintedLighting_float(StrategicProxyShadingPosition(posWS), n, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
-                                      _ShadowStrength, _NdotLInfluence, _PointLightBoost, lighting);
+                PaintedLightingWallFootMuted_float(StrategicProxyShadingPosition(posWS), n, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
+                                                   _ShadowStrength, _NdotLInfluence, _PointLightBoost, wallFootMainShadowMapMute, lighting);
 
                 // D-16: the margin is a lit top, the wall face below it a shaded vertical; one uniform gain over the whole margin (no rim-distance term, hue untouched).
                 lighting *= lerp(1.0, _RockMarginTopLightGain, edgeDebugMarginMask);
