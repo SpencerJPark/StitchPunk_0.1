@@ -66,6 +66,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: 96002c62d614dfb499be8005b40df249, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _MarginClusterTex:
+        m_Texture: {fileID: 2800000, guid: ca6616645c0d8d14c98156bf2fb734a7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _SplatMap:
         m_Texture: {fileID: 2800000, guid: 4cf912a912e223047bc71de57a830a4e, type: 3}
         m_Scale: {x: 1, y: 1}

@@ -14,37 +14,71 @@ STRIP_WIDTH_PIXELS = 1024
 STRIP_HEIGHT_PIXELS = 256
 PIXELS_PER_METRE = 128.0
 STRIP_WIDTH_METRES = 8.0
-DAB_HEIGHT_OVER_WIDTH = 1.25
 
-# Hand-authored dabs in pixels: (centre u px, centre depth px, width px, height over width).
-# Clusters (start px, width px): 40/35, 170/110, 460/55, 615/170 (merged drape), 915/70.
-# Bare gaps between them: 95, 180, 100, 130, 79 px (wrapping past u=1024 back to 40).
-SOLID_ZONE_DABS = [
-    (50, 6, 24, 1.3), (66, 12, 20, 1.4),
-    (185, 4, 40, 1.2), (212, 8, 56, 1.3), (245, 3, 36, 1.25), (268, 10, 30, 1.4), (230, 0, 40, 1.2),
-    (472, 3, 34, 1.2), (495, 7, 40, 1.3), (510, 1, 24, 1.4),
-    (630, 4, 36, 1.2), (655, 9, 50, 1.3), (685, 2, 44, 1.2), (712, 6, 56, 1.25), (745, 3, 42, 1.4), (772, 8, 34, 1.3),
-    (928, 5, 30, 1.3), (950, 8, 44, 1.2), (972, 2, 28, 1.4),
+# Clusters per 8 m tile: (start px, width px, reach px). Reach is how far the lobe hangs below the rim row (row 0 = rim).
+# Widths 0.4-2.1 m, unequal bare gaps (wrapping), 2 of 6 reach only v 0.2, two reach v 0.6-0.75.
+CLUSTER_LAYOUT = [
+    (24, 58, 52),      # 0.45 m, short
+    (110, 192, 160),   # 1.5 m, deep
+    (342, 52, 50),     # 0.4 m, short
+    (424, 268, 192),   # 2.1 m, deep drape
+    (780, 90, 70),     # 0.7 m
+    (902, 102, 70),    # 0.8 m
 ]
-DRIP_DABS = [
-    (52, 38, 11, 1.4), (52, 52, 9, 1.4), (53, 64, 8, 1.4),
-    (190, 40, 20, 1.3), (191, 62, 17, 1.4), (189, 82, 14, 1.3), (190, 98, 12, 1.4),
-    (225, 48, 28, 1.2), (226, 76, 24, 1.3), (224, 102, 21, 1.4), (226, 126, 18, 1.3),
-    (225, 148, 16, 1.4), (224, 168, 14, 1.3), (225, 186, 12, 1.4), (225, 202, 10, 1.4),
-    (262, 36, 18, 1.4), (263, 56, 16, 1.3), (262, 74, 14, 1.4), (263, 92, 12, 1.3), (262, 108, 10, 1.4), (262, 122, 9, 1.4),
-    (478, 30, 24, 1.3), (479, 54, 20, 1.4), (478, 76, 17, 1.3), (479, 96, 14, 1.4), (478, 108, 11, 1.3),
-    (502, 32, 16, 1.4), (503, 50, 13, 1.3), (502, 64, 11, 1.4),
-    (640, 40, 34, 1.2), (641, 66, 28, 1.3), (640, 90, 22, 1.3), (641, 110, 17, 1.4),
-    (690, 34, 60, 1.2), (691, 70, 44, 1.3), (690, 102, 36, 1.2), (691, 128, 28, 1.3), (690, 148, 20, 1.4),
-    (728, 40, 22, 1.4), (728, 60, 18, 1.3), (729, 78, 15, 1.4),
-    (760, 38, 40, 1.2), (760, 64, 30, 1.3), (761, 88, 22, 1.4), (760, 108, 16, 1.3),
-    (940, 36, 24, 1.3), (941, 58, 21, 1.4), (940, 80, 18, 1.3), (941, 100, 16, 1.4), (940, 120, 14, 1.3),
-    (941, 138, 12, 1.4), (940, 154, 11, 1.3), (940, 170, 10, 1.4), (940, 184, 9, 1.4),
-    (970, 32, 16, 1.4), (970, 52, 14, 1.3), (971, 70, 12, 1.4), (970, 86, 10, 1.4),
-]
-STRAY_DABS = [(130, 120, 16, 1.3), (400, 190, 14, 1.4), (560, 64, 18, 1.2), (840, 220, 12, 1.4),
-              (1000, 150, 13, 1.3), (580, 96, 10, 1.4), (330, 225, 11, 1.4)]
-DAB_LIST = SOLID_ZONE_DABS + DRIP_DABS + STRAY_DABS
+
+
+def smooth_unit(value):
+    clamped = min(max(value, 0.0), 1.0)
+    return clamped * clamped * (3.0 - 2.0 * clamped)
+
+
+def build_cluster_dabs(random_generator, start_u, width_u, reach_depth):
+    """One hanging lobe: big wide dabs at the rim, mixed mid dabs tapering irregularly, a few strays below."""
+    dabs = []
+    centre_u = start_u + width_u * 0.5
+    skew = random_generator.uniform(-0.25, 0.25)
+    layer_count = 2 if width_u < 70 else 3 if reach_depth < 80 else 4
+    for layer in range(layer_count):
+        layer_fraction = layer / (layer_count - 1)
+        half_width = width_u * 0.5 * (1.0 - 0.5 * layer_fraction ** 1.1) * random_generator.uniform(0.85, 1.1)
+        layer_centre_u = centre_u + skew * layer_fraction * width_u * random_generator.uniform(0.3, 1.0)
+        if layer == 0:
+            # rim row: overlapping large dabs, wider than tall, sizes 0.45-0.9 m but never wider than the lobe
+            cursor = start_u
+            while cursor < start_u + width_u - 6:
+                dab_width = min(random_generator.uniform(50, 100), start_u + width_u - cursor)
+                dab_width = max(dab_width, min(width_u, 30.0))
+                centre = min(cursor + dab_width * 0.5, start_u + width_u - dab_width * 0.5)
+                dabs.append((centre, random_generator.uniform(6, 16), dab_width, random_generator.uniform(0.7, 0.9)))
+                cursor += dab_width * random_generator.uniform(0.45, 0.65)
+            continue
+        depth = reach_depth * smooth_unit(layer_fraction) * 0.82 + random_generator.uniform(-4, 4) + 14
+        main_width = max(half_width * 2.0 * random_generator.uniform(0.6, 0.9), 16.0)
+        dabs.append((layer_centre_u, depth, main_width, random_generator.uniform(0.95, 1.2)))
+        if half_width > 55:
+            for side in (-1.0, 1.0):
+                side_width = main_width * random_generator.uniform(0.35, 0.6)
+                dabs.append((layer_centre_u + side * half_width * random_generator.uniform(0.45, 0.7),
+                             depth + random_generator.uniform(-10, 14), side_width, random_generator.uniform(0.95, 1.2)))
+    # lobe tip: one rounded dab whose bottom sits at the reach
+    tip_width = max(width_u * 0.3 * random_generator.uniform(0.8, 1.2), 14.0)
+    dabs.append((centre_u + skew * width_u * 0.5, reach_depth - tip_width * 0.55, tip_width, 1.1))
+    # small strays under the lobe
+    for _ in range(2 if reach_depth < 100 else 3):
+        dabs.append((centre_u + random_generator.uniform(-0.45, 0.45) * width_u,
+                     reach_depth + random_generator.uniform(6, 26), random_generator.uniform(10, 18), random_generator.uniform(1.0, 1.3)))
+    return dabs
+
+
+def build_dab_list():
+    random_generator = np.random.default_rng(11)
+    all_dabs = []
+    for start_u, width_u, reach_depth in CLUSTER_LAYOUT:
+        all_dabs.extend(build_cluster_dabs(random_generator, start_u, width_u, reach_depth))
+    return all_dabs
+
+
+DAB_LIST = build_dab_list()
 
 
 def build_fill_dab_coverage():
@@ -120,7 +154,7 @@ def main():
         print("R mean rows %d-%d: %.4f %s" % (band_start, band_end, band_mean, "ok" if band_mean < previous_mean else "NOT DECREASING"))
         previous_mean = band_mean
     print("columns bare through row 60:", int((image_data[0:60, :, 0].max(axis=0) < 8).sum()))
-    preview_path = "C:/Users/spenc/AppData/Local/Temp/claude/fbb2198090845187/4624e10f-3050-4876-879f-35550a6a4beb/scratchpad/strip_r_v3.png"
+    preview_path = "C:/Users/spenc/AppData/Local/Temp/claude/fbb2198090845187/4624e10f-3050-4876-879f-35550a6a4beb/scratchpad/strip_r_v4.png"
     Image.fromarray(np.tile(image_data[..., 0], (1, 2)), "L").save(preview_path)
 
 

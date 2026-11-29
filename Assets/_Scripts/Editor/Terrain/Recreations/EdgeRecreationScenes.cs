@@ -354,24 +354,26 @@ public static class EdgeRecreationScenes
     // x dab strength, y face ramp strength, z depth fraction, w metres per tile.
     static readonly Vector4 RimTransitionValues = new Vector4(1f, 1f, 0.4f, 8f);
 
-    static void EnsureRimTransitionStripImportSettings()
+    const string MarginClusterMaskPath = "Assets/PaintedGround/Textures/Cliffs/MarginClusterMask.png";
+
+    static void EnsureDataMaskImportSettings(string texturePath, TextureWrapMode wrapModeV)
     {
-        TextureImporter importer = AssetImporter.GetAtPath(RimTransitionStripPath) as TextureImporter;
+        TextureImporter importer = AssetImporter.GetAtPath(texturePath) as TextureImporter;
         if (importer == null)
         {
-            Debug.LogWarning("[EdgeRecreations] Missing rim transition strip " + RimTransitionStripPath);
+            Debug.LogWarning("[EdgeRecreations] Missing data mask texture " + texturePath);
             return;
         }
         bool differs = importer.sRGBTexture
             || importer.wrapModeU != TextureWrapMode.Repeat
-            || importer.wrapModeV != TextureWrapMode.Clamp
+            || importer.wrapModeV != wrapModeV
             || importer.filterMode != FilterMode.Trilinear
             || importer.textureCompression != TextureImporterCompression.Uncompressed
             || !importer.mipmapEnabled;
         if (!differs) return;
         importer.sRGBTexture = false;
         importer.wrapModeU = TextureWrapMode.Repeat;
-        importer.wrapModeV = TextureWrapMode.Clamp;
+        importer.wrapModeV = wrapModeV;
         importer.filterMode = FilterMode.Trilinear;
         importer.textureCompression = TextureImporterCompression.Uncompressed;
         importer.mipmapEnabled = true;
@@ -392,7 +394,7 @@ public static class EdgeRecreationScenes
         if (wallMaterial.HasProperty("_ReliefShade")) wallMaterial.SetFloat("_ReliefShade", 0.15f);
         // Round 19: ledge shade off; at 0.6 it drew wavy horizontal strata bands and the references only have vertical cracks.
         if (wallMaterial.HasProperty("_LedgeShade")) wallMaterial.SetFloat("_LedgeShade", 0f);
-        EnsureRimTransitionStripImportSettings();
+        EnsureDataMaskImportSettings(RimTransitionStripPath, TextureWrapMode.Clamp);
         Texture2D rimTransitionStrip = AssetDatabase.LoadAssetAtPath<Texture2D>(RimTransitionStripPath);
         if (rimTransitionStrip != null && wallMaterial.HasProperty("_RimTransitionTex")) wallMaterial.SetTexture("_RimTransitionTex", rimTransitionStrip);
         if (wallMaterial.HasProperty("_RimTransition")) wallMaterial.SetVector("_RimTransition", RimTransitionValues);
@@ -600,6 +602,8 @@ public static class EdgeRecreationScenes
             Texture2D snowSlabTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_SnowSlab.png");
             if (snowSlabTexture != null) slabTexture = snowSlabTexture;
         }
+        EnsureDataMaskImportSettings(MarginClusterMaskPath, TextureWrapMode.Repeat);
+        Texture2D marginClusterMask = AssetDatabase.LoadAssetAtPath<Texture2D>(MarginClusterMaskPath);
         foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
         {
             MeshRenderer tileRenderer = tile.GetComponent<MeshRenderer>();
@@ -622,6 +626,8 @@ public static class EdgeRecreationScenes
                 if (referenceNumber == 3) rockMargin.y = Edges3RockMarginWidthScale;
                 groundMaterial.SetVector("_RockMargin", rockMargin);
             }
+            if (marginClusterMask != null && groundMaterial.HasProperty("_MarginClusterTex"))
+                groundMaterial.SetTexture("_MarginClusterTex", marginClusterMask);
             if (groundMaterial.HasProperty("_RimWetMarginColor"))
                 groundMaterial.SetColor("_RimWetMarginColor", new Color(0.62f, 0.64f, 0.67f, 1f));
             // Edges2 uses the rim lane to lighten: above-1 multipliers turn the dark forest floor into a warm grey rock lip.

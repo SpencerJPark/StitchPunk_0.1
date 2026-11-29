@@ -206,3 +206,38 @@ distance-from-rim) space; the wall field gains what is needed to give the ground
 
 **Next (round 6, two leads):** (A) wall shader + strip: flip v, no clamp line, re-author dabs as clusters (not beaded stacks), D-10.
 (B) ground shader: D-9 margin mask; remove the remaining top stroke on Edges2/Edges3.
+
+## Entry 7 (2026-11-29, Phase 1 round 6: strip flipped and re-authored, authored margin mask) — FAIL; first round where Edges1 shows all five zones in order
+
+**Changed.** `PaintedCliffFace.shader`: strip v = 1 - saturate((heightBelowTop + 0.08) / (span + 0.08)), clamp fade
+`1 - smoothstep(0.85, 1, depthFraction)`, dab strength x `saturate(_CliffSnowCover.x * 4)`. Strip re-authored: 6 lobed clusters per 8 m
+(74 dabs, row-0 coverage 70 %). `PaintedGround.shader`: `RimFillDabCoverage`, both noise coverage calls, inner-edge jitter and the
+blend toward `_CliffFaceColour*1.12` removed; new `_MarginClusterTex` (world XZ / 12 m), fill wins where mask >
+`lerp(1.05, -0.05, saturate(rimDistance / width))`, width = `_RockMargin.y` x wander 1.2-3.0 m (cap 2.9); layer-boundary highlight
+(`_RimColor`) zeroed inside the margin band. New `margin_cluster_mask.py` -> `Textures/Cliffs/MarginClusterMask.png`.
+`EdgeRecreationScenes.cs`: `EnsureDataMaskImportSettings`, `MarginClusterMaskPath` bound per ground material. Grade presets
+`Grade_DuskOlive`, `Grade_RainGrey`: lip colour = face colour (from round 5, committed here).
+
+**Cause of the thin margin (lead B, by arithmetic):** old threshold gave ~45 % fill at 0.5 m and ~95 % at 1 m from the rim.
+**Fact from the verifier:** both Edges1 and Edges2 references have a dark 3 px ink line along the rim; ours has a 2 px one. The dark
+rim line is structurally right and is no longer counted as a defect. Pale strokes and bands still are.
+
+**Verdict (director: Edges1 full size, Edges2/3 thumbnails; structure only):**
+
+| Scene | R2 margin | R3 rim | Biggest structural difference |
+|---|---|---|---|
+| Edges1 | CLOSE: a grey rock band 80-150 px now runs along the whole rim with the snow torn over it. Still flat (no slab cracks) and the snow's inner edge is angular shards, where the reference has rounded patches | FAIL: dabs now hang from the rim (right way up), but as large flat white bibs 150-250 px wide with a hard two-tone split (white above, grey below), far bigger and higher contrast than the reference's small faint clusters, and they hang where the top above them is bare rock | Oversized two-tone rim bibs |
+| Edges2 | not visible at thumbnail size | stroke weaker | Needs a full-size look next round |
+| Edges3 | OVERSHOT: the margin now eats most of each top; sand and shelf fills are reduced to islands inside a wide dark band. Reference: sand is mostly fill, margin widest at the front | lip stroke weaker | Margin too wide for small plateaus |
+
+**Decisions:**
+- D-11 Rim dabs are sparse and small by rule, because the top beside the rim is mostly bare margin: strip row-0 coverage <= 25 %,
+  largest lobe <= 0.8 m wide, depth <= 25 % of wall height, one flat tone (no two-tone split), drawn at reduced contrast against
+  the face.
+- D-12 Margin width is limited by the plateau, not only by a scale: it may not exceed about a quarter of the local top width, so
+  small tops keep most of their fill. Until the wall field can supply that, Edges3 uses a per-scene width scale.
+
+**Parameter log:** `Edges3RockMarginWidthScale` 1.2 (set round 2) -> to be lowered next round (first move down; one more reversal freezes it).
+
+**Next (round 7, two leads):** (A) wall: D-11 and the cause of the two-tone split. (B) ground: slab cracks in the margin, rounder
+fill patches at the inner edge, D-12. Then three scene verifiers on the round 7 captures (first full verifier round).
