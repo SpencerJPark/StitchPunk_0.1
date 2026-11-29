@@ -71,7 +71,9 @@ public static class EdgeRecreationScenes
     };
 
     // Edges3 heights (look round 4): deep water over a floor at 0 so the shelves read as crisp slabs, not depth-fade blobs.
-    const float Edges3WaterLevelMetres = 1.6f;
+    // Owner 2026-11-29: water lowered so the shelf and sand edges can be judged; the reference has the shelves just under the surface, restore once the edges pass.
+    const float Edges3WaterBelowShelfMetres = 0.6f;
+    const float Edges3WaterLevelMetres = Edges3ShelfHeightMetres - Edges3WaterBelowShelfMetres;
     // A 6 cm step over the water reads as a wet edge; 15 cm read as a kerb; 3 cm z-fights with the water surface in blocks (round 7).
     const float Edges3SandHeightMetres = 1.66f;
     const float Edges3ShelfHeightMetres = 1.35f;
@@ -435,9 +437,10 @@ public static class EdgeRecreationScenes
             // Round 10 (observer): a brown dirt slope in the needles' own colour family with needle litter, not a grey stone band.
             rainGrey.wallLowBankColour = new Color(0.24f, 0.19f, 0.15f);
             rainGrey.wallLowBankShape = new Vector3(1f, 1f, 0.15f);
-            // Round 18: no rim ink; the ~1.7 m sand step draws one flat wet-rock colour (the needles earth-skin wall is unaffected).
+            // Round 18: no rim ink. Round 20 (2026-11-29): water lowered so the steps are exposed and the flat colour read as a strap;
+            // restore 1.9 only if the shelves go back under water.
             rainGrey.wallRimInkOff = 1f;
-            rainGrey.wallPaintedStepMaxHeightMetres = 1.9f;
+            rainGrey.wallPaintedStepMaxHeightMetres = 0f;
             rainGrey.wallPaintedStepColour = new Color(0.22f, 0.23f, 0.24f);
             EditorUtility.SetDirty(rainGrey);
         }
@@ -608,6 +611,8 @@ public static class EdgeRecreationScenes
         if (referenceNumber == 2) return plateauName.Contains("DirtPit") ? TerrainSplatLayer.Dirt : TerrainSplatLayer.Stone;
         if (referenceNumber == 3)
         {
+            // The foot is a 2 m outset of the needles that reaches into the retraced sand's edge band; it must paint as sand, not needles.
+            if (plateauName.Contains("NeedlesFoot")) return TerrainSplatLayer.Stone;
             if (plateauName.Contains("Needles")) return TerrainSplatLayer.Forest;
             if (plateauName.Contains("Sand")) return TerrainSplatLayer.Stone;
             return TerrainSplatLayer.Dirt;
