@@ -4,12 +4,11 @@
 the ground shader lets fill win where mask > lerp(1.05, -0.05, rimDistance / marginWidth), so
 far from the rim everything is fill, then big patches with bare lanes, then a few small patches, then bare rock.
 
-Every shape is original: drifts are hand-placed below; members are ellipse clusters with a seeded jitter.
+Every shape is original: drift centres, blob offsets and radii are hand-listed below, no random members, no warp.
 Run:  python Tools/terrain_edge_mock/margin_cluster_mask.py
 """
 import math
 import os
-import random
 
 import numpy as np
 from PIL import Image
@@ -20,23 +19,31 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUTPUT_PATH = os.path.join(REPO_ROOT, "Assets", "PaintedGround", "Textures", "Cliffs", "MarginClusterMask.png")
 PREVIEW_DIRECTORY = os.path.join(os.path.dirname(__file__), "previews")
 
-# Hand-placed drifts: (centre x m, centre z m, spread m, member count, largest radius m, smallest radius m).
-# Sizes are diameters in metres. Bare lanes are the gaps between drifts (centres sit 3-5 m apart on the 12 m tile).
+# Hand-listed drifts. Each drift: (centre x m, centre z m, [(offset x m, offset z m, radius m, aspect, rotation deg, peak), ...]).
+# Every blob is a plain round or mildly oval disc (aspect <= 1.5), no warp, so thresholded outlines are rounded lobes.
+# Radius 0.15-1.5 m (diameter 0.3-3 m). Big blobs get a low peak (they only survive far from the rim), small ones a high peak.
 DRIFTS = [
-    (0.8, 1.0, 1.9, 8, 2.6, 0.5),
-    (4.6, 0.4, 1.5, 7, 1.7, 0.4),
-    (8.9, 1.6, 2.0, 9, 3.0, 0.45),
-    (2.4, 4.3, 1.3, 6, 1.4, 0.4),
-    (6.6, 4.9, 1.8, 8, 2.4, 0.5),
-    (10.6, 5.2, 1.4, 6, 1.5, 0.4),
-    (0.9, 7.6, 1.7, 8, 2.2, 0.45),
-    (4.4, 8.4, 2.0, 9, 2.8, 0.4),
-    (8.6, 9.0, 1.5, 7, 1.8, 0.5),
-    (11.3, 10.6, 1.2, 5, 1.2, 0.4),
-    (2.8, 11.2, 1.3, 6, 1.3, 0.4),
-    (6.9, 11.7, 1.1, 5, 1.0, 0.4),
+    (0.8, 1.0, [(0.0, 0.0, 1.45, 1.2, 20, 0.55), (1.5, 0.5, 0.6, 1.0, 0, 0.78), (-0.9, 1.3, 0.35, 1.0, 0, 0.9), (0.9, -1.3, 0.22, 1.0, 0, 0.97), (-1.5, -0.6, 0.5, 1.3, 70, 0.82)]),
+    (4.6, 0.4, [(0.0, 0.0, 0.95, 1.3, 100, 0.62), (1.2, -0.4, 0.4, 1.0, 0, 0.88), (-1.1, 0.7, 0.28, 1.0, 0, 0.94), (0.4, 1.2, 0.18, 1.0, 0, 1.0)]),
+    (8.9, 1.6, [(0.0, 0.0, 1.5, 1.15, 160, 0.52), (-1.6, -0.5, 0.7, 1.2, 30, 0.74), (1.4, 1.0, 0.45, 1.0, 0, 0.86), (1.7, -0.9, 0.25, 1.0, 0, 0.95), (-0.4, -1.5, 0.3, 1.0, 0, 0.92), (-1.9, 1.1, 0.16, 1.0, 0, 1.0)]),
+    (2.4, 4.3, [(0.0, 0.0, 0.8, 1.2, 45, 0.66), (0.9, 0.9, 0.35, 1.0, 0, 0.9), (-0.8, -0.9, 0.5, 1.3, 120, 0.8), (-0.3, 1.1, 0.17, 1.0, 0, 1.0)]),
+    (6.6, 4.9, [(0.0, 0.0, 1.25, 1.25, 80, 0.58), (1.3, 0.8, 0.55, 1.0, 0, 0.8), (-1.3, -0.6, 0.38, 1.0, 0, 0.88), (0.6, -1.3, 0.22, 1.0, 0, 0.96), (-0.7, 1.3, 0.3, 1.0, 0, 0.92)]),
+    (10.6, 5.2, [(0.0, 0.0, 0.7, 1.1, 10, 0.68), (-0.9, 0.8, 0.32, 1.0, 0, 0.9), (0.9, -0.7, 0.45, 1.2, 140, 0.82), (0.5, 1.0, 0.16, 1.0, 0, 1.0)]),
+    (0.9, 7.6, [(0.0, 0.0, 1.1, 1.3, 150, 0.6), (1.2, -0.7, 0.5, 1.0, 0, 0.82), (-1.0, 0.9, 0.3, 1.0, 0, 0.92), (0.2, 1.4, 0.2, 1.0, 0, 0.98)]),
+    (4.4, 8.4, [(0.0, 0.0, 1.4, 1.2, 60, 0.54), (1.6, 0.6, 0.65, 1.2, 110, 0.76), (-1.5, -0.8, 0.42, 1.0, 0, 0.86), (0.3, -1.5, 0.28, 1.0, 0, 0.94), (-0.7, 1.4, 0.19, 1.0, 0, 1.0)]),
+    (8.6, 9.0, [(0.0, 0.0, 0.9, 1.15, 35, 0.64), (1.1, 0.5, 0.4, 1.0, 0, 0.88), (-1.0, -0.8, 0.5, 1.3, 90, 0.8), (-0.2, 1.1, 0.2, 1.0, 0, 0.98)]),
+    (11.3, 10.6, [(0.0, 0.0, 0.6, 1.0, 0, 0.72), (-0.8, 0.7, 0.3, 1.0, 0, 0.92), (0.7, -0.6, 0.18, 1.0, 0, 1.0)]),
+    (2.8, 11.2, [(0.0, 0.0, 0.75, 1.2, 130, 0.68), (0.9, -0.6, 0.35, 1.0, 0, 0.9), (-0.8, 0.5, 0.22, 1.0, 0, 0.96)]),
+    (6.9, 11.7, [(0.0, 0.0, 0.55, 1.1, 20, 0.74), (0.8, 0.5, 0.28, 1.0, 0, 0.92), (-0.7, -0.5, 0.17, 1.0, 0, 1.0)]),
 ]
-RANDOM_SEED = 20261129
+# Scattered single small blobs in the bare lanes between drifts: (x m, z m, radius m, peak).
+SINGLES = [
+    (2.7, 0.2, 0.2, 0.98), (6.8, 1.9, 0.26, 0.95), (11.0, 2.6, 0.17, 1.0), (4.2, 2.6, 0.3, 0.92),
+    (0.4, 3.9, 0.22, 0.97), (8.9, 3.9, 0.18, 1.0), (5.0, 6.4, 0.24, 0.95), (9.3, 7.0, 0.32, 0.9),
+    (2.6, 6.2, 0.17, 1.0), (11.2, 8.0, 0.22, 0.96), (6.6, 9.9, 0.2, 0.98), (0.2, 10.0, 0.28, 0.93),
+    (4.6, 10.6, 0.16, 1.0), (10.0, 11.8, 0.2, 0.97), (1.2, 5.5, 0.3, 0.9), (7.6, 7.4, 0.17, 1.0),
+    (3.6, 1.8, 0.15, 1.0), (10.2, 0.4, 0.24, 0.95), (5.6, 3.2, 0.19, 0.99), (0.3, 11.8, 0.18, 1.0),
+]
 
 
 def periodic_delta(coordinate_a, coordinate_b):
@@ -44,69 +51,31 @@ def periodic_delta(coordinate_a, coordinate_b):
     return delta - WORLD_METRES * np.round(delta / WORLD_METRES)
 
 
-def warp_field(world_x, world_z):
-    """Periodic sine warp (integer frequencies over the tile) so patch edges are ragged and tiling stays seamless."""
-    warp_x = np.zeros_like(world_x)
-    warp_z = np.zeros_like(world_z)
-    rng = random.Random(RANDOM_SEED + 7)
-    for frequency_x, frequency_z, amplitude in [(3, 2, 0.28), (5, 7, 0.16), (11, 9, 0.08), (17, 13, 0.04)]:
-        phase_a = rng.uniform(0, math.tau)
-        phase_b = rng.uniform(0, math.tau)
-        angle = math.tau * (frequency_x * world_x + frequency_z * world_z) / WORLD_METRES
-        warp_x += amplitude * np.sin(angle + phase_a)
-        warp_z += amplitude * np.cos(math.tau * (frequency_z * world_x - frequency_x * world_z) / WORLD_METRES + phase_b)
-    return warp_x, warp_z
-
-
 def build_blobs():
-    rng = random.Random(RANDOM_SEED)
+    """Flatten the hand lists into (x, z, radius, aspect, rotation radians, peak)."""
     blobs = []
-    for centre_x, centre_z, spread, count, largest, smallest in DRIFTS:
-        for member in range(count):
-            # Log-uniform radius with a bias so each drift has one or two big patches and several small ones.
-            fraction = rng.random() ** 1.6
-            radius = 0.5 * smallest * (largest / smallest) ** (1.0 - fraction)
-            angle = rng.uniform(0, math.tau)
-            distance = spread * math.sqrt(rng.random())
-            blob_x = centre_x + math.cos(angle) * distance
-            blob_z = centre_z + math.sin(angle) * distance
-            aspect = rng.uniform(1.0, 2.1)
-            rotation = rng.uniform(0, math.pi)
-            # Big patches reach the rim only at low priority; small ones keep a high peak so they survive near the rim.
-            if radius > 0.75:
-                peak = rng.uniform(0.5, 0.72)
-            elif radius > 0.4:
-                peak = rng.uniform(0.62, 0.9)
-            else:
-                peak = rng.uniform(0.78, 1.0)
-            blobs.append((blob_x, blob_z, radius, aspect, rotation, peak))
-            # A satellite ellipse overlaps the main one so the outline is not a single oval.
-            if radius > 0.45 and rng.random() < 0.8:
-                satellite_angle = rng.uniform(0, math.tau)
-                satellite_radius = radius * rng.uniform(0.35, 0.6)
-                blobs.append((blob_x + math.cos(satellite_angle) * radius * 0.8,
-                              blob_z + math.sin(satellite_angle) * radius * 0.8,
-                              satellite_radius, rng.uniform(1.0, 1.6), rng.uniform(0, math.pi),
-                              min(1.0, peak + rng.uniform(0.05, 0.2))))
+    for centre_x, centre_z, members in DRIFTS:
+        for offset_x, offset_z, radius, aspect, rotation_degrees, peak in members:
+            blobs.append((centre_x + offset_x, centre_z + offset_z, radius, aspect, math.radians(rotation_degrees), peak))
+    for blob_x, blob_z, radius, peak in SINGLES:
+        blobs.append((blob_x, blob_z, radius, 1.0, 0.0, peak))
     return blobs
 
 
 def render_mask():
     pixel_centres = (np.arange(SIZE) + 0.5) * (WORLD_METRES / SIZE)
     world_x, world_z = np.meshgrid(pixel_centres, pixel_centres)
-    warp_x, warp_z = warp_field(world_x, world_z)
-    warped_x = world_x + warp_x
-    warped_z = world_z + warp_z
     mask = np.zeros((SIZE, SIZE), dtype=np.float32)
     for blob_x, blob_z, radius, aspect, rotation, peak in build_blobs():
-        delta_x = periodic_delta(warped_x, blob_x)
-        delta_z = periodic_delta(warped_z, blob_z)
+        delta_x = periodic_delta(world_x, blob_x)
+        delta_z = periodic_delta(world_z, blob_z)
         cosine = math.cos(rotation)
         sine = math.sin(rotation)
         along = (delta_x * cosine + delta_z * sine) / (radius * aspect)
         across = (-delta_x * sine + delta_z * cosine) / radius
         normalised = np.sqrt(along * along + across * across)
-        profile = np.clip((1.25 - normalised) / 0.6, 0.0, 1.0)
+        # Soft radial falloff: a threshold at any level gives a rounded contour of the same disc.
+        profile = np.clip((1.3 - normalised) / 0.9, 0.0, 1.0)
         profile = profile * profile * (3.0 - 2.0 * profile)
         mask = np.maximum(mask, peak * profile)
     return mask

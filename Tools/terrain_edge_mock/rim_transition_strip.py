@@ -15,58 +15,40 @@ STRIP_HEIGHT_PIXELS = 256
 PIXELS_PER_METRE = 128.0
 STRIP_WIDTH_METRES = 8.0
 
-# Clusters per 8 m tile: (start px, width px, reach px). Reach is how far the lobe hangs below the rim row (row 0 = rim).
-# Widths 0.4-2.1 m, unequal bare gaps (wrapping), 2 of 6 reach only v 0.2, two reach v 0.6-0.75.
+# Round 7A (ledger D-11): 8 small clusters per 8 m tile, clearly unequal, three bare stretches of 1.0-1.2 m (wrapping gaps).
+# (start px, width px, reach px below the rim row). Largest lobe 100 px = 0.78 m wide, 100 px = 0.78 m deep; nothing below v 0.45.
 CLUSTER_LAYOUT = [
-    (24, 58, 52),      # 0.45 m, short
-    (110, 192, 160),   # 1.5 m, deep
-    (342, 52, 50),     # 0.4 m, short
-    (424, 268, 192),   # 2.1 m, deep drape
-    (780, 90, 70),     # 0.7 m
-    (902, 102, 70),    # 0.8 m
+    (20, 100, 100),
+    (160, 40, 46),
+    (235, 64, 70),
+    (430, 28, 32),
+    (610, 76, 86),
+    (720, 36, 42),
+    (900, 56, 62),
+    (975, 30, 34),
 ]
-
-
-def smooth_unit(value):
-    clamped = min(max(value, 0.0), 1.0)
-    return clamped * clamped * (3.0 - 2.0 * clamped)
+RIM_ATTACH_FRACTION = 0.72  # dab centre depth as a fraction of its vertical radius: keeps the top row's chord well under the full width
 
 
 def build_cluster_dabs(random_generator, start_u, width_u, reach_depth):
-    """One hanging lobe: big wide dabs at the rim, mixed mid dabs tapering irregularly, a few strays below."""
+    """One cluster: 2-5 overlapping rounded dabs (big one touching the rim) plus 1-3 small strays below."""
     dabs = []
     centre_u = start_u + width_u * 0.5
-    skew = random_generator.uniform(-0.25, 0.25)
-    layer_count = 2 if width_u < 70 else 3 if reach_depth < 80 else 4
-    for layer in range(layer_count):
-        layer_fraction = layer / (layer_count - 1)
-        half_width = width_u * 0.5 * (1.0 - 0.5 * layer_fraction ** 1.1) * random_generator.uniform(0.85, 1.1)
-        layer_centre_u = centre_u + skew * layer_fraction * width_u * random_generator.uniform(0.3, 1.0)
-        if layer == 0:
-            # rim row: overlapping large dabs, wider than tall, sizes 0.45-0.9 m but never wider than the lobe
-            cursor = start_u
-            while cursor < start_u + width_u - 6:
-                dab_width = min(random_generator.uniform(50, 100), start_u + width_u - cursor)
-                dab_width = max(dab_width, min(width_u, 30.0))
-                centre = min(cursor + dab_width * 0.5, start_u + width_u - dab_width * 0.5)
-                dabs.append((centre, random_generator.uniform(6, 16), dab_width, random_generator.uniform(0.7, 0.9)))
-                cursor += dab_width * random_generator.uniform(0.45, 0.65)
-            continue
-        depth = reach_depth * smooth_unit(layer_fraction) * 0.82 + random_generator.uniform(-4, 4) + 14
-        main_width = max(half_width * 2.0 * random_generator.uniform(0.6, 0.9), 16.0)
-        dabs.append((layer_centre_u, depth, main_width, random_generator.uniform(0.95, 1.2)))
-        if half_width > 55:
-            for side in (-1.0, 1.0):
-                side_width = main_width * random_generator.uniform(0.35, 0.6)
-                dabs.append((layer_centre_u + side * half_width * random_generator.uniform(0.45, 0.7),
-                             depth + random_generator.uniform(-10, 14), side_width, random_generator.uniform(0.95, 1.2)))
-    # lobe tip: one rounded dab whose bottom sits at the reach
-    tip_width = max(width_u * 0.3 * random_generator.uniform(0.8, 1.2), 14.0)
-    dabs.append((centre_u + skew * width_u * 0.5, reach_depth - tip_width * 0.55, tip_width, 1.1))
-    # small strays under the lobe
-    for _ in range(2 if reach_depth < 100 else 3):
-        dabs.append((centre_u + random_generator.uniform(-0.45, 0.45) * width_u,
-                     reach_depth + random_generator.uniform(6, 26), random_generator.uniform(10, 18), random_generator.uniform(1.0, 1.3)))
+    main_width = width_u * random_generator.uniform(0.62, 0.74)
+    main_radius_depth = main_width * 0.5
+    dabs.append((centre_u + random_generator.uniform(-0.08, 0.08) * width_u, main_radius_depth * RIM_ATTACH_FRACTION, main_width, 1.0))
+    extra_count = 1 if width_u < 45 else 2 if width_u < 80 else 3
+    for index in range(extra_count):
+        side = -1.0 if index % 2 == 0 else 1.0
+        extra_width = width_u * random_generator.uniform(0.32, 0.5)
+        offset_u = side * (width_u * 0.5 - extra_width * 0.5) * random_generator.uniform(0.7, 1.0)
+        extra_depth = min(reach_depth - extra_width * 0.5 - 3.0, main_radius_depth * random_generator.uniform(0.9, 1.5))
+        dabs.append((centre_u + offset_u, max(extra_depth, extra_width * 0.3), extra_width, 1.0))
+    stray_count = 1 if reach_depth < 50 else 2 if reach_depth < 90 else 3
+    for _ in range(stray_count):
+        stray_width = random_generator.uniform(9, 14)
+        dabs.append((centre_u + random_generator.uniform(-0.3, 0.3) * width_u,
+                     reach_depth - stray_width * 0.5 - random_generator.uniform(0, 4), stray_width, 1.0))
     return dabs
 
 

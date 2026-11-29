@@ -241,3 +241,40 @@ rim line is structurally right and is no longer counted as a defect. Pale stroke
 
 **Next (round 7, two leads):** (A) wall: D-11 and the cause of the two-tone split. (B) ground: slab cracks in the margin, rounder
 fill patches at the inner edge, D-12. Then three scene verifiers on the round 7 captures (first full verifier round).
+
+## Entry 8 (2026-11-29, Phase 1 round 7: sparse rim dabs, round fill patches, margin takes the wall colour) — FAIL
+
+**Owner, mid-round (2026-11-29):** "you have the right trim now, but you aren't blending the trim into the same material as the
+rock wall." **Rule from now on (D-13): the margin is the WALL'S material turned over the rim onto the top, not a second material.**
+Same rock colour pipeline and the same rock texture on both sides of the rim line; only the lighting differs (top lighter than face).
+
+**Changed.** `PaintedCliffFace.shader`: droop lobes behind the two-tone split removed, `RIM_CAP_TINT_STRENGTH` 0.55 (new),
+`RIM_CAP_MAX_DEPTH_FRACTION` 0.4 -> 0.25. Strip re-authored: 8 clusters, row-0 coverage 20.7 %, largest lobe 0.70 x 0.77 m.
+`PaintedGround.shader`: margin base colour = `_CliffFaceColour` when `_CliffGradeColoursEnabled` >= 0.5 and the colour is set (then no
+0.35 pull toward the fill), else `_EdgeBandTopColour`. `margin_cluster_mask.py`: round blobs from explicit lists, warp removed.
+`Edges3RockMarginWidthScale` 1.2 -> 0.5 (first move down).
+
+**Verdict (director: Edges1 full size, Edges2/3 thumbnails; structure only):**
+
+| Scene | R2 margin | R3 rim | Biggest structural difference |
+|---|---|---|---|
+| Edges1 | FAIL, new cause: the margin is now a flat near-black navy band, DARKER than the lit wall face below it and untextured. It reads as a thick shadow outline around the snow, not as the wall's rock. Inner snow edge is now rounded scallops (better) | CLOSE: rim dabs are small, sparse, one tone, from the rim down. No lip band | Margin darker than the wall and flat |
+| Edges2 | FAIL: near-black band around the outcrop top and along the bank | - | same |
+| Edges3 | FAIL: black bands around every top read as a heavy outline. Fill share of each top is right again (width scale 0.5 works) | - | same |
+
+**Why (probe + reading):** the margin uses the RAW `_CliffFaceColour` (probe: (0.21, 0.23, 0.24) with WideWorld open). The wall's
+visible albedo is that colour times its atlas and multipliers, which is much lighter, so the raw colour lands far below the wall.
+Matching the colour constant is not matching the material. Note `_CliffGradeColoursEnabled` read 0 as a GLOBAL in the probe, yet
+the dark margin shows, so the enable flag reaches the ground material some other way: the lead must confirm how.
+
+**Also seen (R4, for later):** the Edges1 face carries a lighter band under the rim ending in a dark serrated horizontal line
+~100 px down. A horizontal band on the face is a rubric fail; attack after R2/R3.
+
+**Decision D-14 (how D-13 is met):** the margin samples the wall's OWN rock texture (the cliff face atlas region the wall uses for
+its upper face, projected on world XZ) through the wall's own albedo expression, replacing the slab texture sample (so still one
+sample). Success is measured in the capture: mean colour of a 20 px strip just above the rim line vs just below it, same hue
+(within 8 degrees), top value 1.0-1.35 x the face value. A verifier measures it.
+
+**Strikes:** R2 strike 5 (cause changed each of the last three rounds; the structure is right, the material is not).
+
+**Next (round 8):** one lead on D-14 only, both shaders. Nothing else moves this round.
