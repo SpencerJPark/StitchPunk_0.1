@@ -310,6 +310,14 @@ Shader "Painted/Ground"
             // Global set by TerrainGradeApplier (same as PaintedCliffFace); outside the CBUFFER. Used to match the rock margin to the wall shoulder.
             float4 _CliffFaceColour;
             float _CliffGradeColoursEnabled;
+            // Wall atlas globals (TerrainGradeApplier) for the rock margin; _CliffFaceAtlasForMargin* are director-bound for scenes without a grade atlas.
+            TEXTURE2D(_CliffGradeFaceAtlas);
+            float _CliffGradeFaceAtlasEnabled;
+            float _CliffGradeFaceAtlasMetres;
+            float4 _CliffWarmPlaneTint;
+            TEXTURE2D(_CliffFaceAtlasForMargin);
+            float _CliffFaceAtlasForMarginEnabled;
+            float _CliffFaceAtlasForMarginBodyTileMetres;
             TEXTURE2D(_SplatMap);
             TEXTURE2D(_TerraceCornerLevels);
             // Ink look globals (TerrainLightingBridge), deliberately outside the material CBUFFER.
@@ -899,6 +907,33 @@ Shader "Painted/Ground"
                     float marginHasWallColour = step(0.5, _CliffGradeColoursEnabled) * step(0.0001, dot(_CliffFaceColour.rgb, float3(1.0, 1.0, 1.0)));
                     float3 rockMarginBaseColour = lerp((float3)_EdgeBandTopColour.rgb, _CliffFaceColour.rgb, marginHasWallColour);
                     float3 rockMarginSlabColour = rockMarginBaseColour * max(0.5 + (edgeBandSlabSample - 0.5) * 3.5, 0.05) * 2.0;
+                    // Round 8 (D-14): with a wall colour the margin is the wall's own albedo, atlas value x face colour (PaintedCliffFace body/lip rows),
+                    // projected on world XZ at the wall's texel density (16 m along per repeat, atlas metres or body tile metres across).
+                    // The grade whole-face atlas is a global; scenes without one bind _CliffFaceAtlasForMargin (the wall material's _FaceAtlas).
+                    // No lighting-tone, lift or darkening terms here: the ground's normal lighting is the only difference from the face.
+                    if (marginHasWallColour > 0.5)
+                    {
+                        float marginAtlasValue = -1.0;
+                        float marginAtlasWarmth = 0.0;
+                        if (_CliffGradeFaceAtlasEnabled > 0.5 && _CliffGradeFaceAtlasMetres > 0.01)
+                        {
+                            float4 marginGradeSample = SAMPLE_TEXTURE2D(_CliffGradeFaceAtlas, sampler_trilinear_repeat, float2(wxz.x / 16.0, wxz.y / _CliffGradeFaceAtlasMetres));
+                            marginAtlasValue = marginGradeSample.r;
+                            marginAtlasWarmth = 1.0 - marginGradeSample.a;
+                        }
+                        else if (_CliffFaceAtlasForMarginEnabled > 0.5)
+                        {
+                            float marginBodyTileMetres = max(_CliffFaceAtlasForMarginBodyTileMetres, 0.01);
+                            float4 marginBoundSample = SAMPLE_TEXTURE2D(_CliffFaceAtlasForMargin, sampler_trilinear_repeat, float2(wxz.x / 16.0, 0.2 + 0.6 * frac(wxz.y / marginBodyTileMetres)));
+                            marginAtlasValue = marginBoundSample.r;
+                        }
+                        if (marginAtlasValue >= 0.0)
+                        {
+                            float3 marginWarmTint = dot(_CliffWarmPlaneTint.rgb, float3(1.0, 1.0, 1.0)) > 0.0 ? _CliffWarmPlaneTint.rgb : float3(1.0, 1.0, 1.0);
+                            float3 marginWallAlbedo = marginAtlasValue * _CliffFaceColour.rgb;
+                            rockMarginSlabColour = lerp(marginWallAlbedo, marginWallAlbedo * marginWarmTint, marginAtlasWarmth);
+                        }
+                    }
                     topBandColour = lerp(topBandColour, lerp(rockMarginSlabColour, col, _RockMargin.z * (1.0 - marginHasWallColour)), rockMarginOn);
                     // Upper surface darkens toward its band over the ramp width (reference: sand greys over 1-2 m before it tears).
                     col = lerp(col, lerp(col, topBandColour, 0.5), saturate(edgeTileBandTopRampAmount * _EdgeBandTopRamp.y * edgeBandTopStrength * (1.0 - rockMarginOn)));
