@@ -58,3 +58,35 @@ StitchPunk.Editor PASS, Editor console clean. No look parameter changed.
 a second capture with them on is kept for the record only. D-3 WideWorld stays out of the Phase 1 verdict, captured every round.
 
 **Next:** harness fix lead (defects 1-3), then round 1 with three scene verifiers.
+
+## Entry 2 (2026-11-29, Phase 1 round 1: harness fixes + silhouette attempt) — FAIL, Edges1 regressed
+
+**Harness:** tolerance bake wait and tree-free judged captures (`{Scene}_roundNN.png`, plus `_dressed.png`) work in the Editor;
+whole round ran in under 4 minutes. Outline metric is now `{ref_to_ours, ours_to_ref, combined}` per key; Edges3 has `rim`, `foot`, `shelf`.
+
+**Changed (EdgeRecreationScenes.cs):** `Edges1MainHeightMetres` 5.8 -> 6.5; `Edges1LeftTierExtraMetres` 1 -> 1.5; `Edges1Rim` 7 -> 13
+points on the reference lobes; `Edges1LeftTierRim` 7 -> 6 points; `Edges2OutcropHeightMetres` 4 -> 3; `Edges2Rim` 12 -> 15 points;
+NEW nested step plateaus `Edges1_CliffStepB` (7.5 m), `Edges1_CliffStepC` (8.5 m), `Edges1_LeftTierStep` (10.5 m), `Edges2_OutcropBay` (4 m).
+
+**Verdict (director's look; verifiers not spawned, see D-5):**
+
+| Scene | R1 | Biggest structural difference |
+|---|---|---|
+| Edges1 | FAIL (rim 13.5, foot 54.7) | The nested step plateaus read as three separate prismatic towers with dark slots between them. The reference is ONE continuous wall. Worse than round 0 |
+| Edges2 | FAIL (rim 28.3, foot 48.7) | Outcrop is now the right size and place (better), but the bay block adds a second boxy mass; face is ribbed with horizontal bands |
+| Edges3 | unchanged | Uniform dark strap band around the sand with a hard inner edge; shelves pale with outlined walls |
+
+**Lesson (rule):** the lead matched the foot METRIC by stacking plateaus, i.e. geometry chasing a number (spec section 1, items 3
+and 10). The reference wall's pixel height varies because of perspective and uneven lower ground, not because the wall is stepped.
+
+**Decisions:**
+- D-4 One plateau per wall. The nested step plateaus are removed next round; the new rim control points stay. A foot line that a
+  single-height wall cannot match is accepted; R1's number is `ref_to_ours` on the RIM only, the foot is judged by the picture.
+- D-5 The three scene verifiers are spawned only in rounds where the director sees no obvious structural fail in a scene. An
+  obvious fail needs no second opinion; a pass always does.
+- D-6 `ours_to_ref` counts every plateau in the scene (islands, shelves, tiers) against a reference that traces only the main
+  wall, so `combined` is noise. Report script to score `ref_to_ours` per key as the headline.
+
+**Next (round 2, two leads, files do not overlap):** (A) remove the step plateaus, keep rims, headline metric per D-6.
+(B) rock margin + rim in the ground shader, judged on all three scenes: margin of wandering width with the fill breaking up
+over it, no constant-width stripe, no bright lip band.

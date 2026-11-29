@@ -22,30 +22,60 @@ public static class EdgeRecreationScenes
     // Look round 4 retrace: a taller back-left tier (its east face shows at x 700-760) and a lower front block whose rim
     // runs diagonally from the jut corner at x 775 and then flattens to the right edge.
     // 7 m drew ~520 px rim-to-foot against the reference's ~430 px, so the cliff was ~20 % too tall.
-    const float Edges1MainHeightMetres = 5.8f;
-    const float Edges1LeftTierExtraMetres = 1f;
+    // Look round 1: wall heights are fitted to the reference's rim-to-foot pixel gaps (about 50 px per metre here); the reference wall
+    // grows taller toward the right, so the main block is stepped: nested blocks, each taller one standing in front of the one below.
+    const float Edges1MainHeightMetres = 6.5f;
+    const float Edges1LeftTierExtraMetres = 1.5f;
+    const float Edges1LeftTierStepExtraMetres = 2.5f;
+    const float Edges1EastStepBHeightMetres = 7.5f;
+    const float Edges1EastStepCHeightMetres = 8.5f;
     // 4 m spans about 200 px at this camera, the reference wall height; 8.5 m spanned 460 px (measured round 5).
-    const float Edges2OutcropHeightMetres = 4f;
+    // Look round 1: the reference wall is ~3 m at both ends with a taller bay (4 m) in front of the middle, so a bay block is nested on the outcrop.
+    const float Edges2OutcropHeightMetres = 3f;
+    const float Edges2BayHeightMetres = 4f;
     // With the DirtBank lean this slope spans ~2 m, the reference's 30-50 px bank band at the back-left of the frame (0.6 m drew ~17 px, round 9a).
     // Round 14 (observer): the bank read as a wide even dark band; 0.75 m narrows the slope toward the reference's thin curvy step.
     const float Edges2PitDepthMetres = 0.75f;
 
+    // Rim control points sit on the reference's soft rim lobes (look_outlines.json, 2000 x 1125 pixel space).
     static readonly Vector2[] Edges1LeftTierRim =
     {
-        new Vector2(0, 262), new Vector2(150, 268), new Vector2(300, 272), new Vector2(450, 266), new Vector2(560, 258), new Vector2(700, 244),
-        new Vector2(745, 250)
+        new Vector2(0, 268), new Vector2(150, 272), new Vector2(300, 277), new Vector2(450, 283), new Vector2(600, 288), new Vector2(755, 293)
     };
 
     static readonly Vector2[] Edges1LeftTierEastSide =
     {
-        new Vector2(725, 185), new Vector2(670, 115), new Vector2(615, 0)
+        new Vector2(753, 245), new Vector2(738, 200), new Vector2(725, 185), new Vector2(670, 115), new Vector2(615, 0)
     };
 
-    // Control points only at real corners: every segment rolls its own notches, so a dense trace multiplies the notch rate.
+    // Taller block over the tier's western part: the reference wall is highest at the left edge.
+    static readonly Vector2[] Edges1LeftTierStepRim =
+    {
+        new Vector2(0, 268), new Vector2(150, 272), new Vector2(300, 277), new Vector2(450, 283), new Vector2(600, 288)
+    };
+
+    static readonly Vector2[] Edges1LeftTierStepEastSide =
+    {
+        new Vector2(598, 230), new Vector2(590, 150), new Vector2(580, 0)
+    };
+
     static readonly Vector2[] Edges1Rim =
     {
-        new Vector2(775, 300), new Vector2(860, 334), new Vector2(945, 400), new Vector2(990, 432), new Vector2(1080, 455),
-        new Vector2(1500, 486), new Vector2(2000, 497)
+        new Vector2(770, 336), new Vector2(923, 360), new Vector2(1077, 406), new Vector2(1231, 451), new Vector2(1386, 492), new Vector2(1463, 517),
+        new Vector2(1541, 520), new Vector2(1617, 493), new Vector2(1693, 470), new Vector2(1774, 466), new Vector2(1852, 478), new Vector2(1931, 493),
+        new Vector2(2000, 503)
+    };
+
+    static readonly Vector2[] Edges1EastStepBRim =
+    {
+        new Vector2(1154, 427), new Vector2(1231, 451), new Vector2(1386, 492), new Vector2(1463, 517), new Vector2(1541, 520), new Vector2(1617, 493),
+        new Vector2(1693, 470), new Vector2(1774, 466), new Vector2(1852, 478), new Vector2(1931, 493), new Vector2(2000, 503)
+    };
+
+    static readonly Vector2[] Edges1EastStepCRim =
+    {
+        new Vector2(1386, 492), new Vector2(1463, 517), new Vector2(1541, 520), new Vector2(1617, 493), new Vector2(1693, 470), new Vector2(1774, 466),
+        new Vector2(1852, 478), new Vector2(1931, 493), new Vector2(2000, 503)
     };
 
     static readonly Vector2[] Edges2Bank =
@@ -54,20 +84,25 @@ public static class EdgeRecreationScenes
         new Vector2(170, 500), new Vector2(120, 620), new Vector2(40, 720), new Vector2(0, 790)
     };
 
-    // Round 8 retrace: the left block's rim falls from the cave to an inner corner at x 1470, a small bite, then a block jutting toward
-    // the camera whose front rim sits at y 252-292, so the foot reaches y ~455 at x 1560 at 4 m (about 200 px per 4 m here).
+    // Look round 1: control points on the reference's lobed front (look_outlines.json): a small recess at the cave, then a long soft swell to the east end.
     static readonly Vector2[] Edges2Rim =
     {
-        new Vector2(1228, 0), new Vector2(1236, 105), new Vector2(1282, 162), new Vector2(1330, 178), new Vector2(1400, 205),
-        new Vector2(1470, 236), new Vector2(1505, 226), new Vector2(1540, 252), new Vector2(1640, 266), new Vector2(1745, 282),
-        new Vector2(1800, 292), new Vector2(1835, 300)
+        new Vector2(1232, 0), new Vector2(1236, 60), new Vector2(1249, 118), new Vector2(1283, 168), new Vector2(1306, 222), new Vector2(1363, 211),
+        new Vector2(1422, 217), new Vector2(1478, 241), new Vector2(1507, 244), new Vector2(1565, 226), new Vector2(1625, 228), new Vector2(1684, 237),
+        new Vector2(1741, 256), new Vector2(1794, 285), new Vector2(1820, 300)
+    };
+
+    static readonly Vector2[] Edges2BayRim =
+    {
+        new Vector2(1422, 217), new Vector2(1478, 241), new Vector2(1507, 244), new Vector2(1565, 226), new Vector2(1625, 228), new Vector2(1684, 237),
+        new Vector2(1741, 256)
     };
 
     // The outcrop ends at x ~1850 and its east side runs straight back north, seen nearly edge-on; the round 9 diagonal side
     // faced the camera and read as a dark board at x 1890-1990.
     static readonly Vector2[] Edges2OutcropEastSide =
     {
-        new Vector2(1852, 322), new Vector2(1850, 220), new Vector2(1846, 110), new Vector2(1842, 0)
+        new Vector2(1838, 312), new Vector2(1850, 220), new Vector2(1846, 110), new Vector2(1842, 0)
     };
 
     // Edges3 heights (look round 4): deep water over a floor at 0 so the shelves read as crisp slabs, not depth-fade blobs.
@@ -145,7 +180,7 @@ public static class EdgeRecreationScenes
     static readonly Vector3[] Edges1TreeBases =
     {
         new Vector3(700, 145, Edges1MainHeightMetres + Edges1LeftTierExtraMetres), new Vector3(815, 50, Edges1MainHeightMetres),
-        new Vector3(945, 140, Edges1MainHeightMetres), new Vector3(1175, 55, Edges1MainHeightMetres), new Vector3(1295, 200, Edges1MainHeightMetres)
+        new Vector3(945, 140, Edges1MainHeightMetres), new Vector3(1175, 55, Edges1EastStepBHeightMetres), new Vector3(1295, 200, Edges1EastStepBHeightMetres)
     };
 
     static readonly Vector3[] Edges2TreeBases =
@@ -153,9 +188,9 @@ public static class EdgeRecreationScenes
         new Vector3(75, 70, 0f), new Vector3(210, 385, 0f), new Vector3(205, 830, 0f), new Vector3(565, 265, 0f), new Vector3(445, 580, 0f),
         new Vector3(530, 395, 0f), new Vector3(725, 340, 0f), new Vector3(860, 440, 0f), new Vector3(880, 790, 0f), new Vector3(940, 1080, 0f),
         new Vector3(1130, 900, 0f), new Vector3(1265, 835, 0f), new Vector3(1525, 900, 0f), new Vector3(1420, 1120, 0f), new Vector3(1790, 1010, 0f),
-        new Vector3(1940, 1000, 0f), new Vector3(1590, 555, Edges2OutcropHeightMetres), new Vector3(1790, 630, 0f), new Vector3(1945, 470, 0f), new Vector3(1085, 300, 0f),
-        new Vector3(940, 80, 0f), new Vector3(990, 80, 0f), new Vector3(1515, 205, Edges2OutcropHeightMetres), new Vector3(1650, 230, Edges2OutcropHeightMetres),
-        new Vector3(1775, 135, Edges2OutcropHeightMetres), new Vector3(1940, 135, 0f), new Vector3(1520, 20, Edges2OutcropHeightMetres),
+        new Vector3(1940, 1000, 0f), new Vector3(1590, 555, 4f), new Vector3(1790, 630, 0f), new Vector3(1945, 470, 0f), new Vector3(1085, 300, 0f),
+        new Vector3(940, 80, 0f), new Vector3(990, 80, 0f), new Vector3(1515, 205, Edges2BayHeightMetres), new Vector3(1650, 230, Edges2BayHeightMetres),
+        new Vector3(1775, 135, Edges2OutcropHeightMetres), new Vector3(1940, 135, 0f), new Vector3(1520, 20, Edges2BayHeightMetres),
         new Vector3(1790, 20, Edges2OutcropHeightMetres)
     };
 
@@ -794,7 +829,15 @@ public static class EdgeRecreationScenes
             TerrainCliffStyle snowRockStyle = LoadOrCreateStyleCopy(Edges1SnowRockStyleName, "Rock");
             CreatePlateau("Edges1_Cliff", root, BuildEdges1MainPolygon(camera, leftTierRim), Edges1MainHeightMetres, snowRockStyle);
             // Standing on the base ground, not a child; "Edges1_LeftTier" sorts after "Edges1_Cliff" so it wins where the two overlap.
-            CreatePlateau("Edges1_LeftTier", root, BuildEdges1LeftTierPolygon(camera, leftTierRim), Edges1MainHeightMetres + Edges1LeftTierExtraMetres, snowRockStyle);
+            CreatePlateau("Edges1_CliffStepB", root, BuildNestedStepPolygon(ProjectAll(camera, Edges1EastStepBRim, Edges1EastStepBHeightMetres), true), Edges1EastStepBHeightMetres, snowRockStyle);
+            CreatePlateau("Edges1_CliffStepC", root, BuildNestedStepPolygon(ProjectAll(camera, Edges1EastStepCRim, Edges1EastStepCHeightMetres), true), Edges1EastStepCHeightMetres, snowRockStyle);
+            float tierHeight = Edges1MainHeightMetres + Edges1LeftTierExtraMetres;
+            List<Vector2> tierEastSide = ProjectAll(camera, Edges1LeftTierEastSide, tierHeight);
+            CreatePlateau("Edges1_LeftTier", root, BuildEdges1LeftTierPolygon(leftTierRim, tierEastSide), tierHeight, snowRockStyle);
+            float tierStepHeight = tierHeight + Edges1LeftTierStepExtraMetres;
+            List<Vector2> tierStepRim = ProjectAll(camera, Edges1LeftTierStepRim, tierStepHeight);
+            List<Vector2> tierStepEastSide = ProjectAll(camera, Edges1LeftTierStepEastSide, tierStepHeight);
+            CreatePlateau("Edges1_LeftTierStep", root, BuildEdges1LeftTierPolygon(tierStepRim, tierStepEastSide), tierStepHeight, snowRockStyle);
         }
         else if (referenceNumber == 2)
         {
@@ -802,6 +845,7 @@ public static class EdgeRecreationScenes
             List<Vector2> rim = ProjectAll(camera, Edges2Rim, Edges2OutcropHeightMetres);
             CreatePlateau("Edges2_Outcrop", root, BuildEdges2OutcropPolygon(rim, ProjectAll(camera, Edges2OutcropEastSide, Edges2OutcropHeightMetres)),
                 Edges2OutcropHeightMetres, sharedRockStyle);
+            CreatePlateau("Edges2_OutcropBay", root, BuildNestedStepPolygon(ProjectAll(camera, Edges2BayRim, Edges2BayHeightMetres), false), Edges2BayHeightMetres, sharedRockStyle);
             PlaceEdges2CaveMouth(camera, root);
             List<Vector2> bank = ProjectAll(camera, Edges2Bank, 0f);
             CreatePlateau("Edges2_DirtPit", root, BuildEdges2PitPolygon(bank), -Edges2PitDepthMetres, dirtBankStyle);
@@ -1073,13 +1117,13 @@ public static class EdgeRecreationScenes
         const float InFrontOfWallMetres = 0.15f;
         const float MouthCentrePixelX = 1345f;
 
-        // The wall runs diagonally here (traced rim (1330,178)-(1400,205)); a south-facing card half sank into it (round 8).
-        Vector3 rimWest = PixelToPlane(camera, 1330f, 178f, Edges2OutcropHeightMetres);
-        Vector3 rimEast = PixelToPlane(camera, 1400f, 205f, Edges2OutcropHeightMetres);
+        // The wall runs diagonally here (traced rim (1334,218)-(1393,210)); a south-facing card half sank into it (round 8).
+        Vector3 rimWest = PixelToPlane(camera, 1334f, 218f, Edges2OutcropHeightMetres);
+        Vector3 rimEast = PixelToPlane(camera, 1393f, 210f, Edges2OutcropHeightMetres);
         Vector3 wallDirection = new Vector3(rimEast.x - rimWest.x, 0f, rimEast.z - rimWest.z).normalized;
         Vector3 outwardNormal = new Vector3(wallDirection.z, 0f, -wallDirection.x);
         if (outwardNormal.z > 0f) outwardNormal = -outwardNormal;
-        float alongFraction = (MouthCentrePixelX - 1330f) / (1400f - 1330f);
+        float alongFraction = (MouthCentrePixelX - 1334f) / (1393f - 1334f);
         Vector3 wallFoot = Vector3.Lerp(rimWest, rimEast, alongFraction);
         wallFoot.y = 0f;
 
@@ -1276,9 +1320,8 @@ public static class EdgeRecreationScenes
         return polygon;
     }
 
-    static List<Vector2> BuildEdges1LeftTierPolygon(Camera camera, List<Vector2> leftTierRim)
+    static List<Vector2> BuildEdges1LeftTierPolygon(List<Vector2> leftTierRim, List<Vector2> eastSide)
     {
-        List<Vector2> eastSide = ProjectAll(camera, Edges1LeftTierEastSide, Edges1MainHeightMetres + Edges1LeftTierExtraMetres);
         Vector2 first = leftTierRim[0];
         Vector2 northEnd = eastSide[eastSide.Count - 1];
         Vector2 extendedFirst = first + Vector2.left * Edges1SidewaysMetres;
@@ -1289,6 +1332,30 @@ public static class EdgeRecreationScenes
         polygon.AddRange(eastSide);
         polygon.Add(new Vector2(northEnd.x, northEnd.y + Edges1FarMetres));
         polygon.Add(new Vector2(extendedFirst.x, northEnd.y + Edges1FarMetres));
+        return polygon;
+    }
+
+    // A block nested on a lower one: its rim at its own height projects to the same pixels, so it stands in front of the lower block's rim;
+    // its sides run straight north inside the lower block and read as the step. Rim points run west to east.
+    static List<Vector2> BuildNestedStepPolygon(List<Vector2> rim, bool runsPastEastEdge)
+    {
+        const float FarMetres = 40f;
+        const float EastOverscanMetres = 30f;
+        float farthestZ = float.MinValue;
+        for (int pointIndex = 0; pointIndex < rim.Count; pointIndex++)
+        {
+            if (rim[pointIndex].y > farthestZ) farthestZ = rim[pointIndex].y;
+        }
+        Vector2 first = rim[0];
+        Vector2 last = rim[rim.Count - 1];
+        List<Vector2> polygon = new List<Vector2>(rim);
+        if (runsPastEastEdge)
+        {
+            last += (last - rim[rim.Count - 2]).normalized * EastOverscanMetres;
+            polygon.Add(last);
+        }
+        polygon.Add(new Vector2(last.x, farthestZ + FarMetres));
+        polygon.Add(new Vector2(first.x, farthestZ + FarMetres));
         return polygon;
     }
 

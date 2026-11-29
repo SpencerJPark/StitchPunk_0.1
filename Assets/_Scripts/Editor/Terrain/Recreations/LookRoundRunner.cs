@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Security.Cryptography;
 using System.Text;
 using Unity.Mathematics;
 using UnityEditor;
@@ -21,7 +20,8 @@ public static class LookRoundRunner
     const string SceneIndexKey = KeyPrefix + "SceneIndex";
     const string StepKey = KeyPrefix + "Step";
     const string StepStartKey = KeyPrefix + "StepStart";
-    const string BakeHashKey = KeyPrefix + "BakeHash";
+    const string BakePixelsKey = KeyPrefix + "BakePixels";
+    const string BakeStableCountKey = KeyPrefix + "BakeStableCount";
     const string BakeTimeKey = KeyPrefix + "BakeTime";
     const string OutlinesKey = KeyPrefix + "Outlines";
 
@@ -31,6 +31,14 @@ public static class LookRoundRunner
     const string StepBake = "Bake";
     const string StepWarmUp = "WarmUp";
     const string StepFinal = "Final";
+    const string StepDressed = "Dressed";
+    const string StepDressedCapture = "DressedCapture";
+    const string TreesRootName = "Trees";
+    const string PropsRootName = "Props";
+    const int BakeCompareWidth = 250;
+    const int BakeCompareHeight = 140;
+    const double BakeStableMeanDifference = 1.5 / 255.0;
+    const int BakeStablePairsRequired = 2;
     const string StepProject = "Project";
     const string StepReport = "Report";
 
@@ -65,7 +73,8 @@ public static class LookRoundRunner
         // The loaded scene is lost on reload, so the current scene restarts from Open.
         SessionState.SetString(StepKey, StepOpen);
         SessionState.SetFloat(StepStartKey, (float)EditorApplication.timeSinceStartup);
-        SessionState.SetString(BakeHashKey, "");
+        ResetBakeStability();
+        SetDressingRootsActive(true);
         AppendLog("resumed after domain reload");
         SetRunningStatus();
         Attach();
@@ -92,7 +101,7 @@ public static class LookRoundRunner
         SessionState.SetString(ScenesKey, string.Join(",", sceneNames));
         SessionState.SetInt(SceneIndexKey, 0);
         SessionState.SetString(OutlinesKey, "");
-        SessionState.SetString(BakeHashKey, "");
+        ResetBakeStability();
         SessionState.SetString(StepKey, StepOpen);
         SessionState.SetFloat(StepStartKey, (float)EditorApplication.timeSinceStartup);
         lastActionTime = EditorApplication.timeSinceStartup;
@@ -166,6 +175,7 @@ public static class LookRoundRunner
     static void Fail(string message)
     {
         AppendLog("FAILED: " + message);
+        SetDressingRootsActive(true);
         SessionState.SetString(StatusKey, "failed:" + message.Replace('\n', ' '));
         KillReportProcess();
         Detach();
@@ -237,11 +247,20 @@ public static class LookRoundRunner
                 RunBakeStep();
                 break;
             case StepWarmUp:
+                SetDressingRootsActive(false);
                 report = EdgeRecreationCapture.CaptureToFile(BakeCapturePath, CaptureWidth, CaptureHeight);
                 FinishStep(report, StepFinal);
                 break;
             case StepFinal:
                 report = EdgeRecreationCapture.CaptureToFile(FinalCapturePath(sceneName), CaptureWidth, CaptureHeight);
+                FinishStep(report, StepDressed);
+                break;
+            case StepDressed:
+                SetDressingRootsActive(true);
+                SetStep(StepDressedCapture);
+                break;
+            case StepDressedCapture:
+                report = EdgeRecreationCapture.CaptureToFile(FinalCapturePath(sceneName).Replace(".png", "_dressed.png"), CaptureWidth, CaptureHeight);
                 FinishStep(report, StepProject);
                 break;
             case StepProject:
@@ -263,36 +282,113 @@ public static class LookRoundRunner
     static void RunBakeStep()
     {
         double now = EditorApplication.timeSinceStartup;
-        string previousHash = SessionState.GetString(BakeHashKey, "");
+        string previousPixelsBase64 = SessionState.GetString(BakePixelsKey, "");
         double lastBakeCapture = SessionState.GetFloat(BakeTimeKey, -100f);
-        if (previousHash.Length > 0 && now - lastBakeCapture < BakeCaptureSpacingSeconds) return;
+        if (previousPixelsBase64.Length > 0 && now - lastBakeCapture < BakeCaptureSpacingSeconds) return;
 
         if (StepElapsedSeconds() >= BakeCapSeconds)
         {
             AppendLog(CurrentSceneName() + " bake: 60 s cap hit without a stable capture, continuing");
-            SessionState.SetString(BakeHashKey, "");
+            ResetBakeStability();
             SetStep(StepWarmUp);
             return;
         }
 
         string report = EdgeRecreationCapture.CaptureToFile(BakeCapturePath, CaptureWidth, CaptureHeight);
         if (IsFailureReport(report)) { Fail(report); return; }
-        string currentHash = HashFile(report);
+        byte[] currentPixels = LoadDownscaledRgb(report);
         SessionState.SetFloat(BakeTimeKey, (float)now);
-        if (currentHash == previousHash)
+        if (currentPixels == null) { Fail("bake capture could not be decoded: " + report); return; }
+
+        if (previousPixelsBase64.Length > 0)
         {
-            AppendLog(CurrentSceneName() + " bake: two identical captures");
-            SessionState.SetString(BakeHashKey, "");
-            SetStep(StepWarmUp);
-            return;
+            byte[] previousPixels = Convert.FromBase64String(previousPixelsBase64);
+            double meanDifference = MeanAbsoluteDifference(previousPixels, currentPixels);
+            int stablePairCount = meanDifference < BakeStableMeanDifference
+                ? SessionState.GetInt(BakeStableCountKey, 0) + 1
+                : 0;
+            SessionState.SetInt(BakeStableCountKey, stablePairCount);
+            AppendLog(CurrentSceneName() + " bake: mean difference " + (meanDifference * 255.0).ToString("F2", CultureInfo.InvariantCulture) + "/255, stable pairs " + stablePairCount);
+            if (stablePairCount >= BakeStablePairsRequired)
+            {
+                AppendLog(CurrentSceneName() + " bake: two consecutive stable capture pairs");
+                ResetBakeStability();
+                SetStep(StepWarmUp);
+                return;
+            }
         }
-        SessionState.SetString(BakeHashKey, currentHash);
+        SessionState.SetString(BakePixelsKey, Convert.ToBase64String(currentPixels));
     }
 
-    static string HashFile(string absolutePath)
+    static void ResetBakeStability()
     {
-        using (MD5 hasher = MD5.Create())
-            return BitConverter.ToString(hasher.ComputeHash(File.ReadAllBytes(absolutePath)));
+        SessionState.SetString(BakePixelsKey, "");
+        SessionState.SetInt(BakeStableCountKey, 0);
+    }
+
+    static double MeanAbsoluteDifference(byte[] first, byte[] second)
+    {
+        if (first.Length != second.Length) return 1.0;
+        long totalDifference = 0;
+        for (int index = 0; index < first.Length; index++)
+            totalDifference += Math.Abs(first[index] - second[index]);
+        return totalDifference / (255.0 * first.Length);
+    }
+
+    static byte[] LoadDownscaledRgb(string capturePath)
+    {
+        Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        try
+        {
+            if (!texture.LoadImage(File.ReadAllBytes(capturePath))) return null;
+            int sourceWidth = texture.width;
+            int sourceHeight = texture.height;
+            Color32[] sourcePixels = texture.GetPixels32();
+            byte[] downscaled = new byte[BakeCompareWidth * BakeCompareHeight * 3];
+            for (int cellY = 0; cellY < BakeCompareHeight; cellY++)
+            {
+                int rowStart = cellY * sourceHeight / BakeCompareHeight;
+                int rowEnd = math.max(rowStart + 1, (cellY + 1) * sourceHeight / BakeCompareHeight);
+                for (int cellX = 0; cellX < BakeCompareWidth; cellX++)
+                {
+                    int columnStart = cellX * sourceWidth / BakeCompareWidth;
+                    int columnEnd = math.max(columnStart + 1, (cellX + 1) * sourceWidth / BakeCompareWidth);
+                    int redSum = 0, greenSum = 0, blueSum = 0;
+                    for (int row = rowStart; row < rowEnd; row++)
+                    {
+                        for (int column = columnStart; column < columnEnd; column++)
+                        {
+                            Color32 pixel = sourcePixels[row * sourceWidth + column];
+                            redSum += pixel.r;
+                            greenSum += pixel.g;
+                            blueSum += pixel.b;
+                        }
+                    }
+                    int sampleCount = (rowEnd - rowStart) * (columnEnd - columnStart);
+                    int outputIndex = (cellY * BakeCompareWidth + cellX) * 3;
+                    downscaled[outputIndex] = (byte)(redSum / sampleCount);
+                    downscaled[outputIndex + 1] = (byte)(greenSum / sampleCount);
+                    downscaled[outputIndex + 2] = (byte)(blueSum / sampleCount);
+                }
+            }
+            return downscaled;
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(texture);
+        }
+    }
+
+    // Find() skips inactive objects, so walk the scene roots to also re-find the ones we hid.
+    static void SetDressingRootsActive(bool isActive)
+    {
+        UnityEngine.SceneManagement.Scene activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        if (!activeScene.IsValid()) return;
+        foreach (GameObject rootObject in activeScene.GetRootGameObjects())
+        {
+            if (rootObject.name == TreesRootName || rootObject.name == PropsRootName)
+                rootObject.SetActive(isActive);
+        }
     }
 
     static void RunProjectStep(string sceneName)
