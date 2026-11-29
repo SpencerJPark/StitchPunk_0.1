@@ -60,6 +60,8 @@ Shader "Painted/CliffFace"
             float4 _RimTransition;
             #define RIM_CAP_TINT_STRENGTH 0.55
             #define RIM_CAP_MAX_DEPTH_FRACTION 0.25
+            // Must match the ground's rim-end fill threshold (PaintedGround.shader rockMarginFillThreshold at the rim): 60th percentile of MarginClusterMask.png.
+            #define PAINTED_MARGIN_RIM_FILL_THRESHOLD 0.628
             float  _BodyTileMetres;
             float  _ShadowStrength;
             float  _NdotLInfluence;
@@ -89,7 +91,10 @@ Shader "Painted/CliffFace"
         TEXTURE2D(_FaceAtlas);
         TEXTURE2D(_CliffGradeFaceAtlas);
         TEXTURE2D(_RimTransitionTex);
+        // Global: the ground's rock-margin fill mask (12 m tile), bound with Shader.SetGlobalTexture; no material property on the wall.
+        TEXTURE2D(_MarginClusterTex);
         SAMPLER(sampler_linear_repeat);
+        SAMPLER(sampler_trilinear_repeat);
         SAMPLER(sampler_trilinear_repeat_aniso8);
 
         static const float AtlasMetresAlongPerRepeat = 16.0;
@@ -586,11 +591,13 @@ Shader "Painted/CliffFace"
                 float facetTone = 1.0;
                 albedo *= facetTone;
 
-                // Rim transition strip: one unconditional sample (derivatives stay valid), used after the snow block and for the face ramp.
-                // PNG row 0 is the rim and Unity's v = 0 is the bottom row, so v = 1 - depthFraction (the generator is not flipped).
-                // depthFraction 0 sits 0.08 m above the rim so dabs wrap the fillet; the mask is zero before the clamp row.
-                // Round 7A: the shader caps the strip at 25 % of wall height whatever _RimTransition.z the scene sets (D-11).
-                float rimTransitionDepthSpan = max(min(_RimTransition.z * wallHeight, wallHeight * RIM_CAP_MAX_DEPTH_FRACTION), 0.01);
+                // Rim hang (round 15A, D-29): the ground's own fill mask (12 m world tile) decides where fill reached the rim, so every hanging
+                // clump continues a patch on the top. Hang depth 0.15-0.6 m by how far the mask exceeds the rim threshold, capped at a fraction of wall height.
+                // Strip R is the scalloped lower edge (fraction of the hang depth); strip PNG row 0 is the rim and Unity's v = 0 is the bottom row, so v = 1 - depthFraction.
+                float rimFillMask = SAMPLE_TEXTURE2D(_MarginClusterTex, sampler_trilinear_repeat, IN.positionWS.xz / 12.0).r;
+                float rimFillPresence = smoothstep(PAINTED_MARGIN_RIM_FILL_THRESHOLD - 0.04, PAINTED_MARGIN_RIM_FILL_THRESHOLD + 0.04, rimFillMask);
+                float rimFillClumpValue = saturate((rimFillMask - PAINTED_MARGIN_RIM_FILL_THRESHOLD) / 0.3);
+                float rimTransitionDepthSpan = max(min(lerp(0.15, 0.6, rimFillClumpValue), wallHeight * RIM_CAP_MAX_DEPTH_FRACTION), 0.01);
                 float rimTransitionFilletLead = 0.08;
                 float rimTransitionDepthFraction = (heightBelowTop + rimTransitionFilletLead) / (rimTransitionDepthSpan + rimTransitionFilletLead);
                 float rimTransitionU = IN.uv.x / max(_RimTransition.w, 0.01);
@@ -635,14 +642,14 @@ Shader "Painted/CliffFace"
 
                 // Foot fringe: broken tufts of the lower ground's colour from the strip's B channel (v = 0 is the foot line).
                 float wallFootClimbMetres = _CliffSnowCover.w;
-                float footFringeSpan = max(0.2 * wallHeight, 0.9);
+                float footFringeSpan = clamp(0.3 * wallHeight, 0.35, 1.25);
                 float footFringeU = IN.uv.x / max(_RimTransition.w, 0.01);
                 float footFringeV = saturate(heightAboveFoot / footFringeSpan);
                 float footFringeStripB = SAMPLE_TEXTURE2D_GRAD(_RimTransitionTex, sampler_trilinear_repeat_aniso8, float2(footFringeU, footFringeV),
                                                                float2(ddx(footFringeU), ddx(footFringeV)),
                                                                float2(ddy(footFringeU), ddy(footFringeV))).b;
                 float footFringeGate = (!isPaintedStep && wallFootClimbMetres > 0.0001) ? 1.0 : 0.0;
-                float footFringeMask = smoothstep(0.35, 0.65, footFringeStripB) * (1.0 - smoothstep(0.7, 0.85, footFringeV)) * saturate(wallFootClimbMetres * 4.0) * footFringeGate;
+                float footFringeMask = smoothstep(0.35, 0.65, footFringeStripB) * (1.0 - smoothstep(0.88, 0.98, footFringeV)) * saturate(wallFootClimbMetres * 4.0) * footFringeGate;
                 // Round 12A: the fringe is the lower ground's own fill (rgb) and is OFF when the scene sets no colour (a = 0): never white.
                 albedo = lerp(albedo, _CliffFootFringeColour.rgb, footFringeMask * saturate(_CliffFootFringeColour.a));
                 // Cubic falloff: strength at the foot, zero value and zero slope at the top edge (no knee).
@@ -651,7 +658,6 @@ Shader "Painted/CliffFace"
 
                 if (!isPaintedStep && _RimTransition.x > 0.0001)
                 {
-                    float rimFillPresence = smoothstep(0.1, 0.6, RimFillDabCoverage(IN.positionWS.xz, saturate(_CliffSnowCover.x)));
                     float rimTransitionDabMask = smoothstep(0.35, 0.65, rimTransitionStrip.r) * rimFillPresence * _RimTransition.x * rimTransitionLowerHalfFade * rimTransitionClampFade * saturate(_CliffSnowCover.x * 4.0);
                     // One flat tone, lit afterwards with the face around it: no facet darkening, no brightening.
                     float3 rimTransitionFillColour = lerp(faceAlbedoUnderRimCaps, _CliffSnowColour.rgb, RIM_CAP_TINT_STRENGTH);

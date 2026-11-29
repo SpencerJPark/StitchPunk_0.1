@@ -146,6 +146,14 @@ public class TerrainGradeApplier : MonoBehaviour
         }
     }
 
+    static readonly int MarginClusterMaskGlobalPropertyId = Shader.PropertyToID("_MarginClusterTex");
+
+    // Global must be re-applied after a domain reload; the wall shader reads it for rim clumps.
+    public static void BindMarginClusterMaskGlobal(Texture marginClusterMask)
+    {
+        if (marginClusterMask != null) Shader.SetGlobalTexture(MarginClusterMaskGlobalPropertyId, marginClusterMask);
+    }
+
     public static void BindMarginAtlasFromWallMaterial(Material wallMaterial)
     {
         Texture wallAtlas = wallMaterial != null && wallMaterial.HasProperty(WallMaterialFaceAtlasPropertyId) ? wallMaterial.GetTexture(WallMaterialFaceAtlasPropertyId) : null;

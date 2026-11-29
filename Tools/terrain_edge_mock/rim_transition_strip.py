@@ -1,9 +1,10 @@
 """Rim transition strip: 1024x256 tiling texture for the cliff rim.
 
-R = hand-placed fill dabs (explicit coordinate lists, clusters with bare gaps between).
+R = rim-hang scallop (round 15A): the lower edge of fill hanging from the rim. Row 0 is always covered; each column's lower edge
+is a fraction (0.45-1.0) of the hang depth the wall shader computes per pixel, shaped by overlapping rounded lobes (0.3-0.9 m wide).
 G = smooth 1 -> 0 ramp down v plus a +-3% low-frequency wash.
-B = foot fringe mask: lower-ground grass tufts rising from the bottom row (the foot line, v = 0 in Unity). Clusters of overlapping
-tufts with bare gaps between; overlapping rounded lobes grouped in clumps with 5 bare gaps; nothing above v 0.6.
+B = foot fringe mask (round 15A, D-31): near-continuous tufted fringe, ~85 % of the foot line, merging rounded lobes 0.3-1.0 m tall
+(wall shader span 1.25 m for tall walls) with blade tips, 3 gaps of 0.3-0.5 m per 8 m tile.
 u spans 8 m (128 px/m); v spans 256 px = 2 m (128 px/m), row 0 = rim.
 Output: Assets/PaintedGround/Textures/Cliffs/RimTransitionStrip.png
 """
@@ -31,10 +32,12 @@ CLUSTER_LAYOUT = [
 ]
 # Foot fringe, round 12A: soft CLUMPS of the lower ground riding up the wall base, not stalagmite teeth.
 # Layout round the 1024 px tile (8 m): (clump width px, gap width px). 5 gaps of 0.4-0.9 m, clump runs 0.3-1.9 m, ~64 % foot coverage.
-FOOT_CLUMP_LAYOUT = [(240, 60), (150, 100), (170, 52), (52, 90), (40, 70)]
+FOOT_CLUMP_LAYOUT = [(330, 60), (260, 38), (280, 56)]
 FOOT_LAYOUT_START_PX = 20
-FOOT_MAX_HEIGHT_PX = 150  # v 0.59 of the 256 px strip: nothing above v 0.6
-FOOT_BLADE_COUNT_BY_CLUMP = {240: 3, 150: 2, 170: 2, 52: 0, 40: 0}
+FOOT_MIN_LOBE_HEIGHT_PX = 61   # 0.3 m at the 1.25 m span
+FOOT_MAX_LOBE_HEIGHT_PX = 190  # ~0.93 m
+FOOT_MAX_HEIGHT_PX = 215       # blade tips; the shader fades the fringe from v 0.88 (225 px)
+FOOT_BLADE_COUNT_BY_CLUMP = {330: 5, 260: 4, 280: 4}
 FOOT_EDGE_SOFTNESS = 2.5
 RIM_ATTACH_FRACTION = 0.72  # dab centre depth as a fraction of its vertical radius: keeps the top row's chord well under the full width
 
@@ -139,12 +142,12 @@ def build_foot_lobes():
                 lobe_width = min(random_generator.uniform(60, 130), remaining)
                 if remaining - lobe_width < 45:
                     lobe_width = remaining
-                lobe_height = random_generator.uniform(34, 112)
+                lobe_height = random_generator.uniform(FOOT_MIN_LOBE_HEIGHT_PX, FOOT_MAX_LOBE_HEIGHT_PX)
                 lobes.append((cursor + lobe_width * 0.5, lobe_width, lobe_height, "lobe"))
                 cursor += lobe_width * random_generator.uniform(0.55, 0.8) if cursor + lobe_width < clump_end - 1 else lobe_width
             for _ in range(FOOT_BLADE_COUNT_BY_CLUMP.get(clump_width, 0)):
                 blade_centre = random_generator.uniform(clump_start + 0.2 * clump_width, clump_end - 0.2 * clump_width)
-                lobes.append((blade_centre, random_generator.uniform(12, 18), random_generator.uniform(14, 26), "blade"))
+                lobes.append((blade_centre, random_generator.uniform(12, 18), random_generator.uniform(16, 30), "blade"))
         clump_start = clump_end + gap_width
     return lobes
 
@@ -181,8 +184,27 @@ def build_foot_fringe_mask():
     return mask
 
 
+def build_rim_hang_scallop():
+    """Per column the lower edge of the hanging fill as a 0.45-1.0 fraction of the strip height, from overlapping rounded lobes."""
+    random_generator = np.random.default_rng(31)
+    column_u = np.arange(STRIP_WIDTH_PIXELS) + 0.5
+    profile = np.full(STRIP_WIDTH_PIXELS, 0.45, dtype=np.float32)
+    cursor = 0.0
+    while cursor < STRIP_WIDTH_PIXELS:
+        lobe_width = random_generator.uniform(40, 115)
+        lobe_depth = random_generator.uniform(0.62, 1.0)
+        centre = cursor + lobe_width * 0.5
+        for wrap_shift in (-STRIP_WIDTH_PIXELS, 0, STRIP_WIDTH_PIXELS):
+            side = np.clip(np.abs(column_u - (centre + wrap_shift)) / (lobe_width * 0.5), 0.0, 1.0)
+            lobe = 0.45 + (lobe_depth - 0.45) * (1.0 - side ** 2.2) ** (1.0 / 2.2)
+            profile = np.maximum(profile, lobe)
+        cursor += lobe_width * random_generator.uniform(0.5, 0.8)
+    row_depth_fraction = ((np.arange(STRIP_HEIGHT_PIXELS) + 0.5) / STRIP_HEIGHT_PIXELS)[:, None]
+    return np.clip((profile[None, :] - row_depth_fraction) * STRIP_HEIGHT_PIXELS / 2.5 + 0.5, 0.0, 1.0).astype(np.float32)
+
+
 def main():
-    red = build_fill_dab_coverage()
+    red = build_rim_hang_scallop()
     green = build_depth_ramp_with_wash()
     image_data = np.zeros((STRIP_HEIGHT_PIXELS, STRIP_WIDTH_PIXELS, 3), dtype=np.uint8)
     image_data[..., 0] = np.round(red * 255).astype(np.uint8)
@@ -200,18 +222,10 @@ def main():
     print("B bare gap runs:", len(gap_runs), gap_runs)
     tallest_row = int(np.argmax(blue.max(axis=1) > 0))
     print("B max tuft v: %.3f (top row %d)" % ((255 - tallest_row) / 255.0, tallest_row))
-    print("dab count:", len(DAB_LIST))
     print("row 0 coverage pct: %.1f" % (100.0 * (image_data[0, :, 0] >= 128).mean()))
     bare_columns = image_data[0:9, :, 0].max(axis=0) < 8
     print("bare gap runs (columns, rows 0-8, circular):", set_runs(bare_columns))
-    previous_mean = 9.0
-    for band_start, band_end in ((0, 40), (40, 100), (100, 200), (200, 256)):
-        band_mean = image_data[band_start:band_end, :, 0].mean() / 255.0
-        print("R mean rows %d-%d: %.4f %s" % (band_start, band_end, band_mean, "ok" if band_mean < previous_mean else "NOT DECREASING"))
-        previous_mean = band_mean
-    print("columns bare through row 60:", int((image_data[0:60, :, 0].max(axis=0) < 8).sum()))
-    preview_path = "C:/Users/spenc/AppData/Local/Temp/claude/fbb2198090845187/4624e10f-3050-4876-879f-35550a6a4beb/scratchpad/strip_r_v4.png"
-    Image.fromarray(np.tile(image_data[..., 0], (1, 2)), "L").save(preview_path)
+    print("R lower edge fraction min %.2f max %.2f" % (float((image_data[..., 0] >= 128).sum(axis=0).min()) / STRIP_HEIGHT_PIXELS, float((image_data[..., 0] >= 128).sum(axis=0).max()) / STRIP_HEIGHT_PIXELS))
 
 
 def set_runs(bare_columns):
