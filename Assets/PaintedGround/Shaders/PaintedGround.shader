@@ -775,17 +775,30 @@ Shader "Painted/Ground"
                 // Position along the foot line (derivative-free, outside every branch); the integer second noise coordinate makes each lookup 1-D.
                 float footAlongGradientLength = length(awayFromWallGradient);
                 float2 footAlongAwayDirection = footAlongGradientLength > 1e-4 ? awayFromWallGradient / footAlongGradientLength : float2(0.0, 1.0);
+                // Derivative at top-level flow (no branch). In a concave corner the gradient collapses or flips per quad; fall back to a plain ring there.
+                float footAlongDirectionJump = length(fwidth(footAlongAwayDirection));
+                float footAlongStability = smoothstep(0.45, 0.75, footAlongGradientLength) * (1.0 - smoothstep(1.4, 2.0, footAlongGradientLength)) * (1.0 - smoothstep(0.15, 0.4, footAlongDirectionJump));
                 float footAlong = dot(wxz, float2(-footAlongAwayDirection.y, footAlongAwayDirection.x));
                 // Round 15A (D-31): ~85 % of the foot line, 2-3 gaps of 0.3-0.8 m per 8 m (cluster presence), tufts 0.3-1.0 m; matches the wall strip B channel.
                 float footFringeClusterPresence = smoothstep(0.15, 0.21, PaintedRaggedValueNoise(float2(footAlong / 2.7 + 131.7, 7.0)));
                 float footFringeColumnGate = smoothstep(0.02, 0.08, PaintedRaggedValueNoise(float2(footAlong / 0.25 + 57.1, 11.0)));
                 float footFringeTuftHeight = lerp(0.3, 1.0, PaintedRaggedValueNoise(float2(footAlong / 0.35 + 23.3, 13.0)));
-                float footFringeMask = footFringeClusterPresence * footFringeColumnGate
+                float footFringeAlongBodyMask = footFringeClusterPresence * footFringeColumnGate
                     * (1.0 - smoothstep(0.7 * footFringeTuftHeight, footFringeTuftHeight, wallFootDistance));
+                // Ragged blade tips rising out of the tufts: narrow 0.1 m cells, 0 .. 0.45 m extra reach.
+                float footFringeTipNoise = PaintedRaggedValueNoise(float2(footAlong / 0.1 + 41.7, 29.0));
+                float footFringeTipReach = 0.45 * smoothstep(0.55, 0.85, footFringeTipNoise);
+                float footFringeTipHeight = footFringeTuftHeight + footFringeTipReach;
+                float footFringeAlongTipMask = footFringeClusterPresence * footFringeColumnGate * step(0.001, footFringeTipReach)
+                    * (1.0 - smoothstep(0.85 * footFringeTipHeight, footFringeTipHeight, wallFootDistance));
+                float footFringeAlongMask = max(footFringeAlongBodyMask, footFringeAlongTipMask);
+                float footFringePlainMask = 1.0 - smoothstep(0.35, 0.5, wallFootDistance); // no along-wall coordinate: a plain flat fringe ring
+                float footFringeMask = lerp(footFringePlainMask, footFringeAlongMask, footAlongStability) * (1.0 - smoothstep(1.0, 1.25, wallFootDistance)); // hard cap: never drawn beyond ~1.1 m from the foot (tuft height max 1.0 m)
                 float footStoneGroupGate = step(0.72, PaintedRaggedValueNoise(float2(footAlong / 2.5 + 91.3, 17.0)));
                 float footStoneScatter = footStoneGroupGate
                     * smoothstep(0.48, 0.56, PaintedRaggedValueNoise(float2(footAlong / 0.3 + 3.9, 19.0)))
-                    * (1.0 - smoothstep(0.35, 0.5, wallFootDistance));
+                    * (1.0 - smoothstep(0.35, 0.5, wallFootDistance))
+                    * footAlongStability;
                 float footDriftCarriedMask = 0.0;
                 float3 footDriftCarriedColour = float3(0.0, 0.0, 0.0);
                 if (wallFootDistance > 0.0001 && wallFootDistance < 2.95 && footDriftStrength > 0.0001)
@@ -986,6 +999,15 @@ Shader "Painted/Ground"
                             rockMarginSlabColour = lerp(marginWallAlbedo, marginWallAlbedo * marginWarmTint, marginAtlasWarmth);
                         }
                     }
+                    // Wall crack language on the margin colour only (wall axes: along = world x, height = world z). The atlas body row has std 0.04 (7 % of its mean 0.59) at 128 px/m, so its low contrast is the art, not mip wash-out.
+                    float marginCrackPhase = wxz.x * 3.17 + wxz.y / 1.6 + 41.0;
+                    float marginCrackId = floor(marginCrackPhase + 0.5);
+                    float marginCrackJog = (PaintedRaggedValueNoise(float2(wxz.y / 0.8 + marginCrackId * 37.0, 5.0)) - 0.5) * 0.7;
+                    float marginCrackLine = 1.0 - smoothstep(0.05, 0.14, abs(frac(marginCrackPhase + marginCrackJog + 0.5) - 0.5));
+                    float marginCrackSegmentKeep = smoothstep(0.52, 0.60, PaintedRaggedValueNoise(float2(wxz.y / 0.9 + marginCrackId * 53.0 + 3.0, 7.0)));
+                    float marginCrackFineCut = step(0.32, PaintedRaggedValueNoise(float2(wxz.y / 0.45 + wxz.x * 1.93 + 7.7, 9.0)));
+                    float marginCrack = marginCrackLine * marginCrackSegmentKeep * marginCrackFineCut * marginHasWallColour;
+                    rockMarginSlabColour *= 1.0 - 0.55 * marginCrack;
                     topBandColour = lerp(topBandColour, lerp(rockMarginSlabColour, col, _RockMargin.z * (1.0 - marginHasWallColour)), rockMarginOn);
                     // Upper surface darkens toward its band over the ramp width (reference: sand greys over 1-2 m before it tears).
                     col = lerp(col, lerp(col, topBandColour, 0.5), saturate(edgeTileBandTopRampAmount * _EdgeBandTopRamp.y * edgeBandTopStrength * (1.0 - rockMarginOn)));

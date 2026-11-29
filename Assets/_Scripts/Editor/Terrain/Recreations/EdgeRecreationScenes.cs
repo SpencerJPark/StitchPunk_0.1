@@ -25,9 +25,11 @@ public static class EdgeRecreationScenes
     // Look round 1: wall heights are fitted to the reference's rim-to-foot pixel gaps (about 50 px per metre here); the reference wall
     // grows taller toward the right, so one plateau per wall (nested steps read as separate towers and were removed).
     const float Edges1MainHeightMetres = 6.5f;
-    const float Edges1LeftTierExtraMetres = 2.6f;
+    const float Edges1LeftTierExtraMetres = 2.0f;
     // 4 m spans about 200 px at this camera, the reference wall height; 8.5 m spanned 460 px (measured round 5).
     const float Edges2OutcropHeightMetres = 4f;
+    // The traced step above the main rim is ~40 px at ~50 px per metre (D-41 reduced).
+    const float Edges2OutcropUpperExtraMetres = 0.8f;
     // With the DirtBank lean this slope spans ~2 m, the reference's 30-50 px bank band at the back-left of the frame (0.6 m drew ~17 px, round 9a).
     // Round 14 (observer): the bank read as a wide even dark band; 0.75 m narrows the slope toward the reference's thin curvy step.
     const float Edges2BankRidgeHeightMetres = 0.4f;
@@ -62,23 +64,37 @@ public static class EdgeRecreationScenes
     // Points are the reference's wandering centreline; the ridge top lies Edges2BankRidgeWidthMetres west of it.
     static readonly Vector2[] Edges2Bank =
     {
-        new Vector2(530, 0), new Vector2(520, 100), new Vector2(480, 200), new Vector2(440, 260), new Vector2(400, 330), new Vector2(330, 355),
-        new Vector2(250, 400), new Vector2(200, 460), new Vector2(150, 540), new Vector2(100, 640), new Vector2(50, 720), new Vector2(0, 800)
+        new Vector2(535, 0), new Vector2(520, 60), new Vector2(468, 160), new Vector2(405, 262), new Vector2(372, 330), new Vector2(300, 358),
+        new Vector2(262, 372), new Vector2(190, 470), new Vector2(122, 588), new Vector2(88, 670), new Vector2(40, 740), new Vector2(0, 790)
     };
+
+    // Round 20B: ridge width per Edges2Bank point (0.2-0.5 m, so the visible band varies 8-30 px along its length; reference band is uneven).
+    static readonly float[] Edges2BankRidgeWidthsMetres = { 0.35f, 0.2f, 0.45f, 0.25f, 0.5f, 0.18f, 0.4f, 0.22f, 0.5f, 0.25f, 0.4f, 0.3f };
 
     // Look round 1: control points on the reference's lobed front (look_outlines.json): a small recess at the cave, then a long soft swell to the east end.
     static readonly Vector2[] Edges2Rim =
     {
-        new Vector2(1292, 0), new Vector2(1276, 42), new Vector2(1274, 86), new Vector2(1286, 124), new Vector2(1302, 170), new Vector2(1316, 218), new Vector2(1363, 211),
-        new Vector2(1422, 217), new Vector2(1478, 241), new Vector2(1507, 244), new Vector2(1565, 226), new Vector2(1625, 228), new Vector2(1684, 237),
-        new Vector2(1741, 256), new Vector2(1790, 278), new Vector2(1816, 292), new Vector2(1832, 306)
+        new Vector2(1234, 0), new Vector2(1246, 48), new Vector2(1261, 100), new Vector2(1290, 144), new Vector2(1284, 173), new Vector2(1312, 196),
+        new Vector2(1350, 206), new Vector2(1395, 222), new Vector2(1440, 240), new Vector2(1490, 258), new Vector2(1570, 262), new Vector2(1610, 275),
+        new Vector2(1650, 277), new Vector2(1700, 277), new Vector2(1750, 288), new Vector2(1800, 295), new Vector2(1824, 312), new Vector2(1834, 330)
+    };
+
+    // Round 20B (D-41 reduced): the low upper block on the right part, rim lobes from the agreed trace (hidden behind trees between x 1600 and 1700).
+    static readonly Vector2[] Edges2OutcropUpperRim =
+    {
+        new Vector2(1562, 240), new Vector2(1562, 214), new Vector2(1585, 205), new Vector2(1620, 203), new Vector2(1665, 200), new Vector2(1705, 192),
+        new Vector2(1735, 181), new Vector2(1765, 181), new Vector2(1785, 205), new Vector2(1792, 240)
+    };
+    static readonly Vector2[] Edges2OutcropUpperEastSide =
+    {
+        new Vector2(1794, 200), new Vector2(1796, 120), new Vector2(1797, 40), new Vector2(1798, -30)
     };
 
     // The outcrop ends at x ~1850 and its east side runs straight back north, seen nearly edge-on; the round 9 diagonal side
     // faced the camera and read as a dark board at x 1890-1990.
     static readonly Vector2[] Edges2OutcropEastSide =
     {
-        new Vector2(1846, 310), new Vector2(1858, 285), new Vector2(1862, 240), new Vector2(1860, 180), new Vector2(1856, 110), new Vector2(1858, 40), new Vector2(1860, -30)
+        new Vector2(1846, 320), new Vector2(1856, 270), new Vector2(1860, 200), new Vector2(1858, 110), new Vector2(1858, 40), new Vector2(1860, -30)
     };
 
     // Edges3 heights (look round 4): deep water over a floor at 0 so the shelves read as crisp slabs, not depth-fade blobs.
@@ -129,8 +145,8 @@ public static class EdgeRecreationScenes
         new Vector2(1662, 856), new Vector2(1589, 854), new Vector2(1504, 889), new Vector2(1291, 872),
         new Vector2(1223, 856), new Vector2(1000, 862), new Vector2(953, 874), new Vector2(917, 874),
         new Vector2(885, 864), new Vector2(866, 838), new Vector2(879, 759), new Vector2(895, 721),
-        new Vector2(907, 662), new Vector2(970, 605), new Vector2(1040, 587), new Vector2(1172, 587),
-        new Vector2(1346, 638), new Vector2(1366, 630), new Vector2(1383, 605), new Vector2(1409, 597),
+        new Vector2(907, 662), new Vector2(905, 590), new Vector2(912, 500), new Vector2(930, 410), new Vector2(1100, 395),
+        new Vector2(1280, 410), new Vector2(1380, 460), new Vector2(1395, 540), new Vector2(1409, 597),
         new Vector2(1486, 551), new Vector2(1545, 486), new Vector2(1642, 486), new Vector2(1737, 543),
         new Vector2(1731, 646), new Vector2(1749, 652), new Vector2(1755, 674), new Vector2(1765, 684),
         new Vector2(1769, 729), new Vector2(1791, 745), new Vector2(1826, 751), new Vector2(1830, 789),
@@ -166,10 +182,10 @@ public static class EdgeRecreationScenes
         new Vector3(75, 70, 0f), new Vector3(210, 385, 0f), new Vector3(205, 830, 0f), new Vector3(565, 265, 0f), new Vector3(445, 580, 0f),
         new Vector3(530, 395, 0f), new Vector3(725, 340, 0f), new Vector3(860, 440, 0f), new Vector3(880, 790, 0f), new Vector3(940, 1080, 0f),
         new Vector3(1130, 900, 0f), new Vector3(1265, 835, 0f), new Vector3(1525, 900, 0f), new Vector3(1420, 1120, 0f), new Vector3(1790, 1010, 0f),
-        new Vector3(1940, 1000, 0f), new Vector3(1590, 555, 4f), new Vector3(1790, 630, 0f), new Vector3(1945, 470, 0f), new Vector3(1085, 300, 0f),
+        new Vector3(1940, 1000, 0f), new Vector3(1590, 555, 0f), new Vector3(1790, 630, 0f), new Vector3(1945, 470, 0f), new Vector3(1085, 300, 0f),
         new Vector3(940, 80, 0f), new Vector3(990, 80, 0f), new Vector3(1515, 205, Edges2OutcropHeightMetres), new Vector3(1650, 230, Edges2OutcropHeightMetres),
-        new Vector3(1775, 135, Edges2OutcropHeightMetres), new Vector3(1940, 135, 0f), new Vector3(1520, 20, Edges2OutcropHeightMetres),
-        new Vector3(1790, 20, Edges2OutcropHeightMetres)
+        new Vector3(1775, 135, Edges2OutcropHeightMetres + Edges2OutcropUpperExtraMetres), new Vector3(1940, 135, 0f), new Vector3(1520, 20, Edges2OutcropHeightMetres),
+        new Vector3(1790, 20, Edges2OutcropHeightMetres + Edges2OutcropUpperExtraMetres)
     };
 
     static readonly Vector3[] Edges3TreeBases =
@@ -325,13 +341,13 @@ public static class EdgeRecreationScenes
         // Round 13: one thin broken foam line (offset 1.2, width 0.045, breakup 0.35, soften 2.4, max depth 0.3), not streaks along the shelf lip.
         // Round 15 (observer: lacy dotted foam): the line follows the unwobbled shore distance, cut by 3 m gap noise, width swelling 0.55-1.35x.
         ("_FoamLineSmoothSource", 1f),
-        ("_WetBandWidthMetres", 0.5f), ("_WetBandWidthVariation", 0.3f), ("_FoamLineOffset", 0.25f), ("_FoamLineWidth", 0.1f),
+        ("_WetBandWidthMetres", 0.5f), ("_WetBandWidthVariation", 0.3f), ("_FoamLineOffset", 0.4f), ("_FoamLineWidth", 0.07f),
         // Round 16 (D-33/D-34): line sits just off the waterline (offset 1.2 -> 0.25, width 0.06 -> 0.1, meander 0.8 -> 0.15 so it never crosses the shore,
         // scale 6 -> 3 m); opacity fades in over 0.3 m of shore distance so the wall meets the water softly.
         ("_ShoreSoftMetres", 0.3f),
-        ("_FoamLineBreakup", 0.35f), ("_FoamLineWobbleMetres", 0.3f), ("_FoamLineWaveMetres", 0.15f), ("_FoamLineWaveScaleMetres", 3f),
+        ("_FoamLineBreakup", 0.2f), ("_FoamLineWobbleMetres", 0.3f), ("_FoamLineWaveMetres", 0.3f), ("_FoamLineWaveScaleMetres", 1.5f),
         ("_FoamLineGapScaleMetres", 3f), ("_RippleDabFlow", 1f), ("_RippleDabFlowAngle", 15f), ("_RippleDabSizeMetres", 1.1f),
-        ("_RippleDabDensity", 0.25f), ("_DepthRamp", 0.9f), ("_DepthSoftenMetres", 2.0f), ("_FoamLineMaxDepthMetres", 0.3f),
+        ("_RippleDabDensity", 0.25f), ("_DepthRamp", 0.9f), ("_DepthSoftenMetres", 2.0f), ("_FoamLineMaxDepthMetres", 0f),
         ("_KelpScaleMetres", 1.2f), ("_IslandScaleMetres", 0.26f), ("_IslandReachMetres", 1.3f),
         // Round 12 (owner): the ragged shore foam band was the white froth; only the thin foam line stays. Islands were flat pale blobs.
         ("_FoamWidth", 0f)
@@ -497,6 +513,7 @@ public static class EdgeRecreationScenes
             // restore 1.9 only if the shelves go back under water.
             rainGrey.wallRimInkOff = 1f;
             rainGrey.wallFaceShade01 = 0.44f; // round 12A (D-20): 0.62 -> 0.44, final
+            rainGrey.wallRimInkStrength01 = 0f; // the Edges3 reference has no outline stroke on the sand's rim
             rainGrey.wallPaintedStepMaxHeightMetres = 0f;
             rainGrey.wallPaintedStepColour = new Color(0.22f, 0.23f, 0.24f);
             EditorUtility.SetDirty(rainGrey);
@@ -948,6 +965,10 @@ public static class EdgeRecreationScenes
             List<Vector2> rim = ProjectAll(camera, Edges2Rim, Edges2OutcropHeightMetres);
             CreatePlateau("Edges2_Outcrop", root, BuildEdges2OutcropPolygon(rim, ProjectAll(camera, Edges2OutcropEastSide, Edges2OutcropHeightMetres)),
                 Edges2OutcropHeightMetres, sharedRockStyle);
+            float upperBlockHeight = Edges2OutcropHeightMetres + Edges2OutcropUpperExtraMetres;
+            CreatePlateau("Edges2_OutcropUpper", root,
+                BuildEdges2OutcropPolygon(ProjectAll(camera, Edges2OutcropUpperRim, upperBlockHeight), ProjectAll(camera, Edges2OutcropUpperEastSide, upperBlockHeight)),
+                upperBlockHeight, sharedRockStyle);
             PlaceEdges2CaveMouth(camera, root);
             List<Vector2> bank = ProjectAll(camera, Edges2Bank, Edges2BankRidgeHeightMetres);
             CreatePlateau("Edges2_DirtPit", root, BuildEdges2BankRidgePolygon(bank), Edges2BankRidgeHeightMetres, dirtBankStyle);
@@ -1219,9 +1240,9 @@ public static class EdgeRecreationScenes
         const float InFrontOfWallMetres = 0.15f;
         const float MouthCentrePixelX = 1345f;
 
-        // The wall runs diagonally here (traced rim (1334,218)-(1393,210)); a south-facing card half sank into it (round 8).
-        Vector3 rimWest = PixelToPlane(camera, 1334f, 218f, Edges2OutcropHeightMetres);
-        Vector3 rimEast = PixelToPlane(camera, 1393f, 210f, Edges2OutcropHeightMetres);
+        // The wall runs diagonally here (traced rim (1334,202)-(1393,221)); a south-facing card half sank into it (round 8).
+        Vector3 rimWest = PixelToPlane(camera, 1334f, 202f, Edges2OutcropHeightMetres);
+        Vector3 rimEast = PixelToPlane(camera, 1393f, 221f, Edges2OutcropHeightMetres);
         Vector3 wallDirection = new Vector3(rimEast.x - rimWest.x, 0f, rimEast.z - rimWest.z).normalized;
         Vector3 outwardNormal = new Vector3(wallDirection.z, 0f, -wallDirection.x);
         if (outwardNormal.z > 0f) outwardNormal = -outwardNormal;
@@ -1460,21 +1481,31 @@ public static class EdgeRecreationScenes
         return polygon;
     }
 
+    static float WidthMetresAt(int pointIndex, int pointCount)
+    {
+        if (pointCount != Edges2BankRidgeWidthsMetres.Length) return Edges2BankRidgeWidthMetres;
+        return Edges2BankRidgeWidthsMetres[pointIndex];
+    }
+
     // A thin ridge: the bank line plus a copy Edges2BankRidgeWidthMetres to its west, both ends run on past the frame.
     static List<Vector2> BuildEdges2BankRidgePolygon(List<Vector2> bank)
     {
         const float PastFrameMetres = 12f;
         Vector2 northDirection = (bank[0] - bank[1]).normalized;
         Vector2 southWestDirection = (bank[bank.Count - 1] - bank[bank.Count - 2]).normalized;
-        Vector2 widthOffset = new Vector2(-Edges2BankRidgeWidthMetres, 0f);
+        Vector2 firstWidthOffset = new Vector2(-WidthMetresAt(0, bank.Count), 0f);
+        Vector2 lastWidthOffset = new Vector2(-WidthMetresAt(bank.Count - 1, bank.Count), 0f);
 
         List<Vector2> polygon = new List<Vector2>(bank.Count * 2 + 4);
         polygon.Add(bank[0] + northDirection * PastFrameMetres);
         polygon.AddRange(bank);
         polygon.Add(bank[bank.Count - 1] + southWestDirection * PastFrameMetres);
-        polygon.Add(bank[bank.Count - 1] + southWestDirection * PastFrameMetres + widthOffset);
-        for (int pointIndex = bank.Count - 1; pointIndex >= 0; pointIndex--) polygon.Add(bank[pointIndex] + widthOffset);
-        polygon.Add(bank[0] + northDirection * PastFrameMetres + widthOffset);
+        polygon.Add(bank[bank.Count - 1] + southWestDirection * PastFrameMetres + lastWidthOffset);
+        for (int pointIndex = bank.Count - 1; pointIndex >= 0; pointIndex--)
+        {
+            polygon.Add(bank[pointIndex] + new Vector2(-WidthMetresAt(pointIndex, bank.Count), 0f));
+        }
+        polygon.Add(bank[0] + northDirection * PastFrameMetres + firstWidthOffset);
         return polygon;
     }
 

@@ -85,6 +85,7 @@ Shader "Painted/CliffFace"
         float4 _CliffLowBank;
         float4 _CliffPaintedStep;
         float  _CliffRimInkOff;
+        float  _CliffRimInkFlatten; // 0 = full rim ink (default / unset), 1 = rim normals blended to up so the edge detect draws no rim stroke; = 1 - wallRimInkStrength01 pushed by TerrainGradeApplier
         float4 _CliffWallShape;
 
         TEXTURE2D(_FaceAtlas);
@@ -98,6 +99,22 @@ Shader "Painted/CliffFace"
 
         static const float AtlasMetresAlongPerRepeat = 16.0;
         static const float BandSeamHalfWidthMetres = 0.025;
+        static const float WallCreviceConvexityLow = 0.2;  // rad per metre along the wall where a crevice starts to read
+        static const float WallCreviceConvexityHigh = 2.0; // rad per metre for a full crevice
+
+        // 0 on a swell or flat, 1 in a crevice: the normal's turn rate along the wall (uv.x metres), signed against the wall's own tangent. Derivatives, so call outside branches.
+        float WallCreviceAmount(float3 smoothNormalWS, float3 positionWS, float2 wallUv)
+        {
+            float2 wallUvDdx = ddx(wallUv);
+            float2 wallUvDdy = ddy(wallUv);
+            float uvDeterminant = wallUvDdx.x * wallUvDdy.y - wallUvDdy.x * wallUvDdx.y;
+            float safeDeterminant = abs(uvDeterminant) > 1e-7 ? uvDeterminant : (uvDeterminant >= 0.0 ? 1e-7 : -1e-7);
+            float3 normalPerMetreAlongWall = (ddx(smoothNormalWS) * wallUvDdy.y - ddy(smoothNormalWS) * wallUvDdx.y) / safeDeterminant;
+            float3 positionPerMetreAlongWall = (ddx(positionWS) * wallUvDdy.y - ddy(positionWS) * wallUvDdx.y) / safeDeterminant;
+            float tangentLength = max(length(positionPerMetreAlongWall), 1e-4);
+            float convexityPerMetre = dot(normalPerMetreAlongWall, positionPerMetreAlongWall / tangentLength);
+            return smoothstep(WallCreviceConvexityLow, WallCreviceConvexityHigh, -convexityPerMetre);
+        }
         ENDHLSL
 
         // ------------------------------------------------------------------------------------
@@ -583,17 +600,33 @@ Shader "Painted/CliffFace"
                 // On the rounded rim fillet the normal tilts up and catches a highlight; light it with the wall's outward horizontal normal instead.
                 float3 horizontalNormalWS = float3(normalWS.x, 0.0, normalWS.z);
                 float horizontalNormalLength = length(horizontalNormalWS);
-                float3 lightingNormalWS = horizontalNormalLength > 0.2
-                    ? lerp(normalWS, horizontalNormalWS / horizontalNormalLength, upFacing)
-                    : normalWS;
-                lightingNormalWS = normalize(lightingNormalWS);
+                // Round 21 form shading: the lit value follows the real smooth normal through wide continuous ramps (no N.L banding, no tone steps). The light call below gets an
+                // up normal (constant = the ground's own banded N.L value, so nothing steps with the normal) and the per-pixel form shade replaces the old uniform face shade.
+                float3 lightingNormalWS = float3(0.0, 1.0, 0.0);
                 float facetTone = 1.0;
                 albedo *= facetTone;
+                float wallRollTowardUp = smoothstep(0.05, 1.0, normalWS.y); // 1 on the top surface, 0 on the vertical face; shoulder and foot flare grade through it
+                float2 keyLightDirectionXZ = _MainLightPosition.xz;
+                float keyLightLengthXZ = length(keyLightDirectionXZ);
+                keyLightDirectionXZ = keyLightLengthXZ > 0.001 ? keyLightDirectionXZ / keyLightLengthXZ : float2(0.0, 1.0);
+                float columnWrappedLight = 0.5 + 0.5 * dot(normalWS.xz, keyLightDirectionXZ);
+                float wallColumnTone = lerp(0.82, 1.12, columnWrappedLight);
+                float wallCrevice = WallCreviceAmount(normalWS, IN.positionWS, IN.uv);
+                float wallCreviceTone = lerp(1.0, 0.62, wallCrevice);
 
-                // Rim hang (round 15A, D-29): the ground's own fill mask (12 m world tile) decides where fill reached the rim, so every hanging
+                // Rim hang (round 15A, D-29; mask read at the rim point, D-44): the ground's own fill mask (12 m world tile) decides where fill reached the rim, so every hanging
                 // clump continues a patch on the top. Hang depth 0.15-0.6 m by how far the mask exceeds the rim threshold, capped at a fraction of wall height.
                 // Strip R is the scalloped lower edge (fraction of the hang depth); strip PNG row 0 is the rim and Unity's v = 0 is the bottom row, so v = 1 - depthFraction.
-                float rimFillMask = SAMPLE_TEXTURE2D(_MarginClusterTex, sampler_trilinear_repeat, IN.positionWS.xz / 12.0).r;
+                // D-44: the ground reads _MarginClusterTex at the rim; reconstruct the rim point = this pixel pulled back along the horizontal outward normal by its outward offset from the rim line.
+                // Offset = shoulder roll (mesher: width 0.1 x min(wallHeight,12), outward = width x sqrt(1-(1-r)^2), r = min(depth,width)/width, mean chip variation 0.925) + lean (tan 8 deg = 0.1405 x depth).
+                // Round 21: the shoulder is the irregular envelope of rock heads (radius ~0.16 x H, 0.18-1.3 m), so the pull-back is driven by how far the normal has turned
+                // (1 - N.y: 0 at the top weld, 1 on the face), at 0.8 x the nominal radius (conservative). Residual error: about +-0.25 x radius plus column relief (<= 0.07 x H, <= 0.5 m).
+                float rimShoulderRadiusMetres = clamp(0.16 * wallHeight, 0.18, 1.3);
+                float rimTurnedFraction = saturate(1.0 - normalWS.y);
+                float rimOutwardOffsetMetres = rimShoulderRadiusMetres * 0.8 * smoothstep(0.0, 1.0, rimTurnedFraction);
+                float2 rimOutwardDirectionXZ = horizontalNormalLength > 0.05 ? horizontalNormalWS.xz / horizontalNormalLength : float2(0.0, 0.0);
+                float2 rimPointXZ = IN.positionWS.xz - rimOutwardDirectionXZ * rimOutwardOffsetMetres;
+                float rimFillMask = SAMPLE_TEXTURE2D(_MarginClusterTex, sampler_trilinear_repeat, rimPointXZ / 12.0).r;
                 float rimFillPresence = smoothstep(PAINTED_MARGIN_RIM_FILL_THRESHOLD - 0.04, PAINTED_MARGIN_RIM_FILL_THRESHOLD + 0.04, rimFillMask);
                 float rimFillClumpValue = saturate((rimFillMask - PAINTED_MARGIN_RIM_FILL_THRESHOLD) / 0.3);
                 float rimTransitionDepthSpan = max(min(lerp(0.15, 0.6, rimFillClumpValue), wallHeight * RIM_CAP_MAX_DEPTH_FRACTION), 0.01);
@@ -651,6 +684,11 @@ Shader "Painted/CliffFace"
                 float footFringeMask = smoothstep(0.35, 0.65, footFringeStripB) * (1.0 - smoothstep(0.88, 0.98, footFringeV)) * saturate(wallFootClimbMetres * 4.0) * footFringeGate;
                 // Round 12A: the fringe is the lower ground's own fill (rgb) and is OFF when the scene sets no colour (a = 0): never white.
                 albedo = lerp(albedo, _CliffFootFringeColour.rgb, footFringeMask * saturate(_CliffFootFringeColour.a));
+                // Round 21: the rock flares into the ground and the ground's colour climbs it, driven by the flare's own turn (N.y) so an irregular toe has no line;
+                // only the lower part of the wall counts (N.y is also high on the shoulder).
+                float footZone = 1.0 - smoothstep(0.1 * wallHeight, 0.25 * wallHeight + 0.2, heightAboveFoot);
+                float footFlareBlend = smoothstep(0.1, 0.85, normalWS.y) * footZone * footFringeGate * saturate(_CliffFootFringeColour.a) * 0.75;
+                albedo = lerp(albedo, _CliffFootFringeColour.rgb, footFlareBlend);
                 // Cubic falloff: strength at the foot, zero value and zero slope at the top edge (no knee).
                 float footContactFalloff = 1.0 - saturate(heightAboveFoot / max(_CliffFootContactShadow.y, 0.01));
                 albedo *= 1.0 - saturate(_CliffFootContactShadow.x) * footContactFalloff * footContactFalloff * footContactFalloff;
@@ -675,8 +713,11 @@ Shader "Painted/CliffFace"
                 float3 lighting;
                 // Round 10: the wall never samples the main light's shadow map (its own terminator striped the face); one uniform face shade instead. Ungraded worlds: 1.
                 float wallFaceShade = _CliffGradeColoursEnabled > 0.5 ? saturate(_CliffFaceShade) : 1.0;
+                // Per-pixel form shade: face value x column swell x crevice, graded to 1.0 (the top's unshadowed value) by the roll toward up (shoulder and foot flare).
+                // Shared edge: N.y ~ 1 on both sides gives wallRollTowardUp = 1, shade = 1.0 on the wall; the top surface uses its own shade 1.0 (up normal): same value.
+                float wallFormShade = lerp(wallFaceShade * wallColumnTone * wallCreviceTone, 1.0, wallRollTowardUp);
                 PaintedLightingUnshadowedFace_float(IN.positionWS, lightingNormalWS, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
-                                                    _NdotLInfluence, _PointLightBoost, wallFaceShade, lighting);
+                                                    _NdotLInfluence, _PointLightBoost, wallFormShade, lighting);
                 // Round 18B (D-39): the clump is lit exactly as the top fill it continues: same up normal, shadow map and cloud dapple, sampled at the rim height above this pixel.
                 float3 rimClumpLiftedPositionWS = IN.positionWS + float3(0.0, heightBelowTop, 0.0);
                 PaintedLighting_float(rimClumpLiftedPositionWS, float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
@@ -884,6 +925,7 @@ Shader "Painted/CliffFace"
                 float3 normalWS   : TEXCOORD0;
                 float2 uv         : TEXCOORD1;
                 float  wallHeight : TEXCOORD2;
+                float3 positionWS : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -950,14 +992,25 @@ Shader "Painted/CliffFace"
                 OUT.normalWS   = TransformObjectToWorldNormal(IN.normalOS);
                 OUT.uv         = IN.uv;
                 OUT.wallHeight = IN.uv1.x;
+                OUT.positionWS = TransformObjectToWorld(IN.positionOS.xyz);
                 return OUT;
             }
 
             half4 frag(Varyings IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
-                float3 normalVS = TransformWorldToViewNormal(normalize(IN.normalWS) * (isFrontFace ? 1.0 : -1.0));
-                float inkMask = WallInkMask(IN.uv.x, IN.uv.y, IN.wallHeight);
+                float3 outlineNormalWS = normalize(IN.normalWS) * (isFrontFace ? 1.0 : -1.0);
+                float outlineCrevice = WallCreviceAmount(outlineNormalWS, IN.positionWS, IN.uv);
+                float outlineHeightBelowTop = IN.wallHeight - IN.uv.y;
+                // The rim wanders and the roll starts at different heights, so the flatten follows how far the surface has turned (N.y); the height term is only a halved fallback.
+                float outlineRimFlattenSpanMetres = max(min(1.2, 0.6 * IN.wallHeight), 0.05);
+                float outlineRollByNormal = smoothstep(0.1, 0.7, outlineNormalWS.y);
+                float outlineRollByHeight = 0.5 * (1.0 - smoothstep(0.0, outlineRimFlattenSpanMetres, outlineHeightBelowTop));
+                float outlineRimFlatten = saturate(_CliffRimInkFlatten) * max(outlineRollByNormal, outlineRollByHeight);
+                outlineNormalWS = normalize(lerp(outlineNormalWS, float3(0.0, 1.0, 0.0), outlineRimFlatten));
+                float3 normalVS = TransformWorldToViewNormal(outlineNormalWS);
+                // Cracks sit in the crevices between rock columns: 25 % of the mask survives on swells.
+                float inkMask = WallInkMask(IN.uv.x, IN.uv.y, IN.wallHeight) * lerp(0.25, 1.0, outlineCrevice);
                 return half4((half3)(normalVS * 0.5 + 0.5), (half)inkMask);
             }
             ENDHLSL

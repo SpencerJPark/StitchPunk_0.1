@@ -48,6 +48,8 @@ public class TerrainGradePreset : ScriptableObject
     public Color wallPaintedStepColour = new Color(0.25f, 0.26f, 0.27f);
     [Tooltip("1 = no dashed ink line along any rim; 0 keeps the rim dashes.")]
     [Range(0f, 1f)] public float wallRimInkOff;
+    // Scales the plateau-rim ink stroke the edge detect draws (1 = unchanged, 0 = none).
+    [Range(0f, 1f)] public float wallRimInkStrength01 = 1f;
 
     public Color wallSnowColour = new Color(0.86f, 0.89f, 0.95f);
     [Tooltip("x = rim lip coverage 0-1, y = rim lip depth metres, z = body speck density 0-1, w = foot climb metres; all zero = no snow.")]

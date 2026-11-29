@@ -32,14 +32,14 @@ Material:
     - _DepthRamp: 0.9
     - _DepthSoftenMetres: 2
     - _EdgeWobble: 0.12
-    - _FoamLineBreakup: 0.35
+    - _FoamLineBreakup: 0.2
     - _FoamLineGapScaleMetres: 3
-    - _FoamLineMaxDepthMetres: 0.3
-    - _FoamLineOffset: 0.25
+    - _FoamLineMaxDepthMetres: 0
+    - _FoamLineOffset: 0.4
     - _FoamLineSmoothSource: 1
-    - _FoamLineWaveMetres: 0.15
-    - _FoamLineWaveScaleMetres: 3
-    - _FoamLineWidth: 0.1
+    - _FoamLineWaveMetres: 0.3
+    - _FoamLineWaveScaleMetres: 1.5
+    - _FoamLineWidth: 0.07
     - _FoamLineWobbleMetres: 0.3
     - _FoamRaggedness: 0.6
     - _FoamWidth: 0

@@ -4,7 +4,7 @@ R = rim-hang scallop (round 15A): the lower edge of fill hanging from the rim. R
 is a fraction (0.45-1.0) of the hang depth the wall shader computes per pixel, shaped by overlapping rounded lobes (0.3-0.9 m wide).
 G = smooth 1 -> 0 ramp down v plus a +-3% low-frequency wash.
 B = foot fringe mask (round 15A, D-31): near-continuous tufted fringe, ~85 % of the foot line, merging rounded lobes 0.3-1.0 m tall
-(wall shader span 1.25 m for tall walls) with blade tips, 3 gaps of 0.3-0.5 m per 8 m tile.
+(wall shader span 1.25 m for tall walls) topped by many thin leaning blade tips 14-60 px tall, 3 gaps of 0.3-0.5 m per 8 m tile.
 u spans 8 m (128 px/m); v spans 256 px = 2 m (128 px/m), row 0 = rim.
 Output: Assets/PaintedGround/Textures/Cliffs/RimTransitionStrip.png
 """
@@ -37,7 +37,6 @@ FOOT_LAYOUT_START_PX = 20
 FOOT_MIN_LOBE_HEIGHT_PX = 61   # 0.3 m at the 1.25 m span
 FOOT_MAX_LOBE_HEIGHT_PX = 190  # ~0.93 m
 FOOT_MAX_HEIGHT_PX = 215       # blade tips; the shader fades the fringe from v 0.88 (225 px)
-FOOT_BLADE_COUNT_BY_CLUMP = {330: 5, 260: 4, 280: 4}
 FOOT_EDGE_SOFTNESS = 2.5
 RIM_ATTACH_FRACTION = 0.72  # dab centre depth as a fraction of its vertical radius: keeps the top row's chord well under the full width
 
@@ -127,7 +126,7 @@ def build_depth_ramp_with_wash():
 
 
 def build_foot_lobes():
-    """Per clump: overlapping rounded lobes (mixed width 40-190 px, height 28-150 px) whose outer edges meet the clump ends, plus short blade tips."""
+    """Per clump: overlapping rounded lobes (mixed width 40-190 px, height 28-150 px) whose outer edges meet the clump ends, ."""
     random_generator = np.random.default_rng(23)
     lobes = []  # (centre px, width px, height px, kind)
     clump_start = FOOT_LAYOUT_START_PX
@@ -145,11 +144,23 @@ def build_foot_lobes():
                 lobe_height = random_generator.uniform(FOOT_MIN_LOBE_HEIGHT_PX, FOOT_MAX_LOBE_HEIGHT_PX)
                 lobes.append((cursor + lobe_width * 0.5, lobe_width, lobe_height, "lobe"))
                 cursor += lobe_width * random_generator.uniform(0.55, 0.8) if cursor + lobe_width < clump_end - 1 else lobe_width
-            for _ in range(FOOT_BLADE_COUNT_BY_CLUMP.get(clump_width, 0)):
-                blade_centre = random_generator.uniform(clump_start + 0.2 * clump_width, clump_end - 0.2 * clump_width)
-                lobes.append((blade_centre, random_generator.uniform(12, 18), random_generator.uniform(16, 30), "blade"))
         clump_start = clump_end + gap_width
     return lobes
+
+
+def build_foot_blade_tips():
+    """Thin tapering blades along each clump (every 9-22 px, 25 px clear of clump ends): (base centre px, base width px, height px, lean px)."""
+    random_generator = np.random.default_rng(47)
+    blades = []
+    clump_start = FOOT_LAYOUT_START_PX
+    for clump_width, gap_width in FOOT_CLUMP_LAYOUT:
+        clump_end = clump_start + clump_width
+        cursor = clump_start + 25.0
+        while cursor < clump_end - 25.0:
+            blades.append((cursor, random_generator.uniform(6, 14), random_generator.uniform(14, 60), random_generator.uniform(-10, 10)))
+            cursor += random_generator.uniform(9, 22)
+        clump_start = clump_end + gap_width
+    return blades
 
 
 def build_foot_fringe_mask():
@@ -172,15 +183,23 @@ def build_foot_fringe_mask():
     for centre_u, width, height, kind in lobes:
         for wrap_shift in (-STRIP_WIDTH_PIXELS, 0, STRIP_WIDTH_PIXELS):
             side = np.clip(np.abs(pixel_u - (centre_u + wrap_shift)) / (width * 0.5), 0.0, 1.0)
-            if kind == "lobe":
-                profile = height * (1.0 - side ** 2.4) ** (1.0 / 2.4)
-            else:
-                base = lobe_profile_1d(np.array([centre_u]))[0]
-                profile = (base - 6.0 + height * (1.0 - side ** 2)) * (side < 1.0)
-                profile = np.minimum(profile, FOOT_MAX_HEIGHT_PX)
+            profile = height * (1.0 - side ** 2.4) ** (1.0 / 2.4)
             tuft = np.clip((profile - height_above_foot) / FOOT_EDGE_SOFTNESS + 0.5, 0.0, 1.0)
             tuft = np.where(np.abs(pixel_u - (centre_u + wrap_shift)) < width * 0.5, tuft, 0.0)
             mask = np.maximum(mask, tuft)
+    for blade_centre, base_width, blade_height, lean in build_foot_blade_tips():
+        base_height = lobe_profile_1d(np.array([blade_centre]))[0]
+        blade_height = min(blade_height, FOOT_MAX_HEIGHT_PX - base_height)
+        if blade_height <= 1.0:
+            continue
+        blade_bottom = base_height - 8.0
+        t = (height_above_foot - blade_bottom) / (blade_height + 8.0)
+        inside = (t >= 0.0) & (t < 1.0)
+        half_width = np.maximum(0.5 * base_width * (1.0 - t), 0.7)
+        for wrap_shift in (-STRIP_WIDTH_PIXELS, 0, STRIP_WIDTH_PIXELS):
+            centre_at_t = blade_centre + wrap_shift + lean * t
+            coverage = np.clip(0.5 + (half_width - np.abs(pixel_u - centre_at_t)) / 1.0, 0.0, 1.0) * inside
+            mask = np.maximum(mask, coverage.astype(np.float32))
     return mask
 
 
