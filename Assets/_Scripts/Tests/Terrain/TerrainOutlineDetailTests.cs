@@ -1,0 +1,219 @@
+using System.Linq;
+using System.Collections.Generic;
+using NUnit.Framework;
+using Unity.Mathematics;
+
+namespace StitchPunk.Tests
+{
+    [TestFixture]
+    public sealed class TerrainOutlineDetailTests
+    {
+        private const float Tolerance = 0.0001f;
+
+        private static List<float2> BuildCounterClockwiseControlPolygon()
+        {
+            return new List<float2>
+            {
+                new float2(0f, 0f), new float2(14f, -3f), new float2(28f, 1f), new float2(40f, 6f), new float2(37f, 16f),
+                new float2(40f, 26f), new float2(26f, 30f), new float2(15f, 24f), new float2(5f, 30f), new float2(-1f, 15f),
+            };
+        }
+
+        private static List<float2> BuildClockwiseControlPolygon()
+        {
+            List<float2> polygon = BuildCounterClockwiseControlPolygon();
+            polygon.Reverse();
+            return polygon;
+        }
+
+        private static List<float2> Translate(IReadOnlyList<float2> polygon, float2 offset)
+        {
+            List<float2> moved = new List<float2>(polygon.Count);
+            for (int pointIndex = 0; pointIndex < polygon.Count; pointIndex++)
+                moved.Add(polygon[pointIndex] + offset);
+            return moved;
+        }
+
+        private static float Cross(float2 origin, float2 first, float2 second)
+        {
+            float2 toFirst = first - origin;
+            float2 toSecond = second - origin;
+            return toFirst.x * toSecond.y - toFirst.y * toSecond.x;
+        }
+
+        private static bool SegmentsIntersect(float2 startA, float2 endA, float2 startB, float2 endB)
+        {
+            float sideStartB = Cross(startA, endA, startB);
+            float sideEndB = Cross(startA, endA, endB);
+            float sideStartA = Cross(startB, endB, startA);
+            float sideEndA = Cross(startB, endB, endA);
+            return sideStartB * sideEndB < 0f && sideStartA * sideEndA < 0f;
+        }
+
+        private static bool HasCrossingSegments(IReadOnlyList<float2> polygon)
+        {
+            int count = polygon.Count;
+            for (int firstIndex = 0; firstIndex < count; firstIndex++)
+            {
+                for (int secondIndex = firstIndex + 2; secondIndex < count; secondIndex++)
+                {
+                    bool sharesWrapVertex = firstIndex == 0 && secondIndex == count - 1;
+                    if (sharesWrapVertex)
+                        continue;
+                    if (SegmentsIntersect(polygon[firstIndex], polygon[(firstIndex + 1) % count], polygon[secondIndex], polygon[(secondIndex + 1) % count]))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        private static List<float> SegmentLengths(IReadOnlyList<float2> polygon)
+        {
+            List<float> lengths = new List<float>(polygon.Count);
+            for (int pointIndex = 0; pointIndex < polygon.Count; pointIndex++)
+                lengths.Add(math.length(polygon[(pointIndex + 1) % polygon.Count] - polygon[pointIndex]));
+            return lengths;
+        }
+
+        private static List<float> TurnAnglesDegrees(IReadOnlyList<float2> polygon)
+        {
+            int count = polygon.Count;
+            List<float> angles = new List<float>(count);
+            for (int pointIndex = 0; pointIndex < count; pointIndex++)
+            {
+                float2 incoming = math.normalizesafe(polygon[pointIndex] - polygon[(pointIndex + count - 1) % count]);
+                float2 outgoing = math.normalizesafe(polygon[(pointIndex + 1) % count] - polygon[pointIndex]);
+                float cosine = math.clamp(math.dot(incoming, outgoing), -1f, 1f);
+                angles.Add(math.degrees(math.acos(cosine)));
+            }
+            return angles;
+        }
+
+        private static float MeanOf(IReadOnlyList<float> values)
+        {
+            float sum = 0f;
+            for (int valueIndex = 0; valueIndex < values.Count; valueIndex++)
+                sum += values[valueIndex];
+            return sum / values.Count;
+        }
+
+        [Test]
+        public void F2_TranslatingControlPointsTranslatesEveryDetailedPoint()
+        {
+            float2 offset = new float2(137.25f, -58.5f);
+            TerrainOutlineDetailSettings settings = TerrainOutlineDetailSettings.Rock;
+            List<float2> control = BuildCounterClockwiseControlPolygon();
+            List<float2> movedControl = Translate(control, offset);
+
+            List<float2> baseOutline = TerrainOutlineDetail.BuildDetailedOutline(control, settings, 7u);
+            List<float2> movedOutline = TerrainOutlineDetail.BuildDetailedOutline(movedControl, settings, 7u);
+
+            Assert.AreEqual(baseOutline.Count, movedOutline.Count);
+            for (int pointIndex = 0; pointIndex < baseOutline.Count; pointIndex++)
+            {
+                float2 difference = movedOutline[pointIndex] - (baseOutline[pointIndex] + offset);
+                Assert.Less(math.length(difference), Tolerance, "outline point " + pointIndex);
+            }
+
+            List<List<float2>> baseSlabs = TerrainOutlineDetail.BuildBreakawaySlabs(baseOutline, control, settings, 7u);
+            List<List<float2>> movedSlabs = TerrainOutlineDetail.BuildBreakawaySlabs(movedOutline, movedControl, settings, 7u);
+            Assert.AreEqual(baseSlabs.Count, movedSlabs.Count);
+            for (int slabIndex = 0; slabIndex < baseSlabs.Count; slabIndex++)
+            {
+                Assert.AreEqual(baseSlabs[slabIndex].Count, movedSlabs[slabIndex].Count);
+                for (int pointIndex = 0; pointIndex < baseSlabs[slabIndex].Count; pointIndex++)
+                {
+                    float2 difference = movedSlabs[slabIndex][pointIndex] - (baseSlabs[slabIndex][pointIndex] + offset);
+                    Assert.Less(math.length(difference), Tolerance, "slab " + slabIndex + " point " + pointIndex);
+                }
+            }
+        }
+
+        [Test]
+        public void SameInputsGiveIdenticalOutput()
+        {
+            TerrainOutlineDetailSettings settings = TerrainOutlineDetailSettings.Rock;
+            List<float2> control = BuildCounterClockwiseControlPolygon();
+
+            List<float2> first = TerrainOutlineDetail.BuildDetailedOutline(control, settings, 7u);
+            List<float2> second = TerrainOutlineDetail.BuildDetailedOutline(control, settings, 7u);
+
+            Assert.AreEqual(first.Count, second.Count);
+            for (int pointIndex = 0; pointIndex < first.Count; pointIndex++)
+                Assert.IsTrue(first[pointIndex].Equals(second[pointIndex]), "outline point " + pointIndex);
+
+            List<List<float2>> firstSlabs = TerrainOutlineDetail.BuildBreakawaySlabs(first, control, settings, 7u);
+            List<List<float2>> secondSlabs = TerrainOutlineDetail.BuildBreakawaySlabs(second, control, settings, 7u);
+            Assert.AreEqual(firstSlabs.Count, secondSlabs.Count);
+            for (int slabIndex = 0; slabIndex < firstSlabs.Count; slabIndex++)
+            {
+                Assert.AreEqual(firstSlabs[slabIndex].Count, secondSlabs[slabIndex].Count);
+                for (int pointIndex = 0; pointIndex < firstSlabs[slabIndex].Count; pointIndex++)
+                    Assert.IsTrue(firstSlabs[slabIndex][pointIndex].Equals(secondSlabs[slabIndex][pointIndex]));
+            }
+        }
+
+        [Test]
+        public void OutputIsCounterClockwiseAndSimple()
+        {
+            TerrainOutlineDetailSettings[] allSettings =
+            {
+                TerrainOutlineDetailSettings.Rock, TerrainOutlineDetailSettings.DirtBank, TerrainOutlineDetailSettings.Shore,
+            };
+            List<float2>[] windings = { BuildCounterClockwiseControlPolygon(), BuildClockwiseControlPolygon() };
+
+            for (int settingsIndex = 0; settingsIndex < allSettings.Length; settingsIndex++)
+            {
+                for (int windingIndex = 0; windingIndex < windings.Length; windingIndex++)
+                {
+                    for (uint seed = 1u; seed <= 5u; seed++)
+                    {
+                        List<float2> outline = TerrainOutlineDetail.BuildDetailedOutline(windings[windingIndex], allSettings[settingsIndex], seed);
+                        string label = "settings " + settingsIndex + " winding " + windingIndex + " seed " + seed;
+                        Assert.Greater(TerrainOutlineDetail.SignedArea(outline), 0f, label);
+                        Assert.IsFalse(HasCrossingSegments(outline), label);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void RockOutlineHasUnevenRunsAndHardCorners()
+        {
+            TerrainOutlineDetailSettings settings = TerrainOutlineDetailSettings.Rock;
+            List<float2> control = BuildCounterClockwiseControlPolygon();
+
+            for (uint seed = 1u; seed <= 20u; seed++)
+            {
+                List<float2> outline = TerrainOutlineDetail.BuildDetailedOutline(control, settings, seed);
+                List<float> lengths = SegmentLengths(outline);
+                float shortest = lengths.Min();
+                float longest = lengths.Max();
+                Assert.GreaterOrEqual(longest - shortest, 3f, "run length spread, seed " + seed);
+
+                List<float> turns = TurnAnglesDegrees(outline);
+                int hardCornerCount = 0;
+                int gentleCount = 0;
+                for (int turnIndex = 0; turnIndex < turns.Count; turnIndex++)
+                {
+                    if (turns[turnIndex] > 30f)
+                        hardCornerCount++;
+                    if (turns[turnIndex] >= 3f && turns[turnIndex] <= 15f)
+                        gentleCount++;
+                }
+                Assert.GreaterOrEqual(hardCornerCount, 4, "hard corners, seed " + seed);
+                Assert.Less(gentleCount / (float)turns.Count, 0.6f, "gentle turn share, seed " + seed);
+            }
+        }
+
+        [Test]
+        public void ShoreIsSmootherThanRock()
+        {
+            List<float2> control = BuildCounterClockwiseControlPolygon();
+            List<float2> rock = TerrainOutlineDetail.BuildDetailedOutline(control, TerrainOutlineDetailSettings.Rock, 7u);
+            List<float2> shore = TerrainOutlineDetail.BuildDetailedOutline(control, TerrainOutlineDetailSettings.Shore, 7u);
+
+            Assert.Less(MeanOf(TurnAnglesDegrees(shore)), MeanOf(TurnAnglesDegrees(rock)));
+        }
+    }
+}

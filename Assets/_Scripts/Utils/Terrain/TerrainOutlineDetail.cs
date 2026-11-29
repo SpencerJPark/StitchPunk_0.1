@@ -1,0 +1,440 @@
+using System.Collections.Generic;
+using Unity.Mathematics;
+
+// MC-D4 / MC-D4b: plateau-local outline detail; never reads world position, so moving a plateau never reshapes it.
+public static class TerrainOutlineDetail
+{
+    private const float MinPointSpacingMetres = 0.2f;
+    private const float MaxWallSkewDegrees = 15f;
+    private const float MinNotchWidthMetres = 0.4f;
+    private const uint SlabSeedSalt = 0x5BD1E995u;
+
+    private class NotchFeature
+    {
+        public int kind;
+        public float centerFraction;
+        public float widthMetres;
+        public float depthMetres;
+        public float skewStartMetres;
+        public float skewEndMetres;
+        public bool enabled;
+    }
+
+    private class EdgeDetail
+    {
+        public float2 start;
+        public float2 end;
+        public float2 direction;
+        public float2 outwardNormal;
+        public float lengthMetres;
+        public List<float> boundaryDistances = new List<float>();
+        public List<float> boundaryJitters = new List<float>();
+        public List<bool> boundaryJitterEnabled = new List<bool>();
+        public List<NotchFeature> notches = new List<NotchFeature>();
+    }
+
+    public static List<float2> BuildDetailedOutline(IReadOnlyList<float2> controlPointsLocal, in TerrainOutlineDetailSettings settings, uint seed)
+    {
+        List<float2> control = NormaliseToCounterClockwise(controlPointsLocal);
+        if (control.Count < 3)
+        {
+            return control;
+        }
+
+        List<EdgeDetail> edges = new List<EdgeDetail>(control.Count);
+        for (int edgeIndex = 0; edgeIndex < control.Count; edgeIndex++)
+        {
+            edges.Add(BuildEdgeDetail(control[edgeIndex], control[(edgeIndex + 1) % control.Count], settings, seed, edgeIndex));
+        }
+
+        List<float2> outline = new List<float2>();
+        List<bool> isControl = new List<bool>();
+        Assemble(edges, outline, isControl);
+        bool guardEnabled = !SelfIntersects(outline);
+
+        // Features are accepted greedily in edge order; a feature that would cross the outline is switched back off.
+        foreach (EdgeDetail edge in edges)
+        {
+            for (int boundaryIndex = 1; boundaryIndex < edge.boundaryJitters.Count - 1; boundaryIndex++)
+            {
+                if (edge.boundaryJitters[boundaryIndex] == 0f)
+                {
+                    continue;
+                }
+                edge.boundaryJitterEnabled[boundaryIndex] = true;
+                if (guardEnabled && AssembleSelfIntersects(edges))
+                {
+                    edge.boundaryJitterEnabled[boundaryIndex] = false;
+                }
+            }
+            foreach (NotchFeature notch in edge.notches)
+            {
+                if (notch.kind == 0)
+                {
+                    continue;
+                }
+                notch.enabled = true;
+                if (guardEnabled && AssembleSelfIntersects(edges))
+                {
+                    notch.enabled = false;
+                }
+            }
+        }
+
+        Assemble(edges, outline, isControl);
+
+        int chaikinPassCount = (int)math.round(math.saturate(settings.roundness01) * 3f);
+        for (int passIndex = 0; passIndex < chaikinPassCount; passIndex++)
+        {
+            outline = ChaikinPass(outline);
+        }
+        if (chaikinPassCount > 0)
+        {
+            isControl = new List<bool>(new bool[outline.Count]);
+            RemoveCloseNeighbours(outline, isControl);
+        }
+        return outline;
+    }
+
+    public static List<List<float2>> BuildBreakawaySlabs(IReadOnlyList<float2> detailedOutlineLocal, IReadOnlyList<float2> controlPointsLocal, in TerrainOutlineDetailSettings settings, uint seed)
+    {
+        List<List<float2>> slabs = new List<List<float2>>();
+        List<float2> control = NormaliseToCounterClockwise(controlPointsLocal);
+        if (control.Count < 3 || detailedOutlineLocal.Count < 3 || settings.breakawaySlabChancePerEdge <= 0f)
+        {
+            return slabs;
+        }
+
+        for (int edgeIndex = 0; edgeIndex < control.Count; edgeIndex++)
+        {
+            Unity.Mathematics.Random rng = new Unity.Mathematics.Random(math.max(1u, math.hash(new uint2(seed ^ SlabSeedSalt, (uint)edgeIndex))));
+            if (rng.NextFloat() >= settings.breakawaySlabChancePerEdge)
+            {
+                continue;
+            }
+
+            float2 edgeStart = control[edgeIndex];
+            float2 edgeEnd = control[(edgeIndex + 1) % control.Count];
+            float2 edgeVector = edgeEnd - edgeStart;
+            float2 outwardNormal = math.normalizesafe(new float2(edgeVector.y, -edgeVector.x));
+            float2 anchor = edgeStart + edgeVector * rng.NextFloat(0.2f, 0.8f);
+            float gapMetres = rng.NextFloat(0.3f, 1.2f);
+            int slabPointCount = rng.NextInt(3, 7);
+            float baseRadius = rng.NextFloat(0.4f, 1.25f);
+            float startAngle = rng.NextFloat(0f, 2f * math.PI);
+            float angleStep = 2f * math.PI / slabPointCount;
+
+            float[] radii = new float[slabPointCount];
+            float[] angles = new float[slabPointCount];
+            float largestRadius = 0f;
+            for (int pointIndex = 0; pointIndex < slabPointCount; pointIndex++)
+            {
+                radii[pointIndex] = baseRadius * rng.NextFloat(0.65f, 1f);
+                angles[pointIndex] = startAngle + (pointIndex + rng.NextFloat(-0.25f, 0.25f)) * angleStep;
+                largestRadius = math.max(largestRadius, radii[pointIndex]);
+            }
+
+            bool placed = false;
+            float2 center = anchor;
+            for (float offsetMetres = 0f; offsetMetres <= 8f; offsetMetres += 0.1f)
+            {
+                center = anchor + outwardNormal * offsetMetres;
+                if (!PointInPolygon(center, detailedOutlineLocal) && DistanceToPolygon(center, detailedOutlineLocal) >= gapMetres + largestRadius)
+                {
+                    placed = true;
+                    break;
+                }
+            }
+            if (!placed)
+            {
+                continue;
+            }
+
+            List<float2> slab = new List<float2>(slabPointCount);
+            for (int pointIndex = 0; pointIndex < slabPointCount; pointIndex++)
+            {
+                slab.Add(center + new float2(math.cos(angles[pointIndex]), math.sin(angles[pointIndex])) * radii[pointIndex]);
+            }
+            slabs.Add(slab);
+        }
+        return slabs;
+    }
+
+    public static float SignedArea(IReadOnlyList<float2> polygon)
+    {
+        float doubledArea = 0f;
+        for (int pointIndex = 0; pointIndex < polygon.Count; pointIndex++)
+        {
+            float2 current = polygon[pointIndex];
+            float2 next = polygon[(pointIndex + 1) % polygon.Count];
+            doubledArea += current.x * next.y - next.x * current.y;
+        }
+        return doubledArea * 0.5f;
+    }
+
+    private static List<float2> NormaliseToCounterClockwise(IReadOnlyList<float2> polygon)
+    {
+        List<float2> copy = new List<float2>(polygon.Count);
+        for (int pointIndex = 0; pointIndex < polygon.Count; pointIndex++)
+        {
+            copy.Add(polygon[pointIndex]);
+        }
+        if (copy.Count >= 3 && SignedArea(copy) < 0f)
+        {
+            copy.Reverse();
+        }
+        return copy;
+    }
+
+    private static EdgeDetail BuildEdgeDetail(float2 start, float2 end, in TerrainOutlineDetailSettings settings, uint seed, int edgeIndex)
+    {
+        Unity.Mathematics.Random rng = new Unity.Mathematics.Random(math.max(1u, math.hash(new uint2(seed, (uint)edgeIndex))));
+        float2 vector = end - start;
+        float lengthMetres = math.length(vector);
+        EdgeDetail edge = new EdgeDetail
+        {
+            start = start,
+            end = end,
+            direction = math.normalizesafe(vector),
+            lengthMetres = lengthMetres,
+        };
+        edge.outwardNormal = new float2(edge.direction.y, -edge.direction.x);
+
+        float runMin = math.max(settings.runLengthMinMetres, MinPointSpacingMetres * 2f);
+        float runMax = math.max(settings.runLengthMaxMetres, runMin);
+        edge.boundaryDistances.Add(0f);
+        float position = 0f;
+        while (true)
+        {
+            float step = rng.NextFloat(runMin, runMax);
+            if (lengthMetres - (position + step) < runMin)
+            {
+                break;
+            }
+            position += step;
+            edge.boundaryDistances.Add(position);
+        }
+        edge.boundaryDistances.Add(lengthMetres);
+
+        for (int boundaryIndex = 0; boundaryIndex < edge.boundaryDistances.Count; boundaryIndex++)
+        {
+            bool isInterior = boundaryIndex > 0 && boundaryIndex < edge.boundaryDistances.Count - 1;
+            edge.boundaryJitters.Add(isInterior ? rng.NextFloat(-settings.jitterMetres, settings.jitterMetres) : 0f);
+            edge.boundaryJitterEnabled.Add(false);
+        }
+
+        int runCount = edge.boundaryDistances.Count - 1;
+        for (int runIndex = 0; runIndex < runCount; runIndex++)
+        {
+            float roll = rng.NextFloat();
+            NotchFeature notch = new NotchFeature();
+            if (roll < settings.notchChancePerRun)
+            {
+                notch.kind = -1;
+            }
+            else if (roll < settings.notchChancePerRun + settings.jutChancePerRun)
+            {
+                notch.kind = 1;
+            }
+            notch.centerFraction = rng.NextFloat(0.35f, 0.65f);
+            notch.widthMetres = rng.NextFloat(settings.notchWidthMinMetres, settings.notchWidthMaxMetres);
+            notch.depthMetres = rng.NextFloat(settings.notchDepthMinMetres, settings.notchDepthMaxMetres);
+            notch.skewStartMetres = math.tan(math.radians(rng.NextFloat(-MaxWallSkewDegrees, MaxWallSkewDegrees))) * notch.depthMetres;
+            notch.skewEndMetres = math.tan(math.radians(rng.NextFloat(-MaxWallSkewDegrees, MaxWallSkewDegrees))) * notch.depthMetres;
+            edge.notches.Add(notch);
+        }
+        return edge;
+    }
+
+    private static float2 BoundaryPoint(EdgeDetail edge, int boundaryIndex)
+    {
+        if (boundaryIndex == 0)
+        {
+            return edge.start;
+        }
+        if (boundaryIndex == edge.boundaryDistances.Count - 1)
+        {
+            return edge.end;
+        }
+        float jitter = edge.boundaryJitterEnabled[boundaryIndex] ? edge.boundaryJitters[boundaryIndex] : 0f;
+        return edge.start + edge.direction * edge.boundaryDistances[boundaryIndex] + edge.outwardNormal * jitter;
+    }
+
+    private static void Assemble(List<EdgeDetail> edges, List<float2> outline, List<bool> isControl)
+    {
+        outline.Clear();
+        isControl.Clear();
+        foreach (EdgeDetail edge in edges)
+        {
+            outline.Add(edge.start);
+            isControl.Add(true);
+            int runCount = edge.boundaryDistances.Count - 1;
+            for (int runIndex = 0; runIndex < runCount; runIndex++)
+            {
+                float2 runStart = BoundaryPoint(edge, runIndex);
+                float2 runEnd = BoundaryPoint(edge, runIndex + 1);
+                NotchFeature notch = edge.notches[runIndex];
+                if (notch.enabled)
+                {
+                    AppendNotch(edge, notch, runStart, runEnd, outline, isControl);
+                }
+                if (runIndex + 1 < runCount)
+                {
+                    outline.Add(runEnd);
+                    isControl.Add(false);
+                }
+            }
+        }
+        RemoveCloseNeighbours(outline, isControl);
+    }
+
+    private static void AppendNotch(EdgeDetail edge, NotchFeature notch, float2 runStart, float2 runEnd, List<float2> outline, List<bool> isControl)
+    {
+        float runLength = math.length(runEnd - runStart);
+        float width = math.min(notch.widthMetres, runLength * 0.8f);
+        if (width < MinNotchWidthMetres)
+        {
+            return;
+        }
+        float skewStart = notch.skewStartMetres;
+        float skewEnd = notch.skewEndMetres;
+        if (width + skewEnd - skewStart < 0.3f)
+        {
+            skewStart = 0f;
+            skewEnd = 0f;
+        }
+        float2 runDirection = (runEnd - runStart) / runLength;
+        float2 center = runStart + runDirection * (runLength * notch.centerFraction);
+        float2 wallStart = center - runDirection * (width * 0.5f);
+        float2 wallEnd = center + runDirection * (width * 0.5f);
+        float2 push = edge.outwardNormal * (notch.kind * notch.depthMetres);
+        outline.Add(wallStart);
+        outline.Add(wallStart + push + runDirection * skewStart);
+        outline.Add(wallEnd + push + runDirection * skewEnd);
+        outline.Add(wallEnd);
+        for (int addedIndex = 0; addedIndex < 4; addedIndex++)
+        {
+            isControl.Add(false);
+        }
+    }
+
+    private static bool AssembleSelfIntersects(List<EdgeDetail> edges)
+    {
+        List<float2> outline = new List<float2>();
+        List<bool> isControl = new List<bool>();
+        Assemble(edges, outline, isControl);
+        return SelfIntersects(outline);
+    }
+
+    private static void RemoveCloseNeighbours(List<float2> outline, List<bool> isControl)
+    {
+        List<float2> keptPoints = new List<float2>(outline.Count);
+        List<bool> keptIsControl = new List<bool>(outline.Count);
+        for (int pointIndex = 0; pointIndex < outline.Count; pointIndex++)
+        {
+            int lastIndex = keptPoints.Count - 1;
+            if (lastIndex >= 0 && math.distance(keptPoints[lastIndex], outline[pointIndex]) < MinPointSpacingMetres)
+            {
+                if (isControl[pointIndex] && !keptIsControl[lastIndex])
+                {
+                    keptPoints[lastIndex] = outline[pointIndex];
+                    keptIsControl[lastIndex] = true;
+                }
+                continue;
+            }
+            keptPoints.Add(outline[pointIndex]);
+            keptIsControl.Add(isControl[pointIndex]);
+        }
+        int finalIndex = keptPoints.Count - 1;
+        if (finalIndex > 0 && !keptIsControl[finalIndex] && math.distance(keptPoints[finalIndex], keptPoints[0]) < MinPointSpacingMetres)
+        {
+            keptPoints.RemoveAt(finalIndex);
+            keptIsControl.RemoveAt(finalIndex);
+        }
+        outline.Clear();
+        outline.AddRange(keptPoints);
+        isControl.Clear();
+        isControl.AddRange(keptIsControl);
+    }
+
+    private static List<float2> ChaikinPass(List<float2> polygon)
+    {
+        List<float2> smoothed = new List<float2>(polygon.Count * 2);
+        for (int pointIndex = 0; pointIndex < polygon.Count; pointIndex++)
+        {
+            float2 current = polygon[pointIndex];
+            float2 next = polygon[(pointIndex + 1) % polygon.Count];
+            smoothed.Add(math.lerp(current, next, 0.25f));
+            smoothed.Add(math.lerp(current, next, 0.75f));
+        }
+        return smoothed;
+    }
+
+    private static bool SelfIntersects(List<float2> polygon)
+    {
+        int count = polygon.Count;
+        for (int firstIndex = 0; firstIndex < count; firstIndex++)
+        {
+            float2 firstStart = polygon[firstIndex];
+            float2 firstEnd = polygon[(firstIndex + 1) % count];
+            for (int secondIndex = firstIndex + 2; secondIndex < count; secondIndex++)
+            {
+                if (firstIndex == 0 && secondIndex == count - 1)
+                {
+                    continue;
+                }
+                if (SegmentsCross(firstStart, firstEnd, polygon[secondIndex], polygon[(secondIndex + 1) % count]))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static bool SegmentsCross(float2 firstStart, float2 firstEnd, float2 secondStart, float2 secondEnd)
+    {
+        float sideOne = Cross(firstEnd - firstStart, secondStart - firstStart);
+        float sideTwo = Cross(firstEnd - firstStart, secondEnd - firstStart);
+        float sideThree = Cross(secondEnd - secondStart, firstStart - secondStart);
+        float sideFour = Cross(secondEnd - secondStart, firstEnd - secondStart);
+        return sideOne * sideTwo < 0f && sideThree * sideFour < 0f;
+    }
+
+    private static float Cross(float2 left, float2 right)
+    {
+        return left.x * right.y - left.y * right.x;
+    }
+
+    private static bool PointInPolygon(float2 point, IReadOnlyList<float2> polygon)
+    {
+        bool inside = false;
+        int previousIndex = polygon.Count - 1;
+        for (int pointIndex = 0; pointIndex < polygon.Count; pointIndex++)
+        {
+            float2 current = polygon[pointIndex];
+            float2 previous = polygon[previousIndex];
+            if ((current.y > point.y) != (previous.y > point.y)
+                && point.x < (previous.x - current.x) * (point.y - current.y) / (previous.y - current.y) + current.x)
+            {
+                inside = !inside;
+            }
+            previousIndex = pointIndex;
+        }
+        return inside;
+    }
+
+    private static float DistanceToPolygon(float2 point, IReadOnlyList<float2> polygon)
+    {
+        float bestDistance = float.MaxValue;
+        for (int pointIndex = 0; pointIndex < polygon.Count; pointIndex++)
+        {
+            float2 segmentStart = polygon[pointIndex];
+            float2 segmentVector = polygon[(pointIndex + 1) % polygon.Count] - segmentStart;
+            float lengthSquared = math.max(math.dot(segmentVector, segmentVector), 1e-8f);
+            float fraction = math.saturate(math.dot(point - segmentStart, segmentVector) / lengthSquared);
+            bestDistance = math.min(bestDistance, math.distance(point, segmentStart + segmentVector * fraction));
+        }
+        return bestDistance;
+    }
+}
