@@ -86,6 +86,9 @@ Shader "Painted/Ground"
         _RimWetDapple ("Rim wet dapple per layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
         _RimWetDappleReach ("Rim wet dapple reach (m)", Float) = 2.6
         _RimDarkenRaggedness ("Rim darken raggedness", Range(0, 1)) = 0
+        _RimWetMargin ("Rim wet margin per layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
+        _RimWetMarginWidth ("Rim wet margin mean width (m)", Float) = 1.2
+        _RimWetMarginColor ("Rim wet margin multiplier", Color) = (0.55, 0.58, 0.62, 1)
         _RimColor ("Highlight rim (A = strength)", Color) = (0.95, 0.92, 0.80, 0.55)
         _InkColor ("Ink line (A = strength)", Color) = (0.12, 0.10, 0.12, 0.75)
 
@@ -147,6 +150,9 @@ Shader "Painted/Ground"
             float4 _RimWetDapple;
             float  _RimWetDappleReach;
             half   _RimDarkenRaggedness;
+            float4 _RimWetMargin;
+            float  _RimWetMarginWidth;
+            half4  _RimWetMarginColor;
             float  _FringeSize;
             float  _FringeStretch;
             float  _SplatGradStep;
@@ -644,6 +650,24 @@ Shader "Painted/Ground"
                     rimDarkenBand = lerp(rimDarkenFalloff, rimDarkenGradient, saturate(_RimDarkenRaggedness));
                 }
                 col = lerp(col, col * (float3)_RimDarkenColor.rgb, saturate(rimDarkenBand * rimDarkenStrength));
+
+                // Ragged wet margin: distance to the clean rim minus three-size noise, cut at zero, gives hard bites and islands instead of an even ring.
+                float rimWetMarginStrength = dot(rimDarkenWeights, _RimWetMargin);
+                float rimWetMarginRimDistanceDerivative = fwidth(IN.distanceToWallRim); // outside the branch: derivatives are undefined inside it
+                if (rimWetMarginStrength > 0.0001 && IN.distanceToWallRim > 0.0001 && IN.distanceToWallRim < 2.95)
+                {
+                    float rimWetMarginWidth = min(_RimWetMarginWidth, 2.9 / 1.75);
+                    float rimWetNoiseLarge = PaintedRaggedValueNoise(wxz / 4.0 + 7.7);
+                    float rimWetNoiseMedium = PaintedRaggedValueNoise(wxz / 1.2 + 23.1);
+                    float rimWetNoiseSmall = PaintedRaggedValueNoise(wxz / 0.4 + 59.3);
+                    float rimWetMarginCut = IN.distanceToWallRim - rimWetMarginWidth * (0.25 + 1.5 * rimWetNoiseLarge)
+                        // The finer sizes are absolute metres: scaled by a 0.6 m width they only wobbled a smooth arc (round 11).
+                        - 0.8 * (rimWetNoiseMedium - 0.5)
+                        - 0.4 * (rimWetNoiseSmall - 0.5);
+                    float rimWetMarginSoftness = clamp(rimWetMarginRimDistanceDerivative, 0.02, 0.06);
+                    float rimWetMarginMask = 1.0 - smoothstep(-rimWetMarginSoftness, rimWetMarginSoftness, rimWetMarginCut);
+                    col = lerp(col, col * (float3)_RimWetMarginColor.rgb, saturate(rimWetMarginMask * rimWetMarginStrength));
+                }
 
                 // Low-ledge foot: darker dirt strip plus diagonal ink hatching on the low side beside a wall foot (uv2.x; 0 = no data).
                 float footHatchStrength = dot(rimDarkenWeights, _FootHatch);

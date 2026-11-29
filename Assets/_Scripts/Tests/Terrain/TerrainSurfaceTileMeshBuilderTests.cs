@@ -62,15 +62,23 @@ namespace StitchPunk.Tests
             Vector3[] vertices = tileMesh.vertices;
             int[] wallIndices = tileMesh.GetIndices(1);
             List<Vector2> southEdgeQuadSpans = new List<Vector2>();
-            // Walls are grids of cells; a triangle whose three corners lie on the south edge line covers its x span.
+            // Walls are grids of cells and lean out below the rim, so only the top row stays on the south edge line: a triangle with
+            // two corners on that line covers the x span between them.
             for (int indexOffset = 0; indexOffset + 2 < wallIndices.Length; indexOffset += 3)
             {
-                Vector3 cornerA = vertices[wallIndices[indexOffset]];
-                Vector3 cornerB = vertices[wallIndices[indexOffset + 1]];
-                Vector3 cornerC = vertices[wallIndices[indexOffset + 2]];
-                bool onSouthEdgeLine = Mathf.Abs(cornerA.z - -10f) < 0.01f && Mathf.Abs(cornerB.z - -10f) < 0.01f && Mathf.Abs(cornerC.z - -10f) < 0.01f;
-                if (onSouthEdgeLine)
-                    southEdgeQuadSpans.Add(new Vector2(Mathf.Min(cornerA.x, Mathf.Min(cornerB.x, cornerC.x)), Mathf.Max(cornerA.x, Mathf.Max(cornerB.x, cornerC.x))));
+                float spanMinimum = float.MaxValue;
+                float spanMaximum = float.MinValue;
+                int cornersOnSouthEdgeLine = 0;
+                for (int cornerOffset = 0; cornerOffset < 3; cornerOffset++)
+                {
+                    Vector3 corner = vertices[wallIndices[indexOffset + cornerOffset]];
+                    if (Mathf.Abs(corner.z - -10f) >= 0.01f) continue;
+                    cornersOnSouthEdgeLine++;
+                    spanMinimum = Mathf.Min(spanMinimum, corner.x);
+                    spanMaximum = Mathf.Max(spanMaximum, corner.x);
+                }
+                if (cornersOnSouthEdgeLine >= 2)
+                    southEdgeQuadSpans.Add(new Vector2(spanMinimum, spanMaximum));
             }
 
             // Wall beside the ramp, none across its mouth: a length sum alone lets a missing piece and a wrong one cancel.
@@ -145,42 +153,88 @@ namespace StitchPunk.Tests
                 Assert.That(normal.y, Is.EqualTo(Mathf.Sin(leanDegrees * Mathf.Deg2Rad)).Within(1e-4f));
         }
 
-        [Test]
-        public void EveryWallOfALeanedPlateauLeans()
+        // Mid-wall normals only: the top and bottom rows blend into the rim and the ground.
+        private static List<float> MidWallNormalHeights(float plateauHeightMetres)
         {
-            TerrainTileData leanTileData = ScriptableObject.CreateInstance<TerrainTileData>();
-            leanTileData.coordinate = new Vector2Int(0, 0);
-            leanTileData.EnsureHeightArrays();
+            TerrainTileData leanTileData;
+            TerrainSurfaceTileBuild build = BuildFormationTile(plateauHeightMetres, false, out leanTileData);
+            List<Vector2> alongAndHeightUvs = new List<Vector2>();
+            List<Vector2> wallHeightUvs = new List<Vector2>();
+            build.tileMesh.GetUVs(0, alongAndHeightUvs);
+            build.tileMesh.GetUVs(1, wallHeightUvs);
+            Vector3[] normals = build.tileMesh.normals;
+            List<float> midWallNormalHeights = new List<float>();
+            for (int vertexIndex = 0; vertexIndex < normals.Length; vertexIndex++)
+            {
+                float wallHeight = wallHeightUvs[vertexIndex].x;
+                if (wallHeight <= 0f) continue;
+                float heightAboveFoot = alongAndHeightUvs[vertexIndex].y;
+                if (heightAboveFoot < 0.01f || heightAboveFoot > wallHeight - 0.01f) continue;
+                midWallNormalHeights.Add(normals[vertexIndex].y);
+            }
+            DisposeBuild(build, leanTileData);
+            return midWallNormalHeights;
+        }
+
+        [Test]
+        public void FaceLeanFollowsWallHeight()
+        {
+            List<float> lowWallNormalHeights = MidWallNormalHeights(0.8f);
+            List<float> tallWallNormalHeights = MidWallNormalHeights(4f);
+            Assert.That(lowWallNormalHeights.Count, Is.GreaterThan(0));
+            Assert.That(tallWallNormalHeights.Count, Is.GreaterThan(0));
+            float lowestLowWallNormalHeight = float.MaxValue;
+            foreach (float normalHeight in lowWallNormalHeights) lowestLowWallNormalHeight = Mathf.Min(lowestLowWallNormalHeight, normalHeight);
+            float tallWallNormalHeightSum = 0f;
+            foreach (float normalHeight in tallWallNormalHeights) tallWallNormalHeightSum += normalHeight;
+            float tallWallAverageNormalHeight = tallWallNormalHeightSum / tallWallNormalHeights.Count;
+            Assert.That(lowestLowWallNormalHeight, Is.GreaterThanOrEqualTo(Mathf.Sin(55f * Mathf.Deg2Rad)), "a 0.8 m ledge leans like a slope");
+            Assert.That(tallWallAverageNormalHeight, Is.InRange(Mathf.Sin(4f * Mathf.Deg2Rad), Mathf.Sin(14f * Mathf.Deg2Rad)), "a 4 m wall is near vertical");
+        }
+
+        [Test]
+        public void ReliefTapersToZeroAtATJunction()
+        {
             List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
             {
                 new TerrainSurfacePlateauInput
                 {
-                    outlineWorld = new[] { new float2(-12.3f, -9.7f), new float2(8.9f, -11.2f), new float2(13.1f, 4.4f), new float2(2.2f, 12.6f), new float2(-10.8f, 7.9f) },
-                    heightMetres = 2f, parentIndex = -1, ledgeMetres = 3f, stableId = 0, faceLeanDegrees = 40f
+                    outlineWorld = new[] { new float2(-10f, -10f), new float2(10f, -10f), new float2(10f, 10f), new float2(-10f, 10f) },
+                    heightMetres = 6f, parentIndex = -1, ledgeMetres = 3f, stableId = 0
+                },
+                new TerrainSurfacePlateauInput
+                {
+                    outlineWorld = new[] { new float2(10f, -4f), new float2(18f, -4f), new float2(18f, 4f), new float2(10f, 4f) },
+                    heightMetres = 3f, parentIndex = -1, ledgeMetres = 3f, stableId = 1
                 }
             };
             TerrainSurfaceField field = TerrainSurfaceField.Build(plateaus, new List<TerrainSurfaceRampInput>());
-            // Guards the crease-smoothing pass that flattened leaned normals; relief columns legitimately face sideways, so it is off here.
+            TerrainTileData flatTileData;
+            TerrainTileData shapedTileData;
+            TerrainSurfaceTileBuild flatBuild;
+            TerrainSurfaceTileBuild shapedBuild;
             TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = false;
-            TerrainSurfaceTileBuild build;
-            try { build = TerrainSurfaceTileMeshBuilder.Build(leanTileData, field, 0f); }
+            try { flatBuild = BuildReliefTile(new Vector2Int(0, 0), field, out flatTileData); }
             finally { TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = true; }
-            List<Vector2> wallHeightUvs = new List<Vector2>();
-            build.tileMesh.GetUVs(1, wallHeightUvs);
-            Vector3[] normals = build.tileMesh.normals;
-            int wallVertexCount = 0;
-            int unleanedWallVertexCount = 0;
-            for (int vertexIndex = 0; vertexIndex < normals.Length; vertexIndex++)
+            shapedBuild = BuildReliefTile(new Vector2Int(0, 0), field, out shapedTileData);
+            List<Vector3> flatWallVertices = WallVerticesInWorld(flatBuild, new Vector2Int(0, 0));
+            List<Vector3> shapedWallVertices = WallVerticesInWorld(shapedBuild, new Vector2Int(0, 0));
+            DisposeBuild(flatBuild, flatTileData);
+            DisposeBuild(shapedBuild, shapedTileData);
+            Assert.That(shapedWallVertices.Count, Is.EqualTo(flatWallVertices.Count), "flat reference emits the same grid");
+            float largestMovementNearTheEnds = 0f;
+            float largestMovementElsewhere = 0f;
+            for (int vertexIndex = 0; vertexIndex < flatWallVertices.Count; vertexIndex++)
             {
-                if (wallHeightUvs[vertexIndex].x <= 0f) continue;
-                wallVertexCount++;
-                if (normals[vertexIndex].y < 0.3f) unleanedWallVertexCount++;
+                float2 flatPoint = new float2(flatWallVertices[vertexIndex].x, flatWallVertices[vertexIndex].z);
+                float2 shapedPoint = new float2(shapedWallVertices[vertexIndex].x, shapedWallVertices[vertexIndex].z);
+                float movement = math.length(shapedPoint - flatPoint);
+                bool nearTheEnds = math.distance(flatPoint, new float2(10f, 4f)) < 0.05f || math.distance(flatPoint, new float2(10f, -4f)) < 0.05f;
+                if (nearTheEnds) largestMovementNearTheEnds = math.max(largestMovementNearTheEnds, movement);
+                else largestMovementElsewhere = math.max(largestMovementElsewhere, movement);
             }
-            Object.DestroyImmediate(build.tileMesh);
-            Object.DestroyImmediate(build.tallWallColliderMesh);
-            Object.DestroyImmediate(leanTileData);
-            Assert.That(wallVertexCount, Is.GreaterThan(0));
-            Assert.That(unleanedWallVertexCount, Is.EqualTo(0), "wall vertices without the plateau's lean");
+            Assert.That(largestMovementNearTheEnds, Is.LessThan(0.01f), "relief must fade out where a wall ends against another wall");
+            Assert.That(largestMovementElsewhere, Is.GreaterThan(0.2f), "the rest of the walls still get relief");
         }
 
         private static TerrainSurfaceField BuildPlateauField(float2[] outline, float heightMetres)
@@ -198,6 +252,50 @@ namespace StitchPunk.Tests
             tileDataToDispose.coordinate = coordinate;
             tileDataToDispose.EnsureHeightArrays();
             return TerrainSurfaceTileMeshBuilder.Build(tileDataToDispose, field, 0f);
+        }
+
+        [Test]
+        public void LowStepLeanReturnsToTheOutlineWhereItMeetsATallWall()
+        {
+            // B (7 m) overlaps A (6 m): its north wall is a 1 m step over A (63 degree lean) and a 7 m wall beyond x = 10 (8 degrees).
+            List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
+            {
+                new TerrainSurfacePlateauInput
+                {
+                    outlineWorld = new[] { new float2(-10f, -10f), new float2(10f, -10f), new float2(10f, 10f), new float2(-10f, 10f) },
+                    heightMetres = 6f, parentIndex = -1, ledgeMetres = 3f, stableId = 0
+                },
+                new TerrainSurfacePlateauInput
+                {
+                    outlineWorld = new[] { new float2(5f, -4f), new float2(15f, -4f), new float2(15f, 4f), new float2(5f, 4f) },
+                    heightMetres = 7f, parentIndex = -1, ledgeMetres = 3f, stableId = 1
+                }
+            };
+            TerrainSurfaceField field = TerrainSurfaceField.Build(plateaus, new List<TerrainSurfaceRampInput>());
+            TerrainTileData tileDataToDispose;
+            TerrainSurfaceTileBuild build;
+            TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = false;
+            try { build = BuildReliefTile(new Vector2Int(0, 0), field, out tileDataToDispose); }
+            finally { TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = true; }
+            List<Vector2> heightUvs = new List<Vector2>();
+            List<Vector2> wallHeightUvs = new List<Vector2>();
+            build.tileMesh.GetUVs(0, heightUvs);
+            build.tileMesh.GetUVs(1, wallHeightUvs);
+            Vector3[] vertices = build.tileMesh.vertices;
+            DisposeBuild(build, tileDataToDispose);
+
+            float nearestStepFootToJunction = float.MaxValue;
+            int stepFootCount = 0;
+            for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
+            {
+                bool isLowStep = wallHeightUvs[vertexIndex].x > 0.8f && wallHeightUvs[vertexIndex].x < 1.4f;
+                if (!isLowStep || heightUvs[vertexIndex].y > 0.01f) continue;
+                stepFootCount++;
+                float2 foot = new float2(vertices[vertexIndex].x, vertices[vertexIndex].z);
+                nearestStepFootToJunction = math.min(nearestStepFootToJunction, math.min(math.distance(foot, new float2(10f, 4f)), math.distance(foot, new float2(10f, -4f))));
+            }
+            Assert.That(stepFootCount, Is.GreaterThan(0), "the 1 m step exists");
+            Assert.That(nearestStepFootToJunction, Is.LessThan(0.05f), "the step's foot meets the tall wall's column on the outline, no hole");
         }
 
         private static List<Vector3> WallVerticesInWorld(TerrainSurfaceTileBuild build, Vector2Int coordinate)
@@ -283,7 +381,57 @@ namespace StitchPunk.Tests
         {
             float largestColliderDifference;
             float lowWallDisplacement = LargestPairedWallDisplacement(0.4f, out largestColliderDifference);
-            Assert.That(lowWallDisplacement, Is.LessThanOrEqualTo(0.2f), "a 0.4 m wall gets a proportionally small formation");
+            // Low walls keep a relief floor so they stay lumpy; a 7 m wall displaces ~1.6 m, so 0.3 still proves scaling.
+            Assert.That(lowWallDisplacement, Is.LessThanOrEqualTo(0.3f), "a 0.4 m wall gets a proportionally small formation");
+        }
+
+        [Test]
+        public void ShoulderIsNearZeroAlongMostOfTheRunAndVariesHard()
+        {
+            float formationShoulderWidth = TerrainSurfaceTileMeshBuilder.SharedRockFormation(7f).shoulderWidthMetres;
+            int sampleCount = 400;
+            int nearZeroCount = 0;
+            float largestShoulderWidth = 0f;
+            for (int sampleIndex = 0; sampleIndex < sampleCount; sampleIndex++)
+            {
+                float shoulderWidth = TerrainSurfaceTileMeshBuilder.ShoulderWidthAt(new float2(sampleIndex * 0.5f, 3.7f), 7f);
+                if (shoulderWidth < 0.15f * formationShoulderWidth) nearZeroCount++;
+                largestShoulderWidth = math.max(largestShoulderWidth, shoulderWidth);
+            }
+            Assert.That(nearZeroCount, Is.GreaterThanOrEqualTo(sampleCount / 2), "most of the run is an almost sharp drop");
+            Assert.That(largestShoulderWidth, Is.GreaterThanOrEqualTo(0.6f * formationShoulderWidth), "some chunks keep a real shoulder");
+        }
+
+        [Test]
+        public void LowWallStaysLumpy()
+        {
+            TerrainTileData flatTileData;
+            TerrainTileData shapedTileData;
+            TerrainSurfaceTileBuild flatBuild = BuildFormationTile(0.6f, false, out flatTileData);
+            TerrainSurfaceTileBuild shapedBuild = BuildFormationTile(0.6f, true, out shapedTileData);
+            List<Vector3> flatWallVertices = WallVerticesInWorld(flatBuild, new Vector2Int(0, 0));
+            List<Vector3> shapedWallVertices = WallVerticesInWorld(shapedBuild, new Vector2Int(0, 0));
+            List<Vector2> shapedUvs0 = new List<Vector2>();
+            List<Vector2> shapedUvs1 = new List<Vector2>();
+            shapedBuild.tileMesh.GetUVs(0, shapedUvs0);
+            shapedBuild.tileMesh.GetUVs(1, shapedUvs1);
+            List<float> midHeightDisplacements = new List<float>();
+            int wallVertexOrdinal = 0;
+            for (int vertexIndex = 0; vertexIndex < shapedUvs1.Count; vertexIndex++)
+            {
+                if (shapedUvs1[vertexIndex].x <= 0f) continue;
+                float heightFraction = shapedUvs0[vertexIndex].y / shapedUvs1[vertexIndex].x;
+                Vector3 flatVertex = flatWallVertices[wallVertexOrdinal];
+                Vector3 shapedVertex = shapedWallVertices[wallVertexOrdinal];
+                wallVertexOrdinal++;
+                if (heightFraction < 0.4f || heightFraction > 0.6f) continue;
+                midHeightDisplacements.Add(math.length(new float2(shapedVertex.x - flatVertex.x, shapedVertex.z - flatVertex.z)));
+            }
+            DisposeBuild(flatBuild, flatTileData);
+            DisposeBuild(shapedBuild, shapedTileData);
+            Assert.That(midHeightDisplacements.Count, Is.GreaterThan(0));
+            float spread = Mathf.Max(midHeightDisplacements.ToArray()) - Mathf.Min(midHeightDisplacements.ToArray());
+            Assert.That(spread, Is.GreaterThanOrEqualTo(0.1f), "a 0.6 m wall is chunks and blocks, not a smooth kerb");
         }
 
         [Test]

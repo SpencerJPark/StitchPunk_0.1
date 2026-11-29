@@ -28,8 +28,8 @@ MonoBehaviour:
   colourFilter: {r: 0.92, g: 0.95, b: 0.86, a: 1}
   saturation: -40
   hueShift: 0
-  wallFaceColour: {r: 0.8, g: 0.76, b: 0.9, a: 1}
-  wallLipColour: {r: 0.88, g: 0.86, b: 0.96, a: 1}
+  wallFaceColour: {r: 0.93, g: 0.88, b: 1.04, a: 1}
+  wallLipColour: {r: 0.93, g: 0.88, b: 1.04, a: 1}
   wallFootColour: {r: 0.51, g: 0.51, b: 0.61, a: 1}
   wallFaceAtlas: {fileID: 2800000, guid: afc834d64acd25743a1a0875b19de009, type: 3}
   wallFaceAtlasMetresTall: 8
@@ -37,6 +37,6 @@ MonoBehaviour:
   wallLowBankMaxHeightMetres: 1.3
   wallLowBankColour: {r: 0.3, g: 0.24, b: 0.18, a: 1}
   wallLowBankShape: {x: 0.85, y: 0, z: 0.3}
-  wallSnowColour: {r: 0.86, g: 0.89, b: 0.95, a: 1}
-  wallSnowCover: {x: 0, y: 0, z: 0, w: 0}
+  wallSnowColour: {r: 0.17, g: 0.2, b: 0.15, a: 1}
+  wallSnowCover: {x: 0.7, y: 0.45, z: 0, w: 0.5}
   wallSnowDabSizeScale: 1

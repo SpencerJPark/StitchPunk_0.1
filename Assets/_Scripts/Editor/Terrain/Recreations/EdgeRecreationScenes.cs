@@ -248,10 +248,12 @@ public static class EdgeRecreationScenes
     static readonly (string propertyName, Vector4 value)[] Edges3WaterColours =
     {
         ("_WetBandColor", new Vector4(0.55f, 0.57f, 0.57f, 1f)),
-        ("_FoamLineColor", new Vector4(0.90f, 0.94f, 0.93f, 0.9f)),
-        ("_FoamLineInkColor", new Vector4(0.10f, 0.17f, 0.20f, 0.85f)),
+        // Round 11: the reference foam is a soft pale wavy line, not froth with ink specks.
+        ("_FoamLineColor", new Vector4(0.80f, 0.85f, 0.86f, 0.7f)),
+        ("_FoamLineInkColor", new Vector4(0.10f, 0.17f, 0.20f, 0f)),
         ("_RippleDabColor", new Vector4(0.82f, 0.90f, 0.92f, 0.55f)),
-        ("_ShallowColor", new Vector4(0.17f, 0.24f, 0.28f, 0.5f)),
+        // Round 11: shallow water is translucent and lighter toward the shore (the sea floor shows through).
+        ("_ShallowColor", new Vector4(0.30f, 0.35f, 0.38f, 0.42f)),
         ("_DeepColor", new Vector4(0.26f, 0.37f, 0.44f, 1.0f)),
         ("_IslandColor", new Vector4(0.72f, 0.71f, 0.66f, 1f)),
         // One 3 m kelp blotch at alpha .5 read as a black hole in the left water (round 6).
@@ -260,10 +262,10 @@ public static class EdgeRecreationScenes
 
     static readonly (string propertyName, float value)[] Edges3WaterFloats =
     {
-        ("_WetBandWidthMetres", 1.2f), ("_WetBandWidthVariation", 1f), ("_FoamLineOffset", 1.0f), ("_FoamLineWidth", 0.06f),
-        ("_FoamLineBreakup", 0.35f), ("_FoamLineWobbleMetres", 0.3f), ("_FoamLineWaveMetres", 0.8f), ("_FoamLineWaveScaleMetres", 6f),
+        ("_WetBandWidthMetres", 1.2f), ("_WetBandWidthVariation", 1f), ("_FoamLineOffset", 1.0f), ("_FoamLineWidth", 0.09f),
+        ("_FoamLineBreakup", 0.15f), ("_FoamLineWobbleMetres", 0.3f), ("_FoamLineWaveMetres", 0.8f), ("_FoamLineWaveScaleMetres", 6f),
         ("_FoamLineGapScaleMetres", 3f), ("_RippleDabFlow", 1f), ("_RippleDabFlowAngle", 15f), ("_RippleDabSizeMetres", 1.1f),
-        ("_RippleDabDensity", 0.45f), ("_DepthRamp", 0.6f), ("_DepthSoftenMetres", 1.6f), ("_FoamLineMaxDepthMetres", 0.32f),
+        ("_RippleDabDensity", 0.45f), ("_DepthRamp", 0.9f), ("_DepthSoftenMetres", 1.6f), ("_FoamLineMaxDepthMetres", 0.32f),
         ("_KelpScaleMetres", 1.2f), ("_IslandScaleMetres", 0.3f), ("_IslandReachMetres", 2f)
     };
 
@@ -276,19 +278,15 @@ public static class EdgeRecreationScenes
     // Then x1.12 for the face region (.247 vs .274) once rolled notches were off (round 8 final).
     // Round 9: bluer again on the whole-face atlas, which rendered yellow-beige (b/r 0.75 vs the reference's grey ~0.9).
     // Round 10: x1.45-1.5 once the broken-rock atlas was contrast-compressed (wall-only face .212 vs .311, rgb (58,53,45) vs (89,77,67)).
-    static readonly Color Edges2WallFaceColour = new Color(0.80f, 0.76f, 0.90f);
-    static readonly Color Edges2WallLipColour = new Color(0.88f, 0.86f, 0.96f);
+    // Round 11: x1.16 toward the reference wall-only face (rgb (76,67,57) vs (89,77,67)).
+    static readonly Color Edges2WallFaceColour = new Color(0.93f, 0.88f, 1.04f);
+    // The lip is the face's own stone (observer, round 11: the paler lip read as a cream parapet).
+    static readonly Color Edges2WallLipColour = Edges2WallFaceColour;
     static readonly Color Edges2WallFootColour = new Color(0.51f, 0.51f, 0.61f);
     const float Edges2FaceAtlasMetresTall = 8f;
     // 1.35 turned the bright warm masses cream (round 10); the reference's warm planes are a gentle shift.
     static readonly Color Edges2WarmPlaneTint = new Color(1.15f, 1.05f, 0.92f);
     static readonly Color Edges2LowBankColour = new Color(0.30f, 0.24f, 0.18f);
-
-    // MC-L1 lean per style. A dirt bank or a shore step leans far enough to read as a slope from above (round 9).
-    static readonly (string styleName, float leanDegrees)[] RecreationFaceLeanDegrees =
-    {
-        ("Rock", 8f), ("DirtBank", 63f), (Edges1SnowRockStyleName, 8f)
-    };
 
     static void ApplyRecreationWallValues()
     {
@@ -306,6 +304,9 @@ public static class EdgeRecreationScenes
         if (nightBlue != null)
         {
             nightBlue.wallSnowColour = new Color(0.84f, 0.87f, 0.94f);
+            // Round 11: face .157 vs the reference .167; lip equals face so the shoulder is no paler band.
+            nightBlue.wallFaceColour = new Color(0.55f, 0.62f, 0.87f);
+            nightBlue.wallLipColour = nightBlue.wallFaceColour;
             // Soft dabs (round 8) need a deeper spill: the reference scatters them over the upper ~40 % of the 7 m face.
             // Round 9: deeper spill and more specks so sparse dabs reach the lower two thirds.
             // Round 10 (observer): the dabs covered most of the top third; fewer, smaller, sparse below the lip.
@@ -337,6 +338,9 @@ public static class EdgeRecreationScenes
             duskOlive.wallLowBankColour = Edges2LowBankColour;
             // A low dirt step, not a kerb (round 10): visible width varies along the run, faint top edge, hatching kept.
             duskOlive.wallLowBankShape = new Vector3(0.85f, 0f, 0.3f);
+            // The face's cover dabs are the moss top draping over the rim and the forest floor lapping onto the foot (round 11).
+            duskOlive.wallSnowColour = new Color(0.17f, 0.20f, 0.15f);
+            duskOlive.wallSnowCover = new Vector4(0.7f, 0.45f, 0f, 0.5f);
             EditorUtility.SetDirty(duskOlive);
         }
 
@@ -344,9 +348,11 @@ public static class EdgeRecreationScenes
         if (rainGrey != null)
         {
             // The sand's 6 cm step shows only its lip band: wet-sand grey instead of dark brown, so no ink line (round 8).
-            rainGrey.wallFaceColour = new Color(0.36f, 0.38f, 0.39f);
-            rainGrey.wallLipColour = new Color(0.44f, 0.46f, 0.47f);
-            rainGrey.wallFootColour = new Color(0.30f, 0.32f, 0.33f);
+            // Round 11: lean by height turns the 0.4 m shelf walls into 63 degree lips seen through the water; the reference shelf
+            // lip is a pale rounded band, so the RainGrey wall is the shelf's own grey (dark values drew black bars).
+            rainGrey.wallFaceColour = new Color(0.50f, 0.52f, 0.53f);
+            rainGrey.wallLipColour = new Color(0.55f, 0.57f, 0.58f);
+            rainGrey.wallFootColour = new Color(0.42f, 0.44f, 0.45f);
             // The needles bank leans into a dark wet slope with hatching; the sand step also takes it but shows only its pale top edge.
             // The needles slope is a 2.17 m wall down to the sea floor (mesh uv1, round 10 probe); only leaned walls take the bank look.
             rainGrey.wallLowBankMaxHeightMetres = 2.4f;
@@ -355,34 +361,11 @@ public static class EdgeRecreationScenes
             rainGrey.wallLowBankShape = new Vector3(1f, 1f, 0.15f);
             EditorUtility.SetDirty(rainGrey);
         }
-
-        foreach ((string styleName, float leanDegrees) in RecreationFaceLeanDegrees)
-        {
-            TerrainCliffStyle leanedStyle = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(CliffStyleFolder + "CliffStyle_" + styleName + ".asset");
-            if (leanedStyle == null) continue;
-            leanedStyle.faceLeanDegrees = leanDegrees;
-            EditorUtility.SetDirty(leanedStyle);
-        }
-
-        TerrainCliffStyle snowRockStyle = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(CliffStyleFolder + "CliffStyle_" + Edges1SnowRockStyleName + ".asset");
-        if (snowRockStyle != null)
-        {
-            // The one outline generator for every recreation rock wall (owner rule, round 10). Rolled juts drew boxy blocks on the
-            // Edges1 rim (round 9); each rolled notch adds two ink creases, so traced outlines keep rolled detail low (round 8).
-            TerrainOutlineDetailSettings snowRockDetail = snowRockStyle.outlineDetail;
-            snowRockDetail.runLengthMinMetres = 3f;
-            snowRockDetail.runLengthMaxMetres = 8f;
-            snowRockDetail.notchChancePerRun = 0.08f;
-            snowRockDetail.jutChancePerRun = 0f;
-            snowRockDetail.breakawaySlabChancePerEdge = 0.04f;
-            snowRockDetail.notchSideSkewMaxDegrees = 40f;
-            snowRockStyle.outlineDetail = snowRockDetail;
-            EditorUtility.SetDirty(snowRockStyle);
-        }
     }
 
     // A 2.1x, 0.55 m lane read as a planter kerb (round 8c).
-    static readonly Color Edges2RimLipMultiplier = new Color(1.6f, 1.5f, 1.5f, 1f);
+    // Round 11: the wide pale lane read as a cream parapet; the reference lip is a thin chipped grey edge under the moss.
+    static readonly Color Edges2RimLipMultiplier = new Color(1.25f, 1.22f, 1.2f, 1f);
 
     static void ApplyRecreationMaterialValues(int referenceNumber)
     {
@@ -391,12 +374,13 @@ public static class EdgeRecreationScenes
             // Width 2.6 at full strength blew out to white where a sunlit cloud gap crossed the drift (round 10 blob at x ~900, y ~915).
             groundFloats = new[] { ("_FootDriftWidth", 1.8f), ("_FootDriftSourceLayer", 3f) };
         else if (referenceNumber == 2)
-            groundFloats = new[] { ("_FootHatchWidth", 1.2f), ("_FootHatchStripDarken", 0.6f), ("_RimDarkenWidth", 0.4f), ("_RimDarkenRaggedness", 1f) };
+            groundFloats = new[] { ("_FootHatchWidth", 1.2f), ("_FootHatchStripDarken", 0.6f), ("_RimDarkenWidth", 0.18f), ("_RimDarkenRaggedness", 1f) };
         else
             // The needles bank sheds its own fill onto the sand as a sloped dirt band instead of a hatched step.
             // A wide ragged wet rim replaces the sand's hard bottom edge (round 8).
-            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 1.7f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f),
-                ("_RimWetDappleReach", 2.9f) };
+            // Round 11: the wet margin is noise-cut (hard blobby boundary, islands) instead of the even 1.7 m gradient ring.
+            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 0.5f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f),
+                ("_RimWetDappleReach", 2.9f), ("_RimWetMarginWidth", 0.6f) };
 
         foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
         {
@@ -411,6 +395,10 @@ public static class EdgeRecreationScenes
             // Edges3 sand (stone layer): wet dapple gathers toward the water and dries out up the beach (round 9).
             if (groundMaterial.HasProperty("_RimWetDapple"))
                 groundMaterial.SetVector("_RimWetDapple", referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 0.6f) : Vector4.zero);
+            if (groundMaterial.HasProperty("_RimWetMargin"))
+                groundMaterial.SetVector("_RimWetMargin", referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 1f) : Vector4.zero);
+            if (groundMaterial.HasProperty("_RimWetMarginColor"))
+                groundMaterial.SetColor("_RimWetMarginColor", new Color(0.62f, 0.64f, 0.67f, 1f));
             // Edges2 uses the rim lane to lighten: above-1 multipliers turn the dark forest floor into a warm grey rock lip.
             if (referenceNumber == 2 && groundMaterial.HasProperty("_RimDarkenColor"))
                 groundMaterial.SetColor("_RimDarkenColor", Edges2RimLipMultiplier);
@@ -900,7 +888,7 @@ public static class EdgeRecreationScenes
         wallFoot.y = 0f;
 
         // The face leans back (MC-L1): its foot sits height x tan(lean) out from the outline, so the card stands there and tilts with it.
-        float leanRadians = Mathf.Deg2Rad * OutcropFaceLeanDegrees();
+        float leanRadians = Mathf.Deg2Rad * TerrainSurfaceTileMeshBuilder.FaceLeanDegreesForWallHeight(Edges2OutcropHeightMetres);
         // The mesh shoulder pushes the face below the rim out by its width and block relief up to its amplitude (round 10).
         float meshOutwardMetres = TerrainSurfaceTileMeshBuilder.SharedFormationOutwardMetres(Edges2OutcropHeightMetres);
         Vector3 leanedFoot = wallFoot + outwardNormal * (Edges2OutcropHeightMetres * Mathf.Tan(leanRadians) + meshOutwardMetres + InFrontOfWallMetres);
@@ -924,13 +912,6 @@ public static class EdgeRecreationScenes
         mouthMesh.RecalculateBounds();
         mouthObject.AddComponent<MeshFilter>().sharedMesh = mouthMesh;
         mouthObject.AddComponent<MeshRenderer>().sharedMaterial = LoadOrCreateCaveMouthMaterial();
-    }
-
-    static float OutcropFaceLeanDegrees()
-    {
-        foreach ((string styleName, float leanDegrees) in RecreationFaceLeanDegrees)
-            if (styleName == Edges1SnowRockStyleName) return leanDegrees;
-        return 0f;
     }
 
     static Material LoadOrCreateCaveMouthMaterial()

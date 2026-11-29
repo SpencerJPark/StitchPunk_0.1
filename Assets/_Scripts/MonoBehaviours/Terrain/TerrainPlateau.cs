@@ -87,7 +87,7 @@ public class TerrainPlateau : MonoBehaviour
 
     public List<float2> BuildDetailedOutlineWorld()
     {
-        TerrainOutlineDetailSettings settings = cliffStyle != null ? cliffStyle.outlineDetail : TerrainOutlineDetailSettings.Rock;
+        TerrainOutlineDetailSettings settings = TerrainOutlineDetailSettings.Shared;
         List<float2> controlPoints = ControlOutlineLocalCounterClockwise();
         if (controlPoints.Count < 3)
         {
@@ -127,7 +127,7 @@ public class TerrainPlateau : MonoBehaviour
                 parentIndex = parentIndex,
                 ledgeMetres = plateau.ledgeMetres,
                 stableId = unchecked((int)plateau.detailSeed),
-                faceLeanDegrees = plateau.cliffStyle != null ? plateau.cliffStyle.faceLeanDegrees : 0f,
+                wallSkinId = plateau.cliffStyle != null ? (int)plateau.cliffStyle.wallSkin : 0,
             });
 
             TerrainRamp[] ramps = plateau.GetComponentsInChildren<TerrainRamp>();

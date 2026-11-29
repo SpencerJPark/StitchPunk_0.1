@@ -29,4 +29,5 @@ MonoBehaviour:
   tallHeightMaxMetres: 9
   lowLedgeHeightMinMetres: 0.5
   lowLedgeHeightMaxMetres: 0.7
+  wallSkin: 0
   faceLeanDegrees: 8

@@ -37,6 +37,23 @@ public struct TerrainOutlineDetailSettings
         }
     }
 
+    // MC-D14: every plateau, game and recreation, takes this one outline generator; styles differ only by skin.
+    // Small-scale bites and chips come from TerrainOutlineDetail's crumble pass, so rolled notches stay sparse.
+    public static TerrainOutlineDetailSettings Shared
+    {
+        get
+        {
+            TerrainOutlineDetailSettings settings = Rock;
+            settings.runLengthMinMetres = 2f;
+            settings.jitterMetres = 0.4f;
+            settings.notchChancePerRun = 0.12f;
+            settings.jutChancePerRun = 0.06f;
+            settings.breakawaySlabChancePerEdge = 0.06f;
+            settings.notchSideSkewMaxDegrees = 40f;
+            return settings;
+        }
+    }
+
     public static TerrainOutlineDetailSettings DirtBank
     {
         get
@@ -76,14 +93,19 @@ public struct TerrainOutlineDetailSettings
     }
 }
 
+// Texture only: the wall shader paints this skin over the one shared rock formation (MC-D14).
+public enum TerrainWallSkin
+{
+    Rock = 0,
+    EarthBank = 1,
+}
+
 [UnityEngine.CreateAssetMenu(menuName = "Stitch Punk/Terrain/Cliff Style")]
 public class TerrainCliffStyle : UnityEngine.ScriptableObject
 {
-    public TerrainOutlineDetailSettings outlineDetail = TerrainOutlineDetailSettings.Rock;
     public float tallHeightMinMetres = 5f;
     public float tallHeightMaxMetres = 9f;
     public float lowLedgeHeightMinMetres = 0.5f;
     public float lowLedgeHeightMaxMetres = 0.7f;
-    // Rock faces 6-10 (MC-L1); a dirt bank leans far enough to read as a slope from above (Edges2 bank, round 9).
-    [UnityEngine.Range(0f, 70f)] public float faceLeanDegrees = 8f;
+    public TerrainWallSkin wallSkin = TerrainWallSkin.Rock;
 }

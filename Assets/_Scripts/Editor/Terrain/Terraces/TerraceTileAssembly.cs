@@ -126,15 +126,20 @@ public static class TerraceTileAssembly
         tileMesh.GetUVs(0, tileUvs);
         List<Vector4> tileUvs1 = new List<Vector4>();
         tileMesh.GetUVs(1, tileUvs1);
+        // uv2.x carries the wall skin id (rock / earth bank); without it the wall shader reads an undefined channel.
+        List<Vector4> tileUvs2 = new List<Vector4>();
+        tileMesh.GetUVs(2, tileUvs2);
         bool hasNormals = tileNormals != null && tileNormals.Length == tilePositions.Length;
         bool hasUvs = tileUvs.Count == tilePositions.Length;
         bool hasUvs1 = tileUvs1.Count == tilePositions.Length;
+        bool hasUvs2 = tileUvs2.Count == tilePositions.Length;
 
         Dictionary<int, int> tileToWallsVertex = new Dictionary<int, int>();
         List<Vector3> wallsPositions = new List<Vector3>();
         List<Vector3> wallsNormals = new List<Vector3>();
         List<Vector4> wallsUvs = new List<Vector4>();
         List<Vector4> wallsUvs1 = new List<Vector4>();
+        List<Vector4> wallsUvs2 = new List<Vector4>();
         int[] wallsIndices = new int[profileIndices.Length];
         for (int indexPosition = 0; indexPosition < profileIndices.Length; indexPosition++)
         {
@@ -147,6 +152,7 @@ public static class TerraceTileAssembly
                 wallsNormals.Add(hasNormals ? tileNormals[tileVertex] : Vector3.up);
                 wallsUvs.Add(hasUvs ? tileUvs[tileVertex] : Vector4.zero);
                 wallsUvs1.Add(hasUvs1 ? tileUvs1[tileVertex] : Vector4.zero);
+                wallsUvs2.Add(hasUvs2 ? tileUvs2[tileVertex] : Vector4.zero);
             }
             wallsIndices[indexPosition] = wallsVertex;
         }
@@ -157,6 +163,7 @@ public static class TerraceTileAssembly
         wallsMesh.SetNormals(wallsNormals);
         wallsMesh.SetUVs(0, wallsUvs);
         wallsMesh.SetUVs(1, wallsUvs1);
+        wallsMesh.SetUVs(2, wallsUvs2);
         wallsMesh.SetTriangles(wallsIndices, 0);
         wallsMesh.RecalculateBounds();
         return wallsMesh;
