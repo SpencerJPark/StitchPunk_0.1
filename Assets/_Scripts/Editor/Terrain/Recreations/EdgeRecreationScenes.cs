@@ -50,11 +50,13 @@ public static class EdgeRecreationScenes
         new Vector2(170, 500), new Vector2(120, 620), new Vector2(40, 720), new Vector2(0, 790)
     };
 
-    // No traced recess behind the cave arch: its two short side walls read as free-standing slabs (round 7); the arch stands in front of one run.
+    // Round 8 retrace: the left block's rim falls from the cave to an inner corner at x 1470, a small bite, then a block jutting toward
+    // the camera whose front rim sits at y 252-292, so the foot reaches y ~455 at x 1560 at 4 m (about 200 px per 4 m here).
     static readonly Vector2[] Edges2Rim =
     {
-        new Vector2(1228, 0), new Vector2(1236, 110), new Vector2(1290, 175), new Vector2(1300, 218), new Vector2(1440, 222),
-        new Vector2(1700, 238), new Vector2(1790, 282), new Vector2(1835, 300)
+        new Vector2(1228, 0), new Vector2(1236, 105), new Vector2(1282, 162), new Vector2(1330, 178), new Vector2(1400, 205),
+        new Vector2(1470, 236), new Vector2(1505, 226), new Vector2(1540, 252), new Vector2(1640, 266), new Vector2(1745, 282),
+        new Vector2(1800, 292), new Vector2(1835, 300)
     };
 
     // The outcrop ends at x ~1850 and its east side runs back north; round 3 extended it 30 m right, past the reference's end.
@@ -68,8 +70,8 @@ public static class EdgeRecreationScenes
     // A 6 cm step over the water reads as a wet edge; 15 cm read as a kerb; 3 cm z-fights with the water surface in blocks (round 7).
     const float Edges3SandHeightMetres = 1.66f;
     const float Edges3ShelfHeightMetres = 1.35f;
-    // 0.4 m under the surface: faint ledges under the deep colour (0.65 m vanished entirely, round 7).
-    const float Edges3LeftShelfHeightMetres = 1.2f;
+    // 0.3 m under: faint but visible top-left ledges (0.4 m vanished under the deep colour, round 8).
+    const float Edges3LeftShelfHeightMetres = 1.3f;
     const float Edges3NeedlesHeightMetres = Edges3SandHeightMetres + 0.35f;
 
     static readonly Vector2[] Edges3SandOutline =
@@ -266,19 +268,29 @@ public static class EdgeRecreationScenes
     const string GradePresetFolder = "Assets/ScriptableObjects/Terrain/GradePresets/";
 
     // One wall material serves every scene, so its values are the same for all three; per-scene wall looks ride on the grade preset.
+    // Hue solved from the open-wall median ((81,70,54) at (.86,.76,.66) vs reference (80,76,72); the dusk ambient is yellow, so blue
+    // sits highest), then x0.6 linear for the face region (.352 vs .274) once the atlas contrast was pulled in (round 8b).
+    // Then x1.12 for the face region (.247 vs .274) once rolled notches were off (round 8 final).
+    static readonly Color Edges2WallFaceColour = new Color(0.56f, 0.54f, 0.55f);
+    static readonly Color Edges2WallLipColour = new Color(0.67f, 0.64f, 0.64f);
+    static readonly Color Edges2WallFootColour = new Color(0.38f, 0.36f, 0.37f);
+
     static void ApplyRecreationWallValues()
     {
         Material wallMaterial = AssetDatabase.LoadAssetAtPath<Material>(WallMaterialPath);
         if (wallMaterial == null) return;
         // Minor facet creases inside a straight run read as curtain folds with hard tone steps (round 7).
         if (wallMaterial.HasProperty("_FacetToneSoftness")) wallMaterial.SetFloat("_FacetToneSoftness", 0.85f);
+        // The jitter hashes the quantised normal angle; smoothed minor-crease normals turn it into vertical stripes (round 8).
+        if (wallMaterial.HasProperty("_FacetValueJitter")) wallMaterial.SetFloat("_FacetValueJitter", 0f);
         EditorUtility.SetDirty(wallMaterial);
 
         TerrainGradePreset nightBlue = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_NightBlue.asset");
         if (nightBlue != null)
         {
             nightBlue.wallSnowColour = new Color(0.84f, 0.87f, 0.94f);
-            nightBlue.wallSnowCover = new Vector4(0.9f, 1.4f, 0.45f, 1.6f);
+            // Soft dabs (round 8) need a deeper spill: the reference scatters them over the upper ~40 % of the 7 m face.
+            nightBlue.wallSnowCover = new Vector4(1.0f, 2.6f, 0.6f, 1.6f);
             // Dapple placement is world-noise luck: picked by a 68-capture sweep scored on region luminance plus pattern correlation (round 7).
             nightBlue.cloudScaleMetres = 30f;
             nightBlue.cloudWind = new Vector2(0.342f, 0.940f);
@@ -289,13 +301,47 @@ public static class EdgeRecreationScenes
         TerrainGradePreset duskOlive = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_DuskOlive.asset");
         if (duskOlive != null)
         {
-            // Scaled by the measured reference / capture face rgb ratio (72,69,64) / (56,55,47), then x0.92 for the open wall (.33 vs .30) (round 7).
-            duskOlive.wallFaceColour = new Color(0.75f, 0.69f, 0.93f);
-            duskOlive.wallLipColour = new Color(0.83f, 0.77f, 1.02f);
-            duskOlive.wallFootColour = new Color(0.63f, 0.58f, 0.80f);
+            // Warm grey-brown on the big-plane plateau atlas; the blue-heavy round 7 values read as lavender plaster.
+            duskOlive.wallFaceColour = Edges2WallFaceColour;
+            duskOlive.wallLipColour = Edges2WallLipColour;
+            duskOlive.wallFootColour = Edges2WallFootColour;
+            Texture2D plateauAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/Cliffs/CliffFace_Plateau.png");
+            if (plateauAtlas != null) duskOlive.wallFaceAtlas = plateauAtlas;
             EditorUtility.SetDirty(duskOlive);
         }
+
+        TerrainGradePreset rainGrey = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_RainGrey.asset");
+        if (rainGrey != null)
+        {
+            // The sand's 6 cm step shows only its lip band: wet-sand grey instead of dark brown, so no ink line (round 8).
+            rainGrey.wallFaceColour = new Color(0.36f, 0.38f, 0.39f);
+            rainGrey.wallLipColour = new Color(0.44f, 0.46f, 0.47f);
+            rainGrey.wallFootColour = new Color(0.30f, 0.32f, 0.33f);
+            EditorUtility.SetDirty(rainGrey);
+        }
+
+        TerrainCliffStyle outcropStyle = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(CliffStyleFolder + "CliffStyle_Outcrop.asset");
+        if (outcropStyle != null)
+        {
+            // The traced corners carry the bites; rolled notches add a vertical ink crease per side (notch .35 = thin fins in round 8a,
+            // .1 still eight panel lines in 8c), so rolled detail is nearly off.
+            TerrainOutlineDetailSettings outcropDetail = outcropStyle.outlineDetail;
+            outcropDetail.runLengthMinMetres = 3f;
+            outcropDetail.runLengthMaxMetres = 8f;
+            outcropDetail.notchChancePerRun = 0.05f;
+            outcropDetail.jutChancePerRun = 0f;
+            outcropDetail.notchDepthMinMetres = 0.3f;
+            outcropDetail.notchDepthMaxMetres = 0.8f;
+            outcropDetail.notchWidthMinMetres = 2.5f;
+            outcropDetail.notchWidthMaxMetres = 5f;
+            outcropDetail.notchSideSkewMaxDegrees = 35f;
+            outcropStyle.outlineDetail = outcropDetail;
+            EditorUtility.SetDirty(outcropStyle);
+        }
     }
+
+    // A 2.1x, 0.55 m lane read as a planter kerb (round 8c).
+    static readonly Color Edges2RimLipMultiplier = new Color(1.6f, 1.5f, 1.5f, 1f);
 
     static void ApplyRecreationMaterialValues(int referenceNumber)
     {
@@ -303,10 +349,11 @@ public static class EdgeRecreationScenes
         if (referenceNumber == 1)
             groundFloats = new[] { ("_FootDriftWidth", 2.6f), ("_FootDriftSourceLayer", 3f) };
         else if (referenceNumber == 2)
-            groundFloats = new[] { ("_FootHatchWidth", 1.2f), ("_FootHatchStripDarken", 0.6f) };
+            groundFloats = new[] { ("_FootHatchWidth", 1.2f), ("_FootHatchStripDarken", 0.6f), ("_RimDarkenWidth", 0.4f), ("_RimDarkenRaggedness", 1f) };
         else
             // The needles bank sheds its own fill onto the sand as a sloped dirt band instead of a hatched step.
-            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 1f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f) };
+            // A wide ragged wet rim replaces the sand's hard bottom edge (round 8).
+            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 1.7f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f) };
 
         foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
         {
@@ -318,6 +365,9 @@ public static class EdgeRecreationScenes
             // Snow top's fill drifts onto the lower ground in dabs (Edges1 only).
             if (groundMaterial.HasProperty("_FootDrift"))
                 groundMaterial.SetVector("_FootDrift", referenceNumber == 1 ? new Vector4(0f, 1f, 0f, 0f) : referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 1f) : Vector4.zero);
+            // Edges2 uses the rim lane to lighten: above-1 multipliers turn the dark forest floor into a warm grey rock lip.
+            if (referenceNumber == 2 && groundMaterial.HasProperty("_RimDarkenColor"))
+                groundMaterial.SetColor("_RimDarkenColor", Edges2RimLipMultiplier);
             EditorUtility.SetDirty(groundMaterial);
         }
         ApplyRecreationWallValues();
@@ -387,7 +437,8 @@ public static class EdgeRecreationScenes
             palette.dirt = RecreationLayer(palette.dirt, darkBank, null, 0f, 1f);
             palette.grass = WithTuftShape(RecreationLayer(palette.grass, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
             palette.forest = WithTuftShape(RecreationLayer(palette.forest, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
-            palette.stone = WithTuftShape(RecreationLayer(palette.stone, LoadFill("Fill_MossTop"), mossTufts, 0f, 0f), 1.8f, 0.8f);
+            // The outcrop top is the same forest floor as the ground (trees stand on it); its rim lane lightens into a rounded rock lip (round 8).
+            palette.stone = WithTuftShape(RecreationLayer(palette.stone, forestFloor, mossTufts, 1f, 0f), 1.8f, 0.8f);
         }
         else
         {
@@ -396,7 +447,7 @@ public static class EdgeRecreationScenes
             palette.grass = RecreationLayer(palette.grass, seaFloor, null, 0f, 0f);
             palette.forest = RecreationLayer(palette.forest, needles, mossTufts, 0f, 0f);
             // The needles bank hatches the sand at its foot.
-            palette.stone = RecreationLayer(palette.stone, sand, null, 0.6f, 0f);
+            palette.stone = RecreationLayer(palette.stone, sand, null, 0.8f, 0f);
         }
         EditorUtility.SetDirty(palette);
         AssetDatabase.SaveAssets();
@@ -523,7 +574,7 @@ public static class EdgeRecreationScenes
             List<Vector2> rim = ProjectAll(camera, Edges2Rim, Edges2OutcropHeightMetres);
             CreatePlateau("Edges2_Outcrop", root, BuildEdges2OutcropPolygon(rim, ProjectAll(camera, Edges2OutcropEastSide, Edges2OutcropHeightMetres)),
                 Edges2OutcropHeightMetres, outcropStyle != null ? outcropStyle : rockStyle);
-            PlaceEdges2CaveArch(camera, root);
+            PlaceEdges2CaveMouth(camera, root);
             List<Vector2> bank = ProjectAll(camera, Edges2Bank, 0f);
             CreatePlateau("Edges2_DirtPit", root, BuildEdges2PitPolygon(bank), -0.6f, dirtBankStyle);
         }
@@ -596,6 +647,8 @@ public static class EdgeRecreationScenes
     const string Edges1AssetFolder ="Assets/Terrain/EdgeRecreations/Edges1/";
     // Pine_Snow carries its own snow; a tint above 1 on the dense dark cards turned them into saturated blue cones (round 7).
     static readonly Color Edges1SnowTreeTint = Color.white;
+    // Inked cards (round 8) land khaki p90 at (220,193,145) untinted vs the reference's (153,134,102) / p98 (211,184,135).
+    static readonly Color Edges2KhakiPineTint = new Color(0.86f, 0.84f, 0.80f);
 
     static Texture2D LoadTreeCard(string cardName)
     {
@@ -679,7 +732,7 @@ public static class EdgeRecreationScenes
             if (referenceNumber == 2)
             {
                 // The painted pine cards carry their own colour, so the tint is white.
-                khakiMaterial = LoadOrCreateTreeTintMaterial(Edges2AssetFolder, "M_Tree_Khaki", Color.white, LoadTreeCard("Pine_Khaki"));
+                khakiMaterial = LoadOrCreateTreeTintMaterial(Edges2AssetFolder, "M_Tree_Khaki", Edges2KhakiPineTint, LoadTreeCard("Pine_Khaki"));
                 blueGreyMaterial = LoadOrCreateTreeTintMaterial(Edges2AssetFolder, "M_Tree_BlueGrey", Color.white, pineBlueGrey);
             }
             else
@@ -760,40 +813,46 @@ public static class EdgeRecreationScenes
         return placedCount;
     }
 
-    static void PlaceEdges2CaveArch(Camera camera, Transform plateausRoot)
+    // A dark irregular hole ringed by moss and shadow, painted flat on the face; the masonry arch card read as a culvert (round 8).
+    static void PlaceEdges2CaveMouth(Camera camera, Transform plateausRoot)
     {
-        const float WidthMetres = 3.2f;
-        const float HeightMetres = 2.6f;
-        const float InFrontOfWallMetres = 0.08f;
-        const float NotchCentrePixelX = 1345f;
-        const float RecessedWallPixelY = 219f;
+        const float WidthMetres = 3.4f;
+        const float HeightMetres = 2.9f;
+        const float InFrontOfWallMetres = 0.15f;
+        const float MouthCentrePixelX = 1345f;
 
-        Vector3 wallFoot = PixelToPlane(camera, NotchCentrePixelX, RecessedWallPixelY, Edges2OutcropHeightMetres);
+        // The wall runs diagonally here (traced rim (1330,178)-(1400,205)); a south-facing card half sank into it (round 8).
+        Vector3 rimWest = PixelToPlane(camera, 1330f, 178f, Edges2OutcropHeightMetres);
+        Vector3 rimEast = PixelToPlane(camera, 1400f, 205f, Edges2OutcropHeightMetres);
+        Vector3 wallDirection = new Vector3(rimEast.x - rimWest.x, 0f, rimEast.z - rimWest.z).normalized;
+        Vector3 outwardNormal = new Vector3(wallDirection.z, 0f, -wallDirection.x);
+        if (outwardNormal.z > 0f) outwardNormal = -outwardNormal;
+        float alongFraction = (MouthCentrePixelX - 1330f) / (1400f - 1330f);
+        Vector3 wallFoot = Vector3.Lerp(rimWest, rimEast, alongFraction);
         wallFoot.y = 0f;
-        // The wall's outward normal faces the camera, which looks north (+z).
-        Vector3 outwardNormal = Vector3.back;
 
-        GameObject archObject = new GameObject("Edges2_CaveArch");
-        archObject.transform.SetParent(plateausRoot, false);
-        archObject.transform.position = wallFoot + outwardNormal * InFrontOfWallMetres;
+        GameObject mouthObject = new GameObject("Edges2_CaveMouth");
+        mouthObject.transform.SetParent(plateausRoot, false);
+        mouthObject.transform.position = wallFoot + outwardNormal * InFrontOfWallMetres;
+        mouthObject.transform.rotation = Quaternion.LookRotation(-outwardNormal, Vector3.up);
 
-        Mesh archMesh = new Mesh { name = "Edges2_CaveArchQuad" };
-        archMesh.vertices = new Vector3[]
+        Mesh mouthMesh = new Mesh { name = "Edges2_CaveMouthQuad" };
+        mouthMesh.vertices = new Vector3[]
         {
             new Vector3(-WidthMetres * 0.5f, 0f, 0f), new Vector3(-WidthMetres * 0.5f, HeightMetres, 0f),
             new Vector3(WidthMetres * 0.5f, HeightMetres, 0f), new Vector3(WidthMetres * 0.5f, 0f, 0f)
         };
-        archMesh.uv = new Vector2[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
-        archMesh.normals = new Vector3[] { outwardNormal, outwardNormal, outwardNormal, outwardNormal };
-        archMesh.triangles = new int[] { 0, 1, 2, 0, 2, 3 };
-        archMesh.RecalculateBounds();
-        archObject.AddComponent<MeshFilter>().sharedMesh = archMesh;
-        archObject.AddComponent<MeshRenderer>().sharedMaterial = LoadOrCreateCaveArchMaterial();
+        mouthMesh.uv = new Vector2[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
+        mouthMesh.normals = new Vector3[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
+        mouthMesh.triangles = new int[] { 0, 1, 2, 0, 2, 3 };
+        mouthMesh.RecalculateBounds();
+        mouthObject.AddComponent<MeshFilter>().sharedMesh = mouthMesh;
+        mouthObject.AddComponent<MeshRenderer>().sharedMaterial = LoadOrCreateCaveMouthMaterial();
     }
 
-    static Material LoadOrCreateCaveArchMaterial()
+    static Material LoadOrCreateCaveMouthMaterial()
     {
-        string materialPath = Edges2AssetFolder + "M_CaveArch.mat";
+        string materialPath = Edges2AssetFolder + "M_CaveMouth.mat";
         Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
         if (material == null)
         {
@@ -807,9 +866,9 @@ public static class EdgeRecreationScenes
             AssetDatabase.CreateAsset(material, materialPath);
         }
 
-        string texturePath = "Assets/PaintedGround/Textures/Recreations/CaveArch.png";
+        string texturePath = FillTextureFolder + "CaveMouth.png";
         Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
-        if (texture == null) Debug.LogWarning("[EdgeRecreations] Missing cave arch texture " + texturePath);
+        if (texture == null) Debug.LogWarning("[EdgeRecreations] Missing cave mouth texture " + texturePath);
         else material.SetTexture("_MainTex", texture);
         material.SetColor("_Tint", Color.white);
         material.SetFloat("_Cutoff", 0.5f);

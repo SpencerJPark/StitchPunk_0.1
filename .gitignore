@@ -116,3 +116,6 @@ Packages/playtest-copilot/Tools~/transcribe/.venv/
 /[Aa]ssets/SceneDependencyCache/
 /[Aa]ssets/SceneDependencyCache.meta
 /UIElementsSchema/
+
+# Look-round preview images written by Tools/terrain_edge_mock scripts
+Tools/terrain_edge_mock/previews/

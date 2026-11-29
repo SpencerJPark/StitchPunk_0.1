@@ -224,18 +224,22 @@ Shader "Painted/CliffFace"
                 return smoothstep(0.42, 0.68, clumpNoise) * 1.5;
             }
 
-            // Jittered grid of soft dabs, a bit wider than tall (3x3 cells searched so big dabs are not clipped at cell edges).
+            // Jittered grid of soft translucent dabs, a bit wider than tall (3x3 cells searched so big dabs are not clipped at cell edges).
             // Each cell has a random threshold; the dab shows when it is below coverage scaled by the clump field at the dab centre
-            // (skipped within 0.15 m of the wall top so the lip stays continuous). shade < 1 on a dab's lower third, a faint core > 1.
+            // (skipped within 0.15 m of the wall top so the lip stays continuous). Dab opacity is hashed per dab, fainter further below
+            // the rim (rimDepth > 0 enables that; dabs near the foot climb stay full). Masks accumulate as 1-(1-a)(1-b) so overlaps blend.
+            // ringTerm: ~1 on a soft lighter ring at 60-85 % of the radius, ~0.4 in the centre and on the lower third.
             float SnowDabGrid(float2 position, float cellMetres, float2 offsetMetres, float radiusMin, float radiusMax,
-                              float coverage, float seed, float wallHeight, out float shade)
+                              float coverage, float seed, float wallHeight, float peakOpacityMin, float peakOpacityMax,
+                              float rimDepth, float footClimb, out float ringTerm)
             {
-                shade = 1.0;
+                ringTerm = 1.0;
                 if (coverage <= 0.0)
                     return 0.0;
                 float2 gridPosition = (position + offsetMetres) / cellMetres;
                 float2 baseCell = floor(gridPosition);
-                float bestMask = 0.0;
+                float accumulatedMask = 0.0;
+                float strongestContribution = 0.0;
                 for (int offsetY = -1; offsetY <= 1; offsetY++)
                 {
                     for (int offsetX = -1; offsetX <= 1; offsetX++)
@@ -254,17 +258,32 @@ Shader "Painted/CliffFace"
                         float2 delta = (position + offsetMetres) - centre;
                         float2 squashedDelta = float2(delta.x / 1.25, delta.y);
                         float normalisedDistance = length(squashedDelta) / radius;
-                        float softWidth = min(0.05, radius * 0.8);
-                        float dabMask = 1.0 - smoothstep(radius - softWidth, radius, length(squashedDelta));
-                        if (dabMask > bestMask)
+                        float dabMask = 1.0 - smoothstep(0.35, 1.0, normalisedDistance);
+
+                        float peakOpacity = lerp(peakOpacityMin, peakOpacityMax, SnowCellHash(cell, seed + 40.0));
+                        float depthOpacity = 1.0;
+                        if (rimDepth > 0.0)
                         {
-                            bestMask = dabMask;
-                            float lowerShade = lerp(0.86, 1.0, smoothstep(-0.5, -0.2, delta.y / radius));
-                            shade = lowerShade * lerp(1.06, 1.0, smoothstep(0.3, 0.5, normalisedDistance));
+                            float rimFade = lerp(1.0, 0.45, saturate(centreHeightBelowTop / max(rimDepth, 0.001)));
+                            float centreHeightAboveFoot = centre.y - offsetMetres.y;
+                            float footFull = footClimb > 0.0 ? 1.0 - smoothstep(0.0, max(footClimb, 0.001), centreHeightAboveFoot) : 0.0;
+                            depthOpacity = max(rimFade, footFull);
+                        }
+                        float contribution = dabMask * peakOpacity * depthOpacity;
+
+                        float centreToRing = lerp(0.4, 1.0, smoothstep(0.3, 0.6, normalisedDistance));
+                        float lowerThird = lerp(0.4, 1.0, smoothstep(-0.5, -0.2, delta.y / radius));
+                        float dabRingTerm = centreToRing * lowerThird;
+
+                        accumulatedMask = 1.0 - (1.0 - accumulatedMask) * (1.0 - contribution);
+                        if (contribution > strongestContribution)
+                        {
+                            strongestContribution = contribution;
+                            ringTerm = dabRingTerm;
                         }
                     }
                 }
-                return bestMask;
+                return saturate(accumulatedMask);
             }
 
             half4 frag(Varyings IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
@@ -353,20 +372,21 @@ Shader "Painted/CliffFace"
                     float dabCoverage = max(rimLocalCoverage, footLocalCoverage);
 
                     float2 wallPosition = float2(IN.uv.x, heightAboveFoot);
-                    float shadeA;
-                    float shadeB;
-                    float shadeC;
-                    float maskA = SnowDabGrid(wallPosition, 0.32, float2(0.0, 0.0), 0.06, 0.28, dabCoverage, 1.0, wallHeight, shadeA);
-                    float maskB = SnowDabGrid(wallPosition, 0.23, float2(0.117, 0.083), 0.06, 0.28, dabCoverage, 2.0, wallHeight, shadeB);
-                    float maskC = SnowDabGrid(wallPosition, 0.15, float2(0.051, 0.139), 0.02, 0.045, _CliffSnowCover.z * 0.06, 3.0, wallHeight, shadeC);
+                    float ringTermA;
+                    float ringTermB;
+                    float ringTermC;
+                    float maskA = SnowDabGrid(wallPosition, 0.32, float2(0.0, 0.0), 0.06, 0.28, dabCoverage, 1.0, wallHeight, 0.55, 0.85, rimDepth, footClimb, ringTermA);
+                    float maskB = SnowDabGrid(wallPosition, 0.23, float2(0.117, 0.083), 0.06, 0.28, dabCoverage, 2.0, wallHeight, 0.55, 0.85, rimDepth, footClimb, ringTermB);
+                    float maskC = SnowDabGrid(wallPosition, 0.15, float2(0.051, 0.139), 0.02, 0.045, _CliffSnowCover.z * 0.06, 3.0, wallHeight, 0.5, 0.5, 0.0, 0.0, ringTermC);
 
-                    // Solid band in the top 4 cm so the lip joins the snowy top with no dark line.
-                    float rimSolidMask = saturate(rimCoverage * 4.0) * (1.0 - smoothstep(0.02, 0.05, heightBelowTop));
+                    // Solid band in the top 4 cm so the lip joins the snowy top with no dark line; its lower edge fades over 4-10 cm.
+                    float rimSolidMask = saturate(rimCoverage * 4.0) * (1.0 - smoothstep(0.04, 0.10, heightBelowTop));
 
-                    float snowMask = max(max(maskA, maskB), max(maskC, rimSolidMask));
-                    float snowShade = maskA >= maskB ? (maskA >= maskC ? shadeA : shadeC) : (maskB >= maskC ? shadeB : shadeC);
-                    snowShade = lerp(1.0, snowShade, 1.0 - rimSolidMask);
-                    float3 snowAlbedo = _CliffSnowColour.rgb * snowShade * lerp(1.0, facetTone, 0.4);
+                    float snowMask = saturate(1.0 - (1.0 - maskA) * (1.0 - maskB) * (1.0 - maskC) * (1.0 - rimSolidMask));
+                    float ringTerm = maskA >= maskB ? (maskA >= maskC ? ringTermA : ringTermC) : (maskB >= maskC ? ringTermB : ringTermC);
+                    ringTerm = lerp(ringTerm, 1.0, rimSolidMask);
+                    float3 snowBlueTint = _CliffSnowColour.rgb * float3(0.78, 0.84, 1.0);
+                    float3 snowAlbedo = lerp(snowBlueTint, _CliffSnowColour.rgb, ringTerm) * lerp(1.0, facetTone, 0.4);
                     albedo = lerp(albedo, snowAlbedo, snowMask);
                 }
 

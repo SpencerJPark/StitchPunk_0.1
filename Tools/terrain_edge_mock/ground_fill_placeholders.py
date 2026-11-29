@@ -5,6 +5,7 @@ Retune value per fill with FILL_GAIN (multiplies the final colour) without touch
 
 Run: python Tools/terrain_edge_mock/ground_fill_placeholders.py
 """
+import argparse
 import os
 
 import numpy as np
@@ -12,11 +13,11 @@ from PIL import Image
 
 SIZE = 1024
 OUTPUT_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "PaintedGround", "Textures", "Recreations")
-PREVIEW_FOLDER = "C:/Users/spenc/AppData/Local/Temp/claude/fbb2198090845187/16461881-ba7c-46cb-9b9e-9db356badffe/scratchpad/fills"
+DEFAULT_PREVIEW_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews")
 
 FILL_GAIN = {
     "Fill_Snow": 1.1,
-    "Fill_BlueGround": 1.52,
+    "Fill_BlueGround": 1.38,
     "Fill_ForestFloor": (0.95, 1.1, 1.25),
     "Fill_DarkBank": (1.05, 1.2, 1.5),
     "Fill_Sand": (0.98, 0.96, 0.91),
@@ -36,6 +37,13 @@ SAND_BASE_COLOUR = (190, 186, 175)
 SAND_SMALL_PEBBLES = 1400
 SAND_STONES = 90
 SAND_PALE_GRAINS = 1500
+SAND_WET_COVERAGE_CENTRE = 0.45
+SAND_WET_DARKEN = 0.13
+SAND_WET_TINT = (150, 152, 150)
+SAND_WET_TINT_AMOUNT = 0.35
+SAND_DRY_BRIGHTEN = 1.09
+SAND_WET_PEBBLES = 1800
+SAND_WET_SEED = 1031
 MOSS_BASE_COLOUR = (44, 58, 42)
 
 
@@ -307,7 +315,22 @@ def build_sand(rng):
     stones = scatter_pebbles(rng, stone_acceptance, SAND_STONES, 3.0, 4.5)
     rgb = stamp_pebbles_with_shadow_edge(rgb, stones, (118, 128, 143), 0.65)
     pale_grains = scatter_pebbles(rng, pebble_acceptance, SAND_PALE_GRAINS, 0.8, 1.4)
-    return composite(rgb, pale_grains * 0.7, (232, 230, 222))
+    rgb = composite(rgb, pale_grains * 0.7, (232, 230, 222))
+    return add_sand_wet_dapple(np.random.default_rng(SAND_WET_SEED), rgb)
+
+
+def add_sand_wet_dapple(wet_rng, rgb):
+    # Own RNG so the dry-sand streams above stay identical to before this pass.
+    clump_field = unit_field(wet_rng, 26) * 0.8 + unit_field(wet_rng, 11) * 0.45
+    wetness = smoothstep(SAND_WET_COVERAGE_CENTRE - 0.25, SAND_WET_COVERAGE_CENTRE + 0.25, clump_field)
+    wet_mask = wetness[..., None]
+    wet_colour = rgb * (1.0 - SAND_WET_DARKEN)
+    wet_colour = wet_colour * (1.0 - SAND_WET_TINT_AMOUNT) + np.array(SAND_WET_TINT, dtype=np.float64)[None, None, :] * (1.0 - SAND_WET_DARKEN) * SAND_WET_TINT_AMOUNT
+    rgb = rgb * SAND_DRY_BRIGHTEN * (1.0 - wet_mask) + wet_colour * wet_mask
+    wet_pebbles = scatter_pebbles(wet_rng, 0.04 + 0.96 * wetness, SAND_WET_PEBBLES, 1.0, 2.4)
+    lit_tops = np.clip(wet_pebbles - np.roll(wet_pebbles, 1, axis=0), 0.0, 1.0)
+    rgb = composite(rgb, wet_pebbles * 0.9, (70, 72, 74))
+    return composite(rgb, lit_tops * 0.85, (200, 200, 196))
 
 
 def build_sea_floor(rng):
@@ -400,13 +423,16 @@ FILLS = [
 
 
 def main():
+    argument_parser = argparse.ArgumentParser()
+    argument_parser.add_argument("--preview-folder", default=DEFAULT_PREVIEW_FOLDER)
+    preview_folder = argument_parser.parse_args().preview_folder
     os.makedirs(OUTPUT_FOLDER, exist_ok=True)
-    os.makedirs(PREVIEW_FOLDER, exist_ok=True)
+    os.makedirs(preview_folder, exist_ok=True)
     for name, builder, seed in FILLS:
         rgb_255 = builder(np.random.default_rng(seed)) * np.asarray(FILL_GAIN[name], dtype=np.float64)
         pixels = np.round(np.clip(rgb_255, 0.0, 255.0)).astype(np.uint8)
         Image.fromarray(pixels, "RGB").save(os.path.join(OUTPUT_FOLDER, name + ".png"))
-        Image.fromarray(np.tile(pixels, (2, 2, 1)), "RGB").save(os.path.join(PREVIEW_FOLDER, name + "_2x2.png"))
+        Image.fromarray(np.tile(pixels, (2, 2, 1)), "RGB").save(os.path.join(preview_folder, name + "_2x2.png"))
         lum = luminance(pixels.astype(np.float64) / 255.0)
         low, high = np.percentile(lum, [10, 90])
         mean_srgb = pixels.reshape(-1, 3).mean(axis=0)

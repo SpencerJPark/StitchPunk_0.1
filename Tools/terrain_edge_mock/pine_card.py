@@ -14,7 +14,8 @@ CARD_HEIGHT = 512
 SUPERSAMPLE = 4
 OUTPUT_DIRECTORY = r"C:\Users\spenc\Documents\GitHub\Stitch_Punk\Assets\PaintedGround\Textures\Recreations"
 PREVIEW_PATH = sys.argv[1] if len(sys.argv) > 1 else None
-INK_COLOR = (24, 22, 20)
+INK_COLOR = (18, 14, 12)
+OUTLINE_THICKNESS = 3.0
 TRUNK_COLOR = (62, 48, 38)
 CENTER_X = 128.0
 FOLIAGE_TOP_Y = 14.0
@@ -25,10 +26,10 @@ TIER_COUNT = 8
 FIRST_TIER_Y = 34.0
 LAST_TIER_Y = 372.0
 PALETTES = {
-    "Pine_Khaki": {"light": (142, 134, 112), "mid": (90, 86, 70), "shadow": (30, 30, 24)},
-    "Pine_BlueGrey": {"light": (112, 130, 144), "mid": (62, 76, 88), "shadow": (16, 22, 28)},
-    "Pine_Snow": {"light": (70, 84, 100), "mid": (52, 64, 80), "shadow": (40, 52, 66),
-                  "snow_lit": (205, 214, 232), "snow_edge": (150, 160, 185)},
+    "Pine_Khaki": {"light": (236, 212, 154), "mid": (150, 128, 88), "shadow": (52, 36, 22), "deep": (28, 18, 10)},
+    "Pine_BlueGrey": {"light": (158, 170, 170), "mid": (108, 121, 124), "shadow": (26, 34, 52), "deep": (14, 18, 30)},
+    "Pine_Snow": {"light": (70, 84, 100), "mid": (52, 64, 80), "shadow": (40, 52, 66), "deep": (20, 26, 38),
+                  "snow_lit": (225, 232, 245), "snow_edge": (150, 165, 200)},
 }
 
 
@@ -101,50 +102,54 @@ def draw_clump(canvas, rng, palette, root_x, root_y, length, side, root_angle, s
         lit_sign = -side
     lit_edge = offset_edge(centre_x, centre_y, tangent_x, tangent_y, half_widths, lit_sign)
     shade_edge = offset_edge(centre_x, centre_y, tangent_x, tangent_y, half_widths, -lit_sign)
+    inner_shade_edge = offset_edge(centre_x, centre_y, tangent_x, tangent_y, half_widths * 0.45, -lit_sign)
+    lit_inner_edge = offset_edge(centre_x, centre_y, tangent_x, tangent_y, half_widths * 0.8, lit_sign)
     centre_line = np.stack([centre_x, centre_y], axis=1)
-    fill_polygon(canvas, np.concatenate([left_edge, right_edge[::-1]]), blend(palette["shadow"], palette["mid"], 0.4))
-    lit_strength = rng.uniform(0.45, 0.75)
-    fill_polygon(canvas, np.concatenate([lit_edge[3:], centre_line[3:][::-1]]), depth_color(palette, lit_strength))
-    draw_line_strip(canvas, centre_line[2:-3], blend(palette["shadow"], palette["mid"], 0.1), 1.3)
-    for sample in range(3, 38, 2):
+    outline = np.concatenate([left_edge, right_edge[::-1]])
+    fill_polygon(canvas, outline, palette["shadow"])
+    fill_polygon(canvas, np.concatenate([shade_edge[4:], inner_shade_edge[4:][::-1]]), palette["deep"])
+    fill_polygon(canvas, np.concatenate([lit_edge[2:], centre_line[2:][::-1]]), palette["mid"])
+    light_mix = rng.uniform(0.0, 0.1)
+    fill_polygon(canvas, np.concatenate([lit_inner_edge[3:27], centre_line[3:27][::-1]]),
+                 blend(palette["light"], palette["mid"], light_mix))
+    for sample in range(3, 36, 2):
         for sign in (1.0, -1.0):
             is_lit = sign == lit_sign
-            reach = half_widths[sample] * rng.uniform(1.0, 1.35) + 1.5
+            reach = half_widths[sample] * rng.uniform(0.55, 0.92)
             start = (centre_x[sample], centre_y[sample])
             outward_x = -tangent_y[sample] * sign
             outward_y = tangent_x[sample] * sign
             end = (start[0] + outward_x * reach + tangent_x[sample] * 3.0, start[1] + outward_y * reach + tangent_y[sample] * 3.0)
-            depth = rng.uniform(0.55, 0.95) if is_lit else rng.uniform(0.05, 0.4)
-            draw_line(canvas, start, end, depth_color(palette, depth), 1.2)
-    draw_line_strip(canvas, shade_edge[6:-2], INK_COLOR, 1.6)
+            color = blend(palette["light"], palette["mid"], rng.uniform(0.0, 0.4)) if is_lit and sample < 26 else                 (palette["mid"] if is_lit else palette["deep"])
+            draw_line(canvas, start, end, color, 1.4)
     if "snow_lit" in palette:
         draw_snow_cap(canvas, palette, centre_x, centre_y, tangent_x, tangent_y, half_widths, lit_sign, snow_rng)
+    cv2.polylines(canvas, [scaled(outline)], True, rgb_to_bgra(INK_COLOR), int(OUTLINE_THICKNESS * SUPERSAMPLE), cv2.LINE_AA)
+
+
+def draw_snow_dab(canvas, palette, centre, radius_x, radius_y):
+    center_pixels = tuple(int(value) for value in scaled([centre])[0])
+    axes_pixels = (max(1, int(radius_x * SUPERSAMPLE)), max(1, int(radius_y * SUPERSAMPLE)))
+    cv2.ellipse(canvas, center_pixels, axes_pixels, 0, 0, 360, rgb_to_bgra(palette["snow_edge"]), -1, cv2.LINE_AA)
+    lifted_centre = (center_pixels[0], center_pixels[1] - int(radius_y * 0.38 * SUPERSAMPLE))
+    lit_axes = (max(1, int(axes_pixels[0] * 0.9)), max(1, int(axes_pixels[1] * 0.7)))
+    cv2.ellipse(canvas, lifted_centre, lit_axes, 0, 0, 360, rgb_to_bgra(palette["snow_lit"]), -1, cv2.LINE_AA)
+
+
+def draw_snow_cap(canvas, palette, centre_x, centre_y, tangent_x, tangent_y, half_widths, lit_sign, snow_rng):
+    if snow_rng.uniform() > 0.4:  # snow gathers in clumps, not on every frond
+        return
+    for _ in range(int(snow_rng.integers(2, 4))):
+        index = int(snow_rng.integers(4, 22))
+        inset = snow_rng.uniform(0.3, 0.55)
+        dab_x = centre_x[index] + -tangent_y[index] * lit_sign * half_widths[index] * inset
+        dab_y = centre_y[index] + tangent_x[index] * lit_sign * half_widths[index] * inset
+        radius_x = max(3.0, half_widths[index] * snow_rng.uniform(0.55, 0.85))
+        draw_snow_dab(canvas, palette, (dab_x, dab_y), radius_x, radius_x * snow_rng.uniform(0.6, 0.85))
 
 
 def draw_line_strip(canvas, points, color, thickness):
     cv2.polylines(canvas, [scaled(points)], False, rgb_to_bgra(color), max(1, int(thickness * SUPERSAMPLE)), cv2.LINE_AA)
-
-
-def draw_snow_cap(canvas, palette, centre_x, centre_y, tangent_x, tangent_y, half_widths, lit_sign, snow_rng):
-    cap_end = int(snow_rng.integers(18, 24))
-    cap_indices = np.arange(2, cap_end)
-    reach = np.maximum(half_widths, 1.0)
-    for inset, color in ((1.0, palette["snow_edge"]), (0.8, palette["snow_lit"])):
-        lit_side = offset_edge(centre_x, centre_y, tangent_x, tangent_y, reach * 1.05 * inset, lit_sign)[cap_indices]
-        shade_side = offset_edge(centre_x, centre_y, tangent_x, tangent_y, reach * 0.55 * inset, -lit_sign)[cap_indices]
-        crossing_steps = 14
-        mix = np.linspace(0.0, 1.0, crossing_steps)
-        scallop = np.abs(np.sin(mix * math.pi * 3.0)) * 3.2
-        base_x = lit_side[-1, 0] * (1 - mix) + shade_side[-1, 0] * mix
-        base_y = lit_side[-1, 1] * (1 - mix) + shade_side[-1, 1] * mix + scallop + (0.0 if inset == 1.0 else -2.0)
-        lower_edge = np.stack([base_x, base_y], axis=1)
-        fill_polygon(canvas, np.concatenate([lit_side, lower_edge, shade_side[::-1]]), color)
-    for _ in range(5):
-        mix = snow_rng.uniform(0.1, 0.9)
-        index = cap_end - 1
-        start_x = centre_x[index] + (-tangent_y[index]) * lit_sign * reach[index] * (1.0 - 2.0 * mix)
-        start_y = centre_y[index] + 1.0 + abs(math.sin(mix * math.pi * 3.0)) * 3.0
-        draw_line(canvas, (start_x, start_y), (start_x + tangent_x[index] * 5.0, start_y + 6.0), palette["mid"], 1.3)
 
 
 def draw_trunk(canvas):
@@ -161,7 +166,7 @@ def draw_trunk(canvas):
 
 def draw_tip(canvas, palette):
     tip = [(CENTER_X - 7, 52), (CENTER_X - 2, 22), (CENTER_X + 1, 8), (CENTER_X + 4, 22), (CENTER_X + 8, 52)]
-    cv2.fillPoly(canvas, [scaled(tip)], rgb_to_bgra(blend(palette["shadow"], palette["mid"], 0.7)))
+    cv2.fillPoly(canvas, [scaled(tip)], rgb_to_bgra(palette["mid"]))
     cv2.polylines(canvas, [scaled(tip)], True, rgb_to_bgra(INK_COLOR), int(2.0 * SUPERSAMPLE), cv2.LINE_AA)
 
 
@@ -180,7 +185,7 @@ def draw_tier(canvas, rng, palette, tier_y, tier_progress, snow_rng):
     # dark core so no background shows between the clump roots in the inner part of the tree
     fill_polygon(canvas, [(CENTER_X - core_top_half, tier_y + 4.0), (CENTER_X + core_top_half, tier_y + 4.0),
                           (CENTER_X + core_bottom_half, core_bottom_y), (CENTER_X - core_bottom_half, core_bottom_y)],
-                 blend(palette["shadow"], palette["mid"], 0.25))
+                 palette["deep"])
     clump_specs = []
     for side in (-1.0, 1.0):
         per_side = 3
@@ -217,7 +222,8 @@ def downsample(canvas):
     small = cv2.resize(premultiplied, (CARD_WIDTH, CARD_HEIGHT), interpolation=cv2.INTER_AREA)
     small_alpha = small[:, :, 3:4] / 255.0
     color = np.where(small_alpha > 1e-4, small[:, :, :3] / np.maximum(small_alpha, 1e-4), 0.0)
-    return np.clip(np.concatenate([color, small[:, :, 3:4]], axis=2), 0, 255).astype(np.uint8)
+    binary_alpha = np.where(small[:, :, 3:4] >= 128.0, 255.0, 0.0)
+    return np.clip(np.concatenate([color, binary_alpha], axis=2), 0, 255).astype(np.uint8)
 
 
 def report(name, image_bgra):
@@ -231,6 +237,14 @@ def report(name, image_bgra):
     cv2.fillConvexPoly(hull_mask, hull, 1)
     coverage = (opaque & (hull_mask > 0)).sum() / max(1, hull_mask.sum())
     print(f"{name}: hull coverage {coverage:.3f}")
+    visible = image_bgra[:, :, 3] > 0
+    partial_fraction = ((image_bgra[:, :, 3] > 0) & (image_bgra[:, :, 3] < 255)).sum() / max(1, visible.sum())
+    brightness = image_bgra[:, :, :3][visible].astype(np.float32).mean(axis=1)
+    percentiles = np.percentile(brightness, [5, 10, 50, 90, 98])
+    mean_rgb = image_bgra[:, :, :3][visible].mean(axis=0)[::-1]
+    print(f"{name}: brightness p5 {percentiles[0]:.0f} p10 {percentiles[1]:.0f} p50 {percentiles[2]:.0f} "
+          f"p90 {percentiles[3]:.0f} p98 {percentiles[4]:.0f} mean rgb {tuple(int(value) for value in mean_rgb)} "
+          f"partial alpha {partial_fraction:.4f}")
     print(f"{name}: bbox {width}x{height} width/height {width / height:.3f} width/card {width / CARD_WIDTH:.2f}")
 
 

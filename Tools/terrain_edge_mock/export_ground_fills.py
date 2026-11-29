@@ -16,7 +16,7 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 FILL_DIR = os.path.join(REPO, "Assets", "PaintedGround", "Textures", "EdgeTiles", "Fills")
 TEMPLATE_META = os.path.join(REPO, "Assets", "PaintedGround", "Textures", "EdgeTiles", "T_EdgeAtlas_GrassOverDirt.png.meta")
 FOLDER_META_SOURCE = os.path.join(REPO, "Assets", "PaintedGround", "Textures", "EdgeTiles.meta")
-PREVIEW_PATH = "C:/Users/spenc/AppData/Local/Temp/claude/fbb2198090845187/b95f0095-1d15-486c-88fa-a5895636278a/scratchpad/fills_preview.png"
+PREVIEW_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews", "fills_preview.png")
 NAMES = {mock.DIRT: "Dirt", mock.GRASS: "Grass", mock.FOREST: "Forest", mock.STONE: "Stone"}
 
 
@@ -149,6 +149,7 @@ def main():
         row, column = divmod(index, 2)
         two_by_two = Image.fromarray(np.tile(images[biome], (2, 2, 1)), "RGB").resize((tile * 2, tile * 2), Image.LANCZOS)
         sheet.paste(two_by_two, (column * tile * 2, row * tile * 2))
+    os.makedirs(os.path.dirname(PREVIEW_PATH), exist_ok=True)
     sheet.resize((1600, 1600), Image.LANCZOS).save(PREVIEW_PATH)
 
 
