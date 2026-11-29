@@ -10,6 +10,25 @@ public static class TerrainOutlineDetail
     private const float RaggedFloorOffsetFractionOfDepth = 0.35f;
     private const float MinNotchWidthMetres = 0.4f;
     private const uint SlabSeedSalt = 0x5BD1E995u;
+    private const uint CoarseCrumbleSalt = 0x1B873593u;
+    private const uint FineCrumbleSalt = 0xCC9E2D51u;
+    private const float CoarseSplitMinSegmentMetres = 2f;
+    private const float CoarseSubRunMinMetres = 1f;
+    private const float CoarseSubRunMaxMetres = 3f;
+    private const float CoarsePushMinMetres = 0.1f;
+    private const float CoarsePushMaxMetres = 0.45f;
+    private const float CoarsePushCapFractionOfRun = 0.3f;
+    private const float FineSplitMinSegmentMetres = 0.6f;
+    private const float FineSplitChance = 0.6f;
+    private const float FineSubRunMinMetres = 0.3f;
+    private const float FineSubRunMaxMetres = 0.9f;
+    private const float FinePushMinMetres = 0.03f;
+    private const float FinePushMaxMetres = 0.15f;
+    private const float FineBiteChancePerBreak = 0.2f;
+    private const float FineBiteWidthMinMetres = 0.3f;
+    private const float FineBiteWidthMaxMetres = 0.6f;
+    private const float FineBiteDepthMinMetres = 0.15f;
+    private const float FineBiteDepthMaxMetres = 0.35f;
 
     private class NotchFeature
     {
@@ -98,7 +117,121 @@ public static class TerrainOutlineDetail
             isControl = new List<bool>(new bool[outline.Count]);
             RemoveCloseNeighbours(outline, isControl);
         }
+
+        outline = CrumbleOutline(outline, seed);
+        isControl = new List<bool>(new bool[outline.Count]);
+        RemoveCloseNeighbours(outline, isControl);
         return outline;
+    }
+
+    // MC-D4b: rocky at every scale. Runs stay straight; breaks push sideways so corners are hard, never a wiggle.
+    private static List<float2> CrumbleOutline(List<float2> outline, uint seed)
+    {
+        if (outline.Count < 3)
+        {
+            return outline;
+        }
+        List<float2> coarse = CrumbleLevel(outline, seed, CoarseCrumbleSalt, false);
+        if (SelfIntersects(coarse))
+        {
+            coarse = outline;
+        }
+        List<float2> fine = CrumbleLevel(coarse, seed, FineCrumbleSalt, true);
+        if (SelfIntersects(fine))
+        {
+            fine = coarse;
+        }
+        return fine;
+    }
+
+    private static List<float2> CrumbleLevel(List<float2> polygon, uint seed, uint salt, bool isFineLevel)
+    {
+        List<float2> crumbled = new List<float2>(polygon.Count * 3);
+        for (int segmentIndex = 0; segmentIndex < polygon.Count; segmentIndex++)
+        {
+            Unity.Mathematics.Random rng = new Unity.Mathematics.Random(math.max(1u, math.hash(new uint2(seed ^ salt, (uint)segmentIndex))));
+            float2 segmentStart = polygon[segmentIndex];
+            float2 segmentEnd = polygon[(segmentIndex + 1) % polygon.Count];
+            if (isFineLevel)
+            {
+                AppendFineCrumbledSegment(crumbled, segmentStart, segmentEnd, ref rng);
+            }
+            else
+            {
+                AppendCoarseCrumbledSegment(crumbled, segmentStart, segmentEnd, ref rng);
+            }
+        }
+        return crumbled;
+    }
+
+    private static void AppendCoarseCrumbledSegment(List<float2> output, float2 segmentStart, float2 segmentEnd, ref Unity.Mathematics.Random rng)
+    {
+        output.Add(segmentStart);
+        float2 delta = segmentEnd - segmentStart;
+        float length = math.length(delta);
+        if (length <= CoarseSplitMinSegmentMetres)
+        {
+            return;
+        }
+        float2 direction = delta / length;
+        float2 outwardNormal = new float2(direction.y, -direction.x);
+
+        List<float> breakDistances = new List<float>();
+        float cursor = rng.NextFloat(CoarseSubRunMinMetres, CoarseSubRunMaxMetres);
+        while (length - cursor >= CoarseSubRunMinMetres)
+        {
+            breakDistances.Add(cursor);
+            cursor += rng.NextFloat(CoarseSubRunMinMetres, CoarseSubRunMaxMetres);
+        }
+        for (int breakIndex = 0; breakIndex < breakDistances.Count; breakIndex++)
+        {
+            float previousDistance = breakIndex == 0 ? 0f : breakDistances[breakIndex - 1];
+            float nextDistance = breakIndex == breakDistances.Count - 1 ? length : breakDistances[breakIndex + 1];
+            float shorterNeighbourRun = math.min(breakDistances[breakIndex] - previousDistance, nextDistance - breakDistances[breakIndex]);
+            float pushMetres = math.min(rng.NextFloat(CoarsePushMinMetres, CoarsePushMaxMetres), shorterNeighbourRun * CoarsePushCapFractionOfRun);
+            float signedPush = rng.NextBool() ? pushMetres : -pushMetres;
+            output.Add(segmentStart + direction * breakDistances[breakIndex] + outwardNormal * signedPush);
+        }
+    }
+
+    private static void AppendFineCrumbledSegment(List<float2> output, float2 segmentStart, float2 segmentEnd, ref Unity.Mathematics.Random rng)
+    {
+        output.Add(segmentStart);
+        float2 delta = segmentEnd - segmentStart;
+        float length = math.length(delta);
+        // Leaving some coarse runs whole keeps long straight faces next to the fine chatter.
+        if (length <= FineSplitMinSegmentMetres || rng.NextFloat() >= FineSplitChance)
+        {
+            return;
+        }
+        float2 direction = delta / length;
+        float2 outwardNormal = new float2(direction.y, -direction.x);
+
+        float cursor = rng.NextFloat(FineSubRunMinMetres, FineSubRunMaxMetres);
+        // Pushes wander from the previous one: independent signs drew a regular sawtooth on a leaned wall (round 11).
+        float previousPush = 0f;
+        while (length - cursor >= FineSubRunMinMetres)
+        {
+            if (rng.NextFloat() < FineBiteChancePerBreak)
+            {
+                float biteWidth = rng.NextFloat(FineBiteWidthMinMetres, FineBiteWidthMaxMetres);
+                if (cursor + biteWidth <= length - FineSubRunMinMetres)
+                {
+                    float biteDepth = rng.NextFloat(FineBiteDepthMinMetres, FineBiteDepthMaxMetres);
+                    float signedDepth = rng.NextBool() ? biteDepth : -biteDepth;
+                    output.Add(segmentStart + direction * cursor + outwardNormal * signedDepth);
+                    // The far side steps back at a different depth, so a bite reads as a broken chunk, not a rectangular notch.
+                    output.Add(segmentStart + direction * (cursor + biteWidth) + outwardNormal * (signedDepth * rng.NextFloat(0.35f, 1f)));
+                    cursor += biteWidth + rng.NextFloat(FineSubRunMinMetres, FineSubRunMaxMetres);
+                    continue;
+                }
+            }
+            float pushMetres = rng.NextFloat(FinePushMinMetres, FinePushMaxMetres);
+            float signedPush = math.clamp(previousPush * 0.6f + (rng.NextBool() ? pushMetres : -pushMetres) * 0.7f, -FinePushMaxMetres, FinePushMaxMetres);
+            previousPush = signedPush;
+            output.Add(segmentStart + direction * cursor + outwardNormal * signedPush);
+            cursor += rng.NextFloat(FineSubRunMinMetres, FineSubRunMaxMetres);
+        }
     }
 
     public static List<List<float2>> BuildBreakawaySlabs(IReadOnlyList<float2> detailedOutlineLocal, IReadOnlyList<float2> controlPointsLocal, in TerrainOutlineDetailSettings settings, uint seed)

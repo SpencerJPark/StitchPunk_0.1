@@ -87,8 +87,9 @@ Material:
     - _PatchSize: 35
     - _PointLightBoost: 1
     - _RimDarkenRaggedness: 1
-    - _RimDarkenWidth: 0.4
+    - _RimDarkenWidth: 0.18
     - _RimWetDappleReach: 2.6
+    - _RimWetMarginWidth: 1.2
     - _SecondBlend: 1
     - _SecondScale: 0.61
     - _ShadowStrength: 0.6
@@ -108,8 +109,10 @@ Material:
     - _MacroLight: {r: 0.58, g: 0.54999995, b: 0.47999996, a: 1}
     - _RimColor: {r: 0.95, g: 0.92, b: 0.8, a: 0}
     - _RimDarken: {r: 0, g: 0, b: 0, a: 1}
-    - _RimDarkenColor: {r: 1.6, g: 1.5, b: 1.5, a: 1}
+    - _RimDarkenColor: {r: 1.25, g: 1.22, b: 1.2, a: 1}
     - _RimWetDapple: {r: 0, g: 0, b: 0, a: 0}
+    - _RimWetMargin: {r: 0, g: 0, b: 0, a: 0}
+    - _RimWetMarginColor: {r: 0.62, g: 0.64, b: 0.67, a: 1}
     - _SplatBounds: {r: 50, g: -150, b: 100, a: 100}
     - _TerraceCornerOrigin: {r: 0, g: 0, b: 2, a: 0}
     - _TileSizes: {r: 12, g: 12, b: 12, a: 12}

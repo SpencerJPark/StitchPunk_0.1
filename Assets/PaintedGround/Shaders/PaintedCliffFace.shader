@@ -112,6 +112,7 @@ Shader "Painted/CliffFace"
                 float3 normalOS   : NORMAL;
                 float2 uv         : TEXCOORD0;
                 float2 uv1        : TEXCOORD1;
+                float2 uv2        : TEXCOORD2;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -124,6 +125,7 @@ Shader "Painted/CliffFace"
                 float  wallHeight : TEXCOORD3;
                 half   fogFactor  : TEXCOORD4;
                 float  reliefCode : TEXCOORD5;
+                float  wallSkin   : TEXCOORD6;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -140,6 +142,7 @@ Shader "Painted/CliffFace"
                 OUT.uv         = IN.uv;
                 OUT.wallHeight = IN.uv1.x;
                 OUT.reliefCode = IN.uv1.y;
+                OUT.wallSkin   = IN.uv2.x;
                 OUT.fogFactor  = ComputeFogFactor(OUT.positionCS.z);
                 return OUT;
             }
@@ -331,12 +334,24 @@ Shader "Painted/CliffFace"
                 return float2(darkMask, litMask);
             }
 
+            // Up-facing treads have near-constant wall v, so wall gradients collapse to mip 0 and alias; planar world-xz sampling keeps proper gradients there.
+            float4 SampleAtlasBlendedForUpFacing(TEXTURE2D_PARAM(atlas, samplerState), float2 wallUv, float2 wallGradX, float2 wallGradY, float2 planarUv, float2 planarGradX, float2 planarGradY, float upFacing)
+            {
+                float4 wallValue = SAMPLE_TEXTURE2D_GRAD(atlas, samplerState, wallUv, wallGradX, wallGradY);
+                float4 planarValue = SAMPLE_TEXTURE2D_GRAD(atlas, samplerState, planarUv, planarGradX, planarGradY);
+                return lerp(wallValue, planarValue, upFacing);
+            }
+
             half4 frag(Varyings IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
 
                 float3 normalWS = normalize(IN.normalWS) * (isFrontFace ? 1.0 : -1.0);
+                float upFacing = smoothstep(0.55, 0.8, normalWS.y);
+                float2 planarUvBase = IN.positionWS.xz / 8.0;
+                float2 planarGradX = ddx(planarUvBase);
+                float2 planarGradY = ddy(planarUvBase);
 
                 float heightAboveFoot = IN.uv.y;
                 float wallHeight = max(IN.wallHeight, 0.01);
@@ -381,15 +396,15 @@ Shader "Painted/CliffFace"
                 float lipValue;
                 if (_CliffGradeFaceAtlasEnabled > 0.5)
                 {
-                    footValue = SAMPLE_TEXTURE2D_GRAD(_CliffGradeFaceAtlas, sampler_linear_repeat, float2(atlasU, footV), footGradX, footGradY).r;
-                    bodyValue = SAMPLE_TEXTURE2D_GRAD(_CliffGradeFaceAtlas, sampler_linear_repeat, float2(atlasU, bodyV), bodyGradX, bodyGradY).r;
-                    lipValue  = SAMPLE_TEXTURE2D_GRAD(_CliffGradeFaceAtlas, sampler_linear_repeat, float2(atlasU, lipV), lipGradX, lipGradY).r;
+                    footValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_linear_repeat), float2(atlasU, footV), footGradX, footGradY, planarUvBase + float2(0.0, 0.1), planarGradX, planarGradY, upFacing).r;
+                    bodyValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_linear_repeat), float2(atlasU, bodyV), bodyGradX, bodyGradY, planarUvBase + float2(0.31, 0.5), planarGradX, planarGradY, upFacing).r;
+                    lipValue  = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_linear_repeat), float2(atlasU, lipV), lipGradX, lipGradY, planarUvBase + float2(0.67, 0.9), planarGradX, planarGradY, upFacing).r;
                 }
                 else
                 {
-                    footValue = SAMPLE_TEXTURE2D_GRAD(_FaceAtlas, sampler_linear_repeat, float2(atlasU, footV), footGradX, footGradY).r;
-                    bodyValue = SAMPLE_TEXTURE2D_GRAD(_FaceAtlas, sampler_linear_repeat, float2(atlasU, bodyV), bodyGradX, bodyGradY).r;
-                    lipValue  = SAMPLE_TEXTURE2D_GRAD(_FaceAtlas, sampler_linear_repeat, float2(atlasU, lipV), lipGradX, lipGradY).r;
+                    footValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_linear_repeat), float2(atlasU, footV), footGradX, footGradY, planarUvBase + float2(0.0, 0.1), planarGradX, planarGradY, upFacing).r;
+                    bodyValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_linear_repeat), float2(atlasU, bodyV), bodyGradX, bodyGradY, planarUvBase + float2(0.31, 0.5), planarGradX, planarGradY, upFacing).r;
+                    lipValue  = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_linear_repeat), float2(atlasU, lipV), lipGradX, lipGradY, planarUvBase + float2(0.67, 0.9), planarGradX, planarGradY, upFacing).r;
                 }
 
                 // Lip wins over foot wins over body, seams blended over 5 cm.
@@ -408,7 +423,7 @@ Shader "Painted/CliffFace"
                 if (useWholeFaceAtlas)
                 {
                     float2 wholeFaceUv = float2(atlasU, 1.0 - heightBelowTop / _CliffGradeFaceAtlasMetres);
-                    float4 wholeFaceSample = SAMPLE_TEXTURE2D_GRAD(_CliffGradeFaceAtlas, sampler_linear_repeat, wholeFaceUv, wholeFaceGradX, wholeFaceGradY);
+                    float4 wholeFaceSample = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_linear_repeat), wholeFaceUv, wholeFaceGradX, wholeFaceGradY, planarUvBase + float2(0.45, 0.7), planarGradX, planarGradY, upFacing);
                     float wholeFaceWarmth = 1.0 - wholeFaceSample.a;
                     float footFade = smoothstep(0.0, min(1.6, wallHeight * 0.45), heightAboveFoot);
                     float lipFade = 1.0 - smoothstep(0.35, 0.7, heightBelowTop);
@@ -419,9 +434,9 @@ Shader "Painted/CliffFace"
                     albedo = lerp(albedo, albedo * warmPlaneTint, wholeFaceWarmth);
                 }
 
-                // Only walls leaned past 30 degrees are banks; a near-vertical shore or shelf wall of the same height keeps the rock look (round 10).
+                // The mesher tags each plateau's wall skin in uv2.x (1 = earth bank); a zero bank colour falls back to rock so unconfigured scenes do not go black.
                 // The shared rim shoulder faces up on every wall, so the top 12 cm never counts as bank (it browned the Edges3 sand edge, round 10).
-                bool isLowBank = _CliffLowBank.w > 0.0 && wallHeight < _CliffLowBank.w && normalWS.y > 0.5 && heightBelowTop > 0.12;
+                bool isLowBank = IN.wallSkin > 0.5 && IN.wallSkin < 1.5 && dot(_CliffLowBank.rgb, float3(1.0, 1.0, 1.0)) > 0.0 && heightBelowTop > 0.12;
                 if (isLowBank)
                 {
                     float bankHeightFraction = heightAboveFoot / wallHeight;
@@ -449,13 +464,16 @@ Shader "Painted/CliffFace"
                     float bandSeamKept = BandNoiseHash(floor(IN.uv.x / 0.35) + 5.0) < 0.7 ? 1.0 : 0.0;
 
                     float paleEdgeDepth = wallHeight * (0.14 + 0.10 * BandValueNoise(IN.uv.x / 0.7 + 3.1));
-                    float paleEdgeMask = 1.0 - smoothstep(paleEdgeDepth - bankEdgeSoftness, paleEdgeDepth + bankEdgeSoftness, heightBelowTop);
+                    // Pale edge breaks along the run so the bank reads lumpy, not a kerb.
+                    float paleEdgeMask = (1.0 - smoothstep(paleEdgeDepth - bankEdgeSoftness, paleEdgeDepth + bankEdgeSoftness, heightBelowTop))
+                                       * smoothstep(0.35, 0.6, BandValueNoise(IN.uv.x / 0.9));
                     bankColour = lerp(bankColour, bankColour * 1.9, paleEdgeMask * bankPaleEdgeStrength);
 
                     float inkLineBottom = paleEdgeDepth + 0.015;
                     float inkLineMask = smoothstep(paleEdgeDepth, paleEdgeDepth + bankEdgeSoftness, heightBelowTop)
                                       * (1.0 - smoothstep(inkLineBottom, inkLineBottom + bankEdgeSoftness, heightBelowTop))
-                                      * bankPaleEdgeStrength;
+                                      * bankPaleEdgeStrength
+                                      * smoothstep(0.45, 0.7, BandValueNoise(IN.uv.x / 1.3 + 9.1)); // ink line breaks along the run
 
                     // Strokes lean about 35 degrees: stripe coordinate drifts 0.7 m along per metre of height.
                     float hatchStripeCoordinate = (IN.uv.x + heightAboveFoot * 0.7) / 0.12;
@@ -482,11 +500,6 @@ Shader "Painted/CliffFace"
                     float reliefFraction = saturate(IN.reliefCode - 1.0);
                     albedo *= lerp(1.0 - 0.55 * _ReliefShade, 1.0 + 0.25 * _ReliefShade, smoothstep(0.0, 1.0, reliefFraction));
                 }
-
-                // Rolled shoulder reads as the paler lip, not as a face.
-                // Shoulder only: the up-facing foot skirt read as a pale kerb with the lip colour (round 10d).
-                if (!isLowBank && normalWS.y > 0.5 && heightBelowTop < heightAboveFoot)
-                    albedo = lerp(albedo, lipColour, smoothstep(0.5, 0.8, normalWS.y) * 0.6);
 
                 float facetTone = FacetToneStep(normalWS);
                 albedo *= facetTone;
@@ -519,8 +532,9 @@ Shader "Painted/CliffFace"
                     float maskB = SnowDabGrid(wallPosition, 0.23 * snowDabScale, float2(0.117, 0.083), 0.06 * snowDabScale, 0.28 * snowDabScale, dabCoverage, 2.0, wallHeight, 0.55, 0.85, rimDepth, footClimb, ringTermB);
                     float maskC = SnowDabGrid(wallPosition, 0.15, float2(0.051, 0.139), 0.02, 0.045, _CliffSnowCover.z * 0.06, 3.0, wallHeight, 0.5, 0.5, 0.0, 0.0, ringTermC);
 
-                    // Solid band in the top 4 cm so the lip joins the snowy top with no dark line; its lower edge fades over 4-10 cm.
-                    float rimSolidMask = saturate(rimCoverage * 4.0) * (1.0 - smoothstep(0.04, 0.10, heightBelowTop));
+                    // Solid band in the top 4 cm (fades over 4-10 cm) joins the lip to the snowy top, only along under half the run.
+                    float rimSolidMask = saturate(rimCoverage * 4.0) * (1.0 - smoothstep(0.04, 0.10, heightBelowTop))
+                                       * smoothstep(0.45, 0.7, BandValueNoise(IN.uv.x / 2.3 + 41.7));
 
                     float upFacingSnowMask = 0.0;
 
@@ -700,6 +714,99 @@ Shader "Painted/CliffFace"
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
                 return half4(normalize(IN.normalWS) * (isFrontFace ? 1.0 : -1.0), 0);
+            }
+            ENDHLSL
+        }
+
+        // ------------------------------------------------------------------------------------
+        // Drawn by RobertsCrossRenderFeature over the override normals; alpha is the per-pixel outline ink mask.
+        Pass
+        {
+            Name "OutlineNormals"
+            Tags { "LightMode" = "OutlineNormals" }
+            ZWrite Off
+            ZTest LEqual
+            Cull Off
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_instancing
+            #pragma multi_compile _ DOTS_INSTANCING_ON
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float2 uv         : TEXCOORD0;
+                float2 uv1        : TEXCOORD1;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 normalWS   : TEXCOORD0;
+                float2 uv         : TEXCOORD1;
+                float  wallHeight : TEXCOORD2;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            float InkNoiseHash(float cell)
+            {
+                return frac(sin(cell * 127.1 + 311.7) * 43758.5453);
+            }
+
+            float InkValueNoise(float position)
+            {
+                float cell = floor(position);
+                float local = frac(position);
+                float smoothLocal = local * local * (3.0 - 2.0 * local);
+                return lerp(InkNoiseHash(cell), InkNoiseHash(cell + 1.0), smoothLocal);
+            }
+
+            float WallInkMask(float alongMetres, float heightAboveFoot, float wallHeight)
+            {
+                if (wallHeight < 0.3)
+                    return 0.0;
+
+                float footClear = max(0.45, 0.12 * wallHeight);
+                if (heightAboveFoot < footClear)
+                    return 0.0;
+                float footFade = smoothstep(footClear, footClear + 0.15, heightAboveFoot);
+
+                float heightBelowTop = wallHeight - heightAboveFoot;
+                float rimInk = 1.0;
+                if (heightBelowTop < 0.3)
+                {
+                    float dashes = smoothstep(0.58, 0.68, InkValueNoise(alongMetres / 1.1 + 5.3));
+                    float chips = step(0.3, InkValueNoise(alongMetres / 0.35 + 17.9));
+                    rimInk = dashes * chips;
+                }
+                return footFade * rimInk;
+            }
+
+            Varyings vert(Attributes IN)
+            {
+                Varyings OUT = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
+                OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
+                OUT.normalWS   = TransformObjectToWorldNormal(IN.normalOS);
+                OUT.uv         = IN.uv;
+                OUT.wallHeight = IN.uv1.x;
+                return OUT;
+            }
+
+            half4 frag(Varyings IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(IN);
+                float3 normalVS = TransformWorldToViewNormal(normalize(IN.normalWS) * (isFrontFace ? 1.0 : -1.0));
+                float inkMask = WallInkMask(IN.uv.x, IN.uv.y, IN.wallHeight);
+                return half4((half3)(normalVS * 0.5 + 0.5), (half)inkMask);
             }
             ENDHLSL
         }

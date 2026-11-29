@@ -1,5 +1,5 @@
 ---
-status: waves 0-2 built 2026-11-28; look rounds 1-9 done, round 10 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+status: waves 0-2 built 2026-11-28; look rounds 1-11 done, round 12 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
 owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
 references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
 look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
@@ -117,8 +117,9 @@ One function answers "how high is the ground here". The mesh, the units and the 
   `TerrainSurfaceTileMeshBuilder`: subdivided grid, bulging relief columns with some stepped blocks, a rounded rim
   shoulder, a flared foot skirt. Wall height is the only input that scales it (`SharedRockFormation(height)`, calibrated
   at 7 m: relief 1.0, column 1.6, shoulder 0.6, skirt 0.8 m). Per region only textures differ: face atlas, lip/foot
-  colours, what the shoulder carries (snow, moss, sand), the grade preset. Style assets do not change shape; the
-  remaining per-style geometry (face lean, outline detail of the game's Rock/DirtBank) is folded in round 11.
+  colours, what the shoulder carries (snow, moss, sand), the grade preset. Style assets do not change shape. Round 11
+  folded the rest in: lean is `FaceLeanDegreesForWallHeight` (63 degrees at <= 1 m, 8 at >= 2.5 m), every plateau uses
+  `TerrainOutlineDetailSettings.Shared` + the crumble pass, and a style carries only `wallSkin` (Rock / EarthBank, texture only).
 
 ### Tools (EditorStyleGuide.md applies; audit R01, R02, R07, R12 at minimum; captures before and after)
 - **MC-D11a The brush stays, and it makes objects (owner, 2026-11-28: "I draw the plateau with the brush but can
@@ -792,6 +793,100 @@ loop). Read that section once. Differences for this spec:
 | A12 | n/a | n/a | FAIL (no crumble, islands or translucency; owner) |
 | A13 | n/a | FAIL (bank reads as a band; lip cream not mossy) | n/a |
 | A14 | PASS | PASS | PASS |
+
+- 2026-11-29 **look round 11** (sheets, overlays and crops `Tasks/Captures/MovableCliffs_LookRound11_2026-11-29/`; crops by
+  `Tools/terrain_edge_mock/recreation_crops.py`, reference left, capture right, 2x).
+  - **Observer corrections to round 10 (override its table):** (1) the shoulder reads as a pillow or kerb on every rim (white snow
+    band on Edges1, cream parapet on the Edges2 outcrop, planter-box edge on the Edges3 needles bank): a stripe (MC-L4), the "weird
+    bevel" in a new form. (2) Outline character lost: Edges3 sand a polygon with long straight sides (ragged in round 9), Edges1 right
+    rim a smooth gentle curve (A14 risk). (3) Low walls (Edges2 dirt bank, Edges3 needles bank) read as kerbs or logs: the formation
+    goes smooth at small heights. (4) A hard ink line runs along the flared Edges1 foot. (5) A vertical crack and a bluish sliver at the
+    Edges1 T-junction. (6) Edges3 shore unchanged from the owner's note: no crumble, chunks, islands, patchy wet margin, translucency.
+  - **What the references do at the edge (2x crops, read before any change):**
+    - Edges1 rim: **no shoulder at all.** The top's own snow dabs and slab cracks run to the edge, and the dabs smear 0-60 px down
+      the face in soft vertical drips. The rim is defined by value only (lit top, dark face); there is no continuous ink line; ink appears
+      only where a top slab crack meets the edge. The edge wanders in short straight runs with small steps.
+    - Edges1 foot: buried in a white frost-grass fringe and snow dabs that climb 20-80 px up the face in clumps; no line at all.
+    - Edges2 outcrop rim: a sharp corner, no rounding. The dark moss top hangs a few px of hair fringe over a thin chipped grey stone
+      edge. The face is flat blocky masses (stepped blocks, one block's own mossy top a step lower), each block edge inked, with short
+      diagonal hatching on the block edges. Foot: the ground's grass laps onto the face; no line.
+    - Edges2 dirt bank: a 10-60 px brown band of wildly varying width with a pale lit top edge that breaks; grass hairs cross both edges.
+    - Edges3 sand: the pale dry sand ends in a ragged, blotchy wet-sand margin on the top itself (dark blobs eat into the pale), then a
+      dark sloping wet apron down to a wavy pale foam line. The left side is a thin inked step of straight runs with hard jogs. The
+      underwater shelf is a pale slab with long ink striations and a lumpy rounded lip with a dark ink line.
+  - **Found:** the rim and foot ink lines are the Roberts outline pass, not the wall shader: walls render on layer 7 (Structures), the
+    ground on 3 is not in the normal capture, so every wall-to-ground boundary meets an empty normals texel and is inked whatever the
+    geometry does (probe: line gone with the feature off, unchanged with SilhouetteOutline off). Round 10 forced the Edges1 traced-rim
+    outline settings (runs 3-8 m, notch .08, no juts) on every recreation wall, which is what turned the Edges3 sand into a polygon.
+  - **Built:** (a) **Ink mask**: `RobertsCrossRenderFeature` draws a second renderer list (`LightMode = OutlineNormals`, no override)
+    after the override capture; `Painted/CliffFace` has an `OutlineNormals` pass writing its own ink mask in alpha (`WallInkMask`: 0 on
+    walls < 0.3 m, 0 in the bottom max(0.45, 0.12 h) m, broken dashes along the top 0.3 m, 1 on the body). Rim line now dashed, foot line
+    gone, sand step unlined. (b) **Shoulder** (`ShoulderWidthAt`): width x smoothstep(.55,.85) presence noise x 0.5-1.3 chunk factor (most
+    of the run near zero), stepped 2-3 tread chipped profile (`ShoulderStairFraction`, riser centres clamped off 0 so the rim stays on the
+    outline); the pale lip lerp on the shoulder is gone and the solid rim snow band covers < half the run. (c) **Low-wall formation**:
+    relief max(0.143 h, min(0.18, 0.35 h)), column >= 0.45 m, blockiness 0.8 -> 0.4 over 1-4 m. (d) **Lean by height**
+    (`FaceLeanDegreesForWallHeight`: 63 at <= 1 m visible, 8 at >= 2.5 m, smoothstep; per column); `faceLeanDegrees` removed from styles,
+    field and plateau input. (e) **T-junction taper**: unpartnered wall ends (middle-row key shared with no other grid, not on the tile
+    border) taper shoulder, skirt, relief AND lean to zero within max(1, column) / max(1, 1.5 x foot outward) m, distance measured on the
+    outline. (f) **Shared outline**: `TerrainOutlineDetailSettings.Shared` for every plateau (game and recreation), `outlineDetail`
+    removed from styles; `TerrainOutlineDetail` adds a two-level crumble (coarse 1-3 m runs pushed 0.1-0.45 m; fine 0.3-0.9 m runs on
+    60 % of segments as a damped random walk, 1 in 5 breaks a skewed bite). (g) **Wall skin id**: `TerrainCliffStyle.wallSkin`
+    (`TerrainWallSkin` Rock / EarthBank) -> `TerrainSurfacePlateauInput.wallSkinId` -> wall vertex uv2.x (walls child mesh now copies
+    uv2) -> `Painted/CliffFace` picks the bank skin by id, with a broken pale edge and ink line. (h) Tread planar mapping in the wall
+    shader (did not remove the stipple; see Found). (i) `PaintedGround` `_RimWetMargin` / `_RimWetMarginWidth` / `_RimWetMarginColor`:
+    distance to rim minus noise at 4 m (scaled by width), 1.2 m (+-0.4 m) and 0.4 m (+-0.2 m), hard cut. (j) Values: Edges1 face
+    (0.55,0.62,0.87), lip = face; Edges2 face x1.16, lip = face, moss cover dabs (wallSnowColour (0.17,0.20,0.15), cover
+    (0.7,0.45,0,0.5)), rim lane 0.18 m at x1.22; Edges3 wet margin 0.6 m x0.62, RainGrey wall in the shelf grey (0.50-0.55), foam
+    line soft (alpha .7, no ink, breakup .15, width .09), shallow (0.30,0.35,0.38,0.42), depth ramp 0.9. (k) `recreation_crops.py`.
+    Fixtures (each shown to fail with its fix reverted): `ShoulderIsNearZeroAlongMostOfTheRunAndVariesHard` (0 of 400 near zero),
+    `LowWallStaysLumpy` (0.090 < 0.10, narrow), `FaceLeanFollowsWallHeight` (0.116 < 0.819), `ReliefTapersToZeroAtATJunction`
+    (0.25 m), `LowStepLeanReturnsToTheOutlineWhereItMeetsATallWall` (1.96 m), `OutlineCrumblesAtEveryScale` (0 short segments).
+    `WallCoversTheEdgeBeyondANarrowRamp` now reads the top row only (lean moves the rest). Terrain fixtures 20/20.
+  - **Found:** (1) The stipple / halftone on the upper face and the shoulders is NOT atlas aliasing (planar mapping left it), not the
+    snow dabs (cover 0 keeps it), not the tuft cards' shadows (casting off keeps it): most likely shadow acne on relief facets at
+    grazing sun; next probe is the wall ShadowCaster bias. (2) Lean by height turns every low wall into a 63 degree lip: the Edges3 0.4 m
+    shelf walls drew long black bars through the water until RainGrey's wall colours moved to the shelf grey; the 2.17 m needles bank is
+    now only ~15 degrees, a dark hatched wall instead of the reference's wide slope. (3) A low step meeting a tall wall (Edges1 left tier,
+    63 vs 8 degrees) opened a hole until lean also tapers at unpartnered ends; measure the taper distance on the outline, not from leaned
+    positions (a mid-row end point missed by 0.2 m). (4) The walls child mesh never copied uv2, so any uv2 channel read by
+    `Painted/CliffFace` is undefined unless `BuildWallsMeshFromProfileSubMesh` copies it. (5) A capture right after a rebuild or a domain
+    reload is the async-compile placeholder (flat blue face, cyan shore) even after warm-ups in the same call; capture in the NEXT
+    execute_code call. (6) The face sits 100-150 px lower than the reference foot on Edges1: the formation only pushes outward (relief up
+    to 1 m + skirt 0.8 m), so the visible foot moves out and down. (7) Game check (`GameCheck_RandomWorld_Tile_1_-1.png`, tile reverted):
+    rocky walls, no kerbs, but two blue holes near the ramp / stacked plateau junctions (round 10 had one sliver at a wedge tip); tree
+    card rectangles are still inked on the RandomWorld ground (pre-existing, A9 game side).
+  - **Decisions (recorded):** lean is a function of visible wall height only (observer rule; supersedes MC-L1's per-style 6-10 degrees).
+    One outline generator for every plateau (`TerrainOutlineDetailSettings.Shared`; the Rock / DirtBank / Shore presets remain only as
+    generator test inputs). Wall skin is a style field (texture only, MC-D14); the bank look no longer keys on lean or height. Ink on
+    walls is a per-pixel mask the wall writes, not a property of the outline pass.
+  - Measured (capture / reference): Edges1 top .702/.674, top-left .459/.452, face .171/.167 (spread .093/.061), lower .260/.318.
+    Edges2 ground .169/.185, ground_left .153/.148, face(wall) .319/.311 rgb (90,79,69)/(89,77,67), outcrop top .150/.156. Edges3 sand
+    .594/.573, wet .326/.337, shelf .312-.398/.322 (varies run to run with ripple dabs), water .158/.170.
+  - Verdict (harsh, edges first). **A0: Edges1 MARGINAL (closest yet), Edges2 FAIL, Edges3 MARGINAL (from FAIL).** Edges1: the kerb is
+    gone, the rim is chipped short runs with a dashed ink line and snow dabs over it, the foot has no line; fails on the foot sitting
+    100-150 px low, the stipple on the upper face, the flat lit side face at the left tier, the missing dapple band. Edges2: face value and
+    hue now match and the lip is moss over face stone; fails because the face still reads as pale crazed plaster panels (heavy ink
+    cracks, flat slabs, not stacked blocks), the stipple on the shoulder, and the bank is still an even brown band. Edges3: noise-cut wet
+    margin with bites, a soft wavy foam line, translucent shallows and pale shelf lips; fails on the sand step's long straight runs at
+    this camera, the needles bank reading as a dark hatched wall, and weak islands.
+
+| A | Edges1 | Edges2 | Edges3 |
+|---|---|---|---|
+| A0 | MARGINAL (closest yet) | FAIL | MARGINAL |
+| A1 | PASS | PASS | n/a |
+| A2 | PASS | PASS | PASS |
+| A3 | PASS | MARGINAL (crack ink heavy) | PASS |
+| A4 | PASS (shoulder varies, mostly zero) | MARGINAL (bank band even width) | PASS (wet margin varies) |
+| A5 | PASS | MARGINAL (moss dabs thin) | n/a |
+| A6 | PASS (face .171 vs .167) | PASS | PASS |
+| A7 | PASS | PASS | PASS |
+| A8 | PASS | PASS | PASS |
+| A9 | PASS | PASS | PASS |
+| A10 | n/a | n/a | n/a |
+| A11 | n/a | n/a | n/a |
+| A12 | n/a | n/a | MARGINAL (ragged wet margin, soft foam, no 1 px line; islands weak) |
+| A13 | n/a | MARGINAL (mossy lip; bank still a band) | n/a |
+| A14 | PASS | PASS | MARGINAL (sand step long straight runs) |
 
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff

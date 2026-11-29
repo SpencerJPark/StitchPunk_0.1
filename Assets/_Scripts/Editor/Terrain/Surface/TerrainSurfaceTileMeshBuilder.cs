@@ -73,7 +73,15 @@ public static class TerrainSurfaceTileMeshBuilder
     public const float FormationShoulderPerWallMetre = 0.086f;
     public const float FormationSkirtPerWallMetre = 0.114f;
     public const float FormationBlockiness = 0.4f;
-    public const float FormationMinimumColumnWidthMetres = 0.12f;
+    public const float FormationMinimumColumnWidthMetres = 0.45f;
+    public const float FormationLowWallReliefCapMetres = 0.18f;
+    public const float FormationLowWallReliefPerWallMetre = 0.35f;
+    public const float FormationLowWallBlockiness = 0.8f;
+    public const float FormationBlockinessFadeStartWallMetres = 1f;
+    public const float FormationBlockinessFadeLengthWallMetres = 3f;
+    public const float ShoulderPresenceNoiseCellMetres = 2.2f;
+    public const float ShoulderChunkCellMetres = 0.7f;
+    public const float ShoulderChipNoiseCellMetres = 0.35f;
     public const float FormationMaximumWallHeightMetres = 12f;
     public const float MinimumColumnSpacingMetres = 0.08f;
     public const float MaximumColumnSpacingMetres = 0.35f;
@@ -86,9 +94,10 @@ public static class TerrainSurfaceTileMeshBuilder
     {
         float cappedHeight = math.clamp(wallHeightMetres, 0f, FormationMaximumWallHeightMetres);
         RockFormation formation = new RockFormation();
-        formation.reliefMetres = FormationReliefPerWallMetre * cappedHeight;
+        // Low walls keep a floor of relief, a minimum column width and extra blockiness so a 0.5 m bank stays chunky rock, not a kerb.
+        formation.reliefMetres = math.max(FormationReliefPerWallMetre * cappedHeight, math.min(FormationLowWallReliefCapMetres, FormationLowWallReliefPerWallMetre * cappedHeight));
         formation.columnWidthMetres = math.max(FormationMinimumColumnWidthMetres, FormationColumnWidthPerWallMetre * cappedHeight);
-        formation.blockiness = FormationBlockiness;
+        formation.blockiness = math.lerp(FormationLowWallBlockiness, FormationBlockiness, math.saturate((cappedHeight - FormationBlockinessFadeStartWallMetres) / FormationBlockinessFadeLengthWallMetres));
         formation.shoulderWidthMetres = FormationShoulderPerWallMetre * cappedHeight;
         formation.skirtWidthMetres = FormationSkirtPerWallMetre * cappedHeight;
         return formation;
@@ -175,7 +184,7 @@ public static class TerrainSurfaceTileMeshBuilder
 
         ApplyFaceLean(context.positions, context.normals, context.wallVertexIndices, context.wallLowerDirections, context.wallFootOutwardMetres, context.wallLeanDegrees);
         MakeWallAlongUvContinuousAcrossMinorCreases(context.positions, context.normals, context.uvs, context.wallVertexIndices, context.wallPieceIndexPerListEntry);
-        ApplyWallRelief(context.positions, context.normals, context.uvs, context.uvs1, context.wallVertexIndices, context.wallLowerDirections, context.wallReliefGrids, context.tileRootWorld);
+        ApplyWallRelief(context.positions, context.normals, context.uvs, context.uvs1, context.wallVertexIndices, context.wallLowerDirections, context.wallFootOutwardMetres, context.wallReliefGrids, context.tileRootWorld, context.tileMin, context.tileMax);
         SmoothMinorWallCreaseNormals(context.positions, context.normals, context.wallVertexIndices);
         FillGroundContactShadowDistances(context);
         TerrainSurfaceTileBuild result = new TerrainSurfaceTileBuild();
@@ -591,10 +600,11 @@ public static class TerrainSurfaceTileMeshBuilder
             int upperPlateauIndex = field.Sample(midpoint - lowerDirection * SideNudgeMetres).topPlateauIndex;
             int lowerPlateauIndex = field.Sample(midpoint + lowerDirection * SideNudgeMetres).topPlateauIndex;
             int owningPlateauIndex = upperPlateauIndex >= 0 && upperPlateauIndex != lowerPlateauIndex ? upperPlateauIndex : lowerPlateauIndex;
-            float leanDegrees = math.clamp(field.FaceLeanDegrees(owningPlateauIndex), 0f, MaxFaceLeanDegrees);
-            float leanTangent = math.tan(math.radians(leanDegrees));
-            float startFootOutwardMetres = math.max(0f, startWallHeight - 2f * WallOverlapMetres) * leanTangent;
-            float endFootOutwardMetres = math.max(0f, endWallHeight - 2f * WallOverlapMetres) * leanTangent;
+            float wallSkinId = field.WallSkinId(owningPlateauIndex);
+            float startVisibleHeightMetres = math.max(0f, startWallHeight - 2f * WallOverlapMetres);
+            float endVisibleHeightMetres = math.max(0f, endWallHeight - 2f * WallOverlapMetres);
+            float startFootOutwardMetres = startVisibleHeightMetres * math.tan(math.radians(LeanDegreesClampedForVisibleHeight(startVisibleHeightMetres)));
+            float endFootOutwardMetres = endVisibleHeightMetres * math.tan(math.radians(LeanDegreesClampedForVisibleHeight(endVisibleHeightMetres)));
             float pieceColumnWidthMetres = SharedRockFormation((startWallHeight + endWallHeight) * 0.5f).columnWidthMetres;
             float columnSpacingMetres = math.clamp(pieceColumnWidthMetres * ColumnSpacingFractionOfColumnWidth, MinimumColumnSpacingMetres, MaximumColumnSpacingMetres);
             {
@@ -613,8 +623,10 @@ public static class TerrainSurfaceTileMeshBuilder
                         float bottomHeight = math.lerp(startBottom, endBottom, columnFraction);
                         float topHeight = math.lerp(startTop, endTop, columnFraction);
                         float wallHeight = math.lerp(startWallHeight, endWallHeight, columnFraction);
-                        float footOutward = (1f - rowFraction) * math.lerp(startFootOutwardMetres, endFootOutwardMetres, columnFraction);
-                        AddWallVertex(context, math.lerp(start, end, columnFraction), math.lerp(bottomHeight, topHeight, rowFraction), wallNormal, math.lerp(startAlong, endAlong, columnFraction), rowFraction * wallHeight, wallHeight, lowerDirection, footOutward, leanDegrees);
+                        float columnVisibleHeightMetres = math.max(0f, wallHeight - 2f * WallOverlapMetres);
+                        float columnLeanDegrees = LeanDegreesClampedForVisibleHeight(columnVisibleHeightMetres);
+                        float footOutward = (1f - rowFraction) * columnVisibleHeightMetres * math.tan(math.radians(columnLeanDegrees));
+                        AddWallVertex(context, math.lerp(start, end, columnFraction), math.lerp(bottomHeight, topHeight, rowFraction), wallNormal, math.lerp(startAlong, endAlong, columnFraction), rowFraction * wallHeight, wallHeight, lowerDirection, footOutward, columnLeanDegrees, wallSkinId);
                     }
                 }
                 for (int row = 0; row < ReliefRowCount; row++)
@@ -660,7 +672,7 @@ public static class TerrainSurfaceTileMeshBuilder
         return new Vector3(world.x - context.tileRootWorld.x, heightMetres, world.y - context.tileRootWorld.y);
     }
 
-    private static void AddWallVertex(BuildContext context, float2 world, float heightMetres, Vector3 normal, float alongMetres, float heightAboveFootMetres, float wallHeightMetres, float2 lowerDirection, float footOutwardMetres, float leanDegrees)
+    private static void AddWallVertex(BuildContext context, float2 world, float heightMetres, Vector3 normal, float alongMetres, float heightAboveFootMetres, float wallHeightMetres, float2 lowerDirection, float footOutwardMetres, float leanDegrees, float wallSkinId)
     {
         context.wallVertexIndices.Add(context.positions.Count);
         context.wallPieceIndexPerListEntry.Add(context.wallPieceCount);
@@ -671,11 +683,27 @@ public static class TerrainSurfaceTileMeshBuilder
         context.normals.Add(normal);
         context.uvs.Add(new Vector2(alongMetres, heightAboveFootMetres));
         context.uvs1.Add(new Vector2(wallHeightMetres, 0f));
-        context.uvs2.Add(new Vector2(WallDistanceReachMetres, WallDistanceReachMetres));
+        context.uvs2.Add(new Vector2(wallSkinId, WallDistanceReachMetres));
         context.vertexIsWall.Add(true);
     }
 
     public const float MaxFaceLeanDegrees = 70f;
+    public const float LowWallMaximumVisibleHeightMetres = 1.0f;
+    public const float LowWallLeanDegrees = 63f;
+    public const float TallWallMinimumVisibleHeightMetres = 2.5f;
+    public const float TallWallLeanDegrees = 8f;
+
+    // Observer rule: a low ledge reads as a slope the eye walks up, a tall wall reads as a near-vertical cliff.
+    public static float FaceLeanDegreesForWallHeight(float visibleWallHeightMetres)
+    {
+        float blend = math.smoothstep(LowWallMaximumVisibleHeightMetres, TallWallMinimumVisibleHeightMetres, visibleWallHeightMetres);
+        return math.lerp(LowWallLeanDegrees, TallWallLeanDegrees, blend);
+    }
+
+    private static float LeanDegreesClampedForVisibleHeight(float visibleWallHeightMetres)
+    {
+        return math.clamp(FaceLeanDegreesForWallHeight(visibleWallHeightMetres), 0f, MaxFaceLeanDegrees);
+    }
     private const float FootCoincidenceKeyScale = 1000f;
 
     // Feet of adjacent pieces share one mitre offset so they stay coincident and a convex corner does not open a wedge of ground.
@@ -863,10 +891,11 @@ public static class TerrainSurfaceTileMeshBuilder
     }
 
     // Offsets are measured from the vertex positions before relief, in world metres, so the same wall point gets the same push in every tile.
-    public static void ApplyWallRelief(List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<Vector2> uvs1, List<int> wallVertexIndices, List<Vector2> lowerDirections, List<WallReliefGrid> reliefGrids, float2 tileRootWorld)
+    public static void ApplyWallRelief(List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<Vector2> uvs1, List<int> wallVertexIndices, List<Vector2> lowerDirections, List<float> footOutwardMetres, List<WallReliefGrid> reliefGrids, float2 tileRootWorld, float2 tileMin, float2 tileMax)
     {
         if (reliefGrids.Count == 0) return;
         Dictionary<Vector3Int, Vector2> outwardSumByPosition = new Dictionary<Vector3Int, Vector2>();
+        Dictionary<Vector3Int, int> gridCountByPosition = new Dictionary<Vector3Int, int>();
         foreach (WallReliefGrid grid in reliefGrids)
         {
             int entryCount = grid.vertexColumnCount * grid.vertexRowCount;
@@ -877,6 +906,32 @@ public static class TerrainSurfaceTileMeshBuilder
                 Vector2 sum;
                 outwardSumByPosition.TryGetValue(key, out sum);
                 outwardSumByPosition[key] = sum + lowerDirections[listIndex];
+                int gridCount;
+                gridCountByPosition.TryGetValue(key, out gridCount);
+                gridCountByPosition[key] = gridCount + 1;
+            }
+        }
+
+        // A wall ending against the middle of another wall (a T) has no partner to move with, so relief fades out toward that end.
+        // Each end is kept as its top-row XZ, which lies on the outline (lean moves only the rows below it).
+        List<float4> unpartneredEndColumns = new List<float4>();
+        const float tileBorderToleranceMetres = 1e-3f;
+        foreach (WallReliefGrid grid in reliefGrids)
+        {
+            int middleRow = grid.vertexRowCount / 2;
+            int[] endColumns = { 0, grid.vertexColumnCount - 1 };
+            foreach (int endColumn in endColumns)
+            {
+                int listIndex = grid.firstListIndex + middleRow * grid.vertexColumnCount + endColumn;
+                Vector3 endPosition = positions[wallVertexIndices[listIndex]];
+                if (gridCountByPosition[ReliefCoincidenceKey(endPosition)] > 1) continue;
+                Vector3 endTop = positions[wallVertexIndices[grid.firstListIndex + (grid.vertexRowCount - 1) * grid.vertexColumnCount + endColumn]];
+                Vector3 endBottom = positions[wallVertexIndices[grid.firstListIndex + endColumn]];
+                float2 endTopWorld = new float2(endTop.x + tileRootWorld.x, endTop.z + tileRootWorld.y);
+                float2 endBottomWorld = new float2(endBottom.x + tileRootWorld.x, endBottom.z + tileRootWorld.y);
+                bool onTileBorder = math.abs(endTopWorld.x - tileMin.x) < tileBorderToleranceMetres || math.abs(endTopWorld.x - tileMax.x) < tileBorderToleranceMetres
+                    || math.abs(endTopWorld.y - tileMin.y) < tileBorderToleranceMetres || math.abs(endTopWorld.y - tileMax.y) < tileBorderToleranceMetres;
+                if (!onTileBorder) unpartneredEndColumns.Add(new float4(endTopWorld, endBottomWorld));
             }
         }
 
@@ -897,13 +952,13 @@ public static class TerrainSurfaceTileMeshBuilder
                 float heightBelowTop = uvs1[wallVertexIndices[listIndex]].x - heightAboveFoot;
                 float2 worldXZ = new float2(position.x + tileRootWorld.x, position.z + tileRootWorld.y);
                 RockFormation formation = SharedRockFormation(uvs1[wallVertexIndices[listIndex]].x);
-                float shoulderWidth = formation.shoulderWidthMetres * (0.55f + 0.45f * SmoothValueNoise(worldXZ / 3f, 11));
+                float shoulderWidth = ShoulderWidthAt(worldXZ, uvs1[wallVertexIndices[listIndex]].x);
                 float shoulderOutward = 0f;
                 if (shoulderWidth > 1e-4f)
                 {
-                    float rolledIn = math.min(heightBelowTop, shoulderWidth);
-                    float chipVariation = 0.85f + 0.15f * SmoothValueNoise(worldXZ / 0.4f, 23);
-                    shoulderOutward = math.sqrt(math.max(0f, shoulderWidth * shoulderWidth - (shoulderWidth - rolledIn) * (shoulderWidth - rolledIn))) * chipVariation;
+                    float rolledInFraction = math.min(heightBelowTop, shoulderWidth) / shoulderWidth;
+                    float chipVariation = 0.7f + 0.3f * SmoothValueNoise(worldXZ / ShoulderChipNoiseCellMetres, 23);
+                    shoulderOutward = shoulderWidth * ShoulderStairFraction(worldXZ, rolledInFraction) * chipVariation;
                 }
 
                 float skirtWidth = formation.skirtWidthMetres * (0.5f + 0.5f * SmoothValueNoise(worldXZ / 2.5f + new float2(17f, 17f), 37));
@@ -923,13 +978,28 @@ public static class TerrainSurfaceTileMeshBuilder
                     reliefOutward = formation.reliefMetres * profile * rimAttach;
                 }
 
+                float nearestUnpartneredEndMetres = float.MaxValue;
+                // Measured on the outline (lean removed) so a whole end column, top to foot, sits at distance 0.
+                float2 outlineXZ = worldXZ - new float2(lowerDirections[listIndex].x, lowerDirections[listIndex].y) * footOutwardMetres[listIndex];
+                foreach (float4 unpartneredEndColumn in unpartneredEndColumns)
+                    nearestUnpartneredEndMetres = math.min(nearestUnpartneredEndMetres, math.distance(outlineXZ, unpartneredEndColumn.xy));
+                float tJunctionTaper = unpartneredEndColumns.Count == 0 ? 1f : math.smoothstep(0f, math.max(1f, formation.columnWidthMetres), nearestUnpartneredEndMetres);
+                shoulderOutward *= tJunctionTaper;
+                skirtOutward *= tJunctionTaper;
+                reliefOutward *= tJunctionTaper;
                 float magnitude = shoulderOutward + skirtOutward + reliefOutward;
                 if (!SharedRockFormationEnabled)
                 {
                     magnitude = 0f;
                     reliefOutward = 0f;
                 }
-                displaced[offset] = new Vector3(position.x + outward.x * magnitude, position.y, position.z + outward.y * magnitude);
+                // A low wall leans far more than the tall wall it meets (63 vs 8 degrees), so its feet part and open a hole at the T:
+                // near an unpartnered end the lean is pulled back to vertical, where every piece's end column lies on the outline.
+                float wallHeightForLean = uvs1[wallVertexIndices[listIndex]].x;
+                float fullFootOutwardMetres = wallHeightForLean * math.tan(math.radians(FaceLeanDegreesForWallHeight(wallHeightForLean)));
+                float leanTaper = unpartneredEndColumns.Count == 0 ? 1f : math.smoothstep(0f, math.max(1f, 1.5f * fullFootOutwardMetres), nearestUnpartneredEndMetres);
+                Vector2 leanUndo = lowerDirections[listIndex] * (footOutwardMetres[listIndex] * (1f - leanTaper));
+                displaced[offset] = new Vector3(position.x + outward.x * magnitude - leanUndo.x, position.y, position.z + outward.y * magnitude - leanUndo.y);
                 uvs1[wallVertexIndices[listIndex]] = new Vector2(uvs1[wallVertexIndices[listIndex]].x, 1f + math.saturate(reliefOutward / math.max(formation.reliefMetres, 1e-4f)));
             }
 
@@ -950,6 +1020,32 @@ public static class TerrainSurfaceTileMeshBuilder
                 }
             }
         }
+    }
+
+    // Long near-zero stretches (a sharp drop) broken by chunks of shoulder; presence is high-contrast, chunk factor varies each 0.7 m cell.
+    public static float ShoulderWidthAt(float2 worldXZ, float wallHeightMetres)
+    {
+        float presence = math.smoothstep(0.55f, 0.85f, SmoothValueNoise(worldXZ / ShoulderPresenceNoiseCellMetres, 11));
+        int2 chunkCell = (int2)math.floor(worldXZ / ShoulderChunkCellMetres);
+        float chunkFactor = 0.5f + 0.8f * ReliefHash01(chunkCell.x, chunkCell.y, 43);
+        return SharedRockFormation(wallHeightMetres).shoulderWidthMetres * presence * chunkFactor;
+    }
+
+    // 2 or 3 treads per 0.7 m chunk with risers softened over 15 % of the shoulder; reaches 1 before the end so the last tread is flat.
+    private static float ShoulderStairFraction(float2 worldXZ, float rolledInFraction)
+    {
+        int2 chunkCell = (int2)math.floor(worldXZ / ShoulderChunkCellMetres);
+        int stepCount = ReliefHash01(chunkCell.x, chunkCell.y, 44) > 0.5f ? 3 : 2;
+        float riserSoftHalfWidth = 0.075f;
+        float stair = 0f;
+        for (int step = 0; step < stepCount; step++)
+        {
+            float jitter = (ReliefHash01(chunkCell.x, chunkCell.y, 50 + step) - 0.5f) * 0.3f;
+            // A riser softened across 0 would push the top row off the outline and open the rim (fixture ShoulderRollsTheRim...).
+            float riserCentre = math.max((step + 0.5f) / stepCount + jitter, riserSoftHalfWidth);
+            stair += math.smoothstep(riserCentre - riserSoftHalfWidth, riserCentre + riserSoftHalfWidth, rolledInFraction) / stepCount;
+        }
+        return stair;
     }
 
     private static Vector3Int ReliefCoincidenceKey(Vector3 position)

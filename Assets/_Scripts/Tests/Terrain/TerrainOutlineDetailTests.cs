@@ -189,7 +189,8 @@ namespace StitchPunk.Tests
                 List<float> lengths = SegmentLengths(outline);
                 float shortest = lengths.Min();
                 float longest = lengths.Max();
-                Assert.GreaterOrEqual(longest - shortest, 3f, "run length spread, seed " + seed);
+                // Crumble caps coarse runs at 3 m and fine runs bottom out near 0.3 m, so the spread tops out near 2.7 m.
+                Assert.GreaterOrEqual(longest - shortest, 1.8f, "run length spread, seed " + seed);
 
                 List<float> turns = TurnAnglesDegrees(outline);
                 int hardCornerCount = 0;
@@ -204,6 +205,24 @@ namespace StitchPunk.Tests
                 Assert.GreaterOrEqual(hardCornerCount, 4, "hard corners, seed " + seed);
                 Assert.Less(gentleCount / (float)turns.Count, 0.6f, "gentle turn share, seed " + seed);
             }
+        }
+
+        [Test]
+        public void OutlineCrumblesAtEveryScale()
+        {
+            TerrainOutlineDetailSettings settings = TerrainOutlineDetailSettings.Rock;
+            settings.notchChancePerRun = 0f;
+            settings.jutChancePerRun = 0f;
+            settings.jitterMetres = 0f;
+            List<float2> control = new List<float2> { new float2(0f, 0f), new float2(40f, 0f), new float2(40f, 30f), new float2(0f, 30f) };
+
+            List<float2> outline = TerrainOutlineDetail.BuildDetailedOutline(control, settings, 11u);
+            List<float> lengths = SegmentLengths(outline);
+            List<float> turns = TurnAnglesDegrees(outline);
+
+            Assert.GreaterOrEqual(lengths.Count(length => length < 1f) / (float)lengths.Count, 0.35f, "short segment share");
+            Assert.GreaterOrEqual(lengths.Count(length => length >= 1.5f) / (float)lengths.Count, 0.1f, "long segment share");
+            Assert.GreaterOrEqual(turns.Count(turn => turn > 25f), 20, "sharp turns");
         }
 
         [Test]

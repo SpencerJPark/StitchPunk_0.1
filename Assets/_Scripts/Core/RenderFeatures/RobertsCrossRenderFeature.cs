@@ -52,6 +52,7 @@ public class RobertsCrossRenderFeature : ScriptableRendererFeature
         private class PassData
         {
             public RendererListHandle rendererListHandle;
+            public RendererListHandle inkMaskRendererListHandle;
         }
 
         public NormalCapturePass(LayerMask layerMask, Material normalMaterial)
@@ -93,6 +94,27 @@ public class RobertsCrossRenderFeature : ScriptableRendererFeature
             return renderGraph.CreateRendererList(param);
         }
 
+        // Materials with an "OutlineNormals" pass redraw over the override output and write their own ink mask into alpha.
+        private RendererListHandle CreateInkMaskRendererList(ContextContainer frameData, RenderGraph renderGraph)
+        {
+            UniversalRenderingData renderingData = frameData.Get<UniversalRenderingData>();
+            UniversalCameraData cameraData = frameData.Get<UniversalCameraData>();
+            UniversalLightData lightData = frameData.Get<UniversalLightData>();
+
+            FilteringSettings filterSettings = new FilteringSettings(RenderQueueRange.all, m_LayerMask);
+
+            DrawingSettings drawSettings = RenderingUtils.CreateDrawingSettings(
+                new ShaderTagId("OutlineNormals"),
+                renderingData,
+                cameraData,
+                lightData,
+                cameraData.defaultOpaqueSortFlags
+            );
+
+            RendererListParams param = new RendererListParams(renderingData.cullResults, drawSettings, filterSettings);
+            return renderGraph.CreateRendererList(param);
+        }
+
         public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
         {
             UniversalCameraData cameraData = frameData.Get<UniversalCameraData>();
@@ -124,7 +146,11 @@ public class RobertsCrossRenderFeature : ScriptableRendererFeature
                 if (!passData.rendererListHandle.IsValid())
                     return;
 
+                passData.inkMaskRendererListHandle = CreateInkMaskRendererList(frameData, renderGraph);
+
                 builder.UseRendererList(passData.rendererListHandle);
+                if (passData.inkMaskRendererListHandle.IsValid())
+                    builder.UseRendererList(passData.inkMaskRendererListHandle);
                 builder.SetRenderAttachment(normalsTexture, 0);
                 
                 // USE THE SCENE'S DEPTH BUFFER - this is the key!
@@ -134,6 +160,8 @@ public class RobertsCrossRenderFeature : ScriptableRendererFeature
                 builder.SetRenderFunc(static (PassData data, RasterGraphContext context) =>
                 {
                     context.cmd.DrawRendererList(data.rendererListHandle);
+                    if (data.inkMaskRendererListHandle.IsValid())
+                        context.cmd.DrawRendererList(data.inkMaskRendererListHandle);
                 });
             }
         }
