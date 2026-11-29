@@ -31,7 +31,7 @@ Material:
     m_Floats:
     - _BodyTileMetres: 4
     - _FacetToneSoftness: 0.85
-    - _FacetValueJitter: 0.12
+    - _FacetValueJitter: 0
     - _NdotLInfluence: 0.15
     - _PointLightBoost: 1
     - _ShadowStrength: 0.6

@@ -14,17 +14,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.Data::TerrainCliffStyle
   outlineDetail:
     runLengthMinMetres: 3
-    runLengthMaxMetres: 10
+    runLengthMaxMetres: 8
     jitterMetres: 0.2
-    notchChancePerRun: 0.12
-    jutChancePerRun: 0.12
+    notchChancePerRun: 0.05
+    jutChancePerRun: 0
     notchDepthMinMetres: 0.3
-    notchDepthMaxMetres: 0.9
-    notchWidthMinMetres: 2
+    notchDepthMaxMetres: 0.8
+    notchWidthMinMetres: 2.5
     notchWidthMaxMetres: 5
     breakawaySlabChancePerEdge: 0
     roundness01: 0
-    notchSideSkewMaxDegrees: 25
+    notchSideSkewMaxDegrees: 35
   tallHeightMinMetres: 5
   tallHeightMaxMetres: 9
   lowLedgeHeightMinMetres: 0.5

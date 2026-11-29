@@ -92,25 +92,99 @@ def downsample(canvas):
     return np.clip(np.concatenate([color, small[:, :, 3:4]], axis=2), 0, 255).astype(np.uint8)
 
 
+ROCK_BODY = (78, 80, 82)
+ROCK_SHADOW = (40, 42, 46)
+ROCK_LIT_TOP = (150, 150, 146)
+ROCK_INK = (20, 18, 18)
+ROCK_OUTLINE_WIDTH = 3.0
+LIT_CAP_FRACTION = 0.26
+SHADOW_FRACTION = 0.30
+SLAB_TEMPLATE = [(-0.95, 0.05), (-1.0, 0.5), (-0.7, 0.92), (-0.1, 1.0), (0.6, 0.94), (1.0, 0.55), (0.92, 0.04), (0.2, 0.0)]
+
+
+def slab_polygon(rng, center_x, bottom_y, half_width, height):
+    """Flat-ish angular slab, 8 corners, y grows upward in the template."""
+    mirror = -1.0 if rng.random() < 0.5 else 1.0
+    points = []
+    for template_x, template_y in SLAB_TEMPLATE:
+        jitter_x = rng.uniform(-0.07, 0.07)
+        jitter_y = rng.uniform(-0.06, 0.06)
+        points.append((center_x + mirror * (template_x + jitter_x) * half_width,
+                       bottom_y - np.clip(template_y + jitter_y, 0.0, 1.0) * height))
+    return np.array(points)
+
+
+def angular_stone_polygon(rng, center_x, center_y, radius_x, radius_y, corner_count):
+    """Irregular polygon with a flattened base; corner_count corners."""
+    even_angles = np.linspace(0, 2 * math.pi, corner_count, endpoint=False)
+    angles = even_angles + rng.uniform(-0.25, 0.25, corner_count) + rng.uniform(0, 2 * math.pi)
+    points = []
+    for angle in angles:
+        radius_scale = rng.uniform(0.78, 1.08)
+        point_x = center_x + math.cos(angle) * radius_x * radius_scale
+        point_y = center_y + math.sin(angle) * radius_y * radius_scale
+        points.append((point_x, min(point_y, center_y + radius_y * 0.72)))
+    return np.array(points)
+
+
+def horizontal_cut_mask(shape_mask, cut_y, slant, keep_above):
+    """shape_mask restricted to one side of a slightly slanted horizontal line (card units)."""
+    half_plane = np.zeros_like(shape_mask)
+    left, right = 0.0, float(CARD_WIDTH)
+    edge_y = 0 if keep_above else CARD_HEIGHT
+    corners = [(left, edge_y), (right, edge_y), (right, cut_y + slant), (left, cut_y - slant)]
+    cv2.fillPoly(half_plane, [scaled(corners)], 255)
+    return cv2.bitwise_and(shape_mask, half_plane)
+
+
+def paint_ink_stone(canvas, rng, points):
+    shape_mask = fill_mask(points)
+    top_y, bottom_y = points[:, 1].min(), points[:, 1].max()
+    height = bottom_y - top_y
+    slant = rng.uniform(-0.05, 0.05) * height
+    lit_cut = top_y + LIT_CAP_FRACTION * height
+    shadow_cut = bottom_y - SHADOW_FRACTION * height
+    canvas[shape_mask > 0] = rgb_to_bgra(ROCK_BODY)
+    canvas[horizontal_cut_mask(shape_mask, shadow_cut, slant, False) > 0] = rgb_to_bgra(ROCK_SHADOW)
+    canvas[horizontal_cut_mask(shape_mask, lit_cut, slant, True) > 0] = rgb_to_bgra(ROCK_LIT_TOP)
+    boundary_xs = np.where(shape_mask[int(lit_cut * SUPERSAMPLE)] > 0)[0] / SUPERSAMPLE
+    if boundary_xs.size > 8:
+        span = boundary_xs.max() - boundary_xs.min()
+        line_start = boundary_xs.min() + span * rng.uniform(0.0, 0.15)
+        line_end = boundary_xs.max() - span * rng.uniform(0.2, 0.4)
+        cv2.line(canvas, tuple(scaled([(line_start, lit_cut - slant)])[0]), tuple(scaled([(line_end, lit_cut + slant)])[0]),
+                 rgb_to_bgra(ROCK_INK), int(2.2 * SUPERSAMPLE), cv2.LINE_AA)
+    cv2.polylines(canvas, [scaled(points)], True, rgb_to_bgra(ROCK_INK), int(ROCK_OUTLINE_WIDTH * SUPERSAMPLE), cv2.LINE_AA)
+    for crack_index in range(int(rng.integers(1, 3))):
+        start_x = rng.uniform(points[:, 0].min(), points[:, 0].max())
+        start_y = top_y + height * rng.uniform(0.4, 0.75)
+        end = (start_x + rng.uniform(-14, 14), start_y + rng.uniform(8, 18))
+        middle = (start_x + (end[0] - start_x) * 0.5 + rng.uniform(-4, 4), start_y + (end[1] - start_y) * 0.5)
+        crack_mask = np.zeros_like(shape_mask)
+        cv2.polylines(crack_mask, [scaled([(start_x, start_y), middle, end])], False, 255, int(1.8 * SUPERSAMPLE), cv2.LINE_AA)
+        canvas[cv2.bitwise_and(crack_mask, shape_mask) > 100] = rgb_to_bgra(ROCK_INK)
+
+
+def binarize_alpha(image_bgra):
+    result = image_bgra.copy()
+    result[:, :, 3] = np.where(result[:, :, 3] >= 128, 255, 0)
+    result[result[:, :, 3] == 0] = 0
+    return result
+
+
 def render_rock_pile():
     rng = np.random.default_rng(5)
     canvas = new_canvas()
-    contact_patch(canvas, CENTER_X, BASE_Y - 4, 118, 14)
-    # (center_x, center_y, radius_x, radius_y, lit grey, dark grey); back stones first
+    # (center_x, center_y, radius_x, radius_y, corners); back stones first
     stones = [
-        (CENTER_X + 14, BASE_Y - 128, 58, 50, (150, 150, 146), (88, 88, 90)),
-        (CENTER_X - 52, BASE_Y - 58, 62, 52, (146, 146, 142), (84, 84, 86)),
-        (CENTER_X + 56, BASE_Y - 52, 56, 46, (138, 138, 136), (80, 80, 84)),
-        (CENTER_X - 4, BASE_Y - 34, 46, 32, (158, 156, 150), (94, 92, 94)),
+        (CENTER_X + 12, BASE_Y - 118, 54, 46, 6),
+        (CENTER_X - 54, BASE_Y - 52, 58, 44, 7),
+        (CENTER_X + 56, BASE_Y - 46, 52, 40, 5),
+        (CENTER_X - 2, BASE_Y - 30, 42, 28, 6),
     ]
-    for center_x, center_y, radius_x, radius_y, lit, dark in stones:
-        points = rounded_blob(rng, center_x, center_y, radius_x, radius_y, squareness=2.3)
-        paint_lit_shape(canvas, points, lit, dark, (-radius_x * 0.16, -radius_y * 0.2))
-        crack_start = (center_x + radius_x * 0.1, center_y + radius_y * 0.1)
-        crack_end = (center_x + radius_x * 0.35, center_y + radius_y * 0.5)
-        cv2.line(canvas, tuple(scaled([crack_start])[0]), tuple(scaled([crack_end])[0]),
-                 rgb_to_bgra(blend(dark, INK_COLOR, 0.6)), int(1.4 * SUPERSAMPLE), cv2.LINE_AA)
-    return downsample(canvas)
+    for center_x, center_y, radius_x, radius_y, corners in stones:
+        paint_ink_stone(canvas, rng, angular_stone_polygon(rng, center_x, center_y, radius_x, radius_y, corners))
+    return binarize_alpha(downsample(canvas))
 
 
 def render_barrel():
@@ -157,29 +231,16 @@ def render_barrel():
 def render_rock_stack():
     rng = np.random.default_rng(21)
     canvas = new_canvas()
-    contact_patch(canvas, CENTER_X, BASE_Y - 4, 96, 12)
-    # bottom slab first; each upper slab narrower and slightly offset
+    # bottom slab first; widest at the bottom, slight left/right offsets: (center_x, bottom_y, half_width, height)
     slabs = [
-        (CENTER_X - 2, BASE_Y - 70, 82, 66, (128, 134, 124), (74, 80, 76)),
-        (CENTER_X + 10, BASE_Y - 190, 64, 62, (138, 144, 132), (80, 86, 80)),
-        (CENTER_X - 6, BASE_Y - 300, 72, 52, (148, 152, 138), (86, 92, 84)),
+        (CENTER_X - 2, BASE_Y, 92, 132),
+        (CENTER_X + 12, BASE_Y - 122, 76, 116),
+        (CENTER_X - 8, BASE_Y - 230, 62, 106),
+        (CENTER_X + 6, BASE_Y - 328, 48, 98),
     ]
-    for center_x, center_y, radius_x, radius_y, lit, dark in slabs:
-        points = rounded_blob(rng, center_x, center_y, radius_x, radius_y, squareness=3.2, wobble=0.04)
-        paint_lit_shape(canvas, points, lit, dark, (-radius_x * 0.15, -radius_y * 0.18))
-        seam_y = center_y + radius_y * 0.25
-        seam = np.array([(center_x - radius_x * 0.7 + step * radius_x * 0.2,
-                          seam_y + 3 * math.sin(step * 1.7)) for step in range(8)])
-        cv2.polylines(canvas, [scaled(seam)], False, rgb_to_bgra(blend(dark, INK_COLOR, 0.5)),
-                      int(1.4 * SUPERSAMPLE), cv2.LINE_AA)
-    top_x, top_y, top_rx, top_ry = slabs[-1][:4]
-    moss_points = rounded_blob(rng, top_x - 6, top_y - top_ry * 0.78, top_rx * 0.78, top_ry * 0.34, wobble=0.12)
-    paint_lit_shape(canvas, moss_points, (104, 130, 70), (60, 82, 46), (-6, -3), light_scale=0.8, outline=2.2)
-    for droop_x in (-0.45, 0.1, 0.5):
-        drip = rounded_blob(rng, top_x - 6 + droop_x * top_rx * 0.78, top_y - top_ry * 0.5, 9, 13, wobble=0.1,
-                            point_count=16)
-        paint_lit_shape(canvas, drip, (96, 122, 64), (58, 78, 44), (-2, -2), light_scale=0.8, outline=1.8)
-    return downsample(canvas)
+    for center_x, bottom_y, half_width, height in slabs:
+        paint_ink_stone(canvas, rng, slab_polygon(rng, center_x, bottom_y, half_width, height))
+    return binarize_alpha(downsample(canvas))
 
 
 def report(name, image_bgra):

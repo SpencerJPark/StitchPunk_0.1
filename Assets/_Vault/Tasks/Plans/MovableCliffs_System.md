@@ -598,6 +598,55 @@ loop). Read that section once. Differences for this spec:
     cast shadows). A8 PASS all. A9 PASS all. A10 n/a. A11 n/a. A12 PASS marginal (ragged, wet rim, faint islands, foam; seam ink line).
     A13 FAIL marginal (moss drape over the lip seen; bank not crop-checked). A14 PASS all.
 
+- 2026-11-29 **look round 8** (sheets and overlays `Tasks/Captures/MovableCliffs_LookRound8_2026-11-29/sheet_edgesN_round8.png`,
+  `overlay_edgesN_round8.png`; Edges2 intermediates round8a-c and Edges1/3 round8a kept).
+  - **Observer corrections to round 7 (override its table):** Edges1 and Edges3 close (A0 marginal fair); **Edges2 regressed on A0**: outcrop
+    a pale lavender concrete planter with thin flat walls, cave a culvert with a masonry arch, left wall a free-standing slab; pines washed
+    out and translucent. Edges1 face snow read as hard paper stickers, faint vertical panel seams. Edges3 props pale mint pillows, sand
+    bottom still inked.
+  - **Built:** Edges2 rim retraced (left block falls to an inner corner at x 1470, bite, block jutting toward the camera, front rim y 252-292;
+    foot meets the reference trace within ~10 px at x 1460-1560). Outcrop top = forest floor (`Fill_ForestFloor`, trees on it) with the rim
+    lane used as a lighter rock lip (`_RimDarkenColor` (1.6,1.5,1.5) above 1 lightens; width 0.4 m ragged). New face atlas
+    `CliffFace_Plateau` (`cliff_face_atlas.py --style Plateau`: Voronoi rock planes, contrast x0.38, ink on 22 % of seams) on DuskOlive with
+    neutral-warm wall colours (face (0.56,0.54,0.55)). Cave = `CaveMouth.png` (irregular dark hole, moss ring, stippled shadow halo;
+    `cave_arch_card.py`) on a 3.4 x 2.9 m quad turned to the local wall direction; arch prop gone. `CliffStyle_Outcrop` rolled detail
+    nearly off (notch .05, jut 0). Pines (`pine_card.py`): 3 px ink on every clump, lit/mid/shadow/deep tiers, binary alpha; khaki tint
+    (0.86,0.84,0.80); `Pine_Snow` soft blue-shaded dabs. Wall mesh (`TerrainSurfaceTileMeshBuilder`): normals smoothed across creases
+    under `MinorCreaseMaxDegrees` 45 (`SmoothMinorWallCreaseNormals`) and uv.x made continuous across the same creases
+    (`MakeWallAlongUvContinuousAcrossMinorCreases`), with fixtures for both (4/4). `Painted/CliffFace` snow: dabs fade from 35 % to 100 % of
+    the radius, peak opacity .55-.85, deeper dabs fainter, blue ring shading; NightBlue cover (1.0, 2.6, 0.6, 1.6). `_FacetValueJitter` 0
+    (its quantised-normal hash would stripe smoothed facets). Fill_BlueGround gain 1.38; Fill_Sand grey wet dapple + pebbles (blurred spread
+    .204); props dark grey inked angular stones (`prop_cards.py`). RainGrey wall colours wet-sand grey; Edges3 sand rim 0.8 x 1.7 m ragged;
+    left shelf 1.3 m. Every preview path in `Tools/terrain_edge_mock` now goes to a gitignored `previews/` folder next to the scripts.
+  - **Found:** (1) Rolled notches put a vertical ink crease on every notch side: notch .35 / width 1.2-3.5 m gave thin fins, .1 still eight
+    panel lines; trace corners give the bites. (2) Panel seams had two causes: per-piece normals (outline pass) and per-piece uv.x restarting
+    at every corner (atlas columns break). Deriving the along-coordinate in the shader from world position x interpolated normal streaks
+    (100 m positions x a rotating tangent); the fix belongs in the mesh. (3) Edges3's "ink seam" in round 8a was the black first-capture wall
+    (strip pixels exactly 0,0,0; a red probe showed (128,50,50)), not the colour; a 1 px Roberts line stays on the sand edge. (4) Compressing
+    the atlas contrast lifts the dark majority: face .287 -> .352 at the same colours. (5) A south-facing card on a diagonal wall half sinks.
+  - **Decisions (owner asleep, recorded):** minor creases are smooth up to 45 degrees (MC-L2 "crease at every corner" now means corners over
+    45 degrees; the references paint gentle bends as one face). The cave is a painted hole, not a framed arch (observer). Edges2 top is the
+    forest floor, separated by the rim lip lane, not a moss fill.
+  - Measured (capture / reference): Edges1 top .703/.674, top-left .479/.452, face .179/.167 (spread .10/.06), lower .324/.318.
+    Edges2 ground .169/.185, face .268/.274 (rgb 73,67,54 vs 72,69,64), open wall (1400-1600, 300-380) .249 spread .143 (target .14),
+    outcrop top .162/.156 (rgb 43,41,30 vs 35,40,39: ours warmer, not darker). Khaki pine p98 (203,173,128) / (211,184,135), p10 (15,3,3) /
+    (17,10,5); pines are the frame's brightest objects (top 1 % = pine fronds; the reference's top 1 % is fire, out of scope). Edges3 sand
+    .547/.573 spread .203/.204, wet band .328/.337, shelf .298/.322, water .173/.170. Line offsets: Edges1 rim within ~1 % (layout
+    unchanged); Edges2 rim within ~1-2 %, foot ~1 % at x 1460-1560; Edges3 sand ~1 %, foam ~3 %.
+  - Verdict (harsh). **A0: Edges1 MARGINAL (near pass), Edges2 FAIL (much improved), Edges3 MARGINAL.** Edges1: one continuous curving
+    columnar face, soft blue snow dabs over the upper third, no panel seams; fails on the white rim tuft bars with dashed ink at x 1290-1500
+    and the crisp rim ink line (stickers), sparse snow on the lower two thirds. Edges2: grey-brown rock band with a dark mossy cave hole,
+    forest top with trees, inked bright pines; fails because the outcrop still reads as a low smooth banded wall, not a plateau mass (no
+    thick broken lip, top warmer than the reference's cool dark top, west end a thin sliver), the khaki pines read as zigzag "lightning"
+    fronds rather than drooping leaf clumps, and the dirt bank is a thin pale line. Edges3: grainy wet sand, dark inked rocks, faint
+    top-left ledges, soft sand edge; fails on wet dapple spread evenly over the sand (camouflage) instead of gathering toward the water,
+    the rock stack reading as four stepped slabs, and a 1 px outline on the sand edge.
+  - Per item: A1 E1 PASS E2 PASS. A2 E1 PASS E2 PASS marginal (bites from traced corners only). A3 E1 PASS E2 PASS (corners over 45
+    degrees crease and step). A4 PASS all. A5 E1 MARGINAL (even white rim bars) E2 MARGINAL (even grass fringe). A6 PASS all (E1 face/top
+    .25 vs .25; E2 face > ground > top as the reference). A7 PASS all. A8 PASS all. A9 PASS all. A10 n/a. A11 n/a. A12 PASS marginal (ragged,
+    wide wet rim, islands, foam, no black seam; 1 px outline). A13 FAIL (crop-checked: the reference bank is a 30-50 px brown dirt band
+    with a pale top edge and hatching; ours a thin pale line). A14 PASS all.
+
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff
 style and plateau rules (count, size, height range, stacking chance, ramp rule), scatter and decal sets, structure

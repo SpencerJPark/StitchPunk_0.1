@@ -586,7 +586,7 @@ def build_atlas(name):
     return atlas
 
 
-PREVIEW_DIRECTORY = "C:/Users/spenc/AppData/Local/Temp/claude/fbb2198090845187/16461881-ba7c-46cb-9b9e-9db356badffe/scratchpad"
+PREVIEW_DIRECTORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews")
 
 
 def report_and_preview(name, rgba):
@@ -600,6 +600,7 @@ def report_and_preview(name, rgba):
     background = np.array((40, 50, 75), dtype=np.float32)
     composite = rgba[..., :3].astype(np.float32) * alpha + background * (1.0 - alpha)
     preview = cv2.resize(composite.astype(np.uint8), None, fx=1.5, fy=1.5, interpolation=cv2.INTER_NEAREST)
+    os.makedirs(PREVIEW_DIRECTORY, exist_ok=True)
     cv2.imwrite(PREVIEW_DIRECTORY + "/tufts_preview_" + name + ".png", cv2.cvtColor(preview, cv2.COLOR_RGB2BGR))
 
 

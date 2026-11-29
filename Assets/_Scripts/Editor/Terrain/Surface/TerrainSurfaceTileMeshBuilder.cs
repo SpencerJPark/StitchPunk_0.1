@@ -64,6 +64,7 @@ public static class TerrainSurfaceTileMeshBuilder
         public List<Vector2> uvs1 = new List<Vector2>(25000);
         public List<Vector2> uvs2 = new List<Vector2>(25000);
         public List<bool> vertexIsWall = new List<bool>(25000);
+        public List<int> wallVertexIndices = new List<int>(2048);
         public List<WallFootSegment> wallFootSegments = new List<WallFootSegment>(256);
         public List<TerrainSurfaceWallEdge> wallEdges = new List<TerrainSurfaceWallEdge>(256);
         public List<int> groundIndices =new List<int>(60000);
@@ -113,6 +114,8 @@ public static class TerrainSurfaceTileMeshBuilder
             }
         }
 
+        MakeWallAlongUvContinuousAcrossMinorCreases(context.positions, context.normals, context.uvs, context.wallVertexIndices);
+        SmoothMinorWallCreaseNormals(context.positions, context.normals, context.wallVertexIndices);
         FillGroundContactShadowDistances(context);
         TerrainSurfaceTileBuild result = new TerrainSurfaceTileBuild();
         result.tileMesh = CreateTileMesh(context);
@@ -562,12 +565,131 @@ public static class TerrainSurfaceTileMeshBuilder
 
     private static void AddWallVertex(BuildContext context, float2 world, float heightMetres, Vector3 normal, float alongMetres, float heightAboveFootMetres, float wallHeightMetres)
     {
+        context.wallVertexIndices.Add(context.positions.Count);
         context.positions.Add(LocalPosition(context, world, heightMetres));
         context.normals.Add(normal);
         context.uvs.Add(new Vector2(alongMetres, heightAboveFootMetres));
         context.uvs1.Add(new Vector2(wallHeightMetres, 0f));
         context.uvs2.Add(new Vector2(WallDistanceReachMetres, WallDistanceReachMetres));
         context.vertexIsWall.Add(true);
+    }
+
+    // 30 left the traced Edges1 rim corners (about 35 degrees) as panel seams the reference paints as one curving face (round 8).
+    public const float MinorCreaseMaxDegrees = 45f;
+
+    // The screen-space outline pass inks every normal change, so minor creases between wall pieces would show as
+    // vertical seams; corners over 30 degrees keep their flat normals and their ink crease.
+    public static void SmoothMinorWallCreaseNormals(List<Vector3> positions, List<Vector3> normals, List<int> wallVertexIndices)
+    {
+        float minimumDot = Mathf.Cos(MinorCreaseMaxDegrees * Mathf.Deg2Rad);
+        Dictionary<Vector3Int, List<int>> groups = new Dictionary<Vector3Int, List<int>>();
+        for (int listIndex = 0; listIndex < wallVertexIndices.Count; listIndex++)
+        {
+            int vertexIndex = wallVertexIndices[listIndex];
+            Vector3 position = positions[vertexIndex];
+            Vector3Int key = new Vector3Int(Mathf.RoundToInt(position.x * 100f), Mathf.RoundToInt(position.y * 100f), Mathf.RoundToInt(position.z * 100f));
+            List<int> group;
+            if (!groups.TryGetValue(key, out group))
+            {
+                group = new List<int>(4);
+                groups.Add(key, group);
+            }
+            group.Add(vertexIndex);
+        }
+
+        foreach (List<int> group in groups.Values)
+        {
+            if (group.Count < 2) continue;
+            Vector3[] originalNormals = new Vector3[group.Count];
+            for (int groupIndex = 0; groupIndex < group.Count; groupIndex++)
+                originalNormals[groupIndex] = normals[group[groupIndex]];
+            for (int groupIndex = 0; groupIndex < group.Count; groupIndex++)
+            {
+                Vector3 sum = Vector3.zero;
+                for (int otherIndex = 0; otherIndex < group.Count; otherIndex++)
+                    if (Vector3.Dot(originalNormals[groupIndex], originalNormals[otherIndex]) >= minimumDot)
+                        sum += originalNormals[otherIndex];
+                sum.y = 0f;
+                if (sum.sqrMagnitude < 1e-8f) continue;
+                normals[group[groupIndex]] = sum.normalized;
+            }
+        }
+    }
+
+    // Each piece projects its own along-distance, so u restarts at every corner and the strip atlas jumps there. Shifting each
+    // piece so u matches its smooth-crease neighbour hides that panel seam. Must run on the original flat normals.
+    public static void MakeWallAlongUvContinuousAcrossMinorCreases(List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<int> wallVertexIndices)
+    {
+        const int VerticesPerPiece = 4;
+        int pieceCount = wallVertexIndices.Count / VerticesPerPiece;
+        if (pieceCount < 2) return;
+        float minimumDot = Mathf.Cos(MinorCreaseMaxDegrees * Mathf.Deg2Rad);
+        Dictionary<Vector3Int, List<int>> groups = new Dictionary<Vector3Int, List<int>>();
+        for (int listIndex = 0; listIndex < pieceCount * VerticesPerPiece; listIndex++)
+        {
+            Vector3 position = positions[wallVertexIndices[listIndex]];
+            Vector3Int key = new Vector3Int(Mathf.RoundToInt(position.x * 100f), Mathf.RoundToInt(position.y * 100f), Mathf.RoundToInt(position.z * 100f));
+            List<int> group;
+            if (!groups.TryGetValue(key, out group))
+            {
+                group = new List<int>(4);
+                groups.Add(key, group);
+            }
+            group.Add(listIndex);
+        }
+
+        // Each link: (piece, vertex list index, neighbour piece, neighbour vertex list index).
+        List<int4>[] links = new List<int4>[pieceCount];
+        foreach (List<int> group in groups.Values)
+        {
+            for (int firstIndex = 0; firstIndex < group.Count; firstIndex++)
+            {
+                for (int secondIndex = 0; secondIndex < group.Count; secondIndex++)
+                {
+                    int firstList = group[firstIndex];
+                    int secondList = group[secondIndex];
+                    int firstPiece = firstList / VerticesPerPiece;
+                    int secondPiece = secondList / VerticesPerPiece;
+                    if (firstPiece == secondPiece) continue;
+                    if (Vector3.Dot(normals[wallVertexIndices[firstList]], normals[wallVertexIndices[secondList]]) < minimumDot) continue;
+                    if (links[firstPiece] == null) links[firstPiece] = new List<int4>(4);
+                    links[firstPiece].Add(new int4(firstPiece, firstList, secondPiece, secondList));
+                }
+            }
+        }
+
+        float[] originalAlong = new float[pieceCount * VerticesPerPiece];
+        for (int listIndex = 0; listIndex < originalAlong.Length; listIndex++)
+            originalAlong[listIndex] = uvs[wallVertexIndices[listIndex]].x;
+        float[] pieceOffsets = new float[pieceCount];
+        bool[] placed = new bool[pieceCount];
+        Queue<int> pending = new Queue<int>();
+        for (int startPiece = 0; startPiece < pieceCount; startPiece++)
+        {
+            if (placed[startPiece]) continue;
+            placed[startPiece] = true;
+            pending.Enqueue(startPiece);
+            while (pending.Count > 0)
+            {
+                int piece = pending.Dequeue();
+                if (links[piece] == null) continue;
+                foreach (int4 link in links[piece])
+                {
+                    if (placed[link.z]) continue;
+                    placed[link.z] = true;
+                    pieceOffsets[link.z] = originalAlong[link.y] + pieceOffsets[piece] - originalAlong[link.w];
+                    pending.Enqueue(link.z);
+                }
+            }
+        }
+
+        for (int listIndex = 0; listIndex < originalAlong.Length; listIndex++)
+        {
+            int vertexIndex = wallVertexIndices[listIndex];
+            Vector2 uv = uvs[vertexIndex];
+            uv.x = originalAlong[listIndex] + pieceOffsets[listIndex / VerticesPerPiece];
+            uvs[vertexIndex] = uv;
+        }
     }
 
     private static long BucketKey(int cellX, int cellZ)

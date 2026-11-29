@@ -3,6 +3,7 @@
 Layout (v 0 = image bottom): foot 0.00-0.20, body 0.20-0.80, lip 0.80-1.00.
 Usage: python cliff_face_atlas.py --style Rock --out CliffFace_Rock.png
 """
+import os
 import argparse
 import math
 import numpy as np
@@ -756,12 +757,173 @@ def build_strata():
     return np.clip(image, 0, 255).astype(np.uint8)
 
 
+PLATEAU_SEED = 52
+PLATEAU_GRID_COLUMNS = 6
+PLATEAU_GRID_ROWS = 3
+PLATEAU_LIT_AREA = 0.15
+PLATEAU_MID_AREA = 0.25
+PLATEAU_INK_VALUE = 70.0
+PLATEAU_INK_PAIR_CHANCE = 0.22
+# Reference open wall p10-p90 is 60-85 of 255 around a median of 78: plane values pulled toward the mean (round 8).
+PLATEAU_BODY_CONTRAST = 0.38
+PLATEAU_PREVIEW_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews", "plateau_atlas_preview.png")
+
+
+def sample_plateau_seeds(rng):
+    seeds = []
+    cell_width = WIDTH / PLATEAU_GRID_COLUMNS
+    cell_height = BODY_ROWS / PLATEAU_GRID_ROWS
+    for row_index in range(PLATEAU_GRID_ROWS):
+        stagger = rng.uniform(0.0, cell_width)
+        for column_index in range(PLATEAU_GRID_COLUMNS):
+            seed_x = (column_index * cell_width + stagger + rng.uniform(-0.4, 0.4) * cell_width) % WIDTH
+            seed_y = (row_index + 0.5 + rng.uniform(-0.4, 0.4)) * cell_height
+            seeds.append((seed_x, seed_y, rng.uniform(-3000.0, 3000.0)))
+    return seeds
+
+
+def label_plateau_planes(seeds, rng):
+    row_grid, column_grid = np.mgrid[0:BODY_ROWS, 0:WIDTH].astype(np.float32)
+    warp_x = 7.0 * periodic_noise(BODY_ROWS, WIDTH, 25.0, 25.0, rng)
+    warp_y = 7.0 * periodic_noise(BODY_ROWS, WIDTH, 25.0, 25.0, rng)
+    sample_x = column_grid + warp_x
+    sample_y = row_grid + warp_y
+    best = np.full((BODY_ROWS, WIDTH), np.inf, np.float32)
+    labels = np.zeros((BODY_ROWS, WIDTH), np.int32)
+    for seed_index, (seed_x, seed_y, weight) in enumerate(seeds):
+        for shift_x in (-WIDTH, 0, WIDTH):
+            for shift_y in (-BODY_ROWS, 0, BODY_ROWS):
+                # y stretched so planes come out wider than tall
+                distance = (sample_x - seed_x - shift_x) ** 2 + 2.2 * (sample_y - seed_y - shift_y) ** 2 - weight
+                closer = distance < best
+                best[closer] = distance[closer]
+                labels[closer] = seed_index
+    return labels
+
+
+def assign_plateau_plane_values(labels, seed_count, rng):
+    areas = np.bincount(labels.ravel(), minlength=seed_count) / labels.size
+    order = list(rng.permutation(seed_count))
+    values = np.zeros(seed_count, np.float32)
+    lit_total = 0.0
+    mid_total = 0.0
+    for seed_index in order:
+        if lit_total < PLATEAU_LIT_AREA:
+            values[seed_index] = rng.uniform(0.80, 0.95)
+            lit_total += areas[seed_index]
+        elif mid_total < PLATEAU_MID_AREA:
+            values[seed_index] = rng.uniform(0.55, 0.65)
+            mid_total += areas[seed_index]
+        else:
+            values[seed_index] = rng.uniform(0.30, 0.45)
+    return values * 255.0
+
+
+def build_plateau_ink_mask(labels, seed_count, rng):
+    ink_pair = rng.random((seed_count, seed_count)) < PLATEAU_INK_PAIR_CHANCE
+    ink_pair = np.triu(ink_pair) | np.triu(ink_pair).T
+    ink = np.zeros(labels.shape, np.uint8)
+    for axis in (0, 1):
+        neighbour = np.roll(labels, -1, axis=axis)
+        boundary = (labels != neighbour) & ink_pair[labels, neighbour]
+        ink[boundary] = 255
+    return cv2.dilate(ink, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (4, 4)))
+
+
+def draw_plateau_fissures(mask, rng, fissure_count):
+    def draw_polyline(points):
+        for offset_x in (-WIDTH, 0, WIDTH):
+            for offset_y in (-BODY_ROWS, 0, BODY_ROWS):
+                shifted = np.array([(px + offset_x, py + offset_y) for px, py in points], np.int32)
+                cv2.polylines(mask, [shifted], False, 255, 3, cv2.LINE_AA)
+
+    def walk(start_x, start_y, heading, length_px, may_fork):
+        points = [(start_x, start_y)]
+        position_x, position_y = start_x, start_y
+        fork_at = int(rng.integers(6, 12)) if may_fork else -1
+        for step_index in range(int(length_px / 14)):
+            heading += rng.uniform(-0.55, 0.55)
+            position_x += 14 * math.cos(heading)
+            position_y += 14 * math.sin(heading)
+            points.append((position_x, position_y))
+            if step_index == fork_at:
+                walk(position_x, position_y, heading + rng.choice([-1, 1]) * rng.uniform(0.5, 0.9), length_px * 0.4, False)
+        draw_polyline(points)
+
+    for _fissure in range(fissure_count):
+        walk(rng.uniform(0, WIDTH), rng.uniform(0, BODY_ROWS), rng.uniform(0, math.tau), rng.uniform(110, 260), True)
+
+
+def build_plateau_body(rng):
+    seeds = sample_plateau_seeds(rng)
+    labels = label_plateau_planes(seeds, rng)
+    plane_values = assign_plateau_plane_values(labels, len(seeds), rng)
+    canvas = plane_values[labels]
+    # soft light falloff across each plane: brighter toward its upper-left
+    seed_array = np.array(seeds, np.float32)
+    row_grid, column_grid = np.mgrid[0:BODY_ROWS, 0:WIDTH].astype(np.float32)
+    delta_x = (column_grid - seed_array[labels, 0] + WIDTH / 2) % WIDTH - WIDTH / 2
+    delta_y = row_grid - seed_array[labels, 1]
+    canvas = canvas - 0.045 * (delta_x + 0.7 * delta_y)
+    canvas = canvas + 0.05 * 255.0 * periodic_noise(BODY_ROWS, WIDTH, 30.0, 22.0, rng) * 0.6
+    canvas = cv2.GaussianBlur(canvas, (0, 0), 1.2)
+    canvas_mean = float(canvas.mean())
+    canvas = canvas_mean + (canvas - canvas_mean) * PLATEAU_BODY_CONTRAST
+    ink = build_plateau_ink_mask(labels, len(seeds), rng)
+    draw_plateau_fissures(ink, rng, 5)
+    ink_alpha = cv2.GaussianBlur(ink, (0, 0), 0.7).astype(np.float32) / 255.0
+    canvas = canvas * (1.0 - ink_alpha) + PLATEAU_INK_VALUE * ink_alpha
+    return canvas
+
+
+def tile_rows_from_body(body, first_row, last_row_exclusive):
+    row_indices = (np.arange(first_row, last_row_exclusive) - LIP_ROWS) % BODY_ROWS
+    return body[row_indices]
+
+
+def build_plateau():
+    rng = np.random.default_rng(PLATEAU_SEED)
+    body = build_plateau_body(rng)
+    image = np.zeros((HEIGHT, WIDTH), np.float32)
+    image[:] = tile_rows_from_body(body, 0, HEIGHT)
+
+    # lip: chunky lighter band, ragged lower edge, dark notches
+    lip_value = 0.72 * 255.0 + 0.05 * 255.0 * periodic_noise(HEIGHT, WIDTH, 40.0, 16.0, rng)
+    chunk_noise = periodic_noise(HEIGHT, WIDTH, 55.0, 14.0, rng)
+    lip_value = lip_value + 0.05 * 255.0 * np.sign(chunk_noise) * np.minimum(np.abs(chunk_noise), 1.0)
+    edge_row = 150.0 + 20.0 * periodic_noise(1, WIDTH, 45.0, 1.0, rng)[0] + 6.0 * periodic_noise(1, WIDTH, 18.0, 1.0, rng)[0]
+    rows = np.arange(HEIGHT, dtype=np.float32)[:, None]
+    lip_alpha = smoothstep(0.0, 1.0, np.clip((edge_row[None, :] - rows) / 7.0 + 0.5, 0.0, 1.0))
+    lip_alpha[LIP_ROWS:] = 0.0
+    notch_noise = periodic_noise(HEIGHT, WIDTH, 34.0, 12.0, rng)
+    notch = smoothstep(1.7, 2.6, notch_noise) * smoothstep(0.0, 40.0, rows)
+    lip_value = lip_value * (1.0 - notch) + 0.22 * 255.0 * notch
+    image = image * (1.0 - lip_alpha) + lip_value * lip_alpha
+
+    # foot: dark, soft, uneven top edge, no outlines
+    foot_top = BODY_END_ROW + 4.0 + 30.0 * periodic_noise(1, WIDTH, 60.0, 1.0, rng)[0] + 12.0 * periodic_noise(1, WIDTH, 14.0, 1.0, rng)[0]
+    foot_alpha = smoothstep(0.0, 1.0, np.clip((rows - foot_top[None, :]) / 40.0, 0.0, 1.0))
+    foot_value = 0.30 * 255.0 + 0.04 * 255.0 * periodic_noise(HEIGHT, WIDTH, 30.0, 14.0, rng)
+    image = image * (1.0 - foot_alpha) + foot_value * foot_alpha
+
+    body_rows = np.clip(image[LIP_ROWS:BODY_END_ROW], 0, 255) / 255.0
+    p10, p50, p90 = np.percentile(body_rows, [10, 50, 90])
+    print("Plateau body p10 %.3f p50 %.3f p90 %.3f spread %.3f mean %.3f" % (p10, p50, p90, p90 - p10, body_rows.mean()))
+    final = np.clip(image, 0, 255).astype(np.uint8)
+    preview = np.tile(final, (1, 2))
+    os.makedirs(os.path.dirname(PLATEAU_PREVIEW_PATH), exist_ok=True)
+    cv2.imwrite(PLATEAU_PREVIEW_PATH, preview)
+    return final
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--style", default="Rock", choices=sorted(list(STYLES) + ["Strata"]))
+    parser.add_argument("--style", default="Rock", choices=sorted(list(STYLES) + ["Strata", "Plateau"]))
     parser.add_argument("--out", required=True)
     arguments = parser.parse_args()
-    if arguments.style == "Strata":
+    if arguments.style == "Plateau":
+        grey = build_plateau()
+    elif arguments.style == "Strata":
         grey = build_strata()
     elif arguments.style == "Rock":
         grey = build_rock()

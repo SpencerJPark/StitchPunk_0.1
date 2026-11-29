@@ -5,6 +5,7 @@ so the silhouette is a dome in a rock wall rather than a gabled door.
 
 Usage: python cave_arch_card.py [preview_path]
 """
+import os
 import math
 import sys
 
@@ -130,7 +131,102 @@ def draw_rubble(color_image, mask_image, rng):
             mask_image[stone > 0] = 255
 
 
+MOUTH_OUTPUT_PATH = r"C:\Users\spenc\Documents\GitHub\Stitch_Punk\Assets\PaintedGround\Textures\Recreations\CaveMouth.png"
+MOUTH_PREVIEW_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews", "cave_mouth_preview.png")
+MOUTH_CENTER = (256.0, 300.0)
+MOUTH_RADIUS_X = 112.0
+MOUTH_RADIUS_Y = 100.0
+MOUTH_FLOOR_Y = 410
+MOUTH_HALO_WIDTH = 62.0
+MOUTH_CORE_BGR = (12, 12, 14)
+MOUTH_WALL_BGR = (22, 28, 35)
+MOUTH_HALO_BGR = (38, 44, 50)
+MOUTH_MOSS_BGR = (36, 74, 62)
+MOUTH_MOSS_LIT_BGR = (58, 124, 110)
+MOUTH_MOSS_INK_BGR = (18, 36, 30)
+MOUTH_INK_BGR = (10, 10, 12)
+
+
+def build_mouth_mask(rng):
+    phases = rng.uniform(0, 6.28, 4)
+    angles = np.linspace(0.0, 2.0 * math.pi, 120, endpoint=False)
+    lumps = (0.13 * np.sin(angles * 2 + phases[0]) + 0.09 * np.sin(angles * 3 + phases[1])
+             + 0.06 * np.sin(angles * 5 + phases[2]) + 0.04 * np.sin(angles * 9 + phases[3]))
+    # lumpy asymmetric top: only the upper half takes the full lumps, plus a shoulder on one side
+    upper = np.clip(np.sin(angles), 0.0, 1.0)
+    radius_scale = 1.0 + lumps * (0.5 + 0.5 * upper) + 0.06 * np.cos(angles - 0.6) * upper
+    points = np.stack([MOUTH_CENTER[0] + MOUTH_RADIUS_X * radius_scale * np.cos(angles),
+                       np.minimum(MOUTH_CENTER[1] - MOUTH_RADIUS_Y * radius_scale * np.sin(angles), MOUTH_FLOOR_Y + 5.0 * np.sin(angles * 4))], axis=1)
+    mask = np.zeros((CARD_SIZE, CARD_SIZE), np.uint8)
+    cv2.fillPoly(mask, [points.astype(np.int32)], 255)
+    return mask, points
+
+
+def draw_mouth_moss(color_image, mask_image, points, rng):
+    clump_count = 0
+    for point_index in range(0, len(points), 2):
+        point_x, point_y = points[point_index]
+        if point_y > MOUTH_FLOOR_Y - 25 or rng.random() < 0.4:
+            continue
+        base_x = int(point_x + rng.uniform(-6, 6))
+        base_y = int(point_y + rng.uniform(-8, 4))
+        blobs = [(base_x + int(rng.uniform(-16, 16)), base_y + int(rng.uniform(-10, 8)), int(rng.uniform(6, 15))) for _blob in range(int(rng.integers(3, 6)))]
+        for blob_x, blob_y, blob_radius in blobs:
+            cv2.circle(color_image, (blob_x, blob_y), blob_radius + 2, MOUTH_MOSS_INK_BGR, -1, cv2.LINE_AA)
+        for blob_x, blob_y, blob_radius in blobs:
+            cv2.circle(color_image, (blob_x, blob_y), blob_radius, MOUTH_MOSS_BGR, -1, cv2.LINE_AA)
+        for blob_x, blob_y, blob_radius in blobs:
+            if rng.random() < 0.7:
+                cv2.ellipse(color_image, (blob_x - 1, blob_y - blob_radius // 2), (max(blob_radius // 2, 2), max(blob_radius // 3, 2)), 0, 180, 360, MOUTH_MOSS_LIT_BGR, -1, cv2.LINE_AA)
+            cv2.circle(mask_image, (blob_x, blob_y), blob_radius + 2, 255, -1)
+        offset_x, offset_y = base_x, base_y
+        clump_count += 1
+        if point_y < MOUTH_CENTER[1] - 40 and rng.random() < 0.55:
+            length = int(rng.uniform(16, 42))
+            strand_end = (offset_x + int(rng.uniform(-4, 4)), offset_y + length)
+            cv2.line(color_image, (offset_x, offset_y), strand_end, MOUTH_MOSS_INK_BGR, 5, cv2.LINE_AA)
+            cv2.line(color_image, (offset_x, offset_y), strand_end, MOUTH_MOSS_BGR, 3, cv2.LINE_AA)
+            cv2.line(mask_image, (offset_x, offset_y), strand_end, 255, 5)
+    return clump_count
+
+
+def build_mouth(rng):
+    hole_mask, points = build_mouth_mask(rng)
+    color_image = np.zeros((CARD_SIZE, CARD_SIZE, 3), np.uint8)
+    mask_image = np.zeros((CARD_SIZE, CARD_SIZE), np.uint8)
+    distance_outside = cv2.distanceTransform(255 - hole_mask, cv2.DIST_L2, 5)
+    distance_inside = cv2.distanceTransform(hole_mask, cv2.DIST_L2, 5)
+    halo_probability = np.clip(1.0 - distance_outside / MOUTH_HALO_WIDTH, 0.0, 1.0) ** 1.4
+    halo_pixels = (rng.random((CARD_SIZE, CARD_SIZE)) < halo_probability) & (distance_outside > 0)
+    halo_tone = rng.uniform(0.85, 1.12, (CARD_SIZE, CARD_SIZE, 1))
+    color_image[halo_pixels] = (np.array(MOUTH_HALO_BGR, np.float32) * halo_tone)[halo_pixels].astype(np.uint8)
+    mask_image[halo_pixels] = 255
+    core_mix = np.clip((distance_inside - 8.0) / 26.0, 0.0, 1.0)[:, :, None]
+    hole_color = np.array(MOUTH_WALL_BGR, np.float32) * (1 - core_mix) + np.array(MOUTH_CORE_BGR, np.float32) * core_mix
+    color_image[hole_mask > 0] = hole_color.astype(np.uint8)[hole_mask > 0]
+    mask_image[hole_mask > 0] = 255
+    contour_points = points.astype(np.int32)
+    segment_index = 0
+    while segment_index < len(contour_points):
+        run = int(rng.integers(5, 14))
+        segment = contour_points[segment_index:segment_index + run + 1]
+        if len(segment) > 1:
+            cv2.polylines(color_image, [segment], False, MOUTH_INK_BGR, 4, cv2.LINE_AA)
+        segment_index += run + int(rng.integers(0, 3))
+    clump_count = draw_mouth_moss(color_image, mask_image, points, rng)
+    alpha = np.where(mask_image > 127, 255, 0).astype(np.uint8)
+    color_image[alpha == 0] = 0
+    cv2.imwrite(MOUTH_OUTPUT_PATH, np.dstack([color_image, alpha]))
+    background = np.zeros_like(color_image)
+    background[:] = (70, 80, 90)
+    weight = (alpha / 255.0)[:, :, None]
+    os.makedirs(os.path.dirname(MOUTH_PREVIEW_PATH), exist_ok=True)
+    cv2.imwrite(MOUTH_PREVIEW_PATH, (color_image * weight + background * (1 - weight)).astype(np.uint8))
+    print("CaveMouth written, moss clumps %d" % clump_count)
+
+
 def main():
+    build_mouth(np.random.default_rng(23))
     rng = np.random.default_rng(11)
     color_image = np.zeros((CARD_SIZE, CARD_SIZE, 3), np.uint8)
     mask_image = np.zeros((CARD_SIZE, CARD_SIZE), np.uint8)

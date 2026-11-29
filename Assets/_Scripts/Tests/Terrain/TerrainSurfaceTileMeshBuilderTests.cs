@@ -82,6 +82,71 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void MinorWallCreasesAreSmoothedAndSharpCornersKeepTheirCrease()
+        {
+            float shallowRadians = 15f * Mathf.Deg2Rad;
+            Vector3 normalWest = new Vector3(0f, 0f, -1f);
+            Vector3 normalShallow = new Vector3(Mathf.Sin(shallowRadians), 0f, -Mathf.Cos(shallowRadians));
+            Vector3 normalSharp = new Vector3(1f, 0f, 0f);
+            // Vertices 0-1 meet the shallow kink at (5,0,0); vertices 2-3 meet a 90 degree corner at (10,0,0).
+            List<Vector3> positions = new List<Vector3>
+            {
+                new Vector3(5f, 0f, 0f), new Vector3(5f, 0f, 0f),
+                new Vector3(10f, 0f, 0f), new Vector3(10f, 0f, 0f)
+            };
+            List<Vector3> normals = new List<Vector3> { normalWest, normalShallow, normalWest, normalSharp };
+            List<int> wallVertexIndices = new List<int> { 0, 1, 2, 3 };
+
+            TerrainSurfaceTileMeshBuilder.SmoothMinorWallCreaseNormals(positions, normals, wallVertexIndices);
+
+            Assert.That(Vector3.Distance(normals[0], normals[1]), Is.LessThan(1e-3f), "shallow kink must share one normal");
+            Assert.That(Vector3.Dot(normals[2], normals[3]), Is.LessThan(0.5f), "90 degree corner must keep its crease");
+            Assert.That(Vector3.Distance(normals[2], normalWest), Is.LessThan(1e-3f), "sharp-corner vertex keeps its flat normal");
+        }
+
+        [Test]
+        public void WallAlongUvIsContinuousAcrossMinorCreasesButNotSharpCorners()
+        {
+            Vector3 directionFirst = new Vector3(1f, 0f, 0f);
+            float kinkRadians = 20f * Mathf.Deg2Rad;
+            Vector3 directionKinked = new Vector3(Mathf.Cos(kinkRadians), 0f, Mathf.Sin(kinkRadians));
+            Vector3 directionSharp = new Vector3(0f, 0f, 1f);
+            Vector3 kinkPoint = new Vector3(5f, 0f, 0f);
+            Vector3 sharpPoint = new Vector3(20f, 0f, 0f);
+            Vector3 kinkEnd = kinkPoint + directionKinked * 4f;
+            Vector3 sharpEnd = sharpPoint + directionSharp * 4f;
+            List<Vector3> positions = new List<Vector3>();
+            List<Vector3> normals = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<int> wallVertexIndices = new List<int>();
+            AddHandBuiltWallQuad(positions, normals, uvs, wallVertexIndices, new Vector3(0f, 0f, 0f), kinkPoint, directionFirst);
+            AddHandBuiltWallQuad(positions, normals, uvs, wallVertexIndices, kinkPoint, kinkEnd, directionKinked);
+            AddHandBuiltWallQuad(positions, normals, uvs, wallVertexIndices, new Vector3(15f, 0f, 0f), sharpPoint, directionFirst);
+            AddHandBuiltWallQuad(positions, normals, uvs, wallVertexIndices, sharpPoint, sharpEnd, directionSharp);
+
+            TerrainSurfaceTileMeshBuilder.MakeWallAlongUvContinuousAcrossMinorCreases(positions, normals, uvs, wallVertexIndices);
+
+            // Quad vertex order: start-bottom, end-bottom, end-top, start-top. Piece 0 end = vertex 1, piece 1 start = vertex 4.
+            Assert.That(Mathf.Abs(uvs[1].x - uvs[4].x), Is.LessThan(1e-4f), "20 degree kink must share one along coordinate");
+            // Piece 2 end = vertex 9, piece 3 start = vertex 12.
+            Assert.That(Mathf.Abs(uvs[9].x - uvs[12].x), Is.GreaterThan(1f), "90 degree corner keeps its along jump");
+        }
+
+        // Normal is the horizontal perpendicular of the direction; uv.x = dot(position, own direction), as EmitWallPiece does.
+        private static void AddHandBuiltWallQuad(List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<int> wallVertexIndices, Vector3 start, Vector3 end, Vector3 direction)
+        {
+            Vector3 wallNormal = new Vector3(direction.z, 0f, -direction.x);
+            Vector3[] corners = { start, end, end + Vector3.up, start + Vector3.up };
+            foreach (Vector3 corner in corners)
+            {
+                wallVertexIndices.Add(positions.Count);
+                positions.Add(corner);
+                normals.Add(wallNormal);
+                uvs.Add(new Vector2(Vector3.Dot(corner, direction), corner.y));
+            }
+        }
+
+        [Test]
         public void GroundIsWatertight()
         {
             Vector3[] vertices = tileMesh.vertices;
