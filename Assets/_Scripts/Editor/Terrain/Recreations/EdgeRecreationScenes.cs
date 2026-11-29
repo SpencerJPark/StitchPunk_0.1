@@ -425,7 +425,8 @@ public static class EdgeRecreationScenes
             // Round 18: no dashed rim ink at the wall top; the edge is drawn by the band ramp alone.
             nightBlue.wallRimInkOff = 1f;
             // Look round 10: walls ignore the shadow map; one face shade sets the top/face ratio (estimate, retune from a capture).
-            nightBlue.wallFaceShade01 = 0.4f;
+            // Round 11: shade now scales ambient + sun (assumed 75 % ambient); 0.40 -> 0.61 targets top/face 1.45 from the measured 1.04.
+            nightBlue.wallFaceShade01 = 0.61f;
             EditorUtility.SetDirty(nightBlue);
         }
 
@@ -458,7 +459,7 @@ public static class EdgeRecreationScenes
             duskOlive.wallSnowDroop = new Vector4(1f, 0.3f, 1.2f, 0.7f);
             // Round 18: no dashed rim ink at the wall top.
             duskOlive.wallRimInkOff = 1f;
-            duskOlive.wallFaceShade01 = 0.4f;
+            duskOlive.wallFaceShade01 = 0.53f; // round 11: 0.40 -> 0.53 for top/face 1.45 from measured 0.90 (shade now scales ambient too)
             EditorUtility.SetDirty(duskOlive);
         }
 
@@ -480,7 +481,7 @@ public static class EdgeRecreationScenes
             // Round 18: no rim ink. Round 20 (2026-11-29): water lowered so the steps are exposed and the flat colour read as a strap;
             // restore 1.9 only if the shelves go back under water.
             rainGrey.wallRimInkOff = 1f;
-            rainGrey.wallFaceShade01 = 0.45f;
+            rainGrey.wallFaceShade01 = 0.62f; // round 11: 0.45 -> 0.62 for top/face 1.45 from measured 1.04 (shade now scales ambient too)
             rainGrey.wallPaintedStepMaxHeightMetres = 0f;
             rainGrey.wallPaintedStepColour = new Color(0.22f, 0.23f, 0.24f);
             EditorUtility.SetDirty(rainGrey);
@@ -493,6 +494,29 @@ public static class EdgeRecreationScenes
 
     // Round 12: every wall gets a rock band on the top surface (in from the rim) and a rubble band on the lower surface (out from the foot).
     static readonly Vector4 RecreationRockMargin = new Vector4(1f, 1f, 0.35f, 1f);
+    // Round 11B: x contact strength, y contact width m, z cast strength, w cast length as a fraction of wall height.
+    static readonly Vector4 RecreationWallFootShadow = new Vector4(0.35f, 0.4f, 0.30f, 0.6f);
+    // Wall-face bottom contact: x strength, y width m.
+    static readonly Vector2 RecreationWallFaceFootContact = new Vector2(0.35f, 0.5f);
+    const float FootFringeLightenMultiplier = 1.25f;
+    const int FootFringeAverageResolution = 16;
+
+    static Color AverageLayerTextureColour(Texture layerTexture)
+    {
+        RenderTexture averageTarget = RenderTexture.GetTemporary(FootFringeAverageResolution, FootFringeAverageResolution, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        RenderTexture previousActive = RenderTexture.active;
+        Graphics.Blit(layerTexture, averageTarget);
+        RenderTexture.active = averageTarget;
+        Texture2D readback = new Texture2D(FootFringeAverageResolution, FootFringeAverageResolution, TextureFormat.RGBA32, false, false);
+        readback.ReadPixels(new Rect(0f, 0f, FootFringeAverageResolution, FootFringeAverageResolution), 0, 0);
+        RenderTexture.active = previousActive;
+        RenderTexture.ReleaseTemporary(averageTarget);
+        Color[] pixels = readback.GetPixels();
+        Object.DestroyImmediate(readback);
+        Color sum = Color.black;
+        foreach (Color pixel in pixels) sum += pixel;
+        return sum / pixels.Length;
+    }
     const float Edges3RockMarginWidthScale = 0.5f;
     // Round 9B (D-16): top lit brighter than the shaded face; round 8 measured top/face 0.83-0.90, reference ~1.4-1.7 (Edges1/3), target ~1.3.
     const float RecreationRockMarginTopLightGain = 1.0f;
@@ -611,11 +635,30 @@ public static class EdgeRecreationScenes
         }
         EnsureDataMaskImportSettings(MarginClusterMaskPath, TextureWrapMode.Repeat);
         Texture2D marginClusterMask = AssetDatabase.LoadAssetAtPath<Texture2D>(MarginClusterMaskPath);
+        // Lower ground under the walls: Edges1/2 Grass layer (_LayerRTex), Edges3 sand = Stone layer (_LayerBTex).
+        string footFringeLayerTextureProperty = referenceNumber == 3 ? "_LayerBTex" : "_LayerRTex";
+        bool footFringeColourRead = false;
+        Color footFringeColour = Color.white;
         foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
         {
             MeshRenderer tileRenderer = tile.GetComponent<MeshRenderer>();
             if (tileRenderer == null || tileRenderer.sharedMaterial == null) continue;
             Material groundMaterial = tileRenderer.sharedMaterial;
+            if (!footFringeColourRead && groundMaterial.HasProperty(footFringeLayerTextureProperty))
+            {
+                Texture footFringeLayerTexture = groundMaterial.GetTexture(footFringeLayerTextureProperty);
+                if (footFringeLayerTexture != null)
+                {
+                    Color layerColour = AverageLayerTextureColour(footFringeLayerTexture);
+                    footFringeColour = new Color(
+                        Mathf.Min(1f, layerColour.r * FootFringeLightenMultiplier),
+                        Mathf.Min(1f, layerColour.g * FootFringeLightenMultiplier),
+                        Mathf.Min(1f, layerColour.b * FootFringeLightenMultiplier), 1f);
+                    footFringeColourRead = true;
+                }
+            }
+            if (groundMaterial.HasProperty("_WallFootShadow"))
+                groundMaterial.SetVector("_WallFootShadow", RecreationWallFootShadow);
             foreach ((string propertyName, float value) in groundFloats)
                 if (groundMaterial.HasProperty(propertyName)) groundMaterial.SetFloat(propertyName, value);
             // Snow top's fill drifts onto the lower ground in dabs (Edges1 only).
@@ -651,6 +694,8 @@ public static class EdgeRecreationScenes
             ApplyEdgeBandValues(groundMaterial, referenceNumber, slabTexture, talusTexture);
             EditorUtility.SetDirty(groundMaterial);
         }
+        Shader.SetGlobalVector("_CliffFootContactShadow", new Vector4(RecreationWallFaceFootContact.x, RecreationWallFaceFootContact.y, 0f, 0f));
+        Shader.SetGlobalVector("_CliffFootFringeColour", new Vector4(footFringeColour.r, footFringeColour.g, footFringeColour.b, 1f));
         ApplyRecreationWallValues();
 
         if (referenceNumber != 3) return;

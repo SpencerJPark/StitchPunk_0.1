@@ -1,7 +1,9 @@
 """Rim transition strip: 1024x256 tiling texture for the cliff rim.
 
 R = hand-placed fill dabs (explicit coordinate lists, clusters with bare gaps between).
-G = smooth 1 -> 0 ramp down v plus a +-3% low-frequency wash. B = 0.
+G = smooth 1 -> 0 ramp down v plus a +-3% low-frequency wash.
+B = foot fringe mask: lower-ground grass tufts rising from the bottom row (the foot line, v = 0 in Unity). Clusters of overlapping
+tufts with bare gaps between; values 0/255 with a 2.5 px soft edge; nothing above v 0.8 (rows < 51).
 u spans 8 m (128 px/m); v spans 256 px = 2 m (128 px/m), row 0 = rim.
 Output: Assets/PaintedGround/Textures/Cliffs/RimTransitionStrip.png
 """
@@ -27,6 +29,15 @@ CLUSTER_LAYOUT = [
     (900, 56, 62),
     (975, 30, 34),
 ]
+# Foot fringe tufts per cluster: (centre px, width px, height px above the bottom row, pointed). Each tuft is taller than wide.
+FOOT_CLUSTERS = [
+    [(45, 26, 110, False), (68, 34, 70, True), (92, 22, 150, True), (112, 30, 60, False)],
+    [(262, 20, 45, False), (282, 30, 90, True), (305, 24, 190, True), (325, 28, 60, False)],
+    [(470, 30, 80, False), (495, 36, 50, True), (520, 22, 120, True), (545, 28, 64, False), (566, 20, 40, False)],
+    [(715, 24, 60, False), (738, 30, 175, True), (760, 26, 85, False)],
+    [(895, 28, 95, False), (918, 22, 45, True), (940, 32, 130, True), (965, 24, 70, False)],
+]
+FOOT_EDGE_SOFTNESS = 2.5
 RIM_ATTACH_FRACTION = 0.72  # dab centre depth as a fraction of its vertical radius: keeps the top row's chord well under the full width
 
 
@@ -114,18 +125,44 @@ def build_depth_ramp_with_wash():
     return np.clip(ramp + build_low_frequency_wash(), 0.0, 1.0)
 
 
+def build_foot_fringe_mask():
+    row_index, column_index = np.mgrid[0:STRIP_HEIGHT_PIXELS, 0:STRIP_WIDTH_PIXELS]
+    pixel_u = column_index + 0.5
+    height_above_foot = (STRIP_HEIGHT_PIXELS - 1 - row_index) + 0.5
+    mask = np.zeros((STRIP_HEIGHT_PIXELS, STRIP_WIDTH_PIXELS), dtype=np.float32)
+    for cluster in FOOT_CLUSTERS:
+        for centre_u, tuft_width, tuft_height, is_pointed in cluster:
+            for wrap_shift in (-STRIP_WIDTH_PIXELS, 0, STRIP_WIDTH_PIXELS):
+                side_fraction = np.clip(np.abs(pixel_u - (centre_u + wrap_shift)) / (tuft_width * 0.5), 0.0, 1.0)
+                if is_pointed:
+                    profile = tuft_height * (1.0 - side_fraction ** 1.5)
+                else:
+                    profile = tuft_height * np.sqrt(1.0 - side_fraction ** 2)
+                tuft = np.clip((profile - height_above_foot) / FOOT_EDGE_SOFTNESS + 0.5, 0.0, 1.0)
+                tuft = np.where(np.abs(pixel_u - (centre_u + wrap_shift)) < tuft_width * 0.5, tuft, 0.0)
+                mask = np.maximum(mask, tuft)
+    return mask
+
+
 def main():
     red = build_fill_dab_coverage()
     green = build_depth_ramp_with_wash()
     image_data = np.zeros((STRIP_HEIGHT_PIXELS, STRIP_WIDTH_PIXELS, 3), dtype=np.uint8)
     image_data[..., 0] = np.round(red * 255).astype(np.uint8)
     image_data[..., 1] = np.round(green * 255).astype(np.uint8)
+    image_data[..., 2] = np.round(build_foot_fringe_mask() * 255).astype(np.uint8)
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     output_path = os.path.join(repo_root, "Assets", "PaintedGround", "Textures", "Cliffs", "RimTransitionStrip.png")
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     Image.fromarray(image_data, "RGB").save(output_path)
     print("wrote", output_path)
 
+    blue = image_data[..., 2]
+    print("B row 255 coverage pct: %.1f" % (100.0 * (blue[255] >= 128).mean()))
+    gap_runs = set_runs(blue[250:256].max(axis=0) < 8)
+    print("B bare gap runs:", len(gap_runs), gap_runs)
+    tallest_row = int(np.argmax(blue.max(axis=1) > 0))
+    print("B max tuft v: %.3f (top row %d)" % ((255 - tallest_row) / 255.0, tallest_row))
     print("dab count:", len(DAB_LIST))
     print("row 0 coverage pct: %.1f" % (100.0 * (image_data[0, :, 0] >= 128).mean()))
     bare_columns = image_data[0:9, :, 0].max(axis=0) < 8

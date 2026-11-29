@@ -49,7 +49,7 @@ public static class TerrainSurfaceTileMeshBuilder
     // Shipped formation scales chosen in look round 19 (2026-11-29); still settable from execute_code for A/B captures.
     public static float LookTuningShoulderScale = 1f;
     public static float LookTuningSkirtScale = 0f;
-    public static float LookTuningReliefScale = 0.25f;
+    public static float LookTuningReliefScale = 0f;
 
     private struct WallFootSegment
     {
@@ -1331,6 +1331,15 @@ public static class TerrainSurfaceTileMeshBuilder
                     Vector3 alongPrevious = displaced[row * columnCount + (column > 0 ? column - 1 : 0)];
                     Vector3 upNext = displaced[(row + 1 < rowCount ? row + 1 : rowCount - 1) * columnCount + column];
                     Vector3 upPrevious = displaced[(row > 0 ? row - 1 : 0) * columnCount + column];
+                    if (row + 1 < rowCount && row > 0)
+                    {
+                        // Round 11: the face row just under the shoulder fillet would average in the fillet's tilt; difference downward so every face row shares one normal.
+                        int upperVertexIndex = wallVertexIndices[grid.firstListIndex + (row + 1) * columnCount + column];
+                        float rowShoulderWidth = reliefColumns[column].shoulderWidth;
+                        float upperHeightBelowTop = uvs1[upperVertexIndex].x - uvs[upperVertexIndex].y;
+                        float ownHeightBelowTop = uvs1[vertexIndex].x - uvs[vertexIndex].y;
+                        if (upperHeightBelowTop < rowShoulderWidth && ownHeightBelowTop >= rowShoulderWidth) upNext = displaced[offset];
+                    }
                     float alongX = alongNext.x - alongPrevious.x;
                     float alongY = alongNext.y - alongPrevious.y;
                     float alongZ = alongNext.z - alongPrevious.z;

@@ -280,7 +280,7 @@ float StitchCloudAmbientMultiplier(float3 positionWS)
 }
 #endif
 
-// ignoreMainShadowMap > 0.5: the main light's shadow-map term is replaced by one uniform factor (uniformMainLightShade); used by cliff walls so they never self-shadow.
+// ignoreMainShadowMap > 0.5: no shadow-map term, and ambient + main light are scaled by one uniform factor (uniformMainLightShade); used by cliff walls so they never self-shadow.
 void PaintedLightingCore(float3 positionWS, float3 normalWS, float2 screenUV,
                          float3 ambientTint, float shadowStrength, float ndotlInfluence,
                          float pointBoost, float ignoreMainShadowMap, float uniformMainLightShade, out float3 lighting)
@@ -305,12 +305,14 @@ void PaintedLightingCore(float3 positionWS, float3 normalWS, float2 screenUV,
     float castShadow  = StitchBandedLightAmount(mainLight.shadowAttenuation, 0.5, 0.05);
     float formShading = StitchBandedLightAmount(saturate(dot(normalWS, mainLight.direction)), 0.025, 0.025);
     float shade = lerp(1.0, castShadow, shadowStrength * (1.0 - saturate(_StitchShadowSoftening)));
-    shade = ignoreMainShadowMap > 0.5 ? uniformMainLightShade : shade;
+    shade = ignoreMainShadowMap > 0.5 ? 1.0 : shade;
     float ndl  = lerp(1.0, formShading, ndotlInfluence);
 
     lighting = SampleSH(half3(0, 1, 0)) * ambientTint * lerp(float3(1, 1, 1), _TerrainAmbientColor.rgb, _TerrainAmbientColor.a);
     lighting *= StitchCloudAmbientMultiplier(positionWS);
     lighting += mainLight.color * StitchTintedSunlight(positionWS) * (shade * ndl * StitchCloudSunMultiplier(positionWS));
+    // Round 11: the wall's uniform face shade scales ambient plus main light together (additional lights below stay unscaled).
+    lighting *= ignoreMainShadowMap > 0.5 ? uniformMainLightShade : 1.0;
 
     #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
         #if USE_CLUSTER_LIGHT_LOOP

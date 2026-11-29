@@ -70,6 +70,8 @@ Shader "Painted/CliffFace"
         float4 _CliffFaceColour;
         float4 _CliffLipColour;
         float4 _CliffFootColour;
+        float4 _CliffFootFringeColour; // lower ground's own fill colour at the foot; 0 = fall back to the snow colour
+        float4 _CliffFootContactShadow; // x strength 0-1, y width metres; default 0 = off
         float  _CliffGradeColoursEnabled;
         float  _CliffFaceShade;
         float4 _CliffSnowColour;
@@ -609,7 +611,7 @@ Shader "Painted/CliffFace"
                 {
                     float rimCoverage = _CliffSnowCover.x;
                     float rimDepth = max(_CliffSnowCover.y, 0.001);
-                    float footClimb = _CliffSnowCover.w;
+                    float footClimb = 0.0; // foot is now the authored fringe block below, not snow dabs
                     float droopStrength = saturate(_CliffSnowDroop.x);
 
                     float2 wallPosition = float2(IN.uv.x, heightAboveFoot);
@@ -634,6 +636,21 @@ Shader "Painted/CliffFace"
                     albedo = lerp(albedo, snowAlbedo, snowMask);
                     // Round 7A: the droop lobes (white, torn comb edge at lobe length) sat on top of the grey strip dab: that was the two-tone bib. Droop paint is gone; the strip is the only rim cap.
                 }
+
+                // Foot fringe: broken tufts of the lower ground's colour from the strip's B channel (v = 0 is the foot line).
+                float wallFootClimbMetres = _CliffSnowCover.w;
+                float footFringeSpan = max(0.2 * wallHeight, 0.9);
+                float footFringeU = IN.uv.x / max(_RimTransition.w, 0.01);
+                float footFringeV = saturate(heightAboveFoot / footFringeSpan);
+                float footFringeStripB = SAMPLE_TEXTURE2D_GRAD(_RimTransitionTex, sampler_trilinear_repeat_aniso8, float2(footFringeU, footFringeV),
+                                                               float2(ddx(footFringeU), ddx(footFringeV)),
+                                                               float2(ddy(footFringeU), ddy(footFringeV))).b;
+                float footFringeGate = (!isPaintedStep && wallFootClimbMetres > 0.0001) ? 1.0 : 0.0;
+                float footFringeMask = smoothstep(0.35, 0.65, footFringeStripB) * (1.0 - smoothstep(0.7, 0.85, footFringeV)) * saturate(wallFootClimbMetres * 4.0) * footFringeGate;
+                // No per-grade lower-ground fill property exists (_CliffFootColour is the wall's own foot tint), so the snow colour stands in.
+                float3 footFringeColour = dot(_CliffFootFringeColour.rgb, float3(1.0, 1.0, 1.0)) > 0.0001 ? _CliffFootFringeColour.rgb : _CliffSnowColour.rgb * 0.82;
+                albedo = lerp(albedo, footFringeColour, footFringeMask);
+                albedo *= 1.0 - saturate(_CliffFootContactShadow.x) * (1.0 - smoothstep(0.0, max(_CliffFootContactShadow.y, 0.01), heightAboveFoot));
 
                 if (!isPaintedStep && _RimTransition.x > 0.0001)
                 {

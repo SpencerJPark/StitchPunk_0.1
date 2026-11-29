@@ -409,3 +409,40 @@ sees less sky; one move of `wallFaceShade01` per grade to land the ratio at ~1.4
 
 **Next (round 11, two leads):** (A) D-18 + D-19. (B) foot, rubric R5, all scenes: contact shadow and cast shadow on the lower
 ground from the wall field, sparse climbing dabs instead of a stripe; plus why Edges2's top shows no margin.
+
+## Entry 13 (2026-11-29, Phase 1 round 11: flat face, whole-lighting shade, foot fringe + shadows) — FAIL
+
+**Changed.** `TerrainSurfaceTileMeshBuilder.LookTuningReliefScale` 0.25 -> 0 (per-block offsets now multiplied by the scale).
+`PaintedLightingUnshadowedFace_float`: the face shade scales the wall's whole lighting. `wallFaceShade01`: NightBlue 0.40 -> 0.61,
+DuskOlive 0.40 -> 0.53, RainGrey 0.45 -> 0.62. Foot: `_WallFootShadow` (new; scenes (0.35, 0.4, 0.30, 0.6)), `_CliffFootContactShadow`
+(new; (0.35, 0.5)), `_CliffFootFringeColour` (new), wall foot climb dabs off, strip gains a B channel (foot fringe, 45.8 % at the
+foot line), ground foot drift gated by a fringe mask, cobble band -> `footStoneScatter`. Fixtures: five relief tests pin scale 1
+themselves; new `ShippedReliefScaleLeavesTheFaceAsOneRuledSurface`. Not run yet.
+**Caught before capture:** `PaintedGround.shader` failed to compile (variable declared inside an `#if`, used outside); a verifier
+had read the diff and missed it. The director's pre-capture `ShaderUtil.GetShaderMessages` check caught it. Keep that check.
+
+**Measured:** top/face value ratio 0.95 / 0.92 / 1.04 (target ~1.45). The lead moved the shade the WRONG WAY: once the shade scales
+all of the wall's light, the ratio is inversely proportional to it, so the face had to get darker, not lighter.
+
+**Verdict (director: Edges1 full size, Edges2/3 thumbnails):**
+- Edges1 foot: the continuous white stripe and the cobble band are GONE. In their place: sparse white spiky tufts along the foot
+  (right idea, shapes read as teeth) and a wide dark band on the lower ground with a hard lower edge. That band was there before
+  the stripe was removed (it is the wall's REAL shadow-map cast shadow, sun travelling toward the camera); the new fake cast term
+  doubles it.
+- Edges1 face: flat, calm, vertical cracks, no relief ledge. Two soft horizontal tone steps remain, each following the rim at a
+  constant depth: one at about a quarter of wall height, one lower. Suspects by depth: the rim strip's G-channel face ramp ending
+  at its 25 % cap, and the body atlas's mirrored repeat turning round at the 4 m body tile.
+- Edges2: white teeth at the outcrop's foot (fringe colour fell back to white; the lower ground there is grass).
+- Edges3: rings round every top unchanged with relief at 0, so they are not courses: low walls lean far outward (wide aprons).
+
+**Decisions:**
+- D-20 `wallFaceShade01` is calibrated ONCE by measurement now that it is linear, then frozen: NightBlue 0.61 x 0.95/1.45 = 0.40,
+  DuskOlive 0.53 x 0.92/1.45 = 0.34, RainGrey 0.62 x 1.04/1.45 = 0.44. (Round 11's move changed the factor's meaning, so this is
+  a recalibration, not an oscillation; any further move is.)
+- D-21 The rim strip's G-channel face ramp is deleted (subtract). The face has no lightening term at all.
+- D-22 No fake cast shadow: `_WallFootShadow` z -> 0. The real shadow map casts it; the contact term stays.
+- D-23 A wall's outward lean is proportional to its height (foot at most ~0.25 x height out from the rim), so a 0.6-1.3 m step is
+  a narrow riser, not an apron. Shape rule, same formation for all walls.
+
+**Next (round 12, two leads):** (A) wall shader: D-20, D-21, the mirrored-repeat step, fringe colour from the lower ground's
+fill and clumped fringe shapes. (B) builder: D-23; scenes: D-22. Then terrain fixtures once, and three verifiers.

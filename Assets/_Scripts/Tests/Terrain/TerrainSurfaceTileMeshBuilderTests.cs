@@ -287,6 +287,11 @@ namespace StitchPunk.Tests
         [Test]
         public void ReliefTapersToZeroAtATJunction()
         {
+            RunWithReliefScalePinnedToOne(ReliefTapersToZeroAtATJunctionBody);
+        }
+
+        private void ReliefTapersToZeroAtATJunctionBody()
+        {
             List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
             {
                 new TerrainSurfacePlateauInput
@@ -599,6 +604,11 @@ namespace StitchPunk.Tests
         [Test]
         public void FormationDisplacesTheFaceButNotTheCollider()
         {
+            RunWithReliefScalePinnedToOne(FormationDisplacesTheFaceButNotTheColliderBody);
+        }
+
+        private void FormationDisplacesTheFaceButNotTheColliderBody()
+        {
             float largestColliderDifference;
             float largestDisplacement = LargestPairedWallDisplacement(6f, out largestColliderDifference);
             Assert.That(largestColliderDifference, Is.LessThan(1e-5f), "the formation must not touch the collider");
@@ -606,7 +616,28 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void ShippedReliefScaleLeavesTheFaceAsOneRuledSurface()
+        {
+            float largestColliderDifference;
+            float largestDisplacement = LargestPairedWallDisplacement(6f, out largestColliderDifference);
+            Assert.That(largestDisplacement, Is.LessThan(0.001f), "the shipped relief scale is 0: a calm flat cliff face");
+        }
+
+        private static void RunWithReliefScalePinnedToOne(System.Action testBody)
+        {
+            float shippedReliefScale = TerrainSurfaceTileMeshBuilder.LookTuningReliefScale;
+            TerrainSurfaceTileMeshBuilder.LookTuningReliefScale = 1f;
+            try { testBody(); }
+            finally { TerrainSurfaceTileMeshBuilder.LookTuningReliefScale = shippedReliefScale; }
+        }
+
+        [Test]
         public void FormationDisplacementScalesDownWithWallHeight()
+        {
+            RunWithReliefScalePinnedToOne(FormationDisplacementScalesDownWithWallHeightBody);
+        }
+
+        private void FormationDisplacementScalesDownWithWallHeightBody()
         {
             float largestColliderDifference;
             float lowWallDisplacement = LargestPairedWallDisplacement(0.4f, out largestColliderDifference);
@@ -673,7 +704,7 @@ namespace StitchPunk.Tests
         {
             TerrainTileData flatTileData;
             TerrainTileData shapedTileData;
-            // The shipped relief scale is quartered (look round 19); this pins the unscaled formation maths.
+            // The shipped relief scale is 0 (flat calm face); this pins the unscaled formation maths.
             float shippedReliefScale = TerrainSurfaceTileMeshBuilder.LookTuningReliefScale;
             float shippedSkirtScale = TerrainSurfaceTileMeshBuilder.LookTuningSkirtScale;
             TerrainSurfaceTileMeshBuilder.LookTuningReliefScale = 1f;
@@ -718,6 +749,11 @@ namespace StitchPunk.Tests
         // Round 12: a tall wall reads as many narrow columns (~0.45 m cells), not a few cubist slabs.
         [Test]
         public void TallWallHasManyNarrowColumns()
+        {
+            RunWithReliefScalePinnedToOne(TallWallHasManyNarrowColumnsBody);
+        }
+
+        private void TallWallHasManyNarrowColumnsBody()
         {
             float2[] outline = { new float2(-20f, -20f), new float2(20f, -20f), new float2(20f, 20f), new float2(-20f, 20f) };
             TerrainSurfaceField field = BuildPlateauField(outline, 7f);
@@ -774,6 +810,11 @@ namespace StitchPunk.Tests
 
         [Test]
         public void FormationWallsStayWatertightAcrossATileSeam()
+        {
+            RunWithReliefScalePinnedToOne(FormationWallsStayWatertightAcrossATileSeamBody);
+        }
+
+        private void FormationWallsStayWatertightAcrossATileSeamBody()
         {
             float2[] outline = { new float2(30f, -10f), new float2(70f, -10f), new float2(70f, 10f), new float2(30f, 10f) };
             TerrainSurfaceField field = BuildPlateauField(outline, 3f);
