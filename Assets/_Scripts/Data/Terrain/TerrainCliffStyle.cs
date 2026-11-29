@@ -1,0 +1,80 @@
+// MC-D4 / MC-D4b: few control points in, many rocky facets out; roundness only softens dirt and shore.
+[System.Serializable]
+public struct TerrainOutlineDetailSettings
+{
+    public float runLengthMinMetres;
+    public float runLengthMaxMetres;
+    public float jitterMetres;
+    public float notchChancePerRun;
+    public float jutChancePerRun;
+    public float notchDepthMinMetres;
+    public float notchDepthMaxMetres;
+    public float notchWidthMinMetres;
+    public float notchWidthMaxMetres;
+    public float breakawaySlabChancePerEdge;
+    public float roundness01;
+
+    public static TerrainOutlineDetailSettings Rock
+    {
+        get
+        {
+            return new TerrainOutlineDetailSettings
+            {
+                runLengthMinMetres = 1f,
+                runLengthMaxMetres = 8f,
+                jitterMetres = 0.5f,
+                notchChancePerRun = 0.22f,
+                jutChancePerRun = 0.12f,
+                notchDepthMinMetres = 0.6f,
+                notchDepthMaxMetres = 2.5f,
+                notchWidthMinMetres = 1.5f,
+                notchWidthMaxMetres = 5f,
+                breakawaySlabChancePerEdge = 0.12f,
+                roundness01 = 0f,
+            };
+        }
+    }
+
+    public static TerrainOutlineDetailSettings DirtBank
+    {
+        get
+        {
+            TerrainOutlineDetailSettings settings = Rock;
+            settings.runLengthMinMetres = 2f;
+            settings.runLengthMaxMetres = 10f;
+            settings.jitterMetres = 0.8f;
+            settings.notchChancePerRun = 0.1f;
+            settings.jutChancePerRun = 0.1f;
+            settings.breakawaySlabChancePerEdge = 0f;
+            settings.roundness01 = 0.7f;
+            return settings;
+        }
+    }
+
+    public static TerrainOutlineDetailSettings Shore
+    {
+        get
+        {
+            TerrainOutlineDetailSettings settings = Rock;
+            settings.runLengthMinMetres = 2f;
+            settings.runLengthMaxMetres = 12f;
+            settings.jitterMetres = 1.2f;
+            settings.notchChancePerRun = 0.05f;
+            settings.jutChancePerRun = 0.05f;
+            settings.breakawaySlabChancePerEdge = 0f;
+            settings.roundness01 = 1f;
+            return settings;
+        }
+    }
+}
+
+[UnityEngine.CreateAssetMenu(menuName = "Stitch Punk/Terrain/Cliff Style")]
+public class TerrainCliffStyle : UnityEngine.ScriptableObject
+{
+    public TerrainOutlineDetailSettings outlineDetail = TerrainOutlineDetailSettings.Rock;
+    public float tallHeightMinMetres = 5f;
+    public float tallHeightMaxMetres = 9f;
+    public float lowLedgeHeightMinMetres = 0.5f;
+    public float lowLedgeHeightMaxMetres = 0.7f;
+    [UnityEngine.Range(6f, 10f)] public float faceLeanDegrees = 8f;
+}

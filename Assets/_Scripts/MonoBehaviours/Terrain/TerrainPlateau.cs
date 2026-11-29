@@ -1,0 +1,297 @@
+using System;
+using System.Collections.Generic;
+using Unity.Mathematics;
+using UnityEngine;
+
+[ExecuteAlways]
+public class TerrainPlateau : MonoBehaviour
+{
+    // Tile (0,0) is centred on the origin, so tile edges sit at -50 + n * TileSizeMetres (see TerrainTileData.WorldMinCorner).
+    private const float TileOriginOffsetMetres = 50f;
+    private const float TileMarginMetres = 4f;
+
+    public List<Vector2> controlPointsLocal = new List<Vector2>();
+    public float heightMetres = 6f;
+    public TerrainCliffStyle cliffStyle;
+    public TerrainPlateau parent;
+    public uint detailSeed = 1u;
+    public float ledgeMetres = 3f;
+
+    private Vector3 lastPosition;
+    private Quaternion lastRotation;
+    private readonly HashSet<Vector2Int> lastTiles = new HashSet<Vector2Int>();
+
+    private void Reset()
+    {
+        controlPointsLocal = new List<Vector2>
+        {
+            new Vector2(10f, 0f),
+            new Vector2(5f, 8.5f),
+            new Vector2(-5.5f, 9f),
+            new Vector2(-10f, 0.5f),
+            new Vector2(-4.5f, -8f),
+            new Vector2(6f, -9.5f),
+        };
+        detailSeed = (uint)UnityEngine.Random.Range(1, int.MaxValue);
+    }
+
+    public float2 LocalToWorldXZ(float2 localPoint)
+    {
+        float yawRadians = transform.eulerAngles.y * Mathf.Deg2Rad;
+        float sine = Mathf.Sin(yawRadians);
+        float cosine = Mathf.Cos(yawRadians);
+        Vector3 position = transform.position;
+        return new float2(
+            position.x + localPoint.x * cosine + localPoint.y * sine,
+            position.z - localPoint.x * sine + localPoint.y * cosine);
+    }
+
+    private List<float2> ControlOutlineLocalCounterClockwise()
+    {
+        List<float2> controlPoints = new List<float2>(controlPointsLocal.Count);
+        for (int pointIndex = 0; pointIndex < controlPointsLocal.Count; pointIndex++)
+        {
+            controlPoints.Add(new float2(controlPointsLocal[pointIndex].x, controlPointsLocal[pointIndex].y));
+        }
+
+        if (controlPoints.Count >= 3 && TerrainOutlineDetail.SignedArea(controlPoints) < 0f)
+        {
+            controlPoints.Reverse();
+        }
+
+        return controlPoints;
+    }
+
+    public List<float2> ControlOutlineWorld()
+    {
+        List<float2> outline = ControlOutlineLocalCounterClockwise();
+        for (int pointIndex = 0; pointIndex < outline.Count; pointIndex++)
+        {
+            outline[pointIndex] = LocalToWorldXZ(outline[pointIndex]);
+        }
+
+        return outline;
+    }
+
+    // Authored order, not normalised; TerrainRamp edge indices refer to this order.
+    public List<float2> ControlPointsWorldInAuthoredOrder()
+    {
+        List<float2> points = new List<float2>(controlPointsLocal.Count);
+        for (int pointIndex = 0; pointIndex < controlPointsLocal.Count; pointIndex++)
+        {
+            points.Add(LocalToWorldXZ(new float2(controlPointsLocal[pointIndex].x, controlPointsLocal[pointIndex].y)));
+        }
+
+        return points;
+    }
+
+    public List<float2> BuildDetailedOutlineWorld()
+    {
+        TerrainOutlineDetailSettings settings = cliffStyle != null ? cliffStyle.outlineDetail : TerrainOutlineDetailSettings.Rock;
+        List<float2> controlPoints = ControlOutlineLocalCounterClockwise();
+        if (controlPoints.Count < 3)
+        {
+            return new List<float2>();
+        }
+
+        List<float2> outline = TerrainOutlineDetail.BuildDetailedOutline(controlPoints, in settings, detailSeed);
+        for (int pointIndex = 0; pointIndex < outline.Count; pointIndex++)
+        {
+            outline[pointIndex] = LocalToWorldXZ(outline[pointIndex]);
+        }
+
+        return outline;
+    }
+
+    public static void CollectSurfaceInputs(IReadOnlyList<TerrainPlateau> plateaus, List<TerrainSurfacePlateauInput> plateauInputs, List<TerrainSurfaceRampInput> rampInputs)
+    {
+        plateauInputs.Clear();
+        rampInputs.Clear();
+        for (int plateauIndex = 0; plateauIndex < plateaus.Count; plateauIndex++)
+        {
+            TerrainPlateau plateau = plateaus[plateauIndex];
+            int parentIndex = -1;
+            for (int candidateIndex = 0; candidateIndex < plateaus.Count; candidateIndex++)
+            {
+                if (plateaus[candidateIndex] == plateau.parent)
+                {
+                    parentIndex = candidateIndex;
+                    break;
+                }
+            }
+
+            plateauInputs.Add(new TerrainSurfacePlateauInput
+            {
+                outlineWorld = plateau.BuildDetailedOutlineWorld().ToArray(),
+                heightMetres = plateau.heightMetres,
+                parentIndex = parentIndex,
+                ledgeMetres = plateau.ledgeMetres,
+                stableId = unchecked((int)plateau.detailSeed),
+            });
+
+            TerrainRamp[] ramps = plateau.GetComponentsInChildren<TerrainRamp>();
+            for (int rampIndex = 0; rampIndex < ramps.Length; rampIndex++)
+            {
+                if (ramps[rampIndex].OwningPlateau == plateau)
+                {
+                    rampInputs.Add(ramps[rampIndex].ToSurfaceInput(plateauIndex));
+                }
+            }
+        }
+    }
+
+    public void CollectOverlappedTiles(HashSet<Vector2Int> tiles)
+    {
+        List<float2> outline = BuildDetailedOutlineWorld();
+        if (outline.Count == 0)
+        {
+            return;
+        }
+
+        float2 minimum = outline[0];
+        float2 maximum = outline[0];
+        for (int pointIndex = 1; pointIndex < outline.Count; pointIndex++)
+        {
+            minimum = math.min(minimum, outline[pointIndex]);
+            maximum = math.max(maximum, outline[pointIndex]);
+        }
+
+        TerrainRamp[] ramps = GetComponentsInChildren<TerrainRamp>();
+        for (int rampIndex = 0; rampIndex < ramps.Length; rampIndex++)
+        {
+            if (ramps[rampIndex].OwningPlateau != this)
+            {
+                continue;
+            }
+
+            TerrainSurfaceRampInput rampInput = ramps[rampIndex].ToSurfaceInput(0);
+            float reach = rampInput.runMetres + rampInput.widthMetres;
+            minimum = math.min(minimum, rampInput.edgePointWorld - reach);
+            maximum = math.max(maximum, rampInput.edgePointWorld + reach);
+        }
+
+        minimum -= TileMarginMetres;
+        maximum += TileMarginMetres;
+        int minimumTileX = TileCoordinateOf(minimum.x);
+        int maximumTileX = TileCoordinateOf(maximum.x);
+        int minimumTileZ = TileCoordinateOf(minimum.y);
+        int maximumTileZ = TileCoordinateOf(maximum.y);
+        for (int tileX = minimumTileX; tileX <= maximumTileX; tileX++)
+        {
+            for (int tileZ = minimumTileZ; tileZ <= maximumTileZ; tileZ++)
+            {
+                tiles.Add(new Vector2Int(tileX, tileZ));
+            }
+        }
+    }
+
+    private static int TileCoordinateOf(float worldMetres)
+    {
+        return Mathf.FloorToInt((worldMetres + TileOriginOffsetMetres) / TerrainTileData.TileSizeMetres);
+    }
+
+    // Stacked children sit on this plateau's top, so they change when it moves.
+    private void CollectTilesIncludingStackedChildren(HashSet<Vector2Int> tiles)
+    {
+        CollectOverlappedTiles(tiles);
+        TerrainPlateau[] allPlateaus = FindObjectsByType<TerrainPlateau>(FindObjectsSortMode.None);
+        for (int plateauIndex = 0; plateauIndex < allPlateaus.Length; plateauIndex++)
+        {
+            if (allPlateaus[plateauIndex] != this && allPlateaus[plateauIndex].parent == this)
+            {
+                allPlateaus[plateauIndex].CollectOverlappedTiles(tiles);
+            }
+        }
+    }
+
+    private static void RaiseForTiles(HashSet<Vector2Int> tiles)
+    {
+        foreach (Vector2Int tile in tiles)
+        {
+            TerrainTerraceEvents.RaiseTerraceChanged(tile);
+        }
+    }
+
+    private void RememberPoseAndTiles()
+    {
+        lastPosition = transform.position;
+        lastRotation = transform.rotation;
+        lastTiles.Clear();
+        CollectTilesIncludingStackedChildren(lastTiles);
+    }
+
+    private void RaiseForOldAndNewTiles()
+    {
+        HashSet<Vector2Int> tiles = new HashSet<Vector2Int>(lastTiles);
+        CollectTilesIncludingStackedChildren(tiles);
+        RememberPoseAndTiles();
+        RaiseForTiles(tiles);
+    }
+
+    private void OnEnable()
+    {
+        TerrainRebakeGate.RememberSerializedState(this);
+        RememberPoseAndTiles();
+    }
+
+    private void OnDisable()
+    {
+        if (!TerrainRebakeGate.SuppressRebakeEvents)
+        {
+            RaiseForTiles(lastTiles);
+        }
+    }
+
+    private void OnValidate()
+    {
+#if UNITY_EDITOR
+        if (!TerrainRebakeGate.ShouldRaiseForValidate(this))
+        {
+            return;
+        }
+
+        UnityEditor.EditorApplication.delayCall += () =>
+        {
+            if (this != null && !TerrainRebakeGate.SuppressRebakeEvents)
+            {
+                RaiseForOldAndNewTiles();
+            }
+        };
+#endif
+    }
+
+    private void Update()
+    {
+        if (Application.isPlaying)
+        {
+            return;
+        }
+
+        if (transform.position == lastPosition && transform.rotation == lastRotation)
+        {
+            return;
+        }
+
+        RaiseForOldAndNewTiles();
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.white;
+        List<float2> controlOutline = ControlPointsWorldInAuthoredOrder();
+        DrawClosedPolygon(controlOutline);
+        Gizmos.color = new Color(0.35f, 0.3f, 0.25f, 1f);
+        DrawClosedPolygon(BuildDetailedOutlineWorld());
+    }
+
+    private void DrawClosedPolygon(List<float2> polygon)
+    {
+        float baseY = transform.position.y;
+        for (int pointIndex = 0; pointIndex < polygon.Count; pointIndex++)
+        {
+            float2 from = polygon[pointIndex];
+            float2 to = polygon[(pointIndex + 1) % polygon.Count];
+            Gizmos.DrawLine(new Vector3(from.x, baseY, from.y), new Vector3(to.x, baseY, to.y));
+        }
+    }
+}

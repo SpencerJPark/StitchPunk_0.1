@@ -1,0 +1,141 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using Unity.Mathematics;
+
+namespace StitchPunk.Tests
+{
+    [TestFixture]
+    public sealed class TerrainSurfaceFieldTests
+    {
+        private static float2[] Rectangle(float minimumX, float minimumZ, float maximumX, float maximumZ)
+        {
+            return new[]
+            {
+                new float2(minimumX, minimumZ), new float2(maximumX, minimumZ),
+                new float2(maximumX, maximumZ), new float2(minimumX, maximumZ)
+            };
+        }
+
+        private static TerrainSurfacePlateauInput Plateau(float2[] outline, float heightMetres, int parentIndex, int stableId)
+        {
+            return new TerrainSurfacePlateauInput
+            {
+                outlineWorld = outline, heightMetres = heightMetres, parentIndex = parentIndex, ledgeMetres = 3f, stableId = stableId
+            };
+        }
+
+        private static float DistanceToBoundary(float2 point, IReadOnlyList<float2> outline)
+        {
+            float nearest = float.MaxValue;
+            for (int pointIndex = 0; pointIndex < outline.Count; pointIndex++)
+            {
+                float2 segmentStart = outline[pointIndex];
+                float2 segment = outline[(pointIndex + 1) % outline.Count] - segmentStart;
+                float along = math.saturate(math.dot(point - segmentStart, segment) / math.lengthsq(segment));
+                nearest = math.min(nearest, math.distance(point, segmentStart + segment * along));
+            }
+            return nearest;
+        }
+
+        [Test]
+        public void SeamBakedFromBothTilesGivesIdenticalOffsets()
+        {
+            List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
+            {
+                Plateau(Rectangle(48f, -30f, 100f, 30f), 6f, -1, 0),
+                Plateau(Rectangle(60f, -10f, 90f, 10f), 3f, 0, 1),
+                Plateau(Rectangle(70f, 33f, 130f, 48f), 5f, -1, 2),
+                // Sticks out of its parent into tile A; only the parent's clamp keeps it away from the seam.
+                Plateau(Rectangle(40f, 36f, 100f, 45f), 2f, 2, 3)
+            };
+            List<TerrainSurfaceRampInput> ramps = new List<TerrainSurfaceRampInput>
+            {
+                new TerrainSurfaceRampInput
+                {
+                    plateauIndex = 0, edgePointWorld = new float2(48f, 0f), outwardDirection = new float2(-1f, 0f),
+                    widthMetres = 6f, runMetres = 10f, protrudes = true
+                }
+            };
+
+            TerrainSurfaceField tileA = TerrainSurfaceField.BuildForRect(plateaus, ramps, new float2(-50f, -50f), new float2(50f, 50f), 4f);
+            TerrainSurfaceField tileB = TerrainSurfaceField.BuildForRect(plateaus, ramps, new float2(50f, -50f), new float2(150f, 50f), 4f);
+
+            for (int sampleIndex = 0; sampleIndex < 200; sampleIndex++)
+            {
+                float2 point = new float2(50f, -50f + 100f * sampleIndex / 199f);
+                Assert.AreEqual(tileB.OffsetAt(point), tileA.OffsetAt(point), "z=" + point.y);
+            }
+        }
+
+        [Test]
+        public void RampsNeverStepByWallThresholdAlongTheirFootprint()
+        {
+            List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
+            {
+                Plateau(Rectangle(-50f, -50f, 50f, 50f), 6f, -1, 0)
+            };
+            List<TerrainSurfaceRampInput> ramps = new List<TerrainSurfaceRampInput>
+            {
+                new TerrainSurfaceRampInput
+                {
+                    plateauIndex = 0, edgePointWorld = new float2(50f, -20f), outwardDirection = new float2(1f, 0f),
+                    widthMetres = 6f, runMetres = 12f, protrudes = true
+                },
+                new TerrainSurfaceRampInput
+                {
+                    plateauIndex = 0, edgePointWorld = new float2(-50f, 20f), outwardDirection = new float2(-1f, 0f),
+                    widthMetres = 6f, runMetres = 12f, protrudes = false
+                }
+            };
+            TerrainSurfaceField field = TerrainSurfaceField.Build(plateaus, ramps);
+
+            foreach (TerrainSurfaceRampInput ramp in ramps)
+            {
+                float2 across = new float2(-ramp.outwardDirection.y, ramp.outwardDirection.x);
+                float startT = (ramp.protrudes ? -TerrainSurfaceField.RampInnerOverlapMetres : -ramp.runMetres) - 2f;
+                float endT = (ramp.protrudes ? ramp.runMetres : TerrainSurfaceField.RampInnerOverlapMetres) + 2f;
+                float halfWidth = ramp.widthMetres * 0.5f;
+                foreach (float acrossOffset in new[] { 0f, halfWidth - 0.3f, -(halfWidth - 0.3f) })
+                {
+                    float previousOffset = float.NaN;
+                    float maximumStep = 0f;
+                    for (float distance = startT; distance <= endT; distance += 0.25f)
+                    {
+                        float2 point = ramp.edgePointWorld + ramp.outwardDirection * distance + across * acrossOffset;
+                        float offset = field.OffsetAt(point);
+                        if (!float.IsNaN(previousOffset))
+                            maximumStep = math.max(maximumStep, math.abs(offset - previousOffset));
+                        previousOffset = offset;
+                    }
+                    Assert.Less(maximumStep, TerrainSurfaceField.WallThresholdMetres, "protrudes=" + ramp.protrudes + " across=" + acrossOffset);
+                }
+            }
+        }
+
+        [Test]
+        public void ChildOutlineIsClampedInsideParentByTheLedge()
+        {
+            float2[] childOutline =
+            {
+                new float2(-5f, -5f), new float2(20f, 2f), new float2(45f, 20f), new float2(20f, 38f),
+                new float2(10f, 20f), new float2(0f, 45f), new float2(39f, 39f)
+            };
+            List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
+            {
+                Plateau(Rectangle(0f, 0f, 40f, 40f), 5f, -1, 0),
+                Plateau(childOutline, 2f, 0, 1)
+            };
+            TerrainSurfaceField field = TerrainSurfaceField.Build(plateaus, new List<TerrainSurfaceRampInput>());
+
+            IReadOnlyList<float2> parentResolved = field.ResolvedOutline(0);
+            IReadOnlyList<float2> childResolved = field.ResolvedOutline(1);
+            Assert.AreEqual(childOutline.Length, childResolved.Count);
+            for (int pointIndex = 0; pointIndex < childResolved.Count; pointIndex++)
+            {
+                float2 point = childResolved[pointIndex];
+                Assert.That(point.x > 0f && point.x < 40f && point.y > 0f && point.y < 40f, "point " + pointIndex + " outside parent: " + point);
+                Assert.GreaterOrEqual(DistanceToBoundary(point, parentResolved), 3f - 1e-3f, "point " + pointIndex);
+            }
+        }
+    }
+}

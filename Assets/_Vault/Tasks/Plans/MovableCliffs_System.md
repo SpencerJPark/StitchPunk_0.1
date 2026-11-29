@@ -1,5 +1,5 @@
 ---
-status: wave 0 measured 2026-11-28 (section 8); wave 1 next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+status: waves 0-1 built 2026-11-28 (section 8); wave 2 next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
 owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
 references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
 look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
@@ -264,6 +264,13 @@ loop). Read that section once. Differences for this spec:
     smooth curves (A14), tiles -1,0 and 0,-1 have a flat mauve-brown plateau fill, tree hulls are traced (A9), and a
     thin light seam line runs from a ramp corner (A10). The 3x3 has no water (the river runs at x 170), so Edges3's
     shore has no baseline counterpart until the wave 3 recreation scene.
+
+- 2026-11-28 **wave 1** built: `TerrainCliffStyle` + `TerrainOutlineDetailSettings` (Data; Rock/DirtBank/Shore presets),
+  `TerrainOutlineDetail` (Utils, per-control-edge RNG, runs + jitter + notches/juts, self-intersection guard, Chaikin
+  only from roundness), `TerrainSurfaceField` (Utils; ramps override inside their footprint, BuildForRect keeps
+  ancestors), `TerrainPlateau` + `TerrainRamp` (MonoBehaviours; pose seeded in OnEnable). Fixtures F1-F4 + rock guard:
+  8/8 green, and each of F1, F3, F4 and the rock guard was seen failing with its fix removed (two mutation cycles).
+  Note: the self-intersection guard makes one edge's detail depend on earlier edges' accepted features.
 
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff
