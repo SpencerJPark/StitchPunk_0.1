@@ -27,7 +27,15 @@ public class TerrainGradeApplier : MonoBehaviour
     static readonly int CliffWallShapePropertyId = Shader.PropertyToID("_CliffWallShape");
     static readonly int CliffSnowDroopPropertyId = Shader.PropertyToID("_CliffSnowDroop");
 
+    static readonly int CliffFaceAtlasForMarginPropertyId = Shader.PropertyToID("_CliffFaceAtlasForMargin");
+    static readonly int CliffFaceAtlasForMarginEnabledPropertyId = Shader.PropertyToID("_CliffFaceAtlasForMarginEnabled");
+    static readonly int CliffFaceAtlasForMarginBodyTileMetresPropertyId = Shader.PropertyToID("_CliffFaceAtlasForMarginBodyTileMetres");
+    static readonly int WallMaterialFaceAtlasPropertyId = Shader.PropertyToID("_FaceAtlas");
+    static readonly int WallMaterialBodyTileMetresPropertyId = Shader.PropertyToID("_BodyTileMetres");
+
     public TerrainGradePreset preset;
+    [Tooltip("The cliff wall material (Painted/CliffFace); its face atlas feeds the ground rock margin when the grade has no atlas.")]
+    public Material wallMaterialForMarginAtlas;
     public Light sun;
 
     int lastAppliedPresetHash;
@@ -66,6 +74,10 @@ public class TerrainGradeApplier : MonoBehaviour
         Shader.SetGlobalFloat(CliffGradeFaceAtlasEnabledPropertyId, 0f);
         Shader.SetGlobalVector(CliffPaintedStepPropertyId, Vector4.zero);
         Shader.SetGlobalFloat(CliffRimInkOffPropertyId, 0f);
+        if (wallMaterialForMarginAtlas != null)
+        {
+            Shader.SetGlobalFloat(CliffFaceAtlasForMarginEnabledPropertyId, 0f);
+        }
         hasApplied = false;
     }
 
@@ -126,6 +138,23 @@ public class TerrainGradeApplier : MonoBehaviour
         {
             Shader.SetGlobalFloat(CliffGradeFaceAtlasEnabledPropertyId, 0f);
         }
+        if (wallMaterialForMarginAtlas != null)
+        {
+            BindMarginAtlasFromWallMaterial(wallMaterialForMarginAtlas);
+        }
+    }
+
+    public static void BindMarginAtlasFromWallMaterial(Material wallMaterial)
+    {
+        Texture wallAtlas = wallMaterial != null && wallMaterial.HasProperty(WallMaterialFaceAtlasPropertyId) ? wallMaterial.GetTexture(WallMaterialFaceAtlasPropertyId) : null;
+        if (wallAtlas == null)
+        {
+            Shader.SetGlobalFloat(CliffFaceAtlasForMarginEnabledPropertyId, 0f);
+            return;
+        }
+        Shader.SetGlobalTexture(CliffFaceAtlasForMarginPropertyId, wallAtlas);
+        Shader.SetGlobalFloat(CliffFaceAtlasForMarginBodyTileMetresPropertyId, wallMaterial.HasProperty(WallMaterialBodyTileMetresPropertyId) ? wallMaterial.GetFloat(WallMaterialBodyTileMetresPropertyId) : 4f);
+        Shader.SetGlobalFloat(CliffFaceAtlasForMarginEnabledPropertyId, 1f);
     }
 
     void ApplySun()

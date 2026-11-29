@@ -399,6 +399,7 @@ public static class EdgeRecreationScenes
         if (rimTransitionStrip != null && wallMaterial.HasProperty("_RimTransitionTex")) wallMaterial.SetTexture("_RimTransitionTex", rimTransitionStrip);
         if (wallMaterial.HasProperty("_RimTransition")) wallMaterial.SetVector("_RimTransition", RimTransitionValues);
         EditorUtility.SetDirty(wallMaterial);
+        TerrainGradeApplier.BindMarginAtlasFromWallMaterial(wallMaterial);
 
         TerrainGradePreset nightBlue = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_NightBlue.asset");
         if (nightBlue != null)

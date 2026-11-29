@@ -278,3 +278,35 @@ sample). Success is measured in the capture: mean colour of a 20 px strip just a
 **Strikes:** R2 strike 5 (cause changed each of the last three rounds; the structure is right, the material is not).
 
 **Next (round 8):** one lead on D-14 only, both shaders. Nothing else moves this round.
+
+## Entry 9 (2026-11-29, Phase 1 round 8: margin is the wall's material) — FAIL overall; D-13 met on hue and texture
+
+**Changed.** `PaintedGround.shader`: when grade colours are on, the margin samples the wall's rock atlas on world XZ (u = x/16;
+grade atlas at v = z/`_CliffGradeFaceAtlasMetres`, else `_CliffFaceAtlasForMargin` body row v = 0.2 + 0.6 frac(z / bodyTileMetres))
+through the wall's colour expression; slab formula kept only as the fallback. New globals `_CliffFaceAtlasForMargin`,
+`_CliffFaceAtlasForMarginEnabled`, `_CliffFaceAtlasForMarginBodyTileMetres`. `TerrainGradeApplier` (runtime MonoBehaviour):
+`BindMarginAtlasFromWallMaterial(Material)`, field `wallMaterialForMarginAtlas`; `EdgeRecreationScenes.ApplyRecreationWallValues`
+binds from `M_CliffFace_Rock.mat`. Measurement tool kept: `Tools/terrain_edge_mock/rim_margin_measure.py <captureFolder> <roundNN>`.
+
+**Bug found and fixed inside the round:** the first capture was identical to round 7. Probe: atlas bound, tile 4, but
+`_CliffFaceAtlasForMarginEnabled` = 0, because the scene's `TerrainGradeApplier` re-pushed globals every Update with its own field
+unassigned. Now it only binds (and only clears on disable) when its field is set. Offline gate reported CS0117 for
+StitchPunk.Editor on a stale MonoBehaviours DLL; the Editor compile was clean.
+
+**Measured (strip above the rim vs strip below, 6 points per scene):**
+
+| Scene | Hue top / face (deg) | dHue | Value ratio top / face | Target |
+|---|---|---|---|---|
+| Edges1 | 227.3 / 226.7 | 0.6 | 0.90 | dHue <= 8, ratio 1.0-1.35 |
+| Edges2 | 29.0 / 30.2 | 1.2 | 0.83 | |
+| Edges3 | 208.0 / 209.3 | 1.3 | 0.88 | |
+
+**Verdict (director, Edges1 full size):** the margin now reads as the wall's own rock turned over the rim: same hue, the atlas's
+cracks continue onto the top. This is the owner's ask. Value sits ~10-17 % UNDER the face where it should be at or above it; part
+of that is the face's own lighter band just under the rim (the R4 item from entry 8), which the strip below the rim samples.
+R2 on Edges1: structure and material right, value order marginally wrong -> still FAIL, no "marginal".
+
+**Game-world gap (Phase 2 item):** the margin atlas fallback needs `wallMaterialForMarginAtlas` assigned on each world's
+`TerrainGradeApplier`; no game scene has it yet. Recreation globals are lost on a domain reload until the next rebuild.
+
+**Next:** three scene verifiers on the round 8 captures (first full rubric pass, R1-R9). Round 9 from their rows + mine.
