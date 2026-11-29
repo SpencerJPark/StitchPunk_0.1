@@ -37,10 +37,19 @@ public static class TerrainOutlineDetail
     private const float ArcChunkWidthMaxMetres = 5f;
     private const float ArcChunkDepthMinMetres = 0.25f;
     private const float ArcChunkDepthMaxMetres = 1.4f;
-    private const float ArcChunkDepthCapFractionOfWidth = 0.55f;
+    // Round 15: a deep bite with near-vertical sides drew the Edges1 right-rim "merlon" (two side walls facing sideways at the camera).
+    // 0.4 deep with 0.6-0.9 x depth sides still read as a battlement gap; sides about 45 degrees or gentler (round 15 decision).
+    private const float ArcChunkDepthCapFractionOfWidth = 0.3f;
     private const float ArcChunkBiteChance = 0.4f;
-    private const float ArcChunkSteepSkewMinFractionOfDepth = 0.1f;
-    private const float ArcChunkSteepSkewMaxFractionOfDepth = 0.35f;
+    // A jut that is nearly as deep as wide, with a vertical side and flat top, reads as a square merlon; 0.45-0.7 x depth
+    // sides still drew vertical side walls at the Edges1 camera (round 15), so a jut side is about 45 degrees or gentler.
+    private const float ArcChunkJutDepthCapFractionOfWidth = 0.35f;
+    private const float ArcChunkJutSteepSkewMinFractionOfDepth = 0.9f;
+    private const float ArcChunkJutSteepSkewMaxFractionOfDepth = 1.4f;
+    private const float ArcChunkJutBendMinFraction = 0.25f;
+    private const float ArcChunkJutBendMaxFraction = 0.45f;
+    private const float ArcChunkSteepSkewMinFractionOfDepth = 1.0f;
+    private const float ArcChunkSteepSkewMaxFractionOfDepth = 1.5f;
     private const float ArcChunkLongSkewMinFractionOfDepth = 0.9f;
     private const float ArcChunkLongSkewMaxFractionOfDepth = 2.5f;
     private const float ArcChunkSkewSumMaxFractionOfWidth = 0.8f;
@@ -269,6 +278,73 @@ public static class TerrainOutlineDetail
         return spans;
     }
 
+    public struct ArcChunkShapeSample
+    {
+        public float width;
+        public float depth;
+        public float steepSideLength;
+        public float longSideLength;
+        public bool isJut;
+    }
+
+    public static ArcChunkShapeSample SampleArcChunkShape(float width, uint seed)
+    {
+        Unity.Mathematics.Random rng = new Unity.Mathematics.Random(math.max(1u, math.hash(new uint2(seed ^ ArcChunkSalt, 0u))));
+        ArcChunk chunk = RollArcChunk(ref rng, 0f, width);
+        return new ArcChunkShapeSample
+        {
+            width = width,
+            depth = chunk.nearDepth,
+            steepSideLength = math.min(chunk.nearSkew, chunk.farSkew),
+            longSideLength = math.max(chunk.nearSkew, chunk.farSkew),
+            isJut = chunk.outwardSign > 0f,
+        };
+    }
+
+    private static ArcChunk RollArcChunk(ref Unity.Mathematics.Random rng, float startArc, float endArc)
+    {
+        float width = endArc - startArc;
+        bool isJut = rng.NextFloat() >= ArcChunkBiteChance;
+        float depthCapFraction = isJut ? ArcChunkJutDepthCapFractionOfWidth : ArcChunkDepthCapFractionOfWidth;
+        float depth = math.min(rng.NextFloat(ArcChunkDepthMinMetres, ArcChunkDepthMaxMetres), width * depthCapFraction);
+        bool nearSideIsSteep = rng.NextFloat() < 0.5f;
+        float steepMinFraction = isJut ? ArcChunkJutSteepSkewMinFractionOfDepth : ArcChunkSteepSkewMinFractionOfDepth;
+        float steepMaxFraction = isJut ? ArcChunkJutSteepSkewMaxFractionOfDepth : ArcChunkSteepSkewMaxFractionOfDepth;
+        float steepSkew = depth * rng.NextFloat(steepMinFraction, steepMaxFraction);
+        float longSkew = depth * rng.NextFloat(ArcChunkLongSkewMinFractionOfDepth, ArcChunkLongSkewMaxFractionOfDepth);
+        float skewSumLimit = width * ArcChunkSkewSumMaxFractionOfWidth;
+        if (isJut)
+        {
+            // Trim the long side instead of rescaling both, so the jut's steep side keeps its minimum slant; the steep side takes at
+            // most half the budget (0.4 x width >= 1.14 x depth at the 0.35 depth cap), so the trimmed long side never ends steeper.
+            steepSkew = math.min(steepSkew, skewSumLimit * 0.5f);
+            longSkew = math.max(math.min(longSkew, skewSumLimit - steepSkew), steepSkew);
+        }
+        float farDepthMinFraction = isJut ? 1f - ArcChunkJutBendMaxFraction : ArcChunkFarDepthMinFraction;
+        float farDepthMaxFraction = isJut ? 1f - ArcChunkJutBendMinFraction : 1f;
+        ArcChunk chunk = new ArcChunk
+        {
+            startArc = startArc,
+            endArc = endArc,
+            nearSkew = nearSideIsSteep ? steepSkew : longSkew,
+            farSkew = nearSideIsSteep ? longSkew : steepSkew,
+            nearDepth = depth,
+            farDepth = depth * rng.NextFloat(farDepthMinFraction, farDepthMaxFraction),
+            outwardSign = isJut ? 1f : -1f,
+            breakFraction = rng.NextFloat(ArcChunkBreakMinFraction, ArcChunkBreakMaxFraction),
+            breakDepthOffset = depth * rng.NextFloat(-ArcChunkBreakOffsetFractionOfDepth, ArcChunkBreakOffsetFractionOfDepth),
+        };
+        // Keep a floor: slanted sides must not eat the whole chunk width.
+        float skewSum = chunk.nearSkew + chunk.farSkew;
+        if (skewSum >= skewSumLimit)
+        {
+            float skewScale = skewSumLimit / skewSum;
+            chunk.nearSkew *= skewScale;
+            chunk.farSkew *= skewScale;
+        }
+        return chunk;
+    }
+
     // Plan-outline character must not depend on how densely the control polygon was traced, so chunks are laid by arc length.
     private static List<float2> AddArcLengthChunks(List<float2> outline, uint seed)
     {
@@ -290,32 +366,7 @@ public static class TerrainOutlineDetail
         List<float2> spans = LayArcChunkSpans(totalArc, seed);
         for (int spanIndex = 0; spanIndex < spans.Count; spanIndex++)
         {
-            float width = spans[spanIndex].y - spans[spanIndex].x;
-            float depth = math.min(rng.NextFloat(ArcChunkDepthMinMetres, ArcChunkDepthMaxMetres), width * ArcChunkDepthCapFractionOfWidth);
-            bool nearSideIsSteep = rng.NextFloat() < 0.5f;
-            float steepSkew = depth * rng.NextFloat(ArcChunkSteepSkewMinFractionOfDepth, ArcChunkSteepSkewMaxFractionOfDepth);
-            float longSkew = depth * rng.NextFloat(ArcChunkLongSkewMinFractionOfDepth, ArcChunkLongSkewMaxFractionOfDepth);
-            ArcChunk chunk = new ArcChunk
-            {
-                startArc = spans[spanIndex].x,
-                endArc = spans[spanIndex].y,
-                nearSkew = nearSideIsSteep ? steepSkew : longSkew,
-                farSkew = nearSideIsSteep ? longSkew : steepSkew,
-                nearDepth = depth,
-                farDepth = depth * rng.NextFloat(ArcChunkFarDepthMinFraction, 1f),
-                outwardSign = rng.NextFloat() < ArcChunkBiteChance ? -1f : 1f,
-                breakFraction = rng.NextFloat(ArcChunkBreakMinFraction, ArcChunkBreakMaxFraction),
-                breakDepthOffset = depth * rng.NextFloat(-ArcChunkBreakOffsetFractionOfDepth, ArcChunkBreakOffsetFractionOfDepth),
-            };
-            // Keep a floor: slanted sides must not eat the whole chunk width.
-            float skewSum = chunk.nearSkew + chunk.farSkew;
-            float skewSumLimit = width * ArcChunkSkewSumMaxFractionOfWidth;
-            if (skewSum >= skewSumLimit)
-            {
-                float skewScale = skewSumLimit / skewSum;
-                chunk.nearSkew *= skewScale;
-                chunk.farSkew *= skewScale;
-            }
+            ArcChunk chunk = RollArcChunk(ref rng, spans[spanIndex].x, spans[spanIndex].y);
             bool gapIsStraight = rng.NextFloat() < StraightGapChance;
             chunk.gapEndArc = spanIndex + 1 < spans.Count ? spans[spanIndex + 1].x : totalArc - 0.1f;
             chunk.gapAfterIsStraight = gapIsStraight && chunk.gapEndArc > chunk.endArc + 0.5f;

@@ -56,8 +56,8 @@ MonoBehaviour:
     navCostByte: 1
     footstepSoundId: 0
     edgeTuftAtlas: {fileID: 2800000, guid: c0ef2d306cfd97f4a8978f1b73475492, type: 3}
-    edgeTuftSizeScale: 3.2
-    edgeTuftCoverageMin: 0.9
+    edgeTuftSizeScale: 4
+    edgeTuftCoverageMin: 0.95
     rimDarken: 1
     footHatch: 0
   edgeFringeStrip: {fileID: 0}

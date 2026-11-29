@@ -57,6 +57,98 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void PieceEndColumnsWithDifferentWallHeightsAreWelded()
+        {
+            // Two 2x2 grids; grid A's last column and grid B's first column share XZ but differ in every welded channel.
+            List<Vector3> positions = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<Vector2> uvs1 = new List<Vector2>();
+            List<int> wallVertexIndices = new List<int>();
+            List<float> footOutwardMetres = new List<float>();
+            List<float> leanDegrees = new List<float>();
+            float[] columnX = { 0f, 1f, 1f, 2f };
+            for (int gridIndex = 0; gridIndex < 2; gridIndex++)
+            {
+                for (int row = 0; row < 2; row++)
+                {
+                    for (int column = 0; column < 2; column++)
+                    {
+                        float heightOffset = gridIndex * 0.04f + row;
+                        wallVertexIndices.Add(positions.Count);
+                        positions.Add(new Vector3(columnX[gridIndex * 2 + column], 6.43f + heightOffset, 0f));
+                        uvs.Add(new Vector2(0f, 6.43f + heightOffset));
+                        uvs1.Add(new Vector2(6.43f + heightOffset, 0f));
+                        footOutwardMetres.Add(0.1f + gridIndex * 0.02f);
+                        leanDegrees.Add(5f + gridIndex);
+                    }
+                }
+            }
+            List<TerrainSurfaceTileMeshBuilder.WallReliefGrid> grids = new List<TerrainSurfaceTileMeshBuilder.WallReliefGrid>
+            {
+                new TerrainSurfaceTileMeshBuilder.WallReliefGrid { firstListIndex = 0, vertexColumnCount = 2, vertexRowCount = 2 },
+                new TerrainSurfaceTileMeshBuilder.WallReliefGrid { firstListIndex = 4, vertexColumnCount = 2, vertexRowCount = 2 },
+            };
+            float farStartHeight = positions[0].y;
+            float farEndHeight = positions[7].y;
+
+            List<Vector2> lowerDirections = new List<Vector2>();
+            for (int listIndex = 0; listIndex < 8; listIndex++) lowerDirections.Add(new Vector2(0f, 1f));
+
+            TerrainSurfaceTileMeshBuilder.WeldPieceEndColumns(positions, uvs, uvs1, wallVertexIndices, footOutwardMetres, leanDegrees, lowerDirections, grids);
+
+            for (int row = 0; row < 2; row++)
+            {
+                int sharedFromFirstGrid = row * 2 + 1;
+                int sharedFromSecondGrid = 4 + row * 2;
+                Assert.AreEqual(positions[sharedFromFirstGrid].y, positions[sharedFromSecondGrid].y, 1e-5f);
+                Assert.AreEqual(uvs[sharedFromFirstGrid].y, uvs[sharedFromSecondGrid].y, 1e-5f);
+                Assert.AreEqual(uvs1[sharedFromFirstGrid].x, uvs1[sharedFromSecondGrid].x, 1e-5f);
+                Assert.AreEqual(footOutwardMetres[sharedFromFirstGrid], footOutwardMetres[sharedFromSecondGrid], 1e-5f);
+                Assert.AreEqual(leanDegrees[sharedFromFirstGrid], leanDegrees[sharedFromSecondGrid], 1e-5f);
+            }
+            Assert.AreEqual(farStartHeight, positions[0].y, 1e-5f);
+            Assert.AreEqual(farEndHeight, positions[7].y, 1e-5f);
+            Assert.AreEqual(5f, leanDegrees[0], 1e-5f);
+        }
+
+        [Test]
+        public void TJunctionEndsAreNotWelded()
+        {
+            // A 6 m wall's end and a 0.5 m step's end share XZ; they must keep their own heights so the taper sees them unpartnered.
+            List<Vector3> positions = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<Vector2> uvs1 = new List<Vector2>();
+            List<int> wallVertexIndices = new List<int>();
+            List<float> footOutwardMetres = new List<float>();
+            List<float> leanDegrees = new List<float>();
+            List<Vector2> lowerDirections = new List<Vector2>();
+            float[] columnX = { 0f, 1f, 1f, 2f };
+            float[] wallHeights = { 6f, 6f, 0.5f, 0.5f };
+            for (int listIndex = 0; listIndex < 4; listIndex++)
+            {
+                wallVertexIndices.Add(positions.Count);
+                positions.Add(new Vector3(columnX[listIndex], wallHeights[listIndex], 0f));
+                uvs.Add(new Vector2(0f, wallHeights[listIndex]));
+                uvs1.Add(new Vector2(wallHeights[listIndex], 0f));
+                footOutwardMetres.Add(0.1f);
+                leanDegrees.Add(5f);
+                lowerDirections.Add(new Vector2(0f, 1f));
+            }
+            List<TerrainSurfaceTileMeshBuilder.WallReliefGrid> grids = new List<TerrainSurfaceTileMeshBuilder.WallReliefGrid>
+            {
+                new TerrainSurfaceTileMeshBuilder.WallReliefGrid { firstListIndex = 0, vertexColumnCount = 2, vertexRowCount = 1 },
+                new TerrainSurfaceTileMeshBuilder.WallReliefGrid { firstListIndex = 2, vertexColumnCount = 2, vertexRowCount = 1 },
+            };
+
+            TerrainSurfaceTileMeshBuilder.WeldPieceEndColumns(positions, uvs, uvs1, wallVertexIndices, footOutwardMetres, leanDegrees, lowerDirections, grids);
+
+            Assert.AreEqual(6f, positions[1].y, 1e-5f);
+            Assert.AreEqual(0.5f, positions[2].y, 1e-5f);
+            Assert.AreEqual(6f, uvs1[1].x, 1e-5f);
+            Assert.AreEqual(0.5f, uvs1[2].x, 1e-5f);
+        }
+
+        [Test]
         public void WallCoversTheEdgeBeyondANarrowRamp()
         {
             Vector3[] vertices = tileMesh.vertices;

@@ -90,17 +90,25 @@ public static class EdgeRecreationScenes
         new Vector2(1600, 280), new Vector2(1500, 200), new Vector2(1450, 120), new Vector2(1400, 0)
     };
 
+    // Round 15 (observer: long straight left side and bottom): retraced by eye with a corner or bite every 50-100 px; the chunk
+    // pass (MC-D15) adds only ~3 chunks on a 38 m outline, so the trace carries the shelf's broken edge.
     static readonly Vector2[] Edges3ShelfOutline =
     {
         new Vector2(600, 494), new Vector2(800, 492), new Vector2(1000, 484), new Vector2(1300, 474), new Vector2(1450, 434), new Vector2(1550, 354),
-        new Vector2(1620, 330), new Vector2(1700, 578), new Vector2(1830, 720), new Vector2(1840, 860), new Vector2(1300, 882), new Vector2(900, 870),
-        new Vector2(870, 740), new Vector2(840, 610), new Vector2(600, 560)
+        new Vector2(1620, 330), new Vector2(1660, 420), new Vector2(1700, 500), new Vector2(1745, 560), new Vector2(1730, 600), new Vector2(1790, 640),
+        new Vector2(1815, 700), new Vector2(1800, 745), new Vector2(1835, 780), new Vector2(1790, 800), new Vector2(1700, 815), new Vector2(1650, 835),
+        new Vector2(1560, 842), new Vector2(1500, 870), new Vector2(1440, 862), new Vector2(1360, 882), new Vector2(1290, 872), new Vector2(1240, 898),
+        new Vector2(1150, 880), new Vector2(1080, 890), new Vector2(1010, 886), new Vector2(950, 900), new Vector2(905, 880), new Vector2(880, 845),
+        new Vector2(858, 800), new Vector2(872, 760), new Vector2(860, 715), new Vector2(885, 680), new Vector2(860, 640), new Vector2(840, 610),
+        new Vector2(760, 598), new Vector2(700, 575), new Vector2(600, 560)
     };
 
     static readonly Vector2[] Edges3LeftShelfOutline =
     {
-        new Vector2(60, 40), new Vector2(400, 55), new Vector2(640, 110), new Vector2(700, 135), new Vector2(690, 250), new Vector2(610, 320),
-        new Vector2(420, 300), new Vector2(300, 240), new Vector2(150, 250), new Vector2(40, 200)
+        new Vector2(120, 55), new Vector2(230, 45), new Vector2(330, 52), new Vector2(420, 40), new Vector2(520, 60), new Vector2(600, 85),
+        new Vector2(660, 95), new Vector2(700, 135), new Vector2(690, 250), new Vector2(640, 272), new Vector2(600, 300), new Vector2(540, 288),
+        new Vector2(470, 262), new Vector2(400, 252), new Vector2(330, 232), new Vector2(270, 242), new Vector2(200, 228), new Vector2(150, 250),
+        new Vector2(110, 215), new Vector2(130, 160), new Vector2(100, 110)
     };
 
     static readonly Vector2[] Edges3NeedlesOutline =
@@ -249,6 +257,10 @@ public static class EdgeRecreationScenes
         return report.ToString();
     }
 
+    // Strength 1 at 2.4 m took the shelf to .250 vs the reference .322 (round 15 probe); 0.6 at 1.8 m.
+    static readonly Vector4 Edges3ShelfRimFadeLayers = new Vector4(0.6f, 0f, 0f, 0f);
+    static readonly Color Edges3ShelfRimFadeMultiplier = new Color(0.55f, 0.66f, 0.74f, 1f);
+
     const string Edges3WaterMaterialPath = "Assets/Terrain/EdgeRecreations/Edges3/M_Water_Edges3.mat";
 
     // Value tables hand-tuned on the material assets; a rebuild reapplies them so they survive regeneration.
@@ -266,7 +278,8 @@ public static class EdgeRecreationScenes
         // Round 13: shallow alpha 0.62 with depth soften 2.0 m: shelf .331 vs .322 (0.72 overshot to .235).
         ("_ShallowColor", new Vector4(0.30f, 0.35f, 0.38f, 0.62f)),
         ("_DeepColor", new Vector4(0.26f, 0.37f, 0.44f, 1.0f)),
-        ("_IslandColor", new Vector4(0.72f, 0.71f, 0.66f, 1f)),
+        // Round 15: grey pebble shoals, not pale flat blobs (0.35 m islands at full alpha read as camouflage).
+        ("_IslandColor", new Vector4(0.62f, 0.64f, 0.63f, 0.85f)),
         // One 3 m kelp blotch at alpha .5 read as a black hole in the left water (round 6).
         ("_KelpColor", new Vector4(0.12f, 0.20f, 0.24f, 0.3f))
     };
@@ -275,11 +288,13 @@ public static class EdgeRecreationScenes
     {
         // Round 12: a narrow, cleanly bounded wet band, not a noisy gradient.
         // Round 13: one thin broken foam line (offset 1.2, width 0.045, breakup 0.35, soften 2.4, max depth 0.3), not streaks along the shelf lip.
-        ("_WetBandWidthMetres", 0.5f), ("_WetBandWidthVariation", 0.3f), ("_FoamLineOffset", 1.2f), ("_FoamLineWidth", 0.045f),
+        // Round 15 (observer: lacy dotted foam): the line follows the unwobbled shore distance, cut by 3 m gap noise, width swelling 0.55-1.35x.
+        ("_FoamLineSmoothSource", 1f),
+        ("_WetBandWidthMetres", 0.5f), ("_WetBandWidthVariation", 0.3f), ("_FoamLineOffset", 1.2f), ("_FoamLineWidth", 0.06f),
         ("_FoamLineBreakup", 0.35f), ("_FoamLineWobbleMetres", 0.3f), ("_FoamLineWaveMetres", 0.8f), ("_FoamLineWaveScaleMetres", 6f),
         ("_FoamLineGapScaleMetres", 3f), ("_RippleDabFlow", 1f), ("_RippleDabFlowAngle", 15f), ("_RippleDabSizeMetres", 1.1f),
         ("_RippleDabDensity", 0.25f), ("_DepthRamp", 0.9f), ("_DepthSoftenMetres", 2.0f), ("_FoamLineMaxDepthMetres", 0.3f),
-        ("_KelpScaleMetres", 1.2f), ("_IslandScaleMetres", 0.18f), ("_IslandReachMetres", 0.9f),
+        ("_KelpScaleMetres", 1.2f), ("_IslandScaleMetres", 0.26f), ("_IslandReachMetres", 1.3f),
         // Round 12 (owner): the ragged shore foam band was the white froth; only the thin foam line stays. Islands were flat pale blobs.
         ("_FoamWidth", 0f)
     };
@@ -334,7 +349,8 @@ public static class EdgeRecreationScenes
             // Round 9: deeper spill and more specks so sparse dabs reach the lower two thirds.
             // Round 10 (observer): the dabs covered most of the top third; fewer, smaller, sparse below the lip.
             // Round 13: no white roll on the tucked shoulder.
-            nightBlue.wallSnowCover = new Vector4(0.4f, 1.1f, 0.45f, 1.6f);
+            // Round 15: foot climb 1.6 -> 0.9 m; its dabs smeared into pale streaks over the flared skirt (observer: white teeth).
+            nightBlue.wallSnowCover = new Vector4(0.4f, 1.1f, 0.45f, 0.9f);
             nightBlue.wallSnowDabSizeScale = 0.6f;
             // Dapple placement is world-noise luck: picked by a 68-capture sweep scored on region luminance plus pattern correlation (round 7).
             nightBlue.cloudScaleMetres = 30f;
@@ -366,7 +382,10 @@ public static class EdgeRecreationScenes
             // The face's cover dabs are the moss top draping over the rim and the forest floor lapping onto the foot (round 11).
             duskOlive.wallSnowColour = new Color(0.17f, 0.20f, 0.15f);
             // Round 14: deeper moss droop over the grey lip (A13).
-            duskOlive.wallSnowCover = new Vector4(0.8f, 0.8f, 0f, 0.5f);
+            // Round 15: thicker still (observer: thin lip/moss droop). A pure-red probe showed the dabs render but only as thin sparse
+            // streaks on the lip (linear falloff x clump cut), so bigger dabs and a deeper spill.
+            duskOlive.wallSnowCover = new Vector4(0.95f, 2.0f, 0f, 0.5f);
+            duskOlive.wallSnowDabSizeScale = 1.8f;
             EditorUtility.SetDirty(duskOlive);
         }
 
@@ -408,10 +427,11 @@ public static class EdgeRecreationScenes
         if (referenceNumber == 1)
         {
             bandFootLayers = new Vector4(1f, 1f, 1f, 0f);
-            widthPerWallMetre = new Vector4(0.16f, 0.14f, 0f, 0f);
-            widthClamp = new Vector4(0.12f, 2.2f, 0f, 0f);
-            topColour = new Color(0.36f, 0.40f, 0.52f);
-            footColour = new Color(0.62f, 0.66f, 0.76f);
+            // Round 15: a wider slab band so rock reads between the snow dabs (A4); the foot rubble is dark, not pale cobbles.
+            widthPerWallMetre = new Vector4(0.28f, 0.14f, 0f, 0f);
+            widthClamp = new Vector4(0.12f, 2.8f, 0f, 0f);
+            topColour = new Color(0.40f, 0.43f, 0.54f);
+            footColour = new Color(0.40f, 0.44f, 0.55f);
             ink = new Vector4(1.5f, 0.55f, 0.8f, 0.35f);
             widthShape = new Vector4(9f, 0.15f, 1.3f, 0.35f);
             dabCoreRatio = 3.4f;
@@ -467,7 +487,8 @@ public static class EdgeRecreationScenes
             // The needles bank sheds its own fill onto the sand as a sloped dirt band instead of a hatched step.
             // A wide ragged wet rim replaces the sand's hard bottom edge (round 8).
             // Round 12 (owner: textures end cleanly at the edge): rim darken, wet margin and wet dapple are off; the rock band carries the edge.
-            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 0.001f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f),
+            // Round 15: the rim lane (Dirt = the shelf tops only) fades the shelves toward deep water, as the reference's do.
+            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 1.8f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f),
                 ("_RimWetDappleReach", 2.9f), ("_RimWetMarginWidth", 0.6f) };
 
         Texture2D slabTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_Slab.png");
@@ -487,10 +508,11 @@ public static class EdgeRecreationScenes
                 if (groundMaterial.HasProperty(propertyName)) groundMaterial.SetFloat(propertyName, value);
             // Snow top's fill drifts onto the lower ground in dabs (Edges1 only).
             if (groundMaterial.HasProperty("_FootDrift"))
-                groundMaterial.SetVector("_FootDrift", referenceNumber == 1 ? new Vector4(0f, 0.55f, 0f, 0f) : referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 1f) : Vector4.zero);
+                groundMaterial.SetVector("_FootDrift", referenceNumber == 1 ? new Vector4(0f, 0.65f, 0f, 0f) : referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 1f) : Vector4.zero);
             // Round 12 (owner: clean termination): the round 9/11 wet dapple and noisy wet margin are off for every scene.
+            // Round 15: Edges3 sand gets soft wet patches near its edge only (stone layer, ragged reach).
             if (groundMaterial.HasProperty("_RimWetDapple"))
-                groundMaterial.SetVector("_RimWetDapple", Vector4.zero);
+                groundMaterial.SetVector("_RimWetDapple", referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 0.45f) : Vector4.zero);
             if (groundMaterial.HasProperty("_RimWetMargin"))
                 groundMaterial.SetVector("_RimWetMargin", Vector4.zero);
             if (groundMaterial.HasProperty("_RimWetMarginColor"))
@@ -498,6 +520,11 @@ public static class EdgeRecreationScenes
             // Edges2 uses the rim lane to lighten: above-1 multipliers turn the dark forest floor into a warm grey rock lip.
             if (referenceNumber == 2 && groundMaterial.HasProperty("_RimDarkenColor"))
                 groundMaterial.SetColor("_RimDarkenColor", Edges2RimLipMultiplier);
+            if (referenceNumber == 3)
+            {
+                if (groundMaterial.HasProperty("_RimDarken")) groundMaterial.SetVector("_RimDarken", Edges3ShelfRimFadeLayers);
+                if (groundMaterial.HasProperty("_RimDarkenColor")) groundMaterial.SetColor("_RimDarkenColor", Edges3ShelfRimFadeMultiplier);
+            }
             ApplyEdgeBandValues(groundMaterial, referenceNumber, slabTexture, talusTexture);
             EditorUtility.SetDirty(groundMaterial);
         }
@@ -555,9 +582,11 @@ public static class EdgeRecreationScenes
         // Layer tint never reaches the ground material (TerrainPaletteLayer.tint is authoring/strategic only), so values live in the fills.
         if (referenceNumber == 1)
         {
-            palette.dirt = WithTuftShape(RecreationLayer(palette.dirt, blueGround, snowPileTufts, 0f, 0f), 2.4f, 0.5f);
-            palette.grass = WithTuftShape(RecreationLayer(palette.grass, blueGround, snowPileTufts, 0f, 0f), 2.4f, 0.5f);
-            palette.forest = WithTuftShape(RecreationLayer(palette.forest, blueGround, snowPileTufts, 0f, 0f), 2.4f, 0.5f);
+            // Round 15 (observer: pale blocky white teeth at the foot): the scalloped snow-pile cards are off; the ground's
+            // foot drift dabs and the dark rubble band carry the foot, as the reference's soft dabs over dark rubble.
+            palette.dirt = RecreationLayer(palette.dirt, blueGround, null, 0f, 0f);
+            palette.grass = RecreationLayer(palette.grass, blueGround, null, 0f, 0f);
+            palette.forest = RecreationLayer(palette.forest, blueGround, null, 0f, 0f);
             // Round 14: snow rim tuft cards lined up into a flat pale strip on the long straight runs (MC-D15 outlines);
             // the wall shader's rim snow dabs carry the soft turnover instead.
             palette.stone = RecreationLayer(palette.stone, snow, null, 0f, 0f);
@@ -573,7 +602,7 @@ public static class EdgeRecreationScenes
             // The outcrop top's rim lane lightens into a rounded rock lip (round 8).
             // Round 9: its own cooler, darker moss-and-needle fill (top measured (43,41,30) on the forest floor vs reference (35,40,39)).
             // Round 10: a heavier drooping moss drape over the lip (A13 "grass cap droops over a paler lip").
-            palette.stone = WithTuftShape(RecreationLayer(palette.stone, LoadFill("Fill_OutcropTop"), LoadTufts("EdgeTufts_MossCap"), 1f, 0f), 3.2f, 0.9f);
+            palette.stone = WithTuftShape(RecreationLayer(palette.stone, LoadFill("Fill_OutcropTop"), LoadTufts("EdgeTufts_MossCap"), 1f, 0f), 4.0f, 0.95f);
         }
         else
         {

@@ -97,7 +97,7 @@ Material:
     - _PatchSize: 35
     - _PointLightBoost: 1
     - _RimDarkenRaggedness: 1
-    - _RimDarkenWidth: 0.001
+    - _RimDarkenWidth: 1.8
     - _RimWetDappleReach: 2.9
     - _RimWetMarginWidth: 0.6
     - _SecondBlend: 1
@@ -126,9 +126,9 @@ Material:
     - _MacroDark: {r: 0.35999998, g: 0.38999996, b: 0.45, a: 1}
     - _MacroLight: {r: 0.58, g: 0.54999995, b: 0.47999996, a: 1}
     - _RimColor: {r: 0.95, g: 0.92, b: 0.8, a: 0}
-    - _RimDarken: {r: 0, g: 0, b: 0, a: 0.8}
-    - _RimDarkenColor: {r: 0.54999995, g: 0.58, b: 0.62, a: 1}
-    - _RimWetDapple: {r: 0, g: 0, b: 0, a: 0}
+    - _RimDarken: {r: 0.6, g: 0, b: 0, a: 0}
+    - _RimDarkenColor: {r: 0.55, g: 0.66, b: 0.74, a: 1}
+    - _RimWetDapple: {r: 0, g: 0, b: 0, a: 0.45}
     - _RimWetMargin: {r: 0, g: 0, b: 0, a: 0}
     - _RimWetMarginColor: {r: 0.62, g: 0.64, b: 0.67, a: 1}
     - _SplatBounds: {r: -150, g: 50, b: 100, a: 100}

@@ -181,6 +181,7 @@ def build(style_name):
 
 
 ROCK_BODY_TARGET = 150.0
+ROCK_MAIN_CRACK_COUNT = 14
 STRATA_BODY_TARGET = 140.0
 MORTAR_VALUE = 46.0
 
@@ -222,11 +223,68 @@ def sample_column_widths(rng):
     raise RuntimeError("no column width set satisfied the constraints")
 
 
+def sample_uneven_column_widths(rng):
+    # Irregular runs of narrow (0.5x), ordinary (1x) and broad (2.5x) columns.
+    width_scale = {"narrow": 0.5, "ordinary": 1.0, "broad": 2.5}
+    for _ in range(20000):
+        raw = []
+        while sum(raw) < 1.6 * WIDTH:
+            kind = rng.choice(["narrow", "ordinary", "broad"], p=[0.38, 0.34, 0.28])
+            for _ in range(int(rng.integers(1, 4))):
+                raw.append(width_scale[kind] * rng.uniform(0.8, 1.25))
+        raw = np.array(raw)
+        count = int(rng.integers(26, 41))
+        if len(raw) < count:
+            continue
+        raw = raw[:count]
+        widths = raw * WIDTH / raw.sum()
+        if widths.min() < 9.0 or widths.max() > 170.0:
+            continue
+        if widths.std() / widths.mean() < 0.5:
+            continue
+        return widths
+    raise RuntimeError("no uneven column width set satisfied the constraints")
+
+
+def walk_forked_crack(layer, rng, start_x, start_y, length_px, heading_degrees, row_low, row_high, fork_depth):
+    heading = math.radians(heading_degrees)
+    x_position, y_position = start_x, start_y
+    points = [(x_position, y_position)]
+    travelled = 0.0
+    while travelled < length_px:
+        step = rng.uniform(8.0, 16.0)
+        heading += math.radians(rng.normal(0.0, 9.0))
+        heading += 0.2 * (math.radians(heading_degrees) - heading)
+        next_x, next_y = x_position + math.cos(heading) * step, y_position + math.sin(heading) * step
+        if next_y < row_low or next_y > row_high:
+            break
+        x_position, y_position = next_x, next_y
+        points.append((x_position, y_position))
+        travelled += step
+    if len(points) < 3:
+        return
+    segment_count = len(points) - 1
+    maximum_thickness = 3 if fork_depth == 0 else 2
+    for index in range(segment_count):
+        remaining = 1.0 - index / segment_count
+        thickness = max(1, int(round(1 + (maximum_thickness - 1) * min(1.0, remaining * 1.6))))
+        draw_wrapped_segment(layer, points[index], points[index + 1], thickness)
+    if fork_depth > 0:
+        return
+    for _ in range(int(rng.integers(1, 4))):
+        fork_index = int(rng.integers(1, max(2, int(len(points) * 0.75))))
+        fork_x, fork_y = points[min(fork_index, len(points) - 1)]
+        side = float(rng.choice([-1.0, 1.0]))
+        fork_heading = heading_degrees + side * rng.uniform(20.0, 45.0)
+        walk_forked_crack(layer, rng, fork_x, fork_y, length_px * rng.uniform(0.2, 0.5), fork_heading,
+                          row_low, row_high, 1)
+
+
 def build_rock_body(rng):
     period = BODY_ROWS
     total_rows = 3 * period
     y_offsets = (0, period, 2 * period)
-    widths = sample_column_widths(rng)
+    widths = sample_uneven_column_widths(rng)
     column_starts = np.concatenate([[0.0], np.cumsum(widths)[:-1]])
     column_shift = float(rng.uniform(0.0, WIDTH))
     canvas = np.zeros((total_rows, WIDTH), dtype=np.float32)
@@ -246,7 +304,7 @@ def build_rock_body(rng):
         distance = np.where(along < peak, (along - peak) / peak, (along - peak) / (1.0 - peak))
         bulge = np.clip(1.0 - distance ** 2, 0.0, 1.0).astype(np.float32)
         base = rng.uniform(120.0, 140.0)
-        amplitude = rng.uniform(5.0, 12.0)
+        amplitude = rng.choice([1.0, 3.0, 8.0, 16.0, 24.0]) * rng.uniform(0.8, 1.2)
         segment_count = int(rng.choice([2, 3])) if rng.random() < 0.45 else 1
         slope = rng.uniform(-0.3, 0.3)
         if segment_count > 1:
@@ -299,12 +357,13 @@ def build_rock_body(rng):
     canvas = canvas * (1.0 - 0.94 * crevice_soft) + 24.0 * 0.94 * crevice_soft
 
     fissure_layer = np.zeros((total_rows, WIDTH), dtype=np.float32)
-    for _ in range(int(rng.integers(36, 61))):
+    for _ in range(ROCK_MAIN_CRACK_COUNT):
         start_x = rng.uniform(0.0, WIDTH)
-        start_y = rng.uniform(period + 30.0, 2 * period - 120.0)
-        length_px = rng.uniform(0.3, 1.5) * PIXELS_PER_METER
-        walk_crack(fissure_layer, rng, start_x, start_y, length_px, rng.uniform(-25.0, 25.0), "vertical",
-                   int(rng.integers(1, 3)), period + 12, 2 * period - 12)
+        length_fraction = 0.15 + 0.70 * rng.beta(1.2, 2.2)
+        length_px = length_fraction * period
+        start_y = rng.uniform(period + 14.0, 2 * period - 14.0 - length_px)
+        walk_forked_crack(fissure_layer, rng, start_x, start_y, length_px, 90.0 + rng.uniform(-18.0, 18.0),
+                          period + 12, 2 * period - 12, 0)
     fissure_soft = cv2.GaussianBlur(np.clip(fissure_layer, 0.0, 1.0), (0, 0), 0.6)
     canvas = canvas * (1.0 - 0.9 * fissure_soft) + 26.0 * 0.9 * fissure_soft
 
@@ -439,6 +498,7 @@ def build_rock():
     chips = (periodic_noise(HEIGHT, WIDTH, 5.0, 5.0, rng) > 2.3).astype(np.float32)
     lip_image = lip_image * (1.0 - 0.45 * chips)
     image = apply_ragged_lip(image, rng, lip_image)
+    print("Rock ink coverage %.2f %% (body < 60)" % (100.0 * float((body < 60.0).mean())))
     print("Rock raw body mean %.1f -> %.1f, columns %d, width min %.0f max %.0f CV %.3f"
           % (raw_mean, ROCK_BODY_TARGET, len(widths), widths.min(), widths.max(), widths.std() / widths.mean()))
     return np.clip(image, 0, 255).astype(np.uint8)

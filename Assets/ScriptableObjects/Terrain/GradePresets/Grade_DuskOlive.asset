@@ -38,5 +38,5 @@ MonoBehaviour:
   wallLowBankColour: {r: 0.38, g: 0.31, b: 0.24, a: 1}
   wallLowBankShape: {x: 0.85, y: 0, z: 0.6}
   wallSnowColour: {r: 0.17, g: 0.2, b: 0.15, a: 1}
-  wallSnowCover: {x: 0.8, y: 0.8, z: 0, w: 0.5}
-  wallSnowDabSizeScale: 1
+  wallSnowCover: {x: 0.95, y: 2, z: 0, w: 0.5}
+  wallSnowDabSizeScale: 1.8

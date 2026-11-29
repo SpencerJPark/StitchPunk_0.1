@@ -50,6 +50,7 @@ Shader "Painted/Water"
         _FoamLineWaveMetres ("Foam line meander amplitude (m)", Range(0, 3)) = 0
         _FoamLineWaveScaleMetres ("Foam line meander scale (m)", Float) = 6
         _FoamLineGapScaleMetres ("Foam line gap noise scale (m, 0 = fine mix)", Float) = 0
+        _FoamLineSmoothSource ("Foam line ignores fine wobble (0/1)", Range(0, 1)) = 0
         _DepthSoftenMetres ("Depth soften radius (m, 0 = off)", Range(0, 4)) = 0
         _FoamLineMaxDepthMetres ("Foam line max water depth (m, 0 = off)", Range(0, 3)) = 0
 
@@ -152,6 +153,7 @@ Shader "Painted/Water"
                 float _FoamLineGapScaleMetres;
                 float _DepthSoftenMetres;
                 float _FoamLineMaxDepthMetres;
+                float _FoamLineSmoothSource;
             CBUFFER_END
 
             #ifdef UNITY_DOTS_INSTANCING_ENABLED
@@ -475,20 +477,22 @@ Shader "Painted/Water"
 
                 // broken pale line a little offshore; ripple noise removes part of it so it reads as dashes
                 float lineSource = shoreChannelValid ? shoreDistanceWobbled : d;
+                if (_FoamLineSmoothSource > 0.5 && shoreChannelValid)
+                    lineSource = IN.shoreUv.x;
                 float lineOffsetMetres = _FoamLineOffset;
                 if (_FoamLineWaveMetres > 0.0)
                     lineOffsetMetres += (ValueNoise(wxz / max(_FoamLineWaveScaleMetres, 0.1)) - 0.5) * 2.0 * _FoamLineWaveMetres;
                 float lineDistance = abs(lineSource - lineOffsetMetres);
-                half foamLine = 1.0h - smoothstep(_FoamLineWidth * 0.5, _FoamLineWidth, lineDistance);
+                float lineWidthMetres = _FoamLineWidth;
+                if (_FoamLineSmoothSource > 0.0)
+                    lineWidthMetres *= lerp(0.55, 1.35, ValueNoise(wxz / max(_FoamLineWaveScaleMetres * 0.5, 0.1) + 11.3));
+                half foamLine = 1.0h - smoothstep(lineWidthMetres * 0.5, lineWidthMetres, lineDistance);
                 // with the ink line on, a finer noise cuts dashes of roughly 0.3 to 2 m; both lines share the same cut
                 half lineNoise = n2;
-                if (_FoamLineInkColor.a > 0.0h)
-                {
-                    if (_FoamLineGapScaleMetres > 0.0)
-                        lineNoise = (half)ValueNoise(wxz / _FoamLineGapScaleMetres);
-                    else
-                        lineNoise = (half)(ValueNoise(wxz / 1.1) * 0.6 + ValueNoise(wxz / 0.45 + 3.7) * 0.4);
-                }
+                if (_FoamLineGapScaleMetres > 0.0)
+                    lineNoise = (half)ValueNoise(wxz / _FoamLineGapScaleMetres);
+                else if (_FoamLineInkColor.a > 0.0h)
+                    lineNoise = (half)(ValueNoise(wxz / 1.1) * 0.6 + ValueNoise(wxz / 0.45 + 3.7) * 0.4);
                 half lineKeep = smoothstep(_FoamLineBreakup - 0.1h, _FoamLineBreakup + 0.1h, lineNoise);
                 half lineGate = lineKeep * (shoreChannelValid ? 1.0h : (1.0h - shore));
                 // only draw the line over shallow shelves; deeper water beside the shore gets none

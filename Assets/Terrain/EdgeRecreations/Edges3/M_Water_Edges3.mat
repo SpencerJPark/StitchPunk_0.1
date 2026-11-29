@@ -36,15 +36,16 @@ Material:
     - _FoamLineGapScaleMetres: 3
     - _FoamLineMaxDepthMetres: 0.3
     - _FoamLineOffset: 1.2
+    - _FoamLineSmoothSource: 1
     - _FoamLineWaveMetres: 0.8
     - _FoamLineWaveScaleMetres: 6
-    - _FoamLineWidth: 0.045
+    - _FoamLineWidth: 0.06
     - _FoamLineWobbleMetres: 0.3
     - _FoamRaggedness: 0.6
     - _FoamWidth: 0
     - _GlintAmount: 0.3
-    - _IslandReachMetres: 0.9
-    - _IslandScaleMetres: 0.18
+    - _IslandReachMetres: 1.3
+    - _IslandScaleMetres: 0.26
     - _KelpScaleMetres: 1.2
     - _LightingMax: 1
     - _RippleCut: 0.62
@@ -63,7 +64,7 @@ Material:
     - _FoamColor: {r: 0.55, g: 0.62, b: 0.62, a: 1}
     - _FoamLineColor: {r: 0.8, g: 0.85, b: 0.86, a: 0.75}
     - _FoamLineInkColor: {r: 0.1, g: 0.17, b: 0.2, a: 0}
-    - _IslandColor: {r: 0.72, g: 0.71, b: 0.66, a: 1}
+    - _IslandColor: {r: 0.62, g: 0.64, b: 0.63, a: 0.85}
     - _KelpColor: {r: 0.12, g: 0.2, b: 0.24, a: 0.3}
     - _RippleColor: {r: 0.62, g: 0.68, b: 0.72, a: 0.12}
     - _RippleDabColor: {r: 0.82, g: 0.9, b: 0.92, a: 0.3}

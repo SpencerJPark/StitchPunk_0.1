@@ -1,5 +1,5 @@
 ---
-status: waves 0-2 built 2026-11-28; look rounds 1-14 done, round 15 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+status: waves 0-2 built 2026-11-28; look rounds 1-15 done, round 16 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
 owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
 references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
 look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
@@ -124,6 +124,9 @@ One function answers "how high is the ground here". The mesh, the units and the 
   a 7 m cliff with the same seed get the same plan outline character (runs, corners, bites, jutting chunks); only the vertical
   relief profile scales with height. Detail is laid by arc length (`TerrainOutlineDetail.AddArcLengthChunks`), not per control edge.
   Round 14: chunks are rare, large and asymmetric (`LayArcChunkSpans`, heavy-tailed gaps), never a periodic tooth row.
+  Round 15: chunk sides slant about 45 degrees or gentler (juts depth <= 0.35 x width, sides >= 0.9 x depth; bites depth <= 0.3 x
+  width, sides >= 1.0 x depth); a near-vertical chunk side draws a side wall that reads as a merlon. Short hand-traced outlines
+  (Edges3 shelves, ~38 m) get only ~3 chunks, so their raggedness lives in the trace.
 - **MC-D16 Relief is evaluated per grid column at the outline point; wall uv follows post-displacement arc length (round 14).**
   A relief column follows the leaned face instead of changing Voronoi cell part-way down it, and texture no longer stretches over
   column flanks. uv0.y on a displaced wall is arc length, not exact height above the foot.
@@ -1120,6 +1123,77 @@ loop). Read that section once. Differences for this spec:
 | A12 | n/a | n/a | MARGINAL (lacy foam, weak islands) |
 | A13 | n/a | MARGINAL (bank passes; lip/moss droop thin) | n/a |
 | A14 | MARGINAL (one square jut) | PASS | PASS |
+
+- 2026-11-29 **look round 15** (sheets, overlays, crops `Tasks/Captures/MovableCliffs_LookRound15_2026-11-29/`).
+  - **Observer corrections to round 14 (override its table).** Wins kept: Edges1 rim reads as long irregular runs with no tooth
+    row; mesh cost halved; Edges3 sand the right size and clean. Problems: (1) Edges3 A14 FAIL on the shelves: the lower shelf had a
+    long straight vertical left side and a long straight bottom, the top-left shelf a straight lower edge, and the lower shelf was a
+    uniform pale slab where the reference's is darker, with flowing striations, fading into deep water. (2) Edges1 foot rubble showed
+    as pale blocky white bricks/teeth; the reference foot is soft snow dabs over dark rubble.
+  - **Decisions (recorded):** (a) **Partner-end weld** (A10): wall piece-end columns are welded right after emission by outline XZ
+    (1 mm) + row, only between partners of ONE wall (wall heights within 0.25 m, lower directions on the same side); a T-junction's
+    coincident ends stay apart because the lean/relief taper owns them (observer review note 1: an interior column never coincides
+    with a partner end of the same outline, since pieces are cut at outline vertices and cell boundaries). (b) **Chunk sides are
+    slanted** (MC-D15 amended): juts depth <= 0.35 x width, steep side 0.9-1.4 x depth (capped at half the skew budget), tilted top;
+    bites depth <= 0.3 x width, steep side 1.0-1.5 x depth. Near-vertical chunk sides draw side walls facing sideways at the camera,
+    which read as merlons and battlement gaps whatever the plan ratio. (c) **Shelves carry their raggedness in the trace**: MC-D15
+    chunks are laid by metre and a 38 m shelf outline gets ~3 of them (they were present: 45 detailed points, mean deviation 0.15 m),
+    so the Edges3 shelf traces were redone by eye with a corner or bite every 50-100 px. (d) **Edges1 foot tuft cards off** (as the rim
+    cards in round 14): the scalloped snow-pile cards were the white teeth; ground foot drift dabs (0.65) and a dark rubble band carry
+    the foot; wall foot snow climb 1.6 -> 0.9 m (its dabs smeared over the flared skirt). (e) **Crease ink is broken** in the body of a
+    wall (`WallInkMask`): unbroken full-height corner creases read as ruled lines. (f) **One formation, more variation** (MC-D14 kept):
+    relief Voronoi lookup is domain-warped (2.4 columns over 4 m) so column widths vary along a run, column strength 0.3-1.3x by 6.5 m
+    noise, and course ledges (jut top 25 %, undercut bottom 15 %, 60 % of cell-bands, 0.45 x relief) on walls above 3 m.
+  - **Found:** (1) the lacy foam was the fine shore-distance wobble (0.3 m) plus fine `n2` gap noise; `_FoamLineGapScaleMetres` was
+    only honoured with the ink line on. (2) `SmoothValueNoise` clusters near 0.5, so a warp's effective slope is about a third of
+    amplitude x pi / cell. (3) The Edges1 right-rim "merlon" was a BITE between two outward runs (projected outline: rim above the
+    control line), not a jut. (4) Edges2 moss droop renders (pure-red probe) but only as thin sparse streaks on the lip: the spill falls
+    off linearly over its depth and is then cut into clumps; dark moss against the dark ground behind reads as nothing. (5) Edges3 is
+    only ~25 % more zoomed than Edges1 (87 vs 70 px/m at screen centre), not a scale bug. (6) A fixture for column-width variation
+    (`ReliefColumnWidthsVaryAlongARun`) passed with the warp off (Voronoi chord lengths already vary): deleted per the test rule.
+  - **Built:** mesher `WeldPieceEndColumns` (packed-key intrusive lists), `ApplyFaceLean` groups only piece-end candidates, contact
+    shadow registers segments in 1.5 m cells by reach-expanded bounds and scans the vertex's own cell, `LastBuildStageTimings`,
+    `ShoulderRiserSoftHalfWidthFraction` hoisted (observer review note 2), relief warp/strength/course ledges;
+    `TerrainOutlineDetail.RollArcChunk` + `SampleArcChunkShape`; `PaintedWater` `_FoamLineSmoothSource` (unwobbled source, gap noise
+    without ink, 0.55-1.35x width swell); `PaintedCliffFace` body crease breakup; `cliff_face_atlas.py` Rock: uneven columns (CV .64),
+    14 forked tapering cracks; `ground_fill_placeholders.py` `--only`, Fill_Shelf dark flow clusters (gain 1.2), Fill_Sand big value
+    blobs (fill spread .09 -> .205). Values: Edges3 shelf traces, foam (smooth 1, width .06, gap 3 m), islands (.26 m, 1.3 m reach,
+    grey .85), shelf rim fade (Dirt .6, 1.8 m, (0.55,0.66,0.74)), sand wet dapple .45; Edges1 tufts off, top band .28/m clamp 2.8,
+    foot band (0.40,0.44,0.55), drift .65, foot climb .9; Edges2 moss cover (.95, 2.0 m), dab scale 1.8, moss cap tufts 4.0/.95.
+    Fixtures `PieceEndColumnsWithDifferentWallHeightsAreWelded` (revert-checked: fails 6.47 vs 6.43 with the weld off),
+    `TJunctionEndsAreNotWelded`, `JutsHaveSlantedSidesAndAreShallowerThanTheyAreWide`. Terrain fixtures 198/198.
+  - **A10 PASS:** RandomWorld `Tile_1_-1` 68 views (4 yaws x 16 targets + the notch, pitch 50, 6 m margin): 0 magenta (round 14: 125).
+    A ray that leaves the tile reads as inside on a single plane; count only where both the target-height plane and a plane 10 m lower
+    land inside. Tile reverted with git (and its subscene `.unity`, which reopening another scene saved).
+  - **G1 PASS** (one-tile rebuild 0.90 s). **G2 MARGINAL:** Edges2 `Ground_Tile_1_1` mesh build 171 ms (target 150): cells 50, relief
+    54, contact shadow 19 (was ~90 on wall-heavy tiles), lean 12 (was 18), weld 9, uv 6, creases 6, collider 8, mesh 4.
+  - Measured (capture / reference): Edges1 top .649/.674, top-left .464/.452, face .170/.167, lower .310/.318. Edges2 ground .169/.185,
+    ground_left .155/.148, face(wall) .236/.311 (was .310: the new relief grooves darken the box), outcrop top .150/.156. Edges3 sand
+    .604/.573 (spread .080/.204), wet band .286/.337, shelf .296/.322, water .151/.170.
+  - Verdict (harsh, edges first). **A0: Edges1 MARGINAL, Edges2 MARGINAL, Edges3 MARGINAL (closest yet).** Edges1: forked uneven
+    cracks, uneven columns, broken crease ink, no white teeth; fails on a wide flat-floored trough on the right rim (sides now slanted),
+    a pale stepped shoulder tread under the rim that reads as a bench, the rim snow spill ending on a hard horizontal line, a faint top
+    slab band. Edges2: unchanged in character; the upper face is still smooth pale plaster at full size (course ledges ~0.13 m are
+    sub-pixel), moss droop invisible. Edges3: shelves dark, striated, broken-edged and fading; one clean broken foam line; grey shoals;
+    fails on sand spread and the left shelf nearly invisible.
+
+| A | Edges1 | Edges2 | Edges3 |
+|---|---|---|---|
+| A0 | MARGINAL | MARGINAL | MARGINAL |
+| A1 | PASS | PASS | n/a |
+| A2 | PASS | PASS | PASS |
+| A3 | PASS (forked cracks, uneven columns, broken creases) | MARGINAL (smooth pale upper face) | PASS |
+| A4 | MARGINAL (top slab band faint; hard spill edge) | PASS | PASS |
+| A5 | MARGINAL (no cards; dabs only) | MARGINAL (moss droop invisible) | n/a |
+| A6 | PASS (.170 vs .167) | MARGINAL (face .236 vs .311) | PASS (shelf .296 vs .322) |
+| A7 | PASS | PASS | PASS |
+| A8 | PASS | PASS | PASS |
+| A9 | PASS | PASS | PASS |
+| A10 | PASS (RandomWorld 0 px / 68 views) | n/a | n/a |
+| A11 | n/a | n/a | n/a |
+| A12 | n/a | n/a | MARGINAL (clean foam, shoals; sand spread .080 vs .204) |
+| A13 | n/a | MARGINAL (bank passes; moss droop invisible) | n/a |
+| A14 | MARGINAL (no merlon; flat-floored trough, shoulder bench) | PASS | PASS (shelves broken, retraced) |
 
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff
