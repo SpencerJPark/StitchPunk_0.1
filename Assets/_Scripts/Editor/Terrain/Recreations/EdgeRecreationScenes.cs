@@ -421,7 +421,6 @@ public static class EdgeRecreationScenes
         TerrainGradePreset nightBlue = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_NightBlue.asset");
         if (nightBlue != null)
         {
-            nightBlue.wallSnowColour = new Color(0.84f, 0.87f, 0.94f);
             // Round 11: face .157 vs the reference .167; lip equals face so the shoulder is no paler band.
             nightBlue.wallFaceColour = new Color(0.55f, 0.62f, 0.87f);
             nightBlue.wallLipColour = nightBlue.wallFaceColour;
@@ -466,7 +465,6 @@ public static class EdgeRecreationScenes
             // Round 14: a broken pale top edge, as in the reference.
             duskOlive.wallLowBankShape = new Vector3(0.85f, 0f, 0.6f);
             // The face's cover dabs are the moss top draping over the rim and the forest floor lapping onto the foot (round 11).
-            duskOlive.wallSnowColour = new Color(0.17f, 0.20f, 0.15f);
             // Round 14: deeper moss droop over the grey lip (A13).
             // Round 15: thicker still (observer: thin lip/moss droop). A pure-red probe showed the dabs render but only as thin sparse
             // streaks on the lip (linear falloff x clump cut), so bigger dabs and a deeper spill.
@@ -516,6 +514,7 @@ public static class EdgeRecreationScenes
     // Wall-face bottom contact: x strength, y width m.
     static readonly Vector2 RecreationWallFaceFootContact = new Vector2(0.35f, 0.5f);
     const float FootFringeLightenMultiplier = 1.25f;
+    const string TopFillLayerTextureProperty = "_LayerBTex";
     const int FootFringeAverageResolution = 16;
 
     static Color AverageLayerTextureColour(Texture layerTexture)
@@ -530,9 +529,11 @@ public static class EdgeRecreationScenes
         RenderTexture.ReleaseTemporary(averageTarget);
         Color[] pixels = readback.GetPixels();
         Object.DestroyImmediate(readback);
-        Color sum = Color.black;
-        foreach (Color pixel in pixels) sum += pixel;
-        return sum / pixels.Length;
+        // The readback is sRGB-encoded; the ground and wall shaders work in linear (project colour space Linear) and the ground applies no
+        // per-layer tint (albedo = layer texture), so the linear average IS the fill colour the ground draws. Returned LINEAR, for every scene (D-42).
+        Color linearSum = Color.black;
+        foreach (Color pixel in pixels) linearSum += pixel.linear;
+        return linearSum / pixels.Length;
     }
     // Round 9B (D-16): top lit brighter than the shaded face; round 8 measured top/face 0.83-0.90, reference ~1.4-1.7 (Edges1/3), target ~1.3.
     const float RecreationRockMarginTopLightGain = 1.0f;
@@ -654,6 +655,9 @@ public static class EdgeRecreationScenes
         // Lower ground under the walls: Edges1/2 Grass layer (_LayerRTex), Edges3 sand = Stone layer (_LayerBTex).
         string footFringeLayerTextureProperty = referenceNumber == 3 ? "_LayerBTex" : "_LayerRTex";
         bool footFringeColourRead = false;
+        // Plateau tops are the Stone layer in every recreation scene (PlateauTopLayer): its average is the top's fill, which the rim clumps must equal.
+        bool topFillColourRead = false;
+        Color topFillColourLinear = Color.white;
         // Alpha is the fringe strength: stays 0 (fringe off, never white) unless a lower-ground layer colour is read; Edges3 has no tuft fringe.
         Color footFringeColour = new Color(0f, 0f, 0f, 0f);
         foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
@@ -661,15 +665,21 @@ public static class EdgeRecreationScenes
             MeshRenderer tileRenderer = tile.GetComponent<MeshRenderer>();
             if (tileRenderer == null || tileRenderer.sharedMaterial == null) continue;
             Material groundMaterial = tileRenderer.sharedMaterial;
+            if (!topFillColourRead && groundMaterial.HasProperty(TopFillLayerTextureProperty))
+            {
+                Texture topFillLayerTexture = groundMaterial.GetTexture(TopFillLayerTextureProperty);
+                if (topFillLayerTexture != null)
+                {
+                    topFillColourLinear = AverageLayerTextureColour(topFillLayerTexture);
+                    topFillColourRead = true;
+                }
+            }
             if (!footFringeColourRead && groundMaterial.HasProperty(footFringeLayerTextureProperty))
             {
                 Texture footFringeLayerTexture = groundMaterial.GetTexture(footFringeLayerTextureProperty);
                 if (footFringeLayerTexture != null)
                 {
                     Color layerColour = AverageLayerTextureColour(footFringeLayerTexture);
-                    // Round 16: the readback is sRGB-encoded but the wall shader's albedo is linear (project colour space Linear), so the
-                    // raw average drew dark olive grass as pale cream. Edges2 only: Edges1 is near passing and keeps its round 15 value.
-                    if (referenceNumber == 2) layerColour = layerColour.linear;
                     footFringeColour = new Color(
                         Mathf.Min(1f, layerColour.r * FootFringeLightenMultiplier),
                         Mathf.Min(1f, layerColour.g * FootFringeLightenMultiplier),
@@ -716,6 +726,14 @@ public static class EdgeRecreationScenes
         Shader.SetGlobalVector("_CliffFootContactShadow", new Vector4(RecreationWallFaceFootContact.x, RecreationWallFaceFootContact.y, 0f, 0f));
         Shader.SetGlobalVector("_CliffFootFringeColour", new Vector4(footFringeColour.r, footFringeColour.g, footFringeColour.b, footFringeColour.a));
         ApplyRecreationWallValues();
+        // D-42: the wall's cap/snow colour (rim clumps, cover dabs) is the top fill layer's linear average, not an authored constant.
+        // The applier pushes preset.wallSnowColour.linear every frame, so the preset stores the gamma-encoded value to round-trip.
+        TerrainGradeApplier gradeApplier = Object.FindFirstObjectByType<TerrainGradeApplier>();
+        if (topFillColourRead && gradeApplier != null && gradeApplier.preset != null)
+        {
+            gradeApplier.preset.wallSnowColour = topFillColourLinear.gamma;
+            EditorUtility.SetDirty(gradeApplier.preset);
+        }
 
         if (referenceNumber != 3) return;
         Material waterMaterial = AssetDatabase.LoadAssetAtPath<Material>(Edges3WaterMaterialPath);

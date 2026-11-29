@@ -451,6 +451,18 @@ Shader "Painted/Ground"
                 }
             }
 
+            // 1 when the nearest wall record is an exposed edge of the surface this pixel is on. 0 when the record is a lower plateau's outline passing
+            // under this pixel (pixel more than 0.15 m above the record's rim height), or a wall under 0.3 m. One-sided on purpose: a rounded shoulder dips below the rim.
+            float WallFieldRimIsExposedEdgeOfThisSurface(float2 worldXZ, float pixelWorldHeight)
+            {
+                if (_WallFieldBounds.z <= 0.0001) return 1.0;
+                float2 wallFieldUv = (worldXZ - _WallFieldBounds.xy) / max(_WallFieldBounds.zw, 0.0001);
+                float4 wallFieldSample = SAMPLE_TEXTURE2D_LOD(_WallFieldTex, sampler_linear_clamp, wallFieldUv, 0);
+                float wallHeightMetres = wallFieldSample.a - wallFieldSample.b;
+                float pixelAboveRimMetres = pixelWorldHeight - wallFieldSample.a;
+                return step(0.3, wallHeightMetres) * (1.0 - step(0.15, pixelAboveRimMetres));
+            }
+
             float TerraceCornerLevel(int2 cornerIndex)
             {
                 int cornersPerSide = (int)(_TerraceCornerOrigin.w + 0.5);
@@ -920,7 +932,9 @@ Shader "Painted/Ground"
                     // Round 9B: wander period 5-8 m (was 9-14) and range 0.7-3.0 m (was 1.2-3.0) so the bare band visibly breathes along one rim.
                     float rockMarginWanderNoise = 0.65 * PaintedRaggedValueNoise(wxz / 5.0 + 211.3) + 0.35 * PaintedRaggedValueNoise(wxz / 8.0 + 147.1);
                     // Summed value noises cluster near 0.5, so a tight smoothstep stretches them over the full range.
-                    float rockMarginWidth = min(lerp(0.78, 2.65, smoothstep(0.26, 0.78, rockMarginWanderNoise)) * _RockMargin.y, 2.9);
+                    // Round 19A: the margin is as wide as the wall is tall, up to 1.5 m of wall (a 6 cm step has no wet-rock band). Edges1 6.5-9 m and Edges2 4 m: scale 1.
+                    float rockMarginWallHeightScale = saturate(edgeBandTopWallHeight / 1.5);
+                    float rockMarginWidth = min(lerp(0.78, 2.65, smoothstep(0.26, 0.78, rockMarginWanderNoise)) * _RockMargin.y * rockMarginWallHeightScale, 2.9);
                     float rockMarginClusterPriority = SAMPLE_TEXTURE2D(_MarginClusterTex, sampler_trilinear_repeat, wxz / 12.0).r;
                     // Piecewise threshold fitted to the mask's histogram so fill covers ~10 / 35 / 70 % of the margin at 25 / 50 / 75 % of the width
                     // (the old straight ramp gave 4 / 22 / 41 %). Mask is 0 over ~30 % of the tile, so 0.04 at 75 % keeps 70 % reachable.
@@ -934,7 +948,8 @@ Shader "Painted/Ground"
                     // Thresholds are percentiles of MarginClusterMask.png R (62nd 0.635, 60th 0.627, 40th 0.41); wall shader PAINTED_MARGIN_RIM_FILL_THRESHOLD = 0.635.
                     float rockMarginFillCoverage = smoothstep(rockMarginFillThreshold - 0.04, rockMarginFillThreshold + 0.04, rockMarginClusterPriority);
                     float rockMarginInside = 1.0 - smoothstep(rockMarginWidth - 0.12, rockMarginWidth, wallRimDistance);
-                    float rockMarginMask = rockMarginInside * (1.0 - rockMarginFillCoverage * _RockMargin.w);
+                    float rockMarginRimIsExposed = WallFieldRimIsExposedEdgeOfThisSurface(wxz, IN.positionWS.y);
+                    float rockMarginMask = rockMarginInside * (1.0 - rockMarginFillCoverage * _RockMargin.w) * rockMarginRimIsExposed;
                     edgeDebugMarginMask = saturate(rockMarginMask * rockMarginOn);
                     topMask = lerp(topMask, rockMarginMask, rockMarginOn);
                     // Boosted slab contrast so cracks read in the margin rock.
