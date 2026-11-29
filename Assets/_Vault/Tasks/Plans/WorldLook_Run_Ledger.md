@@ -895,3 +895,30 @@ with 4x the wall vertices.
 **Next (round 21, geometry only):** unequal rock masses (wide buttresses beside narrow ribs, heads at clearly different heights
 and depths so the shoulder's lower edge is broken, deeper crevices where mesh density allows), the two fixture failures, low
 walls capped, tile build time measured.
+
+## Entry 25 (2026-11-29, round 21, geometry only: unequal rock masses)
+
+**Changed (builder only).** Masses from weighted Voronoi cells of clamp(0.5 H, 0.9, 3.6) m with parameters blended across seams;
+per-mass head turn radius 0.35-1.9x and reach 0.4-1.5x the shoulder, toe reach 0.3-1.8x and radius 0.5-1.8x the skirt; crevice
+depth 0.15 + 0.85 h^3 (few deep, many shallow), width max(6 x depth, 1.2 m), shallow ones fade with height; ribs 0.3x mass
+amplitude on walls over 1.5 m; amplitude clamp(0.06 H, 0.06, 0.45) m (was clamp(0.03 H, 0.05, 0.18)); rows 24 -> 30 intervals
+(12 foot, 4 face, 14 shoulder); adaptive column spacing 0.06-0.22 m; formation displacement capped at 0.75 H; `LogBuildTimings`.
+Reduced to avoid facets: head reach capped near 1.2x its turn radius; crevices at least 2.2x as wide as deep.
+
+**Fixtures: 23 / 24.** The low-wall bound passes again. FAIL `ShippedWallIsRoundedAndColumned`, still in its setup: the wall arrives
+as ~100 separate grids of 2-20 columns x 31 rows (1 m outline pieces); the test wants one grid of >= 32 columns and must stitch
+pieces along the wall instead.
+
+**COST (measured, `LogBuildTimings`):** the heaviest recreation tile builds in 1,172-1,213 ms with 239,475 wall vertices; others
+723-1,064 ms with 118,761-191,642. Budget is 150 ms (G2). This is 5-8x over. Not acceptable to ship; acceptable for one round to
+find the shape. The next round brings it back inside the budget.
+
+**Director's look (`Tasks/Captures/WorldLook_Round21/geometry_closeup_ref_above_ours.png`):** the wall now reads as rock MASSES:
+big rounded swells of clearly unequal size, a broken shoulder, a foot that flares. No knife edge, no crease, no visible facet at
+this distance. Against the reference it is too SOFT AND PILLOWY: a few very broad cushions with wide gentle valleys between,
+where the reference is many narrower upright buttresses with sharp dark crevices; the lighting on the largest swell reads as a
+spotlight gradient. Black jagged marks on the right-hand mass at about (1730-1750, 880-1000) look like ink or a mesh artefact.
+
+**Next (round 22, geometry + its cost):** upright buttress proportions (taller than wide, more of them), crevices that read dark
+and narrow without faceting (the shader darkens; the mesh need not be deep), the black marks, and the tile build back under
+150 ms (vertex density by curvature and by wall height; rows where the surface turns, far fewer on the flat of the face).
