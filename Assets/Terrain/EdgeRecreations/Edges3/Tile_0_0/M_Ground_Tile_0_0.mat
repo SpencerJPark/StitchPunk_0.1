@@ -116,8 +116,8 @@ Material:
     - _EdgeBandTop: {r: 0, g: 0, b: 0, a: 1}
     - _EdgeBandTopColour: {r: 0.5, g: 0.52, b: 0.54, a: 1}
     - _EdgeBandWidthClamp: {r: 0.35, g: 2.5, b: 0, a: 0}
-    - _EdgeBandWidthPerWallMetre: {r: 0.5, g: 0.25, b: 0, a: 0}
-    - _EdgeBandWidthShape: {r: 11, g: 0, b: 2.6, a: 0.35}
+    - _EdgeBandWidthPerWallMetre: {r: 0.4, g: 0.25, b: 0, a: 0}
+    - _EdgeBandWidthShape: {r: 11, g: -1.4, b: 2.4, a: 0.3}
     - _FootDrift: {r: 0, g: 0, b: 0, a: 1}
     - _FootHatch: {r: 0, g: 0, b: 0, a: 0}
     - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}

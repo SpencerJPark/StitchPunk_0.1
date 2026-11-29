@@ -14,10 +14,10 @@ public static class TerrainOutlineDetail
     private const uint CoarseCrumbleSalt = 0x1B873593u;
     private const uint FineCrumbleSalt = 0xCC9E2D51u;
     private const float CoarseSplitMinSegmentMetres = 2f;
-    private const float CoarseSubRunMinMetres = 1f;
-    private const float CoarseSubRunMaxMetres = 3f;
-    private const float CoarsePushMinMetres = 0.1f;
-    private const float CoarsePushMaxMetres = 0.45f;
+    private const float CoarseSubRunMinMetres = 2f;
+    private const float CoarseSubRunMaxMetres = 6f;
+    private const float CoarsePushMinMetres = 0.05f;
+    private const float CoarsePushMaxMetres = 0.22f;
     private const float CoarsePushCapFractionOfRun = 0.3f;
     private const float FineSplitMinSegmentMetres = 0.6f;
     private const float FineSplitChance = 0.6f;
@@ -31,16 +31,18 @@ public static class TerrainOutlineDetail
     private const float FineBiteDepthMinMetres = 0.15f;
     private const float FineBiteDepthMaxMetres = 0.35f;
     private const uint ArcChunkSalt = 0x85EBCA6Bu;
-    private const float ArcChunkGapMinMetres = 1.5f;
-    private const float ArcChunkGapMaxMetres = 5f;
-    private const float ArcChunkWidthMinMetres = 0.7f;
-    private const float ArcChunkWidthMaxMetres = 2.6f;
-    private const float ArcChunkDepthMinMetres = 0.3f;
-    private const float ArcChunkDepthMaxMetres = 1f;
-    private const float ArcChunkDepthCapFractionOfWidth = 0.6f;
-    private const float ArcChunkBiteChance = 0.65f;
-    private const float ArcChunkSkewMinFractionOfDepth = 0.5f;
-    private const float ArcChunkSkewMaxFractionOfDepth = 1.4f;
+    private const float ArcChunkGapMinMetres = 3.5f;
+    private const float ArcChunkGapMaxMetres = 30f;
+    private const float ArcChunkWidthMinMetres = 0.8f;
+    private const float ArcChunkWidthMaxMetres = 5f;
+    private const float ArcChunkDepthMinMetres = 0.25f;
+    private const float ArcChunkDepthMaxMetres = 1.4f;
+    private const float ArcChunkDepthCapFractionOfWidth = 0.55f;
+    private const float ArcChunkBiteChance = 0.4f;
+    private const float ArcChunkSteepSkewMinFractionOfDepth = 0.1f;
+    private const float ArcChunkSteepSkewMaxFractionOfDepth = 0.35f;
+    private const float ArcChunkLongSkewMinFractionOfDepth = 0.9f;
+    private const float ArcChunkLongSkewMaxFractionOfDepth = 2.5f;
     private const float ArcChunkSkewSumMaxFractionOfWidth = 0.8f;
     private const float ArcChunkBreakMinFraction = 0.3f;
     private const float ArcChunkBreakMaxFraction = 0.7f;
@@ -244,6 +246,29 @@ public static class TerrainOutlineDetail
         return result;
     }
 
+    // x = start arc, y = end arc. Heavy-tailed gaps give long quiet runs broken by a few large chunks, never a tooth row.
+    // Public only so the EditMode tests assembly can reach it; there is no InternalsVisibleTo.
+    public static List<float2> LayArcChunkSpans(float totalArcMetres, uint seed)
+    {
+        List<float2> spans = new List<float2>();
+        Unity.Mathematics.Random spanRng = new Unity.Mathematics.Random(math.max(1u, math.hash(new uint2(seed ^ ArcChunkSalt ^ 0x27D4EB2Fu, 1u))));
+        float arc = ArcChunkGapMinMetres + (ArcChunkGapMaxMetres - ArcChunkGapMinMetres) * math.pow(spanRng.NextFloat(), 4f);
+        while (true)
+        {
+            float widthSample = spanRng.NextFloat();
+            float width = ArcChunkWidthMinMetres + (ArcChunkWidthMaxMetres - ArcChunkWidthMinMetres) * widthSample * widthSample;
+            float gapSample = spanRng.NextFloat();
+            float gap = ArcChunkGapMinMetres + (ArcChunkGapMaxMetres - ArcChunkGapMinMetres) * gapSample * gapSample * gapSample * gapSample;
+            if (arc + width >= totalArcMetres - 0.1f)
+            {
+                break;
+            }
+            spans.Add(new float2(arc, arc + width));
+            arc += width + gap;
+        }
+        return spans;
+    }
+
     // Plan-outline character must not depend on how densely the control polygon was traced, so chunks are laid by arc length.
     private static List<float2> AddArcLengthChunks(List<float2> outline, uint seed)
     {
@@ -262,17 +287,20 @@ public static class TerrainOutlineDetail
         float totalArc = ComputeCumulativeArc(outline)[outline.Count];
         Unity.Mathematics.Random rng = new Unity.Mathematics.Random(math.max(1u, math.hash(new uint2(seed ^ ArcChunkSalt, 0u))));
         List<ArcChunk> chunks = new List<ArcChunk>();
-        float arc = rng.NextFloat(0f, ArcChunkGapMaxMetres);
-        while (true)
+        List<float2> spans = LayArcChunkSpans(totalArc, seed);
+        for (int spanIndex = 0; spanIndex < spans.Count; spanIndex++)
         {
-            float width = rng.NextFloat(ArcChunkWidthMinMetres, ArcChunkWidthMaxMetres);
+            float width = spans[spanIndex].y - spans[spanIndex].x;
             float depth = math.min(rng.NextFloat(ArcChunkDepthMinMetres, ArcChunkDepthMaxMetres), width * ArcChunkDepthCapFractionOfWidth);
+            bool nearSideIsSteep = rng.NextFloat() < 0.5f;
+            float steepSkew = depth * rng.NextFloat(ArcChunkSteepSkewMinFractionOfDepth, ArcChunkSteepSkewMaxFractionOfDepth);
+            float longSkew = depth * rng.NextFloat(ArcChunkLongSkewMinFractionOfDepth, ArcChunkLongSkewMaxFractionOfDepth);
             ArcChunk chunk = new ArcChunk
             {
-                startArc = arc,
-                endArc = arc + width,
-                nearSkew = depth * rng.NextFloat(ArcChunkSkewMinFractionOfDepth, ArcChunkSkewMaxFractionOfDepth),
-                farSkew = depth * rng.NextFloat(ArcChunkSkewMinFractionOfDepth, ArcChunkSkewMaxFractionOfDepth),
+                startArc = spans[spanIndex].x,
+                endArc = spans[spanIndex].y,
+                nearSkew = nearSideIsSteep ? steepSkew : longSkew,
+                farSkew = nearSideIsSteep ? longSkew : steepSkew,
                 nearDepth = depth,
                 farDepth = depth * rng.NextFloat(ArcChunkFarDepthMinFraction, 1f),
                 outwardSign = rng.NextFloat() < ArcChunkBiteChance ? -1f : 1f,
@@ -288,17 +316,10 @@ public static class TerrainOutlineDetail
                 chunk.nearSkew *= skewScale;
                 chunk.farSkew *= skewScale;
             }
-            float gap = rng.NextFloat(ArcChunkGapMinMetres, ArcChunkGapMaxMetres);
-            // Drawn last so every earlier random sequence is unchanged.
             bool gapIsStraight = rng.NextFloat() < StraightGapChance;
-            if (chunk.endArc >= totalArc - 0.1f)
-            {
-                break;
-            }
-            chunk.gapEndArc = chunk.endArc + gap;
-            chunk.gapAfterIsStraight = gapIsStraight;
+            chunk.gapEndArc = spanIndex + 1 < spans.Count ? spans[spanIndex + 1].x : totalArc - 0.1f;
+            chunk.gapAfterIsStraight = gapIsStraight && chunk.gapEndArc > chunk.endArc + 0.5f;
             chunks.Add(chunk);
-            arc = chunk.endArc + gap;
         }
 
         // Last chunk first: earlier arc positions stay valid while later ones are rewritten.

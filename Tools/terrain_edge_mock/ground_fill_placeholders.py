@@ -17,11 +17,13 @@ DEFAULT_PREVIEW_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__))
 
 FILL_GAIN = {
     "Fill_Snow": 1.1,
-    "Fill_BlueGround": 1.38,
+    # Round 14: lower ground measured .388 vs the reference .318.
+    "Fill_BlueGround": 1.15,
     "Fill_ForestFloor": (0.95, 1.1, 1.25),
     # Round 9: x(0.74, 0.90, 1.12) so the Edges2 pit floor renders the reference's cool (34,38,36), not (46,42,32).
     "Fill_DarkBank": (1.05 * 0.74, 1.2 * 0.90, 1.5 * 1.12),
-    "Fill_Sand": (0.98, 0.96, 0.91),
+    # Round 14: x0.93 once the wet dapple was off (sand .616 vs .573).
+    "Fill_Sand": (0.91, 0.89, 0.85),
     "Fill_Shelf": 1.3,
     "Fill_MossTop": 1.0,
     "Fill_SeaFloor": 1.0,
@@ -38,11 +40,12 @@ SHELF_BASE_COLOUR = (150, 140, 128)
 SHELF_STRIATION_COLOUR = (70, 64, 58)
 SEA_FLOOR_COLOUR = (52, 64, 72)
 SAND_BASE_COLOUR = (190, 186, 175)
-SAND_SMALL_PEBBLES = 1400
+SAND_SMALL_PEBBLES = 2400
 SAND_STONES = 90
 SAND_PALE_GRAINS = 1500
-SAND_WET_COVERAGE_CENTRE = 0.45
-SAND_WET_DARKEN = 0.13
+# Round 14 (observer): the wet clumps read as camouflage blotches; the reference sand is pale with pebbles, so the dapple is off.
+SAND_WET_COVERAGE_CENTRE = 1.6
+SAND_WET_DARKEN = 0.08
 SAND_WET_TINT = (150, 152, 150)
 SAND_WET_TINT_AMOUNT = 0.35
 SAND_DRY_BRIGHTEN = 1.09

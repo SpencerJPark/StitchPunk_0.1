@@ -67,7 +67,7 @@ Material:
     - _KelpColor: {r: 0.12, g: 0.2, b: 0.24, a: 0.3}
     - _RippleColor: {r: 0.62, g: 0.68, b: 0.72, a: 0.12}
     - _RippleDabColor: {r: 0.82, g: 0.9, b: 0.92, a: 0.3}
-    - _ShallowColor: {r: 0.29999998, g: 0.34999996, b: 0.37999994, a: 0.62}
+    - _ShallowColor: {r: 0.3, g: 0.35, b: 0.38, a: 0.62}
     - _ShoreColor: {r: 0.92, g: 0.95, b: 0.93, a: 1}
     - _WetBandColor: {r: 0.55, g: 0.57, b: 0.57, a: 1}
   m_BuildTextureStacks: []

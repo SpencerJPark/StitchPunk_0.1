@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -85,9 +86,9 @@ public static class TerrainSurfaceTileMeshBuilder
     public const float ShoulderChunkCellMetres = 0.7f;
     public const float ShoulderChipNoiseCellMetres = 0.35f;
     public const float FormationMaximumWallHeightMetres = 12f;
-    public const float MinimumColumnSpacingMetres = 0.08f;
+    public const float MinimumColumnSpacingMetres = 0.12f;
     public const float MaximumColumnSpacingMetres = 0.35f;
-    public const float ColumnSpacingFractionOfColumnWidth = 0.3f;
+    public const float ColumnSpacingFractionOfColumnWidth = 0.45f;
 
     // The top wall row is tucked under the ground edge so the up-facing shoulder emerges from beneath it; otherwise grazing rays slip between ground edge and top row.
     public const float RimTuckInwardMetres = 0.08f;
@@ -116,10 +117,10 @@ public static class TerrainSurfaceTileMeshBuilder
     }
 
     // Fixed so neighbouring pieces share identical end vertices (no T-junctions).
-    public const int ReliefRowCount = 22;
-    // Rows are dense (2 % of height apart) over the foot and rim 5 intervals so a rounded shoulder and skirt have geometry; the middle is linear.
-    private const int ReliefEdgeZoneRowCount = 5;
-    private const float ReliefEdgeRowSpacingFraction = 0.02f;
+    public const int ReliefRowCount = 14;
+    // Rows are dense (2.5 % of height apart) over the foot and rim 4 intervals so a rounded shoulder and skirt have geometry; the middle is linear.
+    private const int ReliefEdgeZoneRowCount = 4;
+    private const float ReliefEdgeRowSpacingFraction = 0.025f;
 
     private sealed class BuildContext
     {
@@ -195,9 +196,21 @@ public static class TerrainSurfaceTileMeshBuilder
 
         TaperLeanNearUnpartneredWallEnds(context.positions, context.uvs1, context.wallVertexIndices, context.wallFootOutwardMetres, context.wallReliefGrids, context.tileRootWorld, context.tileMin, context.tileMax, context.wallOutlineDistanceToUnpartneredEndMetres);
         ApplyFaceLean(context.positions, context.normals, context.wallVertexIndices, context.wallLowerDirections, context.wallFootOutwardMetres, context.wallLeanDegrees);
-        MakeWallAlongUvContinuousAcrossMinorCreases(context.positions, context.normals, context.uvs, context.wallVertexIndices, context.wallPieceIndexPerListEntry);
+        List<int> pieceEndListIndices = new List<int>(context.wallReliefGrids.Count * 2 * ReliefRowCount);
+        foreach (WallReliefGrid grid in context.wallReliefGrids)
+        {
+            for (int row = 0; row < grid.vertexRowCount; row++)
+            {
+                pieceEndListIndices.Add(grid.firstListIndex + row * grid.vertexColumnCount);
+                pieceEndListIndices.Add(grid.firstListIndex + row * grid.vertexColumnCount + grid.vertexColumnCount - 1);
+            }
+        }
+        MakeWallAlongUvContinuousAcrossMinorCreases(context.positions, context.normals, context.uvs, context.wallVertexIndices, context.wallPieceIndexPerListEntry, pieceEndListIndices);
         ApplyWallRelief(context.positions, context.normals, context.uvs, context.uvs1, context.wallVertexIndices, context.wallLowerDirections, context.wallOutlineDistanceToUnpartneredEndMetres, context.wallReliefGrids, context.tileRootWorld);
-        SmoothMinorWallCreaseNormals(context.positions, context.normals, context.wallVertexIndices);
+        List<int> pieceEndVertexIndices = new List<int>(pieceEndListIndices.Count);
+        foreach (int pieceEndListIndex in pieceEndListIndices)
+            pieceEndVertexIndices.Add(context.wallVertexIndices[pieceEndListIndex]);
+        SmoothMinorWallCreaseNormals(context.positions, context.normals, context.wallVertexIndices, pieceEndVertexIndices);
         FillGroundContactShadowDistances(context);
         TerrainSurfaceTileBuild result = new TerrainSurfaceTileBuild();
         result.tileMesh = CreateTileMesh(context);
@@ -666,19 +679,36 @@ public static class TerrainSurfaceTileMeshBuilder
                 grid.vertexColumnCount = columnCount + 1;
                 grid.vertexRowCount = ReliefRowCount + 1;
                 context.wallReliefGrids.Add(grid);
+                int columnVertexCount = columnCount + 1;
+                float2[] columnWorlds = new float2[columnVertexCount];
+                float[] columnBottomHeights = new float[columnVertexCount];
+                float[] columnTopHeights = new float[columnVertexCount];
+                float[] columnWallHeights = new float[columnVertexCount];
+                float[] columnAlongs = new float[columnVertexCount];
+                float[] columnLeanDegreesValues = new float[columnVertexCount];
+                float[] columnFullFootOutwards = new float[columnVertexCount];
+                for (int column = 0; column < columnVertexCount; column++)
+                {
+                    float columnFraction = (float)column / columnCount;
+                    float wallHeight = math.lerp(startWallHeight, endWallHeight, columnFraction);
+                    float columnVisibleHeightMetres = math.max(0f, wallHeight - 2f * WallOverlapMetres);
+                    float columnLeanDegrees = LeanDegreesClampedForVisibleHeight(columnVisibleHeightMetres);
+                    columnWorlds[column] = math.lerp(start, end, columnFraction);
+                    columnBottomHeights[column] = math.lerp(startBottom, endBottom, columnFraction);
+                    columnTopHeights[column] = math.lerp(startTop, endTop, columnFraction);
+                    columnWallHeights[column] = wallHeight;
+                    columnAlongs[column] = math.lerp(startAlong, endAlong, columnFraction);
+                    columnLeanDegreesValues[column] = columnLeanDegrees;
+                    columnFullFootOutwards[column] = columnVisibleHeightMetres * math.tan(math.radians(columnLeanDegrees));
+                }
                 for (int row = 0; row <= ReliefRowCount; row++)
                 {
                     float rowFraction = ReliefRowFraction(row);
-                    for (int column = 0; column <= columnCount; column++)
+                    float rowFootScale = 1f - rowFraction;
+                    for (int column = 0; column < columnVertexCount; column++)
                     {
-                        float columnFraction = (float)column / columnCount;
-                        float bottomHeight = math.lerp(startBottom, endBottom, columnFraction);
-                        float topHeight = math.lerp(startTop, endTop, columnFraction);
-                        float wallHeight = math.lerp(startWallHeight, endWallHeight, columnFraction);
-                        float columnVisibleHeightMetres = math.max(0f, wallHeight - 2f * WallOverlapMetres);
-                        float columnLeanDegrees = LeanDegreesClampedForVisibleHeight(columnVisibleHeightMetres);
-                        float footOutward = (1f - rowFraction) * columnVisibleHeightMetres * math.tan(math.radians(columnLeanDegrees));
-                        AddWallVertex(context, math.lerp(start, end, columnFraction), math.lerp(bottomHeight, topHeight, rowFraction), wallNormal, math.lerp(startAlong, endAlong, columnFraction), rowFraction * wallHeight, wallHeight, lowerDirection, footOutward, columnLeanDegrees, wallSkinId);
+                        float wallHeight = columnWallHeights[column];
+                        AddWallVertex(context, columnWorlds[column], math.lerp(columnBottomHeights[column], columnTopHeights[column], rowFraction), wallNormal, columnAlongs[column], rowFraction * wallHeight, wallHeight, lowerDirection, rowFootScale * columnFullFootOutwards[column], columnLeanDegreesValues[column], wallSkinId);
                     }
                 }
                 for (int row = 0; row < ReliefRowCount; row++)
@@ -822,11 +852,17 @@ public static class TerrainSurfaceTileMeshBuilder
     // vertical seams; corners over 30 degrees keep their flat normals and their ink crease.
     public static void SmoothMinorWallCreaseNormals(List<Vector3> positions, List<Vector3> normals, List<int> wallVertexIndices)
     {
+        SmoothMinorWallCreaseNormals(positions, normals, wallVertexIndices, wallVertexIndices);
+    }
+
+    // Only piece-end column vertices can coincide with another piece, so the caller may pass just those vertex indices.
+    public static void SmoothMinorWallCreaseNormals(List<Vector3> positions, List<Vector3> normals, List<int> wallVertexIndices, List<int> groupedVertexIndices)
+    {
         float minimumDot = Mathf.Cos(MinorCreaseMaxDegrees * Mathf.Deg2Rad);
         Dictionary<Vector3Int, List<int>> groups = new Dictionary<Vector3Int, List<int>>();
-        for (int listIndex = 0; listIndex < wallVertexIndices.Count; listIndex++)
+        for (int groupedIndex = 0; groupedIndex < groupedVertexIndices.Count; groupedIndex++)
         {
-            int vertexIndex = wallVertexIndices[listIndex];
+            int vertexIndex = groupedVertexIndices[groupedIndex];
             Vector3 position = positions[vertexIndex];
             Vector3Int key = new Vector3Int(Mathf.RoundToInt(position.x * 100f), Mathf.RoundToInt(position.y * 100f), Mathf.RoundToInt(position.z * 100f));
             List<int> group;
@@ -871,6 +907,12 @@ public static class TerrainSurfaceTileMeshBuilder
 
     public static void MakeWallAlongUvContinuousAcrossMinorCreases(List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<int> wallVertexIndices, List<int> pieceIndexPerListEntry)
     {
+        MakeWallAlongUvContinuousAcrossMinorCreases(positions, normals, uvs, wallVertexIndices, pieceIndexPerListEntry, null);
+    }
+
+    // groupedListIndices (null = every entry) limits the coincidence search to piece-end columns; the offset still shifts every entry.
+    public static void MakeWallAlongUvContinuousAcrossMinorCreases(List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<int> wallVertexIndices, List<int> pieceIndexPerListEntry, List<int> groupedListIndices)
+    {
         int listEntryCount = math.min(wallVertexIndices.Count, pieceIndexPerListEntry.Count);
         int pieceCount = 0;
         for (int listIndex = 0; listIndex < listEntryCount; listIndex++)
@@ -878,8 +920,10 @@ public static class TerrainSurfaceTileMeshBuilder
         if (pieceCount < 2) return;
         float minimumDot = Mathf.Cos(MinorCreaseMaxDegrees * Mathf.Deg2Rad);
         Dictionary<Vector3Int, List<int>> groups = new Dictionary<Vector3Int, List<int>>();
-        for (int listIndex = 0; listIndex < listEntryCount; listIndex++)
+        int groupedEntryCount = groupedListIndices == null ? listEntryCount : groupedListIndices.Count;
+        for (int groupedIndex = 0; groupedIndex < groupedEntryCount; groupedIndex++)
         {
+            int listIndex = groupedListIndices == null ? groupedIndex : groupedListIndices[groupedIndex];
             Vector3 position = positions[wallVertexIndices[listIndex]];
             Vector3Int key = new Vector3Int(Mathf.RoundToInt(position.x * 100f), Mathf.RoundToInt(position.y * 100f), Mathf.RoundToInt(position.z * 100f));
             List<int> group;
@@ -960,6 +1004,7 @@ public static class TerrainSurfaceTileMeshBuilder
             int entryCount = grid.vertexColumnCount * grid.vertexRowCount;
             for (int offset = 0; offset < entryCount; offset++)
             {
+                if (!IsPieceEndColumn(grid, offset)) continue;
                 Vector3Int key = ReliefCoincidenceKey(positions[wallVertexIndices[grid.firstListIndex + offset]]);
                 int gridCount;
                 gridCountByPosition.TryGetValue(key, out gridCount);
@@ -985,17 +1030,65 @@ public static class TerrainSurfaceTileMeshBuilder
         }
         if (unpartneredEndsWorld.Count == 0) return;
 
-        for (int listIndex = 0; listIndex < wallVertexIndices.Count; listIndex++)
+        const float endBucketCellMetres = 4f;
+        Dictionary<Vector2Int, List<float2>> endsByCell = new Dictionary<Vector2Int, List<float2>>();
+        int endsMinCellX = int.MaxValue;
+        int endsMinCellZ = int.MaxValue;
+        int endsMaxCellX = int.MinValue;
+        int endsMaxCellZ = int.MinValue;
+        foreach (float2 endWorld in unpartneredEndsWorld)
         {
-            int vertexIndex = wallVertexIndices[listIndex];
-            float2 worldXZ = new float2(positions[vertexIndex].x + tileRootWorld.x, positions[vertexIndex].z + tileRootWorld.y);
-            float nearestMetres = float.MaxValue;
-            foreach (float2 endWorld in unpartneredEndsWorld)
-                nearestMetres = math.min(nearestMetres, math.distance(worldXZ, endWorld));
-            outlineDistanceToUnpartneredEndMetres[listIndex] = nearestMetres;
-            float wallHeightMetres = uvs1[vertexIndex].x;
-            float fullFootOutwardMetres = wallHeightMetres * math.tan(math.radians(FaceLeanDegreesForWallHeight(wallHeightMetres)));
-            footOutwardMetres[listIndex] *= math.smoothstep(0f, math.max(1f, 1.5f * fullFootOutwardMetres), nearestMetres);
+            Vector2Int endCell = new Vector2Int((int)math.floor(endWorld.x / endBucketCellMetres), (int)math.floor(endWorld.y / endBucketCellMetres));
+            List<float2> bucket;
+            if (!endsByCell.TryGetValue(endCell, out bucket))
+            {
+                bucket = new List<float2>(2);
+                endsByCell[endCell] = bucket;
+            }
+            bucket.Add(endWorld);
+            endsMinCellX = math.min(endsMinCellX, endCell.x);
+            endsMinCellZ = math.min(endsMinCellZ, endCell.y);
+            endsMaxCellX = math.max(endsMaxCellX, endCell.x);
+            endsMaxCellZ = math.max(endsMaxCellZ, endCell.y);
+        }
+
+        foreach (WallReliefGrid grid in reliefGrids)
+        {
+            for (int column = 0; column < grid.vertexColumnCount; column++)
+            {
+                Vector3 columnPosition = positions[wallVertexIndices[grid.firstListIndex + column]];
+                float2 worldXZ = new float2(columnPosition.x + tileRootWorld.x, columnPosition.z + tileRootWorld.y);
+                int queryCellX = (int)math.floor(worldXZ.x / endBucketCellMetres);
+                int queryCellZ = (int)math.floor(worldXZ.y / endBucketCellMetres);
+                int maxRing = math.max(math.max(math.abs(queryCellX - endsMinCellX), math.abs(queryCellX - endsMaxCellX)), math.max(math.abs(queryCellZ - endsMinCellZ), math.abs(queryCellZ - endsMaxCellZ)));
+                float nearestMetres = float.MaxValue;
+                for (int ring = 0; ring <= maxRing; ring++)
+                {
+                    if (ring > 1 && (ring - 1) * endBucketCellMetres > nearestMetres) break;
+                    for (int cellZ = queryCellZ - ring; cellZ <= queryCellZ + ring; cellZ++)
+                    {
+                        bool edgeRow = cellZ == queryCellZ - ring || cellZ == queryCellZ + ring;
+                        int step = edgeRow || ring == 0 ? 1 : 2 * ring;
+                        for (int cellX = queryCellX - ring; cellX <= queryCellX + ring; cellX += step)
+                        {
+                            List<float2> bucket;
+                            if (!endsByCell.TryGetValue(new Vector2Int(cellX, cellZ), out bucket)) continue;
+                            foreach (float2 endWorld in bucket)
+                                nearestMetres = math.min(nearestMetres, math.distance(worldXZ, endWorld));
+                        }
+                    }
+                }
+
+                for (int row = 0; row < grid.vertexRowCount; row++)
+                {
+                    int listIndex = grid.firstListIndex + row * grid.vertexColumnCount + column;
+                    int vertexIndex = wallVertexIndices[listIndex];
+                    outlineDistanceToUnpartneredEndMetres[listIndex] = nearestMetres;
+                    float wallHeightMetres = uvs1[vertexIndex].x;
+                    float fullFootOutwardMetres = wallHeightMetres * math.tan(math.radians(FaceLeanDegreesForWallHeight(wallHeightMetres)));
+                    footOutwardMetres[listIndex] *= math.smoothstep(0f, math.max(1f, 1.5f * fullFootOutwardMetres), nearestMetres);
+                }
+            }
         }
     }
 
@@ -1009,6 +1102,7 @@ public static class TerrainSurfaceTileMeshBuilder
             int entryCount = grid.vertexColumnCount * grid.vertexRowCount;
             for (int offset = 0; offset < entryCount; offset++)
             {
+                if (!IsPieceEndColumn(grid, offset)) continue;
                 int listIndex = grid.firstListIndex + offset;
                 Vector3Int key = ReliefCoincidenceKey(positions[wallVertexIndices[listIndex]]);
                 Vector2 sum;
@@ -1023,29 +1117,38 @@ public static class TerrainSurfaceTileMeshBuilder
             int rowCount = grid.vertexRowCount;
             Vector3[] displaced = new Vector3[columnCount * rowCount];
             Vector2[] outwardPerVertex = new Vector2[columnCount * rowCount];
+            // Column terms use the top-row (outline) position: at the leaned XZ a relief column changed Voronoi cell partway down a leaned face; per column it follows the face and costs a fraction.
+            WallReliefColumn[] reliefColumns = new WallReliefColumn[columnCount];
+            for (int column = 0; column < columnCount; column++)
+            {
+                int topVertexIndex = wallVertexIndices[grid.firstListIndex + (rowCount - 1) * columnCount + column];
+                Vector3 topPosition = positions[topVertexIndex];
+                reliefColumns[column] = ComputeWallReliefColumn(new float2(topPosition.x + tileRootWorld.x, topPosition.z + tileRootWorld.y), uvs1[topVertexIndex].x);
+            }
             for (int offset = 0; offset < displaced.Length; offset++)
             {
                 int listIndex = grid.firstListIndex + offset;
                 Vector3 position = positions[wallVertexIndices[listIndex]];
-                Vector2 outward = outwardSumByPosition[ReliefCoincidenceKey(position)];
+                Vector2 outward = IsPieceEndColumn(grid, offset) ? outwardSumByPosition[ReliefCoincidenceKey(position)] : lowerDirections[listIndex];
                 outward = outward.sqrMagnitude < 1e-8f ? lowerDirections[listIndex] : outward.normalized;
                 outwardPerVertex[offset] = outward;
-                float heightAboveFoot = uvs[wallVertexIndices[listIndex]].y;
-                float heightBelowTop = uvs1[wallVertexIndices[listIndex]].x - heightAboveFoot;
-                float2 worldXZ = new float2(position.x + tileRootWorld.x, position.z + tileRootWorld.y);
-                RockFormation formation = SharedRockFormation(uvs1[wallVertexIndices[listIndex]].x);
-                float shoulderWidth = ShoulderWidthAt(worldXZ, uvs1[wallVertexIndices[listIndex]].x);
+                int wallVertexIndex = wallVertexIndices[listIndex];
+                float heightAboveFoot = uvs[wallVertexIndex].y;
+                float wallHeightMetres = uvs1[wallVertexIndex].x;
+                float heightBelowTop = wallHeightMetres - heightAboveFoot;
+                WallReliefColumn reliefColumn = reliefColumns[offset % columnCount];
+                RockFormation formation = reliefColumn.formation;
+                float shoulderWidth = reliefColumn.shoulderWidth;
                 float shoulderOutward = 0f;
                 if (shoulderWidth > 1e-4f)
                 {
-                    float rolledInFraction = math.min(heightBelowTop, shoulderWidth) / shoulderWidth;
-                    float chipVariation = 0.85f + 0.15f * SmoothValueNoise(worldXZ / ShoulderChipNoiseCellMetres, 23);
-                    float roundedFraction = math.sqrt(math.saturate(1f - (1f - rolledInFraction) * (1f - rolledInFraction)));
-                    float shoulderFraction = math.lerp(roundedFraction, ShoulderStairFraction(worldXZ, rolledInFraction), 0.2f);
-                    shoulderOutward = shoulderWidth * shoulderFraction * chipVariation;
+                    float rolledInFraction = (heightBelowTop < shoulderWidth ? heightBelowTop : shoulderWidth) / shoulderWidth;
+                    float roundedFraction = Mathf.Sqrt(ScalarSaturate(1f - (1f - rolledInFraction) * (1f - rolledInFraction)));
+                    float shoulderFraction = ScalarLerp(roundedFraction, ShoulderStairFractionForColumn(reliefColumn, rolledInFraction), 0.2f);
+                    shoulderOutward = shoulderWidth * shoulderFraction * reliefColumn.chipVariation;
                 }
 
-                float skirtWidth = formation.skirtWidthMetres * (0.5f + 0.5f * SmoothValueNoise(worldXZ / 2.5f + new float2(17f, 17f), 37));
+                float skirtWidth = reliefColumn.skirtWidth;
                 float skirtOutward = 0f;
                 float skirtReach = skirtWidth * 0.6f;
                 if (skirtReach > 1e-4f && heightAboveFoot < skirtReach)
@@ -1058,17 +1161,17 @@ public static class TerrainSurfaceTileMeshBuilder
                 float reliefFootRimCentring = 0f;
                 if (formation.reliefMetres > 0f)
                 {
-                    float profile = ReliefProfile(worldXZ, heightAboveFoot, formation.columnWidthMetres, formation.blockiness);
-                    float rimAttach = math.smoothstep(shoulderWidth, shoulderWidth + 0.35f, heightBelowTop);
+                    float profile = ReliefProfileForRow(reliefColumn, heightAboveFoot, formation.blockiness);
+                    float rimAttach = ScalarSmoothstep(shoulderWidth, shoulderWidth + 0.35f, heightBelowTop);
                     // Round 12: body relief is centred on the outline (columns bulge, grooves cut in); rim and foot stay outward-only so nothing recesses behind the ground edge.
-                    float footAttach = math.smoothstep(skirtReach, skirtReach + 0.35f, heightAboveFoot);
-                    float centredProfile = math.lerp(profile, profile - 0.5f, footAttach);
+                    float footAttach = ScalarSmoothstep(skirtReach, skirtReach + 0.35f, heightAboveFoot);
+                    float centredProfile = ScalarLerp(profile, profile - 0.5f, footAttach);
                     reliefOutward = formation.reliefMetres * centredProfile * rimAttach;
                     reliefFootRimCentring = 0.5f * footAttach * rimAttach;
                 }
 
                 // Lean was already tapered toward unpartnered ends; relief fades over the same outline distance.
-                float tJunctionTaper = math.smoothstep(0f, math.max(1f, formation.columnWidthMetres), outlineDistanceToUnpartneredEndMetres[listIndex]);
+                float tJunctionTaper = ScalarSmoothstep(0f, formation.columnWidthMetres > 1f ? formation.columnWidthMetres : 1f, outlineDistanceToUnpartneredEndMetres[listIndex]);
                 shoulderOutward *= tJunctionTaper;
                 skirtOutward *= tJunctionTaper;
                 reliefOutward *= tJunctionTaper;
@@ -1086,7 +1189,7 @@ public static class TerrainSurfaceTileMeshBuilder
                     tuckDrop = (WallOverlapMetres + RimTuckDropMetres) * tJunctionTaper;
                 }
                 displaced[offset] = new Vector3(position.x + outward.x * (magnitude - tuckInward), position.y - tuckDrop, position.z + outward.y * (magnitude - tuckInward));
-                uvs1[wallVertexIndices[listIndex]] = new Vector2(uvs1[wallVertexIndices[listIndex]].x, 1f + math.saturate(reliefOutward / math.max(formation.reliefMetres, 1e-4f) + reliefFootRimCentring));
+                uvs1[wallVertexIndex] = new Vector2(wallHeightMetres, 1f + ScalarSaturate(reliefOutward / (formation.reliefMetres > 1e-4f ? formation.reliefMetres : 1e-4f) + reliefFootRimCentring));
             }
 
             for (int row = 0; row < rowCount; row++)
@@ -1105,7 +1208,181 @@ public static class TerrainSurfaceTileMeshBuilder
                     normals[vertexIndex] = normal;
                 }
             }
+
+            RemapUvsToDisplacedArcLength(grid, displaced, wallVertexIndices, uvs);
         }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float ScalarSaturate(float value)
+    {
+        return value < 0f ? 0f : (value > 1f ? 1f : value);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float ScalarLerp(float from, float to, float fraction)
+    {
+        return from + (to - from) * fraction;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float ScalarSmoothstep(float edgeLow, float edgeHigh, float value)
+    {
+        float fraction = ScalarSaturate((value - edgeLow) / (edgeHigh - edgeLow));
+        return fraction * fraction * (3f - 2f * fraction);
+    }
+
+    // Uv laid before displacement streaks along relief columns; re-spacing by displaced arc length keeps both end values, so pieces stay continuous.
+    private static void RemapUvsToDisplacedArcLength(WallReliefGrid grid, Vector3[] displaced, List<int> wallVertexIndices, List<Vector2> uvs)
+    {
+        int columnCount = grid.vertexColumnCount;
+        int rowCount = grid.vertexRowCount;
+        float[] cumulativeLength = new float[math.max(columnCount, rowCount)];
+        for (int row = 0; row < rowCount; row++)
+        {
+            int firstVertexIndex = wallVertexIndices[grid.firstListIndex + row * columnCount];
+            int lastVertexIndex = wallVertexIndices[grid.firstListIndex + row * columnCount + columnCount - 1];
+            float startValue = uvs[firstVertexIndex].x;
+            float endValue = uvs[lastVertexIndex].x;
+            float totalLength = 0f;
+            for (int column = 1; column < columnCount; column++)
+            {
+                totalLength += Vector3.Distance(displaced[row * columnCount + column], displaced[row * columnCount + column - 1]);
+                cumulativeLength[column] = totalLength;
+            }
+            if (totalLength < 1e-5f) continue;
+            for (int column = 1; column < columnCount - 1; column++)
+            {
+                int vertexIndex = wallVertexIndices[grid.firstListIndex + row * columnCount + column];
+                Vector2 uv = uvs[vertexIndex];
+                uv.x = math.lerp(startValue, endValue, cumulativeLength[column] / totalLength);
+                uvs[vertexIndex] = uv;
+            }
+        }
+
+        for (int column = 0; column < columnCount; column++)
+        {
+            int firstVertexIndex = wallVertexIndices[grid.firstListIndex + column];
+            int lastVertexIndex = wallVertexIndices[grid.firstListIndex + (rowCount - 1) * columnCount + column];
+            float startValue = uvs[firstVertexIndex].y;
+            float endValue = uvs[lastVertexIndex].y;
+            float totalLength = 0f;
+            for (int row = 1; row < rowCount; row++)
+            {
+                totalLength += Vector3.Distance(displaced[row * columnCount + column], displaced[(row - 1) * columnCount + column]);
+                cumulativeLength[row] = totalLength;
+            }
+            if (totalLength < 1e-5f) continue;
+            for (int row = 1; row < rowCount - 1; row++)
+            {
+                int vertexIndex = wallVertexIndices[grid.firstListIndex + row * columnCount + column];
+                Vector2 uv = uvs[vertexIndex];
+                uv.y = math.lerp(startValue, endValue, cumulativeLength[row] / totalLength);
+                uvs[vertexIndex] = uv;
+            }
+        }
+    }
+
+    private struct WallReliefColumn
+    {
+        public RockFormation formation;
+        public float shoulderWidth;
+        public float chipVariation;
+        public int stairStepCount;
+        public float3 stairRiserCentres;
+        public float skirtWidth;
+        public int2 nearestCell;
+        public float columnShape;
+        public float phaseRadians;
+        public float bandMetres;
+    }
+
+    private static WallReliefColumn ComputeWallReliefColumn(float2 worldXZ, float wallHeightMetres)
+    {
+        WallReliefColumn column = new WallReliefColumn();
+        column.formation = SharedRockFormation(wallHeightMetres);
+        column.shoulderWidth = ShoulderWidthAt(worldXZ, wallHeightMetres);
+        column.skirtWidth = column.formation.skirtWidthMetres * (0.5f + 0.5f * SmoothValueNoise(worldXZ / 2.5f + new float2(17f, 17f), 37));
+        if (column.shoulderWidth > 1e-4f)
+        {
+            column.chipVariation = 0.85f + 0.15f * SmoothValueNoise(worldXZ / ShoulderChipNoiseCellMetres, 23);
+            int2 chunkCell = (int2)math.floor(worldXZ / ShoulderChunkCellMetres);
+            column.stairStepCount = ReliefHash01(chunkCell.x, chunkCell.y, 44) > 0.5f ? 3 : 2;
+            float riserSoftHalfWidth = 0.075f;
+            for (int step = 0; step < column.stairStepCount; step++)
+            {
+                float jitter = (ReliefHash01(chunkCell.x, chunkCell.y, 50 + step) - 0.5f) * 0.3f;
+                // A riser softened across 0 would push the top row off the outline and open the rim (fixture ShoulderRollsTheRim...).
+                column.stairRiserCentres[step] = math.max((step + 0.5f) / column.stairStepCount + jitter, riserSoftHalfWidth);
+            }
+        }
+
+        if (column.formation.reliefMetres > 0f)
+        {
+            float safeWidth = math.max(column.formation.columnWidthMetres, 0.05f);
+            float2 scaled = worldXZ / safeWidth;
+            int2 baseCell = (int2)math.floor(scaled);
+            float nearestDistance = float.MaxValue;
+            int2 nearestCell = baseCell;
+            for (int offsetZ = -1; offsetZ <= 1; offsetZ++)
+            {
+                for (int offsetX = -1; offsetX <= 1; offsetX++)
+                {
+                    int2 cell = baseCell + new int2(offsetX, offsetZ);
+                    float2 featurePoint = new float2(cell.x + 0.1f + 0.8f * ReliefHash01(cell.x, cell.y, 1), cell.y + 0.1f + 0.8f * ReliefHash01(cell.x, cell.y, 2));
+                    float distance = math.length(scaled - featurePoint) * safeWidth;
+                    if (distance < nearestDistance)
+                    {
+                        nearestDistance = distance;
+                        nearestCell = cell;
+                    }
+                }
+            }
+
+            float cellHash = ReliefHash01(nearestCell.x, nearestCell.y, 3);
+            float columnFalloff = math.saturate(1f - nearestDistance / (0.55f * safeWidth));
+            column.nearestCell = nearestCell;
+            column.columnShape = math.sin(columnFalloff * (math.PI * 0.5f)) * (0.5f + 0.5f * cellHash);
+            column.phaseRadians = cellHash * 6.28f;
+            column.bandMetres = 0.8f + 0.8f * ReliefHash01(nearestCell.x, nearestCell.y, 4);
+        }
+        return column;
+    }
+
+    // 2 or 3 treads per 0.7 m chunk with risers softened over 15 % of the shoulder; reaches 1 before the end so the last tread is flat.
+    private static float ShoulderStairFractionForColumn(WallReliefColumn column, float rolledInFraction)
+    {
+        float riserSoftHalfWidth = 0.075f;
+        float stair = 0f;
+        for (int step = 0; step < column.stairStepCount; step++)
+        {
+            float riserCentre = column.stairRiserCentres[step];
+            stair += math.smoothstep(riserCentre - riserSoftHalfWidth, riserCentre + riserSoftHalfWidth, rolledInFraction) / column.stairStepCount;
+        }
+        return stair;
+    }
+
+    // 0..1 push for one wall point: blockiness 0 gives rounded vertical columns, 1 gives stepped blocks with ledges.
+    private static float ReliefProfileForRow(WallReliefColumn column, float heightAboveFootMetres, float blockiness)
+    {
+        float columnProfile = 0f;
+        if (blockiness < 1f)
+        {
+            float heightVariation = 0.75f + 0.25f * math.sin(heightAboveFootMetres / 2.3f + column.phaseRadians);
+            columnProfile = column.columnShape * heightVariation;
+        }
+
+        float blockProfile = 0f;
+        if (blockiness > 0f)
+        {
+            int band = (int)math.floor(heightAboveFootMetres / column.bandMetres);
+            float metresIntoBand = heightAboveFootMetres - band * column.bandMetres;
+            float lowerLevel = ReliefBlockLevel(column.nearestCell, band - 1);
+            float upperLevel = ReliefBlockLevel(column.nearestCell, band);
+            blockProfile = math.lerp(lowerLevel, upperLevel, math.smoothstep(0f, 0.06f, metresIntoBand));
+        }
+
+        return math.lerp(columnProfile, blockProfile, math.saturate(blockiness));
     }
 
     // A rounded shoulder that is never a knife edge: width wanders 0.6-1.25x along the run, with a 0.85-1.15x chunk jitter per 0.7 m cell.
@@ -1117,21 +1394,10 @@ public static class TerrainSurfaceTileMeshBuilder
         return SharedRockFormation(wallHeightMetres).shoulderWidthMetres * wander * chunkFactor;
     }
 
-    // 2 or 3 treads per 0.7 m chunk with risers softened over 15 % of the shoulder; reaches 1 before the end so the last tread is flat.
-    private static float ShoulderStairFraction(float2 worldXZ, float rolledInFraction)
+    private static bool IsPieceEndColumn(WallReliefGrid grid, int offsetInGrid)
     {
-        int2 chunkCell = (int2)math.floor(worldXZ / ShoulderChunkCellMetres);
-        int stepCount = ReliefHash01(chunkCell.x, chunkCell.y, 44) > 0.5f ? 3 : 2;
-        float riserSoftHalfWidth = 0.075f;
-        float stair = 0f;
-        for (int step = 0; step < stepCount; step++)
-        {
-            float jitter = (ReliefHash01(chunkCell.x, chunkCell.y, 50 + step) - 0.5f) * 0.3f;
-            // A riser softened across 0 would push the top row off the outline and open the rim (fixture ShoulderRollsTheRim...).
-            float riserCentre = math.max((step + 0.5f) / stepCount + jitter, riserSoftHalfWidth);
-            stair += math.smoothstep(riserCentre - riserSoftHalfWidth, riserCentre + riserSoftHalfWidth, rolledInFraction) / stepCount;
-        }
-        return stair;
+        int column = offsetInGrid % grid.vertexColumnCount;
+        return column == 0 || column == grid.vertexColumnCount - 1;
     }
 
     private static Vector3Int ReliefCoincidenceKey(Vector3 position)
@@ -1173,69 +1439,46 @@ public static class TerrainSurfaceTileMeshBuilder
         return math.lerp(zoneStart, 1f - zoneStart, (row - ReliefEdgeZoneRowCount) / middleRowCount);
     }
 
-    // 0..1 push for one wall point: blockiness 0 gives rounded vertical columns, 1 gives stepped blocks with ledges.
-    private static float ReliefProfile(float2 worldXZ, float heightAboveFootMetres, float widthMetres, float blockiness)
-    {
-        float safeWidth = math.max(widthMetres, 0.05f);
-        float2 scaled = worldXZ / safeWidth;
-        int2 baseCell = (int2)math.floor(scaled);
-        float nearestDistance = float.MaxValue;
-        int2 nearestCell = baseCell;
-        for (int offsetZ = -1; offsetZ <= 1; offsetZ++)
-        {
-            for (int offsetX = -1; offsetX <= 1; offsetX++)
-            {
-                int2 cell = baseCell + new int2(offsetX, offsetZ);
-                float2 featurePoint = new float2(cell.x + 0.1f + 0.8f * ReliefHash01(cell.x, cell.y, 1), cell.y + 0.1f + 0.8f * ReliefHash01(cell.x, cell.y, 2));
-                float distance = math.length(scaled - featurePoint) * safeWidth;
-                if (distance < nearestDistance)
-                {
-                    nearestDistance = distance;
-                    nearestCell = cell;
-                }
-            }
-        }
-
-        float columnProfile = 0f;
-        if (blockiness < 1f)
-        {
-            float column = math.saturate(1f - nearestDistance / (0.55f * safeWidth));
-            float cellStrength = 0.5f + 0.5f * ReliefHash01(nearestCell.x, nearestCell.y, 3);
-            float heightVariation = 0.75f + 0.25f * math.sin(heightAboveFootMetres / 2.3f + ReliefHash01(nearestCell.x, nearestCell.y, 3) * 6.28f);
-            columnProfile = math.sin(column * (math.PI * 0.5f)) * cellStrength * heightVariation;
-        }
-
-        float blockProfile = 0f;
-        if (blockiness > 0f)
-        {
-            float bandMetres = 0.8f + 0.8f * ReliefHash01(nearestCell.x, nearestCell.y, 4);
-            int band = (int)math.floor(heightAboveFootMetres / bandMetres);
-            float metresIntoBand = heightAboveFootMetres - band * bandMetres;
-            float lowerLevel = ReliefBlockLevel(nearestCell, band - 1);
-            float upperLevel = ReliefBlockLevel(nearestCell, band);
-            blockProfile = math.lerp(lowerLevel, upperLevel, math.smoothstep(0f, 0.06f, metresIntoBand));
-        }
-
-        return math.lerp(columnProfile, blockProfile, math.saturate(blockiness));
-    }
-
     private static float ReliefBlockLevel(int2 cell, int band)
     {
         uint pick = ReliefHash(cell.x, cell.y, 100 + band) % 3u;
         return pick == 0u ? 0.3f : pick == 1u ? 0.6f : 1f;
     }
 
-    private static long BucketKey(int cellX, int cellZ)
-    {
-        return ((long)cellX << 32) ^ (uint)cellZ;
-    }
-
     private static void FillGroundContactShadowDistances(BuildContext context)
     {
         if (context.wallFootSegments.Count == 0) return;
-        float cellSize = WallDistanceReachMetres;
-        Dictionary<long, List<int>> segmentBuckets = new Dictionary<long, List<int>>();
-        for (int segmentIndex = 0; segmentIndex < context.wallFootSegments.Count; segmentIndex++)
+        const float cellSize = WallDistanceReachMetres;
+        const int neighbourhoodCells = 1;
+        int segmentCount = context.wallFootSegments.Count;
+        float[] segmentWallHeights = new float[segmentCount];
+        float[] segmentBoundsMinX = new float[segmentCount];
+        float[] segmentBoundsMinZ = new float[segmentCount];
+        float[] segmentBoundsMaxX = new float[segmentCount];
+        float[] segmentBoundsMaxZ = new float[segmentCount];
+        int gridMinCellX = int.MaxValue;
+        int gridMinCellZ = int.MaxValue;
+        int gridMaxCellX = int.MinValue;
+        int gridMaxCellZ = int.MinValue;
+        for (int segmentIndex = 0; segmentIndex < segmentCount; segmentIndex++)
+        {
+            WallFootSegment segment = context.wallFootSegments[segmentIndex];
+            segmentWallHeights[segmentIndex] = segment.rimHeightMetres - segment.footHeightMetres;
+            float2 lowerBound = math.min(math.min(segment.start, segment.end), math.min(segment.rimStart, segment.rimEnd));
+            float2 upperBound = math.max(math.max(segment.start, segment.end), math.max(segment.rimStart, segment.rimEnd));
+            segmentBoundsMinX[segmentIndex] = lowerBound.x;
+            segmentBoundsMinZ[segmentIndex] = lowerBound.y;
+            segmentBoundsMaxX[segmentIndex] = upperBound.x;
+            segmentBoundsMaxZ[segmentIndex] = upperBound.y;
+            gridMinCellX = math.min(gridMinCellX, (int)math.floor(lowerBound.x / cellSize));
+            gridMinCellZ = math.min(gridMinCellZ, (int)math.floor(lowerBound.y / cellSize));
+            gridMaxCellX = math.max(gridMaxCellX, (int)math.floor(upperBound.x / cellSize));
+            gridMaxCellZ = math.max(gridMaxCellZ, (int)math.floor(upperBound.y / cellSize));
+        }
+        int gridWidth = gridMaxCellX - gridMinCellX + 1;
+        int gridHeight = gridMaxCellZ - gridMinCellZ + 1;
+        List<int>[] segmentBuckets = new List<int>[gridWidth * gridHeight];
+        for (int segmentIndex = 0; segmentIndex < segmentCount; segmentIndex++)
         {
             WallFootSegment segment = context.wallFootSegments[segmentIndex];
             float2 lowerBound = math.min(math.min(segment.start, segment.end), math.min(segment.rimStart, segment.rimEnd));
@@ -1248,61 +1491,118 @@ public static class TerrainSurfaceTileMeshBuilder
             {
                 for (int cellX = minCellX; cellX <= maxCellX; cellX++)
                 {
-                    long key = BucketKey(cellX, cellZ);
-                    if (!segmentBuckets.TryGetValue(key, out List<int> bucketSegments))
-                    {
-                        bucketSegments = new List<int>(4);
-                        segmentBuckets.Add(key, bucketSegments);
-                    }
-                    bucketSegments.Add(segmentIndex);
+                    int bucketIndex = (cellZ - gridMinCellZ) * gridWidth + (cellX - gridMinCellX);
+                    if (segmentBuckets[bucketIndex] == null) segmentBuckets[bucketIndex] = new List<int>(4);
+                    segmentBuckets[bucketIndex].Add(segmentIndex);
                 }
             }
+        }
+
+        float[] segmentNormalX = new float[segmentCount];
+        float[] segmentNormalZ = new float[segmentCount];
+        float[] segmentFootStartX = new float[segmentCount];
+        float[] segmentFootStartZ = new float[segmentCount];
+        float[] segmentFootDeltaX = new float[segmentCount];
+        float[] segmentFootDeltaZ = new float[segmentCount];
+        float[] segmentFootInverseLengthSquared = new float[segmentCount];
+        float[] segmentRimStartX = new float[segmentCount];
+        float[] segmentRimStartZ = new float[segmentCount];
+        float[] segmentRimDeltaX = new float[segmentCount];
+        float[] segmentRimDeltaZ = new float[segmentCount];
+        float[] segmentRimInverseLengthSquared = new float[segmentCount];
+        float[] segmentFootHeights = new float[segmentCount];
+        float[] segmentRimHeights = new float[segmentCount];
+        for (int segmentIndex = 0; segmentIndex < segmentCount; segmentIndex++)
+        {
+            WallFootSegment segment = context.wallFootSegments[segmentIndex];
+            float2 footDelta = segment.end - segment.start;
+            float2 rimDelta = segment.rimEnd - segment.rimStart;
+            segmentNormalX[segmentIndex] = segment.lowerNormal.x;
+            segmentNormalZ[segmentIndex] = segment.lowerNormal.y;
+            segmentFootStartX[segmentIndex] = segment.start.x;
+            segmentFootStartZ[segmentIndex] = segment.start.y;
+            segmentFootDeltaX[segmentIndex] = footDelta.x;
+            segmentFootDeltaZ[segmentIndex] = footDelta.y;
+            segmentFootInverseLengthSquared[segmentIndex] = 1f / math.max(math.lengthsq(footDelta), 1e-9f);
+            segmentRimStartX[segmentIndex] = segment.rimStart.x;
+            segmentRimStartZ[segmentIndex] = segment.rimStart.y;
+            segmentRimDeltaX[segmentIndex] = rimDelta.x;
+            segmentRimDeltaZ[segmentIndex] = rimDelta.y;
+            segmentRimInverseLengthSquared[segmentIndex] = 1f / math.max(math.lengthsq(rimDelta), 1e-9f);
+            segmentFootHeights[segmentIndex] = segment.footHeightMetres;
+            segmentRimHeights[segmentIndex] = segment.rimHeightMetres;
         }
 
         for (int vertexIndex = 0; vertexIndex < context.positions.Count; vertexIndex++)
         {
             if (context.vertexIsWall[vertexIndex]) continue;
             Vector3 position = context.positions[vertexIndex];
-            float2 vertexWorld = new float2(position.x + context.tileRootWorld.x, position.z + context.tileRootWorld.y);
-            int vertexCellX = (int)math.floor(vertexWorld.x / cellSize);
-            int vertexCellZ = (int)math.floor(vertexWorld.y / cellSize);
+            float vertexX = position.x + context.tileRootWorld.x;
+            float vertexZ = position.z + context.tileRootWorld.y;
+            int vertexCellX = Mathf.FloorToInt(vertexX / cellSize);
+            int vertexCellZ = Mathf.FloorToInt(vertexZ / cellSize);
             float nearestDistance = WallDistanceReachMetres;
             float nearestRimDistance = WallDistanceReachMetres;
+            float nearestDistanceSquared = WallDistanceReachMetres * WallDistanceReachMetres;
+            float nearestRimDistanceSquared = nearestDistanceSquared;
             float nearestFootWallHeight = 0f;
             float nearestRimWallHeight = 0f;
-            for (int neighbourZ = vertexCellZ - 1; neighbourZ <= vertexCellZ + 1; neighbourZ++)
+            for (int neighbourZ = vertexCellZ - neighbourhoodCells; neighbourZ <= vertexCellZ + neighbourhoodCells; neighbourZ++)
             {
-                for (int neighbourX = vertexCellX - 1; neighbourX <= vertexCellX + 1; neighbourX++)
+                for (int neighbourX = vertexCellX - neighbourhoodCells; neighbourX <= vertexCellX + neighbourhoodCells; neighbourX++)
                 {
-                    if (!segmentBuckets.TryGetValue(BucketKey(neighbourX, neighbourZ), out List<int> nearbySegments)) continue;
+                    if (neighbourX < gridMinCellX || neighbourX > gridMaxCellX || neighbourZ < gridMinCellZ || neighbourZ > gridMaxCellZ) continue;
+                    List<int> nearbySegments = segmentBuckets[(neighbourZ - gridMinCellZ) * gridWidth + (neighbourX - gridMinCellX)];
+                    if (nearbySegments == null) continue;
                     for (int nearbyIndex = 0; nearbyIndex < nearbySegments.Count; nearbyIndex++)
                     {
-                        WallFootSegment segment = context.wallFootSegments[nearbySegments[nearbyIndex]];
-                        float wallHeightMetres = segment.rimHeightMetres - segment.footHeightMetres;
+                        int nearbySegmentIndex = nearbySegments[nearbyIndex];
+                        float boundsGapX = Mathf.Max(Mathf.Max(segmentBoundsMinX[nearbySegmentIndex] - vertexX, vertexX - segmentBoundsMaxX[nearbySegmentIndex]), 0f);
+                        float boundsGapZ = Mathf.Max(Mathf.Max(segmentBoundsMinZ[nearbySegmentIndex] - vertexZ, vertexZ - segmentBoundsMaxZ[nearbySegmentIndex]), 0f);
+                        float boundsDistanceSquared = boundsGapX * boundsGapX + boundsGapZ * boundsGapZ;
+                        if (boundsDistanceSquared >= nearestDistanceSquared && boundsDistanceSquared >= nearestRimDistanceSquared) continue;
+                        float wallHeightMetres = segmentWallHeights[nearbySegmentIndex];
+                        float normalX = segmentNormalX[nearbySegmentIndex];
+                        float normalZ = segmentNormalZ[nearbySegmentIndex];
                         // The low side measures to the leaned foot line; the high side measures to the rim (the outline), not the foot.
-                        float footSideDot = math.dot(vertexWorld - segment.start, segment.lowerNormal);
-                        bool onLowSide = footSideDot >= -0.01f && position.y <= segment.footHeightMetres + ContactShadowHeightToleranceMetres;
-                        if (onLowSide)
+                        float footStartX = segmentFootStartX[nearbySegmentIndex];
+                        float footStartZ = segmentFootStartZ[nearbySegmentIndex];
+                        float footOffsetX = vertexX - footStartX;
+                        float footOffsetZ = vertexZ - footStartZ;
+                        float footSideDot = footOffsetX * normalX + footOffsetZ * normalZ;
+                        if (footSideDot >= -0.01f && position.y <= segmentFootHeights[nearbySegmentIndex] + ContactShadowHeightToleranceMetres)
                         {
-                            float2 footDelta = segment.end - segment.start;
-                            float footParameter = math.saturate(math.dot(vertexWorld - segment.start, footDelta) / math.max(math.lengthsq(footDelta), 1e-9f));
-                            float footDistance = math.length(vertexWorld - (segment.start + footDelta * footParameter));
-                            if (footDistance < nearestDistance)
+                            float footDeltaX = segmentFootDeltaX[nearbySegmentIndex];
+                            float footDeltaZ = segmentFootDeltaZ[nearbySegmentIndex];
+                            float footParameter = (footOffsetX * footDeltaX + footOffsetZ * footDeltaZ) * segmentFootInverseLengthSquared[nearbySegmentIndex];
+                            footParameter = footParameter < 0f ? 0f : (footParameter > 1f ? 1f : footParameter);
+                            float footGapX = footOffsetX - footDeltaX * footParameter;
+                            float footGapZ = footOffsetZ - footDeltaZ * footParameter;
+                            float footDistanceSquared = footGapX * footGapX + footGapZ * footGapZ;
+                            if (footDistanceSquared < nearestDistanceSquared)
                             {
-                                nearestDistance = footDistance;
+                                nearestDistanceSquared = footDistanceSquared;
+                                nearestDistance = Mathf.Sqrt(footDistanceSquared);
                                 nearestFootWallHeight = wallHeightMetres;
                             }
                         }
-                        float rimSideDot = math.dot(vertexWorld - segment.rimStart, segment.lowerNormal);
-                        bool onHighSide = rimSideDot <= 0.01f && math.abs(position.y - segment.rimHeightMetres) <= ContactShadowHeightToleranceMetres;
-                        if (onHighSide)
+                        float rimOffsetX = vertexX - segmentRimStartX[nearbySegmentIndex];
+                        float rimOffsetZ = vertexZ - segmentRimStartZ[nearbySegmentIndex];
+                        float rimSideDot = rimOffsetX * normalX + rimOffsetZ * normalZ;
+                        float rimHeightGap = position.y - segmentRimHeights[nearbySegmentIndex];
+                        if (rimSideDot <= 0.01f && (rimHeightGap < 0f ? -rimHeightGap : rimHeightGap) <= ContactShadowHeightToleranceMetres)
                         {
-                            float2 rimDelta = segment.rimEnd - segment.rimStart;
-                            float rimParameter = math.saturate(math.dot(vertexWorld - segment.rimStart, rimDelta) / math.max(math.lengthsq(rimDelta), 1e-9f));
-                            float rimDistance = math.length(vertexWorld - (segment.rimStart + rimDelta * rimParameter));
-                            if (rimDistance < nearestRimDistance)
+                            float rimDeltaX = segmentRimDeltaX[nearbySegmentIndex];
+                            float rimDeltaZ = segmentRimDeltaZ[nearbySegmentIndex];
+                            float rimParameter = (rimOffsetX * rimDeltaX + rimOffsetZ * rimDeltaZ) * segmentRimInverseLengthSquared[nearbySegmentIndex];
+                            rimParameter = rimParameter < 0f ? 0f : (rimParameter > 1f ? 1f : rimParameter);
+                            float rimGapX = rimOffsetX - rimDeltaX * rimParameter;
+                            float rimGapZ = rimOffsetZ - rimDeltaZ * rimParameter;
+                            float rimDistanceSquared = rimGapX * rimGapX + rimGapZ * rimGapZ;
+                            if (rimDistanceSquared < nearestRimDistanceSquared)
                             {
-                                nearestRimDistance = rimDistance;
+                                nearestRimDistanceSquared = rimDistanceSquared;
+                                nearestRimDistance = Mathf.Sqrt(rimDistanceSquared);
                                 nearestRimWallHeight = wallHeightMetres;
                             }
                         }
