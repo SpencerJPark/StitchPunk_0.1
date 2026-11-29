@@ -1,0 +1,16 @@
+Run look round 3 of Movable Cliffs (spec `Assets/_Vault/Tasks/Plans/MovableCliffs_System.md`).
+
+Read first: the spec's section 8 entries "look round 1" and "look round 2" (they hold the verdicts, traps and open leads; do not re-derive them), MC-L5, MC-L6, MC-L9, MC-L12 and acceptance A0-A14 in section 6, and `Assets/_Vault/Memories/Code/Terrain.md` (the "Edge recreation captures" lines). Open the references `Tasks/References/Edges1-3.png` and the round 2 sheets `Tasks/Captures/MovableCliffs_LookRound2_2026-11-28/sheet_edgesN_round2.png` before changing anything. Judge all three scenes every round, not only Edges1.
+
+Process: you orchestrate and judge; Sonnet `worker`s edit (two files at most each, parallel where files don't overlap, each runs `python Tools/devloop/devloop.py gate <assembly>` before reporting); you run every Unity MCP step. `ListAgents` first. Capture only with `EdgeRecreationCapture` (`OpenRecreation(n)`, `RebuildAndPaint(n)`, `Capture(n, folder, label)`). Change lights or presets in one execute_code call and capture in the next. After an open or a rebuild, wait for live baking before capturing (early captures show blue holes). Run `Tools/devloop/unity_focus.ps1` if the Editor seems stalled.
+
+Work, in order of impact:
+1. Edges1 cliff face colour. `Painted/CliffFace` reads per-material `_FaceColour`/`_LipColour`/`_FootColour` from the shared `M_CliffFace_Rock`, which is still set to the Edges2 brown. Make each scene's face colour come from its grade preset: the shader uses the `_CliffFaceColour`/`_CliffLipColour`/`_CliffFootColour` globals that `TerrainGradeApplier` already sets, when they are set, with the material values as the fallback. Then tune NightBlue so the Edges1 face is about 0.18 luminance under a top of about 0.45 (MC-L9 value order).
+2. The black-face lead. With the sun behind the cliff (yaw 160-200), the face rendered luminance 0.001. Cast shadow x0.4 and facet step 0.78 do not explain 0. Find the cause with one probe at a time. If it is fixed, move the sun behind the cliffs so the cliff's own cast shadow falls on the lower ground (A7); otherwise keep the side-front sun (pitch 40-45, yaw 75).
+3. Edges3 shore (A12, A14). Make the broken foam line visible offshore (`M_Water_Edges3`, `_FoamLine*`; check the shader math if the values alone don't show it). Lower the sand plateau to 0.4 m so no wall band shows above the 0.35 m water. Give the sand a rocky outline (style or detail settings), never round or evenly wavy.
+4. Tuft clumping (A5). Widen the gaps between clumps in `TerrainEdgeTuftPlacement` so the Edges1 snow run stops reading as an even comb.
+5. Edges2 dirt bank (A13). Hatching is invisible on the 0.6 m bank: deepen the pit or draw the hatching beside the bank.
+
+Done means: three new sheets (reference left, capture right) in `Tasks/Captures/MovableCliffs_LookRound3_<date>/`, measured luminance per region against the reference, and a harsh verdict per A item appended to spec section 8. Then: the touched fixtures green, update `Terrain.md` with any new trap, update the memory note, commit with explicit paths and push. Don't call an item done while any of the three sheets fails it.
+
+Still owner-owed, so don't block on it: the walk check on the 6 m ramp at about (100, -100) and the 0.7 m ledge at about (50, -125) in RandomWorld.
