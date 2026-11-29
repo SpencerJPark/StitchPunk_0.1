@@ -249,11 +249,13 @@ public static class EdgeRecreationScenes
     {
         ("_WetBandColor", new Vector4(0.55f, 0.57f, 0.57f, 1f)),
         // Round 11: the reference foam is a soft pale wavy line, not froth with ink specks.
-        ("_FoamLineColor", new Vector4(0.80f, 0.85f, 0.86f, 0.7f)),
+        // Round 12: one thin defined foam line (alpha 0.85).
+        ("_FoamLineColor", new Vector4(0.80f, 0.85f, 0.86f, 0.85f)),
         ("_FoamLineInkColor", new Vector4(0.10f, 0.17f, 0.20f, 0f)),
-        ("_RippleDabColor", new Vector4(0.82f, 0.90f, 0.92f, 0.55f)),
+        ("_RippleDabColor", new Vector4(0.82f, 0.90f, 0.92f, 0.3f)),
         // Round 11: shallow water is translucent and lighter toward the shore (the sea floor shows through).
-        ("_ShallowColor", new Vector4(0.30f, 0.35f, 0.38f, 0.42f)),
+        // Round 12: shelves read as pale concrete (.393 vs .322); more water over them.
+        ("_ShallowColor", new Vector4(0.30f, 0.35f, 0.38f, 0.58f)),
         ("_DeepColor", new Vector4(0.26f, 0.37f, 0.44f, 1.0f)),
         ("_IslandColor", new Vector4(0.72f, 0.71f, 0.66f, 1f)),
         // One 3 m kelp blotch at alpha .5 read as a black hole in the left water (round 6).
@@ -262,11 +264,14 @@ public static class EdgeRecreationScenes
 
     static readonly (string propertyName, float value)[] Edges3WaterFloats =
     {
-        ("_WetBandWidthMetres", 1.2f), ("_WetBandWidthVariation", 1f), ("_FoamLineOffset", 1.0f), ("_FoamLineWidth", 0.09f),
+        // Round 12: a narrow, cleanly bounded wet band, not a noisy gradient.
+        ("_WetBandWidthMetres", 0.5f), ("_WetBandWidthVariation", 0.3f), ("_FoamLineOffset", 1.0f), ("_FoamLineWidth", 0.09f),
         ("_FoamLineBreakup", 0.15f), ("_FoamLineWobbleMetres", 0.3f), ("_FoamLineWaveMetres", 0.8f), ("_FoamLineWaveScaleMetres", 6f),
         ("_FoamLineGapScaleMetres", 3f), ("_RippleDabFlow", 1f), ("_RippleDabFlowAngle", 15f), ("_RippleDabSizeMetres", 1.1f),
-        ("_RippleDabDensity", 0.45f), ("_DepthRamp", 0.9f), ("_DepthSoftenMetres", 1.6f), ("_FoamLineMaxDepthMetres", 0.32f),
-        ("_KelpScaleMetres", 1.2f), ("_IslandScaleMetres", 0.3f), ("_IslandReachMetres", 2f)
+        ("_RippleDabDensity", 0.25f), ("_DepthRamp", 0.9f), ("_DepthSoftenMetres", 1.6f), ("_FoamLineMaxDepthMetres", 0.32f),
+        ("_KelpScaleMetres", 1.2f), ("_IslandScaleMetres", 0.18f), ("_IslandReachMetres", 0.9f),
+        // Round 12 (owner): the ragged shore foam band was the white froth; only the thin foam line stays. Islands were flat pale blobs.
+        ("_FoamWidth", 0f)
     };
 
     const string WallMaterialPath = "Assets/PaintedGround/Materials/Terraces/M_CliffFace_Rock.mat";
@@ -279,7 +284,9 @@ public static class EdgeRecreationScenes
     // Round 9: bluer again on the whole-face atlas, which rendered yellow-beige (b/r 0.75 vs the reference's grey ~0.9).
     // Round 10: x1.45-1.5 once the broken-rock atlas was contrast-compressed (wall-only face .212 vs .311, rgb (58,53,45) vs (89,77,67)).
     // Round 11: x1.16 toward the reference wall-only face (rgb (76,67,57) vs (89,77,67)).
-    static readonly Color Edges2WallFaceColour = new Color(0.93f, 0.88f, 1.04f);
+    // Round 12: main capture medians (100,89,77)/(105,93,81) vs reference (103,86,73)/(77,73,69), upper quartile ~15 % too light; x0.82.
+    // Round 12 recheck: x0.82 overshot (medians (69-80,62-70,52-62), face .249 vs .311), so x0.9 of the round 11 value.
+    static readonly Color Edges2WallFaceColour = new Color(0.84f, 0.80f, 0.94f);
     // The lip is the face's own stone (observer, round 11: the paler lip read as a cream parapet).
     static readonly Color Edges2WallLipColour = Edges2WallFaceColour;
     static readonly Color Edges2WallFootColour = new Color(0.51f, 0.51f, 0.61f);
@@ -367,6 +374,56 @@ public static class EdgeRecreationScenes
     // Round 11: the wide pale lane read as a cream parapet; the reference lip is a thin chipped grey edge under the moss.
     static readonly Color Edges2RimLipMultiplier = new Color(1.25f, 1.22f, 1.2f, 1f);
 
+    // Round 12: every wall gets a rock band on the top surface (in from the rim) and a rubble band on the lower surface (out from the foot).
+    static void ApplyEdgeBandValues(Material groundMaterial, int referenceNumber, Texture2D slabTexture, Texture2D talusTexture)
+    {
+        Vector4 bandTopLayers = new Vector4(0f, 0f, 0f, 1f);
+        Vector4 bandFootLayers;
+        Vector4 widthPerWallMetre;
+        Vector4 widthClamp;
+        Color topColour;
+        Color footColour;
+        Vector4 ink;
+        if (referenceNumber == 1)
+        {
+            bandFootLayers = new Vector4(1f, 1f, 1f, 0f);
+            widthPerWallMetre = new Vector4(0.16f, 0.14f, 0f, 0f);
+            widthClamp = new Vector4(0.12f, 2.2f, 0f, 0f);
+            topColour = new Color(0.36f, 0.40f, 0.52f);
+            footColour = new Color(0.62f, 0.66f, 0.76f);
+            ink = new Vector4(1.5f, 0.55f, 0.8f, 0.35f);
+        }
+        else if (referenceNumber == 2)
+        {
+            bandFootLayers = new Vector4(1f, 1f, 1f, 0f);
+            widthPerWallMetre = new Vector4(0.12f, 0.12f, 0f, 0f);
+            widthClamp = new Vector4(0.12f, 1.6f, 0f, 0f);
+            topColour = new Color(0.44f, 0.42f, 0.38f);
+            footColour = new Color(0.34f, 0.30f, 0.25f);
+            ink = new Vector4(1.5f, 0.8f, 0f, 0.3f);
+        }
+        else
+        {
+            // The sand step is only ~1.7 m tall and the reference rock band is ~1-2 m, hence the wider top band.
+            bandFootLayers = new Vector4(1f, 1f, 0f, 0f);
+            widthPerWallMetre = new Vector4(0.6f, 0.25f, 0f, 0f);
+            widthClamp = new Vector4(0.35f, 2.2f, 0f, 0f);
+            topColour = new Color(0.40f, 0.42f, 0.44f);
+            footColour = new Color(0.45f, 0.47f, 0.48f);
+            ink = new Vector4(1.5f, 0.8f, 0f, 0.25f);
+        }
+        if (groundMaterial.HasProperty("_EdgeBandSlabTex")) groundMaterial.SetTexture("_EdgeBandSlabTex", slabTexture);
+        if (groundMaterial.HasProperty("_EdgeBandTalusTex")) groundMaterial.SetTexture("_EdgeBandTalusTex", talusTexture);
+        if (groundMaterial.HasProperty("_EdgeBandTileMetres")) groundMaterial.SetFloat("_EdgeBandTileMetres", 3f);
+        if (groundMaterial.HasProperty("_EdgeBandTop")) groundMaterial.SetVector("_EdgeBandTop", bandTopLayers);
+        if (groundMaterial.HasProperty("_EdgeBandFoot")) groundMaterial.SetVector("_EdgeBandFoot", bandFootLayers);
+        if (groundMaterial.HasProperty("_EdgeBandWidthPerWallMetre")) groundMaterial.SetVector("_EdgeBandWidthPerWallMetre", widthPerWallMetre);
+        if (groundMaterial.HasProperty("_EdgeBandWidthClamp")) groundMaterial.SetVector("_EdgeBandWidthClamp", widthClamp);
+        if (groundMaterial.HasProperty("_EdgeBandTopColour")) groundMaterial.SetColor("_EdgeBandTopColour", topColour);
+        if (groundMaterial.HasProperty("_EdgeBandFootColour")) groundMaterial.SetColor("_EdgeBandFootColour", footColour);
+        if (groundMaterial.HasProperty("_EdgeBandInk")) groundMaterial.SetVector("_EdgeBandInk", ink);
+    }
+
     static void ApplyRecreationMaterialValues(int referenceNumber)
     {
         (string propertyName, float value)[] groundFloats;
@@ -374,14 +431,16 @@ public static class EdgeRecreationScenes
             // Width 2.6 at full strength blew out to white where a sunlit cloud gap crossed the drift (round 10 blob at x ~900, y ~915).
             groundFloats = new[] { ("_FootDriftWidth", 1.8f), ("_FootDriftSourceLayer", 3f) };
         else if (referenceNumber == 2)
-            groundFloats = new[] { ("_FootHatchWidth", 1.2f), ("_FootHatchStripDarken", 0.6f), ("_RimDarkenWidth", 0.18f), ("_RimDarkenRaggedness", 1f) };
+            groundFloats = new[] { ("_FootHatchWidth", 1.2f), ("_FootHatchStripDarken", 0.6f), ("_RimDarkenWidth", 0.001f), ("_RimDarkenRaggedness", 1f) };
         else
             // The needles bank sheds its own fill onto the sand as a sloped dirt band instead of a hatched step.
             // A wide ragged wet rim replaces the sand's hard bottom edge (round 8).
-            // Round 11: the wet margin is noise-cut (hard blobby boundary, islands) instead of the even 1.7 m gradient ring.
-            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 0.5f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f),
+            // Round 12 (owner: textures end cleanly at the edge): rim darken, wet margin and wet dapple are off; the rock band carries the edge.
+            groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 0.001f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f),
                 ("_RimWetDappleReach", 2.9f), ("_RimWetMarginWidth", 0.6f) };
 
+        Texture2D slabTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_Slab.png");
+        Texture2D talusTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_Talus.png");
         foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
         {
             MeshRenderer tileRenderer = tile.GetComponent<MeshRenderer>();
@@ -392,16 +451,17 @@ public static class EdgeRecreationScenes
             // Snow top's fill drifts onto the lower ground in dabs (Edges1 only).
             if (groundMaterial.HasProperty("_FootDrift"))
                 groundMaterial.SetVector("_FootDrift", referenceNumber == 1 ? new Vector4(0f, 0.55f, 0f, 0f) : referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 1f) : Vector4.zero);
-            // Edges3 sand (stone layer): wet dapple gathers toward the water and dries out up the beach (round 9).
+            // Round 12 (owner: clean termination): the round 9/11 wet dapple and noisy wet margin are off for every scene.
             if (groundMaterial.HasProperty("_RimWetDapple"))
-                groundMaterial.SetVector("_RimWetDapple", referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 0.6f) : Vector4.zero);
+                groundMaterial.SetVector("_RimWetDapple", Vector4.zero);
             if (groundMaterial.HasProperty("_RimWetMargin"))
-                groundMaterial.SetVector("_RimWetMargin", referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 1f) : Vector4.zero);
+                groundMaterial.SetVector("_RimWetMargin", Vector4.zero);
             if (groundMaterial.HasProperty("_RimWetMarginColor"))
                 groundMaterial.SetColor("_RimWetMarginColor", new Color(0.62f, 0.64f, 0.67f, 1f));
             // Edges2 uses the rim lane to lighten: above-1 multipliers turn the dark forest floor into a warm grey rock lip.
             if (referenceNumber == 2 && groundMaterial.HasProperty("_RimDarkenColor"))
                 groundMaterial.SetColor("_RimDarkenColor", Edges2RimLipMultiplier);
+            ApplyEdgeBandValues(groundMaterial, referenceNumber, slabTexture, talusTexture);
             EditorUtility.SetDirty(groundMaterial);
         }
         ApplyRecreationWallValues();

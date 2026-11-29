@@ -298,6 +298,72 @@ namespace StitchPunk.Tests
             Assert.That(nearestStepFootToJunction, Is.LessThan(0.05f), "the step's foot meets the tall wall's column on the outline, no hole");
         }
 
+        [Test]
+        public void LeanedWallsStayClosedAtACornerNextToATJunction()
+        {
+            // Reproduces the Edges1 left-tier slot: a crumble notch right beside the T-junction J = (0, -10).
+            List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
+            {
+                new TerrainSurfacePlateauInput
+                {
+                    outlineWorld = new[] { new float2(-10f, -10f), new float2(0f, -10f), new float2(0f, 10f), new float2(-10f, 10f) },
+                    heightMetres = 8f, parentIndex = -1, ledgeMetres = 3f, stableId = 0
+                },
+                new TerrainSurfacePlateauInput
+                {
+                    outlineWorld = new[] { new float2(0f, -10f), new float2(0.22f, -9.75f), new float2(0.77f, -9.96f), new float2(12f, -10f), new float2(12f, 10f), new float2(0f, 10f) },
+                    heightMetres = 7f, parentIndex = -1, ledgeMetres = 3f, stableId = 1
+                }
+            };
+            TerrainSurfaceField field = TerrainSurfaceField.Build(plateaus, new List<TerrainSurfaceRampInput>());
+            TerrainTileData tileDataToDispose;
+            TerrainSurfaceTileBuild build = BuildReliefTile(new Vector2Int(0, 0), field, out tileDataToDispose);
+            Vector3[] vertices = build.tileMesh.vertices;
+            int[] triangles = build.tileMesh.triangles;
+            DisposeBuild(build, tileDataToDispose);
+
+            int missingRayCount = 0;
+            for (float rayX = 0.02f; rayX <= 0.76f + 1e-4f; rayX += 0.02f)
+            {
+                for (float rayHeight = 0.3f; rayHeight <= 6.6f + 1e-4f; rayHeight += 0.15f)
+                {
+                    Vector3 origin = new Vector3(rayX, rayHeight, -14f);
+                    bool hitBeforeTheCliff = false;
+                    for (int triangleStart = 0; triangleStart + 2 < triangles.Length && !hitBeforeTheCliff; triangleStart += 3)
+                    {
+                        float hitZ;
+                        if (RayHitsTriangleAlongPositiveZ(origin, vertices[triangles[triangleStart]], vertices[triangles[triangleStart + 1]], vertices[triangles[triangleStart + 2]], out hitZ) && hitZ < -8f)
+                            hitBeforeTheCliff = true;
+                    }
+                    if (!hitBeforeTheCliff) missingRayCount++;
+                }
+            }
+            Assert.That(missingRayCount, Is.EqualTo(0), "no hole where a leaned wall turns a corner beside a T-junction");
+        }
+
+        // Moller-Trumbore, no backface culling, ray direction +z.
+        private static bool RayHitsTriangleAlongPositiveZ(Vector3 origin, Vector3 corner0, Vector3 corner1, Vector3 corner2, out float hitZ)
+        {
+            hitZ = 0f;
+            Vector3 direction = new Vector3(0f, 0f, 1f);
+            Vector3 edge1 = corner1 - corner0;
+            Vector3 edge2 = corner2 - corner0;
+            Vector3 pvec = Vector3.Cross(direction, edge2);
+            float determinant = Vector3.Dot(edge1, pvec);
+            if (Mathf.Abs(determinant) < 1e-9f) return false;
+            float inverseDeterminant = 1f / determinant;
+            Vector3 toOrigin = origin - corner0;
+            float barycentricU = Vector3.Dot(toOrigin, pvec) * inverseDeterminant;
+            if (barycentricU < 0f || barycentricU > 1f) return false;
+            Vector3 qvec = Vector3.Cross(toOrigin, edge1);
+            float barycentricV = Vector3.Dot(direction, qvec) * inverseDeterminant;
+            if (barycentricV < 0f || barycentricU + barycentricV > 1f) return false;
+            float distance = Vector3.Dot(edge2, qvec) * inverseDeterminant;
+            if (distance < 0f) return false;
+            hitZ = origin.z + distance;
+            return true;
+        }
+
         private static List<Vector3> WallVerticesInWorld(TerrainSurfaceTileBuild build, Vector2Int coordinate)
         {
             List<Vector2> wallHeightUvs = new List<Vector2>();
@@ -386,20 +452,57 @@ namespace StitchPunk.Tests
         }
 
         [Test]
-        public void ShoulderIsNearZeroAlongMostOfTheRunAndVariesHard()
+        public void ShoulderIsRoundedAndNeverAKnifeEdge()
         {
-            float formationShoulderWidth = TerrainSurfaceTileMeshBuilder.SharedRockFormation(7f).shoulderWidthMetres;
             int sampleCount = 400;
-            int nearZeroCount = 0;
+            float smallestShoulderWidth = float.MaxValue;
             float largestShoulderWidth = 0f;
             for (int sampleIndex = 0; sampleIndex < sampleCount; sampleIndex++)
             {
-                float shoulderWidth = TerrainSurfaceTileMeshBuilder.ShoulderWidthAt(new float2(sampleIndex * 0.5f, 3.7f), 7f);
-                if (shoulderWidth < 0.15f * formationShoulderWidth) nearZeroCount++;
+                float shoulderWidth = TerrainSurfaceTileMeshBuilder.ShoulderWidthAt(new float2(sampleIndex * 1f, 3.7f), 7f);
+                smallestShoulderWidth = math.min(smallestShoulderWidth, shoulderWidth);
                 largestShoulderWidth = math.max(largestShoulderWidth, shoulderWidth);
             }
-            Assert.That(nearZeroCount, Is.GreaterThanOrEqualTo(sampleCount / 2), "most of the run is an almost sharp drop");
-            Assert.That(largestShoulderWidth, Is.GreaterThanOrEqualTo(0.6f * formationShoulderWidth), "some chunks keep a real shoulder");
+            Assert.That(smallestShoulderWidth, Is.GreaterThanOrEqualTo(0.3f), "no knife edge anywhere on the run");
+            Assert.That(largestShoulderWidth, Is.LessThanOrEqualTo(1.2f));
+            Assert.That(largestShoulderWidth / smallestShoulderWidth, Is.GreaterThanOrEqualTo(1.6f), "the shoulder still varies along the run");
+        }
+
+        [Test]
+        public void GroundBandDataMeasuresFromTheOutlineAndCarriesWallHeight()
+        {
+            float2[] outline = { new float2(-10f, -10f), new float2(10f, -10f), new float2(10f, 10f), new float2(-10f, 10f) };
+            TerrainTileData tileDataToDispose;
+            TerrainSurfaceTileBuild build = BuildReliefTile(new Vector2Int(0, 0), BuildPlateauField(outline, 7f), out tileDataToDispose);
+            List<Vector2> wallHeightUvs = new List<Vector2>();
+            List<Vector2> distanceUvs = new List<Vector2>();
+            List<Vector2> groundWallHeightUvs = new List<Vector2>();
+            build.tileMesh.GetUVs(1, wallHeightUvs);
+            build.tileMesh.GetUVs(2, distanceUvs);
+            build.tileMesh.GetUVs(3, groundWallHeightUvs);
+            Vector3[] vertices = build.tileMesh.vertices;
+            DisposeBuild(build, tileDataToDispose);
+            int topBandCount = 0;
+            int lowBandCount = 0;
+            for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
+            {
+                if (wallHeightUvs[vertexIndex].x > 0f) continue;
+                Vector3 vertex = vertices[vertexIndex];
+                float distanceInsideOutline = 10f - math.max(math.abs(vertex.x), math.abs(vertex.z));
+                if (vertex.y > 6.5f && distanceInsideOutline >= 0.4f && distanceInsideOutline <= 1.5f)
+                {
+                    topBandCount++;
+                    Assert.That(distanceUvs[vertexIndex].y, Is.EqualTo(distanceInsideOutline).Within(0.15f), "rim distance is measured to the outline, not the leaned foot");
+                    Assert.That(groundWallHeightUvs[vertexIndex].y, Is.EqualTo(7f).Within(0.4f));
+                }
+                else if (vertex.y < 0.5f && distanceUvs[vertexIndex].x < 2f)
+                {
+                    lowBandCount++;
+                    Assert.That(groundWallHeightUvs[vertexIndex].x, Is.EqualTo(7f).Within(0.4f));
+                }
+            }
+            Assert.That(topBandCount, Is.GreaterThan(0), "the top ground has vertices in the rim band");
+            Assert.That(lowBandCount, Is.GreaterThan(0), "the low ground has vertices in the foot band");
         }
 
         [Test]
@@ -432,6 +535,63 @@ namespace StitchPunk.Tests
             Assert.That(midHeightDisplacements.Count, Is.GreaterThan(0));
             float spread = Mathf.Max(midHeightDisplacements.ToArray()) - Mathf.Min(midHeightDisplacements.ToArray());
             Assert.That(spread, Is.GreaterThanOrEqualTo(0.1f), "a 0.6 m wall is chunks and blocks, not a smooth kerb");
+        }
+
+        // Round 12: a tall wall reads as many narrow columns (~0.45 m cells), not a few cubist slabs.
+        [Test]
+        public void TallWallHasManyNarrowColumns()
+        {
+            float2[] outline = { new float2(-20f, -20f), new float2(20f, -20f), new float2(20f, 20f), new float2(-20f, 20f) };
+            TerrainSurfaceField field = BuildPlateauField(outline, 7f);
+            TerrainTileData flatTileData;
+            TerrainTileData shapedTileData;
+            TerrainSurfaceTileBuild flatBuild;
+            TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = false;
+            try { flatBuild = BuildReliefTile(new Vector2Int(0, 0), field, out flatTileData); }
+            finally { TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = true; }
+            TerrainSurfaceTileBuild shapedBuild = BuildReliefTile(new Vector2Int(0, 0), field, out shapedTileData);
+            List<Vector3> flatWallVertices = WallVerticesInWorld(flatBuild, new Vector2Int(0, 0));
+            List<Vector3> shapedWallVertices = WallVerticesInWorld(shapedBuild, new Vector2Int(0, 0));
+            List<Vector2> shapedUvs0 = new List<Vector2>();
+            List<Vector2> shapedUvs1 = new List<Vector2>();
+            shapedBuild.tileMesh.GetUVs(0, shapedUvs0);
+            shapedBuild.tileMesh.GetUVs(1, shapedUvs1);
+
+            List<float2> alongAndOutward = new List<float2>();
+            List<float> fractionErrors = new List<float>();
+            float closestFractionError = float.MaxValue;
+            int wallVertexOrdinal = 0;
+            for (int vertexIndex = 0; vertexIndex < shapedUvs1.Count; vertexIndex++)
+            {
+                if (shapedUvs1[vertexIndex].x <= 0f) continue;
+                Vector3 flatVertex = flatWallVertices[wallVertexOrdinal];
+                Vector3 shapedVertex = shapedWallVertices[wallVertexOrdinal];
+                wallVertexOrdinal++;
+                if (math.abs(flatVertex.x - 20f) > 0.05f || math.abs(flatVertex.z) > 10f) continue;
+                float fractionError = math.abs(shapedUvs0[vertexIndex].y / shapedUvs1[vertexIndex].x - 0.5f);
+                closestFractionError = math.min(closestFractionError, fractionError);
+                alongAndOutward.Add(new float2(flatVertex.z, shapedVertex.x - flatVertex.x));
+                fractionErrors.Add(fractionError);
+            }
+            DisposeBuild(flatBuild, flatTileData);
+            DisposeBuild(shapedBuild, shapedTileData);
+
+            List<float2> midHeightRow = new List<float2>();
+            for (int sampleIndex = 0; sampleIndex < alongAndOutward.Count; sampleIndex++)
+                if (fractionErrors[sampleIndex] <= closestFractionError + 1e-3f) midHeightRow.Add(alongAndOutward[sampleIndex]);
+            midHeightRow.Sort((float2 left, float2 right) => left.x.CompareTo(right.x));
+            Assert.That(midHeightRow.Count, Is.GreaterThan(50), "the mid-height row samples the 20 m run densely");
+
+            float meanOutward = 0f;
+            foreach (float2 sample in midHeightRow) meanOutward += sample.y;
+            meanOutward /= midHeightRow.Count;
+            int columnCount = 0;
+            for (int sampleIndex = 1; sampleIndex < midHeightRow.Count - 1; sampleIndex++)
+            {
+                float outward = midHeightRow[sampleIndex].y;
+                if (outward > meanOutward && outward > midHeightRow[sampleIndex - 1].y && outward >= midHeightRow[sampleIndex + 1].y) columnCount++;
+            }
+            Assert.That(columnCount, Is.GreaterThanOrEqualTo(14), "20 m of a 7 m wall carries many narrow columns, counted " + columnCount);
         }
 
         [Test]

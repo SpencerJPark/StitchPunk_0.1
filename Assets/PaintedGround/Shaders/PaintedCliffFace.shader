@@ -495,7 +495,8 @@ Shader "Painted/CliffFace"
                 }
 
                 // Relief walls (uv1.y >= 1): recesses dark, bulged column faces lifted. Flat walls carry 0 and skip this.
-                if (IN.reliefCode >= 1.0)
+                // Zero relief is exactly 1.0, so a >= 1.0 test flipped per pixel on interpolation rounding (the shoulder stipple, round 12).
+                if (IN.reliefCode >= 0.5)
                 {
                     float reliefFraction = saturate(IN.reliefCode - 1.0);
                     albedo *= lerp(1.0 - 0.55 * _ReliefShade, 1.0 + 0.25 * _ReliefShade, smoothstep(0.0, 1.0, reliefFraction));
@@ -517,7 +518,8 @@ Shader "Painted/CliffFace"
                     float rimLocalCoverage = rimCoverage * (1.0 - smoothstep(0.0, rimDepth * (0.5 + 0.9 * noiseAlong), heightBelowTop));
                     // The rolled shoulder carries the top's snow as dense dabs that drift over the edge, not a solid band (round 10d).
                     float shoulderFacing = smoothstep(0.45, 0.75, normalWS.y) * step(heightBelowTop, heightAboveFoot);
-                    rimLocalCoverage = max(rimLocalCoverage, rimCoverage * 0.95 * shoulderFacing);
+                    // The round-12 rounded shoulder is always present; dense snow on it read as the rejected pale band, so it is sparse.
+                    rimLocalCoverage = max(rimLocalCoverage, rimCoverage * 0.45 * shoulderFacing);
                     float footLocalCoverage = 0.0;
                     if (footClimb > 0.0)
                         footLocalCoverage = 0.85 * (1.0 - smoothstep(0.0, footClimb * (0.4 + 0.8 * noiseAlongFine), heightAboveFoot));

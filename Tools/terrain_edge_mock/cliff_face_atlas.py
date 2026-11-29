@@ -1120,13 +1120,142 @@ def build_plateau():
     return grey, alpha
 
 
+PLATEAU_BLOCK_SEED = 73
+PLATEAU_BLOCK_WARM_CHANCE = 0.14
+
+
+def sample_plateau_block_course_heights(rng):
+    heights = []
+    total = 0.0
+    while total < HEIGHT:
+        heights.append(float(rng.uniform(77.0, 205.0)))
+        total += heights[-1]
+    return np.array(heights)
+
+
+def build_plateau_block_layout(rng):
+    heights = sample_plateau_block_course_heights(rng)
+    column_index = np.arange(WIDTH, dtype=np.float32)
+    row_index = np.arange(HEIGHT, dtype=np.float32)[:, None]
+    course_tops = np.concatenate([[0.0], np.cumsum(heights)])
+    boundaries = []
+    for course in range(len(course_tops)):
+        wobble = periodic_noise(1, WIDTH, rng.uniform(60.0, 160.0), 1.0, rng)[0] * 2.5
+        boundaries.append(course_tops[course] + wobble)
+    boundaries[0] = np.full(WIDTH, -4.0, dtype=np.float64)
+    boundary_stack = np.array(boundaries, dtype=np.float32)
+    course_of_pixel = np.zeros((HEIGHT, WIDTH), dtype=np.int32)
+    for course in range(1, len(boundaries)):
+        course_of_pixel += (row_index >= boundary_stack[course][None, :]).astype(np.int32)
+    course_of_pixel = np.clip(course_of_pixel - 1, 0, len(heights) - 1)
+    labels = np.zeros((HEIGHT, WIDTH), dtype=np.int32)
+    blocks = []
+    for course in range(len(heights)):
+        widths = sample_block_widths(rng)
+        start = rng.uniform(0.0, WIDTH)
+        edges = start + np.concatenate([[0.0], np.cumsum(widths)])
+        slants = rng.uniform(-0.05, 0.05, len(widths) + 1)
+        slants[-1] = slants[0]
+        middle_row = course_tops[course] + heights[course] * 0.5
+        for index in range(len(widths)):
+            blocks.append(dict(course=course, x0=float(edges[index]), x1=float(edges[index + 1]),
+                               y0=float(course_tops[course]), y1=float(course_tops[course + 1])))
+            left = edges[index] + slants[index] * (row_index - middle_row)
+            right = edges[index + 1] + slants[index + 1] * (row_index - middle_row)
+            position = np.mod(column_index[None, :] - left, WIDTH)
+            width_here = np.mod(right - left, WIDTH)
+            inside = (position < width_here) & (course_of_pixel == course)
+            labels = np.where(inside, course * 100 + index + 1, labels)
+    return labels, course_of_pixel, boundary_stack, blocks, heights
+
+
+def draw_plateau_block_hatching_and_cracks(blocks, rng):
+    mask = np.zeros((HEIGHT, WIDTH), np.float32)
+    for block in blocks:
+        width = block["x1"] - block["x0"]
+        height = block["y1"] - block["y0"]
+        for edge in ("bottom", "right"):
+            for _ in range(int(rng.integers(1, 3))):
+                angle = math.radians(rng.uniform(35.0, 55.0))
+                length_base = rng.uniform(5.0, 15.0)
+                if edge == "bottom":
+                    anchor_x = block["x0"] + rng.uniform(0.1, 0.9) * width
+                    anchor_y = block["y1"] - rng.uniform(8.0, 26.0)
+                    step = (rng.uniform(3.0, 4.5), 0.0)
+                else:
+                    anchor_x = block["x1"] - rng.uniform(8.0, 26.0)
+                    anchor_y = block["y0"] + rng.uniform(0.15, 0.9) * height
+                    step = (0.0, rng.uniform(3.0, 4.5))
+                for stroke in range(int(rng.integers(3, 8))):
+                    start_x = anchor_x + step[0] * stroke
+                    start_y = anchor_y + step[1] * stroke
+                    length = length_base * rng.uniform(0.7, 1.15)
+                    end = (start_x + length * math.cos(angle), start_y - length * math.sin(angle))
+                    draw_wrapped_segment(mask, (start_x, start_y), end, 1)
+        for _ in range(int(rng.integers(0, 3))):
+            cursor_x = block["x0"] + rng.uniform(0.1, 0.9) * width
+            cursor_y = block["y0"] + rng.uniform(0.15, 0.85) * height
+            heading = rng.uniform(0.0, 2.0 * math.pi)
+            for _ in range(int(rng.integers(2, 4))):
+                next_x = cursor_x + math.cos(heading) * rng.uniform(8.0, 16.0)
+                next_y = cursor_y + math.sin(heading) * rng.uniform(8.0, 16.0)
+                draw_wrapped_segment(mask, (cursor_x, cursor_y), (next_x, next_y), 1)
+                cursor_x, cursor_y, heading = next_x, next_y, heading + rng.uniform(-0.7, 0.7)
+    return mask
+
+
+def build_plateau_blocks():
+    rng = np.random.default_rng(PLATEAU_BLOCK_SEED)
+    labels, course_of_pixel, boundary_stack, blocks, heights = build_plateau_block_layout(rng)
+    label_count = int(labels.max()) + 1
+    base_tone = rng.uniform(0.42, 0.54, label_count)
+    stepped = rng.random(label_count) < 0.35
+    base_tone = base_tone + np.where(stepped, rng.choice([-0.04, 0.04], label_count), 0.0)
+    value = base_tone[labels].astype(np.float32)
+    row_index = np.arange(HEIGHT, dtype=np.float32)[:, None]
+    column_grid = np.broadcast_to(np.arange(WIDTH)[None, :], (HEIGHT, WIDTH))
+    top_edge = boundary_stack[course_of_pixel, column_grid]
+    bottom_edge = boundary_stack[course_of_pixel + 1, column_grid]
+    from_top = row_index - top_edge
+    from_bottom = bottom_edge - row_index
+    value = value + 0.05 * smoothstep(0.0, 1.0, np.clip(1.0 - from_top / 10.0, 0.0, 1.0))
+    value = value - 0.07 * smoothstep(0.0, 1.0, np.clip(1.0 - from_bottom / 14.0, 0.0, 1.0))
+    value = value + 0.010 * periodic_noise(HEIGHT, WIDTH, 1.2, 1.2, rng) + 0.015 * periodic_noise(HEIGHT, WIDTH, 30.0, 30.0, rng)
+    value = np.clip(value, 0.38, 0.60).astype(np.float32)
+
+    edge_mask = np.zeros((HEIGHT, WIDTH), np.uint8)
+    for shift_axis, shift_amount in ((1, 1), (1, -1), (0, 1), (0, -1)):
+        edge_mask |= (labels != np.roll(labels, shift_amount, axis=shift_axis)).astype(np.uint8)
+    edge_mask[0, :] = 1
+    thick = dilate_wrapped(edge_mask, 4)
+    thin = dilate_wrapped(edge_mask, 2)
+    thickness_pick = periodic_noise(HEIGHT, WIDTH, 40.0, 40.0, rng) > 0.0
+    ink = np.where(thickness_pick, thick, thin).astype(np.float32)
+    breaks = smoothstep(-1.9, -1.5, periodic_noise(HEIGHT, WIDTH, 14.0, 14.0, rng))
+    ink = ink * breaks
+    detail = draw_plateau_block_hatching_and_cracks(blocks, rng)
+    ink_alpha = np.maximum(blur_wrapped(ink, 0.6), 0.85 * blur_wrapped(detail, 0.5))
+    ink_alpha = np.clip(ink_alpha, 0.0, 1.0)
+    value = value * (1.0 - ink_alpha) + PLATEAU_INK_VALUE * ink_alpha
+
+    warm_blocks = (rng.random(label_count) < PLATEAU_BLOCK_WARM_CHANCE).astype(np.float32) * 0.45
+    warmth = blur_wrapped(warm_blocks[labels], 1.2) * (1.0 - ink_alpha)
+    grey = np.clip(value * 255.0, 0, 255).astype(np.uint8)
+    alpha = (255 - np.round(255.0 * np.clip(warmth, 0.0, 1.0))).astype(np.uint8)
+    print("PlateauBlocks mean %.3f, ink fraction (alpha>0.3) %.3f, courses %d, blocks %d, warm area %.3f" % (
+        grey.mean() / 255.0, float((ink_alpha > 0.3).mean()), len(heights), len(blocks), (1.0 - alpha / 255.0).mean()))
+    return grey, alpha
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--style", default="Rock", choices=sorted(list(STYLES) + ["Strata", "Plateau"]))
+    parser.add_argument("--style", default="Rock", choices=sorted(list(STYLES) + ["Strata", "Plateau", "PlateauLegacy"]))
     parser.add_argument("--out", required=True)
     arguments = parser.parse_args()
     alpha = None
     if arguments.style == "Plateau":
+        grey, alpha = build_plateau_blocks()
+    elif arguments.style == "PlateauLegacy":
         grey, alpha = build_plateau()
     elif arguments.style == "Strata":
         grey = build_strata()
