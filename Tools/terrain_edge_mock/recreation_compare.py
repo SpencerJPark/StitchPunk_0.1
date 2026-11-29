@@ -44,10 +44,11 @@ REFERENCE_LINES = {
 }
 
 # Regions (x0, y0, x1, y1) chosen on plain ground in the reference, away from characters and props.
+# Edges2 "face" moved in round 9 to a patch that is wall in both images (the old box measured a pine in front of the wall).
 REGIONS = {
     1: {"top_snow": (1100, 320, 1500, 420), "top_left": (100, 120, 500, 220), "face": (300, 400, 700, 600),
         "lower": (1400, 950, 1900, 1080)},
-    2: {"ground": (300, 850, 700, 1100), "ground_left": (20, 300, 150, 600), "face": (1520, 300, 1650, 420),
+    2: {"ground": (300, 850, 700, 1100), "ground_left": (20, 300, 150, 600), "face": (1420, 300, 1520, 400),
         "outcrop_top": (1320, 20, 1450, 150)},
     3: {"sand": (750, 380, 1250, 470), "wet_band": (700, 505, 950, 555), "shelf": (1050, 700, 1450, 850),
         "water": (1500, 950, 1900, 1100)},

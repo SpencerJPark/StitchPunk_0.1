@@ -8,6 +8,8 @@ public struct TerrainSurfaceWallEdge
     public float2 lowerNormal;
     public float footHeightMetres;
     public float rimHeightMetres;
+    // A leaned face (MC-L1) puts its foot this far out from the outline along lowerNormal; foot cards stand there.
+    public float footOutwardMetres;
 }
 
 public struct TerrainEdgeTuftCard
@@ -136,6 +138,9 @@ public static class TerrainEdgeTuftPlacement
             {
                 float rise = math.lerp(settings.footRiseMinMetres, settings.footRiseMaxMetres, Random01(pointHash, 2u)) * clumpScale;
                 rise = math.min(rise, wallHeight * MaxRiseFractionOfWall);
+                float2 leanedFootOffset = edge.lowerNormal * edge.footOutwardMetres;
+                leftXZ += leanedFootOffset;
+                rightXZ += leanedFootOffset;
                 bottomY = edge.footHeightMetres - settings.footRootBelowFootMetres;
                 topY = edge.footHeightMetres + rise;
                 float2 leanOffset = edge.lowerNormal * (rise * math.lerp(settings.footLeanFractionMin, settings.footLeanFractionMax, Random01(pointHash, 3u)));

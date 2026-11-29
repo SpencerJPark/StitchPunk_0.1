@@ -127,6 +127,7 @@ public class TerrainPlateau : MonoBehaviour
                 parentIndex = parentIndex,
                 ledgeMetres = plateau.ledgeMetres,
                 stableId = unchecked((int)plateau.detailSeed),
+                faceLeanDegrees = plateau.cliffStyle != null ? plateau.cliffStyle.faceLeanDegrees : 0f,
             });
 
             TerrainRamp[] ramps = plateau.GetComponentsInChildren<TerrainRamp>();

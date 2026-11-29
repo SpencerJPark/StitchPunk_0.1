@@ -66,6 +66,9 @@ Shader "Painted/CliffFace"
         float4 _CliffSnowCover;
 
         float  _CliffGradeFaceAtlasEnabled;
+        float  _CliffGradeFaceAtlasMetres;
+        float4 _CliffWarmPlaneTint;
+        float4 _CliffLowBank;
 
         TEXTURE2D(_FaceAtlas);
         TEXTURE2D(_CliffGradeFaceAtlas);
@@ -323,6 +326,14 @@ Shader "Painted/CliffFace"
                 float2 lipGradX  = gradientX * float2(1, 0.2 / lipBand);
                 float2 lipGradY  = gradientY * float2(1, 0.2 / lipBand);
 
+                bool useWholeFaceAtlas = _CliffGradeFaceAtlasEnabled > 0.5 && _CliffGradeFaceAtlasMetres > 0.01;
+                float wholeFaceMetres = max(_CliffGradeFaceAtlasMetres, 0.01);
+                float2 wholeFaceGradX = float2(ddx(atlasU), ddx(heightBelowTop) / wholeFaceMetres);
+                float2 wholeFaceGradY = float2(ddy(atlasU), ddy(heightBelowTop) / wholeFaceMetres);
+                // Gradients taken outside the low-bank branch so derivatives stay uniform.
+                float bankEdgeSoftness = max(fwidth(heightBelowTop), 0.002);
+                float bankHatchSoftness = clamp(fwidth(IN.uv.x + heightAboveFoot * 0.7) / 0.12, 0.01, 0.5);
+
                 float footValue;
                 float bodyValue;
                 float lipValue;
@@ -352,6 +363,46 @@ Shader "Painted/CliffFace"
                 float3 albedo = lipValue * lipWeight * lipColour
                               + footValue * footWeight * footColour
                               + bodyValue * bodyWeight * faceColour;
+                if (useWholeFaceAtlas)
+                {
+                    float2 wholeFaceUv = float2(atlasU, 1.0 - heightBelowTop / _CliffGradeFaceAtlasMetres);
+                    float4 wholeFaceSample = SAMPLE_TEXTURE2D_GRAD(_CliffGradeFaceAtlas, sampler_linear_repeat, wholeFaceUv, wholeFaceGradX, wholeFaceGradY);
+                    float wholeFaceWarmth = 1.0 - wholeFaceSample.a;
+                    float footFade = smoothstep(0.0, min(1.6, wallHeight * 0.45), heightAboveFoot);
+                    float lipFade = 1.0 - smoothstep(0.35, 0.7, heightBelowTop);
+                    float3 wholeFaceBase = lerp(footColour, faceColour, footFade);
+                    wholeFaceBase = lerp(wholeFaceBase, lipColour, lipFade);
+                    float3 warmPlaneTint = dot(_CliffWarmPlaneTint.rgb, 1.0) > 0.0 ? _CliffWarmPlaneTint.rgb : float3(1.0, 1.0, 1.0);
+                    albedo = wholeFaceSample.r * wholeFaceBase;
+                    albedo = lerp(albedo, albedo * warmPlaneTint, wholeFaceWarmth);
+                }
+
+                if (_CliffLowBank.w > 0.0 && wallHeight < _CliffLowBank.w)
+                {
+                    float bankHeightFraction = heightAboveFoot / wallHeight;
+                    float3 bankColour = _CliffLowBank.rgb * lerp(0.55, 1.0, bankHeightFraction);
+                    float3 bankInkColour = bankColour * 0.25;
+
+                    float paleEdgeDepth = wallHeight * (0.14 + 0.10 * BandValueNoise(IN.uv.x / 0.7 + 3.1));
+                    float paleEdgeMask = 1.0 - smoothstep(paleEdgeDepth - bankEdgeSoftness, paleEdgeDepth + bankEdgeSoftness, heightBelowTop);
+                    bankColour = lerp(bankColour, bankColour * 1.9, paleEdgeMask);
+
+                    float inkLineBottom = paleEdgeDepth + 0.015;
+                    float inkLineMask = smoothstep(paleEdgeDepth, paleEdgeDepth + bankEdgeSoftness, heightBelowTop)
+                                      * (1.0 - smoothstep(inkLineBottom, inkLineBottom + bankEdgeSoftness, heightBelowTop));
+
+                    // Strokes lean about 35 degrees: stripe coordinate drifts 0.7 m along per metre of height.
+                    float hatchStripeCoordinate = (IN.uv.x + heightAboveFoot * 0.7) / 0.12;
+                    float hatchStripeIndex = floor(hatchStripeCoordinate);
+                    float hatchStripeFraction = frac(hatchStripeCoordinate);
+                    float hatchStrokeMask = 1.0 - smoothstep(0.18, 0.18 + bankHatchSoftness, hatchStripeFraction);
+                    float hatchStripeKept = BandNoiseHash(hatchStripeIndex) < 0.6 ? 1.0 : 0.0;
+                    float hatchZoneMask = 1.0 - smoothstep(wallHeight * 0.75 - bankEdgeSoftness, wallHeight * 0.75 + bankEdgeSoftness, heightAboveFoot);
+                    float hatchMask = hatchStrokeMask * hatchStripeKept * hatchZoneMask;
+
+                    albedo = lerp(bankColour, bankInkColour, saturate(max(inkLineMask, hatchMask)));
+                }
+
                 float facetTone = FacetToneStep(normalWS);
                 albedo *= facetTone;
                 // Jitter hash flips value across minor creases, so soft tone mutes it.

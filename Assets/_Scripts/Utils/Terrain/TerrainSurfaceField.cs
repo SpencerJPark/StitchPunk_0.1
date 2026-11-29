@@ -8,6 +8,8 @@ public struct TerrainSurfacePlateauInput
     public int parentIndex;
     public float ledgeMetres;
     public int stableId;
+    // Visual only (MC-L1): the wall's foot sits out from the outline by height x tan(lean); 0 = vertical.
+    public float faceLeanDegrees;
 }
 
 public struct TerrainSurfaceRampInput
@@ -56,6 +58,7 @@ public sealed class TerrainSurfaceField
     private int[] stackDepth;
     private float[] chainOffset;
     private bool[] isActive;
+    private float[] faceLeanDegrees;
     private RampFootprint[] rampFootprints;
 
     private TerrainSurfaceField()
@@ -177,6 +180,12 @@ public sealed class TerrainSurfaceField
         fourCorners[3] = farPoint - halfAcross;
     }
 
+    public float FaceLeanDegrees(int plateauIndex)
+    {
+        if (plateauIndex < 0 || plateauIndex >= faceLeanDegrees.Length) return 0f;
+        return faceLeanDegrees[plateauIndex];
+    }
+
     public float ChainOffsetMetres(int plateauIndex)
     {
         return chainOffset[plateauIndex];
@@ -200,6 +209,9 @@ public sealed class TerrainSurfaceField
         field.stackDepth = new int[count];
         field.chainOffset = new float[count];
         field.isActive = new bool[count];
+        field.faceLeanDegrees = new float[count];
+        for (int plateauIndex = 0; plateauIndex < count; plateauIndex++)
+            field.faceLeanDegrees[plateauIndex] = plateaus[plateauIndex].faceLeanDegrees;
         for (int plateauIndex = 0; plateauIndex < count; plateauIndex++)
             field.isActive[plateauIndex] = includePlateau == null || includePlateau[plateauIndex];
 

@@ -19,12 +19,16 @@ FILL_GAIN = {
     "Fill_Snow": 1.1,
     "Fill_BlueGround": 1.38,
     "Fill_ForestFloor": (0.95, 1.1, 1.25),
-    "Fill_DarkBank": (1.05, 1.2, 1.5),
+    # Round 9: x(0.74, 0.90, 1.12) so the Edges2 pit floor renders the reference's cool (34,38,36), not (46,42,32).
+    "Fill_DarkBank": (1.05 * 0.74, 1.2 * 0.90, 1.5 * 1.12),
     "Fill_Sand": (0.98, 0.96, 0.91),
     "Fill_Shelf": 1.3,
     "Fill_MossTop": 1.0,
     "Fill_SeaFloor": 1.0,
     "Fill_Needles": (1.9, 1.3, 1.25),
+    # Forest-floor gain times (0.81, 0.98, 1.30): the rendered rock top must read cooler and darker than the ground.
+    # Round 9b: a further x(0.83, 0.87, 1.05) once rendered ((42,46,37) vs (35,40,39)).
+    "Fill_OutcropTop": (0.95 * 0.81 * 0.83, 1.1 * 0.98 * 0.87, 1.25 * 1.30 * 1.05),
 }
 
 
@@ -285,6 +289,13 @@ def build_forest_floor(rng):
     return build_litter(rng, (62, 61, 48), 0.10, (92, 86, 62), (38, 38, 30), 9000, 9000, 160, (34, 30, 23))
 
 
+def build_outcrop_top(rng):
+    rgb = build_forest_floor(rng)
+    moss_acceptance = clump_acceptance(rng, 110, 0.02, 0.6, 0.5)
+    moss_patches = scatter_flecks(rng, 140, 9.0, 22.0, 0.4, 0.75) * smoothstep(0.1, 0.5, moss_acceptance)
+    return composite(rgb, moss_patches, (40, 50, 46))
+
+
 def build_dark_bank(rng):
     return build_litter(rng, (48, 52, 47), 0.08, (76, 80, 68), (26, 29, 27), 8000, 8000, 70, (28, 28, 24))
 
@@ -419,13 +430,15 @@ FILLS = [
     ("Fill_SeaFloor", build_sea_floor, 18),
     ("Fill_Needles", build_needles, 17),
     ("Fill_MossTop", build_moss_top, 19),
+    ("Fill_OutcropTop", build_outcrop_top, 20),
 ]
 
 
 def main():
     argument_parser = argparse.ArgumentParser()
     argument_parser.add_argument("--preview-folder", default=DEFAULT_PREVIEW_FOLDER)
-    preview_folder = argument_parser.parse_args().preview_folder
+    parsed_arguments = argument_parser.parse_args()
+    preview_folder = parsed_arguments.preview_folder
     os.makedirs(OUTPUT_FOLDER, exist_ok=True)
     os.makedirs(preview_folder, exist_ok=True)
     for name, builder, seed in FILLS:

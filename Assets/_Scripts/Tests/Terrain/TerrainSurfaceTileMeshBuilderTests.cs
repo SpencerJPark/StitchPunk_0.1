@@ -105,6 +105,42 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void FaceLeanMovesCornerFeetAlongTheMitreAndKeepsThemCoincident()
+        {
+            float leanDegrees = 10f;
+            float footOutward = 4f * Mathf.Tan(leanDegrees * Mathf.Deg2Rad);
+            Vector2 lowerDirectionA = new Vector2(0f, -1f);
+            Vector2 lowerDirectionB = new Vector2(-1f, 0f);
+            // Piece A runs along +x, piece B along +z; both start at the convex corner (0,0,0). Vertex order: start foot, end foot, end top, start top.
+            List<Vector3> positions = new List<Vector3>
+            {
+                new Vector3(0f, 0f, 0f), new Vector3(10f, 0f, 0f), new Vector3(10f, 4f, 0f), new Vector3(0f, 4f, 0f),
+                new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, 10f), new Vector3(0f, 4f, 10f), new Vector3(0f, 4f, 0f)
+            };
+            List<Vector3> originalPositions = new List<Vector3>(positions);
+            List<Vector3> normals = new List<Vector3>(new Vector3[8]);
+            List<int> wallVertexIndices = new List<int> { 0, 1, 2, 3, 4, 5, 6, 7 };
+            List<Vector2> lowerDirections = new List<Vector2>
+            {
+                lowerDirectionA, lowerDirectionA, lowerDirectionA, lowerDirectionA,
+                lowerDirectionB, lowerDirectionB, lowerDirectionB, lowerDirectionB
+            };
+            List<float> footOutwardMetres = new List<float> { footOutward, footOutward, 0f, 0f, footOutward, footOutward, 0f, 0f };
+            List<float> leanDegreesPerVertex = new List<float>(new float[8]);
+            for (int listIndex = 0; listIndex < 8; listIndex++) leanDegreesPerVertex[listIndex] = leanDegrees;
+
+            TerrainSurfaceTileMeshBuilder.ApplyFaceLean(positions, normals, wallVertexIndices, lowerDirections, footOutwardMetres, leanDegreesPerVertex);
+
+            Vector3 expectedCornerFoot = new Vector3(-1f, 0f, -1f).normalized * (footOutward / Mathf.Cos(45f * Mathf.Deg2Rad));
+            Assert.That(Vector3.Distance(positions[0], positions[4]), Is.LessThan(1e-4f), "corner feet must stay coincident");
+            Assert.That(Vector3.Distance(positions[0], expectedCornerFoot), Is.LessThan(1e-3f), "corner foot moves along the mitre");
+            foreach (int topIndex in new int[] { 2, 3, 6, 7 })
+                Assert.That(positions[topIndex], Is.EqualTo(originalPositions[topIndex]), "top vertices must not move");
+            foreach (Vector3 normal in normals)
+                Assert.That(normal.y, Is.EqualTo(Mathf.Sin(leanDegrees * Mathf.Deg2Rad)).Within(1e-4f));
+        }
+
+        [Test]
         public void WallAlongUvIsContinuousAcrossMinorCreasesButNotSharpCorners()
         {
             Vector3 directionFirst = new Vector3(1f, 0f, 0f);

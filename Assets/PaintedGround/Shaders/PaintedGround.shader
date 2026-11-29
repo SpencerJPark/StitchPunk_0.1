@@ -83,6 +83,8 @@ Shader "Painted/Ground"
         _FootDrift ("Foot drift per lower layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
         _FootDriftWidth ("Foot drift width (m)", Float) = 1.2
         _FootDriftSourceLayer ("Foot drift source layer 0-3 (Dirt, Grass, Forest, Stone)", Float) = 3
+        _RimWetDapple ("Rim wet dapple per layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
+        _RimWetDappleReach ("Rim wet dapple reach (m)", Float) = 2.6
         _RimDarkenRaggedness ("Rim darken raggedness", Range(0, 1)) = 0
         _RimColor ("Highlight rim (A = strength)", Color) = (0.95, 0.92, 0.80, 0.55)
         _InkColor ("Ink line (A = strength)", Color) = (0.12, 0.10, 0.12, 0.75)
@@ -142,6 +144,8 @@ Shader "Painted/Ground"
             float4 _FootDrift;
             float  _FootDriftWidth;
             float  _FootDriftSourceLayer;
+            float4 _RimWetDapple;
+            float  _RimWetDappleReach;
             half   _RimDarkenRaggedness;
             float  _FringeSize;
             float  _FringeStretch;
@@ -602,6 +606,22 @@ Shader "Painted/Ground"
                     float footDriftDabMask = smoothstep(footDriftThreshold - 0.05, footDriftThreshold + 0.05, footDriftRelativeBrightness)
                         * (1.0 - smoothstep(0.75, 1.0, footDriftDistanceFraction));
                     col = lerp(col, footDriftSourceColour, saturate(footDriftDabMask * footDriftStrength));
+                }
+
+                // Rim wet dapple: dark fill blotches stay near the rim and dry out to the fill average further in, so they stop reading as camouflage.
+                float rimWetDappleStrength = dot(rimDarkenWeights, _RimWetDapple);
+                if (rimWetDappleStrength > 0.0001)
+                {
+                    float3 rimWetDappleLayerAverage =
+                        SAMPLE_TEXTURE2D_LOD(_BaseTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb * rimDarkenWeights.x
+                        + SAMPLE_TEXTURE2D_LOD(_LayerRTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb * rimDarkenWeights.y
+                        + SAMPLE_TEXTURE2D_LOD(_LayerGTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb * rimDarkenWeights.z
+                        + SAMPLE_TEXTURE2D_LOD(_LayerBTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb * rimDarkenWeights.w;
+                    float rimWetDappleReach = min(_RimWetDappleReach, 2.9) * lerp(0.55, 1.45, PaintedRaggedEdgeNoise(wxz * 0.7));
+                    float rimWetDappleDryness = (IN.distanceToWallRim <= 0.0001 || IN.distanceToWallRim >= 2.95)
+                        ? 1.0 : smoothstep(0.25 * rimWetDappleReach, rimWetDappleReach, IN.distanceToWallRim);
+                    col = lerp(col, max(col, rimWetDappleLayerAverage * 1.03), saturate(rimWetDappleDryness * rimWetDappleStrength));
+                    col = lerp(col, col * 0.88, saturate((1.0 - rimWetDappleDryness) * rimWetDappleStrength * 0.5));
                 }
 
                 // Contact shadow at wall feet; a stream of 0 means the mesh carries no plateau data.

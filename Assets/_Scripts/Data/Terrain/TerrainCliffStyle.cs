@@ -84,5 +84,6 @@ public class TerrainCliffStyle : UnityEngine.ScriptableObject
     public float tallHeightMaxMetres = 9f;
     public float lowLedgeHeightMinMetres = 0.5f;
     public float lowLedgeHeightMaxMetres = 0.7f;
-    [UnityEngine.Range(6f, 10f)] public float faceLeanDegrees = 8f;
+    // Rock faces 6-10 (MC-L1); a dirt bank leans far enough to read as a slope from above (Edges2 bank, round 9).
+    [UnityEngine.Range(0f, 70f)] public float faceLeanDegrees = 8f;
 }

@@ -1,5 +1,5 @@
 ---
-status: waves 0-2 built 2026-11-28; look rounds 1-7 done, round 8 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+status: waves 0-2 built 2026-11-28; look rounds 1-9 done, round 10 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
 owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
 references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
 look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
@@ -646,6 +646,70 @@ loop). Read that section once. Differences for this spec:
     .25 vs .25; E2 face > ground > top as the reference). A7 PASS all. A8 PASS all. A9 PASS all. A10 n/a. A11 n/a. A12 PASS marginal (ragged,
     wide wet rim, islands, foam, no black seam; 1 px outline). A13 FAIL (crop-checked: the reference bank is a 30-50 px brown dirt band
     with a pale top edge and hatching; ours a thin pale line). A14 PASS all.
+
+- 2026-11-29 **look round 9** (sheets and overlays `Tasks/Captures/MovableCliffs_LookRound9_2026-11-29/sheet_edgesN_round9.png`,
+  `overlay_edgesN_round9.png`; intermediates round9a-c kept).
+  - **Observer corrections to round 8 (override its table):** Edges1 near pass (seams gone, face one mass). Edges3 marginal. Edges2 still
+    fails A0 (six rounds): outcrop face smooth beige plaster with soft horizontal bands, no rock forms at this distance; the compare `face`
+    box measured a pine in front of the wall (face visibly paler than .268); cave a smooth oval with a soft ring (stuck-on decal); pines
+    zigzag lightning fronds over a near-black core. Edges3: even camouflage wet dapple, rock stack a staircase of four slabs, sand-edge
+    rocks grey pyramids. Edges1: white rim tuft bars with dashed ink at x 1290-1500; no diagonal dapple band across the face.
+  - **Built:** MC-L1 face lean in the mesher (`ApplyFaceLean`: feet out by height x tan(lean), coincident feet mitred, normals tilted; foot
+    segments and `TerrainSurfaceWallEdge.footOutwardMetres` follow; collider stays vertical; fixture). `TerrainCliffStyle.faceLeanDegrees`
+    range 0-70, plumbed through `TerrainSurfacePlateauInput` / `TerrainSurfaceField.FaceLeanDegrees`. Recreation leans: Rock 8, Outcrop 10,
+    DirtBank 63, Shore 8. Wall shader: whole-face grade atlas mode (`wallFaceAtlasMetresTall`, row 0 = rim, 16 x 8 m isotropic, alpha =
+    1 - warmth, `wallWarmPlaneTint`) and a low-bank look (`wallLowBankMaxHeightMetres` / `wallLowBankColour`: brown slope, pale top edge,
+    ink line, broken hatching). `CliffFace_Plateau` regenerated three times: masonry courses (rejected) -> polygonal rock masses -> value
+    spread 0.26-0.66 skewed dark, overhang occlusion, 10 % warm planes. Edges2: own `Fill_OutcropTop` (cool dark moss/needle), pit 1.0 m
+    deep on a 63-degree DirtBank slope with the low-bank look, `Fill_DarkBank` cooler, wall colours bluer (0.53,0.53,0.62), cave card moved
+    out and tilted with the lean (it had vanished inside the leaned face). Cave mouth: jagged opening, layered dark interior, 8 inked framing
+    rocks, moss clumps and strands, no halo. Pines: hanging leaf "hands" (stem + 4-5 drooping rounded leaves), 10 overlapping tiers, front
+    hands, foliage to ~95 % of the card (shells and pagoda versions rejected in between). Edges1: `EdgeTufts_Snow` soft overhang lobes (no
+    ink), `Painted/EdgeTuft` queue `AlphaTest+51` (kills the Roberts ink around every tuft), snow spill 3.0 m with body specks 1.0, cloud
+    ambient share 0.9. Edges3: `PaintedGround` `_RimWetDapple` (sand 0.6, reach 2.9 m), RainGrey low-bank look for the needles slope,
+    rounded inked boulder pile and stone cluster props tinted 0.66. `recreation_compare.py` Edges2 `face` box -> (1420,300,1520,400).
+  - **Found:** (1) Every style asset already serialised lean 8, so wiring lean tilted every wall in the game 8 degrees (MC-L1 intent;
+    owner sees it at the wave 2 walk). (2) A wall-mounted card must follow the lean. (3) The Roberts outline inks wherever layers 7-10 have
+    normal-capture coverage, and that capture draws the wall behind an alpha card, so every opaque-queue card's silhouette was inked; a
+    material renderQueue set from execute_code does not reach Entities Graphics, the shader Queue tag does. (4) A flat cyan-blue wall in a
+    capture is Unity's async-compile placeholder (as black is for a changed variant): capture again. (5) Rim wet dapple at strength 1 bleached
+    the dry sand flat (.612 vs .573). (6) Shore lean 60 turned the 6 cm sand step into a grey ledge band; the 1 px sand-edge line is the
+    Roberts normal crease of that step and needs either no wall below ~0.3 m or up-facing normals on tiny steps.
+  - **Decisions (owner asleep, recorded):** MC-L1 lean is live for every style (default 8). A dirt bank is a 60-65 degree slope, not a
+    vertical step (A13). Per-scene wall art rides on the grade preset (whole-face atlas, warm tint, low-bank look), never on a second wall
+    material. Edge tufts render in the transparent queue and carry their own edges in the art.
+  - Measured (capture / reference): Edges1 top .702/.674, top-left .476/.452, face .192/.167 (spread .12/.06), lower .384/.318 (falling-snow
+    particles move this box run to run: .329-.384). Edges2 ground .169/.185, ground_left .168/.148 (rgb 44,42,34 vs 34,38,36), outcrop top
+    .150/.156 (rgb 34,39,35 vs 35,40,39: hue now matched), face box .200/.311 (still polluted by pine foliage; the open wall reads mid grey
+    with dark and lit masses). Edges3 sand .556/.573 spread .206/.204, wet band .336/.337, shelf .306/.322, water .169/.170. Line offsets:
+    Edges1 rim within ~1 %, foot ~2-3 % lower (lean 8 on 7 m); Edges2 rim ~1-2 %, foot ~1-2 % (about 10 px lower at x 1450-1560 from the
+    lean); Edges3 sand ~1 %, foam ~3 %.
+  - Verdict (harsh). **A0: Edges1 MARGINAL (near pass), Edges2 FAIL (closest yet), Edges3 MARGINAL.** Edges1: soft snow overhang with no
+    ink, dabs over the upper face; fails on a still-missing dark diagonal band crossing the face, face slightly bright, boxy right-hand juts.
+    Edges2: grey rock masses with a dark framed cave, cool dark mossy top, a hatched brown bank slope, full drooping-leaf pines; fails because
+    the face masses are big flat panels (flagstone, not broken rock), the lip is thin with no drooping grass cap, the east side wall still
+    reads as a dark board at x 1890-1990, the bank band has constant width (a path), and the pines' values are off (blue-grey too pale,
+    khaki too dull and brown, reference p98 cream (211,184,135)). Edges3: dapple heavier at the shore and fading inland, dark rounded
+    stones, dark hatched needles slope; fails on residual camouflage dapple mid-beach, the 1 px sand-edge line, and the boulder pile reading
+    as a three-stone cairn.
+
+| A | Edges1 | Edges2 | Edges3 |
+|---|---|---|---|
+| A0 | MARGINAL (near pass) | FAIL (closest yet) | MARGINAL |
+| A1 | PASS | PASS | n/a |
+| A2 | PASS | PASS marginal (bites from traced corners) | PASS |
+| A3 | PASS | PASS | PASS |
+| A4 | PASS | MARGINAL (bank band constant width) | PASS |
+| A5 | PASS (soft overhang, no ink) | MARGINAL (thin even grass fringe) | n/a |
+| A6 | PASS (face/top .27 vs .25) | PASS (face > ground > top) | PASS |
+| A7 | PASS | PASS | PASS |
+| A8 | PASS | PASS | PASS |
+| A9 | PASS | PASS | PASS |
+| A10 | n/a | n/a | n/a |
+| A11 | n/a | n/a | n/a |
+| A12 | n/a | n/a | PASS marginal (1 px line) |
+| A13 | n/a | MARGINAL (sloped hatched band, pale edge; even width; no drooping cap) | n/a |
+| A14 | PASS | PASS | PASS |
 
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff

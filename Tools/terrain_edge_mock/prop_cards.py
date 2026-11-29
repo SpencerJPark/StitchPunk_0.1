@@ -165,6 +165,32 @@ def paint_ink_stone(canvas, rng, points):
         canvas[cv2.bitwise_and(crack_mask, shape_mask) > 100] = rgb_to_bgra(ROCK_INK)
 
 
+BOULDER_LIT = (128, 130, 126)
+BOULDER_MID = (88, 92, 90)
+BOULDER_SHADOW = (52, 56, 58)
+BOULDER_MOSS = (58, 70, 60)
+BOULDER_OUTLINE_WIDTH = 3.0
+
+
+def paint_boulder(canvas, rng, center_x, center_y, radius_x, radius_y, moss=False):
+    """Rounded lumpy boulder: mid body, shadow crescent lower-right, lit cap upper-left, inked outline."""
+    points = rounded_blob(rng, center_x, center_y, radius_x, radius_y, squareness=2.3, wobble=0.07)
+    shape_mask = fill_mask(points)
+    centroid = points.mean(axis=0)
+    shadow_keep = cv2.bitwise_and(shape_mask, cv2.bitwise_not(
+        fill_mask((points - centroid) * 0.86 + centroid + np.array([-radius_x * 0.16, -radius_y * 0.2]))))
+    lit_mask = cv2.bitwise_and(shape_mask, fill_mask(
+        (points - centroid) * 0.6 + centroid + np.array([-radius_x * 0.26, -radius_y * 0.3])))
+    canvas[shape_mask > 0] = rgb_to_bgra(BOULDER_MID)
+    canvas[shadow_keep > 0] = rgb_to_bgra(BOULDER_SHADOW)
+    canvas[lit_mask > 0] = rgb_to_bgra(BOULDER_LIT)
+    if moss:
+        moss_points = rounded_blob(rng, center_x + radius_x * 0.1, center_y - radius_y * 0.78,
+                                   radius_x * 0.5, radius_y * 0.2, squareness=2.2, wobble=0.15)
+        canvas[cv2.bitwise_and(fill_mask(moss_points), shape_mask) > 0] = rgb_to_bgra(BOULDER_MOSS)
+    cv2.polylines(canvas, [scaled(points)], True, rgb_to_bgra(ROCK_INK), int(BOULDER_OUTLINE_WIDTH * SUPERSAMPLE), cv2.LINE_AA)
+
+
 def binarize_alpha(image_bgra):
     result = image_bgra.copy()
     result[:, :, 3] = np.where(result[:, :, 3] >= 128, 255, 0)
@@ -175,15 +201,16 @@ def binarize_alpha(image_bgra):
 def render_rock_pile():
     rng = np.random.default_rng(5)
     canvas = new_canvas()
-    # (center_x, center_y, radius_x, radius_y, corners); back stones first
+    contact_patch(canvas, CENTER_X, BASE_Y - 4, 96, 9)
+    # (center_x, center_y, radius_x, radius_y); back stones first, whole cluster wider than tall
     stones = [
-        (CENTER_X + 12, BASE_Y - 118, 54, 46, 6),
-        (CENTER_X - 54, BASE_Y - 52, 58, 44, 7),
-        (CENTER_X + 56, BASE_Y - 46, 52, 40, 5),
-        (CENTER_X - 2, BASE_Y - 30, 42, 28, 6),
+        (CENTER_X + 14, BASE_Y - 44, 54, 38),
+        (CENTER_X - 48, BASE_Y - 26, 44, 26),
+        (CENTER_X + 62, BASE_Y - 20, 32, 20),
+        (CENTER_X - 4, BASE_Y - 20, 38, 20),
     ]
-    for center_x, center_y, radius_x, radius_y, corners in stones:
-        paint_ink_stone(canvas, rng, angular_stone_polygon(rng, center_x, center_y, radius_x, radius_y, corners))
+    for center_x, center_y, radius_x, radius_y in stones:
+        paint_boulder(canvas, rng, center_x, center_y, radius_x, radius_y)
     return binarize_alpha(downsample(canvas))
 
 
@@ -231,15 +258,17 @@ def render_barrel():
 def render_rock_stack():
     rng = np.random.default_rng(21)
     canvas = new_canvas()
-    # bottom slab first; widest at the bottom, slight left/right offsets: (center_x, bottom_y, half_width, height)
-    slabs = [
-        (CENTER_X - 2, BASE_Y, 92, 132),
-        (CENTER_X + 12, BASE_Y - 122, 76, 116),
-        (CENTER_X - 8, BASE_Y - 230, 62, 106),
-        (CENTER_X + 6, BASE_Y - 328, 48, 98),
+    contact_patch(canvas, CENTER_X, BASE_Y - 4, 110, 11)
+    # (center_x, center_y, radius_x, radius_y, moss); big base first, then the ones that sit on and beside it
+    boulders = [
+        (CENTER_X - 6, BASE_Y - 112, 100, 108, False),
+        (CENTER_X + 64, BASE_Y - 52, 50, 48, False),
+        (CENTER_X - 66, BASE_Y - 38, 46, 36, False),
+        (CENTER_X + 10, BASE_Y - 232, 66, 62, False),
+        (CENTER_X - 30, BASE_Y - 296, 38, 34, True),
     ]
-    for center_x, bottom_y, half_width, height in slabs:
-        paint_ink_stone(canvas, rng, slab_polygon(rng, center_x, bottom_y, half_width, height))
+    for center_x, center_y, radius_x, radius_y, moss in boulders:
+        paint_boulder(canvas, rng, center_x, center_y, radius_x, radius_y, moss)
     return binarize_alpha(downsample(canvas))
 
 
