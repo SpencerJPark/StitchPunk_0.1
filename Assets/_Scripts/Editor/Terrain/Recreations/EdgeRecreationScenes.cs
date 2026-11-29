@@ -449,7 +449,7 @@ public static class EdgeRecreationScenes
 
     // A 2.1x, 0.55 m lane read as a planter kerb (round 8c).
     // Round 11: the wide pale lane read as a cream parapet; the reference lip is a thin chipped grey edge under the moss.
-    static readonly Color Edges2RimLipMultiplier = new Color(1.25f, 1.22f, 1.2f, 1f);
+    static readonly Color Edges2RimLipMultiplier = new Color(1f, 1f, 1f, 1f);
 
     // Round 12: every wall gets a rock band on the top surface (in from the rim) and a rubble band on the lower surface (out from the foot).
     static readonly Vector4 RecreationRockMargin = new Vector4(1f, 1f, 0.35f, 1f);

@@ -399,6 +399,13 @@ Shader "Painted/Ground"
                      + PaintedRaggedValueNoise(worldXZ / 0.2 + 41.9) * 0.2;
             }
 
+            float RimFillDabCoverage(float2 worldXZ, float fillFraction01)
+            {
+                float dabNoise = PaintedRaggedValueNoise(worldXZ / 0.7 + 331.7);
+                float dabThreshold = lerp(0.72, -0.1, saturate(fillFraction01));
+                return smoothstep(dabThreshold - 0.07, dabThreshold + 0.07, dabNoise);
+            }
+
             // Band width at a world position without the sub-metre bites: the tile art supplies the raggedness.
             float EdgeBandTileWidthAt(float2 position, float wallHeight, float widthPerWallMetre, float noiseOffset)
             {
@@ -539,6 +546,7 @@ Shader "Painted/Ground"
                 float  edgeDebugTileTransition = 0.0;
                 float  edgeDebugWallCut = 0.0;
                 float  edgeDebugBandMask = 0.0;
+                float  edgeDebugMarginMask = 0.0;
                 float  edgeTileBandTopCoverage = 0.0;
                 float  edgeTileBandTopInk = 0.0;
                 float  edgeTileBandFootCoverage = 0.0;
@@ -844,7 +852,9 @@ Shader "Painted/Ground"
                 float edgeBandTopWallHeight = wallAdjacentHeights.y > 0.0001 ? wallAdjacentHeights.y : 4.0;
                 float edgeBandFootWallHeight = wallAdjacentHeights.x > 0.0001 ? wallAdjacentHeights.x : 4.0;
 
-                if (edgeBandTopStrength > 0.0001 && (edgeTileBandFromTiles > 0.5 || (wallRimDistance > 0.0001 && wallRimDistance < 2.95)))
+                if (edgeBandTopStrength > 0.0001 && (rockMarginOn > 0.5
+                    ? (wallRimDistance > 0.0001 && wallRimDistance < 2.95)
+                    : (edgeTileBandFromTiles > 0.5 || (wallRimDistance > 0.0001 && wallRimDistance < 2.95))))
                 {
                     float topBaseWidth = clamp(edgeBandTopWallHeight * _EdgeBandWidthPerWallMetre.x, _EdgeBandWidthClamp.x, _EdgeBandWidthClamp.y);
                     float topLocalWidth = topBaseWidth * lerp(0.45, 1.4, PaintedRaggedValueNoise(wxz / 3.5 + 11.3))
@@ -870,14 +880,15 @@ Shader "Painted/Ground"
                     // Only dab cores survive (snow between dabs is ~2x the band): at 1.35 every snow pixel hid the band (round 12).
                     float topGroundIsBrighter = step(_EdgeBandDabCoreRatio * Luminance(topBandColour), Luminance(col));
                     topMask *= 1.0 - edgeBandKeepTopDabs * topGroundIsBrighter;
-                    // Rock margin: weight 1 at the rim falling to 0 at a width wandering 0.5-3 m on 7-11 m world noise; the fill's own bright
-                    // dabs win over it (soft), so the inner edge is torn by the fill, not by a threshold or a line. Colour: band rock lifted toward the fill.
+                    // Rock margin: rock out to a width wandering 0.5-3 m; world-XZ fill dabs cover it more densely toward the inner edge (solid there, ~10-20% at the rim).
+                    // Dab coverage is a world pattern, not a luminance test (bright snow/sand always beat the rock). Colour: band rock lifted toward the fill.
                     float rockMarginNoise = 0.65 * PaintedRaggedValueNoise(wxz / 7.0 + 211.3) + 0.35 * PaintedRaggedValueNoise(wxz / 11.0 + 147.1);
                     float rockMarginWidth = min(lerp(0.5, 3.0, smoothstep(0.25, 0.75, rockMarginNoise)) * _RockMargin.y, 2.85);
-                    float rockMarginWeight = 1.0 - smoothstep(0.0, rockMarginWidth, wallRimDistance);
-                    float rockMarginFillBrightness = Luminance(col) / max(Luminance(topBandColour), 0.02);
-                    float rockMarginFillWins = smoothstep(0.6 * _EdgeBandDabCoreRatio, 1.1 * _EdgeBandDabCoreRatio, rockMarginFillBrightness) * _RockMargin.w;
-                    float rockMarginMask = rockMarginWeight * (1.0 - rockMarginFillWins);
+                    float rockMarginFillFraction = smoothstep(0.0, rockMarginWidth, wallRimDistance);
+                    float rockMarginFillCoverage = RimFillDabCoverage(wxz, rockMarginFillFraction);
+                    float rockMarginInside = 1.0 - smoothstep(rockMarginWidth - 0.12, rockMarginWidth, wallRimDistance);
+                    float rockMarginMask = rockMarginInside * (1.0 - rockMarginFillCoverage * _RockMargin.w);
+                    edgeDebugMarginMask = saturate(rockMarginMask * rockMarginOn);
                     topMask = lerp(topMask, rockMarginMask, rockMarginOn);
                     topBandColour = lerp(topBandColour, lerp(topBandColour, col, _RockMargin.z), rockMarginOn);
                     // Upper surface darkens toward its band over the ramp width (reference: sand greys over 1-2 m before it tears).
@@ -972,7 +983,12 @@ Shader "Painted/Ground"
 
                 col *= lighting;
                 col = MixFog(col, IN.fogFactor);
-                if (_GroundEdgeDebugView > 0.5)
+                if (_GroundEdgeDebugView > 1.5)
+                {
+                    float3 marginDebugBase = Luminance(col).xxx * 0.45;
+                    col = lerp(marginDebugBase, float3(1.0, 0.0, 0.0), edgeDebugMarginMask);
+                }
+                else if (_GroundEdgeDebugView > 0.5)
                 {
                     float3 edgeDebugBase = Luminance(col).xxx * 0.45;
                     float3 edgeDebugTint = float3(edgeDebugWallCut, edgeDebugTileTransition, edgeDebugBandMask);

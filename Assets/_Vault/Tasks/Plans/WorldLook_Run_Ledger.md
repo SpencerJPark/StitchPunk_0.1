@@ -120,3 +120,29 @@ fill and margin colours, because every bright fill beats every rock colour.
 **Stray files:** `Assets/Terrain/Strategic/Strategic_*` (8 files) are modified by the recreation rebuilds; not committed, not reverted.
 
 **Next (round 3):** one lead: make the margin actually draw (debug view first), D-7 mask, then the rim dab row / teeth / lip outline.
+
+## Entry 4 (2026-11-29, Phase 1 round 3: margin draws, rim row removed) — FAIL, but first round with a visible rock margin
+
+**Root cause of the invisible margin (confirmed):** fill-wins compared luminance; snow and sand always won. Now D-7 coverage mask.
+
+**Changed:** `PaintedGround.shader`: `RimFillDabCoverage(worldXZ, fillFraction01)` (constants: threshold lerp 0.72 to -0.1, patch scale
+0.7 m, soft width 0.07), margin runs whenever `_RockMargin.x > 0` and a rim distance exists, `_GroundEdgeDebugView` 2 = margin as red.
+`PaintedCliffFace.shader`: lip band removed (`lipWeight` 0), rim dashed ink 0, rim dab ROW removed (foot climb kept), `rimSpillMask`
+reuses the top's mask at the rim point. `Edges2RimLipMultiplier` (1.25,1.22,1.2,1) -> (1,1,1,1).
+
+**Verdict (director, contact sheet + Edges1 at full size; structure only):**
+
+| Scene | R1 | R2 | R3 | Biggest structural difference |
+|---|---|---|---|---|
+| Edges1 | FAIL: tier join is an open slot with the tier's east wall twisting through it as a ribbon (x~620-840) | FAIL (closer): a rock band ~80-100 px now sits on the top beside the rim, but it is a flat untextured tint with a metaball inner edge and near-constant width | FAIL: rim spill draws big pale blobs that smear straight down the face as translucent columns; a thin pale knife line still marks the rim; no visible rounded shoulder | Rim spill smears + tier join slot |
+| Edges2 | FAIL: straight left edge, boxy | FAIL: faint | FAIL: toothed strip still there | Boxy outcrop with ribbed face |
+| Edges3 | PASS | closer: sand now breaks into darker patches toward the rim | FAIL: outlined lip remains | Outlined lip + raised pale shelves |
+
+**Strikes:** R2 strike 2 (Edges1, Edges2), R3 strike 2 (all). Next failure of either triggers section 5 escalation 1 (authored texture).
+
+**Cause guess for the smears (for the lead to confirm):** the rim spill evaluates a world-XZ mask on a near-vertical wall, so one
+XZ point covers the whole column below it. Spill on the wall must use wall coordinates (distance along the rim x depth below it).
+
+**Next (round 4, two leads):** (A) shader: rim spill in wall coordinates fading within the shoulder, rounded shoulder shading with no
+knife line, margin gets the rock's own slab/crack texture and a wandering width. (B) scene geometry: Edges1 tier T-junction closed
+(no slot, no ribbon), Edges2 outcrop outline lobed on its left and bottom-right runs.

@@ -461,6 +461,23 @@ Shader "Painted/CliffFace"
                 return lerp(wallValue, planarValue, upFacing);
             }
 
+            float PaintedRaggedHash(float2 latticePoint) { return frac(sin(dot(latticePoint, float2(127.1, 311.7))) * 43758.5453); }
+            float PaintedRaggedValueNoise(float2 position)
+            {
+                float2 cell = floor(position);
+                float2 local = frac(position);
+                float2 smoothLocal = local * local * (3.0 - 2.0 * local);
+                float lowerRow = lerp(PaintedRaggedHash(cell), PaintedRaggedHash(cell + float2(1.0, 0.0)), smoothLocal.x);
+                float upperRow = lerp(PaintedRaggedHash(cell + float2(0.0, 1.0)), PaintedRaggedHash(cell + float2(1.0, 1.0)), smoothLocal.x);
+                return lerp(lowerRow, upperRow, smoothLocal.y);
+            }
+            float RimFillDabCoverage(float2 worldXZ, float fillFraction01)
+            {
+                float dabNoise = PaintedRaggedValueNoise(worldXZ / 0.7 + 331.7);
+                float dabThreshold = lerp(0.72, -0.1, saturate(fillFraction01));
+                return smoothstep(dabThreshold - 0.07, dabThreshold + 0.07, dabNoise);
+            }
+
             half4 frag(Varyings IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
@@ -530,14 +547,14 @@ Shader "Painted/CliffFace"
                     lipValue  = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, lipV), lipGradX, lipGradY, planarUvBase + float2(0.67, 0.9), planarGradX, planarGradY, upFacing).r;
                 }
 
-                // Lip wins over foot wins over body, seams blended over 5 cm.
-                float lipWeight = 1.0 - smoothstep(lipBand - seamHalfWidth, lipBand + seamHalfWidth, heightBelowTop);
+                // Foot wins over body, seams blended over 5 cm; the lip band is removed so the body rock continues to the rim.
+                float lipWeight = 0.0;
                 float footWeight = (1.0 - smoothstep(footBand - seamHalfWidth, footBand + seamHalfWidth, heightAboveFoot)) * (1.0 - lipWeight);
                 float bodyWeight = saturate(1.0 - lipWeight - footWeight);
 
                 bool useGradeColours = _CliffGradeColoursEnabled > 0.5;
                 float3 faceColour = useGradeColours ? _CliffFaceColour.rgb : _FaceColour.rgb;
-                float3 lipColour = useGradeColours ? _CliffLipColour.rgb : _LipColour.rgb;
+                float3 lipColour = faceColour;
                 float3 footColour = useGradeColours ? _CliffFootColour.rgb : _FootColour.rgb;
 
                 float3 albedo = lipValue * lipWeight * lipColour
@@ -645,16 +662,14 @@ Shader "Painted/CliffFace"
                     float rimDepth = max(_CliffSnowCover.y, 0.001);
                     float footClimb = _CliffSnowCover.w;
                     float droopStrength = saturate(_CliffSnowDroop.x);
-                    // Droop mode draws the rim part as hanging lobes, so the dab grids keep only the foot climb.
-                    float rimDabCoverage = droopStrength > 0.0 ? 0.0 : rimCoverage;
 
                     float2 wallPosition = float2(IN.uv.x, heightAboveFoot);
                     float ringTermA;
                     float ringTermB;
                     float ringTermC;
                     float snowDabScale = _CliffWallShape.w > 0.0 ? _CliffWallShape.w : 1.0;
-                    float maskA = RimAndFootDabGrid(wallPosition, 0.32 * snowDabScale, float2(0.0, 0.0), 0.06 * snowDabScale, 0.28 * snowDabScale, rimDabCoverage, rimDepth, footClimb, 1.0, wallHeight, 0.55, 0.85, ringTermA);
-                    float maskB = RimAndFootDabGrid(wallPosition, 0.23 * snowDabScale, float2(0.117, 0.083), 0.06 * snowDabScale, 0.28 * snowDabScale, rimDabCoverage, rimDepth, footClimb, 2.0, wallHeight, 0.55, 0.85, ringTermB);
+                    float maskA = RimAndFootDabGrid(wallPosition, 0.32 * snowDabScale, float2(0.0, 0.0), 0.06 * snowDabScale, 0.28 * snowDabScale, 0.0, rimDepth, footClimb, 1.0, wallHeight, 0.55, 0.85, ringTermA);
+                    float maskB = RimAndFootDabGrid(wallPosition, 0.23 * snowDabScale, float2(0.117, 0.083), 0.06 * snowDabScale, 0.28 * snowDabScale, 0.0, rimDepth, footClimb, 2.0, wallHeight, 0.55, 0.85, ringTermB);
                     float maskC = SnowDabGrid(wallPosition, 0.15, float2(0.051, 0.139), 0.02, 0.045, _CliffSnowCover.z * 0.06, 3.0, wallHeight, 0.5, 0.5, 0.0, 0.0, ringTermC);
 
                     float droopEdgeFactor;
@@ -662,11 +677,12 @@ Shader "Painted/CliffFace"
 
                     float upFacingSnowMask = 0.0;
 
-                    float snowMask = saturate(1.0 - (1.0 - maskA) * (1.0 - maskB) * (1.0 - maskC) * (1.0 - upFacingSnowMask));
-                    // Round 2B: the forced snow lip (a 0.85 cover band along the rim, plus dabs forced solid within 0.1 rimDepth) is removed;
-                    // it read as a constant-width pale stripe. The shoulder now carries only the thinning dab spill, over the margin rock.
+                    // Round 2B: no forced lip or even dab row on the rim; sparse irregular dabs (the ground shader's own noise) spill over the face rock and thin out with depth.
+                    float rimSpillMask = (rimCoverage > 0.0001 && droopStrength <= 0.0) ? RimFillDabCoverage(IN.positionWS.xz, 0.0) * (1.0 - smoothstep(0.0, rimDepth, heightBelowTop)) : 0.0;
+                    float snowMask = saturate(1.0 - (1.0 - maskA) * (1.0 - maskB) * (1.0 - maskC) * (1.0 - upFacingSnowMask) * (1.0 - rimSpillMask));
                     float ringTerm = maskA >= maskB ? (maskA >= maskC ? ringTermA : ringTermC) : (maskB >= maskC ? ringTermB : ringTermC);
                     ringTerm = lerp(ringTerm, 1.0, upFacingSnowMask);
+                    ringTerm = lerp(ringTerm, 0.85, rimSpillMask);
                     float3 snowBlueTint = _CliffSnowColour.rgb * float3(0.78, 0.84, 1.0);
                     // 0.82: unshaded rim snow on the sun-facing shoulder came out brighter than the lit ground snow beside it (round 19).
                     float3 snowAlbedo = 0.82 * lerp(snowBlueTint, _CliffSnowColour.rgb, ringTerm) * lerp(1.0, facetTone, 0.4 * smoothstep(0.3 * rimDepth, 0.45 * rimDepth, heightBelowTop));
@@ -923,9 +939,7 @@ Shader "Painted/CliffFace"
                 }
                 else
                 {
-                    float dashes = smoothstep(0.58, 0.68, InkValueNoise(alongMetres / 1.1 + 5.3));
-                    float chips = step(0.3, InkValueNoise(alongMetres / 0.35 + 17.9));
-                    rimInk = dashes * chips * (1.0 - saturate(_CliffRimInkOff));
+                    rimInk = 0.0;
                 }
                 return footFade * rimInk;
             }
