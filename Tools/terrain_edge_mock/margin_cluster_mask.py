@@ -19,31 +19,34 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUTPUT_PATH = os.path.join(REPO_ROOT, "Assets", "PaintedGround", "Textures", "Cliffs", "MarginClusterMask.png")
 PREVIEW_DIRECTORY = os.path.join(os.path.dirname(__file__), "previews")
 
-# Hand-listed drifts. Each drift: (centre x m, centre z m, [(offset x m, offset z m, radius m, aspect, rotation deg, peak), ...]).
-# Every blob is a plain round or mildly oval disc (aspect <= 1.5), no warp, so thresholded outlines are rounded lobes.
-# Radius 0.15-1.5 m (diameter 0.3-3 m). Big blobs get a low peak (they only survive far from the rim), small ones a high peak.
-DRIFTS = [
-    (0.8, 1.0, [(0.0, 0.0, 1.45, 1.2, 20, 0.55), (1.5, 0.5, 0.6, 1.0, 0, 0.78), (-0.9, 1.3, 0.35, 1.0, 0, 0.9), (0.9, -1.3, 0.22, 1.0, 0, 0.97), (-1.5, -0.6, 0.5, 1.3, 70, 0.82)]),
-    (4.6, 0.4, [(0.0, 0.0, 0.95, 1.3, 100, 0.62), (1.2, -0.4, 0.4, 1.0, 0, 0.88), (-1.1, 0.7, 0.28, 1.0, 0, 0.94), (0.4, 1.2, 0.18, 1.0, 0, 1.0)]),
-    (8.9, 1.6, [(0.0, 0.0, 1.5, 1.15, 160, 0.52), (-1.6, -0.5, 0.7, 1.2, 30, 0.74), (1.4, 1.0, 0.45, 1.0, 0, 0.86), (1.7, -0.9, 0.25, 1.0, 0, 0.95), (-0.4, -1.5, 0.3, 1.0, 0, 0.92), (-1.9, 1.1, 0.16, 1.0, 0, 1.0)]),
-    (2.4, 4.3, [(0.0, 0.0, 0.8, 1.2, 45, 0.66), (0.9, 0.9, 0.35, 1.0, 0, 0.9), (-0.8, -0.9, 0.5, 1.3, 120, 0.8), (-0.3, 1.1, 0.17, 1.0, 0, 1.0)]),
-    (6.6, 4.9, [(0.0, 0.0, 1.25, 1.25, 80, 0.58), (1.3, 0.8, 0.55, 1.0, 0, 0.8), (-1.3, -0.6, 0.38, 1.0, 0, 0.88), (0.6, -1.3, 0.22, 1.0, 0, 0.96), (-0.7, 1.3, 0.3, 1.0, 0, 0.92)]),
-    (10.6, 5.2, [(0.0, 0.0, 0.7, 1.1, 10, 0.68), (-0.9, 0.8, 0.32, 1.0, 0, 0.9), (0.9, -0.7, 0.45, 1.2, 140, 0.82), (0.5, 1.0, 0.16, 1.0, 0, 1.0)]),
-    (0.9, 7.6, [(0.0, 0.0, 1.1, 1.3, 150, 0.6), (1.2, -0.7, 0.5, 1.0, 0, 0.82), (-1.0, 0.9, 0.3, 1.0, 0, 0.92), (0.2, 1.4, 0.2, 1.0, 0, 0.98)]),
-    (4.4, 8.4, [(0.0, 0.0, 1.4, 1.2, 60, 0.54), (1.6, 0.6, 0.65, 1.2, 110, 0.76), (-1.5, -0.8, 0.42, 1.0, 0, 0.86), (0.3, -1.5, 0.28, 1.0, 0, 0.94), (-0.7, 1.4, 0.19, 1.0, 0, 1.0)]),
-    (8.6, 9.0, [(0.0, 0.0, 0.9, 1.15, 35, 0.64), (1.1, 0.5, 0.4, 1.0, 0, 0.88), (-1.0, -0.8, 0.5, 1.3, 90, 0.8), (-0.2, 1.1, 0.2, 1.0, 0, 0.98)]),
-    (11.3, 10.6, [(0.0, 0.0, 0.6, 1.0, 0, 0.72), (-0.8, 0.7, 0.3, 1.0, 0, 0.92), (0.7, -0.6, 0.18, 1.0, 0, 1.0)]),
-    (2.8, 11.2, [(0.0, 0.0, 0.75, 1.2, 130, 0.68), (0.9, -0.6, 0.35, 1.0, 0, 0.9), (-0.8, 0.5, 0.22, 1.0, 0, 0.96)]),
-    (6.9, 11.7, [(0.0, 0.0, 0.55, 1.1, 20, 0.74), (0.8, 0.5, 0.28, 1.0, 0, 0.92), (-0.7, -0.5, 0.17, 1.0, 0, 1.0)]),
-]
-# Scattered single small blobs in the bare lanes between drifts: (x m, z m, radius m, peak).
-SINGLES = [
-    (2.7, 0.2, 0.2, 0.98), (6.8, 1.9, 0.26, 0.95), (11.0, 2.6, 0.17, 1.0), (4.2, 2.6, 0.3, 0.92),
-    (0.4, 3.9, 0.22, 0.97), (8.9, 3.9, 0.18, 1.0), (5.0, 6.4, 0.24, 0.95), (9.3, 7.0, 0.32, 0.9),
-    (2.6, 6.2, 0.17, 1.0), (11.2, 8.0, 0.22, 0.96), (6.6, 9.9, 0.2, 0.98), (0.2, 10.0, 0.28, 0.93),
-    (4.6, 10.6, 0.16, 1.0), (10.0, 11.8, 0.2, 0.97), (1.2, 5.5, 0.3, 0.9), (7.6, 7.4, 0.17, 1.0),
-    (3.6, 1.8, 0.15, 1.0), (10.2, 0.4, 0.24, 0.95), (5.6, 3.2, 0.19, 0.99), (0.3, 11.8, 0.18, 1.0),
-]
+# Round 15A (D-29): the fill crosses the rim, so the mask is clumps of overlapping blobs of clearly different size with a
+# lobed (not disc) outline. Clump centres, blob counts, radii and peaks come from a fixed seed: deterministic, hand-tuned count.
+# A clump's peak is its priority, so a high-peak clump survives a high threshold (it reaches the rim) and hangs lower on the wall.
+CLUMP_COUNT = 40
+RANDOM_SEED = 15
+
+
+def build_clumps():
+    """List of (x, z, radius, aspect, rotation, peak, lobe phase a, lobe phase b, lobe amount) blobs."""
+    generator = np.random.default_rng(RANDOM_SEED)
+    blobs = []
+    for _ in range(CLUMP_COUNT):
+        centre_x, centre_z = generator.uniform(0.0, WORLD_METRES, 2)
+        clump_peak = generator.uniform(0.42, 1.0)
+        blob_count = int(generator.integers(3, 6))
+        for blob_index in range(blob_count):
+            if blob_index == 0:
+                radius = generator.uniform(0.55, 1.15)
+                offset_x = offset_z = 0.0
+            else:
+                radius = generator.uniform(0.22, 0.7)
+                direction = generator.uniform(0.0, 2.0 * math.pi)
+                reach = generator.uniform(0.5, 1.1)
+                offset_x, offset_z = reach * math.cos(direction), reach * math.sin(direction)
+            blobs.append((centre_x + offset_x, centre_z + offset_z, radius, generator.uniform(1.0, 1.6),
+                          generator.uniform(0.0, math.pi), clump_peak * generator.uniform(0.9, 1.0),
+                          generator.uniform(0.0, 6.28), generator.uniform(0.0, 6.28), generator.uniform(0.15, 0.3)))
+    return blobs
 
 
 def periodic_delta(coordinate_a, coordinate_b):
@@ -51,30 +54,20 @@ def periodic_delta(coordinate_a, coordinate_b):
     return delta - WORLD_METRES * np.round(delta / WORLD_METRES)
 
 
-def build_blobs():
-    """Flatten the hand lists into (x, z, radius, aspect, rotation radians, peak)."""
-    blobs = []
-    for centre_x, centre_z, members in DRIFTS:
-        for offset_x, offset_z, radius, aspect, rotation_degrees, peak in members:
-            blobs.append((centre_x + offset_x, centre_z + offset_z, radius, aspect, math.radians(rotation_degrees), peak))
-    for blob_x, blob_z, radius, peak in SINGLES:
-        blobs.append((blob_x, blob_z, radius, 1.0, 0.0, peak))
-    return blobs
-
-
 def render_mask():
     pixel_centres = (np.arange(SIZE) + 0.5) * (WORLD_METRES / SIZE)
     world_x, world_z = np.meshgrid(pixel_centres, pixel_centres)
     mask = np.zeros((SIZE, SIZE), dtype=np.float32)
-    for blob_x, blob_z, radius, aspect, rotation, peak in build_blobs():
+    for blob_x, blob_z, radius, aspect, rotation, peak, phase_a, phase_b, lobe_amount in build_clumps():
         delta_x = periodic_delta(world_x, blob_x)
         delta_z = periodic_delta(world_z, blob_z)
         cosine = math.cos(rotation)
         sine = math.sin(rotation)
         along = (delta_x * cosine + delta_z * sine) / (radius * aspect)
         across = (-delta_x * sine + delta_z * cosine) / radius
-        normalised = np.sqrt(along * along + across * across)
-        # Soft radial falloff: a threshold at any level gives a rounded contour of the same disc.
+        angle = np.arctan2(across, along)
+        lobes = 1.0 + lobe_amount * np.sin(3.0 * angle + phase_a) + 0.6 * lobe_amount * np.sin(5.0 * angle + phase_b)
+        normalised = np.sqrt(along * along + across * across) / lobes
         profile = np.clip((1.3 - normalised) / 0.9, 0.0, 1.0)
         profile = profile * profile * (3.0 - 2.0 * profile)
         mask = np.maximum(mask, peak * profile)
@@ -87,14 +80,33 @@ def save_png(path, grey):
     Image.fromarray(np.stack([grey_bytes] * 3, axis=-1), "RGB").save(path)
 
 
+def report_run_statistics(mask, threshold):
+    binary = mask > threshold
+    runs_per_ten_metres = []
+    run_lengths_metres = []
+    for row in range(0, SIZE, 8):
+        line = binary[row]
+        rolled = np.roll(line, 1)
+        starts = int(np.sum(line & ~rolled))
+        runs_per_ten_metres.append(starts * 10.0 / WORLD_METRES)
+        if starts:
+            edges = np.flatnonzero(line != rolled)
+            for run_start, run_end in zip(edges[::2], edges[1::2]):
+                run_lengths_metres.append((run_end - run_start) * WORLD_METRES / SIZE)
+    print("rim threshold %.3f coverage %.2f; fill clumps per 10 m of rim %.1f; clump length m mean %.2f p10 %.2f p90 %.2f" % (
+        threshold, binary.mean(), np.mean(runs_per_ten_metres), np.mean(run_lengths_metres),
+        np.percentile(run_lengths_metres, 10), np.percentile(run_lengths_metres, 90)))
+
+
 def main():
     mask = render_mask()
     save_png(OUTPUT_PATH, mask)
-    for threshold, name in [(0.30, "t30"), (0.55, "t55"), (0.80, "t80")]:
+    rim_threshold = float(np.percentile(mask, 60.0))
+    report_run_statistics(mask, rim_threshold)
+    print("mask percentiles 30/40/50/60/70/80:", [round(float(np.percentile(mask, p)), 3) for p in (30, 40, 50, 60, 70, 80)])
+    for threshold, name in [(rim_threshold, "rim"), (0.55, "t55")]:
         binary = (mask > threshold).astype(np.float32)
-        tiled = np.tile(binary, (2, 2))
-        save_png(os.path.join(PREVIEW_DIRECTORY, "margin_mask_%s.png" % name), tiled)
-        print(name, "fill coverage %.2f" % binary.mean())
+        save_png(os.path.join(PREVIEW_DIRECTORY, "margin_mask_%s.png" % name), np.tile(binary, (2, 2)))
     print("wrote", OUTPUT_PATH)
 
 

@@ -748,7 +748,8 @@ Shader "Painted/Ground"
                 // Rock margin tops: the layer-boundary highlight rim would outline the top; the margin rock is the boundary there.
                 rim *= 1.0 - step(0.0001, _RockMargin.x) * step(0.0001, wallRimDistance) * (1.0 - step(2.95, wallRimDistance));
                 // Round 14: a pale highlight along a wall foot is never right either; same suppression inside the foot band.
-                rim *= 1.0 - step(0.0001, wallFootDistance) * (1.0 - step(2.95, wallFootDistance));
+                // Round 15A: no step(0.0001) lower bound: the pixels exactly at distance 0 (the foot line itself) kept the highlight, which was the thin cream stroke.
+                rim *= 1.0 - (1.0 - step(2.95, wallFootDistance));
                 PaintedFinish_float(col, macroNoise, _MacroDark.rgb, _MacroLight.rgb, macroStrengthForView, rim, _RimColor, ink, inkColorForView, col);
 
             #if defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
@@ -763,9 +764,10 @@ Shader "Painted/Ground"
                 float footAlongGradientLength = length(awayFromWallGradient);
                 float2 footAlongAwayDirection = footAlongGradientLength > 1e-4 ? awayFromWallGradient / footAlongGradientLength : float2(0.0, 1.0);
                 float footAlong = dot(wxz, float2(-footAlongAwayDirection.y, footAlongAwayDirection.x));
-                float footFringeClusterPresence = smoothstep(0.50, 0.56, PaintedRaggedValueNoise(float2(footAlong / 1.8 + 131.7, 7.0)));
-                float footFringeColumnGate = smoothstep(0.35, 0.5, PaintedRaggedValueNoise(float2(footAlong / 0.25 + 57.1, 11.0)));
-                float footFringeTuftHeight = lerp(0.15, 0.9, PaintedRaggedValueNoise(float2(footAlong / 0.35 + 23.3, 13.0)));
+                // Round 15A (D-31): ~85 % of the foot line, 2-3 gaps of 0.3-0.8 m per 8 m (cluster presence), tufts 0.3-1.0 m; matches the wall strip B channel.
+                float footFringeClusterPresence = smoothstep(0.15, 0.21, PaintedRaggedValueNoise(float2(footAlong / 2.7 + 131.7, 7.0)));
+                float footFringeColumnGate = smoothstep(0.02, 0.08, PaintedRaggedValueNoise(float2(footAlong / 0.25 + 57.1, 11.0)));
+                float footFringeTuftHeight = lerp(0.3, 1.0, PaintedRaggedValueNoise(float2(footAlong / 0.35 + 23.3, 13.0)));
                 float footFringeMask = footFringeClusterPresence * footFringeColumnGate
                     * (1.0 - smoothstep(0.7 * footFringeTuftHeight, footFringeTuftHeight, wallFootDistance));
                 float footStoneGroupGate = step(0.72, PaintedRaggedValueNoise(float2(footAlong / 2.5 + 91.3, 17.0)));
@@ -920,9 +922,11 @@ Shader "Painted/Ground"
                     // Piecewise threshold fitted to the mask's histogram so fill covers ~10 / 35 / 70 % of the margin at 25 / 50 / 75 % of the width
                     // (the old straight ramp gave 4 / 22 / 41 %). Mask is 0 over ~30 % of the tile, so 0.04 at 75 % keeps 70 % reachable.
                     float rockMarginWidthFraction = saturate(wallRimDistance / rockMarginWidth);
-                    float rockMarginFillThreshold = rockMarginWidthFraction < 0.25 ? lerp(1.05, 0.62, rockMarginWidthFraction / 0.25)
-                        : rockMarginWidthFraction < 0.5 ? lerp(0.62, 0.32, (rockMarginWidthFraction - 0.25) / 0.25)
-                        : rockMarginWidthFraction < 0.75 ? lerp(0.32, 0.04, (rockMarginWidthFraction - 0.5) / 0.25)
+                    // Round 15A (D-29): the fill crosses the rim. 0.628 is the 60th percentile of the round-15 MarginClusterMask.png (40 % of the rim
+                    // is fill); PaintedCliffFace.shader PAINTED_MARGIN_RIM_FILL_THRESHOLD must match it. Inner end (0.04 -> -0.05) unchanged.
+                    float rockMarginFillThreshold = rockMarginWidthFraction < 0.25 ? lerp(0.628, 0.45, rockMarginWidthFraction / 0.25)
+                        : rockMarginWidthFraction < 0.5 ? lerp(0.45, 0.25, (rockMarginWidthFraction - 0.25) / 0.25)
+                        : rockMarginWidthFraction < 0.75 ? lerp(0.25, 0.04, (rockMarginWidthFraction - 0.5) / 0.25)
                         : lerp(0.04, -0.05, (rockMarginWidthFraction - 0.75) / 0.25);
                     float rockMarginFillCoverage = smoothstep(rockMarginFillThreshold - 0.04, rockMarginFillThreshold + 0.04, rockMarginClusterPriority);
                     float rockMarginInside = 1.0 - smoothstep(rockMarginWidth - 0.12, rockMarginWidth, wallRimDistance);

@@ -81,14 +81,19 @@ public static class EdgeRecreationScenes
     const float Edges3WaterAboveShelfMetres = 0.25f;
     const float Edges3WaterLevelMetres = Edges3ShelfHeightMetres + Edges3WaterAboveShelfMetres;
     // A 6 cm step over the water reads as a wet edge; 15 cm read as a kerb; 3 cm z-fights with the water surface in blocks (round 7).
-    const float Edges3SandHeightMetres = 1.66f;
+    // World Look round 15B (D-30): the reference sand has a south wall ~2 m tall above the waterline, so the sand stands 2.0 m above the water (1.6 m).
+    const float Edges3SandHeightMetres = 3.6f;
     const float Edges3ShelfHeightMetres = 1.35f;
     // 0.3 m under: faint but visible top-left ledges (0.4 m vanished under the deep colour, round 8).
     // Round 14 (observer): at 0.3 m under it read as a pale slab; the reference shows only a faint dark shape there.
     const float Edges3LeftShelfHeightMetres = 1.22f;
     const float Edges3NeedlesHeightMetres = Edges3SandHeightMetres + 0.35f;
     // A submerged foot makes the needles wall a ~1 m step (63 degree lean); that slope reaches ~2 m out, so the foot extends 2 m.
-    const float Edges3NeedlesFootHeightMetres = 1.0f;
+    // Round 15B: kept 1.01 m below the needles top (was absolute 1.0 when the needles stood at 2.01).
+    const float Edges3NeedlesFootHeightMetres = Edges3NeedlesHeightMetres - 1.01f;
+    // Round 15B: shelf-height ring under the sand's south wall so no deep water shows between the wall foot and the shelf (verifier: 50 px gap in round 14).
+    const float Edges3SandFootRingOutsetMetres = 1.5f;
+    const int Edges3SandSouthFirstPointIndex = 25;
     const float Edges3NeedlesFootOutsetMetres = 2.0f;
 
     // Traced from the owner's yellow geometry lines (sheet_edges3_groundGeometry.png, 2026-11-29); regenerate with
@@ -405,6 +410,8 @@ public static class EdgeRecreationScenes
         if (wallMaterial.HasProperty("_RimTransition")) wallMaterial.SetVector("_RimTransition", RimTransitionValues);
         EditorUtility.SetDirty(wallMaterial);
         TerrainGradeApplier.BindMarginAtlasFromWallMaterial(wallMaterial);
+        EnsureDataMaskImportSettings(MarginClusterMaskPath, TextureWrapMode.Repeat);
+        TerrainGradeApplier.BindMarginClusterMaskGlobal(AssetDatabase.LoadAssetAtPath<Texture2D>(MarginClusterMaskPath));
 
         TerrainGradePreset nightBlue = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_NightBlue.asset");
         if (nightBlue != null)
@@ -928,6 +935,7 @@ public static class EdgeRecreationScenes
             // Overlaps resolve to the later plateau in name-sorted path order, so the shelves sort before "Edges3_Sand" and the sand wins where they overlap.
             CreatePlateau("Edges3_AShelf", root, ProjectAll(camera, Edges3ShelfOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, sharedRockStyle);
             CreatePlateau("Edges3_AConnector", root, ProjectAll(camera, Edges3ConnectorOutline, Edges3ShelfHeightMetres), Edges3ShelfHeightMetres, sharedRockStyle);
+            CreatePlateau("Edges3_ASandFootRing", root, BuildEdges3SandFootRing(camera), Edges3ShelfHeightMetres, sharedRockStyle);
             CreatePlateau("Edges3_ALeftShelf", root, ProjectAll(camera, Edges3LeftShelfOutline, Edges3LeftShelfHeightMetres), Edges3LeftShelfHeightMetres, sharedRockStyle);
             List<Vector2> needlesPoints = ProjectNeedles(camera);
             // "Edges3_ANeedlesFoot" sorts before AShelf, Needles and Sand, so it loses every overlap to them.
@@ -1307,6 +1315,16 @@ public static class EdgeRecreationScenes
             worldPoints.Add(new Vector2(world.x, world.z));
         }
         return worldPoints;
+    }
+
+    // The sand outline's southern run (index 25 to the end, plus point 0) closed by a chord through the sand, pushed outward under the wall.
+    static List<Vector2> BuildEdges3SandFootRing(Camera camera)
+    {
+        List<Vector2> southPixels = new List<Vector2>();
+        for (int pointIndex = Edges3SandSouthFirstPointIndex; pointIndex < Edges3SandOutline.Length; pointIndex++) southPixels.Add(Edges3SandOutline[pointIndex]);
+        southPixels.Add(Edges3SandOutline[0]);
+        List<Vector2> southWorld = ProjectAll(camera, southPixels.ToArray(), Edges3SandHeightMetres);
+        return OffsetPolygonOutward(southWorld, Edges3SandFootRingOutsetMetres);
     }
 
     static List<Vector2> OffsetPolygonOutward(List<Vector2> polygon, float outsetMetres)

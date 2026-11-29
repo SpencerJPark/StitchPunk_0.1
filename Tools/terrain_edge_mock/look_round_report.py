@@ -31,7 +31,7 @@ PANEL_HEIGHT = 450
 THUMB_WIDTH = 500
 CROP_CELL_WIDTH = 280
 CROP_CELL_HEIGHT = 200
-PAIRS_PER_LINE = 4
+PAIRS_PER_LINE = 2
 BACKGROUND_COLOUR = (24, 24, 24)
 TEXT_COLOUR = (225, 225, 225)
 REFERENCE_OUTLINE_COLOUR = (255, 220, 0)
@@ -349,7 +349,9 @@ def main():
         for row in crops_rows:
             crops_sheet.paste(row, (0, offset_y))
             offset_y += row.height
-        crops_sheet.save(os.path.join(round_folder, "crops.png"))
+        crops_path = os.path.join(round_folder, "crops.png")
+        crops_sheet.save(crops_path)
+        print("wrote %s (%d x %d px)" % (crops_path, crops_sheet.width, crops_sheet.height))
     metrics_path = os.path.join(round_folder, "metrics.json")
     with open(metrics_path, "w", encoding="utf-8") as handle:
         json.dump(metrics, handle, indent=2)

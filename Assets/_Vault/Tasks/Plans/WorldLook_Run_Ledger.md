@@ -605,3 +605,39 @@ the round 14 run did NOT produce (missing file: fix).
 
 **Next (round 15, two leads):** (A) shaders: D-29, D-31, the remaining cream foot stroke, margin width that visibly wanders.
 (B) layout + report: D-30, waterline/foam at shores, `crops.png`.
+
+## Entry 18 (2026-11-29, Phase 1 round 15: the fill crosses the rim, near-continuous foot fringe, Edges3 sand raised) — FAIL on Edges2/3 detail; Edges1 to verifier
+
+**Changed.** `PaintedGround.shader`: margin fill threshold at the rim 1.05 -> 0.628 (fitted to the mask's histogram: fill reaches
+the rim along ~40 % of its length); mask re-authored into lobed clumps (`margin_cluster_mask.py`). `PaintedCliffFace.shader`: the
+strip-only dab row removed; rim clumps drawn where `_MarginClusterTex` (now also a GLOBAL, `positionWS.xz / 12`, threshold
+`PAINTED_MARGIN_RIM_FILL_THRESHOLD` 0.628) says fill reached the rim, depth by the clump's excess, lower edge shaped by the strip's
+R channel. Strip B channel re-authored to ~85 % foot coverage. `TerrainGradeApplier.BindMarginClusterMaskGlobal(Texture)`;
+recreation scenes call it. Layout: `Edges3SandHeightMetres` 1.66 -> 3.6; `Edges3NeedlesFootHeightMetres` 1.0 -> needles - 1.01 (2.94);
+NEW plateau `Edges3_ASandFootRing` (shelf height 1.35, sand's southern run pushed out 1.5 m). `crops.png` exists (it always did).
+**Caught before capture:** wall shader compile error (`sampler_trilinear_repeat` undeclared). The lead's own verifier had flagged
+it and the lead dismissed it. RULE for every brief from now on: a verifier's "undeclared identifier" on HLSL is fixed, never
+argued away; shaders have no compile gate outside the Editor.
+
+**Verdict (director; contact sheet + Edges3 full size):**
+- Edges1: the snow now reaches the rim along much of it and the bare rock shows in between; the foot carries a near-continuous
+  pale fringe. At sheet scale this is the closest yet to the reference's rim and foot. Needs a verifier, with reference regions.
+- Edges2: FAIL. The foot fringe, now ~85 % coverage, is drawn in CREAM along the outcrop's foot and the bank's: the fringe colour
+  resolves to the wrong layer (the lower ground there is dark olive grass).
+- Edges3: the sand is now a block with a south wall ~120 px tall, a grey rock margin with sand patches on top, and a striated
+  shelf under the water at its foot: the reference's structure. Wrong: (1) the wall is one flat dark mass with a hard foot line
+  where the reference's wet bank grades softly into the water; (2) the foam line is an ANGULAR polyline round the outer shelf
+  (sharp corners, 1.2 m offshore) where the reference's is a soft curve at the sand's waterline; (3) the needles foot step,
+  lifted to 2.94 m, now stands out of the water as a dark strap block on the east side (the lead warned of this);
+  (4) the foot ring reads acceptably as submerged sand, kept for now.
+
+**Decisions:**
+- D-32 `Edges3NeedlesFootHeightMetres` back to an absolute 1.0 m (submerged, as before round 15). The "keep relative" instruction
+  in my brief was wrong for a step that was meant to be under water.
+- D-33 The foam line follows the WATERLINE of whatever stands out of the water (wall field foot distance at the water's height,
+  or the water mesh's shore distance smoothed), a few px wide, soft and curved; never the outline of a submerged shelf.
+- D-34 A wall that stands in water has no hard foot: the water's depth fade starts at the wall (first ~0.3 m of depth clear),
+  and the wall's bottom ~0.4 m darkens as wet rock, so wall, waterline and water grade into each other.
+
+**Next (round 16):** one lead: Edges2 fringe colour from the real lower-ground layer; D-32, D-33, D-34. Verifier on Edges1 (round
+15 capture) in parallel, quoting reference regions.
