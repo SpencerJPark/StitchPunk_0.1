@@ -1,5 +1,5 @@
 ---
-status: waves 0-2 built 2026-11-28; look rounds 1-4 done, round 5 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+status: waves 0-2 built 2026-11-28; look rounds 1-7 done, round 8 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
 owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
 references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
 look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
@@ -548,6 +548,55 @@ loop). Read that section once. Differences for this spec:
     E3 PASS (ring gone). A5 E1 PASS (rim clumps, foot dabs with gaps) E2 PASS. A6 E1 PASS (face/top .256 vs .248) E2 PASS E3 PASS. A7 E1
     PASS E2 PASS E3 FAIL (sun at 30 deg, still no readable cast shadow). A8 PASS all. A9 PASS all. A10 n/a. A11 n/a. A12 PASS marginal
     (ragged, wet rim, broken ink, visible foam; islands faint). A13 FAIL marginal (not crop-checked this round). A14 PASS all.
+- 2026-11-28 **look round 7** (sheets and overlays `Tasks/Captures/MovableCliffs_LookRound7_2026-11-28/sheet_edgesN_round7.png`,
+  `overlay_edgesN_round7.png`; intermediates round7a/b kept).
+  - **Observer corrections to round 6 (override its table):** Edges1 face texel scale ~3x too coarse (few wide columns), a light/dark
+    stripe pair at every crease (folded fabric), clean face (no snow specks), hard dark rim line with small caps; A0, A3 FAIL. Edges2
+    pines flat pale fern fronds with gaps; outcrop a masonry ruin with a thin free-standing left slab. Edges3 shelf scratched-metal
+    crossing lines, too pale with a hard outline on every side, a black blob in the left water, foggy sand, an ink seam at the sand,
+    the needles meeting the sand as a dark wall; A0, A12 FAIL.
+  - **Built:** Rock atlas = 45 thin columns per 16 m (12-110 px, bulge 5-12 instead of 40-65: the bulge was the curtain), 36-60 short
+    fissures, foot a gentle darkening (the outlined foot mounds read as cave arches). Strata = 7 large warped rock forms, planar lit
+    top band and dark underside, thin fading cracks, x1.7 contrast, vertical wrap (fixes the lip/foot seam rectangle). `Painted/CliffFace`:
+    `_FacetToneSoftness` (continuous facet tone; recreations 0.85, jitter muted with it) and face snow from globals `_CliffSnowColour` /
+    `_CliffSnowCover` (rim spill, body specks, foot climb; clumped soft dabs) pushed by `TerrainGradePreset.wallSnowColour/wallSnowCover`.
+    Ground uv2 wall reach 1.5 -> 3.0 m (`WallDistanceReachMetres`; shader validity 2.95, band caps 2.9; edge-tile hard cut and contact
+    shadow keep their 1.0-1.4 m / 1.5 m widths). `PaintedWater`: `_DepthSoftenMetres` (13-tap ring-averaged depth for colour only, shelf
+    edges fade) and `_FoamLineMaxDepthMetres` (foam only over shallow shelves). Layout: Edges1 main front passes through the tier corner
+    (sliver gone); Edges2 rim without the traced recess (its side walls read as slabs), cave arch on the straight run; Edges3 shelf runs up
+    under the sand (`Edges3_AShelf` / `Edges3_ALeftShelf` sort before Sand so Sand wins overlaps), left shelf 1.2 m, needles step 0.35 m,
+    props (`prop_cards.py`: rock piles, barrel, rock stack via the tree prefab) casting shadows. Pines: dense jagged drooping clump stacks
+    (`pine_card.py`, 4th pass), `Pine_Snow` for Edges1 (tint white). Fills: shelf striations parallel, curving, never crossing; sand fine
+    grain + blue-grey pebbles, no fog; new `Fill_MossTop` (Edges2 outcrop top) with moss drape tufts. `ApplyRecreationWallValues` writes
+    the wall material and the NightBlue/DuskOlive preset values (dapple scale 30, wind 20 deg, stretch 2; DuskOlive wall colours
+    scaled by measured ratio). Edges3 needles shed their fill onto the sand (`_FootDrift` stone, source Forest) instead of hatching.
+    Kelp 1.2 m at alpha .3 (one 3 m kelp blob was the black hole), islands 0.3 m / 2 m reach. Fixture `TerrainWaterBakerPlateauTests`
+    (2 tests): seen failing with the 3x3 max-offset loop reverted (shallow 255 at 0.3 m inside the rim), green restored. Swap guide
+    `Docs/Terrain/MovableCliffsArtSwapGuide.md` (every placeholder incl. `Pine_*`, `Fill_SeaFloor`, `Prop_*`).
+  - **Found:** (1) The first capture after a shader edit renders walls black (async shader compilation): always take a low-res warm-up
+    capture first. (2) Sand 3 cm over the water z-fights in triangle-sized blocks; 6 cm is the floor. (3) The Edges1 diagonal line is a
+    facet corner crease at world x 90.7 (vertical in world, slanted by perspective), not a tile-seam crack (W15 found no crack path).
+    (4) Region means alone pick lucky dapple; a sweep scored on region error minus 0.3 x the 20x6 luminance-grid correlation of the top
+    300 px picked scale 30 / 20 deg (err .103, corr .57 vs .118 / .43 before).
+  - **Decisions (owner asleep, recorded):** continuous facet tone overrides MC-L2's three hard steps for recreations (minor creases read
+    as fabric; juts still step). uv2 reach 3.0 m is global, not recreation-only. Snow on faces is a grade-preset property (one wall
+    material serves every scene). Needles bank = fill drift band, not a ramp.
+  - Measured (capture / reference): Edges1 top .703/.674, top-left .479/.452, face .177/.167 (spread .10/.06), lower .351/.318.
+    Edges2 ground .169/.185, ground-left .176/.148, face .264/.274 (rgb 72,66,59 vs 72,69,64), open wall (1400-1600, 300-380)
+    .311/.293 spread .08/.14, outcrop top .152/.156. Edges3 sand .572/.573 (spread .08/.20), wet band .324/.337, shelf .298/.322,
+    water .172/.170. Line offsets: Edges1 unchanged (rim within ~1 %); Edges2 rim ~1-2 %, outcrop foot ~3 % short at x 1500-1700;
+    Edges3 sand ~1 %, foam ~3 % (was 7.5 % at a 1.8 m offset; 1.0 m now).
+  - Verdict (harsh). **A0 FAIL on all three; Edges1 and Edges3 marginal.** Edges1: one columnar rock mass with snow spill, foot drift
+    climbing the face, snowy pines; fails on too little pale spill and dapple over the upper third, columns leaning with perspective,
+    lower ground .03 bright, blocky snow caps on the pines. Edges2: one continuous wall with the arch, moss top, distinct blue-grey
+    pines; fails because the outcrop reads as a low pale plastered wall (open wall flat, spread .08 vs .14; foot 3 % short), not a tall
+    shaded rock mass, and the khaki pines read pale and washed out. Edges3: pale grainy sand with shadow-casting props, foam on the
+    shelf, shelf fading into the water; fails on even sand (spread .08 vs .20), a 2 px ink seam (the 6 cm Shore face in the dark foot
+    colour), invisible top-left ledges, no foam over the left half of the shelf, faint striations.
+  - Per item: A1 E1 PASS E2 PASS. A2 PASS all. A3 E1 PASS (minor creases soft, juts step, corner creases) E2 PASS marginal. A4 PASS all
+    (jut sliver gone). A5 E1 PASS E2 PASS. A6 PASS all (E1 face/top .25 vs .25; E2 matches the reference order). A7 PASS all (E3 props
+    cast shadows). A8 PASS all. A9 PASS all. A10 n/a. A11 n/a. A12 PASS marginal (ragged, wet rim, faint islands, foam; seam ink line).
+    A13 FAIL marginal (moss drape over the lip seen; bank not crop-checked). A14 PASS all.
 
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff

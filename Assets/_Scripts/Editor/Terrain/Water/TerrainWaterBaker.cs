@@ -259,7 +259,8 @@ public static class TerrainWaterBaker
     // that band reads as shallow water. Re-rasterise with each sample taking the highest offset among its 3x3 neighbours
     // (the interpolated ground then stays at plateau height inside the outline) and use that result for plateau texels only.
     // Underwater plateaus still compare below the surface in the same rasteriser, so they stay water.
-    private static void ReplaceMasksInsidePlateausWithRaisedGroundMasks(
+    // Public only so the EditMode tests assembly can reach it; there is no InternalsVisibleTo.
+    public static void ReplaceMasksInsidePlateausWithRaisedGroundMasks(
         TerrainTileData tileData,
         Vector2Int coordinate,
         int resolution,

@@ -59,7 +59,7 @@ MonoBehaviour:
     edgeTuftSizeScale: 0
     edgeTuftCoverageMin: 0
     rimDarken: 0.6
-    footHatch: 1
+    footHatch: 0
   edgeFringeStrip: {fileID: 0}
   fringeSizeMetres: 3
   fringeStretch: 1

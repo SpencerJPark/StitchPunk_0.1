@@ -50,6 +50,8 @@ Shader "Painted/Water"
         _FoamLineWaveMetres ("Foam line meander amplitude (m)", Range(0, 3)) = 0
         _FoamLineWaveScaleMetres ("Foam line meander scale (m)", Float) = 6
         _FoamLineGapScaleMetres ("Foam line gap noise scale (m, 0 = fine mix)", Float) = 0
+        _DepthSoftenMetres ("Depth soften radius (m, 0 = off)", Range(0, 4)) = 0
+        _FoamLineMaxDepthMetres ("Foam line max water depth (m, 0 = off)", Range(0, 3)) = 0
 
         [Header(Ripple dabs)]
         _RippleDabColor      ("Ripple dab colour (A = strength, 0 = off)", Color) = (0.8, 0.88, 0.9, 0)
@@ -148,6 +150,8 @@ Shader "Painted/Water"
                 float _FoamLineWaveMetres;
                 float _FoamLineWaveScaleMetres;
                 float _FoamLineGapScaleMetres;
+                float _DepthSoftenMetres;
+                float _FoamLineMaxDepthMetres;
             CBUFFER_END
 
             #ifdef UNITY_DOTS_INSTANCING_ENABLED
@@ -202,6 +206,38 @@ Shader "Painted/Water"
                 float orthoEye = lerp(_ProjectionParams.y, _ProjectionParams.z, ortho01);
                 float perspEye = LinearEyeDepth(rawDepth, _ZBufferParams);
                 return lerp(perspEye, orthoEye, unity_OrthoParams.w);
+            }
+
+            // Vertical water depth under a point on the water plane, same maths as the centre sample.
+            // Returns the fallback when the point projects off-screen or behind the camera.
+            float WaterDepthAtWorldPoint(float3 positionWS, float verticalScale, float fallbackDepth)
+            {
+                float4 clip = TransformWorldToHClip(positionWS);
+                if (clip.w <= 0.0001)
+                    return fallbackDepth;
+                float4 screenPos = ComputeScreenPos(clip);
+                float2 tapUV = screenPos.xy / screenPos.w;
+                if (tapUV.x < 0.0 || tapUV.x > 1.0 || tapUV.y < 0.0 || tapUV.y > 1.0)
+                    return fallbackDepth;
+                float tapSceneEye = DepthToEye(SampleSceneDepth(tapUV));
+                float tapWaterEye = DepthToEye(clip.z / clip.w);
+                return max(tapSceneEye - tapWaterEye, 0.0) * verticalScale;
+            }
+
+            // Centre plus two rings of 6 taps (radius and radius * 0.5) averaged, so a depth step becomes a soft gradient.
+            float SoftenedWaterDepth(float3 positionWS, float verticalScale, float centreDepth, float radiusMetres)
+            {
+                float sum = centreDepth;
+                [unroll]
+                for (int tapIndex = 0; tapIndex < 6; tapIndex++)
+                {
+                    float angle = tapIndex * 1.0471976;
+                    float2 direction = float2(cos(angle), sin(angle));
+                    float2 innerDirection = float2(cos(angle + 0.5235988), sin(angle + 0.5235988));
+                    sum += WaterDepthAtWorldPoint(positionWS + float3(direction.x, 0.0, direction.y) * radiusMetres, verticalScale, centreDepth);
+                    sum += WaterDepthAtWorldPoint(positionWS + float3(innerDirection.x, 0.0, innerDirection.y) * radiusMetres * 0.5, verticalScale, centreDepth);
+                }
+                return sum / 13.0;
             }
 
             float HashCell(float2 cell)
@@ -374,7 +410,11 @@ Shader "Painted/Water"
                 half shore = _ShoreWidth > 0.001 ? 1.0h - smoothstep(0.0, _ShoreWidth, d) : 0.0h;
                 half foamEdge = _FoamWidth * lerp(1.0h, n2 * 1.6h, _FoamRaggedness);
                 half foam  = _FoamWidth > 0.001 ? (1.0h - smoothstep(_ShoreWidth, _ShoreWidth + max(foamEdge, 0.01), d)) * (1.0h - shore) : 0.0h;
-                half deep  = smoothstep(0.0, _DepthRamp, vertical);
+                // softened depth drives only the colour ramp; bands and the foam line gate keep the sharp value
+                float colourDepth = vertical;
+                if (_DepthSoftenMetres > 0.0)
+                    colourDepth = SoftenedWaterDepth(IN.positionWS, max(abs(viewDir.y), 0.05), vertical, _DepthSoftenMetres);
+                half deep  = smoothstep(0.0, _DepthRamp, colourDepth);
 
                 half4 col = lerp((half4)_ShallowColor, _DeepColor, deep);
 
@@ -451,6 +491,9 @@ Shader "Painted/Water"
                 }
                 half lineKeep = smoothstep(_FoamLineBreakup - 0.1h, _FoamLineBreakup + 0.1h, lineNoise);
                 half lineGate = lineKeep * (shoreChannelValid ? 1.0h : (1.0h - shore));
+                // only draw the line over shallow shelves; deeper water beside the shore gets none
+                if (_FoamLineMaxDepthMetres > 0.0)
+                    lineGate *= (half)(1.0 - smoothstep(_FoamLineMaxDepthMetres - 0.1, _FoamLineMaxDepthMetres + 0.1, vertical));
                 if (_FoamLineInkColor.a > 0.0h)
                 {
                     float inkDistanceFromLine = abs(lineSource - (lineOffsetMetres + _FoamLineWidth * 1.1));

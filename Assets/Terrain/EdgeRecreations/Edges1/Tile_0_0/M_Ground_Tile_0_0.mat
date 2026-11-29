@@ -75,7 +75,7 @@ Material:
     - _CliffTileSize: 6
     - _ContactShadowStrength: 0.6
     - _FootDriftSourceLayer: 3
-    - _FootDriftWidth: 1.4
+    - _FootDriftWidth: 2.6
     - _FootHatchSpacing: 0.12
     - _FootHatchStripDarken: 0.35
     - _FootHatchWidth: 0.8
