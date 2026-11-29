@@ -1,0 +1,291 @@
+---
+status: wave 0 measured 2026-11-28 (section 8); wave 1 next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
+references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
+look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
+offline attempts: Tasks/Captures/EdgeRecreations_2026-11-28/sheet_edges1-3.png (script Tools/terrain_edge_mock/edge_recreations.py). They FAIL A0; they are traced layouts and a rule sketch, never a judging image.
+---
+
+# Movable Cliffs: plateaus and ramps as objects, cliff look to the Edges recipe
+
+## 0. What the owner wants (2026-11-28, do not re-ask)
+- Plateaus and ramps are **things I can grab**: move, reshape, raise, lower, stack another on top. They must still
+  look fused with the ground, never like a model set on it.
+- Ramps must **walk smoothly**. Today a character "keeps teleporting up" on them.
+- The cliff edges are "closer" but **the bevel is weird**, and **trees must not be outlined** the way they are.
+- **Edges1-3 are the standard** for shape and for mood (dark, graded, limited hues). Judge harshly against them.
+- **1:1 recreations of those three scenes** are the goal (owner, 2026-11-28): "the edges of the references are the
+  standard, they look natural for that world". Edges2 and Edges3 count as much as Edges1; the owner noticed the work
+  kept leaning on Edges1 only. An invented scene is not a look target (the first offline one was rejected).
+- Scope of this spec: the look + movable plateaus and ramps. Biomes and the paint-a-grid world canvas are the next
+  two specs (section 9 holds their outline so nothing here blocks them).
+- Run it with the observer pattern: a smart orchestrator that judges, cheaper subagents that edit.
+
+## 1. Diagnosis (from the references and the wave 5 captures; do not re-derive)
+
+### What the references do that the build does not
+| # | References (Edges1, Edges2) | Built (sheet_05_round2, 05_tall_gameplay) |
+|---|---|---|
+| 1 | The **face is the subject**: 5 to 9 m tall, dark, most of the cliff's screen area | 3 m wall, a thin band between two stripes |
+| 2 | Outline is **faceted**: straight runs, hard corners, small notches. Only dirt banks and shores curve | One smooth wavy curve everywhere, constant width: reads as a ribbon or a road kerb |
+| 3 | Each facet has its own flat tone, with an ink crease at the corner | One tone, evenly spaced vertical stripes |
+| 4 | **No rim stripe.** The top ground runs to the edge; a thin uneven ink line; a chipped lighter lip that belongs to the face | A uniform cream line plus a uniform brown band: the "weird bevel" |
+| 5 | Grass, moss or snow **hangs over the rim** in clumps and **grows up over the foot** | Nothing crosses the rim or the foot |
+| 6 | Lit top, dark face, **cast shadow** and a dark contact shadow at the foot | Top and face close in value, no contact shadow |
+| 7 | Ground is quiet: big soft value shapes, sparse brush marks | High-contrast voronoi cobble on stone tops, the busiest thing on screen |
+| 8 | Large soft cloud shadows and one colour grade tie everything together | Flat, even light |
+| 9 | Trees carry their ink **in the sprite** | A post-process line traces the card rectangles |
+
+### Two causes found in code
+- **Tree outlines.** `RobertsCrossRenderFeature` redraws layers 7 to 10 (mask 1920) with an override normal material
+  (`NormalCapturePass`), so nothing alpha-clips. `TerrainAreaFiller` puts the tree card root on `PathfindingWalls`
+  (layer 8) for nav. The line therefore traces the union of the card quads. `Painted/TreeCard` itself clips correctly in
+  its own DepthOnly and DepthNormals passes.
+- **Ramps are a separate object over a notched ground**: own mesh, own `MeshCollider`, double-sided skirts
+  (`TerraceTileAssembly`, `TerraceRampMeshBuilder`). Units ground themselves with one ray from 0.5 m above the feet
+  (`UnitGravityJob`, `GravityStep.PROBE_HEIGHT`) and snap to the hit with no smoothing. `TerrainTileHeightField` is
+  built from `TerrainTileData.HeightAt`, which knows nothing about terraces, so `TerrainFloorSafetySystem` compares
+  against the wrong height on any terraced ground (a unit in a sunken pit is "0.5 m under the field" every frame).
+  Which of these produces the pop is **not yet measured**: task R0 measures it before anything is changed.
+
+### Why nothing can be moved
+Plateaus are thresholds of a noise field written into per-cell level bytes (`baseTerraceLevels`). There is no object.
+Stacking, reshaping and the tile-seam wall gap (old A8) are all symptoms of that.
+
+## 2. The design in one picture
+```
+TerrainPlateau (scene object, world space)      TerrainRamp (child of a plateau)
+  outline polygon, 6-12 points you drag           snaps to one outline edge
+  heightMetres, cliffStyle, optional parent       widthMetres, runMetres
+            \                                       /
+             v                                     v
+        TerrainSurfaceField (pure, Utils): offset(x, z) in metres above the base terrain
+             |                         |                         |
+     tile mesh builder          TerrainTileHeightField      nav baker (wall where the
+  (ground, faceted walls,        (what units stand on)       offset jumps, open at ramps)
+   tufts; ramp IS ground)
+```
+One function answers "how high is the ground here". The mesh, the units and the nav all read it, so they cannot disagree.
+
+## 3. Decisions (MC-D, final unless the owner overrides)
+
+### Objects
+- **MC-D1 `TerrainPlateau`** (`MonoBehaviours/Terrain/`, persistent scene, same family as `TerrainArea`): closed
+  polygon of control points in world XZ, `heightMetres`, `TerrainCliffStyle cliffStyle`, `TerrainPlateau parent`.
+  It raises the existing `TerrainTerraceEvents`. Its `OnValidate` goes through `TerrainRebakeGate` (startup rebake trap).
+- **MC-D2 Stacking is parenting.** A plateau whose parent is set sits on the parent's top; its outline is clamped
+  at bake to stay `ledgeMetres` (default 3) inside the parent. Depth limit 3. Negative `heightMetres` is a pit.
+- **MC-D3 `TerrainRamp`**: child of a plateau, stores the outline edge index + position along it, `widthMetres`,
+  `runMetres`, `protrudes` (earth wedge outside the outline, default) or cut in. Moving the plateau moves its ramps.
+  Grade above the caravan limit (15 degrees) shows a warning colour on the handle; it is not forbidden.
+- **MC-D4 Few points in, many facets out.** The owner drags 6 to 12 points. At bake the style adds detail
+  deterministically from the plateau's own seed: edge subdivision, small in/out offsets, notches (step in, run, step
+  out). `TerrainCliffStyle.roundness01` 0 = hard corners (rock), 1 = rounded corners and soft bends (dirt bank, shore).
+  Detail is generated in plateau-local space so **moving a plateau never changes its shape**.
+- **MC-D4b Rocky, never round (owner, 2026-11-28, pointing at Edges3).** No plateau, ledge or rock shelf outline is
+  a smooth curve or an even blob. The outline is built from rock-like pieces: straight runs of uneven length (1 to
+  8 m), corners that turn by uneven angles, bites and jutting blocks, and the odd slab that has broken away and sits
+  just off the edge. Look at the rock bank and the underwater shelf around the sand in Edges3, the outcrop in Edges2
+  and the rim in Edges1. Rounding is allowed only on soft materials (sand, dirt), and even there the line wanders.
+  The detail generator's defaults must produce this without the owner placing extra points.
+- **MC-D5 A plateau may cross tile borders.** Every tile bakes the part inside its own rect from the same world-space
+  polygon, so both sides of a seam compute the same wall. No lock band, no per-tile roll.
+- **MC-D6 The ramp is ground.** Inside a ramp footprint the surface field blends linearly from the lower offset to
+  the upper. The tile ground mesh covers it, with the ground material and a worn-dirt paint stamp. No ramp mesh, no
+  skirt, no ramp collider. The wall is emitted only where the offset jumps by more than 0.25 m across the outline, so
+  a ramp opens the wall by itself and the side cheeks are ordinary wall.
+- **MC-D7 `TerrainSurfaceField`** (`Utils/Terrain/`, pure, no Unity objects): input = plateau polygons after
+  detail + ramps; output = offset and "which plateau top" at any world XZ. EditMode-tested.
+- **MC-D8 Units stand on the field.** `TerrainTileHeightField` is baked from base height + surface field at 0.5 m
+  spacing (201 x 201). `TerrainFloorSafetySystem` then holds on plateaus, pits and ramps.
+  **Amended by R0 (section 8):** `UnitGravityJob` keeps its ray. The pop was the ramp collider sitting outside
+  `groundLayerMask`, so a ramp that is part of the tile ground mesh and collider (MC-D6, layer Ground) fixes it.
+  Unit capsules collide with no terrain layer, so **tall wall faces (offset jump of 1.5 m or more) are also emitted as
+  a separate wall collider on `PathfindingWalls` (layer 8)**. The capsule collides with layer 8, so the mover slides
+  along the face, and the nav baker's `CheckSphere` sees it. Low ledges get no wall collider: units step up them
+  through the 0.5 m probe. No Y smoothing is built in wave 2; the owner judges the ledge step at the wave 2 ⏸.
+- **MC-D9 Generate places objects.** The plateau pass of `TerrainGenerateTool` emits `TerrainPlateau` and
+  `TerrainRamp` objects under a `Generated` root carrying `TerrainGeneratedMarker`; a hand edit locks one (existing
+  `TerrainGeneratedLockWatcher`). "Regenerate tile" replaces only unlocked objects centred in that tile.
+  Every tall plateau gets at least one ramp; low ledges (0.5 to 0.7 m) get none.
+- **MC-D10 Removed in the same wave that replaces them:** `baseTerraceLevels`, `handTerraceLevels`, both step-kind
+  arrays, `rollIndex`, `TerraceRamp` + `TerraceRampMeshBuilder`, the noise plateau field and
+  raster, the lip and foot ribbons. No migration: generated worlds are regenerated (RandomWorld, TerrainWorld).
+
+### Tools (EditorStyleGuide.md applies; audit R01, R02, R07, R12 at minimum; captures before and after)
+- **MC-D11a The brush stays, and it makes objects (owner, 2026-11-28: "I draw the plateau with the brush but can
+  later adjust it with 3D effects").** The plateau brush is the main way to create and reshape. Painting on bare
+  ground starts a new `TerrainPlateau` on mouse-up; painting from inside a plateau grows it; the erase modifier
+  carves it; painting on a selected top starts a stacked one. The stroke is never stored as level bytes: on mouse-up
+  the painted footprint is traced and simplified into the plateau's control points (one point per 6 to 10 m of
+  outline), so the result is an ordinary object and every gesture in MC-D11 works on it afterwards. Brush size,
+  height snap and cliff style come from the panel. Two brushed plateaus of the same height and style that touch
+  merge into one; a carve that cuts one in two makes two objects. Only the brush's storage is removed by MC-D10
+  (`handTerraceLevels`, step-kind bytes); the gesture is kept and re-pointed. Rocky detail (MC-D4b) is applied to
+  the traced outline exactly as for a hand-placed one, so a round brush dab still bakes rocky.
+- **MC-D11 Scene view first (the 3D adjustments).** Plateaus tool in the Terrain Editor rail (replaces Terraces):
+  click selects; drag the top moves; drag a point reshapes; click an edge adds a point; Delete removes it; drag the
+  rim handle up or down sets height with snaps (0.7, 3, 6, 9 m); draw on a selected top = new stacked plateau;
+  drag outward from an edge = new ramp, with width and run handles. Pattern: `TerrainRoadTool`; gate on
+  `TerrainEditorVisibility.ToolsLive`; hints through `TerrainToolOverlay`.
+- **MC-D12 Feel budget.** While dragging: outline + a flat extruded ghost only, every frame. On mouse-up: final
+  rebuild of the touched tiles. Budget G1: mouse-up to final look in 1.5 s or less for a plateau inside one tile
+  (today's full tile rebuild is about 6.5 s, so the builder must rebuild only walls, tufts and the touched ground cells).
+- **MC-D13 Panel is small**: style picker (swatches), height, seed "reshuffle detail", ramp list. No form-only tab.
+
+### Look (each maps to a row of the table in section 1)
+- **MC-L1 Height.** Tall steps 5 to 9 m (style range), low ledges 0.5 to 0.7 m. Face leans back 6 to 10 degrees.
+- **MC-L2 Facets.** Wall vertices only at detailed-outline points; normals flat per facet; face tone quantised to
+  three steps from facet-versus-sun; a 3 to 5 cm ink crease at every corner.
+- **MC-L3 Face art = one strip atlas per style** (`CliffFace_<Style>.png`, tiles along the wall every 16 m): lip band
+  (top 0.6 m, chipped, lighter), body (world-metre tiling, ink cracks of uneven length with forks), foot band (bottom
+  1 m, darker). Bands are anchored top and bottom, so a 0.7 m ledge and a 9 m cliff both read. Placeholders are
+  generated by exporting the crack routine of `cliff_look_target.py`; the owner repaints them (swap guide row).
+- **MC-L4 No stripes.** The top biome's ground runs to the rim. One ink line, 2 to 5 cm, width varied by noise.
+- **MC-L5 Tufts.** Alpha-clipped cards from an `EdgeTufts_<Biome>.png` atlas along the rim (hanging 0.15 to 0.5 m)
+  and the foot (rising 0.2 to 0.6 m over the face), clumped by world noise to 30 to 95 % coverage. Rim tufts use the
+  top's biome, foot tufts the lower one; sand and bare stone have none. One dressing mesh per tile.
+- **MC-L6 Shadow.** Walls cast real shadows. A contact shadow is drawn in the ground shader from distance-to-foot
+  (0 to 1.5 m), not with decal projectors.
+- **MC-L7 Cloud dapple.** One world-space scrolling soft noise multiplied in `PaintedLighting_float` (global strength
+  and scale; 0 = off). It reaches ground, walls, ribbons and tree cards, since they share that function.
+- **MC-L8 Quiet ground.** Stone tops lose the voronoi cobble: three-tone fill with sparse long slab cracks. Rule
+  for every ground layer: luminance spread inside one biome 12 % or less at the gameplay camera.
+- **MC-L9 Mood = the references.** `TerrainGradePreset` asset (palette tints, ambient, cloud strength, URP colour
+  adjustments): `DuskOlive` (Edges2, default), `NightBlue` (Edges1), `RainGrey` (Edges3). Value order is a rule:
+  lit top > lower ground > face, with face luminance 0.35 to 0.6 of its top.
+- **MC-L10 Decals.** New rows in the existing `TerrainDecalSet`: brush-mark tufts, pebbles, fallen rock at cliff
+  feet (within 2 m of a tall foot), worn dirt at both ends of every ramp. Density through the existing planner.
+- **MC-L11 Trees.** Tree renderers leave the Roberts cross mask (corrected by T0, section 8). The traced trees are the
+  interactable `Tree` prefab instances: `TerrainAreaFiller` calls `SetLayerRecursively(instance, navigationLayer)`
+  (lines 283 and 455), which moves their `tree1` and `StumpCard` renderers to layer 8. Only GameObjects that carry a
+  `Collider` get layer 8; renderers keep their prefab layer. `Cards_n` dressing meshes are already on layer 0.
+  Their ink stays in the sprite.
+- **MC-L12 Ground edges and the shore are in scope (Edges3, and the Edges2 dirt bank).** One rule for every
+  ground-to-ground and ground-to-water edge, sketched as `ragged` in `edge_recreations.py`: distance to the clean
+  outline plus noise at three sizes (about 4 m, 1.2 m, 0.4 m), cut at zero. Then the dressing, each optional per
+  edge set: a darker wet rim just inside, pebble or tuft islands just outside, an ink line that breaks and swells,
+  a pale foam line following the waterline, and drawn underwater shelves (pale slabs with long ink striations).
+  A low ledge (Edges2 left, Edges3 top right) is this edge plus a 0.3 to 0.7 m dark step and hatching.
+  How this meets `TerrainEdgeTiles_System.md` (painted 16-case sets) is MC-Q5.
+- **MC-L13 Recreation scenes.** `Assets/Scenes/EdgeRecreations/Edges1.unity`, `Edges2.unity`, `Edges3.unity`: terrain
+  laid out from the outlines traced in `edge_recreations.py` (pixel coordinates at 2000 x 1125), camera matched to
+  the screenshot, grade preset per scene (NightBlue, DuskOlive, RainGrey). Characters, creatures and fire are left
+  out; trees, rocks and the cave arch are in, because they sell the edges. Every look round captures all three.
+
+## 4. Execution protocol (observer pattern)
+Use section 4 of `Tasks/Verification/NaturalCliffs_System.md` unchanged (roles, token rules, brief template, per-wave
+loop). Read that section once. Differences for this spec:
+- The orchestrator is the **strongest model available**; it writes briefs, runs every gate and every Unity MCP step,
+  judges sheets, commits. It writes no feature code. Workers are `worker` on Sonnet (two named files at most);
+  greps and inventories are `verifier` on Haiku; diff reviews are `verifier` on Sonnet.
+- **Look iteration belongs to workers too.** The orchestrator opens one sheet per recreation scene per round: the
+  reference on the left, the capture on the right, nothing else. Three sheets, never only Edges1.
+- A look round names the failed row of section 1 in the worker brief and pastes the MC-L paragraph. Never "make it
+  look like the reference".
+- `ListAgents` first. A peer session on main means a worktree (Library junction for the gate).
+
+## 5. Waves
+| Wave | Tasks | Ends with |
+|---|---|---|
+| 0 Measure | **R0** ramp trace: PlayMode probe logs a unit's Y per frame walking each ramp kind and a 0.7 m ledge; name the cause. **T0** tree line: move one card off layer 8, capture before/after. **P0** [parallel-safe, Haiku] inventory every reader of the fields in MC-D10 and every `TerraceRamp` use. **B0** time a one-tile rebuild by stage. Baseline sheet. | Findings appended to section 8; R0 may amend MC-D8 |
+| 1 Field | `TerrainPlateau`, `TerrainRamp`, `TerrainCliffStyle` [parallel-safe]; `TerrainSurfaceField` + detail generator + fixtures F1 to F4 [parallel-safe] | gate + fixtures |
+| 2 Fuse | Tile mesh builder reads the field (ground, faceted walls, ramp as ground); `TerrainTileHeightField` at 0.5 m; nav baker walls from offset jumps; delete MC-D10; hand-place 3 plateaus + 2 ramps in RandomWorld | ⏸ owner walks a ramp and a ledge; hole check 0 |
+| 3 Look | Build the three recreation scenes (L13) first, with what exists, as the baseline sheets; then L12 edge rule + shore; L2/L3 wall shader + placeholder atlas; L5 tufts; L6 contact shadow; L7 dapple; L8 stone fill; L9 presets; L10 decal rows; L11 trees [each parallel-safe, one shader or builder per worker] | sheet round 1 |
+| 4 Tools | Plateau brush re-pointed at objects (D11a: `TerrainTerraceBrush` rewritten, footprint trace + simplify as a pure, tested function), Plateaus scene tool (D11), ghost + partial rebuild (D12), panel (D13), generator pass + regenerate tile (D9) | ⏸ owner gestures; UI captures per the style guide |
+| 5 Rounds | Look rounds until every A item passes; swap guide rows; `Terrain.md`; retire to Verification with `verify-movable-cliffs.md` | commit |
+
+## 6. Acceptance by look (the three recreation scenes, each side by side with its reference)
+- **A0** Each recreation scene, at thumbnail size and at full size, reads as the same place as its reference: same
+  silhouettes, same edge character, same value structure. All three must pass; a pass on Edges1 alone is a fail.
+- **A14** (all three) No plateau or shelf outline reads as round, oval or evenly wavy. Laid over the reference, the
+  recreation's rock outline has the same mix of straight runs, corners, bites and jutting blocks.
+- **A12** (Edges3) The sand edge has a ragged outline, a wet rim, pebble islands, a broken ink line and a foam line.
+- **A13** (Edges2) The dirt bank reads as a low step with hatching; the outcrop's grass cap droops over a paler lip.
+- **A1** A tall cliff's face takes more screen height than its rim and foot dressing together.
+- **A2** Rock outlines show straight runs, hard corners and at least one notch per 30 m; a dirt-bank style curves.
+- **A3** Adjacent facets differ in tone; every corner has a crease line.
+- **A4** No band of constant width anywhere along rim or foot.
+- **A5** Tufts cross the rim and the foot in clumps with gaps; no even comb.
+- **A6** Value order holds (MC-L9), measured from the capture.
+- **A7** A cast shadow and a contact shadow are visible on the lower ground.
+- **A8** No ground layer is busier than the cliff face (MC-L8 measure).
+- **A9** No line traces a tree card; trees still read against the ground.
+- **A10** A ramp reads as the same earth as the ground at both ends: no seam, no skirt, no hole (magenta check 0).
+- **A11** A stacked plateau reads as rock on rock, with its shadow on the lower top.
+
+## 7. Fixtures and guards (each must fail when its fix is reverted, or be deleted)
+- **F1** Field: the offset is the same value from both tiles at 200 points on a shared seam.
+- **F2** Moving a plateau by (dx, dz) moves every detailed outline point by exactly that.
+- **F3** Across a ramp footprint the offset is continuous (max step between 0.25 m samples under the 0.25 m wall threshold).
+- **F4** A stacked child clamps `ledgeMetres` inside its parent.
+- **F5** PlayMode: a unit walked up a ramp has no frame-to-frame Y change above (speed x dt x 1.5 x max grade) + 2 cm.
+- **F6** PlayMode: a unit standing in a pit and on a plateau top is not moved by `TerrainFloorSafetySystem`.
+- **G1** Mouse-up to final look, one-tile plateau, 1.5 s or less. **G2** Tile rebuild no slower than B0's baseline.
+
+## 8. Findings log (append; newest last)
+- 2026-11-28 spec written. Editor was closed, so nothing here was measured in Play.
+- 2026-11-28 offline recreation attempts (numpy + OpenCV, traced outlines, sampled colours). Verdict: **all three
+  fail A0**. What held up: traced layout, sampled palettes, the value structure, the `ragged` edge rule (Edges3 sand
+  is the closest result). What did not: every surface that is hand-drawn in the references (ringed snow dabs, the
+  face's brushwork and cracks, fringe hairs, needle ground, water flecks, trees). Noise-made fills read as
+  camouflage, not paint. Conclusion: geometry, edges-by-rule and lighting can be procedural; **the fills and
+  dressing must be drawn art in atlases** (MC-Q1 is therefore the first decision of wave 3, not a detail).
+- 2026-11-28 **wave 0** (Editor open, RandomWorld 3x3, evidence in `Tasks/Captures/MovableCliffs_Wave0_2026-11-28/`).
+  - **R0 cause, proven by A/B.** The ramp `MeshCollider`s (`TerraceRamp_n`, created by `TerraceTileAssembly`) are
+    on layer 0, and `NavGridSettings.groundLayerMask` is 136 (layers 3 and 7). Inside a ramp footprint the ground is
+    notched, so the gravity ray hits nothing. The unit free-falls until it is 0.5 m under the height field, then
+    `TerrainFloorSafetySystem` lifts it: +0.40 to +0.50 m every ~14 frames, the owner's "keeps teleporting up".
+    Probe: MaleCitizen, AI off, 3 m/s, every ramp both ways. As-is, the 10 Straight ramps show 2 to 8 pops and
+    23 to 101 airborne frames per pass. With layer 0 added to the mask at runtime: **0 pops, 0 airborne frames,
+    largest rise 7.5 cm per frame**.
+  - **R0, walls.** The unit capsule's `CollidesWith` is 0xFFFFF980 (it excludes layers 0 to 6, so Ground too). The
+    mover therefore never meets terrain. A 0.7 m low ledge is climbed in two frames (+0.30, +0.18 m) through the
+    0.5 m probe. Walking into a 3 m face goes straight through: inside the plateau the ray finds no ground and the
+    field (base height, no terraces) holds the unit under the top with repeated 0.4 to 0.5 m pops. Both feed the
+    MC-D8 amendment (wall collider on layer 8, field with terraces).
+  - **T0.** The traced trees are the 1,442 interactable `Tree` prefab instances, whose renderers sit on layer 8.
+    Moving those render entities to layer 0 at runtime (`RenderFilterSettings.Layer`) removes the polygon lines,
+    and the trees still read through their sprite ink. MC-L11 corrected. Trap: a same-call `Camera.Render` after a
+    `RenderFilterSettings` change draws the moved entities as missing; capture in a separate call.
+  - **P0** inventory: `P0_inventory.md` (12 files touch 3 or more removal groups; wave 2 splits those first).
+  - **B0.** On Tile_-1_-1 (45k verts, 4 ramps), one synchronous `TerrainTileBuilder.Rebuild` takes **0.69 s**:
+    terraced mesh 0.19 to 0.26 s, `ApplyTerraceCornerLevels` 0.18 to 0.20 s, collider cook 0.02 s, ramp and
+    dressing children 0.01 s, and about 0.25 s to persist and save the 10 MB data asset. 0.18 s of follow-up editor
+    frames came after it, then none for 15 s. The 6.5 s in MC-D12 does not reproduce. G2's baseline is 0.69 s. The
+    cost that matters for G1 is a scene save, which triggers the nav auto-bake (~1 min per tile), so D12's mouse-up
+    must not save the scene.
+  - **Startup rebake trap.** `TerraceRamp.Update` (ExecuteAlways) sees a pose "change" on its first tick after every
+    load and raises `TerraceChanged` (104 startup events in `Logs/Editor.log`). Today that rebuilt and dirtied all
+    nine RandomWorld `Tile_*_Data.asset` files. They are left uncommitted for the owner. MC-D3's `TerrainRamp` must
+    seed its last pose in `OnEnable` and raise through `TerrainRebakeGate`.
+  - **Baseline sheets** `sheet_baseline_edges1-3.png` (reference, reference-angle capture, gameplay capture). All
+    three fail A0, as expected. Walls are a dark kerb ribbon under a constant cream lip (A1, A2, A4), outlines are
+    smooth curves (A14), tiles -1,0 and 0,-1 have a flat mauve-brown plateau fill, tree hulls are traced (A9), and a
+    thin light seam line runs from a ramp corner (A10). The 3x3 has no water (the river runs at x 170), so Edges3's
+    shore has no baseline counterpart until the wave 3 recreation scene.
+
+## 9. What comes next (outline only; each becomes its own spec)
+**Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff
+style and plateau rules (count, size, height range, stacking chance, ramp rule), scatter and decal sets, structure
+recipes (existing `TerrainFeatureRecipe`), grade preset, base height shape. Biome borders blend over a band, not at
+the tile line. This spec keeps every look value on `TerrainCliffStyle` / `TerrainGradePreset` / decal sets so a biome
+only has to reference them.
+
+**World canvas.** One `TerrainWorldMap` asset: a grid of cells (one cell = one 100 m tile) starting at the centre and
+growing outward, each cell painted with a biome; strokes drawn across cells for roads, rivers, lakes, rail. It feels
+like drawing: paint, stroke, erase, nothing is generated yet. **Generate** turns cells into tile scenes and strokes
+into the existing road, water and feature objects; everything generated is an editable, lockable object (MC-D9 is the
+first case of that rule). Double-click a cell opens that tile and frames the Scene view; closed tiles stay closed and
+draw through the existing preview. It grows out of the Tiles panel's Painter2D map.
+
+## 10. Open decisions
+- [ ] **MC-Q1 (blocks wave 3)** Where does the drawn art come from: ground fills, cliff faces, tufts, dabs, water
+      flecks in the references' hand-drawn style. Owner draws them (as with NatureAtlas), or an outside source.
+      Procedural placeholders cannot pass A0 (section 8).
+- [ ] **MC-Q5** Edges by rule (MC-L12, noise-cut in the shader, any outline) or by the painted 16-case edge sets of
+      `TerrainEdgeTiles_System.md`, or the rule for shape with painted dressing on top (assumed).
+- [ ] **MC-Q2** Pits (negative plateaus): keep in this spec (assumed, they are free with the field) or defer?
+- [ ] **MC-Q3** May units drop off a low ledge anywhere (assumed yes, 0.7 m) and never off a tall cliff? R0 adds: today
+      they also step UP a 0.7 m ledge anywhere, in two frames (assumed kept; owner judges it at the wave 2 ⏸).
+- [ ] **MC-Q4** Grade preset per scene for now (assumed), moving to per biome with the Biomes spec?

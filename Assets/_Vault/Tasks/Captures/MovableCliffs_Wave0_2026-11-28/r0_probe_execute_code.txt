@@ -1,0 +1,79 @@
+// R0 probe (Movable Cliffs wave 0, 2026-11-28). Paste as the body of mcp__UnityMCP__execute_code in Play mode,
+// safety_checks false, compiler codedom. Walks MaleCitizen along every TerraceRamp both ways at 3 m/s, AI off,
+// first with the real ground mask, then with layer 0 added. One CSV row per frame.
+// Analyse: gunzip the .csv.gz, then `python r0_analyse.py <csv> [leg]`.
+var world = Unity.Entities.World.DefaultGameObjectInjectionWorld;
+var em = world.EntityManager;
+string outPath = @"<scratchpad>\r0_trace_ab.csv";
+System.IO.File.WriteAllText(outPath, "leg,label,frame,dt,x,y,z,grounded,vv,surfaceY,fieldY\n");
+var sampler = typeof(TerrainHeightSampler).GetMethod("TrySampleGroundHeight"); // `in` argument: CodeDom cannot call it directly
+Unity.Entities.Entity unit = Unity.Entities.Entity.Null;
+var q = em.CreateEntityQuery(typeof(Unity.Transforms.LocalTransform), typeof(DotsMovementToolkit.Gravity), typeof(DotsMovementToolkit.Movement));
+foreach (var e in q.ToEntityArray(Unity.Collections.Allocator.Temp)) if (em.GetName(e) == "MaleCitizen") unit = e;
+if (unit == Unity.Entities.Entity.Null) return "no citizen";
+var navQuery = em.CreateEntityQuery(typeof(DotsMovementToolkit.NavGridSettings));
+var navEntity = navQuery.GetSingletonEntity();
+uint originalMask = em.GetComponentData<DotsMovementToolkit.NavGridSettings>(navEntity).groundLayerMask;
+var legs = new System.Collections.Generic.List<Vector4>(); var labels = new System.Collections.Generic.List<string>();
+var ramps = UnityEngine.Object.FindObjectsByType<TerraceRamp>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+for (int pass = 0; pass < 2; pass++) {
+  int ri = 0;
+  foreach (var r in ramps) {
+    float yaw = r.YawDegrees * Mathf.Deg2Rad; Vector2 fwd = new Vector2(Mathf.Sin(yaw), Mathf.Cos(yaw));
+    Vector2 c = r.CentreXZ; float half = r.runMetres * 0.5f + 3f;
+    Vector2 a = c - fwd * half, b = c + fwd * half;
+    string k = (pass == 0 ? "asis_" : "mask0_") + r.kind + "_" + r.gameObject.scene.name + "_" + ri;
+    legs.Add(new Vector4(a.x, a.y, b.x, b.y)); labels.Add("ramp_AB_" + k);
+    legs.Add(new Vector4(b.x, b.y, a.x, a.y)); labels.Add("ramp_BA_" + k);
+    ri++;
+  }
+}
+int halfCount = legs.Count / 2;
+int[] state = new int[] { 0, -1 };
+float[] legTime = new float[] { 0f };
+string[] offNames = new string[] { "AStarFollower", "DStarLiteFollower", "FlowFieldFollower", "PathRequest", "UtilityBrain" };
+var sb = new System.Text.StringBuilder();
+EditorApplication.CallbackFunction cb = null;
+cb = () => {
+  if (!EditorApplication.isPlaying) { EditorApplication.update -= cb; return; }
+  var w = Unity.Entities.World.DefaultGameObjectInjectionWorld; if (w == null) return; var m = w.EntityManager;
+  m.CompleteAllTrackedJobs();
+  if (!m.Exists(unit)) { EditorApplication.update -= cb; System.IO.File.AppendAllText(outPath, "#unit gone\n"); return; }
+  foreach (var t in m.GetComponentTypes(unit, Unity.Collections.Allocator.Temp)) { if (t.IsEnableable) { string n = t.GetManagedType().Name; foreach (var fn in offNames) if (n == fn) m.SetComponentEnabled(unit, t, false); } }
+  int li = state[0];
+  var navSettings = m.GetComponentData<DotsMovementToolkit.NavGridSettings>(navEntity);
+  uint wantedMask = li >= halfCount ? (originalMask | 1u) : originalMask;
+  if (navSettings.groundLayerMask != wantedMask) { navSettings.groundLayerMask = wantedMask; m.SetComponentData(navEntity, navSettings); }
+  if (li >= legs.Count) { navSettings.groundLayerMask = originalMask; m.SetComponentData(navEntity, navSettings); EditorApplication.update -= cb; System.IO.File.AppendAllText(outPath, "#done\n"); return; }
+  var pws = m.CreateEntityQuery(typeof(Unity.Physics.PhysicsWorldSingleton)).GetSingleton<Unity.Physics.PhysicsWorldSingleton>();
+  var filter = new Unity.Physics.CollisionFilter { BelongsTo = ~0u, CollidesWith = wantedMask, GroupIndex = 0 };
+  var fields = m.CreateEntityQuery(typeof(TerrainTileHeightField)).ToComponentDataArray<TerrainTileHeightField>(Unity.Collections.Allocator.Temp);
+  var lt = m.GetComponentData<Unity.Transforms.LocalTransform>(unit);
+  var g = m.GetComponentData<DotsMovementToolkit.Gravity>(unit);
+  var mv = m.GetComponentData<DotsMovementToolkit.Movement>(unit);
+  Vector4 leg = legs[li];
+  Unity.Mathematics.float3 p = lt.Position;
+  System.Func<float, float, float> surface = (sx, sz) => { var inp = new Unity.Physics.RaycastInput { Start = new Unity.Mathematics.float3(sx, p.y + 25f, sz), End = new Unity.Mathematics.float3(sx, p.y - 25f, sz), Filter = filter }; Unity.Physics.RaycastHit h; return pws.CollisionWorld.CastRay(inp, out h) ? h.Position.y : float.NaN; };
+  if (state[1] < 0) {
+    float sy = surface(leg.x, leg.y);
+    lt.Position = new Unity.Mathematics.float3(leg.x, (float.IsNaN(sy) ? p.y : sy) + 0.02f, leg.y);
+    g.verticalVelocity = 0f; m.SetComponentData(unit, lt); m.SetComponentData(unit, g);
+    mv.targetPosition = lt.Position; mv.moveSpeed = 3f; mv.isRunning = false; m.SetComponentData(unit, mv);
+    state[1] = 0; legTime[0] = 0f; return;
+  }
+  state[1]++; legTime[0] += Time.deltaTime;
+  object[] args = new object[] { fields, p, 0f };
+  bool hasField = (bool)sampler.Invoke(null, args);
+  float fy = (float)args[2];
+  sb.Append(li).Append(',').Append(labels[li]).Append(',').Append(Time.frameCount).Append(',').Append(Time.deltaTime.ToString("F4")).Append(',')
+    .Append(p.x.ToString("F3")).Append(',').Append(p.y.ToString("F3")).Append(',').Append(p.z.ToString("F3")).Append(',').Append(g.isGrounded ? 1 : 0).Append(',')
+    .Append(g.verticalVelocity.ToString("F3")).Append(',').Append(surface(p.x, p.z).ToString("F3")).Append(',').Append(hasField ? fy.ToString("F3") : "nan").Append('\n');
+  Vector2 dir = new Vector2(leg.z - leg.x, leg.w - leg.y); float total = dir.magnitude; dir /= total;
+  Vector2 rel = new Vector2(p.x - leg.x, p.z - leg.y); float along = Vector2.Dot(rel, dir);
+  if (along >= total - 0.2f || legTime[0] > 6f) { System.IO.File.AppendAllText(outPath, sb.ToString()); sb.Length = 0; state[0]++; state[1] = -1; return; }
+  // Same target rule as PlayerFollowerSystem: 50 m ahead at the unit's own height.
+  mv.targetPosition = new Unity.Mathematics.float3(p.x + dir.x * 50f, p.y, p.z + dir.y * 50f); mv.moveSpeed = 3f; mv.isRunning = false;
+  m.SetComponentData(unit, mv);
+};
+EditorApplication.update += cb;
+return "legs " + legs.Count + " originalMask " + originalMask;
