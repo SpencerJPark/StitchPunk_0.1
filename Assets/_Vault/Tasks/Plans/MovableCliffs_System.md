@@ -1264,6 +1264,84 @@ loop). Read that section once. Differences for this spec:
 | A13 | n/a | MARGINAL (bank passes; droop pennants) | n/a |
 | A14 | MARGINAL (flat-floored trough unchanged) | PASS | PASS |
 
+- 2026-11-29 **look round 17, phase 0: where the edge tiles are lost** (debug captures `Tasks/Captures/MovableCliffs_LookRound17_2026-11-29/`
+  `EdgesN_debug_phase0*.png`, `crop_edgesN_*_debug_phase0.png`, `probe_edges3_tiles_on_top_off_bottom.png`). Owner: "the texture edges
+  are still very wrong. They do not have the texture edge tiles we made or the strips, so it is a harsh hard line". No look change
+  this phase. Debug view: global `_GroundEdgeDebugView` 1 (Shader.SetGlobalFloat, never the shared material), flat tints over a grey
+  base: green = edge-tile transition that survives, red = `wallCutAmount` (full strength in mixed cells, 0.35 elsewhere), blue =
+  edge band mask; magenta = band over cut.
+  - **Capture trap found first:** `TerrainLightingBridge` sets `_GROUND_EDGE_TILES` (and the ink look) only in its `[ExecuteAlways]
+    Update`; `OpenScene` runs the old scene's `OnDisable`, which disables both, and an unfocused Editor does not tick edit-mode Update,
+    so a capture straight after `OpenRecreation` renders the fringe fallback with no tiles at all (`*_keywordoff.png`). Round 16's
+    captures did have the keyword (mean abs diff vs round 16: keyword on 4.1 / 2.3, off 6.9 / 5.9 on Edges1 / Edges3), so this is a
+    trap, not the cause. Fixed: the bridge pushes its globals in `OnEnable` too.
+  - **Per boundary, which mechanism draws it today (keyword on):**
+
+| Boundary | Drawn by | Tile art reaches the screen? |
+|---|---|---|
+| Edges1 rim (snow top / rim) | wall hard cut in a 2 m cell-aligned strip along the whole rim + top slab band (noise cut) | no: green only in slivers > 1.4 m from the wall |
+| Edges1 foot (wall / lower ground) | wall hard cut + thin talus band + foot drift dabs + wall snow; cut edge = `step(0.5)` of a bilinear splat | no |
+| Edges2 outcrop rim | hard cut + top band | no (green corners only) |
+| Edges2 outcrop foot | hard cut, no band | slivers beyond 1.4 m |
+| Edges2 dirt bank | hard cut, no band | slivers beyond 1.4 m |
+| Edges3 sand inner edge (sand / rock) | top slab band, procedural noise threshold + value-noise bites | no: identical with tiles on and off |
+| Edges3 sand outer edge | plateau outline + 6 cm wall strip + water; mixed cells there are cut and lie under the band | no |
+| Edges3 shelves | under water (`PaintedWater`) | n/a |
+
+  - **Cause (stated first for the round 17 verdict):** the round 6 wall cut (`wallCutAmount`, 1.0-1.4 m, live: the uv2 reach is 3.0 m
+    but the cut tests `< 1.45`) removes the dual-grid transition at every boundary that sits on a wall, and in these scenes every
+    boundary the owner looks at sits on a wall. What replaces it is a hard `step(0.5)` tap of the bilinear SDF splat (straight
+    segments along the splat texel grid) blended over 1.0-1.4 m (the "slices"), plus the round 12 edge band, which is a per-pixel
+    noise threshold cut at 1 px: its value-noise bites read as glass shards and its inner edge is the "knife-cut" line on Edges3.
+    The authored 16-case art never reaches a wall boundary; where it survives (Edges3 inner ring, cyan) the opaque band covers it.
+    Also seen: the Edges3 sand top has blocky axis-aligned mixed-cell regions 3-5 m inside the rim (a splat channel hovering at 0.5
+    under the sand); hidden under the band, left open.
+  - **Phase 1 mechanism chosen (and why):** one-sided transitions by **mirrored corner taps**. Near a wall a pixel knows its own-side
+    wall distance s and its world gradient (uv2, linear per triangle, so every pixel of a cell along a straight wall extrapolates the
+    same s at each corner). A dual-grid corner with s < 0 lies across the wall; its splat tap is replaced by the tap at the corner
+    mirrored onto the pixel's side, so no transition can straddle the wall (the round 5 bleeds) and the hard cut is deleted. The edge
+    bands become a second dual-grid pass on a 1 m cell: corner "inside band" when its extrapolated s is under the band width
+    evaluated at the corner, so the band's inner edge is drawn by the 16-case atlas (ragged silhouette + ink), not by a noise cut.
+    Not chosen: an inward SDF threshold shift (shifts every flat boundary of that layer too); a baked wall-distance texture (new per-tile
+    asset and bake cost; kept as the fallback if extrapolation seams show at wall corners).
+  - **Attempt 1 (capture 17a) failed, approach changed:** the Edges3 sand edge ended in soft torn lobes (the right look), but the debug
+    view showed mirroring active over most of the sand top in triangle-shaped patches, and hard axis-aligned cobble rectangles under
+    the water. Plateau tops are meshed with large triangles, so the per-vertex uv2 wall distance is not a distance field there:
+    interpolated values stay under the 2.95 validity across the whole top and the gradient is arbitrary, so neighbouring cells
+    disagree about a shared corner. Any scheme that extrapolates uv2 to corners has this flaw. **Attempt 2:** the corner data must be
+    consistent by construction. Every recreation puts its band-carrying top layer in the Stone slot (splat B, `_EdgeBandTop` =
+    (0,0,0,1) in all three scenes), and the splat is an SDF (`0.5 + metres / 8`, `TerrainSplatCodec.SignedDistanceRangeMetres` 4), whose
+    B boundary is the wall line. So the bands become the channel's own edge strips: on a 1 m dual grid, a corner is in the top band
+    when its B value is under `0.5 + width / 8`, in the foot band when over `0.5 - width / 8`, width from world noise at the corner
+    only (no per-pixel uv3); the top band composites where the pixel's own B >= 0.5, the foot band where it is below. The round 16
+    transition and wall cut are restored unchanged (the game keeps its behaviour; for the band layer the cut only lands under the
+    bands).
+- 2026-11-29 **look round 17, result** (captures 17a/17b/17c, sheets `sheet_edgesN_round17.png` = Edges1/2 from 17b, Edges3 from
+  17c; crops `crop_edgesN_*_round17{b,c}.png`; RandomWorld `RandomWorld_view{0,1}_{before,after}.png`).
+  - **Cause (phase 0, first):** the round 6 wall cut removed the 16-case transition at every boundary that sits on a wall, and the
+    round 12 band replaced it with a per-pixel noise cut, so no authored tile art reached any boundary the owner looks at.
+  - **Built:** `PaintedGround` band edges are a 1 m dual-grid pass of `_GroundEdgeTileAtlasB` over the band layer's own splat SDF
+    (`EdgeBandTileWidthAt` at the corner, fixed 4 m reference wall, cap 3.5 m); band branches run without uv2 when the tile path is
+    on; debug view `_GroundEdgeDebugView` (global). `TerrainLightingBridge.OnEnable` pushes its globals. Edges3 band widths
+    0.17 / 0.10 per metre (were 0.4 / 0.25 against the real 1.7 m step). Phase 2: no new edge sets; the band draws the StoneOverDirt
+    set (a wiggly inked rock edge, no grass blades) and sand and snow already sit in the Stone slot. RandomWorld before/after
+    identical (1 px over 12 of 1.44 M), terrain fixtures 232/232.
+  - **Per boundary (crops):** Edges3 sand left/right: sand ends in torn dark rock lobes, then the step, then water: the owner's
+    "sand, rock, rocky edge" order, no straight run on the sand/rock transition. Edges1 rim: the snow ends on slab patches with
+    lobed tile edges, dabs kept on the slab. Edges1 foot: no cobble strip (the foot band now lies under the leaned face); soft dabs
+    at the foot. Edges2 rim: grey slab band with a ragged inner edge under the moss. Edges2 foot and bank: no paint transition (same
+    layer both sides); their lines are outline geometry.
+  - **Still wrong:** (1) Edges1 foot: a long straight tone edge on the lower ground, from the uv2-driven foot effects (drift, contact
+    shadow) interpolated over large mesh quads. (2) Edges3: the sand's bottom outline is a straight run (geometry, A14), the left band
+    is wide where width noise peaks, the underwater talus still shows cobbles in patches, band ink barely reads. (3) The restored wall
+    cut still draws uv2 rectangles under the bands (debug red); invisible in the normal capture.
+  - **Verdict (harsh).** **A4: Edges1 PASS marginal** (rim lobes vary; the foot tone edge is straight), **Edges2 PASS**, **Edges3 PASS**.
+    **A12 MARGINAL**: ragged edge, dark rock rim and foam line pass; pebble islands faint, broken ink barely visible, the bottom sand
+    run straight. Not a full pass after three capture rounds.
+  - **Next lead:** every remaining straight edge near a wall comes from uv2 interpolated over large plateau and ground quads (wall
+    cut, foot drift, contact shadow, hatch). Either subdivide the ground mesh within ~3 m of a wall or bake a per-tile wall-distance
+    texture and read it at corners, then delete the wall cut for good. Edges3 bottom run: outline detail (A14), not paint.
+
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff
 style and plateau rules (count, size, height range, stacking chance, ramp rule), scatter and decal sets, structure

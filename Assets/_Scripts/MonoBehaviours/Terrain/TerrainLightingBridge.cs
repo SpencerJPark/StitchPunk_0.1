@@ -117,6 +117,13 @@ public class TerrainLightingBridge : MonoBehaviour
         currentFlash = AdvanceFlash(currentFlash, flashDecayPerSecond, Time.unscaledDeltaTime);
     }
 
+    // An unfocused Editor does not tick edit-mode Update, so a freshly opened scene would render without its keywords.
+    void OnEnable()
+    {
+        PushInkLookGlobals();
+        PushEdgeTileGlobals();
+    }
+
     void OnDisable()
     {
         currentFlash = 0f;
