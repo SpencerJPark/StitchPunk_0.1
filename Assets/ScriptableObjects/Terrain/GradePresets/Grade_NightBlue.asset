@@ -36,5 +36,7 @@ MonoBehaviour:
   wallWarmPlaneTint: {r: 1, g: 1, b: 1, a: 1}
   wallLowBankMaxHeightMetres: 0
   wallLowBankColour: {r: 0.42, g: 0.32, b: 0.22, a: 1}
+  wallLowBankShape: {x: 0, y: 0, z: 1}
   wallSnowColour: {r: 0.84, g: 0.87, b: 0.94, a: 1}
-  wallSnowCover: {x: 1, y: 3, z: 1, w: 1.6}
+  wallSnowCover: {x: 0.75, y: 1.6, z: 0.45, w: 1.6}
+  wallSnowDabSizeScale: 0.6

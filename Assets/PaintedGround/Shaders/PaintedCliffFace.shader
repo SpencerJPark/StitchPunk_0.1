@@ -19,6 +19,7 @@ Shader "Painted/CliffFace"
         _FootBandRangeMetres ("Foot band height range metres (min, max)", Vector) = (0.25, 1.9, 0, 0)
         _FacetValueJitter ("Per-facet value jitter", Range(0, 0.3)) = 0.12
         _FacetToneSoftness ("Facet tone softness (0 = three hard steps, 1 = continuous)", Range(0, 1)) = 0
+        _ReliefShade ("Relief shade", Range(0, 1)) = 0
 
         [Header(Lighting)]
         _AmbientTint     ("Ambient tint", Color) = (1, 1, 1, 1)
@@ -51,6 +52,7 @@ Shader "Painted/CliffFace"
             float4 _FootBandRangeMetres;
             float  _FacetValueJitter;
             float  _FacetToneSoftness;
+            float  _ReliefShade;
             float  _BodyTileMetres;
             float  _ShadowStrength;
             float  _NdotLInfluence;
@@ -69,6 +71,7 @@ Shader "Painted/CliffFace"
         float  _CliffGradeFaceAtlasMetres;
         float4 _CliffWarmPlaneTint;
         float4 _CliffLowBank;
+        float4 _CliffWallShape;
 
         TEXTURE2D(_FaceAtlas);
         TEXTURE2D(_CliffGradeFaceAtlas);
@@ -120,6 +123,7 @@ Shader "Painted/CliffFace"
                 float2 uv         : TEXCOORD2;
                 float  wallHeight : TEXCOORD3;
                 half   fogFactor  : TEXCOORD4;
+                float  reliefCode : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -135,6 +139,7 @@ Shader "Painted/CliffFace"
                 OUT.normalWS   = TransformObjectToWorldNormal(IN.normalOS);
                 OUT.uv         = IN.uv;
                 OUT.wallHeight = IN.uv1.x;
+                OUT.reliefCode = IN.uv1.y;
                 OUT.fogFactor  = ComputeFogFactor(OUT.positionCS.z);
                 return OUT;
             }
@@ -289,6 +294,43 @@ Shader "Painted/CliffFace"
                 return saturate(accumulatedMask);
             }
 
+            // Short random-angle needle strokes on a 0.10 x 0.08 m grid (3x3 cells searched so strokes cross cell borders).
+            // Returns x = dark needle mask, y = lit needle mask.
+            float2 BankNeedleMasks(float2 position, float edgeSoftness)
+            {
+                float2 cellMetres = float2(0.10, 0.08);
+                float2 baseCell = floor(position / cellMetres);
+                float darkMask = 0.0;
+                float litMask = 0.0;
+                for (int offsetY = -1; offsetY <= 1; offsetY++)
+                {
+                    for (int offsetX = -1; offsetX <= 1; offsetX++)
+                    {
+                        float2 cell = baseCell + float2(offsetX, offsetY);
+                        if (SnowCellHash(cell, 61.0) >= 0.55)
+                            continue;
+                        float2 jitter = float2(SnowCellHash(cell, 62.0), SnowCellHash(cell, 63.0)) - 0.5;
+                        float2 centre = (cell + 0.5 + jitter * 0.6) * cellMetres;
+                        float strokeLength = lerp(0.05, 0.09, SnowCellHash(cell, 64.0));
+                        float strokeThickness = lerp(0.006, 0.010, SnowCellHash(cell, 65.0));
+                        float strokeAngle = radians(lerp(-70.0, 70.0, SnowCellHash(cell, 66.0)));
+                        float2 strokeDirection = float2(cos(strokeAngle), sin(strokeAngle));
+                        float2 delta = position - centre;
+                        float alongStroke = dot(delta, strokeDirection);
+                        float acrossStroke = dot(delta, float2(-strokeDirection.y, strokeDirection.x));
+                        float alongClamped = clamp(alongStroke, -strokeLength * 0.5, strokeLength * 0.5);
+                        float distanceToStroke = length(float2(alongStroke - alongClamped, acrossStroke));
+                        float halfThickness = strokeThickness * 0.5;
+                        float strokeMask = 1.0 - smoothstep(halfThickness - edgeSoftness * 0.5, halfThickness + edgeSoftness * 0.5, distanceToStroke);
+                        if (SnowCellHash(cell, 67.0) < 0.5)
+                            darkMask = max(darkMask, strokeMask);
+                        else
+                            litMask = max(litMask, strokeMask);
+                    }
+                }
+                return float2(darkMask, litMask);
+            }
+
             half4 frag(Varyings IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
@@ -377,19 +419,43 @@ Shader "Painted/CliffFace"
                     albedo = lerp(albedo, albedo * warmPlaneTint, wholeFaceWarmth);
                 }
 
-                if (_CliffLowBank.w > 0.0 && wallHeight < _CliffLowBank.w)
+                // Only walls leaned past 30 degrees are banks; a near-vertical shore or shelf wall of the same height keeps the rock look (round 10).
+                // The shared rim shoulder faces up on every wall, so the top 12 cm never counts as bank (it browned the Edges3 sand edge, round 10).
+                bool isLowBank = _CliffLowBank.w > 0.0 && wallHeight < _CliffLowBank.w && normalWS.y > 0.5 && heightBelowTop > 0.12;
+                if (isLowBank)
                 {
                     float bankHeightFraction = heightAboveFoot / wallHeight;
                     float3 bankColour = _CliffLowBank.rgb * lerp(0.55, 1.0, bankHeightFraction);
                     float3 bankInkColour = bankColour * 0.25;
+                    float3 bankBaseColour = bankColour;
+
+                    // All-zero vector (old presets) keeps the original look: full pale edge, no variation, no litter.
+                    float wallShapeSum = dot(abs(_CliffWallShape), float4(1.0, 1.0, 1.0, 1.0));
+                    float bankWidthVariation = saturate(_CliffWallShape.x);
+                    float bankNeedleLitter = saturate(_CliffWallShape.y);
+                    float bankPaleEdgeStrength = wallShapeSum > 0.0 ? saturate(_CliffWallShape.z) : 1.0;
+
+                    float raggedBoundaryNoise = BandValueNoise(IN.uv.x / 4.0 + 11.3) * 0.55
+                                              + BandValueNoise(IN.uv.x / 1.2 + 27.9) * 0.30
+                                              + BandValueNoise(IN.uv.x / 0.4 + 53.1) * 0.15;
+                    // Summed octaves sit near 0.5; the smoothstep spreads them so the band visibly swells and thins (round 10: it read even).
+                    float visibleBandDepth = wallHeight * lerp(1.0, lerp(0.08, 1.0, smoothstep(0.3, 0.7, raggedBoundaryNoise)), bankWidthVariation);
+                    float bankBandEnabled = bankWidthVariation > 0.0 ? 1.0 : 0.0;
+                    float belowBandMask = smoothstep(visibleBandDepth - bankEdgeSoftness, visibleBandDepth + bankEdgeSoftness, heightBelowTop) * bankBandEnabled;
+                    float bandSeamBottom = visibleBandDepth + 0.015;
+                    float bandSeamMask = smoothstep(visibleBandDepth, visibleBandDepth + bankEdgeSoftness, heightBelowTop)
+                                       * (1.0 - smoothstep(bandSeamBottom, bandSeamBottom + bankEdgeSoftness, heightBelowTop))
+                                       * bankBandEnabled;
+                    float bandSeamKept = BandNoiseHash(floor(IN.uv.x / 0.35) + 5.0) < 0.7 ? 1.0 : 0.0;
 
                     float paleEdgeDepth = wallHeight * (0.14 + 0.10 * BandValueNoise(IN.uv.x / 0.7 + 3.1));
                     float paleEdgeMask = 1.0 - smoothstep(paleEdgeDepth - bankEdgeSoftness, paleEdgeDepth + bankEdgeSoftness, heightBelowTop);
-                    bankColour = lerp(bankColour, bankColour * 1.9, paleEdgeMask);
+                    bankColour = lerp(bankColour, bankColour * 1.9, paleEdgeMask * bankPaleEdgeStrength);
 
                     float inkLineBottom = paleEdgeDepth + 0.015;
                     float inkLineMask = smoothstep(paleEdgeDepth, paleEdgeDepth + bankEdgeSoftness, heightBelowTop)
-                                      * (1.0 - smoothstep(inkLineBottom, inkLineBottom + bankEdgeSoftness, heightBelowTop));
+                                      * (1.0 - smoothstep(inkLineBottom, inkLineBottom + bankEdgeSoftness, heightBelowTop))
+                                      * bankPaleEdgeStrength;
 
                     // Strokes lean about 35 degrees: stripe coordinate drifts 0.7 m along per metre of height.
                     float hatchStripeCoordinate = (IN.uv.x + heightAboveFoot * 0.7) / 0.12;
@@ -398,10 +464,29 @@ Shader "Painted/CliffFace"
                     float hatchStrokeMask = 1.0 - smoothstep(0.18, 0.18 + bankHatchSoftness, hatchStripeFraction);
                     float hatchStripeKept = BandNoiseHash(hatchStripeIndex) < 0.6 ? 1.0 : 0.0;
                     float hatchZoneMask = 1.0 - smoothstep(wallHeight * 0.75 - bankEdgeSoftness, wallHeight * 0.75 + bankEdgeSoftness, heightAboveFoot);
-                    float hatchMask = hatchStrokeMask * hatchStripeKept * hatchZoneMask;
+                    float hatchMask = hatchStrokeMask * hatchStripeKept * hatchZoneMask * (1.0 - bankNeedleLitter);
 
-                    albedo = lerp(bankColour, bankInkColour, saturate(max(inkLineMask, hatchMask)));
+                    float3 bankSurface = lerp(bankColour, bankInkColour, saturate(max(inkLineMask, hatchMask)));
+                    float2 needleMasks = BankNeedleMasks(float2(IN.uv.x, heightAboveFoot), bankEdgeSoftness);
+                    float needleVisible = bankNeedleLitter * (1.0 - belowBandMask);
+                    bankSurface = lerp(bankSurface, bankBaseColour * 0.35, needleMasks.x * needleVisible);
+                    bankSurface = lerp(bankSurface, bankBaseColour * 1.45, needleMasks.y * needleVisible);
+
+                    albedo = lerp(bankSurface, bankBaseColour * 0.28, belowBandMask);
+                    albedo = lerp(albedo, bankBaseColour * 0.15, bandSeamMask * bandSeamKept);
                 }
+
+                // Relief walls (uv1.y >= 1): recesses dark, bulged column faces lifted. Flat walls carry 0 and skip this.
+                if (IN.reliefCode >= 1.0)
+                {
+                    float reliefFraction = saturate(IN.reliefCode - 1.0);
+                    albedo *= lerp(1.0 - 0.55 * _ReliefShade, 1.0 + 0.25 * _ReliefShade, smoothstep(0.0, 1.0, reliefFraction));
+                }
+
+                // Rolled shoulder reads as the paler lip, not as a face.
+                // Shoulder only: the up-facing foot skirt read as a pale kerb with the lip colour (round 10d).
+                if (!isLowBank && normalWS.y > 0.5 && heightBelowTop < heightAboveFoot)
+                    albedo = lerp(albedo, lipColour, smoothstep(0.5, 0.8, normalWS.y) * 0.6);
 
                 float facetTone = FacetToneStep(normalWS);
                 albedo *= facetTone;
@@ -417,6 +502,9 @@ Shader "Painted/CliffFace"
                     float noiseAlongFine = BandValueNoise(IN.uv.x / 0.6 + 19.1);
 
                     float rimLocalCoverage = rimCoverage * (1.0 - smoothstep(0.0, rimDepth * (0.5 + 0.9 * noiseAlong), heightBelowTop));
+                    // The rolled shoulder carries the top's snow as dense dabs that drift over the edge, not a solid band (round 10d).
+                    float shoulderFacing = smoothstep(0.45, 0.75, normalWS.y) * step(heightBelowTop, heightAboveFoot);
+                    rimLocalCoverage = max(rimLocalCoverage, rimCoverage * 0.95 * shoulderFacing);
                     float footLocalCoverage = 0.0;
                     if (footClimb > 0.0)
                         footLocalCoverage = 0.85 * (1.0 - smoothstep(0.0, footClimb * (0.4 + 0.8 * noiseAlongFine), heightAboveFoot));
@@ -426,16 +514,20 @@ Shader "Painted/CliffFace"
                     float ringTermA;
                     float ringTermB;
                     float ringTermC;
-                    float maskA = SnowDabGrid(wallPosition, 0.32, float2(0.0, 0.0), 0.06, 0.28, dabCoverage, 1.0, wallHeight, 0.55, 0.85, rimDepth, footClimb, ringTermA);
-                    float maskB = SnowDabGrid(wallPosition, 0.23, float2(0.117, 0.083), 0.06, 0.28, dabCoverage, 2.0, wallHeight, 0.55, 0.85, rimDepth, footClimb, ringTermB);
+                    float snowDabScale = _CliffWallShape.w > 0.0 ? _CliffWallShape.w : 1.0;
+                    float maskA = SnowDabGrid(wallPosition, 0.32 * snowDabScale, float2(0.0, 0.0), 0.06 * snowDabScale, 0.28 * snowDabScale, dabCoverage, 1.0, wallHeight, 0.55, 0.85, rimDepth, footClimb, ringTermA);
+                    float maskB = SnowDabGrid(wallPosition, 0.23 * snowDabScale, float2(0.117, 0.083), 0.06 * snowDabScale, 0.28 * snowDabScale, dabCoverage, 2.0, wallHeight, 0.55, 0.85, rimDepth, footClimb, ringTermB);
                     float maskC = SnowDabGrid(wallPosition, 0.15, float2(0.051, 0.139), 0.02, 0.045, _CliffSnowCover.z * 0.06, 3.0, wallHeight, 0.5, 0.5, 0.0, 0.0, ringTermC);
 
                     // Solid band in the top 4 cm so the lip joins the snowy top with no dark line; its lower edge fades over 4-10 cm.
                     float rimSolidMask = saturate(rimCoverage * 4.0) * (1.0 - smoothstep(0.04, 0.10, heightBelowTop));
 
-                    float snowMask = saturate(1.0 - (1.0 - maskA) * (1.0 - maskB) * (1.0 - maskC) * (1.0 - rimSolidMask));
+                    float upFacingSnowMask = 0.0;
+
+                    float snowMask = saturate(1.0 - (1.0 - maskA) * (1.0 - maskB) * (1.0 - maskC) * (1.0 - rimSolidMask) * (1.0 - upFacingSnowMask));
                     float ringTerm = maskA >= maskB ? (maskA >= maskC ? ringTermA : ringTermC) : (maskB >= maskC ? ringTermB : ringTermC);
                     ringTerm = lerp(ringTerm, 1.0, rimSolidMask);
+                    ringTerm = lerp(ringTerm, 1.0, upFacingSnowMask);
                     float3 snowBlueTint = _CliffSnowColour.rgb * float3(0.78, 0.84, 1.0);
                     float3 snowAlbedo = lerp(snowBlueTint, _CliffSnowColour.rgb, ringTerm) * lerp(1.0, facetTone, 0.4);
                     albedo = lerp(albedo, snowAlbedo, snowMask);

@@ -75,7 +75,7 @@ Material:
     - _CliffTileSize: 6
     - _ContactShadowStrength: 0.6
     - _FootDriftSourceLayer: 3
-    - _FootDriftWidth: 2.6
+    - _FootDriftWidth: 1.8
     - _FootHatchSpacing: 0.12
     - _FootHatchStripDarken: 0.35
     - _FootHatchWidth: 0.8
@@ -99,7 +99,7 @@ Material:
     - _UseSecond: 1
     m_Colors:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
-    - _FootDrift: {r: 0, g: 1, b: 0, a: 0}
+    - _FootDrift: {r: 0, g: 0.55, b: 0, a: 0}
     - _FootHatch: {r: 0, g: 0, b: 0, a: 0}
     - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}
     - _FootHatchStripColor: {r: 0.41999996, g: 0.32999998, b: 0.23999995, a: 1}

@@ -23,6 +23,7 @@ PALETTES = {
     "FrostGrass": dict(seed=202, kind="blades", light=(182, 202, 212), base=(120, 148, 166), shadow=(76, 102, 124)),
     "ForestGrass": dict(seed=303, kind="blades", cap=True, light=(126, 130, 70), base=(86, 94, 52), shadow=(54, 62, 38)),
     "Moss": dict(seed=404, kind="blades", light=(142, 162, 114), base=(104, 128, 92), shadow=(66, 88, 64)),
+    "MossCap": dict(seed=606, kind="blades", cap=True, drape_moss=True, light=(96, 108, 70), base=(62, 74, 50), shadow=(36, 44, 32)),
     "SnowPiles": dict(seed=505, kind="piles", light=(235, 238, 245), base=(190, 202, 222), shadow=(128, 146, 182)),
 }
 
@@ -639,6 +640,38 @@ def render_grass_cap(palette, rng):
 
 
 
+def render_moss_drape_cap(palette, rng):
+    # heavy moss drape: a deep base mass plus rounded lobes hanging from the top edge, with blade clumps (and gaps) below the lobes
+    underside_palette = dict(base=palette["shadow"], shadow=(24, 30, 22), light=palette["base"])
+    colour = np.empty((BIG, BIG, 3), dtype=np.uint8)
+    colour[:] = INK
+    alpha = np.zeros((BIG, BIG), dtype=np.uint8)
+    span_width = rng.uniform(0.86, 0.95) * CELL
+    span_left = rng.uniform(MARGIN, CELL - MARGIN - span_width)
+    span_right = span_left + span_width
+    band = int(0.13 * BIG)
+    draw_inked_element(colour, alpha, base_mass_polygon(span_left + 2, span_right - 2, 0.3 * CELL, rng), underside_palette, False, band)
+    lobe_count = int(rng.integers(3, 7))
+    lobe_centres = np.linspace(span_left + 26, span_right - 26, lobe_count) + rng.uniform(-6, 6, lobe_count)
+    lobe_specs = []
+    for lobe_centre in lobe_centres:
+        lobe_bottom = rng.uniform(0.35, 0.6) * CELL
+        lobe_specs.append((lobe_centre, lobe_bottom, rng.uniform(26.0, 38.0), lobe_bottom * rng.uniform(0.55, 0.7)))
+    for lobe_centre, lobe_bottom, _, _ in lobe_specs:
+        if rng.random() < 0.45:
+            continue  # gap: no blades under this lobe
+        for _ in range(int(rng.integers(1, 4))):
+            blade_x = lobe_centre + rng.uniform(-14.0, 14.0)
+            lean = (blade_x - lobe_centre) * 1.2 + rng.uniform(-5.0, 5.0)
+            length = min(lobe_bottom + rng.uniform(0.08, 0.24) * CELL, CELL - MARGIN - 4)
+            draw_inked_element(colour, alpha, blade_polygon(blade_x, rng.uniform(14.0, 22.0), length, lean, rng.uniform(-4.0, 4.0)),
+                               palette, False, band)
+    for lobe_centre, lobe_bottom, radius_x, radius_y in lobe_specs:
+        draw_inked_element(colour, alpha, lump_polygon(lobe_centre, lobe_bottom - radius_y, radius_x, radius_y, rng, True),
+                           palette, False, band)
+    return finish_card(colour, alpha)
+
+
 def render_card(palette, rng, rising, column):
     if palette["kind"] == "drape":
         return render_snow_drape(palette, rng, rising, column)
@@ -646,7 +679,10 @@ def render_card(palette, rng, rising, column):
         return render_snow_pile(palette, rng, rising, column)
     if palette.get("cap") and not rising:
         render_tuft(palette, rng, rising)  # consumed and discarded so the rising half keeps its original RNG stream
-        return render_grass_cap(palette, np.random.default_rng(palette["seed"] + 1000 + column))
+        cap_rng = np.random.default_rng(palette["seed"] + 1000 + column)
+        if palette.get("drape_moss"):
+            return render_moss_drape_cap(palette, cap_rng)
+        return render_grass_cap(palette, cap_rng)
     return render_tuft(palette, rng, rising)
 
 

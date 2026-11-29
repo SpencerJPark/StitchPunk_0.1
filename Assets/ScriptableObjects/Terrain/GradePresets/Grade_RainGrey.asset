@@ -34,7 +34,9 @@ MonoBehaviour:
   wallFaceAtlas: {fileID: 0}
   wallFaceAtlasMetresTall: 0
   wallWarmPlaneTint: {r: 1, g: 1, b: 1, a: 1}
-  wallLowBankMaxHeightMetres: 0.8
-  wallLowBankColour: {r: 0.26, g: 0.24, b: 0.22, a: 1}
+  wallLowBankMaxHeightMetres: 2.4
+  wallLowBankColour: {r: 0.24, g: 0.19, b: 0.15, a: 1}
+  wallLowBankShape: {x: 1, y: 1, z: 0.15}
   wallSnowColour: {r: 0.86, g: 0.89, b: 0.95, a: 1}
   wallSnowCover: {x: 0, y: 0, z: 0, w: 0}
+  wallSnowDabSizeScale: 1

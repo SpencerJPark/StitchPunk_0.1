@@ -34,6 +34,7 @@ Material:
     - _FacetValueJitter: 0
     - _NdotLInfluence: 0.15
     - _PointLightBoost: 1
+    - _ReliefShade: 0.8
     - _ShadowStrength: 0.6
     m_Colors:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}

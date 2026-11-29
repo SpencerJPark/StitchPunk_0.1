@@ -55,6 +55,11 @@ REGIONS = {
 }
 
 
+# Regions measured on wall pixels only: the capture side reads <capture>_notrees.png (same camera, Trees root hidden) when it
+# exists, since pines in front of the Edges2 face leaked into every face box (round 10). The reference box is tree-free.
+WALL_ONLY_REGIONS = {2: {"face"}}
+
+
 def luminance(rgb):
     return (0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]) / 255.0
 
@@ -119,11 +124,19 @@ def main():
 
     reference_pixels = np.asarray(reference, dtype=np.float64)
     capture_pixels = np.asarray(capture, dtype=np.float64)
+    no_trees_path = os.path.splitext(capture_path)[0] + "_notrees.png"
+    no_trees_pixels = None
+    if os.path.exists(no_trees_path):
+        no_trees_pixels = np.asarray(Image.open(no_trees_path).convert("RGB").resize((FRAME_WIDTH, FRAME_HEIGHT), Image.LANCZOS), dtype=np.float64)
     print("Edges%d %s  region: capture / reference (sRGB luminance 0-1; spread = p90-p10)" % (reference_number, label))
     for region_name, (left, top, right, bottom) in REGIONS[reference_number].items():
-        capture_luminance = luminance(capture_pixels[top:bottom, left:right])
+        wall_only = region_name in WALL_ONLY_REGIONS.get(reference_number, set())
+        region_source = no_trees_pixels if wall_only and no_trees_pixels is not None else capture_pixels
+        if wall_only:
+            region_name = region_name + ("(wall)" if no_trees_pixels is not None else "(TREES IN)")
+        capture_luminance = luminance(region_source[top:bottom, left:right])
         reference_luminance = luminance(reference_pixels[top:bottom, left:right])
-        capture_mean_rgb = capture_pixels[top:bottom, left:right].reshape(-1, 3).mean(axis=0)
+        capture_mean_rgb = region_source[top:bottom, left:right].reshape(-1, 3).mean(axis=0)
         reference_mean_rgb = reference_pixels[top:bottom, left:right].reshape(-1, 3).mean(axis=0)
         print("  %-12s %.3f / %.3f   spread %.3f / %.3f   rgb (%d,%d,%d) / (%d,%d,%d)" % (
             region_name, capture_luminance.mean(), reference_luminance.mean(),
