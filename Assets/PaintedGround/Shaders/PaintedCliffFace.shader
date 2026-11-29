@@ -58,6 +58,8 @@ Shader "Painted/CliffFace"
             float  _ReliefShade;
             float  _LedgeShade;
             float4 _RimTransition;
+            #define RIM_CAP_TINT_STRENGTH 0.55
+            #define RIM_CAP_MAX_DEPTH_FRACTION 0.25
             float  _BodyTileMetres;
             float  _ShadowStrength;
             float  _NdotLInfluence;
@@ -671,7 +673,8 @@ Shader "Painted/CliffFace"
                 // Rim transition strip: one unconditional sample (derivatives stay valid), used after the snow block and for the face ramp.
                 // PNG row 0 is the rim and Unity's v = 0 is the bottom row, so v = 1 - depthFraction (the generator is not flipped).
                 // depthFraction 0 sits 0.08 m above the rim so dabs wrap the fillet; the mask is zero before the clamp row.
-                float rimTransitionDepthSpan = max(min(_RimTransition.z * wallHeight, wallHeight * 0.4), 0.01);
+                // Round 7A: the shader caps the strip at 25 % of wall height whatever _RimTransition.z the scene sets (D-11).
+                float rimTransitionDepthSpan = max(min(_RimTransition.z * wallHeight, wallHeight * RIM_CAP_MAX_DEPTH_FRACTION), 0.01);
                 float rimTransitionFilletLead = 0.08;
                 float rimTransitionDepthFraction = (heightBelowTop + rimTransitionFilletLead) / (rimTransitionDepthSpan + rimTransitionFilletLead);
                 float rimTransitionU = IN.uv.x / max(_RimTransition.w, 0.01);
@@ -680,7 +683,8 @@ Shader "Painted/CliffFace"
                                                                   float2(ddx(rimTransitionU), ddx(rimTransitionV)),
                                                                   float2(ddy(rimTransitionU), ddy(rimTransitionV)));
                 float rimTransitionClampFade = 1.0 - smoothstep(0.85, 1.0, rimTransitionDepthFraction);
-                float rimTransitionLowerHalfFade = 1.0 - smoothstep(0.3 * wallHeight, 0.5 * wallHeight, heightBelowTop);
+                float rimTransitionLowerHalfFade = 1.0;
+                float3 faceAlbedoUnderRimCaps = albedo;
                 if (!isPaintedStep)
                 {
                     float3 marginRockValue = faceColour * 1.25;
@@ -703,9 +707,6 @@ Shader "Painted/CliffFace"
                     float maskB = RimAndFootDabGrid(wallPosition, 0.23 * snowDabScale, float2(0.117, 0.083), 0.06 * snowDabScale, 0.28 * snowDabScale, 0.0, rimDepth, footClimb, 2.0, wallHeight, 0.55, 0.85, ringTermB);
                     float maskC = SnowDabGrid(wallPosition, 0.15, float2(0.051, 0.139), 0.02, 0.045, _CliffSnowCover.z * 0.06, 3.0, wallHeight, 0.5, 0.5, 0.0, 0.0, ringTermC);
 
-                    float droopEdgeFactor;
-                    float droopMask = RimDroopLobeMask(IN.uv.x, heightBelowTop, bankEdgeSoftness, _CliffSnowDroop, droopEdgeFactor) * droopStrength;
-
                     float upFacingSnowMask = 0.0;
 
                     // Round 2B: no forced lip or even dab row on the rim; sparse irregular dabs (the ground shader's own noise) spill over the face rock and thin out with depth.
@@ -717,15 +718,15 @@ Shader "Painted/CliffFace"
                     // 0.82: unshaded rim snow on the sun-facing shoulder came out brighter than the lit ground snow beside it (round 19).
                     float3 snowAlbedo = 0.82 * lerp(snowBlueTint, _CliffSnowColour.rgb, ringTerm) * lerp(1.0, facetTone, 0.4 * smoothstep(0.3 * rimDepth, 0.45 * rimDepth, heightBelowTop));
                     albedo = lerp(albedo, snowAlbedo, snowMask);
-                    float droopValueNoise = 0.88 + 0.24 * SnowValueNoise2D(float2(IN.uv.x, heightBelowTop) / 0.25);
-                    albedo = lerp(albedo, _CliffSnowColour.rgb * droopValueNoise * droopEdgeFactor, droopMask);
+                    // Round 7A: the droop lobes (white, torn comb edge at lobe length) sat on top of the grey strip dab: that was the two-tone bib. Droop paint is gone; the strip is the only rim cap.
                 }
 
                 if (!isPaintedStep && _RimTransition.x > 0.0001)
                 {
                     float rimFillPresence = smoothstep(0.1, 0.6, RimFillDabCoverage(IN.positionWS.xz, saturate(_CliffSnowCover.x)));
                     float rimTransitionDabMask = smoothstep(0.35, 0.65, rimTransitionStrip.r) * rimFillPresence * _RimTransition.x * rimTransitionLowerHalfFade * rimTransitionClampFade * saturate(_CliffSnowCover.x * 4.0);
-                    float3 rimTransitionFillColour = 0.82 * _CliffSnowColour.rgb * lerp(1.0, facetTone, 0.4);
+                    // One flat tone, lit afterwards with the face around it: no facet darkening, no brightening.
+                    float3 rimTransitionFillColour = lerp(faceAlbedoUnderRimCaps, _CliffSnowColour.rgb, RIM_CAP_TINT_STRENGTH);
                     albedo = lerp(albedo, rimTransitionFillColour, saturate(rimTransitionDabMask));
                 }
 

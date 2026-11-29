@@ -309,6 +309,7 @@ Shader "Painted/Ground"
             TEXTURE2D(_FringeTex);
             // Global set by TerrainGradeApplier (same as PaintedCliffFace); outside the CBUFFER. Used to match the rock margin to the wall shoulder.
             float4 _CliffFaceColour;
+            float _CliffGradeColoursEnabled;
             TEXTURE2D(_SplatMap);
             TEXTURE2D(_TerraceCornerLevels);
             // Ink look globals (TerrainLightingBridge), deliberately outside the material CBUFFER.
@@ -892,8 +893,13 @@ Shader "Painted/Ground"
                     edgeDebugMarginMask = saturate(rockMarginMask * rockMarginOn);
                     topMask = lerp(topMask, rockMarginMask, rockMarginOn);
                     // Boosted slab contrast so cracks read in the margin rock.
-                    float3 rockMarginSlabColour = (float3)_EdgeBandTopColour.rgb * max(0.5 + (edgeBandSlabSample - 0.5) * 2.0, 0.05) * 2.0;
-                    topBandColour = lerp(topBandColour, lerp(rockMarginSlabColour, col, _RockMargin.z), rockMarginOn);
+                    // Round 7B: the margin is the wall's own rock turning over the rim, so its base is the wall's face colour (PaintedCliffFace
+                    // albedo at the rim = faceColour x atlas value) tinted by the slab for plates and cracks; no lift, no pull toward the fill.
+                    // Falls back to _EdgeBandTopColour (and the old 0.35 pull toward fill) when the grade colours are off or unset.
+                    float marginHasWallColour = step(0.5, _CliffGradeColoursEnabled) * step(0.0001, dot(_CliffFaceColour.rgb, float3(1.0, 1.0, 1.0)));
+                    float3 rockMarginBaseColour = lerp((float3)_EdgeBandTopColour.rgb, _CliffFaceColour.rgb, marginHasWallColour);
+                    float3 rockMarginSlabColour = rockMarginBaseColour * max(0.5 + (edgeBandSlabSample - 0.5) * 3.5, 0.05) * 2.0;
+                    topBandColour = lerp(topBandColour, lerp(rockMarginSlabColour, col, _RockMargin.z * (1.0 - marginHasWallColour)), rockMarginOn);
                     // Upper surface darkens toward its band over the ramp width (reference: sand greys over 1-2 m before it tears).
                     col = lerp(col, lerp(col, topBandColour, 0.5), saturate(edgeTileBandTopRampAmount * _EdgeBandTopRamp.y * edgeBandTopStrength * (1.0 - rockMarginOn)));
                     col = lerp(col, topBandColour, saturate(topMask * edgeBandTopStrength));

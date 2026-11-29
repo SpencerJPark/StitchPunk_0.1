@@ -488,7 +488,7 @@ public static class EdgeRecreationScenes
 
     // Round 12: every wall gets a rock band on the top surface (in from the rim) and a rubble band on the lower surface (out from the foot).
     static readonly Vector4 RecreationRockMargin = new Vector4(1f, 1f, 0.35f, 1f);
-    const float Edges3RockMarginWidthScale = 1.2f;
+    const float Edges3RockMarginWidthScale = 0.5f;
     // Mid grey-blue rock: the rock margin reuses this colour, so it sits between the snow fill and the dark face.
     static readonly Color Edges1TopBandColour = new Color(0.34f, 0.37f, 0.46f);
 
