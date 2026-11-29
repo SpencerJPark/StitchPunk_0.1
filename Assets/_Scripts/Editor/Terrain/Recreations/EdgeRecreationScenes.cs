@@ -89,8 +89,8 @@ public static class EdgeRecreationScenes
     const float Edges3LeftShelfHeightMetres = 1.22f;
     const float Edges3NeedlesHeightMetres = Edges3SandHeightMetres + 0.35f;
     // A submerged foot makes the needles wall a ~1 m step (63 degree lean); that slope reaches ~2 m out, so the foot extends 2 m.
-    // Round 15B: kept 1.01 m below the needles top (was absolute 1.0 when the needles stood at 2.01).
-    const float Edges3NeedlesFootHeightMetres = Edges3NeedlesHeightMetres - 1.01f;
+    // Round 16 (D-32): back to an absolute 1.0 m; the round 15 relative 2.94 m stood out of the water as a dark block.
+    const float Edges3NeedlesFootHeightMetres = 1.0f;
     // Round 15B: shelf-height ring under the sand's south wall so no deep water shows between the wall foot and the shelf (verifier: 50 px gap in round 14).
     const float Edges3SandFootRingOutsetMetres = 1.5f;
     const int Edges3SandSouthFirstPointIndex = 25;
@@ -323,8 +323,11 @@ public static class EdgeRecreationScenes
         // Round 13: one thin broken foam line (offset 1.2, width 0.045, breakup 0.35, soften 2.4, max depth 0.3), not streaks along the shelf lip.
         // Round 15 (observer: lacy dotted foam): the line follows the unwobbled shore distance, cut by 3 m gap noise, width swelling 0.55-1.35x.
         ("_FoamLineSmoothSource", 1f),
-        ("_WetBandWidthMetres", 0.5f), ("_WetBandWidthVariation", 0.3f), ("_FoamLineOffset", 1.2f), ("_FoamLineWidth", 0.06f),
-        ("_FoamLineBreakup", 0.35f), ("_FoamLineWobbleMetres", 0.3f), ("_FoamLineWaveMetres", 0.8f), ("_FoamLineWaveScaleMetres", 6f),
+        ("_WetBandWidthMetres", 0.5f), ("_WetBandWidthVariation", 0.3f), ("_FoamLineOffset", 0.25f), ("_FoamLineWidth", 0.1f),
+        // Round 16 (D-33/D-34): line sits just off the waterline (offset 1.2 -> 0.25, width 0.06 -> 0.1, meander 0.8 -> 0.15 so it never crosses the shore,
+        // scale 6 -> 3 m); opacity fades in over 0.3 m of shore distance so the wall meets the water softly.
+        ("_ShoreSoftMetres", 0.3f),
+        ("_FoamLineBreakup", 0.35f), ("_FoamLineWobbleMetres", 0.3f), ("_FoamLineWaveMetres", 0.15f), ("_FoamLineWaveScaleMetres", 3f),
         ("_FoamLineGapScaleMetres", 3f), ("_RippleDabFlow", 1f), ("_RippleDabFlowAngle", 15f), ("_RippleDabSizeMetres", 1.1f),
         ("_RippleDabDensity", 0.25f), ("_DepthRamp", 0.9f), ("_DepthSoftenMetres", 2.0f), ("_FoamLineMaxDepthMetres", 0.3f),
         ("_KelpScaleMetres", 1.2f), ("_IslandScaleMetres", 0.26f), ("_IslandReachMetres", 1.3f),
@@ -663,6 +666,9 @@ public static class EdgeRecreationScenes
                 if (footFringeLayerTexture != null)
                 {
                     Color layerColour = AverageLayerTextureColour(footFringeLayerTexture);
+                    // Round 16: the readback is sRGB-encoded but the wall shader's albedo is linear (project colour space Linear), so the
+                    // raw average drew dark olive grass as pale cream. Edges2 only: Edges1 is near passing and keeps its round 15 value.
+                    if (referenceNumber == 2) layerColour = layerColour.linear;
                     footFringeColour = new Color(
                         Mathf.Min(1f, layerColour.r * FootFringeLightenMultiplier),
                         Mathf.Min(1f, layerColour.g * FootFringeLightenMultiplier),

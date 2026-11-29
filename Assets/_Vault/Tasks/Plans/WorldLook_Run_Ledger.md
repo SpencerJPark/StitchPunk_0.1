@@ -641,3 +641,38 @@ argued away; shaders have no compile gate outside the Editor.
 
 **Next (round 16):** one lead: Edges2 fringe colour from the real lower-ground layer; D-32, D-33, D-34. Verifier on Edges1 (round
 15 capture) in parallel, quoting reference regions.
+
+## Entry 19 (2026-11-29, round 15 verifier for Edges1 + round 16: fringe colour, waterline, needles foot)
+
+**Edges1 verifier on round 15 (reference regions quoted, 3x crops): R1, R6, R7 PASS (3 of 9).** Measured, ours vs reference:
+- R2: bare rock 0-35 px vs a paved terrace 40-130 px; fill reaches the rim along ~55 % vs ~40 %.
+- R3: ~3 flat grey hard-edged clumps per 500 px that read as lying on the rock, the top's fill stopping at a hard line above
+  them; reference ~4-5 soft clumps continuous with the top's fill. A stray blue slab at (1700-1830, 440-480).
+- R4: dark vertical seam (770-800, 370-700) below the tier join; diagonal panel edge (1590-1650, 540-700).
+- R5: fringe ~55 % vs ~90 %; tent-shaped wedge (660-870, 700-830); hard ground edge at y~822 over x 0-1000; darker band
+  (300-880, 940-965).
+- R8: tier side wall ours 30-45 px wide running straight for 385 px; reference ~35 px wide for ~130 px, ending in a ROUNDED
+  CORNER with the top continuing over it. Two stray flat polygons on the fill at (685-720, 0-100) and (690-715, 195-215).
+  Director was right that the strip exists in the reference and wrong about its length. No soft cast shadow seen at the foot.
+
+**Round 16 changed.** `_CliffFootFringeColour` for Edges2: the layer average was read back sRGB and used as linear (dark olive drew
+as cream); now `.linear` (Edges2 only; Edges1's pale fringe kept on purpose). `Edges3NeedlesFootHeightMetres` 2.94 -> 1.0 (D-32).
+Water (recreation scenes): `_FoamLineOffset` 1.2 -> 0.25, `_FoamLineWidth` 0.06 -> 0.1, `_FoamLineWaveMetres` 0.8 -> 0.15,
+`_FoamLineWaveScaleMetres` 6 -> 3; new `_ShoreSoftMetres` 0.3 in `PaintedWater.shader` (opacity fades in over shore distance).
+No global water level exists, so the wall's wet-foot darkening (D-34b) was not built.
+
+**Round 16 verdict (director, thumbnails):** Edges2: cream stroke gone; outcrop reads as brown rock with a green top, the bank as a
+low ridge; to a verifier. Edges3: east block back under water; sand block, wall, shelf; wall foot still a hard line; foam line
+not visible at thumbnail size; to a verifier.
+
+**Process rule added:** leads were losing their main report because they spawned a verifier, reported, then got resumed by the
+verifier's result and replaced the report with a short follow-up. Every brief now says: wait for all your agents, then write ONE
+final report that stands alone.
+
+**Decisions for round 17 (Edges1, from the verifier's numbers):**
+- D-35 Margin: bare rock 40-130 px (0.8-2.6 m) wandering, fill reaching the rim along ~40 % (was 55 %).
+- D-36 Rim clumps are the FILL: same colour, shading and soft edge as the fill on the top, joined to it across the rim with no
+  line between; `RIM_CAP_TINT_STRENGTH` 0.55 grey-out is the cause of "grey clumps lying on rock" and goes to 1 at the rim,
+  fading with depth.
+- D-37 The tier's return wall runs back ~2.5 m and ends in a rounded corner with the top continuing behind it (the tier is a
+  raised block set back from the main rim, not a wall to the frame's top).
