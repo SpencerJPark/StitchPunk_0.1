@@ -109,6 +109,7 @@ Material:
     - _RimDarkenWidth: 0.8
     - _RimWetDappleReach: 2.6
     - _RimWetMarginWidth: 1.2
+    - _RockMarginTopLightGain: 1.5
     - _SecondBlend: 1
     - _SecondScale: 0.61
     - _ShadowStrength: 0.6

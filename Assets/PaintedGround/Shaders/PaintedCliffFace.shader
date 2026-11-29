@@ -502,29 +502,16 @@ Shader "Painted/CliffFace"
                 float atlasU = IN.uv.x / AtlasMetresAlongPerRepeat;
                 float bodyTile = max(_BodyTileMetres, 0.01);
 
-                // Bands shrink on low walls so the body rows (ink hatching) still show.
-                float localLipBand = lerp(_LipBandRangeMetres.x, _LipBandRangeMetres.y, BandHeightNoise(IN.uv.x, 3.7));
-                float localFootBand = lerp(_FootBandRangeMetres.x, _FootBandRangeMetres.y, BandHeightNoise(IN.uv.x, 11.3));
-                float lipBand = max(min(localLipBand, wallHeight * 0.3), 0.01);
-                float footBand = max(min(localFootBand, wallHeight * 0.3), 0.01);
-                float seamHalfWidth = min(BandSeamHalfWidthMetres, min(lipBand, footBand) * 0.25);
-                float bodyHeight = max(wallHeight - lipBand - footBand, 0.01);
-                bool bodyIsSqueezed = bodyHeight < bodyTile;
-                float bodyTileUsed = bodyIsSqueezed ? bodyHeight : bodyTile;
+                // Body-only face: one continuous mirrored repeat in height, so no horizontal seam or band shows.
+                float bodyCoordinate = heightAboveFoot / bodyTile;
+                float mirroredBodyCoordinate = 1.0 - abs(1.0 - fmod(bodyCoordinate, 2.0));
+                float bodyV = 0.2 + 0.6 * mirroredBodyCoordinate;
 
-                float footV = 0.2 * saturate(heightAboveFoot / footBand);
-                float bodyV = 0.2 + 0.6 * (bodyIsSqueezed ? saturate((heightAboveFoot - footBand) / bodyHeight) : frac((heightAboveFoot - footBand) / bodyTile));
-                float lipV  = 0.8 + 0.2 * saturate(1.0 - heightBelowTop / lipBand);
-
-                // Explicit gradients: frac() on the body row would otherwise pick the lowest mip at each tile seam.
+                // Explicit gradients: fmod() on the body row would otherwise pick the lowest mip at each tile seam.
                 float2 gradientX = float2(ddx(atlasU), ddx(heightAboveFoot));
                 float2 gradientY = float2(ddy(atlasU), ddy(heightAboveFoot));
-                float2 footGradX = gradientX * float2(1, 0.2 / footBand);
-                float2 footGradY = gradientY * float2(1, 0.2 / footBand);
-                float2 bodyGradX = gradientX * float2(1, 0.6 / bodyTileUsed);
-                float2 bodyGradY = gradientY * float2(1, 0.6 / bodyTileUsed);
-                float2 lipGradX  = gradientX * float2(1, 0.2 / lipBand);
-                float2 lipGradY  = gradientY * float2(1, 0.2 / lipBand);
+                float2 bodyGradX = gradientX * float2(1, 0.6 / bodyTile);
+                float2 bodyGradY = gradientY * float2(1, 0.6 / bodyTile);
 
                 bool useWholeFaceAtlas = _CliffGradeFaceAtlasEnabled > 0.5 && _CliffGradeFaceAtlasMetres > 0.01;
                 float wholeFaceMetres = max(_CliffGradeFaceAtlasMetres, 0.01);
@@ -538,44 +525,23 @@ Shader "Painted/CliffFace"
                 facetNormalWS *= dot(facetNormalWS, normalWS) < 0.0 ? -1.0 : 1.0;
                 float bankHatchSoftness = clamp(fwidth(IN.uv.x + heightAboveFoot * 0.7) / 0.12, 0.01, 0.5);
 
-                float footValue;
                 float bodyValue;
-                float lipValue;
                 if (_CliffGradeFaceAtlasEnabled > 0.5)
-                {
-                    footValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, footV), footGradX, footGradY, planarUvBase + float2(0.0, 0.1), planarGradX, planarGradY, atlasPlanarBlend).r;
                     bodyValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, bodyV), bodyGradX, bodyGradY, planarUvBase + float2(0.31, 0.5), planarGradX, planarGradY, atlasPlanarBlend).r;
-                    lipValue  = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, lipV), lipGradX, lipGradY, planarUvBase + float2(0.67, 0.9), planarGradX, planarGradY, atlasPlanarBlend).r;
-                }
                 else
-                {
-                    footValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, footV), footGradX, footGradY, planarUvBase + float2(0.0, 0.1), planarGradX, planarGradY, atlasPlanarBlend).r;
                     bodyValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, bodyV), bodyGradX, bodyGradY, planarUvBase + float2(0.31, 0.5), planarGradX, planarGradY, atlasPlanarBlend).r;
-                    lipValue  = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, lipV), lipGradX, lipGradY, planarUvBase + float2(0.67, 0.9), planarGradX, planarGradY, atlasPlanarBlend).r;
-                }
-
-                // Foot wins over body, seams blended over 5 cm; the lip band is removed so the body rock continues to the rim.
-                float lipWeight = 0.0;
-                float footWeight = (1.0 - smoothstep(footBand - seamHalfWidth, footBand + seamHalfWidth, heightAboveFoot)) * (1.0 - lipWeight);
-                float bodyWeight = saturate(1.0 - lipWeight - footWeight);
 
                 bool useGradeColours = _CliffGradeColoursEnabled > 0.5;
                 float3 faceColour = useGradeColours ? _CliffFaceColour.rgb : _FaceColour.rgb;
-                float3 lipColour = faceColour;
-                float3 footColour = useGradeColours ? _CliffFootColour.rgb : _FootColour.rgb;
-
-                float3 albedo = lipValue * lipWeight * lipColour
-                              + footValue * footWeight * footColour
-                              + bodyValue * bodyWeight * faceColour;
+                float3 albedo = bodyValue * faceColour;
                 if (useWholeFaceAtlas)
                 {
-                    float2 wholeFaceUv = float2(atlasU, 1.0 - heightBelowTop / _CliffGradeFaceAtlasMetres);
+                    float wholeFaceDepthCoordinate = heightBelowTop / wholeFaceMetres;
+                    float mirroredWholeFaceCoordinate = 1.0 - abs(1.0 - fmod(wholeFaceDepthCoordinate, 2.0));
+                    float2 wholeFaceUv = float2(atlasU, 1.0 - mirroredWholeFaceCoordinate);
                     float4 wholeFaceSample = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), wholeFaceUv, wholeFaceGradX, wholeFaceGradY, planarUvBase + float2(0.45, 0.7), planarGradX, planarGradY, atlasPlanarBlend);
                     float wholeFaceWarmth = 1.0 - wholeFaceSample.a;
-                    float footFade = smoothstep(0.0, min(1.6, wallHeight * 0.45), heightAboveFoot);
-                    float lipFade = 1.0 - smoothstep(0.35, 0.7, heightBelowTop);
-                    float3 wholeFaceBase = lerp(footColour, faceColour, footFade);
-                    wholeFaceBase = lerp(wholeFaceBase, lipColour, lipFade);
+                    float3 wholeFaceBase = faceColour;
                     float3 warmPlaneTint = dot(_CliffWarmPlaneTint.rgb, 1.0) > 0.0 ? _CliffWarmPlaneTint.rgb : float3(1.0, 1.0, 1.0);
                     albedo = wholeFaceSample.r * wholeFaceBase;
                     albedo = lerp(albedo, albedo * warmPlaneTint, wholeFaceWarmth);
@@ -587,58 +553,11 @@ Shader "Painted/CliffFace"
                 if (isLowBank)
                 {
                     float bankHeightFraction = heightAboveFoot / wallHeight;
-                    float3 bankColour = _CliffLowBank.rgb * lerp(0.55, 1.0, bankHeightFraction);
-                    float3 bankInkColour = bankColour * 0.25;
-                    float3 bankBaseColour = bankColour;
-
-                    // All-zero vector (old presets) keeps the original look: full pale edge, no variation, no litter.
-                    float wallShapeSum = dot(abs(_CliffWallShape), float4(1.0, 1.0, 1.0, 1.0));
-                    float bankWidthVariation = saturate(_CliffWallShape.x);
-                    float bankNeedleLitter = saturate(_CliffWallShape.y);
-                    float bankPaleEdgeStrength = wallShapeSum > 0.0 ? saturate(_CliffWallShape.z) : 1.0;
-
-                    float raggedBoundaryNoise = BandValueNoise(IN.uv.x / 4.0 + 11.3) * 0.55
-                                              + BandValueNoise(IN.uv.x / 1.2 + 27.9) * 0.30
-                                              + BandValueNoise(IN.uv.x / 0.4 + 53.1) * 0.15;
-                    // Summed octaves sit near 0.5; the smoothstep spreads them so the band visibly swells and thins (round 10: it read even).
-                    float visibleBandDepth = wallHeight * lerp(1.0, lerp(0.08, 1.0, smoothstep(0.3, 0.7, raggedBoundaryNoise)), bankWidthVariation);
-                    float bankBandEnabled = bankWidthVariation > 0.0 ? 1.0 : 0.0;
-                    float belowBandMask = smoothstep(visibleBandDepth - bankEdgeSoftness, visibleBandDepth + bankEdgeSoftness, heightBelowTop) * bankBandEnabled;
-                    float bandSeamBottom = visibleBandDepth + 0.015;
-                    float bandSeamMask = smoothstep(visibleBandDepth, visibleBandDepth + bankEdgeSoftness, heightBelowTop)
-                                       * (1.0 - smoothstep(bandSeamBottom, bandSeamBottom + bankEdgeSoftness, heightBelowTop))
-                                       * bankBandEnabled;
-                    float bandSeamKept = BandNoiseHash(floor(IN.uv.x / 0.35) + 5.0) < 0.7 ? 1.0 : 0.0;
-
-                    float paleEdgeDepth = wallHeight * (0.14 + 0.10 * BandValueNoise(IN.uv.x / 0.7 + 3.1));
-                    // Pale edge breaks along the run so the bank reads lumpy, not a kerb.
-                    float paleEdgeMask = (1.0 - smoothstep(paleEdgeDepth - bankEdgeSoftness, paleEdgeDepth + bankEdgeSoftness, heightBelowTop))
-                                       * smoothstep(0.35, 0.6, BandValueNoise(IN.uv.x / 0.9));
-                    bankColour = lerp(bankColour, bankColour * 1.9, paleEdgeMask * bankPaleEdgeStrength);
-
-                    float inkLineBottom = paleEdgeDepth + 0.015;
-                    float inkLineMask = smoothstep(paleEdgeDepth, paleEdgeDepth + bankEdgeSoftness, heightBelowTop)
-                                      * (1.0 - smoothstep(inkLineBottom, inkLineBottom + bankEdgeSoftness, heightBelowTop))
-                                      * bankPaleEdgeStrength
-                                      * smoothstep(0.45, 0.7, BandValueNoise(IN.uv.x / 1.3 + 9.1)); // ink line breaks along the run
-
-                    // Strokes lean about 35 degrees: stripe coordinate drifts 0.7 m along per metre of height.
-                    float hatchStripeCoordinate = (IN.uv.x + heightAboveFoot * 0.7) / 0.12;
-                    float hatchStripeIndex = floor(hatchStripeCoordinate);
-                    float hatchStripeFraction = frac(hatchStripeCoordinate);
-                    float hatchStrokeMask = 1.0 - smoothstep(0.18, 0.18 + bankHatchSoftness, hatchStripeFraction);
-                    float hatchStripeKept = BandNoiseHash(hatchStripeIndex) < 0.6 ? 1.0 : 0.0;
-                    float hatchZoneMask = 1.0 - smoothstep(wallHeight * 0.75 - bankEdgeSoftness, wallHeight * 0.75 + bankEdgeSoftness, heightAboveFoot);
-                    float hatchMask = hatchStrokeMask * hatchStripeKept * hatchZoneMask * (1.0 - bankNeedleLitter);
-
-                    float3 bankSurface = lerp(bankColour, bankInkColour, saturate(max(inkLineMask, hatchMask)));
-                    float2 needleMasks = BankNeedleMasks(float2(IN.uv.x, heightAboveFoot), bankEdgeSoftness);
-                    float needleVisible = bankNeedleLitter * (1.0 - belowBandMask);
-                    bankSurface = lerp(bankSurface, bankBaseColour * 0.35, needleMasks.x * needleVisible);
-                    bankSurface = lerp(bankSurface, bankBaseColour * 1.45, needleMasks.y * needleVisible);
-
-                    albedo = lerp(bankSurface, bankBaseColour * 0.28, belowBandMask);
-                    albedo = lerp(albedo, bankBaseColour * 0.15, bandSeamMask * bandSeamKept);
+                    float3 bankColour = _CliffLowBank.rgb * lerp(0.93, 1.0, bankHeightFraction);
+                    // Atlas body value is ~0.59 with cracks ~0.31 (150/255, 78/255), so the crack mask keys on 0.30-0.46.
+                    // Atlas is sRGB-imported: body 150/255 samples ~0.31, crack 78/255 samples ~0.08 (linear).
+                    float bankCrackMask = 1.0 - smoothstep(0.12, 0.22, bodyValue);
+                    albedo = lerp(bankColour, bankColour * 0.35, bankCrackMask);
                 }
 
                 // Rock-skin steps this low draw as one flat painted colour: no atlas columns, hatching or ink.
@@ -652,9 +571,6 @@ Shader "Painted/CliffFace"
                 {
                     float reliefFraction = saturate(IN.reliefCode - 1.0);
                     albedo *= lerp(1.0 - 0.55 * _ReliefShade, 1.0 + 0.25 * _ReliefShade, smoothstep(0.0, 1.0, reliefFraction));
-                    float treadZone = step(0.45, heightBelowTop) * step(0.3, heightAboveFoot);
-                    albedo *= lerp(1.0, 0.3, smoothstep(0.04, 0.3, -facetNormalWS.y) * treadZone * _LedgeShade);
-                    albedo *= 1.0 + 0.5 * _LedgeShade * treadZone * smoothstep(0.35, 0.75, facetNormalWS.y);
                 }
 
                 // On the rounded rim fillet the normal tilts up and catches a highlight; light it with the wall's outward horizontal normal instead.
@@ -664,11 +580,8 @@ Shader "Painted/CliffFace"
                     ? lerp(normalWS, horizontalNormalWS / horizontalNormalLength, upFacing)
                     : normalWS;
                 lightingNormalWS = normalize(lightingNormalWS);
-                float facetTone = isPaintedStep ? 1.0 : FacetToneStep(lightingNormalWS);
+                float facetTone = 1.0;
                 albedo *= facetTone;
-                // Jitter hash flips value across minor creases, so soft tone mutes it.
-                if (!isPaintedStep)
-                    albedo *= 1.0 + _FacetValueJitter * (1.0 - 0.8 * _FacetToneSoftness) * FacetValueHash(normalWS);
 
                 // Rim transition strip: one unconditional sample (derivatives stay valid), used after the snow block and for the face ramp.
                 // PNG row 0 is the rim and Unity's v = 0 is the bottom row, so v = 1 - depthFraction (the generator is not flipped).

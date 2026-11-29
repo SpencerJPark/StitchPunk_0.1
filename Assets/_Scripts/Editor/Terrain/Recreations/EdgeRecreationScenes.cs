@@ -490,6 +490,8 @@ public static class EdgeRecreationScenes
     // Round 12: every wall gets a rock band on the top surface (in from the rim) and a rubble band on the lower surface (out from the foot).
     static readonly Vector4 RecreationRockMargin = new Vector4(1f, 1f, 0.35f, 1f);
     const float Edges3RockMarginWidthScale = 0.5f;
+    // Round 9B (D-16): top lit brighter than the shaded face; round 8 measured top/face 0.83-0.90, reference ~1.4-1.7 (Edges1/3), target ~1.3.
+    const float RecreationRockMarginTopLightGain = 1.5f;
     // Mid grey-blue rock: the rock margin reuses this colour, so it sits between the snow fill and the dark face.
     static readonly Color Edges1TopBandColour = new Color(0.34f, 0.37f, 0.46f);
 
@@ -627,6 +629,8 @@ public static class EdgeRecreationScenes
                 if (referenceNumber == 3) rockMargin.y = Edges3RockMarginWidthScale;
                 groundMaterial.SetVector("_RockMargin", rockMargin);
             }
+            if (groundMaterial.HasProperty("_RockMarginTopLightGain"))
+                groundMaterial.SetFloat("_RockMarginTopLightGain", RecreationRockMarginTopLightGain);
             if (marginClusterMask != null && groundMaterial.HasProperty("_MarginClusterTex"))
                 groundMaterial.SetTexture("_MarginClusterTex", marginClusterMask);
             if (groundMaterial.HasProperty("_RimWetMarginColor"))
