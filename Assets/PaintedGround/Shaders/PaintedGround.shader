@@ -82,6 +82,7 @@ Shader "Painted/Ground"
         _FootHatchStripColor ("Foot strip warm tint", Color) = (0.42, 0.33, 0.24, 1)
         _FootDrift ("Foot drift per lower layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
         _FootDriftWidth ("Foot drift width (m)", Float) = 1.2
+        _WallFootShadow ("Wall foot shadow (x contact strength, y contact width m, z cast strength, w cast length fraction of wall height)", Vector) = (0, 0.4, 0, 0.6)
         _FootDriftSourceLayer ("Foot drift source layer 0-3 (Dirt, Grass, Forest, Stone)", Float) = 3
         _RimWetDapple ("Rim wet dapple per layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
         _RimWetDappleReach ("Rim wet dapple reach (m)", Float) = 2.6
@@ -165,6 +166,7 @@ Shader "Painted/Ground"
             half4  _FootHatchStripColor;
             float4 _FootDrift;
             float  _FootDriftWidth;
+            float4 _WallFootShadow;
             float  _FootDriftSourceLayer;
             float4 _RimWetDapple;
             float  _RimWetDappleReach;
@@ -561,6 +563,8 @@ Shader "Painted/Ground"
                 float  edgeTileBandFootInk = 0.0;
                 float  edgeTileBandFromTiles = 0.0;
                 float  edgeTileBandTopRampAmount = 0.0;
+                // Zero outside the edge-tile path; the foot fringe then falls back to a fixed along-axis.
+                float2 awayFromWallGradient = float2(0.0, 0.0);
             #if defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
                 // Same corner-tap scheme as the ink look below, on the edge-tile atlas; ink goes through PaintedFinish with the material's _InkColor.
                 float  edgeTileCellMetres = max(_GroundEdgeTileCellMetres, 0.1);
@@ -604,7 +608,7 @@ Shader "Painted/Ground"
                     wallRimScreenDerivative.x * worldPositionDerivativeY.y - worldPositionDerivativeX.y * wallRimScreenDerivative.y,
                     worldPositionDerivativeX.x * wallRimScreenDerivative.y - wallRimScreenDerivative.x * worldPositionDerivativeY.x) * wallInverseDeterminant;
                 bool wallOnLowSide = wallFootValid && (!wallRimValid || wallFootDistance <= wallRimDistance);
-                float2 awayFromWallGradient = wallOnLowSide ? wallFootGradient : wallRimGradient;
+                awayFromWallGradient = wallOnLowSide ? wallFootGradient : wallRimGradient;
                 float awayFromWallLength = length(awayFromWallGradient);
                 float2 awayFromWallDirection = awayFromWallLength > 1e-6 ? awayFromWallGradient / awayFromWallLength : float2(0, 0);
 
@@ -753,6 +757,19 @@ Shader "Painted/Ground"
 
                 // Foot drift: soft snow-like dabs of a source layer on the low side of a wall, thinning out away from the foot.
                 float footDriftStrength = dot(rimDarkenWeights, _FootDrift);
+                // Position along the foot line (derivative-free, outside every branch); the integer second noise coordinate makes each lookup 1-D.
+                float footAlongGradientLength = length(awayFromWallGradient);
+                float2 footAlongAwayDirection = footAlongGradientLength > 1e-4 ? awayFromWallGradient / footAlongGradientLength : float2(0.0, 1.0);
+                float footAlong = dot(wxz, float2(-footAlongAwayDirection.y, footAlongAwayDirection.x));
+                float footFringeClusterPresence = smoothstep(0.50, 0.56, PaintedRaggedValueNoise(float2(footAlong / 1.8 + 131.7, 7.0)));
+                float footFringeColumnGate = smoothstep(0.35, 0.5, PaintedRaggedValueNoise(float2(footAlong / 0.25 + 57.1, 11.0)));
+                float footFringeTuftHeight = lerp(0.15, 0.9, PaintedRaggedValueNoise(float2(footAlong / 0.35 + 23.3, 13.0)));
+                float footFringeMask = footFringeClusterPresence * footFringeColumnGate
+                    * (1.0 - smoothstep(0.7 * footFringeTuftHeight, footFringeTuftHeight, wallFootDistance));
+                float footStoneGroupGate = step(0.72, PaintedRaggedValueNoise(float2(footAlong / 2.5 + 91.3, 17.0)));
+                float footStoneScatter = footStoneGroupGate
+                    * smoothstep(0.48, 0.56, PaintedRaggedValueNoise(float2(footAlong / 0.3 + 3.9, 19.0)))
+                    * (1.0 - smoothstep(0.35, 0.5, wallFootDistance));
                 float footDriftCarriedMask = 0.0;
                 float3 footDriftCarriedColour = float3(0.0, 0.0, 0.0);
                 if (wallFootDistance > 0.0001 && wallFootDistance < 2.95 && footDriftStrength > 0.0001)
@@ -784,8 +801,9 @@ Shader "Painted/Ground"
                         * (1.0 - smoothstep(0.75, 1.0, footDriftDistanceFraction));
                     // Denser core right at the foot: lower threshold so more dabs exist in the first 45 % of the width.
                     float footDriftCoreThreshold = footDriftThreshold - 0.25;
+                    footDriftDabMask *= footFringeMask;
                     float footDriftCoreMask = smoothstep(footDriftCoreThreshold - 0.05, footDriftCoreThreshold + 0.05, footDriftRelativeBrightness)
-                        * (1.0 - smoothstep(0.3, 0.45, footDriftDistanceFraction));
+                        * (1.0 - smoothstep(0.3, 0.45, footDriftDistanceFraction)) * footFringeMask;
                     // Only where the foot band keeps drift snow (Edges1); other scenes keep their drift unchanged.
                     footDriftDabMask = max(footDriftDabMask, footDriftCoreMask * step(0.0001, _EdgeBandFootKeepDrift));
                     col = lerp(col, footDriftSourceColour, saturate(footDriftDabMask * footDriftStrength));
@@ -973,13 +991,14 @@ Shader "Painted/Ground"
                     footLocalWidth = min(footLocalWidth, 2.85);
                     float footCut = wallFootDistance - footLocalWidth;
                     float footMask = 1.0 - smoothstep(-edgeBandFootDistanceAA, edgeBandFootDistanceAA, footCut);
-                    footMask = edgeTileBandFromTiles > 0.5 ? edgeTileBandFootCoverage : footMask;
+                    footMask = (edgeTileBandFromTiles > 0.5 ? edgeTileBandFootCoverage : footMask) * footStoneScatter;
                     float3 footBandColour = (float3)_EdgeBandFootColour.rgb * lerp(float3(0.5, 0.5, 0.5), edgeBandTalusSample, _EdgeBandTopRamp.z) * 2.0;
                     col = lerp(col, footBandColour, saturate(footMask * edgeBandFootStrength));
                     edgeDebugBandMask = max(edgeDebugBandMask, saturate(footMask * edgeBandFootStrength));
                     float footInkMask = (1.0 - smoothstep(0.0, edgeBandInkPixelWidth * edgeBandFootDistanceAA, abs(footCut)))
                         * edgeBandInkStrength * step(edgeBandInkBreakFraction, PaintedRaggedValueNoise(wxz / 1.6 + 17.9));
                     footInkMask = edgeTileBandFromTiles > 0.5 ? edgeTileBandFootInk * edgeBandInkStrength * step(edgeBandInkBreakFraction, PaintedRaggedValueNoise(wxz / 1.6 + 17.9)) : footInkMask;
+                    footInkMask *= footStoneScatter;
                     col = lerp(col, footBandColour * 0.25, saturate(footInkMask * edgeBandFootStrength));
                     // Soft snow dabs from the foot drift stay on top of the dark rubble.
                     col = lerp(col, footDriftCarriedColour, saturate(footDriftCarriedMask * _EdgeBandFootKeepDrift));
@@ -989,6 +1008,16 @@ Shader "Painted/Ground"
                 float contactShadow = (wallFootDistance > 0.0001)
                     ? (1.0 - smoothstep(0.0, 1.5, wallFootDistance)) * (float)_ContactShadowStrength : 0.0;
                 col *= 1.0 - contactShadow * 0.55;
+
+                // Wall foot shadow: scalar darkening (hue unchanged) from the wall field only; strengths 0 = off.
+                if (wallFootDistance > 0.0001 && wallFootDistance < 2.95)
+                {
+                    float wallFootShadowWallHeight = wallAdjacentHeights.x > 0.0001 ? wallAdjacentHeights.x : 4.0;
+                    float wallFootContactTerm = 1.0 - saturate(_WallFootShadow.x) * (1.0 - smoothstep(0.0, max(_WallFootShadow.y, 0.01), wallFootDistance));
+                    float wallFootCastLength = min(max(_WallFootShadow.w, 0.0) * wallFootShadowWallHeight, 2.9);
+                    float wallFootCastTerm = 1.0 - saturate(_WallFootShadow.z) * (1.0 - smoothstep(0.0, max(wallFootCastLength, 0.05), wallFootDistance));
+                    col *= wallFootContactTerm * wallFootCastTerm;
+                }
 
                 // Low-ledge foot: darker dirt strip plus diagonal ink hatching on the low side beside a wall foot (uv2.x; 0 = no data).
                 float footHatchStrength = dot(rimDarkenWeights, _FootHatch);
