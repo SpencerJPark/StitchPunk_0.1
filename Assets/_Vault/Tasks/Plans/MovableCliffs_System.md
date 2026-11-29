@@ -1,5 +1,5 @@
 ---
-status: waves 0-2 built 2026-11-28; look rounds 1-12 done, round 13 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+status: waves 0-2 built 2026-11-28; look rounds 1-14 done, round 15 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
 owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
 references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
 look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
@@ -123,6 +123,10 @@ One function answers "how high is the ground here". The mesh, the units and the 
 - **MC-D15 Plan raggedness is independent of wall height and of tracing density (observer, round 13).** A 0.4 m sand step and
   a 7 m cliff with the same seed get the same plan outline character (runs, corners, bites, jutting chunks); only the vertical
   relief profile scales with height. Detail is laid by arc length (`TerrainOutlineDetail.AddArcLengthChunks`), not per control edge.
+  Round 14: chunks are rare, large and asymmetric (`LayArcChunkSpans`, heavy-tailed gaps), never a periodic tooth row.
+- **MC-D16 Relief is evaluated per grid column at the outline point; wall uv follows post-displacement arc length (round 14).**
+  A relief column follows the leaned face instead of changing Voronoi cell part-way down it, and texture no longer stretches over
+  column flanks. uv0.y on a displaced wall is arc length, not exact height above the foot.
 
 ### Tools (EditorStyleGuide.md applies; audit R01, R02, R07, R12 at minimum; captures before and after)
 - **MC-D11a The brush stays, and it makes objects (owner, 2026-11-28: "I draw the plateau with the brush but can
@@ -1048,6 +1052,74 @@ loop). Read that section once. Differences for this spec:
 | A12 | n/a | n/a | MARGINAL (one thin foam line, crisp band; islands weak, left-shelf debris) |
 | A13 | n/a | MARGINAL (bites + width change; lip thin, no droop) | n/a |
 | A14 | MARGINAL (right rim saw teeth) | PASS | PASS (first time) |
+
+- 2026-11-29 **look round 14** (sheets, overlays, crops `Tasks/Captures/MovableCliffs_LookRound14_2026-11-29/`).
+  - **Observer corrections to round 13 (override its table):** (1) Edges1 A14 FAIL, not MARGINAL: arc-length chunks read as a
+    periodic saw-tooth row (right rim) and square battlements (left); the reference has long gently irregular runs broken by a few
+    large asymmetric corners and juts. (2) Face texture smeared on displaced relief (Edges1 columns read as hanging drapes; Edges2 a
+    smooth pale curtain with no stacked rock at the gameplay camera). (3) Edges3 rock band wide all the way round (sand a small
+    island in a dark ring); shelves pale slabs with long straight edges; sand fill camouflage blotches. (4) Edges1 lower ground
+    .388 vs .318; top band hidden under snow. Wins kept: Edges3 A14 first pass, MC-D15, holes 56 -> 2 px, needles bank, foot rubble.
+  - **Decisions (recorded):** **MC-D16** (section 3): relief evaluated per grid column at the outline point; wall uv follows
+    post-displacement arc length per row (uv.x) and per column (uv.y), endpoints unchanged, so uv0.y on a displaced wall is no longer
+    exact height above the foot (fixtures read it from a flat build). Relief grid 14 rows (4 edge rows at 2.5 %), column spacing
+    0.45 x column width (min 0.12 m). Chunks rare, large, asymmetric: gap 3.5 + 26.5 u^4 m, width 0.8 + 4.2 u^2 m, depth 0.25-1.4 m
+    capped 0.55 x width, one steep side (0.1-0.35 x depth) and one long side (0.9-2.5 x depth), 40 % bites; coarse crumble runs
+    2-6 m, push 0.05-0.22 m. Edges1 snow rim tufts off (the cards lined up into a flat pale strip on the new long straight runs; the
+    wall shader's rim snow dabs carry the turnover). `_ReliefShade` 0.8 -> 0.45 (grooves read as drapes and buried the atlas).
+  - **Found:** (1) Mesh cost was not the relief alone: every pass grouped all 85k wall vertices in `Vector3Int` dictionaries, but only
+    piece-end columns can coincide; `TaperLeanNearUnpartneredWallEnds` was O(wall vertices x unpartnered ends) (104 ms on Edges3);
+    Unity.Mathematics on Mono costs a call per float2 op, so hot loops went scalar. The Editor already compiles Release. (2) The
+    Edges1 "pale band" was rim tuft cards, not the shoulder (lip colour probed pure red: the red sat below the strip; cards off:
+    strip gone). (3) The Edges2 stacked atlas had masses but ~20 % contrast; after light, relief shade and grade it was a curtain.
+    Regenerated: tone spread +-0.10, top-lit masses, undercut shadow band, crevice darkening, broken 5 px ink (mean .418, ink 4.5 %).
+    Face luminance is near LINEAR in the grade multiplier (x0.9 -> .395, x0.56 -> .234). (4) RandomWorld hole at a concave notch
+    (95.5, -111): two wall pieces share an end on a cell boundary but sample wall heights 6.43 vs 6.47 m, so their rows never
+    coincide in 3D and every end-column pass (outward sum, unpartnered detection, taper, crease smoothing) treats each end as
+    unpartnered; one column stays on the outline, its partner sits 0.17 m out. Present with the formation disabled too
+    (pre-existing; round 13's "2 px" was one wide view). Fix designed, not built: weld piece-end columns by outline XZ + row index
+    right after emission (shared y, wall height, height above foot), so every later pass sees coincident vertices.
+  - **Built:** mesh builder (rows/columns, end-column-only coincidence, per-column relief struct, arc-length uv remap, per-column
+    taper with a 4 m end grid, scalar contact shadow with bbox cull, hoisted emit); `TerrainOutlineDetail.LayArcChunkSpans` (public,
+    seeded, own RNG) + asymmetric chunks; `cliff_face_atlas.py` Plateau high-contrast stacked masses; `ground_fill_placeholders.py`
+    sand dapple off, sand gain (0.91,0.89,0.85), blue ground gain 1.15. Values: Edges2 pit 0.75 m, bank colour (0.38,0.31,0.24), bank
+    shape z .6, lip (0.95,0.95,1.07), face (0.70,0.66,0.78), moss cover (.8,.8,0,.5); Edges3 band per metre .4, shape (11,-1.4,2.4,.3)
+    (a negative minimum gives long zero stretches), left shelf 1.22 m. Fixture `RimChunksAreRareAndIrregularNotAToothRow` (old
+    constants simulated: CV .24 < .6, 2.04 chunks/10 m > 1.5, densest 20 m window 6 > 5; all three trip). Terrain fixtures 40/40.
+  - **G2 (MARGINAL):** Edges2 `Ground_Tile_1_1` mesh build 847 -> 172 ms (104k -> 57k vertices; target 150), full tile rebuild
+    2.06 -> 0.74 s; Edges3 wall-heavy tile 345 ms (80k vertices: cells 77, taper 44, relief 70, contact shadow 93). **G1 PASS**
+    (one-tile rebuild 0.74 s). Contact shadow stays ~90 ms even scalar: candidate count, not math (1 m buckets x 7x7 made it 180 ms,
+    reverted).
+  - **Holes (FAIL):** RandomWorld `Tile_1_-1`, 64 views (4 yaws x 16 targets, pitch 50, 6 m border margin): 125 magenta px, all at
+    the concave notch above; tile reverted with git.
+  - Measured (capture / reference): Edges1 top .651/.674, top-left .477/.452, face .171/.167, lower .309/.318. Edges2 ground
+    .169/.185, ground_left .176/.148, face(wall) .310/.311 rgb (87,77,67)/(89,77,67), outcrop top .150/.156. Edges3 sand .583/.573,
+    wet band .307/.337, shelf .339/.322, water .153/.170.
+  - Verdict (harsh, edges first). **A0: Edges1 MARGINAL, Edges2 MARGINAL, Edges3 MARGINAL (closest yet).** Edges1: long gently
+    irregular runs, no tooth row, no pale strip, values matched; fails on one square merlon-like jut on the right rim, the face still
+    regular vertical columns with long straight ink lines, the top rock band only faint. Edges2: face value matched and block courses
+    visible; bank a thin curvy brown step with a pale edge; fails on a still-smooth face surface at full size, thin lip/moss droop,
+    west end unchanged. Edges3: sand the right size, pale with pebbles; band thin on top/right, wider lower-left; left shelf faint;
+    fails on the lower shelf a uniform pale slab, lacy dotted foam instead of one clean line, weak pebble islands, sand spread low
+    (.063 vs .204).
+
+| A | Edges1 | Edges2 | Edges3 |
+|---|---|---|---|
+| A0 | MARGINAL | MARGINAL | MARGINAL |
+| A1 | PASS | PASS | n/a |
+| A2 | PASS | PASS | PASS |
+| A3 | MARGINAL (regular columns, straight ink) | MARGINAL (blocks read; smooth surface) | PASS |
+| A4 | MARGINAL (top band faint) | PASS (bank width varies) | PASS (band 0-2 m, zero stretches) |
+| A5 | MARGINAL (rim tufts off; dabs carry it) | MARGINAL (moss thin) | n/a |
+| A6 | PASS (.171 vs .167) | PASS (.310 vs .311) | PASS |
+| A7 | PASS | PASS | PASS |
+| A8 | PASS | PASS | PASS |
+| A9 | PASS | PASS | PASS |
+| A10 | FAIL (RandomWorld notch slit, 125 px) | n/a | n/a |
+| A11 | n/a | n/a | n/a |
+| A12 | n/a | n/a | MARGINAL (lacy foam, weak islands) |
+| A13 | n/a | MARGINAL (bank passes; lip/moss droop thin) | n/a |
+| A14 | MARGINAL (one square jut) | PASS | PASS |
 
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff

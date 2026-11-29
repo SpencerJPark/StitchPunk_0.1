@@ -312,7 +312,41 @@ namespace StitchPunk.Tests
             float denseMean = denseMeanSum / 8f;
 
             Assert.GreaterOrEqual(denseMean, sparseMean * 0.75f, "dense " + denseMean + " vs sparse " + sparseMean);
-            Assert.GreaterOrEqual(denseMean, 0.25f, "dense mean deviation " + denseMean);
+            // Floor lowered from 0.25: rim chunks are now rare (long gaps) so the mean deviation is smaller.
+            Assert.GreaterOrEqual(denseMean, 0.15f, "dense mean deviation " + denseMean);
+        }
+
+        [Test]
+        public void RimChunksAreRareAndIrregularNotAToothRow()
+        {
+            const float arcMetres = 300f;
+            float coefficientSum = 0f;
+            float chunksPer10MetresSum = 0f;
+            int maxChunksInWindow = 0;
+            for (uint seed = 1u; seed <= 20u; seed++)
+            {
+                List<float2> spans = TerrainOutlineDetail.LayArcChunkSpans(arcMetres, seed);
+                List<float> spacings = new List<float>();
+                for (int spanIndex = 1; spanIndex < spans.Count; spanIndex++)
+                {
+                    spacings.Add(spans[spanIndex].x - spans[spanIndex - 1].x);
+                }
+                float mean = spacings.Average();
+                float variance = spacings.Select(spacing => (spacing - mean) * (spacing - mean)).Average();
+                coefficientSum += math.sqrt(variance) / mean;
+                chunksPer10MetresSum += spans.Count / (arcMetres / 10f);
+                for (int spanIndex = 0; spanIndex < spans.Count; spanIndex++)
+                {
+                    int inWindow = spans.Count(span => span.x >= spans[spanIndex].x && span.x < spans[spanIndex].x + 20f);
+                    maxChunksInWindow = math.max(maxChunksInWindow, inWindow);
+                }
+            }
+            float meanCoefficient = coefficientSum / 20f;
+            float meanChunksPer10Metres = chunksPer10MetresSum / 20f;
+
+            Assert.GreaterOrEqual(meanCoefficient, 0.6f, "start spacing CV " + meanCoefficient + " (old constants gave ~0.23, a periodic tooth row)");
+            Assert.LessOrEqual(meanChunksPer10Metres, 1.5f, "chunks per 10 m " + meanChunksPer10Metres + " (old constants gave ~1.85)");
+            Assert.LessOrEqual(maxChunksInWindow, 5, "densest 20 m window held " + maxChunksInWindow + " chunks (old constants gave ~5)");
         }
 
         [Test]

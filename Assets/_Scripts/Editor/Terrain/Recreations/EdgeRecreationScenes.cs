@@ -27,7 +27,8 @@ public static class EdgeRecreationScenes
     // 4 m spans about 200 px at this camera, the reference wall height; 8.5 m spanned 460 px (measured round 5).
     const float Edges2OutcropHeightMetres = 4f;
     // With the DirtBank lean this slope spans ~2 m, the reference's 30-50 px bank band at the back-left of the frame (0.6 m drew ~17 px, round 9a).
-    const float Edges2PitDepthMetres = 1.0f;
+    // Round 14 (observer): the bank read as a wide even dark band; 0.75 m narrows the slope toward the reference's thin curvy step.
+    const float Edges2PitDepthMetres = 0.75f;
 
     static readonly Vector2[] Edges1LeftTierRim =
     {
@@ -75,7 +76,8 @@ public static class EdgeRecreationScenes
     const float Edges3SandHeightMetres = 1.66f;
     const float Edges3ShelfHeightMetres = 1.35f;
     // 0.3 m under: faint but visible top-left ledges (0.4 m vanished under the deep colour, round 8).
-    const float Edges3LeftShelfHeightMetres = 1.3f;
+    // Round 14 (observer): at 0.3 m under it read as a pale slab; the reference shows only a faint dark shape there.
+    const float Edges3LeftShelfHeightMetres = 1.22f;
     const float Edges3NeedlesHeightMetres = Edges3SandHeightMetres + 0.35f;
     // A submerged foot makes the needles wall a ~1 m step (63 degree lean); that slope reaches ~2 m out, so the foot extends 2 m.
     const float Edges3NeedlesFootHeightMetres = 1.0f;
@@ -295,14 +297,18 @@ public static class EdgeRecreationScenes
     // Round 12: main capture medians (100,89,77)/(105,93,81) vs reference (103,86,73)/(77,73,69), upper quartile ~15 % too light; x0.82.
     // Round 12 recheck: x0.82 overshot (medians (69-80,62-70,52-62), face .249 vs .311), so x0.9 of the round 11 value.
     // Round 13: stacked-rock atlas (mean 0.425) measured face .265 vs reference .311.
-    static readonly Color Edges2WallFaceColour = new Color(0.97f, 0.92f, 1.08f);
+    // Round 14: the high-contrast stacked atlas plus the lighter relief shade measured .395 vs .311 at x0.9 and .234 at x0.56;
+    // capture luminance is near linear in this multiplier, so x0.72 of the round 13 value.
+    static readonly Color Edges2WallFaceColour = new Color(0.70f, 0.66f, 0.78f);
     // The lip is the face's own stone (observer, round 11: the paler lip read as a cream parapet).
-    static readonly Color Edges2WallLipColour = Edges2WallFaceColour;
+    // Round 14: the reference lip is a thin cool grey stone under the moss, lighter than the warm face but not cream.
+    static readonly Color Edges2WallLipColour = new Color(0.95f, 0.95f, 1.07f);
     static readonly Color Edges2WallFootColour = new Color(0.51f, 0.51f, 0.61f);
     const float Edges2FaceAtlasMetresTall = 8f;
     // 1.35 turned the bright warm masses cream (round 10); the reference's warm planes are a gentle shift.
     static readonly Color Edges2WarmPlaneTint = new Color(1.15f, 1.05f, 0.92f);
-    static readonly Color Edges2LowBankColour = new Color(0.30f, 0.24f, 0.18f);
+    // Round 14: lighter toward the reference bank body (103,89,74).
+    static readonly Color Edges2LowBankColour = new Color(0.38f, 0.31f, 0.24f);
 
     static void ApplyRecreationWallValues()
     {
@@ -313,7 +319,8 @@ public static class EdgeRecreationScenes
         // The jitter hashes the quantised normal angle; smoothed minor-crease normals turn it into vertical stripes (round 8).
         if (wallMaterial.HasProperty("_FacetValueJitter")) wallMaterial.SetFloat("_FacetValueJitter", 0f);
         // Every wall carries the shared formation (MC-D14); uv1.y >= 1 marks it: recesses darken, bulging columns lift.
-        if (wallMaterial.HasProperty("_ReliefShade")) wallMaterial.SetFloat("_ReliefShade", 0.8f);
+        // Round 14 (observer): 0.8 darkened every relief groove into a hanging-drape fold and buried the face atlas.
+        if (wallMaterial.HasProperty("_ReliefShade")) wallMaterial.SetFloat("_ReliefShade", 0.45f);
         EditorUtility.SetDirty(wallMaterial);
 
         TerrainGradePreset nightBlue = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_NightBlue.asset");
@@ -354,10 +361,12 @@ public static class EdgeRecreationScenes
             duskOlive.wallLowBankMaxHeightMetres = 1.3f;
             duskOlive.wallLowBankColour = Edges2LowBankColour;
             // A low dirt step, not a kerb (round 10): visible width varies along the run, faint top edge, hatching kept.
-            duskOlive.wallLowBankShape = new Vector3(0.85f, 0f, 0.3f);
+            // Round 14: a broken pale top edge, as in the reference.
+            duskOlive.wallLowBankShape = new Vector3(0.85f, 0f, 0.6f);
             // The face's cover dabs are the moss top draping over the rim and the forest floor lapping onto the foot (round 11).
             duskOlive.wallSnowColour = new Color(0.17f, 0.20f, 0.15f);
-            duskOlive.wallSnowCover = new Vector4(0.7f, 0.45f, 0f, 0.5f);
+            // Round 14: deeper moss droop over the grey lip (A13).
+            duskOlive.wallSnowCover = new Vector4(0.8f, 0.8f, 0f, 0.5f);
             EditorUtility.SetDirty(duskOlive);
         }
 
@@ -423,12 +432,13 @@ public static class EdgeRecreationScenes
             // Round 13: mottled wet rock (the dark cobble band swallowed the sand), long thin and long wide stretches, ~0-2.2 m.
             // The sand step is only ~1.7 m tall and the reference rock band is ~1-2 m, hence the wider top band.
             bandFootLayers = new Vector4(1f, 1f, 0f, 0f);
-            widthPerWallMetre = new Vector4(0.5f, 0.25f, 0f, 0f);
+            widthPerWallMetre = new Vector4(0.4f, 0.25f, 0f, 0f);
             widthClamp = new Vector4(0.35f, 2.5f, 0f, 0f);
             topColour = new Color(0.50f, 0.52f, 0.54f);
             footColour = new Color(0.45f, 0.47f, 0.48f);
             ink = new Vector4(1.5f, 0.8f, 0f, 0.25f);
-            widthShape = new Vector4(11f, 0f, 2.6f, 0.35f);
+            // Round 14 (observer: the band ringed the sand evenly): a negative minimum cuts long stretches to zero; wide only where noise peaks.
+            widthShape = new Vector4(11f, -1.4f, 2.4f, 0.3f);
             dabCoreRatio = 2.4f;
         }
         if (groundMaterial.HasProperty("_EdgeBandSlabTex")) groundMaterial.SetTexture("_EdgeBandSlabTex", slabTexture);
@@ -548,7 +558,9 @@ public static class EdgeRecreationScenes
             palette.dirt = WithTuftShape(RecreationLayer(palette.dirt, blueGround, snowPileTufts, 0f, 0f), 2.4f, 0.5f);
             palette.grass = WithTuftShape(RecreationLayer(palette.grass, blueGround, snowPileTufts, 0f, 0f), 2.4f, 0.5f);
             palette.forest = WithTuftShape(RecreationLayer(palette.forest, blueGround, snowPileTufts, 0f, 0f), 2.4f, 0.5f);
-            palette.stone = WithTuftShape(RecreationLayer(palette.stone, snow, snowTufts, 0f, 0f), 1.8f, 0.45f);
+            // Round 14: snow rim tuft cards lined up into a flat pale strip on the long straight runs (MC-D15 outlines);
+            // the wall shader's rim snow dabs carry the soft turnover instead.
+            palette.stone = RecreationLayer(palette.stone, snow, null, 0f, 0f);
             // Reference snow dabs are about 0.5 m across; the fill's dabs come out that size at 8 m per repeat.
             palette.stone.tileSizeMetres = 8f;
         }

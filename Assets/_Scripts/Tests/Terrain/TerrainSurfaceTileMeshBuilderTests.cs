@@ -436,6 +436,19 @@ namespace StitchPunk.Tests
             return wallVertices;
         }
 
+        // Round 14: a displaced wall's uv0.y follows arc length, so pre-displacement height above the foot is read from a flat build.
+        private static List<float> WallHeightsAboveFootInOrder(TerrainSurfaceTileBuild flatBuild)
+        {
+            List<Vector2> wallHeightUvs = new List<Vector2>();
+            List<Vector2> alongAndHeightUvs = new List<Vector2>();
+            flatBuild.tileMesh.GetUVs(1, wallHeightUvs);
+            flatBuild.tileMesh.GetUVs(0, alongAndHeightUvs);
+            List<float> heightsAboveFoot = new List<float>();
+            for (int vertexIndex = 0; vertexIndex < wallHeightUvs.Count; vertexIndex++)
+                if (wallHeightUvs[vertexIndex].x > 0f) heightsAboveFoot.Add(alongAndHeightUvs[vertexIndex].y);
+            return heightsAboveFoot;
+        }
+
         private static void DisposeBuild(TerrainSurfaceTileBuild build, TerrainTileData tileDataToDispose)
         {
             Object.DestroyImmediate(build.tileMesh);
@@ -610,9 +623,8 @@ namespace StitchPunk.Tests
             TerrainSurfaceTileBuild shapedBuild = BuildReliefTile(new Vector2Int(0, 0), field, out shapedTileData);
             List<Vector3> flatWallVertices = WallVerticesInWorld(flatBuild, new Vector2Int(0, 0));
             List<Vector3> shapedWallVertices = WallVerticesInWorld(shapedBuild, new Vector2Int(0, 0));
-            List<Vector2> shapedUvs0 = new List<Vector2>();
+            List<float> flatHeightsAboveFoot = WallHeightsAboveFootInOrder(flatBuild);
             List<Vector2> shapedUvs1 = new List<Vector2>();
-            shapedBuild.tileMesh.GetUVs(0, shapedUvs0);
             shapedBuild.tileMesh.GetUVs(1, shapedUvs1);
 
             List<float2> alongAndOutward = new List<float2>();
@@ -624,9 +636,10 @@ namespace StitchPunk.Tests
                 if (shapedUvs1[vertexIndex].x <= 0f) continue;
                 Vector3 flatVertex = flatWallVertices[wallVertexOrdinal];
                 Vector3 shapedVertex = shapedWallVertices[wallVertexOrdinal];
+                float flatHeightAboveFoot = flatHeightsAboveFoot[wallVertexOrdinal];
                 wallVertexOrdinal++;
                 if (math.abs(flatVertex.x - 20f) > 0.05f || math.abs(flatVertex.z) > 10f) continue;
-                float fractionError = math.abs(shapedUvs0[vertexIndex].y / shapedUvs1[vertexIndex].x - 0.5f);
+                float fractionError = math.abs(flatHeightAboveFoot / shapedUvs1[vertexIndex].x - 0.5f);
                 closestFractionError = math.min(closestFractionError, fractionError);
                 alongAndOutward.Add(new float2(flatVertex.z, shapedVertex.x - flatVertex.x));
                 fractionErrors.Add(fractionError);
@@ -701,9 +714,8 @@ namespace StitchPunk.Tests
             TerrainSurfaceTileBuild flatBuild = BuildFormationTile(6f, false, out flatTileData);
             TerrainSurfaceTileBuild shapedBuild = BuildFormationTile(6f, true, out shapedTileData);
             List<Vector3> flatWallVertices = WallVerticesInWorld(flatBuild, new Vector2Int(0, 0));
-            List<Vector2> shapedUvs0 = new List<Vector2>();
+            List<float> flatHeightsAboveFoot = WallHeightsAboveFootInOrder(flatBuild);
             List<Vector2> shapedUvs1 = new List<Vector2>();
-            shapedBuild.tileMesh.GetUVs(0, shapedUvs0);
             shapedBuild.tileMesh.GetUVs(1, shapedUvs1);
             Vector3[] shapedVertices = shapedBuild.tileMesh.vertices;
             Vector3[] shapedNormals = shapedBuild.tileMesh.normals;
@@ -716,8 +728,8 @@ namespace StitchPunk.Tests
             for (int vertexIndex = 0; vertexIndex < shapedVertices.Length; vertexIndex++)
             {
                 if (shapedUvs1[vertexIndex].x <= 0f) continue;
+                float heightBelowTop = shapedUvs1[vertexIndex].x - flatHeightsAboveFoot[wallVertexOrdinal];
                 Vector3 flatVertex = flatWallVertices[wallVertexOrdinal++];
-                float heightBelowTop = shapedUvs1[vertexIndex].x - shapedUvs0[vertexIndex].y;
                 if (heightBelowTop >= 0.05f && heightBelowTop <= 0.3f)
                     largestShoulderNormalY = math.max(largestShoulderNormalY, shapedNormals[vertexIndex].y);
                 if (heightBelowTop >= 1e-3f) continue;

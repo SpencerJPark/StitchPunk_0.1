@@ -1248,7 +1248,8 @@ def build_plateau_blocks():
 
 
 PLATEAU_STACKED_SEED = 91
-PLATEAU_STACKED_TARGET_BODY_MEAN = 0.43
+PLATEAU_STACKED_TARGET_BODY_MEAN = 0.42
+PLATEAU_STACKED_INK_VALUE = 0.12
 PLATEAU_STACKED_MERGE_CHANCE = 0.25
 PLATEAU_STACKED_WARM_CHANCE = 0.25
 PLATEAU_STACKED_PREVIEW_PATH = os.path.join(PLATEAU_PREVIEW_DIRECTORY, "CliffFace_PlateauStacked_preview.png")
@@ -1331,44 +1332,49 @@ def build_plateau_stacked():
     mass_height = np.maximum(row_max - row_min, 8.0)
     relative_y = (row_grid - row_min[labels]) / mass_height[labels]
 
-    tone = 0.56 + rng.uniform(-0.06, 0.06, label_count)
+    tone = 0.56 + rng.uniform(-0.10, 0.10, label_count)
     value = tone[labels].astype(np.float32)
-    any_edge = ((labels != np.roll(labels, 1, axis=1)) | (labels != np.roll(labels, 1, axis=0))).astype(np.uint8)
-    inner_distance = cv2.distanceTransform((1 - any_edge).astype(np.uint8), cv2.DIST_L2, 5)
-    value = value + 0.14 * (smoothstep(0.0, 40.0, inner_distance) - 0.5)
-    value = value + 0.05 * (1.0 - smoothstep(0.0, 0.30, relative_y))
-    value = value - 0.08 * smoothstep(0.70, 1.0, relative_y)
+    lit_top = 1.0 - smoothstep(0.22, 0.38, relative_y)
+    value = value + 0.08 * lit_top
+    undercut_depth_fraction = rng.uniform(0.09, 0.14, label_count).astype(np.float32)
+    undercut_wobble = 0.035 * periodic_noise(HEIGHT, WIDTH, 40.0, 14.0, rng).astype(np.float32)
+    undercut_start = 1.0 - undercut_depth_fraction[labels] + undercut_wobble
+    undercut_amount = smoothstep(0.0, 0.03, relative_y - undercut_start)
+    undercut_value = (tone[labels] * 0.55 / 0.56).astype(np.float32)
+    value = value * (1.0 - undercut_amount) + undercut_value * undercut_amount
 
-    edge_below = (labels != np.roll(labels, -1, axis=0)).astype(np.float32)
-    edge_below[-1, :] = 0.0
-    shadow = np.zeros((HEIGHT, WIDTH), np.float32)
-    for offset in range(1, 11):
-        shadow = np.maximum(shadow, shift_rows_wrapped_free(edge_below, offset) * (1.0 - (offset - 1) / 10.0))
-    value = value - 0.15 * shadow
-    edge_left = (labels != np.roll(labels, 1, axis=1)).astype(np.float32)
-    lit = np.zeros((HEIGHT, WIDTH), np.float32)
-    for offset in range(0, 14):
-        lit = np.maximum(lit, np.roll(edge_left, offset, axis=1) * (1.0 - offset / 14.0))
-    value = value + 0.03 * lit
+    any_edge = ((labels != np.roll(labels, 1, axis=1)) | (labels != np.roll(labels, 1, axis=0))).astype(np.uint8)
+    any_edge[0, :] = 1
+    right_edge = (labels != np.roll(labels, -1, axis=1)).astype(np.uint8)
+    wrap_pad = 16
+    padded_any_edge = np.concatenate([any_edge[:, -wrap_pad:], any_edge, any_edge[:, :wrap_pad]], axis=1)
+    padded_right_edge = np.concatenate([right_edge[:, -wrap_pad:], right_edge, right_edge[:, :wrap_pad]], axis=1)
+    distance_to_edge = cv2.distanceTransform((1 - padded_any_edge).astype(np.uint8), cv2.DIST_L2, 5)[:, wrap_pad:-wrap_pad]
+    distance_to_right_edge = cv2.distanceTransform((1 - padded_right_edge).astype(np.uint8), cv2.DIST_L2, 5)[:, wrap_pad:-wrap_pad]
+    crevice_amount = 1.0 - smoothstep(0.0, 6.0, distance_to_edge)
+    value = value * (1.0 - 0.40 * crevice_amount)
+    left_side_amount = 1.0 - smoothstep(0.0, 7.0, distance_to_right_edge)
+    value = value * (1.0 - 0.15 * left_side_amount)
 
     value = value + 0.012 * periodic_noise(HEIGHT, WIDTH, 1.5, 1.5, rng) + 0.02 * periodic_noise(HEIGHT, WIDTH, 22.0, 16.0, rng)
     depth = 1.0 - 0.38 * smoothstep(0.0, 1.0, np.clip(row_grid / (7.0 * PIXELS_PER_METER), 0.0, 1.0))
     value = value * depth
-    value = value * (PLATEAU_STACKED_TARGET_BODY_MEAN / float(value[77:512].mean()))
 
-    edge_mask = np.zeros((HEIGHT, WIDTH), np.uint8)
-    for shift_axis, shift_amount in ((1, 1), (0, 1)):
-        edge_mask |= (labels != np.roll(labels, shift_amount, axis=shift_axis)).astype(np.uint8)
-    edge_mask[0, :] = 1
-    crevice = dilate_wrapped(edge_mask, 2).astype(np.float32)
-    breaks = smoothstep(-0.2, 0.2, periodic_noise(HEIGHT, WIDTH, 16.0, 10.0, rng) + 0.05)
+    crevice = dilate_wrapped(any_edge, 5).astype(np.float32)
+    gap_noise = periodic_noise(HEIGHT, WIDTH, 60.0, 60.0, rng)
+    gap_threshold = float(np.quantile(gap_noise[any_edge > 0], 0.15))
+    breaks = (gap_noise > gap_threshold).astype(np.float32)
     ink = crevice * breaks
     crack_mask = np.zeros((HEIGHT, WIDTH), np.float32)
     for _ in range(int(rng.integers(6, 11))):
         walk_crack(crack_mask, rng, rng.uniform(0.0, WIDTH), rng.uniform(20.0, 500.0),
                    rng.uniform(1.0, 4.0) * PIXELS_PER_METER, rng.uniform(-8.0, 8.0), "vertical", 1, 4.0, 900.0)
+    crack_mask = dilate_wrapped((crack_mask > 0.1).astype(np.uint8), 3).astype(np.float32)
     ink_alpha = np.clip(np.maximum(blur_wrapped(ink, 0.6), 0.9 * blur_wrapped(crack_mask, 0.5)), 0.0, 1.0)
-    value = value * (1.0 - ink_alpha) + PLATEAU_INK_VALUE * ink_alpha
+    ink_contribution = float((PLATEAU_STACKED_INK_VALUE * ink_alpha).mean())
+    open_value_mean = float((np.clip(value, 0.0, 1.0) * (1.0 - ink_alpha)).mean())
+    value = np.clip(value, 0.0, 1.0) * ((PLATEAU_STACKED_TARGET_BODY_MEAN - ink_contribution) / open_value_mean)
+    value = value * (1.0 - ink_alpha) + PLATEAU_STACKED_INK_VALUE * ink_alpha
     value = np.clip(value, 0.0, 1.0)
 
     warm_masses = (rng.random(label_count) < PLATEAU_STACKED_WARM_CHANCE).astype(np.float32) * 0.45
@@ -1377,8 +1383,8 @@ def build_plateau_stacked():
     alpha = (255 - np.round(255.0 * np.clip(warmth, 0.0, 1.0))).astype(np.uint8)
     os.makedirs(PLATEAU_PREVIEW_DIRECTORY, exist_ok=True)
     cv2.imwrite(PLATEAU_STACKED_PREVIEW_PATH, cv2.resize(grey, (WIDTH // 2, HEIGHT // 2), interpolation=cv2.INTER_AREA))
-    print("PlateauStacked body mean rows 77-512 %.3f, ink fraction (alpha>0.3) %.3f, masses %d, warm area %.3f" % (
-        grey[77:512].mean() / 255.0, float((ink_alpha > 0.3).mean()), len(np.unique(labels)), (1.0 - alpha / 255.0).mean()))
+    print("PlateauStacked whole-image mean %.3f; body mean rows 77-512 %.3f, ink fraction (alpha>0.3) %.3f, masses %d, warm area %.3f" % (
+        grey.mean() / 255.0, grey[77:512].mean() / 255.0, float((ink_alpha > 0.3).mean()), len(np.unique(labels)), (1.0 - alpha / 255.0).mean()))
     return grey, alpha
 
 
