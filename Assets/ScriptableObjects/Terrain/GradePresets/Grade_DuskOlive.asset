@@ -26,6 +26,7 @@ MonoBehaviour:
   colourFilter: {r: 0.92, g: 0.95, b: 0.86, a: 1}
   saturation: -40
   hueShift: 0
-  wallFaceColour: {r: 0.52, g: 0.45, b: 0.36, a: 1}
-  wallLipColour: {r: 0.62, g: 0.55, b: 0.45, a: 1}
-  wallFootColour: {r: 0.44, g: 0.38, b: 0.3, a: 1}
+  wallFaceColour: {r: 0.62, g: 0.58, b: 0.52, a: 1}
+  wallLipColour: {r: 0.74, g: 0.7, b: 0.62, a: 1}
+  wallFootColour: {r: 0.53, g: 0.49, b: 0.44, a: 1}
+  wallFaceAtlas: {fileID: 2800000, guid: a92e2383d2e432e4eac2ca50b3a5c536, type: 3}

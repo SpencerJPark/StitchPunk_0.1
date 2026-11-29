@@ -18,12 +18,13 @@ MonoBehaviour:
     jitterMetres: 0.5
     notchChancePerRun: 0.22
     jutChancePerRun: 0.12
-    notchDepthMinMetres: 0.6
-    notchDepthMaxMetres: 2.5
+    notchDepthMinMetres: 0.4
+    notchDepthMaxMetres: 1.4
     notchWidthMinMetres: 1.5
     notchWidthMaxMetres: 5
     breakawaySlabChancePerEdge: 0.12
     roundness01: 0
+    notchSideSkewMaxDegrees: 22
   tallHeightMinMetres: 5
   tallHeightMaxMetres: 9
   lowLedgeHeightMinMetres: 0.5

@@ -178,12 +178,117 @@ def build(style_name):
     return np.clip(image, 0, 255).astype(np.uint8)
 
 
+def build_strata():
+    """Chunky outcrop: horizontal bedding bands, staggered masonry joints. Own RNG; other styles untouched."""
+    rng = np.random.default_rng(4207)
+    rows_3 = 3 * BODY_ROWS
+    canvas = np.full((rows_3, WIDTH), 140.0, dtype=np.float32)
+    grain = np.tile(periodic_noise(BODY_ROWS, WIDTH, 2.5, 2.5, rng), (3, 1))
+    blotch = np.tile(periodic_noise(BODY_ROWS, WIDTH, 40.0, 14.0, rng), (3, 1))
+    band_count = 5
+    thickness = rng.uniform(0.6, 1.5, band_count)
+    thickness = thickness / thickness.sum() * BODY_ROWS
+    starts = np.concatenate([[0.0], np.cumsum(thickness)])
+    band_grey = rng.uniform(0.45, 0.65, band_count) * 255.0
+    wander = [np.clip(periodic_noise(1, WIDTH, 14.0, 1.0, rng)[0] * 1.8, -3.0, 3.0) for _ in range(band_count)]
+    wander.append(wander[0])
+    breaks = [periodic_noise(1, WIDTH, 10.0, 1.0, rng)[0] for _ in range(band_count)]
+    breaks.append(breaks[0])
+    joint_gap_noise = periodic_noise(1, BODY_ROWS, 12.0, 1.0, rng)[0]
+    for repeat in range(3):
+        for band in range(band_count):
+            top = repeat * BODY_ROWS + starts[band] + wander[band]
+            bottom = repeat * BODY_ROWS + starts[band + 1] + wander[band + 1]
+            row_low = max(0, int(top.min()) - 1)
+            row_high = min(rows_3, int(bottom.max()) + 2)
+            rows = np.arange(row_low, row_high, dtype=np.float32)[:, None]
+            block_count = int(rng.integers(4, 9))
+            raw = rng.uniform(192.0, 512.0, block_count)
+            raw = raw / raw.sum() * WIDTH
+            edges = np.concatenate([[0.0], np.cumsum(raw)]) + rng.uniform(0, WIDTH)
+            for block in range(block_count):
+                left = edges[block]
+                right = edges[block + 1]
+                columns = np.arange(int(math.floor(left)), int(math.floor(right)) + 1)
+                wrapped = columns % WIDTH
+                from_top = rows - top[wrapped][None, :]
+                from_bottom = bottom[wrapped][None, :] - rows
+                inside = (from_top >= 0.0) & (from_bottom > 0.0)
+                grey = band_grey[band] + rng.uniform(-7.0, 7.0)
+                value = grey + 7.0 * grain[row_low:row_high][:, wrapped] + 5.0 * blotch[row_low:row_high][:, wrapped]
+                chip_noise = np.abs(periodic_noise(1, WIDTH, 5.0, 1.0, rng)[0])[wrapped][None, :]
+                highlight = np.clip(1.0 - from_top / (5.0 + 4.0 * chip_noise), 0.0, 1.0)
+                shade = np.clip(1.0 - from_bottom / 11.0, 0.0, 1.0)
+                value = value + 30.0 * highlight - 22.0 * shade
+                phase = rng.uniform(0, 6.28)
+                joint_x = left + 3.0 * np.sin(rows * 0.045 + phase)
+                across = columns[None, :] - joint_x
+                gap = (np.abs(joint_gap_noise[rows[:, 0].astype(int) % BODY_ROWS]) > 1.5)[:, None]
+                joint = (np.abs(across) < 1.6) & (from_top > 4.0) & (from_bottom > 3.0) & (~gap)
+                value = value - 14.0 * np.clip(1.0 - across / 9.0, 0.0, 1.0) * (across >= 0)
+                value = np.where(joint, 40.0, value)
+                top_ink = (from_top < 2.2) & (from_top >= 0.0) & (breaks[band][wrapped][None, :] < 1.25)
+                bottom_ink = (from_bottom < 2.2) & (breaks[band + 1][wrapped][None, :] < 1.25)
+                value = np.where(top_ink | bottom_ink, 38.0, value)
+                if rng.random() < 0.45:
+                    radius = rng.uniform(10.0, 22.0)
+                    corner = (across < radius - 3.0 * np.sin(rows * 0.045 + phase)) & (from_top < radius) & (across >= -3.0)
+                    outside = (across - radius) ** 2 + (from_top - radius) ** 2 > radius ** 2
+                    value = np.where(corner & outside & inside, 70.0, value)
+                target = canvas[row_low:row_high]
+                target[:, wrapped] = np.where(inside, value, target[:, wrapped])
+    body = canvas[BODY_ROWS:2 * BODY_ROWS]
+
+    image = np.zeros((HEIGHT, WIDTH), dtype=np.float32)
+    image[LIP_ROWS:BODY_END_ROW] = body
+    image[:LIP_ROWS] = body[-LIP_ROWS:]
+    image[BODY_END_ROW:] = body[:HEIGHT - BODY_END_ROW]
+
+    row_values = np.arange(HEIGHT, dtype=np.float32)
+    foot_mix = smoothstep(BODY_END_ROW, BODY_END_ROW + 40, row_values)[:, None]
+    foot = 100.0 + 8.0 * periodic_noise(HEIGHT, WIDTH, 4.0, 4.0, rng)
+    image = image * (1.0 - foot_mix) + foot * foot_mix
+    foot_layer = np.ascontiguousarray(np.clip(image, 0, 255).astype(np.uint8))
+    for _ in range(95):
+        center_x = int(rng.integers(0, WIDTH))
+        center_y = int(rng.integers(BODY_END_ROW + 30, HEIGHT - 6))
+        axes = (int(rng.integers(8, 24)), int(rng.integers(6, 17)))
+        angle = float(rng.uniform(-25, 25))
+        fill = int(rng.integers(88, 122))
+        for offset in (-WIDTH, 0, WIDTH):
+            center = (center_x + offset, center_y)
+            cv2.ellipse(foot_layer, center, axes, angle, 0, 360, 30, -1, cv2.LINE_AA)
+            cv2.ellipse(foot_layer, center, (max(2, axes[0] - 2), max(2, axes[1] - 2)), angle, 0, 360, fill, -1, cv2.LINE_AA)
+            cv2.ellipse(foot_layer, (center[0] - 2, center[1] - 3), (max(2, axes[0] // 2), max(1, axes[1] // 3)), angle,
+                        180, 360, min(255, fill + 22), 2, cv2.LINE_AA)
+    image = foot_layer.astype(np.float32)
+
+    jag = periodic_noise(1, WIDTH, 5.0, 1.0, rng)[0] * 8.0 + periodic_noise(1, WIDTH, 45.0, 1.0, rng)[0] * 9.0
+    edge_row = np.minimum(LIP_ROWS - 24 + jag, LIP_ROWS - 3)[None, :]
+    rows_index = row_values[:, None]
+    lip = 0.80 * 255.0 + 7.0 * periodic_noise(HEIGHT, WIDTH, 8.0, 5.0, rng)
+    lip_mask = (rows_index < edge_row).astype(np.float32)
+    pit_layer = np.zeros((HEIGHT, WIDTH), dtype=np.uint8)
+    for _ in range(26):
+        center_x = int(rng.integers(0, WIDTH))
+        center_y = int(rng.integers(20, LIP_ROWS - 40))
+        axes = (int(rng.integers(3, 8)), int(rng.integers(2, 5)))
+        for offset in (-WIDTH, 0, WIDTH):
+            cv2.ellipse(pit_layer, (center_x + offset, center_y), axes, 0, 0, 360, 255, -1, cv2.LINE_AA)
+    pits = pit_layer.astype(np.float32) / 255.0
+    lip = lip * (1.0 - 0.6 * pits)
+    ink_edge = ((rows_index >= edge_row) & (rows_index < edge_row + 2.5)).astype(np.float32)
+    image = image * (1.0 - lip_mask) + lip * lip_mask
+    image = image * (1.0 - ink_edge) + 40.0 * ink_edge
+    return np.clip(image, 0, 255).astype(np.uint8)
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--style", default="Rock", choices=sorted(STYLES))
+    parser.add_argument("--style", default="Rock", choices=sorted(list(STYLES) + ["Strata"]))
     parser.add_argument("--out", required=True)
     arguments = parser.parse_args()
-    grey = build(arguments.style)
+    grey = build_strata() if arguments.style == "Strata" else build(arguments.style)
     rgba = np.dstack([grey, grey, grey, np.full_like(grey, 255)])
     cv2.imwrite(arguments.out, cv2.cvtColor(rgba, cv2.COLOR_RGBA2BGRA))
 

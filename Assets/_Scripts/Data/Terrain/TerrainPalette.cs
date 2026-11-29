@@ -14,6 +14,8 @@ public struct TerrainPaletteLayer
     public Texture2D edgeTuftAtlas;
     [Range(0f, 1f), Tooltip("Dark wet band on this ground along a cliff rim.")]
     public float rimDarken;
+    [Range(0f, 1f), Tooltip("Ink hatching and a darker dirt strip on this ground beside a wall foot (low side).")]
+    public float footHatch;
 }
 
 [CreateAssetMenu(menuName = "Stitch Punk/Terrain/Palette", fileName = "TerrainPalette")]
@@ -76,6 +78,11 @@ public class TerrainPalette : ScriptableObject
         {
             groundMaterial.SetVector("_RimDarken", new Vector4(
                 dirt.rimDarken, grass.rimDarken, forest.rimDarken, stone.rimDarken));
+        }
+        if (groundMaterial.HasProperty("_FootHatch"))
+        {
+            groundMaterial.SetVector("_FootHatch", new Vector4(
+                dirt.footHatch, grass.footHatch, forest.footHatch, stone.footHatch));
         }
         if (groundMaterial.HasProperty("_FringeSize"))
             groundMaterial.SetFloat("_FringeSize", fringeSizeMetres);

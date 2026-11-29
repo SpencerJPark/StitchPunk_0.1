@@ -21,6 +21,7 @@ MonoBehaviour:
     footstepSoundId: 0
     edgeTuftAtlas: {fileID: 0}
     rimDarken: 0
+    footHatch: 1
   grass:
     displayName: Grass
     layerTexture: {fileID: 2800000, guid: 2b71c90eb4c780641886adb0159fe493, type: 3}
@@ -30,6 +31,7 @@ MonoBehaviour:
     footstepSoundId: 0
     edgeTuftAtlas: {fileID: 2800000, guid: 91b87982b8b308d44b87f312870e760a, type: 3}
     rimDarken: 0
+    footHatch: 0
   forest:
     displayName: Forest
     layerTexture: {fileID: 2800000, guid: 2b71c90eb4c780641886adb0159fe493, type: 3}
@@ -39,6 +41,7 @@ MonoBehaviour:
     footstepSoundId: 0
     edgeTuftAtlas: {fileID: 2800000, guid: 91b87982b8b308d44b87f312870e760a, type: 3}
     rimDarken: 0
+    footHatch: 0
   stone:
     displayName: Stone
     layerTexture: {fileID: 2800000, guid: 2b71c90eb4c780641886adb0159fe493, type: 3}
@@ -48,6 +51,7 @@ MonoBehaviour:
     footstepSoundId: 0
     edgeTuftAtlas: {fileID: 2800000, guid: 91b87982b8b308d44b87f312870e760a, type: 3}
     rimDarken: 0
+    footHatch: 0
   edgeFringeStrip: {fileID: 0}
   fringeSizeMetres: 3
   fringeStretch: 1

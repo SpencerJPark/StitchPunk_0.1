@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -92,6 +93,7 @@ public static class TerrainWaterBodyBuilder
         List<Vector2> uvs = new List<Vector2>();
         List<Vector2> shoreUvs = new List<Vector2>();
         List<int> triangles = new List<int>();
+        List<float2[]> shorePolygonsWorld = CollectShorePolygonsWorld(groundHeights, body.waterLevelMetres, tileMinX, tileMinZ);
         int cornersPerSide = Mathf.RoundToInt(TileSizeMetres / CellSizeMetres) + 1;
         float[] shoreDistanceCache = new float[cornersPerSide * cornersPerSide];
         for (int cacheIndex = 0; cacheIndex < shoreDistanceCache.Length; cacheIndex++)
@@ -125,10 +127,10 @@ public static class TerrainWaterBodyBuilder
                 }
 
                 int firstVertex = vertices.Count;
-                AddCornerVertex(vertices, normals, uvs, shoreUvs, shoreDistanceCache, groundHeights, body.waterLevelMetres, localMinX, localMinZ, surfaceY, tileMinX, tileMinZ, halfTile);
-                AddCornerVertex(vertices, normals, uvs, shoreUvs, shoreDistanceCache, groundHeights, body.waterLevelMetres, localMinX, localMaxZ, surfaceY, tileMinX, tileMinZ, halfTile);
-                AddCornerVertex(vertices, normals, uvs, shoreUvs, shoreDistanceCache, groundHeights, body.waterLevelMetres, localMaxX, localMaxZ, surfaceY, tileMinX, tileMinZ, halfTile);
-                AddCornerVertex(vertices, normals, uvs, shoreUvs, shoreDistanceCache, groundHeights, body.waterLevelMetres, localMaxX, localMinZ, surfaceY, tileMinX, tileMinZ, halfTile);
+                AddCornerVertex(shorePolygonsWorld, vertices, normals, uvs, shoreUvs, shoreDistanceCache, groundHeights, body.waterLevelMetres, localMinX, localMinZ, surfaceY, tileMinX, tileMinZ, halfTile);
+                AddCornerVertex(shorePolygonsWorld, vertices, normals, uvs, shoreUvs, shoreDistanceCache, groundHeights, body.waterLevelMetres, localMinX, localMaxZ, surfaceY, tileMinX, tileMinZ, halfTile);
+                AddCornerVertex(shorePolygonsWorld, vertices, normals, uvs, shoreUvs, shoreDistanceCache, groundHeights, body.waterLevelMetres, localMaxX, localMaxZ, surfaceY, tileMinX, tileMinZ, halfTile);
+                AddCornerVertex(shorePolygonsWorld, vertices, normals, uvs, shoreUvs, shoreDistanceCache, groundHeights, body.waterLevelMetres, localMaxX, localMinZ, surfaceY, tileMinX, tileMinZ, halfTile);
 
                 triangles.Add(firstVertex);
                 triangles.Add(firstVertex + 1);
@@ -156,7 +158,113 @@ public static class TerrainWaterBodyBuilder
         return mesh;
     }
 
+    // Plateau outlines are world-space and seam-free; the tile ground grid is not. Built once per mesh bake.
+    private static List<float2[]> CollectShorePolygonsWorld(
+        float[] groundHeights, float waterLevelMetres, float tileMinX, float tileMinZ)
+    {
+        List<float2[]> shorePolygons = new List<float2[]>();
+        List<TerrainPlateau> plateaus = TerrainSurfaceTileAssembly.FindLoadedPlateaus();
+        if (plateaus.Count == 0)
+        {
+            return shorePolygons;
+        }
+
+        List<TerrainSurfacePlateauInput> plateauInputs = new List<TerrainSurfacePlateauInput>();
+        List<TerrainSurfaceRampInput> rampInputs = new List<TerrainSurfaceRampInput>();
+        TerrainPlateau.CollectSurfaceInputs(plateaus, plateauInputs, rampInputs);
+        float2 rectMin = new float2(tileMinX, tileMinZ);
+        float2 rectMax = new float2(tileMinX + TileSizeMetres, tileMinZ + TileSizeMetres);
+        TerrainSurfaceField field = TerrainSurfaceField.BuildForRect(
+            plateauInputs, rampInputs, rectMin, rectMax, ShoreDistanceClampMetres + 2f);
+
+        for (int plateauIndex = 0; plateauIndex < field.PlateauCount; plateauIndex++)
+        {
+            if (!field.IsPlateauActive(plateauIndex))
+            {
+                continue;
+            }
+
+            IReadOnlyList<float2> outline = field.ResolvedOutline(plateauIndex);
+            if (outline.Count < 3)
+            {
+                continue;
+            }
+
+            float2[] outlineCopy = new float2[outline.Count];
+            float2 centroid = float2.zero;
+            for (int pointIndex = 0; pointIndex < outline.Count; pointIndex++)
+            {
+                outlineCopy[pointIndex] = outline[pointIndex];
+                centroid += outline[pointIndex];
+            }
+            centroid /= outline.Count;
+
+            // groundHeights already carries plateau offsets; remove the one at the sample point to get bare terrain.
+            float2 samplePoint = math.clamp(centroid, rectMin, rectMax);
+            float bareGround = SampleGroundBilinear(groundHeights, samplePoint.x - tileMinX, samplePoint.y - tileMinZ)
+                - field.Sample(samplePoint).offsetMetres;
+            if (bareGround + field.ChainOffsetMetres(plateauIndex) > waterLevelMetres)
+            {
+                shorePolygons.Add(outlineCopy);
+            }
+        }
+        return shorePolygons;
+    }
+
+    // Negative inside, positive outside, magnitude is the distance to the nearest edge.
+    private static float SignedDistanceToPolygon(float2[] polygon, float2 point)
+    {
+        float nearestSquared = float.MaxValue;
+        bool inside = false;
+        for (int pointIndex = 0, previousIndex = polygon.Length - 1; pointIndex < polygon.Length; previousIndex = pointIndex++)
+        {
+            float2 edgeStart = polygon[previousIndex];
+            float2 edgeEnd = polygon[pointIndex];
+            float2 edge = edgeEnd - edgeStart;
+            float edgeLengthSquared = math.dot(edge, edge);
+            float along = edgeLengthSquared > 0f ? math.saturate(math.dot(point - edgeStart, edge) / edgeLengthSquared) : 0f;
+            nearestSquared = math.min(nearestSquared, math.lengthsq(point - (edgeStart + edge * along)));
+
+            if ((edgeStart.y > point.y) != (edgeEnd.y > point.y)
+                && point.x < (edgeEnd.x - edgeStart.x) * (point.y - edgeStart.y) / (edgeEnd.y - edgeStart.y) + edgeStart.x)
+            {
+                inside = !inside;
+            }
+        }
+        float distance = math.sqrt(nearestSquared);
+        return inside ? -distance : distance;
+    }
+
+    private static float CombineWithShorePolygons(float gridSignedDistance, List<float2[]> shorePolygonsWorld, float2 vertexWorld)
+    {
+        if (shorePolygonsWorld == null || shorePolygonsWorld.Count == 0)
+        {
+            return gridSignedDistance;
+        }
+
+        float polygonSigned = ShoreDistanceClampMetres;
+        for (int polygonIndex = 0; polygonIndex < shorePolygonsWorld.Count; polygonIndex++)
+        {
+            float signed = SignedDistanceToPolygon(shorePolygonsWorld[polygonIndex], vertexWorld);
+            if (signed < 0f)
+            {
+                polygonSigned = Mathf.Max(signed, -ShoreDistanceClampMetres);
+                if (polygonSigned < 0f)
+                {
+                    break;
+                }
+            }
+            else if (signed < polygonSigned)
+            {
+                polygonSigned = signed;
+            }
+        }
+        polygonSigned = Mathf.Clamp(polygonSigned, -ShoreDistanceClampMetres, ShoreDistanceClampMetres);
+        return Mathf.Abs(polygonSigned) < Mathf.Abs(gridSignedDistance) ? polygonSigned : gridSignedDistance;
+    }
+
     private static void AddCornerVertex(
+        List<float2[]> shorePolygonsWorld,
         List<Vector3> vertices,
         List<Vector3> normals,
         List<Vector2> uvs,
@@ -177,8 +285,10 @@ public static class TerrainWaterBodyBuilder
             + Mathf.RoundToInt(localFromMinX / CellSizeMetres);
         if (float.IsNaN(shoreDistanceCache[cornerIndex]))
         {
-            shoreDistanceCache[cornerIndex] = ComputeSignedShoreDistanceMetres(
+            float gridDistance = ComputeSignedShoreDistanceMetres(
                 groundHeights, waterLevelMetres, localFromMinX, localFromMinZ);
+            shoreDistanceCache[cornerIndex] = CombineWithShorePolygons(
+                gridDistance, shorePolygonsWorld, new float2(tileMinX + localFromMinX, tileMinZ + localFromMinZ));
         }
         shoreUvs.Add(new Vector2(shoreDistanceCache[cornerIndex], 1f));
 

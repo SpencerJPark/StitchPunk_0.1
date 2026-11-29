@@ -24,6 +24,7 @@ MonoBehaviour:
     notchWidthMaxMetres: 5
     breakawaySlabChancePerEdge: 0
     roundness01: 0.7
+    notchSideSkewMaxDegrees: 30
   tallHeightMinMetres: 0.5
   tallHeightMaxMetres: 1.5
   lowLedgeHeightMinMetres: 0.5
