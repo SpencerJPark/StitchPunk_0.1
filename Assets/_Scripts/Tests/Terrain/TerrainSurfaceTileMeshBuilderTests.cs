@@ -691,20 +691,52 @@ namespace StitchPunk.Tests
         }
 
         // Wall vertices are row-major grids, bottom row first; a new grid starts where the height drops back down.
-        private static List<Vector3Int> WallGridsInOrder(List<float> flatHeightsAboveFoot)
+        // Adjacent columns are at most ~0.2 m apart, so a >2 m jump is the row break even when the first rows share a height (zero-height buried rows).
+        private const float WallRowBreakDistanceMetres = 2f;
+
+        private static List<Vector3Int> WallGridsInOrder(List<float> flatHeightsAboveFoot, List<Vector3> flatWallVertices)
         {
             List<Vector3Int> grids = new List<Vector3Int>();
             int gridStart = 0;
             while (gridStart < flatHeightsAboveFoot.Count)
             {
                 int columnCount = 1;
-                while (gridStart + columnCount < flatHeightsAboveFoot.Count && Mathf.Abs(flatHeightsAboveFoot[gridStart + columnCount] - flatHeightsAboveFoot[gridStart]) < 1e-4f) columnCount++;
+                while (gridStart + columnCount < flatHeightsAboveFoot.Count
+                    && Mathf.Abs(flatHeightsAboveFoot[gridStart + columnCount] - flatHeightsAboveFoot[gridStart]) < 1e-4f
+                    && Vector3.Distance(flatWallVertices[gridStart + columnCount], flatWallVertices[gridStart + columnCount - 1]) < WallRowBreakDistanceMetres) columnCount++;
                 int gridEnd = gridStart + columnCount;
-                while (gridEnd < flatHeightsAboveFoot.Count && flatHeightsAboveFoot[gridEnd] > flatHeightsAboveFoot[gridEnd - 1] - 1e-4f) gridEnd++;
+                while (gridEnd + columnCount <= flatHeightsAboveFoot.Count && flatHeightsAboveFoot[gridEnd] > flatHeightsAboveFoot[gridEnd - columnCount] - 1e-4f) gridEnd += columnCount;
                 grids.Add(new Vector3Int(gridStart, columnCount, (gridEnd - gridStart) / columnCount));
                 gridStart = gridEnd;
             }
             return grids;
+        }
+
+        // Valley widths between successive deep crevices: a crevice is a local minimum at least minimumDepthMetres below the lower of the highest offsets within reachMetres on each side.
+        private static List<float> CreviceWidthsAlongRun(List<float> faceOffsets, List<float> alongMetres, float minimumDepthMetres, float reachMetres, float mergeDistanceMetres, out int creviceCount)
+        {
+            List<int> creviceIndices = new List<int>();
+            for (int sampleIndex = 1; sampleIndex < faceOffsets.Count - 1; sampleIndex++)
+            {
+                if (!(faceOffsets[sampleIndex] < faceOffsets[sampleIndex - 1] && faceOffsets[sampleIndex] <= faceOffsets[sampleIndex + 1])) continue;
+                float leftMaximum = float.MinValue;
+                float rightMaximum = float.MinValue;
+                for (int neighbour = sampleIndex - 1; neighbour >= 0 && alongMetres[sampleIndex] - alongMetres[neighbour] <= reachMetres; neighbour--) leftMaximum = Mathf.Max(leftMaximum, faceOffsets[neighbour]);
+                for (int neighbour = sampleIndex + 1; neighbour < faceOffsets.Count && alongMetres[neighbour] - alongMetres[sampleIndex] <= reachMetres; neighbour++) rightMaximum = Mathf.Max(rightMaximum, faceOffsets[neighbour]);
+                if (Mathf.Min(leftMaximum, rightMaximum) - faceOffsets[sampleIndex] < minimumDepthMetres) continue;
+                int lastCreviceIndex = creviceIndices.Count - 1;
+                if (lastCreviceIndex >= 0 && alongMetres[sampleIndex] - alongMetres[creviceIndices[lastCreviceIndex]] < mergeDistanceMetres)
+                {
+                    if (faceOffsets[sampleIndex] < faceOffsets[creviceIndices[lastCreviceIndex]]) creviceIndices[lastCreviceIndex] = sampleIndex;
+                    continue;
+                }
+                creviceIndices.Add(sampleIndex);
+            }
+            creviceCount = creviceIndices.Count;
+            List<float> widths = new List<float>();
+            for (int creviceOrdinal = 1; creviceOrdinal < creviceIndices.Count; creviceOrdinal++)
+                widths.Add(alongMetres[creviceIndices[creviceOrdinal]] - alongMetres[creviceIndices[creviceOrdinal - 1]]);
+            return widths;
         }
 
         private static Vector3 WallQuadNormal(List<Vector3> wallVertices, Vector3Int grid, int column, int row)
@@ -733,18 +765,23 @@ namespace StitchPunk.Tests
             Assert.That(shapedWallVertices.Count, Is.EqualTo(flatHeightsAboveFoot.Count), "same wall vertex order in both builds");
             Assert.That(shapedWallNormals.Count, Is.EqualTo(flatHeightsAboveFoot.Count));
 
-            float largestDihedralDegrees = 0f;
+            float largestAlongDihedralDegrees = 0f;
+            float largestUpDihedralDegrees = 0f;
             float largestFaceRowOffsetJump = 0f;
-            List<float> turnOverDepths = new List<float>();
+            List<float> longestRunTurnOverDepths = null;
+            List<float> longestRunTurnOverAlongMetres = null;
             float stationDifferenceSquaredSum = 0f;
             int stationDifferenceCount = 0;
             float longestRunMetres = 0f;
             List<float> longestRunFaceOffsets = null;
+            List<float> longestRunAlongMetres = null;
             float lowestFootNormalHeight = float.MaxValue;
-            foreach (Vector3Int grid in WallGridsInOrder(flatHeightsAboveFoot))
+            string gridSummary = "";
+            foreach (Vector3Int grid in WallGridsInOrder(flatHeightsAboveFoot, flatWallVertices))
             {
                 int columnCount = grid.y;
                 int rowCount = grid.z;
+                gridSummary += " [" + columnCount + " columns x " + rowCount + " rows]";
                 if (columnCount < 3 * edgeColumnsToSkip + 20 || rowCount != TerrainSurfaceTileMeshBuilder.ReliefRowCount + 1) continue;
                 int firstColumn = edgeColumnsToSkip;
                 int lastQuadColumn = columnCount - 2 - edgeColumnsToSkip;
@@ -753,8 +790,8 @@ namespace StitchPunk.Tests
                     for (int column = firstColumn; column < lastQuadColumn; column++)
                     {
                         Vector3 quadNormal = WallQuadNormal(shapedWallVertices, grid, column, row);
-                        largestDihedralDegrees = Mathf.Max(largestDihedralDegrees, Vector3.Angle(quadNormal, WallQuadNormal(shapedWallVertices, grid, column + 1, row)));
-                        largestDihedralDegrees = Mathf.Max(largestDihedralDegrees, Vector3.Angle(quadNormal, WallQuadNormal(shapedWallVertices, grid, column, row + 1)));
+                        largestAlongDihedralDegrees = Mathf.Max(largestAlongDihedralDegrees, Vector3.Angle(quadNormal, WallQuadNormal(shapedWallVertices, grid, column + 1, row)));
+                        largestUpDihedralDegrees = Mathf.Max(largestUpDihedralDegrees, Vector3.Angle(quadNormal, WallQuadNormal(shapedWallVertices, grid, column, row + 1)));
                     }
                 }
 
@@ -762,7 +799,14 @@ namespace StitchPunk.Tests
                 int faceFirstRow = footRows + 1;
                 int faceLastRow = rowCount - 1 - TerrainSurfaceTileMeshBuilder.ShoulderRowIntervals - 1;
                 List<float> faceMidOffsets = new List<float>();
+                List<float> faceMidAlongMetres = new List<float>();
+                List<float> gridTurnOverDepths = new List<float>();
+                List<float> gridTurnOverAlongMetres = new List<float>();
                 float runMetres = 0f;
+                // Adaptive columns are not evenly spaced, so along distance is tracked per column instead of assumed.
+                float[] alongMetresPerColumn = new float[columnCount];
+                for (int column = 1; column < columnCount; column++)
+                    alongMetresPerColumn[column] = alongMetresPerColumn[column - 1] + Vector3.Distance(flatWallVertices[grid.x + column], flatWallVertices[grid.x + column - 1]);
                 for (int column = firstColumn; column < columnCount - edgeColumnsToSkip; column++)
                 {
                     int topIndex = grid.x + (rowCount - 1) * columnCount + column;
@@ -771,7 +815,8 @@ namespace StitchPunk.Tests
                         int rowIndex = grid.x + row * columnCount + column;
                         if (shapedWallNormals[rowIndex].y < 0.5f)
                         {
-                            turnOverDepths.Add(shapedWallVertices[topIndex].y - shapedWallVertices[rowIndex].y);
+                            gridTurnOverDepths.Add(shapedWallVertices[topIndex].y - shapedWallVertices[rowIndex].y);
+                            gridTurnOverAlongMetres.Add(alongMetresPerColumn[column]);
                             break;
                         }
                     }
@@ -787,12 +832,22 @@ namespace StitchPunk.Tests
                         lowestFootNormalHeight = Mathf.Min(lowestFootNormalHeight, shapedWallNormals[grid.x + row * columnCount + column].y);
                     int midRowIndex = grid.x + (faceFirstRow + faceLastRow) / 2 * columnCount + column;
                     faceMidOffsets.Add(Vector2.Distance(new Vector2(shapedWallVertices[midRowIndex].x, shapedWallVertices[midRowIndex].z), new Vector2(flatWallVertices[midRowIndex].x, flatWallVertices[midRowIndex].z)));
+                    faceMidAlongMetres.Add(alongMetresPerColumn[column]);
                     if (column > firstColumn) runMetres += Vector3.Distance(flatWallVertices[grid.x + column], flatWallVertices[grid.x + column - 1]);
                 }
 
-                int stationOffsetColumns = Mathf.Max(1, Mathf.RoundToInt(1f / (runMetres / Mathf.Max(1, faceMidOffsets.Count - 1))));
-                for (int column = firstColumn; column + stationOffsetColumns < columnCount - edgeColumnsToSkip; column += 7)
+                for (int column = firstColumn; column < columnCount - edgeColumnsToSkip; column += 7)
                 {
+                    int stationOffsetColumns = 0;
+                    float closestDistanceToOneMetre = float.MaxValue;
+                    for (int candidateColumn = column + 1; candidateColumn < columnCount - edgeColumnsToSkip; candidateColumn++)
+                    {
+                        float distanceToOneMetre = Mathf.Abs(alongMetresPerColumn[candidateColumn] - alongMetresPerColumn[column] - 1f);
+                        if (distanceToOneMetre >= closestDistanceToOneMetre) break;
+                        closestDistanceToOneMetre = distanceToOneMetre;
+                        stationOffsetColumns = candidateColumn - column;
+                    }
+                    if (stationOffsetColumns == 0 || closestDistanceToOneMetre > 0.25f) continue;
                     float squaredSum = 0f;
                     for (int row = 1; row < rowCount; row++)
                     {
@@ -810,20 +865,31 @@ namespace StitchPunk.Tests
                 {
                     longestRunMetres = runMetres;
                     longestRunFaceOffsets = faceMidOffsets;
+                    longestRunAlongMetres = faceMidAlongMetres;
+                    longestRunTurnOverDepths = gridTurnOverDepths;
+                    longestRunTurnOverAlongMetres = gridTurnOverAlongMetres;
                 }
             }
 
-            Assert.That(longestRunFaceOffsets, Is.Not.Null, "the test outline has a long straight wall");
-            Assert.That(largestDihedralDegrees, Is.LessThan(15f), "no two adjacent wall quads fold by 15 degrees or more (shoulder, face, foot, both directions)");
-            Assert.That(turnOverDepths.Count, Is.GreaterThan(50));
+            Assert.That(longestRunFaceOffsets, Is.Not.Null, "the test outline has a long straight wall; wall grids found:" + gridSummary + " (need >= " + (3 * edgeColumnsToSkip + 20) + " columns and " + (TerrainSurfaceTileMeshBuilder.ReliefRowCount + 1) + " rows)");
+            Assert.That(largestAlongDihedralDegrees, Is.LessThan(15f), "no two side-by-side wall quads fold by 15 degrees or more (rows 1 to rowCount-3)");
+            Assert.That(largestUpDihedralDegrees, Is.LessThan(15f), "no two stacked wall quads fold by 15 degrees or more (shoulder, face, foot)");
+            // Turn-over spread is measured over the first 20 m of the longest run (the whole run if shorter).
+            float turnOverWindowMetres = Mathf.Min(20f, longestRunMetres);
+            List<float> windowedTurnOverDepths = new List<float>();
+            for (int depthIndex = 0; depthIndex < longestRunTurnOverDepths.Count; depthIndex++)
+                if (longestRunTurnOverAlongMetres[depthIndex] - longestRunTurnOverAlongMetres[0] <= turnOverWindowMetres) windowedTurnOverDepths.Add(longestRunTurnOverDepths[depthIndex]);
+            Assert.That(windowedTurnOverDepths.Count, Is.GreaterThan(50));
             float meanTurnOverDepth = 0f;
-            foreach (float depth in turnOverDepths) meanTurnOverDepth += depth;
-            meanTurnOverDepth /= turnOverDepths.Count;
+            foreach (float depth in windowedTurnOverDepths) meanTurnOverDepth += depth;
+            meanTurnOverDepth /= windowedTurnOverDepths.Count;
             float turnOverVariance = 0f;
-            foreach (float depth in turnOverDepths) turnOverVariance += (depth - meanTurnOverDepth) * (depth - meanTurnOverDepth);
-            Assert.That(Mathf.Sqrt(turnOverVariance / turnOverDepths.Count), Is.GreaterThanOrEqualTo(0.08f), "the shoulder turns over at a different depth from rock to rock");
+            foreach (float depth in windowedTurnOverDepths) turnOverVariance += (depth - meanTurnOverDepth) * (depth - meanTurnOverDepth);
+            // Round 21: rock masses turn over at 0.35-1.9 x the shoulder width, so the spread is far wider than the old 0.08 m pin.
+            Assert.That(Mathf.Sqrt(turnOverVariance / windowedTurnOverDepths.Count), Is.GreaterThanOrEqualTo(0.2f), "the shoulder turns over at a different depth from rock to rock");
             Assert.That(Mathf.Sqrt(stationDifferenceSquaredSum / Mathf.Max(1, stationDifferenceCount)), Is.GreaterThanOrEqualTo(0.05f), "cross-sections one metre apart differ: no profile swept along the wall");
-            Assert.That(largestFaceRowOffsetJump, Is.LessThanOrEqualTo(0.05f), "no horizontal step between face rows");
+            // Round 21: face rows are now four intervals over most of the height and a mass leans up to 0.39 m, so adjacent face rows may differ by more than the old 0.05 m; 0.15 m still rules out a step.
+            Assert.That(largestFaceRowOffsetJump, Is.LessThanOrEqualTo(0.15f), "no horizontal step between face rows");
             // (b) columns: the mid-face offset swings by at least 0.15 m along the run and carries many outward peaks.
             float lowestOffset = float.MaxValue;
             float highestOffset = float.MinValue;
@@ -839,7 +905,20 @@ namespace StitchPunk.Tests
             for (int sampleIndex = 1; sampleIndex < longestRunFaceOffsets.Count - 1; sampleIndex++)
                 if (longestRunFaceOffsets[sampleIndex] > meanOffset && longestRunFaceOffsets[sampleIndex] > longestRunFaceOffsets[sampleIndex - 1] && longestRunFaceOffsets[sampleIndex] >= longestRunFaceOffsets[sampleIndex + 1]) peakCount++;
             Assert.That(highestOffset - lowestOffset, Is.GreaterThanOrEqualTo(0.15f), "peak to valley along the face");
-            Assert.That(peakCount * 20f / Mathf.Max(longestRunMetres, 1f), Is.GreaterThanOrEqualTo(10f), "at least 10 column peaks per 20 m, counted " + peakCount + " over " + longestRunMetres + " m");
+            // Round 21: masses are 1-4.5 m wide plus 0.4-1.0 m ribs, so fewer but deeper peaks than the old 10 per 20 m.
+            Assert.That(peakCount * 20f / Mathf.Max(longestRunMetres, 1f), Is.GreaterThanOrEqualTo(9f), "at least 9 column peaks per 20 m, counted " + peakCount + " over " + longestRunMetres + " m");
+            // Deep crevices: valleys at least half the total swing, with clearly unequal rock masses between them.
+            int creviceCount;
+            List<float> creviceSpacings = CreviceWidthsAlongRun(longestRunFaceOffsets, longestRunAlongMetres, 0.5f * (highestOffset - lowestOffset), 1.5f, 0.3f, out creviceCount);
+            Assert.That(creviceCount, Is.GreaterThanOrEqualTo(3), "the face carries at least three deep crevices, counted " + creviceCount);
+            float narrowestMass = float.MaxValue;
+            float widestMass = 0f;
+            foreach (float massWidth in creviceSpacings)
+            {
+                narrowestMass = Mathf.Min(narrowestMass, massWidth);
+                widestMass = Mathf.Max(widestMass, massWidth);
+            }
+            Assert.That(widestMass / narrowestMass, Is.GreaterThanOrEqualTo(2f), "rock masses between crevices are clearly unequal, widths " + narrowestMass + " to " + widestMass + " m");
             // (d) the toe rows (2 to 5) face upward-ish as the flare rises out of the ground.
             Assert.That(lowestFootNormalHeight, Is.GreaterThan(0.2f), "the foot flares into the ground instead of creasing");
         }
@@ -878,9 +957,10 @@ namespace StitchPunk.Tests
                 smallestShoulderWidth = math.min(smallestShoulderWidth, shoulderWidth);
                 largestShoulderWidth = math.max(largestShoulderWidth, shoulderWidth);
             }
-            Assert.That(smallestShoulderWidth, Is.GreaterThanOrEqualTo(0.7f), "no knife edge anywhere on the run");
-            Assert.That(largestShoulderWidth, Is.LessThanOrEqualTo(1.5f));
-            Assert.That(largestShoulderWidth / smallestShoulderWidth, Is.GreaterThanOrEqualTo(1.3f), "the head reach still varies along the run (0.8-1.25x)");
+            // Round 21: head reach is 0.4-1.5 x a 1.12 m shoulder (was 0.8-1.25x), so the pins widen to 0.35 / 1.75 / 2x.
+            Assert.That(smallestShoulderWidth, Is.GreaterThanOrEqualTo(0.35f), "no knife edge anywhere on the run");
+            Assert.That(largestShoulderWidth, Is.LessThanOrEqualTo(1.75f));
+            Assert.That(largestShoulderWidth / smallestShoulderWidth, Is.GreaterThanOrEqualTo(2f), "the head reach varies strongly along the run (0.4-1.5x)");
         }
 
         [Test]
@@ -964,7 +1044,8 @@ namespace StitchPunk.Tests
             DisposeBuild(shapedBuild, shapedTileData);
             Assert.That(midHeightDisplacements.Count, Is.GreaterThan(0));
             float spread = Mathf.Max(midHeightDisplacements.ToArray()) - Mathf.Min(midHeightDisplacements.ToArray());
-            Assert.That(spread, Is.GreaterThanOrEqualTo(0.05f), "a 0.6 m wall carries soft lumps (round 20: column amplitude is 0.05 m on low walls, no stepped blocks), not a ruled kerb");
+            // Round 21: mass amplitude on a 0.6 m wall is 0.06 m times a 0.5-1.6 level, so the spread can sit near 0.06 m; 0.03 keeps margin.
+            Assert.That(spread, Is.GreaterThanOrEqualTo(0.03f), "a 0.6 m wall carries soft lumps (round 20: column amplitude is 0.05 m on low walls, no stepped blocks), not a ruled kerb");
         }
 
         // Round 12: a tall wall reads as many narrow columns (~0.45 m cells), not a few cubist slabs.
@@ -1026,7 +1107,8 @@ namespace StitchPunk.Tests
                 float outward = midHeightRow[sampleIndex].y;
                 if (outward > meanOutward && outward > midHeightRow[sampleIndex - 1].y && outward >= midHeightRow[sampleIndex + 1].y) columnCount++;
             }
-            Assert.That(columnCount, Is.GreaterThanOrEqualTo(14), "20 m of a 7 m wall carries many narrow columns, counted " + columnCount);
+            // Round 21: masses ~2.4 m plus ribs give about 9-12 peaks per 20 m, down from the 14 of the narrow-column formation.
+            Assert.That(columnCount, Is.GreaterThanOrEqualTo(9), "20 m of a 7 m wall carries many narrow columns, counted " + columnCount);
         }
 
         [Test]

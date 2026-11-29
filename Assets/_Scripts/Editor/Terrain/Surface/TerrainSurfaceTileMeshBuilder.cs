@@ -82,9 +82,10 @@ public static class TerrainSurfaceTileMeshBuilder
         public float skirtWidthMetres;
     }
 
-    public const float FormationReliefPerWallMetre = 0.03f;
-    public const float FormationReliefMinimumMetres = 0.05f;
-    public const float FormationReliefMaximumMetres = 0.18f;
+    // reliefMetres is the rock-mass amplitude: how far a mass at massLevel 1 stands proud of the base face.
+    public const float FormationReliefPerWallMetre = 0.06f;
+    public const float FormationReliefMinimumMetres = 0.06f;
+    public const float FormationReliefMaximumMetres = 0.45f;
     public const float FormationColumnWidthPerWallMetre = 0.1f;
     public const float FormationMaximumColumnWidthMetres = 1.4f;
     public const float FormationShoulderPerWallMetre = 0.16f;
@@ -106,19 +107,32 @@ public static class TerrainSurfaceTileMeshBuilder
     public const float ShoulderChunkCellMetres = 0.7f;
     public const float ShoulderChipNoiseCellMetres = 0.35f;
     public const float FormationMaximumWallHeightMetres = 12f;
-    // Round 20: vertices at most ~0.14 m apart along the wall so a column bulge is a smooth curve (adjacent quads bend under ~15 degrees), not a facet.
-    public const float MinimumColumnSpacingMetres = 0.07f;
-    public const float MaximumColumnSpacingMetres = 0.14f;
-    public const float ColumnSpacingFractionOfColumnWidth = 0.12f;
+    // Adaptive column spacing: dense at crevices and rib grooves so a bulge stays a smooth curve, sparse on broad swells.
+    public const float ColumnSpacingDenseMetres = 0.06f;
+    public const float ColumnSpacingSparseMetres = 0.22f;
+    public const float RibGrooveSpacingMetres = 0.1f;
+    public static bool LogBuildTimings = false;
     private const float ShoulderRiserSoftHalfWidthFraction = 0.075f;
 
-    // Round 15: columns stretch/compress along the run (domain warp) and some runs are nearly flat; tall walls gain stacked-rock course ledges.
-    // SmoothValueNoise clusters near 0.5, so the effective warp slope is about a third of amplitude x pi / cell (round 15).
-    public const float ColumnWarpAmplitudeColumns = 2.4f;
-    public const float ColumnWarpCellMetres = 4f;
-    public const float ColumnStrengthNoiseCellMetres = 6.5f;
-    public const float ColumnStrengthMinimum = 0.3f;
-    public const float ColumnStrengthMaximum = 1f;
+    // Round 21: rock masses are an additively weighted Voronoi in world XZ, domain-warped so mass outlines wander. SmoothValueNoise clusters near 0.5,
+    // so the effective warp slope is about a third of amplitude x pi / warp cell = 0.35 x 3.14 / 3 / 2.5 = 0.15.
+    public const float ColumnWarpAmplitudeMassCells = 0.35f;
+    public const float ColumnWarpCellMassCells = 2.5f;
+    public const float MassCellPerWallMetre = 0.5f;
+    public const float MassCellMinimumMetres = 0.9f;
+    public const float MassCellMaximumMetres = 3.6f;
+    public const float MassWeightFractionOfCell = 0.35f;
+    public const float MassLevelMinimum = 0.5f;
+    public const float MassLevelMaximum = 1.6f;
+    public const float CreviceWidthPerDepth = 6f;
+    public const float CreviceWidthMinimumMetres = 1.2f;
+    public const float CreviceDepthMinimum01 = 0.15f;
+    public const float ShallowCreviceThreshold01 = 0.5f;
+    public const float RibMinimumWallMetres = 1.5f;
+    public const float RibFullWallMetres = 3f;
+    public const float RibAmplitudeFractionOfMass = 0.3f;
+    // A low wall's head, toe and mass can sum to more than the wall can carry; the whole formation is capped at this fraction of wall height.
+    public const float FormationMaximumDisplacementPerWallMetre = 0.75f;
     public const float CourseLedgeMinimumWallHeightMetres = 3f;
     public const float CourseLedgeFadeInWallMetres = 1f;
     // Round 16: 0.45 x relief (0.13 m on the 4 m outcrop) was sub-pixel; a joint step is now up to ~1.2 x relief.
@@ -155,21 +169,32 @@ public static class TerrainSurfaceTileMeshBuilder
     }
 
     // Fixed so neighbouring pieces share identical end vertices (no T-junctions).
-    public const int ReliefRowCount = 24;
-    public const int ShoulderRowIntervals = 10;
-    public const int FootRowIntervals = 10;
+    public const int ReliefRowCount = 30;
+    public const int ShoulderRowIntervals = 14;
+    public const int FootRowIntervals = 12;
     // The rounded zones turn the surface from the top's / ground's tangent to the face's tangent (the face leans TallWallLeanDegrees from vertical).
     private static readonly float RoundingEndAngleRadians = math.radians(90f - TallWallLeanDegrees);
-    public const float HeadReachMinimumMultiplier = 0.8f;
-    public const float HeadReachMaximumMultiplier = 1.25f;
-    public const float HeadReachNoiseCellMetres = 4f;
-    public const float ToeReachMinimumMultiplier = 0.6f;
-    public const float ToeReachMaximumMultiplier = 1.4f;
-    public const float RoundingDepthMinimumMultiplier = 0.7f;
-    public const float RoundingFullnessMinimum = 0.85f;
-    public const float RoundingFullnessMaximum = 1.3f;
-    public const float ColumnSupportRadiusColumns = 0.8f;
-    public const float ColumnCreviceWidthColumns = 0.3f;
+    // Rows sit at depth zone x (k / intervals)^2: dense at the rim and foot where the surface turns fastest. Zone sizes scale with the formation, capped by wall height.
+    public const float ShoulderZoneDepthPerShoulderWidth = 1.63f;
+    public const float ShoulderZoneDepthMaximumPerWallMetre = 0.42f;
+    public const float FootZoneHeightPerSkirtWidth = 1.55f;
+    public const float FootZoneHeightMaximumPerWallMetre = 0.3f;
+    // A mass's turn radius is width x multiplier; the multiplier is capped so the turn completes inside the zone (0.86 = 1 - cos(end angle)).
+    public const float HeadTurnMultiplierMinimum = 0.35f;
+    public const float HeadTurnMultiplierCap = 1.9f;
+    public const float HeadRatioMinimum = 0.7f;
+    public const float HeadRatioMaximum = 1.2f;
+    public const float HeadReachMultiplierMinimum = 0.4f;
+    public const float HeadReachMultiplierMaximum = 1.5f;
+    public const float ToeTurnMultiplierMinimum = 0.5f;
+    public const float ToeTurnMultiplierCap = 1.8f;
+    public const float ToeRatioMinimum = 0.6f;
+    public const float ToeRatioMaximum = 1.2f;
+    public const float ToeReachMultiplierMinimum = 0.3f;
+    public const float ToeReachMultiplierMaximum = 1.8f;
+    public const float RoundingFullnessMinimum = 0.9f;
+    public const float RoundingFullnessMaximum = 1.15f;
+    private const float RoundingEndSineClearance = 0.86f;
     public const float ReliefLumpAmplitudeFraction = 0.25f;
     public const float ReliefLumpCellMetres = 1.9f;
     public const float ToeColumnPushFraction = 0.5f;
@@ -178,11 +203,9 @@ public static class TerrainSurfaceTileMeshBuilder
     {
         return SharedRockFormation(wallHeightMetres).skirtWidthMetres * LookTuningSkirtScale;
     }
-    // Rows are dense (2.5 % of height apart) over the foot and rim 4 intervals so a rounded shoulder and skirt have geometry; the middle is linear.
-    private const int ReliefEdgeZoneRowCount = 4;
+    // Course joint rows are off (LookTuningCourseReliefScale 0); the first course starts this many foot-zone rows above the ground.
     private const int ReliefFootZoneRowCount = 3;
     private const float ReliefEdgeRowSpacingFraction = 0.025f;
-    // ReliefRowCount - ReliefFootZoneRowCount - ReliefEdgeZoneRowCount - 1 middle rows = two per joint.
     private static readonly float[] CourseJointFractions = { 0.3f, 0.52f, 0.74f };
     private const float CourseJointGapFraction = 0.016f;
     // Stacked-rock blocks: one level per course per block, blocks 1.2-2.6 m along the run, offset per course so joints do not line up.
@@ -316,6 +339,8 @@ public static class TerrainSurfaceTileMeshBuilder
         }
         timingText.Append("vertices=").Append(context.positions.Count);
         LastBuildStageTimings = timingText.ToString();
+        if (LogBuildTimings)
+            Debug.Log("[TerrainSurfaceTileMeshBuilder] tile build " + stageStopwatch.Elapsed.TotalMilliseconds.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " ms, " + context.wallVertexIndices.Count + " wall vertices");
         result.wallEdges = context.wallEdges;
         result.splitCellCount = context.splitCellCount;
         result.wallQuadCount = context.wallQuadCount;
@@ -790,10 +815,23 @@ public static class TerrainSurfaceTileMeshBuilder
             float endVisibleHeightMetres = math.max(0f, endWallHeight - 2f * WallOverlapMetres);
             float startFootOutwardMetres = startVisibleHeightMetres * math.tan(math.radians(LeanDegreesClampedForVisibleHeight(startVisibleHeightMetres)));
             float endFootOutwardMetres = endVisibleHeightMetres * math.tan(math.radians(LeanDegreesClampedForVisibleHeight(endVisibleHeightMetres)));
-            float pieceColumnWidthMetres = SharedRockFormation((startWallHeight + endWallHeight) * 0.5f).columnWidthMetres;
-            float columnSpacingMetres = math.clamp(pieceColumnWidthMetres * ColumnSpacingFractionOfColumnWidth, MinimumColumnSpacingMetres, MaximumColumnSpacingMetres);
             {
-                int columnCount = math.max(1, (int)math.ceil(length / columnSpacingMetres));
+                // March by world-position-only spacing so neighbouring pieces and tiles agree; the last interval is snapped so the end column stays welded.
+                List<float> columnFractions = new List<float>();
+                columnFractions.Add(0f);
+                float marchedMetres = 0f;
+                while (true)
+                {
+                    float marchFraction = marchedMetres / length;
+                    float marchSpacingMetres = WallColumnSpacingMetresAt(math.lerp(start, end, marchFraction), math.lerp(startWallHeight, endWallHeight, marchFraction));
+                    // A NaN or non-positive spacing would stall the march forever.
+                    if (!(marchSpacingMetres > 0f)) marchSpacingMetres = ColumnSpacingSparseMetres;
+                    marchedMetres += marchSpacingMetres;
+                    if (length - marchedMetres < 0.5f * marchSpacingMetres) break;
+                    columnFractions.Add(marchedMetres / length);
+                }
+                columnFractions.Add(1f);
+                int columnCount = columnFractions.Count - 1;
                 WallReliefGrid grid = new WallReliefGrid();
                 grid.firstListIndex = context.wallVertexIndices.Count;
                 grid.vertexColumnCount = columnCount + 1;
@@ -809,11 +847,11 @@ public static class TerrainSurfaceTileMeshBuilder
                 float[] columnFullFootOutwards = new float[columnVertexCount];
                 for (int column = 0; column < columnVertexCount; column++)
                 {
-                    float columnFraction = (float)column / columnCount;
+                    float columnFraction = columnFractions[column];
                     float wallHeight = math.lerp(startWallHeight, endWallHeight, columnFraction);
                     float columnVisibleHeightMetres = math.max(0f, wallHeight - 2f * WallOverlapMetres);
                     float columnLeanDegrees = LeanDegreesClampedForVisibleHeight(columnVisibleHeightMetres);
-                    columnWorlds[column] = math.lerp(start, end, columnFraction);
+                    columnWorlds[column] = column == columnVertexCount - 1 ? end : math.lerp(start, end, columnFraction);
                     columnBottomHeights[column] = math.lerp(startBottom, endBottom, columnFraction);
                     columnTopHeights[column] = math.lerp(startTop, endTop, columnFraction);
                     columnWallHeights[column] = wallHeight;
@@ -1300,8 +1338,8 @@ public static class TerrainSurfaceTileMeshBuilder
                 if (rowsBelowTop <= ShoulderRowIntervals)
                 {
                     float turnFraction = (float)rowsBelowTop / ShoulderRowIntervals;
-                    float nominalDepth = formation.shoulderWidthMetres * (1f - Mathf.Cos(turnFraction * RoundingEndAngleRadians));
-                    shoulderOutward = RoundedHeadOutwardMetres(reliefColumn.shoulderWidth, reliefColumn.headDepthMetres, reliefColumn.headFullness, nominalDepth);
+                    float rowDepth = ShoulderRowDepthMetres(formation, reliefColumn.wallHeightMetres, rowsBelowTop);
+                    shoulderOutward = RoundedHeadOutwardMetres(reliefColumn.shoulderWidth, reliefColumn.headDepthMetres, reliefColumn.headFullness, rowDepth);
                     // Column relief grows from nothing at the rim row (which stays welded to the outline) to full at the shoulder's lower end.
                     zoneWeight = ScalarSmoothstep(0f, 1f, turnFraction);
                 }
@@ -1314,7 +1352,7 @@ public static class TerrainSurfaceTileMeshBuilder
                 if (rowFromFoot <= FootRowIntervals)
                 {
                     float turnFraction = (float)rowFromFoot / FootRowIntervals;
-                    float nominalHeight = formation.skirtWidthMetres * (1f - Mathf.Cos(turnFraction * RoundingEndAngleRadians));
+                    float nominalHeight = FootRowHeightMetres(formation, reliefColumn.wallHeightMetres, rowFromFoot);
                     skirtOutward = RoundedToeOutwardMetres(reliefColumn.skirtWidth, reliefColumn.toeDepthMetres, reliefColumn.toeFullness, nominalHeight);
                     // Buttress toes push out by up to half the column amplitude and merge into the face over the flare.
                     zoneWeight = math.lerp(ToeColumnPushFraction, 1f, ScalarSmoothstep(0f, 1f, turnFraction));
@@ -1323,7 +1361,7 @@ public static class TerrainSurfaceTileMeshBuilder
                 float reliefOutward = 0f;
                 if (formation.reliefMetres > 0f)
                 {
-                    float profile = ReliefProfileForRow(reliefColumn, heightAboveFoot, formation.blockiness);
+                    float profile = MassReliefProfileForRow(reliefColumn, heightAboveFoot);
                     float lump = (SmoothValueNoise(reliefColumn.worldXZ / ReliefLumpCellMetres + new float2(heightAboveFoot * 0.35f, heightAboveFoot * 0.6f), 91) - 0.5f) * 2.2f;
                     reliefOutward = formation.reliefMetres * (profile + ReliefLumpAmplitudeFraction * lump) * zoneWeight;
                 }
@@ -1333,7 +1371,7 @@ public static class TerrainSurfaceTileMeshBuilder
                 shoulderOutward *= tJunctionTaper * LookTuningShoulderScale;
                 skirtOutward *= tJunctionTaper * LookTuningSkirtScale;
                 reliefOutward *= tJunctionTaper * LookTuningReliefScale;
-                float magnitude = shoulderOutward + skirtOutward + reliefOutward;
+                float magnitude = math.min(shoulderOutward + skirtOutward + reliefOutward, FormationMaximumDisplacementPerWallMetre * reliefColumn.wallHeightMetres);
                 if (!SharedRockFormationEnabled)
                 {
                     magnitude = 0f;
@@ -1511,6 +1549,34 @@ public static class TerrainSurfaceTileMeshBuilder
         public float wallHeightMetres;
         public float4 courseLevels;
         public float2 worldXZ;
+        public float massLevel;
+        public float creviceSwell01;
+        public float pairCreviceDepth01;
+    }
+
+    // Per-cell 0..1 draws that become one rock mass's head, toe and height; blended between the two nearest cells before use.
+    private struct WallMassCell
+    {
+        public float level;
+        public float headTurn01;
+        public float headRatio01;
+        public float headFullness01;
+        public float toeTurn01;
+        public float toeRatio01;
+        public float toeFullness01;
+    }
+
+    private static WallMassCell DrawWallMassCell(int2 cell)
+    {
+        WallMassCell massCell = new WallMassCell();
+        massCell.level = math.lerp(MassLevelMinimum, MassLevelMaximum, ReliefHash01(cell.x, cell.y, 11));
+        massCell.headTurn01 = ReliefHash01(cell.x, cell.y, 12);
+        massCell.headRatio01 = ReliefHash01(cell.x, cell.y, 13);
+        massCell.headFullness01 = ReliefHash01(cell.x, cell.y, 14);
+        massCell.toeTurn01 = ReliefHash01(cell.x, cell.y, 15);
+        massCell.toeRatio01 = ReliefHash01(cell.x, cell.y, 16);
+        massCell.toeFullness01 = ReliefHash01(cell.x, cell.y, 17);
+        return massCell;
     }
 
     // SmoothValueNoise clusters near 0.5; the gain spreads it so shapes use their whole range.
@@ -1519,63 +1585,188 @@ public static class TerrainSurfaceTileMeshBuilder
         return math.saturate(0.5f + (SmoothValueNoise(worldXZ / cellMetres, salt) - 0.5f) * 2.4f);
     }
 
+    private struct WallMassNeighbourhood
+    {
+        public float massCellMetres;
+        public int2 nearestCell;
+        public int2 secondNearestCell;
+        public float nearestDistance;
+        public float secondNearestDistance;
+    }
+
+    // Shared by the relief column and the column-placement march so dense zones land exactly on the crevices.
+    private static WallMassNeighbourhood ResolveWallMassNeighbourhood(float2 worldXZ, float wallHeightMetres)
+    {
+        float massCellMetres = math.clamp(MassCellPerWallMetre * wallHeightMetres, MassCellMinimumMetres, MassCellMaximumMetres);
+        float warpCellMetres = ColumnWarpCellMassCells * massCellMetres;
+        float2 warpOffset = new float2(SmoothValueNoise(worldXZ / warpCellMetres, 61), SmoothValueNoise(worldXZ / warpCellMetres, 62));
+        warpOffset = (warpOffset - 0.5f) * (2f * ColumnWarpAmplitudeMassCells * massCellMetres);
+        float2 scaled = (worldXZ + warpOffset) / massCellMetres;
+        int2 baseCell = (int2)math.floor(scaled);
+        float nearestDistance = float.MaxValue;
+        float secondNearestDistance = float.MaxValue;
+        int2 nearestCell = baseCell;
+        int2 secondNearestCell = baseCell;
+        for (int offsetZ = -1; offsetZ <= 1; offsetZ++)
+        {
+            for (int offsetX = -1; offsetX <= 1; offsetX++)
+            {
+                int2 cell = baseCell + new int2(offsetX, offsetZ);
+                float2 featurePoint = new float2(cell.x + 0.1f + 0.8f * ReliefHash01(cell.x, cell.y, 1), cell.y + 0.1f + 0.8f * ReliefHash01(cell.x, cell.y, 2));
+                // Additive weight: a heavier cell claims more ground, so neighbouring masses have clearly unequal widths.
+                float weightMetres = MassWeightFractionOfCell * massCellMetres * ReliefHash01(cell.x, cell.y, 5);
+                float distance = math.length(scaled - featurePoint) * massCellMetres - weightMetres;
+                if (distance < nearestDistance)
+                {
+                    secondNearestDistance = nearestDistance;
+                    secondNearestCell = nearestCell;
+                    nearestDistance = distance;
+                    nearestCell = cell;
+                }
+                else if (distance < secondNearestDistance)
+                {
+                    secondNearestDistance = distance;
+                    secondNearestCell = cell;
+                }
+            }
+        }
+
+        WallMassNeighbourhood neighbourhood = new WallMassNeighbourhood();
+        neighbourhood.massCellMetres = massCellMetres;
+        neighbourhood.nearestCell = nearestCell;
+        neighbourhood.secondNearestCell = secondNearestCell;
+        neighbourhood.nearestDistance = nearestDistance;
+        neighbourhood.secondNearestDistance = secondNearestDistance;
+        return neighbourhood;
+    }
+
+    // Spacing rule: a crevice valley of width W bends the profile over about W, so spacing is fully dense for gap under 0.6 W and blends to sparse by 1.2 W;
+    // rib grooves (walls over RibMinimumWallMetres) pull spacing down to RibGrooveSpacingMetres where the rib noise is steepest.
+    public static float WallColumnSpacingMetresAt(float2 worldXZ, float wallHeightMetres)
+    {
+        WallMassNeighbourhood neighbourhood = ResolveWallMassNeighbourhood(worldXZ, wallHeightMetres);
+        float massAmplitude = SharedRockFormation(wallHeightMetres).reliefMetres;
+        float pairHash = ReliefHash01(neighbourhood.nearestCell.x + neighbourhood.secondNearestCell.x, neighbourhood.nearestCell.y + neighbourhood.secondNearestCell.y, 6);
+        float pairCreviceDepth01 = CreviceDepthMinimum01 + (1f - CreviceDepthMinimum01) * pairHash * pairHash * pairHash;
+        float widthLevel = 0.5f * (DrawWallMassCell(neighbourhood.nearestCell).level + DrawWallMassCell(neighbourhood.secondNearestCell).level);
+        float creviceWidthMetres = math.max(CreviceWidthPerDepth * massAmplitude * widthLevel * pairCreviceDepth01, CreviceWidthMinimumMetres);
+        float gapMetres = neighbourhood.secondNearestDistance - neighbourhood.nearestDistance;
+        float creviceCloseness01 = 1f - math.smoothstep(0.6f * creviceWidthMetres, 1.2f * creviceWidthMetres, gapMetres);
+        float spacingMetres = math.lerp(ColumnSpacingSparseMetres, ColumnSpacingDenseMetres, creviceCloseness01);
+        float ribPresence01 = math.smoothstep(RibMinimumWallMetres, RibFullWallMetres, wallHeightMetres);
+        if (ribPresence01 > 0f)
+        {
+            float ribShape01 = math.smoothstep(0.35f, 0.8f, SmoothValueNoise(worldXZ / 0.7f, 71));
+            float ribSteepness01 = 1f - math.abs(2f * ribShape01 - 1f);
+            spacingMetres = math.min(spacingMetres, math.lerp(ColumnSpacingSparseMetres, RibGrooveSpacingMetres, ribPresence01 * ribSteepness01));
+        }
+        return math.clamp(spacingMetres, ColumnSpacingDenseMetres, ColumnSpacingSparseMetres);
+    }
+
+    // Debug measurement only: columns per metre along a straight world line using the same spacing function.
+    public static void WallColumnsPerMetreStatistics(float wallHeightMetres, float runMetres, out float averagePerMetre, out float maximumPerMetre)
+    {
+        float2 startPoint = new float2(37.3f, -12.9f);
+        float2 direction = new float2(0.8f, 0.6f);
+        float position = 0f;
+        int columnCount = 0;
+        float maximum = 0f;
+        while (position < runMetres)
+        {
+            float spacingMetres = WallColumnSpacingMetresAt(startPoint + direction * position, wallHeightMetres);
+            maximum = math.max(maximum, 1f / spacingMetres);
+            position += spacingMetres;
+            columnCount++;
+        }
+        averagePerMetre = columnCount / math.max(runMetres, 1e-3f);
+        maximumPerMetre = maximum;
+    }
+
     private static WallReliefColumn ComputeWallReliefColumn(float2 worldXZ, float wallHeightMetres)
     {
         WallReliefColumn column = new WallReliefColumn();
         column.formation = SharedRockFormation(wallHeightMetres);
         column.wallHeightMetres = wallHeightMetres;
         column.worldXZ = worldXZ;
-        // Round 20: each head and toe has its own reach, depth and fullness (metre-to-metre noise), so the rim and foot are an envelope of different rocks, not one swept profile.
-        column.shoulderWidth = column.formation.shoulderWidthMetres * math.lerp(HeadReachMinimumMultiplier, HeadReachMaximumMultiplier, GainedNoise(worldXZ, HeadReachNoiseCellMetres, 101));
-        column.headDepthMetres = column.formation.shoulderWidthMetres * math.lerp(RoundingDepthMinimumMultiplier, 1f, GainedNoise(worldXZ, 1.3f, 102));
-        column.headFullness = math.lerp(RoundingFullnessMinimum, RoundingFullnessMaximum, GainedNoise(worldXZ, 1.1f, 103));
-        column.skirtWidth = column.formation.skirtWidthMetres * math.lerp(ToeReachMinimumMultiplier, ToeReachMaximumMultiplier, GainedNoise(worldXZ, 1.0f, 111));
-        column.toeDepthMetres = column.formation.skirtWidthMetres * math.lerp(RoundingDepthMinimumMultiplier, 1f, GainedNoise(worldXZ, 1.4f, 112));
-        column.toeFullness = math.lerp(RoundingFullnessMinimum, RoundingFullnessMaximum, GainedNoise(worldXZ, 1.0f, 113));
+        WallMassNeighbourhood neighbourhood = ResolveWallMassNeighbourhood(worldXZ, wallHeightMetres);
+        int2 nearestCell = neighbourhood.nearestCell;
+        int2 secondNearestCell = neighbourhood.secondNearestCell;
+        float nearestDistance = neighbourhood.nearestDistance;
+        float secondNearestDistance = neighbourhood.secondNearestDistance;
 
-        if (column.formation.reliefMetres > 0f)
-        {
-            float safeWidth = math.max(column.formation.columnWidthMetres, 0.05f);
-            float2 warpOffset = new float2(SmoothValueNoise(worldXZ / ColumnWarpCellMetres, 61), SmoothValueNoise(worldXZ / ColumnWarpCellMetres, 62));
-            warpOffset = (warpOffset - 0.5f) * (2f * ColumnWarpAmplitudeColumns * safeWidth);
-            float2 scaled = (worldXZ + warpOffset) / safeWidth;
-            int2 baseCell = (int2)math.floor(scaled);
-            float nearestDistance = float.MaxValue;
-            float secondNearestDistance = float.MaxValue;
-            int2 nearestCell = baseCell;
-            for (int offsetZ = -1; offsetZ <= 1; offsetZ++)
-            {
-                for (int offsetX = -1; offsetX <= 1; offsetX++)
-                {
-                    int2 cell = baseCell + new int2(offsetX, offsetZ);
-                    float2 featurePoint = new float2(cell.x + 0.1f + 0.8f * ReliefHash01(cell.x, cell.y, 1), cell.y + 0.1f + 0.8f * ReliefHash01(cell.x, cell.y, 2));
-                    float distance = math.length(scaled - featurePoint) * safeWidth;
-                    if (distance < nearestDistance)
-                    {
-                        secondNearestDistance = nearestDistance;
-                        nearestDistance = distance;
-                        nearestCell = cell;
-                    }
-                    else if (distance < secondNearestDistance)
-                    {
-                        secondNearestDistance = distance;
-                    }
-                }
-            }
+        WallMassCell nearestMass = DrawWallMassCell(nearestCell);
+        WallMassCell secondMass = DrawWallMassCell(secondNearestCell);
+        float massAmplitude = column.formation.reliefMetres;
+        // Order-independent pair hash: a few deep crevices, many shallow ones.
+        float pairHash = ReliefHash01(nearestCell.x + secondNearestCell.x, nearestCell.y + secondNearestCell.y, 6);
+        float pairCreviceDepth01 = CreviceDepthMinimum01 + (1f - CreviceDepthMinimum01) * pairHash * pairHash * pairHash;
+        float widthLevel = 0.5f * (nearestMass.level + secondMass.level);
+        float creviceWidthMetres = math.max(CreviceWidthPerDepth * massAmplitude * widthLevel * pairCreviceDepth01, CreviceWidthMinimumMetres);
+        float gapMetres = secondNearestDistance - nearestDistance;
+        float creviceT = math.smoothstep(0f, creviceWidthMetres, gapMetres);
+        // Toward the nearest mass the parameters win, so the taller shoulder wraps round its flank into the crevice instead of tearing at the cell edge.
+        float nearestWeight = 0.5f + 0.5f * creviceT;
+        float massLevel = math.lerp(secondMass.level, nearestMass.level, nearestWeight);
+        float headTurn01 = math.lerp(secondMass.headTurn01, nearestMass.headTurn01, nearestWeight);
+        float headRatio01 = math.lerp(secondMass.headRatio01, nearestMass.headRatio01, nearestWeight);
+        float headFullness01 = math.lerp(secondMass.headFullness01, nearestMass.headFullness01, nearestWeight);
+        float toeTurn01 = math.lerp(secondMass.toeTurn01, nearestMass.toeTurn01, nearestWeight);
+        float toeRatio01 = math.lerp(secondMass.toeRatio01, nearestMass.toeRatio01, nearestWeight);
+        float toeFullness01 = math.lerp(secondMass.toeFullness01, nearestMass.toeFullness01, nearestWeight);
 
-            float cellHash = ReliefHash01(nearestCell.x, nearestCell.y, 3);
-            // Round 20: a rounded bump (zero slope at head and edge) times a crevice weight that reaches 0 where two cells meet, so the amplitude never jumps between cells.
-            float bump = math.smoothstep(0f, 1f, math.saturate(1f - nearestDistance / (ColumnSupportRadiusColumns * safeWidth)));
-            float crevice = math.smoothstep(0f, ColumnCreviceWidthColumns * safeWidth, secondNearestDistance - nearestDistance);
-            column.nearestCell = nearestCell;
-            float strength = math.lerp(ColumnStrengthMinimum, ColumnStrengthMaximum, SmoothValueNoise(worldXZ / ColumnStrengthNoiseCellMetres, 63));
-            column.columnShape = bump * crevice * (0.5f + 0.5f * cellHash) * strength;
-            column.phaseRadians = cellHash * 6.28f;
-            column.bandMetres = 0.8f + 0.8f * ReliefHash01(nearestCell.x, nearestCell.y, 4);
-            if (wallHeightMetres > CourseLedgeMinimumWallHeightMetres && LookTuningCourseReliefScale > 0f)
-                column.courseLevels = new float4(CourseBlockLevel(worldXZ, 0), CourseBlockLevel(worldXZ, 1), CourseBlockLevel(worldXZ, 2), CourseBlockLevel(worldXZ, 3));
-        }
+        float shoulderWidth = column.formation.shoulderWidthMetres;
+        float headTurnMultiplierMaximum = math.min(HeadTurnMultiplierCap, ShoulderZoneDepthMetres(column.formation, wallHeightMetres) / math.max(RoundingEndSineClearance * shoulderWidth, 1e-4f));
+        float headTurnMultiplier = math.lerp(HeadTurnMultiplierMinimum, headTurnMultiplierMaximum, headTurn01);
+        column.headDepthMetres = shoulderWidth * headTurnMultiplier;
+        column.shoulderWidth = shoulderWidth * math.clamp(headTurnMultiplier * math.lerp(HeadRatioMinimum, HeadRatioMaximum, headRatio01), HeadReachMultiplierMinimum, HeadReachMultiplierMaximum);
+        column.headFullness = math.lerp(RoundingFullnessMinimum, RoundingFullnessMaximum, headFullness01);
+
+        float skirtWidth = column.formation.skirtWidthMetres;
+        float toeTurnMultiplierMaximum = math.min(ToeTurnMultiplierCap, FootZoneHeightMetres(column.formation, wallHeightMetres) / math.max(RoundingEndSineClearance * skirtWidth, 1e-4f));
+        float toeTurnMultiplier = math.lerp(ToeTurnMultiplierMinimum, toeTurnMultiplierMaximum, toeTurn01);
+        column.toeDepthMetres = skirtWidth * toeTurnMultiplier;
+        column.skirtWidth = skirtWidth * math.clamp(toeTurnMultiplier * math.lerp(ToeRatioMinimum, ToeRatioMaximum, toeRatio01), ToeReachMultiplierMinimum, ToeReachMultiplierMaximum);
+        column.toeFullness = math.lerp(RoundingFullnessMinimum, RoundingFullnessMaximum, toeFullness01);
+
+        float cellHash = ReliefHash01(nearestCell.x, nearestCell.y, 3);
+        column.nearestCell = nearestCell;
+        column.massLevel = massLevel;
+        column.creviceSwell01 = math.smoothstep(0f, 1f, creviceT);
+        column.pairCreviceDepth01 = pairCreviceDepth01;
+        column.columnShape = massLevel * column.creviceSwell01;
+        column.phaseRadians = cellHash * 6.28f;
+        column.bandMetres = 0.8f + 0.8f * ReliefHash01(nearestCell.x, nearestCell.y, 4);
+        if (wallHeightMetres > CourseLedgeMinimumWallHeightMetres && LookTuningCourseReliefScale > 0f)
+            column.courseLevels = new float4(CourseBlockLevel(worldXZ, 0), CourseBlockLevel(worldXZ, 1), CourseBlockLevel(worldXZ, 2), CourseBlockLevel(worldXZ, 3));
         return column;
+    }
+
+    // Mass relief in units of massAmp (formation.reliefMetres): the mass stands proud by massLevel, a crevice cuts it down at the cell seam, ribs ride on the mass.
+    private static float MassReliefProfileForRow(WallReliefColumn column, float heightAboveFootMetres)
+    {
+        float wallHeight = column.wallHeightMetres;
+        float2 worldXZ = column.worldXZ;
+        float creviceDepth = column.pairCreviceDepth01;
+        if (creviceDepth < 1f)
+        {
+            // Shallow crevices fade out with height (stop short of the foot or shoulder); deep ones run the full face.
+            float fade = math.smoothstep(0.35f, 0.65f, SmoothValueNoise(worldXZ / 1.1f + new float2(heightAboveFootMetres * 0.5f, heightAboveFootMetres * 0.3f), 74));
+            creviceDepth *= math.lerp(fade, 1f, math.saturate((creviceDepth - ShallowCreviceThreshold01) / (1f - ShallowCreviceThreshold01)));
+        }
+        float creviceFactor = 1f - creviceDepth * (1f - column.creviceSwell01);
+        float heightVariation = 0.75f + 0.25f * math.sin(heightAboveFootMetres / 2.3f + column.phaseRadians);
+        float massProfile = column.massLevel * creviceFactor * heightVariation;
+
+        float ribProfile = 0f;
+        float ribAmplitude = RibAmplitudeFractionOfMass * math.smoothstep(RibMinimumWallMetres, RibFullWallMetres, wallHeight);
+        if (ribAmplitude > 0f)
+        {
+            float ribShape = math.smoothstep(0.35f, 0.8f, SmoothValueNoise(worldXZ / 0.7f + new float2(heightAboveFootMetres * 0.4f, heightAboveFootMetres * 0.25f), 71));
+            ribProfile = ribAmplitude * ribShape * (0.3f + 0.7f * column.creviceSwell01);
+        }
+
+        float ledgeProfile = LookTuningCourseReliefScale > 0f ? CourseLedgeProfile(column, heightAboveFootMetres) * LookTuningCourseReliefScale : 0f;
+        return massProfile + ribProfile + ledgeProfile;
     }
 
     // 2 or 3 treads per 0.7 m chunk with risers softened over 15 % of the shoulder; reaches 1 before the end so the last tread is flat.
@@ -1651,10 +1842,10 @@ public static class TerrainSurfaceTileMeshBuilder
         return math.lerp(0.05f, 1.15f, (pick - CourseFlushFraction) / (1f - CourseFlushFraction));
     }
 
-    // The head reach (how far the face stands out from the outline) wanders 0.8-1.25x along the run; the head's own turn-over shape is separate.
+    // The head reach (how far the mass's face stands out from the outline) of the rock mass at this point; it changes from mass to mass.
     public static float ShoulderWidthAt(float2 worldXZ, float wallHeightMetres)
     {
-        return SharedRockFormation(wallHeightMetres).shoulderWidthMetres * math.lerp(HeadReachMinimumMultiplier, HeadReachMaximumMultiplier, GainedNoise(worldXZ, HeadReachNoiseCellMetres, 101));
+        return ComputeWallReliefColumn(worldXZ, wallHeightMetres).shoulderWidth;
     }
 
     private const float PieceEndWeldMaxWallHeightDifferenceMetres = 0.25f;
@@ -1798,8 +1989,46 @@ public static class TerrainSurfaceTileMeshBuilder
         return math.lerp(lowerRow, upperRow, blend.y);
     }
 
-    // Fixed row count for shared vertices: 10 rows over the foot flare, 3 face rows, 10 rows over the rim shoulder.
-    // Rows inside a rounded zone sit at equal turn angles of the nominal profile (so rows follow curvature, not height); each column's own head/toe shape is solved per row in ApplyWallRelief.
+    // Low walls: foot and shoulder zones plus their fixed offsets must leave a face band, or face rows run backwards; both zones shrink by one common factor.
+    private const float ReliefZonesMaximumWallFraction = 0.85f;
+
+    private static float ZoneFitScale(RockFormation formation, float wallHeightMetres)
+    {
+        float shoulderRawMetres = math.min(ShoulderZoneDepthPerShoulderWidth * formation.shoulderWidthMetres, ShoulderZoneDepthMaximumPerWallMetre * wallHeightMetres);
+        float footRawMetres = math.min(FootZoneHeightPerSkirtWidth * formation.skirtWidthMetres, FootZoneHeightMaximumPerWallMetre * wallHeightMetres);
+        float zoneBudgetMetres = ReliefZonesMaximumWallFraction * wallHeightMetres - WallOverlapMetres - RimArcStartDropMetres;
+        float zoneRawTotalMetres = shoulderRawMetres + footRawMetres;
+        if (zoneRawTotalMetres <= zoneBudgetMetres) return 1f;
+        return math.max(zoneBudgetMetres, 0f) / math.max(zoneRawTotalMetres, 1e-6f);
+    }
+
+    private static float ShoulderZoneDepthMetres(RockFormation formation, float wallHeightMetres)
+    {
+        float rawMetres = math.min(ShoulderZoneDepthPerShoulderWidth * formation.shoulderWidthMetres, ShoulderZoneDepthMaximumPerWallMetre * wallHeightMetres);
+        return rawMetres * ZoneFitScale(formation, wallHeightMetres);
+    }
+
+    private static float FootZoneHeightMetres(RockFormation formation, float wallHeightMetres)
+    {
+        float rawMetres = math.min(FootZoneHeightPerSkirtWidth * formation.skirtWidthMetres, FootZoneHeightMaximumPerWallMetre * wallHeightMetres);
+        return rawMetres * ZoneFitScale(formation, wallHeightMetres);
+    }
+
+    // Depth below the arc start of shoulder row rowsBelowTop (0 = rim row); shared by the row positions and the per-mass head solve so they always agree.
+    private static float ShoulderRowDepthMetres(RockFormation formation, float wallHeightMetres, int rowsBelowTop)
+    {
+        float depthFraction = (float)rowsBelowTop / ShoulderRowIntervals;
+        return ShoulderZoneDepthMetres(formation, wallHeightMetres) * depthFraction * depthFraction;
+    }
+
+    private static float FootRowHeightMetres(RockFormation formation, float wallHeightMetres, int rowFromFoot)
+    {
+        float heightFraction = (float)rowFromFoot / FootRowIntervals;
+        return FootZoneHeightMetres(formation, wallHeightMetres) * heightFraction * heightFraction;
+    }
+
+    // Fixed row count for shared vertices: 12 foot rows, 4 face intervals, 14 shoulder rows; rows are squared-spaced so they are dense at the foot line and the rim.
+    // Each mass's own head/toe shape is solved per row in ApplyWallRelief from the same row depths.
     private static float ReliefRowFraction(int row, float wallHeightMetres)
     {
         if (row >= ReliefRowCount) return 1f;
@@ -1807,16 +2036,16 @@ public static class TerrainSurfaceTileMeshBuilder
         float safeHeight = math.max(wallHeightMetres, 0.01f);
         RockFormation formation = SharedRockFormation(wallHeightMetres);
         // The foot arc starts at the ground surface (WallOverlap above the wall's bottom row) and the shoulder arc at the tucked rim row, so each is tangent to the surface it meets.
-        float footTopFraction = (WallOverlapMetres + formation.skirtWidthMetres * (1f - Mathf.Cos(RoundingEndAngleRadians))) / safeHeight;
-        float shoulderBottomFraction = 1f - (RimArcStartDropMetres + formation.shoulderWidthMetres * (1f - Mathf.Cos(RoundingEndAngleRadians))) / safeHeight;
-        if (row <= FootRowIntervals) return (WallOverlapMetres + formation.skirtWidthMetres * (1f - Mathf.Cos((float)row / FootRowIntervals * RoundingEndAngleRadians))) / safeHeight;
+        float footTopFraction = (WallOverlapMetres + FootZoneHeightMetres(formation, wallHeightMetres)) / safeHeight;
+        float shoulderBottomFraction = 1f - (RimArcStartDropMetres + ShoulderZoneDepthMetres(formation, wallHeightMetres)) / safeHeight;
+        if (row <= FootRowIntervals) return (WallOverlapMetres + FootRowHeightMetres(formation, wallHeightMetres, row)) / safeHeight;
         int rowsBelowTop = ReliefRowCount - row;
-        if (rowsBelowTop <= ShoulderRowIntervals) return 1f - (RimArcStartDropMetres + formation.shoulderWidthMetres * (1f - Mathf.Cos((float)rowsBelowTop / ShoulderRowIntervals * RoundingEndAngleRadians))) / safeHeight;
+        if (rowsBelowTop <= ShoulderRowIntervals) return 1f - (RimArcStartDropMetres + ShoulderRowDepthMetres(formation, wallHeightMetres, rowsBelowTop)) / safeHeight;
         int faceIntervals = ReliefRowCount - ShoulderRowIntervals - FootRowIntervals;
         return footTopFraction + (shoulderBottomFraction - footTopFraction) * (row - FootRowIntervals) / faceIntervals;
     }
 
-    // Round 20: every column / boulder has its own rounded head and toe; these solve one row of that profile from the row's nominal depth.
+    // Each rock mass has its own rounded head and toe; these solve one row of that profile from the row's depth / height below the arc start.
     private static float RoundedHeadOutwardMetres(float reachMetres, float depthMetres, float fullness, float nominalDepthMetres)
     {
         float turnCosine = math.clamp(1f - nominalDepthMetres / math.max(depthMetres, 1e-4f), -1f, 1f);
