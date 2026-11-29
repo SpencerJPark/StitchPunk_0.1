@@ -1195,6 +1195,75 @@ loop). Read that section once. Differences for this spec:
 | A13 | n/a | MARGINAL (bank passes; moss droop invisible) | n/a |
 | A14 | MARGINAL (no merlon; flat-floored trough, shoulder bench) | PASS | PASS (shelves broken, retraced) |
 
+- 2026-11-29 **look round 16** (sheets, overlays, crops `Tasks/Captures/MovableCliffs_LookRound16_2026-11-29/`).
+  - **Observer corrections to round 15 (override its table).** Wins kept: A10 hole closed (0 px); Edges3 shelf dark, striated,
+    fading; Edges1 face cracks and column widths vary. Problems: (1) Edges1 foot lost its snow (bare dark grey-teal strip; the
+    reference foot is buried in soft dabs that climb the face a little and spill onto the lower ground). (2) Edges1 rim ends in bare
+    rock; the top's snow dabs should run to the edge and spill a little over the shoulder, slab between dabs, ragged ending, no
+    horizontal cut-off, no white roll. (3) Edges3 sand a flat white sheet (spread .080): find where the fill's spread is lost. (4) Edges2
+    outcrop face unchanged for ~10 rounds (pale smooth plaster, a few long cracks): diagnose first, change the approach, record why.
+  - **Why ten rounds of Edges2 face tuning did nothing (diagnosis, round 16).** (a) The Plateau atlas is top-anchored at 8 m per image
+    with 1.6-2.6 m courses; its top 2.6 m has no horizontal joint, so the 4 m outcrop could show one course line at most, and every
+    round only moved face colour multipliers (mean luminance), never structure. Capture vs reference spread was already wider
+    (.146-.303 vs .250-.370): contrast was never the problem. (b) Geometry could not hold a ledge: 14 relief rows with 4 dense at each
+    end leave ~6 middle rows ~0.5 m apart on a 4 m wall, so a 0.13 m course ledge with a 6 cm step became a gentle slope. (c) Even when
+    steps exist, interpolated vertex normals (central differences across a joint) spread the step's normal over the whole course, and
+    the back-lit, ambient-dominated face barely shades normals; ledges rendered as soft folded paper with no ink. The long black
+    vertical lines were crease ink, not atlas cracks.
+  - **Decisions (recorded):** (a) **Course joints are rows** (MC-D14 kept, one rule for every wall > 3 m): rows 0-3 cover the foot skirt,
+    rows 10-14 the rim shoulder, rows 4-9 are three joints at 0.30 / 0.52 / 0.74 of height, two rows each 1.6 % of height apart, so a
+    course boundary is a crisp step. Each course has one level per 1.8 m block (offset per course, 30 % flush, tilt 0.3 toward its top);
+    amplitude 1.1 x relief (up to ~0.25 m on 4 m, ~0.45 m on 7 m). (b) **Ledge shade from the facet normal**
+    (`normalize(cross(ddy(pos), ddx(pos)))`): undersides x0.3, treads x1.5 at `_LedgeShade` 0.6, body only. (c) **Rim/foot cover is
+    decided per dab at its centre** (`RimAndFootDabGrid`): per-dab spill depth `rimDepth x lerp(.12, 1, h^2)`; the per-pixel coverage
+    sliced dabs along a horizontal line (the Edges1 hard spill edge and the thin Edges2 moss streaks had this one cause). (d) **Moss
+    droop is lobes, not dabs** (`TerrainGradePreset.wallSnowDroop` -> `_CliffSnowDroop`, `RimDroopLobeMask`): two layers (0.7 / 0.43 m
+    cells), heavy-tailed lengths 0.3-1.2 m, lean and blunt-to-pointed tips, torn edge, 35 % gaps. (e) **Shoulder stair weight 0**
+    (`ShoulderStairWeight`): the pale stepped tread under the Edges1 rim read as a bench. (f) **Bites always bend** (0.3-0.6 x depth,
+    remapped from the existing roll so no other chunk changes). (g) **Foot snow is carried over the rubble band**
+    (`_EdgeBandFootKeepDrift`, Edges1 1): the band was drawn after the drift and erased it; a denser drift core in the first 45 % of the
+    width, gated on the same property. (h) **Edges3 sand**: the spread was lost to `_RimWetDapple` (it lifts every below-mean fill pixel
+    to the mean away from the rim, erasing the fill's big blobs) and to the fill itself (its variation lived in 12 m-tile blobs; a
+    5 x 2 m view window held .149). Not the grade (relative spread equal with post off), fog (off), sRGB import, the ink flatten (0),
+    the second sample (patch swap) or mips (.149 -> .140 at mip 1). Wet dapple off everywhere; `Fill_Sand` big blobs .10 -> .03 plus
+    0.5-2 m patches .13 (window spread .183). (i) Atlas sampled with `sampler_trilinear_repeat_aniso8`.
+  - **Built:** mesher row layout + `CourseBlockLevel` + `CourseLedgeProfile` rewrite (old jut/undercut band constants deleted); relief
+    loop speedups (packed long key, shared scratch arrays, scalar normals and arc lengths); cells/contact-shadow speedups (scalar
+    triangle locals, no `BaseTerrainNormal` on ramps, insertion sort, list capacities 65536). Values: `_LedgeShade` .6, Edges2 face
+    (0.90, 0.85, 1.00), DuskOlive droop (1, .3, 1.2, .7), Edges1 dab core ratio 3.4 -> 2.6, Edges1 keep drift 1. No new fixture (the
+    ledges are judged by capture; a row-layout fixture would only restate the constants). Terrain fixtures 198/198.
+  - **G2 PASS:** Edges2 `Ground_Tile_1_1` 142.9 ms best-of-6 (was 157 warm / 171 round 15): cells 45.4, relief 40.1, contact shadow
+    13.1, lean 10.9, weld 8.3, collider 7.1. Next lever: ~20k `TerrainSurfaceField.OffsetAt` polygon tests in the cell loop (cache per
+    grid vertex or per plateau in `TerrainSurfaceField`). A10 not re-run (bite bends changed outlines; re-run in round 17).
+  - Measured (capture / reference): Edges1 top .650/.674, top-left .468/.452, face .173/.167, lower .308/.318. Edges2 ground .169/.185,
+    ground_left .155/.148, face(wall) .325/.311 (spread .282/.120), outcrop top .150/.156. Edges3 sand .552/.573 (spread .191/.204),
+    wet band .290/.337, shelf .300/.322 (spread .084/.127), water .148/.170.
+  - Verdict (harsh, edges first). **A0: Edges1 MARGINAL, Edges2 MARGINAL (first structural change in ten rounds), Edges3 MARGINAL.**
+    Edges1: foot snow back but sparse, hard-edged patches with bright wedges on the flared skirt; the right-rim trough is unchanged
+    (the bite bend did not reach it: either it is not an arc chunk or the outline is cached; project `BuildDetailedOutlineWorld` vs
+    `ControlOutlineWorld` first); a pale strip still under the rim in the trough (now the pure rolled shoulder, up-facing and lit);
+    course ledges now cross the columnar face as horizontal lines the reference does not have. Edges2: stacked courses read; the face is
+    still pale cream, lacking the reference's big rounded masses and dark recesses; moss lobes read as a pennant row. Edges3: sand
+    grainy and close on numbers, mottling a little coarse; left shelf still faint.
+
+| A | Edges1 | Edges2 | Edges3 |
+|---|---|---|---|
+| A0 | MARGINAL | MARGINAL | MARGINAL |
+| A1 | PASS | PASS | n/a |
+| A2 | PASS | PASS | PASS |
+| A3 | MARGINAL (horizontal course lines across columns) | MARGINAL (courses read; pale, no big masses) | PASS |
+| A4 | MARGINAL (dabs reach the slab; trough rim bare) | PASS | PASS |
+| A5 | MARGINAL (foot snow back, sparse and hard) | MARGINAL (droop reads as pennants) | n/a |
+| A6 | PASS (.173 vs .167) | PASS (.325 vs .311) | PASS (shelf .300 vs .322) |
+| A7 | PASS | PASS | PASS |
+| A8 | PASS | PASS | PASS |
+| A9 | PASS | PASS | PASS |
+| A10 | PASS (round 15; not re-run) | n/a | n/a |
+| A11 | n/a | n/a | n/a |
+| A12 | n/a | n/a | MARGINAL (sand .191/.204 PASS; left shelf faint) |
+| A13 | n/a | MARGINAL (bank passes; droop pennants) | n/a |
+| A14 | MARGINAL (flat-floored trough unchanged) | PASS | PASS |
+
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff
 style and plateau rules (count, size, height range, stacking chance, ramp rule), scatter and decal sets, structure

@@ -20,6 +20,7 @@ Shader "Painted/CliffFace"
         _FacetValueJitter ("Per-facet value jitter", Range(0, 0.3)) = 0.12
         _FacetToneSoftness ("Facet tone softness (0 = three hard steps, 1 = continuous)", Range(0, 1)) = 0
         _ReliefShade ("Relief shade", Range(0, 1)) = 0
+        _LedgeShade ("Ledge shade", Range(0, 1)) = 0
 
         [Header(Lighting)]
         _AmbientTint     ("Ambient tint", Color) = (1, 1, 1, 1)
@@ -53,6 +54,7 @@ Shader "Painted/CliffFace"
             float  _FacetValueJitter;
             float  _FacetToneSoftness;
             float  _ReliefShade;
+            float  _LedgeShade;
             float  _BodyTileMetres;
             float  _ShadowStrength;
             float  _NdotLInfluence;
@@ -66,6 +68,7 @@ Shader "Painted/CliffFace"
         float  _CliffGradeColoursEnabled;
         float4 _CliffSnowColour;
         float4 _CliffSnowCover;
+        float4 _CliffSnowDroop;
 
         float  _CliffGradeFaceAtlasEnabled;
         float  _CliffGradeFaceAtlasMetres;
@@ -76,6 +79,7 @@ Shader "Painted/CliffFace"
         TEXTURE2D(_FaceAtlas);
         TEXTURE2D(_CliffGradeFaceAtlas);
         SAMPLER(sampler_linear_repeat);
+        SAMPLER(sampler_trilinear_repeat_aniso8);
 
         static const float AtlasMetresAlongPerRepeat = 16.0;
         static const float BandSeamHalfWidthMetres = 0.025;
@@ -297,6 +301,105 @@ Shader "Painted/CliffFace"
                 return saturate(accumulatedMask);
             }
 
+            // Same dab look as SnowDabGrid, but rim and foot coverage are decided at the dab centre, so every dab edge stays round
+            // and the lower boundary of the spill is ragged dab by dab. Spill depth per dab is heavy-tailed: most hug the rim, a few hang deep.
+            float RimAndFootDabGrid(float2 position, float cellMetres, float2 offsetMetres, float radiusMin, float radiusMax,
+                                    float rimCoverage, float rimDepth, float footClimb, float seed, float wallHeight,
+                                    float peakOpacityMin, float peakOpacityMax, out float ringTerm)
+            {
+                ringTerm = 1.0;
+                if (rimCoverage <= 0.0 && footClimb <= 0.0)
+                    return 0.0;
+                float2 gridPosition = (position + offsetMetres) / cellMetres;
+                float2 baseCell = floor(gridPosition);
+                float accumulatedMask = 0.0;
+                float strongestContribution = 0.0;
+                for (int offsetY = -1; offsetY <= 1; offsetY++)
+                {
+                    for (int offsetX = -1; offsetX <= 1; offsetX++)
+                    {
+                        float2 cell = baseCell + float2(offsetX, offsetY);
+                        float threshold = SnowCellHash(cell, seed);
+                        float2 jitter = float2(SnowCellHash(cell, seed + 10.0), SnowCellHash(cell, seed + 20.0)) - 0.5;
+                        float2 centre = (cell + 0.5 + jitter * 0.6) * cellMetres;
+                        float centreAlongMetres = centre.x - offsetMetres.x;
+                        float centreHeightAboveFoot = centre.y - offsetMetres.y;
+                        float centreHeightBelowTop = wallHeight - centreHeightAboveFoot;
+
+                        float depthHash = SnowCellHash(cell, seed + 50.0);
+                        float perDabDepth = rimDepth * lerp(0.12, 1.0, depthHash * depthHash);
+                        float alongClumpBreak = smoothstep(0.35, 0.65, BandValueNoise(centreAlongMetres / 1.8 + 63.1));
+                        float centreRimCoverage = centreHeightBelowTop < perDabDepth ? rimCoverage * alongClumpBreak : 0.0;
+                        float footReach = footClimb * lerp(0.3, 1.0, SnowCellHash(cell, seed + 60.0));
+                        float centreFootCoverage = (footClimb > 0.0 && centreHeightAboveFoot < footReach) ? 0.85 : 0.0;
+                        float coverage = max(centreRimCoverage, centreFootCoverage);
+                        if (coverage <= 0.0 || threshold >= coverage * 1.5)
+                            continue;
+                        float clump = centreHeightBelowTop < 0.15 ? 1.0 : SnowClumpField(float2(centreAlongMetres, centreHeightAboveFoot));
+                        if (threshold >= coverage * clump)
+                            continue;
+                        float radius = lerp(radiusMin, radiusMax, SnowCellHash(cell, seed + 30.0));
+                        float2 delta = (position + offsetMetres) - centre;
+                        float2 squashedDelta = float2(delta.x / 1.25, delta.y);
+                        float normalisedDistance = length(squashedDelta) / radius;
+                        float dabMask = 1.0 - smoothstep(0.35, 1.0, normalisedDistance);
+
+                        float peakOpacity = lerp(peakOpacityMin, peakOpacityMax, SnowCellHash(cell, seed + 40.0));
+                        float rimFade = lerp(1.0, 0.45, saturate(centreHeightBelowTop / max(rimDepth, 0.001)));
+                        float footFull = footClimb > 0.0 ? 1.0 - smoothstep(0.0, max(footClimb, 0.001), centreHeightAboveFoot) : 0.0;
+                        float contribution = dabMask * peakOpacity * max(rimFade, footFull);
+
+                        float centreToRing = lerp(0.4, 1.0, smoothstep(0.3, 0.6, normalisedDistance));
+                        float lowerThird = lerp(0.4, 1.0, smoothstep(-0.5, -0.2, delta.y / radius));
+                        float dabRingTerm = centreToRing * lowerThird;
+
+                        accumulatedMask = 1.0 - (1.0 - accumulatedMask) * (1.0 - contribution);
+                        if (contribution > strongestContribution)
+                        {
+                            strongestContribution = contribution;
+                            ringTerm = dabRingTerm;
+                        }
+                    }
+                }
+                return saturate(accumulatedMask);
+            }
+
+            // Hanging moss lobes along the lip. Two layers of cells (second offset half a cell), each lobe with a jittered centre,
+            // hashed width and length, and a rounded-bottom depth profile. edgeFactor is 0.6 near a lobe's bottom boundary, else 1.
+            float RimDroopLobeMask(float alongMetres, float heightBelowTop, float antialiasWidth, float4 droop, out float edgeFactor)
+            {
+                float lobeWidthMetres = max(droop.w, 0.05);
+                float deepestInsideMetres = -1.0;
+                float alongClump = lerp(0.15, 1.3, BandValueNoise(alongMetres / 2.0 + 11.0));
+                // A torn boundary, not a clean arc (round 16: even round lobes read as a scalloped pelmet).
+                float tornHeightBelowTop = heightBelowTop + 0.07 * (SnowValueNoise2D(float2(alongMetres / 0.11, heightBelowTop / 0.09)) - 0.5);
+                for (int layer = 0; layer < 2; layer++)
+                {
+                    float layerWidthMetres = lobeWidthMetres * (layer == 0 ? 1.0 : 0.62);
+                    float gridPosition = alongMetres / layerWidthMetres - 0.37 * layer;
+                    float baseCell = floor(gridPosition);
+                    for (int neighbour = -1; neighbour <= 1; neighbour++)
+                    {
+                        float cell = baseCell + neighbour;
+                        float2 cellKey = float2(cell, 3.0 + layer * 7.0);
+                        float presenceHash = SnowCellHash(cellKey, 71.0);
+                        if (presenceHash < 0.35)
+                            continue;
+                        float centreCells = cell + 0.5 + (SnowCellHash(cellKey, 72.0) - 0.5) * 0.6;
+                        float halfWidthCells = lerp(0.35, 0.75, SnowCellHash(cellKey, 73.0));
+                        float lobeLength = lerp(droop.y, droop.z, pow(SnowCellHash(cellKey, 74.0), 1.6)) * alongClump;
+                        float profile = (gridPosition - centreCells) / halfWidthCells;
+                        // Lean the lobe left or right and vary blunt to pointed, so neighbours never repeat one shape.
+                        profile = profile + (SnowCellHash(cellKey, 75.0) - 0.5) * 0.8 * (1.0 - abs(profile));
+                        float tipSharpness = lerp(0.35, 1.8, SnowCellHash(cellKey, 76.0));
+                        float lobeDepth = lobeLength * pow(saturate(1.0 - profile * profile), tipSharpness);
+                        deepestInsideMetres = max(deepestInsideMetres, lobeDepth - tornHeightBelowTop);
+                    }
+                }
+                edgeFactor = lerp(0.6, 1.0, smoothstep(0.0, 0.025, deepestInsideMetres));
+                return saturate(deepestInsideMetres / max(antialiasWidth, 0.0005) * 0.5 + 0.5) * step(-antialiasWidth, deepestInsideMetres);
+            }
+
             // Short random-angle needle strokes on a 0.10 x 0.08 m grid (3x3 cells searched so strokes cross cell borders).
             // Returns x = dark needle mask, y = lit needle mask.
             float2 BankNeedleMasks(float2 position, float edgeSoftness)
@@ -389,6 +492,10 @@ Shader "Painted/CliffFace"
                 float2 wholeFaceGradY = float2(ddy(atlasU), ddy(heightBelowTop) / wholeFaceMetres);
                 // Gradients taken outside the low-bank branch so derivatives stay uniform.
                 float bankEdgeSoftness = max(fwidth(heightBelowTop), 0.002);
+                // Per-triangle normal: interpolated vertex normals spread a course-joint step over the whole course (round 16),
+                // so ledge treads and undersides are shaded from the facet itself. Derivatives stay outside every branch.
+                float3 facetNormalWS = normalize(cross(ddy(IN.positionWS), ddx(IN.positionWS)));
+                facetNormalWS *= dot(facetNormalWS, normalWS) < 0.0 ? -1.0 : 1.0;
                 float bankHatchSoftness = clamp(fwidth(IN.uv.x + heightAboveFoot * 0.7) / 0.12, 0.01, 0.5);
 
                 float footValue;
@@ -396,15 +503,15 @@ Shader "Painted/CliffFace"
                 float lipValue;
                 if (_CliffGradeFaceAtlasEnabled > 0.5)
                 {
-                    footValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_linear_repeat), float2(atlasU, footV), footGradX, footGradY, planarUvBase + float2(0.0, 0.1), planarGradX, planarGradY, upFacing).r;
-                    bodyValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_linear_repeat), float2(atlasU, bodyV), bodyGradX, bodyGradY, planarUvBase + float2(0.31, 0.5), planarGradX, planarGradY, upFacing).r;
-                    lipValue  = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_linear_repeat), float2(atlasU, lipV), lipGradX, lipGradY, planarUvBase + float2(0.67, 0.9), planarGradX, planarGradY, upFacing).r;
+                    footValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, footV), footGradX, footGradY, planarUvBase + float2(0.0, 0.1), planarGradX, planarGradY, upFacing).r;
+                    bodyValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, bodyV), bodyGradX, bodyGradY, planarUvBase + float2(0.31, 0.5), planarGradX, planarGradY, upFacing).r;
+                    lipValue  = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, lipV), lipGradX, lipGradY, planarUvBase + float2(0.67, 0.9), planarGradX, planarGradY, upFacing).r;
                 }
                 else
                 {
-                    footValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_linear_repeat), float2(atlasU, footV), footGradX, footGradY, planarUvBase + float2(0.0, 0.1), planarGradX, planarGradY, upFacing).r;
-                    bodyValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_linear_repeat), float2(atlasU, bodyV), bodyGradX, bodyGradY, planarUvBase + float2(0.31, 0.5), planarGradX, planarGradY, upFacing).r;
-                    lipValue  = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_linear_repeat), float2(atlasU, lipV), lipGradX, lipGradY, planarUvBase + float2(0.67, 0.9), planarGradX, planarGradY, upFacing).r;
+                    footValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, footV), footGradX, footGradY, planarUvBase + float2(0.0, 0.1), planarGradX, planarGradY, upFacing).r;
+                    bodyValue = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, bodyV), bodyGradX, bodyGradY, planarUvBase + float2(0.31, 0.5), planarGradX, planarGradY, upFacing).r;
+                    lipValue  = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_FaceAtlas, sampler_trilinear_repeat_aniso8), float2(atlasU, lipV), lipGradX, lipGradY, planarUvBase + float2(0.67, 0.9), planarGradX, planarGradY, upFacing).r;
                 }
 
                 // Lip wins over foot wins over body, seams blended over 5 cm.
@@ -423,7 +530,7 @@ Shader "Painted/CliffFace"
                 if (useWholeFaceAtlas)
                 {
                     float2 wholeFaceUv = float2(atlasU, 1.0 - heightBelowTop / _CliffGradeFaceAtlasMetres);
-                    float4 wholeFaceSample = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_linear_repeat), wholeFaceUv, wholeFaceGradX, wholeFaceGradY, planarUvBase + float2(0.45, 0.7), planarGradX, planarGradY, upFacing);
+                    float4 wholeFaceSample = SampleAtlasBlendedForUpFacing(TEXTURE2D_ARGS(_CliffGradeFaceAtlas, sampler_trilinear_repeat_aniso8), wholeFaceUv, wholeFaceGradX, wholeFaceGradY, planarUvBase + float2(0.45, 0.7), planarGradX, planarGradY, upFacing);
                     float wholeFaceWarmth = 1.0 - wholeFaceSample.a;
                     float footFade = smoothstep(0.0, min(1.6, wallHeight * 0.45), heightAboveFoot);
                     float lipFade = 1.0 - smoothstep(0.35, 0.7, heightBelowTop);
@@ -500,6 +607,9 @@ Shader "Painted/CliffFace"
                 {
                     float reliefFraction = saturate(IN.reliefCode - 1.0);
                     albedo *= lerp(1.0 - 0.55 * _ReliefShade, 1.0 + 0.25 * _ReliefShade, smoothstep(0.0, 1.0, reliefFraction));
+                    float treadZone = step(0.45, heightBelowTop) * step(0.3, heightAboveFoot);
+                    albedo *= lerp(1.0, 0.3, smoothstep(0.04, 0.3, -facetNormalWS.y) * treadZone * _LedgeShade);
+                    albedo *= 1.0 + 0.5 * _LedgeShade * treadZone * smoothstep(0.35, 0.75, facetNormalWS.y);
                 }
 
                 float facetTone = FacetToneStep(normalWS);
@@ -512,29 +622,21 @@ Shader "Painted/CliffFace"
                     float rimCoverage = _CliffSnowCover.x;
                     float rimDepth = max(_CliffSnowCover.y, 0.001);
                     float footClimb = _CliffSnowCover.w;
-                    float noiseAlong = BandValueNoise(IN.uv.x / 1.5 + 7.3);
-                    float noiseAlongFine = BandValueNoise(IN.uv.x / 0.6 + 19.1);
-
-                    float rimLocalCoverage = rimCoverage * (1.0 - smoothstep(0.0, rimDepth * (0.5 + 0.9 * noiseAlong), heightBelowTop));
-                    // The rolled shoulder carries the top's snow as dense dabs that drift over the edge, not a solid band (round 10d).
-                    float shoulderFacing = smoothstep(0.45, 0.75, normalWS.y) * step(heightBelowTop, heightAboveFoot);
-                    // The round-12 rounded shoulder is always present; dense snow on it read as the rejected pale band, so it is sparse.
-                    rimLocalCoverage = max(rimLocalCoverage, rimCoverage * 0.15 * shoulderFacing);
-                    // Break the rim spill along the run so it reads as separate clumps, not a continuous white roll.
-                    rimLocalCoverage *= smoothstep(0.35, 0.65, BandValueNoise(IN.uv.x / 1.8 + 63.1));
-                    float footLocalCoverage = 0.0;
-                    if (footClimb > 0.0)
-                        footLocalCoverage = 0.85 * (1.0 - smoothstep(0.0, footClimb * (0.4 + 0.8 * noiseAlongFine), heightAboveFoot));
-                    float dabCoverage = max(rimLocalCoverage, footLocalCoverage);
+                    float droopStrength = saturate(_CliffSnowDroop.x);
+                    // Droop mode draws the rim part as hanging lobes, so the dab grids keep only the foot climb.
+                    float rimDabCoverage = droopStrength > 0.0 ? 0.0 : rimCoverage;
 
                     float2 wallPosition = float2(IN.uv.x, heightAboveFoot);
                     float ringTermA;
                     float ringTermB;
                     float ringTermC;
                     float snowDabScale = _CliffWallShape.w > 0.0 ? _CliffWallShape.w : 1.0;
-                    float maskA = SnowDabGrid(wallPosition, 0.32 * snowDabScale, float2(0.0, 0.0), 0.06 * snowDabScale, 0.28 * snowDabScale, dabCoverage, 1.0, wallHeight, 0.55, 0.85, rimDepth, footClimb, ringTermA);
-                    float maskB = SnowDabGrid(wallPosition, 0.23 * snowDabScale, float2(0.117, 0.083), 0.06 * snowDabScale, 0.28 * snowDabScale, dabCoverage, 2.0, wallHeight, 0.55, 0.85, rimDepth, footClimb, ringTermB);
+                    float maskA = RimAndFootDabGrid(wallPosition, 0.32 * snowDabScale, float2(0.0, 0.0), 0.06 * snowDabScale, 0.28 * snowDabScale, rimDabCoverage, rimDepth, footClimb, 1.0, wallHeight, 0.55, 0.85, ringTermA);
+                    float maskB = RimAndFootDabGrid(wallPosition, 0.23 * snowDabScale, float2(0.117, 0.083), 0.06 * snowDabScale, 0.28 * snowDabScale, rimDabCoverage, rimDepth, footClimb, 2.0, wallHeight, 0.55, 0.85, ringTermB);
                     float maskC = SnowDabGrid(wallPosition, 0.15, float2(0.051, 0.139), 0.02, 0.045, _CliffSnowCover.z * 0.06, 3.0, wallHeight, 0.5, 0.5, 0.0, 0.0, ringTermC);
+
+                    float droopEdgeFactor;
+                    float droopMask = RimDroopLobeMask(IN.uv.x, heightBelowTop, bankEdgeSoftness, _CliffSnowDroop, droopEdgeFactor) * droopStrength;
 
                     float upFacingSnowMask = 0.0;
 
@@ -544,6 +646,8 @@ Shader "Painted/CliffFace"
                     float3 snowBlueTint = _CliffSnowColour.rgb * float3(0.78, 0.84, 1.0);
                     float3 snowAlbedo = lerp(snowBlueTint, _CliffSnowColour.rgb, ringTerm) * lerp(1.0, facetTone, 0.4);
                     albedo = lerp(albedo, snowAlbedo, snowMask);
+                    float droopValueNoise = 0.88 + 0.24 * SnowValueNoise2D(float2(IN.uv.x, heightBelowTop) / 0.25);
+                    albedo = lerp(albedo, _CliffSnowColour.rgb * droopValueNoise * droopEdgeFactor, droopMask);
                 }
 
                 float3 lighting;

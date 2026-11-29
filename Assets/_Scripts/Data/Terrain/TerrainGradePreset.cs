@@ -47,4 +47,6 @@ public class TerrainGradePreset : ScriptableObject
     public Vector4 wallSnowCover;
     [Tooltip("Scales the size of the face snow dabs; 0 or 1 = default.")]
     public float wallSnowDabSizeScale = 1f;
+    [Tooltip("Rim cover hangs as drooping lobes instead of dabs (moss over a lip): x = strength 0-1 (0 = dabs), y = shortest droop m, z = longest droop m, w = lobe width m.")]
+    public Vector4 wallSnowDroop;
 }

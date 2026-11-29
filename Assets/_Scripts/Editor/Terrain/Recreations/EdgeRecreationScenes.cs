@@ -314,7 +314,8 @@ public static class EdgeRecreationScenes
     // Round 13: stacked-rock atlas (mean 0.425) measured face .265 vs reference .311.
     // Round 14: the high-contrast stacked atlas plus the lighter relief shade measured .395 vs .311 at x0.9 and .234 at x0.56;
     // capture luminance is near linear in this multiplier, so x0.72 of the round 13 value.
-    static readonly Color Edges2WallFaceColour = new Color(0.70f, 0.66f, 0.78f);
+    // Round 16: course ledges + ledge shade measured .242 vs .311 at this value x1; x1.285 by the linear fit.
+    static readonly Color Edges2WallFaceColour = new Color(0.90f, 0.85f, 1.00f);
     // The lip is the face's own stone (observer, round 11: the paler lip read as a cream parapet).
     // Round 14: the reference lip is a thin cool grey stone under the moss, lighter than the warm face but not cream.
     static readonly Color Edges2WallLipColour = new Color(0.95f, 0.95f, 1.07f);
@@ -336,6 +337,8 @@ public static class EdgeRecreationScenes
         // Every wall carries the shared formation (MC-D14); uv1.y >= 1 marks it: recesses darken, bulging columns lift.
         // Round 14 (observer): 0.8 darkened every relief groove into a hanging-drape fold and buried the face atlas.
         if (wallMaterial.HasProperty("_ReliefShade")) wallMaterial.SetFloat("_ReliefShade", 0.45f);
+        // Round 16: course-ledge overhang undersides darken and treads lighten; the ambient-lit face barely shades them on its own.
+        if (wallMaterial.HasProperty("_LedgeShade")) wallMaterial.SetFloat("_LedgeShade", 0.6f);
         EditorUtility.SetDirty(wallMaterial);
 
         TerrainGradePreset nightBlue = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_NightBlue.asset");
@@ -386,6 +389,8 @@ public static class EdgeRecreationScenes
             // streaks on the lip (linear falloff x clump cut), so bigger dabs and a deeper spill.
             duskOlive.wallSnowCover = new Vector4(0.95f, 2.0f, 0f, 0.5f);
             duskOlive.wallSnowDabSizeScale = 1.8f;
+            // Round 16: dabs could not make moss droop read (sliced at a per-pixel coverage line); the rim cover hangs as 0.3-1.2 m lobes.
+            duskOlive.wallSnowDroop = new Vector4(1f, 0.3f, 1.2f, 0.7f);
             EditorUtility.SetDirty(duskOlive);
         }
 
@@ -434,7 +439,8 @@ public static class EdgeRecreationScenes
             footColour = new Color(0.40f, 0.44f, 0.55f);
             ink = new Vector4(1.5f, 0.55f, 0.8f, 0.35f);
             widthShape = new Vector4(9f, 0.15f, 1.3f, 0.35f);
-            dabCoreRatio = 3.4f;
+            // Round 16 (observer: the rim ended in bare rock): more of the top's snow dabs survive on the slab band, out to the edge.
+            dabCoreRatio = 2.6f;
         }
         else if (referenceNumber == 2)
         {
@@ -473,6 +479,8 @@ public static class EdgeRecreationScenes
         if (groundMaterial.HasProperty("_EdgeBandInk")) groundMaterial.SetVector("_EdgeBandInk", ink);
         if (groundMaterial.HasProperty("_EdgeBandWidthShape")) groundMaterial.SetVector("_EdgeBandWidthShape", widthShape);
         if (groundMaterial.HasProperty("_EdgeBandDabCoreRatio")) groundMaterial.SetFloat("_EdgeBandDabCoreRatio", dabCoreRatio);
+        // Round 16 (observer: the Edges1 foot lost its snow): the foot drift dabs are drawn again over the rubble band.
+        if (groundMaterial.HasProperty("_EdgeBandFootKeepDrift")) groundMaterial.SetFloat("_EdgeBandFootKeepDrift", referenceNumber == 1 ? 1f : 0f);
     }
 
     static void ApplyRecreationMaterialValues(int referenceNumber)
@@ -510,9 +518,9 @@ public static class EdgeRecreationScenes
             if (groundMaterial.HasProperty("_FootDrift"))
                 groundMaterial.SetVector("_FootDrift", referenceNumber == 1 ? new Vector4(0f, 0.65f, 0f, 0f) : referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 1f) : Vector4.zero);
             // Round 12 (owner: clean termination): the round 9/11 wet dapple and noisy wet margin are off for every scene.
-            // Round 15: Edges3 sand gets soft wet patches near its edge only (stone layer, ragged reach).
+            // Round 16: off everywhere; on the Edges3 sand it lifted every below-mean fill pixel to the mean away from the rim (spread .088 -> .080).
             if (groundMaterial.HasProperty("_RimWetDapple"))
-                groundMaterial.SetVector("_RimWetDapple", referenceNumber == 3 ? new Vector4(0f, 0f, 0f, 0.45f) : Vector4.zero);
+                groundMaterial.SetVector("_RimWetDapple", Vector4.zero);
             if (groundMaterial.HasProperty("_RimWetMargin"))
                 groundMaterial.SetVector("_RimWetMargin", Vector4.zero);
             if (groundMaterial.HasProperty("_RimWetMarginColor"))

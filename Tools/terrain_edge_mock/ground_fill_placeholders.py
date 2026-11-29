@@ -42,7 +42,9 @@ SHELF_STRIATION_COLOUR = (24, 26, 30)
 SHELF_PALE_CHIP_COLOUR = (190, 186, 178)
 SHELF_FLOW_ANGLE_DEGREES = 35.0
 SAND_BLOB_SEED = 1511
-SAND_BLOB_AMPLITUDE = 0.10
+SAND_BLOB_AMPLITUDE = 0.03
+# Round 16: the 12 m tile's big blobs left a 5 x 2 m view window at .149 spread (.204 wanted); 0.5-2 m patches carry it locally.
+SAND_PATCH_AMPLITUDE = 0.13
 # The retired wet-dapple pass also lifted the dry sand by ~1.08; restore it so the mean luminance matches the old fill.
 SAND_MEAN_RESTORE = 1.078
 SEA_FLOOR_COLOUR = (52, 64, 72)
@@ -345,6 +347,8 @@ def add_sand_big_value_blobs(blob_rng, rgb):
     field = unit_field(blob_rng, SIZE // 2) * 0.6 + unit_field(blob_rng, SIZE // 4) * 0.8
     mean_before = rgb.mean()
     rgb = rgb * (1.0 + SAND_BLOB_AMPLITUDE * field[..., None])
+    patch_field = unit_field(blob_rng, 110) * 0.7 + unit_field(blob_rng, 40) * 0.5
+    rgb = rgb * (1.0 + SAND_PATCH_AMPLITUDE * np.clip(patch_field, -2.2, 2.2)[..., None])
     return rgb * (mean_before / rgb.mean()) * SAND_MEAN_RESTORE
 
 

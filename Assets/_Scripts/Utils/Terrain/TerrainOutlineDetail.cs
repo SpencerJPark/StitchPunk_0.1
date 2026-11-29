@@ -57,6 +57,8 @@ public static class TerrainOutlineDetail
     private const float ArcChunkBreakMaxFraction = 0.7f;
     private const float ArcChunkBreakOffsetFractionOfDepth = 0.35f;
     private const float ArcChunkFarDepthMinFraction = 0.55f;
+    private const float ArcChunkBiteBendMinFractionOfDepth = 0.3f;
+    private const float ArcChunkBiteBendMaxFractionOfDepth = 0.6f;
     private const float ArcChunkMaxCornerTurnDegrees = 60f;
 
     private class NotchFeature
@@ -334,6 +336,14 @@ public static class TerrainOutlineDetail
             breakFraction = rng.NextFloat(ArcChunkBreakMinFraction, ArcChunkBreakMaxFraction),
             breakDepthOffset = depth * rng.NextFloat(-ArcChunkBreakOffsetFractionOfDepth, ArcChunkBreakOffsetFractionOfDepth),
         };
+        // Round 16: a bite whose break offset rolled near zero read as a wide flat-floored trough (Edges1 right rim); bites always bend.
+        // Remapped from the existing roll (no extra draws), so every later chunk keeps its shape.
+        if (!isJut && depth > 1e-5f)
+        {
+            float rolledFraction = chunk.breakDepthOffset / (depth * ArcChunkBreakOffsetFractionOfDepth);
+            float bendSign = rolledFraction < 0f ? -1f : 1f;
+            chunk.breakDepthOffset = depth * bendSign * math.lerp(ArcChunkBiteBendMinFractionOfDepth, ArcChunkBiteBendMaxFractionOfDepth, math.abs(rolledFraction));
+        }
         // Keep a floor: slanted sides must not eat the whole chunk width.
         float skewSum = chunk.nearSkew + chunk.farSkew;
         if (skewSum >= skewSumLimit)

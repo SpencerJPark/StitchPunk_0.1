@@ -101,6 +101,7 @@ Shader "Painted/Ground"
         _EdgeBandInk ("Edge band ink (x width px, y strength, z keep top dabs, w break fraction)", Vector) = (1.5, 0.8, 0.8, 0.3)
         _EdgeBandWidthShape ("Edge band width shape (x noise wavelength m, 0 = off; y min fraction, z max fraction, w inner raggedness m)", Vector) = (0, 0, 0, 0)
         _EdgeBandDabCoreRatio ("Edge band top: ground this many times brighter than the band keeps its dabs", Float) = 2.4
+        _EdgeBandFootKeepDrift ("Edge band foot: keep foot drift snow dabs 0-1", Float) = 0
         _RimColor ("Highlight rim (A = strength)", Color) = (0.95, 0.92, 0.80, 0.55)
         _InkColor ("Ink line (A = strength)", Color) = (0.12, 0.10, 0.12, 0.75)
 
@@ -175,6 +176,7 @@ Shader "Painted/Ground"
             float4 _EdgeBandInk;
             float4 _EdgeBandWidthShape;
             float  _EdgeBandDabCoreRatio;
+            float  _EdgeBandFootKeepDrift;
             float  _FringeSize;
             float  _FringeStretch;
             float  _SplatGradStep;
@@ -611,6 +613,8 @@ Shader "Painted/Ground"
 
                 // Foot drift: soft snow-like dabs of a source layer on the low side of a wall, thinning out away from the foot.
                 float footDriftStrength = dot(rimDarkenWeights, _FootDrift);
+                float footDriftCarriedMask = 0.0;
+                float3 footDriftCarriedColour = float3(0.0, 0.0, 0.0);
                 if (IN.distanceToWallFoot > 0.0001 && IN.distanceToWallFoot < 2.95 && footDriftStrength > 0.0001)
                 {
                     int footDriftSourceIndex = (int)round(_FootDriftSourceLayer);
@@ -638,7 +642,16 @@ Shader "Painted/Ground"
                     float footDriftThreshold = lerp(0.8, 1.3, footDriftDistanceFraction);
                     float footDriftDabMask = smoothstep(footDriftThreshold - 0.05, footDriftThreshold + 0.05, footDriftRelativeBrightness)
                         * (1.0 - smoothstep(0.75, 1.0, footDriftDistanceFraction));
+                    // Denser core right at the foot: lower threshold so more dabs exist in the first 45 % of the width.
+                    float footDriftCoreThreshold = footDriftThreshold - 0.25;
+                    float footDriftCoreMask = smoothstep(footDriftCoreThreshold - 0.05, footDriftCoreThreshold + 0.05, footDriftRelativeBrightness)
+                        * (1.0 - smoothstep(0.3, 0.45, footDriftDistanceFraction));
+                    // Only where the foot band keeps drift snow (Edges1); other scenes keep their drift unchanged.
+                    footDriftDabMask = max(footDriftDabMask, footDriftCoreMask * step(0.0001, _EdgeBandFootKeepDrift));
                     col = lerp(col, footDriftSourceColour, saturate(footDriftDabMask * footDriftStrength));
+                    footDriftCarriedMask = saturate(footDriftDabMask * footDriftStrength)
+                        * lerp(0.75, 1.0, PaintedRaggedValueNoise(wxz / 0.6 + 811.3));
+                    footDriftCarriedColour = footDriftSourceColour;
                 }
 
                 // Rim wet dapple: dark fill blotches stay near the rim and dry out to the fill average further in, so they stop reading as camouflage.
@@ -762,6 +775,8 @@ Shader "Painted/Ground"
                     float footInkMask = (1.0 - smoothstep(0.0, edgeBandInkPixelWidth * edgeBandFootDistanceAA, abs(footCut)))
                         * edgeBandInkStrength * step(edgeBandInkBreakFraction, PaintedRaggedValueNoise(wxz / 1.6 + 17.9));
                     col = lerp(col, footBandColour * 0.25, saturate(footInkMask * edgeBandFootStrength));
+                    // Soft snow dabs from the foot drift stay on top of the dark rubble.
+                    col = lerp(col, footDriftCarriedColour, saturate(footDriftCarriedMask * _EdgeBandFootKeepDrift));
                 }
 
                 // Contact shadow at wall feet; a stream of 0 means the mesh carries no plateau data. After the bands so it darkens the foot band too.

@@ -32,6 +32,7 @@ Material:
     - _BodyTileMetres: 4
     - _FacetToneSoftness: 0.85
     - _FacetValueJitter: 0
+    - _LedgeShade: 0.6
     - _NdotLInfluence: 0.15
     - _PointLightBoost: 1
     - _ReliefShade: 0.45

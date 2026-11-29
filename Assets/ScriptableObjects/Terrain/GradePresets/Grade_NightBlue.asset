@@ -40,3 +40,4 @@ MonoBehaviour:
   wallSnowColour: {r: 0.84, g: 0.87, b: 0.94, a: 1}
   wallSnowCover: {x: 0.4, y: 1.1, z: 0.45, w: 0.9}
   wallSnowDabSizeScale: 0.6
+  wallSnowDroop: {x: 0, y: 0, z: 0, w: 0}
