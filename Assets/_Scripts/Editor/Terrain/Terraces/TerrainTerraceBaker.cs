@@ -105,9 +105,9 @@ public static class TerrainTerraceBaker
         foreach (TerrainTile tile in openTiles)
         {
             TerrainTileBuilder.Rebuild(tile);
-            if (TerrainTileBuilder.LastBuildWasTerraced) terracedCount++;
+            if (TerrainTileBuilder.LastBuildWasSurface) terracedCount++;
         }
-        Debug.Log("Terraces: rebuilt " + openTiles.Length + " open tiles, " + terracedCount + " took the terraced path.");
+        Debug.Log("Terraces: rebuilt " + openTiles.Length + " open tiles, " + terracedCount + " took the plateau surface path.");
     }
 }
 #endif

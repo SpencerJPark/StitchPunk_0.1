@@ -153,6 +153,30 @@ public sealed class TerrainSurfaceField
         return Sample(worldXZ).offsetMetres;
     }
 
+    public int PlateauCount => resolvedOutlines.Length;
+
+    public int RampCount => rampFootprints.Length;
+
+    // False for plateaus BuildForRect left out; their ResolvedOutline is empty.
+    public bool IsPlateauActive(int plateauIndex)
+    {
+        return isActive[plateauIndex] && resolvedOutlines[plateauIndex] != null;
+    }
+
+    // Corners of the area TrySampleRamp answers for, CCW-agnostic order: near-left, near-right, far-right, far-left.
+    public void GetRampFootprintCorners(int rampIndex, float2[] fourCorners)
+    {
+        RampFootprint ramp = rampFootprints[rampIndex];
+        float sideSign = ramp.protrudes ? 1f : -1f;
+        float2 nearPoint = ramp.edgePoint - ramp.direction * (sideSign * RampInnerOverlapMetres);
+        float2 farPoint = ramp.edgePoint + ramp.direction * (sideSign * ramp.run);
+        float2 halfAcross = ramp.across * ramp.halfWidth;
+        fourCorners[0] = nearPoint - halfAcross;
+        fourCorners[1] = nearPoint + halfAcross;
+        fourCorners[2] = farPoint + halfAcross;
+        fourCorners[3] = farPoint - halfAcross;
+    }
+
     public IReadOnlyList<float2> ResolvedOutline(int plateauIndex)
     {
         float2[] outline = resolvedOutlines[plateauIndex];

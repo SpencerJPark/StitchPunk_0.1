@@ -116,6 +116,14 @@ Replaces the section below from its wave 4 on. The owner rejected the grid-locke
 - `TerrainTerraceBaker.RebuildTiles` over the 3x3 takes ~10 s and writes the ribbon meshes into the `Tile_*_Data.asset` files; it does not need a scene save.
 - A `TerrainGenerationProfile` style list that the asset does not serialize is filled from `TerracePlateauStyleDefaults` in memory and survives domain reloads. Editing the code default does nothing to an existing profile; set the field on the asset and save it.
 
+## Movable Cliffs (spec `Tasks/Plans/MovableCliffs_System.md`, waves 0-2 built 2026-11-28)
+Replaces the Natural Cliffs level bytes and every terrace file (deleted). Plateaus are `TerrainPlateau` objects (+ child `TerrainRamp`) under a `Plateaus` root in the persistent world scene.
+- Pipeline: `TerrainPlateau.CollectSurfaceInputs` -> `TerrainSurfaceField.BuildForRect` (Utils, pure: offset above base at any XZ, keeps ancestors so seams agree) -> `TerrainSurfaceTileMeshBuilder` (Editor/Terrain/Surface: 1 m cells split along outline + ramp edges by `TerrainCellArrangement`, walls where the offset jumps > 0.25 m, crack-catcher under-layer per split cell) -> `TerrainSurfaceTileAssembly` (walls render child + `CliffWallColliders` on layer 8, tall walls fenced 1.2 m above the rim). `TerrainTileBuilder` takes the surface path when any plateau is within 12 m of the tile, else flat.
+- Units: `TerrainTileData.surfaceOffsetMetres` (201 x 201, 0.5 m) is baked into `TerrainTileHeightField`; floor safety uses `TrySampleGroundFloorHeight` (lowest of 4) so the blurred field beside a wall never lifts a unit.
+- Field sampling at a wall needs a side nudge, but on ramps use the exact value (`OffsetOnSide`), or shared vertices disagree. Any coordinate shift of mesh edges must stay far below the 1 mm side nudge (the field is not shifted).
+- A new plateau made by `AddComponent` raises nothing (rebake gate first sight): call `TerrainTileBuilder.Rebuild` on its tiles.
+- The plateau brush is a stub until wave 4 (MC-D11a).
+
 ## Terrace cliff edges (spec `Tasks/Plans/TerraceCliffEdges_System.md`, wave 1 2026-11-27, SUPERSEDED)
 - Plateau outline = `Utils/Terrain/TerraceCaseContour` (lines + 1 m quarter arcs through the 2 m side midpoints), not the art silhouette. Its value is **clamped to +-1 m on purpose**: that is what makes neighbouring cells (and tile seams) agree on a shared side. Anything that needs a far-field distance (hill banks, HL-D2, up to ~8 m) must compute its own, not unclamp this.
 - `StitchPunk.Editor.asmdef` did not reference `StitchPunk.Utils` before this; it does now.
@@ -132,6 +140,7 @@ Replaces the section below from its wave 4 on. The owner rejected the grid-locke
 - `grep "\[TerrainRebake\]" Logs/Editor.log`: any change event within 30 s of a load logs a `startup event` line with its stack, naming the path that fired.
 
 ## Traps
+- Tile GameObjects must not be BatchingStatic: in Play a static batch bakes the tile mesh into world space and Entities Graphics applies the tile transform again, so every tile away from the origin draws at twice its position (looks like a flat background-colour fill). `TerrainTileBuilder.ClearStaticBatching` runs on create and rebuild; an old world is fixed by its next rebuild.
 - Hole check for anything that notches the ground (ramps): render with `clearFlags = SolidColor`, magenta background, from top and 40 degrees at four yaws, and count magenta pixels per feature; run it in a separate call after a regenerate (deferred rebuilds make a same-call check report false holes). Filter false positives: project each magenta pixel onto the feature's plane and count it only within 10 m and inside the world bounds, and skip views whose camera sits under the terrain (raycast down from above). Without this, near the world edge and inside hills, 1,800 px read as a hole. The working snippet is in `Spencer/NaturalCliffs_Resume_Wave5.md` (archived: `Spencer/Archive/NaturalCliffs_Resume_Wave5.md`).
 - Generator perf: never call a neighbour lookup (`FindTileAt`, ~0.26 ms) per cell; memoise per call. Do not `Parallel.For` the height or biome math: `AnimationCurve.Evaluate` races off the main thread and the mask changes run to run.
 - Roll lock band: anything evaluated for a lock-band cell (slope-cliff probe, biome slope taps, the raster W-pass biome cap) must use roll 0, or its probe reaches past 6 m onto rolled noise and `LockBandIsTheSameForEveryRoll` (I2) breaks. `TileBlendFactor(point) <= 0` is the test.

@@ -55,6 +55,7 @@ public static class TerrainTileCreator
         int groundLayer = LayerMask.NameToLayer(GroundLayerName);
         if (groundLayer >= 0) tileObject.layer = groundLayer;
         tileObject.isStatic = true;
+        TerrainTileBuilder.ClearStaticBatching(tileObject);
 
         TerrainTile tile = tileObject.AddComponent<TerrainTile>();
         tile.tileCoordinate = coordinate;

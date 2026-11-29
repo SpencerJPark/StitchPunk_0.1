@@ -24,22 +24,6 @@ public struct TerrainBiomeRule
 }
 
 [System.Serializable]
-public struct TerraceBiomeRule
-{
-    public TerrainSplatLayer biome;
-    public bool enabled;
-    [Tooltip("Unused since Natural Cliffs (plateauStyles); deleted in the cleanup wave.")] public float[] plateauThresholds;
-    [Tooltip("Unused since Natural Cliffs (plateauStyles); deleted in the cleanup wave.")] public float plateauNoiseFrequencyPerMetre;
-    [Range(0, 3)] public int maxLevel;
-    [Tooltip("Plateaus smaller than this that do not touch the generation window border are removed.")]
-    public float minPlateauAreaSquareMetres;
-    [Tooltip("Where the ground slope exceeds cliffSlopeDegrees and cliff noise passes, the downhill side gets level -1.")]
-    public bool cliffOnSlope;
-    public float cliffSlopeDegrees;
-    [Range(0, 1)] public float cliffChance;
-}
-
-[System.Serializable]
 public struct TerrainMountainFeature
 {
     [Tooltip("World X,Z. Same as the end point for a single peak; different for a ridge between the two.")]
@@ -137,39 +121,6 @@ public class TerrainGenerationProfile : ScriptableObject
             noiseFrequency = 0.05f,
             noiseThreshold = 0f,
             weight = 1f
-        }
-    };
-
-    [Header("Terraces")]
-    [Tooltip("NC-D3 plateau recipes; a tile picks one by weighted hash of (seed, tile, roll). Index 0 is the world style used in every tile's border band.")]
-    public List<TerracePlateauStyle> plateauStyles = TerracePlateauStyleDefaults.CreateDefaultStyles();
-
-    [Tooltip("A biome with no enabled rule gets no terraces.")]
-    public List<TerraceBiomeRule> terraceBiomeRules = new List<TerraceBiomeRule>
-    {
-        new TerraceBiomeRule
-        {
-            biome = TerrainSplatLayer.Grass,
-            enabled = true,
-            plateauThresholds = new float[] { 0.6f, 0.78f },
-            plateauNoiseFrequencyPerMetre = 0.006f,
-            maxLevel = 2,
-            minPlateauAreaSquareMetres = 150f,
-            cliffOnSlope = true,
-            cliffSlopeDegrees = 12f,
-            cliffChance = 0.5f
-        },
-        new TerraceBiomeRule
-        {
-            biome = TerrainSplatLayer.Stone,
-            enabled = true,
-            plateauThresholds = new float[] { 0.5f },
-            plateauNoiseFrequencyPerMetre = 0.01f,
-            maxLevel = 1,
-            minPlateauAreaSquareMetres = 100f,
-            cliffOnSlope = true,
-            cliffSlopeDegrees = 8f,
-            cliffChance = 0.8f
         }
     };
 }

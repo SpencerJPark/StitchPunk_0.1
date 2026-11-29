@@ -17,7 +17,6 @@ public static class TerrainStrategicBuilder
     private const int MaxSixteenBitVertexCount = 65535;
 
     // Fetched once per Build; FindInProject hits the AssetDatabase so it must never run per sample.
-    private static float levelHeightMetresForBuild;
 
     public struct StrategicTexelInput
     {
@@ -48,8 +47,6 @@ public static class TerrainStrategicBuilder
     {
         coarseMesh = null;
         colourTexture = null;
-        TerrainWorldProfile worldProfile = TerrainWorldProfile.FindOrCreateInProject();
-        levelHeightMetresForBuild = worldProfile != null ? worldProfile.terraceLevelHeightMetres : 0f;
         if (!AnyTileInChunk(profile, superChunkCoordinate, tiles))
         {
             return false;
@@ -172,11 +169,29 @@ public static class TerrainStrategicBuilder
 
     private static float TileHeightWithTerrace(TerrainTileData tile, float worldX, float worldZ)
     {
+        float height = tile.SampleBilinear(worldX, worldZ) + TerrainTileCreator.GroundTopHeight;
+        if (tile.HasSurfaceOffsets)
+        {
+            height += SampleSurfaceOffsetBilinear(tile, worldX, worldZ);
+        }
+        return height;
+    }
+
+    private static float SampleSurfaceOffsetBilinear(TerrainTileData tile, float worldX, float worldZ)
+    {
         Vector2 minCorner = tile.WorldMinCorner();
-        int cellX = Mathf.Clamp(Mathf.FloorToInt(worldX - minCorner.x), 0, 99);
-        int cellZ = Mathf.Clamp(Mathf.FloorToInt(worldZ - minCorner.y), 0, 99);
-        int level = TerraceLevelField.ResolvedLevel(tile, cellX, cellZ);
-        return tile.SampleBilinear(worldX, worldZ) + TerrainTileCreator.GroundTopHeight + level * levelHeightMetresForBuild;
+        float lastIndex = TerrainTileData.SurfaceSamplesPerSide - 1;
+        float sampleX = Mathf.Clamp((worldX - minCorner.x) * 2f, 0f, lastIndex);
+        float sampleZ = Mathf.Clamp((worldZ - minCorner.y) * 2f, 0f, lastIndex);
+        int lowX = Mathf.Min(Mathf.FloorToInt(sampleX), TerrainTileData.SurfaceSamplesPerSide - 2);
+        int lowZ = Mathf.Min(Mathf.FloorToInt(sampleZ), TerrainTileData.SurfaceSamplesPerSide - 2);
+        float fractionX = sampleX - lowX;
+        float fractionZ = sampleZ - lowZ;
+        int stride = TerrainTileData.SurfaceSamplesPerSide;
+        float[] offsets = tile.surfaceOffsetMetres;
+        float lowRow = Mathf.Lerp(offsets[lowZ * stride + lowX], offsets[lowZ * stride + lowX + 1], fractionX);
+        float highRow = Mathf.Lerp(offsets[(lowZ + 1) * stride + lowX], offsets[(lowZ + 1) * stride + lowX + 1], fractionX);
+        return Mathf.Lerp(lowRow, highRow, fractionZ);
     }
 
     private static float[] BuildCoarseHeights(Vector2 chunkMin, int cellsPerSide, float cellSizeMetres, float chunkSizeMetres, IReadOnlyDictionary<Vector2Int, TerrainTileData> tiles)

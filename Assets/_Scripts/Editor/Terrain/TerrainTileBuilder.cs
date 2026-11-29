@@ -9,11 +9,10 @@ public static class TerrainTileBuilder
 {
     public const string TerrainMeshName = "TerrainMesh";
 
-    static List<TerraceOutlineChain> lastBuildChains;
-    static List<TerraceRampFootprint> lastBuildRamps;
-    static bool lastBuildWasTerraced;
+    static bool lastBuildWasSurface;
+    static TerrainSurfaceTileBuild lastSurfaceBuild;
 
-    public static bool LastBuildWasTerraced => lastBuildWasTerraced;
+    public static bool LastBuildWasSurface => lastBuildWasSurface;
 
     public static Mesh BuildMeshInMemory(TerrainTile tile)
     {
@@ -21,27 +20,21 @@ public static class TerrainTileBuilder
         MakeTransformTerrainReady(tile);
 
         Mesh newMesh;
-        TerrainWorldProfile worldProfile = TerrainWorldProfile.FindOrCreateInProject();
-        if (worldProfile != null && TerraceTileAssembly.TileNeedsTerracedPath(tileData, tile.tileCoordinate, LookUpNeighbourData))
+        if (TerrainSurfaceTileAssembly.TryBuildFieldForTile(tile, out TerrainSurfaceField surfaceField))
         {
-            lastBuildRamps = TerraceTileAssembly.CollectRampFootprints(tileData, tile.tileCoordinate, worldProfile);
-            newMesh = TerraceTileMeshBuilder.BuildTerracedTileMesh(
-                tileData,
-                worldProfile,
-                LookUpNeighbourData,
-                lastBuildRamps,
-                TerrainTileCreator.GroundTopHeight);
-            lastBuildChains = TerraceTileMeshBuilder.LastBuildOutlineChains;
-            lastBuildWasTerraced = true;
+            lastSurfaceBuild = TerrainSurfaceTileMeshBuilder.Build(tileData, surfaceField, TerrainTileCreator.GroundTopHeight);
+            newMesh = lastSurfaceBuild.tileMesh;
+            lastBuildWasSurface = true;
         }
         else
         {
+            lastBuildWasSurface = false;
+            lastSurfaceBuild = null;
             newMesh = TerrainMeshBuilder.BuildTileMesh(
                 tileData,
                 1,
                 LookUpNeighbourData,
                 TerrainTileCreator.GroundTopHeight);
-            lastBuildWasTerraced = false;
         }
 
         MeshFilter meshFilter = tile.GetComponent<MeshFilter>();
@@ -66,8 +59,14 @@ public static class TerrainTileBuilder
 
     static void ApplyOrRemoveTerraceChildren(TerrainTile tile, Mesh meshUsed, bool persist)
     {
-        if (lastBuildWasTerraced) TerraceTileAssembly.ApplyTerraceChildren(tile, meshUsed, lastBuildChains, lastBuildRamps, persist);
-        else TerraceTileAssembly.RemoveTerraceChildren(tile, persist);
+        if (lastBuildWasSurface)
+        {
+            TerrainSurfaceTileAssembly.ApplySurfaceChildren(tile, meshUsed, lastSurfaceBuild.tallWallColliderMesh, persist);
+            return;
+        }
+
+        TerraceTileAssembly.RemoveTerraceChildren(tile, persist);
+        TerrainSurfaceTileAssembly.RemoveSurfaceChildren(tile, persist);
     }
 
     public static void Rebuild(TerrainTile tile)
@@ -95,9 +94,10 @@ public static class TerrainTileBuilder
         }
 
         EnsureMeshCollider(tile, mesh);
-        TerrainTileAssets.ApplyTerraceCornerLevels(tile);
+        ClearStaticBatching(tile.gameObject);
         ApplyOrRemoveTerraceChildren(tile, mesh, true);
 
+        tileData.surfaceOffsetMetres = lastBuildWasSurface ? lastSurfaceBuild.surfaceOffsetMetres : null;
         tileData.BumpRevision();
         EditorUtility.SetDirty(tileData);
         EditorUtility.SetDirty(mesh);
@@ -140,6 +140,15 @@ public static class TerrainTileBuilder
         if (mesh == null || mesh.name != TerrainMeshName) return false;
         if (!AssetDatabase.Contains(mesh)) return false;
         return AssetDatabase.GetAssetPath(mesh) == TerrainTileAssets.TileDataPath(tile.tileCoordinate);
+    }
+
+    // Entities Graphics draws the tile. A static batch bakes the mesh into world space in Play, and the tile transform
+    // is then applied a second time: every tile away from the origin drew at twice its position, off screen.
+    public static void ClearStaticBatching(GameObject tileObject)
+    {
+        StaticEditorFlags flags = GameObjectUtility.GetStaticEditorFlags(tileObject);
+        if ((flags & StaticEditorFlags.BatchingStatic) == 0) return;
+        GameObjectUtility.SetStaticEditorFlags(tileObject, flags & ~StaticEditorFlags.BatchingStatic);
     }
 
     static void EnsureMeshCollider(TerrainTile tile, Mesh mesh)

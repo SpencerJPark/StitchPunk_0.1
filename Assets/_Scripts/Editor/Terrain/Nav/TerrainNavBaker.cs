@@ -186,10 +186,6 @@ public static class TerrainNavBaker
             Physics.SyncTransforms();
         }
 
-        BuildTerraceWallAndLowLedgeCellMasks(tile, out bool[] terraceWallCells, out bool[] lowLedgeCells);
-        TerrainWorldProfile worldProfile = TerrainWorldProfile.FindOrCreateInProject();
-        float profileHeight = worldProfile != null ? worldProfile.terraceLevelHeightMetres : 0f;
-
         for (int cellZ = 0; cellZ < CellsPerSide; cellZ++)
         {
             for (int cellX = 0; cellX < CellsPerSide; cellX++)
@@ -201,8 +197,6 @@ public static class TerrainNavBaker
                 input.slopeDegrees = SlopeDegreesAt(tile, worldX, worldZ);
                 input.roadCost = TerrainNavCellRules.LeaveGroundCost;
                 input.groundCost = 1;
-                input.crossesTerraceWall = terraceWallCells != null && terraceWallCells[cellZ * CellsPerSide + cellX];
-                input.crossesLowLedge = lowLedgeCells != null && lowLedgeCells[cellZ * CellsPerSide + cellX];
 
                 if (compositeMask != null)
                 {
@@ -229,7 +223,7 @@ public static class TerrainNavBaker
 
                 if (wallLayerMask != 0)
                 {
-                    float groundHeight = tile.tileData.SampleBilinear(worldX, worldZ) + TerraceLevelField.ResolvedLevel(tile.tileData, cellX, cellZ) * profileHeight;
+                    float groundHeight = tile.tileData.SampleBilinear(worldX, worldZ);
                     Vector3 probeCentre = new Vector3(worldX, groundHeight + PropProbeHeightMetres, worldZ);
                     if (Physics.CheckSphere(probeCentre, PropProbeRadiusMetres, wallLayerMask, QueryTriggerInteraction.Ignore))
                     {
@@ -251,84 +245,6 @@ public static class TerrainNavBaker
                 surfaceOut[outputIndex] = (byte)cell.surface;
             }
         }
-    }
-
-    private static void BuildTerraceWallAndLowLedgeCellMasks(TerrainTile tile, out bool[] wallMask, out bool[] lowLedgeMask)
-    {
-        wallMask = null;
-        lowLedgeMask = null;
-        TerrainWorldProfile profile = TerrainWorldProfile.FindOrCreateInProject();
-        if (profile == null)
-        {
-            return;
-        }
-
-        System.Func<Vector2Int, TerrainTileData> neighbourLookup = FindNeighbourTileData;
-        if (!TerraceTileAssembly.TileNeedsTerracedPath(tile.tileData, tile.tileCoordinate, neighbourLookup))
-        {
-            return;
-        }
-
-        List<TerraceRampFootprint> ramps = TerraceTileAssembly.CollectRampFootprints(tile.tileData, tile.tileCoordinate, profile);
-        Mesh scratchMesh = TerraceTileMeshBuilder.BuildTerracedTileMesh(tile.tileData, profile, neighbourLookup, ramps, TerrainTileCreator.GroundTopHeight);
-        List<TerraceOutlineChain> chains = new List<TerraceOutlineChain>(TerraceTileMeshBuilder.LastBuildOutlineChains);
-        UnityEngine.Object.DestroyImmediate(scratchMesh);
-
-        wallMask = new bool[CellsPerSide * CellsPerSide];
-        bool[] lowOnlyMask = new bool[CellsPerSide * CellsPerSide];
-        float lowLedgeDropLimit = 0.5f * (profile.hillStepHeightMetres + profile.terraceLevelHeightMetres);
-        const float StepMetres = 0.25f;
-        for (int chainIndex = 0; chainIndex < chains.Count; chainIndex++)
-        {
-            Vector3[] points = chains[chainIndex].points;
-            if (points == null)
-            {
-                continue;
-            }
-            float[] bottomHeights = chains[chainIndex].bottomHeights;
-            bool hasBottomHeights = bottomHeights != null && bottomHeights.Length >= points.Length;
-            for (int pointIndex = 0; pointIndex + 1 < points.Length; pointIndex++)
-            {
-                Vector3 segmentStart = points[pointIndex];
-                Vector3 segmentEnd = points[pointIndex + 1];
-                bool isLowLedgeSegment = false;
-                if (hasBottomHeights)
-                {
-                    float segmentDrop = Mathf.Max(segmentStart.y - bottomHeights[pointIndex], segmentEnd.y - bottomHeights[pointIndex + 1]);
-                    isLowLedgeSegment = segmentDrop < lowLedgeDropLimit;
-                }
-                bool[] targetMask = isLowLedgeSegment ? lowOnlyMask : wallMask;
-                float segmentLength = new Vector2(segmentEnd.x - segmentStart.x, segmentEnd.z - segmentStart.z).magnitude;
-                int stepCount = Mathf.Max(1, Mathf.CeilToInt(segmentLength / StepMetres));
-                for (int stepIndex = 0; stepIndex <= stepCount; stepIndex++)
-                {
-                    Vector3 samplePoint = Vector3.Lerp(segmentStart, segmentEnd, (float)stepIndex / stepCount);
-                    int cellX = Mathf.FloorToInt(samplePoint.x + 50f);
-                    int cellZ = Mathf.FloorToInt(samplePoint.z + 50f);
-                    if (cellX >= 0 && cellX < CellsPerSide && cellZ >= 0 && cellZ < CellsPerSide)
-                    {
-                        targetMask[cellZ * CellsPerSide + cellX] = true;
-                    }
-                }
-            }
-        }
-
-        // A cell touched by both a tall and a low chain stays a wall.
-        for (int cellIndex = 0; cellIndex < lowOnlyMask.Length; cellIndex++)
-        {
-            lowOnlyMask[cellIndex] = lowOnlyMask[cellIndex] && !wallMask[cellIndex];
-        }
-        lowLedgeMask = lowOnlyMask;
-    }
-
-    private static TerrainTileData FindNeighbourTileData(Vector2Int coordinate)
-    {
-        TerrainTile neighbour = TerrainTileCreator.FindTileAt(coordinate);
-        if (neighbour == null)
-        {
-            return null;
-        }
-        return neighbour.tileData;
     }
 
     private static float SlopeDegreesAt(TerrainTile tile, float worldX, float worldZ)
