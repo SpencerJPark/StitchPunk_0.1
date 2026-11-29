@@ -473,3 +473,48 @@ Per spec section 1 item 10 the picture decides.
 
 **Next:** terrain fixtures once (re-pinned relief and lean tests have never run); three scene verifiers on round 12; round 13
 from their rows.
+
+## Entry 15 (2026-11-29, round 12 verifier pass + fixtures)
+
+**Fixtures:** `TerrainSurfaceTileMeshBuilderTests` 22 / 23. The five re-pinned relief tests and the re-pinned lean test pass. The one
+failure is the NEW test `ShippedReliefScaleLeavesTheFaceAsOneRuledSurface` (0.80 m, expected < 0.001): its helper measures the
+wall's 8 degree lean as displacement. Test bug, not a wall bug; a worker is rewriting it to measure deviation from the straight
+line between a column's top and bottom vertices.
+
+**Verifier table (round 12; all three opened the full-size images this time):**
+
+| Row | Edges1 | Edges2 | Edges3 |
+|---|---|---|---|
+| R1 | FAIL: notch (530-600, 240-280), straight run y 240-300 over x 0-740 | FAIL: boxy slab, hard corner (1330,490); bank is a smooth diagonal, ref a thin wandering ridge | FAIL: straight run + notch at the sand's SE corner (1590-1740, 400-440); left shelf west edge polyline |
+| R2 | FAIL: strip of near-constant 25-40 px, fill does not break over it | FAIL: top is a pale slab with blobs, no rock band | FAIL: 4-10 px, ref wanders 10-60 px |
+| R3 | FAIL: verifier reads the sparse dabs as a row (7 dabs over 1500 px). Director disagrees; row stays FAIL | FAIL: hard scalloped edge where the pale top meets the dark face | FAIL: ink stroke + paler band inside; doubled stroke on shelves |
+| R4 | **PASS** (both agree): one calm mass, vertical cracks | FAIL: near-black (0.055 vs ref 0.248), seams x~1290, 1600 | FAIL: 3 layers under the sand's front rim (riser, lighter skirt band, lower ledge) |
+| R5 | FAIL: dark band 100-150 px with a HARD lower edge; dark peak wedge (730-950, 720-800) | FAIL: hard pale outline at the foot, no scatter | FAIL: dark line + lighter fringe; hard double line at shelf feet |
+| R6 | FAIL: lower_ground spread 1.55 | FAIL: 3.14 / 2.21 | **PASS**: 0.85 / 0.88, pebbled sand, striated shelves |
+| R7 | FAIL: rim vs fill swapped (ref rim 0.51, ours 0.37) | FAIL: face/foot darkest in ours, brightest in ref | FAIL: shelf brightest in ours; face darkest in ours, third in ref |
+| R8 | FAIL: vertical dark slot at the tier join (740-800, 0-400); no distinguishable soft cast shadow | FAIL | FAIL |
+| R9 | FAIL: foot band, join slot, rim/margin zone | FAIL | FAIL: extruded hard-outlined slabs, extra shelf, flat even rim |
+
+Rows passing: Edges1 1, Edges2 0, Edges3 1. The verifiers are harsher than the director on R2/R3 for Edges1; their rows stand.
+
+**Director errors this exposes:**
+1. Edges2's face was darkened twice on my judgement (round 5 colour x0.35; round 12 shade 0.34) and is now near-black and
+   unreadable. The reference's rock is one of its BRIGHTEST zones; part of that is firelight (out of scope), but near-black is
+   wrong regardless: a face must stay readable as rock.
+2. D-20 froze the wall shades from a ratio the same entry then declared untrustworthy. The calibration basis was invalid.
+
+**Decisions:**
+- D-24 A grade's face must keep a readable mid value: face luminance no lower than half the lit lower ground's. DuskOlive
+  `wallFaceShade01` 0.34 -> 0.60 as a correction of the invalid D-20 calibration (not a look move); `Edges2WallFaceColour` stays.
+  NightBlue 0.40 and RainGrey 0.44 stay (their pictures are right). All three are now frozen for real.
+- D-25 Edges2's R7 is judged on top-surface zones only (fill, cap, margin, bank, lower_ground): its face and foot are firelit in
+  the reference, and fire is out of scope.
+- D-26 The cliff's cast shadow must be soft with no edge. The shadow map gives a hard, stair-stepped edge at this scale. Walls
+  stop casting into the shadow map and the wall-field cast term draws the shadow instead (it has no edge by construction). This
+  swaps the shadow SOURCE, which is why `RecreationWallFootShadow` z returns to 0.30 after D-22 set it to 0 (D-22 removed a
+  doubling; with the map's wall shadow gone there is nothing to double).
+- D-27 `rim_margin_measure.py` gets its sample points re-picked per scene on lit margin and plain face, with a guard that
+  rejects a strip whose luminance spread shows it straddles a shadow or a dab. Until then its ratio is information only.
+
+**Next (round 13, two leads):** (A) D-24, D-26, what the "lighter skirt band + lower ledge" under Edges3's risers is, D-27.
+(B) layout: Edges1 tier join slot and the notch on the left run; Edges2 outcrop outline and a thin low bank; Edges3 SE notch.
