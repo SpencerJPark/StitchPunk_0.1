@@ -47,6 +47,13 @@ Shader "Painted/Water"
         _FoamLineWidth    ("Foam line width (m)", Range(0.01, 1)) = 0.07
         _FoamLineBreakup  ("Foam line breakup", Range(0, 1)) = 0.35
 
+        [Header(Wet band)]
+        _WetBandColor ("Wet band colour (A = strength, 0 = off)", Color) = (0.32, 0.34, 0.35, 0)
+        _WetBandWidthMetres ("Wet band width (m)", Range(0, 3)) = 1.2
+
+        [Header(Glints)]
+        _GlintAmount ("Glint amount", Range(0, 1)) = 0.3
+
         [Header(Lighting)]
         _SunInfluence ("Sun influence", Range(0, 1)) = 1
         _LightingMax  ("Lighting max", Range(0.5, 2)) = 2
@@ -102,6 +109,9 @@ Shader "Painted/Water"
                 half  _FoamLineBreakup;
                 half  _SunInfluence;
                 half  _LightingMax;
+                half4 _WetBandColor;
+                float _WetBandWidthMetres;
+                half  _GlintAmount;
             CBUFFER_END
 
             #ifdef UNITY_DOTS_INSTANCING_ENABLED
@@ -172,6 +182,22 @@ Shader "Painted/Water"
                 half ripple = smoothstep(_RippleCut - 0.04h, _RippleCut + 0.04h, (n1 + n2) * 0.5h);
                 half wobble = (n1 - 0.5h) * 2.0h;
 
+                // sparse glints: a low-frequency mask keeps ripples to patches; skipped at full amount
+                if (_GlintAmount < 0.999h)
+                {
+                    half glintNoise = SAMPLE_TEXTURE2D(_RippleTex, sampler_RippleTex, wxz / (_RippleSize * 3.0) + 0.27).r;
+                    half glintCut = lerp(0.75h, 0.25h, _GlintAmount);
+                    ripple *= smoothstep(glintCut - 0.05h, glintCut + 0.05h, glintNoise);
+                }
+
+                // shoreUv.y = 1 marks a mesh with baked horizontal shore distance (x); older meshes read 0
+                bool shoreChannelValid = IN.shoreUv.y > 0.5;
+                float shoreDistanceWobbled = IN.shoreUv.x + wobble * _FoamLineWobbleMetres;
+                half wetBand = 0.0h;
+                if (shoreChannelValid && _WetBandColor.a > 0.0h && _WetBandWidthMetres > 0.001)
+                    wetBand = 1.0h - smoothstep(_WetBandWidthMetres * 0.75, _WetBandWidthMetres, shoreDistanceWobbled);
+                ripple *= (1.0h - wetBand);
+
                 // ---- depth of what is under this pixel ------------------------------------
                 float2 screenUV = GetNormalizedScreenSpaceUV(IN.positionCS);
                 float  rawDepth = SampleSceneDepth(screenUV);
@@ -199,10 +225,23 @@ Shader "Painted/Water"
                 col.rgb = lerp(col.rgb, _ShoreColor.rgb, shore);
                 col.a   = lerp(col.a, 1.0h, shore);
 
+                // dark wet sand between the sand top and the foam line, with a broken ink edge at its outer boundary
+                if (wetBand > 0.0h || (shoreChannelValid && _WetBandColor.a > 0.0h))
+                {
+                    half3 wetColor = _WetBandColor.rgb;
+                    half bandStrength = wetBand * _WetBandColor.a;
+                    col.rgb = lerp(col.rgb, wetColor, bandStrength);
+                    col.a   = lerp(col.a, 1.0h, bandStrength);
+
+                    float inkDistance = abs(shoreDistanceWobbled - _WetBandWidthMetres * 0.875);
+                    half inkKeep = smoothstep(_FoamLineBreakup - 0.1h, _FoamLineBreakup + 0.1h, n2);
+                    half ink = (1.0h - smoothstep(0.015, 0.03, inkDistance)) * inkKeep * _WetBandColor.a;
+                    col.rgb = lerp(col.rgb, wetColor * 0.6h, ink);
+                    col.a   = lerp(col.a, 1.0h, ink);
+                }
+
                 // broken pale line a little offshore; ripple noise removes part of it so it reads as dashes
-                // shoreUv.y = 1 marks a mesh with baked horizontal shore distance (x); older meshes read 0
-                bool shoreChannelValid = IN.shoreUv.y > 0.5;
-                float lineSource = shoreChannelValid ? IN.shoreUv.x + wobble * _FoamLineWobbleMetres : d;
+                float lineSource = shoreChannelValid ? shoreDistanceWobbled : d;
                 float lineDistance = abs(lineSource - _FoamLineOffset);
                 half foamLine = 1.0h - smoothstep(_FoamLineWidth * 0.5, _FoamLineWidth, lineDistance);
                 half lineKeep = smoothstep(_FoamLineBreakup - 0.1h, _FoamLineBreakup + 0.1h, n2);

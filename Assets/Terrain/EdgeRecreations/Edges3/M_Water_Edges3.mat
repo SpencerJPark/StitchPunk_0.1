@@ -32,23 +32,26 @@ Material:
     - _DepthRamp: 0.6
     - _EdgeWobble: 0.12
     - _FoamLineBreakup: 0.45
-    - _FoamLineOffset: 1.5
+    - _FoamLineOffset: 1.25
     - _FoamLineWidth: 0.1
     - _FoamLineWobbleMetres: 0.3
     - _FoamRaggedness: 0.6
     - _FoamWidth: 0.35
+    - _GlintAmount: 0.3
     - _LightingMax: 1
     - _RippleCut: 0.62
     - _RippleSize: 9
     - _RippleSpeed: 0.06
     - _ShoreWidth: 0.1
     - _SunInfluence: 0.25
+    - _WetBandWidthMetres: 1.2
     m_Colors:
-    - _DeepColor: {r: 0.08, g: 0.12, b: 0.17, a: 0.95}
+    - _DeepColor: {r: 0.17, g: 0.26, b: 0.32, a: 0.95}
     - _FoamColor: {r: 0.55, g: 0.62, b: 0.62, a: 1}
     - _FoamLineColor: {r: 0.82, g: 0.88, b: 0.9, a: 0.9}
-    - _RippleColor: {r: 0.55, g: 0.62, b: 0.68, a: 0.25}
-    - _ShallowColor: {r: 0.2, g: 0.27, b: 0.32, a: 0.7}
+    - _RippleColor: {r: 0.62, g: 0.68, b: 0.72, a: 0.35}
+    - _ShallowColor: {r: 0.17, g: 0.24, b: 0.28, a: 0.5}
     - _ShoreColor: {r: 0.92, g: 0.95, b: 0.93, a: 1}
+    - _WetBandColor: {r: 0.55, g: 0.57, b: 0.57, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

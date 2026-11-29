@@ -1,5 +1,5 @@
 ---
-status: waves 0-2 built 2026-11-28; look rounds 1-3 done, round 4 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+status: waves 0-2 built 2026-11-28; look rounds 1-4 done, round 5 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
 owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
 references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
 look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
@@ -401,6 +401,51 @@ loop). Read that section once. Differences for this spec:
     judge Edges2 by the reference) E3 PASS on order, sand 22 % dark. A7 E1 PASS E2 PASS E3 FAIL. A8 E1 PASS E2 PASS E3 FAIL.
     A9 PASS all. A10/A11 not in any scene. A12 FAIL (pebbles, wet band). A13 FAIL. A14 E1 PASS E2 PASS E3 FAIL (shelves).
 
+- 2026-11-28 **look round 4** (sheets and 50/50 overlays `Tasks/Captures/MovableCliffs_LookRound4_2026-11-28/sheet_edgesN_round4.png`,
+  `overlay_edgesN_round4.png`; tool `Tools/terrain_edge_mock/recreation_compare.py <N> <capture> <label>` writes both and prints
+  region luminance + spread for capture and reference).
+  - **Observer corrections to round 3 (override its table):** Edges1 A14 FAIL (near-straight rim with one bend) and A0 (flat top and
+    lower ground; reference top is dense snow dabs + slab cracks, lower has frost patches + grass). Edges2 A2 + A14 FAIL (even zigzag
+    of equal panels, planks not rock; ground flat brown vs dark olive-grey). Edges3: stair-stepped sand outline, grey sand, blurry
+    shelf blob, near-black water. Composition: no capture laid out like its reference; layout matching became work item 0.
+  - **Built:** layouts retraced on a 100 px grid (`EdgeRecreationScenes`): Edges1 = 7 m main block + 1 m child `Edges1_LeftTier`
+    (ledge 0.25 m) so the left face is taller and the jut corner at x 775 shows its east face; Edges2 outcrop closed at x ~1850
+    (round 3 extended it 30 m right) with style `CliffStyle_Outcrop` (runs 3-10 m, jitter 0.2, juts 0.3-0.9 m); Edges3 water
+    1.6 m, sand 1.75, shelves 1.35, needles 2.9, so shelves read as crisp slabs over a deep floor. `RelayoutOpenScene(n)` replaces
+    only plateaus/water/trees (a full `Build` drops the hand-set light and grade). Busy 1024 px ground fills with per-fill (or per-
+    channel) `FILL_GAIN` (`ground_fill_placeholders.py`); Edges1 snow repeats every 8 m. `notchSideSkewMaxDegrees` per style (Rock 22,
+    DirtBank 30, Shore 55 with ragged non-parallel bite floors); Rock notch depth 0.4-1.4 m (was 0.6-2.5). Face shader: back-lit
+    facets split by side (`_BackLitSideSteps`), per-scene face atlas via `TerrainGradePreset.wallFaceAtlas` (globals
+    `_CliffGradeFaceAtlas`/`Enabled`); Edges2 uses generated `CliffFace_Strata.png`. Snow tufts are heavy drapes. Ground
+    `footHatch` per palette layer (`_FootHatch*`). Water: `_WetBandColor/_WetBandWidthMetres` band inside the foam line, sparse
+    glints `_GlintAmount`; shore distance also measured against exact plateau outlines (seam-free, sub-metre).
+  - **Decisions (owner asleep, recorded):** MC-Q1 "placeholders now" includes ground fills. **MC-L8 amended:** a ground layer's
+    luminance spread (p90-p10) matches the reference's same region within +-30 %; the 12 % rule contradicted the references
+    (Edges1 snow .44, lower .21, both busier than its face .06). A8 is judged the same way. **MC-L3b:** until Biomes, the scene's
+    grade preset may override the face atlas (one wall material serves every style). Traces carry control points only at real
+    corners: every segment rolls its own notches, so a dense trace multiplied the notch rate into battlements.
+  - **Leads closed:** palette `tint` never reaches the ground material (`ApplyToMaterial` ignores it; round 3's tints did nothing);
+    the Edges3 sand "stair-steps" were rectangular notches with sides perpendicular to an east-west run (+-15 deg), not the paint mask.
+  - Measured (capture / reference, sRGB luminance, static clouds; spread in brackets):
+    Edges1 top .72 / .67 (.45 / .44), top-left .54 / .45, face .14 / .17, lower .29 / .32 (.19 / .21).
+    Edges2 ground .184 / .185 (.08 / .11), rgb (48,47,35) / (47,47,38); pit side .14 / .15; face .25 / .27; outcrop top .16 / .16.
+    Edges3 sand .58 / .57 (.13 / .20), wet band .35 / .34, shelf .33 / .32 (.06 / .13), water .135 / .170.
+    Line offsets on the overlays (fraction of image width): Edges1 rim <= 1 % left and diagonal, 2 % right; foot 1 % left, 2 % right,
+    4.5 % at x 1000 (the reference has a snow mound at the foot there). Edges2 bank 1 %, outcrop foot 2 %. Edges3 sand 1-2 % (one
+    jut 3 %), foam 1 %, shelf top 1 %, shelf bottom 2-5 % (one jut).
+  - **A13 probe (open):** with `_FootHatch` = 1 on every layer and width 6 m, strokes appeared on the outer (0 m) side of the Edges2
+    bank line and none on the pit floor, although the mesher picks the low side by sampled offsets and the pit polygon is on the
+    reference's left. Next: debug-colour uv2.x on the pit floor.
+  - Verdict (harsh). **A0 FAIL on all three**, though silhouettes now line up within ~4.5 %. Edges1: dabs read as petal clusters,
+    the lower ground has no pale frost dabs or foot snow mound, the face lacks the reference's heavy fissures, rim drapes are thin,
+    the left tier shows a double ledge band. Edges2: the outcrop is a plain strata slab (reads planked masonry), no cave mouth, sparse
+    grass cap, no bank hatching. Edges3: closest; water too dark, no pebble islands, faint shelf striations, needles bank a black wall.
+  - Per item: A1 E1 PASS E2 PASS. A2 E1 PASS E2 PASS E3 PASS. A3 E1 PASS marginal (back-lit side steps) E2 FAIL (one plane).
+    A4 E1 FAIL (constant ledge band) E2 PASS E3 PASS marginal (wet band 1.2 m everywhere, wobbled). A5 E1 FAIL (thin even drape
+    line) E2 FAIL (cap only at the ends). A6 E1 FAIL marginal (face/top .19 vs reference .25) E2 PASS by the reference E3 PASS.
+    A7 E1 PASS E2 PASS E3 FAIL. A8 PASS all (amended rule). A9 PASS all. A10 n/a. A11 E1 partial (stacked tier reads, ledge is a
+    band). A12 FAIL (no pebble islands, ink line not broken). A13 FAIL. A14 E1 PASS marginal E2 FAIL marginal (too plain) E3 PASS.
+
 ## 9. What comes next (outline only; each becomes its own spec)
 **Biomes.** A `TerrainBiome` asset is the bundle a tile or region is painted with: ground palette + edge set, cliff
 style and plateau rules (count, size, height range, stacking chance, ramp rule), scatter and decal sets, structure
@@ -419,6 +464,7 @@ draw through the existing preview. It grows out of the Tiles panel's Painter2D m
 - [x] **MC-Q1** (owner, 2026-11-28): **placeholders now, the owner repaints.** Wave 3 builds on generated placeholder
       atlases (crack routine of `cliff_look_target.py`); the owner paints over them later through the swap guide, as with
       NatureAtlas. Look rounds judge geometry, value structure and edges now; drawn surfaces wait for the owner's art.
+      Round 4 (orchestrator, recorded): "placeholders now" includes generated ground fills (`ground_fill_placeholders.py`).
 - [ ] **MC-Q5** Edges by rule (MC-L12, noise-cut in the shader, any outline) or by the painted 16-case edge sets of
       `TerrainEdgeTiles_System.md`, or the rule for shape with painted dressing on top (assumed).
 - [ ] **MC-Q2** Pits (negative plateaus): keep in this spec (assumed, they are free with the field) or defer?

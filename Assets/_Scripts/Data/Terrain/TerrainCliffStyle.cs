@@ -13,6 +13,7 @@ public struct TerrainOutlineDetailSettings
     public float notchWidthMaxMetres;
     public float breakawaySlabChancePerEdge;
     public float roundness01;
+    public float notchSideSkewMaxDegrees;
 
     public static TerrainOutlineDetailSettings Rock
     {
@@ -25,12 +26,13 @@ public struct TerrainOutlineDetailSettings
                 jitterMetres = 0.5f,
                 notchChancePerRun = 0.22f,
                 jutChancePerRun = 0.12f,
-                notchDepthMinMetres = 0.6f,
-                notchDepthMaxMetres = 2.5f,
+                notchDepthMinMetres = 0.4f,
+                notchDepthMaxMetres = 1.4f,
                 notchWidthMinMetres = 1.5f,
                 notchWidthMaxMetres = 5f,
                 breakawaySlabChancePerEdge = 0.12f,
                 roundness01 = 0f,
+                notchSideSkewMaxDegrees = 22f,
             };
         }
     }
@@ -47,6 +49,7 @@ public struct TerrainOutlineDetailSettings
             settings.jutChancePerRun = 0.1f;
             settings.breakawaySlabChancePerEdge = 0f;
             settings.roundness01 = 0.7f;
+            settings.notchSideSkewMaxDegrees = 30f;
             return settings;
         }
     }
@@ -67,6 +70,7 @@ public struct TerrainOutlineDetailSettings
             settings.notchWidthMaxMetres = 3.5f;
             settings.breakawaySlabChancePerEdge = 0.1f;
             settings.roundness01 = 0.2f;
+            settings.notchSideSkewMaxDegrees = 55f;
             return settings;
         }
     }

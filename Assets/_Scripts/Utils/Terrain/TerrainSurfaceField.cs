@@ -177,6 +177,11 @@ public sealed class TerrainSurfaceField
         fourCorners[3] = farPoint - halfAcross;
     }
 
+    public float ChainOffsetMetres(int plateauIndex)
+    {
+        return chainOffset[plateauIndex];
+    }
+
     public IReadOnlyList<float2> ResolvedOutline(int plateauIndex)
     {
         float2[] outline = resolvedOutlines[plateauIndex];

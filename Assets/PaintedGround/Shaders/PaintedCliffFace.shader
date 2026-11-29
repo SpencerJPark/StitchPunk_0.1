@@ -13,6 +13,7 @@ Shader "Painted/CliffFace"
         _FootColour ("Foot colour", Color) = (0.12, 0.14, 0.20, 1)
         _BodyTileMetres ("Body tile metres", Float) = 4
         _FacetToneSteps ("Facet tone steps (away, side, toward sun)", Vector) = (0.78, 0.92, 1.06, 0)
+        _BackLitSideSteps ("Back-lit facet side steps", Vector) = (0.84, 1.0, 1.16, 0)
         _SunDirectionOverride ("Sun direction toward sun (w = 1 enables)", Vector) = (0, 0, 0, 0)
 
         [Header(Lighting)]
@@ -40,6 +41,7 @@ Shader "Painted/CliffFace"
             half4  _LipColour;
             half4  _FootColour;
             float4 _FacetToneSteps;
+            float4 _BackLitSideSteps;
             float4 _SunDirectionOverride;
             float  _BodyTileMetres;
             float  _ShadowStrength;
@@ -53,7 +55,10 @@ Shader "Painted/CliffFace"
         float4 _CliffFootColour;
         float  _CliffGradeColoursEnabled;
 
+        float  _CliffGradeFaceAtlasEnabled;
+
         TEXTURE2D(_FaceAtlas);
+        TEXTURE2D(_CliffGradeFaceAtlas);
         SAMPLER(sampler_linear_repeat);
 
         static const float AtlasMetresAlongPerRepeat = 16.0;
@@ -134,7 +139,16 @@ Shader "Painted/CliffFace"
                 if (sunPlanLength < 0.0001 || normalPlanLength < 0.0001)
                     return _FacetToneSteps.y;
                 float facing = dot(normalPlan / normalPlanLength, sunPlan / sunPlanLength);
-                return facing < -0.33 ? _FacetToneSteps.x : (facing < 0.33 ? _FacetToneSteps.y : _FacetToneSteps.z);
+                if (facing < -0.33)
+                {
+                    // Sun behind the cliff: every visible facet is "away", so split by which side of the sun line it leans.
+                    float2 sunDirectionPlan = sunPlan / sunPlanLength;
+                    float2 normalDirectionPlan = normalPlan / normalPlanLength;
+                    float side = normalDirectionPlan.x * sunDirectionPlan.y - normalDirectionPlan.y * sunDirectionPlan.x;
+                    float sideMultiplier = side < -0.2 ? _BackLitSideSteps.x : (side < 0.2 ? _BackLitSideSteps.y : _BackLitSideSteps.z);
+                    return _FacetToneSteps.x * sideMultiplier;
+                }
+                return facing < 0.33 ? _FacetToneSteps.y : _FacetToneSteps.z;
             }
 
             half4 frag(Varyings IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
@@ -172,9 +186,21 @@ Shader "Painted/CliffFace"
                 float2 lipGradX  = gradientX * float2(1, 0.2 / lipBand);
                 float2 lipGradY  = gradientY * float2(1, 0.2 / lipBand);
 
-                float footValue = SAMPLE_TEXTURE2D_GRAD(_FaceAtlas, sampler_linear_repeat, float2(atlasU, footV), footGradX, footGradY).r;
-                float bodyValue = SAMPLE_TEXTURE2D_GRAD(_FaceAtlas, sampler_linear_repeat, float2(atlasU, bodyV), bodyGradX, bodyGradY).r;
-                float lipValue  = SAMPLE_TEXTURE2D_GRAD(_FaceAtlas, sampler_linear_repeat, float2(atlasU, lipV), lipGradX, lipGradY).r;
+                float footValue;
+                float bodyValue;
+                float lipValue;
+                if (_CliffGradeFaceAtlasEnabled > 0.5)
+                {
+                    footValue = SAMPLE_TEXTURE2D_GRAD(_CliffGradeFaceAtlas, sampler_linear_repeat, float2(atlasU, footV), footGradX, footGradY).r;
+                    bodyValue = SAMPLE_TEXTURE2D_GRAD(_CliffGradeFaceAtlas, sampler_linear_repeat, float2(atlasU, bodyV), bodyGradX, bodyGradY).r;
+                    lipValue  = SAMPLE_TEXTURE2D_GRAD(_CliffGradeFaceAtlas, sampler_linear_repeat, float2(atlasU, lipV), lipGradX, lipGradY).r;
+                }
+                else
+                {
+                    footValue = SAMPLE_TEXTURE2D_GRAD(_FaceAtlas, sampler_linear_repeat, float2(atlasU, footV), footGradX, footGradY).r;
+                    bodyValue = SAMPLE_TEXTURE2D_GRAD(_FaceAtlas, sampler_linear_repeat, float2(atlasU, bodyV), bodyGradX, bodyGradY).r;
+                    lipValue  = SAMPLE_TEXTURE2D_GRAD(_FaceAtlas, sampler_linear_repeat, float2(atlasU, lipV), lipGradX, lipGradY).r;
+                }
 
                 // Lip wins over foot wins over body, seams blended over 5 cm.
                 float lipWeight = 1.0 - smoothstep(lipBand - seamHalfWidth, lipBand + seamHalfWidth, heightBelowTop);

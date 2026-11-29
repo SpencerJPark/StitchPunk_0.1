@@ -74,6 +74,11 @@ Shader "Painted/Ground"
         _RimDarken ("Rim darken per layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
         _RimDarkenWidth ("Rim darken width (m)", Float) = 0.8
         _RimDarkenColor ("Rim darken multiplier", Color) = (0.55, 0.58, 0.62, 1)
+        _FootHatch ("Foot hatch per layer (Dirt, Grass, Forest, Stone)", Vector) = (0, 0, 0, 0)
+        _FootHatchWidth ("Foot hatch width (m)", Float) = 0.8
+        _FootHatchColor ("Foot hatch ink", Color) = (0.16, 0.15, 0.12, 1)
+        _FootHatchStripDarken ("Foot strip darken", Range(0, 1)) = 0.35
+        _FootHatchSpacing ("Foot hatch spacing (m)", Float) = 0.12
         _RimColor ("Highlight rim (A = strength)", Color) = (0.95, 0.92, 0.80, 0.55)
         _InkColor ("Ink line (A = strength)", Color) = (0.12, 0.10, 0.12, 0.75)
 
@@ -123,6 +128,11 @@ Shader "Painted/Ground"
             float4 _RimDarken;
             half4  _RimDarkenColor;
             float  _RimDarkenWidth;
+            float4 _FootHatch;
+            half4  _FootHatchColor;
+            float  _FootHatchWidth;
+            float  _FootHatchSpacing;
+            half   _FootHatchStripDarken;
             float  _FringeSize;
             float  _FringeStretch;
             float  _SplatGradStep;
@@ -494,6 +504,25 @@ Shader "Painted/Ground"
                 float rimDarkenBand = (IN.distanceToWallRim > 0.0001)
                     ? 1.0 - smoothstep(0.0, max(_RimDarkenWidth * (0.6 + 0.8 * (float)brush.g), 0.001), IN.distanceToWallRim) : 0.0;
                 col = lerp(col, col * (float3)_RimDarkenColor.rgb, saturate(rimDarkenBand * rimDarkenStrength));
+
+                // Low-ledge foot: darker dirt strip plus diagonal ink hatching on the low side beside a wall foot (uv2.x; 0 = no data).
+                float footHatchStrength = dot(rimDarkenWeights, _FootHatch);
+                if (IN.distanceToWallFoot > 0.0001 && footHatchStrength > 0.0001)
+                {
+                    float footHatchBand = 1.0 - smoothstep(0.0, max(_FootHatchWidth * (0.7 + 0.6 * (float)brush.b), 0.001), IN.distanceToWallFoot);
+                    col *= 1.0 - footHatchBand * _FootHatchStripDarken * footHatchStrength;
+
+                    float2 strokeDirection = normalize(float2(0.8, 0.6));
+                    float2 strokeAcross = float2(-strokeDirection.y, strokeDirection.x);
+                    float stripeCoordinate = dot(wxz, strokeDirection) / max(_FootHatchSpacing, 0.001);
+                    float stripeIndex = floor(stripeCoordinate);
+                    float strokeOnStripe = 1.0 - step(0.22, frac(stripeCoordinate));
+                    float strokeRandomThreshold = frac(sin(stripeIndex * 12.9898) * 43758.5453);
+                    float alongCoordinate = dot(wxz, strokeAcross) / max(_FootHatchSpacing * 4.0, 0.001);
+                    float strokeBreak = frac(sin(floor(alongCoordinate) * 78.233 + stripeIndex * 37.719) * 43758.5453);
+                    float strokePresent = step(0.35, strokeBreak) * step(strokeRandomThreshold, footHatchBand);
+                    col = lerp(col, _FootHatchColor.rgb, saturate(strokeOnStripe * strokePresent * footHatchStrength * 0.85));
+                }
 
                 // ---- lighting -------------------------------------------------------------
                 float3 lighting;

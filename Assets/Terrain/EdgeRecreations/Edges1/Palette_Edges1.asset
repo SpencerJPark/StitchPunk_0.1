@@ -16,38 +16,42 @@ MonoBehaviour:
     displayName: Dirt
     layerTexture: {fileID: 2800000, guid: f9ff7ffa29d2a1841a419769120995bd, type: 3}
     tileSizeMetres: 12
-    tint: {r: 1.5, g: 1.7, b: 1.75, a: 1}
+    tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
     edgeTuftAtlas: {fileID: 2800000, guid: bd1a6cff6c7238c46b353c859f3ca26f, type: 3}
     rimDarken: 0
+    footHatch: 0
   grass:
     displayName: Grass
     layerTexture: {fileID: 2800000, guid: f9ff7ffa29d2a1841a419769120995bd, type: 3}
     tileSizeMetres: 12
-    tint: {r: 1.5, g: 1.7, b: 1.75, a: 1}
+    tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
     edgeTuftAtlas: {fileID: 2800000, guid: bd1a6cff6c7238c46b353c859f3ca26f, type: 3}
     rimDarken: 0
+    footHatch: 0
   forest:
     displayName: Forest
     layerTexture: {fileID: 2800000, guid: f9ff7ffa29d2a1841a419769120995bd, type: 3}
     tileSizeMetres: 12
-    tint: {r: 1.5, g: 1.7, b: 1.75, a: 1}
+    tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
     edgeTuftAtlas: {fileID: 2800000, guid: bd1a6cff6c7238c46b353c859f3ca26f, type: 3}
     rimDarken: 0
+    footHatch: 0
   stone:
     displayName: Stone
     layerTexture: {fileID: 2800000, guid: a35909b949fd68e4f93c254f0acd4599, type: 3}
-    tileSizeMetres: 12
-    tint: {r: 0.85, g: 0.85, b: 0.87, a: 1}
+    tileSizeMetres: 8
+    tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
     edgeTuftAtlas: {fileID: 2800000, guid: d798a0764453dde41bf5ffe2b4cbd90e, type: 3}
     rimDarken: 0
+    footHatch: 0
   edgeFringeStrip: {fileID: 0}
   fringeSizeMetres: 3
   fringeStretch: 1

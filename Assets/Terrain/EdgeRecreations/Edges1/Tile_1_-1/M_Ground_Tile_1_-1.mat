@@ -74,6 +74,9 @@ Material:
     - _CliffStart: 0.45
     - _CliffTileSize: 6
     - _ContactShadowStrength: 0.6
+    - _FootHatchSpacing: 0.12
+    - _FootHatchStripDarken: 0.35
+    - _FootHatchWidth: 0.8
     - _FringeSize: 3
     - _FringeStretch: 1
     - _MacroSize: 140
@@ -92,6 +95,8 @@ Material:
     - _UseSecond: 1
     m_Colors:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
+    - _FootHatch: {r: 0, g: 0, b: 0, a: 0}
+    - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}
     - _InkColor: {r: 0.024620876, g: 0.93207544, b: 0.25639436, a: 1}
     - _MacroDark: {r: 0.35999998, g: 0.38999996, b: 0.45, a: 1}
     - _MacroLight: {r: 0.58, g: 0.54999995, b: 0.47999996, a: 1}
@@ -100,6 +105,6 @@ Material:
     - _RimDarkenColor: {r: 0.54999995, g: 0.58, b: 0.62, a: 1}
     - _SplatBounds: {r: 50, g: -150, b: 100, a: 100}
     - _TerraceCornerOrigin: {r: 0, g: 0, b: 2, a: 0}
-    - _TileSizes: {r: 12, g: 12, b: 12, a: 12}
+    - _TileSizes: {r: 12, g: 12, b: 12, a: 8}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

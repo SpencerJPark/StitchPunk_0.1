@@ -25,4 +25,7 @@ public class TerrainGradePreset : ScriptableObject
     public Color wallFaceColour = new Color(0.17f, 0.19f, 0.27f);
     public Color wallLipColour = new Color(0.30f, 0.33f, 0.42f);
     public Color wallFootColour = new Color(0.10f, 0.11f, 0.16f);
+
+    [Tooltip("Optional face strip atlas for every movable-cliff wall in the scene; null = the wall material's own.")]
+    public Texture2D wallFaceAtlas;
 }

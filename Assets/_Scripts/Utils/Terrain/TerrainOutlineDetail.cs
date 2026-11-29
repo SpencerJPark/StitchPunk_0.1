@@ -5,7 +5,9 @@ using Unity.Mathematics;
 public static class TerrainOutlineDetail
 {
     private const float MinPointSpacingMetres = 0.2f;
-    private const float MaxWallSkewDegrees = 15f;
+    private const float DefaultNotchSideSkewDegrees = 15f;
+    private const float RaggedBiteSkewThresholdDegrees = 30f;
+    private const float RaggedFloorOffsetFractionOfDepth = 0.35f;
     private const float MinNotchWidthMetres = 0.4f;
     private const uint SlabSeedSalt = 0x5BD1E995u;
 
@@ -17,6 +19,9 @@ public static class TerrainOutlineDetail
         public float depthMetres;
         public float skewStartMetres;
         public float skewEndMetres;
+        public bool raggedBite;
+        public float floorOffsetMetres;
+        public bool floorOffsetOnEnd;
         public bool enabled;
     }
 
@@ -223,6 +228,9 @@ public static class TerrainOutlineDetail
             edge.boundaryJitterEnabled.Add(false);
         }
 
+        // Zero or negative means an asset serialized before the field existed.
+        float sideSkewDegrees = settings.notchSideSkewMaxDegrees > 0f ? settings.notchSideSkewMaxDegrees : DefaultNotchSideSkewDegrees;
+        sideSkewDegrees = math.min(sideSkewDegrees, 80f);
         int runCount = edge.boundaryDistances.Count - 1;
         for (int runIndex = 0; runIndex < runCount; runIndex++)
         {
@@ -239,8 +247,14 @@ public static class TerrainOutlineDetail
             notch.centerFraction = rng.NextFloat(0.35f, 0.65f);
             notch.widthMetres = rng.NextFloat(settings.notchWidthMinMetres, settings.notchWidthMaxMetres);
             notch.depthMetres = rng.NextFloat(settings.notchDepthMinMetres, settings.notchDepthMaxMetres);
-            notch.skewStartMetres = math.tan(math.radians(rng.NextFloat(-MaxWallSkewDegrees, MaxWallSkewDegrees))) * notch.depthMetres;
-            notch.skewEndMetres = math.tan(math.radians(rng.NextFloat(-MaxWallSkewDegrees, MaxWallSkewDegrees))) * notch.depthMetres;
+            notch.skewStartMetres = math.tan(math.radians(rng.NextFloat(-sideSkewDegrees, sideSkewDegrees))) * notch.depthMetres;
+            notch.skewEndMetres = math.tan(math.radians(rng.NextFloat(-sideSkewDegrees, sideSkewDegrees))) * notch.depthMetres;
+            if (sideSkewDegrees > RaggedBiteSkewThresholdDegrees)
+            {
+                notch.raggedBite = true;
+                notch.floorOffsetMetres = rng.NextFloat(0f, RaggedFloorOffsetFractionOfDepth) * notch.depthMetres;
+                notch.floorOffsetOnEnd = rng.NextBool();
+            }
             edge.notches.Add(notch);
         }
         return edge;
@@ -298,10 +312,19 @@ public static class TerrainOutlineDetail
         }
         float skewStart = notch.skewStartMetres;
         float skewEnd = notch.skewEndMetres;
-        if (width + skewEnd - skewStart < 0.3f)
+        float floorWidthDeficit = 0.3f - (width + skewEnd - skewStart);
+        if (floorWidthDeficit > 0f)
         {
-            skewStart = 0f;
-            skewEnd = 0f;
+            if (notch.raggedBite)
+            {
+                skewStart -= floorWidthDeficit * 0.5f;
+                skewEnd += floorWidthDeficit * 0.5f;
+            }
+            else
+            {
+                skewStart = 0f;
+                skewEnd = 0f;
+            }
         }
         float2 runDirection = (runEnd - runStart) / runLength;
         float2 center = runStart + runDirection * (runLength * notch.centerFraction);
@@ -309,8 +332,9 @@ public static class TerrainOutlineDetail
         float2 wallEnd = center + runDirection * (width * 0.5f);
         float2 push = edge.outwardNormal * (notch.kind * notch.depthMetres);
         outline.Add(wallStart);
-        outline.Add(wallStart + push + runDirection * skewStart);
-        outline.Add(wallEnd + push + runDirection * skewEnd);
+        float2 floorOffset = edge.outwardNormal * (notch.kind * notch.floorOffsetMetres);
+        outline.Add(wallStart + push + runDirection * skewStart + (notch.floorOffsetOnEnd ? float2.zero : floorOffset));
+        outline.Add(wallEnd + push + runDirection * skewEnd + (notch.floorOffsetOnEnd ? floorOffset : float2.zero));
         outline.Add(wallEnd);
         for (int addedIndex = 0; addedIndex < 4; addedIndex++)
         {
