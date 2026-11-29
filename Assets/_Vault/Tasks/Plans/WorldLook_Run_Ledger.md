@@ -763,3 +763,31 @@ is not taking effect in the case it was written for.
 
 **Next (round 19, two leads):** (A) D-42 and Edges3's margin reach (why it bites inward on the north and east; the reference's band
 is on the south and east only). (B) builder: D-43. Then three verifiers.
+
+## Entry 22 (2026-11-29, Phase 1 round 19: layer colours, margin exposure gate, join rule reverted) — to verifiers
+
+**Changed.** Builder: round 18's stacked-wall join rule REVERTED (byte-identical to before 2f3d0870). Cause of its failure, by
+reading: outlines are clipped into 1 m pieces, so the tall wall's end landed on a piece BOUNDARY of the lower wall, the rule only
+matched ends inside a piece, never ran, and the end tapered to zero (the 0.914 m). Fixture renamed `StackedWallEndSeamIsKnown`
+(documents the seam; a retry must place the end at a non-integer x). `EdgeRecreationScenes.cs`: `AverageLayerTextureColour` averages
+in linear for every scene (Edges2-only branch removed); rim clump colour = linear average of the plateau-top layer (`_LayerBTex`,
+Stone) written into the grade preset; authored snow constants removed (NightBlue (0.84,0.87,0.94), DuskOlive (0.17,0.20,0.15)).
+`PaintedGround.shader`: `WallFieldRimIsExposedEdgeOfThisSurface` (margin off when the wall is under 0.3 m or the pixel is more than
+0.15 m above the recorded rim); margin width x `saturate(wallHeight / 1.5)`.
+**Fixtures:** `TerrainSurfaceTileMeshBuilderTests` 24 / 24.
+**Director error:** the "pale rectangle at the join" coordinates given to lead B were read off the scaled contact sheet as if
+full-size; the real place is the foot's inside corner, about x 730-1000, y 780-930. The lead's verifier looked elsewhere and
+found nothing. RULE: coordinates in a brief are measured on the full-size capture, never on the contact sheet.
+
+**Measured before the fix (lead A's verifier):** clump / brightest lit fill = 1.10 / 1.10 / 1.02 (R/G/B); clump / typical lit
+fill = 1.38 / 1.36 / 1.18. The clump colour had been an authored constant, never the fill's colour.
+
+**Round 19 verdict (director, contact sheet):**
+- Edges1: the rim clumps no longer glare; they sit in the snow's own value. The pale textured rectangle at the foot's inside
+  corner is STILL there after the builder revert, so it was not the join rule; it appeared in round 17/18 with the ground's
+  "solid fringe" foot drift or the taller tier. The seam below the join is the known builder seam.
+- Edges2: unchanged.
+- Edges3: the dark bites into the sand are reduced; a pale line follows the south waterline; a grey band lies inside the south
+  edge.
+
+**Next:** three verifiers on round 19 (reference regions quoted); round 20 from their rows plus the foot-corner rectangle.
