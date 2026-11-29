@@ -157,6 +157,26 @@ public class TerrainGradeApplier : MonoBehaviour
         if (marginClusterMask != null) Shader.SetGlobalTexture(MarginClusterMaskGlobalPropertyId, marginClusterMask);
     }
 
+    static readonly int RockReliefNormalGlobalPropertyId = Shader.PropertyToID("_RockReliefNormalTex");
+    static readonly int RockReliefCavityGlobalPropertyId = Shader.PropertyToID("_RockReliefCavityTex");
+    static readonly int RockReliefEnabledGlobalPropertyId = Shader.PropertyToID("_RockReliefEnabled");
+    static readonly int RockReliefCavityDarkGlobalPropertyId = Shader.PropertyToID("_RockReliefCavityDark");
+    static readonly int RockReliefNormalStrengthGlobalPropertyId = Shader.PropertyToID("_RockReliefNormalStrength");
+
+    // Globals read by the wall shader's rock relief; _RockReliefEnabled = 0 (a missing texture) keeps the pre-relief look. Re-apply after a domain reload.
+    public static void BindRockReliefGlobals(Texture rockReliefNormal, Texture rockReliefCavity, float cavityDarkest = 0.45f, float normalStrength = 1f)
+    {
+        bool bothBound = rockReliefNormal != null && rockReliefCavity != null;
+        if (bothBound)
+        {
+            Shader.SetGlobalTexture(RockReliefNormalGlobalPropertyId, rockReliefNormal);
+            Shader.SetGlobalTexture(RockReliefCavityGlobalPropertyId, rockReliefCavity);
+        }
+        Shader.SetGlobalFloat(RockReliefCavityDarkGlobalPropertyId, cavityDarkest);
+        Shader.SetGlobalFloat(RockReliefNormalStrengthGlobalPropertyId, normalStrength);
+        Shader.SetGlobalFloat(RockReliefEnabledGlobalPropertyId, bothBound ? 1f : 0f);
+    }
+
     public static void BindMarginAtlasFromWallMaterial(Material wallMaterial)
     {
         Texture wallAtlas = wallMaterial != null && wallMaterial.HasProperty(WallMaterialFaceAtlasPropertyId) ? wallMaterial.GetTexture(WallMaterialFaceAtlasPropertyId) : null;
