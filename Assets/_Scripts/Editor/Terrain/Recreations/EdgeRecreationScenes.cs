@@ -458,7 +458,8 @@ public static class EdgeRecreationScenes
             // Round 13: mottled wet rock (the dark cobble band swallowed the sand), long thin and long wide stretches, ~0-2.2 m.
             // The sand step is only ~1.7 m tall and the reference rock band is ~1-2 m, hence the wider top band.
             bandFootLayers = new Vector4(1f, 1f, 0f, 0f);
-            widthPerWallMetre = new Vector4(0.4f, 0.25f, 0f, 0f);
+            // Round 17: with edge tiles on, the band width is measured against a fixed 4 m wall, so these are scaled to the 1.7 m step.
+            widthPerWallMetre = new Vector4(0.17f, 0.1f, 0f, 0f);
             widthClamp = new Vector4(0.35f, 2.5f, 0f, 0f);
             topColour = new Color(0.50f, 0.52f, 0.54f);
             footColour = new Color(0.45f, 0.47f, 0.48f);
