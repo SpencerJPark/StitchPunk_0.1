@@ -292,6 +292,8 @@ def main():
                 scene_number, boundary_profile.frame_luminance(reference_path), boundary_profile.frame_luminance(capture_path))
             boundary_reference = {line: counts[0] for line, counts in step_counts.items()}
             boundary_ours = {line: counts[1] for line, counts in step_counts.items()}
+        rim_error = None if scene_metrics["outline_error_px"] is None else scene_metrics["outline_error_px"].get("rim")
+        scene_metrics["outline_headline_px"] = None if rim_error is None else rim_error["ref_to_ours"]
         scene_metrics["boundary_steps_ours"] = boundary_ours
         scene_metrics["boundary_steps_ref"] = boundary_reference
         metrics[scene_name] = scene_metrics
@@ -327,8 +329,8 @@ def main():
         ours_steps = scene_metrics["boundary_steps_ours"]
         reference_steps = scene_metrics["boundary_steps_ref"]
         steps_text = "%d vs %d" % (sum(ours_steps.values()), sum(reference_steps.values())) if ours_steps is not None else "n/a"
-        print("%s: outline err %s px, value order match %s, spread ratio %s, boundary steps ours vs ref %s" % (
-            scene_name, "n/a" if combined is None else "%.1f" % combined, scene_metrics["value_order_matches"], ratio_text, steps_text))
+        print("%s: outline headline (rim ref_to_ours) %s px, outline err %s px, value order match %s, spread ratio %s, boundary steps ours vs ref %s" % (
+            scene_name, "n/a" if scene_metrics["outline_headline_px"] is None else "%.1f" % scene_metrics["outline_headline_px"], "n/a" if combined is None else "%.1f" % combined, scene_metrics["value_order_matches"], ratio_text, steps_text))
     for note in notes[:5]:
         print(note)
     print("wrote " + contact_path)

@@ -337,8 +337,6 @@ Shader "Painted/CliffFace"
                             float rimReach = max(rimDepth * lerp(0.6, 1.4, BandValueNoise(centreAlongMetres / 3.0 + 41.3)), 0.001);
                             rimDepthFraction = saturate(centreHeightBelowTop / rimReach);
                             rimCoverageAtCentre = rimCoverage * pow(1.0 - smoothstep(0.0, 1.0, rimDepthFraction), 1.5);
-                            if (centreHeightBelowTop < 0.1 * rimDepth)
-                                rimCoverageAtCentre = 1.0;
                         }
                         float footCoverageAtCentre = 0.0;
                         float footDepthFraction = 1.0;
@@ -665,11 +663,8 @@ Shader "Painted/CliffFace"
                     float upFacingSnowMask = 0.0;
 
                     float snowMask = saturate(1.0 - (1.0 - maskA) * (1.0 - maskB) * (1.0 - maskC) * (1.0 - upFacingSnowMask));
-                    // Solid snow lip so no dark or hatched strip shows between the plateau top and the spill.
-                    float lipCutNoise = 0.16 * (SnowValueNoise2D(float2(IN.uv.x / 0.12, heightBelowTop / 0.1) + 9.7) - 0.5);
-                    // Broken along the wall: a continuous lip read as white piping on the shoulder (round 19).
-                    float lipBreakNoise = smoothstep(0.35, 0.6, SnowValueNoise2D(float2(IN.uv.x / 0.9, 3.3)) * 0.7 + SnowValueNoise2D(float2(IN.uv.x / 0.3, 7.1)) * 0.3);
-                    snowMask = max(snowMask, lipBreakNoise * 0.85 * (1.0 - smoothstep(0.05 * rimDepth, 0.14 * rimDepth, heightBelowTop + lipCutNoise)));
+                    // Round 2B: the forced snow lip (a 0.85 cover band along the rim, plus dabs forced solid within 0.1 rimDepth) is removed;
+                    // it read as a constant-width pale stripe. The shoulder now carries only the thinning dab spill, over the margin rock.
                     float ringTerm = maskA >= maskB ? (maskA >= maskC ? ringTermA : ringTermC) : (maskB >= maskC ? ringTermB : ringTermC);
                     ringTerm = lerp(ringTerm, 1.0, upFacingSnowMask);
                     float3 snowBlueTint = _CliffSnowColour.rgb * float3(0.78, 0.84, 1.0);
