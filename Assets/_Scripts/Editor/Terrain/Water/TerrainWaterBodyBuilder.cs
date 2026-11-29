@@ -15,7 +15,7 @@ public static class TerrainWaterBodyBuilder
     private const int SamplesPerSide = TerrainTileData.HeightSamplesPerSide;
     private const float TileSizeMetres = TerrainTileData.TileSizeMetres;
     private const float MinimumWaterDepthMetres = 0.02f;
-    private const float CellSizeMetres = 2f;
+    private const float CellSizeMetres = 1f;
     private const float UvMetresPerUnit = 10f;
     private const byte Covered = 255;
     private const float ShoreDistanceClampMetres = 6f;
@@ -279,7 +279,7 @@ public static class TerrainWaterBodyBuilder
         float tileMinZ,
         float halfTile)
     {
-        // Corners sit on even metres, so the cache is indexed by cell corner.
+        // Corners sit on whole metres, so the cache is indexed by cell corner.
         int cornersPerSide = Mathf.RoundToInt(TileSizeMetres / CellSizeMetres) + 1;
         int cornerIndex = Mathf.RoundToInt(localFromMinZ / CellSizeMetres) * cornersPerSide
             + Mathf.RoundToInt(localFromMinX / CellSizeMetres);
@@ -337,12 +337,12 @@ public static class TerrainWaterBodyBuilder
         return vertexIsLand ? -distance : distance;
     }
 
-    // Corners alone miss a bite narrower than the cell; ground is 1 m spaced so test all 3 x 3 samples.
+    // Ground is 1 m spaced and cells are 1 m, so the cell's four corner samples are the whole test.
     private static bool CellHasAnyGroundBelowLevel(float[] groundHeights, float localMinX, float localMinZ, float waterLevelMetres)
     {
-        for (int stepZ = 0; stepZ <= 2; stepZ++)
+        for (int stepZ = 0; stepZ <= 1; stepZ++)
         {
-            for (int stepX = 0; stepX <= 2; stepX++)
+            for (int stepX = 0; stepX <= 1; stepX++)
             {
                 if (SampleGroundBilinear(groundHeights, localMinX + stepX, localMinZ + stepZ) < waterLevelMetres)
                 {

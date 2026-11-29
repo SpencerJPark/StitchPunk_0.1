@@ -261,6 +261,16 @@ Shader "Painted/Water"
                 return lerp(bottom, top, smoothLocal.y);
             }
 
+            // Bilinear lattice noise with no smoothing: straight facets with distinct corners at lattice lines.
+            float AngularNoise(float2 position)
+            {
+                float2 cell = floor(position);
+                float2 local = frac(position);
+                float bottom = lerp(HashCell(cell), HashCell(cell + float2(1, 0)), local.x);
+                float top = lerp(HashCell(cell + float2(0, 1)), HashCell(cell + float2(1, 1)), local.x);
+                return lerp(bottom, top, local.y);
+            }
+
             // Irregular flowing teardrop blob: fully jittered centre, flow-aligned axis, lumpy domain-warped outline.
             float FlowingDabShape(float2 scaled, float2 cell)
             {
@@ -426,7 +436,7 @@ Shader "Painted/Water"
                 if (_ShoreSoftMetres > 0.0 && shoreChannelValid)
                 {
                     half shoreSoftOpacity = (half)smoothstep(0.0, _ShoreSoftMetres, max(IN.shoreUv.x, 0.0));
-                    col.a *= lerp(0.35h, 1.0h, shoreSoftOpacity);
+                    col.a *= lerp(0.12h, 1.0h, shoreSoftOpacity);
                 }
 
                 // kelp blotches: soft rounded dark patches, kept off the shallows next to the shore
@@ -489,7 +499,9 @@ Shader "Painted/Water"
                 if (_FoamLineSmoothSource > 0.5 && shoreChannelValid)
                     lineSource = IN.shoreUv.x;
                 float lineOffsetMetres = _FoamLineOffset;
-                if (_FoamLineWaveMetres > 0.0)
+                if (_FoamLineWaveMetres > 0.0 && _FoamLineSmoothSource > 0.5)
+                    lineOffsetMetres += (AngularNoise(wxz / max(_FoamLineWaveScaleMetres, 0.1)) - 0.5) * 2.0 * _FoamLineWaveMetres;
+                else if (_FoamLineWaveMetres > 0.0)
                     lineOffsetMetres += (ValueNoise(wxz / max(_FoamLineWaveScaleMetres, 0.1)) - 0.5) * 2.0 * _FoamLineWaveMetres;
                 float lineDistance = abs(lineSource - lineOffsetMetres);
                 float lineWidthMetres = _FoamLineWidth;

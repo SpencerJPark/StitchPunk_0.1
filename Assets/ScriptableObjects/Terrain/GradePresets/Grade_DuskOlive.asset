@@ -41,6 +41,7 @@ MonoBehaviour:
   wallPaintedStepMaxHeightMetres: 0
   wallPaintedStepColour: {r: 0.25, g: 0.26, b: 0.27, a: 1}
   wallRimInkOff: 1
+  wallRimInkStrength01: 1
   wallSnowColour: {r: 0.15404639, g: 0.21848679, b: 0.29573813, a: 1.0039062}
   wallSnowCover: {x: 0.95, y: 2, z: 0, w: 0.5}
   wallSnowDabSizeScale: 1.8

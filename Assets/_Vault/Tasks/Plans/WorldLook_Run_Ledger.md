@@ -838,3 +838,60 @@ foot gradient is ill-defined (concave corners) instead of dithering.
 **Next (round 20, three leads on separate files):** (A) shaders: D-44, D-46, D-48, spiky fringe tips, margin as lit rock.
 (B) layout + trace: D-41 reduced, D-45, D-47, Edges3 shelf under the sand's south edge. (C) water: continuous angular foam line;
 deeper tint on the far shelves.
+
+## Entry 24 (2026-11-29, OWNER INTERVENTION + round 20: wall geometry rebuilt as rock)
+
+**Owner (after round 19), verbatim:** "I just want you to actually get the edges the right shape, I've asked several times at this
+point and you seem incapable of doing it. They no longer have a rocky edge, they have a hard edge at the top and bottom of the
+raised parts. I am asking for a geometry change and you seem to ignore it everytime I ask. Do that now. Look at how the examples
+show the actual geometry is softly rounded and rocky. That is what I want with the proper edge textures and blending. This is
+your focus. Do that. Nothing else matters right now." Then, on the first brief: "I don't want to see a clear bend in the mesh, it
+ruins the illusion, I also don't want a perfect bevel, I want a rock shape."
+
+**DIRECTOR ERROR, the largest of the run:** D-18 (relief 0), skirt 0, round 5's flattened shoulder lighting normal, round 9's
+bypassed form shading and round 10's uniform face shade together turned every wall into a flat slab with a knife-edge rim and a
+straight foot crease, to satisfy R4 ("no horizontal bands"). The bands were the shadow-map terminator and the stacked courses;
+the rounded rock form was never the problem. Spec section 1 item 3 ("geometry did a texture's job") was read as "no shaped
+geometry", which the owner has now overruled in plain words.
+
+**RULES from the owner (override spec section 1 item 3 and D-18):**
+- G-1 Walls have real rock-shaped GEOMETRY at the top and the bottom: irregular rounded heads and toes, not a hard edge.
+- G-2 Not a bevel: no constant profile swept along the wall; the shape differs metre to metre.
+- G-3 No visible bend in the mesh: no facet or crease the eye can pick out; shading must never reveal the mesh.
+- G-4 The edge textures (margin, fill, fringe) blend over that geometry.
+- G-5 Until the owner says otherwise this is the ONLY focus. The rubric, the verifiers' rows, Edges2/3 layout and the gate wait.
+
+**Round 20 changed (plus rounds 20A/B/C work captured in the same round).**
+- Builder: `LookTuningReliefScale` 0 -> 1 as the COLUMN scale; new `LookTuningCourseReliefScale` 0 (stacked courses and per-block
+  levels stay off); `LookTuningSkirtScale` 0 -> 1 as a concave foot flare; per-column heads and toes from 1-4 m noise (head reach
+  0.8-1.25x, depth 0.7-1.0, fullness 0.85-1.3, toe reach 0.6-1.4), lump noise at 1.9 m (0.25 x column amplitude); rows 15 -> 25
+  (10 foot, 3 face, 10 shoulder, placed by turn angle); ~5 -> ~12 vertex columns per metre (~75 -> ~300 vertices per metre of
+  wall); normals from the displaced mesh. Numbers: shoulder radius 0.12 / 0.18 / 0.21 / 0.64 / 1.04 / 1.3 m and foot run 0.08 /
+  0.12 / 0.16 / 0.48 / 0.78 / 1.0 m for walls of 0.4 / 0.6 / 1.3 / 4 / 6.5 / 9 m. Column amplitude clamp(0.03 H, 0.05, 0.18) m:
+  the lead CUT it from the briefed clamp(0.07 H, 0.05, 0.5) because deeper columns facet at any affordable vertex spacing
+  (G-3 against "rocky"; resolved toward no bend).
+- Wall shader: lighting normal constant up (N.L cannot step with the mesh); form applied per pixel from the real smooth normal:
+  `wallRollTowardUp = smoothstep(0.05, 1, N.y)`, column tone 0.82-1.12 against the light's XZ, crevice tone down to 0.62 from the
+  normal's along-wall curvature (`WallCreviceAmount`), `wallFormShade` replaces the uniform face shade; rim-point pull-back and
+  rim ink flatten keyed on N.y; toe blends toward the fringe colour; ink biased into crevices. Walls still take no shadow-map
+  self-shadow. A 15 degree normal step changes brightness by 11-16 % (target was < 4 %; the face is 40-60 % darker than the top).
+- 20A: wall samples the cluster mask at the rim point (D-44); concave-corner fringe stability (D-48); per-grade
+  `wallRimInkStrength01` (RainGrey 0); blade tips on the foot strip; procedural cracks on the margin. 20B: Edges2 re-traced by
+  three verifiers and re-laid (18-point rim with the diagonal, `Edges2_OutcropUpper` +0.8 m, bank widths per point);
+  `Edges1LeftTierExtraMetres` 2.6 -> 2.0; Edges3 shelf run 2-3 m under the sand's south edge. 20C: water mesh cells 2 m -> 1 m,
+  foam depth gate off, angular foam offset 0.1-0.7 m, shore minimum opacity 0.35 -> 0.12.
+
+**Fixtures: 22 / 24.** FAIL `FormationDisplacementScalesDownWithWallHeight` (a 0.4 m wall's formation 0.378 m, limit 0.30: low
+walls spread too far again); FAIL `ShippedWallIsRoundedAndColumned` (test setup: "the test outline has a long straight wall:
+expected not null", it never reaches its assertions).
+
+**Director's look (close-up `Tasks/Captures/WorldLook_Round20/geometry_closeup_ref_above_ours.png`, reference above, ours below):**
+the knife-edge rim and the foot crease are gone. The top rolls over into the face through a broad soft shoulder, the face
+carries vertical rock columns, the foot flares into the lower ground. Against G-2: the shoulder is still too EVEN (one broad
+roll of near-constant depth along the wall, its lower edge an even soft band), and the columns are thin regular stripes where
+the reference's are unequal buttresses with deep crevices. So: no longer a slab, not yet rock. Tile build time not yet measured
+with 4x the wall vertices.
+
+**Next (round 21, geometry only):** unequal rock masses (wide buttresses beside narrow ribs, heads at clearly different heights
+and depths so the shoulder's lower edge is broken, deeper crevices where mesh density allows), the two fixture failures, low
+walls capped, tile build time measured.

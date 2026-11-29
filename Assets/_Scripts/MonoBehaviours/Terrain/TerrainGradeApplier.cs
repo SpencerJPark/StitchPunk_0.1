@@ -25,6 +25,7 @@ public class TerrainGradeApplier : MonoBehaviour
     static readonly int CliffLowBankPropertyId = Shader.PropertyToID("_CliffLowBank");
     static readonly int CliffPaintedStepPropertyId = Shader.PropertyToID("_CliffPaintedStep");
     static readonly int CliffRimInkOffPropertyId = Shader.PropertyToID("_CliffRimInkOff");
+    static readonly int CliffRimInkFlattenPropertyId = Shader.PropertyToID("_CliffRimInkFlatten");
     static readonly int CliffWallShapePropertyId = Shader.PropertyToID("_CliffWallShape");
     static readonly int CliffSnowDroopPropertyId = Shader.PropertyToID("_CliffSnowDroop");
 
@@ -75,6 +76,7 @@ public class TerrainGradeApplier : MonoBehaviour
         Shader.SetGlobalFloat(CliffGradeFaceAtlasEnabledPropertyId, 0f);
         Shader.SetGlobalVector(CliffPaintedStepPropertyId, Vector4.zero);
         Shader.SetGlobalFloat(CliffRimInkOffPropertyId, 0f);
+        Shader.SetGlobalFloat(CliffRimInkFlattenPropertyId, 0f);
         if (wallMaterialForMarginAtlas != null)
         {
             Shader.SetGlobalFloat(CliffFaceAtlasForMarginEnabledPropertyId, 0f);
@@ -129,6 +131,7 @@ public class TerrainGradeApplier : MonoBehaviour
         Color stepLinear = preset.wallPaintedStepColour.linear;
         Shader.SetGlobalVector(CliffPaintedStepPropertyId, new Vector4(stepLinear.r, stepLinear.g, stepLinear.b, preset.wallPaintedStepMaxHeightMetres));
         Shader.SetGlobalFloat(CliffRimInkOffPropertyId, preset.wallRimInkOff);
+        Shader.SetGlobalFloat(CliffRimInkFlattenPropertyId, 1f - preset.wallRimInkStrength01);
         Shader.SetGlobalVector(CliffWallShapePropertyId, new Vector4(preset.wallLowBankShape.x, preset.wallLowBankShape.y, preset.wallLowBankShape.z, preset.wallSnowDabSizeScale));
         Shader.SetGlobalVector(CliffSnowDroopPropertyId, preset.wallSnowDroop);
         if (preset.wallFaceAtlas != null)
