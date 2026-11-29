@@ -21,8 +21,15 @@ FILL_GAIN = {
     "Fill_DarkBank": (1.05, 1.2, 1.5),
     "Fill_Sand": 1.0,
     "Fill_Shelf": 1.0,
-    "Fill_Needles": 1.0,
+    "Fill_Needles": (1.9, 1.3, 1.25),
 }
+
+
+SNOW_COVERAGE = 0.55
+FROST_COVERAGE = 0.12
+SHELF_BASE_COLOUR = (178, 178, 174)
+SAND_DARK_PEBBLES = 9000
+SAND_PALE_PEBBLES = 7000
 
 
 def luminance(rgb):
@@ -149,25 +156,74 @@ def scatter_strokes(rng, count, length_low, length_high, angle_centre, angle_spr
     return layer
 
 
-def build_snow(rng):
-    gap_field = unit_field(rng, 90)
-    rgb = np.array((104, 112, 140), dtype=np.float64)[None, None, :] * (1.0 + 0.05 * gap_field[..., None])
-    acceptance = cluster_acceptance(rng, 160, 0.12)
+def round_smudge(rng, radius, ring_strength):
+    """Round soft smudge: (alpha, faint darker inner ring). Slightly oval, never lobed."""
+    extent = int(radius * 1.25) + 3
+    offsets_y, offsets_x = np.mgrid[-extent:extent + 1, -extent:extent + 1].astype(np.float64)
+    squash = rng.uniform(0.8, 1.0)
+    angle = rng.uniform(0.0, np.pi)
+    local_long = offsets_x * np.cos(angle) + offsets_y * np.sin(angle)
+    local_short = -offsets_x * np.sin(angle) + offsets_y * np.cos(angle)
+    distance = np.sqrt((local_long / radius) ** 2 + (local_short / (radius * squash)) ** 2)
+    alpha = smoothstep(1.0, 0.1, distance)
+    ring = np.exp(-((distance - 0.6) / 0.2) ** 2) * ring_strength
+    return alpha, ring
+
+
+def clump_acceptance(rng, clump_size, floor, centre, softness):
+    field = unit_field(rng, clump_size)
+    return floor + (1.0 - floor) * smoothstep(centre - softness, centre + softness, field)
+
+
+def paint_round_smudges(rng, acceptance, radius_low, radius_high, target_coverage, ring_chance, ring_low, ring_high, tone_low, max_count):
+    """Stamps round smudges at clumped positions until mean(coverage > 0.5) reaches target. Returns coverage, ring, tone."""
     coverage = np.zeros((SIZE, SIZE))
-    tone = np.ones((SIZE, SIZE))
     ring = np.zeros((SIZE, SIZE))
+    tone = np.ones((SIZE, SIZE))
     placed = 0
-    while np.mean(coverage > 0.5) < 0.55 and placed < 3000:
-        alpha, nearest = make_ellipse_patch(rng, 12, 45, 2, 4, 0.5)
-        ring_strength = 0.0 if rng.random() < 0.6 else rng.uniform(0.3, 0.6)
-        ring_patch = np.exp(-((nearest - 0.86) / 0.09) ** 2) * ring_strength
+    while np.mean(coverage > 0.5) < target_coverage and placed < max_count:
+        radius = radius_low + (radius_high - radius_low) * rng.random() ** 1.5
+        ring_strength = rng.uniform(ring_low, ring_high) if rng.random() < ring_chance else 0.0
+        alpha, ring_patch = round_smudge(rng, radius, ring_strength)
+        alpha = alpha * rng.uniform(0.75, 1.0)
         centre_y, centre_x = clustered_position(rng, acceptance)
         region = wrapped_region(centre_y, centre_x, alpha.shape[0], alpha.shape[1])
         replaces = alpha > coverage[region]
-        tone[region] = np.where(replaces, rng.uniform(0.92, 1.0), tone[region])
+        tone[region] = np.where(replaces, rng.uniform(tone_low, 1.0), tone[region])
         ring[region] = np.where(alpha > 0.6, ring_patch, np.maximum(ring[region], ring_patch))
         coverage[region] = np.maximum(coverage[region], alpha)
         placed += 1
+    return coverage, ring, tone
+
+
+def curved_path(rng, start_y, start_x, length, angle, curvature, jitter):
+    steps = np.arange(length)
+    angles = angle + curvature * steps + np.cumsum(rng.normal(0.0, jitter, length))
+    return start_y + np.cumsum(np.sin(angles)), start_x + np.cumsum(np.cos(angles)), angles
+
+
+def scatter_pebbles(rng, acceptance, count, radius_low, radius_high):
+    """Hard-edged round pebbles (radius in px) at clumped positions; returns a 0/1 layer."""
+    layer = np.zeros((SIZE, SIZE))
+    candidate_rows = rng.integers(0, SIZE, count * 6)
+    candidate_columns = rng.integers(0, SIZE, count * 6)
+    kept = rng.random(count * 6) < acceptance[candidate_rows, candidate_columns]
+    rows = candidate_rows[kept][:count]
+    columns = candidate_columns[kept][:count]
+    radii = rng.uniform(radius_low, radius_high, rows.shape[0])
+    extent = int(np.ceil(radius_high))
+    for offset_y in range(-extent, extent + 1):
+        for offset_x in range(-extent, extent + 1):
+            inside = offset_y ** 2 + offset_x ** 2 <= radii ** 2
+            layer[(rows[inside] + offset_y) % SIZE, (columns[inside] + offset_x) % SIZE] = 1.0
+    return layer
+
+
+def build_snow(rng):
+    gap_field = unit_field(rng, 90)
+    rgb = np.array((104, 112, 140), dtype=np.float64)[None, None, :] * (1.0 + 0.05 * gap_field[..., None])
+    acceptance = clump_acceptance(rng, 190, 0.03, 0.2, 0.6)
+    coverage, ring, tone = paint_round_smudges(rng, acceptance, 18, 58, SNOW_COVERAGE, 0.2, 0.15, 0.35, 0.96, 6000)
     dab_colour = np.array((228, 228, 238), dtype=np.float64)[None, None, :] * tone[..., None]
     dab_colour = dab_colour * (1.0 - 0.22 * ring[..., None])
     rgb = rgb * (1.0 - coverage[..., None]) + dab_colour * coverage[..., None]
@@ -182,10 +238,10 @@ def build_snow(rng):
 
 def build_blue_ground(rng):
     rgb = base_with_variation(rng, (74, 96, 110), 0.07, (200, 100))
-    frost_field = unit_field(rng, 70) + 0.6 * unit_field(rng, 200) + 0.35 * unit_field(rng, 25)
-    threshold = np.quantile(frost_field, 0.75)
-    frost = smoothstep(threshold - 0.25, threshold + 0.35, frost_field)
-    rgb = composite(rgb, frost * 0.55, (150, 168, 178))
+    frost_acceptance = clump_acceptance(rng, 200, 0.01, 0.5, 0.5)
+    frost, frost_ring, frost_tone = paint_round_smudges(rng, frost_acceptance, 8, 40, FROST_COVERAGE, 0.3, 0.2, 0.4, 0.9, 4000)
+    frost_colour = np.array((158, 176, 186), dtype=np.float64)[None, None, :] * frost_tone[..., None] * (1.0 - 0.15 * frost_ring[..., None])
+    rgb = rgb * (1.0 - 0.7 * frost[..., None]) + frost_colour * 0.7 * frost[..., None]
 
     tuft_layer = np.zeros((SIZE, SIZE))
     for cluster_index in range(520):
@@ -219,60 +275,51 @@ def build_dark_bank(rng):
 
 
 def build_sand(rng):
-    rgb = base_with_variation(rng, (188, 184, 170), 0.045, (240, 110))
+    rgb = base_with_variation(rng, (190, 186, 174), 0.045, (240, 110))
     grain_layer = np.zeros((SIZE, SIZE))
-    grain_count = 90000
+    grain_count = 60000
     grain_rows = rng.integers(0, SIZE, grain_count)
     grain_columns = rng.integers(0, SIZE, grain_count)
-    grain_sizes = rng.integers(1, 3, grain_count)
-    for offset in range(2):
-        selected = grain_sizes > offset
-        grain_layer[(grain_rows[selected] + offset) % SIZE, grain_columns[selected]] = 1.0
-        grain_layer[grain_rows[selected], (grain_columns[selected] + offset) % SIZE] = 1.0
-    rgb = composite(rgb, grain_layer * 0.65, (120, 118, 110))
+    grain_layer[grain_rows, grain_columns] = 1.0
+    rgb = composite(rgb, grain_layer * 0.5, (130, 126, 116))
 
-    acceptance = cluster_acceptance(rng, 140, 0.2)
-    for pebble_index in range(150):
-        radius = rng.uniform(2.5, 7.0)
-        extent = int(radius * 1.5) + 3
-        offsets_y, offsets_x = np.mgrid[-extent:extent + 1, -extent:extent + 1].astype(np.float64)
-        angle = rng.uniform(0.0, np.pi)
-        axis_long = radius
-        axis_short = radius * rng.uniform(0.7, 1.0)
-        local_long = offsets_x * np.cos(angle) + offsets_y * np.sin(angle)
-        local_short = -offsets_x * np.sin(angle) + offsets_y * np.cos(angle)
-        distance = np.sqrt((local_long / axis_long) ** 2 + (local_short / axis_short) ** 2)
-        inside = distance <= 1.0
-        outline = inside & ((1.0 - distance) * axis_short < 1.6)
-        shade = 1.0 + 0.12 * (-offsets_y + -offsets_x) / (2.0 * radius) + rng.uniform(-0.05, 0.05)
-        colour = np.where(outline[..., None], np.array((60, 60, 62), dtype=np.float64)[None, None, :], np.array((150, 150, 148), dtype=np.float64)[None, None, :] * shade[..., None])
-        centre_y, centre_x = clustered_position(rng, acceptance)
-        region = wrapped_region(centre_y, centre_x, colour.shape[0], colour.shape[1])
-        rgb[region] = np.where(inside[..., None], colour, rgb[region])
+    drift_acceptance = clump_acceptance(rng, 120, 0.05, 0.1, 0.7)
+    dark_pebbles = scatter_pebbles(rng, drift_acceptance, SAND_DARK_PEBBLES, 1.0, 3.6)
+    pale_acceptance = clump_acceptance(rng, 120, 0.05, 0.1, 0.7)
+    pale_pebbles = scatter_pebbles(rng, pale_acceptance, SAND_PALE_PEBBLES, 1.0, 3.2)
+    rgb = composite(rgb, dark_pebbles * 0.95, (88, 88, 90))
+    rgb = composite(rgb, pale_pebbles * 0.95, (228, 226, 218))
     return rgb
 
 
 def build_shelf(rng):
-    rgb = base_with_variation(rng, (168, 168, 164), 0.075, (180, 70))
+    rgb = base_with_variation(rng, SHELF_BASE_COLOUR, 0.075, (180, 70))
     fine_field = unit_field(rng, 9)
     rgb = rgb * (1.0 + 0.03 * fine_field[..., None])
-    striations = np.zeros((SIZE, SIZE))
+    striation_ink = np.zeros((SIZE, SIZE))
     main_angle = np.radians(-15.0)
-    for line_index in range(int(rng.integers(25, 41))):
-        length = int(rng.integers(150, 701))
-        points_y, points_x, angles = wandering_path(rng, rng.integers(0, SIZE), rng.integers(0, SIZE), length, main_angle + rng.normal(0.0, 0.05), 0, 0.012)
-        draw_path(striations, points_y, points_x, 2, 1.0)
-        if rng.random() < 0.45:
-            fork_at = int(rng.integers(length // 4, length - 5))
-            branch_y, branch_x, branch_angles = wandering_path(rng, points_y[fork_at], points_x[fork_at], int(rng.integers(60, 220)), angles[fork_at] + rng.choice([-1.0, 1.0]) * rng.uniform(0.15, 0.35), 0, 0.012)
-            draw_path(striations, branch_y, branch_x, 2, 1.0)
+    across_y, across_x = np.sin(main_angle + np.pi / 2.0), np.cos(main_angle + np.pi / 2.0)
+    along_y, along_x = np.sin(main_angle), np.cos(main_angle)
+    across_position = float(rng.uniform(0.0, 40.0))
+    while across_position < SIZE * 1.1:
+        across_position += float(rng.uniform(26.0, 100.0))
+        line_curvature = float(rng.normal(0.0, 0.0004))
+        line_angle = main_angle + float(rng.normal(0.0, 0.03))
+        along_position = float(rng.uniform(-300.0, SIZE))
+        for segment_index in range(int(rng.integers(1, 4))):
+            segment_length = int(rng.integers(200, 700))
+            start_y = across_position * across_y + along_position * along_y
+            start_x = across_position * across_x + along_position * along_x
+            points_y, points_x, angles = curved_path(rng, start_y, start_x, segment_length, line_angle, line_curvature, 0.004)
+            draw_path(striation_ink, points_y, points_x, int(rng.integers(2, 5)), float(rng.uniform(0.55, 1.0)))
+            along_position += segment_length + float(rng.uniform(30.0, 260.0))
     cracks = np.zeros((SIZE, SIZE))
     for crack_index in range(int(rng.integers(3, 6))):
         points_y, points_x, angles = wandering_path(rng, rng.integers(0, SIZE), rng.integers(0, SIZE), int(rng.integers(150, 401)), np.radians(rng.uniform(55.0, 100.0)), int(rng.integers(1, 3)), 0.02)
         draw_path(cracks, points_y, points_x, 1, 1.0)
-    halo = np.clip(blur_wrapped(striations, 3.0) * 3.0, 0.0, 1.0)
-    rgb = rgb * (1.0 - 0.14 * halo[..., None])
-    rgb = composite(rgb, striations * 0.9, (80, 82, 86))
+    halo = np.clip(blur_wrapped(striation_ink, 3.0) * 2.0, 0.0, 1.0)
+    rgb = rgb * (1.0 - 0.12 * halo[..., None])
+    rgb = composite(rgb, striation_ink, (34, 38, 46))
     return composite(rgb, cracks * 0.85, (70, 72, 76))
 
 

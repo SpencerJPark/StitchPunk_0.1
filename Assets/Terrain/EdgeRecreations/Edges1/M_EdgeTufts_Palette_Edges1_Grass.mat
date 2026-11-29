@@ -24,7 +24,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _TuftAtlas:
-        m_Texture: {fileID: 2800000, guid: bd1a6cff6c7238c46b353c859f3ca26f, type: 3}
+        m_Texture: {fileID: 2800000, guid: 6d32365737c177f4dbd31da21163f430, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []

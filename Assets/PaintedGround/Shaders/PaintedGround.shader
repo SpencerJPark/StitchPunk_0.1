@@ -79,6 +79,8 @@ Shader "Painted/Ground"
         _FootHatchColor ("Foot hatch ink", Color) = (0.16, 0.15, 0.12, 1)
         _FootHatchStripDarken ("Foot strip darken", Range(0, 1)) = 0.35
         _FootHatchSpacing ("Foot hatch spacing (m)", Float) = 0.12
+        _FootHatchStripColor ("Foot strip warm tint", Color) = (0.42, 0.33, 0.24, 1)
+        _RimDarkenRaggedness ("Rim darken raggedness", Range(0, 1)) = 0
         _RimColor ("Highlight rim (A = strength)", Color) = (0.95, 0.92, 0.80, 0.55)
         _InkColor ("Ink line (A = strength)", Color) = (0.12, 0.10, 0.12, 0.75)
 
@@ -133,6 +135,8 @@ Shader "Painted/Ground"
             float  _FootHatchWidth;
             float  _FootHatchSpacing;
             half   _FootHatchStripDarken;
+            half4  _FootHatchStripColor;
+            half   _RimDarkenRaggedness;
             float  _FringeSize;
             float  _FringeStretch;
             float  _SplatGradStep;
@@ -315,6 +319,29 @@ Shader "Painted/Ground"
                 OUT.terraceLevel = IN.uv0.z;
                 OUT.fogFactor  = ComputeFogFactor(OUT.positionCS.z);
                 return OUT;
+            }
+
+            float PaintedRaggedHash(float2 latticePoint)
+            {
+                return frac(sin(dot(latticePoint, float2(127.1, 311.7))) * 43758.5453);
+            }
+
+            float PaintedRaggedValueNoise(float2 position)
+            {
+                float2 cell = floor(position);
+                float2 local = frac(position);
+                float2 smoothLocal = local * local * (3.0 - 2.0 * local);
+                float lowerRow = lerp(PaintedRaggedHash(cell), PaintedRaggedHash(cell + float2(1.0, 0.0)), smoothLocal.x);
+                float upperRow = lerp(PaintedRaggedHash(cell + float2(0.0, 1.0)), PaintedRaggedHash(cell + float2(1.0, 1.0)), smoothLocal.x);
+                return lerp(lowerRow, upperRow, smoothLocal.y);
+            }
+
+            // Three octaves at about 2 m, 0.6 m and 0.2 m, weighted 0.5 / 0.3 / 0.2.
+            float PaintedRaggedEdgeNoise(float2 worldXZ)
+            {
+                return PaintedRaggedValueNoise(worldXZ / 2.0) * 0.5
+                     + PaintedRaggedValueNoise(worldXZ / 0.6 + 17.3) * 0.3
+                     + PaintedRaggedValueNoise(worldXZ / 0.2 + 41.9) * 0.2;
             }
 
             float TerraceCornerLevel(int2 cornerIndex)
@@ -501,26 +528,56 @@ Shader "Painted/Ground"
                 float4 rimDarkenWeights = float4(1.0 - saturate(w.r + w.g + w.b), w.r, w.g, w.b);
             #endif
                 float rimDarkenStrength = dot(rimDarkenWeights, _RimDarken);
-                float rimDarkenBand = (IN.distanceToWallRim > 0.0001)
-                    ? 1.0 - smoothstep(0.0, max(_RimDarkenWidth * (0.6 + 0.8 * (float)brush.g), 0.001), IN.distanceToWallRim) : 0.0;
+                float rimDarkenBand = 0.0;
+                if (IN.distanceToWallRim > 0.0001 && IN.distanceToWallRim < 1.45)
+                {
+                    float rimDarkenBaseWidth = min(_RimDarkenWidth * (0.6 + 0.8 * (float)brush.g), 1.4);
+                    float rimRaggedNoise = PaintedRaggedEdgeNoise(wxz);
+                    float rimDarkenRaggedWidth = min(rimDarkenBaseWidth * lerp(0.35, 1.6, rimRaggedNoise), 1.4);
+                    float rimDarkenWidthBlended = max(lerp(rimDarkenBaseWidth, rimDarkenRaggedWidth, saturate(_RimDarkenRaggedness)), 0.001);
+                    float rimDarkenFalloff = 1.0 - smoothstep(0.0, rimDarkenWidthBlended, IN.distanceToWallRim);
+                    // Ragged mode fades out as a gradient (darkest at the rim); 0 keeps the original smoothstep exactly.
+                    float rimDarkenGradient = rimDarkenFalloff * rimDarkenFalloff;
+                    rimDarkenBand = lerp(rimDarkenFalloff, rimDarkenGradient, saturate(_RimDarkenRaggedness));
+                }
                 col = lerp(col, col * (float3)_RimDarkenColor.rgb, saturate(rimDarkenBand * rimDarkenStrength));
 
                 // Low-ledge foot: darker dirt strip plus diagonal ink hatching on the low side beside a wall foot (uv2.x; 0 = no data).
                 float footHatchStrength = dot(rimDarkenWeights, _FootHatch);
-                if (IN.distanceToWallFoot > 0.0001 && footHatchStrength > 0.0001)
+                // Derivatives taken before the branch: inside a non-uniform branch they are undefined on band-edge pixels.
+                float2 worldDerivativeX = ddx(wxz);
+                float2 worldDerivativeY = ddy(wxz);
+                float2 distanceDerivative = float2(ddx(IN.distanceToWallFoot), ddy(IN.distanceToWallFoot));
+                if (IN.distanceToWallFoot > 0.0001 && IN.distanceToWallFoot < 1.45 && footHatchStrength > 0.0001)
                 {
-                    float footHatchBand = 1.0 - smoothstep(0.0, max(_FootHatchWidth * (0.7 + 0.6 * (float)brush.b), 0.001), IN.distanceToWallFoot);
-                    col *= 1.0 - footHatchBand * _FootHatchStripDarken * footHatchStrength;
+                    // 1.5 in uv2 means "no wall in reach", so the band must never be wide enough to touch it.
+                    float footHatchBandWidth = clamp(_FootHatchWidth * (0.7 + 0.6 * (float)brush.b), 0.001, 1.4);
+                    float footHatchBand = 1.0 - smoothstep(0.0, footHatchBandWidth, IN.distanceToWallFoot);
+                    float footStripAmount = saturate(footHatchBand * _FootHatchStripDarken * footHatchStrength);
+                    col = lerp(col, col * (float3)_FootHatchStripColor.rgb * 2.0, footStripAmount);
 
+                    // Direction across the band = gradient of foot distance in world XZ, from screen derivatives.
+                    float worldDeterminant = worldDerivativeX.x * worldDerivativeY.y - worldDerivativeX.y * worldDerivativeY.x;
                     float2 strokeDirection = normalize(float2(0.8, 0.6));
-                    float2 strokeAcross = float2(-strokeDirection.y, strokeDirection.x);
-                    float stripeCoordinate = dot(wxz, strokeDirection) / max(_FootHatchSpacing, 0.001);
+                    if (abs(worldDeterminant) > 1e-8)
+                    {
+                        float2 distanceGradientWorld = float2(
+                            (distanceDerivative.x * worldDerivativeY.y - distanceDerivative.y * worldDerivativeX.y),
+                            (distanceDerivative.y * worldDerivativeX.x - distanceDerivative.x * worldDerivativeY.x)) / worldDeterminant;
+                        float gradientLength = length(distanceGradientWorld);
+                        if (gradientLength > 1e-4)
+                            strokeDirection = distanceGradientWorld / gradientLength;
+                    }
+                    float2 strokeAlongFoot = float2(-strokeDirection.y, strokeDirection.x);
+
+                    float footHatchSpacingSafe = max(_FootHatchSpacing, 0.001);
+                    float stripeCoordinate = dot(wxz, strokeAlongFoot) / footHatchSpacingSafe;
                     float stripeIndex = floor(stripeCoordinate);
                     float strokeOnStripe = 1.0 - step(0.22, frac(stripeCoordinate));
-                    float strokeRandomThreshold = frac(sin(stripeIndex * 12.9898) * 43758.5453);
-                    float alongCoordinate = dot(wxz, strokeAcross) / max(_FootHatchSpacing * 4.0, 0.001);
-                    float strokeBreak = frac(sin(floor(alongCoordinate) * 78.233 + stripeIndex * 37.719) * 43758.5453);
-                    float strokePresent = step(0.35, strokeBreak) * step(strokeRandomThreshold, footHatchBand);
+                    float strokeLengthRandom = frac(sin(stripeIndex * 12.9898) * 43758.5453);
+                    float strokeGapRandom = frac(sin(stripeIndex * 78.233 + 37.719) * 43758.5453);
+                    float strokeLength = footHatchBandWidth * lerp(0.4, 1.0, strokeLengthRandom);
+                    float strokePresent = step(0.15, strokeGapRandom) * step(IN.distanceToWallFoot, strokeLength);
                     col = lerp(col, _FootHatchColor.rgb, saturate(strokeOnStripe * strokePresent * footHatchStrength * 0.85));
                 }
 

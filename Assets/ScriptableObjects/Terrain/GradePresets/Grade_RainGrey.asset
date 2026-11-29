@@ -21,6 +21,8 @@ MonoBehaviour:
   cloudScaleMetres: 22
   cloudSpeedMetresPerSecond: 0
   cloudWind: {x: 1, y: 0.3}
+  cloudStretchAlongWind: 2
+  cloudAmbientShare: 0.4
   postExposure: 1.3499999
   contrast: 0
   colourFilter: {r: 0.85, g: 0.9, b: 0.95, a: 1}
@@ -29,3 +31,4 @@ MonoBehaviour:
   wallFaceColour: {r: 0.19, g: 0.15, b: 0.13, a: 1}
   wallLipColour: {r: 0.3, g: 0.26, b: 0.22, a: 1}
   wallFootColour: {r: 0.16, g: 0.13, b: 0.11, a: 1}
+  wallFaceAtlas: {fileID: 0}

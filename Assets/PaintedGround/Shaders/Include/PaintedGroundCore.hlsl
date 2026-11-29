@@ -205,7 +205,7 @@ float _StitchShadowBandHardness;  // 0 = soft painted falloff, 1 = hard cel edge
 
 // Cloud dapple (MC-L7), global and outside any CBUFFER; all 0 when unset = off.
 float4 _TerrainCloudDapple;  // x = strength 0..1, y = metres per noise cell, z = scroll speed m/s, w unused
-float2 _TerrainCloudWind;    // unit direction on XZ; a zero vector is treated as (1, 0)
+float4 _TerrainCloudWind;    // xy = direction on XZ (zero = (1, 0)), z = stretch along the wind (<1 = 1), w = ambient share 0..1
 
 // Coloured light through glass, written by TintedGlassShadowFeature. Params x = 0 when the feature is absent.
 float4x4 _StitchTintedShadowWorldToLight;  // world position -> (u, v, depth01), depth01 = 0 nearest the sun
@@ -259,12 +259,24 @@ float StitchCloudSunMultiplier(float3 positionWS)
     if (_TerrainCloudDapple.x <= 0.0 || _TerrainCloudDapple.y <= 0.0)
         return 1.0;
 
-    float2 wind = _TerrainCloudWind;
+    float2 wind = _TerrainCloudWind.xy;
     wind = dot(wind, wind) < 1e-6 ? float2(1, 0) : normalize(wind);
     float2 samplePosition = (positionWS.xz + wind * (_Time.y * _TerrainCloudDapple.z)) / _TerrainCloudDapple.y;
+    float windStretch = _TerrainCloudWind.z;
+    if (windStretch > 1.0)
+    {
+        float alongWind = dot(samplePosition, wind);
+        float acrossWind = dot(samplePosition, float2(-wind.y, wind.x));
+        samplePosition = wind * (alongWind / windStretch) + float2(-wind.y, wind.x) * acrossWind;
+    }
     float noise = StitchCloudValueNoise(samplePosition) * 0.65 + StitchCloudValueNoise(samplePosition * 2.3 + 17.0) * 0.35;
     float cloudShadow = smoothstep(0.45, 0.7, noise);
     return lerp(1.0, 1.0 - saturate(_TerrainCloudDapple.x), cloudShadow);
+}
+
+float StitchCloudAmbientMultiplier(float3 positionWS)
+{
+    return lerp(1.0, StitchCloudSunMultiplier(positionWS), saturate(_TerrainCloudWind.w));
 }
 #endif
 
@@ -295,6 +307,7 @@ void PaintedLighting_float(float3 positionWS, float3 normalWS, float2 screenUV,
     float ndl   = lerp(1.0, formShading, ndotlInfluence);
 
     lighting = SampleSH(half3(0, 1, 0)) * ambientTint * lerp(float3(1, 1, 1), _TerrainAmbientColor.rgb, _TerrainAmbientColor.a);
+    lighting *= StitchCloudAmbientMultiplier(positionWS);
     lighting += mainLight.color * StitchTintedSunlight(positionWS) * (shade * ndl * StitchCloudSunMultiplier(positionWS));
 
     #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)

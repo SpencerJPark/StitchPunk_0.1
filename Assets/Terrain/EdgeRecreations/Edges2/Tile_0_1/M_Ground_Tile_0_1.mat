@@ -75,8 +75,8 @@ Material:
     - _CliffTileSize: 6
     - _ContactShadowStrength: 0.6
     - _FootHatchSpacing: 0.12
-    - _FootHatchStripDarken: 0.35
-    - _FootHatchWidth: 0.8
+    - _FootHatchStripDarken: 0.6
+    - _FootHatchWidth: 1.2
     - _FringeSize: 3
     - _FringeStretch: 1
     - _MacroSize: 140
@@ -84,6 +84,7 @@ Material:
     - _NdotLInfluence: 0.15
     - _PatchSize: 35
     - _PointLightBoost: 1
+    - _RimDarkenRaggedness: 0
     - _RimDarkenWidth: 0.8
     - _SecondBlend: 1
     - _SecondScale: 0.61
@@ -96,7 +97,8 @@ Material:
     m_Colors:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
     - _FootHatch: {r: 1, g: 0, b: 0, a: 0}
-    - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}
+    - _FootHatchColor: {r: 0.16, g: 0.15, b: 0.12, a: 1}
+    - _FootHatchStripColor: {r: 0.41999996, g: 0.32999998, b: 0.23999995, a: 1}
     - _InkColor: {r: 0.024620876, g: 0.93207544, b: 0.25639436, a: 1}
     - _MacroDark: {r: 0.35999998, g: 0.38999996, b: 0.45, a: 1}
     - _MacroLight: {r: 0.58, g: 0.54999995, b: 0.47999996, a: 1}

@@ -19,7 +19,9 @@ MonoBehaviour:
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
-    edgeTuftAtlas: {fileID: 2800000, guid: bd1a6cff6c7238c46b353c859f3ca26f, type: 3}
+    edgeTuftAtlas: {fileID: 2800000, guid: 6d32365737c177f4dbd31da21163f430, type: 3}
+    edgeTuftSizeScale: 2.4
+    edgeTuftCoverageMin: 0.5
     rimDarken: 0
     footHatch: 0
   grass:
@@ -29,7 +31,9 @@ MonoBehaviour:
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
-    edgeTuftAtlas: {fileID: 2800000, guid: bd1a6cff6c7238c46b353c859f3ca26f, type: 3}
+    edgeTuftAtlas: {fileID: 2800000, guid: 6d32365737c177f4dbd31da21163f430, type: 3}
+    edgeTuftSizeScale: 2.4
+    edgeTuftCoverageMin: 0.5
     rimDarken: 0
     footHatch: 0
   forest:
@@ -39,7 +43,9 @@ MonoBehaviour:
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
-    edgeTuftAtlas: {fileID: 2800000, guid: bd1a6cff6c7238c46b353c859f3ca26f, type: 3}
+    edgeTuftAtlas: {fileID: 2800000, guid: 6d32365737c177f4dbd31da21163f430, type: 3}
+    edgeTuftSizeScale: 2.4
+    edgeTuftCoverageMin: 0.5
     rimDarken: 0
     footHatch: 0
   stone:
@@ -50,6 +56,8 @@ MonoBehaviour:
     navCostByte: 1
     footstepSoundId: 0
     edgeTuftAtlas: {fileID: 2800000, guid: d798a0764453dde41bf5ffe2b4cbd90e, type: 3}
+    edgeTuftSizeScale: 1.8
+    edgeTuftCoverageMin: 0.45
     rimDarken: 0
     footHatch: 0
   edgeFringeStrip: {fileID: 0}

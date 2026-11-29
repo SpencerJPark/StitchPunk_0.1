@@ -159,27 +159,45 @@ public static class TerrainSurfaceTileAssembly
         if (tile.palette == null || build == null || build.wallEdges == null || build.wallEdges.Count == 0)
             return null;
 
-        List<TerrainEdgeTuftCard> cards = new List<TerrainEdgeTuftCard>();
-        uint seed = unchecked((uint)(tile.tileCoordinate.x * 73856093) ^ (uint)(tile.tileCoordinate.y * 19349663)) | 1u;
-        TerrainEdgeTuftSettings settings = TerrainEdgeTuftSettings.Default;
-        TerrainEdgeTuftPlacement.PlaceCards(build.wallEdges, seed, in settings, cards);
-        if (cards.Count == 0)
-            return null;
-
         byte[] layerOfTexel = ReadCompositeLayerPerTexel(tile, out int resolution);
         if (layerOfTexel == null)
             return null;
 
+        uint seed = unchecked((uint)(tile.tileCoordinate.x * 73856093) ^ (uint)(tile.tileCoordinate.y * 19349663)) | 1u;
         List<TerrainEdgeTuftCard>[] cardsByLayer = new List<TerrainEdgeTuftCard>[TuftLayerCount];
-        for (int cardIndex = 0; cardIndex < cards.Count; cardIndex++)
+        bool anyCardPlaced = false;
+        for (int placementLayerIndex = 0; placementLayerIndex < TuftLayerCount; placementLayerIndex++)
         {
-            int layerIndex = LayerAtWorldPoint(tile, layerOfTexel, resolution, cards[cardIndex].layerSamplePointWorld);
-            if (tile.palette.GetLayer(layerIndex).edgeTuftAtlas == null)
+            TerrainPaletteLayer paletteLayer = tile.palette.GetLayer(placementLayerIndex);
+            if (paletteLayer.edgeTuftAtlas == null)
                 continue;
-            if (cardsByLayer[layerIndex] == null)
-                cardsByLayer[layerIndex] = new List<TerrainEdgeTuftCard>();
-            cardsByLayer[layerIndex].Add(cards[cardIndex]);
+
+            float sizeScale = paletteLayer.edgeTuftSizeScale > 0f ? paletteLayer.edgeTuftSizeScale : 1f;
+            TerrainEdgeTuftSettings layerSettings = TerrainEdgeTuftSettings.Default;
+            layerSettings.rimHangMinMetres *= sizeScale;
+            layerSettings.rimHangMaxMetres *= sizeScale;
+            layerSettings.footRiseMinMetres *= sizeScale;
+            layerSettings.footRiseMaxMetres *= sizeScale;
+            layerSettings.cardWidthMinMetres *= sizeScale;
+            layerSettings.cardWidthMaxMetres *= sizeScale;
+            if (paletteLayer.edgeTuftCoverageMin > 0f)
+                layerSettings.coverageMin = paletteLayer.edgeTuftCoverageMin;
+            layerSettings.coverageMax = Mathf.Max(layerSettings.coverageMax, layerSettings.coverageMin);
+
+            List<TerrainEdgeTuftCard> placedCards = new List<TerrainEdgeTuftCard>();
+            TerrainEdgeTuftPlacement.PlaceCards(build.wallEdges, seed, in layerSettings, placedCards);
+            for (int cardIndex = 0; cardIndex < placedCards.Count; cardIndex++)
+            {
+                if (LayerAtWorldPoint(tile, layerOfTexel, resolution, placedCards[cardIndex].layerSamplePointWorld) != placementLayerIndex)
+                    continue;
+                if (cardsByLayer[placementLayerIndex] == null)
+                    cardsByLayer[placementLayerIndex] = new List<TerrainEdgeTuftCard>();
+                cardsByLayer[placementLayerIndex].Add(placedCards[cardIndex]);
+                anyCardPlaced = true;
+            }
         }
+        if (!anyCardPlaced)
+            return null;
 
         float tileRootX = tile.tileCoordinate.x * TerrainTile.TileSizeMetres;
         float tileRootZ = tile.tileCoordinate.y * TerrainTile.TileSizeMetres;

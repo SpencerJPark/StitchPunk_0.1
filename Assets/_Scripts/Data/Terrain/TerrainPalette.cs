@@ -12,6 +12,10 @@ public struct TerrainPaletteLayer
     public float footstepSoundId;
     [Tooltip("Tuft cards hanging over cliff rims and rising at cliff feet; null = no tufts on this layer.")]
     public Texture2D edgeTuftAtlas;
+    [Min(0f), Tooltip("Multiplies tuft rim hang, foot rise and card width; 0 = 1.")]
+    public float edgeTuftSizeScale;
+    [Range(0f, 1f), Tooltip("Lower bound of the per-edge clump coverage; 0 = the default 0.3.")]
+    public float edgeTuftCoverageMin;
     [Range(0f, 1f), Tooltip("Dark wet band on this ground along a cliff rim.")]
     public float rimDarken;
     [Range(0f, 1f), Tooltip("Ink hatching and a darker dirt strip on this ground beside a wall foot (low side).")]

@@ -15,6 +15,9 @@ Shader "Painted/CliffFace"
         _FacetToneSteps ("Facet tone steps (away, side, toward sun)", Vector) = (0.78, 0.92, 1.06, 0)
         _BackLitSideSteps ("Back-lit facet side steps", Vector) = (0.84, 1.0, 1.16, 0)
         _SunDirectionOverride ("Sun direction toward sun (w = 1 enables)", Vector) = (0, 0, 0, 0)
+        _LipBandRangeMetres ("Lip band height range metres (min, max)", Vector) = (0.12, 1.3, 0, 0)
+        _FootBandRangeMetres ("Foot band height range metres (min, max)", Vector) = (0.25, 1.9, 0, 0)
+        _FacetValueJitter ("Per-facet value jitter", Range(0, 0.3)) = 0.12
 
         [Header(Lighting)]
         _AmbientTint     ("Ambient tint", Color) = (1, 1, 1, 1)
@@ -43,6 +46,9 @@ Shader "Painted/CliffFace"
             float4 _FacetToneSteps;
             float4 _BackLitSideSteps;
             float4 _SunDirectionOverride;
+            float4 _LipBandRangeMetres;
+            float4 _FootBandRangeMetres;
+            float  _FacetValueJitter;
             float  _BodyTileMetres;
             float  _ShadowStrength;
             float  _NdotLInfluence;
@@ -62,8 +68,6 @@ Shader "Painted/CliffFace"
         SAMPLER(sampler_linear_repeat);
 
         static const float AtlasMetresAlongPerRepeat = 16.0;
-        static const float LipBandMetres = 0.6;
-        static const float FootBandMetres = 1.0;
         static const float BandSeamHalfWidthMetres = 0.025;
         ENDHLSL
 
@@ -151,6 +155,33 @@ Shader "Painted/CliffFace"
                 return facing < 0.33 ? _FacetToneSteps.y : _FacetToneSteps.z;
             }
 
+            float BandNoiseHash(float cell)
+            {
+                return frac(sin(cell * 127.1 + 311.7) * 43758.5453);
+            }
+
+            float BandValueNoise(float position)
+            {
+                float cell = floor(position);
+                float local = frac(position);
+                float smoothLocal = local * local * (3.0 - 2.0 * local);
+                return lerp(BandNoiseHash(cell), BandNoiseHash(cell + 1.0), smoothLocal);
+            }
+
+            // Two scales (2.5 m and 0.7 m), contrast-stretched; smooth in alongMetres so the band height has no derivative jumps.
+            float BandHeightNoise(float alongMetres, float seed)
+            {
+                float broad = BandValueNoise(alongMetres / 2.5 + seed);
+                float fine = BandValueNoise(alongMetres / 0.7 + seed * 3.1 + 40.0);
+                return saturate((broad * 0.65 + fine * 0.35 - 0.5) * 1.8 + 0.5);
+            }
+
+            float FacetValueHash(float3 normalWS)
+            {
+                float quantisedAngle = round(atan2(normalWS.z, normalWS.x) * (64.0 / 6.2831853));
+                return frac(sin(quantisedAngle * 12.9898 + 78.233) * 43758.5453) * 2.0 - 1.0;
+            }
+
             half4 frag(Varyings IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
@@ -165,8 +196,10 @@ Shader "Painted/CliffFace"
                 float bodyTile = max(_BodyTileMetres, 0.01);
 
                 // Bands shrink on low walls so the body rows (ink hatching) still show.
-                float lipBand = min(LipBandMetres, wallHeight * 0.3);
-                float footBand = min(FootBandMetres, wallHeight * 0.3);
+                float localLipBand = lerp(_LipBandRangeMetres.x, _LipBandRangeMetres.y, BandHeightNoise(IN.uv.x, 3.7));
+                float localFootBand = lerp(_FootBandRangeMetres.x, _FootBandRangeMetres.y, BandHeightNoise(IN.uv.x, 11.3));
+                float lipBand = max(min(localLipBand, wallHeight * 0.3), 0.01);
+                float footBand = max(min(localFootBand, wallHeight * 0.3), 0.01);
                 float seamHalfWidth = min(BandSeamHalfWidthMetres, min(lipBand, footBand) * 0.25);
                 float bodyHeight = max(wallHeight - lipBand - footBand, 0.01);
                 bool bodyIsSqueezed = bodyHeight < bodyTile;
@@ -216,6 +249,7 @@ Shader "Painted/CliffFace"
                               + footValue * footWeight * footColour
                               + bodyValue * bodyWeight * faceColour;
                 albedo *= FacetToneStep(normalWS);
+                albedo *= 1.0 + _FacetValueJitter * FacetValueHash(normalWS);
 
                 float3 lighting;
                 PaintedLighting_float(IN.positionWS, normalWS, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
