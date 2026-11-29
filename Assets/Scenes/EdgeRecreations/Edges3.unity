@@ -5602,7 +5602,7 @@ MonoBehaviour:
   - {x: 5.7959747, y: 1.7800751}
   - {x: 4.8375397, y: 3.2957077}
   - {x: 4.9032745, y: 6.3756866}
-  heightMetres: 0.5
+  heightMetres: 0.4
   cliffStyle: {fileID: 11400000, guid: 406446fe5112a5c4e9d4ee89706f0cbd, type: 2}
   parent: {fileID: 0}
   detailSeed: 1201

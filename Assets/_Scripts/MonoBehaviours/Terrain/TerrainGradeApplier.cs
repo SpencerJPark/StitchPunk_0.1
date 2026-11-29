@@ -3,6 +3,8 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 [ExecuteAlways]
+// Runs after TerrainLightingBridge (order 0), which rewrites _TerrainAmbientColor every Update.
+[DefaultExecutionOrder(100)]
 public class TerrainGradeApplier : MonoBehaviour
 {
     static readonly int AmbientColorPropertyId = Shader.PropertyToID("_TerrainAmbientColor");
@@ -11,6 +13,8 @@ public class TerrainGradeApplier : MonoBehaviour
     static readonly int CliffFaceColourPropertyId = Shader.PropertyToID("_CliffFaceColour");
     static readonly int CliffLipColourPropertyId = Shader.PropertyToID("_CliffLipColour");
     static readonly int CliffFootColourPropertyId = Shader.PropertyToID("_CliffFootColour");
+
+    static readonly int CliffGradeColoursEnabledPropertyId = Shader.PropertyToID("_CliffGradeColoursEnabled");
 
     public TerrainGradePreset preset;
     public Light sun;
@@ -35,6 +39,10 @@ public class TerrainGradeApplier : MonoBehaviour
         {
             Apply();
         }
+        else if (isActiveAndEnabled && preset != null)
+        {
+            PushShaderGlobals();
+        }
     }
 
     void OnDisable()
@@ -42,6 +50,7 @@ public class TerrainGradeApplier : MonoBehaviour
         Shader.SetGlobalVector(AmbientColorPropertyId, Vector4.zero);
         Shader.SetGlobalVector(CloudDapplePropertyId, Vector4.zero);
         Shader.SetGlobalVector(CloudWindPropertyId, Vector4.zero);
+        Shader.SetGlobalFloat(CliffGradeColoursEnabledPropertyId, 0f);
         hasApplied = false;
     }
 
@@ -68,15 +77,20 @@ public class TerrainGradeApplier : MonoBehaviour
         lastAppliedPresetHash = ComputePresetHash();
         hasApplied = true;
 
+        PushShaderGlobals();
+        ApplySun();
+        ApplyColourAdjustments();
+    }
+
+    void PushShaderGlobals()
+    {
         Shader.SetGlobalVector(AmbientColorPropertyId, new Vector4(preset.ambientTint.r, preset.ambientTint.g, preset.ambientTint.b, preset.ambientBlend));
         Shader.SetGlobalVector(CloudDapplePropertyId, new Vector4(preset.cloudStrength, preset.cloudScaleMetres, preset.cloudSpeedMetresPerSecond, 0f));
         Shader.SetGlobalVector(CloudWindPropertyId, new Vector4(preset.cloudWind.x, preset.cloudWind.y, 0f, 0f));
-        Shader.SetGlobalColor(CliffFaceColourPropertyId, preset.wallFaceColour.linear);
-        Shader.SetGlobalColor(CliffLipColourPropertyId, preset.wallLipColour.linear);
-        Shader.SetGlobalColor(CliffFootColourPropertyId, preset.wallFootColour.linear);
-
-        ApplySun();
-        ApplyColourAdjustments();
+        Shader.SetGlobalVector(CliffFaceColourPropertyId, (Vector4)preset.wallFaceColour.linear);
+        Shader.SetGlobalVector(CliffLipColourPropertyId, (Vector4)preset.wallLipColour.linear);
+        Shader.SetGlobalVector(CliffFootColourPropertyId, (Vector4)preset.wallFootColour.linear);
+        Shader.SetGlobalFloat(CliffGradeColoursEnabledPropertyId, 1f);
     }
 
     void ApplySun()

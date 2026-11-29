@@ -47,6 +47,12 @@ Shader "Painted/CliffFace"
             float  _PointLightBoost;
         CBUFFER_END
 
+        // Globals set by TerrainGradeApplier; outside the material CBUFFER so the SRP batcher is unaffected.
+        float4 _CliffFaceColour;
+        float4 _CliffLipColour;
+        float4 _CliffFootColour;
+        float  _CliffGradeColoursEnabled;
+
         TEXTURE2D(_FaceAtlas);
         SAMPLER(sampler_linear_repeat);
 
@@ -139,37 +145,50 @@ Shader "Painted/CliffFace"
                 float3 normalWS = normalize(IN.normalWS) * (isFrontFace ? 1.0 : -1.0);
 
                 float heightAboveFoot = IN.uv.y;
-                float wallHeight = IN.wallHeight;
+                float wallHeight = max(IN.wallHeight, 0.01);
                 float heightBelowTop = wallHeight - heightAboveFoot;
                 float atlasU = IN.uv.x / AtlasMetresAlongPerRepeat;
                 float bodyTile = max(_BodyTileMetres, 0.01);
 
-                float footV = 0.2 * saturate(heightAboveFoot / FootBandMetres);
-                float bodyV = 0.2 + 0.6 * frac((heightAboveFoot - FootBandMetres) / bodyTile);
-                float lipV  = 0.8 + 0.2 * saturate(1.0 - heightBelowTop / LipBandMetres);
+                // Bands shrink on low walls so the body rows (ink hatching) still show.
+                float lipBand = min(LipBandMetres, wallHeight * 0.3);
+                float footBand = min(FootBandMetres, wallHeight * 0.3);
+                float seamHalfWidth = min(BandSeamHalfWidthMetres, min(lipBand, footBand) * 0.25);
+                float bodyHeight = max(wallHeight - lipBand - footBand, 0.01);
+                bool bodyIsSqueezed = bodyHeight < bodyTile;
+                float bodyTileUsed = bodyIsSqueezed ? bodyHeight : bodyTile;
+
+                float footV = 0.2 * saturate(heightAboveFoot / footBand);
+                float bodyV = 0.2 + 0.6 * (bodyIsSqueezed ? saturate((heightAboveFoot - footBand) / bodyHeight) : frac((heightAboveFoot - footBand) / bodyTile));
+                float lipV  = 0.8 + 0.2 * saturate(1.0 - heightBelowTop / lipBand);
 
                 // Explicit gradients: frac() on the body row would otherwise pick the lowest mip at each tile seam.
                 float2 gradientX = float2(ddx(atlasU), ddx(heightAboveFoot));
                 float2 gradientY = float2(ddy(atlasU), ddy(heightAboveFoot));
-                float2 footGradX = gradientX * float2(1, 0.2 / FootBandMetres);
-                float2 footGradY = gradientY * float2(1, 0.2 / FootBandMetres);
-                float2 bodyGradX = gradientX * float2(1, 0.6 / bodyTile);
-                float2 bodyGradY = gradientY * float2(1, 0.6 / bodyTile);
-                float2 lipGradX  = gradientX * float2(1, 0.2 / LipBandMetres);
-                float2 lipGradY  = gradientY * float2(1, 0.2 / LipBandMetres);
+                float2 footGradX = gradientX * float2(1, 0.2 / footBand);
+                float2 footGradY = gradientY * float2(1, 0.2 / footBand);
+                float2 bodyGradX = gradientX * float2(1, 0.6 / bodyTileUsed);
+                float2 bodyGradY = gradientY * float2(1, 0.6 / bodyTileUsed);
+                float2 lipGradX  = gradientX * float2(1, 0.2 / lipBand);
+                float2 lipGradY  = gradientY * float2(1, 0.2 / lipBand);
 
                 float footValue = SAMPLE_TEXTURE2D_GRAD(_FaceAtlas, sampler_linear_repeat, float2(atlasU, footV), footGradX, footGradY).r;
                 float bodyValue = SAMPLE_TEXTURE2D_GRAD(_FaceAtlas, sampler_linear_repeat, float2(atlasU, bodyV), bodyGradX, bodyGradY).r;
                 float lipValue  = SAMPLE_TEXTURE2D_GRAD(_FaceAtlas, sampler_linear_repeat, float2(atlasU, lipV), lipGradX, lipGradY).r;
 
                 // Lip wins over foot wins over body, seams blended over 5 cm.
-                float lipWeight = 1.0 - smoothstep(LipBandMetres - BandSeamHalfWidthMetres, LipBandMetres + BandSeamHalfWidthMetres, heightBelowTop);
-                float footWeight = (1.0 - smoothstep(FootBandMetres - BandSeamHalfWidthMetres, FootBandMetres + BandSeamHalfWidthMetres, heightAboveFoot)) * (1.0 - lipWeight);
+                float lipWeight = 1.0 - smoothstep(lipBand - seamHalfWidth, lipBand + seamHalfWidth, heightBelowTop);
+                float footWeight = (1.0 - smoothstep(footBand - seamHalfWidth, footBand + seamHalfWidth, heightAboveFoot)) * (1.0 - lipWeight);
                 float bodyWeight = saturate(1.0 - lipWeight - footWeight);
 
-                float3 albedo = lipValue * lipWeight * _LipColour.rgb
-                              + footValue * footWeight * _FootColour.rgb
-                              + bodyValue * bodyWeight * _FaceColour.rgb;
+                bool useGradeColours = _CliffGradeColoursEnabled > 0.5;
+                float3 faceColour = useGradeColours ? _CliffFaceColour.rgb : _FaceColour.rgb;
+                float3 lipColour = useGradeColours ? _CliffLipColour.rgb : _LipColour.rgb;
+                float3 footColour = useGradeColours ? _CliffFootColour.rgb : _FootColour.rgb;
+
+                float3 albedo = lipValue * lipWeight * lipColour
+                              + footValue * footWeight * footColour
+                              + bodyValue * bodyWeight * faceColour;
                 albedo *= FacetToneStep(normalWS);
 
                 float3 lighting;

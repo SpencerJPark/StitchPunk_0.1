@@ -256,38 +256,41 @@ public static class EdgeRecreationScenes
 
         if (referenceNumber == 1)
         {
-            palette.dirt = RecreationLayer(palette.dirt, blueGround, frostGrassTufts, 0f);
-            palette.grass = RecreationLayer(palette.grass, blueGround, frostGrassTufts, 0f);
-            palette.forest = RecreationLayer(palette.forest, blueGround, frostGrassTufts, 0f);
-            palette.stone = RecreationLayer(palette.stone, snow, snowTufts, 0f);
+            // Tuned in look round 3 against Edges1.png: lower ground (67,83,99), top (108,111,127).
+            Color edges1LowerGroundTint = new Color(1.5f, 1.7f, 1.75f, 1f);
+            Color edges1SnowTopTint = new Color(0.85f, 0.85f, 0.87f, 1f);
+            palette.dirt = RecreationLayer(palette.dirt, blueGround, frostGrassTufts, 0f, edges1LowerGroundTint);
+            palette.grass = RecreationLayer(palette.grass, blueGround, frostGrassTufts, 0f, edges1LowerGroundTint);
+            palette.forest = RecreationLayer(palette.forest, blueGround, frostGrassTufts, 0f, edges1LowerGroundTint);
+            palette.stone = RecreationLayer(palette.stone, snow, snowTufts, 0f, edges1SnowTopTint);
         }
         else if (referenceNumber == 2)
         {
-            palette.dirt = RecreationLayer(palette.dirt, darkBank, null, 0f);
-            palette.grass = RecreationLayer(palette.grass, forestFloor, forestGrassTufts, 0f);
-            palette.forest = RecreationLayer(palette.forest, forestFloor, forestGrassTufts, 0f);
-            palette.stone = RecreationLayer(palette.stone, forestFloor, forestGrassTufts, 0f);
+            palette.dirt = RecreationLayer(palette.dirt, darkBank, null, 0f, Color.white);
+            palette.grass = RecreationLayer(palette.grass, forestFloor, forestGrassTufts, 0f, Color.white);
+            palette.forest = RecreationLayer(palette.forest, forestFloor, forestGrassTufts, 0f, Color.white);
+            palette.stone = RecreationLayer(palette.stone, forestFloor, forestGrassTufts, 0f, Color.white);
         }
         else
         {
             // Shelves sit under water and sand has no tufts (MC-L5); the sand gets the wet rim instead.
-            palette.dirt = RecreationLayer(palette.dirt, shelf, null, 0f);
-            palette.grass = RecreationLayer(palette.grass, shelf, null, 0f);
-            palette.forest = RecreationLayer(palette.forest, needles, mossTufts, 0f);
-            palette.stone = RecreationLayer(palette.stone, sand, null, 0.6f);
+            palette.dirt = RecreationLayer(palette.dirt, shelf, null, 0f, Color.white);
+            palette.grass = RecreationLayer(palette.grass, shelf, null, 0f, Color.white);
+            palette.forest = RecreationLayer(palette.forest, needles, mossTufts, 0f, Color.white);
+            palette.stone = RecreationLayer(palette.stone, sand, null, 0.6f, Color.white);
         }
         EditorUtility.SetDirty(palette);
         AssetDatabase.SaveAssets();
         return palette;
     }
 
-    static TerrainPaletteLayer RecreationLayer(TerrainPaletteLayer layer, Texture2D texture, Texture2D edgeTuftAtlas, float rimDarken)
+    static TerrainPaletteLayer RecreationLayer(TerrainPaletteLayer layer, Texture2D texture, Texture2D edgeTuftAtlas, float rimDarken, Color tint)
     {
         layer.layerTexture = texture;
         layer.edgeTuftAtlas = edgeTuftAtlas;
         layer.rimDarken = rimDarken;
         layer.tileSizeMetres = RecreationLayerTileSizeMetres;
-        layer.tint = Color.white;
+        layer.tint = tint;
         return layer;
     }
 
@@ -349,7 +352,7 @@ public static class EdgeRecreationScenes
         }
         else
         {
-            CreatePlateau("Edges3_Sand", root, ProjectAll(camera, Edges3SandOutline, 0f), 0.5f, shoreStyle);
+            CreatePlateau("Edges3_Sand", root, ProjectAll(camera, Edges3SandOutline, 0f), 0.4f, shoreStyle);
             CreatePlateau("Edges3_Shelf", root, ProjectAll(camera, Edges3ShelfOutline, 0f), 0.2f, rockStyle);
             CreatePlateau("Edges3_LeftShelf", root, ProjectAll(camera, Edges3LeftShelfOutline, 0f), 0.2f, rockStyle);
             CreatePlateau("Edges3_Needles", root, ProjectNeedles(camera), 1.4f, rockStyle);

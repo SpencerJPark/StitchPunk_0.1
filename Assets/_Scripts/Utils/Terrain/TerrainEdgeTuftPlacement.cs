@@ -54,8 +54,8 @@ public struct TerrainEdgeTuftSettings
             settings.cardWidthMaxMetres = 1.0f;
             settings.cardSpacingMetres = 0.35f;
             settings.outwardOffsetMetres = 0.04f;
-            settings.clumpNoiseLargeMetres = 4f;
-            settings.clumpNoiseSmallMetres = 1.2f;
+            settings.clumpNoiseLargeMetres = 3.5f;
+            settings.clumpNoiseSmallMetres = 1.5f;
             settings.coverageMin = 0.3f;
             settings.coverageMax = 0.95f;
             settings.minimumWallJumpMetres = 0.25f;
@@ -71,6 +71,11 @@ public static class TerrainEdgeTuftPlacement
     private const float LayerSampleDistanceMetres = 0.6f;
     private const float MaxRiseFractionOfWall = 0.6f;
     private const uint FootNoiseSalt = 0x9E3779B9u;
+    // Summed value noise hugs 0.5; stretching it makes the keep test produce real gaps instead of an even comb.
+    private const float ContrastStretch = 2.5f;
+    private const float CoverageNoiseMetres = 20f;
+    // The stretched noise is flat-topped, so a plain coverage threshold under-keeps; the bias lifts kept fraction back toward coverage.
+    private const float CoverageKeepBias = 0.08f;
 
     public static void PlaceCards(IReadOnlyList<TerrainSurfaceWallEdge> edges, uint seed, in TerrainEdgeTuftSettings settings, List<TerrainEdgeTuftCard> cardsOut)
     {
@@ -91,7 +96,7 @@ public static class TerrainEdgeTuftPlacement
 
     private static void PlaceCardsForSide(TerrainSurfaceWallEdge edge, float2 tangent, float length, float2 midpoint, bool isFoot, uint sideSeed, in TerrainEdgeTuftSettings settings, List<TerrainEdgeTuftCard> cardsOut)
     {
-        float coverage = math.lerp(settings.coverageMin, settings.coverageMax, ClumpNoise(midpoint, sideSeed + 77u, settings));
+        float coverage = math.lerp(settings.coverageMin, settings.coverageMax, ValueNoise(midpoint / CoverageNoiseMetres, sideSeed + 77u));
         float wallHeight = edge.rimHeightMetres - edge.footHeightMetres;
         float along = 0f;
         while (along < length)
@@ -104,7 +109,7 @@ public static class TerrainEdgeTuftPlacement
 
             // Card art and size come from the world position of the step, so pieces split at tile seams agree.
             uint pointHash = HashPoint(stepPoint, sideSeed);
-            if (ClumpNoise(stepPoint, sideSeed, settings) > coverage) continue;
+            if (ClumpNoise(stepPoint, sideSeed, settings) > coverage + CoverageKeepBias) continue;
 
             float width = math.lerp(settings.cardWidthMinMetres, settings.cardWidthMaxMetres, Random01(pointHash, 1u));
             float2 outward = edge.lowerNormal * settings.outwardOffsetMetres;
@@ -147,7 +152,8 @@ public static class TerrainEdgeTuftPlacement
     {
         float large = ValueNoise(world / settings.clumpNoiseLargeMetres, seed);
         float small = ValueNoise(world / settings.clumpNoiseSmallMetres, seed + 1013u);
-        return large * 0.65f + small * 0.35f;
+        float mixed = large * 0.65f + small * 0.35f;
+        return math.saturate((mixed - 0.5f) * ContrastStretch + 0.5f);
     }
 
     private static float ValueNoise(float2 lattice, uint seed)
