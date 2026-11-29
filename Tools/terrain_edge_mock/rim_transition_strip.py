@@ -3,7 +3,7 @@
 R = hand-placed fill dabs (explicit coordinate lists, clusters with bare gaps between).
 G = smooth 1 -> 0 ramp down v plus a +-3% low-frequency wash.
 B = foot fringe mask: lower-ground grass tufts rising from the bottom row (the foot line, v = 0 in Unity). Clusters of overlapping
-tufts with bare gaps between; values 0/255 with a 2.5 px soft edge; nothing above v 0.8 (rows < 51).
+tufts with bare gaps between; overlapping rounded lobes grouped in clumps with 5 bare gaps; nothing above v 0.6.
 u spans 8 m (128 px/m); v spans 256 px = 2 m (128 px/m), row 0 = rim.
 Output: Assets/PaintedGround/Textures/Cliffs/RimTransitionStrip.png
 """
@@ -29,14 +29,12 @@ CLUSTER_LAYOUT = [
     (900, 56, 62),
     (975, 30, 34),
 ]
-# Foot fringe tufts per cluster: (centre px, width px, height px above the bottom row, pointed). Each tuft is taller than wide.
-FOOT_CLUSTERS = [
-    [(45, 26, 110, False), (68, 34, 70, True), (92, 22, 150, True), (112, 30, 60, False)],
-    [(262, 20, 45, False), (282, 30, 90, True), (305, 24, 190, True), (325, 28, 60, False)],
-    [(470, 30, 80, False), (495, 36, 50, True), (520, 22, 120, True), (545, 28, 64, False), (566, 20, 40, False)],
-    [(715, 24, 60, False), (738, 30, 175, True), (760, 26, 85, False)],
-    [(895, 28, 95, False), (918, 22, 45, True), (940, 32, 130, True), (965, 24, 70, False)],
-]
+# Foot fringe, round 12A: soft CLUMPS of the lower ground riding up the wall base, not stalagmite teeth.
+# Layout round the 1024 px tile (8 m): (clump width px, gap width px). 5 gaps of 0.4-0.9 m, clump runs 0.3-1.9 m, ~64 % foot coverage.
+FOOT_CLUMP_LAYOUT = [(240, 60), (150, 100), (170, 52), (52, 90), (40, 70)]
+FOOT_LAYOUT_START_PX = 20
+FOOT_MAX_HEIGHT_PX = 150  # v 0.59 of the 256 px strip: nothing above v 0.6
+FOOT_BLADE_COUNT_BY_CLUMP = {240: 3, 150: 2, 170: 2, 52: 0, 40: 0}
 FOOT_EDGE_SOFTNESS = 2.5
 RIM_ATTACH_FRACTION = 0.72  # dab centre depth as a fraction of its vertical radius: keeps the top row's chord well under the full width
 
@@ -125,22 +123,61 @@ def build_depth_ramp_with_wash():
     return np.clip(ramp + build_low_frequency_wash(), 0.0, 1.0)
 
 
+def build_foot_lobes():
+    """Per clump: overlapping rounded lobes (mixed width 40-190 px, height 28-150 px) whose outer edges meet the clump ends, plus short blade tips."""
+    random_generator = np.random.default_rng(23)
+    lobes = []  # (centre px, width px, height px, kind)
+    clump_start = FOOT_LAYOUT_START_PX
+    for clump_width, gap_width in FOOT_CLUMP_LAYOUT:
+        clump_end = clump_start + clump_width
+        if clump_width <= 60:
+            lobes.append((clump_start + clump_width * 0.5, clump_width, random_generator.uniform(30, 44), "lobe"))
+        else:
+            cursor = clump_start
+            while cursor < clump_end - 1:
+                remaining = clump_end - cursor
+                lobe_width = min(random_generator.uniform(60, 130), remaining)
+                if remaining - lobe_width < 45:
+                    lobe_width = remaining
+                lobe_height = random_generator.uniform(34, 112)
+                lobes.append((cursor + lobe_width * 0.5, lobe_width, lobe_height, "lobe"))
+                cursor += lobe_width * random_generator.uniform(0.55, 0.8) if cursor + lobe_width < clump_end - 1 else lobe_width
+            for _ in range(FOOT_BLADE_COUNT_BY_CLUMP.get(clump_width, 0)):
+                blade_centre = random_generator.uniform(clump_start + 0.2 * clump_width, clump_end - 0.2 * clump_width)
+                lobes.append((blade_centre, random_generator.uniform(12, 18), random_generator.uniform(14, 26), "blade"))
+        clump_start = clump_end + gap_width
+    return lobes
+
+
 def build_foot_fringe_mask():
     row_index, column_index = np.mgrid[0:STRIP_HEIGHT_PIXELS, 0:STRIP_WIDTH_PIXELS]
     pixel_u = column_index + 0.5
     height_above_foot = (STRIP_HEIGHT_PIXELS - 1 - row_index) + 0.5
+    lobes = build_foot_lobes()
+    column_u = np.arange(STRIP_WIDTH_PIXELS) + 0.5
+
+    def lobe_profile_1d(columns):
+        profile = np.zeros_like(columns)
+        for centre_u, width, height, kind in lobes:
+            if kind != "lobe":
+                continue
+            side = np.clip(np.abs(columns - centre_u) / (width * 0.5), 0.0, 1.0)
+            profile = np.maximum(profile, height * (1.0 - side ** 2.4) ** (1.0 / 2.4))
+        return profile
+
     mask = np.zeros((STRIP_HEIGHT_PIXELS, STRIP_WIDTH_PIXELS), dtype=np.float32)
-    for cluster in FOOT_CLUSTERS:
-        for centre_u, tuft_width, tuft_height, is_pointed in cluster:
-            for wrap_shift in (-STRIP_WIDTH_PIXELS, 0, STRIP_WIDTH_PIXELS):
-                side_fraction = np.clip(np.abs(pixel_u - (centre_u + wrap_shift)) / (tuft_width * 0.5), 0.0, 1.0)
-                if is_pointed:
-                    profile = tuft_height * (1.0 - side_fraction ** 1.5)
-                else:
-                    profile = tuft_height * np.sqrt(1.0 - side_fraction ** 2)
-                tuft = np.clip((profile - height_above_foot) / FOOT_EDGE_SOFTNESS + 0.5, 0.0, 1.0)
-                tuft = np.where(np.abs(pixel_u - (centre_u + wrap_shift)) < tuft_width * 0.5, tuft, 0.0)
-                mask = np.maximum(mask, tuft)
+    for centre_u, width, height, kind in lobes:
+        for wrap_shift in (-STRIP_WIDTH_PIXELS, 0, STRIP_WIDTH_PIXELS):
+            side = np.clip(np.abs(pixel_u - (centre_u + wrap_shift)) / (width * 0.5), 0.0, 1.0)
+            if kind == "lobe":
+                profile = height * (1.0 - side ** 2.4) ** (1.0 / 2.4)
+            else:
+                base = lobe_profile_1d(np.array([centre_u]))[0]
+                profile = (base - 6.0 + height * (1.0 - side ** 2)) * (side < 1.0)
+                profile = np.minimum(profile, FOOT_MAX_HEIGHT_PX)
+            tuft = np.clip((profile - height_above_foot) / FOOT_EDGE_SOFTNESS + 0.5, 0.0, 1.0)
+            tuft = np.where(np.abs(pixel_u - (centre_u + wrap_shift)) < width * 0.5, tuft, 0.0)
+            mask = np.maximum(mask, tuft)
     return mask
 
 

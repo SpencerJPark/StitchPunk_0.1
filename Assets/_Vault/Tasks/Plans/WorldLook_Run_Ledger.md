@@ -446,3 +446,30 @@ all of the wall's light, the ratio is inversely proportional to it, so the face 
 
 **Next (round 12, two leads):** (A) wall shader: D-20, D-21, the mirrored-repeat step, fringe colour from the lower ground's
 fill and clumped fringe shapes. (B) builder: D-23; scenes: D-22. Then terrain fixtures once, and three verifiers.
+
+## Entry 14 (2026-11-29, Phase 1 round 12: tone steps out, shade calibrated, clumped fringe, lean proportional to height) — best round so far; verifiers pending
+
+**Changed.** `PaintedCliffFace.shader`: rim strip G-channel face ramp deleted (D-21); foot contact shadow edge smoothed; fringe
+needs `_CliffFootFringeColour.a > 0` (off when unresolved, never white). Strip B channel re-authored as merging rounded clumps.
+`wallFaceShade01` NightBlue 0.61 -> 0.40, DuskOlive 0.53 -> 0.34, RainGrey 0.62 -> 0.44 (D-20: FROZEN from here). Edges3 fringe off.
+`TerrainSurfaceTileMeshBuilder.FaceLeanDegreesForWallHeight`: was 63 deg at <= 1 m easing to 8 deg at >= 2.5 m; now 8 deg at every
+height (`TallWallLeanDegrees`), so the foot sits 0.14 x height out (0.6 m step: 1.18 m -> 0.084 m). Walls >= 2.5 m compute
+identically. Fixture `FaceLeanFollowsWallHeight` re-pinned to the new rule. `RecreationWallFootShadow` z 0.30 -> 0 (D-22).
+
+**Measured (rim_margin_measure):** top/face 1.03 / 0.94 / 1.01. The number did not follow the shade change, while the picture
+clearly did (face much darker, margin visibly lighter than the face on Edges1). The script's six fixed rim points land partly in
+cloud-dapple shadow on the top and on dabs; its ratio is NOT trusted until its sample points are re-picked on lit margin only.
+Per spec section 1 item 10 the picture decides.
+
+**Verdict (director: Edges1 and Edges3 at full size):**
+- Edges1: for the first time every zone reads in order with no band, stripe or lip anywhere: snow fill -> the wall's own rock as a
+  lit margin with rounded snow patches -> thin dark rim line with sparse small dabs -> ONE calm dark face with vertical cracks
+  only -> rounded pale clumps riding up the foot -> contact darkening and the real cast shadow on the lower ground. Remaining by
+  my look: the left tier's margin is thin; the foot clumps are sparse against the reference's near-continuous irregular fringe;
+  the cast shadow's lower edge is fairly hard.
+- Edges3: the aprons are GONE. Each plateau is a low slab with a narrow dark riser. Remaining: the margin is a near-constant-width
+  dark ring with an outline stroke; a second lower ledge shows under each slab at the waterline; shelf tops are pale.
+- Shared default changed: low ledges in every world are now near-vertical risers (Phase 2: check RandomWorld, CampLoop, TerrainWorld).
+
+**Next:** terrain fixtures once (re-pinned relief and lean tests have never run); three scene verifiers on round 12; round 13
+from their rows.

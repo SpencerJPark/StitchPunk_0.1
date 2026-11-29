@@ -275,12 +275,14 @@ namespace StitchPunk.Tests
             List<float> tallWallNormalHeights = MidWallNormalHeights(4f);
             Assert.That(lowWallNormalHeights.Count, Is.GreaterThan(0));
             Assert.That(tallWallNormalHeights.Count, Is.GreaterThan(0));
-            float lowestLowWallNormalHeight = float.MaxValue;
-            foreach (float normalHeight in lowWallNormalHeights) lowestLowWallNormalHeight = Mathf.Min(lowestLowWallNormalHeight, normalHeight);
+            float highestLowWallNormalHeight = 0f;
+            foreach (float normalHeight in lowWallNormalHeights) highestLowWallNormalHeight = Mathf.Max(highestLowWallNormalHeight, normalHeight);
             float tallWallNormalHeightSum = 0f;
             foreach (float normalHeight in tallWallNormalHeights) tallWallNormalHeightSum += normalHeight;
             float tallWallAverageNormalHeight = tallWallNormalHeightSum / tallWallNormalHeights.Count;
-            Assert.That(lowestLowWallNormalHeight, Is.GreaterThanOrEqualTo(Mathf.Sin(55f * Mathf.Deg2Rad)), "a 0.8 m ledge leans like a slope");
+            Assert.That(highestLowWallNormalHeight, Is.LessThanOrEqualTo(Mathf.Sin(14f * Mathf.Deg2Rad)), "a 0.8 m ledge is a narrow riser, not an apron");
+            Assert.That(0.6f * Mathf.Tan(TerrainSurfaceTileMeshBuilder.FaceLeanDegreesForWallHeight(0.6f) * Mathf.Deg2Rad), Is.LessThanOrEqualTo(0.15f), "a 0.6 m wall's foot is within 0.15 m of its rim");
+            Assert.AreEqual(8f, TerrainSurfaceTileMeshBuilder.FaceLeanDegreesForWallHeight(6f), 1e-4f, "a 6 m wall keeps its lean");
             Assert.That(tallWallAverageNormalHeight, Is.InRange(Mathf.Sin(4f * Mathf.Deg2Rad), Mathf.Sin(14f * Mathf.Deg2Rad)), "a 4 m wall is near vertical");
         }
 

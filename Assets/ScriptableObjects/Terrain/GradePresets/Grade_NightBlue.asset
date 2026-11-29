@@ -29,7 +29,7 @@ MonoBehaviour:
   saturation: -25
   hueShift: 0
   wallFaceColour: {r: 0.55, g: 0.62, b: 0.87, a: 1}
-  wallFaceShade01: 0.61
+  wallFaceShade01: 0.4
   wallLipColour: {r: 0.55, g: 0.62, b: 0.87, a: 1}
   wallFootColour: {r: 0.46, g: 0.51, b: 0.72, a: 1}
   wallFaceAtlas: {fileID: 0}

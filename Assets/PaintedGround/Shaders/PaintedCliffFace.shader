@@ -70,7 +70,7 @@ Shader "Painted/CliffFace"
         float4 _CliffFaceColour;
         float4 _CliffLipColour;
         float4 _CliffFootColour;
-        float4 _CliffFootFringeColour; // lower ground's own fill colour at the foot; 0 = fall back to the snow colour
+        float4 _CliffFootFringeColour; // rgb lower ground's own fill colour at the foot, a fringe strength 0-1; default 0 = fringe off
         float4 _CliffFootContactShadow; // x strength 0-1, y width metres; default 0 = off
         float  _CliffGradeColoursEnabled;
         float  _CliffFaceShade;
@@ -601,11 +601,7 @@ Shader "Painted/CliffFace"
                 float rimTransitionClampFade = 1.0 - smoothstep(0.85, 1.0, rimTransitionDepthFraction);
                 float rimTransitionLowerHalfFade = 1.0;
                 float3 faceAlbedoUnderRimCaps = albedo;
-                if (!isPaintedStep)
-                {
-                    float3 marginRockValue = faceColour * 1.25;
-                    albedo = lerp(albedo, marginRockValue, rimTransitionStrip.g * _RimTransition.y * 0.10);
-                }
+                // Round 12A (D-21): the strip G face ramp no longer lightens the face; the face has no lightening term.
 
                 if (!isPaintedStep && dot(_CliffSnowCover, 1.0) > 0.0)
                 {
@@ -647,10 +643,11 @@ Shader "Painted/CliffFace"
                                                                float2(ddy(footFringeU), ddy(footFringeV))).b;
                 float footFringeGate = (!isPaintedStep && wallFootClimbMetres > 0.0001) ? 1.0 : 0.0;
                 float footFringeMask = smoothstep(0.35, 0.65, footFringeStripB) * (1.0 - smoothstep(0.7, 0.85, footFringeV)) * saturate(wallFootClimbMetres * 4.0) * footFringeGate;
-                // No per-grade lower-ground fill property exists (_CliffFootColour is the wall's own foot tint), so the snow colour stands in.
-                float3 footFringeColour = dot(_CliffFootFringeColour.rgb, float3(1.0, 1.0, 1.0)) > 0.0001 ? _CliffFootFringeColour.rgb : _CliffSnowColour.rgb * 0.82;
-                albedo = lerp(albedo, footFringeColour, footFringeMask);
-                albedo *= 1.0 - saturate(_CliffFootContactShadow.x) * (1.0 - smoothstep(0.0, max(_CliffFootContactShadow.y, 0.01), heightAboveFoot));
+                // Round 12A: the fringe is the lower ground's own fill (rgb) and is OFF when the scene sets no colour (a = 0): never white.
+                albedo = lerp(albedo, _CliffFootFringeColour.rgb, footFringeMask * saturate(_CliffFootFringeColour.a));
+                // Cubic falloff: strength at the foot, zero value and zero slope at the top edge (no knee).
+                float footContactFalloff = 1.0 - saturate(heightAboveFoot / max(_CliffFootContactShadow.y, 0.01));
+                albedo *= 1.0 - saturate(_CliffFootContactShadow.x) * footContactFalloff * footContactFalloff * footContactFalloff;
 
                 if (!isPaintedStep && _RimTransition.x > 0.0001)
                 {
