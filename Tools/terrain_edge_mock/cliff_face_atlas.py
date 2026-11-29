@@ -485,9 +485,40 @@ def apply_ragged_lip(image, rng, lip_image):
     return image
 
 
+ROCK_SOFT_FOLD_AMPLITUDE = 9.0
+ROCK_SOFT_CRACK_COUNT = 7
+ROCK_SOFT_CRACK_VALUE = 78.0
+ROCK_SOFT_CRACK_STRENGTH = 0.75
+
+
+def build_rock_soft_body(body_rng):
+    # One dark mass: broad vertical folds with no hard column edges; cracks are few, thin and fade along their length.
+    folds = periodic_noise(BODY_ROWS, WIDTH, 26.0, 300.0, body_rng)
+    wide_folds = periodic_noise(BODY_ROWS, WIDTH, 70.0, 180.0, body_rng)
+    strata = periodic_noise(BODY_ROWS, WIDTH, 120.0, 45.0, body_rng)
+    cloud = periodic_noise(BODY_ROWS, WIDTH, 30.0, 30.0, body_rng)
+    grain = periodic_noise(BODY_ROWS, WIDTH, 1.6, 1.6, body_rng)
+    body = (ROCK_BODY_TARGET + ROCK_SOFT_FOLD_AMPLITUDE * (0.7 * folds + 0.5 * wide_folds)
+            + 3.5 * strata + 3.0 * cloud + 1.5 * grain)
+
+    period = BODY_ROWS
+    crack_layer = np.zeros((3 * period, WIDTH), dtype=np.float32)
+    for _ in range(ROCK_SOFT_CRACK_COUNT):
+        length_px = (0.3 + 0.6 * body_rng.beta(1.3, 1.8)) * period
+        start_y = body_rng.uniform(period + 14.0, 2 * period - 14.0 - length_px)
+        walk_forked_crack(crack_layer, body_rng, body_rng.uniform(0.0, WIDTH), start_y, length_px,
+                          90.0 + body_rng.uniform(-14.0, 14.0), period + 12, 2 * period - 12, 0)
+    crack_alpha = cv2.GaussianBlur(np.clip(crack_layer[period:2 * period], 0.0, 1.0), (0, 0), 1.2)
+    fade = smoothstep(-2.2, -0.2, periodic_noise(BODY_ROWS, WIDTH, 6.0, 90.0, body_rng))
+    crack_alpha = crack_alpha * fade * ROCK_SOFT_CRACK_STRENGTH
+    return body * (1.0 - crack_alpha) + ROCK_SOFT_CRACK_VALUE * crack_alpha
+
+
 def build_rock():
     rng = np.random.default_rng(1109)
-    body, widths = build_rock_body(rng)
+    build_rock_body(rng)  # kept only to advance the shared rng so the foot and lip stay identical
+    body = build_rock_soft_body(np.random.default_rng(1811))
+    widths = np.array([1.0])
     raw_mean = float(body.mean())
     body = body + (ROCK_BODY_TARGET - raw_mean)
     image = assemble_banded_image(body)
@@ -1380,8 +1411,8 @@ def build_plateau_stacked():
     rng = np.random.default_rng(PLATEAU_STACKED_SEED)
     labels = build_plateau_stacked_labels(rng)
     grid_x, grid_y = np.meshgrid(np.arange(WIDTH, dtype=np.float32), np.arange(HEIGHT, dtype=np.float32))
-    warp_x = grid_x + 16.0 * periodic_noise(HEIGHT, WIDTH, 40.0, 40.0, rng).astype(np.float32)
-    warp_y = grid_y + 12.0 * periodic_noise(HEIGHT, WIDTH, 50.0, 30.0, rng).astype(np.float32)
+    warp_x = grid_x + 34.0 * periodic_noise(HEIGHT, WIDTH, 45.0, 45.0, rng).astype(np.float32) + 3.0 * periodic_noise(HEIGHT, WIDTH, 14.0, 14.0, rng).astype(np.float32)
+    warp_y = grid_y + 26.0 * periodic_noise(HEIGHT, WIDTH, 55.0, 35.0, rng).astype(np.float32) + 3.0 * periodic_noise(HEIGHT, WIDTH, 14.0, 14.0, rng).astype(np.float32)
     labels = cv2.remap(labels.astype(np.float32), warp_x, warp_y, cv2.INTER_NEAREST, borderMode=cv2.BORDER_WRAP).astype(np.int32)
     label_count = int(labels.max()) + 1
     row_grid = np.broadcast_to(np.arange(HEIGHT, dtype=np.float32)[:, None], (HEIGHT, WIDTH))
@@ -1411,26 +1442,40 @@ def build_plateau_stacked():
     padded_right_edge = np.concatenate([right_edge[:, -wrap_pad:], right_edge, right_edge[:, :wrap_pad]], axis=1)
     distance_to_edge = cv2.distanceTransform((1 - padded_any_edge).astype(np.uint8), cv2.DIST_L2, 5)[:, wrap_pad:-wrap_pad]
     distance_to_right_edge = cv2.distanceTransform((1 - padded_right_edge).astype(np.uint8), cv2.DIST_L2, 5)[:, wrap_pad:-wrap_pad]
-    crevice_amount = 1.0 - smoothstep(0.0, 6.0, distance_to_edge)
-    value = value * (1.0 - 0.40 * crevice_amount)
-    left_side_amount = 1.0 - smoothstep(0.0, 7.0, distance_to_right_edge)
-    value = value * (1.0 - 0.15 * left_side_amount)
+    # Big rounded masses: shade falls off toward every mass edge, leaving broad dark recesses between masses.
+    crevice_amount = 1.0 - smoothstep(0.0, 44.0, distance_to_edge)
+    dome = smoothstep(0.0, 70.0, distance_to_edge)
+    value = value * (0.80 + 0.26 * dome)
+    value = value * (1.0 - 0.50 * crevice_amount ** 1.6)
+    value = blur_wrapped(value.astype(np.float32), 3.0)
+    left_side_amount = 1.0 - smoothstep(0.0, 20.0, distance_to_right_edge)
+    value = value * (1.0 - 0.12 * left_side_amount)
 
     value = value + 0.012 * periodic_noise(HEIGHT, WIDTH, 1.5, 1.5, rng) + 0.02 * periodic_noise(HEIGHT, WIDTH, 22.0, 16.0, rng)
     depth = 1.0 - 0.38 * smoothstep(0.0, 1.0, np.clip(row_grid / (7.0 * PIXELS_PER_METER), 0.0, 1.0))
     value = value * depth
 
-    crevice = dilate_wrapped(any_edge, 5).astype(np.float32)
+    crevice = dilate_wrapped(any_edge, 3).astype(np.float32)
     gap_noise = periodic_noise(HEIGHT, WIDTH, 60.0, 60.0, rng)
-    gap_threshold = float(np.quantile(gap_noise[any_edge > 0], 0.15))
-    breaks = (gap_noise > gap_threshold).astype(np.float32)
+    gap_threshold = float(np.quantile(gap_noise[any_edge > 0], 0.62))
+    breaks = (gap_noise > gap_threshold + 0.3).astype(np.float32)
     ink = crevice * breaks
     crack_mask = np.zeros((HEIGHT, WIDTH), np.float32)
     for _ in range(int(rng.integers(6, 11))):
         walk_crack(crack_mask, rng, rng.uniform(0.0, WIDTH), rng.uniform(20.0, 500.0),
                    rng.uniform(1.0, 4.0) * PIXELS_PER_METER, rng.uniform(-8.0, 8.0), "vertical", 1, 4.0, 900.0)
-    crack_mask = dilate_wrapped((crack_mask > 0.1).astype(np.uint8), 3).astype(np.float32)
-    ink_alpha = np.clip(np.maximum(blur_wrapped(ink, 0.6), 0.9 * blur_wrapped(crack_mask, 0.5)), 0.0, 1.0)
+    crack_mask = dilate_wrapped((crack_mask > 0.1).astype(np.uint8), 2).astype(np.float32)
+    hatch_mask = np.zeros((HEIGHT, WIDTH), np.float32)
+    hatch_rng = np.random.default_rng(PLATEAU_STACKED_SEED + 7)
+    for _ in range(320):
+        hatch_x = int(hatch_rng.integers(0, WIDTH))
+        hatch_y = int(hatch_rng.integers(90, HEIGHT - 20))
+        if crevice_amount[hatch_y, hatch_x] < 0.6 or hatch_rng.random() < 0.55:
+            continue
+        for stroke in range(int(hatch_rng.integers(3, 6))):
+            stroke_x = hatch_x + stroke * 11.0
+            draw_wrapped_segment(hatch_mask, (stroke_x, hatch_y), (stroke_x - 26.0, hatch_y + 52.0), 2)
+    ink_alpha = np.clip(np.maximum(0.8 * blur_wrapped(ink, 0.8), np.maximum(0.8 * blur_wrapped(crack_mask, 0.6), 0.45 * blur_wrapped(np.clip(hatch_mask, 0.0, 1.0), 0.5))), 0.0, 1.0)
     ink_contribution = float((PLATEAU_STACKED_INK_VALUE * ink_alpha).mean())
     open_value_mean = float((np.clip(value, 0.0, 1.0) * (1.0 - ink_alpha)).mean())
     value = np.clip(value, 0.0, 1.0) * ((PLATEAU_STACKED_TARGET_BODY_MEAN - ink_contribution) / open_value_mean)
@@ -1448,13 +1493,68 @@ def build_plateau_stacked():
     return grey, alpha
 
 
+PLATEAU_SOFT_SEED = 207
+PLATEAU_SOFT_RECESS_RATIO = 0.6
+
+
+def build_plateau_soft_body(rng):
+    # A few big smooth planes: terraced low-frequency field, broad soft recesses where planes meet, no strokes.
+    row_grid = np.broadcast_to(np.arange(HEIGHT, dtype=np.float32)[:, None], (HEIGHT, WIDTH))
+    field = periodic_noise(HEIGHT, WIDTH, 260.0, 80.0, rng).astype(np.float32)
+    field = field + 0.12 * periodic_noise(HEIGHT, WIDTH, 70.0, 30.0, rng).astype(np.float32)
+    terrace = field * 0.62 + 0.5
+    fraction = terrace - np.floor(terrace)
+    ledge = np.exp(-((fraction - 0.5) / 0.12) ** 2).astype(np.float32)
+    recess = blur_wrapped(ledge, 9.0)
+    recess = recess / float(recess.max())
+    plane_tone = 0.60 + 0.05 * periodic_noise(HEIGHT, WIDTH, 100.0, 40.0, rng).astype(np.float32)
+    lit_top = smoothstep(0.55, 0.30, fraction) * smoothstep(0.0, 0.2, fraction) * 0.10
+    value = plane_tone + lit_top
+    value = value * (1.0 - (1.0 - PLATEAU_SOFT_RECESS_RATIO) * recess)
+    value = value + 0.02 * periodic_noise(HEIGHT, WIDTH, 30.0, 20.0, rng) + 0.008 * periodic_noise(HEIGHT, WIDTH, 1.5, 1.5, rng)
+    value = value * (1.0 - 0.30 * smoothstep(0.0, 1.0, np.clip(row_grid / (7.0 * PIXELS_PER_METER), 0.0, 1.0)))
+    value = blur_wrapped(value.astype(np.float32), 2.0)
+
+    crack_mask = np.zeros((HEIGHT, WIDTH), np.float32)
+    for _ in range(int(rng.integers(3, 7))):
+        walk_crack(crack_mask, rng, rng.uniform(0.0, WIDTH), rng.uniform(20.0, 600.0),
+                   rng.uniform(1.0, 3.0) * PIXELS_PER_METER, rng.uniform(-10.0, 10.0), "vertical", 1, 4.0, 900.0)
+    crack_alpha = 0.7 * blur_wrapped((crack_mask > 0.1).astype(np.float32), 0.7)
+
+    darkest_threshold = float(np.quantile(recess[recess > 0.2], 0.90))
+    column_index = np.arange(WIDTH, dtype=np.float32)[None, :]
+    stripes = (np.mod(column_index + row_grid * 0.5, 9.0) < 1.6).astype(np.float32)
+    hatch_alpha = 0.35 * blur_wrapped(stripes * (recess >= darkest_threshold), 0.5)
+
+    ink_alpha = np.clip(np.maximum(crack_alpha, hatch_alpha), 0.0, 1.0)
+    ink_value = 0.15
+    ink_contribution = float((ink_value * ink_alpha).mean())
+    open_mean = float((np.clip(value, 0.0, 1.0) * (1.0 - ink_alpha)).mean())
+    value = np.clip(value, 0.0, 1.0) * ((PLATEAU_STACKED_TARGET_BODY_MEAN - ink_contribution) / open_mean)
+    value = value * (1.0 - ink_alpha) + ink_value * ink_alpha
+    return np.clip(value, 0.0, 1.0), ink_alpha
+
+
+def build_plateau_soft():
+    rng = np.random.default_rng(PLATEAU_SOFT_SEED)
+    value, ink_alpha = build_plateau_soft_body(rng)
+    warm_field = periodic_noise(HEIGHT, WIDTH, 120.0, 60.0, rng)
+    warmth = smoothstep(0.4, 1.4, warm_field) * 0.40 * (1.0 - ink_alpha)
+    grey = np.clip(value * 255.0, 0, 255).astype(np.uint8)
+    alpha = (255 - np.round(255.0 * np.clip(warmth, 0.0, 1.0))).astype(np.uint8)
+    print("PlateauSoft mean %.3f warm area %.3f" % (grey.mean() / 255.0, (1.0 - alpha / 255.0).mean()))
+    return grey, alpha
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--style", default="Rock", choices=sorted(list(STYLES) + ["Strata", "Plateau", "PlateauBlocks", "PlateauLegacy"]))
+    parser.add_argument("--style", default="Rock", choices=sorted(list(STYLES) + ["Strata", "Plateau", "PlateauStacked", "PlateauBlocks", "PlateauLegacy"]))
     parser.add_argument("--out", required=True)
     arguments = parser.parse_args()
     alpha = None
     if arguments.style == "Plateau":
+        grey, alpha = build_plateau_soft()
+    elif arguments.style == "PlateauStacked":
         grey, alpha = build_plateau_stacked()
     elif arguments.style == "PlateauBlocks":
         grey, alpha = build_plateau_blocks()

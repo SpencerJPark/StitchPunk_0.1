@@ -276,10 +276,11 @@ public static class EdgeRecreationScenes
         // Round 11: shallow water is translucent and lighter toward the shore (the sea floor shows through).
         // Round 12: shelves read as pale concrete (.393 vs .322); more water over them.
         // Round 13: shallow alpha 0.62 with depth soften 2.0 m: shelf .331 vs .322 (0.72 overshot to .235).
-        ("_ShallowColor", new Vector4(0.30f, 0.35f, 0.38f, 0.62f)),
+        ("_ShallowColor", new Vector4(0.30f, 0.35f, 0.38f, 0.58f)),
         ("_DeepColor", new Vector4(0.26f, 0.37f, 0.44f, 1.0f)),
         // Round 15: grey pebble shoals, not pale flat blobs (0.35 m islands at full alpha read as camouflage).
-        ("_IslandColor", new Vector4(0.62f, 0.64f, 0.63f, 0.85f)),
+        // Round 18 (owner: pale outlined blobs): island strength (alpha) 0.85 -> 0 turns the islands off.
+        ("_IslandColor", new Vector4(0.62f, 0.64f, 0.63f, 0f)),
         // One 3 m kelp blotch at alpha .5 read as a black hole in the left water (round 6).
         ("_KelpColor", new Vector4(0.12f, 0.20f, 0.24f, 0.3f))
     };
@@ -361,6 +362,8 @@ public static class EdgeRecreationScenes
             nightBlue.cloudStretchAlongWind = 2f;
             // The back-lit face sees mostly ambient; a higher share carries the diagonal dapple band across it (round 9).
             nightBlue.cloudAmbientShare = 0.9f;
+            // Round 18: no dashed rim ink at the wall top; the edge is drawn by the band ramp alone.
+            nightBlue.wallRimInkOff = 1f;
             EditorUtility.SetDirty(nightBlue);
         }
 
@@ -391,6 +394,8 @@ public static class EdgeRecreationScenes
             duskOlive.wallSnowDabSizeScale = 1.8f;
             // Round 16: dabs could not make moss droop read (sliced at a per-pixel coverage line); the rim cover hangs as 0.3-1.2 m lobes.
             duskOlive.wallSnowDroop = new Vector4(1f, 0.3f, 1.2f, 0.7f);
+            // Round 18: no dashed rim ink at the wall top.
+            duskOlive.wallRimInkOff = 1f;
             EditorUtility.SetDirty(duskOlive);
         }
 
@@ -409,6 +414,10 @@ public static class EdgeRecreationScenes
             // Round 10 (observer): a brown dirt slope in the needles' own colour family with needle litter, not a grey stone band.
             rainGrey.wallLowBankColour = new Color(0.24f, 0.19f, 0.15f);
             rainGrey.wallLowBankShape = new Vector3(1f, 1f, 0.15f);
+            // Round 18: no rim ink; the ~1.7 m sand step draws one flat wet-rock colour (the needles earth-skin wall is unaffected).
+            rainGrey.wallRimInkOff = 1f;
+            rainGrey.wallPaintedStepMaxHeightMetres = 1.9f;
+            rainGrey.wallPaintedStepColour = new Color(0.22f, 0.23f, 0.24f);
             EditorUtility.SetDirty(rainGrey);
         }
     }
@@ -427,6 +436,7 @@ public static class EdgeRecreationScenes
         Color topColour;
         Color footColour;
         Vector4 ink;
+        Vector4 topRamp;
         Vector4 widthShape;
         float dabCoreRatio;
         if (referenceNumber == 1)
@@ -437,7 +447,9 @@ public static class EdgeRecreationScenes
             widthClamp = new Vector4(0.12f, 2.8f, 0f, 0f);
             topColour = new Color(0.40f, 0.43f, 0.54f);
             footColour = new Color(0.40f, 0.44f, 0.55f);
-            ink = new Vector4(1.5f, 0.55f, 0.8f, 0.35f);
+            // Round 18: no ink along the band edge; a soft top ramp fades the band into the fill.
+            ink = new Vector4(1.5f, 0f, 0.8f, 0.35f);
+            topRamp = new Vector4(0.6f, 0.25f, 0.7f, 0f);
             widthShape = new Vector4(9f, 0.15f, 1.3f, 0.35f);
             // Round 16 (observer: the rim ended in bare rock): more of the top's snow dabs survive on the slab band, out to the edge.
             dabCoreRatio = 2.6f;
@@ -445,11 +457,13 @@ public static class EdgeRecreationScenes
         else if (referenceNumber == 2)
         {
             bandFootLayers = new Vector4(1f, 1f, 1f, 0f);
-            widthPerWallMetre = new Vector4(0.12f, 0.12f, 0f, 0f);
+            // Round 18: a thin chipped lip (x 0.12 -> 0.06), no ink, soft top ramp.
+            widthPerWallMetre = new Vector4(0.06f, 0.12f, 0f, 0f);
             widthClamp = new Vector4(0.12f, 1.6f, 0f, 0f);
             topColour = new Color(0.44f, 0.42f, 0.38f);
             footColour = new Color(0.34f, 0.30f, 0.25f);
-            ink = new Vector4(1.5f, 0.8f, 0f, 0.3f);
+            ink = new Vector4(1.5f, 0f, 0f, 0.3f);
+            topRamp = new Vector4(0.5f, 0.2f, 0.6f, 0f);
             widthShape = new Vector4(8f, 0.1f, 1.5f, 0.3f);
             dabCoreRatio = 2.4f;
         }
@@ -457,15 +471,18 @@ public static class EdgeRecreationScenes
         {
             // Round 13: mottled wet rock (the dark cobble band swallowed the sand), long thin and long wide stretches, ~0-2.2 m.
             // The sand step is only ~1.7 m tall and the reference rock band is ~1-2 m, hence the wider top band.
-            bandFootLayers = new Vector4(1f, 1f, 0f, 0f);
+            // Round 18: no talus cobbles at the sand foot (bandFootLayers (1,1,0,0) -> zero), no ink, wide soft top ramp.
+            bandFootLayers = Vector4.zero;
             // Round 17: with edge tiles on, the band width is measured against a fixed 4 m wall, so these are scaled to the 1.7 m step.
-            widthPerWallMetre = new Vector4(0.17f, 0.1f, 0f, 0f);
+            // Round 18a (observer: the pale band read as a raised grey tray): a dark wet-rock wash ~0.4-1.1 m wide all round (18b at ~1-2.5 m ate the sand).
+            widthPerWallMetre = new Vector4(0.2f, 0.1f, 0f, 0f);
             widthClamp = new Vector4(0.35f, 2.5f, 0f, 0f);
-            topColour = new Color(0.50f, 0.52f, 0.54f);
+            topColour = new Color(0.30f, 0.31f, 0.32f);
             footColour = new Color(0.45f, 0.47f, 0.48f);
-            ink = new Vector4(1.5f, 0.8f, 0f, 0.25f);
-            // Round 14 (observer: the band ringed the sand evenly): a negative minimum cuts long stretches to zero; wide only where noise peaks.
-            widthShape = new Vector4(11f, -1.4f, 2.4f, 0.3f);
+            ink = new Vector4(1.5f, 0f, 0f, 0.25f);
+            topRamp = new Vector4(0.8f, 0.25f, 0.5f, 0f);
+            // Round 14 (observer: the band ringed the sand evenly): wide only where noise peaks. Round 18a: minimum 0.35, not negative (zero stretches left a pale tray edge).
+            widthShape = new Vector4(11f, 0.5f, 1.4f, 0.3f);
             dabCoreRatio = 2.4f;
         }
         if (groundMaterial.HasProperty("_EdgeBandSlabTex")) groundMaterial.SetTexture("_EdgeBandSlabTex", slabTexture);
@@ -478,6 +495,7 @@ public static class EdgeRecreationScenes
         if (groundMaterial.HasProperty("_EdgeBandTopColour")) groundMaterial.SetColor("_EdgeBandTopColour", topColour);
         if (groundMaterial.HasProperty("_EdgeBandFootColour")) groundMaterial.SetColor("_EdgeBandFootColour", footColour);
         if (groundMaterial.HasProperty("_EdgeBandInk")) groundMaterial.SetVector("_EdgeBandInk", ink);
+        if (groundMaterial.HasProperty("_EdgeBandTopRamp")) groundMaterial.SetVector("_EdgeBandTopRamp", topRamp);
         if (groundMaterial.HasProperty("_EdgeBandWidthShape")) groundMaterial.SetVector("_EdgeBandWidthShape", widthShape);
         if (groundMaterial.HasProperty("_EdgeBandDabCoreRatio")) groundMaterial.SetFloat("_EdgeBandDabCoreRatio", dabCoreRatio);
         // Round 16 (observer: the Edges1 foot lost its snow): the foot drift dabs are drawn again over the rubble band.
@@ -507,6 +525,15 @@ public static class EdgeRecreationScenes
         {
             Texture2D mottleTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_Mottle.png");
             if (mottleTexture != null) slabTexture = mottleTexture;
+            // Round 18: a smooth dark wash band, no plates; falls back to the mottle when missing.
+            Texture2D wetRockTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_WetRock.png");
+            if (wetRockTexture != null) slabTexture = wetRockTexture;
+        }
+        else
+        {
+            // Round 18: big plates with few cracks instead of the busy slab; falls back to the old slab when missing.
+            Texture2D snowSlabTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_SnowSlab.png");
+            if (snowSlabTexture != null) slabTexture = snowSlabTexture;
         }
         foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
         {

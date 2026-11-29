@@ -22,6 +22,8 @@ public class TerrainGradeApplier : MonoBehaviour
     static readonly int CliffGradeFaceAtlasMetresPropertyId = Shader.PropertyToID("_CliffGradeFaceAtlasMetres");
     static readonly int CliffWarmPlaneTintPropertyId = Shader.PropertyToID("_CliffWarmPlaneTint");
     static readonly int CliffLowBankPropertyId = Shader.PropertyToID("_CliffLowBank");
+    static readonly int CliffPaintedStepPropertyId = Shader.PropertyToID("_CliffPaintedStep");
+    static readonly int CliffRimInkOffPropertyId = Shader.PropertyToID("_CliffRimInkOff");
     static readonly int CliffWallShapePropertyId = Shader.PropertyToID("_CliffWallShape");
     static readonly int CliffSnowDroopPropertyId = Shader.PropertyToID("_CliffSnowDroop");
 
@@ -62,6 +64,8 @@ public class TerrainGradeApplier : MonoBehaviour
         Shader.SetGlobalVector(CliffSnowCoverPropertyId, Vector4.zero);
         Shader.SetGlobalFloat(CliffGradeColoursEnabledPropertyId, 0f);
         Shader.SetGlobalFloat(CliffGradeFaceAtlasEnabledPropertyId, 0f);
+        Shader.SetGlobalVector(CliffPaintedStepPropertyId, Vector4.zero);
+        Shader.SetGlobalFloat(CliffRimInkOffPropertyId, 0f);
         hasApplied = false;
     }
 
@@ -108,6 +112,9 @@ public class TerrainGradeApplier : MonoBehaviour
         Shader.SetGlobalVector(CliffWarmPlaneTintPropertyId, (Vector4)preset.wallWarmPlaneTint.linear);
         Color lowBankLinear = preset.wallLowBankColour.linear;
         Shader.SetGlobalVector(CliffLowBankPropertyId, new Vector4(lowBankLinear.r, lowBankLinear.g, lowBankLinear.b, preset.wallLowBankMaxHeightMetres));
+        Color stepLinear = preset.wallPaintedStepColour.linear;
+        Shader.SetGlobalVector(CliffPaintedStepPropertyId, new Vector4(stepLinear.r, stepLinear.g, stepLinear.b, preset.wallPaintedStepMaxHeightMetres));
+        Shader.SetGlobalFloat(CliffRimInkOffPropertyId, preset.wallRimInkOff);
         Shader.SetGlobalVector(CliffWallShapePropertyId, new Vector4(preset.wallLowBankShape.x, preset.wallLowBankShape.y, preset.wallLowBankShape.z, preset.wallSnowDabSizeScale));
         Shader.SetGlobalVector(CliffSnowDroopPropertyId, preset.wallSnowDroop);
         if (preset.wallFaceAtlas != null)

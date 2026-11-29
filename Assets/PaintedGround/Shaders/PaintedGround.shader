@@ -102,6 +102,7 @@ Shader "Painted/Ground"
         _EdgeBandWidthShape ("Edge band width shape (x noise wavelength m, 0 = off; y min fraction, z max fraction, w inner raggedness m)", Vector) = (0, 0, 0, 0)
         _EdgeBandDabCoreRatio ("Edge band top: ground this many times brighter than the band keeps its dabs", Float) = 2.4
         _EdgeBandFootKeepDrift ("Edge band foot: keep foot drift snow dabs 0-1", Float) = 0
+        _EdgeBandTopRamp ("Edge band top ramp (x width m, y darken 0-1, z texture pattern strength 0-1, w unused)", Vector) = (0, 0, 1, 0)
         _RimColor ("Highlight rim (A = strength)", Color) = (0.95, 0.92, 0.80, 0.55)
         _InkColor ("Ink line (A = strength)", Color) = (0.12, 0.10, 0.12, 0.75)
 
@@ -177,6 +178,7 @@ Shader "Painted/Ground"
             float4 _EdgeBandWidthShape;
             float  _EdgeBandDabCoreRatio;
             float  _EdgeBandFootKeepDrift;
+            float4 _EdgeBandTopRamp;
             float  _FringeSize;
             float  _FringeStretch;
             float  _SplatGradStep;
@@ -512,6 +514,7 @@ Shader "Painted/Ground"
                 float  edgeTileBandFootCoverage = 0.0;
                 float  edgeTileBandFootInk = 0.0;
                 float  edgeTileBandFromTiles = 0.0;
+                float  edgeTileBandTopRampAmount = 0.0;
             #if defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
                 // Same corner-tap scheme as the ink look below, on the edge-tile atlas; ink goes through PaintedFinish with the material's _InkColor.
                 float  edgeTileCellMetres = max(_GroundEdgeTileCellMetres, 0.1);
@@ -604,6 +607,12 @@ Shader "Painted/Ground"
                 }
                 float3 edgeBandPixelSplat = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (wxz - _SplatBounds.xy) * edgeSplatScale, 0).rgb;
                 float  edgeBandPixelInsideLayer = step(0.5, dot(edgeBandPixelSplat, edgeBandLayerMask) / edgeBandLayerMaskSum);
+                // Distance into the band layer from its painted edge, and the band width there; the ramp darkens the layer as it nears its band.
+                float edgeBandPixelLayerMetres = (dot(edgeBandPixelSplat, edgeBandLayerMask) / edgeBandLayerMaskSum - 0.5) * 8.0;
+                float edgeBandPixelTopWidth = EdgeBandTileWidthAt(wxz, 4.0, _EdgeBandWidthPerWallMetre.x, 11.3);
+                float edgeBandRampWidth = max(_EdgeBandTopRamp.x, 0.0001);
+                edgeTileBandTopRampAmount = (1.0 - smoothstep(edgeBandPixelTopWidth, edgeBandPixelTopWidth + edgeBandRampWidth, edgeBandPixelLayerMetres))
+                    * edgeBandPixelInsideLayer * edgeBandActive * step(0.0001, _EdgeBandTopRamp.x);
                 float3 edgeBandDiscardedColour; float edgeBandDiscardedRim;
                 float  edgeBandTopTileInk; float edgeBandTopTileCoverage;
                 float  edgeBandFootTileInk; float edgeBandFootTileCoverage;
@@ -811,11 +820,13 @@ Shader "Painted/Ground"
                     float topCut = IN.distanceToWallRim - topLocalWidth;
                     float topMask = 1.0 - smoothstep(-edgeBandRimDistanceAA, edgeBandRimDistanceAA, topCut);
                     topMask = edgeTileBandFromTiles > 0.5 ? edgeTileBandTopCoverage : topMask;
-                    float3 topBandColour = (float3)_EdgeBandTopColour.rgb * edgeBandSlabSample * 2.0;
+                    float3 topBandColour = (float3)_EdgeBandTopColour.rgb * lerp(float3(0.5, 0.5, 0.5), edgeBandSlabSample, _EdgeBandTopRamp.z) * 2.0;
                     // Snow dabs and other bright ground paint stay on top of the rock.
                     // Only dab cores survive (snow between dabs is ~2x the band): at 1.35 every snow pixel hid the band (round 12).
                     float topGroundIsBrighter = step(_EdgeBandDabCoreRatio * Luminance(topBandColour), Luminance(col));
                     topMask *= 1.0 - edgeBandKeepTopDabs * topGroundIsBrighter;
+                    // Upper surface darkens toward its band over the ramp width (reference: sand greys over 1-2 m before it tears).
+                    col = lerp(col, lerp(col, topBandColour, 0.5), saturate(edgeTileBandTopRampAmount * _EdgeBandTopRamp.y * edgeBandTopStrength));
                     col = lerp(col, topBandColour, saturate(topMask * edgeBandTopStrength));
                     edgeDebugBandMask = max(edgeDebugBandMask, saturate(topMask * edgeBandTopStrength));
                     float topInkMask = (1.0 - smoothstep(0.0, edgeBandInkPixelWidth * edgeBandRimDistanceAA, abs(topCut)))
@@ -844,7 +855,7 @@ Shader "Painted/Ground"
                     float footCut = IN.distanceToWallFoot - footLocalWidth;
                     float footMask = 1.0 - smoothstep(-edgeBandFootDistanceAA, edgeBandFootDistanceAA, footCut);
                     footMask = edgeTileBandFromTiles > 0.5 ? edgeTileBandFootCoverage : footMask;
-                    float3 footBandColour = (float3)_EdgeBandFootColour.rgb * edgeBandTalusSample * 2.0;
+                    float3 footBandColour = (float3)_EdgeBandFootColour.rgb * lerp(float3(0.5, 0.5, 0.5), edgeBandTalusSample, _EdgeBandTopRamp.z) * 2.0;
                     col = lerp(col, footBandColour, saturate(footMask * edgeBandFootStrength));
                     edgeDebugBandMask = max(edgeDebugBandMask, saturate(footMask * edgeBandFootStrength));
                     float footInkMask = (1.0 - smoothstep(0.0, edgeBandInkPixelWidth * edgeBandFootDistanceAA, abs(footCut)))

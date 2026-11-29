@@ -39,7 +39,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _EdgeBandSlabTex:
-        m_Texture: {fileID: 2800000, guid: b7a6e4c3439150946be6d0825f780b87, type: 3}
+        m_Texture: {fileID: 2800000, guid: a7bf1650a14717c4ab3f7b650b613d8d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _EdgeBandTalusTex:
@@ -83,6 +83,7 @@ Material:
     - _CliffTileSize: 6
     - _ContactShadowStrength: 0.6
     - _EdgeBandDabCoreRatio: 2.4
+    - _EdgeBandFootKeepDrift: 0
     - _EdgeBandTileMetres: 3
     - _FootDriftSourceLayer: 3
     - _FootDriftWidth: 1.2
@@ -112,11 +113,12 @@ Material:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
     - _EdgeBandFoot: {r: 1, g: 1, b: 1, a: 0}
     - _EdgeBandFootColour: {r: 0.34, g: 0.3, b: 0.25, a: 1}
-    - _EdgeBandInk: {r: 1.5, g: 0.8, b: 0, a: 0.3}
+    - _EdgeBandInk: {r: 1.5, g: 0, b: 0, a: 0.3}
     - _EdgeBandTop: {r: 0, g: 0, b: 0, a: 1}
     - _EdgeBandTopColour: {r: 0.44, g: 0.42, b: 0.38, a: 1}
+    - _EdgeBandTopRamp: {r: 0.5, g: 0.2, b: 0.6, a: 0}
     - _EdgeBandWidthClamp: {r: 0.12, g: 1.6, b: 0, a: 0}
-    - _EdgeBandWidthPerWallMetre: {r: 0.12, g: 0.12, b: 0, a: 0}
+    - _EdgeBandWidthPerWallMetre: {r: 0.06, g: 0.12, b: 0, a: 0}
     - _EdgeBandWidthShape: {r: 8, g: 0.1, b: 1.5, a: 0.3}
     - _FootDrift: {r: 0, g: 0, b: 0, a: 0}
     - _FootHatch: {r: 1, g: 0, b: 0, a: 0}
