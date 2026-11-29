@@ -146,3 +146,31 @@ XZ point covers the whole column below it. Spill on the wall must use wall coord
 **Next (round 4, two leads):** (A) shader: rim spill in wall coordinates fading within the shoulder, rounded shoulder shading with no
 knife line, margin gets the rock's own slab/crack texture and a wandering width. (B) scene geometry: Edges1 tier T-junction closed
 (no slot, no ribbon), Edges2 outcrop outline lobed on its left and bottom-right runs.
+
+## Entry 5 (2026-11-29, Phase 1 round 4: rim spill, shoulder, margin texture, tier join) — FAIL; R8 Edges1 join fixed, R3 strike 3
+
+**Changed.** `PaintedCliffFace.shader`: rim spill capped at depth `lerp(0.18,0.42,noise)` m with torn edge (was fade over rimDepth),
+`ringTerm` 0.85 -> 1.0; shoulder: `albedo = lerp(albedo, faceColour*0.85, upFacing*0.6)` then a 12 % lift at the rim fading over 0.45 m.
+`PaintedGround.shader`: margin width smoothstep edges 0.25/0.75 -> 0.38/0.62, slab contrast x2, inner edge distance jitter +-0.45 m,
+fill coverage = max of two patch scales (0.7 m, ~1.9 m); margin blends toward `_CliffFaceColour*1.12` over its first 0.6 m (weight 0.7).
+`EdgeRecreationScenes.cs`: `BuildEdges1MainPolygon` shares the tier's corner point; `Edges1LeftTierEastSide` now a near-vertical
+return (756,240)..(754,0); `Edges1LeftTierRim` 7 lobed points; `Edges2Rim` ends and `Edges2OutcropEastSide` (6 points) curved.
+
+**Verdict (director: Edges1 full size, Edges2/3 thumbnails; structure only):**
+
+| Scene | R1 | R2 | R3 | R8 | Biggest structural difference |
+|---|---|---|---|---|---|
+| Edges1 | closer: one continuous face, rim steps down at the join | FAIL: margin mostly hidden; where it shows it is rounded grey tabs | FAIL: the shoulder is now a saturated pale-lilac BAND of constant ~40 px with a hard torn lower edge and a thin dark line inside it | T-junction PASS by my look (needs a verifier): no slot, no seam | Pale lip band on the shoulder (spec section 1 item 8, second of the three wrong bevels, again) |
+| Edges2 | closer (lobed ends) | FAIL | FAIL: regular green triangle teeth along the rim and along the left bank | cap/lip FAIL | Toothed strip; face much paler than the ground (zone order reversed) |
+| Edges3 | PASS | closer: patchy darker margin on the sand | FAIL: stroked lip + inner contour rings on the shelves | shelves raised and pale (water still lowered) | Double outline strokes on every top |
+
+**Three-strike rule fires on R3** (rounds 2, 3, 4). Escalation 1 (spec section 5): author the rim-to-face transition as a texture.
+**Oscillation:** the shoulder lift (12 %) is a value answer to a structure problem; frozen out: next round removes it, no brightening
+term on the shoulder at all. The lip band has now come back twice by two different routes.
+
+**Decision D-8:** the rim transition is ONE authored mask strip in wall coordinates (u along the wall, v depth below the rim, from
+the shoulder to ~40 % of wall height): R = fill dab coverage in deliberate clusters thinning with depth, G = soft value ramp from
+the margin's value to the face's value with no edge. The shoulder has no colour of its own.
+
+**Next (round 5, two leads):** (A) shaders: D-8, delete the shoulder lift and its torn edge. (B) find and switch off the Edges2
+tooth strip (rim and bank) and the Edges3 lip / contour strokes through existing properties; report sources.
