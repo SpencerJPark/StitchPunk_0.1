@@ -690,10 +690,8 @@ Shader "Painted/CliffFace"
                     float2 formationGradY = float2(gradientY.x * formationAlongScale, gradientY.y * formationRowsPerMetre);
                     float4 formation = SAMPLE_TEXTURE2D_GRAD(_FormationAtlas, sampler_trilinear_repeat_aniso8, formationUv, formationGradX, formationGradY);
 
-                    float3 formationLipColour = useGradeColours ? _CliffLipColour.rgb : _LipColour.rgb;
                     float3 formationFootColour = useGradeColours ? _CliffFootColour.rgb : _FootColour.rgb;
                     float3 formationAlbedo = faceColour * (formation.r * 2.0);
-                    formationAlbedo = lerp(formationAlbedo, formationLipColour, formation.b);
                     formationAlbedo = lerp(formationAlbedo, formationFootColour, formation.a);
                     formationAlbedo = lerp(formationAlbedo, _FormationInkColour.rgb, formation.g * _FormationInkColour.a);
 
@@ -702,9 +700,11 @@ Shader "Painted/CliffFace"
                     PaintedLightingUnshadowedFace_float(IN.positionWS, normalWS, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
                                                         _NdotLInfluence, _PointLightBoost, formationFaceShade, formationFaceLighting);
                     float3 formationGroundLighting;
-                    PaintedLighting_float(IN.positionWS + float3(0.0, heightBelowTop * formation.b, 0.0), float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
+                    // The head is the same rock as the face: it only catches the top's light as the surface turns up (mesh normal), never a paler paint.
+                    float formationHeadTurn = smoothstep(0.25, 0.8, normalWS.y) * (1.0 - smoothstep(0.0, formationZoneMetres, heightBelowTop));
+                    PaintedLighting_float(IN.positionWS + float3(0.0, heightBelowTop * formationHeadTurn, 0.0), float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
                                           _ShadowStrength, _NdotLInfluence, _PointLightBoost, formationGroundLighting);
-                    float3 formationLighting = lerp(formationFaceLighting, formationGroundLighting, max(formation.b, formation.a));
+                    float3 formationLighting = lerp(formationFaceLighting, formationGroundLighting, max(formationHeadTurn, formation.a));
                     return half4((half3)MixFog(formationAlbedo * formationLighting, IN.fogFactor), 1);
                 }
                 float3 albedo = bodyValue * faceColour;
