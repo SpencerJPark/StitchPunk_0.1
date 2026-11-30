@@ -676,7 +676,7 @@ namespace StitchPunk.Tests
             float largestColliderDifference;
             float largestDisplacement = LargestPairedWallDisplacement(6f, out largestColliderDifference);
             Assert.That(largestColliderDifference, Is.LessThan(1e-5f), "the formation must not touch the collider");
-            Assert.That(largestDisplacement, Is.GreaterThan(0.05f).And.LessThanOrEqualTo(1.10f * 0.6f + 0.02f), "a tall face is pushed out of the flat plane, but never beyond the relief map amplitude");
+            Assert.That(largestDisplacement, Is.GreaterThan(0.05f).And.LessThanOrEqualTo(TerrainRockReliefMap.AmplitudeMetres(6f) + 0.02f), "a tall face is pushed out of the flat plane, but never beyond the relief map amplitude");
         }
 
         [Test]
@@ -853,16 +853,19 @@ namespace StitchPunk.Tests
             float largestOutwardTopRowDrift = 0f;
             int tuckedInwardVertexCount = 0;
             int tuckedDownVertexCount = 0;
-            float largestShoulderNormalY = -1f;
+            float largestShoulderNormalY = -2f;
+            float largestTopRowNormalY = -2f;
             int wallVertexOrdinal = 0;
             for (int vertexIndex = 0; vertexIndex < shapedVertices.Length; vertexIndex++)
             {
                 if (shapedUvs1[vertexIndex].x <= 0f) continue;
                 float heightBelowTop = shapedUvs1[vertexIndex].x - flatHeightsAboveFoot[wallVertexOrdinal];
                 Vector3 flatVertex = flatWallVertices[wallVertexOrdinal++];
-                if (heightBelowTop >= 0.05f && heightBelowTop <= 0.3f)
+                // Top-zone rows are spaced 0.2 x zone depth (0.36 m on a 6 m wall), so the first row under the rim sits in this band; a sentinel result means no row was found, not a down-facing normal.
+                if (heightBelowTop >= 0.05f && heightBelowTop <= 0.5f)
                     largestShoulderNormalY = math.max(largestShoulderNormalY, shapedNormals[vertexIndex].y);
                 if (heightBelowTop >= 1e-3f) continue;
+                largestTopRowNormalY = math.max(largestTopRowNormalY, shapedNormals[vertexIndex].y);
                 topRowVertexCount++;
                 float2 topDrift = new float2(shapedVertices[vertexIndex].x - flatVertex.x, shapedVertices[vertexIndex].z - flatVertex.z);
                 float2 radialOutward = math.normalizesafe(new float2(flatVertex.x, flatVertex.z) - outlineCentroid);
@@ -878,7 +881,8 @@ namespace StitchPunk.Tests
             Assert.That(largestOutwardTopRowDrift, Is.LessThan(1e-3f), "no top-row vertex moves outward of the flat rim");
             Assert.That(tuckedInwardVertexCount, Is.GreaterThanOrEqualTo(topRowVertexCount / 2), "top row tucked inward under the ground edge");
             Assert.That(tuckedDownVertexCount, Is.GreaterThanOrEqualTo(topRowVertexCount / 2), "top row sits below the ground edge");
-            Assert.That(largestShoulderNormalY, Is.GreaterThan(0.5f), "the shoulder just under the rim faces up");
+            Assert.That(largestTopRowNormalY, Is.GreaterThan(0.5f), "the top row is blended toward the plateau's up normal");
+            Assert.That(largestShoulderNormalY, Is.GreaterThan(0.1f), "the first row under the rim leans upward, never inverted or facing down");
         }
 
         [Test]

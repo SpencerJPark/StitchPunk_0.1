@@ -101,7 +101,8 @@ namespace StitchPunk.Tests
             Assert.LessOrEqual(largestProtrusionMetres, 0.22f + 1e-3f);
 
             float meanBottomRowMetres = TerrainRockReliefMap.MeanBottomRowProtrusionMetres(6f);
-            Assert.That(meanBottomRowMetres, Is.InRange(0.3f, 0.8f));
+            // Rule: the foot flare's mean reach is a real toe (at least 0.3 m on a 6 m wall) but never beyond the map amplitude; round 27's convex map measures about 0.83 x amplitude.
+            Assert.That(meanBottomRowMetres, Is.InRange(0.3f, TerrainRockReliefMap.AmplitudeMetres(6f)));
         }
     }
 }

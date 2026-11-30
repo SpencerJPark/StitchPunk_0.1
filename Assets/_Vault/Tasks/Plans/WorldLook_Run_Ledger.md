@@ -1084,3 +1084,40 @@ The look is ahead of the mesh's correctness. Holes and an inverted normal are re
 
 **Next (round 28):** mesh correctness first (the four fixtures: inverted normal under the rim, the two holes, displacement
 within the amplitude, low-wall amplitude), then the heads as distinct caps and crisper pillar edges. Build time to re-measure.
+
+## Entry 31 (2026-11-29, round 28: OWNER ACCEPTS THE SHAPE; mesh correctness; drawn edge art restored)
+
+**Owner on round 27:** "That's looking better, textures are still bad, but I'd call that good for shape. Could you add the edge
+images back in where it blends between the two with a drawn transition and then explain in depth how everything works."
+**RULE G-6:** the wall SHAPE is frozen at round 27 (pillar proportions, relief, heads, toes, lean). Texture and edge-blend work
+must not change it. Focus moves to textures and drawn transitions.
+
+**Mesh correctness (no look change). Fixtures 24 / 24.**
+- "Normal -1 under the rim" was the test's sentinel (no vertex in its 0.05-0.3 m band after the top rows were spaced evenly);
+  the band is now 0.5 m with explicit top-row and first-row checks. The mesh was not inverted.
+- The two holes were real: at a sharp corner two pieces sampled the relief at different along-wall positions for their shared
+  column. `ApplyWallRelief` now samples a shared end column once per coincident position and row; both pieces reuse it.
+- Stale bounds tied to `TerrainRockReliefMap.AmplitudeMetres` (face displacement <= amplitude + 0.02; mean toe 0.3 m..amplitude).
+
+**Drawn edge art (lead's inventory).** Tuft cards (`Textures/Tufts/EdgeTufts_*.png`, 4x2 clump cells, built on the CPU by
+`TerrainSurfaceTileAssembly.BuildEdgeTuftMesh` per palette layer with `edgeTuftAtlas`); edge-tile atlases
+(`EdgeTiles/T_EdgeAtlas_*.png`, 16-case dual grid, `_GROUND_EDGE_TILES`); `Ink/T_TransitionAtlas.png` (bristly, separate look);
+`EdgeBands/*.png` rock fills; `Cliffs/RimTransitionStrip.png`. Only Edges2's tufts had been switched off by this run (round 5);
+Edges1 and Edges3 never had tufts. The edge-tile atlas's use at the top had been replaced by the procedural `_RockMargin`.
+**Restored / added:** top fill -> rock boundary drawn through edge-tile atlas B on a 1 m grid (corners from
+`RockMarginCornerIsBareRock`, reach limiter 0.15-0.55 m, ink on the fill side `_EdgeBandInk.y * 0.6`); Edges2 tufts back at
+pre-run values (stone `EdgeTufts_MossCap` 4.0 / 0.95; grass, forest `EdgeTufts_ForestGrass` 1.6 / 0.85); Edges1 foot tufts NEW
+(dirt, grass, forest `EdgeTufts_FrostGrass` 1.0 / 0.6: the lead's choice, no pre-run value existed).
+
+**Cost:** heaviest tiles 226-293 ms (one 477 ms), 63,328 wall vertices. Still over the 150 ms budget.
+
+**Director's look (`Tasks/Captures/WorldLook_Round28/edge_art_closeup_edges1_above_edges2.png`):**
+- Edges1: shape intact. Grass tufts now stand along the foot (drawn blades). The top's snow -> rock boundary shows blocky
+  stepped pieces in places (the 1 m grid of the edge tiles reading as squares); snow at the rim is still a hard bright shape.
+- Edges2: BROKEN-LOOKING. A flat tan strap runs across the outcrop's top as a rectangle (the 0.8 m upper block's low wall drawn
+  as a ribbon), a tilted flat slab hangs off the lower right corner, and the moss cap tufts are not visible. Low walls and
+  stacked plateaus do not survive the new wall mesh.
+- Not judged: Edges3.
+
+**Next:** (1) low walls and stacked plateaus on the new mesh (Edges2's strap and slab; check Edges3's steps); (2) the top
+boundary's drawn edge at a finer cell so it does not read as squares; tufts visible on the cap; (3) the wall's rock texture.
