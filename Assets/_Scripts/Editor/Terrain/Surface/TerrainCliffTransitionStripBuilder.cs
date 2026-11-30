@@ -19,7 +19,7 @@ public static class TerrainCliffTransitionStripBuilder
     const float MinimumChainLengthMetres = 0.6f;
     const float OpenEndTaperMetres = 1.4f;
     const float TileBorderToleranceMetres = 1e-3f;
-    // A step under half a metre gets no strip: squeezed that thin, the drawn edge collapses into a line.
+    // A step under half a metre gets no foot skirt: squeezed that thin, its drawn edge collapses into a line. (The rim cap has its own low-step rule.)
     const float MinimumVisibleWallHeightMetres = 0.5f;
     const float FullStripWallHeightMetres = 1.0f;
 
@@ -321,12 +321,18 @@ public static class TerrainCliffTransitionStripBuilder
         return math.clamp(0.4f * visibleWallHeightMetres, 0.6f, 1.7f);
     }
 
-    // Width of the bare rock on the top at a rim point: by wall height, varied along the wall by world-anchored noise, none under half a metre of wall.
+    public const float MinimumCappedStepMetres = 0.12f;
+
+    // Width of the bare rock on the top at a rim point, varied along the wall by world-anchored noise.
+    // A cliff's cap follows its height. A low step (a beach or shelf edge, under a metre) has no face to speak of, so its cap IS
+    // the edge: a wider, more uneven rock band between the top's fill and the drop (Edges3: sand, then rock, then the rocky edge).
     public static float RimCapWidthMetres(float visibleWallHeightMetres, float2 rimWorldXZ)
     {
-        return math.clamp(0.24f * visibleWallHeightMetres, 0.45f, 1.0f)
-            * math.lerp(0.7f, 1.25f, WorldValueNoise01(rimWorldXZ, 3.1f, 83.1f))
-            * math.smoothstep(MinimumVisibleWallHeightMetres, FullStripWallHeightMetres, visibleWallHeightMetres);
+        float widthNoise = WorldValueNoise01(rimWorldXZ, 3.1f, 83.1f);
+        float cliffWidthMetres = math.clamp(0.24f * visibleWallHeightMetres, 0.45f, 1.0f) * math.lerp(0.7f, 1.25f, widthNoise);
+        float lowStepWidthMetres = 0.8f * math.lerp(0.55f, 1.5f, widthNoise);
+        float widthMetres = math.lerp(lowStepWidthMetres, cliffWidthMetres, math.smoothstep(MinimumVisibleWallHeightMetres, FullStripWallHeightMetres, visibleWallHeightMetres));
+        return widthMetres * math.smoothstep(MinimumCappedStepMetres, 2f * MinimumCappedStepMetres, visibleWallHeightMetres);
     }
 
     static void EmitFootSkirt(List<ChainSample> samples, TerrainTileData data, TerrainSurfaceField field, float verticalOffsetMetres, float2 tileRootWorld,
