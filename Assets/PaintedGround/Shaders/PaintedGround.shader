@@ -335,6 +335,8 @@ Shader "Painted/Ground"
             TEXTURE2D(_GroundEdgeTileAtlasG);
             TEXTURE2D(_GroundEdgeTileAtlasB);
             float  _GroundEdgeTileCellMetres;
+            // Global, like the cell size beside it (a material property here breaks Entities Graphics batching: the tile draws pink). Unset = the defaults below.
+            float4 _GroundEdgeWarp;
             // 0 = off. 1 = flat debug tint: green = edge-tile transition that survives, red = wall hard cut, blue = edge band (round 17 phase 0).
             float  _GroundEdgeDebugView;
             // Terrace cliff rim/foot sets (slices 0-3 rim Dirt/Grass/Forest/Stone, 4-7 foot); globals outside the CBUFFER, set by the terrace bridge.
@@ -600,7 +602,17 @@ Shader "Painted/Ground"
             #if defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
                 // Same corner-tap scheme as the ink look below, on the edge-tile atlas; ink goes through PaintedFinish with the material's _InkColor.
                 float  edgeTileCellMetres = max(_GroundEdgeTileCellMetres, 0.1);
-                float2 edgeCellCoordinate = wxz / edgeTileCellMetres;
+                // The lattice is bent by slow world noise: a ruler-straight paint boundary wanders, and the cells stop reading as a row of equal teeth.
+                // Faded out near a wall, where paint and geometry must keep agreeing.
+                float  edgeWarpWallReach = min(wallFootDistance > 0.0001 ? wallFootDistance : 3.0, wallRimDistance > 0.0001 ? wallRimDistance : 3.0);
+                // x amplitude m, y wavelength m; a zero wavelength means nobody set the global.
+                float2 edgeWarpSettings = _GroundEdgeWarp.y > 0.0 ? _GroundEdgeWarp.xy : float2(1.2, 9.0);
+                float  edgeWarpAmplitude = edgeWarpSettings.x * smoothstep(1.4, 2.9, edgeWarpWallReach);
+                float2 edgeWarpPosition = wxz / max(edgeWarpSettings.y, 0.5);
+                float2 edgeWarpedWxz = wxz
+                    + edgeWarpAmplitude * (float2(GroundEdgeWarpNoise(edgeWarpPosition), GroundEdgeWarpNoise(edgeWarpPosition + 37.3)) * 2.0 - 1.0)
+                    + 0.35 * edgeWarpAmplitude * (float2(GroundEdgeWarpNoise(edgeWarpPosition * 2.7 + 11.1), GroundEdgeWarpNoise(edgeWarpPosition * 2.7 + 71.9)) * 2.0 - 1.0);
+                float2 edgeCellCoordinate = edgeWarpedWxz / edgeTileCellMetres;
                 float2 edgeCellOrigin = floor(edgeCellCoordinate) * edgeTileCellMetres;
                 float2 edgeSplatScale = 1.0 / max(_SplatBounds.zw, 0.001);
                 float3 edgeCornerTopLeft     = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (edgeCellOrigin + float2(0, edgeTileCellMetres) - _SplatBounds.xy) * edgeSplatScale, 0).rgb;

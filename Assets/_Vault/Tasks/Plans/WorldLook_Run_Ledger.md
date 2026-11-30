@@ -1224,3 +1224,20 @@ south is much wider than the band, the cap's edge ticks read as grass blades on 
 drawn edge). Everything else in that scene is the weak part and is generation, not cliff look: biome areas meet in a zigzag grid
 edge, the pond shows a square water quad, the ramp is a bare wedge, low banks are thin brown rings, the river has no banks.
 The owner wants to move on to generation; their direction for it is not given yet.
+
+## Entry 38 (2026-11-29, rounds 40-42: ramps, ponds, rivers, ground edges in the generated scene; foot rule)
+
+**Owner:** "fix ramps, ponds, rivers and ground edges first, then give me a prompt and I'll start a new session". Mid-round, on the
+generated world: the wall foot "should be the same rock as the walls and then it transitions into the other ground"; "the foot
+should just be the wall texture, no need to change that... or its brightness". **RULE G-9:** no foot colour, no darkening; the foot
+mound and the wall's foot take the face colour and the face's own lighting.
+
+**Changed (all in `WideWorldRecreationScene` + small generic pieces).**
+- River: `TerrainRiverBankOutline` + a negative-height channel plateau, a profile that carves nothing, water 0.5 m below ground,
+  channel narrower than the ribbon -> rock banks both sides. (Two failed tries first: channel wider than the ribbon left the water
+  standing proud; the river's own carve makes a 4 m earth slope that no bank can stand on.)
+- Pond: water body box covers the hollow. Ramp: run 2.5 x rise, lower ground's fill, foot mound on its sides (chain rule by feet).
+- Ground edges: edge-tile lattice bent by world noise (`_GroundEdgeWarp`), boundary laid out in lobes; template area + river removed.
+- Trap hit: `_GroundEdgeWarp` as a material property outside UnityPerMaterial drew every tile pink under Entities Graphics.
+**Fixtures 26 / 26.** Captures `Tasks/Captures/WorldLook_Round42/` (wide, river banks, ramp, Edges2 after the foot rule).
+**Open:** see `Spencer/Prompt_WorldGeneration_NextSteps.md` ("Known rough spots"). Edges1 and Edges3 not re-captured after G-9.

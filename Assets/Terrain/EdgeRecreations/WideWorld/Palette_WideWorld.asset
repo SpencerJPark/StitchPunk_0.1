@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.Data::TerrainPalette
   dirt:
     displayName: Dirt
-    layerTexture: {fileID: 2800000, guid: 1394ce64d6463aa408826ba939a951fe, type: 3}
+    layerTexture: {fileID: 2800000, guid: df2028b903052e5418dec0d5e3d1ce55, type: 3}
     tileSizeMetres: 12
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
@@ -23,42 +23,42 @@ MonoBehaviour:
     edgeTuftSizeScale: 0
     edgeTuftCoverageMin: 0
     rimDarken: 0
-    footHatch: 0
+    footHatch: 1
   grass:
     displayName: Grass
-    layerTexture: {fileID: 2800000, guid: 5657f0062d431524288c10c33c82e1f5, type: 3}
+    layerTexture: {fileID: 2800000, guid: 2b71c90eb4c780641886adb0159fe493, type: 3}
     tileSizeMetres: 12
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
-    edgeTuftAtlas: {fileID: 0}
-    edgeTuftSizeScale: 0
-    edgeTuftCoverageMin: 0
+    edgeTuftAtlas: {fileID: 2800000, guid: 91b87982b8b308d44b87f312870e760a, type: 3}
+    edgeTuftSizeScale: 1.6
+    edgeTuftCoverageMin: 0.85
     rimDarken: 0
     footHatch: 0
   forest:
     displayName: Forest
-    layerTexture: {fileID: 2800000, guid: 2937ba69a070d874781991d2f22e7464, type: 3}
+    layerTexture: {fileID: 2800000, guid: 2b71c90eb4c780641886adb0159fe493, type: 3}
     tileSizeMetres: 12
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
-    edgeTuftAtlas: {fileID: 0}
-    edgeTuftSizeScale: 0
-    edgeTuftCoverageMin: 0
+    edgeTuftAtlas: {fileID: 2800000, guid: 91b87982b8b308d44b87f312870e760a, type: 3}
+    edgeTuftSizeScale: 1.6
+    edgeTuftCoverageMin: 0.85
     rimDarken: 0
     footHatch: 0
   stone:
     displayName: Stone
-    layerTexture: {fileID: 2800000, guid: bd3ff1a436f7dae47b7581331bed93d8, type: 3}
+    layerTexture: {fileID: 2800000, guid: 547923f3ad3eb334686f61f1d0965fbc, type: 3}
     tileSizeMetres: 12
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
-    edgeTuftAtlas: {fileID: 0}
-    edgeTuftSizeScale: 0
-    edgeTuftCoverageMin: 0
-    rimDarken: 0.8
+    edgeTuftAtlas: {fileID: 2800000, guid: c0ef2d306cfd97f4a8978f1b73475492, type: 3}
+    edgeTuftSizeScale: 4
+    edgeTuftCoverageMin: 0.95
+    rimDarken: 1
     footHatch: 0
   edgeFringeStrip: {fileID: 0}
   fringeSizeMetres: 3

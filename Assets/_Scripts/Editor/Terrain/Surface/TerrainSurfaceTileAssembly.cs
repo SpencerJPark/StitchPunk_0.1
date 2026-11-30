@@ -219,6 +219,13 @@ public static class TerrainSurfaceTileAssembly
             material.SetTexture("_StripAtlas", stripAtlas);
             EditorUtility.SetDirty(material);
         }
+        // In a world with no grade preset the skirt takes the wall material's own face colour, so the foot is always the wall's rock.
+        Material wallMaterial = TerraceTileAssembly.GetOrCreateWallMaterial();
+        if (wallMaterial != null && wallMaterial.HasProperty("_FaceColour") && material.GetColor("_LipColour") != wallMaterial.GetColor("_FaceColour"))
+        {
+            material.SetColor("_LipColour", wallMaterial.GetColor("_FaceColour"));
+            EditorUtility.SetDirty(material);
+        }
         return material;
     }
 
