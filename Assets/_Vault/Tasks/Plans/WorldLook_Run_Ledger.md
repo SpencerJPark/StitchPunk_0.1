@@ -1179,3 +1179,19 @@ the wall, "grass, rock, grass going up to the wall and over the top", no lighter
 (0.45-1.0 m); lip paint removed from the wall path and the strip (both use the face colour; the head lights by its normal).
 **Fixtures 26 / 26.** Captures `Tasks/Captures/WorldLook_Round36/` (normal close-up + low side view). **RULE G-7:** one rock foot
 to top; the foot skirt is accepted as is; every wall change is also checked from a low side camera.
+
+## Entry 35 (2026-11-29, round 37: the top rock becomes the wall mesh)
+
+**Owner on round 36:** "make the cracks carry over the rim onto the top, also the top of the plateau still looks separate from the
+walls of it, I can still see a seam at certain angles" (clarified: "a visible separation in the meshes"); "if we either can truly
+connect it or make it fully unnoticeable we will be there perfectly".
+
+**Changed.** The rim lip strip is deleted. `EmitRimCaps` continues every wall grid from its top row over the rim onto the top
+(3 rows, the wall's own along coordinate); the wall shader mirrors the formation atlas about the rim (cracks cross it; cracks now
+start at the rim in the atlas) and clips the cap's inner edge with the drawn edge art. The wall's top row sits on the rim 1.2 cm
+above the top's edge instead of tucked under it. **Fixtures 26 / 26** (the tuck fixture now asserts the top row is never under
+the top's edge and within 2 cm of it).
+
+**My look (`Tasks/Captures/WorldLook_Round37/`):** from above the cracks run over the rim onto the top; from three low and side
+cameras no gap or separate sheet shows at the rim. Not rebuilt on this: Edges1, Edges3, RandomWorld, WideWorld.
+**RULE G-8:** the top rock is wall mesh; never a separate strip at the rim.

@@ -35,6 +35,7 @@ Shader "Painted/CliffFace"
         _RockReliefNormalStrength ("Relief slope multiplier", Float) = 1
         [NoScaleOffset] _FormationAtlas ("Drawn block formation (R tone, G ink, B lip mask, A foot mask)", 2D) = "grey" {}
         _DrawnFormation ("Drawn block formation enabled", Float) = 0
+        [NoScaleOffset] _CapEdgeAtlas ("Rim cap drawn edge (CliffTransition_Drawn: bottom half, G ink, A cutout)", 2D) = "white" {}
         _FormationInkColour ("Formation ink colour (a = strength)", Color) = (0.07, 0.06, 0.06, 0.9)
 
         [Header(Lighting)]
@@ -120,6 +121,8 @@ Shader "Painted/CliffFace"
         TEXTURE2D(_RockReliefTopWrapTex);
         // Tools/terrain_edge_mock/rock_block_formation.py: same u / zone-row layout as the mesh relief, so drawn cracks sit on the mesh steps.
         TEXTURE2D(_FormationAtlas);
+        // The rim cap (wall mesh rows lying on the plateau top, uv1.y >= 10) ends in this drawn edge.
+        TEXTURE2D(_CapEdgeAtlas);
         SAMPLER(sampler_linear_repeat);
         SAMPLER(sampler_trilinear_repeat);
         SAMPLER(sampler_trilinear_repeat_aniso8);
@@ -662,8 +665,14 @@ Shader "Painted/CliffFace"
 
                 // Drawn block formation: the whole look comes from one atlas laid out like the relief map. The lip and foot regions
                 // take the colour AND the lighting of the ground strips they continue into (CliffTransitionStrips), so neither end shows a seam.
+                float2 capFractionGradient = float2(ddx(IN.reliefCode), ddy(IN.reliefCode));
                 if (_DrawnFormation > 0.5)
                 {
+                    // Rim cap: the wall carried over the rim onto the top. Its atlas rows mirror about the rim, so every crack crosses the rim unbroken.
+                    bool formationIsCap = IN.reliefCode > 9.5;
+                    float formationCapFraction = clamp(IN.reliefCode - 10.0, 0.004, 0.996);
+                    heightBelowTop = abs(heightBelowTop);
+                    heightAboveFoot = wallHeight - heightBelowTop;
                     float formationZoneMetres = min(2.0, 0.3 * wallHeight);
                     float formationUScale = clamp(wallHeight / 4.0, 0.75, 1.0);
                     float formationFaceSpanMetres = max(wallHeight - 2.0 * formationZoneMetres, 0.001);
@@ -690,6 +699,16 @@ Shader "Painted/CliffFace"
                     float2 formationGradY = float2(gradientY.x * formationAlongScale, gradientY.y * formationRowsPerMetre);
                     float4 formation = SAMPLE_TEXTURE2D_GRAD(_FormationAtlas, sampler_trilinear_repeat_aniso8, formationUv, formationGradX, formationGradY);
 
+                    if (formationIsCap)
+                    {
+                        float capAlongU = IN.uv.x / 8.0;
+                        float2 capEdgeUv = float2(capAlongU, 0.5 - 0.5 * formationCapFraction);
+                        float4 capEdge = SAMPLE_TEXTURE2D_GRAD(_CapEdgeAtlas, sampler_trilinear_repeat_aniso8, capEdgeUv,
+                            float2(gradientX.x * AtlasMetresAlongPerRepeat / 8.0, -0.5 * capFractionGradient.x), float2(gradientY.x * AtlasMetresAlongPerRepeat / 8.0, -0.5 * capFractionGradient.y));
+                        clip(capEdge.a - 0.5);
+                        formation.g = max(formation.g, capEdge.g);
+                        formation.a = 0.0;
+                    }
                     float3 formationFootColour = useGradeColours ? _CliffFootColour.rgb : _FootColour.rgb;
                     float3 formationAlbedo = faceColour * (formation.r * 2.0);
                     formationAlbedo = lerp(formationAlbedo, formationFootColour, formation.a);
@@ -701,8 +720,10 @@ Shader "Painted/CliffFace"
                                                         _NdotLInfluence, _PointLightBoost, formationFaceShade, formationFaceLighting);
                     float3 formationGroundLighting;
                     // The head is the same rock as the face: it only catches the top's light as the surface turns up (mesh normal), never a paler paint.
-                    float formationHeadTurn = smoothstep(0.25, 0.8, normalWS.y) * (1.0 - smoothstep(0.0, formationZoneMetres, heightBelowTop));
-                    PaintedLighting_float(IN.positionWS + float3(0.0, heightBelowTop * formationHeadTurn, 0.0), float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
+                    float formationHeadTurn = formationIsCap ? 1.0 : smoothstep(0.25, 0.8, normalWS.y) * (1.0 - smoothstep(0.0, formationZoneMetres, heightBelowTop));
+                    // Sampled a little above the rim for the head and the cap alike, so both sides of the rim take one light.
+                    float formationLightLiftMetres = ((formationIsCap ? 0.0 : heightBelowTop) + 0.3) * formationHeadTurn;
+                    PaintedLighting_float(IN.positionWS + float3(0.0, formationLightLiftMetres, 0.0), float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
                                           _ShadowStrength, _NdotLInfluence, _PointLightBoost, formationGroundLighting);
                     float3 formationLighting = lerp(formationFaceLighting, formationGroundLighting, max(formationHeadTurn, formation.a));
                     return half4((half3)MixFog(formationAlbedo * formationLighting, IN.fogFactor), 1);

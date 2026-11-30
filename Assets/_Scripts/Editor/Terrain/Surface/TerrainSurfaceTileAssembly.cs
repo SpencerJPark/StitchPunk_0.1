@@ -121,8 +121,12 @@ public static class TerrainSurfaceTileAssembly
             return;
         EnsureLinearMaskImport(DrawnFormationAtlasPath, 4096, TextureWrapMode.Repeat, TextureWrapMode.Clamp);
         Texture2D formationAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>(DrawnFormationAtlasPath);
-        if (wallMaterial.GetTexture("_FormationAtlas") == formationAtlas && wallMaterial.GetFloat("_DrawnFormation") == (formationAtlas != null ? 1f : 0f))
+        EnsureLinearMaskImport(TransitionStripAtlasPath, 4096, TextureWrapMode.Repeat, TextureWrapMode.Clamp);
+        Texture2D capEdgeAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>(TransitionStripAtlasPath);
+        bool capEdgeBound = !wallMaterial.HasProperty("_CapEdgeAtlas") || wallMaterial.GetTexture("_CapEdgeAtlas") == capEdgeAtlas;
+        if (capEdgeBound && wallMaterial.GetTexture("_FormationAtlas") == formationAtlas && wallMaterial.GetFloat("_DrawnFormation") == (formationAtlas != null ? 1f : 0f))
             return;
+        if (wallMaterial.HasProperty("_CapEdgeAtlas")) wallMaterial.SetTexture("_CapEdgeAtlas", capEdgeAtlas);
         wallMaterial.SetTexture("_FormationAtlas", formationAtlas);
         wallMaterial.SetFloat("_DrawnFormation", formationAtlas != null ? 1f : 0f);
         EditorUtility.SetDirty(wallMaterial);
