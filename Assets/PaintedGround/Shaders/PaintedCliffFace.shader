@@ -27,6 +27,8 @@ Shader "Painted/CliffFace"
         [Header(Rock relief, set on the material so it survives scene and domain reloads)]
         [NoScaleOffset] _RockReliefNormalTex ("Rock relief normal (RGB = n * 0.5 + 0.5, not a Unity normal map)", 2D) = "bump" {}
         [NoScaleOffset] _RockReliefCavityTex ("Rock relief cavity (R)", 2D) = "white" {}
+        [NoScaleOffset] _RockReliefTopWrapTex ("Rock relief top wrap (R, 1 at the rim to 0 at each pillar's dome depth)", 2D) = "black" {}
+        _RockReliefTopWrapEnabled ("Top wrap map bound (0 = pre-wrap look)", Float) = 0
         [NoScaleOffset] _MarginClusterTex ("Rock margin fill-priority mask (R, 12 m tile)", 2D) = "white" {}
         _RockReliefEnabled ("Rock relief enabled (0 = pre-relief look)", Float) = 0
         _RockReliefCavityDark ("Crevice bottom form shade", Float) = 0.45
@@ -74,6 +76,7 @@ Shader "Painted/CliffFace"
             float  _NdotLInfluence;
             float  _PointLightBoost;
             float  _RockReliefEnabled;        // 0 = unbound: the shader falls back to the pre-relief look
+            float  _RockReliefTopWrapEnabled; // 0 = top wrap map unbound: roll and paint carry-down use the old normal-turn terms
             float  _RockReliefCavityDark;     // form shade at the bottom of a crevice (default 0.45)
             float  _RockReliefNormalStrength; // multiplier on the detail slope (default 1)
         CBUFFER_END
@@ -109,6 +112,7 @@ Shader "Painted/CliffFace"
         // Normal map is plain RGB = n * 0.5 + 0.5 (R along +u, G up the wall, B outward), NOT a Unity normal-map import. Cavity: 0 in crevice bottoms, 1 on fronts.
         TEXTURE2D(_RockReliefNormalTex);
         TEXTURE2D(_RockReliefCavityTex);
+        TEXTURE2D(_RockReliefTopWrapTex);
         SAMPLER(sampler_linear_repeat);
         SAMPLER(sampler_trilinear_repeat);
         SAMPLER(sampler_trilinear_repeat_aniso8);
@@ -130,17 +134,18 @@ Shader "Painted/CliffFace"
 
         // Detail normal (world space) and cavity from the relief maps. Calls ddx/ddy and a gradient sample: call at the top level of the fragment, outside branches.
         // Slope rescale versus the 9 m wall the normal map was computed for: u by amp / uScale; v by amp * 5 / (H - 2Z) on the face zone, amp * 2 / Z in the top and bottom zones
-        // (9 m wall: face 5/512 m per row, zones 1/128 m per row); amp = clamp(H / 5, 0.2, 1). Low walls fade to the smooth normal / cavity 1 by k = smoothstep(0.8, 3, H).
-        void RockReliefSurface(float3 smoothNormalWS, float3 positionWS, float2 wallUv, float wallHeight, out float3 detailNormalWS, out float cavity, out float3 referenceNormalWS, out float3 debugUnpackedMapNormal, out float2 debugReliefUv)
+        // (9 m wall: face 5/512 m per row, zones 1/128 m per row); amp = clamp(H / 5, 0.04, 1). Low walls fade to the smooth normal / cavity 1 by k = smoothstep(0.8, 3, H).
+        void RockReliefSurface(float3 smoothNormalWS, float3 positionWS, float2 wallUv, float wallHeight, out float3 detailNormalWS, out float cavity, out float3 referenceNormalWS, out float3 debugUnpackedMapNormal, out float2 debugReliefUv, out float topWrap)
         {
             float2 reliefUv = RockReliefUv(wallUv.x, wallUv.y, wallHeight);
             float2 reliefGradX = float2(ddx(reliefUv.x), ddx(reliefUv.y));
             float2 reliefGradY = float2(ddy(reliefUv.x), ddy(reliefUv.y));
             float3 packedNormal = SAMPLE_TEXTURE2D_GRAD(_RockReliefNormalTex, sampler_trilinear_repeat_aniso8, reliefUv, reliefGradX, reliefGradY).rgb;
             float cavitySample = SAMPLE_TEXTURE2D_GRAD(_RockReliefCavityTex, sampler_trilinear_repeat_aniso8, reliefUv, reliefGradX, reliefGradY).r;
+            float topWrapSample = SAMPLE_TEXTURE2D_GRAD(_RockReliefTopWrapTex, sampler_trilinear_repeat_aniso8, reliefUv, reliefGradX, reliefGradY).r;
 
             float uScale = clamp(wallHeight / 6.0, 0.5, 1.0);
-            float amplitudeScale = clamp(wallHeight / 5.0, 0.2, 1.0);
+            float amplitudeScale = clamp(wallHeight / 5.0, 0.04, 1.0);
             float zoneMetres = max(min(2.0, 0.3 * wallHeight), 0.01);
             // The v rescale differs per zone (face 5 / (H - 2Z), end zones 2 / Z); a hard switch stepped the slope at both zone edges, so the two scales blend over a short range.
             float zoneBlendHalfMetres = 0.15 * zoneMetres + 0.05;
@@ -183,6 +188,8 @@ Shader "Painted/CliffFace"
 
             detailNormalWS = lerp(smoothNormalWS, combinedNormalWS, saturate(_RockReliefEnabled));
             cavity = lerp(1.0, lerp(1.0, cavitySample, lowWallBlend), saturate(_RockReliefEnabled));
+            // Low walls fade the wrap out with the same k as the other maps; 0 when the relief or the wrap map is unbound.
+            topWrap = topWrapSample * lowWallBlend * saturate(_RockReliefEnabled) * saturate(_RockReliefTopWrapEnabled);
         }
 
         static const float AtlasMetresAlongPerRepeat = 16.0;
@@ -699,18 +706,25 @@ Shader "Painted/CliffFace"
                 float3 reliefReferenceNormalWS;
                 float3 debugUnpackedMapNormal;
                 float2 debugReliefUv;
-                RockReliefSurface(normalWS, IN.positionWS, IN.uv, wallHeight, reliefNormalWS, reliefCavity, reliefReferenceNormalWS, debugUnpackedMapNormal, debugReliefUv);
+                float reliefTopWrap;
+                RockReliefSurface(normalWS, IN.positionWS, IN.uv, wallHeight, reliefNormalWS, reliefCavity, reliefReferenceNormalWS, debugUnpackedMapNormal, debugReliefUv, reliefTopWrap);
                 // Roll toward up measures how far the surface is turned up beyond the lean's own 0.139 (the 8 degree face): 1 on the top surface, 0 on the face. The map tilts a dome up
                 // only in its first ~0.3-0.6 m (G 0.45 -> 0.1), so the old smoothstep(0.15, 0.85, N.y) ignored nearly all of it; this one reaches 1 at N.y = 0.74 and lets each pillar carry its own depth of lit top.
-                float wallRollTowardUp = smoothstep(0.0, 0.6, reliefNormalWS.y - 0.1392);
+                // Wrap map bound: roll = max(smooth-mesh-normal roll limited to the top 0.15 m, sampled top wrap). Outside the top zone (reliefTopWrap == 0) the relief normal
+                // only rolls through a dead zone, smoothstep(0.339, 0.739, N.y) = 0.2 above the lean's 0.139, so residual normal noise draws no horizontal structure.
+                float meshNormalRollTopLimited = smoothstep(0.0, 0.6, normalWS.y - 0.1392) * (1.0 - smoothstep(0.1, 0.15, heightBelowTop));
+                float reliefDeadZoneRoll = smoothstep(0.1392 + 0.2, 0.1392 + 0.2 + 0.4, reliefNormalWS.y) * (1.0 - step(0.001, reliefTopWrap));
+                float wallRollTowardUp = _RockReliefTopWrapEnabled > 0.5 ? max(max(meshNormalRollTopLimited, reliefTopWrap), reliefDeadZoneRoll)
+                                                                         : smoothstep(0.0, 0.6, reliefNormalWS.y - 0.1392);
                 float2 keyLightDirectionXZ = _MainLightPosition.xz;
                 float keyLightLengthXZ = length(keyLightDirectionXZ);
                 keyLightDirectionXZ = keyLightLengthXZ > 0.001 ? keyLightDirectionXZ / keyLightLengthXZ : float2(0.0, 1.0);
                 // Sun term from the wall's own facing (smooth); pillar roundness from how far the map turned the normal sideways, lit from screen-left like the offline preview:
                 // a flank at +-35 degrees (delta ~0.57) gives about -+18 %. Both continuous in the normal, nothing per row or per triangle.
                 float columnWrappedLight = 0.5 + 0.5 * dot(reliefReferenceNormalWS.xz, keyLightDirectionXZ);
-                float3 cameraRightWS = UNITY_MATRIX_V[0].xyz;
-                float wallFlankTone = _RockReliefEnabled > 0.5 ? clamp(1.0 - 1.0 * dot(reliefNormalWS - reliefReferenceNormalWS, cameraRightWS), 0.55, 1.5) : 1.0;
+                // View-independent: fixed key direction from the main light's XZ (direction toward the light); a 30 degree flank gives about +-18 %.
+                float3 keyLightDirectionXZWS = float3(keyLightDirectionXZ.x, 0.0, keyLightDirectionXZ.y);
+                float wallFlankTone = _RockReliefEnabled > 0.5 ? clamp(1.0 + 1.4 * dot(reliefNormalWS - reliefReferenceNormalWS, keyLightDirectionXZWS), 0.45, 1.6) : 1.0;
                 float wallColumnTone = min(lerp(0.82, 1.12, columnWrappedLight) * wallFlankTone, 1.3);
                 float wallCrevice = WallCreviceAmount(normalWS, IN.positionWS, IN.uv);
                 float legacyCreviceTone = lerp(1.0, 0.62, wallCrevice);
@@ -720,7 +734,8 @@ Shader "Painted/CliffFace"
                 float wallCreviceTone = _RockReliefEnabled > 0.5 ? reliefCavityTone : legacyCreviceTone;
                 // Top roll: how far the surface is still turned up (domed head) pulls the paint's depth measure down, so a higher dome carries the top's paint further.
                 float rimDomeTurnUp = smoothstep(0.3, 0.9, reliefNormalWS.y) * (1.0 - smoothstep(0.5 * min(2.0, 0.3 * wallHeight), min(2.0, 0.3 * wallHeight), heightBelowTop));
-                float rimPaintDepth = heightBelowTop * (1.0 - 0.7 * rimDomeTurnUp);
+                float rimPaintCarryDown = _RockReliefTopWrapEnabled > 0.5 ? reliefTopWrap : rimDomeTurnUp; // same value that drives the roll
+                float rimPaintDepth = heightBelowTop * (1.0 - 0.7 * rimPaintCarryDown);
 
                 // Rim hang (round 15A, D-29; mask read at the rim point, D-44): the ground's own fill mask (12 m world tile) decides where fill reached the rim, so every hanging
                 // clump continues a patch on the top. Hang depth 0.15-0.6 m by how far the mask exceeds the rim threshold, capped at a fraction of wall height.
@@ -1134,7 +1149,8 @@ Shader "Painted/CliffFace"
                 float3 outlineReliefReferenceNormalWS;
                 float3 outlineDebugUnpackedMapNormal;
                 float2 outlineDebugReliefUv;
-                RockReliefSurface(outlineNormalWS, IN.positionWS, IN.uv, max(IN.wallHeight, 0.01), outlineReliefNormalWS, outlineReliefCavity, outlineReliefReferenceNormalWS, outlineDebugUnpackedMapNormal, outlineDebugReliefUv);
+                float outlineTopWrap;
+                RockReliefSurface(outlineNormalWS, IN.positionWS, IN.uv, max(IN.wallHeight, 0.01), outlineReliefNormalWS, outlineReliefCavity, outlineReliefReferenceNormalWS, outlineDebugUnpackedMapNormal, outlineDebugReliefUv, outlineTopWrap);
                 // Softened: 60 % back to the smooth normal, so the edge detect inks the crevices between pillars but not every small facet.
                 outlineNormalWS = normalize(lerp(outlineReliefNormalWS, outlineNormalWS, 0.6));
                 float outlineHeightBelowTop = IN.wallHeight - IN.uv.y;

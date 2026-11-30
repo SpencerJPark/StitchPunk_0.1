@@ -85,8 +85,9 @@ public static class TerrainSurfaceTileMeshBuilder
     public const float ReliefTaperAtUnpartneredEndMetres = 1.2f;
     private const float TopRowNormalBlendToUp = 0.7f;
     private const float SecondRowNormalBlendToUp = 0.2f;
+    private const float SecondRowFullBlendDepthMetres = 0.15f;
     // Row positions as fractions of the map zone depth Z: six rows in the top zone (from the rim, the last on the zone edge), four inside the face, six in the bottom zone (from the zone edge down to the foot).
-    private static readonly float[] TopZoneRowDepthFractions = { 0f, 0.08f, 0.2f, 0.38f, 0.62f, 1f };
+    private static readonly float[] TopZoneRowDepthFractions = { 0f, 0.2f, 0.4f, 0.6f, 0.8f, 1f };
     private static readonly float[] FaceRowFractions = { 0.2f, 0.4f, 0.6f, 0.8f };
     private static readonly float[] BottomZoneRowHeightFractions = { 1f, 0.62f, 0.38f, 0.2f, 0.08f, 0f };
 
@@ -1288,7 +1289,10 @@ public static class TerrainSurfaceTileMeshBuilder
                         normalZ = -normalZ;
                     }
                     // The wall top rows lean toward the plateau top up normal so the weld shows no lighting crease.
-                    float upBlend = row == rowCount - 1 ? TopRowNormalBlendToUp : (row == rowCount - 2 ? SecondRowNormalBlendToUp : 0f);
+                    // The second row sits only 0.08 x zone depth under the rim on a low ledge; scale its blend by that distance so a 0.8 m riser is not shaded as an apron.
+                    float secondRowMetresBelowRim = uvs1[vertexIndex].x - uvs[vertexIndex].y;
+                    float secondRowBlend = SecondRowNormalBlendToUp * ScalarSaturate(secondRowMetresBelowRim / SecondRowFullBlendDepthMetres);
+                    float upBlend = row == rowCount - 1 ? TopRowNormalBlendToUp : (row == rowCount - 2 ? secondRowBlend : 0f);
                     if (upBlend > 0f)
                     {
                         normalX *= 1f - upBlend;
