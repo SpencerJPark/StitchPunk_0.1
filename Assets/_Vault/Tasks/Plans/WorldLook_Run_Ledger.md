@@ -1241,3 +1241,26 @@ mound and the wall's foot take the face colour and the face's own lighting.
 - Trap hit: `_GroundEdgeWarp` as a material property outside UnityPerMaterial drew every tile pink under Entities Graphics.
 **Fixtures 26 / 26.** Captures `Tasks/Captures/WorldLook_Round42/` (wide, river banks, ramp, Edges2 after the foot rule).
 **Open:** see `Spencer/Prompt_WorldGeneration_NextSteps.md` ("Known rough spots"). Edges1 and Edges3 not re-captured after G-9.
+
+## Entry 39 (2026-11-29 night, unattended: generation moved into the real generators; plateau brush)
+
+**Owner:** `Spencer/Prompt_WorldGeneration_NextSteps.md` (archived), then "get as far as you can into building out the gen tools", "commit
+when it feels right", "feel free to remove old specs". No look change was made; the cliff standard was only checked.
+
+**Built (commits f74e2791, dd97cafe).** Landform planner, river to the world's edge with a valley, rock-bank channels that follow
+the river, plateau-owned top paint, water masks in hollows, scatter clearances, outline cache, plateau brush that makes objects.
+Details and traps: `Memories/Code/Terrain.md`, "World generation".
+
+**Decisions taken in place of an owner call.**
+- Mesa tops are painted Forest (the palette's Stone is paving); lower plateaus keep the ground they were lifted out of.
+- A road crosses the river on a level gap between two channels; no bridge or ford object.
+- Ponds level their own ground through a flat area, so they work on any terrain.
+- RandomWorld keeps the EdgeMock palette; no new palette was made.
+- RandomWorld's scene and tiles (196 MB, regenerated) stay uncommitted, like the recreation tiles.
+
+**My look (`Tasks/Captures/WorldGen_2026-11-29/`).** Rim zoom and low side view on a generated mesa: one rock from foot to over
+the top, cracks cross the rim, no gap. River banks and pond rim carry the low-step cap. Short of the references: ramp sides,
+the thin bank band, mountains in paving, old water art. Phase 2 gate rows W4 (holes, units on a ramp) and W5 (150 ms tile
+build: 190-380 ms on wall tiles) are not met or not checked.
+
+**Next:** owner answers in `Spencer/Prompt_WorldGeneration_Handoff_2026-11-29.md`, then MC-D11 handles, biomes, world canvas.
