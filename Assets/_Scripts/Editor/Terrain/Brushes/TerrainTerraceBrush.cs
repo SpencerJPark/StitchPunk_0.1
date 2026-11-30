@@ -11,7 +11,18 @@ public static class TerrainTerraceBrush
 
     private static readonly Color BrushColor = new Color(1f, 1f, 1f, 0.9f);
 
+    private static readonly Color RaiseStrokeColor = new Color(0.55f, 0.85f, 0.45f, 0.22f);
+    private static readonly Color CarveStrokeColor = new Color(0.95f, 0.45f, 0.35f, 0.22f);
+    private const float MinHeightMetres = 0.5f;
+    private const float MaxHeightMetres = 12f;
+    private const string RockCliffStylePath = "Assets/ScriptableObjects/Terrain/CliffStyles/CliffStyle_Rock.asset";
+
     private static float brushRadiusMetres = 6f;
+    private static float plateauHeightMetres = 6f;
+    private static readonly System.Collections.Generic.List<Vector2> strokeDabs = new System.Collections.Generic.List<Vector2>();
+    private static bool isStroking;
+    private static bool strokeCarves;
+    private static TerrainPlateau strokeStacksOnto;
     private static bool isEnabled;
     private static bool hasHover;
     private static Vector3 hoverPoint;
@@ -30,9 +41,25 @@ public static class TerrainTerraceBrush
         }
     }
 
+    // Height of a new plateau above the ground, or above the top it is drawn on. Growing an existing plateau keeps that plateau's height.
+    public static float PlateauHeightMetres
+    {
+        get { return plateauHeightMetres; }
+        set
+        {
+            float clamped = Mathf.Clamp(value, MinHeightMetres, MaxHeightMetres);
+            if (Mathf.Approximately(clamped, plateauHeightMetres)) return;
+            plateauHeightMetres = clamped;
+            RaiseStateChanged();
+        }
+    }
+
     public static bool IsEnabled { get { return isEnabled; } }
 
-    public static string StatusText { get { return "Plateau brush (moving to plateau objects)"; } }
+    public static string StatusText
+    {
+        get { return "Plateau brush: " + plateauHeightMetres.ToString("0.#") + " m high, " + brushRadiusMetres.ToString("0.#") + " m wide"; }
+    }
 
     public static void Enable()
     {
@@ -49,6 +76,8 @@ public static class TerrainTerraceBrush
         isEnabled = false;
         SceneView.duringSceneGui -= OnSceneGui;
         hasHover = false;
+        isStroking = false;
+        strokeDabs.Clear();
         RaiseStateChanged();
     }
 
@@ -61,10 +90,12 @@ public static class TerrainTerraceBrush
     {
         Event currentEvent = Event.current;
         if (currentEvent == null) return;
+        if (!TerrainEditorVisibility.ToolsLive) return;
 
+        int controlId = GUIUtility.GetControlID(FocusType.Passive);
         if (currentEvent.type == EventType.Layout)
         {
-            HandleUtility.AddDefaultControl(GUIUtility.GetControlID(FocusType.Passive));
+            HandleUtility.AddDefaultControl(controlId);
         }
 
         if (currentEvent.type == EventType.Repaint)
@@ -90,18 +121,72 @@ public static class TerrainTerraceBrush
             return;
         }
 
-        if (currentEvent.type != EventType.MouseMove) return;
+        bool isPointerEvent = currentEvent.type == EventType.MouseMove || currentEvent.type == EventType.MouseDown
+            || currentEvent.type == EventType.MouseDrag || currentEvent.type == EventType.MouseUp;
+        if (!isPointerEvent) return;
 
         Vector3 hitPoint;
         bool hitGround = TryGetGroundPoint(currentEvent.mousePosition, out hitPoint);
         hasHover = hitGround;
         if (hitGround) hoverPoint = hitPoint;
+
+        if (currentEvent.type == EventType.MouseDown && currentEvent.button == 0 && hitGround)
+        {
+            BeginStroke(new Vector2(hitPoint.x, hitPoint.z), currentEvent.shift);
+            GUIUtility.hotControl = controlId;
+            currentEvent.Use();
+        }
+        else if (currentEvent.type == EventType.MouseDrag && isStroking && hitGround)
+        {
+            Vector2 dab = new Vector2(hitPoint.x, hitPoint.z);
+            // A dab every quarter radius is plenty; the stroke fills between dabs anyway.
+            if (Vector2.Distance(strokeDabs[strokeDabs.Count - 1], dab) >= brushRadiusMetres * 0.25f) strokeDabs.Add(dab);
+            currentEvent.Use();
+        }
+        else if (currentEvent.type == EventType.MouseUp && isStroking)
+        {
+            if (GUIUtility.hotControl == controlId) GUIUtility.hotControl = 0;
+            EndStroke();
+            currentEvent.Use();
+        }
         sceneView.Repaint();
+    }
+
+    // Shift carves. A stroke that starts on the selected plateau's top starts a stacked plateau; one that starts on any other top grows it.
+    private static void BeginStroke(Vector2 firstDab, bool carve)
+    {
+        isStroking = true;
+        strokeCarves = carve;
+        strokeDabs.Clear();
+        strokeDabs.Add(firstDab);
+        strokeStacksOnto = null;
+        if (carve) return;
+
+        TerrainPlateau selected = Selection.activeGameObject != null ? Selection.activeGameObject.GetComponent<TerrainPlateau>() : null;
+        if (selected == null || !TerrainPlateauBrushCommands.IsBrushEditable(selected)) return;
+        if (TerrainPlateauBrushCommands.FindBrushEditablePlateauAt(firstDab, selected.parent) == selected
+            && TerrainPlateauBrushCommands.FindBrushEditablePlateauAt(firstDab, selected) == null)
+            strokeStacksOnto = selected;
+    }
+
+    private static void EndStroke()
+    {
+        isStroking = false;
+        if (strokeDabs.Count == 0) return;
+        TerrainCliffStyle rockStyle = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(RockCliffStylePath);
+        System.Collections.Generic.List<TerrainPlateau> changed = TerrainPlateauBrushCommands.ApplyStroke(
+            strokeDabs, brushRadiusMetres, strokeCarves ? TerrainPlateauStrokeMode.Carve : TerrainPlateauStrokeMode.Raise,
+            plateauHeightMetres, rockStyle, strokeStacksOnto);
+        strokeDabs.Clear();
+        strokeStacksOnto = null;
+        if (!strokeCarves && changed.Count > 0 && changed[0] != null) Selection.activeGameObject = changed[0].gameObject;
     }
 
     private static bool TryGetGroundPoint(Vector2 mousePosition, out Vector3 groundPoint)
     {
         Ray ray = HandleUtility.GUIPointToWorldRay(mousePosition);
+        // The real ground first: on hills a flat plane at y = 0 puts the brush metres away from the cursor.
+        if (TerrainBrushOverlay.TryRaycastGround(ray, out groundPoint)) return true;
         Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
         float distance;
         if (groundPlane.Raycast(ray, out distance))
@@ -115,6 +200,14 @@ public static class TerrainTerraceBrush
 
     private static void DrawOverlay()
     {
+        // While dragging: the stroke so far as flat discs only (MC-D12); the real walls are built on mouse-up.
+        if (isStroking)
+        {
+            Handles.color = strokeCarves ? CarveStrokeColor : RaiseStrokeColor;
+            float ghostY = hasHover ? hoverPoint.y + PreviewLiftMetres : PreviewLiftMetres;
+            for (int dabIndex = 0; dabIndex < strokeDabs.Count; dabIndex++)
+                Handles.DrawSolidDisc(new Vector3(strokeDabs[dabIndex].x, ghostY, strokeDabs[dabIndex].y), Vector3.up, brushRadiusMetres);
+        }
         if (!hasHover) return;
         Handles.color = BrushColor;
         Handles.DrawWireDisc(hoverPoint + Vector3.up * PreviewLiftMetres, Vector3.up, brushRadiusMetres);

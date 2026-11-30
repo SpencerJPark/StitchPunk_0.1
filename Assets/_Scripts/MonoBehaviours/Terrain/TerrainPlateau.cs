@@ -21,6 +21,8 @@ public class TerrainPlateau : MonoBehaviour
     public bool paintsTop;
     public TerrainSplatLayer topLayer = TerrainSplatLayer.Stone;
 
+    private List<float2> cachedDetailedOutlineWorld;
+    private int cachedDetailedOutlineSignature;
     private Vector3 lastPosition;
     private Quaternion lastRotation;
     private readonly HashSet<Vector2Int> lastTiles = new HashSet<Vector2Int>();
@@ -89,7 +91,41 @@ public class TerrainPlateau : MonoBehaviour
         return points;
     }
 
+    // Every tile build asks every plateau for this, and a river channel has hundreds of control points (450 ms a tile uncached),
+    // so the last answer is kept until the shape or the pose changes. Callers get their own copy.
     public List<float2> BuildDetailedOutlineWorld()
+    {
+        int signature = OutlineSignature();
+        if (cachedDetailedOutlineWorld == null || signature != cachedDetailedOutlineSignature)
+        {
+            cachedDetailedOutlineWorld = BuildDetailedOutlineWorldUncached();
+            cachedDetailedOutlineSignature = signature;
+        }
+
+        return new List<float2>(cachedDetailedOutlineWorld);
+    }
+
+    private int OutlineSignature()
+    {
+        unchecked
+        {
+            Vector3 position = transform.position;
+            int signature = (int)detailSeed;
+            signature = signature * 486187739 + position.x.GetHashCode();
+            signature = signature * 486187739 + position.z.GetHashCode();
+            signature = signature * 486187739 + transform.eulerAngles.y.GetHashCode();
+            signature = signature * 486187739 + controlPointsLocal.Count;
+            for (int pointIndex = 0; pointIndex < controlPointsLocal.Count; pointIndex++)
+            {
+                signature = signature * 486187739 + controlPointsLocal[pointIndex].x.GetHashCode();
+                signature = signature * 486187739 + controlPointsLocal[pointIndex].y.GetHashCode();
+            }
+
+            return signature;
+        }
+    }
+
+    private List<float2> BuildDetailedOutlineWorldUncached()
     {
         TerrainOutlineDetailSettings settings = TerrainOutlineDetailSettings.Shared;
         List<float2> controlPoints = ControlOutlineLocalCounterClockwise();
