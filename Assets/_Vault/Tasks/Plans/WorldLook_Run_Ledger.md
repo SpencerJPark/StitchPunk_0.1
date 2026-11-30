@@ -1051,3 +1051,36 @@ fringe). Pillars carry a little more side shading. Fronts still read flat, heads
 
 **Next (round 27):** one lead: regenerate the map per D-51/D-52 with the offline preview shaded by the SAME formula as the engine
 (so the preview cannot flatter the map again), then the shader's D-52/D-53 and the two fixtures.
+
+## Entry 30 (2026-11-29, round 27, geometry: convex relief, authored heads)
+
+**Changed.** Map regenerated: convex pillar fronts (face-zone |normal x| median 0.16 -> 0.451, p10 0.137, p90 0.843), planar chips
+deleted (row-mean normal y step 0.0025), top row exactly 0; NEW `RockRelief_TopWrap.png` (per pillar: 1 over the first half of
+its dome depth, falling to 0; dome depths 0.35-1.45 m, neighbours differ by >= 0.5 m, arc 0.30x at the crevices). The offline
+preview now uses the engine's shading formula. Shader: roll = max(mesh roll limited to the top 0.15 m, top wrap, dead-zone roll);
+`rimPaintDepth` driven by the wrap; flank tone `clamp(1 + 1.4 * dot(reliefN - referenceN, keyXZ), 0.45, 1.6)` (light-keyed,
+view-independent; about +-35 % at a 30 degree flank). Mesh: rim fade is a quarter-sine over the whole top zone
+(min(2.0, 0.3 H)), top-zone rows even; second-row normal blend scales with depth below the rim; amplitude rule
+1.10 x clamp(H/5, 0.04, 1) (was floor 0.2).
+
+**Director's look (`Tasks/Captures/WorldLook_Round27/geometry_closeup_ref_above_ours.png`):** the best in-engine wall so far and
+the first that reads as ROUNDED rock: each pillar is a convex column with a lighter and a darker side, the pillars lean and vary
+in width, thin dark crevices run between them, the top bends over into the face, tufts sit on the toe. No slab, no bevel, no
+horizontal bands, no visible facet at this distance. Still short of the reference:
+- heads: the top's snow ends in a ragged bright band; individual rounded caps per pillar are only hinted;
+- the pillars read slightly as draped folds (soft, cloth-like) rather than hard rock: crevices are thin lines without a dark
+  turning flank; the reference's are darker and the pillar edges crisper;
+- the wall leans/fans to the right in this view (pillars slant), where the reference's are upright.
+
+**Fixtures: 20 / 24: FOUR FAIL (was 22).** The map change broke mesh invariants:
+- `ShoulderRollsTheRimAndTucksTheTopRowUnderTheGround`: "the shoulder just under the rim faces up: expected > 0.5, was -1.0":
+  a second-row normal points DOWN (-1): inverted or degenerate geometry right under the rim.
+- `LeanedWallsStayClosedAtACornerNextToATJunction`: "no hole where a leaned wall turns a corner beside a T-junction: expected 0,
+  was 2": two holes in the wall mesh.
+- `FormationDisplacesTheFaceButNotTheCollider`: face displacement 1.02 m (limit 0.68 = the map amplitude): the convex map plus
+  toes exceeds the stated amplitude.
+- `TerrainRockReliefMapTests.LowWallAmplitudeIsCapped`: 0.918 (expected 0.3-0.8).
+The look is ahead of the mesh's correctness. Holes and an inverted normal are real defects (G-3 and W4), not test pedantry.
+
+**Next (round 28):** mesh correctness first (the four fixtures: inverted normal under the rim, the two holes, displacement
+within the amplitude, low-wall amplitude), then the heads as distinct caps and crisper pillar edges. Build time to re-measure.

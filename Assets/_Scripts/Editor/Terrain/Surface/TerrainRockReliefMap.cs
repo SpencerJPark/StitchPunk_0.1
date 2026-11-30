@@ -51,7 +51,7 @@ public static class TerrainRockReliefMap
 
     public static float AmplitudeMetres(float wallHeightMetres)
     {
-        return AmplitudeAtFullHeightMetres * Mathf.Clamp(wallHeightMetres / 5f, 0.2f, 1f);
+        return AmplitudeAtFullHeightMetres * Mathf.Clamp(wallHeightMetres / 5f, 0.04f, 1f);
     }
 
     public static float MeanBottomRowProtrusionMetres(float wallHeightMetres)
@@ -66,12 +66,19 @@ public static class TerrainRockReliefMap
             * RimFadeFactor(heightAboveFootMetres, wallHeightMetres);
     }
 
-    // Zero exactly on the top row so the wall's first row coincides with the top's edge; full 0.15 m below the rim.
+    public static float RimFadeDepthMetres(float wallHeightMetres)
+    {
+        return ZoneDepthMetres(wallHeightMetres);
+    }
+
+    // Zero exactly on the top row so the wall's first row coincides with the top's edge; a quarter-sine ease over the whole top zone keeps the worst fold near 9 degrees.
     public static float RimFadeFactor(float heightAboveFootMetres, float wallHeightMetres)
     {
         float metresBelowRim = wallHeightMetres - heightAboveFootMetres;
-        float fadeFraction = Mathf.Clamp01(metresBelowRim / 0.15f);
-        return fadeFraction * fadeFraction * (3f - 2f * fadeFraction);
+        float fadeDepthMetres = RimFadeDepthMetres(wallHeightMetres);
+        if (fadeDepthMetres <= 1e-4f) return 0f;
+        float fadeFraction = Mathf.Clamp01(metresBelowRim / fadeDepthMetres);
+        return Mathf.Sin(fadeFraction * Mathf.PI * 0.5f);
     }
 
     // Mirrors the mapping documented in the header of Tools/terrain_edge_mock/rock_relief_map.py.
