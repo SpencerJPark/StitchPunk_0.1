@@ -77,8 +77,9 @@ public static class TerrainSurfaceTileMeshBuilder
     public static bool LogBuildTimings = false;
 
     // The top row is tucked under the ground edge so the up-facing roll emerges from beneath it; otherwise grazing rays slip between ground edge and top row.
-    public const float RimTuckInwardMetres = 0.08f;
-    public const float RimTuckDropMetres = 0.04f;
+    // Kept to a centimetre under the top: a deeper tuck showed as a slot under a floating sheet from a low camera (owner screenshot 2026-11-29).
+    public const float RimTuckInwardMetres = 0.03f;
+    public const float RimTuckDropMetres = 0.01f;
 
     // Round 23: the mesh takes only the low-passed authored relief (TerrainRockReliefMap): one vertex column per 0.35 map-metres, 15 fixed row intervals.
     public const float WallColumnSpacingPerMapMetre = 0.35f;

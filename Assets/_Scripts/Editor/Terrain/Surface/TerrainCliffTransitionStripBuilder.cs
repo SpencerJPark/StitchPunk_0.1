@@ -10,7 +10,7 @@ using UnityEngine;
 public static class TerrainCliffTransitionStripBuilder
 {
     public const float SampleSpacingMetres = 0.4f;
-    public const float SurfaceLiftMetres = 0.035f;
+    public const float SurfaceLiftMetres = 0.02f;
     public const float AtlasMetresAlongPerRepeat = 8f;
 
     const int FootRowCount = 6;
@@ -325,7 +325,7 @@ public static class TerrainCliffTransitionStripBuilder
 
     public static float RimLipWidthMetres(float visibleWallHeightMetres)
     {
-        return math.clamp(0.33f * visibleWallHeightMetres, 0.55f, 1.4f);
+        return math.clamp(0.24f * visibleWallHeightMetres, 0.45f, 1.0f);
     }
 
     static void EmitFootSkirt(List<ChainSample> samples, TerrainTileData data, TerrainSurfaceField field, float verticalOffsetMetres, float2 tileRootWorld,
@@ -368,12 +368,12 @@ public static class TerrainCliffTransitionStripBuilder
             ChainSample sample = samples[sampleIndex];
             float visibleWallHeightMetres = math.max(0f, sample.rimHeightMetres - sample.footHeightMetres);
             float heightScale = math.smoothstep(MinimumVisibleWallHeightMetres, FullStripWallHeightMetres, visibleWallHeightMetres) * sample.endTaper;
-            float lipWidthMetres = RimLipWidthMetres(visibleWallHeightMetres) * math.lerp(0.7f, 1.35f, WorldValueNoise01(sample.position, 3.1f, 83.1f)) * heightScale;
+            float lipWidthMetres = RimLipWidthMetres(visibleWallHeightMetres) * math.lerp(0.7f, 1.25f, WorldValueNoise01(sample.position, 3.1f, 83.1f)) * heightScale;
             for (int row = 0; row < LipRowCount; row++)
             {
                 float across = row / (float)(LipRowCount - 1);
                 // Starts a little past the rim so it covers the wall's tucked top row.
-                float2 worldXZ = sample.position + sample.outward * (0.06f * heightScale - across * lipWidthMetres);
+                float2 worldXZ = sample.position + sample.outward * (0.03f * heightScale - across * lipWidthMetres);
                 float topHeightMetres = row == 0 ? sample.rimHeightMetres : SurfaceHeightAt(data, field, verticalOffsetMetres, worldXZ);
                 // A top narrower than the lip would drop the strip down the far wall.
                 topHeightMetres = math.max(topHeightMetres, sample.rimHeightMetres - 0.3f);

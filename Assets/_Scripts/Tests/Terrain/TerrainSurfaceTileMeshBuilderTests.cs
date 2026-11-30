@@ -922,6 +922,7 @@ namespace StitchPunk.Tests
             int topRowVertexCount = 0;
             float largestOutwardTopRowDrift = 0f;
             int tuckedInwardVertexCount = 0;
+            float largestDropBelowGroundEdgeMetres = 0f;
             int tuckedDownVertexCount = 0;
             float largestShoulderNormalY = -2f;
             float largestTopRowNormalY = -2f;
@@ -941,8 +942,11 @@ namespace StitchPunk.Tests
                 float2 radialOutward = math.normalizesafe(new float2(flatVertex.x, flatVertex.z) - outlineCentroid);
                 float outwardDrift = math.dot(topDrift, radialOutward);
                 largestOutwardTopRowDrift = math.max(largestOutwardTopRowDrift, outwardDrift);
-                if (outwardDrift <= -0.04f) tuckedInwardVertexCount++;
-                if (flatVertex.y - shapedVertices[vertexIndex].y >= 0.1f) tuckedDownVertexCount++;
+                if (outwardDrift <= -0.6f * TerrainSurfaceTileMeshBuilder.RimTuckInwardMetres) tuckedInwardVertexCount++;
+                // The flat reference's top row sits one overlap above the ground edge.
+                float dropBelowGroundEdgeMetres = flatVertex.y - shapedVertices[vertexIndex].y - TerrainSurfaceTileMeshBuilder.WallOverlapMetres;
+                if (dropBelowGroundEdgeMetres >= 0.5f * TerrainSurfaceTileMeshBuilder.RimTuckDropMetres) tuckedDownVertexCount++;
+                largestDropBelowGroundEdgeMetres = math.max(largestDropBelowGroundEdgeMetres, dropBelowGroundEdgeMetres);
             }
 
             DisposeBuild(flatBuild, flatTileData);
@@ -951,6 +955,7 @@ namespace StitchPunk.Tests
             Assert.That(largestOutwardTopRowDrift, Is.LessThan(1e-3f), "no top-row vertex moves outward of the flat rim");
             Assert.That(tuckedInwardVertexCount, Is.GreaterThanOrEqualTo(topRowVertexCount / 2), "top row tucked inward under the ground edge");
             Assert.That(tuckedDownVertexCount, Is.GreaterThanOrEqualTo(topRowVertexCount / 2), "top row sits below the ground edge");
+            Assert.That(largestDropBelowGroundEdgeMetres, Is.LessThanOrEqualTo(0.02f), "no slot under the top's edge: a deeper tuck shows as a floating top sheet from a low camera");
             Assert.That(largestTopRowNormalY, Is.GreaterThan(0.5f), "the top row is blended toward the plateau's up normal");
             Assert.That(largestShoulderNormalY, Is.GreaterThan(0.1f), "the first row under the rim leans upward, never inverted or facing down");
         }

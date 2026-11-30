@@ -1,7 +1,8 @@
 // Painted/CliffTransitionStrip  -  the drawn strips that carry a cliff wall's rock onto the ground at its foot and onto the plateau top at its rim.
 // Mesh: TerrainCliffTransitionStripBuilder. uv0 = (metres along the wall, 0 at the wall to 1 at the drawn edge), uv1 = (0 foot skirt / 1 rim lip, wall height).
 // Atlas (Tools/terrain_edge_mock/cliff_transition_strip.py): top half = foot skirt, bottom half = rim lip; R tone (0.5 = base colour), G ink, A cutout.
-// Colours are the wall's own grade globals, so the strip and the wall region it continues are one colour under one lighting.
+// Colours are the wall's own grade globals: the lip is the wall's FACE rock carried over the top (owner 2026-11-29: one rock from foot to top,
+// differences come from lighting only), the skirt is the wall's foot colour.
 
 Shader "Painted/CliffTransitionStrip"
 {
@@ -11,7 +12,7 @@ Shader "Painted/CliffTransitionStrip"
         _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
         _MetresAlongPerRepeat ("Metres along per atlas repeat", Float) = 8
         _FootColour ("Foot colour (ungraded worlds)", Color) = (0.30, 0.26, 0.23, 1)
-        _LipColour ("Lip colour (ungraded worlds)", Color) = (0.80, 0.75, 0.67, 1)
+        _LipColour ("Lip rock colour (ungraded worlds; graded worlds use the wall face colour)", Color) = (0.33, 0.295, 0.26, 1)
         _InkColour ("Ink colour (a = strength)", Color) = (0.07, 0.06, 0.06, 0.9)
         _FormShade ("Mound form shade (0 = lit as flat ground)", Range(0, 1)) = 0.3
 
@@ -72,7 +73,7 @@ Shader "Painted/CliffTransitionStrip"
             CBUFFER_END
 
             // Globals from TerrainGradeApplier, the same ones the wall reads.
-            float4 _CliffLipColour;
+            float4 _CliffFaceColour;
             float4 _CliffFootColour;
             float  _CliffGradeColoursEnabled;
 
@@ -134,7 +135,7 @@ Shader "Painted/CliffTransitionStrip"
 
                 bool useGradeColours = _CliffGradeColoursEnabled > 0.5;
                 float3 footColour = useGradeColours ? _CliffFootColour.rgb : _FootColour.rgb;
-                float3 lipColour = useGradeColours ? _CliffLipColour.rgb : _LipColour.rgb;
+                float3 lipColour = useGradeColours ? _CliffFaceColour.rgb : _LipColour.rgb;
                 float3 albedo = (isLip ? lipColour : footColour) * (texel.r * 2.0);
                 albedo = lerp(albedo, _InkColour.rgb, texel.g * _InkColour.a);
 

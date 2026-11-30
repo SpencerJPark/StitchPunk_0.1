@@ -1167,3 +1167,15 @@ is the old placeholder; a strip's art restarts at tile seams. Edges1: same struc
 
 **Next:** owner verdict on Edges2 first. Then the face art (more painterly variation), seam-continuous strip coordinate,
 RandomWorld / WideWorld rebuilt on the new generator, build-time re-measure (strips add a pass).
+
+## Entry 34 (2026-11-29, round 36: owner's first verdict on the strips)
+
+**Owner on round 35** (with `Tasks/References/Screenshot 2026-11-29 201032.png`, a low side view): "much closer to what I want";
+"the lower part looks perfect"; ignore the cave. Three corrections: (1) the plateau top is not fleshed out to the walls (a floating
+sheet from other camera angles); (2) grass "ever so slightly closer" to the rock edge; (3) the rock on top must be the SAME rock as
+the wall, "grass, rock, grass going up to the wall and over the top", no lighter intermediary; colour differences from lighting only.
+
+**Changed.** Top-row tuck 8 cm in / 4 cm down -> 3 cm / 1 cm, strip lift 3.5 -> 2 cm; lip width 0.33 H (0.55-1.4 m) -> 0.24 H
+(0.45-1.0 m); lip paint removed from the wall path and the strip (both use the face colour; the head lights by its normal).
+**Fixtures 26 / 26.** Captures `Tasks/Captures/WorldLook_Round36/` (normal close-up + low side view). **RULE G-7:** one rock foot
+to top; the foot skirt is accepted as is; every wall change is also checked from a low side camera.
