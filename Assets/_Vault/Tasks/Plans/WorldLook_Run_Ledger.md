@@ -1121,3 +1121,18 @@ pre-run values (stone `EdgeTufts_MossCap` 4.0 / 0.95; grass, forest `EdgeTufts_F
 
 **Next:** (1) low walls and stacked plateaus on the new mesh (Edges2's strap and slab; check Edges3's steps); (2) the top
 boundary's drawn edge at a finer cell so it does not read as squares; tufts visible on the cap; (3) the wall's rock texture.
+
+## Entry 32 (2026-11-29, round 29 code only: NOT captured; session stopped at the usage limit)
+
+**Changed, compiled in the Editor, NOT yet rebuilt or seen.** Builder: coincident wall end columns share outward direction and
+relief only within 0.25 m of wall height (`PieceEndWeldMaxWallHeightDifferenceMetres`); walls under 1.4 m clamp rim-to-toe run to
+0.3 H + 0.05 m (0.4 m -> 0.17, 0.8 m -> 0.29, 1.3 m -> 0.44). Ground shader: the top's drawn fill -> rock edge has its own 0.5 m
+grid, corners from world position only, straight reach clip removed. `TerrainSurfaceTileAssembly.BuildEdgeTuftMesh`: rim tuft
+cards pushed out by lean + capped relief, foot cards by capped relief (T-junction taper not applied).
+**Fixtures: 25 / 26.** FAIL the new `LowBlockStackedOnATallPlateauStaysANarrowRiser`: "the 0.8 m wall exists: expected > 0, was
+0": the test finds no wall for the stacked block (test setup, or a stacked low block really emits no wall: check first).
+**Unproven:** the cause of Edges2's flat strap and tilted slab (the height-gated sharing is a hypothesis).
+
+**RESUME HERE:** `LookRoundRunner.Start(29, "Edges1,Edges2,Edges3,WideWorld")`, look at Edges2's outcrop top and lower-right
+corner, Edges1's snow -> rock edge and tufts; fix the stacked-block fixture; then the wall's rock texture (atlas contrast ~7 %).
+Shape of tall walls is frozen (G-6). Uncommitted and untouched since round 1: `Assets/Terrain/Strategic/*`.

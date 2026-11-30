@@ -66,6 +66,20 @@ public static class TerrainRockReliefMap
             * RimFadeFactor(heightAboveFootMetres, wallHeightMetres);
     }
 
+    public static float LeanOutwardMetres(float heightAboveFootMetres, float wallHeightMetres)
+    {
+        return (wallHeightMetres - heightAboveFootMetres) * Mathf.Tan(TerrainSurfaceTileMeshBuilder.TallWallLeanDegrees * Mathf.Deg2Rad);
+    }
+
+    // Mirrors the relief clamp in TerrainSurfaceTileMeshBuilder.ApplyWallRelief (minus the T-junction taper) so tuft cards can sit on the real surface.
+    public static float CappedOutwardReliefMetres(float alongMetres, float heightAboveFootMetres, float wallHeightMetres)
+    {
+        float reliefMetres = SampleProtrusionMetres(alongMetres, heightAboveFootMetres, wallHeightMetres) * TerrainSurfaceTileMeshBuilder.LookTuningReliefScale;
+        float capFraction = Mathf.Lerp(0.18f, 100f, SmoothStep(1.5f, 3f, wallHeightMetres));
+        float capMetres = Mathf.Max(0f, capFraction * wallHeightMetres - LeanOutwardMetres(heightAboveFootMetres, wallHeightMetres));
+        return Mathf.Min(reliefMetres, capMetres);
+    }
+
     public static float RimFadeDepthMetres(float wallHeightMetres)
     {
         return ZoneDepthMetres(wallHeightMetres);
