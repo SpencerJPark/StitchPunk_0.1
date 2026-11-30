@@ -1178,7 +1178,8 @@ public static class TerrainSurfaceTileMeshBuilder
     public static void ApplyWallRelief(List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<Vector2> uvs1, List<int> wallVertexIndices, List<Vector2> lowerDirections, List<float> outlineDistanceToUnpartneredEndMetres, List<WallReliefGrid> reliefGrids, float2 tileRootWorld)
     {
         if (reliefGrids.Count == 0) return;
-        Dictionary<long, Vector2> outwardSumByPosition = new Dictionary<long, Vector2>();
+        // x,y = lower direction, z = wall height; entries only combine when their wall heights are within PieceEndWeldMaxWallHeightDifferenceMetres.
+        Dictionary<long, List<Vector3>> outwardEntriesByPosition = new Dictionary<long, List<Vector3>>();
         int largestEntryCount = 0;
         foreach (WallReliefGrid grid in reliefGrids)
         {
@@ -1191,16 +1192,22 @@ public static class TerrainSurfaceTileMeshBuilder
                 if (offsetColumn != 0 && offsetColumn != gridColumnCount - 1) continue;
                 int listIndex = grid.firstListIndex + offset;
                 long key = PackReliefCoincidenceKey(positions[wallVertexIndices[listIndex]]);
-                Vector2 sum;
-                outwardSumByPosition.TryGetValue(key, out sum);
-                outwardSumByPosition[key] = sum + lowerDirections[listIndex];
+                List<Vector3> outwardEntries;
+                if (!outwardEntriesByPosition.TryGetValue(key, out outwardEntries))
+                {
+                    outwardEntries = new List<Vector3>(2);
+                    outwardEntriesByPosition[key] = outwardEntries;
+                }
+                Vector2 entryDirection = lowerDirections[listIndex];
+                outwardEntries.Add(new Vector3(entryDirection.x, entryDirection.y, uvs1[wallVertexIndices[listIndex]].x));
             }
         }
 
         // Scratch arrays are shared across grids; every entry used is overwritten before it is read.
         Vector3[] displaced = new Vector3[largestEntryCount];
         Vector2[] outwardPerVertex = new Vector2[largestEntryCount];
-        Dictionary<long, Vector2> sharedEndColumnReliefAndTaper = new Dictionary<long, Vector2>();
+        // x = wall height, y = relief value, z = taper.
+        Dictionary<long, List<Vector3>> sharedEndColumnReliefAndTaper = new Dictionary<long, List<Vector3>>();
         foreach (WallReliefGrid grid in reliefGrids)
         {
             int columnCount = grid.vertexColumnCount;
@@ -1214,13 +1221,13 @@ public static class TerrainSurfaceTileMeshBuilder
                 Vector3 position = positions[wallVertexIndex];
                 Vector2 lowerDirection = lowerDirections[listIndex];
                 bool isEndColumn = columnOfOffset == 0 || columnOfOffset == columnCount - 1;
-                Vector2 outward = isEndColumn ? outwardSumByPosition[PackReliefCoincidenceKey(position)] : lowerDirection;
+                float wallHeightMetres = uvs1[wallVertexIndex].x;
+                Vector2 outward = isEndColumn ? SumOutwardWithinWallHeightTolerance(outwardEntriesByPosition[PackReliefCoincidenceKey(position)], wallHeightMetres) : lowerDirection;
                 outward = outward.sqrMagnitude < 1e-8f ? lowerDirection : outward.normalized;
                 outwardPerVertex[offset] = outward;
                 columnOfOffset = columnOfOffset + 1 == columnCount ? 0 : columnOfOffset + 1;
                 float alongMetres = uvs[wallVertexIndex].x;
                 float heightAboveFoot = uvs[wallVertexIndex].y;
-                float wallHeightMetres = uvs1[wallVertexIndex].x;
                 int rowsBelowTop = rowCount - 1 - offset / columnCount;
 
                 float reliefValue = SharedRockFormationEnabled ? TerrainRockReliefMap.SampleReliefValue01(alongMetres, heightAboveFoot, wallHeightMetres) : 0f;
@@ -1230,15 +1237,21 @@ public static class TerrainSurfaceTileMeshBuilder
                 if (isEndColumn)
                 {
                     long endColumnKey = PackReliefCoincidenceKey(position);
+                    List<Vector3> sharedEntries;
+                    if (!sharedEndColumnReliefAndTaper.TryGetValue(endColumnKey, out sharedEntries))
+                    {
+                        sharedEntries = new List<Vector3>(2);
+                        sharedEndColumnReliefAndTaper[endColumnKey] = sharedEntries;
+                    }
                     Vector2 sharedReliefAndTaper;
-                    if (sharedEndColumnReliefAndTaper.TryGetValue(endColumnKey, out sharedReliefAndTaper))
+                    if (TryFindSharedReliefAndTaper(sharedEntries, wallHeightMetres, out sharedReliefAndTaper))
                     {
                         reliefValue = sharedReliefAndTaper.x;
                         tJunctionTaper = sharedReliefAndTaper.y;
                     }
                     else
                     {
-                        sharedEndColumnReliefAndTaper[endColumnKey] = new Vector2(reliefValue, tJunctionTaper);
+                        sharedEntries.Add(new Vector3(wallHeightMetres, reliefValue, tJunctionTaper));
                     }
                 }
                 float magnitude = TerrainRockReliefMap.AmplitudeMetres(wallHeightMetres) * reliefValue * tJunctionTaper * LookTuningReliefScale
@@ -1247,6 +1260,9 @@ public static class TerrainSurfaceTileMeshBuilder
                 float leanOutwardMetres = (wallHeightMetres - heightAboveFoot) * Mathf.Tan(TallWallLeanDegrees * Mathf.Deg2Rad);
                 float capFraction = Mathf.Lerp(0.18f, 100f, ScalarSmoothstep(1.5f, 3f, wallHeightMetres));
                 magnitude = Mathf.Min(magnitude, Mathf.Max(0f, capFraction * wallHeightMetres - leanOutwardMetres));
+                // Walls under 1.5 m: total rim-to-toe run never exceeds 0.3 x height + 0.05 m; blends to untouched across 1.4-1.5 m.
+                float lowWallMagnitude = Mathf.Min(magnitude, Mathf.Max(0f, 0.3f * wallHeightMetres + 0.05f - leanOutwardMetres));
+                magnitude = Mathf.Lerp(lowWallMagnitude, magnitude, ScalarSmoothstep(1.4f, 1.5f, wallHeightMetres));
                 float tuckInward = 0f;
                 float tuckDrop = 0f;
                 if (SharedRockFormationEnabled && rowsBelowTop == 0)
@@ -1327,6 +1343,32 @@ public static class TerrainSurfaceTileMeshBuilder
                 }
             }
         }
+    }
+
+    // Entries are (lowerDirection.x, lowerDirection.y, wallHeight); only walls of the same height count as the same wall.
+    public static Vector2 SumOutwardWithinWallHeightTolerance(List<Vector3> entries, float wallHeightMetres)
+    {
+        Vector2 sum = Vector2.zero;
+        foreach (Vector3 entry in entries)
+        {
+            if (Mathf.Abs(entry.z - wallHeightMetres) <= PieceEndWeldMaxWallHeightDifferenceMetres) sum += new Vector2(entry.x, entry.y);
+        }
+        return sum;
+    }
+
+    // Entries are (wallHeight, reliefValue, taper).
+    public static bool TryFindSharedReliefAndTaper(List<Vector3> entries, float wallHeightMetres, out Vector2 reliefAndTaper)
+    {
+        foreach (Vector3 entry in entries)
+        {
+            if (Mathf.Abs(entry.x - wallHeightMetres) <= PieceEndWeldMaxWallHeightDifferenceMetres)
+            {
+                reliefAndTaper = new Vector2(entry.y, entry.z);
+                return true;
+            }
+        }
+        reliefAndTaper = Vector2.zero;
+        return false;
     }
 
     private static long PackReliefCoincidenceKey(Vector3 position)

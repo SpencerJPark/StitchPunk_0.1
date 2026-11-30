@@ -697,7 +697,18 @@ Shader "Painted/Ground"
                     float  edgeBandFieldFootInside = edgeBandCornerFootDistance < min(edgeBandFieldFootWidth, 2.9) ? 1.0 : 0.0;
                     edgeBandTopCornerInside[edgeBandCornerIndex] = lerp(edgeBandSdfTopInside, edgeBandFieldTopInside, wallFieldOn);
                     edgeBandFootCornerInside[edgeBandCornerIndex] = lerp(edgeBandSdfFootInside, edgeBandFieldFootInside, wallFieldOn);
-                    edgeMarginCornerBareRock[edgeBandCornerIndex] = RockMarginCornerIsBareRock(edgeBandCornerPosition, edgeBandCornerRimDistance, edgeBandCornerWallHeights.y, IN.positionWS.y);
+                }
+                float  rockMarginCellMetres = 0.5;
+                float2 rockMarginCellCoordinate = wxz / rockMarginCellMetres;
+                float2 rockMarginCellOrigin = floor(rockMarginCellCoordinate) * rockMarginCellMetres;
+                float2 rockMarginCornerPositions[4] = { rockMarginCellOrigin + float2(0, rockMarginCellMetres), rockMarginCellOrigin + rockMarginCellMetres,
+                                                        rockMarginCellOrigin + float2(rockMarginCellMetres, 0), rockMarginCellOrigin };
+                [unroll] for (int rockMarginCornerIndex = 0; rockMarginCornerIndex < 4; rockMarginCornerIndex++)
+                {
+                    float2 rockMarginCornerPosition = rockMarginCornerPositions[rockMarginCornerIndex];
+                    float  rockMarginCornerFootDistance; float rockMarginCornerRimDistance; float2 rockMarginCornerWallHeights;
+                    SampleWallField(rockMarginCornerPosition, IN.positionWS.y, 3.0, 3.0, float2(0.0, 0.0), rockMarginCornerFootDistance, rockMarginCornerRimDistance, rockMarginCornerWallHeights);
+                    edgeMarginCornerBareRock[rockMarginCornerIndex] = RockMarginCornerIsBareRock(rockMarginCornerPosition, rockMarginCornerRimDistance, rockMarginCornerWallHeights.y, IN.positionWS.y);
                 }
                 float3 edgeBandPixelSplat = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (wxz - _SplatBounds.xy) * edgeSplatScale, 0).rgb;
                 float  edgeBandPixelInsideLayer = step(0.5, dot(edgeBandPixelSplat, edgeBandLayerMask) / edgeBandLayerMaskSum);
@@ -721,7 +732,7 @@ Shader "Painted/Ground"
                                                     edgeBandDiscardedColour, edgeBandFootTileInk, edgeBandDiscardedRim, edgeBandFootTileCoverage);
                 // Rock margin: the fill / bare-rock boundary is drawn by the same 16-case atlas on its own 1 m dual grid (corners from the cluster mask), hash offset 71.
                 float  edgeMarginTileInk; float edgeMarginTileCoverage;
-                PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasB, sampler_linear_clamp, edgeMarginCornerBareRock, edgeBandCellCoordinate, 71.0,
+                PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasB, sampler_linear_clamp, edgeMarginCornerBareRock, rockMarginCellCoordinate, 71.0,
                                                     float3(1, 1, 1), float3(0, 0, 0), 0.0, 0.0,
                                                     edgeBandDiscardedColour, edgeMarginTileInk, edgeBandDiscardedRim, edgeMarginTileCoverage);
                 edgeTileMarginFromTiles = step(0.0001, _RockMargin.x) * wallFieldOn;
@@ -984,7 +995,7 @@ Shader "Painted/Ground"
                     float rockMarginMask = rockMarginInside * (1.0 - rockMarginFillCoverage * _RockMargin.w) * rockMarginRimIsExposed;
                     // Drawn edge: the atlas lobes replace the soft cluster threshold; the 0.5 m tail keeps a lobe from reaching past the margin's outer edge.
                     float rockMarginDrawnReach = 1.0 - smoothstep(rockMarginWidth + 0.15, rockMarginWidth + 0.55, wallRimDistance);
-                    rockMarginMask = lerp(rockMarginMask, edgeTileMarginBareCoverage * rockMarginDrawnReach * rockMarginRimIsExposed, edgeTileMarginFromTiles);
+                    rockMarginMask = lerp(rockMarginMask, edgeTileMarginBareCoverage * rockMarginRimIsExposed, edgeTileMarginFromTiles);
                     edgeDebugMarginMask = saturate(rockMarginMask * rockMarginOn);
                     topMask = lerp(topMask, rockMarginMask, rockMarginOn);
                     // Boosted slab contrast so cracks read in the margin rock.

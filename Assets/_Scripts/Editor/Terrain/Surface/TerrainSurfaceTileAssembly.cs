@@ -153,6 +153,18 @@ public static class TerrainSurfaceTileAssembly
         meshRenderer.receiveShadows = true;
     }
 
+    // Placement puts cards on the flat outline; the wall mesh bulges by lean + relief, which would bury them.
+    static float3 ShiftCardCornerOntoWallSurface(float3 corner, bool isFoot, TerrainSurfaceWallEdge wallEdge, float2 tangent, float wallHeightMetres)
+    {
+        float heightAboveFootMetres = Mathf.Clamp(corner.y - wallEdge.footHeightMetres + TerrainSurfaceTileMeshBuilder.WallOverlapMetres, 0f, wallHeightMetres);
+        float alongMetres = math.dot(corner.xz, tangent);
+        float shiftMetres = TerrainRockReliefMap.CappedOutwardReliefMetres(alongMetres, heightAboveFootMetres, wallHeightMetres);
+        if (!isFoot)
+            shiftMetres += TerrainRockReliefMap.LeanOutwardMetres(heightAboveFootMetres, wallHeightMetres);
+        float2 shiftedXZ = corner.xz + wallEdge.lowerNormal * shiftMetres;
+        return new float3(shiftedXZ.x, corner.y, shiftedXZ.y);
+    }
+
     // layerMaterialsOut gets a material per layer that has cards; the mesh's submeshes follow the same layer order.
     static Mesh BuildEdgeTuftMesh(TerrainTile tile, TerrainSurfaceTileBuild build, Material[] layerMaterialsOut)
     {
@@ -185,7 +197,26 @@ public static class TerrainSurfaceTileAssembly
             layerSettings.coverageMax = Mathf.Max(layerSettings.coverageMax, layerSettings.coverageMin);
 
             List<TerrainEdgeTuftCard> placedCards = new List<TerrainEdgeTuftCard>();
-            TerrainEdgeTuftPlacement.PlaceCards(build.wallEdges, seed, in layerSettings, placedCards);
+            List<TerrainSurfaceWallEdge> singleEdgeList = new List<TerrainSurfaceWallEdge>(1) { default };
+            List<TerrainEdgeTuftCard> edgeCards = new List<TerrainEdgeTuftCard>();
+            for (int edgeIndex = 0; edgeIndex < build.wallEdges.Count; edgeIndex++)
+            {
+                TerrainSurfaceWallEdge wallEdge = build.wallEdges[edgeIndex];
+                singleEdgeList[0] = wallEdge;
+                edgeCards.Clear();
+                TerrainEdgeTuftPlacement.PlaceCards(singleEdgeList, seed, in layerSettings, edgeCards);
+                float wallHeightMetres = wallEdge.rimHeightMetres - wallEdge.footHeightMetres + 2f * TerrainSurfaceTileMeshBuilder.WallOverlapMetres;
+                float2 tangent = math.normalizesafe(wallEdge.end - wallEdge.start);
+                for (int edgeCardIndex = 0; edgeCardIndex < edgeCards.Count; edgeCardIndex++)
+                {
+                    TerrainEdgeTuftCard card = edgeCards[edgeCardIndex];
+                    card.bottomLeft = ShiftCardCornerOntoWallSurface(card.bottomLeft, card.isFoot, wallEdge, tangent, wallHeightMetres);
+                    card.bottomRight = ShiftCardCornerOntoWallSurface(card.bottomRight, card.isFoot, wallEdge, tangent, wallHeightMetres);
+                    card.topRight = ShiftCardCornerOntoWallSurface(card.topRight, card.isFoot, wallEdge, tangent, wallHeightMetres);
+                    card.topLeft = ShiftCardCornerOntoWallSurface(card.topLeft, card.isFoot, wallEdge, tangent, wallHeightMetres);
+                    placedCards.Add(card);
+                }
+            }
             for (int cardIndex = 0; cardIndex < placedCards.Count; cardIndex++)
             {
                 if (LayerAtWorldPoint(tile, layerOfTexel, resolution, placedCards[cardIndex].layerSamplePointWorld) != placementLayerIndex)

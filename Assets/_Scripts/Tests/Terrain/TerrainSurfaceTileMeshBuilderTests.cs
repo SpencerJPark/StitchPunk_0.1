@@ -754,6 +754,72 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void LowBlockStackedOnATallPlateauStaysANarrowRiser()
+        {
+            RunWithReliefScalePinnedToOne(LowBlockStackedOnATallPlateauStaysANarrowRiserBody);
+        }
+
+        private void LowBlockStackedOnATallPlateauStaysANarrowRiserBody()
+        {
+            List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
+            {
+                new TerrainSurfacePlateauInput
+                {
+                    outlineWorld = new[] { new float2(-20f, -20f), new float2(20f, -20f), new float2(20f, 20f), new float2(-20f, 20f) },
+                    heightMetres = 4f, parentIndex = -1, ledgeMetres = 3f, stableId = 0
+                },
+                new TerrainSurfacePlateauInput
+                {
+                    outlineWorld = new[] { new float2(-3f, -3f), new float2(3f, -3f), new float2(3f, 3f), new float2(-3f, 3f) },
+                    heightMetres = 4.8f, parentIndex = -1, ledgeMetres = 3f, stableId = 1
+                }
+            };
+            TerrainSurfaceField field = TerrainSurfaceField.Build(plateaus, new List<TerrainSurfaceRampInput>());
+            TerrainTileData tileDataToDispose;
+            TerrainSurfaceTileBuild build = BuildReliefTile(new Vector2Int(0, 0), field, out tileDataToDispose);
+            List<Vector2> wallHeightUvs = new List<Vector2>();
+            build.tileMesh.GetUVs(1, wallHeightUvs);
+            Vector3[] vertices = build.tileMesh.vertices;
+            DisposeBuild(build, tileDataToDispose);
+
+            int lowWallVertexCount = 0;
+            for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
+            {
+                if (Mathf.Abs(wallHeightUvs[vertexIndex].x - 0.8f) > 0.05f) continue;
+                lowWallVertexCount++;
+                Vector3 vertex = vertices[vertexIndex];
+                float outsideX = Mathf.Max(Mathf.Abs(vertex.x) - 3f, 0f);
+                float outsideZ = Mathf.Max(Mathf.Abs(vertex.z) - 3f, 0f);
+                float outwardDistance = Mathf.Sqrt(outsideX * outsideX + outsideZ * outsideZ);
+                Assert.That(outwardDistance, Is.LessThanOrEqualTo(0.3f * 0.8f + 0.05f + 0.001f), "0.8 m riser run stays within 0.3 x height + 0.05 m");
+                Assert.That(vertex.y, Is.GreaterThanOrEqualTo(4f - TerrainSurfaceTileMeshBuilder.WallOverlapMetres - 0.001f), "no vertex ends below its own foot");
+            }
+            Assert.That(lowWallVertexCount, Is.GreaterThan(0), "the 0.8 m wall exists");
+        }
+
+        [Test]
+        public void CoincidentWallEndsOfVeryDifferentHeightDoNotShareOutwardOrRelief()
+        {
+            List<Vector3> outwardEntries = new List<Vector3>
+            {
+                new Vector3(1f, 0f, 0.8f),
+                new Vector3(0f, 1f, 4f)
+            };
+            Vector2 lowSum = TerrainSurfaceTileMeshBuilder.SumOutwardWithinWallHeightTolerance(outwardEntries, 0.8f);
+            Vector2 tallSum = TerrainSurfaceTileMeshBuilder.SumOutwardWithinWallHeightTolerance(outwardEntries, 4f);
+            Assert.That(lowSum, Is.EqualTo(new Vector2(1f, 0f)), "the tall wall does not bend the low wall's outward");
+            Assert.That(tallSum, Is.EqualTo(new Vector2(0f, 1f)));
+            outwardEntries.Add(new Vector3(0f, 1f, 0.9f));
+            Assert.That(TerrainSurfaceTileMeshBuilder.SumOutwardWithinWallHeightTolerance(outwardEntries, 0.8f), Is.EqualTo(new Vector2(1f, 1f)), "equal-height walls still share");
+
+            List<Vector3> sharedEntries = new List<Vector3> { new Vector3(4f, 0.7f, 0.9f) };
+            Vector2 reliefAndTaper;
+            Assert.That(TerrainSurfaceTileMeshBuilder.TryFindSharedReliefAndTaper(sharedEntries, 0.8f, out reliefAndTaper), Is.False);
+            Assert.That(TerrainSurfaceTileMeshBuilder.TryFindSharedReliefAndTaper(sharedEntries, 4.1f, out reliefAndTaper), Is.True);
+            Assert.That(reliefAndTaper, Is.EqualTo(new Vector2(0.7f, 0.9f)));
+        }
+
+        [Test]
         public void GroundBandDataMeasuresFromTheOutlineAndCarriesWallHeight()
         {
             float2[] outline = { new float2(-10f, -10f), new float2(10f, -10f), new float2(10f, 10f), new float2(-10f, 10f) };
