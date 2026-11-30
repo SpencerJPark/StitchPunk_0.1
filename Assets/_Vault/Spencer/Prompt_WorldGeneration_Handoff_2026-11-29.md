@@ -13,10 +13,10 @@ Supersedes `Archive/Prompt_WorldGeneration_NextSteps.md` (steps 1 and 2 are done
 - Ramp sides, narrow river-bank rock band, foot mound seams: untouched (accepted-look code, needs your eyes).
 - The palette's Stone layer is paving, so mountains read as cobbles. Needs a rock fill.
 - Tree cards draw a black rectangle in captures (an outline pass on the card quad); not from this work.
-- A pond's water box does not follow its hollow when moved. Brush strokes do not clear trees already standing there.
+- Fixed after the first note: a pond's water now follows its hollow when moved or reshaped, and a brush stroke clears unlocked trees it covers. Full EditMode suite: 374 of 374.
 - Docs are written: `Memories/Code/Terrain.md` ("World generation") and ledger entry 39.
 
 ## Questions before going further on step 3
-1. Plateau tools: which handles first (move, raise, reshape points, ramps)? Should the tab be renamed Plateaus and replace Terraces in the rail? Height snaps (0.7 / 3 / 6 / 9 m)?
+1. Plateau tools: the handles (move, raise, reshape) want the same left-drag the brush uses. Separate modes on one tab, a modifier key, or handles only on the selected plateau? And which handles first (move, raise, reshape points, ramps)? Should the tab be renamed Plateaus and replace Terraces in the rail? Height snaps (0.7 / 3 / 6 / 9 m)?
 2. Biomes: is the flat-vector EdgeMock palette the base for every biome, and which three biomes first?
 3. World canvas: one cell per 100 m tile as the spec says, and should Generate keep locked objects by default?

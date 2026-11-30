@@ -64,8 +64,27 @@ public static class TerrainPlateauBrushCommands
             Carve(dabs, radiusMetres, strokeMinimum, strokeMaximum, touched, touchedOutlines, changed);
         else
             Raise(dabs, radiusMetres, strokeMinimum, strokeMaximum, touched, touchedOutlines, heightMetres, cliffStyle, stackOnto, changed);
+        ClearScatterUnder(touchedOutlines, changed);
         Undo.CollapseUndoOperations(Undo.GetCurrentGroup());
         return changed;
+    }
+
+    private const float ScatterClearanceMetres = 1.5f;
+
+    // Trees and rocks where the ground just changed height (the old shapes and the new ones) would be buried, floating or in a wall.
+    // Locked instances are the owner's and stay.
+    private static void ClearScatterUnder(List<List<float2>> outlinesBefore, List<TerrainPlateau> changed)
+    {
+        List<List<float2>> outlines = new List<List<float2>>(outlinesBefore);
+        for (int changedIndex = 0; changedIndex < changed.Count; changedIndex++)
+            if (changed[changedIndex] != null) outlines.Add(changed[changedIndex].BuildDetailedOutlineWorld());
+        foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
+        {
+            int erased = 0;
+            for (int outlineIndex = 0; outlineIndex < outlines.Count; outlineIndex++)
+                erased += TerrainScatterGenerator.EraseInsideOutline(tile, outlines[outlineIndex], ScatterClearanceMetres, false);
+            if (erased > 0) EditorSceneManager.MarkSceneDirty(tile.gameObject.scene);
+        }
     }
 
     // River channels and hollows are shaped by their river or pond, not by the plateau brush.

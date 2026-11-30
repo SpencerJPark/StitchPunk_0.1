@@ -271,6 +271,8 @@ public static class TerrainRandomWorldBuilder
             pond.boundsMin = new Vector3(outlineMinimum.x - PondWaterBoxMarginMetres, planned.waterLevelMetres - 50f, outlineMinimum.y - PondWaterBoxMarginMetres);
             pond.boundsMax = new Vector3(outlineMaximum.x + PondWaterBoxMarginMetres, planned.waterLevelMetres + 50f, outlineMaximum.y + PondWaterBoxMarginMetres);
             pond.profile = waterProfile;
+            pond.fitsHollow = hollow;
+            pond.waterBelowRimMetres = TerrainWorldLandformPlanner.PondWaterBelowRimMetres;
             TerrainGeneratedMarker marker = pondObject.AddComponent<TerrainGeneratedMarker>();
             marker.sourceFeatureId = LandformSourceFeatureId;
         }
