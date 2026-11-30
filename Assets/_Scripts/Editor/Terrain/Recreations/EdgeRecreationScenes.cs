@@ -821,15 +821,18 @@ public static class EdgeRecreationScenes
         Texture2D snowPileTufts = LoadTufts("EdgeTufts_SnowPiles");
         Texture2D forestGrassTufts = LoadTufts("EdgeTufts_ForestGrass");
         Texture2D mossTufts = LoadTufts("EdgeTufts_Moss");
+        Texture2D frostGrassTufts = LoadTufts("EdgeTufts_FrostGrass");
 
         // Layer tint never reaches the ground material (TerrainPaletteLayer.tint is authoring/strategic only), so values live in the fills.
         if (referenceNumber == 1)
         {
             // Round 15 (observer: pale blocky white teeth at the foot): the scalloped snow-pile cards are off; the ground's
             // foot drift dabs and the dark rubble band carry the foot, as the reference's soft dabs over dark rubble.
-            palette.dirt = RecreationLayer(palette.dirt, blueGround, null, 0f, 0f);
-            palette.grass = RecreationLayer(palette.grass, blueGround, null, 0f, 0f);
-            palette.forest = RecreationLayer(palette.forest, blueGround, null, 0f, 0f);
+            // World Look round 28 (owner: put the drawn edge images back): the lower ground's drawn frost-grass tufts climb the foot
+            // (cards only grow from the lower layer at a foot; the snow top keeps the wall shader's authored rim dabs, so no second overhang).
+            palette.dirt = WithTuftShape(RecreationLayer(palette.dirt, blueGround, frostGrassTufts, 0f, 0f), 1.0f, 0.6f);
+            palette.grass = WithTuftShape(RecreationLayer(palette.grass, blueGround, frostGrassTufts, 0f, 0f), 1.0f, 0.6f);
+            palette.forest = WithTuftShape(RecreationLayer(palette.forest, blueGround, frostGrassTufts, 0f, 0f), 1.0f, 0.6f);
             // Round 14: snow rim tuft cards lined up into a flat pale strip on the long straight runs (MC-D15 outlines);
             // the wall shader's rim snow dabs carry the soft turnover instead.
             palette.stone = RecreationLayer(palette.stone, snow, null, 0f, 0f);
@@ -840,13 +843,14 @@ public static class EdgeRecreationScenes
         {
             // Dirt is the pit floor beyond the bank; its hatching is the only part of the bank this camera can see (A13).
             palette.dirt = RecreationLayer(palette.dirt, darkBank, null, 0f, 1f);
-            // Round 5B: tuft atlases off on every Edges2 layer; the evenly spaced dark triangle teeth along the rims came from them.
-            palette.grass = RecreationLayer(palette.grass, forestFloor, null, 0f, 0f);
-            palette.forest = RecreationLayer(palette.forest, forestFloor, null, 0f, 0f);
+            // Round 28: tuft atlases back at their pre-run size and coverage (round 5B had them off for evenly spaced teeth); TerrainEdgeTuftPlacement
+            // already jitters step position, picks a random atlas cell and width per card and leaves gaps from clump noise, so no even comb returns.
+            palette.grass = WithTuftShape(RecreationLayer(palette.grass, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
+            palette.forest = WithTuftShape(RecreationLayer(palette.forest, forestFloor, forestGrassTufts, 0f, 0f), 1.6f, 0.85f);
             // The outcrop top's rim lane lightens into a rounded rock lip (round 8).
             // Round 9: its own cooler, darker moss-and-needle fill (top measured (43,41,30) on the forest floor vs reference (35,40,39)).
             // Round 10: a heavier drooping moss drape over the lip (A13 "grass cap droops over a paler lip").
-            palette.stone = RecreationLayer(palette.stone, LoadFill("Fill_OutcropTop"), null, 1f, 0f);
+            palette.stone = WithTuftShape(RecreationLayer(palette.stone, LoadFill("Fill_OutcropTop"), LoadTufts("EdgeTufts_MossCap"), 1f, 0f), 4.0f, 0.95f);
         }
         else
         {

@@ -463,6 +463,23 @@ Shader "Painted/Ground"
                 return step(0.3, wallHeightMetres) * (1.0 - step(0.15, pixelAboveRimMetres));
             }
 
+            // Same width, wander and cluster-threshold terms as the rock margin block in the fragment, evaluated at one dual-grid corner:
+            // 1 = bare rock, 0 = fill (or outside the margin). The cluster mask still decides where the edge runs; the drawn edge-tile atlas draws its shape.
+            float RockMarginCornerIsBareRock(float2 position, float rimDistance, float wallHeight, float pixelWorldHeight)
+            {
+                float wanderNoise = 0.65 * PaintedRaggedValueNoise(position / 5.0 + 211.3) + 0.35 * PaintedRaggedValueNoise(position / 8.0 + 147.1);
+                float wallHeightScale = saturate(wallHeight / 1.5);
+                float marginWidth = min(lerp(0.78, 2.65, smoothstep(0.26, 0.78, wanderNoise)) * _RockMargin.y * wallHeightScale, 2.9);
+                float clusterPriority = SAMPLE_TEXTURE2D_LOD(_MarginClusterTex, sampler_trilinear_repeat, position / 12.0, 0).r;
+                float widthFraction = saturate(rimDistance / max(marginWidth, 0.0001));
+                float fillThreshold = widthFraction < 0.5 ? lerp(0.635, 0.627, widthFraction / 0.5)
+                    : widthFraction < 0.75 ? lerp(0.627, 0.41, (widthFraction - 0.5) / 0.25)
+                    : lerp(0.41, -0.05, (widthFraction - 0.75) / 0.25);
+                float cornerIsFill = step(fillThreshold, clusterPriority) * step(0.5, _RockMargin.w);
+                float cornerInsideMargin = step(rimDistance, marginWidth) * step(0.0001, marginWidth);
+                return cornerInsideMargin * (1.0 - cornerIsFill) * WallFieldRimIsExposedEdgeOfThisSurface(position, pixelWorldHeight);
+            }
+
             float TerraceCornerLevel(int2 cornerIndex)
             {
                 int cornersPerSide = (int)(_TerraceCornerOrigin.w + 0.5);
@@ -573,6 +590,9 @@ Shader "Painted/Ground"
                 float  edgeTileBandTopInk = 0.0;
                 float  edgeTileBandFootCoverage = 0.0;
                 float  edgeTileBandFootInk = 0.0;
+                float  edgeTileMarginBareCoverage = 0.0;
+                float  edgeTileMarginBareInk = 0.0;
+                float  edgeTileMarginFromTiles = 0.0;
                 float  edgeTileBandFromTiles = 0.0;
                 float  edgeTileBandTopRampAmount = 0.0;
                 // Zero outside the edge-tile path; the foot fringe then falls back to a fixed along-axis.
@@ -657,6 +677,7 @@ Shader "Painted/Ground"
                                                       edgeBandCellOrigin + float2(edgeBandCellMetres, 0), edgeBandCellOrigin };
                 float4 edgeBandTopCornerInside = 0;
                 float4 edgeBandFootCornerInside = 0;
+                float4 edgeMarginCornerBareRock = 0;
                 [unroll] for (int edgeBandCornerIndex = 0; edgeBandCornerIndex < 4; edgeBandCornerIndex++)
                 {
                     float2 edgeBandCornerPosition = edgeBandCornerPositions[edgeBandCornerIndex];
@@ -676,6 +697,7 @@ Shader "Painted/Ground"
                     float  edgeBandFieldFootInside = edgeBandCornerFootDistance < min(edgeBandFieldFootWidth, 2.9) ? 1.0 : 0.0;
                     edgeBandTopCornerInside[edgeBandCornerIndex] = lerp(edgeBandSdfTopInside, edgeBandFieldTopInside, wallFieldOn);
                     edgeBandFootCornerInside[edgeBandCornerIndex] = lerp(edgeBandSdfFootInside, edgeBandFieldFootInside, wallFieldOn);
+                    edgeMarginCornerBareRock[edgeBandCornerIndex] = RockMarginCornerIsBareRock(edgeBandCornerPosition, edgeBandCornerRimDistance, edgeBandCornerWallHeights.y, IN.positionWS.y);
                 }
                 float3 edgeBandPixelSplat = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (wxz - _SplatBounds.xy) * edgeSplatScale, 0).rgb;
                 float  edgeBandPixelInsideLayer = step(0.5, dot(edgeBandPixelSplat, edgeBandLayerMask) / edgeBandLayerMaskSum);
@@ -697,6 +719,14 @@ Shader "Painted/Ground"
                 PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasB, sampler_linear_clamp, edgeBandFootCornerInside, edgeBandCellCoordinate, 59.0,
                                                     float3(1, 1, 1), float3(0, 0, 0), 0.0, 0.0,
                                                     edgeBandDiscardedColour, edgeBandFootTileInk, edgeBandDiscardedRim, edgeBandFootTileCoverage);
+                // Rock margin: the fill / bare-rock boundary is drawn by the same 16-case atlas on its own 1 m dual grid (corners from the cluster mask), hash offset 71.
+                float  edgeMarginTileInk; float edgeMarginTileCoverage;
+                PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasB, sampler_linear_clamp, edgeMarginCornerBareRock, edgeBandCellCoordinate, 71.0,
+                                                    float3(1, 1, 1), float3(0, 0, 0), 0.0, 0.0,
+                                                    edgeBandDiscardedColour, edgeMarginTileInk, edgeBandDiscardedRim, edgeMarginTileCoverage);
+                edgeTileMarginFromTiles = step(0.0001, _RockMargin.x) * wallFieldOn;
+                edgeTileMarginBareCoverage = edgeMarginTileCoverage;
+                edgeTileMarginBareInk = edgeMarginTileInk;
                 edgeTileBandFromTiles = edgeBandActive;
                 edgeTileBandTopCoverage = edgeBandTopTileCoverage * edgeBandTopInside * edgeBandActive;
                 edgeTileBandTopInk = edgeBandTopTileInk * edgeBandTopInside * edgeBandActive;
@@ -952,6 +982,9 @@ Shader "Painted/Ground"
                     float rockMarginInside = 1.0 - smoothstep(rockMarginWidth - 0.12, rockMarginWidth, wallRimDistance);
                     float rockMarginRimIsExposed = WallFieldRimIsExposedEdgeOfThisSurface(wxz, IN.positionWS.y);
                     float rockMarginMask = rockMarginInside * (1.0 - rockMarginFillCoverage * _RockMargin.w) * rockMarginRimIsExposed;
+                    // Drawn edge: the atlas lobes replace the soft cluster threshold; the 0.5 m tail keeps a lobe from reaching past the margin's outer edge.
+                    float rockMarginDrawnReach = 1.0 - smoothstep(rockMarginWidth + 0.15, rockMarginWidth + 0.55, wallRimDistance);
+                    rockMarginMask = lerp(rockMarginMask, edgeTileMarginBareCoverage * rockMarginDrawnReach * rockMarginRimIsExposed, edgeTileMarginFromTiles);
                     edgeDebugMarginMask = saturate(rockMarginMask * rockMarginOn);
                     topMask = lerp(topMask, rockMarginMask, rockMarginOn);
                     // Boosted slab contrast so cracks read in the margin rock.
@@ -1007,6 +1040,9 @@ Shader "Painted/Ground"
                     topInkMask = edgeTileBandFromTiles > 0.5 ? edgeTileBandTopInk * edgeBandInkStrength * step(edgeBandInkBreakFraction, PaintedRaggedValueNoise(wxz / 1.6 + 71.7)) : topInkMask;
                     // The scene pen colour is tinted (green on Edges3); a band's ink is its own rock darkened (round 12).
                     col = lerp(col, topBandColour * 0.25, saturate(topInkMask * edgeBandTopStrength * (1.0 - rockMarginOn)));
+                    // Drawn ink of the margin's atlas edge, on the fill side of the boundary only (never inked inside the bare rock).
+                    float rockMarginDrawnInk = edgeTileMarginBareInk * edgeTileMarginFromTiles * rockMarginOn * (1.0 - edgeTileMarginBareCoverage) * rockMarginRimIsExposed;
+                    col = lerp(col, rockMarginSlabColour * 0.35, saturate(rockMarginDrawnInk * edgeBandInkStrength * 0.6));
                 }
 
                 if (edgeBandFootStrength > 0.0001 && (edgeTileBandFromTiles > 0.5 || (wallFootDistance > 0.0001 && wallFootDistance < 2.95)))

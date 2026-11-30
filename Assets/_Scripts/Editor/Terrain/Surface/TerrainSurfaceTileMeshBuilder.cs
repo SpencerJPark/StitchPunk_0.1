@@ -1200,6 +1200,7 @@ public static class TerrainSurfaceTileMeshBuilder
         // Scratch arrays are shared across grids; every entry used is overwritten before it is read.
         Vector3[] displaced = new Vector3[largestEntryCount];
         Vector2[] outwardPerVertex = new Vector2[largestEntryCount];
+        Dictionary<long, Vector2> sharedEndColumnReliefAndTaper = new Dictionary<long, Vector2>();
         foreach (WallReliefGrid grid in reliefGrids)
         {
             int columnCount = grid.vertexColumnCount;
@@ -1212,7 +1213,8 @@ public static class TerrainSurfaceTileMeshBuilder
                 int wallVertexIndex = wallVertexIndices[listIndex];
                 Vector3 position = positions[wallVertexIndex];
                 Vector2 lowerDirection = lowerDirections[listIndex];
-                Vector2 outward = (columnOfOffset == 0 || columnOfOffset == columnCount - 1) ? outwardSumByPosition[PackReliefCoincidenceKey(position)] : lowerDirection;
+                bool isEndColumn = columnOfOffset == 0 || columnOfOffset == columnCount - 1;
+                Vector2 outward = isEndColumn ? outwardSumByPosition[PackReliefCoincidenceKey(position)] : lowerDirection;
                 outward = outward.sqrMagnitude < 1e-8f ? lowerDirection : outward.normalized;
                 outwardPerVertex[offset] = outward;
                 columnOfOffset = columnOfOffset + 1 == columnCount ? 0 : columnOfOffset + 1;
@@ -1224,6 +1226,21 @@ public static class TerrainSurfaceTileMeshBuilder
                 float reliefValue = SharedRockFormationEnabled ? TerrainRockReliefMap.SampleReliefValue01(alongMetres, heightAboveFoot, wallHeightMetres) : 0f;
                 // Lean was already tapered toward unpartnered ends; relief fades over the same outline distance.
                 float tJunctionTaper = ScalarSmoothstep(0f, ReliefTaperAtUnpartneredEndMetres, outlineDistanceToUnpartneredEndMetres[listIndex]);
+                // A column shared by two pieces is sampled once: at a sharp corner the two pieces' along coordinates jump, so each would read a different map value and the welded edge would open.
+                if (isEndColumn)
+                {
+                    long endColumnKey = PackReliefCoincidenceKey(position);
+                    Vector2 sharedReliefAndTaper;
+                    if (sharedEndColumnReliefAndTaper.TryGetValue(endColumnKey, out sharedReliefAndTaper))
+                    {
+                        reliefValue = sharedReliefAndTaper.x;
+                        tJunctionTaper = sharedReliefAndTaper.y;
+                    }
+                    else
+                    {
+                        sharedEndColumnReliefAndTaper[endColumnKey] = new Vector2(reliefValue, tJunctionTaper);
+                    }
+                }
                 float magnitude = TerrainRockReliefMap.AmplitudeMetres(wallHeightMetres) * reliefValue * tJunctionTaper * LookTuningReliefScale
                     * TerrainRockReliefMap.RimFadeFactor(heightAboveFoot, wallHeightMetres);
                 // Low ledges stay narrow risers: lean plus relief is capped at 0.3 x height, uncapped from 3 m.
