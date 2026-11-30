@@ -1,6 +1,6 @@
 # World generation: handoff after the unattended night run (2026-11-29)
 
-Supersedes `Prompt_WorldGeneration_NextSteps.md` (steps 1 and 2 are done). Captures: `Tasks/Captures/WorldGen_2026-11-29/`.
+Supersedes `Archive/Prompt_WorldGeneration_NextSteps.md` (steps 1 and 2 are done). Captures: `Tasks/Captures/WorldGen_2026-11-29/`.
 
 ## Built
 - **Generators** (`f74e2791`): `TerrainWorldLandformPlanner` (mesas, tiers, low plateaus, shelves, ponds, ramps at 2.5 m run per metre), river traced to the world's edge with its own valley (`TerrainGenerationProfile.riverValleys`), rock banks as `TerrainRiverBankChannel` plateaus that follow the river and stop either side of a road, `TerrainPlateau.paintsTop / topLayer` (compositor pass), scatter kept out of water, off ramps and away from cliffs.
@@ -14,7 +14,7 @@ Supersedes `Prompt_WorldGeneration_NextSteps.md` (steps 1 and 2 are done). Captu
 - The palette's Stone layer is paving, so mountains read as cobbles. Needs a rock fill.
 - Tree cards draw a black rectangle in captures (an outline pass on the card quad); not from this work.
 - A pond's water box does not follow its hollow when moved. Brush strokes do not clear trees already standing there.
-- Docs still owed: `Memories/Code/Terrain.md` section and a ledger entry for this run; the old prompt is not archived yet.
+- Docs are written: `Memories/Code/Terrain.md` ("World generation") and ledger entry 39.
 
 ## Questions before going further on step 3
 1. Plateau tools: which handles first (move, raise, reshape points, ramps)? Should the tab be renamed Plateaus and replace Terraces in the rail? Height snaps (0.7 / 3 / 6 / 9 m)?
