@@ -282,7 +282,7 @@ namespace StitchPunk.Tests
             float tallWallAverageNormalHeight = tallWallNormalHeightSum / tallWallNormalHeights.Count;
             Assert.That(highestLowWallNormalHeight, Is.LessThanOrEqualTo(Mathf.Sin(14f * Mathf.Deg2Rad)), "a 0.8 m ledge is a narrow riser, not an apron");
             Assert.That(0.6f * Mathf.Tan(TerrainSurfaceTileMeshBuilder.FaceLeanDegreesForWallHeight(0.6f) * Mathf.Deg2Rad), Is.LessThanOrEqualTo(0.15f), "a 0.6 m wall's foot is within 0.15 m of its rim");
-            Assert.AreEqual(8f, TerrainSurfaceTileMeshBuilder.FaceLeanDegreesForWallHeight(6f), 1e-4f, "a 6 m wall keeps its lean");
+            Assert.AreEqual(TerrainSurfaceTileMeshBuilder.TallWallLeanDegrees, TerrainSurfaceTileMeshBuilder.FaceLeanDegreesForWallHeight(6f), 1e-4f, "a 6 m wall keeps its lean");
             Assert.That(tallWallAverageNormalHeight, Is.InRange(Mathf.Sin(4f * Mathf.Deg2Rad), Mathf.Sin(14f * Mathf.Deg2Rad)), "a 4 m wall is near vertical");
         }
 
@@ -614,6 +614,7 @@ namespace StitchPunk.Tests
         {
             Object.DestroyImmediate(build.tileMesh);
             Object.DestroyImmediate(build.tallWallColliderMesh);
+            Object.DestroyImmediate(build.transitionStripMesh);
             Object.DestroyImmediate(tileDataToDispose);
         }
 
@@ -680,13 +681,15 @@ namespace StitchPunk.Tests
         }
 
         [Test]
-        public void WallDihedralStaysUnderFifteenDegreesOnASixMetreWall()
+        // The block formation steps between blocks on purpose (the drawn cracks sit on those steps and the face is lit flat),
+        // so the limit is the block edge's bend, not the old 15 degree limit of the pillar relief.
+        public void WallBlockStepsStayUnderFortyFiveDegreesOnASixMetreWall()
         {
             Assert.That(TerrainRockReliefMap.IsLoaded, Is.True, "RockRelief_HeightLow.png must be readable");
             const float wallHeightMetres = 6f;
             const float wallLengthMetres = 20f;
             float columnSpacingMetres = TerrainSurfaceTileMeshBuilder.WallColumnSpacingPerMapMetre * TerrainRockReliefMap.UScaleForWallHeight(wallHeightMetres);
-            float leanTangent = Mathf.Tan(8f * Mathf.Deg2Rad);
+            float leanTangent = Mathf.Tan(TerrainSurfaceTileMeshBuilder.TallWallLeanDegrees * Mathf.Deg2Rad);
             int rowCount = TerrainSurfaceTileMeshBuilder.ReliefRowCount + 1;
             int columnCount = Mathf.CeilToInt(wallLengthMetres / columnSpacingMetres) + 1;
             float largestDihedralDegrees = 0f;
@@ -717,7 +720,7 @@ namespace StitchPunk.Tests
                     }
                 }
             }
-            Assert.That(largestDihedralDegrees, Is.LessThan(15f), "no visible bend between neighbouring quads, worst " + largestDihedralDegrees + " degrees");
+            Assert.That(largestDihedralDegrees, Is.LessThan(45f), "no fold sharper than a block step between neighbouring quads, worst " + largestDihedralDegrees + " degrees");
         }
 
         private static Vector3 LatticeQuadNormal(Vector3[,] lattice, int column, int rowFromFoot)
@@ -749,7 +752,7 @@ namespace StitchPunk.Tests
             float tallWallDisplacement = LargestPairedWallDisplacement(6f, out largestColliderDifference);
             Assert.That(lowWallDisplacement, Is.LessThanOrEqualTo(0.30f), "a 0.4 m wall gets a proportionally small relief");
             Assert.That(tallWallDisplacement, Is.GreaterThan(lowWallDisplacement), "taller walls carry more relief");
-            float leanAtFootMetres = 0.6f * Mathf.Tan(8f * Mathf.Deg2Rad);
+            float leanAtFootMetres = 0.6f * Mathf.Tan(TerrainSurfaceTileMeshBuilder.TallWallLeanDegrees * Mathf.Deg2Rad);
             Assert.That(footWallDisplacement + leanAtFootMetres, Is.LessThanOrEqualTo(0.25f), "a 0.6 m wall stays within 0.25 m of the outline, lean included");
         }
 
@@ -785,7 +788,8 @@ namespace StitchPunk.Tests
             int lowWallVertexCount = 0;
             for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
             {
-                if (Mathf.Abs(wallHeightUvs[vertexIndex].x - 0.8f) > 0.05f) continue;
+                // uv1.x is the wall's mesh height: the 0.8 m step plus the overlap buried at both ends.
+                if (Mathf.Abs(wallHeightUvs[vertexIndex].x - (0.8f + 2f * TerrainSurfaceTileMeshBuilder.WallOverlapMetres)) > 0.05f) continue;
                 lowWallVertexCount++;
                 Vector3 vertex = vertices[vertexIndex];
                 float outsideX = Mathf.Max(Mathf.Abs(vertex.x) - 3f, 0f);

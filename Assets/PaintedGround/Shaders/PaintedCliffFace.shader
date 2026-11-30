@@ -33,6 +33,9 @@ Shader "Painted/CliffFace"
         _RockReliefEnabled ("Rock relief enabled (0 = pre-relief look)", Float) = 0
         _RockReliefCavityDark ("Crevice bottom form shade", Float) = 0.45
         _RockReliefNormalStrength ("Relief slope multiplier", Float) = 1
+        [NoScaleOffset] _FormationAtlas ("Drawn block formation (R tone, G ink, B lip mask, A foot mask)", 2D) = "grey" {}
+        _DrawnFormation ("Drawn block formation enabled", Float) = 0
+        _FormationInkColour ("Formation ink colour (a = strength)", Color) = (0.07, 0.06, 0.06, 0.9)
 
         [Header(Lighting)]
         _AmbientTint     ("Ambient tint", Color) = (1, 1, 1, 1)
@@ -79,6 +82,8 @@ Shader "Painted/CliffFace"
             float  _RockReliefTopWrapEnabled; // 0 = top wrap map unbound: roll and paint carry-down use the old normal-turn terms
             float  _RockReliefCavityDark;     // form shade at the bottom of a crevice (default 0.45)
             float  _RockReliefNormalStrength; // multiplier on the detail slope (default 1)
+            float  _DrawnFormation;
+            float4 _FormationInkColour;
         CBUFFER_END
 
         // Globals set by TerrainGradeApplier; outside the material CBUFFER so the SRP batcher is unaffected.
@@ -113,6 +118,8 @@ Shader "Painted/CliffFace"
         TEXTURE2D(_RockReliefNormalTex);
         TEXTURE2D(_RockReliefCavityTex);
         TEXTURE2D(_RockReliefTopWrapTex);
+        // Tools/terrain_edge_mock/rock_block_formation.py: same u / zone-row layout as the mesh relief, so drawn cracks sit on the mesh steps.
+        TEXTURE2D(_FormationAtlas);
         SAMPLER(sampler_linear_repeat);
         SAMPLER(sampler_trilinear_repeat);
         SAMPLER(sampler_trilinear_repeat_aniso8);
@@ -652,6 +659,54 @@ Shader "Painted/CliffFace"
 
                 bool useGradeColours = _CliffGradeColoursEnabled > 0.5;
                 float3 faceColour = useGradeColours ? _CliffFaceColour.rgb : _FaceColour.rgb;
+
+                // Drawn block formation: the whole look comes from one atlas laid out like the relief map. The lip and foot regions
+                // take the colour AND the lighting of the ground strips they continue into (CliffTransitionStrips), so neither end shows a seam.
+                if (_DrawnFormation > 0.5)
+                {
+                    float formationZoneMetres = min(2.0, 0.3 * wallHeight);
+                    float formationUScale = clamp(wallHeight / 4.0, 0.75, 1.0);
+                    float formationFaceSpanMetres = max(wallHeight - 2.0 * formationZoneMetres, 0.001);
+                    float formationRow;
+                    float formationRowsPerMetre;
+                    if (heightBelowTop <= formationZoneMetres)
+                    {
+                        formationRow = 0.25 * heightBelowTop / formationZoneMetres;
+                        formationRowsPerMetre = 0.25 / formationZoneMetres;
+                    }
+                    else if (heightAboveFoot <= formationZoneMetres)
+                    {
+                        formationRow = 0.75 + 0.25 * (formationZoneMetres - heightAboveFoot) / formationZoneMetres;
+                        formationRowsPerMetre = 0.25 / formationZoneMetres;
+                    }
+                    else
+                    {
+                        formationRow = 0.25 + 0.5 * ((wallHeight - formationZoneMetres) - heightAboveFoot) / formationFaceSpanMetres;
+                        formationRowsPerMetre = 0.5 / formationFaceSpanMetres;
+                    }
+                    float formationAlongScale = AtlasMetresAlongPerRepeat / (formationUScale * 16.0);
+                    float2 formationUv = float2(IN.uv.x / (formationUScale * 16.0), 1.0 - clamp(formationRow, 0.003, 0.997));
+                    float2 formationGradX = float2(gradientX.x * formationAlongScale, gradientX.y * formationRowsPerMetre);
+                    float2 formationGradY = float2(gradientY.x * formationAlongScale, gradientY.y * formationRowsPerMetre);
+                    float4 formation = SAMPLE_TEXTURE2D_GRAD(_FormationAtlas, sampler_trilinear_repeat_aniso8, formationUv, formationGradX, formationGradY);
+
+                    float3 formationLipColour = useGradeColours ? _CliffLipColour.rgb : _LipColour.rgb;
+                    float3 formationFootColour = useGradeColours ? _CliffFootColour.rgb : _FootColour.rgb;
+                    float3 formationAlbedo = faceColour * (formation.r * 2.0);
+                    formationAlbedo = lerp(formationAlbedo, formationLipColour, formation.b);
+                    formationAlbedo = lerp(formationAlbedo, formationFootColour, formation.a);
+                    formationAlbedo = lerp(formationAlbedo, _FormationInkColour.rgb, formation.g * _FormationInkColour.a);
+
+                    float formationFaceShade = useGradeColours ? saturate(_CliffFaceShade) : 1.0;
+                    float3 formationFaceLighting;
+                    PaintedLightingUnshadowedFace_float(IN.positionWS, normalWS, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
+                                                        _NdotLInfluence, _PointLightBoost, formationFaceShade, formationFaceLighting);
+                    float3 formationGroundLighting;
+                    PaintedLighting_float(IN.positionWS + float3(0.0, heightBelowTop * formation.b, 0.0), float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
+                                          _ShadowStrength, _NdotLInfluence, _PointLightBoost, formationGroundLighting);
+                    float3 formationLighting = lerp(formationFaceLighting, formationGroundLighting, max(formation.b, formation.a));
+                    return half4((half3)MixFog(formationAlbedo * formationLighting, IN.fogFactor), 1);
+                }
                 float3 albedo = bodyValue * faceColour;
                 if (useWholeFaceAtlas)
                 {
@@ -1153,6 +1208,9 @@ Shader "Painted/CliffFace"
                 RockReliefSurface(outlineNormalWS, IN.positionWS, IN.uv, max(IN.wallHeight, 0.01), outlineReliefNormalWS, outlineReliefCavity, outlineReliefReferenceNormalWS, outlineDebugUnpackedMapNormal, outlineDebugReliefUv, outlineTopWrap);
                 // Softened: 60 % back to the smooth normal, so the edge detect inks the crevices between pillars but not every small facet.
                 outlineNormalWS = normalize(lerp(outlineReliefNormalWS, outlineNormalWS, 0.6));
+                // Drawn formation: the atlas carries the ink, so the edge detect sees only the smooth mesh normal.
+                if (_DrawnFormation > 0.5)
+                    outlineNormalWS = normalize(IN.normalWS) * (isFrontFace ? 1.0 : -1.0);
                 float outlineHeightBelowTop = IN.wallHeight - IN.uv.y;
                 // The rim wanders and the roll starts at different heights, so the flatten follows how far the surface has turned (N.y); the height term is only a halved fallback.
                 float outlineRimFlattenSpanMetres = max(min(1.2, 0.6 * IN.wallHeight), 0.05);
@@ -1164,6 +1222,8 @@ Shader "Painted/CliffFace"
                 // Cracks sit in the crevices between rock columns: 25 % of the mask survives on swells.
                 float legacyCreviceInkWeight = lerp(0.25, 1.0, outlineCrevice);
                 float inkMask = WallInkMask(IN.uv.x, IN.uv.y, IN.wallHeight, outlineReliefCavity) * (_RockReliefEnabled > 0.5 ? 1.0 : legacyCreviceInkWeight);
+                if (_DrawnFormation > 0.5)
+                    inkMask = 0.0;
                 return half4((half3)(normalVS * 0.5 + 0.5), (half)inkMask);
             }
             ENDHLSL

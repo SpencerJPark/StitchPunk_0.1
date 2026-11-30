@@ -18,6 +18,8 @@ public sealed class TerrainSurfaceTileBuild
     public int crackCatcherTriangleCount;
     // 256x256 row-major wall-distance field (R foot, G rim, B foot wall height, A rim wall height); null when the tile has no walls.
     public Color[] wallFieldPixels;
+    // Foot skirt + rim lip strips along every wall line; null when the tile has no walls.
+    public Mesh transitionStripMesh;
 }
 
 // Pure mesh generation for one tile of the movable-cliff surface field; no scene or AssetDatabase access.
@@ -247,6 +249,9 @@ public static class TerrainSurfaceTileMeshBuilder
         if (LogBuildTimings)
             Debug.Log("[TerrainSurfaceTileMeshBuilder] tile build " + stageStopwatch.Elapsed.TotalMilliseconds.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " ms, " + context.wallVertexIndices.Count + " wall vertices");
         result.wallEdges = context.wallEdges;
+        result.transitionStripMesh = SharedRockFormationEnabled
+            ? TerrainCliffTransitionStripBuilder.Build(data, field, verticalOffsetMetres, context.wallEdges, context.tileRootWorld, context.tileMin, context.tileMax)
+            : null;
         result.splitCellCount = context.splitCellCount;
         result.wallQuadCount = context.wallQuadCount;
         result.groundTriangleCount = context.groundTriangleCount;
@@ -831,7 +836,7 @@ public static class TerrainSurfaceTileMeshBuilder
     }
 
     public const float MaxFaceLeanDegrees = 70f;
-    public const float TallWallLeanDegrees = 8f;
+    public const float TallWallLeanDegrees = 5f;
 
     // Round 12 (D-23): one angle for every wall, so the foot sits 0.14 x height out from the rim; a 0.6 m step has a 0.08 m riser, not an apron (was 63 deg, 1.2 m out).
     public static float FaceLeanDegreesForWallHeight(float visibleWallHeightMetres)

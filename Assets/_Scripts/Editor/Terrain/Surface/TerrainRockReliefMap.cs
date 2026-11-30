@@ -41,7 +41,7 @@ public static class TerrainRockReliefMap
 
     public static float UScaleForWallHeight(float wallHeightMetres)
     {
-        return Mathf.Clamp(wallHeightMetres / 6f, 0.5f, 1f);
+        return Mathf.Clamp(wallHeightMetres / 4f, 0.75f, 1f);
     }
 
     public static float ZoneDepthMetres(float wallHeightMetres)

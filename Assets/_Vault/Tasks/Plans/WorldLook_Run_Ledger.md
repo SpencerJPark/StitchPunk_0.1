@@ -1136,3 +1136,34 @@ cards pushed out by lean + capped relief, foot cards by capped relief (T-junctio
 **RESUME HERE:** `LookRoundRunner.Start(29, "Edges1,Edges2,Edges3,WideWorld")`, look at Edges2's outcrop top and lower-right
 corner, Edges1's snow -> rock edge and tufts; fix the stacked-block fixture; then the wall's rock texture (atlas contrast ~7 %).
 Shape of tall walls is frozen (G-6). Uncommitted and untouched since round 1: `Assets/Terrain/Strategic/*`.
+
+## Entry 33 (2026-11-29, rounds 30-35, worked directly by the main session, no subagents: OWNER'S Edges2ZoomOutline.png)
+
+**Owner:** drew red outlines on a zoomed Edges2 (`Tasks/References/Edges2ZoomOutline.png`): "the raised area ends, blends into the
+ground and the texture then uses a hand drawn style transition back to normal grass, the same thing happens at the top of it. the
+formation of the wall is rocky. this is all I have wanted the whole time." Three asks: (1) natural rocky shape, (2) texture
+transitions top and bottom, (3) the shape blending into the terrain. **G-6 (shape frozen at round 27) is superseded by this.**
+
+**Why the earlier rounds missed (my diagnosis).** The wall and the ground are two meshes with two shaders meeting at a line, and
+every round hid that line from one side only; transitions sat on a world grid or a noise cut; the pillar relief on a low wall
+reads as draped folds; captures were judged wide, by rubric, through tiers.
+
+**Built.**
+- `rock_block_formation.py`: one block list -> mesh relief (`RockRelief_HeightLow.png`) + drawn atlas (`CliffFormation_Drawn.png`);
+  `PaintedCliffFace` `_DrawnFormation` path. Broad upright blocks, cracks just below the lower neighbour, rounded heads, toes that
+  run through block edges. Lean 8 -> 5 degrees; u scale clamp(H/4, 0.75, 1).
+- `TerrainCliffTransitionStripBuilder` + `Painted/CliffTransitionStrip` + `cliff_transition_strip.py`: foot skirt mound and rim
+  lip along every wall line, in the wall's own foot / lip colour under ground lighting, ending in a drawn edge.
+- Ground-side edge effects zeroed for recreations (`SilenceGroundSideWallEdgeEffects`).
+- Edges2 wall 4 -> 3 m, warm grey-tan colours; Edges1 colours retuned to dark navy for the new path.
+
+**Fixtures: 26 / 26.** `WallDihedralStaysUnderFifteenDegrees...` became `WallBlockStepsStayUnderFortyFiveDegrees...` (blocks step
+on purpose, worst 39.5); two lean literals and `FaceLeanFollowsWallHeight` read the constant; the stacked-block fixture's filter
+was wrong (uv1.x includes the two overlaps), it passes now.
+
+**My look (`Tasks/Captures/WorldLook_Round35/`), not yet seen by the owner.** Edges2: all three asks are present for the first
+time. Still short: the face is cleaner and flatter than the reference's painted rock; the lip's scallops repeat; the cave card
+is the old placeholder; a strip's art restarts at tile seams. Edges1: same structure in navy, lip scallops too regular.
+
+**Next:** owner verdict on Edges2 first. Then the face art (more painterly variation), seam-continuous strip coordinate,
+RandomWorld / WideWorld rebuilt on the new generator, build-time re-measure (strips add a pass).
