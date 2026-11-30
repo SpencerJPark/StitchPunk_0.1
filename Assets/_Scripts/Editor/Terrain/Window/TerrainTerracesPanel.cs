@@ -7,14 +7,17 @@ using UnityEngine.UIElements;
 
 public sealed class TerrainTerracesPanel : TerrainToolPanel
 {
-    const string MovedNotice = "Plateau brush is being moved to plateau objects (wave 4). Add a TerrainPlateau from the Plateaus root for now.";
+    const string BrushNotice = "Drag on the ground to raise a plateau. Start on a plateau to grow it, or on the selected plateau's top to stack one.";
 
     static readonly TerrainKeyHint[] Hints =
     {
+        new TerrainKeyHint { keys = "Drag", action = "raise" },
+        new TerrainKeyHint { keys = "Shift+Drag", action = "carve" },
         new TerrainKeyHint { keys = "[ ]", action = "size" }
     };
 
     readonly Action refreshBrushSize;
+    readonly Action refreshPlateauHeight;
     readonly Action refreshCornerRadius;
     readonly VisualElement cornerRadiusRow;
     readonly VisualElement noProfileState;
@@ -35,7 +38,7 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
             "Rebuild open tiles", ToolkitIcons.Loop,
             "Rebuild every open tile's terrace meshes (use after changing the corner radius).", RebuildOpenTiles));
 
-        body.Add(TerrainUi.MakeHint(MovedNotice));
+        body.Add(TerrainUi.MakeHint(BrushNotice));
 
         VisualElement brushBody;
         VisualElement brushCard = TerrainUi.MakeCard("Brush", out brushBody);
@@ -44,6 +47,11 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
             () => TerrainTerraceBrush.BrushRadiusMetres,
             (float value) => TerrainTerraceBrush.BrushRadiusMetres = value,
             "Brush radius in metres.", out refreshBrushSize));
+        brushBody.Add(TerrainUi.MakeSliderRow(
+            "Height", 0.5f, 12f,
+            () => TerrainTerraceBrush.PlateauHeightMetres,
+            (float value) => TerrainTerraceBrush.PlateauHeightMetres = value,
+            "Height of a new plateau in metres, above the ground or above the top it is drawn on.", out refreshPlateauHeight));
         body.Add(brushCard);
 
         VisualElement outlineBody;
@@ -104,6 +112,7 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
     void RefreshControls()
     {
         refreshBrushSize();
+        refreshPlateauHeight();
 
         bool hasProfile = TerrainWorldProfile.FindOrCreateInProject() != null;
         cornerRadiusRow.style.display = hasProfile ? DisplayStyle.Flex : DisplayStyle.None;

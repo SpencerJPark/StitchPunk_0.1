@@ -14,7 +14,7 @@ public static class TerrainEditorCapture
     const int RepaintsBeforeGrab = 35;
     const string DefaultFolder = "Library/TerrainEditorCaptures";
 
-    static readonly string[] PanelNamesByIndex = { "world", "paint", "sculpt", "generate", "roads", "water", "decals", "props", "nav", "features" };
+    static readonly string[] PanelNamesByIndex = { "world", "paint", "sculpt", "generate", "roads", "water", "decals", "props", "nav", "features", "plateaus" };
 
     public static bool IsRunning { get; private set; }
 
