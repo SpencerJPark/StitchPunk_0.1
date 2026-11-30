@@ -14,4 +14,17 @@ public static class TerrainTerraceEvents
 
         TerraceChanged?.Invoke(tile);
     }
+
+    // Which plateau moved or changed shape, for things that follow one plateau (a pond's water follows its hollow).
+    public static event Action<TerrainPlateau> PlateauChanged;
+
+    public static void RaisePlateauChanged(TerrainPlateau plateau)
+    {
+        if (Application.isPlaying)
+        {
+            return;
+        }
+
+        PlateauChanged?.Invoke(plateau);
+    }
 }

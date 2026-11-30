@@ -219,6 +219,55 @@ public static class TerrainScatterGenerator
         return instance;
     }
 
+    // Everything standing inside the outline or within marginMetres of it: a plateau raised or carved there leaves it buried, floating or in a wall.
+    public static int EraseInsideOutline(TerrainTile tile, IReadOnlyList<Unity.Mathematics.float2> outlineWorld, float marginMetres, bool includeLocked)
+    {
+        if (tile == null || outlineWorld == null || outlineWorld.Count < 3)
+        {
+            return 0;
+        }
+        Transform scatterParent = tile.transform.Find(ScatterChildName);
+        if (scatterParent == null)
+        {
+            return 0;
+        }
+        List<GameObject> doomed = new List<GameObject>();
+        for (int childIndex = 0; childIndex < scatterParent.childCount; childIndex++)
+        {
+            Transform child = scatterParent.GetChild(childIndex);
+            TerrainScatterMarker marker = child.GetComponent<TerrainScatterMarker>();
+            if (marker == null || (marker.locked && !includeLocked))
+            {
+                continue;
+            }
+            Unity.Mathematics.float2 childXZ = new Unity.Mathematics.float2(child.position.x, child.position.z);
+            bool inside = false;
+            bool nearEdge = false;
+            for (int pointIndex = 0, previousIndex = outlineWorld.Count - 1; pointIndex < outlineWorld.Count && !nearEdge; previousIndex = pointIndex++)
+            {
+                Unity.Mathematics.float2 current = outlineWorld[pointIndex];
+                Unity.Mathematics.float2 previous = outlineWorld[previousIndex];
+                if ((current.y > childXZ.y) != (previous.y > childXZ.y)
+                    && childXZ.x < (previous.x - current.x) * (childXZ.y - current.y) / (previous.y - current.y) + current.x)
+                {
+                    inside = !inside;
+                }
+                Unity.Mathematics.float2 edge = current - previous;
+                float along = Unity.Mathematics.math.saturate(Unity.Mathematics.math.dot(childXZ - previous, edge) / Unity.Mathematics.math.max(Unity.Mathematics.math.lengthsq(edge), 1e-6f));
+                nearEdge = Unity.Mathematics.math.distance(childXZ, previous + edge * along) <= marginMetres;
+            }
+            if (inside || nearEdge)
+            {
+                doomed.Add(child.gameObject);
+            }
+        }
+        for (int doomedIndex = 0; doomedIndex < doomed.Count; doomedIndex++)
+        {
+            Undo.DestroyObjectImmediate(doomed[doomedIndex]);
+        }
+        return doomed.Count;
+    }
+
     public static int EraseInRadius(TerrainTile tile, Vector2 worldXZ, float radiusMetres, bool includeLocked)
     {
         if (tile == null)

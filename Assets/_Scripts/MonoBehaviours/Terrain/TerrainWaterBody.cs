@@ -17,6 +17,12 @@ public class TerrainWaterBody : MonoBehaviour
 
     public TerrainWaterProfile profile;
 
+    [Tooltip("A pond: the box and the water level are kept on this hollow plateau as it is moved or reshaped. Empty = the box above is authored by hand.")]
+    public TerrainPlateau fitsHollow;
+
+    [Tooltip("Only with fitsHollow: how far the water sits under the lowest ground on the hollow's rim.")]
+    public float waterBelowRimMetres = 0.3f;
+
     [Tooltip("Highest priority wins where bodies overlap")]
     public int priority;
 

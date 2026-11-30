@@ -267,6 +267,7 @@ public class TerrainPlateau : MonoBehaviour
         CollectTilesIncludingStackedChildren(tiles);
         RememberPoseAndTiles();
         RaiseForTiles(tiles);
+        TerrainTerraceEvents.RaisePlateauChanged(this);
     }
 
     // For code that reshapes a plateau through its fields: OnValidate only fires for inspector edits.
