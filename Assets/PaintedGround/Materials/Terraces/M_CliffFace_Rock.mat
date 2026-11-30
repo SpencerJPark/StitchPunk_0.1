@@ -23,6 +23,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _CapEdgeAtlas:
+        m_Texture: {fileID: 2800000, guid: 03a17afa63e639048bcfc332fc7ed561, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _FaceAtlas:
         m_Texture: {fileID: 2800000, guid: 4d135cf8078214d4585d8e9a552b6ec5, type: 3}
         m_Scale: {x: 1, y: 1}

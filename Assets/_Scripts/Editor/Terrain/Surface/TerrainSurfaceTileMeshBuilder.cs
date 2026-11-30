@@ -77,9 +77,14 @@ public static class TerrainSurfaceTileMeshBuilder
     public static bool LogBuildTimings = false;
 
     // The top row is tucked under the ground edge so the up-facing roll emerges from beneath it; otherwise grazing rays slip between ground edge and top row.
-    // Kept to a centimetre under the top: a deeper tuck showed as a slot under a floating sheet from a low camera (owner screenshot 2026-11-29).
-    public const float RimTuckInwardMetres = 0.03f;
-    public const float RimTuckDropMetres = 0.01f;
+    // The top row sits ON the rim, a centimetre above the top's edge, and the rim cap continues from it over the top:
+    // one mesh from the foot to the cap's drawn edge, so no camera angle finds a slot between wall and top (owner 2026-11-29).
+    public const float RimTuckInwardMetres = 0f;
+    public const float RimTuckDropMetres = -0.012f;
+    public const int RimCapRowCount = 3;
+    public const float RimCapInnerLiftMetres = 0.03f;
+    // uv1.y of a cap vertex is this plus its 0-1 fraction across the cap; the wall shader reads it to draw the cap's edge.
+    public const float RimCapCodeBase = 10f;
 
     // Round 23: the mesh takes only the low-passed authored relief (TerrainRockReliefMap): one vertex column per 0.35 map-metres, 15 fixed row intervals.
     public const float WallColumnSpacingPerMapMetre = 0.35f;
@@ -226,6 +231,7 @@ public static class TerrainSurfaceTileMeshBuilder
         foreach (int pieceEndListIndex in pieceEndListIndices)
             pieceEndVertexIndices.Add(context.wallVertexIndices[pieceEndListIndex]);
         SmoothMinorWallCreaseNormals(context.positions, context.normals, context.wallVertexIndices, pieceEndVertexIndices);
+        EmitRimCaps(context);
         stageCumulativeMilliseconds.Add(stageStopwatch.Elapsed.TotalMilliseconds);
         FillGroundContactShadowDistances(context);
         stageCumulativeMilliseconds.Add(stageStopwatch.Elapsed.TotalMilliseconds);
@@ -1346,6 +1352,115 @@ public static class TerrainSurfaceTileMeshBuilder
                         }
                     }
                     normals[vertexIndex] = new Vector3(normalX, normalY, normalZ);
+                }
+            }
+        }
+    }
+
+    // The rock on the plateau top is the wall mesh itself carried over the rim: each wall grid's finished top row is repeated and
+    // followed by rows running inward on the top, with the wall's own along coordinate, so the wall's cracks cross the rim onto it.
+    private static void EmitRimCaps(BuildContext context)
+    {
+        // x,y = lower direction, z = wall height, for every top-row end column, so two pieces meeting at a corner turn their caps the same way.
+        Dictionary<long, List<Vector3>> endColumnDirectionsByPosition = new Dictionary<long, List<Vector3>>();
+        foreach (WallReliefGrid grid in context.wallReliefGrids)
+        {
+            int topRowFirstListIndex = grid.firstListIndex + (grid.vertexRowCount - 1) * grid.vertexColumnCount;
+            int[] endColumns = { 0, grid.vertexColumnCount - 1 };
+            foreach (int endColumn in endColumns)
+            {
+                int listIndex = topRowFirstListIndex + endColumn;
+                int vertexIndex = context.wallVertexIndices[listIndex];
+                long key = PackReliefCoincidenceKey(context.positions[vertexIndex]);
+                List<Vector3> entries;
+                if (!endColumnDirectionsByPosition.TryGetValue(key, out entries))
+                {
+                    entries = new List<Vector3>(2);
+                    endColumnDirectionsByPosition[key] = entries;
+                }
+                Vector2 lowerDirection = context.wallLowerDirections[listIndex];
+                entries.Add(new Vector3(lowerDirection.x, lowerDirection.y, context.uvs1[vertexIndex].x));
+            }
+        }
+
+        foreach (WallReliefGrid grid in context.wallReliefGrids)
+        {
+            int columnCount = grid.vertexColumnCount;
+            int topRowFirstListIndex = grid.firstListIndex + (grid.vertexRowCount - 1) * columnCount;
+            float2[] columnInwardSteps = new float2[columnCount];
+            float[] columnCapWidths = new float[columnCount];
+            float widestCapMetres = 0f;
+            for (int column = 0; column < columnCount; column++)
+            {
+                int listIndex = topRowFirstListIndex + column;
+                int vertexIndex = context.wallVertexIndices[listIndex];
+                Vector3 topRowPosition = context.positions[vertexIndex];
+                Vector2 lowerDirection = context.wallLowerDirections[listIndex];
+                float wallHeightMetres = context.uvs1[vertexIndex].x;
+                Vector2 outward = lowerDirection;
+                if (column == 0 || column == columnCount - 1)
+                {
+                    outward = SumOutwardWithinWallHeightTolerance(endColumnDirectionsByPosition[PackReliefCoincidenceKey(topRowPosition)], wallHeightMetres);
+                    outward = outward.sqrMagnitude < 1e-8f ? lowerDirection : outward.normalized;
+                }
+                // Mitre: the shared corner vertex steps further so each piece's cap keeps its width measured square to its own wall.
+                float mitreScale = 1f / Mathf.Max(Vector2.Dot(outward, lowerDirection), 0.5f);
+                columnInwardSteps[column] = new float2(-outward.x, -outward.y) * mitreScale;
+
+                float visibleWallHeightMetres = Mathf.Max(0f, wallHeightMetres - 2f * WallOverlapMetres);
+                float2 worldXZ = new float2(topRowPosition.x + context.tileRootWorld.x, topRowPosition.z + context.tileRootWorld.y);
+                float capWidthMetres = TerrainCliffTransitionStripBuilder.RimCapWidthMetres(visibleWallHeightMetres, worldXZ)
+                    * ScalarSmoothstep(0f, ReliefTaperAtUnpartneredEndMetres, context.wallOutlineDistanceToUnpartneredEndMetres[listIndex]);
+                columnCapWidths[column] = capWidthMetres;
+                widestCapMetres = Mathf.Max(widestCapMetres, capWidthMetres);
+            }
+            if (widestCapMetres < 0.02f)
+                continue;
+
+            int firstCapVertex = context.positions.Count;
+            for (int capRow = 0; capRow <= RimCapRowCount; capRow++)
+            {
+                float capFraction = capRow / (float)RimCapRowCount;
+                for (int column = 0; column < columnCount; column++)
+                {
+                    int vertexIndex = context.wallVertexIndices[topRowFirstListIndex + column];
+                    Vector3 topRowPosition = context.positions[vertexIndex];
+                    float wallHeightMetres = context.uvs1[vertexIndex].x;
+                    float inwardMetres = columnCapWidths[column] * capFraction;
+                    Vector3 capPosition = topRowPosition;
+                    if (capRow > 0)
+                    {
+                        float2 worldXZ = new float2(topRowPosition.x + context.tileRootWorld.x, topRowPosition.z + context.tileRootWorld.y) + columnInwardSteps[column] * inwardMetres;
+                        float topSurfaceHeightMetres = context.data.SampleBilinear(worldXZ.x, worldXZ.y) + context.verticalOffsetMetres + context.field.OffsetAt(worldXZ);
+                        // A top narrower than the cap would drop it down the far wall.
+                        topSurfaceHeightMetres = Mathf.Max(topSurfaceHeightMetres, topRowPosition.y - 0.3f);
+                        capPosition = new Vector3(worldXZ.x - context.tileRootWorld.x, topSurfaceHeightMetres + Mathf.Lerp(-RimTuckDropMetres, RimCapInnerLiftMetres, capFraction), worldXZ.y - context.tileRootWorld.y);
+                    }
+                    context.positions.Add(capPosition);
+                    context.normals.Add(Vector3.up);
+                    context.uvs.Add(new Vector2(context.uvs[vertexIndex].x, wallHeightMetres + inwardMetres));
+                    context.uvs1.Add(new Vector2(wallHeightMetres, RimCapCodeBase + capFraction));
+                    context.uvs2.Add(context.uvs2[vertexIndex]);
+                    context.uvs3.Add(Vector2.zero);
+                    context.vertexIsWall.Add(true);
+                }
+            }
+            for (int capRow = 0; capRow < RimCapRowCount; capRow++)
+            {
+                for (int column = 0; column < columnCount - 1; column++)
+                {
+                    int corner = firstCapVertex + capRow * columnCount + column;
+                    int nextColumn = corner + 1;
+                    int nextRow = corner + columnCount;
+                    int diagonal = nextRow + 1;
+                    Vector3 faceNormal = Vector3.Cross(context.positions[nextRow] - context.positions[corner], context.positions[nextColumn] - context.positions[corner]);
+                    bool facesUp = faceNormal.y >= 0f;
+                    context.wallIndices.Add(corner);
+                    context.wallIndices.Add(facesUp ? nextRow : nextColumn);
+                    context.wallIndices.Add(facesUp ? nextColumn : nextRow);
+                    context.wallIndices.Add(nextColumn);
+                    context.wallIndices.Add(facesUp ? nextRow : diagonal);
+                    context.wallIndices.Add(facesUp ? diagonal : nextRow);
                 }
             }
         }

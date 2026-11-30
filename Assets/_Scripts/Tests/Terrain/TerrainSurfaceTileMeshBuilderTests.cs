@@ -921,9 +921,8 @@ namespace StitchPunk.Tests
             Vector3[] shapedNormals = shapedBuild.tileMesh.normals;
             int topRowVertexCount = 0;
             float largestOutwardTopRowDrift = 0f;
-            int tuckedInwardVertexCount = 0;
-            float largestDropBelowGroundEdgeMetres = 0f;
-            int tuckedDownVertexCount = 0;
+            float largestDropBelowGroundEdgeMetres = float.MinValue;
+            float largestRiseAboveGroundEdgeMetres = float.MinValue;
             float largestShoulderNormalY = -2f;
             float largestTopRowNormalY = -2f;
             int wallVertexOrdinal = 0;
@@ -932,6 +931,8 @@ namespace StitchPunk.Tests
                 if (shapedUvs1[vertexIndex].x <= 0f) continue;
                 float heightBelowTop = shapedUvs1[vertexIndex].x - flatHeightsAboveFoot[wallVertexOrdinal];
                 Vector3 flatVertex = flatWallVertices[wallVertexOrdinal++];
+                // Rim cap rows lie on the top by design; this fixture is about the wall's own rows.
+                if (shapedUvs1[vertexIndex].y >= TerrainSurfaceTileMeshBuilder.RimCapCodeBase - 0.5f) continue;
                 // Top-zone rows are spaced 0.2 x zone depth (0.36 m on a 6 m wall), so the first row under the rim sits in this band; a sentinel result means no row was found, not a down-facing normal.
                 if (heightBelowTop >= 0.05f && heightBelowTop <= 0.5f)
                     largestShoulderNormalY = math.max(largestShoulderNormalY, shapedNormals[vertexIndex].y);
@@ -942,20 +943,18 @@ namespace StitchPunk.Tests
                 float2 radialOutward = math.normalizesafe(new float2(flatVertex.x, flatVertex.z) - outlineCentroid);
                 float outwardDrift = math.dot(topDrift, radialOutward);
                 largestOutwardTopRowDrift = math.max(largestOutwardTopRowDrift, outwardDrift);
-                if (outwardDrift <= -0.6f * TerrainSurfaceTileMeshBuilder.RimTuckInwardMetres) tuckedInwardVertexCount++;
                 // The flat reference's top row sits one overlap above the ground edge.
                 float dropBelowGroundEdgeMetres = flatVertex.y - shapedVertices[vertexIndex].y - TerrainSurfaceTileMeshBuilder.WallOverlapMetres;
-                if (dropBelowGroundEdgeMetres >= 0.5f * TerrainSurfaceTileMeshBuilder.RimTuckDropMetres) tuckedDownVertexCount++;
                 largestDropBelowGroundEdgeMetres = math.max(largestDropBelowGroundEdgeMetres, dropBelowGroundEdgeMetres);
+                largestRiseAboveGroundEdgeMetres = math.max(largestRiseAboveGroundEdgeMetres, -dropBelowGroundEdgeMetres);
             }
 
             DisposeBuild(flatBuild, flatTileData);
             DisposeBuild(shapedBuild, shapedTileData);
             Assert.That(topRowVertexCount, Is.GreaterThan(0));
             Assert.That(largestOutwardTopRowDrift, Is.LessThan(1e-3f), "no top-row vertex moves outward of the flat rim");
-            Assert.That(tuckedInwardVertexCount, Is.GreaterThanOrEqualTo(topRowVertexCount / 2), "top row tucked inward under the ground edge");
-            Assert.That(tuckedDownVertexCount, Is.GreaterThanOrEqualTo(topRowVertexCount / 2), "top row sits below the ground edge");
-            Assert.That(largestDropBelowGroundEdgeMetres, Is.LessThanOrEqualTo(0.02f), "no slot under the top's edge: a deeper tuck shows as a floating top sheet from a low camera");
+            Assert.That(largestDropBelowGroundEdgeMetres, Is.LessThanOrEqualTo(0f), "the wall's top row never sits under the top's edge: that slot shows as a floating top sheet from a low camera");
+            Assert.That(largestRiseAboveGroundEdgeMetres, Is.LessThanOrEqualTo(0.02f), "the wall's top row stays within 2 cm of the top it meets");
             Assert.That(largestTopRowNormalY, Is.GreaterThan(0.5f), "the top row is blended toward the plateau's up normal");
             Assert.That(largestShoulderNormalY, Is.GreaterThan(0.1f), "the first row under the rim leans upward, never inverted or facing down");
         }

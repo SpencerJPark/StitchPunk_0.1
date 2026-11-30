@@ -246,7 +246,7 @@ def build_drawn_atlas():
         tone.polygon([(x1, 0)] + right_inner + [(x1, DRAWN_H)], base_tone - 24)
 
         # The crack between this block and the next: a broken, tapered ink line, heavier toward the foot.
-        crack_top = top_y(block["head"] * rng.uniform(0.5, 0.9))
+        crack_top = 0.0
         crack_points = wobbly_line(rng, (x1, crack_top), (x1 + rng.uniform(-10, 10), DRAWN_H - 4), 4.0 * centimetre, 110.0)
         gap_index = rng.randrange(2, max(3, len(crack_points) - 2))
         ink.stroke(crack_points[:gap_index], 1.8 * centimetre, 4.4 * centimetre)

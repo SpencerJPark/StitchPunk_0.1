@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using Unity.Mathematics;
 using UnityEngine;
 
-// Two strips that follow every wall line. The foot skirt is a mound rising against the wall base and thinning onto the lower
-// ground; the rim lip lies on the plateau top. Both carry the wall's own rock colour outward and end in a drawn edge, so the wall
-// neither stops at a crease nor needs a grid to draw its transition. uv0 = (metres along the wall, 0 at the wall to 1 at the
-// drawn edge), uv1 = (0 foot skirt / 1 rim lip, visible wall height).
+// The foot skirt that follows every wall line: a mound rising against the wall base and thinning onto the lower ground, ending in a
+// drawn edge. uv0 = (metres along the wall, 0 at the wall to 1 at the drawn edge), uv1 = (0, visible wall height).
+// The rock on the plateau top is NOT here: it is part of the wall mesh (TerrainSurfaceTileMeshBuilder.EmitRimCaps), so wall and top
+// cannot separate; this class only owns its width rule.
 public static class TerrainCliffTransitionStripBuilder
 {
     public const float SampleSpacingMetres = 0.4f;
@@ -14,7 +14,6 @@ public static class TerrainCliffTransitionStripBuilder
     public const float AtlasMetresAlongPerRepeat = 8f;
 
     const int FootRowCount = 6;
-    const int LipRowCount = 3;
     const float ChainJoinKeyScale = 500f;
     const float ChainHeightToleranceMetres = 0.35f;
     const float MinimumChainLengthMetres = 0.6f;
@@ -65,7 +64,6 @@ public static class TerrainCliffTransitionStripBuilder
             if (samples == null)
                 continue;
             EmitFootSkirt(samples, data, field, verticalOffsetMetres, tileRootWorld, positions, normals, alongAndAcross, kindAndWallHeight, indices);
-            EmitRimLip(samples, data, field, verticalOffsetMetres, tileRootWorld, positions, normals, alongAndAcross, kindAndWallHeight, indices);
         }
 
         if (indices.Count == 0)
@@ -323,9 +321,12 @@ public static class TerrainCliffTransitionStripBuilder
         return math.clamp(0.4f * visibleWallHeightMetres, 0.6f, 1.7f);
     }
 
-    public static float RimLipWidthMetres(float visibleWallHeightMetres)
+    // Width of the bare rock on the top at a rim point: by wall height, varied along the wall by world-anchored noise, none under half a metre of wall.
+    public static float RimCapWidthMetres(float visibleWallHeightMetres, float2 rimWorldXZ)
     {
-        return math.clamp(0.24f * visibleWallHeightMetres, 0.45f, 1.0f);
+        return math.clamp(0.24f * visibleWallHeightMetres, 0.45f, 1.0f)
+            * math.lerp(0.7f, 1.25f, WorldValueNoise01(rimWorldXZ, 3.1f, 83.1f))
+            * math.smoothstep(MinimumVisibleWallHeightMetres, FullStripWallHeightMetres, visibleWallHeightMetres);
     }
 
     static void EmitFootSkirt(List<ChainSample> samples, TerrainTileData data, TerrainSurfaceField field, float verticalOffsetMetres, float2 tileRootWorld,
@@ -357,33 +358,6 @@ public static class TerrainCliffTransitionStripBuilder
         }
         AddGridTrianglesFacingUp(positions, indices, firstVertex, samples.Count, FootRowCount);
         RecalculateGridNormals(positions, normals, firstVertex, samples.Count, FootRowCount);
-    }
-
-    static void EmitRimLip(List<ChainSample> samples, TerrainTileData data, TerrainSurfaceField field, float verticalOffsetMetres, float2 tileRootWorld,
-        List<Vector3> positions, List<Vector3> normals, List<Vector2> alongAndAcross, List<Vector2> kindAndWallHeight, List<int> indices)
-    {
-        int firstVertex = positions.Count;
-        for (int sampleIndex = 0; sampleIndex < samples.Count; sampleIndex++)
-        {
-            ChainSample sample = samples[sampleIndex];
-            float visibleWallHeightMetres = math.max(0f, sample.rimHeightMetres - sample.footHeightMetres);
-            float heightScale = math.smoothstep(MinimumVisibleWallHeightMetres, FullStripWallHeightMetres, visibleWallHeightMetres) * sample.endTaper;
-            float lipWidthMetres = RimLipWidthMetres(visibleWallHeightMetres) * math.lerp(0.7f, 1.25f, WorldValueNoise01(sample.position, 3.1f, 83.1f)) * heightScale;
-            for (int row = 0; row < LipRowCount; row++)
-            {
-                float across = row / (float)(LipRowCount - 1);
-                // Starts a little past the rim so it covers the wall's tucked top row.
-                float2 worldXZ = sample.position + sample.outward * (0.03f * heightScale - across * lipWidthMetres);
-                float topHeightMetres = row == 0 ? sample.rimHeightMetres : SurfaceHeightAt(data, field, verticalOffsetMetres, worldXZ);
-                // A top narrower than the lip would drop the strip down the far wall.
-                topHeightMetres = math.max(topHeightMetres, sample.rimHeightMetres - 0.3f);
-                positions.Add(new Vector3(worldXZ.x - tileRootWorld.x, topHeightMetres + SurfaceLiftMetres, worldXZ.y - tileRootWorld.y));
-                normals.Add(Vector3.up);
-                alongAndAcross.Add(new Vector2(sample.alongMetres, across));
-                kindAndWallHeight.Add(new Vector2(1f, visibleWallHeightMetres));
-            }
-        }
-        AddGridTrianglesFacingUp(positions, indices, firstVertex, samples.Count, LipRowCount);
     }
 
     static void AddGridTrianglesFacingUp(List<Vector3> positions, List<int> indices, int firstVertex, int sampleCount, int rowCount)
