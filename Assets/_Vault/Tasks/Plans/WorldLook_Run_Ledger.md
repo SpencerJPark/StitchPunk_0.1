@@ -1195,3 +1195,19 @@ the top's edge and within 2 cm of it).
 **My look (`Tasks/Captures/WorldLook_Round37/`):** from above the cracks run over the rim onto the top; from three low and side
 cameras no gap or separate sheet shows at the rim. Not rebuilt on this: Edges1, Edges3, RandomWorld, WideWorld.
 **RULE G-8:** the top rock is wall mesh; never a separate strip at the rim.
+
+## Entry 36 (2026-11-29, round 38: OWNER ACCEPTS EDGES2; Edges1 and Edges3 rebuilt on the same generator)
+
+**Owner on round 37:** "this looks beautiful!!", "I would call edge2 perfectly where I want it". Edges2 at round 37 (16b34a6e) is
+the cliff standard. Asked for one rebuild of the other two scenes "to see if it captures it correctly". No code change this round.
+
+**My look (`Tasks/Captures/WorldLook_Round38/`, top view + low side view each):**
+- **Edges1: captures it.** One navy rock from the foot skirt up the face and over the rim, cracks cross the rim, the cap ends in the
+  drawn edge under the snow, no gap from the low side camera. Scene-specific gaps only (no snow lying on the cap, flatter than the
+  reference's painted columns).
+- **Edges3: does not.** Its visible edge is the sand's 0.31 m step, and steps under 0.5 m get neither cap nor skirt, so it still
+  shows the older ground-side band (blocky dark patches round the sand) and its low walls read as a grey kerb from the side. The
+  1.35 m shelf walls do get the treatment but sit under water.
+
+**Next (needs the owner's call):** a low-edge version of the same treatment for steps under 0.5 m (beach and shelf edges), then
+RandomWorld / WideWorld rebuilt.
