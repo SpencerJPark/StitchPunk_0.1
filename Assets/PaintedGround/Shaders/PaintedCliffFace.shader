@@ -122,7 +122,7 @@ Shader "Painted/CliffFace"
         // Detail normal (world space) and cavity from the relief maps. Calls ddx/ddy and a gradient sample: call at the top level of the fragment, outside branches.
         // Slope rescale versus the 9 m wall the normal map was computed for: u by amp / uScale; v by amp * 5 / (H - 2Z) on the face zone, amp * 2 / Z in the top and bottom zones
         // (9 m wall: face 5/512 m per row, zones 1/128 m per row); amp = clamp(H / 5, 0.2, 1). Low walls fade to the smooth normal / cavity 1 by k = smoothstep(0.8, 3, H).
-        void RockReliefSurface(float3 smoothNormalWS, float3 positionWS, float2 wallUv, float wallHeight, out float3 detailNormalWS, out float cavity)
+        void RockReliefSurface(float3 smoothNormalWS, float3 positionWS, float2 wallUv, float wallHeight, out float3 detailNormalWS, out float cavity, out float3 referenceNormalWS)
         {
             float2 reliefUv = RockReliefUv(wallUv.x, wallUv.y, wallHeight);
             float2 reliefGradX = float2(ddx(reliefUv.x), ddx(reliefUv.y));
@@ -133,32 +133,44 @@ Shader "Painted/CliffFace"
             float uScale = clamp(wallHeight / 6.0, 0.5, 1.0);
             float amplitudeScale = clamp(wallHeight / 5.0, 0.2, 1.0);
             float zoneMetres = max(min(2.0, 0.3 * wallHeight), 0.01);
-            bool inEndZone = (wallHeight - wallUv.y) < zoneMetres || wallUv.y < zoneMetres;
+            // The v rescale differs per zone (face 5 / (H - 2Z), end zones 2 / Z); a hard switch stepped the slope at both zone edges, so the two scales blend over a short range.
+            float zoneBlendHalfMetres = 0.15 * zoneMetres + 0.05;
+            float metresBelowRim = wallHeight - wallUv.y;
+            float endZoneWeight = 1.0 - smoothstep(zoneMetres - zoneBlendHalfMetres, zoneMetres + zoneBlendHalfMetres, min(metresBelowRim, wallUv.y));
+            float faceScaleV = 5.0 / max(wallHeight - 2.0 * zoneMetres, 0.01);
+            float endScaleV = 2.0 / zoneMetres;
             float slopeScaleU = amplitudeScale / uScale;
-            float slopeScaleV = amplitudeScale * (inEndZone ? 2.0 / zoneMetres : 5.0 / max(wallHeight - 2.0 * zoneMetres, 0.01));
+            float slopeScaleV = amplitudeScale * lerp(faceScaleV, endScaleV, endZoneWeight);
             float lowWallBlend = smoothstep(0.8, 3.0, wallHeight);
 
             float3 mapNormal = packedNormal * 2.0 - 1.0;
             float2 slope = mapNormal.xy / max(mapNormal.z, 0.25);
             slope *= float2(slopeScaleU, slopeScaleV) * lowWallBlend * _RockReliefNormalStrength;
 
-            // Frame: T = direction of increasing wall u (from the position derivatives, orthogonalised to the smooth normal), B = up the face = N x T on a right-handed wall
-            // (T right, B up, N out) or T x N when u runs leftward; handedness from T x up against N, whose horizontal part is 0 only on a flat crest (slope faded there).
+            // Analytic frame, no per-triangle quantity: outward = horizontal part of the interpolated smooth normal, T = up x outward (along the wall), B = up the leaning face.
+            // The reference normal is the 8 degree lean the map is relative to. ddx/ddy only decide the SIGN of T (which way u runs), a constant per wall piece, never its direction.
+            float2 outwardXZ = smoothNormalWS.xz;
+            float outwardLength = length(outwardXZ);
+            outwardXZ = outwardLength > 1e-4 ? outwardXZ / outwardLength : float2(0.0, 1.0);
+            float3 outwardWS = float3(outwardXZ.x, 0.0, outwardXZ.y);
+            referenceNormalWS = normalize(outwardWS * 0.9903 + float3(0.0, 0.1392, 0.0));
+            float3 tangentUnsignedWS = cross(float3(0.0, 1.0, 0.0), outwardWS);
+            float3 bitangentWS = normalize(cross(referenceNormalWS, tangentUnsignedWS));
             float2 wallUvDdx = ddx(wallUv);
             float2 wallUvDdy = ddy(wallUv);
             float uvDeterminant = wallUvDdx.x * wallUvDdy.y - wallUvDdy.x * wallUvDdx.y;
             float safeDeterminant = abs(uvDeterminant) > 1e-7 ? uvDeterminant : (uvDeterminant >= 0.0 ? 1e-7 : -1e-7);
             float3 positionPerMetreAlongWall = (ddx(positionWS) * wallUvDdy.y - ddy(positionWS) * wallUvDdx.y) / safeDeterminant;
-            float3 tangentWS = positionPerMetreAlongWall - smoothNormalWS * dot(positionPerMetreAlongWall, smoothNormalWS);
-            tangentWS = tangentWS / max(length(tangentWS), 1e-4);
-            float handedness = dot(cross(tangentWS, float3(0.0, 1.0, 0.0)), smoothNormalWS) >= 0.0 ? 1.0 : -1.0;
-            float3 bitangentWS = cross(smoothNormalWS, tangentWS) * handedness;
-            float horizontalNormalLength = length(smoothNormalWS.xz);
-            slope *= smoothstep(0.08, 0.35, horizontalNormalLength);
+            float3 tangentWS = tangentUnsignedWS * (dot(positionPerMetreAlongWall, tangentUnsignedWS) >= 0.0 ? 1.0 : -1.0);
             float3 detailLocal = normalize(float3(slope, 1.0));
-            float3 perturbedNormalWS = normalize(tangentWS * detailLocal.x + bitangentWS * detailLocal.y + smoothNormalWS * detailLocal.z);
+            float3 perturbedWS = tangentWS * detailLocal.x + bitangentWS * detailLocal.y + referenceNormalWS * detailLocal.z;
 
-            detailNormalWS = lerp(smoothNormalWS, perturbedNormalWS, saturate(_RockReliefEnabled));
+            // The mesh's own (interpolated, row-kinked) normal counts only where the surface meets the plateau top and the ground, so the face shows the map alone:
+            // piecewise-linear vertex normals across the 16 mesh rows would otherwise print a faint tone step at every row.
+            float meshNormalWeight = max(1.0 - smoothstep(0.05, 0.45, min(metresBelowRim, wallUv.y)), 1.0 - lowWallBlend);
+            float3 combinedNormalWS = normalize(perturbedWS + meshNormalWeight * (smoothNormalWS - referenceNormalWS));
+
+            detailNormalWS = lerp(smoothNormalWS, combinedNormalWS, saturate(_RockReliefEnabled));
             cavity = lerp(1.0, lerp(1.0, cavitySample, lowWallBlend), saturate(_RockReliefEnabled));
         }
 
@@ -673,13 +685,18 @@ Shader "Painted/CliffFace"
                 // Rock relief: every form term below keys on the detail normal (smooth normal when the maps are unbound).
                 float3 reliefNormalWS;
                 float reliefCavity;
-                RockReliefSurface(normalWS, IN.positionWS, IN.uv, wallHeight, reliefNormalWS, reliefCavity);
-                float wallRollTowardUp = smoothstep(0.05, 1.0, reliefNormalWS.y); // 1 on the top surface, 0 on the vertical face; shoulder, domed heads and foot flare grade through it
+                float3 reliefReferenceNormalWS;
+                RockReliefSurface(normalWS, IN.positionWS, IN.uv, wallHeight, reliefNormalWS, reliefCavity, reliefReferenceNormalWS);
+                float wallRollTowardUp = smoothstep(0.15, 0.85, reliefNormalWS.y); // 1 on the top surface, 0 on the vertical face; shoulder, domed heads and foot flare grade through it
                 float2 keyLightDirectionXZ = _MainLightPosition.xz;
                 float keyLightLengthXZ = length(keyLightDirectionXZ);
                 keyLightDirectionXZ = keyLightLengthXZ > 0.001 ? keyLightDirectionXZ / keyLightLengthXZ : float2(0.0, 1.0);
-                float columnWrappedLight = 0.5 + 0.5 * dot(reliefNormalWS.xz, keyLightDirectionXZ);
-                float wallColumnTone = lerp(0.82, 1.12, columnWrappedLight);
+                // Sun term from the wall's own facing (smooth); pillar roundness from how far the map turned the normal sideways, lit from screen-left like the offline preview:
+                // a flank at +-35 degrees (delta ~0.57) gives about -+18 %. Both continuous in the normal, nothing per row or per triangle.
+                float columnWrappedLight = 0.5 + 0.5 * dot(reliefReferenceNormalWS.xz, keyLightDirectionXZ);
+                float3 cameraRightWS = UNITY_MATRIX_V[0].xyz;
+                float wallFlankTone = _RockReliefEnabled > 0.5 ? clamp(1.0 - 0.32 * dot(reliefNormalWS - reliefReferenceNormalWS, cameraRightWS), 0.78, 1.25) : 1.0;
+                float wallColumnTone = lerp(0.82, 1.12, columnWrappedLight) * wallFlankTone;
                 float wallCrevice = WallCreviceAmount(normalWS, IN.positionWS, IN.uv);
                 float legacyCreviceTone = lerp(1.0, 0.62, wallCrevice);
                 // Cavity: sharpened so a narrow core goes dark and the flanks stay light; the map's contact term darkens the face just under each dome.
@@ -1085,7 +1102,8 @@ Shader "Painted/CliffFace"
                 float outlineCrevice = WallCreviceAmount(outlineNormalWS, IN.positionWS, IN.uv);
                 float3 outlineReliefNormalWS;
                 float outlineReliefCavity;
-                RockReliefSurface(outlineNormalWS, IN.positionWS, IN.uv, max(IN.wallHeight, 0.01), outlineReliefNormalWS, outlineReliefCavity);
+                float3 outlineReliefReferenceNormalWS;
+                RockReliefSurface(outlineNormalWS, IN.positionWS, IN.uv, max(IN.wallHeight, 0.01), outlineReliefNormalWS, outlineReliefCavity, outlineReliefReferenceNormalWS);
                 // Softened: 60 % back to the smooth normal, so the edge detect inks the crevices between pillars but not every small facet.
                 outlineNormalWS = normalize(lerp(outlineReliefNormalWS, outlineNormalWS, 0.6));
                 float outlineHeightBelowTop = IN.wallHeight - IN.uv.y;

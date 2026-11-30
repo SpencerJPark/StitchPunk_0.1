@@ -979,3 +979,35 @@ it, a foot that flares into the ground. No slab, no bevel, no cushions. DEFECTS,
 
 **Next (round 25, geometry + its shading only):** the row bands (G-3), convex fronts, domed heads, the toe dither, fixtures, and
 the last of the build cost.
+
+## Entry 28 (2026-11-29, round 25, geometry: shading fixes on the authored rock)
+
+**Changed (shaders only).** `PaintedCliffFace.shader` `RockReliefSurface`: analytic frame (outward = horizontal part of the smooth
+normal, T = up x outward, B = cross(reference, T)); no derivative-based direction; the mesh normal counts only within 0.05-0.45 m
+of the rim and foot or on walls under 3 m, the face is shaded from the map; v-slope scale blended across zone edges (it jumped
+1.92 -> 1.03 on a 6.5 m wall); roll term `smoothstep(0.15, 0.85, N.y)`; `wallColumnTone` gains a flank term
+`clamp(1 - 0.32 * dot(reliefN - referenceN, cameraRight), 0.78, 1.25)` (about +-18 % across a pillar; it is VIEW-dependent);
+the slope fade that zeroed the map near the rim removed. `PaintedGround.shader`: foot fringe sampled in plain world XZ, masked by
+foot distance only (`footAlongStability` 1). Wall field foot offset 1.436 m = mesh mean toe on a 6.5 m wall (they agree).
+
+**Fixtures: 22 / 24** (`TerrainSurfaceTileMeshBuilderTests` + `TerrainRockReliefMapTests`). FAIL `FaceLeanFollowsWallHeight`: "a
+0.8 m ledge is a narrow riser, not an apron": 0.346 against a limit of 0.242 (low walls spread too far with the map's amplitude
+floor of 0.22 m). FAIL `ShoulderRollsTheRimAndTucksTheTopRowUnderTheGround`: a top-row vertex moves 0.032 m outward of the flat
+rim (limit 0.001): the map's top row is not zero at the rim, so the wall's first row no longer coincides with the top's edge.
+
+**Director's look (`Tasks/Captures/WorldLook_Round25/geometry_closeup_ref_above_ours.png`):** the horizontal bands are much
+weaker (soft tonal mottling remains, no regular steps). The wall still reads as rock pillars with thin dark crevices. NOT fixed:
+- the pillar fronts are still flat panels; the convex lit-flank / dark-flank of the offline preview is not visible;
+- the heads still do not read as separate rounded tops: the rim is an even bright band with a hard lower edge on the snow;
+- the foot is WORSE: a wide band of blocky pixel noise on the lower ground along the whole foot (the fringe now sampled in
+  world XZ shows its noise cells as blocks, and reaches ~2 m from the wall).
+So of the four defects: bands improved, the other three not.
+
+**Why the fronts and heads do not come through (director's hypothesis for the next lead to test FIRST, with a debug view):** the
+normal map may not be reaching the lighting at all (wrong texture bound, wrong v flip, the sampled normal near (0,0,1) because
+the map was written for B = outward but is being read as a tangent-space normal with a different handedness, or the low-wall
+blend k applied wrongly). Until a debug capture shows the perturbed normal as colour on the wall, further tuning is blind.
+
+**Next (round 26, geometry + its shading only):** (1) a debug view that outputs the perturbed normal and the cavity as colour,
+captured by the director, to prove what the shader actually reads; (2) fix what that shows; (3) the two fixture failures (top row
+pinned to the rim: map value at v = 0 forced to 0; low-wall spread capped); (4) the foot noise.
