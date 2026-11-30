@@ -1220,3 +1220,7 @@ Edges3's ground-side band is silenced like the other two; RainGrey rock darkened
 **My look (`Tasks/Captures/WorldLook_Round39/`):** the sand now ends in a drawn edge on a rock band that rolls over the step, one
 rock, connected from the low side camera; the blocky dark patches are gone. Short of the reference: its wet-rock zone at the
 south is much wider than the band, the cap's edge ticks read as grass blades on sand, the shelf's art is unchanged.
+**WideWorld on the accepted look (same round, `WideWorld_round39.png`):** the cliffs carry it (stacked tiers, skirt, cap with the
+drawn edge). Everything else in that scene is the weak part and is generation, not cliff look: biome areas meet in a zigzag grid
+edge, the pond shows a square water quad, the ramp is a bare wedge, low banks are thin brown rings, the river has no banks.
+The owner wants to move on to generation; their direction for it is not given yet.
