@@ -523,9 +523,10 @@ public static class EdgeRecreationScenes
             // The sand's 6 cm step shows only its lip band: wet-sand grey instead of dark brown, so no ink line (round 8).
             // Round 11: lean by height turns the 0.4 m shelf walls into 63 degree lips seen through the water; the reference shelf
             // lip is a pale rounded band, so the RainGrey wall is the shelf's own grey (dark values drew black bars).
-            rainGrey.wallFaceColour = new Color(0.50f, 0.52f, 0.53f);
+            // Drawn formation (2026-11-29): the wet rock the sand ends on, darker than the sand, read off the Edges3 reference.
+            rainGrey.wallFaceColour = new Color(0.31f, 0.33f, 0.355f);
             rainGrey.wallLipColour = rainGrey.wallFaceColour; // was (0.55,0.57,0.58): a paler lip band
-            rainGrey.wallFootColour = new Color(0.42f, 0.44f, 0.45f);
+            rainGrey.wallFootColour = new Color(0.24f, 0.26f, 0.285f);
             // The needles bank leans into a dark wet slope with hatching; the sand step also takes it but shows only its pale top edge.
             // The needles slope is a 2.17 m wall down to the sea floor (mesh uv1, round 10 probe); only leaned walls take the bank look.
             rainGrey.wallLowBankMaxHeightMetres = 2.4f;
@@ -761,8 +762,7 @@ public static class EdgeRecreationScenes
                 if (groundMaterial.HasProperty("_RimDarkenColor")) groundMaterial.SetColor("_RimDarkenColor", Edges3ShelfRimFadeMultiplier);
             }
             ApplyEdgeBandValues(groundMaterial, referenceNumber, slabTexture, talusTexture);
-            // Edges3's walls are steps under half a metre, which get no strips, so its sand keeps the ground-side rock band.
-            if (referenceNumber != 3) SilenceGroundSideWallEdgeEffects(groundMaterial);
+            SilenceGroundSideWallEdgeEffects(groundMaterial);
             EditorUtility.SetDirty(groundMaterial);
         }
         Shader.SetGlobalVector("_CliffFootContactShadow", new Vector4(RecreationWallFaceFootContact.x, RecreationWallFaceFootContact.y, 0f, 0f));

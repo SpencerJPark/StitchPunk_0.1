@@ -1211,3 +1211,12 @@ the cliff standard. Asked for one rebuild of the other two scenes "to see if it 
 
 **Next (needs the owner's call):** a low-edge version of the same treatment for steps under 0.5 m (beach and shelf edges), then
 RandomWorld / WideWorld rebuilt.
+
+## Entry 37 (2026-11-29, round 39: low-edge version for Edges3)
+
+**Owner:** "build the low-edge version for edges3, then lets start to really play with generation and the rest of what I want".
+**Changed.** `RimCapWidthMetres`: steps under ~1 m get the rim cap with a wider, uneven width (0.44-1.2 m) from 0.12 m of step up;
+Edges3's ground-side band is silenced like the other two; RainGrey rock darkened to wet grey. **Fixtures 26 / 26.**
+**My look (`Tasks/Captures/WorldLook_Round39/`):** the sand now ends in a drawn edge on a rock band that rolls over the step, one
+rock, connected from the low side camera; the blocky dark patches are gone. Short of the reference: its wet-rock zone at the
+south is much wider than the band, the cap's edge ticks read as grass blades on sand, the shelf's art is unchanged.
