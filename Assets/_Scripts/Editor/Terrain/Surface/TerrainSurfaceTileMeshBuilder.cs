@@ -1223,7 +1223,12 @@ public static class TerrainSurfaceTileMeshBuilder
                 float reliefValue = SharedRockFormationEnabled ? TerrainRockReliefMap.SampleReliefValue01(alongMetres, heightAboveFoot, wallHeightMetres) : 0f;
                 // Lean was already tapered toward unpartnered ends; relief fades over the same outline distance.
                 float tJunctionTaper = ScalarSmoothstep(0f, ReliefTaperAtUnpartneredEndMetres, outlineDistanceToUnpartneredEndMetres[listIndex]);
-                float magnitude = TerrainRockReliefMap.AmplitudeMetres(wallHeightMetres) * reliefValue * tJunctionTaper * LookTuningReliefScale;
+                float magnitude = TerrainRockReliefMap.AmplitudeMetres(wallHeightMetres) * reliefValue * tJunctionTaper * LookTuningReliefScale
+                    * TerrainRockReliefMap.RimFadeFactor(heightAboveFoot, wallHeightMetres);
+                // Low ledges stay narrow risers: lean plus relief is capped at 0.3 x height, uncapped from 3 m.
+                float leanOutwardMetres = (wallHeightMetres - heightAboveFoot) * Mathf.Tan(TallWallLeanDegrees * Mathf.Deg2Rad);
+                float capFraction = Mathf.Lerp(0.18f, 100f, ScalarSmoothstep(1.5f, 3f, wallHeightMetres));
+                magnitude = Mathf.Min(magnitude, Mathf.Max(0f, capFraction * wallHeightMetres - leanOutwardMetres));
                 float tuckInward = 0f;
                 float tuckDrop = 0f;
                 if (SharedRockFormationEnabled && rowsBelowTop == 0)

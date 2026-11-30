@@ -776,21 +776,13 @@ Shader "Painted/Ground"
                 // Round 25: the fringe pattern is sampled in plain world XZ (2-D noise), masked only by distance from the wall field's foot line: no along-wall coordinate, no per-pixel direction,
                 // so a jogging toe or a concave corner cannot turn the pattern into pixel noise.
                 float footAlongStability = 1.0;
-                // Round 15A (D-31): ~85 % of the foot line, 2-3 gaps of 0.3-0.8 m per 8 m (cluster presence), tufts 0.3-1.0 m; matches the wall strip B channel.
-                float footFringeClusterPresence = smoothstep(0.15, 0.21, PaintedRaggedValueNoise(wxz / 2.7 + float2(131.7, 7.0)));
-                float footFringeColumnGate = smoothstep(0.02, 0.08, PaintedRaggedValueNoise(wxz / 0.25 + float2(57.1, 11.0)));
-                float footFringeTuftHeight = lerp(0.3, 1.0, PaintedRaggedValueNoise(wxz / 0.35 + float2(23.3, 13.0)));
-                float footFringeAlongBodyMask = footFringeClusterPresence * footFringeColumnGate
-                    * (1.0 - smoothstep(0.7 * footFringeTuftHeight, footFringeTuftHeight, wallFootDistance));
-                // Ragged blade tips rising out of the tufts: narrow 0.1 m cells, 0 .. 0.45 m extra reach.
-                float footFringeTipNoise = PaintedRaggedValueNoise(wxz / 0.1 + float2(41.7, 29.0));
-                float footFringeTipReach = 0.45 * smoothstep(0.55, 0.85, footFringeTipNoise);
-                float footFringeTipHeight = footFringeTuftHeight + footFringeTipReach;
-                float footFringeAlongTipMask = footFringeClusterPresence * footFringeColumnGate * step(0.001, footFringeTipReach)
-                    * (1.0 - smoothstep(0.85 * footFringeTipHeight, footFringeTipHeight, wallFootDistance));
-                float footFringeAlongMask = max(footFringeAlongBodyMask, footFringeAlongTipMask);
+                // Round 26: soft tufts. Smooth bilinear value noise at 0.6 m features, soft thresholds, no step(); strongest at the toe and exactly 0 from 0.8 m out.
+                float footFringeTuftNoise = PaintedRaggedValueNoise(wxz / 0.6 + float2(23.3, 13.0));
+                float footFringeTuftPattern = smoothstep(0.25, 0.75, footFringeTuftNoise);
+                float footFringeToeBase = 0.5 * (1.0 - smoothstep(0.0, 0.3, wallFootDistance));
+                float footFringeDistanceFalloff = 1.0 - smoothstep(0.35, 0.8, wallFootDistance);
                 float footFringePlainMask = 1.0 - smoothstep(0.35, 0.5, wallFootDistance); // no along-wall coordinate: a plain flat fringe ring
-                float footFringeMask = footFringeAlongMask * (1.0 - smoothstep(1.0, 1.25, wallFootDistance)); // hard cap: never drawn beyond ~1.1 m from the foot (tuft height max 1.0 m)
+                float footFringeMask = max(footFringeTuftPattern, footFringeToeBase) * footFringeDistanceFalloff;
                 float footStoneGroupGate = step(0.72, PaintedRaggedValueNoise(wxz / 2.5 + float2(91.3, 17.0)));
                 float footStoneScatter = footStoneGroupGate
                     * smoothstep(0.48, 0.56, PaintedRaggedValueNoise(wxz / 0.3 + float2(3.9, 19.0)))

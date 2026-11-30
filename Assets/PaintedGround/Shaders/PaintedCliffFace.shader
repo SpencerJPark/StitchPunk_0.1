@@ -24,6 +24,14 @@ Shader "Painted/CliffFace"
         [NoScaleOffset] _RimTransitionTex ("Rim transition strip (R dabs, G face ramp)", 2D) = "black" {}
         _RimTransition ("Rim transition: x dab strength, y face ramp strength, z depth fraction, w metres per tile", Vector) = (0, 0, 0.4, 8)
 
+        [Header(Rock relief, set on the material so it survives scene and domain reloads)]
+        [NoScaleOffset] _RockReliefNormalTex ("Rock relief normal (RGB = n * 0.5 + 0.5, not a Unity normal map)", 2D) = "bump" {}
+        [NoScaleOffset] _RockReliefCavityTex ("Rock relief cavity (R)", 2D) = "white" {}
+        [NoScaleOffset] _MarginClusterTex ("Rock margin fill-priority mask (R, 12 m tile)", 2D) = "white" {}
+        _RockReliefEnabled ("Rock relief enabled (0 = pre-relief look)", Float) = 0
+        _RockReliefCavityDark ("Crevice bottom form shade", Float) = 0.45
+        _RockReliefNormalStrength ("Relief slope multiplier", Float) = 1
+
         [Header(Lighting)]
         _AmbientTint     ("Ambient tint", Color) = (1, 1, 1, 1)
         _ShadowStrength  ("Main light shadow strength", Range(0, 1)) = 0.6
@@ -65,6 +73,9 @@ Shader "Painted/CliffFace"
             float  _ShadowStrength;
             float  _NdotLInfluence;
             float  _PointLightBoost;
+            float  _RockReliefEnabled;        // 0 = unbound: the shader falls back to the pre-relief look
+            float  _RockReliefCavityDark;     // form shade at the bottom of a crevice (default 0.45)
+            float  _RockReliefNormalStrength; // multiplier on the detail slope (default 1)
         CBUFFER_END
 
         // Globals set by TerrainGradeApplier; outside the material CBUFFER so the SRP batcher is unaffected.
@@ -87,19 +98,17 @@ Shader "Painted/CliffFace"
         float  _CliffRimInkOff;
         float  _CliffRimInkFlatten; // 0 = full rim ink (default / unset), 1 = rim normals blended to up so the edge detect draws no rim stroke; = 1 - wallRimInkStrength01 pushed by TerrainGradeApplier
         float4 _CliffWallShape;
+        float  _CliffDebugView; // global, outside the CBUFFER; 0 = normal rendering, 1-7 = debug colours (see the end of the forward pass)
 
         TEXTURE2D(_FaceAtlas);
         TEXTURE2D(_CliffGradeFaceAtlas);
         TEXTURE2D(_RimTransitionTex);
-        // Global: the ground's rock-margin fill mask (12 m tile), bound with Shader.SetGlobalTexture; no material property on the wall.
+        // The ground's rock-margin fill mask (12 m tile); a material property on the wall.
         TEXTURE2D(_MarginClusterTex);
-        // Globals: authored rock relief maps (Tools/terrain_edge_mock/rock_relief_map.py), bound by TerrainGradeApplier.BindRockReliefGlobals.
+        // Authored rock relief maps (Tools/terrain_edge_mock/rock_relief_map.py), material properties.
         // Normal map is plain RGB = n * 0.5 + 0.5 (R along +u, G up the wall, B outward), NOT a Unity normal-map import. Cavity: 0 in crevice bottoms, 1 on fronts.
         TEXTURE2D(_RockReliefNormalTex);
         TEXTURE2D(_RockReliefCavityTex);
-        float _RockReliefEnabled;        // 0 = unbound: the shader falls back to the pre-relief look
-        float _RockReliefCavityDark;     // form shade at the bottom of a crevice (default 0.45)
-        float _RockReliefNormalStrength; // multiplier on the detail slope (default 1)
         SAMPLER(sampler_linear_repeat);
         SAMPLER(sampler_trilinear_repeat);
         SAMPLER(sampler_trilinear_repeat_aniso8);
@@ -122,7 +131,7 @@ Shader "Painted/CliffFace"
         // Detail normal (world space) and cavity from the relief maps. Calls ddx/ddy and a gradient sample: call at the top level of the fragment, outside branches.
         // Slope rescale versus the 9 m wall the normal map was computed for: u by amp / uScale; v by amp * 5 / (H - 2Z) on the face zone, amp * 2 / Z in the top and bottom zones
         // (9 m wall: face 5/512 m per row, zones 1/128 m per row); amp = clamp(H / 5, 0.2, 1). Low walls fade to the smooth normal / cavity 1 by k = smoothstep(0.8, 3, H).
-        void RockReliefSurface(float3 smoothNormalWS, float3 positionWS, float2 wallUv, float wallHeight, out float3 detailNormalWS, out float cavity, out float3 referenceNormalWS)
+        void RockReliefSurface(float3 smoothNormalWS, float3 positionWS, float2 wallUv, float wallHeight, out float3 detailNormalWS, out float cavity, out float3 referenceNormalWS, out float3 debugUnpackedMapNormal, out float2 debugReliefUv)
         {
             float2 reliefUv = RockReliefUv(wallUv.x, wallUv.y, wallHeight);
             float2 reliefGradX = float2(ddx(reliefUv.x), ddx(reliefUv.y));
@@ -144,6 +153,8 @@ Shader "Painted/CliffFace"
             float lowWallBlend = smoothstep(0.8, 3.0, wallHeight);
 
             float3 mapNormal = packedNormal * 2.0 - 1.0;
+            debugUnpackedMapNormal = mapNormal;
+            debugReliefUv = reliefUv;
             float2 slope = mapNormal.xy / max(mapNormal.z, 0.25);
             slope *= float2(slopeScaleU, slopeScaleV) * lowWallBlend * _RockReliefNormalStrength;
 
@@ -686,8 +697,12 @@ Shader "Painted/CliffFace"
                 float3 reliefNormalWS;
                 float reliefCavity;
                 float3 reliefReferenceNormalWS;
-                RockReliefSurface(normalWS, IN.positionWS, IN.uv, wallHeight, reliefNormalWS, reliefCavity, reliefReferenceNormalWS);
-                float wallRollTowardUp = smoothstep(0.15, 0.85, reliefNormalWS.y); // 1 on the top surface, 0 on the vertical face; shoulder, domed heads and foot flare grade through it
+                float3 debugUnpackedMapNormal;
+                float2 debugReliefUv;
+                RockReliefSurface(normalWS, IN.positionWS, IN.uv, wallHeight, reliefNormalWS, reliefCavity, reliefReferenceNormalWS, debugUnpackedMapNormal, debugReliefUv);
+                // Roll toward up measures how far the surface is turned up beyond the lean's own 0.139 (the 8 degree face): 1 on the top surface, 0 on the face. The map tilts a dome up
+                // only in its first ~0.3-0.6 m (G 0.45 -> 0.1), so the old smoothstep(0.15, 0.85, N.y) ignored nearly all of it; this one reaches 1 at N.y = 0.74 and lets each pillar carry its own depth of lit top.
+                float wallRollTowardUp = smoothstep(0.0, 0.6, reliefNormalWS.y - 0.1392);
                 float2 keyLightDirectionXZ = _MainLightPosition.xz;
                 float keyLightLengthXZ = length(keyLightDirectionXZ);
                 keyLightDirectionXZ = keyLightLengthXZ > 0.001 ? keyLightDirectionXZ / keyLightLengthXZ : float2(0.0, 1.0);
@@ -695,8 +710,8 @@ Shader "Painted/CliffFace"
                 // a flank at +-35 degrees (delta ~0.57) gives about -+18 %. Both continuous in the normal, nothing per row or per triangle.
                 float columnWrappedLight = 0.5 + 0.5 * dot(reliefReferenceNormalWS.xz, keyLightDirectionXZ);
                 float3 cameraRightWS = UNITY_MATRIX_V[0].xyz;
-                float wallFlankTone = _RockReliefEnabled > 0.5 ? clamp(1.0 - 0.32 * dot(reliefNormalWS - reliefReferenceNormalWS, cameraRightWS), 0.78, 1.25) : 1.0;
-                float wallColumnTone = lerp(0.82, 1.12, columnWrappedLight) * wallFlankTone;
+                float wallFlankTone = _RockReliefEnabled > 0.5 ? clamp(1.0 - 1.0 * dot(reliefNormalWS - reliefReferenceNormalWS, cameraRightWS), 0.55, 1.5) : 1.0;
+                float wallColumnTone = min(lerp(0.82, 1.12, columnWrappedLight) * wallFlankTone, 1.3);
                 float wallCrevice = WallCreviceAmount(normalWS, IN.positionWS, IN.uv);
                 float legacyCreviceTone = lerp(1.0, 0.62, wallCrevice);
                 // Cavity: sharpened so a narrow core goes dark and the flanks stay light; the map's contact term darkens the face just under each dome.
@@ -818,6 +833,20 @@ Shader "Painted/CliffFace"
                 lighting = lerp(lighting, rimClumpGroundLighting, rimClumpWeight);
 
                 float3 col = MixFog(albedo * lighting, IN.fogFactor);
+                // Debug views, only here at the end: 0 = off.
+                if (_CliffDebugView > 0.5)
+                {
+                    float debugGrey = 0.0;
+                    float3 debugColour = float3(0.0, 0.0, 0.0);
+                    if (_CliffDebugView < 1.5)       debugColour = float3(debugUnpackedMapNormal.xy * 0.5 + 0.5, 0.5);
+                    else if (_CliffDebugView < 2.5)  debugColour = reliefNormalWS * 0.5 + 0.5;
+                    else if (_CliffDebugView < 3.5)  debugColour = normalize(normalWS) * 0.5 + 0.5;
+                    else if (_CliffDebugView < 4.5)  debugColour = reliefCavity.xxx;
+                    else if (_CliffDebugView < 5.5)  debugColour = wallFormShade.xxx;
+                    else if (_CliffDebugView < 6.5)  debugColour = float3(frac(debugReliefUv.x), debugReliefUv.y, 0.0);
+                    else                             debugColour = (wallColumnTone * 0.5).xxx; // wallColumnTone already contains wallFlankTone
+                    col = debugColour;
+                }
                 return half4((half3)col, 1);
             }
             ENDHLSL
@@ -1103,7 +1132,9 @@ Shader "Painted/CliffFace"
                 float3 outlineReliefNormalWS;
                 float outlineReliefCavity;
                 float3 outlineReliefReferenceNormalWS;
-                RockReliefSurface(outlineNormalWS, IN.positionWS, IN.uv, max(IN.wallHeight, 0.01), outlineReliefNormalWS, outlineReliefCavity, outlineReliefReferenceNormalWS);
+                float3 outlineDebugUnpackedMapNormal;
+                float2 outlineDebugReliefUv;
+                RockReliefSurface(outlineNormalWS, IN.positionWS, IN.uv, max(IN.wallHeight, 0.01), outlineReliefNormalWS, outlineReliefCavity, outlineReliefReferenceNormalWS, outlineDebugUnpackedMapNormal, outlineDebugReliefUv);
                 // Softened: 60 % back to the smooth normal, so the edge detect inks the crevices between pillars but not every small facet.
                 outlineNormalWS = normalize(lerp(outlineReliefNormalWS, outlineNormalWS, 0.6));
                 float outlineHeightBelowTop = IN.wallHeight - IN.uv.y;
