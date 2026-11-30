@@ -62,7 +62,16 @@ public static class TerrainRockReliefMap
 
     public static float SampleProtrusionMetres(float distanceAlongWallMetres, float heightAboveFootMetres, float wallHeightMetres)
     {
-        return AmplitudeMetres(wallHeightMetres) * SampleReliefValue01(distanceAlongWallMetres, heightAboveFootMetres, wallHeightMetres);
+        return AmplitudeMetres(wallHeightMetres) * SampleReliefValue01(distanceAlongWallMetres, heightAboveFootMetres, wallHeightMetres)
+            * RimFadeFactor(heightAboveFootMetres, wallHeightMetres);
+    }
+
+    // Zero exactly on the top row so the wall's first row coincides with the top's edge; full 0.15 m below the rim.
+    public static float RimFadeFactor(float heightAboveFootMetres, float wallHeightMetres)
+    {
+        float metresBelowRim = wallHeightMetres - heightAboveFootMetres;
+        float fadeFraction = Mathf.Clamp01(metresBelowRim / 0.15f);
+        return fadeFraction * fadeFraction * (3f - 2f * fadeFraction);
     }
 
     // Mirrors the mapping documented in the header of Tools/terrain_edge_mock/rock_relief_map.py.

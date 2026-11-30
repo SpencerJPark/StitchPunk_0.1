@@ -432,13 +432,21 @@ public static class EdgeRecreationScenes
         Texture2D rimTransitionStrip = AssetDatabase.LoadAssetAtPath<Texture2D>(RimTransitionStripPath);
         if (rimTransitionStrip != null && wallMaterial.HasProperty("_RimTransitionTex")) wallMaterial.SetTexture("_RimTransitionTex", rimTransitionStrip);
         if (wallMaterial.HasProperty("_RimTransition")) wallMaterial.SetVector("_RimTransition", RimTransitionValues);
-        EditorUtility.SetDirty(wallMaterial);
-        TerrainGradeApplier.BindMarginAtlasFromWallMaterial(wallMaterial);
+        // Material properties (not globals) so the bindings survive a scene reopen.
         EnsureDataMaskImportSettings(MarginClusterMaskPath, TextureWrapMode.Repeat);
-        TerrainGradeApplier.BindMarginClusterMaskGlobal(AssetDatabase.LoadAssetAtPath<Texture2D>(MarginClusterMaskPath));
         EnsureDataMaskImportSettings(RockReliefNormalPath, TextureWrapMode.Clamp);
         EnsureDataMaskImportSettings(RockReliefCavityPath, TextureWrapMode.Clamp);
-        TerrainGradeApplier.BindRockReliefGlobals(AssetDatabase.LoadAssetAtPath<Texture2D>(RockReliefNormalPath), AssetDatabase.LoadAssetAtPath<Texture2D>(RockReliefCavityPath));
+        Texture2D marginClusterTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(MarginClusterMaskPath);
+        Texture2D rockReliefNormalTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(RockReliefNormalPath);
+        Texture2D rockReliefCavityTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(RockReliefCavityPath);
+        if (wallMaterial.HasProperty("_MarginClusterTex")) wallMaterial.SetTexture("_MarginClusterTex", marginClusterTexture);
+        if (wallMaterial.HasProperty("_RockReliefNormalTex")) wallMaterial.SetTexture("_RockReliefNormalTex", rockReliefNormalTexture);
+        if (wallMaterial.HasProperty("_RockReliefCavityTex")) wallMaterial.SetTexture("_RockReliefCavityTex", rockReliefCavityTexture);
+        if (wallMaterial.HasProperty("_RockReliefEnabled")) wallMaterial.SetFloat("_RockReliefEnabled", rockReliefNormalTexture != null && rockReliefCavityTexture != null ? 1f : 0f);
+        if (wallMaterial.HasProperty("_RockReliefCavityDark")) wallMaterial.SetFloat("_RockReliefCavityDark", 0.45f);
+        if (wallMaterial.HasProperty("_RockReliefNormalStrength")) wallMaterial.SetFloat("_RockReliefNormalStrength", 1f);
+        EditorUtility.SetDirty(wallMaterial);
+        TerrainGradeApplier.BindMarginAtlasFromWallMaterial(wallMaterial);
 
         TerrainGradePreset nightBlue = AssetDatabase.LoadAssetAtPath<TerrainGradePreset>(GradePresetFolder + "Grade_NightBlue.asset");
         if (nightBlue != null)

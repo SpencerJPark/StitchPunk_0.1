@@ -1011,3 +1011,43 @@ blend k applied wrongly). Until a debug capture shows the perturbed normal as co
 **Next (round 26, geometry + its shading only):** (1) a debug view that outputs the perturbed normal and the cavity as colour,
 captured by the director, to prove what the shader actually reads; (2) fix what that shows; (3) the two fixture failures (top row
 pinned to the rim: map value at v = 0 forced to 0; low-wall spread capped); (4) the foot noise.
+
+## Entry 29 (2026-11-29, round 26, geometry: debug views, flank gain, rim pin, foot, bindings)
+
+**Changed.** Wall shader: `_CliffDebugView` (1 sampled relief normal xy, 2 final world normal, 3 mesh normal, 4 cavity, 5 form
+shade, 6 relief uv, 7 column x flank tone); flank gain 0.32 -> 1.0 (clamp 0.55..1.5, column tone capped 1.3); roll
+`smoothstep(0.0, 0.6, N.y - 0.1392)`; relief textures and `_MarginClusterTex` are MATERIAL properties on `M_CliffFace_Rock.mat`
+(global binds deleted: globals were lost on every scene reopen). Builder / `TerrainRockReliefMap`: protrusion fades to exactly 0
+over the first 0.15 m below the rim (`RimFadeFactor`); low walls capped at 0.18 H below 1.5 m. Ground: foot fringe is smooth
+noise with a soft threshold, gone by 0.8 m. Still global and still lost on scene reopen: the ground's `_CliffFaceAtlasForMargin`.
+
+**Lead's arithmetic:** on the face the map's median along-wall slope is |x| 0.16 (about 9 degrees), 90th percentile 0.45; only
+the top 1 % reaches 35 degrees. The old shading gave +-5 % for a typical pixel. Nothing cancelled it; it was too weak.
+
+**DEBUG VIEWS (`Tasks/Captures/WorldLook_Round26/debug_views.png`) show the real cause:**
+- View 1 (sampled relief normal): FLAT across every pillar front; colour only in a thin strip at each crevice edge. The authored
+  map's pillars are flat slabs with rounded corners. The offline preview looked convex only because of its own shading.
+  So the "flat fronts" defect is in the MAP, not in the shader. Two rounds of shader work could not have fixed it.
+- View 5 (form shade): horizontal stripes inside the pillars: the map's authored "planar chips", amplified by the new roll
+  term's sensitivity to small N.y. These are the remaining horizontal bands.
+- View 7 (column x flank tone): smooth, rounded, no bands.
+(The debug colours are washed toward cream by post-processing; structure is readable, exact values are not.)
+
+**Fixtures: 22 / 24.** The rim pin passes. FAIL `FaceLeanFollowsWallHeight` (0.8 m ledge: 0.346 against 0.242, unchanged: the
+0.18 H cap did not take effect on the measured quantity). FAIL `WallDihedralStaysUnderFifteenDegreesOnASixMetreWall`: worst
+fold 26.8 degrees (was passing): the 0.15 m rim fade folds the top rows. G-3 is at risk at the rim.
+
+**Director's look (`Tasks/Captures/WorldLook_Round26/geometry_closeup_ref_above_ours.png`):** the foot noise is GONE (clean soft
+fringe). Pillars carry a little more side shading. Fronts still read flat, heads still an even band. Horizontal mottling remains.
+
+**Decisions:**
+- D-51 Pillar fronts in the map are truly convex across their WHOLE width (half-cylinder-like: the normal turns continuously
+  from one crevice to the other; typical flank tilt 20-35 degrees). The planar chips are removed.
+- D-52 The heads are authored, not inferred: the map carries a "top wrap" mask (per pillar: 1 at the rim falling to 0 at that
+  pillar's own dome depth, scalloped along the wall), and the shader uses it directly for the roll and for carrying the top's
+  paint. No head effect depends on small normal components.
+- D-53 The roll term has a dead zone so small N.y on the face does nothing; the rim fade is lengthened so no fold exceeds 15
+  degrees; the low-wall cap is fixed against what the fixture measures.
+
+**Next (round 27):** one lead: regenerate the map per D-51/D-52 with the offline preview shaded by the SAME formula as the engine
+(so the preview cannot flatter the map again), then the shader's D-52/D-53 and the two fixtures.

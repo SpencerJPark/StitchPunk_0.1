@@ -27,8 +27,20 @@ Material:
         m_Texture: {fileID: 2800000, guid: 4d135cf8078214d4585d8e9a552b6ec5, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _MarginClusterTex:
+        m_Texture: {fileID: 2800000, guid: ca6616645c0d8d14c98156bf2fb734a7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _RimTransitionTex:
         m_Texture: {fileID: 2800000, guid: 62b1955e7a8fe3c40ae60ae75ebebcbc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RockReliefCavityTex:
+        m_Texture: {fileID: 2800000, guid: a4fae35e4258ceb4a850a7a6231e461b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RockReliefNormalTex:
+        m_Texture: {fileID: 2800000, guid: 7116a3e089063f449b5b212068b30698, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -40,6 +52,9 @@ Material:
     - _NdotLInfluence: 0.15
     - _PointLightBoost: 1
     - _ReliefShade: 0.15
+    - _RockReliefCavityDark: 0.45
+    - _RockReliefEnabled: 1
+    - _RockReliefNormalStrength: 1
     - _ShadowStrength: 0.6
     m_Colors:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
