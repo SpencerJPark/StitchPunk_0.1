@@ -238,6 +238,22 @@ float StitchBandedLightAmount(float lightAmount, float bandCentre, float bandHal
     return lerp(lightAmount, banded, saturate(_StitchShadowBandHardness));
 }
 
+// Smooth 0-1 value noise for bending the edge-tile lattice (PaintedGround _GroundEdgeWarp).
+float GroundEdgeWarpHash(float2 cell)
+{
+    return frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+}
+
+float GroundEdgeWarpNoise(float2 position)
+{
+    float2 cell = floor(position);
+    float2 local = position - cell;
+    float2 eased = local * local * (3.0 - 2.0 * local);
+    float lowerRow = lerp(GroundEdgeWarpHash(cell), GroundEdgeWarpHash(cell + float2(1.0, 0.0)), eased.x);
+    float upperRow = lerp(GroundEdgeWarpHash(cell + float2(0.0, 1.0)), GroundEdgeWarpHash(cell + float2(1.0, 1.0)), eased.x);
+    return lerp(lowerRow, upperRow, eased.y);
+}
+
 float StitchCloudHash(float2 cell)
 {
     return frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);

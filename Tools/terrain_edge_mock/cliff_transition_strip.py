@@ -149,9 +149,10 @@ def build():
     top_edge = [point for point in top_edge if point[0] < WIDTH - 20 * CM] + [(WIDTH, top_edge[0][1])]
     alpha.polygon(top_edge + list(reversed(foot_edge)), 255)
 
-    # Two-step drawn shading: a darker band against the wall with its own wandering edge.
+    # No darker band against the wall: the skirt is the wall's rock at the wall's own value (owner 2026-11-29).
+    # The boundary is still rolled so the rest of the art keeps its shapes.
     shade_edge = lobed_boundary(rng, HALF * 0.30, HALF * 0.06, HALF * 0.08, HALF * 0.05, +1)
-    tone.polygon([(0, 0), (WIDTH, 0)] + list(reversed(shade_edge)), 104)
+    tone.polygon([(0, 0), (WIDTH, 0)] + list(reversed(shade_edge)), 128)
     # Lighter worn patches and pebbles on the apron.
     for _ in range(26):
         centre_x = rng.uniform(0, WIDTH)

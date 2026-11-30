@@ -16,6 +16,7 @@ public static class TerrainCliffTransitionStripBuilder
     const int FootRowCount = 6;
     const float ChainJoinKeyScale = 500f;
     const float ChainHeightToleranceMetres = 0.35f;
+    const float ChainRimClimbToleranceMetres = 1.6f;
     const float MinimumChainLengthMetres = 0.6f;
     const float OpenEndTaperMetres = 1.4f;
     const float TileBorderToleranceMetres = 1e-3f;
@@ -107,11 +108,12 @@ public static class TerrainCliffTransitionStripBuilder
         return (keyX << 32) ^ (keyZ & 0xFFFFFFFFL);
     }
 
-    // Stacked walls share an outline point but not a height, so a join also needs both heights to agree.
+    // Stacked walls share an outline point but stand on different ground, so a join needs the feet to agree.
+    // The rim may climb between pieces (a ramp's side rises about a metre per metre), but not jump a whole tier.
     static bool EdgesBelongToOneWall(OrientedEdge first, OrientedEdge second)
     {
-        return math.abs(first.rimHeightMetres - second.rimHeightMetres) <= ChainHeightToleranceMetres
-            && math.abs(first.footHeightMetres - second.footHeightMetres) <= ChainHeightToleranceMetres;
+        return math.abs(first.footHeightMetres - second.footHeightMetres) <= ChainHeightToleranceMetres
+            && math.abs(first.rimHeightMetres - second.rimHeightMetres) <= ChainRimClimbToleranceMetres;
     }
 
     static List<List<int>> ChainEdges(List<OrientedEdge> orientedEdges, out List<bool> chainIsClosedLoop)

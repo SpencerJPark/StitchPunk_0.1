@@ -709,7 +709,8 @@ Shader "Painted/CliffFace"
                         formation.g = max(formation.g, capEdge.g);
                         formation.a = 0.0;
                     }
-                    float3 formationFootColour = useGradeColours ? _CliffFootColour.rgb : _FootColour.rgb;
+                    // The foot is the face rock itself, never a second paint or a darker one; the foot skirt uses the same colour (PaintedCliffTransitionStrip).
+                    float3 formationFootColour = faceColour;
                     float3 formationAlbedo = faceColour * (formation.r * 2.0);
                     formationAlbedo = lerp(formationAlbedo, formationFootColour, formation.a);
                     formationAlbedo = lerp(formationAlbedo, _FormationInkColour.rgb, formation.g * _FormationInkColour.a);
@@ -725,7 +726,8 @@ Shader "Painted/CliffFace"
                     float formationLightLiftMetres = ((formationIsCap ? 0.0 : heightBelowTop) + 0.3) * formationHeadTurn;
                     PaintedLighting_float(IN.positionWS + float3(0.0, formationLightLiftMetres, 0.0), float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
                                           _ShadowStrength, _NdotLInfluence, _PointLightBoost, formationGroundLighting);
-                    float3 formationLighting = lerp(formationFaceLighting, formationGroundLighting, max(formationHeadTurn, formation.a));
+                    // The foot keeps the face's own light (owner: the foot is the wall texture, no change in brightness); only the head and cap take the top's.
+                    float3 formationLighting = lerp(formationFaceLighting, formationGroundLighting, formationHeadTurn);
                     return half4((half3)MixFog(formationAlbedo * formationLighting, IN.fogFactor), 1);
                 }
                 float3 albedo = bodyValue * faceColour;

@@ -28,7 +28,16 @@ public static class WideWorldRecreationScene
     const float ShelfHeightMetres = 1.3f;
     const float HollowHeightMetres = -0.8f;
     const float PondWaterLevelMetres = -0.3f;
-    const float PondHalfExtentMetres = 6f;
+    // The water body's box must cover the whole hollow: water only draws inside the box, so a smaller one shows as a square sheet.
+    const float PondHalfExtentMetres = 12f;
+    const float RiverChannelDepthMetres = 1.0f;
+    const float RiverWaterBelowGroundMetres = 0.5f;
+    // Negative: the channel is narrower than the water ribbon, so the water runs under both banks and meets the rock.
+    // A channel wider than the ribbon leaves the ribbon standing proud of a dry channel floor.
+    const float RiverBankMarginMetres = -0.8f;
+    // A ramp reads as a way up, not a wedge, at about 1 in 2.5.
+    const float RampRunPerMetreOfRise = 2.5f;
+    const string RiverChannelPlateauName = "WideWorld_F_RiverChannel";
 
     const string BigPlateauName = "WideWorld_A_Big";
     const string TierPlateauName = "WideWorld_B_Tier";
@@ -100,6 +109,7 @@ public static class WideWorldRecreationScene
             if (activeScene.name != SceneName) return "ERROR: active scene is " + activeScene.name + ", expected " + SceneName;
             DestroyRootIfPresent(EdgeRecreationScenes.PlateausRootName);
             DestroyRootIfPresent(WaterRootName);
+            RemoveTemplateFeatures();
             string contentReport = CreateContent(activeScene);
             EditorSceneManager.MarkSceneDirty(activeScene);
             EditorSceneManager.SaveScene(activeScene);
@@ -137,6 +147,15 @@ public static class WideWorldRecreationScene
         if (existing != null) Object.DestroyImmediate(existing);
     }
 
+    // The test-world template brings its own river and a rectangular forest area; neither belongs in this scene.
+    static void RemoveTemplateFeatures()
+    {
+        foreach (TerrainRiver river in Object.FindObjectsByType<TerrainRiver>(FindObjectsInactive.Include))
+            if (river.name == "TestWorldRiver") Object.DestroyImmediate(river.gameObject);
+        foreach (TerrainArea area in Object.FindObjectsByType<TerrainArea>(FindObjectsInactive.Include))
+            Object.DestroyImmediate(area.gameObject);
+    }
+
     static int EditTileSubScenes()
     {
         List<Unity.Scenes.SubScene> tileSubScenes = new List<Unity.Scenes.SubScene>();
@@ -158,6 +177,12 @@ public static class WideWorldRecreationScene
     {
         System.Random splitRandom = new System.Random(ContentSeed);
         return EdgeRecreationScenes.FrameCentre.x + Mathf.Lerp(-6f, 12f, (float)splitRandom.NextDouble());
+    }
+
+    // The boundary between the two ground types swings in long lobes, never a ruled line.
+    static float GroundSplitWorldXAt(float groundSplitWorldX, float worldZ)
+    {
+        return groundSplitWorldX + 7f * Mathf.Sin(worldZ / 13f + 0.7f) + 3f * Mathf.Sin(worldZ / 5.3f + 2.1f);
     }
 
     static List<Vector2> BuildLobedOutline(System.Random random, Vector2 centre, float radiusX, float radiusZ, int controlPointCount, float jitterFraction)
@@ -191,8 +216,8 @@ public static class WideWorldRecreationScene
         EdgeRecreationScenes.CreatePlateau(LowPlateauName, root,
             BuildLobedOutline(random, frameCentre + new Vector2(26f, 21f), 10f, 8f, 9, 0.2f), LowPlateauHeightMetres, rockStyle);
         EdgeRecreationScenes.CreatePlateau(ShelfPlateauName, root,
-            BuildLobedOutline(random, frameCentre + new Vector2(8f, -8f), 15f, 4f, 10, 0.15f), ShelfHeightMetres, rockStyle);
-        Vector2 hollowCentre = frameCentre + new Vector2(-26f, -13f);
+            BuildLobedOutline(random, frameCentre + new Vector2(8f, -17f), 15f, 4f, 10, 0.15f), ShelfHeightMetres, rockStyle);
+        Vector2 hollowCentre = frameCentre + new Vector2(-26f, -22f);
         EdgeRecreationScenes.CreatePlateau(HollowPlateauName, root,
             BuildLobedOutline(random, hollowCentre, 9f, 9f, 8, 0.1f), HollowHeightMetres, rockStyle);
         AddRampToPlateau(bigPlateau);
@@ -200,7 +225,11 @@ public static class WideWorldRecreationScene
         TerrainWaterProfile waterProfile = AssetDatabase.LoadAssetAtPath<TerrainWaterProfile>(WaterProfilePath);
         GameObject waterRoot = new GameObject(WaterRootName);
         SceneManager.MoveGameObjectToScene(waterRoot, targetScene);
-        CreateRiver(waterRoot.transform, waterProfile, random, frameCentre);
+        TerrainRiver river = CreateRiver(waterRoot.transform, GetOrCreateRockBankRiverProfile(waterProfile), random, frameCentre);
+        // Banks: a shallow channel along the river, so both sides get low rock walls and the rim cap instead of water lying flat on the ground.
+        List<Vector2> riverChannelOutline = TerrainRiverBankOutline.Build(river, RiverBankMarginMetres);
+        if (riverChannelOutline != null)
+            EdgeRecreationScenes.CreatePlateau(RiverChannelPlateauName, root, riverChannelOutline, -RiverChannelDepthMetres, rockStyle);
         CreatePond(waterRoot.transform, waterProfile, hollowCentre);
 
         string profileNote = waterProfile == null ? " WARNING: water profile missing at " + WaterProfilePath : "";
@@ -215,18 +244,38 @@ public static class WideWorldRecreationScene
         ramp.controlEdgeIndex = 0;
         ramp.alongEdge01 = 0.5f;
         ramp.widthMetres = 6f;
-        ramp.runMetres = 9f;
+        ramp.runMetres = BigPlateauHeightMetres * RampRunPerMetreOfRise;
         ramp.protrudes = true;
     }
 
-    static void CreateRiver(Transform parent, TerrainWaterProfile waterProfile, System.Random random, Vector2 frameCentre)
+    // A river's own carve digs a flat bed with a 4 m earth slope outside the water, which leaves nothing for a rock bank to stand on.
+    // This profile carves nothing (its bed sits above the water level): the channel plateau gives the depth, with walls.
+    static TerrainWaterProfile GetOrCreateRockBankRiverProfile(TerrainWaterProfile sourceProfile)
     {
-        if (waterProfile == null) return;
+        if (sourceProfile == null) return null;
+        string profilePath = TileFolder + "/WaterProfile_WideWorld_RockBankRiver.asset";
+        TerrainWaterProfile profile = AssetDatabase.LoadAssetAtPath<TerrainWaterProfile>(profilePath);
+        if (profile == null)
+        {
+            profile = Object.Instantiate(sourceProfile);
+            AssetDatabase.CreateAsset(profile, profilePath);
+        }
+        profile.waterMaterial = sourceProfile.waterMaterial;
+        profile.bedDepthMetres = -0.6f;
+        profile.bankSlopeMetres = 0f;
+        EditorUtility.SetDirty(profile);
+        return profile;
+    }
+
+    static TerrainRiver CreateRiver(Transform parent, TerrainWaterProfile waterProfile, System.Random random, Vector2 frameCentre)
+    {
+        if (waterProfile == null) return null;
         GameObject riverObject = new GameObject("WideWorld_River");
         riverObject.transform.SetParent(parent, false);
         SplineContainer container = riverObject.AddComponent<SplineContainer>();
         TerrainRiver river = riverObject.AddComponent<TerrainRiver>();
         river.profile = waterProfile;
+        river.startWaterLevelMetres = -RiverWaterBelowGroundMetres;
         const int KnotCount = 7;
         float[] zOffsets = new float[KnotCount];
         for (int knotIndex = 0; knotIndex < KnotCount; knotIndex++) zOffsets[knotIndex] = ((float)random.NextDouble() * 2f - 1f) * 4f;
@@ -235,6 +284,7 @@ public static class WideWorldRecreationScene
             float worldX = frameCentre.x - 60f + knotIndex / (float)(KnotCount - 1) * 120f;
             return new Vector3(worldX, 0f, frameCentre.y - 2f + zOffsets[knotIndex]);
         });
+        return river;
     }
 
     static void CreatePond(Transform parent, TerrainWaterProfile waterProfile, Vector2 hollowCentre)
@@ -250,17 +300,19 @@ public static class WideWorldRecreationScene
 
     static TerrainSplatLayer PlateauTopLayer(string plateauName)
     {
-        if (plateauName == LowPlateauName) return TerrainSplatLayer.Forest;
-        if (plateauName == ShelfPlateauName || plateauName == HollowPlateauName) return TerrainSplatLayer.Dirt;
+        if (plateauName == LowPlateauName) return TerrainSplatLayer.Grass;
+        if (plateauName == ShelfPlateauName || plateauName == HollowPlateauName || plateauName == RiverChannelPlateauName) return TerrainSplatLayer.Dirt;
         return TerrainSplatLayer.Stone;
     }
 
     static string PaintGround()
     {
-        TerrainPalette palette = EdgeRecreationScenes.CreateOrUpdatePalette(3, TileFolder + "/Palette_WideWorld.asset");
+        // Edges2's land palette (forest floor greens); Edges3's paints the Grass layer as sea floor.
+        TerrainPalette palette = EdgeRecreationScenes.CreateOrUpdatePalette(2, TileFolder + "/Palette_WideWorld.asset");
         float groundSplitWorldX = ComputeGroundSplitWorldX();
         Color32 westColour = TerrainSplatCodec.ColourOfLayer(TerrainSplatLayer.Grass);
         Color32 eastColour = TerrainSplatCodec.ColourOfLayer(TerrainSplatLayer.Dirt);
+        Color32 rampColour = TerrainSplatCodec.ColourOfLayer(TerrainSplatLayer.Grass);
 
         // Same list and order the field is built from, so topPlateauIndex indexes it directly.
         List<TerrainPlateau> plateaus = TerrainSurfaceTileAssembly.FindLoadedPlateaus();
@@ -288,11 +340,13 @@ public static class WideWorldRecreationScene
                 {
                     float worldX = tileMinX + (texelX + 0.5f) * texelSizeMetres;
                     float worldZ = tileMinZ + (texelY + 0.5f) * texelSizeMetres;
-                    Color32 texelColour = worldX < groundSplitWorldX ? westColour : eastColour;
+                    Color32 texelColour = worldX < GroundSplitWorldXAt(groundSplitWorldX, worldZ) ? westColour : eastColour;
                     if (hasField)
                     {
-                        int topPlateauIndex = field.Sample(new Unity.Mathematics.float2(worldX, worldZ)).topPlateauIndex;
-                        if (topPlateauIndex >= 0 && topPlateauIndex < plateauTopColours.Length) texelColour = plateauTopColours[topPlateauIndex];
+                        TerrainSurfaceSample surfaceSample = field.Sample(new Unity.Mathematics.float2(worldX, worldZ));
+                        if (surfaceSample.topPlateauIndex >= 0 && surfaceSample.topPlateauIndex < plateauTopColours.Length) texelColour = plateauTopColours[surfaceSample.topPlateauIndex];
+                        // A ramp is a way up from the lower ground, so it wears the lower ground's fill, whatever the plateau's top is.
+                        if (surfaceSample.onRamp) texelColour = rampColour;
                     }
                     overlay[texelY * resolution + texelX] = texelColour;
                 }
@@ -307,7 +361,7 @@ public static class WideWorldRecreationScene
             if (tile.gameObject.scene.IsValid()) EditorSceneManager.MarkSceneDirty(tile.gameObject.scene);
             report.Append(tile.name + " ");
         }
-        EdgeRecreationScenes.ApplyRecreationMaterialValues(3);
+        EdgeRecreationScenes.ApplyRecreationMaterialValues(2);
         AssetDatabase.SaveAssets();
         return report.ToString().TrimEnd();
     }

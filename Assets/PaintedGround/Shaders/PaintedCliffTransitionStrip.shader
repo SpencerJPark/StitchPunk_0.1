@@ -1,8 +1,8 @@
 // Painted/CliffTransitionStrip  -  the drawn strips that carry a cliff wall's rock onto the ground at its foot and onto the plateau top at its rim.
 // Mesh: TerrainCliffTransitionStripBuilder. uv0 = (metres along the wall, 0 at the wall to 1 at the drawn edge), uv1 = (0 foot skirt / 1 rim lip, wall height).
 // Atlas (Tools/terrain_edge_mock/cliff_transition_strip.py): top half = foot skirt, bottom half = rim lip; R tone (0.5 = base colour), G ink, A cutout.
-// Colours are the wall's own grade globals: the lip is the wall's FACE rock carried over the top (owner 2026-11-29: one rock from foot to top,
-// differences come from lighting only), the skirt is the wall's foot colour.
+// The skirt is the wall's own FACE rock, same colour and no darkening (owner 2026-11-29: "the foot should just be the wall texture",
+// then the drawn edge into the ground). There is no separate foot colour anywhere.
 
 Shader "Painted/CliffTransitionStrip"
 {
@@ -11,8 +11,8 @@ Shader "Painted/CliffTransitionStrip"
         [MainTexture][NoScaleOffset] _StripAtlas ("Strip atlas (top half foot, bottom half lip)", 2D) = "black" {}
         _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
         _MetresAlongPerRepeat ("Metres along per atlas repeat", Float) = 8
-        _FootColour ("Foot colour (ungraded worlds)", Color) = (0.30, 0.26, 0.23, 1)
-        _LipColour ("Lip rock colour (ungraded worlds; graded worlds use the wall face colour)", Color) = (0.33, 0.295, 0.26, 1)
+        _FootColour ("Unused (the foot is the face rock, shaded)", Color) = (0.30, 0.26, 0.23, 1)
+        _LipColour ("Wall face rock colour for ungraded worlds (synced from the wall material)", Color) = (0.33, 0.295, 0.26, 1)
         _InkColour ("Ink colour (a = strength)", Color) = (0.07, 0.06, 0.06, 0.9)
         _FormShade ("Mound form shade (0 = lit as flat ground)", Range(0, 1)) = 0.3
 
@@ -76,6 +76,7 @@ Shader "Painted/CliffTransitionStrip"
             float4 _CliffFaceColour;
             float4 _CliffFootColour;
             float  _CliffGradeColoursEnabled;
+            float  _CliffFaceShade;
 
             TEXTURE2D(_StripAtlas); SAMPLER(sampler_StripAtlas);
 
@@ -134,18 +135,18 @@ Shader "Painted/CliffTransitionStrip"
                 clip(texel.a - _Cutoff);
 
                 bool useGradeColours = _CliffGradeColoursEnabled > 0.5;
-                float3 footColour = useGradeColours ? _CliffFootColour.rgb : _FootColour.rgb;
                 float3 lipColour = useGradeColours ? _CliffFaceColour.rgb : _LipColour.rgb;
+                float3 footColour = lipColour;
                 float3 albedo = (isLip ? lipColour : footColour) * (texel.r * 2.0);
                 albedo = lerp(albedo, _InkColour.rgb, texel.g * _InkColour.a);
 
-                // Lit as the ground it lies on, so its drawn edge is a colour change only; the mound keeps a little of its own form.
-                float3 lightingNormalWS = normalize(lerp(float3(0, 1, 0), normalize(IN.normalWS), isLip ? 0.0 : _FormShade));
+                // Lit exactly as the wall face it continues (same unshadowed face shade), so the foot is the wall's rock at the wall's brightness;
+                // the mound keeps a little of its own form through the normal.
+                float3 lightingNormalWS = normalize(lerp(float3(0, 1, 0), normalize(IN.normalWS), _FormShade));
+                float faceShade = useGradeColours ? saturate(_CliffFaceShade) : 1.0;
                 float3 lighting;
-                // The lip lies on the rim, where the wall's own top rows scallop the shadow map; sampling a little above the surface clears them.
-                float3 lightingPositionWS = IN.positionWS + float3(0.0, isLip ? 0.3 : 0.0, 0.0);
-                PaintedLighting_float(lightingPositionWS, lightingNormalWS, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
-                                      _ShadowStrength, _NdotLInfluence, _PointLightBoost, lighting);
+                PaintedLightingUnshadowedFace_float(IN.positionWS, lightingNormalWS, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
+                                                    _NdotLInfluence, _PointLightBoost, faceShade, lighting);
 
                 return half4((half3)MixFog(albedo * lighting, IN.fogFactor), 1);
             }
