@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System.Collections.Generic;
 using Unity.Mathematics;
 using UnityEngine;
 
@@ -136,7 +137,7 @@ public static class TerrainProceduralGenerator
 
         height = Mathf.Max(height, profile.flattenBelowMetres);
 
-        // Last, so a flat area wins over the mountains and the sea floor clamp inside its radius.
+        // After the mountains and the sea floor clamp, so a flat area wins over both inside its radius.
         if (profile.flatAreas != null)
         {
             Vector2 worldPoint = new Vector2(worldX, worldZ);
@@ -153,7 +154,52 @@ public static class TerrainProceduralGenerator
             }
         }
 
+        // After the flat areas: a valley's bed was measured on the finished ground, and a flat area's blend applied over it would tilt the bed uphill.
+        if (profile.riverValleys != null)
+        {
+            for (int valleyIndex = 0; valleyIndex < profile.riverValleys.Count; valleyIndex++)
+                height = LowerIntoRiverValley(profile.riverValleys[valleyIndex], worldX, worldZ, height);
+        }
+
         return height;
+    }
+
+    private const float RiverValleyDipFillBlendMetres = 6f;
+
+    private static float LowerIntoRiverValley(TerrainRiverValley valley, float worldX, float worldZ, float height)
+    {
+        List<Vector3> bedPoints = valley.bedPointsWorld;
+        if (bedPoints == null || bedPoints.Count < 2 || valley.valleyHalfWidthMetres <= 0f) return height;
+        if (worldX < valley.boundsMinWorld.x || worldX > valley.boundsMaxWorld.x || worldZ < valley.boundsMinWorld.y || worldZ > valley.boundsMaxWorld.y) return height;
+
+        float nearestDistanceSquared = valley.valleyHalfWidthMetres * valley.valleyHalfWidthMetres;
+        float bedHeight = 0f;
+        bool insideValley = false;
+        for (int pointIndex = 0; pointIndex + 1 < bedPoints.Count; pointIndex++)
+        {
+            Vector3 segmentStart = bedPoints[pointIndex];
+            Vector3 segmentEnd = bedPoints[pointIndex + 1];
+            float segmentX = segmentEnd.x - segmentStart.x;
+            float segmentZ = segmentEnd.z - segmentStart.z;
+            float lengthSquared = segmentX * segmentX + segmentZ * segmentZ;
+            float along = lengthSquared > 1e-6f ? Mathf.Clamp01(((worldX - segmentStart.x) * segmentX + (worldZ - segmentStart.z) * segmentZ) / lengthSquared) : 0f;
+            float offsetX = worldX - (segmentStart.x + segmentX * along);
+            float offsetZ = worldZ - (segmentStart.z + segmentZ * along);
+            float distanceSquared = offsetX * offsetX + offsetZ * offsetZ;
+            if (distanceSquared >= nearestDistanceSquared) continue;
+            nearestDistanceSquared = distanceSquared;
+            bedHeight = Mathf.Lerp(segmentStart.y, segmentEnd.y, along);
+            insideValley = true;
+        }
+        if (!insideValley) return height;
+
+        float distance = Mathf.Sqrt(nearestDistanceSquared);
+        float weight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(valley.floorHalfWidthMetres, valley.valleyHalfWidthMetres, distance));
+        float lowered = Mathf.Lerp(bedHeight, height, weight);
+        if (height >= lowered) return lowered;
+        // A dip under the bed is filled on the floor itself (and just beside it), or the water would pool there and run dry downstream.
+        float fillWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(valley.floorHalfWidthMetres, valley.floorHalfWidthMetres + RiverValleyDipFillBlendMetres, distance));
+        return Mathf.Lerp(bedHeight, height, fillWeight);
     }
 
     private static float DistanceToSegment(Vector2 point, Vector2 segmentStart, Vector2 segmentEnd)

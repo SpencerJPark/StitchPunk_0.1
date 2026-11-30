@@ -221,7 +221,8 @@ public static class TerrainWaterBaker
         TerrainRiverStamp stamp = new TerrainRiverStamp();
         stamp.points = pointArray;
         stamp.widths = widths;
-        stamp.waterLevels = TerrainRiverBuilder.ComputeWaterLevels(pointArray, smoothedHeights, profile.bedDepthMetres, river.startWaterLevelMetres);
+        stamp.waterLevels = TerrainRiverBuilder.ComputeWaterLevels(pointArray, smoothedHeights, profile.bedDepthMetres, river.startWaterLevelMetres, profile.waterBelowTerrainMetres);
+        stamp.leavesTerrainUncarved = profile.leavesTerrainUncarved;
         stamp.bedDepthMetres = profile.bedDepthMetres;
         stamp.bankSlopeMetres = profile.bankSlopeMetres;
         stamp.shallowBandMetres = profile.shallowBandMetres;
@@ -310,7 +311,9 @@ public static class TerrainWaterBaker
             {
                 float worldX = tileMinX + (texelX + 0.5f) * texelSizeMetres;
                 float worldZ = tileMinZ + (texelZ + 0.5f) * texelSizeMetres;
-                if (surfaceField.Sample(new Unity.Mathematics.float2(worldX, worldZ)).topPlateauIndex < 0)
+                // Raised tops only: a hollow (pond, river channel) must keep the masks from its true, lowered ground, or it holds no water at all.
+                TerrainSurfaceSample surfaceSample = surfaceField.Sample(new Unity.Mathematics.float2(worldX, worldZ));
+                if (surfaceSample.topPlateauIndex < 0 || surfaceSample.offsetMetres <= 0f)
                 {
                     continue;
                 }

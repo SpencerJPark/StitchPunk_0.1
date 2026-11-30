@@ -14,6 +14,18 @@ public static class TerrainRandomWorldBuilder
     const string WaterProfileName = "RandomWorldWater.asset";
     const string RoadsRootName = "RandomWorldRoads";
     const string WaterRootName = "RandomWorldWater";
+    const string PlateausRootName = "Plateaus";
+    const string LandformSourceFeatureId = "RandomWorldLandforms";
+    const string RockCliffStylePath = "Assets/ScriptableObjects/Terrain/CliffStyles/CliffStyle_Rock.asset";
+    const float RiverChannelDepthMetres = 1f;
+    const float RiverBanksMaximumBedSlope = 0.12f;
+    const float RiverWaterBelowGroundMetres = 0.5f;
+    // Negative: the water ribbon runs under both banks (TerrainRiverBankChannel.bankMarginMetres).
+    const float RiverBankMarginMetres = -0.8f;
+    // The channel stops this far either side of a road, so the road crosses on level ground.
+    const float RiverCrossingGapHalfLengthMetres = TerrainTestWorldContent.RoadWidthMetres * 0.5f + 4f;
+    // The water body's box must cover the whole hollow: water only draws inside the box, so a smaller one shows as a square sheet.
+    const float PondWaterBoxMarginMetres = 2f;
     const int PersistentMarkerCount = 2;
 
     [MenuItem("Stitch Punk/Terrain/Create Random World (7 x 7)")]
@@ -72,6 +84,19 @@ public static class TerrainRandomWorldBuilder
             profile = TerrainTestWorldContent.CreateAssetInTestFolder(profile, GenerationProfileName);
             if (profile == null) return;
 
+            // Before the terrain, so each tile's first build already has its walls, ramps and plateau paint.
+            ReportStep("Placing plateaus, ponds and the river", 0.04f);
+            TerrainWaterProfile waterProfile = CreateWaterProfile();
+            using (TerrainRebakeGate.Suppress())
+            using (TerrainGeneratedLockWatcher.SuppressLocking())
+            {
+                Transform plateausRoot = CreatePlateaus(recipe, worldScene);
+                GameObject waterRoot = new GameObject(WaterRootName);
+                SceneManager.MoveGameObjectToScene(waterRoot, worldScene);
+                CreatePonds(recipe, plateausRoot, waterRoot.transform, waterProfile);
+                CreateRiverWithCrossings(recipe, waterRoot.transform, waterProfile);
+            }
+
             ReportStep("Generating terrain", 0.05f);
             GameObject regionObject = new GameObject("RandomWorldRegion");
             SceneManager.MoveGameObjectToScene(regionObject, worldScene);
@@ -94,13 +119,14 @@ public static class TerrainRandomWorldBuilder
 
             ReportStep("Building roads", 0.36f);
             Transform roadsRoot = CreateRoads(recipe, worldScene);
-            ReportStep("Building the river", 0.4f);
-            CreateRiverWithCrossings(recipe, worldScene);
 
             ReportStep("Baking water", 0.45f);
             TerrainWaterBaker.RebakeAllWater(true);
             ReportStep("Baking roads", 0.55f);
             TerrainRoadBaker.RebakeAllRoads(true);
+            // Roads and water changed the ground layers after the walls were built, and the edge tufts are picked from those layers.
+            ReportStep("Rebuilding cliff edges", 0.65f);
+            RebuildTilesThatHavePlateaus();
             ReportStep("Scattering props", 0.7f);
             TerrainTestWorldContent.ScatterProps(seed * 31 + 7);
             TerrainTestWorldContent.ScatterDecals(seed * 17 + 3);
@@ -150,27 +176,134 @@ public static class TerrainRandomWorldBuilder
         return rootObject.transform;
     }
 
-    static void CreateRiverWithCrossings(TerrainWorldRecipe recipe, Scene worldScene)
+    static void RebuildTilesThatHavePlateaus()
     {
-        if (recipe.river == null || recipe.river.Count < 2) return;
+        foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
+        {
+            if (!TerrainSurfaceTileAssembly.TryBuildFieldForTile(tile, out TerrainSurfaceField unusedField)) continue;
+            TerrainTileBuilder.Rebuild(tile);
+            EditorSceneManager.SaveScene(tile.gameObject.scene);
+        }
+    }
 
+    static Transform CreatePlateaus(TerrainWorldRecipe recipe, Scene worldScene)
+    {
+        GameObject rootObject = new GameObject(PlateausRootName);
+        SceneManager.MoveGameObjectToScene(rootObject, worldScene);
+        TerrainCliffStyle rockStyle = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(RockCliffStylePath);
+        if (rockStyle == null) Debug.LogWarning("[Terrain] Cliff style missing at " + RockCliffStylePath + "; plateaus take the default rock skin.");
+
+        List<TerrainPlateau> created = new List<TerrainPlateau>(recipe.plateaus.Count);
+        for (int plateauIndex = 0; plateauIndex < recipe.plateaus.Count; plateauIndex++)
+        {
+            TerrainRecipePlateau planned = recipe.plateaus[plateauIndex];
+            TerrainPlateau plateau = CreatePlateauObject(planned.kind + "_" + plateauIndex, rootObject.transform, planned.outlineWorld, planned.heightMetres,
+                rockStyle, LandformSeed(recipe.seed, plateauIndex));
+            plateau.paintsTop = planned.paintsTop;
+            plateau.topLayer = planned.topLayer;
+            if (planned.parentIndex >= 0 && planned.parentIndex < created.Count) plateau.parent = created[planned.parentIndex];
+            if (planned.hasRamp)
+            {
+                GameObject rampObject = new GameObject("Ramp");
+                rampObject.transform.SetParent(plateau.transform, false);
+                TerrainRamp ramp = rampObject.AddComponent<TerrainRamp>();
+                ramp.controlEdgeIndex = planned.rampControlEdgeIndex;
+                ramp.alongEdge01 = 0.5f;
+                ramp.widthMetres = TerrainWorldLandformPlanner.RampWidthMetres;
+                ramp.runMetres = planned.rampRunMetres;
+                ramp.protrudes = true;
+            }
+            created.Add(plateau);
+        }
+        return rootObject.transform;
+    }
+
+    static uint LandformSeed(int worldSeed, int landformIndex)
+    {
+        return ((uint)worldSeed * 2246822519u + (uint)(landformIndex + 1) * 3266489917u) | 1u;
+    }
+
+    // Control points keep the planned order: a TerrainRamp's controlEdgeIndex counts edges in that order.
+    static TerrainPlateau CreatePlateauObject(string plateauName, Transform parentTransform, List<Vector2> outlineWorld, float heightMetres, TerrainCliffStyle cliffStyle, uint detailSeed)
+    {
+        Vector2 centroid = Vector2.zero;
+        for (int pointIndex = 0; pointIndex < outlineWorld.Count; pointIndex++) centroid += outlineWorld[pointIndex];
+        centroid /= outlineWorld.Count;
+
+        GameObject plateauObject = new GameObject(plateauName);
+        plateauObject.transform.SetParent(parentTransform, false);
+        plateauObject.transform.position = new Vector3(centroid.x, 0f, centroid.y);
+        TerrainPlateau plateau = plateauObject.AddComponent<TerrainPlateau>();
+        plateau.controlPointsLocal = new List<Vector2>(outlineWorld.Count);
+        for (int pointIndex = 0; pointIndex < outlineWorld.Count; pointIndex++) plateau.controlPointsLocal.Add(outlineWorld[pointIndex] - centroid);
+        plateau.heightMetres = heightMetres;
+        plateau.cliffStyle = cliffStyle;
+        plateau.detailSeed = detailSeed;
+        TerrainGeneratedMarker marker = plateauObject.AddComponent<TerrainGeneratedMarker>();
+        marker.sourceFeatureId = LandformSourceFeatureId;
+        return plateau;
+    }
+
+    // A pond is a hollow plateau (rock banks all round) with a water body whose box covers the whole hollow.
+    static void CreatePonds(TerrainWorldRecipe recipe, Transform plateausRoot, Transform waterRoot, TerrainWaterProfile waterProfile)
+    {
+        TerrainCliffStyle rockStyle = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(RockCliffStylePath);
+        for (int pondIndex = 0; pondIndex < recipe.ponds.Count; pondIndex++)
+        {
+            TerrainRecipePond planned = recipe.ponds[pondIndex];
+            TerrainPlateau hollow = CreatePlateauObject("PondHollow_" + pondIndex, plateausRoot, planned.outlineWorld, -planned.hollowDepthMetres,
+                rockStyle, LandformSeed(recipe.seed, 1000 + pondIndex));
+            hollow.paintsTop = true;
+            hollow.topLayer = TerrainSplatLayer.Dirt;
+
+            Vector2 outlineMinimum = planned.outlineWorld[0];
+            Vector2 outlineMaximum = planned.outlineWorld[0];
+            for (int pointIndex = 1; pointIndex < planned.outlineWorld.Count; pointIndex++)
+            {
+                outlineMinimum = Vector2.Min(outlineMinimum, planned.outlineWorld[pointIndex]);
+                outlineMaximum = Vector2.Max(outlineMaximum, planned.outlineWorld[pointIndex]);
+            }
+
+            GameObject pondObject = new GameObject("Pond_" + pondIndex);
+            pondObject.transform.SetParent(waterRoot, false);
+            TerrainWaterBody pond = pondObject.AddComponent<TerrainWaterBody>();
+            pond.waterLevelMetres = planned.waterLevelMetres;
+            pond.boundsMin = new Vector3(outlineMinimum.x - PondWaterBoxMarginMetres, planned.waterLevelMetres - 50f, outlineMinimum.y - PondWaterBoxMarginMetres);
+            pond.boundsMax = new Vector3(outlineMaximum.x + PondWaterBoxMarginMetres, planned.waterLevelMetres + 50f, outlineMaximum.y + PondWaterBoxMarginMetres);
+            pond.profile = waterProfile;
+            TerrainGeneratedMarker marker = pondObject.AddComponent<TerrainGeneratedMarker>();
+            marker.sourceFeatureId = LandformSourceFeatureId;
+        }
+    }
+
+    // A rock-banked river digs no bed of its own (that carve leaves a 4 m earth slope no rock bank can stand on):
+    // its channel plateaus give the depth and the walls, and the water sits below the ground between them.
+    static TerrainWaterProfile CreateWaterProfile()
+    {
         TerrainWaterProfile waterProfile = ScriptableObject.CreateInstance<TerrainWaterProfile>();
         waterProfile.waterMaterial = AssetDatabase.LoadAssetAtPath<Material>(TerrainTestWorldContent.WaterMaterialPath);
-        if (waterProfile.waterMaterial == null) Debug.LogWarning("[Terrain] Water material missing at " + TerrainTestWorldContent.WaterMaterialPath + "; the river has no material.");
-        waterProfile = TerrainTestWorldContent.CreateAssetInTestFolder(waterProfile, WaterProfileName);
-        if (waterProfile == null) return;
+        if (waterProfile.waterMaterial == null) Debug.LogWarning("[Terrain] Water material missing at " + TerrainTestWorldContent.WaterMaterialPath + "; the water has no material.");
+        waterProfile.leavesTerrainUncarved = true;
+        waterProfile.bankSlopeMetres = 0f;
+        waterProfile.waterBelowTerrainMetres = RiverWaterBelowGroundMetres;
+        return TerrainTestWorldContent.CreateAssetInTestFolder(waterProfile, WaterProfileName);
+    }
 
-        GameObject waterRoot = new GameObject(WaterRootName);
-        SceneManager.MoveGameObjectToScene(waterRoot, worldScene);
+    static void CreateRiverWithCrossings(TerrainWorldRecipe recipe, Transform waterRoot, TerrainWaterProfile waterProfile)
+    {
+        if (recipe.river == null || recipe.river.Count < 2 || waterProfile == null) return;
+
         GameObject riverObject = new GameObject("RandomWorldRiver");
-        riverObject.transform.SetParent(waterRoot.transform, false);
+        riverObject.transform.SetParent(waterRoot, false);
         SplineContainer container = riverObject.AddComponent<SplineContainer>();
         TerrainRiver river = riverObject.AddComponent<TerrainRiver>();
         river.profile = waterProfile;
         List<Vector3> riverPoints = recipe.river;
         TerrainTestWorldContent.FillSpline(container.Spline, riverPoints.Count, false, knotIndex => new Vector3(riverPoints[knotIndex].x, 0f, riverPoints[knotIndex].z));
 
-        int crossingIndex = 0;
+        // Where a road meets the river the rock-banked channel stops either side and the road goes over on level ground,
+        // so no bridge or ford object is needed.
+        List<float> crossingFractionsOfRiver = new List<float>();
         foreach (List<Vector3> roadPolyline in recipe.roads)
         {
             for (int roadSegment = 0; roadSegment + 1 < roadPolyline.Count; roadSegment++)
@@ -179,24 +312,22 @@ public static class TerrainRandomWorldBuilder
                 {
                     Vector3 crossingPoint;
                     if (!TryIntersectInGroundPlane(roadPolyline[roadSegment], roadPolyline[roadSegment + 1], riverPoints[riverSegment], riverPoints[riverSegment + 1], out crossingPoint)) continue;
-                    TerrainCrossingKind kind = crossingIndex % 2 == 0 ? TerrainCrossingKind.Bridge : TerrainCrossingKind.Ford;
-                    CreateCrossing("RandomCrossing_" + crossingIndex, kind, waterRoot.transform, crossingPoint, roadPolyline[roadSegment + 1] - roadPolyline[roadSegment]);
-                    crossingIndex++;
+                    Unity.Mathematics.float3 nearestOnSpline;
+                    float crossingFraction;
+                    SplineUtility.GetNearestPoint(container.Spline, new Unity.Mathematics.float3(crossingPoint.x, 0f, crossingPoint.z), out nearestOnSpline, out crossingFraction);
+                    crossingFractionsOfRiver.Add(crossingFraction);
                 }
             }
         }
-    }
 
-    static void CreateCrossing(string crossingName, TerrainCrossingKind kind, Transform parent, Vector3 crossingPoint, Vector3 roadDirection)
-    {
-        float yawDegrees = -Mathf.Atan2(roadDirection.z, roadDirection.x) * Mathf.Rad2Deg;
-        GameObject crossingObject = new GameObject(crossingName);
-        crossingObject.transform.SetParent(parent, false);
-        crossingObject.transform.position = crossingPoint;
-        crossingObject.transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
-        TerrainCrossing crossing = crossingObject.AddComponent<TerrainCrossing>();
-        crossing.kind = kind;
-        crossing.footprintMetres = new Vector2(30f, TerrainTestWorldContent.RoadWidthMetres + 2f);
+        // On the mountainside the river is a fall of water over the slope; the rock-banked channel begins where the bed levels out.
+        Vector3 firstGentlePoint = riverPoints[TerrainWorldRecipeBuilder.FirstGentleRiverPointIndex(riverPoints, RiverBanksMaximumBedSlope)];
+        Unity.Mathematics.float3 nearestToGentlePoint;
+        float banksStartFraction;
+        SplineUtility.GetNearestPoint(container.Spline, new Unity.Mathematics.float3(firstGentlePoint.x, 0f, firstGentlePoint.z), out nearestToGentlePoint, out banksStartFraction);
+
+        TerrainCliffStyle rockStyle = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(RockCliffStylePath);
+        TerrainRiverBankChannelBuilder.CreateChannels(river, banksStartFraction, crossingFractionsOfRiver, RiverCrossingGapHalfLengthMetres, RiverChannelDepthMetres, RiverBankMarginMetres, rockStyle);
     }
 
     static bool TryIntersectInGroundPlane(Vector3 firstStart, Vector3 firstEnd, Vector3 secondStart, Vector3 secondEnd, out Vector3 intersection)

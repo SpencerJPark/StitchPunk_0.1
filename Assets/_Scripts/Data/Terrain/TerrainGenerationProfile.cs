@@ -45,6 +45,20 @@ public struct TerrainFlatArea
     public float heightMetres;
 }
 
+// A river's valley: the ground is lowered to the bed along the polyline, so the river runs downhill all the way and never has to climb a rise.
+[System.Serializable]
+public struct TerrainRiverValley
+{
+    [Tooltip("World X,Z with the bed height in Y; the bed never rises along the list.")]
+    public List<Vector3> bedPointsWorld;
+    [Tooltip("Ground is exactly at the bed inside this distance of the polyline.")]
+    public float floorHalfWidthMetres;
+    [Tooltip("Generated terrain is untouched beyond this distance.")]
+    public float valleyHalfWidthMetres;
+    public Vector2 boundsMinWorld;
+    public Vector2 boundsMaxWorld;
+}
+
 [CreateAssetMenu(menuName = "Stitch Punk/Terrain/Generation Profile", fileName = "TerrainGenerationProfile")]
 public class TerrainGenerationProfile : ScriptableObject
 {
@@ -82,6 +96,9 @@ public class TerrainGenerationProfile : ScriptableObject
 
     [Tooltip("Level ground for camps and towns, blended into the terrain around it.")]
     public List<TerrainFlatArea> flatAreas = new List<TerrainFlatArea>();
+
+    [Tooltip("Valleys cut for rivers, applied last. Lowers the ground to the bed; only a dip under the bed, on the valley floor, is filled.")]
+    public List<TerrainRiverValley> riverValleys = new List<TerrainRiverValley>();
 
     [Header("Biome noise shape")]
     [Tooltip("Metres the biome noise lookup is pushed around by a second noise. 0 = off (old behaviour). ~8-14 gives organic, non-grid borders.")]

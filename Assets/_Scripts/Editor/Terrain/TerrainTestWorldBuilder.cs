@@ -236,6 +236,17 @@ public static class TerrainTestWorldBuilder
             UnityEngine.Object.DestroyImmediate(road.gameObject);
         foreach (TerrainRegion copiedRegion in UnityEngine.Object.FindObjectsByType<TerrainRegion>(FindObjectsInactive.Include))
             UnityEngine.Object.DestroyImmediate(copiedRegion.gameObject);
+        // The template's own water, plateaus and forest areas belong to its layout, not to the world being built.
+        foreach (TerrainRiver copiedRiver in UnityEngine.Object.FindObjectsByType<TerrainRiver>(FindObjectsInactive.Include))
+            if (copiedRiver != null) UnityEngine.Object.DestroyImmediate(copiedRiver.gameObject);
+        foreach (TerrainWaterBody copiedBody in UnityEngine.Object.FindObjectsByType<TerrainWaterBody>(FindObjectsInactive.Include))
+            if (copiedBody != null) UnityEngine.Object.DestroyImmediate(copiedBody.gameObject);
+        foreach (TerrainCrossing copiedCrossing in UnityEngine.Object.FindObjectsByType<TerrainCrossing>(FindObjectsInactive.Include))
+            if (copiedCrossing != null) UnityEngine.Object.DestroyImmediate(copiedCrossing.gameObject);
+        foreach (TerrainPlateau copiedPlateau in UnityEngine.Object.FindObjectsByType<TerrainPlateau>(FindObjectsInactive.Include))
+            if (copiedPlateau != null) UnityEngine.Object.DestroyImmediate(copiedPlateau.gameObject);
+        foreach (TerrainArea copiedArea in UnityEngine.Object.FindObjectsByType<TerrainArea>(FindObjectsInactive.Include))
+            if (copiedArea != null) UnityEngine.Object.DestroyImmediate(copiedArea.gameObject);
     }
 
     static void EnsureFolder(string folderPath)

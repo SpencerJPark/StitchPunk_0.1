@@ -95,6 +95,11 @@ public class TerrainTileSampler : ITerrainScatterSampler
             }
         }
 
+        if (IsOnARampOrBesideAWall(worldX, worldZ))
+        {
+            return false;
+        }
+
         if (!includeAreaTexels && areaMask != null && areaMask[texelIndex].r != TerrainAreaRasterizer.NoArea)
         {
             return false;
@@ -106,6 +111,36 @@ public class TerrainTileSampler : ITerrainScatterSampler
         else if (composite.b > ChannelThreshold) stone = 1f;
         else dirt = 1f;
         return true;
+    }
+
+    private const float WallClearanceMetres = 1.5f;
+    private const float WallOrRampOffsetSpreadMetres = 0.25f;
+
+    // Nothing is scattered on a ramp (a way up must stay clear) or within reach of a cliff's rim or foot: the plateau offset changes there.
+    private bool IsOnARampOrBesideAWall(float worldX, float worldZ)
+    {
+        if (tileData == null || !tileData.HasSurfaceOffsets)
+        {
+            return false;
+        }
+
+        const float SampleSpacingMetres = 0.5f;
+        int samplesPerSide = TerrainTileData.SurfaceSamplesPerSide;
+        int reach = Mathf.CeilToInt(WallClearanceMetres / SampleSpacingMetres);
+        int centreX = Mathf.RoundToInt((worldX - WorldRect.xMin) / SampleSpacingMetres);
+        int centreZ = Mathf.RoundToInt((worldZ - WorldRect.yMin) / SampleSpacingMetres);
+        float lowestOffset = float.MaxValue;
+        float highestOffset = float.MinValue;
+        for (int sampleZ = Mathf.Max(0, centreZ - reach); sampleZ <= Mathf.Min(samplesPerSide - 1, centreZ + reach); sampleZ++)
+        {
+            for (int sampleX = Mathf.Max(0, centreX - reach); sampleX <= Mathf.Min(samplesPerSide - 1, centreX + reach); sampleX++)
+            {
+                float offset = tileData.surfaceOffsetMetres[sampleZ * samplesPerSide + sampleX];
+                lowestOffset = Mathf.Min(lowestOffset, offset);
+                highestOffset = Mathf.Max(highestOffset, offset);
+            }
+        }
+        return highestOffset - lowestOffset > WallOrRampOffsetSpreadMetres;
     }
 
     private Color32[] ReadSameResolution(string assetPath)

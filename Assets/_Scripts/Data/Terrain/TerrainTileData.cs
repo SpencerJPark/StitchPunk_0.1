@@ -58,6 +58,9 @@ public class TerrainTileData : ScriptableObject
     [Tooltip("revision the compositor last built compositeSdf from; differs from revision when the tile needs a re-composite")]
     public int compositedRevision = -1;
 
+    [Tooltip("The last composite painted a plateau top into this tile, so the next plateau change must re-composite it even if no plateau paints any more.")]
+    public bool compositeHasPlateauTopPaint;
+
     public void EnsureHeightArrays()
     {
         if (baseHeights == null || baseHeights.Length != HeightSampleCount)

@@ -87,6 +87,8 @@ public static class TerrainCompositor
 
         int resolution;
         Color32[] baseMask = TerrainSplatCodec.ReadPng(baseMaskPath, out resolution);
+        // Painted into the in-memory base only: areas, hand paint, water and roads still win over a plateau's top layer.
+        tileData.compositeHasPlateauTopPaint = TerrainPlateauTopPaint.PaintLoadedPlateauTopsInto(tile, resolution, baseMask);
         Color32[] paintOverlay = ReadOptionalSource(TerrainTileAssets.PaintOverlayPath(coordinate), resolution);
         Color32[] surfaceOverlay = ReadOptionalSource(TerrainTileAssets.SurfaceOverlayPath(coordinate), resolution);
         Color32[] roadMask = ReadOptionalSource(TerrainTileAssets.RoadMaskPath(coordinate), resolution);
