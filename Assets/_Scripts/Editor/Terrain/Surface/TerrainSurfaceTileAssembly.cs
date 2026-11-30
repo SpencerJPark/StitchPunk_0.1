@@ -82,8 +82,11 @@ public static class TerrainSurfaceTileAssembly
     {
         Mesh tallWallColliderMesh = build.tallWallColliderMesh;
         TerraceTileAssembly.RemoveTerraceChildren(tile, persist);
-        TerraceTileAssembly.ApplyWallsChild(tile, tileMesh, TerraceTileAssembly.GetOrCreateWallMaterial(), persist);
+        Material wallMaterial = TerraceTileAssembly.GetOrCreateWallMaterial();
+        BindDrawnFormation(wallMaterial);
+        TerraceTileAssembly.ApplyWallsChild(tile, tileMesh, wallMaterial, persist);
         ApplyEdgeTuftsChild(tile, build, persist);
+        ApplyTransitionStripsChild(tile, build, persist);
 
         Transform colliderChild = tile.transform.Find(WallColliderChildName);
         if (tallWallColliderMesh == null)
@@ -109,12 +112,110 @@ public static class TerrainSurfaceTileAssembly
         wallCollider.sharedMesh = TerraceTileAssembly.ResolveMeshForChild(tile, previousMesh, tallWallColliderMesh, WallColliderMeshName, persist);
     }
 
+    const string DrawnFormationAtlasPath = "Assets/PaintedGround/Textures/Cliffs/CliffFormation_Drawn.png";
+
+    // The drawn block formation (Tools/terrain_edge_mock/rock_block_formation.py) is laid out like the mesh relief map; binding it switches the wall shader to it.
+    public static void BindDrawnFormation(Material wallMaterial)
+    {
+        if (wallMaterial == null || !wallMaterial.HasProperty("_FormationAtlas"))
+            return;
+        EnsureLinearMaskImport(DrawnFormationAtlasPath, 4096, TextureWrapMode.Repeat, TextureWrapMode.Clamp);
+        Texture2D formationAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>(DrawnFormationAtlasPath);
+        if (wallMaterial.GetTexture("_FormationAtlas") == formationAtlas && wallMaterial.GetFloat("_DrawnFormation") == (formationAtlas != null ? 1f : 0f))
+            return;
+        wallMaterial.SetTexture("_FormationAtlas", formationAtlas);
+        wallMaterial.SetFloat("_DrawnFormation", formationAtlas != null ? 1f : 0f);
+        EditorUtility.SetDirty(wallMaterial);
+    }
+
+    public static void EnsureLinearMaskImport(string texturePath, int maxTextureSize, TextureWrapMode wrapModeU, TextureWrapMode wrapModeV)
+    {
+        TextureImporter importer = AssetImporter.GetAtPath(texturePath) as TextureImporter;
+        if (importer == null)
+            return;
+        bool differs = importer.sRGBTexture || importer.alphaIsTransparency || importer.maxTextureSize != maxTextureSize
+            || importer.wrapModeU != wrapModeU || importer.wrapModeV != wrapModeV || importer.filterMode != FilterMode.Trilinear
+            || importer.textureCompression != TextureImporterCompression.Uncompressed || !importer.mipmapEnabled || importer.anisoLevel != 8;
+        if (!differs)
+            return;
+        importer.sRGBTexture = false;
+        importer.alphaIsTransparency = false;
+        importer.maxTextureSize = maxTextureSize;
+        importer.wrapModeU = wrapModeU;
+        importer.wrapModeV = wrapModeV;
+        importer.filterMode = FilterMode.Trilinear;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.mipmapEnabled = true;
+        importer.anisoLevel = 8;
+        importer.SaveAndReimport();
+    }
+
     public static void RemoveSurfaceChildren(TerrainTile tile, bool persist)
     {
         if (tile == null)
             return;
         RemoveWallColliderChild(tile, tile.transform.Find(WallColliderChildName), persist);
         RemoveEdgeTuftsChild(tile, tile.transform.Find(EdgeTuftsChildName), persist);
+        RemoveTransitionStripsChild(tile, tile.transform.Find(TransitionStripsChildName), persist);
+    }
+
+    public const string TransitionStripsChildName = "CliffTransitionStrips";
+    public const string TransitionStripsMeshName = "CliffTransitionStripsMesh";
+    const string TransitionStripMaterialPath = TerraceTileAssembly.MaterialFolder + "/M_CliffTransitionStrip.mat";
+    const string TransitionStripAtlasPath = "Assets/PaintedGround/Textures/Cliffs/CliffTransition_Drawn.png";
+
+    static void RemoveTransitionStripsChild(TerrainTile tile, Transform stripChild, bool persist)
+    {
+        if (stripChild != null)
+            TerraceTileAssembly.DestroyChildAndMeshes(stripChild.gameObject, persist);
+        if (persist)
+            TerraceTileAssembly.RemoveSubAssetByName(tile.tileData, TransitionStripsMeshName);
+    }
+
+    static void ApplyTransitionStripsChild(TerrainTile tile, TerrainSurfaceTileBuild build, bool persist)
+    {
+        Transform existingChild = tile.transform.Find(TransitionStripsChildName);
+        Material stripMaterial = build.transitionStripMesh != null ? GetOrCreateTransitionStripMaterial() : null;
+        if (build.transitionStripMesh == null || stripMaterial == null)
+        {
+            RemoveTransitionStripsChild(tile, existingChild, persist);
+            return;
+        }
+
+        Transform child = existingChild != null ? existingChild : TerraceTileAssembly.CreateChild(tile.transform, TransitionStripsChildName);
+        child.gameObject.layer = 0;
+        MeshFilter filter = TerraceTileAssembly.GetOrAdd<MeshFilter>(child.gameObject);
+        MeshRenderer meshRenderer = TerraceTileAssembly.GetOrAdd<MeshRenderer>(child.gameObject);
+        filter.sharedMesh = TerraceTileAssembly.ResolveMeshForChild(tile, filter.sharedMesh, build.transitionStripMesh, TransitionStripsMeshName, persist);
+        meshRenderer.sharedMaterial = stripMaterial;
+        meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        meshRenderer.receiveShadows = true;
+    }
+
+    static Material GetOrCreateTransitionStripMaterial()
+    {
+        EnsureLinearMaskImport(TransitionStripAtlasPath, 4096, TextureWrapMode.Repeat, TextureWrapMode.Clamp);
+        Texture2D stripAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>(TransitionStripAtlasPath);
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(TransitionStripMaterialPath);
+        if (material == null)
+        {
+            Shader stripShader = Shader.Find("Painted/CliffTransitionStrip");
+            if (stripShader == null)
+            {
+                Debug.LogWarning("Shader 'Painted/CliffTransitionStrip' not found; cliff transition strips skipped.");
+                return null;
+            }
+            material = new Material(stripShader);
+            material.SetTexture("_StripAtlas", stripAtlas);
+            AssetDatabase.CreateAsset(material, TransitionStripMaterialPath);
+            return material;
+        }
+        if (material.GetTexture("_StripAtlas") != stripAtlas)
+        {
+            material.SetTexture("_StripAtlas", stripAtlas);
+            EditorUtility.SetDirty(material);
+        }
+        return material;
     }
 
     static void RemoveEdgeTuftsChild(TerrainTile tile, Transform tuftChild, bool persist)

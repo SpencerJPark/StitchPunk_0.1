@@ -28,10 +28,10 @@ MonoBehaviour:
   colourFilter: {r: 1, g: 0.95, b: 0.85, a: 1}
   saturation: -25
   hueShift: 0
-  wallFaceColour: {r: 0.55, g: 0.62, b: 0.87, a: 1}
+  wallFaceColour: {r: 0.27, g: 0.3, b: 0.47, a: 1}
   wallFaceShade01: 0.4
-  wallLipColour: {r: 0.55, g: 0.62, b: 0.87, a: 1}
-  wallFootColour: {r: 0.46, g: 0.51, b: 0.72, a: 1}
+  wallLipColour: {r: 0.5, g: 0.55, b: 0.74, a: 1}
+  wallFootColour: {r: 0.2, g: 0.23, b: 0.37, a: 1}
   wallFaceAtlas: {fileID: 0}
   wallFaceAtlasMetresTall: 0
   wallWarmPlaneTint: {r: 1, g: 1, b: 1, a: 1}

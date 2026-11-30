@@ -27,7 +27,7 @@ public static class EdgeRecreationScenes
     const float Edges1MainHeightMetres = 6.5f;
     const float Edges1LeftTierExtraMetres = 2.0f;
     // 4 m spans about 200 px at this camera, the reference wall height; 8.5 m spanned 460 px (measured round 5).
-    const float Edges2OutcropHeightMetres = 4f;
+    const float Edges2OutcropHeightMetres = 3f;
     // The traced step above the main rim is ~40 px at ~50 px per metre (D-41 reduced).
     const float Edges2OutcropUpperExtraMetres = 0.8f;
     // With the DirtBank lean this slope spans ~2 m, the reference's 30-50 px bank band at the back-left of the frame (0.6 m drew ~17 px, round 9a).
@@ -370,11 +370,12 @@ public static class EdgeRecreationScenes
     // capture luminance is near linear in this multiplier, so x0.72 of the round 13 value.
     // Round 16: course ledges + ledge shade measured .242 vs .311 at this value x1; x1.285 by the linear fit.
     // Round 5B: x0.35 (value only) so the face sits below the lit ground, as the reference's does; lip follows it (no separate lip band).
-    static readonly Color Edges2WallFaceColour = new Color(0.595f, 0.562f, 0.66f); // round 14: x1.89 (hue kept) -> face luminance ~0.7 of the lit lower ground, was 0.17 (D-24)
+    // Drawn formation (2026-11-29): warm grey-tan face, paler head, dark earth foot, read off the owner's Edges2ZoomOutline.png.
+    static readonly Color Edges2WallFaceColour = new Color(0.33f, 0.295f, 0.26f); // round 14: x1.89 (hue kept) -> face luminance ~0.7 of the lit lower ground, was 0.17 (D-24)
     // The lip is the face's own stone (observer, round 11: the paler lip read as a cream parapet).
     // Round 14: the reference lip is a thin cool grey stone under the moss, lighter than the warm face but not cream.
-    static readonly Color Edges2WallLipColour = Edges2WallFaceColour;
-    static readonly Color Edges2WallFootColour = new Color(0.51f, 0.51f, 0.61f);
+    static readonly Color Edges2WallLipColour = new Color(0.47f, 0.43f, 0.37f);
+    static readonly Color Edges2WallFootColour = new Color(0.235f, 0.205f, 0.185f);
     const float Edges2FaceAtlasMetresTall = 8f;
     // 1.35 turned the bright warm masses cream (round 10); the reference's warm planes are a gentle shift.
     static readonly Color Edges2WarmPlaneTint = new Color(1.15f, 1.05f, 0.92f);
@@ -450,6 +451,7 @@ public static class EdgeRecreationScenes
         if (wallMaterial.HasProperty("_RockReliefEnabled")) wallMaterial.SetFloat("_RockReliefEnabled", rockReliefNormalTexture != null && rockReliefCavityTexture != null ? 1f : 0f);
         if (wallMaterial.HasProperty("_RockReliefCavityDark")) wallMaterial.SetFloat("_RockReliefCavityDark", 0.45f);
         if (wallMaterial.HasProperty("_RockReliefNormalStrength")) wallMaterial.SetFloat("_RockReliefNormalStrength", 1f);
+        TerrainSurfaceTileAssembly.BindDrawnFormation(wallMaterial);
         EditorUtility.SetDirty(wallMaterial);
         TerrainGradeApplier.BindMarginAtlasFromWallMaterial(wallMaterial);
 
@@ -457,8 +459,10 @@ public static class EdgeRecreationScenes
         if (nightBlue != null)
         {
             // Round 11: face .157 vs the reference .167; lip equals face so the shoulder is no paler band.
-            nightBlue.wallFaceColour = new Color(0.55f, 0.62f, 0.87f);
-            nightBlue.wallLipColour = nightBlue.wallFaceColour;
+            // Drawn formation (2026-11-29): dark navy face, a paler stone lip under the snow, a deep blue foot.
+            nightBlue.wallFaceColour = new Color(0.27f, 0.30f, 0.47f);
+            nightBlue.wallLipColour = new Color(0.50f, 0.55f, 0.74f);
+            nightBlue.wallFootColour = new Color(0.20f, 0.23f, 0.37f);
             // Soft dabs (round 8) need a deeper spill: the reference scatters them over the upper ~40 % of the 7 m face.
             // Round 9: deeper spill and more specks so sparse dabs reach the lower two thirds.
             // Round 10 (observer): the dabs covered most of the top third; fewer, smaller, sparse below the lip.
@@ -757,6 +761,8 @@ public static class EdgeRecreationScenes
                 if (groundMaterial.HasProperty("_RimDarkenColor")) groundMaterial.SetColor("_RimDarkenColor", Edges3ShelfRimFadeMultiplier);
             }
             ApplyEdgeBandValues(groundMaterial, referenceNumber, slabTexture, talusTexture);
+            // Edges3's walls are steps under half a metre, which get no strips, so its sand keeps the ground-side rock band.
+            if (referenceNumber != 3) SilenceGroundSideWallEdgeEffects(groundMaterial);
             EditorUtility.SetDirty(groundMaterial);
         }
         Shader.SetGlobalVector("_CliffFootContactShadow", new Vector4(RecreationWallFaceFootContact.x, RecreationWallFaceFootContact.y, 0f, 0f));
@@ -783,6 +789,22 @@ public static class EdgeRecreationScenes
         foreach ((string propertyName, float value) in Edges3WaterFloats)
             if (waterMaterial.HasProperty(propertyName)) waterMaterial.SetFloat(propertyName, value);
         EditorUtility.SetDirty(waterMaterial);
+    }
+
+    // The cliff transition strips (TerrainCliffTransitionStripBuilder) now draw the rock lip on the top and the apron at the foot.
+    // The older ground-shader versions of the same thing sat on a world grid or a noise cut and would show through beside the strips.
+    static void SilenceGroundSideWallEdgeEffects(Material groundMaterial)
+    {
+        string[] vectorProperties = { "_RockMargin", "_RimDarken", "_FootHatch", "_EdgeBandTop", "_EdgeBandFoot", "_FootDrift" };
+        foreach (string propertyName in vectorProperties)
+            if (groundMaterial.HasProperty(propertyName)) groundMaterial.SetVector(propertyName, Vector4.zero);
+        // The skirt covers the contact line; the wall's cast shadow (z) stays.
+        if (groundMaterial.HasProperty("_WallFootShadow"))
+        {
+            Vector4 wallFootShadow = groundMaterial.GetVector("_WallFootShadow");
+            wallFootShadow.x = 0f;
+            groundMaterial.SetVector("_WallFootShadow", wallFootShadow);
+        }
     }
 
     static TerrainSplatLayer PlateauTopLayer(int referenceNumber, string plateauName)
