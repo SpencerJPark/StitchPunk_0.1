@@ -24,8 +24,14 @@ public static class TerrainTerraceBaker
         foreach (Vector2Int tileCoordinate in tiles)
         {
             TerrainTile tile = TerrainTileCreator.FindTileAt(tileCoordinate);
-            if (tile != null) TerrainTileBuilder.Rebuild(tile);
+            if (tile != null) RecompositeAndRebuild(tile);
         }
+    }
+
+    private static void RecompositeAndRebuild(TerrainTile tile)
+    {
+        TerrainPlateauTopPaint.RecompositeIfPlateauTopPaintMayHaveChanged(tile);
+        TerrainTileBuilder.Rebuild(tile);
     }
 
     private static void OnTerraceChanged(Vector2Int tileCoordinate)
@@ -78,7 +84,7 @@ public static class TerrainTerraceBaker
                 }
 
                 TerrainTile tile = TerrainTileCreator.FindTileAt(tileCoordinate);
-                if (tile != null) TerrainTileBuilder.Rebuild(tile);
+                if (tile != null) RecompositeAndRebuild(tile);
                 tilesBuiltCount++;
             }
         }
@@ -104,7 +110,7 @@ public static class TerrainTerraceBaker
         int terracedCount = 0;
         foreach (TerrainTile tile in openTiles)
         {
-            TerrainTileBuilder.Rebuild(tile);
+            RecompositeAndRebuild(tile);
             if (TerrainTileBuilder.LastBuildWasSurface) terracedCount++;
         }
         Debug.Log("Terraces: rebuilt " + openTiles.Length + " open tiles, " + terracedCount + " took the plateau surface path.");

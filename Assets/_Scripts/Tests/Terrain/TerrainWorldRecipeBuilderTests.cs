@@ -83,25 +83,32 @@ namespace StitchPunk.Tests
         }
 
         [Test]
-        public void RiverTraceNeverClimbsAndLeavesThePeak()
+        public void FinishedGroundAlongEveryRiverNeverRisesDownstreamAndTheRiverReachesTheWorldEdge()
         {
-            profile.heightLayers.Clear();
-            profile.mountains.Clear();
-            profile.flatAreas.Clear();
-            profile.mountains.Add(new TerrainMountainFeature { startWorld = Vector2.zero, endWorld = Vector2.zero, radiusMetres = 150f, heightMetres = 150f });
-
-            Vector2 source = new Vector2(60f, 30f);
-            List<Vector3> river = TerrainWorldRecipeBuilder.TraceRiverDownhill(profile, source, 500f);
-
-            Assert.GreaterOrEqual(river.Count, 2);
-            for (int pointIndex = 1; pointIndex < river.Count; pointIndex++)
+            int riversFound = 0;
+            for (int seed = 20261129; seed < 20261137; seed++)
             {
-                float previousHeight = TerrainProceduralGenerator.AnalyticHeightAt(profile, river[pointIndex - 1].x, river[pointIndex - 1].z);
-                float currentHeight = TerrainProceduralGenerator.AnalyticHeightAt(profile, river[pointIndex].x, river[pointIndex].z);
-                Assert.LessOrEqual(currentHeight, previousHeight + 0.01f);
+                TerrainWorldRecipe recipe = TerrainWorldRecipeBuilder.Build(seed, 5, profile);
+                if (recipe.river.Count < 2) continue;
+                riversFound++;
+
+                Vector3 mouth = recipe.river[recipe.river.Count - 1];
+                Assert.GreaterOrEqual(Mathf.Max(Mathf.Abs(mouth.x), Mathf.Abs(mouth.z)), recipe.worldHalfExtentMetres - 20f, "river mouth, seed " + seed);
+
+                // Camp and pond flat areas are part of the finished ground: none of them may tilt the bed back uphill.
+                float previousHeight = float.MaxValue;
+                for (int pointIndex = 0; pointIndex + 1 < recipe.river.Count; pointIndex++)
+                {
+                    for (int stepIndex = 0; stepIndex < 4; stepIndex++)
+                    {
+                        Vector3 point = Vector3.Lerp(recipe.river[pointIndex], recipe.river[pointIndex + 1], stepIndex / 4f);
+                        float groundHeight = TerrainProceduralGenerator.AnalyticHeightAt(profile, point.x, point.z);
+                        Assert.LessOrEqual(groundHeight, previousHeight + 0.01f, "ground rises along the river, seed " + seed + " point " + pointIndex);
+                        previousHeight = groundHeight;
+                    }
+                }
             }
-            Vector3 last = river[river.Count - 1];
-            Assert.Greater(new Vector2(last.x, last.z).magnitude, source.magnitude + 20f);
+            Assert.Greater(riversFound, 3, "most 5 x 5 worlds should get a river");
         }
 
         [Test]

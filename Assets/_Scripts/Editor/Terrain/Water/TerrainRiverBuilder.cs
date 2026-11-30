@@ -12,6 +12,7 @@ public struct TerrainRiverStamp
     public float bankSlopeMetres;
     public float shallowBandMetres;
     public float deepBlocksBelowDepthMetres;
+    public bool leavesTerrainUncarved;
 }
 
 // Pure functions of (rivers, tile). Water levels are authored once per river so every tile agrees on the surface.
@@ -19,11 +20,16 @@ public static class TerrainRiverBuilder
 {
     private const int SamplesPerSide = TerrainTileData.HeightSamplesPerSide;
     private const float TileSizeMetres = TerrainTileData.TileSizeMetres;
-    private const float WaterBelowTerrainMetres = 0.3f;
+    private const float DefaultWaterBelowTerrainMetres = 0.3f;
     private const float MinimumWaterDepthMetres = 0.02f;
     private const float RibbonUvMetresPerV = 10f;
 
     public static float[] ComputeWaterLevels(Vector3[] points, float[] terrainHeightAtPoints, float bedDepthMetres, float startWaterLevelMetres)
+    {
+        return ComputeWaterLevels(points, terrainHeightAtPoints, bedDepthMetres, startWaterLevelMetres, DefaultWaterBelowTerrainMetres);
+    }
+
+    public static float[] ComputeWaterLevels(Vector3[] points, float[] terrainHeightAtPoints, float bedDepthMetres, float startWaterLevelMetres, float waterBelowTerrainMetres)
     {
         if (points == null || terrainHeightAtPoints == null || points.Length == 0 || terrainHeightAtPoints.Length < points.Length)
         {
@@ -31,10 +37,10 @@ public static class TerrainRiverBuilder
         }
 
         float[] levels = new float[points.Length];
-        levels[0] = float.IsNaN(startWaterLevelMetres) ? terrainHeightAtPoints[0] - WaterBelowTerrainMetres : startWaterLevelMetres;
+        levels[0] = float.IsNaN(startWaterLevelMetres) ? terrainHeightAtPoints[0] - waterBelowTerrainMetres : startWaterLevelMetres;
         for (int pointIndex = 1; pointIndex < points.Length; pointIndex++)
         {
-            levels[pointIndex] = Mathf.Min(levels[pointIndex - 1], terrainHeightAtPoints[pointIndex] - WaterBelowTerrainMetres);
+            levels[pointIndex] = Mathf.Min(levels[pointIndex - 1], terrainHeightAtPoints[pointIndex] - waterBelowTerrainMetres);
         }
         return levels;
     }
@@ -59,7 +65,7 @@ public static class TerrainRiverBuilder
         for (int riverIndex = 0; riverIndex < rivers.Count; riverIndex++)
         {
             TerrainRiverStamp river = rivers[riverIndex];
-            if (!IsValid(river) || !OverlapsTile(river, tileRect))
+            if (!IsValid(river) || river.leavesTerrainUncarved || !OverlapsTile(river, tileRect))
             {
                 continue;
             }

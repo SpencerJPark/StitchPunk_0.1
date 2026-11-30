@@ -17,17 +17,23 @@ public static class TerrainRiverBankOutline
     // so the two banks are not parallel rails.
     public static List<Vector2> Build(TerrainRiver river, float bankMarginMetres)
     {
+        return Build(river, bankMarginMetres, 0f, 1f);
+    }
+
+    // A stretch of the river only (fractions of its length), so a channel can stop either side of a road crossing.
+    public static List<Vector2> Build(TerrainRiver river, float bankMarginMetres, float startFractionOfLength, float endFractionOfLength)
+    {
         SplineContainer container = river != null ? river.GetComponent<SplineContainer>() : null;
-        if (container == null || river.profile == null)
+        if (container == null || river.profile == null || endFractionOfLength <= startFractionOfLength)
             return null;
 
-        float lengthMetres = container.CalculateLength();
+        float lengthMetres = container.CalculateLength() * (endFractionOfLength - startFractionOfLength);
         int intervalCount = Mathf.Max(2, Mathf.CeilToInt(lengthMetres / SampleSpacingMetres));
         List<Vector2> leftBank = new List<Vector2>(intervalCount + 1);
         List<Vector2> rightBank = new List<Vector2>(intervalCount + 1);
         for (int sampleIndex = 0; sampleIndex <= intervalCount; sampleIndex++)
         {
-            float fractionOfLength = sampleIndex / (float)intervalCount;
+            float fractionOfLength = Mathf.Lerp(startFractionOfLength, endFractionOfLength, sampleIndex / (float)intervalCount);
             float3 centre = container.EvaluatePosition(fractionOfLength);
             float3 tangent = container.EvaluateTangent(fractionOfLength);
             float2 forward = math.normalizesafe(new float2(tangent.x, tangent.z), new float2(1f, 0f));

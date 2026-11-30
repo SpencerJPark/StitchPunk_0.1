@@ -12,6 +12,8 @@ public sealed class TerrainWorldRecipe
     public List<Vector2> locations = new List<Vector2>();
     public List<List<Vector3>> roads = new List<List<Vector3>>();
     public List<Vector3> river = new List<Vector3>();
+    public List<TerrainRecipePlateau> plateaus = new List<TerrainRecipePlateau>();
+    public List<TerrainRecipePond> ponds = new List<TerrainRecipePond>();
 }
 
 public static class TerrainWorldRecipeBuilder
@@ -32,7 +34,18 @@ public static class TerrainWorldRecipeBuilder
     private const int RiverKeepEveryNthPoint = 4;
     private const float RiverMinimumLengthMetres = 150f;
     private const float RiverMinimumDistanceFromOriginMetres = 80f;
-    private const int RiverSourceAttempts = 8;
+    private const int RiverSourceAttempts = 24;
+    private const float RiverExitPullShare = 0.35f;
+    private const float RiverMaximumTurnRadiansPerStep = 0.3f;
+    private const float RiverMaximumWanderRatio = 1.8f;
+    private const float RiverFullDownhillPullGradient = 0.05f;
+    private const float RiverDownhillPullShare = 0.6f;
+    private const float RiverMeanderTurnRadiansPerStep = 0.12f;
+    private const float RiverMeanderStepFrequency = 0.35f;
+    private const float RiverKeepOffCampMetres = 140f;
+    private const float RiverCampPushBandMetres = 50f;
+    public const float RiverValleyFloorHalfWidthMetres = 9f;
+    public const float RiverValleyHalfWidthMetres = 34f;
 
     public static TerrainWorldRecipe Build(int seed, int tilesPerSide, TerrainGenerationProfile profile)
     {
@@ -61,11 +74,15 @@ public static class TerrainWorldRecipeBuilder
         profile.landLiftMetres = LandLiftMetres;
         profile.mountains = new List<TerrainMountainFeature>(recipe.mountains);
         profile.flatAreas = new List<TerrainFlatArea> { recipe.campFlatArea };
+        // A reused profile must not route this world's roads through the last world's valley.
+        profile.riverValleys = new List<TerrainRiverValley>();
 
         int locationCount = 3 + tilesPerSide / 4;
         PlaceLocations(ref random, profile, recipe, halfExtent, locationCount);
         BuildRoads(profile, recipe, halfExtent);
         recipe.river = BuildRiver(ref random, profile, recipe, halfExtent);
+        AddRiverValleyToProfile(profile, recipe.river);
+        TerrainWorldLandformPlanner.Plan(profile, recipe);
         return recipe;
     }
 
@@ -167,14 +184,57 @@ public static class TerrainWorldRecipeBuilder
         {
             Vector2 onCentreLine = Vector2.Lerp(highest.startWorld, highest.endWorld, random.NextFloat(0f, 1f));
             float angle = random.NextFloat(0f, Mathf.PI * 2f);
-            Vector2 source = ClampToSquare(onCentreLine + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (highest.radiusMetres * 0.6f), halfExtent);
-            List<Vector3> river = TraceRiverDownhill(profile, source, halfExtent);
-            if (IsAcceptableRiver(river)) return river;
+            Vector2 awayFromMountain = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            Vector2 source = ClampToSquare(onCentreLine + awayFromMountain * (highest.radiusMetres * 0.6f), halfExtent);
+            Vector2 exitPoint = WhereRayLeavesSquare(source, awayFromMountain, halfExtent);
+            List<Vector3> river = TraceRiverToTheWorldEdge(profile, source, exitPoint, halfExtent, random.NextFloat(0f, Mathf.PI * 2f));
+            if (IsAcceptableRiver(river, halfExtent)) return river;
         }
         return new List<Vector3>();
     }
 
-    private static bool IsAcceptableRiver(List<Vector3> river)
+    private static Vector2 WhereRayLeavesSquare(Vector2 origin, Vector2 direction, float halfExtent)
+    {
+        float distanceToLeave = float.MaxValue;
+        if (Mathf.Abs(direction.x) > 1e-5f) distanceToLeave = Mathf.Min(distanceToLeave, ((direction.x > 0f ? halfExtent : -halfExtent) - origin.x) / direction.x);
+        if (Mathf.Abs(direction.y) > 1e-5f) distanceToLeave = Mathf.Min(distanceToLeave, ((direction.y > 0f ? halfExtent : -halfExtent) - origin.y) / direction.y);
+        if (distanceToLeave == float.MaxValue || distanceToLeave < 0f) distanceToLeave = 0f;
+        return origin + direction * distanceToLeave;
+    }
+
+    // A river must reach the edge of the world without circling back on itself.
+    private static bool IsAcceptableRiver(List<Vector3> river, float halfExtent)
+    {
+        if (river.Count < 2) return false;
+        Vector3 mouth = river[river.Count - 1];
+        if (Mathf.Max(Mathf.Abs(mouth.x), Mathf.Abs(mouth.z)) < halfExtent - RiverStepMetres * 1.5f) return false;
+        for (int firstIndex = 0; firstIndex + 1 < river.Count; firstIndex++)
+            for (int secondIndex = firstIndex + 2; secondIndex + 1 < river.Count; secondIndex++)
+                if (SegmentsCross(river[firstIndex], river[firstIndex + 1], river[secondIndex], river[secondIndex + 1])) return false;
+        float straightLength = Vector2.Distance(new Vector2(river[0].x, river[0].z), new Vector2(mouth.x, mouth.z));
+        float wanderedLength = 0f;
+        for (int pointIndex = 1; pointIndex < river.Count; pointIndex++)
+            wanderedLength += Vector2.Distance(new Vector2(river[pointIndex - 1].x, river[pointIndex - 1].z), new Vector2(river[pointIndex].x, river[pointIndex].z));
+        if (wanderedLength > straightLength * RiverMaximumWanderRatio) return false;
+        return IsLongEnoughAndOffTheCamp(river);
+    }
+
+    private static bool SegmentsCross(Vector3 firstStart, Vector3 firstEnd, Vector3 secondStart, Vector3 secondEnd)
+    {
+        float firstDeltaX = firstEnd.x - firstStart.x;
+        float firstDeltaZ = firstEnd.z - firstStart.z;
+        float secondDeltaX = secondEnd.x - secondStart.x;
+        float secondDeltaZ = secondEnd.z - secondStart.z;
+        float denominator = firstDeltaX * secondDeltaZ - firstDeltaZ * secondDeltaX;
+        if (Mathf.Abs(denominator) < 1e-6f) return false;
+        float offsetX = secondStart.x - firstStart.x;
+        float offsetZ = secondStart.z - firstStart.z;
+        float alongFirst = (offsetX * secondDeltaZ - offsetZ * secondDeltaX) / denominator;
+        float alongSecond = (offsetX * firstDeltaZ - offsetZ * firstDeltaX) / denominator;
+        return alongFirst >= 0f && alongFirst <= 1f && alongSecond >= 0f && alongSecond <= 1f;
+    }
+
+    private static bool IsLongEnoughAndOffTheCamp(List<Vector3> river)
     {
         if (river.Count < 2) return false;
         float length = 0f;
@@ -188,33 +248,46 @@ public static class TerrainWorldRecipeBuilder
         return length >= RiverMinimumLengthMetres;
     }
 
-    public static List<Vector3> TraceRiverDownhill(TerrainGenerationProfile profile, Vector2 source, float worldHalfExtentMetres)
+    // Downhill while there is a slope to follow, then on across the plain in slow meanders toward exitPoint on the world's edge, steering round the camp.
+    // Y is the bed: the ground along the way, never allowed to rise again. AddRiverValleyToProfile cuts the ground down to it.
+    public static List<Vector3> TraceRiverToTheWorldEdge(TerrainGenerationProfile profile, Vector2 source, Vector2 exitPoint, float worldHalfExtentMetres, float meanderPhaseRadians)
     {
         List<Vector3> traced = new List<Vector3>();
         Vector2 position = source;
         Vector2 direction = Vector2.zero;
-        float height = TerrainProceduralGenerator.AnalyticHeightAt(profile, position.x, position.y);
-        traced.Add(new Vector3(position.x, height, position.y));
+        float bedHeight = TerrainProceduralGenerator.AnalyticHeightAt(profile, position.x, position.y);
+        traced.Add(new Vector3(position.x, bedHeight, position.y));
 
         for (int stepIndex = 0; stepIndex < RiverMaximumSteps; stepIndex++)
         {
             Vector2 gradient = HeightGradientAt(profile, position.x, position.y);
-            if (gradient.magnitude < 0.0005f) break;
+            float gradientMagnitude = gradient.magnitude;
+            Vector2 downhill = gradientMagnitude > 1e-5f ? -gradient / gradientMagnitude : Vector2.zero;
+            float downhillPull = Mathf.Clamp01(gradientMagnitude / RiverFullDownhillPullGradient) * RiverDownhillPullShare;
 
-            Vector2 steepest = -gradient.normalized;
-            Vector2 blended = direction == Vector2.zero ? steepest : Vector2.Lerp(direction, steepest, 0.6f);
+            Vector2 heading = direction;
+            if (heading == Vector2.zero) heading = downhill != Vector2.zero ? downhill : (position.sqrMagnitude > 1f ? position.normalized : Vector2.right);
+            float turnRadians = Mathf.Sin(stepIndex * RiverMeanderStepFrequency + meanderPhaseRadians) * RiverMeanderTurnRadiansPerStep;
+            float turnCosine = Mathf.Cos(turnRadians);
+            float turnSine = Mathf.Sin(turnRadians);
+            Vector2 meandered = new Vector2(heading.x * turnCosine - heading.y * turnSine, heading.x * turnSine + heading.y * turnCosine);
+
+            float campPush = Mathf.Clamp01((RiverKeepOffCampMetres - position.magnitude) / RiverCampPushBandMetres);
+            Vector2 awayFromCamp = position.sqrMagnitude > 1f ? position.normalized : Vector2.right;
+            Vector2 towardExit = exitPoint - position;
+            towardExit = towardExit.sqrMagnitude > 1f ? towardExit.normalized : meandered;
+            Vector2 blended = meandered * (1f - downhillPull) + downhill * downhillPull + towardExit * RiverExitPullShare + awayFromCamp * (campPush * 1.5f);
             if (blended.sqrMagnitude < 0.0001f) break;
-            direction = blended.normalized;
+            direction = TurnToward(heading, blended.normalized, RiverMaximumTurnRadiansPerStep);
 
             Vector2 next = position + direction * RiverStepMetres;
-            if (Mathf.Abs(next.x) > worldHalfExtentMetres || Mathf.Abs(next.y) > worldHalfExtentMetres) break;
-
-            float nextHeight = TerrainProceduralGenerator.AnalyticHeightAt(profile, next.x, next.y);
-            if (nextHeight >= height - 0.001f) break;
+            bool leavesTheWorld = Mathf.Abs(next.x) > worldHalfExtentMetres || Mathf.Abs(next.y) > worldHalfExtentMetres;
+            if (leavesTheWorld) next = ClampToSquare(next, worldHalfExtentMetres);
 
             position = next;
-            height = nextHeight;
-            traced.Add(new Vector3(position.x, height, position.y));
+            bedHeight = Mathf.Min(bedHeight, TerrainProceduralGenerator.AnalyticHeightAt(profile, position.x, position.y));
+            traced.Add(new Vector3(position.x, bedHeight, position.y));
+            if (leavesTheWorld) break;
         }
 
         List<Vector3> kept = new List<Vector3>();
@@ -223,6 +296,53 @@ public static class TerrainWorldRecipeBuilder
             if (pointIndex % RiverKeepEveryNthPoint == 0 || pointIndex == traced.Count - 1) kept.Add(traced[pointIndex]);
         }
         return kept;
+    }
+
+    // A river bends, it does not kink: each step may turn only so far from the last.
+    private static Vector2 TurnToward(Vector2 heading, Vector2 wanted, float maximumTurnRadians)
+    {
+        float signedAngleRadians = Mathf.Atan2(heading.x * wanted.y - heading.y * wanted.x, Vector2.Dot(heading, wanted));
+        float turnRadians = Mathf.Clamp(signedAngleRadians, -maximumTurnRadians, maximumTurnRadians);
+        float turnCosine = Mathf.Cos(turnRadians);
+        float turnSine = Mathf.Sin(turnRadians);
+        return new Vector2(heading.x * turnCosine - heading.y * turnSine, heading.x * turnSine + heading.y * turnCosine);
+    }
+
+    // Fraction of the river's point list where the bed first runs gentler than maximumSlope: rock banks start there, not on the mountainside.
+    public static int FirstGentleRiverPointIndex(List<Vector3> riverBedPoints, float maximumSlope)
+    {
+        for (int pointIndex = 0; pointIndex + 1 < riverBedPoints.Count; pointIndex++)
+        {
+            Vector3 from = riverBedPoints[pointIndex];
+            Vector3 to = riverBedPoints[pointIndex + 1];
+            float run = Vector2.Distance(new Vector2(from.x, from.z), new Vector2(to.x, to.z));
+            if (run > 0.01f && (from.y - to.y) / run <= maximumSlope) return pointIndex;
+        }
+        return Mathf.Max(0, riverBedPoints.Count - 1);
+    }
+
+    public static void AddRiverValleyToProfile(TerrainGenerationProfile profile, List<Vector3> riverBedPoints)
+    {
+        profile.riverValleys = new List<TerrainRiverValley>();
+        if (riverBedPoints == null || riverBedPoints.Count < 2) return;
+
+        Vector2 boundsMinimum = new Vector2(riverBedPoints[0].x, riverBedPoints[0].z);
+        Vector2 boundsMaximum = boundsMinimum;
+        for (int pointIndex = 1; pointIndex < riverBedPoints.Count; pointIndex++)
+        {
+            Vector2 point = new Vector2(riverBedPoints[pointIndex].x, riverBedPoints[pointIndex].z);
+            boundsMinimum = Vector2.Min(boundsMinimum, point);
+            boundsMaximum = Vector2.Max(boundsMaximum, point);
+        }
+        Vector2 reach = new Vector2(RiverValleyHalfWidthMetres, RiverValleyHalfWidthMetres);
+        profile.riverValleys.Add(new TerrainRiverValley
+        {
+            bedPointsWorld = new List<Vector3>(riverBedPoints),
+            floorHalfWidthMetres = RiverValleyFloorHalfWidthMetres,
+            valleyHalfWidthMetres = RiverValleyHalfWidthMetres,
+            boundsMinWorld = boundsMinimum - reach,
+            boundsMaxWorld = boundsMaximum + reach,
+        });
     }
 
     public static List<Vector3> RouteRoad(TerrainGenerationProfile profile, Vector2 from, Vector2 to, float worldHalfExtentMetres)

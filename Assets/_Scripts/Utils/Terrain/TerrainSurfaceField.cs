@@ -186,6 +186,12 @@ public sealed class TerrainSurfaceField
         return wallSkinIds[plateauIndex];
     }
 
+    // 1 for a plateau standing on the ground, parent's depth + 1 for a stacked one.
+    public int StackDepth(int plateauIndex)
+    {
+        return stackDepth[plateauIndex];
+    }
+
     public float ChainOffsetMetres(int plateauIndex)
     {
         return chainOffset[plateauIndex];

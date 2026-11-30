@@ -9,6 +9,12 @@ public class TerrainWaterProfile : ScriptableObject
     [Tooltip("Water depth at the channel centre.")]
     public float bedDepthMetres = 2f;
 
+    [Tooltip("On for a rock-banked river: it digs no bed of its own, a TerrainRiverBankChannel plateau gives the depth and the walls.")]
+    public bool leavesTerrainUncarved;
+
+    [Tooltip("How far the water surface sits under the ground the river runs over.")]
+    public float waterBelowTerrainMetres = 0.3f;
+
     [Tooltip("Horizontal distance over which the bank blends from the bed up to the surrounding terrain.")]
     public float bankSlopeMetres = 4f;
 

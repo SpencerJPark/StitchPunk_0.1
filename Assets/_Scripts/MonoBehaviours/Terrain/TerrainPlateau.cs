@@ -17,6 +17,10 @@ public class TerrainPlateau : MonoBehaviour
     public uint detailSeed = 1u;
     public float ledgeMetres = 3f;
 
+    [Tooltip("Off: the top keeps the ground it was lifted out of. On: the top is repainted with topLayer wherever this plateau goes.")]
+    public bool paintsTop;
+    public TerrainSplatLayer topLayer = TerrainSplatLayer.Stone;
+
     private Vector3 lastPosition;
     private Quaternion lastRotation;
     private readonly HashSet<Vector2Int> lastTiles = new HashSet<Vector2Int>();
@@ -227,6 +231,15 @@ public class TerrainPlateau : MonoBehaviour
         CollectTilesIncludingStackedChildren(tiles);
         RememberPoseAndTiles();
         RaiseForTiles(tiles);
+    }
+
+    // For code that reshapes a plateau through its fields: OnValidate only fires for inspector edits.
+    public void RaiseChangedForOldAndNewTiles()
+    {
+        if (!TerrainRebakeGate.SuppressRebakeEvents)
+        {
+            RaiseForOldAndNewTiles();
+        }
     }
 
     private void OnEnable()
