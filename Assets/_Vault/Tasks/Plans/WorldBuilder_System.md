@@ -206,8 +206,9 @@ a biome border on the ground and on a cliff, a reroll of one tile.
 
 - [x] F1-a default taken 2026-11-30: the steep stretch is carved (one channel from the source), plus the water no longer uses smoothed heights
 - [x] F4-a owner 2026-11-30: along-wall everywhere, as a narrower footpath (3 m); the outward ramp is added by hand
-- [ ] B2-a what to do if six splat layers do not fit
-- [ ] B5-a biome borders inside a tile (default yes, second palette + mask)
+- [x] B2-a owner 2026-12-01: six do not fit (mask is RGB, Dirt is black, only alpha is free). ONE spare slot, `special1`, in alpha: no extra
+  texture or sample. `special2` waits until a biome needs it. Measure that BC7 with alpha keeps the 0.3 m edge accuracy.
+- [x] B5-a owner 2026-12-01: borders run inside tiles (second palette + mask); measure the shader cost on the Switch budget first
 - [ ] C5-a how far a one-tile reroll may move a crossing road or river (default seam points fixed)
 
 Settled by the owner on 2026-11-30: roads stop at both banks; shared palette slots; own palette per biome; Farmland, Forest,
@@ -247,7 +248,7 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
   - Not verified: a stroke on a river channel in the world (only the pond was tried); a raise stroke over a pond; a dig that merges with a
     pond; the owner's own mouse stroke. Capture 15 shows thin slivers of sky on the north-west rim, taken one call after the stroke (the
     known wall-draw delay), not re-checked after waiting.
-- [ ] **Step 3, H1-H4, built 2026-11-30, commit bfe63aa0. OWNER CHECKPOINT OPEN: no gesture has been tried by hand.**
+- [x] **Step 3, H1-H4, built 2026-11-30, commit bfe63aa0. Owner tried every gesture by hand and reported "all worked" (2026-12-01): checkpoint closed.**
   - Built: `TerrainPlateauHandles` (H1 points + ghost midpoint + Del, H2 height arrow with the number beside it, H3 slide / width / run),
     `TerrainPlateauHandleCommands`, plain click selects, and the panel's Selected / Ramps / Keys cards (H4) with "Add ramp", ramp kind,
     turn-round, delete, "Re-trace from river" on a hand-edited channel, and Delete behind a confirmation.
