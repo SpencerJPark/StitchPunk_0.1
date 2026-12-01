@@ -24,6 +24,10 @@ public static class TerrainTileBuilder
         {
             lastSurfaceBuild = TerrainSurfaceTileMeshBuilder.Build(tileData, surfaceField, TerrainTileCreator.GroundTopHeight);
             newMesh = lastSurfaceBuild.tileMesh;
+            // Both meshes sit at the tile's root, so one matrix places them; the foot skirt must take the wall's tint or it reads as a second rock.
+            TerrainGenerationProfile coveringProfile = TerrainGenerateTool.ProfileCoveringTile(tile.tileCoordinate);
+            TerrainBiomeCliffTint.ApplyToMesh(newMesh, tile.transform.localToWorldMatrix, coveringProfile);
+            TerrainBiomeCliffTint.ApplyToMesh(lastSurfaceBuild.transitionStripMesh, tile.transform.localToWorldMatrix, coveringProfile);
             lastBuildWasSurface = true;
         }
         else

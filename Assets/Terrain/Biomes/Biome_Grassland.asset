@@ -15,6 +15,7 @@ MonoBehaviour:
   displayName: Grassland
   palette: {fileID: 11400000, guid: b44e8531885a494478f8c0eb9abd79ab, type: 2}
   mapColour: {r: 0.5, g: 0.66, b: 0.32, a: 1}
+  cliffTint: {r: 1.5, g: 1.75, b: 1.9, a: 1}
   groundMix:
     grassShare01: 0.88
     forestShare01: 0.04

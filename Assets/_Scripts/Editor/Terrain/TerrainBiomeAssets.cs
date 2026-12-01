@@ -77,6 +77,8 @@ public static class TerrainBiomeAssets
             grassland.displayName = "Grassland";
             grassland.palette = grasslandPalette;
             grassland.mapColour = new Color(0.5f, 0.66f, 0.32f);
+            // Placeholder cliff tints until the owner picks each biome's rock colour.
+            grassland.cliffTint = new Color(1.5f, 1.75f, 1.9f);
             grassland.groundMix = new TerrainBiomeGroundMix { grassShare01 = 0.88f, forestShare01 = 0.04f, patchSizeMetres = 35f };
             grassland.landformMix = new TerrainBiomeLandformMix
             {
@@ -97,6 +99,7 @@ public static class TerrainBiomeAssets
             farmland.displayName = "Farmland";
             farmland.palette = farmlandPalette;
             farmland.mapColour = new Color(0.85f, 0.72f, 0.35f);
+            farmland.cliffTint = new Color(3.0f, 2.5f, 1.6f);
             farmland.groundMix = new TerrainBiomeGroundMix { grassShare01 = 0.56f, forestShare01 = 0.08f, special1Share01 = 0.3f, patchSizeMetres = 30f, special1FieldWidthMetres = 26f };
             farmland.landformMix = new TerrainBiomeLandformMix
             {

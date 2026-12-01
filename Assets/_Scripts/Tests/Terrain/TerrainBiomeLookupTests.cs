@@ -64,6 +64,34 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void CliffTintChangesSoftlyAcrossABiomeBorderAndIsEachBiomesOwnAwayFromIt()
+        {
+            List<TerrainBiome> twoBiomes = new List<TerrainBiome> { createdBiomes[0], createdBiomes[1] };
+            twoBiomes[0].cliffTint = new Color(0.5f, 0.5f, 0.5f);
+            twoBiomes[1].cliffTint = new Color(1.5f, 1.5f, 1.5f);
+
+            const float stepMetres = 0.25f;
+            float largestStep = 0f;
+            bool sawFirstBiomesOwnTint = false;
+            bool sawSecondBiomesOwnTint = false;
+            for (float worldZ = -200f; worldZ <= 200f; worldZ += 37f)
+            {
+                float previousTint = TerrainBiomeCliffTint.TintAt(twoBiomes, FixedSeed, new Vector2(-250f, worldZ)).r;
+                for (float worldX = -250f + stepMetres; worldX <= 250f; worldX += stepMetres)
+                {
+                    float tint = TerrainBiomeCliffTint.TintAt(twoBiomes, FixedSeed, new Vector2(worldX, worldZ)).r;
+                    largestStep = Mathf.Max(largestStep, Mathf.Abs(tint - previousTint));
+                    if (Mathf.Abs(tint - 0.5f) < 0.001f) sawFirstBiomesOwnTint = true;
+                    if (Mathf.Abs(tint - 1.5f) < 0.001f) sawSecondBiomesOwnTint = true;
+                    previousTint = tint;
+                }
+            }
+
+            Assert.IsTrue(sawFirstBiomesOwnTint && sawSecondBiomesOwnTint, "both biomes must show their own tint somewhere");
+            Assert.Less(largestStep, 0.08f, "the tint jumped between two points 0.25 m apart");
+        }
+
+        [Test]
         public void BordersAreLobed_TheStraightCellEdgeIsNotTheBorderEverywhereAlongItsLength()
         {
             Vector2Int leftCell = default;
