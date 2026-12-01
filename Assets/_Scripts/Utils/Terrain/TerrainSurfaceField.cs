@@ -12,6 +12,13 @@ public struct TerrainSurfacePlateauInput
     public int wallSkinId;
 }
 
+// Outward: a tongue running straight out from the wall. AlongWall: a footpath that hugs the wall and climbs as it goes.
+public enum TerrainRampKind
+{
+    Outward,
+    AlongWall,
+}
+
 public struct TerrainSurfaceRampInput
 {
     public int plateauIndex;
@@ -20,6 +27,9 @@ public struct TerrainSurfaceRampInput
     public float widthMetres;
     public float runMetres;
     public bool protrudes;
+    public TerrainRampKind kind;
+    // AlongWall only: which way round the outline the path climbs from edgePointWorld.
+    public bool runsClockwise;
 }
 
 public struct TerrainSurfaceSample
@@ -33,6 +43,9 @@ public sealed class TerrainSurfaceField
 {
     public const float WallThresholdMetres = 0.25f;
     public const float RampInnerOverlapMetres = 3f;
+    // An along-wall path is level with the top only at its very end, so it carries on flat for this long: that is where a unit steps onto the plateau.
+    public const float AlongWallLandingMetres = 4f;
+    private const float AlongWallMinimumClimbMetres = 2f;
     public const int MaximumStackDepth = 3;
 
     private const int LedgeClampIterations = 16;
@@ -49,6 +62,13 @@ public sealed class TerrainSurfaceField
         public bool protrudes;
         public float upperOffset;
         public float lowerOffset;
+        public TerrainRampKind kind;
+        // AlongWall: rung k joins wallPath[k] (on the plateau outline) to outerPath[k]; both ends of a rung share rungOffsets[k].
+        public float2[] wallPath;
+        public float2[] outerPath;
+        public float[] rungOffsets;
+        public float2 boundsMin;
+        public float2 boundsMax;
     }
 
     private float2[][] resolvedOutlines;
@@ -80,7 +100,20 @@ public sealed class TerrainSurfaceField
 
         for (int rampIndex = 0; rampIndex < ramps.Count; rampIndex++)
         {
-            ComputeRampBounds(ramps[rampIndex], out float2 rampMin, out float2 rampMax);
+            float2 rampMin;
+            float2 rampMax;
+            int rampPlateauIndex = ramps[rampIndex].plateauIndex;
+            if (ramps[rampIndex].kind == TerrainRampKind.AlongWall && rampPlateauIndex >= 0 && rampPlateauIndex < plateaus.Count)
+            {
+                // The path can be anywhere round the wall, at most its width away from it.
+                ComputeOutlineBounds(plateaus[rampPlateauIndex].outlineWorld, out rampMin, out rampMax);
+                rampMin -= ramps[rampIndex].widthMetres;
+                rampMax += ramps[rampIndex].widthMetres;
+            }
+            else
+            {
+                ComputeRampBounds(ramps[rampIndex], out rampMin, out rampMax);
+            }
             if (!BoundsOverlap(rampMin, rampMax, searchMin, searchMax))
                 continue;
             includeRamp[rampIndex] = true;
@@ -166,18 +199,65 @@ public sealed class TerrainSurfaceField
         return isActive[plateauIndex] && resolvedOutlines[plateauIndex] != null;
     }
 
-    // Corners of the area TrySampleRamp answers for, CCW-agnostic order: near-left, near-right, far-right, far-left.
-    public void GetRampFootprintCorners(int rampIndex, float2[] fourCorners)
+    // Closed outline of the area the ramp answers for. Outward: near-left, near-right, far-right, far-left.
+    public float2[] GetRampFootprintOutline(int rampIndex)
     {
         RampFootprint ramp = rampFootprints[rampIndex];
+        if (ramp.kind == TerrainRampKind.AlongWall)
+        {
+            int rungCount = ramp.wallPath.Length;
+            float2[] outline = new float2[rungCount * 2];
+            for (int rungIndex = 0; rungIndex < rungCount; rungIndex++)
+            {
+                outline[rungIndex] = ramp.wallPath[rungIndex];
+                outline[rungCount * 2 - 1 - rungIndex] = ramp.outerPath[rungIndex];
+            }
+            return outline;
+        }
+
         float sideSign = ramp.protrudes ? 1f : -1f;
         float2 nearPoint = ramp.edgePoint - ramp.direction * (sideSign * RampInnerOverlapMetres);
         float2 farPoint = ramp.edgePoint + ramp.direction * (sideSign * ramp.run);
         float2 halfAcross = ramp.across * ramp.halfWidth;
-        fourCorners[0] = nearPoint - halfAcross;
-        fourCorners[1] = nearPoint + halfAcross;
-        fourCorners[2] = farPoint + halfAcross;
-        fourCorners[3] = farPoint - halfAcross;
+        return new float2[] { nearPoint - halfAcross, nearPoint + halfAcross, farPoint + halfAcross, farPoint - halfAcross };
+    }
+
+    // Every edge a mesher must cut along so the ramp's height is exact (xy = start, zw = end). An along-wall path's wall side is left out:
+    // those edges are the plateau outline's own, and a second copy would raise the wall twice.
+    public void AppendRampSplitEdges(int rampIndex, List<float4> edges)
+    {
+        RampFootprint ramp = rampFootprints[rampIndex];
+        if (ramp.kind != TerrainRampKind.AlongWall)
+        {
+            float2[] corners = GetRampFootprintOutline(rampIndex);
+            for (int cornerIndex = 0; cornerIndex < corners.Length; cornerIndex++)
+                edges.Add(new float4(corners[cornerIndex], corners[(cornerIndex + 1) % corners.Length]));
+            return;
+        }
+
+        for (int rungIndex = 0; rungIndex < ramp.wallPath.Length; rungIndex++)
+        {
+            edges.Add(new float4(ramp.wallPath[rungIndex], ramp.outerPath[rungIndex]));
+            if (rungIndex + 1 >= ramp.wallPath.Length) continue;
+            edges.Add(new float4(ramp.outerPath[rungIndex], ramp.outerPath[rungIndex + 1]));
+            edges.Add(new float4(ramp.wallPath[rungIndex], ramp.outerPath[rungIndex + 1]));
+        }
+    }
+
+    public TerrainRampKind RampKind(int rampIndex)
+    {
+        return rampFootprints[rampIndex].kind;
+    }
+
+    // Metres of wall an along-wall path really follows (climb + landing); shorter than asked when the outline folds back on the path.
+    public float AlongWallPathLengthMetres(int rampIndex)
+    {
+        RampFootprint ramp = rampFootprints[rampIndex];
+        if (ramp.kind != TerrainRampKind.AlongWall) return 0f;
+        float length = 0f;
+        for (int rungIndex = 1; rungIndex < ramp.wallPath.Length; rungIndex++)
+            length += math.distance(ramp.wallPath[rungIndex - 1], ramp.wallPath[rungIndex]);
+        return length;
     }
 
     public int WallSkinId(int plateauIndex)
@@ -234,6 +314,14 @@ public sealed class TerrainSurfaceField
             if (ramp.plateauIndex < 0 || ramp.plateauIndex >= count || !field.isActive[ramp.plateauIndex])
                 continue;
             int parentIndex = field.effectiveParent[ramp.plateauIndex];
+            if (ramp.kind == TerrainRampKind.AlongWall)
+            {
+                RampFootprint alongWall;
+                if (TryBuildAlongWallFootprint(ramp, field.resolvedOutlines[ramp.plateauIndex], field.chainOffset[ramp.plateauIndex],
+                        parentIndex >= 0 ? field.chainOffset[parentIndex] : 0f, plateaus[ramp.plateauIndex].heightMetres < 0f, out alongWall))
+                    footprints.Add(alongWall);
+                continue;
+            }
             float2 direction = ramp.outwardDirection;
             footprints.Add(new RampFootprint
             {
@@ -320,8 +408,145 @@ public sealed class TerrainSurfaceField
         return current;
     }
 
+    // The path walks the outline's own points from the one nearest edgePointWorld, so its wall side IS the wall. Each rung reaches
+    // widthMetres away from the plateau (into it for a pit) along a normal averaged over that same distance, so small lobes do not fold it.
+    private static bool TryBuildAlongWallFootprint(TerrainSurfaceRampInput ramp, float2[] outline, float upperOffset, float lowerOffset, bool isPit, out RampFootprint footprint)
+    {
+        footprint = default;
+        int pointCount = outline.Length;
+        if (pointCount < 3) return false;
+
+        int startIndex = 0;
+        float nearestSquared = float.MaxValue;
+        for (int pointIndex = 0; pointIndex < pointCount; pointIndex++)
+        {
+            float distanceSquared = math.distancesq(outline[pointIndex], ramp.edgePointWorld);
+            if (distanceSquared >= nearestSquared) continue;
+            nearestSquared = distanceSquared;
+            startIndex = pointIndex;
+        }
+
+        bool counterClockwise = SignedArea(outline) >= 0f;
+        int indexStep = ramp.runsClockwise == counterClockwise ? -1 : 1;
+        // Right of increasing-index travel is outside a counter-clockwise outline.
+        float awaySign = (counterClockwise ? 1f : -1f) * (isPit ? -1f : 1f);
+        float width = math.max(ramp.widthMetres, 0.5f);
+        float wantedLength = math.max(ramp.runMetres, AlongWallMinimumClimbMetres) + AlongWallLandingMetres;
+
+        List<float2> wallPath = new List<float2>();
+        List<float2> outerPath = new List<float2>();
+        List<float> metresAlong = new List<float>();
+        float travelled = 0f;
+        int currentIndex = startIndex;
+        for (int stepCount = 0; stepCount < pointCount; stepCount++)
+        {
+            float2 wallPoint = outline[currentIndex];
+            float2 outerPoint = wallPoint + AveragedAwayNormal(outline, currentIndex, width, awaySign) * width;
+            if (wallPath.Count > 0)
+            {
+                float2 wallStep = wallPoint - wallPath[wallPath.Count - 1];
+                float2 outerStep = outerPoint - outerPath[outerPath.Count - 1];
+                // The outline turns back on the path here (a corner tighter than the path is wide): the path stops short.
+                if (math.dot(wallStep, outerStep) <= 0f) break;
+                travelled += math.length(wallStep);
+            }
+            wallPath.Add(wallPoint);
+            outerPath.Add(outerPoint);
+            metresAlong.Add(travelled);
+            if (travelled >= wantedLength) break;
+            currentIndex = ((currentIndex + indexStep) % pointCount + pointCount) % pointCount;
+        }
+        if (wallPath.Count < 2 || travelled < AlongWallMinimumClimbMetres) return false;
+
+        float landingMetres = math.min(AlongWallLandingMetres, travelled * 0.4f);
+        float climbMetres = travelled - landingMetres;
+        float[] rungOffsets = new float[wallPath.Count];
+        float2 boundsMinimum = new float2(float.MaxValue, float.MaxValue);
+        float2 boundsMaximum = new float2(float.MinValue, float.MinValue);
+        for (int rungIndex = 0; rungIndex < wallPath.Count; rungIndex++)
+        {
+            rungOffsets[rungIndex] = math.lerp(lowerOffset, upperOffset, math.saturate(metresAlong[rungIndex] / climbMetres));
+            boundsMinimum = math.min(boundsMinimum, math.min(wallPath[rungIndex], outerPath[rungIndex]));
+            boundsMaximum = math.max(boundsMaximum, math.max(wallPath[rungIndex], outerPath[rungIndex]));
+        }
+
+        footprint = new RampFootprint
+        {
+            plateauIndex = ramp.plateauIndex,
+            edgePoint = wallPath[0],
+            halfWidth = width * 0.5f,
+            run = climbMetres,
+            upperOffset = upperOffset,
+            lowerOffset = lowerOffset,
+            kind = TerrainRampKind.AlongWall,
+            wallPath = wallPath.ToArray(),
+            outerPath = outerPath.ToArray(),
+            rungOffsets = rungOffsets,
+            boundsMin = boundsMinimum,
+            boundsMax = boundsMaximum,
+        };
+        return true;
+    }
+
+    private static float2 AveragedAwayNormal(float2[] outline, int pointIndex, float windowMetres, float awaySign)
+    {
+        int pointCount = outline.Length;
+        float2 summed = float2.zero;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float covered = 0f;
+            int fromIndex = pointIndex;
+            for (int stepCount = 0; stepCount < pointCount && covered < windowMetres; stepCount++)
+            {
+                int toIndex = ((fromIndex + side) % pointCount + pointCount) % pointCount;
+                float2 segment = (outline[toIndex] - outline[fromIndex]) * side;
+                float segmentLength = math.length(segment);
+                float counted = math.min(segmentLength, windowMetres - covered);
+                if (segmentLength > 1e-6f) summed += new float2(segment.y, -segment.x) / segmentLength * counted;
+                covered += segmentLength;
+                fromIndex = toIndex;
+            }
+        }
+        return math.normalizesafe(summed, new float2(1f, 0f)) * awaySign;
+    }
+
+    private static bool TrySampleAlongWallRamp(RampFootprint ramp, float2 worldXZ, out float offsetMetres)
+    {
+        offsetMetres = 0f;
+        if (worldXZ.x < ramp.boundsMin.x || worldXZ.x > ramp.boundsMax.x || worldXZ.y < ramp.boundsMin.y || worldXZ.y > ramp.boundsMax.y)
+            return false;
+        for (int rungIndex = 0; rungIndex + 1 < ramp.wallPath.Length; rungIndex++)
+        {
+            float nearOffset = ramp.rungOffsets[rungIndex];
+            float farOffset = ramp.rungOffsets[rungIndex + 1];
+            // Two triangles per quad, split along wallPath[k] -> outerPath[k + 1]; AppendRampSplitEdges hands a mesher the same diagonal.
+            if (TryInterpolateInTriangle(worldXZ, ramp.wallPath[rungIndex], ramp.wallPath[rungIndex + 1], ramp.outerPath[rungIndex + 1], nearOffset, farOffset, farOffset, out offsetMetres))
+                return true;
+            if (TryInterpolateInTriangle(worldXZ, ramp.wallPath[rungIndex], ramp.outerPath[rungIndex + 1], ramp.outerPath[rungIndex], nearOffset, farOffset, nearOffset, out offsetMetres))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool TryInterpolateInTriangle(float2 point, float2 first, float2 second, float2 third, float firstValue, float secondValue, float thirdValue, out float value)
+    {
+        value = 0f;
+        float2 firstToSecond = second - first;
+        float2 firstToThird = third - first;
+        float determinant = firstToSecond.x * firstToThird.y - firstToSecond.y * firstToThird.x;
+        if (math.abs(determinant) < 1e-9f) return false;
+        float2 relative = point - first;
+        float secondWeight = (relative.x * firstToThird.y - relative.y * firstToThird.x) / determinant;
+        float thirdWeight = (firstToSecond.x * relative.y - firstToSecond.y * relative.x) / determinant;
+        const float edgeSlack = 1e-5f;
+        if (secondWeight < -edgeSlack || thirdWeight < -edgeSlack || secondWeight + thirdWeight > 1f + edgeSlack) return false;
+        value = firstValue + (secondValue - firstValue) * secondWeight + (thirdValue - firstValue) * thirdWeight;
+        return true;
+    }
+
     private static bool TrySampleRamp(RampFootprint ramp, float2 worldXZ, out float offsetMetres)
     {
+        if (ramp.kind == TerrainRampKind.AlongWall) return TrySampleAlongWallRamp(ramp, worldXZ, out offsetMetres);
         offsetMetres = 0f;
         float2 relative = worldXZ - ramp.edgePoint;
         float outwardDistance = math.dot(relative, ramp.direction);

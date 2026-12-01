@@ -22,6 +22,7 @@ public sealed class TerrainRecipePlateau
     public bool hasRamp;
     public int rampControlEdgeIndex;
     public float rampRunMetres;
+    public bool rampRunsClockwise;
     public bool paintsTop;
     public TerrainSplatLayer topLayer;
 }
@@ -42,6 +43,8 @@ public static class TerrainWorldLandformPlanner
     // A ramp reads as a way up, not a wedge, at about 1 in 2.5 (owner, World Look round 42).
     public const float RampRunPerMetreOfRise = 2.5f;
     public const float RampWidthMetres = 6f;
+    // Owner, 2026-11-30: every generated way up is a footpath along the wall; the wide outward ramp is added by hand.
+    public const float AlongWallRampWidthMetres = 3f;
     public const float PondHollowDepthMetres = 0.8f;
     public const float PondWaterBelowRimMetres = 0.3f;
 
@@ -249,56 +252,91 @@ public static class TerrainWorldLandformPlanner
         return true;
     }
 
-    // The ramp goes on the control edge that faces the nearest road (or the camp) and whose whole run lands on free, gentle ground.
+    // The footpath starts on the control edge whose middle is nearest a road (or the camp) and climbs round the wall in whichever
+    // direction keeps its whole length on free, gentle ground.
     private static void ChooseRamp(TerrainGenerationProfile profile, TerrainWorldRecipe recipe, List<OccupiedDisc> occupied, TerrainRecipePlateau plateau)
     {
         float runMetres = plateau.heightMetres * RampRunPerMetreOfRise;
+        float pathLengthMetres = runMetres + TerrainSurfaceField.AlongWallLandingMetres;
         Vector2 wayInTarget = NearestPointOnAnyPolyline(recipe.roads, plateau.centreWorld, Vector2.zero);
         int ownDiscIndex = occupied.Count - 1;
         int bestEdgeIndex = -1;
-        float bestLandingDistance = float.MaxValue;
-        Vector2 bestEdgeMiddle = Vector2.zero;
-        Vector2 bestOutward = Vector2.zero;
-        List<Vector2> outline = plateau.outlineWorld;
-        bool counterClockwise = SignedArea(outline) >= 0f;
+        bool bestRunsClockwise = false;
+        float bestFootDistance = float.MaxValue;
+        List<Vector2> bestCentreLine = null;
 
-        for (int edgeIndex = 0; edgeIndex < outline.Count; edgeIndex++)
+        for (int edgeIndex = 0; edgeIndex < plateau.outlineWorld.Count; edgeIndex++)
         {
-            Vector2 edgeStart = outline[edgeIndex];
-            Vector2 edgeEnd = outline[(edgeIndex + 1) % outline.Count];
-            Vector2 edgeDirection = (edgeEnd - edgeStart).normalized;
-            Vector2 rightOfTravel = new Vector2(edgeDirection.y, -edgeDirection.x);
-            Vector2 outward = counterClockwise ? rightOfTravel : -rightOfTravel;
-            Vector2 edgeMiddle = (edgeStart + edgeEnd) * 0.5f;
-            Vector2 landing = edgeMiddle + outward * runMetres;
-            if (!IsRampRunFree(profile, recipe, occupied, ownDiscIndex, edgeMiddle, outward, runMetres)) continue;
-
-            float landingDistance = Vector2.Distance(landing, wayInTarget);
-            if (landingDistance < bestLandingDistance)
+            for (int directionIndex = 0; directionIndex < 2; directionIndex++)
             {
-                bestLandingDistance = landingDistance;
+                bool runsClockwise = directionIndex == 1;
+                List<Vector2> centreLine = AlongWallPathCentreLine(plateau.outlineWorld, edgeIndex, runsClockwise, pathLengthMetres, AlongWallRampWidthMetres);
+                if (!IsAlongWallPathFree(profile, recipe, occupied, ownDiscIndex, centreLine)) continue;
+
+                float footDistance = Vector2.Distance(centreLine[0], wayInTarget);
+                if (footDistance >= bestFootDistance) continue;
+                bestFootDistance = footDistance;
                 bestEdgeIndex = edgeIndex;
-                bestEdgeMiddle = edgeMiddle;
-                bestOutward = outward;
+                bestRunsClockwise = runsClockwise;
+                bestCentreLine = centreLine;
             }
         }
 
         if (bestEdgeIndex < 0) return;
         plateau.hasRamp = true;
         plateau.rampControlEdgeIndex = bestEdgeIndex;
+        plateau.rampRunsClockwise = bestRunsClockwise;
         plateau.rampRunMetres = runMetres;
-        for (float alongRun = RampFootprintSampleSpacingMetres; alongRun <= runMetres + 0.01f; alongRun += RampFootprintSampleSpacingMetres)
-            occupied.Add(new OccupiedDisc { centre = bestEdgeMiddle + bestOutward * alongRun, radiusMetres = RampWidthMetres * 0.5f });
+        foreach (Vector2 pathPoint in bestCentreLine)
+            occupied.Add(new OccupiedDisc { centre = pathPoint, radiusMetres = AlongWallRampWidthMetres * 0.5f });
     }
 
-    private static bool IsRampRunFree(TerrainGenerationProfile profile, TerrainWorldRecipe recipe, List<OccupiedDisc> occupied, int ownDiscIndex,
-        Vector2 edgeMiddle, Vector2 outward, float runMetres)
+    // Points down the middle of an along-wall path every RampFootprintSampleSpacingMetres: from the middle of control edge edgeIndex,
+    // round the outline for lengthMetres, half the path's width away from the wall. The first point is the foot.
+    public static List<Vector2> AlongWallPathCentreLine(List<Vector2> outline, int edgeIndex, bool runsClockwise, float lengthMetres, float widthMetres)
     {
-        float halfWidth = RampWidthMetres * 0.5f;
-        float edgeLimit = recipe.worldHalfExtentMetres - WorldEdgeMarginMetres;
-        for (float alongRun = RampFootprintSampleSpacingMetres; alongRun <= runMetres + RampFootprintSampleSpacingMetres; alongRun += RampFootprintSampleSpacingMetres)
+        List<Vector2> centreLine = new List<Vector2>();
+        int pointCount = outline.Count;
+        bool counterClockwise = SignedArea(outline) >= 0f;
+        int indexStep = runsClockwise == counterClockwise ? -1 : 1;
+        Vector2 position = (outline[edgeIndex] + outline[(edgeIndex + 1) % pointCount]) * 0.5f;
+        int targetIndex = indexStep > 0 ? (edgeIndex + 1) % pointCount : edgeIndex;
+        float untilNextSample = 0f;
+        float remaining = lengthMetres;
+        for (int guard = 0; guard < pointCount * 2 && remaining > 0f; guard++)
         {
-            Vector2 samplePoint = edgeMiddle + outward * alongRun;
+            Vector2 toTarget = outline[targetIndex] - position;
+            float segmentLength = toTarget.magnitude;
+            if (segmentLength > 1e-4f)
+            {
+                Vector2 travel = toTarget / segmentLength;
+                // Right of increasing-index travel is outside a counter-clockwise outline.
+                Vector2 awayFromWall = new Vector2(travel.y, -travel.x) * (indexStep * (counterClockwise ? 1f : -1f));
+                float walked = 0f;
+                while (untilNextSample <= segmentLength - walked && remaining >= untilNextSample)
+                {
+                    walked += untilNextSample;
+                    remaining -= untilNextSample;
+                    centreLine.Add(position + travel * walked + awayFromWall * (widthMetres * 0.5f));
+                    untilNextSample = RampFootprintSampleSpacingMetres;
+                }
+                float leftOnSegment = segmentLength - walked;
+                untilNextSample -= leftOnSegment;
+                remaining -= leftOnSegment;
+            }
+            position = outline[targetIndex];
+            targetIndex = ((targetIndex + indexStep) % pointCount + pointCount) % pointCount;
+        }
+        return centreLine;
+    }
+
+    private static bool IsAlongWallPathFree(TerrainGenerationProfile profile, TerrainWorldRecipe recipe, List<OccupiedDisc> occupied, int ownDiscIndex, List<Vector2> centreLine)
+    {
+        if (centreLine.Count < 2) return false;
+        float halfWidth = AlongWallRampWidthMetres * 0.5f;
+        float edgeLimit = recipe.worldHalfExtentMetres - WorldEdgeMarginMetres;
+        foreach (Vector2 samplePoint in centreLine)
+        {
             if (Mathf.Abs(samplePoint.x) > edgeLimit || Mathf.Abs(samplePoint.y) > edgeLimit) return false;
             if (IsWithinOfPolyline(recipe.river, samplePoint, halfWidth + RiverKeepClearMetres)) return false;
             if (OverlapsOccupied(occupied, samplePoint, halfWidth, ownDiscIndex)) return false;

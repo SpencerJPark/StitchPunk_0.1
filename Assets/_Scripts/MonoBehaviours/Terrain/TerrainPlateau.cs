@@ -206,7 +206,7 @@ public class TerrainPlateau : MonoBehaviour
             }
 
             TerrainSurfaceRampInput rampInput = ramps[rampIndex].ToSurfaceInput(0);
-            float reach = rampInput.runMetres + rampInput.widthMetres;
+            float reach = rampInput.runMetres + rampInput.widthMetres + TerrainSurfaceField.AlongWallLandingMetres;
             minimum = math.min(minimum, rampInput.edgePointWorld - reach);
             maximum = math.max(maximum, rampInput.edgePointWorld + reach);
         }

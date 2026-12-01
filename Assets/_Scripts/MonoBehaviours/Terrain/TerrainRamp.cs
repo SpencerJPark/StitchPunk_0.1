@@ -18,6 +18,12 @@ public class TerrainRamp : MonoBehaviour
 
     public bool protrudes = true;
 
+    [Tooltip("Outward: a tongue straight out from the wall. AlongWall: a footpath that hugs the wall and climbs as it goes, with a flat landing at the top.")]
+    public TerrainRampKind kind = TerrainRampKind.Outward;
+
+    [Tooltip("AlongWall only: which way round the plateau the path climbs.")]
+    public bool runsClockwise;
+
     public TerrainPlateau OwningPlateau => GetComponentInParent<TerrainPlateau>();
 
     public TerrainSurfaceRampInput ToSurfaceInput(int plateauIndex)
@@ -28,6 +34,8 @@ public class TerrainRamp : MonoBehaviour
             widthMetres = widthMetres,
             runMetres = runMetres,
             protrudes = protrudes,
+            kind = kind,
+            runsClockwise = runsClockwise,
             outwardDirection = new float2(0f, 1f),
         };
 
