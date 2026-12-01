@@ -99,6 +99,55 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void EveryPlateauGathersInTheOnlyBiomeThatAsksForPlateaus()
+        {
+            TerrainBiome plateauBiome = ScriptableObject.CreateInstance<TerrainBiome>();
+            TerrainBiome emptyBiome = ScriptableObject.CreateInstance<TerrainBiome>();
+            TerrainGenerationProfile biomeProfile = ScriptableObject.CreateInstance<TerrainGenerationProfile>();
+            try
+            {
+                plateauBiome.landformMix = new TerrainBiomeLandformMix { lowPlateausPerSquareKilometre = 80f };
+                emptyBiome.landformMix = new TerrainBiomeLandformMix();
+                biomeProfile.biomes = new List<TerrainBiome> { plateauBiome, emptyBiome };
+
+                int chosenSeed = -1;
+                for (int candidateSeed = 1; candidateSeed < 400 && chosenSeed < 0; candidateSeed++)
+                {
+                    bool seesPlateauBiome = false;
+                    bool seesEmptyBiome = false;
+                    for (int tileRow = 0; tileRow < TilesPerSide; tileRow++)
+                    {
+                        for (int tileColumn = 0; tileColumn < TilesPerSide; tileColumn++)
+                        {
+                            Vector2 tileCentre = new Vector2((tileColumn - TilesPerSide * 0.5f + 0.5f) * 100f, (tileRow - TilesPerSide * 0.5f + 0.5f) * 100f);
+                            TerrainBiome cellBiome = TerrainBiomeLookup.CellBiome(biomeProfile.biomes, candidateSeed, TerrainBiomeLookup.CellOf(tileCentre));
+                            if (ReferenceEquals(cellBiome, plateauBiome)) seesPlateauBiome = true;
+                            if (ReferenceEquals(cellBiome, emptyBiome)) seesEmptyBiome = true;
+                        }
+                    }
+                    if (seesPlateauBiome && seesEmptyBiome) chosenSeed = candidateSeed;
+                }
+                Assert.GreaterOrEqual(chosenSeed, 0, "no seed under 400 gave a 7 x 7 world with both biomes");
+
+                TerrainWorldRecipe biomeRecipe = TerrainWorldRecipeBuilder.Build(chosenSeed, TilesPerSide, biomeProfile);
+                Assert.Greater(biomeRecipe.plateaus.Count, 0);
+                int plateausOutsideTheBiome = 0;
+                foreach (TerrainRecipePlateau plateau in biomeRecipe.plateaus)
+                {
+                    TerrainBiome biomeAtCentre = TerrainBiomeLookup.BiomeAt(biomeProfile.biomes, chosenSeed, plateau.centreWorld).biome;
+                    if (!ReferenceEquals(biomeAtCentre, plateauBiome)) plateausOutsideTheBiome++;
+                }
+                Assert.LessOrEqual(plateausOutsideTheBiome, 1);
+            }
+            finally
+            {
+                Object.DestroyImmediate(plateauBiome);
+                Object.DestroyImmediate(emptyBiome);
+                Object.DestroyImmediate(biomeProfile);
+            }
+        }
+
+        [Test]
         public void SameSeedPlansTheSameLandforms()
         {
             TerrainGenerationProfile otherProfile = ScriptableObject.CreateInstance<TerrainGenerationProfile>();

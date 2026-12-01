@@ -100,6 +100,10 @@ public class TerrainGenerationProfile : ScriptableObject
     [Tooltip("Valleys cut for rivers, applied last. Lowers the ground to the bed; only a dip under the bed, on the valley floor, is filled.")]
     public List<TerrainRiverValley> riverValleys = new List<TerrainRiverValley>();
 
+    [Header("Biomes")]
+    [Tooltip("Empty = one biome everywhere, placed by the biome rules below (the old behaviour). Filled, the seed picks one per 100 m cell and each biome places its own ground.")]
+    public List<TerrainBiome> biomes = new List<TerrainBiome>();
+
     [Header("Biome noise shape")]
     [Tooltip("Metres the biome noise lookup is pushed around by a second noise. 0 = off (old behaviour). ~8-14 gives organic, non-grid borders.")]
     public float biomeNoiseWarpMetres = 0f;

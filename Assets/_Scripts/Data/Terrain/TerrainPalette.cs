@@ -80,8 +80,11 @@ public class TerrainPalette : ScriptableObject
         if (groundMaterial.HasProperty("_LayerATileMetres"))
             groundMaterial.SetFloat("_LayerATileMetres", Mathf.Max(special1.tileSizeMetres, 0.1f));
         // The fifth layer is compiled out of the ground shader for every palette that has no art in the slot.
-        if (special1.layerTexture != null) groundMaterial.EnableKeyword(Special1ShaderKeyword);
+        bool usesSpecial1 = special1.layerTexture != null;
+        if (usesSpecial1) groundMaterial.EnableKeyword(Special1ShaderKeyword);
         else groundMaterial.DisableKeyword(Special1ShaderKeyword);
+        // The toggle float must agree, or the material inspector switches the keyword back off the next time it validates the material.
+        if (groundMaterial.HasProperty("_GroundSpecial1")) groundMaterial.SetFloat("_GroundSpecial1", usesSpecial1 ? 1f : 0f);
         SetTextureIfAssigned(groundMaterial, "_FringeTex", edgeFringeStrip);
         SetTextureIfAssigned(groundMaterial, "_CliffTex", cliffTexture);
 

@@ -51,6 +51,21 @@ public static class TerrainRandomWorldBuilder
         return TerrainTestWorldBuilder.BuildWorld(TerrainTestWorldBuilder.RandomWorldTarget, tilesPerSide, size => PopulateRandomWorld(size, seed));
     }
 
+    // A second target for trying generation changes: a build deletes its target's folder, and RandomWorld holds the owner's hand edits.
+    public static readonly TerrainTestWorldBuilder.TerrainWorldBuildTarget BiomeWorldTarget = new TerrainTestWorldBuilder.TerrainWorldBuildTarget
+    {
+        scenePath = "Assets/Scenes/BiomeWorld.unity",
+        tileFolder = "Assets/Terrain/BiomeWorld",
+        subSceneName = "BiomeWorld_Sub",
+        subScenePath = "Assets/Scenes/SubScenes/BiomeWorld_Sub.unity",
+        progressTitle = "Create Biome World"
+    };
+
+    public static string BuildBiomeWorld(int tilesPerSide, int seed)
+    {
+        return TerrainTestWorldBuilder.BuildWorld(BiomeWorldTarget, tilesPerSide, size => PopulateRandomWorld(size, seed));
+    }
+
     static void ReportStep(string label, float progress01)
     {
         EditorUtility.DisplayProgressBar("Create Random World", label, progress01);
@@ -75,6 +90,8 @@ public static class TerrainRandomWorldBuilder
             profile.biomeNoiseWarpMetres = 11f;
             profile.biomeNoiseWarpFrequency = 0.035f;
             profile.biomeNoiseRotationDegrees = 27f;
+            // Before the recipe: the landform planner reads each biome's share of plateaus and ponds. No biome assets = one biome everywhere, as before.
+            profile.biomes = TerrainBiomeAssets.LoadAllBiomes();
             TerrainWorldRecipe recipe = TerrainWorldRecipeBuilder.Build(seed, tilesPerSide, profile);
             profile = TerrainTestWorldContent.CreateAssetInTestFolder(profile, GenerationProfileName);
             if (profile == null) return;
@@ -123,7 +140,15 @@ public static class TerrainRandomWorldBuilder
             ReportStep("Rebuilding cliff edges", 0.65f);
             RebuildTilesThatHavePlateaus();
             ReportStep("Scattering props", 0.7f);
-            TerrainTestWorldContent.ScatterProps(seed * 31 + 7);
+            if (profile.biomes.Count > 0)
+            {
+                foreach (TerrainTile tile in UnityEngine.Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Include))
+                    TerrainBiomeScatter.Generate(tile, profile, seed * 31 + 7);
+            }
+            else
+            {
+                TerrainTestWorldContent.ScatterProps(seed * 31 + 7);
+            }
             TerrainTestWorldContent.ScatterDecals(seed * 17 + 3);
             ReportStep("Placing spawn markers", 0.8f);
             for (int index = 0; index < recipe.locations.Count; index++)

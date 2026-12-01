@@ -65,6 +65,21 @@ public static class TerrainWorldLandformPlanner
     private const float TierMinimumParentRadiusMetres = 15f;
     private const float RampFootprintSampleSpacingMetres = 4f;
 
+    private const float SquareKilometresPerTile = 0.01f;
+    private const int BiomeAttemptMultiplier = 10;
+    // Mesa is the widest kind: 22 m along, plus its 18 percent outline jitter.
+    private const float WidestPlateauBoundingRadiusMetres = 22f * 1.18f;
+
+    private sealed class BiomePlanContext
+    {
+        public List<TerrainBiome> biomes;
+        public int seed;
+        public float highestPlateauDensityPerSquareKilometre;
+        public float highestPondDensityPerSquareKilometre;
+        public float plateausPerSquareKilometreSummedOverTiles;
+        public float pondsPerSquareKilometreSummedOverTiles;
+    }
+
     private struct OccupiedDisc
     {
         public Vector2 centre;
@@ -80,29 +95,123 @@ public static class TerrainWorldLandformPlanner
         List<OccupiedDisc> occupied = new List<OccupiedDisc>();
         int tileCount = recipe.tilesPerSide * recipe.tilesPerSide;
 
-        int plateauCount = Mathf.Max(2, Mathf.RoundToInt(tileCount * PlateausPerTile));
-        int plateauAttemptsLeft = plateauCount * AttemptsPerLandform;
+        BiomePlanContext biomeContext = BuildBiomePlanContext(profile, recipe);
+        int plateauCount;
+        int pondCount;
+        int attemptsPerLandform = AttemptsPerLandform;
+        if (biomeContext == null)
+        {
+            plateauCount = Mathf.Max(2, Mathf.RoundToInt(tileCount * PlateausPerTile));
+            pondCount = Mathf.Max(1, Mathf.RoundToInt(tileCount * PondsPerTile));
+        }
+        else
+        {
+            plateauCount = Mathf.RoundToInt(biomeContext.plateausPerSquareKilometreSummedOverTiles * SquareKilometresPerTile);
+            pondCount = Mathf.RoundToInt(biomeContext.pondsPerSquareKilometreSummedOverTiles * SquareKilometresPerTile);
+            if (biomeContext.plateausPerSquareKilometreSummedOverTiles > 0f) plateauCount = Mathf.Max(2, plateauCount);
+            if (biomeContext.pondsPerSquareKilometreSummedOverTiles > 0f) pondCount = Mathf.Max(1, pondCount);
+            // Rejection against biome density wastes attempts in sparse biomes, so the budget grows to still fill their share.
+            attemptsPerLandform = AttemptsPerLandform * BiomeAttemptMultiplier;
+        }
+
+        int plateauAttemptsLeft = plateauCount * attemptsPerLandform;
         int placedGroundPlateaus = 0;
         while (placedGroundPlateaus < plateauCount && plateauAttemptsLeft > 0)
         {
             plateauAttemptsLeft--;
-            if (TryPlacePlateau(ref random, profile, recipe, occupied, placedGroundPlateaus)) placedGroundPlateaus++;
+            if (TryPlacePlateau(ref random, profile, recipe, occupied, placedGroundPlateaus, biomeContext)) placedGroundPlateaus++;
         }
 
-        int pondCount = Mathf.Max(1, Mathf.RoundToInt(tileCount * PondsPerTile));
-        int pondAttemptsLeft = pondCount * AttemptsPerLandform;
+        int pondAttemptsLeft = pondCount * attemptsPerLandform;
         while (recipe.ponds.Count < pondCount && pondAttemptsLeft > 0)
         {
             pondAttemptsLeft--;
-            TryPlacePond(ref random, profile, recipe, occupied);
+            TryPlacePond(ref random, profile, recipe, occupied, biomeContext);
         }
     }
 
-    private static bool TryPlacePlateau(ref Unity.Mathematics.Random random, TerrainGenerationProfile profile, TerrainWorldRecipe recipe,
-        List<OccupiedDisc> occupied, int placedSoFar)
+    // Null when the profile has no biomes, which keeps the original world-wide counts and random draws.
+    private static BiomePlanContext BuildBiomePlanContext(TerrainGenerationProfile profile, TerrainWorldRecipe recipe)
     {
-        // The first two are always a mesa and a low plateau, so even a 3 x 3 world shows a tall cliff with a ramp.
-        float kindRoll = placedSoFar == 0 ? 0f : placedSoFar == 1 ? 0.5f : random.NextFloat();
+        if (profile.biomes == null) return null;
+        BiomePlanContext context = new BiomePlanContext { biomes = profile.biomes, seed = profile.seed };
+        bool hasAnyBiome = false;
+        foreach (TerrainBiome biome in profile.biomes)
+        {
+            if (ReferenceEquals(biome, null)) continue;
+            hasAnyBiome = true;
+            context.highestPlateauDensityPerSquareKilometre = Mathf.Max(context.highestPlateauDensityPerSquareKilometre, PlateauDensityPerSquareKilometre(biome));
+            context.highestPondDensityPerSquareKilometre = Mathf.Max(context.highestPondDensityPerSquareKilometre, biome.landformMix.pondsPerSquareKilometre);
+        }
+        if (!hasAnyBiome) return null;
+
+        float tileMetres = TerrainBiomeLookup.BiomeCellMetres;
+        for (int tileRow = 0; tileRow < recipe.tilesPerSide; tileRow++)
+        {
+            for (int tileColumn = 0; tileColumn < recipe.tilesPerSide; tileColumn++)
+            {
+                Vector2 tileCentre = new Vector2(
+                    -recipe.worldHalfExtentMetres + (tileColumn + 0.5f) * tileMetres,
+                    -recipe.worldHalfExtentMetres + (tileRow + 0.5f) * tileMetres);
+                TerrainBiome cellBiome = TerrainBiomeLookup.CellBiome(profile.biomes, profile.seed, TerrainBiomeLookup.CellOf(tileCentre));
+                if (ReferenceEquals(cellBiome, null)) continue;
+                context.plateausPerSquareKilometreSummedOverTiles += PlateauDensityPerSquareKilometre(cellBiome);
+                context.pondsPerSquareKilometreSummedOverTiles += cellBiome.landformMix.pondsPerSquareKilometre;
+            }
+        }
+        return context;
+    }
+
+    private static float PlateauDensityPerSquareKilometre(TerrainBiome biome)
+    {
+        return biome.landformMix.mesasPerSquareKilometre + biome.landformMix.tiersPerSquareKilometre + biome.landformMix.lowPlateausPerSquareKilometre;
+    }
+
+    private static bool BiomeAcceptsSite(ref Unity.Mathematics.Random random, BiomePlanContext context, Vector2 site, bool forPond, out TerrainBiome biomeAtSite)
+    {
+        biomeAtSite = TerrainBiomeLookup.BiomeAt(context.biomes, context.seed, site).biome;
+        float highest = forPond ? context.highestPondDensityPerSquareKilometre : context.highestPlateauDensityPerSquareKilometre;
+        if (ReferenceEquals(biomeAtSite, null) || highest <= 0f) return false;
+        float density = forPond ? biomeAtSite.landformMix.pondsPerSquareKilometre : PlateauDensityPerSquareKilometre(biomeAtSite);
+        return random.NextFloat() < density / highest;
+    }
+
+    private static bool TryPlacePlateau(ref Unity.Mathematics.Random random, TerrainGenerationProfile profile, TerrainWorldRecipe recipe,
+        List<OccupiedDisc> occupied, int placedSoFar, BiomePlanContext biomeContext)
+    {
+        float kindRoll;
+        bool biomeForcesTier = false;
+        bool centreAlreadyDrawn = false;
+        Vector2 centre = Vector2.zero;
+        if (biomeContext == null)
+        {
+            // The first two are always a mesa and a low plateau, so even a 3 x 3 world shows a tall cliff with a ramp.
+            kindRoll = placedSoFar == 0 ? 0f : placedSoFar == 1 ? 0.5f : random.NextFloat();
+        }
+        else
+        {
+            // The site comes first here because the biome under it decides the kind; the widest plateau's bounds keep the draw inside the world.
+            float siteLimit = recipe.worldHalfExtentMetres - WorldEdgeMarginMetres - WidestPlateauBoundingRadiusMetres;
+            if (siteLimit <= 0f) return false;
+            centre = new Vector2(random.NextFloat(-siteLimit, siteLimit), random.NextFloat(-siteLimit, siteLimit));
+            centreAlreadyDrawn = true;
+            if (!BiomeAcceptsSite(ref random, biomeContext, centre, false, out TerrainBiome biomeAtSite)) return false;
+            TerrainBiomeLandformMix mix = biomeAtSite.landformMix;
+            float mixTotal = mix.mesasPerSquareKilometre + mix.tiersPerSquareKilometre + mix.lowPlateausPerSquareKilometre;
+            float biomeRoll = random.NextFloat() * mixTotal;
+            if (biomeRoll < mix.mesasPerSquareKilometre) kindRoll = 0f;
+            else if (biomeRoll < mix.mesasPerSquareKilometre + mix.tiersPerSquareKilometre)
+            {
+                kindRoll = 0f;
+                biomeForcesTier = true;
+            }
+            else
+            {
+                // Shelf keeps today's rule, a share of the low-plateau kind: 0.25 of the 0.6 that is not mesa.
+                float lowShare = (biomeRoll - mix.mesasPerSquareKilometre - mix.tiersPerSquareKilometre) / Mathf.Max(mix.lowPlateausPerSquareKilometre, 0.0001f);
+                kindRoll = lowShare < 0.35f / 0.6f ? 0.5f : 0.9f;
+            }
+        }
         TerrainRecipePlateau plateau = new TerrainRecipePlateau();
         float radiusAlong;
         float radiusAcross;
@@ -136,7 +245,7 @@ public static class TerrainWorldLandformPlanner
         float boundingRadius = Mathf.Max(radiusAlong, radiusAcross) * (1f + outlineJitterFraction);
         float limit = recipe.worldHalfExtentMetres - WorldEdgeMarginMetres - boundingRadius;
         if (limit <= 0f) return false;
-        Vector2 centre = new Vector2(random.NextFloat(-limit, limit), random.NextFloat(-limit, limit));
+        if (!centreAlreadyDrawn) centre = new Vector2(random.NextFloat(-limit, limit), random.NextFloat(-limit, limit));
         int controlPointCount = Mathf.Clamp(Mathf.RoundToInt((radiusAlong + radiusAcross) * Mathf.PI / 9f), 8, 12);
         // Drawn before the site test so a rejected site consumes the same random numbers as an accepted one.
         List<Vector2> outline = BuildLobedOutline(ref random, centre, radiusAlong, radiusAcross, yawRadians, controlPointCount, outlineJitterFraction);
@@ -159,7 +268,8 @@ public static class TerrainWorldLandformPlanner
         int plateauIndex = recipe.plateaus.Count;
         recipe.plateaus.Add(plateau);
 
-        bool wantsTier = plateau.kind == TerrainRecipePlateauKind.Mesa && radiusAlong >= TierMinimumParentRadiusMetres && tierRoll < TierChance;
+        bool tierRollPasses = biomeContext == null ? tierRoll < TierChance : biomeForcesTier;
+        bool wantsTier = plateau.kind == TerrainRecipePlateauKind.Mesa && radiusAlong >= TierMinimumParentRadiusMetres && tierRollPasses;
         if (wantsTier)
         {
             TerrainRecipePlateau tier = new TerrainRecipePlateau
@@ -178,14 +288,16 @@ public static class TerrainWorldLandformPlanner
         return true;
     }
 
-    private static void TryPlacePond(ref Unity.Mathematics.Random random, TerrainGenerationProfile profile, TerrainWorldRecipe recipe, List<OccupiedDisc> occupied)
+    private static void TryPlacePond(ref Unity.Mathematics.Random random, TerrainGenerationProfile profile, TerrainWorldRecipe recipe, List<OccupiedDisc> occupied,
+        BiomePlanContext biomeContext)
     {
         float radius = random.NextFloat(7f, 11f);
         float boundingRadius = radius * 1.1f;
         float limit = recipe.worldHalfExtentMetres - WorldEdgeMarginMetres - boundingRadius;
         if (limit <= 0f) return;
         Vector2 centre = new Vector2(random.NextFloat(-limit, limit), random.NextFloat(-limit, limit));
-        List<Vector2> outline = BuildLobedOutline(ref random, centre, radius, radius * random.NextFloat(0.75f, 1f), random.NextFloat(0f, Mathf.PI * 2f), 8, 0.1f);
+        if (biomeContext != null && !BiomeAcceptsSite(ref random, biomeContext, centre, true, out TerrainBiome pondBiome)) return;
+        List<Vector2> outline = BuildLobedOutline(ref random, centre, radius, radius *random.NextFloat(0.75f, 1f), random.NextFloat(0f, Mathf.PI * 2f), 8, 0.1f);
 
         // A pond levels the ground round itself; keep that level ground clear of the river's valley, which would tip it toward the river.
         if (!IsSiteFree(profile, recipe, occupied, centre, boundingRadius, PondLevelGroundBeyondRimMetres + TerrainWorldRecipeBuilder.RiverValleyHalfWidthMetres)) return;
