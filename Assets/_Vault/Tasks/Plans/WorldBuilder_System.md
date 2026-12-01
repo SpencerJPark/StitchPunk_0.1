@@ -265,3 +265,8 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
   (2) "Let me turn paint mode off": Paint / Select control at the top of the Plateaus pane (`TerrainTerraceBrush.PaintEnabled`). In Select
   every click selects, handles still drag, the brush circle is hidden and the Brush card is disabled. Capture `ui_after_select_mode/`.
   Not verified: the Select mode in the Scene view by hand.
+- [x] **Pit ramps, owner 2026-11-30, commit 6a833705.** The ramp with no flat part was one added to a pit. There the path runs inside the pit
+  and goes down, and the level stretch was at the far end (the pit floor). It is now at the start, level with the ground outside. Test
+  `AlongWallRampIntoAPitStartsOnALevelLandingAtGroundLevelAndEndsOnThePitFloor` (revert-checked). The owner's own pit `Plateau (2)` was
+  rebuilt: offsets along its path read 0, 0, 0, then down to -3.80. Captures 17, 18. Its path is 13.9 m, not the 15.7 m asked: the outline
+  turns back on it, so it stops short (as designed, not reported in the UI). Not verified: a unit walking it in Play mode.
