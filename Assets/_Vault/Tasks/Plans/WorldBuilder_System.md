@@ -228,3 +228,8 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
   - Not verified: Play mode (captures are authoring renders); the river from a gameplay camera on the steepest 40 m, where the channel is a
     straight chute and its source end is blunt with a slightly torn edge (capture 03, top); seeds other than 20261132 by eye. The rebuilt
     RandomWorld assets are not committed (the world's files were already uncommitted before this step).
+- [ ] **Step 2 (F3), looked at 2026-11-30, nothing changed yet.** On the rebuilt RandomWorld, `Mesa_0`'s ramp sides already go through the
+  wall path: `EmitWallPiece` runs wherever the offset jumps, so both sides have the block relief, the drawn formation, a rim cap on the ramp
+  surface (about 0.7 m, ragged drawn edge) and the foot skirt. Captures 06-10. The spec's symptom (no rim cap, streaks) does not reproduce.
+  From a low side camera the cap lies flat on the ramp, so the rim reads as a straight grass edge over a dark face. Waiting on the owner to
+  say what still reads wrong before touching the accepted wall code. F4 has not started.
