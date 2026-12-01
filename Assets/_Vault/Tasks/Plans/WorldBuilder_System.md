@@ -281,3 +281,31 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
     stand-in vertices now read within 0.03 m of the real ground plus plateau.
   - Not verified: either one in Play mode. Units below a wall are assumed still blocked (the collider still reaches the rim); AI is
     assumed not to path off cliffs (nav cells along a wall are still wall cells).
+- [x] **Before step 4, owner answers 2026-12-01, commit a89c93ab.** Handle gestures: all worked. Walk-off and far view in Play mode: not checked yet,
+  still unverified. Ramps card now says when a path is cut short ("Path stops at 13.9 of 15.7 m: the outline turns back on it."), captures
+  `Tasks/Captures/WorldBuilder_2026-12-01/ui_ramp_warning_wide` (420 pt) and `_narrow` (250 pt); the line wraps, nothing clips. No "before"
+  capture was taken: the before state is yesterday's `ui_after/`. Far view bakes into `<world tile folder>/Strategic`; RandomWorld re-baked
+  there (4 chunks, SubScenes re-pointed, no duplicates). `Assets/Terrain/Strategic` still holds RandomWorld's older bake as uncommitted changes.
+- [ ] **Step 4 (biomes): B2, B1, B3, B4, B5 built 2026-12-01 (commits 5c4b4f99, 7fc8a8ac, and the B5 commit). B6 and B7 are NOT built.**
+  - B2 (owner: one spare slot): `Special1` is white in the mask and inverted alpha in the distance texture, so no tile needs migrating. Drawn
+    by the ground shader only when the palette has art in the slot. BC7 edge error with the slot in use 0.35 m worst / 0.02 m mean (0.28 m
+    worst without). Captures 19, 19b (test patch). `special2` does not exist.
+  - B1: `TerrainBiome` as specced, plus `scatterSet` + `scatterSetDensityScale` (the Forest biome is "what generation does today", which is a
+    scatter set, not a spawnable list) and `exactGroundRules` (same reason). `spawnables` work but no asset uses them yet.
+  - B3: Forest, Grassland, Farmland in `Assets/Terrain/Biomes/` with palettes `Palette_<name>`. Meadow and wheat ground are placeholders from
+    `Tools/terrain_edge_mock/biome_fill_placeholders.py`. Farmland has NO wheat spawnable (no wheat prefab exists) and uses the forest trees.
+  - B4: `TerrainBiomeLookup.BiomeAt`; seed picks one biome per cell. With seed 20261132 all three appear in the middle 3 x 3.
+  - B5 (owner: borders inside tiles), measured first: a border tile costs four mask taps and one atlas tap, about +0.06 ms per 1080p frame on
+    this PC (1.69 to 1.75 ms, 60 frames, full-screen ground); not measured on a Switch. Built as a mask plus a colour RATIO per slot
+    (`TerrainBiomeBorderBaker`), not a second set of textures: the other biome's ground is this tile's texture scaled to the other palette's
+    average colour. It borrows the other biome's Special 1 art when this palette has none. Captures 24 (test patch), 25, 26 (real border).
+  - Tested in `BiomeWorld` (`BuildBiomeWorld(3, 20261132)`, 100 s), NOT RandomWorld: a rebuild would delete the owner's pit. RandomWorld has
+    no biomes until it is rebuilt. BiomeWorld's scene and tiles are not committed.
+  - Tests: 1347 green. Revert checks run for every new test; three that could not be made to fail were deleted.
+  - Not verified / known gaps: Play mode; nav cost and tufts on Special 1 (code only); a spawnable that lists Special 1 (code only); the far view
+    of a border tile (the stand-in copies the tile material, the composite has no biome mask, so zoomed out a border tile shows one biome);
+    a faint colour step can show at a tile seam along a border (capture 25, left) because one side is real texture and the other a ratio;
+    three biomes meeting in one tile draw the third as the second; ground shares hold over a few hundred metres, not inside one tile; the
+    ink-look and fringe shader paths ignore Special 1 and biome borders (every current scene uses the edge-tile path); the Paint tab's fifth
+    row reads "Special1" and has no capture; the first top-down capture shows tree cards with a thin outline box, not looked into.
+  - B6 not built: all three palettes share one cliff texture, so there is nothing to blend yet and no way to judge it. B7 not built.
