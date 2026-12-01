@@ -12,7 +12,7 @@ public class TerrainEditorWindow : EditorWindow
     const int PanelCount = 11;
     const string FooterSeparator = "  \u2022  ";
 
-    static readonly string[] TabLabels = { "World", "Sculpt", "Terraces", "Paint", "Features", "Roads", "Water", "Decals", "Props", "Generate", "Nav" };
+    static readonly string[] TabLabels = { "World", "Sculpt", "Plateaus", "Paint", "Features", "Roads", "Water", "Decals", "Props", "Generate", "Nav" };
     // Monochrome editor built-in icons (verified to resolve), one weight like the rest of the rail (R21).
     static readonly string[] TabIcons =
     {

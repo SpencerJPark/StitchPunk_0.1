@@ -22,16 +22,18 @@ public static class TerrainPlateauBrushCommands
     private const float FootprintMarginMetres = 2f;
     private const float SmallestPieceAreaSquareMetres = 6f;
 
-    // Returns every plateau the stroke created or reshaped. stackOnto: the plateau whose top the stroke is drawn on, or null for the ground.
+    // Returns every plateau the stroke created or reshaped. The height is measured from the sculpted ground, whatever the stroke
+    // passes over: a spot only changes where the brush is higher than what stands there (or deeper, for a negative height).
     public static List<TerrainPlateau> ApplyStroke(IReadOnlyList<Vector2> dabCentresWorld, float radiusMetres, TerrainPlateauStrokeMode mode,
-        float heightMetres, TerrainCliffStyle cliffStyle, TerrainPlateau stackOnto)
+        float heightAboveGroundMetres, TerrainCliffStyle cliffStyle)
     {
         List<TerrainPlateau> changed = new List<TerrainPlateau>();
         if (dabCentresWorld == null || dabCentresWorld.Count == 0 || radiusMetres <= 0f) return changed;
+        if (mode == TerrainPlateauStrokeMode.Raise && Mathf.Abs(heightAboveGroundMetres) <= SameHeightToleranceMetres) return changed;
 
         List<float2> dabs = new List<float2>(dabCentresWorld.Count);
-        float2 strokeMinimum = new float2(float.MaxValue, float.MaxValue);
-        float2 strokeMaximum = new float2(float.MinValue, float.MinValue);
+        float2 boundsMinimum = new float2(float.MaxValue, float.MaxValue);
+        float2 boundsMaximum = new float2(float.MinValue, float.MinValue);
         for (int dabIndex = 0; dabIndex < dabCentresWorld.Count; dabIndex++)
         {
             float2 dab = new float2(dabCentresWorld[dabIndex].x, dabCentresWorld[dabIndex].y);
@@ -43,29 +45,41 @@ public static class TerrainPlateauBrushCommands
                 for (int extraIndex = 1; extraIndex <= extraDabs; extraIndex++) dabs.Add(math.lerp(previousDab, dab, extraIndex / (float)(extraDabs + 1)));
             }
             dabs.Add(dab);
-            strokeMinimum = math.min(strokeMinimum, dab - radiusMetres);
-            strokeMaximum = math.max(strokeMaximum, dab + radiusMetres);
+            boundsMinimum = math.min(boundsMinimum, dab - radiusMetres);
+            boundsMaximum = math.max(boundsMaximum, dab + radiusMetres);
         }
 
+        // Every level of every stack the stroke passes over: the height rule compares the brush with what stands at each spot.
         List<TerrainPlateau> touched = new List<TerrainPlateau>();
         List<List<float2>> touchedOutlines = new List<List<float2>>();
         foreach (TerrainPlateau candidate in TerrainSurfaceTileAssembly.FindLoadedPlateaus())
         {
-            if (!IsBrushEditable(candidate) || candidate.parent != stackOnto || candidate == stackOnto) continue;
+            if (!IsBrushEditable(candidate)) continue;
             List<float2> outline = candidate.BuildDetailedOutlineWorld();
             if (outline.Count < 3 || !StrokeTouchesOutline(dabs, radiusMetres, outline)) continue;
             touched.Add(candidate);
             touchedOutlines.Add(outline);
+            GrowBounds(outline, ref boundsMinimum, ref boundsMaximum);
         }
+
+        TerrainPlateauFootprint strokeMask = new TerrainPlateauFootprint(boundsMinimum - FootprintMarginMetres, boundsMaximum + FootprintMarginMetres);
+        strokeMask.StampStroke(dabs, radiusMetres, true);
 
         Undo.IncrementCurrentGroup();
         Undo.SetCurrentGroupName(mode == TerrainPlateauStrokeMode.Raise ? "Brush plateau" : "Carve plateau");
         if (mode == TerrainPlateauStrokeMode.Carve)
-            Carve(dabs, radiusMetres, strokeMinimum, strokeMaximum, touched, touchedOutlines, changed);
+        {
+            for (int touchedIndex = 0; touchedIndex < touched.Count; touchedIndex++)
+                CarveMaskOutOf(touched[touchedIndex], touchedOutlines[touchedIndex], strokeMask, changed);
+        }
         else
-            Raise(dabs, radiusMetres, strokeMinimum, strokeMaximum, touched, touchedOutlines, heightMetres, cliffStyle, stackOnto, changed);
+        {
+            RaiseOrDigOneLevel(strokeMask, null, 0f, heightAboveGroundMetres, cliffStyle, touched, touchedOutlines, changed);
+        }
+        RaiseChanged(changed);
         ClearScatterUnder(touchedOutlines, changed);
         Undo.CollapseUndoOperations(Undo.GetCurrentGroup());
+        changed.RemoveAll((TerrainPlateau plateau) => plateau == null);
         return changed;
     }
 
@@ -87,115 +101,225 @@ public static class TerrainPlateauBrushCommands
         }
     }
 
-    // River channels and hollows are shaped by their river or pond, not by the plateau brush.
+    // A river channel is traced from its river and a pond's hollow carries its water, so the brush leaves both alone.
     public static bool IsBrushEditable(TerrainPlateau plateau)
     {
-        return plateau != null && plateau.heightMetres > 0f && plateau.GetComponent<TerrainRiverBankChannel>() == null;
+        if (plateau == null || plateau.GetComponent<TerrainRiverBankChannel>() != null) return false;
+        foreach (TerrainWaterBody body in Object.FindObjectsByType<TerrainWaterBody>(FindObjectsInactive.Exclude))
+            if (body.fitsHollow == plateau) return false;
+        return true;
     }
 
-    public static TerrainPlateau FindBrushEditablePlateauAt(Vector2 worldPoint, TerrainPlateau parentLevel)
+    // The plateau whose top is under the point: the highest level of the stack there.
+    public static TerrainPlateau FindTopmostBrushEditablePlateauAt(Vector2 worldPoint)
     {
         TerrainPlateau found = null;
+        int foundStackDepth = -1;
         foreach (TerrainPlateau candidate in TerrainSurfaceTileAssembly.FindLoadedPlateaus())
         {
-            if (!IsBrushEditable(candidate) || candidate.parent != parentLevel) continue;
-            if (PointInPolygon(new float2(worldPoint.x, worldPoint.y), candidate.BuildDetailedOutlineWorld())) found = candidate;
+            if (!IsBrushEditable(candidate)) continue;
+            int stackDepth = 0;
+            for (TerrainPlateau ancestor = candidate.parent; ancestor != null && stackDepth < 16; ancestor = ancestor.parent) stackDepth++;
+            if (stackDepth <= foundStackDepth) continue;
+            if (!PointInPolygon(new float2(worldPoint.x, worldPoint.y), candidate.BuildDetailedOutlineWorld())) continue;
+            found = candidate;
+            foundStackDepth = stackDepth;
         }
         return found;
     }
 
-    private static void Raise(List<float2> dabs, float radiusMetres, float2 strokeMinimum, float2 strokeMaximum, List<TerrainPlateau> touched,
-        List<List<float2>> touchedOutlines, float heightMetres, TerrainCliffStyle cliffStyle, TerrainPlateau stackOnto, List<TerrainPlateau> changed)
+    // Removes a plateau together with everything stacked on it (its ramps are its children and go with it).
+    public static void DeletePlateauAndItsStack(TerrainPlateau plateau)
     {
-        // A stroke that starts inside a plateau grows that plateau, whatever the panel's height says.
-        TerrainPlateau survivor = null;
-        for (int touchedIndex = 0; touchedIndex < touched.Count; touchedIndex++)
-        {
-            if (PointInPolygon(dabs[0], touchedOutlines[touchedIndex]))
-            {
-                survivor = touched[touchedIndex];
-                heightMetres = survivor.heightMetres;
-                cliffStyle = survivor.cliffStyle;
-                break;
-            }
-        }
+        if (plateau == null) return;
+        List<TerrainPlateau> doomed = new List<TerrainPlateau> { plateau };
+        TerrainPlateau[] everyPlateau = Object.FindObjectsByType<TerrainPlateau>(FindObjectsInactive.Include);
+        for (int doomedIndex = 0; doomedIndex < doomed.Count; doomedIndex++)
+            foreach (TerrainPlateau stacked in everyPlateau)
+                if (stacked.parent == doomed[doomedIndex] && !doomed.Contains(stacked)) doomed.Add(stacked);
 
-        // Plateaus of the same height and style that the stroke touches become one with it.
+        Undo.IncrementCurrentGroup();
+        Undo.SetCurrentGroupName("Delete plateau");
+        // Top of the stack first, so no plateau is ever left pointing at a destroyed parent.
+        for (int doomedIndex = doomed.Count - 1; doomedIndex >= 0; doomedIndex--)
+        {
+            Scene scene = doomed[doomedIndex].gameObject.scene;
+            Undo.DestroyObjectImmediate(doomed[doomedIndex].gameObject);
+            if (scene.IsValid()) EditorSceneManager.MarkSceneDirty(scene);
+        }
+        Undo.CollapseUndoOperations(Undo.GetCurrentGroup());
+    }
+
+    public static void ChangeHeight(TerrainPlateau plateau, float deltaMetres)
+    {
+        if (plateau == null) return;
+        float newHeightMetres = plateau.heightMetres + deltaMetres;
+        // A plateau never crosses the ground: a raised one stays raised, a pit stays a pit.
+        if (Mathf.Abs(newHeightMetres) < SmallestHeightMetres || (newHeightMetres > 0f) != (plateau.heightMetres > 0f)) return;
+        Undo.RecordObject(plateau, "Change plateau height");
+        plateau.heightMetres = newHeightMetres;
+        EditorUtility.SetDirty(plateau);
+        RaiseChanged(new List<TerrainPlateau> { plateau });
+    }
+
+    public const float SmallestHeightMetres = 0.25f;
+
+    // One level of a stack. region is where the stroke still has to act at this level; parentLevel is the plateau whose top this
+    // level stands on (null = the ground) and parentTopAboveGroundMetres how high that top is.
+    private static void RaiseOrDigOneLevel(TerrainPlateauFootprint region, TerrainPlateau parentLevel, float parentTopAboveGroundMetres,
+        float heightAboveGroundMetres, TerrainCliffStyle cliffStyle, List<TerrainPlateau> touched, List<List<float2>> touchedOutlines, List<TerrainPlateau> changed)
+    {
+        float heightAboveParentMetres = heightAboveGroundMetres - parentTopAboveGroundMetres;
+        if (Mathf.Abs(heightAboveParentMetres) <= SameHeightToleranceMetres) return;
+        bool strokeDigs = heightAboveParentMetres < 0f;
+
         List<TerrainPlateau> merged = new List<TerrainPlateau>();
-        float2 boundsMinimum = strokeMinimum;
-        float2 boundsMaximum = strokeMaximum;
         List<List<float2>> mergedOutlines = new List<List<float2>>();
+        List<TerrainPlateau> standingOnTheNewLevel = new List<TerrainPlateau>();
+        List<float> heightsAboveTheNewLevel = new List<float>();
+        List<TerrainPlateau> buriedByTheNewLevel = new List<TerrainPlateau>();
         for (int touchedIndex = 0; touchedIndex < touched.Count; touchedIndex++)
         {
-            TerrainPlateau candidate = touched[touchedIndex];
-            bool sameKind = Mathf.Abs(candidate.heightMetres - heightMetres) <= SameHeightToleranceMetres && candidate.cliffStyle == cliffStyle;
-            if (candidate != survivor && !sameKind) continue;
-            merged.Add(candidate);
-            mergedOutlines.Add(touchedOutlines[touchedIndex]);
-            GrowBounds(touchedOutlines[touchedIndex], ref boundsMinimum, ref boundsMaximum);
-        }
-        if (survivor == null && merged.Count > 0) survivor = merged[0];
+            TerrainPlateau sibling = touched[touchedIndex];
+            if (sibling == null || sibling.parent != parentLevel) continue;
+            List<float2> siblingOutline = touchedOutlines[touchedIndex];
+            TerrainPlateauFootprint overlap = region.EmptyWithSameBounds();
+            overlap.StampPolygon(siblingOutline, true);
+            int siblingCellCount = overlap.FilledCellCount;
+            overlap.KeepOnlyWhereAlsoFilledIn(region);
+            if (overlap.IsEmpty) continue;
+            bool strokeCoversAllOfSibling = overlap.FilledCellCount == siblingCellCount;
 
-        TerrainPlateauFootprint footprint = new TerrainPlateauFootprint(boundsMinimum - FootprintMarginMetres, boundsMaximum + FootprintMarginMetres);
-        for (int mergedIndex = 0; mergedIndex < mergedOutlines.Count; mergedIndex++) footprint.StampPolygon(mergedOutlines[mergedIndex], true);
-        footprint.StampStroke(dabs, radiusMetres, true);
-        List<List<float2>> outlines = KeepPiecesWorthKeeping(footprint.TraceControlOutlines());
+            if (Mathf.Abs(sibling.heightMetres - heightAboveParentMetres) <= SameHeightToleranceMetres && sibling.cliffStyle == cliffStyle)
+            {
+                merged.Add(sibling);
+                mergedOutlines.Add(siblingOutline);
+                continue;
+            }
+
+            bool siblingDigs = sibling.heightMetres < 0f;
+            if (strokeCoversAllOfSibling && !siblingDigs && !strokeDigs)
+            {
+                // A plateau is one outline with no hole, so the new level runs under a plateau the stroke surrounds:
+                // what is higher ends up standing on the new level, what is lower is buried by it.
+                SortSurroundedStack(sibling, sibling.heightMetres, heightAboveParentMetres, standingOnTheNewLevel, heightsAboveTheNewLevel, buriedByTheNewLevel);
+                continue;
+            }
+            bool strokeGoesFurther = siblingDigs == strokeDigs && Mathf.Abs(sibling.heightMetres) < Mathf.Abs(heightAboveParentMetres);
+            if (siblingDigs && (!strokeDigs || strokeGoesFurther))
+            {
+                // The pit gives way: filled in where a plateau is raised over it, replaced where a deeper pit is dug.
+                CarveMaskOutOf(sibling, siblingOutline, region, changed);
+                continue;
+            }
+            // A lower plateau gets the difference stacked on its top; a higher one is left as it is.
+            if (!siblingDigs && strokeGoesFurther)
+                RaiseOrDigOneLevel(overlap, sibling, parentTopAboveGroundMetres + sibling.heightMetres, heightAboveGroundMetres, cliffStyle, touched, touchedOutlines, changed);
+            region.StampPolygon(siblingOutline, false);
+        }
+        if (region.IsEmpty) return;
+
+        for (int mergedIndex = 0; mergedIndex < mergedOutlines.Count; mergedIndex++) region.StampPolygon(mergedOutlines[mergedIndex], true);
+        List<List<float2>> outlines = KeepPiecesWorthKeeping(region.TraceControlOutlines());
         if (outlines.Count == 0) return;
 
         List<TerrainRamp> rampsToKeep = new List<TerrainRamp>();
         List<float2> rampEdgePoints = new List<float2>();
         for (int mergedIndex = 0; mergedIndex < merged.Count; mergedIndex++) CollectRamps(merged[mergedIndex], rampsToKeep, rampEdgePoints);
 
-        if (survivor == null) survivor = CreatePlateau(outlines[0], heightMetres, cliffStyle, stackOnto, null);
+        List<TerrainPlateau> pieces = new List<TerrainPlateau>();
+        TerrainPlateau survivor = merged.Count > 0 ? merged[0] : null;
+        if (survivor == null) survivor = CreatePlateau(outlines[0], heightAboveParentMetres, cliffStyle, parentLevel, null);
         else SetOutline(survivor, outlines[0]);
-        changed.Add(survivor);
+        pieces.Add(survivor);
         for (int outlineIndex = 1; outlineIndex < outlines.Count; outlineIndex++)
-            changed.Add(CreatePlateau(outlines[outlineIndex], heightMetres, cliffStyle, stackOnto, survivor));
+            pieces.Add(CreatePlateau(outlines[outlineIndex], heightAboveParentMetres, cliffStyle, parentLevel, survivor));
 
-        ReanchorRamps(rampsToKeep, rampEdgePoints, changed);
+        ReanchorRamps(rampsToKeep, rampEdgePoints, pieces);
         for (int mergedIndex = 0; mergedIndex < merged.Count; mergedIndex++)
         {
             if (merged[mergedIndex] == survivor) continue;
             ReparentStackedChildren(merged[mergedIndex], survivor);
             Undo.DestroyObjectImmediate(merged[mergedIndex].gameObject);
         }
-        RaiseChanged(changed);
+        changed.AddRange(pieces);
+
+        for (int standingIndex = 0; standingIndex < standingOnTheNewLevel.Count; standingIndex++)
+        {
+            TerrainPlateau standing = standingOnTheNewLevel[standingIndex];
+            float2 standingCentre = new float2(standing.transform.position.x, standing.transform.position.z);
+            TerrainPlateau pieceUnderIt = pieces[0];
+            for (int pieceIndex = 1; pieceIndex < pieces.Count; pieceIndex++)
+                if (PointInPolygon(standingCentre, outlines[pieceIndex])) pieceUnderIt = pieces[pieceIndex];
+            Undo.RecordObject(standing, "Brush plateau");
+            standing.parent = pieceUnderIt;
+            standing.heightMetres = heightsAboveTheNewLevel[standingIndex];
+            EditorUtility.SetDirty(standing);
+            changed.Add(standing);
+        }
+        for (int buriedIndex = buriedByTheNewLevel.Count - 1; buriedIndex >= 0; buriedIndex--)
+            Undo.DestroyObjectImmediate(buriedByTheNewLevel[buriedIndex].gameObject);
     }
 
-    private static void Carve(List<float2> dabs, float radiusMetres, float2 strokeMinimum, float2 strokeMaximum, List<TerrainPlateau> touched,
-        List<List<float2>> touchedOutlines, List<TerrainPlateau> changed)
+    private static void SortSurroundedStack(TerrainPlateau plateau, float topAboveThisLevelMetres, float newLevelHeightMetres,
+        List<TerrainPlateau> standingOnTheNewLevel, List<float> heightsAboveTheNewLevel, List<TerrainPlateau> buriedByTheNewLevel)
     {
-        for (int touchedIndex = 0; touchedIndex < touched.Count; touchedIndex++)
+        if (topAboveThisLevelMetres > newLevelHeightMetres + SameHeightToleranceMetres)
         {
-            TerrainPlateau plateau = touched[touchedIndex];
-            float2 boundsMinimum = strokeMinimum;
-            float2 boundsMaximum = strokeMaximum;
-            GrowBounds(touchedOutlines[touchedIndex], ref boundsMinimum, ref boundsMaximum);
-            TerrainPlateauFootprint footprint = new TerrainPlateauFootprint(boundsMinimum - FootprintMarginMetres, boundsMaximum + FootprintMarginMetres);
-            footprint.StampPolygon(touchedOutlines[touchedIndex], true);
-            footprint.StampStroke(dabs, radiusMetres, false);
-            List<List<float2>> outlines = KeepPiecesWorthKeeping(footprint.TraceControlOutlines());
-
-            if (outlines.Count == 0)
-            {
-                // Carved away entirely. Its tiles are raised by the plateau's own OnDisable.
-                Undo.DestroyObjectImmediate(plateau.gameObject);
-                continue;
-            }
-
-            List<TerrainRamp> ramps = new List<TerrainRamp>();
-            List<float2> rampEdgePoints = new List<float2>();
-            CollectRamps(plateau, ramps, rampEdgePoints);
-            List<TerrainPlateau> pieces = new List<TerrainPlateau>();
-            SetOutline(plateau, outlines[0]);
-            pieces.Add(plateau);
-            // A carve that cuts a plateau in two makes two objects.
-            for (int outlineIndex = 1; outlineIndex < outlines.Count; outlineIndex++)
-                pieces.Add(CreatePlateau(outlines[outlineIndex], plateau.heightMetres, plateau.cliffStyle, plateau.parent, plateau));
-            ReanchorRamps(ramps, rampEdgePoints, pieces);
-            changed.AddRange(pieces);
+            standingOnTheNewLevel.Add(plateau);
+            heightsAboveTheNewLevel.Add(topAboveThisLevelMetres - newLevelHeightMetres);
+            return;
         }
-        RaiseChanged(changed);
+        buriedByTheNewLevel.Add(plateau);
+        foreach (TerrainPlateau stacked in Object.FindObjectsByType<TerrainPlateau>(FindObjectsInactive.Include))
+            if (stacked.parent == plateau)
+                SortSurroundedStack(stacked, topAboveThisLevelMetres + stacked.heightMetres, newLevelHeightMetres, standingOnTheNewLevel, heightsAboveTheNewLevel, buriedByTheNewLevel);
+    }
+
+    private static void CarveMaskOutOf(TerrainPlateau plateau, List<float2> plateauOutline, TerrainPlateauFootprint maskToRemove, List<TerrainPlateau> changed)
+    {
+        if (plateau == null) return;
+        TerrainPlateauFootprint footprint = maskToRemove.EmptyWithSameBounds();
+        footprint.StampPolygon(plateauOutline, true);
+        footprint.ClearWhereFilledIn(maskToRemove);
+        List<List<float2>> outlines = KeepPiecesWorthKeeping(footprint.TraceControlOutlines());
+
+        if (outlines.Count == 0)
+        {
+            // Carved away entirely. Its tiles are raised by the plateau's own OnDisable.
+            Undo.DestroyObjectImmediate(plateau.gameObject);
+            return;
+        }
+
+        List<TerrainRamp> ramps = new List<TerrainRamp>();
+        List<float2> rampEdgePoints = new List<float2>();
+        CollectRamps(plateau, ramps, rampEdgePoints);
+        List<TerrainPlateau> pieces = new List<TerrainPlateau>();
+        SetOutline(plateau, outlines[0]);
+        pieces.Add(plateau);
+        // A carve that cuts a plateau in two makes two objects.
+        for (int outlineIndex = 1; outlineIndex < outlines.Count; outlineIndex++)
+            pieces.Add(CreatePlateau(outlines[outlineIndex], plateau.heightMetres, plateau.cliffStyle, plateau.parent, plateau));
+        ReanchorRamps(ramps, rampEdgePoints, pieces);
+        if (pieces.Count > 1) MoveStackedChildrenOntoThePieceUnderThem(plateau, pieces, outlines);
+        changed.AddRange(pieces);
+    }
+
+    private static void MoveStackedChildrenOntoThePieceUnderThem(TerrainPlateau cutPlateau, List<TerrainPlateau> pieces, List<List<float2>> pieceOutlines)
+    {
+        foreach (TerrainPlateau stacked in Object.FindObjectsByType<TerrainPlateau>(FindObjectsInactive.Include))
+        {
+            if (stacked.parent != cutPlateau) continue;
+            float2 stackedCentre = new float2(stacked.transform.position.x, stacked.transform.position.z);
+            for (int pieceIndex = 1; pieceIndex < pieces.Count; pieceIndex++)
+            {
+                if (!PointInPolygon(stackedCentre, pieceOutlines[pieceIndex])) continue;
+                Undo.RecordObject(stacked, "Carve plateau");
+                stacked.parent = pieces[pieceIndex];
+                EditorUtility.SetDirty(stacked);
+                break;
+            }
+        }
     }
 
     private static List<List<float2>> KeepPiecesWorthKeeping(List<List<float2>> outlines)

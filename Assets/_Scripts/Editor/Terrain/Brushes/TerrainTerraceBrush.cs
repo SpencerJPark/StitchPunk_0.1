@@ -13,8 +13,9 @@ public static class TerrainTerraceBrush
 
     private static readonly Color RaiseStrokeColor = new Color(0.55f, 0.85f, 0.45f, 0.22f);
     private static readonly Color CarveStrokeColor = new Color(0.95f, 0.45f, 0.35f, 0.22f);
-    private const float MinHeightMetres = 0.5f;
-    private const float MaxHeightMetres = 12f;
+    public const float MinHeightMetres = -12f;
+    public const float MaxHeightMetres = 12f;
+    private const float HeightKeyStepMetres = 0.5f;
     private const string RockCliffStylePath = "Assets/ScriptableObjects/Terrain/CliffStyles/CliffStyle_Rock.asset";
 
     private static float brushRadiusMetres = 6f;
@@ -22,7 +23,6 @@ public static class TerrainTerraceBrush
     private static readonly System.Collections.Generic.List<Vector2> strokeDabs = new System.Collections.Generic.List<Vector2>();
     private static bool isStroking;
     private static bool strokeCarves;
-    private static TerrainPlateau strokeStacksOnto;
     private static bool isEnabled;
     private static bool hasHover;
     private static Vector3 hoverPoint;
@@ -41,7 +41,7 @@ public static class TerrainTerraceBrush
         }
     }
 
-    // Height of a new plateau above the ground, or above the top it is drawn on. Growing an existing plateau keeps that plateau's height.
+    // Measured from the sculpted ground, whatever the stroke passes over. Negative digs a pit.
     public static float PlateauHeightMetres
     {
         get { return plateauHeightMetres; }
@@ -58,7 +58,11 @@ public static class TerrainTerraceBrush
 
     public static string StatusText
     {
-        get { return "Plateau brush: " + plateauHeightMetres.ToString("0.#") + " m high, " + brushRadiusMetres.ToString("0.#") + " m wide"; }
+        get
+        {
+            string heightText = plateauHeightMetres < 0f ? (-plateauHeightMetres).ToString("0.#") + " m deep" : plateauHeightMetres.ToString("0.#") + " m high";
+            return "Plateau brush: " + heightText + ", " + brushRadiusMetres.ToString("0.#") + " m wide";
+        }
     }
 
     public static void Enable()
@@ -118,6 +122,19 @@ public static class TerrainTerraceBrush
                 BrushRadiusMetres = brushRadiusMetres + 1f;
                 currentEvent.Use();
             }
+            else if (SelectedEditablePlateau() != null)
+            {
+                if (currentEvent.keyCode == KeyCode.Delete || currentEvent.keyCode == KeyCode.Backspace)
+                {
+                    TerrainPlateauBrushCommands.DeletePlateauAndItsStack(SelectedEditablePlateau());
+                    currentEvent.Use();
+                }
+                else if (currentEvent.keyCode == KeyCode.PageUp || currentEvent.keyCode == KeyCode.PageDown)
+                {
+                    TerrainPlateauBrushCommands.ChangeHeight(SelectedEditablePlateau(), currentEvent.keyCode == KeyCode.PageUp ? HeightKeyStepMetres : -HeightKeyStepMetres);
+                    currentEvent.Use();
+                }
+            }
             return;
         }
 
@@ -130,7 +147,14 @@ public static class TerrainTerraceBrush
         hasHover = hitGround;
         if (hitGround) hoverPoint = hitPoint;
 
-        if (currentEvent.type == EventType.MouseDown && currentEvent.button == 0 && hitGround)
+        if (currentEvent.type == EventType.MouseDown && currentEvent.button == 0 && hitGround && (currentEvent.control || currentEvent.command))
+        {
+            // The brush owns the plain click, so picking a plateau to delete or raise needs its own gesture.
+            TerrainPlateau picked = TerrainPlateauBrushCommands.FindTopmostBrushEditablePlateauAt(new Vector2(hitPoint.x, hitPoint.z));
+            Selection.activeGameObject = picked != null ? picked.gameObject : null;
+            currentEvent.Use();
+        }
+        else if (currentEvent.type == EventType.MouseDown && currentEvent.button == 0 && hitGround)
         {
             BeginStroke(new Vector2(hitPoint.x, hitPoint.z), currentEvent.shift);
             GUIUtility.hotControl = controlId;
@@ -152,21 +176,18 @@ public static class TerrainTerraceBrush
         sceneView.Repaint();
     }
 
-    // Shift carves. A stroke that starts on the selected plateau's top starts a stacked plateau; one that starts on any other top grows it.
+    private static TerrainPlateau SelectedEditablePlateau()
+    {
+        TerrainPlateau selected = Selection.activeGameObject != null ? Selection.activeGameObject.GetComponent<TerrainPlateau>() : null;
+        return selected != null && TerrainPlateauBrushCommands.IsBrushEditable(selected) ? selected : null;
+    }
+
     private static void BeginStroke(Vector2 firstDab, bool carve)
     {
         isStroking = true;
         strokeCarves = carve;
         strokeDabs.Clear();
         strokeDabs.Add(firstDab);
-        strokeStacksOnto = null;
-        if (carve) return;
-
-        TerrainPlateau selected = Selection.activeGameObject != null ? Selection.activeGameObject.GetComponent<TerrainPlateau>() : null;
-        if (selected == null || !TerrainPlateauBrushCommands.IsBrushEditable(selected)) return;
-        if (TerrainPlateauBrushCommands.FindBrushEditablePlateauAt(firstDab, selected.parent) == selected
-            && TerrainPlateauBrushCommands.FindBrushEditablePlateauAt(firstDab, selected) == null)
-            strokeStacksOnto = selected;
     }
 
     private static void EndStroke()
@@ -176,10 +197,9 @@ public static class TerrainTerraceBrush
         TerrainCliffStyle rockStyle = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(RockCliffStylePath);
         System.Collections.Generic.List<TerrainPlateau> changed = TerrainPlateauBrushCommands.ApplyStroke(
             strokeDabs, brushRadiusMetres, strokeCarves ? TerrainPlateauStrokeMode.Carve : TerrainPlateauStrokeMode.Raise,
-            plateauHeightMetres, rockStyle, strokeStacksOnto);
+            plateauHeightMetres, rockStyle);
         strokeDabs.Clear();
-        strokeStacksOnto = null;
-        if (!strokeCarves && changed.Count > 0 && changed[0] != null) Selection.activeGameObject = changed[0].gameObject;
+        if (!strokeCarves && changed.Count > 0) Selection.activeGameObject = changed[changed.Count - 1].gameObject;
     }
 
     private static bool TryGetGroundPoint(Vector2 mousePosition, out Vector3 groundPoint)

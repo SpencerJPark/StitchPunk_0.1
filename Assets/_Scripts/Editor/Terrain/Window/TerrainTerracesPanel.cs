@@ -7,12 +7,15 @@ using UnityEngine.UIElements;
 
 public sealed class TerrainTerracesPanel : TerrainToolPanel
 {
-    const string BrushNotice = "Drag on the ground to raise a plateau. Start on a plateau to grow it, or on the selected plateau's top to stack one.";
+    const string BrushNotice = "Drag to raise ground to the height below, measured from the ground. A stroke only changes spots that are lower. A negative height digs a pit.";
 
     static readonly TerrainKeyHint[] Hints =
     {
         new TerrainKeyHint { keys = "Drag", action = "raise" },
         new TerrainKeyHint { keys = "Shift+Drag", action = "carve" },
+        new TerrainKeyHint { keys = "Ctrl+Click", action = "select" },
+        new TerrainKeyHint { keys = "Del", action = "delete selected" },
+        new TerrainKeyHint { keys = "PgUp PgDn", action = "raise / lower selected" },
         new TerrainKeyHint { keys = "[ ]", action = "size" }
     };
 
@@ -22,7 +25,7 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
     readonly VisualElement cornerRadiusRow;
     readonly VisualElement noProfileState;
 
-    public override string DisplayName => "Terraces";
+    public override string DisplayName => "Plateaus";
     public override string StatusText => TerrainTerraceBrush.StatusText;
     public override IReadOnlyList<TerrainKeyHint> KeyHints => Hints;
 
@@ -30,7 +33,7 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
     {
         VisualElement actions;
         VisualElement body;
-        VisualElement pane = TerrainUi.MakePane("Terraces", out actions, out body);
+        VisualElement pane = TerrainUi.MakePane("Plateaus", out actions, out body);
         pane.style.flexGrow = 1f;
         Add(pane);
 
@@ -48,10 +51,10 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
             (float value) => TerrainTerraceBrush.BrushRadiusMetres = value,
             "Brush radius in metres.", out refreshBrushSize));
         brushBody.Add(TerrainUi.MakeSliderRow(
-            "Height", 0.5f, 12f,
+            "Height", TerrainTerraceBrush.MinHeightMetres, TerrainTerraceBrush.MaxHeightMetres,
             () => TerrainTerraceBrush.PlateauHeightMetres,
             (float value) => TerrainTerraceBrush.PlateauHeightMetres = value,
-            "Height of a new plateau in metres, above the ground or above the top it is drawn on.", out refreshPlateauHeight));
+            "Metres above the ground. Negative digs down.", out refreshPlateauHeight));
         body.Add(brushCard);
 
         VisualElement outlineBody;
