@@ -7,7 +7,7 @@ public class TerrainRiverBankChannel : MonoBehaviour
 {
     public TerrainRiver river;
 
-    [Range(0f, 1f), Tooltip("Where along the river this channel starts and ends; a road crossing is a gap between two channels.")]
+    [Range(0f, 1f), Tooltip("Where along the river this channel starts and ends. Roads stop at both banks, so a crossing does not break it.")]
     public float startFractionOfRiver = 0f;
 
     [Range(0f, 1f)]

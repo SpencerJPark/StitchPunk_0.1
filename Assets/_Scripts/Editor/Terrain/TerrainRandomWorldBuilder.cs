@@ -18,12 +18,7 @@ public static class TerrainRandomWorldBuilder
     const string LandformSourceFeatureId = "RandomWorldLandforms";
     const string RockCliffStylePath = "Assets/ScriptableObjects/Terrain/CliffStyles/CliffStyle_Rock.asset";
     const float RiverChannelDepthMetres = 1f;
-    const float RiverBanksMaximumBedSlope = 0.12f;
     const float RiverWaterBelowGroundMetres = 0.5f;
-    // Negative: the water ribbon runs under both banks (TerrainRiverBankChannel.bankMarginMetres).
-    const float RiverBankMarginMetres = -0.8f;
-    // The channel stops this far either side of a road, so the road crosses on level ground.
-    const float RiverCrossingGapHalfLengthMetres = TerrainTestWorldContent.RoadWidthMetres * 0.5f + 4f;
     // The water body's box must cover the whole hollow: water only draws inside the box, so a smaller one shows as a square sheet.
     const float PondWaterBoxMarginMetres = 2f;
     const int PersistentMarkerCount = 2;
@@ -94,7 +89,7 @@ public static class TerrainRandomWorldBuilder
                 GameObject waterRoot = new GameObject(WaterRootName);
                 SceneManager.MoveGameObjectToScene(waterRoot, worldScene);
                 CreatePonds(recipe, plateausRoot, waterRoot.transform, waterProfile);
-                CreateRiverWithCrossings(recipe, waterRoot.transform, waterProfile);
+                CreateRiverWithRockBanks(recipe, waterRoot.transform, waterProfile);
             }
 
             ReportStep("Generating terrain", 0.05f);
@@ -278,22 +273,30 @@ public static class TerrainRandomWorldBuilder
         }
     }
 
-    // A rock-banked river digs no bed of its own (that carve leaves a 4 m earth slope no rock bank can stand on):
-    // its channel plateaus give the depth and the walls, and the water sits below the ground between them.
     static TerrainWaterProfile CreateWaterProfile()
     {
         TerrainWaterProfile waterProfile = ScriptableObject.CreateInstance<TerrainWaterProfile>();
+        ConfigureRockBankedWaterProfile(waterProfile);
         waterProfile.waterMaterial = AssetDatabase.LoadAssetAtPath<Material>(TerrainTestWorldContent.WaterMaterialPath);
         if (waterProfile.waterMaterial == null) Debug.LogWarning("[Terrain] Water material missing at " + TerrainTestWorldContent.WaterMaterialPath + "; the water has no material.");
-        waterProfile.leavesTerrainUncarved = true;
-        waterProfile.bankSlopeMetres = 0f;
-        waterProfile.waterBelowTerrainMetres = RiverWaterBelowGroundMetres;
         return TerrainTestWorldContent.CreateAssetInTestFolder(waterProfile, WaterProfileName);
     }
 
-    static void CreateRiverWithCrossings(TerrainWorldRecipe recipe, Transform waterRoot, TerrainWaterProfile waterProfile)
+    // A rock-banked river digs no bed of its own (that carve leaves a 4 m earth slope no rock bank can stand on):
+    // its channel plateau gives the depth and the walls, and the water sits below the ground between them.
+    public static void ConfigureRockBankedWaterProfile(TerrainWaterProfile waterProfile)
     {
-        if (recipe.river == null || recipe.river.Count < 2 || waterProfile == null) return;
+        // The recipe ends roads at the banks from these same widths.
+        waterProfile.widthAlongSpline = AnimationCurve.Linear(0f, TerrainWorldRecipeBuilder.RiverSourceWidthMetres, 1f, TerrainWorldRecipeBuilder.RiverMouthWidthMetres);
+        waterProfile.leavesTerrainUncarved = true;
+        waterProfile.bankSlopeMetres = 0f;
+        waterProfile.waterBelowTerrainMetres = RiverWaterBelowGroundMetres;
+    }
+
+    // The channel runs from the source to the world's edge: a stretch without it has the water under uncut ground (a dry channel on the mountain).
+    public static TerrainRiver CreateRiverWithRockBanks(TerrainWorldRecipe recipe, Transform waterRoot, TerrainWaterProfile waterProfile)
+    {
+        if (recipe.river == null || recipe.river.Count < 2 || waterProfile == null) return null;
 
         GameObject riverObject = new GameObject("RandomWorldRiver");
         riverObject.transform.SetParent(waterRoot, false);
@@ -303,53 +306,9 @@ public static class TerrainRandomWorldBuilder
         List<Vector3> riverPoints = recipe.river;
         TerrainTestWorldContent.FillSpline(container.Spline, riverPoints.Count, false, knotIndex => new Vector3(riverPoints[knotIndex].x, 0f, riverPoints[knotIndex].z));
 
-        // Where a road meets the river the rock-banked channel stops either side and the road goes over on level ground,
-        // so no bridge or ford object is needed.
-        List<float> crossingFractionsOfRiver = new List<float>();
-        foreach (List<Vector3> roadPolyline in recipe.roads)
-        {
-            for (int roadSegment = 0; roadSegment + 1 < roadPolyline.Count; roadSegment++)
-            {
-                for (int riverSegment = 0; riverSegment + 1 < riverPoints.Count; riverSegment++)
-                {
-                    Vector3 crossingPoint;
-                    if (!TryIntersectInGroundPlane(roadPolyline[roadSegment], roadPolyline[roadSegment + 1], riverPoints[riverSegment], riverPoints[riverSegment + 1], out crossingPoint)) continue;
-                    Unity.Mathematics.float3 nearestOnSpline;
-                    float crossingFraction;
-                    SplineUtility.GetNearestPoint(container.Spline, new Unity.Mathematics.float3(crossingPoint.x, 0f, crossingPoint.z), out nearestOnSpline, out crossingFraction);
-                    crossingFractionsOfRiver.Add(crossingFraction);
-                }
-            }
-        }
-
-        // On the mountainside the river is a fall of water over the slope; the rock-banked channel begins where the bed levels out.
-        Vector3 firstGentlePoint = riverPoints[TerrainWorldRecipeBuilder.FirstGentleRiverPointIndex(riverPoints, RiverBanksMaximumBedSlope)];
-        Unity.Mathematics.float3 nearestToGentlePoint;
-        float banksStartFraction;
-        SplineUtility.GetNearestPoint(container.Spline, new Unity.Mathematics.float3(firstGentlePoint.x, 0f, firstGentlePoint.z), out nearestToGentlePoint, out banksStartFraction);
-
         TerrainCliffStyle rockStyle = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(RockCliffStylePath);
-        TerrainRiverBankChannelBuilder.CreateChannels(river, banksStartFraction, crossingFractionsOfRiver, RiverCrossingGapHalfLengthMetres, RiverChannelDepthMetres, RiverBankMarginMetres, rockStyle);
-    }
-
-    static bool TryIntersectInGroundPlane(Vector3 firstStart, Vector3 firstEnd, Vector3 secondStart, Vector3 secondEnd, out Vector3 intersection)
-    {
-        intersection = Vector3.zero;
-        float firstDeltaX = firstEnd.x - firstStart.x;
-        float firstDeltaZ = firstEnd.z - firstStart.z;
-        float secondDeltaX = secondEnd.x - secondStart.x;
-        float secondDeltaZ = secondEnd.z - secondStart.z;
-        float denominator = firstDeltaX * secondDeltaZ - firstDeltaZ * secondDeltaX;
-        if (Mathf.Abs(denominator) < 1e-5f) return false;
-
-        float offsetX = secondStart.x - firstStart.x;
-        float offsetZ = secondStart.z - firstStart.z;
-        float alongFirst = (offsetX * secondDeltaZ - offsetZ * secondDeltaX) / denominator;
-        float alongSecond = (offsetX * firstDeltaZ - offsetZ * firstDeltaX) / denominator;
-        if (alongFirst < 0f || alongFirst > 1f || alongSecond < 0f || alongSecond > 1f) return false;
-
-        intersection = new Vector3(firstStart.x + firstDeltaX * alongFirst, 0f, firstStart.z + firstDeltaZ * alongFirst);
-        return true;
+        TerrainRiverBankChannelBuilder.CreateChannel(river, 0f, 1f, RiverChannelDepthMetres, TerrainWorldRecipeBuilder.RiverBankMarginMetres, rockStyle);
+        return river;
     }
 }
 #endif

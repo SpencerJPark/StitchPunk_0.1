@@ -1,6 +1,14 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Splines;
+
+// Where a road met the river. The road stops at both banks; a bridge is placed here by hand.
+public struct TerrainRecipeRiverCrossing
+{
+    public Vector2 pointWorld;
+    public Vector2 roadDirection;
+}
 
 public sealed class TerrainWorldRecipe
 {
@@ -12,6 +20,9 @@ public sealed class TerrainWorldRecipe
     public List<Vector2> locations = new List<Vector2>();
     public List<List<Vector3>> roads = new List<List<Vector3>>();
     public List<Vector3> river = new List<Vector3>();
+    // The river as the scene draws it (the spline through its points), one point per metre.
+    public List<Vector2> riverCentreLineWorld = new List<Vector2>();
+    public List<TerrainRecipeRiverCrossing> riverCrossings = new List<TerrainRecipeRiverCrossing>();
     public List<TerrainRecipePlateau> plateaus = new List<TerrainRecipePlateau>();
     public List<TerrainRecipePond> ponds = new List<TerrainRecipePond>();
 }
@@ -46,6 +57,14 @@ public static class TerrainWorldRecipeBuilder
     private const float RiverCampPushBandMetres = 50f;
     public const float RiverValleyFloorHalfWidthMetres = 9f;
     public const float RiverValleyHalfWidthMetres = 34f;
+    public const float RiverSourceWidthMetres = 6f;
+    public const float RiverMouthWidthMetres = 10f;
+    // Negative: the water ribbon runs under both banks (TerrainRiverBankChannel.bankMarginMetres).
+    public const float RiverBankMarginMetres = -0.8f;
+    public const float RoadEndClearanceMetres = 3f;
+    private const float CurveSampleSpacingMetres = 1f;
+    private const float RoadPieceMinimumLengthMetres = 12f;
+    private const float RoadCrossingMaximumMissMetres = 1f;
 
     public static TerrainWorldRecipe Build(int seed, int tilesPerSide, TerrainGenerationProfile profile)
     {
@@ -82,6 +101,7 @@ public static class TerrainWorldRecipeBuilder
         BuildRoads(profile, recipe, halfExtent);
         recipe.river = BuildRiver(ref random, profile, recipe, halfExtent);
         AddRiverValleyToProfile(profile, recipe.river);
+        StopRoadsAtTheRiverBanks(recipe);
         TerrainWorldLandformPlanner.Plan(profile, recipe);
         return recipe;
     }
@@ -308,17 +328,147 @@ public static class TerrainWorldRecipeBuilder
         return new Vector2(heading.x * turnCosine - heading.y * turnSine, heading.x * turnSine + heading.y * turnCosine);
     }
 
-    // Fraction of the river's point list where the bed first runs gentler than maximumSlope: rock banks start there, not on the mountainside.
-    public static int FirstGentleRiverPointIndex(List<Vector3> riverBedPoints, float maximumSlope)
+    // The curve a road or river takes in the scene: the same auto-smooth spline through the knots, sampled every spacingMetres.
+    public static List<Vector2> SampleSplineThroughKnots(List<Vector3> knots, float spacingMetres)
     {
-        for (int pointIndex = 0; pointIndex + 1 < riverBedPoints.Count; pointIndex++)
+        List<Vector2> samples = new List<Vector2>();
+        if (knots == null || knots.Count < 2) return samples;
+
+        Spline spline = new Spline();
+        TerrainTestWorldContent.FillSpline(spline, knots.Count, false, knotIndex => new Vector3(knots[knotIndex].x, 0f, knots[knotIndex].z));
+        int stepCount = Mathf.Max(2, Mathf.CeilToInt(spline.GetLength() / spacingMetres));
+        for (int stepIndex = 0; stepIndex <= stepCount; stepIndex++)
         {
-            Vector3 from = riverBedPoints[pointIndex];
-            Vector3 to = riverBedPoints[pointIndex + 1];
-            float run = Vector2.Distance(new Vector2(from.x, from.z), new Vector2(to.x, to.z));
-            if (run > 0.01f && (from.y - to.y) / run <= maximumSlope) return pointIndex;
+            Unity.Mathematics.float3 position = spline.EvaluatePosition(stepIndex / (float)stepCount);
+            samples.Add(new Vector2(position.x, position.z));
         }
-        return Mathf.Max(0, riverBedPoints.Count - 1);
+        return samples;
+    }
+
+    // Metres from point to the nearest rock bank rim (negative inside the channel). The rim is where TerrainRiverBankOutline can put it at its widest.
+    public static float DistanceToRiverBankRim(TerrainWorldRecipe recipe, Vector2 point)
+    {
+        List<Vector2> centreLine = recipe.riverCentreLineWorld;
+        float nearest = float.MaxValue;
+        for (int sampleIndex = 0; sampleIndex < centreLine.Count; sampleIndex++)
+        {
+            float fractionOfRiver = sampleIndex / (float)(centreLine.Count - 1);
+            float rimFromCentre = Mathf.Lerp(RiverSourceWidthMetres, RiverMouthWidthMetres, fractionOfRiver) * 0.5f + RiverBankMarginMetres + TerrainRiverBankOutline.BankWobbleMetres;
+            float distance = Vector2.Distance(centreLine[sampleIndex], point) - rimFromCentre;
+            if (distance < nearest) nearest = distance;
+        }
+        return nearest;
+    }
+
+    // Owner rule: a road ends RoadEndClearanceMetres short of the rim on each bank; no bridge is made, only the crossing is recorded.
+    private static void StopRoadsAtTheRiverBanks(TerrainWorldRecipe recipe)
+    {
+        recipe.riverCentreLineWorld = SampleSplineThroughKnots(recipe.river, CurveSampleSpacingMetres);
+        if (recipe.riverCentreLineWorld.Count < 2) return;
+
+        List<List<Vector3>> roadPieces = new List<List<Vector3>>();
+        foreach (List<Vector3> road in recipe.roads)
+        {
+            List<Vector2> roadCurve = SampleSplineThroughKnots(road, CurveSampleSpacingMetres);
+            if (roadCurve.Count < 2)
+            {
+                roadPieces.Add(road);
+                continue;
+            }
+
+            float[] rimDistances = new float[roadCurve.Count];
+            bool touchesTheRiver = false;
+            for (int sampleIndex = 0; sampleIndex < roadCurve.Count; sampleIndex++)
+            {
+                rimDistances[sampleIndex] = DistanceToRiverBankRim(recipe, roadCurve[sampleIndex]);
+                if (rimDistances[sampleIndex] < RoadEndClearanceMetres) touchesTheRiver = true;
+            }
+            if (!touchesTheRiver)
+            {
+                roadPieces.Add(road);
+                continue;
+            }
+
+            int[] knotSampleIndices = new int[road.Count];
+            for (int knotIndex = 0; knotIndex < road.Count; knotIndex++)
+                knotSampleIndices[knotIndex] = NearestSampleIndex(roadCurve, new Vector2(road[knotIndex].x, road[knotIndex].z));
+
+            int runStart = -1;
+            for (int sampleIndex = 0; sampleIndex <= roadCurve.Count; sampleIndex++)
+            {
+                bool isClear = sampleIndex < roadCurve.Count && rimDistances[sampleIndex] >= RoadEndClearanceMetres;
+                if (isClear && runStart < 0) runStart = sampleIndex;
+                if (isClear || runStart < 0) continue;
+
+                List<Vector3> piece = RoadPieceBetweenSamples(road, roadCurve, knotSampleIndices, runStart, sampleIndex - 1);
+                if (piece != null) roadPieces.Add(piece);
+                runStart = -1;
+            }
+            RecordCrossingsOfRoad(recipe, roadCurve, rimDistances);
+        }
+        recipe.roads = roadPieces;
+    }
+
+    private static List<Vector3> RoadPieceBetweenSamples(List<Vector3> road, List<Vector2> roadCurve, int[] knotSampleIndices, int firstSample, int lastSample)
+    {
+        if ((lastSample - firstSample) * CurveSampleSpacingMetres < RoadPieceMinimumLengthMetres) return null;
+
+        bool startsAtACut = firstSample > 0;
+        bool endsAtACut = lastSample < roadCurve.Count - 1;
+        // A knot close to a cut end kinks the auto-smooth spline, and the kink can swing back toward the bank.
+        int knotFreeSamples = Mathf.CeilToInt(RoadKnotSpacingMetres * 0.4f / CurveSampleSpacingMetres);
+        List<Vector3> piece = new List<Vector3>();
+        piece.Add(startsAtACut ? new Vector3(roadCurve[firstSample].x, 0f, roadCurve[firstSample].y) : road[0]);
+        for (int knotIndex = 1; knotIndex < road.Count - 1; knotIndex++)
+        {
+            int knotSample = knotSampleIndices[knotIndex];
+            if (knotSample <= firstSample || knotSample >= lastSample) continue;
+            if (startsAtACut && knotSample - firstSample < knotFreeSamples) continue;
+            if (endsAtACut && lastSample - knotSample < knotFreeSamples) continue;
+            piece.Add(road[knotIndex]);
+        }
+        piece.Add(endsAtACut ? new Vector3(roadCurve[lastSample].x, 0f, roadCurve[lastSample].y) : road[road.Count - 1]);
+        return piece;
+    }
+
+    // One crossing per stretch of road inside the clearance, at the sample nearest the water's centre line, when the road really reaches it.
+    private static void RecordCrossingsOfRoad(TerrainWorldRecipe recipe, List<Vector2> roadCurve, float[] rimDistances)
+    {
+        int nearestSampleOfStretch = -1;
+        for (int sampleIndex = 0; sampleIndex <= roadCurve.Count; sampleIndex++)
+        {
+            bool insideClearance = sampleIndex < roadCurve.Count && rimDistances[sampleIndex] < RoadEndClearanceMetres;
+            if (insideClearance)
+            {
+                if (nearestSampleOfStretch < 0 || rimDistances[sampleIndex] < rimDistances[nearestSampleOfStretch]) nearestSampleOfStretch = sampleIndex;
+                continue;
+            }
+            if (nearestSampleOfStretch < 0) continue;
+
+            Vector2 nearestOnRoad = roadCurve[nearestSampleOfStretch];
+            float missMetres = Vector2.Distance(nearestOnRoad, recipe.riverCentreLineWorld[NearestSampleIndex(recipe.riverCentreLineWorld, nearestOnRoad)]);
+            if (missMetres <= RoadCrossingMaximumMissMetres)
+            {
+                Vector2 before = roadCurve[Mathf.Max(0, nearestSampleOfStretch - 1)];
+                Vector2 after = roadCurve[Mathf.Min(roadCurve.Count - 1, nearestSampleOfStretch + 1)];
+                recipe.riverCrossings.Add(new TerrainRecipeRiverCrossing { pointWorld = nearestOnRoad, roadDirection = (after - before).normalized });
+            }
+            nearestSampleOfStretch = -1;
+        }
+    }
+
+    private static int NearestSampleIndex(List<Vector2> samples, Vector2 point)
+    {
+        int nearestIndex = 0;
+        float nearestSquared = float.MaxValue;
+        for (int sampleIndex = 0; sampleIndex < samples.Count; sampleIndex++)
+        {
+            float distanceSquared = (samples[sampleIndex] - point).sqrMagnitude;
+            if (distanceSquared >= nearestSquared) continue;
+            nearestSquared = distanceSquared;
+            nearestIndex = sampleIndex;
+        }
+        return nearestIndex;
     }
 
     public static void AddRiverValleyToProfile(TerrainGenerationProfile profile, List<Vector3> riverBedPoints)

@@ -15,44 +15,17 @@ public static class TerrainRiverBankChannelBuilder
         TerrainWaterEvents.RiverChanged += RetraceChannelsOfRiver;
     }
 
-    // From firstFractionOfRiver on: one channel per stretch between crossingFractionsOfRiver, each stopping gapHalfLengthMetres short of a crossing so the road
-    // goes over on level ground. The channels are children of the river.
-    public static List<TerrainRiverBankChannel> CreateChannels(TerrainRiver river, float firstFractionOfRiver, IReadOnlyList<float> crossingFractionsOfRiver, float gapHalfLengthMetres,
+    // One unbroken channel, a child of the river: a road never interrupts it (roads stop at both banks).
+    public static TerrainRiverBankChannel CreateChannel(TerrainRiver river, float startFraction, float endFraction,
         float channelDepthMetres, float bankMarginMetres, TerrainCliffStyle cliffStyle)
     {
-        List<TerrainRiverBankChannel> channels = new List<TerrainRiverBankChannel>();
-        if (river == null || river.Container == null) return channels;
-        float riverLengthMetres = river.Container.CalculateLength();
-        if (riverLengthMetres <= 0f) return channels;
-        float gapHalfFraction = gapHalfLengthMetres / riverLengthMetres;
+        if (river == null || river.Container == null || river.Container.CalculateLength() <= 0f) return null;
 
-        List<float> sortedCrossings = new List<float>(crossingFractionsOfRiver);
-        sortedCrossings.Sort();
-        float stretchStart = Mathf.Clamp01(firstFractionOfRiver);
-        for (int crossingIndex = 0; crossingIndex <= sortedCrossings.Count; crossingIndex++)
-        {
-            float stretchEnd = crossingIndex < sortedCrossings.Count ? sortedCrossings[crossingIndex] - gapHalfFraction : 1f;
-            // A stretch shorter than its own width between two crossings is left as level ground.
-            if ((stretchEnd - stretchStart) * riverLengthMetres > MinimumChannelLengthMetres)
-            {
-                TerrainRiverBankChannel channel = CreateChannel(river, channels.Count, stretchStart, stretchEnd, channelDepthMetres, bankMarginMetres, cliffStyle);
-                if (channel != null) channels.Add(channel);
-            }
-            if (crossingIndex < sortedCrossings.Count) stretchStart = Mathf.Max(stretchStart, sortedCrossings[crossingIndex] + gapHalfFraction);
-        }
-        return channels;
-    }
-
-    const float MinimumChannelLengthMetres = 12f;
-
-    static TerrainRiverBankChannel CreateChannel(TerrainRiver river, int channelNumber, float startFraction, float endFraction,
-        float channelDepthMetres, float bankMarginMetres, TerrainCliffStyle cliffStyle)
-    {
-        GameObject channelObject = new GameObject(river.name + "_RockBanks_" + channelNumber);
+        GameObject channelObject = new GameObject(river.name + "_RockBanks");
         channelObject.transform.SetParent(river.transform, false);
         TerrainPlateau plateau = channelObject.AddComponent<TerrainPlateau>();
         plateau.cliffStyle = cliffStyle;
-        plateau.detailSeed = (uint)(7919 + channelNumber * 104729);
+        plateau.detailSeed = 7919u;
         // The bed under the water is the Dirt river bed everywhere, banks included.
         plateau.paintsTop = true;
         plateau.topLayer = TerrainSplatLayer.Dirt;

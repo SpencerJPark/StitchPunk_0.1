@@ -180,6 +180,11 @@ public static class TerrainWaterBaker
 
     public static TerrainRiverStamp StampFromRiver(TerrainRiver river)
     {
+        return StampFromRiver(river, HeightWithoutRiverAt);
+    }
+
+    public static TerrainRiverStamp StampFromRiver(TerrainRiver river, System.Func<float, float, float> groundHeightWithoutRiverAt)
+    {
         TerrainWaterProfile profile = river.profile;
         List<Vector3> points = new List<Vector3>();
         UnityEngine.Splines.SplineContainer container = river.Container;
@@ -191,12 +196,14 @@ public static class TerrainWaterBaker
             {
                 // EvaluatePosition on the container already returns world space
                 Unity.Mathematics.float3 position = container.EvaluatePosition(splineIndex, step / (float)steps);
-                points.Add(new Vector3(position.x, HeightWithoutRiverAt(position.x, position.z), position.z));
+                points.Add(new Vector3(position.x, groundHeightWithoutRiverAt(position.x, position.z), position.z));
             }
         }
 
         Vector3[] pointArray = points.ToArray();
-        TerrainRoadRasterizer.SmoothPointHeights(pointArray, HeightSmoothingMetres);
+        // A rock-banked river's bed is the ground minus the channel depth at every point, so its water must follow the real ground:
+        // smoothed heights fall early ahead of a steep drop and put the water under the bed there.
+        if (!profile.leavesTerrainUncarved) TerrainRoadRasterizer.SmoothPointHeights(pointArray, HeightSmoothingMetres);
 
         float[] smoothedHeights = new float[pointArray.Length];
         float[] cumulativeLengths = new float[pointArray.Length];

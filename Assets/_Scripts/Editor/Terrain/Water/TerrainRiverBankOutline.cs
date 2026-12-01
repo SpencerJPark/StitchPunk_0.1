@@ -20,7 +20,7 @@ public static class TerrainRiverBankOutline
         return Build(river, bankMarginMetres, 0f, 1f);
     }
 
-    // A stretch of the river only (fractions of its length), so a channel can stop either side of a road crossing.
+    // A stretch of the river only (fractions of its length).
     public static List<Vector2> Build(TerrainRiver river, float bankMarginMetres, float startFractionOfLength, float endFractionOfLength)
     {
         SplineContainer container = river != null ? river.GetComponent<SplineContainer>() : null;

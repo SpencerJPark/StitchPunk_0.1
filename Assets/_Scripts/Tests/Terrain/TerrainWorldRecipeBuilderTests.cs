@@ -76,8 +76,8 @@ namespace StitchPunk.Tests
                 }
                 foreach (List<Vector3> road in recipe.roads)
                 {
-                    Assert.IsTrue(IsCampOrLocation(recipe, road[0]), "road start, seed " + seed);
-                    Assert.IsTrue(IsCampOrLocation(recipe, road[road.Count - 1]), "road end, seed " + seed);
+                    Assert.IsTrue(IsCampOrLocationOrRiverBank(recipe, road[0]), "road start, seed " + seed);
+                    Assert.IsTrue(IsCampOrLocationOrRiverBank(recipe, road[road.Count - 1]), "road end, seed " + seed);
                 }
             }
         }
@@ -153,10 +153,13 @@ namespace StitchPunk.Tests
             Assert.Less(highestOnRoad, peakHeight * 0.5f);
         }
 
-        private static bool IsCampOrLocation(TerrainWorldRecipe recipe, Vector3 point)
+        // A road that meets the river is cut there: its two pieces end at the banks.
+        private static bool IsCampOrLocationOrRiverBank(TerrainWorldRecipe recipe, Vector3 point)
         {
             Vector2 flat = new Vector2(point.x, point.z);
             if (flat.magnitude < 0.01f) return true;
+            if (recipe.riverCentreLineWorld.Count > 1
+                && Mathf.Abs(TerrainWorldRecipeBuilder.DistanceToRiverBankRim(recipe, flat) - TerrainWorldRecipeBuilder.RoadEndClearanceMetres) < 1.5f) return true;
             foreach (Vector2 location in recipe.locations)
             {
                 if (Vector2.Distance(location, flat) < 0.01f) return true;
