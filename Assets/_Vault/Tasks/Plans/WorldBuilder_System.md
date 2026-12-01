@@ -205,7 +205,7 @@ a biome border on the ground and on a cliff, a reroll of one tile.
 ## Open decisions
 
 - [x] F1-a default taken 2026-11-30: the steep stretch is carved (one channel from the source), plus the water no longer uses smoothed heights
-- [ ] F4-a which landforms get the along-wall ramp (default mesas and tiers)
+- [x] F4-a owner 2026-11-30: along-wall everywhere, as a narrower footpath (3 m); the outward ramp is added by hand
 - [ ] B2-a what to do if six splat layers do not fit
 - [ ] B5-a biome borders inside a tile (default yes, second palette + mask)
 - [ ] C5-a how far a one-tile reroll may move a crossing road or river (default seam points fixed)
@@ -228,8 +228,15 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
   - Not verified: Play mode (captures are authoring renders); the river from a gameplay camera on the steepest 40 m, where the channel is a
     straight chute and its source end is blunt with a slightly torn edge (capture 03, top); seeds other than 20261132 by eye. The rebuilt
     RandomWorld assets are not committed (the world's files were already uncommitted before this step).
-- [ ] **Step 2 (F3), looked at 2026-11-30, nothing changed yet.** On the rebuilt RandomWorld, `Mesa_0`'s ramp sides already go through the
-  wall path: `EmitWallPiece` runs wherever the offset jumps, so both sides have the block relief, the drawn formation, a rim cap on the ramp
-  surface (about 0.7 m, ragged drawn edge) and the foot skirt. Captures 06-10. The spec's symptom (no rim cap, streaks) does not reproduce.
-  From a low side camera the cap lies flat on the ramp, so the rim reads as a straight grass edge over a dark face. Waiting on the owner to
-  say what still reads wrong before touching the accepted wall code. F4 has not started.
+- [x] **Step 2 (F3, F4), 2026-11-30, commit 497e9659.** Captures `Tasks/Captures/WorldBuilder_2026-11-30/06`-`13`.
+  - F3: no code change. Ramp sides already go through the wall path (`EmitWallPiece` runs wherever the offset jumps): block relief, drawn
+    formation, rim cap, foot skirt. Owner looked at captures 09 and 10 and said the ramp looks right.
+  - F4: `TerrainRampKind { Outward, AlongWall }` + `runsClockwise` on `TerrainRamp`. The path is built on the plateau's own outline points
+    and ends on a level landing of 4 m (not in the spec: without it the path meets the top at one point and nothing can step off).
+    Planner gives EVERY landform with a ramp the along-wall kind, 3 m wide (owner). `GetRampFootprintCorners` became `GetRampFootprintOutline`
+    + `AppendRampSplitEdges`.
+  - Spec items not built: no "shorten and log" message (the field is built per tile, a log would repeat; `AlongWallPathLengthMetres` reports the
+    real length instead). No test that a planner ramp faces the nearest road; the planner test checks the path hugs its wall, stays out of
+    its own plateau and off the river.
+  - Not verified: a unit walking the path in Play mode, and nav over it; a pit with an inside path (code path exists, never built in a world);
+    a stacked tier whose path would overhang its parent; an outline corner tight enough to cut the path short.
