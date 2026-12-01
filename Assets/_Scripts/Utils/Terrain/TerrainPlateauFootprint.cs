@@ -25,6 +25,40 @@ public sealed class TerrainPlateauFootprint
         filled = new bool[cellsWide * cellsDeep];
     }
 
+    private TerrainPlateauFootprint(TerrainPlateauFootprint sameBoundsAs)
+    {
+        minimumCornerWorld = sameBoundsAs.minimumCornerWorld;
+        cellsWide = sameBoundsAs.cellsWide;
+        cellsDeep = sameBoundsAs.cellsDeep;
+        filled = new bool[cellsWide * cellsDeep];
+    }
+
+    public TerrainPlateauFootprint EmptyWithSameBounds()
+    {
+        return new TerrainPlateauFootprint(this);
+    }
+
+    public bool IsEmpty
+    {
+        get
+        {
+            for (int cellIndex = 0; cellIndex < filled.Length; cellIndex++)
+                if (filled[cellIndex]) return false;
+            return true;
+        }
+    }
+
+    // Both masks must come from the same bounds (EmptyWithSameBounds).
+    public void KeepOnlyWhereAlsoFilledIn(TerrainPlateauFootprint other)
+    {
+        for (int cellIndex = 0; cellIndex < filled.Length; cellIndex++) filled[cellIndex] = filled[cellIndex] && other.filled[cellIndex];
+    }
+
+    public void ClearWhereFilledIn(TerrainPlateauFootprint other)
+    {
+        for (int cellIndex = 0; cellIndex < filled.Length; cellIndex++) filled[cellIndex] = filled[cellIndex] && !other.filled[cellIndex];
+    }
+
     public int FilledCellCount
     {
         get
