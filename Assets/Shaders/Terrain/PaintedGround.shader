@@ -39,6 +39,14 @@ Shader "Painted/Ground"
         [Toggle(_GROUND_SPECIAL1)] _GroundSpecial1 ("Special 1 layer in use", Float) = 0
         [NoScaleOffset] _LayerATex ("Special 1 layer (splat alpha, inverted)", 2D) = "gray" {}
         _LayerATileMetres ("Special 1 tile size in metres", Float) = 10
+        // A tile a biome border runs through: the mask says where the second biome is, the tints turn each slot's colour into that biome's. Baked by TerrainBiomeBorderBaker.
+        [Toggle(_GROUND_BIOME_BORDER)] _GroundBiomeBorder ("Biome border inside this tile", Float) = 0
+        [NoScaleOffset] _BiomeMask ("Second biome mask (R, 0.5 = border)", 2D) = "black" {}
+        _BiomeLayerTintBase ("Second biome colour ratio: base (linear, not a colour)", Vector) = (1, 1, 1, 1)
+        _BiomeLayerTintR ("Second biome colour ratio: R layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
+        _BiomeLayerTintG ("Second biome colour ratio: G layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
+        _BiomeLayerTintB ("Second biome colour ratio: B layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
+        _BiomeLayerTintA ("Second biome colour ratio: special 1 (linear, not a colour)", Vector) = (1, 1, 1, 1)
 
         [Header(Splat source)]
         [KeywordEnum(VertexColor, WorldTexture)] _Splat ("Splat source", Float) = 0
@@ -154,6 +162,12 @@ Shader "Painted/Ground"
             float4 _TileSizes;
             float  _LayerATileMetres;
             float  _GroundSpecial1;
+            float  _GroundBiomeBorder;
+            float4 _BiomeLayerTintBase;
+            float4 _BiomeLayerTintR;
+            float4 _BiomeLayerTintG;
+            float4 _BiomeLayerTintB;
+            float4 _BiomeLayerTintA;
             float4 _SplatBounds;
             float4 _TerraceCornerOrigin;
             half4  _MacroDark;
@@ -289,6 +303,7 @@ Shader "Painted/Ground"
             #pragma shader_feature_local_fragment _SECOND_SAMPLE
             #pragma shader_feature_local_fragment _CLIFFS
             #pragma shader_feature_local_fragment _GROUND_SPECIAL1
+            #pragma shader_feature_local_fragment _GROUND_BIOME_BORDER
             // Global, set by TerrainLightingBridge: ink detail and Don't Starve tile edges on every ground material at once.
             #pragma multi_compile_fragment _ STITCH_INK_LOOK
             // Global, enabled by a C# bridge with Shader.EnableKeyword: 16-case edge tiles on the normal ground look.
@@ -311,6 +326,7 @@ Shader "Painted/Ground"
             TEXTURE2D(_LayerGTex);
             TEXTURE2D(_LayerBTex);
             TEXTURE2D(_LayerATex);
+            TEXTURE2D(_BiomeMask);
             TEXTURE2D(_CliffTex);
             TEXTURE2D(_WallFieldTex);
             TEXTURE2D(_EdgeBandSlabTex);
@@ -592,6 +608,30 @@ Shader "Painted/Ground"
             #if defined(_GROUND_SPECIAL1)
                 // No ink detail sheet of its own yet: it borrows the grass one.
                 float3 layerAColour = InkedLayer(TEXTURE2D_ARGS(_LayerATex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_BaseTex), wxz, max(_LayerATileMetres, 0.1), _StitchInkDetailTileMetres.y, patchMask);
+            #endif
+            #if defined(_GROUND_BIOME_BORDER) && defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
+                // Second biome: its edge is drawn by the same 16-case set on its own 2 m lattice, and it costs four mask taps and one atlas tap.
+                // No second set of ground textures is sampled: each slot's colour is scaled to the other palette's average for that slot.
+                float2 biomeBorderCellCoordinate = wxz * 0.5;
+                float2 biomeBorderCellOrigin = floor(biomeBorderCellCoordinate) * 2.0;
+                float2 biomeBorderMaskScale = 1.0 / max(_SplatBounds.zw, 0.001);
+                float4 biomeBorderCorners = float4(
+                    SAMPLE_TEXTURE2D_LOD(_BiomeMask, sampler_linear_clamp, (biomeBorderCellOrigin + float2(0.0, 2.0) - _SplatBounds.xy) * biomeBorderMaskScale, 0).r,
+                    SAMPLE_TEXTURE2D_LOD(_BiomeMask, sampler_linear_clamp, (biomeBorderCellOrigin + float2(2.0, 2.0) - _SplatBounds.xy) * biomeBorderMaskScale, 0).r,
+                    SAMPLE_TEXTURE2D_LOD(_BiomeMask, sampler_linear_clamp, (biomeBorderCellOrigin + float2(2.0, 0.0) - _SplatBounds.xy) * biomeBorderMaskScale, 0).r,
+                    SAMPLE_TEXTURE2D_LOD(_BiomeMask, sampler_linear_clamp, (biomeBorderCellOrigin - _SplatBounds.xy) * biomeBorderMaskScale, 0).r);
+                float3 biomeBorderUnusedColour; float biomeBorderUnusedInk; float biomeBorderUnusedRim; float secondBiomeCoverage;
+                PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasR, sampler_linear_clamp, biomeBorderCorners, biomeBorderCellCoordinate, 89.0,
+                                                    float3(1, 1, 1), float3(0, 0, 0), 0.0, 0.0,
+                                                    biomeBorderUnusedColour, biomeBorderUnusedInk, biomeBorderUnusedRim, secondBiomeCoverage);
+                col *= lerp(float3(1, 1, 1), _BiomeLayerTintBase.rgb, secondBiomeCoverage);
+                dirtLayerColour = col;
+                layerRColour *= lerp(float3(1, 1, 1), _BiomeLayerTintR.rgb, secondBiomeCoverage);
+                layerGColour *= lerp(float3(1, 1, 1), _BiomeLayerTintG.rgb, secondBiomeCoverage);
+                layerBColour *= lerp(float3(1, 1, 1), _BiomeLayerTintB.rgb, secondBiomeCoverage);
+              #if defined(_GROUND_SPECIAL1)
+                layerAColour *= lerp(float3(1, 1, 1), _BiomeLayerTintA.rgb, secondBiomeCoverage);
+              #endif
             #endif
                 float  ink = 0, rim = 0;
                 // Final paint weight of Dirt, Grass, Forest, Stone. Sums to 1, except under Special 1, which takes its share from all four

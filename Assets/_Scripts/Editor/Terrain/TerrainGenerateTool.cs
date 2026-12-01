@@ -125,6 +125,8 @@ public static class TerrainGenerateTool
             if (tileRenderer != null && tileRenderer.sharedMaterial != null)
                 tilePalette.ApplyToMaterial(tileRenderer.sharedMaterial);
         }
+        // After the palette: a border tile may borrow the other biome's own ground slot, which the palette would switch off again.
+        TerrainBiomeBorderBaker.Bake(tile, region.profile);
 
         tileData.BumpRevision();
         TerrainCompositor.Composite(tile);
