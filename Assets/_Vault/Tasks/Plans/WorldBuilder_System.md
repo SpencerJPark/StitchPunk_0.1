@@ -1,0 +1,219 @@
+---
+status: SPEC READY 2026-11-30. Nothing in this file is built. Build in a new session, phase by phase.
+owner answers: Spencer/Prompt_WorldGeneration_Handoff_2026-11-29.md (section "Owner answers 2026-11-30") and the chat of 2026-11-30
+read first: Memories/Code/Terrain.md section "World generation"; Tasks/Plans/MovableCliffs_System.md MC-D11; Tasks/Plans/WorldLook_WorldBuilder_Run.md sections 6-7
+captures: Tasks/Captures/WorldBuilder_<date>/NN_<what_it_shows>.png
+names verified against: main at 5c7c54f2 (2026-11-30). If a name has drifted, grep and note it in the log at the bottom.
+---
+
+# World Builder
+
+## Context
+
+The generators already build a world with plateaus, ramps, ponds and a rock-banked river (`TerrainRandomWorldBuilder.BuildRandomWorld(5, 20261132)`),
+and the plateau brush makes ordinary `TerrainPlateau` objects under the owner's height rule. The owner tested both on 2026-11-30.
+This spec is everything that came out of that test plus the three tool areas the owner asked for: plateau handles, biomes and the
+world canvas.
+
+Rules that hold for every phase:
+- The cliff look accepted at round 37 (scene `Edges2`) is the standard. Do not restyle it. Judge any wall change by a zoomed crop
+  from above AND a low side camera.
+- Everything a generator makes stays an editable object with a `TerrainGeneratedMarker`; a hand edit locks it; a locked object
+  survives regeneration.
+- Editor UI follows `Docs/AnimationToolkit/EditorStyleGuide.md` (audit R01-R22). The owner points at the world first, panels
+  second. Every UI task has a before and after capture of the affected tab; a task without a capture is not done.
+- A capture taken right after a stroke or rebuild can show holes where walls are. Wait a few seconds with Unity focused, then capture.
+- This is editor tooling. There are no new ECS systems, so the usual entry-pattern and system-group questions do not apply.
+
+## Skills Needed
+
+None of the `dots-*` scaffolding skills. `ui-uitk` for the canvas window and biome inspector. Tests are EditMode fixtures in
+`Assets/_Scripts/Tests/Terrain/` (see the `dots-test` skill for the project's test gotchas).
+
+## Phase 1: fixes from the test pass
+
+Each task is independent unless it says otherwise. [parallel-safe] marks tasks that touch disjoint files.
+
+**F1 River runs dry on the mountain.** One stretch of RandomWorld's river coming down the mountain shows a channel with no water.
+- Find it first: walk `TerrainRiver` points of the built world and log every point where the water level is under the bed or the
+  ribbon is under the finished ground. The suspects are (a) the stretch before `FirstGentleRiverPointIndex`, where no bank channel
+  is made and the profile's `leavesTerrainUncarved` means nothing carves a bed, and (b) a mountain stamp applied after
+  `LowerIntoRiverValley` in `TerrainProceduralGenerator.AnalyticHeightAt`.
+- Fix the cause found. If it is (a): the steep stretch gets a carved bed (do not leave it uncarved there) or the river's visible
+  start moves to the first point where water can sit. ← DECISION F1-a (pick from the measurement; default: carve the steep stretch)
+- Test: extend `FinishedGroundAlongEveryRiverNeverRisesDownstreamAndTheRiverReachesTheWorldEdge` so it also asserts water level is
+  above the bed at every river point for seeds 20261132 and two others. Revert the fix and watch it fail.
+
+**F2 Roads stop at both banks (owner, 2026-11-30).** Today `TerrainRandomWorldBuilder` leaves a 6 m level gap in the bank channels
+at each road crossing (`crossingFractions`, `gapHalfLength`), so the road runs across on built-up land. The owner places bridges by hand.
+- Remove the crossing gaps: bank channels run unbroken through a crossing.
+- Split each generated road at a river: the road object ends `RoadEndClearanceMetres = 3` short of the bank's rim on each side.
+  Two road objects (or one road with a break, whichever `TerrainRoad` already supports; grep before choosing). The road mask must not
+  paint across the channel.
+- `TerrainWorldRecipeBuilder` keeps recording where each crossing is (`recipe.riverCrossings`: world point + road direction) so a
+  later bridge tool, and the owner, can find them. No bridge object is made.
+- Test: for three seeds, no road polyline point lies inside a river bank channel outline or within the clearance of it.
+- Capture: one crossing from above and from a low side camera.
+
+**F3 Ramp sides.** A ramp's two side faces have no rim cap and show vertical streaks.
+- The side faces of a protruding ramp are walls of varying height (0 at the foot to the plateau height at the top). Build them
+  through the same wall path as plateau walls (`TerrainSurfaceTileMeshBuilder`: wall, rim cap, foot strip), so one rock runs from
+  foot to over the edge of the ramp surface. Height varies along the side; the formation scales by height as on every wall
+  (owner rule: one rock formation for all walls).
+- Judge against Edges2 by rim zoom and low side camera. Capture before and after on RandomWorld's `Mesa_0` ramp.
+
+**F4 Ramps that run along the plateau wall (owner: "those will actually be more common").** [depends on F3]
+- New ramp kind on `TerrainRamp`: `TerrainRampKind { Outward, AlongWall }` (default Outward keeps every existing ramp unchanged).
+  An AlongWall ramp starts at `alongEdge01` on `controlEdgeIndex`, hugs the plateau's detailed outline for `runMetres`, and climbs
+  from the ground to the top over that run. It is `widthMetres` wide measured outward from the wall. Its outer side is a wall
+  (F3); its inner side is the plateau's own wall.
+- Direction along the outline: `runsClockwise` bool. The surface is ground (units and nav walk it), same as the outward ramp.
+- `TerrainSurfaceField` gets the ramp's footprint as a strip offset from the outline; height at a point is the fraction along the
+  run times the plateau height. Where the outline bends, the strip follows it; clamp the run so the strip never wraps past a
+  concave corner tighter than the strip width (shorten and log).
+- `TerrainWorldLandformPlanner`: mesas and tiers get an AlongWall ramp by default (`RampRunPerMetreOfRise` stays 2.5), LowPlateau
+  and Shelf keep the outward ramp. ← DECISION F4-a (default as written; owner may want along-wall everywhere)
+- Tests: field height is 0 at the ramp foot, plateau height at its top and monotone between; planner still places every ramp on
+  the side facing the nearest road.
+- Captures: one AlongWall ramp from above, low side, and looking up the ramp.
+
+**F5 The brush edits river channels and ponds.** `TerrainPlateauBrushCommands.IsBrushEditable` refuses both today.
+- Pond hollow: a raise or carve stroke reshapes the hollow like any pit; `TerrainPondWaterFitter` already re-fits the water. A
+  stroke that removes the hollow entirely also deletes its `TerrainWaterBody` (same Undo group).
+- River channel: a stroke edits the channel's outline and sets its marker `locked`, so `TerrainRiverBankChannelBuilder` stops
+  re-tracing it. The panel shows a "Re-trace from river" button on a locked channel (unlocks and re-traces).
+- Test: stroke over half a pond leaves a smaller hollow and a water box that still covers it.
+
+## Phase 2: plateau handles (MC-D11)
+
+The brush owns the plain left-drag. Handles appear only on the selected plateau (owner took this recommendation); a drag that
+starts on a handle moves the handle, any other drag paints. Selection stays Ctrl+Click (built) plus a plain click on a plateau
+when the click is not a drag (mouse up within 4 px of mouse down, nothing painted).
+
+- **H1 Outline points.** A dot on each `controlPointsLocal` point of the selected plateau. Drag moves it on the ground plane;
+  hovering an edge midpoint shows a ghost dot that inserts a point on drag; Del on a hovered point removes it (minimum 3). Live
+  preview is the outline polyline only; the mesh rebuilds on mouse up (a tile rebuild is 0.3-0.85 s).
+- **H2 Height.** One arrow handle at the plateau centre, at the top surface. Drag up or down changes `heightMetres` freely (no
+  snapping; owner). A pit's arrow points down. The value is shown beside the handle while dragging. Uses
+  `TerrainPlateauBrushCommands.ChangeHeight`'s rule: a plateau never crosses the ground. PgUp / PgDn stay.
+- **H3 Ramp.** With a ramp selected, or its plateau selected: one handle slides the ramp along the outline (`controlEdgeIndex` +
+  `alongEdge01`), one changes `widthMetres`, one changes `runMetres`. An "Add ramp" button in the panel places one on the edge
+  nearest the Scene view camera; Del removes the selected ramp.
+- **H4 Panel.** The Plateaus panel gains a "Selected" section: name, height field, top paint toggle and layer, ramp list, Delete.
+  Empty state when nothing is selected. Key hints visible in the panel (today they are declared in `TerrainTerracesPanel.Hints`;
+  confirm in the capture that they render).
+- Handles are drawn in the Terrain Editor's own Scene tool code (`Assets/_Scripts/Editor/Terrain/Brushes/`), not in a package
+  `Editor/` folder (the lint bans `Handles.` there).
+- Every edit locks the generated marker, is one Undo step, and re-anchors ramps (reuse `ReanchorRamps`).
+- Owner checkpoint: H1-H3 need the owner's hand. A session cannot drive Scene-view mouse gestures; verify the commands by code and
+  say plainly that the gestures are untested.
+
+## Phase 3: biomes
+
+Owner calls: each biome has its own palette; palettes share the same layer slots; making a biome must be easy; biomes are placed
+by hand and by seed; ground between biomes uses the texture edge transitions; a cliff face across two biomes blends softly.
+
+- **B1 `TerrainBiome` (ScriptableObject, `Assets/_Scripts/Data/Terrain/`).** Fields: `displayName`, `TerrainPalette palette`,
+  `Color mapColour` (canvas swatch), `List<TerrainBiomeSpawnable> spawnables` (`GameObject prefab` or scatter entry reference,
+  `float densityPerHectare`, `TerrainSplatLayer[] allowedLayers`, `float minSpacingMetres`, `float clusterStrength01`),
+  `TerrainBiomeGroundMix groundMix` (share of each slot + patch size), `TerrainBiomeLandformMix landformMix` (mesas, tiers, low
+  plateaus, ponds per square kilometre). Assets in `Assets/Terrain/Biomes/`.
+- **B2 Shared slots plus two spare.** `TerrainPalette` keeps `dirt, grass, forest, stone` and gains `special1, special2`
+  (`TerrainPaletteLayer`, unused by default). `TerrainSplatLayer` gains the two values. Edge-transition sets exist per pair of
+  slots, so a biome only needs art for pairs it uses. Check the splat encoding has room for six layers before starting
+  (`TerrainSplatCodec`); if it does not, this is the first thing to solve. ← DECISION B2-a (if six does not fit: one spare slot, or widen the mask)
+- **B3 First three biomes.**
+  - Forest: what generation does today, moved into a biome asset. More spawnables can be added in its list.
+  - Grassland: mostly grass, an occasional single tree, ponds likely, few plateaus.
+  - Farmland: mostly grass fields, pockets of trees, pockets of wheat (yellow ground in `special1`, wheat spawnable), its own
+    tree set when the owner supplies one (until then the Forest trees at low density).
+- **B4 Where biomes are.** `TerrainWorldMap` (Phase 4) stores one biome per cell. Until the canvas exists, the seed picks: a
+  low-frequency noise per tile chooses among the profile's biome list. Generation reads the biome at a world point through one
+  function, `TerrainBiomeLookup.BiomeAt(worldXZ)`, with a blend weight toward the neighbouring biome inside
+  `BiomeBlendBandMetres = 24` of a cell border; the border is warped by noise so it is a lobed line, not a straight tile edge.
+- **B5 Ground across a border.** Each tile's material uses one palette today. Options: (a) a tile on a border bakes a second
+  palette and a biome mask, the shader picks per texel and draws the existing edge transition along the mask boundary; (b) borders
+  only ever fall on tile seams. The owner asked for edge transitions between biomes, and (b) gives straight seams, so (a).
+  Measure the shader cost on the Switch budget first. ← DECISION B5-a (default (a))
+- **B6 Cliff across a border.** The wall mesh carries the biome blend weight per vertex; the cliff shader lerps the two biomes'
+  cliff textures by it over the blend band (soft blur; owner). Geometry does not change (one rock formation for all walls).
+- **B7 Making a biome is easy.** "New biome" in the Generate tab: name it, pick or duplicate a palette, drag spawnables into a
+  list with a frequency slider each, see a 100 m preview tile regenerate. List on the left, detail on the right.
+- Tests: `BiomeAt` is deterministic per seed; spawn density per biome lands within 20% of `densityPerHectare` on a flat test
+  tile; a border tile's mask matches `BiomeAt` on both sides.
+- Captures: one tile of each biome; one border from above; one plateau that straddles a border from a low side camera.
+
+## Phase 4: world canvas
+
+Owner calls: one cell per 100 m tile, a visible grid, paint biomes and drop features then Generate, click a tile to jump to it,
+reroll and regenerate selected tiles, locked objects survive, world size is not fixed.
+
+- **C1 `TerrainWorldMap` (ScriptableObject, one per world).** `List<TerrainWorldMapCell>`: `Vector2Int coordinate`,
+  `TerrainBiome biome`, `uint seedOffset` (changed by a reroll), `bool exists`. Plus the feature list the recipe is built from:
+  mountains, river source and exit, camp, locations. `TerrainWorldRecipeBuilder.Build` takes the map instead of inventing
+  everything from the seed; with an empty feature list it behaves as today.
+- **C2 The canvas.** The World tab of the Terrain Editor becomes the canvas: a top-down grid, one square per tile, coloured by
+  biome, with roads, river, plateaus and locations drawn over it from the scene objects. Pan and zoom. Cells keep a readable size
+  from one tile to the whole world.
+- **C3 Gestures.** Paint a biome over cells with a brush. Click to select a cell, Shift or drag to select several. Drag in a
+  mountain, river end, camp or location marker. Click-drag selected cells to move them (their tiles and objects move with them).
+  "+" on any edge of the world adds a row or column of empty cells.
+- **C4 Navigate.** Double-click a cell: open that tile and its eight neighbours for edit, close the rest, frame the Scene view on it.
+- **C5 Generate.** Buttons act on the selection (or the whole world when nothing is selected): Generate (fill empty cells),
+  Regenerate (rebuild unlocked generated objects, keep locked ones and all hand-made objects), Reroll (new `seedOffset`, then
+  Regenerate). Per tile, with multi-select. A regenerated tile must still meet its neighbours: roads and rivers that cross the
+  seam keep their seam points, and heights blend over the seam band. ← DECISION C5-a (how far a single-tile reroll may move a road
+  or river that crosses it; default: seam points are fixed, the path between them is re-traced)
+- **C6 Time.** A 5 x 5 world takes about five minutes today. Per-tile generation must not rebuild the world: measure one tile's
+  regenerate and report it; target under 15 s.
+- Tests: a reroll of one cell changes nothing outside it and its seam band; a locked object in a regenerated cell is unchanged;
+  moving a cell moves its objects by exactly one tile.
+- Captures: the canvas at one tile, 5 x 5 and 11 x 11; before and after a reroll of one cell.
+
+## File manifest (new unless marked)
+
+| File | Phase |
+|---|---|
+| `Editor/Terrain/TerrainRandomWorldBuilder.cs` (edit), `Editor/Terrain/TerrainWorldRecipeBuilder.cs` (edit) | F1, F2, C1 |
+| `MonoBehaviours/Terrain/TerrainRamp.cs` (edit), `Editor/Terrain/Surface/TerrainSurfaceField.cs` + `TerrainSurfaceTileMeshBuilder.cs` (edit) | F3, F4 |
+| `Editor/Terrain/Surface/TerrainPlateauBrushCommands.cs` (edit) | F5, H1-H3 |
+| `Editor/Terrain/Brushes/TerrainPlateauHandles.cs` | H1-H3 |
+| `Editor/Terrain/Window/TerrainTerracesPanel.cs` (edit) | H4 |
+| `Data/Terrain/TerrainBiome.cs`, `Editor/Terrain/TerrainBiomeLookup.cs`, `Assets/Terrain/Biomes/*.asset` | B1-B4 |
+| `Data/Terrain/TerrainPalette.cs` (edit), `Assets/Shaders/Terrain/PaintedGround.shader` + `PaintedCliffFace.shader` (edit) | B2, B5, B6 |
+| `Data/Terrain/TerrainWorldMap.cs`, `Editor/Terrain/Window/TerrainWorldCanvasPanel.cs` | C1-C5 |
+| `Tests/Terrain/*` one fixture per phase | all |
+
+Paths are under `Assets/_Scripts/` unless they start with `Assets/`.
+
+## Build order
+
+1. F1, F2 [parallel-safe with F3]. Rebuild RandomWorld, captures.
+2. F3, then F4. Rebuild RandomWorld, captures.
+3. F5, then H1-H4. Owner checkpoint on the gestures.
+4. B2 (slot check) before anything else in biomes, then B1, B3, B4, B5, B6, B7.
+5. C1, C2, C4, then C3, C5, C6.
+
+Commit after each numbered step with the full EditMode suite green. Update `Memories/Code/Terrain.md` as each step lands.
+
+## Verification
+
+At retirement write `Tasks/Verification/verify-world-builder.md` with, per phase, what to look at, in which scene, after which
+action. The owner checks by hand: the brush and handle gestures, a road ending at both banks, an along-wall ramp walked by a unit,
+a biome border on the ground and on a cliff, a reroll of one tile.
+
+## Open decisions
+
+- [ ] F1-a what fixes the dry stretch (from the measurement; default carve the steep stretch)
+- [ ] F4-a which landforms get the along-wall ramp (default mesas and tiers)
+- [ ] B2-a what to do if six splat layers do not fit
+- [ ] B5-a biome borders inside a tile (default yes, second palette + mask)
+- [ ] C5-a how far a one-tile reroll may move a crossing road or river (default seam points fixed)
+
+Settled by the owner on 2026-11-30: roads stop at both banks; shared palette slots; own palette per biome; Farmland, Forest,
+Grassland first; one cell per 100 m tile; handles on the selected plateau only; free height; locked objects survive; per-tile
+regenerate with multi-select; world grows by adding empty tiles and tiles can be moved.
+
+## Log
+
+(empty)
