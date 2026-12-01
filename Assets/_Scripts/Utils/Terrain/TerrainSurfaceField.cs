@@ -43,7 +43,8 @@ public sealed class TerrainSurfaceField
 {
     public const float WallThresholdMetres = 0.25f;
     public const float RampInnerOverlapMetres = 3f;
-    // An along-wall path is level with the top only at its very end, so it carries on flat for this long: that is where a unit steps onto the plateau.
+    // An along-wall path is level with the top only at one point, so it runs flat for this long there: that is where a unit steps off it.
+    // A raised plateau has it at the path's far end, a pit at its start (level with the ground outside).
     public const float AlongWallLandingMetres = 4f;
     private const float AlongWallMinimumClimbMetres = 2f;
     public const int MaximumStackDepth = 3;
@@ -465,7 +466,10 @@ public sealed class TerrainSurfaceField
         float2 boundsMaximum = new float2(float.MinValue, float.MinValue);
         for (int rungIndex = 0; rungIndex < wallPath.Count; rungIndex++)
         {
-            rungOffsets[rungIndex] = math.lerp(lowerOffset, upperOffset, math.saturate(metresAlong[rungIndex] / climbMetres));
+            // The level stretch goes where the path is level with what lies across the wall: the top of a raised plateau is at the
+            // path's far end, but the ground round a pit is at its start (the path runs inside the pit and goes down).
+            float metresClimbed = isPit ? metresAlong[rungIndex] - landingMetres : metresAlong[rungIndex];
+            rungOffsets[rungIndex] = math.lerp(lowerOffset, upperOffset, math.saturate(metresClimbed / climbMetres));
             boundsMinimum = math.min(boundsMinimum, math.min(wallPath[rungIndex], outerPath[rungIndex]));
             boundsMaximum = math.max(boundsMaximum, math.max(wallPath[rungIndex], outerPath[rungIndex]));
         }
