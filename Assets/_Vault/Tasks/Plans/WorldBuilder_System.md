@@ -247,4 +247,15 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
   - Not verified: a stroke on a river channel in the world (only the pond was tried); a raise stroke over a pond; a dig that merges with a
     pond; the owner's own mouse stroke. Capture 15 shows thin slivers of sky on the north-west rim, taken one call after the stroke (the
     known wall-draw delay), not re-checked after waiting.
-- [ ] **Step 3, H1-H4:** not started.
+- [ ] **Step 3, H1-H4, built 2026-11-30, commit bfe63aa0. OWNER CHECKPOINT OPEN: no gesture has been tried by hand.**
+  - Built: `TerrainPlateauHandles` (H1 points + ghost midpoint + Del, H2 height arrow with the number beside it, H3 slide / width / run),
+    `TerrainPlateauHandleCommands`, plain click selects, and the panel's Selected / Ramps / Keys cards (H4) with "Add ramp", ramp kind,
+    turn-round, delete, "Re-trace from river" on a hand-edited channel, and Delete behind a confirmation.
+  - UI audit against `Docs/AnimationToolkit/EditorStyleGuide.md`, captures `ui_before/`, `ui_after/` (420 pt) and `ui_after_narrow/` (250 pt asked,
+    the window's own minimum applies). R01: first pass clipped the ramp row text and two key hints; fixed (ramp row is two lines, hints wrap).
+    R09: three sibling cards, none nested. R12: no primary action added. R13: empty state when nothing is selected. R16: blue only on the
+    hovered or dragged handle and the selected ramp row. Still failing R01 and NOT mine: the Brush and Outline number fields are cut at the
+    right edge at the narrow width, and the footer status ellipsizes.
+  - Verified by code only: the commands (`TerrainPlateauHandleCommandsTests`, two of them revert-checked: ramp re-anchoring and the height
+    limit). NOT verified: anything drawn in the Scene view (a session cannot capture Scene-view handles or drive the mouse), hit-testing,
+    drag previews, the click-to-select rule, Del on a hovered point, the ramp run handle's distance round a bend, pits.
