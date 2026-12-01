@@ -10,6 +10,8 @@ namespace StitchPunk.Tests
         private const int Resolution = 128;
         private const float TileSizeMetres = 100f;
         private const int StampRadiusTexels = 9;
+        private const int SmallResolution = 64;
+        private const float SmallTileSizeMetres = 32f;
 
         [Test]
         public void RegionEncodeAfterABrushStamp_EqualsTheFullEncodeEverywhere()
@@ -80,6 +82,64 @@ namespace StitchPunk.Tests
                 bool matches = actualTexel.r == expectedTexel.r && actualTexel.g == expectedTexel.g
                     && actualTexel.b == expectedTexel.b && actualTexel.a == expectedTexel.a;
                 Assert.IsTrue(matches, "Texel " + texelIndex + " changed under an empty rect");
+            }
+        }
+
+        [Test]
+        public void MaskWithNoWhiteTexel_EncodesAlpha255AtEveryTexel()
+        {
+            Color32[] mask = TerrainSplatCodec.CreateFilledMask(SmallResolution, TerrainSplatLayer.Dirt);
+            FillSquare(mask, 4, 4, 20, TerrainSplatLayer.Grass);
+            FillSquare(mask, 30, 8, 12, TerrainSplatLayer.Forest);
+            FillSquare(mask, 20, 36, 16, TerrainSplatLayer.Stone);
+
+            Color32[] signedDistanceField = TerrainSplatCodec.EncodeSignedDistanceField(mask, SmallResolution, SmallTileSizeMetres);
+
+            for (int texelIndex = 0; texelIndex < signedDistanceField.Length; texelIndex++)
+                Assert.AreEqual(255, signedDistanceField[texelIndex].a, "Texel " + texelIndex + " alpha");
+        }
+
+        [Test]
+        public void WhiteSquareInGrass_ReadsAsSpecial1InAlphaAndNotAsGrassInRed()
+        {
+            Color32[] mask = TerrainSplatCodec.CreateFilledMask(SmallResolution, TerrainSplatLayer.Grass);
+            const int SquareMin = 24;
+            const int SquareSide = 16;
+            FillSquare(mask, SquareMin, SquareMin, SquareSide, TerrainSplatLayer.Special1);
+
+            Color32[] signedDistanceField = TerrainSplatCodec.EncodeSignedDistanceField(mask, SmallResolution, SmallTileSizeMetres);
+
+            int centreTexelIndex = (SquareMin + SquareSide / 2) * SmallResolution + SquareMin + SquareSide / 2;
+            Assert.Less(signedDistanceField[centreTexelIndex].a, 64, "Special1 centre alpha");
+            Assert.Less(signedDistanceField[centreTexelIndex].r, 128, "White must not read as grass");
+
+            int farTexelIndex = (SquareMin + SquareSide / 2) * SmallResolution + 2;
+            Assert.AreEqual(255, signedDistanceField[farTexelIndex].a, "Alpha beyond the range from the square");
+
+            int borderRow = SquareMin + SquareSide / 2;
+            int insideBorderIndex = borderRow * SmallResolution + SquareMin;
+            int outsideBorderIndex = borderRow * SmallResolution + SquareMin - 1;
+            Assert.LessOrEqual(signedDistanceField[insideBorderIndex].a, 127, "Inside texel beside the border");
+            Assert.GreaterOrEqual(signedDistanceField[outsideBorderIndex].a, 128, "Outside texel beside the border");
+        }
+
+        [Test]
+        public void Special1LayerColour_IsASpecial1TexelAndNoOtherLayerColourIs()
+        {
+            Assert.IsTrue(TerrainSplatCodec.IsSpecial1Texel(TerrainSplatCodec.ColourOfLayer(TerrainSplatLayer.Special1)));
+            Assert.IsFalse(TerrainSplatCodec.IsSpecial1Texel(TerrainSplatCodec.ColourOfLayer(TerrainSplatLayer.Dirt)));
+            Assert.IsFalse(TerrainSplatCodec.IsSpecial1Texel(TerrainSplatCodec.ColourOfLayer(TerrainSplatLayer.Grass)));
+            Assert.IsFalse(TerrainSplatCodec.IsSpecial1Texel(TerrainSplatCodec.ColourOfLayer(TerrainSplatLayer.Forest)));
+            Assert.IsFalse(TerrainSplatCodec.IsSpecial1Texel(TerrainSplatCodec.ColourOfLayer(TerrainSplatLayer.Stone)));
+        }
+
+        private static void FillSquare(Color32[] mask, int minX, int minY, int side, TerrainSplatLayer layer)
+        {
+            Color32 colour = TerrainSplatCodec.ColourOfLayer(layer);
+            for (int texelY = minY; texelY < minY + side; texelY++)
+            {
+                for (int texelX = minX; texelX < minX + side; texelX++)
+                    mask[texelY * SmallResolution + texelX] = colour;
             }
         }
 

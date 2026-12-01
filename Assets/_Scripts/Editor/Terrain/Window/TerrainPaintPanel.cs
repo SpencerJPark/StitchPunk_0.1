@@ -10,13 +10,15 @@ public sealed class TerrainPaintPanel : TerrainToolPanel
 
     static readonly TerrainSplatLayer[] LayerOrder =
     {
-        TerrainSplatLayer.Dirt, TerrainSplatLayer.Grass, TerrainSplatLayer.Forest, TerrainSplatLayer.Stone
+        TerrainSplatLayer.Dirt, TerrainSplatLayer.Grass, TerrainSplatLayer.Forest, TerrainSplatLayer.Stone,
+        TerrainSplatLayer.Special1
     };
 
     static readonly Color[] FallbackLayerColours =
     {
         new Color(0.45f, 0.32f, 0.2f), new Color(0.35f, 0.6f, 0.25f),
-        new Color(0.12f, 0.33f, 0.15f), new Color(0.55f, 0.55f, 0.58f)
+        new Color(0.12f, 0.33f, 0.15f), new Color(0.55f, 0.55f, 0.58f),
+        new Color(0.86f, 0.74f, 0.34f)
     };
 
     static readonly TerrainKeyHint[] Hints =
@@ -65,7 +67,7 @@ public sealed class TerrainPaintPanel : TerrainToolPanel
             layerRows[layerIndex] = row;
             layerChips[layerIndex] = chip;
         }
-        layerCardBody.Add(TerrainUi.MakeHint("Pick a layer, then drag in the Scene view. The ground blends between the four layers."));
+        layerCardBody.Add(TerrainUi.MakeHint("Pick a layer, then drag in the Scene view. The ground blends between the layers. Special 1 is the biome's own ground and shows once its palette has a texture for it."));
         cardsHost.Add(layerCard);
         cardsHost.Add(TerrainBrushCard.Make(out brushRefresh));
 

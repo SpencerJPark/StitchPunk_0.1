@@ -29,6 +29,11 @@ public class TerrainPalette : ScriptableObject
     public TerrainPaletteLayer grass = CreateDefaultLayer("Grass", 10f);
     public TerrainPaletteLayer forest = CreateDefaultLayer("Forest", 14f);
     public TerrainPaletteLayer stone = CreateDefaultLayer("Stone", 12f);
+    [Tooltip("Spare slot a biome fills with its own ground (wheat, sand). Costs nothing in the shader until it has a texture.")]
+    public TerrainPaletteLayer special1 = CreateDefaultLayer("Special 1", 10f);
+
+    public const int LayerCount = 5;
+    private const string Special1ShaderKeyword = "_GROUND_SPECIAL1";
 
     [Header("Edge fringe")]
     public Texture2D edgeFringeStrip;
@@ -57,6 +62,7 @@ public class TerrainPalette : ScriptableObject
             case 1: return grass;
             case 2: return forest;
             case 3: return stone;
+            case 4: return special1;
             default: return dirt;
         }
     }
@@ -70,6 +76,12 @@ public class TerrainPalette : ScriptableObject
         SetTextureIfAssigned(groundMaterial, "_LayerRTex", grass.layerTexture);
         SetTextureIfAssigned(groundMaterial, "_LayerGTex", forest.layerTexture);
         SetTextureIfAssigned(groundMaterial, "_LayerBTex", stone.layerTexture);
+        SetTextureIfAssigned(groundMaterial, "_LayerATex", special1.layerTexture);
+        if (groundMaterial.HasProperty("_LayerATileMetres"))
+            groundMaterial.SetFloat("_LayerATileMetres", Mathf.Max(special1.tileSizeMetres, 0.1f));
+        // The fifth layer is compiled out of the ground shader for every palette that has no art in the slot.
+        if (special1.layerTexture != null) groundMaterial.EnableKeyword(Special1ShaderKeyword);
+        else groundMaterial.DisableKeyword(Special1ShaderKeyword);
         SetTextureIfAssigned(groundMaterial, "_FringeTex", edgeFringeStrip);
         SetTextureIfAssigned(groundMaterial, "_CliffTex", cliffTexture);
 

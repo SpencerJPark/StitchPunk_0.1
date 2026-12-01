@@ -351,5 +351,7 @@ public static class TerrainBrushOverlay
     [MenuItem(PaintLayerRoot + "Forest", true)] static bool ValidatePaintLayerForest() { return PaintLayerIsActive(PaintLayerRoot + "Forest", TerrainSplatLayer.Forest); }
     [MenuItem(PaintLayerRoot + "Stone")] static void SelectPaintLayerStone() { SelectPaintLayer(TerrainSplatLayer.Stone); }
     [MenuItem(PaintLayerRoot + "Stone", true)] static bool ValidatePaintLayerStone() { return PaintLayerIsActive(PaintLayerRoot + "Stone", TerrainSplatLayer.Stone); }
+    [MenuItem(PaintLayerRoot + "Special 1")] static void SelectPaintLayerSpecial1() { SelectPaintLayer(TerrainSplatLayer.Special1); }
+    [MenuItem(PaintLayerRoot + "Special 1", true)] static bool ValidatePaintLayerSpecial1() { return PaintLayerIsActive(PaintLayerRoot + "Special 1", TerrainSplatLayer.Special1); }
 }
 #endif

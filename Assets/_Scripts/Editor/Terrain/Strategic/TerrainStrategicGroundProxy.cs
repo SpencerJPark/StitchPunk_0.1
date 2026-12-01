@@ -83,6 +83,9 @@ public static class TerrainStrategicGroundProxy
         GL.LoadPixelMatrix(0f, pixelsPerSide, 0f, pixelsPerSide);
         GL.Clear(true, true, Color.black);
 
+        // Default DrawTexture alpha-blends, which would darken the distance RGB and mangle the Special1 alpha; BlitCopy has blending off.
+        Material straightCopyMaterial = new Material(Shader.Find("Hidden/BlitCopy"));
+
         float pixelsPerMetre = pixelsPerSide / chunkSizeMetres;
         foreach (KeyValuePair<Vector2Int, TerrainTile> entry in tiles)
         {
@@ -101,9 +104,10 @@ public static class TerrainStrategicGroundProxy
             }
             // DrawTexture under a pixel matrix lands each tile upside down in its slot (mirrored north-south, so zoomed out showed
             // different turf shapes than the real tiles); the flipped source rect cancels that.
-            Graphics.DrawTexture(pixelRect, splat, FlippedSourceRect, 0, 0, 0, 0);
+            Graphics.DrawTexture(pixelRect, splat, FlippedSourceRect, 0, 0, 0, 0, Color.white, straightCopyMaterial);
         }
         GL.PopMatrix();
+        Object.DestroyImmediate(straightCopyMaterial);
 
         Texture2D composite = new Texture2D(pixelsPerSide, pixelsPerSide, TextureFormat.RGBA32, false, true);
         composite.ReadPixels(new Rect(0, 0, pixelsPerSide, pixelsPerSide), 0, 0);

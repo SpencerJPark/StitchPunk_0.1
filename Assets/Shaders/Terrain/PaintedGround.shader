@@ -35,6 +35,10 @@ Shader "Painted/Ground"
         [NoScaleOffset] _LayerGTex ("G layer (forest)",    2D) = "gray" {}
         [NoScaleOffset] _LayerBTex ("B layer (stone)",     2D) = "gray" {}
         _TileSizes ("Tile size in metres (Base, R, G, B)", Vector) = (12, 10, 14, 12)
+        // A biome's spare slot (wheat, sand). Painted white in the mask; the distance texture holds it in alpha, inverted. Compiled out unless the palette has art in it.
+        [Toggle(_GROUND_SPECIAL1)] _GroundSpecial1 ("Special 1 layer in use", Float) = 0
+        [NoScaleOffset] _LayerATex ("Special 1 layer (splat alpha, inverted)", 2D) = "gray" {}
+        _LayerATileMetres ("Special 1 tile size in metres", Float) = 10
 
         [Header(Splat source)]
         [KeywordEnum(VertexColor, WorldTexture)] _Splat ("Splat source", Float) = 0
@@ -148,6 +152,8 @@ Shader "Painted/Ground"
         // One CBUFFER shared by every pass keeps the shader SRP Batcher compatible.
         CBUFFER_START(UnityPerMaterial)
             float4 _TileSizes;
+            float  _LayerATileMetres;
+            float  _GroundSpecial1;
             float4 _SplatBounds;
             float4 _TerraceCornerOrigin;
             half4  _MacroDark;
@@ -282,6 +288,7 @@ Shader "Painted/Ground"
             #pragma shader_feature_local _SPLAT_VERTEXCOLOR _SPLAT_WORLDTEXTURE
             #pragma shader_feature_local_fragment _SECOND_SAMPLE
             #pragma shader_feature_local_fragment _CLIFFS
+            #pragma shader_feature_local_fragment _GROUND_SPECIAL1
             // Global, set by TerrainLightingBridge: ink detail and Don't Starve tile edges on every ground material at once.
             #pragma multi_compile_fragment _ STITCH_INK_LOOK
             // Global, enabled by a C# bridge with Shader.EnableKeyword: 16-case edge tiles on the normal ground look.
@@ -303,6 +310,7 @@ Shader "Painted/Ground"
             TEXTURE2D(_LayerRTex);
             TEXTURE2D(_LayerGTex);
             TEXTURE2D(_LayerBTex);
+            TEXTURE2D(_LayerATex);
             TEXTURE2D(_CliffTex);
             TEXTURE2D(_WallFieldTex);
             TEXTURE2D(_EdgeBandSlabTex);
@@ -581,8 +589,14 @@ Shader "Painted/Ground"
                 float3 layerRColour = InkedLayer(TEXTURE2D_ARGS(_LayerRTex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_BaseTex), wxz, _TileSizes.y, _StitchInkDetailTileMetres.y, patchMask);
                 float3 layerGColour = InkedLayer(TEXTURE2D_ARGS(_LayerGTex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailGTex, sampler_BaseTex), wxz, _TileSizes.z, _StitchInkDetailTileMetres.z, patchMask);
                 float3 layerBColour = InkedLayer(TEXTURE2D_ARGS(_LayerBTex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailBTex, sampler_BaseTex), wxz, _TileSizes.w, _StitchInkDetailTileMetres.w, patchMask);
+            #if defined(_GROUND_SPECIAL1)
+                // No ink detail sheet of its own yet: it borrows the grass one.
+                float3 layerAColour = InkedLayer(TEXTURE2D_ARGS(_LayerATex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_BaseTex), wxz, max(_LayerATileMetres, 0.1), _StitchInkDetailTileMetres.y, patchMask);
+            #endif
                 float  ink = 0, rim = 0;
-                float4 layerWeights = float4(1, 0, 0, 0);   // final paint weight of Dirt, Grass, Forest, Stone (sums to 1)
+                // Final paint weight of Dirt, Grass, Forest, Stone. Sums to 1, except under Special 1, which takes its share from all four
+                // (so the per-layer rim, hatch and drift settings read 0 there).
+                float4 layerWeights = float4(1, 0, 0, 0);
                 float  layerCoverage = 0;
                 float  edgeDebugTileTransition = 0.0;
                 float  edgeDebugWallCut = 0.0;
@@ -615,10 +629,14 @@ Shader "Painted/Ground"
                 float2 edgeCellCoordinate = edgeWarpedWxz / edgeTileCellMetres;
                 float2 edgeCellOrigin = floor(edgeCellCoordinate) * edgeTileCellMetres;
                 float2 edgeSplatScale = 1.0 / max(_SplatBounds.zw, 0.001);
-                float3 edgeCornerTopLeft     = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (edgeCellOrigin + float2(0, edgeTileCellMetres) - _SplatBounds.xy) * edgeSplatScale, 0).rgb;
-                float3 edgeCornerTopRight    = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (edgeCellOrigin + edgeTileCellMetres - _SplatBounds.xy) * edgeSplatScale, 0).rgb;
-                float3 edgeCornerBottomRight = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (edgeCellOrigin + float2(edgeTileCellMetres, 0) - _SplatBounds.xy) * edgeSplatScale, 0).rgb;
-                float3 edgeCornerBottomLeft  = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (edgeCellOrigin - _SplatBounds.xy) * edgeSplatScale, 0).rgb;
+                float4 edgeCornerTopLeftSample     = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (edgeCellOrigin + float2(0, edgeTileCellMetres) - _SplatBounds.xy) * edgeSplatScale, 0);
+                float4 edgeCornerTopRightSample    = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (edgeCellOrigin + edgeTileCellMetres - _SplatBounds.xy) * edgeSplatScale, 0);
+                float4 edgeCornerBottomRightSample = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (edgeCellOrigin + float2(edgeTileCellMetres, 0) - _SplatBounds.xy) * edgeSplatScale, 0);
+                float4 edgeCornerBottomLeftSample  = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (edgeCellOrigin - _SplatBounds.xy) * edgeSplatScale, 0);
+                float3 edgeCornerTopLeft     = edgeCornerTopLeftSample.rgb;
+                float3 edgeCornerTopRight    = edgeCornerTopRightSample.rgb;
+                float3 edgeCornerBottomRight = edgeCornerBottomRightSample.rgb;
+                float3 edgeCornerBottomLeft  = edgeCornerBottomLeftSample.rgb;
                 float3 colourBeforeEdgeTiles = col;
                 // Derivatives stay at top level (uniform control flow); used below to find the direction away from a wall.
                 float2 worldPositionDerivativeX = ddx(wxz);
@@ -634,6 +652,13 @@ Shader "Painted/Ground"
                 PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasB, sampler_linear_clamp, float4(edgeCornerTopLeft.b, edgeCornerTopRight.b, edgeCornerBottomRight.b, edgeCornerBottomLeft.b),
                                             edgeCellCoordinate, 31.0, layerBColour, col, ink, rim, col, ink, rim, layerCoverage);
                 layerWeights *= 1.0 - layerCoverage; layerWeights.w = layerCoverage;
+            #if defined(_GROUND_SPECIAL1)
+                // Alpha is stored inverted, so a tile baked before the slot existed (alpha 1 everywhere) has none. Its edge is drawn with the grass set until a biome brings its own.
+                PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasR, sampler_linear_clamp,
+                                            1.0 - float4(edgeCornerTopLeftSample.a, edgeCornerTopRightSample.a, edgeCornerBottomRightSample.a, edgeCornerBottomLeftSample.a),
+                                            edgeCellCoordinate, 43.0, layerAColour, col, ink, rim, col, ink, rim, layerCoverage);
+                layerWeights *= 1.0 - layerCoverage;
+            #endif
 
                 // Dual-grid cells straddling a plateau wall would blend both plateaus; paint and geometry agree, so cut hard at the wall instead.
                 bool wallFootValid = wallFootDistance > 0.0001 && wallFootDistance < 1.45;
@@ -656,7 +681,8 @@ Shader "Painted/Ground"
                 float awayFromWallLength = length(awayFromWallGradient);
                 float2 awayFromWallDirection = awayFromWallLength > 1e-6 ? awayFromWallGradient / awayFromWallLength : float2(0, 0);
 
-                float3 hardSplatSample = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (wxz + awayFromWallDirection * 0.3 - _SplatBounds.xy) * edgeSplatScale, 0).rgb;
+                float4 hardSplatSampleWithSpecial = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (wxz + awayFromWallDirection * 0.3 - _SplatBounds.xy) * edgeSplatScale, 0);
+                float3 hardSplatSample = hardSplatSampleWithSpecial.rgb;
                 float3 hardCoverage = step(0.5, hardSplatSample);
                 float3 hardColour = colourBeforeEdgeTiles;
                 hardColour = lerp(hardColour, layerRColour, hardCoverage.r);
@@ -666,6 +692,11 @@ Shader "Painted/Ground"
                 hardWeights *= 1.0 - hardCoverage.r; hardWeights.y = hardCoverage.r;
                 hardWeights *= 1.0 - hardCoverage.g; hardWeights.z = hardCoverage.g;
                 hardWeights *= 1.0 - hardCoverage.b; hardWeights.w = hardCoverage.b;
+            #if defined(_GROUND_SPECIAL1)
+                float hardSpecial1Coverage = step(0.5, 1.0 - hardSplatSampleWithSpecial.a);
+                hardColour = lerp(hardColour, layerAColour, hardSpecial1Coverage);
+                hardWeights *= 1.0 - hardSpecial1Coverage;
+            #endif
                 col = lerp(col, hardColour, wallCutAmount);
                 layerWeights = lerp(layerWeights, hardWeights, wallCutAmount);
                 ink *= 1.0 - wallCutAmount;

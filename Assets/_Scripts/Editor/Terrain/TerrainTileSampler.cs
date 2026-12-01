@@ -73,6 +73,13 @@ public class TerrainTileSampler : ITerrainScatterSampler
 
     public bool TryGetBiome(float worldX, float worldZ, out float dirt, out float grass, out float forest, out float stone)
     {
+        float special1;
+        return TryGetBiome(worldX, worldZ, out dirt, out grass, out forest, out stone, out special1);
+    }
+
+    public bool TryGetBiome(float worldX, float worldZ, out float dirt, out float grass, out float forest, out float stone, out float special1)
+    {
+        special1 = 0f;
         dirt = 0f;
         grass = 0f;
         forest = 0f;
@@ -106,7 +113,8 @@ public class TerrainTileSampler : ITerrainScatterSampler
         }
 
         Color32 composite = compositeMask[texelIndex];
-        if (composite.r > ChannelThreshold) grass = 1f;
+        if (TerrainSplatCodec.IsSpecial1Texel(composite)) special1 = 1f;
+        else if (composite.r > ChannelThreshold) grass = 1f;
         else if (composite.g > ChannelThreshold) forest = 1f;
         else if (composite.b > ChannelThreshold) stone = 1f;
         else dirt = 1f;
