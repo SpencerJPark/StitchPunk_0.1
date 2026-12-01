@@ -113,6 +113,44 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void AlongWallRampIntoAPitStartsOnALevelLandingAtGroundLevelAndEndsOnThePitFloor()
+        {
+            List<float2> outlinePoints = new List<float2>();
+            for (float alongX = 0f; alongX < 40f; alongX += 2f) outlinePoints.Add(new float2(alongX, 0f));
+            for (float alongZ = 0f; alongZ < 30f; alongZ += 2f) outlinePoints.Add(new float2(40f, alongZ));
+            for (float alongX = 40f; alongX > 0f; alongX -= 2f) outlinePoints.Add(new float2(alongX, 30f));
+            for (float alongZ = 30f; alongZ > 0f; alongZ -= 2f) outlinePoints.Add(new float2(0f, alongZ));
+            const float pitDepthMetres = 4f;
+            List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput> { Plateau(outlinePoints.ToArray(), -pitDepthMetres, -1, 0) };
+            List<TerrainSurfaceRampInput> ramps = new List<TerrainSurfaceRampInput>
+            {
+                new TerrainSurfaceRampInput
+                {
+                    plateauIndex = 0, edgePointWorld = new float2(10f, 0f), widthMetres = 3f, runMetres = 10f,
+                    kind = TerrainRampKind.AlongWall, runsClockwise = false
+                }
+            };
+            TerrainSurfaceField field = TerrainSurfaceField.Build(plateaus, ramps);
+
+            float2[] footprint = field.GetRampFootprintOutline(0);
+            int rungCount = footprint.Length / 2;
+            float previousOffset = 1f;
+            int rungsLevelWithTheGround = 0;
+            for (int rungIndex = 0; rungIndex < rungCount; rungIndex++)
+            {
+                float2 pathMiddle = math.lerp(footprint[rungIndex], footprint[footprint.Length - 1 - rungIndex], 0.5f);
+                Assert.Greater(pathMiddle.y, 0f, "the path into a pit runs inside the pit, rung " + rungIndex);
+                float offset = field.OffsetAt(pathMiddle);
+                Assert.LessOrEqual(offset, previousOffset + 1e-4f, "the path climbs again at rung " + rungIndex);
+                previousOffset = offset;
+                if (offset > -1e-3f) rungsLevelWithTheGround++;
+            }
+            // The ground outside the pit is what the path's top must be level with, for long enough to step across the rim.
+            Assert.GreaterOrEqual(rungsLevelWithTheGround, 2, "no level stretch at ground level: nothing can step off the top of the path");
+            Assert.AreEqual(-pitDepthMetres, previousOffset, 1e-3f, "the path ends on the pit floor");
+        }
+
+        [Test]
         public void RampsNeverStepByWallThresholdAlongTheirFootprint()
         {
             List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
