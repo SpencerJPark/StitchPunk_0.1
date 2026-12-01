@@ -3,7 +3,7 @@
 Replaces the pillar relief (rock_relief_map.py) after the owner's Edges2ZoomOutline.png: broad upright blocks with
 flat fronts, a few cracks, rounded heads and boulder toes, not draped folds.
 
-Outputs (Assets/PaintedGround/Textures/Cliffs):
+Outputs (Assets/Textures/Terrain/Cliffs):
   RockRelief_HeightLow.png   16-bit L 2048x1024, the mesh displacement (same layout the C# TerrainRockReliefMap reads).
   CliffFormation_Drawn.png   RGBA 4096x2048, same layout at 2x:
         R = flat facet tone (0.5 = the face colour), G = ink, B = lip mask (pale rock head), A = foot mask (dirt climbing the toe).
@@ -23,7 +23,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-OUT_TEX = os.path.join(REPO, "Assets", "PaintedGround", "Textures", "Cliffs")
+OUT_TEX = os.path.join(REPO, "Assets", "Textures", "Terrain", "Cliffs")
 OUT_PREV = os.path.join(HERE, "previews")
 
 MAP_W, MAP_H = 2048, 1024

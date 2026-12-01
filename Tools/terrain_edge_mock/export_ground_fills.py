@@ -13,9 +13,9 @@ import edge_tile_mock as mock  # noqa: E402
 
 SIZE = 512
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-FILL_DIR = os.path.join(REPO, "Assets", "PaintedGround", "Textures", "EdgeTiles", "Fills")
-TEMPLATE_META = os.path.join(REPO, "Assets", "PaintedGround", "Textures", "EdgeTiles", "T_EdgeAtlas_GrassOverDirt.png.meta")
-FOLDER_META_SOURCE = os.path.join(REPO, "Assets", "PaintedGround", "Textures", "EdgeTiles.meta")
+FILL_DIR = os.path.join(REPO, "Assets", "Textures", "Terrain", "EdgeTiles", "Fills")
+TEMPLATE_META = os.path.join(REPO, "Assets", "Textures", "Terrain", "EdgeTiles", "T_EdgeAtlas_GrassOverDirt.png.meta")
+FOLDER_META_SOURCE = os.path.join(REPO, "Assets", "Textures", "Terrain", "EdgeTiles.meta")
 PREVIEW_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews", "fills_preview.png")
 NAMES = {mock.DIRT: "Dirt", mock.GRASS: "Grass", mock.FOREST: "Forest", mock.STONE: "Stone"}
 

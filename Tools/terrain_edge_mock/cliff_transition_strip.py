@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-OUT_TEX = os.path.join(REPO, "Assets", "PaintedGround", "Textures", "Cliffs", "CliffTransition_Drawn.png")
+OUT_TEX = os.path.join(REPO, "Assets", "Textures", "Terrain", "Cliffs", "CliffTransition_Drawn.png")
 OUT_PREV = os.path.join(HERE, "previews")
 
 WIDTH, HEIGHT = 4096, 1024

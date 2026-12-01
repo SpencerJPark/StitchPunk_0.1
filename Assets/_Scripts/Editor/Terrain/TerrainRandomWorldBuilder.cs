@@ -10,7 +10,7 @@ using UnityEngine.Splines;
 public static class TerrainRandomWorldBuilder
 {
     const string GenerationProfileName = "RandomWorldGeneration.asset";
-    const string EdgeMockPalettePath = "Assets/PaintedGround/Palettes/TP_EdgeMock.asset";
+    const string EdgeMockPalettePath = "Assets/Terrain/Palettes/TP_EdgeMock.asset";
     const string WaterProfileName = "RandomWorldWater.asset";
     const string RoadsRootName = "RandomWorldRoads";
     const string WaterRootName = "RandomWorldWater";

@@ -73,7 +73,7 @@ Layering per cell (at most 4 distinct biomes in a cell):
   (each: `Texture2D source`, `TerrainEdgeTileLayout layout` = FivePieces | SixteenCases), `Color fillKeyColour`
   (alpha 0 = auto: median colour of the full piece), `float detailKeyTolerance` (default 0.12). Sources are
   authored at 256 px per cell. Layouts match the two templates in `Docs/Terrain/`. Menu `Create > Stitch Punk >
-  Terrain > Edge Tile Set`; sources live in `Assets/PaintedGround/Textures/EdgeTiles/`, named
+  Terrain > Edge Tile Set`; sources live in `Assets/Textures/Terrain/EdgeTiles/`, named
   `T_Edge_<Top>Over<Bottom>_v<n>.png`.
 - **ET-D6 Pair table: `TerrainBiomeEdgeTable` (Data SO).** `List<TerrainEdgeBiome> biomes` (id, displayName,
   drawOrder, defaultEdgeSet), `List<TerrainEdgePairOverride> pairOverrides` (upperId, lowerId, edgeSet),
@@ -267,7 +267,7 @@ cells (capture from the gameplay angle); no gaps where a wall meets a tile seam;
 - 2026-11-25 P0 shortcut: the existing ink-look path (`PaintedTransitionTile_float`, `_StitchTransitionAtlas`, 8x4 cells of
   128 px, R coverage / G rim / B ink, corners = splat channel > 0.5) already IS a 16-case dual grid, so the spike needs no
   shader edit. `Tools/terrain_edge_mock/export_transition_atlas.py` packs GrassOverDirt v0/v1 into
-  `Assets/PaintedGround/Textures/EdgeTiles/T_EdgeSpike_GrassOverDirt_Atlas.png` (import settings copied from
+  `Assets/Textures/Terrain/EdgeTiles/T_EdgeSpike_GrassOverDirt_Atlas.png` (import settings copied from
   T_TransitionAtlas). To look: on `TerrainWorld` > Atmosphere > TerrainLightingBridge set Ink Look on, Transition Atlas =
   the spike atlas, Transition Cell Metres = 2. Capture blocked: an off-screen `Camera.Render` (new camera or the Scene
   view camera) in Edit mode draws no ground at all, so owner looks in the Scene view by hand. Limits: per splat channel,

@@ -16,7 +16,7 @@ from PIL import Image
 SIZE = 512
 WORLD_METRES = 12.0
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-OUTPUT_PATH = os.path.join(REPO_ROOT, "Assets", "PaintedGround", "Textures", "Cliffs", "MarginClusterMask.png")
+OUTPUT_PATH = os.path.join(REPO_ROOT, "Assets", "Textures", "Terrain", "Cliffs", "MarginClusterMask.png")
 PREVIEW_DIRECTORY = os.path.join(os.path.dirname(__file__), "previews")
 
 # Round 15A (D-29): the fill crosses the rim, so the mask is clumps of overlapping blobs of clearly different size with a

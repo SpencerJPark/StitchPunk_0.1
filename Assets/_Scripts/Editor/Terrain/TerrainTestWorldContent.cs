@@ -12,7 +12,7 @@ using UnityEngine.Splines;
 public static class TerrainTestWorldContent
 {
     internal const string RoadProfilePath = "Assets/ScriptableObjects/Terrain/Roads/DirtTrack_RoadProfile.asset";
-    internal const string WaterMaterialPath ="Assets/PaintedGround/Materials/M_PaintedWater.mat";
+    internal const string WaterMaterialPath ="Assets/Materials/Terrain/M_PaintedWater.mat";
     const string RoadsRootName = "TestWorldRoads";
     const string WaterRootName = "TestWorldWater";
     const string GenerationProfileName = "TestWorldGeneration.asset";

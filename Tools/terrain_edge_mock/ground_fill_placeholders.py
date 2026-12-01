@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 SIZE = 1024
-OUTPUT_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "PaintedGround", "Textures", "Recreations")
+OUTPUT_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "Textures", "Terrain", "Recreations")
 DEFAULT_PREVIEW_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews")
 
 FILL_GAIN = {

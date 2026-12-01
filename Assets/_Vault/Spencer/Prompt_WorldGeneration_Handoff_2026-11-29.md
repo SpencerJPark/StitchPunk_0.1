@@ -20,3 +20,34 @@ Supersedes `Archive/Prompt_WorldGeneration_NextSteps.md` (steps 1 and 2 are done
 1. Plateau tools: the handles (move, raise, reshape) want the same left-drag the brush uses. Separate modes on one tab, a modifier key, or handles only on the selected plateau? And which handles first (move, raise, reshape points, ramps)? Should the tab be renamed Plateaus and replace Terraces in the rail? Height snaps (0.7 / 3 / 6 / 9 m)?
 2. Biomes: is the flat-vector EdgeMock palette the base for every biome, and which three biomes first?
 3. World canvas: one cell per 100 m tile as the spec says, and should Generate keep locked objects by default?
+
+## Owner answers (2026-11-30, after testing RandomWorld and the brush)
+
+**Order of work:** (1) tidy: PaintedGround folder split into Shaders/Textures/Materials/Terrain, old specs, worktrees [done 2026-11-30]; (2) the fixes below; (3) handles, biomes, canvas.
+
+**Fixes from the test pass**
+- River: one stretch coming down the mountain has no water. Fix.
+- Ramp sides: fix (rim cap, streaks).
+- Ramps that run ALONG the side of a plateau (hugging the wall) will be the common kind. Build them and show them.
+- Roads must not build level land over a river. No automatic crossing; the owner places bridges by hand.
+
+**Plateau brush**
+- Height is measured from the ground, not from what is under the stroke. The sculpted ground (a hill included) is the base. A stroke only raises a spot if the brush height is higher than what is there; same or lower changes nothing there.
+- Negative height digs down (pits, basements).
+- Height is free, no snapping. Selecting a plateau's top should let the owner raise and lower it easily.
+- Owner could not work out how to edit or delete a plateau after drawing it. Handles show on the selected plateau, the brush paints elsewhere; first handles: outline points, height, ramp position and width. Delete must be obvious.
+- The brush may edit river channels and ponds.
+- Rename the tab to Plateaus: not answered, assumed yes ("go with your recs").
+
+**Biomes**
+- Each biome has its own palette. Making a biome must be easy: its textures, and a list of spawnables with a frequency each.
+- First three: Farmland (mostly grass fields, pockets of trees, pockets of yellow wheat ground, maybe its own tree set), Forest (what generation makes today, more spawnables), Grassland (an occasional tree, ponds).
+- Placed both by hand on the map and by the seed.
+- Ground between two biomes uses the texture edge transitions. A cliff face that spans two biomes gets a soft blur between the two rock looks.
+
+**World canvas**
+- One cell per 100 m tile (cameras zoom far in and far out; go finer only if it measures faster).
+- A grid. Paint biomes, drop mountains, rivers, camp, locations, Generate.
+- Click a tile to jump the editor to it with its 3 x 3 neighbours open.
+- Reroll selected tiles; regenerate per tile with multi-select. Locked objects survive by default.
+- World size is not fixed: add empty tiles around the world, select tiles and move them.

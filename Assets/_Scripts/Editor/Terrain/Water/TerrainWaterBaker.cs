@@ -18,7 +18,7 @@ public static class TerrainWaterBaker
     private const int ProgressBarTileThreshold = 2;
     private const string WaterChildName = "Water";
     private const string WaterMeshPrefix = "Water_";
-    private const string DefaultWaterMaterialPath = "Assets/PaintedGround/Materials/M_PaintedWater.mat";
+    private const string DefaultWaterMaterialPath = "Assets/Materials/Terrain/M_PaintedWater.mat";
 
     private static readonly Dictionary<UnityEngine.Object, Bounds> lastBounds = new Dictionary<UnityEngine.Object, Bounds>();
     private static readonly List<Bounds> pendingAffectedBounds = new List<Bounds>();

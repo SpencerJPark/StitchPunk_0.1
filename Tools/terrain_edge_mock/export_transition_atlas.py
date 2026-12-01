@@ -1,6 +1,6 @@
 """Usage: python Tools/terrain_edge_mock/export_transition_atlas.py [SetName ...] [--preview-dir PATH]
 Default sets: GrassOverDirt ForestOverGrass StoneOverDirt. Reads Docs/Terrain/EdgeTileExamples/T_Edge_<Set>_v0/_v1.png,
-writes Assets/PaintedGround/Textures/EdgeTiles/T_EdgeAtlas_<Set>.png (and a .png.meta cloned from the GrassOverDirt one when missing).
+writes Assets/Textures/Terrain/EdgeTiles/T_EdgeAtlas_<Set>.png (and a .png.meta cloned from the GrassOverDirt one when missing).
 
 Export an edge set (two 1280x256 variant strips) to the 8x4 x 128 px transition atlas the ground shader reads.
 Atlas cell: case c, variant v at column c % 8, row c // 8 + 2v; row 0 is the TOP of the PNG and cell-local up = north
@@ -20,7 +20,7 @@ from edge_tile_mock import CASE_TABLE, PIECES, pack_piece
 
 REPOSITORY_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 INPUT_DIRECTORY = os.path.join(REPOSITORY_ROOT, "Docs", "Terrain", "EdgeTileExamples")
-OUTPUT_DIRECTORY = os.path.join(REPOSITORY_ROOT, "Assets", "PaintedGround", "Textures", "EdgeTiles")
+OUTPUT_DIRECTORY = os.path.join(REPOSITORY_ROOT, "Assets", "Textures", "Terrain", "EdgeTiles")
 META_TEMPLATE_SET = "GrassOverDirt"
 DEFAULT_SETS = ["GrassOverDirt", "ForestOverGrass", "StoneOverDirt"]
 PIXELS_PER_METRE = 64.0

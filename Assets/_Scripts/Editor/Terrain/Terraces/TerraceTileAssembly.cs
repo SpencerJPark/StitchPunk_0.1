@@ -13,11 +13,11 @@ public static class TerraceTileAssembly
     public const string WallsChildName = "TerraceWalls";
     public const string WallsMeshName = "TerraceWallsMesh";
     public const string RampMeshNamePrefix = "TerraceRampMesh_";
-    public const string MaterialFolder = "Assets/PaintedGround/Materials/Terraces";
+    public const string MaterialFolder = "Assets/Materials/Terrain/Terraces";
 
     const string CliffShaderName = "Painted/CliffFace";
     const string FallbackCliffShaderName = "Painted/Cliff";
-    const string WallTexturePath = "Assets/PaintedGround/Textures/Layers/T_Cliff.png";
+    const string WallTexturePath = "Assets/Textures/Terrain/Layers/T_Cliff.png";
     const string WallsLayerName = "Structures";
     static bool loggedMissingCliffFaceShader;
 

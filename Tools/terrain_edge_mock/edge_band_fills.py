@@ -1,6 +1,6 @@
 """Procedural tileable greyscale fills for the painted-ground edge bands (slab on top of a wall, talus at its foot).
 
-Run: python Tools/terrain_edge_mock/edge_band_fills.py [--out-folder Assets/PaintedGround/Textures/EdgeBands]
+Run: python Tools/terrain_edge_mock/edge_band_fills.py [--out-folder Assets/Textures/Terrain/EdgeBands]
 Writes EdgeBand_Slab.png and EdgeBand_Talus.png, 1024x1024, mean value near 0.5, seamless (distances wrap modulo the size).
 """
 import argparse
@@ -287,7 +287,7 @@ def save_greyscale(image: numpy.ndarray, path: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out-folder", default=os.path.join("Assets", "PaintedGround", "Textures", "EdgeBands"))
+    parser.add_argument("--out-folder", default=os.path.join("Assets", "Textures", "Terrain", "EdgeBands"))
     parser.add_argument("--only-new", action="store_true", help="build only EdgeBand_WetRock and EdgeBand_SnowSlab")
     arguments = parser.parse_args()
     os.makedirs(arguments.out_folder, exist_ok=True)

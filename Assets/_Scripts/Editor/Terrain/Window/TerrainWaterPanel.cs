@@ -15,7 +15,7 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
     const float RiverEndNearWorldEdgeMetres = 100f;
     const string DefaultProfileFolder = "Assets/Terrain/Profiles";
     const string DefaultProfilePath = DefaultProfileFolder + "/DefaultWaterProfile.asset";
-    const string DefaultWaterMaterialPath = "Assets/PaintedGround/Materials/M_PaintedWater.mat";
+    const string DefaultWaterMaterialPath = "Assets/Materials/Terrain/M_PaintedWater.mat";
 
     readonly VisualElement riverListContainer = new VisualElement();
     readonly VisualElement bodyListContainer = new VisualElement();

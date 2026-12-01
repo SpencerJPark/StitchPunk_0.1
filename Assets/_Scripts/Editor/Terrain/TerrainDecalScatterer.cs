@@ -11,9 +11,9 @@ public static class TerrainDecalScatterer
     private const float DecalDepthMetres = 1.5f;
     private const string ProfilesFolder = "Assets/Terrain/Profiles";
     private const string DefaultDecalSetPath = ProfilesFolder + "/DefaultDecalSet.asset";
-    private const string AtlasPath = "Assets/PaintedGround/Textures/Decals/T_DecalAtlas.png";
-    private const string MultiplyMaterialPath = "Assets/PaintedGround/Materials/M_Decal_Multiply.mat";
-    private const string NormalMaterialPath = "Assets/PaintedGround/Materials/M_Decal_Normal.mat";
+    private const string AtlasPath = "Assets/Textures/Terrain/Decals/T_DecalAtlas.png";
+    private const string MultiplyMaterialPath = "Assets/Materials/Terrain/M_Decal_Multiply.mat";
+    private const string NormalMaterialPath = "Assets/Materials/Terrain/M_Decal_Normal.mat";
 
     public static int SeedFor(int baseSeed, Vector2Int tileCoordinate)
     {
