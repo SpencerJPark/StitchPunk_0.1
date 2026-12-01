@@ -23,6 +23,10 @@ public static class TerrainTerraceBrush
     private static readonly System.Collections.Generic.List<Vector2> strokeDabs = new System.Collections.Generic.List<Vector2>();
     private static bool isStroking;
     private static bool strokeCarves;
+    private static Vector2 strokeStartMousePosition;
+    private static Vector2 strokeLastMousePosition;
+    // A press that moves less than this is a click, and a click on a plateau selects it instead of painting.
+    private const float ClickSlopPixels = 4f;
     private static bool isEnabled;
     private static bool hasHover;
     private static Vector3 hoverPoint;
@@ -82,6 +86,7 @@ public static class TerrainTerraceBrush
         hasHover = false;
         isStroking = false;
         strokeDabs.Clear();
+        TerrainPlateauHandles.Reset();
         RaiseStateChanged();
     }
 
@@ -126,7 +131,10 @@ public static class TerrainTerraceBrush
             {
                 if (currentEvent.keyCode == KeyCode.Delete || currentEvent.keyCode == KeyCode.Backspace)
                 {
-                    TerrainPlateauBrushCommands.DeletePlateauAndItsStack(SelectedEditablePlateau());
+                    // Nearest thing first: a hovered outline point, then a selected ramp, then the plateau itself.
+                    if (TerrainPlateauHandles.TryRemoveHoveredPoint(SelectedEditablePlateau())) { }
+                    else if (SelectedRampObject() != null) TerrainPlateauHandleCommands.DeleteRamp(SelectedRampObject());
+                    else TerrainPlateauBrushCommands.DeletePlateauAndItsStack(SelectedEditablePlateau());
                     currentEvent.Use();
                 }
                 else if (currentEvent.keyCode == KeyCode.PageUp || currentEvent.keyCode == KeyCode.PageDown)
@@ -141,6 +149,14 @@ public static class TerrainTerraceBrush
         bool isPointerEvent = currentEvent.type == EventType.MouseMove || currentEvent.type == EventType.MouseDown
             || currentEvent.type == EventType.MouseDrag || currentEvent.type == EventType.MouseUp;
         if (!isPointerEvent) return;
+
+        // Handles on the selected plateau come first: a drag that starts on one never paints.
+        if (!isStroking && TerrainPlateauHandles.HandlePointerEvent(currentEvent, controlId, SelectedEditablePlateau(), RampWithHandles()))
+        {
+            hasHover = false;
+            sceneView.Repaint();
+            return;
+        }
 
         Vector3 hitPoint;
         bool hitGround = TryGetGroundPoint(currentEvent.mousePosition, out hitPoint);
@@ -157,11 +173,14 @@ public static class TerrainTerraceBrush
         else if (currentEvent.type == EventType.MouseDown && currentEvent.button == 0 && hitGround)
         {
             BeginStroke(new Vector2(hitPoint.x, hitPoint.z), currentEvent.shift);
+            strokeStartMousePosition = currentEvent.mousePosition;
+            strokeLastMousePosition = currentEvent.mousePosition;
             GUIUtility.hotControl = controlId;
             currentEvent.Use();
         }
         else if (currentEvent.type == EventType.MouseDrag && isStroking && hitGround)
         {
+            strokeLastMousePosition = currentEvent.mousePosition;
             Vector2 dab = new Vector2(hitPoint.x, hitPoint.z);
             // A dab every quarter radius is plenty; the stroke fills between dabs anyway.
             if (Vector2.Distance(strokeDabs[strokeDabs.Count - 1], dab) >= brushRadiusMetres * 0.25f) strokeDabs.Add(dab);
@@ -170,16 +189,42 @@ public static class TerrainTerraceBrush
         else if (currentEvent.type == EventType.MouseUp && isStroking)
         {
             if (GUIUtility.hotControl == controlId) GUIUtility.hotControl = 0;
+            strokeLastMousePosition = currentEvent.mousePosition;
             EndStroke();
             currentEvent.Use();
         }
         sceneView.Repaint();
     }
 
-    private static TerrainPlateau SelectedEditablePlateau()
+    // The selected plateau, or the plateau of the selected ramp.
+    public static TerrainPlateau SelectedEditablePlateau()
     {
-        TerrainPlateau selected = Selection.activeGameObject != null ? Selection.activeGameObject.GetComponent<TerrainPlateau>() : null;
+        if (Selection.activeGameObject == null) return null;
+        TerrainPlateau selected = Selection.activeGameObject.GetComponent<TerrainPlateau>();
+        if (selected == null && SelectedRampObject() != null) selected = SelectedRampObject().OwningPlateau;
         return selected != null && TerrainPlateauBrushCommands.IsBrushEditable(selected) ? selected : null;
+    }
+
+    public static TerrainRamp SelectedRampObject()
+    {
+        return Selection.activeGameObject != null ? Selection.activeGameObject.GetComponent<TerrainRamp>() : null;
+    }
+
+    // The ramp whose three handles show: the selected ramp, or the selected plateau's only ramp.
+    public static TerrainRamp RampWithHandles()
+    {
+        TerrainRamp selectedRamp = SelectedRampObject();
+        if (selectedRamp != null) return selectedRamp;
+        TerrainPlateau plateau = SelectedEditablePlateau();
+        if (plateau == null) return null;
+        TerrainRamp onlyRamp = null;
+        foreach (TerrainRamp ramp in plateau.GetComponentsInChildren<TerrainRamp>())
+        {
+            if (ramp.OwningPlateau != plateau) continue;
+            if (onlyRamp != null) return null;
+            onlyRamp = ramp;
+        }
+        return onlyRamp;
     }
 
     private static void BeginStroke(Vector2 firstDab, bool carve)
@@ -194,6 +239,16 @@ public static class TerrainTerraceBrush
     {
         isStroking = false;
         if (strokeDabs.Count == 0) return;
+        if (!strokeCarves && strokeDabs.Count == 1 && Vector2.Distance(strokeStartMousePosition, strokeLastMousePosition) <= ClickSlopPixels)
+        {
+            TerrainPlateau clicked = TerrainPlateauBrushCommands.FindTopmostBrushEditablePlateauAt(strokeDabs[0]);
+            if (clicked != null)
+            {
+                strokeDabs.Clear();
+                Selection.activeGameObject = clicked.gameObject;
+                return;
+            }
+        }
         TerrainCliffStyle rockStyle = AssetDatabase.LoadAssetAtPath<TerrainCliffStyle>(RockCliffStylePath);
         System.Collections.Generic.List<TerrainPlateau> changed = TerrainPlateauBrushCommands.ApplyStroke(
             strokeDabs, brushRadiusMetres, strokeCarves ? TerrainPlateauStrokeMode.Carve : TerrainPlateauStrokeMode.Raise,
@@ -220,6 +275,9 @@ public static class TerrainTerraceBrush
 
     private static void DrawOverlay()
     {
+        TerrainPlateauHandles.Draw(SelectedEditablePlateau(), RampWithHandles());
+        // Over a handle the cursor is a pointer, not a brush.
+        if (TerrainPlateauHandles.IsHoveringOrDragging) return;
         // While dragging: the stroke so far as flat discs only (MC-D12); the real walls are built on mouse-up.
         if (isStroking)
         {
