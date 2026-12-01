@@ -26,6 +26,8 @@ public struct TerrainBiomeGroundMix
     public float special1Share01;
     [Min(1f), Tooltip("Rough width of one patch of ground, in metres.")]
     public float patchSizeMetres;
+    [Min(0f), Tooltip("Above 0 the Special 1 ground is laid as straight-edged fields this wide (farmland). 0 = patches like the other ground.")]
+    public float special1FieldWidthMetres;
 }
 
 [System.Serializable]

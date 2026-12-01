@@ -303,6 +303,15 @@ public static class TerrainProceduralGenerator
             if (height < rule.heightRange.x || height > rule.heightRange.y) continue;
             if (slopeDegrees < rule.slopeRangeDegrees.x || slopeDegrees > rule.slopeRangeDegrees.y) continue;
 
+            if (rule.fieldWidthMetres > 0f)
+            {
+                // Fields read the true position: the warp would bend their straight edges.
+                float fieldValue01 = TerrainFieldPattern.FieldValue01(new float2(worldX, worldZ), rule.fieldWidthMetres, seedOffset);
+                if (fieldValue01 * rule.weight >= rule.noiseThreshold)
+                    chosenLayer = rule.layer;
+                continue;
+            }
+
             float2 ruleSamplePosition = warpedPosition;
             if (profile.biomeNoiseRotationDegrees != 0f)
             {
