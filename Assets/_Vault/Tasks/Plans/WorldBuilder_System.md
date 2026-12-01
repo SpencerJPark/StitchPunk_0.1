@@ -286,7 +286,7 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
   `Tasks/Captures/WorldBuilder_2026-12-01/ui_ramp_warning_wide` (420 pt) and `_narrow` (250 pt); the line wraps, nothing clips. No "before"
   capture was taken: the before state is yesterday's `ui_after/`. Far view bakes into `<world tile folder>/Strategic`; RandomWorld re-baked
   there (4 chunks, SubScenes re-pointed, no duplicates). `Assets/Terrain/Strategic` still holds RandomWorld's older bake as uncommitted changes.
-- [ ] **Step 4 (biomes): B2, B1, B3, B4, B5 built 2026-12-01 (commits 5c4b4f99, 7fc8a8ac, and the B5 commit). B6 and B7 are NOT built.**
+- [ ] **Step 4 (biomes): B2, B1, B3, B4, B5 built 2026-12-01 (commits 5c4b4f99, 7fc8a8ac, 798100ef). B6 and B7 are NOT built.**
   - B2 (owner: one spare slot): `Special1` is white in the mask and inverted alpha in the distance texture, so no tile needs migrating. Drawn
     by the ground shader only when the palette has art in the slot. BC7 edge error with the slot in use 0.35 m worst / 0.02 m mean (0.28 m
     worst without). Captures 19, 19b (test patch). `special2` does not exist.
