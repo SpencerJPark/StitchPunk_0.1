@@ -13,8 +13,8 @@ public static class TerrainSurfaceTileAssembly
     public const float FieldMarginMetres = 12f;
     public const string EdgeTuftsChildName = "EdgeTufts";
     public const string EdgeTuftsMeshName = "EdgeTuftsMesh";
-    const int TuftLayerCount = 4;
-    static readonly string[] TuftLayerNames = { "Dirt", "Grass", "Forest", "Stone" };
+    const int TuftLayerCount = 5;
+    static readonly string[] TuftLayerNames = { "Dirt", "Grass", "Forest", "Stone", "Special1" };
 
     public static List<TerrainPlateau> FindLoadedPlateaus()
     {
@@ -448,7 +448,8 @@ public static class TerrainSurfaceTileAssembly
         for (int texelIndex = 0; texelIndex < composite.Length; texelIndex++)
         {
             Color32 texel = composite[texelIndex];
-            layerOfTexel[texelIndex] = (byte)(texel.r > 0 ? 1 : texel.g > 0 ? 2 : texel.b > 0 ? 3 : 0);
+            // Special1 is white (r, g, b all set), so it must be tested before the single-channel layers.
+            layerOfTexel[texelIndex] = (byte)(TerrainSplatCodec.IsSpecial1Texel(texel) ? 4 : texel.r > 0 ? 1 : texel.g > 0 ? 2 : texel.b > 0 ? 3 : 0);
         }
         return layerOfTexel;
     }

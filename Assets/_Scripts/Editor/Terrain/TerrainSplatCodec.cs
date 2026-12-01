@@ -19,8 +19,15 @@ public static class TerrainSplatCodec
             case TerrainSplatLayer.Grass: return new Color32(255, 0, 0, 255);
             case TerrainSplatLayer.Forest: return new Color32(0, 255, 0, 255);
             case TerrainSplatLayer.Stone: return new Color32(0, 0, 255, 255);
+            case TerrainSplatLayer.Special1: return new Color32(255, 255, 255, 255);
             default: return new Color32(0, 0, 0, 255);
         }
+    }
+
+    // White is Special1. Check this before reading r, g or b as Grass, Forest or Stone.
+    public static bool IsSpecial1Texel(Color32 maskTexel)
+    {
+        return maskTexel.r > 127 && maskTexel.g > 127 && maskTexel.b > 127;
     }
 
     public static Color32[] CreateFilledMask(int resolution, TerrainSplatLayer layer)
@@ -97,6 +104,7 @@ public static class TerrainSplatCodec
 
     // Per channel: threshold at 0.5, take the exact distance to the border on both sides, and store
     // 0.5 + signedMetres / (2 * range). 0.5 is the painted border, 1.0 is range metres or more inside.
+    // Alpha holds Special1 the same way but inverted (255 - byte), so older tiles with alpha 255 mean "no Special1".
     public static Color32[] EncodeSignedDistanceField(Color32[] mask, int resolution, float tileSizeMetres)
     {
         float texelSizeMetres = tileSizeMetres / resolution;
@@ -144,15 +152,15 @@ public static class TerrainSplatCodec
         bool[] isInside = new bool[texelCount];
         bool[] isOutside = new bool[texelCount];
 
-        for (int channel = 0; channel < 3; channel++)
+        // Channels 0-2 are R, G, B; channel 3 is Special1, stored inverted in alpha
+        for (int channel = 0; channel < 4; channel++)
         {
             for (int row = 0; row < height; row++)
             {
                 for (int column = 0; column < width; column++)
                 {
                     Color32 maskTexel = mask[(window.yMin + row) * resolution + window.xMin + column];
-                    byte channelValue = channel == 0 ? maskTexel.r : channel == 1 ? maskTexel.g : maskTexel.b;
-                    bool insideChannel = channelValue > 127;
+                    bool insideChannel = IsInsideChannel(maskTexel, channel);
                     int texelIndex = row * width + column;
                     isInside[texelIndex] = insideChannel;
                     isOutside[texelIndex] = !insideChannel;
@@ -170,16 +178,29 @@ public static class TerrainSplatCodec
                 float stored = Mathf.Clamp01(0.5f + signedTexels * texelSizeMetres / (2f * SignedDistanceRangeMetres));
                 byte storedByte = (byte)Mathf.RoundToInt(stored * 255f);
 
-                Color32 encodedTexel = encoded[texelIndex];
-                if (channel == 0) encodedTexel.r = storedByte;
-                else if (channel == 1) encodedTexel.g = storedByte;
-                else encodedTexel.b = storedByte;
-                encodedTexel.a = 255;
-                encoded[texelIndex] = encodedTexel;
+                encoded[texelIndex] = WithChannelStored(encoded[texelIndex], channel, storedByte);
             }
         }
 
         return encoded;
+    }
+
+    // White reads as Special1 only, never as Grass + Forest + Stone
+    static bool IsInsideChannel(Color32 maskTexel, int channel)
+    {
+        if (channel == 3) return IsSpecial1Texel(maskTexel);
+        if (IsSpecial1Texel(maskTexel)) return false;
+        byte channelValue = channel == 0 ? maskTexel.r : channel == 1 ? maskTexel.g : maskTexel.b;
+        return channelValue > 127;
+    }
+
+    static Color32 WithChannelStored(Color32 encodedTexel, int channel, byte storedByte)
+    {
+        if (channel == 0) encodedTexel.r = storedByte;
+        else if (channel == 1) encodedTexel.g = storedByte;
+        else if (channel == 2) encodedTexel.b = storedByte;
+        else encodedTexel.a = (byte)(255 - storedByte);
+        return encodedTexel;
     }
 
     // Exact Euclidean distance (in texels) from every true texel to the nearest false texel

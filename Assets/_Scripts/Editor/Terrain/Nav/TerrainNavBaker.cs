@@ -215,7 +215,8 @@ public static class TerrainNavBaker
                     }
 
                     Color32 composite = compositeMask[texelIndex];
-                    int layerIndex = composite.r > ChannelThreshold ? 1 : composite.g > ChannelThreshold ? 2 : composite.b > ChannelThreshold ? 3 : 0;
+                    // Special1 is white, so it must be tested before the single-channel layers.
+                    int layerIndex = TerrainSplatCodec.IsSpecial1Texel(composite) ? 4 : composite.r > ChannelThreshold ? 1 : composite.g > ChannelThreshold ? 2 : composite.b > ChannelThreshold ? 3 : 0;
                     input.groundCost = GroundCostForLayer(tile, layerIndex);
                 }
 

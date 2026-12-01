@@ -25,6 +25,7 @@ public static class TerrainStrategicBuilder
         public float grassWeight;
         public float forestWeight;
         public float stoneWeight;
+        public float special1Weight;
         public float roadCoverage;
         public float waterDepthMetres;
         public float lightMultiplier;
@@ -72,13 +73,16 @@ public static class TerrainStrategicBuilder
             return ToColour32(waterColour * Mathf.Lerp(1f, lightMultiplier, 0.5f));
         }
 
-        float turfWeightSum = input.grassWeight + input.forestWeight + input.stoneWeight;
+        float turfWeightSum = input.grassWeight + input.forestWeight + input.stoneWeight + input.special1Weight;
         float normalise = turfWeightSum > 1f ? 1f / turfWeightSum : 1f;
         float grassWeight = input.grassWeight * normalise;
         float forestWeight = input.forestWeight * normalise;
         float stoneWeight = input.stoneWeight * normalise;
-        float dirtWeight = Mathf.Max(0f, 1f - grassWeight - forestWeight - stoneWeight);
-        Color blended = layerColours[0] * dirtWeight + layerColours[1] * grassWeight + layerColours[2] * forestWeight + layerColours[3] * stoneWeight;
+        float special1Weight = input.special1Weight * normalise;
+        float dirtWeight = Mathf.Max(0f, 1f - grassWeight - forestWeight - stoneWeight - special1Weight);
+        // A caller with the four classic colours only: the spare slot is drawn as dirt rather than thrown on.
+        Color special1Colour = layerColours.Length > 4 ? layerColours[4] : layerColours[0];
+        Color blended = layerColours[0] * dirtWeight + layerColours[1] * grassWeight + layerColours[2] * forestWeight + layerColours[3] * stoneWeight + special1Colour * special1Weight;
 
         float speckleMultiplier = 1f + CanopySpeckle(profile, input.worldX, input.worldZ) * forestWeight;
         float fieldMultiplier = 1f + FieldPatchTint(profile, input.worldX, input.worldZ) * grassWeight;
@@ -376,9 +380,17 @@ public static class TerrainStrategicBuilder
         Color baseSample;
         if (TryReadMask(tile.baseMask, coordinateU, coordinateV, out baseSample))
         {
-            input.grassWeight = baseSample.r;
-            input.forestWeight = baseSample.g;
-            input.stoneWeight = baseSample.b;
+            // White is Special1 and must not also read as grass + forest + stone.
+            if (baseSample.r > 0.5f && baseSample.g > 0.5f && baseSample.b > 0.5f)
+            {
+                input.special1Weight = 1f;
+            }
+            else
+            {
+                input.grassWeight = baseSample.r;
+                input.forestWeight = baseSample.g;
+                input.stoneWeight = baseSample.b;
+            }
         }
 
         Color roadSample;
@@ -454,9 +466,10 @@ public static class TerrainStrategicBuilder
         new Color(0.94f, 0.81f, 1.15f, 1f),
         new Color(1.25f, 1.2f, 1.15f, 1f),
         new Color(1.05f, 1f, 0.82f, 1f),
+        new Color(1f, 1f, 1f, 1f),
     };
 
-    private static readonly string[] GroundLayerTextureProperties = { "_BaseTex", "_LayerRTex", "_LayerGTex", "_LayerBTex" };
+    private static readonly string[] GroundLayerTextureProperties = { "_BaseTex", "_LayerRTex", "_LayerGTex", "_LayerBTex", "_LayerATex" };
 
     // The strategic layer has to read like the real ground it stands in for, so each layer colour is the average of the texture the
     // tile ground material actually uses (dirt, grass, forest, stone). Any layer without a texture keeps a muted default.
@@ -468,6 +481,7 @@ public static class TerrainStrategicBuilder
             new Color(0.36f, 0.5f, 0.22f, 1f),
             new Color(0.12f, 0.26f, 0.12f, 1f),
             new Color(0.5f, 0.5f, 0.5f, 1f),
+            new Color(0.45f, 0.36f, 0.26f, 1f),
         };
 
         Material groundMaterial = FindTileGroundMaterial();
@@ -475,10 +489,12 @@ public static class TerrainStrategicBuilder
         {
             return fallback;
         }
-        Color[] colours = new Color[4];
+        Color[] colours = new Color[GroundLayerTextureProperties.Length];
         for (int layerIndex = 0; layerIndex < colours.Length; layerIndex++)
         {
-            Texture2D layerTexture = groundMaterial.GetTexture(GroundLayerTextureProperties[layerIndex]) as Texture2D;
+            // GetTexture on a missing property only logs a warning on some shaders, so check HasProperty first.
+            bool hasLayerProperty = groundMaterial.HasProperty(GroundLayerTextureProperties[layerIndex]);
+            Texture2D layerTexture = hasLayerProperty ? groundMaterial.GetTexture(GroundLayerTextureProperties[layerIndex]) as Texture2D : null;
             colours[layerIndex] = layerTexture != null ? MatchToLitGround(AverageColour(layerTexture) * GroundMatchTintPerLayer[layerIndex]) : fallback[layerIndex];
         }
         return colours;
