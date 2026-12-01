@@ -204,7 +204,7 @@ a biome border on the ground and on a cliff, a reroll of one tile.
 
 ## Open decisions
 
-- [ ] F1-a what fixes the dry stretch (from the measurement; default carve the steep stretch)
+- [x] F1-a default taken 2026-11-30: the steep stretch is carved (one channel from the source), plus the water no longer uses smoothed heights
 - [ ] F4-a which landforms get the along-wall ramp (default mesas and tiers)
 - [ ] B2-a what to do if six splat layers do not fit
 - [ ] B5-a biome borders inside a tile (default yes, second palette + mask)
@@ -216,4 +216,15 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
 
 ## Log
 
-(empty)
+- [x] **Step 1 (F1, F2), 2026-11-30, commit d9e23e93.** Captures `Tasks/Captures/WorldBuilder_2026-11-30/01`-`05`.
+  - F1 measured on the built world first: three dry causes. No channel for the first 38 m (water 0.5 m under uncut ground); water 0.4-0.7 m
+    under the bed at 75-80 m, inside the channel, because `StampFromRiver` smoothed heights over 20 m and they fall early ahead of a steep drop;
+    the road gap at 275-280 m. After the rebuild: 0 dry samples, 0.50 m of water at every sample along 448 m.
+  - F2: `TerrainRoad` has no break, so a crossed road becomes two road objects. A piece shorter than 12 m is dropped (a location right on a bank
+    keeps no stub). A road that only passes within 3 m of the rim without crossing is also cut there, with no crossing recorded.
+  - Names drifted from the spec: `FirstGentleRiverPointIndex`, `crossingFractions`, `gapHalfLength` and `CreateChannels` are deleted
+    (`CreateChannel` makes the one channel). The F1 test is a new fixture, `TerrainWorldBuilderRiverTests`, not an extension of the recipe test:
+    it needs a river object and the stamp. Revert checks run for all three fixes (channel start, smoothing, road cut); each failed its test.
+  - Not verified: Play mode (captures are authoring renders); the river from a gameplay camera on the steepest 40 m, where the channel is a
+    straight chute and its source end is blunt with a slightly torn edge (capture 03, top); seeds other than 20261132 by eye. The rebuilt
+    RandomWorld assets are not committed (the world's files were already uncommitted before this step).
