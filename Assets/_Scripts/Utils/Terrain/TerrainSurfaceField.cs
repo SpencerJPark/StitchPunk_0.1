@@ -250,6 +250,11 @@ public sealed class TerrainSurfaceField
         return rampFootprints[rampIndex].kind;
     }
 
+    public static float AlongWallWantedPathLengthMetres(float runMetres)
+    {
+        return math.max(runMetres, AlongWallMinimumClimbMetres) + AlongWallLandingMetres;
+    }
+
     // Metres of wall an along-wall path really follows (climb + landing); shorter than asked when the outline folds back on the path.
     public float AlongWallPathLengthMetres(int rampIndex)
     {
@@ -432,7 +437,7 @@ public sealed class TerrainSurfaceField
         // Right of increasing-index travel is outside a counter-clockwise outline.
         float awaySign = (counterClockwise ? 1f : -1f) * (isPit ? -1f : 1f);
         float width = math.max(ramp.widthMetres, 0.5f);
-        float wantedLength = math.max(ramp.runMetres, AlongWallMinimumClimbMetres) + AlongWallLandingMetres;
+        float wantedLength = AlongWallWantedPathLengthMetres(ramp.runMetres);
 
         List<float2> wallPath = new List<float2>();
         List<float2> outerPath = new List<float2>();

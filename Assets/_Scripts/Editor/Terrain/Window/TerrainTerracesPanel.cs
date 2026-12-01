@@ -27,6 +27,8 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
 
     const long SelectedRefreshMilliseconds = 250;
     const string RampRowClassName = "terrain-ramp-row";
+    const float AlongWallShortfallToleranceMetres = 0.25f;
+    const float AlongWallFieldMarginMetres = 8f;
     const string RampRowNameClassName = "terrain-ramp-row__name";
     const string ButtonRowClassName = "terrain-button-row";
     static readonly List<string> RampKindLabels = new List<string> { "Along wall", "Outward" };
@@ -194,6 +196,12 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
 
         List<TerrainRamp> ramps = new List<TerrainRamp>();
         System.Text.StringBuilder signature = new System.Text.StringBuilder(plateau.GetEntityId().ToString());
+        // The path-length warning depends on the outline, so an outline edit must rebuild the rows.
+        float controlPointSum = 0f;
+        foreach (Vector2 controlPoint in plateau.controlPointsLocal) controlPointSum += controlPoint.x * 1.7f + controlPoint.y;
+        Vector3 plateauPosition = plateau.transform.position;
+        signature.Append('|').Append(plateau.heightMetres.ToString("0.00")).Append(plateau.controlPointsLocal.Count).Append(controlPointSum.ToString("0.000"))
+            .Append(plateauPosition.x.ToString("0.00")).Append(plateauPosition.y.ToString("0.00")).Append(plateauPosition.z.ToString("0.00"));
         TerrainRamp selectedRamp = TerrainTerraceBrush.SelectedRampObject();
         foreach (TerrainRamp ramp in plateau.GetComponentsInChildren<TerrainRamp>())
         {
@@ -247,7 +255,61 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
             TerrainPlateauHandleCommands.SetRampKind(capturedRamp, kindIndex == 0 ? TerrainRampKind.AlongWall : TerrainRampKind.Outward, capturedRamp.runsClockwise);
         }));
         block.Add(kindRow);
+
+        TerrainPlateau plateau = ramp.OwningPlateau;
+        if (ramp.kind == TerrainRampKind.AlongWall && plateau != null)
+        {
+            float wantedLengthMetres = TerrainSurfaceField.AlongWallWantedPathLengthMetres(ramp.runMetres);
+            float builtLengthMetres = BuiltAlongWallPathLengthMetres(plateau, ramp);
+            if (builtLengthMetres < wantedLengthMetres - AlongWallShortfallToleranceMetres)
+                block.Add(TerrainUi.MakeHint("Path stops at " + builtLengthMetres.ToString("0.#") + " of " + wantedLengthMetres.ToString("0.#") + " m: the outline turns back on it."));
+        }
         return block;
+    }
+
+    // Builds the surface field once per row rebuild (never per poll) to read how much wall the path really follows.
+    static float BuiltAlongWallPathLengthMetres(TerrainPlateau plateau, TerrainRamp ramp)
+    {
+        float wantedLengthMetres = TerrainSurfaceField.AlongWallWantedPathLengthMetres(ramp.runMetres);
+        try
+        {
+            // Ancestors come first so the field keeps the stacked heights; the plateau itself is last.
+            List<TerrainPlateau> plateauChain = new List<TerrainPlateau>();
+            for (TerrainPlateau current = plateau; current != null && plateauChain.Count < 32; current = current.parent) plateauChain.Insert(0, current);
+
+            List<TerrainSurfacePlateauInput> plateauInputs = new List<TerrainSurfacePlateauInput>();
+            List<TerrainSurfaceRampInput> rampInputs = new List<TerrainSurfaceRampInput>();
+            TerrainPlateau.CollectSurfaceInputs(plateauChain, plateauInputs, rampInputs);
+
+            int ownRampCount = 0;
+            int ownRampIndex = -1;
+            foreach (TerrainRamp candidate in plateau.GetComponentsInChildren<TerrainRamp>())
+            {
+                if (candidate.OwningPlateau != plateau) continue;
+                if (candidate == ramp) ownRampIndex = ownRampCount;
+                ownRampCount++;
+            }
+            if (ownRampIndex < 0) return wantedLengthMetres;
+            int rampIndex = rampInputs.Count - ownRampCount + ownRampIndex;
+            if (rampIndex < 0 || rampIndex >= rampInputs.Count) return wantedLengthMetres;
+
+            Unity.Mathematics.float2[] outline = plateauInputs[plateauInputs.Count - 1].outlineWorld;
+            if (outline == null || outline.Length < 3) return wantedLengthMetres;
+            Unity.Mathematics.float2 rectMinimum = outline[0];
+            Unity.Mathematics.float2 rectMaximum = outline[0];
+            for (int pointIndex = 1; pointIndex < outline.Length; pointIndex++)
+            {
+                rectMinimum = Unity.Mathematics.math.min(rectMinimum, outline[pointIndex]);
+                rectMaximum = Unity.Mathematics.math.max(rectMaximum, outline[pointIndex]);
+            }
+            float reachMetres = ramp.runMetres + ramp.widthMetres + TerrainSurfaceField.AlongWallLandingMetres;
+            TerrainSurfaceField field = TerrainSurfaceField.BuildForRect(plateauInputs, rampInputs, rectMinimum - reachMetres, rectMaximum + reachMetres, AlongWallFieldMarginMetres);
+            return field.AlongWallPathLengthMetres(rampIndex);
+        }
+        catch (Exception)
+        {
+            return wantedLengthMetres;
+        }
     }
 
     void WriteTopPaint()

@@ -11,10 +11,10 @@ public static class TerrainStrategicBaker
 {
     private const int MaximumCapturePixels = 2048;
     private const int MaximumSplatPixels = 4096;
-    private const string StrategicFolder = "Assets/Terrain/Strategic";
+    private const string SharedFallbackStrategicFolder = "Assets/Terrain/Strategic";
     private const string ProfileFolder = "Assets/Terrain/Profiles";
     private const string ProfilePath = ProfileFolder + "/TerrainStrategicProfile.asset";
-    private const string SharedMaterialPath = StrategicFolder + "/M_Strategic.mat";
+    private const string SharedMaterialPath = SharedFallbackStrategicFolder + "/M_Strategic.mat";
     private const string ShaderName = "Painted/Strategic";
     private const string MeshSubAssetName = "StrategicMesh";
     private const string ColourSubAssetName = "StrategicColour";
@@ -83,6 +83,7 @@ public static class TerrainStrategicBaker
     private const string TileSubSceneNamePrefix = "Tile_";
 
     private static Dictionary<Vector2Int, TerrainTile> tilesInOpenScene;
+    private static string chunkOutputFolder = SharedFallbackStrategicFolder;
 
     public static int BakeAll(TerrainStrategicProfile profile, int maxTexturePixels)
     {
@@ -118,7 +119,12 @@ public static class TerrainStrategicBaker
             return 0;
         }
 
-        EnsureFolder(StrategicFolder);
+        // Every world reuses the same tile coordinates, so a shared folder let one world's bake overwrite another's far view.
+        // Resolved once: WriteChunkScene opens additive scenes, which changes what the open world resolves to.
+        string worldTileFolder = TerrainTileAssets.TileFolderOfTheOpenWorld;
+        bool worldFolderIsUsable = !string.IsNullOrEmpty(worldTileFolder) && AssetDatabase.IsValidFolder(worldTileFolder);
+        chunkOutputFolder = worldFolderIsUsable ? worldTileFolder + "/Strategic" : SharedFallbackStrategicFolder;
+        EnsureFolder(chunkOutputFolder);
         Material sharedMaterial = FindOrCreateSharedMaterial();
         if (sharedMaterial == null)
         {
@@ -312,13 +318,23 @@ public static class TerrainStrategicBaker
         }
 
         HashSet<SceneAsset> alreadyLinked = new HashSet<SceneAsset>();
+        Dictionary<string, SceneAsset> newChunkSceneByName = new Dictionary<string, SceneAsset>();
+        foreach (SceneAsset chunkScene in chunkScenes)
+        {
+            if (chunkScene != null) newChunkSceneByName[chunkScene.name] = chunkScene;
+        }
         foreach (SubScene existing in worldRoot.GetComponentsInChildren<SubScene>(true))
         {
-            if (existing.SceneAsset != null)
+            if (existing.SceneAsset == null) continue;
+            // A world baked into the old shared folder links same-named scenes there; re-point instead of duplicating.
+            SceneAsset replacement;
+            if (!chunkScenes.Contains(existing.SceneAsset) && newChunkSceneByName.TryGetValue(existing.SceneAsset.name, out replacement))
             {
-                alreadyLinked.Add(existing.SceneAsset);
-                existing.AutoLoadScene = true;
+                existing.SceneAsset = replacement;
+                EditorUtility.SetDirty(existing);
             }
+            alreadyLinked.Add(existing.SceneAsset);
+            existing.AutoLoadScene = true;
         }
 
         foreach (SceneAsset chunkScene in chunkScenes)
@@ -366,18 +382,19 @@ public static class TerrainStrategicBaker
             return null;
         }
         shared = new Material(shader);
+        EnsureFolder(SharedFallbackStrategicFolder);
         AssetDatabase.CreateAsset(shared, SharedMaterialPath);
         return shared;
     }
 
     private static string DataPath(Vector2Int superChunk)
     {
-        return StrategicFolder + "/Strategic_" + superChunk.x + "_" + superChunk.y + "_Data.asset";
+        return chunkOutputFolder + "/Strategic_" + superChunk.x + "_" + superChunk.y + "_Data.asset";
     }
 
     private static string ScenePath(Vector2Int superChunk)
     {
-        return StrategicFolder + "/Strategic_" + superChunk.x + "_" + superChunk.y + ".unity";
+        return chunkOutputFolder + "/Strategic_" + superChunk.x + "_" + superChunk.y + ".unity";
     }
 
     private static void EnsureFolder(string folderPath)
