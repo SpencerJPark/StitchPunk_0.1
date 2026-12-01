@@ -240,3 +240,11 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
     its own plateau and off the river.
   - Not verified: a unit walking the path in Play mode, and nav over it; a pit with an inside path (code path exists, never built in a world);
     a stacked tier whose path would overhang its parent; an outline corner tight enough to cut the path short.
+- [x] **Step 3, F5 only, 2026-11-30, commit ab62fafa.** Captures 14 (pond before) and 15 (after a carve down its east half).
+  - `IsBrushEditable` now refuses nothing. Tried live on `Pond_2`: the hollow halved, the water box shrank from x 207.5 to 200.4 and one
+    Undo put all of it back, marker unlocked again. `TerrainPlateauBrushWaterTests` (carve half, carve all) fail with the old refusal restored.
+  - Not built yet: the "Re-trace from river" button (the command `UnlockAndRetrace` exists; the button belongs to the H4 "Selected" section).
+  - Not verified: a stroke on a river channel in the world (only the pond was tried); a raise stroke over a pond; a dig that merges with a
+    pond; the owner's own mouse stroke. Capture 15 shows thin slivers of sky on the north-west rim, taken one call after the stroke (the
+    known wall-draw delay), not re-checked after waiting.
+- [ ] **Step 3, H1-H4:** not started.
