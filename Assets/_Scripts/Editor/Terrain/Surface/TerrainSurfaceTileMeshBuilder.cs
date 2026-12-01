@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 public sealed class TerrainSurfaceTileBuild
 {
     public Mesh tileMesh;
-    // Every wall; tall ones fenced above the rim.
+    // Every wall, foot to rim and no higher: it stops a unit below, and lets a unit on top walk off and drop.
     public Mesh tallWallColliderMesh;
     public float[] surfaceOffsetMetres;
     public List<TerrainSurfaceWallEdge> wallEdges;
@@ -25,8 +25,6 @@ public sealed class TerrainSurfaceTileBuild
 // Pure mesh generation for one tile of the movable-cliff surface field; no scene or AssetDatabase access.
 public static class TerrainSurfaceTileMeshBuilder
 {
-    public const float TallWallMinimumJumpMetres = 1.5f;
-    public const float RimFenceMetres = 1.2f;
     public const float SideNudgeMetres = 0.001f;
     public const float EndAlongNudgeMetres = 0.006f;
     public const float CrackCatcherDropMetres = 0.05f;
@@ -811,12 +809,13 @@ public static class TerrainSurfaceTileMeshBuilder
             context.wallEdges.Add(wallEdge);
             context.wallQuadCount++;
 
-            float rimFenceHeight = jumpMetres >= TallWallMinimumJumpMetres ? RimFenceMetres : 0f;
+            // The collider stops at the rim (owner, 2026-11-30): a unit on top walks off any edge and drops, a unit below is still
+            // stopped by the wall. A fence above the rim of tall walls used to block the way down as well.
             int colliderFirstVertex = context.colliderPositions.Count;
             context.colliderPositions.Add(LocalPosition(context, start, startBottom));
             context.colliderPositions.Add(LocalPosition(context, end, endBottom));
-            context.colliderPositions.Add(LocalPosition(context, end, endTop + rimFenceHeight));
-            context.colliderPositions.Add(LocalPosition(context, start, startTop + rimFenceHeight));
+            context.colliderPositions.Add(LocalPosition(context, end, endTop));
+            context.colliderPositions.Add(LocalPosition(context, start, startTop));
             AddQuadIndices(context.colliderIndices, colliderFirstVertex, true);
             AddQuadIndices(context.colliderIndices, colliderFirstVertex, false);
         }
