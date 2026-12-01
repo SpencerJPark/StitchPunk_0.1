@@ -13,6 +13,9 @@ public static class TerrainTileAssets
     public static string RootFolderOverride;
     static string ActiveTileFolder { get { return string.IsNullOrEmpty(RootFolderOverride) ? TileFolderOfOpenWorld() : RootFolderOverride; } }
 
+    // The folder that holds the open world's Tile_x_z folders.
+    public static string TileFolderOfTheOpenWorld { get { return ActiveTileFolder; } }
+
     static string cachedWorldScenePath;
     static string cachedWorldTileFolder;
 

@@ -33,7 +33,9 @@ public static class TerrainStrategicBaker
         Debug.Log("[Terrain] Baked " + chunkCount + " strategic super-chunk(s).");
     }
 
-    // Two worlds (CampLoop and the test world) reuse the same tile coordinates, so scanning every asset in the project mixes them.
+    // Worlds reuse the same tile coordinates, so the far view must be baked from the open world's own tiles and nothing else.
+    // A scan of every TerrainTileData in the project (the old fallback) baked RandomWorld's far view from a mix of worlds:
+    // its ground stood up to 5 m off, and every plateau top and ramp sank out of sight when zoomed out.
     private static Dictionary<Vector2Int, TerrainTileData> CollectTilesOfOpenScene()
     {
         Dictionary<Vector2Int, TerrainTileData> tiles = new Dictionary<Vector2Int, TerrainTileData>();
@@ -49,7 +51,12 @@ public static class TerrainStrategicBaker
             return tiles;
         }
 
-        foreach (string guid in AssetDatabase.FindAssets("t:TerrainTileData"))
+        string worldTileFolder = TerrainTileAssets.TileFolderOfTheOpenWorld;
+        if (string.IsNullOrEmpty(worldTileFolder) || !AssetDatabase.IsValidFolder(worldTileFolder))
+        {
+            return tiles;
+        }
+        foreach (string guid in AssetDatabase.FindAssets("t:TerrainTileData", new[] { worldTileFolder }))
         {
             TerrainTileData tileData = AssetDatabase.LoadAssetAtPath<TerrainTileData>(AssetDatabase.GUIDToAssetPath(guid));
             if (tileData != null)
@@ -60,9 +67,41 @@ public static class TerrainStrategicBaker
         return tiles;
     }
 
+    // The bake reads each tile's material and splat textures from its scene object, so closed tiles are opened for it and closed again.
+    private static List<Unity.Scenes.SubScene> OpenClosedTileSubScenes()
+    {
+        List<Unity.Scenes.SubScene> opened = new List<Unity.Scenes.SubScene>();
+        foreach (Unity.Scenes.SubScene subScene in Object.FindObjectsByType<Unity.Scenes.SubScene>(FindObjectsInactive.Exclude))
+        {
+            if (!subScene.name.StartsWith(TileSubSceneNamePrefix) || subScene.EditingScene.isLoaded) continue;
+            opened.Add(subScene);
+        }
+        if (opened.Count > 0) Unity.Scenes.Editor.SubSceneUtility.EditScene(opened.ToArray());
+        return opened;
+    }
+
+    private const string TileSubSceneNamePrefix = "Tile_";
+
     private static Dictionary<Vector2Int, TerrainTile> tilesInOpenScene;
 
     public static int BakeAll(TerrainStrategicProfile profile, int maxTexturePixels)
+    {
+        List<Unity.Scenes.SubScene> tilesOpenedForTheBake = OpenClosedTileSubScenes();
+        try
+        {
+            return BakeAllFromOpenTiles(profile, maxTexturePixels);
+        }
+        finally
+        {
+            foreach (Unity.Scenes.SubScene openedTile in tilesOpenedForTheBake)
+            {
+                // The bake changes nothing in a tile; whoever opened a tile before the bake keeps it open.
+                if (openedTile != null && openedTile.EditingScene.isLoaded) Unity.Scenes.Editor.SubSceneInspectorUtility.CloseSceneWithoutSaving(openedTile);
+            }
+        }
+    }
+
+    private static int BakeAllFromOpenTiles(TerrainStrategicProfile profile, int maxTexturePixels)
     {
         Dictionary<Vector2Int, TerrainTileData> tiles = CollectTilesOfOpenScene();
         tilesInOpenScene = TerrainStrategicGroundProxy.CollectTilesOfOpenScene();

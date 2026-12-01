@@ -14,6 +14,7 @@ namespace StitchPunk.Tests
 
         private TerrainTileData tileData;
         private Mesh tileMesh;
+        private Mesh wallColliderMesh;
         private int crackCatcherTriangleCount;
 
         [SetUp]
@@ -46,6 +47,7 @@ namespace StitchPunk.Tests
             try { build = TerrainSurfaceTileMeshBuilder.Build(tileData, field, 0f); }
             finally { TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = true; }
             tileMesh = build.tileMesh;
+            wallColliderMesh = build.tallWallColliderMesh;
             crackCatcherTriangleCount = build.crackCatcherTriangleCount;
         }
 
@@ -53,7 +55,20 @@ namespace StitchPunk.Tests
         public void TearDown()
         {
             if (tileMesh != null) Object.DestroyImmediate(tileMesh);
+            if (wallColliderMesh != null) Object.DestroyImmediate(wallColliderMesh);
             if (tileData != null) Object.DestroyImmediate(tileData);
+        }
+
+        [Test]
+        public void WallColliderStopsAtTheRimSoAUnitOnTopCanWalkOffAnyEdge()
+        {
+            // The plateau is 6 m high on flat ground at 0. A unit's capsule starts 0.22 m above its feet, so anything standing
+            // more than that above the rim fences the top in.
+            Assert.IsNotNull(wallColliderMesh);
+            float highestColliderPoint = float.MinValue;
+            foreach (Vector3 colliderVertex in wallColliderMesh.vertices) highestColliderPoint = Mathf.Max(highestColliderPoint, colliderVertex.y);
+            Assert.Greater(highestColliderPoint, 5.9f, "the collider must still reach the rim, or a unit below walks through the wall's head");
+            Assert.Less(highestColliderPoint, 6f + 0.2f, "the wall collider rises above the rim and blocks the way off the plateau");
         }
 
         [Test]
