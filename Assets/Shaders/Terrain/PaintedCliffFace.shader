@@ -254,6 +254,7 @@ Shader "Painted/CliffFace"
                 float2 uv         : TEXCOORD0;
                 float2 uv1        : TEXCOORD1;
                 float2 uv2        : TEXCOORD2;
+                half4  color      : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -267,6 +268,7 @@ Shader "Painted/CliffFace"
                 half   fogFactor  : TEXCOORD4;
                 float  reliefCode : TEXCOORD5;
                 float  wallSkin   : TEXCOORD6;
+                half3  biomeTint  : TEXCOORD7;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -284,6 +286,8 @@ Shader "Painted/CliffFace"
                 OUT.wallHeight = IN.uv1.x;
                 OUT.reliefCode = IN.uv1.y;
                 OUT.wallSkin   = IN.uv2.x;
+                // TerrainBiomeCliffTint: a quarter of the biome's rock tint, alpha 0. A mesh with no colours reads white with alpha 1 = no tint.
+                OUT.biomeTint  = lerp(IN.color.rgb * 4.0, half3(1.0, 1.0, 1.0), IN.color.a);
                 OUT.fogFactor  = ComputeFogFactor(OUT.positionCS.z);
                 return OUT;
             }
@@ -662,6 +666,7 @@ Shader "Painted/CliffFace"
 
                 bool useGradeColours = _CliffGradeColoursEnabled > 0.5;
                 float3 faceColour = useGradeColours ? _CliffFaceColour.rgb : _FaceColour.rgb;
+                faceColour *= IN.biomeTint;
 
                 // Drawn block formation: the whole look comes from one atlas laid out like the relief map. The lip and foot regions
                 // take the colour AND the lighting of the ground strips they continue into (CliffTransitionStrips), so neither end shows a seam.

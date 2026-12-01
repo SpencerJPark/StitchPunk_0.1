@@ -133,6 +133,10 @@ public static class TerraceTileAssembly
         bool hasUvs = tileUvs.Count == tilePositions.Length;
         bool hasUvs1 = tileUvs1.Count == tilePositions.Length;
         bool hasUvs2 = tileUvs2.Count == tilePositions.Length;
+        // The per-vertex biome tint (TerrainBiomeCliffTint); absent in a world whose biomes leave their cliffs alone.
+        Color32[] tileColours = tileMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color) ? tileMesh.colors32 : null;
+        bool hasColours = tileColours != null && tileColours.Length == tilePositions.Length;
+        List<Color32> wallsColours = new List<Color32>();
 
         Dictionary<int, int> tileToWallsVertex = new Dictionary<int, int>();
         List<Vector3> wallsPositions = new List<Vector3>();
@@ -153,6 +157,7 @@ public static class TerraceTileAssembly
                 wallsUvs.Add(hasUvs ? tileUvs[tileVertex] : Vector4.zero);
                 wallsUvs1.Add(hasUvs1 ? tileUvs1[tileVertex] : Vector4.zero);
                 wallsUvs2.Add(hasUvs2 ? tileUvs2[tileVertex] : Vector4.zero);
+                if (hasColours) wallsColours.Add(tileColours[tileVertex]);
             }
             wallsIndices[indexPosition] = wallsVertex;
         }
@@ -164,6 +169,7 @@ public static class TerraceTileAssembly
         wallsMesh.SetUVs(0, wallsUvs);
         wallsMesh.SetUVs(1, wallsUvs1);
         wallsMesh.SetUVs(2, wallsUvs2);
+        if (hasColours) wallsMesh.SetColors(wallsColours);
         wallsMesh.SetTriangles(wallsIndices, 0);
         wallsMesh.RecalculateBounds();
         return wallsMesh;

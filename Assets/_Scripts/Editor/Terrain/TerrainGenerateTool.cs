@@ -65,6 +65,14 @@ public static class TerrainGenerateTool
         return generatedCount;
     }
 
+    // Null when no procedural region in the open scenes covers the tile.
+    public static TerrainGenerationProfile ProfileCoveringTile(Vector2Int coordinate)
+    {
+        TerrainRegion[] regions = UnityEngine.Object.FindObjectsByType<TerrainRegion>(FindObjectsInactive.Exclude);
+        TerrainRegion coveringRegion = ProceduralRegionCovering(regions, coordinate);
+        return coveringRegion != null ? coveringRegion.profile : null;
+    }
+
     static TerrainRegion ProceduralRegionCovering(TerrainRegion[] regions, Vector2Int coordinate)
     {
         foreach (TerrainRegion region in regions)

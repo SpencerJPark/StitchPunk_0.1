@@ -47,6 +47,9 @@ public class TerrainBiome : ScriptableObject
     [Tooltip("Swatch on the world canvas.")]
     public Color mapColour = new Color(0.36f, 0.5f, 0.3f);
 
+    [ColorUsage(false, true), Tooltip("Multiplies the cliff rock's colour in this biome (white = the rock as drawn, up to 4 per channel). Blends softly into the next biome's over 24 m.")]
+    public Color cliffTint = Color.white;
+
     public TerrainBiomeGroundMix groundMix = new TerrainBiomeGroundMix { grassShare01 = 0.7f, forestShare01 = 0.2f, patchSizeMetres = 45f };
 
     [Tooltip("Leave empty to use the ground mix. Filled, these rules place the ground instead (height and slope limits, exact noise).")]

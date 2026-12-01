@@ -88,6 +88,7 @@ Shader "Painted/CliffTransitionStrip"
                 float3 normalOS   : NORMAL;
                 float2 uv         : TEXCOORD0;
                 float2 uv1        : TEXCOORD1;
+                half4  color      : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -99,6 +100,7 @@ Shader "Painted/CliffTransitionStrip"
                 float2 uv         : TEXCOORD2;
                 float  kind       : TEXCOORD3;
                 half   fogFactor  : TEXCOORD4;
+                half3  biomeTint  : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -114,6 +116,8 @@ Shader "Painted/CliffTransitionStrip"
                 OUT.normalWS   = TransformObjectToWorldNormal(IN.normalOS);
                 OUT.uv         = IN.uv;
                 OUT.kind       = IN.uv1.x;
+                // Same per-vertex biome tint as the wall face (TerrainBiomeCliffTint), so the foot stays the wall's rock.
+                OUT.biomeTint  = lerp(IN.color.rgb * 4.0, half3(1.0, 1.0, 1.0), IN.color.a);
                 OUT.fogFactor  = ComputeFogFactor(OUT.positionCS.z);
                 return OUT;
             }
@@ -136,6 +140,7 @@ Shader "Painted/CliffTransitionStrip"
 
                 bool useGradeColours = _CliffGradeColoursEnabled > 0.5;
                 float3 lipColour = useGradeColours ? _CliffFaceColour.rgb : _LipColour.rgb;
+                lipColour *= IN.biomeTint;
                 float3 footColour = lipColour;
                 float3 albedo = (isLip ? lipColour : footColour) * (texel.r * 2.0);
                 albedo = lerp(albedo, _InkColour.rgb, texel.g * _InkColour.a);

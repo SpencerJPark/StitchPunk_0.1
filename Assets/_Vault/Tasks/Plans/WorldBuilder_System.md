@@ -309,3 +309,25 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
     ink-look and fringe shader paths ignore Special 1 and biome borders (every current scene uses the edge-tile path); the Paint tab's fifth
     row reads "Special1" and has no capture; the first top-down capture shows tree cards with a thin outline box, not looked into.
   - B6 not built: all three palettes share one cliff texture, so there is nothing to blend yet and no way to judge it. B7 not built.
+- [x] **Owner answers 2026-12-01 (second session).** Grassland, Forest and the border: accepted. Farmland: rework the wheat. Border stays the
+  recolour (no second texture set). RandomWorld is not rebuilt; every current world scene is throwaway. Cliff art per biome: placeholders.
+  Walk-off and far view in Play mode: still not checked.
+- [x] **Farmland fields, 2026-12-01.** `TerrainBiomeGroundMix.special1FieldWidthMetres` (26 on Farmland) lays the wheat as rows of
+  rectangles 1 x 1.7 with a 3 m track between, all on one heading per world (`TerrainFieldPattern`), instead of noise patches. The share
+  still holds (test, revert-checked: 0.19 instead of 0.30 without the track correction). Captures 27 (above), 28 (low side).
+  Not done: the field edges run through the 2 m edge-tile lattice, so a diagonal edge is stepped; no wheat spawnable.
+- [x] **B6, 2026-12-01.** Not built as specced, because the wall has no texture to blend: the drawn formation is ONE atlas for every wall and
+  a wall's colour is a single face colour. So a biome carries `cliffTint` (a multiplier on that colour, white = the rock as drawn) and
+  `TerrainBiomeCliffTint` bakes it per vertex, already blended over the 24 m band, into the wall mesh and the foot-skirt mesh. Both cliff
+  shaders multiply the face colour by it: no texture, no keyword, no extra sample. Geometry unchanged; Forest is white, so the Edges2 look
+  is untouched; a world whose biomes are all white carries no colours. Grassland (cool grey) and Farmland (sandstone) tints are placeholders.
+  - Checked on a 6 m test mesa (`BorderTestMesa`, left in the uncommitted BiomeWorld at 55, -90) across the Forest / Farmland border:
+    captures 32 (low side), 33 (rim from above). A probe colour written into the wall mesh showed on the wall, so the path works; the
+    real gradient is soft and in that scene's dim light it is hard to see. The owner should judge it in the scene, not from the capture.
+  - Test `CliffTintChangesSoftlyAcrossABiomeBorderAndIsEachBiomesOwnAwayFromIt` (revert-checked: a 1.0 jump without the blend). 1349 green.
+  - Not verified / gaps: Play mode and a built subscene; where three biomes meet the tint can step (the nearest neighbour changes);
+    the ink lines are not tinted; a tile only gets its tint when it is rebuilt inside a procedural region (`ProfileCoveringTile`), so
+    hand-mode regions stay untinted; the far-view stand-in is not tinted.
+  - Seen in every capture, not fixed: a thin black box round each tree card (likely the outline pass reading the card's unclipped depth),
+    and two magenta squares near the camp in capture 29 (a prop with a broken material; not a cliff).
+  - B7 not built.
