@@ -10,12 +10,15 @@ using UnityEngine.UIElements;
 public sealed class TerrainTerracesPanel : TerrainToolPanel
 {
     const string BrushNotice = "Drag to raise ground to the height below, measured from the ground. A stroke only changes spots that are lower. A negative height digs a pit.";
+    const string SelectNotice = "Painting is off. Click a plateau to select it, then drag its dots. Nothing you click or drag here paints.";
+    static readonly List<string> ModeLabels = new List<string> { "Paint", "Select" };
 
     static readonly TerrainKeyHint[] Hints =
     {
         new TerrainKeyHint { keys = "Drag", action = "raise" },
         new TerrainKeyHint { keys = "Shift+Drag", action = "carve" },
         new TerrainKeyHint { keys = "Click", action = "select a plateau" },
+        new TerrainKeyHint { keys = "Select mode", action = "no painting at all" },
         new TerrainKeyHint { keys = "Drag a dot", action = "move point, height, ramp" },
         new TerrainKeyHint { keys = "Del", action = "delete point or selection" },
         new TerrainKeyHint { keys = "PgUp PgDn", action = "raise / lower" },
@@ -33,6 +36,8 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
     readonly Action refreshCornerRadius;
     readonly VisualElement cornerRadiusRow;
     readonly VisualElement noProfileState;
+    readonly Label modeNotice;
+    readonly VisualElement brushCard;
     readonly VisualElement nothingSelectedState;
     readonly VisualElement selectedFields;
     readonly Label selectedNameLabel;
@@ -62,10 +67,13 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
             "Rebuild open tiles", ToolkitIcons.Loop,
             "Rebuild every open tile's terrace meshes (use after changing the corner radius).", RebuildOpenTiles));
 
-        body.Add(TerrainUi.MakeHint(BrushNotice));
+        // A mode inside the pane (R11): Select turns the brush off so clicking round the plateaus cannot paint by accident.
+        body.Add(TerrainUi.MakeSegmented(ModeLabels, TerrainTerraceBrush.PaintEnabled ? 0 : 1, (int modeIndex) => TerrainTerraceBrush.PaintEnabled = modeIndex == 0));
+        modeNotice = TerrainUi.MakeHint(BrushNotice);
+        body.Add(modeNotice);
 
         VisualElement brushBody;
-        VisualElement brushCard = TerrainUi.MakeCard("Brush", out brushBody);
+        brushCard = TerrainUi.MakeCard("Brush", out brushBody);
         brushBody.Add(TerrainUi.MakeSliderRow(
             "Size", 1f, 40f,
             () => TerrainTerraceBrush.BrushRadiusMetres,
@@ -301,6 +309,9 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
 
     void RefreshControls()
     {
+        bool paints = TerrainTerraceBrush.PaintEnabled;
+        modeNotice.text = paints ? BrushNotice : SelectNotice;
+        brushCard.SetEnabled(paints);
         refreshBrushSize();
         refreshPlateauHeight();
 

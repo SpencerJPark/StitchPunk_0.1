@@ -33,6 +33,23 @@ public static class TerrainTerraceBrush
 
     public static event Action StateChanged;
 
+    private const string PaintEnabledPreferenceKey = "StitchPunk.Terrain.PlateauBrushPaints";
+
+    // Off (owner, 2026-11-30): clicking and dragging round the plateaus selects and moves handles but never paints.
+    public static bool PaintEnabled
+    {
+        get { return EditorPrefs.GetBool(PaintEnabledPreferenceKey, true); }
+        set
+        {
+            if (value == PaintEnabled) return;
+            EditorPrefs.SetBool(PaintEnabledPreferenceKey, value);
+            isStroking = false;
+            strokeDabs.Clear();
+            RaiseStateChanged();
+            SceneView.RepaintAll();
+        }
+    }
+
     public static float BrushRadiusMetres
     {
         get { return brushRadiusMetres; }
@@ -64,6 +81,7 @@ public static class TerrainTerraceBrush
     {
         get
         {
+            if (!PaintEnabled) return "Plateaus: select only, painting is off";
             string heightText = plateauHeightMetres < 0f ? (-plateauHeightMetres).ToString("0.#") + " m deep" : plateauHeightMetres.ToString("0.#") + " m high";
             return "Plateau brush: " + heightText + ", " + brushRadiusMetres.ToString("0.#") + " m wide";
         }
@@ -163,7 +181,7 @@ public static class TerrainTerraceBrush
         hasHover = hitGround;
         if (hitGround) hoverPoint = hitPoint;
 
-        if (currentEvent.type == EventType.MouseDown && currentEvent.button == 0 && hitGround && (currentEvent.control || currentEvent.command))
+        if (currentEvent.type == EventType.MouseDown && currentEvent.button == 0 && hitGround && (currentEvent.control || currentEvent.command || !PaintEnabled))
         {
             // The brush owns the plain click, so picking a plateau to delete or raise needs its own gesture.
             TerrainPlateau picked = TerrainPlateauBrushCommands.FindTopmostBrushEditablePlateauAt(new Vector2(hitPoint.x, hitPoint.z));
@@ -276,8 +294,8 @@ public static class TerrainTerraceBrush
     private static void DrawOverlay()
     {
         TerrainPlateauHandles.Draw(SelectedEditablePlateau(), RampWithHandles());
-        // Over a handle the cursor is a pointer, not a brush.
-        if (TerrainPlateauHandles.IsHoveringOrDragging) return;
+        // Over a handle, or with painting off, the cursor is a pointer, not a brush.
+        if (TerrainPlateauHandles.IsHoveringOrDragging || !PaintEnabled) return;
         // While dragging: the stroke so far as flat discs only (MC-D12); the real walls are built on mouse-up.
         if (isStroking)
         {
