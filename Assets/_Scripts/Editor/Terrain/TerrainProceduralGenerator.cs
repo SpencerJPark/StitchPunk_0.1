@@ -243,6 +243,18 @@ public static class TerrainProceduralGenerator
         float minCornerZ = tileCoordinate.y * TileSizeMetres - TileSizeMetres * 0.5f;
         float texelSizeMetres = TileSizeMetres / resolution;
 
+        // Rules per biome are worked out once here; inside the rows a biome is only ever compared by reference (worker threads).
+        List<TerrainBiome> biomes = profile.biomes;
+        bool hasBiomes = biomes != null && biomes.Count > 0;
+        List<TerrainBiomeRule>[] groundRulesPerBiome = null;
+        if (hasBiomes)
+        {
+            groundRulesPerBiome = new List<TerrainBiomeRule>[biomes.Count];
+            for (int biomeIndex = 0; biomeIndex < biomes.Count; biomeIndex++)
+                groundRulesPerBiome[biomeIndex] = TerrainBiomeGroundRules.RulesOf(biomes[biomeIndex]);
+        }
+        int profileSeed = profile.seed;
+
         ForEachRow(profile, 0, resolution, (int texelZ) =>
         {
             for (int texelX = 0; texelX < resolution; texelX++)
@@ -250,12 +262,23 @@ public static class TerrainProceduralGenerator
                 float worldX = minCornerX + (texelX + 0.5f) * texelSizeMetres;
                 float worldZ = minCornerZ + (texelZ + 0.5f) * texelSizeMetres;
 
-                outMask[texelZ * resolution + texelX] = TerrainSplatCodec.ColourOfLayer(BiomeLayerAt(profile, worldX, worldZ, seedOffset));
+                List<TerrainBiomeRule> groundRules = profile.biomeRules;
+                if (hasBiomes)
+                {
+                    TerrainBiome biomeHere = TerrainBiomeLookup.BiomeAt(biomes, profileSeed, new Vector2(worldX, worldZ)).biome;
+                    for (int biomeIndex = 0; biomeIndex < biomes.Count; biomeIndex++)
+                    {
+                        if (!ReferenceEquals(biomes[biomeIndex], biomeHere)) continue;
+                        groundRules = groundRulesPerBiome[biomeIndex];
+                        break;
+                    }
+                }
+                outMask[texelZ * resolution + texelX] = TerrainSplatCodec.ColourOfLayer(BiomeLayerAt(profile, groundRules, worldX, worldZ, seedOffset));
             }
         });
     }
 
-    private static TerrainSplatLayer BiomeLayerAt(TerrainGenerationProfile profile, float worldX, float worldZ, float2 seedOffset)
+    private static TerrainSplatLayer BiomeLayerAt(TerrainGenerationProfile profile, List<TerrainBiomeRule> groundRules, float worldX, float worldZ, float2 seedOffset)
     {
         float height = AnalyticHeightAt(profile, worldX, worldZ);
         float slopeAlongX = (AnalyticHeightAt(profile, worldX + 1f, worldZ) - AnalyticHeightAt(profile, worldX - 1f, worldZ)) * 0.5f;
@@ -274,9 +297,9 @@ public static class TerrainProceduralGenerator
         }
 
         TerrainSplatLayer chosenLayer = TerrainSplatLayer.Dirt;
-        for (int ruleIndex = 0; ruleIndex < profile.biomeRules.Count; ruleIndex++)
+        for (int ruleIndex = 0; ruleIndex < groundRules.Count; ruleIndex++)
         {
-            TerrainBiomeRule rule = profile.biomeRules[ruleIndex];
+            TerrainBiomeRule rule = groundRules[ruleIndex];
             if (height < rule.heightRange.x || height > rule.heightRange.y) continue;
             if (slopeDegrees < rule.slopeRangeDegrees.x || slopeDegrees > rule.slopeRangeDegrees.y) continue;
 

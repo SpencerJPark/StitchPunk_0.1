@@ -76,6 +76,21 @@ public static class TerrainGenerateTool
         return null;
     }
 
+    // A tile wears the palette of the biome at its centre; a biome without one, or a profile without biomes, keeps the region's.
+    internal static TerrainPalette PaletteForTile(TerrainRegion region, Vector2Int coordinate)
+    {
+        TerrainBiome biomeAtTileCentre = BiomeAtTileCentre(region.profile, coordinate);
+        if (biomeAtTileCentre != null && biomeAtTileCentre.palette != null) return biomeAtTileCentre.palette;
+        return region.paletteOverride;
+    }
+
+    internal static TerrainBiome BiomeAtTileCentre(TerrainGenerationProfile profile, Vector2Int coordinate)
+    {
+        if (profile == null || profile.biomes == null || profile.biomes.Count == 0) return null;
+        Vector2 tileCentreWorld = new Vector2(coordinate.x * TerrainTile.TileSizeMetres, coordinate.y * TerrainTile.TileSizeMetres);
+        return TerrainBiomeLookup.BiomeAt(profile.biomes, profile.seed, tileCentreWorld).biome;
+    }
+
     internal static bool GenerateOneTile(TerrainRegion region, Vector2Int coordinate, bool allowHandAuthored)
     {
         TerrainTile tile = TerrainTileCreator.FindTileAt(coordinate);
@@ -102,12 +117,13 @@ public static class TerrainGenerateTool
         tile.splatMask = maskTexture;
         tileData.baseMask = maskTexture;
 
-        if (region.paletteOverride != null)
+        TerrainPalette tilePalette = PaletteForTile(region, coordinate);
+        if (tilePalette != null)
         {
-            tile.palette = region.paletteOverride;
+            tile.palette = tilePalette;
             MeshRenderer tileRenderer = tile.GetComponent<MeshRenderer>();
             if (tileRenderer != null && tileRenderer.sharedMaterial != null)
-                region.paletteOverride.ApplyToMaterial(tileRenderer.sharedMaterial);
+                tilePalette.ApplyToMaterial(tileRenderer.sharedMaterial);
         }
 
         tileData.BumpRevision();
