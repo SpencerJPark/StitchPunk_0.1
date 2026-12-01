@@ -270,3 +270,13 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
   `AlongWallRampIntoAPitStartsOnALevelLandingAtGroundLevelAndEndsOnThePitFloor` (revert-checked). The owner's own pit `Plateau (2)` was
   rebuilt: offsets along its path read 0, 0, 0, then down to -3.80. Captures 17, 18. Its path is 13.9 m, not the 15.7 m asked: the outline
   turns back on it, so it stops short (as designed, not reported in the UI). Not verified: a unit walking it in Play mode.
+- [x] **Owner play feedback 2026-11-30, commit 9dde1b16.**
+  - "The player cannot walk off every side of a plateau": the wall collider carried a 1.2 m fence above the rim on walls of 1.5 m or more
+    (Movable Cliffs, an orchestrator decision). Removed: the collider now stops at the rim. Test
+    `WallColliderStopsAtTheRimSoAUnitOnTopCanWalkOffAnyEdge`. RandomWorld's plateau tiles rebuilt.
+  - "Zoomed right out, plateau tops and ramps disappear": the far-view stand-in was baked from every tile asset in the project, not this
+    world's (the world build bakes it after closing the tiles). Under `Mesa_0` the stand-in stood at 13.4 / 8.7 / 5.6 m where the ground
+    plus plateau is 9.2 m. Baker fixed and RandomWorld re-baked (21 plateau tiles rebuilt in 24 s, bake 10 s): the same seven
+    stand-in vertices now read within 0.03 m of the real ground plus plateau.
+  - Not verified: either one in Play mode. Units below a wall are assumed still blocked (the collider still reaches the rim); AI is
+    assumed not to path off cliffs (nav cells along a wall are still wall cells).
