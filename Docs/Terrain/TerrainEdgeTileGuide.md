@@ -132,7 +132,7 @@ shader relies on this to layer 3 biomes in one cell without holes; do not join t
 
 1. Copy `EdgeTile_Template_5Pieces.png`, draw on a layer above it, hide the template, and export a **transparent
    PNG** 1280 x 256. Name it `T_Edge_<Top>Over<Bottom>_v0.png` (e.g. `T_Edge_GrassOverStone_v0.png`); variant 2 is
-   `_v1`. Put it in `Assets/PaintedGround/Textures/EdgeTiles/`.
+   `_v1`. Put it in `Assets/Textures/Terrain/EdgeTiles/`.
 2. Create the set: Project window, **Create > Stitch Punk > Terrain > Edge Tile Set**. Add one variant per PNG,
    layout **Five Pieces**. Leave Fill Key at auto unless the packer reports the wrong fill colour.
 3. Hook it up in the **Biome Edge Table** (`TerrainBiomeEdgeTable` asset referenced by the active palette):
@@ -239,7 +239,7 @@ the rim rock colour on the lip, the foot rock colour on the foot.
 **What this means for you:**
 
 - Redraw `T_EdgeAtlas_GrassOverDirt`, `T_EdgeAtlas_ForestOverGrass` or `T_EdgeAtlas_StoneOverDirt` (in
-  `Assets/PaintedGround/Textures/EdgeTiles/`) and the cliffs follow. There is no pack step.
+  `Assets/Textures/Terrain/EdgeTiles/`) and the cliffs follow. There is no pack step.
 - Only the straight pieces show on cliffs. Their left and right sides must tile with each other, or you will see a
   seam every 2 m. Corners and the diagonal never appear on a cliff.
 - Only these three sets are used. The old derived Rim and Foot sets were deleted on purpose and are never

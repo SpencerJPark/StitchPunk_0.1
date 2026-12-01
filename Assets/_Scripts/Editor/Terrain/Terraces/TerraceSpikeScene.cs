@@ -26,7 +26,7 @@ public static class TerraceSpikeScene
         light.shadows = LightShadows.Soft;
         lightObject.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
 
-        Material groundMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/PaintedGround/Materials/M_PaintedGround.mat");
+        Material groundMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Terrain/M_PaintedGround.mat");
         GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Quad);
         ground.name = "Ground";
         Object.DestroyImmediate(ground.GetComponent<Collider>());
@@ -125,7 +125,7 @@ public static class TerraceSpikeScene
     {
         return GetOrCreateMaterial("M_TerraceWall.mat", "Painted/Ribbon", material =>
         {
-            material.SetTexture("_SurfaceTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/Layers/T_Cliff.png"));
+            material.SetTexture("_SurfaceTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/Layers/T_Cliff.png"));
             material.SetFloat("_MetresPerTile", 4f);
             material.SetFloat("_EdgeWearAmount", 0f);
             material.SetFloat("_RutDarkness", 0f);
@@ -138,7 +138,7 @@ public static class TerraceSpikeScene
     {
         return GetOrCreateMaterial("M_TerraceLip.mat", "Universal Render Pipeline/Unlit", material =>
         {
-            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/Edges/T_EdgeFringe.png"));
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/Edges/T_EdgeFringe.png"));
             material.SetColor("_BaseColor", new Color(0.42f, 0.5f, 0.3f, 1f));
             material.SetFloat("_AlphaClip", 1f);
             material.SetFloat("_Cutoff", 0.4f);

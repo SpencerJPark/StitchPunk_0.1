@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 
 CARD_SIZE = 512
-OUTPUT_PATH = r"C:\Users\spenc\Documents\GitHub\Stitch_Punk\Assets\PaintedGround\Textures\Recreations\CaveArch.png"
+OUTPUT_PATH = r"C:\Users\spenc\Documents\GitHub\Stitch_Punk\Assets\Textures\Terrain\Recreations\CaveArch.png"
 PREVIEW_PATH = sys.argv[1] if len(sys.argv) > 1 else None
 CENTER_X = 256.0
 SPRING_Y = 385.0
@@ -131,7 +131,7 @@ def draw_rubble(color_image, mask_image, rng):
             mask_image[stone > 0] = 255
 
 
-MOUTH_OUTPUT_PATH = r"C:\Users\spenc\Documents\GitHub\Stitch_Punk\Assets\PaintedGround\Textures\Recreations\CaveMouth.png"
+MOUTH_OUTPUT_PATH = r"C:\Users\spenc\Documents\GitHub\Stitch_Punk\Assets\Textures\Terrain\Recreations\CaveMouth.png"
 MOUTH_PREVIEW_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews", "cave_mouth_preview.png")
 MOUTH_PREVIEW_SMALL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews", "cave_mouth_preview_170.png")
 MOUTH_PREVIEW_BACKGROUND_RGB = (80, 70, 58)

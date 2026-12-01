@@ -6,7 +6,7 @@ G = smooth 1 -> 0 ramp down v plus a +-3% low-frequency wash.
 B = foot fringe mask (round 15A, D-31): near-continuous tufted fringe, ~85 % of the foot line, merging rounded lobes 0.3-1.0 m tall
 (wall shader span 1.25 m for tall walls) topped by many thin leaning blade tips 14-60 px tall, 3 gaps of 0.3-0.5 m per 8 m tile.
 u spans 8 m (128 px/m); v spans 256 px = 2 m (128 px/m), row 0 = rim.
-Output: Assets/PaintedGround/Textures/Cliffs/RimTransitionStrip.png
+Output: Assets/Textures/Terrain/Cliffs/RimTransitionStrip.png
 """
 import os
 
@@ -230,7 +230,7 @@ def main():
     image_data[..., 1] = np.round(green * 255).astype(np.uint8)
     image_data[..., 2] = np.round(build_foot_fringe_mask() * 255).astype(np.uint8)
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    output_path = os.path.join(repo_root, "Assets", "PaintedGround", "Textures", "Cliffs", "RimTransitionStrip.png")
+    output_path = os.path.join(repo_root, "Assets", "Textures", "Terrain", "Cliffs", "RimTransitionStrip.png")
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     Image.fromarray(image_data, "RGB").save(output_path)
     print("wrote", output_path)

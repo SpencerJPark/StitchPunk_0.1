@@ -180,7 +180,7 @@ tooth strip (rim and bank) and the Edges3 lip / contour strokes through existing
 **Changed.** `PaintedCliffFace.shader`: shoulder lift, `faceColour*0.85` lerp and `rimSpillMask` deleted; `atlasPlanarBlend` 0 on all
 7 `SampleAtlasBlendedForUpFacing` calls; `lightingNormalWS` flattens the fillet normal to the wall's outward normal; `rimInk` faded
 in over 0.3-0.5 m; new `_RimTransitionTex` + `_RimTransition` (default (0,0,0.4,8)). New `Tools/terrain_edge_mock/rim_transition_strip.py`
--> `Assets/PaintedGround/Textures/Cliffs/RimTransitionStrip.png` (authored dab list, 5 clusters). `EdgeRecreationScenes.cs`:
+-> `Assets/Textures/Terrain/Cliffs/RimTransitionStrip.png` (authored dab list, 5 clusters). `EdgeRecreationScenes.cs`:
 `RimTransitionValues` (1,1,0.4,8) bound on the shared `M_CliffFace_Rock.mat`; Edges2 tuft atlases off (stone `EdgeTufts_MossCap`
 4.0/0.95 -> none, grass/forest `EdgeTufts_ForestGrass` 1.6/0.85 -> none); Edges3 `_RimDarken` (0.6,0,0,0) -> 0, `_RimDarkenWidth` 1.8 ->
 0.001; `Edges2WallFaceColour` (0.90,0.85,1.00) -> (0.315,0.2975,0.35); `Edges2WallLipColour` and `rainGrey.wallLipColour` -> face colour.

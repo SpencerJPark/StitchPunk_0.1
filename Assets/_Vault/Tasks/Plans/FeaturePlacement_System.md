@@ -101,7 +101,7 @@ Root `CLAUDE.md`; `Memories/Code/RULES.md`; `Memories/Code/Terrain.md` (World Fe
 | Overlay precedent | `Packages/com.dotsanimationtoolkit/Editor/ClipEditor/ClipEditorStageOverlay.cs` | `[Overlay(typeof(SceneView), id, name, true)]`, `CreatePanelContent` |
 | Features panel | `Window/TerrainFeaturesPanel.cs` | recipe grid (`BuildRecipeTile`, `FindAllRecipes`, `ArmOutline`, `ArmBox`), feature list, selected card |
 | Area feature and bake | `MonoBehaviours/Terrain/TerrainArea.cs`, `Features/TerrainFeatureBaker.cs`, `TerrainAreaFiller.cs`, `TerrainAreaRestrictedSampler.cs` | `TerrainFeatureEvents.Raise`, `densityMultiplier`, filler tier split and cap |
-| Card batching | `Features/TerrainCardBatchMeshBuilder.cs`, `Painted/TreeCard` (`Assets/PaintedGround/Shaders/PaintedTreeCard.shader`) | `Build(IReadOnlyList<TerrainCard>, Vector3 meshOriginWorld, float cameraYawDegrees, out int vertexCount)`; sizes in uv3; yaw from `_TerrainCardFacingRight` |
+| Card batching | `Features/TerrainCardBatchMeshBuilder.cs`, `Painted/TreeCard` (`Assets/Shaders/Terrain/PaintedTreeCard.shader`) | `Build(IReadOnlyList<TerrainCard>, Vector3 meshOriginWorld, float cameraYawDegrees, out int vertexCount)`; sizes in uv3; yaw from `_TerrainCardFacingRight` |
 | Scatter data | `Data/Terrain/TerrainScatterSet.cs` | `TerrainScatterPrefab { prefab, weight }`, `TerrainScatterTier { Interactable, Dressing }` |
 | Nav blocker | `Authoring/Terrain/NavFootprintAuthoring.cs` | `halfExtentsMetres`, `rotationDegrees`, `cost` (255 blocks) |
 | Vehicles | `Components/Structures/CaravanComponents.cs` | `Vehicle`, `CaravanDriving` |

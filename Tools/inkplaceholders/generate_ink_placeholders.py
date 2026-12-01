@@ -1,7 +1,7 @@
 """Procedural placeholder art for the hand-drawn ink look (spec: Tasks/Plans/InkLook_System.md).
 
 Every texture tiles seamlessly. Run: python Tools/inkplaceholders/generate_ink_placeholders.py
-Output: Assets/PaintedGround/Textures/Ink/ (+ a preview sheet in the scratch dir passed as argv[1], optional).
+Output: Assets/Textures/Terrain/Ink/ (+ a preview sheet in the scratch dir passed as argv[1], optional).
 
 Channel layouts (the shader reads these, keep them in sync with the spec):
   T_InkDetail_<Surface>.png  R = ink lines (1 = full ink), G = per-shape tone (0.5 = neutral), B = scratch strokes
@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-OUTPUT_DIRECTORY = os.path.join(REPO_ROOT, "Assets", "PaintedGround", "Textures", "Ink")
+OUTPUT_DIRECTORY = os.path.join(REPO_ROOT, "Assets", "Textures", "Terrain", "Ink")
 
 
 def tileable_value_noise(size, lattice_cells, seed):

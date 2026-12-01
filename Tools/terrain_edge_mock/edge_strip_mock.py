@@ -12,7 +12,7 @@ import numpy
 from PIL import Image, ImageDraw
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-ATLAS_FOLDER = os.path.join(REPO_ROOT, "Assets", "PaintedGround", "Textures", "EdgeTiles")
+ATLAS_FOLDER = os.path.join(REPO_ROOT, "Assets", "Textures", "Terrain", "EdgeTiles")
 ATLASES = [
     ("GrassOverDirt", "T_EdgeAtlas_GrassOverDirt.png", (0x7F, 0x9A, 0x55)),
     ("ForestOverGrass", "T_EdgeAtlas_ForestOverGrass.png", (0x4F, 0x6E, 0x3A)),

@@ -33,7 +33,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-OUT_TEX = os.path.join(REPO, "Assets", "PaintedGround", "Textures", "Cliffs")
+OUT_TEX = os.path.join(REPO, "Assets", "Textures", "Terrain", "Cliffs")
 OUT_PREV = os.path.join(HERE, "previews")
 
 SEED = 7

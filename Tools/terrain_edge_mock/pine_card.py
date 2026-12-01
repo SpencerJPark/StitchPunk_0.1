@@ -12,7 +12,7 @@ import numpy as np
 CARD_WIDTH = 256
 CARD_HEIGHT = 512
 SUPERSAMPLE = 4
-OUTPUT_DIRECTORY = r"C:\Users\spenc\Documents\GitHub\Stitch_Punk\Assets\PaintedGround\Textures\Recreations"
+OUTPUT_DIRECTORY = r"C:\Users\spenc\Documents\GitHub\Stitch_Punk\Assets\Textures\Terrain\Recreations"
 PREVIEW_PATH = sys.argv[1] if len(sys.argv) > 1 else None
 INK_COLOR = (18, 14, 12)
 OUTLINE_THICKNESS = 2.0

@@ -35,7 +35,7 @@ public static class TerrainTileAssets
         cachedWorldTileFolder = worldTileFolder;
         return worldTileFolder;
     }
-    const string MaterialTemplatePath = "Assets/PaintedGround/Materials/M_PaintedGround.mat";
+    const string MaterialTemplatePath = "Assets/Materials/Terrain/M_PaintedGround.mat";
 
     public static string FolderOf(Vector2Int coordinate)
     {

@@ -18,7 +18,7 @@ A/B'd against the current look in one Play session, then kept or deleted.
 ## Context
 
 - **One lighting function lights everything.** All eight production graphs, `PaintedGround.shader`,
-  `Painted/Ribbon` and the cards call `PaintedLighting_float` (`PaintedGround/Shaders/Include/PaintedGroundCore.hlsl`,
+  `Painted/Ribbon` and the cards call `PaintedLighting_float` (`Shaders/Terrain/Include/PaintedGroundCore.hlsl`,
   see `Memories/Code/Shaders.md`, "One lighting model everywhere"). **Hatching added there reaches
   ground, units and props with no graph edits.**
 - Global dials already flow through `MonoBehaviours/Terrain/TerrainLightingBridge.cs`
@@ -50,7 +50,7 @@ masks** (no new paint data, no editor changes).
 ## Placeholder art (P0, done 2026-11-18)
 
 `Tools/inkplaceholders/generate_ink_placeholders.py` (numpy + Pillow, ~3 s, deterministic) writes to
-`Assets/PaintedGround/Textures/Ink/`. Everything tiles. Re-run it after changing it; replace any file with
+`Assets/Textures/Terrain/Ink/`. Everything tiles. Re-run it after changing it; replace any file with
 hand-drawn art using the same channel layout and the shader does not change.
 
 | File | Size | R | G | B |
@@ -170,9 +170,9 @@ The fringe path stays the default; the keyword is per material so two tiles can 
 | File | Lines | Change |
 |---|---|---|
 | `Tools/inkplaceholders/generate_ink_placeholders.py` | — | new (P0, done) |
-| `Assets/PaintedGround/Textures/Ink/*.png` | — | new placeholders (P0, done) |
-| `Assets/PaintedGround/Shaders/Include/PaintedGroundCore.hlsl` | 213 | hatch globals, `StitchHatchUV`, hatch + grain in `PaintedLighting_float`; `PaintedTransitionTile_float` |
-| `Assets/PaintedGround/Shaders/PaintedGround.shader` | 520 | detail texture props + sampling, transition keyword path |
+| `Assets/Textures/Terrain/Ink/*.png` | — | new placeholders (P0, done) |
+| `Assets/Shaders/Terrain/Include/PaintedGroundCore.hlsl` | 213 | hatch globals, `StitchHatchUV`, hatch + grain in `PaintedLighting_float`; `PaintedTransitionTile_float` |
+| `Assets/Shaders/Terrain/PaintedGround.shader` | 520 | detail texture props + sampling, transition keyword path |
 | `Assets/_Scripts/MonoBehaviours/Terrain/TerrainLightingBridge.cs` | 67 | hatch texture, strength, metres, space mode, grain, ink colour, boil |
 | `Assets/_Vault/Memories/Code/Shaders.md`, `Terrain.md` | — | record the outcome |
 

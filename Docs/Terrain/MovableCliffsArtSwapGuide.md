@@ -1,7 +1,7 @@
 # Movable Cliffs Art Swap Guide
 
 The Movable Cliffs look rounds run on generated placeholder art (spec `Assets/_Vault/Tasks/Plans/MovableCliffs_System.md`, MC-Q1: placeholders now, the owner repaints).
-Each row is one texture family: paint over the file(s) and the game picks them up. All paths are under `Assets/PaintedGround/Textures/`.
+Each row is one texture family: paint over the file(s) and the game picks them up. All paths are under `Assets/Textures/Terrain/`.
 Sizes were read with PIL on 2026-11-28; refresh the table with the command at the bottom.
 
 | Family | Files | Generator (`Tools/terrain_edge_mock/`) | Size / format | Layout rules | Read by | Value notes |
@@ -24,4 +24,4 @@ Sizes were read with PIL on 2026-11-28; refresh the table with the command at th
 
 ## Refresh this table
 
-`git ls-files Assets/PaintedGround/Textures | grep -E "(Fill_|EdgeTufts_|CliffFace_|Pine_|CaveMouth|Prop_)[^/]*\.png$"`
+`git ls-files Assets/Textures/Terrain | grep -E "(Fill_|EdgeTufts_|CliffFace_|Pine_|CaveMouth|Prop_)[^/]*\.png$"`

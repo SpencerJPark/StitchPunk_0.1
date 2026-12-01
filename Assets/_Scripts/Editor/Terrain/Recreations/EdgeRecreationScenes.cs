@@ -235,7 +235,7 @@ public static class EdgeRecreationScenes
         return worldReport + " | " + report;
     }
 
-    const string FillTextureFolder = "Assets/PaintedGround/Textures/Recreations/";
+    const string FillTextureFolder = "Assets/Textures/Terrain/Recreations/";
     const float RecreationLayerTileSizeMetres = 12f;
 
     // Run after Build with the scene's tile subscenes open. Plateau tops get their layer, everything else the scene's lower ground.
@@ -353,7 +353,7 @@ public static class EdgeRecreationScenes
         ("_FoamWidth", 0f)
     };
 
-    const string WallMaterialPath = "Assets/PaintedGround/Materials/Terraces/M_CliffFace_Rock.mat";
+    const string WallMaterialPath = "Assets/Materials/Terrain/Terraces/M_CliffFace_Rock.mat";
     const string GradePresetFolder = "Assets/ScriptableObjects/Terrain/GradePresets/";
 
     // One wall material serves every scene, so its values are the same for all three; per-scene wall looks ride on the grade preset.
@@ -382,15 +382,15 @@ public static class EdgeRecreationScenes
     // Round 14: lighter toward the reference bank body (103,89,74).
     static readonly Color Edges2LowBankColour = new Color(0.38f, 0.31f, 0.24f);
 
-    const string RimTransitionStripPath = "Assets/PaintedGround/Textures/Cliffs/RimTransitionStrip.png";
+    const string RimTransitionStripPath = "Assets/Textures/Terrain/Cliffs/RimTransitionStrip.png";
     // x dab strength, y face ramp strength, z depth fraction, w metres per tile.
     static readonly Vector4 RimTransitionValues = new Vector4(1f, 1f, 0.4f, 8f);
 
-    const string MarginClusterMaskPath = "Assets/PaintedGround/Textures/Cliffs/MarginClusterMask.png";
+    const string MarginClusterMaskPath = "Assets/Textures/Terrain/Cliffs/MarginClusterMask.png";
     // Plain RGB = n * 0.5 + 0.5 data (not a Unity normal-map import); the wall shader unpacks it by hand.
-    const string RockReliefNormalPath = "Assets/PaintedGround/Textures/Cliffs/RockRelief_Normal.png";
-    const string RockReliefCavityPath = "Assets/PaintedGround/Textures/Cliffs/RockRelief_Cavity.png";
-    const string RockReliefTopWrapPath = "Assets/PaintedGround/Textures/Cliffs/RockRelief_TopWrap.png";
+    const string RockReliefNormalPath = "Assets/Textures/Terrain/Cliffs/RockRelief_Normal.png";
+    const string RockReliefCavityPath = "Assets/Textures/Terrain/Cliffs/RockRelief_Cavity.png";
+    const string RockReliefTopWrapPath = "Assets/Textures/Terrain/Cliffs/RockRelief_TopWrap.png";
 
     static void EnsureDataMaskImportSettings(string texturePath, TextureWrapMode wrapModeV)
     {
@@ -492,7 +492,7 @@ public static class EdgeRecreationScenes
             duskOlive.wallFaceColour = Edges2WallFaceColour;
             duskOlive.wallLipColour = Edges2WallLipColour;
             duskOlive.wallFootColour = Edges2WallFootColour;
-            Texture2D plateauAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/Cliffs/CliffFace_Plateau.png");
+            Texture2D plateauAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/Cliffs/CliffFace_Plateau.png");
             if (plateauAtlas != null) duskOlive.wallFaceAtlas = plateauAtlas;
             // Whole-face rock blocks at 128 px per metre; the banded strip squeezed them into plaster on a 4 m wall (round 9).
             duskOlive.wallFaceAtlasMetresTall = Edges2FaceAtlasMetresTall;
@@ -674,21 +674,21 @@ public static class EdgeRecreationScenes
             groundFloats = new[] { ("_RimDarkenRaggedness", 1f), ("_RimDarkenWidth", 0.001f), ("_FootDriftWidth", 1.3f), ("_FootDriftSourceLayer", 2f),
                 ("_RimWetDappleReach", 2.9f), ("_RimWetMarginWidth", 0.6f) };
 
-        Texture2D slabTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_Slab.png");
-        Texture2D talusTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_Talus.png");
+        Texture2D slabTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/EdgeBands/EdgeBand_Slab.png");
+        Texture2D talusTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/EdgeBands/EdgeBand_Talus.png");
         // Edges3's wet rock band is mottled, not paved; falls back to the slab until the PNG is imported.
         if (referenceNumber == 3)
         {
-            Texture2D mottleTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_Mottle.png");
+            Texture2D mottleTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/EdgeBands/EdgeBand_Mottle.png");
             if (mottleTexture != null) slabTexture = mottleTexture;
             // Round 18: a smooth dark wash band, no plates; falls back to the mottle when missing.
-            Texture2D wetRockTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_WetRock.png");
+            Texture2D wetRockTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/EdgeBands/EdgeBand_WetRock.png");
             if (wetRockTexture != null) slabTexture = wetRockTexture;
         }
         else
         {
             // Round 18: big plates with few cracks instead of the busy slab; falls back to the old slab when missing.
-            Texture2D snowSlabTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PaintedGround/Textures/EdgeBands/EdgeBand_SnowSlab.png");
+            Texture2D snowSlabTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/EdgeBands/EdgeBand_SnowSlab.png");
             if (snowSlabTexture != null) slabTexture = snowSlabTexture;
         }
         EnsureDataMaskImportSettings(MarginClusterMaskPath, TextureWrapMode.Repeat);
@@ -909,7 +909,7 @@ public static class EdgeRecreationScenes
         return layer;
     }
 
-    const string TuftTextureFolder = "Assets/PaintedGround/Textures/Tufts/";
+    const string TuftTextureFolder = "Assets/Textures/Terrain/Tufts/";
 
     static Texture2D LoadTufts(string atlasName)
     {

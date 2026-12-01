@@ -153,7 +153,7 @@ The round 42 scene-setup rules now live in the generators. Build: `TerrainRandom
 - A brush stroke erases unlocked scatter inside the old and new outlines + 1.5 m (`TerrainScatterGenerator.EraseInsideOutline`): it would be buried, floating or in a wall.
 - Open: ramp sides (no rim cap, streaks), narrow bank rock band, Stone layer is paving on mountains, MC-D11 handles not built (they need the same left-drag the brush uses, an owner call).
 
-## Terrace cliff edges (spec `Tasks/Plans/TerraceCliffEdges_System.md`, wave 1 2026-11-27, SUPERSEDED)
+## Terrace cliff edges (spec `Tasks/Completed/TerraceCliffEdges_System.md`, wave 1 2026-11-27, SUPERSEDED)
 - Plateau outline = `Utils/Terrain/TerraceCaseContour` (lines + 1 m quarter arcs through the 2 m side midpoints), not the art silhouette. Its value is **clamped to +-1 m on purpose**: that is what makes neighbouring cells (and tile seams) agree on a shared side. Anything that needs a far-field distance (hill banks, HL-D2, up to ~8 m) must compute its own, not unclamp this.
 - `StitchPunk.Editor.asmdef` did not reference `StitchPunk.Utils` before this; it does now.
 - Cliff Rim/Foot atlases come from `export_transition_atlas.py --cliff <Biome|all>`: each pixel samples the source ground piece at `q = p - offset * analyticCaseGradient(p)`. A numerically smoothed gradient warp or eroding the coverage both wreck the lobes (tried, rejected). Foot offset 0.675 m leaves only 0.325 m of lower biome in a cell, so single-corner foot pieces are tiny by geometry.

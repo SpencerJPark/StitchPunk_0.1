@@ -1,6 +1,6 @@
 ---
 status: BUILT 2026-11-28, awaiting owner play-test (Tasks/Verification/verify-natural-cliffs.md). Waves 0-5 done; look round 2 passes A4/A5/A6 on the sheet. Open: A7 (no tall plateau away from a tile border; sunken worn gaps and AlongCliff parked), A8 wall gap at one seam, S2 Play spike, G2 reroll 2 s budget. Supersedes TerraceCliffEdges_System.md from wave 4 on.
-parent: Tasks/Plans/Terraces_System.md (levels, walls, ramps), Tasks/Plans/TerrainEdgeTiles_System.md (ground biome edge tiles, unchanged)
+parent: Tasks/Completed/Terraces_System.md (levels, walls, ramps), Tasks/Plans/TerrainEdgeTiles_System.md (ground biome edge tiles, unchanged)
 references: Tasks/References/Edges1.png (tall cliff, full profile), Edges2.png (low ledge that fades in and out, left side; short cliff, right), Edges3.png (soft low edge, apron under the lip)
 good earlier capture: Tasks/Captures/Terraces_2026-11-21/r4_06_gameplay_camera.png (rounded freeform outline, striated wall: the starting point)
 bad current captures: Tasks/Captures/CliffEdges_2026-11-27/09_*.png and 11_*.png (what the owner rejected)
@@ -18,7 +18,7 @@ names verified against: main at d407ad39 (2026-11-27)
 - **Not every raise is a tall cliff.** Many are low ledges characters walk over. Only the tall ones need ramps, and
   those ramps go straight up or run along the side.
 - Use only the three edge sets the owner kept: `T_EdgeAtlas_GrassOverDirt`, `T_EdgeAtlas_ForestOverGrass`,
-  `T_EdgeAtlas_StoneOverDirt` (`Assets/PaintedGround/Textures/EdgeTiles/`). The owner deleted the eight derived
+  `T_EdgeAtlas_StoneOverDirt` (`Assets/Textures/Terrain/EdgeTiles/`). The owner deleted the eight derived
   Rim/Foot sets because they were jagged. **Never regenerate them.**
 - **Roll one tile at a time.** A rolled tile flows into its neighbours, and no other tile is rebuilt.
 - Fast and clean. It must start out good; the owner edits by hand afterwards.
@@ -159,7 +159,7 @@ with the curve, and it uses only the **straight-edge pieces** of the owner's thr
   - biome under a vertex = the tile's composite mask at that XZ. Set per biome: Grass -> GrassOverDirt,
     Forest -> ForestOverGrass, Stone and Dirt -> StoneOverDirt;
   - lifted 0.015 m and drawn with a depth offset, as the old strips were.
-- **NC-D15 New shader `Painted/CliffEdgeRibbon`** (`Assets/PaintedGround/Shaders/PaintedCliffEdgeRibbon.shader`).
+- **NC-D15 New shader `Painted/CliffEdgeRibbon`** (`Assets/Shaders/Terrain/PaintedCliffEdgeRibbon.shader`).
   It samples the three atlases the bridge already pushes as globals (`_GroundEdgeTileAtlas*`; confirm the exact
   names by grep). Per 2 m segment `n = floor(uv.x)` it picks one of **8 pieces**: the four straight-edge cases
   (3, 6, 9, 12, each rotated to a common orientation) x 2 variants, by integer hash of `n` and the chain's
@@ -251,7 +251,7 @@ and asset field changes. **Subagents never touch `mcp__UnityMCP__*`.**
 1. Commit the owner's staged work as its own commit: the eight deleted `T_EdgeAtlas_*Rim/Foot.png` (+ metas), the
    three modified atlases, the `Tasks/Captures/References` -> `Tasks/References` renames.
 2. Save the uncommitted wave-4 leftovers before touching them:
-   `git diff -- Assets/_Scripts Assets/PaintedGround/Shaders > Assets/_Vault/Tasks/Claude/CliffEdges_wave4_leftovers.patch`.
+   `git diff -- Assets/_Scripts Assets/Shaders/Terrain > Assets/_Vault/Tasks/Claude/CliffEdges_wave4_leftovers.patch`.
 3. **Keep and land** (gate, run `TerraceRampMeshBuilderTests`, commit): `TerraceRampMeshBuilder.cs` (AlongCliff
    landing end wall), `CaravanDriveMath.cs` + `CaravanDriveSystem.cs` (15-degree caravan slope limit; `gate game`,
    Burst rules apply).

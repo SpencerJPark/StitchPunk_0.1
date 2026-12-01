@@ -12,7 +12,7 @@ public static class TerrainRockReliefMap
     public const float AmplitudeAtFullHeightMetres = 1.10f;
     public const float MapLengthMetres = 16f;
 
-    const string RelativeMapPath = "/PaintedGround/Textures/Cliffs/RockRelief_HeightLow.png";
+    const string RelativeMapPath = "/Textures/Terrain/Cliffs/RockRelief_HeightLow.png";
     const float BlurSigmaPixels = 90f;
     const int BlurKernelRadiusPixels = 270;
     const double StampCheckIntervalSeconds = 1.0;
