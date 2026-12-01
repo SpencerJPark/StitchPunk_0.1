@@ -58,7 +58,7 @@ namespace StitchPunk.Tests
         }
 
         [Test]
-        public void EveryRampRunsOutwardFromItsPlateauAndKeepsOffTheRiver()
+        public void EveryRampHugsItsPlateauWallAndKeepsOffTheRiver()
         {
             int rampCount = 0;
             for (int plateauIndex = 0; plateauIndex < recipe.plateaus.Count; plateauIndex++)
@@ -68,15 +68,17 @@ namespace StitchPunk.Tests
                 rampCount++;
                 Assert.AreEqual(plateau.heightMetres * TerrainWorldLandformPlanner.RampRunPerMetreOfRise, plateau.rampRunMetres, 1e-4f);
 
-                List<Vector2> outline = plateau.outlineWorld;
-                Vector2 edgeStart = outline[plateau.rampControlEdgeIndex];
-                Vector2 edgeEnd = outline[(plateau.rampControlEdgeIndex + 1) % outline.Count];
-                Vector2 edgeMiddle = (edgeStart + edgeEnd) * 0.5f;
-                Vector2 awayFromCentre = (edgeMiddle - plateau.centreWorld).normalized;
-                Vector2 landing = edgeMiddle + awayFromCentre * plateau.rampRunMetres;
-                Assert.Greater(Vector2.Distance(landing, plateau.centreWorld), Vector2.Distance(edgeMiddle, plateau.centreWorld));
-                Assert.IsFalse(TerrainWorldLandformPlanner.IsWithinOfPolyline(recipe.river, landing, TerrainWorldLandformPlanner.RampWidthMetres * 0.5f),
-                    "ramp of plateau " + plateauIndex + " lands in the river");
+                float widthMetres = TerrainWorldLandformPlanner.AlongWallRampWidthMetres;
+                List<Vector2> centreLine = TerrainWorldLandformPlanner.AlongWallPathCentreLine(plateau.outlineWorld, plateau.rampControlEdgeIndex,
+                    plateau.rampRunsClockwise, plateau.rampRunMetres + TerrainSurfaceField.AlongWallLandingMetres, widthMetres);
+                Assert.Greater(centreLine.Count, 1);
+                foreach (Vector2 pathPoint in centreLine)
+                {
+                    Assert.IsFalse(TerrainPlannerTestGeometry.PointInPolygon(pathPoint, plateau.outlineWorld), "path of plateau " + plateauIndex + " runs inside its own plateau");
+                    Assert.Less(TerrainPlannerTestGeometry.DistanceToOutline(pathPoint, plateau.outlineWorld), widthMetres, "path of plateau " + plateauIndex + " leaves the wall");
+                    Assert.IsFalse(TerrainWorldLandformPlanner.IsWithinOfPolyline(recipe.river, pathPoint, widthMetres * 0.5f),
+                        "path of plateau " + plateauIndex + " runs into the river");
+                }
             }
             Assert.Greater(rampCount, 0, "tall plateaus need a way up");
         }
@@ -176,6 +178,31 @@ namespace StitchPunk.Tests
                     Assert.AreEqual(expectPainted, isPainted, "texel " + texelX + ", " + texelZ);
                 }
             }
+        }
+    }
+
+    internal static class TerrainPlannerTestGeometry
+    {
+        internal static bool PointInPolygon(Vector2 point, List<Vector2> polygon)
+        {
+            bool inside = false;
+            for (int pointIndex = 0, previousIndex = polygon.Count - 1; pointIndex < polygon.Count; previousIndex = pointIndex++)
+            {
+                Vector2 current = polygon[pointIndex];
+                Vector2 previous = polygon[previousIndex];
+                if ((current.y > point.y) != (previous.y > point.y)
+                    && point.x < (previous.x - current.x) * (point.y - current.y) / (previous.y - current.y) + current.x)
+                    inside = !inside;
+            }
+            return inside;
+        }
+
+        internal static float DistanceToOutline(Vector2 point, List<Vector2> polygon)
+        {
+            float nearest = float.MaxValue;
+            for (int pointIndex = 0; pointIndex < polygon.Count; pointIndex++)
+                nearest = Mathf.Min(nearest, TerrainWorldRecipeBuilder.DistanceToSegment(point, polygon[pointIndex], polygon[(pointIndex + 1) % polygon.Count]));
+            return nearest;
         }
     }
 }

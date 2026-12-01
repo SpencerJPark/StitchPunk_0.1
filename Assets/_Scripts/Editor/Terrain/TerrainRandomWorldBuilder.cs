@@ -204,7 +204,9 @@ public static class TerrainRandomWorldBuilder
                 TerrainRamp ramp = rampObject.AddComponent<TerrainRamp>();
                 ramp.controlEdgeIndex = planned.rampControlEdgeIndex;
                 ramp.alongEdge01 = 0.5f;
-                ramp.widthMetres = TerrainWorldLandformPlanner.RampWidthMetres;
+                ramp.kind = TerrainRampKind.AlongWall;
+                ramp.runsClockwise = planned.rampRunsClockwise;
+                ramp.widthMetres = TerrainWorldLandformPlanner.AlongWallRampWidthMetres;
                 ramp.runMetres = planned.rampRunMetres;
                 ramp.protrudes = true;
             }

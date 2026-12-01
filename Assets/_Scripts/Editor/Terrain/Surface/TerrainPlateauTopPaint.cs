@@ -50,12 +50,10 @@ public static class TerrainPlateauTopPaint
         paintingPlateaus.Sort((int left, int right) => field.StackDepth(left).CompareTo(field.StackDepth(right)));
 
         bool[] onRamp = new bool[resolution * resolution];
-        float2[] rampCorners = new float2[4];
         List<float> crossings = new List<float>();
         for (int rampIndex = 0; rampIndex < field.RampCount; rampIndex++)
         {
-            field.GetRampFootprintCorners(rampIndex, rampCorners);
-            FillPolygon(rampCorners, tileMinCornerWorld, texelSizeMetres, resolution, crossings, onRamp, null, default, null);
+            FillPolygon(field.GetRampFootprintOutline(rampIndex), tileMinCornerWorld, texelSizeMetres, resolution, crossings, onRamp, null, default, null);
         }
 
         bool paintedAny = false;

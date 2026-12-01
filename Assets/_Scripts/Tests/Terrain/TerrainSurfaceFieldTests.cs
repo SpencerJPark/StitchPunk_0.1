@@ -68,6 +68,51 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void AlongWallRampClimbsFromTheGroundToTheTopAndEndsOnALevelLanding()
+        {
+            // Counter-clockwise, a point every 2 m: the path is built on the outline's own points.
+            List<float2> outlinePoints = new List<float2>();
+            for (float alongX = 0f; alongX < 40f; alongX += 2f) outlinePoints.Add(new float2(alongX, 0f));
+            for (float alongZ = 0f; alongZ < 30f; alongZ += 2f) outlinePoints.Add(new float2(40f, alongZ));
+            for (float alongX = 40f; alongX > 0f; alongX -= 2f) outlinePoints.Add(new float2(alongX, 30f));
+            for (float alongZ = 30f; alongZ > 0f; alongZ -= 2f) outlinePoints.Add(new float2(0f, alongZ));
+            const float plateauHeightMetres = 6f;
+            List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput> { Plateau(outlinePoints.ToArray(), plateauHeightMetres, -1, 0) };
+            List<TerrainSurfaceRampInput> ramps = new List<TerrainSurfaceRampInput>
+            {
+                new TerrainSurfaceRampInput
+                {
+                    plateauIndex = 0, edgePointWorld = new float2(10f, 0f), widthMetres = 3f, runMetres = 15f,
+                    kind = TerrainRampKind.AlongWall, runsClockwise = false
+                }
+            };
+            TerrainSurfaceField field = TerrainSurfaceField.Build(plateaus, ramps);
+            Assert.AreEqual(1, field.RampCount);
+
+            float2[] footprint = field.GetRampFootprintOutline(0);
+            int rungCount = footprint.Length / 2;
+            float previousOffset = -1f;
+            int rungsLevelWithTheTop = 0;
+            for (int rungIndex = 0; rungIndex < rungCount; rungIndex++)
+            {
+                float2 wallPoint = footprint[rungIndex];
+                float2 outerPoint = footprint[footprint.Length - 1 - rungIndex];
+                Assert.AreEqual(3f, math.distance(wallPoint, outerPoint), 0.01f, "path width at rung " + rungIndex);
+                TerrainSurfaceSample sample = field.Sample(math.lerp(wallPoint, outerPoint, 0.5f));
+                Assert.IsTrue(sample.onRamp, "rung " + rungIndex);
+                Assert.GreaterOrEqual(sample.offsetMetres, previousOffset - 1e-4f, "the path dips at rung " + rungIndex);
+                previousOffset = sample.offsetMetres;
+                if (sample.offsetMetres > plateauHeightMetres - 1e-3f) rungsLevelWithTheTop++;
+                // Outside the path the ground is untouched, so its outer side is a wall of the path's own height.
+                Assert.AreEqual(0f, field.OffsetAt(math.lerp(wallPoint, outerPoint, 1.2f)), 1e-4f, "beyond rung " + rungIndex);
+            }
+            Assert.AreEqual(0f, field.OffsetAt(math.lerp(footprint[0], footprint[footprint.Length - 1], 0.5f)), 1e-3f, "the foot is at ground level");
+            Assert.AreEqual(plateauHeightMetres, previousOffset, 1e-3f, "the top is level with the plateau");
+            Assert.GreaterOrEqual(rungsLevelWithTheTop, 2, "a unit needs a level landing to step onto the plateau");
+            Assert.GreaterOrEqual(field.AlongWallPathLengthMetres(0), 15f + TerrainSurfaceField.AlongWallLandingMetres - 0.01f);
+        }
+
+        [Test]
         public void RampsNeverStepByWallThresholdAlongTheirFootprint()
         {
             List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>

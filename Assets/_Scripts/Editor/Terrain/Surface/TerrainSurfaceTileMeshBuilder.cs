@@ -279,12 +279,13 @@ public static class TerrainSurfaceTileMeshBuilder
                 AddEdge(context, buckets, outline[pointIndex], outline[(pointIndex + 1) % pointCount]);
         }
 
-        float2[] corners = new float2[4];
+        List<float4> rampEdges = new List<float4>();
         for (int rampIndex = 0; rampIndex < field.RampCount; rampIndex++)
         {
-            field.GetRampFootprintCorners(rampIndex, corners);
-            for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++)
-                AddEdge(context, buckets, corners[cornerIndex], corners[(cornerIndex + 1) % 4]);
+            rampEdges.Clear();
+            field.AppendRampSplitEdges(rampIndex, rampEdges);
+            for (int edgeIndex = 0; edgeIndex < rampEdges.Count; edgeIndex++)
+                AddEdge(context, buckets, rampEdges[edgeIndex].xy, rampEdges[edgeIndex].zw);
         }
         return buckets;
     }
