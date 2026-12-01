@@ -707,3 +707,33 @@
     width: auto;
     min-width: 0;
 }
+
+/* Plateaus tab, "Selected" and "Ramps" cards. */
+.terrain-button-row {
+    flex-direction: row;
+    justify-content: flex-end;
+    margin-top: 8px;
+}
+
+.terrain-button-row > .unity-button {
+    margin-left: 4px;
+}
+
+.terrain-ramp-row {
+    flex-direction: row;
+    align-items: center;
+    height: 24px;
+    margin-bottom: 4px;
+}
+
+.terrain-ramp-row > * {
+    margin-left: 4px;
+    flex-shrink: 0;
+}
+
+.terrain-ramp-row__name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-left: 0;
+    -unity-text-align: middle-left;
+}

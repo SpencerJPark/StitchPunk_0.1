@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using DotsAnimationToolkit.Editor;
 using UnityEditor;
+using UnityEditor.UIElements;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 public sealed class TerrainTerracesPanel : TerrainToolPanel
@@ -13,17 +15,36 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
     {
         new TerrainKeyHint { keys = "Drag", action = "raise" },
         new TerrainKeyHint { keys = "Shift+Drag", action = "carve" },
-        new TerrainKeyHint { keys = "Ctrl+Click", action = "select" },
-        new TerrainKeyHint { keys = "Del", action = "delete selected" },
-        new TerrainKeyHint { keys = "PgUp PgDn", action = "raise / lower selected" },
+        new TerrainKeyHint { keys = "Click", action = "select a plateau" },
+        new TerrainKeyHint { keys = "Drag a dot", action = "move point, height, ramp" },
+        new TerrainKeyHint { keys = "Del", action = "delete point or selection" },
+        new TerrainKeyHint { keys = "PgUp PgDn", action = "raise / lower" },
         new TerrainKeyHint { keys = "[ ]", action = "size" }
     };
+
+    const long SelectedRefreshMilliseconds = 250;
+    const string RampRowClassName = "terrain-ramp-row";
+    const string RampRowNameClassName = "terrain-ramp-row__name";
+    const string ButtonRowClassName = "terrain-button-row";
+    static readonly List<string> RampKindLabels = new List<string> { "Along wall", "Outward" };
 
     readonly Action refreshBrushSize;
     readonly Action refreshPlateauHeight;
     readonly Action refreshCornerRadius;
     readonly VisualElement cornerRadiusRow;
     readonly VisualElement noProfileState;
+    readonly VisualElement nothingSelectedState;
+    readonly VisualElement selectedFields;
+    readonly Label selectedNameLabel;
+    readonly FloatField selectedHeightField;
+    readonly Toggle selectedPaintsTopToggle;
+    readonly EnumField selectedTopLayerField;
+    readonly VisualElement selectedTopLayerRow;
+    readonly VisualElement rampsCard;
+    readonly VisualElement rampRows;
+    readonly Button retraceFromRiverButton;
+    string shownRampsSignature;
+    IVisualElementScheduledItem selectedRefresh;
 
     public override string DisplayName => "Plateaus";
     public override string StatusText => TerrainTerraceBrush.StatusText;
@@ -69,7 +90,54 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
         outlineBody.Add(noProfileState);
         body.Add(outlineCard);
 
+        VisualElement selectedBody;
+        VisualElement selectedCard = TerrainUi.MakeCard("Selected", out selectedBody);
+        nothingSelectedState = TerrainUi.MakeEmpty("No plateau selected", "Click a plateau in the Scene view to move its points, height and ramps.", null, null);
+        selectedBody.Add(nothingSelectedState);
+        selectedFields = new VisualElement();
+        selectedNameLabel = new Label();
+        selectedFields.Add(ToolkitChrome.MakePropertyRow("Name", selectedNameLabel, "The selected plateau's object name."));
+        selectedHeightField = new FloatField();
+        selectedHeightField.formatString = "0.##";
+        selectedHeightField.isDelayed = true;
+        selectedHeightField.RegisterValueChangedCallback((ChangeEvent<float> changeEvent) =>
+            TerrainPlateauHandleCommands.SetHeight(TerrainTerraceBrush.SelectedEditablePlateau(), changeEvent.newValue));
+        selectedFields.Add(ToolkitChrome.MakePropertyRow("Height", selectedHeightField, "Metres above what it stands on. Negative is a pit. It never crosses the ground."));
+        selectedPaintsTopToggle = new Toggle();
+        selectedPaintsTopToggle.RegisterValueChangedCallback((ChangeEvent<bool> changeEvent) => WriteTopPaint());
+        selectedFields.Add(ToolkitChrome.MakePropertyRow("Paint top", selectedPaintsTopToggle, "Paint the top with its own ground layer."));
+        selectedTopLayerField = new EnumField(TerrainSplatLayer.Grass);
+        selectedTopLayerField.RegisterValueChangedCallback((ChangeEvent<Enum> changeEvent) => WriteTopPaint());
+        selectedTopLayerRow = ToolkitChrome.MakePropertyRow("Layer", selectedTopLayerField, "The ground layer painted on the top.");
+        selectedFields.Add(selectedTopLayerRow);
+        VisualElement selectedButtons = new VisualElement();
+        selectedButtons.AddToClassList(ButtonRowClassName);
+        retraceFromRiverButton = TerrainUi.MakeSecondary("Re-trace from river", ToolkitIcons.Loop,
+            "This channel was reshaped by hand, so it no longer follows its river. Give it back to the river.", RetraceSelectedChannel);
+        selectedButtons.Add(retraceFromRiverButton);
+        selectedButtons.Add(TerrainUi.MakeDestructive("Delete", ToolkitIcons.Trash, "Delete the selected plateau with everything stacked on it.", DeleteSelectedPlateau));
+        selectedFields.Add(selectedButtons);
+        selectedBody.Add(selectedFields);
+        body.Add(selectedCard);
+
+        VisualElement rampsBody;
+        VisualElement rampsHeaderActions;
+        rampsCard = ToolkitChrome.MakeCard(null, "Ramps", out rampsBody, out rampsHeaderActions);
+        rampsHeaderActions.Add(TerrainUi.MakeGhost("Add ramp", ToolkitIcons.Plus,
+            "Add a footpath along the wall, starting on the side nearest the Scene view camera.", AddRampToSelectedPlateau));
+        rampRows = new VisualElement();
+        rampsBody.Add(rampRows);
+        body.Add(rampsCard);
+
+        VisualElement keysBody;
+        VisualElement keysCard = TerrainUi.MakeCard("Keys", out keysBody);
+        // One wrapping line each: a two-column grid clips the action at the docked width (R01).
+        foreach (TerrainKeyHint hint in Hints)
+            keysBody.Add(TerrainUi.MakeHint(hint.keys + ":  " + hint.action));
+        body.Add(keysCard);
+
         RefreshControls();
+        RefreshSelected();
     }
 
     public override void OnShown()
@@ -77,12 +145,131 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
         TerrainTerraceBrush.Enable();
         TerrainTerraceBrush.StateChanged += OnBrushStateChanged;
         RefreshControls();
+        RefreshSelected();
+        // A handle drag, a key or an Undo can change the selected plateau without this panel hearing of it.
+        if (selectedRefresh == null) selectedRefresh = schedule.Execute(RefreshSelected).Every(SelectedRefreshMilliseconds);
+        else selectedRefresh.Resume();
     }
 
     public override void OnHidden()
     {
         TerrainTerraceBrush.StateChanged -= OnBrushStateChanged;
         TerrainTerraceBrush.Disable();
+        if (selectedRefresh != null) selectedRefresh.Pause();
+    }
+
+    void RefreshSelected()
+    {
+        TerrainPlateau plateau = TerrainTerraceBrush.SelectedEditablePlateau();
+        bool hasSelection = plateau != null;
+        nothingSelectedState.style.display = hasSelection ? DisplayStyle.None : DisplayStyle.Flex;
+        selectedFields.style.display = hasSelection ? DisplayStyle.Flex : DisplayStyle.None;
+        rampsCard.style.display = hasSelection ? DisplayStyle.Flex : DisplayStyle.None;
+        if (!hasSelection)
+        {
+            shownRampsSignature = null;
+            return;
+        }
+
+        selectedNameLabel.text = plateau.name;
+        // Never overwrite a number the owner is in the middle of typing.
+        if (selectedHeightField.focusController == null || selectedHeightField.focusController.focusedElement != selectedHeightField)
+            selectedHeightField.SetValueWithoutNotify(plateau.heightMetres);
+        selectedPaintsTopToggle.SetValueWithoutNotify(plateau.paintsTop);
+        selectedTopLayerField.SetValueWithoutNotify(plateau.topLayer);
+        selectedTopLayerRow.style.display = plateau.paintsTop ? DisplayStyle.Flex : DisplayStyle.None;
+
+        TerrainRiverBankChannel channel = plateau.GetComponent<TerrainRiverBankChannel>();
+        TerrainGeneratedMarker marker = plateau.GetComponent<TerrainGeneratedMarker>();
+        bool isHandEditedChannel = channel != null && marker != null && marker.locked;
+        retraceFromRiverButton.style.display = isHandEditedChannel ? DisplayStyle.Flex : DisplayStyle.None;
+
+        List<TerrainRamp> ramps = new List<TerrainRamp>();
+        System.Text.StringBuilder signature = new System.Text.StringBuilder(plateau.GetEntityId().ToString());
+        TerrainRamp selectedRamp = TerrainTerraceBrush.SelectedRampObject();
+        foreach (TerrainRamp ramp in plateau.GetComponentsInChildren<TerrainRamp>())
+        {
+            if (ramp.OwningPlateau != plateau) continue;
+            ramps.Add(ramp);
+            signature.Append('|').Append(ramp.GetEntityId().ToString()).Append(ramp.kind).Append(ramp.runsClockwise)
+                .Append(ramp.widthMetres.ToString("0.0")).Append(ramp.runMetres.ToString("0.0")).Append(ramp == selectedRamp);
+        }
+        if (signature.ToString() == shownRampsSignature) return;
+        shownRampsSignature = signature.ToString();
+
+        rampRows.Clear();
+        if (ramps.Count == 0)
+        {
+            rampRows.Add(TerrainUi.MakeHint("No way up yet. Add ramp puts a footpath on the side facing the camera."));
+            return;
+        }
+        foreach (TerrainRamp ramp in ramps) rampRows.Add(MakeRampRow(ramp, ramp == selectedRamp));
+    }
+
+    VisualElement MakeRampRow(TerrainRamp ramp, bool isSelected)
+    {
+        // Two lines, so nothing is squeezed at the docked width: what it is and its actions, then its kind.
+        VisualElement block = new VisualElement();
+        VisualElement row = new VisualElement();
+        row.AddToClassList(RampRowClassName);
+        block.Add(row);
+        TerrainRamp capturedRamp = ramp;
+
+        // Width x run; the words are in the tooltip.
+        string sizeText = ramp.widthMetres.ToString("0.#") + " x " + ramp.runMetres.ToString("0.#") + " m";
+        Button selectButton = TerrainUi.MakeGhost(sizeText, null, "Width x run in metres. Select this ramp: its three handles show in the Scene view.",
+            () => { if (capturedRamp != null) Selection.activeGameObject = capturedRamp.gameObject; });
+        selectButton.AddToClassList(RampRowNameClassName);
+        selectButton.EnableInClassList("terrain-list-row--selected", isSelected);
+        row.Add(selectButton);
+        row.Add(TerrainUi.MakeIconSquare(ToolkitIcons.Loop, "Turn an along-wall path to climb the other way round the plateau.", () =>
+        {
+            if (capturedRamp != null) TerrainPlateauHandleCommands.SetRampKind(capturedRamp, capturedRamp.kind, !capturedRamp.runsClockwise);
+        }));
+        row.Add(TerrainUi.MakeIconSquare(ToolkitIcons.Trash, "Delete this ramp.", () =>
+        {
+            if (capturedRamp != null) TerrainPlateauHandleCommands.DeleteRamp(capturedRamp);
+        }));
+
+        VisualElement kindRow = new VisualElement();
+        kindRow.AddToClassList(RampRowClassName);
+        kindRow.Add(TerrainUi.MakeSegmented(RampKindLabels, ramp.kind == TerrainRampKind.AlongWall ? 0 : 1, (int kindIndex) =>
+        {
+            if (capturedRamp == null) return;
+            TerrainPlateauHandleCommands.SetRampKind(capturedRamp, kindIndex == 0 ? TerrainRampKind.AlongWall : TerrainRampKind.Outward, capturedRamp.runsClockwise);
+        }));
+        block.Add(kindRow);
+        return block;
+    }
+
+    void WriteTopPaint()
+    {
+        TerrainPlateauHandleCommands.SetTopPaint(TerrainTerraceBrush.SelectedEditablePlateau(), selectedPaintsTopToggle.value, (TerrainSplatLayer)selectedTopLayerField.value);
+        RefreshSelected();
+    }
+
+    static void AddRampToSelectedPlateau()
+    {
+        TerrainPlateau plateau = TerrainTerraceBrush.SelectedEditablePlateau();
+        if (plateau == null) return;
+        SceneView sceneView = SceneView.lastActiveSceneView;
+        Vector3 cameraPosition = sceneView != null && sceneView.camera != null ? sceneView.camera.transform.position : plateau.transform.position + Vector3.back * 100f;
+        TerrainRamp ramp = TerrainPlateauHandleCommands.AddRamp(plateau, cameraPosition);
+        if (ramp != null) Selection.activeGameObject = ramp.gameObject;
+    }
+
+    static void RetraceSelectedChannel()
+    {
+        TerrainPlateau plateau = TerrainTerraceBrush.SelectedEditablePlateau();
+        if (plateau != null) TerrainRiverBankChannelBuilder.UnlockAndRetrace(plateau.GetComponent<TerrainRiverBankChannel>());
+    }
+
+    static void DeleteSelectedPlateau()
+    {
+        TerrainPlateau plateau = TerrainTerraceBrush.SelectedEditablePlateau();
+        if (plateau == null) return;
+        if (!EditorUtility.DisplayDialog("Delete plateau", "Delete " + plateau.name + " and everything stacked on it? Undo brings it back.", "Delete", "Cancel")) return;
+        TerrainPlateauBrushCommands.DeletePlateauAndItsStack(plateau);
     }
 
     static float ReadCornerRadius()

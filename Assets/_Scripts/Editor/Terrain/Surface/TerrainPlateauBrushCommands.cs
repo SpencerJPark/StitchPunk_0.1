@@ -384,7 +384,7 @@ public static class TerrainPlateauBrushCommands
         return plateau;
     }
 
-    private static void SetOutline(TerrainPlateau plateau, List<float2> outlineWorld)
+    internal static void SetOutline(TerrainPlateau plateau, List<float2> outlineWorld)
     {
         Undo.RecordObject(plateau.transform, "Reshape plateau");
         Undo.RecordObject(plateau, "Reshape plateau");
@@ -422,7 +422,7 @@ public static class TerrainPlateauBrushCommands
             plateau.controlPointsLocal.Add(new Vector2(outlineWorld[pointIndex].x - centroid.x, outlineWorld[pointIndex].y - centroid.y));
     }
 
-    private static void CollectRamps(TerrainPlateau plateau, List<TerrainRamp> ramps, List<float2> rampEdgePoints)
+    internal static void CollectRamps(TerrainPlateau plateau, List<TerrainRamp> ramps, List<float2> rampEdgePoints)
     {
         foreach (TerrainRamp ramp in plateau.GetComponentsInChildren<TerrainRamp>())
         {
@@ -433,7 +433,7 @@ public static class TerrainPlateauBrushCommands
     }
 
     // A ramp keeps its place on the ground: it moves to the reshaped plateau whose outline now passes nearest to where it stood.
-    private static void ReanchorRamps(List<TerrainRamp> ramps, List<float2> rampEdgePoints, List<TerrainPlateau> candidates)
+    internal static void ReanchorRamps(List<TerrainRamp> ramps, List<float2> rampEdgePoints, List<TerrainPlateau> candidates)
     {
         for (int rampIndex = 0; rampIndex < ramps.Count; rampIndex++)
         {
@@ -480,7 +480,7 @@ public static class TerrainPlateauBrushCommands
         }
     }
 
-    private static void RaiseChanged(List<TerrainPlateau> changed)
+    internal static void RaiseChanged(List<TerrainPlateau> changed)
     {
         for (int changedIndex = 0; changedIndex < changed.Count; changedIndex++)
         {
