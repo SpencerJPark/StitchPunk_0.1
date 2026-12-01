@@ -63,6 +63,26 @@ public static class TerrainRiverBankChannelBuilder
         return true;
     }
 
+    // For a channel the brush reshaped (and so locked): give it back to its river.
+    public static void UnlockAndRetrace(TerrainRiverBankChannel channel)
+    {
+        if (channel == null || channel.river == null) return;
+        TerrainPlateau plateau = channel.GetComponent<TerrainPlateau>();
+        TerrainGeneratedMarker marker = channel.GetComponent<TerrainGeneratedMarker>();
+        Undo.IncrementCurrentGroup();
+        Undo.SetCurrentGroupName("Re-trace channel from river");
+        Undo.RecordObject(plateau.transform, "Re-trace channel from river");
+        Undo.RecordObject(plateau, "Re-trace channel from river");
+        if (marker != null) Undo.RecordObject(marker, "Re-trace channel from river");
+        using (TerrainGeneratedLockWatcher.SuppressLocking())
+        {
+            if (marker != null) marker.locked = false;
+            if (Retrace(channel)) plateau.RaiseChangedForOldAndNewTiles();
+        }
+        if (marker != null) EditorUtility.SetDirty(marker);
+        Undo.CollapseUndoOperations(Undo.GetCurrentGroup());
+    }
+
     static void RetraceChannelsOfRiver(TerrainRiver river)
     {
         if (river == null) return;

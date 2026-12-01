@@ -101,13 +101,38 @@ public static class TerrainPlateauBrushCommands
         }
     }
 
-    // A river channel is traced from its river and a pond's hollow carries its water, so the brush leaves both alone.
+    // Every plateau is the brush's to edit, a river's channel and a pond's hollow included (owner, 2026-11-30): they are pits like any other.
+    // A reshaped channel is locked, so it stops following its river; a reshaped hollow keeps its water (TerrainPondWaterFitter).
     public static bool IsBrushEditable(TerrainPlateau plateau)
     {
-        if (plateau == null || plateau.GetComponent<TerrainRiverBankChannel>() != null) return false;
+        return plateau != null;
+    }
+
+    public static bool IsPondHollowOrRiverChannel(TerrainPlateau plateau)
+    {
+        if (plateau == null) return false;
+        if (plateau.GetComponent<TerrainRiverBankChannel>() != null) return true;
+        return FindPondWaterOf(plateau).Count > 0;
+    }
+
+    private static List<TerrainWaterBody> FindPondWaterOf(TerrainPlateau hollow)
+    {
+        List<TerrainWaterBody> bodies = new List<TerrainWaterBody>();
         foreach (TerrainWaterBody body in Object.FindObjectsByType<TerrainWaterBody>(FindObjectsInactive.Exclude))
-            if (body.fitsHollow == plateau) return false;
-        return true;
+            if (body.fitsHollow == hollow) bodies.Add(body);
+        return bodies;
+    }
+
+    // A hollow that is gone takes its water with it, in the same Undo step: the water body would be left as a sheet over flat ground.
+    private static void DestroyPlateauAndItsPondWater(TerrainPlateau plateau)
+    {
+        foreach (TerrainWaterBody body in FindPondWaterOf(plateau))
+        {
+            Scene bodyScene = body.gameObject.scene;
+            Undo.DestroyObjectImmediate(body.gameObject);
+            if (bodyScene.IsValid()) EditorSceneManager.MarkSceneDirty(bodyScene);
+        }
+        Undo.DestroyObjectImmediate(plateau.gameObject);
     }
 
     // The plateau whose top is under the point: the highest level of the stack there.
@@ -144,7 +169,7 @@ public static class TerrainPlateauBrushCommands
         for (int doomedIndex = doomed.Count - 1; doomedIndex >= 0; doomedIndex--)
         {
             Scene scene = doomed[doomedIndex].gameObject.scene;
-            Undo.DestroyObjectImmediate(doomed[doomedIndex].gameObject);
+            DestroyPlateauAndItsPondWater(doomed[doomedIndex]);
             if (scene.IsValid()) EditorSceneManager.MarkSceneDirty(scene);
         }
         Undo.CollapseUndoOperations(Undo.GetCurrentGroup());
@@ -229,6 +254,13 @@ public static class TerrainPlateauBrushCommands
 
         List<TerrainPlateau> pieces = new List<TerrainPlateau>();
         TerrainPlateau survivor = merged.Count > 0 ? merged[0] : null;
+        // The pit that carries water must be the one that survives a merge, or the pond loses its hollow and the channel its river.
+        for (int mergedIndex = 0; mergedIndex < merged.Count; mergedIndex++)
+        {
+            if (!IsPondHollowOrRiverChannel(merged[mergedIndex])) continue;
+            survivor = merged[mergedIndex];
+            break;
+        }
         if (survivor == null) survivor = CreatePlateau(outlines[0], heightAboveParentMetres, cliffStyle, parentLevel, null);
         else SetOutline(survivor, outlines[0]);
         pieces.Add(survivor);
@@ -240,7 +272,7 @@ public static class TerrainPlateauBrushCommands
         {
             if (merged[mergedIndex] == survivor) continue;
             ReparentStackedChildren(merged[mergedIndex], survivor);
-            Undo.DestroyObjectImmediate(merged[mergedIndex].gameObject);
+            DestroyPlateauAndItsPondWater(merged[mergedIndex]);
         }
         changed.AddRange(pieces);
 
@@ -287,7 +319,7 @@ public static class TerrainPlateauBrushCommands
         if (outlines.Count == 0)
         {
             // Carved away entirely. Its tiles are raised by the plateau's own OnDisable.
-            Undo.DestroyObjectImmediate(plateau.gameObject);
+            DestroyPlateauAndItsPondWater(plateau);
             return;
         }
 
@@ -454,11 +486,11 @@ public static class TerrainPlateauBrushCommands
         {
             TerrainPlateau plateau = changed[changedIndex];
             if (plateau == null) continue;
-            // A closed tile is never rebuilt, so the stroke would not show: open the tiles it lands on.
+            // A closed tile is never rebuilt, so the stroke would not show: open the tiles it lands on (pointless while rebakes are suppressed).
             HashSet<Vector2Int> tilesUnderPlateau = new HashSet<Vector2Int>();
             plateau.CollectOverlappedTiles(tilesUnderPlateau);
             foreach (Vector2Int tileCoordinate in tilesUnderPlateau)
-                if (TerrainTileCreator.FindTileAt(tileCoordinate) == null) TerrainTilesPanel.OpenTileForEdit(tileCoordinate);
+                if (!TerrainRebakeGate.SuppressRebakeEvents && TerrainTileCreator.FindTileAt(tileCoordinate) == null) TerrainTilesPanel.OpenTileForEdit(tileCoordinate);
             plateau.RaiseChangedForOldAndNewTiles();
             if (plateau.gameObject.scene.IsValid()) EditorSceneManager.MarkSceneDirty(plateau.gameObject.scene);
         }
