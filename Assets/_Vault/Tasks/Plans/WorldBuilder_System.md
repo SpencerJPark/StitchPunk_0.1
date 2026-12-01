@@ -259,3 +259,9 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
   - Verified by code only: the commands (`TerrainPlateauHandleCommandsTests`, two of them revert-checked: ramp re-anchoring and the height
     limit). NOT verified: anything drawn in the Scene view (a session cannot capture Scene-view handles or drive the mouse), hit-testing,
     drag previews, the click-to-select rule, Del on a hovered point, the ramp run handle's distance round a bend, pits.
+- [x] **Owner feedback 2026-11-30, commit 25757f9b.** (1) "Along-wall ramps need a little flat part at the top": measured on `Mesa_0`, it is
+  already there. The last 4 m of the 17.8 m path are level with the top (5.51 m on the path and on the plateau, in the field and in the
+  baked `surfaceOffsetMetres`), with no collider between them. Capture 16. Nothing changed; waiting to hear which ramp looked wrong.
+  (2) "Let me turn paint mode off": Paint / Select control at the top of the Plateaus pane (`TerrainTerraceBrush.PaintEnabled`). In Select
+  every click selects, handles still drag, the brush circle is hidden and the Brush card is disabled. Capture `ui_after_select_mode/`.
+  Not verified: the Select mode in the Scene view by hand.
