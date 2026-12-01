@@ -21,6 +21,8 @@ public struct TerrainBiomeRule
     public float noiseFrequency;
     public float noiseThreshold;
     public float weight;
+    [Tooltip("Above 0 the rule lays straight-edged fields this wide instead of noise patches.")]
+    public float fieldWidthMetres;
 }
 
 [System.Serializable]

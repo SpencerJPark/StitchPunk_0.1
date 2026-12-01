@@ -97,7 +97,7 @@ public static class TerrainBiomeAssets
             farmland.displayName = "Farmland";
             farmland.palette = farmlandPalette;
             farmland.mapColour = new Color(0.85f, 0.72f, 0.35f);
-            farmland.groundMix = new TerrainBiomeGroundMix { grassShare01 = 0.56f, forestShare01 = 0.08f, special1Share01 = 0.3f, patchSizeMetres = 30f };
+            farmland.groundMix = new TerrainBiomeGroundMix { grassShare01 = 0.56f, forestShare01 = 0.08f, special1Share01 = 0.3f, patchSizeMetres = 30f, special1FieldWidthMetres = 26f };
             farmland.landformMix = new TerrainBiomeLandformMix
             {
                 mesasPerSquareKilometre = 2f,

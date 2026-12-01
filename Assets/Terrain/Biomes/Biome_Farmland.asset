@@ -21,6 +21,7 @@ MonoBehaviour:
     stoneShare01: 0
     special1Share01: 0.3
     patchSizeMetres: 30
+    special1FieldWidthMetres: 26
   exactGroundRules: []
   landformMix:
     mesasPerSquareKilometre: 2

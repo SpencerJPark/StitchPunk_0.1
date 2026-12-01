@@ -44,6 +44,33 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void GroundMixRules_KeepTheSpecial1ShareWhenItIsLaidAsFieldsWithTracksBetween()
+        {
+            TerrainBiomeGroundMix mix = new TerrainBiomeGroundMix
+            {
+                grassShare01 = 0.56f,
+                forestShare01 = 0.08f,
+                special1Share01 = 0.3f,
+                patchSizeMetres = 30f,
+                special1FieldWidthMetres = 12f
+            };
+            List<TerrainBiomeRule> rules = TerrainBiomeGroundRules.FromMix(mix);
+
+            int special1Samples = 0;
+            int totalSamples = 0;
+            for (float worldZ = 0f; worldZ < AreaMetres; worldZ += SampleStepMetres)
+            {
+                for (float worldX = 0f; worldX < AreaMetres; worldX += SampleStepMetres)
+                {
+                    if (LayerAtIgnoringHeightAndSlope(rules, worldX, worldZ) == TerrainSplatLayer.Special1) special1Samples++;
+                    totalSamples++;
+                }
+            }
+
+            Assert.AreEqual(0.30f, special1Samples / (float)totalSamples, ShareTolerance);
+        }
+
+        [Test]
         public void RulesOf_UsesExactRulesWhenPresentAndTheGroundMixWhenTheListIsEmpty()
         {
             TerrainBiome biome = ScriptableObject.CreateInstance<TerrainBiome>();
@@ -82,6 +109,13 @@ namespace StitchPunk.Tests
             for (int ruleIndex = 0; ruleIndex < rules.Count; ruleIndex++)
             {
                 TerrainBiomeRule rule = rules[ruleIndex];
+                if (rule.fieldWidthMetres > 0f)
+                {
+                    float fieldValue01 = TerrainFieldPattern.FieldValue01(new float2(worldX, worldZ), rule.fieldWidthMetres, seedOffset);
+                    if (fieldValue01 * rule.weight >= rule.noiseThreshold)
+                        chosenLayer = rule.layer;
+                    continue;
+                }
                 float2 ruleNoisePosition = new float2(worldX, worldZ) * rule.noiseFrequency + seedOffset + new float2(ruleIndex * 17.3f, 0f);
                 float ruleNoise01 = noise.snoise(ruleNoisePosition) * 0.5f + 0.5f;
                 if (ruleNoise01 * rule.weight >= rule.noiseThreshold)

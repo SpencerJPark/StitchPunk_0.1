@@ -57,6 +57,25 @@ public static class TerrainBiomeGroundRules
         for (int ruleIndex = 0; ruleIndex < shares.Length; ruleIndex++)
         {
             if (shares[ruleIndex] <= MinimumShareToEmitRule) continue;
+
+            bool isLaidAsFields = layersInRuleOrder[ruleIndex] == TerrainSplatLayer.Special1 && mix.special1FieldWidthMetres > 0f;
+            if (isLaidAsFields)
+            {
+                // A field's value is uniform in 0..1, and only the ground inside a field can pass, so the threshold makes up for the tracks.
+                float shareInsideAField = TerrainFieldPattern.ShareOfGroundInsideAField(mix.special1FieldWidthMetres);
+                float shareOfFieldsPlanted = shareInsideAField > 0f ? passProbabilities[ruleIndex] / shareInsideAField : 0f;
+                rules.Add(new TerrainBiomeRule
+                {
+                    layer = TerrainSplatLayer.Special1,
+                    heightRange = new UnityEngine.Vector2(-UnboundedHeightMetres, UnboundedHeightMetres),
+                    slopeRangeDegrees = new UnityEngine.Vector2(0f, 90f),
+                    noiseThreshold = Mathf.Max(0f, 1f - shareOfFieldsPlanted),
+                    weight = 1f,
+                    fieldWidthMetres = mix.special1FieldWidthMetres
+                });
+                continue;
+            }
+
             rules.Add(new TerrainBiomeRule
             {
                 layer = layersInRuleOrder[ruleIndex],
