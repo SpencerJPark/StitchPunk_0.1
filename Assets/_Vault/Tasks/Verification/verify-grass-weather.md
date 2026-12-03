@@ -6,7 +6,7 @@ area: Terrain
 ---
 
 ## Goal
-Confirm the 2026-12-02 grass carpet and weather seam run (spec: [GrassWeather_System.md](../Plans/GrassWeather_System.md), run ledger: [GrassWeather_Run_Ledger.md](../Plans/GrassWeather_Run_Ledger.md)). Every look judgement in the ledger came from still captures and numbers; this list covers what only a person in play mode can see.
+Confirm the 2026-12-02 grass carpet and weather seam run (spec: [GrassWeather_System.md](../Plans/GrassWeather_System.md), run ledger: [GrassWeather_Run_Ledger.md](../Verification/GrassWeather_Run_Ledger.md)). Every look judgement in the ledger came from still captures and numbers; this list covers what only a person in play mode can see.
 
 ## What was built
 - A weather seam: shader globals for wind and cloud shadow, a weather preset library and a blend system, applied by `WeatherShaderBridge`.

@@ -238,6 +238,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 168302bacd11468408f3bc8701b4afc2, type: 2}
   - {fileID: 11400000, guid: 55088ceef57ba4b42a04a03aad40ac3f, type: 2}
   forceOff: 0
+  overdrawDebug: 0
   maxRingChunkCount: 400
   groundPlaneHeightMetres: 0
   placementSeed: 1
@@ -4688,7 +4689,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRoad
   profile: {fileID: 11400000, guid: 5bef75447c19c4c48b3a30cbad379499, type: 2}
   priority: 0
-  widthOverrideMetres: 4
+  widthOverrideMetres: 15.3
 --- !u!114 &2022148371
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4718,23 +4719,23 @@ MonoBehaviour:
   - m_EditModeType: 1
     m_Knots:
     - Position:
-        x: -45
+        x: -44.05887
         y: -0.03
-        z: -1.2299186
+        z: 1.9660559
       TangentIn:
         x: -0
         y: -0
-        z: -0.83792835
+        z: -0.90656483
       TangentOut:
         x: 0
         y: 0
-        z: 0.83792835
+        z: 0.90656483
       Rotation:
         value:
           x: 0
-          y: 0.80543655
+          y: 0.9020732
           z: 0
-          w: 0.5926822
+          w: 0.43158314
     - Position:
         x: -37
         y: -0.03
@@ -4742,17 +4743,17 @@ MonoBehaviour:
       TangentIn:
         x: -0
         y: -0
-        z: -2.785972
+        z: -2.8934872
       TangentOut:
         x: 0
         y: 0
-        z: 2.7725472
+        z: 2.7683933
       Rotation:
         value:
-          x: -7.525696e-12
-          y: 0.8005344
-          z: 1.0052914e-11
-          w: 0.59928685
+          x: 8.522471e-12
+          y: 0.85328615
+          z: -9.6085145e-12
+          w: 0.5214429
     - Position:
         x: -29
         y: -0.03
@@ -4760,35 +4761,35 @@ MonoBehaviour:
       TangentIn:
         x: -0
         y: -0
-        z: -2.7401369
+        z: -2.6513598
       TangentOut:
         x: 0
         y: 0
-        z: 2.70182
+        z: 2.440226
       Rotation:
         value:
-          x: 7.724161e-12
-          y: 0.77405494
-          z: -9.443613e-12
-          w: 0.63311833
+          x: 9.32407e-12
+          y: 0.79210734
+          z: -1.29708145e-11
+          w: 0.6103818
     - Position:
-        x: -21
+        x: -22.182484
         y: -0.03
-        z: -6.976173
+        z: -7.642853
       TangentIn:
         x: -0
         y: -0
-        z: -2.67229
+        z: -2.4603581
       TangentOut:
         x: 0
         y: 0
-        z: 2.66384
+        z: 2.823771
       Rotation:
         value:
-          x: -1.9183714e-11
-          y: 0.71840614
-          z: 1.9811998e-11
-          w: 0.6956239
+          x: 2.0373155e-11
+          y: 0.72749686
+          z: -2.0823529e-11
+          w: 0.68611103
     - Position:
         x: -13
         y: -0.03
@@ -4796,17 +4797,17 @@ MonoBehaviour:
       TangentIn:
         x: -0
         y: -0
-        z: -2.6798587
+        z: -2.9907794
       TangentOut:
         x: 0
         y: 0
-        z: 2.7136338
+        z: 2.817993
       Rotation:
         value:
-          x: -1.2088145e-11
-          y: 0.65252393
-          z: 1.04092585e-11
-          w: 0.7577681
+          x: -3.8743158e-11
+          y: 0.640413
+          z: 3.005591e-11
+          w: 0.7680307
     - Position:
         x: -5
         y: -0.03

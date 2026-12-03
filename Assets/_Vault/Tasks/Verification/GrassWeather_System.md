@@ -1,7 +1,7 @@
 # Grass Carpet + Weather Seam
 
 Status: ✅ spec ready, not built. Written 2026-12-02 at commit `fcd9aac0`.
-Run prompt: `Assets/_Vault/Spencer/Prompt_GrassWeather_Run.md`. Ledger (created by the run): `Plans/GrassWeather_Run_Ledger.md`.
+Run prompt: `Assets/_Vault/Spencer/Prompt_GrassWeather_Run.md`. Ledger (created by the run): `Verification/GrassWeather_Run_Ledger.md`.
 
 ## 0. Context
 
@@ -189,7 +189,7 @@ Context is the scarce resource. Every rule here keeps the director small.
   by hand and hand new `.meta` files to the worktree).
 - Only the director calls `mcp__UnityMCP__*`. Unfocused Unity stops ticking: run `Tools/devloop/unity_focus.ps1`
   then `unity_dialogs.ps1` before a capture.
-- **Ledger.** After every phase and every look round the director appends to `Plans/GrassWeather_Run_Ledger.md`:
+- **Ledger.** After every phase and every look round the director appends to `Verification/GrassWeather_Run_Ledger.md`:
   phase, commit, verdict per rubric row, the single biggest difference from the reference, every dial changed
   (name, old, new), every decision taken on a default, the next step. After a context summary the director
   re-reads sections 0, 2 and 4 to 6 of this spec and the last three ledger entries, nothing else.
