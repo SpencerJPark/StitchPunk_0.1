@@ -386,8 +386,19 @@ public static class GrassSandboxSceneBuilder
                 registryTileCount += world.tiles.Count;
             }
         }
+        HashSet<Vector2Int> distinctTileCoordinates = new HashSet<Vector2Int>();
+        int tileDataAssetCount = 0;
+        foreach (string tileDataGuid in AssetDatabase.FindAssets("t:TerrainTileData", new[] { TileFolder }))
+        {
+            TerrainTileData tileDataAsset = AssetDatabase.LoadAssetAtPath<TerrainTileData>(AssetDatabase.GUIDToAssetPath(tileDataGuid));
+            if (tileDataAsset == null) continue;
+            tileDataAssetCount++;
+            distinctTileCoordinates.Add(tileDataAsset.coordinate);
+        }
+        if (distinctTileCoordinates.Count != tileScenesCreated || tileDataAssetCount != tileScenesCreated)
+            report.AppendLine("ERROR: tile data coordinates are not distinct: distinct=" + distinctTileCoordinates.Count + " dataAssets=" + tileDataAssetCount + " tiles=" + tileScenesCreated);
         Color grassBase = palette.grass.grassCover != null ? palette.grass.grassCover.toneBase : Color.magenta;
-        report.AppendLine("SELFCHECK dirt road cells painted=" + dirtRoadCellsPainted + " sprites=" + spriteCount + " slices=" + (shapeSet != null ? shapeSet.TotalSliceCount : -1) + " builtArray!=null " + (shapeSet != null && shapeSet.builtArray != null)
+        report.AppendLine("SELFCHECK tileCoordinatesDistinct=" + distinctTileCoordinates.Count + " dirt road cells painted=" + dirtRoadCellsPainted + " sprites=" + spriteCount + " slices=" + (shapeSet != null ? shapeSet.TotalSliceCount : -1) + " builtArray!=null " + (shapeSet != null && shapeSet.builtArray != null)
             + " | tileScenes=" + tileScenesCreated + " TerrainTile findable=" + tilesFindable + " | worldAuthoring=" + worldAuthoringCount + " registryTiles=" + registryTileCount
             + " | expected grass toneBase=#" + ColorUtility.ToHtmlStringRGB(grassBase) + " | sandbox scene loaded=" + sandboxScene.isLoaded + " | " + DescribeActiveAndDirtyForeignScenes());
     }

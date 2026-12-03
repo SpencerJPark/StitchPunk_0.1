@@ -100,7 +100,7 @@ public static class TerrainPaintBrush
         session.overlay = ReadSourceOrNull(TerrainTileAssets.PaintOverlayPath(coordinate), session.resolution);
         if (session.overlay == null) session.overlay = new Color32[session.resolution * session.resolution];
         session.overlaySnapshot = (Color32[])session.overlay.Clone();
-        session.roadMask = ReadSourceOrNull(TerrainTileAssets.RoadMaskPath(coordinate), session.resolution);
+        session.roadMask = null; // roads are drawn from their own signed-distance texture, so the ground SDF composite excludes them
 
         RectInt fullRect = new RectInt(0, 0, session.resolution, session.resolution);
         session.composite = new Color32[session.resolution * session.resolution];

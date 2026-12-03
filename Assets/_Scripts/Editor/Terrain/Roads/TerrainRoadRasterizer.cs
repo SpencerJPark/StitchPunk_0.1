@@ -9,6 +9,7 @@ public struct TerrainRoadStamp
     public float widthMetres;
     public float shoulderMetres;
     public float edgeNoiseMetres;
+    public float edgeWobbleMetres;
     public float carveShoulderMetres;
     public bool carveHeight;
     public AnimationCurve carveBlendCurve;
@@ -22,6 +23,7 @@ public static class TerrainRoadRasterizer
     private const int SamplesPerSide = TerrainTileData.HeightSamplesPerSide;
     private const float TileSizeMetres = TerrainTileData.TileSizeMetres;
     private const float EdgeNoiseFrequencyPerMetre = 0.7f;
+    private const float EdgeWobbleFrequencyPerMetre = 0.12f;
     private const byte NoOwner = 255;
     private const byte OwnerCoverageThreshold = 128;
 
@@ -95,7 +97,7 @@ public static class TerrainRoadRasterizer
             }
 
             float halfWidth = road.widthMetres * 0.5f;
-            float reach = halfWidth + Mathf.Abs(road.edgeNoiseMetres) + texelSizeMetres;
+            float reach = halfWidth + Mathf.Abs(road.edgeNoiseMetres) + Mathf.Abs(road.edgeWobbleMetres) + texelSizeMetres;
             for (int texelIndex = 0; texelIndex < texelCount; texelIndex++)
             {
                 minDistanceSquared[texelIndex] = float.PositiveInfinity;
@@ -141,7 +143,8 @@ public static class TerrainRoadRasterizer
 
                     float worldX = tileMinX + (texelX + 0.5f) * texelSizeMetres;
                     float noisyDistance = Mathf.Sqrt(distanceSquared)
-                        + noise.snoise(new float2(worldX, worldZ) * EdgeNoiseFrequencyPerMetre) * road.edgeNoiseMetres;
+                        + noise.snoise(new float2(worldX, worldZ) * EdgeNoiseFrequencyPerMetre) * road.edgeNoiseMetres
+                        + noise.snoise(new float2(worldX + 311.7f, worldZ - 127.3f) * EdgeWobbleFrequencyPerMetre) * road.edgeWobbleMetres;
                     float roadCoverage = Mathf.Clamp01((halfWidth - noisyDistance) / texelSizeMetres + 0.5f);
                     byte coverageByte = (byte)Mathf.RoundToInt(roadCoverage * 255f);
                     if (coverageByte > coverageOut[texelIndex])
@@ -326,7 +329,7 @@ public static class TerrainRoadRasterizer
             maximum = Vector3.Max(maximum, road.points[pointIndex]);
         }
 
-        float expansion = road.widthMetres * 0.5f + Mathf.Max(road.carveShoulderMetres, road.shoulderMetres) + road.edgeNoiseMetres;
+        float expansion = road.widthMetres * 0.5f + Mathf.Max(road.carveShoulderMetres, road.shoulderMetres) + road.edgeNoiseMetres + Mathf.Abs(road.edgeWobbleMetres);
         minimum -= new Vector3(expansion, 1f, expansion);
         maximum += new Vector3(expansion, 1f, expansion);
         Bounds bounds = new Bounds();
