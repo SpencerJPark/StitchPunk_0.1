@@ -100,3 +100,35 @@ Found and noted:
 - The spec-lead's worktree is left in place (`agent-a468bda91ba2f8fa1`); removal goes through `worktree.py remove`.
 
 Next: P2 carpet in a worktree, with the S2 cover grid, the S3 ground tone overlay and C8 added to its scope.
+
+## 2026-12-02 P2a + P2b merged (P2 split into three leads; P2c running)
+
+P2 was split because the P1 lead ran to 145k tokens on five tasks: P2a data/placement/cover grid and P2b shaders
+in parallel worktrees, then P2c renderer + sandbox builder on top.
+
+**P2b shaders** `84bb606d` (fast-forward). `Painted/Grass`, `StitchGrassTones.hlsl`, the ground tone overlay in
+`PaintedGround`, and C8: clouds split into `StitchClouds.hlsl` and applied to the Cel unit includes and
+`PaintedStrategic` (closes P1's partial W3).
+- Unity: all 41 shaders under `Assets/Shaders` import with no errors; `Painted/Grass` found and supported.
+  Default variants only. No look seen.
+- Lighting is per card in the vertex stage; `#define GRASS_LIGHT_IN_VERTEX` at the top of ForwardLit flips it to
+  the fragment fallback. `_MAIN_LIGHT_SHADOWS_SCREEN` is not declared.
+- Tone globals (arrays of 2, index 0 grass, 1 wheat): `_StitchGrassToneDark`, `_StitchGrassToneBase`,
+  `_StitchGrassToneLight`, `_StitchGrassTonePatch` (x patch metres, y dark threshold, z light threshold,
+  w ground overlay strength). Strength 0 leaves the ground as it was.
+- Open: the ground overlay skips wall-foot and rim handling; cloud pattern may shift on the strategic proxy.
+
+**P2a data** `a52327e8` (rebased, fast-forward). Shape set + builder, `GrassCoverSettings`,
+`TerrainPaletteLayer.grassCover`, `GrassCardPlacement` + `FillChunkJob`, platform budgets, placeholder sprites
+with `CREDITS.md` (GW-Q4 default taken: committed).
+- Cover grid host chosen by the lead: `byte[] TerrainTileData.grassCoverCells`, 200 x 200 cells of 0.5 m, two
+  bytes a cell, null on every existing tile. Bake is `GrassCoverGridBaker.BakeTile(TerrainTile)`; no existing tile
+  was baked, so **no existing world grows grass until its tiles are baked** (P6 checklist).
+- Unity: script compile clean; `GrassCardPlacementTests` 3 of 3 pass (EditMode).
+- Owed: none of the three tests has been proven able to fail by reverting; the budget test does not prove the
+  thinning step (P2c tightens it). Burst compile of `FillChunkJob` not yet exercised.
+- Budget defaults: cards per m² PC 8, Deck 5, Switch 3; fade-out 120, 90, 60 m.
+
+Still blocked on the owner: `BiomeWorld_Sub.unity` is open and dirty with unknown work. Until the owner says save,
+discard or leave, no PlayMode run and no scene switch. P2c's sandbox builder is therefore required to build its
+scene additively and save only what it creates.
