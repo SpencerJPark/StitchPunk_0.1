@@ -42,6 +42,8 @@ Shader "Painted/Grass"
         _PressShade ("Press shade (colour multiplier at full press)", Range(0, 1)) = 0.82
         _PressKnee ("Press knee (stored press below this rises)", Range(0.01, 1)) = 0.3
         _PressedHeightKeep ("Pressed height kept (fraction at full press)", Range(0.0, 1)) = 0.35
+        _PressLieFlat ("Pressed cards lie flat (0 shrink, 1 lie flat)", Range(0, 1)) = 0
+        _PressLieSpreadDegrees ("Lie flat direction spread (degrees)", Range(0, 90)) = 18
 
         [Header(Tone)]
         _AccentSliceStart ("Accent slice start (1000 = off)", Float) = 1000
@@ -85,6 +87,8 @@ Shader "Painted/Grass"
             float  _PressShade;
             float  _PressKnee;
             float  _PressedHeightKeep;
+            float  _PressLieFlat;
+            float  _PressLieSpreadDegrees;
             float  _AccentSliceStart;
             float  _AccentBrightness;
             float  _ShadowStrength;
@@ -207,7 +211,7 @@ Shader "Painted/Grass"
                 float3 trampleDirectionWS = (trampleDirectionLength > 1e-4)
                     ? float3(trampleDirection.x, 0.0, trampleDirection.y) / trampleDirectionLength
                     : windDirectionWS;
-                float pressAngle = radians(_TrampleBendDegrees) * pressAmount;
+                float pressAngle = radians(_TrampleBendDegrees) * pressAmount * ((_PressLieFlat > 0.5) ? 0.0 : 1.0);
                 float3 tiltVector = windDirectionWS * windAngle + trampleDirectionWS * pressAngle;
                 float totalAngle = length(tiltVector);
                 float3 tiltDirection = tiltVector / max(totalAngle, 1e-5);
@@ -218,8 +222,35 @@ Shader "Painted/Grass"
 
                 float perspectiveSquish = lerp(1.0, saturate(1.0 - totalAngle / radians(90.0)), _FakePerspective);
 
+                // Lie-flat mode: the wind-bent standing basis (already scaled by 1 - press) rotates onto the ground along the stored direction, full length.
+                float lieLiftMetres = 0.0;
+                if (_PressLieFlat > 0.5)
+                {
+                    float spreadAngle = (random01 - 0.5) * 2.0 * radians(_PressLieSpreadDegrees);
+                    float spreadCos = cos(spreadAngle);
+                    float spreadSin = sin(spreadAngle);
+                    float3 lyingAxis = float3(
+                        trampleDirectionWS.x * spreadCos + trampleDirectionWS.z * spreadSin,
+                        0.0,
+                        -trampleDirectionWS.x * spreadSin + trampleDirectionWS.z * spreadCos);
+                    lyingAxis = normalize(lyingAxis + float3(1e-6, 0.0, 0.0));
+                    float3 lyingRight = normalize(float3(lyingAxis.z, 0.0, -lyingAxis.x));
+
+                    float3 blendedUp = lerp(bentUp, lyingAxis, pressAmount);
+                    // Opposite axes cancel at the midpoint; fall back to world up so the card still has a direction.
+                    blendedUp = (length(blendedUp) < 1e-3) ? float3(0.0, 1.0, 0.0) : normalize(blendedUp);
+                    float3 blendedRight = lerp(widthAxis, lyingRight, pressAmount);
+                    blendedRight = (length(blendedRight) < 1e-3) ? widthAxis : normalize(blendedRight);
+
+                    bentUp = blendedUp;
+                    widthAxis = blendedRight;
+                    pressHeightScale = 1.0;
+                    perspectiveSquish = 1.0;
+                    lieLiftMetres = pressAmount * (0.03 + 0.05 * random01);
+                }
+
                 float2 cardSizeMetres = _CardSize.xy * sizeMultiplier;
-                float3 positionWS = rootWS
+                float3 positionWS = rootWS + float3(0.0, lieLiftMetres, 0.0)
                     + widthAxis * (IN.corner.x * cardSizeMetres.x * perspectiveSquish)
                     + bentUp * (IN.corner.y * cardSizeMetres.y * pressHeightScale);
                 // Zero-size cards collapse to the root: degenerate triangles, clipped.

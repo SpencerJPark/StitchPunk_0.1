@@ -6,6 +6,20 @@ public enum GrassPlantKind
     Wheat = 1
 }
 
+public enum GrassGroundToneMode
+{
+    PlantKindDefault = 0,
+    CardTones = 1,
+    OwnTone = 2
+}
+
+public enum GrassPressedMode
+{
+    PlantKindDefault = 0,
+    Shrink = 1,
+    LieFlat = 2
+}
+
 public enum GrassPressChannel
 {
     FastB = 0,
@@ -61,10 +75,30 @@ public class GrassCoverSettings : ScriptableObject
     public float pressedHeightKeep = 0f;
     [Range(0f, 0.95f), Tooltip("Stored press below which the card stays flat before rising; 0 means use the plant-kind default.")]
     public float pressKnee = 0f;
+    [Tooltip("Plant-kind default: wheat lies flat along the push direction, grass leans and darkens. Shrink keeps the card shrinking away (wheat cutting); Lie Flat forces lying flat.")]
+    public GrassPressedMode pressedMode = GrassPressedMode.PlantKindDefault;
+    [Min(0f), Tooltip("Random angular spread of lying-flat cards around the push direction, in degrees; 0 means use the default of 18.")]
+    public float pressLieSpreadDegrees = 0f;
+
+    [Header("Ground")]
+    [Tooltip("Plant-kind default: wheat grows on its own soil tone, grass keeps the card tones. Card Tones and Own Tone force either.")]
+    public GrassGroundToneMode groundToneMode = GrassGroundToneMode.PlantKindDefault;
+    [Tooltip("Ground colour under this cover when Ground Tone Mode is Own Tone (a plant-kind default of wheat uses soil brown).")]
+    public Color groundTone = new Color(0.42f, 0.29f, 0.17f, 1f);
+
+    static readonly Color DefaultSoilBrown = new Color(0.42f, 0.29f, 0.17f, 1f);
 
     public float EffectivePressedHeightKeep => pressedHeightKeep > 0f ? pressedHeightKeep : (plantKind == GrassPlantKind.Wheat ? 0.15f : 0.35f);
     public float EffectivePressKnee => pressKnee > 0f ? pressKnee : (plantKind == GrassPlantKind.Wheat ? 0.3f : 0.6f);
     public float EffectivePressShade => plantKind == GrassPlantKind.Wheat ? Mathf.Min(pressShade, 0.7f) : pressShade;
+
+    public bool EffectivePressLieFlat => pressedMode == GrassPressedMode.LieFlat
+        || (pressedMode == GrassPressedMode.PlantKindDefault && plantKind == GrassPlantKind.Wheat);
+    public float EffectivePressLieSpreadDegrees => pressLieSpreadDegrees > 0f ? pressLieSpreadDegrees : 18f;
+
+    public bool EffectiveUseGroundTone => groundToneMode == GrassGroundToneMode.OwnTone
+        || (groundToneMode == GrassGroundToneMode.PlantKindDefault && plantKind == GrassPlantKind.Wheat);
+    public Color EffectiveGroundTone => groundToneMode == GrassGroundToneMode.OwnTone ? groundTone : DefaultSoilBrown;
 
     public bool CanGrow => cardsPerSquareMetre > 0f && shapeSet != null && shapeSet.ShapeSliceCount > 0;
 }

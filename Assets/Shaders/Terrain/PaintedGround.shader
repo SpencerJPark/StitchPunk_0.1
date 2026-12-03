@@ -1294,9 +1294,9 @@ Shader "Painted/Ground"
                 // The splat channels are signed distances (0.5 = border), so they cannot be read as coverage: raw .r > 0.15 held across a whole dirt road.
                 // Tone follows the grass layer's final blend weight, the same ground the player sees, and the cover grid grows cards on the same cells.
                 float grassToneWeight = layerWeights.y;
-                col = lerp(col, StitchGrassToneAt(wxz, 0), grassToneWeight * _StitchGrassTonePatch[0].w);
+                col = lerp(col, StitchGrassGroundToneAt(wxz, 0), grassToneWeight * _StitchGrassTonePatch[0].w);
             #if defined(_GROUND_SPECIAL1)
-                col = lerp(col, StitchGrassToneAt(wxz, 1), groundSpecial1Weight * _StitchGrassTonePatch[1].w);
+                col = lerp(col, StitchGrassGroundToneAt(wxz, 1), groundSpecial1Weight * _StitchGrassTonePatch[1].w);
             #endif
 
                 // ---- lighting -------------------------------------------------------------

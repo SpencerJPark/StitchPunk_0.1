@@ -25,6 +25,8 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int PressShadeId = Shader.PropertyToID("_PressShade");
     static readonly int PressedHeightKeepId = Shader.PropertyToID("_PressedHeightKeep");
     static readonly int PressKneeId = Shader.PropertyToID("_PressKnee");
+    static readonly int PressLieFlatId = Shader.PropertyToID("_PressLieFlat");
+    static readonly int PressLieSpreadDegreesId = Shader.PropertyToID("_PressLieSpreadDegrees");
     static readonly int AccentSliceStartId = Shader.PropertyToID("_AccentSliceStart");
     static readonly int FadeOutDistanceId = Shader.PropertyToID("_FadeOutDistance");
     static readonly int ReferenceDistanceId = Shader.PropertyToID("_ReferenceDistance");
@@ -36,6 +38,7 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int ToneBaseId = Shader.PropertyToID("_StitchGrassToneBase");
     static readonly int ToneLightId = Shader.PropertyToID("_StitchGrassToneLight");
     static readonly int TonePatchId = Shader.PropertyToID("_StitchGrassTonePatch");
+    static readonly int GroundToneId = Shader.PropertyToID("_StitchGrassGroundTone");
     static readonly int AccentToneId = Shader.PropertyToID("_StitchGrassAccentTone");
 
     public TerrainPalette palette;
@@ -613,6 +616,13 @@ public class GrassCarpetRenderer : MonoBehaviour
         hash.Add(cover.maxBendDegrees);
         hash.Add(cover.windFramesPerSecond);
         hash.Add(cover.pressChannel);
+        hash.Add(cover.pressShade);
+        hash.Add(cover.pressedHeightKeep);
+        hash.Add(cover.pressKnee);
+        hash.Add(cover.pressedMode);
+        hash.Add(cover.pressLieSpreadDegrees);
+        hash.Add(cover.groundToneMode);
+        hash.Add(cover.groundTone);
     }
 
     void RebuildSharedData(NativeArray<TerrainTileHeightField> heightFields, TerrainPlatformProfile profile)
@@ -744,6 +754,8 @@ public class GrassCarpetRenderer : MonoBehaviour
         SetFloatIfPresent(material, PressShadeId, cover.EffectivePressShade);
         SetFloatIfPresent(material, PressedHeightKeepId, cover.EffectivePressedHeightKeep);
         SetFloatIfPresent(material, PressKneeId, cover.EffectivePressKnee);
+        SetFloatIfPresent(material, PressLieFlatId, cover.EffectivePressLieFlat ? 1f : 0f);
+        SetFloatIfPresent(material, PressLieSpreadDegreesId, cover.EffectivePressLieSpreadDegrees);
         SetFloatIfPresent(material, AccentSliceStartId, cover.shapeSet.AccentSliceCount > 0 ? cover.shapeSet.ShapeSliceCount : 1000f);
         SetFloatIfPresent(material, FadeOutDistanceId, profile.grassFadeOutDistanceMetres);
         SetFloatIfPresent(material, ReferenceDistanceId, 40f);
@@ -772,6 +784,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         Vector4[] toneLight = new Vector4[PlantKindCount];
         Vector4[] tonePatch = new Vector4[PlantKindCount];
         Vector4[] accentTone = new Vector4[PlantKindCount];
+        Vector4[] groundTone = new Vector4[PlantKindCount];
         float fallbackGrey = Mathf.GammaToLinearSpace(0.5f);
         Color fallbackAccentLinear = new Color(0.62f, 0.78f, 0.30f, 1f).linear;
         for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++)
@@ -796,12 +809,16 @@ public class GrassCarpetRenderer : MonoBehaviour
             toneLight[kindIndex] = new Vector4(lightLinear.r, lightLinear.g, lightLinear.b, 1f);
             tonePatch[kindIndex] = new Vector4(cover.patchSizeMetres, cover.darkThreshold, cover.lightThreshold, overlayStrength);
             accentTone[kindIndex] = new Vector4(accentLinear.r, accentLinear.g, accentLinear.b, 1f);
+            Color groundLinear = cover.EffectiveGroundTone.linear;
+            float useGroundTone = overlayOff || !cover.EffectiveUseGroundTone ? 0f : 1f;
+            groundTone[kindIndex] = new Vector4(groundLinear.r, groundLinear.g, groundLinear.b, useGroundTone);
         }
         Shader.SetGlobalVectorArray(AccentToneId, accentTone);
         Shader.SetGlobalVectorArray(ToneDarkId, toneDark);
         Shader.SetGlobalVectorArray(ToneBaseId, toneBase);
         Shader.SetGlobalVectorArray(ToneLightId, toneLight);
         Shader.SetGlobalVectorArray(TonePatchId, tonePatch);
+        Shader.SetGlobalVectorArray(GroundToneId, groundTone);
     }
 
     void ClearDataAndHideTones()
