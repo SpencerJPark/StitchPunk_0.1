@@ -10,6 +10,10 @@ Shader "Painted/EdgeTuft"
         _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
         _Tint ("Tint", Color) = (1, 1, 1, 1)
 
+        [Header(Wind)]
+        _WindBend ("Wind Bend (m at top)", Range(0, 0.5)) = 0.06
+        _WindFrameRate ("Wind Frame Rate (0 = global)", Float) = 0
+
         [Header(Lighting)]
         _AmbientTint     ("Ambient tint", Color) = (1, 1, 1, 1)
         _ShadowStrength  ("Main light shadow strength", Range(0, 1)) = 0.6
@@ -39,7 +43,24 @@ Shader "Painted/EdgeTuft"
             half   _ShadowStrength;
             half   _NdotLInfluence;
             half   _PointLightBoost;
+            float  _WindBend;
+            float  _WindFrameRate;
         CBUFFER_END
+
+        #include "Include/StitchWeather.hlsl"
+
+        // Sways a card vertex along the wind direction, pinned at the card base (v = 0). Step phase hashes a 4 m cell, not the vertex: the
+        // mesh carries no card root, and a per-vertex phase would tear a card across step frames.
+        float3 TuftApplyWind(float3 positionWS, float cardV)
+        {
+            float2 phaseCell = floor(positionWS.xz * 0.25);
+            float random01 = frac(sin(dot(phaseCell, float2(12.9898, 78.233))) * 43758.5453);
+            float steppedTime = StitchSteppedTime(_Time.y, _WindFrameRate, random01);
+            float gust = StitchWindAt(positionWS.xz, steppedTime);
+            float2 windDirection = StitchWindDirection();
+            positionWS.xz += windDirection * (gust * _WindBend * saturate(cardV));
+            return positionWS;
+        }
 
         TEXTURE2D(_TuftAtlas); SAMPLER(sampler_TuftAtlas);
 
@@ -106,7 +127,7 @@ Shader "Painted/EdgeTuft"
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
-                OUT.positionWS = TransformObjectToWorld(IN.positionOS.xyz);
+                OUT.positionWS = TuftApplyWind(TransformObjectToWorld(IN.positionOS.xyz), IN.uv.y);
                 OUT.positionCS = TransformWorldToHClip(OUT.positionWS);
                 OUT.normalWS   = normalize(TransformObjectToWorldDir(IN.normalOS));
                 OUT.atlasUv    = TuftAtlasUv(IN.uv, IN.uv1);
@@ -182,7 +203,7 @@ Shader "Painted/EdgeTuft"
                 Varyings OUT = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
-                float3 positionWS = TransformObjectToWorld(IN.positionOS.xyz);
+                float3 positionWS = TuftApplyWind(TransformObjectToWorld(IN.positionOS.xyz), IN.uv.y);
                 float3 normalWS = normalize(TransformObjectToWorldDir(IN.normalOS));
                 #if _CASTING_PUNCTUAL_LIGHT_SHADOW
                     float3 lightDirectionWS = normalize(_LightPosition - positionWS);
@@ -249,8 +270,8 @@ Shader "Painted/EdgeTuft"
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
-                OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
-                OUT.atlasUv = TuftAtlasUv(IN.uv, IN.uv1);
+                OUT.positionCS = TransformWorldToHClip(TuftApplyWind(TransformObjectToWorld(IN.positionOS.xyz), IN.uv.y));
+                OUT.atlasUv =TuftAtlasUv(IN.uv, IN.uv1);
                 return OUT;
             }
 
@@ -302,8 +323,8 @@ Shader "Painted/EdgeTuft"
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
-                OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
-                OUT.normalWS   = normalize(lerp(normalize(TransformObjectToWorldDir(IN.normalOS)), float3(0, 1, 0), 0.5));
+                OUT.positionCS = TransformWorldToHClip(TuftApplyWind(TransformObjectToWorld(IN.positionOS.xyz), IN.uv.y));
+                OUT.normalWS   =normalize(lerp(normalize(TransformObjectToWorldDir(IN.normalOS)), float3(0, 1, 0), 0.5));
                 OUT.atlasUv    = TuftAtlasUv(IN.uv, IN.uv1);
                 return OUT;
             }

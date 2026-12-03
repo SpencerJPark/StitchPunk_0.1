@@ -11,6 +11,8 @@ Shader "Painted/Card"
         _Cutoff ("Alpha cutoff", Range(0.05, 0.95)) = 0.45
         _SwayAmount ("Sway amount (m at the top)", Range(0, 0.3)) = 0.06
         _SwaySpeed  ("Sway speed", Range(0, 4)) = 1.2
+        _WindResponse ("Wind Response", Range(0, 2)) = 1
+        _WindFrameRate ("Wind Frame Rate (0 = global)", Float) = 0
         _ShadowStrength ("Main light shadow strength", Range(0, 1)) = 0.5
         _GroundTint ("Darken toward the root", Range(0, 1)) = 0.35
     }
@@ -28,11 +30,15 @@ Shader "Painted/Card"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+        #include "Include/StitchWeather.hlsl"
+
         CBUFFER_START(UnityPerMaterial)
             float4 _Tint;
             half  _Cutoff;
             half  _SwayAmount;
             half  _SwaySpeed;
+            half  _WindResponse;
+            half  _WindFrameRate;
             half  _ShadowStrength;
             half  _GroundTint;
         CBUFFER_END
@@ -51,9 +57,17 @@ Shader "Painted/Card"
         {
             float t = _Time.y * _SwaySpeed;
             float phase = positionWS.x * 0.9 + positionWS.z * 1.3;
-            float s = sin(t + phase) * 0.7 + sin(t * 2.3 + phase * 1.7) * 0.3;
+            float residualSine = sin(t + phase) * 0.25;
             float w = v * v;                                   // root stays put
-            return positionWS + float3(s, 0, s * 0.4) * _SwayAmount * w;
+            float2 objectOriginXZ = float2(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m23);
+            float cardRandom01 = frac(sin(dot(objectOriginXZ, float2(12.9898, 78.233))) * 43758.5453);
+            float steppedTime = StitchSteppedTime(_Time.y, _WindFrameRate, cardRandom01);
+            // 1.5 keeps wind + residual under the old sine's peak at fallback strength 0.35
+            float windSway = StitchWindAt(objectOriginXZ, steppedTime) * _WindResponse * 1.5;
+            float2 windDirection = StitchWindDirection();
+            float3 offset = float3(windDirection.x, 0, windDirection.y) * windSway
+                          + float3(residualSine, 0, residualSine * 0.4);
+            return positionWS + offset * _SwayAmount * w;
         }
         ENDHLSL
 
@@ -77,6 +91,7 @@ Shader "Painted/Card"
             #pragma multi_compile _ DOTS_INSTANCING_ON
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Include/PaintedGroundCore.hlsl"
 
             struct Attributes
             {
@@ -130,7 +145,7 @@ Shader "Painted/Card"
                 float4 shadowCoord = TransformWorldToShadowCoord(posWS);
             #endif
                 Light mainLight = GetMainLight(shadowCoord);
-                half3 lighting = SampleSH(half3(0, 1, 0)) + mainLight.color * lerp(1.0h, mainLight.shadowAttenuation, _ShadowStrength);
+                half3 lighting = SampleSH(half3(0, 1, 0)) + mainLight.color * StitchCloudSunMultiplier(posWS) * lerp(1.0h, mainLight.shadowAttenuation, _ShadowStrength);
 
             #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
                 #if USE_CLUSTER_LIGHT_LOOP

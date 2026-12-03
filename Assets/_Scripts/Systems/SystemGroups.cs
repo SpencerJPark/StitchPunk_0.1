@@ -54,7 +54,7 @@ public partial class GameManagerSystemGroup : ComponentSystemGroup { }
 
 // --------------------------------------------------------------------------------------------
 // SimulationSystemGroup pipeline:
-// GameManager → WorldTime → Terrain → Player → Cutscene → UtilityAI → MinionActionSelection → ActionSelection → StateMachine → CrowdLife → Item
+// GameManager → WorldTime → Weather → Terrain → Player → Cutscene → UtilityAI → MinionActionSelection → ActionSelection → StateMachine → CrowdLife → Item
 //   → Movement → Buildings → Trade → PlayerResource → Combat → Health → Design → Animation
 // (Adjacent edges below are asserted by SystemGroupOrderTests — keep them explicit.)
 // --------------------------------------------------------------------------------------------
@@ -65,6 +65,13 @@ public partial class GameManagerSystemGroup : ComponentSystemGroup { }
 [UpdateAfter(typeof(GameManagerSystemGroup))]
 [UpdateBefore(typeof(PlayerSystemGroup))]
 public partial class WorldTimeSystemGroup : GameSceneSystemGroup { }
+
+// Weather seam (GrassWeather_System.md GW-D8): blends WeatherChangeRequest signals into the WeatherState singleton that
+// WeatherShaderBridge pushes to shader globals. Runs right after the clock, before anything that might read the state.
+[UpdateInGroup(typeof(SimulationSystemGroup))]
+[UpdateAfter(typeof(WorldTimeSystemGroup))]
+[UpdateBefore(typeof(TerrainSystemGroup))]
+public partial class WeatherSystemGroup : GameSceneSystemGroup { }
 
 // Tile streaming and the abstract (off-screen) unit tier. Early so a unit that materialises this frame is already active for
 // AI and movement, and so tile loads are decided from the focus position before anything moves it.

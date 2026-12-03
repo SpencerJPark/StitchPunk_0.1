@@ -207,6 +207,8 @@ float _StitchShadowBandHardness;  // 0 = soft painted falloff, 1 = hard cel edge
 float4 _TerrainCloudDapple;  // x = strength 0..1, y = metres per noise cell, z = scroll speed m/s, w unused
 float4 _TerrainCloudWind;    // xy = direction on XZ (zero = (1, 0)), z = stretch along the wind (<1 = 1), w = ambient share 0..1
 
+float4 _TerrainCloudHeight;  // x = cloud plane height m (0 = no projection along the light), y = max shift m (0 = 60), zw unused
+
 // Coloured light through glass, written by TintedGlassShadowFeature. Params x = 0 when the feature is absent.
 float4x4 _StitchTintedShadowWorldToLight;  // world position -> (u, v, depth01), depth01 = 0 nearest the sun
 float4 _StitchTintedShadowParams;          // x = enabled, y = depth bias, z = strength
@@ -270,10 +272,21 @@ float StitchCloudValueNoise(float2 position)
 }
 
 // 1 = fully sunlit, 1 - strength = deep inside a cloud shadow. Returns 1 when the dial is unset.
-float StitchCloudSunMultiplier(float3 positionWS)
+float StitchCloudSunMultiplier(float3 positionWS, float3 lightDirectionWS)
 {
     if (_TerrainCloudDapple.x <= 0.0 || _TerrainCloudDapple.y <= 0.0)
         return 1.0;
+
+    // Project along the light onto the cloud plane so shadows line up across plateau tops and feet. x = 0 = no projection.
+    if (_TerrainCloudHeight.x > 0.0)
+    {
+        float2 projectionShift = lightDirectionWS.xz * ((_TerrainCloudHeight.x - positionWS.y) / max(lightDirectionWS.y, 0.2));
+        float maxShift = _TerrainCloudHeight.y > 0.0 ? _TerrainCloudHeight.y : 60.0;
+        float shiftLength = length(projectionShift);
+        if (shiftLength > maxShift)
+            projectionShift *= maxShift / shiftLength;
+        positionWS.xz += projectionShift;
+    }
 
     float2 wind = _TerrainCloudWind.xy;
     wind = dot(wind, wind) < 1e-6 ? float2(1, 0) : normalize(wind);
@@ -288,6 +301,11 @@ float StitchCloudSunMultiplier(float3 positionWS)
     float noise = StitchCloudValueNoise(samplePosition) * 0.65 + StitchCloudValueNoise(samplePosition * 2.3 + 17.0) * 0.35;
     float cloudShadow = smoothstep(0.45, 0.7, noise);
     return lerp(1.0, 1.0 - saturate(_TerrainCloudDapple.x), cloudShadow);
+}
+
+float StitchCloudSunMultiplier(float3 positionWS)
+{
+    return StitchCloudSunMultiplier(positionWS, float3(0, 1, 0));
 }
 
 float StitchCloudAmbientMultiplier(float3 positionWS)
@@ -328,7 +346,7 @@ void PaintedLightingCore(float3 positionWS, float3 normalWS, float2 screenUV,
 
     lighting = SampleSH(half3(0, 1, 0)) * ambientTint * lerp(float3(1, 1, 1), _TerrainAmbientColor.rgb, _TerrainAmbientColor.a);
     lighting *= StitchCloudAmbientMultiplier(positionWS);
-    lighting += mainLight.color * StitchTintedSunlight(positionWS) * (shade * ndl * StitchCloudSunMultiplier(positionWS));
+    lighting += mainLight.color * StitchTintedSunlight(positionWS) * (shade * ndl * StitchCloudSunMultiplier(positionWS, mainLight.direction));
     // Round 11: the wall's uniform face shade scales ambient plus main light together (additional lights below stay unscaled).
     lighting *= ignoreMainShadowMap > 0.5 ? uniformMainLightShade : 1.0;
 

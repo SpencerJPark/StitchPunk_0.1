@@ -106,3 +106,13 @@ public struct ClientLibraryReference : IComponentData
 {
     public UnityObjectRef<ClientLibrarySO> library;
 }
+
+public struct WeatherLibrary : IComponentData
+{
+    public BlobAssetReference<WeatherLibraryBlob> library;
+}
+
+public struct WeatherLibraryReference : IComponentData
+{
+    public UnityObjectRef<WeatherLibrarySO> library;
+}

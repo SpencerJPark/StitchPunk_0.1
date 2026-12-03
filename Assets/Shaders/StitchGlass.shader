@@ -77,7 +77,7 @@ Shader "StitchPunk/Glass"
             #pragma multi_compile _ DOTS_INSTANCING_ON
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-            #include "Assets/PaintedGround/Shaders/Include/PaintedGroundCore.hlsl"
+            #include "Terrain/Include/PaintedGroundCore.hlsl"
 
             struct Attributes
             {
@@ -130,7 +130,8 @@ Shader "StitchPunk/Glass"
                 float glintEdgeWidth = max(lerp(0.2, 0.001, _GlintHardness), 0.0001);
                 float glintThreshold = 1.0 - _GlintSize;
                 float glintMask = smoothstep(glintThreshold - glintEdgeWidth, glintThreshold + glintEdgeWidth, halfVectorAlignment)
-                                  * step(0.0001, _GlintSize) * mainLight.shadowAttenuation;
+                                  * step(0.0001, _GlintSize) * mainLight.shadowAttenuation
+                                  * StitchCloudSunMultiplier(positionWS, mainLight.direction);
                 float3 glint = _GlintColor.rgb * glintMask;
 
                 float fresnel = pow(1.0 - saturate(dot(normalWS, viewDirectionWS)), _EdgePower);
