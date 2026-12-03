@@ -29,12 +29,16 @@ public class VehicleRigAuthoring : MonoBehaviour
     [Tooltip("Code slump only (no VehicleBroken clip).")]
     public float brokenSagDegrees = 4f;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<VehicleRigAuthoring>
     {
         public override void Bake(VehicleRigAuthoring authoring)
         {
             Entity entity = GetEntity(TransformUsageFlags.Dynamic);
+            if (GetComponent<CaravanAuthoring>(authoring) == null)
+            {
+                GrassTrampleStampBaking.AddDefaultStamp(this, entity, authoring, 1.2f);
+            }
             Quaternion rootRotation = authoring.transform.rotation;
 
             VehicleRig rig = new VehicleRig

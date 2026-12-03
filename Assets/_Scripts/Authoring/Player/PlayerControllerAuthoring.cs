@@ -69,12 +69,13 @@ public class PlayerControllerAuthoring : MonoBehaviour
     [Tooltip("Prefab with WorkstationAuthoring, instantiated when the player deploys (CampLoop_System.md §5).")]
     public GameObject workstationPrefab;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<PlayerControllerAuthoring> {
 
         public override void Bake(PlayerControllerAuthoring controllerAuthoring) {
             Entity entity = GetEntity(TransformUsageFlags.Dynamic);
             AddComponent(entity, new Player());
+            GrassTrampleStampBaking.AddDefaultStamp(this, entity, controllerAuthoring, controllerAuthoring.bodyBlockRadius);
 
             AddComponent(entity, new PlayerActionMap{ activeActionMap = ActionMaps.Player});
             
