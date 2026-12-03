@@ -35,6 +35,9 @@ public class TerrainGradeApplier : MonoBehaviour
     static readonly int WallMaterialFaceAtlasPropertyId = Shader.PropertyToID("_FaceAtlas");
     static readonly int WallMaterialBodyTileMetresPropertyId = Shader.PropertyToID("_BodyTileMetres");
 
+    // Written each frame by WeatherShaderBridge: x multiplies cloudStrength, y multiplies cloudSpeedMetresPerSecond. (1,1) = grade unchanged.
+    public static Vector2 WeatherCloudScale = Vector2.one;
+
     public TerrainGradePreset preset;
     [Tooltip("The cliff wall material (Painted/CliffFace); its face atlas feeds the ground rock margin when the grade has no atlas.")]
     public Material wallMaterialForMarginAtlas;
@@ -115,7 +118,7 @@ public class TerrainGradeApplier : MonoBehaviour
     void PushShaderGlobals()
     {
         Shader.SetGlobalVector(AmbientColorPropertyId, new Vector4(preset.ambientTint.r, preset.ambientTint.g, preset.ambientTint.b, preset.ambientBlend));
-        Shader.SetGlobalVector(CloudDapplePropertyId, new Vector4(preset.cloudStrength, preset.cloudScaleMetres, preset.cloudSpeedMetresPerSecond, 0f));
+        Shader.SetGlobalVector(CloudDapplePropertyId, new Vector4(Mathf.Clamp01(preset.cloudStrength * WeatherCloudScale.x), preset.cloudScaleMetres, preset.cloudSpeedMetresPerSecond * WeatherCloudScale.y, 0f));
         Shader.SetGlobalVector(CloudWindPropertyId, new Vector4(preset.cloudWind.x, preset.cloudWind.y, preset.cloudStretchAlongWind, preset.cloudAmbientShare));
         Shader.SetGlobalVector(CliffFaceColourPropertyId, (Vector4)preset.wallFaceColour.linear);
         Shader.SetGlobalFloat(CliffFaceShadePropertyId, preset.wallFaceShade01);

@@ -66,6 +66,7 @@ Shader "Painted/Decal"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "Include/PaintedGroundCore.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _AtlasGrid;
@@ -188,7 +189,7 @@ Shader "Painted/Decal"
                 float4 shadowCoord = TransformWorldToShadowCoord(posWS);
             #endif
                 Light mainLight = GetMainLight(shadowCoord);
-                half3 lighting = SampleSH(half3(0, 1, 0)) + mainLight.color * lerp(1.0h, mainLight.shadowAttenuation, 0.6h);
+                half3 lighting = SampleSH(half3(0, 1, 0)) + mainLight.color * StitchCloudSunMultiplier(posWS) * lerp(1.0h, mainLight.shadowAttenuation, 0.6h);
 
             #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
                 #if USE_CLUSTER_LIGHT_LOOP

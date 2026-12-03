@@ -17,6 +17,10 @@ Shader "Painted/TreeCard"
         _ShadowStrength  ("Main light shadow strength", Range(0, 1)) = 0.6
         _NdotLInfluence  ("Main light N.L influence", Range(0, 1)) = 0.1
         _PointLightBoost ("Point light boost", Range(0, 4)) = 1
+
+        [Header(Wind)]
+        _WindBend ("Wind Bend (m at top)", Range(0, 0.6)) = 0.12
+        _WindFrameRate ("Wind Frame Rate (0 = global)", Float) = 0
     }
 
     SubShader
@@ -30,8 +34,11 @@ Shader "Painted/TreeCard"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Include/StitchWeather.hlsl"
 
         CBUFFER_START(UnityPerMaterial)
+            float  _WindBend;
+            float  _WindFrameRate;
             float4 _BaseMap_ST;
             float4 _TintA;
             float4 _TintB;
@@ -56,8 +63,8 @@ Shader "Painted/TreeCard"
         float4 _TerrainCardFacingRight;
 
         // Yaw-only billboard around the card's base centre; CameraWorldLean owns pitch.
-        void BillboardCardToCameraYaw(float3 positionOS, float3 normalOS, float2 cardCorner01, float2 cardSizeMetres,
-                                      out float3 positionWS, out float3 normalWS)
+        void BillboardCardToCameraYawWithRoot(float3 positionOS, float3 normalOS, float2 cardCorner01, float2 cardSizeMetres,
+                                              out float3 positionWS, out float3 normalWS, out float3 baseCentreWS)
         {
             float3 upWS = float3(0, 1, 0);
             positionWS = TransformObjectToWorld(positionOS);
@@ -68,7 +75,7 @@ Shader "Painted/TreeCard"
             float scaleUp = length(float3(UNITY_MATRIX_M._m01, UNITY_MATRIX_M._m11, UNITY_MATRIX_M._m21));
             float acrossMetres = (cardCorner01.x - 0.5) * cardSizeMetres.x * scaleAcross;
             float upMetres = cardCorner01.y * cardSizeMetres.y * scaleUp;
-            float3 baseCentreWS = positionWS - builtRightWS * acrossMetres - upWS * upMetres;
+            baseCentreWS = positionWS - builtRightWS * acrossMetres - upWS * upMetres;
 
             // No camera facing set (Scene view, edit mode): face -Z like the fixed game camera; the built axis carries a random scatter yaw.
             float3 facingRightWS = float3(1, 0, 0);
@@ -78,6 +85,26 @@ Shader "Painted/TreeCard"
             positionWS = baseCentreWS + facingRightWS * acrossMetres + upWS * upMetres;
             // right = +X gives -Z, toward a camera looking along +Z.
             normalWS = cross(upWS, facingRightWS);
+        }
+
+        void BillboardCardToCameraYaw(float3 positionOS, float3 normalOS, float2 cardCorner01, float2 cardSizeMetres,
+                                      out float3 positionWS, out float3 normalWS)
+        {
+            float3 baseCentreWS;
+            BillboardCardToCameraYawWithRoot(positionOS, normalOS, cardCorner01, cardSizeMetres, positionWS, normalWS, baseCentreWS);
+        }
+
+        // Horizontal sway along the wind; quadratic height weight pins the trunk foot. Exactly zero when wind strength is 0.
+        float3 TreeWindDisplacementWS(float3 rootWS, float heightFraction01)
+        {
+            float2 rootXZ = rootWS.xz;
+            float random01 = frac(sin(dot(rootXZ, float2(12.9898, 78.233))) * 43758.5453);
+            float steppedTime = StitchSteppedTime(_Time.y, _WindFrameRate, random01);
+            float gust = StitchWindAt(rootXZ, steppedTime);
+            float heightWeight = saturate(heightFraction01);
+            float2 windDirection = StitchWindDirection();
+            float2 offsetXZ = windDirection * (gust * _WindBend * heightWeight * heightWeight);
+            return float3(offsetXZ.x, 0, offsetXZ.y);
         }
 
         half SampleCardAlpha(float2 uv)
@@ -140,7 +167,9 @@ Shader "Painted/TreeCard"
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
-                BillboardCardToCameraYaw(IN.positionOS.xyz, IN.normalOS, IN.uv2, IN.uv3, OUT.positionWS, OUT.normalWS);
+                float3 baseCentreWS;
+                BillboardCardToCameraYawWithRoot(IN.positionOS.xyz, IN.normalOS, IN.uv2, IN.uv3, OUT.positionWS, OUT.normalWS, baseCentreWS);
+                OUT.positionWS += TreeWindDisplacementWS(baseCentreWS, IN.uv2.y);
                 OUT.positionCS = TransformWorldToHClip(OUT.positionWS);
                 OUT.uv         = TRANSFORM_TEX(IN.uv, _BaseMap);
                 OUT.heightFraction = IN.uv2.y;

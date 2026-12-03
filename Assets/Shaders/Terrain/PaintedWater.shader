@@ -112,6 +112,7 @@ Shader "Painted/Water"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "Include/PaintedGroundCore.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _ShallowColor;
@@ -532,7 +533,7 @@ Shader "Painted/Water"
 
                 // main light colour + ambient only, so it sits with the ground's flat lighting
                 Light mainLight = GetMainLight();
-                half3 lighting = SampleSH(half3(0, 1, 0)) + mainLight.color * _SunInfluence;
+                half3 lighting = SampleSH(half3(0, 1, 0)) + mainLight.color * (_SunInfluence * StitchCloudSunMultiplier(IN.positionWS, mainLight.direction));
                 lighting = min(lighting, (half3)_LightingMax);
                 col.rgb *= lighting;
 

@@ -20,6 +20,7 @@ namespace StitchPunk.Tests
         {
             typeof(GameManagerSystemGroup),
             typeof(WorldTimeSystemGroup),
+            typeof(WeatherSystemGroup),
             typeof(TerrainSystemGroup),
             typeof(PlayerSystemGroup),
             typeof(CutsceneSystemGroup),

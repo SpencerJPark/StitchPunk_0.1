@@ -45,6 +45,7 @@ Shader "Painted/Fog"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "Include/PaintedGroundCore.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Color;
@@ -133,7 +134,7 @@ Shader "Painted/Fog"
 
                 // lit by ambient + main light so it takes the scene's mood
                 Light mainLight = GetMainLight();
-                half3 col = c.rgb * (SampleSH(half3(0, 1, 0)) + mainLight.color * 0.6h);
+                half3 col = c.rgb * (SampleSH(half3(0, 1, 0)) + mainLight.color * (0.6h * StitchCloudSunMultiplier(IN.positionWS, mainLight.direction)));
                 col = MixFog(col, IN.fogFactor);
                 return half4(col, alpha);
             }
