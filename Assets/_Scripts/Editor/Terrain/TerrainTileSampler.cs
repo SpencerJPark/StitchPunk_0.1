@@ -102,6 +102,19 @@ public class TerrainTileSampler : ITerrainScatterSampler
         return roadMaskTexels[texelY * resolution + texelX].a > ChannelThreshold;
     }
 
+    public bool IsOnWaterSurfaceOverlay(float worldX, float worldZ)
+    {
+        if (surfaceOverlay == null || !WorldRect.Contains(new Vector2(worldX, worldZ)))
+        {
+            return false;
+        }
+
+        int texelX = Mathf.Clamp((int)((worldX - WorldRect.xMin) / WorldRect.width * resolution), 0, resolution - 1);
+        int texelY = Mathf.Clamp((int)((worldZ - WorldRect.yMin) / WorldRect.height * resolution), 0, resolution - 1);
+        Color32 surface = surfaceOverlay[texelY * resolution + texelX];
+        return surface.r > ChannelThreshold || surface.g > ChannelThreshold;
+    }
+
     public bool TryGetBiome(float worldX, float worldZ, out float dirt, out float grass, out float forest, out float stone)
     {
         float special1;
@@ -109,6 +122,17 @@ public class TerrainTileSampler : ITerrainScatterSampler
     }
 
     public bool TryGetBiome(float worldX, float worldZ, out float dirt, out float grass, out float forest, out float stone, out float special1)
+    {
+        return TryGetBiomeInternal(worldX, worldZ, false, out dirt, out grass, out forest, out stone, out special1);
+    }
+
+    // Same as TryGetBiome, but ramps are allowed and only a steep step in the surface offsets within GrassCliffClearanceMetres blocks.
+    public bool TryGetGrassCoverBiome(float worldX, float worldZ, out float dirt, out float grass, out float forest, out float stone, out float special1)
+    {
+        return TryGetBiomeInternal(worldX, worldZ, true, out dirt, out grass, out forest, out stone, out special1);
+    }
+
+    private bool TryGetBiomeInternal(float worldX, float worldZ, bool grassCoverRules, out float dirt, out float grass, out float forest, out float stone, out float special1)
     {
         special1 = 0f;
         dirt = 0f;
@@ -133,7 +157,7 @@ public class TerrainTileSampler : ITerrainScatterSampler
             }
         }
 
-        if (IsOnARampOrBesideAWall(worldX, worldZ))
+        if (grassCoverRules ? IsNextToAWallStep(worldX, worldZ) : IsOnARampOrBesideAWall(worldX, worldZ))
         {
             return false;
         }
@@ -154,6 +178,37 @@ public class TerrainTileSampler : ITerrainScatterSampler
 
     private const float WallClearanceMetres = 1.5f;
     private const float WallOrRampOffsetSpreadMetres = 0.25f;
+    public const float GrassCliffClearanceMetres = 0.5f;
+    // Rise between two adjacent 0.5 m samples: a ramp climbs 1 m per 2.5 m (0.2 per step), a ramp's side or a cliff wall is about 1 m per metre or steeper (0.5+ per step).
+    private const float WallStepRiseMetresPerSample = 0.35f;
+
+    private bool IsNextToAWallStep(float worldX, float worldZ)
+    {
+        if (tileData == null || !tileData.HasSurfaceOffsets)
+        {
+            return false;
+        }
+
+        const float SampleSpacingMetres = 0.5f;
+        int samplesPerSide = TerrainTileData.SurfaceSamplesPerSide;
+        int reach = Mathf.CeilToInt(GrassCliffClearanceMetres / SampleSpacingMetres);
+        int centreX = Mathf.RoundToInt((worldX - WorldRect.xMin) / SampleSpacingMetres);
+        int centreZ = Mathf.RoundToInt((worldZ - WorldRect.yMin) / SampleSpacingMetres);
+        int minSampleX = Mathf.Max(0, centreX - reach);
+        int maxSampleX = Mathf.Min(samplesPerSide - 1, centreX + reach);
+        int minSampleZ = Mathf.Max(0, centreZ - reach);
+        int maxSampleZ = Mathf.Min(samplesPerSide - 1, centreZ + reach);
+        for (int sampleZ = minSampleZ; sampleZ <= maxSampleZ; sampleZ++)
+        {
+            for (int sampleX = minSampleX; sampleX <= maxSampleX; sampleX++)
+            {
+                float offset = tileData.surfaceOffsetMetres[sampleZ * samplesPerSide + sampleX];
+                if (sampleX < maxSampleX && Mathf.Abs(tileData.surfaceOffsetMetres[sampleZ * samplesPerSide + sampleX + 1] - offset) > WallStepRiseMetresPerSample) return true;
+                if (sampleZ < maxSampleZ && Mathf.Abs(tileData.surfaceOffsetMetres[(sampleZ + 1) * samplesPerSide + sampleX] - offset) > WallStepRiseMetresPerSample) return true;
+            }
+        }
+        return false;
+    }
 
     // Nothing is scattered on a ramp (a way up must stay clear) or within reach of a cliff's rim or foot: the plateau offset changes there.
     private bool IsOnARampOrBesideAWall(float worldX, float worldZ)

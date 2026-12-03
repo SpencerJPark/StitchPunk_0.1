@@ -6,6 +6,10 @@ public static class TerrainRoadEditing
 {
     private const float WidthSnapStepMetres = 0.1f;
     private const float DegenerateLengthSquared = 1e-10f;
+    private const float DefaultTangentLengthMetres = 2f;
+    private const float BendParameterMinimum = 0.15f;
+    private const float BendParameterMaximum = 0.85f;
+    private const float ClickSlopPixels = 4f;
 
     public struct PolylineHit
     {
@@ -128,6 +132,58 @@ public static class TerrainRoadEditing
         float distanceToFirst = HorizontalDistanceSquared(knotPositions[0], point);
         float distanceToLast = HorizontalDistanceSquared(knotPositions[lastIndex], point);
         return distanceToFirst <= distanceToLast ? 0 : lastIndex;
+    }
+
+    // Returns the Bezier control point a tangent handle sits on. A zero-length tangent (Linear knot) gets a default
+    // handle a third of the way to the neighbour so the user has something to pull out.
+    public static Vector3 TangentControlPointOrDefault(Vector3 knotPosition, Vector3 rotatedTangentOffset, Vector3 neighbourPosition, bool hasNeighbour, bool isInTangent)
+    {
+        if (rotatedTangentOffset.sqrMagnitude > DegenerateLengthSquared)
+        {
+            return knotPosition + rotatedTangentOffset;
+        }
+
+        Vector3 defaultOffset = hasNeighbour
+            ? (neighbourPosition - knotPosition) / 3f
+            : (isInTangent ? Vector3.back : Vector3.forward) * DefaultTangentLengthMetres;
+        return knotPosition + defaultOffset;
+    }
+
+    // De Casteljau split of a cubic Bezier at curveParameter. The left curve is p0, leftOutControl, newKnotInControl,
+    // newKnotPosition and the right curve is newKnotPosition, newKnotOutControl, rightInControl, p3, so the shape is unchanged.
+    public static void SplitCubicBezier(
+        Vector3 startPosition, Vector3 startOutControl, Vector3 endInControl, Vector3 endPosition, float curveParameter,
+        out Vector3 leftOutControl, out Vector3 newKnotInControl, out Vector3 newKnotPosition, out Vector3 newKnotOutControl, out Vector3 rightInControl)
+    {
+        Vector3 firstLevelStart = Vector3.Lerp(startPosition, startOutControl, curveParameter);
+        Vector3 firstLevelMiddle = Vector3.Lerp(startOutControl, endInControl, curveParameter);
+        Vector3 firstLevelEnd = Vector3.Lerp(endInControl, endPosition, curveParameter);
+        Vector3 secondLevelStart = Vector3.Lerp(firstLevelStart, firstLevelMiddle, curveParameter);
+        Vector3 secondLevelEnd = Vector3.Lerp(firstLevelMiddle, firstLevelEnd, curveParameter);
+
+        leftOutControl = firstLevelStart;
+        newKnotInControl = secondLevelStart;
+        newKnotPosition = Vector3.Lerp(secondLevelStart, secondLevelEnd, curveParameter);
+        newKnotOutControl = secondLevelEnd;
+        rightInControl = firstLevelEnd;
+    }
+
+    // Minimum-norm offsets for the two inner control points that move the curve point at curveParameter by exactly worldDelta.
+    // The parameter is clamped away from the ends so the weights never collapse.
+    public static void BendCurveControlOffsets(float curveParameter, Vector3 delta, out Vector3 startOutOffset, out Vector3 endInOffset)
+    {
+        float clamped = Mathf.Clamp(curveParameter, BendParameterMinimum, BendParameterMaximum);
+        float complement = 1f - clamped;
+        float startWeight = 3f * complement * complement * clamped;
+        float endWeight = 3f * complement * clamped * clamped;
+        float weightNormaliser = startWeight * startWeight + endWeight * endWeight;
+        startOutOffset = delta * (startWeight / weightNormaliser);
+        endInOffset = delta * (endWeight / weightNormaliser);
+    }
+
+    public static bool ExceedsClickSlop(Vector2 mouseDownPosition, Vector2 currentPosition)
+    {
+        return Vector2.Distance(mouseDownPosition, currentPosition) > ClickSlopPixels;
     }
 
     private static Vector2 SegmentLeftNormal(Vector3 from, Vector3 to, Vector2 fallback)
