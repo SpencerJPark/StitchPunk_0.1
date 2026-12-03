@@ -51,6 +51,7 @@ Shader "Painted/Ground"
         [Header(Splat source)]
         [KeywordEnum(VertexColor, WorldTexture)] _Splat ("Splat source", Float) = 0
         [NoScaleOffset] _SplatMap ("World splat map (RGB)", 2D) = "black" {}
+        [NoScaleOffset] _RoadSdfMap ("Road signed distance", 2D) = "black" {}
         _SplatBounds ("World rect: minX, minZ, sizeX, sizeZ", Vector) = (-128, -128, 256, 256)
         _SplatGradStep ("Edge direction sample step (m)", Range(0.05, 2)) = 0.35
         [NoScaleOffset] _TerraceCornerLevels ("Terrace corner levels (R8, level+3)", 2D) = "black" {}
@@ -348,6 +349,7 @@ Shader "Painted/Ground"
             float _CliffFaceAtlasForMarginEnabled;
             float _CliffFaceAtlasForMarginBodyTileMetres;
             TEXTURE2D(_SplatMap);
+            TEXTURE2D(_RoadSdfMap);
             TEXTURE2D(_TerraceCornerLevels);
             // Ink look globals (TerrainLightingBridge), deliberately outside the material CBUFFER.
             TEXTURE2D(_StitchInkDetailBaseTex);
@@ -747,6 +749,35 @@ Shader "Painted/Ground"
             #endif
                 ink *= 1.0 - wallCutAmount;
                 rim *= 1.0 - wallCutAmount;
+
+                // Road: smooth signed-distance curve (stored 0.5 + metres/8, >0.5 inside); a black texture means no road, so every term below is zero.
+                float roadSdfSample = SAMPLE_TEXTURE2D_LOD(_RoadSdfMap, sampler_linear_clamp, (wxz - _SplatBounds.xy) * edgeSplatScale, 0).r;
+                float roadDistanceMetres = (roadSdfSample - 0.5) * 8.0;
+                float roadAntialiasMetres = max(fwidth(roadDistanceMetres) * 0.75, 0.015);
+                float roadFill = smoothstep(-roadAntialiasMetres, roadAntialiasMetres, roadDistanceMetres);
+                float2 roadScreenDerivative = float2(ddx(roadDistanceMetres), ddy(roadDistanceMetres));
+                float2 roadGradient = float2(
+                    roadScreenDerivative.x * worldPositionDerivativeY.y - worldPositionDerivativeX.y * roadScreenDerivative.y,
+                    worldPositionDerivativeX.x * roadScreenDerivative.y - roadScreenDerivative.x * worldPositionDerivativeY.x) * wallInverseDeterminant;
+                float roadGradientLength = length(roadGradient);
+                float2 roadBorderTangent = roadGradientLength > 1e-6 ? float2(-roadGradient.y, roadGradient.x) / roadGradientLength : float2(0.0, 0.0);
+                float roadBladeCoordinate = dot(wxz, roadBorderTangent) / 0.16;
+                float roadBladeTriangleWave = 1.0 - abs(frac(roadBladeCoordinate) * 2.0 - 1.0);
+                float roadBladeHeightMetres = (0.10 + 0.14 * PaintedRaggedHash(float2(floor(roadBladeCoordinate), 5.0))) * roadBladeTriangleWave;
+                float roadTuftMask = smoothstep(-roadBladeHeightMetres - roadAntialiasMetres, -roadBladeHeightMetres + roadAntialiasMetres, roadDistanceMetres)
+                    * (1.0 - smoothstep(0.05 - roadAntialiasMetres, 0.05 + roadAntialiasMetres, roadDistanceMetres))
+                    * smoothstep(0.05, 0.15, roadGradientLength)
+                    * step(0.0001, roadSdfSample);
+                float3 groundColourBesideRoad = col;
+                col = lerp(col, colourBeforeEdgeTiles, roadFill);
+                layerWeights = lerp(layerWeights, float4(1, 0, 0, 0), roadFill);
+            #if defined(_GROUND_SPECIAL1)
+                groundSpecial1Weight *= 1.0 - roadFill;
+            #endif
+                ink *= 1.0 - roadFill;
+                rim *= 1.0 - roadFill;
+                col = lerp(col, groundColourBesideRoad * 0.7, roadTuftMask);
+
                 float3 edgeDebugCornersInsideMax = max(max(step(0.5, edgeCornerTopLeft), step(0.5, edgeCornerTopRight)), max(step(0.5, edgeCornerBottomRight), step(0.5, edgeCornerBottomLeft)));
                 float3 edgeDebugCornersInsideMin = min(min(step(0.5, edgeCornerTopLeft), step(0.5, edgeCornerTopRight)), min(step(0.5, edgeCornerBottomRight), step(0.5, edgeCornerBottomLeft)));
                 float3 edgeDebugMixedPerLayer = edgeDebugCornersInsideMax - edgeDebugCornersInsideMin;

@@ -156,6 +156,7 @@ public static class TerrainRoadBaker
         stamp.widthMetres = road.EffectiveWidthMetres;
         stamp.shoulderMetres = profile.shoulderMetres;
         stamp.edgeNoiseMetres = profile.edgeNoiseMetres;
+        stamp.edgeWobbleMetres = profile.edgeWobbleMetres;
         stamp.carveShoulderMetres = profile.carveShoulderMetres;
         stamp.carveHeight = profile.carveHeight;
         stamp.carveBlendCurve = profile.carveBlendCurve;

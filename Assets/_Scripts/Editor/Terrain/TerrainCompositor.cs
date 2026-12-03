@@ -96,7 +96,9 @@ public static class TerrainCompositor
         Color32[] areaLayerColourByIndex = AreaLayerColoursFor(tileData);
 
         Color32[] composite = new Color32[resolution * resolution];
-        CompositeTexels(baseMask, areaMask, areaLayerColourByIndex, paintOverlay, surfaceOverlay, roadMask, resolution, new RectInt(0, 0, resolution, resolution), composite);
+        CompositeTexels(baseMask, areaMask, areaLayerColourByIndex, paintOverlay, surfaceOverlay, null, resolution, new RectInt(0, 0, resolution, resolution), composite);
+
+        WriteRoadSignedDistanceField(coordinate, roadMask, resolution);
 
         Color32[] signedDistanceField = TerrainSplatCodec.EncodeSignedDistanceField(composite, resolution, TerrainTile.TileSizeMetres);
         string signedDistanceFieldPath = TerrainTileAssets.SignedDistanceFieldPath(coordinate);
@@ -112,6 +114,36 @@ public static class TerrainCompositor
         EditorUtility.SetDirty(tile);
         EditorUtility.SetDirty(tileData);
         return heightsNeedMeshRebuild;
+    }
+
+    // Roads get their own distance field so the ground shader draws them smoothly instead of through the 2 m dual-grid edge tiles.
+    static void WriteRoadSignedDistanceField(Vector2Int coordinate, Color32[] roadMask, int resolution)
+    {
+        string roadSignedDistanceFieldPath = TerrainTileAssets.RoadSignedDistanceFieldPath(coordinate);
+        Color32[] roadOnly = null;
+        if (roadMask != null)
+        {
+            for (int texelIndex = 0; texelIndex < roadMask.Length; texelIndex++)
+            {
+                if (roadMask[texelIndex].a <= PaintedAlphaThreshold) continue;
+                if (roadOnly == null)
+                {
+                    roadOnly = new Color32[resolution * resolution];
+                    for (int fillIndex = 0; fillIndex < roadOnly.Length; fillIndex++) roadOnly[fillIndex] = new Color32(0, 0, 0, 255);
+                }
+                roadOnly[texelIndex] = new Color32(255, 0, 0, 255);
+            }
+        }
+
+        if (roadOnly == null)
+        {
+            if (File.Exists(roadSignedDistanceFieldPath)) AssetDatabase.DeleteAsset(roadSignedDistanceFieldPath);
+            return;
+        }
+
+        Color32[] roadField = TerrainSplatCodec.EncodeSignedDistanceField(roadOnly, resolution, TerrainTile.TileSizeMetres);
+        TerrainSplatCodec.WritePng(roadSignedDistanceFieldPath, roadField, resolution, true);
+        TerrainSplatCodec.StampSignedDistanceFieldImportSettings(roadSignedDistanceFieldPath, resolution);
     }
 
     // Null when the tile has no area mask; the path comes from the asset because the baker owns the file name.

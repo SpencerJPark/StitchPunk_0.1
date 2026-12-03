@@ -16,6 +16,10 @@ public class TerrainRoadProfile : ScriptableObject
     [Tooltip("Stable wobble of the surface edge.")]
     public float edgeNoiseMetres = 0.3f;
 
+    [Tooltip("Low-frequency sideways wander of the road edge in metres, about 8 m wavelength. 0 = exact spline.")]
+    [Range(0f, 1f)]
+    public float edgeWobbleMetres = 0.2f;
+
     public bool carveHeight = true;
 
     [Tooltip("Distance beyond the half width over which the carve blends back into the terrain.")]

@@ -60,6 +60,11 @@ public static class TerrainTileAssets
         return FolderOf(coordinate) + "/Tile_" + coordinate.x + "_" + coordinate.y + "_RoadMask.png";
     }
 
+    public static string RoadSignedDistanceFieldPath(Vector2Int coordinate)
+    {
+        return RoadMaskPath(coordinate).Replace("_RoadMask.png", "_RoadSdf.png");
+    }
+
     public static string SurfaceOverlayPath(Vector2Int coordinate)
     {
         return FolderOf(coordinate) + "/Tile_" + coordinate.x + "_" + coordinate.y + "_SurfaceOverlay.png";
@@ -279,6 +284,7 @@ public static class TerrainTileAssets
         groundMaterial.DisableKeyword("_SPLAT_VERTEXCOLOR");
         groundMaterial.SetFloat("_Splat", 1f);
         if (groundMaterial.HasProperty("_TerraceCornerLevels")) groundMaterial.SetTexture("_TerraceCornerLevels", null);
+        if (groundMaterial.HasProperty("_RoadSdfMap")) groundMaterial.SetTexture("_RoadSdfMap", AssetDatabase.LoadAssetAtPath<Texture2D>(RoadSignedDistanceFieldPath(coordinate)));
         EditorUtility.SetDirty(groundMaterial);
         AssetDatabase.SaveAssetIfDirty(groundMaterial);
 

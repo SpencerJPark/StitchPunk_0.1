@@ -4,7 +4,7 @@ using Unity.Mathematics;
 
 // Bakes off TerrainTile itself (which lives in the MonoBehaviours assembly, so the baker cannot be nested):
 // every tile already carries one, so no tile scene needs a new component.
-[BakingVersion("stitchpunk", 2)]
+[BakingVersion("stitchpunk", 3)]
 public class TerrainTileHeightFieldBaker : Baker<TerrainTile>
 {
     public override void Bake(TerrainTile authoring)
