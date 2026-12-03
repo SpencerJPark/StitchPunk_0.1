@@ -1,0 +1,242 @@
+// Painted/Grass  -  instanced alpha-clipped grass/wheat cards, expanded in the vertex stage on the camera right and up axes.
+// Vertex data: POSITION = card root (same on all four verts), uv0 = corner (x -0.5..0.5, y 0..1),
+// uv1 = (array slice, size scale, random 0..1, plant kind), COLOR.rgb = multiply tint.
+// One lighting evaluation per card, at the root. Only a ForwardLit pass: no shadow caster, no depth passes.
+//
+// Wind and per-card stepped sway ported from Dylearn's 3D Pixel Art Grass demo (Grass.gdshader). MIT License. Copyright (c) 2026 Dylearn.
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+// and associated documentation files, to deal in the software without restriction, including
+// without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+// and/or sell copies, subject to the above copyright notice and this permission notice being
+// included in all copies or substantial portions of the software. The software is provided
+// "as is", without warranty of any kind.
+
+Shader "Painted/Grass"
+{
+    Properties
+    {
+        [NoScaleOffset] _CardShapes ("Card shapes (array)", 2DArray) = "" {}
+        _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
+
+        [Header(Card)]
+        _CardSize ("Card size (width, height metres)", Vector) = (0.7, 0.55, 0, 0)
+        _CardLean ("Card lean (0 world up, 1 camera up)", Range(0, 1)) = 1
+        _FakePerspective ("Fake perspective squish", Range(0, 1)) = 0.3
+
+        [Header(Distance)]
+        _ReferenceDistance ("Reference distance", Float) = 40
+        _MaxScale ("Max distance scale", Float) = 3
+        _ShrinkBand ("Shrink band at survive threshold", Range(0.001, 1)) = 0.1
+        _FadeOutDistance ("Carpet fade out distance", Float) = 120
+
+        [Header(Wind)]
+        _MaxBendDegrees ("Max wind bend (degrees)", Range(0, 90)) = 60
+        _SwayDegrees ("Sway (degrees)", Range(0, 30)) = 4
+        _SwaySpeed ("Sway speed", Float) = 6
+        _WindFrameRate ("Wind Frame Rate (0 = global)", Float) = 0
+        _PressChannel ("Press channel (0 fast, 1 slow)", Range(0, 1)) = 0
+
+        [Header(Tone)]
+        _AccentSliceStart ("Accent slice start (1000 = off)", Float) = 1000
+        _AccentBrightness ("Accent brightness", Range(0, 3)) = 1.15
+
+        [Header(Lighting)]
+        _AmbientTint     ("Ambient tint", Color) = (1, 1, 1, 1)
+        _ShadowStrength  ("Main light shadow strength", Range(0, 1)) = 0.6
+        _NdotLInfluence  ("Main light N.L influence", Range(0, 1)) = 0.15
+        _PointLightBoost ("Point light boost", Range(0, 4)) = 1
+    }
+
+    SubShader
+    {
+        Tags
+        {
+            "RenderType" = "TransparentCutout"
+            "Queue" = "AlphaTest+51"
+            "RenderPipeline" = "UniversalPipeline"
+        }
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+            float4 _CardSize;
+            float4 _AmbientTint;
+            float  _Cutoff;
+            float  _CardLean;
+            float  _FakePerspective;
+            float  _ReferenceDistance;
+            float  _MaxScale;
+            float  _ShrinkBand;
+            float  _FadeOutDistance;
+            float  _MaxBendDegrees;
+            float  _SwayDegrees;
+            float  _SwaySpeed;
+            float  _WindFrameRate;
+            float  _PressChannel;
+            float  _AccentSliceStart;
+            float  _AccentBrightness;
+            float  _ShadowStrength;
+            float  _NdotLInfluence;
+            float  _PointLightBoost;
+        CBUFFER_END
+
+        #include "Include/StitchWeather.hlsl"
+        #include "Include/StitchGrassTones.hlsl"
+
+        TEXTURE2D_ARRAY(_CardShapes); SAMPLER(sampler_CardShapes);
+        ENDHLSL
+
+        // ------------------------------------------------------------------------------------
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+            ZWrite On
+            Cull Off
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex vert
+            #pragma fragment frag
+
+            // Lighting runs in the vertex stage, so _MAIN_LIGHT_SHADOWS_SCREEN (no-LOD screen shadow sample) must NOT be a variant.
+            // To light per pixel instead, comment out the next line.
+            #define GRASS_LIGHT_IN_VERTEX 1
+
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fog
+            #pragma multi_compile_instancing
+            #pragma multi_compile _ DOTS_INSTANCING_ON
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Include/PaintedGroundCore.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float2 corner     : TEXCOORD0;
+                float4 cardData   : TEXCOORD1;
+                float4 color      : COLOR;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 cardUv     : TEXCOORD0;
+                nointerpolation float  slice     : TEXCOORD1;
+                nointerpolation float3 flatColour : TEXCOORD2;
+                nointerpolation float  fogFactor : TEXCOORD3;
+#if !GRASS_LIGHT_IN_VERTEX
+                nointerpolation float3 rootWS    : TEXCOORD4;
+#endif
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings vert(Attributes IN)
+            {
+                Varyings OUT = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
+
+                float3 rootWS = TransformObjectToWorld(IN.positionOS.xyz);
+                float sliceIndex = IN.cardData.x;
+                float sizeScale = IN.cardData.y;
+                float random01 = IN.cardData.z;
+                int plantKind = (int)round(IN.cardData.w);
+
+                // Distance rule: far cards grow, and a shrinking share of them survive so coverage stays constant.
+                float cameraDistance = distance(rootWS, _WorldSpaceCameraPos);
+                float distanceScale = clamp(cameraDistance / max(_ReferenceDistance, 0.001), 1.0, max(_MaxScale, 1.0));
+                float surviveThreshold = 1.0 / (distanceScale * distanceScale);
+                float surviveFactor = saturate((surviveThreshold - random01) / max(_ShrinkBand, 0.0001));
+                float fadeStart = _FadeOutDistance * 0.9;
+                float carpetFade = 1.0 - saturate((cameraDistance - fadeStart) / max(_FadeOutDistance - fadeStart, 0.0001));
+                float sizeMultiplier = distanceScale * surviveFactor * carpetFade * sizeScale;
+
+                float3 cameraRight = UNITY_MATRIX_V[0].xyz;
+                float3 cameraUp = UNITY_MATRIX_V[1].xyz;
+                float3 cardUp = normalize(lerp(float3(0.0, 1.0, 0.0), cameraUp, _CardLean));
+
+                // Wind bend plus per-card sway, both as an angle that tilts the up axis toward the wind direction.
+                float steppedTime = StitchSteppedTime(_Time.y, _WindFrameRate, random01);
+                float gust = StitchWindAt(rootWS.xz, steppedTime);
+                float swayAngle = sin(steppedTime * _SwaySpeed + random01 * 6.2831853) * radians(_SwayDegrees) * saturate(_StitchWind.z);
+                float bendAngle = gust * radians(_MaxBendDegrees) + swayAngle;
+
+                // P4 TRAMPLE: multiply bend by (1 - press) here
+                float4 trample = StitchTrampleAt(rootWS.xz);
+                float pressAmount = lerp(trample.z, trample.w, _PressChannel);
+                bendAngle *= 1.0 - pressAmount;
+
+                float2 windDirection = StitchWindDirection();
+                float3 windDirectionWS = float3(windDirection.x, 0.0, windDirection.y);
+                float3 bentUp = normalize(cardUp * cos(bendAngle) + windDirectionWS * sin(bendAngle));
+
+                float3 widthAxis = cameraRight - bentUp * dot(cameraRight, bentUp);
+                widthAxis = normalize(widthAxis + float3(1e-5, 0.0, 0.0));
+
+                float perspectiveSquish = lerp(1.0, saturate(1.0 - abs(bendAngle) / radians(90.0)), _FakePerspective);
+
+                float2 cardSizeMetres = _CardSize.xy * sizeMultiplier;
+                float3 positionWS = rootWS
+                    + widthAxis * (IN.corner.x * cardSizeMetres.x * perspectiveSquish)
+                    + bentUp * (IN.corner.y * cardSizeMetres.y);
+                // Zero-size cards collapse to the root: degenerate triangles, clipped.
+                positionWS = (sizeMultiplier <= 0.0001) ? rootWS : positionWS;
+
+                float3 patchTone = StitchGrassToneAt(rootWS.xz, plantKind);
+                float3 accentTone = _StitchGrassToneLight[clamp(plantKind, 0, 1)].rgb * _AccentBrightness;
+                float3 toneColour = (sliceIndex >= _AccentSliceStart) ? accentTone : patchTone;
+                float3 baseColour = toneColour * IN.color.rgb;
+
+                float4 rootCS = TransformWorldToHClip(rootWS);
+                OUT.positionCS = TransformWorldToHClip(positionWS);
+                OUT.cardUv = float2(IN.corner.x + 0.5, IN.corner.y);
+                OUT.slice = sliceIndex;
+                OUT.fogFactor = ComputeFogFactor(rootCS.z);
+
+#if GRASS_LIGHT_IN_VERTEX
+                float3 lighting;
+                PaintedLighting_float(rootWS, float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(rootCS), _AmbientTint.rgb,
+                                      _ShadowStrength, _NdotLInfluence, _PointLightBoost, lighting);
+                OUT.flatColour = baseColour * lighting;
+#else
+                OUT.flatColour = baseColour;
+                OUT.rootWS = rootWS;
+#endif
+                return OUT;
+            }
+
+            half4 frag(Varyings IN) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
+
+                float4 texel = SAMPLE_TEXTURE2D_ARRAY(_CardShapes, sampler_CardShapes, IN.cardUv, IN.slice);
+                clip(texel.a - _Cutoff);
+
+#if GRASS_LIGHT_IN_VERTEX
+                float3 litColour = IN.flatColour;
+#else
+                float3 lighting;
+                PaintedLighting_float(IN.rootWS, float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
+                                      _ShadowStrength, _NdotLInfluence, _PointLightBoost, lighting);
+                float3 litColour = IN.flatColour * lighting;
+#endif
+                float3 colour = MixFog(litColour, IN.fogFactor);
+                return half4((half3)colour, 1);
+            }
+            ENDHLSL
+        }
+    }
+
+    FallBack "Hidden/Universal Render Pipeline/FallbackError"
+}
