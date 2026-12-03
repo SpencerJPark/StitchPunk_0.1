@@ -85,9 +85,7 @@ public static class GrassSandboxSceneBuilder
 
             PaintWheatField(FindTile(tiles, Vector2Int.zero), report);
             dirtRoadCellsPainted = 0;
-            Vector3[] roadCentreLinePoints = RoadCentreLinePoints();
-            foreach (TerrainTile tile in tiles) PaintDirtRoadAlongPolyline(tile, roadCentreLinePoints, RoadWidthMetresDefault);
-            report.AppendLine("dirt road painted into paintOverlay, width " + RoadWidthMetresDefault + " m (old stamped road and ribbon no longer built; the sandbox folder is deleted at the start of every build)");
+            CreateSandboxRoad(sandboxScene, tiles, report);
             EditorSceneManager.SaveScene(sandboxScene, ScenePath);
             foreach (TerrainTile tile in tiles) TerrainTileBuilder.Rebuild(tile);
 
@@ -646,6 +644,63 @@ public static class GrassSandboxSceneBuilder
         float deltaX = pointX - (segmentStart.x + segmentX * along);
         float deltaZ = pointZ - (segmentStart.z + segmentZ * along);
         return Mathf.Sqrt(deltaX * deltaX + deltaZ * deltaZ);
+    }
+
+    static void CreateSandboxRoad(Scene sandboxScene, List<TerrainTile> tiles, StringBuilder report)
+    {
+        GameObject rootObject = new GameObject("Roads");
+        SceneManager.MoveGameObjectToScene(rootObject, sandboxScene);
+        GameObject roadObject = new GameObject("SandboxRoad");
+        roadObject.transform.SetParent(rootObject.transform, false);
+        TerrainRoad road = roadObject.AddComponent<TerrainRoad>();
+        UnityEngine.Splines.Spline spline = road.Container.Spline;
+        spline.Clear();
+
+        Vector3[] centreLinePoints = RoadCentreLinePoints();
+        int knotCount = 0;
+        for (int pointIndex = 0; pointIndex < centreLinePoints.Length; pointIndex += 8)
+        {
+            AddRoadKnot(spline, centreLinePoints[pointIndex], tiles);
+            knotCount++;
+        }
+        int lastPointIndex = centreLinePoints.Length - 1;
+        if (lastPointIndex % 8 != 0)
+        {
+            AddRoadKnot(spline, centreLinePoints[lastPointIndex], tiles);
+            knotCount++;
+        }
+
+        string profilePath = SandboxFolder + "/SandboxRoadProfile.asset";
+        TerrainRoadProfile profile = AssetDatabase.LoadAssetAtPath<TerrainRoadProfile>(profilePath);
+        if (profile == null)
+        {
+            profile = ScriptableObject.CreateInstance<TerrainRoadProfile>();
+            profile.widthMetres = RoadWidthMetresDefault;
+            profile.surfaceLayer = TerrainSplatLayer.Dirt;
+            profile.carveHeight = false;
+            profile.edgeNoiseMetres = 0f;
+            profile.shoulderMetres = 2f;
+            profile.ribbonStyle = null;
+            AssetDatabase.CreateAsset(profile, profilePath);
+            AssetDatabase.SaveAssets();
+        }
+        road.profile = profile;
+        road.widthOverrideMetres = RoadWidthMetresDefault;
+        road.priority = 0;
+
+        List<TerrainRoadStamp> stamps = new List<TerrainRoadStamp>();
+        stamps.Add(TerrainRoadBaker.StampFromRoad(road));
+        foreach (TerrainTile tile in tiles) TerrainRoadBaker.BakeTile(tile, stamps);
+        report.AppendLine("road: real TerrainRoad 'Roads/SandboxRoad' in the sandbox scene, " + knotCount + " knots, width " + RoadWidthMetresDefault + " m, baked via TerrainRoadBaker.BakeTile; composite draws it as the Dirt layer");
+    }
+
+    static void AddRoadKnot(UnityEngine.Splines.Spline spline, Vector3 point, List<TerrainTile> tiles)
+    {
+        float groundHeight = 0f;
+        TerrainTile containingTile = FindTile(tiles, TerrainTile.CoordinateContaining(new Vector3(point.x, 0f, point.z)));
+        if (containingTile != null && containingTile.tileData != null)
+            groundHeight = containingTile.tileData.SampleBilinear(point.x, point.z) + TerrainTileCreator.GroundTopHeight;
+        spline.Add(new Unity.Mathematics.float3(point.x, groundHeight, point.z), UnityEngine.Splines.TangentMode.AutoSmooth);
     }
 
     // Merges into the existing overlay (wheat) and lets Composite draw the grass/dirt border like any two ground layers.

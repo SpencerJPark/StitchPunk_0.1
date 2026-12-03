@@ -19,8 +19,8 @@ public static class TerrainRoadTool
     private const int MaximumSamples = 600;
     private const double RoadListRefreshSeconds = 0.5;
     private const float NewRoadLengthMetres = 24f;
-    private const float MinimumWidthMetres = 1f;
-    private const float MaximumWidthMetres = 24f;
+    private const float MinimumWidthMetres = 1.5f;
+    private const float MaximumWidthMetres = 12f;
 
     private static readonly Color OtherRoadColour = new Color(1f, 1f, 1f, 0.35f);
     private static readonly Color OtherRoadHoverColour = new Color(1f, 1f, 1f, 0.8f);
@@ -262,9 +262,61 @@ public static class TerrainRoadTool
         }
     }
 
+    public static bool IsDraggingRoad => dragKind != DragKind.None;
+
     private static bool TryGroundUnderMouse(Vector2 mouse, out Vector3 groundPoint)
     {
-        return TerrainBrushOverlay.TryRaycastGround(HandleUtility.GUIPointToWorldRay(mouse), out groundPoint);
+        float fallbackPlaneHeight = 0f;
+        if (selectedRoad != null && selectedRoad.Container != null && selectedRoad.Container.Spline.Count > 0)
+        {
+            fallbackPlaneHeight = selectedRoad.Container.transform.TransformPoint((Vector3)(float3)selectedRoad.Container.Spline[0].Position).y;
+        }
+
+        return TryDragPointUnderMouse(mouse, fallbackPlaneHeight, out groundPoint);
+    }
+
+    private static bool TryDragPointUnderMouse(Vector2 mouse, float fallbackPlaneHeight, out Vector3 point)
+    {
+        Ray mouseRay = HandleUtility.GUIPointToWorldRay(mouse);
+        if (TerrainBrushOverlay.TryRaycastGround(mouseRay, out point))
+        {
+            return true;
+        }
+
+        Plane fallbackPlane = new Plane(Vector3.up, new Vector3(0f, fallbackPlaneHeight, 0f));
+        float hitDistance;
+        if (fallbackPlane.Raycast(mouseRay, out hitDistance))
+        {
+            point = mouseRay.GetPoint(hitDistance);
+            return true;
+        }
+
+        point = Vector3.zero;
+        return false;
+    }
+
+    private static int WidthHandleSampleIndex()
+    {
+        int middleIndex = selectedSamples.Count / 2;
+        if (selectedKnotIndex < 0 || selectedKnotIndex >= knotWorldPositions.Count || selectedSamples.Count == 0)
+        {
+            return middleIndex;
+        }
+
+        Vector3 knotWorld = knotWorldPositions[selectedKnotIndex];
+        int nearestIndex = middleIndex;
+        float nearestSquaredDistance = float.MaxValue;
+        for (int sampleIndex = 0; sampleIndex < selectedSamples.Count; sampleIndex++)
+        {
+            float squaredDistance = (selectedSamples[sampleIndex] - knotWorld).sqrMagnitude;
+            if (squaredDistance < nearestSquaredDistance)
+            {
+                nearestSquaredDistance = squaredDistance;
+                nearestIndex = sampleIndex;
+            }
+        }
+
+        return nearestIndex;
     }
 
     private static void OnSceneGui(SceneView sceneView)
@@ -329,6 +381,12 @@ public static class TerrainRoadTool
                     dragKind = DragKind.None;
                     GUIUtility.hotControl = 0;
                     currentEvent.Use();
+                    if (selectedRoad != null)
+                    {
+                        TerrainRoadEvents.Raise(selectedRoad);
+                    }
+
+                    SceneView.RepaintAll();
                 }
                 break;
             case EventType.KeyDown:
@@ -412,7 +470,7 @@ public static class TerrainRoadTool
         }
 
         BuildSelectedEdges();
-        int middleIndex = selectedSamples.Count / 2;
+        int middleIndex = WidthHandleSampleIndex();
         if (middleIndex >= leftEdge.Count || middleIndex >= rightEdge.Count)
         {
             return false;
@@ -518,15 +576,15 @@ public static class TerrainRoadTool
         }
 
         Vector3 groundPoint;
-        if (!TryGroundUnderMouse(currentEvent.mousePosition, out groundPoint))
-        {
-            return;
-        }
-
         if (dragKind == DragKind.Knot)
         {
             Spline spline = selectedRoad.Container.Spline;
-            if (selectedKnotIndex < 0 || selectedKnotIndex >= spline.Count)
+            if (selectedKnotIndex < 0 || selectedKnotIndex >= spline.Count || selectedKnotIndex >= knotWorldPositions.Count)
+            {
+                return;
+            }
+
+            if (!TryDragPointUnderMouse(currentEvent.mousePosition, knotWorldPositions[selectedKnotIndex].y, out groundPoint))
             {
                 return;
             }
@@ -538,7 +596,13 @@ public static class TerrainRoadTool
         }
         else if (dragKind == DragKind.Width && selectedSamples.Count >= 2)
         {
-            Vector3 middlePoint = selectedSamples[selectedSamples.Count / 2];
+            int widthSampleIndex = WidthHandleSampleIndex();
+            Vector3 middlePoint = selectedSamples[widthSampleIndex];
+            if (!TryDragPointUnderMouse(currentEvent.mousePosition, middlePoint.y, out groundPoint))
+            {
+                return;
+            }
+
             selectedRoad.widthOverrideMetres = TerrainRoadEditing.WidthFromHandleDrag(middlePoint, groundPoint, MinimumWidthMetres, MaximumWidthMetres);
             EditorUtility.SetDirty(selectedRoad);
             TerrainRoadEvents.Raise(selectedRoad);
@@ -724,7 +788,7 @@ public static class TerrainRoadTool
             Handles.DotHandleCap(0, position, Quaternion.identity, size, EventType.Repaint);
         }
 
-        int middleIndex = selectedSamples.Count / 2;
+        int middleIndex = WidthHandleSampleIndex();
         if (middleIndex < leftEdge.Count && middleIndex < rightEdge.Count)
         {
             Handles.color = WidthHandleColour;
@@ -743,7 +807,7 @@ public static class TerrainRoadTool
 
     private static void DrawWidthHandle(Vector3 position)
     {
-        float size = HandleUtility.GetHandleSize(position) * 0.07f;
+        float size = HandleUtility.GetHandleSize(position) * 0.09f;
         Handles.CubeHandleCap(0, position, Quaternion.identity, size, EventType.Repaint);
     }
 }

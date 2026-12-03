@@ -28,7 +28,8 @@ public static class TerrainRoadRibbonBaker
         List<TerrainRoad> ribbonRoads = new List<TerrainRoad>();
         foreach (TerrainRoad road in allRoads)
         {
-            if (road.profile == null || road.profile.ribbonStyle == null)
+            if (road.profile == null || road.profile.ribbonStyle == null
+                || road.profile.surface != TerrainRoadSurface.Ribbon)
             {
                 continue;
             }

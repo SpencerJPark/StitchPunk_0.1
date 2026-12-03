@@ -1,5 +1,7 @@
 using UnityEngine;
 
+public enum TerrainRoadSurface { DirtLayer, Ribbon }
+
 // Decal rules (ruts, edge stones) are added in phase P6 when TerrainDecalSet exists.
 [CreateAssetMenu(menuName = "Stitch Punk/Terrain/Road Profile", fileName = "TerrainRoadProfile")]
 public class TerrainRoadProfile : ScriptableObject
@@ -28,7 +30,10 @@ public class TerrainRoadProfile : ScriptableObject
     [Tooltip("255 means leave the nav default alone.")]
     public byte navCostByte = 255;
 
-    [Tooltip("Optional draped mesh road drawn on top of the painted road; null = painted road only.")]
+    [Tooltip("DirtLayer: the road is a strip of the ground's surface layer with the terrain's own drawn edge. Ribbon: legacy draped decal mesh from ribbonStyle.")]
+    public TerrainRoadSurface surface = TerrainRoadSurface.DirtLayer;
+
+    [Tooltip("Draped mesh road drawn on top of the painted road; used only when surface is Ribbon.")]
     public TerrainRoadRibbonStyle ribbonStyle;
 
     public float HalfWidthMetres => widthMetres * 0.5f;

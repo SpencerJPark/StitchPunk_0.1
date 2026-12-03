@@ -72,6 +72,11 @@ public static class TerrainRoadBaker
             return;
         }
 
+        if (TerrainRoadTool.IsDraggingRoad)
+        {
+            return;
+        }
+
         EditorApplication.update -= TickDebounce;
         updateHooked = false;
 
@@ -258,6 +263,12 @@ public static class TerrainRoadBaker
         if (heightsChanged)
         {
             TerrainTileBuilder.Rebuild(tile);
+        }
+
+        if (tileData.HasGrassCoverGrid)
+        {
+            GrassCoverGridBaker.BakeTile(tile);
+            EditorUtility.SetDirty(tileData);
         }
 
         EditorSceneManager.SaveScene(tile.gameObject.scene);
