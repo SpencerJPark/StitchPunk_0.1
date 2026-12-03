@@ -61,6 +61,8 @@ public class GrassCarpetRenderer : MonoBehaviour
     readonly GrassCoverSettings[] layerCover = new GrassCoverSettings[GrassCardPlacement.LayerCount];
     readonly GrassCoverSettings[] plantKindSettings = new GrassCoverSettings[PlantKindCount];
     readonly Material[] plantKindMaterials = new Material[PlantKindCount];
+    // Tone source per plant kind: any assigned cover counts, even one that cannot grow yet, so the ground overlay never depends on the shape set or on loaded tiles.
+    readonly GrassCoverSettings[] toneKindSettings = new GrassCoverSettings[PlantKindCount];
 
     NativeArray<GrassLayerPlacement> layerSettings;
     NativeArray<int2> coverTileCoordinates;
@@ -84,6 +86,8 @@ public class GrassCarpetRenderer : MonoBehaviour
     {
         hasFingerprint = false;
         nextInputCheckTime = 0f;
+        GatherPaletteAndTiles();
+        PushToneGlobals(forceOff);
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.update += EditModeUpdate;
 #endif
@@ -317,7 +321,9 @@ public class GrassCarpetRenderer : MonoBehaviour
         if (world == null || !world.IsCreated)
         {
             queriedWorld = null;
+            GatherPaletteAndTiles();
             if (hasDrawableData) ClearDataAndHideTones();
+            PushToneGlobals(forceOff);
             return;
         }
         if (world != queriedWorld)
@@ -363,7 +369,18 @@ public class GrassCarpetRenderer : MonoBehaviour
         {
             layerCover[layerIndex] = resolvedPalette != null ? resolvedPalette.GetLayer(layerIndex).grassCover : null;
         }
-        for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++) plantKindSettings[kindIndex] = null;
+        for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++)
+        {
+            plantKindSettings[kindIndex] = null;
+            toneKindSettings[kindIndex] = null;
+        }
+        for (int layerIndex = 0; layerIndex < GrassCardPlacement.LayerCount; layerIndex++)
+        {
+            GrassCoverSettings toneCover = layerCover[layerIndex];
+            if (toneCover == null) continue;
+            int toneKindIndex = math.clamp((int)toneCover.plantKind, 0, PlantKindCount - 1);
+            if (toneKindSettings[toneKindIndex] == null) toneKindSettings[toneKindIndex] = toneCover;
+        }
         for (int layerIndex = 0; layerIndex < GrassCardPlacement.LayerCount; layerIndex++)
         {
             GrassCoverSettings cover = layerCover[layerIndex];
@@ -477,7 +494,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         dataVersion++;
 
         RebuildMaterials(profile);
-        PushToneGlobals(forceOff || !hasDrawableData);
+        PushToneGlobals(forceOff);
     }
 
     void RebuildMaterials(TerrainPlatformProfile profile)
@@ -541,7 +558,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         Vector4[] tonePatch = new Vector4[PlantKindCount];
         for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++)
         {
-            GrassCoverSettings cover = plantKindSettings[kindIndex] != null ? plantKindSettings[kindIndex] : plantKindSettings[1 - kindIndex];
+            GrassCoverSettings cover = toneKindSettings[kindIndex] != null ? toneKindSettings[kindIndex] : toneKindSettings[1 - kindIndex];
             float overlayStrength = overlayOff || cover == null ? 0f : 1f;
             if (cover == null)
             {
@@ -567,7 +584,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         CompleteAllJobs();
         hasDrawableData = false;
         hasFingerprint = false;
-        PushToneGlobals(true);
+        PushToneGlobals(forceOff);
     }
 
     void CompleteAllJobs()
