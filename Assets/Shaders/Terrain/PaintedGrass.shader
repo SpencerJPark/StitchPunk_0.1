@@ -40,7 +40,8 @@ Shader "Painted/Grass"
         _PressChannel ("Press channel (0 fast, 1 slow)", Range(0, 1)) = 0
         _TrampleBendDegrees ("Trample bend (degrees)", Range(0, 90)) = 60
         _PressShade ("Press shade (colour multiplier at full press)", Range(0, 1)) = 0.82
-        _PressedHeightKeep ("Pressed height kept (fraction at full press)", Range(0.1, 1)) = 0.35
+        _PressKnee ("Press knee (stored press below this rises)", Range(0.01, 1)) = 0.3
+        _PressedHeightKeep ("Pressed height kept (fraction at full press)", Range(0.0, 1)) = 0.35
 
         [Header(Tone)]
         _AccentSliceStart ("Accent slice start (1000 = off)", Float) = 1000
@@ -82,6 +83,7 @@ Shader "Painted/Grass"
             float  _PressChannel;
             float  _TrampleBendDegrees;
             float  _PressShade;
+            float  _PressKnee;
             float  _PressedHeightKeep;
             float  _AccentSliceStart;
             float  _AccentBrightness;
@@ -192,7 +194,8 @@ Shader "Painted/Grass"
                 float bendAngle = windBendAmount * radians(_MaxBendDegrees) + swayAngle2;
 
                 float4 trample = StitchTrampleAt(rootWS.xz);
-                float pressAmount = lerp(trample.z, trample.w, _PressChannel);
+                float storedPress = lerp(trample.z, trample.w, _PressChannel);
+                float pressAmount = smoothstep(0.0, max(_PressKnee, 0.01), storedPress);
                 // Wind (signed) fades out as the card is pressed; the trample tilt is added as a vector so a negative gust still sums correctly.
                 float windAngle = bendAngle * (1.0 - pressAmount);
                 float pressHeightScale = lerp(1.0, _PressedHeightKeep, pressAmount);

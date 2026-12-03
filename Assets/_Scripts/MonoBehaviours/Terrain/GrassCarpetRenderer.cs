@@ -23,6 +23,8 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int WindFrameRateId = Shader.PropertyToID("_WindFrameRate");
     static readonly int PressChannelId = Shader.PropertyToID("_PressChannel");
     static readonly int PressShadeId = Shader.PropertyToID("_PressShade");
+    static readonly int PressedHeightKeepId = Shader.PropertyToID("_PressedHeightKeep");
+    static readonly int PressKneeId = Shader.PropertyToID("_PressKnee");
     static readonly int AccentSliceStartId = Shader.PropertyToID("_AccentSliceStart");
     static readonly int FadeOutDistanceId = Shader.PropertyToID("_FadeOutDistance");
     static readonly int ReferenceDistanceId = Shader.PropertyToID("_ReferenceDistance");
@@ -684,12 +686,13 @@ public class GrassCarpetRenderer : MonoBehaviour
             if (cover == null) continue;
             if (!foundFast && cover.pressChannel == GrassPressChannel.FastB)
             {
-                fastChannelSeconds = cover.recoverySeconds;
+                // The card stays flat while stored press is above the knee, so the stored value needs 1/(1-knee) longer to keep the visible recovery at recoverySeconds.
+                fastChannelSeconds = cover.recoverySeconds / (1f - cover.EffectivePressKnee);
                 foundFast = true;
             }
             else if (!foundSlow && cover.pressChannel == GrassPressChannel.SlowA)
             {
-                slowChannelSeconds = cover.recoverySeconds;
+                slowChannelSeconds = cover.recoverySeconds / (1f - cover.EffectivePressKnee);
                 foundSlow = true;
             }
         }
@@ -738,7 +741,9 @@ public class GrassCarpetRenderer : MonoBehaviour
         SetFloatIfPresent(material, MaxBendDegreesId, cover.maxBendDegrees);
         SetFloatIfPresent(material, WindFrameRateId, cover.windFramesPerSecond);
         SetFloatIfPresent(material, PressChannelId, (float)(int)cover.pressChannel);
-        SetFloatIfPresent(material, PressShadeId, cover.pressShade);
+        SetFloatIfPresent(material, PressShadeId, cover.EffectivePressShade);
+        SetFloatIfPresent(material, PressedHeightKeepId, cover.EffectivePressedHeightKeep);
+        SetFloatIfPresent(material, PressKneeId, cover.EffectivePressKnee);
         SetFloatIfPresent(material, AccentSliceStartId, cover.shapeSet.AccentSliceCount > 0 ? cover.shapeSet.ShapeSliceCount : 1000f);
         SetFloatIfPresent(material, FadeOutDistanceId, profile.grassFadeOutDistanceMetres);
         SetFloatIfPresent(material, ReferenceDistanceId, 40f);

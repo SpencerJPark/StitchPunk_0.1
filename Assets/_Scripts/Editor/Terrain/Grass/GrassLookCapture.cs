@@ -19,7 +19,7 @@ public static partial class GrassLookCapture
     const int SheetCellWidth = 640;
     const int SheetCellHeight = 360;
     const int SheetColumns = 3;
-    const int SheetRows = 6;
+    const int SheetRows = 7;
     const int StripFrameCount = 6;
     const double SettleSeconds = 0.7;
     const double StripIntervalSeconds = 1.0 / 3.0;
@@ -40,14 +40,19 @@ public static partial class GrassLookCapture
     const float PosePitchDegrees = 26f;
     const float PoseDistanceMetres = 40f;
     const float VehicleDistanceMetres = 57f;
-    const int PoseViewCount = 4;
+    const int PoseViewCount = 6;
     const int PoseFirstStepIndex = 4 + StripFrameCount;
     const float RoadEdgeTargetWorldX = -28f;
     static readonly Vector3 RoadEdgeTarget = new Vector3(RoadEdgeTargetWorldX, 0f, RoadCentreLineZ(RoadEdgeTargetWorldX));
     static readonly Vector3 PlateauRimTarget = new Vector3(-30f, 1.5f, 15f);
     static readonly Vector3 WheatEdgeTarget = new Vector3(12f, 0f, -26f);
 
-    enum ViewKind { Near, Default, Far, ZoomedIn, Strip, RoadEdge, PlateauRim, WheatEdge, Vehicle, RoadTopDown }
+    // Sandbox plateau (GrassSandboxSceneBuilder.CreatePlateauWithRamp): corners x -34..-8, z 15..38, top 3 m. The ramp sits on edge 0
+    // (the z=15 south edge) at its midpoint x=-21, 6 m wide, protruding 9 m south, so it covers x -24..-18, z 6..15.
+    static readonly Vector3 RampTarget = new Vector3(-21f, 1.5f, 10.5f);
+    static readonly Vector3 PlateauTopTarget = new Vector3(-21f, 3f, 26.5f);
+
+    enum ViewKind { Near, Default, Far, ZoomedIn, Strip, RoadEdge, PlateauRim, WheatEdge, Vehicle, Ramp, PlateauTop, RoadTopDown }
 
     const float RoadTopDownWidthMetres = 30f;
     const float RoadTopDownCameraHeightMetres = 120f;
@@ -167,6 +172,8 @@ public static partial class GrassLookCapture
         steps.Add(new CaptureStep { kind = ViewKind.PlateauRim, fileSuffix = "plateaurim", settleSeconds = SettleSeconds });
         steps.Add(new CaptureStep { kind = ViewKind.WheatEdge, fileSuffix = "wheatedge", settleSeconds = SettleSeconds });
         steps.Add(new CaptureStep { kind = ViewKind.Vehicle, fileSuffix = "vehicle", settleSeconds = SettleSeconds });
+        steps.Add(new CaptureStep { kind = ViewKind.Ramp, fileSuffix = "ramp", settleSeconds = SettleSeconds });
+        steps.Add(new CaptureStep { kind = ViewKind.PlateauTop, fileSuffix = "plateautop", settleSeconds = SettleSeconds });
         steps.Add(new CaptureStep { kind = ViewKind.RoadTopDown, fileSuffix = "roadtopdown", settleSeconds = SettleSeconds });
         poseFrames = new Texture2D[PoseViewCount];
 
@@ -1206,6 +1213,9 @@ public static partial class GrassLookCapture
             case ViewKind.RoadEdge: lookTarget = RoadEdgeTarget; yawDegrees = 0f; break;
             case ViewKind.PlateauRim: lookTarget = PlateauRimTarget; yawDegrees = 0f; break;
             case ViewKind.WheatEdge: lookTarget = WheatEdgeTarget; break;
+            // Yaw 0 looks +Z from the south, the low side, so the ramp rises away from the camera.
+            case ViewKind.Ramp: lookTarget = RampTarget; yawDegrees = 0f; break;
+            case ViewKind.PlateauTop: lookTarget = PlateauTopTarget; yawDegrees = 0f; break;
             case ViewKind.Vehicle:
                 // No follow-camera pitch is authored in code, so the default view's own pitch stands in for it.
                 pitchDegrees = defaultViewForward.y < -0.01f ? Mathf.Asin(-defaultViewForward.y) * Mathf.Rad2Deg : PosePitchDegrees;
@@ -1432,13 +1442,13 @@ public static partial class GrassLookCapture
         {
             DrawCell(sheetPixels, sheetWidth, stripIndex % SheetColumns, 2 + stripIndex / SheetColumns, stripFrames[stripIndex], "STRIP " + stripIndex + " CENTRE CROP");
         }
-        string[] poseLabels = { "ROAD EDGE", "PLATEAU RIM", "WHEAT EDGE", "VEHICLE" };
+        string[] poseLabels = { "ROAD EDGE", "PLATEAU RIM", "WHEAT EDGE", "VEHICLE", "RAMP", "PLATEAU TOP" };
         for (int poseIndex = 0; poseIndex < PoseViewCount; poseIndex++)
         {
             DrawCell(sheetPixels, sheetWidth, poseIndex % SheetColumns, 4 + poseIndex / SheetColumns, poseFrames[poseIndex], poseLabels[poseIndex]);
         }
-        DrawCell(sheetPixels, sheetWidth, 1, 5, roadTopDownFrame, "ROAD TOP-DOWN");
-        DrawCell(sheetPixels, sheetWidth, 2, 5, roadTopDownBlockedFrame, "ROAD TOP-DOWN + BLOCKED CELLS");
+        DrawCell(sheetPixels, sheetWidth, 1, 6, roadTopDownFrame, "ROAD TOP-DOWN");
+        DrawCell(sheetPixels, sheetWidth, 2, 6, roadTopDownBlockedFrame, "ROAD TOP-DOWN + BLOCKED CELLS");
         if (referenceTexture != null) UnityEngine.Object.DestroyImmediate(referenceTexture);
 
         Texture2D sheet = new Texture2D(sheetWidth, sheetHeight, TextureFormat.RGB24, false);

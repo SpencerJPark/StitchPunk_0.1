@@ -57,6 +57,14 @@ public class GrassCoverSettings : ScriptableObject
     public float pressShade = 0.82f;
     [Min(0f), Tooltip("Seconds a pressed patch takes to stand back up.")]
     public float recoverySeconds = 1.5f;
+    [Range(0f, 1f), Tooltip("Fraction of card height kept when fully pressed; 0 means use the plant-kind default.")]
+    public float pressedHeightKeep = 0f;
+    [Range(0f, 0.95f), Tooltip("Stored press below which the card stays flat before rising; 0 means use the plant-kind default.")]
+    public float pressKnee = 0f;
+
+    public float EffectivePressedHeightKeep => pressedHeightKeep > 0f ? pressedHeightKeep : (plantKind == GrassPlantKind.Wheat ? 0.15f : 0.35f);
+    public float EffectivePressKnee => pressKnee > 0f ? pressKnee : (plantKind == GrassPlantKind.Wheat ? 0.3f : 0.6f);
+    public float EffectivePressShade => plantKind == GrassPlantKind.Wheat ? Mathf.Min(pressShade, 0.7f) : pressShade;
 
     public bool CanGrow => cardsPerSquareMetre > 0f && shapeSet != null && shapeSet.ShapeSliceCount > 0;
 }

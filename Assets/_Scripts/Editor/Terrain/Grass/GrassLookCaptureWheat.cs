@@ -9,7 +9,26 @@ using UnityEngine;
 // then frames the flattened circle 6/30/60 s after it closes plus a second strip over it at the 30 s frame.
 public static partial class GrassLookCapture
 {
-    enum WheatPhase { Settle, StandingStrip, EdgeSettle, WalkSettle, Walk, Wait, CircleStrip }
+    enum WheatPhase { Settle, StandingStrip, EdgeSettle, WalkSettle, Walk, Wait, CircleStrip, DiscSettle, DiscStamp, DiscWait }
+
+    // Matches the wheat default of GrassCoverSettings (EffectivePressKnee); the visual press is smoothstep(0, knee, stored).
+    const float WheatPressKnee = 0.3f;
+    const float WheatHoldSeconds = 90f;
+    const float WheatRingInnerRadiusMetres = 4.4f;
+    const float WheatRingPassSpacingMetres = 0.6f;
+    const int WheatRingPassCount = 3;
+    const double WheatRingPassSeconds = 6.0;
+    const float WheatDiscRadiusMetres = 4f;
+    const float WheatDiscSpiralPitchMetres = 0.8f;
+    const float WheatDiscStampSpacingMetres = 0.4f;
+    const double WheatDiscStampSeconds = 8.0;
+    const float WheatDiscCentreOffsetMetres = 14f;
+    const float WheatArcHalfLengthMetres = 2.5f;
+    const float WheatArcHalfThicknessMetres = 0.9f;
+    const float WheatControlHalfSideMetres = 1.5f;
+    const float WheatControlCentreOffsetMetres = 7.8f;
+    const int WheatDiscFrameCount = 4;
+    static readonly double[] WheatDiscFrameDelaySeconds = { 6.0, 30.0, 60.0, 100.0 };
 
     const float WheatCircleRadiusMetres = 5f;
     const byte WheatCoverLayerByte = 4;
@@ -17,17 +36,16 @@ public static partial class GrassLookCapture
     const float WheatCircleRectangleSideMetres = 10f;
     const float TrampleRectangleLongSideMetres = 14f;
     const float TrampleRectangleShortSideMetres = 6f;
-    const double WheatWalkSeconds = 6.0;
+    const double WheatWalkSeconds = WheatRingPassSeconds * WheatRingPassCount;
     const int WheatRingSamplePoints = 24;
-    const float WheatInsideHalfSideMetres = 3f;
-    const float WheatCropHalfSideMetres = WheatCircleRadiusMetres + WalkerRadiusMetres;
-    const float WheatOutsideCentreOffsetMetres = 12f;
+    const float WheatCropHalfSideMetres = WheatRingInnerRadiusMetres + WheatRingPassSpacingMetres * (WheatRingPassCount - 1) + WalkerRadiusMetres;
     const int WheatCropUpscale = 3;
     const int WheatFrameCount = 3;
-    const double WheatRunHardSeconds = 170.0;
+    const double WheatRunHardSeconds = 420.0;
     const double WheatSettleCapMarginSeconds = 3.0;
-    const int WheatTextLineBudget = 15;
-    const int WheatSheetCellRows = 5;
+    const int WheatTextLineBudget = 26;
+    const int WheatSheetCellRows = 7;
+    const int WheatSheetTextRows = 2;
     static readonly double[] WheatFrameDelaySeconds = { 6.0, 30.0, 60.0 };
 
     static WheatPhase wheatPhase;
@@ -43,9 +61,15 @@ public static partial class GrassLookCapture
     static Texture2D[] wheatFrames;
     static Texture2D[] wheatCrops;
     static Texture2D wheatEdgeFrame;
-    static RectInt wheatInsideRect;
-    static RectInt wheatOutsideRect;
+    static RectInt wheatArcRect;
+    static RectInt wheatControlRect;
     static RectInt wheatCircleRect;
+    static Vector3 wheatDiscCentre;
+    static RectInt wheatDiscRect;
+    static List<Vector3> wheatDiscStampPoints;
+    static int wheatDiscStampCursor;
+    static Texture2D[] wheatDiscFrames;
+    static Texture2D[] wheatDiscCrops;
     static List<string> wheatStatLines;
     static StringBuilder wheatReport;
 
@@ -89,6 +113,9 @@ public static partial class GrassLookCapture
         wheatCircleStrip = new Texture2D[StripFrameCount];
         wheatFrames = new Texture2D[WheatFrameCount];
         wheatCrops = new Texture2D[WheatFrameCount];
+        wheatDiscFrames = new Texture2D[WheatDiscFrameCount];
+        wheatDiscCrops = new Texture2D[WheatDiscFrameCount];
+        wheatArcRect = new RectInt(0, 0, 0, 0);
         wheatEdgeFrame = null;
         wheatStatLines = new List<string>();
         WheatFieldCentre = WheatFieldDefaultCentre;
@@ -211,10 +238,15 @@ public static partial class GrassLookCapture
 
     static void PoseWheatCameraOnFieldCentre()
     {
+        PoseWheatCameraOnPoint(WheatFieldCentre);
+    }
+
+    static void PoseWheatCameraOnPoint(Vector3 lookTarget)
+    {
         Quaternion rotation = Quaternion.Euler(PosePitchDegrees, 0f, 0f);
         DisableCinemachineBrains();
         gameCamera.transform.rotation = rotation;
-        gameCamera.transform.position = WheatFieldCentre - rotation * Vector3.forward * PoseDistanceMetres;
+        gameCamera.transform.position = lookTarget - rotation * Vector3.forward * PoseDistanceMetres;
         gameCamera.fieldOfView = PoseFieldOfView;
     }
 
@@ -299,7 +331,7 @@ public static partial class GrassLookCapture
                 case WheatPhase.Wait:
                     if (wheatFrameCursor >= WheatFrameCount)
                     {
-                        FinishWheat(null);
+                        BeginWheatDiscScenario(now);
                         return;
                     }
                     if (now < wheatCloseTime + WheatFrameDelaySeconds[wheatFrameCursor]) return;
@@ -322,6 +354,36 @@ public static partial class GrassLookCapture
                     wheatNextTime = now + StripIntervalSeconds;
                     if (wheatStripIndex >= StripFrameCount) wheatPhase = WheatPhase.Wait;
                     return;
+
+                case WheatPhase.DiscSettle:
+                    if (now < wheatNextTime) return;
+                    if (now < wheatSettleCap && !HasRingSettledOrCapHit()) return;
+                    wheatDiscRect = WheatProjectGroundRectangle(wheatDiscCentre, WheatDiscRadiusMetres + WalkerRadiusMetres, WheatDiscRadiusMetres + WalkerRadiusMetres);
+                    wheatDiscStampCursor = 0;
+                    wheatWalkStart = now;
+                    wheatPhase = WheatPhase.DiscStamp;
+                    return;
+
+                case WheatPhase.DiscStamp:
+                    StampWheatDiscSpiralUpTo(Math.Min((now - wheatWalkStart) / WheatDiscStampSeconds, 1.0));
+                    if (now - wheatWalkStart >= WheatDiscStampSeconds)
+                    {
+                        wheatCloseTime = now;
+                        wheatFrameCursor = 0;
+                        wheatPhase = WheatPhase.DiscWait;
+                    }
+                    return;
+
+                case WheatPhase.DiscWait:
+                    if (wheatFrameCursor >= WheatDiscFrameCount)
+                    {
+                        FinishWheat(null);
+                        return;
+                    }
+                    if (now < wheatCloseTime + WheatDiscFrameDelaySeconds[wheatFrameCursor]) return;
+                    CaptureWheatDiscFrame(wheatFrameCursor, now - wheatCloseTime);
+                    wheatFrameCursor++;
+                    return;
             }
         }
         catch (Exception exception)
@@ -334,13 +396,84 @@ public static partial class GrassLookCapture
 
     static void StampWheatWalkerAt(double elapsedSeconds)
     {
-        float angleRadians = (float)(elapsedSeconds / WheatWalkSeconds) * Mathf.PI * 2f;
-        Vector3 walkerPosition = WheatFieldCentre + new Vector3(Mathf.Cos(angleRadians), 0f, Mathf.Sin(angleRadians)) * WheatCircleRadiusMetres;
+        int passIndex = Math.Min((int)(elapsedSeconds / WheatRingPassSeconds), WheatRingPassCount - 1);
+        float angleRadians = (float)((elapsedSeconds - passIndex * WheatRingPassSeconds) / WheatRingPassSeconds) * Mathf.PI * 2f;
+        float passRadiusMetres = WheatRingInnerRadiusMetres + passIndex * WheatRingPassSpacingMetres;
+        Vector3 walkerPosition = WheatFieldCentre + new Vector3(Mathf.Cos(angleRadians), 0f, Mathf.Sin(angleRadians)) * passRadiusMetres;
         Vector2 tangentXZ = new Vector2(-Mathf.Sin(angleRadians), Mathf.Cos(angleRadians));
         trampleRenderer.DebugStamp(walkerPosition, tangentXZ, WalkerRadiusMetres);
     }
 
+    static void BeginWheatDiscScenario(double now)
+    {
+        Vector3 discTarget = WheatFieldCentre + new Vector3(-WheatDiscCentreOffsetMetres, 0f, 0f);
+        Vector3 foundCentre;
+        bool discFound = TryFindUniformCoverRectangle(WheatCoverLayerByte, WheatCircleRectangleSideMetres, WheatCircleRectangleSideMetres, discTarget, out foundCentre);
+        wheatDiscCentre = discFound ? foundCentre : discTarget;
+        wheatStatLines.Add(DescribeCoverRectangleSearch("wheat disc", WheatCoverLayerByte, WheatCircleRectangleSideMetres, WheatCircleRectangleSideMetres, discFound, foundCentre)
+            + " DIST FROM RING " + Vector3.Distance(wheatDiscCentre, WheatFieldCentre).ToString("F1"));
+
+        wheatDiscStampPoints = new List<Vector3>();
+        float spiralAngleRadians = 0f;
+        float spiralRadiusMetres = 0f;
+        while (spiralRadiusMetres <= WheatDiscRadiusMetres)
+        {
+            wheatDiscStampPoints.Add(wheatDiscCentre + new Vector3(Mathf.Cos(spiralAngleRadians), 0f, Mathf.Sin(spiralAngleRadians)) * spiralRadiusMetres);
+            spiralAngleRadians += WheatDiscStampSpacingMetres / Mathf.Max(spiralRadiusMetres, WheatDiscStampSpacingMetres);
+            spiralRadiusMetres = WheatDiscSpiralPitchMetres * spiralAngleRadians / (Mathf.PI * 2f);
+        }
+
+        PoseWheatCameraOnPoint(wheatDiscCentre);
+        ResetRingSettleTracking();
+        wheatNextTime = now + SettleSeconds;
+        wheatSettleCap = now + SettleSeconds + RingSettleCapSeconds + WheatSettleCapMarginSeconds;
+        wheatPhase = WheatPhase.DiscSettle;
+    }
+
+    static void StampWheatDiscSpiralUpTo(double fractionDone)
+    {
+        int stampCountWanted = Mathf.CeilToInt((float)fractionDone * wheatDiscStampPoints.Count);
+        while (wheatDiscStampCursor < stampCountWanted)
+        {
+            Vector3 point = wheatDiscStampPoints[wheatDiscStampCursor];
+            Vector3 previousPoint = wheatDiscStampPoints[Mathf.Max(wheatDiscStampCursor - 1, 0)];
+            Vector3 heading = point - previousPoint;
+            Vector2 headingXZ = heading.sqrMagnitude < 0.0001f ? Vector2.right : new Vector2(heading.x, heading.z).normalized;
+            trampleRenderer.DebugStamp(point, headingXZ, WalkerRadiusMetres);
+            wheatDiscStampCursor++;
+        }
+    }
+
+    static float WheatVisualPress(float storedValue)
+    {
+        float normalised = Mathf.Clamp01(storedValue / WheatPressKnee);
+        return normalised * normalised * (3f - 2f * normalised);
+    }
+
+    static float WheatExpectedStoredAfter(double secondsSinceStamp)
+    {
+        float decaySeconds = WheatHoldSeconds / (1f - WheatPressKnee);
+        return Mathf.Clamp01(1f - (float)secondsSinceStamp / decaySeconds);
+    }
+
+    static float MeanSlowAOnCircle(Vector3 centre, float radiusMetres)
+    {
+        float slowSum = 0f;
+        for (int pointIndex = 0; pointIndex < WheatRingSamplePoints; pointIndex++)
+        {
+            float angleRadians = pointIndex / (float)WheatRingSamplePoints * Mathf.PI * 2f;
+            Vector2 point = new Vector2(centre.x + Mathf.Cos(angleRadians) * radiusMetres, centre.z + Mathf.Sin(angleRadians) * radiusMetres);
+            slowSum += trampleRenderer.SampleFieldAtWorld(point).w;
+        }
+        return slowSum / WheatRingSamplePoints;
+    }
+
     static RectInt WheatProjectGroundSquare(Vector3 centre, float halfSideMetres)
+    {
+        return WheatProjectGroundRectangle(centre, halfSideMetres, halfSideMetres);
+    }
+
+    static RectInt WheatProjectGroundRectangle(Vector3 centre, float halfSizeXMetres, float halfSizeZMetres)
     {
         gameCamera.aspect = RenderWidth / (float)RenderHeight;
         float minX = float.MaxValue;
@@ -351,7 +484,7 @@ public static partial class GrassLookCapture
         {
             float signX = (cornerIndex & 1) == 0 ? -1f : 1f;
             float signZ = (cornerIndex & 2) == 0 ? -1f : 1f;
-            Vector3 viewport = gameCamera.WorldToViewportPoint(centre + new Vector3(signX * halfSideMetres, 0f, signZ * halfSideMetres));
+            Vector3 viewport = gameCamera.WorldToViewportPoint(centre + new Vector3(signX * halfSizeXMetres, 0f, signZ * halfSizeZMetres));
             minX = Mathf.Min(minX, viewport.x * RenderWidth);
             maxX = Mathf.Max(maxX, viewport.x * RenderWidth);
             minY = Mathf.Min(minY, viewport.y * RenderHeight);
@@ -367,11 +500,13 @@ public static partial class GrassLookCapture
 
     static void ComputeWheatRects()
     {
-        wheatInsideRect = WheatProjectGroundSquare(WheatFieldCentre, WheatInsideHalfSideMetres);
-        wheatOutsideRect = WheatProjectGroundSquare(WheatFieldCentre + new Vector3(WheatOutsideCentreOffsetMetres, 0f, 0f), WheatInsideHalfSideMetres);
+        // The camera looks +z from the south, so the ring's south arc is its nearest part and nothing standing hides it.
+        float middleRadiusMetres = WheatRingInnerRadiusMetres + WheatRingPassSpacingMetres;
+        wheatArcRect = WheatProjectGroundRectangle(WheatFieldCentre + new Vector3(0f, 0f, -middleRadiusMetres), WheatArcHalfLengthMetres, WheatArcHalfThicknessMetres);
+        wheatControlRect = WheatProjectGroundSquare(WheatFieldCentre + new Vector3(WheatControlCentreOffsetMetres, 0f, 0f), WheatControlHalfSideMetres);
         wheatCircleRect = WheatProjectGroundSquare(WheatFieldCentre, WheatCropHalfSideMetres);
         wheatStatLines.Add("CAM POS " + FormatTramplePoint(gameCamera.transform.position) + " FWD " + FormatTramplePoint(gameCamera.transform.forward));
-        wheatStatLines.Add("RECT INSIDE " + RectText(wheatInsideRect) + " OUTSIDE " + RectText(wheatOutsideRect) + " CIRCLE " + RectText(wheatCircleRect));
+        wheatStatLines.Add("RECT ARC " + RectText(wheatArcRect) + " CONTROL " + RectText(wheatControlRect) + " CIRCLE " + RectText(wheatCircleRect));
     }
 
     static string RectText(RectInt rect)
@@ -387,33 +522,53 @@ public static partial class GrassLookCapture
         string delayText = WheatFrameDelaySeconds[frameIndex].ToString("F0");
         WritePng(frame, "P5_" + roundLabel + "_wheat_" + delayText + "s.png");
 
-        Color32[] cropRegion = ExtractRegion(frame.GetPixels32(), wheatCircleRect);
-        Texture2D cropTexture = new Texture2D(wheatCircleRect.width * WheatCropUpscale, wheatCircleRect.height * WheatCropUpscale, TextureFormat.RGB24, false);
+        Texture2D cropTexture = UpscaledWheatCrop(frame, wheatCircleRect);
+        wheatCrops[frameIndex] = cropTexture;
+        WritePng(cropTexture, "P5_" + roundLabel + "_wheat_crop_" + delayText + "s.png");
+
+        float ringSlowMean = MeanSlowAOnCircle(WheatFieldCentre, WheatCircleRadiusMetres);
+        Vector2 untouchedPoint = new Vector2(WheatFieldCentre.x + WheatControlCentreOffsetMetres, WheatFieldCentre.z);
+        wheatStatLines.Add("SLOW A MEAN ON RING T " + delayText + " S (REAL " + elapsedSinceClose.ToString("F2") + "): "
+            + ringSlowMean.ToString("F3") + " VISUAL " + WheatVisualPress(ringSlowMean).ToString("F3")
+            + " UNTOUCHED POINT " + trampleRenderer.SampleFieldAtWorld(untouchedPoint).w.ToString("F3"));
+    }
+
+    static Texture2D UpscaledWheatCrop(Texture2D frame, RectInt region)
+    {
+        Color32[] cropRegion = ExtractRegion(frame.GetPixels32(), region);
+        Texture2D cropTexture = new Texture2D(region.width * WheatCropUpscale, region.height * WheatCropUpscale, TextureFormat.RGB24, false);
         Color32[] upscaled = new Color32[cropTexture.width * cropTexture.height];
         for (int rowIndex = 0; rowIndex < cropTexture.height; rowIndex++)
         {
             for (int columnIndex = 0; columnIndex < cropTexture.width; columnIndex++)
             {
                 upscaled[rowIndex * cropTexture.width + columnIndex] =
-                    cropRegion[(rowIndex / WheatCropUpscale) * wheatCircleRect.width + columnIndex / WheatCropUpscale];
+                    cropRegion[(rowIndex / WheatCropUpscale) * region.width + columnIndex / WheatCropUpscale];
             }
         }
         cropTexture.SetPixels32(upscaled);
         cropTexture.Apply();
-        wheatCrops[frameIndex] = cropTexture;
-        WritePng(cropTexture, "P5_" + roundLabel + "_wheat_crop_" + delayText + "s.png");
+        return cropTexture;
+    }
 
-        float slowSum = 0f;
-        for (int pointIndex = 0; pointIndex < WheatRingSamplePoints; pointIndex++)
-        {
-            float angleRadians = pointIndex / (float)WheatRingSamplePoints * Mathf.PI * 2f;
-            Vector2 ringPoint = new Vector2(WheatFieldCentre.x + Mathf.Cos(angleRadians) * WheatCircleRadiusMetres,
-                WheatFieldCentre.z + Mathf.Sin(angleRadians) * WheatCircleRadiusMetres);
-            slowSum += trampleRenderer.SampleFieldAtWorld(ringPoint).w;
-        }
-        Vector2 untouchedPoint = new Vector2(WheatFieldCentre.x + WheatOutsideCentreOffsetMetres, WheatFieldCentre.z);
-        wheatStatLines.Add("SLOW A MEAN ON RING T " + delayText + " S (REAL " + elapsedSinceClose.ToString("F2") + "): "
-            + (slowSum / WheatRingSamplePoints).ToString("F3") + " UNTOUCHED POINT " + trampleRenderer.SampleFieldAtWorld(untouchedPoint).w.ToString("F3"));
+    static void CaptureWheatDiscFrame(int frameIndex, double elapsedSinceClose)
+    {
+        Texture2D frame = RenderFrame();
+        wheatDiscFrames[frameIndex] = frame;
+        framesCaptured++;
+        string delayText = WheatDiscFrameDelaySeconds[frameIndex].ToString("F0");
+        WritePng(frame, "P5_" + roundLabel + "_disc_" + delayText + "s.png");
+        Texture2D cropTexture = UpscaledWheatCrop(frame, wheatDiscRect);
+        wheatDiscCrops[frameIndex] = cropTexture;
+        WritePng(cropTexture, "P5_" + roundLabel + "_disc_crop_" + delayText + "s.png");
+
+        float discRingSlow = MeanSlowAOnCircle(wheatDiscCentre, WheatDiscRadiusMetres * 0.75f);
+        float centreSlow = trampleRenderer.SampleFieldAtWorld(new Vector2(wheatDiscCentre.x + 0.4f, wheatDiscCentre.z + 0.4f)).w;
+        float expectedStored = WheatExpectedStoredAfter(WheatDiscFrameDelaySeconds[frameIndex]);
+        wheatStatLines.Add("DISC T " + delayText + " S (REAL " + elapsedSinceClose.ToString("F2") + ") SLOW A RING " + discRingSlow.ToString("F3")
+            + " CENTRE " + centreSlow.ToString("F3"));
+        wheatStatLines.Add("  VISUAL MEASURED RING " + WheatVisualPress(discRingSlow).ToString("F3") + " CENTRE " + WheatVisualPress(centreSlow).ToString("F3")
+            + " EXPECTED STORED " + expectedStored.ToString("F3") + " VISUAL " + WheatVisualPress(expectedStored).ToString("F3"));
     }
 
     static string WheatMotionLine(string name, Texture2D[] frames, RectInt rect)
@@ -445,7 +600,7 @@ public static partial class GrassLookCapture
     static void BuildWheatSheet(string sheetPath, List<string> statLines)
     {
         int sheetWidth = SheetCellWidth * SheetColumns;
-        int sheetHeight = SheetCellHeight * (WheatSheetCellRows + 1);
+        int sheetHeight = SheetCellHeight * (WheatSheetCellRows + WheatSheetTextRows);
         Color32[] sheetPixels = new Color32[sheetWidth * sheetHeight];
         Color32 backgroundColour = new Color32(24, 24, 28, 255);
         for (int pixelIndex = 0; pixelIndex < sheetPixels.Length; pixelIndex++) sheetPixels[pixelIndex] = backgroundColour;
@@ -473,6 +628,16 @@ public static partial class GrassLookCapture
         cellCaptions.Add("CIRCLE STRIP 0 AT 30 S");
         cellTextures.Add(wheatCircleStrip[StripFrameCount - 1]);
         cellCaptions.Add("CIRCLE STRIP " + (StripFrameCount - 1) + " AT 30 S");
+        for (int frameIndex = 0; frameIndex < WheatDiscFrameCount; frameIndex++)
+        {
+            cellTextures.Add(wheatDiscFrames[frameIndex]);
+            cellCaptions.Add("DISC T " + WheatDiscFrameDelaySeconds[frameIndex].ToString("F0") + " S");
+        }
+        for (int frameIndex = 0; frameIndex < WheatDiscFrameCount; frameIndex++)
+        {
+            cellTextures.Add(wheatDiscCrops[frameIndex]);
+            cellCaptions.Add("DISC CROP 3X T " + WheatDiscFrameDelaySeconds[frameIndex].ToString("F0") + " S");
+        }
 
         for (int cellIndex = 0; cellIndex < cellTextures.Count && cellIndex < SheetColumns * WheatSheetCellRows; cellIndex++)
         {
@@ -499,13 +664,15 @@ public static partial class GrassLookCapture
         try
         {
             List<string> statLines = new List<string>(wheatStatLines);
-            statLines.Add("EXPECTATION: FLATTENED CARDS STAND STILL SO INSIDE MOTION SHOULD BE NEAR 0; OUTSIDE SHOWS NORMAL WIND SWAY.");
-            if (wheatInsideRect.width > 0)
+            statLines.Add("EXPECTATION: FLATTENED CARDS STAND STILL SO ARC MOTION SHOULD BE NEAR 0; CONTROL (STANDING WHEAT) SHOWS NORMAL WIND SWAY.");
+            statLines.Add("DISC: HOLD 90 S THEN LINEAR DECAY OVER 90/(1-KNEE) = " + (WheatHoldSeconds / (1f - WheatPressKnee)).ToString("F1")
+                + " S; VISUAL = SMOOTHSTEP(0, " + WheatPressKnee.ToString("F1") + ", STORED). VISUAL 1.0 UNTIL ABOUT 90 S, SO THE 100 S FRAME STARTS TO RISE (STAMPS ARE UP TO 8 S OLDER THAN THE CLOSE TIME).");
+            if (wheatArcRect.width > 0)
             {
-                statLines.Add(WheatMotionLine("STANDING INSIDE", wheatStandingStrip, wheatInsideRect));
-                statLines.Add(WheatMotionLine("STANDING OUTSIDE", wheatStandingStrip, wheatOutsideRect));
-                statLines.Add(WheatMotionLine("CIRCLE 30 S INSIDE (EXPECT NEAR 0)", wheatCircleStrip, wheatInsideRect));
-                statLines.Add(WheatMotionLine("CIRCLE 30 S OUTSIDE", wheatCircleStrip, wheatOutsideRect));
+                statLines.Add(WheatMotionLine("STANDING ARC", wheatStandingStrip, wheatArcRect));
+                statLines.Add(WheatMotionLine("STANDING CONTROL", wheatStandingStrip, wheatControlRect));
+                statLines.Add(WheatMotionLine("ARC 30 S (EXPECT NEAR 0)", wheatCircleStrip, wheatArcRect));
+                statLines.Add(WheatMotionLine("CONTROL 30 S", wheatCircleStrip, wheatControlRect));
             }
             BuildWheatSheet(sheetPath, statLines);
             File.WriteAllText(Path.Combine(outputFolder, "P5_" + roundLabel + "_stats.txt"), string.Join("\n", statLines) + "\n");
@@ -553,6 +720,10 @@ public static partial class GrassLookCapture
         DestroyAll(wheatCircleStrip);
         DestroyAll(wheatFrames);
         DestroyAll(wheatCrops);
+        DestroyAll(wheatDiscFrames);
+        DestroyAll(wheatDiscCrops);
+        wheatDiscFrames = null;
+        wheatDiscCrops = null;
         if (wheatEdgeFrame != null) UnityEngine.Object.DestroyImmediate(wheatEdgeFrame);
         wheatStandingStrip = null;
         wheatCircleStrip = null;
