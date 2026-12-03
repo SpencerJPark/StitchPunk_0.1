@@ -67,6 +67,20 @@ public class GrassCarpetRenderer : MonoBehaviour
     readonly List<byte[]> staleChecksumArrays = new List<byte[]>();
     public int ActiveChunkCount => activeChunks.Count;
     public int WantedChunkCount => wantedChunks.Count;
+
+    public string DescribeNearestCards(Vector3 worldPoint, int count)
+    {
+        int2 chunkCoordinate = GrassCardPlacement.ChunkCoordinateOf(new float2(worldPoint.x, worldPoint.z));
+        if (!activeChunks.TryGetValue(chunkCoordinate, out GrassChunk chunk) || !chunk.drawable || !chunk.vertices.IsCreated)
+            return "no drawable chunk at " + chunkCoordinate;
+        int cardTotal = chunk.cardCount.IsCreated ? chunk.cardCount[0] : 0;
+        System.Text.StringBuilder builder = new System.Text.StringBuilder();
+        builder.AppendLine("chunk " + chunkCoordinate + " cards " + cardTotal + " drawMatrix translation (0,0,0) identity, mesh bounds " + chunk.mesh.bounds);
+        int shown = math.min(count, cardTotal);
+        for (int cardIndex = 0; cardIndex < shown; cardIndex++)
+            builder.AppendLine("card " + cardIndex + " root " + (Vector3)chunk.vertices[cardIndex * GrassCardPlacement.VerticesPerCard].position);
+        return builder.ToString();
+    }
     public int TotalBuiltCardCount
     {
         get
@@ -400,6 +414,48 @@ public class GrassCarpetRenderer : MonoBehaviour
         heightFields.Dispose();
     }
 
+    // TerrainTileData.coordinate is 0,0 in every baked sandbox asset, so keying by it collapsed all tiles onto one slot.
+    // Trust it only when non-zero; otherwise read "Tile_X_Y_Data" from the asset name, then the live tile's position.
+    static Vector2Int ResolveTileCoordinate(TerrainTileData tileData, TerrainTile liveTile)
+    {
+        if (tileData.coordinate != Vector2Int.zero) return tileData.coordinate;
+        string[] nameParts = tileData.name.Split('_');
+        int parsedX;
+        int parsedY;
+        if (nameParts.Length >= 3 && nameParts[0] == "Tile" && int.TryParse(nameParts[1], out parsedX) && int.TryParse(nameParts[2], out parsedY))
+            return new Vector2Int(parsedX, parsedY);
+        if (liveTile != null)
+        {
+            Vector3 position = liveTile.transform.position;
+            return new Vector2Int(Mathf.RoundToInt(position.x / TerrainTileData.TileSizeMetres), Mathf.RoundToInt(position.z / TerrainTileData.TileSizeMetres));
+        }
+        return tileData.coordinate;
+    }
+
+    public string DescribeCoverAt(Vector3 worldPoint)
+    {
+        if (!coverCells.IsCreated || !coverTileCoordinates.IsCreated) return "cover arrays not created";
+        float2 worldXZ = new float2(worldPoint.x, worldPoint.z);
+        int2 tileCoordinate = TerrainNavWindowMath.TileCoordinateOf(new float3(worldXZ.x, 0f, worldXZ.y), TerrainTileData.TileSizeMetres);
+        int slotIndex = -1;
+        for (int index = 0; index < coverTileCoordinates.Length; index++)
+        {
+            if (math.all(coverTileCoordinates[index] == tileCoordinate)) { slotIndex = index; break; }
+        }
+        if (slotIndex < 0) return "tile " + tileCoordinate + " has no slot; slots=" + coverTileCoordinates.Length;
+        int cellByteOffset = GrassCoverGrid.CellByteOffsetInTile(worldXZ, tileCoordinate);
+        int cellIndex = cellByteOffset / TerrainTileData.GrassCoverBytesPerCell;
+        int row = cellIndex / TerrainTileData.GrassCoverCellsPerSide;
+        int column = cellIndex % TerrainTileData.GrassCoverCellsPerSide;
+        int byteIndex = slotIndex * TerrainTileData.GrassCoverByteCount + cellByteOffset;
+        string assetLayer = "no asset";
+        if (gatheredTiles.TryGetValue(new Vector2Int(tileCoordinate.x, tileCoordinate.y), out TerrainTileData tileData) && tileData.HasGrassCoverGrid)
+            assetLayer = tileData.grassCoverCells[cellByteOffset].ToString() + " (" + tileData.name + ")";
+        return "tile " + tileCoordinate + " slot " + slotIndex + " row " + row + " column " + column
+            + " jobLayer " + coverCells[byteIndex] + " jobArea " + coverCells[byteIndex + 1] + " assetLayer " + assetLayer
+            + " slots=" + coverTileCoordinates.Length;
+    }
+
     void GatherPaletteAndTiles()
     {
         gatheredTiles.Clear();
@@ -408,14 +464,16 @@ public class GrassCarpetRenderer : MonoBehaviour
         {
             foreach (TerrainTileData tileData in coverTileData)
             {
-                if (tileData != null) gatheredTiles[tileData.coordinate] = tileData;
+                if (tileData != null) gatheredTiles[ResolveTileCoordinate(tileData, null)] = tileData;
             }
         }
         TerrainTile[] liveTiles = FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude);
         foreach (TerrainTile tile in liveTiles)
         {
             if (resolvedPalette == null && tile.palette != null) resolvedPalette = tile.palette;
-            if (tile.tileData != null && !gatheredTiles.ContainsKey(tile.tileData.coordinate)) gatheredTiles.Add(tile.tileData.coordinate, tile.tileData);
+            if (tile.tileData == null) continue;
+            Vector2Int liveCoordinate = ResolveTileCoordinate(tile.tileData, tile);
+            if (!gatheredTiles.ContainsKey(liveCoordinate)) gatheredTiles.Add(liveCoordinate, tile.tileData);
         }
 
         for (int layerIndex = 0; layerIndex < GrassCardPlacement.LayerCount; layerIndex++)

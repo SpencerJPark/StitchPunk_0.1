@@ -47,7 +47,17 @@ public static class GrassLookCapture
     static readonly Vector3 PlateauRimTarget = new Vector3(-30f, 1.5f, 15f);
     static readonly Vector3 WheatEdgeTarget = new Vector3(12f, 0f, -26f);
 
-    enum ViewKind { Near, Default, Far, ZoomedIn, Strip, RoadEdge, PlateauRim, WheatEdge, Vehicle }
+    enum ViewKind { Near, Default, Far, ZoomedIn, Strip, RoadEdge, PlateauRim, WheatEdge, Vehicle, RoadTopDown }
+
+    const float RoadTopDownWidthMetres = 30f;
+    const float RoadTopDownCameraHeightMetres = 120f;
+    const float CoverCellMetres = 0.5f;
+    const float CoverTileMetres = 100f;
+    const int RoadTopDownColumnBandHalfWidthPixels = 10;
+    static Texture2D roadTopDownFrame;
+    static Texture2D roadTopDownBlockedFrame;
+    static bool savedOrthographic;
+    static float savedOrthographicSize;
 
     struct CaptureStep
     {
@@ -157,11 +167,14 @@ public static class GrassLookCapture
         steps.Add(new CaptureStep { kind = ViewKind.PlateauRim, fileSuffix = "plateaurim", settleSeconds = SettleSeconds });
         steps.Add(new CaptureStep { kind = ViewKind.WheatEdge, fileSuffix = "wheatedge", settleSeconds = SettleSeconds });
         steps.Add(new CaptureStep { kind = ViewKind.Vehicle, fileSuffix = "vehicle", settleSeconds = SettleSeconds });
+        steps.Add(new CaptureStep { kind = ViewKind.RoadTopDown, fileSuffix = "roadtopdown", settleSeconds = SettleSeconds });
         poseFrames = new Texture2D[PoseViewCount];
 
         savedPosition = gameCamera.transform.position;
         savedRotation = gameCamera.transform.rotation;
         savedFieldOfView = gameCamera.fieldOfView;
+        savedOrthographic = gameCamera.orthographic;
+        savedOrthographicSize = gameCamera.orthographicSize;
         savedTargetTexture = gameCamera.targetTexture;
         savedZoomCurrentOffset = ZoomCurrentOffsetField != null ? (float)ZoomCurrentOffsetField.GetValue(zoomController) : DefaultZoomOffset;
         disabledBrains = new List<Behaviour>();
@@ -308,6 +321,8 @@ public static class GrassLookCapture
         gameCamera.transform.position = savedPosition;
         gameCamera.transform.rotation = savedRotation;
         gameCamera.fieldOfView = savedFieldOfView;
+        gameCamera.orthographic = savedOrthographic;
+        gameCamera.orthographicSize = savedOrthographicSize;
 
         switch (step.kind)
         {
@@ -333,6 +348,7 @@ public static class GrassLookCapture
         currentZoomPath = null;
         if (IsZoomView(step.kind)) currentZoomPath = PoseZoomViewOrFallBack(step.kind);
         else if (step.kind == ViewKind.ZoomedIn) PoseCameraAsZoomedIn();
+        else if (step.kind == ViewKind.RoadTopDown) PoseCameraForRoadTopDown();
         else if (step.kind >= ViewKind.RoadEdge) PoseCameraForSandboxView(step.kind);
     }
 
@@ -372,7 +388,7 @@ public static class GrassLookCapture
     static void CaptureCurrentStep(CaptureStep step)
     {
         string zoomPath = currentZoomPath;
-        bool isPoseView = step.kind >= ViewKind.RoadEdge;
+        bool isPoseView = step.kind >= ViewKind.RoadEdge && step.kind != ViewKind.RoadTopDown;
 
         if (step.kind == ViewKind.Strip) stripCaptureTimes.Add(EditorApplication.timeSinceStartup);
         Texture2D frame = RenderFrame();
@@ -408,6 +424,13 @@ public static class GrassLookCapture
             stripFramesThirds[stripIndex] = thirdsCrop;
             WritePng(crop, "P3_" + roundLabel + "_" + step.fileSuffix + ".png");
             WritePng(thirdsCrop, "P3_" + roundLabel + "_" + step.fileSuffix + "_thirds.png");
+        }
+        else if (step.kind == ViewKind.RoadTopDown)
+        {
+            roadTopDownFrame = frame;
+            WritePng(frame, "P3_" + roundLabel + "_roadtopdown.png");
+            roadTopDownBlockedFrame = BuildBlockedCellsFrameAndMeasure(frame);
+            WritePng(roadTopDownBlockedFrame, "P3_" + roundLabel + "_roadtopdown_blocked.png");
         }
         else if (isPoseView)
         {
@@ -460,6 +483,129 @@ public static class GrassLookCapture
     static float RoadCentreLineZ(float worldX)
     {
         return -3f + 4f * Mathf.Sin(0.08f * worldX);
+    }
+
+    static bool IsBrownPixel(Color32 pixel)
+    {
+        bool nearWhite = pixel.r >= 235 && pixel.g >= 235 && pixel.b >= 235;
+        bool magenta = pixel.r > 200 && pixel.b > 200 && pixel.g < 80;
+        return !nearWhite && !magenta && pixel.r - pixel.g >= 10;
+    }
+
+    // Straight down, orthographic, 30 m wide. Euler(90,0,0) makes camera up = world +Z, so texture row 0 (bottom) is the smallest z.
+    static void PoseCameraForRoadTopDown()
+    {
+        DisableCinemachineBrains();
+        gameCamera.orthographic = true;
+        gameCamera.orthographicSize = RoadTopDownWidthMetres * 0.5f * RenderHeight / RenderWidth;
+        gameCamera.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        gameCamera.transform.position = new Vector3(RoadEdgeTarget.x, RoadTopDownCameraHeightMetres, RoadEdgeTarget.z);
+    }
+
+    // Returns 0..255 layer byte for the 0.5 m cover cell under a world XZ, or -1 when the tile or its cover grid is missing.
+    static int LookUpCoverLayerByte(Dictionary<Vector2Int, TerrainTileData> tilesByCoordinate, float worldX, float worldZ)
+    {
+        Vector2Int tileCoordinate = new Vector2Int(Mathf.RoundToInt(worldX / CoverTileMetres), Mathf.RoundToInt(worldZ / CoverTileMetres));
+        TerrainTileData tileData;
+        if (!tilesByCoordinate.TryGetValue(tileCoordinate, out tileData) || !tileData.HasGrassCoverGrid) return -1;
+        float minCornerX = tileCoordinate.x * CoverTileMetres - CoverTileMetres * 0.5f;
+        float minCornerZ = tileCoordinate.y * CoverTileMetres - CoverTileMetres * 0.5f;
+        int column = Mathf.Clamp(Mathf.FloorToInt((worldX - minCornerX) / CoverCellMetres), 0, TerrainTileData.GrassCoverCellsPerSide - 1);
+        int row = Mathf.Clamp(Mathf.FloorToInt((worldZ - minCornerZ) / CoverCellMetres), 0, TerrainTileData.GrassCoverCellsPerSide - 1);
+        return tileData.grassCoverCells[(row * TerrainTileData.GrassCoverCellsPerSide + column) * TerrainTileData.GrassCoverBytesPerCell];
+    }
+
+    // World XZ per pixel is computed analytically from the ortho frame, no second render. Returns the red-tinted copy.
+    static Texture2D BuildBlockedCellsFrameAndMeasure(Texture2D frame)
+    {
+        Color32[] untintedPixels = frame.GetPixels32();
+        Color32[] tintedPixels = (Color32[])untintedPixels.Clone();
+        int frameWidth = frame.width;
+        int frameHeight = frame.height;
+        float metresPerPixel = RoadTopDownWidthMetres / frameWidth;
+        float heightMetres = metresPerPixel * frameHeight;
+        float centreX = RoadEdgeTarget.x;
+        float centreZ = RoadEdgeTarget.z;
+
+        Dictionary<Vector2Int, TerrainTileData> tilesByCoordinate = new Dictionary<Vector2Int, TerrainTileData>();
+        if (carpetRenderer != null && carpetRenderer.coverTileData != null)
+        {
+            foreach (TerrainTileData tileData in carpetRenderer.coverTileData)
+            {
+                if (tileData != null) tilesByCoordinate[tileData.coordinate] = tileData;
+            }
+        }
+        if (tilesByCoordinate.Count == 0)
+        {
+            doneReport.AppendLine("road top-down: no cover tile data on the carpet renderer, blocked image is untinted, no measurement");
+            Texture2D untintedCopy = new Texture2D(frameWidth, frameHeight, TextureFormat.RGB24, false);
+            untintedCopy.SetPixels32(tintedPixels);
+            untintedCopy.Apply();
+            return untintedCopy;
+        }
+
+        int centreColumn = frameWidth / 2;
+        int bandFirstColumn = centreColumn - RoadTopDownColumnBandHalfWidthPixels;
+        int bandEndColumn = centreColumn + RoadTopDownColumnBandHalfWidthPixels;
+        double brownZSum = 0; int brownRowCount = 0; float brownMinZ = float.MaxValue; float brownMaxZ = float.MinValue;
+        double blockedZSum = 0; int blockedRowCount = 0; float blockedMinZ = float.MaxValue; float blockedMaxZ = float.MinValue;
+        int missingCoverPixelCount = 0;
+
+        for (int row = 0; row < frameHeight; row++)
+        {
+            float worldZ = centreZ + ((row + 0.5f) / frameHeight - 0.5f) * heightMetres;
+            int brownPixelsInBand = 0;
+            for (int column = 0; column < frameWidth; column++)
+            {
+                float worldX = centreX + ((column + 0.5f) / frameWidth - 0.5f) * RoadTopDownWidthMetres;
+                int layerByte = LookUpCoverLayerByte(tilesByCoordinate, worldX, worldZ);
+                if (layerByte < 0) missingCoverPixelCount++;
+                bool blocked = layerByte == TerrainTileData.GrassCoverNoLayer;
+                int pixelIndex = row * frameWidth + column;
+                if (blocked)
+                {
+                    Color32 original = untintedPixels[pixelIndex];
+                    tintedPixels[pixelIndex] = new Color32((byte)((original.r + 255) / 2), (byte)(original.g / 2), (byte)(original.b / 2), 255);
+                }
+                if (column >= bandFirstColumn && column < bandEndColumn && IsBrownPixel(untintedPixels[pixelIndex])) brownPixelsInBand++;
+                if (column == centreColumn && blocked)
+                {
+                    blockedZSum += worldZ; blockedRowCount++;
+                    blockedMinZ = Mathf.Min(blockedMinZ, worldZ); blockedMaxZ = Mathf.Max(blockedMaxZ, worldZ);
+                }
+            }
+            if (brownPixelsInBand * 2 > bandEndColumn - bandFirstColumn)
+            {
+                brownZSum += worldZ; brownRowCount++;
+                brownMinZ = Mathf.Min(brownMinZ, worldZ); brownMaxZ = Mathf.Max(brownMaxZ, worldZ);
+            }
+        }
+
+        doneReport.AppendLine("road top-down: centre x=" + centreX.ToString("F2") + " z=" + centreZ.ToString("F2") + " metres/pixel=" + metresPerPixel.ToString("F5")
+            + " ortho width=" + RoadTopDownWidthMetres.ToString("F1") + " m; world XZ computed analytically (up = +z, row 0 = smallest z)");
+        if (missingCoverPixelCount > 0)
+        {
+            doneReport.AppendLine("road top-down: " + missingCoverPixelCount + " pixels had no cover tile/grid (frame may cross a tile boundary or tile unbaked)");
+        }
+        if (brownRowCount > 0 && blockedRowCount > 0)
+        {
+            double brownCentroidZ = brownZSum / brownRowCount;
+            double blockedCentroidZ = blockedZSum / blockedRowCount;
+            doneReport.AppendLine("road top-down centre column (x " + (centreX - RoadTopDownColumnBandHalfWidthPixels * metresPerPixel).ToString("F2") + ".."
+                + (centreX + RoadTopDownColumnBandHalfWidthPixels * metresPerPixel).ToString("F2") + "): brown centroid z=" + brownCentroidZ.ToString("F3")
+                + " blocked centroid z=" + blockedCentroidZ.ToString("F3") + " difference (brown minus blocked)=" + (brownCentroidZ - blockedCentroidZ).ToString("F3") + " m");
+            doneReport.AppendLine("  brown band z " + brownMinZ.ToString("F3") + ".." + brownMaxZ.ToString("F3") + " (" + brownRowCount + " rows)"
+                + "; blocked band z " + blockedMinZ.ToString("F3") + ".." + blockedMaxZ.ToString("F3") + " (" + blockedRowCount + " rows)");
+        }
+        else
+        {
+            doneReport.AppendLine("road top-down centre column: brownRows=" + brownRowCount + " blockedRows=" + blockedRowCount + ", no centroid difference possible");
+        }
+
+        Texture2D tintedTexture = new Texture2D(frameWidth, frameHeight, TextureFormat.RGB24, false);
+        tintedTexture.SetPixels32(tintedPixels);
+        tintedTexture.Apply();
+        return tintedTexture;
     }
 
     static float MeasureBrownFractionInMiddleThird(Texture2D frame)
@@ -609,7 +755,13 @@ public static class GrassLookCapture
             gameCamera.transform.position = savedPosition;
             gameCamera.transform.rotation = savedRotation;
             gameCamera.fieldOfView = savedFieldOfView;
+            gameCamera.orthographic = savedOrthographic;
+            gameCamera.orthographicSize = savedOrthographicSize;
         }
+        if (roadTopDownFrame != null) UnityEngine.Object.DestroyImmediate(roadTopDownFrame);
+        if (roadTopDownBlockedFrame != null) UnityEngine.Object.DestroyImmediate(roadTopDownBlockedFrame);
+        roadTopDownFrame = null;
+        roadTopDownBlockedFrame = null;
         if (zoomController != null) zoomController.SetOffsetInstant(savedZoomCurrentOffset);
         if (captureTexture != null) UnityEngine.Object.DestroyImmediate(captureTexture);
         captureTexture = null;
@@ -723,6 +875,8 @@ public static class GrassLookCapture
         {
             DrawCell(sheetPixels, sheetWidth, poseIndex % SheetColumns, 4 + poseIndex / SheetColumns, poseFrames[poseIndex], poseLabels[poseIndex]);
         }
+        DrawCell(sheetPixels, sheetWidth, 1, 5, roadTopDownFrame, "ROAD TOP-DOWN");
+        DrawCell(sheetPixels, sheetWidth, 2, 5, roadTopDownBlockedFrame, "ROAD TOP-DOWN + BLOCKED CELLS");
         if (referenceTexture != null) UnityEngine.Object.DestroyImmediate(referenceTexture);
 
         Texture2D sheet = new Texture2D(sheetWidth, sheetHeight, TextureFormat.RGB24, false);
