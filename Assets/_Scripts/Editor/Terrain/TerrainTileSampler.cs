@@ -71,6 +71,18 @@ public class TerrainTileSampler : ITerrainScatterSampler
         return new Vector3(-slopeAlongX, 1f, -slopeAlongZ).normalized;
     }
 
+    public byte AreaIdAt(float worldX, float worldZ)
+    {
+        if (areaMask == null || !WorldRect.Contains(new Vector2(worldX, worldZ)))
+        {
+            return TerrainAreaRasterizer.NoArea;
+        }
+
+        int texelX = Mathf.Clamp((int)((worldX - WorldRect.xMin) / WorldRect.width * resolution), 0, resolution - 1);
+        int texelY = Mathf.Clamp((int)((worldZ - WorldRect.yMin) / WorldRect.height * resolution), 0, resolution - 1);
+        return areaMask[texelY * resolution + texelX].r;
+    }
+
     public bool TryGetBiome(float worldX, float worldZ, out float dirt, out float grass, out float forest, out float stone)
     {
         float special1;

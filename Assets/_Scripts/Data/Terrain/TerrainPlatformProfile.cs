@@ -73,6 +73,14 @@ public class TerrainPlatformProfile : ScriptableObject
     [Tooltip("Interactable props (scatter markers) allowed on one tile.")]
     public int maxInteractablePropsPerTile = 600;
 
+    [Min(0f)]
+    [Tooltip("Grass carpet cards per square metre this platform may draw; a layer's own density is clamped to it. Existing assets that never saved this read the PC default.")]
+    public float maxGrassCardsPerSquareMetre = 8f;
+
+    [Min(1f)]
+    [Tooltip("Camera distance past which the whole grass carpet has shrunk to nothing.")]
+    public float grassFadeOutDistanceMetres = 120f;
+
     private static TerrainPlatformProfile cachedDefault;
 
     public static TerrainPlatformProfile Active
@@ -115,6 +123,8 @@ public class TerrainPlatformProfile : ScriptableObject
                 profile.maxRibbonVerticesPerTile = 4000;
                 profile.targetFrameMilliseconds = 16.6f;
                 profile.maxInteractablePropsPerTile = 300;
+                profile.maxGrassCardsPerSquareMetre = 5f;
+                profile.grassFadeOutDistanceMetres = 90f;
                 break;
             case TerrainPlatformTier.Switch:
                 profile.maxResidentTerrainMegabytesForNineTiles = 96;
@@ -131,6 +141,8 @@ public class TerrainPlatformProfile : ScriptableObject
                 profile.maxRibbonVerticesPerTile = 3000;
                 profile.targetFrameMilliseconds = 33.3f;
                 profile.maxInteractablePropsPerTile = 150;
+                profile.maxGrassCardsPerSquareMetre = 3f;
+                profile.grassFadeOutDistanceMetres = 60f;
                 break;
             default:
                 break;

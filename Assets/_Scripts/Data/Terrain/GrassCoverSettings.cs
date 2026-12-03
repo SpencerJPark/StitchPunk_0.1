@@ -1,0 +1,58 @@
+using UnityEngine;
+
+public enum GrassPlantKind
+{
+    Grass = 0,
+    Wheat = 1
+}
+
+public enum GrassPressChannel
+{
+    FastB = 0,
+    SlowA = 1
+}
+
+[CreateAssetMenu(menuName = "Stitch Punk/Terrain/Grass Cover Settings", fileName = "GrassCoverSettings")]
+public class GrassCoverSettings : ScriptableObject
+{
+    [Tooltip("Card shapes and accent slices the carpet draws from.")]
+    public GrassCardShapeSet shapeSet;
+    [Min(0f), Tooltip("Card density; 0 grows nothing.")]
+    public float cardsPerSquareMetre = 6f;
+    [Min(0.01f), Tooltip("Width of one grass card in metres.")]
+    public float cardWidthMetres = 0.7f;
+    [Min(0.01f), Tooltip("Height of one grass card in metres.")]
+    public float cardHeightMetres = 0.55f;
+    [Range(0f, 1f), Tooltip("Chance a card uses an accent slice (flower, weed) instead of a plain shape slice.")]
+    public float accentChance = 1f / 60f;
+    [Tooltip("Which plant this cover draws; wheat reads rows and ripeness differently from grass.")]
+    public GrassPlantKind plantKind = GrassPlantKind.Grass;
+
+    [Header("Colour")]
+    [Tooltip("Tone of the dark patches. The same tones also tint the ground under the carpet.")]
+    public Color toneDark = new Color(0.16f, 0.36f, 0.17f, 1f);
+    [Tooltip("Tone outside the dark and light patches. The same tones also tint the ground under the carpet.")]
+    public Color toneBase = new Color(0.27f, 0.50f, 0.22f, 1f);
+    [Tooltip("Tone of the light patches. The same tones also tint the ground under the carpet.")]
+    public Color toneLight = new Color(0.45f, 0.66f, 0.28f, 1f);
+    [Min(0.1f), Tooltip("Size of one colour patch in metres.")]
+    public float patchSizeMetres = 6f;
+    [Range(0f, 1f), Tooltip("Patch noise below this picks the dark tone.")]
+    public float darkThreshold = 0.35f;
+    [Range(0f, 1f), Tooltip("Patch noise above this picks the light tone; between the thresholds picks the base tone.")]
+    public float lightThreshold = 0.65f;
+
+    [Header("Response")]
+    [Range(0f, 90f), Tooltip("Largest bend a card takes from wind or a press, in degrees.")]
+    public float maxBendDegrees = 60f;
+    [Min(0f), Tooltip("How hard the grass resists bending; higher bends less.")]
+    public float stiffness = 1f;
+    [Min(0f), Tooltip("Frame rate of the stepped wind sway.")]
+    public float windFramesPerSecond = 3f;
+    [Tooltip("Which press channel flattens this grass when something walks through it.")]
+    public GrassPressChannel pressChannel = GrassPressChannel.FastB;
+    [Min(0f), Tooltip("Seconds a pressed patch takes to stand back up.")]
+    public float recoverySeconds = 1.5f;
+
+    public bool CanGrow => cardsPerSquareMetre > 0f && shapeSet != null && shapeSet.ShapeSliceCount > 0;
+}
