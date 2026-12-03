@@ -320,6 +320,7 @@ Shader "Painted/Ground"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Include/PaintedGroundCore.hlsl"
+            #include "Include/StitchGrassTones.hlsl"
 
             TEXTURE2D(_BaseTex);        SAMPLER(sampler_BaseTex);   // shared by all colour layers
             TEXTURE2D(_LayerRTex);
@@ -638,6 +639,7 @@ Shader "Painted/Ground"
                 // (so the per-layer rim, hatch and drift settings read 0 there).
                 float4 layerWeights = float4(1, 0, 0, 0);
                 float  layerCoverage = 0;
+                float  groundSpecial1Weight = 0;
                 float  edgeDebugTileTransition = 0.0;
                 float  edgeDebugWallCut = 0.0;
                 float  edgeDebugBandMask = 0.0;
@@ -698,6 +700,7 @@ Shader "Painted/Ground"
                                             1.0 - float4(edgeCornerTopLeftSample.a, edgeCornerTopRightSample.a, edgeCornerBottomRightSample.a, edgeCornerBottomLeftSample.a),
                                             edgeCellCoordinate, 43.0, layerAColour, col, ink, rim, col, ink, rim, layerCoverage);
                 layerWeights *= 1.0 - layerCoverage;
+                groundSpecial1Weight = layerCoverage;
             #endif
 
                 // Dual-grid cells straddling a plateau wall would blend both plateaus; paint and geometry agree, so cut hard at the wall instead.
@@ -739,6 +742,9 @@ Shader "Painted/Ground"
             #endif
                 col = lerp(col, hardColour, wallCutAmount);
                 layerWeights = lerp(layerWeights, hardWeights, wallCutAmount);
+            #if defined(_GROUND_SPECIAL1)
+                groundSpecial1Weight = lerp(groundSpecial1Weight, hardSpecial1Coverage, wallCutAmount);
+            #endif
                 ink *= 1.0 - wallCutAmount;
                 rim *= 1.0 - wallCutAmount;
                 float3 edgeDebugCornersInsideMax = max(max(step(0.5, edgeCornerTopLeft), step(0.5, edgeCornerTopRight)), max(step(0.5, edgeCornerBottomRight), step(0.5, edgeCornerBottomLeft)));
@@ -1252,6 +1258,12 @@ Shader "Painted/Ground"
                     float strokePresent = step(0.15, strokeGapRandom) * step(wallFootDistance, strokeLength);
                     col = lerp(col, _FootHatchColor.rgb, saturate(strokeOnStripe * strokePresent * footHatchStrength * 0.85));
                 }
+
+                // ---- grass / wheat tone overlay (strength 0 when the globals are unset) ----
+                col = lerp(col, StitchGrassToneAt(wxz, 0), layerWeights.y * _StitchGrassTonePatch[0].w);
+            #if defined(_GROUND_SPECIAL1)
+                col = lerp(col, StitchGrassToneAt(wxz, 1), groundSpecial1Weight * _StitchGrassTonePatch[1].w);
+            #endif
 
                 // ---- lighting -------------------------------------------------------------
                 float3 lighting;

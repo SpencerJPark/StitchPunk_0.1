@@ -36,6 +36,7 @@ static const float kUniformRimThreshold            = 0.1;
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl"
+#include "Assets/Shaders/Terrain/Include/StitchClouds.hlsl"
 
 struct CelEdgeConstants
 {
@@ -189,7 +190,7 @@ void CelShadedLightingCore(
 
     float4 shadowCoord = TransformWorldToShadowCoord(positionWS);
     Light mainLight = GetMainLight(shadowCoord);
-    color = CalculateCelShading(mainLight, surface);
+    color = CalculateCelShading(mainLight, surface) * StitchCloudSunMultiplier(positionWS, mainLight.direction);
 
     uint additionalLightCount = min(_AdditionalLightsCount.x, 8); // Cap at 8 for safety
 
@@ -230,7 +231,8 @@ void CelShadedUniformCore(
 
     float4 shadowCoord = TransformWorldToShadowCoord(positionWS);
     Light mainLight = GetMainLight(shadowCoord);
-    float3 accumulated = CalculateCelShadingUniform(mainLight, normal, view, shininess, rimStrength);
+    float3 accumulated = CalculateCelShadingUniform(mainLight, normal, view, shininess, rimStrength)
+        * StitchCloudSunMultiplier(positionWS, mainLight.direction);
 
     // Reads _AdditionalLightsCount directly rather than the keyword-gated
     // GetAdditionalLightsCount(), same as CelShadedLightingCore — deliberate, so point
