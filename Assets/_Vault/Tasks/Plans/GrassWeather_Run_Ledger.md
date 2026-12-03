@@ -456,3 +456,23 @@ probably visible; not a clean exit capture.
 
 Open: P4 exit capture on open meadow; P5 look round (wheat circle held 60 s) and budget numbers; P6 close.
 Sandbox assets on disk include the owner's unsaved road state (masks baked from an unsaved scene).
+
+## 2026-12-02 Tall wheat asset (owner: "wheat should be taller, 1.5 to 2 m"); session stopped on usage limit
+
+- `GrassWheatSpriteGenerator.cs`: four generated vector wheat silhouettes, 64 x 192 (`Wheat_Stalks_A..D`), bolder
+  second pass (first pass was 2 to 3 px stalks). Contact sheet `Logs/GrassWeather/wheat_sprites.png`.
+- Shape set builder used `sprite.textureRect` (trimmed, differs per sprite); now `sprite.rect`.
+- Wheat dials: cardsPerSquareMetre 8 -> 6; cardWidthMetres 0.5 -> 0.6; cardHeightMetres 1.1 -> 1.75 (x 0.85 to
+  1.15 per card = 1.49 to 2.01 m); maxBendDegrees 35 -> 25.
+- `GrassSandboxSceneBuilder.RefreshWheatAssetsAndReport()` updates wheat in place without a rebuild (the owner's
+  hand-edited road survives). Run: 4 sprites, 4 slices, array built.
+- Captures find their own all-grass / all-wheat rectangle from the cover grid.
+
+`BeginWheat("p5")` sheet `Logs/GrassWeather/P5_p5_sheet.png`: the field reads as tall ragged golden wheat with
+tone bands; the wheat edge is straight. Crop circle: slow channel A on the ring 0.87 at 6 s, 0.54 at 30 s, 0.18
+at 60 s, so it fades faster than "flat for a minute and a half"; the ring is only faintly visible at 6 s and not
+at 30 or 60 s. **H3 not met.** The "inside" motion number measured the untrampled centre of the ring, so "a
+flattened card is still" is unproven.
+
+Not done: clean P4 trample capture on open meadow (`BeginTrample` not rerun after the aim fix), wheat circle
+readability and hold time, `BeginBudget`, `GrassWheatSetup` (not run), P6 close.

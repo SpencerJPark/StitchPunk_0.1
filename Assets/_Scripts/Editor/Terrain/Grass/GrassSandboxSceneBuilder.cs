@@ -495,10 +495,10 @@ public static class GrassSandboxSceneBuilder
     {
         if (wheat)
         {
-            settings.cardsPerSquareMetre = 8f;
-            settings.cardWidthMetres = 0.5f;
-            settings.cardHeightMetres = 1.1f;
-            settings.maxBendDegrees = 35f;
+            settings.cardsPerSquareMetre = 6f;
+            settings.cardWidthMetres = 0.6f;
+            settings.cardHeightMetres = 1.75f;
+            settings.maxBendDegrees = 25f;
             settings.pressChannel = GrassPressChannel.SlowA;
             settings.recoverySeconds = 90f;
             settings.accentChance = 0f;
@@ -569,8 +569,7 @@ public static class GrassSandboxSceneBuilder
 
         GrassCardShapeSet wheatShapeSet = ScriptableObject.CreateInstance<GrassCardShapeSet>();
         AssetDatabase.CreateAsset(wheatShapeSet, SandboxFolder + "/GrassCardShapeSet_Wheat.asset");
-        Sprite wheatStalk = GrassWheatSetup.EnsurePlaceholderWheatStalkSprite(SandboxFolder);
-        wheatShapeSet.shapeSprites = wheatStalk != null ? new Sprite[] { wheatStalk } : new Sprite[0];
+        wheatShapeSet.shapeSprites = GenerateAndLoadWheatSprites(SandboxFolder);
         wheatShapeSet.accentSprites = new Sprite[0];
         EditorUtility.SetDirty(wheatShapeSet);
         bool wheatShapeSetBuilt = GrassCardShapeSetBuilder.Rebuild(wheatShapeSet);
@@ -588,8 +587,61 @@ public static class GrassSandboxSceneBuilder
         palette.special1.grassCover = wheatSettings;
         EditorUtility.SetDirty(palette);
         AssetDatabase.SaveAssetIfDirty(palette);
-        report.AppendLine("assets: " + palettePath + ", GrassCover_Meadow, GrassCover_Wheat, GrassCardShapeSet_Sandbox, GrassCardShapeSet_Wheat, Placeholder_WheatStalk.png, T_WheatGround.png");
+        report.AppendLine("assets: " + palettePath + ", GrassCover_Meadow, GrassCover_Wheat, GrassCardShapeSet_Sandbox, GrassCardShapeSet_Wheat, Wheat_Stalks_A..D.png, T_WheatGround.png");
         return palette;
+    }
+
+    internal static Sprite[] GenerateAndLoadWheatSprites(string folder)
+    {
+        string[] wheatSpritePaths = GrassWheatSpriteGenerator.GenerateInto(folder);
+        List<Sprite> loadedSprites = new List<Sprite>();
+        for (int pathIndex = 0; pathIndex < wheatSpritePaths.Length; pathIndex++)
+        {
+            Sprite wheatSprite = AssetDatabase.LoadAssetAtPath<Sprite>(wheatSpritePaths[pathIndex]);
+            if (wheatSprite != null) loadedSprites.Add(wheatSprite);
+        }
+        return loadedSprites.ToArray();
+    }
+
+    [MenuItem("Stitch Punk/Terrain/Grass Sandbox/Refresh Wheat Assets")]
+    public static void RefreshWheatAssetsMenu()
+    {
+        Debug.Log("[GrassSandbox] " + RefreshWheatAssetsAndReport());
+    }
+
+    public static string RefreshWheatAssetsAndReport()
+    {
+        string shapeSetPath = SandboxFolder + "/GrassCardShapeSet_Wheat.asset";
+        string coverPath = SandboxFolder + "/GrassCover_Wheat.asset";
+        GrassCardShapeSet shapeSet = AssetDatabase.LoadAssetAtPath<GrassCardShapeSet>(shapeSetPath);
+        GrassCoverSettings cover = AssetDatabase.LoadAssetAtPath<GrassCoverSettings>(coverPath);
+        if (cover == null)
+        {
+            return "REFUSED: missing " + coverPath + "; build the sandbox first.";
+        }
+        if (shapeSet == null)
+        {
+            shapeSet = ScriptableObject.CreateInstance<GrassCardShapeSet>();
+            AssetDatabase.CreateAsset(shapeSet, shapeSetPath);
+        }
+        cover.shapeSet = shapeSet;
+
+        Sprite[] wheatSprites = GenerateAndLoadWheatSprites(SandboxFolder);
+        shapeSet.shapeSprites = wheatSprites;
+        shapeSet.accentSprites = new Sprite[0];
+        EditorUtility.SetDirty(shapeSet);
+        bool shapeSetBuilt = GrassCardShapeSetBuilder.Rebuild(shapeSet);
+
+        ApplyCoverDials(cover, true);
+        EditorUtility.SetDirty(cover);
+        AssetDatabase.SaveAssetIfDirty(shapeSet);
+        AssetDatabase.SaveAssetIfDirty(cover);
+
+        return "wheat sprites=" + wheatSprites.Length + ", slices=" + shapeSet.shapeSprites.Length
+            + ", shape set built=" + shapeSetBuilt + ", builtArray != null: " + (shapeSet.builtArray != null)
+            + ", cards/m2=" + cover.cardsPerSquareMetre + ", width=" + cover.cardWidthMetres
+            + ", height=" + cover.cardHeightMetres + ", maxBend=" + cover.maxBendDegrees
+            + ", pressChannel=" + cover.pressChannel + ", recoverySeconds=" + cover.recoverySeconds;
     }
 
     static List<TerrainTile> CreateTiles(TerrainPalette palette)

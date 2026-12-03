@@ -228,7 +228,15 @@ public static partial class GrassLookCapture
     const int TrampleTextFirstSheetRow = 4;
     const int TrampleTextLineBudget = 30;
     const int EcsStampCountExpectedMinimum = 20;
-    static readonly Vector3 WheatFieldCentre = new Vector3(22f, 0f, -26f);
+    static readonly Vector3 WheatFieldDefaultCentre = new Vector3(22f, 0f, -26f);
+    // Moved onto real wheat cover by BeginWheat; reset to the default at the start of every capture.
+    static Vector3 WheatFieldCentre = WheatFieldDefaultCentre;
+    static bool trampleGrassRectangleFound;
+    static Vector3 trampleGrassRectangleCentre;
+    static bool trampleWheatRectangleFound;
+    static Vector3 trampleWheatRectangleCentre;
+    static bool trampleAimIsFixed;
+    static List<string> trampleChosenRectangleLines;
     static readonly Vector3 WheatWalkerStart = new Vector3(16f, 0f, -26f);
 
     static GrassTrampleFieldRenderer trampleRenderer;
@@ -321,6 +329,20 @@ public static partial class GrassLookCapture
         doneReport = new StringBuilder();
         captureTexture = new RenderTexture(RenderWidth, RenderHeight, 24, RenderTextureFormat.ARGB32);
 
+        WheatFieldCentre = WheatFieldDefaultCentre;
+        Vector3 savedForward = savedRotation * Vector3.forward;
+        Vector3 savedViewGroundPoint = savedForward.y < -0.01f
+            ? savedPosition + savedForward * (-savedPosition.y / savedForward.y)
+            : savedPosition + savedForward * 16.5f;
+        Vector3 grassSearchTarget = new Vector3(savedViewGroundPoint.x, 0f, savedViewGroundPoint.z);
+        trampleGrassRectangleFound = TryFindUniformCoverRectangle(GrassCoverLayerByte, TrampleRectangleLongSideMetres, TrampleRectangleShortSideMetres, grassSearchTarget, out trampleGrassRectangleCentre);
+        trampleWheatRectangleFound = TryFindUniformCoverRectangle(WheatCoverLayerByte, TrampleRectangleLongSideMetres, TrampleRectangleShortSideMetres, WheatFieldDefaultCentre, out trampleWheatRectangleCentre);
+        trampleChosenRectangleLines = new List<string>
+        {
+            DescribeCoverRectangleSearch("grass walker+horde", GrassCoverLayerByte, TrampleRectangleLongSideMetres, TrampleRectangleShortSideMetres, trampleGrassRectangleFound, trampleGrassRectangleCentre),
+            DescribeCoverRectangleSearch("wheat walker", WheatCoverLayerByte, TrampleRectangleLongSideMetres, TrampleRectangleShortSideMetres, trampleWheatRectangleFound, trampleWheatRectangleCentre),
+        };
+
         trampleRunDeadline = EditorApplication.timeSinceStartup + TrampleRunHardSeconds;
         BeginTrampleScenario(TrampleScenario.SingleWalkerGrass);
         isRunning = true;
@@ -349,16 +371,22 @@ public static partial class GrassLookCapture
         gameCamera.orthographic = savedOrthographic;
         gameCamera.orthographicSize = savedOrthographicSize;
         zoomController.SetOffsetInstant(DefaultZoomOffset);
-        if (scenario == TrampleScenario.SingleWalkerWheat)
+        trampleAimIsFixed = false;
+        bool scenarioIsWheat = scenario == TrampleScenario.SingleWalkerWheat;
+        bool rectangleFound = scenarioIsWheat ? trampleWheatRectangleFound : trampleGrassRectangleFound;
+        if (rectangleFound || scenarioIsWheat)
         {
             // Same hand pose the P3 sandbox views use: yaw 0 so the +x walker line runs left to right across the frame.
+            Vector3 aimCentre = !rectangleFound ? WheatFieldCentre : (scenarioIsWheat ? trampleWheatRectangleCentre : trampleGrassRectangleCentre);
             Quaternion rotation = Quaternion.Euler(PosePitchDegrees, 0f, 0f);
             DisableCinemachineBrains();
             gameCamera.transform.rotation = rotation;
-            gameCamera.transform.position = WheatFieldCentre - rotation * Vector3.forward * PoseDistanceMetres;
+            gameCamera.transform.position = aimCentre - rotation * Vector3.forward * PoseDistanceMetres;
             gameCamera.fieldOfView = PoseFieldOfView;
-            trampleFocus = WheatFieldCentre;
-            trampleLineStart = WheatWalkerStart;
+            trampleFocus = aimCentre;
+            float lineLengthMetres = scenario == TrampleScenario.HordeGrass ? HordeCrossMetres : WalkerLineLengthMetres;
+            trampleLineStart = !rectangleFound ? WheatWalkerStart : aimCentre + Vector3.left * (lineLengthMetres * 0.5f);
+            trampleAimIsFixed = true;
         }
         ResetRingSettleTracking();
         tramplePhase = TramplePhase.Settle;
@@ -443,7 +471,7 @@ public static partial class GrassLookCapture
             {
                 if (now < trampleSettleEnd && !scenarioTimedOut) return;
                 if (!scenarioTimedOut && !HasRingSettledOrCapHit()) return;
-                if (trampleScenario != TrampleScenario.SingleWalkerWheat) PickGrassFocusFromCamera();
+                if (!trampleAimIsFixed) PickGrassFocusFromCamera();
                 tramplePhase = TramplePhase.Run;
                 trampleScenarioStart = now;
                 trampleCaptureArmed = false;
@@ -687,6 +715,7 @@ public static partial class GrassLookCapture
         {
             List<string> statLines = BuildTrampleStatLines();
             BuildTrampleSheet(sheetPath, statLines);
+            statLines.AddRange(trampleChosenRectangleLines);
             File.WriteAllText(Path.Combine(outputFolder, "P4_" + roundLabel + "_stats.txt"), string.Join("\n", statLines) + "\n");
             StringBuilder doneText = new StringBuilder();
             if (endNote != null) doneText.AppendLine("ENDED EARLY: " + endNote);

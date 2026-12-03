@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 932ea8089aa44774ea967a2af12cb965, type: 3}
   m_Name: GrassCover_Wheat
   m_EditorClassIdentifier: StitchPunk.Data::GrassCoverSettings
-  shapeSet: {fileID: 11400000, guid: c0f12b6481020734182fe54fa1c41808, type: 2}
-  cardsPerSquareMetre: 8
-  cardWidthMetres: 0.5
-  cardHeightMetres: 1.1
+  shapeSet: {fileID: 11400000, guid: c2c16bf321ca97f458ddf93e548f95f7, type: 2}
+  cardsPerSquareMetre: 6
+  cardWidthMetres: 0.6
+  cardHeightMetres: 1.75
   accentChance: 0
   plantKind: 1
   toneDark: {r: 0.65882355, g: 0.5058824, b: 0.16470589, a: 1}
@@ -25,8 +25,9 @@ MonoBehaviour:
   darkThreshold: 0.38
   lightThreshold: 0.62
   accentTone: {r: 0.62, g: 0.78, b: 0.3, a: 1}
-  maxBendDegrees: 35
+  maxBendDegrees: 25
   stiffness: 1
   windFramesPerSecond: 3
   pressChannel: 1
+  pressShade: 0.82
   recoverySeconds: 90

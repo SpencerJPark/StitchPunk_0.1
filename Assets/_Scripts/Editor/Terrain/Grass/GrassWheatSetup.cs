@@ -12,74 +12,11 @@ public static class GrassWheatSetup
     const string PalettesFolder = "Assets/Terrain/Palettes";
     const string GrassLeafPath = "Assets/Textures/Terrain/Grass/Placeholder/grassleaf.png";
     const string AccentLeafPath = "Assets/Textures/Terrain/Grass/Placeholder/accentleaf.png";
-    const string WheatStalkFileName = "Placeholder_WheatStalk.png";
-    const int StalkTextureWidth = 24;
-    const int StalkTextureHeight = 48;
 
     [MenuItem("Tools/Terrain/Grass/Apply Wheat To Farmland Palettes")]
     static void ApplyFromMenu()
     {
         Debug.Log("[GrassWheat] " + ApplyToFarmlandPalettesAndReport());
-    }
-
-    public static Sprite EnsurePlaceholderWheatStalkSprite(string folderPath)
-    {
-        GrassSandboxSceneBuilder.EnsureFolder(folderPath);
-        string assetPath = folderPath + "/" + WheatStalkFileName;
-        if (!File.Exists(Path.GetFullPath(assetPath)))
-        {
-            Texture2D stalkTexture = BuildWheatStalkTexture();
-            File.WriteAllBytes(Path.GetFullPath(assetPath), stalkTexture.EncodeToPNG());
-            Object.DestroyImmediate(stalkTexture);
-            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
-        }
-        return GrassSandboxSceneBuilder.ImportAsSpriteAndLoad(assetPath);
-    }
-
-    static Texture2D BuildWheatStalkTexture()
-    {
-        Color32[] pixels = new Color32[StalkTextureWidth * StalkTextureHeight];
-        Color32 transparent = new Color32(255, 255, 255, 0);
-        for (int pixelIndex = 0; pixelIndex < pixels.Length; pixelIndex++) pixels[pixelIndex] = transparent;
-        Color32 bodyColour = new Color32(236, 236, 226, 255);
-        Color32 headColour = new Color32(206, 206, 192, 255);
-
-        int[] baseColumns = { 3, 9, 15, 20 };
-        int[] bladeHeights = { 46, 38, 42, 30 };
-        float[] leanColumns = { 2f, -3f, 3f, -2f };
-        for (int bladeIndex = 0; bladeIndex < baseColumns.Length; bladeIndex++)
-        {
-            int height = bladeHeights[bladeIndex];
-            int tipColumn = baseColumns[bladeIndex];
-            for (int row = 0; row < height; row++)
-            {
-                float progress = row / (float)height;
-                int centreColumn = baseColumns[bladeIndex] + Mathf.RoundToInt(leanColumns[bladeIndex] * progress * progress);
-                tipColumn = centreColumn;
-                SetStalkPixel(pixels, centreColumn, row, bodyColour);
-                SetStalkPixel(pixels, centreColumn + 1, row, bodyColour);
-            }
-            for (int headRow = 0; headRow < 6; headRow++)
-            {
-                bool isEndRow = headRow == 0 || headRow == 5;
-                for (int offset = -1; offset <= 1; offset++)
-                {
-                    if (isEndRow && offset != 0) continue;
-                    SetStalkPixel(pixels, tipColumn + offset, height - 6 + headRow, headColour);
-                }
-            }
-        }
-
-        Texture2D texture = new Texture2D(StalkTextureWidth, StalkTextureHeight, TextureFormat.RGBA32, false, false);
-        texture.SetPixels32(pixels);
-        texture.Apply(false, false);
-        return texture;
-    }
-
-    static void SetStalkPixel(Color32[] pixels, int column, int row, Color32 colour)
-    {
-        if (column < 0 || column >= StalkTextureWidth || row < 0 || row >= StalkTextureHeight) return;
-        pixels[row * StalkTextureWidth + column] = colour;
     }
 
     public static string ApplyToFarmlandPalettesAndReport()
@@ -113,8 +50,7 @@ public static class GrassWheatSetup
         GrassCardShapeSet wheatShapeSet = LoadOrCreate<GrassCardShapeSet>(CoverFolder + "/GrassCardShapeSet_Wheat.asset", report);
         if (wheatShapeSet.shapeSprites == null || wheatShapeSet.shapeSprites.Length == 0)
         {
-            Sprite wheatStalk = GrassWheatSetup.EnsurePlaceholderWheatStalkSprite(CoverFolder);
-            wheatShapeSet.shapeSprites = wheatStalk != null ? new Sprite[] { wheatStalk } : new Sprite[0];
+            wheatShapeSet.shapeSprites = GrassSandboxSceneBuilder.GenerateAndLoadWheatSprites(CoverFolder);
             wheatShapeSet.accentSprites = new Sprite[0];
             EditorUtility.SetDirty(wheatShapeSet);
         }
