@@ -23,6 +23,7 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int MaxBendDegreesId = Shader.PropertyToID("_MaxBendDegrees");
     static readonly int WindFrameRateId = Shader.PropertyToID("_WindFrameRate");
     static readonly int PressChannelId = Shader.PropertyToID("_PressChannel");
+    static readonly int PressShadeId = Shader.PropertyToID("_PressShade");
     static readonly int AccentSliceStartId = Shader.PropertyToID("_AccentSliceStart");
     static readonly int FadeOutDistanceId = Shader.PropertyToID("_FadeOutDistance");
     static readonly int ReferenceDistanceId = Shader.PropertyToID("_ReferenceDistance");
@@ -666,6 +667,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         SetFloatIfPresent(material, MaxBendDegreesId, cover.maxBendDegrees);
         SetFloatIfPresent(material, WindFrameRateId, cover.windFramesPerSecond);
         SetFloatIfPresent(material, PressChannelId, (float)(int)cover.pressChannel);
+        SetFloatIfPresent(material, PressShadeId, cover.pressShade);
         SetFloatIfPresent(material, AccentSliceStartId, cover.shapeSet.AccentSliceCount > 0 ? cover.shapeSet.ShapeSliceCount : 1000f);
         SetFloatIfPresent(material, FadeOutDistanceId, profile.grassFadeOutDistanceMetres);
         SetFloatIfPresent(material, ReferenceDistanceId, 40f);

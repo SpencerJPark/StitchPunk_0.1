@@ -215,12 +215,13 @@ public static class GrassLookCapture
     const double TrampleRunHardSeconds = 120.0;
     const double TrampleScenarioMarginSeconds = 15.0;
     const float WalkerRadiusMetres = 0.6f;
-    const float WalkerLineLengthMetres = 12f;
+    const float TrampleFocusTowardCameraMetres = 8f;
+    const float WalkerLineLengthMetres = 8f;
     const double WalkerWalkSeconds = 3.0;
     const float HordeRadiusMetres = 0.5f;
     const int HordeStampCount = 200;
     const float HordeSpacingMetres = 0.1f;
-    const float HordeCrossMetres = 25f;
+    const float HordeCrossMetres = 12f;
     const double HordeCrossSeconds = 4.0;
     const float NeighbourSampleOffsetMetres = 0.3f;
     const int TrampleScenarioCount = 3;
@@ -244,6 +245,10 @@ public static class GrassLookCapture
     static List<TrampleFrameRequest> trampleFrames;
     static Texture2D[] trampleTextures;
     static List<string> trampleSampleLines;
+    static List<string> trampleDetailLines;
+    static RectInt[] trampleCropRect;
+    static Color32[][] trampleCropBaseline;
+    static double[] trampleCropBaselineTime;
     static int[] trampleMaxStampsDrawn;
     static int[] trampleMaxEcsStamps;
     static float[] trampleLastStepRate;
@@ -294,6 +299,10 @@ public static class GrassLookCapture
         foreach (double frameTime in walkerWheatTimes) AddTrampleFrame(TrampleScenario.SingleWalkerWheat, frameTime, "C WALKER WHEAT");
         trampleTextures = new Texture2D[trampleFrames.Count];
         trampleSampleLines = new List<string>();
+        trampleDetailLines = new List<string>();
+        trampleCropRect = new RectInt[TrampleScenarioCount];
+        trampleCropBaseline = new Color32[TrampleScenarioCount][];
+        trampleCropBaselineTime = new double[TrampleScenarioCount];
         trampleMaxStampsDrawn = new int[TrampleScenarioCount];
         trampleMaxEcsStamps = new int[TrampleScenarioCount];
         trampleLastStepRate = new float[TrampleScenarioCount];
@@ -372,6 +381,8 @@ public static class GrassLookCapture
             ? cameraPosition + cameraForward * (-cameraPosition.y / cameraForward.y)
             : cameraPosition + cameraForward * 16.5f;
         trampleFocus = new Vector3(groundPoint.x, 0f, groundPoint.z);
+        Vector3 flatForward = new Vector3(cameraForward.x, 0f, cameraForward.z).normalized;
+        trampleFocus -= flatForward * TrampleFocusTowardCameraMetres;
         trampleLineStart = trampleScenario == TrampleScenario.HordeGrass
             ? trampleFocus + Vector3.left * (HordeCrossMetres * 0.5f)
             : trampleFocus + Vector3.left * (WalkerLineLengthMetres * 0.5f);
@@ -485,6 +496,7 @@ public static class GrassLookCapture
     {
         trampleTextures[trampleFrameCursor] = RenderFrame();
         framesCaptured++;
+        RecordTrampleFrameOutputs(request, trampleTextures[trampleFrameCursor]);
         if (request.scenario == TrampleScenario.HordeGrass) return;
 
         Vector2 startXZ = new Vector2(trampleLineStart.x, trampleLineStart.z);
@@ -509,6 +521,105 @@ public static class GrassLookCapture
             + "): MEAN FAST B " + (fastPressSum / sampleOffsets.Length).ToString("F3") + " SLOW A " + (slowPressSum / sampleOffsets.Length).ToString("F3"));
     }
 
+    static string TrampleScenarioShortName(TrampleScenario scenario)
+    {
+        if (scenario == TrampleScenario.SingleWalkerGrass) return "walkerGrass";
+        return scenario == TrampleScenario.HordeGrass ? "hordeGrass" : "walkerWheat";
+    }
+
+    static string FormatTramplePoint(Vector3 point)
+    {
+        return "(" + point.x.ToString("F2") + "," + point.y.ToString("F2") + "," + point.z.ToString("F2") + ")";
+    }
+
+    // Writes the full frame, the 3x path crop, the stamp/camera stats lines and the pixel DIFF against the scenario's first frame.
+    static void RecordTrampleFrameOutputs(TrampleFrameRequest request, Texture2D frame)
+    {
+        int scenarioIndex = (int)request.scenario;
+        string scenarioShort = TrampleScenarioShortName(request.scenario);
+        string timeText = request.timeSeconds.ToString("F1");
+        WritePng(frame, "P4_" + roundLabel + "_" + scenarioShort + "_" + timeText + "s.png");
+
+        bool isHorde = request.scenario == TrampleScenario.HordeGrass;
+        float lineLength = isHorde ? HordeCrossMetres : WalkerLineLengthMetres;
+        Vector3 pathStart = trampleLineStart;
+        Vector3 pathEnd = trampleLineStart + new Vector3(lineLength, 0f, 0f);
+        Vector3 pathMiddle = (pathStart + pathEnd) * 0.5f;
+
+        gameCamera.aspect = RenderWidth / (float)RenderHeight;
+        Vector3 startViewport = gameCamera.WorldToViewportPoint(pathStart);
+        Vector3 endViewport = gameCamera.WorldToViewportPoint(pathEnd);
+        Vector3 middleViewport = gameCamera.WorldToViewportPoint(pathMiddle);
+        gameCamera.ResetAspect();
+
+        if (trampleCropBaseline[scenarioIndex] == null)
+        {
+            float spanPixels = Mathf.Abs(endViewport.x - startViewport.x) * RenderWidth;
+            float cropWidthFloat = Mathf.Max(spanPixels * 1.4f, 48f);
+            int cropWidth = Mathf.Min(RenderWidth, Mathf.RoundToInt(cropWidthFloat));
+            int cropHeight = Mathf.Min(RenderHeight, Mathf.RoundToInt(RenderHeight * 0.25f));
+            int cropX = Mathf.Clamp(Mathf.RoundToInt(middleViewport.x * RenderWidth - cropWidth * 0.5f), 0, RenderWidth - cropWidth);
+            int cropY = Mathf.Clamp(Mathf.RoundToInt(middleViewport.y * RenderHeight - cropHeight * 0.5f), 0, RenderHeight - cropHeight);
+            trampleCropRect[scenarioIndex] = new RectInt(cropX, cropY, cropWidth, cropHeight);
+            trampleCropBaseline[scenarioIndex] = frame.GetPixels32();
+            trampleCropBaselineTime[scenarioIndex] = request.timeSeconds;
+
+            Vector3 cameraPosition = gameCamera.transform.position;
+            Vector3 cameraForward = gameCamera.transform.forward;
+            trampleDetailLines.Add("CAM " + scenarioShort + " POS " + FormatTramplePoint(cameraPosition) + " FWD " + FormatTramplePoint(cameraForward));
+            if (isHorde)
+            {
+                float halfSpanZ = (HordeStampCount - 1) * 0.5f * HordeSpacingMetres;
+                trampleDetailLines.Add("STAMPS " + scenarioShort + " FRONT FIRST " + FormatTramplePoint(pathStart + new Vector3(0f, 0f, -halfSpanZ))
+                    + " LAST " + FormatTramplePoint(pathEnd + new Vector3(0f, 0f, halfSpanZ)));
+            }
+            else
+            {
+                trampleDetailLines.Add("STAMPS " + scenarioShort + " FIRST " + FormatTramplePoint(pathStart) + " MIDDLE " + FormatTramplePoint(pathMiddle)
+                    + " LAST " + FormatTramplePoint(pathEnd));
+            }
+            trampleDetailLines.Add("CROP " + scenarioShort + " RECT " + cropX + "," + cropY + "," + cropWidth + "," + cropHeight);
+        }
+
+        RectInt cropRect = trampleCropRect[scenarioIndex];
+        Color32[] cropRegion = ExtractRegion(frame.GetPixels32(), cropRect);
+        const int CropUpscale = 3;
+        Texture2D cropTexture = new Texture2D(cropRect.width * CropUpscale, cropRect.height * CropUpscale, TextureFormat.RGB24, false);
+        Color32[] upscaled = new Color32[cropTexture.width * cropTexture.height];
+        for (int rowIndex = 0; rowIndex < cropTexture.height; rowIndex++)
+        {
+            for (int columnIndex = 0; columnIndex < cropTexture.width; columnIndex++)
+            {
+                upscaled[rowIndex * cropTexture.width + columnIndex] = cropRegion[(rowIndex / CropUpscale) * cropRect.width + columnIndex / CropUpscale];
+            }
+        }
+        cropTexture.SetPixels32(upscaled);
+        cropTexture.Apply();
+        WritePng(cropTexture, "P4_" + roundLabel + "_" + scenarioShort + "_crop_" + timeText + "s.png");
+        UnityEngine.Object.DestroyImmediate(cropTexture);
+
+        Color32[] baselineRegion = ExtractRegion(trampleCropBaseline[scenarioIndex], cropRect);
+        double differenceSum = 0.0;
+        for (int pixelIndex = 0; pixelIndex < cropRegion.Length; pixelIndex++)
+        {
+            differenceSum += Math.Abs(cropRegion[pixelIndex].r - baselineRegion[pixelIndex].r)
+                + Math.Abs(cropRegion[pixelIndex].g - baselineRegion[pixelIndex].g)
+                + Math.Abs(cropRegion[pixelIndex].b - baselineRegion[pixelIndex].b);
+        }
+        double meanDifference = differenceSum / (cropRegion.Length * 3.0);
+        trampleDetailLines.Add("DIFF " + scenarioShort + " T " + timeText + " : " + meanDifference.ToString("F3") + " (BASE T " + trampleCropBaselineTime[scenarioIndex].ToString("F1") + ")");
+    }
+
+    static Color32[] ExtractRegion(Color32[] fullFramePixels, RectInt region)
+    {
+        Color32[] regionPixels = new Color32[region.width * region.height];
+        for (int rowIndex = 0; rowIndex < region.height; rowIndex++)
+        {
+            Array.Copy(fullFramePixels, (region.y + rowIndex) * RenderWidth + region.x, regionPixels, rowIndex * region.width, region.width);
+        }
+        return regionPixels;
+    }
+
     static List<string> BuildTrampleStatLines()
     {
         List<string> lines = new List<string>();
@@ -529,6 +640,7 @@ public static class GrassLookCapture
         lines.Add(ecsLine.ToString());
         if (ecsOverall < EcsStampCountExpectedMinimum) lines.Add("NOTE: REAL UNIT STAMP COUNT BELOW " + EcsStampCountExpectedMinimum + " (MAX " + ecsOverall + ")");
         lines.AddRange(trampleSampleLines);
+        lines.AddRange(trampleDetailLines);
         return lines;
     }
 

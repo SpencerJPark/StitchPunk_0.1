@@ -53,6 +53,8 @@ public class GrassCoverSettings : ScriptableObject
     public float windFramesPerSecond = 3f;
     [Tooltip("Which press channel flattens this grass when something walks through it.")]
     public GrassPressChannel pressChannel = GrassPressChannel.FastB;
+    [Range(0f, 1f), Tooltip("Colour multiplier of a fully pressed card; below 1 a trampled lane reads darker than the standing grass.")]
+    public float pressShade = 0.82f;
     [Min(0f), Tooltip("Seconds a pressed patch takes to stand back up.")]
     public float recoverySeconds = 1.5f;
 
