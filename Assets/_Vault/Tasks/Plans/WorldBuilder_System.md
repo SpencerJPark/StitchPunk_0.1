@@ -331,3 +331,17 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
   - Seen in every capture, not fixed: a thin black box round each tree card (likely the outline pass reading the card's unclipped depth),
     and two magenta squares near the camp in capture 29 (a prop with a broken material; not a cliff).
   - B7 not built.
+- [x] **Farmland toward `Tasks/References/Farm.png`, owner 2026-12-02 ("that is the goal"; the free version, no new shader work).**
+  The scattered wheat rectangles are replaced. `TerrainFieldPattern`: 98 m square blocks on the world axes, each cut into seven 14 m strips
+  running along X or along Z, every strip one crop, and the crop value steps by 0.618 per strip so neighbours differ. With
+  `special1FieldWidthMetres` > 0 the WHOLE ground mix is laid this way (wheat 0.40, row crop 0.42, forest 0.08, the rest ploughed earth).
+  Furrow rows are drawn into the placeholder textures (`Fill_Wheat`, `Fill_CropRows` turned a quarter, `Fill_Ploughed`; Farmland palette
+  grass = crop rows, dirt = ploughed), colours muted toward the reference. `CreateFarmFieldWalls` lays the existing `StoneWall` recipe along
+  about half the block lines, per stretch that lies in the biome, with a 7 m gateway, never across a pond, river or plateau.
+  Captures 34, 35 (fields), 36, 37 (walls). Tests: shares hold, neighbouring strips differ (both revert-checked). 1350 green.
+  - Short of the reference, by eye: the rows show as a V hatch, because the ground shader blends two samplings of each texture; field
+    edges are wavy (edge warp), not crisp; the wall is the plain grey placeholder prefab and a block line can run through the middle of a
+    field when both sides took the same crop; pines, no round trees, hedges, cottages or windmills (no art); the grid of blocks is regular.
+  - Owner, same day: rows as generated dark bands that turn with each field would be the better answer, but real grass and crop plants
+    are planned, so it waits for that work. It needs one more per-pixel read on farmland tiles (every per-tile texture is full and
+    0.2 to 0.4 m per texel).

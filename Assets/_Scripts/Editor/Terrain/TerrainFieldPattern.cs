@@ -1,50 +1,45 @@
 #if UNITY_EDITOR
 using Unity.Mathematics;
 
-// Straight-edged farm fields: rows of rectangles, each row slid along by its own amount, with a track of other ground between them.
+// Farmland as a patchwork (Tasks/References/Farm.png): square blocks of land, each ploughed into strips running one of two ways,
+// and every strip one crop. Everything sits on the world axes because the ground textures (and the furrow rows drawn in them) do.
 public static class TerrainFieldPattern
 {
-    public const float ValueOnTheTrackBetweenFields = -1f;
+    public const int StripsPerBlock = 7;
 
-    private const float FieldLengthPerWidth = 1.7f;
-    private const float TrackHalfWidthMetres = 1.5f;
-    private const float MaximumFieldAngleDegrees = 50f;
+    // Stepping a 0..1 value by this each strip lands the next strip in a different crop's slice almost every time.
+    private const float CropStepPerStrip = 0.61803399f;
 
-    public static float ShareOfGroundInsideAField(float fieldWidthMetres)
+    public static float BlockSizeMetres(float stripWidthMetres)
     {
-        float fieldLengthMetres = fieldWidthMetres * FieldLengthPerWidth;
-        float plantedWidthMetres = math.max(0f, fieldWidthMetres - TrackHalfWidthMetres * 2f);
-        float plantedLengthMetres = math.max(0f, fieldLengthMetres - TrackHalfWidthMetres * 2f);
-        return plantedWidthMetres * plantedLengthMetres / (fieldWidthMetres * fieldLengthMetres);
+        return stripWidthMetres * StripsPerBlock;
     }
 
-    // One value in 0..1 per field, the same over the whole field; ValueOnTheTrackBetweenFields on the track round it.
-    public static float FieldValue01(float2 worldPositionXZ, float fieldWidthMetres, float2 seedOffset)
+    public static int2 BlockOf(float2 worldPositionXZ, float stripWidthMetres)
     {
-        float fieldLengthMetres = fieldWidthMetres * FieldLengthPerWidth;
-        int seedHash = (int)math.hash(seedOffset);
+        return (int2)math.floor(worldPositionXZ / BlockSizeMetres(stripWidthMetres));
+    }
 
-        // Every field in a world shares one heading, so neighbouring fields line up like ploughed land.
-        float fieldAngleRadians = math.radians((seedHash & 0xFFFF) / 65535f * MaximumFieldAngleDegrees);
-        float angleSine = math.sin(fieldAngleRadians);
-        float angleCosine = math.cos(fieldAngleRadians);
-        float2 alongAndAcross = new float2(
-            worldPositionXZ.x * angleCosine - worldPositionXZ.y * angleSine,
-            worldPositionXZ.x * angleSine + worldPositionXZ.y * angleCosine);
+    public static uint BlockHash(int2 block, float2 seedOffset)
+    {
+        return math.hash(new int3(block, (int)math.hash(seedOffset)));
+    }
 
-        int rowIndex = (int)math.floor(alongAndAcross.y / fieldWidthMetres);
-        float rowSlideMetres = math.hash(new int2(rowIndex, seedHash)) / (float)uint.MaxValue * fieldLengthMetres;
-        float alongInRowMetres = alongAndAcross.x + rowSlideMetres;
-        int columnIndex = (int)math.floor(alongInRowMetres / fieldLengthMetres);
+    public static bool BlockStripsRunAlongX(uint blockHash)
+    {
+        return (blockHash & 1u) == 0u;
+    }
 
-        float alongInFieldMetres = alongInRowMetres - columnIndex * fieldLengthMetres;
-        float acrossInFieldMetres = alongAndAcross.y - rowIndex * fieldWidthMetres;
-        bool isOnTheTrack =
-            alongInFieldMetres < TrackHalfWidthMetres || alongInFieldMetres > fieldLengthMetres - TrackHalfWidthMetres ||
-            acrossInFieldMetres < TrackHalfWidthMetres || acrossInFieldMetres > fieldWidthMetres - TrackHalfWidthMetres;
-        if (isOnTheTrack) return ValueOnTheTrackBetweenFields;
-
-        return math.hash(new int3(columnIndex, rowIndex, seedHash)) / (float)uint.MaxValue;
+    // One value in 0..1 per strip, the same over the whole strip; neighbouring strips in a block differ by CropStepPerStrip.
+    public static float FieldValue01(float2 worldPositionXZ, float stripWidthMetres, float2 seedOffset)
+    {
+        int2 block = BlockOf(worldPositionXZ, stripWidthMetres);
+        uint blockHash = BlockHash(block, seedOffset);
+        float2 positionInBlock = worldPositionXZ - (float2)block * BlockSizeMetres(stripWidthMetres);
+        float acrossStripsMetres = BlockStripsRunAlongX(blockHash) ? positionInBlock.y : positionInBlock.x;
+        int stripIndex = math.clamp((int)math.floor(acrossStripsMetres / stripWidthMetres), 0, StripsPerBlock - 1);
+        float blockStartValue01 = ((blockHash >> 8) & 0xFFFFu) / 65535f;
+        return math.frac(blockStartValue01 + stripIndex * CropStepPerStrip);
     }
 }
 #endif

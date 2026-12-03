@@ -20,8 +20,8 @@ Read the spec's Log at the bottom first, then `Assets/_Vault/Memories/Code/Terra
 
 ## Ask me first (not answered yet)
 
-1. Farmland with fields (captures 27, 28 in `Tasks/Captures/WorldBuilder_2026-12-01/`): right, or change the field size, the track, the
-   stepped diagonal edges?
+1. Farmland is now a patchwork of crop strips with drawn rows and stone walls, aimed at `Tasks/References/Farm.png` (captures 34 to 37 in
+   `Tasks/Captures/WorldBuilder_2026-12-01/`). Close enough for now? Rows that turn with each field wait for the grass and crop plants work.
 2. The cliff tint across a border (captures 32, 33, or look at `BorderTestMesa` in BiomeWorld): is the blend right, and what rock colour
    should Grassland and Farmland have? The two tints are placeholders (`cliffTint` on each biome asset).
 3. Walking off a plateau edge and the zoomed-out view in Play mode: did both fixes hold? (Still not checked.)
