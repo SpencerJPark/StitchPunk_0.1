@@ -31,12 +31,22 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int ToneBaseId = Shader.PropertyToID("_StitchGrassToneBase");
     static readonly int ToneLightId = Shader.PropertyToID("_StitchGrassToneLight");
     static readonly int TonePatchId = Shader.PropertyToID("_StitchGrassTonePatch");
+    static readonly int AccentToneId = Shader.PropertyToID("_StitchGrassAccentTone");
 
     public TerrainPalette palette;
     public TerrainTileData[] coverTileData;
     public bool forceOff;
-    public int chunkRadius = 6;
+    [Tooltip("Hard cap on chunks kept alive, nearest the view centre first. Replaces the old fixed 6-chunk square around the camera.")]
+    public int maxRingChunkCount = 400;
+    [Tooltip("Ground height the view rays are intersected with to find the camera's focus and footprint.")]
+    public float groundPlaneHeightMetres = 0f;
     public int placementSeed = 1;
+
+    static readonly Vector2[] FootprintViewportSamples =
+    {
+        new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f)
+    };
+    Camera lastGoodCamera;
 
     class GrassChunk
     {
@@ -152,11 +162,12 @@ public class GrassCarpetRenderer : MonoBehaviour
         PollFinishedJobs();
         if (forceOff || !hasDrawableData) return;
         if (StrategicZoomState.IsStrategicTarget || StrategicZoomState.Mix01 > 0f) return;
-        if (!TryGetCameraPosition(out Vector3 cameraPosition)) return;
         Material drawMaterial = plantKindMaterials[(int)GrassPlantKind.Grass] != null ? plantKindMaterials[(int)GrassPlantKind.Grass] : plantKindMaterials[(int)GrassPlantKind.Wheat];
         if (drawMaterial == null) return;
 
-        GrassChunkRing.CollectNearestFirst(new float2(cameraPosition.x, cameraPosition.z), chunkRadius, fadeOutDistanceMetres, wantedChunks);
+        // No camera this frame (blend hand-over): keep the last ring instead of emptying it.
+        if (TryGetActiveCamera(out Camera activeCamera)) CollectWantedChunksForCamera(activeCamera);
+        else if (wantedChunks.Count == 0) return;
         ReleaseChunksOutsideRing();
         ScheduleChunkJobs();
         DrawChunks(drawMaterial);
@@ -306,7 +317,35 @@ public class GrassCarpetRenderer : MonoBehaviour
         }
     }
 
-    bool TryGetCameraPosition(out Vector3 position)
+    // The ring follows what the camera looks at, not where it sits: a 57 m vehicle camera looks ~50 m ahead of its own XZ.
+    void CollectWantedChunksForCamera(Camera activeCamera)
+    {
+        Vector3 cameraPosition = activeCamera.transform.position;
+        float cameraHeightAboveGround = math.max(0f, cameraPosition.y - groundPlaneHeightMetres);
+        float2 cameraXZ = new float2(cameraPosition.x, cameraPosition.z);
+        float2 footprintMin = cameraXZ;
+        float2 footprintMax = cameraXZ;
+        float2 focusXZ = cameraXZ;
+        for (int sampleIndex = 0; sampleIndex < FootprintViewportSamples.Length; sampleIndex++)
+        {
+            Ray viewRay = activeCamera.ViewportPointToRay(new Vector3(FootprintViewportSamples[sampleIndex].x, FootprintViewportSamples[sampleIndex].y, 0f));
+            float rayDistance = fadeOutDistanceMetres;
+            if (viewRay.direction.y < -0.01f)
+            {
+                float planeDistance = (groundPlaneHeightMetres - viewRay.origin.y) / viewRay.direction.y;
+                if (planeDistance > 0f) rayDistance = math.min(planeDistance, fadeOutDistanceMetres);
+            }
+            Vector3 groundPoint = viewRay.origin + viewRay.direction * rayDistance;
+            float2 groundXZ = new float2(groundPoint.x, groundPoint.z);
+            if (sampleIndex == 0) focusXZ = groundXZ;
+            footprintMin = math.min(footprintMin, groundXZ);
+            footprintMax = math.max(footprintMax, groundXZ);
+        }
+        GrassChunkRing.CollectFootprintNearestFocusFirst(footprintMin, footprintMax, focusXZ, cameraXZ, cameraHeightAboveGround, fadeOutDistanceMetres, maxRingChunkCount, wantedChunks);
+    }
+
+    // Camera.main can be null or switch mid-blend; any enabled camera is better than dropping the carpet.
+    bool TryGetActiveCamera(out Camera activeCamera)
     {
 #if UNITY_EDITOR
         if (!Application.isPlaying)
@@ -314,19 +353,15 @@ public class GrassCarpetRenderer : MonoBehaviour
             UnityEditor.SceneView sceneView = UnityEditor.SceneView.lastActiveSceneView;
             if (sceneView != null && sceneView.camera != null)
             {
-                position = sceneView.camera.transform.position;
+                activeCamera = sceneView.camera;
                 return true;
             }
         }
 #endif
-        Camera gameCamera = Camera.main;
-        if (gameCamera != null)
-        {
-            position = gameCamera.transform.position;
-            return true;
-        }
-        position = Vector3.zero;
-        return false;
+        activeCamera = Camera.main;
+        if (activeCamera != null) lastGoodCamera = activeCamera;
+        else if (lastGoodCamera != null && lastGoodCamera.isActiveAndEnabled) activeCamera = lastGoodCamera;
+        return activeCamera != null;
     }
 
     void RefreshIfInputsChanged()
@@ -447,6 +482,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         hash.Add(cover.toneDark);
         hash.Add(cover.toneBase);
         hash.Add(cover.toneLight);
+        hash.Add(cover.accentTone);
         hash.Add(cover.patchSizeMetres);
         hash.Add(cover.darkThreshold);
         hash.Add(cover.lightThreshold);
@@ -570,23 +606,33 @@ public class GrassCarpetRenderer : MonoBehaviour
         Vector4[] toneBase = new Vector4[PlantKindCount];
         Vector4[] toneLight = new Vector4[PlantKindCount];
         Vector4[] tonePatch = new Vector4[PlantKindCount];
+        Vector4[] accentTone = new Vector4[PlantKindCount];
+        float fallbackGrey = Mathf.GammaToLinearSpace(0.5f);
+        Color fallbackAccentLinear = new Color(0.62f, 0.78f, 0.30f, 1f).linear;
         for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++)
         {
             GrassCoverSettings cover = toneKindSettings[kindIndex] != null ? toneKindSettings[kindIndex] : toneKindSettings[1 - kindIndex];
             float overlayStrength = overlayOff || cover == null ? 0f : 1f;
             if (cover == null)
             {
-                toneDark[kindIndex] = new Vector4(0.5f, 0.5f, 0.5f, 1f);
-                toneBase[kindIndex] = new Vector4(0.5f, 0.5f, 0.5f, 1f);
-                toneLight[kindIndex] = new Vector4(0.5f, 0.5f, 0.5f, 1f);
-                tonePatch[kindIndex] = new Vector4(6f, 0.35f, 0.65f, 0f);
+                toneDark[kindIndex] = new Vector4(fallbackGrey, fallbackGrey, fallbackGrey, 1f);
+                toneBase[kindIndex] = new Vector4(fallbackGrey, fallbackGrey, fallbackGrey, 1f);
+                toneLight[kindIndex] = new Vector4(fallbackGrey, fallbackGrey, fallbackGrey, 1f);
+                tonePatch[kindIndex] = new Vector4(2.2f, 0.38f, 0.62f, 0f);
+                accentTone[kindIndex] = new Vector4(fallbackAccentLinear.r, fallbackAccentLinear.g, fallbackAccentLinear.b, 1f);
                 continue;
             }
-            toneDark[kindIndex] = new Vector4(cover.toneDark.r, cover.toneDark.g, cover.toneDark.b, 1f);
-            toneBase[kindIndex] = new Vector4(cover.toneBase.r, cover.toneBase.g, cover.toneBase.b, 1f);
-            toneLight[kindIndex] = new Vector4(cover.toneLight.r, cover.toneLight.g, cover.toneLight.b, 1f);
+            Color darkLinear = cover.toneDark.linear;
+            Color baseLinear = cover.toneBase.linear;
+            Color lightLinear = cover.toneLight.linear;
+            Color accentLinear = cover.accentTone.linear;
+            toneDark[kindIndex] = new Vector4(darkLinear.r, darkLinear.g, darkLinear.b, 1f);
+            toneBase[kindIndex] = new Vector4(baseLinear.r, baseLinear.g, baseLinear.b, 1f);
+            toneLight[kindIndex] = new Vector4(lightLinear.r, lightLinear.g, lightLinear.b, 1f);
             tonePatch[kindIndex] = new Vector4(cover.patchSizeMetres, cover.darkThreshold, cover.lightThreshold, overlayStrength);
+            accentTone[kindIndex] = new Vector4(accentLinear.r, accentLinear.g, accentLinear.b, 1f);
         }
+        Shader.SetGlobalVectorArray(AccentToneId, accentTone);
         Shader.SetGlobalVectorArray(ToneDarkId, toneDark);
         Shader.SetGlobalVectorArray(ToneBaseId, toneBase);
         Shader.SetGlobalVectorArray(ToneLightId, toneLight);

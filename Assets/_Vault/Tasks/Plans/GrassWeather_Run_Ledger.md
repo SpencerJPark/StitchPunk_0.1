@@ -207,3 +207,45 @@ MaleCitizen uses `2DPaintedShader.shadergraph`. Cause still unknown.
 
 Next: round 2. Banded anisotropic patches, colour lift measured and corrected, wind made visible, cards off the
 road, capture tool zoom fixed with a strip-difference number, white units traced.
+
+## 2026-12-02 P3 look round 2: FAIL, large step forward (sheet `Logs/GrassWeather/P3_round2_sheet.png`)
+
+Owner input during the round (2026-12-02): (1) white units "just look like that right now, please ignore":
+G9 is judged on how deep units sink only; (2) **the brighter parts of the grass must be the tone of the game's
+normal grass texture** (replaces matching the reference's greens); (3) grass disappeared on entering the caravan.
+
+Causes found and fixed this round:
+- **Colour lift:** the project is Linear and the renderer pushed sRGB tones through `SetGlobalVectorArray`
+  unconverted. Now `.linear`. This was the "twice as bright, washed out" fault.
+- **Tones:** `toneLight` is derived at build time from the mean of the palette grass fill (`Fill_Meadow.png`,
+  sRGB 105, 129, 67); base and dark are the same hue at saturation x1.1, value x0.85 and x0.70.
+- **Wind invisible:** strength was applied twice (in `StitchWindAt` and again in `PaintedGrass`). Fixed; 0.35
+  strength now leans about 14 degrees. Sway tripled (lead's addition).
+- **Caravan:** the chunk ring was a fixed 48 m ring centred on the camera position, so at the vehicle camera
+  (about 57 m) and the follow camera's far zoom (70 m) it missed the screen. The ring now follows the view's
+  ground footprint, nearest-first, capped at 400 chunks; a null `Camera.main` keeps the last good camera.
+- **Roads:** the cover grid baker now reads the tile road mask and blocks water, ramps and wall clearance, dilated 0.5 m.
+- **Capture tool:** zoom views are real now (posed by hand at 18, 40, 70 m); strip motion numbers added.
+
+Dials: patchSizeMetres 6 -> 2.2 (now band depth; X stretch constant 3.0); darkThreshold 0.35 -> 0.38;
+lightThreshold 0.65 -> 0.62; tones -> derived from the fill; `_AccentBrightness` 1.15 -> 1.0 with a new
+`accentTone` (0.62, 0.78, 0.30); chunkRadius 6 -> removed, `maxRingChunkCount` 400 new.
+
+| Row | Verdict | Evidence |
+|---|---|---|
+| G1 Carpet | FAIL | brown ground shows between cards in streaks across the meadow (3x crop and every strip frame) |
+| G2 Melt | FAIL | same streaks; and cards in the wagon's cast shadow draw near black while the ground under them does not |
+| G3 Patches | PASS | low wide bands cross cards and ground together; the far view reads like the reference |
+| G4 Silhouette | PARTIAL | jagged rows everywhere now, but each card reads as a broad lobed leaf, not a spiky tuft; sprite may be upside down |
+| G5 Accents | PASS | sparse yellow-green accents at about the reference's rate |
+| G6 Step | PASS (number) | consecutive strip frames differ by 2.1 to 2.7 mean levels (was identical); the eye sees leaves shift |
+| G7 Zoom | PARTIAL | coverage holds at 18, 40 and 70 m; popping and shimmer cannot be judged from stills |
+| G8 Edges | NOT JUDGED | no road or rim clearly in frame this round |
+| G9 Units | PASS | units sink to about the ankle |
+
+Biggest difference from the reference now: **brown ground showing through the carpet**, which makes the meadow
+read muddy where the reference is one clean family of greens.
+Caravan fix is inferred from the 70 m frame showing full carpet; not checked from inside the caravan.
+
+Next: round 3. Brown show-through root cause, card shadow matching the ground's, sprite orientation and tuft
+shape, a frame that shows the road and the plateau rim.

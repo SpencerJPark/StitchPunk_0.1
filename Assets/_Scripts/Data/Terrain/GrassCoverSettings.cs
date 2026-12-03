@@ -36,11 +36,13 @@ public class GrassCoverSettings : ScriptableObject
     [Tooltip("Tone of the light patches. The same tones also tint the ground under the carpet.")]
     public Color toneLight = new Color(0.45f, 0.66f, 0.28f, 1f);
     [Min(0.1f), Tooltip("Size of one colour patch in metres.")]
-    public float patchSizeMetres = 6f;
+    public float patchSizeMetres = 2.2f;
     [Range(0f, 1f), Tooltip("Patch noise below this picks the dark tone.")]
-    public float darkThreshold = 0.35f;
+    public float darkThreshold = 0.38f;
     [Range(0f, 1f), Tooltip("Patch noise above this picks the light tone; between the thresholds picks the base tone.")]
-    public float lightThreshold = 0.65f;
+    public float lightThreshold = 0.62f;
+    [Tooltip("Colour of accent cards (flowers, weeds). Needs the renderer to push it; until then accents use toneLight x _AccentBrightness.")]
+    public Color accentTone = new Color(0.62f, 0.78f, 0.30f, 1f);
 
     [Header("Response")]
     [Range(0f, 90f), Tooltip("Largest bend a card takes from wind or a press, in degrees.")]

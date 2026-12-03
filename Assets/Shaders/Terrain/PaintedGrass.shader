@@ -38,7 +38,7 @@ Shader "Painted/Grass"
 
         [Header(Tone)]
         _AccentSliceStart ("Accent slice start (1000 = off)", Float) = 1000
-        _AccentBrightness ("Accent brightness", Range(0, 3)) = 1.15
+        _AccentBrightness ("Accent brightness", Range(0, 3)) = 1.0
 
         [Header(Lighting)]
         _AmbientTint     ("Ambient tint", Color) = (1, 1, 1, 1)
@@ -83,6 +83,7 @@ Shader "Painted/Grass"
 
         #include "Include/StitchWeather.hlsl"
         #include "Include/StitchGrassTones.hlsl"
+        float4 _StitchGrassAccentTone[2];
 
         TEXTURE2D_ARRAY(_CardShapes); SAMPLER(sampler_CardShapes);
         ENDHLSL
@@ -169,7 +170,13 @@ Shader "Painted/Grass"
                 float steppedTime = StitchSteppedTime(_Time.y, _WindFrameRate, random01);
                 float gust = StitchWindAt(rootWS.xz, steppedTime);
                 float swayAngle = sin(steppedTime * _SwaySpeed + random01 * 6.2831853) * radians(_SwayDegrees) * saturate(_StitchWind.z);
-                float bendAngle = gust * radians(_MaxBendDegrees) + swayAngle;
+                // StitchWindAt already multiplies by strength, so a 0.35 wind gave ~0.09 x 60 = 5 degrees: invisible.
+                // Undo that and re-apply strength through a steeper ramp so 0.35 reads as roughly 15 degrees.
+                float windStrength = saturate(_StitchWind.z);
+                float gustNormalised = gust / max(windStrength, 0.001);
+                float windBendAmount = gustNormalised * saturate(windStrength * 2.5);
+                float swayAngle2 = swayAngle * 3.0;
+                float bendAngle = windBendAmount * radians(_MaxBendDegrees) + swayAngle2;
 
                 // P4 TRAMPLE: multiply bend by (1 - press) here
                 float4 trample = StitchTrampleAt(rootWS.xz);
@@ -193,7 +200,7 @@ Shader "Painted/Grass"
                 positionWS = (sizeMultiplier <= 0.0001) ? rootWS : positionWS;
 
                 float3 patchTone = StitchGrassToneAt(rootWS.xz, plantKind);
-                float3 accentTone = _StitchGrassToneLight[clamp(plantKind, 0, 1)].rgb * _AccentBrightness;
+                float3 accentTone = _StitchGrassAccentTone[clamp(plantKind, 0, 1)].rgb * _AccentBrightness;
                 float3 toneColour = (sliceIndex >= _AccentSliceStart) ? accentTone : patchTone;
                 float3 baseColour = toneColour * IN.color.rgb;
 

@@ -65,6 +65,18 @@ public static class GrassLookCapture
     static float savedZoomCurrentOffset;
     static Vector3 defaultViewPosition;
     static Vector3 defaultViewForward;
+    static Texture2D[] stripFramesThirds;
+    static Vector3 zoomLookTarget;
+    static Vector3 zoomSetupPosition;
+    static Vector3 zoomLastSamplePosition;
+    static double zoomWaitDeadline;
+    static bool manualZoomModeActive;
+    const double ZoomSettleTimeoutSeconds = 1.0;
+    const float ManualNearDistanceMetres = 18f;
+    const float ManualDefaultDistanceMetres = 40f;
+    const float ManualFarDistanceMetres = 70f;
+    const int EnlargedCropWidth = 214;
+    const int EnlargedCropHeight = 120;
 
     static readonly FieldInfo ZoomCurrentOffsetField = typeof(CameraZoomController).GetField("currentOffset", BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -118,6 +130,10 @@ public static class GrassLookCapture
         disabledBrains = new List<Behaviour>();
         viewFrames = new Texture2D[4];
         stripFrames = new Texture2D[StripFrameCount];
+        stripFramesThirds = new Texture2D[StripFrameCount];
+        manualZoomModeActive = false;
+        Vector3 initialForward = savedRotation * Vector3.forward;
+        zoomLookTarget = initialForward.y < -0.01f ? savedPosition + initialForward * (-savedPosition.y / initialForward.y) : savedPosition + initialForward * 16.5f;
         framesCaptured = 0;
         doneReport = new StringBuilder();
         captureTexture = new RenderTexture(RenderWidth, RenderHeight, 24, RenderTextureFormat.ARGB32);
@@ -149,6 +165,17 @@ public static class GrassLookCapture
         try
         {
             CaptureStep step = steps[stepIndex];
+            if (IsZoomView(step.kind))
+            {
+                Vector3 currentPosition = gameCamera.transform.position;
+                bool stillMoving = (currentPosition - zoomLastSamplePosition).sqrMagnitude > 0.0001f;
+                zoomLastSamplePosition = currentPosition;
+                if (stillMoving && EditorApplication.timeSinceStartup < zoomWaitDeadline)
+                {
+                    nextCaptureTime = EditorApplication.timeSinceStartup + 0.1;
+                    return;
+                }
+            }
             CaptureCurrentStep(step);
             stepIndex++;
             if (stepIndex >= steps.Count)
@@ -183,16 +210,54 @@ public static class GrassLookCapture
             case ViewKind.Far: zoomController.SetOffsetInstant(FarZoomOffset); break;
             case ViewKind.ZoomedIn: zoomController.SetOffsetInstant(DefaultZoomOffset); break;
         }
+        zoomSetupPosition = gameCamera.transform.position;
+        zoomLastSamplePosition = zoomSetupPosition;
+        zoomWaitDeadline = EditorApplication.timeSinceStartup + step.settleSeconds + ZoomSettleTimeoutSeconds;
+    }
+
+    static bool IsZoomView(ViewKind kind)
+    {
+        return kind == ViewKind.Near || kind == ViewKind.Default || kind == ViewKind.Far;
+    }
+
+    static void DisableCinemachineBrains()
+    {
+        foreach (Behaviour behaviour in gameCamera.GetComponents<Behaviour>())
+        {
+            if (behaviour != null && behaviour.enabled && behaviour.GetType().Name == "CinemachineBrain")
+            {
+                behaviour.enabled = false;
+                disabledBrains.Add(behaviour);
+            }
+        }
+    }
+
+    // Returns "cinemachine" when the brain really moved the camera, else poses it by hand along the saved view axis.
+    static string PoseZoomViewOrFallBack(ViewKind kind)
+    {
+        bool cameraMoved = (gameCamera.transform.position - zoomSetupPosition).magnitude > 0.05f;
+        if (kind == ViewKind.Default && !manualZoomModeActive) return "cinemachine";
+        if (kind != ViewKind.Default && cameraMoved && !manualZoomModeActive) return "cinemachine";
+        manualZoomModeActive = true;
+        float distanceMetres = kind == ViewKind.Near ? ManualNearDistanceMetres : kind == ViewKind.Far ? ManualFarDistanceMetres : ManualDefaultDistanceMetres;
+        DisableCinemachineBrains();
+        Vector3 viewAxis = savedRotation * Vector3.forward;
+        gameCamera.transform.position = zoomLookTarget - viewAxis * distanceMetres;
+        gameCamera.transform.rotation = savedRotation;
+        gameCamera.fieldOfView = savedFieldOfView;
+        return "manual";
     }
 
     static void CaptureCurrentStep(CaptureStep step)
     {
+        string zoomPath = null;
+        if (IsZoomView(step.kind)) zoomPath = PoseZoomViewOrFallBack(step.kind);
         if (step.kind == ViewKind.ZoomedIn) PoseCameraAsZoomedIn();
 
         Texture2D frame = RenderFrame();
         Transform cameraTransform = gameCamera.transform;
         string viewLine = step.fileSuffix + ": pos=" + cameraTransform.position.ToString("F2") + " fov=" + gameCamera.fieldOfView.ToString("F1")
-            + " euler=" + cameraTransform.eulerAngles.ToString("F1");
+            + " euler=" + cameraTransform.eulerAngles.ToString("F1") + (zoomPath != null ? " path=" + zoomPath : "");
         doneReport.AppendLine(viewLine);
 
         if (step.kind == ViewKind.Default)
@@ -207,9 +272,12 @@ public static class GrassLookCapture
             int cropX = (RenderWidth - StripCropWidth) / 2;
             int cropY = (RenderHeight - StripCropHeight) / 2;
             Texture2D crop = CropTexture(frame, cropX, cropY, StripCropWidth, StripCropHeight);
+            Texture2D thirdsCrop = CropTexture(frame, RenderWidth / 3, RenderHeight - RenderHeight / 3 - StripCropHeight, StripCropWidth, StripCropHeight);
             UnityEngine.Object.DestroyImmediate(frame);
             stripFrames[stripIndex] = crop;
+            stripFramesThirds[stripIndex] = thirdsCrop;
             WritePng(crop, "P3_" + roundLabel + "_" + step.fileSuffix + ".png");
+            WritePng(thirdsCrop, "P3_" + roundLabel + "_" + step.fileSuffix + "_thirds.png");
         }
         else
         {
@@ -247,14 +315,7 @@ public static class GrassLookCapture
         float pitchRadians = ZoomedInPitchDegrees * Mathf.Deg2Rad;
         Vector3 cameraPosition = focusPoint - flatForward * (ZoomedInDistanceMetres * Mathf.Cos(pitchRadians)) + Vector3.up * (ZoomedInDistanceMetres * Mathf.Sin(pitchRadians));
 
-        foreach (Behaviour behaviour in gameCamera.GetComponents<Behaviour>())
-        {
-            if (behaviour != null && behaviour.enabled && behaviour.GetType().Name == "CinemachineBrain")
-            {
-                behaviour.enabled = false;
-                disabledBrains.Add(behaviour);
-            }
-        }
+        DisableCinemachineBrains();
         gameCamera.transform.position = cameraPosition;
         gameCamera.transform.rotation = Quaternion.LookRotation(focusPoint - cameraPosition, Vector3.up);
         gameCamera.fieldOfView = ZoomedInFieldOfView;
@@ -304,6 +365,9 @@ public static class GrassLookCapture
         {
             BuildContactSheet(sheetPath);
             AppendGlobalsToReport();
+            AppendMotionNumbers("strip centre crop", stripFrames);
+            AppendMotionNumbers("strip thirds crop", stripFramesThirds);
+            WriteThirdsStripPng();
             doneReport.Insert(0, "frames captured: " + framesCaptured + "\nsheet: " + sheetPath + "\n");
             File.WriteAllText(Path.Combine(outputFolder, "P3_" + roundLabel + "_done.txt"), doneReport.ToString());
             Debug.Log("GrassLookCapture: done, " + sheetPath);
@@ -354,6 +418,8 @@ public static class GrassLookCapture
         captureTexture = null;
         DestroyAll(viewFrames);
         DestroyAll(stripFrames);
+        DestroyAll(stripFramesThirds);
+        stripFramesThirds = null;
         viewFrames = null;
         stripFrames = null;
     }
@@ -365,6 +431,45 @@ public static class GrassLookCapture
         {
             if (texture != null) UnityEngine.Object.DestroyImmediate(texture);
         }
+    }
+
+    // Mean absolute per-channel difference (0-255) between consecutive frames; 0 means nothing moved.
+    static void AppendMotionNumbers(string stripName, Texture2D[] frames)
+    {
+        StringBuilder line = new StringBuilder("motion " + stripName + " (mean abs diff 0-255):");
+        for (int frameIndex = 1; frameIndex < frames.Length; frameIndex++)
+        {
+            Color32[] previousPixels = frames[frameIndex - 1].GetPixels32();
+            Color32[] currentPixels = frames[frameIndex].GetPixels32();
+            double totalDifference = 0.0;
+            for (int pixelIndex = 0; pixelIndex < currentPixels.Length; pixelIndex++)
+            {
+                totalDifference += Mathf.Abs(currentPixels[pixelIndex].r - previousPixels[pixelIndex].r)
+                    + Mathf.Abs(currentPixels[pixelIndex].g - previousPixels[pixelIndex].g)
+                    + Mathf.Abs(currentPixels[pixelIndex].b - previousPixels[pixelIndex].b);
+            }
+            line.Append(" ").Append((totalDifference / (currentPixels.Length * 3.0)).ToString("F4"));
+        }
+        doneReport.AppendLine(line.ToString());
+    }
+
+    static void WriteThirdsStripPng()
+    {
+        int stripWidth = StripCropWidth * StripFrameCount;
+        Color32[] stripPixels = new Color32[stripWidth * StripCropHeight];
+        for (int frameIndex = 0; frameIndex < StripFrameCount; frameIndex++)
+        {
+            Color32[] framePixels = stripFramesThirds[frameIndex].GetPixels32();
+            for (int pixelY = 0; pixelY < StripCropHeight; pixelY++)
+            {
+                Array.Copy(framePixels, pixelY * StripCropWidth, stripPixels, pixelY * stripWidth + frameIndex * StripCropWidth, StripCropWidth);
+            }
+        }
+        Texture2D stripTexture = new Texture2D(stripWidth, StripCropHeight, TextureFormat.RGB24, false);
+        stripTexture.SetPixels32(stripPixels);
+        stripTexture.Apply();
+        WritePng(stripTexture, "P3_" + roundLabel + "_strip_thirds_all.png");
+        UnityEngine.Object.DestroyImmediate(stripTexture);
     }
 
     static void AppendGlobalsToReport()
@@ -396,6 +501,9 @@ public static class GrassLookCapture
         Texture2D referenceTexture = LoadReferenceTexture();
         if (referenceTexture != null) DrawCell(sheetPixels, sheetWidth, 0, 0, referenceTexture, "REFERENCE");
         DrawCell(sheetPixels, sheetWidth, 1, 0, viewFrames[1], "DEFAULT");
+        Texture2D enlargedCrop = CropTexture(viewFrames[1], (RenderWidth - EnlargedCropWidth) / 2, (RenderHeight - EnlargedCropHeight) / 2, EnlargedCropWidth, EnlargedCropHeight);
+        DrawCell(sheetPixels, sheetWidth, 2, 0, enlargedCrop, "DEFAULT CENTRE CROP 3X");
+        UnityEngine.Object.DestroyImmediate(enlargedCrop);
         DrawCell(sheetPixels, sheetWidth, 0, 1, viewFrames[0], "NEAR");
         DrawCell(sheetPixels, sheetWidth, 1, 1, viewFrames[2], "FAR");
         DrawCell(sheetPixels, sheetWidth, 2, 1, viewFrames[3], "ZOOMED IN");
