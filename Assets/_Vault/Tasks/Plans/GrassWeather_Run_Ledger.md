@@ -410,3 +410,49 @@ squares").** Trunk, one `round-lead`, commit `78248330`. Not tested by anyone: t
 - Real unit stamps in the window: 8 (the sandbox's 20 units are spread wider than the 64 m window, or not all baked).
 
 Next: make the trail visible (prove the bend with a close crop; pressed cards need to read), then P5.
+
+## 2026-12-02 Owner feedback rounds: road curves, grass at edges, plateaus, rounder roads; P5 code merged
+
+Owner input (2026-12-02), in order:
+1. Road dragging works after the fix. Wants vector-style curve controls ("drag the trajectories").
+2. Grass should come closer to the edge line, at roads and at plateaus/cliffs. Grass does not grow on ramps.
+3. After the next build: no grass on the ramp, none on the plateau, and grass showing through the rocky cliff edges.
+4. "Let's make the roads rounder and less blocky."
+5. Open question to the owner, unanswered: what "leap" meant in "explore other options like leap".
+
+Built (all trunk, Sonnet leads/workers, offline gate; Editor checks by the director):
+- `af3b773a` Road tool: mirrored tangent handles, Ctrl-drag to break, double-click corner/smooth, drag a segment to
+  bend it, click the line to insert without changing shape. Roads were already `Spline`/`BezierKnot`. **No gesture
+  has been tried by anyone but the owner.**
+- Cover grid margins: road 0 (5-probe test, about 0.25 m precision), water 0.5 m, cliffs by rock footprint.
+- `1682ae4e` Cliff rock footprint: cells within the rim cap width on top and lean + toe relief + foot skirt at the
+  foot are blocked, plus 0.25 m. Re-baked tile (0,0): 1,462 cells blocked by rock, 2,736 on plateau tops, 156 on
+  the ramp, card height max 2.97. The earlier 0.5 m step test left a band too thin to cover the rock (regression
+  from the "closer to cliffs" change).
+- **Plateau-top and ramp grass, root cause:** `TerrainTileData.coordinate` was (0,0) on all nine sandbox tiles.
+  `TerrainTileHeightFieldBaker.cs:52` bakes the coordinate from that field, so every height field claimed tile
+  (0,0) and `TerrainHeightSampler` read a flat neighbour: cards on the plateau were planted at -0.03 m inside the
+  mesh. This is the same zero that made the renderer collapse nine cover grids in P3. Real worlds have correct
+  coordinates (`BiomeWorld`, `RandomWorld` checked). The director patched the nine assets in place; in play the
+  plateau top now reads `cardRootHeight 2.97`. **Why the builder leaves it zero is not found** (a worker found the
+  normal `EnsureTileData` path does write it); the builder now reports `tileCoordinatesDistinct` and errors if it
+  is not the tile count. The plateau-top "PASS" in P3 rounds 8 and 9 was a misread: those tops had tone bands but
+  no cards.
+- `f430f8e4` Rounder roads: the 2 m stair-steps came from `PaintedGround.shader:658-696` picking one of 16 edge
+  tiles per 2 m cell. Roads are now left out of the ground SDF and drawn from their own `Tile_x_z_RoadSdf.png`
+  (smooth iso-line, procedural tuft strip along it), `TerrainRoadProfile.edgeWobbleMetres` 0.2. The tuft strip is
+  not the atlas edge art, so it will not match other drawn edges exactly: owner to judge.
+- P5 code merged `0db6bebe`: one draw and material per plant kind, wheat shape set with a generated placeholder
+  stalk, trample recovery times from the covers, `BeginWheat`, `BeginBudget`, overdraw keyword, `GrassWheatSetup`
+  (would change `Palette_Farmland.asset` only; **not run**).
+
+Seen by the director (`Logs/GrassWeather/P3_fix1_sheet.png`, after `RebakeAllRoads` and the cover re-bake):
+road edge is a smooth curve with grass up to the line; top-down brown and blocked bands agree to 0.009 m; wheat
+reads as tall golden stalks; plateau top shows cards and accents; no cards on the rock in the rim view. The ramp
+was not in any frame. The owner's road is now about 16 m wide in the sandbox, which covers most of the default view.
+Trample (`P4_p4b_*`): crop differences 0.5 to 2.3 mean levels on grass, 5.8 on wheat at 20 s; the horde crop shows
+a darker lane of leaning cards at the grass edge, but the wide road covers most of the test area. Trail is
+probably visible; not a clean exit capture.
+
+Open: P4 exit capture on open meadow; P5 look round (wheat circle held 60 s) and budget numbers; P6 close.
+Sandbox assets on disk include the owner's unsaved road state (masks baked from an unsaved scene).
