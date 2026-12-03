@@ -2,8 +2,18 @@
 using UnityEditor;
 using UnityEngine;
 
+public struct GrassCoverBakeStats
+{
+    public int totalCells;
+    public int grassCells;
+    public int cellsBlockedByRoad;
+    public int cellsBlockedByOtherCauses;
+}
+
 public static class GrassCoverGridBaker
 {
+    public static GrassCoverBakeStats LastTileStats;
+
     private const float EdgeMarginMetres = 0.5f;
     // Must match the ground shader's grass tone overlay, which reaches full strength at splat grass 0.15.
     private const float GrassCardMinimumSplatValue = 0.15f;
@@ -24,6 +34,7 @@ public static class GrassCoverGridBaker
 
         // Water, ramps, wall/rim clearance (TryGetBiome) and roads are blocked, then grown by a margin so no card hangs over an edge.
         bool[] blockedCells = new bool[cellsPerSide * cellsPerSide];
+        int roadBlockedGrassCellCount = 0;
         for (int cellZ = 0; cellZ < cellsPerSide; cellZ++)
         {
             for (int cellX = 0; cellX < cellsPerSide; cellX++)
@@ -34,9 +45,10 @@ public static class GrassCoverGridBaker
                 float grassProbe;
                 float forestProbe;
                 float stoneProbe;
-                blockedCells[cellZ * cellsPerSide + cellX] =
-                    !sampler.TryGetBiome(worldX, worldZ, out dirtProbe, out grassProbe, out forestProbe, out stoneProbe)
-                    || sampler.IsOnRoad(worldX, worldZ);
+                bool biomeAvailable = sampler.TryGetBiome(worldX, worldZ, out dirtProbe, out grassProbe, out forestProbe, out stoneProbe);
+                bool onRoad = sampler.IsOnRoad(worldX, worldZ);
+                if (biomeAvailable && onRoad && grassProbe >= GrassCardMinimumSplatValue) roadBlockedGrassCellCount++;
+                blockedCells[cellZ * cellsPerSide + cellX] = !biomeAvailable || onRoad;
             }
         }
 
@@ -92,6 +104,54 @@ public static class GrassCoverGridBaker
                 cellBytes[byteIndex + 1] = sampler.AreaIdAt(worldX, worldZ);
             }
         }
+
+        // Second pass over a copy: any grass cell within the margin of a non-grass cell (dirt, stone, forest, no layer) is blocked.
+        // Neighbours off the tile border count as grass so the dilation never reaches past the tile.
+        byte[] cellBytesBeforeDilation = (byte[])cellBytes.Clone();
+        int nonGrassMarginCells = Mathf.Max(1, Mathf.CeilToInt(EdgeMarginMetres / cellSizeMetres));
+        for (int cellZ = 0; cellZ < cellsPerSide; cellZ++)
+        {
+            for (int cellX = 0; cellX < cellsPerSide; cellX++)
+            {
+                int cellByteIndex = (cellZ * cellsPerSide + cellX) * bytesPerCell;
+                if (cellBytesBeforeDilation[cellByteIndex] != 1) continue;
+                bool touchesNonGrass = false;
+                int neighbourMinZ = Mathf.Max(0, cellZ - nonGrassMarginCells);
+                int neighbourMaxZ = Mathf.Min(cellsPerSide - 1, cellZ + nonGrassMarginCells);
+                int neighbourMinX = Mathf.Max(0, cellX - nonGrassMarginCells);
+                int neighbourMaxX = Mathf.Min(cellsPerSide - 1, cellX + nonGrassMarginCells);
+                for (int neighbourZ = neighbourMinZ; neighbourZ <= neighbourMaxZ && !touchesNonGrass; neighbourZ++)
+                {
+                    for (int neighbourX = neighbourMinX; neighbourX <= neighbourMaxX; neighbourX++)
+                    {
+                        if (cellBytesBeforeDilation[(neighbourZ * cellsPerSide + neighbourX) * bytesPerCell] != 1)
+                        {
+                            touchesNonGrass = true;
+                            break;
+                        }
+                    }
+                }
+                if (touchesNonGrass)
+                {
+                    cellBytes[cellByteIndex] = TerrainTileData.GrassCoverNoLayer;
+                    cellBytes[cellByteIndex + 1] = 0;
+                }
+            }
+        }
+
+        int totalCellCount = cellsPerSide * cellsPerSide;
+        int finalGrassCellCount = 0;
+        for (int cellIndex = 0; cellIndex < totalCellCount; cellIndex++)
+        {
+            if (cellBytes[cellIndex * bytesPerCell] == 1) finalGrassCellCount++;
+        }
+        LastTileStats = new GrassCoverBakeStats
+        {
+            totalCells = totalCellCount,
+            grassCells = finalGrassCellCount,
+            cellsBlockedByRoad = roadBlockedGrassCellCount,
+            cellsBlockedByOtherCauses = totalCellCount - finalGrassCellCount - roadBlockedGrassCellCount
+        };
 
         tileData.grassCoverCells = cellBytes;
         EditorUtility.SetDirty(tileData);
