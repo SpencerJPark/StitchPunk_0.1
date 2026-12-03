@@ -120,16 +120,16 @@ Material:
     - _UseSecond: 1
     m_Colors:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
-    - _EdgeBandFoot: {r: 1, g: 1, b: 1, a: 0}
+    - _EdgeBandFoot: {r: 0, g: 0, b: 0, a: 0}
     - _EdgeBandFootColour: {r: 0.4, g: 0.44, b: 0.55, a: 1}
     - _EdgeBandInk: {r: 1.5, g: 0, b: 0.8, a: 0.35}
-    - _EdgeBandTop: {r: 0, g: 0, b: 0, a: 1}
+    - _EdgeBandTop: {r: 0, g: 0, b: 0, a: 0}
     - _EdgeBandTopColour: {r: 0.34, g: 0.37, b: 0.46, a: 1}
     - _EdgeBandTopRamp: {r: 0.6, g: 0.25, b: 1, a: 0}
     - _EdgeBandWidthClamp: {r: 0.12, g: 2.8, b: 0, a: 0}
     - _EdgeBandWidthPerWallMetre: {r: 0.28, g: 0.14, b: 0, a: 0}
     - _EdgeBandWidthShape: {r: 9, g: 0.7, b: 1.3, a: 0.35}
-    - _FootDrift: {r: 0, g: 0.65, b: 0, a: 0}
+    - _FootDrift: {r: 0, g: 0, b: 0, a: 0}
     - _FootHatch: {r: 0, g: 0, b: 0, a: 0}
     - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}
     - _FootHatchStripColor: {r: 0.41999996, g: 0.32999998, b: 0.23999995, a: 1}
@@ -142,11 +142,11 @@ Material:
     - _RimWetDapple: {r: 0, g: 0, b: 0, a: 0}
     - _RimWetMargin: {r: 0, g: 0, b: 0, a: 0}
     - _RimWetMarginColor: {r: 0.62, g: 0.64, b: 0.67, a: 1}
-    - _RockMargin: {r: 1, g: 1, b: 0.35, a: 1}
+    - _RockMargin: {r: 0, g: 0, b: 0, a: 0}
     - _SplatBounds: {r: -50, g: -50, b: 100, a: 100}
     - _TerraceCornerOrigin: {r: 0, g: 0, b: 2, a: 0}
     - _TileSizes: {r: 12, g: 12, b: 12, a: 8}
     - _WallFieldBounds: {r: 0, g: 0, b: 0, a: 0}
-    - _WallFootShadow: {r: 0.35, g: 0.4, b: 0.3, a: 0.6}
+    - _WallFootShadow: {r: 0, g: 0.4, b: 0.3, a: 0.6}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

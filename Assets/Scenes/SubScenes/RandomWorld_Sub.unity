@@ -3233,24 +3233,56 @@ MonoBehaviour:
   unloadRadiusTiles: 2
   maxLoadsPerFrame: 1
   tiles:
+  - coordinate: {x: -2, y: -2}
+    sceneGuid: c5107e89ef264cc43a26732bf9a70620
+  - coordinate: {x: -1, y: -2}
+    sceneGuid: ceb7ca026cd82f44f88c90fa182310f1
+  - coordinate: {x: 0, y: -2}
+    sceneGuid: 2db03431f48702549a3768ae70c1e5e3
+  - coordinate: {x: 1, y: -2}
+    sceneGuid: 7b74113160b889341b3eb094133c9277
+  - coordinate: {x: 2, y: -2}
+    sceneGuid: 529d78ce17b9b4343ab4e3852b4d1565
+  - coordinate: {x: -2, y: -1}
+    sceneGuid: ac5131ed424bf1d4e98e251d941ea137
   - coordinate: {x: -1, y: -1}
     sceneGuid: b7632df6e038a3248a2171c90687bcd2
   - coordinate: {x: 0, y: -1}
     sceneGuid: 6da452c6fda41e347bbe0f854a257d9f
   - coordinate: {x: 1, y: -1}
     sceneGuid: f63361dc99f11b347b4ef083efcd04d6
+  - coordinate: {x: 2, y: -1}
+    sceneGuid: 1c9a6b1a439b6124197dbd54a2f14c07
+  - coordinate: {x: -2, y: 0}
+    sceneGuid: 86b8da481ed8487408077a3146474202
   - coordinate: {x: -1, y: 0}
     sceneGuid: 39d38e3c3e1b3544ba7658afd51a4149
   - coordinate: {x: 0, y: 0}
     sceneGuid: 140636f36213c9441badc69be00b2763
   - coordinate: {x: 1, y: 0}
     sceneGuid: fd3c2337c52aa2f4588196b4858f69ef
+  - coordinate: {x: 2, y: 0}
+    sceneGuid: ff88aeea524b2d5469c743ebc73e207c
+  - coordinate: {x: -2, y: 1}
+    sceneGuid: 150b4c65886e61c4b9bfa96cff1fe5fc
   - coordinate: {x: -1, y: 1}
     sceneGuid: 499c1f8ad4140754684867692764ebd2
   - coordinate: {x: 0, y: 1}
     sceneGuid: 91258dce382da884c977b1bfe7537f5a
   - coordinate: {x: 1, y: 1}
     sceneGuid: 1216e851535a76845aa571b4f2d6285f
+  - coordinate: {x: 2, y: 1}
+    sceneGuid: dd3444dc26194784b97d37ff470dfe3b
+  - coordinate: {x: -2, y: 2}
+    sceneGuid: 0d515d4495cb705479bbe002adeb11bc
+  - coordinate: {x: -1, y: 2}
+    sceneGuid: f140eef5e18a6724ab6dab3a526d00eb
+  - coordinate: {x: 0, y: 2}
+    sceneGuid: 27dd83d6cd505704aa7d49edb724a0d3
+  - coordinate: {x: 1, y: 2}
+    sceneGuid: ca288af224714164797254ee044be2dd
+  - coordinate: {x: 2, y: 2}
+    sceneGuid: 348e7f643d7f91e4ab814ae45d76e6f8
 --- !u!4 &1095994296
 Transform:
   m_ObjectHideFlags: 0

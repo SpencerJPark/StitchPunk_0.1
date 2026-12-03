@@ -27,7 +27,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseTex:
-        m_Texture: {fileID: 2800000, guid: 1394ce64d6463aa408826ba939a951fe, type: 3}
+        m_Texture: {fileID: 2800000, guid: df2028b903052e5418dec0d5e3d1ce55, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BlendNoiseTex:
@@ -39,7 +39,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _EdgeBandSlabTex:
-        m_Texture: {fileID: 2800000, guid: bdeca5436b6ba4549abeeb0968bdef01, type: 3}
+        m_Texture: {fileID: 2800000, guid: a7bf1650a14717c4ab3f7b650b613d8d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _EdgeBandTalusTex:
@@ -51,15 +51,15 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerBTex:
-        m_Texture: {fileID: 2800000, guid: bd3ff1a436f7dae47b7581331bed93d8, type: 3}
+        m_Texture: {fileID: 2800000, guid: 547923f3ad3eb334686f61f1d0965fbc, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerGTex:
-        m_Texture: {fileID: 2800000, guid: 2937ba69a070d874781991d2f22e7464, type: 3}
+        m_Texture: {fileID: 2800000, guid: 2b71c90eb4c780641886adb0159fe493, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerRTex:
-        m_Texture: {fileID: 2800000, guid: 5657f0062d431524288c10c33c82e1f5, type: 3}
+        m_Texture: {fileID: 2800000, guid: 2b71c90eb4c780641886adb0159fe493, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MacroTex:
@@ -96,8 +96,8 @@ Material:
     - _FootDriftSourceLayer: 2
     - _FootDriftWidth: 1.3
     - _FootHatchSpacing: 0.12
-    - _FootHatchStripDarken: 0.35
-    - _FootHatchWidth: 0.8
+    - _FootHatchStripDarken: 0.6
+    - _FootHatchWidth: 1.2
     - _FringeSize: 3
     - _FringeStretch: 1
     - _MacroSize: 140
@@ -121,32 +121,33 @@ Material:
     m_Colors:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
     - _EdgeBandFoot: {r: 0, g: 0, b: 0, a: 0}
-    - _EdgeBandFootColour: {r: 0.45, g: 0.47, b: 0.48, a: 1}
-    - _EdgeBandInk: {r: 1.5, g: 0, b: 0, a: 0.25}
-    - _EdgeBandTop: {r: 0, g: 0, b: 0, a: 1}
-    - _EdgeBandTopColour: {r: 0.3, g: 0.31, b: 0.32, a: 1}
-    - _EdgeBandTopRamp: {r: 0.8, g: 0.25, b: 0.5, a: 0}
-    - _EdgeBandWidthClamp: {r: 0.35, g: 2.5, b: 0, a: 0}
-    - _EdgeBandWidthPerWallMetre: {r: 0.2, g: 0.1, b: 0, a: 0}
-    - _EdgeBandWidthShape: {r: 11, g: 0.5, b: 1.4, a: 0.3}
-    - _FootDrift: {r: 0, g: 0, b: 0, a: 1}
+    - _EdgeBandFootColour: {r: 0.34, g: 0.3, b: 0.25, a: 1}
+    - _EdgeBandInk: {r: 1.5, g: 0, b: 0, a: 0.3}
+    - _EdgeBandTop: {r: 0, g: 0, b: 0, a: 0}
+    - _EdgeBandTopColour: {r: 0.44, g: 0.42, b: 0.38, a: 1}
+    - _EdgeBandTopRamp: {r: 0.5, g: 0.2, b: 0.6, a: 0}
+    - _EdgeBandWidthClamp: {r: 0.12, g: 1.6, b: 0, a: 0}
+    - _EdgeBandWidthPerWallMetre: {r: 0.06, g: 0.12, b: 0, a: 0}
+    - _EdgeBandWidthShape: {r: 8, g: 0.1, b: 1.5, a: 0.3}
+    - _FootDrift: {r: 0, g: 0, b: 0, a: 0}
     - _FootHatch: {r: 0, g: 0, b: 0, a: 0}
     - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}
     - _FootHatchStripColor: {r: 0.41999996, g: 0.32999998, b: 0.23999995, a: 1}
+    - _GroundEdgeWarp: {r: 1.2, g: 9, b: 0, a: 0}
     - _InkColor: {r: 0.024620876, g: 0.93207544, b: 0.25639436, a: 1}
     - _MacroDark: {r: 0.35999998, g: 0.38999996, b: 0.45, a: 1}
     - _MacroLight: {r: 0.58, g: 0.54999995, b: 0.47999996, a: 1}
     - _RimColor: {r: 0.95, g: 0.92, b: 0.8, a: 0}
     - _RimDarken: {r: 0, g: 0, b: 0, a: 0}
-    - _RimDarkenColor: {r: 0.55, g: 0.66, b: 0.74, a: 1}
+    - _RimDarkenColor: {r: 1, g: 1, b: 1, a: 1}
     - _RimWetDapple: {r: 0, g: 0, b: 0, a: 0}
     - _RimWetMargin: {r: 0, g: 0, b: 0, a: 0}
     - _RimWetMarginColor: {r: 0.62, g: 0.64, b: 0.67, a: 1}
-    - _RockMargin: {r: 1, g: 1, b: 0.35, a: 1}
+    - _RockMargin: {r: 0, g: 0, b: 0, a: 0}
     - _SplatBounds: {r: -50, g: -150, b: 100, a: 100}
     - _TerraceCornerOrigin: {r: 0, g: 0, b: 2, a: 0}
     - _TileSizes: {r: 12, g: 12, b: 12, a: 12}
     - _WallFieldBounds: {r: 0, g: 0, b: 0, a: 0}
-    - _WallFootShadow: {r: 0.35, g: 0.4, b: 0.3, a: 0.6}
+    - _WallFootShadow: {r: 0, g: 0.4, b: 0.3, a: 0.6}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
