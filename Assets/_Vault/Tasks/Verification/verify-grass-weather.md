@@ -2,6 +2,7 @@
 title: Verify Grass Carpet + Weather Seam
 status: awaiting play-test
 created: 2026-12-02
+updated: 2026-12-03
 area: Terrain
 ---
 
@@ -21,7 +22,9 @@ Confirm the 2026-12-02 grass carpet and weather seam run (spec: [GrassWeather_Sy
 - Menu `Stitch Punk/Terrain/Grass Sandbox/Refresh Wheat Assets` updates wheat in place and keeps your road.
 - Menu `Stitch Punk/Terrain/Grass/Rebake Grass Cover On Open Tiles` re-bakes the cover grid.
 - Roads re-bake from the Terrain window, Roads panel, button "Rebake all roads" (`TerrainRoadPanel`, code `TerrainRoadBaker.RebakeAllRoads`).
-- `Tools/Terrain/Grass/Generate Wheat Sprites` regenerates the wheat art. `Tools/Terrain/Grass/Apply Wheat To Farmland Palettes` has not been run.
+- `Tools/Terrain/Grass/Generate Wheat Sprites` regenerates the wheat art.
+- Real worlds (2026-12-03): menu `Stitch Punk/Terrain/Grass/Add Grass And Weather To Open World` was run on `BiomeWorld`, `RandomWorld` and `TerrainWorld`. It applies the farmland covers, bakes every tile's cover grid, and adds the weather bridge, weather presets and the carpet. Run it again after ground or road edits. `Add Weather Presets To Open World` does the weather part alone (run on the sandbox).
+- Captures from the 2026-12-03 pass: `Tasks/Captures/GrassWeather_OpenItems_2026-12-03/`.
 
 ## Checklist
 
@@ -40,10 +43,9 @@ Confirm the 2026-12-02 grass carpet and weather seam run (spec: [GrassWeather_Sy
 - [ ] Coverage holds at every zoom (seen in stills at 18, 40, 57 and 70 m).
 
 ### Clouds
-- [ ] Cloud shadow drifts over the ground. Never captured in play, so it must be checked.
-- [ ] The same shadow falls on cliffs. Never captured.
-- [ ] The same shadow falls on units. Never captured; the Cel includes were changed late (task C8).
-- [ ] The same shadow falls on water. Never captured.
+- [ ] No scene shows cloud shadow yet, and that is a look call for the owner: cloud strength, size and base speed live on a `TerrainGradePreset`, the sandbox's `TerrainGrade` object has no preset, and no real world has a grade object at all. All three presets (`Grade_DuskOlive`, `Grade_NightBlue`, `Grade_RainGrey`) have cloud speed 0, so their clouds stand still whatever the weather says. Pick a grade for each scene and give it a cloud speed (about 2 m/s was used for the check).
+- [x] 2026-12-03, play, with a play-only copy of DuskOlive (strength 0.6, speed 2 m/s), nothing saved: the shadow drifts over ground and grass (`clouds_wide_a/b`), and a same-frame on/off pair in RandomWorld shows the cloud term on the river water, the rock banks and tree cards. On the plateau wall face the change over 17 s was small.
+- [ ] On units: not judgeable, units still draw flat white.
 - [ ] The strategic proxy (`PaintedStrategic`) cloud pattern may sit differently from the main ground (ledger P2b).
 
 ### Walking and horde
@@ -54,7 +56,8 @@ Confirm the 2026-12-02 grass carpet and weather seam run (spec: [GrassWeather_Sy
 ### Wheat
 - [ ] Wheat stands 1.5 to 2 m with tall ragged golden stalks and a straight field edge.
 - [ ] Walk a circle in the wheat: a flattened disc of small dark lying cards appears (seen at 30 s in a capture).
-- [ ] Hold time: it should stay flat for about 90 seconds. Measured about 66 seconds (see open items).
+- [ ] Hold time: it should stay flat for about 90 seconds. Measured about 66 seconds on 2026-12-02; on 2026-12-03 the stored value read 0.94 at 10 s and 0.89 at 19 s, which is slower than configured, so time it by eye.
+- [x] 2026-12-03: flattened wheat lies still. Two frames 9 s apart: lying wheat changed 0.00, standing wheat beside it 18.25 (`wheat_flat_0`).
 
 ### Plateaus, ramps, rock
 - [ ] Grass grows on the plateau top and on the ramp surface (seen in `P3_final1_ramp.png`).
@@ -73,25 +76,40 @@ Confirm the 2026-12-02 grass carpet and weather seam run (spec: [GrassWeather_Sy
 
 ### Caravan and cameras
 - [ ] The carpet is present from inside the caravan and at the 57 m vehicle camera. Inferred from a 70 m still only; never checked inside the caravan.
-- [ ] Grass in the Scene view outside play mode. Never checked.
+- [x] 2026-12-03: grass draws in the Scene view outside play mode (168,258 cards in 360 chunks, `sceneview_editmode_grass`).
 
 ### Weather
-- [ ] Change the preset from calm to storm. Grass, wheat, tufts and trees should all respond and clouds should speed up. Never exercised in play.
-- [ ] A scene needs a `WeatherShaderBridge` or `_StitchWind` stays zero and nothing sways. The sandbox builder places one; no real scene has one.
+- [x] 2026-12-03, play: a `WeatherChangeRequest` for Storm blended over 4 s and reached the shaders (wind 0.35 to 0.9, direction 20 to 60 degrees, cloud scale 2.5 / 3). It could not have worked before: there was no weather library asset, no `WeatherAuthoring` in any subscene, and `WeatherLibrarySO` shared a file with `WeatherPresetSO`, so its asset saved without a script. All fixed; presets are in `Assets/ScriptableObjects/Weather/` with starting values to tune.
+- [ ] By eye: grass, wheat, tufts and trees all lean harder in Storm (`weather_1_breezy`, `weather_2_storm` show only a small change in the grass at the bottom of the frame).
+- [ ] Nothing in the game asks for a weather change yet; there is no trigger, clock or debug key.
 
 ## Known open items
-- Budget (H4) is not resolved. In `P5_p5_budget.txt`, taken in Editor play mode on a development machine and never on a Switch, frame time was 23 to 42 ms with p95 up to 67 ms. Carpet on minus off was PC -10.5 ms, Deck -4.0 ms, Switch tier +1.9 ms. The noise is several times the carpet's cost, so the 2 ms rule cannot be judged. Cards at far zoom: PC 56,696, Deck 24,143, Switch 11,408. No density change was made.
-- Wheat hold time is short and not resolved in the ledger. Visual press is 1.0 at 6, 30 and 60 s and 0 at 100 s. The stored value drains about 1.25 times faster than configured (0.31 at 60 s against 0.53 expected), so wheat is flat for about 66 s, not 90. A worker was on the cause when the ledger ended; no fix is recorded.
-- "A flattened card is still" is not shown. Arc motion was 14.2 against a control of 9.7, and the arc includes standing wheat.
-- Corpses do not press once. A dead unit keeps its stamp where it lies, a deviation from the GW-Q3 default.
-- `GrassWheatSetup` was not run, so no real palette has grass cover yet (it would change `Palette_Farmland.asset` only).
-- No real world has a baked cover grid. Real worlds grow no grass until their tiles are baked and `coverTileData` is filled.
-- Sandbox tile coordinate zero: `TerrainTileData.coordinate` was (0, 0) on all nine sandbox tiles. It collapsed the cover grids and the height fields onto one slot. The cause is not found; a worker found the normal `EnsureTileData` path does write it. The assets were patched by hand and the builder now errors if the coordinates are not distinct. Hardening suggestion, not in the ledger: call `SaveAssetIfDirty` at `TerrainTileAssets.cs:214` (not verified).
-- Generated road tufts are not the atlas edge art, so they may not match other drawn edges. The owner judges.
-- Revert-to-fail proof of the three `GrassCardPlacementTests` was never done.
-- Capture tool limits: popping and shimmer cannot be judged from stills. The top-down blocked-cell overlay reads 0 rows. The P1 edit-mode renders drew none of the tile scenes. Posed views far from the player may show no cards until the ring refills.
+- Budget (H4) is still not resolved, with a better probe. `GrassLookCapture.BeginBudget` now alternates short carpet-on and carpet-off blocks, rotates the three tiers inside every round, and compares busy main-thread and render-thread time, because the Editor's whole frame is pinned to the display refresh (16.6 ms) and showed nothing. Result, Editor play on the development machine, 8 on/off rounds per tier, median [lowest .. highest]: at the default zoom (`P5_r4_tiers_interleaved_budget.txt`) PC tier 16,655 cards main thread +1.72 [-1.97 .. 4.18] ms and GPU +1.12 [-0.62 .. 1.99] ms; Deck 10,804 cards +1.00 [-2.30 .. 6.03] and +0.36 [-1.09 .. 2.75]; Switch tier 6,483 cards +0.71 [-1.72 .. 3.36] and +0.25 [-1.19 .. 1.89]; render thread under 0.25 ms on every tier. At far zoom (`P5_r3_busy_threads_budget.txt`, 56,696 / 24,143 / 11,408 cards, tiers run one after another so the machine's drift is in the numbers) the medians were 1.14, 0.74 and 2.58 ms main thread. The medians sit under the 2 ms rule at the default zoom and the cost falls with the card count as it should, but every range still crosses zero, so this is a hint, not a pass. r4 ran at the default zoom rather than far zoom (45 chunks on every tier); why the far zoom did not hold that run was not looked into. No density change was made. A device or a standalone build is the only way to close this.
+- Switch float filtering: the trample field stays full float (half float cannot hold a 90 s recovery). `GrassTrampleFieldRenderer` now asks the GPU whether it can blend float texels and falls back to point sampling with one warning if it cannot (press edges go blocky at about 0.25 m instead of the press vanishing). Never run on a Switch.
+- Corpses now press while they are thrown and once more where they come to rest, then let the grass stand (`GrassTrampleCollectSystem`, fixture `GrassTrampleCollectSystemTests`, shown to fail without the fix). Not watched in play: killing a unit by hand did not go through the real death path.
+- Real worlds have grass, with three limits. One carpet reads ONE palette, so every biome grows the farmland covers (meadow on the grass layer, wheat on special 1). The carpet holds a reference to every tile's `TerrainTileData` (about 1.1 MB each), which is fine in the Editor and wrong for a streamed build: bake the cover grid into the tile subscene, like the height field, before a player build. Only `BiomeWorld` and `RandomWorld` were looked at in play (cards present, 18,318 and 14,113 around the camera).
+- Sandbox tile coordinate zero: cause still not found. Tried 2026-12-03: delete a folder, recreate the asset at the same path, set the coordinate, import a PNG beside it, `Refresh`, force-import the asset itself; the coordinate survived every step. `EnsureTileData` now sets the coordinate before `CreateAsset`, so the first file on disk already has it, and the builder still errors if coordinates are not distinct. A rebuild also deletes the hand-edited road: use the in-place refresh and re-bake menu items.
+- Road edge tufts are still generated, not the atlas edge art. Using the drawn art needs a coordinate ALONG the road edge (the road distance field only knows distance from it), so it is a baker and shader change, and the carpet's cards cover most of the strip anyway. Owner call whether it is worth it.
+- Chunk bounds and a lying stalk: settled by reading the code. Bounds are padded by 3 times the largest card side on every axis (`GrassCarpetRenderer`), and a lying stalk reaches at most one card height.
+- Popping and shimmer on zoom cannot be judged from stills. Still the owner's check.
+- Test fixtures: the three `GrassCardPlacementTests` were shown to fail (seed ignored, disabled layer ignored, thinning removed, one failure each) and pass again.
+- Two `Quad` objects in `GrassSandbox` have no material and draw magenta (at about (9.6, 1.2, 12.8) and (-2.2, 2.7, 8.2)). A magenta bar also sits at the top left of every game-camera capture in the sandbox and in BiomeWorld. Neither is from this work; not touched.
+- The Editor log fills with `Assertion failed on expression: 'IsNormalized(dir, 0.0001f)'` while the sandbox is open (thousands of lines, from before this pass). Source not found.
+- Capture tool limits: the top-down blocked-cell overlay reads 0 rows. The P1 edit-mode renders drew none of the tile scenes. Posed views far from the player show no cards until the ring refills.
 - Open question to the owner, unanswered: what "leap" meant in "explore other options like leap".
-- Roads: existing profiles lose their ribbon on next bake unless set to `Ribbon`. The roads-everywhere rework (variable width along a road) was not built.
+- Roads: existing profiles lose their ribbon on next bake unless set to `Ribbon`. The roads-everywhere rework (variable width along a road) was not built; rivers have it (below).
+
+## River handles (2026-12-03, logic checked in the Editor, no gesture tried by hand)
+Terrain window, Water tab. Notes in `Memories/Code/Terrain.md`, "River handles".
+- [ ] Click a river in the Scene view: it shows its line, its two bank lines, a dot at every knot and two square handles.
+- [ ] Drag a knot: the river follows; the water and the rock banks re-bake on mouse-up, not during the drag.
+- [ ] Click a knot, then drag a square: the river widens or narrows at that knot only (1 to 60 m), with the width in metres beside the handle while dragging.
+- [ ] Shift-drag a square, or drag one with no knot selected: the whole river scales.
+- [ ] Drag the line to bend it, click the line to add a knot, double-click a knot for corner or smooth, Ctrl-drag a tangent to break the pair, Shift+click the ground to extend, Del to remove a knot.
+- [ ] Undo after a width drag and after adding a knot restores both the shape and the widths.
+- [ ] "Use profile width" in the panel drops the per-knot widths.
+- [ ] On `RandomWorldRiver` (13 knots, 448 m, rock banks): the channel plateau re-traces to the new width. Its tiles must be open, or they are listed as needing a rebake.
+- [ ] The Water panel still uses the old plain layout, not the card layout of the Roads tab; only two rows were added (`waterpanel_before`, `waterpanel_after_river`).
 
 ## Not verified
 - The ledger has no entry for a P6 close, a weather preset play test, or a `Gotchas.md` update for the tile-scene gotcha.

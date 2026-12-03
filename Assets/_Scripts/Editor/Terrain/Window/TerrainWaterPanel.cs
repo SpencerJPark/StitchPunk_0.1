@@ -2,8 +2,6 @@
 using System.Collections.Generic;
 using Unity.Mathematics;
 using UnityEditor;
-using UnityEditor.EditorTools;
-using UnityEditor.Splines;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.Splines;
@@ -24,6 +22,19 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
     readonly VisualElement detailGroup = new VisualElement();
     readonly ObjectField profileField = new ObjectField("Profile");
     readonly Label warningLabel = new Label();
+    readonly Label riverWidthLabel = new Label();
+    readonly Button useProfileWidthButton;
+
+    static readonly TerrainKeyHint[] Hints =
+    {
+        new TerrainKeyHint { keys = "Click river", action = "select" },
+        new TerrainKeyHint { keys = "Click line", action = "add point" },
+        new TerrainKeyHint { keys = "Drag", action = "move or bend" },
+        new TerrainKeyHint { keys = "Drag squares", action = "width here" },
+        new TerrainKeyHint { keys = "Shift+squares", action = "width everywhere" },
+        new TerrainKeyHint { keys = "Shift+click", action = "extend" },
+        new TerrainKeyHint { keys = "Del", action = "remove point" }
+    };
     Component selectedItem;
     IVisualElementScheduledItem refreshTimer;
     int lastRiverCount = -1;
@@ -34,6 +45,8 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
     public override string StatusText =>
         "Water: " + Mathf.Max(lastRiverCount, 0) + " rivers, " + Mathf.Max(lastBodyCount, 0) + " bodies, " + Mathf.Max(lastCrossingCount, 0) + " crossings";
 
+    public override IReadOnlyList<TerrainKeyHint> KeyHints => Hints;
+
     public TerrainWaterPanel()
     {
         AddToClassList("terrain-panel");
@@ -42,7 +55,7 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
         title.AddToClassList("terrain-panel-title");
         Add(title);
 
-        Label hint = new Label("Rivers are splines, water bodies are boxes, crossings keep a channel open for roads.");
+        Label hint = new Label("Click a river in the Scene view to shape it. Water bodies are boxes, crossings keep a channel open for roads.");
         hint.AddToClassList("terrain-panel-hint");
         Add(hint);
 
@@ -82,6 +95,11 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
         profileField.AddToClassList("terrain-row");
         profileField.RegisterValueChangedCallback(OnProfileChanged);
         detailGroup.Add(profileField);
+        riverWidthLabel.AddToClassList("terrain-panel-hint");
+        detailGroup.Add(riverWidthLabel);
+        useProfileWidthButton = MakeSegmentButton("Use profile width", UseProfileWidthOnSelectedRiver);
+        useProfileWidthButton.tooltip = "Drop this river's own widths and follow the profile's width curve again";
+        detailGroup.Add(useProfileWidthButton);
         Add(detailGroup);
 
         Button newRiverButton = new Button(CreateRiver);
@@ -102,6 +120,9 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
     public override void OnShown()
     {
         TerrainWaterBaker.BakeFinished += RefreshLists;
+        TerrainRoadTool.EditsRivers = true;
+        TerrainRoadTool.IsActive = true;
+        TerrainRoadTool.SelectionChanged += FollowSceneViewSelection;
         if (refreshTimer == null) refreshTimer = schedule.Execute(RefreshLists).Every(1000);
         else refreshTimer.Resume();
         RefreshLists();
@@ -110,7 +131,49 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
     public override void OnHidden()
     {
         TerrainWaterBaker.BakeFinished -= RefreshLists;
+        TerrainRoadTool.SelectionChanged -= FollowSceneViewSelection;
+        TerrainRoadTool.IsActive = false;
+        TerrainRoadTool.EditsRivers = false;
         if (refreshTimer != null) refreshTimer.Pause();
+    }
+
+    void FollowSceneViewSelection()
+    {
+        TerrainRiver sceneRiver = TerrainRoadTool.SelectedRiver;
+        if (sceneRiver != null && sceneRiver != selectedItem) selectedItem = sceneRiver;
+        RefreshLists();
+    }
+
+    void RefreshRiverWidth()
+    {
+        TerrainRiver river = selectedItem as TerrainRiver;
+        riverWidthLabel.style.display = river != null ? DisplayStyle.Flex : DisplayStyle.None;
+        useProfileWidthButton.style.display = river != null && river.HasKnotWidths ? DisplayStyle.Flex : DisplayStyle.None;
+        if (river == null) return;
+
+        const int WidthSampleCount = 16;
+        float narrowestMetres = float.MaxValue;
+        float widestMetres = 0f;
+        for (int sampleIndex = 0; sampleIndex <= WidthSampleCount; sampleIndex++)
+        {
+            float widthMetres = river.WidthMetresAtFraction(sampleIndex / (float)WidthSampleCount);
+            narrowestMetres = Mathf.Min(narrowestMetres, widthMetres);
+            widestMetres = Mathf.Max(widestMetres, widthMetres);
+        }
+
+        riverWidthLabel.text = "Width " + narrowestMetres.ToString("F1") + " to " + widestMetres.ToString("F1") + " m, "
+            + (river.HasKnotWidths ? "set per point" : "from the profile");
+    }
+
+    void UseProfileWidthOnSelectedRiver()
+    {
+        TerrainRiver river = selectedItem as TerrainRiver;
+        if (river == null) return;
+        Undo.RecordObject(river, "Use Profile River Width");
+        river.ClearKnotWidths();
+        EditorUtility.SetDirty(river);
+        TerrainWaterEvents.RaiseRiver(river);
+        RefreshLists();
     }
 
     static Label MakeSectionTitle(string text)
@@ -158,6 +221,7 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
         detailGroup.style.display = selectedItem != null ? DisplayStyle.Flex : DisplayStyle.None;
         profileField.style.display = SelectedItemHasProfile() ? DisplayStyle.Flex : DisplayStyle.None;
         profileField.SetValueWithoutNotify(GetSelectedProfile());
+        RefreshRiverWidth();
 
         RefreshWarning(rivers, bodies);
 
@@ -241,6 +305,9 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
     void SelectItem(Component item)
     {
         selectedItem = item;
+        // Only a river has Scene-view handles; picking a body or crossing puts the river handles away.
+        TerrainRiver river = item as TerrainRiver;
+        if (TerrainRoadTool.SelectedStrip != river) TerrainRoadTool.SelectedStrip = river;
         RefreshLists();
     }
 
@@ -264,6 +331,7 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
         if (!EditorUtility.DisplayDialog("Delete water", "Delete " + selectedItem.name + "?", "Delete", "Cancel")) return;
         Undo.DestroyObjectImmediate(selectedItem.gameObject);
         selectedItem = null;
+        TerrainRoadTool.SelectedStrip = null;
         RefreshLists();
     }
 
@@ -325,7 +393,7 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
         Undo.RegisterCreatedObjectUndo(riverObject, "Create Terrain River");
         Selection.activeGameObject = riverObject;
         selectedItem = createdRiver;
-        ToolManager.SetActiveContext<SplineToolContext>();
+        TerrainRoadTool.SelectedStrip = createdRiver;
         RefreshLists();
     }
 

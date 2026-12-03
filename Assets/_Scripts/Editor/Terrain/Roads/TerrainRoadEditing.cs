@@ -83,6 +83,17 @@ public static class TerrainRoadEditing
     // Corners use the unscaled averaged normal, so the offset length stays halfWidthMetres.
     public static void BuildEdgeLines(IReadOnlyList<Vector3> centre, float halfWidthMetres, List<Vector3> left, List<Vector3> right)
     {
+        BuildEdgeLines(centre, null, halfWidthMetres, left, right);
+    }
+
+    // One half width per centre point, for a strip whose width changes along its length.
+    public static void BuildEdgeLines(IReadOnlyList<Vector3> centre, IReadOnlyList<float> halfWidthsMetres, List<Vector3> left, List<Vector3> right)
+    {
+        BuildEdgeLines(centre, halfWidthsMetres, 0f, left, right);
+    }
+
+    private static void BuildEdgeLines(IReadOnlyList<Vector3> centre, IReadOnlyList<float> halfWidthsMetres, float constantHalfWidthMetres, List<Vector3> left, List<Vector3> right)
+    {
         left.Clear();
         right.Clear();
         int pointCount = centre.Count;
@@ -106,6 +117,7 @@ public static class TerrainRoadEditing
             previousNormal = normal;
 
             Vector3 point = centre[pointIndex];
+            float halfWidthMetres = halfWidthsMetres != null && pointIndex < halfWidthsMetres.Count ? halfWidthsMetres[pointIndex] : constantHalfWidthMetres;
             Vector3 offset = new Vector3(normal.x, 0f, normal.y) * halfWidthMetres;
             left.Add(point + offset);
             right.Add(point - offset);

@@ -111,6 +111,11 @@ public static class TerrainWaterBaker
             return;
         }
 
+        if (TerrainRoadTool.IsDraggingRoad)
+        {
+            return;
+        }
+
         EditorApplication.update -= TickDebounce;
         updateHooked = false;
 
@@ -222,7 +227,7 @@ public static class TerrainWaterBaker
         for (int pointIndex = 0; pointIndex < pointArray.Length; pointIndex++)
         {
             float fraction = totalLength > 0f ? cumulativeLengths[pointIndex] / totalLength : 0f;
-            widths[pointIndex] = profile.WidthAt(fraction);
+            widths[pointIndex] = river.WidthMetresAtFraction(fraction);
         }
 
         TerrainRiverStamp stamp = new TerrainRiverStamp();

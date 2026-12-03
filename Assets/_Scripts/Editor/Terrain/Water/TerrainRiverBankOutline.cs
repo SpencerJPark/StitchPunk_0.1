@@ -38,7 +38,7 @@ public static class TerrainRiverBankOutline
             float3 tangent = container.EvaluateTangent(fractionOfLength);
             float2 forward = math.normalizesafe(new float2(tangent.x, tangent.z), new float2(1f, 0f));
             float2 leftward = new float2(-forward.y, forward.x);
-            float halfWidthMetres = river.profile.WidthAt(fractionOfLength) * 0.5f + bankMarginMetres;
+            float halfWidthMetres = river.WidthMetresAtFraction(fractionOfLength) * 0.5f + bankMarginMetres;
             float2 centreXZ = new float2(centre.x, centre.z);
             float leftWobble = (BankNoise01(centreXZ, 11.7f) - 0.5f) * 2f * BankWobbleMetres;
             float rightWobble = (BankNoise01(centreXZ, 53.1f) - 0.5f) * 2f * BankWobbleMetres;

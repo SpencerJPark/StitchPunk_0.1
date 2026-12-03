@@ -106,6 +106,7 @@ public sealed class TerrainRoadsPanel : TerrainToolPanel
 
     public override void OnShown()
     {
+        TerrainRoadTool.EditsRivers = false;
         TerrainRoadTool.IsActive = true;
         TerrainRoadTool.SelectionChanged += RefreshAll;
         TerrainRoadBaker.BakeFinished += RefreshAll;

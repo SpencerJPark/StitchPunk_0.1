@@ -86,6 +86,8 @@ public static class TerrainRiverBankChannelBuilder
     static void RetraceChannelsOfRiver(TerrainRiver river)
     {
         if (river == null) return;
+        // A handle drag raises this every mouse move; the tool raises once more on mouse up, and that one re-traces.
+        if (TerrainRoadTool.IsDraggingRoad) return;
         using (TerrainGeneratedLockWatcher.SuppressLocking())
         {
             foreach (TerrainRiverBankChannel channel in river.GetComponentsInChildren<TerrainRiverBankChannel>())

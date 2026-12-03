@@ -6,17 +6,21 @@ using UnityEditor;
 using UnityEngine;
 
 // P5 budget probe: carpet cost per platform tier with 500 moving trample stamps. Same lifecycle as BeginTrample.
+// Editor frame time drifts by more than the carpet costs, so each tier alternates short carpet-on and carpet-off blocks
+// and reports the median of the per-round differences: drift between two neighbouring blocks is small, and a median ignores a hitch.
+// The tiers take turns inside every round, so a machine that slows down over the run slows all three alike.
 public static partial class GrassLookCapture
 {
     enum BudgetPhase { InitialZoom, Settle, Measure, Overdraw }
 
     const int BudgetStampCount = 500;
-    const int BudgetMeasureFrames = 120;
+    const int BudgetMeasureFrames = 60;
+    const int BudgetRoundsPerTier = 8;
     const float BudgetMinimumSettleSeconds = 1f;
     const float BudgetSettleCapSeconds = 20f;
     const float BudgetSettleUnchangedSeconds = 1f;
     const float BudgetInitialZoomSeconds = 1.5f;
-    const double BudgetRunHardSeconds = 420.0;
+    const double BudgetRunHardSeconds = 1200.0;
     const float BudgetStampRadiusMetres = 0.6f;
     const float BudgetStampRingMetres = 14f;
 
@@ -39,10 +43,23 @@ public static partial class GrassLookCapture
     static bool budgetSavedOverdraw;
     static List<float> budgetFrameMillis;
     static List<float> budgetGpuMillis;
-    static List<float> budgetCpuMillis;
+    static List<float> budgetMainThreadBusyMillis;
+    static List<float> budgetRenderThreadMillis;
     static StringBuilder budgetReport;
     static List<string> budgetResultLines;
-    static float[] budgetMeanMillis;
+    static float budgetOnBlockFrameMedian;
+    static float budgetOnBlockGpuMedian;
+    static float budgetOnBlockMainThreadBusyMedian;
+    static float budgetOnBlockRenderThreadMedian;
+    static int budgetOnBlockCards;
+    static int budgetOnBlockChunks;
+    // One list of per-round costs for each tier.
+    static List<float>[] budgetRoundFrameCosts;
+    static List<float>[] budgetRoundGpuCosts;
+    static List<float>[] budgetRoundMainThreadBusyCosts;
+    static List<float>[] budgetRoundRenderThreadCosts;
+    static int[] budgetTierCards;
+    static int[] budgetTierChunks;
     static int budgetCardsAtStepStart;
     static int budgetChunksAtStepStart;
     static float budgetSettleWaitedSeconds;
@@ -84,10 +101,16 @@ public static partial class GrassLookCapture
         budgetSavedOverdraw = carpetRenderer.overdrawDebug;
         budgetReport = new StringBuilder();
         budgetResultLines = new List<string>();
-        budgetMeanMillis = new float[BudgetTiers.Length * 2];
+        budgetRoundFrameCosts = BudgetNewListPerTier();
+        budgetRoundGpuCosts = BudgetNewListPerTier();
+        budgetRoundMainThreadBusyCosts = BudgetNewListPerTier();
+        budgetRoundRenderThreadCosts = BudgetNewListPerTier();
+        budgetTierCards = new int[BudgetTiers.Length];
+        budgetTierChunks = new int[BudgetTiers.Length];
         budgetFrameMillis = new List<float>();
         budgetGpuMillis = new List<float>();
-        budgetCpuMillis = new List<float>();
+        budgetMainThreadBusyMillis = new List<float>();
+        budgetRenderThreadMillis = new List<float>();
         budgetStepIndex = 0;
         budgetLastFrameCount = -1;
         budgetPhaseTimeSeconds = 0f;
@@ -173,7 +196,7 @@ public static partial class GrassLookCapture
 
     static void BudgetBeginStep(double now)
     {
-        int tierIndex = budgetStepIndex / 2;
+        int tierIndex = (budgetStepIndex / 2) % BudgetTiers.Length;
         bool carpetOn = budgetStepIndex % 2 == 0;
         if (carpetOn) BudgetForceTier(BudgetTiers[tierIndex]);
         carpetRenderer.forceOff = !carpetOn;
@@ -216,7 +239,8 @@ public static partial class GrassLookCapture
         budgetChunksAtStepStart = carpetRenderer.ActiveChunkCount;
         budgetFrameMillis.Clear();
         budgetGpuMillis.Clear();
-        budgetCpuMillis.Clear();
+        budgetMainThreadBusyMillis.Clear();
+        budgetRenderThreadMillis.Clear();
         budgetLastFrameCount = -1;
         budgetPhase = BudgetPhase.Measure;
     }
@@ -247,22 +271,45 @@ public static partial class GrassLookCapture
         if (FrameTimingManager.GetLatestTimings(1, timings) > 0)
         {
             if (timings[0].gpuFrameTime > 0.0) budgetGpuMillis.Add((float)timings[0].gpuFrameTime);
-            if (timings[0].cpuFrameTime > 0.0) budgetCpuMillis.Add((float)timings[0].cpuFrameTime);
+            // The whole frame is pinned to the display's refresh, so the cost shows only in the time the threads were busy, not waiting for present.
+            double mainThreadBusy = timings[0].cpuMainThreadFrameTime - timings[0].cpuMainThreadPresentWaitTime;
+            if (timings[0].cpuMainThreadFrameTime > 0.0) budgetMainThreadBusyMillis.Add((float)mainThreadBusy);
+            if (timings[0].cpuRenderThreadFrameTime > 0.0) budgetRenderThreadMillis.Add((float)timings[0].cpuRenderThreadFrameTime);
         }
         if (budgetFrameMillis.Count < BudgetMeasureFrames) return;
 
-        int tierIndex = budgetStepIndex / 2;
+        int tierIndex = (budgetStepIndex / 2) % BudgetTiers.Length;
+        int roundIndex = budgetStepIndex / (BudgetTiers.Length * 2);
         bool carpetOn = budgetStepIndex % 2 == 0;
-        float mean = BudgetMean(budgetFrameMillis);
-        budgetMeanMillis[budgetStepIndex] = mean;
-        string timingNote = budgetGpuMillis.Count > 0 ? " FrameTimingManager gpu mean " + BudgetMean(budgetGpuMillis).ToString("F2") + " ms, cpu mean " + BudgetMean(budgetCpuMillis).ToString("F2") + " ms" : " FrameTimingManager returned no data";
-        budgetResultLines.Add(BudgetTierNames[tierIndex] + " carpet " + (carpetOn ? "ON " : "OFF") + ": mean " + mean.ToString("F2") + " ms, p95 " + BudgetPercentile95(budgetFrameMillis).ToString("F2")
-            + " ms, cards " + budgetCardsAtStepStart + ", chunks " + budgetChunksAtStepStart + ", settle " + budgetSettleWaitedSeconds.ToString("F1") + " s" + (budgetSettleHitCap ? " (CAP HIT)" : "") + "," + timingNote);
-        if (!carpetOn)
-            budgetResultLines.Add(BudgetTierNames[tierIndex] + " carpet cost (on mean - off mean): " + (budgetMeanMillis[budgetStepIndex - 1] - mean).ToString("F2") + " ms");
+        float frameMedian = BudgetMedian(budgetFrameMillis);
+        float gpuMedian = BudgetMedian(budgetGpuMillis);
+        float mainThreadBusyMedian = BudgetMedian(budgetMainThreadBusyMillis);
+        float renderThreadMedian = BudgetMedian(budgetRenderThreadMillis);
+        if (carpetOn)
+        {
+            budgetOnBlockFrameMedian = frameMedian;
+            budgetOnBlockGpuMedian = gpuMedian;
+            budgetOnBlockMainThreadBusyMedian = mainThreadBusyMedian;
+            budgetOnBlockRenderThreadMedian = renderThreadMedian;
+            budgetOnBlockCards = budgetCardsAtStepStart;
+            budgetOnBlockChunks = budgetChunksAtStepStart;
+        }
+        else
+        {
+            budgetRoundFrameCosts[tierIndex].Add(budgetOnBlockFrameMedian - frameMedian);
+            if (budgetOnBlockGpuMedian > 0f && gpuMedian > 0f) budgetRoundGpuCosts[tierIndex].Add(budgetOnBlockGpuMedian - gpuMedian);
+            if (budgetOnBlockMainThreadBusyMedian > 0f && mainThreadBusyMedian > 0f) budgetRoundMainThreadBusyCosts[tierIndex].Add(budgetOnBlockMainThreadBusyMedian - mainThreadBusyMedian);
+            if (budgetOnBlockRenderThreadMedian > 0f && renderThreadMedian > 0f) budgetRoundRenderThreadCosts[tierIndex].Add(budgetOnBlockRenderThreadMedian - renderThreadMedian);
+            budgetTierCards[tierIndex] = budgetOnBlockCards;
+            budgetTierChunks[tierIndex] = budgetOnBlockChunks;
+            budgetReport.AppendLine(BudgetTierNames[tierIndex] + " round " + roundIndex + ": on " + budgetOnBlockFrameMedian.ToString("F2") + " ms, off " + frameMedian.ToString("F2")
+                + " ms, gpu on " + budgetOnBlockGpuMedian.ToString("F2") + " off " + gpuMedian.ToString("F2") + ", main thread busy on " + budgetOnBlockMainThreadBusyMedian.ToString("F2") + " off " + mainThreadBusyMedian.ToString("F2")
+                + ", render thread on " + budgetOnBlockRenderThreadMedian.ToString("F2") + " off " + renderThreadMedian.ToString("F2")
+                + ", settle " + budgetSettleWaitedSeconds.ToString("F1") + " s" + (budgetSettleHitCap ? " (CAP HIT)" : ""));
+        }
 
         budgetStepIndex++;
-        if (budgetStepIndex < BudgetTiers.Length * 2)
+        if (budgetStepIndex < BudgetTiers.Length * BudgetRoundsPerTier * 2)
         {
             BudgetBeginStep(now);
             return;
@@ -294,21 +341,34 @@ public static partial class GrassLookCapture
         FinishBudget(null);
     }
 
-    static float BudgetMean(List<float> values)
+    static List<float>[] BudgetNewListPerTier()
     {
-        if (values.Count == 0) return 0f;
-        float sum = 0f;
-        foreach (float value in values) sum += value;
-        return sum / values.Count;
+        List<float>[] lists = new List<float>[BudgetTiers.Length];
+        for (int tierIndex = 0; tierIndex < lists.Length; tierIndex++) lists[tierIndex] = new List<float>();
+        return lists;
     }
 
-    static float BudgetPercentile95(List<float> values)
+    static float BudgetMedian(List<float> values)
     {
         if (values.Count == 0) return 0f;
         List<float> sorted = new List<float>(values);
         sorted.Sort();
-        int index = Mathf.Min(sorted.Count - 1, Mathf.CeilToInt(sorted.Count * 0.95f) - 1);
-        return sorted[Mathf.Max(0, index)];
+        int middle = sorted.Count / 2;
+        return sorted.Count % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) * 0.5f;
+    }
+
+    // "median [lowest .. highest] ms": when lowest and highest straddle zero the cost is inside the noise.
+    static string BudgetSpread(List<float> roundCosts)
+    {
+        if (roundCosts.Count == 0) return "no data";
+        float lowest = float.MaxValue;
+        float highest = float.MinValue;
+        foreach (float cost in roundCosts)
+        {
+            lowest = Mathf.Min(lowest, cost);
+            highest = Mathf.Max(highest, cost);
+        }
+        return BudgetMedian(roundCosts).ToString("F2") + " [" + lowest.ToString("F2") + " .. " + highest.ToString("F2") + "] ms";
     }
 
     static void FinishBudget(string endNote)
@@ -318,9 +378,15 @@ public static partial class GrassLookCapture
             StringBuilder text = new StringBuilder();
             text.AppendLine("DEVELOPMENT-MACHINE numbers at Switch-tier settings (density 3, fade 60 m), Editor play mode; NOT a Switch device result.");
             text.AppendLine("spec threshold: carpet cost > 2 ms on the dev machine at Switch tier means lower density first");
-            text.AppendLine("metric: Time.unscaledDeltaTime per Editor update frame (includes Editor overhead), " + BudgetMeasureFrames + " frames per row; FrameTimingManager shown per row when it returned data");
+            text.AppendLine("metric: median Time.unscaledDeltaTime (Editor overhead included) and FrameTimingManager gpu/cpu per " + BudgetMeasureFrames + "-frame block; cost = on block minus the off block right after it, median [lowest .. highest] over " + BudgetRoundsPerTier + " rounds");
             text.AppendLine("trample stamps queued per frame: " + BudgetStampCount + " (renderer capacity is 4096, so all fit)");
             if (endNote != null) text.AppendLine("ENDED EARLY: " + endNote);
+            for (int tierIndex = 0; tierIndex < BudgetTiers.Length; tierIndex++)
+            {
+                text.AppendLine(BudgetTierNames[tierIndex] + " carpet cost over " + budgetRoundFrameCosts[tierIndex].Count + " on/off rounds, cards " + budgetTierCards[tierIndex] + ", chunks " + budgetTierChunks[tierIndex]
+                    + ": main thread busy " + BudgetSpread(budgetRoundMainThreadBusyCosts[tierIndex]) + ", render thread " + BudgetSpread(budgetRoundRenderThreadCosts[tierIndex])
+                    + ", gpu " + BudgetSpread(budgetRoundGpuCosts[tierIndex]) + ", whole frame " + BudgetSpread(budgetRoundFrameCosts[tierIndex]) + " (pinned to refresh when under it)");
+            }
             foreach (string line in budgetResultLines) text.AppendLine(line);
             text.Append(budgetReport);
             text.AppendLine("overdraw view: " + Path.Combine(outputFolder, budgetOverdrawFileName ?? "(not rendered)"));

@@ -868,7 +868,7 @@ Unlike `Material.SetColor`, a global colour arrives in the shader as given. Insp
 ## Terrain / Grass (2026-12-02, Grass + Weather run; ledger `Tasks/Plans/GrassWeather_Run_Ledger.md`)
 
 ### Tile data coordinate (0,0) on every tile collapses height fields and cover grids onto one tile
-`TerrainTileHeightFieldBaker.cs:52` bakes the coordinate from `TerrainTileData.coordinate`. All nine sandbox tiles held (0,0), so every height field claimed tile (0,0) and plateau grass was planted inside the mesh (-0.03 m); nine cover grids collapsed into one. Fix: real coordinates (patched in place). Why the builder wrote zero is NOT found; `GrassSandboxSceneBuilder` now reports `tileCoordinatesDistinct` and errors if it is not the tile count.
+`TerrainTileHeightFieldBaker.cs:52` bakes the coordinate from `TerrainTileData.coordinate`. All nine sandbox tiles held (0,0), so every height field claimed tile (0,0) and plateau grass was planted inside the mesh (-0.03 m); nine cover grids collapsed into one. Fix: real coordinates (patched in place). Why the builder wrote zero is still NOT found (2026-12-03: no code path re-imports the data asset); since then `EnsureTileData` sets the coordinate BEFORE `CreateAsset`, so the first file on disk already carries it and a reload from disk cannot hand back (0,0); `GrassSandboxSceneBuilder` now reports `tileCoordinatesDistinct` and errors if it is not the tile count.
 
 ### `TerrainTileCreator.ConvertToTileScene` leaves the SubScene object in the wrong scene
 It makes a temporary scene active and closes it, so the SubScene object lands in whichever scene Unity falls back to (a tile landed in `BiomeWorld`, dirtying it). Fix: move the object into the target scene afterwards and check foreign scenes for strays.
@@ -893,6 +893,18 @@ Only open tile subscenes re-bake; a road bake re-bakes cover for affected tiles,
 
 ### Two bakers adding the same component to one object throw a baking error
 `GrassTrampleStamp` was added by both `UnitAuthoring` and `PlayerControllerAuthoring` on the player (found on first play, not by the gate). One baker per object adds it (`GrassTrampleStampAuthoring.cs` holds both paths).
+
+### A ScriptableObject class that shares another class's file makes a script-less asset (2026-12-03)
+`WeatherLibrarySO` lived at the bottom of `WeatherPresetSO.cs`. `CreateAsset` wrote `m_Script: {fileID: 0}`, the asset loaded as null after a reimport, the baker saw no library, and `WeatherLibrary.library.IsCreated` stayed false, so every `WeatherChangeRequest` was dropped without a word. One ScriptableObject or MonoBehaviour per file, named after the class.
+
+### No weather in a scene is three separate things, each silent
+`WeatherShaderBridge` only pushes values. Presets need a `WeatherAuthoring` (with the library) baked in the world's gameplay subscene, or there is no `WeatherState` and the bridge falls back to its own defaults. Cloud shadow needs a `TerrainGradeApplier` WITH a preset: the cloud strength, size and base speed live on `TerrainGradePreset`, and weather only multiplies them. All three shipped presets have `cloudSpeedMetresPerSecond: 0`, so clouds never drift whatever the weather says. Menu `Stitch Punk/Terrain/Grass/Add Weather Presets To Open World` does the first two.
+
+### Editing a `.cs` while play mode runs kills the ECS world
+A focused Editor auto-refreshes, recompiles and reloads the domain mid-play; `Application.isPlaying` stays true but `World.DefaultGameObjectInjectionWorld` is null. Finish edits and compile before entering play for a capture run.
+
+### Editor frame time is pinned to the display refresh
+`Time.unscaledDeltaTime` sat at 16.6 ms with `vSyncCount` 0 and no target frame rate, so an on/off frame-time comparison reads zero until the frame goes over budget. Compare `FrameTiming.cpuMainThreadFrameTime - cpuMainThreadPresentWaitTime` and `cpuRenderThreadFrameTime` instead, in short alternating on/off blocks, and take the median of the per-round differences (`GrassLookCapture.BeginBudget`).
 
 ### `ShaderMessage` lives in `UnityEditor`, not `UnityEditor.Rendering`
 The wrong namespace is CS0246 in spike runners.

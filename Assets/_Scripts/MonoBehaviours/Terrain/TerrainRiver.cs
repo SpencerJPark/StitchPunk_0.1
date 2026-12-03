@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Splines;
 
@@ -42,10 +43,11 @@ public static class TerrainWaterEvents
 // A spline-authored river the terrain baker carves a channel for and fills with water.
 [RequireComponent(typeof(SplineContainer))]
 [ExecuteAlways]
-public class TerrainRiver : MonoBehaviour
+public class TerrainRiver : TerrainSplineStrip
 {
     private const int BoundsSamplesPerSpline = 64;
     private const float FallbackHalfExtentMetres = 20f;
+    private const float FallbackWidthMetres = 6f;
 
     public TerrainWaterProfile profile;
 
@@ -55,25 +57,87 @@ public class TerrainRiver : MonoBehaviour
     [Tooltip("Highest priority wins where rivers overlap")]
     public int priority;
 
-    private SplineContainer cachedContainer;
+    [Tooltip("Full channel width in metres at each knot of the first spline. Empty uses the profile's width curve.")]
+    public List<float> knotWidthsMetres = new List<float>();
+
     private Vector3 lastPosition;
     private Quaternion lastRotation;
     private Vector3 lastScale;
 
-    public SplineContainer Container
-    {
-        get
-        {
-            if (cachedContainer == null)
-            {
-                cachedContainer = GetComponent<SplineContainer>();
-            }
+    public override string StripNoun => "River";
 
-            return cachedContainer;
+    public override float MinimumHandleWidthMetres => 1f;
+
+    public override float MaximumHandleWidthMetres => 60f;
+
+    public bool HasKnotWidths => knotWidthsMetres != null && knotWidthsMetres.Count > 0;
+
+    public override float WidthMetresAtFraction(float fractionOfLength)
+    {
+        Spline spline = Container != null ? Container.Spline : null;
+        if (!HasKnotWidths || spline == null || spline.Count < 2)
+        {
+            return profile != null ? profile.WidthAt(fractionOfLength) : FallbackWidthMetres;
         }
+
+        float knotPosition = spline.ConvertIndexUnit(Mathf.Clamp01(fractionOfLength), PathIndexUnit.Normalized, PathIndexUnit.Knot);
+        return TerrainRiverKnotWidths.WidthAtKnotPosition(knotWidthsMetres, spline.Count, knotPosition);
     }
 
-    public Bounds WorldBounds()
+    public override void SetWidthFromHandle(int knotIndex, float widthMetres, bool wholeStrip)
+    {
+        Spline spline = Container != null ? Container.Spline : null;
+        if (spline == null || spline.Count < 2)
+        {
+            return;
+        }
+
+        FillKnotWidthsFromTheCurrentShape(spline);
+        bool handleSitsOnAKnot = knotIndex >= 0 && knotIndex < knotWidthsMetres.Count;
+        if (handleSitsOnAKnot && !wholeStrip)
+        {
+            knotWidthsMetres[knotIndex] = widthMetres;
+            return;
+        }
+
+        float widthUnderTheHandle = handleSitsOnAKnot ? knotWidthsMetres[knotIndex] : WidthMetresAtFraction(0.5f);
+        TerrainRiverKnotWidths.ScaleAll(knotWidthsMetres, widthMetres / Mathf.Max(0.01f, widthUnderTheHandle), MinimumHandleWidthMetres, MaximumHandleWidthMetres);
+    }
+
+    public override void RaiseChanged()
+    {
+        TerrainWaterEvents.RaiseRiver(this);
+    }
+
+    public void ClearKnotWidths()
+    {
+        knotWidthsMetres.Clear();
+    }
+
+    // The first handle drag turns the profile's curve into one width per knot, so the river keeps its shape and only the dragged knot moves.
+    private void FillKnotWidthsFromTheCurrentShape(Spline spline)
+    {
+        if (knotWidthsMetres == null)
+        {
+            knotWidthsMetres = new List<float>();
+        }
+
+        if (knotWidthsMetres.Count == spline.Count)
+        {
+            return;
+        }
+
+        List<float> filled = new List<float>(spline.Count);
+        for (int knotIndex = 0; knotIndex < spline.Count; knotIndex++)
+        {
+            float fraction = spline.ConvertIndexUnit(knotIndex, PathIndexUnit.Knot, PathIndexUnit.Normalized);
+            filled.Add(WidthMetresAtFraction(fraction));
+        }
+
+        knotWidthsMetres = filled;
+    }
+
+    public override Bounds WorldBounds()
     {
         SplineContainer container = Container;
         if (container == null || container.Splines.Count == 0)
@@ -105,10 +169,10 @@ public class TerrainRiver : MonoBehaviour
         float horizontalExpand = FallbackHalfExtentMetres;
         if (profile != null)
         {
-            float maximumWidthMetres = Mathf.Max(profile.WidthAt(0f), profile.WidthAt(1f));
+            float maximumWidthMetres = 0f;
             for (int step = 0; step <= BoundsSamplesPerSpline; step++)
             {
-                maximumWidthMetres = Mathf.Max(maximumWidthMetres, profile.WidthAt(step / (float)BoundsSamplesPerSpline));
+                maximumWidthMetres = Mathf.Max(maximumWidthMetres, WidthMetresAtFraction(step / (float)BoundsSamplesPerSpline));
             }
 
             horizontalExpand = maximumWidthMetres * 0.5f + profile.bankSlopeMetres;
@@ -176,11 +240,6 @@ public class TerrainRiver : MonoBehaviour
 
     private void HandleSplineChanged(Spline changedSpline, int knotIndex, SplineModification modification)
     {
-        if (TerrainRebakeGate.SuppressRebakeEvents)
-        {
-            return;
-        }
-
         SplineContainer container = Container;
         if (container == null)
         {
@@ -189,11 +248,30 @@ public class TerrainRiver : MonoBehaviour
 
         for (int splineIndex = 0; splineIndex < container.Splines.Count; splineIndex++)
         {
-            if (container.Splines[splineIndex] == changedSpline)
+            if (container.Splines[splineIndex] != changedSpline)
+            {
+                continue;
+            }
+
+            // Before the suppress check and for Unity's own spline tool too: a knot added or removed anywhere keeps every other knot's width.
+            if (splineIndex == 0 && HasKnotWidths)
+            {
+                if (modification == SplineModification.KnotInserted)
+                {
+                    TerrainRiverKnotWidths.FollowKnotInserted(knotWidthsMetres, changedSpline.Count, knotIndex);
+                }
+                else if (modification == SplineModification.KnotRemoved)
+                {
+                    TerrainRiverKnotWidths.FollowKnotRemoved(knotWidthsMetres, changedSpline.Count, knotIndex);
+                }
+            }
+
+            if (!TerrainRebakeGate.SuppressRebakeEvents)
             {
                 TerrainWaterEvents.RaiseRiver(this);
-                return;
             }
+
+            return;
         }
     }
 }
