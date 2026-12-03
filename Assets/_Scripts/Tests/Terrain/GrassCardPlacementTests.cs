@@ -113,12 +113,18 @@ namespace StitchPunk.Tests
         [Test]
         public void CardCountWithinDensityBudget()
         {
-            EnableGrassLayer(6f);
+            const float LayerCardsPerSquareMetre = 6f;
+            const float GridCardsPerSquareMetre = 24f;
+            EnableGrassLayer(LayerCardsPerSquareMetre);
 
-            int cardCount = FillChunkZero(11, 6f, out NativeArray<GrassCardVertex> vertices);
+            int cardCount = FillChunkZero(11, GridCardsPerSquareMetre, out NativeArray<GrassCardVertex> vertices);
 
-            Assert.LessOrEqual(cardCount, GrassCardPlacement.MaxCardsPerChunk(6f));
-            Assert.GreaterOrEqual(cardCount, 0.6f * 64f * 6f);
+            // Grid is 40x40 = 1600 cells (density 25), so thinning keeps ~6/25 of them: ~384 cards.
+            // Without the thinning step every cell would place a card (~1600) and fail the upper bound.
+            float expectedCardCount = LayerCardsPerSquareMetre * GrassCardPlacement.ChunkSizeMetres * GrassCardPlacement.ChunkSizeMetres;
+            Assert.Less(cardCount, GrassCardPlacement.MaxCardsPerChunk(GridCardsPerSquareMetre) / 2);
+            Assert.GreaterOrEqual(cardCount, 0.75f * expectedCardCount);
+            Assert.LessOrEqual(cardCount, 1.15f * expectedCardCount);
             for (int vertexIndex = 0; vertexIndex < cardCount * GrassCardPlacement.VerticesPerCard; vertexIndex++)
                 Assert.AreEqual(FlatGroundHeight, vertices[vertexIndex].position.y, 0.0001f);
         }

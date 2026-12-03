@@ -1,0 +1,642 @@
+using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Jobs;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+// Draws the grass carpet around the camera with pooled dynamic meshes; nothing is saved into the scene.
+// The shader indexes the tone globals per card by plant kind but reads bend, size and press from the material,
+// so a chunk holding both grass and wheat draws with the grass material's response.
+[ExecuteAlways]
+public class GrassCarpetRenderer : MonoBehaviour
+{
+    const int PlantKindCount = 2;
+    const float InputCheckIntervalSeconds = 0.5f;
+    const int MaxJobsStartedPerFrame = 2;
+    const int MaxVerticesPerMesh = 65535;
+    const string GrassShaderName = "Painted/Grass";
+
+    static readonly int CardShapesId = Shader.PropertyToID("_CardShapes");
+    static readonly int CardSizeId = Shader.PropertyToID("_CardSize");
+    static readonly int MaxBendDegreesId = Shader.PropertyToID("_MaxBendDegrees");
+    static readonly int WindFrameRateId = Shader.PropertyToID("_WindFrameRate");
+    static readonly int PressChannelId = Shader.PropertyToID("_PressChannel");
+    static readonly int AccentSliceStartId = Shader.PropertyToID("_AccentSliceStart");
+    static readonly int FadeOutDistanceId = Shader.PropertyToID("_FadeOutDistance");
+    static readonly int ReferenceDistanceId = Shader.PropertyToID("_ReferenceDistance");
+    static readonly int MaxScaleId = Shader.PropertyToID("_MaxScale");
+    static readonly int ToneDarkId = Shader.PropertyToID("_StitchGrassToneDark");
+    static readonly int ToneBaseId = Shader.PropertyToID("_StitchGrassToneBase");
+    static readonly int ToneLightId = Shader.PropertyToID("_StitchGrassToneLight");
+    static readonly int TonePatchId = Shader.PropertyToID("_StitchGrassTonePatch");
+
+    public TerrainPalette palette;
+    public TerrainTileData[] coverTileData;
+    public bool forceOff;
+    public int chunkRadius = 6;
+    public int placementSeed = 1;
+
+    class GrassChunk
+    {
+        public int2 coordinate;
+        public Mesh mesh;
+        public NativeArray<GrassCardVertex> vertices;
+        public NativeArray<ushort> indices;
+        public NativeArray<int> cardCount;
+        public JobHandle handle;
+        public bool jobRunning;
+        public int builtVersion = -1;
+        public bool drawable;
+        public Bounds worldBounds;
+    }
+
+    readonly Dictionary<int2, GrassChunk> activeChunks = new Dictionary<int2, GrassChunk>();
+    readonly List<GrassChunk> pooledChunks = new List<GrassChunk>();
+    readonly List<GrassRingEntry> wantedChunks = new List<GrassRingEntry>();
+    readonly HashSet<int2> wantedChunkSet = new HashSet<int2>();
+    readonly List<int2> releaseScratch = new List<int2>();
+    readonly Dictionary<Vector2Int, TerrainTileData> gatheredTiles = new Dictionary<Vector2Int, TerrainTileData>();
+    readonly GrassCoverSettings[] layerCover = new GrassCoverSettings[GrassCardPlacement.LayerCount];
+    readonly GrassCoverSettings[] plantKindSettings = new GrassCoverSettings[PlantKindCount];
+    readonly Material[] plantKindMaterials = new Material[PlantKindCount];
+
+    NativeArray<GrassLayerPlacement> layerSettings;
+    NativeArray<int2> coverTileCoordinates;
+    NativeArray<byte> coverCells;
+    NativeArray<TerrainTileHeightField> loadedTiles;
+
+    World queriedWorld;
+    EntityQuery heightFieldQuery;
+    float nextInputCheckTime;
+    int inputFingerprint;
+    bool hasFingerprint;
+    bool hasDrawableData;
+    bool warnedMissingShader;
+    int dataVersion;
+    int chunkCapacity;
+    float gridCardsPerSquareMetre;
+    float cardPaddingMetres = 1f;
+    float fadeOutDistanceMetres = 120f;
+
+    void OnEnable()
+    {
+        hasFingerprint = false;
+        nextInputCheckTime = 0f;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.update += EditModeUpdate;
+#endif
+    }
+
+    void OnDisable()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.update -= EditModeUpdate;
+#endif
+        TearDown();
+    }
+
+    void OnDestroy()
+    {
+        TearDown();
+    }
+
+    void Update()
+    {
+        if (Application.isPlaying) Tick();
+    }
+
+#if UNITY_EDITOR
+    void EditModeUpdate()
+    {
+        if (Application.isPlaying || this == null) return;
+        Tick();
+    }
+#endif
+
+    public void RefreshSettingsNow()
+    {
+        hasFingerprint = false;
+        nextInputCheckTime = 0f;
+        RefreshIfInputsChanged();
+    }
+
+    void Tick()
+    {
+        float now = Time.realtimeSinceStartup;
+        if (now >= nextInputCheckTime)
+        {
+            nextInputCheckTime = now + InputCheckIntervalSeconds;
+            RefreshIfInputsChanged();
+        }
+
+        PollFinishedJobs();
+        if (forceOff || !hasDrawableData) return;
+        if (StrategicZoomState.IsStrategicTarget || StrategicZoomState.Mix01 > 0f) return;
+        if (!TryGetCameraPosition(out Vector3 cameraPosition)) return;
+        Material drawMaterial = plantKindMaterials[(int)GrassPlantKind.Grass] != null ? plantKindMaterials[(int)GrassPlantKind.Grass] : plantKindMaterials[(int)GrassPlantKind.Wheat];
+        if (drawMaterial == null) return;
+
+        GrassChunkRing.CollectNearestFirst(new float2(cameraPosition.x, cameraPosition.z), chunkRadius, fadeOutDistanceMetres, wantedChunks);
+        ReleaseChunksOutsideRing();
+        ScheduleChunkJobs();
+        DrawChunks(drawMaterial);
+    }
+
+    void ReleaseChunksOutsideRing()
+    {
+        wantedChunkSet.Clear();
+        for (int index = 0; index < wantedChunks.Count; index++) wantedChunkSet.Add(wantedChunks[index].chunk);
+        releaseScratch.Clear();
+        foreach (KeyValuePair<int2, GrassChunk> pair in activeChunks)
+        {
+            if (!wantedChunkSet.Contains(pair.Key)) releaseScratch.Add(pair.Key);
+        }
+        for (int index = 0; index < releaseScratch.Count; index++)
+        {
+            pooledChunks.Add(activeChunks[releaseScratch[index]]);
+            activeChunks.Remove(releaseScratch[index]);
+        }
+        for (int index = pooledChunks.Count - 1; index >= 0 && pooledChunks.Count > wantedChunks.Count; index--)
+        {
+            if (pooledChunks[index].jobRunning) continue;
+            DestroyChunk(pooledChunks[index]);
+            pooledChunks.RemoveAt(index);
+        }
+    }
+
+    void ScheduleChunkJobs()
+    {
+        int startedThisFrame = 0;
+        for (int index = 0; index < wantedChunks.Count && startedThisFrame < MaxJobsStartedPerFrame; index++)
+        {
+            int2 coordinate = wantedChunks[index].chunk;
+            if (!activeChunks.TryGetValue(coordinate, out GrassChunk chunk))
+            {
+                chunk = AcquireChunk(coordinate);
+                activeChunks.Add(coordinate, chunk);
+            }
+            if (chunk.jobRunning || chunk.builtVersion == dataVersion) continue;
+
+            GrassCardPlacement.FillChunkJob job = new GrassCardPlacement.FillChunkJob
+            {
+                chunkCoordinate = coordinate,
+                seed = placementSeed,
+                gridCardsPerSquareMetre = gridCardsPerSquareMetre,
+                layerSettings = layerSettings,
+                coverTileCoordinates = coverTileCoordinates,
+                coverCells = coverCells,
+                loadedTiles = loadedTiles,
+                vertices = chunk.vertices,
+                indices = chunk.indices,
+                cardCountOut = chunk.cardCount,
+            };
+            chunk.handle = job.Schedule();
+            chunk.jobRunning = true;
+            chunk.builtVersion = dataVersion;
+            startedThisFrame++;
+        }
+    }
+
+    GrassChunk AcquireChunk(int2 coordinate)
+    {
+        GrassChunk chunk = null;
+        for (int index = 0; index < pooledChunks.Count; index++)
+        {
+            if (pooledChunks[index].jobRunning) continue;
+            chunk = pooledChunks[index];
+            pooledChunks.RemoveAt(index);
+            break;
+        }
+        if (chunk == null)
+        {
+            chunk = new GrassChunk();
+            chunk.vertices = new NativeArray<GrassCardVertex>(chunkCapacity * GrassCardPlacement.VerticesPerCard, Allocator.Persistent);
+            chunk.indices = new NativeArray<ushort>(chunkCapacity * GrassCardPlacement.IndicesPerCard, Allocator.Persistent);
+            chunk.cardCount = new NativeArray<int>(1, Allocator.Persistent);
+        }
+        chunk.coordinate = coordinate;
+        chunk.drawable = false;
+        chunk.builtVersion = -1;
+        return chunk;
+    }
+
+    void PollFinishedJobs()
+    {
+        foreach (GrassChunk chunk in activeChunks.Values) FinishChunkIfCompleted(chunk, true, false);
+        for (int index = 0; index < pooledChunks.Count; index++) FinishChunkIfCompleted(pooledChunks[index], false, false);
+    }
+
+    void UploadChunkMesh(GrassChunk chunk)
+    {
+        int cardCount = chunk.cardCount[0];
+        if (cardCount <= 0)
+        {
+            chunk.drawable = false;
+            return;
+        }
+        if (chunk.mesh == null)
+        {
+            chunk.mesh = new Mesh { name = "GrassCarpetChunk", hideFlags = HideFlags.HideAndDontSave };
+            chunk.mesh.MarkDynamic();
+            chunk.mesh.SetVertexBufferParams(chunkCapacity * GrassCardPlacement.VerticesPerCard, GrassCardPlacement.CreateVertexLayout());
+            chunk.mesh.SetIndexBufferParams(chunkCapacity * GrassCardPlacement.IndicesPerCard, IndexFormat.UInt16);
+        }
+
+        MeshUpdateFlags flags = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontResetBoneBounds;
+        int vertexCount = cardCount * GrassCardPlacement.VerticesPerCard;
+        int indexCount = cardCount * GrassCardPlacement.IndicesPerCard;
+        chunk.mesh.SetVertexBufferData(chunk.vertices, 0, 0, vertexCount, 0, flags);
+        chunk.mesh.SetIndexBufferData(chunk.indices, 0, 0, indexCount, flags);
+        chunk.mesh.SetSubMesh(0, new SubMeshDescriptor(0, indexCount, MeshTopology.Triangles), flags);
+
+        float lowestRoot = float.MaxValue;
+        float highestRoot = float.MinValue;
+        for (int cardIndex = 0; cardIndex < cardCount; cardIndex++)
+        {
+            float rootHeight = chunk.vertices[cardIndex * GrassCardPlacement.VerticesPerCard].position.y;
+            lowestRoot = math.min(lowestRoot, rootHeight);
+            highestRoot = math.max(highestRoot, rootHeight);
+        }
+        float2 chunkMin = (float2)chunk.coordinate * GrassCardPlacement.ChunkSizeMetres;
+        float verticalPadding = cardPaddingMetres + 1f;
+        Vector3 boundsMin = new Vector3(chunkMin.x - cardPaddingMetres, lowestRoot - 1f, chunkMin.y - cardPaddingMetres);
+        Vector3 boundsMax = new Vector3(chunkMin.x + GrassCardPlacement.ChunkSizeMetres + cardPaddingMetres, highestRoot + verticalPadding, chunkMin.y + GrassCardPlacement.ChunkSizeMetres + cardPaddingMetres);
+        chunk.worldBounds = new Bounds((boundsMin + boundsMax) * 0.5f, boundsMax - boundsMin);
+        chunk.mesh.bounds = chunk.worldBounds;
+        chunk.drawable = true;
+#if UNITY_EDITOR
+        if (!Application.isPlaying) UnityEditor.SceneView.RepaintAll();
+#endif
+    }
+
+    void DrawChunks(Material drawMaterial)
+    {
+        RenderParams renderParams = new RenderParams(drawMaterial)
+        {
+            layer = 0,
+            shadowCastingMode = ShadowCastingMode.Off,
+            receiveShadows = false,
+            camera = null,
+        };
+        foreach (GrassChunk chunk in activeChunks.Values)
+        {
+            if (!chunk.drawable || chunk.mesh == null) continue;
+            renderParams.worldBounds = chunk.worldBounds;
+            Graphics.RenderMesh(renderParams, chunk.mesh, 0, Matrix4x4.identity);
+        }
+    }
+
+    bool TryGetCameraPosition(out Vector3 position)
+    {
+#if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            UnityEditor.SceneView sceneView = UnityEditor.SceneView.lastActiveSceneView;
+            if (sceneView != null && sceneView.camera != null)
+            {
+                position = sceneView.camera.transform.position;
+                return true;
+            }
+        }
+#endif
+        Camera gameCamera = Camera.main;
+        if (gameCamera != null)
+        {
+            position = gameCamera.transform.position;
+            return true;
+        }
+        position = Vector3.zero;
+        return false;
+    }
+
+    void RefreshIfInputsChanged()
+    {
+        World world = World.DefaultGameObjectInjectionWorld;
+        if (world == null || !world.IsCreated)
+        {
+            queriedWorld = null;
+            if (hasDrawableData) ClearDataAndHideTones();
+            return;
+        }
+        if (world != queriedWorld)
+        {
+            heightFieldQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<TerrainTileHeightField>());
+            queriedWorld = world;
+        }
+
+        GatherPaletteAndTiles();
+        NativeArray<TerrainTileHeightField> heightFields = heightFieldQuery.ToComponentDataArray<TerrainTileHeightField>(Allocator.Temp);
+        TerrainPlatformProfile profile = TerrainPlatformProfile.Active;
+        int fingerprint = ComputeInputFingerprint(heightFields, profile);
+        if (hasFingerprint && fingerprint == inputFingerprint)
+        {
+            heightFields.Dispose();
+            return;
+        }
+        inputFingerprint = fingerprint;
+        hasFingerprint = true;
+        RebuildSharedData(heightFields, profile);
+        heightFields.Dispose();
+    }
+
+    void GatherPaletteAndTiles()
+    {
+        gatheredTiles.Clear();
+        TerrainPalette resolvedPalette = palette;
+        if (coverTileData != null)
+        {
+            foreach (TerrainTileData tileData in coverTileData)
+            {
+                if (tileData != null) gatheredTiles[tileData.coordinate] = tileData;
+            }
+        }
+        TerrainTile[] liveTiles = FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude);
+        foreach (TerrainTile tile in liveTiles)
+        {
+            if (resolvedPalette == null && tile.palette != null) resolvedPalette = tile.palette;
+            if (tile.tileData != null && !gatheredTiles.ContainsKey(tile.tileData.coordinate)) gatheredTiles.Add(tile.tileData.coordinate, tile.tileData);
+        }
+
+        for (int layerIndex = 0; layerIndex < GrassCardPlacement.LayerCount; layerIndex++)
+        {
+            layerCover[layerIndex] = resolvedPalette != null ? resolvedPalette.GetLayer(layerIndex).grassCover : null;
+        }
+        for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++) plantKindSettings[kindIndex] = null;
+        for (int layerIndex = 0; layerIndex < GrassCardPlacement.LayerCount; layerIndex++)
+        {
+            GrassCoverSettings cover = layerCover[layerIndex];
+            if (cover == null || !cover.CanGrow) continue;
+            int kindIndex = math.clamp((int)cover.plantKind, 0, PlantKindCount - 1);
+            if (plantKindSettings[kindIndex] == null) plantKindSettings[kindIndex] = cover;
+        }
+    }
+
+    int ComputeInputFingerprint(NativeArray<TerrainTileHeightField> heightFields, TerrainPlatformProfile profile)
+    {
+        System.HashCode hash = new System.HashCode();
+        hash.Add(forceOff);
+        hash.Add(placementSeed);
+        hash.Add(profile.maxGrassCardsPerSquareMetre);
+        hash.Add(profile.grassFadeOutDistanceMetres);
+        foreach (GrassCoverSettings cover in layerCover) AddCoverSettings(ref hash, cover);
+        foreach (KeyValuePair<Vector2Int, TerrainTileData> pair in gatheredTiles)
+        {
+            hash.Add(pair.Key);
+            hash.Add(pair.Value.GetHashCode());
+            if (!pair.Value.HasGrassCoverGrid) continue;
+            byte[] cells = pair.Value.grassCoverCells;
+            for (int byteIndex = 0; byteIndex < cells.Length; byteIndex += 97) hash.Add(cells[byteIndex]);
+        }
+        for (int index = 0; index < heightFields.Length; index++)
+        {
+            hash.Add(heightFields[index].coordinate.x);
+            hash.Add(heightFields[index].coordinate.y);
+            hash.Add(heightFields[index].blob.GetHashCode());
+        }
+        return hash.ToHashCode();
+    }
+
+    static void AddCoverSettings(ref System.HashCode hash, GrassCoverSettings cover)
+    {
+        if (cover == null)
+        {
+            hash.Add(0);
+            return;
+        }
+        hash.Add(cover.shapeSet != null ? cover.shapeSet.GetHashCode() : 0);
+        hash.Add(cover.shapeSet != null ? cover.shapeSet.builtArray : null);
+        hash.Add(cover.shapeSet != null ? cover.shapeSet.TotalSliceCount : 0);
+        hash.Add(cover.cardsPerSquareMetre);
+        hash.Add(cover.cardWidthMetres);
+        hash.Add(cover.cardHeightMetres);
+        hash.Add(cover.accentChance);
+        hash.Add(cover.plantKind);
+        hash.Add(cover.toneDark);
+        hash.Add(cover.toneBase);
+        hash.Add(cover.toneLight);
+        hash.Add(cover.patchSizeMetres);
+        hash.Add(cover.darkThreshold);
+        hash.Add(cover.lightThreshold);
+        hash.Add(cover.maxBendDegrees);
+        hash.Add(cover.windFramesPerSecond);
+        hash.Add(cover.pressChannel);
+    }
+
+    void RebuildSharedData(NativeArray<TerrainTileHeightField> heightFields, TerrainPlatformProfile profile)
+    {
+        CompleteAllJobs();
+        DisposeSharedArrays();
+        fadeOutDistanceMetres = profile.grassFadeOutDistanceMetres;
+
+        layerSettings = new NativeArray<GrassLayerPlacement>(GrassCardPlacement.LayerCount, Allocator.Persistent);
+        float gridDensity = 0f;
+        float largestCardSide = 0.1f;
+        for (int layerIndex = 0; layerIndex < GrassCardPlacement.LayerCount; layerIndex++)
+        {
+            GrassCoverSettings cover = layerCover[layerIndex];
+            if (cover == null || !cover.CanGrow) continue;
+            float density = math.min(cover.cardsPerSquareMetre, profile.maxGrassCardsPerSquareMetre);
+            gridDensity = math.max(gridDensity, density);
+            largestCardSide = math.max(largestCardSide, math.max(cover.cardWidthMetres, cover.cardHeightMetres));
+            layerSettings[layerIndex] = new GrassLayerPlacement
+            {
+                enabled = 1,
+                cardsPerSquareMetre = density,
+                accentChance = cover.accentChance,
+                shapeSliceCount = cover.shapeSet.ShapeSliceCount,
+                accentSliceCount = cover.shapeSet.AccentSliceCount,
+                plantKind = (float)(int)cover.plantKind,
+            };
+        }
+        gridCardsPerSquareMetre = gridDensity;
+        cardPaddingMetres = largestCardSide * 3f;
+
+        int tileCount = gatheredTiles.Count;
+        coverTileCoordinates = new NativeArray<int2>(tileCount, Allocator.Persistent);
+        coverCells = new NativeArray<byte>(tileCount * TerrainTileData.GrassCoverByteCount, Allocator.Persistent);
+        int slotIndex = 0;
+        foreach (KeyValuePair<Vector2Int, TerrainTileData> pair in gatheredTiles)
+        {
+            coverTileCoordinates[slotIndex] = new int2(pair.Key.x, pair.Key.y);
+            GrassCoverGrid.CopyTileCellsIntoSlot(pair.Value, coverCells, slotIndex);
+            slotIndex++;
+        }
+        loadedTiles = new NativeArray<TerrainTileHeightField>(heightFields, Allocator.Persistent);
+
+        int newCapacity = gridDensity > 0f ? GrassCardPlacement.MaxCardsPerChunk(gridDensity) : 0;
+        if (newCapacity * GrassCardPlacement.VerticesPerCard > MaxVerticesPerMesh)
+        {
+            Debug.LogWarning("GrassCarpetRenderer: chunk would exceed 65535 vertices; lower the grass density.");
+            newCapacity = 0;
+        }
+        if (newCapacity != chunkCapacity) DestroyAllChunks();
+        chunkCapacity = newCapacity;
+        hasDrawableData = newCapacity > 0 && tileCount > 0 && heightFields.Length > 0;
+        dataVersion++;
+
+        RebuildMaterials(profile);
+        PushToneGlobals(forceOff || !hasDrawableData);
+    }
+
+    void RebuildMaterials(TerrainPlatformProfile profile)
+    {
+        Shader grassShader = Shader.Find(GrassShaderName);
+        if (grassShader == null && !warnedMissingShader)
+        {
+            warnedMissingShader = true;
+            Debug.LogWarning("GrassCarpetRenderer: shader 'Painted/Grass' not found; the carpet draws nothing.");
+        }
+        for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++)
+        {
+            GrassCoverSettings cover = plantKindSettings[kindIndex];
+            if (cover == null || grassShader == null)
+            {
+                DestroyObject(plantKindMaterials[kindIndex]);
+                plantKindMaterials[kindIndex] = null;
+                continue;
+            }
+            if (plantKindMaterials[kindIndex] == null)
+            {
+                plantKindMaterials[kindIndex] = new Material(grassShader) { name = "GrassCarpet" + kindIndex, hideFlags = HideFlags.HideAndDontSave };
+            }
+            ApplyMaterialSettings(plantKindMaterials[kindIndex], cover, profile);
+        }
+    }
+
+    static void ApplyMaterialSettings(Material material, GrassCoverSettings cover, TerrainPlatformProfile profile)
+    {
+        SetTextureIfPresent(material, CardShapesId, cover.shapeSet.builtArray);
+        SetVectorIfPresent(material, CardSizeId, new Vector4(cover.cardWidthMetres, cover.cardHeightMetres, 0f, 0f));
+        SetFloatIfPresent(material, MaxBendDegreesId, cover.maxBendDegrees);
+        SetFloatIfPresent(material, WindFrameRateId, cover.windFramesPerSecond);
+        SetFloatIfPresent(material, PressChannelId, (float)(int)cover.pressChannel);
+        SetFloatIfPresent(material, AccentSliceStartId, cover.shapeSet.AccentSliceCount > 0 ? cover.shapeSet.ShapeSliceCount : 1000f);
+        SetFloatIfPresent(material, FadeOutDistanceId, profile.grassFadeOutDistanceMetres);
+        SetFloatIfPresent(material, ReferenceDistanceId, 40f);
+        SetFloatIfPresent(material, MaxScaleId, 3f);
+    }
+
+    static void SetTextureIfPresent(Material material, int propertyId, Texture texture)
+    {
+        if (material.HasProperty(propertyId)) material.SetTexture(propertyId, texture);
+    }
+
+    static void SetVectorIfPresent(Material material, int propertyId, Vector4 value)
+    {
+        if (material.HasProperty(propertyId)) material.SetVector(propertyId, value);
+    }
+
+    static void SetFloatIfPresent(Material material, int propertyId, float value)
+    {
+        if (material.HasProperty(propertyId)) material.SetFloat(propertyId, value);
+    }
+
+    void PushToneGlobals(bool overlayOff)
+    {
+        Vector4[] toneDark = new Vector4[PlantKindCount];
+        Vector4[] toneBase = new Vector4[PlantKindCount];
+        Vector4[] toneLight = new Vector4[PlantKindCount];
+        Vector4[] tonePatch = new Vector4[PlantKindCount];
+        for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++)
+        {
+            GrassCoverSettings cover = plantKindSettings[kindIndex] != null ? plantKindSettings[kindIndex] : plantKindSettings[1 - kindIndex];
+            float overlayStrength = overlayOff || cover == null ? 0f : 1f;
+            if (cover == null)
+            {
+                toneDark[kindIndex] = new Vector4(0.5f, 0.5f, 0.5f, 1f);
+                toneBase[kindIndex] = new Vector4(0.5f, 0.5f, 0.5f, 1f);
+                toneLight[kindIndex] = new Vector4(0.5f, 0.5f, 0.5f, 1f);
+                tonePatch[kindIndex] = new Vector4(6f, 0.35f, 0.65f, 0f);
+                continue;
+            }
+            toneDark[kindIndex] = new Vector4(cover.toneDark.r, cover.toneDark.g, cover.toneDark.b, 1f);
+            toneBase[kindIndex] = new Vector4(cover.toneBase.r, cover.toneBase.g, cover.toneBase.b, 1f);
+            toneLight[kindIndex] = new Vector4(cover.toneLight.r, cover.toneLight.g, cover.toneLight.b, 1f);
+            tonePatch[kindIndex] = new Vector4(cover.patchSizeMetres, cover.darkThreshold, cover.lightThreshold, overlayStrength);
+        }
+        Shader.SetGlobalVectorArray(ToneDarkId, toneDark);
+        Shader.SetGlobalVectorArray(ToneBaseId, toneBase);
+        Shader.SetGlobalVectorArray(ToneLightId, toneLight);
+        Shader.SetGlobalVectorArray(TonePatchId, tonePatch);
+    }
+
+    void ClearDataAndHideTones()
+    {
+        CompleteAllJobs();
+        hasDrawableData = false;
+        hasFingerprint = false;
+        PushToneGlobals(true);
+    }
+
+    void CompleteAllJobs()
+    {
+        foreach (GrassChunk chunk in activeChunks.Values) FinishChunkIfCompleted(chunk, false, true);
+        for (int index = 0; index < pooledChunks.Count; index++) FinishChunkIfCompleted(pooledChunks[index], false, true);
+    }
+
+    // Blocking variant: only the rebuild path and teardown may wait on a running job.
+    void FinishChunkIfCompleted(GrassChunk chunk, bool upload, bool block)
+    {
+        if (!chunk.jobRunning) return;
+        if (!block && !chunk.handle.IsCompleted) return;
+        chunk.handle.Complete();
+        chunk.jobRunning = false;
+        if (upload) UploadChunkMesh(chunk);
+    }
+
+    void DestroyChunk(GrassChunk chunk)
+    {
+        if (chunk.jobRunning)
+        {
+            chunk.handle.Complete();
+            chunk.jobRunning = false;
+        }
+        if (chunk.vertices.IsCreated) chunk.vertices.Dispose();
+        if (chunk.indices.IsCreated) chunk.indices.Dispose();
+        if (chunk.cardCount.IsCreated) chunk.cardCount.Dispose();
+        DestroyObject(chunk.mesh);
+        chunk.mesh = null;
+    }
+
+    void DestroyAllChunks()
+    {
+        foreach (GrassChunk chunk in activeChunks.Values) DestroyChunk(chunk);
+        for (int index = 0; index < pooledChunks.Count; index++) DestroyChunk(pooledChunks[index]);
+        activeChunks.Clear();
+        pooledChunks.Clear();
+    }
+
+    void DisposeSharedArrays()
+    {
+        if (layerSettings.IsCreated) layerSettings.Dispose();
+        if (coverTileCoordinates.IsCreated) coverTileCoordinates.Dispose();
+        if (coverCells.IsCreated) coverCells.Dispose();
+        if (loadedTiles.IsCreated) loadedTiles.Dispose();
+    }
+
+    void TearDown()
+    {
+        DestroyAllChunks();
+        DisposeSharedArrays();
+        for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++)
+        {
+            DestroyObject(plantKindMaterials[kindIndex]);
+            plantKindMaterials[kindIndex] = null;
+        }
+        if (queriedWorld != null && queriedWorld.IsCreated) heightFieldQuery.Dispose();
+        queriedWorld = null;
+        hasDrawableData = false;
+        hasFingerprint = false;
+        chunkCapacity = 0;
+        PushToneGlobals(true);
+    }
+
+    static void DestroyObject(Object target)
+    {
+        if (target == null) return;
+        if (Application.isPlaying) Destroy(target);
+        else DestroyImmediate(target);
+    }
+}
