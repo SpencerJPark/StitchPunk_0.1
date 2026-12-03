@@ -114,7 +114,7 @@ void CelShadedLightingDebug(
 #endif
 
     Light mainLight = GetMainLight(shadowCoord);
-    color = CalculateCelShading(mainLight, surface);
+    color = CalculateCelShading(mainLight, surface) * StitchCloudSunMultiplier(positionWS, mainLight.direction);
 
     int pixelLightCount = GetAdditionalLightsCount();
     lightCountColor = float3(pixelLightCount >= 1, pixelLightCount >= 2, pixelLightCount >= 3);
