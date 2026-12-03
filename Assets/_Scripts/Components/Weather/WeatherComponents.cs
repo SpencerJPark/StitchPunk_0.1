@@ -26,3 +26,26 @@ public struct WeatherBlend : IComponentData
     public float elapsedSeconds;
     public float durationSeconds;
 }
+
+public struct GrassTrampleStamp : IComponentData
+{
+    public float radiusMetres;
+    public float2 previousPositionXZ;
+    public float2 directionXZ;
+    public byte hasPrevious;
+}
+
+// Written by the GrassTrampleFieldRenderer MonoBehaviour onto the singleton; sizeMetres 0 = no window, collect nothing.
+public struct GrassTrampleWindowRequest : IComponentData
+{
+    public float2 originXZ;
+    public float sizeMetres;
+}
+
+// The stamp buffer singleton's rows.
+public struct GrassTrampleStampEntry : IBufferElementData
+{
+    public float2 positionXZ;
+    public float2 directionXZ;
+    public float radiusMetres;
+}

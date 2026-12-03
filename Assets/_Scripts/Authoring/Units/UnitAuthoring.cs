@@ -5,12 +5,13 @@ public class UnitAuthoring : MonoBehaviour {
 
     public UnitType unitType;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<UnitAuthoring> {
 
         public override void Bake(UnitAuthoring authoring) {
             Entity entity = GetEntity(TransformUsageFlags.Dynamic);
             AddComponent(entity, new Unit());
+            GrassTrampleStampBaking.AddDefaultStamp(this, entity, authoring, GrassTrampleStampBaking.DefaultRadiusMetres * Mathf.Max(authoring.transform.lossyScale.x, authoring.transform.lossyScale.z));
             AddComponent(entity, new UnitData { unitType = authoring.unitType });
             AddComponent(entity, new UnitAction());
             
