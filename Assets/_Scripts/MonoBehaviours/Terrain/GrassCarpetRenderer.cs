@@ -53,6 +53,20 @@ public class GrassCarpetRenderer : MonoBehaviour
     }
 
     readonly Dictionary<int2, GrassChunk> activeChunks = new Dictionary<int2, GrassChunk>();
+    public int TotalBuiltCardCount
+    {
+        get
+        {
+            int total = 0;
+            foreach (KeyValuePair<int2, GrassChunk> pair in activeChunks)
+            {
+                GrassChunk chunk = pair.Value;
+                if (chunk.drawable && !chunk.jobRunning && chunk.cardCount.IsCreated) total += chunk.cardCount[0];
+            }
+            return total;
+        }
+    }
+
     readonly List<GrassChunk> pooledChunks = new List<GrassChunk>();
     readonly List<GrassRingEntry> wantedChunks = new List<GrassRingEntry>();
     readonly HashSet<int2> wantedChunkSet = new HashSet<int2>();

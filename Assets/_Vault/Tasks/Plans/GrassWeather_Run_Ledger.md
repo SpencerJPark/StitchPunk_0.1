@@ -173,3 +173,37 @@ First look against the reference (director, one frame, default zoom):
 - Magenta quads at the top are null-material objects from the template scene (also in `BiomeWorld`), not grass.
 
 Next: P3 look round 1 (`round-lead`): capture tool with contact sheet, bare bands, tones, white units.
+
+## 2026-12-02 P3 look round 1: FAIL (sheet `Logs/GrassWeather/P3_round1_sheet.png`)
+
+Trunk, one Sonnet `round-lead`. Changes: ground tone weight now also follows the splat grass value
+(`PaintedGround.shader`), new `GrassLookCapture.cs`, `TotalBuiltCardCount` on the renderer. 58,021 cards built.
+The three per-view rubric verifiers were skipped this round to save tokens; the director's look decides anyway.
+
+Dials: cardsPerSquareMetre 6 -> 8; cardWidthMetres 0.7 -> 0.5; cardHeightMetres 0.55 -> 0.4;
+toneDark #3f7a1c -> #2f5e14; toneBase #5a9a22 -> #3d6e18; toneLight #7fb62e -> #4c7d1d.
+
+| Row | Verdict | Evidence |
+|---|---|---|
+| G1 Carpet | FAIL | a brown band with sparse cards on it; it is most likely the road, so cards grow on the road |
+| G2 Melt | PASS | inside a patch a card cannot be told from the ground at all |
+| G3 Patches | PARTIAL | patches cross cards and ground together, but they are large round blobs; the reference is many low wide bands |
+| G4 Silhouette | FAIL | silhouettes only exist on patch borders and there are few borders, so most of the meadow is a flat fill |
+| G5 Accents | PARTIAL | present and sparse; only 15 percent lighter, not the reference's yellow-green |
+| G6 Step | FAIL | six strip frames over two seconds are identical; nothing visibly moves |
+| G7 Zoom | NOT JUDGED | near, default and far were captured from the same camera position (tool fault) |
+| G8 Edges | FAIL | cards on the road band |
+| G9 Units | NOT JUDGED | units are flat white silhouettes; feet sink about ankle deep, which looks right |
+
+Biggest difference from the reference: **ours is a pale flat field with a few big blobs; the reference is a
+saturated mid green broken everywhere by jagged rows.** Two causes: (1) the rendered colour is about twice as
+bright and much less saturated than the authored tone (base authored 0.24, 0.43, 0.09 reads near 0.56, 0.73, 0.36
+on screen), and darkening the authored tones barely helped, so the lift is in lighting or post, not the tones;
+(2) patch shape: silhouettes only appear where a near patch's cards overlap a far patch, so the look needs many
+low wide bands, not round 6 m blobs.
+
+White units: not the cloud change (`StitchClouds.hlsl` returns 1 when unset; every use multiplies by at most 1).
+MaleCitizen uses `2DPaintedShader.shadergraph`. Cause still unknown.
+
+Next: round 2. Banded anisotropic patches, colour lift measured and corrected, wind made visible, cards off the
+road, capture tool zoom fixed with a strip-difference number, white units traced.
