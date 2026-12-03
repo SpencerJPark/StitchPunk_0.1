@@ -501,3 +501,40 @@ cards at a 26 degree pitch hide about 4 m of ground): expected, and the owner sh
 path writes it; suggested hardening: `SaveAssetIfDirty` after `SetDirty` at `TerrainTileAssets.cs:214`).
 
 Next: decay-rate fix, then P6 close.
+
+## 2026-12-02 P6 close
+
+Owner input late in the run (2026-12-02): soil under wheat should be brown ("more like a farmland"); wheat walked
+over should not vanish but lie flat along the walker's direction (shrinking stays as an option for future cutting);
+"doesn't need to be a perfect lean if that's more performant".
+
+Built after the P4/P5 captures:
+- **Wheat hold time fixed.** Cause: the ARGBHalf field rounded about 2^-12 off the stored value every step (a
+  constant extra 0.0018 per second). Field is now ARGBFloat. Measured after: 0.92, 0.73, 0.50, 0.19 at 6, 30, 60,
+  100 s (slope 0.0078 per second = 1/128.6). Wheat is visually flat to about 80 to 90 s.
+  **Open for Switch:** filtering a 32-bit float target is not guaranteed there.
+- **Brown soil under wheat.** `_StitchGrassGroundTone[2]` + `StitchGrassGroundToneAt`; `GrassCoverSettings`
+  `groundToneMode` (PlantKindDefault / CardTones / OwnTone), `groundTone` soil brown (0.42, 0.29, 0.17). Wheat
+  defaults to brown ground, grass keeps its own tones. Seen: `Logs/GrassWeather/P5_p5c_disc_crop_30s.png`.
+- **Pressed wheat lies flat.** `_PressLieFlat`, `_PressLieSpreadDegrees` 18; `GrassCoverSettings.pressedMode`
+  (PlantKindDefault / Shrink / LieFlat): wheat lies flat by default, grass keeps leaning. The stamp direction is
+  the unit's movement (`GrassTrampleCollectSystem.cs:57-60`). Seen: `P5_lie1_disc_crop_30s.png`, full-length
+  stalks lying in a swirl along the spiral, brown soil between.
+- Wheat asset: generated sprites, 1.49 to 2.01 m cards (see the previous entry).
+
+**Damage found and repaired:** the sandbox builder's early runs (17:45) rewrote seven tile data assets of the
+template world, `Assets/Terrain/Tiles/Tile_*_Data.asset`, flat (bounds y 9.2 -> -0.03): `CreateTile` reuses a
+tile at the same coordinate in any loaded scene, and the template copy's own tiles were loaded. All seven were
+restored from git (`git checkout HEAD --`). Later builds did not touch them (root folder override + guard). Host
+scenes carry no stray sandbox objects. If the owner had unsaved edits to those tiles before 17:45 they are lost.
+
+Final gates: EditMode 1,356 of 1,356 passed; PlayMode 453 of 453 passed (one run each, at close).
+Docs: `Tasks/Verification/verify-grass-weather.md`, `Memories/Code/Shaders.md`, `Contracts.md`, `Gotchas.md`,
+`Plans/README.md`. Spec and this ledger retired to `Tasks/Verification/`.
+
+Still open (also in the checklist): budget cost unresolved by the Editor probe; "a flattened card is still" not
+isolated by a number; clouds on ground/cliff/unit/water never captured; weather preset change never exercised in
+play; grass in the Scene view outside play never checked; popping and shimmer on zoom; `GrassWheatSetup` not run
+and no real world has a cover grid or `WeatherShaderBridge`; corpses do not press once; sandbox tile `coordinate`
+zero cause not found; revert-to-fail proof of the three fixtures never done; road tufts are generated, not atlas
+art; a lying card at far zoom against chunk bounds not checked; the owner's "leap" question unanswered.
