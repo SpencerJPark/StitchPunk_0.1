@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.IO;
+using UnityEditor;
 using UnityEngine;
 
 // Read-only scatter sampler over one tile: composite hard mask for biome, surface overlay for water, tile data for height.
@@ -14,6 +15,7 @@ public class TerrainTileSampler : ITerrainScatterSampler
     private readonly Color32[] surfaceOverlay;
     private readonly Color32[] areaMask;
     private readonly Color32[] roadMaskTexels;
+    private readonly Color32[] paintOverlayTexels;
     private readonly int resolution;
     private readonly bool includeAreaTexels;
 
@@ -30,7 +32,9 @@ public class TerrainTileSampler : ITerrainScatterSampler
         Vector2Int coordinate = tile.tileCoordinate;
         WorldRect = new Rect(coordinate.x * TerrainTile.TileSizeMetres - 50f, coordinate.y * TerrainTile.TileSizeMetres - 50f, TerrainTile.TileSizeMetres, TerrainTile.TileSizeMetres);
 
-        string maskPath = TerrainTileAssets.MaskPath(coordinate);
+        // Same base-mask choice as TerrainCompositor.Composite, so the resolution the overlays are matched against is the one the ground was drawn at.
+        string maskPath = tileData != null && tileData.baseMask != null ? AssetDatabase.GetAssetPath(tileData.baseMask) : null;
+        if (string.IsNullOrEmpty(maskPath)) maskPath = TerrainTileAssets.MaskPath(coordinate);
         if (!File.Exists(maskPath))
         {
             return;
@@ -38,6 +42,7 @@ public class TerrainTileSampler : ITerrainScatterSampler
 
         Color32[] baseMask = TerrainSplatCodec.ReadPng(maskPath, out resolution);
         Color32[] paintOverlay = ReadSameResolution(TerrainTileAssets.PaintOverlayPath(coordinate));
+        paintOverlayTexels = paintOverlay;
         Color32[] roadMask = ReadSameResolution(TerrainTileAssets.RoadMaskPath(coordinate));
         roadMaskTexels = roadMask;
         surfaceOverlay = ReadSameResolution(TerrainTileAssets.SurfaceOverlayPath(coordinate));
@@ -186,7 +191,50 @@ public class TerrainTileSampler : ITerrainScatterSampler
 
         int sourceResolution;
         Color32[] pixels = TerrainSplatCodec.ReadPng(assetPath, out sourceResolution);
-        return sourceResolution == resolution ? pixels : null;
+        if (sourceResolution == resolution) return pixels;
+
+        // A silent drop here is how a painted layer vanished from the cover grid; nearest-neighbour keeps it.
+        Debug.LogWarning("TerrainTileSampler resampled " + assetPath + " from " + sourceResolution + " to " + resolution);
+        Color32[] resampled = new Color32[resolution * resolution];
+        for (int texelY = 0; texelY < resolution; texelY++)
+        {
+            int sourceY = Mathf.Min(sourceResolution - 1, texelY * sourceResolution / resolution);
+            for (int texelX = 0; texelX < resolution; texelX++)
+            {
+                int sourceX = Mathf.Min(sourceResolution - 1, texelX * sourceResolution / resolution);
+                resampled[texelY * resolution + texelX] = pixels[sourceY * sourceResolution + sourceX];
+            }
+        }
+        return resampled;
+    }
+
+    // True when the paint overlay covers this point; layer is matched against TerrainSplatCodec.ColourOfLayer, the compositor's own table.
+    public bool TryGetPaintedLayer(float worldX, float worldZ, out TerrainSplatLayer paintedLayer)
+    {
+        paintedLayer = TerrainSplatLayer.Dirt;
+        if (paintOverlayTexels == null || !WorldRect.Contains(new Vector2(worldX, worldZ)))
+        {
+            return false;
+        }
+
+        int texelX = Mathf.Clamp((int)((worldX - WorldRect.xMin) / WorldRect.width * resolution), 0, resolution - 1);
+        int texelY = Mathf.Clamp((int)((worldZ - WorldRect.yMin) / WorldRect.height * resolution), 0, resolution - 1);
+        Color32 painted = paintOverlayTexels[texelY * resolution + texelX];
+        if (painted.a <= ChannelThreshold)
+        {
+            return false;
+        }
+
+        foreach (TerrainSplatLayer candidateLayer in System.Enum.GetValues(typeof(TerrainSplatLayer)))
+        {
+            Color32 layerColour = TerrainSplatCodec.ColourOfLayer(candidateLayer);
+            if (Mathf.Abs(painted.r - layerColour.r) < 128 && Mathf.Abs(painted.g - layerColour.g) < 128 && Mathf.Abs(painted.b - layerColour.b) < 128)
+            {
+                paintedLayer = candidateLayer;
+                return true;
+            }
+        }
+        return true;
     }
 }
 #endif
