@@ -26,6 +26,11 @@ public static class GrassSandboxSceneBuilder
     const string SandboxSubScenePath = "Assets/Scenes/SubScenes/GrassSandbox_Sub.unity";
     const string SandboxSubSceneName = "GrassSandbox_Sub";
     const float PlateauHeightMetres = 3f;
+    public const float RoadWidthMetresDefault = 4f;
+    const float RoadStartX = -45f;
+    const float RoadEndX = 45f;
+    const float RoadSampleStepMetres = 1f;
+    static int dirtRoadCellsPainted;
     const int UnitCount = 20;
 
     [MenuItem("Stitch Punk/Terrain/Grass Sandbox/Build GrassSandbox")]
@@ -76,19 +81,31 @@ public static class GrassSandboxSceneBuilder
 
             foreach (TerrainTile tile in tiles) TerrainTileBuilder.Rebuild(tile);
             CreatePlateauWithRamp(sandboxScene, report);
-            Transform roadsRoot = CreateRoad(sandboxScene, report);
             foreach (TerrainTile tile in tiles) TerrainTileBuilder.Rebuild(tile);
 
             PaintWheatField(FindTile(tiles, Vector2Int.zero), report);
+            dirtRoadCellsPainted = 0;
+            Vector3[] roadCentreLinePoints = RoadCentreLinePoints();
+            foreach (TerrainTile tile in tiles) PaintDirtRoadAlongPolyline(tile, roadCentreLinePoints, RoadWidthMetresDefault);
+            report.AppendLine("dirt road painted into paintOverlay, width " + RoadWidthMetresDefault + " m (old stamped road and ribbon no longer built; the sandbox folder is deleted at the start of every build)");
             EditorSceneManager.SaveScene(sandboxScene, ScenePath);
-            BakeRoads(tiles, roadsRoot, report);
             foreach (TerrainTile tile in tiles) TerrainTileBuilder.Rebuild(tile);
 
             PlaceUnitMarker(FindTile(tiles, Vector2Int.zero), report);
             CreateSceneFurniture(sandboxScene, palette, tiles, report);
 
-            foreach (TerrainTile tile in tiles) GrassCoverGridBaker.BakeTile(tile);
+            int coverCellsTotal = 0, coverCellsGrass = 0, coverCellsBlockedByRoad = 0, coverCellsBlockedByOther = 0;
+            foreach (TerrainTile tile in tiles)
+            {
+                GrassCoverGridBaker.BakeTile(tile);
+                GrassCoverBakeStats bakeStats = GrassCoverGridBaker.LastTileStats;
+                coverCellsTotal += bakeStats.totalCells;
+                coverCellsGrass += bakeStats.grassCells;
+                coverCellsBlockedByRoad += bakeStats.cellsBlockedByRoad;
+                coverCellsBlockedByOther += bakeStats.cellsBlockedByOtherCauses;
+            }
             report.AppendLine("grass cover grid baked on " + tiles.Count + " tiles");
+            report.AppendLine("cover cells total=" + coverCellsTotal + " grass=" + coverCellsGrass + " blockedByRoad=" + coverCellsBlockedByRoad + " blockedByOther=" + coverCellsBlockedByOther);
 
             // Converting destroys the tile GameObjects (their scene closes), so nothing may touch the tiles list afterwards.
             int tileCount = tiles.Count;
@@ -372,7 +389,7 @@ public static class GrassSandboxSceneBuilder
             }
         }
         Color grassBase = palette.grass.grassCover != null ? palette.grass.grassCover.toneBase : Color.magenta;
-        report.AppendLine("SELFCHECK sprites=" + spriteCount + " slices=" + (shapeSet != null ? shapeSet.TotalSliceCount : -1) + " builtArray!=null " + (shapeSet != null && shapeSet.builtArray != null)
+        report.AppendLine("SELFCHECK dirt road cells painted=" + dirtRoadCellsPainted + " sprites=" + spriteCount + " slices=" + (shapeSet != null ? shapeSet.TotalSliceCount : -1) + " builtArray!=null " + (shapeSet != null && shapeSet.builtArray != null)
             + " | tileScenes=" + tileScenesCreated + " TerrainTile findable=" + tilesFindable + " | worldAuthoring=" + worldAuthoringCount + " registryTiles=" + registryTileCount
             + " | expected grass toneBase=#" + ColorUtility.ToHtmlStringRGB(grassBase) + " | sandbox scene loaded=" + sandboxScene.isLoaded + " | " + DescribeActiveAndDirtyForeignScenes());
     }
@@ -477,7 +494,7 @@ public static class GrassSandboxSceneBuilder
         {
             settings.cardsPerSquareMetre = 8f;
             settings.cardWidthMetres = 0.5f;
-            settings.cardHeightMetres = 0.4f;
+            settings.cardHeightMetres = 0.5f;
             settings.maxBendDegrees = 60f;
             settings.pressChannel = GrassPressChannel.FastB;
             settings.recoverySeconds = 1.5f;
@@ -602,38 +619,77 @@ public static class GrassSandboxSceneBuilder
         report.AppendLine("plateau h=" + PlateauHeightMetres + " m with ramp on edge 0; cliffStyle " + (cliffStyle != null ? cliffStyle.name : "MISSING"));
     }
 
-    static Transform CreateRoad(Scene sandboxScene, StringBuilder report)
+    // GrassLookCapture mirrors this formula.
+    public static float RoadCentreLineZ(float worldX)
     {
-        TerrainRoadProfile roadProfile = AssetDatabase.LoadAssetAtPath<TerrainRoadProfile>(TerrainTestWorldContent.RoadProfilePath);
-        if (roadProfile == null)
-        {
-            report.AppendLine("MISSING: road profile at " + TerrainTestWorldContent.RoadProfilePath);
-            return null;
-        }
-        GameObject roadsRoot = new GameObject("Roads");
-        SceneManager.MoveGameObjectToScene(roadsRoot, sandboxScene);
-        List<Vector3> polyline = new List<Vector3>();
-        for (int pointIndex = 0; pointIndex <= 8; pointIndex++)
-        {
-            float worldX = Mathf.Lerp(-45f, 45f, pointIndex / 8f);
-            polyline.Add(new Vector3(worldX, 0f, -3f + 4f * Mathf.Sin(worldX * 0.08f)));
-        }
-        TerrainTestWorldContent.CreateRoad("SandboxRoad", roadsRoot.transform, roadProfile, polyline);
-        return roadsRoot.transform;
+        return -3f + 4f * Mathf.Sin(worldX * 0.08f);
     }
 
-    static void BakeRoads(List<TerrainTile> tiles, Transform roadsRoot, StringBuilder report)
+    public static Vector3[] RoadCentreLinePoints()
     {
-        if (roadsRoot == null) return;
-        // Stamps come only from this scene's roads: RebakeAllRoads would also re-bake and save tiles of other open scenes.
-        List<TerrainRoadStamp> stamps = new List<TerrainRoadStamp>();
-        foreach (TerrainRoad road in roadsRoot.GetComponentsInChildren<TerrainRoad>()) stamps.Add(TerrainRoadBaker.StampFromRoad(road));
-        foreach (TerrainTile tile in tiles)
+        int segmentCount = Mathf.RoundToInt((RoadEndX - RoadStartX) / RoadSampleStepMetres);
+        Vector3[] points = new Vector3[segmentCount + 1];
+        for (int pointIndex = 0; pointIndex <= segmentCount; pointIndex++)
         {
-            TerrainRoadBaker.BakeTile(tile, stamps);
-            TerrainRoadRibbonBaker.BakeTileRibbons(tile);
+            float worldX = RoadStartX + pointIndex * RoadSampleStepMetres;
+            points[pointIndex] = new Vector3(worldX, 0f, RoadCentreLineZ(worldX));
         }
-        report.AppendLine("road baked with " + stamps.Count + " stamp(s)");
+        return points;
+    }
+
+    static float DistanceToSegmentXZ(float pointX, float pointZ, Vector3 segmentStart, Vector3 segmentEnd)
+    {
+        float segmentX = segmentEnd.x - segmentStart.x;
+        float segmentZ = segmentEnd.z - segmentStart.z;
+        float lengthSquared = segmentX * segmentX + segmentZ * segmentZ;
+        float along = lengthSquared > 0f ? Mathf.Clamp01(((pointX - segmentStart.x) * segmentX + (pointZ - segmentStart.z) * segmentZ) / lengthSquared) : 0f;
+        float deltaX = pointX - (segmentStart.x + segmentX * along);
+        float deltaZ = pointZ - (segmentStart.z + segmentZ * along);
+        return Mathf.Sqrt(deltaX * deltaX + deltaZ * deltaZ);
+    }
+
+    // Merges into the existing overlay (wheat) and lets Composite draw the grass/dirt border like any two ground layers.
+    public static void PaintDirtRoadAlongPolyline(TerrainTile tile, Vector3[] centreLinePoints, float widthMetres)
+    {
+        int resolution = TerrainTileAssets.MaskResolutionFor(tile);
+        string overlayPath = TerrainTileAssets.PaintOverlayPath(tile.tileCoordinate);
+        Color32[] overlay = new Color32[resolution * resolution];
+        if (System.IO.File.Exists(overlayPath))
+        {
+            int existingResolution;
+            Color32[] existing = TerrainSplatCodec.ReadPng(overlayPath, out existingResolution);
+            if (existingResolution == resolution) overlay = existing;
+        }
+        Color32 dirtColour = TerrainSplatCodec.ColourOfLayer(TerrainSplatLayer.Dirt);
+        dirtColour.a = 255;
+        float halfWidthMetres = widthMetres * 0.5f;
+        float texelSizeMetres = TerrainTile.TileSizeMetres / resolution;
+        float tileMinX = tile.tileCoordinate.x * TerrainTile.TileSizeMetres - TerrainTile.TileSizeMetres * 0.5f;
+        float tileMinZ = tile.tileCoordinate.y * TerrainTile.TileSizeMetres - TerrainTile.TileSizeMetres * 0.5f;
+        int paintedTexelCount = 0;
+        for (int texelY = 0; texelY < resolution; texelY++)
+        {
+            float worldZ = tileMinZ + (texelY + 0.5f) * texelSizeMetres;
+            for (int texelX = 0; texelX < resolution; texelX++)
+            {
+                float worldX = tileMinX + (texelX + 0.5f) * texelSizeMetres;
+                float nearestDistance = float.MaxValue;
+                for (int segmentIndex = 0; segmentIndex < centreLinePoints.Length - 1; segmentIndex++)
+                {
+                    float distance = DistanceToSegmentXZ(worldX, worldZ, centreLinePoints[segmentIndex], centreLinePoints[segmentIndex + 1]);
+                    if (distance < nearestDistance) nearestDistance = distance;
+                }
+                if (nearestDistance > halfWidthMetres) continue;
+                overlay[texelY * resolution + texelX] = dirtColour;
+                paintedTexelCount++;
+            }
+        }
+        if (paintedTexelCount == 0) return;
+        TerrainSplatCodec.WritePng(overlayPath, overlay, resolution, false);
+        tile.tileData.paintOverlay = AssetDatabase.LoadAssetAtPath<Texture2D>(overlayPath);
+        TerrainCompositor.Composite(tile);
+        EditorUtility.SetDirty(tile.tileData);
+        dirtRoadCellsPainted += paintedTexelCount;
     }
 
     static void PaintWheatField(TerrainTile tile, StringBuilder report)

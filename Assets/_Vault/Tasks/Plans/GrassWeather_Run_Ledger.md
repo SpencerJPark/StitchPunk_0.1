@@ -281,3 +281,41 @@ square while the sprite is.
 
 Biggest difference from the reference now: the road band. Next: round 4, cards off the road's real drawn
 footprint, square cards.
+
+## 2026-12-02 P3 look round 4: meadow PASS, road not visible (sheet `Logs/GrassWeather/P3_round4_sheet.png`)
+
+Owner decisions this round (2026-12-02), replacing the earlier "clean cut" answer:
+- **A road is dirt: a strip of the palette's dirt ground layer, with the same drawn edge the terrain makes between
+  any two ground textures.** Not the soft brown ribbon.
+- **Road width must be adjustable.**
+
+Done: the sandbox no longer makes a `TerrainRoad`. `PaintDirtRoadAlongPolyline(tile, points, widthMetres)` paints
+dirt into `paintOverlay` and re-composites (the wheat field's path); `RoadWidthMetresDefault = 4f`. The baker now
+dilates every not-grass cell by 0.5 m. Grass cardHeightMetres 0.4 -> 0.5 (square, like the sprite).
+Why cards stood on the old road: the visible road was a `Painted/Ribbon` decal mesh with a 2 m shoulder beyond
+the 4 m mask, drawn outside the ground shader, so the mask never covered what was seen.
+
+| Row | Verdict | Evidence |
+|---|---|---|
+| G1 Carpet | PASS | no bare or brown ground in default, near, far, vehicle, zoomed-in or the strip |
+| G2 Melt | PASS | cards only read at band borders; shadowed cards match the ground |
+| G3 Patches | PASS | third round running |
+| G4 Silhouette | PASS for placeholders | jagged rows at every band border; shape is the leaf-fan placeholder |
+| G5 Accents | PASS | third round running |
+| G6 Step | PASS (number) | 1.8 to 2.5 mean levels between strip frames |
+| G7 Zoom | PASS on coverage | 18, 40, 57, 70 m |
+| G8 Edges | FAIL | **the dirt road cannot be seen at all** (brown fraction 0.0000): green bands run straight across it. Also the road-edge and plateau-rim views show smooth band edges, i.e. no cards there |
+| G9 Units | PASS | ankle deep |
+
+Two faults to find: (1) painted dirt is either not reaching the ground or the grass tone overlay paints over it;
+(2) views posed far from the player show ground tone but no cards, so either the capture does not wait for the
+chunk ring to refill or the ring does not follow the camera there.
+
+Follow-up for the owner to schedule (not built in this run): **roads everywhere as dirt layer with drawn edges and
+adjustable width.** Creation is `TerrainRoad` (`MonoBehaviours/Terrain/`), baking is `TerrainRoadBaker`,
+`TerrainRoadRasterizer`, `TerrainRoadRibbonBaker`. Width is one value per road today
+(`TerrainRoad.widthOverrideMetres`, else `TerrainRoadProfile.widthMetres`, default 4) and cannot vary along a
+road. The road mask is also read by `TerrainNavBaker.cs:172-214` (`onRoad`), `TerrainSurfaceTileAssembly.cs:439`,
+`TerrainFeatureBaker.cs:343` and `TerrainPaintBrush.cs:103`, so a rework must keep a mask for those.
+
+Next: round 5, make the dirt road show with its drawn edge and no cards on it; capture waits for the ring.

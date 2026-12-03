@@ -42,7 +42,8 @@ public static class GrassLookCapture
     const float VehicleDistanceMetres = 57f;
     const int PoseViewCount = 4;
     const int PoseFirstStepIndex = 4 + StripFrameCount;
-    static readonly Vector3 RoadEdgeTarget = new Vector3(0f, 0f, -1f);
+    const float RoadEdgeTargetWorldX = -28f;
+    static readonly Vector3 RoadEdgeTarget = new Vector3(RoadEdgeTargetWorldX, 0f, RoadCentreLineZ(RoadEdgeTargetWorldX));
     static readonly Vector3 PlateauRimTarget = new Vector3(-30f, 1.5f, 15f);
     static readonly Vector3 WheatEdgeTarget = new Vector3(12f, 0f, -26f);
 
@@ -281,6 +282,10 @@ public static class GrassLookCapture
         string viewLine = step.fileSuffix + ": pos=" + cameraTransform.position.ToString("F2") + " fov=" + gameCamera.fieldOfView.ToString("F1")
             + " euler=" + cameraTransform.eulerAngles.ToString("F1") + (zoomPath != null ? " path=" + zoomPath : "");
         doneReport.AppendLine(viewLine);
+        if (step.kind == ViewKind.RoadEdge)
+        {
+            doneReport.AppendLine("road edge brown fraction (middle third by height): " + MeasureBrownFractionInMiddleThird(frame).ToString("F4"));
+        }
 
         if (step.kind == ViewKind.Default)
         {
@@ -348,6 +353,34 @@ public static class GrassLookCapture
         gameCamera.fieldOfView = ZoomedInFieldOfView;
     }
 
+    // Mirrors GrassSandboxSceneBuilder.CreateRoad's centre line.
+    static float RoadCentreLineZ(float worldX)
+    {
+        return -3f + 4f * Mathf.Sin(0.08f * worldX);
+    }
+
+    static float MeasureBrownFractionInMiddleThird(Texture2D frame)
+    {
+        Color32[] framePixels = frame.GetPixels32();
+        int frameWidth = frame.width;
+        int firstRow = frame.height / 3;
+        int endRow = frame.height * 2 / 3;
+        int brownPixelCount = 0;
+        int countedPixelCount = 0;
+        for (int row = firstRow; row < endRow; row++)
+        {
+            for (int column = 0; column < frameWidth; column++)
+            {
+                Color32 pixel = framePixels[row * frameWidth + column];
+                countedPixelCount++;
+                bool nearWhite = pixel.r >= 235 && pixel.g >= 235 && pixel.b >= 235;
+                bool magenta = pixel.r > 200 && pixel.b > 200 && pixel.g < 80;
+                if (!nearWhite && !magenta && pixel.r - pixel.g >= 10) brownPixelCount++;
+            }
+        }
+        return countedPixelCount > 0 ? brownPixelCount / (float)countedPixelCount : 0f;
+    }
+
     static void PoseCameraForSandboxView(ViewKind kind)
     {
         Vector3 flatForward = new Vector3(defaultViewForward.x, 0f, defaultViewForward.z);
@@ -358,7 +391,8 @@ public static class GrassLookCapture
         float distanceMetres = PoseDistanceMetres;
         switch (kind)
         {
-            case ViewKind.RoadEdge: lookTarget = RoadEdgeTarget; break;
+            // Yaw 0 looks along +Z so the road (tangent roughly +X) runs left-right across the frame.
+            case ViewKind.RoadEdge: lookTarget = RoadEdgeTarget; yawDegrees = 0f; break;
             case ViewKind.PlateauRim: lookTarget = PlateauRimTarget; yawDegrees = 0f; break;
             case ViewKind.WheatEdge: lookTarget = WheatEdgeTarget; break;
             case ViewKind.Vehicle:
