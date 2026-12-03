@@ -20,6 +20,8 @@ public struct TerrainPaletteLayer
     public float rimDarken;
     [Range(0f, 1f), Tooltip("Ink hatching and a darker dirt strip on this ground beside a wall foot (low side).")]
     public float footHatch;
+    [Tooltip("Grass carpet grown on this ground; null = nothing grows. Farmland's special1 slot points at the wheat settings.")]
+    public GrassCoverSettings grassCover;
 }
 
 [CreateAssetMenu(menuName = "Stitch Punk/Terrain/Palette", fileName = "TerrainPalette")]

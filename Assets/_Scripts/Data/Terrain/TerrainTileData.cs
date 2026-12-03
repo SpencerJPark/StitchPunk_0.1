@@ -27,6 +27,14 @@ public class TerrainTileData : ScriptableObject
     [HideInInspector] public float[] surfaceOffsetMetres;  // [z * 201 + x], metres above the summed base layers; null = no plateaus
     public bool HasSurfaceOffsets => surfaceOffsetMetres != null && surfaceOffsetMetres.Length == SurfaceSamplesPerSide * SurfaceSamplesPerSide;
 
+    public const int GrassCoverCellsPerSide = 200;            // 0.5 m cells over the 100 m tile, cell (0,0) = min corner
+    public const float GrassCoverCellSizeMetres = 0.5f;
+    public const int GrassCoverBytesPerCell = 2;              // byte 0 = dominant palette layer index (0 dirt,1 grass,2 forest,3 stone,4 special1), byte 1 = area id (0 = none)
+    public const byte GrassCoverNoLayer = 255;                // water, ramp, wall clearance: nothing grows
+    public const int GrassCoverByteCount = GrassCoverCellsPerSide * GrassCoverCellsPerSide * GrassCoverBytesPerCell;
+    [HideInInspector] public byte[] grassCoverCells;          // [(z * 200 + x) * 2 + channel]; null = not baked, so no grass grows on this tile
+    public bool HasGrassCoverGrid => grassCoverCells != null && grassCoverCells.Length == GrassCoverByteCount;
+
     public Vector2Int coordinate;
     public int maskResolution = 256;
 
