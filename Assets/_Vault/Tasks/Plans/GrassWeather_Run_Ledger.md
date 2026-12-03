@@ -476,3 +476,28 @@ flattened card is still" is unproven.
 
 Not done: clean P4 trample capture on open meadow (`BeginTrample` not rerun after the aim fix), wheat circle
 readability and hold time, `BeginBudget`, `GrassWheatSetup` (not run), P6 close.
+
+## 2026-12-02 P4 and P5 exit captures (after the hold-then-spring round, `716e189a`)
+
+Changes: visual press = smoothstep(0, knee, stored) (`_PressKnee` wheat 0.3, grass 0.6); `_PressedHeightKeep` wheat
+0.35 -> 0.15; wheat `_PressShade` 0.82 -> 0.7; pushed decay seconds = recoverySeconds / (1 - knee) (wheat 128.6,
+grass 3.75); wind and sway scaled by 1 - visual press. Field target was already ARGBHalf.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Grass on the ramp | SEEN | `Logs/GrassWeather/P3_final1_ramp.png`: cards and accents on the ramp surface, none on the rock |
+| Grass on the plateau top | SEEN | same frame: jagged bands on the top |
+| Horde trail in grass (P4) | SEEN | `P4_p4c_hordeGrass_crop_2.0s.png`: a wide lane of short dark leaning cards beside standing grass; crop difference 5.1 to 5.5 mean levels |
+| Single walker in grass (P4) | NUMBER ONLY | crop difference 2.1 to 2.6; not looked at |
+| Crop circle in tall wheat (P5 H3) | SEEN at 30 s | `P5_p5b_disc_crop_30s.png`: a flattened disc of small dark lying cards inside 1.5 to 2 m standing wheat |
+| Wheat hold time | SHORT | visual press 1.0 at 6, 30 and 60 s, 0 at 100 s. Stored value drains about 1.25x faster than configured (0.31 at 60 s against 0.53 expected), so wheat is flat for about 66 s, not 90. A worker is on the cause |
+| "A flattened card is still" | NOT SHOWN | arc motion 14.2 against control 9.7 at 30 s; the arc rectangle includes standing wheat in front, so the number does not isolate flat cards |
+| Real unit stamps | 9 in the window | the sandbox's 20 units are spread wider than 64 m, or not all present |
+| Budget (H4) | NOT RESOLVED | `P5_p5_budget.txt`, Editor play mode, development machine, never a Switch result. Frame times 23 to 42 ms with p95 up to 67 ms; carpet on minus off: PC -10.5 ms, Deck -4.0 ms, Switch tier +1.9 ms. The noise is several times larger than the carpet's cost, so the 2 ms rule cannot be judged from this probe. No density change made. Cards at far zoom: PC 56,696, Deck 24,143, Switch 11,408 |
+
+A single walker's lane in tall wheat is mostly hidden from the follow camera by the standing row in front (2 m
+cards at a 26 degree pitch hide about 4 m of ground): expected, and the owner should know.
+`GrassWheatSetup` still not run. Sandbox tile `coordinate` cause still not found (a second reader found the normal
+path writes it; suggested hardening: `SaveAssetIfDirty` after `SetDirty` at `TerrainTileAssets.cs:214`).
+
+Next: decay-rate fix, then P6 close.
