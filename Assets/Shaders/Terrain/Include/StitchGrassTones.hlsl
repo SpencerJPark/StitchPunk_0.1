@@ -13,6 +13,12 @@ float4 _StitchGrassToneLight[2];
 // z = light threshold 0..1 (noise above it is light), w = ground overlay strength 0..1 (0 = ground untouched).
 float4 _StitchGrassTonePatch[2];
 
+// Band shape dials: X stretch (band width / depth), border wobble frequency (in patch units) and strength, noise contrast.
+#define STITCH_GRASS_BAND_STRETCH_X 3.0
+#define STITCH_GRASS_WARP_FREQUENCY 3.1
+#define STITCH_GRASS_WARP_STRENGTH 0.6
+#define STITCH_GRASS_VALUE_CONTRAST 2.6
+
 float StitchGrassToneHash(float2 cell)
 {
     return frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
@@ -34,8 +40,16 @@ float StitchGrassPatchValue(float2 worldXZ, int plantKind)
     float patchSize = _StitchGrassTonePatch[plantKind].x;
     if (patchSize <= 0.0)
         patchSize = 6.0;
+    // Bands: patchSize is the depth along world Z; X is stretched so a patch is STITCH_GRASS_BAND_STRETCH_X times wider.
     float2 samplePosition = worldXZ / patchSize;
-    return StitchGrassToneNoise(samplePosition) * 0.7 + StitchGrassToneNoise(samplePosition * 2.3 + 11.0) * 0.3;
+    samplePosition.x /= STITCH_GRASS_BAND_STRETCH_X;
+    // Domain warp from a smaller octave wobbles the borders without blending tones.
+    float2 warpPosition = samplePosition * STITCH_GRASS_WARP_FREQUENCY + float2(17.3, 5.9);
+    float2 warpOffset = float2(StitchGrassToneNoise(warpPosition), StitchGrassToneNoise(warpPosition + 31.7)) - 0.5;
+    float2 warpedPosition = samplePosition + warpOffset * STITCH_GRASS_WARP_STRENGTH;
+    float rawValue = StitchGrassToneNoise(warpedPosition) * 0.75 + StitchGrassToneNoise(warpedPosition * 2.3 + 11.0) * 0.25;
+    // Value noise clusters around 0.5; stretch it so thresholds near 1/3 and 2/3 give roughly equal thirds.
+    return saturate((rawValue - 0.5) * STITCH_GRASS_VALUE_CONTRAST + 0.5);
 }
 
 float3 StitchGrassToneAt(float2 worldXZ, int plantKind)

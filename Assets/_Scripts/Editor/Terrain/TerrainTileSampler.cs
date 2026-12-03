@@ -13,6 +13,7 @@ public class TerrainTileSampler : ITerrainScatterSampler
     private readonly Color32[] compositeMask;
     private readonly Color32[] surfaceOverlay;
     private readonly Color32[] areaMask;
+    private readonly Color32[] roadMaskTexels;
     private readonly int resolution;
     private readonly bool includeAreaTexels;
 
@@ -38,6 +39,7 @@ public class TerrainTileSampler : ITerrainScatterSampler
         Color32[] baseMask = TerrainSplatCodec.ReadPng(maskPath, out resolution);
         Color32[] paintOverlay = ReadSameResolution(TerrainTileAssets.PaintOverlayPath(coordinate));
         Color32[] roadMask = ReadSameResolution(TerrainTileAssets.RoadMaskPath(coordinate));
+        roadMaskTexels = roadMask;
         surfaceOverlay = ReadSameResolution(TerrainTileAssets.SurfaceOverlayPath(coordinate));
         areaMask = TerrainCompositor.ReadAreaMask(tileData, resolution);
 
@@ -81,6 +83,18 @@ public class TerrainTileSampler : ITerrainScatterSampler
         int texelX = Mathf.Clamp((int)((worldX - WorldRect.xMin) / WorldRect.width * resolution), 0, resolution - 1);
         int texelY = Mathf.Clamp((int)((worldZ - WorldRect.yMin) / WorldRect.height * resolution), 0, resolution - 1);
         return areaMask[texelY * resolution + texelX].r;
+    }
+
+    public bool IsOnRoad(float worldX, float worldZ)
+    {
+        if (roadMaskTexels == null || !WorldRect.Contains(new Vector2(worldX, worldZ)))
+        {
+            return false;
+        }
+
+        int texelX = Mathf.Clamp((int)((worldX - WorldRect.xMin) / WorldRect.width * resolution), 0, resolution - 1);
+        int texelY = Mathf.Clamp((int)((worldZ - WorldRect.yMin) / WorldRect.height * resolution), 0, resolution - 1);
+        return roadMaskTexels[texelY * resolution + texelX].a > ChannelThreshold;
     }
 
     public bool TryGetBiome(float worldX, float worldZ, out float dirt, out float grass, out float forest, out float stone)

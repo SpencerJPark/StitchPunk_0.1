@@ -19,6 +19,7 @@ public static class GrassSandboxSceneBuilder
     const string CliffStylePath = "Assets/ScriptableObjects/Terrain/CliffStyles/CliffStyle_Rock.asset";
     const string FollowCameraPrefabPath = "Assets/Prefabs/SetUp/FollowCamera.prefab";
     const string GrassLeafPath = "Assets/Textures/Terrain/Grass/Placeholder/grassleaf.png";
+    const string MeadowFillPath = "Assets/Textures/Terrain/Biomes/Fill_Meadow.png";
     const string AccentLeafPath = "Assets/Textures/Terrain/Grass/Placeholder/accentleaf.png";
     const string TemplateScenePath = "Assets/Scenes/TerrainWorld.unity";
     const string TemplateGameplaySubSceneName = "TerrainWorld_Sub";
@@ -422,6 +423,38 @@ public static class GrassSandboxSceneBuilder
         return parsed;
     }
 
+    static Color ScaleValueAndBoostSaturation(Color source, float valueScale, float saturationScale)
+    {
+        Color.RGBToHSV(source, out float hue, out float saturation, out float value);
+        return Color.HSVToRGB(hue, Mathf.Clamp01(saturation * saturationScale), Mathf.Clamp01(value * valueScale));
+    }
+
+    // Mean of the texture's sRGB pixels via a blit (the import is not CPU-readable); fallback when it cannot load.
+    static Color MeasureMeanColourOfTexture(string texturePath, Color fallback)
+    {
+        Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
+        if (texture == null) return fallback;
+        RenderTexture target = RenderTexture.GetTemporary(texture.width, texture.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        RenderTexture previousActive = RenderTexture.active;
+        Graphics.Blit(texture, target);
+        RenderTexture.active = target;
+        Texture2D readable = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false, false);
+        readable.ReadPixels(new Rect(0f, 0f, texture.width, texture.height), 0, 0);
+        RenderTexture.active = previousActive;
+        RenderTexture.ReleaseTemporary(target);
+        Color32[] pixels = readable.GetPixels32();
+        Object.DestroyImmediate(readable);
+        double red = 0.0, green = 0.0, blue = 0.0;
+        for (int pixelIndex = 0; pixelIndex < pixels.Length; pixelIndex++)
+        {
+            red += pixels[pixelIndex].r;
+            green += pixels[pixelIndex].g;
+            blue += pixels[pixelIndex].b;
+        }
+        float count = pixels.Length * 255f;
+        return new Color((float)(red / count), (float)(green / count), (float)(blue / count), 1f);
+    }
+
     static GrassCoverSettings CreateCoverSettings(string assetName, GrassCardShapeSet shapeSet, bool wheat)
     {
         GrassCoverSettings settings = ScriptableObject.CreateInstance<GrassCoverSettings>();
@@ -450,10 +483,12 @@ public static class GrassSandboxSceneBuilder
             settings.recoverySeconds = 1.5f;
             settings.accentChance = 1f / 60f;
             settings.plantKind = GrassPlantKind.Grass;
-            // Authored ~0.77x the target lit greens (#3d7a1a, #4f8f1f, #63a326): sunlight + ambient lifts the tone ~1.3x on screen.
-            settings.toneDark = ColourFromHtml("#2f5e14");
-            settings.toneBase = ColourFromHtml("#3d6e18");
-            settings.toneLight = ColourFromHtml("#4c7d1d");
+            // Light tone = mean of the meadow palette fill (measured ~ (105,129,67)); base and dark are the same hue,
+            // 10% more saturated, value x0.85 and x0.70.
+            Color meadowMean = MeasureMeanColourOfTexture(MeadowFillPath, ColourFromHtml("#698143"));
+            settings.toneLight = meadowMean;
+            settings.toneBase = ScaleValueAndBoostSaturation(meadowMean, 0.85f, 1.1f);
+            settings.toneDark = ScaleValueAndBoostSaturation(meadowMean, 0.70f, 1.1f);
         }
         settings.windFramesPerSecond = 3f;
         AssetDatabase.CreateAsset(settings, SandboxFolder + "/" + assetName + ".asset");

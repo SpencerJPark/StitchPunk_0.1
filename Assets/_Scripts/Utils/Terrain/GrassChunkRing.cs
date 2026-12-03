@@ -44,6 +44,28 @@ public static class GrassChunkRing
         result.Sort(CompareByDistance);
     }
 
+    // Chunks covering the view's ground footprint (padded one chunk), kept when the camera-to-card distance
+    // (as the shader measures it: 3D, from the camera) is inside the fade-out. Nearest the focus first, truncated to maxChunks.
+    public static void CollectFootprintNearestFocusFirst(float2 footprintMinXZ, float2 footprintMaxXZ, float2 focusXZ, float2 cameraXZ, float cameraHeightAboveGround, float fadeOutDistanceMetres, int maxChunks, List<GrassRingEntry> result)
+    {
+        result.Clear();
+        int2 minChunk = GrassCardPlacement.ChunkCoordinateOf(footprintMinXZ) - 1;
+        int2 maxChunk = GrassCardPlacement.ChunkCoordinateOf(footprintMaxXZ) + 1;
+        float fadeOutSquared = fadeOutDistanceMetres * fadeOutDistanceMetres;
+        float heightSquared = cameraHeightAboveGround * cameraHeightAboveGround;
+        for (int chunkZ = minChunk.y; chunkZ <= maxChunk.y; chunkZ++)
+        {
+            for (int chunkX = minChunk.x; chunkX <= maxChunk.x; chunkX++)
+            {
+                int2 chunk = new int2(chunkX, chunkZ);
+                if (DistanceSquaredToChunkBox(chunk, cameraXZ) + heightSquared > fadeOutSquared) continue;
+                result.Add(new GrassRingEntry { chunk = chunk, distanceSquared = DistanceSquaredToChunkBox(chunk, focusXZ) });
+            }
+        }
+        result.Sort(CompareByDistance);
+        if (result.Count > maxChunks) result.RemoveRange(maxChunks, result.Count - maxChunks);
+    }
+
     static int CompareByDistance(GrassRingEntry first, GrassRingEntry second)
     {
         return first.distanceSquared.CompareTo(second.distanceSquared);
