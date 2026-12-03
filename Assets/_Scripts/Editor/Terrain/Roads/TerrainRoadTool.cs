@@ -10,7 +10,7 @@ using UnityEngine.Splines;
 [InitializeOnLoad]
 public static class TerrainRoadTool
 {
-    private enum DragKind { None, Knot, Width }
+    private enum DragKind { None, Knot, Width, TangentIn, TangentOut, Segment }
 
     private const float KnotPickPixels = 10f;
     private const float LinePickPixels = 8f;
@@ -53,6 +53,20 @@ public static class TerrainRoadTool
     private static readonly List<Vector3> rightEdge = new List<Vector3>();
     private static readonly List<Vector3> knotWorldPositions = new List<Vector3>();
     private static readonly List<Vector2> knotScreenPositions = new List<Vector2>();
+    // Index 0 is the in-tangent handle and index 1 the out-tangent handle of the selected knot; empty when no knot is selected.
+    private static readonly List<Vector3> tangentWorldPositions = new List<Vector3>();
+    private static readonly List<Vector2> tangentScreenPositions = new List<Vector2>();
+
+    // A press on the line is a click (insert a knot) until the mouse moves past the slop, then it is a bend of that curve.
+    private static int segmentCurveIndex;
+    private static float segmentCurveParameter;
+    private static Vector3 segmentGrabWorldPoint;
+    private static Vector2 segmentMouseDownPosition;
+    private static bool segmentBendStarted;
+    private static Vector3 segmentOriginalLeftInControl;
+    private static Vector3 segmentOriginalLeftOutControl;
+    private static Vector3 segmentOriginalRightInControl;
+    private static Vector3 segmentOriginalRightOutControl;
 
     public static event Action SelectionChanged;
 
@@ -248,6 +262,8 @@ public static class TerrainRoadTool
     {
         knotWorldPositions.Clear();
         knotScreenPositions.Clear();
+        tangentWorldPositions.Clear();
+        tangentScreenPositions.Clear();
         Spline spline = road.Container.Spline;
         if (spline == null)
         {
@@ -260,6 +276,51 @@ public static class TerrainRoadTool
             knotWorldPositions.Add(world);
             knotScreenPositions.Add(HandleUtility.WorldToGUIPoint(world));
         }
+
+        if (selectedKnotIndex >= 0 && selectedKnotIndex < spline.Count)
+        {
+            for (int tangentSide = 0; tangentSide < 2; tangentSide++)
+            {
+                Vector3 controlPointLocal = ComputeTangentHandleLocalPoint(spline, selectedKnotIndex, tangentSide == 0);
+                Vector3 controlPointWorld = road.Container.transform.TransformPoint(controlPointLocal);
+                tangentWorldPositions.Add(controlPointWorld);
+                tangentScreenPositions.Add(HandleUtility.WorldToGUIPoint(controlPointWorld));
+            }
+        }
+    }
+
+    private static Vector3 ComputeTangentHandleLocalPoint(Spline spline, int knotIndex, bool isInTangent)
+    {
+        BezierKnot knot = spline[knotIndex];
+        float3 tangent = isInTangent ? knot.TangentIn : knot.TangentOut;
+        Vector3 rotatedOffset = (Vector3)math.mul(knot.Rotation, tangent);
+        bool hasNeighbour = spline.Closed || (isInTangent ? knotIndex > 0 : knotIndex < spline.Count - 1);
+        int neighbourIndex = isInTangent ? spline.PreviousIndex(knotIndex) : spline.NextIndex(knotIndex);
+        return TerrainRoadEditing.TangentControlPointOrDefault(
+            (Vector3)(float3)knot.Position, rotatedOffset, (Vector3)(float3)spline[neighbourIndex].Position, hasNeighbour, isInTangent);
+    }
+
+    private static Vector3 RawTangentControlPointLocal(BezierKnot knot, bool isInTangent)
+    {
+        float3 tangent = isInTangent ? knot.TangentIn : knot.TangentOut;
+        return (Vector3)(float3)knot.Position + (Vector3)math.mul(knot.Rotation, tangent);
+    }
+
+    // Tangents are stored in the knot's rotated frame, so convert the container-local control point back through the rotation.
+    private static BezierKnot KnotWithTangentControlPoint(BezierKnot knot, bool isInTangent, Vector3 controlPointLocal)
+    {
+        float3 offset = (float3)(controlPointLocal - (Vector3)(float3)knot.Position);
+        float3 tangent = math.mul(math.inverse(knot.Rotation), offset);
+        if (isInTangent)
+        {
+            knot.TangentIn = tangent;
+        }
+        else
+        {
+            knot.TangentOut = tangent;
+        }
+
+        return knot;
     }
 
     public static bool IsDraggingRoad => dragKind != DragKind.None;
@@ -378,6 +439,16 @@ public static class TerrainRoadTool
             case EventType.MouseUp:
                 if (dragKind != DragKind.None && GUIUtility.hotControl == dragControlId)
                 {
+                    if (dragKind == DragKind.Segment && !segmentBendStarted && selectedRoad != null)
+                    {
+                        int insertedKnotIndex = InsertKnotPreservingShape(selectedRoad, segmentCurveIndex, segmentCurveParameter);
+                        if (insertedKnotIndex >= 0)
+                        {
+                            selectedKnotIndex = insertedKnotIndex;
+                            SelectionChanged?.Invoke();
+                        }
+                    }
+
                     dragKind = DragKind.None;
                     GUIUtility.hotControl = 0;
                     currentEvent.Use();
@@ -495,10 +566,27 @@ public static class TerrainRoadTool
 
         if (selectedRoad != null)
         {
+            int tangentIndex = TerrainRoadEditing.NearestPointIndex(tangentScreenPositions, mouse, KnotPickPixels);
+            if (tangentIndex >= 0 && selectedKnotIndex >= 0 && selectedKnotIndex < knotScreenPositions.Count
+                && Vector2.Distance(mouse, tangentScreenPositions[tangentIndex]) < Vector2.Distance(mouse, knotScreenPositions[selectedKnotIndex]))
+            {
+                BeginDrag(tangentIndex == 0 ? DragKind.TangentIn : DragKind.TangentOut, controlId, "Drag Road Tangent");
+                currentEvent.Use();
+                return;
+            }
+
             int knotIndex = TerrainRoadEditing.NearestPointIndex(knotScreenPositions, mouse, KnotPickPixels);
             if (knotIndex >= 0)
             {
                 selectedKnotIndex = knotIndex;
+                if (currentEvent.clickCount == 2)
+                {
+                    ToggleKnotCornerAndSmooth(knotIndex);
+                    SelectionChanged?.Invoke();
+                    currentEvent.Use();
+                    return;
+                }
+
                 BeginDrag(DragKind.Knot, controlId, "Move Road Knot");
                 SelectionChanged?.Invoke();
                 currentEvent.Use();
@@ -522,15 +610,8 @@ public static class TerrainRoadTool
 
             Vector3 linePoint;
             float splineFraction;
-            if (TryFindOnSelectedLine(mouse, out linePoint, out splineFraction))
+            if (TryFindOnSelectedLine(mouse, out linePoint, out splineFraction) && TryBeginSegmentGesture(mouse, linePoint, splineFraction, controlId))
             {
-                Undo.IncrementCurrentGroup();
-                Undo.RecordObject(selectedRoad.Container, "Insert Road Knot");
-                selectedKnotIndex = InsertKnotAtFraction(selectedRoad, splineFraction, TangentMode.AutoSmooth);
-                dragKind = DragKind.Knot;
-                GUIUtility.hotControl = controlId;
-                dragControlId = controlId;
-                SelectionChanged?.Invoke();
                 currentEvent.Use();
                 return;
             }
@@ -594,6 +675,14 @@ public static class TerrainRoadTool
             spline.SetKnot(selectedKnotIndex, knot);
             EditorUtility.SetDirty(selectedRoad.Container);
         }
+        else if (dragKind == DragKind.TangentIn || dragKind == DragKind.TangentOut)
+        {
+            DragSelectedKnotTangent(currentEvent, dragKind == DragKind.TangentIn);
+        }
+        else if (dragKind == DragKind.Segment)
+        {
+            DragSegmentBend(currentEvent);
+        }
         else if (dragKind == DragKind.Width && selectedSamples.Count >= 2)
         {
             int widthSampleIndex = WidthHandleSampleIndex();
@@ -611,17 +700,185 @@ public static class TerrainRoadTool
         SceneView.RepaintAll();
     }
 
-    private static int InsertKnotAtFraction(TerrainRoad road, float splineFraction, TangentMode tangentMode)
+    private static void DragSelectedKnotTangent(Event currentEvent, bool isInTangent)
+    {
+        SplineContainer container = selectedRoad.Container;
+        Spline spline = container.Spline;
+        if (selectedKnotIndex < 0 || selectedKnotIndex >= spline.Count || selectedKnotIndex >= knotWorldPositions.Count)
+        {
+            return;
+        }
+
+        float knotHeight = knotWorldPositions[selectedKnotIndex].y;
+        Vector3 groundPoint;
+        if (!TryDragPointUnderMouse(currentEvent.mousePosition, knotHeight, out groundPoint))
+        {
+            return;
+        }
+
+        groundPoint.y = knotHeight;
+
+        // Alt is the Scene-view camera and Shift extends a road, so Ctrl (Cmd on macOS) is the free modifier that breaks the tangent pair.
+        bool breakPair = currentEvent.control || currentEvent.command;
+        TangentMode desiredMode = breakPair ? TangentMode.Broken : TangentMode.Mirrored;
+        BezierTangent mainTangent = isInTangent ? BezierTangent.In : BezierTangent.Out;
+        spline.SetTangentMode(selectedKnotIndex, desiredMode, mainTangent);
+
+        Vector3 controlPointLocal = container.transform.InverseTransformPoint(groundPoint);
+        BezierKnot knot = KnotWithTangentControlPoint(spline[selectedKnotIndex], isInTangent, controlPointLocal);
+        spline.SetKnot(selectedKnotIndex, knot, mainTangent);
+        EditorUtility.SetDirty(container);
+    }
+
+    private static bool TryBeginSegmentGesture(Vector2 mouse, Vector3 linePoint, float splineFraction, int controlId)
+    {
+        Spline spline = selectedRoad.Container.Spline;
+        int curveCount = spline.Closed ? spline.Count : spline.Count - 1;
+        if (curveCount < 1)
+        {
+            return false;
+        }
+
+        float curveParameter;
+        int curveIndex = spline.SplineToCurveT(splineFraction, out curveParameter);
+        segmentCurveIndex = Mathf.Clamp(curveIndex, 0, curveCount - 1);
+        segmentCurveParameter = curveParameter;
+        segmentGrabWorldPoint = linePoint;
+        segmentMouseDownPosition = mouse;
+        segmentBendStarted = false;
+
+        BezierKnot leftKnot = spline[segmentCurveIndex];
+        BezierKnot rightKnot = spline[spline.NextIndex(segmentCurveIndex)];
+        segmentOriginalLeftInControl = RawTangentControlPointLocal(leftKnot, true);
+        segmentOriginalLeftOutControl = RawTangentControlPointLocal(leftKnot, false);
+        segmentOriginalRightInControl = RawTangentControlPointLocal(rightKnot, true);
+        segmentOriginalRightOutControl = RawTangentControlPointLocal(rightKnot, false);
+
+        BeginDrag(DragKind.Segment, controlId, "Bend Road Segment");
+        return true;
+    }
+
+    // Bends only this curve: both end knots go Broken so the neighbouring curves keep their shape.
+    private static void DragSegmentBend(Event currentEvent)
+    {
+        if (!segmentBendStarted && !TerrainRoadEditing.ExceedsClickSlop(segmentMouseDownPosition, currentEvent.mousePosition))
+        {
+            return;
+        }
+
+        SplineContainer container = selectedRoad.Container;
+        Spline spline = container.Spline;
+        if (segmentCurveIndex >= spline.Count)
+        {
+            return;
+        }
+
+        Vector3 groundPoint;
+        if (!TryDragPointUnderMouse(currentEvent.mousePosition, segmentGrabWorldPoint.y, out groundPoint))
+        {
+            return;
+        }
+
+        int leftIndex = segmentCurveIndex;
+        int rightIndex = spline.NextIndex(leftIndex);
+        if (!segmentBendStarted)
+        {
+            segmentBendStarted = true;
+            spline.SetTangentMode(leftIndex, TangentMode.Broken);
+            spline.SetTangentMode(rightIndex, TangentMode.Broken);
+
+            // Leaving Linear presets explicit tangents on both sides, so put the sides this gesture does not move back.
+            spline.SetKnot(leftIndex, KnotWithTangentControlPoint(spline[leftIndex], true, segmentOriginalLeftInControl));
+            spline.SetKnot(rightIndex, KnotWithTangentControlPoint(spline[rightIndex], false, segmentOriginalRightOutControl));
+        }
+
+        Vector3 worldDelta = groundPoint - segmentGrabWorldPoint;
+        worldDelta.y = 0f;
+        Vector3 localDelta = container.transform.InverseTransformVector(worldDelta);
+        Vector3 leftOutOffset;
+        Vector3 rightInOffset;
+        TerrainRoadEditing.BendCurveControlOffsets(segmentCurveParameter, localDelta, out leftOutOffset, out rightInOffset);
+
+        spline.SetKnot(leftIndex, KnotWithTangentControlPoint(spline[leftIndex], false, segmentOriginalLeftOutControl + leftOutOffset));
+        spline.SetKnot(rightIndex, KnotWithTangentControlPoint(spline[rightIndex], true, segmentOriginalRightInControl + rightInOffset));
+        EditorUtility.SetDirty(container);
+    }
+
+    private static int InsertKnotAtFraction(TerrainRoad road, float splineFraction)
+    {
+        Spline spline = road.Container.Spline;
+        int curveCount = spline.Closed ? spline.Count : spline.Count - 1;
+        if (curveCount < 1)
+        {
+            return -1;
+        }
+
+        float curveParameter;
+        int curveIndex = spline.SplineToCurveT(splineFraction, out curveParameter);
+        return InsertKnotPreservingShape(road, Mathf.Clamp(curveIndex, 0, curveCount - 1), curveParameter);
+    }
+
+    // De Casteljau split, then the three touched knots go Broken (exact, where AutoSmooth would only approximate) so the curve shape is unchanged.
+    private static int InsertKnotPreservingShape(TerrainRoad road, int curveIndex, float curveParameter)
     {
         SplineContainer container = road.Container;
         Spline spline = container.Spline;
-        float curveFraction;
-        int curveIndex = spline.SplineToCurveT(splineFraction, out curveFraction);
-        Vector3 worldPoint = (Vector3)container.EvaluatePosition(0, splineFraction);
-        int insertIndex = Mathf.Clamp(curveIndex + 1, 1, spline.Count);
-        spline.Insert(insertIndex, (float3)container.transform.InverseTransformPoint(worldPoint), tangentMode);
+        int curveCount = spline.Closed ? spline.Count : spline.Count - 1;
+        if (curveIndex < 0 || curveIndex >= curveCount)
+        {
+            return -1;
+        }
+
+        BezierCurve curve = spline.GetCurve(curveIndex);
+        BezierKnot leftKnotBefore = spline[curveIndex];
+        BezierKnot rightKnotBefore = spline[spline.NextIndex(curveIndex)];
+        Vector3 leftInControl = RawTangentControlPointLocal(leftKnotBefore, true);
+        Vector3 rightOutControl = RawTangentControlPointLocal(rightKnotBefore, false);
+
+        Vector3 leftOutControl;
+        Vector3 newKnotInControl;
+        Vector3 newKnotPosition;
+        Vector3 newKnotOutControl;
+        Vector3 rightInControl;
+        TerrainRoadEditing.SplitCubicBezier(
+            (Vector3)curve.P0, (Vector3)curve.P1, (Vector3)curve.P2, (Vector3)curve.P3, curveParameter,
+            out leftOutControl, out newKnotInControl, out newKnotPosition, out newKnotOutControl, out rightInControl);
+
+        int insertIndex = curveIndex + 1;
+        BezierKnot newKnot = new BezierKnot(
+            (float3)newKnotPosition,
+            (float3)(newKnotInControl - newKnotPosition),
+            (float3)(newKnotOutControl - newKnotPosition),
+            quaternion.identity);
+        spline.Insert(insertIndex, newKnot, TangentMode.Broken);
+
+        // Insert re-runs AutoSmooth on the neighbours, so restore their untouched sides from the control points captured before.
+        int rightIndex = spline.NextIndex(insertIndex);
+        spline.SetTangentMode(curveIndex, TangentMode.Broken);
+        spline.SetTangentMode(rightIndex, TangentMode.Broken);
+        BezierKnot leftKnot = KnotWithTangentControlPoint(spline[curveIndex], false, leftOutControl);
+        spline.SetKnot(curveIndex, KnotWithTangentControlPoint(leftKnot, true, leftInControl));
+        BezierKnot rightKnot = KnotWithTangentControlPoint(spline[rightIndex], true, rightInControl);
+        spline.SetKnot(rightIndex, KnotWithTangentControlPoint(rightKnot, false, rightOutControl));
         EditorUtility.SetDirty(container);
         return insertIndex;
+    }
+
+    private static void ToggleKnotCornerAndSmooth(int knotIndex)
+    {
+        Spline spline = selectedRoad.Container.Spline;
+        if (knotIndex < 0 || knotIndex >= spline.Count)
+        {
+            return;
+        }
+
+        Undo.IncrementCurrentGroup();
+        Undo.RecordObject(selectedRoad.Container, "Toggle Road Knot Corner");
+        TangentMode nextMode = spline.GetTangentMode(knotIndex) == TangentMode.AutoSmooth ? TangentMode.Linear : TangentMode.AutoSmooth;
+        spline.SetTangentMode(knotIndex, nextMode);
+        EditorUtility.SetDirty(selectedRoad.Container);
+        TerrainRoadEvents.Raise(selectedRoad);
+        SceneView.RepaintAll();
     }
 
     private static void ExtendSelectedRoad(Vector3 groundPoint)
@@ -713,6 +970,8 @@ public static class TerrainRoadTool
 
             menu.AddItem(new GUIContent("Set Tangent/Auto Smooth"), false, () => SetKnotTangentMode(road, capturedKnot, TangentMode.AutoSmooth));
             menu.AddItem(new GUIContent("Set Tangent/Linear"), false, () => SetKnotTangentMode(road, capturedKnot, TangentMode.Linear));
+            menu.AddItem(new GUIContent("Set Tangent/Mirrored"), false, () => SetKnotTangentMode(road, capturedKnot, TangentMode.Mirrored));
+            menu.AddItem(new GUIContent("Set Tangent/Broken"), false, () => SetKnotTangentMode(road, capturedKnot, TangentMode.Broken));
         }
         else
         {
@@ -721,7 +980,12 @@ public static class TerrainRoadTool
             menu.AddItem(new GUIContent("Insert Knot Here"), false, () =>
             {
                 Undo.RecordObject(road.Container, "Insert Road Knot");
-                selectedKnotIndex = InsertKnotAtFraction(road, capturedFraction, TangentMode.AutoSmooth);
+                int insertedKnotIndex = InsertKnotAtFraction(road, capturedFraction);
+                if (insertedKnotIndex >= 0)
+                {
+                    selectedKnotIndex = insertedKnotIndex;
+                }
+
                 SelectionChanged?.Invoke();
                 SceneView.RepaintAll();
             });
@@ -788,6 +1052,8 @@ public static class TerrainRoadTool
             Handles.DotHandleCap(0, position, Quaternion.identity, size, EventType.Repaint);
         }
 
+        DrawSelectedKnotTangentHandles();
+
         int middleIndex = WidthHandleSampleIndex();
         if (middleIndex < leftEdge.Count && middleIndex < rightEdge.Count)
         {
@@ -801,7 +1067,28 @@ public static class TerrainRoadTool
             Handles.color = GhostColour;
             float ghostSize = HandleUtility.GetHandleSize(hoverLineWorldPoint) * 0.08f;
             Handles.DotHandleCap(0, hoverLineWorldPoint, Quaternion.identity, ghostSize, EventType.Repaint);
-            Handles.Label(hoverLineWorldPoint + Vector3.up * (ghostSize * 3f), "Click to add knot");
+            Handles.Label(hoverLineWorldPoint + Vector3.up * (ghostSize * 3f), "Click to add knot, drag to bend");
+        }
+    }
+
+    private static void DrawSelectedKnotTangentHandles()
+    {
+        if (tangentWorldPositions.Count != 2 || selectedKnotIndex < 0 || selectedKnotIndex >= knotWorldPositions.Count)
+        {
+            return;
+        }
+
+        Vector3 knotPosition = knotWorldPositions[selectedKnotIndex];
+        Color tangentLineColour = SelectedLineColour;
+        tangentLineColour.a = 0.5f;
+        Quaternion facingCamera = lastSceneView != null ? lastSceneView.rotation : Quaternion.identity;
+        for (int tangentSide = 0; tangentSide < 2; tangentSide++)
+        {
+            Vector3 handlePosition = tangentWorldPositions[tangentSide];
+            Handles.color = tangentLineColour;
+            Handles.DrawAAPolyLine(2f, knotPosition, handlePosition);
+            Handles.color = SelectionBlue;
+            Handles.CircleHandleCap(0, handlePosition, facingCamera, HandleUtility.GetHandleSize(handlePosition) * 0.07f, EventType.Repaint);
         }
     }
 
