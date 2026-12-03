@@ -41,6 +41,9 @@ public static class TerrainBiomeGroundRules
             for (int shareIndex = 0; shareIndex < shares.Length; shareIndex++) shares[shareIndex] /= shareTotal;
         }
 
+        if (mix.special1FieldWidthMetres > 0f)
+            return PatchworkRules(layersInRuleOrder, shares, mix.special1FieldWidthMetres);
+
         // Later rules override earlier ones, so each rule must pass more often than its share to leave that share after being overridden.
         float[] passProbabilities = new float[shares.Length];
         float probabilityNoLaterRulePasses = 1f;
@@ -58,24 +61,6 @@ public static class TerrainBiomeGroundRules
         {
             if (shares[ruleIndex] <= MinimumShareToEmitRule) continue;
 
-            bool isLaidAsFields = layersInRuleOrder[ruleIndex] == TerrainSplatLayer.Special1 && mix.special1FieldWidthMetres > 0f;
-            if (isLaidAsFields)
-            {
-                // A field's value is uniform in 0..1, and only the ground inside a field can pass, so the threshold makes up for the tracks.
-                float shareInsideAField = TerrainFieldPattern.ShareOfGroundInsideAField(mix.special1FieldWidthMetres);
-                float shareOfFieldsPlanted = shareInsideAField > 0f ? passProbabilities[ruleIndex] / shareInsideAField : 0f;
-                rules.Add(new TerrainBiomeRule
-                {
-                    layer = TerrainSplatLayer.Special1,
-                    heightRange = new UnityEngine.Vector2(-UnboundedHeightMetres, UnboundedHeightMetres),
-                    slopeRangeDegrees = new UnityEngine.Vector2(0f, 90f),
-                    noiseThreshold = Mathf.Max(0f, 1f - shareOfFieldsPlanted),
-                    weight = 1f,
-                    fieldWidthMetres = mix.special1FieldWidthMetres
-                });
-                continue;
-            }
-
             rules.Add(new TerrainBiomeRule
             {
                 layer = layersInRuleOrder[ruleIndex],
@@ -85,6 +70,32 @@ public static class TerrainBiomeGroundRules
                 noiseThreshold = NoiseThresholdForShare(passProbabilities[ruleIndex]),
                 weight = 1f
             });
+        }
+        return rules;
+    }
+
+    // Every strip of the patchwork has one value in 0..1 and every rule reads that same value, so rising thresholds cut 0..1 into one
+    // slice per crop: dirt (ploughed) first, then each layer in rule order. The last rule that passes wins.
+    private static List<TerrainBiomeRule> PatchworkRules(TerrainSplatLayer[] layersInRuleOrder, float[] shares, float stripWidthMetres)
+    {
+        float shareTotal = 0f;
+        for (int shareIndex = 0; shareIndex < shares.Length; shareIndex++) shareTotal += shares[shareIndex];
+
+        List<TerrainBiomeRule> rules = new List<TerrainBiomeRule>();
+        float thresholdSoFar = Mathf.Max(0f, 1f - shareTotal);
+        for (int ruleIndex = 0; ruleIndex < shares.Length; ruleIndex++)
+        {
+            if (shares[ruleIndex] <= MinimumShareToEmitRule) continue;
+            rules.Add(new TerrainBiomeRule
+            {
+                layer = layersInRuleOrder[ruleIndex],
+                heightRange = new UnityEngine.Vector2(-UnboundedHeightMetres, UnboundedHeightMetres),
+                slopeRangeDegrees = new UnityEngine.Vector2(0f, 90f),
+                noiseThreshold = thresholdSoFar,
+                weight = 1f,
+                fieldWidthMetres = stripWidthMetres
+            });
+            thresholdSoFar += shares[ruleIndex];
         }
         return rules;
     }

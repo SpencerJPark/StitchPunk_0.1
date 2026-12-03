@@ -12,6 +12,8 @@ public static class TerrainBiomeAssets
     const string ForestScatterSetPath = "Assets/ScriptableObjects/Terrain/Features/ForestScatterSet.asset";
     const string MeadowFillPath = "Assets/Textures/Terrain/Biomes/Fill_Meadow.png";
     const string WheatFillPath = "Assets/Textures/Terrain/Biomes/Fill_Wheat.png";
+    public const string CropRowsFillPath = "Assets/Textures/Terrain/Biomes/Fill_CropRows.png";
+    public const string PloughedFillPath = "Assets/Textures/Terrain/Biomes/Fill_Ploughed.png";
 
     // Sorted by path, so a seed picks the same biome for a cell on every machine.
     public static List<TerrainBiome> LoadAllBiomes()
@@ -54,7 +56,10 @@ public static class TerrainBiomeAssets
 
         TerrainPalette forestPalette = FindOrCreatePaletteCopy("Forest", null, null);
         TerrainPalette grasslandPalette = FindOrCreatePaletteCopy("Grassland", meadowFill, null);
-        TerrainPalette farmlandPalette = FindOrCreatePaletteCopy("Farmland", meadowFill, wheatFill);
+        Texture2D cropRowsFill = AssetDatabase.LoadAssetAtPath<Texture2D>(CropRowsFillPath);
+        bool farmlandPaletteIsNew = AssetDatabase.LoadAssetAtPath<TerrainPalette>(PalettePath("Farmland")) == null;
+        TerrainPalette farmlandPalette = FindOrCreatePaletteCopy("Farmland", cropRowsFill != null ? cropRowsFill : meadowFill, wheatFill);
+        if (farmlandPaletteIsNew) ApplyFarmlandFieldTextures(farmlandPalette);
 
         if (AssetDatabase.LoadAssetAtPath<TerrainBiome>(BiomePath("Forest")) == null)
         {
@@ -100,7 +105,7 @@ public static class TerrainBiomeAssets
             farmland.palette = farmlandPalette;
             farmland.mapColour = new Color(0.85f, 0.72f, 0.35f);
             farmland.cliffTint = new Color(3.0f, 2.5f, 1.6f);
-            farmland.groundMix = new TerrainBiomeGroundMix { grassShare01 = 0.56f, forestShare01 = 0.08f, special1Share01 = 0.3f, patchSizeMetres = 30f, special1FieldWidthMetres = 26f };
+            farmland.groundMix = new TerrainBiomeGroundMix { grassShare01 = 0.42f, forestShare01 = 0.08f, special1Share01 = 0.4f, patchSizeMetres = 30f, special1FieldWidthMetres = 14f };
             farmland.landformMix = new TerrainBiomeLandformMix
             {
                 mesasPerSquareKilometre = 2f,
@@ -115,6 +120,17 @@ public static class TerrainBiomeAssets
         }
 
         AssetDatabase.SaveAssets();
+    }
+
+    // Farmland's dirt is ploughed earth and its grass a row crop (Tasks/References/Farm.png). Overwrites those two slots, so it runs on a new palette only (or by hand).
+    public static void ApplyFarmlandFieldTextures(TerrainPalette farmlandPalette)
+    {
+        if (farmlandPalette == null) return;
+        Texture2D cropRowsFill = AssetDatabase.LoadAssetAtPath<Texture2D>(CropRowsFillPath);
+        Texture2D ploughedFill = AssetDatabase.LoadAssetAtPath<Texture2D>(PloughedFillPath);
+        if (cropRowsFill != null) farmlandPalette.grass.layerTexture = cropRowsFill;
+        if (ploughedFill != null) farmlandPalette.dirt.layerTexture = ploughedFill;
+        EditorUtility.SetDirty(farmlandPalette);
     }
 
     // A null texture keeps the source palette's own; the wheat goes in the spare slot, which also switches that slot on in the ground shader.

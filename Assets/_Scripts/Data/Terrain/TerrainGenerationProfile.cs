@@ -21,7 +21,7 @@ public struct TerrainBiomeRule
     public float noiseFrequency;
     public float noiseThreshold;
     public float weight;
-    [Tooltip("Above 0 the rule lays straight-edged fields this wide instead of noise patches.")]
+    [Tooltip("Above 0 the rule reads the farm patchwork (strips this wide) instead of noise.")]
     public float fieldWidthMetres;
 }
 

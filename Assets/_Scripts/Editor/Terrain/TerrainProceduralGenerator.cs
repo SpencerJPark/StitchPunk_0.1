@@ -332,7 +332,7 @@ public static class TerrainProceduralGenerator
         return chosenLayer;
     }
 
-    private static float2 CreateSeedOffset(int seed)
+    internal static float2 CreateSeedOffset(int seed)
     {
         return new float2((seed * 12.9898f) % 1000f, (seed * 78.233f) % 1000f);
     }

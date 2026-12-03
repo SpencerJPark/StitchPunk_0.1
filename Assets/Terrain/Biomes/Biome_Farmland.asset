@@ -17,12 +17,12 @@ MonoBehaviour:
   mapColour: {r: 0.85, g: 0.72, b: 0.35, a: 1}
   cliffTint: {r: 3.0, g: 2.5, b: 1.6, a: 1}
   groundMix:
-    grassShare01: 0.56
+    grassShare01: 0.42
     forestShare01: 0.08
     stoneShare01: 0
-    special1Share01: 0.3
+    special1Share01: 0.4
     patchSizeMetres: 30
-    special1FieldWidthMetres: 26
+    special1FieldWidthMetres: 14
   exactGroundRules: []
   landformMix:
     mesasPerSquareKilometre: 2
