@@ -60,3 +60,43 @@ Sheet kept at `Logs/GrassWeather/P0_S3_sheet.png` (not tracked).
 
 Decisions on defaults: GW-Q1 = (b). GW-Q2, Q3, Q4 unchanged in the spec file, so they run on their defaults.
 Next: P1 weather seam in a worktree through `/worktree-run`.
+
+## 2026-12-02 P1 Weather seam: merged, exit capture NOT obtained
+
+Branch `spec/grassweather-p1` at `60dcf79c`, fast-forwarded into `main` (owner approved a merge at every phase
+exit). Sonnet `spec-lead`, offline gate only (the stage has 225 dirty tracked files, so no broker gate).
+
+| Check | Result |
+|---|---|
+| Offline gate `game`, lint | exit 0, PASS (lead, in the worktree) |
+| Unity script compile on trunk | clean (`scriptCompilationFailed = false`) |
+| Shader import: Glass, Card, Decal, EdgeTuft, Fog, TreeCard, Water, Ground, Cliff, CliffFace, Strategic | no errors on any |
+| `WeatherBlendSystemTests` (PlayMode) | **NOT RUN.** `BiomeWorld_Sub.unity` is open and dirty with someone else's work; a PlayMode run would prompt to save it |
+| Exit capture (cloud shadow on ground, cliff, unit, water; tufts stepping) | **NOT OBTAINED.** Three scripted edit-mode renders of the open `BiomeWorld` drew only the active scene's own objects (one tree, three null-material quads); none of the tile scenes' renderers were drawn, through the main camera or the Scene view camera. Not shown to be a P1 regression: unrelated URP/Lit and Shader Graph renderers were missing too. Folded into P3, which captures in play mode in the sandbox |
+
+Task state: W1, W2, W4, W5 done. **W3 partial:** cloud sun shadow added to Card, Decal, Fog, Water, Glass, and
+light-direction projection added behind `_TerrainCloudHeight` (off while unset; nothing sets it yet). Not covered:
+`PaintedStrategic` (including the core would redefine three of its globals) and the Cel includes
+(`CelShadedCommon.hlsl`, `CelShadedLightingDebug.hlsl`: units; the edit was reverted because it pulls the core
+into the Shader Graph include chain unchecked). So **clouds do not yet fall on units**, which the owner asked for.
+Carried into P2 as task C8.
+
+Names the later phases must use:
+- Globals: `_StitchWind` (xy direction, z strength, w gustiness), `_StitchWindNoise` (x metres per cell 12,
+  y scroll speed 3, z wind fps 3), `_StitchTrampleWindow` (stub), `_TerrainCloudHeight` (x plane height, y max shift).
+- HLSL: `StitchSteppedTime(timeSeconds, framesPerSecond, cardRandom01)`, `StitchWindDirection()`,
+  `StitchWindAt(worldXZ, steppedTime)`, `StitchTrampleAt(worldXZ)` (stub, zero),
+  `StitchCloudSunMultiplier(positionWS, lightDirectionWS)`.
+- Material: `_WindResponse`, `_WindFrameRate` (Card); `_WindBend`, `_WindFrameRate` (EdgeTuft, TreeCard).
+- C#: `WeatherShaderBridge`, `TerrainGradeApplier.WeatherCloudScale`, `WeatherState`, `WeatherChangeRequest`,
+  `WeatherBlend`, `WeatherLibrary`, `WeatherPresetType`, `WeatherPresetSO`, `WeatherLibrarySO`.
+
+Found and noted:
+- No scene holds a `WeatherShaderBridge` yet, so `_StitchWind` is zero everywhere and nothing sways. P2's sandbox
+  builder places one; real scenes need one wherever the grade is applied (P6 checklist).
+- `BiomeWorld` has no `TerrainGradeApplier`; its terrain globals are whatever was last pushed in the session.
+- `StitchGlass.shader` included a path that does not exist; fixed in passing by the lead.
+- PaintedCard keeps only a quarter-strength sine when no wind is set (verifier caveat): look at it in P3.
+- The spec-lead's worktree is left in place (`agent-a468bda91ba2f8fa1`); removal goes through `worktree.py remove`.
+
+Next: P2 carpet in a worktree, with the S2 cover grid, the S3 ground tone overlay and C8 added to its scope.
