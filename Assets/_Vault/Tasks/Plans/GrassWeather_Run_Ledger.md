@@ -1,0 +1,62 @@
+# Grass Carpet + Weather Seam: Run Ledger
+
+Spec: `GrassWeather_System.md`. Appended by the director after every phase and look round.
+
+## 2026-12-02 Run start
+
+- Director session `stitch-punk-9d`, trunk at `5c375f90`.
+- Peers: `stitch-punk-90` (wrote the spec, idle, no conflict). It warned of a biome build session on `main`; none
+  was listed by `ListAgents` at start. The Editor's play state and dirty scenes are checked before every reload.
+- Trunk carries a peer's staged and unstaged files: every commit of this run is a pathspec commit.
+- P0 spike files are throwaway and untracked in `Assets/_Spikes/GrassWeather/`; deleted at P0 exit.
+
+## 2026-12-02 P0 Spikes: exit
+
+Trunk `5c375f90`, no production code kept. One Sonnet `round-lead`, four Tier 2 agents. Spike folder deleted.
+Sheet kept at `Logs/GrassWeather/P0_S3_sheet.png` (not tracked).
+
+### S1 Root lighting. Default: (a) vertex stage at the root.
+- Both throwaway shaders imported with `ShaderUtil.ShaderHasError = false` on this Editor (Forward+ keywords copied
+  from the PaintedGround ForwardLit pass). That proves the default variant only: variants compile lazily.
+- Known risk: the `_MAIN_LIGHT_SHADOWS_SCREEN` path in `PaintedLightingCore` samples the screen shadow texture
+  without a LOD, which cannot run in a vertex stage. C4 must sample with an explicit LOD or strip that keyword.
+- `_SHADOWS_SOFT*` are `multi_compile_fragment`, so a vertex-lit card gets a hard shadow value. Accepted: one
+  light value per card is the look (GW-D3).
+- Fallback if a variant fails in C4: (b) fragment with a `nointerpolation` root position.
+- Cost is reasoned, not measured: 4 calls per card (about 10k to 34k a frame) against per-pixel under overdraw.
+
+### S2 CPU ground source. Default: bake a cover grid; no runtime layer or area lookup exists today.
+- Tile masks are GPU only (`TerrainSplatCodec.cs:90` sets `isReadable = false`).
+- Height at runtime: `TerrainHeightSampler.TrySampleGroundHeight` (`Utils/Terrain/TerrainHeightSampler.cs:11`),
+  Burst friendly, about 10 to 20 microseconds per 400 lookups (estimate).
+- Layer and area exist in edit mode only (`Editor/Terrain/TerrainTileSampler.cs:25`, managed, PNG decode).
+- **Decision (director, adds to the manifest):** P2 bakes a per-tile grass cover grid at 0.5 m, two bytes per cell
+  (dominant palette layer, area id), about 80 KB a tile against the 1.5 MB cap. It is stored where an
+  `[ExecuteAlways]` MonoBehaviour can read it in edit mode and at runtime, and copied to a `NativeArray` per
+  loaded tile for the fill job. The P2 lead picks the host (`TerrainTileData` bytes or beside `groundHeights`).
+
+### S3 Colour match (GW-Q1). Default taken: (b) flat patch tones, with the same tones tinting the ground.
+- The capture was a weak test: the runner picked the Edges1 palette (`Fill_BlueGround`, white tint), not a green
+  meadow, and option B's tones were derived from the tint, not authored.
+- What it did show: in B a card over a same-tone ground patch cannot be seen at all (G2 by construction) and the
+  patches run across cards and ground together (G3). In A a flat card over a textured fill reads lighter than the
+  ground and shows as a rectangle of leaves.
+- The reference is flat tone patches with no ground texture, so only B can reach it.
+- Consequences for P2: tones live on `GrassCoverSettings` (GW-D10 already lists them); `PaintedGround` gains a
+  grass-tone overlay driven by the same world-space patch noise, kept in one shared include so card and ground
+  cannot drift. Real tones and thresholds are tuned at the P3 look gate against the reference.
+
+### S4 Billboard match. Default: keep GW-D2 (view plane), add a lean dial.
+- Units are yaw only (`VisualBillboardSystem.cs:31,45`); pitch comes from a separate `CameraWorldLean`.
+  `PaintedTreeCard.shader` is yaw only too.
+- GW-D2 is settled, so cards expand on camera right and camera up. `PaintedGrass` gets `_CardLean` (0 = world up,
+  1 = camera up, default 1) so G9 can be judged both ways at the look gate without a shader change.
+
+### Notes
+- The spike runner had one compile error (`ShaderMessage` is in `UnityEditor`, not `UnityEditor.Rendering`); the
+  director fixed the two-word slip directly rather than respawn.
+- `devloop gate` cannot check `Assembly-CSharp-Editor` (exit 2, unknown assembly).
+- The Editor had `BiomeWorld_Sub.unity` dirty during the spike. It was not saved, switched or closed.
+
+Decisions on defaults: GW-Q1 = (b). GW-Q2, Q3, Q4 unchanged in the spec file, so they run on their defaults.
+Next: P1 weather seam in a worktree through `/worktree-run`.
