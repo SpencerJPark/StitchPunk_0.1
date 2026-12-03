@@ -9,6 +9,11 @@ public struct GrassCoverBakeStats
     public int cellsBlockedByRoad;
     public int cellsBlockedByPaintedLayer;
     public int cellsBlockedByOtherCauses;
+    public int cellsBlockedByCliffRock;
+    public int cellsOnPlateauTops;
+    public int cellsOnRamps;
+    public float minCardHeightMetres;
+    public float maxCardHeightMetres;
 }
 
 public static class GrassCoverGridBaker
@@ -20,6 +25,8 @@ public static class GrassCoverGridBaker
     public const float CliffEdgeMarginMetres = TerrainTileSampler.GrassCliffClearanceMetres;
     private const float WaterEdgeMarginMetres = 0.5f;
     private const float RoadProbeOffsetMetres = 0.25f;
+    private const float RampMinimumOffsetMetres = 0.05f;
+    private const float PlateauTopFractionOfMaximumOffset = 0.9f;
     // Read from the composited mask coverage (not the SDF); the ground shader's tone overlay uses the grass layer's final blend weight on the same ground.
     private const float GrassCardMinimumSplatValue = 0.15f;
 
@@ -29,6 +36,11 @@ public static class GrassCoverGridBaker
         public int totalCells;
         public int grassCellsBefore;
         public int grassCellsAfter;
+        public int cellsBlockedByCliffRock;
+        public int cellsOnPlateauTops;
+        public int cellsOnRamps;
+        public float minCardHeightMetres;
+        public float maxCardHeightMetres;
     }
 
     public static void BakeTile(TerrainTile tile)
@@ -58,7 +70,16 @@ public static class GrassCoverGridBaker
             BakeTile(tile);
             tileReport.totalCells = LastTileStats.totalCells;
             tileReport.grassCellsAfter = LastTileStats.grassCells;
-            report.AppendLine("Grass cover rebake tile " + tileReport.tileCoordinate + ": grass cells " + tileReport.grassCellsBefore + " -> " + tileReport.grassCellsAfter + " of " + tileReport.totalCells);
+            tileReport.cellsBlockedByCliffRock = LastTileStats.cellsBlockedByCliffRock;
+            tileReport.cellsOnPlateauTops = LastTileStats.cellsOnPlateauTops;
+            tileReport.cellsOnRamps = LastTileStats.cellsOnRamps;
+            tileReport.minCardHeightMetres = LastTileStats.minCardHeightMetres;
+            tileReport.maxCardHeightMetres = LastTileStats.maxCardHeightMetres;
+            report.AppendLine("Grass cover rebake tile " + tileReport.tileCoordinate + ": grass cells " + tileReport.grassCellsBefore + " -> " + tileReport.grassCellsAfter + " of " + tileReport.totalCells
+                + "; blocked by cliff rock " + tileReport.cellsBlockedByCliffRock
+                + "; on plateau tops " + tileReport.cellsOnPlateauTops
+                + "; on ramps " + tileReport.cellsOnRamps
+                + "; card height min " + tileReport.minCardHeightMetres.ToString("F2") + " max " + tileReport.maxCardHeightMetres.ToString("F2"));
             rebakedTileCount++;
         }
         report.Insert(0, "Grass cover rebake: " + rebakedTileCount + " open tile(s) with an existing grid, " + openTiles.Length + " open tile(s) total\n");
@@ -115,6 +136,7 @@ public static class GrassCoverGridBaker
         bool[] otherHardCells = new bool[totalCellCount];
         int roadBlockedGrassCellCount = 0;
         int paintedLayerBlockedCellCount = 0;
+        int cliffRockBlockedCellCount = 0;
         float[] probeOffsetsX = { 0f, RoadProbeOffsetMetres, -RoadProbeOffsetMetres, 0f, 0f };
         float[] probeOffsetsZ = { 0f, 0f, 0f, RoadProbeOffsetMetres, -RoadProbeOffsetMetres };
         for (int cellZ = 0; cellZ < cellsPerSide; cellZ++)
@@ -129,6 +151,8 @@ public static class GrassCoverGridBaker
                     waterCells[cellIndex] = true;
                     continue;
                 }
+
+                if (sampler.IsOnCliffRock(worldX, worldZ)) cliffRockBlockedCellCount++;
 
                 float dirtProbe;
                 float grassProbe;
@@ -196,13 +220,62 @@ public static class GrassCoverGridBaker
         }
 
         int finalGrassCellCount = CountGrassCells(cellBytes);
+
+        // Ramp cell = surface offset between RampMinimumOffsetMetres and PlateauTopFractionOfMaximumOffset x the tile's maximum offset; plateau top = at or above that fraction.
+        float[] grassCellSurfaceOffsets = new float[totalCellCount];
+        float tileMaximumSurfaceOffset = 0f;
+        for (int cellZ = 0; cellZ < cellsPerSide; cellZ++)
+        {
+            for (int cellX = 0; cellX < cellsPerSide; cellX++)
+            {
+                int cellIndex = cellZ * cellsPerSide + cellX;
+                if (cellBytes[cellIndex * bytesPerCell] != 1) continue;
+                float worldX = sampler.WorldRect.xMin + (cellX + 0.5f) * cellSizeMetres;
+                float worldZ = sampler.WorldRect.yMin + (cellZ + 0.5f) * cellSizeMetres;
+                float surfaceOffset = sampler.SurfaceOffsetAt(worldX, worldZ);
+                grassCellSurfaceOffsets[cellIndex] = surfaceOffset;
+                tileMaximumSurfaceOffset = Mathf.Max(tileMaximumSurfaceOffset, surfaceOffset);
+            }
+        }
+        int cellsOnPlateauTops = 0;
+        int cellsOnRamps = 0;
+        float minimumCardHeightMetres = float.MaxValue;
+        float maximumCardHeightMetres = float.MinValue;
+        float plateauTopThreshold = PlateauTopFractionOfMaximumOffset * tileMaximumSurfaceOffset;
+        for (int cellZ = 0; cellZ < cellsPerSide; cellZ++)
+        {
+            for (int cellX = 0; cellX < cellsPerSide; cellX++)
+            {
+                int cellIndex = cellZ * cellsPerSide + cellX;
+                if (cellBytes[cellIndex * bytesPerCell] != 1) continue;
+                float worldX = sampler.WorldRect.xMin + (cellX + 0.5f) * cellSizeMetres;
+                float worldZ = sampler.WorldRect.yMin + (cellZ + 0.5f) * cellSizeMetres;
+                float surfaceOffset = grassCellSurfaceOffsets[cellIndex];
+                if (tileMaximumSurfaceOffset > RampMinimumOffsetMetres && surfaceOffset >= plateauTopThreshold) cellsOnPlateauTops++;
+                else if (surfaceOffset > RampMinimumOffsetMetres) cellsOnRamps++;
+                float cardHeightMetres = tileData.SampleBilinear(worldX, worldZ) + TerrainTileData.GroundTopHeightMetres + surfaceOffset;
+                minimumCardHeightMetres = Mathf.Min(minimumCardHeightMetres, cardHeightMetres);
+                maximumCardHeightMetres = Mathf.Max(maximumCardHeightMetres, cardHeightMetres);
+            }
+        }
+        if (finalGrassCellCount == 0)
+        {
+            minimumCardHeightMetres = 0f;
+            maximumCardHeightMetres = 0f;
+        }
+
         LastTileStats = new GrassCoverBakeStats
         {
             totalCells = totalCellCount,
             grassCells = finalGrassCellCount,
             cellsBlockedByRoad = roadBlockedGrassCellCount,
             cellsBlockedByPaintedLayer = paintedLayerBlockedCellCount,
-            cellsBlockedByOtherCauses = totalCellCount - finalGrassCellCount - roadBlockedGrassCellCount - paintedLayerBlockedCellCount
+            cellsBlockedByCliffRock = cliffRockBlockedCellCount,
+            cellsBlockedByOtherCauses = Mathf.Max(0, totalCellCount - finalGrassCellCount - roadBlockedGrassCellCount - paintedLayerBlockedCellCount - cliffRockBlockedCellCount),
+            cellsOnPlateauTops = cellsOnPlateauTops,
+            cellsOnRamps = cellsOnRamps,
+            minCardHeightMetres = minimumCardHeightMetres,
+            maxCardHeightMetres = maximumCardHeightMetres
         };
 
         tileData.grassCoverCells = cellBytes;
