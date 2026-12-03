@@ -29,13 +29,15 @@ public class VehicleRigAuthoring : MonoBehaviour
     [Tooltip("Code slump only (no VehicleBroken clip).")]
     public float brokenSagDegrees = 4f;
 
-    [BakingVersion("stitchpunk", 2)]
+    [BakingVersion("stitchpunk", 3)]
     public class Baker : Baker<VehicleRigAuthoring>
     {
         public override void Bake(VehicleRigAuthoring authoring)
         {
             Entity entity = GetEntity(TransformUsageFlags.Dynamic);
-            if (GetComponent<CaravanAuthoring>(authoring) == null)
+            if (GetComponent<CaravanAuthoring>(authoring) == null
+                && GetComponent<UnitAuthoring>(authoring) == null
+                && GetComponent<PlayerControllerAuthoring>(authoring) == null)
             {
                 GrassTrampleStampBaking.AddDefaultStamp(this, entity, authoring, 1.2f);
             }

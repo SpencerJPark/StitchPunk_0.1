@@ -34,7 +34,7 @@ public class CaravanAuthoring : MonoBehaviour
     public float smokeCoverDelaySeconds = 0.35f;
     public float smokeLingerSeconds = 1.5f;
 
-    [BakingVersion("stitchpunk", 3)]
+    [BakingVersion("stitchpunk", 4)]
     public class Baker : Baker<CaravanAuthoring>
     {
         public override void Bake(CaravanAuthoring authoring)
@@ -53,7 +53,10 @@ public class CaravanAuthoring : MonoBehaviour
             VehicleProfileSO profile = authoring.profile;
             if (profile != null) DependsOn(profile);
             else Debug.LogWarning($"[CaravanAuthoring] {authoring.name} has no VehicleProfileSO: it can't drive.", authoring);
-            GrassTrampleStampBaking.AddDefaultStamp(this, entity, authoring, profile != null ? profile.halfWidth : 1.5f);
+            if (GetComponent<UnitAuthoring>(authoring) == null && GetComponent<PlayerControllerAuthoring>(authoring) == null)
+            {
+                GrassTrampleStampBaking.AddDefaultStamp(this, entity, authoring, profile != null ? profile.halfWidth : 1.5f);
+            }
             AddComponent(entity, new Vehicle { vehicleType = profile != null ? profile.vehicleType : VehicleType.None });
             AddComponent(entity, new CaravanDriveState());
 
