@@ -96,10 +96,15 @@ When auditing this folder, the status line in each doc is the thing that rots, n
 | **World Builder** (fixes from the 2026-11-30 test pass: dry river stretch, roads stop at both banks, ramp sides, ramps along the wall; plateau handles; biomes with their own palette and spawn lists; world canvas with per-tile reroll) | [WorldBuilder_System.md](WorldBuilder_System.md) | ✅ spec ready 2026-11-30; build prompt in `Spencer/Prompt_WorldBuilder_Build.md`; open F1-a, F4-a, B2-a, B5-a, C5-a |
 | Human → Zombie Conversion | — | ⬜ not started |
 | **Ink Look** (hand-drawn ink exploration: diagonal hatched shadows in the shared lighting function, ground ink-detail array, Don't Starve-style marching-squares ground transitions; placeholders in `Textures/Terrain/Ink/`) | [InkLook_System.md](../Verification/InkLook_System.md) | 🔨 T1-T5 built 2026-11-18; owner look pass in [verify-ink-look.md](../Verification/verify-ink-look.md) |
-| **Grass Carpet + Weather Seam** (full grass carpet after Dylearn's demo: camera-following runtime card chunks, one texture-array sample per card, 3 fps stepped wind, distance thinning for zoom, horde trample field with slow-recovering wheat for crop circles; weather seam = `StitchWeather.hlsl` + `WeatherSystemGroup`, clouds on everything; manager-pattern run) | [GrassWeather_System.md](GrassWeather_System.md) | ✅ spec ready 2026-12-02 — run prompt `Spencer/Prompt_GrassWeather_Run.md`; GW-Q1–Q4 run on defaults |
+| **Grass Carpet + Weather Seam** (full grass carpet after Dylearn's demo: camera-following runtime card chunks, one texture-array sample per card, 3 fps stepped wind, distance thinning for zoom, horde trample field with slow-recovering wheat for crop circles; weather seam = `StitchWeather.hlsl` + `WeatherSystemGroup`, clouds on everything; manager-pattern run) | [GrassWeather_System.md](../Verification/GrassWeather_System.md) | 🔍 built, retired to `Tasks/Verification/` 2026-12-02; owner play pass owed — [verify-grass-weather.md](../Verification/verify-grass-weather.md) |
 | Menu UI | — | ⬜ not started |
 | Interactions/Behaviors (bulk, AI-assisted SO setup) | — | ⬜ not started |
 | Trade System Group | — | 🔍 built (WorldTimeSystemGroup + TradeSystemGroup + TradeInputSystemGroup); play-test owed |
 | Vehicle System (driving, caravan base) | — | ⬜ not started |
+
+## Follow-ups
+
+- Roads everywhere as dirt layer: apply RebakeAllRoads and review TerrainRoadProfile.surface in real worlds.
+- Grass in real worlds: bake cover grids, run GrassWheatSetup, fill GrassCarpetRenderer.coverTileData, place WeatherShaderBridge.
 
 > Build-order notes for narrative/scene-driven systems (Dialogue, Narrative Events, Cinematic Camera, Feral Zombie AI, etc.) live in the lower half of [`futureneedsplan.md`](futureneedsplan.md) and will graduate into their own docs here as they're picked up.

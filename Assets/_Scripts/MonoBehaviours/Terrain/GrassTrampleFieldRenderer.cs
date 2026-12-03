@@ -22,6 +22,16 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
     public int LastStampsDrawnThisStep { get; private set; }
     public int LastEcsStampCount { get; private set; }
     public float MeasuredStepsPerSecond { get; private set; }
+    // Stored value lost per real second for the fast (B) and slow (A) channels, as configured.
+    public Vector2 EffectiveDecayPerSecond
+    {
+        get
+        {
+            return new Vector2(
+                1f / math.max(0.001f, grassRecoverySeconds),
+                1f / math.max(0.001f, wheatRecoverySeconds));
+        }
+    }
     public RenderTexture CurrentFieldTexture { get { return currentField; } }
 
     const int StampCapacity = 4096;
@@ -127,11 +137,11 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
         int texelX = math.clamp((int)(uv.x * texelsPerSide), 0, texelsPerSide - 1);
         int texelY = math.clamp((int)(uv.y * texelsPerSide), 0, texelsPerSide - 1);
 
-        RenderTexture singleTexel = RenderTexture.GetTemporary(1, 1, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+        RenderTexture singleTexel = RenderTexture.GetTemporary(1, 1, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
         Graphics.CopyTexture(currentField, 0, 0, texelX, texelY, 1, 1, singleTexel, 0, 0, 0, 0);
         RenderTexture previousActive = RenderTexture.active;
         RenderTexture.active = singleTexel;
-        Texture2D readbackTexture = new Texture2D(1, 1, TextureFormat.RGBAHalf, false, true);
+        Texture2D readbackTexture = new Texture2D(1, 1, TextureFormat.RGBAFloat, false, true);
         readbackTexture.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);
         readbackTexture.Apply();
         Color texel = readbackTexture.GetPixel(0, 0);
@@ -314,7 +324,7 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
 
     RenderTexture CreateFieldTexture(string textureName)
     {
-        RenderTexture fieldTexture = new RenderTexture(texelsPerSide, texelsPerSide, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
+        RenderTexture fieldTexture = new RenderTexture(texelsPerSide, texelsPerSide, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear)
         {
             name = textureName,
             filterMode = FilterMode.Bilinear,

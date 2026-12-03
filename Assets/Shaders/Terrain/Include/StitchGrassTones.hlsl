@@ -12,6 +12,8 @@ float4 _StitchGrassToneLight[2];
 // x = patch size metres (<=0 -> 6), y = dark threshold 0..1 (noise below it is dark),
 // z = light threshold 0..1 (noise above it is light), w = ground overlay strength 0..1 (0 = ground untouched).
 float4 _StitchGrassTonePatch[2];
+// Optional ground colour per plant kind (linear rgb); a = 1 uses it for the ground under that kind, a = 0 (unset) keeps the card tones.
+float4 _StitchGrassGroundTone[2];
 
 // Band shape dials: X stretch (band width / depth), border wobble frequency (in patch units) and strength, noise contrast.
 #define STITCH_GRASS_BAND_STRETCH_X 3.0
@@ -61,6 +63,21 @@ float3 StitchGrassToneAt(float2 worldXZ, int plantKind)
     tone = patchValue < patch.y ? _StitchGrassToneDark[kind].rgb : tone;
     tone = patchValue > patch.z ? _StitchGrassToneLight[kind].rgb : tone;
     return tone;
+}
+
+// Ground under a plant kind: the pushed ground colour (a >= 0.5) with the same bands as a gentle brightness step, else the card tones.
+float3 StitchGrassGroundToneAt(float2 worldXZ, int plantKind)
+{
+    int kind = clamp(plantKind, 0, 1);
+    float4 groundTone = _StitchGrassGroundTone[kind];
+    if (groundTone.a < 0.5)
+        return StitchGrassToneAt(worldXZ, kind);
+    float patchValue = StitchGrassPatchValue(worldXZ, kind);
+    float4 patch = _StitchGrassTonePatch[kind];
+    float bandScale = 1.0;
+    bandScale = patchValue < patch.y ? 0.82 : bandScale;
+    bandScale = patchValue > patch.z ? 1.12 : bandScale;
+    return groundTone.rgb * bandScale;
 }
 
 #endif // STITCH_GRASS_TONES_INCLUDED

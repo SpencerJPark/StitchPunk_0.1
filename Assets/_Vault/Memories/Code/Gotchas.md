@@ -864,3 +864,44 @@ The trade letter used `top: 50%; margin-top: -260px` and grew with its offers; f
 
 ## `Shader.SetGlobalColor` does not gamma-convert (2026-11-27)
 Unlike `Material.SetColor`, a global colour arrives in the shader as given. Inspector colours are sRGB, so push `colour.linear` or they render far too light (0.2 showed as 0.47).
+
+## Terrain / Grass (2026-12-02, Grass + Weather run; ledger `Tasks/Plans/GrassWeather_Run_Ledger.md`)
+
+### Tile data coordinate (0,0) on every tile collapses height fields and cover grids onto one tile
+`TerrainTileHeightFieldBaker.cs:52` bakes the coordinate from `TerrainTileData.coordinate`. All nine sandbox tiles held (0,0), so every height field claimed tile (0,0) and plateau grass was planted inside the mesh (-0.03 m); nine cover grids collapsed into one. Fix: real coordinates (patched in place). Why the builder wrote zero is NOT found; `GrassSandboxSceneBuilder` now reports `tileCoordinatesDistinct` and errors if it is not the tile count.
+
+### `TerrainTileCreator.ConvertToTileScene` leaves the SubScene object in the wrong scene
+It makes a temporary scene active and closes it, so the SubScene object lands in whichever scene Unity falls back to (a tile landed in `BiomeWorld`, dirtying it). Fix: move the object into the target scene afterwards and check foreign scenes for strays.
+
+### `NewSceneMode.Additive` fails while the only open scene is untitled
+Run builders with a saved non-world scene open (`Scenes/SubScenes/DOTSTestScene.unity` works).
+
+### `_SplatMap` holds a signed distance, not coverage
+0.5 is the border. A tone overlay that reads it as coverage draws wrong bands; threshold around 0.5.
+
+### sRGB colours through `SetGlobalVectorArray` are not converted
+Same family as `SetGlobalColor` above: pass `colour.linear`, or the result renders about twice as bright and washed out.
+
+### `Sprite.textureRect` is the trimmed mesh bounds and differs per sprite
+Slicing a shape set with it gives uneven regions. Use `sprite.rect` (`GrassCardShapeSetBuilder.cs`).
+
+### Plateau added after a tile baked: stale height field (partly proven)
+Proven: height fields and cover grids refresh only for tiles whose subscene is open. NOT proven: that staleness, rather than the (0,0) coordinate bug above, caused the plateau-top grass fault. Re-bake open tiles first, then re-check.
+
+### Cover grid must be re-baked after ground or road changes
+Only open tile subscenes re-bake; a road bake re-bakes cover for affected tiles, a ground edit does not. Open the tiles, then rebake.
+
+### Two bakers adding the same component to one object throw a baking error
+`GrassTrampleStamp` was added by both `UnitAuthoring` and `PlayerControllerAuthoring` on the player (found on first play, not by the gate). One baker per object adds it (`GrassTrampleStampAuthoring.cs` holds both paths).
+
+### `ShaderMessage` lives in `UnityEditor`, not `UnityEditor.Rendering`
+The wrong namespace is CS0246 in spike runners.
+
+### Edit-mode `camera.Render()` of a world scene draws only the active scene's own objects
+Tile-scene renderers (and unrelated URP/Lit ones) were missing from three scripted renders of `BiomeWorld`. Capture in Play mode.
+
+### `devloop gate` cannot check `Assembly-CSharp-Editor`
+Exit 2 (unknown assembly). Editor scripts outside a package need the Editor compile pass (`read_console`).
+
+### Road tool `HandleDrag` returned silently when no heightmap was under the mouse
+`Editor/Terrain/Roads/TerrainRoadTool.cs` `HandleDrag(Event)`: `TryGroundUnderMouse` found no loaded tile, so knots could not be dragged and nothing said why. Now falls back to a horizontal plane at the knot height. Cause read from code, not reproduced.
