@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 932ea8089aa44774ea967a2af12cb965, type: 3}
+  m_Name: GrassCover_Meadow
+  m_EditorClassIdentifier: StitchPunk.Data::GrassCoverSettings
+  shapeSet: {fileID: 11400000, guid: c0f12b6481020734182fe54fa1c41808, type: 2}
+  cardsPerSquareMetre: 8
+  cardWidthMetres: 0.5
+  cardHeightMetres: 0.5
+  accentChance: 0.016666668
+  plantKind: 0
+  toneDark: {r: 0.28115904, g: 0.35279688, b: 0.16496813, a: 1}
+  toneBase: {r: 0.34140742, g: 0.42839622, b: 0.20031846, a: 1}
+  toneLight: {r: 0.4109594, g: 0.50399554, b: 0.2600621, a: 1}
+  patchSizeMetres: 2.2
+  darkThreshold: 0.38
+  lightThreshold: 0.62
+  accentTone: {r: 0.62, g: 0.78, b: 0.3, a: 1}
+  maxBendDegrees: 60
+  stiffness: 1
+  windFramesPerSecond: 3
+  pressChannel: 0
+  recoverySeconds: 1.5

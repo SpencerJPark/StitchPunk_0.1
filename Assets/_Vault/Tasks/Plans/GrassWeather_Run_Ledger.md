@@ -345,3 +345,39 @@ drawn paint overlay is offset or flipped relative to world, or the renderer's wo
 The plateau rim is clean on both sides, which argues the renderer mapping is right there.
 
 Next: round 7, find and fix the offset; add a top-down check view.
+
+## 2026-12-02 P3 look gate: PASS (rounds 8 and 9, sheets `Logs/GrassWeather/P3_round8_sheet.png`, `P3_round9_sheet.png`)
+
+Round 7 (`round-lead`) found no mapping fault by reading and added a top-down road view. That view showed the
+dirt road drawn exactly where painted, with the terrain's drawn grass edge on both sides.
+The director then read real card roots in play mode (`DescribeNearestCards`): 60 to 69 roots per metre straight
+across the road centre. So the job was reading the wrong grid.
+
+**Root cause of every "cards on the road" round:** `TerrainTileData.coordinate` is (0, 0) in all nine sandbox tile
+assets, and `GrassCarpetRenderer` keyed its tiles by that field, so nine tiles collapsed onto one slot. Points in
+tile (0,0) read some other tile's grid; points elsewhere found no slot. Fix: `ResolveTileCoordinate` (the field if
+non-zero, else the `Tile_X_Y_Data` name, else the live tile's position). `DescribeCoverAt` now shows the job's
+byte and the asset's byte for a point; they agree (255 on the road, 1 beside it, 9 slots).
+**Gotcha for P6:** whatever creates tiles leaves `coordinate` at zero; the name parse is a patch, the field should
+be written by tile creation.
+
+| Row | Round 8 | Round 9 | Evidence |
+|---|---|---|---|
+| G1 Carpet | PASS | PASS | no bare ground on grass in any of the eleven views |
+| G2 Melt | PASS | PASS | cards read only at tone borders and at the road, wheat and rim edges |
+| G3 Patches | PASS | PASS | bands cross cards and ground together |
+| G4 Silhouette | PASS | PASS | jagged rows; placeholder leaf-fan sprite, accepted by the owner until redrawn |
+| G5 Accents | PASS | PASS | sparse yellow-green |
+| G6 Step | PASS | PASS | strip differences 1.4 to 2.8 mean levels at 0.33 to 0.35 s gaps (round 8's numbers were inflated by the unit walking) |
+| G7 Zoom | PASS on coverage | PASS on coverage | 18, 40, 57, 70 m. **Popping and shimmer cannot be judged from stills: owner check** |
+| G8 Edges | PASS | PASS | dirt road clear of cards with a jagged carpet edge; plateau rim clear on top and foot; wheat edge straight |
+| G9 Units | PASS | PASS | ankle deep (units draw white: owner said ignore) |
+
+Differences from the reference that remain, by owner decision or scope: tones are the game's olive grass fill
+tone, not the reference's saturated greens; card shape is the placeholder. The road is stepped in 2 m blocks
+(edge-tile grid). Wheat cards use the grass response until P5.
+Not checked: grass in edit mode (Scene view); the capture tool's top-down blocked-cell overlay (reads 0 rows).
+`GrassCardPlacementTests` 3 of 3 pass after the thinning test was tightened. Revert-to-fail proof still owed.
+Sandbox scene and assets committed at this exit (27 MB).
+
+Next: P4 trample in a worktree (`spec-lead`).
