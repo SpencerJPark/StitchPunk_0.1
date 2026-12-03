@@ -35,7 +35,9 @@ Shader "Painted/Grass"
         _SwaySpeed ("Sway speed", Float) = 6
         _WindFrameRate ("Wind Frame Rate (0 = global)", Float) = 0
         _PressChannel ("Press channel (0 fast, 1 slow)", Range(0, 1)) = 0
-        _TrampleBendDegrees ("Trample bend (degrees)", Range(0, 90)) = 80
+        _TrampleBendDegrees ("Trample bend (degrees)", Range(0, 90)) = 60
+        _PressShade ("Press shade (colour multiplier at full press)", Range(0, 1)) = 0.82
+        _PressedHeightKeep ("Pressed height kept (fraction at full press)", Range(0.1, 1)) = 0.35
 
         [Header(Tone)]
         _AccentSliceStart ("Accent slice start (1000 = off)", Float) = 1000
@@ -76,6 +78,8 @@ Shader "Painted/Grass"
             float  _WindFrameRate;
             float  _PressChannel;
             float  _TrampleBendDegrees;
+            float  _PressShade;
+            float  _PressedHeightKeep;
             float  _AccentSliceStart;
             float  _AccentBrightness;
             float  _ShadowStrength;
@@ -186,6 +190,7 @@ Shader "Painted/Grass"
                 float pressAmount = lerp(trample.z, trample.w, _PressChannel);
                 // Wind (signed) fades out as the card is pressed; the trample tilt is added as a vector so a negative gust still sums correctly.
                 float windAngle = bendAngle * (1.0 - pressAmount);
+                float pressHeightScale = lerp(1.0, _PressedHeightKeep, pressAmount);
 
                 float2 windDirection = StitchWindDirection();
                 float3 windDirectionWS = float3(windDirection.x, 0.0, windDirection.y);
@@ -208,14 +213,14 @@ Shader "Painted/Grass"
                 float2 cardSizeMetres = _CardSize.xy * sizeMultiplier;
                 float3 positionWS = rootWS
                     + widthAxis * (IN.corner.x * cardSizeMetres.x * perspectiveSquish)
-                    + bentUp * (IN.corner.y * cardSizeMetres.y);
+                    + bentUp * (IN.corner.y * cardSizeMetres.y * pressHeightScale);
                 // Zero-size cards collapse to the root: degenerate triangles, clipped.
                 positionWS = (sizeMultiplier <= 0.0001) ? rootWS : positionWS;
 
                 float3 patchTone = StitchGrassToneAt(rootWS.xz, plantKind);
                 float3 accentTone = _StitchGrassAccentTone[clamp(plantKind, 0, 1)].rgb * _AccentBrightness;
                 float3 toneColour = (sliceIndex >= _AccentSliceStart) ? accentTone : patchTone;
-                float3 baseColour = toneColour * IN.color.rgb;
+                float3 baseColour = toneColour * IN.color.rgb * lerp(1.0, _PressShade, pressAmount);
 
                 float4 rootCS = TransformWorldToHClip(rootWS);
                 OUT.positionCS = TransformWorldToHClip(positionWS);
