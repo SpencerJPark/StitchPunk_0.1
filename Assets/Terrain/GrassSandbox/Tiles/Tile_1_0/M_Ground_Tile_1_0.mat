@@ -79,6 +79,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _RoadSdfMap:
+        m_Texture: {fileID: 2800000, guid: 9a5f1074d7cdec34c920a6cdf0619ea2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _SplatMap:
         m_Texture: {fileID: 2800000, guid: ec51173eabe3fb64d82f5f8ac03ff8bc, type: 3}
         m_Scale: {x: 1, y: 1}
