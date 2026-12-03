@@ -402,7 +402,7 @@ public static class GrassSandboxSceneBuilder
     }
 
     // Sprite import settings the shape set array builder needs: a Sprite sub-asset, point filtered, uncompressed, straight alpha.
-    static Sprite ImportAsSpriteAndLoad(string texturePath)
+    internal static Sprite ImportAsSpriteAndLoad(string texturePath)
     {
         TextureImporter importer = AssetImporter.GetAtPath(texturePath) as TextureImporter;
         if (importer == null) return null;
@@ -422,7 +422,7 @@ public static class GrassSandboxSceneBuilder
         return AssetDatabase.LoadAssetAtPath<Sprite>(texturePath);
     }
 
-    static void EnsureFolder(string folderPath)
+    internal static void EnsureFolder(string folderPath)
     {
         if (AssetDatabase.IsValidFolder(folderPath)) return;
         int lastSlash = folderPath.LastIndexOf('/');
@@ -474,6 +474,14 @@ public static class GrassSandboxSceneBuilder
     {
         GrassCoverSettings settings = ScriptableObject.CreateInstance<GrassCoverSettings>();
         settings.shapeSet = shapeSet;
+        ApplyCoverDials(settings, wheat);
+        AssetDatabase.CreateAsset(settings, SandboxFolder + "/" + assetName + ".asset");
+        AssetDatabase.SaveAssetIfDirty(settings);
+        return settings;
+    }
+
+    internal static void ApplyCoverDials(GrassCoverSettings settings, bool wheat)
+    {
         if (wheat)
         {
             settings.cardsPerSquareMetre = 8f;
@@ -506,9 +514,6 @@ public static class GrassSandboxSceneBuilder
             settings.toneDark = ScaleValueAndBoostSaturation(meadowMean, 0.70f, 1.1f);
         }
         settings.windFramesPerSecond = 3f;
-        AssetDatabase.CreateAsset(settings, SandboxFolder + "/" + assetName + ".asset");
-        AssetDatabase.SaveAssetIfDirty(settings);
-        return settings;
     }
 
     static Texture2D CreateWheatGroundTexture()
@@ -551,8 +556,17 @@ public static class GrassSandboxSceneBuilder
         bool shapeSetBuilt = GrassCardShapeSetBuilder.Rebuild(shapeSet);
         report.AppendLine("shape set built=" + shapeSetBuilt);
 
+        GrassCardShapeSet wheatShapeSet = ScriptableObject.CreateInstance<GrassCardShapeSet>();
+        AssetDatabase.CreateAsset(wheatShapeSet, SandboxFolder + "/GrassCardShapeSet_Wheat.asset");
+        Sprite wheatStalk = GrassWheatSetup.EnsurePlaceholderWheatStalkSprite(SandboxFolder);
+        wheatShapeSet.shapeSprites = wheatStalk != null ? new Sprite[] { wheatStalk } : new Sprite[0];
+        wheatShapeSet.accentSprites = new Sprite[0];
+        EditorUtility.SetDirty(wheatShapeSet);
+        bool wheatShapeSetBuilt = GrassCardShapeSetBuilder.Rebuild(wheatShapeSet);
+        report.AppendLine("wheat shape set built=" + wheatShapeSetBuilt);
+
         GrassCoverSettings grassSettings = CreateCoverSettings("GrassCover_Meadow", shapeSet, false);
-        GrassCoverSettings wheatSettings = CreateCoverSettings("GrassCover_Wheat", shapeSet, true);
+        GrassCoverSettings wheatSettings = CreateCoverSettings("GrassCover_Wheat", wheatShapeSet, true);
 
         string palettePath = SandboxFolder + "/Palette_GrassSandbox.asset";
         AssetDatabase.CopyAsset(SourcePalettePath, palettePath);
@@ -563,7 +577,7 @@ public static class GrassSandboxSceneBuilder
         palette.special1.grassCover = wheatSettings;
         EditorUtility.SetDirty(palette);
         AssetDatabase.SaveAssetIfDirty(palette);
-        report.AppendLine("assets: " + palettePath + ", GrassCover_Meadow, GrassCover_Wheat, GrassCardShapeSet_Sandbox, T_WheatGround.png");
+        report.AppendLine("assets: " + palettePath + ", GrassCover_Meadow, GrassCover_Wheat, GrassCardShapeSet_Sandbox, GrassCardShapeSet_Wheat, Placeholder_WheatStalk.png, T_WheatGround.png");
         return palette;
     }
 

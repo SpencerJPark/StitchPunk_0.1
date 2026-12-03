@@ -10,7 +10,7 @@ using UnityEngine;
 // Zoom views go through CameraZoomController.SetOffsetInstant on the real follow camera. The zoomed-in view is NOT
 // the FollowZoomedInCamera prefab (it needs a player to follow): the CinemachineBrain is switched off for that one
 // frame and the camera is posed by hand to the prefab's lens (FOV 50, ~7 m, pitch ~15 degrees) around the default view's focus point.
-public static class GrassLookCapture
+public static partial class GrassLookCapture
 {
     const int RenderWidth = 1600;
     const int RenderHeight = 900;

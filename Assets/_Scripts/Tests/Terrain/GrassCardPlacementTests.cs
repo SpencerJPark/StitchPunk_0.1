@@ -73,8 +73,10 @@ namespace StitchPunk.Tests
         {
             int capacity = GrassCardPlacement.MaxCardsPerChunk(gridCards);
             vertices = new NativeArray<GrassCardVertex>(capacity * GrassCardPlacement.VerticesPerCard, Allocator.Temp);
-            NativeArray<ushort> indices = new NativeArray<ushort>(capacity * GrassCardPlacement.IndicesPerCard, Allocator.Temp);
-            int cardCount = GrassCardPlacement.FillChunk(new int2(0, 0), seed, gridCards, layerSettings, coverTileCoordinates, coverCells, loadedTiles, vertices, indices);
+            NativeArray<ushort> indices = new NativeArray<ushort>(GrassCardPlacement.PlantKindCount * capacity * GrassCardPlacement.IndicesPerCard, Allocator.Temp);
+            NativeArray<int> cardCountPerKind = new NativeArray<int>(GrassCardPlacement.PlantKindCount, Allocator.Temp);
+            int cardCount = GrassCardPlacement.FillChunk(new int2(0, 0), seed, gridCards, layerSettings, coverTileCoordinates, coverCells, loadedTiles, vertices, indices, cardCountPerKind);
+            cardCountPerKind.Dispose();
             indices.Dispose();
             return cardCount;
         }
