@@ -479,9 +479,15 @@ public class GrassCarpetRenderer : MonoBehaviour
         string assetLayer = "no asset";
         if (gatheredTiles.TryGetValue(new Vector2Int(tileCoordinate.x, tileCoordinate.y), out TerrainTileData tileData) && tileData.HasGrassCoverGrid)
             assetLayer = tileData.grassCoverCells[cellByteOffset].ToString() + " (" + tileData.name + ")";
+        string cardRootHeightDescription;
+        if (!loadedTiles.IsCreated) cardRootHeightDescription = " cardRootHeight none (array not created)";
+        else if (TerrainHeightSampler.TrySampleGroundHeight(loadedTiles, new float3(worldPoint.x, 0f, worldPoint.z), out float cardRootHeight))
+            cardRootHeightDescription = " cardRootHeight " + cardRootHeight.ToString("F2");
+        else cardRootHeightDescription = " cardRootHeight lookup failed (card would be skipped)";
         return "tile " + tileCoordinate + " slot " + slotIndex + " row " + row + " column " + column
             + " jobLayer " + coverCells[byteIndex] + " jobArea " + coverCells[byteIndex + 1] + " assetLayer " + assetLayer
-            + " slots=" + coverTileCoordinates.Length;
+            + " slots=" + coverTileCoordinates.Length
+            + cardRootHeightDescription + " pointY " + worldPoint.y.ToString("F2");
     }
 
     void GatherPaletteAndTiles()

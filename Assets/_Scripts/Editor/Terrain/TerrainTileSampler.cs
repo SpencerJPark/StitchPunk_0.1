@@ -126,7 +126,7 @@ public class TerrainTileSampler : ITerrainScatterSampler
         return TryGetBiomeInternal(worldX, worldZ, false, out dirt, out grass, out forest, out stone, out special1);
     }
 
-    // Same as TryGetBiome, but ramps are allowed and only a steep step in the surface offsets within GrassCliffClearanceMetres blocks.
+    // Same as TryGetBiome, but ramps are allowed and only the rock footprint of a wall step (IsOnCliffRock) blocks.
     public bool TryGetGrassCoverBiome(float worldX, float worldZ, out float dirt, out float grass, out float forest, out float stone, out float special1)
     {
         return TryGetBiomeInternal(worldX, worldZ, true, out dirt, out grass, out forest, out stone, out special1);
@@ -157,7 +157,7 @@ public class TerrainTileSampler : ITerrainScatterSampler
             }
         }
 
-        if (grassCoverRules ? IsNextToAWallStep(worldX, worldZ) : IsOnARampOrBesideAWall(worldX, worldZ))
+        if (grassCoverRules ? IsOnCliffRock(worldX, worldZ) : IsOnARampOrBesideAWall(worldX, worldZ))
         {
             return false;
         }
@@ -178,11 +178,28 @@ public class TerrainTileSampler : ITerrainScatterSampler
 
     private const float WallClearanceMetres = 1.5f;
     private const float WallOrRampOffsetSpreadMetres = 0.25f;
-    public const float GrassCliffClearanceMetres = 0.5f;
+    // Extra margin beyond the rock footprint where grass cover still stays clear.
+    public const float GrassCliffClearanceMetres = 0.25f;
+    private const int CliffRockWindowRadiusSamples = 8;
     // Rise between two adjacent 0.5 m samples: a ramp climbs 1 m per 2.5 m (0.2 per step), a ramp's side or a cliff wall is about 1 m per metre or steeper (0.5+ per step).
     private const float WallStepRiseMetresPerSample = 0.35f;
 
-    private bool IsNextToAWallStep(float worldX, float worldZ)
+    public float SurfaceOffsetAt(float worldX, float worldZ)
+    {
+        if (tileData == null || !tileData.HasSurfaceOffsets)
+        {
+            return 0f;
+        }
+
+        const float SampleSpacingMetres = 0.5f;
+        int samplesPerSide = TerrainTileData.SurfaceSamplesPerSide;
+        int sampleX = Mathf.Clamp(Mathf.RoundToInt((worldX - WorldRect.xMin) / SampleSpacingMetres), 0, samplesPerSide - 1);
+        int sampleZ = Mathf.Clamp(Mathf.RoundToInt((worldZ - WorldRect.yMin) / SampleSpacingMetres), 0, samplesPerSide - 1);
+        return tileData.surfaceOffsetMetres[sampleZ * samplesPerSide + sampleX];
+    }
+
+    // True inside the rock footprint (top rim cap, lean, toe relief, foot skirt) of any wall step near the point, whichever way the wall faces.
+    public bool IsOnCliffRock(float worldX, float worldZ)
     {
         if (tileData == null || !tileData.HasSurfaceOffsets)
         {
@@ -190,24 +207,62 @@ public class TerrainTileSampler : ITerrainScatterSampler
         }
 
         const float SampleSpacingMetres = 0.5f;
+        float[] offsets = tileData.surfaceOffsetMetres;
         int samplesPerSide = TerrainTileData.SurfaceSamplesPerSide;
-        int reach = Mathf.CeilToInt(GrassCliffClearanceMetres / SampleSpacingMetres);
         int centreX = Mathf.RoundToInt((worldX - WorldRect.xMin) / SampleSpacingMetres);
         int centreZ = Mathf.RoundToInt((worldZ - WorldRect.yMin) / SampleSpacingMetres);
-        int minSampleX = Mathf.Max(0, centreX - reach);
-        int maxSampleX = Mathf.Min(samplesPerSide - 1, centreX + reach);
-        int minSampleZ = Mathf.Max(0, centreZ - reach);
-        int maxSampleZ = Mathf.Min(samplesPerSide - 1, centreZ + reach);
+        float ownOffset = offsets[Mathf.Clamp(centreZ, 0, samplesPerSide - 1) * samplesPerSide + Mathf.Clamp(centreX, 0, samplesPerSide - 1)];
+        int minSampleX = Mathf.Max(0, centreX - CliffRockWindowRadiusSamples);
+        int maxSampleX = Mathf.Min(samplesPerSide - 1, centreX + CliffRockWindowRadiusSamples);
+        int minSampleZ = Mathf.Max(0, centreZ - CliffRockWindowRadiusSamples);
+        int maxSampleZ = Mathf.Min(samplesPerSide - 1, centreZ + CliffRockWindowRadiusSamples);
         for (int sampleZ = minSampleZ; sampleZ <= maxSampleZ; sampleZ++)
         {
             for (int sampleX = minSampleX; sampleX <= maxSampleX; sampleX++)
             {
-                float offset = tileData.surfaceOffsetMetres[sampleZ * samplesPerSide + sampleX];
-                if (sampleX < maxSampleX && Mathf.Abs(tileData.surfaceOffsetMetres[sampleZ * samplesPerSide + sampleX + 1] - offset) > WallStepRiseMetresPerSample) return true;
-                if (sampleZ < maxSampleZ && Mathf.Abs(tileData.surfaceOffsetMetres[(sampleZ + 1) * samplesPerSide + sampleX] - offset) > WallStepRiseMetresPerSample) return true;
+                float offset = offsets[sampleZ * samplesPerSide + sampleX];
+                if (sampleX < maxSampleX)
+                {
+                    float neighbourOffset = offsets[sampleZ * samplesPerSide + sampleX + 1];
+                    if (IsPointInsideStepRock(worldX, worldZ, ownOffset, offset, neighbourOffset, WorldRect.xMin + (sampleX + 0.5f) * SampleSpacingMetres, WorldRect.yMin + sampleZ * SampleSpacingMetres)) return true;
+                }
+                if (sampleZ < maxSampleZ)
+                {
+                    float neighbourOffset = offsets[(sampleZ + 1) * samplesPerSide + sampleX];
+                    if (IsPointInsideStepRock(worldX, worldZ, ownOffset, offset, neighbourOffset, WorldRect.xMin + sampleX * SampleSpacingMetres, WorldRect.yMin + (sampleZ + 0.5f) * SampleSpacingMetres)) return true;
+                }
             }
         }
         return false;
+    }
+
+    private static bool IsPointInsideStepRock(float worldX, float worldZ, float ownOffset, float offsetA, float offsetB, float stepEdgeX, float stepEdgeZ)
+    {
+        float stepHeightMetres = Mathf.Abs(offsetA - offsetB);
+        if (stepHeightMetres <= WallStepRiseMetresPerSample)
+        {
+            return false;
+        }
+
+        float deltaX = worldX - stepEdgeX;
+        float deltaZ = worldZ - stepEdgeZ;
+        float distanceMetres = Mathf.Sqrt(deltaX * deltaX + deltaZ * deltaZ);
+        bool onTopSide = ownOffset >= (offsetA + offsetB) * 0.5f;
+        float reachMetres = onTopSide ? RockReachOnTopSideMetres(stepHeightMetres) : RockReachOnFootSideMetres(stepHeightMetres);
+        return distanceMetres <= reachMetres;
+    }
+
+    private static float RockReachOnTopSideMetres(float stepHeightMetres)
+    {
+        return Mathf.Clamp(0.24f * stepHeightMetres, 0.45f, 1.0f) * 1.25f + GrassCliffClearanceMetres;
+    }
+
+    private static float RockReachOnFootSideMetres(float stepHeightMetres)
+    {
+        return stepHeightMetres * Mathf.Tan(TerrainSurfaceTileMeshBuilder.TallWallLeanDegrees * Mathf.Deg2Rad)
+            + TerrainSurfaceTileMeshBuilder.SharedFormationOutwardMetres(stepHeightMetres)
+            + TerrainCliffTransitionStripBuilder.FootSkirtReachMetres(stepHeightMetres)
+            + GrassCliffClearanceMetres;
     }
 
     // Nothing is scattered on a ramp (a way up must stay clear) or within reach of a cliff's rim or foot: the plateau offset changes there.
