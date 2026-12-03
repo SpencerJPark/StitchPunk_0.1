@@ -831,6 +831,7 @@ public static class GrassSandboxSceneBuilder
         SceneManager.MoveGameObjectToScene(carpetObject, sandboxScene);
         GrassCarpetRenderer carpet = carpetObject.AddComponent<GrassCarpetRenderer>();
         carpet.palette = palette;
+        carpetObject.AddComponent<GrassTrampleFieldRenderer>();
         List<TerrainTileData> coverTileData = new List<TerrainTileData>();
         foreach (TerrainTile tile in tiles) coverTileData.Add(tile.tileData);
         carpet.coverTileData = coverTileData.ToArray();

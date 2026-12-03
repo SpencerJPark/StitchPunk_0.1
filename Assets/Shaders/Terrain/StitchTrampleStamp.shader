@@ -33,7 +33,7 @@ Shader "Hidden/StitchPunk/StitchTrampleStamp"
             float2 world = stampPositionDirection.xy + corner * stampExtra.x;
             float2 uv = (world - _StitchTrampleStampWindow.xy) / _StitchTrampleStampWindow.z;
             float2 clip = uv * 2.0 - 1.0;
-        #if UNITY_UV_STARTS_AT_TOP
+        #if defined(UNITY_UV_STARTS_AT_TOP) || defined(SHADER_API_D3D11) || defined(SHADER_API_D3D12) || defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
             clip.y = -clip.y;
         #endif
 

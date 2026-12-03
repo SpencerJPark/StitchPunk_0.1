@@ -23,8 +23,12 @@ float4 _StitchWind;
 // x = metres per noise cell (<=0 -> 12), y = scroll speed m/s (<=0 -> 3),
 // z = wind frames per second (<=0 -> 3), w unused.
 float4 _StitchWindNoise;
-// Stub for trampling: xy window origin, z window size, w unused.
+// Trample window: xy = window origin (min corner, world XZ), z = window size in metres,
+// w = 1 when a field is bound, else 0.
 float4 _StitchTrampleWindow;
+// Trample field: rg = bend direction XZ, b = fast press, a = slow press.
+Texture2D _StitchTrampleField;
+SamplerState sampler_StitchTrampleField;
 
 static const float STITCH_WIND_DIVERGE_RADIANS = 0.17453293; // 10 degrees, as the source demo
 static const float STITCH_WIND_BIAS = 0.365;
@@ -108,11 +112,23 @@ float StitchWindAt(float2 worldXZ, float steppedTime)
     return clamp(shaped * strength, -1.0, 1.0);
 }
 
-// Neutral stub: xy bend direction, z fast press, w slow press. P4 (trampling) fills it from
-// the window described by _StitchTrampleWindow.
+// xy bend direction (world XZ, may be zero), z fast press, w slow press; all 0 = no press.
+// Samples the field at mip 0 so it is safe in the vertex stage.
 float4 StitchTrampleAt(float2 worldXZ)
 {
-    return float4(0.0, 0.0, 0.0, 0.0);
+    if (_StitchTrampleWindow.w < 0.5 || _StitchTrampleWindow.z <= 0.0)
+        return float4(0.0, 0.0, 0.0, 0.0);
+
+    float2 windowUv = (worldXZ - _StitchTrampleWindow.xy) / _StitchTrampleWindow.z;
+    if (windowUv.x < 0.0 || windowUv.x > 1.0 || windowUv.y < 0.0 || windowUv.y > 1.0)
+        return float4(0.0, 0.0, 0.0, 0.0);
+
+    float edgeDistance01 = min(min(windowUv.x, 1.0 - windowUv.x), min(windowUv.y, 1.0 - windowUv.y));
+    float edgeFade = saturate(edgeDistance01 / 0.02);
+
+    float4 fieldSample = _StitchTrampleField.SampleLevel(sampler_StitchTrampleField, windowUv, 0);
+    fieldSample.zw *= edgeFade;
+    return fieldSample;
 }
 
 #endif // STITCH_WEATHER_INCLUDED
