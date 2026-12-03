@@ -8697,6 +8697,126 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 285837764}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &293418712
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 293418715}
+  - component: {fileID: 293418714}
+  - component: {fileID: 293418713}
+  m_Layer: 0
+  m_Name: GrassCarpetRenderer
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &293418713
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 293418712}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d5e04a9018b19f4997aeaedab2152fb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::GrassTrampleFieldRenderer
+  stepsPerSecond: 8
+  windowSizeMetres: 64
+  texelsPerSide: 256
+  grassRecoverySeconds: 1.5
+  wheatRecoverySeconds: 90
+  forceOff: 0
+  groundPlaneHeightMetres: 0
+--- !u!114 &293418714
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 293418712}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 398df52cd0b22224ebaa7446aa2fadb2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::GrassCarpetRenderer
+  palette: {fileID: 11400000, guid: af1fa13ac62e401488dab44569140b07, type: 2}
+  coverTileData:
+  - {fileID: 11400000, guid: 626658b76b0642b4bbc08337e5906b19, type: 2}
+  - {fileID: 11400000, guid: d96dd1447047c2543ad97d8dbce80337, type: 2}
+  - {fileID: 11400000, guid: 164ee203190755f47bc809777cc7e155, type: 2}
+  - {fileID: 11400000, guid: a579a846b31d3ac478c15e550cf1ee9f, type: 2}
+  - {fileID: 11400000, guid: 023366f9b2f89e145945dcc6a7ebc526, type: 2}
+  - {fileID: 11400000, guid: 6ce518fd295ad2f4cba4fd485d4d3de9, type: 2}
+  - {fileID: 11400000, guid: 28e109e3a0358854b9ef3db5ea0deb64, type: 2}
+  - {fileID: 11400000, guid: 30e21feb2a137104ca9d116b9f826cc2, type: 2}
+  - {fileID: 11400000, guid: 5c2a9de2f73cfdd468cf2cf2be052b1e, type: 2}
+  - {fileID: 11400000, guid: 88f1f753963a011479857ac0f3756473, type: 2}
+  - {fileID: 11400000, guid: 726f732aa8510564dba7c1768086490e, type: 2}
+  - {fileID: 11400000, guid: 6d200dd76d4741943b92c72b3a03d804, type: 2}
+  - {fileID: 11400000, guid: 2c6586c7eeddf7c4e8e252a007555854, type: 2}
+  - {fileID: 11400000, guid: 5e779334ee717cb4e91df91589c02770, type: 2}
+  - {fileID: 11400000, guid: 0daef76d752473e419a69ad62aee3d64, type: 2}
+  - {fileID: 11400000, guid: fbfcc8a468a8d5e4fa6becec3033b5fa, type: 2}
+  - {fileID: 11400000, guid: f339ec0fcd407aa4c88d9f03559af1bf, type: 2}
+  - {fileID: 11400000, guid: 40ce47f954e2f1f4eaa1873fc24f547a, type: 2}
+  - {fileID: 11400000, guid: 4119716b5bae3dd49a511fe0b9a2ee34, type: 2}
+  - {fileID: 11400000, guid: ac577d92954707a4598b781deabe28c2, type: 2}
+  - {fileID: 11400000, guid: 4dfc2376844d38d42b100db471212e18, type: 2}
+  - {fileID: 11400000, guid: 59b6418a9ebfb954a89ef79ccfbae9e2, type: 2}
+  - {fileID: 11400000, guid: 0011437b095318e4e9277d9a241e8303, type: 2}
+  - {fileID: 11400000, guid: fd62dd5cb2d867b44a1f0d8965b1d89d, type: 2}
+  - {fileID: 11400000, guid: 668180fd91d4d8e4f8f442a8dd1e2590, type: 2}
+  - {fileID: 11400000, guid: 6301e98f8e9ccee4c8ab251372d63f79, type: 2}
+  - {fileID: 11400000, guid: 4395bec7e4b488040900c9730a11667b, type: 2}
+  - {fileID: 11400000, guid: 4bceabb43e8996c4da96239487f5b8fd, type: 2}
+  - {fileID: 11400000, guid: 4930244666d43f9469549a1255682f3f, type: 2}
+  - {fileID: 11400000, guid: 38a4d4d68d267814ebaa817aa3dfc054, type: 2}
+  - {fileID: 11400000, guid: 7fd58e6c435a1b54eb37be986adad00b, type: 2}
+  - {fileID: 11400000, guid: 5edbd790d2e9fe64cb8cf7436810486e, type: 2}
+  - {fileID: 11400000, guid: ab8141dba98fffe4bae4f8cfa49ba1c2, type: 2}
+  - {fileID: 11400000, guid: dfa11c8810fe5c84faf149c85a975884, type: 2}
+  - {fileID: 11400000, guid: 5012da609dcceeb429285f1f930b1f6b, type: 2}
+  - {fileID: 11400000, guid: 2ca0d07576aa6e247ae56d6b07ba6d38, type: 2}
+  - {fileID: 11400000, guid: ada6e7600d997e54bb0a45b475d19a47, type: 2}
+  - {fileID: 11400000, guid: a69292d8cfa46a7458e8ab33f4315ef4, type: 2}
+  - {fileID: 11400000, guid: f01c8e9e62e885d4694510ab2342df02, type: 2}
+  - {fileID: 11400000, guid: f5eb94cef54d43c4aa5d69c79898ba63, type: 2}
+  - {fileID: 11400000, guid: 0201f51e9f8151148bc8580a338d84e0, type: 2}
+  - {fileID: 11400000, guid: dc68b69eaf2856d47bcb2924394ae88f, type: 2}
+  - {fileID: 11400000, guid: 47c024bec79cde841b50bee74410ce73, type: 2}
+  - {fileID: 11400000, guid: 1e554128fd80689449f1c4af2ddb3354, type: 2}
+  - {fileID: 11400000, guid: 1f774315aa3b801418e76ea0120dc0ce, type: 2}
+  - {fileID: 11400000, guid: 493fa66d8d0930241a9c053a11ef4531, type: 2}
+  - {fileID: 11400000, guid: dc764953712ab034b92a24cc8930278b, type: 2}
+  - {fileID: 11400000, guid: 9c4ba2a635935784095c9d1f8054718f, type: 2}
+  - {fileID: 11400000, guid: 344d1d7e63ed02c4c913189ee64daa22, type: 2}
+  forceOff: 0
+  overdrawDebug: 0
+  maxRingChunkCount: 400
+  groundPlaneHeightMetres: 0
+  placementSeed: 1
+--- !u!4 &293418715
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 293418712}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &295998229
 GameObject:
   m_ObjectHideFlags: 0
@@ -16108,7 +16228,6 @@ MonoBehaviour:
   grassEdgeTileAtlas: {fileID: 2800000, guid: 2ec54200bdc6e8344af42cb0579b74b4, type: 3}
   forestEdgeTileAtlas: {fileID: 2800000, guid: fa40bd1a2da442cf84a5ee4435f4d8ee, type: 3}
   stoneEdgeTileAtlas: {fileID: 2800000, guid: fce7609063134f30ac36d737469cfaeb, type: 3}
-  terraceCliffEdgeArray: {fileID: 18700000, guid: 05ff52a42c2ce1b41b61b9b3489de880, type: 2}
   rimRockColour: {r: 0.46, g: 0.39, b: 0.31, a: 1}
   footRockColour: {r: 0.17, g: 0.14, b: 0.11, a: 1}
   edgeTileCellMetres: 2
@@ -26060,6 +26179,7 @@ MonoBehaviour:
   profile: {fileID: 11400000, guid: c634013763c887e4ebfce0c05f937350, type: 2}
   startWaterLevelMetres: NaN
   priority: 0
+  knotWidthsMetres: []
 --- !u!114 &928094226
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -30838,6 +30958,56 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1047309121}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1056881642
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1056881644}
+  - component: {fileID: 1056881643}
+  m_Layer: 0
+  m_Name: WeatherShaderBridge
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1056881643
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1056881642}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cfe5c3952da0f1743945f1bd1437255f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::WeatherShaderBridge
+  windNoiseMetresPerCell: 12
+  windNoiseScrollMetresPerSecond: 3
+  windFramesPerSecond: 3
+  defaultWindDirectionDegrees: 20
+  defaultWindStrength: 0.35
+  defaultGustiness: 0.5
+--- !u!4 &1056881644
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1056881642}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1064045414
 GameObject:
   m_ObjectHideFlags: 0
@@ -63464,3 +63634,5 @@ SceneRoots:
   - {fileID: 536606668}
   - {fileID: 1389416328}
   - {fileID: 4995071216063961432}
+  - {fileID: 1056881644}
+  - {fileID: 293418715}

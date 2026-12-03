@@ -409,6 +409,8 @@ MonoBehaviour:
   cellsPerSide: 100
   layerCount: 1
   coordinate: {x: 2, y: -1}
+  bakedFromTileDataRevision: 7
+  bakedFromBlockerHash: 0
 --- !u!1 &924495317
 GameObject:
   m_ObjectHideFlags: 0

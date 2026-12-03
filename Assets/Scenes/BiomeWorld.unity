@@ -6996,6 +6996,56 @@ MonoBehaviour:
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
+--- !u!1 &246951964
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 246951966}
+  - component: {fileID: 246951965}
+  m_Layer: 0
+  m_Name: WeatherShaderBridge
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &246951965
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 246951964}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cfe5c3952da0f1743945f1bd1437255f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::WeatherShaderBridge
+  windNoiseMetresPerCell: 12
+  windNoiseScrollMetresPerSecond: 3
+  windFramesPerSecond: 3
+  defaultWindDirectionDegrees: 20
+  defaultWindStrength: 0.35
+  defaultGustiness: 0.5
+--- !u!4 &246951966
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 246951964}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &248771256
 GameObject:
   m_ObjectHideFlags: 0
@@ -23278,6 +23328,86 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 823675210}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &828580413
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 828580416}
+  - component: {fileID: 828580415}
+  - component: {fileID: 828580414}
+  m_Layer: 0
+  m_Name: GrassCarpetRenderer
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &828580414
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828580413}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d5e04a9018b19f4997aeaedab2152fb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::GrassTrampleFieldRenderer
+  stepsPerSecond: 8
+  windowSizeMetres: 64
+  texelsPerSide: 256
+  grassRecoverySeconds: 1.5
+  wheatRecoverySeconds: 90
+  forceOff: 0
+  groundPlaneHeightMetres: 0
+--- !u!114 &828580415
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828580413}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 398df52cd0b22224ebaa7446aa2fadb2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::GrassCarpetRenderer
+  palette: {fileID: 11400000, guid: af1fa13ac62e401488dab44569140b07, type: 2}
+  coverTileData:
+  - {fileID: 11400000, guid: 9296a647122800c4faedb7fec253d79d, type: 2}
+  - {fileID: 11400000, guid: 2379e655799ffb84e9f0973ad6b33146, type: 2}
+  - {fileID: 11400000, guid: aa648a78932aa4e468905028161d88f7, type: 2}
+  - {fileID: 11400000, guid: 75b6e4af79a5e3e4592b801647f094f8, type: 2}
+  - {fileID: 11400000, guid: efe1dd48bb9a64e4fa0b1a61f1ac6a0b, type: 2}
+  - {fileID: 11400000, guid: 0cfce932b9d4736498e752b32dfd13ba, type: 2}
+  - {fileID: 11400000, guid: 5546daa00f6b2bc4cbaf95fdc32fbc27, type: 2}
+  - {fileID: 11400000, guid: 668433801b9189f4f820dd5540190279, type: 2}
+  - {fileID: 11400000, guid: 0ca7e82ef2f51374e966c816a17c98bb, type: 2}
+  forceOff: 0
+  overdrawDebug: 0
+  maxRingChunkCount: 400
+  groundPlaneHeightMetres: 0
+  placementSeed: 1
+--- !u!4 &828580416
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828580413}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &833873163 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 6941212794284220681, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
@@ -29959,6 +30089,7 @@ MonoBehaviour:
   profile: {fileID: 11400000, guid: d4b1b2fa8bd0e5a44acf05453b26e498, type: 2}
   startWaterLevelMetres: NaN
   priority: 0
+  knotWidthsMetres: []
 --- !u!114 &1049007658
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -61593,3 +61724,5 @@ SceneRoots:
   - {fileID: 1698968100}
   - {fileID: 198364206}
   - {fileID: 300733878}
+  - {fileID: 246951966}
+  - {fileID: 828580416}

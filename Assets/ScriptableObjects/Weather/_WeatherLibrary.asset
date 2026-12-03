@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1a20d0a6ffcc304fb6dbc9b316b5e6f, type: 3}
+  m_Name: _WeatherLibrary
+  m_EditorClassIdentifier: StitchPunk.Data::WeatherLibrarySO
+  presets:
+  - {fileID: 11400000, guid: e083e668f63435940a7cf55b92260735, type: 2}
+  - {fileID: 11400000, guid: e4bb2005bb222f94883bc9fded30c192, type: 2}
+  - {fileID: 11400000, guid: c683cce065b370244b65b3f1c929563f, type: 2}
+  - {fileID: 11400000, guid: e43c64bc82370274c8bf3687d1dd60b8, type: 2}
