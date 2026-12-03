@@ -35,6 +35,7 @@ Shader "Painted/Grass"
         _SwaySpeed ("Sway speed", Float) = 6
         _WindFrameRate ("Wind Frame Rate (0 = global)", Float) = 0
         _PressChannel ("Press channel (0 fast, 1 slow)", Range(0, 1)) = 0
+        _TrampleBendDegrees ("Trample bend (degrees)", Range(0, 90)) = 80
 
         [Header(Tone)]
         _AccentSliceStart ("Accent slice start (1000 = off)", Float) = 1000
@@ -74,6 +75,7 @@ Shader "Painted/Grass"
             float  _SwaySpeed;
             float  _WindFrameRate;
             float  _PressChannel;
+            float  _TrampleBendDegrees;
             float  _AccentSliceStart;
             float  _AccentBrightness;
             float  _ShadowStrength;
@@ -180,19 +182,28 @@ Shader "Painted/Grass"
                 float swayAngle2 = swayAngle * 3.0;
                 float bendAngle = windBendAmount * radians(_MaxBendDegrees) + swayAngle2;
 
-                // P4 TRAMPLE: multiply bend by (1 - press) here
                 float4 trample = StitchTrampleAt(rootWS.xz);
                 float pressAmount = lerp(trample.z, trample.w, _PressChannel);
-                bendAngle *= 1.0 - pressAmount;
+                // Wind (signed) fades out as the card is pressed; the trample tilt is added as a vector so a negative gust still sums correctly.
+                float windAngle = bendAngle * (1.0 - pressAmount);
 
                 float2 windDirection = StitchWindDirection();
                 float3 windDirectionWS = float3(windDirection.x, 0.0, windDirection.y);
-                float3 bentUp = normalize(cardUp * cos(bendAngle) + windDirectionWS * sin(bendAngle));
+                float2 trampleDirection = trample.xy;
+                float trampleDirectionLength = length(trampleDirection);
+                float3 trampleDirectionWS = (trampleDirectionLength > 1e-4)
+                    ? float3(trampleDirection.x, 0.0, trampleDirection.y) / trampleDirectionLength
+                    : windDirectionWS;
+                float pressAngle = radians(_TrampleBendDegrees) * pressAmount;
+                float3 tiltVector = windDirectionWS * windAngle + trampleDirectionWS * pressAngle;
+                float totalAngle = length(tiltVector);
+                float3 tiltDirection = tiltVector / max(totalAngle, 1e-5);
+                float3 bentUp = normalize(cardUp * cos(totalAngle) + tiltDirection * sin(totalAngle));
 
                 float3 widthAxis = cameraRight - bentUp * dot(cameraRight, bentUp);
                 widthAxis = normalize(widthAxis + float3(1e-5, 0.0, 0.0));
 
-                float perspectiveSquish = lerp(1.0, saturate(1.0 - abs(bendAngle) / radians(90.0)), _FakePerspective);
+                float perspectiveSquish = lerp(1.0, saturate(1.0 - totalAngle / radians(90.0)), _FakePerspective);
 
                 float2 cardSizeMetres = _CardSize.xy * sizeMultiplier;
                 float3 positionWS = rootWS

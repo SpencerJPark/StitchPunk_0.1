@@ -201,6 +201,427 @@ public static class GrassLookCapture
         return Path.Combine(outputFolder, "P3_" + roundLabel + "_sheet.png");
     }
 
+    // ---- P4 trample capture: BeginTrample("<label>") drives three timed scenarios with debug stamps on its own update callback. ----
+    enum TrampleScenario { SingleWalkerGrass, HordeGrass, SingleWalkerWheat }
+    enum TramplePhase { Settle, Run }
+    struct TrampleFrameRequest
+    {
+        public TrampleScenario scenario;
+        public double timeSeconds;
+        public string caption;
+    }
+
+    const double TrampleSettleSeconds = 1.5;
+    const double TrampleRunHardSeconds = 120.0;
+    const double TrampleScenarioMarginSeconds = 15.0;
+    const float WalkerRadiusMetres = 0.6f;
+    const float WalkerLineLengthMetres = 12f;
+    const double WalkerWalkSeconds = 3.0;
+    const float HordeRadiusMetres = 0.5f;
+    const int HordeStampCount = 200;
+    const float HordeSpacingMetres = 0.1f;
+    const float HordeCrossMetres = 25f;
+    const double HordeCrossSeconds = 4.0;
+    const float NeighbourSampleOffsetMetres = 0.3f;
+    const int TrampleScenarioCount = 3;
+    const int TrampleTextFirstSheetRow = 4;
+    const int TrampleTextLineBudget = 30;
+    const int EcsStampCountExpectedMinimum = 20;
+    static readonly Vector3 WheatFieldCentre = new Vector3(22f, 0f, -26f);
+    static readonly Vector3 WheatWalkerStart = new Vector3(16f, 0f, -26f);
+
+    static GrassTrampleFieldRenderer trampleRenderer;
+    static TrampleScenario trampleScenario;
+    static TramplePhase tramplePhase;
+    static double trampleSettleEnd;
+    static double trampleScenarioStart;
+    static double trampleScenarioDeadline;
+    static double trampleRunDeadline;
+    static Vector3 trampleFocus;
+    static Vector3 trampleLineStart;
+    static int trampleFrameCursor;
+    static bool trampleCaptureArmed;
+    static List<TrampleFrameRequest> trampleFrames;
+    static Texture2D[] trampleTextures;
+    static List<string> trampleSampleLines;
+    static int[] trampleMaxStampsDrawn;
+    static int[] trampleMaxEcsStamps;
+    static float[] trampleLastStepRate;
+    static StringBuilder trampleReport;
+
+    public static string BeginTrample(string label)
+    {
+        if (!Application.isPlaying)
+        {
+            Debug.LogError("GrassLookCapture: refused, enter play mode in GrassSandbox first.");
+            return "ERROR: not in play mode";
+        }
+        if (isRunning)
+        {
+            Debug.LogError("GrassLookCapture: refused, a capture is already running.");
+            return "ERROR: already running";
+        }
+        zoomController = UnityEngine.Object.FindFirstObjectByType<CameraZoomController>();
+        gameCamera = Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>();
+        if (zoomController == null || gameCamera == null)
+        {
+            Debug.LogError("GrassLookCapture: refused, no CameraZoomController or Camera in the loaded scenes.");
+            return "ERROR: no follow camera";
+        }
+
+        roundLabel = label;
+        outputFolder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "GrassWeather"));
+        Directory.CreateDirectory(outputFolder);
+        string sheetPath = Path.Combine(outputFolder, "P4_" + label + "_sheet.png");
+        trampleReport = new StringBuilder();
+
+        trampleRenderer = UnityEngine.Object.FindFirstObjectByType<GrassTrampleFieldRenderer>();
+        if (trampleRenderer == null)
+        {
+            string message = "FAILED: no GrassTrampleFieldRenderer in the loaded scenes";
+            Debug.LogError("GrassLookCapture: " + message);
+            File.WriteAllText(Path.Combine(outputFolder, "P4_" + label + "_done.txt"), message + "\n");
+            return "ERROR: no GrassTrampleFieldRenderer";
+        }
+        carpetRenderer = UnityEngine.Object.FindFirstObjectByType<GrassCarpetRenderer>();
+
+        trampleFrames = new List<TrampleFrameRequest>();
+        double[] walkerGrassTimes = { 0.0, 1.0, 2.0, 3.0, 4.5, 8.0 };
+        foreach (double frameTime in walkerGrassTimes) AddTrampleFrame(TrampleScenario.SingleWalkerGrass, frameTime, "A WALKER GRASS");
+        double[] hordeTimes = { 2.0, 4.0, 6.0 };
+        foreach (double frameTime in hordeTimes) AddTrampleFrame(TrampleScenario.HordeGrass, frameTime, "B HORDE GRASS");
+        double[] walkerWheatTimes = { 3.0, 20.0 };
+        foreach (double frameTime in walkerWheatTimes) AddTrampleFrame(TrampleScenario.SingleWalkerWheat, frameTime, "C WALKER WHEAT");
+        trampleTextures = new Texture2D[trampleFrames.Count];
+        trampleSampleLines = new List<string>();
+        trampleMaxStampsDrawn = new int[TrampleScenarioCount];
+        trampleMaxEcsStamps = new int[TrampleScenarioCount];
+        trampleLastStepRate = new float[TrampleScenarioCount];
+        trampleFrameCursor = 0;
+        trampleCaptureArmed = false;
+
+        savedPosition = gameCamera.transform.position;
+        savedRotation = gameCamera.transform.rotation;
+        savedFieldOfView = gameCamera.fieldOfView;
+        savedOrthographic = gameCamera.orthographic;
+        savedOrthographicSize = gameCamera.orthographicSize;
+        savedTargetTexture = gameCamera.targetTexture;
+        savedZoomCurrentOffset = ZoomCurrentOffsetField != null ? (float)ZoomCurrentOffsetField.GetValue(zoomController) : DefaultZoomOffset;
+        disabledBrains = new List<Behaviour>();
+        framesCaptured = 0;
+        doneReport = new StringBuilder();
+        captureTexture = new RenderTexture(RenderWidth, RenderHeight, 24, RenderTextureFormat.ARGB32);
+
+        trampleRunDeadline = EditorApplication.timeSinceStartup + TrampleRunHardSeconds;
+        BeginTrampleScenario(TrampleScenario.SingleWalkerGrass);
+        isRunning = true;
+        EditorApplication.update += OnTrampleUpdate;
+        EditorApplication.playModeStateChanged += OnTramplePlayModeStateChanged;
+        return sheetPath;
+    }
+
+    static void AddTrampleFrame(TrampleScenario scenario, double timeSeconds, string captionPrefix)
+    {
+        trampleFrames.Add(new TrampleFrameRequest
+        {
+            scenario = scenario,
+            timeSeconds = timeSeconds,
+            caption = captionPrefix + " T " + timeSeconds.ToString("F1") + " S",
+        });
+    }
+
+    static void BeginTrampleScenario(TrampleScenario scenario)
+    {
+        trampleScenario = scenario;
+        RestoreBrains();
+        gameCamera.transform.position = savedPosition;
+        gameCamera.transform.rotation = savedRotation;
+        gameCamera.fieldOfView = savedFieldOfView;
+        gameCamera.orthographic = savedOrthographic;
+        gameCamera.orthographicSize = savedOrthographicSize;
+        zoomController.SetOffsetInstant(DefaultZoomOffset);
+        if (scenario == TrampleScenario.SingleWalkerWheat)
+        {
+            // Same hand pose the P3 sandbox views use: yaw 0 so the +x walker line runs left to right across the frame.
+            Quaternion rotation = Quaternion.Euler(PosePitchDegrees, 0f, 0f);
+            DisableCinemachineBrains();
+            gameCamera.transform.rotation = rotation;
+            gameCamera.transform.position = WheatFieldCentre - rotation * Vector3.forward * PoseDistanceMetres;
+            gameCamera.fieldOfView = PoseFieldOfView;
+            trampleFocus = WheatFieldCentre;
+            trampleLineStart = WheatWalkerStart;
+        }
+        ResetRingSettleTracking();
+        tramplePhase = TramplePhase.Settle;
+        double now = EditorApplication.timeSinceStartup;
+        trampleSettleEnd = now + TrampleSettleSeconds;
+        double lastFrameSeconds = 0.0;
+        foreach (TrampleFrameRequest request in trampleFrames)
+        {
+            if (request.scenario == scenario) lastFrameSeconds = Math.Max(lastFrameSeconds, request.timeSeconds);
+        }
+        trampleScenarioDeadline = now + TrampleSettleSeconds + RingSettleCapSeconds + lastFrameSeconds + TrampleScenarioMarginSeconds;
+        trampleCaptureArmed = false;
+    }
+
+    static void PickGrassFocusFromCamera()
+    {
+        Vector3 cameraPosition = gameCamera.transform.position;
+        Vector3 cameraForward = gameCamera.transform.forward;
+        Vector3 groundPoint = cameraForward.y < -0.01f
+            ? cameraPosition + cameraForward * (-cameraPosition.y / cameraForward.y)
+            : cameraPosition + cameraForward * 16.5f;
+        trampleFocus = new Vector3(groundPoint.x, 0f, groundPoint.z);
+        trampleLineStart = trampleScenario == TrampleScenario.HordeGrass
+            ? trampleFocus + Vector3.left * (HordeCrossMetres * 0.5f)
+            : trampleFocus + Vector3.left * (WalkerLineLengthMetres * 0.5f);
+    }
+
+    static void ApplyTrampleStamps(double elapsedSeconds)
+    {
+        Vector2 direction = new Vector2(1f, 0f);
+        if (trampleScenario == TrampleScenario.HordeGrass)
+        {
+            if (elapsedSeconds > HordeCrossSeconds) return;
+            float frontX = trampleLineStart.x + HordeCrossMetres * Mathf.Clamp01((float)(elapsedSeconds / HordeCrossSeconds));
+            for (int stampIndex = 0; stampIndex < HordeStampCount; stampIndex++)
+            {
+                float stampZ = trampleLineStart.z + (stampIndex - (HordeStampCount - 1) * 0.5f) * HordeSpacingMetres;
+                trampleRenderer.DebugStamp(new Vector3(frontX, trampleLineStart.y, stampZ), direction, HordeRadiusMetres);
+            }
+            return;
+        }
+        if (elapsedSeconds > WalkerWalkSeconds) return;
+        float walkerX = trampleLineStart.x + WalkerLineLengthMetres * Mathf.Clamp01((float)(elapsedSeconds / WalkerWalkSeconds));
+        trampleRenderer.DebugStamp(new Vector3(walkerX, trampleLineStart.y, trampleLineStart.z), direction, WalkerRadiusMetres);
+    }
+
+    static void TrackTrampleStats()
+    {
+        int scenarioIndex = (int)trampleScenario;
+        trampleMaxStampsDrawn[scenarioIndex] = Mathf.Max(trampleMaxStampsDrawn[scenarioIndex], trampleRenderer.LastStampsDrawnThisStep);
+        trampleMaxEcsStamps[scenarioIndex] = Mathf.Max(trampleMaxEcsStamps[scenarioIndex], trampleRenderer.LastEcsStampCount);
+        if (trampleRenderer.MeasuredStepsPerSecond > 0f) trampleLastStepRate[scenarioIndex] = trampleRenderer.MeasuredStepsPerSecond;
+    }
+
+    static void OnTramplePlayModeStateChanged(PlayModeStateChange change)
+    {
+        if (change == PlayModeStateChange.ExitingPlayMode) AbortTrample("play mode exited mid-run");
+    }
+
+    static void OnTrampleUpdate()
+    {
+        if (!isRunning) return;
+        if (!Application.isPlaying || gameCamera == null || trampleRenderer == null)
+        {
+            AbortTrample("play mode, camera or trample renderer went away");
+            return;
+        }
+        double now = EditorApplication.timeSinceStartup;
+        if (now > trampleRunDeadline)
+        {
+            trampleReport.AppendLine("TIMEOUT whole run at frame " + trampleFrameCursor);
+            FinishTrample("whole run timed out");
+            return;
+        }
+
+        try
+        {
+            bool scenarioTimedOut = now > trampleScenarioDeadline;
+            if (tramplePhase == TramplePhase.Settle)
+            {
+                if (now < trampleSettleEnd && !scenarioTimedOut) return;
+                if (!scenarioTimedOut && !HasRingSettledOrCapHit()) return;
+                if (trampleScenario != TrampleScenario.SingleWalkerWheat) PickGrassFocusFromCamera();
+                tramplePhase = TramplePhase.Run;
+                trampleScenarioStart = now;
+                trampleCaptureArmed = false;
+                return;
+            }
+
+            double elapsedSeconds = now - trampleScenarioStart;
+            ApplyTrampleStamps(elapsedSeconds);
+            TrackTrampleStats();
+            if (scenarioTimedOut)
+            {
+                trampleReport.AppendLine("TIMEOUT scenario " + trampleScenario + " at frame " + trampleFrameCursor + ", remaining frames skipped");
+                while (trampleFrameCursor < trampleFrames.Count && trampleFrames[trampleFrameCursor].scenario == trampleScenario) trampleFrameCursor++;
+                AdvanceTrampleScenarioOrFinish();
+                return;
+            }
+
+            TrampleFrameRequest nextFrame = trampleFrames[trampleFrameCursor];
+            if (elapsedSeconds < nextFrame.timeSeconds) return;
+            // One extra tick after the due time so the renderer has drawn this tick's stamps before the frame is rendered.
+            if (!trampleCaptureArmed)
+            {
+                trampleCaptureArmed = true;
+                return;
+            }
+            CaptureTrampleFrame(nextFrame, elapsedSeconds);
+            trampleCaptureArmed = false;
+            trampleFrameCursor++;
+            AdvanceTrampleScenarioOrFinish();
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+            trampleReport.AppendLine("EXCEPTION at frame " + trampleFrameCursor + ": " + exception);
+            FinishTrample("exception: " + exception.Message);
+        }
+    }
+
+    static void AdvanceTrampleScenarioOrFinish()
+    {
+        if (trampleFrameCursor >= trampleFrames.Count)
+        {
+            FinishTrample(null);
+            return;
+        }
+        if (trampleFrames[trampleFrameCursor].scenario != trampleScenario) BeginTrampleScenario(trampleFrames[trampleFrameCursor].scenario);
+    }
+
+    static void CaptureTrampleFrame(TrampleFrameRequest request, double elapsedSeconds)
+    {
+        trampleTextures[trampleFrameCursor] = RenderFrame();
+        framesCaptured++;
+        if (request.scenario == TrampleScenario.HordeGrass) return;
+
+        Vector2 startXZ = new Vector2(trampleLineStart.x, trampleLineStart.z);
+        Vector2[] sampleOffsets =
+        {
+            Vector2.zero,
+            new Vector2(NeighbourSampleOffsetMetres, 0f),
+            new Vector2(-NeighbourSampleOffsetMetres, 0f),
+            new Vector2(0f, NeighbourSampleOffsetMetres),
+            new Vector2(0f, -NeighbourSampleOffsetMetres),
+        };
+        float fastPressSum = 0f;
+        float slowPressSum = 0f;
+        foreach (Vector2 sampleOffset in sampleOffsets)
+        {
+            Vector4 fieldSample = trampleRenderer.SampleFieldAtWorld(startXZ + sampleOffset);
+            fastPressSum += fieldSample.z;
+            slowPressSum += fieldSample.w;
+        }
+        string scenarioName = request.scenario == TrampleScenario.SingleWalkerGrass ? "WALKER GRASS" : "WALKER WHEAT";
+        trampleSampleLines.Add(scenarioName + " T " + request.timeSeconds.ToString("F1") + " S (REAL " + elapsedSeconds.ToString("F2")
+            + "): MEAN FAST B " + (fastPressSum / sampleOffsets.Length).ToString("F3") + " SLOW A " + (slowPressSum / sampleOffsets.Length).ToString("F3"));
+    }
+
+    static List<string> BuildTrampleStatLines()
+    {
+        List<string> lines = new List<string>();
+        string[] scenarioNames = { "A", "B", "C" };
+        StringBuilder drawnLine = new StringBuilder("STAMPS DRAWN PER STEP MAX:");
+        StringBuilder rateLine = new StringBuilder("MEASURED FIELD STEPS PER SECOND:");
+        StringBuilder ecsLine = new StringBuilder("REAL UNIT STAMP COUNT MAX:");
+        int ecsOverall = 0;
+        for (int scenarioIndex = 0; scenarioIndex < TrampleScenarioCount; scenarioIndex++)
+        {
+            drawnLine.Append(" ").Append(scenarioNames[scenarioIndex]).Append(" ").Append(trampleMaxStampsDrawn[scenarioIndex]);
+            rateLine.Append(" ").Append(scenarioNames[scenarioIndex]).Append(" ").Append(trampleLastStepRate[scenarioIndex].ToString("F1"));
+            ecsLine.Append(" ").Append(scenarioNames[scenarioIndex]).Append(" ").Append(trampleMaxEcsStamps[scenarioIndex]);
+            ecsOverall = Mathf.Max(ecsOverall, trampleMaxEcsStamps[scenarioIndex]);
+        }
+        lines.Add(drawnLine.ToString());
+        lines.Add(rateLine.ToString());
+        lines.Add(ecsLine.ToString());
+        if (ecsOverall < EcsStampCountExpectedMinimum) lines.Add("NOTE: REAL UNIT STAMP COUNT BELOW " + EcsStampCountExpectedMinimum + " (MAX " + ecsOverall + ")");
+        lines.AddRange(trampleSampleLines);
+        return lines;
+    }
+
+    static string ToSheetSafeText(string text)
+    {
+        StringBuilder safeText = new StringBuilder();
+        foreach (char character in text)
+        {
+            safeText.Append(GlyphCharacters.IndexOf(char.ToUpperInvariant(character)) >= 0 ? character : ' ');
+        }
+        return safeText.ToString();
+    }
+
+    static void BuildTrampleSheet(string sheetPath, List<string> statLines)
+    {
+        int sheetWidth = SheetCellWidth * SheetColumns;
+        int sheetHeight = SheetCellHeight * SheetRows;
+        Color32[] sheetPixels = new Color32[sheetWidth * sheetHeight];
+        Color32 backgroundColour = new Color32(24, 24, 28, 255);
+        for (int pixelIndex = 0; pixelIndex < sheetPixels.Length; pixelIndex++) sheetPixels[pixelIndex] = backgroundColour;
+
+        for (int frameIndex = 0; frameIndex < trampleFrames.Count; frameIndex++)
+        {
+            DrawCell(sheetPixels, sheetWidth, frameIndex % SheetColumns, frameIndex / SheetColumns, trampleTextures[frameIndex], trampleFrames[frameIndex].caption);
+        }
+        int firstLineBottom = sheetHeight - TrampleTextFirstSheetRow * SheetCellHeight - 24;
+        for (int lineIndex = 0; lineIndex < statLines.Count && lineIndex < TrampleTextLineBudget; lineIndex++)
+        {
+            DrawLabel(sheetPixels, sheetWidth, 6, firstLineBottom - lineIndex * 22, ToSheetSafeText(statLines[lineIndex]));
+        }
+
+        Texture2D sheet = new Texture2D(sheetWidth, sheetHeight, TextureFormat.RGB24, false);
+        sheet.SetPixels32(sheetPixels);
+        sheet.Apply();
+        File.WriteAllBytes(sheetPath, sheet.EncodeToPNG());
+        UnityEngine.Object.DestroyImmediate(sheet);
+    }
+
+    // The done file is written last so a poller that sees it can trust the sheet and stats file already exist.
+    static void FinishTrample(string endNote)
+    {
+        string sheetPath = Path.Combine(outputFolder, "P4_" + roundLabel + "_sheet.png");
+        try
+        {
+            List<string> statLines = BuildTrampleStatLines();
+            BuildTrampleSheet(sheetPath, statLines);
+            File.WriteAllText(Path.Combine(outputFolder, "P4_" + roundLabel + "_stats.txt"), string.Join("\n", statLines) + "\n");
+            StringBuilder doneText = new StringBuilder();
+            if (endNote != null) doneText.AppendLine("ENDED EARLY: " + endNote);
+            doneText.AppendLine("frames captured: " + framesCaptured + " of " + trampleFrames.Count);
+            doneText.AppendLine("sheet: " + sheetPath);
+            doneText.Append(trampleReport);
+            foreach (string statLine in statLines) doneText.AppendLine(statLine);
+            File.WriteAllText(Path.Combine(outputFolder, "P4_" + roundLabel + "_done.txt"), doneText.ToString());
+            Debug.Log("GrassLookCapture: trample done, " + sheetPath);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+            AbortTrample("exception while building sheet: " + exception.Message);
+            return;
+        }
+        TrampleCleanup();
+    }
+
+    static void AbortTrample(string reason)
+    {
+        Debug.LogWarning("GrassLookCapture: trample aborted, " + reason);
+        try
+        {
+            if (outputFolder != null && trampleReport != null)
+            {
+                File.WriteAllText(Path.Combine(outputFolder, "P4_" + roundLabel + "_done.txt"),
+                    "ABORTED: " + reason + "\nframes captured: " + framesCaptured + "\n" + trampleReport);
+            }
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+        }
+        TrampleCleanup();
+    }
+
+    static void TrampleCleanup()
+    {
+        EditorApplication.update -= OnTrampleUpdate;
+        EditorApplication.playModeStateChanged -= OnTramplePlayModeStateChanged;
+        DestroyAll(trampleTextures);
+        trampleTextures = null;
+        trampleRenderer = null;
+        Cleanup();
+    }
+
     static void OnPlayModeStateChanged(PlayModeStateChange change)
     {
         if (change == PlayModeStateChange.ExitingPlayMode) Abort("play mode exited mid-run");
