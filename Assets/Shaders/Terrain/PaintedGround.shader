@@ -1263,8 +1263,8 @@ Shader "Painted/Ground"
                 // Cards stand wherever the splat says grass (cover grid, 2 m dual-grid shapes disagree), so tone follows the splat too, not only the tile shape.
                 float grassToneWeight = layerWeights.y;
             #if defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
-                float grassSplatValue = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (wxz - _SplatBounds.xy) * edgeSplatScale, 0).g;
-                grassToneWeight = max(grassToneWeight, smoothstep(0.1, 0.4, grassSplatValue) * (1.0 - wallCutAmount) * (1.0 - groundSpecial1Weight));
+                float grassSplatValue = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (wxz - _SplatBounds.xy) * edgeSplatScale, 0).r;
+                grassToneWeight = max(grassToneWeight, smoothstep(0.0, 0.15, grassSplatValue) * (1.0 - wallCutAmount) * (1.0 - groundSpecial1Weight));
             #endif
                 col = lerp(col, StitchGrassToneAt(wxz, 0), grassToneWeight * _StitchGrassTonePatch[0].w);
             #if defined(_GROUND_SPECIAL1)
