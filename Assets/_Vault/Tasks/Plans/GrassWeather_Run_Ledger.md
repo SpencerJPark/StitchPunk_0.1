@@ -381,3 +381,32 @@ Not checked: grass in edit mode (Scene view); the capture tool's top-down blocke
 Sandbox scene and assets committed at this exit (27 MB).
 
 Next: P4 trample in a worktree (`spec-lead`).
+
+## 2026-12-02 Owner-requested road fix + P4 trample merged (P4 exit NOT met yet)
+
+**Roads (owner: "I can't stretch it; the one in the scene doesn't show up in road edit mode; I can't drag the
+squares").** Trunk, one `round-lead`, commit `78248330`. Not tested by anyone: the owner tries the drag.
+- Probable cause of "cannot drag" (read, not reproduced): `HandleDrag` in `Editor/Terrain/Roads/TerrainRoadTool.cs`
+  returned silently when `TryGroundUnderMouse` found no loaded tile heightmap under the ray. Drag now falls back to
+  a horizontal plane at the knot's height; re-bake on mouse-up; no bake mid-drag.
+- Width handle squares at the selected knot, clamp 1 to 24 -> 1.5 to 12 m.
+- `TerrainRoadProfile.surface` (`DirtLayer` default, `Ribbon` legacy): the road mask already composites as dirt
+  ground, so dirt-layer mode just skips the ribbon decal. Existing profiles lose their ribbon on next bake unless
+  set to `Ribbon`. Grass cover grid re-bakes for affected tiles after a road bake.
+- The sandbox road is a real `TerrainRoad` (`Roads/SandboxRoad`, 13 knots, 4 m), so road edit mode sees it.
+- Possible other drag-stealers if it still fails: `TerrainFeatureTool` with an area or path selected, the Terraces
+  panel left enabled; tile subscenes must be open for the re-bake to run.
+
+**P4 trample** `spec/grassweather-p4` rebased and fast-forwarded (`6eb7af67`), Sonnet `spec-lead`, offline gate.
+- Unity compile clean; both field shaders import without errors.
+- Baking error found on first play: duplicate `GrassTrampleStamp` on the player (`UnitAuthoring` and
+  `PlayerControllerAuthoring` both added it). Fixed by a worker: exactly one baker adds it per object.
+- Corpses do not "press once": a dead unit keeps its stamp where it lies (deviation from GW-Q3 default, recorded).
+- Capture `Logs/GrassWeather/P4_p4_sheet.png`: the field works by the numbers: 7.4 to 7.5 steps a second,
+  fast channel B 0.94 -> 0.39 at 1 s -> 0 at 2 s (grass springs back in about 1.5 s), slow channel A 0.94 -> 0.83
+  at 8 s -> 0.61 at 20 s (wheat stays down), 1,608 stamps in one step for the horde.
+- **But no trail can be seen in any frame**, grass or wheat. Either the shader does not respond to the field or a
+  flattened card simply vanishes into same-tone ground. Exit capture not met.
+- Real unit stamps in the window: 8 (the sandbox's 20 units are spread wider than the 64 m window, or not all baked).
+
+Next: make the trail visible (prove the bend with a close crop; pressed cards need to read), then P5.

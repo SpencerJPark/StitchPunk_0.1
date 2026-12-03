@@ -5,13 +5,18 @@ public class UnitAuthoring : MonoBehaviour {
 
     public UnitType unitType;
 
-    [BakingVersion("stitchpunk", 2)]
+    [BakingVersion("stitchpunk", 3)]
     public class Baker : Baker<UnitAuthoring> {
 
         public override void Bake(UnitAuthoring authoring) {
             Entity entity = GetEntity(TransformUsageFlags.Dynamic);
             AddComponent(entity, new Unit());
-            GrassTrampleStampBaking.AddDefaultStamp(this, entity, authoring, GrassTrampleStampBaking.DefaultRadiusMetres * Mathf.Max(authoring.transform.lossyScale.x, authoring.transform.lossyScale.z));
+            // Unit is the first stamp owner; Player, Caravan and VehicleRig bakers skip when a UnitAuthoring is on the object.
+            PlayerControllerAuthoring playerController = GetComponent<PlayerControllerAuthoring>(authoring);
+            float stampRadiusMetres = playerController != null
+                ? playerController.bodyBlockRadius
+                : GrassTrampleStampBaking.DefaultRadiusMetres * Mathf.Max(authoring.transform.lossyScale.x, authoring.transform.lossyScale.z);
+            GrassTrampleStampBaking.AddDefaultStamp(this, entity, authoring, stampRadiusMetres);
             AddComponent(entity, new UnitData { unitType = authoring.unitType });
             AddComponent(entity, new UnitAction());
             
