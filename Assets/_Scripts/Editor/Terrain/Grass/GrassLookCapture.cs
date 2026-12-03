@@ -1,0 +1,541 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+
+// Play-mode grass look gate: GrassLookCapture.Begin("<roundLabel>") returns at once, EditorApplication.update drives the rest.
+// Zoom views go through CameraZoomController.SetOffsetInstant on the real follow camera. The zoomed-in view is NOT
+// the FollowZoomedInCamera prefab (it needs a player to follow): the CinemachineBrain is switched off for that one
+// frame and the camera is posed by hand to the prefab's lens (FOV 50, ~7 m, pitch ~15 degrees) around the default view's focus point.
+public static class GrassLookCapture
+{
+    const int RenderWidth = 1600;
+    const int RenderHeight = 900;
+    const int StripCropWidth = 480;
+    const int StripCropHeight = 270;
+    const int SheetCellWidth = 640;
+    const int SheetCellHeight = 360;
+    const int SheetColumns = 3;
+    const int SheetRows = 4;
+    const int StripFrameCount = 6;
+    const double SettleSeconds = 0.7;
+    const double StripIntervalSeconds = 1.0 / 3.0;
+
+    const float NearZoomOffset = 1f;
+    const float DefaultZoomOffset = -16.5f;
+    const float FarZoomOffset = -50f;
+    const float ZoomedInFieldOfView = 50f;
+    const float ZoomedInDistanceMetres = 7f;
+    const float ZoomedInPitchDegrees = 15f;
+
+    const string ReferenceImagePath = "Assets/_Vault/Tasks/References/GrassFeature/Screenshot 2026-12-02 163254.png";
+
+    enum ViewKind { Near, Default, Far, ZoomedIn, Strip }
+
+    struct CaptureStep
+    {
+        public ViewKind kind;
+        public string fileSuffix;
+        public double settleSeconds;
+    }
+
+    static bool isRunning;
+    static string roundLabel;
+    static string outputFolder;
+    static List<CaptureStep> steps;
+    static int stepIndex;
+    static double nextCaptureTime;
+    static Camera gameCamera;
+    static CameraZoomController zoomController;
+    static GrassCarpetRenderer carpetRenderer;
+    static RenderTexture captureTexture;
+    static List<Behaviour> disabledBrains;
+    static Texture2D[] viewFrames;
+    static Texture2D[] stripFrames;
+    static StringBuilder doneReport;
+    static int framesCaptured;
+
+    static Vector3 savedPosition;
+    static Quaternion savedRotation;
+    static float savedFieldOfView;
+    static RenderTexture savedTargetTexture;
+    static float savedZoomCurrentOffset;
+    static Vector3 defaultViewPosition;
+    static Vector3 defaultViewForward;
+
+    static readonly FieldInfo ZoomCurrentOffsetField = typeof(CameraZoomController).GetField("currentOffset", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    public static string Begin(string label)
+    {
+        if (!Application.isPlaying)
+        {
+            Debug.LogError("GrassLookCapture: refused, enter play mode in GrassSandbox first.");
+            return "ERROR: not in play mode";
+        }
+        if (isRunning)
+        {
+            Debug.LogError("GrassLookCapture: refused, a capture is already running.");
+            return "ERROR: already running";
+        }
+        zoomController = UnityEngine.Object.FindFirstObjectByType<CameraZoomController>();
+        gameCamera = Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>();
+        if (zoomController == null || gameCamera == null)
+        {
+            Debug.LogError("GrassLookCapture: refused, no CameraZoomController or Camera in the loaded scenes.");
+            return "ERROR: no follow camera";
+        }
+
+        roundLabel = label;
+        outputFolder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "GrassWeather"));
+        Directory.CreateDirectory(outputFolder);
+        carpetRenderer = UnityEngine.Object.FindFirstObjectByType<GrassCarpetRenderer>();
+
+        steps = new List<CaptureStep>
+        {
+            new CaptureStep { kind = ViewKind.Near, fileSuffix = "near", settleSeconds = SettleSeconds },
+            new CaptureStep { kind = ViewKind.Default, fileSuffix = "default", settleSeconds = SettleSeconds },
+            new CaptureStep { kind = ViewKind.Far, fileSuffix = "far", settleSeconds = SettleSeconds },
+            new CaptureStep { kind = ViewKind.ZoomedIn, fileSuffix = "zoomedin", settleSeconds = SettleSeconds },
+        };
+        for (int stripIndex = 0; stripIndex < StripFrameCount; stripIndex++)
+        {
+            steps.Add(new CaptureStep
+            {
+                kind = ViewKind.Strip,
+                fileSuffix = "strip" + stripIndex,
+                settleSeconds = stripIndex == 0 ? SettleSeconds : StripIntervalSeconds,
+            });
+        }
+
+        savedPosition = gameCamera.transform.position;
+        savedRotation = gameCamera.transform.rotation;
+        savedFieldOfView = gameCamera.fieldOfView;
+        savedTargetTexture = gameCamera.targetTexture;
+        savedZoomCurrentOffset = ZoomCurrentOffsetField != null ? (float)ZoomCurrentOffsetField.GetValue(zoomController) : DefaultZoomOffset;
+        disabledBrains = new List<Behaviour>();
+        viewFrames = new Texture2D[4];
+        stripFrames = new Texture2D[StripFrameCount];
+        framesCaptured = 0;
+        doneReport = new StringBuilder();
+        captureTexture = new RenderTexture(RenderWidth, RenderHeight, 24, RenderTextureFormat.ARGB32);
+
+        stepIndex = 0;
+        ApplyStepSetup(steps[0]);
+        nextCaptureTime = EditorApplication.timeSinceStartup + steps[0].settleSeconds;
+        isRunning = true;
+        EditorApplication.update += OnEditorUpdate;
+        EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+        return Path.Combine(outputFolder, "P3_" + roundLabel + "_sheet.png");
+    }
+
+    static void OnPlayModeStateChanged(PlayModeStateChange change)
+    {
+        if (change == PlayModeStateChange.ExitingPlayMode) Abort("play mode exited mid-run");
+    }
+
+    static void OnEditorUpdate()
+    {
+        if (!isRunning) return;
+        if (!Application.isPlaying || gameCamera == null || zoomController == null)
+        {
+            Abort("play mode or camera went away");
+            return;
+        }
+        if (EditorApplication.timeSinceStartup < nextCaptureTime) return;
+
+        try
+        {
+            CaptureStep step = steps[stepIndex];
+            CaptureCurrentStep(step);
+            stepIndex++;
+            if (stepIndex >= steps.Count)
+            {
+                Finish();
+                return;
+            }
+            ApplyStepSetup(steps[stepIndex]);
+            nextCaptureTime = EditorApplication.timeSinceStartup + steps[stepIndex].settleSeconds;
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+            Abort("exception: " + exception.Message);
+        }
+    }
+
+    static void ApplyStepSetup(CaptureStep step)
+    {
+        if (step.kind == ViewKind.Strip && stepIndex > 0 && steps[stepIndex - 1].kind == ViewKind.Strip) return;
+
+        RestoreBrains();
+        gameCamera.transform.position = savedPosition;
+        gameCamera.transform.rotation = savedRotation;
+        gameCamera.fieldOfView = savedFieldOfView;
+
+        switch (step.kind)
+        {
+            case ViewKind.Near: zoomController.SetOffsetInstant(NearZoomOffset); break;
+            case ViewKind.Default:
+            case ViewKind.Strip: zoomController.SetOffsetInstant(DefaultZoomOffset); break;
+            case ViewKind.Far: zoomController.SetOffsetInstant(FarZoomOffset); break;
+            case ViewKind.ZoomedIn: zoomController.SetOffsetInstant(DefaultZoomOffset); break;
+        }
+    }
+
+    static void CaptureCurrentStep(CaptureStep step)
+    {
+        if (step.kind == ViewKind.ZoomedIn) PoseCameraAsZoomedIn();
+
+        Texture2D frame = RenderFrame();
+        Transform cameraTransform = gameCamera.transform;
+        string viewLine = step.fileSuffix + ": pos=" + cameraTransform.position.ToString("F2") + " fov=" + gameCamera.fieldOfView.ToString("F1")
+            + " euler=" + cameraTransform.eulerAngles.ToString("F1");
+        doneReport.AppendLine(viewLine);
+
+        if (step.kind == ViewKind.Default)
+        {
+            defaultViewPosition = cameraTransform.position;
+            defaultViewForward = cameraTransform.forward;
+        }
+
+        if (step.kind == ViewKind.Strip)
+        {
+            int stripIndex = stepIndex - 4;
+            int cropX = (RenderWidth - StripCropWidth) / 2;
+            int cropY = (RenderHeight - StripCropHeight) / 2;
+            Texture2D crop = CropTexture(frame, cropX, cropY, StripCropWidth, StripCropHeight);
+            UnityEngine.Object.DestroyImmediate(frame);
+            stripFrames[stripIndex] = crop;
+            WritePng(crop, "P3_" + roundLabel + "_" + step.fileSuffix + ".png");
+        }
+        else
+        {
+            viewFrames[stepIndex] = frame;
+            WritePng(frame, "P3_" + roundLabel + "_" + step.fileSuffix + ".png");
+        }
+        framesCaptured++;
+    }
+
+    static Texture2D CropTexture(Texture2D source, int cropX, int cropY, int width, int height)
+    {
+        Texture2D crop = new Texture2D(width, height, TextureFormat.RGB24, false);
+        crop.SetPixels32(ExtractRegion(source, cropX, cropY, width, height));
+        crop.Apply();
+        return crop;
+    }
+
+    static Color32[] ExtractRegion(Texture2D source, int cropX, int cropY, int width, int height)
+    {
+        Color[] region = source.GetPixels(cropX, cropY, width, height);
+        Color32[] converted = new Color32[region.Length];
+        for (int pixelIndex = 0; pixelIndex < region.Length; pixelIndex++) converted[pixelIndex] = region[pixelIndex];
+        return converted;
+    }
+
+    static void PoseCameraAsZoomedIn()
+    {
+        Vector3 focusPoint;
+        if (defaultViewForward.y < -0.01f) focusPoint = defaultViewPosition + defaultViewForward * (-defaultViewPosition.y / defaultViewForward.y);
+        else focusPoint = defaultViewPosition + defaultViewForward * 16.5f;
+        focusPoint.y += 0.5f;
+
+        Vector3 flatForward = new Vector3(defaultViewForward.x, 0f, defaultViewForward.z);
+        flatForward = flatForward.sqrMagnitude < 0.0001f ? Vector3.forward : flatForward.normalized;
+        float pitchRadians = ZoomedInPitchDegrees * Mathf.Deg2Rad;
+        Vector3 cameraPosition = focusPoint - flatForward * (ZoomedInDistanceMetres * Mathf.Cos(pitchRadians)) + Vector3.up * (ZoomedInDistanceMetres * Mathf.Sin(pitchRadians));
+
+        foreach (Behaviour behaviour in gameCamera.GetComponents<Behaviour>())
+        {
+            if (behaviour != null && behaviour.enabled && behaviour.GetType().Name == "CinemachineBrain")
+            {
+                behaviour.enabled = false;
+                disabledBrains.Add(behaviour);
+            }
+        }
+        gameCamera.transform.position = cameraPosition;
+        gameCamera.transform.rotation = Quaternion.LookRotation(focusPoint - cameraPosition, Vector3.up);
+        gameCamera.fieldOfView = ZoomedInFieldOfView;
+    }
+
+    static void RestoreBrains()
+    {
+        if (disabledBrains == null) return;
+        foreach (Behaviour brain in disabledBrains)
+        {
+            if (brain != null) brain.enabled = true;
+        }
+        disabledBrains.Clear();
+    }
+
+    static Texture2D RenderFrame()
+    {
+        RenderTexture previousActive = RenderTexture.active;
+        gameCamera.targetTexture = captureTexture;
+        gameCamera.aspect = RenderWidth / (float)RenderHeight;
+        try
+        {
+            gameCamera.Render();
+            RenderTexture.active = captureTexture;
+            Texture2D frame = new Texture2D(RenderWidth, RenderHeight, TextureFormat.RGB24, false);
+            frame.ReadPixels(new Rect(0, 0, RenderWidth, RenderHeight), 0, 0);
+            frame.Apply();
+            return frame;
+        }
+        finally
+        {
+            RenderTexture.active = previousActive;
+            gameCamera.targetTexture = savedTargetTexture;
+            gameCamera.ResetAspect();
+        }
+    }
+
+    static void WritePng(Texture2D texture, string fileName)
+    {
+        File.WriteAllBytes(Path.Combine(outputFolder, fileName), texture.EncodeToPNG());
+    }
+
+    static void Finish()
+    {
+        string sheetPath = Path.Combine(outputFolder, "P3_" + roundLabel + "_sheet.png");
+        try
+        {
+            BuildContactSheet(sheetPath);
+            AppendGlobalsToReport();
+            doneReport.Insert(0, "frames captured: " + framesCaptured + "\nsheet: " + sheetPath + "\n");
+            File.WriteAllText(Path.Combine(outputFolder, "P3_" + roundLabel + "_done.txt"), doneReport.ToString());
+            Debug.Log("GrassLookCapture: done, " + sheetPath);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+            Abort("exception while building sheet: " + exception.Message);
+            return;
+        }
+        Cleanup();
+    }
+
+    static void Abort(string reason)
+    {
+        Debug.LogWarning("GrassLookCapture: aborted, " + reason);
+        try
+        {
+            if (outputFolder != null && doneReport != null)
+            {
+                doneReport.Insert(0, "ABORTED: " + reason + "\nframes captured: " + framesCaptured + "\n");
+                File.WriteAllText(Path.Combine(outputFolder, "P3_" + roundLabel + "_done.txt"), doneReport.ToString());
+            }
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+        }
+        Cleanup();
+    }
+
+    static void Cleanup()
+    {
+        EditorApplication.update -= OnEditorUpdate;
+        EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+        isRunning = false;
+        RestoreBrains();
+        if (gameCamera != null)
+        {
+            gameCamera.targetTexture = savedTargetTexture;
+            gameCamera.ResetAspect();
+            gameCamera.transform.position = savedPosition;
+            gameCamera.transform.rotation = savedRotation;
+            gameCamera.fieldOfView = savedFieldOfView;
+        }
+        if (zoomController != null) zoomController.SetOffsetInstant(savedZoomCurrentOffset);
+        if (captureTexture != null) UnityEngine.Object.DestroyImmediate(captureTexture);
+        captureTexture = null;
+        DestroyAll(viewFrames);
+        DestroyAll(stripFrames);
+        viewFrames = null;
+        stripFrames = null;
+    }
+
+    static void DestroyAll(Texture2D[] textures)
+    {
+        if (textures == null) return;
+        foreach (Texture2D texture in textures)
+        {
+            if (texture != null) UnityEngine.Object.DestroyImmediate(texture);
+        }
+    }
+
+    static void AppendGlobalsToReport()
+    {
+        doneReport.AppendLine("_StitchWind: " + Shader.GetGlobalVector("_StitchWind").ToString("F3"));
+        doneReport.AppendLine("_StitchWindNoise: " + Shader.GetGlobalVector("_StitchWindNoise").ToString("F3"));
+        string[] toneNames = { "_StitchGrassToneDark", "_StitchGrassToneBase", "_StitchGrassToneLight", "_StitchGrassTonePatch" };
+        foreach (string toneName in toneNames)
+        {
+            Vector4[] values = Shader.GetGlobalVectorArray(toneName);
+            StringBuilder line = new StringBuilder(toneName + ":");
+            if (values != null)
+            {
+                foreach (Vector4 value in values) line.Append(" ").Append(value.ToString("F3"));
+            }
+            doneReport.AppendLine(line.ToString());
+        }
+        doneReport.AppendLine("grass cards built: " + (carpetRenderer != null ? carpetRenderer.TotalBuiltCardCount.ToString() : "no GrassCarpetRenderer"));
+    }
+
+    static void BuildContactSheet(string sheetPath)
+    {
+        int sheetWidth = SheetCellWidth * SheetColumns;
+        int sheetHeight = SheetCellHeight * SheetRows;
+        Color32[] sheetPixels = new Color32[sheetWidth * sheetHeight];
+        Color32 backgroundColour = new Color32(24, 24, 28, 255);
+        for (int pixelIndex = 0; pixelIndex < sheetPixels.Length; pixelIndex++) sheetPixels[pixelIndex] = backgroundColour;
+
+        Texture2D referenceTexture = LoadReferenceTexture();
+        if (referenceTexture != null) DrawCell(sheetPixels, sheetWidth, 0, 0, referenceTexture, "REFERENCE");
+        DrawCell(sheetPixels, sheetWidth, 1, 0, viewFrames[1], "DEFAULT");
+        DrawCell(sheetPixels, sheetWidth, 0, 1, viewFrames[0], "NEAR");
+        DrawCell(sheetPixels, sheetWidth, 1, 1, viewFrames[2], "FAR");
+        DrawCell(sheetPixels, sheetWidth, 2, 1, viewFrames[3], "ZOOMED IN");
+        for (int stripIndex = 0; stripIndex < StripFrameCount; stripIndex++)
+        {
+            DrawCell(sheetPixels, sheetWidth, stripIndex % SheetColumns, 2 + stripIndex / SheetColumns, stripFrames[stripIndex], "STRIP " + stripIndex + " CENTRE CROP");
+        }
+        if (referenceTexture != null) UnityEngine.Object.DestroyImmediate(referenceTexture);
+
+        Texture2D sheet = new Texture2D(sheetWidth, sheetHeight, TextureFormat.RGB24, false);
+        sheet.SetPixels32(sheetPixels);
+        sheet.Apply();
+        File.WriteAllBytes(sheetPath, sheet.EncodeToPNG());
+        UnityEngine.Object.DestroyImmediate(sheet);
+    }
+
+    static Texture2D LoadReferenceTexture()
+    {
+        string absolutePath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ReferenceImagePath));
+        if (!File.Exists(absolutePath))
+        {
+            doneReport.AppendLine("reference image missing: " + absolutePath);
+            return null;
+        }
+        Texture2D texture = new Texture2D(2, 2, TextureFormat.RGB24, false);
+        if (!ImageConversion.LoadImage(texture, File.ReadAllBytes(absolutePath)))
+        {
+            UnityEngine.Object.DestroyImmediate(texture);
+            return null;
+        }
+        return texture;
+    }
+
+    // Row 0 is the TOP row of the sheet; Texture2D pixel rows run bottom-up so the row is flipped here.
+    static void DrawCell(Color32[] sheetPixels, int sheetWidth, int column, int topRow, Texture2D source, string label)
+    {
+        int cellLeft = column * SheetCellWidth;
+        int cellBottom = (SheetRows - 1 - topRow) * SheetCellHeight;
+        float sourceAspect = source.width / (float)source.height;
+        float cellAspect = SheetCellWidth / (float)SheetCellHeight;
+        int drawWidth = sourceAspect > cellAspect ? SheetCellWidth : Mathf.RoundToInt(SheetCellHeight * sourceAspect);
+        int drawHeight = sourceAspect > cellAspect ? Mathf.RoundToInt(SheetCellWidth / sourceAspect) : SheetCellHeight;
+        int offsetX = (SheetCellWidth - drawWidth) / 2;
+        int offsetY = (SheetCellHeight - drawHeight) / 2;
+
+        for (int pixelY = 0; pixelY < drawHeight; pixelY++)
+        {
+            float sampleV = (pixelY + 0.5f) / drawHeight;
+            int rowStart = (cellBottom + offsetY + pixelY) * sheetWidth + cellLeft + offsetX;
+            for (int pixelX = 0; pixelX < drawWidth; pixelX++)
+            {
+                sheetPixels[rowStart + pixelX] = source.GetPixelBilinear((pixelX + 0.5f) / drawWidth, sampleV);
+            }
+        }
+        DrawLabel(sheetPixels, sheetWidth, cellLeft + 6, cellBottom + SheetCellHeight - 24, label);
+    }
+
+    const string GlyphCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.:/ ";
+    static readonly string[] GlyphRowsHex =
+    {
+        "0E11111F111111",
+        "1E11111E11111E",
+        "0E11101010110E",
+        "1E11111111111E",
+        "1F10101E10101F",
+        "1F10101E101010",
+        "0E11101711110F",
+        "1111111F111111",
+        "0E04040404040E",
+        "0702020202120C",
+        "11121418141211",
+        "1010101010101F",
+        "111B1515111111",
+        "11111915131111",
+        "0E11111111110E",
+        "1E11111E101010",
+        "0E11111115120D",
+        "1E11111E141211",
+        "0F10100E01011E",
+        "1F040404040404",
+        "1111111111110E",
+        "11111111110A04",
+        "1111111515150A",
+        "11110A040A1111",
+        "11110A04040404",
+        "1F01020408101F",
+        "0E11131519110E",
+        "040C040404040E",
+        "0E11010204081F",
+        "1F02040201110E",
+        "02060A121F0202",
+        "1F101E0101110E",
+        "0608101E11110E",
+        "1F010204080808",
+        "0E11110E11110E",
+        "0E11110F01020C",
+        "0000001F000000",
+        "0000000000001F",
+        "00000000000C0C",
+        "000C0C000C0C00",
+        "01010204081010",
+        "00000000000000",
+    };
+
+    static void DrawLabel(Color32[] sheetPixels, int sheetWidth, int leftPixel, int bottomPixel, string text)
+    {
+        const int glyphScale = 2;
+        const int glyphAdvance = 6 * glyphScale;
+        string upperText = text.ToUpperInvariant();
+        int backingWidth = upperText.Length * glyphAdvance + 4;
+        FillRectangle(sheetPixels, sheetWidth, leftPixel - 2, bottomPixel - 2, backingWidth, 7 * glyphScale + 4, new Color32(0, 0, 0, 255));
+        for (int characterIndex = 0; characterIndex < upperText.Length; characterIndex++)
+        {
+            int glyphIndex = GlyphCharacters.IndexOf(upperText[characterIndex]);
+            if (glyphIndex < 0) continue;
+            string rowsHex = GlyphRowsHex[glyphIndex];
+            for (int glyphRow = 0; glyphRow < 7; glyphRow++)
+            {
+                int rowBits = Convert.ToInt32(rowsHex.Substring(glyphRow * 2, 2), 16);
+                for (int glyphColumn = 0; glyphColumn < 5; glyphColumn++)
+                {
+                    if ((rowBits & (1 << (4 - glyphColumn))) == 0) continue;
+                    FillRectangle(sheetPixels, sheetWidth,
+                        leftPixel + characterIndex * glyphAdvance + glyphColumn * glyphScale,
+                        bottomPixel + (6 - glyphRow) * glyphScale,
+                        glyphScale, glyphScale, new Color32(255, 255, 255, 255));
+                }
+            }
+        }
+    }
+
+    static void FillRectangle(Color32[] sheetPixels, int sheetWidth, int left, int bottom, int width, int height, Color32 colour)
+    {
+        int sheetHeight = sheetPixels.Length / sheetWidth;
+        for (int pixelY = Mathf.Max(0, bottom); pixelY < Mathf.Min(sheetHeight, bottom + height); pixelY++)
+        {
+            for (int pixelX = Mathf.Max(0, left); pixelX < Mathf.Min(sheetWidth, left + width); pixelX++)
+            {
+                sheetPixels[pixelY * sheetWidth + pixelX] = colour;
+            }
+        }
+    }
+}

@@ -442,17 +442,18 @@ public static class GrassSandboxSceneBuilder
         }
         else
         {
-            settings.cardsPerSquareMetre = 6f;
-            settings.cardWidthMetres = 0.7f;
-            settings.cardHeightMetres = 0.55f;
+            settings.cardsPerSquareMetre = 8f;
+            settings.cardWidthMetres = 0.5f;
+            settings.cardHeightMetres = 0.4f;
             settings.maxBendDegrees = 60f;
             settings.pressChannel = GrassPressChannel.FastB;
             settings.recoverySeconds = 1.5f;
             settings.accentChance = 1f / 60f;
             settings.plantKind = GrassPlantKind.Grass;
-            settings.toneDark = ColourFromHtml("#3f7a1c");
-            settings.toneBase = ColourFromHtml("#5a9a22");
-            settings.toneLight = ColourFromHtml("#7fb62e");
+            // Authored ~0.77x the target lit greens (#3d7a1a, #4f8f1f, #63a326): sunlight + ambient lifts the tone ~1.3x on screen.
+            settings.toneDark = ColourFromHtml("#2f5e14");
+            settings.toneBase = ColourFromHtml("#3d6e18");
+            settings.toneLight = ColourFromHtml("#4c7d1d");
         }
         settings.windFramesPerSecond = 3f;
         AssetDatabase.CreateAsset(settings, SandboxFolder + "/" + assetName + ".asset");
