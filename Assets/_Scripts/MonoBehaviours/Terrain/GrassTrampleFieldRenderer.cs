@@ -98,6 +98,13 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
         RunStep(focusXZ, stepSeconds);
     }
 
+    // Fast channel is B (grass), slow channel is A (wheat); the carpet renderer pushes the active covers' recoverySeconds here.
+    public void SetRecoverySecondsPerChannel(float fastChannelBSeconds, float slowChannelASeconds)
+    {
+        grassRecoverySeconds = fastChannelBSeconds;
+        wheatRecoverySeconds = slowChannelASeconds;
+    }
+
     // A moving point re-queued every frame leaves a trail; the queue is drained by the next step.
     public void DebugStamp(Vector3 worldPosition, Vector2 directionXZ, float radiusMetres)
     {

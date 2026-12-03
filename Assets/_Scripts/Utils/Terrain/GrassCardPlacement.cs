@@ -32,6 +32,12 @@ public static class GrassCardPlacement
     public const int LayerCount = 5;
     public const int VerticesPerCard = 4;
     public const int IndicesPerCard = 6;
+    public const int PlantKindCount = 2;
+
+    public static int IndexRangeStart(int plantKind, int chunkCapacity)
+    {
+        return plantKind * chunkCapacity * IndicesPerCard;
+    }
 
     public static int2 ChunkCoordinateOf(float2 worldXZ)
     {
@@ -69,8 +75,10 @@ public static class GrassCardPlacement
         in NativeArray<byte> coverCells,
         in NativeArray<TerrainTileHeightField> loadedTiles,
         NativeArray<GrassCardVertex> vertices,
-        NativeArray<ushort> indices)
+        NativeArray<ushort> indices,
+        NativeArray<int> cardCountPerKind)
     {
+        for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++) cardCountPerKind[kindIndex] = 0;
         int cellsPerSide = GridCellsPerSide(gridCardsPerSquareMetre);
         int capacity = cellsPerSide * cellsPerSide;
         float spacing = ChunkSizeMetres / cellsPerSide;
@@ -121,7 +129,9 @@ public static class GrassCardPlacement
                 vertices[vertexBase + 2] = new GrassCardVertex { position = root, color = reservedTint, corner = new float2(0.5f, 1f), cardData = cardData };
                 vertices[vertexBase + 3] = new GrassCardVertex { position = root, color = reservedTint, corner = new float2(-0.5f, 1f), cardData = cardData };
 
-                int indexBase = cardCount * IndicesPerCard;
+                int plantKind = math.clamp((int)layer.plantKind, 0, PlantKindCount - 1);
+                int indexBase = IndexRangeStart(plantKind, capacity) + cardCountPerKind[plantKind] * IndicesPerCard;
+                cardCountPerKind[plantKind]++;
                 indices[indexBase + 0] = (ushort)vertexBase;
                 indices[indexBase + 1] = (ushort)(vertexBase + 1);
                 indices[indexBase + 2] = (ushort)(vertexBase + 2);
@@ -146,11 +156,12 @@ public static class GrassCardPlacement
         [ReadOnly] public NativeArray<TerrainTileHeightField> loadedTiles;
         public NativeArray<GrassCardVertex> vertices;
         public NativeArray<ushort> indices;
+        public NativeArray<int> cardCountPerKind;
         public NativeArray<int> cardCountOut;
 
         public void Execute()
         {
-            cardCountOut[0] = FillChunk(chunkCoordinate, seed, gridCardsPerSquareMetre, layerSettings, coverTileCoordinates, coverCells, loadedTiles, vertices, indices);
+            cardCountOut[0] = FillChunk(chunkCoordinate, seed, gridCardsPerSquareMetre, layerSettings, coverTileCoordinates, coverCells, loadedTiles, vertices, indices, cardCountPerKind);
         }
     }
 }

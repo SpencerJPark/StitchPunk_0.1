@@ -17,6 +17,9 @@ Shader "Painted/Grass"
     {
         [NoScaleOffset] _CardShapes ("Card shapes (array)", 2DArray) = "" {}
         _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
+        [HideInInspector] _StitchSrcBlend ("src", Float) = 1
+        [HideInInspector] _StitchDstBlend ("dst", Float) = 0
+        [HideInInspector] _StitchZWriteFlag ("zw", Float) = 1
 
         [Header(Card)]
         _CardSize ("Card size (width, height metres)", Vector) = (0.7, 0.55, 0, 0)
@@ -99,7 +102,8 @@ Shader "Painted/Grass"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
-            ZWrite On
+            ZWrite [_StitchZWriteFlag]
+            Blend [_StitchSrcBlend] [_StitchDstBlend]
             Cull Off
 
             HLSLPROGRAM
@@ -121,6 +125,7 @@ Shader "Painted/Grass"
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #pragma multi_compile _ DOTS_INSTANCING_ON
+            #pragma multi_compile_local _ _STITCH_GRASS_OVERDRAW
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Include/PaintedGroundCore.hlsl"
@@ -247,6 +252,9 @@ Shader "Painted/Grass"
 
                 float4 texel = SAMPLE_TEXTURE2D_ARRAY(_CardShapes, sampler_CardShapes, IN.cardUv, IN.slice);
                 clip(texel.a - _Cutoff);
+#if defined(_STITCH_GRASS_OVERDRAW)
+                return half4(0.1h, 0.1h, 0.1h, 1.0h);
+#endif
 
 #if GRASS_LIGHT_IN_VERTEX
                 float3 litColour = IN.flatColour;

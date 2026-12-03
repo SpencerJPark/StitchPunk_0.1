@@ -7,8 +7,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 // Draws the grass carpet around the camera with pooled dynamic meshes; nothing is saved into the scene.
-// The shader indexes the tone globals per card by plant kind but reads bend, size and press from the material,
-// so a chunk holding both grass and wheat draws with the grass material's response.
+// Each plant kind is its own submesh drawn with that kind's material (bend, size, press); tone globals stay global per kind.
 [ExecuteAlways]
 public class GrassCarpetRenderer : MonoBehaviour
 {
@@ -28,6 +27,9 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int FadeOutDistanceId = Shader.PropertyToID("_FadeOutDistance");
     static readonly int ReferenceDistanceId = Shader.PropertyToID("_ReferenceDistance");
     static readonly int MaxScaleId = Shader.PropertyToID("_MaxScale");
+    static readonly int StitchSrcBlendId = Shader.PropertyToID("_StitchSrcBlend");
+    static readonly int StitchDstBlendId = Shader.PropertyToID("_StitchDstBlend");
+    static readonly int StitchZWriteFlagId = Shader.PropertyToID("_StitchZWriteFlag");
     static readonly int ToneDarkId = Shader.PropertyToID("_StitchGrassToneDark");
     static readonly int ToneBaseId = Shader.PropertyToID("_StitchGrassToneBase");
     static readonly int ToneLightId = Shader.PropertyToID("_StitchGrassToneLight");
@@ -37,6 +39,8 @@ public class GrassCarpetRenderer : MonoBehaviour
     public TerrainPalette palette;
     public TerrainTileData[] coverTileData;
     public bool forceOff;
+    [Tooltip("Debug: additive flat 10 percent white per card so stacked cards read brighter (budget overdraw view).")]
+    public bool overdrawDebug;
     [Tooltip("Hard cap on chunks kept alive, nearest the view centre first. Replaces the old fixed 6-chunk square around the camera.")]
     public int maxRingChunkCount = 400;
     [Tooltip("Ground height the view rays are intersected with to find the camera's focus and footprint.")]
@@ -56,6 +60,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         public NativeArray<GrassCardVertex> vertices;
         public NativeArray<ushort> indices;
         public NativeArray<int> cardCount;
+        public NativeArray<int> cardCountPerKind;
         public JobHandle handle;
         public bool jobRunning;
         public int builtVersion = -1;
@@ -181,15 +186,16 @@ public class GrassCarpetRenderer : MonoBehaviour
         PollFinishedJobs();
         if (forceOff || !hasDrawableData) return;
         if (StrategicZoomState.IsStrategicTarget || StrategicZoomState.Mix01 > 0f) return;
-        Material drawMaterial = plantKindMaterials[(int)GrassPlantKind.Grass] != null ? plantKindMaterials[(int)GrassPlantKind.Grass] : plantKindMaterials[(int)GrassPlantKind.Wheat];
-        if (drawMaterial == null) return;
+        bool anyKindMaterial = false;
+        for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++) anyKindMaterial |= plantKindMaterials[kindIndex] != null;
+        if (!anyKindMaterial) return;
 
         // No camera this frame (blend hand-over): keep the last ring instead of emptying it.
         if (TryGetActiveCamera(out Camera activeCamera)) CollectWantedChunksForCamera(activeCamera);
         else if (wantedChunks.Count == 0) return;
         ReleaseChunksOutsideRing();
         ScheduleChunkJobs();
-        DrawChunks(drawMaterial);
+        DrawChunks();
     }
 
     void ReleaseChunksOutsideRing()
@@ -239,6 +245,7 @@ public class GrassCarpetRenderer : MonoBehaviour
                 vertices = chunk.vertices,
                 indices = chunk.indices,
                 cardCountOut = chunk.cardCount,
+                cardCountPerKind = chunk.cardCountPerKind,
             };
             chunk.handle = job.Schedule();
             chunk.jobRunning = true;
@@ -261,8 +268,9 @@ public class GrassCarpetRenderer : MonoBehaviour
         {
             chunk = new GrassChunk();
             chunk.vertices = new NativeArray<GrassCardVertex>(chunkCapacity * GrassCardPlacement.VerticesPerCard, Allocator.Persistent);
-            chunk.indices = new NativeArray<ushort>(chunkCapacity * GrassCardPlacement.IndicesPerCard, Allocator.Persistent);
+            chunk.indices = new NativeArray<ushort>(chunkCapacity * GrassCardPlacement.IndicesPerCard * GrassCardPlacement.PlantKindCount, Allocator.Persistent);
             chunk.cardCount = new NativeArray<int>(1, Allocator.Persistent);
+            chunk.cardCountPerKind = new NativeArray<int>(GrassCardPlacement.PlantKindCount, Allocator.Persistent);
         }
         chunk.coordinate = coordinate;
         chunk.drawable = false;
@@ -294,10 +302,19 @@ public class GrassCarpetRenderer : MonoBehaviour
 
         MeshUpdateFlags flags = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontResetBoneBounds;
         int vertexCount = cardCount * GrassCardPlacement.VerticesPerCard;
-        int indexCount = cardCount * GrassCardPlacement.IndicesPerCard;
         chunk.mesh.SetVertexBufferData(chunk.vertices, 0, 0, vertexCount, 0, flags);
-        chunk.mesh.SetIndexBufferData(chunk.indices, 0, 0, indexCount, flags);
-        chunk.mesh.SetSubMesh(0, new SubMeshDescriptor(0, indexCount, MeshTopology.Triangles), flags);
+        chunk.mesh.subMeshCount = GrassCardPlacement.PlantKindCount;
+        int packedIndexOffset = 0;
+        for (int kindIndex = 0; kindIndex < GrassCardPlacement.PlantKindCount; kindIndex++)
+        {
+            int kindIndexCount = chunk.cardCountPerKind[kindIndex] * GrassCardPlacement.IndicesPerCard;
+            if (kindIndexCount > 0)
+            {
+                chunk.mesh.SetIndexBufferData(chunk.indices, GrassCardPlacement.IndexRangeStart(kindIndex, chunkCapacity), packedIndexOffset, kindIndexCount, flags);
+            }
+            chunk.mesh.SetSubMesh(kindIndex, new SubMeshDescriptor(packedIndexOffset, kindIndexCount, MeshTopology.Triangles), flags);
+            packedIndexOffset += kindIndexCount;
+        }
 
         float lowestRoot = float.MaxValue;
         float highestRoot = float.MinValue;
@@ -319,20 +336,30 @@ public class GrassCarpetRenderer : MonoBehaviour
 #endif
     }
 
-    void DrawChunks(Material drawMaterial)
+    void DrawChunks()
     {
-        RenderParams renderParams = new RenderParams(drawMaterial)
+        RenderParams[] renderParamsPerKind = new RenderParams[PlantKindCount];
+        for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++)
         {
-            layer = 0,
-            shadowCastingMode = ShadowCastingMode.Off,
-            receiveShadows = false,
-            camera = null,
-        };
+            if (plantKindMaterials[kindIndex] == null) continue;
+            renderParamsPerKind[kindIndex] = new RenderParams(plantKindMaterials[kindIndex])
+            {
+                layer = 0,
+                shadowCastingMode = ShadowCastingMode.Off,
+                receiveShadows = false,
+                camera = null,
+            };
+        }
         foreach (GrassChunk chunk in activeChunks.Values)
         {
             if (!chunk.drawable || chunk.mesh == null) continue;
-            renderParams.worldBounds = chunk.worldBounds;
-            Graphics.RenderMesh(renderParams, chunk.mesh, 0, Matrix4x4.identity);
+            for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++)
+            {
+                if (plantKindMaterials[kindIndex] == null || chunk.mesh.GetSubMesh(kindIndex).indexCount <= 0) continue;
+                RenderParams renderParams = renderParamsPerKind[kindIndex];
+                renderParams.worldBounds = chunk.worldBounds;
+                Graphics.RenderMesh(renderParams, chunk.mesh, kindIndex, Matrix4x4.identity);
+            }
         }
     }
 
@@ -506,6 +533,7 @@ public class GrassCarpetRenderer : MonoBehaviour
     {
         System.HashCode hash = new System.HashCode();
         hash.Add(forceOff);
+        hash.Add(overdrawDebug);
         hash.Add(placementSeed);
         hash.Add(profile.maxGrassCardsPerSquareMetre);
         hash.Add(profile.grassFadeOutDistanceMetres);
@@ -632,7 +660,34 @@ public class GrassCarpetRenderer : MonoBehaviour
         dataVersion++;
 
         RebuildMaterials(profile);
+        PushTrampleRecoveryTimes();
         PushToneGlobals(forceOff);
+    }
+
+    void PushTrampleRecoveryTimes()
+    {
+        GrassTrampleFieldRenderer trampleRenderer = Object.FindFirstObjectByType<GrassTrampleFieldRenderer>();
+        if (trampleRenderer == null) return;
+        float fastChannelSeconds = trampleRenderer.grassRecoverySeconds;
+        float slowChannelSeconds = trampleRenderer.wheatRecoverySeconds;
+        bool foundFast = false;
+        bool foundSlow = false;
+        for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++)
+        {
+            GrassCoverSettings cover = plantKindSettings[kindIndex];
+            if (cover == null) continue;
+            if (!foundFast && cover.pressChannel == GrassPressChannel.FastB)
+            {
+                fastChannelSeconds = cover.recoverySeconds;
+                foundFast = true;
+            }
+            else if (!foundSlow && cover.pressChannel == GrassPressChannel.SlowA)
+            {
+                slowChannelSeconds = cover.recoverySeconds;
+                foundSlow = true;
+            }
+        }
+        trampleRenderer.SetRecoverySecondsPerChannel(fastChannelSeconds, slowChannelSeconds);
     }
 
     void RebuildMaterials(TerrainPlatformProfile profile)
@@ -657,7 +712,17 @@ public class GrassCarpetRenderer : MonoBehaviour
                 plantKindMaterials[kindIndex] = new Material(grassShader) { name = "GrassCarpet" + kindIndex, hideFlags = HideFlags.HideAndDontSave };
             }
             ApplyMaterialSettings(plantKindMaterials[kindIndex], cover, profile);
+            ApplyOverdrawDebug(plantKindMaterials[kindIndex], overdrawDebug);
         }
+    }
+
+    static void ApplyOverdrawDebug(Material material, bool enabled)
+    {
+        if (enabled) material.EnableKeyword("_STITCH_GRASS_OVERDRAW");
+        else material.DisableKeyword("_STITCH_GRASS_OVERDRAW");
+        SetFloatIfPresent(material, StitchSrcBlendId, 1f);
+        SetFloatIfPresent(material, StitchDstBlendId, enabled ? 1f : 0f);
+        SetFloatIfPresent(material, StitchZWriteFlagId, enabled ? 0f : 1f);
     }
 
     static void ApplyMaterialSettings(Material material, GrassCoverSettings cover, TerrainPlatformProfile profile)
@@ -762,6 +827,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         if (chunk.vertices.IsCreated) chunk.vertices.Dispose();
         if (chunk.indices.IsCreated) chunk.indices.Dispose();
         if (chunk.cardCount.IsCreated) chunk.cardCount.Dispose();
+        if (chunk.cardCountPerKind.IsCreated) chunk.cardCountPerKind.Dispose();
         DestroyObject(chunk.mesh);
         chunk.mesh = null;
     }
