@@ -249,3 +249,35 @@ Caravan fix is inferred from the 70 m frame showing full carpet; not checked fro
 
 Next: round 3. Brown show-through root cause, card shadow matching the ground's, sprite orientation and tuft
 shape, a frame that shows the road and the plateau rim.
+
+## 2026-12-02 P3 look round 3: FAIL on the road only (sheet `Logs/GrassWeather/P3_round3_sheet.png`)
+
+Owner input (2026-12-02): "the brown is the road, we will need to change how it works." Open question put to the
+owner: what the road should become. Until answered the run follows rubric G8 (carpet ends cleanly at roads).
+
+Fixed this round: the ground tone overlay read splat `.g` (Forest); grass is `.r` (`PaintedGround.shader:1266`).
+Card lighting moved to the fragment fallback with a `nointerpolation` root so the card takes the ground's soft
+shadow (`GRASS_LIGHT_IN_VERTEX` 1 -> 0, shadow sample lifted 0.05 m). Capture tool gained road edge, plateau rim,
+wheat edge and vehicle (57 m) views.
+Dials: overlay smoothstep (0.1, 0.4) -> (0.0, 0.15); cards grow where splat grass > 0 -> >= 0.15.
+
+| Row | Verdict | Evidence |
+|---|---|---|
+| G1 Carpet | FAIL | brown road shows between cards in the default, near and strip frames |
+| G2 Melt | PASS off the road | cards in the wagon's shadow now match the ground; FAIL on the road band |
+| G3 Patches | PASS | second round running |
+| G4 Silhouette | PARTIAL | rows everywhere; the placeholder sprite is a leaf fan, not a tuft (owner accepted placeholders) |
+| G5 Accents | PASS | second round running |
+| G6 Step | PASS (number) | strip differences 1.9 to 2.9 mean levels |
+| G7 Zoom | PASS on coverage | 18, 40, 57 and 70 m all carpeted; popping not judgeable from stills |
+| G8 Edges | SPLIT | plateau rim clean, nothing overhangs; wheat edge straight; **road: cards stand all over it** |
+| G9 Units | PASS | ankle deep |
+
+Suspicious: `grass cards built` is 23,065 in rounds 2 and 3 although the baker threshold changed. Either the count
+is ring-limited or the new threshold and road mask remove nothing where the road is drawn.
+Vehicle distance (57 m) shows full carpet: the caravan fault is fixed as far as a still at that distance shows.
+Tuft shape verdict (verifier): sprite is not flipped; `grassleaf.png` is itself a leaf fan, and the card is not
+square while the sprite is.
+
+Biggest difference from the reference now: the road band. Next: round 4, cards off the road's real drawn
+footprint, square cards.

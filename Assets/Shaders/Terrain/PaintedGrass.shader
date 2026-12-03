@@ -101,9 +101,11 @@ Shader "Painted/Grass"
             #pragma vertex vert
             #pragma fragment frag
 
-            // Lighting runs in the vertex stage, so _MAIN_LIGHT_SHADOWS_SCREEN (no-LOD screen shadow sample) must NOT be a variant.
-            // To light per pixel instead, comment out the next line.
-            #define GRASS_LIGHT_IN_VERTEX 1
+            // Per-pixel (nointerpolation root) lighting: _SHADOWS_SOFT is a fragment-only variant, so the vertex stage took one hard shadow tap
+            // and cards in a cast shadow went near black while the ground (soft PCF) stayed moderate. Define it as 1 to light in the vertex stage.
+            #define GRASS_LIGHT_IN_VERTEX 0
+            // Root sits exactly on the ground plane; lift the shadow sample so it does not self-shadow.
+            #define GRASS_ROOT_SHADOW_LIFT_METRES 0.05
 
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
@@ -212,7 +214,7 @@ Shader "Painted/Grass"
 
 #if GRASS_LIGHT_IN_VERTEX
                 float3 lighting;
-                PaintedLighting_float(rootWS, float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(rootCS), _AmbientTint.rgb,
+                PaintedLighting_float(rootWS + float3(0.0, GRASS_ROOT_SHADOW_LIFT_METRES, 0.0), float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(rootCS), _AmbientTint.rgb,
                                       _ShadowStrength, _NdotLInfluence, _PointLightBoost, lighting);
                 OUT.flatColour = baseColour * lighting;
 #else
@@ -234,7 +236,7 @@ Shader "Painted/Grass"
                 float3 litColour = IN.flatColour;
 #else
                 float3 lighting;
-                PaintedLighting_float(IN.rootWS, float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
+                PaintedLighting_float(IN.rootWS + float3(0.0, GRASS_ROOT_SHADOW_LIFT_METRES, 0.0), float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
                                       _ShadowStrength, _NdotLInfluence, _PointLightBoost, lighting);
                 float3 litColour = IN.flatColour * lighting;
 #endif

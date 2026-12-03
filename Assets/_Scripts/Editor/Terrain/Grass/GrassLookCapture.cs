@@ -19,7 +19,7 @@ public static class GrassLookCapture
     const int SheetCellWidth = 640;
     const int SheetCellHeight = 360;
     const int SheetColumns = 3;
-    const int SheetRows = 4;
+    const int SheetRows = 6;
     const int StripFrameCount = 6;
     const double SettleSeconds = 0.7;
     const double StripIntervalSeconds = 1.0 / 3.0;
@@ -33,7 +33,20 @@ public static class GrassLookCapture
 
     const string ReferenceImagePath = "Assets/_Vault/Tasks/References/GrassFeature/Screenshot 2026-12-02 163254.png";
 
-    enum ViewKind { Near, Default, Far, ZoomedIn, Strip }
+    // Hand-posed sandbox views. Targets come from GrassSandboxSceneBuilder: road polyline z = -3 + 4 sin(0.08 x), road width 4 m
+    // (TerrainRoadProfile.widthMetres) so the +z edge at x=0 is z=-1 (builder line 619); plateau corners x -34..-8, z 15..38, height 3 m, ramp
+    // centred x=-21 (lines 590-600); wheat field x 12..44, z -40..-12 (line 654).
+    const float PoseFieldOfView = 15f;
+    const float PosePitchDegrees = 26f;
+    const float PoseDistanceMetres = 40f;
+    const float VehicleDistanceMetres = 57f;
+    const int PoseViewCount = 4;
+    const int PoseFirstStepIndex = 4 + StripFrameCount;
+    static readonly Vector3 RoadEdgeTarget = new Vector3(0f, 0f, -1f);
+    static readonly Vector3 PlateauRimTarget = new Vector3(-30f, 1.5f, 15f);
+    static readonly Vector3 WheatEdgeTarget = new Vector3(12f, 0f, -26f);
+
+    enum ViewKind { Near, Default, Far, ZoomedIn, Strip, RoadEdge, PlateauRim, WheatEdge, Vehicle }
 
     struct CaptureStep
     {
@@ -66,6 +79,7 @@ public static class GrassLookCapture
     static Vector3 defaultViewPosition;
     static Vector3 defaultViewForward;
     static Texture2D[] stripFramesThirds;
+    static Texture2D[] poseFrames;
     static Vector3 zoomLookTarget;
     static Vector3 zoomSetupPosition;
     static Vector3 zoomLastSamplePosition;
@@ -121,6 +135,12 @@ public static class GrassLookCapture
                 settleSeconds = stripIndex == 0 ? SettleSeconds : StripIntervalSeconds,
             });
         }
+
+        steps.Add(new CaptureStep { kind = ViewKind.RoadEdge, fileSuffix = "roadedge", settleSeconds = SettleSeconds });
+        steps.Add(new CaptureStep { kind = ViewKind.PlateauRim, fileSuffix = "plateaurim", settleSeconds = SettleSeconds });
+        steps.Add(new CaptureStep { kind = ViewKind.WheatEdge, fileSuffix = "wheatedge", settleSeconds = SettleSeconds });
+        steps.Add(new CaptureStep { kind = ViewKind.Vehicle, fileSuffix = "vehicle", settleSeconds = SettleSeconds });
+        poseFrames = new Texture2D[PoseViewCount];
 
         savedPosition = gameCamera.transform.position;
         savedRotation = gameCamera.transform.rotation;
@@ -208,7 +228,7 @@ public static class GrassLookCapture
             case ViewKind.Default:
             case ViewKind.Strip: zoomController.SetOffsetInstant(DefaultZoomOffset); break;
             case ViewKind.Far: zoomController.SetOffsetInstant(FarZoomOffset); break;
-            case ViewKind.ZoomedIn: zoomController.SetOffsetInstant(DefaultZoomOffset); break;
+            default: zoomController.SetOffsetInstant(DefaultZoomOffset); break;
         }
         zoomSetupPosition = gameCamera.transform.position;
         zoomLastSamplePosition = zoomSetupPosition;
@@ -253,6 +273,8 @@ public static class GrassLookCapture
         string zoomPath = null;
         if (IsZoomView(step.kind)) zoomPath = PoseZoomViewOrFallBack(step.kind);
         if (step.kind == ViewKind.ZoomedIn) PoseCameraAsZoomedIn();
+        bool isPoseView = step.kind >= ViewKind.RoadEdge;
+        if (isPoseView) PoseCameraForSandboxView(step.kind);
 
         Texture2D frame = RenderFrame();
         Transform cameraTransform = gameCamera.transform;
@@ -278,6 +300,11 @@ public static class GrassLookCapture
             stripFramesThirds[stripIndex] = thirdsCrop;
             WritePng(crop, "P3_" + roundLabel + "_" + step.fileSuffix + ".png");
             WritePng(thirdsCrop, "P3_" + roundLabel + "_" + step.fileSuffix + "_thirds.png");
+        }
+        else if (isPoseView)
+        {
+            poseFrames[stepIndex - PoseFirstStepIndex] = frame;
+            WritePng(frame, "P3_" + roundLabel + "_" + step.fileSuffix + ".png");
         }
         else
         {
@@ -319,6 +346,32 @@ public static class GrassLookCapture
         gameCamera.transform.position = cameraPosition;
         gameCamera.transform.rotation = Quaternion.LookRotation(focusPoint - cameraPosition, Vector3.up);
         gameCamera.fieldOfView = ZoomedInFieldOfView;
+    }
+
+    static void PoseCameraForSandboxView(ViewKind kind)
+    {
+        Vector3 flatForward = new Vector3(defaultViewForward.x, 0f, defaultViewForward.z);
+        flatForward = flatForward.sqrMagnitude < 0.0001f ? Vector3.forward : flatForward.normalized;
+        float yawDegrees = Mathf.Atan2(flatForward.x, flatForward.z) * Mathf.Rad2Deg;
+        Vector3 lookTarget = zoomLookTarget;
+        float pitchDegrees = PosePitchDegrees;
+        float distanceMetres = PoseDistanceMetres;
+        switch (kind)
+        {
+            case ViewKind.RoadEdge: lookTarget = RoadEdgeTarget; break;
+            case ViewKind.PlateauRim: lookTarget = PlateauRimTarget; yawDegrees = 0f; break;
+            case ViewKind.WheatEdge: lookTarget = WheatEdgeTarget; break;
+            case ViewKind.Vehicle:
+                // No follow-camera pitch is authored in code, so the default view's own pitch stands in for it.
+                pitchDegrees = defaultViewForward.y < -0.01f ? Mathf.Asin(-defaultViewForward.y) * Mathf.Rad2Deg : PosePitchDegrees;
+                distanceMetres = VehicleDistanceMetres;
+                break;
+        }
+        Quaternion rotation = Quaternion.Euler(pitchDegrees, yawDegrees, 0f);
+        DisableCinemachineBrains();
+        gameCamera.transform.rotation = rotation;
+        gameCamera.transform.position = lookTarget - rotation * Vector3.forward * distanceMetres;
+        gameCamera.fieldOfView = PoseFieldOfView;
     }
 
     static void RestoreBrains()
@@ -510,6 +563,11 @@ public static class GrassLookCapture
         for (int stripIndex = 0; stripIndex < StripFrameCount; stripIndex++)
         {
             DrawCell(sheetPixels, sheetWidth, stripIndex % SheetColumns, 2 + stripIndex / SheetColumns, stripFrames[stripIndex], "STRIP " + stripIndex + " CENTRE CROP");
+        }
+        string[] poseLabels = { "ROAD EDGE", "PLATEAU RIM", "WHEAT EDGE", "VEHICLE" };
+        for (int poseIndex = 0; poseIndex < PoseViewCount; poseIndex++)
+        {
+            DrawCell(sheetPixels, sheetWidth, poseIndex % SheetColumns, 4 + poseIndex / SheetColumns, poseFrames[poseIndex], poseLabels[poseIndex]);
         }
         if (referenceTexture != null) UnityEngine.Object.DestroyImmediate(referenceTexture);
 

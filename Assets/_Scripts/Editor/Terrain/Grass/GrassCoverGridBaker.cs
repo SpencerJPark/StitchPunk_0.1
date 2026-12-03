@@ -5,6 +5,8 @@ using UnityEngine;
 public static class GrassCoverGridBaker
 {
     private const float EdgeMarginMetres = 0.5f;
+    // Must match the ground shader's grass tone overlay, which reaches full strength at splat grass 0.15.
+    private const float GrassCardMinimumSplatValue = 0.15f;
 
     public static void BakeTile(TerrainTile tile)
     {
@@ -81,7 +83,7 @@ public static class GrassCoverGridBaker
                 }
 
                 byte dominantLayerIndex = 0;
-                if (grass > 0f) dominantLayerIndex = 1;
+                if (grass >= GrassCardMinimumSplatValue) dominantLayerIndex = 1;
                 else if (forest > 0f) dominantLayerIndex = 2;
                 else if (stone > 0f) dominantLayerIndex = 3;
                 else if (special1 > 0f) dominantLayerIndex = 4;
