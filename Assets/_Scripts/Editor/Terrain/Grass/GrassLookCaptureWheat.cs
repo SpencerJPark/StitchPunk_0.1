@@ -12,6 +12,11 @@ public static partial class GrassLookCapture
     enum WheatPhase { Settle, StandingStrip, EdgeSettle, WalkSettle, Walk, Wait, CircleStrip }
 
     const float WheatCircleRadiusMetres = 5f;
+    const byte WheatCoverLayerByte = 4;
+    const byte GrassCoverLayerByte = 1;
+    const float WheatCircleRectangleSideMetres = 10f;
+    const float TrampleRectangleLongSideMetres = 14f;
+    const float TrampleRectangleShortSideMetres = 6f;
     const double WheatWalkSeconds = 6.0;
     const int WheatRingSamplePoints = 24;
     const float WheatInsideHalfSideMetres = 3f;
@@ -86,6 +91,11 @@ public static partial class GrassLookCapture
         wheatCrops = new Texture2D[WheatFrameCount];
         wheatEdgeFrame = null;
         wheatStatLines = new List<string>();
+        WheatFieldCentre = WheatFieldDefaultCentre;
+        Vector3 chosenWheatCircleCentre;
+        bool wheatCircleFound = TryFindUniformCoverRectangle(WheatCoverLayerByte, WheatCircleRectangleSideMetres, WheatCircleRectangleSideMetres, WheatFieldDefaultCentre, out chosenWheatCircleCentre);
+        if (wheatCircleFound) WheatFieldCentre = chosenWheatCircleCentre;
+        wheatStatLines.Add(DescribeCoverRectangleSearch("wheat circle", WheatCoverLayerByte, WheatCircleRectangleSideMetres, WheatCircleRectangleSideMetres, wheatCircleFound, chosenWheatCircleCentre));
         wheatStripIndex = 0;
         wheatFrameCursor = 0;
 
@@ -117,6 +127,86 @@ public static partial class GrassLookCapture
         EditorApplication.update += OnWheatUpdate;
         EditorApplication.playModeStateChanged += OnWheatPlayModeStateChanged;
         return sheetPath;
+    }
+
+    const float CoverRectangleSearchRadiusMetres = 60f;
+    const float CoverRectangleCandidateStepMetres = 1f;
+
+    static Dictionary<Vector2Int, TerrainTileData> BuildCoverTilesByCoordinate()
+    {
+        Dictionary<Vector2Int, TerrainTileData> tilesByCoordinate = new Dictionary<Vector2Int, TerrainTileData>();
+        if (carpetRenderer == null || carpetRenderer.coverTileData == null) return tilesByCoordinate;
+        foreach (TerrainTileData tileData in carpetRenderer.coverTileData)
+        {
+            if (tileData != null) tilesByCoordinate[tileData.coordinate] = tileData;
+        }
+        return tilesByCoordinate;
+    }
+
+    // Finds the centre nearest the target of a sizeX by sizeZ axis-aligned rectangle whose every 0.5 m cover cell holds the layer byte.
+    // A summed-area table of matching cells makes each candidate an O(1) check.
+    static bool TryFindUniformCoverRectangle(byte layerByte, float sizeXMetres, float sizeZMetres, Vector3 target, out Vector3 centre)
+    {
+        centre = target;
+        Dictionary<Vector2Int, TerrainTileData> tilesByCoordinate = BuildCoverTilesByCoordinate();
+        if (tilesByCoordinate.Count == 0) return false;
+
+        float originX = Mathf.Floor(target.x - CoverRectangleSearchRadiusMetres);
+        float originZ = Mathf.Floor(target.z - CoverRectangleSearchRadiusMetres);
+        int cellsPerSide = Mathf.CeilToInt(CoverRectangleSearchRadiusMetres * 2f / CoverCellMetres) + 2;
+        int tableStride = cellsPerSide + 1;
+        int[] matchingCellsBefore = new int[tableStride * tableStride];
+        for (int row = 0; row < cellsPerSide; row++)
+        {
+            float cellCentreZ = originZ + (row + 0.5f) * CoverCellMetres;
+            for (int column = 0; column < cellsPerSide; column++)
+            {
+                float cellCentreX = originX + (column + 0.5f) * CoverCellMetres;
+                int matches = LookUpCoverLayerByte(tilesByCoordinate, cellCentreX, cellCentreZ) == layerByte ? 1 : 0;
+                matchingCellsBefore[(row + 1) * tableStride + column + 1] = matches
+                    + matchingCellsBefore[row * tableStride + column + 1]
+                    + matchingCellsBefore[(row + 1) * tableStride + column]
+                    - matchingCellsBefore[row * tableStride + column];
+            }
+        }
+
+        int rectangleCellsX = Mathf.RoundToInt(sizeXMetres / CoverCellMetres);
+        int rectangleCellsZ = Mathf.RoundToInt(sizeZMetres / CoverCellMetres);
+        int candidatesPerSide = Mathf.FloorToInt(CoverRectangleSearchRadiusMetres * 2f / CoverRectangleCandidateStepMetres);
+        float bestDistanceSquared = float.MaxValue;
+        bool found = false;
+        for (int candidateRow = 0; candidateRow <= candidatesPerSide; candidateRow++)
+        {
+            float candidateZ = originZ + candidateRow * CoverRectangleCandidateStepMetres;
+            int firstRow = Mathf.RoundToInt((candidateZ - sizeZMetres * 0.5f - originZ) / CoverCellMetres);
+            if (firstRow < 0 || firstRow + rectangleCellsZ > cellsPerSide) continue;
+            for (int candidateColumn = 0; candidateColumn <= candidatesPerSide; candidateColumn++)
+            {
+                float candidateX = originX + candidateColumn * CoverRectangleCandidateStepMetres;
+                int firstColumn = Mathf.RoundToInt((candidateX - sizeXMetres * 0.5f - originX) / CoverCellMetres);
+                if (firstColumn < 0 || firstColumn + rectangleCellsX > cellsPerSide) continue;
+                float deltaX = candidateX - target.x;
+                float deltaZ = candidateZ - target.z;
+                float distanceSquared = deltaX * deltaX + deltaZ * deltaZ;
+                if (distanceSquared >= bestDistanceSquared) continue;
+                int matchingCells = matchingCellsBefore[(firstRow + rectangleCellsZ) * tableStride + firstColumn + rectangleCellsX]
+                    - matchingCellsBefore[firstRow * tableStride + firstColumn + rectangleCellsX]
+                    - matchingCellsBefore[(firstRow + rectangleCellsZ) * tableStride + firstColumn]
+                    + matchingCellsBefore[firstRow * tableStride + firstColumn];
+                if (matchingCells != rectangleCellsX * rectangleCellsZ) continue;
+                bestDistanceSquared = distanceSquared;
+                centre = new Vector3(candidateX, 0f, candidateZ);
+                found = true;
+            }
+        }
+        return found;
+    }
+
+    static string DescribeCoverRectangleSearch(string name, byte layerByte, float sizeXMetres, float sizeZMetres, bool found, Vector3 centre)
+    {
+        string size = sizeXMetres.ToString("F0") + "x" + sizeZMetres.ToString("F0");
+        if (!found) return "RECT " + name + " layer " + layerByte + " size " + size + ": NONE FOUND, fell back to the fixed aim";
+        return "RECT " + name + " layer " + layerByte + " size " + size + " centre x=" + centre.x.ToString("F1") + " z=" + centre.z.ToString("F1");
     }
 
     static void PoseWheatCameraOnFieldCentre()

@@ -38,12 +38,13 @@ public static class GrassCardShapeSetBuilder
             }
         }
 
-        int sliceWidth = Mathf.RoundToInt(orderedSprites[0].textureRect.width);
-        int sliceHeight = Mathf.RoundToInt(orderedSprites[0].textureRect.height);
+        // sprite.rect is the full sprite region; textureRect is the trimmed mesh bounds and differs per sprite.
+        int sliceWidth = Mathf.RoundToInt(orderedSprites[0].rect.width);
+        int sliceHeight = Mathf.RoundToInt(orderedSprites[0].rect.height);
         for (int spriteIndex = 1; spriteIndex < orderedSprites.Count; spriteIndex++)
         {
-            int width = Mathf.RoundToInt(orderedSprites[spriteIndex].textureRect.width);
-            int height = Mathf.RoundToInt(orderedSprites[spriteIndex].textureRect.height);
+            int width = Mathf.RoundToInt(orderedSprites[spriteIndex].rect.width);
+            int height = Mathf.RoundToInt(orderedSprites[spriteIndex].rect.height);
             if (width != sliceWidth || height != sliceHeight)
             {
                 Debug.LogError("GrassCardShapeSetBuilder: sprite '" + orderedSprites[spriteIndex].name + "' is " + width + "x" + height
@@ -66,7 +67,7 @@ public static class GrassCardShapeSetBuilder
             Graphics.Blit(sourceTexture, blitTarget);
             RenderTexture.active = blitTarget;
 
-            Rect region = sprite.textureRect;
+            Rect region = sprite.rect;
             Texture2D readback = new Texture2D(sliceWidth, sliceHeight, TextureFormat.RGBA32, false, false);
             readback.ReadPixels(new Rect(region.x, region.y, sliceWidth, sliceHeight), 0, 0);
             readback.Apply(false, false);
