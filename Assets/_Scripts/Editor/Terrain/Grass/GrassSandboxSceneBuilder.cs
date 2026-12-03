@@ -20,6 +20,10 @@ public static class GrassSandboxSceneBuilder
     const string FollowCameraPrefabPath = "Assets/Prefabs/SetUp/FollowCamera.prefab";
     const string GrassLeafPath = "Assets/Textures/Terrain/Grass/Placeholder/grassleaf.png";
     const string AccentLeafPath = "Assets/Textures/Terrain/Grass/Placeholder/accentleaf.png";
+    const string TemplateScenePath = "Assets/Scenes/TerrainWorld.unity";
+    const string TemplateGameplaySubSceneName = "TerrainWorld_Sub";
+    const string SandboxSubScenePath = "Assets/Scenes/SubScenes/GrassSandbox_Sub.unity";
+    const string SandboxSubSceneName = "GrassSandbox_Sub";
     const float PlateauHeightMetres = 3f;
     const int UnitCount = 20;
 
@@ -39,14 +43,29 @@ public static class GrassSandboxSceneBuilder
 
         StringBuilder report = new StringBuilder();
         string previousRootFolderOverride = TerrainTileAssets.RootFolderOverride;
+        Dictionary<Scene, bool> foreignSceneDirtyBeforeRun = new Dictionary<Scene, bool>();
+        for (int sceneIndex = 0; sceneIndex < SceneManager.sceneCount; sceneIndex++)
+        {
+            Scene loadedScene = SceneManager.GetSceneAt(sceneIndex);
+            if (loadedScene.path != ScenePath) foreignSceneDirtyBeforeRun[loadedScene] = loadedScene.isDirty;
+        }
+        HashSet<int> foreignRootsBeforeRun = new HashSet<int>();
         try
         {
+            // A failed earlier run can leave a Tile_ SubScene object (and its TerrainWorld parent) in a foreign scene; remove those before the folder they point at is deleted.
+            RemoveStraySandboxTileSubScenes(report);
+            foreach (Scene foreignScene in foreignSceneDirtyBeforeRun.Keys)
+                if (foreignScene.isLoaded) foreach (GameObject rootObject in foreignScene.GetRootGameObjects()) foreignRootsBeforeRun.Add(rootObject.GetEntityId().GetHashCode());
             if (AssetDatabase.IsValidFolder(SandboxFolder)) AssetDatabase.DeleteAsset(SandboxFolder);
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null) AssetDatabase.DeleteAsset(ScenePath);
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(SandboxSubScenePath) != null) AssetDatabase.DeleteAsset(SandboxSubScenePath);
             EnsureFolder(TileFolder);
 
-            Scene sandboxScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            // The template is the playable world shell (managers, UI, camera, gameplay subscene); it is copied and the copy opened additively.
+            if (!AssetDatabase.CopyAsset(TemplateScenePath, ScenePath)) throw new System.Exception("could not copy " + TemplateScenePath + " to " + ScenePath);
+            Scene sandboxScene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
             SceneManager.SetActiveScene(sandboxScene);
+            StripTemplateTerrainContent(sandboxScene, report);
             EditorSceneManager.SaveScene(sandboxScene, ScenePath);
             TerrainTileAssets.RootFolderOverride = TileFolder;
 
@@ -70,15 +89,31 @@ public static class GrassSandboxSceneBuilder
             foreach (TerrainTile tile in tiles) GrassCoverGridBaker.BakeTile(tile);
             report.AppendLine("grass cover grid baked on " + tiles.Count + " tiles");
 
-            int convertedCount = 0;
-            foreach (TerrainTile tile in tiles)
-                if (TerrainTileCreator.ConvertToTileScene(tile, true) != null) convertedCount++;
-            report.AppendLine("tiles converted to subscenes=" + convertedCount + " (SubScene objects live under TerrainWorld in the sandbox scene)");
+            // Converting destroys the tile GameObjects (their scene closes), so nothing may touch the tiles list afterwards.
+            int tileCount = tiles.Count;
+            List<SubScene> tileSubScenes = new List<SubScene>();
+            for (int tileIndex = 0; tileIndex < tileCount; tileIndex++)
+            {
+                // ConvertToTileScene opens a temporary additive scene (which becomes active) and closes it, after which Unity
+                // falls back to another loaded scene and the function reads THAT as active. Sandbox at index 0 steers the fallback; the move below is the guarantee.
+                EditorSceneManager.MoveSceneBefore(sandboxScene, SceneManager.GetSceneAt(0));
+                SceneManager.SetActiveScene(sandboxScene);
+                SubScene tileSubScene = TerrainTileCreator.ConvertToTileScene(tiles[tileIndex], false);
+                if (tileSubScene == null) continue;
+                MoveTileSubSceneIntoSandbox(tileSubScene, sandboxScene, foreignRootsBeforeRun);
+                if (tileSubScene.gameObject.scene != sandboxScene) throw new System.Exception("tile SubScene " + tileSubScene.name + " landed in scene '" + tileSubScene.gameObject.scene.name + "' instead of the sandbox and could not be moved");
+                tileSubScenes.Add(tileSubScene);
+            }
+            report.AppendLine("tiles converted to subscenes=" + tileSubScenes.Count + " (SubScene objects under TerrainWorld in the sandbox scene)");
 
+            SceneManager.SetActiveScene(sandboxScene);
+            ForkGameplaySubScene(sandboxScene, tileSubScenes, report);
             EditorSceneManager.SaveScene(sandboxScene, ScenePath);
-            report.AppendLine("saved " + ScenePath + " (left loaded additively)");
+            Unity.Scenes.Editor.SubSceneUtility.EditScene(tileSubScenes.ToArray());
+            report.AppendLine("saved " + ScenePath + " (left loaded additively, tile subscenes opened for edit)");
+            AppendSelfCheck(report, palette, tileSubScenes.Count, sandboxScene);
             report.AppendLine("reused: TerrainTileCreator.CreateTile/ConvertToTileScene, TerrainTileAssets, TerrainTileBuilder.Rebuild, EdgeRecreationScenes.CreatePlateau, TerrainTestWorldContent.CreateRoad, TerrainRoadBaker.BakeTile, TerrainCompositor.Composite, GrassCardShapeSetBuilder.Rebuild, GrassCoverGridBaker.BakeTile");
-            report.AppendLine("MISSING: wheat is hand paint (paintOverlay), not a TerrainArea recipe; units are one persistent spawn marker (spawns only at runtime once the tile subscene bakes). Director: open Assets/Scenes/GrassSandbox.unity, make sure Tile_* subscenes are loaded, enter Play.");
+            report.AppendLine("MISSING: wheat is hand paint (paintOverlay), not a TerrainArea recipe; units are one persistent spawn marker (spawns only at runtime once the tile subscene bakes). Play streams the tiles from the forked gameplay subscene " + SandboxSubSceneName + ".");
         }
         catch (System.Exception exception)
         {
@@ -87,25 +122,288 @@ public static class GrassSandboxSceneBuilder
         finally
         {
             TerrainTileAssets.RootFolderOverride = previousRootFolderOverride;
+            try
+            {
+                RemoveStraySandboxTileSubScenes(report);
+                RemoveEmptyTerrainWorldRootsCreatedByThisRun(foreignRootsBeforeRun);
+                foreach (KeyValuePair<Scene, bool> sceneEntry in foreignSceneDirtyBeforeRun)
+                    if (!sceneEntry.Value && sceneEntry.Key.isLoaded && sceneEntry.Key.isDirty) TryClearSceneDirtiness(sceneEntry.Key);
+            }
+            catch (System.Exception cleanupException)
+            {
+                report.AppendLine("ERROR during cleanup: " + cleanupException.Message);
+            }
             if (originalActiveScene.IsValid() && originalActiveScene.isLoaded) SceneManager.SetActiveScene(originalActiveScene);
+            report.AppendLine("SELFCHECK_FINAL " + DescribeActiveAndDirtyForeignScenes());
         }
         return report.ToString();
     }
 
-    // Only a clean, already-loaded sandbox scene is closed; anything else of ours that is dirty stops the build.
-    static string CloseOrRefuseExistingSandboxScene()
+    static string DescribeActiveAndDirtyForeignScenes()
+    {
+        List<string> dirtyForeignSceneNames = new List<string>();
+        for (int sceneIndex = 0; sceneIndex < SceneManager.sceneCount; sceneIndex++)
+        {
+            Scene loadedScene = SceneManager.GetSceneAt(sceneIndex);
+            bool isOwnedScene = loadedScene.path == ScenePath || loadedScene.path == SandboxSubScenePath || loadedScene.path.StartsWith(TileFolder + "/");
+            if (!isOwnedScene && loadedScene.isDirty) dirtyForeignSceneNames.Add(loadedScene.name);
+        }
+        return "activeScene=" + SceneManager.GetActiveScene().name + " dirtyNonSandboxScenes=[" + string.Join(",", dirtyForeignSceneNames) + "] (expected none)";
+    }
+
+    // Roots only can move between scenes, so a SubScene object under a TerrainWorld root takes the root's place: reparented under the sandbox's own TerrainWorld, or the whole root moves.
+    static void MoveTileSubSceneIntoSandbox(SubScene tileSubScene, Scene sandboxScene, HashSet<int> foreignRootsBeforeRun)
+    {
+        GameObject subSceneObject = tileSubScene.gameObject;
+        if (subSceneObject.scene == sandboxScene) return;
+        Transform worldRoot = subSceneObject.transform.parent;
+        Scene wrongScene = subSceneObject.scene;
+        Transform sandboxWorldRoot = null;
+        foreach (GameObject rootObject in sandboxScene.GetRootGameObjects())
+            if (rootObject.name == worldRoot.name && rootObject.transform != worldRoot) sandboxWorldRoot = rootObject.transform;
+
+        bool worldRootIsPreExistingForeign = foreignRootsBeforeRun.Contains(worldRoot.gameObject.GetEntityId().GetHashCode());
+        if (sandboxWorldRoot == null && !worldRootIsPreExistingForeign)
+        {
+            // Root was created by ConvertToTileScene, so it moves whole.
+            SceneManager.MoveGameObjectToScene(worldRoot.gameObject, sandboxScene);
+            return;
+        }
+        if (sandboxWorldRoot == null)
+        {
+            GameObject newWorldRoot = new GameObject(worldRoot.name);
+            SceneManager.MoveGameObjectToScene(newWorldRoot, sandboxScene);
+            sandboxWorldRoot = newWorldRoot.transform;
+        }
+        subSceneObject.transform.SetParent(null, true);
+        SceneManager.MoveGameObjectToScene(subSceneObject, sandboxScene);
+        subSceneObject.transform.SetParent(sandboxWorldRoot, false);
+        if (wrongScene.isLoaded && worldRoot.childCount == 0 && !foreignRootsBeforeRun.Contains(worldRoot.gameObject.GetEntityId().GetHashCode()))
+            Object.DestroyImmediate(worldRoot.gameObject);
+        EditorSceneManager.MarkSceneDirty(sandboxScene);
+    }
+
+    static void RemoveEmptyTerrainWorldRootsCreatedByThisRun(HashSet<int> foreignRootsBeforeRun)
     {
         for (int sceneIndex = 0; sceneIndex < SceneManager.sceneCount; sceneIndex++)
         {
             Scene loadedScene = SceneManager.GetSceneAt(sceneIndex);
-            if (loadedScene.path != ScenePath) continue;
-            if (loadedScene.isDirty) return "REFUSED: " + ScenePath + " is loaded with unsaved changes; save or close it first.";
-            if (SceneManager.sceneCount == 1) return "REFUSED: the sandbox is the only open scene, cannot close it.";
-            if (SceneManager.GetActiveScene() == loadedScene) return "REFUSED: the sandbox is the active scene; make another scene active first.";
-            EditorSceneManager.CloseScene(loadedScene, true);
-            break;
+            if (loadedScene.path == ScenePath || loadedScene.path == SandboxSubScenePath || loadedScene.path.StartsWith(TileFolder + "/")) continue;
+            foreach (GameObject rootObject in loadedScene.GetRootGameObjects())
+            {
+                bool createdByThisRun = !foreignRootsBeforeRun.Contains(rootObject.GetEntityId().GetHashCode());
+                if (createdByThisRun && rootObject.name == "TerrainWorld" && rootObject.transform.childCount == 0) Object.DestroyImmediate(rootObject);
+            }
         }
+    }
+
+    // Leftovers of an earlier failed run: SubScene objects in foreign scenes that point into the sandbox tile folder.
+    static void RemoveStraySandboxTileSubScenes(StringBuilder report)
+    {
+        for (int sceneIndex = 0; sceneIndex < SceneManager.sceneCount; sceneIndex++)
+        {
+            Scene loadedScene = SceneManager.GetSceneAt(sceneIndex);
+            if (!loadedScene.isLoaded || loadedScene.path == ScenePath || loadedScene.path == SandboxSubScenePath || loadedScene.path.StartsWith(TileFolder + "/")) continue;
+            foreach (GameObject rootObject in loadedScene.GetRootGameObjects())
+            {
+                foreach (SubScene strayCandidate in rootObject.GetComponentsInChildren<SubScene>(true))
+                {
+                    string subScenePath = strayCandidate.SceneAsset != null ? AssetDatabase.GetAssetPath(strayCandidate.SceneAsset) : "";
+                    bool pointsIntoSandbox = subScenePath.StartsWith(TileFolder + "/") || (strayCandidate.SceneAsset == null && strayCandidate.name.StartsWith("Tile_"));
+                    if (!pointsIntoSandbox) continue;
+                    Transform strayParent = strayCandidate.transform.parent;
+                    report.AppendLine("removed stray " + strayCandidate.name + " from scene " + loadedScene.name);
+                    Object.DestroyImmediate(strayCandidate.gameObject);
+                    if (strayParent != null && strayParent.childCount == 0 && strayParent.parent == null && strayParent.name == "TerrainWorld") Object.DestroyImmediate(strayParent.gameObject);
+                }
+            }
+        }
+    }
+
+    // ClearSceneDirtiness is not public API in every Unity version, so it is looked up and skipped when absent.
+    static void TryClearSceneDirtiness(Scene scene)
+    {
+        System.Reflection.MethodInfo clearMethod = typeof(EditorSceneManager).GetMethod("ClearSceneDirtiness", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+        if (clearMethod != null) clearMethod.Invoke(null, new object[] { scene });
+    }
+
+    // Only clean scenes owned by the sandbox (its scene, its gameplay subscene, its tile scenes) are closed; anything of ours that is dirty stops the build.
+    static string CloseOrRefuseExistingSandboxScene()
+    {
+        List<Scene> ownedScenes = new List<Scene>();
+        Scene sandboxLoaded = default(Scene);
+        for (int sceneIndex = 0; sceneIndex < SceneManager.sceneCount; sceneIndex++)
+        {
+            Scene loadedScene = SceneManager.GetSceneAt(sceneIndex);
+            bool isSandboxScene = loadedScene.path == ScenePath;
+            bool isOwnedSubScene = loadedScene.path == SandboxSubScenePath || loadedScene.path.StartsWith(TileFolder + "/");
+            if (!isSandboxScene && !isOwnedSubScene) continue;
+            if (loadedScene.isDirty) return "REFUSED: " + loadedScene.path + " is loaded with unsaved changes; save or close it first.";
+            if (isSandboxScene) sandboxLoaded = loadedScene;
+            else ownedScenes.Add(loadedScene);
+        }
+        if (sandboxLoaded.IsValid())
+        {
+            if (SceneManager.sceneCount == 1) return "REFUSED: the sandbox is the only open scene, cannot close it.";
+            if (SceneManager.GetActiveScene() == sandboxLoaded) return "REFUSED: the sandbox is the active scene; make another scene active first.";
+        }
+        foreach (Scene ownedScene in ownedScenes) EditorSceneManager.CloseScene(ownedScene, true);
+        if (sandboxLoaded.IsValid()) EditorSceneManager.CloseScene(sandboxLoaded, true);
+
+        // CreateTile reuses any tile found at the same coordinate in ANY loaded scene, so another open terrain scene would be rebuilt in place.
+        if (Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Include).Length > 0)
+            return "REFUSED: TerrainTile objects exist in other loaded scenes (a tile subscene of another world is open); close them first.";
         return null;
+    }
+
+    static List<ComponentType> ComponentsInScene<ComponentType>(Scene scene) where ComponentType : Component
+    {
+        List<ComponentType> found = new List<ComponentType>();
+        foreach (GameObject rootObject in scene.GetRootGameObjects()) found.AddRange(rootObject.GetComponentsInChildren<ComponentType>(true));
+        return found;
+    }
+
+    static int DestroyOwningObjects<ComponentType>(Scene scene) where ComponentType : Component
+    {
+        int destroyedCount = 0;
+        foreach (ComponentType component in ComponentsInScene<ComponentType>(scene))
+        {
+            if (component == null) continue;
+            Object.DestroyImmediate(component.gameObject);
+            destroyedCount++;
+        }
+        return destroyedCount;
+    }
+
+    // Removes the template's own test-world terrain content from the sandbox copy of the scene only; scene assets stay on disk.
+    static void StripTemplateTerrainContent(Scene sandboxScene, StringBuilder report)
+    {
+        int removedCount = 0;
+        foreach (SubScene subScene in ComponentsInScene<SubScene>(sandboxScene))
+        {
+            if (subScene == null) continue;
+            string subSceneName = subScene.gameObject.name;
+            if (!subSceneName.StartsWith("Tile_") && !subSceneName.StartsWith("Strategic_")) continue;
+            Object.DestroyImmediate(subScene.gameObject);
+            removedCount++;
+        }
+        removedCount += DestroyOwningObjects<TerrainRoad>(sandboxScene);
+        removedCount += DestroyOwningObjects<TerrainRegion>(sandboxScene);
+        removedCount += DestroyOwningObjects<TerrainRiver>(sandboxScene);
+        removedCount += DestroyOwningObjects<TerrainWaterBody>(sandboxScene);
+        removedCount += DestroyOwningObjects<TerrainCrossing>(sandboxScene);
+        removedCount += DestroyOwningObjects<TerrainPlateau>(sandboxScene);
+        removedCount += DestroyOwningObjects<TerrainArea>(sandboxScene);
+        foreach (GameObject rootObject in sandboxScene.GetRootGameObjects())
+        {
+            bool isTemplateGround = rootObject.name == "GroundDecals" || rootObject.name == "StrategicZoomRig" || rootObject.name.StartsWith("Decal_");
+            if (!isTemplateGround) continue;
+            Object.DestroyImmediate(rootObject);
+            removedCount++;
+        }
+        report.AppendLine("template scene copied to " + ScenePath + "; removed " + removedCount + " template terrain objects (tiles, strategic layer, roads, regions, water, plateaus, areas, decals)");
+    }
+
+    // The gameplay subscene holds the tile registry (TerrainWorldAuthoring) and streaming settings; it is forked so the template world keeps its own.
+    static void ForkGameplaySubScene(Scene sandboxScene, List<SubScene> tileSubScenes, StringBuilder report)
+    {
+        SubScene gameplaySubScene = null;
+        foreach (SubScene candidate in ComponentsInScene<SubScene>(sandboxScene))
+            if (candidate.gameObject.name == TemplateGameplaySubSceneName) gameplaySubScene = candidate;
+        if (gameplaySubScene == null)
+        {
+            report.AppendLine("MISSING: no '" + TemplateGameplaySubSceneName + "' SubScene in the template copy; the sandbox has no gameplay world and will not stream tiles.");
+            return;
+        }
+        string sourceScenePath = AssetDatabase.GetAssetPath(gameplaySubScene.SceneAsset);
+        if (!AssetDatabase.CopyAsset(sourceScenePath, SandboxSubScenePath)) throw new System.Exception("could not copy " + sourceScenePath + " to " + SandboxSubScenePath);
+        gameplaySubScene.SceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(SandboxSubScenePath);
+        gameplaySubScene.gameObject.name = SandboxSubSceneName;
+        EditorSceneManager.MarkSceneDirty(sandboxScene);
+
+        Unity.Scenes.Editor.SubSceneUtility.EditScene(gameplaySubScene);
+        Scene editingScene = gameplaySubScene.EditingScene;
+        if (!editingScene.IsValid() || !editingScene.isLoaded) throw new System.Exception("the forked gameplay subscene could not be opened for editing");
+
+        List<TerrainTileSceneRef> registry = new List<TerrainTileSceneRef>();
+        foreach (SubScene tileSubScene in tileSubScenes)
+        {
+            string[] nameParts = tileSubScene.gameObject.name.Split('_');
+            registry.Add(new TerrainTileSceneRef
+            {
+                coordinate = new Vector2Int(int.Parse(nameParts[1]), int.Parse(nameParts[2])),
+                sceneGuid = tileSubScene.SceneGUID.ToString()
+            });
+        }
+        registry.Sort((TerrainTileSceneRef left, TerrainTileSceneRef right) =>
+            left.coordinate.y != right.coordinate.y ? left.coordinate.y.CompareTo(right.coordinate.y) : left.coordinate.x.CompareTo(right.coordinate.x));
+
+        int worldsFilled = 0;
+        foreach (TerrainWorldAuthoring world in ComponentsInScene<TerrainWorldAuthoring>(editingScene))
+        {
+            world.tiles = registry;
+            EditorUtility.SetDirty(world);
+            worldsFilled++;
+        }
+        EditorSceneManager.MarkSceneDirty(editingScene);
+        EditorSceneManager.SaveScene(editingScene);
+        report.AppendLine("gameplay subscene forked to " + SandboxSubScenePath + "; tile registry filled on " + worldsFilled + " TerrainWorldAuthoring with " + registry.Count + " tiles");
+    }
+
+    static void AppendSelfCheck(StringBuilder report, TerrainPalette palette, int tileScenesCreated, Scene sandboxScene)
+    {
+        GrassCardShapeSet shapeSet = palette.grass.grassCover != null ? palette.grass.grassCover.shapeSet : null;
+        int spriteCount = -1;
+        if (shapeSet != null) spriteCount = (shapeSet.shapeSprites != null ? shapeSet.shapeSprites.Length : 0) + (shapeSet.accentSprites != null ? shapeSet.accentSprites.Length : 0);
+        int tilesFindable = 0;
+        foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Include))
+            if (tile.gameObject.scene.path.StartsWith(TileFolder + "/")) tilesFindable++;
+        int worldAuthoringCount = 0;
+        int registryTileCount = 0;
+        for (int sceneIndex = 0; sceneIndex < SceneManager.sceneCount; sceneIndex++)
+        {
+            Scene loadedScene = SceneManager.GetSceneAt(sceneIndex);
+            if (loadedScene.path != SandboxSubScenePath) continue;
+            foreach (TerrainWorldAuthoring world in ComponentsInScene<TerrainWorldAuthoring>(loadedScene))
+            {
+                worldAuthoringCount++;
+                registryTileCount += world.tiles.Count;
+            }
+        }
+        Color grassBase = palette.grass.grassCover != null ? palette.grass.grassCover.toneBase : Color.magenta;
+        report.AppendLine("SELFCHECK sprites=" + spriteCount + " slices=" + (shapeSet != null ? shapeSet.TotalSliceCount : -1) + " builtArray!=null " + (shapeSet != null && shapeSet.builtArray != null)
+            + " | tileScenes=" + tileScenesCreated + " TerrainTile findable=" + tilesFindable + " | worldAuthoring=" + worldAuthoringCount + " registryTiles=" + registryTileCount
+            + " | expected grass toneBase=#" + ColorUtility.ToHtmlStringRGB(grassBase) + " | sandbox scene loaded=" + sandboxScene.isLoaded + " | " + DescribeActiveAndDirtyForeignScenes());
+    }
+
+    static void StampUncompressedDefaultPlatform(TextureImporter importer)
+    {
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        TextureImporterPlatformSettings defaultSettings = importer.GetDefaultPlatformTextureSettings();
+        defaultSettings.format = TextureImporterFormat.Automatic;
+        defaultSettings.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.SetPlatformTextureSettings(defaultSettings);
+    }
+
+    // Sprite import settings the shape set array builder needs: a Sprite sub-asset, point filtered, uncompressed, straight alpha.
+    static Sprite ImportAsSpriteAndLoad(string texturePath)
+    {
+        TextureImporter importer = AssetImporter.GetAtPath(texturePath) as TextureImporter;
+        if (importer == null) return null;
+        bool needsReimport = importer.textureType != TextureImporterType.Sprite || importer.spriteImportMode != SpriteImportMode.Single
+            || importer.filterMode != FilterMode.Point || importer.textureCompression != TextureImporterCompression.Uncompressed || !importer.alphaIsTransparency;
+        if (needsReimport)
+        {
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.filterMode = FilterMode.Point;
+            importer.mipmapEnabled = false;
+            importer.alphaIsTransparency = true;
+            importer.isReadable = true;
+            StampUncompressedDefaultPlatform(importer);
+            importer.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Sprite>(texturePath);
     }
 
     static void EnsureFolder(string folderPath)
@@ -174,6 +472,18 @@ public static class GrassSandboxSceneBuilder
         }
         string texturePath = SandboxFolder + "/T_WheatGround.png";
         TerrainSplatCodec.WritePng(texturePath, pixels, Resolution, false);
+        // WritePng stamps a data texture (linear, clamped); this is a tiled albedo, and an explicit uncompressed default platform clears the BC7 mismatch warning.
+        TextureImporter wheatImporter = AssetImporter.GetAtPath(texturePath) as TextureImporter;
+        if (wheatImporter != null)
+        {
+            wheatImporter.textureType = TextureImporterType.Default;
+            wheatImporter.sRGBTexture = true;
+            wheatImporter.wrapMode = TextureWrapMode.Repeat;
+            wheatImporter.filterMode = FilterMode.Bilinear;
+            wheatImporter.mipmapEnabled = true;
+            StampUncompressedDefaultPlatform(wheatImporter);
+            wheatImporter.SaveAndReimport();
+        }
         return AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
     }
 
@@ -181,8 +491,8 @@ public static class GrassSandboxSceneBuilder
     {
         GrassCardShapeSet shapeSet = ScriptableObject.CreateInstance<GrassCardShapeSet>();
         AssetDatabase.CreateAsset(shapeSet, SandboxFolder + "/GrassCardShapeSet_Sandbox.asset");
-        Sprite grassLeaf = AssetDatabase.LoadAssetAtPath<Sprite>(GrassLeafPath);
-        Sprite accentLeaf = AssetDatabase.LoadAssetAtPath<Sprite>(AccentLeafPath);
+        Sprite grassLeaf = ImportAsSpriteAndLoad(GrassLeafPath);
+        Sprite accentLeaf = ImportAsSpriteAndLoad(AccentLeafPath);
         if (grassLeaf == null || accentLeaf == null) report.AppendLine("WARNING: grassleaf/accentleaf PNG is not imported as a Sprite; shape set is empty.");
         shapeSet.shapeSprites = grassLeaf != null ? new Sprite[] { grassLeaf } : new Sprite[0];
         shapeSet.accentSprites = accentLeaf != null ? new Sprite[] { accentLeaf } : new Sprite[0];
@@ -335,25 +645,40 @@ public static class GrassSandboxSceneBuilder
 
     static void CreateSceneFurniture(Scene sandboxScene, TerrainPalette palette, List<TerrainTile> tiles, StringBuilder report)
     {
-        GameObject cameraPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FollowCameraPrefabPath);
-        if (cameraPrefab != null) PrefabUtility.InstantiatePrefab(cameraPrefab, sandboxScene);
-        else report.AppendLine("MISSING: " + FollowCameraPrefabPath);
+        // The template copy already carries a camera, sun, grade and weather bridge; only what it lacks is added.
+        if (ComponentsInScene<Camera>(sandboxScene).Count == 0)
+        {
+            GameObject cameraPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FollowCameraPrefabPath);
+            if (cameraPrefab != null) PrefabUtility.InstantiatePrefab(cameraPrefab, sandboxScene);
+            else report.AppendLine("MISSING: " + FollowCameraPrefabPath);
+        }
 
-        GameObject lightObject = new GameObject("Directional Light");
-        SceneManager.MoveGameObjectToScene(lightObject, sandboxScene);
-        Light sunLight = lightObject.AddComponent<Light>();
-        sunLight.type = LightType.Directional;
-        sunLight.color = new Color(1f, 0.96f, 0.86f, 1f);
-        lightObject.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
-        RenderSettings.sun = sunLight;
+        bool sceneHasSun = false;
+        foreach (Light existingLight in ComponentsInScene<Light>(sandboxScene)) if (existingLight.type == LightType.Directional) sceneHasSun = true;
+        if (!sceneHasSun)
+        {
+            GameObject lightObject = new GameObject("Directional Light");
+            SceneManager.MoveGameObjectToScene(lightObject, sandboxScene);
+            Light sunLight = lightObject.AddComponent<Light>();
+            sunLight.type = LightType.Directional;
+            sunLight.color = new Color(1f, 0.96f, 0.86f, 1f);
+            lightObject.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            RenderSettings.sun = sunLight;
+        }
 
-        GameObject gradeObject = new GameObject("TerrainGrade");
-        SceneManager.MoveGameObjectToScene(gradeObject, sandboxScene);
-        gradeObject.AddComponent<TerrainGradeApplier>();
+        if (ComponentsInScene<TerrainGradeApplier>(sandboxScene).Count == 0)
+        {
+            GameObject gradeObject = new GameObject("TerrainGrade");
+            SceneManager.MoveGameObjectToScene(gradeObject, sandboxScene);
+            gradeObject.AddComponent<TerrainGradeApplier>();
+        }
 
-        GameObject weatherObject = new GameObject("WeatherShaderBridge");
-        SceneManager.MoveGameObjectToScene(weatherObject, sandboxScene);
-        weatherObject.AddComponent<WeatherShaderBridge>();
+        if (ComponentsInScene<WeatherShaderBridge>(sandboxScene).Count == 0)
+        {
+            GameObject weatherObject = new GameObject("WeatherShaderBridge");
+            SceneManager.MoveGameObjectToScene(weatherObject, sandboxScene);
+            weatherObject.AddComponent<WeatherShaderBridge>();
+        }
 
         GameObject carpetObject = new GameObject("GrassCarpetRenderer");
         SceneManager.MoveGameObjectToScene(carpetObject, sandboxScene);

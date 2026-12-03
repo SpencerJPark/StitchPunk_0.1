@@ -132,3 +132,44 @@ with `CREDITS.md` (GW-Q4 default taken: committed).
 Still blocked on the owner: `BiomeWorld_Sub.unity` is open and dirty with unknown work. Until the owner says save,
 discard or leave, no PlayMode run and no scene switch. P2c's sandbox builder is therefore required to build its
 scene additively and save only what it creates.
+
+## 2026-12-02 P2 exit: carpet visible in the sandbox in play mode
+
+P2c `39c00f8b` (renderer, chunk ring, sandbox builder, thinning test tightened), then two fix rounds on trunk
+(one `round-lead`, one direct Sonnet `worker`) before the builder produced a usable scene.
+
+| Check | Result |
+|---|---|
+| Unity compile | clean after each merge and fix |
+| `GrassCardPlacementTests` (EditMode) | 3 of 3 pass (before the thinning tightening; rerun owed) |
+| `WeatherBlendSystemTests` (PlayMode) | 3 of 3 pass (owner said discard the dirty `BiomeWorld_Sub`; it was reloaded) |
+| Builder self-check | sprites 2, slices 2, array built, 9 tile scenes, 9 tiles findable, world authoring 1, no foreign scene dirty |
+| Grass in play mode | **seen**: `Logs/GrassWeather/P3_first_look.png` |
+| Grass in edit mode | not looked at yet |
+
+Builder faults found by running it, all fixed:
+1. Placeholder PNGs imported as Default textures, so the shape set had no sprites. The builder now sets Sprite import.
+2. Nothing loaded the ground. The sandbox is now a stripped copy of `Scenes/TerrainWorld.unity` with its own
+   `GrassSandbox_Sub.unity` and nine tile subscenes.
+3. Tone globals were never pushed when no chunk could fill. Now pushed on enable and on every settings rebuild.
+4. `TerrainTileCreator.ConvertToTileScene` (`TerrainTileCreator.cs:296-305`) makes its temporary scene active and
+   closes it, so the SubScene object lands in whichever scene Unity falls back to. That put a tile in the host
+   scene and is the likely reason `BiomeWorld` went dirty on the first run. The builder now moves the object into
+   the sandbox and cleans foreign scenes. **Gotcha for `Gotchas.md` at P6.**
+5. A new scene cannot be added additively while the only open scene is untitled: run the builder with a saved
+   non-world scene open (`Scenes/SubScenes/DOTSTestScene.unity` works).
+
+Not done, carried: wheat draws with the grass response (one draw per chunk; split per plant kind is P5). The
+renderer is about 560 lines. Real worlds need `coverTileData` filled and tiles baked (P6 checklist).
+Sandbox output (`Assets/Terrain/GrassSandbox/`, 27 MB, plus two scenes) is committed once, at P3 exit, because
+every look round rebuilds it.
+
+First look against the reference (director, one frame, default zoom):
+- Works: tone patches run across cards and ground together; accents show at a plausible rate; props sink in.
+- Biggest difference: **brown bare ground in bands** where cards stand on untinted ground (G1, G2 fail).
+- Tones read lighter and yellower than the reference's mid greens.
+- Units draw as flat white silhouettes. Cause unknown: must be checked against C8 (cloud multiplier in the Cel
+  includes) before anything else.
+- Magenta quads at the top are null-material objects from the template scene (also in `BiomeWorld`), not grass.
+
+Next: P3 look round 1 (`round-lead`): capture tool with contact sheet, bare bands, tones, white units.
