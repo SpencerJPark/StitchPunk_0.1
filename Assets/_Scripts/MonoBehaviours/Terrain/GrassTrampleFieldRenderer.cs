@@ -66,6 +66,7 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
     float accumulatedSeconds;
     bool hasStepped;
     bool shaderMissingLogged;
+    bool floatFilterFallbackLogged;
     float2 currentOrigin;
     int allocatedTexelsPerSide;
 
@@ -327,7 +328,7 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
         RenderTexture fieldTexture = new RenderTexture(texelsPerSide, texelsPerSide, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear)
         {
             name = textureName,
-            filterMode = FilterMode.Bilinear,
+            filterMode = FieldFilterMode(),
             wrapMode = TextureWrapMode.Clamp,
             useMipMap = false,
             autoGenerateMips = false,
@@ -339,6 +340,22 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
         GL.Clear(false, true, Color.clear);
         RenderTexture.active = previousActive;
         return fieldTexture;
+    }
+
+    // The field stays full float everywhere: half float cannot hold the small per-step loss of a 90 s wheat recovery.
+    // A GPU that cannot blend float texels would return black for a Bilinear sample, so it reads the nearest texel instead
+    // (press edges go blocky at 1 texel, about 0.25 m, rather than the press vanishing).
+    FilterMode FieldFilterMode()
+    {
+        bool canBlendFloatTexels = SystemInfo.IsFormatSupported(
+            UnityEngine.Experimental.Rendering.GraphicsFormat.R32G32B32A32_SFloat,
+            UnityEngine.Experimental.Rendering.GraphicsFormatUsage.Linear);
+        if (!canBlendFloatTexels && !floatFilterFallbackLogged)
+        {
+            floatFilterFallbackLogged = true;
+            Debug.LogWarning("GrassTrampleFieldRenderer: this GPU cannot filter float textures; the trample field is point sampled.", this);
+        }
+        return canBlendFloatTexels ? FilterMode.Bilinear : FilterMode.Point;
     }
 
     void ReleaseResources()

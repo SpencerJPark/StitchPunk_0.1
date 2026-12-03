@@ -33,6 +33,8 @@ public struct GrassTrampleStamp : IComponentData
     public float2 previousPositionXZ;
     public float2 directionXZ;
     public byte hasPrevious;
+    // A corpse presses while it is thrown and once more where it comes to rest, then stops so the grass can stand back up.
+    public byte deadRestingPressDone;
 }
 
 // Written by the GrassTrampleFieldRenderer MonoBehaviour onto the singleton; sizeMetres 0 = no window, collect nothing.

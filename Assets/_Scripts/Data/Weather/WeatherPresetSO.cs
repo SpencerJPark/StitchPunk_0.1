@@ -25,9 +25,3 @@ public class WeatherPresetSO : ScriptableObject
     [Tooltip("Multiplier on the terrain grade's cloud speed. 1 = unchanged.")]
     public float cloudSpeed = 1f;
 }
-
-[CreateAssetMenu(menuName = "Stitch Punk/Weather/Weather Library")]
-public class WeatherLibrarySO : ScriptableObject
-{
-    public WeatherPresetSO[] presets;
-}

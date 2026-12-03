@@ -21,7 +21,7 @@ public static class TerrainRoadEvents
 // A spline-authored road the terrain baker carves into the heightfield and paints onto the splat masks.
 [RequireComponent(typeof(SplineContainer))]
 [ExecuteAlways]
-public class TerrainRoad : MonoBehaviour
+public class TerrainRoad : TerrainSplineStrip
 {
     private const int BoundsSamplesPerSpline = 64;
     private const float FallbackHalfExtentMetres = 4f;
@@ -47,25 +47,30 @@ public class TerrainRoad : MonoBehaviour
 
     public float EffectiveHalfWidthMetres => EffectiveWidthMetres * 0.5f;
 
-    private SplineContainer cachedContainer;
     private Vector3 lastPosition;
     private Quaternion lastRotation;
     private Vector3 lastScale;
 
-    public SplineContainer Container
-    {
-        get
-        {
-            if (cachedContainer == null)
-            {
-                cachedContainer = GetComponent<SplineContainer>();
-            }
+    public override string StripNoun => "Road";
 
-            return cachedContainer;
-        }
+    public override float MinimumHandleWidthMetres => 1.5f;
+
+    public override float MaximumHandleWidthMetres => 12f;
+
+    public override float WidthMetresAtFraction(float fractionOfLength) => EffectiveWidthMetres;
+
+    // A road has one width, so the knot and the whole-strip flag change nothing.
+    public override void SetWidthFromHandle(int knotIndex, float widthMetres, bool wholeStrip)
+    {
+        widthOverrideMetres = widthMetres;
     }
 
-    public Bounds WorldBounds()
+    public override void RaiseChanged()
+    {
+        TerrainRoadEvents.Raise(this);
+    }
+
+    public override Bounds WorldBounds()
     {
         SplineContainer container = Container;
         if (container == null || container.Splines.Count == 0)

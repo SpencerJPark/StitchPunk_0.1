@@ -34,6 +34,7 @@ public partial struct GrassTrampleCollectSystem : ISystem
             windowSizeMetres = windowRequest.sizeMetres,
             singletonEntity = singletonEntity,
             stampBufferLookup = SystemAPI.GetBufferLookup<GrassTrampleStampEntry>(false),
+            deadLookup = SystemAPI.GetComponentLookup<Dead>(true),
         };
         state.Dependency = job.Schedule(state.Dependency);
     }
@@ -48,9 +49,13 @@ public partial struct GrassTrampleCollectSystem : ISystem
         [NativeDisableParallelForRestriction]
         public BufferLookup<GrassTrampleStampEntry> stampBufferLookup;
 
-        void Execute(ref GrassTrampleStamp stamp, in LocalToWorld localToWorld)
+        [ReadOnly]
+        public ComponentLookup<Dead> deadLookup;
+
+        void Execute(Entity entity, ref GrassTrampleStamp stamp, in LocalToWorld localToWorld)
         {
             float2 positionXZ = localToWorld.Position.xz;
+            bool movedSinceLastStamp = false;
 
             if (stamp.hasPrevious != 0)
             {
@@ -59,6 +64,7 @@ public partial struct GrassTrampleCollectSystem : ISystem
                 {
                     stamp.directionXZ = math.normalize(movement);
                     stamp.previousPositionXZ = positionXZ;
+                    movedSinceLastStamp = true;
                 }
             }
             else
@@ -72,6 +78,20 @@ public partial struct GrassTrampleCollectSystem : ISystem
                                 && offsetFromOrigin.x < windowSizeMetres && offsetFromOrigin.y < windowSizeMetres;
             if (!insideWindow)
                 return;
+
+            bool isCorpse = deadLookup.HasComponent(entity) && deadLookup.IsComponentEnabled(entity);
+            if (!isCorpse || movedSinceLastStamp)
+            {
+                stamp.deadRestingPressDone = 0;
+            }
+            else if (stamp.deadRestingPressDone != 0)
+            {
+                return;
+            }
+            else
+            {
+                stamp.deadRestingPressDone = 1;
+            }
 
             DynamicBuffer<GrassTrampleStampEntry> stampBuffer = stampBufferLookup[singletonEntity];
             if (stampBuffer.Length >= MaximumStampEntriesPerFrame)

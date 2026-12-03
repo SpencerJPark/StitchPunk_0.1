@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.Splines;
 
+// Edits roads or rivers (EditsRivers): the same knots, tangents, bends and width handles for both.
 [InitializeOnLoad]
 public static class TerrainRoadTool
 {
@@ -19,8 +20,6 @@ public static class TerrainRoadTool
     private const int MaximumSamples = 600;
     private const double RoadListRefreshSeconds = 0.5;
     private const float NewRoadLengthMetres = 24f;
-    private const float MinimumWidthMetres = 1.5f;
-    private const float MaximumWidthMetres = 12f;
 
     private static readonly Color OtherRoadColour = new Color(1f, 1f, 1f, 0.35f);
     private static readonly Color OtherRoadHoverColour = new Color(1f, 1f, 1f, 0.8f);
@@ -31,11 +30,12 @@ public static class TerrainRoadTool
     private static readonly Color GhostColour = new Color(1f, 1f, 1f, 0.7f);
 
     private static bool isActive;
-    private static TerrainRoad selectedRoad;
+    private static TerrainSplineStrip selectedStrip;
+    private static bool editsRivers;
     private static int selectedKnotIndex = -1;
     private static SceneView lastSceneView;
 
-    private static TerrainRoad[] cachedRoads = new TerrainRoad[0];
+    private static TerrainSplineStrip[] cachedRoads = new TerrainSplineStrip[0];
     private static double roadListRefreshTime = -1000.0;
 
     // GetControlID is order-dependent and other Scene-view handlers run in between, so the id seen at mouse-down is what the drag is compared against.
@@ -44,13 +44,14 @@ public static class TerrainRoadTool
     private static int hoverKnotIndex = -1;
     private static bool hoverLineValid;
     private static Vector3 hoverLineWorldPoint;
-    private static TerrainRoad hoverOtherRoad;
+    private static TerrainSplineStrip hoverOtherRoad;
 
     private static readonly List<Vector3> selectedSamples = new List<Vector3>();
     private static readonly List<Vector3> scratchSamples = new List<Vector3>();
     private static readonly List<Vector2> scratchScreen = new List<Vector2>();
     private static readonly List<Vector3> leftEdge = new List<Vector3>();
     private static readonly List<Vector3> rightEdge = new List<Vector3>();
+    private static readonly List<float> selectedHalfWidths = new List<float>();
     private static readonly List<Vector3> knotWorldPositions = new List<Vector3>();
     private static readonly List<Vector2> knotScreenPositions = new List<Vector2>();
     // Index 0 is the in-tangent handle and index 1 the out-tangent handle of the selected knot; empty when no knot is selected.
@@ -102,12 +103,38 @@ public static class TerrainRoadTool
         }
     }
 
-    public static TerrainRoad SelectedRoad
+    // Rivers while the Water panel is up, roads otherwise. Switching drops the selection, which belongs to the other kind.
+    public static bool EditsRivers
     {
-        get => selectedRoad;
+        get => editsRivers;
         set
         {
-            selectedRoad = value;
+            if (editsRivers == value)
+            {
+                return;
+            }
+
+            editsRivers = value;
+            cachedRoads = FindRoads();
+            roadListRefreshTime = EditorApplication.timeSinceStartup;
+            SelectedStrip = null;
+        }
+    }
+
+    public static TerrainRoad SelectedRoad
+    {
+        get => selectedStrip as TerrainRoad;
+        set => SelectedStrip = value;
+    }
+
+    public static TerrainRiver SelectedRiver => selectedStrip as TerrainRiver;
+
+    public static TerrainSplineStrip SelectedStrip
+    {
+        get => selectedStrip;
+        set
+        {
+            selectedStrip = value;
             selectedKnotIndex = -1;
             dragKind = DragKind.None;
             SelectionChanged?.Invoke();
@@ -119,21 +146,21 @@ public static class TerrainRoadTool
 
     public static void DeleteSelectedKnot()
     {
-        if (selectedRoad == null || selectedKnotIndex < 0)
+        if (selectedStrip == null || selectedKnotIndex < 0)
         {
             return;
         }
 
-        Spline spline = selectedRoad.Container.Spline;
+        Spline spline = selectedStrip.Container.Spline;
         if (spline == null || selectedKnotIndex >= spline.Count || !TerrainRoadEditing.CanDeleteKnot(spline.Count, spline.Closed))
         {
             return;
         }
 
-        Undo.RecordObject(selectedRoad.Container, "Delete Road Knot");
+        RecordStripForUndo(selectedStrip, UndoName("Delete Road Knot"));
         spline.RemoveAt(selectedKnotIndex);
         selectedKnotIndex = -1;
-        EditorUtility.SetDirty(selectedRoad.Container);
+        EditorUtility.SetDirty(selectedStrip.Container);
         SelectionChanged?.Invoke();
         SceneView.RepaintAll();
     }
@@ -141,16 +168,17 @@ public static class TerrainRoadTool
     public static void FrameSelected()
     {
         SceneView view = lastSceneView != null ? lastSceneView : SceneView.lastActiveSceneView;
-        if (selectedRoad == null || view == null)
+        if (selectedStrip == null || view == null)
         {
             return;
         }
 
-        view.Frame(selectedRoad.WorldBounds(), false);
+        view.Frame(selectedStrip.WorldBounds(), false);
     }
 
     public static TerrainRoad CreateRoadInFrontOfSceneView()
     {
+        EditsRivers = false;
         SceneView view = lastSceneView != null ? lastSceneView : SceneView.lastActiveSceneView;
         Vector3 centre = view != null ? view.pivot : Vector3.zero;
         Vector3 rightFlat = Vector3.right;
@@ -208,9 +236,25 @@ public static class TerrainRoadTool
         return TerrainBrushOverlay.TryRaycastGround(downRay, out groundPoint) ? groundPoint : point;
     }
 
-    private static TerrainRoad[] FindRoads()
+    private static TerrainSplineStrip[] FindRoads()
     {
+        if (editsRivers)
+        {
+            return UnityEngine.Object.FindObjectsByType<TerrainRiver>(FindObjectsSortMode.None);
+        }
+
         return UnityEngine.Object.FindObjectsByType<TerrainRoad>(FindObjectsSortMode.None);
+    }
+
+    private static string UndoName(string roadWording)
+    {
+        return selectedStrip != null ? roadWording.Replace("Road", selectedStrip.StripNoun) : roadWording;
+    }
+
+    // A river keeps one width per knot beside its spline, so a knot edit must be able to undo both.
+    private static void RecordStripForUndo(TerrainSplineStrip strip, string undoName)
+    {
+        Undo.RecordObjects(new UnityEngine.Object[] { strip, strip.Container }, undoName);
     }
 
     private static void RefreshRoadListIfStale()
@@ -224,7 +268,7 @@ public static class TerrainRoadTool
         cachedRoads = FindRoads();
     }
 
-    private static void SampleRoad(TerrainRoad road, float stepMetres, List<Vector3> output)
+    private static void SampleRoad(TerrainSplineStrip road, float stepMetres, List<Vector3> output)
     {
         output.Clear();
         SplineContainer container = road.Container;
@@ -258,7 +302,7 @@ public static class TerrainRoadTool
         }
     }
 
-    private static void GatherKnots(TerrainRoad road)
+    private static void GatherKnots(TerrainSplineStrip road)
     {
         knotWorldPositions.Clear();
         knotScreenPositions.Clear();
@@ -328,9 +372,9 @@ public static class TerrainRoadTool
     private static bool TryGroundUnderMouse(Vector2 mouse, out Vector3 groundPoint)
     {
         float fallbackPlaneHeight = 0f;
-        if (selectedRoad != null && selectedRoad.Container != null && selectedRoad.Container.Spline.Count > 0)
+        if (selectedStrip != null && selectedStrip.Container != null && selectedStrip.Container.Spline.Count > 0)
         {
-            fallbackPlaneHeight = selectedRoad.Container.transform.TransformPoint((Vector3)(float3)selectedRoad.Container.Spline[0].Position).y;
+            fallbackPlaneHeight = selectedStrip.Container.transform.TransformPoint((Vector3)(float3)selectedStrip.Container.Spline[0].Position).y;
         }
 
         return TryDragPointUnderMouse(mouse, fallbackPlaneHeight, out groundPoint);
@@ -403,10 +447,10 @@ public static class TerrainRoadTool
         }
 
         RefreshRoadListIfStale();
-        if (selectedRoad != null)
+        if (selectedStrip != null)
         {
-            SampleRoad(selectedRoad, SampleStepMetres, selectedSamples);
-            GatherKnots(selectedRoad);
+            SampleRoad(selectedStrip, SampleStepMetres, selectedSamples);
+            GatherKnots(selectedStrip);
         }
 
         switch (currentEvent.type)
@@ -439,9 +483,9 @@ public static class TerrainRoadTool
             case EventType.MouseUp:
                 if (dragKind != DragKind.None && GUIUtility.hotControl == dragControlId)
                 {
-                    if (dragKind == DragKind.Segment && !segmentBendStarted && selectedRoad != null)
+                    if (dragKind == DragKind.Segment && !segmentBendStarted && selectedStrip != null)
                     {
-                        int insertedKnotIndex = InsertKnotPreservingShape(selectedRoad, segmentCurveIndex, segmentCurveParameter);
+                        int insertedKnotIndex = InsertKnotPreservingShape(selectedStrip, segmentCurveIndex, segmentCurveParameter);
                         if (insertedKnotIndex >= 0)
                         {
                             selectedKnotIndex = insertedKnotIndex;
@@ -452,9 +496,9 @@ public static class TerrainRoadTool
                     dragKind = DragKind.None;
                     GUIUtility.hotControl = 0;
                     currentEvent.Use();
-                    if (selectedRoad != null)
+                    if (selectedStrip != null)
                     {
-                        TerrainRoadEvents.Raise(selectedRoad);
+                        selectedStrip.RaiseChanged();
                     }
 
                     SceneView.RepaintAll();
@@ -474,7 +518,7 @@ public static class TerrainRoadTool
         hoverKnotIndex = -1;
         hoverLineValid = false;
         hoverOtherRoad = null;
-        if (selectedRoad != null)
+        if (selectedStrip != null)
         {
             hoverKnotIndex = TerrainRoadEditing.NearestPointIndex(knotScreenPositions, mouse, KnotPickPixels);
             if (hoverKnotIndex < 0)
@@ -505,14 +549,14 @@ public static class TerrainRoadTool
         return true;
     }
 
-    private static TerrainRoad FindOtherRoadUnderMouse(Vector2 mouse)
+    private static TerrainSplineStrip FindOtherRoadUnderMouse(Vector2 mouse)
     {
-        TerrainRoad best = null;
+        TerrainSplineStrip best = null;
         float bestDistance = float.MaxValue;
         for (int roadIndex = 0; roadIndex < cachedRoads.Length; roadIndex++)
         {
-            TerrainRoad road = cachedRoads[roadIndex];
-            if (road == null || road == selectedRoad || road.Container == null)
+            TerrainSplineStrip road = cachedRoads[roadIndex];
+            if (road == null || road == selectedStrip || road.Container == null)
             {
                 continue;
             }
@@ -535,7 +579,7 @@ public static class TerrainRoadTool
         middlePoint = Vector3.zero;
         leftScreen = Vector2.zero;
         rightScreen = Vector2.zero;
-        if (selectedRoad == null || selectedSamples.Count < 2)
+        if (selectedStrip == null || selectedSamples.Count < 2)
         {
             return false;
         }
@@ -557,14 +601,21 @@ public static class TerrainRoadTool
     {
         leftEdge.Clear();
         rightEdge.Clear();
-        TerrainRoadEditing.BuildEdgeLines(selectedSamples, selectedRoad.EffectiveHalfWidthMetres, leftEdge, rightEdge);
+        selectedHalfWidths.Clear();
+        int lastSampleIndex = Mathf.Max(1, selectedSamples.Count - 1);
+        for (int sampleIndex = 0; sampleIndex < selectedSamples.Count; sampleIndex++)
+        {
+            selectedHalfWidths.Add(selectedStrip.WidthMetresAtFraction(sampleIndex / (float)lastSampleIndex) * 0.5f);
+        }
+
+        TerrainRoadEditing.BuildEdgeLines(selectedSamples, selectedHalfWidths, leftEdge, rightEdge);
     }
 
     private static void HandleLeftMouseDown(Event currentEvent, int controlId)
     {
         Vector2 mouse = currentEvent.mousePosition;
 
-        if (selectedRoad != null)
+        if (selectedStrip != null)
         {
             int tangentIndex = TerrainRoadEditing.NearestPointIndex(tangentScreenPositions, mouse, KnotPickPixels);
             if (tangentIndex >= 0 && selectedKnotIndex >= 0 && selectedKnotIndex < knotScreenPositions.Count
@@ -600,7 +651,7 @@ public static class TerrainRoadTool
                 && (Vector2.Distance(mouse, leftScreen) <= KnotPickPixels || Vector2.Distance(mouse, rightScreen) <= KnotPickPixels))
             {
                 Undo.IncrementCurrentGroup();
-                Undo.RecordObject(selectedRoad, "Change Road Width");
+                Undo.RecordObject(selectedStrip, UndoName("Change Road Width"));
                 dragKind = DragKind.Width;
                 GUIUtility.hotControl = controlId;
                 dragControlId = controlId;
@@ -617,25 +668,25 @@ public static class TerrainRoadTool
             }
         }
 
-        TerrainRoad otherRoad = FindOtherRoadUnderMouse(mouse);
+        TerrainSplineStrip otherRoad = FindOtherRoadUnderMouse(mouse);
         if (otherRoad != null)
         {
-            SelectedRoad = otherRoad;
+            SelectedStrip = otherRoad;
             currentEvent.Use();
             return;
         }
 
         Vector3 groundPoint;
-        if (selectedRoad != null && currentEvent.shift && !selectedRoad.Container.Spline.Closed && TryGroundUnderMouse(mouse, out groundPoint))
+        if (selectedStrip != null && currentEvent.shift && !selectedStrip.Container.Spline.Closed && TryGroundUnderMouse(mouse, out groundPoint))
         {
             ExtendSelectedRoad(groundPoint);
             currentEvent.Use();
             return;
         }
 
-        if (selectedRoad != null)
+        if (selectedStrip != null)
         {
-            SelectedRoad = null;
+            SelectedStrip = null;
             currentEvent.Use();
         }
     }
@@ -643,7 +694,7 @@ public static class TerrainRoadTool
     private static void BeginDrag(DragKind kind, int controlId, string undoName)
     {
         Undo.IncrementCurrentGroup();
-        Undo.RecordObject(selectedRoad.Container, undoName);
+        RecordStripForUndo(selectedStrip, UndoName(undoName));
         dragKind = kind;
         GUIUtility.hotControl = controlId;
         dragControlId = controlId;
@@ -651,7 +702,7 @@ public static class TerrainRoadTool
 
     private static void HandleDrag(Event currentEvent)
     {
-        if (selectedRoad == null)
+        if (selectedStrip == null)
         {
             return;
         }
@@ -659,7 +710,7 @@ public static class TerrainRoadTool
         Vector3 groundPoint;
         if (dragKind == DragKind.Knot)
         {
-            Spline spline = selectedRoad.Container.Spline;
+            Spline spline = selectedStrip.Container.Spline;
             if (selectedKnotIndex < 0 || selectedKnotIndex >= spline.Count || selectedKnotIndex >= knotWorldPositions.Count)
             {
                 return;
@@ -671,9 +722,9 @@ public static class TerrainRoadTool
             }
 
             BezierKnot knot = spline[selectedKnotIndex];
-            knot.Position = (float3)selectedRoad.Container.transform.InverseTransformPoint(groundPoint);
+            knot.Position = (float3)selectedStrip.Container.transform.InverseTransformPoint(groundPoint);
             spline.SetKnot(selectedKnotIndex, knot);
-            EditorUtility.SetDirty(selectedRoad.Container);
+            EditorUtility.SetDirty(selectedStrip.Container);
         }
         else if (dragKind == DragKind.TangentIn || dragKind == DragKind.TangentOut)
         {
@@ -692,9 +743,12 @@ public static class TerrainRoadTool
                 return;
             }
 
-            selectedRoad.widthOverrideMetres = TerrainRoadEditing.WidthFromHandleDrag(middlePoint, groundPoint, MinimumWidthMetres, MaximumWidthMetres);
-            EditorUtility.SetDirty(selectedRoad);
-            TerrainRoadEvents.Raise(selectedRoad);
+            float draggedWidthMetres = TerrainRoadEditing.WidthFromHandleDrag(
+                middlePoint, groundPoint, selectedStrip.MinimumHandleWidthMetres, selectedStrip.MaximumHandleWidthMetres);
+            // Shift changes the whole strip by the same proportion; a river otherwise changes only at the selected knot.
+            selectedStrip.SetWidthFromHandle(selectedKnotIndex, draggedWidthMetres, currentEvent.shift);
+            EditorUtility.SetDirty(selectedStrip);
+            selectedStrip.RaiseChanged();
         }
 
         SceneView.RepaintAll();
@@ -702,7 +756,7 @@ public static class TerrainRoadTool
 
     private static void DragSelectedKnotTangent(Event currentEvent, bool isInTangent)
     {
-        SplineContainer container = selectedRoad.Container;
+        SplineContainer container = selectedStrip.Container;
         Spline spline = container.Spline;
         if (selectedKnotIndex < 0 || selectedKnotIndex >= spline.Count || selectedKnotIndex >= knotWorldPositions.Count)
         {
@@ -732,7 +786,7 @@ public static class TerrainRoadTool
 
     private static bool TryBeginSegmentGesture(Vector2 mouse, Vector3 linePoint, float splineFraction, int controlId)
     {
-        Spline spline = selectedRoad.Container.Spline;
+        Spline spline = selectedStrip.Container.Spline;
         int curveCount = spline.Closed ? spline.Count : spline.Count - 1;
         if (curveCount < 1)
         {
@@ -766,7 +820,7 @@ public static class TerrainRoadTool
             return;
         }
 
-        SplineContainer container = selectedRoad.Container;
+        SplineContainer container = selectedStrip.Container;
         Spline spline = container.Spline;
         if (segmentCurveIndex >= spline.Count)
         {
@@ -804,7 +858,7 @@ public static class TerrainRoadTool
         EditorUtility.SetDirty(container);
     }
 
-    private static int InsertKnotAtFraction(TerrainRoad road, float splineFraction)
+    private static int InsertKnotAtFraction(TerrainSplineStrip road, float splineFraction)
     {
         Spline spline = road.Container.Spline;
         int curveCount = spline.Closed ? spline.Count : spline.Count - 1;
@@ -819,7 +873,7 @@ public static class TerrainRoadTool
     }
 
     // De Casteljau split, then the three touched knots go Broken (exact, where AutoSmooth would only approximate) so the curve shape is unchanged.
-    private static int InsertKnotPreservingShape(TerrainRoad road, int curveIndex, float curveParameter)
+    private static int InsertKnotPreservingShape(TerrainSplineStrip road, int curveIndex, float curveParameter)
     {
         SplineContainer container = road.Container;
         Spline spline = container.Spline;
@@ -866,29 +920,29 @@ public static class TerrainRoadTool
 
     private static void ToggleKnotCornerAndSmooth(int knotIndex)
     {
-        Spline spline = selectedRoad.Container.Spline;
+        Spline spline = selectedStrip.Container.Spline;
         if (knotIndex < 0 || knotIndex >= spline.Count)
         {
             return;
         }
 
         Undo.IncrementCurrentGroup();
-        Undo.RecordObject(selectedRoad.Container, "Toggle Road Knot Corner");
+        RecordStripForUndo(selectedStrip, UndoName("Toggle Road Knot Corner"));
         TangentMode nextMode = spline.GetTangentMode(knotIndex) == TangentMode.AutoSmooth ? TangentMode.Linear : TangentMode.AutoSmooth;
         spline.SetTangentMode(knotIndex, nextMode);
-        EditorUtility.SetDirty(selectedRoad.Container);
-        TerrainRoadEvents.Raise(selectedRoad);
+        EditorUtility.SetDirty(selectedStrip.Container);
+        selectedStrip.RaiseChanged();
         SceneView.RepaintAll();
     }
 
     private static void ExtendSelectedRoad(Vector3 groundPoint)
     {
-        SplineContainer container = selectedRoad.Container;
+        SplineContainer container = selectedStrip.Container;
         Spline spline = container.Spline;
         int nearestEnd = TerrainRoadEditing.NearestEndKnotIndex(knotWorldPositions, groundPoint);
         float3 localPoint = (float3)container.transform.InverseTransformPoint(groundPoint);
 
-        Undo.RecordObject(container, "Extend Road");
+        RecordStripForUndo(selectedStrip, UndoName("Extend Road"));
         if (nearestEnd <= 0)
         {
             spline.Insert(0, localPoint, TangentMode.AutoSmooth);
@@ -909,7 +963,7 @@ public static class TerrainRoadTool
     {
         if (currentEvent.keyCode == KeyCode.Delete || currentEvent.keyCode == KeyCode.Backspace)
         {
-            if (selectedRoad != null && selectedKnotIndex >= 0)
+            if (selectedStrip != null && selectedKnotIndex >= 0)
             {
                 DeleteSelectedKnot();
                 currentEvent.Use();
@@ -924,9 +978,9 @@ public static class TerrainRoadTool
                 SceneView.RepaintAll();
                 currentEvent.Use();
             }
-            else if (selectedRoad != null)
+            else if (selectedStrip != null)
             {
-                SelectedRoad = null;
+                SelectedStrip = null;
                 currentEvent.Use();
             }
         }
@@ -934,7 +988,7 @@ public static class TerrainRoadTool
 
     private static void HandleRightMouseDown(Event currentEvent)
     {
-        if (selectedRoad == null)
+        if (selectedStrip == null)
         {
             return;
         }
@@ -949,7 +1003,7 @@ public static class TerrainRoadTool
             return;
         }
 
-        TerrainRoad road = selectedRoad;
+        TerrainSplineStrip road = selectedStrip;
         GenericMenu menu = new GenericMenu();
         if (knotIndex >= 0)
         {
@@ -979,7 +1033,7 @@ public static class TerrainRoadTool
             float capturedFraction = splineFraction;
             menu.AddItem(new GUIContent("Insert Knot Here"), false, () =>
             {
-                Undo.RecordObject(road.Container, "Insert Road Knot");
+                RecordStripForUndo(road, UndoName("Insert Road Knot"));
                 int insertedKnotIndex = InsertKnotAtFraction(road, capturedFraction);
                 if (insertedKnotIndex >= 0)
                 {
@@ -995,7 +1049,7 @@ public static class TerrainRoadTool
         currentEvent.Use();
     }
 
-    private static void SetKnotTangentMode(TerrainRoad road, int knotIndex, TangentMode mode)
+    private static void SetKnotTangentMode(TerrainSplineStrip road, int knotIndex, TangentMode mode)
     {
         Spline spline = road.Container.Spline;
         if (knotIndex < 0 || knotIndex >= spline.Count)
@@ -1003,7 +1057,7 @@ public static class TerrainRoadTool
             return;
         }
 
-        Undo.RecordObject(road.Container, "Set Road Tangent");
+        RecordStripForUndo(road, UndoName("Set Road Tangent"));
         spline.SetTangentMode(knotIndex, mode);
         EditorUtility.SetDirty(road.Container);
         SceneView.RepaintAll();
@@ -1013,8 +1067,8 @@ public static class TerrainRoadTool
     {
         for (int roadIndex = 0; roadIndex < cachedRoads.Length; roadIndex++)
         {
-            TerrainRoad road = cachedRoads[roadIndex];
-            if (road == null || road == selectedRoad || road.Container == null)
+            TerrainSplineStrip road = cachedRoads[roadIndex];
+            if (road == null || road == selectedStrip || road.Container == null)
             {
                 continue;
             }
@@ -1029,7 +1083,7 @@ public static class TerrainRoadTool
             Handles.DrawAAPolyLine(road == hoverOtherRoad ? 4f : 2f, scratchSamples.ToArray());
         }
 
-        if (selectedRoad == null || selectedSamples.Count < 2)
+        if (selectedStrip == null || selectedSamples.Count < 2)
         {
             return;
         }
@@ -1060,6 +1114,11 @@ public static class TerrainRoadTool
             Handles.color = WidthHandleColour;
             DrawWidthHandle(leftEdge[middleIndex]);
             DrawWidthHandle(rightEdge[middleIndex]);
+            if (dragKind == DragKind.Width && middleIndex < selectedHalfWidths.Count)
+            {
+                Handles.Label(rightEdge[middleIndex] + Vector3.up * (HandleUtility.GetHandleSize(rightEdge[middleIndex]) * 0.3f),
+                    (selectedHalfWidths[middleIndex] * 2f).ToString("F1") + " m");
+            }
         }
 
         if (hoverLineValid && hoverKnotIndex < 0 && dragKind == DragKind.None)

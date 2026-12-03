@@ -204,6 +204,8 @@ public static class TerrainTileAssets
         {
             EnsureFolderExists(FolderOf(coordinate));
             tileData = ScriptableObject.CreateInstance<TerrainTileData>();
+            // Set before the file is first written: a reload from disk before the next save must not hand back coordinate (0, 0).
+            tileData.coordinate = coordinate;
             AssetDatabase.CreateAsset(tileData, dataPath);
         }
 
