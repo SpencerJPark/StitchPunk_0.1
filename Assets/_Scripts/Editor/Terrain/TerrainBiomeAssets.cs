@@ -12,7 +12,6 @@ public static class TerrainBiomeAssets
     const string ForestScatterSetPath = "Assets/ScriptableObjects/Terrain/Features/ForestScatterSet.asset";
     const string MeadowFillPath = "Assets/Textures/Terrain/Biomes/Fill_Meadow.png";
     const string WheatFillPath = "Assets/Textures/Terrain/Biomes/Fill_Wheat.png";
-    public const string CropRowsFillPath = "Assets/Textures/Terrain/Biomes/Fill_CropRows.png";
     public const string PloughedFillPath = "Assets/Textures/Terrain/Biomes/Fill_Ploughed.png";
 
     // Sorted by path, so a seed picks the same biome for a cell on every machine.
@@ -56,9 +55,8 @@ public static class TerrainBiomeAssets
 
         TerrainPalette forestPalette = FindOrCreatePaletteCopy("Forest", null, null);
         TerrainPalette grasslandPalette = FindOrCreatePaletteCopy("Grassland", meadowFill, null);
-        Texture2D cropRowsFill = AssetDatabase.LoadAssetAtPath<Texture2D>(CropRowsFillPath);
         bool farmlandPaletteIsNew = AssetDatabase.LoadAssetAtPath<TerrainPalette>(PalettePath("Farmland")) == null;
-        TerrainPalette farmlandPalette = FindOrCreatePaletteCopy("Farmland", cropRowsFill != null ? cropRowsFill : meadowFill, wheatFill);
+        TerrainPalette farmlandPalette = FindOrCreatePaletteCopy("Farmland", meadowFill, wheatFill);
         if (farmlandPaletteIsNew) ApplyFarmlandFieldTextures(farmlandPalette);
 
         if (AssetDatabase.LoadAssetAtPath<TerrainBiome>(BiomePath("Forest")) == null)
@@ -122,13 +120,14 @@ public static class TerrainBiomeAssets
         AssetDatabase.SaveAssets();
     }
 
-    // Farmland's dirt is ploughed earth and its grass a row crop (Tasks/References/Farm.png). Overwrites those two slots, so it runs on a new palette only (or by hand).
+    // Farmland's grass is plain meadow and its dirt turned earth; only the wheat carries drawn rows (owner 2026-12-02).
+    // Overwrites those two slots, so it runs on a new palette only (or by hand).
     public static void ApplyFarmlandFieldTextures(TerrainPalette farmlandPalette)
     {
         if (farmlandPalette == null) return;
-        Texture2D cropRowsFill = AssetDatabase.LoadAssetAtPath<Texture2D>(CropRowsFillPath);
+        Texture2D meadowFill = AssetDatabase.LoadAssetAtPath<Texture2D>(MeadowFillPath);
         Texture2D ploughedFill = AssetDatabase.LoadAssetAtPath<Texture2D>(PloughedFillPath);
-        if (cropRowsFill != null) farmlandPalette.grass.layerTexture = cropRowsFill;
+        if (meadowFill != null) farmlandPalette.grass.layerTexture = meadowFill;
         if (ploughedFill != null) farmlandPalette.dirt.layerTexture = ploughedFill;
         EditorUtility.SetDirty(farmlandPalette);
     }

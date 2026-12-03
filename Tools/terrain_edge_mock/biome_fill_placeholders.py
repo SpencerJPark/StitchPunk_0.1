@@ -18,16 +18,12 @@ PREVIEW_FOLDER = fills.DEFAULT_PREVIEW_FOLDER
 MEADOW_BASE_COLOUR = (104, 128, 66)
 MEADOW_LIGHT_BLADE_COLOUR = (136, 156, 84)
 MEADOW_DARK_BLADE_COLOUR = (78, 100, 54)
-# Farmland follows Tasks/References/Farm.png: muted ochre wheat, olive crop rows, brown ploughed earth.
+# Farmland follows Tasks/References/Farm.png: muted ochre wheat and brown turned earth. Rows are on the wheat only (owner).
 WHEAT_BASE_COLOUR = (172, 146, 74)
 WHEAT_LIGHT_STALK_COLOUR = (196, 172, 96)
 WHEAT_FURROW_COLOUR = (128, 104, 52)
-CROP_BASE_COLOUR = (118, 132, 64)
-CROP_LIGHT_LEAF_COLOUR = (146, 156, 82)
-CROP_FURROW_COLOUR = (84, 98, 48)
 PLOUGHED_BASE_COLOUR = (112, 88, 58)
 PLOUGHED_RIDGE_COLOUR = (136, 110, 74)
-PLOUGHED_FURROW_COLOUR = (80, 62, 42)
 # Rows run along the texture's X, which is world X: the generator lays every field on the world axes so the rows line up with it.
 ROWS_PER_TEXTURE = 10
 ROW_WAVES_PER_TEXTURE = 3
@@ -61,25 +57,15 @@ def build_wheat(rng):
     return rgb
 
 
-def build_crop_rows(rng):
-    rgb = fills.base_with_variation(rng, CROP_BASE_COLOUR, 0.05, (190, 64))
-    leaves = fills.scatter_strokes(rng, 3000, 6, 14, np.pi * 0.5, 0.6, 2, 0.25)
-    rgb = fills.composite(rgb, np.clip(leaves, 0.0, 1.0) * 0.5, CROP_LIGHT_LEAF_COLOUR)
-    # Turned a quarter from the wheat's rows, so neighbouring fields are not all combed the same way.
-    rgb = fills.composite(rgb, furrow_rows(rng, 9.0, 4.0).T * 0.65, CROP_FURROW_COLOUR)
-    return rgb
-
-
 def build_ploughed(rng):
     rgb = fills.base_with_variation(rng, PLOUGHED_BASE_COLOUR, 0.06, (170, 50))
     clods = fills.scatter_strokes(rng, 1800, 4, 10, 0.0, 0.8, 2, 0.3)
     rgb = fills.composite(rgb, np.clip(clods, 0.0, 1.0) * 0.4, PLOUGHED_RIDGE_COLOUR)
-    rgb = fills.composite(rgb, furrow_rows(rng, 12.0, 3.0) * 0.7, PLOUGHED_FURROW_COLOUR)
     return rgb
 
 
 BIOME_FILLS = (("Fill_Meadow", build_meadow, 4101), ("Fill_Wheat", build_wheat, 4102),
-               ("Fill_CropRows", build_crop_rows, 4103), ("Fill_Ploughed", build_ploughed, 4104))
+               ("Fill_Ploughed", build_ploughed, 4104))
 
 
 def main():

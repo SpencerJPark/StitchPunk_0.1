@@ -334,9 +334,9 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
 - [x] **Farmland toward `Tasks/References/Farm.png`, owner 2026-12-02 ("that is the goal"; the free version, no new shader work).**
   The scattered wheat rectangles are replaced. `TerrainFieldPattern`: 98 m square blocks on the world axes, each cut into seven 14 m strips
   running along X or along Z, every strip one crop, and the crop value steps by 0.618 per strip so neighbours differ. With
-  `special1FieldWidthMetres` > 0 the WHOLE ground mix is laid this way (wheat 0.40, row crop 0.42, forest 0.08, the rest ploughed earth).
-  Furrow rows are drawn into the placeholder textures (`Fill_Wheat`, `Fill_CropRows` turned a quarter, `Fill_Ploughed`; Farmland palette
-  grass = crop rows, dirt = ploughed), colours muted toward the reference. `CreateFarmFieldWalls` lays the existing `StoneWall` recipe along
+  `special1FieldWidthMetres` > 0 the WHOLE ground mix is laid this way (wheat 0.40, grass 0.42, forest 0.08, the rest ploughed earth).
+  Furrow rows are drawn into the placeholder textures (`Fill_Wheat` ONLY: owner, same day, "lines should only be on wheat fields, not grass"; grass is the plain meadow and `Fill_Ploughed` is plain turned earth; Farmland palette
+  grass = meadow, dirt = ploughed), colours muted toward the reference. `CreateFarmFieldWalls` lays the existing `StoneWall` recipe along
   about half the block lines, per stretch that lies in the biome, with a 7 m gateway, never across a pond, river or plateau.
   Captures 34, 35 (fields), 36, 37 (walls). Tests: shares hold, neighbouring strips differ (both revert-checked). 1350 green.
   - Short of the reference, by eye: the rows show as a V hatch, because the ground shader blends two samplings of each texture; field

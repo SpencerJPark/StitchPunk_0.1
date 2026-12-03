@@ -26,7 +26,7 @@ MonoBehaviour:
     footHatch: 0
   grass:
     displayName: Grass
-    layerTexture: {fileID: 2800000, guid: 632031f0643f1a2498f66940b692f815, type: 3}
+    layerTexture: {fileID: 2800000, guid: 089fd77927f246c42ba88b40873a965a, type: 3}
     tileSizeMetres: 8
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
