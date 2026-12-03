@@ -65,6 +65,22 @@ public static class GrassLookCapture
     static Camera gameCamera;
     static CameraZoomController zoomController;
     static GrassCarpetRenderer carpetRenderer;
+    const double RingSettleUnchangedSeconds = 0.5;
+    const double RingSettleCapSeconds = 5.0;
+    enum StepPhase { Setup, RingWait }
+    static StepPhase stepPhase;
+    static double stepHardDeadline;
+    static double runHardDeadline;
+    const double StepTimeoutMarginSeconds = 3.0;
+    const double RunTimeoutSeconds = 150.0;
+    static string currentZoomPath;
+    static List<double> stripCaptureTimes;
+    static bool ringSettleTrackingStarted;
+    static int ringSettleLastCardCount;
+    static double ringSettleLastChangeTime;
+    static double ringSettleStartTime;
+    static double lastRingSettleWaitedSeconds;
+    static bool lastRingSettleSettled;
     static RenderTexture captureTexture;
     static List<Behaviour> disabledBrains;
     static Texture2D[] viewFrames;
@@ -160,6 +176,10 @@ public static class GrassLookCapture
         captureTexture = new RenderTexture(RenderWidth, RenderHeight, 24, RenderTextureFormat.ARGB32);
 
         stepIndex = 0;
+        stripCaptureTimes = new List<double>();
+        currentZoomPath = null;
+        runHardDeadline = EditorApplication.timeSinceStartup + RunTimeoutSeconds;
+        ResetRingSettleTracking();
         ApplyStepSetup(steps[0]);
         nextCaptureTime = EditorApplication.timeSinceStartup + steps[0].settleSeconds;
         isRunning = true;
@@ -181,41 +201,107 @@ public static class GrassLookCapture
             Abort("play mode or camera went away");
             return;
         }
-        if (EditorApplication.timeSinceStartup < nextCaptureTime) return;
+        double now = EditorApplication.timeSinceStartup;
+        if (now > runHardDeadline)
+        {
+            doneReport.AppendLine("TIMEOUT whole run at step " + stepIndex + " phase " + stepPhase);
+            Finish("whole run timed out");
+            return;
+        }
+        if (now < nextCaptureTime) return;
 
         try
         {
             CaptureStep step = steps[stepIndex];
-            if (IsZoomView(step.kind))
+            bool stepTimedOut = now >= stepHardDeadline;
+            if (stepTimedOut) doneReport.AppendLine("TIMEOUT " + step.fileSuffix + " " + stepPhase);
+
+            if (stepPhase == StepPhase.Setup)
             {
-                Vector3 currentPosition = gameCamera.transform.position;
-                bool stillMoving = (currentPosition - zoomLastSamplePosition).sqrMagnitude > 0.0001f;
-                zoomLastSamplePosition = currentPosition;
-                if (stillMoving && EditorApplication.timeSinceStartup < zoomWaitDeadline)
+                if (IsZoomView(step.kind) && !stepTimedOut)
                 {
-                    nextCaptureTime = EditorApplication.timeSinceStartup + 0.1;
+                    Vector3 currentPosition = gameCamera.transform.position;
+                    bool stillMoving = (currentPosition - zoomLastSamplePosition).sqrMagnitude > 0.0001f;
+                    zoomLastSamplePosition = currentPosition;
+                    if (stillMoving && now < zoomWaitDeadline)
+                    {
+                        nextCaptureTime = now + 0.1;
+                        return;
+                    }
+                }
+                // The chunk ring refills over several frames after the camera moves, so pose on this tick and render only once it stops growing.
+                if (!IsFollowUpStripStep()) PoseStepView(step);
+                ResetRingSettleTracking();
+                stepPhase = StepPhase.RingWait;
+                if (!IsFollowUpStripStep() && !stepTimedOut)
+                {
+                    nextCaptureTime = now + 0.1;
                     return;
                 }
             }
+            if (!IsFollowUpStripStep() && !stepTimedOut && !HasRingSettledOrCapHit())
+            {
+                nextCaptureTime = now + 0.1;
+                return;
+            }
             CaptureCurrentStep(step);
             stepIndex++;
+            ResetRingSettleTracking();
             if (stepIndex >= steps.Count)
             {
-                Finish();
+                Finish(null);
                 return;
             }
             ApplyStepSetup(steps[stepIndex]);
-            nextCaptureTime = EditorApplication.timeSinceStartup + steps[stepIndex].settleSeconds;
+            double nextSettleSeconds = steps[stepIndex].settleSeconds;
+            // Strip frames are spaced from the previous capture's start, not its end, so render time does not stretch the gap.
+            nextCaptureTime = steps[stepIndex].kind == ViewKind.Strip && stepIndex > 0 && steps[stepIndex - 1].kind == ViewKind.Strip
+                ? stripCaptureTimes[stripCaptureTimes.Count - 1] + StripIntervalSeconds
+                : EditorApplication.timeSinceStartup + nextSettleSeconds;
         }
         catch (Exception exception)
         {
             Debug.LogException(exception);
-            Abort("exception: " + exception.Message);
+            doneReport.AppendLine("EXCEPTION at step " + stepIndex + " phase " + stepPhase + ": " + exception);
+            Finish("exception: " + exception.Message);
         }
+    }
+
+    static void ResetRingSettleTracking()
+    {
+        ringSettleTrackingStarted = false;
+        lastRingSettleWaitedSeconds = 0.0;
+        lastRingSettleSettled = true;
+    }
+
+    static bool HasRingSettledOrCapHit()
+    {
+        if (carpetRenderer == null) return true;
+        double now = EditorApplication.timeSinceStartup;
+        int cardCount = carpetRenderer.TotalBuiltCardCount;
+        if (!ringSettleTrackingStarted)
+        {
+            ringSettleTrackingStarted = true;
+            ringSettleStartTime = now;
+            ringSettleLastChangeTime = now;
+            ringSettleLastCardCount = cardCount;
+        }
+        else if (cardCount != ringSettleLastCardCount)
+        {
+            ringSettleLastCardCount = cardCount;
+            ringSettleLastChangeTime = now;
+        }
+        bool unchangedLongEnough = now - ringSettleLastChangeTime >= RingSettleUnchangedSeconds;
+        bool capHit = now - ringSettleStartTime >= RingSettleCapSeconds;
+        lastRingSettleWaitedSeconds = now - ringSettleStartTime;
+        lastRingSettleSettled = unchangedLongEnough;
+        return unchangedLongEnough || capHit;
     }
 
     static void ApplyStepSetup(CaptureStep step)
     {
+        stepPhase = StepPhase.Setup;
+        stepHardDeadline = EditorApplication.timeSinceStartup + step.settleSeconds + ZoomSettleTimeoutSeconds + RingSettleCapSeconds + StepTimeoutMarginSeconds;
         if (step.kind == ViewKind.Strip && stepIndex > 0 && steps[stepIndex - 1].kind == ViewKind.Strip) return;
 
         RestoreBrains();
@@ -234,6 +320,20 @@ public static class GrassLookCapture
         zoomSetupPosition = gameCamera.transform.position;
         zoomLastSamplePosition = zoomSetupPosition;
         zoomWaitDeadline = EditorApplication.timeSinceStartup + step.settleSeconds + ZoomSettleTimeoutSeconds;
+    }
+
+    static bool IsFollowUpStripStep()
+    {
+        return steps[stepIndex].kind == ViewKind.Strip && stepIndex > 0 && steps[stepIndex - 1].kind == ViewKind.Strip;
+    }
+
+    // Poses the camera for this view on its own tick; the ring-settle wait then runs against the final pose.
+    static void PoseStepView(CaptureStep step)
+    {
+        currentZoomPath = null;
+        if (IsZoomView(step.kind)) currentZoomPath = PoseZoomViewOrFallBack(step.kind);
+        else if (step.kind == ViewKind.ZoomedIn) PoseCameraAsZoomedIn();
+        else if (step.kind >= ViewKind.RoadEdge) PoseCameraForSandboxView(step.kind);
     }
 
     static bool IsZoomView(ViewKind kind)
@@ -271,17 +371,20 @@ public static class GrassLookCapture
 
     static void CaptureCurrentStep(CaptureStep step)
     {
-        string zoomPath = null;
-        if (IsZoomView(step.kind)) zoomPath = PoseZoomViewOrFallBack(step.kind);
-        if (step.kind == ViewKind.ZoomedIn) PoseCameraAsZoomedIn();
+        string zoomPath = currentZoomPath;
         bool isPoseView = step.kind >= ViewKind.RoadEdge;
-        if (isPoseView) PoseCameraForSandboxView(step.kind);
 
+        if (step.kind == ViewKind.Strip) stripCaptureTimes.Add(EditorApplication.timeSinceStartup);
         Texture2D frame = RenderFrame();
         Transform cameraTransform = gameCamera.transform;
         string viewLine = step.fileSuffix + ": pos=" + cameraTransform.position.ToString("F2") + " fov=" + gameCamera.fieldOfView.ToString("F1")
             + " euler=" + cameraTransform.eulerAngles.ToString("F1") + (zoomPath != null ? " path=" + zoomPath : "");
         doneReport.AppendLine(viewLine);
+        if (carpetRenderer != null)
+        {
+            doneReport.AppendLine("  cards=" + carpetRenderer.TotalBuiltCardCount + " waited=" + lastRingSettleWaitedSeconds.ToString("F2")
+                + " ring settled=" + (lastRingSettleSettled ? "yes" : "no"));
+        }
         if (step.kind == ViewKind.RoadEdge)
         {
             doneReport.AppendLine("road edge brown fraction (middle third by height): " + MeasureBrownFractionInMiddleThird(frame).ToString("F4"));
@@ -445,7 +548,8 @@ public static class GrassLookCapture
         File.WriteAllBytes(Path.Combine(outputFolder, fileName), texture.EncodeToPNG());
     }
 
-    static void Finish()
+    // endNote is null for a normal finish; otherwise the sequence is ending early and the sheet holds only the frames captured so far.
+    static void Finish(string endNote)
     {
         string sheetPath = Path.Combine(outputFolder, "P3_" + roundLabel + "_sheet.png");
         try
@@ -455,7 +559,13 @@ public static class GrassLookCapture
             AppendMotionNumbers("strip centre crop", stripFrames);
             AppendMotionNumbers("strip thirds crop", stripFramesThirds);
             WriteThirdsStripPng();
-            doneReport.Insert(0, "frames captured: " + framesCaptured + "\nsheet: " + sheetPath + "\n");
+            StringBuilder gapLine = new StringBuilder("strip real-time gaps (s, target " + StripIntervalSeconds.ToString("F3") + "):");
+            for (int captureIndex = 1; captureIndex < stripCaptureTimes.Count; captureIndex++)
+            {
+                gapLine.Append(" ").Append((stripCaptureTimes[captureIndex] - stripCaptureTimes[captureIndex - 1]).ToString("F3"));
+            }
+            doneReport.AppendLine(gapLine.ToString());
+            doneReport.Insert(0, (endNote != null ? "ENDED EARLY: " + endNote + "\n" : "") + "frames captured: " + framesCaptured + "\nsheet: " + sheetPath + "\n");
             File.WriteAllText(Path.Combine(outputFolder, "P3_" + roundLabel + "_done.txt"), doneReport.ToString());
             Debug.Log("GrassLookCapture: done, " + sheetPath);
         }
@@ -526,6 +636,7 @@ public static class GrassLookCapture
         StringBuilder line = new StringBuilder("motion " + stripName + " (mean abs diff 0-255):");
         for (int frameIndex = 1; frameIndex < frames.Length; frameIndex++)
         {
+            if (frames[frameIndex - 1] == null || frames[frameIndex] == null) continue;
             Color32[] previousPixels = frames[frameIndex - 1].GetPixels32();
             Color32[] currentPixels = frames[frameIndex].GetPixels32();
             double totalDifference = 0.0;
@@ -546,6 +657,7 @@ public static class GrassLookCapture
         Color32[] stripPixels = new Color32[stripWidth * StripCropHeight];
         for (int frameIndex = 0; frameIndex < StripFrameCount; frameIndex++)
         {
+            if (stripFramesThirds[frameIndex] == null) continue;
             Color32[] framePixels = stripFramesThirds[frameIndex].GetPixels32();
             for (int pixelY = 0; pixelY < StripCropHeight; pixelY++)
             {
@@ -575,6 +687,11 @@ public static class GrassLookCapture
             doneReport.AppendLine(line.ToString());
         }
         doneReport.AppendLine("grass cards built: " + (carpetRenderer != null ? carpetRenderer.TotalBuiltCardCount.ToString() : "no GrassCarpetRenderer"));
+        if (carpetRenderer != null)
+        {
+            doneReport.AppendLine("grass ring: activeChunks=" + carpetRenderer.ActiveChunkCount + " wantedChunks=" + carpetRenderer.WantedChunkCount
+                + " maxRingChunkCount=" + carpetRenderer.maxRingChunkCount);
+        }
     }
 
     static void BuildContactSheet(string sheetPath)
@@ -588,9 +705,12 @@ public static class GrassLookCapture
         Texture2D referenceTexture = LoadReferenceTexture();
         if (referenceTexture != null) DrawCell(sheetPixels, sheetWidth, 0, 0, referenceTexture, "REFERENCE");
         DrawCell(sheetPixels, sheetWidth, 1, 0, viewFrames[1], "DEFAULT");
-        Texture2D enlargedCrop = CropTexture(viewFrames[1], (RenderWidth - EnlargedCropWidth) / 2, (RenderHeight - EnlargedCropHeight) / 2, EnlargedCropWidth, EnlargedCropHeight);
-        DrawCell(sheetPixels, sheetWidth, 2, 0, enlargedCrop, "DEFAULT CENTRE CROP 3X");
-        UnityEngine.Object.DestroyImmediate(enlargedCrop);
+        if (viewFrames[1] != null)
+        {
+            Texture2D enlargedCrop = CropTexture(viewFrames[1], (RenderWidth - EnlargedCropWidth) / 2, (RenderHeight - EnlargedCropHeight) / 2, EnlargedCropWidth, EnlargedCropHeight);
+            DrawCell(sheetPixels, sheetWidth, 2, 0, enlargedCrop, "DEFAULT CENTRE CROP 3X");
+            UnityEngine.Object.DestroyImmediate(enlargedCrop);
+        }
         DrawCell(sheetPixels, sheetWidth, 0, 1, viewFrames[0], "NEAR");
         DrawCell(sheetPixels, sheetWidth, 1, 1, viewFrames[2], "FAR");
         DrawCell(sheetPixels, sheetWidth, 2, 1, viewFrames[3], "ZOOMED IN");
@@ -632,6 +752,7 @@ public static class GrassLookCapture
     // Row 0 is the TOP row of the sheet; Texture2D pixel rows run bottom-up so the row is flipped here.
     static void DrawCell(Color32[] sheetPixels, int sheetWidth, int column, int topRow, Texture2D source, string label)
     {
+        if (source == null) return;
         int cellLeft = column * SheetCellWidth;
         int cellBottom = (SheetRows - 1 - topRow) * SheetCellHeight;
         float sourceAspect = source.width / (float)source.height;

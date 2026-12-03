@@ -1260,12 +1260,9 @@ Shader "Painted/Ground"
                 }
 
                 // ---- grass / wheat tone overlay (strength 0 when the globals are unset) ----
-                // Cards stand wherever the splat says grass (cover grid, 2 m dual-grid shapes disagree), so tone follows the splat too, not only the tile shape.
+                // The splat channels are signed distances (0.5 = border), so they cannot be read as coverage: raw .r > 0.15 held across a whole dirt road.
+                // Tone follows the grass layer's final blend weight, the same ground the player sees, and the cover grid grows cards on the same cells.
                 float grassToneWeight = layerWeights.y;
-            #if defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
-                float grassSplatValue = SAMPLE_TEXTURE2D_LOD(_SplatMap, sampler_linear_clamp, (wxz - _SplatBounds.xy) * edgeSplatScale, 0).r;
-                grassToneWeight = max(grassToneWeight, smoothstep(0.0, 0.15, grassSplatValue) * (1.0 - wallCutAmount) * (1.0 - groundSpecial1Weight));
-            #endif
                 col = lerp(col, StitchGrassToneAt(wxz, 0), grassToneWeight * _StitchGrassTonePatch[0].w);
             #if defined(_GROUND_SPECIAL1)
                 col = lerp(col, StitchGrassToneAt(wxz, 1), groundSpecial1Weight * _StitchGrassTonePatch[1].w);

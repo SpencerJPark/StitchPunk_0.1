@@ -63,6 +63,10 @@ public class GrassCarpetRenderer : MonoBehaviour
     }
 
     readonly Dictionary<int2, GrassChunk> activeChunks = new Dictionary<int2, GrassChunk>();
+    readonly Dictionary<byte[], int> coverCellChecksumByArray = new Dictionary<byte[], int>();
+    readonly List<byte[]> staleChecksumArrays = new List<byte[]>();
+    public int ActiveChunkCount => activeChunks.Count;
+    public int WantedChunkCount => wantedChunks.Count;
     public int TotalBuiltCardCount
     {
         get
@@ -452,9 +456,9 @@ public class GrassCarpetRenderer : MonoBehaviour
             hash.Add(pair.Key);
             hash.Add(pair.Value.GetHashCode());
             if (!pair.Value.HasGrassCoverGrid) continue;
-            byte[] cells = pair.Value.grassCoverCells;
-            for (int byteIndex = 0; byteIndex < cells.Length; byteIndex += 97) hash.Add(cells[byteIndex]);
+            hash.Add(GetCoverCellChecksum(pair.Value.grassCoverCells));
         }
+        PruneCoverCellChecksumsNotInGatheredTiles();
         for (int index = 0; index < heightFields.Length; index++)
         {
             hash.Add(heightFields[index].coordinate.x);
@@ -462,6 +466,31 @@ public class GrassCarpetRenderer : MonoBehaviour
             hash.Add(heightFields[index].blob.GetHashCode());
         }
         return hash.ToHashCode();
+    }
+
+    // Keyed by array reference: a re-bake assigns a new array, so it is hashed once; in-place byte edits are not detected.
+    int GetCoverCellChecksum(byte[] cells)
+    {
+        if (coverCellChecksumByArray.TryGetValue(cells, out int cachedChecksum)) return cachedChecksum;
+        int checksum = unchecked((int)2166136261u + cells.Length);
+        for (int byteIndex = 0; byteIndex < cells.Length; byteIndex++) checksum = unchecked(checksum * 16777619) ^ cells[byteIndex];
+        coverCellChecksumByArray[cells] = checksum;
+        return checksum;
+    }
+
+    void PruneCoverCellChecksumsNotInGatheredTiles()
+    {
+        staleChecksumArrays.Clear();
+        foreach (KeyValuePair<byte[], int> pair in coverCellChecksumByArray)
+        {
+            bool stillGathered = false;
+            foreach (KeyValuePair<Vector2Int, TerrainTileData> tilePair in gatheredTiles)
+            {
+                if (ReferenceEquals(tilePair.Value.grassCoverCells, pair.Key)) { stillGathered = true; break; }
+            }
+            if (!stillGathered) staleChecksumArrays.Add(pair.Key);
+        }
+        foreach (byte[] staleArray in staleChecksumArrays) coverCellChecksumByArray.Remove(staleArray);
     }
 
     static void AddCoverSettings(ref System.HashCode hash, GrassCoverSettings cover)

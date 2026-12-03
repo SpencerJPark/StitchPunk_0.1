@@ -7,6 +7,7 @@ public struct GrassCoverBakeStats
     public int totalCells;
     public int grassCells;
     public int cellsBlockedByRoad;
+    public int cellsBlockedByPaintedLayer;
     public int cellsBlockedByOtherCauses;
 }
 
@@ -15,7 +16,7 @@ public static class GrassCoverGridBaker
     public static GrassCoverBakeStats LastTileStats;
 
     private const float EdgeMarginMetres = 0.5f;
-    // Must match the ground shader's grass tone overlay, which reaches full strength at splat grass 0.15.
+    // Read from the composited mask coverage (not the SDF); the ground shader's tone overlay uses the grass layer's final blend weight on the same ground.
     private const float GrassCardMinimumSplatValue = 0.15f;
 
     public static void BakeTile(TerrainTile tile)
@@ -35,6 +36,7 @@ public static class GrassCoverGridBaker
         // Water, ramps, wall/rim clearance (TryGetBiome) and roads are blocked, then grown by a margin so no card hangs over an edge.
         bool[] blockedCells = new bool[cellsPerSide * cellsPerSide];
         int roadBlockedGrassCellCount = 0;
+        int paintedLayerBlockedCellCount = 0;
         for (int cellZ = 0; cellZ < cellsPerSide; cellZ++)
         {
             for (int cellX = 0; cellX < cellsPerSide; cellX++)
@@ -48,7 +50,11 @@ public static class GrassCoverGridBaker
                 bool biomeAvailable = sampler.TryGetBiome(worldX, worldZ, out dirtProbe, out grassProbe, out forestProbe, out stoneProbe);
                 bool onRoad = sampler.IsOnRoad(worldX, worldZ);
                 if (biomeAvailable && onRoad && grassProbe >= GrassCardMinimumSplatValue) roadBlockedGrassCellCount++;
-                blockedCells[cellZ * cellsPerSide + cellX] = !biomeAvailable || onRoad;
+                // The painted layer is what the ground shows there; painted dirt never grows anything, whatever the composite probe said.
+                TerrainSplatLayer paintedLayer;
+                bool paintedDirt = sampler.TryGetPaintedLayer(worldX, worldZ, out paintedLayer) && paintedLayer == TerrainSplatLayer.Dirt;
+                if (biomeAvailable && paintedDirt) paintedLayerBlockedCellCount++;
+                blockedCells[cellZ * cellsPerSide + cellX] = !biomeAvailable || onRoad || paintedDirt;
             }
         }
 
@@ -150,7 +156,8 @@ public static class GrassCoverGridBaker
             totalCells = totalCellCount,
             grassCells = finalGrassCellCount,
             cellsBlockedByRoad = roadBlockedGrassCellCount,
-            cellsBlockedByOtherCauses = totalCellCount - finalGrassCellCount - roadBlockedGrassCellCount
+            cellsBlockedByPaintedLayer = paintedLayerBlockedCellCount,
+            cellsBlockedByOtherCauses = totalCellCount - finalGrassCellCount - roadBlockedGrassCellCount - paintedLayerBlockedCellCount
         };
 
         tileData.grassCoverCells = cellBytes;

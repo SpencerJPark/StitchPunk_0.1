@@ -319,3 +319,29 @@ road. The road mask is also read by `TerrainNavBaker.cs:172-214` (`onRoad`), `Te
 `TerrainFeatureBaker.cs:343` and `TerrainPaintBrush.cs:103`, so a rework must keep a mask for those.
 
 Next: round 5, make the dirt road show with its drawn edge and no cards on it; capture waits for the ring.
+
+## 2026-12-02 P3 look rounds 5 and 6: road still FAIL, cause narrowed to a misalignment
+
+Round 5 (`round-lead`): the tone overlay read `_SplatMap` as coverage, but it holds signed distances (0.5 = border,
+about 8 m range), so green tone reached 2.8 m past any grass edge and hid a 4 m road. Overlay weight is now the
+grass layer's final blend weight (`layerWeights.y`). The dirt strip now draws. The capture tool hung (a pose flag
+reset every tick). Fingerprint of the cover grid is now a full checksum.
+Round 6 (two direct Sonnet workers): baker blocks cells whose painted layer is dirt (`blockedByPaintedLayer`),
+sampler takes the base mask the way the compositor does; capture tool is a phase machine with hard timeouts,
+ring-settle wait after every pose, strip gaps measured (0.33 to 0.35 s).
+
+Round 6 sheet `Logs/GrassWeather/P3_round6_sheet.png`: meadow rows G1 to G7 and G9 hold as in round 4.
+G8 road: FAIL. Brown dirt shows between cards across the road in the default, near, strip and road-edge frames
+(road-edge brown fraction 0.0976).
+
+Director's probe of the baked grid (tile 0,0, row-major z x 200 + x, 0.5 m cells, tile spans -50..50):
+- the grid blocks a band at rows 82 to 106 across the tile, i.e. z about -9 to +3: where the builder's road centre
+  line is (z about -6 at x = -28). Layer histogram: grass 30,947, wheat 3,584, blocked 5,469.
+- `grass cards built` reads 23,065 in every round since round 2: consistent, because the road cells never held
+  cards (they were dirt layer 0, which has no cover settings, before they were 255).
+- In the strip crops there is a smooth card-free green band just beyond the brown, and leaves over the brown.
+So the cards are missing from a band that sits a few metres away (in z) from the dirt the ground draws. Either the
+drawn paint overlay is offset or flipped relative to world, or the renderer's world-to-cell mapping is.
+The plateau rim is clean on both sides, which argues the renderer mapping is right there.
+
+Next: round 7, find and fix the offset; add a top-down check view.
