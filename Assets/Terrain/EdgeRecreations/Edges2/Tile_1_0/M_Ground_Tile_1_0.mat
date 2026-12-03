@@ -120,33 +120,33 @@ Material:
     - _UseSecond: 1
     m_Colors:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
-    - _EdgeBandFoot: {r: 1, g: 1, b: 1, a: 0}
+    - _EdgeBandFoot: {r: 0, g: 0, b: 0, a: 0}
     - _EdgeBandFootColour: {r: 0.34, g: 0.3, b: 0.25, a: 1}
     - _EdgeBandInk: {r: 1.5, g: 0, b: 0, a: 0.3}
-    - _EdgeBandTop: {r: 0, g: 0, b: 0, a: 1}
+    - _EdgeBandTop: {r: 0, g: 0, b: 0, a: 0}
     - _EdgeBandTopColour: {r: 0.44, g: 0.42, b: 0.38, a: 1}
     - _EdgeBandTopRamp: {r: 0.5, g: 0.2, b: 0.6, a: 0}
     - _EdgeBandWidthClamp: {r: 0.12, g: 1.6, b: 0, a: 0}
     - _EdgeBandWidthPerWallMetre: {r: 0.06, g: 0.12, b: 0, a: 0}
     - _EdgeBandWidthShape: {r: 8, g: 0.1, b: 1.5, a: 0.3}
     - _FootDrift: {r: 0, g: 0, b: 0, a: 0}
-    - _FootHatch: {r: 1, g: 0, b: 0, a: 0}
+    - _FootHatch: {r: 0, g: 0, b: 0, a: 0}
     - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}
     - _FootHatchStripColor: {r: 0.41999996, g: 0.32999998, b: 0.23999995, a: 1}
     - _InkColor: {r: 0.024620876, g: 0.93207544, b: 0.25639436, a: 1}
     - _MacroDark: {r: 0.35999998, g: 0.38999996, b: 0.45, a: 1}
     - _MacroLight: {r: 0.58, g: 0.54999995, b: 0.47999996, a: 1}
     - _RimColor: {r: 0.95, g: 0.92, b: 0.8, a: 0}
-    - _RimDarken: {r: 0, g: 0, b: 0, a: 1}
+    - _RimDarken: {r: 0, g: 0, b: 0, a: 0}
     - _RimDarkenColor: {r: 1, g: 1, b: 1, a: 1}
     - _RimWetDapple: {r: 0, g: 0, b: 0, a: 0}
     - _RimWetMargin: {r: 0, g: 0, b: 0, a: 0}
     - _RimWetMarginColor: {r: 0.62, g: 0.64, b: 0.67, a: 1}
-    - _RockMargin: {r: 1, g: 1, b: 0.35, a: 1}
+    - _RockMargin: {r: 0, g: 0, b: 0, a: 0}
     - _SplatBounds: {r: 50, g: -50, b: 100, a: 100}
     - _TerraceCornerOrigin: {r: 0, g: 0, b: 2, a: 0}
     - _TileSizes: {r: 12, g: 12, b: 12, a: 12}
     - _WallFieldBounds: {r: 0, g: 0, b: 0, a: 0}
-    - _WallFootShadow: {r: 0.35, g: 0.4, b: 0.3, a: 0.6}
+    - _WallFootShadow: {r: 0, g: 0.4, b: 0.3, a: 0.6}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
