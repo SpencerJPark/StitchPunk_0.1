@@ -8804,7 +8804,6 @@ MonoBehaviour:
   groundPlaneHeightMetres: 0
   placementSeed: 1
   cardsGoneWhenPulledBackMetres: 250
-  zoomOutSurvivorGrowth: 0.5
   tonePatchesCoarseWhenPulledBackMetres: 400
   farViewTonePatchScale: 6
 --- !u!4 &293418715
@@ -28014,15 +28013,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
-  _SceneAsset: {fileID: 102900000, guid: 7817ef37fc447a143904c4dc2c48b4ed, type: 3}
+  _SceneAsset: {fileID: 102900000, guid: b0f64cad35c617a44805c2e2892bd3a9, type: 3}
   _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   AutoLoadScene: 1
   _SceneGUID:
     Value:
-      x: 1946055047
-      y: 1101481167
-      z: 3444326547
-      w: 3729491138
+      x: 3670306571
+      y: 1248947283
+      z: 774656132
+      w: 2587734680
 --- !u!1 &966219713
 GameObject:
   m_ObjectHideFlags: 0
@@ -35101,15 +35100,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
-  _SceneAsset: {fileID: 102900000, guid: 78b0097c6544f684da99d429764ae57a, type: 3}
+  _SceneAsset: {fileID: 102900000, guid: e0b64cb2549a0f642b2e8cc01c73fa3b, type: 3}
   _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   AutoLoadScene: 1
   _SceneGUID:
     Value:
-      x: 3348106119
-      y: 1215251542
-      z: 2454559149
-      w: 2807997543
+      x: 734292750
+      y: 1190177093
+      z: 214491826
+      w: 3014604737
 --- !u!1 &1290885926
 GameObject:
   m_ObjectHideFlags: 0
@@ -37934,15 +37933,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
-  _SceneAsset: {fileID: 102900000, guid: fd105d484379cd04ab81eaa16af26753, type: 3}
+  _SceneAsset: {fileID: 102900000, guid: df4ab17571398054f9d8838750520fbc, type: 3}
   _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   AutoLoadScene: 1
   _SceneGUID:
     Value:
-      x: 2228552159
-      y: 1088198452
-      z: 447617210
-      w: 896937894
+      x: 1461429501
+      y: 1158189847
+      z: 2016972191
+      w: 3421512965
 --- !u!1 &1370448775
 GameObject:
   m_ObjectHideFlags: 0
@@ -41243,15 +41242,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
-  _SceneAsset: {fileID: 102900000, guid: a0ce6c4b18b35804b9b542663a8fbc56, type: 3}
+  _SceneAsset: {fileID: 102900000, guid: 63231e4dd82c5414a9a37acc059448f6, type: 3}
   _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   AutoLoadScene: 1
   _SceneGUID:
     Value:
-      x: 3032935434
-      y: 1082473345
-      z: 1713658779
-      w: 1707866275
+      x: 3571528246
+      y: 1095090829
+      z: 3433511578
+      w: 1870940496
 --- !u!1 &1498997198 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 1463725844359835705, guid: 83c0f09124c31cf42821f4a3ae16ed77, type: 3}

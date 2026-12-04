@@ -23318,7 +23318,6 @@ MonoBehaviour:
   groundPlaneHeightMetres: 0
   placementSeed: 1
   cardsGoneWhenPulledBackMetres: 250
-  zoomOutSurvivorGrowth: 0.5
   tonePatchesCoarseWhenPulledBackMetres: 400
   farViewTonePatchScale: 6
 --- !u!4 &828580416

@@ -753,6 +753,8 @@ Shader "Painted/Ground"
                 // Road: smooth signed-distance curve (stored 0.5 + metres/8, >0.5 inside); a black texture means no road, so every term below is zero.
                 float roadSdfSample = SAMPLE_TEXTURE2D_LOD(_RoadSdfMap, sampler_linear_clamp, (wxz - _SplatBounds.xy) * edgeSplatScale, 0).r;
                 float roadDistanceMetres = (roadSdfSample - 0.5) * 8.0;
+                // Zoomed out the road is drawn a little wider so it still reads as a line from far; never where there is no road at all.
+                roadDistanceMetres += step(0.0001, roadSdfSample) * saturate(_StitchGrassZoomOut.w) * 1.0;
                 float roadAntialiasMetres = max(fwidth(roadDistanceMetres) * 0.75, 0.015);
                 float roadFill = smoothstep(-roadAntialiasMetres, roadAntialiasMetres, roadDistanceMetres);
                 float2 roadScreenDerivative = float2(ddx(roadDistanceMetres), ddy(roadDistanceMetres));

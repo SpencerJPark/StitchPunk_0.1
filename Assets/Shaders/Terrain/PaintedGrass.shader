@@ -31,6 +31,8 @@ Shader "Painted/Grass"
         _MaxScale ("Max distance scale", Float) = 3
         _ShrinkBand ("Shrink band at survive threshold", Range(0.001, 1)) = 0.1
         _FadeOutDistance ("Carpet fade out distance", Float) = 120
+        _ZoomOutKeepShare ("Far view: share of cards kept", Range(0, 1)) = 0
+        _ZoomOutGrowth ("Far view: growth of the cards kept", Range(0, 3)) = 0.5
 
         [Header(Wind)]
         _MaxBendDegrees ("Max wind bend (degrees)", Range(0, 90)) = 60
@@ -78,6 +80,8 @@ Shader "Painted/Grass"
             float  _MaxScale;
             float  _ShrinkBand;
             float  _FadeOutDistance;
+            float  _ZoomOutKeepShare;
+            float  _ZoomOutGrowth;
             float  _MaxBendDegrees;
             float  _SwayDegrees;
             float  _SwaySpeed;
@@ -173,16 +177,18 @@ Shader "Painted/Grass"
                 int plantKind = (int)round(IN.cardData.w);
 
                 // Distance rule: far cards grow, and a shrinking share of them survive so coverage stays constant.
-                // Zooming out to the far view: the carpet is measured as if the camera had stayed put, a growing share of the cards
+                // Zooming out to the far view: the carpet is measured from where the close camera would be, a growing share of the cards
                 // drops out one by one (the same thinning the distance rule uses), and the ones left grow a little to hold the cover.
-                float cameraDistance = max(distance(rootWS, _WorldSpaceCameraPos) - _StitchGrassZoomOut.y, 0.0);
+                float3 distanceMeasuredFrom = lerp(_WorldSpaceCameraPos, _StitchGrassCloseViewCamera.xyz, saturate(_StitchGrassCloseViewCamera.w));
+                float cameraDistance = distance(rootWS, distanceMeasuredFrom);
                 float distanceScale = clamp(cameraDistance / max(_ReferenceDistance, 0.001), 1.0, max(_MaxScale, 1.0));
-                float zoomOutThinned = saturate(_StitchGrassZoomOut.x);
+                float zoomedOut = saturate(_StitchGrassZoomOut.x);
+                float zoomOutThinned = zoomedOut * (1.0 - saturate(_ZoomOutKeepShare));
                 float surviveThreshold = (1.0 - zoomOutThinned) / (distanceScale * distanceScale);
                 float surviveFactor = saturate((surviveThreshold - random01) / max(_ShrinkBand, 0.0001));
                 float fadeStart = _FadeOutDistance * 0.9;
                 float carpetFade = 1.0 - saturate((cameraDistance - fadeStart) / max(_FadeOutDistance - fadeStart, 0.0001));
-                float sizeMultiplier = distanceScale * surviveFactor * carpetFade * sizeScale * (1.0 + _StitchGrassZoomOut.z * zoomOutThinned);
+                float sizeMultiplier = distanceScale * surviveFactor * carpetFade * sizeScale * (1.0 + _ZoomOutGrowth * zoomedOut);
 
                 float3 cameraRight = UNITY_MATRIX_V[0].xyz;
                 float3 cameraUp = UNITY_MATRIX_V[1].xyz;

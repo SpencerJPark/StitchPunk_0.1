@@ -41,6 +41,7 @@ Confirm the 2026-12-02 grass carpet and weather seam run (spec: [GrassWeather_Sy
 ### Zoom
 - [ ] Zoom in and out across near, default, far and the 70 m follow distance. Watch for cards popping in or out and for shimmer. Neither can be judged from stills, so this is the owner's check.
 - [ ] Coverage holds at every zoom (seen in stills at 18, 40, 57 and 70 m).
+- [ ] 2026-12-04, far view keeps the road and the wheat (owner: both vanished): the sandbox road is in the far-view ground and drawn 1 m wider when far; wheat keeps a quarter of its stalks at 2.25 times the size over the whole field (`zoom6/3_far`). Grass still thins to nothing. Owner to judge in motion, and whether a quarter and 2.25 are the right amounts (`farViewKeepShare`, `farViewGrowth` on the wheat cover).
 - [ ] 2026-12-04, zoom out to the far view (M; every scene now builds the camera rig on start, the sandbox has its far-view ground): grass and wheat thin out card by card and grow slightly as the camera pulls back (gone at 250 m, `cardsGoneWhenPulledBackMetres`), the wheat field turns gold on the ground so it still reads as wheat from far, and the grass colour patches merge into bigger ones (`farViewTonePatchScale` 6). The camera no longer stops part way on the way in. Checked by frame log and stills (`zoom4` run: camera home exactly when the zoom value hits 0); smoothness in motion is the owner's check.
 
 ### Clouds
