@@ -4,6 +4,15 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
+// One gameplay camera wrapped in a mix with its own zoomed-out camera, so zooming never has to hand over between cameras.
+public struct StrategicZoomMix
+{
+    public CinemachineCameraType cameraType;
+    public CinemachineMixingCamera mixingCamera;
+    public CinemachineCamera closeCamera;
+    public CinemachineCamera zoomedOutCamera;
+}
+
 public class StrategicRigDriver : MonoBehaviour
 {
     private static readonly int StrategicLayerFadeId = Shader.PropertyToID("_StrategicLayerFade");
@@ -16,12 +25,10 @@ public class StrategicRigDriver : MonoBehaviour
     private static readonly int TiltShiftMaxPixelsId = Shader.PropertyToID("_TiltShiftMaxPixels");
     private static readonly int ZoomOutlineSuppressionId = Shader.PropertyToID("_ZoomOutlineSuppression");
 
-    [SerializeField] private CinemachineMixingCamera mixingCamera;
-    [SerializeField] private CinemachineCamera caravanCamera;
-    [SerializeField] private CinemachineCamera strategicCamera;
+    // Built at runtime by StrategicRigRuntime; the first entry is the fallback for camera types that have no mix of their own.
+    private StrategicZoomMix[] zoomMixes = new StrategicZoomMix[0];
+    private Transform focusTarget;
     [SerializeField] private StrategicZoomProfile zoomProfile;
-    [SerializeField] private Volume depthOfFieldVolume;
-    [SerializeField] private Transform focusTarget;
     [SerializeField] private ScriptableRendererFeature tiltShiftFeature;
     [Tooltip("Edge-detect outline passes: fine at ground level, thick black borders from the miniature camera.")]
     [SerializeField] private ScriptableRendererFeature[] outlineFeaturesOffWhileZoomed;
@@ -29,7 +36,7 @@ public class StrategicRigDriver : MonoBehaviour
     public float ScatterDistanceMultiplier { get; private set; } = 1f;
     public float HudFade { get; private set; }
 
-    // Above the camera manager's active priority so the miniature view is live on foot as well as in the caravan.
+    // Above the camera manager's active priority, for camera types that have no zoom mix of their own (aiming, unit control, map).
     private const int LivePriorityWhileZoomed = 500;
     private const float TiltShiftBandHalfHeight = 0.18f;
     private const float TiltShiftFalloff = 0.40f;
@@ -39,8 +46,15 @@ public class StrategicRigDriver : MonoBehaviour
     private EntityQuery sizeScalesQuery;
     private bool takenOver;
     private readonly ZoomedShadowRange zoomedShadowRange = new ZoomedShadowRange();
-    private Transform originalCaravanFollow;
-    private Transform originalStrategicFollow;
+
+    // Called by StrategicRigRuntime before the rig object is switched on.
+    public void Initialise(StrategicZoomMix[] mixes, StrategicZoomProfile profile, ScriptableRendererFeature tiltShift, ScriptableRendererFeature[] outlineFeatures)
+    {
+        zoomMixes = mixes ?? new StrategicZoomMix[0];
+        zoomProfile = profile;
+        tiltShiftFeature = tiltShift;
+        outlineFeaturesOffWhileZoomed = outlineFeatures;
+    }
 
     private void OnDisable()
     {
@@ -53,15 +67,16 @@ public class StrategicRigDriver : MonoBehaviour
         zoomedShadowRange.Restore();
         SetTiltShiftActive(false);
         SetOutlinesActive(true);
-        if (depthOfFieldVolume != null)
-            depthOfFieldVolume.enabled = false;
     }
 
     private void LateUpdate()
     {
         float mix = StrategicZoomState.Mix01;
-        UpdateTakeover(mix > 0.001f);
+        int liveMixIndex = ResolveLiveMixIndex(out bool currentCameraHasItsOwnMix);
+        UpdateTakeover(mix > 0.001f && !currentCameraHasItsOwnMix, liveMixIndex);
         ApplyMixingWeights(mix);
+        if (liveMixIndex >= 0 && zoomMixes[liveMixIndex].closeCamera != null)
+            focusTarget = zoomMixes[liveMixIndex].closeCamera.Follow;
 
         if (focusTarget != null)
             Shader.SetGlobalVector(TerrainFocusPositionId, focusTarget.position);
@@ -98,43 +113,44 @@ public class StrategicRigDriver : MonoBehaviour
         sizeScalesQuery.SetSingleton(scales);
     }
 
-    // While zoomed the whole rig follows the player's camera target (it sits on the caravan seat when driving), whichever camera the
-    // manager had live. CameraManager.SwitchCamera rewrites the mixing camera's priority on every vehicle enter and exit, so the
-    // priority and follow target are re-asserted every zoomed frame; otherwise the view drops to ground level with everything still scaled up.
-    private void UpdateTakeover(bool zoomed)
+    // The mix of the camera the manager has live; a camera type without one falls back to the first mix (the on-foot camera).
+    private int ResolveLiveMixIndex(out bool currentCameraHasItsOwnMix)
     {
-        if (mixingCamera == null || caravanCamera == null || strategicCamera == null)
+        currentCameraHasItsOwnMix = false;
+        if (zoomMixes.Length == 0)
+            return -1;
+        CameraManager manager = CameraManager.Instance;
+        if (manager == null)
+            return 0;
+        CinemachineCameraType currentType = manager.GetCurrentCamera();
+        for (int mixIndex = 0; mixIndex < zoomMixes.Length; mixIndex++)
+        {
+            if (zoomMixes[mixIndex].cameraType != currentType)
+                continue;
+            currentCameraHasItsOwnMix = true;
+            return mixIndex;
+        }
+        return 0;
+    }
+
+    // Only for a live camera with no mix of its own: the fallback mix is forced live while zoomed. CameraManager.SwitchCamera rewrites
+    // priorities on every switch, so the priority is re-asserted every zoomed frame.
+    private void UpdateTakeover(bool takeOver, int fallbackMixIndex)
+    {
+        if (fallbackMixIndex < 0 || zoomMixes[fallbackMixIndex].mixingCamera == null)
             return;
 
-        if (zoomed)
+        if (takeOver)
         {
-            if (!takenOver)
-            {
-                takenOver = true;
-                originalCaravanFollow = caravanCamera.Follow;
-                originalStrategicFollow = strategicCamera.Follow;
-            }
-
-            PrioritySettings live = mixingCamera.Priority;
+            takenOver = true;
+            PrioritySettings live = zoomMixes[fallbackMixIndex].mixingCamera.Priority;
             live.Enabled = true;
             live.Value = LivePriorityWhileZoomed;
-            mixingCamera.Priority = live;
-
-            Transform followTarget = ResolveZoomedFollowTarget();
-            if (followTarget != null)
-            {
-                if (caravanCamera.Follow != followTarget)
-                    caravanCamera.Follow = followTarget;
-                if (strategicCamera.Follow != followTarget)
-                    strategicCamera.Follow = followTarget;
-                focusTarget = followTarget;
-            }
+            zoomMixes[fallbackMixIndex].mixingCamera.Priority = live;
         }
         else if (takenOver)
         {
             takenOver = false;
-            caravanCamera.Follow = originalCaravanFollow;
-            strategicCamera.Follow = originalStrategicFollow;
             // Hand the priorities back to whichever camera the manager considers live right now.
             CameraManager manager = CameraManager.Instance;
             if (manager != null)
@@ -142,49 +158,32 @@ public class StrategicRigDriver : MonoBehaviour
         }
     }
 
-    // While driving, the player's own camera target stays where they boarded; the caravan's target is the one that moves, so following
-    // the player's would park the view at the boarding spot and snap it back on exit.
-    private Transform ResolveZoomedFollowTarget()
-    {
-        CameraManager manager = CameraManager.Instance;
-        bool driving = manager != null && manager.GetCurrentCamera() == CinemachineCameraType.Vehicle;
-        if (driving && originalCaravanFollow != null)
-            return originalCaravanFollow;
-        return ResolvePlayerFollowTarget();
-    }
-
-    private static Transform ResolvePlayerFollowTarget()
-    {
-        CameraManager manager = CameraManager.Instance;
-        if (manager == null)
-            return null;
-        System.Reflection.FieldInfo playerCamField = typeof(CameraManager).GetField("playerCam",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        CinemachineVirtualCameraBase playerCamera = playerCamField != null ? playerCamField.GetValue(manager) as CinemachineVirtualCameraBase : null;
-        return playerCamera != null ? playerCamera.Follow : null;
-    }
-
     private void ApplyMixingWeights(float mix)
     {
-        if (mixingCamera == null || caravanCamera == null || strategicCamera == null)
-            return;
+        for (int mixIndex = 0; mixIndex < zoomMixes.Length; mixIndex++)
+        {
+            StrategicZoomMix zoomMix = zoomMixes[mixIndex];
+            if (zoomMix.mixingCamera == null || zoomMix.closeCamera == null || zoomMix.zoomedOutCamera == null)
+                continue;
 
-        // Weight index is hierarchy order inside the mixing camera, not field order.
-        int caravanIndex = mixingCamera.ChildCameras.IndexOf(caravanCamera);
-        int strategicIndex = mixingCamera.ChildCameras.IndexOf(strategicCamera);
-        if (caravanIndex < 0 || strategicIndex < 0)
-            return;
+            // The close camera's target can be assigned after the rig is built (player spawn, boarding the caravan).
+            if (zoomMix.zoomedOutCamera.Follow != zoomMix.closeCamera.Follow)
+                zoomMix.zoomedOutCamera.Follow = zoomMix.closeCamera.Follow;
 
-        mixingCamera.SetWeight(caravanIndex, 1f - mix);
-        mixingCamera.SetWeight(strategicIndex, mix);
+            // Weight index is hierarchy order inside the mixing camera, not field order.
+            int closeIndex = zoomMix.mixingCamera.ChildCameras.IndexOf(zoomMix.closeCamera);
+            int zoomedOutIndex = zoomMix.mixingCamera.ChildCameras.IndexOf(zoomMix.zoomedOutCamera);
+            if (closeIndex < 0 || zoomedOutIndex < 0)
+                continue;
+
+            zoomMix.mixingCamera.SetWeight(closeIndex, 1f - mix);
+            zoomMix.mixingCamera.SetWeight(zoomedOutIndex, mix);
+        }
     }
 
-    // Screen-Y band blur and grade live in the Painted Post pass (cheap enough for Switch); the physical depth-of-field volume stays off.
+    // Screen-Y band blur and grade live in the Painted Post pass (cheap enough for Switch).
     private void ApplyDepthOfField(float strength)
     {
-        if (depthOfFieldVolume != null)
-            depthOfFieldVolume.enabled = false;
-
         Shader.SetGlobalFloat(TiltShiftStrengthId, strength);
         SetTiltShiftActive(strength > 0f);
         if (strength <= 0f)

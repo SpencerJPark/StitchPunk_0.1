@@ -917,3 +917,6 @@ Exit 2 (unknown assembly). Editor scripts outside a package need the Editor comp
 
 ### Road tool `HandleDrag` returned silently when no heightmap was under the mouse
 `Editor/Terrain/Roads/TerrainRoadTool.cs` `HandleDrag(Event)`: `TryGroundUnderMouse` found no loaded tile, so knots could not be dragged and nothing said why. Now falls back to a horizontal plane at the knot height. Cause read from code, not reproduced.
+
+- **`Assertion failed on expression: 'IsNormalized(dir, 0.0001f)'` with no stack, several per rendered camera, in edit mode too** = a shadow-casting light whose saved rotation is not unit length (2026-12-04: the sun's prefab override in eight world scenes held a quaternion rounded to five digits, length 0.999915). Print `transform.forward.magnitude` for every Light; fix the saved rotation. It is not a script writing a bad direction.
+- **`Logs/Editor.log` in the project can be days stale** while the live log is `%LOCALAPPDATA%/Unity/Editor/Editor.log`. Check the modified time of both before reading either as "the" log.

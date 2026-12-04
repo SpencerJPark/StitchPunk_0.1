@@ -25,6 +25,10 @@ These are `RegulatorSingleton<T>` or `PersistentSingleton<T>` instances that liv
 
 ---
 
+## Zoomed-out camera rig (runtime, 2026-12-04)
+
+No scene carries the rig. `CameraManager.Start` calls `StrategicRigRuntime.EnsureRig` with the `StrategicRigSettings` asset set on the `CameraManager` prefab (`Assets/Terrain/Profiles/StrategicRigSettings.asset`; menu `Stitch Punk/Terrain/Strategic Camera/Ensure Shared Rig Settings` recreates and re-wires it). It wraps the on-foot camera and the vehicle camera EACH in a `CinemachineMixingCamera` with its own zoomed-out camera (`PlayerZoomMix`, `CaravanZoomMix`), puts the mixes in the manager's Player and Vehicle slots, and creates `StrategicZoomRig` (toggle, driver, LOD driver). Because each gameplay camera zooms from where it is, there is no brain blend at either end. The older single mix zoomed from the vehicle camera even on foot, so zooming in stopped at vehicle height and then blended down: that was the "pause". Camera types with no mix (aim, unit control, map) fall back to the on-foot mix forced live by priority. A scene with a `StrategicRigDriver` already in it is left alone; `Remove Hand-Wired Rig From Open Scene` (same menu) strips an old one. The far-view ground is still baked per world (`Terrain.md`).
+
 ## Camera world lean
 
 `CameraWorldLean` (on `Prefabs/SetUp/Main Camera 1.prefab`, the camera CampLoop and TestArea share) leans the rendered world away from the camera by `leanStrength` × camera pitch, pivoting on `groundHeight`, so 3D meshes read on the same plane as sprite billboards. It is view-only: it writes `worldToCameraMatrix` in `RenderPipelineManager.beginCameraRendering` (after Cinemachine), so transforms, physics, lighting and shadow maps stay upright and stock materials work. Billboards must stay upright (`VisualBillboardSystem`) or they lean twice. Culling trap in [[Gotchas]]. Replaced the per-material `SkewToCamera` shader experiment, which leaned per vertex and broke outlines.

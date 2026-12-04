@@ -18,6 +18,11 @@ public class StrategicViewToggle : MonoBehaviour
 
     public float EasedMix01 { get; private set; }
 
+    public void Initialise(StrategicZoomProfile profile)
+    {
+        zoomProfile = profile;
+    }
+
     private void OnDisable()
     {
         UnsubscribeActions();

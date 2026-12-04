@@ -14,6 +14,11 @@ float4 _StitchGrassToneLight[2];
 float4 _StitchGrassTonePatch[2];
 // Optional ground colour per plant kind (linear rgb); a = 1 uses it for the ground under that kind, a = 0 (unset) keeps the card tones.
 float4 _StitchGrassGroundTone[2];
+// Zooming out to the far view, pushed by the grass renderer; unset reads 0 = close view.
+// x = share of cards thinned away (0 none, 1 all), y = metres the camera has pulled back, z = how much the surviving cards grow, w = tone patches coarsened 0..1.
+float4 _StitchGrassZoomOut;
+// How many times bigger the tone patches are when fully zoomed out (<= 1 or unset -> 6).
+float _StitchGrassToneFarPatchScale;
 
 // Band shape dials: X stretch (band width / depth), border wobble frequency (in patch units) and strength, noise contrast.
 #define STITCH_GRASS_BAND_STRETCH_X 3.0
@@ -36,12 +41,13 @@ float StitchGrassToneNoise(float2 position)
     return lerp(bottom, top, smoothLocal.y);
 }
 
-// Low-frequency patch value 0..1, the same for every caller.
-float StitchGrassPatchValue(float2 worldXZ, int plantKind)
+// Low-frequency patch value 0..1, the same for every caller. patchSizeScale > 1 gives fewer, bigger patches (the far view).
+float StitchGrassPatchValueScaled(float2 worldXZ, int plantKind, float patchSizeScale)
 {
     float patchSize = _StitchGrassTonePatch[plantKind].x;
     if (patchSize <= 0.0)
         patchSize = 6.0;
+    patchSize *= patchSizeScale;
     // Bands: patchSize is the depth along world Z; X is stretched so a patch is STITCH_GRASS_BAND_STRETCH_X times wider.
     float2 samplePosition = worldXZ / patchSize;
     samplePosition.x /= STITCH_GRASS_BAND_STRETCH_X;
@@ -54,10 +60,18 @@ float StitchGrassPatchValue(float2 worldXZ, int plantKind)
     return saturate((rawValue - 0.5) * STITCH_GRASS_VALUE_CONTRAST + 0.5);
 }
 
-float3 StitchGrassToneAt(float2 worldXZ, int plantKind)
+float StitchGrassPatchValue(float2 worldXZ, int plantKind)
 {
-    int kind = clamp(plantKind, 0, 1);
-    float patchValue = StitchGrassPatchValue(worldXZ, kind);
+    return StitchGrassPatchValueScaled(worldXZ, plantKind, 1.0);
+}
+
+float StitchGrassFarPatchScale()
+{
+    return _StitchGrassToneFarPatchScale > 1.0 ? _StitchGrassToneFarPatchScale : 6.0;
+}
+
+float3 StitchGrassToneFromPatchValue(float patchValue, int kind)
+{
     float4 patch = _StitchGrassTonePatch[kind];
     float3 tone = _StitchGrassToneBase[kind].rgb;
     tone = patchValue < patch.y ? _StitchGrassToneDark[kind].rgb : tone;
@@ -65,19 +79,54 @@ float3 StitchGrassToneAt(float2 worldXZ, int plantKind)
     return tone;
 }
 
+float StitchGrassGroundBandScaleFromPatchValue(float patchValue, int kind)
+{
+    float4 patch = _StitchGrassTonePatch[kind];
+    float bandScale = 1.0;
+    bandScale = patchValue < patch.y ? 0.82 : bandScale;
+    bandScale = patchValue > patch.z ? 1.12 : bandScale;
+    return bandScale;
+}
+
+// Close up: the small patches. Zoomed out they cross-fade into the same tones in fewer, bigger patches, which reads calmer from far.
+// The two patterns are fixed in the world and only their mix changes, so nothing slides while the camera moves.
+float3 StitchGrassToneAt(float2 worldXZ, int plantKind)
+{
+    int kind = clamp(plantKind, 0, 1);
+    float coarsen = saturate(_StitchGrassZoomOut.w);
+    float3 closeTone = float3(0.0, 0.0, 0.0);
+    float3 farTone = float3(0.0, 0.0, 0.0);
+    if (coarsen < 1.0)
+        closeTone = StitchGrassToneFromPatchValue(StitchGrassPatchValueScaled(worldXZ, kind, 1.0), kind);
+    if (coarsen > 0.0)
+        farTone = StitchGrassToneFromPatchValue(StitchGrassPatchValueScaled(worldXZ, kind, StitchGrassFarPatchScale()), kind);
+    return lerp(closeTone, farTone, coarsen);
+}
+
 // Ground under a plant kind: the pushed ground colour (a >= 0.5) with the same bands as a gentle brightness step, else the card tones.
+// As the cards thin out for the far view the ground takes the cards' own tones, so a wheat field stays a wheat field from far.
 float3 StitchGrassGroundToneAt(float2 worldXZ, int plantKind)
 {
     int kind = clamp(plantKind, 0, 1);
     float4 groundTone = _StitchGrassGroundTone[kind];
     if (groundTone.a < 0.5)
         return StitchGrassToneAt(worldXZ, kind);
-    float patchValue = StitchGrassPatchValue(worldXZ, kind);
-    float4 patch = _StitchGrassTonePatch[kind];
-    float bandScale = 1.0;
-    bandScale = patchValue < patch.y ? 0.82 : bandScale;
-    bandScale = patchValue > patch.z ? 1.12 : bandScale;
-    return groundTone.rgb * bandScale;
+
+    float cardsThinned = saturate(_StitchGrassZoomOut.x);
+    if (cardsThinned >= 1.0)
+        return StitchGrassToneAt(worldXZ, kind);
+
+    float coarsen = saturate(_StitchGrassZoomOut.w);
+    float closeBand = 1.0;
+    float farBand = 1.0;
+    if (coarsen < 1.0)
+        closeBand = StitchGrassGroundBandScaleFromPatchValue(StitchGrassPatchValueScaled(worldXZ, kind, 1.0), kind);
+    if (coarsen > 0.0)
+        farBand = StitchGrassGroundBandScaleFromPatchValue(StitchGrassPatchValueScaled(worldXZ, kind, StitchGrassFarPatchScale()), kind);
+    float3 bareGround = groundTone.rgb * lerp(closeBand, farBand, coarsen);
+    if (cardsThinned <= 0.0)
+        return bareGround;
+    return lerp(bareGround, StitchGrassToneAt(worldXZ, kind), cardsThinned);
 }
 
 #endif // STITCH_GRASS_TONES_INCLUDED

@@ -99,8 +99,6 @@ Shader "Painted/Grass"
         #include "Include/StitchWeather.hlsl"
         #include "Include/StitchGrassTones.hlsl"
         float4 _StitchGrassAccentTone[2];
-        // x = how far the cards have shrunk away for the far view (0 none, 1 gone), y = metres the camera has pulled back.
-        float4 _StitchGrassZoomOut;
 
         TEXTURE2D_ARRAY(_CardShapes); SAMPLER(sampler_CardShapes);
         ENDHLSL
@@ -175,14 +173,16 @@ Shader "Painted/Grass"
                 int plantKind = (int)round(IN.cardData.w);
 
                 // Distance rule: far cards grow, and a shrinking share of them survive so coverage stays constant.
-                // Zooming out to the far view: the carpet is measured as if the camera had stayed put, and every card shrinks away.
+                // Zooming out to the far view: the carpet is measured as if the camera had stayed put, a growing share of the cards
+                // drops out one by one (the same thinning the distance rule uses), and the ones left grow a little to hold the cover.
                 float cameraDistance = max(distance(rootWS, _WorldSpaceCameraPos) - _StitchGrassZoomOut.y, 0.0);
                 float distanceScale = clamp(cameraDistance / max(_ReferenceDistance, 0.001), 1.0, max(_MaxScale, 1.0));
-                float surviveThreshold = 1.0 / (distanceScale * distanceScale);
+                float zoomOutThinned = saturate(_StitchGrassZoomOut.x);
+                float surviveThreshold = (1.0 - zoomOutThinned) / (distanceScale * distanceScale);
                 float surviveFactor = saturate((surviveThreshold - random01) / max(_ShrinkBand, 0.0001));
                 float fadeStart = _FadeOutDistance * 0.9;
                 float carpetFade = 1.0 - saturate((cameraDistance - fadeStart) / max(_FadeOutDistance - fadeStart, 0.0001));
-                float sizeMultiplier = distanceScale * surviveFactor * carpetFade * sizeScale * (1.0 - saturate(_StitchGrassZoomOut.x));
+                float sizeMultiplier = distanceScale * surviveFactor * carpetFade * sizeScale * (1.0 + _StitchGrassZoomOut.z * zoomOutThinned);
 
                 float3 cameraRight = UNITY_MATRIX_V[0].xyz;
                 float3 cameraUp = UNITY_MATRIX_V[1].xyz;

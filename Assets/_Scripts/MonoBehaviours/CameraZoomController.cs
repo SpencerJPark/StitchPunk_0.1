@@ -90,6 +90,10 @@ public class CameraZoomController : MonoBehaviour, IUpdateObserver
 
     private bool EnsurePlayerEntity()
     {
+        // Leaving play mode disposes the world a frame before this stops being updated; the cached EntityManager then throws on any use.
+        World defaultWorld = World.DefaultGameObjectInjectionWorld;
+        if (defaultWorld == null || !defaultWorld.IsCreated) return false;
+
         if (hasPlayer)
         {
             // Loading a save replaces the player entity; re-resolve when the cached handle died.

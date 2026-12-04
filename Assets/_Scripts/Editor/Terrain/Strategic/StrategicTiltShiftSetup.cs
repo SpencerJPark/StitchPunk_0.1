@@ -14,7 +14,7 @@ public static class StrategicTiltShiftSetup
     private const string MaterialPath = "Assets/Terrain/Profiles/M_StrategicTiltShift.mat";
     private static readonly string[] OutlineFeatureTypeNames = { "RobertsCrossRenderFeature", "SilhouetteOutlineFeature" };
 
-    public static void EnsureAndWire(StrategicRigDriver driver)
+    public static void EnsureAndWire(StrategicRigSettings settings)
     {
         UniversalRendererData rendererData = FindActiveRendererData();
         if (rendererData == null)
@@ -31,13 +31,9 @@ public static class StrategicTiltShiftSetup
                 outlineFeatures.Add(feature);
         }
 
-        SerializedObject driverObject = new SerializedObject(driver);
-        driverObject.FindProperty("tiltShiftFeature").objectReferenceValue = tiltShift;
-        SerializedProperty outlineList = driverObject.FindProperty("outlineFeaturesOffWhileZoomed");
-        outlineList.arraySize = outlineFeatures.Count;
-        for (int index = 0; index < outlineFeatures.Count; index++)
-            outlineList.GetArrayElementAtIndex(index).objectReferenceValue = outlineFeatures[index];
-        driverObject.ApplyModifiedProperties();
+        settings.tiltShiftFeature = tiltShift;
+        settings.outlineFeaturesOffWhileZoomed = outlineFeatures.ToArray();
+        EditorUtility.SetDirty(settings);
         Debug.Log("[StrategicRig] Tilt-shift pass wired; " + outlineFeatures.Count + " outline pass(es) switch off while zoomed out.");
     }
 
