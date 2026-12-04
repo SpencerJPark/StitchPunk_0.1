@@ -41,6 +41,7 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int GroundToneId = Shader.PropertyToID("_StitchGrassGroundTone");
     static readonly int AccentToneId = Shader.PropertyToID("_StitchGrassAccentTone");
     static readonly int ZoomOutId = Shader.PropertyToID("_StitchGrassZoomOut");
+    static readonly int ToneFarPatchScaleId = Shader.PropertyToID("_StitchGrassToneFarPatchScale");
 
     public TerrainPalette palette;
     public TerrainTileData[] coverTileData;
@@ -52,8 +53,14 @@ public class GrassCarpetRenderer : MonoBehaviour
     [Tooltip("Ground height the view rays are intersected with to find the camera's focus and footprint.")]
     public float groundPlaneHeightMetres = 0f;
     public int placementSeed = 1;
-    [Tooltip("Zooming out to the far view: the cards have finished shrinking away once the camera has pulled back this many metres.")]
-    [Min(1f)] public float cardsGoneWhenPulledBackMetres = 120f;
+    [Tooltip("Zooming out to the far view: the cards thin out one by one and the last are gone once the camera has pulled back this many metres.")]
+    [Min(1f)] public float cardsGoneWhenPulledBackMetres = 250f;
+    [Tooltip("How much the cards still standing grow while the others thin out (0.5 = half as big again by the end).")]
+    [Range(0f, 2f)] public float zoomOutSurvivorGrowth = 0.5f;
+    [Tooltip("The grass colour patches have fully merged into the bigger far-view patches once the camera has pulled back this many metres.")]
+    [Min(1f)] public float tonePatchesCoarseWhenPulledBackMetres = 400f;
+    [Tooltip("How many times bigger the colour patches are in the far view.")]
+    [Range(1.5f, 20f)] public float farViewTonePatchScale = 6f;
 
     static readonly Vector2[] FootprintViewportSamples =
     {
@@ -216,9 +223,11 @@ public class GrassCarpetRenderer : MonoBehaviour
             else CollectWantedChunksForCamera(activeCamera);
         }
         else if (wantedChunks.Count == 0) return;
-        float zoomOutShrink = zoomOutInProgress ? math.smoothstep(0f, cardsGoneWhenPulledBackMetres, zoomOutExtraDistanceMetres) : 0f;
-        Shader.SetGlobalVector(ZoomOutId, new Vector4(zoomOutShrink, zoomOutExtraDistanceMetres, 0f, 0f));
-        if (zoomOutShrink >= 1f) return;
+        float zoomOutThinned = zoomOutInProgress ? math.smoothstep(0f, cardsGoneWhenPulledBackMetres, zoomOutExtraDistanceMetres) : 0f;
+        float tonePatchesCoarsened = zoomOutInProgress ? math.smoothstep(0f, tonePatchesCoarseWhenPulledBackMetres, zoomOutExtraDistanceMetres) : 0f;
+        Shader.SetGlobalVector(ZoomOutId, new Vector4(zoomOutThinned, zoomOutExtraDistanceMetres, zoomOutSurvivorGrowth, tonePatchesCoarsened));
+        Shader.SetGlobalFloat(ToneFarPatchScaleId, farViewTonePatchScale);
+        if (zoomOutThinned >= 1f) return;
         ReleaseChunksOutsideRing();
         ScheduleChunkJobs();
         DrawChunks();

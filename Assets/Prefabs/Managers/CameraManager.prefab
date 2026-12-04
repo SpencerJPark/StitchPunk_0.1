@@ -49,3 +49,7 @@ MonoBehaviour:
   vehicleCam: {fileID: 0}
   controllUnitsCam: {fileID: 0}
   mapCam: {fileID: 0}
+  cinematicCam: {fileID: 0}
+  cutsceneCam: {fileID: 0}
+  strategicRigSettings: {fileID: 11400000, guid: 68940083393dbb740bca778ba8516fa9, type: 2}
+  cinematicTarget: {fileID: 0}

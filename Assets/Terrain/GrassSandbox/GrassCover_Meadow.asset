@@ -29,4 +29,4 @@ MonoBehaviour:
   stiffness: 1
   windFramesPerSecond: 3
   pressChannel: 0
-  recoverySeconds: 1
+  recoverySeconds: 0.5

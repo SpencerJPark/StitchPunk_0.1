@@ -45,6 +45,11 @@ public class StrategicLodDriver : MonoBehaviour
         return profileTarget;
     }
 
+    public void Initialise(StrategicZoomProfile profile)
+    {
+        zoomProfile = profile;
+    }
+
     private void Awake()
     {
         if (zoomProfile == null)

@@ -515,7 +515,7 @@ public static class GrassSandboxSceneBuilder
             settings.cardHeightMetres = 0.5f;
             settings.maxBendDegrees = 60f;
             settings.pressChannel = GrassPressChannel.FastB;
-            settings.recoverySeconds = 1f;
+            settings.recoverySeconds = 0.5f;
             settings.accentChance = 1f / 60f;
             settings.plantKind = GrassPlantKind.Grass;
             // Light tone = mean of the meadow palette fill (measured ~ (105,129,67)); base and dark are the same hue,
@@ -604,7 +604,7 @@ public static class GrassSandboxSceneBuilder
         return loadedSprites.ToArray();
     }
 
-    // The build strips the template's far view (its ground belonged to the template world); this bakes the sandbox's own and wires the zoom rig.
+    // The build strips the template's far view (its ground belonged to the template world); this bakes the sandbox's own.
     [MenuItem("Stitch Punk/Terrain/Grass Sandbox/Add Zoomed-Out View")]
     public static void AddZoomedOutViewMenu()
     {
@@ -618,13 +618,12 @@ public static class GrassSandboxSceneBuilder
         if (sandboxScene.path != ScenePath) return "REFUSED: open " + ScenePath + " as the active scene first.";
 
         TerrainTestWorldBuilder.AddFastTravel();
-        bool hasRig = GameObject.Find("StrategicZoomRig") != null;
         int farViewChunkCount = 0;
         foreach (SubScene subScene in ComponentsInScene<SubScene>(sandboxScene))
             if (subScene != null && subScene.gameObject.name.StartsWith("Strategic_")) farViewChunkCount++;
         EditorSceneManager.MarkSceneDirty(sandboxScene);
         bool saved = EditorSceneManager.SaveScene(sandboxScene);
-        return "zoom rig present: " + hasRig + ", far view chunks: " + farViewChunkCount + ", scene saved: " + saved;
+        return "far view chunks: " + farViewChunkCount + ", scene saved: " + saved;
     }
 
     [MenuItem("Stitch Punk/Terrain/Grass Sandbox/Refresh Wheat Assets")]

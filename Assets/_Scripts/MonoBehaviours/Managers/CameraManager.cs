@@ -14,6 +14,10 @@ public class CameraManager : Singleton<CameraManager>
     [SerializeField] private CinemachineVirtualCameraBase cinematicCam;
     [SerializeField] private CinemachineCamera cutsceneCam;
 
+    [Header("Zoomed-out view")]
+    [Tooltip("Set on the prefab: every scene builds the zoomed-out rig from this on start. Empty = no zoomed-out view.")]
+    [SerializeField] private StrategicRigSettings strategicRigSettings;
+
     [Header("Cinematic")]
     [Tooltip("Empty GameObject that the cinematic camera follows/looks at. Move this to frame each shot.")]
     [SerializeField] private Transform cinematicTarget;
@@ -34,6 +38,9 @@ public class CameraManager : Singleton<CameraManager>
 
     private void Start()
     {
+        // Before the map is built: the rig wraps the on-foot and vehicle cameras in zoom mixes, and the mixes are what those slots must switch to.
+        StrategicRigRuntime.EnsureRig(strategicRigSettings, ref playerCam, ref vehicleCam);
+
         cameraMap = new Dictionary<CinemachineCameraType, CinemachineVirtualCameraBase>
         {
             { CinemachineCameraType.Player,       playerCam },

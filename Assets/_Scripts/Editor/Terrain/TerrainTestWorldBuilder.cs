@@ -145,28 +145,12 @@ public static class TerrainTestWorldBuilder
         return "World built: " + tilesCreated + " tiles under " + target.tileFolder + ", scene " + target.scenePath;
     }
 
-    // Fast travel = the zoomed-out miniature view: bake the always-loaded strategic layer, build the camera blend rig (assigned to the
-    // caravan camera slot) and add the LOD driver that raises the world time scale.
+    // Fast travel = the zoomed-out miniature view. Only its ground is per world (the always-loaded strategic layer, baked here);
+    // the camera rig builds itself on start from the CameraManager prefab's StrategicRigSettings.
     public static void AddFastTravel()
     {
         EditorApplication.ExecuteMenuItem("Stitch Punk/Terrain/Bake Strategic Layer");
-        EditorApplication.ExecuteMenuItem("Stitch Punk/Terrain/Create Strategic Camera Rig");
-        GameObject rig = GameObject.Find("StrategicZoomRig");
-        if (rig == null)
-        {
-            Debug.LogWarning("[Terrain] Test world: the strategic camera rig was not created, fast travel is not wired.");
-            return;
-        }
-        StrategicLodDriver lodDriver = rig.GetComponent<StrategicLodDriver>();
-        if (lodDriver == null) lodDriver = rig.AddComponent<StrategicLodDriver>();
-        StrategicRigDriver rigDriver = rig.GetComponent<StrategicRigDriver>();
-        if (rigDriver == null) return;
-        SerializedProperty rigProfile = new SerializedObject(rigDriver).FindProperty("zoomProfile");
-        SerializedObject lodObject = new SerializedObject(lodDriver);
-        SerializedProperty lodProfile = lodObject.FindProperty("zoomProfile");
-        if (rigProfile == null || lodProfile == null) return;
-        lodProfile.objectReferenceValue = rigProfile.objectReferenceValue;
-        lodObject.ApplyModifiedProperties();
+        StrategicCameraRigBuilder.EnsureSharedRigSettings();
     }
 
     // The tile registry (TerrainWorldAuthoring.tiles) is serialized inside CampLoop_Sub, which CampLoop uses too: the test world gets its own copy

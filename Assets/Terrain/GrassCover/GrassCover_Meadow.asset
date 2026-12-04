@@ -30,7 +30,7 @@ MonoBehaviour:
   windFramesPerSecond: 3
   pressChannel: 0
   pressShade: 0.82
-  recoverySeconds: 1
+  recoverySeconds: 0.5
   pressedHeightKeep: 0
   pressKnee: 0
   pressedMode: 0

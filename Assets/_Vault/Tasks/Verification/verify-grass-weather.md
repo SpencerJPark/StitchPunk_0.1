@@ -41,7 +41,7 @@ Confirm the 2026-12-02 grass carpet and weather seam run (spec: [GrassWeather_Sy
 ### Zoom
 - [ ] Zoom in and out across near, default, far and the 70 m follow distance. Watch for cards popping in or out and for shimmer. Neither can be judged from stills, so this is the owner's check.
 - [ ] Coverage holds at every zoom (seen in stills at 18, 40, 57 and 70 m).
-- [ ] 2026-12-04, zoom out to the far view (the sandbox now has it; menu `Stitch Punk/Terrain/Grass Sandbox/Add Zoomed-Out View`): the cards shrink away as the camera pulls back and are gone by 120 m of pull-back (`GrassCarpetRenderer.cardsGoneWhenPulledBackMetres`), then grow back on the way in. Before this the carpet was cut in one frame the moment the toggle was pressed. Checked in play by numbers and stills (shrink 0.06 at 18 m, 1.0 at 126 m; back in 0.84, 0.57, 0.25, 0.04, 0); whether it reads smooth in motion is the owner's check.
+- [ ] 2026-12-04, zoom out to the far view (M; every scene now builds the camera rig on start, the sandbox has its far-view ground): grass and wheat thin out card by card and grow slightly as the camera pulls back (gone at 250 m, `cardsGoneWhenPulledBackMetres`), the wheat field turns gold on the ground so it still reads as wheat from far, and the grass colour patches merge into bigger ones (`farViewTonePatchScale` 6). The camera no longer stops part way on the way in. Checked by frame log and stills (`zoom4` run: camera home exactly when the zoom value hits 0); smoothness in motion is the owner's check.
 
 ### Clouds
 - [ ] No scene shows cloud shadow yet, and that is a look call for the owner: cloud strength, size and base speed live on a `TerrainGradePreset`, the sandbox's `TerrainGrade` object has no preset, and no real world has a grade object at all. All three presets (`Grade_DuskOlive`, `Grade_NightBlue`, `Grade_RainGrey`) have cloud speed 0, so their clouds stand still whatever the weather says. Pick a grade for each scene and give it a cloud speed (about 2 m/s was used for the check).
@@ -50,7 +50,7 @@ Confirm the 2026-12-02 grass carpet and weather seam run (spec: [GrassWeather_Sy
 - [ ] The strategic proxy (`PaintedStrategic`) cloud pattern may sit differently from the main ground (ledger P2b).
 
 ### Walking and horde
-- [ ] Walk through grass: it parts and springs back in about 1 second (was 1.5; owner asked for a little faster, 2026-12-04). The single-walker result is a number only (crop difference 2.1 to 2.6), never looked at.
+- [ ] Walk through grass: it parts and springs back in about 0.5 seconds (1.5, then 1, then 0.5 at the owner's request, 2026-12-04). The single-walker result is a number only (crop difference 2.1 to 2.6), never looked at.
 - [ ] March a horde across: a wide lane of short dark leaning cards. Seen in a capture (difference 5.1 to 5.5); confirm in play.
 - [ ] A single walker's lane in tall wheat is mostly hidden by the standing wheat in front from the follow camera. This is expected.
 

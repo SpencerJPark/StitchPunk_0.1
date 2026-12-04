@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c54075bb080a4743b86a50ec6d1b494, type: 3}
+  m_Name: StrategicRigSettings
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::StrategicRigSettings
+  zoomProfile: {fileID: 11400000, guid: ac8a98a71ca3afd459b81aaf1322b46c, type: 2}
+  lookProfile: {fileID: 11400000, guid: 12e9feee3c991ac42bcab9f77cf4f1c6, type: 2}
+  tiltShiftFeature: {fileID: -712246035429518486, guid: f288ae1f4751b564a96ac7587541f7a2, type: 2}
+  outlineFeaturesOffWhileZoomed:
+  - {fileID: -5118561301527254510, guid: f288ae1f4751b564a96ac7587541f7a2, type: 2}
+  - {fileID: -426405127042186823, guid: f288ae1f4751b564a96ac7587541f7a2, type: 2}
+  pitchDegrees: 28
+  fieldOfView: 20
+  farClipMetres: 4000
+  minimumDistanceMetres: 900
+  thirdPersonDistanceMultiplier: 6
+  composerDistanceMultiplier: 3
