@@ -41,6 +41,7 @@ Confirm the 2026-12-02 grass carpet and weather seam run (spec: [GrassWeather_Sy
 ### Zoom
 - [ ] Zoom in and out across near, default, far and the 70 m follow distance. Watch for cards popping in or out and for shimmer. Neither can be judged from stills, so this is the owner's check.
 - [ ] Coverage holds at every zoom (seen in stills at 18, 40, 57 and 70 m).
+- [ ] 2026-12-04, zoom out to the far view (the sandbox now has it; menu `Stitch Punk/Terrain/Grass Sandbox/Add Zoomed-Out View`): the cards shrink away as the camera pulls back and are gone by 120 m of pull-back (`GrassCarpetRenderer.cardsGoneWhenPulledBackMetres`), then grow back on the way in. Before this the carpet was cut in one frame the moment the toggle was pressed. Checked in play by numbers and stills (shrink 0.06 at 18 m, 1.0 at 126 m; back in 0.84, 0.57, 0.25, 0.04, 0); whether it reads smooth in motion is the owner's check.
 
 ### Clouds
 - [ ] No scene shows cloud shadow yet, and that is a look call for the owner: cloud strength, size and base speed live on a `TerrainGradePreset`, the sandbox's `TerrainGrade` object has no preset, and no real world has a grade object at all. All three presets (`Grade_DuskOlive`, `Grade_NightBlue`, `Grade_RainGrey`) have cloud speed 0, so their clouds stand still whatever the weather says. Pick a grade for each scene and give it a cloud speed (about 2 m/s was used for the check).
@@ -49,7 +50,7 @@ Confirm the 2026-12-02 grass carpet and weather seam run (spec: [GrassWeather_Sy
 - [ ] The strategic proxy (`PaintedStrategic`) cloud pattern may sit differently from the main ground (ledger P2b).
 
 ### Walking and horde
-- [ ] Walk through grass: it parts and springs back in about 1.5 seconds. The single-walker result is a number only (crop difference 2.1 to 2.6), never looked at.
+- [ ] Walk through grass: it parts and springs back in about 1 second (was 1.5; owner asked for a little faster, 2026-12-04). The single-walker result is a number only (crop difference 2.1 to 2.6), never looked at.
 - [ ] March a horde across: a wide lane of short dark leaning cards. Seen in a capture (difference 5.1 to 5.5); confirm in play.
 - [ ] A single walker's lane in tall wheat is mostly hidden by the standing wheat in front from the follow camera. This is expected.
 
@@ -57,6 +58,7 @@ Confirm the 2026-12-02 grass carpet and weather seam run (spec: [GrassWeather_Sy
 - [ ] Wheat stands 1.5 to 2 m with tall ragged golden stalks and a straight field edge.
 - [ ] Walk a circle in the wheat: a flattened disc of small dark lying cards appears (seen at 30 s in a capture).
 - [ ] Hold time: it should stay flat for about 90 seconds. Measured about 66 seconds on 2026-12-02; on 2026-12-03 the stored value read 0.94 at 10 s and 0.89 at 19 s, which is slower than configured, so time it by eye.
+- [x] 2026-12-04: lying wheat keeps the direction it fell in when walked over again (owner report: it swung round). Field probe in play: a press along +X then a second press along +Z at the same spot left the held direction at (1, 0) while the grass direction became (0, 1). It lets go as it stands back up. Not yet watched on the wheat itself by the owner.
 - [x] 2026-12-03: flattened wheat lies still. Two frames 9 s apart: lying wheat changed 0.00, standing wheat beside it 18.25 (`wheat_flat_0`).
 
 ### Plateaus, ramps, rock

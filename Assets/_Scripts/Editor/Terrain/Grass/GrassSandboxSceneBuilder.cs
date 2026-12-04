@@ -129,6 +129,7 @@ public static class GrassSandboxSceneBuilder
             report.AppendLine("saved " + ScenePath + " (left loaded additively, tile subscenes opened for edit)");
             AppendSelfCheck(report, palette, tileSubScenes.Count, sandboxScene);
             report.AppendLine("reused: TerrainTileCreator.CreateTile/ConvertToTileScene, TerrainTileAssets, TerrainTileBuilder.Rebuild, EdgeRecreationScenes.CreatePlateau, TerrainTestWorldContent.CreateRoad, TerrainRoadBaker.BakeTile, TerrainCompositor.Composite, GrassCardShapeSetBuilder.Rebuild, GrassCoverGridBaker.BakeTile");
+            report.AppendLine("MISSING: the zoomed-out view; run Stitch Punk/Terrain/Grass Sandbox/Add Zoomed-Out View with the sandbox as the active scene.");
             report.AppendLine("MISSING: wheat is hand paint (paintOverlay), not a TerrainArea recipe; units are one persistent spawn marker (spawns only at runtime once the tile subscene bakes). Play streams the tiles from the forked gameplay subscene " + SandboxSubSceneName + ".");
         }
         catch (System.Exception exception)
@@ -514,7 +515,7 @@ public static class GrassSandboxSceneBuilder
             settings.cardHeightMetres = 0.5f;
             settings.maxBendDegrees = 60f;
             settings.pressChannel = GrassPressChannel.FastB;
-            settings.recoverySeconds = 1.5f;
+            settings.recoverySeconds = 1f;
             settings.accentChance = 1f / 60f;
             settings.plantKind = GrassPlantKind.Grass;
             // Light tone = mean of the meadow palette fill (measured ~ (105,129,67)); base and dark are the same hue,
@@ -601,6 +602,29 @@ public static class GrassSandboxSceneBuilder
             if (wheatSprite != null) loadedSprites.Add(wheatSprite);
         }
         return loadedSprites.ToArray();
+    }
+
+    // The build strips the template's far view (its ground belonged to the template world); this bakes the sandbox's own and wires the zoom rig.
+    [MenuItem("Stitch Punk/Terrain/Grass Sandbox/Add Zoomed-Out View")]
+    public static void AddZoomedOutViewMenu()
+    {
+        Debug.Log("[GrassSandbox] " + AddZoomedOutViewAndReport());
+    }
+
+    public static string AddZoomedOutViewAndReport()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return "REFUSED: Editor is in or entering play mode.";
+        Scene sandboxScene = SceneManager.GetActiveScene();
+        if (sandboxScene.path != ScenePath) return "REFUSED: open " + ScenePath + " as the active scene first.";
+
+        TerrainTestWorldBuilder.AddFastTravel();
+        bool hasRig = GameObject.Find("StrategicZoomRig") != null;
+        int farViewChunkCount = 0;
+        foreach (SubScene subScene in ComponentsInScene<SubScene>(sandboxScene))
+            if (subScene != null && subScene.gameObject.name.StartsWith("Strategic_")) farViewChunkCount++;
+        EditorSceneManager.MarkSceneDirty(sandboxScene);
+        bool saved = EditorSceneManager.SaveScene(sandboxScene);
+        return "zoom rig present: " + hasRig + ", far view chunks: " + farViewChunkCount + ", scene saved: " + saved;
     }
 
     [MenuItem("Stitch Punk/Terrain/Grass Sandbox/Refresh Wheat Assets")]

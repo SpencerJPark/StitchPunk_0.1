@@ -29,6 +29,8 @@ float4 _StitchTrampleWindow;
 // Trample field: rg = bend direction XZ, b = fast press, a = slow press.
 Texture2D _StitchTrampleField;
 SamplerState sampler_StitchTrampleField;
+Texture2D _StitchTrampleHeldDirection;
+SamplerState sampler_StitchTrampleHeldDirection;
 
 static const float STITCH_WIND_DIVERGE_RADIANS = 0.17453293; // 10 degrees, as the source demo
 static const float STITCH_WIND_BIAS = 0.365;
@@ -129,6 +131,16 @@ float4 StitchTrampleAt(float2 worldXZ)
     float4 fieldSample = _StitchTrampleField.SampleLevel(sampler_StitchTrampleField, windowUv, 0);
     fieldSample.zw *= edgeFade;
     return fieldSample;
+}
+
+// Fall direction (world XZ, may be zero) that a slow-recovery plant keeps while it lies; see the stamp shader's HeldDirection pass.
+float2 StitchTrampleHeldDirectionAt(float2 worldXZ)
+{
+    if (_StitchTrampleWindow.w < 0.5 || _StitchTrampleWindow.z <= 0.0)
+        return float2(0.0, 0.0);
+
+    float2 windowUv = saturate((worldXZ - _StitchTrampleWindow.xy) / _StitchTrampleWindow.z);
+    return _StitchTrampleHeldDirection.SampleLevel(sampler_StitchTrampleHeldDirection, windowUv, 0).xy;
 }
 
 #endif // STITCH_WEATHER_INCLUDED
