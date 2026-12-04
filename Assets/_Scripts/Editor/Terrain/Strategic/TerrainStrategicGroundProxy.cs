@@ -10,6 +10,7 @@ public static class TerrainStrategicGroundProxy
     private const string GroundShaderName = "Painted/Ground";
     private const string SplatMapProperty = "_SplatMap";
     private const string SplatBoundsProperty = "_SplatBounds";
+    private const string RoadSignedDistanceProperty = "_RoadSdfMap";
     private const string StrategicProxyProperty = "_StrategicProxy";
     private static readonly Rect FlippedSourceRect = new Rect(0f, 1f, 1f, -1f);
 
@@ -121,8 +122,71 @@ public static class TerrainStrategicGroundProxy
         return composite;
     }
 
-    public static void ConfigureStandInMaterial(Material standIn, Texture2D splatComposite, Vector2 chunkMinMetres, float chunkSizeMetres)
+    // Roads are a separate signed-distance texture on each tile's ground material, sampled with the splat's world mapping; without this the
+    // stand-in kept the template tile's road texture stretched over the whole chunk, so roads vanished (or landed wrong) when zoomed out.
+    // Black = no road, which is what a tile without a road texture contributes.
+    public static Texture2D BuildRoadSignedDistanceComposite(IReadOnlyDictionary<Vector2Int, TerrainTile> tiles, Vector2 chunkMinMetres, float chunkSizeMetres, int pixelsPerSide)
     {
+        RenderTexture target = RenderTexture.GetTemporary(pixelsPerSide, pixelsPerSide, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+        RenderTexture previousActive = RenderTexture.active;
+        RenderTexture.active = target;
+        GL.PushMatrix();
+        GL.LoadPixelMatrix(0f, pixelsPerSide, 0f, pixelsPerSide);
+        GL.Clear(true, true, Color.clear);
+        Material straightCopyMaterial = new Material(Shader.Find("Hidden/BlitCopy"));
+
+        float pixelsPerMetre = pixelsPerSide / chunkSizeMetres;
+        foreach (KeyValuePair<Vector2Int, TerrainTile> entry in tiles)
+        {
+            Material groundMaterial = GroundMaterialOf(entry.Value);
+            Texture roadSignedDistance = groundMaterial != null && groundMaterial.HasProperty(RoadSignedDistanceProperty) ? groundMaterial.GetTexture(RoadSignedDistanceProperty) : null;
+            if (roadSignedDistance == null)
+            {
+                continue;
+            }
+            Vector4 tileRect = TerrainTile.SplatWorldRectOf(entry.Key);
+            Rect pixelRect = new Rect(
+                (tileRect.x - chunkMinMetres.x) * pixelsPerMetre, (tileRect.y - chunkMinMetres.y) * pixelsPerMetre,
+                tileRect.z * pixelsPerMetre, tileRect.w * pixelsPerMetre);
+            if (pixelRect.xMax <= 0f || pixelRect.yMax <= 0f || pixelRect.xMin >= pixelsPerSide || pixelRect.yMin >= pixelsPerSide)
+            {
+                continue;
+            }
+            Graphics.DrawTexture(pixelRect, roadSignedDistance, FlippedSourceRect, 0, 0, 0, 0, Color.white, straightCopyMaterial);
+        }
+        GL.PopMatrix();
+        Object.DestroyImmediate(straightCopyMaterial);
+
+        Texture2D composite = new Texture2D(pixelsPerSide, pixelsPerSide, TextureFormat.RGBA32, false, true);
+        composite.ReadPixels(new Rect(0, 0, pixelsPerSide, pixelsPerSide), 0, 0);
+        composite.wrapMode = TextureWrapMode.Clamp;
+        composite.filterMode = FilterMode.Bilinear;
+        composite.Apply(false);
+
+        RenderTexture.active = previousActive;
+        RenderTexture.ReleaseTemporary(target);
+
+        // Most chunks have no road; they keep the material's black default instead of carrying an empty texture.
+        bool anyRoadTexel = false;
+        foreach (Color32 texel in composite.GetPixels32())
+        {
+            if (texel.r == 0) continue;
+            anyRoadTexel = true;
+            break;
+        }
+        if (!anyRoadTexel)
+        {
+            Object.DestroyImmediate(composite);
+            return null;
+        }
+        // Only the red channel is read; one compressed channel is an eighth of the size of the four-channel copy.
+        EditorUtility.CompressTexture(composite, TextureFormat.BC4, TextureCompressionQuality.Normal);
+        return composite;
+    }
+
+    public static void ConfigureStandInMaterial(Material standIn, Texture2D splatComposite, Texture2D roadSignedDistanceComposite, Vector2 chunkMinMetres, float chunkSizeMetres)
+    {
+        standIn.SetTexture(RoadSignedDistanceProperty, roadSignedDistanceComposite);
         standIn.SetTexture(SplatMapProperty, splatComposite);
         standIn.SetVector(SplatBoundsProperty, new Vector4(chunkMinMetres.x, chunkMinMetres.y, chunkSizeMetres, chunkSizeMetres));
         standIn.SetFloat(StrategicProxyProperty, 1f);

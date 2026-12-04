@@ -15,8 +15,10 @@ float4 _StitchGrassTonePatch[2];
 // Optional ground colour per plant kind (linear rgb); a = 1 uses it for the ground under that kind, a = 0 (unset) keeps the card tones.
 float4 _StitchGrassGroundTone[2];
 // Zooming out to the far view, pushed by the grass renderer; unset reads 0 = close view.
-// x = share of cards thinned away (0 none, 1 all), y = metres the camera has pulled back, z = how much the surviving cards grow, w = tone patches coarsened 0..1.
+// x = how far the cards have thinned out (0 none, 1 down to each cover's kept share), y = metres the camera has pulled back, z unused, w = tone patches coarsened 0..1.
 float4 _StitchGrassZoomOut;
+// xyz = where the close-view camera would be while zooming out (the carpet's size and edge fade are measured from it), w = 1 while zooming, 0 otherwise.
+float4 _StitchGrassCloseViewCamera;
 // How many times bigger the tone patches are when fully zoomed out (<= 1 or unset -> 6).
 float _StitchGrassToneFarPatchScale;
 

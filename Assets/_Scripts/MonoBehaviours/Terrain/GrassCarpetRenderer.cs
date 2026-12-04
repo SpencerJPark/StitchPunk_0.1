@@ -14,6 +14,8 @@ public class GrassCarpetRenderer : MonoBehaviour
     const int PlantKindCount = 2;
     const float InputCheckIntervalSeconds = 0.5f;
     const int MaxJobsStartedPerFrame = 2;
+    // The ring grows several times over while the camera pulls back; at the normal rate it took five seconds to fill.
+    const int MaxJobsStartedPerFrameWhileZoomingOut = 10;
     const int MaxVerticesPerMesh = 65535;
     const string GrassShaderName = "Painted/Grass";
 
@@ -40,6 +42,9 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int TonePatchId = Shader.PropertyToID("_StitchGrassTonePatch");
     static readonly int GroundToneId = Shader.PropertyToID("_StitchGrassGroundTone");
     static readonly int AccentToneId = Shader.PropertyToID("_StitchGrassAccentTone");
+    static readonly int ZoomOutKeepShareId = Shader.PropertyToID("_ZoomOutKeepShare");
+    static readonly int ZoomOutGrowthId = Shader.PropertyToID("_ZoomOutGrowth");
+    static readonly int CloseViewCameraId = Shader.PropertyToID("_StitchGrassCloseViewCamera");
     static readonly int ZoomOutId = Shader.PropertyToID("_StitchGrassZoomOut");
     static readonly int ToneFarPatchScaleId = Shader.PropertyToID("_StitchGrassToneFarPatchScale");
 
@@ -55,8 +60,6 @@ public class GrassCarpetRenderer : MonoBehaviour
     public int placementSeed = 1;
     [Tooltip("Zooming out to the far view: the cards thin out one by one and the last are gone once the camera has pulled back this many metres.")]
     [Min(1f)] public float cardsGoneWhenPulledBackMetres = 250f;
-    [Tooltip("How much the cards still standing grow while the others thin out (0.5 = half as big again by the end).")]
-    [Range(0f, 2f)] public float zoomOutSurvivorGrowth = 0.5f;
     [Tooltip("The grass colour patches have fully merged into the bigger far-view patches once the camera has pulled back this many metres.")]
     [Min(1f)] public float tonePatchesCoarseWhenPulledBackMetres = 400f;
     [Tooltip("How many times bigger the colour patches are in the far view.")]
@@ -74,10 +77,11 @@ public class GrassCarpetRenderer : MonoBehaviour
     float2 closeViewFootprintMinOffset;
     float2 closeViewFootprintMaxOffset;
     float zoomOutExtraDistanceMetres;
+    Vector3 zoomOutCloseViewCameraPosition;
     bool zoomOutInProgress;
     float zoomOutMixReachedZeroTime;
     const float ZoomOutReturnTimeoutSeconds = 3f;
-    const float ZoomOutReturnedDistanceTolerance = 1.05f;
+    const float ZoomOutReturnedDistanceTolerance = 1.15f;
 
     class GrassChunk
     {
@@ -225,12 +229,25 @@ public class GrassCarpetRenderer : MonoBehaviour
         else if (wantedChunks.Count == 0) return;
         float zoomOutThinned = zoomOutInProgress ? math.smoothstep(0f, cardsGoneWhenPulledBackMetres, zoomOutExtraDistanceMetres) : 0f;
         float tonePatchesCoarsened = zoomOutInProgress ? math.smoothstep(0f, tonePatchesCoarseWhenPulledBackMetres, zoomOutExtraDistanceMetres) : 0f;
-        Shader.SetGlobalVector(ZoomOutId, new Vector4(zoomOutThinned, zoomOutExtraDistanceMetres, zoomOutSurvivorGrowth, tonePatchesCoarsened));
+        Shader.SetGlobalVector(ZoomOutId, new Vector4(zoomOutThinned, zoomOutExtraDistanceMetres, 0f, tonePatchesCoarsened));
         Shader.SetGlobalFloat(ToneFarPatchScaleId, farViewTonePatchScale);
-        if (zoomOutThinned >= 1f) return;
+        Shader.SetGlobalVector(CloseViewCameraId, zoomOutInProgress
+            ? new Vector4(zoomOutCloseViewCameraPosition.x, zoomOutCloseViewCameraPosition.y, zoomOutCloseViewCameraPosition.z, 1f)
+            : Vector4.zero);
+        // Fully zoomed out, only covers that keep a share of their cards (wheat) are still worth drawing.
+        if (zoomOutThinned >= 1f && !AnyCoverKeepsCardsInFarView()) return;
         ReleaseChunksOutsideRing();
         ScheduleChunkJobs();
         DrawChunks();
+    }
+
+    bool AnyCoverKeepsCardsInFarView()
+    {
+        for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++)
+        {
+            if (plantKindMaterials[kindIndex] != null && plantKindSettings[kindIndex] != null && plantKindSettings[kindIndex].EffectiveFarViewKeepShare > 0f) return true;
+        }
+        return false;
     }
 
     void ReleaseChunksOutsideRing()
@@ -258,7 +275,8 @@ public class GrassCarpetRenderer : MonoBehaviour
     void ScheduleChunkJobs()
     {
         int startedThisFrame = 0;
-        for (int index = 0; index < wantedChunks.Count && startedThisFrame < MaxJobsStartedPerFrame; index++)
+        int maxJobsStartedThisFrame = zoomOutInProgress ? MaxJobsStartedPerFrameWhileZoomingOut : MaxJobsStartedPerFrame;
+        for (int index = 0; index < wantedChunks.Count && startedThisFrame < maxJobsStartedThisFrame; index++)
         {
             int2 coordinate = wantedChunks[index].chunk;
             if (!activeChunks.TryGetValue(coordinate, out GrassChunk chunk))
@@ -462,8 +480,12 @@ public class GrassCarpetRenderer : MonoBehaviour
         float2 focusXZ = new float2(focusPoint.x, focusPoint.z);
         Vector3 closeViewCameraPosition = focusPoint + closeViewCameraOffsetFromFocus;
         zoomOutExtraDistanceMetres = math.max(0f, planeDistance - closeViewCameraOffsetFromFocus.magnitude);
+        zoomOutCloseViewCameraPosition = closeViewCameraPosition;
+        // Pulled back, the view takes in far more ground than the close view did, so the ring grows to everything inside the fade distance
+        // (the chunk cap keeps the nearest); the close view's own footprint would end in a straight line across a wheat field.
+        float2 wholeFadeDistance = new float2(fadeOutDistanceMetres, fadeOutDistanceMetres);
         GrassChunkRing.CollectFootprintNearestFocusFirst(
-            focusXZ + closeViewFootprintMinOffset, focusXZ + closeViewFootprintMaxOffset, focusXZ,
+            math.min(focusXZ + closeViewFootprintMinOffset, focusXZ - wholeFadeDistance), math.max(focusXZ + closeViewFootprintMaxOffset, focusXZ + wholeFadeDistance), focusXZ,
             new float2(closeViewCameraPosition.x, closeViewCameraPosition.z), math.max(0f, closeViewCameraPosition.y - groundPlaneHeightMetres),
             fadeOutDistanceMetres, maxRingChunkCount, wantedChunks);
     }
@@ -687,6 +709,8 @@ public class GrassCarpetRenderer : MonoBehaviour
         hash.Add(cover.darkThreshold);
         hash.Add(cover.lightThreshold);
         hash.Add(cover.maxBendDegrees);
+        hash.Add(cover.farViewKeepShare);
+        hash.Add(cover.farViewGrowth);
         hash.Add(cover.windFramesPerSecond);
         hash.Add(cover.pressChannel);
         hash.Add(cover.pressShade);
@@ -831,6 +855,8 @@ public class GrassCarpetRenderer : MonoBehaviour
         SetFloatIfPresent(material, PressLieFlatId, cover.EffectivePressLieFlat ? 1f : 0f);
         SetFloatIfPresent(material, PressLieSpreadDegreesId, cover.EffectivePressLieSpreadDegrees);
         SetFloatIfPresent(material, AccentSliceStartId, cover.shapeSet.AccentSliceCount > 0 ? cover.shapeSet.ShapeSliceCount : 1000f);
+        SetFloatIfPresent(material, ZoomOutKeepShareId, cover.EffectiveFarViewKeepShare);
+        SetFloatIfPresent(material, ZoomOutGrowthId, cover.EffectiveFarViewGrowth);
         SetFloatIfPresent(material, FadeOutDistanceId, profile.grassFadeOutDistanceMetres);
         SetFloatIfPresent(material, ReferenceDistanceId, 40f);
         SetFloatIfPresent(material, MaxScaleId, 3f);
@@ -953,6 +979,7 @@ public class GrassCarpetRenderer : MonoBehaviour
     void TearDown()
     {
         Shader.SetGlobalVector(ZoomOutId, Vector4.zero);
+        Shader.SetGlobalVector(CloseViewCameraId, Vector4.zero);
         hasCloseView = false;
         zoomOutInProgress = false;
         DestroyAllChunks();

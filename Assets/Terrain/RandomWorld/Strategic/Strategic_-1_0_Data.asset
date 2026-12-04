@@ -30,6 +30,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: 87624aede71e4de79a0c248647557e13, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _BiomeMask:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BlendNoiseTex:
         m_Texture: {fileID: 2800000, guid: 5585023877b55e546968c8fca7554849, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -74,6 +78,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _RoadSdfMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _SplatMap:
         m_Texture: {fileID: 4766845737485592542}
         m_Scale: {x: 1, y: 1}
@@ -104,6 +112,7 @@ Material:
     - _FootHatchWidth: 0.8
     - _FringeSize: 3
     - _FringeStretch: 1
+    - _GroundBiomeBorder: 0
     - _GroundSpecial1: 0
     - _LayerATileMetres: 10
     - _MacroSize: 140
@@ -126,6 +135,11 @@ Material:
     - _UseSecond: 1
     m_Colors:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintA: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintB: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintBase: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintG: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintR: {r: 1, g: 1, b: 1, a: 1}
     - _EdgeBandFoot: {r: 0, g: 0, b: 0, a: 0}
     - _EdgeBandFootColour: {r: 1, g: 1, b: 1, a: 1}
     - _EdgeBandInk: {r: 1.5, g: 0.8, b: 0.8, a: 0.3}

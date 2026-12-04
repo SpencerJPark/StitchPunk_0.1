@@ -18,6 +18,7 @@ public static class TerrainStrategicBaker
     private const string ShaderName = "Painted/Strategic";
     private const string MeshSubAssetName = "StrategicMesh";
     private const string ColourSubAssetName = "StrategicColour";
+    private const string RoadSubAssetName = "StrategicRoadSignedDistance";
     private const string MaterialSubAssetName = "StrategicMaterial";
     private const string TerrainWorldRootName = "TerrainWorld";
     private const string FallbackRootName = "StrategicLayer";
@@ -174,8 +175,11 @@ public static class TerrainStrategicBaker
         Vector2 chunkMinMetres = TerrainStrategicBuilder.SuperChunkWorldMin(profile, superChunk);
         Material groundTemplate = TerrainStrategicGroundProxy.FindTemplateGroundMaterial(tilesInOpenScene, chunkMinMetres + Vector2.one * (chunkSizeMetres * 0.5f));
         bool drawWithGroundMaterial = groundTemplate != null;
+        Texture2D builtRoadTexture = null;
         if (drawWithGroundMaterial)
         {
+            int splatPixelsPerSide = TerrainStrategicGroundProxy.NativeSplatPixelsPerSide(tilesInOpenScene, profile.superChunkTiles, MaximumSplatPixels);
+            builtRoadTexture = TerrainStrategicGroundProxy.BuildRoadSignedDistanceComposite(tilesInOpenScene, chunkMinMetres, chunkSizeMetres, splatPixelsPerSide);
             // Same material as the real tiles, so zoomed out is exactly zoomed in; only the splat map is stitched per chunk.
             Object.DestroyImmediate(builtTexture);
             builtTexture = TerrainStrategicGroundProxy.BuildSplatComposite(tilesInOpenScene, chunkMinMetres, chunkSizeMetres, TerrainStrategicGroundProxy.NativeSplatPixelsPerSide(tilesInOpenScene, profile.superChunkTiles, MaximumSplatPixels));
@@ -197,16 +201,28 @@ public static class TerrainStrategicBaker
 
         Mesh persistedMesh = null;
         Texture2D persistedTexture = null;
+        Texture2D persistedRoadTexture = null;
         Material persistedMaterial = null;
         foreach (Object subAsset in AssetDatabase.LoadAllAssetsAtPath(dataPath))
         {
             if (subAsset is Mesh && subAsset.name == MeshSubAssetName) persistedMesh = (Mesh)subAsset;
             else if (subAsset is Texture2D && subAsset.name == ColourSubAssetName) persistedTexture = (Texture2D)subAsset;
+            else if (subAsset is Texture2D && subAsset.name == RoadSubAssetName) persistedRoadTexture = (Texture2D)subAsset;
             else if (subAsset is Material && subAsset.name == MaterialSubAssetName) persistedMaterial = (Material)subAsset;
         }
 
         persistedMesh = PersistSubAsset(builtMesh, persistedMesh, MeshSubAssetName, chunkData);
         persistedTexture = PersistSubAsset(builtTexture, persistedTexture, ColourSubAssetName, chunkData);
+        if (builtRoadTexture != null)
+        {
+            persistedRoadTexture = PersistSubAsset(builtRoadTexture, persistedRoadTexture, RoadSubAssetName, chunkData);
+        }
+        else if (persistedRoadTexture != null)
+        {
+            // The road that used to cross this chunk is gone.
+            Object.DestroyImmediate(persistedRoadTexture, true);
+            persistedRoadTexture = null;
+        }
         Material materialSource = drawWithGroundMaterial ? groundTemplate : sharedMaterial;
         if (persistedMaterial == null)
         {
@@ -222,7 +238,7 @@ public static class TerrainStrategicBaker
         persistedMaterial.shaderKeywords = materialSource.shaderKeywords;
         if (drawWithGroundMaterial)
         {
-            TerrainStrategicGroundProxy.ConfigureStandInMaterial(persistedMaterial, persistedTexture, chunkMinMetres, chunkSizeMetres);
+            TerrainStrategicGroundProxy.ConfigureStandInMaterial(persistedMaterial, persistedTexture, persistedRoadTexture, chunkMinMetres, chunkSizeMetres);
         }
         else
         {
