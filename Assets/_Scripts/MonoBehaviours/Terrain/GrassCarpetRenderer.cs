@@ -40,6 +40,7 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int TonePatchId = Shader.PropertyToID("_StitchGrassTonePatch");
     static readonly int GroundToneId = Shader.PropertyToID("_StitchGrassGroundTone");
     static readonly int AccentToneId = Shader.PropertyToID("_StitchGrassAccentTone");
+    static readonly int ZoomOutId = Shader.PropertyToID("_StitchGrassZoomOut");
 
     public TerrainPalette palette;
     public TerrainTileData[] coverTileData;
@@ -51,12 +52,25 @@ public class GrassCarpetRenderer : MonoBehaviour
     [Tooltip("Ground height the view rays are intersected with to find the camera's focus and footprint.")]
     public float groundPlaneHeightMetres = 0f;
     public int placementSeed = 1;
+    [Tooltip("Zooming out to the far view: the cards have finished shrinking away once the camera has pulled back this many metres.")]
+    [Min(1f)] public float cardsGoneWhenPulledBackMetres = 120f;
 
     static readonly Vector2[] FootprintViewportSamples =
     {
         new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f)
     };
     Camera lastGoodCamera;
+
+    // The last view before a zoom-out began, kept relative to its focus so the ring can follow the focus while the camera is far away.
+    bool hasCloseView;
+    Vector3 closeViewCameraOffsetFromFocus;
+    float2 closeViewFootprintMinOffset;
+    float2 closeViewFootprintMaxOffset;
+    float zoomOutExtraDistanceMetres;
+    bool zoomOutInProgress;
+    float zoomOutMixReachedZeroTime;
+    const float ZoomOutReturnTimeoutSeconds = 3f;
+    const float ZoomOutReturnedDistanceTolerance = 1.05f;
 
     class GrassChunk
     {
@@ -190,14 +204,21 @@ public class GrassCarpetRenderer : MonoBehaviour
 
         PollFinishedJobs();
         if (forceOff || !hasDrawableData) return;
-        if (StrategicZoomState.IsStrategicTarget || StrategicZoomState.Mix01 > 0f) return;
         bool anyKindMaterial = false;
         for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++) anyKindMaterial |= plantKindMaterials[kindIndex] != null;
         if (!anyKindMaterial) return;
 
         // No camera this frame (blend hand-over): keep the last ring instead of emptying it.
-        if (TryGetActiveCamera(out Camera activeCamera)) CollectWantedChunksForCamera(activeCamera);
+        if (TryGetActiveCamera(out Camera activeCamera))
+        {
+            UpdateZoomOutInProgress();
+            if (zoomOutInProgress) CollectWantedChunksWhileZoomingOut(activeCamera);
+            else CollectWantedChunksForCamera(activeCamera);
+        }
         else if (wantedChunks.Count == 0) return;
+        float zoomOutShrink = zoomOutInProgress ? math.smoothstep(0f, cardsGoneWhenPulledBackMetres, zoomOutExtraDistanceMetres) : 0f;
+        Shader.SetGlobalVector(ZoomOutId, new Vector4(zoomOutShrink, zoomOutExtraDistanceMetres, 0f, 0f));
+        if (zoomOutShrink >= 1f) return;
         ReleaseChunksOutsideRing();
         ScheduleChunkJobs();
         DrawChunks();
@@ -388,11 +409,54 @@ public class GrassCarpetRenderer : MonoBehaviour
             }
             Vector3 groundPoint = viewRay.origin + viewRay.direction * rayDistance;
             float2 groundXZ = new float2(groundPoint.x, groundPoint.z);
-            if (sampleIndex == 0) focusXZ = groundXZ;
+            if (sampleIndex == 0)
+            {
+                focusXZ = groundXZ;
+                closeViewCameraOffsetFromFocus = cameraPosition - groundPoint;
+            }
             footprintMin = math.min(footprintMin, groundXZ);
             footprintMax = math.max(footprintMax, groundXZ);
         }
+        closeViewFootprintMinOffset = footprintMin - focusXZ;
+        closeViewFootprintMaxOffset = footprintMax - focusXZ;
+        hasCloseView = true;
+        zoomOutExtraDistanceMetres = 0f;
         GrassChunkRing.CollectFootprintNearestFocusFirst(footprintMin, footprintMax, focusXZ, cameraXZ, cameraHeightAboveGround, fadeOutDistanceMetres, maxRingChunkCount, wantedChunks);
+    }
+
+    // The camera eases behind the zoom value on the way out and blends home after it reaches zero on the way back,
+    // so the zoom-out lasts until the camera is back at its close distance (or a timeout, if the close camera changed meanwhile).
+    void UpdateZoomOutInProgress()
+    {
+        float zoomOutMix = Application.isPlaying ? StrategicZoomState.Mix01 : 0f;
+        if (zoomOutMix > 0f)
+        {
+            zoomOutInProgress = hasCloseView;
+            zoomOutMixReachedZeroTime = Time.unscaledTime;
+            return;
+        }
+        if (!zoomOutInProgress) return;
+        bool cameraIsHome = zoomOutExtraDistanceMetres <= closeViewCameraOffsetFromFocus.magnitude * (ZoomOutReturnedDistanceTolerance - 1f);
+        bool timedOut = Time.unscaledTime - zoomOutMixReachedZeroTime > ZoomOutReturnTimeoutSeconds;
+        if (cameraIsHome || timedOut) zoomOutInProgress = false;
+    }
+
+    // The far camera is hundreds of metres back, outside every fade distance; the ring is placed as if the close view still looked at the same spot.
+    void CollectWantedChunksWhileZoomingOut(Camera activeCamera)
+    {
+        Ray centreRay = activeCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+        if (centreRay.direction.y > -0.01f) return;
+        float planeDistance = (groundPlaneHeightMetres - centreRay.origin.y) / centreRay.direction.y;
+        if (planeDistance <= 0f) return;
+
+        Vector3 focusPoint = centreRay.origin + centreRay.direction * planeDistance;
+        float2 focusXZ = new float2(focusPoint.x, focusPoint.z);
+        Vector3 closeViewCameraPosition = focusPoint + closeViewCameraOffsetFromFocus;
+        zoomOutExtraDistanceMetres = math.max(0f, planeDistance - closeViewCameraOffsetFromFocus.magnitude);
+        GrassChunkRing.CollectFootprintNearestFocusFirst(
+            focusXZ + closeViewFootprintMinOffset, focusXZ + closeViewFootprintMaxOffset, focusXZ,
+            new float2(closeViewCameraPosition.x, closeViewCameraPosition.z), math.max(0f, closeViewCameraPosition.y - groundPlaneHeightMetres),
+            fadeOutDistanceMetres, maxRingChunkCount, wantedChunks);
     }
 
     // Camera.main can be null or switch mid-blend; any enabled camera is better than dropping the carpet.
@@ -703,6 +767,7 @@ public class GrassCarpetRenderer : MonoBehaviour
             else if (!foundSlow && cover.pressChannel == GrassPressChannel.SlowA)
             {
                 slowChannelSeconds = cover.recoverySeconds / (1f - cover.EffectivePressKnee);
+                trampleRenderer.heldDirectionReleasePress = cover.EffectivePressKnee;
                 foundSlow = true;
             }
         }
@@ -878,6 +943,9 @@ public class GrassCarpetRenderer : MonoBehaviour
 
     void TearDown()
     {
+        Shader.SetGlobalVector(ZoomOutId, Vector4.zero);
+        hasCloseView = false;
+        zoomOutInProgress = false;
         DestroyAllChunks();
         DisposeSharedArrays();
         for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++)

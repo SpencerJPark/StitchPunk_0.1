@@ -99,6 +99,8 @@ Shader "Painted/Grass"
         #include "Include/StitchWeather.hlsl"
         #include "Include/StitchGrassTones.hlsl"
         float4 _StitchGrassAccentTone[2];
+        // x = how far the cards have shrunk away for the far view (0 none, 1 gone), y = metres the camera has pulled back.
+        float4 _StitchGrassZoomOut;
 
         TEXTURE2D_ARRAY(_CardShapes); SAMPLER(sampler_CardShapes);
         ENDHLSL
@@ -173,13 +175,14 @@ Shader "Painted/Grass"
                 int plantKind = (int)round(IN.cardData.w);
 
                 // Distance rule: far cards grow, and a shrinking share of them survive so coverage stays constant.
-                float cameraDistance = distance(rootWS, _WorldSpaceCameraPos);
+                // Zooming out to the far view: the carpet is measured as if the camera had stayed put, and every card shrinks away.
+                float cameraDistance = max(distance(rootWS, _WorldSpaceCameraPos) - _StitchGrassZoomOut.y, 0.0);
                 float distanceScale = clamp(cameraDistance / max(_ReferenceDistance, 0.001), 1.0, max(_MaxScale, 1.0));
                 float surviveThreshold = 1.0 / (distanceScale * distanceScale);
                 float surviveFactor = saturate((surviveThreshold - random01) / max(_ShrinkBand, 0.0001));
                 float fadeStart = _FadeOutDistance * 0.9;
                 float carpetFade = 1.0 - saturate((cameraDistance - fadeStart) / max(_FadeOutDistance - fadeStart, 0.0001));
-                float sizeMultiplier = distanceScale * surviveFactor * carpetFade * sizeScale;
+                float sizeMultiplier = distanceScale * surviveFactor * carpetFade * sizeScale * (1.0 - saturate(_StitchGrassZoomOut.x));
 
                 float3 cameraRight = UNITY_MATRIX_V[0].xyz;
                 float3 cameraUp = UNITY_MATRIX_V[1].xyz;
@@ -207,6 +210,7 @@ Shader "Painted/Grass"
                 float2 windDirection = StitchWindDirection();
                 float3 windDirectionWS = float3(windDirection.x, 0.0, windDirection.y);
                 float2 trampleDirection = trample.xy;
+                if (_PressChannel > 0.5) trampleDirection = StitchTrampleHeldDirectionAt(rootWS.xz);
                 float trampleDirectionLength = length(trampleDirection);
                 float3 trampleDirectionWS = (trampleDirectionLength > 1e-4)
                     ? float3(trampleDirection.x, 0.0, trampleDirection.y) / trampleDirectionLength

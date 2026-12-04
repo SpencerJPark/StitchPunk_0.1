@@ -15,6 +15,8 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
     public int texelsPerSide = GrassTrampleWindow.DefaultTexelsPerSide;
     public float grassRecoverySeconds = 1.5f;
     public float wheatRecoverySeconds = 90f;
+    [Tooltip("Slow press under which a lying plant lets go of the direction it fell in; the carpet renderer pushes the slow cover's press knee here.")]
+    public float heldDirectionReleasePress = 0.3f;
     public bool forceOff;
     [Tooltip("Ground height the camera view ray is intersected with to find the window focus; match the carpet renderer.")]
     public float groundPlaneHeightMetres = 0f;
@@ -46,6 +48,11 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
     static readonly int DecayPerStepId = Shader.PropertyToID("_StitchTrampleDecayPerStep");
     static readonly int StampBufferId = Shader.PropertyToID("_StitchTrampleStamps");
     static readonly int StampWindowId = Shader.PropertyToID("_StitchTrampleStampWindow");
+    static readonly int HeldDirectionGlobalId = Shader.PropertyToID("_StitchTrampleHeldDirection");
+    static readonly int PreviousFieldId = Shader.PropertyToID("_StitchTramplePreviousField");
+    static readonly int PreviousScrollUvId = Shader.PropertyToID("_StitchTramplePreviousScrollUv");
+    static readonly int HeldReleasePressId = Shader.PropertyToID("_StitchTrampleHeldReleasePress");
+    const int HeldDirectionStampPass = 2;
 
     struct DebugStampRequest
     {
@@ -56,6 +63,9 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
 
     RenderTexture currentField;
     RenderTexture nextField;
+    RenderTexture currentHeldDirection;
+    RenderTexture nextHeldDirection;
+    Material heldDirectionScrollMaterial;
     GraphicsBuffer stampBuffer;
     Material decayMaterial;
     Material stampMaterial;
@@ -67,6 +77,7 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
     bool hasStepped;
     bool shaderMissingLogged;
     bool floatFilterFallbackLogged;
+    bool focusIsBeyondRayReach;
     float2 currentOrigin;
     int allocatedTexelsPerSide;
 
@@ -99,6 +110,14 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
             ReleaseResources();
             CreateResources();
             if (currentField == null) return;
+        }
+
+        // The far view's camera looks from hundreds of metres away (and is still far for a moment after the zoom value is back at zero),
+        // which would scroll every press out of the window; hold the field instead.
+        if (Application.isPlaying && (StrategicZoomState.Mix01 > 0f || focusIsBeyondRayReach))
+        {
+            accumulatedSeconds = 0f;
+            return;
         }
 
         accumulatedSeconds += Time.unscaledDeltaTime;
@@ -152,6 +171,8 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
         return new Vector4(texel.r, texel.g, texel.b, texel.a);
     }
 
+    public RenderTexture CurrentHeldDirectionTexture { get { return currentHeldDirection; } }
+
     void RunStep(float2 focusXZ, float stepSeconds)
     {
         float2 newOrigin = GrassTrampleWindow.SnapOriginForFocus(focusXZ, windowSizeMetres, texelsPerSide);
@@ -165,6 +186,13 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
         decayMaterial.SetVector(DecayPerStepId, new Vector4(
             stepSeconds / math.max(0.001f, grassRecoverySeconds),
             stepSeconds / math.max(0.001f, wheatRecoverySeconds), 0f, 0f));
+
+        heldDirectionScrollMaterial.SetTexture(DecaySourceId, currentHeldDirection);
+        heldDirectionScrollMaterial.SetVector(DecayScrollUvId, new Vector4(scrollUv.x, scrollUv.y, 0f, 0f));
+        heldDirectionScrollMaterial.SetVector(DecayPerStepId, Vector4.zero);
+        stampMaterial.SetTexture(PreviousFieldId, currentField);
+        stampMaterial.SetVector(PreviousScrollUvId, new Vector4(scrollUv.x, scrollUv.y, 0f, 0f));
+        stampMaterial.SetFloat(HeldReleasePressId, heldDirectionReleasePress);
 
         int stampCount = GatherStamps();
         LastStampsDrawnThisStep = stampCount;
@@ -182,6 +210,12 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
             commandBuffer.DrawProcedural(Matrix4x4.identity, stampMaterial, 0, MeshTopology.Triangles, 6, stampCount);
             commandBuffer.DrawProcedural(Matrix4x4.identity, stampMaterial, 1, MeshTopology.Triangles, 6, stampCount);
         }
+
+        commandBuffer.SetRenderTarget(nextHeldDirection);
+        if (isFirstStep) commandBuffer.ClearRenderTarget(false, true, Color.clear);
+        else commandBuffer.DrawProcedural(Matrix4x4.identity, heldDirectionScrollMaterial, 0, MeshTopology.Triangles, 3, 1);
+        if (stampCount > 0)
+            commandBuffer.DrawProcedural(Matrix4x4.identity, stampMaterial, HeldDirectionStampPass, MeshTopology.Triangles, 6, stampCount);
         Graphics.ExecuteCommandBuffer(commandBuffer);
         commandBuffer.Release();
 
@@ -190,10 +224,14 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
         RenderTexture swap = currentField;
         currentField = nextField;
         nextField = swap;
+        RenderTexture heldDirectionSwap = currentHeldDirection;
+        currentHeldDirection = nextHeldDirection;
+        nextHeldDirection = heldDirectionSwap;
         currentOrigin = newOrigin;
         hasStepped = true;
 
         Shader.SetGlobalTexture(FieldGlobalId, currentField);
+        Shader.SetGlobalTexture(HeldDirectionGlobalId, currentHeldDirection);
         Shader.SetGlobalVector(WindowGlobalId, new Vector4(newOrigin.x, newOrigin.y, windowSizeMetres, 1f));
         RecordStepTimestamp();
     }
@@ -285,6 +323,7 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
         {
             float planeDistance = (groundPlaneHeightMetres - viewRay.origin.y) / viewRay.direction.y;
             if (planeDistance > 0f) rayDistance = math.min(planeDistance, FocusRayMaxDistanceMetres);
+            focusIsBeyondRayReach = planeDistance > FocusRayMaxDistanceMetres;
         }
         Vector3 groundPoint = viewRay.origin + viewRay.direction * rayDistance;
         focusXZ = new float2(groundPoint.x, groundPoint.z);
@@ -315,9 +354,12 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
 
         decayMaterial = new Material(decayShader) { hideFlags = HideFlags.HideAndDontSave };
         stampMaterial = new Material(stampShader) { hideFlags = HideFlags.HideAndDontSave };
+        heldDirectionScrollMaterial = new Material(decayShader) { hideFlags = HideFlags.HideAndDontSave };
         allocatedTexelsPerSide = texelsPerSide;
         currentField = CreateFieldTexture("GrassTrampleFieldA");
         nextField = CreateFieldTexture("GrassTrampleFieldB");
+        currentHeldDirection = CreateHeldDirectionTexture("GrassTrampleHeldDirectionA");
+        nextHeldDirection = CreateHeldDirectionTexture("GrassTrampleHeldDirectionB");
         stampBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, StampCapacity * 2, 16);
         stampUploadScratch = new float4[StampCapacity * 2];
         hasStepped = false;
@@ -342,6 +384,26 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
         return fieldTexture;
     }
 
+    // Directions need no precision, and half float filters on every GPU.
+    RenderTexture CreateHeldDirectionTexture(string textureName)
+    {
+        RenderTexture directionTexture = new RenderTexture(texelsPerSide, texelsPerSide, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
+        {
+            name = textureName,
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            useMipMap = false,
+            autoGenerateMips = false,
+            hideFlags = HideFlags.HideAndDontSave,
+        };
+        directionTexture.Create();
+        RenderTexture previousActive = RenderTexture.active;
+        RenderTexture.active = directionTexture;
+        GL.Clear(false, true, Color.clear);
+        RenderTexture.active = previousActive;
+        return directionTexture;
+    }
+
     // The field stays full float everywhere: half float cannot hold the small per-step loss of a 90 s wheat recovery.
     // A GPU that cannot blend float texels would return black for a Bilinear sample, so it reads the nearest texel instead
     // (press edges go blocky at 1 texel, about 0.25 m, rather than the press vanishing).
@@ -364,8 +426,14 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
         DestroyObject(nextField);
         DestroyObject(decayMaterial);
         DestroyObject(stampMaterial);
+        DestroyObject(currentHeldDirection);
+        DestroyObject(nextHeldDirection);
+        DestroyObject(heldDirectionScrollMaterial);
         currentField = null;
         nextField = null;
+        currentHeldDirection = null;
+        nextHeldDirection = null;
+        heldDirectionScrollMaterial = null;
         decayMaterial = null;
         stampMaterial = null;
         if (stampBuffer != null) stampBuffer.Release();
@@ -385,5 +453,6 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
     {
         Shader.SetGlobalVector(WindowGlobalId, Vector4.zero);
         Shader.SetGlobalTexture(FieldGlobalId, Texture2D.blackTexture);
+        Shader.SetGlobalTexture(HeldDirectionGlobalId, Texture2D.blackTexture);
     }
 }

@@ -16,6 +16,7 @@ Shader "Hidden/StitchPunk/StitchTrampleStamp"
             float4 positionCs : SV_POSITION;
             float2 corner : TEXCOORD0;
             float2 direction : TEXCOORD1;
+            float2 fieldUv : TEXCOORD2;
         };
 
         Varyings Vert(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
@@ -41,6 +42,7 @@ Shader "Hidden/StitchPunk/StitchTrampleStamp"
             output.positionCs = float4(clip, 0.0, 1.0);
             output.corner = corner;
             output.direction = stampPositionDirection.zw;
+            output.fieldUv = uv;
             return output;
         }
 
@@ -93,6 +95,39 @@ Shader "Hidden/StitchPunk/StitchTrampleStamp"
                     discard;
 
                 return float4(0.0, 0.0, press, press);
+            }
+            ENDHLSL
+        }
+
+        // Drawn into the held-direction texture: a slow-recovery plant (wheat) that is still lying keeps the direction it fell in,
+        // so walking over it again does not swing it round. Last step's slow press says how much it is still held.
+        Pass
+        {
+            Name "HeldDirection"
+            ColorMask RG
+            Blend SrcAlpha OneMinusSrcAlpha
+
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+
+            Texture2D _StitchTramplePreviousField;
+            SamplerState sampler_point_clamp;
+            float2 _StitchTramplePreviousScrollUv;
+            float _StitchTrampleHeldReleasePress;
+
+            float4 Frag(Varyings input) : SV_Target
+            {
+                float press = ComputePress(input.corner);
+                float directionLength = length(input.direction);
+                if (press <= 0.0 || directionLength <= 1e-4)
+                    discard;
+
+                float2 previousUv = input.fieldUv + _StitchTramplePreviousScrollUv;
+                bool previousInside = previousUv.x >= 0.0 && previousUv.x <= 1.0 && previousUv.y >= 0.0 && previousUv.y <= 1.0;
+                float previousSlowPress = previousInside ? _StitchTramplePreviousField.SampleLevel(sampler_point_clamp, previousUv, 0).a : 0.0;
+                float held = saturate(previousSlowPress / max(_StitchTrampleHeldReleasePress, 0.01));
+                return float4(input.direction / directionLength, 0.0, 1.0 - held);
             }
             ENDHLSL
         }
