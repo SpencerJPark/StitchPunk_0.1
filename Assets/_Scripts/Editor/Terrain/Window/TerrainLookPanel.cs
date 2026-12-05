@@ -19,6 +19,8 @@ public sealed class TerrainLookPanel : TerrainToolPanel
     const int RowCount = 9;
     const int FirstPlantRowIndex = 9;
     const int NewPlantSelectionIndex = 1000;
+    const int NewBiomeSelectionIndex = 1999;
+    const int BiomeSelectionBase = 2000;
     const float WideLayoutMinimumWidth = 600f;
     const string HiddenClassName = "terrain-look-hidden";
 
@@ -38,6 +40,8 @@ public sealed class TerrainLookPanel : TerrainToolPanel
     readonly List<Action> detailRefreshers = new List<Action>();
     readonly VisualElement plantRowsHost;
     readonly VisualElement newPlantHost;
+    readonly VisualElement biomeRowsHost;
+    readonly VisualElement newBiomeHost;
     readonly VisualElement busyRow;
     readonly Label rebakeStatusLine;
     GroundPlantSet plantSet;
@@ -108,6 +112,14 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         newPlantHost.AddToClassList("terrain-look-newplant");
         listColumn.Add(newPlantHost);
         listColumn.Add(BuildRow(WindRowIndex));
+
+        listColumn.Add(TerrainUiLists.MakeSectionLabel("Biomes"));
+        biomeRowsHost = new VisualElement();
+        biomeRowsHost.AddToClassList("terrain-look-plants");
+        listColumn.Add(biomeRowsHost);
+        newBiomeHost = new VisualElement();
+        newBiomeHost.AddToClassList("terrain-look-newplant");
+        listColumn.Add(newBiomeHost);
 
         ChooseDefaultPalette();
         RefreshAll();
@@ -233,6 +245,71 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         newPlantHost.Add(newPlantButton);
     }
 
+    void RebuildBiomeRows()
+    {
+        biomeRowsHost.Clear();
+        newBiomeHost.Clear();
+        List<TerrainBiome> biomes = TerrainBiomeAssets.LoadAllBiomes();
+        for (int biomeIndex = 0; biomeIndex < biomes.Count; biomeIndex++)
+            biomeRowsHost.Add(BuildBiomeRow(biomeIndex, biomes[biomeIndex]));
+
+        newBiomeHost.Add(TerrainUi.MakeGhost("New biome", ToolkitIcons.Plus, "Create a new biome from a palette.", () =>
+        {
+            selectedRowIndex = NewBiomeSelectionIndex;
+            RebuildDetail();
+            RefreshRowSelection();
+        }));
+    }
+
+    VisualElement BuildBiomeRow(int biomeIndex, TerrainBiome biome)
+    {
+        VisualElement row = new VisualElement();
+        row.AddToClassList("terrain-list-row");
+        row.AddToClassList("terrain-look-row");
+        int capturedIndex = BiomeSelectionBase + biomeIndex;
+        row.userData = capturedIndex;
+        bool isSelected = selectedRowIndex == capturedIndex;
+        row.EnableInClassList("terrain-list-row--selected", isSelected);
+        row.EnableInClassList("terrain-look-row--selected", isSelected);
+
+        VisualElement thumb = new VisualElement();
+        thumb.AddToClassList("terrain-look-thumb");
+        row.Add(thumb);
+
+        Label nameLabel = new Label(biome.displayName);
+        nameLabel.AddToClassList("terrain-look-row__name");
+        nameLabel.tooltip = biome.displayName;
+        row.Add(nameLabel);
+
+        Label metaLabel = new Label(DescribeBiomePalette(biome));
+        metaLabel.AddToClassList("terrain-look-row__meta");
+        metaLabel.tooltip = metaLabel.text;
+        row.Add(metaLabel);
+
+        row.RegisterCallback<ClickEvent>((ClickEvent clickEvent) => SelectRow(capturedIndex));
+        return row;
+    }
+
+    static string DescribeBiomePalette(TerrainBiome biome)
+    {
+        return biome.palette != null ? biome.palette.name : "No palette";
+    }
+
+    void RefreshBiomeMeta()
+    {
+        List<TerrainBiome> biomes = TerrainBiomeAssets.LoadAllBiomes();
+        for (int rowIndex = 0; rowIndex < biomeRowsHost.childCount && rowIndex < biomes.Count; rowIndex++)
+        {
+            VisualElement biomeRow = biomeRowsHost[rowIndex];
+            Label nameLabel = biomeRow.Q<Label>(className: "terrain-look-row__name");
+            Label metaLabel = biomeRow.Q<Label>(className: "terrain-look-row__meta");
+            if (nameLabel != null) nameLabel.text = biomes[rowIndex].displayName;
+            if (metaLabel == null) continue;
+            metaLabel.text = DescribeBiomePalette(biomes[rowIndex]);
+            metaLabel.tooltip = metaLabel.text;
+        }
+    }
+
     VisualElement BuildPlantRow(int plantIndex, GrassCoverSettings cover, List<string> layerNames, List<GrassCoverSettings> coverPerLayer)
     {
         VisualElement row = new VisualElement();
@@ -316,6 +393,14 @@ public sealed class TerrainLookPanel : TerrainToolPanel
             bool isSelected = plantRow.userData is int && (int)plantRow.userData == selectedRowIndex;
             plantRow.EnableInClassList("terrain-list-row--selected", isSelected);
             plantRow.EnableInClassList("terrain-look-row--selected", isSelected);
+        }
+
+        for (int biomeRowIndex = 0; biomeRowIndex < biomeRowsHost.childCount; biomeRowIndex++)
+        {
+            VisualElement biomeRow = biomeRowsHost[biomeRowIndex];
+            bool isSelected = biomeRow.userData is int && (int)biomeRow.userData == selectedRowIndex;
+            biomeRow.EnableInClassList("terrain-list-row--selected", isSelected);
+            biomeRow.EnableInClassList("terrain-look-row--selected", isSelected);
         }
     }
 
@@ -462,6 +547,7 @@ public sealed class TerrainLookPanel : TerrainToolPanel
 
     void RefreshListMeta()
     {
+        RebuildBiomeRows();
         TerrainPalette palette = Palette;
         if (palette == null) return;
 
@@ -504,6 +590,36 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         detailColumn.Clear();
         detailRefreshers.Clear();
         if (selectedRowIndex != WindRowIndex) TerrainLookWindPreview.StopPreview();
+
+        if (selectedRowIndex == NewBiomeSelectionIndex)
+        {
+            detailColumn.Add(new TerrainLookNewBiomeDetail(
+                (TerrainBiome created) =>
+                {
+                    int createdIndex = TerrainBiomeAssets.LoadAllBiomes().IndexOf(created);
+                    selectedRowIndex = createdIndex >= 0 ? BiomeSelectionBase + createdIndex : 0;
+                    RefreshAll();
+                },
+                () =>
+                {
+                    selectedRowIndex = 0;
+                    RefreshAll();
+                }));
+            return;
+        }
+
+        if (selectedRowIndex >= BiomeSelectionBase)
+        {
+            List<TerrainBiome> biomes = TerrainBiomeAssets.LoadAllBiomes();
+            int biomeIndex = selectedRowIndex - BiomeSelectionBase;
+            if (biomeIndex < biomes.Count)
+            {
+                detailColumn.Add(new TerrainLookBiomeDetail(biomes[biomeIndex], RefreshBiomeMeta));
+                return;
+            }
+            selectedRowIndex = 0;
+        }
+
         if (Palette == null) return;
 
         if (selectedRowIndex == WindRowIndex)
