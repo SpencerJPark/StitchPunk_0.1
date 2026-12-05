@@ -48,6 +48,7 @@ public static class TerrainLookHealthChecks
             new TerrainLookHealthCheck(DetectMissingWeatherBridge, FixMissingWeatherBridge),
             new TerrainLookHealthCheck(DetectTilesWithoutCoverGrid, FixTilesWithoutCoverGrid),
             new TerrainLookHealthCheck(DetectPaletteLayersWithoutTexture, SelectActivePalette),
+            new TerrainLookHealthCheck(DetectPlantsMissingFromWorldSet, FixPlantsMissingFromWorldSet),
             new TerrainLookHealthCheck(DetectStaleBakeSets, FixStaleBakeSets),
             new TerrainLookHealthCheck(DetectStaleTiles, TerrainLookApplier.UpdateLookOnStaleTiles),
         };
@@ -183,6 +184,34 @@ public static class TerrainLookHealthChecks
             if (!TerrainBakeSetBaker.Bake(set, out string problem))
                 Debug.LogWarning("[TerrainLook] Bake set " + set.name + " failed: " + problem);
         }
+    }
+
+    private static List<GrassCoverSettings> FindActivePaletteCoversMissingFromWorldSet(out GroundPlantSet worldSet)
+    {
+        worldSet = TerrainLookPlantFactory.FindWorldPlantSet();
+        TerrainPalette palette = GetActivePalette();
+        if (worldSet == null || palette == null) return new List<GrassCoverSettings>();
+        List<GrassCoverSettings> coverPerLayer = new List<GrassCoverSettings>();
+        for (int layerIndex = 0; layerIndex < TerrainPalette.LayerCount; layerIndex++)
+            coverPerLayer.Add(palette.GetLayer(layerIndex).grassCover);
+        GrassCoverSettings[] setCovers = worldSet.covers ?? new GrassCoverSettings[0];
+        return TerrainLookPlantLogic.FindCoversMissingFromSet(coverPerLayer, setCovers);
+    }
+
+    private static string DetectPlantsMissingFromWorldSet()
+    {
+        GroundPlantSet worldSet;
+        int count = FindActivePaletteCoversMissingFromWorldSet(out worldSet).Count;
+        if (count == 0) return null;
+        return count == 1 ? "A plant on this palette is not in the world's plant set" : count + " plants on this palette are not in the world's plant set";
+    }
+
+    private static void FixPlantsMissingFromWorldSet()
+    {
+        GroundPlantSet worldSet;
+        List<GrassCoverSettings> missing = FindActivePaletteCoversMissingFromWorldSet(out worldSet);
+        if (worldSet == null || missing.Count == 0) return;
+        TerrainLookPlantFactory.AddCoversToSetAndRebuild(worldSet, missing);
     }
 
     private static string DetectStaleTiles()
