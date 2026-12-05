@@ -469,7 +469,7 @@ public static class TerrainStrategicBuilder
         new Color(1f, 1f, 1f, 1f),
     };
 
-    private static readonly string[] GroundLayerTextureProperties = { "_BaseTex", "_LayerRTex", "_LayerGTex", "_LayerBTex", "_LayerATex" };
+    private const string PreferredStrategicColourPaletteName = "Palette_Grassland";
 
     // The strategic layer has to read like the real ground it stands in for, so each layer colour is the average of the texture the
     // tile ground material actually uses (dirt, grass, forest, stone). Any layer without a texture keeps a muted default.
@@ -484,17 +484,15 @@ public static class TerrainStrategicBuilder
             new Color(0.45f, 0.36f, 0.26f, 1f),
         };
 
-        Material groundMaterial = FindTileGroundMaterial();
-        if (groundMaterial == null)
+        TerrainPalette colourPalette = FindStrategicColourPalette();
+        if (colourPalette == null)
         {
             return fallback;
         }
-        Color[] colours = new Color[GroundLayerTextureProperties.Length];
+        Color[] colours = new Color[TerrainPalette.LayerCount];
         for (int layerIndex = 0; layerIndex < colours.Length; layerIndex++)
         {
-            // GetTexture on a missing property only logs a warning on some shaders, so check HasProperty first.
-            bool hasLayerProperty = groundMaterial.HasProperty(GroundLayerTextureProperties[layerIndex]);
-            Texture2D layerTexture = hasLayerProperty ? groundMaterial.GetTexture(GroundLayerTextureProperties[layerIndex]) as Texture2D : null;
+            Texture2D layerTexture = colourPalette.GetLayer(layerIndex).layerTexture;
             colours[layerIndex] = layerTexture != null ? MatchToLitGround(AverageColour(layerTexture) * GroundMatchTintPerLayer[layerIndex]) : fallback[layerIndex];
         }
         return colours;
@@ -512,17 +510,27 @@ public static class TerrainStrategicBuilder
         return new Color(desaturated.r * GroundMatchBrightness, desaturated.g * GroundMatchBrightness, desaturated.b * GroundMatchBrightness, 1f);
     }
 
-    private static Material FindTileGroundMaterial()
+    // Prefers the grassland palette; any other palette with dirt art stands in when it is missing.
+    private static TerrainPalette FindStrategicColourPalette()
     {
-        foreach (string guid in AssetDatabase.FindAssets("t:Material M_Ground_Tile"))
+        TerrainPalette firstPaletteWithArt = null;
+        foreach (string guid in AssetDatabase.FindAssets("t:TerrainPalette"))
         {
-            Material candidate = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
-            if (candidate != null && candidate.HasProperty(GroundLayerTextureProperties[0]) && candidate.GetTexture(GroundLayerTextureProperties[0]) != null)
+            TerrainPalette candidate = AssetDatabase.LoadAssetAtPath<TerrainPalette>(AssetDatabase.GUIDToAssetPath(guid));
+            if (candidate == null || candidate.dirt.layerTexture == null)
+            {
+                continue;
+            }
+            if (candidate.name == PreferredStrategicColourPaletteName)
             {
                 return candidate;
             }
+            if (firstPaletteWithArt == null)
+            {
+                firstPaletteWithArt = candidate;
+            }
         }
-        return null;
+        return firstPaletteWithArt;
     }
 
     private static Color AverageColour(Texture2D texture)

@@ -36,6 +36,7 @@ public class TerrainPalette : ScriptableObject
 
     public const int LayerCount = 5;
     private const string Special1ShaderKeyword = "_GROUND_SPECIAL1";
+    public static readonly string[] RetiredLayerTextureProperties = { "_BaseTex", "_LayerRTex", "_LayerGTex", "_LayerBTex", "_LayerATex" };
 
     [Header("Baked ground")]
     [Tooltip("Slices: dirt, grass, forest, stone, special 1. Written by the ground array bake, not by hand.")]
@@ -108,12 +109,12 @@ public class TerrainPalette : ScriptableObject
             }
         }
 
-        // Retired properties: the shader no longer samples them, but editor tools (strategic colours, edge recreations) still read the art from the material.
-        SetTextureIfAssigned(groundMaterial, "_BaseTex", dirt.layerTexture);
-        SetTextureIfAssigned(groundMaterial, "_LayerRTex", grass.layerTexture);
-        SetTextureIfAssigned(groundMaterial, "_LayerGTex", forest.layerTexture);
-        SetTextureIfAssigned(groundMaterial, "_LayerBTex", stone.layerTexture);
-        SetTextureIfAssigned(groundMaterial, "_LayerATex", special1.layerTexture);
+        // Retired per-layer textures: the shader samples only _GroundLayers, and nulling them stops the material keeping the five old textures alive.
+        foreach (string retiredLayerTextureProperty in RetiredLayerTextureProperties)
+        {
+            if (groundMaterial.HasProperty(retiredLayerTextureProperty))
+                groundMaterial.SetTexture(retiredLayerTextureProperty, null);
+        }
         if (groundMaterial.HasProperty("_LayerATileMetres"))
             groundMaterial.SetFloat("_LayerATileMetres", Mathf.Max(special1.tileSizeMetres, 0.1f));
         // The fifth layer is compiled out of the ground shader for every palette that has no art in the slot.

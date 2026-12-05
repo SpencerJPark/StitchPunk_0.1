@@ -447,6 +447,7 @@ public static class EdgeRecreationScenes
         if (wallMaterial.HasProperty("_RockReliefNormalTex")) wallMaterial.SetTexture("_RockReliefNormalTex", rockReliefNormalTexture);
         if (wallMaterial.HasProperty("_RockReliefCavityTex")) wallMaterial.SetTexture("_RockReliefCavityTex", rockReliefCavityTexture);
         if (wallMaterial.HasProperty("_RockReliefTopWrapTex")) wallMaterial.SetTexture("_RockReliefTopWrapTex", rockReliefTopWrapTexture);
+        if (wallMaterial.HasProperty(TerrainCliffReliefPack.PackedRockReliefProperty)) wallMaterial.SetTexture(TerrainCliffReliefPack.PackedRockReliefProperty, TerrainCliffReliefPack.LoadPackedRockReliefTexture());
         if (wallMaterial.HasProperty("_RockReliefTopWrapEnabled")) wallMaterial.SetFloat("_RockReliefTopWrapEnabled", rockReliefTopWrapTexture != null ? 1f : 0f);
         if (wallMaterial.HasProperty("_RockReliefEnabled")) wallMaterial.SetFloat("_RockReliefEnabled", rockReliefNormalTexture != null && rockReliefCavityTexture != null ? 1f : 0f);
         if (wallMaterial.HasProperty("_RockReliefCavityDark")) wallMaterial.SetFloat("_RockReliefCavityDark", 0.45f);
@@ -555,7 +556,7 @@ public static class EdgeRecreationScenes
     // Wall-face bottom contact: x strength, y width m.
     static readonly Vector2 RecreationWallFaceFootContact = new Vector2(0.35f, 0.5f);
     const float FootFringeLightenMultiplier = 1.25f;
-    const string TopFillLayerTextureProperty = "_LayerBTex";
+    const int TopFillPaletteLayerIndex = 3; // stone
     const int FootFringeAverageResolution = 16;
 
     static Color AverageLayerTextureColour(Texture layerTexture)
@@ -693,8 +694,8 @@ public static class EdgeRecreationScenes
         }
         EnsureDataMaskImportSettings(MarginClusterMaskPath, TextureWrapMode.Repeat);
         Texture2D marginClusterMask = AssetDatabase.LoadAssetAtPath<Texture2D>(MarginClusterMaskPath);
-        // Lower ground under the walls: Edges1/2 Grass layer (_LayerRTex), Edges3 sand = Stone layer (_LayerBTex).
-        string footFringeLayerTextureProperty = referenceNumber == 3 ? "_LayerBTex" : "_LayerRTex";
+        // Lower ground under the walls: Edges1/2 Grass layer (palette layer 1), Edges3 sand = Stone layer (palette layer 3).
+        int footFringePaletteLayerIndex = referenceNumber == 3 ? 3 : 1;
         bool footFringeColourRead = false;
         // Plateau tops are the Stone layer in every recreation scene (PlateauTopLayer): its average is the top's fill, which the rim clumps must equal.
         bool topFillColourRead = false;
@@ -706,18 +707,18 @@ public static class EdgeRecreationScenes
             MeshRenderer tileRenderer = tile.GetComponent<MeshRenderer>();
             if (tileRenderer == null || tileRenderer.sharedMaterial == null) continue;
             Material groundMaterial = tileRenderer.sharedMaterial;
-            if (!topFillColourRead && groundMaterial.HasProperty(TopFillLayerTextureProperty))
+            if (!topFillColourRead && tile.palette != null)
             {
-                Texture topFillLayerTexture = groundMaterial.GetTexture(TopFillLayerTextureProperty);
+                Texture topFillLayerTexture = tile.palette.GetLayer(TopFillPaletteLayerIndex).layerTexture;
                 if (topFillLayerTexture != null)
                 {
                     topFillColourLinear = AverageLayerTextureColour(topFillLayerTexture);
                     topFillColourRead = true;
                 }
             }
-            if (!footFringeColourRead && groundMaterial.HasProperty(footFringeLayerTextureProperty))
+            if (!footFringeColourRead && tile.palette != null)
             {
-                Texture footFringeLayerTexture = groundMaterial.GetTexture(footFringeLayerTextureProperty);
+                Texture footFringeLayerTexture = tile.palette.GetLayer(footFringePaletteLayerIndex).layerTexture;
                 if (footFringeLayerTexture != null)
                 {
                     Color layerColour = AverageLayerTextureColour(footFringeLayerTexture);
