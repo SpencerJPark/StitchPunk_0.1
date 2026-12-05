@@ -1183,3 +1183,66 @@
     margin-right: 4px;
     margin-bottom: 4px;
 }
+
+/* Look tab: plants and wind (tw-l2) */
+.terrain-look-strip {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 4px 0;
+}
+
+.terrain-look-strip__item {
+    flex-direction: column;
+    align-items: center;
+    margin: 0 4px 4px 0;
+}
+
+.terrain-look-strip__thumb {
+    width: 40px;
+    height: 40px;
+    border-width: 1px;
+    border-color: var(--toolkit-field-border);
+    background-color: var(--toolkit-surface);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.terrain-look-strip__buttons {
+    flex-direction: row;
+}
+
+.terrain-look-strip__empty {
+    color: var(--toolkit-color-muted);
+    font-size: var(--toolkit-text-meta);
+    white-space: normal;
+    padding: 8px;
+}
+
+.terrain-look-strip--drop-ready {
+    border-width: 1px;
+    border-color: var(--unity-colors-highlight-background);
+    background-color: var(--unity-colors-highlight-background-hover);
+}
+
+.terrain-look-plants {
+    flex-direction: column;
+}
+
+.terrain-look-newplant {
+    padding: 0 8px;
+    margin-bottom: 2px;
+}
+
+.terrain-look-busy {
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.terrain-look-newplant__buttons {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 8px;
+}
+
+.terrain-look-newplant__buttons > .unity-button {
+    margin-right: 4px;
+}
