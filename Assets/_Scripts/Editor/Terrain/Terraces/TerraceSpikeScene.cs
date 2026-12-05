@@ -125,7 +125,7 @@ public static class TerraceSpikeScene
     {
         return GetOrCreateMaterial("M_TerraceWall.mat", "Painted/Ribbon", material =>
         {
-            material.SetTexture("_SurfaceTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/Layers/T_Cliff.png"));
+            material.SetTexture("_SurfaceTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/GroundFills/T_Cliff.png"));
             material.SetFloat("_MetresPerTile", 4f);
             material.SetFloat("_EdgeWearAmount", 0f);
             material.SetFloat("_RutDarkness", 0f);
@@ -138,7 +138,7 @@ public static class TerraceSpikeScene
     {
         return GetOrCreateMaterial("M_TerraceLip.mat", "Universal Render Pipeline/Unlit", material =>
         {
-            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/Edges/T_EdgeFringe.png"));
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/EdgeFringes/T_EdgeFringe.png"));
             material.SetColor("_BaseColor", new Color(0.42f, 0.5f, 0.3f, 1f));
             material.SetFloat("_AlphaClip", 1f);
             material.SetFloat("_Cutoff", 0.4f);

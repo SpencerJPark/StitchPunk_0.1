@@ -95,15 +95,26 @@ When you drop a file on a slot the tool checks it against section 3 and says wha
 
 ## 6. Today vs the contract
 
-The folders and bake sets in this sheet are being introduced. Until the tracks below land, the art lives in the old folders and
-does not match everywhere.
+Moved into the slot folders on 2026-12-05 (references kept, look checked by capture): ground fills (all 1024 now), cliff face
+strips, the cliff formation, rock relief maps, rim transition, cap edge, edge fringe, edge tufts and the noise sources.
+
+Not moved yet, and why:
+
+| Still in its old place | Why | Moves with |
+|---|---|---|
+| `Grass/` plant sprites | they are Sprites read by the plant card builder; moving them is part of the one-atlas work | Ground Plants (Track G) |
+| `EdgeTiles/T_EdgeAtlas_*` (1024 x 512) | the ground edge tile sets are being rebuilt as 16-case sets | Biomes (Track B2) |
+| `EdgeBands/` slab and talus patterns | tagged as colour today; retagging them as data changes the look, so it is measured first | Texture packing (Track K3) |
+| `Assets/EdgesTest2.png` (the fringe strip most palettes use) | tagged as colour but holds data; retagging changes the look | owner call, listed in the run's closing report |
+| `Decals/T_DecalAtlas.png`, `Cards/` | hand-assembled atlases with no separate source pictures yet | when a decal or card is next added |
+| `Cliffs/RockRelief_Height*.png` | read by the mesh builder, not a shader slot | stays |
+| `Recreations/`, `Ink/` | art of the look test scenes and the ink experiment | stays |
+
+Still to build:
 
 | Today | Contract | Fixed by |
 |---|---|---|
-| Ground fills are a mix of 512 and 1024 | all 1024 | A4 migration |
-| Cliff textures are mostly uncompressed (7 of 14 files) | colour strips compressed, data per slot rule | A4 migration |
-| Edge fringe strip (`EdgesTest2.png`) is tagged sRGB but holds data | sRGB off | A4 migration |
 | Each ground layer is its own texture and sampler | one ground array | K1 ground array |
-| The cliff shader reads eight textures (relief is three separate files) | relief packed into one texture; noise packed | K2 relief pack, K3 noise pack |
+| The cliff shader reads the three relief maps separately | one packed relief texture (the bake set `BakeSet_RockRelief` exists) | K2 relief pack |
+| Tiling noises are separate files | packed noise | K3 noise pack |
 | Edge tufts are a separate atlas from plants | tufts join the plant array | K4 tufts join plants |
-| Source and baked files share folders | sources in slot folders, baked in `_Baked/` | A5 bake set, A4 migration |

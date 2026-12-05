@@ -365,7 +365,7 @@ def main():
     low_passed[0, :] = 0.0
     Image.fromarray((np.clip(low_passed, 0, 1) * 65535).astype(np.uint16)).save(os.path.join(OUT_TEX, "RockRelief_HeightLow.png"))
     drawn = build_drawn_atlas()
-    drawn.save(os.path.join(OUT_TEX, "CliffFormation_Drawn.png"))
+    drawn.save(os.path.join(OUT_TEX, "..", "CliffFormations", "CliffFormation_Drawn.png"))
 
     previews = [rectified_preview(drawn, low_passed, wall_height) for wall_height in (3.2, 6.0)]
     sheet = Image.new("RGB", (max(p.size[0] for p in previews), sum(p.size[1] for p in previews) + 10), (30, 30, 30))
