@@ -20,6 +20,8 @@ public class GrassCarpetRenderer : MonoBehaviour
     const string GrassShaderName = "Painted/Grass";
 
     static readonly int CardShapesId = Shader.PropertyToID("_CardShapes");
+    static readonly int CardSliceStartId = Shader.PropertyToID("_CardSliceStart");
+    static readonly int CardUvScaleId = Shader.PropertyToID("_CardUvScale");
     static readonly int CardSizeId = Shader.PropertyToID("_CardSize");
     static readonly int MaxBendDegreesId = Shader.PropertyToID("_MaxBendDegrees");
     static readonly int WindFrameRateId = Shader.PropertyToID("_WindFrameRate");
@@ -695,6 +697,8 @@ public class GrassCarpetRenderer : MonoBehaviour
         }
         hash.Add(cover.shapeSet != null ? cover.shapeSet.GetHashCode() : 0);
         hash.Add(cover.shapeSet != null ? cover.shapeSet.builtArray : null);
+        hash.Add(cover.plantSet);
+        hash.Add(cover.plantSet != null ? cover.plantSet.builtAtlas : null);
         hash.Add(cover.shapeSet != null ? cover.shapeSet.TotalSliceCount : 0);
         hash.Add(cover.cardsPerSquareMetre);
         hash.Add(cover.cardWidthMetres);
@@ -844,7 +848,18 @@ public class GrassCarpetRenderer : MonoBehaviour
 
     static void ApplyMaterialSettings(Material material, GrassCoverSettings cover, TerrainPlatformProfile profile)
     {
-        SetTextureIfPresent(material, CardShapesId, cover.shapeSet.builtArray);
+        if (cover.plantSet != null && cover.plantSet.TryGetRow(cover, out GroundPlantSet.PlantRow plantRow))
+        {
+            SetTextureIfPresent(material, CardShapesId, cover.plantSet.builtAtlas);
+            SetFloatIfPresent(material, CardSliceStartId, plantRow.sliceStart);
+            SetVectorIfPresent(material, CardUvScaleId, new Vector4(plantRow.uvScale.x, plantRow.uvScale.y, 0f, 0f));
+        }
+        else
+        {
+            SetTextureIfPresent(material, CardShapesId, cover.shapeSet.builtArray);
+            SetFloatIfPresent(material, CardSliceStartId, 0f);
+            SetVectorIfPresent(material, CardUvScaleId, new Vector4(1f, 1f, 0f, 0f));
+        }
         SetVectorIfPresent(material, CardSizeId, new Vector4(cover.cardWidthMetres, cover.cardHeightMetres, 0f, 0f));
         SetFloatIfPresent(material, MaxBendDegreesId, cover.maxBendDegrees);
         SetFloatIfPresent(material, WindFrameRateId, cover.windFramesPerSecond);
