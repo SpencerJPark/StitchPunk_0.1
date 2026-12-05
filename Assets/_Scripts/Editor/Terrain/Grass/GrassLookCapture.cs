@@ -1399,7 +1399,7 @@ public static partial class GrassLookCapture
     {
         doneReport.AppendLine("_StitchWind: " + Shader.GetGlobalVector("_StitchWind").ToString("F3"));
         doneReport.AppendLine("_StitchWindNoise: " + Shader.GetGlobalVector("_StitchWindNoise").ToString("F3"));
-        string[] toneNames = { "_StitchGrassToneDark", "_StitchGrassToneBase", "_StitchGrassToneLight", "_StitchGrassTonePatch" };
+        string[] toneNames = { "_StitchPlantToneDark", "_StitchPlantToneBase", "_StitchPlantToneLight", "_StitchPlantTonePatch", "_StitchPlantGroundTone" };
         foreach (string toneName in toneNames)
         {
             Vector4[] values = Shader.GetGlobalVectorArray(toneName);

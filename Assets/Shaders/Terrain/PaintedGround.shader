@@ -37,6 +37,8 @@ Shader "Painted/Ground"
         _LayerTint2 ("Forest tint (linear)", Vector) = (1, 1, 1, 1)
         _LayerTint3 ("Stone tint (linear)", Vector) = (1, 1, 1, 1)
         _LayerTint4 ("Special 1 tint (linear)", Vector) = (1, 1, 1, 1)
+        _GroundLayerPlantIds ("Plant id per layer (dirt, grass, forest, stone; -1 = none)", Vector) = (-1, -1, -1, -1)
+        _GroundLayerPlantIdSpecial ("Plant id of special 1 (x; -1 = none)", Vector) = (-1, 0, 0, 0)
         // Retired, no longer sampled: kept one release so old materials keep their serialized data.
         [HideInInspector][NoScaleOffset] _BaseTex   ("Base layer (dirt)",   2D) = "gray" {}
         [HideInInspector][NoScaleOffset] _LayerRTex ("R layer (grass)",     2D) = "gray" {}
@@ -175,6 +177,8 @@ Shader "Painted/Ground"
             float4 _LayerTint2;
             float4 _LayerTint3;
             float4 _LayerTint4;
+            float4 _GroundLayerPlantIds;
+            float4 _GroundLayerPlantIdSpecial;
             float  _GroundSpecial1;
             float  _GroundBiomeBorder;
             float4 _BiomeLayerTintBase;
@@ -1324,14 +1328,35 @@ Shader "Painted/Ground"
                     col = lerp(col, _FootHatchColor.rgb, saturate(strokeOnStripe * strokePresent * footHatchStrength * 0.85));
                 }
 
-                // ---- grass / wheat tone overlay (strength 0 when the globals are unset) ----
-                // The splat channels are signed distances (0.5 = border), so they cannot be read as coverage: raw .r > 0.15 held across a whole dirt road.
-                // Tone follows the grass layer's final blend weight, the same ground the player sees, and the cover grid grows cards on the same cells.
-                float grassToneWeight = layerWeights.y;
-                col = lerp(col, StitchGrassGroundToneAt(wxz, 0), grassToneWeight * _StitchGrassTonePatch[0].w);
+                // ---- plant tone overlay under the carpet: each layer follows its palette plant id (strength 0 when the globals are unset) ----
+                // Splat channels are signed distances (0.5 = border), not coverage; use each layer's final blend weight, the same ground the player sees.
+                float plantToneLayerWeights[5];
+                plantToneLayerWeights[0] = layerWeights.x;
+                plantToneLayerWeights[1] = layerWeights.y;
+                plantToneLayerWeights[2] = layerWeights.z;
+                plantToneLayerWeights[3] = layerWeights.w;
             #if defined(_GROUND_SPECIAL1)
-                col = lerp(col, StitchGrassGroundToneAt(wxz, 1), groundSpecial1Weight * _StitchGrassTonePatch[1].w);
+                plantToneLayerWeights[4] = groundSpecial1Weight;
+            #else
+                plantToneLayerWeights[4] = 0.0;
             #endif
+                float plantToneLayerPlantIds[5];
+                plantToneLayerPlantIds[0] = _GroundLayerPlantIds.x;
+                plantToneLayerPlantIds[1] = _GroundLayerPlantIds.y;
+                plantToneLayerPlantIds[2] = _GroundLayerPlantIds.z;
+                plantToneLayerPlantIds[3] = _GroundLayerPlantIds.w;
+                plantToneLayerPlantIds[4] = _GroundLayerPlantIdSpecial.x;
+                [unroll]
+                for (int plantToneLayerIndex = 0; plantToneLayerIndex < 5; plantToneLayerIndex++)
+                {
+                    float layerPlantIdValue = plantToneLayerPlantIds[plantToneLayerIndex];
+                    if (layerPlantIdValue > -0.5)
+                    {
+                        int layerPlantId = clamp((int)round(layerPlantIdValue), 0, STITCH_PLANT_CAPACITY - 1);
+                        col = lerp(col, StitchPlantGroundToneAt(wxz, layerPlantId),
+                                   plantToneLayerWeights[plantToneLayerIndex] * _StitchPlantTonePatch[layerPlantId].w);
+                    }
+                }
 
                 // ---- lighting -------------------------------------------------------------
                 float3 lighting;

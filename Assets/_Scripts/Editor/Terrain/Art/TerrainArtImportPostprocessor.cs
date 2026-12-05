@@ -4,8 +4,20 @@ using UnityEngine;
 
 public sealed class TerrainArtImportPostprocessor : AssetPostprocessor
 {
+    const float PlantSpritePixelsPerUnit = 100f;
+
     void OnPreprocessTexture()
     {
+        if (IsPlantSpritePath(assetPath))
+        {
+            TextureImporter plantImporter = assetImporter as TextureImporter;
+            if (plantImporter != null)
+            {
+                ApplyPlantSpriteSettings(plantImporter);
+            }
+            return;
+        }
+
         if (IsTemplateOrBakedPath(assetPath))
         {
             return;
@@ -24,6 +36,23 @@ public sealed class TerrainArtImportPostprocessor : AssetPostprocessor
         }
 
         ApplySlotSettings(importer, definition);
+    }
+
+    static bool IsPlantSpritePath(string path)
+    {
+        return path.StartsWith(GrassPlantSpriteGenerator.PlantCardsFolder + "/", System.StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(GrassPlantSpriteGenerator.PlantAccentsFolder + "/", System.StringComparison.OrdinalIgnoreCase);
+    }
+
+    static void ApplyPlantSpriteSettings(TextureImporter importer)
+    {
+        importer.textureType = TextureImporterType.Sprite;
+        importer.spriteImportMode = SpriteImportMode.Single;
+        importer.spritePixelsPerUnit = PlantSpritePixelsPerUnit;
+        importer.filterMode = FilterMode.Point;
+        importer.mipmapEnabled = false;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.alphaIsTransparency = true;
     }
 
     static bool IsTemplateOrBakedPath(string path)

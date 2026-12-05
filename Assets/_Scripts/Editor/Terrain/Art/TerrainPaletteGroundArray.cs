@@ -74,6 +74,80 @@ public static class TerrainPaletteGroundArray
         return changedCount;
     }
 
+    [MenuItem("Stitch Punk/Terrain/Dev/Write Plant Ids On Every Ground Material")]
+    public static void WritePlantIdsOnEveryGroundMaterial()
+    {
+        Dictionary<Texture, TerrainPalette> paletteByGroundArray = new Dictionary<Texture, TerrainPalette>();
+        foreach (string paletteGuid in AssetDatabase.FindAssets("t:TerrainPalette"))
+        {
+            TerrainPalette palette = AssetDatabase.LoadAssetAtPath<TerrainPalette>(AssetDatabase.GUIDToAssetPath(paletteGuid));
+            if (palette != null && palette.groundLayerArray != null && !paletteByGroundArray.ContainsKey(palette.groundLayerArray))
+            {
+                paletteByGroundArray.Add(palette.groundLayerArray, palette);
+            }
+        }
+
+        int matchedCount = 0;
+        int unmatchedCount = 0;
+        foreach (string materialGuid in AssetDatabase.FindAssets("t:Material"))
+        {
+            string materialPath = AssetDatabase.GUIDToAssetPath(materialGuid);
+            foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(materialPath))
+            {
+                Material material = asset as Material;
+                if (material == null || material.shader == null || material.shader.name != "Painted/Ground")
+                {
+                    continue;
+                }
+                TerrainPalette owningPalette = null;
+                if (material.HasProperty("_GroundLayers"))
+                {
+                    Texture groundArray = material.GetTexture("_GroundLayers");
+                    if (groundArray != null)
+                    {
+                        paletteByGroundArray.TryGetValue(groundArray, out owningPalette);
+                    }
+                }
+                if (WritePlantIdsOnMaterial(material, owningPalette))
+                {
+                    matchedCount++;
+                }
+                else
+                {
+                    unmatchedCount++;
+                }
+            }
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("Plant ids: wrote " + matchedCount + " materials by palette match, " + unmatchedCount + " set to -1 (no palette owns their array).");
+    }
+
+    // Returns true when a palette supplied the ids; false when the material was set to -1 so nothing tints.
+    public static bool WritePlantIdsOnMaterial(Material material, TerrainPalette paletteOrNull)
+    {
+        if (material == null)
+        {
+            return false;
+        }
+        Vector4 plantIds = new Vector4(-1f, -1f, -1f, -1f);
+        Vector4 specialPlantId = new Vector4(-1f, 0f, 0f, 0f);
+        if (paletteOrNull != null)
+        {
+            plantIds = paletteOrNull.ResolveGroundPlantIdsDirtToStone(null);
+            specialPlantId = new Vector4(paletteOrNull.ResolveLayerPlantId(4, null, false), 0f, 0f, 0f);
+        }
+        if (material.HasProperty("_GroundLayerPlantIds"))
+        {
+            material.SetVector("_GroundLayerPlantIds", plantIds);
+        }
+        if (material.HasProperty("_GroundLayerPlantIdSpecial"))
+        {
+            material.SetVector("_GroundLayerPlantIdSpecial", specialPlantId);
+        }
+        EditorUtility.SetDirty(material);
+        return paletteOrNull != null;
+    }
+
     public static bool EnsureBaked(TerrainPalette palette, out string problem)
     {
         problem = null;
