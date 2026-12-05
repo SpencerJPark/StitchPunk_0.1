@@ -1058,3 +1058,70 @@
 .terrain-tiles-stale-row > * {
     margin-right: 8px;
 }
+
+/* ---- Track E1: shared list pieces (TerrainUiLists.cs) ---- */
+.terrain-list-surface {
+    flex-direction: column;
+    background-color: var(--toolkit-field);
+    padding: 4px 0;
+    margin-bottom: 8px;
+    min-width: 0;
+}
+
+.terrain-list-surface > .terrain-list-row {
+    margin-bottom: 0;
+}
+
+.terrain-list-row__name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.terrain-list-row__meta {
+    flex-shrink: 1;
+    min-width: 0;
+    margin-left: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -unity-text-align: middle-right;
+    font-size: var(--toolkit-text-meta);
+    color: var(--toolkit-color-muted);
+}
+
+.terrain-list-row--selected .terrain-list-row__meta {
+    color: var(--toolkit-text);
+}
+
+.terrain-list-section {
+    margin: 4px 8px 2px 8px;
+    font-size: var(--toolkit-text-meta);
+    color: var(--toolkit-color-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.terrain-status-line {
+    flex-shrink: 1;
+    min-width: 0;
+    margin-bottom: 8px;
+    font-size: var(--toolkit-text-meta);
+    color: var(--toolkit-color-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.terrain-wrap-line {
+    flex-shrink: 1;
+    min-width: 0;
+    margin-bottom: 8px;
+    font-size: var(--toolkit-text-meta);
+    color: var(--toolkit-color-muted);
+    white-space: normal;
+}
