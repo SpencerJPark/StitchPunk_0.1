@@ -51,7 +51,7 @@ public sealed class TerrainFeaturesPanel : TerrainToolPanel
         VisualElement actions;
         VisualElement body;
         VisualElement pane = TerrainUi.MakePane("Features", out actions, out body);
-        actions.Add(TerrainUi.MakePrimary("New feature", ToolkitIcons.Plus, "Pick a recipe, then draw the feature in the Scene view", TogglePicker));
+        actions.Add(AsEllipsisButton(TerrainUi.MakePrimary("New feature", ToolkitIcons.Plus, "Pick a recipe, then draw the feature in the Scene view", TogglePicker)));
         Add(pane);
         body.Add(contentHost);
     }
@@ -145,10 +145,10 @@ public sealed class TerrainFeaturesPanel : TerrainToolPanel
         if (choosingPlacerKind)
         {
             pickerBody.Add(TerrainUi.MakeHint("How does the new recipe place things?"));
-            pickerBody.Add(TerrainUi.MakeSecondary("Fill an area", null, "Scatter placeables across a drawn area", () => CreateRecipeAsset(PlacerKind.Fill)));
-            pickerBody.Add(TerrainUi.MakeSecondary("Along a path", null, "Repeat placeables along a line, such as a fence", () => CreateRecipeAsset(PlacerKind.AlongPath)));
-            pickerBody.Add(TerrainUi.MakeSecondary("In rows", null, "Plant placeables in ordered rows", () => CreateRecipeAsset(PlacerKind.Rows)));
-            pickerBody.Add(TerrainUi.MakeGhost("Back", null, "Return to the recipe list", () => { choosingPlacerKind = false; Refresh(); }));
+            pickerBody.Add(AsEllipsisButton(TerrainUi.MakeSecondary("Fill an area", null, "Scatter placeables across a drawn area", () => CreateRecipeAsset(PlacerKind.Fill))));
+            pickerBody.Add(AsEllipsisButton(TerrainUi.MakeSecondary("Along a path", null, "Repeat placeables along a line, such as a fence", () => CreateRecipeAsset(PlacerKind.AlongPath))));
+            pickerBody.Add(AsEllipsisButton(TerrainUi.MakeSecondary("In rows", null, "Plant placeables in ordered rows", () => CreateRecipeAsset(PlacerKind.Rows))));
+            pickerBody.Add(AsEllipsisButton(TerrainUi.MakeGhost("Back", null, "Return to the recipe list", () => { choosingPlacerKind = false; Refresh(); })));
             return pickerCard;
         }
 
@@ -163,6 +163,8 @@ public sealed class TerrainFeaturesPanel : TerrainToolPanel
 
             Label header = new Label(categoryTitles[(int)category]);
             header.AddToClassList("toolkit-hint");
+            header.AddToClassList("terrain-ellipsis-label");
+            header.tooltip = header.text;
             pickerBody.Add(header);
             foreach (TerrainFeatureRecipe recipe in inCategory)
             {
@@ -206,6 +208,12 @@ public sealed class TerrainFeaturesPanel : TerrainToolPanel
 
         row.RegisterCallback<ClickEvent>((ClickEvent clickEvent) => onPick());
         return row;
+    }
+
+    static Button AsEllipsisButton(Button button)
+    {
+        button.AddToClassList("terrain-ellipsis-button");
+        return button;
     }
 
     static string RecipeDisplayName(TerrainFeatureRecipe recipe)
@@ -333,6 +341,7 @@ public sealed class TerrainFeaturesPanel : TerrainToolPanel
             VisualElement row = new VisualElement();
             row.AddToClassList("toolkit-list-row");
             row.AddToClassList("terrain-road-row");
+            row.AddToClassList("terrain-picker-row");
             row.EnableInClassList("toolkit-list-row--selected", feature == selectedFeature);
             Label nameLabel = new Label(feature.name);
             nameLabel.AddToClassList("terrain-road-name");
@@ -416,6 +425,7 @@ public sealed class TerrainFeaturesPanel : TerrainToolPanel
             cardBody.Add(staleLabel);
             Button bakeButton = TerrainUi.MakePrimary("Bake stale tiles", null, "Rebake every tile a feature has changed", () => TerrainFeatureBaker.RebakeAllFeatures(true));
             bakeButton.AddToClassList("terrain-fit-button");
+            bakeButton.AddToClassList("terrain-ellipsis-button");
             cardBody.Add(bakeButton);
         }
 

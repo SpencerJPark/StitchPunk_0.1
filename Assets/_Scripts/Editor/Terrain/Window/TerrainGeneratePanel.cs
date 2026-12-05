@@ -5,17 +5,19 @@ using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
+using DotsAnimationToolkit.Editor;
 
 public sealed class TerrainGeneratePanel : TerrainToolPanel
 {
-    readonly VisualElement regionListContainer = new VisualElement();
+    readonly VisualElement regionListContainer = TerrainUiLists.MakeListSurface();
     readonly VisualElement emptyState = new VisualElement();
-    readonly VisualElement detailGroup = new VisualElement();
-    readonly ObjectField profileField = new ObjectField("Profile");
-    readonly Toggle overwriteHandAuthoredToggle = new Toggle("Overwrite hand-authored tiles");
-    readonly Button generateButton = new Button();
-    readonly Button previewButton = new Button();
+    readonly VisualElement regionListCard;
+    readonly VisualElement detailGroup;
+    readonly ObjectField profileField = new ObjectField();
+    readonly Button generateButton;
+    readonly Button previewButton;
     readonly Label regeneratedLabel = new Label();
+    bool overwriteHandAuthored;
     const string SeedSessionKey = "TerrainGeneratePanel.RandomWorldSeed";
     const string SizeIndexSessionKey = "TerrainGeneratePanel.RandomWorldSizeIndex";
     const int PreviewResolutionPixels = 128;
@@ -37,56 +39,47 @@ public sealed class TerrainGeneratePanel : TerrainToolPanel
 
     public TerrainGeneratePanel()
     {
-        AddToClassList("terrain-panel");
+        style.flexGrow = 1f;
 
-        Label title = new Label("Generate");
-        title.AddToClassList("terrain-panel-title");
-        Add(title);
+        VisualElement actions;
+        VisualElement body;
+        VisualElement pane = TerrainUi.MakePane("Generate", out actions, out body);
+        Add(pane);
 
-        Label hint = new Label("Fill a region's tiles from its profile. Preview One Tile shows heights only; the Height panel's Rebuild Tile Mesh button undoes the preview.");
-        hint.AddToClassList("terrain-panel-hint");
-        Add(hint);
+        actions.Add(TerrainUi.MakePrimary("Build World", null, "Replace the RandomWorld terrain and scene with this seed", BuildRandomWorldAfterConfirm));
 
-        Add(BuildRandomWorldCard());
+        body.Add(TerrainUi.MakeHint("Fill a region's tiles from its profile. Preview One Tile shows heights only; the Height panel's Rebuild Tile Mesh button undoes the preview."));
+        body.Add(BuildRandomWorldCard());
 
-        Add(regionListContainer);
+        VisualElement regionListCardBody;
+        regionListCard = TerrainUi.MakeCard("In this scene", out regionListCardBody);
+        regionListCardBody.Add(regionListContainer);
+        body.Add(regionListCard);
 
-        emptyState.AddToClassList("terrain-empty");
-        Label emptyTitle = new Label("No terrain regions");
-        emptyTitle.AddToClassList("terrain-panel-title");
-        Label emptyWhy = new Label("A region marks the area a generation profile fills. Create one around the active tile to start.");
-        emptyWhy.AddToClassList("terrain-panel-hint");
-        Button createButton = new Button(CreateRegionAroundActiveTile);
-        createButton.text = "Create Region";
-        createButton.AddToClassList("terrain-primary-button");
-        emptyState.Add(emptyTitle);
-        emptyState.Add(emptyWhy);
-        emptyState.Add(createButton);
-        Add(emptyState);
+        emptyState.Add(TerrainUi.MakeEmpty("No terrain regions", "A region marks the area a generation profile fills. Create one around the active tile to start.", "Create Region", CreateRegionAroundActiveTile));
+        body.Add(emptyState);
+
+        VisualElement detailBody;
+        detailGroup = TerrainUi.MakeCard("Region", out detailBody);
 
         profileField.objectType = typeof(TerrainGenerationProfile);
         profileField.allowSceneObjects = false;
-        profileField.AddToClassList("terrain-row");
+        profileField.AddToClassList("terrain-ellipsis-field");
         profileField.RegisterValueChangedCallback(OnProfileChanged);
-        detailGroup.Add(profileField);
+        detailBody.Add(ToolkitChrome.MakePropertyRow("Profile", profileField, "The generation profile this region fills its tiles from"));
 
-        overwriteHandAuthoredToggle.value = false;
-        overwriteHandAuthoredToggle.AddToClassList("terrain-row");
-        detailGroup.Add(overwriteHandAuthoredToggle);
+        System.Action overwriteRefresh;
+        detailBody.Add(TerrainUi.MakeToggleRow("Overwrite hand-authored", () => overwriteHandAuthored, (bool value) => overwriteHandAuthored = value, "Also regenerate tiles marked hand authored", out overwriteRefresh));
 
-        generateButton.text = "Generate Region";
-        generateButton.clicked += GenerateSelectedRegion;
-        generateButton.AddToClassList("terrain-primary-button");
-        detailGroup.Add(generateButton);
+        generateButton = TerrainUi.MakeSecondary("Generate Region", null, "Fill every tile in the region from its profile", GenerateSelectedRegion);
+        detailBody.Add(generateButton);
 
-        previewButton.text = "Preview One Tile";
-        previewButton.clicked += PreviewActiveTile;
-        previewButton.AddToClassList("terrain-segment-button");
-        detailGroup.Add(previewButton);
+        previewButton = TerrainUi.MakeSecondary("Preview One Tile", null, "Show the profile's heights on the active tile only", PreviewActiveTile);
+        detailBody.Add(previewButton);
 
-        regeneratedLabel.AddToClassList("terrain-panel-hint");
-        detailGroup.Add(regeneratedLabel);
-        Add(detailGroup);
+        regeneratedLabel.AddToClassList("toolkit-hint");
+        detailBody.Add(regeneratedLabel);
+        body.Add(detailGroup);
     }
 
     public override void OnShown()
@@ -114,28 +107,21 @@ public sealed class TerrainGeneratePanel : TerrainToolPanel
         cardBody.Add(TerrainUi.MakeHint("Reroll until the map looks right, then build it. Hills are shaded, mountains are pale, red dots are locations, white is the camp."));
 
         worldPreviewImage.scaleMode = ScaleMode.ScaleToFit;
-        worldPreviewImage.AddToClassList("terrain-world-preview");
+        worldPreviewImage.AddToClassList("terrain-generate-preview");
         cardBody.Add(worldPreviewImage);
 
-        VisualElement seedRow = new VisualElement();
-        seedRow.AddToClassList("terrain-row");
-        seedField.label = "Seed";
+        VisualElement seedHost = new VisualElement();
+        seedHost.AddToClassList("terrain-generate-seed-host");
         seedField.SetValueWithoutNotify(randomWorldSeed);
+        seedField.AddToClassList("terrain-ellipsis-field");
         seedField.RegisterValueChangedCallback((ChangeEvent<int> changeEvent) => OnRandomWorldSeedChanged(changeEvent.newValue));
-        seedRow.Add(seedField);
-        seedRow.Add(TerrainUi.MakeIconSquare("Refresh", "Reroll seed", RerollRandomWorldSeed));
-        cardBody.Add(seedRow);
+        seedHost.Add(seedField);
+        seedHost.Add(TerrainUi.MakeIconSquare("Refresh", "Reroll seed", RerollRandomWorldSeed));
+        cardBody.Add(ToolkitChrome.MakePropertyRow("Seed", seedHost, "Same seed and size always make the same world"));
 
-        VisualElement sizeRow = new VisualElement();
-        sizeRow.AddToClassList("terrain-row");
-        Label sizeLabel = new Label("Size");
-        sizeLabel.AddToClassList("terrain-label");
-        sizeRow.Add(sizeLabel);
-        sizeRow.Add(TerrainUi.MakeSegmented(new string[] { "7 x 7", "11 x 11" }, randomWorldSizeIndex, OnRandomWorldSizeChanged));
-        cardBody.Add(sizeRow);
+        cardBody.Add(ToolkitChrome.MakePropertyRow("Size", TerrainUi.MakeSegmented(new string[] { "7 x 7", "11 x 11" }, randomWorldSizeIndex, OnRandomWorldSizeChanged), "Tiles per side of the generated world"));
 
-        cardBody.Add(TerrainUi.MakePrimary("Build World", null, "Replace the RandomWorld terrain and scene with this seed", BuildRandomWorldAfterConfirm));
-        buildStatusLabel.AddToClassList("terrain-panel-hint");
+        buildStatusLabel.AddToClassList("toolkit-hint");
         cardBody.Add(buildStatusLabel);
         return card;
     }
@@ -207,13 +193,11 @@ public sealed class TerrainGeneratePanel : TerrainToolPanel
         foreach (TerrainRegion region in regions)
         {
             TerrainRegion capturedRegion = region;
-            Button row = new Button(() => SelectRegion(capturedRegion));
-            row.text = region.name + ", " + region.mode + ", " + CountTiles(region) + " tiles";
-            row.AddToClassList("terrain-segment-button");
-            if (region == selectedRegion) row.AddToClassList("terrain-segment-button--active");
-            regionListContainer.Add(row);
+            regionListContainer.Add(TerrainUiLists.MakeFlatRow(region.name, region.mode + ", " + CountTiles(region) + " tiles", region == selectedRegion,
+                (ClickEvent clickEvent) => SelectRegion(capturedRegion)));
         }
 
+        regionListCard.style.display = regions.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
         emptyState.style.display = regions.Length == 0 ? DisplayStyle.Flex : DisplayStyle.None;
         detailGroup.style.display = selectedRegion != null ? DisplayStyle.Flex : DisplayStyle.None;
         profileField.SetValueWithoutNotify(selectedRegion != null ? selectedRegion.profile : null);
@@ -264,7 +248,7 @@ public sealed class TerrainGeneratePanel : TerrainToolPanel
     void GenerateSelectedRegion()
     {
         if (selectedRegion == null) return;
-        bool allowHandAuthored = overwriteHandAuthoredToggle.value;
+        bool allowHandAuthored = overwriteHandAuthored;
         List<Vector2Int> tiles = TerrainGenerateTool.ExistingTilesInside(selectedRegion);
 
         if (!allowHandAuthored && AnyTileHandAuthored(tiles) &&

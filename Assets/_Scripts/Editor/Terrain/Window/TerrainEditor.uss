@@ -1125,3 +1125,61 @@
     color: var(--toolkit-color-muted);
     white-space: normal;
 }
+
+/* ---- E1 decals ---- */
+.terrain-decals-placeholder { display: none; }
+.terrain-decal-thumbnail { width: 18px; height: 18px; margin-right: 4px; flex-shrink: 0; }
+
+/* ---- E1 tiles ---- */
+.terrain-tilesw-map-group {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    min-width: 0;
+}
+
+.terrain-tilesw-map-scroll {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    min-width: 0;
+}
+
+/* ---- E1 generate ---- */
+.terrain-generate-preview {
+    align-self: stretch;
+    max-width: 100%;
+    flex-shrink: 1;
+    height: 240px;
+    margin-bottom: 8px;
+}
+
+.terrain-generate-seed-host {
+    flex-direction: row;
+    align-items: center;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    gap: 4px;
+}
+
+.terrain-generate-seed-host > IntegerField {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+/* ---- E1 nav ---- */
+/* Nav panel reuses shared terrain-* helper classes; no new rules needed. */
+
+/* ---- E1 scatter ---- */
+.terrain-scatter-button-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.terrain-scatter-button-row > Button {
+    margin-right: 4px;
+    margin-bottom: 4px;
+}

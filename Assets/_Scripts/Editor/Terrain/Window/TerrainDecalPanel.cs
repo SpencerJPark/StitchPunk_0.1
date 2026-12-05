@@ -4,23 +4,24 @@ using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
+using DotsAnimationToolkit.Editor;
 
 public sealed class TerrainDecalPanel : TerrainToolPanel
 {
-    const float ThumbnailSizePixels = 28f;
     const string DecalsChildName = "Decals";
 
     static readonly TerrainBrushTool[] DecalTools = { TerrainBrushTool.Decal, TerrainBrushTool.DecalErase, TerrainBrushTool.DecalRegion };
     static readonly string[] DecalToolLabels = { "Stamp", "Erase", "Region" };
 
-    readonly ObjectField setField = new ObjectField("Decal Set");
-    readonly VisualElement emptyState = new VisualElement();
-    readonly VisualElement setGroup = new VisualElement();
+    readonly ObjectField setField = new ObjectField();
+    readonly VisualElement emptyHost = new VisualElement();
+    readonly VisualElement cardsHost = new VisualElement();
+    readonly VisualElement segmentHost = new VisualElement();
+    readonly System.Action densityRefresh;
+    int shownToolSegmentIndex = -1;
     readonly VisualElement entryListContainer = new VisualElement();
-    readonly Slider densitySlider = new Slider(0f, 10f);
-    readonly IntegerField seedField = new IntegerField("Seed");
-    readonly Button[] toolButtons = new Button[3];
-    readonly Button scatterTileButton = new Button();
+    readonly IntegerField seedField = new IntegerField();
+    readonly Button scatterTileButton;
     readonly List<Sprite> thumbnailSprites = new List<Sprite>();
     IVisualElementScheduledItem refreshTimer;
     TerrainDecalSet listedSet;
@@ -41,82 +42,48 @@ public sealed class TerrainDecalPanel : TerrainToolPanel
 
     public TerrainDecalPanel()
     {
-        AddToClassList("terrain-panel");
+        style.flexGrow = 1f;
 
-        Label title = new Label("Decals");
-        title.AddToClassList("terrain-panel-title");
-        Add(title);
+        VisualElement actions;
+        VisualElement body;
+        VisualElement pane = TerrainUi.MakePane("Decals", out actions, out body);
+        Add(pane);
 
-        Label hint = new Label("Stamp or erase decals under the brush, or drag a region to scatter the set across it.");
-        hint.AddToClassList("terrain-panel-hint");
-        Add(hint);
+        scatterTileButton = TerrainUi.MakePrimary("Scatter Tile", ToolkitIcons.Plus, "Scatter the decal set across the open tile", ScatterActiveTile);
+        actions.Add(scatterTileButton);
 
+        body.Add(TerrainUi.MakeHint("Stamp or erase decals under the brush, or drag a region to scatter the set across it."));
+
+        VisualElement setCardBody;
+        body.Add(TerrainUi.MakeCard("Decal set", out setCardBody));
         setField.objectType = typeof(TerrainDecalSet);
         setField.allowSceneObjects = false;
-        setField.AddToClassList("terrain-row");
+        setField.AddToClassList("terrain-ellipsis-field");
         setField.RegisterValueChangedCallback(OnDecalSetChanged);
-        Add(setField);
-
-        emptyState.AddToClassList("terrain-empty");
-        Label emptyTitle = new Label("No decal set");
-        emptyTitle.AddToClassList("terrain-panel-title");
-        Label emptyWhy = new Label("A decal set holds the atlas and the entries the brush stamps. Create the default one to start.");
-        emptyWhy.AddToClassList("terrain-panel-hint");
-        Button createButton = new Button(CreateDefaultSet);
-        createButton.text = "Create Default Set";
-        createButton.AddToClassList("terrain-primary-button");
-        emptyState.Add(emptyTitle);
-        emptyState.Add(emptyWhy);
-        emptyState.Add(createButton);
-        Add(emptyState);
-
-        setGroup.Add(entryListContainer);
-
-        VisualElement densityRow = new VisualElement();
-        densityRow.AddToClassList("terrain-row");
-        Label densityLabel = new Label("Density");
-        densityLabel.AddToClassList("terrain-label");
-        densitySlider.showInputField = true;
-        densitySlider.RegisterValueChangedCallback(OnDensityChanged);
-        densityRow.Add(densityLabel);
-        densityRow.Add(densitySlider);
-        setGroup.Add(densityRow);
-        Add(setGroup);
-
-        seedField.AddToClassList("terrain-row");
+        setCardBody.Add(ToolkitChrome.MakePropertyRow("Set", setField, "The decal set the brush stamps from"));
         seedField.SetValueWithoutNotify(TerrainDecalBrush.seed);
         seedField.RegisterValueChangedCallback(changeEvent => TerrainDecalBrush.seed = changeEvent.newValue);
-        Add(seedField);
+        setCardBody.Add(ToolkitChrome.MakePropertyRow("Seed", seedField, "Random seed used when stamping and scattering"));
 
-        VisualElement toolRow = new VisualElement();
-        toolRow.AddToClassList("terrain-segment-row");
-        for (int toolIndex = 0; toolIndex < DecalTools.Length; toolIndex++)
-        {
-            TerrainBrushTool tool = DecalTools[toolIndex];
-            Button button = new Button(() => SelectTool(tool));
-            button.text = DecalToolLabels[toolIndex];
-            button.AddToClassList("terrain-segment-button");
-            toolButtons[toolIndex] = button;
-            toolRow.Add(button);
-        }
-        Add(toolRow);
+        emptyHost.Add(TerrainUi.MakeEmpty("No decal set", "A decal set holds the atlas and the entries the brush stamps.", "Create Default Set", CreateDefaultSet));
+        body.Add(emptyHost);
 
-        scatterTileButton.text = "Scatter Tile";
-        scatterTileButton.clicked += ScatterActiveTile;
-        scatterTileButton.AddToClassList("terrain-primary-button");
-        Add(scatterTileButton);
+        VisualElement entriesCardBody;
+        cardsHost.Add(TerrainUi.MakeCard("Entries", out entriesCardBody));
+        VisualElement listSurface = TerrainUiLists.MakeListSurface();
+        listSurface.Add(entryListContainer);
+        entriesCardBody.Add(listSurface);
+        entriesCardBody.Add(TerrainUi.MakeSliderRow("Density", 0f, 10f, ReadDensity, WriteDensity, "Decals per 100 square metres for the selected entry", out densityRefresh));
 
-        VisualElement maintenanceRow = new VisualElement();
-        maintenanceRow.AddToClassList("terrain-segment-row");
-        Button clearButton = new Button(ClearUnlockedOnActiveTile);
-        clearButton.text = "Clear Unlocked";
-        clearButton.AddToClassList("terrain-segment-button");
-        Button lockButton = new Button(LockAllOnActiveTile);
-        lockButton.text = "Lock All";
-        lockButton.AddToClassList("terrain-segment-button");
-        maintenanceRow.Add(clearButton);
-        maintenanceRow.Add(lockButton);
-        Add(maintenanceRow);
+        VisualElement modeCardBody;
+        cardsHost.Add(TerrainUi.MakeCard("Mode", out modeCardBody));
+        modeCardBody.Add(segmentHost);
+
+        VisualElement actionsCardBody;
+        cardsHost.Add(TerrainUi.MakeCard("Actions", out actionsCardBody));
+        actionsCardBody.Add(TerrainUi.MakeGhost("Clear Unlocked", null, "Remove every unlocked decal on the open tile", ClearUnlockedOnActiveTile));
+        actionsCardBody.Add(TerrainUi.MakeGhost("Lock All", null, "Lock every decal on the open tile", LockAllOnActiveTile));
+        body.Add(cardsHost);
     }
 
     public override void OnShown()
@@ -153,20 +120,24 @@ public sealed class TerrainDecalPanel : TerrainToolPanel
 
         TerrainDecalSet set = BrushState.activeDecalSet;
         setField.SetValueWithoutNotify(set);
-        emptyState.style.display = set == null ? DisplayStyle.Flex : DisplayStyle.None;
-        setGroup.style.display = set != null ? DisplayStyle.Flex : DisplayStyle.None;
+        emptyHost.style.display = set == null ? DisplayStyle.Flex : DisplayStyle.None;
+        cardsHost.style.display = set != null ? DisplayStyle.Flex : DisplayStyle.None;
 
         int entryCount = set != null ? set.entries.Count : 0;
         if (set != null) BrushState.decalEntryIndex = Mathf.Clamp(BrushState.decalEntryIndex, 0, Mathf.Max(0, entryCount - 1));
         bool listChanged = set != listedSet || entryCount != listedEntryCount || BrushState.decalEntryIndex != listedSelectedIndex;
         if (listChanged) RebuildEntryList(set);
 
-        if (set != null && entryCount > 0)
-            densitySlider.SetValueWithoutNotify(set.entries[BrushState.decalEntryIndex].densityPer100SquareMetres);
-        densitySlider.SetEnabled(set != null && entryCount > 0);
+        densityRefresh();
+        segmentHost.SetEnabled(set != null);
 
-        for (int toolIndex = 0; toolIndex < DecalTools.Length; toolIndex++)
-            toolButtons[toolIndex].EnableInClassList("terrain-segment-button--active", DecalTools[toolIndex] == BrushState.activeTool);
+        int toolSegmentIndex = Mathf.Max(0, System.Array.IndexOf(DecalTools, BrushState.activeTool));
+        if (toolSegmentIndex != shownToolSegmentIndex)
+        {
+            shownToolSegmentIndex = toolSegmentIndex;
+            segmentHost.Clear();
+            segmentHost.Add(TerrainUi.MakeSegmented(DecalToolLabels, toolSegmentIndex, SelectToolByIndex));
+        }
 
         TerrainTile activeTile;
         bool hasTile = TerrainTilesPanel.TryGetActiveTile(out activeTile);
@@ -189,22 +160,16 @@ public sealed class TerrainDecalPanel : TerrainToolPanel
         {
             int capturedIndex = entryIndex;
             TerrainDecalEntry entry = set.entries[entryIndex];
-            Button row = new Button(() => SelectEntry(capturedIndex));
-            row.AddToClassList("terrain-list-row");
-            if (entryIndex == BrushState.decalEntryIndex) row.AddToClassList("terrain-list-row--selected");
-
+            VisualElement row = TerrainUiLists.MakeFlatRow(entry.label, entry.densityPer100SquareMetres.ToString("0.#") + "/100 m\u00B2", entryIndex == BrushState.decalEntryIndex, clickEvent => SelectEntry(capturedIndex));
             VisualElement thumbnail = new VisualElement();
-            thumbnail.style.width = ThumbnailSizePixels;
-            thumbnail.style.height = ThumbnailSizePixels;
+            thumbnail.AddToClassList("terrain-decal-thumbnail");
             Sprite sprite = CreateCellSprite(set, entry.atlasTile);
             if (sprite != null)
             {
                 thumbnailSprites.Add(sprite);
                 thumbnail.style.backgroundImage = new StyleBackground(sprite);
             }
-            Label label = new Label(entry.label + ", density " + entry.densityPer100SquareMetres.ToString("0.#"));
-            row.Add(thumbnail);
-            row.Add(label);
+            row.Insert(0, thumbnail);
             entryListContainer.Add(row);
         }
     }
@@ -259,14 +224,27 @@ public sealed class TerrainDecalPanel : TerrainToolPanel
         Refresh();
     }
 
-    void OnDensityChanged(ChangeEvent<float> changeEvent)
+    void SelectToolByIndex(int toolSegmentIndex)
+    {
+        SelectTool(DecalTools[toolSegmentIndex]);
+    }
+
+    float ReadDensity()
+    {
+        TerrainDecalSet set = BrushState.activeDecalSet;
+        int entryIndex = BrushState.decalEntryIndex;
+        if (set == null || entryIndex < 0 || entryIndex >= set.entries.Count) return 0f;
+        return set.entries[entryIndex].densityPer100SquareMetres;
+    }
+
+    void WriteDensity(float newDensity)
     {
         TerrainDecalSet set = BrushState.activeDecalSet;
         int entryIndex = BrushState.decalEntryIndex;
         if (set == null || entryIndex < 0 || entryIndex >= set.entries.Count) return;
         Undo.RecordObject(set, "Set Decal Density");
         TerrainDecalEntry entry = set.entries[entryIndex];
-        entry.densityPer100SquareMetres = changeEvent.newValue;
+        entry.densityPer100SquareMetres = newDensity;
         set.entries[entryIndex] = entry;
         EditorUtility.SetDirty(set);
         listedEntryCount = -1;

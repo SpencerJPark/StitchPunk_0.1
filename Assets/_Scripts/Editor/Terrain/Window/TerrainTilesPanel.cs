@@ -355,7 +355,7 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
     readonly TerrainTileMapElement mapElement = new TerrainTileMapElement();
     readonly VisualElement mapGroup = new VisualElement();
     readonly VisualElement emptyState = new VisualElement();
-    readonly Label overBudgetLabel = new Label();
+    readonly Label overBudgetLabel;
     readonly VisualElement staleLookRow = new VisualElement();
     readonly Label staleLookBadge = new Label();
     readonly Button staleLookButton = TerrainUi.MakeSecondary("Update look", null, "Open each tile that wears an edited palette, apply the new look and save it.", TerrainLookApplier.UpdateLookOnStaleTiles);
@@ -372,15 +372,16 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
 
     public TerrainTilesPanel()
     {
-        AddToClassList("terrain-panel");
+        style.flexGrow = 1f;
 
-        Label title = new Label("Tiles");
-        title.AddToClassList("terrain-panel-title");
-        Add(title);
+        VisualElement actions;
+        VisualElement body;
+        VisualElement pane = TerrainUi.MakePane("World", out actions, out body);
+        Add(pane);
 
-        Label hint = new Label("Click a tile to edit it, a plus to grow the world, right click for more.");
-        hint.AddToClassList("terrain-panel-hint");
-        Add(hint);
+        actions.Add(TerrainUi.MakePrimary("Create tile...", ToolkitIcons.Plus, "Open the tile creator to add a new 100 m terrain tile", TerrainTileCreatorWindow.Open));
+
+        body.Add(TerrainUi.MakeHint("Click a tile to edit it, a plus to grow the world, right click for more."));
 
         staleLookRow.AddToClassList("terrain-tiles-stale-row");
         staleLookBadge.AddToClassList("terrain-badge");
@@ -388,31 +389,22 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
         staleLookBadge.text = "Look out of date";
         staleLookRow.Add(staleLookBadge);
         staleLookRow.Add(staleLookButton);
-        Add(staleLookRow);
+        body.Add(staleLookRow);
         RefreshStaleLookRow();
 
+        mapGroup.AddToClassList("terrain-tilesw-map-group");
         ScrollView mapScroll = new ScrollView(ScrollViewMode.VerticalAndHorizontal);
+        mapScroll.AddToClassList("terrain-tilesw-map-scroll");
         mapScroll.Add(mapElement);
         mapGroup.Add(mapScroll);
         mapGroup.Add(BuildLegend());
-        overBudgetLabel.style.color = new Color(0.9f, 0.25f, 0.25f);
+        overBudgetLabel = TerrainUiLists.MakeStatusLine(string.Empty);
         overBudgetLabel.style.display = DisplayStyle.None;
         mapGroup.Add(overBudgetLabel);
-        Add(mapGroup);
+        body.Add(mapGroup);
 
-        emptyState.AddToClassList("terrain-empty");
-        Label emptyTitle = new Label("No terrain tiles yet");
-        emptyTitle.AddToClassList("terrain-panel-title");
-        Label emptyWhy = new Label("The world is built from 100 m tiles. Create the first one to start sculpting and painting.");
-        emptyWhy.AddToClassList("terrain-panel-hint");
-        emptyState.Add(emptyTitle);
-        emptyState.Add(emptyWhy);
-        Add(emptyState);
-
-        Button createButton = new Button(TerrainTileCreatorWindow.Open);
-        createButton.text = "Create Tile...";
-        createButton.AddToClassList("terrain-primary-button");
-        Add(createButton);
+        emptyState.Add(TerrainUi.MakeEmpty("No terrain tiles yet", "The world is built from 100 m tiles. Create the first one to start sculpting and painting.", "Create tile...", TerrainTileCreatorWindow.Open));
+        body.Add(emptyState);
 
         mapElement.StateOfCell = StateOfCell;
         mapElement.CellPrimaryClicked += OnCellPrimaryClicked;
@@ -498,7 +490,9 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
             if (TerrainBudgetCheck.TryEvaluateByCoordinate(coordinate, out budget) && budget.isOverBudget)
                 overBudgetTiles.Add("(" + coordinate.x + ", " + coordinate.y + ") " + budget.summary);
         }
-        overBudgetLabel.text = "Over budget: " + string.Join("; ", overBudgetTiles);
+        string overBudgetText = "Over budget: " + string.Join("; ", overBudgetTiles);
+        TerrainUiLists.SetLineText(overBudgetLabel, overBudgetText, ToolkitStatusTone.Error);
+        overBudgetLabel.tooltip = overBudgetText;
         overBudgetLabel.style.display = overBudgetTiles.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
     }
 
