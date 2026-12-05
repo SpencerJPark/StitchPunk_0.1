@@ -71,13 +71,13 @@ public static class TerrainDataReport
                 FormatMegabytes(report.sceneBytes), FormatMegabytes(report.otherBytes),
                 FormatMegabytes(report.TotalDiskBytes), FormatMegabytes(report.residentBytes)));
 
-            if (report.maskResolution == BakedMaskResolution
+            if (report.maskResolution <= BakedMaskResolution
                 && report.TotalDiskBytes / BytesPerMegabyte > DiskBudgetMegabytesPerBakedTile)
             {
                 failures.Add("FAIL disk budget: tile " + report.coordinate + " is "
                     + FormatMegabytes(report.TotalDiskBytes) + " MB, budget " + DiskBudgetMegabytesPerBakedTile.ToString("F1") + " MB");
             }
-            else if (report.maskResolution == BakedMaskResolution)
+            else if (report.maskResolution <= BakedMaskResolution)
             {
                 table.AppendLine("  PASS disk budget: tile " + report.coordinate + " " + FormatMegabytes(report.TotalDiskBytes) + " MB");
             }
