@@ -65,6 +65,10 @@ public class TerrainPlatformProfile : ScriptableObject
     [Tooltip("Ribbon road vertices allowed on one tile.")]
     public int maxRibbonVerticesPerTile = 4000;
 
+    [Min(1)]
+    [Tooltip("Ground mesh vertices allowed on one tile. Existing assets that never saved this read the PC default.")]
+    public int maxGroundVerticesPerTile = 60000;
+
     [Min(1f)]
     [Tooltip("Frame time this platform aims for.")]
     public float targetFrameMilliseconds = 8.3f;
@@ -125,6 +129,7 @@ public class TerrainPlatformProfile : ScriptableObject
                 profile.maxZoomedShadowDistanceMetres = 2000f;
                 profile.maxTileLoadsPerFrame = 1;
                 profile.maxRibbonVerticesPerTile = 4000;
+                profile.maxGroundVerticesPerTile = 45000;
                 profile.targetFrameMilliseconds = 16.6f;
                 profile.maxInteractablePropsPerTile = 300;
                 profile.maxGrassCardsPerSquareMetre = 5f;
@@ -144,6 +149,7 @@ public class TerrainPlatformProfile : ScriptableObject
                 profile.maxZoomedShadowDistanceMetres = 1500f;
                 profile.maxTileLoadsPerFrame = 1;
                 profile.maxRibbonVerticesPerTile = 3000;
+                profile.maxGroundVerticesPerTile = 30000;
                 profile.targetFrameMilliseconds = 33.3f;
                 profile.maxInteractablePropsPerTile = 150;
                 profile.maxGrassCardsPerSquareMetre = 3f;
