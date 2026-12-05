@@ -68,7 +68,7 @@ MonoBehaviour:
     displayName: Wheat
     layerTexture: {fileID: 2800000, guid: 4c2b2a674deaa404fbbc5b2695406e85, type: 3}
     tileSizeMetres: 8
-    tint: {r: 0.86, g: 0.74, b: 0.34, a: 1}
+    tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
     edgeTuftAtlas: {fileID: 0}
@@ -77,6 +77,7 @@ MonoBehaviour:
     rimDarken: 0
     footHatch: 0
     grassCover: {fileID: 11400000, guid: 36276fd87f558bb4b8a992b32bf34204, type: 2}
+  groundLayerArray: {fileID: 18700000, guid: 8681c5b7281fde64eb809720d1401dbd, type: 3}
   edgeFringeStrip: {fileID: 2800000, guid: b814c64dc471e42478868629ea691943, type: 3}
   fringeSizeMetres: 3
   fringeStretch: 1
