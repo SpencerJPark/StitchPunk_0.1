@@ -737,3 +737,157 @@
     margin-left: 0;
     -unity-text-align: middle-left;
 }
+
+/* Art slot field + bake row (Track A5). Classes only; neutrals and status from the toolkit tokens (R04, R15, R16). */
+.terrain-slot-field {
+    flex-direction: column;
+    flex-shrink: 0;
+    width: 208px;
+    padding: 4px;
+    border-width: 1px;
+    border-color: transparent;
+    border-radius: var(--toolkit-radius-field);
+}
+
+.terrain-slot-field--drop {
+    border-color: var(--toolkit-color-focus);
+}
+
+.terrain-slot-field__main {
+    flex-direction: row;
+    align-items: flex-start;
+}
+
+.terrain-slot-field__thumb {
+    width: 64px;
+    height: 64px;
+    flex-shrink: 0;
+    margin-right: 8px;
+    justify-content: center;
+    align-items: center;
+    background-color: var(--toolkit-field);
+    border-width: 1px;
+    border-color: var(--toolkit-field-border);
+    border-radius: var(--toolkit-radius-field);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.terrain-slot-field__thumb:hover {
+    background-color: var(--unity-colors-highlight-background-hover);
+}
+
+.terrain-slot-field--empty .terrain-slot-field__thumb {
+    border-color: var(--toolkit-color-muted);
+}
+
+.terrain-slot-field__plus {
+    font-size: var(--toolkit-text-title);
+    color: var(--toolkit-color-muted);
+    -unity-text-align: middle-center;
+}
+
+.terrain-slot-field__column {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.terrain-slot-field__label {
+    font-size: var(--toolkit-text-body);
+    color: var(--toolkit-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin: 0 0 2px 0;
+}
+
+.terrain-slot-field__meta {
+    font-size: var(--toolkit-text-meta);
+    color: var(--toolkit-color-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin: 0 0 4px 0;
+}
+
+.terrain-slot-field__buttons {
+    flex-direction: row;
+}
+
+.terrain-slot-field__buttons > * {
+    margin-right: 4px;
+}
+
+.terrain-slot-field__problems {
+    flex-direction: column;
+}
+
+.terrain-slot-field__problem {
+    font-size: var(--toolkit-text-meta);
+    color: var(--toolkit-color-warning);
+    white-space: normal;
+    margin: 4px 0 0 0;
+}
+
+.terrain-bake-row {
+    flex-direction: column;
+}
+
+.terrain-bake-row > * {
+    margin-bottom: 8px;
+}
+
+.terrain-bake-row__header {
+    flex-direction: row;
+    align-items: center;
+    height: 24px;
+}
+
+.terrain-bake-row__header > * {
+    margin-right: 8px;
+}
+
+.terrain-bake-row__header > *:first-child {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.terrain-bake-row__title {
+    font-size: var(--toolkit-text-body);
+    color: var(--toolkit-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.terrain-bake-row__slots {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.terrain-bake-row__slots > * {
+    margin-right: 8px;
+    margin-bottom: 8px;
+}
+
+.terrain-badge {
+    height: 18px;
+    padding: 0 6px;
+    border-width: 1px;
+    border-radius: 9px;
+    border-color: var(--toolkit-color-muted);
+    color: var(--toolkit-color-muted);
+    font-size: var(--toolkit-text-meta);
+    -unity-text-align: middle-center;
+}
+
+.terrain-badge--warning {
+    border-color: var(--toolkit-color-warning);
+    color: var(--toolkit-color-warning);
+}
+
+.terrain-badge--clean {
+    border-color: var(--toolkit-color-clean);
+    color: var(--toolkit-color-clean);
+}
