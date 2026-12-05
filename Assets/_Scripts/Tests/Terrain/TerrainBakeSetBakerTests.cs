@@ -213,36 +213,58 @@ namespace StitchPunk.Tests
             return AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
         }
 
-        // An imported array is not readable: copy one slice into an sRGB render target and read that back.
-        private static Color32[] ReadSlice(Texture2DArray array, int slice)
+        // Reads the baked PNG sheet from disk (no GPU): slice index = row * columns + column, sheet row 0 is the top.
+        private static Color32[] ReadSlice(string sheetPath, int sliceCount, int slice)
         {
-            RenderTexture target = RenderTexture.GetTemporary(array.width, array.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            RenderTexture previous = RenderTexture.active;
-            Texture2D readback = new Texture2D(array.width, array.height, TextureFormat.RGBA32, false);
+            Texture2D sheet = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             try
             {
-                Graphics.CopyTexture(array, slice, 0, target, 0, 0);
-                RenderTexture.active = target;
-                readback.ReadPixels(new Rect(0, 0, array.width, array.height), 0, 0);
-                readback.Apply();
-                return readback.GetPixels32();
+                Assert.IsTrue(sheet.LoadImage(File.ReadAllBytes(sheetPath)), "sheet png failed to load");
+                Color32[] sheetPixels = sheet.GetPixels32();
+                int columns = TerrainBakeSetBaker.SheetColumnsFor(sliceCount, SliceSize);
+                int rows = (sliceCount + columns - 1) / columns;
+                Assert.AreEqual(columns * SliceSize, sheet.width, "sheet width");
+                Assert.AreEqual(rows * SliceSize, sheet.height, "sheet height");
+                int sliceColumn = slice % columns;
+                int sliceRow = slice / columns;
+                int originX = sliceColumn * SliceSize;
+                int originY = (rows - 1 - sliceRow) * SliceSize;
+                Color32[] result = new Color32[SliceSize * SliceSize];
+                for (int row = 0; row < SliceSize; row++)
+                {
+                    Array.Copy(sheetPixels, (originY + row) * sheet.width + originX, result, row * SliceSize, SliceSize);
+                }
+                return result;
             }
             finally
             {
-                RenderTexture.active = previous;
-                RenderTexture.ReleaseTemporary(target);
-                Object.DestroyImmediate(readback);
+                Object.DestroyImmediate(sheet);
             }
         }
 
-        private static void AssertSliceIsSolid(Texture2DArray array, int slice, Color32 expected)
+        private static string Describe(Color32 colour)
         {
-            Color32[] pixels = ReadSlice(array, slice);
+            return "(" + colour.r + "," + colour.g + "," + colour.b + "," + colour.a + ")";
+        }
+
+        private static void AssertSliceIsSolid(string sheetPath, int sliceCount, int slice, Color32 expected)
+        {
+            Color32[] pixels = ReadSlice(sheetPath, sliceCount, slice);
             Assert.AreEqual(SliceSize * SliceSize, pixels.Length);
             for (int index = 0; index < pixels.Length; index++)
             {
-                Assert.IsTrue(SameColour(expected, pixels[index]), "slice " + slice + " pixel " + index);
+                Assert.IsTrue(SameColour(expected, pixels[index]),
+                    "slice " + slice + " pixel " + index + " expected " + Describe(expected) + " actual " + Describe(pixels[index]));
             }
+        }
+
+        private static void AssertImportedArrayShape(string assetPath, int expectedDepth)
+        {
+            Texture2DArray imported = AssetDatabase.LoadMainAssetAtPath(assetPath) as Texture2DArray;
+            Assert.IsNotNull(imported, "imported main asset is not a Texture2DArray");
+            Assert.AreEqual(expectedDepth, imported.depth, "array depth");
+            Assert.AreEqual(SliceSize, imported.width, "array width");
+            Assert.AreEqual(SliceSize, imported.height, "array height");
         }
 
         [Test]
@@ -273,14 +295,13 @@ namespace StitchPunk.Tests
             Assert.IsTrue(TerrainBakeSetBaker.Bake(set, out problem), problem);
 
             Assert.IsFalse(TerrainBakeSetBaker.IsStale(set));
-            Texture2DArray baked = (Texture2DArray)set.bakedTexture;
-            Assert.AreEqual(3, baked.depth);
+            AssertImportedArrayShape(bakedAssetPathToDelete, 3);
             for (int index = 0; index < 3; index++)
             {
-                AssertSliceIsSolid(baked, index, colours[index]);
+                AssertSliceIsSolid(bakedAssetPathToDelete, 3, index, colours[index]);
             }
-            Color32[] firstSliceBefore = ReadSlice(baked, 0);
-            Color32[] thirdSliceBefore = ReadSlice(baked, 2);
+            Color32[] firstSliceBefore = ReadSlice(bakedAssetPathToDelete, 3, 0);
+            Color32[] thirdSliceBefore = ReadSlice(bakedAssetPathToDelete, 3, 2);
             string guidBefore = AssetDatabase.AssetPathToGUID(bakedAssetPathToDelete);
 
             Color32 replacement = new Color32(250, 250, 20, 255);
@@ -289,14 +310,16 @@ namespace StitchPunk.Tests
             Assert.IsTrue(TerrainBakeSetBaker.IsStale(set));
             Assert.IsTrue(TerrainBakeSetBaker.Bake(set, out problem), problem);
             Assert.IsFalse(TerrainBakeSetBaker.IsStale(set));
-            Texture2DArray rebaked = (Texture2DArray)set.bakedTexture;
-            AssertSliceIsSolid(rebaked, 1, replacement);
-            Color32[] firstSliceAfter = ReadSlice(rebaked, 0);
-            Color32[] thirdSliceAfter = ReadSlice(rebaked, 2);
+            AssertImportedArrayShape(bakedAssetPathToDelete, 3);
+            AssertSliceIsSolid(bakedAssetPathToDelete, 3, 1, replacement);
+            Color32[] firstSliceAfter = ReadSlice(bakedAssetPathToDelete, 3, 0);
+            Color32[] thirdSliceAfter = ReadSlice(bakedAssetPathToDelete, 3, 2);
             for (int index = 0; index < firstSliceBefore.Length; index++)
             {
-                Assert.IsTrue(SameColour(firstSliceBefore[index], firstSliceAfter[index]), "slice 0 pixel " + index);
-                Assert.IsTrue(SameColour(thirdSliceBefore[index], thirdSliceAfter[index]), "slice 2 pixel " + index);
+                Assert.IsTrue(SameColour(firstSliceBefore[index], firstSliceAfter[index]),
+                    "slice 0 pixel " + index + " before " + Describe(firstSliceBefore[index]) + " after " + Describe(firstSliceAfter[index]));
+                Assert.IsTrue(SameColour(thirdSliceBefore[index], thirdSliceAfter[index]),
+                    "slice 2 pixel " + index + " before " + Describe(thirdSliceBefore[index]) + " after " + Describe(thirdSliceAfter[index]));
             }
             Assert.AreEqual(guidBefore, AssetDatabase.AssetPathToGUID(bakedAssetPathToDelete));
         }

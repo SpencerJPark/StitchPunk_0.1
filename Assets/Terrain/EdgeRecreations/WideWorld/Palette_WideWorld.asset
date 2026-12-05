@@ -24,6 +24,7 @@ MonoBehaviour:
     edgeTuftCoverageMin: 0
     rimDarken: 0
     footHatch: 1
+    grassCover: {fileID: 0}
   grass:
     displayName: Grass
     layerTexture: {fileID: 2800000, guid: 2b71c90eb4c780641886adb0159fe493, type: 3}
@@ -36,6 +37,7 @@ MonoBehaviour:
     edgeTuftCoverageMin: 0.85
     rimDarken: 0
     footHatch: 0
+    grassCover: {fileID: 0}
   forest:
     displayName: Forest
     layerTexture: {fileID: 2800000, guid: 2b71c90eb4c780641886adb0159fe493, type: 3}
@@ -48,6 +50,7 @@ MonoBehaviour:
     edgeTuftCoverageMin: 0.85
     rimDarken: 0
     footHatch: 0
+    grassCover: {fileID: 0}
   stone:
     displayName: Stone
     layerTexture: {fileID: 2800000, guid: 547923f3ad3eb334686f61f1d0965fbc, type: 3}
@@ -60,6 +63,21 @@ MonoBehaviour:
     edgeTuftCoverageMin: 0.95
     rimDarken: 1
     footHatch: 0
+    grassCover: {fileID: 0}
+  special1:
+    displayName: Special 1
+    layerTexture: {fileID: 0}
+    tileSizeMetres: 10
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    navCostByte: 1
+    footstepSoundId: 0
+    edgeTuftAtlas: {fileID: 0}
+    edgeTuftSizeScale: 0
+    edgeTuftCoverageMin: 0
+    rimDarken: 0
+    footHatch: 0
+    grassCover: {fileID: 0}
+  groundLayerArray: {fileID: 18700000, guid: 456a976a4c968124b9ea6072e7897fb3, type: 3}
   edgeFringeStrip: {fileID: 0}
   fringeSizeMetres: 3
   fringeStretch: 1

@@ -15,7 +15,8 @@ Material:
   - _CLIFFS
   - _SECOND_SAMPLE
   - _SPLAT_WORLDTEXTURE
-  m_InvalidKeywords: []
+  m_InvalidKeywords:
+  - _STRATEGICPROXY_ON
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
@@ -28,6 +29,10 @@ Material:
     m_TexEnvs:
     - _BaseTex:
         m_Texture: {fileID: 2800000, guid: 87624aede71e4de79a0c248647557e13, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BiomeMask:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BlendNoiseTex:
@@ -50,6 +55,14 @@ Material:
         m_Texture: {fileID: 2800000, guid: b814c64dc471e42478868629ea691943, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _GroundLayers:
+        m_Texture: {fileID: 18700000, guid: 5d0ad1ad4dde8ee41b110249c95eda64, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LayerATex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _LayerBTex:
         m_Texture: {fileID: 2800000, guid: 49c3c191dbe44110975720e06e7fc533, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -67,6 +80,10 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MarginClusterTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoadSdfMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
@@ -100,6 +117,9 @@ Material:
     - _FootHatchWidth: 0.8
     - _FringeSize: 3
     - _FringeStretch: 1
+    - _GroundBiomeBorder: 0
+    - _GroundSpecial1: 0
+    - _LayerATileMetres: 10
     - _MacroSize: 140
     - _MacroStrength: 0.6
     - _NdotLInfluence: 0.15
@@ -120,6 +140,11 @@ Material:
     - _UseSecond: 1
     m_Colors:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintA: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintB: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintBase: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintG: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintR: {r: 1, g: 1, b: 1, a: 1}
     - _EdgeBandFoot: {r: 0, g: 0, b: 0, a: 0}
     - _EdgeBandFootColour: {r: 1, g: 1, b: 1, a: 1}
     - _EdgeBandInk: {r: 1.5, g: 0.8, b: 0.8, a: 0.3}
@@ -134,6 +159,11 @@ Material:
     - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}
     - _FootHatchStripColor: {r: 0.41999996, g: 0.32999998, b: 0.23999995, a: 1}
     - _InkColor: {r: 0.024620876, g: 0.93207544, b: 0.25639436, a: 1}
+    - _LayerTint0: {r: 1, g: 1, b: 1, a: 1}
+    - _LayerTint1: {r: 1, g: 1, b: 1, a: 1}
+    - _LayerTint2: {r: 1, g: 1, b: 1, a: 1}
+    - _LayerTint3: {r: 1, g: 1, b: 1, a: 1}
+    - _LayerTint4: {r: 1, g: 1, b: 1, a: 1}
     - _MacroDark: {r: 0.35999998, g: 0.38999996, b: 0.45, a: 1}
     - _MacroLight: {r: 0.58, g: 0.54999995, b: 0.47999996, a: 1}
     - _RimColor: {r: 0.95, g: 0.92, b: 0.8, a: 0}

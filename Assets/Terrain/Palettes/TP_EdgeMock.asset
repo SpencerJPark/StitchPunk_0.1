@@ -19,6 +19,12 @@ MonoBehaviour:
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
+    edgeTuftAtlas: {fileID: 0}
+    edgeTuftSizeScale: 0
+    edgeTuftCoverageMin: 0
+    rimDarken: 0
+    footHatch: 0
+    grassCover: {fileID: 0}
   grass:
     displayName: Grass
     layerTexture: {fileID: 2800000, guid: 7af1194c7a6945cf8f1803cdf2855099, type: 3}
@@ -26,6 +32,12 @@ MonoBehaviour:
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
+    edgeTuftAtlas: {fileID: 0}
+    edgeTuftSizeScale: 0
+    edgeTuftCoverageMin: 0
+    rimDarken: 0
+    footHatch: 0
+    grassCover: {fileID: 0}
   forest:
     displayName: Forest
     layerTexture: {fileID: 2800000, guid: 4a7b5f1a2ecc430490bea2a1418b1bdf, type: 3}
@@ -33,6 +45,12 @@ MonoBehaviour:
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
+    edgeTuftAtlas: {fileID: 0}
+    edgeTuftSizeScale: 0
+    edgeTuftCoverageMin: 0
+    rimDarken: 0
+    footHatch: 0
+    grassCover: {fileID: 0}
   stone:
     displayName: Stone
     layerTexture: {fileID: 2800000, guid: 49c3c191dbe44110975720e06e7fc533, type: 3}
@@ -40,6 +58,26 @@ MonoBehaviour:
     tint: {r: 1, g: 1, b: 1, a: 1}
     navCostByte: 1
     footstepSoundId: 0
+    edgeTuftAtlas: {fileID: 0}
+    edgeTuftSizeScale: 0
+    edgeTuftCoverageMin: 0
+    rimDarken: 0
+    footHatch: 0
+    grassCover: {fileID: 0}
+  special1:
+    displayName: Special 1
+    layerTexture: {fileID: 0}
+    tileSizeMetres: 10
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    navCostByte: 1
+    footstepSoundId: 0
+    edgeTuftAtlas: {fileID: 0}
+    edgeTuftSizeScale: 0
+    edgeTuftCoverageMin: 0
+    rimDarken: 0
+    footHatch: 0
+    grassCover: {fileID: 0}
+  groundLayerArray: {fileID: 18700000, guid: 8986d72b217258e489e57510a0db01a5, type: 3}
   edgeFringeStrip: {fileID: 2800000, guid: b814c64dc471e42478868629ea691943, type: 3}
   fringeSizeMetres: 3
   fringeStretch: 1

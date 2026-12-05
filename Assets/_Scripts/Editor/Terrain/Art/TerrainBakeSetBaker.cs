@@ -338,7 +338,10 @@ public static class TerrainBakeSetBaker
         settings.flipbookRows = rows;
         importer.SetTextureSettings(settings);
         importer.sRGBTexture = set.outputIsColour;
-        importer.textureCompression = set.bakedIsCompressed ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Uncompressed;
+        // Normal quality on purpose: BC7 doubled the memory of a five-slice ground array over the BC1 singles it replaced, with no visible gain.
+        importer.textureCompression = set.bakedIsCompressed ? TextureImporterCompression.Compressed : TextureImporterCompression.Uncompressed;
+        // An empty slice is transparent in the sheet; without this one empty slot turns a whole opaque array into an alpha format twice the size.
+        importer.alphaSource = TerrainArtSlots.Get(set.sourceSlot).needsAlpha ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
         importer.filterMode = set.pointFiltered ? FilterMode.Point : FilterMode.Trilinear;
         importer.mipmapEnabled = true;
         importer.wrapMode = TextureWrapMode.Repeat;

@@ -30,6 +30,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: ee7ed0f16e3acb74c983e71312fd6415, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _BiomeMask:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BlendNoiseTex:
         m_Texture: {fileID: 2800000, guid: 5585023877b55e546968c8fca7554849, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -38,8 +42,24 @@ Material:
         m_Texture: {fileID: 2800000, guid: cf14ec1a21328eb4ebf456a969412c48, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _EdgeBandSlabTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EdgeBandTalusTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _FringeTex:
         m_Texture: {fileID: 2800000, guid: b814c64dc471e42478868629ea691943, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundLayers:
+        m_Texture: {fileID: 18700000, guid: 19f277487883b5b4caae0c39ad3f8360, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LayerATex:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerBTex:
@@ -58,8 +78,24 @@ Material:
         m_Texture: {fileID: 2800000, guid: 96002c62d614dfb499be8005b40df249, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _MarginClusterTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoadSdfMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _SplatMap:
         m_Texture: {fileID: 2800000, guid: cd98a232babe8764f95ad96ddfd57e70, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TerraceCornerLevels:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _WallFieldTex:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -69,27 +105,77 @@ Material:
     - _CliffEnd: 0.7
     - _CliffStart: 0.45
     - _CliffTileSize: 6
+    - _ContactShadowStrength: 0.6
+    - _EdgeBandDabCoreRatio: 2.4
+    - _EdgeBandFootKeepDrift: 0
+    - _EdgeBandTileMetres: 3
+    - _FootDriftSourceLayer: 3
+    - _FootDriftWidth: 1.2
+    - _FootHatchSpacing: 0.12
+    - _FootHatchStripDarken: 0.35
+    - _FootHatchWidth: 0.8
     - _FringeSize: 14
     - _FringeStretch: 0.5
+    - _GroundBiomeBorder: 0
+    - _GroundSpecial1: 0
+    - _LayerATileMetres: 10
     - _MacroSize: 140
     - _MacroStrength: 0.6
     - _NdotLInfluence: 0.15
     - _PatchSize: 35
     - _PointLightBoost: 1
+    - _RimDarkenRaggedness: 0
+    - _RimDarkenWidth: 0.8
+    - _RimWetDappleReach: 2.6
+    - _RimWetMarginWidth: 1.2
+    - _RockMarginTopLightGain: 1
     - _SecondBlend: 1
     - _SecondScale: 0.61
     - _ShadowStrength: 0.6
     - _Splat: 1
     - _SplatGradStep: 1.22
+    - _StrategicProxy: 0
     - _UseCliffs: 1
     - _UseSecond: 1
     m_Colors:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintA: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintB: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintBase: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintG: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintR: {r: 1, g: 1, b: 1, a: 1}
+    - _EdgeBandFoot: {r: 0, g: 0, b: 0, a: 0}
+    - _EdgeBandFootColour: {r: 1, g: 1, b: 1, a: 1}
+    - _EdgeBandInk: {r: 1.5, g: 0.8, b: 0.8, a: 0.3}
+    - _EdgeBandTop: {r: 0, g: 0, b: 0, a: 0}
+    - _EdgeBandTopColour: {r: 1, g: 1, b: 1, a: 1}
+    - _EdgeBandTopRamp: {r: 0, g: 0, b: 1, a: 0}
+    - _EdgeBandWidthClamp: {r: 0.12, g: 2.2, b: 0, a: 0}
+    - _EdgeBandWidthPerWallMetre: {r: 0.16, g: 0.14, b: 0, a: 0}
+    - _EdgeBandWidthShape: {r: 0, g: 0, b: 0, a: 0}
+    - _FootDrift: {r: 0, g: 0, b: 0, a: 0}
+    - _FootHatch: {r: 0, g: 0, b: 0, a: 0}
+    - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}
+    - _FootHatchStripColor: {r: 0.41999996, g: 0.32999998, b: 0.23999995, a: 1}
     - _InkColor: {r: 0.024620876, g: 0.93207544, b: 0.25639436, a: 1}
+    - _LayerTint0: {r: 1, g: 1, b: 1, a: 1}
+    - _LayerTint1: {r: 1, g: 1, b: 1, a: 1}
+    - _LayerTint2: {r: 1, g: 1, b: 1, a: 1}
+    - _LayerTint3: {r: 1, g: 1, b: 1, a: 1}
+    - _LayerTint4: {r: 1, g: 1, b: 1, a: 1}
     - _MacroDark: {r: 0.35999998, g: 0.38999996, b: 0.45, a: 1}
     - _MacroLight: {r: 0.58, g: 0.54999995, b: 0.47999996, a: 1}
     - _RimColor: {r: 0.95, g: 0.92, b: 0.8, a: 0}
+    - _RimDarken: {r: 0, g: 0, b: 0, a: 0}
+    - _RimDarkenColor: {r: 0.54999995, g: 0.58, b: 0.62, a: 1}
+    - _RimWetDapple: {r: 0, g: 0, b: 0, a: 0}
+    - _RimWetMargin: {r: 0, g: 0, b: 0, a: 0}
+    - _RimWetMarginColor: {r: 0.54999995, g: 0.58, b: 0.62, a: 1}
+    - _RockMargin: {r: 0, g: 1, b: 0.35, a: 1}
     - _SplatBounds: {r: -50, g: 150, b: 100, a: 100}
+    - _TerraceCornerOrigin: {r: 0, g: 0, b: 2, a: 0}
     - _TileSizes: {r: 12, g: 10, b: 14, a: 12}
+    - _WallFieldBounds: {r: 0, g: 0, b: 0, a: 0}
+    - _WallFootShadow: {r: 0, g: 0.4, b: 0, a: 0.6}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d349fcfbf7cd67b44b76a0b16d4b509a, type: 3}
+  m_Name: BakeSet_Ground_Palette_Edges3
+  m_EditorClassIdentifier: StitchPunk.Editor::TerrainBakeSet
+  kind: 0
+  sourceSlot: 0
+  sources:
+  - label: Dirt
+    image: {fileID: 2800000, guid: 1394ce64d6463aa408826ba939a951fe, type: 3}
+    sourceChannel: 0
+    defaultValue: 0
+  - label: Grass
+    image: {fileID: 2800000, guid: 5657f0062d431524288c10c33c82e1f5, type: 3}
+    sourceChannel: 0
+    defaultValue: 0
+  - label: Forest
+    image: {fileID: 2800000, guid: 2937ba69a070d874781991d2f22e7464, type: 3}
+    sourceChannel: 0
+    defaultValue: 0
+  - label: Stone
+    image: {fileID: 2800000, guid: bd3ff1a436f7dae47b7581331bed93d8, type: 3}
+    sourceChannel: 0
+    defaultValue: 0
+  - label: Special 1
+    image: {fileID: 0}
+    sourceChannel: 0
+    defaultValue: 0
+  sliceWidth: 1024
+  sliceHeight: 1024
+  atlasGutterPixels: 4
+  outputIsColour: 1
+  pointFiltered: 0
+  bakedIsCompressed: 1
+  bakedTexture: {fileID: 18700000, guid: 952bafeb62a64524999b6eb8e37ac4a4, type: 3}
+  atlasCellUvRects: []
+  bakedSourceHash: 58BEF3AED850F33E1BCA655351E58EBB
