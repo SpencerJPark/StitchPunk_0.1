@@ -65,7 +65,7 @@ namespace StitchPunk.Tests
                 accentChance = 0.2f,
                 shapeSliceCount = 4,
                 accentSliceCount = 2,
-                plantKind = 0f,
+                plantId = 0f,
             };
         }
 
@@ -73,12 +73,57 @@ namespace StitchPunk.Tests
         {
             int capacity = GrassCardPlacement.MaxCardsPerChunk(gridCards);
             vertices = new NativeArray<GrassCardVertex>(capacity * GrassCardPlacement.VerticesPerCard, Allocator.Temp);
-            NativeArray<ushort> indices = new NativeArray<ushort>(GrassCardPlacement.PlantKindCount * capacity * GrassCardPlacement.IndicesPerCard, Allocator.Temp);
-            NativeArray<int> cardCountPerKind = new NativeArray<int>(GrassCardPlacement.PlantKindCount, Allocator.Temp);
-            int cardCount = GrassCardPlacement.FillChunk(new int2(0, 0), seed, gridCards, layerSettings, coverTileCoordinates, coverCells, loadedTiles, vertices, indices, cardCountPerKind);
-            cardCountPerKind.Dispose();
+            NativeArray<ushort> indices = new NativeArray<ushort>(capacity * GrassCardPlacement.IndicesPerCard, Allocator.Temp);
+            int cardCount = GrassCardPlacement.FillChunk(new int2(0, 0), seed, gridCards, layerSettings, coverTileCoordinates, coverCells, loadedTiles, vertices, indices);
             indices.Dispose();
             return cardCount;
+        }
+
+        private int FillChunkZeroKeepingIndices(int seed, float gridCards, out NativeArray<GrassCardVertex> vertices, out NativeArray<ushort> indices)
+        {
+            int capacity = GrassCardPlacement.MaxCardsPerChunk(gridCards);
+            vertices = new NativeArray<GrassCardVertex>(capacity * GrassCardPlacement.VerticesPerCard, Allocator.Temp);
+            indices = new NativeArray<ushort>(capacity * GrassCardPlacement.IndicesPerCard, Allocator.Temp);
+            return GrassCardPlacement.FillChunk(new int2(0, 0), seed, gridCards, layerSettings, coverTileCoordinates, coverCells, loadedTiles, vertices, indices);
+        }
+
+        [Test]
+        public void FillChunk_TwoPlantsInOneChunk_WriteTheirPlantIdsAndOneContiguousIndexRange()
+        {
+            const float FirstPlantId = 3f;
+            const float SecondPlantId = 7f;
+            layerSettings[1] = new GrassLayerPlacement { enabled = 1, cardsPerSquareMetre = 6f, accentChance = 0f, shapeSliceCount = 4, plantId = FirstPlantId };
+            layerSettings[2] = new GrassLayerPlacement { enabled = 1, cardsPerSquareMetre = 6f, accentChance = 0f, shapeSliceCount = 4, plantId = SecondPlantId };
+            int cellsPerSide = TerrainTileData.GrassCoverCellsPerSide;
+            for (int cellIndex = 0; cellIndex < cellsPerSide * cellsPerSide; cellIndex++)
+                coverCells[cellIndex * TerrainTileData.GrassCoverBytesPerCell] = (cellIndex % cellsPerSide) < cellsPerSide / 2 ? (byte)1 : (byte)2;
+
+            int cardCount = FillChunkZeroKeepingIndices(5, 6f, out NativeArray<GrassCardVertex> vertices, out NativeArray<ushort> indices);
+
+            Assert.Greater(cardCount, 0);
+            bool sawFirstPlant = false;
+            bool sawSecondPlant = false;
+            for (int cardIndex = 0; cardIndex < cardCount; cardIndex++)
+            {
+                int vertexBase = cardIndex * GrassCardPlacement.VerticesPerCard;
+                float plantId = vertices[vertexBase].cardData.w;
+                Assert.IsTrue(plantId == FirstPlantId || plantId == SecondPlantId);
+                if (plantId == FirstPlantId) sawFirstPlant = true;
+                if (plantId == SecondPlantId) sawSecondPlant = true;
+                for (int cornerIndex = 1; cornerIndex < GrassCardPlacement.VerticesPerCard; cornerIndex++)
+                    Assert.AreEqual(plantId, vertices[vertexBase + cornerIndex].cardData.w);
+
+                int indexBase = cardIndex * GrassCardPlacement.IndicesPerCard;
+                Assert.AreEqual(vertexBase, indices[indexBase + 0]);
+                Assert.AreEqual(vertexBase + 1, indices[indexBase + 1]);
+                Assert.AreEqual(vertexBase + 2, indices[indexBase + 2]);
+                Assert.AreEqual(vertexBase, indices[indexBase + 3]);
+                Assert.AreEqual(vertexBase + 2, indices[indexBase + 4]);
+                Assert.AreEqual(vertexBase + 3, indices[indexBase + 5]);
+            }
+            Assert.IsTrue(sawFirstPlant);
+            Assert.IsTrue(sawSecondPlant);
+            Assert.AreEqual(cardCount * GrassCardPlacement.VerticesPerCard - 1, indices[cardCount * GrassCardPlacement.IndicesPerCard - 1]);
         }
 
         [Test]

@@ -66,17 +66,25 @@ public class GroundPlantSet : ScriptableObject
         return new Vector2Int((atlasSliceWidth - spriteSize.x) / 2, 0);
     }
 
-    public bool TryGetRow(GrassCoverSettings cover, out PlantRow row)
+    public bool TryGetPlantId(GrassCoverSettings cover, out int plantId)
     {
-        row = default;
+        plantId = -1;
         if (builtAtlas == null || covers == null || rows == null || cover == null) return false;
-        int plantCount = Mathf.Min(covers.Length, rows.Length);
+        int plantCount = Mathf.Min(Mathf.Min(covers.Length, rows.Length), MaxPlantCount);
         for (int plantIndex = 0; plantIndex < plantCount; plantIndex++)
         {
             if (covers[plantIndex] != cover) continue;
-            row = rows[plantIndex];
+            plantId = plantIndex;
             return true;
         }
         return false;
+    }
+
+    public bool TryGetRow(GrassCoverSettings cover, out PlantRow row)
+    {
+        row = default;
+        if (!TryGetPlantId(cover, out int plantId)) return false;
+        row = rows[plantId];
+        return true;
     }
 }

@@ -1,6 +1,6 @@
 // Painted/Grass  -  instanced alpha-clipped grass/wheat cards, expanded in the vertex stage on the camera right and up axes.
 // Vertex data: POSITION = card root (same on all four verts), uv0 = corner (x -0.5..0.5, y 0..1),
-// uv1 = (array slice, size scale, random 0..1, plant kind), COLOR.rgb = multiply tint.
+// uv1 = (array slice, size scale, random 0..1, plant id 0..15), COLOR.rgb = multiply tint.
 // One lighting evaluation per card, at the root. Only a ForwardLit pass: no shadow caster, no depth passes.
 //
 // Wind and per-card stepped sway ported from Dylearn's 3D Pixel Art Grass demo (Grass.gdshader). MIT License. Copyright (c) 2026 Dylearn.
@@ -22,9 +22,6 @@ Shader "Painted/Grass"
         [HideInInspector] _StitchZWriteFlag ("zw", Float) = 1
 
         [Header(Card)]
-        _CardSize ("Card size (width, height metres)", Vector) = (0.7, 0.55, 0, 0)
-        _CardSliceStart ("Atlas slice start", Float) = 0
-        _CardUvScale ("Atlas uv scale", Vector) = (1, 1, 0, 0)
         _CardLean ("Card lean (0 world up, 1 camera up)", Range(0, 1)) = 1
         _FakePerspective ("Fake perspective squish", Range(0, 1)) = 0.3
 
@@ -33,24 +30,13 @@ Shader "Painted/Grass"
         _MaxScale ("Max distance scale", Float) = 3
         _ShrinkBand ("Shrink band at survive threshold", Range(0.001, 1)) = 0.1
         _FadeOutDistance ("Carpet fade out distance", Float) = 120
-        _ZoomOutKeepShare ("Far view: share of cards kept", Range(0, 1)) = 0
-        _ZoomOutGrowth ("Far view: growth of the cards kept", Range(0, 3)) = 0.5
 
         [Header(Wind)]
-        _MaxBendDegrees ("Max wind bend (degrees)", Range(0, 90)) = 60
         _SwayDegrees ("Sway (degrees)", Range(0, 30)) = 4
         _SwaySpeed ("Sway speed", Float) = 6
-        _WindFrameRate ("Wind Frame Rate (0 = global)", Float) = 0
-        _PressChannel ("Press channel (0 fast, 1 slow)", Range(0, 1)) = 0
         _TrampleBendDegrees ("Trample bend (degrees)", Range(0, 90)) = 60
-        _PressShade ("Press shade (colour multiplier at full press)", Range(0, 1)) = 0.82
-        _PressKnee ("Press knee (stored press below this rises)", Range(0.01, 1)) = 0.3
-        _PressedHeightKeep ("Pressed height kept (fraction at full press)", Range(0.0, 1)) = 0.35
-        _PressLieFlat ("Pressed cards lie flat (0 shrink, 1 lie flat)", Range(0, 1)) = 0
-        _PressLieSpreadDegrees ("Lie flat direction spread (degrees)", Range(0, 90)) = 18
 
         [Header(Tone)]
-        _AccentSliceStart ("Accent slice start (1000 = off)", Float) = 1000
         _AccentBrightness ("Accent brightness", Range(0, 3)) = 1.0
 
         [Header(Lighting)]
@@ -73,9 +59,6 @@ Shader "Painted/Grass"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
         CBUFFER_START(UnityPerMaterial)
-            float4 _CardSize;
-            float  _CardSliceStart;
-            float4 _CardUvScale;
             float4 _AmbientTint;
             float  _Cutoff;
             float  _CardLean;
@@ -84,20 +67,9 @@ Shader "Painted/Grass"
             float  _MaxScale;
             float  _ShrinkBand;
             float  _FadeOutDistance;
-            float  _ZoomOutKeepShare;
-            float  _ZoomOutGrowth;
-            float  _MaxBendDegrees;
             float  _SwayDegrees;
             float  _SwaySpeed;
-            float  _WindFrameRate;
-            float  _PressChannel;
             float  _TrampleBendDegrees;
-            float  _PressShade;
-            float  _PressKnee;
-            float  _PressedHeightKeep;
-            float  _PressLieFlat;
-            float  _PressLieSpreadDegrees;
-            float  _AccentSliceStart;
             float  _AccentBrightness;
             float  _ShadowStrength;
             float  _NdotLInfluence;
@@ -106,7 +78,11 @@ Shader "Painted/Grass"
 
         #include "Include/StitchWeather.hlsl"
         #include "Include/StitchGrassTones.hlsl"
-        float4 _StitchGrassAccentTone[2];
+        // Per-plant rows pushed by the C# grass renderer, indexed by plant id.
+        float4 _StitchPlantSize[STITCH_PLANT_CAPACITY];     // x card width m, y card height m, z max wind bend degrees, w wind frame rate (0 = global)
+        float4 _StitchPlantPress[STITCH_PLANT_CAPACITY];    // x press channel (0 fast, 1 slow), y press shade, z pressed height kept, w press knee
+        float4 _StitchPlantPressLie[STITCH_PLANT_CAPACITY]; // x lie flat (0/1), y lie spread degrees, z far view share kept, w far view growth
+        float4 _StitchPlantAtlas[STITCH_PLANT_CAPACITY];    // x uvScale.x, y uvScale.y, z atlas slice start, w accent slice start (1000 = no accents)
 
         TEXTURE2D_ARRAY(_CardShapes); SAMPLER(sampler_CardShapes);
         ENDHLSL
@@ -178,7 +154,11 @@ Shader "Painted/Grass"
                 float sliceIndex = IN.cardData.x;
                 float sizeScale = IN.cardData.y;
                 float random01 = IN.cardData.z;
-                int plantKind = (int)round(IN.cardData.w);
+                int plantId = clamp((int)round(IN.cardData.w), 0, STITCH_PLANT_CAPACITY - 1);
+                float4 plantSize = _StitchPlantSize[plantId];
+                float4 plantPress = _StitchPlantPress[plantId];
+                float4 plantPressLie = _StitchPlantPressLie[plantId];
+                float4 plantAtlas = _StitchPlantAtlas[plantId];
 
                 // Distance rule: far cards grow, and a shrinking share of them survive so coverage stays constant.
                 // Zooming out to the far view: the carpet is measured from where the close camera would be, a growing share of the cards
@@ -187,19 +167,19 @@ Shader "Painted/Grass"
                 float cameraDistance = distance(rootWS, distanceMeasuredFrom);
                 float distanceScale = clamp(cameraDistance / max(_ReferenceDistance, 0.001), 1.0, max(_MaxScale, 1.0));
                 float zoomedOut = saturate(_StitchGrassZoomOut.x);
-                float zoomOutThinned = zoomedOut * (1.0 - saturate(_ZoomOutKeepShare));
+                float zoomOutThinned = zoomedOut * (1.0 - saturate(plantPressLie.z));
                 float surviveThreshold = (1.0 - zoomOutThinned) / (distanceScale * distanceScale);
                 float surviveFactor = saturate((surviveThreshold - random01) / max(_ShrinkBand, 0.0001));
                 float fadeStart = _FadeOutDistance * 0.9;
                 float carpetFade = 1.0 - saturate((cameraDistance - fadeStart) / max(_FadeOutDistance - fadeStart, 0.0001));
-                float sizeMultiplier = distanceScale * surviveFactor * carpetFade * sizeScale * (1.0 + _ZoomOutGrowth * zoomedOut);
+                float sizeMultiplier = distanceScale * surviveFactor * carpetFade * sizeScale * (1.0 + plantPressLie.w * zoomedOut);
 
                 float3 cameraRight = UNITY_MATRIX_V[0].xyz;
                 float3 cameraUp = UNITY_MATRIX_V[1].xyz;
                 float3 cardUp = normalize(lerp(float3(0.0, 1.0, 0.0), cameraUp, _CardLean));
 
                 // Wind bend plus per-card sway, both as an angle that tilts the up axis toward the wind direction.
-                float steppedTime = StitchSteppedTime(_Time.y, _WindFrameRate, random01);
+                float steppedTime = StitchSteppedTime(_Time.y, plantSize.w, random01);
                 float gust = StitchWindAt(rootWS.xz, steppedTime);
                 float swayAngle = sin(steppedTime * _SwaySpeed + random01 * 6.2831853) * radians(_SwayDegrees) * saturate(_StitchWind.z);
                 // StitchWindAt already multiplies by strength, so a 0.35 wind gave ~0.09 x 60 = 5 degrees: invisible.
@@ -208,24 +188,24 @@ Shader "Painted/Grass"
                 float gustNormalised = gust / max(windStrength, 0.001);
                 float windBendAmount = gustNormalised * saturate(windStrength * 2.5);
                 float swayAngle2 = swayAngle * 3.0;
-                float bendAngle = windBendAmount * radians(_MaxBendDegrees) + swayAngle2;
+                float bendAngle = windBendAmount * radians(plantSize.z) + swayAngle2;
 
                 float4 trample = StitchTrampleAt(rootWS.xz);
-                float storedPress = lerp(trample.z, trample.w, _PressChannel);
-                float pressAmount = smoothstep(0.0, max(_PressKnee, 0.01), storedPress);
+                float storedPress = lerp(trample.z, trample.w, plantPress.x);
+                float pressAmount = smoothstep(0.0, max(plantPress.w, 0.01), storedPress);
                 // Wind (signed) fades out as the card is pressed; the trample tilt is added as a vector so a negative gust still sums correctly.
                 float windAngle = bendAngle * (1.0 - pressAmount);
-                float pressHeightScale = lerp(1.0, _PressedHeightKeep, pressAmount);
+                float pressHeightScale = lerp(1.0, plantPress.z, pressAmount);
 
                 float2 windDirection = StitchWindDirection();
                 float3 windDirectionWS = float3(windDirection.x, 0.0, windDirection.y);
                 float2 trampleDirection = trample.xy;
-                if (_PressChannel > 0.5) trampleDirection = StitchTrampleHeldDirectionAt(rootWS.xz);
+                if (plantPress.x > 0.5) trampleDirection = StitchTrampleHeldDirectionAt(rootWS.xz);
                 float trampleDirectionLength = length(trampleDirection);
                 float3 trampleDirectionWS = (trampleDirectionLength > 1e-4)
                     ? float3(trampleDirection.x, 0.0, trampleDirection.y) / trampleDirectionLength
                     : windDirectionWS;
-                float pressAngle = radians(_TrampleBendDegrees) * pressAmount * ((_PressLieFlat > 0.5) ? 0.0 : 1.0);
+                float pressAngle = radians(_TrampleBendDegrees) * pressAmount * ((plantPressLie.x > 0.5) ? 0.0 : 1.0);
                 float3 tiltVector = windDirectionWS * windAngle + trampleDirectionWS * pressAngle;
                 float totalAngle = length(tiltVector);
                 float3 tiltDirection = tiltVector / max(totalAngle, 1e-5);
@@ -238,9 +218,9 @@ Shader "Painted/Grass"
 
                 // Lie-flat mode: the wind-bent standing basis (already scaled by 1 - press) rotates onto the ground along the stored direction, full length.
                 float lieLiftMetres = 0.0;
-                if (_PressLieFlat > 0.5)
+                if (plantPressLie.x > 0.5)
                 {
-                    float spreadAngle = (random01 - 0.5) * 2.0 * radians(_PressLieSpreadDegrees);
+                    float spreadAngle = (random01 - 0.5) * 2.0 * radians(plantPressLie.y);
                     float spreadCos = cos(spreadAngle);
                     float spreadSin = sin(spreadAngle);
                     float3 lyingAxis = float3(
@@ -263,22 +243,22 @@ Shader "Painted/Grass"
                     lieLiftMetres = pressAmount * (0.03 + 0.05 * random01);
                 }
 
-                float2 cardSizeMetres = _CardSize.xy * sizeMultiplier;
+                float2 cardSizeMetres = plantSize.xy * sizeMultiplier;
                 float3 positionWS = rootWS + float3(0.0, lieLiftMetres, 0.0)
                     + widthAxis * (IN.corner.x * cardSizeMetres.x * perspectiveSquish)
                     + bentUp * (IN.corner.y * cardSizeMetres.y * pressHeightScale);
                 // Zero-size cards collapse to the root: degenerate triangles, clipped.
                 positionWS = (sizeMultiplier <= 0.0001) ? rootWS : positionWS;
 
-                float3 patchTone = StitchGrassToneAt(rootWS.xz, plantKind);
-                float3 accentTone = _StitchGrassAccentTone[clamp(plantKind, 0, 1)].rgb * _AccentBrightness;
-                float3 toneColour = (sliceIndex >= _AccentSliceStart) ? accentTone : patchTone;
-                float3 baseColour = toneColour * IN.color.rgb * lerp(1.0, _PressShade, pressAmount);
+                float3 patchTone = StitchPlantToneAt(rootWS.xz, plantId);
+                float3 accentTone = _StitchPlantAccentTone[plantId].rgb * _AccentBrightness;
+                float3 toneColour = (sliceIndex >= plantAtlas.w) ? accentTone : patchTone;
+                float3 baseColour = toneColour * IN.color.rgb * lerp(1.0, plantPress.y, pressAmount);
 
                 float4 rootCS = TransformWorldToHClip(rootWS);
                 OUT.positionCS = TransformWorldToHClip(positionWS);
-                OUT.cardUv = float2(0.5 + IN.corner.x * _CardUvScale.x, IN.corner.y * _CardUvScale.y);
-                OUT.slice = sliceIndex + _CardSliceStart;
+                OUT.cardUv = float2(0.5 + IN.corner.x * plantAtlas.x, IN.corner.y * plantAtlas.y);
+                OUT.slice = sliceIndex + plantAtlas.z;
                 OUT.fogFactor = ComputeFogFactor(rootCS.z);
 
 #if GRASS_LIGHT_IN_VERTEX

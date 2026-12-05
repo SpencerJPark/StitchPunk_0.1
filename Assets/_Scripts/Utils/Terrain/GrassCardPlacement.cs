@@ -13,7 +13,7 @@ public struct GrassLayerPlacement
     public float accentChance;
     public int shapeSliceCount;
     public int accentSliceCount;
-    public float plantKind;
+    public float plantId;
 }
 
 // Field order is the Unity vertex stream order: Position, Color, TexCoord0, TexCoord1.
@@ -25,19 +25,13 @@ public struct GrassCardVertex
     public float4 cardData;
 }
 
-// Card width and height are not baked here; the material carries them.
+// Card width and height are not baked here; the plant table carries them.
 public static class GrassCardPlacement
 {
     public const float ChunkSizeMetres = 8f;
     public const int LayerCount = 5;
     public const int VerticesPerCard = 4;
     public const int IndicesPerCard = 6;
-    public const int PlantKindCount = 2;
-
-    public static int IndexRangeStart(int plantKind, int chunkCapacity)
-    {
-        return plantKind * chunkCapacity * IndicesPerCard;
-    }
 
     public static int2 ChunkCoordinateOf(float2 worldXZ)
     {
@@ -75,10 +69,8 @@ public static class GrassCardPlacement
         in NativeArray<byte> coverCells,
         in NativeArray<TerrainTileHeightField> loadedTiles,
         NativeArray<GrassCardVertex> vertices,
-        NativeArray<ushort> indices,
-        NativeArray<int> cardCountPerKind)
+        NativeArray<ushort> indices)
     {
-        for (int kindIndex = 0; kindIndex < PlantKindCount; kindIndex++) cardCountPerKind[kindIndex] = 0;
         int cellsPerSide = GridCellsPerSide(gridCardsPerSquareMetre);
         int capacity = cellsPerSide * cellsPerSide;
         float spacing = ChunkSizeMetres / cellsPerSide;
@@ -119,7 +111,7 @@ public static class GrassCardPlacement
                 else
                     slice = math.floor(sliceRoll * math.max(layer.shapeSliceCount, 1));
 
-                float4 cardData = new float4(slice, 0.85f + 0.3f * sizeRoll, randomValue, layer.plantKind);
+                float4 cardData = new float4(slice, 0.85f + 0.3f * sizeRoll, randomValue, layer.plantId);
                 float3 root = new float3(candidate.x, groundHeight, candidate.y);
                 Color32 reservedTint = new Color32(255, 255, 255, 0);
 
@@ -129,9 +121,7 @@ public static class GrassCardPlacement
                 vertices[vertexBase + 2] = new GrassCardVertex { position = root, color = reservedTint, corner = new float2(0.5f, 1f), cardData = cardData };
                 vertices[vertexBase + 3] = new GrassCardVertex { position = root, color = reservedTint, corner = new float2(-0.5f, 1f), cardData = cardData };
 
-                int plantKind = math.clamp((int)layer.plantKind, 0, PlantKindCount - 1);
-                int indexBase = IndexRangeStart(plantKind, capacity) + cardCountPerKind[plantKind] * IndicesPerCard;
-                cardCountPerKind[plantKind]++;
+                int indexBase = cardCount * IndicesPerCard;
                 indices[indexBase + 0] = (ushort)vertexBase;
                 indices[indexBase + 1] = (ushort)(vertexBase + 1);
                 indices[indexBase + 2] = (ushort)(vertexBase + 2);
@@ -156,12 +146,11 @@ public static class GrassCardPlacement
         [ReadOnly] public NativeArray<TerrainTileHeightField> loadedTiles;
         public NativeArray<GrassCardVertex> vertices;
         public NativeArray<ushort> indices;
-        public NativeArray<int> cardCountPerKind;
         public NativeArray<int> cardCountOut;
 
         public void Execute()
         {
-            cardCountOut[0] = FillChunk(chunkCoordinate, seed, gridCardsPerSquareMetre, layerSettings, coverTileCoordinates, coverCells, loadedTiles, vertices, indices, cardCountPerKind);
+            cardCountOut[0] = FillChunk(chunkCoordinate, seed, gridCardsPerSquareMetre, layerSettings, coverTileCoordinates, coverCells, loadedTiles, vertices, indices);
         }
     }
 }
