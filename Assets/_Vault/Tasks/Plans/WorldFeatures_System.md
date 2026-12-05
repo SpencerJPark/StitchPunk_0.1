@@ -1,5 +1,6 @@
 ---
-status: AT WF-4 OWNER CHECKPOINT (2026-11-13). WF-1 to WF-4 built, merged to main and Editor-checked (fixtures green, test forest baked and seen in Play, Features tab captured). Open: WF-S1 frame-cost numbers and mix-1 capture, seam verifier output, owner mouse feel. Progress lives in the checkboxes and the log in section 14.
+status: TRUTH PASS 2026-12-05. WF-1 to WF-4 built and merged (WF-4 owner checkpoint still open). WF-5-1, WF-5-2, WF-5-4, WF-5-6 are DEAD (fields are the wheat grass carpet; no field mesh, no Painted/Field shader). WF-8 (rail) is built by TerrainWorkbench Track R. WF-7, WF-9, WF-10 stay for a later run. WF-6 and the rest of WF-5 are not scheduled. Progress lives in the checkboxes and the log in section 14.
+task list: Tasks/Plans/TerrainWorkbench_Run.md (this file is a decision and findings archive)
 reference: Tasks/Claude/ExampleZoomOutFasterTravel.png
 names verified against: main at d5c60204 (2026-11-11). If a name has drifted, grep, follow the code, and note the drift in the log.
 ---
@@ -544,7 +545,7 @@ Each row is one worker task unless marked; every wave ends with the gate, lint, 
 | [x] | WF-4-5 **[orchestrator]** | `TerrainEditorWindow.cs` (PanelCount 10, label "Features" after "Paint", icon, index map, switch case), `TerrainEditor.uss` | Coordinate with the peer session first. Before/after `TerrainEditorCapture.CaptureTabs`; read the PNGs; fix until the tab matches the guide. |
 | [ ] | ⏸ **WF-4 owner checkpoint** | | Owner: open `TerrainWorld.unity`, `Stitch Punk > Terrain > Terrain Editor`, Features tab, click the forest recipe, click five points on the ground, press Enter; drag a knot; enter Play and send a minion to cut an edge tree. Report feel and look. |
 
-**WF-5 Lines and fields** (run WF-S2 first)
+**WF-5 Lines and fields** (run WF-S2 first) (WF-5-1, 5-2, 5-4, 5-6 DEAD 2026-12-05: fields are the wheat grass carpet; no field mesh, no Painted/Field shader)
 
 > 2026-11-13: WF-5-1 and WF-5-2 are replaced by `FeaturePlacement_System.md` (`TerrainPath` + Along path placer). Do not build them. WF-5-3 to WF-5-6 still stand.
 

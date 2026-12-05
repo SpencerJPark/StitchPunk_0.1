@@ -1,5 +1,6 @@
 ---
-status: FP-1 BUILT 2026-11-18; owner checkpoint open (Spencer/checkpoint-feature-placement-fp1.md). Next after it: FP-L.
+status: TRUTH PASS 2026-12-05. FP-0 and FP-1 built (FP-1 owner checkpoint open, Spencer/checkpoint-feature-placement-fp1.md). FP-L (drape, floating trees) is built by TerrainWorkbench Track E2. FP-3 and FP-4 (trample cards, crush strokes) are SUPERSEDED by the grass carpet's trample field (GrassTrampleFieldRenderer). FP-2 (breakable fences) stays for a later run.
+task list: Tasks/Plans/TerrainWorkbench_Run.md (this file is a decision and findings archive)
 extends: Tasks/Plans/WorldFeatures_System.md (WF). This spec replaces WF-5's line tasks (WF-5-1, WF-5-2) and becomes the way every later WF stamp places objects.
 reference: Tasks/Claude/coveredUp.png (Features hint strip hidden under the Scene view tool overlay and the Clip Editor overlay)
 names verified against: main at d3ba2a1e (2026-11-13). If a name has drifted, grep, follow the code, and note the drift in the log.
@@ -205,7 +206,7 @@ public static class TerrainPathBaker
 FP-1 card rule: Dressing placeables on paths and Rows are skipped (one warning per tile) until `TerrainCardSource` (FP-3-2); the filler rebuilds `Cards_n` from areas only.
 `TerrainFeatureTool` gains `BeginDraw(TerrainFeatureRecipe recipe, TerrainFeatureShapeKind shape)` (replaces `BeginDrawOutline`/`BeginDragBox` callers; keep both as thin wrappers until FP-1's last wave), `SetDrawShape(TerrainFeatureShapeKind)`, and `static TerrainFeatureShapeKind DrawShape`. Circle: click centre, drag radius. Box: drag. Open paths: Enter finishes, double-click finishes. Closed: Enter or click the first knot. Alt+click a knot on a selected `TerrainPath` toggles a gap.
 
-### 6.3 Trample runtime (FP-3, FP-4)
+### 6.3 Trample runtime (FP-3, FP-4) (SUPERSEDED 2026-12-05: GrassTrampleFieldRenderer)
 ```csharp
 // Components/Terrain/TrampleComponents.cs
 public enum TrampleKind : byte { Brush, Crush }
@@ -280,7 +281,7 @@ Every wave ends with the gate, lint, the named fixtures and a commit.
 | [x] | FP-1-9 **[orchestrator]** (convert-menu code and the final `TerrainForestRecipe` deletion go to a Sonnet worker) | convert menu, assets, delete `TerrainForestRecipe` once nothing references it | Assets: the Forest recipe converted; placeholder recipes **Tree Row** (Along path, Points, Tree.prefab), **Wooden Fence** and **Stone Wall** (Along path, Segments, placeholder post + rail boxes). Captures of the Features tab and the picker. Bake one of each on tile (0,0), look in Play, delete, rebake clean. |
 | [ ] | ⏸ **FP-1 owner checkpoint** | | Owner: Features, `+ New feature`, Wooden Fence, draw a straight fence, then a curved one, Alt+click a knot for a gate; draw a Tree Row; then Create recipe… from your own prefab and draw it. |
 
-**FP-L Live features, draped outlines, editable points** (FP-D21 to FP-D27; after FP-1, before FP-2)
+**FP-L Live features, draped outlines, editable points** (FP-D21 to FP-D27; after FP-1, before FP-2)  (built by TerrainWorkbench Track E2)
 
 | ✓ | Task | Files | Fixture must fail if |
 |---|---|---|---|
@@ -303,7 +304,7 @@ Every wave ends with the gate, lint, the named fixtures and a commit.
 | [ ] | FP-2-3 **[parallel-safe]** (wave B, split: one worker per pair) | `TrampleCrushContactSystem.cs` + the nav change from FP-S2; `BrokenPiecePresentationSystem.cs` (copy `HarvestedNodeStumpPresentationSystem`) + the save hook **[shared]**. Orchestrator runs the PlayMode check. | PlayMode: a caravan driven through a fence breaks the touched segments only; a unit on foot is stopped by an intact segment. |
 | [ ] | ⏸ **FP-2 owner checkpoint** | | Owner: drive the caravan through a fence, walk a minion to the gate gap, save, reload, check the broken pieces are still broken. |
 
-**FP-3 Tall grass bends** (run FP-S1 first)
+**FP-3 Tall grass bends** (run FP-S1 first) (SUPERSEDED 2026-12-05: GrassTrampleFieldRenderer)
 
 | ✓ | Task | Files | Fixture must fail if |
 |---|---|---|---|
@@ -311,7 +312,7 @@ Every wave ends with the gate, lint, the named fixtures and a commit.
 | [ ] | FP-3-2 **[parallel-safe]** | `Authoring/Terrain/TerrainCardSourceAuthoring.cs`, `Features/TerrainCardBatchMeshBuilder.cs` (expand card sources), its existing test file | a card source's local offset is not rotated by the placement yaw |
 | [ ] | FP-3-3 **[parallel-safe]** workers (shader; `TrampleBendFieldSystem`) then **[orchestrator]** (prefab, recipe, adding `TrampleSourceAuthoring` to unit prefabs and the caravan via MCP, Play check) | `Painted/TrampleCard` shader (copy `Painted/TreeCard`; bend from `_TrampleBendField`, crush hook left at 0), `TrampleBendFieldSystem`, grass placeholder prefab + recipe (Ground cover, Fill, Dressing), `TrampleSourceAuthoring` on unit prefabs and the caravan | Play: a minion walking through grass leaves a bent wake that recovers in about 2 s; frame cost against FP-S1. Capture. |
 
-**FP-4 Wheat is mowed flat**
+**FP-4 Wheat is mowed flat** (SUPERSEDED 2026-12-05: GrassTrampleFieldRenderer)
 
 | ✓ | Task | Files | Fixture must fail if |
 |---|---|---|---|
