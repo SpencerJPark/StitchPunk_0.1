@@ -23,6 +23,9 @@ public struct TerrainBiomeRule
     public float weight;
     [Tooltip("Above 0 the rule reads the farm patchwork (strips this wide) instead of noise.")]
     public float fieldWidthMetres;
+    [Tooltip("True for a rule made from a biome's noise bands: it reads stackNoise (equalised 0..1, world coordinates, no warp) instead of noiseFrequency.")]
+    public bool useStackNoise;
+    public TerrainBiomeNoiseShape stackNoise;
 }
 
 [System.Serializable]

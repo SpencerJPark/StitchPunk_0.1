@@ -48,7 +48,7 @@ public static class TerrainRandomWorldBuilder
 
     public static string BuildRandomWorld(int tilesPerSide, int seed)
     {
-        return TerrainTestWorldBuilder.BuildWorld(TerrainTestWorldBuilder.RandomWorldTarget, tilesPerSide, size => PopulateRandomWorld(size, seed));
+        return TerrainTestWorldBuilder.BuildWorld(TerrainTestWorldBuilder.RandomWorldTarget, tilesPerSide, size => PopulateRandomWorld(size, seed, null));
     }
 
     // A second target for trying generation changes: a build deletes its target's folder, and RandomWorld holds the owner's hand edits.
@@ -63,7 +63,13 @@ public static class TerrainRandomWorldBuilder
 
     public static string BuildBiomeWorld(int tilesPerSide, int seed)
     {
-        return TerrainTestWorldBuilder.BuildWorld(BiomeWorldTarget, tilesPerSide, size => PopulateRandomWorld(size, seed));
+        return TerrainTestWorldBuilder.BuildWorld(BiomeWorldTarget, tilesPerSide, size => PopulateRandomWorld(size, seed, null));
+    }
+
+    // Same generator and steps as a real world, but into another target and with only the given biomes (the Look tab's biome test).
+    public static string BuildWorldOfBiomes(TerrainTestWorldBuilder.TerrainWorldBuildTarget target, int tilesPerSide, int seed, List<TerrainBiome> biomes)
+    {
+        return TerrainTestWorldBuilder.BuildWorld(target, tilesPerSide, size => PopulateRandomWorld(size, seed, biomes));
     }
 
     static void ReportStep(string label, float progress01)
@@ -71,7 +77,7 @@ public static class TerrainRandomWorldBuilder
         EditorUtility.DisplayProgressBar("Create Random World", label, progress01);
     }
 
-    static void PopulateRandomWorld(int tilesPerSide, int seed)
+    static void PopulateRandomWorld(int tilesPerSide, int seed, List<TerrainBiome> biomesOverride)
     {
         Vector2Int tileRange = TerrainTestWorldBuilder.TileRangeForSide(tilesPerSide);
         Scene worldScene = EditorSceneManager.GetSceneByPath(TerrainTestWorldBuilder.ActiveTarget.scenePath);
@@ -91,7 +97,7 @@ public static class TerrainRandomWorldBuilder
             profile.biomeNoiseWarpFrequency = 0.035f;
             profile.biomeNoiseRotationDegrees = 27f;
             // Before the recipe: the landform planner reads each biome's share of plateaus and ponds. No biome assets = one biome everywhere, as before.
-            profile.biomes = TerrainBiomeAssets.LoadAllBiomes();
+            profile.biomes = biomesOverride != null ? new List<TerrainBiome>(biomesOverride) : TerrainBiomeAssets.LoadAllBiomes();
             TerrainWorldRecipe recipe = TerrainWorldRecipeBuilder.Build(seed, tilesPerSide, profile);
             profile = TerrainTestWorldContent.CreateAssetInTestFolder(profile, GenerationProfileName);
             if (profile == null) return;
