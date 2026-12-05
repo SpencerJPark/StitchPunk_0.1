@@ -15,11 +15,14 @@ public sealed class TerrainLookPanel : TerrainToolPanel
     const int CliffRowIndex = 5;
     const int EdgeFringeRowIndex = 6;
     const int EdgeTuftsRowIndex = 7;
-    const int RowCount = 8;
+    const int WindRowIndex = 8;
+    const int RowCount = 9;
+    const int FirstPlantRowIndex = 9;
+    const int NewPlantSelectionIndex = 1000;
     const float WideLayoutMinimumWidth = 600f;
     const string HiddenClassName = "terrain-look-hidden";
 
-    static readonly string[] RowNames = { "Dirt", "Grass", "Forest", "Stone", "Special 1", "Cliff", "Edge fringe", "Edge tufts" };
+    static readonly string[] RowNames = { "Dirt", "Grass", "Forest", "Stone", "Special 1", "Cliff", "Edge fringe", "Edge tufts", "Wind and weather" };
 
     readonly TerrainLookPalettePicker picker;
     readonly Label tileHintLabel;
@@ -33,6 +36,11 @@ public sealed class TerrainLookPanel : TerrainToolPanel
     readonly VisualElement[] rowThumbs = new VisualElement[RowCount];
     readonly Label[] rowMetaLabels = new Label[RowCount];
     readonly List<Action> detailRefreshers = new List<Action>();
+    readonly VisualElement plantRowsHost;
+    readonly VisualElement newPlantHost;
+    readonly VisualElement busyRow;
+    readonly Label rebakeStatusLine;
+    GroundPlantSet plantSet;
     int selectedRowIndex;
     string shownStatusText = string.Empty;
     IVisualElementScheduledItem tilePollItem;
@@ -63,6 +71,13 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         healthStrip = new TerrainLookHealthStrip();
         body.Add(healthStrip);
 
+        busyRow = new VisualElement();
+        busyRow.AddToClassList("terrain-look-busy");
+        rebakeStatusLine = TerrainUiLists.MakeStatusLine(string.Empty);
+        busyRow.Add(rebakeStatusLine);
+        busyRow.AddToClassList(HiddenClassName);
+        body.Add(busyRow);
+
         generatorLockHintLabel = TerrainUi.MakeHint("This tile now keeps its own palette and is skipped when regenerating.");
         generatorLockHintLabel.AddToClassList(HiddenClassName);
         body.Add(generatorLockHintLabel);
@@ -82,8 +97,17 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         editorContent.Add(detailColumn);
         body.Add(editorContent);
 
-        for (int rowIndex = 0; rowIndex < RowCount; rowIndex++)
+        for (int rowIndex = 0; rowIndex < WindRowIndex; rowIndex++)
             listColumn.Add(BuildRow(rowIndex));
+
+        listColumn.Add(TerrainUiLists.MakeSectionLabel("Plants"));
+        plantRowsHost = new VisualElement();
+        plantRowsHost.AddToClassList("terrain-look-plants");
+        listColumn.Add(plantRowsHost);
+        newPlantHost = new VisualElement();
+        newPlantHost.AddToClassList("terrain-look-newplant");
+        listColumn.Add(newPlantHost);
+        listColumn.Add(BuildRow(WindRowIndex));
 
         ChooseDefaultPalette();
         RefreshAll();
@@ -98,6 +122,9 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         lastPolledOpenTileCount = CountOpenTiles();
         if (!paletteChosenByHandSinceTileChanged) ChooseDefaultPalette();
         TerrainLookApplier.StaleTilesChanged += OnStaleTilesChanged;
+        TerrainLookApplier.BusyChanged += RefreshBusyRow;
+        TerrainLookApplier.AtlasRebuilt += OnAtlasRebuilt;
+        TerrainLookWindPreview.Changed += RefreshWindMeta;
         RefreshAll();
         if (tilePollItem == null) tilePollItem = schedule.Execute(PollOpenTiles).Every(500);
         else tilePollItem.Resume();
@@ -124,12 +151,120 @@ public sealed class TerrainLookPanel : TerrainToolPanel
     public override void OnHidden()
     {
         TerrainLookApplier.StaleTilesChanged -= OnStaleTilesChanged;
+        TerrainLookApplier.BusyChanged -= RefreshBusyRow;
+        TerrainLookApplier.AtlasRebuilt -= OnAtlasRebuilt;
+        TerrainLookWindPreview.Changed -= RefreshWindMeta;
+        TerrainLookWindPreview.StopPreview();
         if (tilePollItem != null) tilePollItem.Pause();
     }
 
     void OnStaleTilesChanged()
     {
         healthStrip.Refresh();
+    }
+
+    void OnAtlasRebuilt()
+    {
+        healthStrip.Refresh();
+        RefreshBusyRow();
+    }
+
+    void RefreshBusyRow()
+    {
+        bool isBusy = TerrainLookApplier.IsBusy;
+        busyRow.EnableInClassList(HiddenClassName, !isBusy);
+        if (!isBusy) return;
+        int tileCount = TerrainLookApplier.BusyTileCount;
+        TerrainUiLists.SetLineText(rebakeStatusLine, "Rebaking plants on " + tileCount + (tileCount == 1 ? " tile..." : " tiles..."), ToolkitStatusTone.Warning);
+    }
+
+    void RefreshWindMeta()
+    {
+        string metaText = "no presets";
+        WeatherPresetSO previewed = TerrainLookWindPreview.PreviewedPreset;
+        if (previewed != null) metaText = previewed.name;
+        else
+        {
+            WeatherLibrarySO library = TerrainLookWeatherWorld.LoadLibrary();
+            if (library != null && library.presets != null && library.presets.Length > 0 && library.presets[0] != null)
+                metaText = library.presets[0].name;
+        }
+        SetMeta(WindRowIndex, metaText);
+    }
+
+    void RebuildPlantRows()
+    {
+        plantRowsHost.Clear();
+        newPlantHost.Clear();
+        TerrainPalette palette = Palette;
+        if (palette == null) return;
+
+        if (plantSet == null || plantSet.covers == null)
+        {
+            plantRowsHost.Add(TerrainUi.MakeHint("No plant set found"));
+            return;
+        }
+
+        List<string> layerNames = new List<string>();
+        List<GrassCoverSettings> coverPerLayer = new List<GrassCoverSettings>();
+        for (int layerIndex = 0; layerIndex < TerrainPalette.LayerCount; layerIndex++)
+        {
+            layerNames.Add(RowNames[layerIndex]);
+            coverPerLayer.Add(ReadLayer(palette, layerIndex).grassCover);
+        }
+
+        for (int plantIndex = 0; plantIndex < plantSet.covers.Length; plantIndex++)
+        {
+            GrassCoverSettings cover = plantSet.covers[plantIndex];
+            if (cover == null) continue;
+            plantRowsHost.Add(BuildPlantRow(plantIndex, cover, layerNames, coverPerLayer));
+        }
+
+        int plantCount = plantSet.covers.Length;
+        string disabledReason = TerrainLookPlantLogic.AddPlantDisabledReason(plantCount);
+        Button newPlantButton = TerrainUi.MakeGhost("New plant", ToolkitIcons.Plus,
+            disabledReason ?? "Create a new plant from sprites.", () =>
+            {
+                selectedRowIndex = NewPlantSelectionIndex;
+                RebuildDetail();
+                RefreshRowSelection();
+            });
+        newPlantButton.SetEnabled(disabledReason == null);
+        newPlantHost.Add(newPlantButton);
+    }
+
+    VisualElement BuildPlantRow(int plantIndex, GrassCoverSettings cover, List<string> layerNames, List<GrassCoverSettings> coverPerLayer)
+    {
+        VisualElement row = new VisualElement();
+        row.AddToClassList("terrain-list-row");
+        row.AddToClassList("terrain-look-row");
+        row.userData = FirstPlantRowIndex + plantIndex;
+        bool isSelected = selectedRowIndex == FirstPlantRowIndex + plantIndex;
+        row.EnableInClassList("terrain-list-row--selected", isSelected);
+        row.EnableInClassList("terrain-look-row--selected", isSelected);
+
+        VisualElement thumb = new VisualElement();
+        thumb.AddToClassList("terrain-look-thumb");
+        Sprite firstShapeSprite = null;
+        if (cover.shapeSet != null && cover.shapeSet.shapeSprites != null && cover.shapeSet.shapeSprites.Length > 0)
+            firstShapeSprite = cover.shapeSet.shapeSprites[0];
+        SetThumbSprite(thumb, firstShapeSprite);
+        row.Add(thumb);
+
+        Label nameLabel = new Label(cover.name);
+        nameLabel.AddToClassList("terrain-look-row__name");
+        nameLabel.tooltip = cover.name;
+        row.Add(nameLabel);
+
+        string metaText = TerrainLookPlantLogic.DescribeLayersGrowingPlant(layerNames, coverPerLayer, cover);
+        Label metaLabel = new Label(metaText);
+        metaLabel.AddToClassList("terrain-look-row__meta");
+        metaLabel.tooltip = metaText;
+        row.Add(metaLabel);
+
+        int capturedIndex = FirstPlantRowIndex + plantIndex;
+        row.RegisterCallback<ClickEvent>((ClickEvent clickEvent) => SelectRow(capturedIndex));
+        return row;
     }
 
     VisualElement BuildRow(int rowIndex)
@@ -173,6 +308,14 @@ public sealed class TerrainLookPanel : TerrainToolPanel
             bool isSelected = rowIndex == selectedRowIndex;
             rows[rowIndex].EnableInClassList("terrain-list-row--selected", isSelected);
             rows[rowIndex].EnableInClassList("terrain-look-row--selected", isSelected);
+        }
+
+        for (int plantRowIndex = 0; plantRowIndex < plantRowsHost.childCount; plantRowIndex++)
+        {
+            VisualElement plantRow = plantRowsHost[plantRowIndex];
+            bool isSelected = plantRow.userData is int && (int)plantRow.userData == selectedRowIndex;
+            plantRow.EnableInClassList("terrain-list-row--selected", isSelected);
+            plantRow.EnableInClassList("terrain-look-row--selected", isSelected);
         }
     }
 
@@ -287,6 +430,8 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         noPalettesState.EnableInClassList(HiddenClassName, hasPalette || picker.PaletteCount > 0);
         editorContent.EnableInClassList(HiddenClassName, !hasPalette);
         tileHintLabel.EnableInClassList(HiddenClassName, !hasPalette || CountOpenTiles() > 0);
+        plantSet = TerrainLookPlantFactory.FindWorldPlantSet();
+        RefreshBusyRow();
         RebuildDetail();
         RefreshRowSelection();
         RefreshListMeta();
@@ -310,10 +455,18 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         thumb.style.backgroundImage = texture != null ? new StyleBackground(texture) : new StyleBackground(StyleKeyword.None);
     }
 
+    static void SetThumbSprite(VisualElement thumb, Sprite sprite)
+    {
+        thumb.style.backgroundImage = sprite != null ? new StyleBackground(sprite) : new StyleBackground(StyleKeyword.None);
+    }
+
     void RefreshListMeta()
     {
         TerrainPalette palette = Palette;
         if (palette == null) return;
+
+        RebuildPlantRows();
+        RefreshWindMeta();
 
         for (int layerIndex = 0; layerIndex < TerrainPalette.LayerCount; layerIndex++)
         {
@@ -350,7 +503,45 @@ public sealed class TerrainLookPanel : TerrainToolPanel
     {
         detailColumn.Clear();
         detailRefreshers.Clear();
+        if (selectedRowIndex != WindRowIndex) TerrainLookWindPreview.StopPreview();
         if (Palette == null) return;
+
+        if (selectedRowIndex == WindRowIndex)
+        {
+            detailColumn.Add(new TerrainLookWindDetail());
+            return;
+        }
+
+        if (selectedRowIndex == NewPlantSelectionIndex && plantSet != null)
+        {
+            detailColumn.Add(new TerrainLookNewPlantDetail(plantSet,
+                (GrassCoverSettings created) =>
+                {
+                    int createdIndex = plantSet.covers != null ? Array.IndexOf(plantSet.covers, created) : -1;
+                    selectedRowIndex = createdIndex >= 0 ? FirstPlantRowIndex + createdIndex : 0;
+                    RefreshAll();
+                },
+                () =>
+                {
+                    selectedRowIndex = 0;
+                    RefreshAll();
+                }));
+            return;
+        }
+
+        if (selectedRowIndex >= FirstPlantRowIndex)
+        {
+            int plantIndex = selectedRowIndex - FirstPlantRowIndex;
+            GrassCoverSettings selectedCover = plantSet != null && plantSet.covers != null && plantIndex < plantSet.covers.Length
+                ? plantSet.covers[plantIndex]
+                : null;
+            if (selectedCover != null && selectedRowIndex < NewPlantSelectionIndex)
+            {
+                detailColumn.Add(new TerrainLookPlantDetail(plantSet, selectedCover, RefreshListMeta));
+                return;
+            }
+            selectedRowIndex = 0;
+        }
 
         if (selectedRowIndex < TerrainPalette.LayerCount) BuildLayerDetail(selectedRowIndex);
         else if (selectedRowIndex == CliffRowIndex) BuildCliffDetail();
@@ -419,16 +610,46 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         detailRefreshers.Add(refreshFootHatch);
 
         VisualElement plantBody = AddCard("Plant");
-        Label plantNameLabel = new Label();
-        plantNameLabel.AddToClassList("terrain-look-ellipsis");
-        plantBody.Add(ToolkitChrome.MakePropertyRow("Plant", plantNameLabel, "The grass settings grown on this ground."));
-        detailRefreshers.Add(() =>
+        if (plantSet == null || plantSet.covers == null)
         {
-            GrassCoverSettings cover = ReadLayer(Palette, layerIndex).grassCover;
-            plantNameLabel.text = cover != null ? cover.name : "none";
-            plantNameLabel.tooltip = plantNameLabel.text;
-        });
-        plantBody.Add(TerrainUi.MakeHint("Pick which plant grows on this ground in the Plants rows of this tab."));
+            plantBody.Add(TerrainUi.MakeHint("No plant set found"));
+        }
+        else
+        {
+            List<GrassCoverSettings> plantOptions = new List<GrassCoverSettings>();
+            List<string> plantChoices = new List<string>();
+            plantOptions.Add(null);
+            plantChoices.Add("No plant");
+            foreach (GrassCoverSettings setCover in plantSet.covers)
+            {
+                if (setCover == null) continue;
+                plantOptions.Add(setCover);
+                plantChoices.Add(setCover.name);
+            }
+            GrassCoverSettings currentCover = ReadLayer(Palette, layerIndex).grassCover;
+            if (currentCover != null && !plantOptions.Contains(currentCover))
+            {
+                plantOptions.Add(currentCover);
+                plantChoices.Add(currentCover.name + " (not in plant set)");
+            }
+
+            PopupField<string> plantPopup = new PopupField<string>(plantChoices, 0);
+            plantPopup.RegisterValueChangedCallback((ChangeEvent<string> changeEvent) =>
+            {
+                int chosenIndex = plantPopup.index;
+                if (chosenIndex < 0 || chosenIndex >= plantOptions.Count) return;
+                GrassCoverSettings chosenCover = plantOptions[chosenIndex];
+                if (chosenCover == ReadLayer(Palette, layerIndex).grassCover) return;
+                CommitLayerEdit("Change " + layerName + " plant", layerIndex, (ref TerrainPaletteLayer layer) => layer.grassCover = chosenCover, TerrainLookEditKind.PlantAssignment);
+            });
+            plantBody.Add(ToolkitChrome.MakePropertyRow("Plant", plantPopup, "The plant grown on this ground."));
+            detailRefreshers.Add(() =>
+            {
+                int currentIndex = plantOptions.IndexOf(ReadLayer(Palette, layerIndex).grassCover);
+                plantPopup.SetValueWithoutNotify(plantChoices[currentIndex >= 0 ? currentIndex : 0]);
+            });
+        }
+        plantBody.Add(TerrainUi.MakeHint("Changing the plant re-grows the grass on open tiles; it takes a few seconds per tile."));
 
         RefreshDetail();
     }
