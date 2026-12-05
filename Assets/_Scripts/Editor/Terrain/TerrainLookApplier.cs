@@ -103,8 +103,14 @@ public static class TerrainLookApplier
         atlasHookRegistered = false;
         GroundPlantSet plantSet = atlasRebuildPlantSet;
         atlasRebuildPlantSet = null;
-        if (plantSet != null) GrassCardShapeSetBuilder.RebuildAtlas(plantSet);
-        atlasRebuildPending = false;
+        try
+        {
+            if (plantSet != null) GrassCardShapeSetBuilder.RebuildAtlas(plantSet);
+        }
+        finally
+        {
+            atlasRebuildPending = false;
+        }
         Action rebuilt = AtlasRebuilt;
         if (rebuilt != null) rebuilt();
         RaiseBusyChangedIfFlipped();

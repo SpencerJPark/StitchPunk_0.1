@@ -29,7 +29,6 @@ public sealed class TerrainLookNewPlantDetail : VisualElement
 
         nameField = new TextField();
         nameField.SetValueWithoutNotify(DefaultPlantName);
-        nameField.RegisterValueChangedCallback((ChangeEvent<string> changeEvent) => ShowUniqueName());
         nameField.RegisterCallback<BlurEvent>((BlurEvent blurEvent) => ShowUniqueName());
         plantBody.Add(ToolkitChrome.MakePropertyRow("Name", nameField, "The plant's asset name. A number is added if the name is taken."));
 
@@ -96,6 +95,7 @@ public sealed class TerrainLookNewPlantDetail : VisualElement
             TerrainUiLists.SetLineText(statusLine, problem, ToolkitStatusTone.Warning);
             return;
         }
+        if (!string.IsNullOrEmpty(problem)) TerrainUiLists.SetLineText(statusLine, problem, ToolkitStatusTone.Warning);
         onCreated?.Invoke(created);
     }
 }
