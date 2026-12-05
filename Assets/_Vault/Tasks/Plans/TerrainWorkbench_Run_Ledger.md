@@ -79,3 +79,53 @@ Trap hit: the first `execute_code` of the session returned `success: false` with
 importing; the call had in fact run (the capture files appeared). Check the disk before re-sending a call that returns null.
 
 Next: Phase 1, Track A (A1 contract doc written; A2, A3, A5 code in progress on trunk; then A4 migration).
+
+## Entry 2 (2026-12-05): Phase 1 done, Track A (art contract) merged on trunk
+
+**Built** (`Assets/_Scripts/Editor/Terrain/Art/`, commits a66c5865 and the A4 commit after it):
+- A1 `Docs/Terrain/ArtContract.md`: the texture-kind rule, one sheet per slot, tool-owned data, what the checker says.
+- A2 `TerrainArtTemplateWriter`: one template PNG per slot in `Assets/Textures/Terrain/_Templates/` (size, channel legend with a
+  labelled ramp per channel, row bands, cell numbers and example blobs, tiling edges marked). Written by the tool, never hand-kept.
+- A3 `TerrainArtSlot` (the contract as data, 20 slot ids), `TerrainArtValidator` (plain-words problems with a fix each),
+  `TerrainArtImportPostprocessor` (import settings from the slot folder on every import).
+- A5 `TerrainBakeSet` + `TerrainBakeSetBaker` (texture array, atlas with gutter, packed channels; sources stay separate PNGs;
+  baked asset keeps its guid; stale when a source's bytes change), `TerrainArtSlotField` and `TerrainBakeSetRow` (the slot row and
+  `Bake` button the Look tab will host; also the bake set's Inspector), `TerrainArtPreviewWindow` (dev, for captures).
+  First real set: `_BakeSets/BakeSet_RockRelief` packs normal x, normal y, cavity and top wrap into one texture (1.3 s). K2 uses it.
+- A4 migration: 34 files moved with `AssetDatabase.MoveAsset` into `GroundFills/`, `CliffFaceStrips/`, `CliffFormations/`,
+  `RockRelief/`, `RimTransitions/`, `CapEdges/`, `EdgeFringes/`, `EdgeTufts/`, `NoiseSources/`; the four 512 fills upscaled 2x
+  (wrap-padded bilinear) so every fill is 1024; seven C# path constants and eight tool scripts repointed.
+
+**Proof:**
+- Fixtures: `TerrainArtValidatorTests` (7) and `TerrainBakeSetBakerTests` (6, incl. the round trip: replace one source, only its
+  slice changes, same guid): 13 of 13 green. Two of them failed first against real bugs in the tiling check (it compared the
+  wrong pair of columns), which is the proof they can fail.
+- UI capture: `10_trackA_ui/` (slot catalogue, rock relief bake set, stale state). Read by the director: R01 no clipped text
+  (file name ellipsis carries a tooltip), R15 no literal greys, R16 the only colour is the warning hue on problems and the stale
+  badge, R17 disabled clear button dimmed. Defects carried to L1, where the row gets its real home: file name shares the meta
+  line with the size and is cut to "RockRel..."; the row sits on the bare window tone (the style guide wants cards and a darker
+  list body); a packed set names every source after one slot, so Cavity and Top wrap get the Normal slot's wording.
+- Look: Edges2 before and after A4 at three zooms (`05_look_Edges2/`): mean difference 0.001 to 0.003 of 255, under 0.01% of
+  pixels over 8. Unchanged. GrassSandbox pairs (`04_...` against `11_afterA4_GrassSandbox/`) are NOT pixel-comparable: they are
+  play-mode captures and the camera, shadows and units had drifted between runs (mean 1 to 35). Read side by side by the
+  director: dirt, grass and road fills look the same. From here on a sandbox "before" is taken at play start, straight before
+  the "after", by the same call.
+- Template sheet read by the director: readable at every size after one rework. Known defects, to fix with the designer guide:
+  labels overlap on the two narrow strips (rim transition, edge fringe) and the legend covers cell 1 of the tuft template.
+
+**Decided in place of an owner call:**
+- Not migrated, each with its reason in `ArtContract.md` section 6: `Grass/` sprites (Track G moves them with the one-atlas
+  work; the importer must then keep them as Sprites), `EdgeTiles/T_EdgeAtlas_*` (B2 rebuilds the sets), `EdgeBands/` (K3 measures
+  first), `Decals/T_DecalAtlas` and `Cards/` (no separate sources exist), the mesh height maps, the look-test art.
+- `Assets/EdgesTest2.png`, the fringe strip most palettes use, is tagged as colour but holds data. Retagging it changes the look,
+  so it was left alone. Owner item for the closing report.
+- Slot folders `NoiseSources/` and `DecalPictures/` instead of `Noise/` and `Decals/`: the importer acts on a folder name, and the
+  first compile had already re-imported four existing textures before any capture (reverted).
+
+**Traps:**
+- A new `AssetPostprocessor` keyed on folder names acts on existing folders the moment it compiles. Check `git status` for
+  changed `.meta` files right after the first compile of any importer.
+- `git checkout` of a `.meta` while the old assembly is still loaded re-imports with the old rule; compile first, then revert.
+- New tool `Tools/devloop/capture_diff.py before after`: mean, p99, worst and share of pixels over 8.
+
+Next: Phase 2. Director adds the shared fields on trunk, then Tracks G, K and L1 run in parallel worktrees.

@@ -16,7 +16,7 @@ BIG = CELL * SUPER
 MARGIN = 10
 INK = (28, 24, 26)
 OUTPUT_DIRECTORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
-                                "Assets", "Textures", "Terrain", "Tufts")
+                                "Assets", "Textures", "Terrain", "EdgeTufts")
 
 PALETTES = {
     "Snow": dict(seed=101, kind="drape", light=(235, 238, 245), base=(190, 202, 222), shadow=(128, 146, 182)),

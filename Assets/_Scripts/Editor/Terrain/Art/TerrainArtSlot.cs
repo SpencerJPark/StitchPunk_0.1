@@ -288,7 +288,7 @@ public static class TerrainArtSlots
                 id = TerrainArtSlotId.SharedNoise, displayName = "Shared noise",
                 whatItIs = "A tiling greyscale noise source shared by every terrain shader.",
                 folderName = "NoiseSources", width = 512, height = 512, sizeRule = TerrainArtSizeRule.Exact,
-                tilesHorizontally = true, tilesVertically = true, compressed = true, hasMips = true,
+                tilesHorizontally = true, tilesVertically = true, compressed = false, hasMips = true,
                 channelMeanings = Channels("noise", null, null, null),
                 consumer = "baked four to a packed texture, read by every terrain shader"
             },

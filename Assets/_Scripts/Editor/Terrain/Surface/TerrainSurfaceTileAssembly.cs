@@ -112,7 +112,7 @@ public static class TerrainSurfaceTileAssembly
         wallCollider.sharedMesh = TerraceTileAssembly.ResolveMeshForChild(tile, previousMesh, tallWallColliderMesh, WallColliderMeshName, persist);
     }
 
-    const string DrawnFormationAtlasPath = "Assets/Textures/Terrain/Cliffs/CliffFormation_Drawn.png";
+    const string DrawnFormationAtlasPath = "Assets/Textures/Terrain/CliffFormations/CliffFormation_Drawn.png";
 
     // The drawn block formation (Tools/terrain_edge_mock/rock_block_formation.py) is laid out like the mesh relief map; binding it switches the wall shader to it.
     public static void BindDrawnFormation(Material wallMaterial)
@@ -166,7 +166,7 @@ public static class TerrainSurfaceTileAssembly
     public const string TransitionStripsChildName = "CliffTransitionStrips";
     public const string TransitionStripsMeshName = "CliffTransitionStripsMesh";
     const string TransitionStripMaterialPath = TerraceTileAssembly.MaterialFolder + "/M_CliffTransitionStrip.mat";
-    const string TransitionStripAtlasPath = "Assets/Textures/Terrain/Cliffs/CliffTransition_Drawn.png";
+    const string TransitionStripAtlasPath = "Assets/Textures/Terrain/CapEdges/CliffTransition_Drawn.png";
 
     static void RemoveTransitionStripsChild(TerrainTile tile, Transform stripChild, bool persist)
     {

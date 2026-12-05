@@ -382,15 +382,15 @@ public static class EdgeRecreationScenes
     // Round 14: lighter toward the reference bank body (103,89,74).
     static readonly Color Edges2LowBankColour = new Color(0.38f, 0.31f, 0.24f);
 
-    const string RimTransitionStripPath = "Assets/Textures/Terrain/Cliffs/RimTransitionStrip.png";
+    const string RimTransitionStripPath = "Assets/Textures/Terrain/RimTransitions/RimTransitionStrip.png";
     // x dab strength, y face ramp strength, z depth fraction, w metres per tile.
     static readonly Vector4 RimTransitionValues = new Vector4(1f, 1f, 0.4f, 8f);
 
-    const string MarginClusterMaskPath = "Assets/Textures/Terrain/Cliffs/MarginClusterMask.png";
+    const string MarginClusterMaskPath = "Assets/Textures/Terrain/NoiseSources/MarginClusterMask.png";
     // Plain RGB = n * 0.5 + 0.5 data (not a Unity normal-map import); the wall shader unpacks it by hand.
-    const string RockReliefNormalPath = "Assets/Textures/Terrain/Cliffs/RockRelief_Normal.png";
-    const string RockReliefCavityPath = "Assets/Textures/Terrain/Cliffs/RockRelief_Cavity.png";
-    const string RockReliefTopWrapPath = "Assets/Textures/Terrain/Cliffs/RockRelief_TopWrap.png";
+    const string RockReliefNormalPath = "Assets/Textures/Terrain/RockRelief/RockRelief_Normal.png";
+    const string RockReliefCavityPath = "Assets/Textures/Terrain/RockRelief/RockRelief_Cavity.png";
+    const string RockReliefTopWrapPath = "Assets/Textures/Terrain/RockRelief/RockRelief_TopWrap.png";
 
     static void EnsureDataMaskImportSettings(string texturePath, TextureWrapMode wrapModeV)
     {
@@ -492,7 +492,7 @@ public static class EdgeRecreationScenes
             duskOlive.wallFaceColour = Edges2WallFaceColour;
             duskOlive.wallLipColour = Edges2WallLipColour;
             duskOlive.wallFootColour = Edges2WallFootColour;
-            Texture2D plateauAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/Cliffs/CliffFace_Plateau.png");
+            Texture2D plateauAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/CliffFaceStrips/CliffFace_Plateau.png");
             if (plateauAtlas != null) duskOlive.wallFaceAtlas = plateauAtlas;
             // Whole-face rock blocks at 128 px per metre; the banded strip squeezed them into plaster on a 4 m wall (round 9).
             duskOlive.wallFaceAtlasMetresTall = Edges2FaceAtlasMetresTall;
@@ -909,7 +909,7 @@ public static class EdgeRecreationScenes
         return layer;
     }
 
-    const string TuftTextureFolder = "Assets/Textures/Terrain/Tufts/";
+    const string TuftTextureFolder = "Assets/Textures/Terrain/EdgeTufts/";
 
     static Texture2D LoadTufts(string atlasName)
     {

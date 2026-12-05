@@ -1,4 +1,5 @@
-"""Export seamlessly tileable 512x512 ground fills (periodic versions of edge_tile_mock.make_fill)."""
+"""The art contract (Docs/Terrain/ArtContract.md) wants 1024 fills: the four shipped files were upscaled 2x once (2026-12-05); a re-export at SIZE 512 must be upscaled again.
+Export seamlessly tileable 512x512 ground fills (periodic versions of edge_tile_mock.make_fill)."""
 import math
 import os
 import re
@@ -13,7 +14,7 @@ import edge_tile_mock as mock  # noqa: E402
 
 SIZE = 512
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-FILL_DIR = os.path.join(REPO, "Assets", "Textures", "Terrain", "EdgeTiles", "Fills")
+FILL_DIR = os.path.join(REPO, "Assets", "Textures", "Terrain", "GroundFills")
 TEMPLATE_META = os.path.join(REPO, "Assets", "Textures", "Terrain", "EdgeTiles", "T_EdgeAtlas_GrassOverDirt.png.meta")
 FOLDER_META_SOURCE = os.path.join(REPO, "Assets", "Textures", "Terrain", "EdgeTiles.meta")
 PREVIEW_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews", "fills_preview.png")

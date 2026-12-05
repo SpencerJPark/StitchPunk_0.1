@@ -10,9 +10,9 @@ public static class TerrainBiomeAssets
     public const string PaletteFolder = "Assets/Terrain/Palettes";
     const string SourcePalettePath = "Assets/Terrain/Palettes/TP_EdgeMock.asset";
     const string ForestScatterSetPath = "Assets/ScriptableObjects/Terrain/Features/ForestScatterSet.asset";
-    const string MeadowFillPath = "Assets/Textures/Terrain/Biomes/Fill_Meadow.png";
-    const string WheatFillPath = "Assets/Textures/Terrain/Biomes/Fill_Wheat.png";
-    public const string PloughedFillPath = "Assets/Textures/Terrain/Biomes/Fill_Ploughed.png";
+    const string MeadowFillPath = "Assets/Textures/Terrain/GroundFills/Fill_Meadow.png";
+    const string WheatFillPath = "Assets/Textures/Terrain/GroundFills/Fill_Wheat.png";
+    public const string PloughedFillPath = "Assets/Textures/Terrain/GroundFills/Fill_Ploughed.png";
 
     // Sorted by path, so a seed picks the same biome for a cell on every machine.
     public static List<TerrainBiome> LoadAllBiomes()

@@ -12,7 +12,7 @@ from PIL import Image
 
 import ground_fill_placeholders as fills
 
-OUTPUT_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "Textures", "Terrain", "Biomes")
+OUTPUT_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "Textures", "Terrain", "GroundFills")
 PREVIEW_FOLDER = fills.DEFAULT_PREVIEW_FOLDER
 
 MEADOW_BASE_COLOUR = (104, 128, 66)

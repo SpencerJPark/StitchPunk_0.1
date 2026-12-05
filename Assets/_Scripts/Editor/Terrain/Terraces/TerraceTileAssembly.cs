@@ -17,7 +17,7 @@ public static class TerraceTileAssembly
 
     const string CliffShaderName = "Painted/CliffFace";
     const string FallbackCliffShaderName = "Painted/Cliff";
-    const string WallTexturePath = "Assets/Textures/Terrain/Layers/T_Cliff.png";
+    const string WallTexturePath = "Assets/Textures/Terrain/GroundFills/T_Cliff.png";
     const string WallsLayerName = "Structures";
     static bool loggedMissingCliffFaceShader;
 
