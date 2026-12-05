@@ -90,6 +90,50 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void RailOnDryFlatGroundIsRailAtGroundCost()
+        {
+            TerrainNavCellInput input = FlatGround(3);
+            input.onRail = true;
+            TerrainNavCell cell = TerrainNavCellRules.Classify(input);
+            Assert.AreEqual(3, cell.cost);
+            Assert.AreEqual(TerrainSurface.Rail, cell.surface);
+        }
+
+        [Test]
+        public void RailUnderDeepWaterIsStillDeepWall()
+        {
+            TerrainNavCellInput input = FlatGround(1);
+            input.onRail = true;
+            input.deepWater = true;
+            TerrainNavCell cell = TerrainNavCellRules.Classify(input);
+            Assert.AreEqual(TerrainNavCellRules.WallCost, cell.cost);
+            Assert.AreEqual(TerrainSurface.Deep, cell.surface);
+        }
+
+        [Test]
+        public void RoadWinsOverRailAtLevelCrossing()
+        {
+            TerrainNavCellInput input = FlatGround(1);
+            input.onRoad = true;
+            input.roadCost = 2;
+            input.onRail = true;
+            TerrainNavCell cell = TerrainNavCellRules.Classify(input);
+            Assert.AreEqual(2, cell.cost);
+            Assert.AreEqual(TerrainSurface.Road, cell.surface);
+        }
+
+        [Test]
+        public void RailOnFiftyDegreeSlopeIsAWallAndNotRail()
+        {
+            TerrainNavCellInput input = FlatGround(1);
+            input.onRail = true;
+            input.slopeDegrees = 50f;
+            TerrainNavCell cell = TerrainNavCellRules.Classify(input);
+            Assert.AreEqual(TerrainNavCellRules.WallCost, cell.cost);
+            Assert.AreEqual(TerrainSurface.Normal, cell.surface);
+        }
+
+        [Test]
         public void BridgeClearsDeepWallToRoadAtGroundCost()
         {
             TerrainNavCellInput input = FlatGround(4);

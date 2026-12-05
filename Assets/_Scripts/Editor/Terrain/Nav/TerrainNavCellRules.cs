@@ -9,6 +9,7 @@ public struct TerrainNavCellInput
     public bool crossesTerraceWall;
     public bool crossesLowLedge;
     public bool onRoad;
+    public bool onRail;
     public byte groundCost;
     public byte roadCost;
 }
@@ -75,6 +76,13 @@ public static class TerrainNavCellRules
             }
             cell.cost = roadCellCost;
             cell.surface = TerrainSurface.Road;
+            return cell;
+        }
+        // Rail is ground-cost walkable but loses to every wall/water case above and to a road at a level crossing.
+        if (input.onRail)
+        {
+            cell.cost = isHeavySlope ? Math.Max(input.groundCost, HeavyCost) : input.groundCost;
+            cell.surface = TerrainSurface.Rail;
             return cell;
         }
         cell.cost = isHeavySlope ? Math.Max(input.groundCost, HeavyCost) : input.groundCost;
