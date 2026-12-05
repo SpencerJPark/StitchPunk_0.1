@@ -113,7 +113,7 @@ public sealed class TerrainRailCard
         }
         else if (lines == null || lines.Count == 0)
         {
-            AddLine(GoodLine, ToolkitStatusTone.Success);
+            AddLine(GoodLine, ToolkitStatusTone.Ok);
         }
         else
         {
