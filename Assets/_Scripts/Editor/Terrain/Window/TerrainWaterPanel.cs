@@ -6,6 +6,7 @@ using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.Splines;
 using UnityEngine.UIElements;
+using DotsAnimationToolkit.Editor;
 
 public sealed class TerrainWaterPanel : TerrainToolPanel
 {
@@ -15,12 +16,12 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
     const string DefaultProfilePath = DefaultProfileFolder + "/DefaultWaterProfile.asset";
     const string DefaultWaterMaterialPath = "Assets/Materials/Terrain/M_PaintedWater.mat";
 
-    readonly VisualElement riverListContainer = new VisualElement();
-    readonly VisualElement bodyListContainer = new VisualElement();
-    readonly VisualElement crossingListContainer = new VisualElement();
-    readonly VisualElement emptyState = new VisualElement();
-    readonly VisualElement detailGroup = new VisualElement();
-    readonly ObjectField profileField = new ObjectField("Profile");
+    readonly VisualElement listSurface = TerrainUiLists.MakeListSurface();
+    readonly VisualElement emptyHost = new VisualElement();
+    readonly VisualElement cardsHost = new VisualElement();
+    readonly VisualElement detailCard;
+    readonly ObjectField profileField = new ObjectField();
+    readonly VisualElement profileRow;
     readonly Label warningLabel = new Label();
     readonly Label riverWidthLabel = new Label();
     readonly Button useProfileWidthButton;
@@ -49,72 +50,57 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
 
     public TerrainWaterPanel()
     {
-        AddToClassList("terrain-panel");
+        style.flexGrow = 1f;
 
-        Label title = new Label("Water");
-        title.AddToClassList("terrain-panel-title");
-        Add(title);
+        VisualElement actions;
+        VisualElement body;
+        VisualElement pane = TerrainUi.MakePane("Water", out actions, out body);
+        Add(pane);
 
-        Label hint = new Label("Click a river in the Scene view to shape it. Water bodies are boxes, crossings keep a channel open for roads.");
-        hint.AddToClassList("terrain-panel-hint");
-        Add(hint);
+        actions.Add(TerrainUi.MakePrimary("New river", ToolkitIcons.Plus, "Add a river in front of the Scene view, then drag its dots or click its line to add more", CreateRiver));
+
+        body.Add(TerrainUi.MakeHint("Click a river in the Scene view to shape it. Water bodies are boxes, crossings keep a channel open for roads."));
 
         warningLabel.AddToClassList("terrain-warning");
-        Add(warningLabel);
+        body.Add(warningLabel);
 
-        Add(MakeSectionTitle("Rivers"));
-        Add(riverListContainer);
-        Add(MakeSectionTitle("Water Bodies"));
-        Add(bodyListContainer);
-        Add(MakeSectionTitle("Crossings"));
-        Add(crossingListContainer);
+        emptyHost.Add(TerrainUi.MakeEmpty("No water yet", "Create a river, a lake or sea, or a crossing to start.", "New river", CreateRiver));
 
-        emptyState.AddToClassList("terrain-empty");
-        Label emptyTitle = new Label("No water");
-        emptyTitle.AddToClassList("terrain-panel-title");
-        Label emptyWhy = new Label("Create a river, a lake or sea, or a crossing to start.");
-        emptyWhy.AddToClassList("terrain-panel-hint");
-        emptyState.Add(emptyTitle);
-        emptyState.Add(emptyWhy);
-        Add(emptyState);
+        VisualElement listCardBody;
+        VisualElement listCard = TerrainUi.MakeCard("In this scene", out listCardBody);
+        listCardBody.Add(listSurface);
+        cardsHost.Add(listCard);
 
-        VisualElement buttonRow = new VisualElement();
-        buttonRow.AddToClassList("terrain-row");
-        Button selectButton = new Button(FrameSelectedItem);
-        selectButton.text = "Select";
-        selectButton.AddToClassList("terrain-segment-button");
-        Button deleteButton = new Button(DeleteSelectedItem);
-        deleteButton.text = "Delete";
-        deleteButton.AddToClassList("terrain-segment-button");
-        buttonRow.Add(selectButton);
-        buttonRow.Add(deleteButton);
-        detailGroup.Add(buttonRow);
-
+        VisualElement detailCardBody;
+        detailCard = TerrainUi.MakeCard("Selected", out detailCardBody);
+        detailCardBody.Add(TerrainUi.MakeSecondary("Select", null, "Select it in the hierarchy and frame it in the Scene view", FrameSelectedItem));
         profileField.objectType = typeof(TerrainWaterProfile);
         profileField.allowSceneObjects = false;
-        profileField.AddToClassList("terrain-row");
+        profileField.AddToClassList("terrain-ellipsis-field");
         profileField.RegisterValueChangedCallback(OnProfileChanged);
-        detailGroup.Add(profileField);
-        riverWidthLabel.AddToClassList("terrain-panel-hint");
-        detailGroup.Add(riverWidthLabel);
-        useProfileWidthButton = MakeSegmentButton("Use profile width", UseProfileWidthOnSelectedRiver);
-        useProfileWidthButton.tooltip = "Drop this river's own widths and follow the profile's width curve again";
-        detailGroup.Add(useProfileWidthButton);
-        Add(detailGroup);
+        profileRow = ToolkitChrome.MakePropertyRow("Profile", profileField, "What this water looks like");
+        detailCardBody.Add(profileRow);
+        riverWidthLabel.AddToClassList("toolkit-hint");
+        detailCardBody.Add(riverWidthLabel);
+        useProfileWidthButton = TerrainUi.MakeGhost("Use profile width", null, "Drop this river's own widths and follow the profile's width curve again", UseProfileWidthOnSelectedRiver);
+        detailCardBody.Add(useProfileWidthButton);
+        detailCardBody.Add(TerrainUi.MakeDestructive("Delete", ToolkitIcons.Trash, "Delete the selected water item", DeleteSelectedItem));
+        cardsHost.Add(detailCard);
 
-        Button newRiverButton = new Button(CreateRiver);
-        newRiverButton.text = "New River";
-        newRiverButton.AddToClassList("terrain-primary-button");
-        Add(newRiverButton);
+        VisualElement actionsCardBody;
+        VisualElement actionsCard = TerrainUi.MakeCard("Actions", out actionsCardBody);
+        actionsCardBody.Add(TerrainUi.MakeSecondary("Rebake all water", null, "Rebake every tile under water", () => TerrainWaterBaker.RebakeAllWater(true)));
+        cardsHost.Add(actionsCard);
 
-        VisualElement createRow = new VisualElement();
-        createRow.AddToClassList("terrain-segment-row");
-        createRow.Add(MakeSegmentButton("New Water Body", CreateWaterBody));
-        createRow.Add(MakeSegmentButton("New Ford", () => CreateCrossing(TerrainCrossingKind.Ford)));
-        createRow.Add(MakeSegmentButton("New Bridge", () => CreateCrossing(TerrainCrossingKind.Bridge)));
-        Add(createRow);
+        VisualElement createCardBody;
+        VisualElement createCard = TerrainUi.MakeCard("Create", out createCardBody);
+        createCardBody.Add(TerrainUi.MakeSecondary("New water body", null, "Add a lake or sea box at the active tile", CreateWaterBody));
+        createCardBody.Add(TerrainUi.MakeSecondary("New ford", null, "Add a ford crossing at the Scene view pivot", () => CreateCrossing(TerrainCrossingKind.Ford)));
+        createCardBody.Add(TerrainUi.MakeSecondary("New bridge", null, "Add a bridge crossing at the Scene view pivot", () => CreateCrossing(TerrainCrossingKind.Bridge)));
 
-        Add(MakeSegmentButton("Rebake All Water", () => TerrainWaterBaker.RebakeAllWater(true)));
+        body.Add(emptyHost);
+        body.Add(cardsHost);
+        body.Add(createCard);
     }
 
     public override void OnShown()
@@ -176,21 +162,6 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
         RefreshLists();
     }
 
-    static Label MakeSectionTitle(string text)
-    {
-        Label label = new Label(text);
-        label.AddToClassList("terrain-panel-title");
-        return label;
-    }
-
-    static Button MakeSegmentButton(string text, System.Action onClick)
-    {
-        Button button = new Button(onClick);
-        button.text = text;
-        button.AddToClassList("terrain-segment-button");
-        return button;
-    }
-
     void RefreshLists()
     {
         TerrainRiver[] rivers = Object.FindObjectsByType<TerrainRiver>(FindObjectsInactive.Include);
@@ -204,22 +175,27 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
             else if (crossings.Length > 0) selectedItem = crossings[0];
         }
 
-        riverListContainer.Clear();
+        listSurface.Clear();
+        listSurface.Add(TerrainUiLists.MakeSectionLabel("Rivers"));
+        if (rivers.Length == 0) listSurface.Add(TerrainUiLists.MakeWrapLine("No rivers yet."));
         foreach (TerrainRiver river in rivers)
-            riverListContainer.Add(MakeRow(river, river.name + ", " + (river.profile != null ? river.profile.name : "no profile")));
+            listSurface.Add(MakeRow(river, river.profile != null ? river.profile.name : "no profile"));
 
-        bodyListContainer.Clear();
+        listSurface.Add(TerrainUiLists.MakeSectionLabel("Water bodies"));
+        if (bodies.Length == 0) listSurface.Add(TerrainUiLists.MakeWrapLine("No water bodies yet."));
         foreach (TerrainWaterBody body in bodies)
-            bodyListContainer.Add(MakeRow(body, body.name + ", level " + body.waterLevelMetres.ToString("0.##") + " m"));
+            listSurface.Add(MakeRow(body, "level " + body.waterLevelMetres.ToString("0.##") + " m"));
 
-        crossingListContainer.Clear();
+        listSurface.Add(TerrainUiLists.MakeSectionLabel("Crossings"));
+        if (crossings.Length == 0) listSurface.Add(TerrainUiLists.MakeWrapLine("No crossings yet."));
         foreach (TerrainCrossing crossing in crossings)
-            crossingListContainer.Add(MakeRow(crossing, crossing.name + ", " + crossing.kind));
+            listSurface.Add(MakeRow(crossing, crossing.kind.ToString()));
 
         int totalCount = rivers.Length + bodies.Length + crossings.Length;
-        emptyState.style.display = totalCount == 0 ? DisplayStyle.Flex : DisplayStyle.None;
-        detailGroup.style.display = selectedItem != null ? DisplayStyle.Flex : DisplayStyle.None;
-        profileField.style.display = SelectedItemHasProfile() ? DisplayStyle.Flex : DisplayStyle.None;
+        emptyHost.style.display = totalCount == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        cardsHost.style.display = totalCount == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+        detailCard.style.display = selectedItem != null ? DisplayStyle.Flex : DisplayStyle.None;
+        profileRow.style.display = SelectedItemHasProfile() ? DisplayStyle.Flex : DisplayStyle.None;
         profileField.SetValueWithoutNotify(GetSelectedProfile());
         RefreshRiverWidth();
 
@@ -234,13 +210,9 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
         }
     }
 
-    Button MakeRow(Component item, string text)
+    VisualElement MakeRow(Component item, string metaText)
     {
-        Button row = new Button(() => SelectItem(item));
-        row.text = text;
-        row.AddToClassList("terrain-list-row");
-        if (item == selectedItem) row.AddToClassList("terrain-list-row--selected");
-        return row;
+        return TerrainUiLists.MakeFlatRow(item.name, metaText, item == selectedItem, (ClickEvent clickEvent) => SelectItem(item));
     }
 
     bool SelectedItemHasProfile()

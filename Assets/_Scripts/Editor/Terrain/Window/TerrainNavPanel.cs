@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
+using DotsAnimationToolkit.Editor;
 using DotsMovementToolkit;
 using DotsMovementToolkit.Authoring;
 using UnityEditor;
@@ -15,14 +16,15 @@ public sealed class TerrainNavPanel : TerrainToolPanel
 
     static readonly List<string> DebugOverlayChoices = new List<string> { "Off", "Obstacles Only", "Full Grid" };
 
-    readonly Label summaryLabel = new Label();
     readonly Label blockedLabel = new Label();
     readonly Label heavyLabel = new Label();
     readonly Label shallowLabel = new Label();
     readonly Label roadLabel = new Label();
-    readonly Toggle autoBakeToggle = new Toggle("Rebake after road and water edits");
-    readonly PopupField<string> debugOverlayField = new PopupField<string>("Debug overlay", DebugOverlayChoices, 0);
-    readonly Label noGridHint = new Label("No NavGridAuthoring is loaded in the open scenes.");
+    readonly PopupField<string> debugOverlayField;
+    readonly VisualElement debugOverlayRow;
+    readonly Label noGridHint;
+    readonly Label statusLine;
+    readonly VisualElement tileCard;
     IVisualElementScheduledItem refreshTimer;
     IVisualElementScheduledItem debouncedBakeItem;
     bool subscribedToBakers;
@@ -33,43 +35,60 @@ public sealed class TerrainNavPanel : TerrainToolPanel
 
     public TerrainNavPanel()
     {
-        AddToClassList("terrain-panel");
+        style.flexGrow = 1f;
 
-        Label title = new Label("Nav");
-        title.AddToClassList("terrain-panel-title");
-        Add(title);
+        VisualElement actions;
+        VisualElement body;
+        VisualElement pane = TerrainUi.MakePane("Nav", out actions, out body);
+        Add(pane);
 
-        Label hint = new Label("Bakes each tile's walkable cost: slopes, water, roads, props on the wall layer.");
-        hint.AddToClassList("terrain-panel-hint");
-        Add(hint);
+        actions.Add(TerrainUi.MakePrimary("Bake this tile", ToolkitIcons.Plus, "Bake the walkable cost of the active tile: slopes, water, roads, props on the wall layer", BakeActiveTile));
 
-        summaryLabel.AddToClassList("terrain-warning");
-        Add(summaryLabel);
-        AddSummaryRow(blockedLabel);
-        AddSummaryRow(heavyLabel);
-        AddSummaryRow(shallowLabel);
-        AddSummaryRow(roadLabel);
+        statusLine = TerrainUiLists.MakeStatusLine(string.Empty);
+        body.Add(statusLine);
 
-        Button bakeThisTileButton = new Button(BakeActiveTile);
-        bakeThisTileButton.text = "Bake This Tile";
-        bakeThisTileButton.AddToClassList("terrain-primary-button");
-        Add(bakeThisTileButton);
+        VisualElement tileCardBody;
+        tileCard = TerrainUi.MakeCard("Active tile", out tileCardBody);
+        tileCardBody.Add(MakeCountRow("Blocked", blockedLabel, "Cells the wall layer blocks completely"));
+        tileCardBody.Add(MakeCountRow("Heavy", heavyLabel, "Cells that cost a lot to cross"));
+        tileCardBody.Add(MakeCountRow("Shallow", shallowLabel, "Shallow water cells"));
+        tileCardBody.Add(MakeCountRow("Road", roadLabel, "Road cells"));
+        body.Add(tileCard);
 
-        Button bakeAllButton = new Button(BakeAllAndRefresh);
-        bakeAllButton.text = "Bake All Open Tiles";
-        bakeAllButton.AddToClassList("terrain-segment-button");
-        Add(bakeAllButton);
+        VisualElement actionsCardBody;
+        VisualElement actionsCard = TerrainUi.MakeCard("Actions", out actionsCardBody);
+        actionsCardBody.Add(TerrainUi.MakeSecondary("Bake all open tiles", null, "Bake every tile in the open scenes", BakeAllAndRefresh));
+        body.Add(actionsCard);
 
-        autoBakeToggle.AddToClassList("terrain-row");
-        autoBakeToggle.SetValueWithoutNotify(EditorPrefs.GetBool(AutoBakeEditorPrefsKey, false));
-        autoBakeToggle.RegisterValueChangedCallback(OnAutoBakeToggled);
-        Add(autoBakeToggle);
-
-        debugOverlayField.AddToClassList("terrain-row");
+        VisualElement optionsCardBody;
+        VisualElement optionsCard = TerrainUi.MakeCard("Options", out optionsCardBody);
+        System.Action refreshAutoBakeToggle;
+        optionsCardBody.Add(TerrainUi.MakeToggleRow("Auto rebake", ReadAutoBake, WriteAutoBake, "Rebake after road and water edits", out refreshAutoBakeToggle));
+        debugOverlayField = new PopupField<string>(DebugOverlayChoices, 0);
+        debugOverlayField.AddToClassList("terrain-ellipsis-field");
         debugOverlayField.RegisterValueChangedCallback(OnDebugOverlayChanged);
-        Add(debugOverlayField);
-        noGridHint.AddToClassList("terrain-panel-hint");
-        Add(noGridHint);
+        debugOverlayRow = ToolkitChrome.MakePropertyRow("Debug overlay", debugOverlayField, "How the nav grid draws in the Scene view");
+        optionsCardBody.Add(debugOverlayRow);
+        noGridHint = TerrainUi.MakeHint("No NavGridAuthoring is loaded in the open scenes, so there is no debug overlay to set.");
+        optionsCardBody.Add(noGridHint);
+        body.Add(optionsCard);
+    }
+
+    VisualElement MakeCountRow(string labelText, Label valueLabel, string tooltip)
+    {
+        valueLabel.AddToClassList("terrain-ellipsis-label");
+        return ToolkitChrome.MakePropertyRow(labelText, valueLabel, tooltip);
+    }
+
+    bool ReadAutoBake()
+    {
+        return EditorPrefs.GetBool(AutoBakeEditorPrefsKey, false);
+    }
+
+    void WriteAutoBake(bool isEnabled)
+    {
+        EditorPrefs.SetBool(AutoBakeEditorPrefsKey, isEnabled);
+        UpdateBakerSubscription();
     }
 
     public override void OnShown()
@@ -87,21 +106,9 @@ public sealed class TerrainNavPanel : TerrainToolPanel
         if (debouncedBakeItem != null) debouncedBakeItem.Pause();
     }
 
-    void AddSummaryRow(Label rowLabel)
-    {
-        rowLabel.AddToClassList("terrain-row");
-        Add(rowLabel);
-    }
-
-    void OnAutoBakeToggled(ChangeEvent<bool> changeEvent)
-    {
-        EditorPrefs.SetBool(AutoBakeEditorPrefsKey, changeEvent.newValue);
-        UpdateBakerSubscription();
-    }
-
     void UpdateBakerSubscription()
     {
-        SetBakerSubscription(autoBakeToggle.value);
+        SetBakerSubscription(ReadAutoBake());
     }
 
     void SetBakerSubscription(bool shouldSubscribe)
@@ -166,11 +173,9 @@ public sealed class TerrainNavPanel : TerrainToolPanel
 
         if (!HasBakedArrays(activeAuthoring))
         {
-            summaryLabel.text = "Not baked";
-            blockedLabel.text = string.Empty;
-            heavyLabel.text = string.Empty;
-            shallowLabel.text = string.Empty;
-            roadLabel.text = string.Empty;
+            bool hasActiveTile = TerrainTilesPanel.TryGetActiveTile(out activeTile);
+            TerrainUiLists.SetLineText(statusLine, hasActiveTile ? "Active tile not baked. " + bakedTileCount + " open tiles baked." : "No tile open. " + bakedTileCount + " open tiles baked.", ToolkitStatusTone.Warning);
+            tileCard.style.display = DisplayStyle.None;
             return;
         }
 
@@ -190,11 +195,12 @@ public sealed class TerrainNavPanel : TerrainToolPanel
             if (surfaceValue == (byte)TerrainSurface.Shallow) shallowCount++;
             else if (surfaceValue == (byte)TerrainSurface.Road) roadCount++;
         }
-        summaryLabel.text = string.Empty;
-        blockedLabel.text = "Blocked: " + blockedCount;
-        heavyLabel.text = "Heavy: " + heavyCount;
-        shallowLabel.text = "Shallow: " + shallowCount;
-        roadLabel.text = "Road: " + roadCount;
+        TerrainUiLists.SetLineText(statusLine, "Active tile baked. " + bakedTileCount + " open tiles baked.", ToolkitStatusTone.Neutral);
+        tileCard.style.display = DisplayStyle.Flex;
+        blockedLabel.text = blockedCount.ToString();
+        heavyLabel.text = heavyCount.ToString();
+        shallowLabel.text = shallowCount.ToString();
+        roadLabel.text = roadCount.ToString();
     }
 
     static bool HasBakedArrays(TerrainTileNavAuthoring tileAuthoring)
@@ -208,7 +214,7 @@ public sealed class TerrainNavPanel : TerrainToolPanel
     {
         NavGridAuthoring[] grids = Object.FindObjectsByType<NavGridAuthoring>(FindObjectsInactive.Exclude);
         bool hasGrid = grids.Length > 0;
-        debugOverlayField.style.display = hasGrid ? DisplayStyle.Flex : DisplayStyle.None;
+        debugOverlayRow.style.display = hasGrid ? DisplayStyle.Flex : DisplayStyle.None;
         noGridHint.style.display = hasGrid ? DisplayStyle.None : DisplayStyle.Flex;
         if (hasGrid)
         {
