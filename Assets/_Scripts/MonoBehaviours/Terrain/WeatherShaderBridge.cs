@@ -20,6 +20,9 @@ public class WeatherShaderBridge : MonoBehaviour
     [Range(0f, 1f)] public float defaultWindStrength = 0.35f;
     [Range(0f, 1f)] public float defaultGustiness = 0.5f;
 
+    // Editor preview of wind (x = direction degrees, y = strength, z = gustiness); null = off.
+    public static Vector3? EditorWindOverride;
+
     World queriedWorld;
     EntityQuery weatherStateQuery;
 
@@ -61,6 +64,15 @@ public class WeatherShaderBridge : MonoBehaviour
             windDirection = new float2(math.cos(radians), math.sin(radians));
             windStrength = defaultWindStrength;
             gustiness = defaultGustiness;
+        }
+
+        if (EditorWindOverride.HasValue)
+        {
+            Vector3 windOverride = EditorWindOverride.Value;
+            float overrideRadians = math.radians(windOverride.x);
+            windDirection = new float2(math.cos(overrideRadians), math.sin(overrideRadians));
+            windStrength = windOverride.y;
+            gustiness = windOverride.z;
         }
 
         float directionLength = math.length(windDirection);

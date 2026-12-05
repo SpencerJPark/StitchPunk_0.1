@@ -50,7 +50,74 @@ public static class TerrainLookApplier
     private static double flushDueTime;
     private static bool updateHookRegistered;
 
+    private const double PlantAssignmentDebounceSeconds = 1.0;
+    private const double AtlasRebuildDebounceSeconds = 0.5;
+
+    private static readonly HashSet<TerrainPalette> palettesWithPlantRebakePending = new HashSet<TerrainPalette>();
+    private static GroundPlantSet atlasRebuildPlantSet;
+    private static bool atlasRebuildPending;
+    private static double atlasRebuildDueTime;
+    private static bool atlasHookRegistered;
+    private static bool lastReportedBusy;
+
     public static event Action StaleTilesChanged;
+    public static event Action BusyChanged;
+    public static event Action AtlasRebuilt;
+
+    public static bool IsBusy
+    {
+        get { return palettesWithPlantRebakePending.Count > 0 || atlasRebuildPending; }
+    }
+
+    public static int BusyTileCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (TerrainTile tile in UnityEngine.Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
+            {
+                if (tile.palette != null && palettesWithPlantRebakePending.Contains(tile.palette)) count++;
+            }
+            return count;
+        }
+    }
+
+    public static void RequestAtlasRebuild(GroundPlantSet plantSet)
+    {
+        if (plantSet == null) return;
+        atlasRebuildPlantSet = plantSet;
+        atlasRebuildPending = true;
+        atlasRebuildDueTime = EditorApplication.timeSinceStartup + AtlasRebuildDebounceSeconds;
+        if (!atlasHookRegistered)
+        {
+            atlasHookRegistered = true;
+            EditorApplication.update += RebuildAtlasWhenDue;
+        }
+        RaiseBusyChangedIfFlipped();
+    }
+
+    private static void RebuildAtlasWhenDue()
+    {
+        if (EditorApplication.timeSinceStartup < atlasRebuildDueTime) return;
+        EditorApplication.update -= RebuildAtlasWhenDue;
+        atlasHookRegistered = false;
+        GroundPlantSet plantSet = atlasRebuildPlantSet;
+        atlasRebuildPlantSet = null;
+        if (plantSet != null) GrassCardShapeSetBuilder.RebuildAtlas(plantSet);
+        atlasRebuildPending = false;
+        Action rebuilt = AtlasRebuilt;
+        if (rebuilt != null) rebuilt();
+        RaiseBusyChangedIfFlipped();
+    }
+
+    private static void RaiseBusyChangedIfFlipped()
+    {
+        bool busyNow = IsBusy;
+        if (busyNow == lastReportedBusy) return;
+        lastReportedBusy = busyNow;
+        Action changed = BusyChanged;
+        if (changed != null) changed();
+    }
 
     public static int StaleTileCount
     {
@@ -90,7 +157,12 @@ public static class TerrainLookApplier
         TerrainLookWork incoming = DecideWork(kind);
         TerrainLookWork existing;
         pendingWorkByPalette[palette] = pendingWorkByPalette.TryGetValue(palette, out existing) ? MergeWork(existing, incoming) : incoming;
-        flushDueTime = EditorApplication.timeSinceStartup + DebounceSeconds;
+        flushDueTime = EditorApplication.timeSinceStartup + (incoming.rebakeGrassCover ? PlantAssignmentDebounceSeconds : DebounceSeconds);
+        if (incoming.rebakeGrassCover)
+        {
+            palettesWithPlantRebakePending.Add(palette);
+            RaiseBusyChangedIfFlipped();
+        }
         if (updateHookRegistered) return;
         updateHookRegistered = true;
         EditorApplication.update += FlushWhenDebounceElapsed;
@@ -173,9 +245,17 @@ public static class TerrainLookApplier
 
         List<KeyValuePair<TerrainPalette, TerrainLookWork>> workItems = new List<KeyValuePair<TerrainPalette, TerrainLookWork>>(pendingWorkByPalette);
         pendingWorkByPalette.Clear();
-        foreach (KeyValuePair<TerrainPalette, TerrainLookWork> workItem in workItems)
+        try
         {
-            if (workItem.Key != null) ApplyWorkToAllTiles(workItem.Key, workItem.Value);
+            foreach (KeyValuePair<TerrainPalette, TerrainLookWork> workItem in workItems)
+            {
+                if (workItem.Key != null) ApplyWorkToAllTiles(workItem.Key, workItem.Value);
+            }
+        }
+        finally
+        {
+            palettesWithPlantRebakePending.Clear();
+            RaiseBusyChangedIfFlipped();
         }
     }
 
@@ -219,11 +299,21 @@ public static class TerrainLookApplier
 
         if (work.reapplyGroundMaterial)
         {
-            foreach (TerrainLookTileProbe probe in toApplyNow)
+            try
             {
-                TerrainTile tile = openTilesByCoordinate[probe.coordinate];
-                ApplyPaletteToTileMaterial(tile);
-                if (work.rebakeGrassCover) GrassCoverGridBaker.BakeTile(tile);
+                for (int probeIndex = 0; probeIndex < toApplyNow.Count; probeIndex++)
+                {
+                    TerrainLookTileProbe probe = toApplyNow[probeIndex];
+                    TerrainTile tile = openTilesByCoordinate[probe.coordinate];
+                    ApplyPaletteToTileMaterial(tile);
+                    if (!work.rebakeGrassCover) continue;
+                    EditorUtility.DisplayProgressBar("Terrain look", "Rebaking plants on tile " + probe.coordinate.x + ", " + probe.coordinate.y, probeIndex / (float)toApplyNow.Count);
+                    GrassCoverGridBaker.BakeTile(tile);
+                }
+            }
+            finally
+            {
+                if (work.rebakeGrassCover) EditorUtility.ClearProgressBar();
             }
         }
 
