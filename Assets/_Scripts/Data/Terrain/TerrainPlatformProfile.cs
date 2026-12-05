@@ -77,6 +77,10 @@ public class TerrainPlatformProfile : ScriptableObject
     [Tooltip("Grass carpet cards per square metre this platform may draw; a layer's own density is clamped to it. Existing assets that never saved this read the PC default.")]
     public float maxGrassCardsPerSquareMetre = 8f;
 
+    [Min(1)]
+    [Tooltip("Hard cap on grass chunks kept alive, nearest the view centre first. Existing assets that never saved this read the PC default.")]
+    public int maxGrassRingChunkCount = 400;
+
     [Min(1f)]
     [Tooltip("Camera distance past which the whole grass carpet has shrunk to nothing.")]
     public float grassFadeOutDistanceMetres = 120f;
@@ -124,6 +128,7 @@ public class TerrainPlatformProfile : ScriptableObject
                 profile.targetFrameMilliseconds = 16.6f;
                 profile.maxInteractablePropsPerTile = 300;
                 profile.maxGrassCardsPerSquareMetre = 5f;
+                profile.maxGrassRingChunkCount = 400;
                 profile.grassFadeOutDistanceMetres = 90f;
                 break;
             case TerrainPlatformTier.Switch:
@@ -142,6 +147,7 @@ public class TerrainPlatformProfile : ScriptableObject
                 profile.targetFrameMilliseconds = 33.3f;
                 profile.maxInteractablePropsPerTile = 150;
                 profile.maxGrassCardsPerSquareMetre = 3f;
+                profile.maxGrassRingChunkCount = 200;
                 profile.grassFadeOutDistanceMetres = 60f;
                 break;
             default:

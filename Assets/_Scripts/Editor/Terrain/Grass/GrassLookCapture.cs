@@ -1414,7 +1414,7 @@ public static partial class GrassLookCapture
         if (carpetRenderer != null)
         {
             doneReport.AppendLine("grass ring: activeChunks=" + carpetRenderer.ActiveChunkCount + " wantedChunks=" + carpetRenderer.WantedChunkCount
-                + " maxRingChunkCount=" + carpetRenderer.maxRingChunkCount);
+                + " maxRingChunkCount=" + TerrainPlatformProfile.Active.maxGrassRingChunkCount);
         }
     }
 
