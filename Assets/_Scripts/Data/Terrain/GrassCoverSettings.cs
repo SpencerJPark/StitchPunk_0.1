@@ -31,6 +31,8 @@ public class GrassCoverSettings : ScriptableObject
 {
     [Tooltip("Card shapes and accent slices the carpet draws from.")]
     public GrassCardShapeSet shapeSet;
+    [Tooltip("Set by the Ground Plant Set builder. When this set holds this cover, the carpet draws from the set's one atlas instead of the shape set's own array.")]
+    public GroundPlantSet plantSet;
     [Min(0f), Tooltip("Card density; 0 grows nothing.")]
     public float cardsPerSquareMetre = 6f;
     [Min(0.01f), Tooltip("Width of one grass card in metres.")]
