@@ -47,6 +47,7 @@ public static class GrassCoverGridBaker
     {
         TerrainTileSampler sampler = new TerrainTileSampler(tile, true);
         BakeFromSampler(tile.tileData, sampler);
+        if (tile.palette != null) tile.tileData.palette = tile.palette;
     }
 
     [MenuItem("Stitch Punk/Terrain/Grass/Rebake Grass Cover On Open Tiles")]
