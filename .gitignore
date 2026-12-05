@@ -119,3 +119,11 @@ Packages/playtest-copilot/Tools~/transcribe/.venv/
 
 # Look-round preview images written by Tools/terrain_edge_mock scripts
 Tools/terrain_edge_mock/previews/
+
+# Throwaway per-biome test world written by the Look tab biome test
+Assets/Scenes/_BiomeTest.unity
+Assets/Scenes/_BiomeTest.unity.meta
+Assets/Scenes/SubScenes/_BiomeTest_Sub.unity
+Assets/Scenes/SubScenes/_BiomeTest_Sub.unity.meta
+Assets/Terrain/_BiomeTest/
+Assets/Terrain/_BiomeTest.meta

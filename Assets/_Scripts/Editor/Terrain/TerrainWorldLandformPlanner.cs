@@ -128,6 +128,88 @@ public static class TerrainWorldLandformPlanner
             pondAttemptsLeft--;
             TryPlacePond(ref random, profile, recipe, occupied, biomeContext);
         }
+
+        AddRaisedBandPlateaus(profile, recipe);
+    }
+
+    // Draws no random numbers, so worlds without biome stacks plan exactly as before. Outlines are counter-clockwise, the same winding
+    // BuildLobedOutline gives (positive SignedArea), which is what the traced footprint outlines already are.
+    private static void AddRaisedBandPlateaus(TerrainGenerationProfile profile, TerrainWorldRecipe recipe)
+    {
+        if (profile.biomes == null || profile.biomes.Count == 0) return;
+        const float GridSpacingMetres = 8f;
+        const float StampRadiusMetres = 5.7f;
+        const float MinimumOutlineAreaSquareMetres = 150f;
+
+        float edgeLimit = recipe.worldHalfExtentMetres - WorldEdgeMarginMetres;
+        if (edgeLimit <= 0f) return;
+        int maximumOutlineCount = 6 * recipe.tilesPerSide * recipe.tilesPerSide;
+        int gridPointsPerSide = Mathf.FloorToInt(edgeLimit * 2f / GridSpacingMetres) + 1;
+
+        for (int biomeIndex = 0; biomeIndex < profile.biomes.Count; biomeIndex++)
+        {
+            TerrainBiome biome = profile.biomes[biomeIndex];
+            List<TerrainBiomeBands.RaisedBand> raisedBands = TerrainBiomeBands.RaisedBands(biome);
+            if (raisedBands == null || raisedBands.Count == 0) continue;
+
+            for (int bandIndex = 0; bandIndex < raisedBands.Count; bandIndex++)
+            {
+                TerrainBiomeBands.RaisedBand band = raisedBands[bandIndex];
+                TerrainPlateauFootprint footprint = new TerrainPlateauFootprint(
+                    new Unity.Mathematics.float2(-edgeLimit, -edgeLimit), new Unity.Mathematics.float2(edgeLimit, edgeLimit));
+                for (int gridZ = 0; gridZ < gridPointsPerSide; gridZ++)
+                {
+                    for (int gridX = 0; gridX < gridPointsPerSide; gridX++)
+                    {
+                        float pointX = -edgeLimit + gridX * GridSpacingMetres;
+                        float pointZ = -edgeLimit + gridZ * GridSpacingMetres;
+                        if (!ReferenceEquals(TerrainBiomeLookup.BiomeAt(profile.biomes, profile.seed, new Vector2(pointX, pointZ)).biome, biome)) continue;
+                        float bandNoise01 = TerrainBiomeBands.Noise01(band.shape, profile.seed, pointX, pointZ);
+                        if (bandNoise01 < band.lower01 || bandNoise01 >= band.upper01) continue;
+                        footprint.StampDisc(new Unity.Mathematics.float2(pointX, pointZ), StampRadiusMetres, true);
+                    }
+                }
+
+                List<List<Unity.Mathematics.float2>> outlines = footprint.TraceControlOutlines();
+                List<TerrainRecipePlateau> bandPlateaus = new List<TerrainRecipePlateau>();
+                for (int outlineIndex = 0; outlineIndex < outlines.Count; outlineIndex++)
+                {
+                    List<Unity.Mathematics.float2> outline = outlines[outlineIndex];
+                    float signedArea = TerrainPlateauFootprint.SignedArea(outline);
+                    if (Mathf.Abs(signedArea) < MinimumOutlineAreaSquareMetres) continue;
+                    if (signedArea < 0f) outline.Reverse();
+
+                    Vector2 centre = Vector2.zero;
+                    List<Vector2> outlineWorld = new List<Vector2>(outline.Count);
+                    for (int pointIndex = 0; pointIndex < outline.Count; pointIndex++)
+                    {
+                        Vector2 point = new Vector2(outline[pointIndex].x, outline[pointIndex].y);
+                        outlineWorld.Add(point);
+                        centre += point;
+                    }
+                    centre /= outline.Count;
+                    if (centre.magnitude < CampKeepClearMetres) continue;
+
+                    float boundingRadius = 0f;
+                    for (int pointIndex = 0; pointIndex < outlineWorld.Count; pointIndex++)
+                        boundingRadius = Mathf.Max(boundingRadius, Vector2.Distance(outlineWorld[pointIndex], centre));
+                    bandPlateaus.Add(new TerrainRecipePlateau
+                    {
+                        kind = TerrainRecipePlateauKind.LowPlateau,
+                        outlineWorld = outlineWorld,
+                        centreWorld = centre,
+                        boundingRadiusMetres = boundingRadius,
+                        heightMetres = band.heightMetres,
+                        paintsTop = false,
+                    });
+                }
+
+                // Outlines come largest first, so the cap keeps the biggest.
+                int keptCount = Mathf.Min(bandPlateaus.Count, maximumOutlineCount);
+                for (int keptIndex = 0; keptIndex < keptCount; keptIndex++)
+                    recipe.plateaus.Add(bandPlateaus[keptIndex]);
+            }
+        }
     }
 
     // Null when the profile has no biomes, which keeps the original world-wide counts and random draws.
