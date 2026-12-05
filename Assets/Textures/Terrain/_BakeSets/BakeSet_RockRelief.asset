@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d349fcfbf7cd67b44b76a0b16d4b509a, type: 3}
+  m_Name: BakeSet_RockRelief
+  m_EditorClassIdentifier: StitchPunk.Editor::TerrainBakeSet
+  kind: 2
+  sourceSlot: 3
+  sources:
+  - label: Normal x
+    image: {fileID: 2800000, guid: 7116a3e089063f449b5b212068b30698, type: 3}
+    sourceChannel: 0
+    defaultValue: 0
+  - label: Normal y
+    image: {fileID: 2800000, guid: 7116a3e089063f449b5b212068b30698, type: 3}
+    sourceChannel: 1
+    defaultValue: 0
+  - label: Cavity
+    image: {fileID: 2800000, guid: a4fae35e4258ceb4a850a7a6231e461b, type: 3}
+    sourceChannel: 0
+    defaultValue: 0
+  - label: Top wrap
+    image: {fileID: 2800000, guid: 1c37cddb914a50e439ed22a773872856, type: 3}
+    sourceChannel: 0
+    defaultValue: 0
+  sliceWidth: 2048
+  sliceHeight: 1024
+  atlasGutterPixels: 4
+  outputIsColour: 0
+  pointFiltered: 0
+  bakedTexture: {fileID: 0}
+  atlasCellUvRects: []
+  bakedSourceHash: 
