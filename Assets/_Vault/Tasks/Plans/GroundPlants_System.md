@@ -189,3 +189,5 @@ layer-to-plant-id vector (`_GroundLayerPlantIds`, written with the palette in `T
 which is the "same per-tile lookup" the spec asks for: the tile material already carries its own palette, so per-tile palettes
 need no texture; (3) the first-wins fold is replaced by the layer-to-plant map, so two layers of one kind keep their own tones.
 The cover grid layout does not change (it stores a layer; the layer's cover gives the plant id per tile).
+
+**2026-12-05 Phase 5 built (tw-g5), not played.** Per-tile palettes: TerrainTileData.palette (written by GrassCoverGridBaker.BakeTile and GrassWorldSetup.WritePalettesIntoTileDataOfOpenWorldAndReport); the carpet resolves layer-to-plant ids per tile (GrassCarpetRenderer.ResolvePlantIdPerLayer; tile palette, then tileData.palette, then carpet palette); layerSettings is tileSlot*5+layer. Legacy length-2 tone globals deleted; ground tint reads _GroundLayerPlantIds/_GroundLayerPlantIdSpecial plus the length-16 _StitchPlantTone* and _StitchPlantGroundTone tables. A cover must be in the set with a built atlas to tint the ground.
