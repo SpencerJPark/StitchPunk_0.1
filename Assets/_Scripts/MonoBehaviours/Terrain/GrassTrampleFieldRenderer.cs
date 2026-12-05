@@ -38,6 +38,7 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
 
     const int StampCapacity = 4096;
     const float FocusRayMaxDistanceMetres = 120f;
+    const float FarViewFocusRayMaxDistanceMetres = 2000f;
     const float MaxStepDeltaSeconds = 0.5f;
     const int RollingStepTimestampCount = 16;
 
@@ -112,9 +113,8 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
             if (currentField == null) return;
         }
 
-        // The far view's camera looks from hundreds of metres away (and is still far for a moment after the zoom value is back at zero),
-        // which would scroll every press out of the window; hold the field instead.
-        if (Application.isPlaying && (StrategicZoomState.Mix01 > 0f || focusIsBeyondRayReach))
+        // A view ray that never reaches the ground has no real focus; stepping on it would scroll every press out of the window.
+        if (focusIsBeyondRayReach)
         {
             accumulatedSeconds = 0f;
             return;
@@ -318,12 +318,15 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
         if (activeCamera == null) return false;
 
         Ray viewRay = activeCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+        // In play the far view looks at the same ground point from hundreds of metres back, so the window stays on that point and keeps taking presses.
+        float rayReachMetres = Application.isPlaying ? FarViewFocusRayMaxDistanceMetres : FocusRayMaxDistanceMetres;
         float rayDistance = FocusRayMaxDistanceMetres;
+        focusIsBeyondRayReach = false;
         if (viewRay.direction.y < -0.01f)
         {
             float planeDistance = (groundPlaneHeightMetres - viewRay.origin.y) / viewRay.direction.y;
-            if (planeDistance > 0f) rayDistance = math.min(planeDistance, FocusRayMaxDistanceMetres);
-            focusIsBeyondRayReach = planeDistance > FocusRayMaxDistanceMetres;
+            if (planeDistance > 0f) rayDistance = math.min(planeDistance, rayReachMetres);
+            focusIsBeyondRayReach = Application.isPlaying && planeDistance > rayReachMetres;
         }
         Vector3 groundPoint = viewRay.origin + viewRay.direction * rayDistance;
         focusXZ = new float2(groundPoint.x, groundPoint.z);

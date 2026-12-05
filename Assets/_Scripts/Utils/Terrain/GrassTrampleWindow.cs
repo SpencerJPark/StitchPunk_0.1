@@ -3,8 +3,9 @@ using Unity.Mathematics;
 // Pure maths for the square trample-field window that follows the camera focus in whole-texel steps.
 public static class GrassTrampleWindow
 {
-    public const int DefaultTexelsPerSide = 256;
-    public const float DefaultWindowSizeMetres = 64f;
+    // 128 m at 0.25 m a texel: wide enough that a trail walked in the far view is still there well behind the walker.
+    public const int DefaultTexelsPerSide = 512;
+    public const float DefaultWindowSizeMetres = 128f;
 
     public static float TexelSizeMetres(float windowSizeMetres, int texelsPerSide)
     {
