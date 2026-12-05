@@ -265,7 +265,7 @@ public sealed class TerrainScatterPanel : TerrainToolPanel
         return AssetDatabase.LoadAssetAtPath<TerrainScatterSet>(AssetDatabase.GUIDToAssetPath(guids[0]));
     }
 
-    void OnSetChanged(ChangeEvent<Object> changeEvent)
+    void OnSetChanged(ChangeEvent<UnityEngine.Object> changeEvent)
     {
         BrushState.activeScatterSet = changeEvent.newValue as TerrainScatterSet;
         BrushState.scatterRuleIndex = 0;

@@ -49,7 +49,7 @@ public sealed class TerrainDecalPanel : TerrainToolPanel
         VisualElement pane = TerrainUi.MakePane("Decals", out actions, out body);
         Add(pane);
 
-        scatterTileButton = TerrainUi.MakePrimary("Scatter Tile", ToolkitIcons.Plus, "Scatter the decal set across the open tile", ScatterActiveTile);
+        scatterTileButton = TerrainUi.MakePrimary("Scatter Tile", null, "Scatter the decal set across the open tile", ScatterActiveTile);
         actions.Add(scatterTileButton);
 
         body.Add(TerrainUi.MakeHint("Stamp or erase decals under the brush, or drag a region to scatter the set across it."));
