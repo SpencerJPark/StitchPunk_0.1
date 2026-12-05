@@ -209,6 +209,11 @@ public static class TerrainRoadBaker
     // The tile cache is only valid during a bake, so it is cleared on both sides of an overlay sample.
     public static Vector3[] SampleRailDeckPoints(TerrainRail rail)
     {
+        if (rail == null || rail.profile == null || rail.Container == null)
+        {
+            return new Vector3[0];
+        }
+
         tileDataCache.Clear();
         Vector3[] deckPoints = SampleSmoothedPoints(rail.Container, rail.profile.heightSmoothingMetres);
         tileDataCache.Clear();

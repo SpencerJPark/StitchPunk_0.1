@@ -64,8 +64,9 @@ public class TerrainRailGraphAuthoring : MonoBehaviour
                 for (int sampleIndex = 0; sampleIndex <= segmentCount; sampleIndex++)
                 {
                     float normalizedTime = (float)sampleIndex / segmentCount;
-                    float3 localPosition = container.EvaluatePosition(splineIndex, normalizedTime);
-                    samples.Add(rail.transform.TransformPoint(localPosition));
+                    // SplineContainer.EvaluatePosition already returns world space
+                    float3 worldPosition = container.EvaluatePosition(splineIndex, normalizedTime);
+                    samples.Add(worldPosition);
                 }
             }
 
