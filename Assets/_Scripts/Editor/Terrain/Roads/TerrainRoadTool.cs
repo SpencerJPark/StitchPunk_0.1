@@ -32,6 +32,7 @@ public static class TerrainRoadTool
     private static bool isActive;
     private static TerrainSplineStrip selectedStrip;
     private static bool editsRivers;
+    private static bool editsRail;
     private static int selectedKnotIndex = -1;
     private static SceneView lastSceneView;
 
@@ -114,12 +115,41 @@ public static class TerrainRoadTool
                 return;
             }
 
+            if (value)
+            {
+                editsRail = false;
+            }
+
             editsRivers = value;
             cachedRoads = FindRoads();
             roadListRefreshTime = EditorApplication.timeSinceStartup;
             SelectedStrip = null;
         }
     }
+
+    public static bool EditsRail
+    {
+        get => editsRail;
+        set
+        {
+            if (editsRail == value)
+            {
+                return;
+            }
+
+            if (value)
+            {
+                editsRivers = false;
+            }
+
+            editsRail = value;
+            cachedRoads = FindRoads();
+            roadListRefreshTime = EditorApplication.timeSinceStartup;
+            SelectedStrip = null;
+        }
+    }
+
+    public static TerrainRail SelectedRail => selectedStrip as TerrainRail;
 
     public static TerrainRoad SelectedRoad
     {
@@ -179,6 +209,7 @@ public static class TerrainRoadTool
     public static TerrainRoad CreateRoadInFrontOfSceneView()
     {
         EditsRivers = false;
+        EditsRail = false;
         SceneView view = lastSceneView != null ? lastSceneView : SceneView.lastActiveSceneView;
         Vector3 centre = view != null ? view.pivot : Vector3.zero;
         Vector3 rightFlat = Vector3.right;
@@ -229,6 +260,59 @@ public static class TerrainRoadTool
         return road;
     }
 
+    public static TerrainRail CreateRailInFrontOfSceneView()
+    {
+        EditsRail = true;
+        SceneView view = lastSceneView != null ? lastSceneView : SceneView.lastActiveSceneView;
+        Vector3 centre = view != null ? view.pivot : Vector3.zero;
+        Vector3 rightFlat = Vector3.right;
+        if (view != null && view.camera != null)
+        {
+            Transform cameraTransform = view.camera.transform;
+            Vector3 flattened = Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up);
+            if (flattened.sqrMagnitude > 0.0001f)
+            {
+                rightFlat = flattened.normalized;
+            }
+
+            Ray centreRay = view.camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            Vector3 groundPoint;
+            if (TerrainBrushOverlay.TryRaycastGround(centreRay, out groundPoint))
+            {
+                centre = groundPoint;
+            }
+        }
+
+        Vector3 startPoint = SnapToGroundOrKeep(centre - rightFlat * (NewRoadLengthMetres * 0.5f));
+        Vector3 endPoint = SnapToGroundOrKeep(centre + rightFlat * (NewRoadLengthMetres * 0.5f));
+
+        GameObject railObject = new GameObject("Rail", typeof(TerrainRail));
+        SceneManager.MoveGameObjectToScene(railObject, SceneManager.GetActiveScene());
+        railObject.transform.position = Vector3.zero;
+        TerrainRail rail = railObject.GetComponent<TerrainRail>();
+        Spline spline = rail.Container.Spline;
+        if (spline != null)
+        {
+            spline.Clear();
+            spline.Add(new float3(startPoint.x, startPoint.y, startPoint.z), TangentMode.AutoSmooth);
+            spline.Add(new float3(endPoint.x, endPoint.y, endPoint.z), TangentMode.AutoSmooth);
+        }
+
+        string[] profileGuids = AssetDatabase.FindAssets("t:TerrainRailProfile");
+        if (profileGuids.Length > 0)
+        {
+            rail.profile = AssetDatabase.LoadAssetAtPath<TerrainRailProfile>(AssetDatabase.GUIDToAssetPath(profileGuids[0]));
+        }
+
+        Undo.RegisterCreatedObjectUndo(railObject, "Create Rail");
+        cachedRoads = FindRoads();
+        roadListRefreshTime = EditorApplication.timeSinceStartup;
+        SelectedStrip = rail;
+        IsActive = true;
+        EditorUtility.SetDirty(rail);
+        return rail;
+    }
+
     private static Vector3 SnapToGroundOrKeep(Vector3 point)
     {
         Ray downRay = new Ray(new Vector3(point.x, point.y + 5000f, point.z), Vector3.down);
@@ -238,6 +322,11 @@ public static class TerrainRoadTool
 
     private static TerrainSplineStrip[] FindRoads()
     {
+        if (editsRail)
+        {
+            return UnityEngine.Object.FindObjectsByType<TerrainRail>(FindObjectsSortMode.None);
+        }
+
         if (editsRivers)
         {
             return UnityEngine.Object.FindObjectsByType<TerrainRiver>(FindObjectsSortMode.None);
@@ -1095,6 +1184,11 @@ public static class TerrainRoadTool
 
         Handles.color = SelectedLineColour;
         Handles.DrawAAPolyLine(4f, selectedSamples.ToArray());
+
+        if (SelectedRail != null)
+        {
+            TerrainRailConstraintOverlay.DrawInSceneView(SelectedRail);
+        }
 
         for (int knotIndex = 0; knotIndex < knotWorldPositions.Count; knotIndex++)
         {

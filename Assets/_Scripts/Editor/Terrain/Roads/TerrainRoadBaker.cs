@@ -6,7 +6,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-// Turns TerrainRoad splines into per-tile road masks and height deltas. Decal scattering along roads is phase P6.
+// Turns TerrainRoad splines into per-tile road masks and height deltas; TerrainRail beds ride the same pass as extra stamps. Decal scattering along roads is phase P6.
 [InitializeOnLoad]
 public static class TerrainRoadBaker
 {
@@ -16,6 +16,7 @@ public static class TerrainRoadBaker
     private const int ProgressBarTileThreshold = 2;
 
     private static readonly Dictionary<TerrainRoad, Bounds> lastBounds = new Dictionary<TerrainRoad, Bounds>();
+    private static readonly Dictionary<TerrainRail, Bounds> lastRailBounds = new Dictionary<TerrainRail, Bounds>();
     private static readonly List<Bounds> pendingAffectedBounds = new List<Bounds>();
     private static readonly HashSet<Vector2Int> staleTiles = new HashSet<Vector2Int>();
     private static readonly Dictionary<Vector2Int, TerrainTileData> tileDataCache = new Dictionary<Vector2Int, TerrainTileData>();
@@ -30,6 +31,8 @@ public static class TerrainRoadBaker
     {
         TerrainRoadEvents.RoadChanged -= OnRoadChanged;
         TerrainRoadEvents.RoadChanged += OnRoadChanged;
+        TerrainRailEvents.RailChanged -= OnRailChanged;
+        TerrainRailEvents.RailChanged += OnRailChanged;
     }
 
     private static void OnRoadChanged(TerrainRoad road)
@@ -52,6 +55,34 @@ public static class TerrainRoadBaker
             lastBounds[road] = newBounds;
         }
 
+        ScheduleDebouncedBake();
+    }
+
+    private static void OnRailChanged(TerrainRail rail)
+    {
+        if (TerrainRebakeGate.SecondsSinceLastLoadEvent < 30.0) Debug.Log("[TerrainRebake] startup event: rail " + (rail != null ? rail.name : "destroyed"));
+        Bounds previousBounds;
+        if (lastRailBounds.TryGetValue(rail, out previousBounds))
+        {
+            pendingAffectedBounds.Add(previousBounds);
+        }
+
+        if (rail == null)
+        {
+            lastRailBounds.Remove(rail);
+        }
+        else
+        {
+            Bounds newBounds = rail.WorldBounds();
+            pendingAffectedBounds.Add(newBounds);
+            lastRailBounds[rail] = newBounds;
+        }
+
+        ScheduleDebouncedBake();
+    }
+
+    private static void ScheduleDebouncedBake()
+    {
         lastEventTime = EditorApplication.timeSinceStartup;
         if (!updateHooked)
         {
@@ -97,6 +128,10 @@ public static class TerrainRoadBaker
         {
             AddTilesOverlapping(road.WorldBounds(), affectedTiles);
         }
+        foreach (TerrainRail rail in FindAllRails())
+        {
+            AddTilesOverlapping(rail.WorldBounds(), affectedTiles);
+        }
 
         // A tile that already has a road mask must be re-baked so a deleted road clears it
         foreach (string guid in AssetDatabase.FindAssets("_RoadMask t:Texture2D", new string[] { "Assets" }))
@@ -119,6 +154,10 @@ public static class TerrainRoadBaker
         {
             AddTilesOverlapping(road.WorldBounds(), coveredTiles);
         }
+        foreach (TerrainRail rail in FindAllRails())
+        {
+            AddTilesOverlapping(rail.WorldBounds(), coveredTiles);
+        }
 
         List<Vector2Int> missingTiles = new List<Vector2Int>();
         foreach (Vector2Int coordinate in coveredTiles)
@@ -134,22 +173,7 @@ public static class TerrainRoadBaker
     public static TerrainRoadStamp StampFromRoad(TerrainRoad road)
     {
         TerrainRoadProfile profile = road.profile;
-        List<Vector3> points = new List<Vector3>();
-        UnityEngine.Splines.SplineContainer container = road.Container;
-        for (int splineIndex = 0; splineIndex < container.Splines.Count; splineIndex++)
-        {
-            float length = container.CalculateLength(splineIndex);
-            int steps = Mathf.Max(2, Mathf.CeilToInt(length / SampleSpacingMetres));
-            for (int step = 0; step <= steps; step++)
-            {
-                // EvaluatePosition on the container already returns world space
-                Unity.Mathematics.float3 position = container.EvaluatePosition(splineIndex, step / (float)steps);
-                points.Add(new Vector3(position.x, HeightWithoutRoadAt(position.x, position.z), position.z));
-            }
-        }
-
-        Vector3[] pointArray = points.ToArray();
-        TerrainRoadRasterizer.SmoothPointHeights(pointArray, profile.heightSmoothingMetres);
+        Vector3[] pointArray = SampleSmoothedPoints(road.Container, profile.heightSmoothingMetres);
 
         TerrainRoadStamp stamp = new TerrainRoadStamp();
         stamp.points = pointArray;
@@ -163,6 +187,52 @@ public static class TerrainRoadBaker
         stamp.surfaceLayer = profile.surfaceLayer;
         stamp.priority = road.priority;
         return stamp;
+    }
+
+    public static TerrainRoadStamp StampFromRail(TerrainRail rail)
+    {
+        TerrainRailProfile profile = rail.profile;
+        TerrainRoadStamp stamp = new TerrainRoadStamp();
+        stamp.points = SampleSmoothedPoints(rail.Container, profile.heightSmoothingMetres);
+        stamp.widthMetres = rail.EffectiveWidthMetres;
+        stamp.shoulderMetres = profile.shoulderMetres;
+        stamp.edgeNoiseMetres = 0.2f;
+        stamp.edgeWobbleMetres = 0f;
+        stamp.carveShoulderMetres = profile.carveShoulderMetres;
+        stamp.carveHeight = true;
+        stamp.carveBlendCurve = profile.carveBlendCurve;
+        stamp.surfaceLayer = profile.bedLayer;
+        stamp.priority = rail.priority;
+        return stamp;
+    }
+
+    // The tile cache is only valid during a bake, so it is cleared on both sides of an overlay sample.
+    public static Vector3[] SampleRailDeckPoints(TerrainRail rail)
+    {
+        tileDataCache.Clear();
+        Vector3[] deckPoints = SampleSmoothedPoints(rail.Container, rail.profile.heightSmoothingMetres);
+        tileDataCache.Clear();
+        return deckPoints;
+    }
+
+    private static Vector3[] SampleSmoothedPoints(UnityEngine.Splines.SplineContainer container, float smoothingMetres)
+    {
+        List<Vector3> points = new List<Vector3>();
+        for (int splineIndex = 0; splineIndex < container.Splines.Count; splineIndex++)
+        {
+            float length = container.CalculateLength(splineIndex);
+            int steps = Mathf.Max(2, Mathf.CeilToInt(length / SampleSpacingMetres));
+            for (int step = 0; step <= steps; step++)
+            {
+                // EvaluatePosition on the container already returns world space
+                Unity.Mathematics.float3 position = container.EvaluatePosition(splineIndex, step / (float)steps);
+                points.Add(new Vector3(position.x, HeightWithoutRoadAt(position.x, position.z), position.z));
+            }
+        }
+
+        Vector3[] pointArray = points.ToArray();
+        TerrainRoadRasterizer.SmoothPointHeights(pointArray, smoothingMetres);
+        return pointArray;
     }
 
     private static float HeightWithoutRoadAt(float worldX, float worldZ)
@@ -311,6 +381,13 @@ public static class TerrainRoadBaker
                     stamps.Add(StampFromRoad(road));
                 }
             }
+            foreach (TerrainRail rail in FindAllRails())
+            {
+                if (rail.profile != null)
+                {
+                    stamps.Add(StampFromRail(rail));
+                }
+            }
 
             bool showProgress = tilesToBake.Count > ProgressBarTileThreshold;
             try
@@ -351,6 +428,11 @@ public static class TerrainRoadBaker
         }
 
         BakeFinished?.Invoke();
+    }
+
+    private static List<TerrainRail> FindAllRails()
+    {
+        return new List<TerrainRail>(UnityEngine.Object.FindObjectsByType<TerrainRail>(FindObjectsInactive.Exclude));
     }
 
     private static List<TerrainRoad> FindAllRoads()
