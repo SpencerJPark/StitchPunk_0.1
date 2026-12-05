@@ -42,7 +42,7 @@ public sealed class TerrainNavPanel : TerrainToolPanel
         VisualElement pane = TerrainUi.MakePane("Nav", out actions, out body);
         Add(pane);
 
-        actions.Add(TerrainUi.MakePrimary("Bake this tile", ToolkitIcons.Plus, "Bake the walkable cost of the active tile: slopes, water, roads, props on the wall layer", BakeActiveTile));
+        actions.Add(TerrainUi.MakePrimary("Bake this tile", null, "Bake the walkable cost of the active tile: slopes, water, roads, props on the wall layer", BakeActiveTile));
 
         statusLine = TerrainUiLists.MakeStatusLine(string.Empty);
         body.Add(statusLine);

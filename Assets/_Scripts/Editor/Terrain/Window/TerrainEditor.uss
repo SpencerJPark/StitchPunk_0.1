@@ -1068,7 +1068,7 @@
     min-width: 0;
 }
 
-.terrain-list-surface > .terrain-list-row {
+.terrain-list-surface .terrain-list-row {
     margin-bottom: 0;
 }
 
