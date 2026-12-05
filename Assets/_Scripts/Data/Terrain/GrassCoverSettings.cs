@@ -81,7 +81,7 @@ public class GrassCoverSettings : ScriptableObject
     public float pressLieSpreadDegrees = 0f;
 
     [Header("Far view")]
-    [Range(0f, 1f), Tooltip("Share of the cards still standing when fully zoomed out; 0 means use the plant-kind default (wheat keeps a quarter, grass none).")]
+    [Range(0f, 1f), Tooltip("Share of the cards still standing when fully zoomed out; 0 means use the plant-kind default (wheat keeps a quarter, grass about an eighth).")]
     public float farViewKeepShare = 0f;
     [Range(0f, 3f), Tooltip("How much the cards left standing grow as the others thin out (1 = twice the size when fully zoomed out); 0 means use the plant-kind default.")]
     public float farViewGrowth = 0f;
@@ -95,8 +95,8 @@ public class GrassCoverSettings : ScriptableObject
     static readonly Color DefaultSoilBrown = new Color(0.42f, 0.29f, 0.17f, 1f);
 
     public float EffectivePressedHeightKeep => pressedHeightKeep > 0f ? pressedHeightKeep : (plantKind == GrassPlantKind.Wheat ? 0.15f : 0.35f);
-    public float EffectiveFarViewKeepShare => farViewKeepShare > 0f ? farViewKeepShare : (plantKind == GrassPlantKind.Wheat ? 0.25f : 0f);
-    public float EffectiveFarViewGrowth => farViewGrowth > 0f ? farViewGrowth : (plantKind == GrassPlantKind.Wheat ? 1.25f : 0.5f);
+    public float EffectiveFarViewKeepShare => farViewKeepShare > 0f ? farViewKeepShare : (plantKind == GrassPlantKind.Wheat ? 0.25f : 0.12f);
+    public float EffectiveFarViewGrowth => farViewGrowth > 0f ? farViewGrowth : (plantKind == GrassPlantKind.Wheat ? 1.25f : 1.5f);
     public float EffectivePressKnee => pressKnee > 0f ? pressKnee : (plantKind == GrassPlantKind.Wheat ? 0.3f : 0.6f);
     public float EffectivePressShade => plantKind == GrassPlantKind.Wheat ? Mathf.Min(pressShade, 0.7f) : pressShade;
 

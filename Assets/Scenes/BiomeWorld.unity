@@ -23282,8 +23282,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::GrassTrampleFieldRenderer
   stepsPerSecond: 8
-  windowSizeMetres: 64
-  texelsPerSide: 256
+  windowSizeMetres: 128
+  texelsPerSide: 512
   grassRecoverySeconds: 1.5
   wheatRecoverySeconds: 90
   heldDirectionReleasePress: 0.3
