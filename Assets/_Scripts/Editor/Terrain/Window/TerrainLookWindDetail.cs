@@ -20,6 +20,7 @@ public sealed class TerrainLookWindDetail : VisualElement
 
     public TerrainLookWindDetail()
     {
+        selectedPreset = TerrainLookWindPreview.PreviewedPreset;
         Rebuild();
     }
 
