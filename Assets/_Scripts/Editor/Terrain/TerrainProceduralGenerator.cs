@@ -312,6 +312,15 @@ public static class TerrainProceduralGenerator
                 continue;
             }
 
+            if (rule.useStackNoise)
+            {
+                // True world position, no warp: the planner's raised bands sample the same noise and must match this paint.
+                float stackNoise01 = TerrainBiomeBands.Noise01(rule.stackNoise, profile.seed, worldX, worldZ);
+                if (stackNoise01 * rule.weight >= rule.noiseThreshold)
+                    chosenLayer = rule.layer;
+                continue;
+            }
+
             float2 ruleSamplePosition = warpedPosition;
             if (profile.biomeNoiseRotationDegrees != 0f)
             {

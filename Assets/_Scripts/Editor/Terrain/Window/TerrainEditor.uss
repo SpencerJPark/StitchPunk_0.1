@@ -1246,3 +1246,98 @@
 .terrain-look-newplant__buttons > .unity-button {
     margin-right: 4px;
 }
+
+/* Look tab: biome noise bands (tw-b1) */
+.terrain-look,
+.terrain-look-biome-strip {
+    --terrain-look-biome-band-0: rgb(96, 165, 120);
+    --terrain-look-biome-band-1: rgb(214, 190, 96);
+    --terrain-look-biome-band-2: rgb(110, 150, 214);
+    --terrain-look-biome-band-3: rgb(206, 120, 96);
+    --terrain-look-biome-band-4: rgb(160, 126, 200);
+    --terrain-look-biome-band-5: rgb(120, 200, 200);
+    --terrain-look-biome-band-6: rgb(200, 150, 90);
+    --terrain-look-biome-band-7: rgb(170, 170, 170);
+    --terrain-look-biome-handle: rgb(245, 245, 245);
+}
+
+.terrain-look-biome-strip {
+    height: 28px;
+    flex-grow: 1;
+    border-radius: 4px;
+    margin: 4px 0;
+}
+
+.terrain-look-biome-preview {
+    width: 160px;
+    height: 160px;
+    border-radius: 4px;
+    flex-shrink: 0;
+    align-self: flex-start;
+}
+
+.terrain-look-biome-band-row {
+    flex-direction: row;
+    align-items: center;
+    min-height: 22px;
+}
+
+.terrain-look-biome-swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    margin-right: 8px;
+}
+
+.terrain-look-biome-swatch--0 { background-color: var(--terrain-look-biome-band-0); }
+.terrain-look-biome-swatch--1 { background-color: var(--terrain-look-biome-band-1); }
+.terrain-look-biome-swatch--2 { background-color: var(--terrain-look-biome-band-2); }
+.terrain-look-biome-swatch--3 { background-color: var(--terrain-look-biome-band-3); }
+.terrain-look-biome-swatch--4 { background-color: var(--terrain-look-biome-band-4); }
+.terrain-look-biome-swatch--5 { background-color: var(--terrain-look-biome-band-5); }
+.terrain-look-biome-swatch--6 { background-color: var(--terrain-look-biome-band-6); }
+.terrain-look-biome-swatch--7 { background-color: var(--terrain-look-biome-band-7); }
+
+.terrain-look-biome-band-row__outcome {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.terrain-look-biome-band-row__height {
+    width: 64px;
+    flex-shrink: 0;
+    margin-left: 4px;
+}
+
+.terrain-look-biome-band-row__share {
+    width: 44px;
+    flex-shrink: 0;
+    margin-left: 4px;
+    -unity-text-align: middle-right;
+    font-size: var(--toolkit-text-meta);
+    color: var(--toolkit-color-muted);
+}
+
+.terrain-look-biome-test__stale {
+    font-size: var(--toolkit-text-meta);
+    color: var(--toolkit-color-warning);
+    margin-bottom: 4px;
+}
+
+.terrain-look-biome-test__buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+.terrain-look-biome-test__buttons > .unity-button {
+    margin-right: 4px;
+    margin-bottom: 4px;
+}
+
+.terrain-look-biome-new {
+    padding: 0 8px;
+    margin-bottom: 2px;
+}

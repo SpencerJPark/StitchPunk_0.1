@@ -19,6 +19,11 @@ public static class TerrainBiomeGroundRules
     public static List<TerrainBiomeRule> RulesOf(TerrainBiome biome)
     {
         if (biome == null) return new List<TerrainBiomeRule>();
+        if (TerrainBiomeBands.HasBands(biome))
+        {
+            List<TerrainBiomeRule> bandRules = TerrainBiomeBands.ToGroundRules(biome);
+            if (bandRules.Count > 0) return bandRules;
+        }
         if (biome.exactGroundRules != null && biome.exactGroundRules.Count > 0)
             return new List<TerrainBiomeRule>(biome.exactGroundRules);
         return FromMix(biome.groundMix);
