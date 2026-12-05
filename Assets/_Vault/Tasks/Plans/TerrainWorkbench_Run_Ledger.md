@@ -266,3 +266,35 @@ compile once, then gate again).
 In progress: `tw-g5` (per-tile plant palettes, tall grass and flowers), `tw-b1` (biome noise bands, test tile), `tw-p1`
 (budgets enforced, flat-block quad merge, flow-field count); a verifier is tracing why the far view of RandomWorld costs 590
 SetPass and 5 million vertices.
+
+## Entry 5 (2026-12-05): STOPPED MID-RUN (usage limit). Resume from here.
+
+**Unmerged branches, all built blind (never compiled in Unity), each needs the director's gate (merge, `devloop gate game`,
+Editor compile, shader messages, fixtures, captures):**
+- `spec/tw-g5` Ground Plants Phase 5 (per-tile palettes, ground tint by plant id, tall grass + flower plants). After merging run
+  IN ORDER, with a world scene open: `GrassPlantSpriteGenerator.MoveExistingPlantSpritesIntoSlotFoldersAndReport()`,
+  `GrassWorldSetup.AddTallGrassAndFlowerPlantsAndReport()`, `GrassWorldSetup.WritePalettesIntoTileDataOfOpenWorldAndReport()`,
+  `TerrainPaletteGroundArray.WritePlantIdsOnEveryGroundMaterial()`, then rebake the grass cover. Check the ground tint by capture.
+- `spec/tw-p1` P2 (budgets per tier, `TerrainBudgetCheckTests`), P3 (flat-block quad merge behind
+  `TerrainSurfaceTileMeshBuilder.MergeFlatBlocks`, left TRUE by the lead although it never ran: A/B it on a flat tile and a
+  cliff tile, look for cracks), P4 (already done before this run). The lead's own estimate: the merge only helps open flat
+  ground; a 53k tile is mostly split cells and crack catchers, so 30k needs more than this.
+- `spec/tw-b1` biome noise bands + test tile: the lead was STOPPED while waiting on its verifier. Read `git log main..spec/tw-b1`
+  and its diff before merging; treat it as unreviewed and possibly incomplete.
+
+**Uncommitted on main, saved to disk but NOT verified: `Assets/Scenes/RandomWorld.unity` and
+`Assets/Scenes/SubScenes/RandomWorld_Sub.unity`.** Finding (`50_farview_streamed_RandomWorld.txt`): the far view cost is not
+the carpet. (1) Every tile subscene is `AutoLoadScene` on in all four worlds, so all 25 tiles stay resident; with the tiles
+streamed the far view drops from 5.0 M to 2.2 M vertices (0.58 M with sun shadows off: the zoomed shadow pass is the next
+cost). (2) About 500 of the 590 SetPass are 500 legacy `GroundDecals` GameObjects left in the world's main scene by the camp
+template, each drawn alone. Tried fix, saved in those two files: `GroundDecals` moved into `RandomWorld_Sub` (bakes to
+entities, should batch) and the 25 tile subscenes set to streamed. It was NOT measured or captured afterwards. Next step:
+play RandomWorld, re-run the far-view counters, capture default and far for holes and missing decals; keep and commit if good
+(then do the same for BiomeWorld, TerrainWorld, GrassSandbox through one editor method), otherwise `git checkout` the two files
+with the Editor on another scene.
+
+**Not started:** Track B2 (ground edge tiles), B3 (biome gaps), B4 (farmland), Track C (world canvas), rail remainder (rail
+mask + nav, ribbon and sleepers, viaduct meshes, a drawn-line capture), R2 (hamlet and fence proof), E2 (FP-L drape), E4 (menu
+clean-up), P1 (cover grid in the tile subscene), P5/P6/P7 measurements, the Look tab polish list (entry 4), template label
+overlaps, section 8 close (designer guide, hand-off rehearsal, verification files, document retirement, closing report).
+Worktrees `tw-g5`, `tw-p1`, `tw-b1` still exist; `tw-g1` was not removed (one dirty entry).

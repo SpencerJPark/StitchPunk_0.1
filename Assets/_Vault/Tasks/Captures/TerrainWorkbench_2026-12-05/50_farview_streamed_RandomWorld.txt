@@ -1,0 +1,19 @@
+RandomWorld, tile subscenes streamed (AutoLoadScene off, in memory), PC tier, Editor play. Mean of 30 frames.
+config | SetPass | Vertices
+default all | 110 | 335014
+far all, carpet off | 590 | 2173437
+far all, carpet off, sun shadows off | 567 | 578075
+far only layer 0 Default (shadows off) | 565 | 98355
+far only layer 1 TransparentFX (shadows off) | 36 | 1622
+far only layer 2 Ignore Raycast (shadows off) | 34 | 1555
+far only layer 3 Ground (shadows off) | 35 | 258820
+far only layer 4 Water (shadows off) | 34 | 1566
+far only layer 5 UI (shadows off) | 34 | 1566
+far only layer 6 Units (shadows off) | 34 | 1577
+far only layer 7 Structures (shadows off) | 35 | 165006
+far only layer 8 PathfindingWalls (shadows off) | 35 | 24308
+far only layer 9 PathfindingHeavy (shadows off) | 32 | 1499
+far only layer 10 Objects (shadows off) | 35 | 37738
+far only layer 11 Outlined (shadows off) | 31 | 1465
+far only layer 12 Interactable (shadows off) | 31 | 1476
+far only layer 13 Debug (shadows off) | 31 | 1465
