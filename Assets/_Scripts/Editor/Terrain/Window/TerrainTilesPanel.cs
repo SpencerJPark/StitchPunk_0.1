@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using DotsAnimationToolkit.Editor;
 using Unity.Scenes;
 using SubSceneEditorUtility = Unity.Scenes.Editor.SubSceneUtility;
 using SubSceneEditorInspectorUtility = Unity.Scenes.Editor.SubSceneInspectorUtility;
@@ -355,6 +356,9 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
     readonly VisualElement mapGroup = new VisualElement();
     readonly VisualElement emptyState = new VisualElement();
     readonly Label overBudgetLabel = new Label();
+    readonly VisualElement staleLookRow = new VisualElement();
+    readonly Label staleLookBadge = new Label();
+    readonly Button staleLookButton = TerrainUi.MakeSecondary("Update look", null, "Open each tile that wears an edited palette, apply the new look and save it.", TerrainLookApplier.UpdateLookOnStaleTiles);
     readonly HashSet<Vector2Int> tilesWithSceneAsset = new HashSet<Vector2Int>();
     readonly Dictionary<Vector2Int, bool> openTilesAndDirtyFlag = new Dictionary<Vector2Int, bool>();
     Vector2Int worldOriginTile = new Vector2Int(-15, -15);
@@ -377,6 +381,15 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
         Label hint = new Label("Click a tile to edit it, a plus to grow the world, right click for more.");
         hint.AddToClassList("terrain-panel-hint");
         Add(hint);
+
+        staleLookRow.AddToClassList("terrain-tiles-stale-row");
+        staleLookBadge.AddToClassList("terrain-badge");
+        staleLookBadge.AddToClassList("terrain-badge--warning");
+        staleLookBadge.text = "Look out of date";
+        staleLookRow.Add(staleLookBadge);
+        staleLookRow.Add(staleLookButton);
+        Add(staleLookRow);
+        RefreshStaleLookRow();
 
         ScrollView mapScroll = new ScrollView(ScrollViewMode.VerticalAndHorizontal);
         mapScroll.Add(mapElement);
@@ -436,6 +449,8 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
     {
         EditorApplication.projectChanged -= RefreshAll;
         EditorApplication.projectChanged += RefreshAll;
+        TerrainLookApplier.StaleTilesChanged -= RefreshStaleLookRow;
+        TerrainLookApplier.StaleTilesChanged += RefreshStaleLookRow;
         if (refreshTimer == null) refreshTimer = schedule.Execute(RefreshOpenTiles).Every(500);
         else refreshTimer.Resume();
         RefreshAll();
@@ -444,6 +459,7 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
     public override void OnHidden()
     {
         EditorApplication.projectChanged -= RefreshAll;
+        TerrainLookApplier.StaleTilesChanged -= RefreshStaleLookRow;
         if (refreshTimer != null) refreshTimer.Pause();
     }
 
@@ -486,8 +502,16 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
         overBudgetLabel.style.display = overBudgetTiles.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
     }
 
+    void RefreshStaleLookRow()
+    {
+        int staleCount = TerrainLookApplier.StaleTileCount;
+        staleLookRow.style.display = staleCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        ToolkitIcons.SetButtonIconAndText(staleLookButton, null, "Update look on " + staleCount + (staleCount == 1 ? " tile" : " tiles"));
+    }
+
     void RefreshOpenTiles()
     {
+        RefreshStaleLookRow();
         openTilesAndDirtyFlag.Clear();
         foreach (TerrainTile tile in UnityEngine.Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Include))
             openTilesAndDirtyFlag[tile.tileCoordinate] = tile.gameObject.scene.isDirty;

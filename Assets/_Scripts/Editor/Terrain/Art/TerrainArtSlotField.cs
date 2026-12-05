@@ -20,6 +20,7 @@ public sealed class TerrainArtSlotField : VisualElement
     private readonly VisualElement thumbnail;
     private readonly Label plusGlyph;
     private readonly Label metaLabel;
+    private readonly Label fileLabel;
     private readonly Button clearButton;
     private readonly VisualElement problemList;
     private readonly List<TerrainArtProblem> problems = new List<TerrainArtProblem>();
@@ -64,6 +65,10 @@ public sealed class TerrainArtSlotField : VisualElement
         metaLabel.AddToClassList("terrain-slot-field__meta");
         column.Add(metaLabel);
 
+        fileLabel = new Label();
+        fileLabel.AddToClassList("terrain-slot-field__file");
+        column.Add(fileLabel);
+
         VisualElement buttonRow = new VisualElement();
         buttonRow.AddToClassList("terrain-slot-field__buttons");
         column.Add(buttonRow);
@@ -98,8 +103,10 @@ public sealed class TerrainArtSlotField : VisualElement
         thumbnail.style.backgroundImage = preview != null ? new StyleBackground(preview) : new StyleBackground(StyleKeyword.None);
 
         string sizeText = DescribeSizeRule();
-        metaLabel.text = string.IsNullOrEmpty(assetPath) ? sizeText : sizeText + "  " + Path.GetFileName(assetPath);
-        metaLabel.tooltip = string.IsNullOrEmpty(assetPath) ? sizeText : assetPath;
+        metaLabel.text = sizeText;
+        metaLabel.tooltip = sizeText;
+        fileLabel.text = string.IsNullOrEmpty(assetPath) ? "no file" : Path.GetFileName(assetPath);
+        fileLabel.tooltip = string.IsNullOrEmpty(assetPath) ? string.Empty : assetPath;
 
         problems.Clear();
         if (texture != null)
