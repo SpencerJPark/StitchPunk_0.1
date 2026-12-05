@@ -1,0 +1,6 @@
+GrassSandbox, PC tier, Editor play, after Ground Plants Phase 3 (one carpet material, one index range per chunk)
+default carpet_on:  SetPass 76  triangles 390057   cards 16655  chunks 45
+default carpet_off: SetPass 75  triangles 369457
+far carpet_on:      SetPass 83  triangles 1355355  cards 186689 chunks 400
+far carpet_off:     SetPass 81  triangles 981977
+Carpet SetPass: 1 at default zoom (was 1), 2 at far zoom (was 5). Cards and triangles equal the Phase 0 baseline.
