@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
+using System.Text;
 using UnityEditor;
 using UnityEngine;
 
@@ -92,6 +93,220 @@ public static class GrassCardShapeSetBuilder
         EditorUtility.SetDirty(shapeSet);
         AssetDatabase.SaveAssetIfDirty(shapeSet);
         return true;
+    }
+
+    public static bool RebuildAtlas(GroundPlantSet plantSet)
+    {
+        if (plantSet == null)
+        {
+            Debug.LogError("GrassCardShapeSetBuilder: ground plant set is null.");
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(AssetDatabase.GetAssetPath(plantSet)))
+        {
+            Debug.LogError("GrassCardShapeSetBuilder: '" + plantSet.name + "' is not a saved asset.", plantSet);
+            return false;
+        }
+
+        if (plantSet.covers == null || plantSet.covers.Length < 1 || plantSet.covers.Length > GroundPlantSet.MaxPlantCount)
+        {
+            Debug.LogError("GrassCardShapeSetBuilder: '" + plantSet.name + "' needs 1 to " + GroundPlantSet.MaxPlantCount + " covers.", plantSet);
+            return false;
+        }
+
+        int plantCount = plantSet.covers.Length;
+        List<Sprite>[] spritesPerPlant = new List<Sprite>[plantCount];
+        Vector2Int[] largestSpriteSizePerPlant = new Vector2Int[plantCount];
+        int[] shapeSliceCountPerPlant = new int[plantCount];
+        int[] accentSliceCountPerPlant = new int[plantCount];
+
+        for (int plantIndex = 0; plantIndex < plantCount; plantIndex++)
+        {
+            GrassCoverSettings cover = plantSet.covers[plantIndex];
+            if (cover == null || cover.shapeSet == null)
+            {
+                Debug.LogError("GrassCardShapeSetBuilder: cover " + plantIndex + " in '" + plantSet.name + "' is missing or has no shape set.", plantSet);
+                return false;
+            }
+
+            GrassCardShapeSet shapeSet = cover.shapeSet;
+            int shapeCount = shapeSet.shapeSprites != null ? shapeSet.shapeSprites.Length : 0;
+            int accentCount = shapeSet.accentSprites != null ? shapeSet.accentSprites.Length : 0;
+            if (shapeCount < 1)
+            {
+                Debug.LogError("GrassCardShapeSetBuilder: shape set '" + shapeSet.name + "' has no shape sprites.", plantSet);
+                return false;
+            }
+
+            List<Sprite> plantSprites = new List<Sprite>();
+            plantSprites.AddRange(shapeSet.shapeSprites);
+            if (accentCount > 0) plantSprites.AddRange(shapeSet.accentSprites);
+
+            Vector2Int largestSpriteSize = Vector2Int.zero;
+            for (int spriteIndex = 0; spriteIndex < plantSprites.Count; spriteIndex++)
+            {
+                Sprite sprite = plantSprites[spriteIndex];
+                if (sprite == null)
+                {
+                    Debug.LogError("GrassCardShapeSetBuilder: null sprite at " + spriteIndex + " in '" + shapeSet.name + "'.", plantSet);
+                    return false;
+                }
+                largestSpriteSize.x = Mathf.Max(largestSpriteSize.x, Mathf.RoundToInt(sprite.rect.width));
+                largestSpriteSize.y = Mathf.Max(largestSpriteSize.y, Mathf.RoundToInt(sprite.rect.height));
+            }
+
+            spritesPerPlant[plantIndex] = plantSprites;
+            largestSpriteSizePerPlant[plantIndex] = largestSpriteSize;
+            shapeSliceCountPerPlant[plantIndex] = shapeCount;
+            accentSliceCountPerPlant[plantIndex] = accentCount;
+        }
+
+        GroundPlantSet.AtlasLayout layout = GroundPlantSet.ComputeLayout(largestSpriteSizePerPlant, shapeSliceCountPerPlant, accentSliceCountPerPlant);
+        plantSet.rows = layout.rows;
+        plantSet.sliceWidth = layout.sliceWidth;
+        plantSet.sliceHeight = layout.sliceHeight;
+
+        Texture2DArray atlas = new Texture2DArray(layout.sliceWidth, layout.sliceHeight, layout.totalSliceCount, TextureFormat.RGBA32, true, false);
+        atlas.wrapMode = TextureWrapMode.Clamp;
+        atlas.filterMode = FilterMode.Point;
+        atlas.name = plantSet.name + "_Atlas";
+
+        Color32 clear = new Color32(0, 0, 0, 0);
+        Color32[] sliceBuffer = new Color32[layout.sliceWidth * layout.sliceHeight];
+        RenderTexture previousActive = RenderTexture.active;
+        int sliceIndex = 0;
+        for (int plantIndex = 0; plantIndex < plantCount; plantIndex++)
+        {
+            List<Sprite> plantSprites = spritesPerPlant[plantIndex];
+            for (int spriteIndex = 0; spriteIndex < plantSprites.Count; spriteIndex++)
+            {
+                Sprite sprite = plantSprites[spriteIndex];
+                Rect region = sprite.rect;
+                Vector2Int spriteSize = new Vector2Int(Mathf.RoundToInt(region.width), Mathf.RoundToInt(region.height));
+
+                Texture sourceTexture = sprite.texture;
+                RenderTexture blitTarget = RenderTexture.GetTemporary(sourceTexture.width, sourceTexture.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                Graphics.Blit(sourceTexture, blitTarget);
+                RenderTexture.active = blitTarget;
+                Texture2D readback = new Texture2D(spriteSize.x, spriteSize.y, TextureFormat.RGBA32, false, false);
+                readback.ReadPixels(new Rect(region.x, region.y, spriteSize.x, spriteSize.y), 0, 0);
+                readback.Apply(false, false);
+                RenderTexture.active = previousActive;
+                RenderTexture.ReleaseTemporary(blitTarget);
+
+                for (int pixelIndex = 0; pixelIndex < sliceBuffer.Length; pixelIndex++) sliceBuffer[pixelIndex] = clear;
+                Color32[] spritePixels = readback.GetPixels32();
+                Vector2Int copyOrigin = GroundPlantSet.SpriteCopyOrigin(spriteSize, layout.sliceWidth);
+                for (int row = 0; row < spriteSize.y; row++)
+                {
+                    int sourceStart = row * spriteSize.x;
+                    int destinationStart = (copyOrigin.y + row) * layout.sliceWidth + copyOrigin.x;
+                    System.Array.Copy(spritePixels, sourceStart, sliceBuffer, destinationStart, spriteSize.x);
+                }
+                Object.DestroyImmediate(readback);
+
+                atlas.SetPixels32(sliceBuffer, sliceIndex);
+                sliceIndex++;
+            }
+        }
+        RenderTexture.active = previousActive;
+
+        atlas.Apply(true, false);
+
+        if (plantSet.builtAtlas != null && AssetDatabase.IsSubAsset(plantSet.builtAtlas))
+        {
+            AssetDatabase.RemoveObjectFromAsset(plantSet.builtAtlas);
+            Object.DestroyImmediate(plantSet.builtAtlas, true);
+        }
+
+        AssetDatabase.AddObjectToAsset(atlas, plantSet);
+        plantSet.builtAtlas = atlas;
+        EditorUtility.SetDirty(plantSet);
+        AssetDatabase.SaveAssetIfDirty(plantSet);
+        return true;
+    }
+
+    [MenuItem("Stitch Punk/Terrain/Grass/Build Default Ground Plant Set")]
+    public static string BuildDefaultGroundPlantSetAndReport()
+    {
+        const string DefaultSetPath = "Assets/ScriptableObjects/Terrain/GroundPlantSet_Default.asset";
+
+        string[] guids = AssetDatabase.FindAssets("t:GrassCoverSettings");
+        List<string> coverPaths = new List<string>();
+        for (int guidIndex = 0; guidIndex < guids.Length; guidIndex++) coverPaths.Add(AssetDatabase.GUIDToAssetPath(guids[guidIndex]));
+        coverPaths.Sort(System.StringComparer.Ordinal);
+
+        List<GrassCoverSettings> growableCovers = new List<GrassCoverSettings>();
+        for (int pathIndex = 0; pathIndex < coverPaths.Count && growableCovers.Count < GroundPlantSet.MaxPlantCount; pathIndex++)
+        {
+            GrassCoverSettings cover = AssetDatabase.LoadAssetAtPath<GrassCoverSettings>(coverPaths[pathIndex]);
+            if (cover != null && cover.CanGrow) growableCovers.Add(cover);
+        }
+
+        if (growableCovers.Count == 0)
+        {
+            string refusal = "REFUSED: no GrassCoverSettings asset with CanGrow found.";
+            Debug.LogError(refusal);
+            return refusal;
+        }
+
+        GroundPlantSet plantSet = AssetDatabase.LoadAssetAtPath<GroundPlantSet>(DefaultSetPath);
+        if (plantSet == null)
+        {
+            string folderPath = System.IO.Path.GetDirectoryName(DefaultSetPath).Replace('\\', '/');
+            if (!AssetDatabase.IsValidFolder(folderPath))
+            {
+                System.IO.Directory.CreateDirectory(folderPath);
+                AssetDatabase.Refresh();
+            }
+            plantSet = ScriptableObject.CreateInstance<GroundPlantSet>();
+            AssetDatabase.CreateAsset(plantSet, DefaultSetPath);
+        }
+
+        plantSet.covers = growableCovers.ToArray();
+        EditorUtility.SetDirty(plantSet);
+        if (!RebuildAtlas(plantSet))
+        {
+            string failure = "REFUSED: atlas build failed for " + DefaultSetPath + "; see the console.";
+            Debug.LogError(failure);
+            return failure;
+        }
+
+        for (int coverIndex = 0; coverIndex < growableCovers.Count; coverIndex++)
+        {
+            growableCovers[coverIndex].plantSet = plantSet;
+            EditorUtility.SetDirty(growableCovers[coverIndex]);
+            AssetDatabase.SaveAssetIfDirty(growableCovers[coverIndex]);
+        }
+
+        StringBuilder report = new StringBuilder();
+        report.AppendLine("Ground plant set: " + DefaultSetPath);
+        report.AppendLine("Plants: " + growableCovers.Count);
+        report.AppendLine("Slice size: " + plantSet.sliceWidth + "x" + plantSet.sliceHeight);
+        report.AppendLine("Total slices: " + plantSet.builtAtlas.depth);
+        for (int coverIndex = 0; coverIndex < growableCovers.Count; coverIndex++)
+        {
+            GroundPlantSet.PlantRow row = plantSet.rows[coverIndex];
+            report.AppendLine(growableCovers[coverIndex].name + ": sliceStart " + row.sliceStart + ", shapes " + row.shapeSliceCount
+                + ", accents " + row.accentSliceCount + ", uvScale " + row.uvScale.x.ToString("0.###") + "x" + row.uvScale.y.ToString("0.###"));
+        }
+        string reportText = report.ToString();
+        Debug.Log(reportText);
+        return reportText;
+    }
+
+    [MenuItem("Stitch Punk/Terrain/Grass/Rebuild Selected Ground Plant Set")]
+    private static void RebuildSelectedGroundPlantSet()
+    {
+        GroundPlantSet selectedSet = Selection.activeObject as GroundPlantSet;
+        if (selectedSet != null) RebuildAtlas(selectedSet);
+    }
+
+    [MenuItem("Stitch Punk/Terrain/Grass/Rebuild Selected Ground Plant Set", true)]
+    private static bool RebuildSelectedGroundPlantSetValidate()
+    {
+        return Selection.activeObject is GroundPlantSet;
     }
 
     [MenuItem("Assets/Stitch Punk/Rebuild Grass Card Shape Set Array")]

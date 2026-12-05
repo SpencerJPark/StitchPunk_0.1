@@ -23,6 +23,8 @@ Shader "Painted/Grass"
 
         [Header(Card)]
         _CardSize ("Card size (width, height metres)", Vector) = (0.7, 0.55, 0, 0)
+        _CardSliceStart ("Atlas slice start", Float) = 0
+        _CardUvScale ("Atlas uv scale", Vector) = (1, 1, 0, 0)
         _CardLean ("Card lean (0 world up, 1 camera up)", Range(0, 1)) = 1
         _FakePerspective ("Fake perspective squish", Range(0, 1)) = 0.3
 
@@ -72,6 +74,8 @@ Shader "Painted/Grass"
 
         CBUFFER_START(UnityPerMaterial)
             float4 _CardSize;
+            float  _CardSliceStart;
+            float4 _CardUvScale;
             float4 _AmbientTint;
             float  _Cutoff;
             float  _CardLean;
@@ -273,8 +277,8 @@ Shader "Painted/Grass"
 
                 float4 rootCS = TransformWorldToHClip(rootWS);
                 OUT.positionCS = TransformWorldToHClip(positionWS);
-                OUT.cardUv = float2(IN.corner.x + 0.5, IN.corner.y);
-                OUT.slice = sliceIndex;
+                OUT.cardUv = float2(0.5 + IN.corner.x * _CardUvScale.x, IN.corner.y * _CardUvScale.y);
+                OUT.slice = sliceIndex + _CardSliceStart;
                 OUT.fogFactor = ComputeFogFactor(rootCS.z);
 
 #if GRASS_LIGHT_IN_VERTEX
