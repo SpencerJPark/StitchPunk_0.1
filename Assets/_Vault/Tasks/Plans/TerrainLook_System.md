@@ -178,4 +178,12 @@ and a list of every menu item removed and where its function went.
 
 ## Log
 
-(empty)
+**2026-12-05 Phase 0 probes (Terrain Workbench run, GrassSandbox, tile 0,0 open):**
+- `palette.ApplyToMaterial(tile ground material)` takes under 1 ms and writes the tile's own material asset
+  (`M_Ground_Tile_x_z.mat`), so a palette edit can apply on every change with no debounce needed for cost.
+- A grass cover rebake of ONE open tile (`GrassCoverGridBaker.BakeTile`) took 8.8 s. A plant assignment change therefore cannot
+  rebake as you type: it needs a debounce, a visible "rebaking" state, and one rebake per tile, not per edit.
+- The wind globals are live in edit mode (`WeatherShaderBridge` is `ExecuteAlways`; `_StitchWindNoise` read (12, 3, 3, 0)), so the
+  `Blow` preview can drive them without entering play.
+- Importer probe: a PNG sheet with `TextureImporterShape.Texture2DArray` and `flipbookColumns` imports as a real, per-platform
+  compressed `Texture2DArray` (5 x 1024: BC7, 11 mips, 13.6 MB; max size applies per slice). Bake sets use this for arrays.

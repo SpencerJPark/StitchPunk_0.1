@@ -88,6 +88,17 @@ from the on-foot close distance. Suspect (verify first): `GrassCarpetRenderer` r
 `_StitchGrassZoomOut` from the camera's real pull-back distance, so the caravan's extra distance counts as zoom-out and adds to
 the far view's. Built in Phase 4 with the one scaling rule. Proof: four captures (foot close, caravan close, foot far, caravan
 far) plus the card counts for each pair, equal within 2%.
+Cause, traced in code 2026-12-05 (verifier, not yet probed in play): the distance rule in `PaintedGrass.shader` (about lines
+182 to 191) measures each card from the camera and divides by a FIXED `_ReferenceDistance` of 40 m (`GrassCarpetRenderer`
+about line 861): `distanceScale = clamp(cameraDistance / 40, 1, 3)`, kept share = `1 / distanceScale^2`. On foot the camera is
+about 16.5 m away, so the scale clamps to 1 and every card stays. The vehicle camera is further (a code comment says 57 m, the
+prefab's follow offset is about 25 m), so in the caravan cards already thin by distance alone: that is fault 1, with no zoom-out
+involved. At full zoom-out the shader measures from the REMEMBERED close camera (`closeViewCameraOffsetFromFocus`, overwritten
+every frame while close), so the caravan's larger remembered distance divides the kept share again and brings the 120 m fade
+closer: fault 2. Fix belongs in the one scaling rule: the reference distance must be the current mode's close-camera distance
+(scale 1 at the close view of either mode), and the zoom-out term must run from that close view to full zoom-out. Probe to run
+first, on foot and in the caravan, close and far: `closeViewCameraOffsetFromFocus.magnitude`, `zoomOutExtraDistanceMetres`,
+`StrategicZoomState.Mix01`, `_StitchGrassZoomOut`, `ActiveChunkCount` against the chunk cap, `TotalBuiltCardCount`.
 
 ## Flowers and variants
 
