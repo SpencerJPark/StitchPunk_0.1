@@ -66,12 +66,34 @@ Phase 2  Track G  Ground Plants            } parallel worktrees: the three touch
 Phase 3  Track L2 Look tab: plants, motion, weather, health strip      needs G phase 3
          Track E  Editor cohesion (old panels, floating trees)         parallel with L2
 Phase 4  Track B  Biome recipes, test tile, ground edge tiles, biome gaps
-Phase 5  Track C  World canvas
+Phase 5  Track C  World canvas            } parallel worktrees
+         Track R  Rail, room for villages }
 Phase 6  Track P  Performance and pre-build debts (measured from Phase 0 on; fixes land here)
 Phase 7  Close: guide, hand-off rehearsal, verification files, document retirement, report
 ```
 
 A phase starts when the one before it has merged and its proof is in the ledger. Inside a phase, tracks run in parallel.
+
+**How the parallel work is kept safe.** There is one Unity Editor, so there is one director and everything that needs the
+Editor (captures, play, bakes, fixtures) goes through it one track at a time. What runs in parallel is the code: at most three
+spec leads at once, each in its own worktree, each owning the files below and touching nothing else. A track that needs a file
+it does not own asks the director, who sequences that one edit on trunk. Tracks merge one at a time; the next track rebases
+before its proof.
+
+| Track | Owns |
+|---|---|
+| A | `Docs/Terrain/`, `Assets/Textures/Terrain/_Templates/`, new `Editor/Terrain/Art/` (contract, validator, bake set) |
+| G | `PaintedGrass.shader`, `StitchPlantScale.hlsl`, `StitchGrassTones.hlsl`, trample shaders, `GrassCarpetRenderer`, `GrassTrampleFieldRenderer`, `GrassCardPlacement`, `GrassCoverSettings`, `Editor/Terrain/Grass/` |
+| K | `PaintedGround.shader`, `PaintedCliffFace.shader`, `TerrainPalette.ApplyToMaterial`, the far-view ground bake |
+| L | new `Window/TerrainLook*.cs`, `TerrainLookApplier`; the one-line tab registration in `TerrainEditorWindow.cs` goes through the director |
+| E | the six old panels in `Editor/Terrain/Window/`, `Editor/Terrain/Features/` (drape) |
+| B | `TerrainBiome*`, `TerrainBiomeGroundRules`, edge tile files, the generator's ground rules |
+| C | new `TerrainWorldMap` and canvas window, `TerrainWorldRecipeBuilder` |
+| R | rail files under `Editor/Terrain/Features/` and `Data/Terrain/`, nav cell rules |
+| P | tile subscene bake, `TerrainBudgetCheck`, `TerrainDataReport`, `TerrainSurfaceTileMeshBuilder` (after K and B have merged) |
+
+Shared files with more than one interested track (`TerrainPalette.cs` fields, `TerrainEditorWindow.cs`, `TerrainPlatformProfile.cs`,
+`StitchWeather.hlsl`): field additions only, made by the director on trunk before the phase's worktrees are cut.
 
 ## 4. Phase 0: truth pass and baselines
 
@@ -115,8 +137,16 @@ TL-D1). Templates live in `Assets/Textures/Terrain/_Templates/`.
 it ("this cliff strip is 1000 x 500; it must be 1024 x 512", "this fill does not tile: the left and right edges differ"). Import
 settings are applied by an `AssetPostprocessor` keyed on the slot folder, so nobody sets compression or sRGB by hand.
 
+**A-D5 Sources stay separate; the tool bakes (owner ask 2026-12-05).** Nobody assembles an array, an atlas or a packed
+texture in a paint program. Every baked texture is a small asset (a "bake set") that lists its source images, one per slice,
+cell or channel. In the Look tab the set shows as a row of slots: drag an image onto a slot, press `Bake`, and the tool writes
+the array, atlas or packed texture and points the materials at it. Swapping one ground tile, one plant sprite or one mask later
+is replacing one source image and pressing `Bake` again. The sources are ordinary PNGs in the slot folder, the baked file is
+marked generated and is never edited by hand, and a set whose sources are newer than its bake shows as stale in the health
+strip with a `Bake` button. `GrassCardShapeSet` already works this way for plant cards; this makes it the rule for every kind.
+
 Tasks: A1 inventory to contract doc (from the 2026-12-05 slot inventory in the ledger; re-verify each shader's Properties block).
-A2 template writer. A3 validator and importer presets, fixture per rule. A4 migrate the existing art into the slot folders
+A2 template writer. A3 validator and importer presets, fixture per rule. A5 the bake-set asset, its slot row and `Bake` button, stale check (fixture: a set round-trips; one replaced source changes only its slice). A4 migrate the existing art into the slot folders
 (sizes and settings normalised; look unchanged by capture).
 
 ### Track K: texture packing (the optimisation the contract implies)
@@ -128,8 +158,9 @@ task whose measured saving is nil is dropped and the contract row is corrected t
 - K2 Cliff: `_RockReliefNormalTex` (two channels), `_RockReliefCavityTex` and `_RockReliefTopWrapTex` become one packed texture.
 - K3 Noise: the tiling greyscale noises become one shared packed texture.
 - K4 Edge tufts join the plant atlas (after Track G phase 2).
-The existing Texture Packer tab (`Packages/com.dotsanimationtoolkit/Editor/TexturePacker/`) is checked first as the packing
-tool; if it fits, the builders call its recipe instead of new code.
+Every K task is built on the bake set of A-D5, so each packed result keeps its separate, swappable sources. The existing
+Texture Packer tab (`Packages/com.dotsanimationtoolkit/Editor/TexturePacker/`) is checked first as the packing tool; if it fits,
+the bake set calls its recipe instead of new code.
 
 ### Track G: ground plants
 
@@ -162,6 +193,16 @@ TL-Q6 bands decide ground, plants and plateaus only.
 - B4 Farmland toward `Tasks/References/Farm.png` (open the image first): fields are the wheat carpet, so `WorldFeatures_System.md`
   WF-5-4 and WF-5-6 (field mesh and `Painted/Field`) are not built; rows turning with each field come from the plant table.
 
+### Track R: rail and room for villages (owner call 2026-12-05)
+
+- R1 Rail: `WorldFeatures_System.md` WF-8-1 to WF-8-6 (rail as a drawable path, grade and curve constraints, nav cell rules,
+  viaduct, rail graph and stations). Rideable trains stay in their own spec; the graph is built so that spec can use it.
+- R2 Room for villages and fences, proven, not built out: the owner's position is that features are already swappable
+  placeables, so a village or a fence line should need no new code. Prove it: make one "hamlet" feature (a few placeholder
+  building prefabs on pads along a path) and one fence line along a farm field edge using only the Features tab and existing
+  recipe types. Anything that needed code is a gap to fix in the feature system here. Village layout rules (WF-7) and breakable
+  fence behaviour (FP-2) stay out; a fence placed now gains breaking later without being re-placed.
+
 ### Track C: world canvas
 
 `WorldBuilder_System.md` Phase 4, C1 to C6: `TerrainWorldMap`, the canvas, gestures, navigate, generate and reroll, per-tile
@@ -182,13 +223,14 @@ regenerate under 15 s. Default taken: C5-a seam points fixed. The canvas paints 
 ## 6. Not in this run
 
 Named so nobody builds them by accident; each stays in its own spec for a later run:
-- Villages, rail, far-forest canopy and generator population (`WorldFeatures_System.md` WF-7 to WF-10) and train travel.
-- Breakable fences (`FeaturePlacement_System.md` FP-2).
+- Village layout rules, far-forest canopy and generator population (`WorldFeatures_System.md` WF-7, WF-9, WF-10) and
+  rideable trains. Rail itself and a proof that villages and fences can be placed are in (Track R).
+- Breakable fence behaviour (`FeaturePlacement_System.md` FP-2); placing fences is in.
 - Fast-travel events, location registry and strategic HUD (`Terrain_System.md` P12), interiors (P13).
 - New biome art beyond placeholders (snow, beach, ocean, badlands, mountains, city, trench): after this run the owner can make
   them with the recipe editor and the templates, which is the point.
 - Movable Cliffs wave 3 look items for Edges1 and Edges3.
-`← DECISION TW-Q1`: say so if any of these should be pulled in.
+TW-Q1 answered 2026-12-05: rail pulled in; villages and fences need only be placeable as features, which Track R proves.
 
 ## 7. What happens to each older document
 
@@ -199,7 +241,7 @@ Named so nobody builds them by accident; each stays in its own spec for a later 
 | `Plans/WorldBuilder_System.md` | fix header (B6 is built; B7 moved); C1 to C6 and the gaps built by Tracks C and B3; then retires |
 | `Plans/TerrainEdgeTiles_System.md` | fix header (P0 and Phase T work exists); ground half built by B2; Phase T marked dead |
 | `Plans/FeaturePlacement_System.md` | FP-L built by E2; FP-3 and FP-4 (trample cards and crush strokes) marked superseded by the grass carpet's trample field; FP-2 stays |
-| `Plans/WorldFeatures_System.md` | fix header (WF-1 to WF-4 built); WF-5-1, 5-2, 5-4, 5-6 marked dead; the rest stays for a later run |
+| `Plans/WorldFeatures_System.md` | fix header (WF-1 to WF-4 built); WF-5-1, 5-2, 5-4, 5-6 marked dead; WF-8 built by Track R; WF-7, WF-9, WF-10 stay for a later run |
 | `NewPlans/TerrainCompletion_Plan.md` | fix table from its log and the code (road tool and far-view rig exist); E4, E5, S1b built here; S4 stays |
 | `NewPlans/TerrainEditorRedesign_System.md` | decisions TE-D1 to D10 stay; its phase table is replaced by a pointer to Track E |
 | `Plans/TerrainLoadTime_System.md` | LT-D5 built by P3; A2 and A3 measured; then retires |
@@ -220,5 +262,5 @@ Named so nobody builds them by accident; each stays in its own spec for a later 
 
 ## Open decisions
 
-- [ ] **TW-Q1** Scope: is section 6 right to leave villages, rail, fences and the strategic HUD for a later run?
+- [x] **TW-Q1** Answered 2026-12-05: rail in; villages and fences only as placeable features (Track R); the rest of section 6 stays out.
 - Carried, on defaults unless answered: GP-Q2, GP-Q3, GP-Q4, TL-Q3, TL-Q5, TL-Q6, C5-a.
