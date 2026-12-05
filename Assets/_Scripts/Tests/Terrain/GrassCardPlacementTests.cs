@@ -95,8 +95,11 @@ namespace StitchPunk.Tests
             layerSettings[1] = new GrassLayerPlacement { enabled = 1, cardsPerSquareMetre = 6f, accentChance = 0f, shapeSliceCount = 4, plantId = FirstPlantId };
             layerSettings[2] = new GrassLayerPlacement { enabled = 1, cardsPerSquareMetre = 6f, accentChance = 0f, shapeSliceCount = 4, plantId = SecondPlantId };
             int cellsPerSide = TerrainTileData.GrassCoverCellsPerSide;
+            // Chunk (0,0) spans world x 0..8 m; the tile's min corner is at -TileSizeMetres/2, so split at the chunk's own midline.
+            float chunkMidlineLocalToTileMetres = TerrainTileData.TileSizeMetres * 0.5f + GrassCardPlacement.ChunkSizeMetres * 0.5f;
+            int splitColumnInsideChunk = (int)(chunkMidlineLocalToTileMetres / TerrainTileData.GrassCoverCellSizeMetres);
             for (int cellIndex = 0; cellIndex < cellsPerSide * cellsPerSide; cellIndex++)
-                coverCells[cellIndex * TerrainTileData.GrassCoverBytesPerCell] = (cellIndex % cellsPerSide) < cellsPerSide / 2 ? (byte)1 : (byte)2;
+                coverCells[cellIndex * TerrainTileData.GrassCoverBytesPerCell] = (cellIndex % cellsPerSide) < splitColumnInsideChunk ? (byte)1 : (byte)2;
 
             int cardCount = FillChunkZeroKeepingIndices(5, 6f, out NativeArray<GrassCardVertex> vertices, out NativeArray<ushort> indices);
 
@@ -107,7 +110,7 @@ namespace StitchPunk.Tests
             {
                 int vertexBase = cardIndex * GrassCardPlacement.VerticesPerCard;
                 float plantId = vertices[vertexBase].cardData.w;
-                Assert.IsTrue(plantId == FirstPlantId || plantId == SecondPlantId);
+                Assert.IsTrue(plantId == FirstPlantId || plantId == SecondPlantId, "card plant id is neither of the two layer plant ids");
                 if (plantId == FirstPlantId) sawFirstPlant = true;
                 if (plantId == SecondPlantId) sawSecondPlant = true;
                 for (int cornerIndex = 1; cornerIndex < GrassCardPlacement.VerticesPerCard; cornerIndex++)
@@ -121,8 +124,8 @@ namespace StitchPunk.Tests
                 Assert.AreEqual(vertexBase + 2, indices[indexBase + 4]);
                 Assert.AreEqual(vertexBase + 3, indices[indexBase + 5]);
             }
-            Assert.IsTrue(sawFirstPlant);
-            Assert.IsTrue(sawSecondPlant);
+            Assert.IsTrue(sawFirstPlant, "no card carried the first plant id");
+            Assert.IsTrue(sawSecondPlant, "no card carried the second plant id");
             Assert.AreEqual(cardCount * GrassCardPlacement.VerticesPerCard - 1, indices[cardCount * GrassCardPlacement.IndicesPerCard - 1]);
         }
 
