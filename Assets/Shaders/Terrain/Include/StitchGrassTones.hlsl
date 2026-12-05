@@ -1,6 +1,6 @@
 // StitchGrassTones.hlsl
 // One flat tone per world-space patch, shared by the grass cards and the ground tint under the carpet so the
-// two cannot drift apart. Hard steps, no gradient. Plant kind: 0 = grass, 1 = wheat.
+// two cannot drift apart. Hard steps, no gradient. Kinds 0/1 (grass, wheat) are the ground's; plant ids 0..15 are the cards'.
 // Globals are pushed by the C# grass renderer (Shader.SetGlobalVectorArray); unset reads 0 = overlay off.
 
 #ifndef STITCH_GRASS_TONES_INCLUDED
@@ -21,6 +21,14 @@ float4 _StitchGrassZoomOut;
 float4 _StitchGrassCloseViewCamera;
 // How many times bigger the tone patches are when fully zoomed out (<= 1 or unset -> 6).
 float _StitchGrassToneFarPatchScale;
+
+// Per-plant tables for the grass cards, indexed by plant id 0..15 (same layout as the legacy arrays: patch x = metres, y = dark threshold, z = light threshold).
+#define STITCH_PLANT_CAPACITY 16
+float4 _StitchPlantToneDark[STITCH_PLANT_CAPACITY];
+float4 _StitchPlantToneBase[STITCH_PLANT_CAPACITY];
+float4 _StitchPlantToneLight[STITCH_PLANT_CAPACITY];
+float4 _StitchPlantTonePatch[STITCH_PLANT_CAPACITY];
+float4 _StitchPlantAccentTone[STITCH_PLANT_CAPACITY];
 
 // Band shape dials: X stretch (band width / depth), border wobble frequency (in patch units) and strength, noise contrast.
 #define STITCH_GRASS_BAND_STRETCH_X 3.0
@@ -44,9 +52,8 @@ float StitchGrassToneNoise(float2 position)
 }
 
 // Low-frequency patch value 0..1, the same for every caller. patchSizeScale > 1 gives fewer, bigger patches (the far view).
-float StitchGrassPatchValueScaled(float2 worldXZ, int plantKind, float patchSizeScale)
+float StitchGrassPatchValueFromPatchSize(float2 worldXZ, float patchSize, float patchSizeScale)
 {
-    float patchSize = _StitchGrassTonePatch[plantKind].x;
     if (patchSize <= 0.0)
         patchSize = 6.0;
     patchSize *= patchSizeScale;
@@ -60,6 +67,11 @@ float StitchGrassPatchValueScaled(float2 worldXZ, int plantKind, float patchSize
     float rawValue = StitchGrassToneNoise(warpedPosition) * 0.75 + StitchGrassToneNoise(warpedPosition * 2.3 + 11.0) * 0.25;
     // Value noise clusters around 0.5; stretch it so thresholds near 1/3 and 2/3 give roughly equal thirds.
     return saturate((rawValue - 0.5) * STITCH_GRASS_VALUE_CONTRAST + 0.5);
+}
+
+float StitchGrassPatchValueScaled(float2 worldXZ, int plantKind, float patchSizeScale)
+{
+    return StitchGrassPatchValueFromPatchSize(worldXZ, _StitchGrassTonePatch[plantKind].x, patchSizeScale);
 }
 
 float StitchGrassPatchValue(float2 worldXZ, int plantKind)
@@ -102,6 +114,30 @@ float3 StitchGrassToneAt(float2 worldXZ, int plantKind)
         closeTone = StitchGrassToneFromPatchValue(StitchGrassPatchValueScaled(worldXZ, kind, 1.0), kind);
     if (coarsen > 0.0)
         farTone = StitchGrassToneFromPatchValue(StitchGrassPatchValueScaled(worldXZ, kind, StitchGrassFarPatchScale()), kind);
+    return lerp(closeTone, farTone, coarsen);
+}
+
+float3 StitchPlantToneFromPatchValue(float patchValue, int plantId)
+{
+    float4 patch = _StitchPlantTonePatch[plantId];
+    float3 tone = _StitchPlantToneBase[plantId].rgb;
+    tone = patchValue < patch.y ? _StitchPlantToneDark[plantId].rgb : tone;
+    tone = patchValue > patch.z ? _StitchPlantToneLight[plantId].rgb : tone;
+    return tone;
+}
+
+// Same close/far cross-fade as StitchGrassToneAt, read from the per-plant tables.
+float3 StitchPlantToneAt(float2 worldXZ, int plantId)
+{
+    int clampedPlantId = clamp(plantId, 0, STITCH_PLANT_CAPACITY - 1);
+    float patchSize = _StitchPlantTonePatch[clampedPlantId].x;
+    float coarsen = saturate(_StitchGrassZoomOut.w);
+    float3 closeTone = float3(0.0, 0.0, 0.0);
+    float3 farTone = float3(0.0, 0.0, 0.0);
+    if (coarsen < 1.0)
+        closeTone = StitchPlantToneFromPatchValue(StitchGrassPatchValueFromPatchSize(worldXZ, patchSize, 1.0), clampedPlantId);
+    if (coarsen > 0.0)
+        farTone = StitchPlantToneFromPatchValue(StitchGrassPatchValueFromPatchSize(worldXZ, patchSize, StitchGrassFarPatchScale()), clampedPlantId);
     return lerp(closeTone, farTone, coarsen);
 }
 
