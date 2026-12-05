@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: GrassCover_Meadow
   m_EditorClassIdentifier: StitchPunk.Data::GrassCoverSettings
   shapeSet: {fileID: 11400000, guid: 3b3d04c8fe666e54bac3aaca5619cd8f, type: 2}
+  plantSet: {fileID: 11400000, guid: 9ac6abe7d18acea47a5354efb487cb2a, type: 2}
   cardsPerSquareMetre: 8
   cardWidthMetres: 0.5
   cardHeightMetres: 0.5
@@ -35,5 +36,7 @@ MonoBehaviour:
   pressKnee: 0
   pressedMode: 0
   pressLieSpreadDegrees: 0
+  farViewKeepShare: 0
+  farViewGrowth: 0
   groundToneMode: 0
   groundTone: {r: 0.42, g: 0.29, b: 0.17, a: 1}
