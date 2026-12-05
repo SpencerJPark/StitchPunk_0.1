@@ -10,8 +10,8 @@ public static class GrassWheatSetup
 {
     const string CoverFolder = "Assets/Terrain/GrassCover";
     const string PalettesFolder = "Assets/Terrain/Palettes";
-    const string GrassLeafPath = "Assets/Textures/Terrain/Grass/Placeholder/grassleaf.png";
-    const string AccentLeafPath = "Assets/Textures/Terrain/Grass/Placeholder/accentleaf.png";
+    const string GrassLeafPath = "Assets/Textures/Terrain/PlantCards/grassleaf.png";
+    const string AccentLeafPath = "Assets/Textures/Terrain/PlantAccents/accentleaf.png";
 
     [MenuItem("Tools/Terrain/Grass/Apply Wheat To Farmland Palettes")]
     static void ApplyFromMenu()

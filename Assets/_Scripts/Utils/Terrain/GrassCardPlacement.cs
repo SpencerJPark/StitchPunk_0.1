@@ -5,7 +5,7 @@ using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// One entry per palette layer index (0..LayerCount-1); enabled == 0 means the layer grows nothing.
+// layerSettings holds LayerCount entries per tile slot (slot * LayerCount + layer index), built from that tile's own palette; enabled == 0 means the layer grows nothing there.
 public struct GrassLayerPlacement
 {
     public byte enabled;
@@ -90,9 +90,9 @@ public static class GrassCardPlacement
                 float jitterZ = random.NextFloat();
                 float2 candidate = chunkOrigin + new float2(cellX + jitterX, cellZ + jitterZ) * spacing;
 
-                if (!GrassCoverGrid.TryGetLayerAndArea(coverTileCoordinates, coverCells, candidate, out byte layerIndex, out byte areaId)) continue;
+                if (!GrassCoverGrid.TryGetLayerAndArea(coverTileCoordinates, coverCells, candidate, out int tileSlotIndex, out byte layerIndex, out byte areaId)) continue;
                 if (layerIndex >= LayerCount) continue;
-                GrassLayerPlacement layer = layerSettings[layerIndex];
+                GrassLayerPlacement layer = layerSettings[tileSlotIndex * LayerCount + layerIndex];
                 if (layer.enabled == 0 || layer.cardsPerSquareMetre <= 0f) continue;
 
                 float keepRoll = random.NextFloat();

@@ -18,9 +18,9 @@ public static class GrassSandboxSceneBuilder
     const string SourcePalettePath = "Assets/Terrain/Palettes/Palette_Grassland.asset";
     const string CliffStylePath = "Assets/ScriptableObjects/Terrain/CliffStyles/CliffStyle_Rock.asset";
     const string FollowCameraPrefabPath = "Assets/Prefabs/SetUp/FollowCamera.prefab";
-    const string GrassLeafPath = "Assets/Textures/Terrain/Grass/Placeholder/grassleaf.png";
+    const string GrassLeafPath = "Assets/Textures/Terrain/PlantCards/grassleaf.png";
     const string MeadowFillPath = "Assets/Textures/Terrain/GroundFills/Fill_Meadow.png";
-    const string AccentLeafPath = "Assets/Textures/Terrain/Grass/Placeholder/accentleaf.png";
+    const string AccentLeafPath = "Assets/Textures/Terrain/PlantAccents/accentleaf.png";
     const string TemplateScenePath = "Assets/Scenes/TerrainWorld.unity";
     const string TemplateGameplaySubSceneName = "TerrainWorld_Sub";
     const string SandboxSubScenePath = "Assets/Scenes/SubScenes/GrassSandbox_Sub.unity";

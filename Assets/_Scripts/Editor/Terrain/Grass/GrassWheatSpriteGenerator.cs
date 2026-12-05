@@ -50,7 +50,7 @@ public static class GrassWheatSpriteGenerator
     [MenuItem("Tools/Terrain/Grass/Generate Wheat Sprites")]
     static void GenerateFromMenu()
     {
-        string[] paths = GenerateInto("Assets/Textures/Terrain/Grass/Wheat");
+        string[] paths = GenerateInto("Assets/Textures/Terrain/PlantCards/Wheat");
         Debug.Log("[GrassWheatSprites] " + string.Join(", ", paths));
     }
 

@@ -78,7 +78,29 @@ public class TerrainPalette : ScriptableObject
         }
     }
 
-    public void ApplyToMaterial(Material groundMaterial)
+    public const int NoPlantId = -1;
+
+    // Plant id of the layer's cover in the set (the cover's own plantSet when none is given); -1 = no cover, cannot grow when required, or not in the set.
+    public int ResolveLayerPlantId(int layerIndex, GroundPlantSet plantSet, bool requireCanGrow)
+    {
+        GrassCoverSettings cover = GetLayer(layerIndex).grassCover;
+        if (cover == null || (requireCanGrow && !cover.CanGrow)) return NoPlantId;
+        GroundPlantSet resolvingSet = plantSet != null ? plantSet : cover.plantSet;
+        if (resolvingSet == null) return NoPlantId;
+        return resolvingSet.TryGetPlantId(cover, out int plantId) ? plantId : NoPlantId;
+    }
+
+    // xyzw = plant id of dirt, grass, forest, stone; what the ground shader tints each layer with.
+    public Vector4 ResolveGroundPlantIdsDirtToStone(GroundPlantSet plantSet)
+    {
+        return new Vector4(
+            ResolveLayerPlantId(0, plantSet, false),
+            ResolveLayerPlantId(1, plantSet, false),
+            ResolveLayerPlantId(2, plantSet, false),
+            ResolveLayerPlantId(3, plantSet, false));
+    }
+
+    public void ApplyToMaterial(Material groundMaterial, GroundPlantSet plantSet = null)
     {
         if (groundMaterial == null)
             return;
@@ -141,6 +163,10 @@ public class TerrainPalette : ScriptableObject
             groundMaterial.SetVector("_FootHatch", new Vector4(
                 dirt.footHatch, grass.footHatch, forest.footHatch, stone.footHatch));
         }
+        if (groundMaterial.HasProperty("_GroundLayerPlantIds"))
+            groundMaterial.SetVector("_GroundLayerPlantIds", ResolveGroundPlantIdsDirtToStone(plantSet));
+        if (groundMaterial.HasProperty("_GroundLayerPlantIdSpecial"))
+            groundMaterial.SetVector("_GroundLayerPlantIdSpecial", new Vector4(ResolveLayerPlantId(4, plantSet, false), 0f, 0f, 0f));
         if (groundMaterial.HasProperty("_FringeSize"))
             groundMaterial.SetFloat("_FringeSize", fringeSizeMetres);
         if (groundMaterial.HasProperty("_FringeStretch"))

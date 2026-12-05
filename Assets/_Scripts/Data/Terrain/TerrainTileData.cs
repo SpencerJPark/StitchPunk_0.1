@@ -35,6 +35,8 @@ public class TerrainTileData : ScriptableObject
     [HideInInspector] public byte[] grassCoverCells;          // [(z * 200 + x) * 2 + channel]; null = not baked, so no grass grows on this tile
     public bool HasGrassCoverGrid => grassCoverCells != null && grassCoverCells.Length == GrassCoverByteCount;
 
+    [Tooltip("The tile's palette, copied here by the editor so the grass carpet can read it for tiles whose scene is not loaded; null = the carpet's own palette.")]
+    public TerrainPalette palette;
     public Vector2Int coordinate;
     public int maskResolution = 256;
 

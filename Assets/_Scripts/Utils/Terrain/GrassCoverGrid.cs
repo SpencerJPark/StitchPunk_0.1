@@ -6,7 +6,7 @@ public static class GrassCoverGrid
     private const float TileSizeMetres = 100f;
 
     // Tile slot i owns bytes [i * GrassCoverByteCount, (i + 1) * GrassCoverByteCount) of coverCells.
-    public static bool TryGetLayerAndArea(in NativeArray<int2> coverTileCoordinates, in NativeArray<byte> coverCells, float2 worldXZ, out byte layerIndex, out byte areaId)
+    public static bool TryGetLayerAndArea(in NativeArray<int2> coverTileCoordinates, in NativeArray<byte> coverCells, float2 worldXZ, out int tileSlotIndex, out byte layerIndex, out byte areaId)
     {
         int2 tileCoordinate = TerrainNavWindowMath.TileCoordinateOf(new float3(worldXZ.x, 0f, worldXZ.y), TileSizeMetres);
         for (int slotIndex = 0; slotIndex < coverTileCoordinates.Length; slotIndex++)
@@ -15,10 +15,12 @@ public static class GrassCoverGrid
             int byteIndex = slotIndex * TerrainTileData.GrassCoverByteCount + CellByteOffsetInTile(worldXZ, tileCoordinate);
             byte layerByte = coverCells[byteIndex];
             if (layerByte == TerrainTileData.GrassCoverNoLayer) break;
+            tileSlotIndex = slotIndex;
             layerIndex = layerByte;
             areaId = coverCells[byteIndex + 1];
             return true;
         }
+        tileSlotIndex = -1;
         layerIndex = TerrainTileData.GrassCoverNoLayer;
         areaId = 0;
         return false;
