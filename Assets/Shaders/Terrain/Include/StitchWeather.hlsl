@@ -31,6 +31,14 @@ Texture2D _StitchTrampleField;
 SamplerState sampler_StitchTrampleField;
 Texture2D _StitchTrampleHeldDirection;
 SamplerState sampler_StitchTrampleHeldDirection;
+// Far trample mask (larger window, same layout and same stamps as the close one).
+float4 _StitchTrampleFarWindow;
+Texture2D _StitchTrampleFarField;
+SamplerState sampler_StitchTrampleFarField;
+Texture2D _StitchTrampleFarHeldDirection;
+SamplerState sampler_StitchTrampleFarHeldDirection;
+
+static const float STITCH_TRAMPLE_CLOSE_EDGE_BAND = 0.1;
 
 static const float STITCH_WIND_DIVERGE_RADIANS = 0.17453293; // 10 degrees, as the source demo
 static const float STITCH_WIND_BIAS = 0.365;
@@ -115,32 +123,62 @@ float StitchWindAt(float2 worldXZ, float steppedTime)
 }
 
 // xy bend direction (world XZ, may be zero), z fast press, w slow press; all 0 = no press.
-// Samples the field at mip 0 so it is safe in the vertex stage.
+// Close mask wins inside its window and hands over to the far mask across its edge band; mip 0 so it is safe in the vertex stage.
 float4 StitchTrampleAt(float2 worldXZ)
 {
-    if (_StitchTrampleWindow.w < 0.5 || _StitchTrampleWindow.z <= 0.0)
-        return float4(0.0, 0.0, 0.0, 0.0);
+    float closeWeight = 0.0;
+    float4 closeSample = float4(0.0, 0.0, 0.0, 0.0);
+    if (_StitchTrampleWindow.w >= 0.5 && _StitchTrampleWindow.z > 0.0)
+    {
+        float2 closeUv = (worldXZ - _StitchTrampleWindow.xy) / _StitchTrampleWindow.z;
+        if (closeUv.x >= 0.0 && closeUv.x <= 1.0 && closeUv.y >= 0.0 && closeUv.y <= 1.0)
+        {
+            float closeEdgeDistance01 = min(min(closeUv.x, 1.0 - closeUv.x), min(closeUv.y, 1.0 - closeUv.y));
+            closeWeight = saturate(closeEdgeDistance01 / STITCH_TRAMPLE_CLOSE_EDGE_BAND);
+            closeSample = _StitchTrampleField.SampleLevel(sampler_StitchTrampleField, closeUv, 0);
+        }
+    }
 
-    float2 windowUv = (worldXZ - _StitchTrampleWindow.xy) / _StitchTrampleWindow.z;
-    if (windowUv.x < 0.0 || windowUv.x > 1.0 || windowUv.y < 0.0 || windowUv.y > 1.0)
-        return float4(0.0, 0.0, 0.0, 0.0);
+    float4 farSample = float4(0.0, 0.0, 0.0, 0.0);
+    if (_StitchTrampleFarWindow.w >= 0.5 && _StitchTrampleFarWindow.z > 0.0)
+    {
+        float2 farUv = (worldXZ - _StitchTrampleFarWindow.xy) / _StitchTrampleFarWindow.z;
+        if (farUv.x >= 0.0 && farUv.x <= 1.0 && farUv.y >= 0.0 && farUv.y <= 1.0)
+        {
+            float farEdgeDistance01 = min(min(farUv.x, 1.0 - farUv.x), min(farUv.y, 1.0 - farUv.y));
+            farSample = _StitchTrampleFarField.SampleLevel(sampler_StitchTrampleFarField, farUv, 0);
+            farSample.zw *= saturate(farEdgeDistance01 / 0.02);
+        }
+    }
 
-    float edgeDistance01 = min(min(windowUv.x, 1.0 - windowUv.x), min(windowUv.y, 1.0 - windowUv.y));
-    float edgeFade = saturate(edgeDistance01 / 0.02);
-
-    float4 fieldSample = _StitchTrampleField.SampleLevel(sampler_StitchTrampleField, windowUv, 0);
-    fieldSample.zw *= edgeFade;
-    return fieldSample;
+    return lerp(farSample, closeSample, closeWeight);
 }
 
-// Fall direction (world XZ, may be zero) that a slow-recovery plant keeps while it lies; see the stamp shader's HeldDirection pass.
+// Fall direction (world XZ, may be zero) that a slow-recovery plant keeps while it lies, close mask blended into far; see the stamp shader's HeldDirection pass.
 float2 StitchTrampleHeldDirectionAt(float2 worldXZ)
 {
-    if (_StitchTrampleWindow.w < 0.5 || _StitchTrampleWindow.z <= 0.0)
-        return float2(0.0, 0.0);
+    float closeWeight = 0.0;
+    float2 closeDirection = float2(0.0, 0.0);
+    if (_StitchTrampleWindow.w >= 0.5 && _StitchTrampleWindow.z > 0.0)
+    {
+        float2 closeUv = (worldXZ - _StitchTrampleWindow.xy) / _StitchTrampleWindow.z;
+        if (closeUv.x >= 0.0 && closeUv.x <= 1.0 && closeUv.y >= 0.0 && closeUv.y <= 1.0)
+        {
+            float closeEdgeDistance01 = min(min(closeUv.x, 1.0 - closeUv.x), min(closeUv.y, 1.0 - closeUv.y));
+            closeWeight = saturate(closeEdgeDistance01 / STITCH_TRAMPLE_CLOSE_EDGE_BAND);
+            closeDirection = _StitchTrampleHeldDirection.SampleLevel(sampler_StitchTrampleHeldDirection, closeUv, 0).xy;
+        }
+    }
 
-    float2 windowUv = saturate((worldXZ - _StitchTrampleWindow.xy) / _StitchTrampleWindow.z);
-    return _StitchTrampleHeldDirection.SampleLevel(sampler_StitchTrampleHeldDirection, windowUv, 0).xy;
+    float2 farDirection = float2(0.0, 0.0);
+    if (_StitchTrampleFarWindow.w >= 0.5 && _StitchTrampleFarWindow.z > 0.0)
+    {
+        float2 farUv = (worldXZ - _StitchTrampleFarWindow.xy) / _StitchTrampleFarWindow.z;
+        if (farUv.x >= 0.0 && farUv.x <= 1.0 && farUv.y >= 0.0 && farUv.y <= 1.0)
+            farDirection = _StitchTrampleFarHeldDirection.SampleLevel(sampler_StitchTrampleFarHeldDirection, farUv, 0).xy;
+    }
+
+    return lerp(farDirection, closeDirection, closeWeight);
 }
 
 #endif // STITCH_WEATHER_INCLUDED
