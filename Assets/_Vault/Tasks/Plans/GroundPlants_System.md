@@ -1,5 +1,5 @@
 ---
-status: SPEC DRAFT 2026-12-05. Nothing in this file is built. Open questions GP-Q1 to GP-Q4 are the owner's; GP-D calls are made.
+status: SPEC DRAFT 2026-12-05. Nothing in this file is built. GP-Q1 answered 2026-12-05; GP-Q2 to GP-Q4 are the owner's; GP-D calls are made.
 read first: Memories/Code/Terrain.md section "Grass and weather in a world scene"; Tasks/Verification/verify-grass-weather.md ("Known open items", budget line)
 captures: Tasks/Captures/GroundPlants_<date>/NN_<what_it_shows>.png
 names verified against: main at c88a9cec (2026-12-05). If a name has drifted, grep and note it in the log at the bottom.
@@ -132,7 +132,7 @@ mirror (`GroundPlantScale` in `Utils/Terrain`), coverage constant across presenc
 
 **Phase 5: per-tile palettes (GP-D5), a third and fourth plant.**
 Tall grass variant and one flower field as real covers in `Palette_Farmland` and one other biome palette, to prove four plants
-in one draw. Mix lists only if GP-Q1 says so.
+in one draw. No mix lists (GP-Q1).
 
 **Phase 6 (only if Phase 3's counts say it is needed): one draw call for the whole ring.**
 Replace the per-chunk meshes with one card buffer drawn by a single `Graphics.RenderPrimitivesIndexedIndirect`. This gives
@@ -145,7 +145,7 @@ the trample trail check, four plants visible in one scene, and the Switch-tier c
 
 ## Open decisions
 
-- [ ] **GP-Q1** Flowers and variants: separate painted covers plus accents (recommended), or weighted mixes inside one cover?
+- [x] **GP-Q1** Answered 2026-12-05: separate painted covers plus accents. No weighted mixes.
 - [ ] **GP-Q2** One far-view presence for all plants, or keep wheat standing out more than grass (recommended: wheat 0.25, others 0.12)?
 - [ ] **GP-Q3** Is "one material, at most one call per visible chunk" enough, or is a literal single draw call a requirement?
   Recommended: decide from the Phase 3 counts on the Switch tier.
