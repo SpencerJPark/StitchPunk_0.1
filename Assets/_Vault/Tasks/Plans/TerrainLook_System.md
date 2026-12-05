@@ -1,5 +1,5 @@
 ---
-status: SPEC DRAFT 2026-12-05. Nothing in this file is built. Open questions TL-Q1 to TL-Q5 are the owner's (this is UI).
+status: SPEC DRAFT 2026-12-05. Nothing in this file is built. TL-Q1, Q2, Q4 answered 2026-12-05; TL-Q3 and TL-Q5 open (owner's, this is UI).
 read first: Docs/AnimationToolkit/EditorStyleGuide.md (R01-R22); Tasks/NewPlans/TerrainEditorRedesign_System.md (TE-D1 to TE-D10); Tasks/Plans/WorldBuilder_System.md (B7); Memories/Code/Terrain.md
 captures: Tasks/Captures/TerrainLook_<date>/NN_<what_it_shows>.png
 names verified against: main at c88a9cec (2026-12-05). If a name has drifted, grep and note it in the log at the bottom.
@@ -133,14 +133,11 @@ and a list of every menu item removed and where its function went.
 
 ## Open decisions
 
-- [ ] **TL-Q1** Who is the designer: someone who can use the Project window and drag an asset (recommended, and assumed above),
-  or someone who should never leave the Terrain Editor window (then texture import and sprite slicing need their own screens)?
-- [ ] **TL-Q2** One new `Look` tab after Paint (recommended), or fold layer art into Paint and plants into Features?
+- [x] **TL-Q1** Answered 2026-12-05: the designer knows basic Unity (Project window, drag an asset).
+- [x] **TL-Q2** Answered 2026-12-05: one new `Look` tab right after Paint.
 - [ ] **TL-Q3** Does editing a palette change every world that uses it at once (recommended: yes, with the stale-tile button),
   or should the first edit in a world offer to duplicate the palette for that world?
-- [ ] **TL-Q4** "Get more creative with how things are moving": is per-plant motion plus wind presets what was meant, or also
-  moving ground features (water flow, cloud shadow speed, swaying trees and props)? Recommended: plants and wind here, the rest
-  as a later phase once this pattern is proven.
+- [x] **TL-Q4** Answered 2026-12-05: plants and wind first; water, clouds, trees and props are a later phase.
 - [ ] **TL-Q5** Guide format: a markdown page with captures in `Docs/Terrain/` (recommended), or in-window help beside each control?
 
 ## Log
