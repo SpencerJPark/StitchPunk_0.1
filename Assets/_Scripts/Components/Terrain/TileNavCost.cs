@@ -6,7 +6,8 @@ public enum TerrainSurface : byte
     Normal = 0,
     Road = 1,
     Shallow = 2,
-    Deep = 3
+    Deep = 3,
+    Rail = 4
 }
 
 public struct TileNavCostBlob
