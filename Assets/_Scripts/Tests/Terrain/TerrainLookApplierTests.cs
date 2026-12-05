@@ -24,14 +24,15 @@ namespace StitchPunk.Tests
             Object.DestroyImmediate(otherPalette);
         }
 
-        [TestCase(TerrainLookEditKind.Texture, false)]
-        [TestCase(TerrainLookEditKind.SizeOrColour, false)]
-        [TestCase(TerrainLookEditKind.PlantAssignment, true)]
-        public void DecideWorkAlwaysReappliesMaterialAndRebakesGrassOnlyForPlants(TerrainLookEditKind kind, bool expectedRebake)
+        [TestCase(TerrainLookEditKind.Texture, false, true)]
+        [TestCase(TerrainLookEditKind.SizeOrColour, false, false)]
+        [TestCase(TerrainLookEditKind.PlantAssignment, true, false)]
+        public void DecideWorkAlwaysReappliesMaterialAndRebakesGrassOnlyForPlantsAndGroundArrayOnlyForTextures(TerrainLookEditKind kind, bool expectedRebake, bool expectedArrayRebake)
         {
             TerrainLookWork work = TerrainLookApplier.DecideWork(kind);
             Assert.IsTrue(work.reapplyGroundMaterial);
             Assert.AreEqual(expectedRebake, work.rebakeGrassCover);
+            Assert.AreEqual(expectedArrayRebake, work.rebakeGroundArray);
         }
 
         [Test]
