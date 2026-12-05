@@ -137,7 +137,7 @@ by hand and by seed; ground between biomes uses the texture edge transitions; a 
   Measure the shader cost on the Switch budget first. ← DECISION B5-a (default (a))
 - **B6 Cliff across a border.** The wall mesh carries the biome blend weight per vertex; the cliff shader lerps the two biomes'
   cliff textures by it over the blend band (soft blur; owner). Geometry does not change (one rock formation for all walls).
-- **B7 Making a biome is easy.** "New biome" in the Generate tab: name it, pick or duplicate a palette, drag spawnables into a
+- **B7 Making a biome is easy.** (2026-12-05: absorbed by `TerrainLook_System.md` TL-D8/D9, noise bands and a test tile; build it there.) "New biome" in the Generate tab: name it, pick or duplicate a palette, drag spawnables into a
   list with a frequency slider each, see a 100 m preview tile regenerate. List on the left, detail on the right.
 - Tests: `BiomeAt` is deterministic per seed; spawn density per biome lands within 20% of `densityPerHectare` on a flat test
   tile; a border tile's mask matches `BiomeAt` on both sides.

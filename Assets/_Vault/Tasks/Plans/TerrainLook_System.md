@@ -1,5 +1,5 @@
 ---
-status: SPEC DRAFT 2026-12-05. Nothing in this file is built. TL-Q1, Q2, Q4 answered 2026-12-05; TL-Q3 and TL-Q5 open (owner's, this is UI).
+status: SPEC DRAFT 2026-12-05. Nothing in this file is built. TL-Q1, Q2, Q4 answered 2026-12-05; TL-Q3, TL-Q5, TL-Q6 open (owner's, this is UI).
 read first: Docs/AnimationToolkit/EditorStyleGuide.md (R01-R22); Tasks/NewPlans/TerrainEditorRedesign_System.md (TE-D1 to TE-D10); Tasks/Plans/WorldBuilder_System.md (B7); Memories/Code/Terrain.md
 captures: Tasks/Captures/TerrainLook_<date>/NN_<what_it_shows>.png
 names verified against: main at c88a9cec (2026-12-05). If a name has drifted, grep and note it in the log at the bottom.
@@ -91,6 +91,35 @@ asset instead so regeneration keeps it.
 "add a new flower", "make a snowy palette", "make the wind stronger"), each a numbered list of clicks with a capture. The
 definition of done for this spec: a person who has not worked on the project does all four jobs from the guide alone.
 
+## Biome recipes: noise bands (owner idea 2026-12-05)
+
+The owner wants to make a biome by shaping noise and saying what each level of it becomes: in a meadow, which parts are grass,
+which are flowers, which are raised ground such as plateaus. This absorbs `WorldBuilder_System.md` B7 ("making a biome is easy").
+
+What exists already, as data with no visual authoring: `TerrainBiome` holds `groundMix` (grass and forest shares plus a patch
+size), `exactGroundRules` (`TerrainBiomeRule` with `noiseFrequency` and `noiseThreshold`, built by `TerrainBiomeGroundRules`),
+`landformMix`, `scatterSet` and `spawnables`. The generator already turns noise thresholds into ground layers; nobody can see or
+shape that noise.
+
+**TL-D8 A biome is a stack of noise bands you can see.** A `Biome` row in the Look tab's list opens the recipe:
+- A noise preview square (the actual noise the generator will use) with controls for patch size, stretch, roughness and seed.
+- Under it, a band strip from low to high. Each band is dragged wider or narrower and is assigned one outcome: a ground layer
+  (which brings its plant, so "flowers" is a band whose layer grows the flower cover), bare ground, or raised ground (a plateau
+  of a chosen height). The preview square is coloured by band as the strip changes.
+- More than one noise can be stacked (for example a broad one for plateaus and a fine one for flower patches); a later noise
+  only decides inside the bands that are marked as open to it.
+- Bands write the existing `exactGroundRules` and `landformMix` data where those can express the recipe, so the generator stays
+  one code path. Where they cannot (plateau from a noise level), the rule type gains an outcome field.
+
+**TL-D9 A test tile for every biome.** `Test this biome` builds a scratch world of 3 x 3 tiles of only that biome in a throwaway
+scene, with the same generator as a real world, and frames it in the Scene view. `Reroll` changes the seed. Every recipe edit
+regenerates the scratch tiles (debounced), so the designer sees real ground, real plants and real plateaus, not only the
+preview square. The scratch scene is never saved into a world.
+
+`← DECISION TL-Q6`: should a noise level also drive what is scattered (trees, rocks, props), or do those stay on the biome's
+spawn list with their own density? Recommended: ground, plants and plateaus first; scatter by band as a follow-up, because the
+spawn list already works.
+
 ## File manifest
 
 | File | Change |
@@ -124,7 +153,13 @@ it, pick grass-like or wheat-like behaviour). Check by capture: add a flower pla
 
 **Phase 4: wind and weather.** Preset list, live preview, edit, use in this world.
 
-**Phase 5: menu clean-up, guide, hand-off test (TL-D6, D7).** The owner (or a tester) runs the four guide jobs cold.
+**Phase 5: biome recipes and the test tile (TL-D8, D9).** Probe first: time a 3 x 3 scratch build (it sets how live the test
+can be) and list what `TerrainBiomeRule` and `landformMix` can already express. Fixture: a band strip round-trips to rules and
+back; band shares match the measured share of generated cells within a few percent. Check by capture: build a meadow with a
+grass band, a flower band and a plateau band from nothing, and its test tile.
+
+**Phase 6: menu clean-up, guide, hand-off test (TL-D6, D7).** The owner (or a tester) runs the guide jobs cold; "make a new
+biome" is added as a fifth job.
 
 ## Verification
 
@@ -138,6 +173,7 @@ and a list of every menu item removed and where its function went.
 - [ ] **TL-Q3** Does editing a palette change every world that uses it at once (recommended: yes, with the stale-tile button),
   or should the first edit in a world offer to duplicate the palette for that world?
 - [x] **TL-Q4** Answered 2026-12-05: plants and wind first; water, clouds, trees and props are a later phase.
+- [ ] **TL-Q6** Biome noise bands: ground, plants and plateaus only (recommended), or scatter (trees, rocks, props) by band too?
 - [ ] **TL-Q5** Guide format: a markdown page with captures in `Docs/Terrain/` (recommended), or in-window help beside each control?
 
 ## Log
