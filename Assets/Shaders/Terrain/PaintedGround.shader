@@ -30,14 +30,22 @@ Shader "Painted/Ground"
     Properties
     {
         [Header(Layers)]
-        [NoScaleOffset] _BaseTex   ("Base layer (dirt)",   2D) = "gray" {}
-        [NoScaleOffset] _LayerRTex ("R layer (grass)",     2D) = "gray" {}
-        [NoScaleOffset] _LayerGTex ("G layer (forest)",    2D) = "gray" {}
-        [NoScaleOffset] _LayerBTex ("B layer (stone)",     2D) = "gray" {}
+        // One array per palette (slice 0 dirt, 1 grass, 2 forest, 3 stone, 4 special 1), baked by TerrainPaletteGroundArray.
+        [NoScaleOffset] _GroundLayers ("Ground layers (dirt, grass, forest, stone, special 1)", 2DArray) = "" {}
+        _LayerTint0 ("Dirt tint (linear)", Vector) = (1, 1, 1, 1)
+        _LayerTint1 ("Grass tint (linear)", Vector) = (1, 1, 1, 1)
+        _LayerTint2 ("Forest tint (linear)", Vector) = (1, 1, 1, 1)
+        _LayerTint3 ("Stone tint (linear)", Vector) = (1, 1, 1, 1)
+        _LayerTint4 ("Special 1 tint (linear)", Vector) = (1, 1, 1, 1)
+        // Retired, no longer sampled: kept one release so old materials keep their serialized data.
+        [HideInInspector][NoScaleOffset] _BaseTex   ("Base layer (dirt)",   2D) = "gray" {}
+        [HideInInspector][NoScaleOffset] _LayerRTex ("R layer (grass)",     2D) = "gray" {}
+        [HideInInspector][NoScaleOffset] _LayerGTex ("G layer (forest)",    2D) = "gray" {}
+        [HideInInspector][NoScaleOffset] _LayerBTex ("B layer (stone)",     2D) = "gray" {}
         _TileSizes ("Tile size in metres (Base, R, G, B)", Vector) = (12, 10, 14, 12)
         // A biome's spare slot (wheat, sand). Painted white in the mask; the distance texture holds it in alpha, inverted. Compiled out unless the palette has art in it.
         [Toggle(_GROUND_SPECIAL1)] _GroundSpecial1 ("Special 1 layer in use", Float) = 0
-        [NoScaleOffset] _LayerATex ("Special 1 layer (splat alpha, inverted)", 2D) = "gray" {}
+        [HideInInspector][NoScaleOffset] _LayerATex ("Special 1 layer (splat alpha, inverted)", 2D) = "gray" {}
         _LayerATileMetres ("Special 1 tile size in metres", Float) = 10
         // A tile a biome border runs through: the mask says where the second biome is, the tints turn each slot's colour into that biome's. Baked by TerrainBiomeBorderBaker.
         [Toggle(_GROUND_BIOME_BORDER)] _GroundBiomeBorder ("Biome border inside this tile", Float) = 0
@@ -162,6 +170,11 @@ Shader "Painted/Ground"
         CBUFFER_START(UnityPerMaterial)
             float4 _TileSizes;
             float  _LayerATileMetres;
+            float4 _LayerTint0;
+            float4 _LayerTint1;
+            float4 _LayerTint2;
+            float4 _LayerTint3;
+            float4 _LayerTint4;
             float  _GroundSpecial1;
             float  _GroundBiomeBorder;
             float4 _BiomeLayerTintBase;
@@ -323,11 +336,8 @@ Shader "Painted/Ground"
             #include "Include/PaintedGroundCore.hlsl"
             #include "Include/StitchGrassTones.hlsl"
 
-            TEXTURE2D(_BaseTex);        SAMPLER(sampler_BaseTex);   // shared by all colour layers
-            TEXTURE2D(_LayerRTex);
-            TEXTURE2D(_LayerGTex);
-            TEXTURE2D(_LayerBTex);
-            TEXTURE2D(_LayerATex);
+            // The array's own import settings (trilinear, repeat, aniso 4) are the one sampler for every ground, ink-detail, fringe and cliff tap.
+            TEXTURE2D_ARRAY(_GroundLayers); SAMPLER(sampler_GroundLayers);
             TEXTURE2D(_BiomeMask);
             TEXTURE2D(_CliffTex);
             TEXTURE2D(_WallFieldTex);
@@ -549,21 +559,43 @@ Shader "Painted/Ground"
 
             // Lines are inked into the layer colour rather than the shared ink channel, so they are covered exactly as far as
             // the layer is (fringe or tile coverage), and drawn with the same pen as the edges.
-            half3 InkedLayer(TEXTURE2D_PARAM(tex, samp), TEXTURE2D_PARAM(detailTex, detailSamp), float2 wxz, float tileSize,
+            // Same anti-tiling as PaintedLayer_float, on one slice of the ground array.
+            half3 GroundLayerSample(int slice, float2 wxz, float tileSize, half patchMask)
+            {
+                float3 c;
+            #if defined(_SECOND_SAMPLE)
+                const float2x2 rotation = float2x2(0.7986, -0.6018, 0.6018, 0.7986);
+                float2 uv = wxz / max(tileSize, 0.01);
+                float3 first = SAMPLE_TEXTURE2D_ARRAY(_GroundLayers, sampler_GroundLayers, uv, slice).rgb;
+                float2 uvSecond = mul(rotation, uv) * _SecondScale + float2(0.37, 0.71);
+                float3 second = SAMPLE_TEXTURE2D_ARRAY(_GroundLayers, sampler_GroundLayers, uvSecond, slice).rgb;
+                c = lerp(first, second, patchMask);
+            #else
+                c = SAMPLE_TEXTURE2D_ARRAY(_GroundLayers, sampler_GroundLayers, wxz / tileSize, slice).rgb;
+            #endif
+                return (half3)c;
+            }
+
+            float3 GroundLayerAverageColour(int slice)
+            {
+                return SAMPLE_TEXTURE2D_ARRAY_LOD(_GroundLayers, sampler_GroundLayers, float2(0.5, 0.5), slice, 14).rgb;
+            }
+
+            half3 InkedLayer(int slice, float4 layerTint, TEXTURE2D_PARAM(detailTex, detailSamp), float2 wxz, float tileSize,
                              float detailTileMetres, half patchMask)
             {
-                half3 layerColour = Layer(TEXTURE2D_ARGS(tex, samp), wxz, tileSize, patchMask);
+                half3 layerColour = GroundLayerSample(slice, wxz, tileSize, patchMask);
             #if defined(STITCH_INK_LOOK)
                 // Flatten: the reference is one flat local colour per surface with all detail in ink. The smallest mip is the
                 // painted texture's own average, so the palette is kept without picking colours by hand.
-                half3 flatLocalColour = SAMPLE_TEXTURE2D_LOD(tex, samp, float2(0.5, 0.5), 14).rgb;
+                half3 flatLocalColour = (half3)GroundLayerAverageColour(slice);
                 layerColour = lerp(layerColour, flatLocalColour, (half)_StitchInkDetailParams.w);
                 half3 detail = Layer(TEXTURE2D_ARGS(detailTex, detailSamp), wxz, detailTileMetres, patchMask);
                 layerColour *= lerp(1.0h, detail.g * 2.0h, (half)_StitchInkDetailParams.y);
                 layerColour *= 1.0h - detail.b * (half)_StitchInkDetailParams.z * 0.25h;
                 layerColour = lerp(layerColour, layerColour * (half3)_StitchInkColor.rgb, saturate(detail.r * (half)_StitchInkDetailParams.x));
             #endif
-                return layerColour;
+                return layerColour * (half3)layerTint.rgb;
             }
 
             half4 frag(Varyings IN) : SV_Target
@@ -603,14 +635,14 @@ Shader "Painted/Ground"
                 // ---- layers, painted back to front with their fringes --------------------
                 float fringeLen = _FringeSize;
                 float fringeWid = _FringeSize / FRINGE_ASPECT * _FringeStretch;
-                float3 col = InkedLayer(TEXTURE2D_ARGS(_BaseTex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailBaseTex, sampler_BaseTex), wxz, _TileSizes.x, _StitchInkDetailTileMetres.x, patchMask);
+                float3 col = InkedLayer(0, _LayerTint0, TEXTURE2D_ARGS(_StitchInkDetailBaseTex, sampler_GroundLayers), wxz, _TileSizes.x, _StitchInkDetailTileMetres.x, patchMask);
                 float3 dirtLayerColour = col;
-                float3 layerRColour = InkedLayer(TEXTURE2D_ARGS(_LayerRTex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_BaseTex), wxz, _TileSizes.y, _StitchInkDetailTileMetres.y, patchMask);
-                float3 layerGColour = InkedLayer(TEXTURE2D_ARGS(_LayerGTex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailGTex, sampler_BaseTex), wxz, _TileSizes.z, _StitchInkDetailTileMetres.z, patchMask);
-                float3 layerBColour = InkedLayer(TEXTURE2D_ARGS(_LayerBTex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailBTex, sampler_BaseTex), wxz, _TileSizes.w, _StitchInkDetailTileMetres.w, patchMask);
+                float3 layerRColour = InkedLayer(1, _LayerTint1, TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_GroundLayers), wxz, _TileSizes.y, _StitchInkDetailTileMetres.y, patchMask);
+                float3 layerGColour = InkedLayer(2, _LayerTint2, TEXTURE2D_ARGS(_StitchInkDetailGTex, sampler_GroundLayers), wxz, _TileSizes.z, _StitchInkDetailTileMetres.z, patchMask);
+                float3 layerBColour = InkedLayer(3, _LayerTint3, TEXTURE2D_ARGS(_StitchInkDetailBTex, sampler_GroundLayers), wxz, _TileSizes.w, _StitchInkDetailTileMetres.w, patchMask);
             #if defined(_GROUND_SPECIAL1)
                 // No ink detail sheet of its own yet: it borrows the grass one.
-                float3 layerAColour = InkedLayer(TEXTURE2D_ARGS(_LayerATex, sampler_BaseTex), TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_BaseTex), wxz, max(_LayerATileMetres, 0.1), _StitchInkDetailTileMetres.y, patchMask);
+                float3 layerAColour = InkedLayer(4, _LayerTint4, TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_GroundLayers), wxz, max(_LayerATileMetres, 0.1), _StitchInkDetailTileMetres.y, patchMask);
             #endif
             #if defined(_GROUND_BIOME_BORDER) && defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
                 // Second biome: its edge is drawn by the same 16-case set on its own 2 m lattice, and it costs four mask taps and one atlas tap.
@@ -890,11 +922,11 @@ Shader "Painted/Ground"
                 PaintedTransitionTile_float(_StitchTransitionAtlas, sampler_linear_clamp, float4(cornerTopLeft.b, cornerTopRight.b, cornerBottomRight.b, cornerBottomLeft.b),
                                             cellCoordinate, 31.0, layerBColour, col, ink, rim, col, ink, rim);
             #else
-                PaintedFringe_float(_FringeTex, sampler_BaseTex, w.r, gR, wxz, 0, FRINGE_ROWS, fringeWid, fringeLen, brush.r, _BlendNoiseAmount,
+                PaintedFringe_float(_FringeTex, sampler_GroundLayers, w.r, gR, wxz, 0, FRINGE_ROWS, fringeWid, fringeLen, brush.r, _BlendNoiseAmount,
                                     layerRColour, col, ink, rim, col, ink, rim);
-                PaintedFringe_float(_FringeTex, sampler_BaseTex, w.g, gG, wxz, 1, FRINGE_ROWS, fringeWid, fringeLen, brush.g, _BlendNoiseAmount,
+                PaintedFringe_float(_FringeTex, sampler_GroundLayers, w.g, gG, wxz, 1, FRINGE_ROWS, fringeWid, fringeLen, brush.g, _BlendNoiseAmount,
                                     layerGColour, col, ink, rim, col, ink, rim);
-                PaintedFringe_float(_FringeTex, sampler_BaseTex, w.b, gB, wxz, 2, FRINGE_ROWS, fringeWid, fringeLen, brush.b, _BlendNoiseAmount,
+                PaintedFringe_float(_FringeTex, sampler_GroundLayers, w.b, gB, wxz, 2, FRINGE_ROWS, fringeWid, fringeLen, brush.b, _BlendNoiseAmount,
                                     layerBColour, col, ink, rim, col, ink, rim);
             #endif
 
@@ -902,11 +934,11 @@ Shader "Painted/Ground"
                 half2 cw = pow(abs(n.xz), 4.0h);
                 cw /= max(cw.x + cw.y, 0.0001h);
                 float3 cliffCol =
-                    SAMPLE_TEXTURE2D(_CliffTex, sampler_BaseTex, posWS.zy / _CliffTileSize).rgb * cw.x +
-                    SAMPLE_TEXTURE2D(_CliffTex, sampler_BaseTex, posWS.xy / _CliffTileSize).rgb * cw.y;
+                    SAMPLE_TEXTURE2D(_CliffTex, sampler_GroundLayers, posWS.zy / _CliffTileSize).rgb * cw.x +
+                    SAMPLE_TEXTURE2D(_CliffTex, sampler_GroundLayers, posWS.xy / _CliffTileSize).rgb * cw.y;
                 float steep = 1.0 - smoothstep(_CliffStart, _CliffEnd, n.y);
                 float2 gC; DerivativeGradient_float(steep, wxz, gC);
-                PaintedFringe_float(_FringeTex, sampler_BaseTex, steep, gC, wxz, 3, FRINGE_ROWS, fringeWid, fringeLen, brush.r, _BlendNoiseAmount,
+                PaintedFringe_float(_FringeTex, sampler_GroundLayers, steep, gC, wxz, 3, FRINGE_ROWS, fringeWid, fringeLen, brush.r, _BlendNoiseAmount,
                                     cliffCol, col, ink, rim, col, ink, rim);
             #endif
 
@@ -957,21 +989,21 @@ Shader "Painted/Ground"
                 {
                     int footDriftSourceIndex = (int)round(_FootDriftSourceLayer);
                     float3 footDriftSourceColour = dirtLayerColour;
-                    float3 footDriftSourceAverage = SAMPLE_TEXTURE2D_LOD(_BaseTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb;
+                    float3 footDriftSourceAverage = GroundLayerAverageColour(0) * _LayerTint0.rgb;
                     if (footDriftSourceIndex == 1)
                     {
                         footDriftSourceColour = layerRColour;
-                        footDriftSourceAverage = SAMPLE_TEXTURE2D_LOD(_LayerRTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb;
+                        footDriftSourceAverage = GroundLayerAverageColour(1) * _LayerTint1.rgb;
                     }
                     else if (footDriftSourceIndex == 2)
                     {
                         footDriftSourceColour = layerGColour;
-                        footDriftSourceAverage = SAMPLE_TEXTURE2D_LOD(_LayerGTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb;
+                        footDriftSourceAverage = GroundLayerAverageColour(2) * _LayerTint2.rgb;
                     }
                     else if (footDriftSourceIndex >= 3)
                     {
                         footDriftSourceColour = layerBColour;
-                        footDriftSourceAverage = SAMPLE_TEXTURE2D_LOD(_LayerBTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb;
+                        footDriftSourceAverage = GroundLayerAverageColour(3) * _LayerTint3.rgb;
                     }
                     float footDriftRelativeBrightness = Luminance(footDriftSourceColour) / max(Luminance(footDriftSourceAverage), 0.02);
                     // Width stays under the 3.0 "no wall" sentinel in uv2.
@@ -1001,10 +1033,10 @@ Shader "Painted/Ground"
                 if (rimWetDappleStrength > 0.0001)
                 {
                     float3 rimWetDappleLayerAverage =
-                        SAMPLE_TEXTURE2D_LOD(_BaseTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb * rimDarkenWeights.x
-                        + SAMPLE_TEXTURE2D_LOD(_LayerRTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb * rimDarkenWeights.y
-                        + SAMPLE_TEXTURE2D_LOD(_LayerGTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb * rimDarkenWeights.z
-                        + SAMPLE_TEXTURE2D_LOD(_LayerBTex, sampler_BaseTex, float2(0.5, 0.5), 14).rgb * rimDarkenWeights.w;
+                        GroundLayerAverageColour(0) * _LayerTint0.rgb * rimDarkenWeights.x
+                        + GroundLayerAverageColour(1) * _LayerTint1.rgb * rimDarkenWeights.y
+                        + GroundLayerAverageColour(2) * _LayerTint2.rgb * rimDarkenWeights.z
+                        + GroundLayerAverageColour(3) * _LayerTint3.rgb * rimDarkenWeights.w;
                     float rimWetDappleReach = min(_RimWetDappleReach, 2.9) * lerp(0.55, 1.45, PaintedRaggedEdgeNoise(wxz * 0.7));
                     float rimWetDappleDryness = (wallRimDistance <= 0.0001 || wallRimDistance >= 2.95)
                         ? 1.0 : smoothstep(0.25 * rimWetDappleReach, rimWetDappleReach, wallRimDistance);
