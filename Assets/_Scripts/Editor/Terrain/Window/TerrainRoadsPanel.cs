@@ -38,12 +38,17 @@ public sealed class TerrainRoadsPanel : TerrainToolPanel
     readonly Button useProfileWidthButton;
     readonly Button deletePointButton;
     readonly System.Action widthRefresh;
+    readonly Button primaryButton;
+    readonly TerrainRailCard railCard;
+    bool railMode;
     IVisualElementScheduledItem refreshTimer;
     int lastReportedRoadCount = -1;
     int lastListSignature;
 
     public override string DisplayName => "Roads";
-    public override string StatusText => TerrainRoadTool.SelectedRoad != null ? TerrainRoadTool.SelectedRoad.name : "no road selected";
+    public override string StatusText => railMode
+        ? (TerrainRoadTool.SelectedRail != null ? TerrainRoadTool.SelectedRail.name : "no rail selected")
+        : (TerrainRoadTool.SelectedRoad != null ? TerrainRoadTool.SelectedRoad.name : "no road selected");
     public override IReadOnlyList<TerrainKeyHint> KeyHints => Hints;
 
     public TerrainRoadsPanel()
@@ -55,7 +60,11 @@ public sealed class TerrainRoadsPanel : TerrainToolPanel
         VisualElement pane = TerrainUi.MakePane("Roads", out actions, out body);
         Add(pane);
 
-        actions.Add(TerrainUi.MakePrimary("New Road", ToolkitIcons.Plus, "Add a road in front of the Scene view, then drag its dots or click its line to add more", CreateRoad));
+        primaryButton = TerrainUi.MakePrimary("New Road", ToolkitIcons.Plus, "Add a road or rail in front of the Scene view, then drag its dots or click its line to add more", CreateForMode);
+        actions.Add(primaryButton);
+
+        railCard = new TerrainRailCard(RaiseStatusChanged);
+        body.Add(TerrainUi.MakeSegmented(new string[] { "Roads", "Rail" }, 0, SelectMode));
 
         emptyHost.Add(TerrainUi.MakeEmpty("No roads yet", "Add a road, then click its line in the Scene view to add points, drag a point to move it, and drag the square handles to set the width.", "New Road", CreateRoad));
 
@@ -102,12 +111,49 @@ public sealed class TerrainRoadsPanel : TerrainToolPanel
 
         body.Add(emptyHost);
         body.Add(cardsHost);
+        body.Add(railCard.Root);
+        railCard.Root.style.display = DisplayStyle.None;
+    }
+
+    void SelectMode(int modeIndex)
+    {
+        railMode = modeIndex == 1;
+        ApplyMode();
+        RefreshAll();
+        RaiseStatusChanged();
+    }
+
+    void ApplyMode()
+    {
+        TerrainRoadTool.EditsRail = railMode;
+        railCard.Root.style.display = railMode ? DisplayStyle.Flex : DisplayStyle.None;
+        if (railMode)
+        {
+            emptyHost.style.display = DisplayStyle.None;
+            cardsHost.style.display = DisplayStyle.None;
+        }
+        ToolkitIcons.SetButtonIconAndText(primaryButton, ToolkitIcons.Plus, railMode ? "New Rail" : "New Road");
+    }
+
+    void CreateForMode()
+    {
+        if (railMode)
+        {
+            TerrainRoadTool.CreateRailInFrontOfSceneView();
+            RefreshAll();
+        }
+        else
+        {
+            CreateRoad();
+        }
     }
 
     public override void OnShown()
     {
         TerrainRoadTool.EditsRivers = false;
+        TerrainRoadTool.EditsRail = railMode;
         TerrainRoadTool.IsActive = true;
+        ApplyMode();
         TerrainRoadTool.SelectionChanged += RefreshAll;
         TerrainRoadBaker.BakeFinished += RefreshAll;
         TerrainRoadBaker.BakeFinished += RefreshRibbonVertexLabel;
@@ -128,6 +174,12 @@ public sealed class TerrainRoadsPanel : TerrainToolPanel
 
     void RefreshAll()
     {
+        if (railMode)
+        {
+            railCard.Refresh();
+            return;
+        }
+
         TerrainRoad[] roads = Object.FindObjectsByType<TerrainRoad>(FindObjectsInactive.Include);
         TerrainRoad selectedRoad = TerrainRoadTool.SelectedRoad;
 
