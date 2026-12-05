@@ -80,6 +80,15 @@ public class TerrainBiomeNoiseStack
 {
     public TerrainBiomeNoiseShape shape = TerrainBiomeNoiseShape.Default();
     public List<TerrainBiomeBand> bands = new List<TerrainBiomeBand>();
+
+    public static TerrainBiomeNoiseStack CreateDefault()
+    {
+        TerrainBiomeNoiseStack stack = new TerrainBiomeNoiseStack();
+        stack.bands.Add(new TerrainBiomeBand { upperBound01 = 0.25f, groundLayer = TerrainSplatLayer.Dirt });
+        stack.bands.Add(new TerrainBiomeBand { upperBound01 = 0.7f, groundLayer = TerrainSplatLayer.Grass });
+        stack.bands.Add(new TerrainBiomeBand { upperBound01 = 1f, groundLayer = TerrainSplatLayer.Forest });
+        return stack;
+    }
 }
 
 [CreateAssetMenu(menuName = "Stitch Punk/Terrain/Biome", fileName = "TerrainBiome")]
