@@ -21,6 +21,7 @@ public sealed class TerrainBakeSet : ScriptableObject
     public int atlasGutterPixels = 4;
     public bool outputIsColour = true;
     public bool pointFiltered;
+    public bool bakedIsCompressed = true;
     public Texture bakedTexture;
     public List<Rect> atlasCellUvRects = new List<Rect>();
     public string bakedSourceHash;
