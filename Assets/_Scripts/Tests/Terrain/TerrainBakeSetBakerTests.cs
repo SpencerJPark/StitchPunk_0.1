@@ -158,6 +158,14 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void SheetColumnsFor_WrapsToRowsOnlyWhenTheSheetWouldPassEightThousandPixels()
+        {
+            Assert.AreEqual(5, TerrainBakeSetBaker.SheetColumnsFor(5, 1024));
+            Assert.AreEqual(8, TerrainBakeSetBaker.SheetColumnsFor(12, 1024));
+            Assert.AreEqual(1, TerrainBakeSetBaker.SheetColumnsFor(1, 1024));
+        }
+
+        [Test]
         public void ResampleNearestOrBox_ReturnsTheSourceAtTheSameSizeAndBoxAveragesWhenHalving()
         {
             Color32[] checker = new Color32[16];
@@ -205,9 +213,31 @@ namespace StitchPunk.Tests
             return AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
         }
 
+        // An imported array is not readable: copy one slice into an sRGB render target and read that back.
+        private static Color32[] ReadSlice(Texture2DArray array, int slice)
+        {
+            RenderTexture target = RenderTexture.GetTemporary(array.width, array.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            RenderTexture previous = RenderTexture.active;
+            Texture2D readback = new Texture2D(array.width, array.height, TextureFormat.RGBA32, false);
+            try
+            {
+                Graphics.CopyTexture(array, slice, 0, target, 0, 0);
+                RenderTexture.active = target;
+                readback.ReadPixels(new Rect(0, 0, array.width, array.height), 0, 0);
+                readback.Apply();
+                return readback.GetPixels32();
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.DestroyImmediate(readback);
+            }
+        }
+
         private static void AssertSliceIsSolid(Texture2DArray array, int slice, Color32 expected)
         {
-            Color32[] pixels = array.GetPixels32(slice);
+            Color32[] pixels = ReadSlice(array, slice);
             Assert.AreEqual(SliceSize * SliceSize, pixels.Length);
             for (int index = 0; index < pixels.Length; index++)
             {
@@ -227,6 +257,7 @@ namespace StitchPunk.Tests
             set.sliceWidth = SliceSize;
             set.sliceHeight = SliceSize;
             set.outputIsColour = true;
+            set.bakedIsCompressed = false;
             for (int index = 0; index < 3; index++)
             {
                 sourcePaths[index] = TempFolder + "/Source" + index + ".png";
@@ -248,8 +279,8 @@ namespace StitchPunk.Tests
             {
                 AssertSliceIsSolid(baked, index, colours[index]);
             }
-            Color32[] firstSliceBefore = baked.GetPixels32(0);
-            Color32[] thirdSliceBefore = baked.GetPixels32(2);
+            Color32[] firstSliceBefore = ReadSlice(baked, 0);
+            Color32[] thirdSliceBefore = ReadSlice(baked, 2);
             string guidBefore = AssetDatabase.AssetPathToGUID(bakedAssetPathToDelete);
 
             Color32 replacement = new Color32(250, 250, 20, 255);
@@ -260,8 +291,8 @@ namespace StitchPunk.Tests
             Assert.IsFalse(TerrainBakeSetBaker.IsStale(set));
             Texture2DArray rebaked = (Texture2DArray)set.bakedTexture;
             AssertSliceIsSolid(rebaked, 1, replacement);
-            Color32[] firstSliceAfter = rebaked.GetPixels32(0);
-            Color32[] thirdSliceAfter = rebaked.GetPixels32(2);
+            Color32[] firstSliceAfter = ReadSlice(rebaked, 0);
+            Color32[] thirdSliceAfter = ReadSlice(rebaked, 2);
             for (int index = 0; index < firstSliceBefore.Length; index++)
             {
                 Assert.IsTrue(SameColour(firstSliceBefore[index], firstSliceAfter[index]), "slice 0 pixel " + index);

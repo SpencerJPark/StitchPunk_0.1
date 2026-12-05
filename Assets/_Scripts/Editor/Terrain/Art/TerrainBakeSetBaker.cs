@@ -11,6 +11,7 @@ public static class TerrainBakeSetBaker
 {
     private const int MinimumAtlasWidth = 256;
     private const int MaximumAtlasWidth = 4096;
+    private const int MaximumSheetPixels = 8192;
 
     public static bool IsStale(TerrainBakeSet set)
     {
@@ -23,8 +24,13 @@ public static class TerrainBakeSetBaker
 
     public static string BakedAssetPath(TerrainBakeSet set)
     {
-        string extension = set.kind == TerrainBakeSetKind.TextureArray ? ".asset" : ".png";
-        return TerrainArtSlots.BakedFolder + "/" + set.name + extension;
+        return TerrainArtSlots.BakedFolder + "/" + set.name + ".png";
+    }
+
+    public static int SheetColumnsFor(int sliceCount, int sliceWidth)
+    {
+        int columnsThatFit = Mathf.Max(1, MaximumSheetPixels / Mathf.Max(1, sliceWidth));
+        return Mathf.Max(1, Mathf.Min(sliceCount, columnsThatFit));
     }
 
     public static string ComputeSourceHash(TerrainBakeSet set)
@@ -38,6 +44,7 @@ public static class TerrainBakeSetBaker
             writer.Write(set.atlasGutterPixels);
             writer.Write(set.outputIsColour);
             writer.Write(set.pointFiltered);
+            writer.Write(set.bakedIsCompressed);
             writer.Write(set.sources.Count);
             for (int sourceIndex = 0; sourceIndex < set.sources.Count; sourceIndex++)
             {
@@ -295,46 +302,56 @@ public static class TerrainBakeSetBaker
                 : ResampleNearestOrBox(decoded, decodedWidth, decodedHeight, width, height, set.pointFiltered);
         }
 
-        string assetPath = BakedAssetPath(set);
-        Texture2DArray existing = AssetDatabase.LoadAssetAtPath<Texture2DArray>(assetPath);
-        bool sameLayout = existing != null && existing.width == width && existing.height == height
-            && existing.depth == sliceCount && existing.format == TextureFormat.RGBA32;
-
-        if (sameLayout)
-        {
-            // CopySerialized would update the CPU copy but leave the GPU texture on the old data.
-            for (int sliceIndex = 0; sliceIndex < sliceCount; sliceIndex++)
-            {
-                existing.SetPixels32(slicePixels[sliceIndex], sliceIndex);
-            }
-            existing.filterMode = set.pointFiltered ? FilterMode.Point : FilterMode.Trilinear;
-            existing.wrapMode = TextureWrapMode.Repeat;
-            existing.Apply(true, false);
-            EditorUtility.SetDirty(existing);
-            set.bakedTexture = existing;
-            return true;
-        }
-
-        Texture2DArray fresh = new Texture2DArray(width, height, sliceCount, TextureFormat.RGBA32, true, !set.outputIsColour);
+        int columns = SheetColumnsFor(sliceCount, width);
+        int rows = (sliceCount + columns - 1) / columns;
+        int sheetWidth = columns * width;
+        int sheetHeight = rows * height;
+        Color32[] sheet = new Color32[sheetWidth * sheetHeight];
         for (int sliceIndex = 0; sliceIndex < sliceCount; sliceIndex++)
         {
-            fresh.SetPixels32(slicePixels[sliceIndex], sliceIndex);
+            int sliceColumn = sliceIndex % columns;
+            int sliceRow = sliceIndex / columns;
+            // Sheet row 0 is the TOP of the image, pixel row 0 of a Texture2D is the bottom. Director to confirm in the Editor that the importer reads slice 0 from the top-left cell.
+            int originX = sliceColumn * width;
+            int originY = (rows - 1 - sliceRow) * height;
+            for (int row = 0; row < height; row++)
+            {
+                Array.Copy(slicePixels[sliceIndex], row * width, sheet, (originY + row) * sheetWidth + originX, width);
+            }
         }
-        fresh.filterMode = set.pointFiltered ? FilterMode.Point : FilterMode.Trilinear;
-        fresh.wrapMode = TextureWrapMode.Repeat;
-        fresh.Apply(true, false);
 
-        if (existing != null)
+        if (!WritePng(set, sheet, sheetWidth, sheetHeight, out problem))
         {
-            EditorUtility.CopySerialized(fresh, existing);
-            UnityEngine.Object.DestroyImmediate(fresh);
-            EditorUtility.SetDirty(existing);
-            set.bakedTexture = existing;
+            return false;
         }
-        else
+        string assetPath = BakedAssetPath(set);
+        TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+        if (importer == null)
         {
-            AssetDatabase.CreateAsset(fresh, assetPath);
-            set.bakedTexture = fresh;
+            problem = "The baked sheet has no texture importer.";
+            return false;
+        }
+        TextureImporterSettings settings = new TextureImporterSettings();
+        importer.ReadTextureSettings(settings);
+        settings.textureShape = TextureImporterShape.Texture2DArray;
+        settings.flipbookColumns = columns;
+        settings.flipbookRows = rows;
+        importer.SetTextureSettings(settings);
+        importer.sRGBTexture = set.outputIsColour;
+        importer.textureCompression = set.bakedIsCompressed ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Uncompressed;
+        importer.filterMode = set.pointFiltered ? FilterMode.Point : FilterMode.Trilinear;
+        importer.mipmapEnabled = true;
+        importer.wrapMode = TextureWrapMode.Repeat;
+        importer.anisoLevel = 4;
+        importer.isReadable = false;
+        importer.maxTextureSize = Mathf.Max(width, height);
+        importer.SaveAndReimport();
+
+        set.bakedTexture = AssetDatabase.LoadAssetAtPath<Texture2DArray>(assetPath);
+        if (set.bakedTexture == null)
+        {
+            problem = "The importer did not produce a Texture2DArray from the baked sheet.";
+            return false;
         }
         return true;
     }
@@ -416,7 +433,7 @@ public static class TerrainBakeSetBaker
         File.WriteAllBytes(absolutePath, pngBytes);
         AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
 
-        if (firstCreation)
+        if (firstCreation && set.kind != TerrainBakeSetKind.TextureArray)
         {
             TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
             if (importer != null)
@@ -432,7 +449,10 @@ public static class TerrainBakeSetBaker
             }
         }
 
-        set.bakedTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+        if (set.kind != TerrainBakeSetKind.TextureArray)
+        {
+            set.bakedTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+        }
         return true;
     }
 
