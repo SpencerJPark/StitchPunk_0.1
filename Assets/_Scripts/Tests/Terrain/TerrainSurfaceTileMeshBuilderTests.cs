@@ -1208,6 +1208,215 @@ namespace StitchPunk.Tests
             Assert.That(worstDisagreement, Is.LessThanOrEqualTo(0.01f), "worst shared ground vertex disagreement " + worstDisagreement + " m at " + worstCorner);
         }
 
+        private sealed class MergeComparisonBuild
+        {
+            public Mesh mergedMesh;
+            public Mesh unmergedMesh;
+            public List<RectInt> mergedRectangles;
+            public string mergedTimings;
+            public float meshOriginX;
+            public float meshOriginZ;
+        }
+
+        // Builds the same tile twice, merge on then off; the caller owns and destroys both meshes.
+        private static MergeComparisonBuild BuildWithAndWithoutMerge(TerrainTileData mergeTileData, TerrainSurfaceField mergeField)
+        {
+            MergeComparisonBuild comparison = new MergeComparisonBuild();
+            bool previousMerge = TerrainSurfaceTileMeshBuilder.MergeFlatBlocks;
+            bool previousFormation = TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled;
+            try
+            {
+                TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = false;
+                TerrainSurfaceTileMeshBuilder.MergeFlatBlocks = true;
+                TerrainSurfaceTileBuild mergedBuild = TerrainSurfaceTileMeshBuilder.Build(mergeTileData, mergeField, 0f);
+                comparison.mergedMesh = mergedBuild.tileMesh;
+                comparison.mergedRectangles = new List<RectInt>(TerrainSurfaceTileMeshBuilder.LastMergedRectangles);
+                comparison.mergedTimings = TerrainSurfaceTileMeshBuilder.LastBuildStageTimings;
+                if (mergedBuild.tallWallColliderMesh != null) Object.DestroyImmediate(mergedBuild.tallWallColliderMesh);
+                TerrainSurfaceTileMeshBuilder.MergeFlatBlocks = false;
+                TerrainSurfaceTileBuild unmergedBuild = TerrainSurfaceTileMeshBuilder.Build(mergeTileData, mergeField, 0f);
+                comparison.unmergedMesh = unmergedBuild.tileMesh;
+                if (unmergedBuild.tallWallColliderMesh != null) Object.DestroyImmediate(unmergedBuild.tallWallColliderMesh);
+            }
+            finally
+            {
+                TerrainSurfaceTileMeshBuilder.MergeFlatBlocks = previousMerge;
+                TerrainSurfaceTileMeshBuilder.SharedRockFormationEnabled = previousFormation;
+            }
+            Vector2 minCorner = mergeTileData.WorldMinCorner();
+            comparison.meshOriginX = minCorner.x - mergeTileData.coordinate.x * TerrainTileData.TileSizeMetres;
+            comparison.meshOriginZ = minCorner.y - mergeTileData.coordinate.y * TerrainTileData.TileSizeMetres;
+            return comparison;
+        }
+
+        private static TerrainTileData CreateMergeTestTile(bool hilly)
+        {
+            TerrainTileData mergeTileData = ScriptableObject.CreateInstance<TerrainTileData>();
+            mergeTileData.coordinate = new Vector2Int(0, 0);
+            mergeTileData.EnsureHeightArrays();
+            if (hilly)
+            {
+                for (int sampleZ = 0; sampleZ < TerrainTileData.HeightSamplesPerSide; sampleZ++)
+                    for (int sampleX = 0; sampleX < TerrainTileData.HeightSamplesPerSide; sampleX++)
+                        mergeTileData.baseHeights[sampleZ * TerrainTileData.HeightSamplesPerSide + sampleX] = ((sampleX + sampleZ) % 2 == 0) ? 0f : 0.05f;
+            }
+            return mergeTileData;
+        }
+
+        private static TerrainSurfaceField BuildEmptySurfaceField()
+        {
+            return TerrainSurfaceField.Build(new List<TerrainSurfacePlateauInput>(), new List<TerrainSurfaceRampInput>());
+        }
+
+        private static void DestroyComparison(MergeComparisonBuild comparison, TerrainTileData mergeTileData)
+        {
+            if (comparison.mergedMesh != null) Object.DestroyImmediate(comparison.mergedMesh);
+            if (comparison.unmergedMesh != null) Object.DestroyImmediate(comparison.unmergedMesh);
+            Object.DestroyImmediate(mergeTileData);
+        }
+
+        [Test]
+        public void MergingFlatBlocksCutsVertexCountOnAFlatTile()
+        {
+            TerrainTileData mergeTileData = CreateMergeTestTile(false);
+            MergeComparisonBuild comparison = BuildWithAndWithoutMerge(mergeTileData, BuildEmptySurfaceField());
+            int mergedVertexCount = comparison.mergedMesh.vertexCount;
+            int unmergedVertexCount = comparison.unmergedMesh.vertexCount;
+            DestroyComparison(comparison, mergeTileData);
+            Assert.Less(mergedVertexCount, unmergedVertexCount / 2, "merged " + mergedVertexCount + " vs unmerged " + unmergedVertexCount);
+            Assert.Less(mergedVertexCount, 30000);
+        }
+
+        [Test]
+        public void MergingFlatBlocksChangesNothingOnAHillyTile()
+        {
+            TerrainTileData mergeTileData = CreateMergeTestTile(true);
+            MergeComparisonBuild comparison = BuildWithAndWithoutMerge(mergeTileData, BuildEmptySurfaceField());
+            int mergedVertexCount = comparison.mergedMesh.vertexCount;
+            int unmergedVertexCount = comparison.unmergedMesh.vertexCount;
+            int mergedRectangleCount = comparison.mergedRectangles.Count;
+            DestroyComparison(comparison, mergeTileData);
+            Assert.AreEqual(0, mergedRectangleCount);
+            Assert.AreEqual(unmergedVertexCount, mergedVertexCount);
+        }
+
+        [Test]
+        public void MergedRectangleEdgesHaveNoTJunctionAgainstTheUnmergedMesh()
+        {
+            TerrainTileData mergeTileData = CreateMergeTestTile(false);
+            TerrainSurfaceField plateauField = BuildPlateauField(new[] { new float2(-30.3f, -30.6f), new float2(-19.4f, -30.6f), new float2(-19.4f, -19.7f), new float2(-30.3f, -19.7f) }, 3f);
+            MergeComparisonBuild comparison = BuildWithAndWithoutMerge(mergeTileData, plateauField);
+            Assert.Greater(comparison.mergedRectangles.Count, 0, "the flat region should merge");
+            float worstDifference = 0f;
+            Vector3[] mergedVertices = comparison.mergedMesh.vertices;
+            int[] mergedIndices = comparison.mergedMesh.GetIndices(0);
+            Vector3[] unmergedVertices = comparison.unmergedMesh.vertices;
+            int[] unmergedIndices = comparison.unmergedMesh.GetIndices(0);
+            int rectangleCountChecked = Mathf.Min(8, comparison.mergedRectangles.Count);
+            for (int rectangleIndex = 0; rectangleIndex < rectangleCountChecked; rectangleIndex++)
+            {
+                RectInt rectangle = comparison.mergedRectangles[rectangleIndex];
+                float minX = comparison.meshOriginX + rectangle.x;
+                float minZ = comparison.meshOriginZ + rectangle.y;
+                float maxX = minX + rectangle.width;
+                float maxZ = minZ + rectangle.height;
+                for (float alongX = minX; alongX <= maxX + 1e-4f; alongX += 0.5f)
+                {
+                    worstDifference = Mathf.Max(worstDifference, SampledHeightDifference(mergedVertices, mergedIndices, unmergedVertices, unmergedIndices, alongX, minZ));
+                    worstDifference = Mathf.Max(worstDifference, SampledHeightDifference(mergedVertices, mergedIndices, unmergedVertices, unmergedIndices, alongX, maxZ));
+                }
+                for (float alongZ = minZ; alongZ <= maxZ + 1e-4f; alongZ += 0.5f)
+                {
+                    worstDifference = Mathf.Max(worstDifference, SampledHeightDifference(mergedVertices, mergedIndices, unmergedVertices, unmergedIndices, minX, alongZ));
+                    worstDifference = Mathf.Max(worstDifference, SampledHeightDifference(mergedVertices, mergedIndices, unmergedVertices, unmergedIndices, maxX, alongZ));
+                }
+            }
+            DestroyComparison(comparison, mergeTileData);
+            Assert.LessOrEqual(worstDifference, 0.001f);
+        }
+
+        private static float SampledHeightDifference(Vector3[] mergedVertices, int[] mergedIndices, Vector3[] unmergedVertices, int[] unmergedIndices, float sampleX, float sampleZ)
+        {
+            float mergedHeight = HighestGroundHeightAt(mergedVertices, mergedIndices, sampleX, sampleZ);
+            float unmergedHeight = HighestGroundHeightAt(unmergedVertices, unmergedIndices, sampleX, sampleZ);
+            if (float.IsNaN(mergedHeight) || float.IsNaN(unmergedHeight)) return float.MaxValue;
+            return Mathf.Abs(mergedHeight - unmergedHeight);
+        }
+
+        // The triangle containing the point (edges inclusive); NaN when none does, so a hole reads as a failure.
+        private static float HighestGroundHeightAt(Vector3[] vertices, int[] indices, float sampleX, float sampleZ)
+        {
+            const float insideTolerance = -1e-4f;
+            float highest = float.NaN;
+            for (int indexOffset = 0; indexOffset + 2 < indices.Length; indexOffset += 3)
+            {
+                Vector3 cornerA = vertices[indices[indexOffset]];
+                Vector3 cornerB = vertices[indices[indexOffset + 1]];
+                Vector3 cornerC = vertices[indices[indexOffset + 2]];
+                if (sampleX < Mathf.Min(cornerA.x, Mathf.Min(cornerB.x, cornerC.x)) - 1e-3f || sampleX > Mathf.Max(cornerA.x, Mathf.Max(cornerB.x, cornerC.x)) + 1e-3f) continue;
+                if (sampleZ < Mathf.Min(cornerA.z, Mathf.Min(cornerB.z, cornerC.z)) - 1e-3f || sampleZ > Mathf.Max(cornerA.z, Mathf.Max(cornerB.z, cornerC.z)) + 1e-3f) continue;
+                float determinant = (cornerB.z - cornerC.z) * (cornerA.x - cornerC.x) + (cornerC.x - cornerB.x) * (cornerA.z - cornerC.z);
+                if (Mathf.Abs(determinant) < 1e-9f) continue;
+                float weightA = ((cornerB.z - cornerC.z) * (sampleX - cornerC.x) + (cornerC.x - cornerB.x) * (sampleZ - cornerC.z)) / determinant;
+                float weightB = ((cornerC.z - cornerA.z) * (sampleX - cornerC.x) + (cornerA.x - cornerC.x) * (sampleZ - cornerC.z)) / determinant;
+                float weightC = 1f - weightA - weightB;
+                if (weightA < insideTolerance || weightB < insideTolerance || weightC < insideTolerance) continue;
+                float height = weightA * cornerA.y + weightB * cornerB.y + weightC * cornerC.y;
+                if (float.IsNaN(highest) || height > highest) highest = height;
+            }
+            return highest;
+        }
+
+        private static HashSet<string> OuterRingTriangleKeys(Mesh mesh, float meshOriginX, float meshOriginZ)
+        {
+            HashSet<string> keys = new HashSet<string>();
+            Vector3[] vertices = mesh.vertices;
+            int[] indices = mesh.GetIndices(0);
+            for (int indexOffset = 0; indexOffset + 2 < indices.Length; indexOffset += 3)
+            {
+                Vector3 cornerA = vertices[indices[indexOffset]];
+                Vector3 cornerB = vertices[indices[indexOffset + 1]];
+                Vector3 cornerC = vertices[indices[indexOffset + 2]];
+                int cellX = Mathf.FloorToInt((cornerA.x + cornerB.x + cornerC.x) / 3f - meshOriginX);
+                int cellZ = Mathf.FloorToInt((cornerA.z + cornerB.z + cornerC.z) / 3f - meshOriginZ);
+                if (cellX != 0 && cellZ != 0 && cellX != 99 && cellZ != 99) continue;
+                List<string> cornerKeys = new List<string>
+                {
+                    CornerKey(cornerA), CornerKey(cornerB), CornerKey(cornerC)
+                };
+                cornerKeys.Sort(System.StringComparer.Ordinal);
+                keys.Add(string.Join("|", cornerKeys.ToArray()));
+            }
+            return keys;
+        }
+
+        private static string CornerKey(Vector3 corner)
+        {
+            return Mathf.RoundToInt(corner.x * 1000f) + "," + Mathf.RoundToInt(corner.y * 1000f) + "," + Mathf.RoundToInt(corner.z * 1000f);
+        }
+
+        [Test]
+        public void MergingLeavesTheOuterRingTrianglesUntouched()
+        {
+            TerrainTileData mergeTileData = CreateMergeTestTile(false);
+            MergeComparisonBuild comparison = BuildWithAndWithoutMerge(mergeTileData, BuildEmptySurfaceField());
+            HashSet<string> mergedKeys = OuterRingTriangleKeys(comparison.mergedMesh, comparison.meshOriginX, comparison.meshOriginZ);
+            HashSet<string> unmergedKeys = OuterRingTriangleKeys(comparison.unmergedMesh, comparison.meshOriginX, comparison.meshOriginZ);
+            DestroyComparison(comparison, mergeTileData);
+            Assert.Greater(unmergedKeys.Count, 0);
+            Assert.IsTrue(mergedKeys.SetEquals(unmergedKeys));
+        }
+
+        [Test]
+        public void BuildStageTimingsIncludeTheMergeStage()
+        {
+            TerrainTileData mergeTileData = CreateMergeTestTile(false);
+            MergeComparisonBuild comparison = BuildWithAndWithoutMerge(mergeTileData, BuildEmptySurfaceField());
+            string timings = comparison.mergedTimings;
+            DestroyComparison(comparison, mergeTileData);
+            StringAssert.Contains("merge=", timings);
+        }
+
         [Test]
         public void GroundIsWatertight()
         {

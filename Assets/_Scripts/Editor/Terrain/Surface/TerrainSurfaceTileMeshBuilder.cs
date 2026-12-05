@@ -74,6 +74,14 @@ public static class TerrainSurfaceTileMeshBuilder
     public static bool SharedRockFormationEnabled = true;
     public static bool LogBuildTimings = false;
 
+    // Merges flat open ground into big rectangles (the interior grid vertices are never created); tests set it explicitly.
+    public static bool MergeFlatBlocks = true;
+    public static int LastMergedRectangleCount;
+    // Cell units: x, y = origin cell, width, height = size in cells.
+    public static List<RectInt> LastMergedRectangles = new List<RectInt>();
+    private const int MergeMaximumSpanCells = 32;
+    private const float CoplanarToleranceMetres = 0.002f;
+
     // The top row is tucked under the ground edge so the up-facing roll emerges from beneath it; otherwise grazing rays slip between ground edge and top row.
     // The top row sits ON the rim, a centimetre above the top's edge, and the rim cap continues from it over the top:
     // one mesh from the foot to the cap's drawn edge, so no camera angle finds a slot between wall and top (owner 2026-11-29).
@@ -164,7 +172,7 @@ public static class TerrainSurfaceTileMeshBuilder
     // Per-stage durations of the most recent Build, read by the orchestrator for the G2 budget.
     public static string LastBuildStageTimings = "";
 
-    private static readonly string[] BuildStageNames = { "bucket", "cells", "weld", "taper", "lean", "uvContinuity", "relief", "creaseNormals", "contactShadow", "wallField", "tileMesh", "collider+offsets" };
+    private static readonly string[] BuildStageNames = { "bucket", "merge", "cells", "weld", "taper", "lean", "uvContinuity", "relief", "creaseNormals", "contactShadow", "wallField", "tileMesh", "collider+offsets" };
 
     public static TerrainSurfaceTileBuild Build(TerrainTileData data, TerrainSurfaceField field, float verticalOffsetMetres)
     {
@@ -187,10 +195,23 @@ public static class TerrainSurfaceTileMeshBuilder
         Dictionary<int, List<float2>> verticalEdgePoints = new Dictionary<int, List<float2>>();
         CollectBorderPoints(context, buckets, horizontalEdgePoints, verticalEdgePoints);
         stageCumulativeMilliseconds.Add(stageStopwatch.Elapsed.TotalMilliseconds);
+        List<RectInt> mergedRectangles = new List<RectInt>();
+        int[] mergedRectangleIndexPerCell = PlanFlatBlockMerge(context, buckets, horizontalEdgePoints, verticalEdgePoints, mergedRectangles);
+        LastMergedRectangles = mergedRectangles;
+        LastMergedRectangleCount = mergedRectangles.Count;
+        stageCumulativeMilliseconds.Add(stageStopwatch.Elapsed.TotalMilliseconds);
         for (int cellZ = 0; cellZ < CellsPerSide; cellZ++)
         {
             for (int cellX = 0; cellX < CellsPerSide; cellX++)
             {
+                int mergedRectangleIndex = mergedRectangleIndexPerCell[cellZ * CellsPerSide + cellX];
+                if (mergedRectangleIndex >= 0)
+                {
+                    RectInt mergedRectangle = mergedRectangles[mergedRectangleIndex];
+                    if (mergedRectangle.x == cellX && mergedRectangle.y == cellZ)
+                        EmitMergedRectangle(context, mergedRectangle);
+                    continue;
+                }
                 List<float4> bucket = buckets[cellZ * CellsPerSide + cellX];
                 if (bucket == null || bucket.Count == 0)
                 {
@@ -383,6 +404,147 @@ public static class TerrainSurfaceTileMeshBuilder
         int vertexIndex = AddVertex(context, world, heightMetres, BaseTerrainNormal(context.data, world));
         context.gridVertexIndices[gridKey] = vertexIndex;
         return vertexIndex;
+    }
+
+    // Crack-free: a rectangle's perimeter uses every shared integer grid vertex, so each finer neighbour's edge vertex is a rectangle vertex too.
+    // Rectangles never touch the outer ring (tile seams keep identical edge vertices), a split cell or border points within the dilation radius,
+    // and that radius exceeds the wall reach, so the skipped interior vertices would all have carried the "no wall in reach" uv2/uv3 default.
+    private static int[] PlanFlatBlockMerge(BuildContext context, List<float4>[] buckets, Dictionary<int, List<float2>> horizontalEdgePoints, Dictionary<int, List<float2>> verticalEdgePoints, List<RectInt> rectangles)
+    {
+        int[] rectangleIndexPerCell = new int[CellsPerSide * CellsPerSide];
+        for (int cellIndex = 0; cellIndex < rectangleIndexPerCell.Length; cellIndex++)
+            rectangleIndexPerCell[cellIndex] = -1;
+        if (!MergeFlatBlocks) return rectangleIndexPerCell;
+
+        int dilationRadiusCells = (int)Mathf.Ceil(WallDistanceReachMetres) + 2;
+        bool[] nearSplitCell = new bool[CellsPerSide * CellsPerSide];
+        for (int cellZ = 0; cellZ < CellsPerSide; cellZ++)
+        {
+            for (int cellX = 0; cellX < CellsPerSide; cellX++)
+            {
+                List<float4> bucket = buckets[cellZ * CellsPerSide + cellX];
+                if (bucket == null || bucket.Count == 0) continue;
+                int minZ = Mathf.Max(0, cellZ - dilationRadiusCells);
+                int maxZ = Mathf.Min(CellsPerSide - 1, cellZ + dilationRadiusCells);
+                int minX = Mathf.Max(0, cellX - dilationRadiusCells);
+                int maxX = Mathf.Min(CellsPerSide - 1, cellX + dilationRadiusCells);
+                for (int nearZ = minZ; nearZ <= maxZ; nearZ++)
+                    for (int nearX = minX; nearX <= maxX; nearX++)
+                        nearSplitCell[nearZ * CellsPerSide + nearX] = true;
+            }
+        }
+
+        bool[] mergeableCell = new bool[CellsPerSide * CellsPerSide];
+        for (int cellZ = 1; cellZ < CellsPerSide - 1; cellZ++)
+        {
+            for (int cellX = 1; cellX < CellsPerSide - 1; cellX++)
+            {
+                int cellIndex = cellZ * CellsPerSide + cellX;
+                if (nearSplitCell[cellIndex]) continue;
+                if (horizontalEdgePoints.ContainsKey(cellIndex) || horizontalEdgePoints.ContainsKey(cellIndex + CellsPerSide)) continue;
+                if (verticalEdgePoints.ContainsKey(cellZ * GridVerticesPerSide + cellX) || verticalEdgePoints.ContainsKey(cellZ * GridVerticesPerSide + cellX + 1)) continue;
+                mergeableCell[cellIndex] = true;
+            }
+        }
+
+        float[] gridHeights = new float[GridVerticesPerSide * GridVerticesPerSide];
+        for (int heightIndex = 0; heightIndex < gridHeights.Length; heightIndex++)
+            gridHeights[heightIndex] = float.NaN;
+
+        for (int originZ = 1; originZ < CellsPerSide - 1; originZ++)
+        {
+            for (int originX = 1; originX < CellsPerSide - 1; originX++)
+            {
+                int originIndex = originZ * CellsPerSide + originX;
+                if (!mergeableCell[originIndex] || rectangleIndexPerCell[originIndex] >= 0) continue;
+
+                int widthCells = 1;
+                while (widthCells < MergeMaximumSpanCells && originX + widthCells < CellsPerSide - 1
+                    && mergeableCell[originIndex + widthCells] && rectangleIndexPerCell[originIndex + widthCells] < 0
+                    && IsRectangleCoplanar(context, gridHeights, originX, originZ, widthCells + 1, 1))
+                    widthCells++;
+
+                int heightCells = 1;
+                while (heightCells < MergeMaximumSpanCells && originZ + heightCells < CellsPerSide - 1)
+                {
+                    bool rowIsFree = true;
+                    int rowStartIndex = (originZ + heightCells) * CellsPerSide + originX;
+                    for (int offsetX = 0; offsetX < widthCells; offsetX++)
+                    {
+                        if (!mergeableCell[rowStartIndex + offsetX] || rectangleIndexPerCell[rowStartIndex + offsetX] >= 0) { rowIsFree = false; break; }
+                    }
+                    if (!rowIsFree || !IsRectangleCoplanar(context, gridHeights, originX, originZ, widthCells, heightCells + 1)) break;
+                    heightCells++;
+                }
+
+                if (widthCells * heightCells < 2) continue;
+                int rectangleIndex = rectangles.Count;
+                rectangles.Add(new RectInt(originX, originZ, widthCells, heightCells));
+                for (int offsetZ = 0; offsetZ < heightCells; offsetZ++)
+                    for (int offsetX = 0; offsetX < widthCells; offsetX++)
+                        rectangleIndexPerCell[(originZ + offsetZ) * CellsPerSide + originX + offsetX] = rectangleIndex;
+            }
+        }
+        return rectangleIndexPerCell;
+    }
+
+    private static float GetPlanningGridHeight(BuildContext context, float[] gridHeights, int gridX, int gridZ)
+    {
+        int gridKey = gridZ * GridVerticesPerSide + gridX;
+        if (!float.IsNaN(gridHeights[gridKey])) return gridHeights[gridKey];
+        float2 world = context.tileMin + new float2(gridX, gridZ);
+        float2 probe = NudgeToward(world, world + new float2(0.5f, 0.5f));
+        float heightMetres = context.data.HeightAt(gridX, gridZ) + context.verticalOffsetMetres + OffsetOnSide(context.field, world, probe);
+        gridHeights[gridKey] = heightMetres;
+        return heightMetres;
+    }
+
+    private static bool IsRectangleCoplanar(BuildContext context, float[] gridHeights, int originX, int originZ, int widthCells, int heightCells)
+    {
+        float cornerHeight = GetPlanningGridHeight(context, gridHeights, originX, originZ);
+        float slopeAlongX = (GetPlanningGridHeight(context, gridHeights, originX + widthCells, originZ) - cornerHeight) / widthCells;
+        float slopeAlongZ = (GetPlanningGridHeight(context, gridHeights, originX, originZ + heightCells) - cornerHeight) / heightCells;
+        for (int offsetZ = 0; offsetZ <= heightCells; offsetZ++)
+        {
+            for (int offsetX = 0; offsetX <= widthCells; offsetX++)
+            {
+                float planeHeight = cornerHeight + slopeAlongX * offsetX + slopeAlongZ * offsetZ;
+                if (Mathf.Abs(GetPlanningGridHeight(context, gridHeights, originX + offsetX, originZ + offsetZ) - planeHeight) > CoplanarToleranceMetres) return false;
+            }
+        }
+        return true;
+    }
+
+    private static void EmitMergedRectangle(BuildContext context, RectInt rectangle)
+    {
+        float2 centre = context.tileMin + new float2(rectangle.x + rectangle.width * 0.5f, rectangle.y + rectangle.height * 0.5f);
+        List<int> perimeterVertices = new List<int>(2 * (rectangle.width + rectangle.height));
+        List<int> perimeterOffsetsX = new List<int>(perimeterVertices.Capacity);
+        List<int> perimeterOffsetsZ = new List<int>(perimeterVertices.Capacity);
+        for (int offsetX = 0; offsetX < rectangle.width; offsetX++) AddPerimeterPoint(context, rectangle, offsetX, 0, centre, perimeterVertices, perimeterOffsetsX, perimeterOffsetsZ);
+        for (int offsetZ = 0; offsetZ < rectangle.height; offsetZ++) AddPerimeterPoint(context, rectangle, rectangle.width, offsetZ, centre, perimeterVertices, perimeterOffsetsX, perimeterOffsetsZ);
+        for (int offsetX = rectangle.width; offsetX > 0; offsetX--) AddPerimeterPoint(context, rectangle, offsetX, rectangle.height, centre, perimeterVertices, perimeterOffsetsX, perimeterOffsetsZ);
+        for (int offsetZ = rectangle.height; offsetZ > 0; offsetZ--) AddPerimeterPoint(context, rectangle, 0, offsetZ, centre, perimeterVertices, perimeterOffsetsX, perimeterOffsetsZ);
+
+        // Perimeter runs counter-clockwise from the lower-left corner; the reversed triangle order matches EmitEmptyCell's winding.
+        int cornerVertex = perimeterVertices[0];
+        for (int pointIndex = 1; pointIndex + 1 < perimeterVertices.Count; pointIndex++)
+        {
+            bool bothOnBottomEdge = perimeterOffsetsZ[pointIndex] == 0 && perimeterOffsetsZ[pointIndex + 1] == 0;
+            bool bothOnLeftEdge = perimeterOffsetsX[pointIndex] == 0 && perimeterOffsetsX[pointIndex + 1] == 0;
+            if (bothOnBottomEdge || bothOnLeftEdge) continue;
+            context.groundIndices.Add(cornerVertex);
+            context.groundIndices.Add(perimeterVertices[pointIndex + 1]);
+            context.groundIndices.Add(perimeterVertices[pointIndex]);
+            context.groundTriangleCount++;
+        }
+    }
+
+    private static void AddPerimeterPoint(BuildContext context, RectInt rectangle, int offsetX, int offsetZ, float2 centre, List<int> perimeterVertices, List<int> perimeterOffsetsX, List<int> perimeterOffsetsZ)
+    {
+        perimeterVertices.Add(GetGridVertex(context, rectangle.x + offsetX, rectangle.y + offsetZ, centre));
+        perimeterOffsetsX.Add(offsetX);
+        perimeterOffsetsZ.Add(offsetZ);
     }
 
     private static void EmitEmptyCell(BuildContext context, int cellX, int cellZ)
