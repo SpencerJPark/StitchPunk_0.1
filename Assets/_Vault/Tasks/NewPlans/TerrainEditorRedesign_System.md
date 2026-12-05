@@ -22,14 +22,9 @@ The current editor is "very far from any sort of final product": tabs of forms, 
 - **TE-D10 Proof (R22):** every phase ends with a capture of each affected tab at 760 x 900 pt before and after, read by the orchestrator against R01-R21 and a spacing probe; interaction logic lives in pure static helpers with EditMode tests (tests prove they can fail); a phase is not done on a green gate.
 
 ## 2. Phases
-| Phase | Scope | Status |
-|---|---|---|
-| E1 Foundation | window shell (tab list, header, footer hint row), shared panel building blocks, `TerrainSceneHud`, stylesheet rewrite, restyle of all panels to the skeleton without behaviour change | todo |
-| E2 Sculpt + Paint | cursor rings, shortcuts, falloff presets, mode icons, flatten target, layer palette with coverage bars, live update check | todo |
-| E3 Roads | the custom Scene-view tool, width (whole + per knot), panel | todo |
-| E4 Decals + Props + Water | galleries, placed lists, selection and handles, water panel on the skeleton | todo |
-| E5 Generate + World | layered generator panel with presets/seed/preview/apply, World overview, checks | todo |
-| E6 Harsh review | capture every tab again, fix list, owner checklist, docs, commit | todo |
+Remaining panel work (Decals, Props, Water, Generate, World, Nav panels onto the shared skeleton, plus TE-D3, TE-D8, TE-D9) is Track E of `Tasks/Plans/TerrainWorkbench_Run.md`; that file owns the task list and status.
+
+Built in code (grep `Assets/_Scripts/Editor/Terrain/Window/`): window shell `TerrainEditorWindow`, `TerrainSceneHud`, Sculpt/Paint panels (`TerrainHeightPanel`, `TerrainPaintPanel`), Roads (`TerrainRoadsPanel` + `TerrainRoadTool`). Panel classes for the rest exist but are not confirmed rebuilt to the skeleton.
 
 ## 3. Progress log (append, newest last)
 - 2026-11-06 spec written. Research read. Audit captured.

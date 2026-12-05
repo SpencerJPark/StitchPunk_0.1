@@ -1,5 +1,6 @@
 ---
-status: SPEC READY 2026-11-30. Nothing in this file is built. Build in a new session, phase by phase.
+status: PARTLY BUILT, truth pass 2026-12-05. Built: B1-B6 (B6 = `TerrainBiomeCliffTint`, 2026-12-01), see Log. B7 (biome recipes) MOVED to TerrainWorkbench_Run.md Track B1. C1-C6 (world canvas; `TerrainWorldMap` not in code yet) and the biome gaps are built by TerrainWorkbench Tracks C and B3; this spec retires after that.
+task list: Tasks/Plans/TerrainWorkbench_Run.md (this file is a decision and findings archive)
 owner answers: Spencer/Prompt_WorldGeneration_Handoff_2026-11-29.md (section "Owner answers 2026-11-30") and the chat of 2026-11-30
 read first: Memories/Code/Terrain.md section "World generation"; Tasks/Plans/MovableCliffs_System.md MC-D11; Tasks/Plans/WorldLook_WorldBuilder_Run.md sections 6-7
 captures: Tasks/Captures/WorldBuilder_<date>/NN_<what_it_shows>.png
@@ -286,7 +287,7 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
   `Tasks/Captures/WorldBuilder_2026-12-01/ui_ramp_warning_wide` (420 pt) and `_narrow` (250 pt); the line wraps, nothing clips. No "before"
   capture was taken: the before state is yesterday's `ui_after/`. Far view bakes into `<world tile folder>/Strategic`; RandomWorld re-baked
   there (4 chunks, SubScenes re-pointed, no duplicates). `Assets/Terrain/Strategic` still holds RandomWorld's older bake as uncommitted changes.
-- [ ] **Step 4 (biomes): B2, B1, B3, B4, B5 built 2026-12-01 (commits 5c4b4f99, 7fc8a8ac, 798100ef). B6 and B7 are NOT built.**
+- [ ] **Step 4 (biomes): B2, B1, B3, B4, B5 built 2026-12-01 (commits 5c4b4f99, 7fc8a8ac, 798100ef). B6 was built later the same day (see B6 entry below); B7 moved to TerrainWorkbench_Run.md Track B1.**
   - B2 (owner: one spare slot): `Special1` is white in the mask and inverted alpha in the distance texture, so no tile needs migrating. Drawn
     by the ground shader only when the palette has art in the slot. BC7 edge error with the slot in use 0.35 m worst / 0.02 m mean (0.28 m
     worst without). Captures 19, 19b (test patch). `special2` does not exist.

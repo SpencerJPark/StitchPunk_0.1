@@ -1,5 +1,6 @@
 ---
 status: IN PROGRESS, autonomous run started 2026-11-06 (owner away until the final review). Source of truth for what is done; append to the log at the bottom after every wave.
+task list: Tasks/Plans/TerrainWorkbench_Run.md
 inputs: Tasks/Verification/Terrain_System.md (master spec, P11 and P12 are unbuilt), Tasks/NewPlans/TerrainEditorRedesign_System.md (editor), Tasks/Verification/RibbonRoads_System.md, Tasks/Claude/Audit_TerrainEditor_UI_2026-11-06.md, Research_WorldEditor_*.md
 ---
 
@@ -20,16 +21,16 @@ A professional tool for building terrain and streaming; high performance, **able
 |---|---|---|---|
 | E1 | Editor foundation: shell, kit, HUD, stylesheet | TerrainEditorRedesign E1 | done (capture checked) |
 | E2 | Sculpt + Paint panels, shortcuts, cursor | TerrainEditorRedesign E2 | built, header polish pending recapture |
-| E3 | Roads tool: Scene-view editing, width, panel | TerrainEditorRedesign E3 | todo |
-| E4 | Decals, Props, Water panels + Scene tools | TerrainEditorRedesign E4 | todo |
-| E5 | Generate (layered, seed, preview, apply) + World overview + Nav | TerrainEditorRedesign E5 | todo |
-| S1 | Platform profile (PC/Deck/Switch) + budget grading | TC-D2 | todo |
-| S2 | Strategic layer: profiles, builder, baker, shader (P11-1 to P11-3) | Terrain_System P11 | todo |
-| S3 | Strategic camera rig, toggle, look bridge, LOD system (P11-4 to P11-10) | Terrain_System P11 | todo |
-| S4 | Time scale, events interfaces, location registry, strategic HUD (P12) | Terrain_System P12 | todo |
-| S5 | Streaming for far zoom (visual load radius), hitch work | Terrain_System TT-D32, P10-2 | todo |
-| W1 | Create Test World generator | TC-D3 | todo |
-| W2 | TerrainWorld scene wiring, explore checklist | TC-D4 | todo |
+| E3 | Roads tool: Scene-view editing, width, panel | TerrainEditorRedesign E3 | built (`TerrainRoadTool`, `TerrainRoadEditing`, `TerrainRoadsPanel`); mouse interaction never driven, owner checklist |
+| E4 | Decals, Props, Water panels + Scene tools | TerrainEditorRedesign E4 | open, owned by TerrainWorkbench_Run.md (Track E). Panels exist (`TerrainDecalPanel`, `TerrainScatterPanel`, `TerrainWaterPanel`) but not rebuilt to the shared skeleton |
+| E5 | Generate (layered, seed, preview, apply) + World overview + Nav | TerrainEditorRedesign E5 | open, owned by TerrainWorkbench_Run.md (Track E). Panels exist (`TerrainGeneratePanel`, `TerrainTilesPanel`, `TerrainNavPanel`) but not rebuilt to the shared skeleton |
+| S1 | Platform profile (PC/Deck/Switch) + budget grading | TC-D2 | built (`TerrainPlatformProfile`, `TerrainPlatformProfileAssets`, Switch numbers not play-measured); budgets recorded but not enforced, S1b = TerrainWorkbench_Run.md Track P2 |
+| S2 | Strategic layer: profiles, builder, baker, shader (P11-1 to P11-3) | Terrain_System P11 | built (`TerrainStrategicBuilder`, `TerrainStrategicBaker`); baked per world (`<world tiles>/Strategic`, see Memories/Code/Terrain.md far view) |
+| S3 | Strategic camera rig, toggle, look bridge, LOD system (P11-4 to P11-10) | Terrain_System P11 | built and in use (`StrategicRigDriver`, `StrategicRigRuntime`, `StrategicLodDriver`; the zoomed-out view in every world); fast-travel events unverified |
+| S4 | Time scale, events interfaces, location registry, strategic HUD (P12) | Terrain_System P12 | partly built: `WorldTimeScaleSystem` + tests exist; no location registry or strategic HUD found. Remainder stays open in this plan's own later run |
+| S5 | Streaming for far zoom (visual load radius), hitch work | Terrain_System TT-D32, P10-2 | open: hitch re-measure is TerrainWorkbench_Run.md Track P5; enforcing the Switch budgets (S1b) is Track P2 |
+| W1 | Create Test World generator | TC-D3 | built (`TerrainTestWorldBuilder`, `TerrainTestWorldContent`) |
+| W2 | TerrainWorld scene wiring, explore checklist | TC-D4 | scene exists (`Assets/Scenes/TerrainWorld.unity`); rig/LOD driver wiring and explore pass not verified |
 | Q1 | Harsh final review: capture all tabs, play-test what is testable, owner checklist, docs, commit | | todo |
 
 ## 3. Log (append)

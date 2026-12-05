@@ -78,6 +78,17 @@ mask (64 m, 256 texels, 0.25 m a texel, as before 2026-12-05) and a far mask (25
 stamps; `StitchTrampleAt` returns the close sample inside the close window and the far sample outside it, cross-faded over the
 close window's edge band. About 6 MB, and a trail lasts about 128 m behind the focus.
 
+**GP-D9 On foot and in the caravan cull the same (owner, 2026-12-05, said during the Terrain Workbench run).** Two faults the
+owner sees today: (1) when the character gets into the caravan the camera only moves back a little, yet the plants thin out as
+if zoomed out; (2) at full zoom-out, fewer plants show from the caravan than on foot. Rule: the same plant level in all four
+cases. Close view on foot = close view in the caravan = every card; full zoom-out on foot = full zoom-out in the caravan = the
+same kept share and size. So the zoom-out term in `StitchPlantScale.hlsl` must be 0 at the CURRENT mode's close view (the
+caravan's wider close camera is a close view, not a pull-back) and 1 at full zoom-out in either mode; it must not be measured
+from the on-foot close distance. Suspect (verify first): `GrassCarpetRenderer` remembers one close view and drives
+`_StitchGrassZoomOut` from the camera's real pull-back distance, so the caravan's extra distance counts as zoom-out and adds to
+the far view's. Built in Phase 4 with the one scaling rule. Proof: four captures (foot close, caravan close, foot far, caravan
+far) plus the card counts for each pair, equal within 2%.
+
 ## Flowers and variants
 
 A grass variant or a flower field is another `GrassCoverSettings` in the set, assigned to a palette layer like wheat is. Flowers
@@ -153,4 +164,17 @@ the trample trail check, four plants visible in one scene, and the Switch-tier c
 
 ## Log
 
-(empty)
+**2026-12-05 Phase 0 answer (Terrain Workbench run): how `PaintedGround` learns a plant kind.** It does not read a cell. The
+kind is hard-wired to two palette layers (`PaintedGround.shader` about lines 1295 to 1302): kind 0 (grass) tints by
+`layerWeights.y` (palette layer 1), kind 1 (wheat) tints by `groundSpecial1Weight`, compiled only under `_GROUND_SPECIAL1`. The
+tones are scene-wide globals of length 2 (`_StitchGrassToneDark/Base/Light`, `_StitchGrassTonePatch`, `_StitchGrassGroundTone`
+in `StitchGrassTones.hlsl`), pushed by `GrassCarpetRenderer.PushToneGlobals` from ONE resolved palette; the renderer folds the
+five layers into two slots, first layer of each kind wins. The baked cover grid (`TerrainTileData.grassCoverCells`, layer index +
+area id per cell) is read only by card placement, never by a shader.
+What Phases 3 and 5 must therefore change, together: (1) every `2` grows to the plant cap (`PlantKindCount` in
+`GrassCarpetRenderer` and `GrassCardPlacement`, the `[2]` arrays in `StitchGrassTones.hlsl` and `PaintedGrass.shader`, the
+`clamp(plantKind, 0, 1)`); (2) the ground tint becomes a loop over the five layer weights with a per-material
+layer-to-plant-id vector (`_GroundLayerPlantIds`, written with the palette in `TerrainPalette.ApplyToMaterial`, -1 = no plant),
+which is the "same per-tile lookup" the spec asks for: the tile material already carries its own palette, so per-tile palettes
+need no texture; (3) the first-wins fold is replaced by the layer-to-plant map, so two layers of one kind keep their own tones.
+The cover grid layout does not change (it stores a layer; the layer's cover gives the plant id per tile).

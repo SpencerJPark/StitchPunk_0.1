@@ -1,5 +1,5 @@
 ---
-status: waves 0-2 built 2026-11-28; look rounds 1-15 done, round 16 next (section 8); wave 2 owner walk open; MC-Q1 answered; wave 3 part 1 done (recreation scenes, round 0), look batch next. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
+status: ARCHIVE of decisions MC-D1 to MC-D14 (and later) and findings. The cliff look was accepted by the owner at round 37 (Edges2 is the cliff standard). No tasks are taken from this file. Wave 3 look items for Edges1 and Edges3 are not in the Terrain Workbench run. The task list is Tasks/Plans/TerrainWorkbench_Run.md. Supersedes the generated-plateau half of Verification/NaturalCliffs_System.md.
 owner calls: section 0 (do not re-ask). Open: MC-Q1 to MC-Q5 (section 10); none blocks waves 0 to 2, MC-Q1 blocks wave 3.
 references: Tasks/References/Edges1.png, Edges2.png, Edges3.png. THEY are the standard, not this text.
 look target: the three references themselves, all three weighted equally. Acceptance is one recreation scene per reference (MC-L13, A0).
