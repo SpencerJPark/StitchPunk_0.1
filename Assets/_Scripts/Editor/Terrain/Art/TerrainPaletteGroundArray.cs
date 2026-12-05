@@ -39,6 +39,41 @@ public static class TerrainPaletteGroundArray
         return bakedCount;
     }
 
+    [MenuItem("Stitch Punk/Terrain/Dev/Clear Old Ground Layer Textures")]
+    public static int ClearOldLayerTexturesOnEveryGroundMaterial()
+    {
+        int changedCount = 0;
+        foreach (string guid in AssetDatabase.FindAssets("t:Material"))
+        {
+            string materialPath = AssetDatabase.GUIDToAssetPath(guid);
+            foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(materialPath))
+            {
+                Material material = asset as Material;
+                if (material == null || material.shader == null || material.shader.name != "Painted/Ground")
+                {
+                    continue;
+                }
+                bool materialChanged = false;
+                foreach (string retiredProperty in TerrainPalette.RetiredLayerTextureProperties)
+                {
+                    if (material.HasProperty(retiredProperty) && material.GetTexture(retiredProperty) != null)
+                    {
+                        material.SetTexture(retiredProperty, null);
+                        materialChanged = true;
+                    }
+                }
+                if (materialChanged)
+                {
+                    EditorUtility.SetDirty(material);
+                    changedCount++;
+                }
+            }
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("Cleared the old ground layer textures on " + changedCount + " Painted/Ground material(s).");
+        return changedCount;
+    }
+
     public static bool EnsureBaked(TerrainPalette palette, out string problem)
     {
         problem = null;

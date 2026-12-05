@@ -25,9 +25,10 @@ Shader "Painted/CliffFace"
         _RimTransition ("Rim transition: x dab strength, y face ramp strength, z depth fraction, w metres per tile", Vector) = (0, 0, 0.4, 8)
 
         [Header(Rock relief, set on the material so it survives scene and domain reloads)]
-        [NoScaleOffset] _RockReliefNormalTex ("Rock relief normal (RGB = n * 0.5 + 0.5, not a Unity normal map)", 2D) = "bump" {}
-        [NoScaleOffset] _RockReliefCavityTex ("Rock relief cavity (R)", 2D) = "white" {}
-        [NoScaleOffset] _RockReliefTopWrapTex ("Rock relief top wrap (R, 1 at the rim to 0 at each pillar's dome depth)", 2D) = "black" {}
+        [NoScaleOffset] _RockReliefPacked ("Rock relief packed (R normal x, G normal y as n * 0.5 + 0.5, B cavity, A top wrap; linear)", 2D) = "white" {}
+        [HideInInspector][NoScaleOffset] _RockReliefNormalTex ("Rock relief normal (RGB = n * 0.5 + 0.5, not a Unity normal map)", 2D) = "bump" {}
+        [HideInInspector][NoScaleOffset] _RockReliefCavityTex ("Rock relief cavity (R)", 2D) = "white" {}
+        [HideInInspector][NoScaleOffset] _RockReliefTopWrapTex ("Rock relief top wrap (R, 1 at the rim to 0 at each pillar's dome depth)", 2D) = "black" {}
         _RockReliefTopWrapEnabled ("Top wrap map bound (0 = pre-wrap look)", Float) = 0
         [NoScaleOffset] _MarginClusterTex ("Rock margin fill-priority mask (R, 12 m tile)", 2D) = "white" {}
         _RockReliefEnabled ("Rock relief enabled (0 = pre-relief look)", Float) = 0
@@ -116,9 +117,8 @@ Shader "Painted/CliffFace"
         TEXTURE2D(_MarginClusterTex);
         // Authored rock relief maps (Tools/terrain_edge_mock/rock_relief_map.py), material properties.
         // Normal map is plain RGB = n * 0.5 + 0.5 (R along +u, G up the wall, B outward), NOT a Unity normal-map import. Cavity: 0 in crevice bottoms, 1 on fronts.
-        TEXTURE2D(_RockReliefNormalTex);
-        TEXTURE2D(_RockReliefCavityTex);
-        TEXTURE2D(_RockReliefTopWrapTex);
+        // The three old maps are packed into _RockReliefPacked (BakeSet_RockRelief): R normal x, G normal y, B cavity, A top wrap. The old properties stay declared for one release.
+        TEXTURE2D(_RockReliefPacked);
         // Tools/terrain_edge_mock/rock_block_formation.py: same u / zone-row layout as the mesh relief, so drawn cracks sit on the mesh steps.
         TEXTURE2D(_FormationAtlas);
         // The rim cap (wall mesh rows lying on the plateau top, uv1.y >= 10) ends in this drawn edge.
@@ -150,9 +150,12 @@ Shader "Painted/CliffFace"
             float2 reliefUv = RockReliefUv(wallUv.x, wallUv.y, wallHeight);
             float2 reliefGradX = float2(ddx(reliefUv.x), ddx(reliefUv.y));
             float2 reliefGradY = float2(ddy(reliefUv.x), ddy(reliefUv.y));
-            float3 packedNormal = SAMPLE_TEXTURE2D_GRAD(_RockReliefNormalTex, sampler_trilinear_repeat_aniso8, reliefUv, reliefGradX, reliefGradY).rgb;
-            float cavitySample = SAMPLE_TEXTURE2D_GRAD(_RockReliefCavityTex, sampler_trilinear_repeat_aniso8, reliefUv, reliefGradX, reliefGradY).r;
-            float topWrapSample = SAMPLE_TEXTURE2D_GRAD(_RockReliefTopWrapTex, sampler_trilinear_repeat_aniso8, reliefUv, reliefGradX, reliefGradY).r;
+            float4 packedRelief = SAMPLE_TEXTURE2D_GRAD(_RockReliefPacked, sampler_trilinear_repeat_aniso8, reliefUv, reliefGradX, reliefGradY);
+            // Normal z is rebuilt: the stored normal is unit length and outward-facing, so z = sqrt(1 - x^2 - y^2) matches the old stored blue channel up to 8-bit rounding.
+            float2 packedNormalXY = packedRelief.rg * 2.0 - 1.0;
+            float3 mapNormal = float3(packedNormalXY, sqrt(saturate(1.0 - dot(packedNormalXY, packedNormalXY))));
+            float cavitySample = packedRelief.b;
+            float topWrapSample = packedRelief.a;
 
             float uScale = clamp(wallHeight / 6.0, 0.5, 1.0);
             float amplitudeScale = clamp(wallHeight / 5.0, 0.04, 1.0);
@@ -167,7 +170,6 @@ Shader "Painted/CliffFace"
             float slopeScaleV = amplitudeScale * lerp(faceScaleV, endScaleV, endZoneWeight);
             float lowWallBlend = smoothstep(0.8, 3.0, wallHeight);
 
-            float3 mapNormal = packedNormal * 2.0 - 1.0;
             debugUnpackedMapNormal = mapNormal;
             debugReliefUv = reliefUv;
             float2 slope = mapNormal.xy / max(mapNormal.z, 0.25);

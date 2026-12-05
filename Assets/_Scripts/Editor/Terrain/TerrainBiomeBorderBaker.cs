@@ -113,7 +113,6 @@ public static class TerrainBiomeBorderBaker
             {
                 Debug.LogWarning("Biome border tile keeps no borrowed special 1 ground: " + arrayProblem);
             }
-            groundMaterial.SetTexture("_LayerATex", otherPalette.special1.layerTexture);
             groundMaterial.SetFloat("_LayerATileMetres", Mathf.Max(otherPalette.special1.tileSizeMetres, 0.1f));
             groundMaterial.EnableKeyword(Special1ShaderKeyword);
             groundMaterial.SetFloat("_GroundSpecial1", 1f);
