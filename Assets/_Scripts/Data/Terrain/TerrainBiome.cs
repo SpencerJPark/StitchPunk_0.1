@@ -39,6 +39,49 @@ public struct TerrainBiomeLandformMix
     [Min(0f)] public float pondsPerSquareKilometre;
 }
 
+public enum TerrainBiomeBandOutcome
+{
+    GroundLayer,
+    RaisedGround
+}
+
+[System.Serializable]
+public struct TerrainBiomeNoiseShape
+{
+    [Min(1f), Tooltip("Rough width of one patch, in metres.")]
+    public float patchSizeMetres;
+    [Min(0.1f)] public float stretchX;
+    [Min(0.1f)] public float stretchZ;
+    [Range(1, 5)] public int octaves;
+    [Range(0.1f, 0.9f)] public float gain;
+    public int seedOffset;
+
+    public static TerrainBiomeNoiseShape Default()
+    {
+        return new TerrainBiomeNoiseShape { patchSizeMetres = 60f, stretchX = 1f, stretchZ = 1f, octaves = 2, gain = 0.5f, seedOffset = 0 };
+    }
+}
+
+[System.Serializable]
+public class TerrainBiomeBand
+{
+    [Range(0f, 1f), Tooltip("Top of this band on the noise scale; the band starts where the one below it ends.")]
+    public float upperBound01 = 1f;
+    public TerrainBiomeBandOutcome outcome = TerrainBiomeBandOutcome.GroundLayer;
+    public TerrainSplatLayer groundLayer = TerrainSplatLayer.Grass;
+    [Min(0f)] public float raisedHeightMetres = 4f;
+    [Tooltip("The next noise stack decides inside this band.")]
+    public bool openToNextNoise;
+}
+
+// Bands are ascending by upperBound01 and the last one ends at 1. Only stack 0 is read by the generator today; later stacks are kept for 'open to the next noise'.
+[System.Serializable]
+public class TerrainBiomeNoiseStack
+{
+    public TerrainBiomeNoiseShape shape = TerrainBiomeNoiseShape.Default();
+    public List<TerrainBiomeBand> bands = new List<TerrainBiomeBand>();
+}
+
 [CreateAssetMenu(menuName = "Stitch Punk/Terrain/Biome", fileName = "TerrainBiome")]
 public class TerrainBiome : ScriptableObject
 {
@@ -54,6 +97,9 @@ public class TerrainBiome : ScriptableObject
 
     [Tooltip("Leave empty to use the ground mix. Filled, these rules place the ground instead (height and slope limits, exact noise).")]
     public List<TerrainBiomeRule> exactGroundRules = new List<TerrainBiomeRule>();
+
+    [Tooltip("Empty = the ground mix / exact rules above decide. Filled, noise bands decide ground and raised ground instead.")]
+    public List<TerrainBiomeNoiseStack> noiseStacks = new List<TerrainBiomeNoiseStack>();
 
     public TerrainBiomeLandformMix landformMix = new TerrainBiomeLandformMix
     {
