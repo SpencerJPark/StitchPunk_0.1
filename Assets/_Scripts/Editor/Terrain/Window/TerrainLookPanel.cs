@@ -35,6 +35,10 @@ public sealed class TerrainLookPanel : TerrainToolPanel
     readonly List<Action> detailRefreshers = new List<Action>();
     int selectedRowIndex;
     string shownStatusText = string.Empty;
+    IVisualElementScheduledItem tilePollItem;
+    TerrainTile lastPolledActiveTile;
+    int lastPolledOpenTileCount = -1;
+    bool paletteChosenByHandSinceTileChanged;
 
     public override string DisplayName => "Look";
     public override string StatusText => shownStatusText;
@@ -55,6 +59,9 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         picker = new TerrainLookPalettePicker();
         picker.PaletteChosen += OnPaletteChosen;
         body.Add(picker);
+
+        healthStrip = new TerrainLookHealthStrip();
+        body.Add(healthStrip);
 
         generatorLockHintLabel = TerrainUi.MakeHint("This tile now keeps its own palette and is skipped when regenerating.");
         generatorLockHintLabel.AddToClassList(HiddenClassName);
@@ -78,9 +85,6 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         for (int rowIndex = 0; rowIndex < RowCount; rowIndex++)
             listColumn.Add(BuildRow(rowIndex));
 
-        healthStrip = new TerrainLookHealthStrip();
-        body.Add(healthStrip);
-
         ChooseDefaultPalette();
         RefreshAll();
     }
@@ -88,14 +92,39 @@ public sealed class TerrainLookPanel : TerrainToolPanel
     public override void OnShown()
     {
         picker.Reload();
-        ChooseDefaultPalette();
+        TerrainTile activeTile;
+        TerrainTilesPanel.TryGetActiveTile(out activeTile);
+        lastPolledActiveTile = activeTile;
+        lastPolledOpenTileCount = CountOpenTiles();
+        if (!paletteChosenByHandSinceTileChanged) ChooseDefaultPalette();
         TerrainLookApplier.StaleTilesChanged += OnStaleTilesChanged;
+        RefreshAll();
+        if (tilePollItem == null) tilePollItem = schedule.Execute(PollOpenTiles).Every(500);
+        else tilePollItem.Resume();
+    }
+
+    void PollOpenTiles()
+    {
+        TerrainTile activeTile;
+        TerrainTilesPanel.TryGetActiveTile(out activeTile);
+        int openTileCount = CountOpenTiles();
+        bool tileChanged = activeTile != lastPolledActiveTile;
+        if (!tileChanged && openTileCount == lastPolledOpenTileCount) return;
+
+        lastPolledActiveTile = activeTile;
+        lastPolledOpenTileCount = openTileCount;
+        if (tileChanged)
+        {
+            paletteChosenByHandSinceTileChanged = false;
+            ChooseDefaultPalette();
+        }
         RefreshAll();
     }
 
     public override void OnHidden()
     {
         TerrainLookApplier.StaleTilesChanged -= OnStaleTilesChanged;
+        if (tilePollItem != null) tilePollItem.Pause();
     }
 
     void OnStaleTilesChanged()
@@ -143,12 +172,14 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         {
             bool isSelected = rowIndex == selectedRowIndex;
             rows[rowIndex].EnableInClassList("terrain-list-row--selected", isSelected);
+            rows[rowIndex].EnableInClassList("terrain-look-row--selected", isSelected);
         }
     }
 
     // A palette picked by the dropdown while a tile is open becomes that tile's palette, and the tile stops being regenerated.
     void OnPaletteChosen(TerrainPalette chosen)
     {
+        paletteChosenByHandSinceTileChanged = true;
         TerrainTile tile;
         if (TerrainTilesPanel.TryGetActiveTile(out tile) && tile != null && chosen != null && tile.palette != chosen)
         {
@@ -397,7 +428,7 @@ public sealed class TerrainLookPanel : TerrainToolPanel
             plantNameLabel.text = cover != null ? cover.name : "none";
             plantNameLabel.tooltip = plantNameLabel.text;
         });
-        plantBody.Add(TerrainUi.MakeHint("Choosing plants arrives in the next phase."));
+        plantBody.Add(TerrainUi.MakeHint("Pick which plant grows on this ground in the Plants rows of this tab."));
 
         RefreshDetail();
     }

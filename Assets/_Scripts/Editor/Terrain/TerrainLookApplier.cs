@@ -12,6 +12,7 @@ public struct TerrainLookWork
 {
     public bool reapplyGroundMaterial;
     public bool rebakeGrassCover;
+    public bool rebakeGroundArray;
 }
 
 // Public rather than internal: there is no InternalsVisibleTo, so the tests assembly could not see it.
@@ -70,6 +71,7 @@ public static class TerrainLookApplier
         TerrainLookWork work = new TerrainLookWork();
         work.reapplyGroundMaterial = true;
         work.rebakeGrassCover = kind == TerrainLookEditKind.PlantAssignment;
+        work.rebakeGroundArray = kind == TerrainLookEditKind.Texture;
         return work;
     }
 
@@ -78,6 +80,7 @@ public static class TerrainLookApplier
         TerrainLookWork merged = new TerrainLookWork();
         merged.reapplyGroundMaterial = first.reapplyGroundMaterial || second.reapplyGroundMaterial;
         merged.rebakeGrassCover = first.rebakeGrassCover || second.rebakeGrassCover;
+        merged.rebakeGroundArray = first.rebakeGroundArray || second.rebakeGroundArray;
         return merged;
     }
 
@@ -178,6 +181,13 @@ public static class TerrainLookApplier
 
     private static void ApplyWorkToAllTiles(TerrainPalette palette, TerrainLookWork work)
     {
+        if (work.rebakeGroundArray)
+        {
+            string arrayProblem;
+            if (!TerrainPaletteGroundArray.EnsureBaked(palette, out arrayProblem))
+                Debug.LogWarning("Terrain Look: could not rebake the ground texture array for palette " + palette.name + ": " + arrayProblem);
+        }
+
         Dictionary<Vector2Int, TerrainTile> openTilesByCoordinate = new Dictionary<Vector2Int, TerrainTile>();
         List<TerrainLookTileProbe> probes = new List<TerrainLookTileProbe>();
         foreach (TerrainTile tile in UnityEngine.Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Include))
@@ -217,6 +227,7 @@ public static class TerrainLookApplier
             }
         }
 
+        // Closed tiles reference the baked array asset by guid, so they pick up the rebake by themselves; the edit kind cannot tell ground layers from cliff/fringe textures, so they stay marked stale (safe).
         if (toMarkStale.Count > 0) MarkTilesStale(toMarkStale, work.rebakeGrassCover);
     }
 

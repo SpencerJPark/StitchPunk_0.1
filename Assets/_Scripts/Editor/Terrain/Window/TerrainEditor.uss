@@ -922,6 +922,11 @@
 .terrain-look-list {
     flex-direction: column;
     margin-bottom: 8px;
+    background-color: var(--unity-colors-default-background);
+    border-width: 1px;
+    border-color: var(--unity-colors-default-border);
+    border-radius: var(--toolkit-radius-card);
+    overflow: hidden;
 }
 
 .terrain-look-detail {
@@ -966,6 +971,10 @@
     white-space: nowrap;
 }
 
+.terrain-look-row--selected .terrain-look-row__meta {
+    color: var(--unity-colors-default-text);
+}
+
 .terrain-look-row__meta {
     flex-shrink: 1;
     min-width: 0;
@@ -988,10 +997,7 @@
 .terrain-look-health {
     flex-direction: column;
     flex-shrink: 0;
-    margin-top: 8px;
-    border-top-width: 1px;
-    border-top-color: var(--toolkit-color-hairline);
-    padding-top: 8px;
+    margin-bottom: 8px;
 }
 
 .terrain-look-health__row {
