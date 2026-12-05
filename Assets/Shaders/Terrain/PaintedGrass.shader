@@ -26,10 +26,7 @@ Shader "Painted/Grass"
         _FakePerspective ("Fake perspective squish", Range(0, 1)) = 0.3
 
         [Header(Distance)]
-        _ReferenceDistance ("Reference distance", Float) = 40
-        _MaxScale ("Max distance scale", Float) = 3
         _ShrinkBand ("Shrink band at survive threshold", Range(0.001, 1)) = 0.1
-        _FadeOutDistance ("Carpet fade out distance", Float) = 120
 
         [Header(Wind)]
         _SwayDegrees ("Sway (degrees)", Range(0, 30)) = 4
@@ -63,10 +60,7 @@ Shader "Painted/Grass"
             float  _Cutoff;
             float  _CardLean;
             float  _FakePerspective;
-            float  _ReferenceDistance;
-            float  _MaxScale;
             float  _ShrinkBand;
-            float  _FadeOutDistance;
             float  _SwayDegrees;
             float  _SwaySpeed;
             float  _TrampleBendDegrees;
@@ -78,10 +72,11 @@ Shader "Painted/Grass"
 
         #include "Include/StitchWeather.hlsl"
         #include "Include/StitchGrassTones.hlsl"
+        #include "Include/StitchPlantScale.hlsl"
         // Per-plant rows pushed by the C# grass renderer, indexed by plant id.
         float4 _StitchPlantSize[STITCH_PLANT_CAPACITY];     // x card width m, y card height m, z max wind bend degrees, w wind frame rate (0 = global)
         float4 _StitchPlantPress[STITCH_PLANT_CAPACITY];    // x press channel (0 fast, 1 slow), y press shade, z pressed height kept, w press knee
-        float4 _StitchPlantPressLie[STITCH_PLANT_CAPACITY]; // x lie flat (0/1), y lie spread degrees, z far view share kept, w far view growth
+        float4 _StitchPlantPressLie[STITCH_PLANT_CAPACITY]; // x lie flat (0/1), y lie spread degrees, z far view presence (share kept at full zoom-out), w unused
         float4 _StitchPlantAtlas[STITCH_PLANT_CAPACITY];    // x uvScale.x, y uvScale.y, z atlas slice start, w accent slice start (1000 = no accents)
 
         TEXTURE2D_ARRAY(_CardShapes); SAMPLER(sampler_CardShapes);
@@ -165,14 +160,15 @@ Shader "Painted/Grass"
                 // drops out one by one (the same thinning the distance rule uses), and the ones left grow a little to hold the cover.
                 float3 distanceMeasuredFrom = lerp(_WorldSpaceCameraPos, _StitchGrassCloseViewCamera.xyz, saturate(_StitchGrassCloseViewCamera.w));
                 float cameraDistance = distance(rootWS, distanceMeasuredFrom);
-                float distanceScale = clamp(cameraDistance / max(_ReferenceDistance, 0.001), 1.0, max(_MaxScale, 1.0));
+                float distanceScale = StitchPlantDistanceScale(cameraDistance, _StitchGrassDistanceRule.x, _StitchGrassDistanceRule.w);
                 float zoomedOut = saturate(_StitchGrassZoomOut.x);
-                float zoomOutThinned = zoomedOut * (1.0 - saturate(plantPressLie.z));
-                float surviveThreshold = (1.0 - zoomOutThinned) / (distanceScale * distanceScale);
+                float zoomShare = StitchPlantZoomShare(plantPressLie.z, zoomedOut);
+                float surviveThreshold = StitchPlantShareKept(plantPressLie.z, zoomedOut, distanceScale);
                 float surviveFactor = saturate((surviveThreshold - random01) / max(_ShrinkBand, 0.0001));
-                float fadeStart = _FadeOutDistance * 0.9;
-                float carpetFade = 1.0 - saturate((cameraDistance - fadeStart) / max(_FadeOutDistance - fadeStart, 0.0001));
-                float sizeMultiplier = distanceScale * surviveFactor * carpetFade * sizeScale * (1.0 + plantPressLie.w * zoomedOut);
+                float fadeOutDistance = _StitchGrassDistanceRule.y;
+                float fadeStart = fadeOutDistance * 0.9;
+                float carpetFade = 1.0 - saturate((cameraDistance - fadeStart) / max(fadeOutDistance - fadeStart, 0.0001));
+                float sizeMultiplier = StitchPlantSizeOfKept(distanceScale, _StitchGrassDistanceRule.z, zoomShare) * surviveFactor * carpetFade * sizeScale;
 
                 float3 cameraRight = UNITY_MATRIX_V[0].xyz;
                 float3 cameraUp = UNITY_MATRIX_V[1].xyz;
