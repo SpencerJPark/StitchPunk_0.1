@@ -9,10 +9,11 @@ using UnityEngine.Profiling;
 public static class TerrainDataReport
 {
     const double BytesPerMegabyte = 1024.0 * 1024.0;
-    const double ResidentBudgetMegabytes = 150.0;
-    const double DiskBudgetMegabytesPerBakedTile = 1.2;
-    const int BakedMaskResolution = 256;
     const int ResidentRingTileCount = 9;
+
+    static double ResidentBudgetMegabytes { get { return TerrainPlatformProfile.Active.maxResidentTerrainMegabytesForNineTiles; } }
+    static double DiskBudgetMegabytesPerBakedTile { get { return TerrainPlatformProfile.Active.maxDiskMegabytesPerWildernessTile; } }
+    static int BakedMaskResolution { get { return TerrainPlatformProfile.Active.defaultMaskResolution; } }
 
     sealed class TileReport
     {
@@ -79,6 +80,23 @@ public static class TerrainDataReport
             else if (report.maskResolution == BakedMaskResolution)
             {
                 table.AppendLine("  PASS disk budget: tile " + report.coordinate + " " + FormatMegabytes(report.TotalDiskBytes) + " MB");
+            }
+
+            TerrainBudgetInput crossTierInput = new TerrainBudgetInput();
+            crossTierInput.tileCoordinate = report.coordinate;
+            crossTierInput.diskMegabytes = (float)(report.TotalDiskBytes / BytesPerMegabyte);
+            crossTierInput.maskResolution = report.maskResolution;
+            TerrainPlatformProfile[] allTierPresets = TerrainBudgetCheck.CreateAllTierPresets();
+            try
+            {
+                List<TerrainBudgetFinding> crossTierFindings = TerrainBudgetCheck.FindOverBudget(in crossTierInput, allTierPresets);
+                for (int findingIndex = 0; findingIndex < crossTierFindings.Count; findingIndex++)
+                    table.AppendLine("  NOTE " + crossTierFindings[findingIndex].plainMessage);
+            }
+            finally
+            {
+                for (int presetIndex = 0; presetIndex < allTierPresets.Length; presetIndex++)
+                    UnityEngine.Object.DestroyImmediate(allTierPresets[presetIndex]);
             }
         }
         table.AppendLine("Total disk: " + FormatMegabytes(totalDiskBytes) + " MB across " + tileReports.Count + " tiles");
