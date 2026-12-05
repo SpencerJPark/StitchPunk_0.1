@@ -129,3 +129,68 @@ Next: Phase 1, Track A (A1 contract doc written; A2, A3, A5 code in progress on 
 - New tool `Tools/devloop/capture_diff.py before after`: mean, p99, worst and share of pixels over 8.
 
 Next: Phase 2. Director adds the shared fields on trunk, then Tracks G, K and L1 run in parallel worktrees.
+
+## Entry 3 (2026-12-05): Phase 2 merged (G phases 1-2, K1, L1)
+
+How the parallel work actually ran: no gate broker was running and the offline gate cannot run inside a worktree (no
+`Library/Bee`), so each lead worked blind (lint + a verifier reading its whole diff) and the director did the real checks after
+merging each branch into main, one at a time: offline gate, Editor compile, `ShaderUtil.GetShaderMessages`, fixtures, captures.
+All three branches compiled first time. Leads take 4 to 9 minutes each.
+
+**Track G, Ground Plants phases 1 and 2** (lead `tw-g1`, merge 72f8a80d, verified 41e9131b)
+- Phase 1: close trample mask 64 m / 256 texels and far mask 256 m / 256 texels, both stepped, cross-faded in `StitchTrampleAt`.
+- Phase 2: `GroundPlantSet` (cap 16) with one atlas, rows carry `sliceStart`, slice counts and `uvScale`;
+  `Assets/ScriptableObjects/Terrain/GroundPlantSet_Default.asset` built by `Stitch Punk/Terrain/Grass/Build Default Ground Plant
+  Set` (4 covers, 12 slices of 64 x 192); covers point at it through `GrassCoverSettings.plantSet`.
+- Proof: `GrassTrampleWindowTests` + `GroundPlantSetTests` 13 green; grass and trample shaders compile with no new messages;
+  `30_trackG1/` close-view pairs (default, wheat edge, zoomed in) read as identical by the director; trample stats alive on both
+  masks (fast press decays in 2 s, slow press holds: 0.69 at 4.5 s against 0.87 before, a different read-back window, not a look
+  change). Not proven by capture: the 100 m trail in the far view (owner's eyes; the capture harness does not walk a line).
+
+**Track K1, ground layer array + colour** (lead `tw-k1`, merge 79469ccb, verified a953057c)
+- Bake set arrays now go through the importer: a PNG sheet with `TextureImporterShape.Texture2DArray`, so arrays are
+  per-platform compressed. `PaintedGround` samples ONE array `_GroundLayers` (dirt, grass, forest, stone, special 1) in place of
+  five textures; `TerrainPalette.groundLayerArray`; `TerrainPaletteGroundArray` bakes one set per palette.
+- TL-D2: `_LayerTint0..4` reach the shader; every palette tint was reset to white first (they held swatch colours).
+- Migration done in the Editor by the director: 12 arrays baked (9 palettes + 3 "custom" sets for materials whose five
+  textures match no palette, among them BiomeWorld's border tiles), all 158 `Painted/Ground` materials and far-view sub-materials
+  re-pointed by their exact five-texture set.
+- Measured: ground layer samplers 5 -> 1. Memory per array 3.4 MB (DXT1, 5 x 1024 with mips) after two fixes made at the gate:
+  normal compression instead of BC7 (13.6 MB, double the old singles for no visible gain) and no alpha channel (one empty
+  slice had turned an array into DXT5, 6.8 MB). Honest reading: memory does not go down. Five shared singles cost about
+  3.4 MB once; arrays cost 3.4 MB per palette in view. What the array buys is four samplers and a free second palette in a tile.
+  The old textures are still referenced by the materials until K2's follow-up clears them.
+- Proof: Edges2 at three zooms against the A4 set: mean difference 0.28 to 0.45 of 255, under 0.06% of pixels over 8 (slice
+  order confirmed by this too). GrassSandbox taken at play start both times: road edge 0.3, default 0.6, plateau rim 0.6.
+  `TerrainBakeSetBakerTests` 7 green after the round-trip test was rewritten to read the baked sheet from disk (its GPU read-back
+  of a non-readable imported array failed silently).
+
+**Track L1, Look tab phases 1 and 2** (lead `tw-l1`, merge c643750b, verified 412c1147)
+- The tab: palette picker (follows the active tile), eight rows (five ground layers, cliff, edge fringe, edge tufts), detail
+  cards (Texture through the art slot field with `Save template`, Size and colour, Plant), `TerrainLookApplier` (debounced,
+  open tiles applied at once, closed tiles listed as stale and updated by one button), health rows with `Fix`, palette per tile
+  (sets `TerrainTileData.handAuthored`, the lock the generator already respects), stale badge on the World tab.
+- Proof: `TerrainLookApplierTests` + `TerrainLookHealthStripTests` 8 green. Functional probes in the Editor: a colour edit reaches
+  the open tile's material (`_LayerTint0` 1,1,1 -> 1,0.21,0.21 -> back); a texture swap re-bakes the palette's array in 3.6 s
+  (it did NOT before a fix: the applier only re-applied the material, and the ground samples the array); `Update look` on 8
+  stale tiles took 7 s. Captures `21_`, `22_` (380 pt) and `23_look_tab_L1_rework`. Audit by the director: R01 holds at both
+  widths; R09 list on its own surface with flat rows; R14 health rows moved from the middle of the tab to under the picker;
+  R18 selected row's meta was unreadable on blue, fixed. Open: the window footer clips at 380 pt (Track E); the list surface is
+  only slightly darker than the window on this skin; the plant card is read-only until L2.
+- Left out, decided in place of an owner call: `Apply to biome` (needs the region's generation profile, which the tab does not
+  hold; B1 owns biomes). TL-Q3 default taken: an edit changes every world that wears the palette.
+
+**Decided in place of an owner call:**
+- Ground arrays use normal compression (DXT1), as the fills did before, not the contract's "high quality". Contract to be corrected.
+- Materials that matched no palette got their own custom bake set rather than being forced onto a palette (63 materials share
+  one: TestWorld and the default `M_PaintedGround`).
+- Paint tab swatches now read white (they showed the palette tint): Track E replaces them with the fill's average colour.
+
+**Traps:**
+- A subagent lead that leaves a background `sleep` running keeps waking the director with empty notifications; stop the task.
+- The play-mode capture harness sometimes misses its zoom on the "far" pose (the pair then differs by 35 of 255 with no look
+  change): read the pair, never the number alone.
+- First `Graphics.CopyTexture` from an imported array into a render texture fails silently on a format mismatch.
+
+Next: Phase 3 in progress: `tw-g2` (plant table, one material) merged and being verified; `tw-k2` (relief pack, retire the old
+layer textures) and `tw-e1` (six old panels) ready to merge; then G phase 4 with GP-D9, L2, K3.
