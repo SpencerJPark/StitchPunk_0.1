@@ -74,7 +74,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseTex:
-        m_Texture: {fileID: 2800000, guid: 87624aede71e4de79a0c248647557e13, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BiomeMask:
@@ -110,15 +110,15 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerBTex:
-        m_Texture: {fileID: 2800000, guid: 49c3c191dbe44110975720e06e7fc533, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerGTex:
-        m_Texture: {fileID: 2800000, guid: 4a7b5f1a2ecc430490bea2a1418b1bdf, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerRTex:
-        m_Texture: {fileID: 2800000, guid: 7af1194c7a6945cf8f1803cdf2855099, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MacroTex:
