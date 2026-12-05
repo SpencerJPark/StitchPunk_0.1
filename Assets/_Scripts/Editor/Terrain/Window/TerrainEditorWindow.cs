@@ -16,7 +16,7 @@ public class TerrainEditorWindow : EditorWindow
     // Monochrome editor built-in icons (verified to resolve), one weight like the rest of the rail (R21).
     static readonly string[] TabIcons =
     {
-        "Grid.Default", "TerrainInspector.TerrainToolRaise", "TerrainInspector.TerrainToolSetHeight", "TerrainInspector.TerrainToolSplat", "d_PreMatSphere", "Tree Icon", "TerrainInspector.TerrainToolSmoothHeight", "d_Particle Effect",
+        "Grid.Default", "TerrainInspector.TerrainToolRaise", "TerrainInspector.TerrainToolSetHeight", "TerrainInspector.TerrainToolSplat", "d_PreMatSphere", "TerrainInspector.TerrainToolPlants", "TerrainInspector.TerrainToolSmoothHeight", "d_Particle Effect",
         "d_Image Icon", "TerrainInspector.TerrainToolTrees", "d_Profiler.Rendering", "TerrainInspector.TerrainToolSettings"
     };
     // Display position -> panel index (0 Tiles, 1 Paint, 2 Height, 3 Generate, 4 Roads, 5 Water, 6 Decals, 7 Scatter, 8 Nav, 9 Features, 10 Terraces, 11 Look).
@@ -213,6 +213,8 @@ public class TerrainEditorWindow : EditorWindow
             line += FooterSeparator + statusText;
         }
         ToolkitChrome.SetStatus(footerLabel, line, ToolkitStatusTone.Neutral);
+        // The footer is one line and cuts with an ellipsis in a narrow dock; the full line stays reachable on hover.
+        footerLabel.tooltip = line;
     }
 }
 #endif
