@@ -37,6 +37,14 @@ public class TerrainPalette : ScriptableObject
     public const int LayerCount = 5;
     private const string Special1ShaderKeyword = "_GROUND_SPECIAL1";
 
+    [Header("Baked ground")]
+    [Tooltip("Slices: dirt, grass, forest, stone, special 1. Written by the ground array bake, not by hand.")]
+    public Texture2DArray groundLayerArray;
+
+#if UNITY_EDITOR
+    public static System.Func<TerrainPalette, bool> EnsureGroundArrayBakedInEditor;
+#endif
+
     [Header("Edge fringe")]
     public Texture2D edgeFringeStrip;
     public float fringeSizeMetres = 3f;
@@ -74,6 +82,33 @@ public class TerrainPalette : ScriptableObject
         if (groundMaterial == null)
             return;
 
+        if (groundLayerArray == null)
+        {
+#if UNITY_EDITOR
+            if (!Application.isPlaying && EnsureGroundArrayBakedInEditor != null)
+            {
+                EnsureGroundArrayBakedInEditor(this);
+            }
+#endif
+            if (groundLayerArray == null)
+            {
+                LogMissingGroundArrayOnce();
+            }
+        }
+        if (groundMaterial.HasProperty("_GroundLayers"))
+        {
+            groundMaterial.SetTexture("_GroundLayers", groundLayerArray);
+        }
+        for (int layerIndex = 0; layerIndex < LayerCount; layerIndex++)
+        {
+            string tintProperty = "_LayerTint" + layerIndex;
+            if (groundMaterial.HasProperty(tintProperty))
+            {
+                groundMaterial.SetVector(tintProperty, (Vector4)GetLayer(layerIndex).tint.linear);
+            }
+        }
+
+        // Retired properties: the shader no longer samples them, but editor tools (strategic colours, edge recreations) still read the art from the material.
         SetTextureIfAssigned(groundMaterial, "_BaseTex", dirt.layerTexture);
         SetTextureIfAssigned(groundMaterial, "_LayerRTex", grass.layerTexture);
         SetTextureIfAssigned(groundMaterial, "_LayerGTex", forest.layerTexture);
@@ -111,6 +146,16 @@ public class TerrainPalette : ScriptableObject
             groundMaterial.SetFloat("_FringeStretch", fringeStretch);
         if (groundMaterial.HasProperty("_CliffTileSize"))
             groundMaterial.SetFloat("_CliffTileSize", cliffTileSizeMetres);
+    }
+
+    private static readonly System.Collections.Generic.HashSet<string> paletteNamesAlreadyLoggedWithoutArray = new System.Collections.Generic.HashSet<string>();
+
+    private void LogMissingGroundArrayOnce()
+    {
+        if (paletteNamesAlreadyLoggedWithoutArray.Add(name))
+        {
+            Debug.LogWarning("TerrainPalette '" + name + "' has no baked ground layer array, so its ground renders black. Run Stitch Punk > Terrain > Dev > Bake Ground Arrays For Every Palette.", this);
+        }
     }
 
     static void SetTextureIfAssigned(Material groundMaterial, string propertyName, Texture2D texture)

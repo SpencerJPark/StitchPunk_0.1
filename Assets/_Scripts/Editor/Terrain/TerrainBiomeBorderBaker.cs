@@ -102,6 +102,17 @@ public static class TerrainBiomeBorderBaker
         }
         else if (otherPalette.special1.layerTexture != null)
         {
+            Texture2DArray arrayWithBorrowedSpecial1;
+            string arrayProblem;
+            if (TerrainPaletteGroundArray.EnsureBakedWithBorrowedSpecial1(ownPalette, otherPalette, out arrayWithBorrowedSpecial1, out arrayProblem))
+            {
+                groundMaterial.SetTexture("_GroundLayers", arrayWithBorrowedSpecial1);
+                groundMaterial.SetVector("_LayerTint4", (Vector4)otherPalette.special1.tint.linear);
+            }
+            else
+            {
+                Debug.LogWarning("Biome border tile keeps no borrowed special 1 ground: " + arrayProblem);
+            }
             groundMaterial.SetTexture("_LayerATex", otherPalette.special1.layerTexture);
             groundMaterial.SetFloat("_LayerATileMetres", Mathf.Max(otherPalette.special1.tileSizeMetres, 0.1f));
             groundMaterial.EnableKeyword(Special1ShaderKeyword);
