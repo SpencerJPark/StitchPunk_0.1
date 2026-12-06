@@ -48,7 +48,29 @@ public static class TerrainRandomWorldBuilder
 
     public static string BuildRandomWorld(int tilesPerSide, int seed)
     {
-        return TerrainTestWorldBuilder.BuildWorld(TerrainTestWorldBuilder.RandomWorldTarget, tilesPerSide, size => PopulateRandomWorld(size, seed, null));
+        return BuildGeneratedWorldWithGrass(TerrainTestWorldBuilder.RandomWorldTarget, tilesPerSide, seed, null);
+    }
+
+    // BuildWorld leaves its scene open, saved and active with every tile subscene in place, which is what the grass steps need.
+    // A REFUSED step is reported and does not stop the next one: a world without grass is still a usable world.
+    static string BuildGeneratedWorldWithGrass(TerrainTestWorldBuilder.TerrainWorldBuildTarget target, int tilesPerSide, int seed, List<TerrainBiome> biomesOverride)
+    {
+        string buildReport = TerrainTestWorldBuilder.BuildWorld(target, tilesPerSide, size => PopulateRandomWorld(size, seed, biomesOverride));
+        if (!buildReport.StartsWith("World built") || EditorSceneManager.GetActiveScene().path != target.scenePath) return buildReport;
+
+        System.Text.StringBuilder report = new System.Text.StringBuilder(buildReport);
+        try
+        {
+            // Generated tiles wear their biome's palette, so it goes into the tile data before the cover grid is baked.
+            report.AppendLine().Append("Grass: palettes: ").Append(GrassWorldSetup.WritePalettesIntoTileDataOfOpenWorldAndReport().Trim());
+            report.AppendLine().Append("Grass: setup: ").Append(GrassWorldSetup.AddGrassAndWeatherToOpenWorldAndReport().Trim());
+            report.AppendLine().Append("Grass: migration: ").Append(GrassCoverBakedMigration.MigrateOpenWorldAndReport().Trim());
+        }
+        catch (System.Exception exception)
+        {
+            report.AppendLine().Append("Grass: FAILED after the world was built: ").Append(exception.Message);
+        }
+        return report.ToString();
     }
 
     // A second target for trying generation changes: a build deletes its target's folder, and RandomWorld holds the owner's hand edits.
@@ -63,13 +85,13 @@ public static class TerrainRandomWorldBuilder
 
     public static string BuildBiomeWorld(int tilesPerSide, int seed)
     {
-        return TerrainTestWorldBuilder.BuildWorld(BiomeWorldTarget, tilesPerSide, size => PopulateRandomWorld(size, seed, null));
+        return BuildGeneratedWorldWithGrass(BiomeWorldTarget, tilesPerSide, seed, null);
     }
 
     // Same generator and steps as a real world, but into another target and with only the given biomes (the Look tab's biome test).
     public static string BuildWorldOfBiomes(TerrainTestWorldBuilder.TerrainWorldBuildTarget target, int tilesPerSide, int seed, List<TerrainBiome> biomes)
     {
-        return TerrainTestWorldBuilder.BuildWorld(target, tilesPerSide, size => PopulateRandomWorld(size, seed, biomes));
+        return BuildGeneratedWorldWithGrass(target, tilesPerSide, seed, biomes);
     }
 
     static void ReportStep(string label, float progress01)
