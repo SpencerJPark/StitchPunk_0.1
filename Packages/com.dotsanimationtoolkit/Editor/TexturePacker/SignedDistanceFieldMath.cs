@@ -6,7 +6,7 @@ namespace DotsAnimationToolkit.Editor
 {
     public static class SignedDistanceFieldMath
     {
-        // Must equal bakedSpreadTexels in Assets/Shaders/Nodes/Sprite/SdfChannelSharpen.hlsl.
+        // The shader that sharpens the field must assume the same spread (the host game's SdfChannelSharpen node: bakedSpreadTexels).
         public const float SpreadInOutputTexels = 4f;
         public const int EdgeRecoverySupersample = 4;
 

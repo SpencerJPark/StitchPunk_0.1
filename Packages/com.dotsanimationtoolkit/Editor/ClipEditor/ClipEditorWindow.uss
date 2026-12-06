@@ -2383,15 +2383,20 @@
     flex-shrink: 0;
 }
 
-.texture-packer-output-toggle {
+/* Field height and the fields' left edge, so the row matches Size and View; the shared toggle is 24px with a 4px left margin. */
+.texture-packer-output-row > .texture-packer-output-toggle.toolkit-toggle-button {
     flex-grow: 0;
-    margin-left: 0;
+    margin: 0;
+    height: var(--toolkit-height-field);
+    min-height: var(--toolkit-height-field);
 }
 
-.texture-packer-output-footer {
+/* The dot lands on the rows' 8px inset: the shared status row adds 4px of its own. */
+.toolkit-status-row.texture-packer-output-footer {
     margin-top: 4px;
     border-top-width: 1px;
     border-top-color: var(--unity-colors-default-border);
+    padding-left: 0;
 }
 
 /* Every thumbnail aspect-fits one square slot, on the list's own surface with a hairline. */
