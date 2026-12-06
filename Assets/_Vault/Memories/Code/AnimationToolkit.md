@@ -1059,6 +1059,26 @@ traps only, the rest is `Documentation~/texture-packer.md`:
   controls in one child or `space-between` spreads them to the edges.
 
 
+### Distance-field output (A114, 0.69.0) — traps only
+
+- **`LoadRecipe` must set `resolutionAssigned` before `Graph.LoadFromRecipe`.** The load raises `GraphChanged`, and
+  while the flag is still false `AutoAssignResolution` replaces the recipe's size with the largest source's. It only
+  showed once a recipe baked smaller than its sources (the head sheet came out 2048 instead of 1024).
+- **Saving a recipe in the same call that loaded it writes every source node at (0, 0)**: node positions are read
+  from layout, which has not run yet. Script a load and a save in separate Editor ticks.
+- **The recipe to node sync lives in `TexturePackerGraphView`** (`LoadFromRecipe`, `WriteToRecipe`,
+  `BuildPackRequest`), not in the panel. The panel only resets the three values in `ClearGraph`.
+- **`Conformance_D` also reads C# comments**: a host asset path in a package comment fails it. Name the host file,
+  not its folder.
+- **The shared `toolkit-toggle-button` is 24 px with a 4 px left margin and lives in a later stylesheet**, so a
+  one-class override loses. The node uses `.texture-packer-output-row > .texture-packer-output-toggle.toolkit-toggle-button`.
+  Same for the footer: `.toolkit-status-row.texture-packer-output-footer`.
+- **Capturing the tab on a small display:** the docked window was 275 pt tall, so the captures used a second,
+  floating `ClipEditorWindow` instance (create, `Show`, size it, set the tab through the private `SetActiveTab`,
+  grab in the next call, `Close`). Pan the graph with `UpdateViewTransform` from the graph's `worldBound`, not its
+  `layout`: the split pane lets the graph's layout run past the window edge.
+
+
 ## Catalog columns and cover-pane splits are shared (A82, 0.29.0)
 
 **One `ToolkitCatalogColumn<TAsset>` (`Editor/ClipEditor/Shared/`) behind the Rigs, Clip Sets,
