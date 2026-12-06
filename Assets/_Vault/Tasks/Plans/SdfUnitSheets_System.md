@@ -139,8 +139,8 @@ Tiers: Sonnet `worker` for edits, `verifier` for checks, no subagent touches Uni
 2. `Game.unity`: units look the same from gameplay distance and sharper when the camera is close; blood masks and hair-under-hat still work.
 3. `Outline Grow` on `HeadSdf.mat` thickens and thins the outline.
 
-## Open decisions
+## Decisions closed by the owner (2026-12-06)
 
-- [ ] **SDF-Q1 Switch format.** `HeadArray` uses ASTC 4x4 on Switch. SDF under ASTC is untested and there is no Switch build to test with. Default until one exists: leave the Switch override off the SDF sheets (falls back to uncompressed, 5.6 MB for the head, the same as today's ASTC sheet). ← DECISION when a Switch build exists
-- [ ] **SDF-Q2 Outline width per unit.** `Outline Grow` is per material today. A per-unit override would need a material property component. Default: not built. ← DECISION
-- [ ] **SDF-Q3 Larger source exports.** Head and hair bake cleanly from today's 256 px cell exports. A 2x larger export would be cleaner still. Default: keep today's exports. ← DECISION
+- [x] **SDF-Q1 Switch format.** Leave the Switch override off the SDF sheets (uncompressed there, 5.6 MB for the head, the same as today's ASTC sheet). Revisit only when a Switch build exists.
+- [x] **SDF-Q2 Outline width per unit.** Not built. `Outline Grow` stays per material.
+- [x] **SDF-Q3 Source exports.** Keep exporting at today's size (256 px cells for head and hair). The bake shrinks them; the owner never exports smaller.
