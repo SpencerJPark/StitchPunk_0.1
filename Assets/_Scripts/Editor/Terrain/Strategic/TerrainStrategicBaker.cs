@@ -155,7 +155,7 @@ public static class TerrainStrategicBaker
                 continue;
             }
             totalBytes += chunkBytes;
-            chunkScenes.Add(WriteChunkScene(superChunk, chunkData));
+            chunkScenes.Add(WriteChunkScene(superChunk, chunkData, profile.superChunkTiles * TerrainTileData.TileSizeMetres));
         }
 
         TerrainStrategicBuilder.ReleaseReadableMaskCopies();
@@ -331,7 +331,7 @@ public static class TerrainStrategicBaker
         return built;
     }
 
-    private static SceneAsset WriteChunkScene(Vector2Int superChunk, TerrainStrategicChunkData chunkData)
+    private static SceneAsset WriteChunkScene(Vector2Int superChunk, TerrainStrategicChunkData chunkData, float chunkSizeMetres)
     {
         string scenePath = ScenePath(superChunk);
         Scene chunkScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
@@ -345,6 +345,10 @@ public static class TerrainStrategicBaker
         meshRenderer.receiveShadows = true;
         meshRenderer.sharedMaterial = LoadChunkMaterial(chunkData);
         SceneManager.MoveGameObjectToScene(chunkObject, chunkScene);
+        if (tilesInOpenScene != null)
+        {
+            TerrainStrategicFarProps.AddFarPropsToChunkScene(chunkScene, chunkData.worldMin, chunkSizeMetres, tilesInOpenScene);
+        }
 
         EditorSceneManager.SaveScene(chunkScene, scenePath);
         EditorSceneManager.CloseScene(chunkScene, true);

@@ -86,3 +86,13 @@ So: plain grass cards may go far out (a saving), wheat cards must stand on every
 - **Other worlds:** both changes act only above mix 0, so default zoom in every world is untouched.
 - **Decided in place of an owner call:** cascade thresholds 2 x and 5 x the authored shadow distance; walls keep drawing but hand their shadow to the stand-in.
 - Still over the Switch far target on SetPass (81 against 60) and draws (473 against 300); triangles are under (0.63 M against 1.5 M).
+
+## Entry 4 (2026-12-06): L3 part 1, trees and ponds beyond the loaded tiles, PASS
+
+- **Problem:** trees and ponds lived only in the tile scenes, so far out they stopped dead at the edge of the loaded 3 x 3 (`01_far_view_streaming_fixed_pc_tier.png`).
+- **Built:** the far-view bake (`TerrainStrategicFarProps`, called from `TerrainStrategicBaker.WriteChunkScene`) copies every renderer of a tile that is at least 4 m along its largest side (about 14 pixels from the far camera) into that tile's `Strategic_*` chunk scene, same mesh, materials and transform, tagged `FarViewProp { tileCoordinate }`. Ground, cliff, decal, tuft and grass shaders are left out, and so are stumps (hidden until a tree is cut). `FarViewPropVisibilitySystem` (after `TerrainStreamingSystem`) switches a copy's `MaterialMeshInfo` off while its own tile is `Loaded` and on otherwise, only on frames where the set of loaded tiles changes. Copies share mesh and material with the real trees, so Entities Graphics instances them.
+- **`_BigWorld`:** 7,527 copies (trees and 49 ponds; 3 URP/Lit props), 6,985 drawn with the centre 3 x 3 loaded. Stand-in re-baked in under two minutes.
+- **Measured (`07_far_props_Switch.tsv`):** full zoom-out 80 SetPass / 496 draws / 0.69 M triangles (before the copies: 81 / 473 / 0.63 M). Entities 8.3 k to 15.8 k (render-only, static). Default zoom 76 / 420 / 0.79 M.
+- **Look (`07_far_props_Switch_mix_10.png`):** trees and ponds now run to the horizon; the island is gone. Still island-like: wheat cards (next entry) and cliff walls (far plateaus are drawn by the coarse ground only).
+- Roads were not copied because the ribbon roads are not in the tile scenes: they already draw at every distance.
+- **Decided in place of an owner call:** the 4 m size cut for what is copied.
