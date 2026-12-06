@@ -117,4 +117,35 @@ public sealed class TerrainLookPlantLogicTests
 
         CollectionAssert.AreEqual(new GrassCoverSettings[] { missingSecond, missingFirst }, missing);
     }
+
+    [Test]
+    public void BuildFriendlyPlantNames_CollidingNamesGainParentFolder()
+    {
+        string[] names = { "GrassCover_Meadow", "GrassCover_Meadow", "GrassCover_Fern" };
+        string[] paths =
+        {
+            "Assets/Terrain/GrassSandbox/GrassCover_Meadow.asset",
+            "Assets/Terrain/Other/GrassCover_Meadow.asset",
+            "Assets/Terrain/Other/GrassCover_Fern.asset"
+        };
+
+        CollectionAssert.AreEqual(new string[] { "Meadow (GrassSandbox)", "Meadow (Other)", "Fern" }, TerrainLookPlantLogic.BuildFriendlyPlantNames(names, paths));
+    }
+
+    [Test]
+    public void BuildFriendlyPlantNames_NoCollisionAndPrefixlessStayPlain()
+    {
+        string[] names = { "GrassCover_Meadow", "Clover" };
+        string[] paths = { "Assets/A/GrassCover_Meadow.asset", "Assets/B/Clover.asset" };
+
+        CollectionAssert.AreEqual(new string[] { "Meadow", "Clover" }, TerrainLookPlantLogic.BuildFriendlyPlantNames(names, paths));
+    }
+
+    [Test]
+    public void FriendlyWeatherName_StripsPrefixAndHandlesNull()
+    {
+        Assert.AreEqual("Rain", TerrainLookPlantLogic.FriendlyWeatherName("Weather_Rain"));
+        Assert.AreEqual("Rain", TerrainLookPlantLogic.FriendlyWeatherName("Rain"));
+        Assert.AreEqual("", TerrainLookPlantLogic.FriendlyWeatherName(null));
+    }
 }
