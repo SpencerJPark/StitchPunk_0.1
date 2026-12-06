@@ -5,6 +5,8 @@ related: "[[Editor]], [[Data]], [[Gotchas]]"
 
 # Terrain (plan: `Tasks/Verification/Terrain_System.md`, spikes: `Terrain_Spikes.md`)
 
+Menu paths: since 2026-12-05 every terrain menu item except the editor and world creation lives under `Stitch Punk/Terrain/Dev/`; older notes name the old paths.
+
 ## What exists (P1 + P2)
 - Data (`Data/Terrain/`): `TerrainWorldProfile` (30 x 30 tiles from -15), `TerrainPalette` (`ApplyToMaterial` names match `Painted/Ground`), `TerrainTileData` (one SO per tile, every source layer a separate array; final height = sum of base + hand + river + road, 101 x 101 samples, index `z * 101 + x`, sample 0 = min corner).
 - `TerrainTile` (MonoBehaviours) now carries `tileData` + `palette`.

@@ -47,7 +47,7 @@ public static class GrassWheatSpriteGenerator
         public float maxY;
     }
 
-    [MenuItem("Tools/Terrain/Grass/Generate Wheat Sprites")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass/Generate Wheat Sprites")]
     static void GenerateFromMenu()
     {
         string[] paths = GenerateInto("Assets/Textures/Terrain/PlantCards/Wheat");

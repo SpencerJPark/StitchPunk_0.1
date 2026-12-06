@@ -18,7 +18,7 @@ public static class TerrainEditorCapture
 
     public static bool IsRunning { get; private set; }
 
-    [MenuItem("Stitch Punk/Terrain/Capture Editor Tabs")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Capture Editor Tabs")]
     static void CaptureFromMenu()
     {
         CaptureAllTabs(DefaultFolder, new Vector2(760f, 900f));

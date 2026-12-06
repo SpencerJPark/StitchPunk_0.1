@@ -166,7 +166,7 @@ public static class TerrainTileBuilder
         EditorUtility.SetDirty(groundMaterial);
     }
 
-    [MenuItem("Stitch Punk/Terrain/Rebuild Selected Tile Mesh")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Rebuild Selected Tile Mesh")]
     static void RebuildSelectedTile()
     {
         TerrainTile tile = Selection.activeGameObject != null ? Selection.activeGameObject.GetComponent<TerrainTile>() : null;

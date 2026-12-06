@@ -103,7 +103,7 @@ public static class TerrainTerraceBaker
         }
     }
 
-    [MenuItem("Stitch Punk/Terrain/Terraces/Rebuild All Open Tiles")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Terraces/Rebuild All Open Tiles")]
     private static void RebuildAllOpenTiles()
     {
         TerrainTile[] openTiles = Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude);

@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 public static class TerrainLoadTimer
 {
     const string ENABLED_PREF_KEY = "TerrainEditor.LogLoadTimes";
-    const string MENU_PATH = "Stitch Punk/Terrain/Log Load Times";
+    const string MENU_PATH = "Stitch Punk/Terrain/Dev/Log Load Times";
 
     static Stopwatch sceneOpenStopwatch;
     static string sceneOpenName;

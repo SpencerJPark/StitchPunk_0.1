@@ -149,7 +149,7 @@ public static class TerrainTestWorldBuilder
     // the camera rig builds itself on start from the CameraManager prefab's StrategicRigSettings.
     public static void AddFastTravel()
     {
-        EditorApplication.ExecuteMenuItem("Stitch Punk/Terrain/Bake Strategic Layer");
+        EditorApplication.ExecuteMenuItem("Stitch Punk/Terrain/Dev/Bake Strategic Layer");
         StrategicCameraRigBuilder.EnsureSharedRigSettings();
     }
 

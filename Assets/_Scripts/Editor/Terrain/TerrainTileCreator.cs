@@ -232,14 +232,14 @@ public static class TerrainTileCreator
         newData.SetHandHeightDelta(newX, newZ, neighbourData.HeightAt(neighbourX, neighbourZ) - baselineHeight);
     }
 
-    [MenuItem("Stitch Punk/Terrain/Create Tile...")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Create Tile...")]
     static void OpenCreateTileWindow()
     {
         TerrainTileCreatorWindow.Open();
     }
 
     // Turns an existing ground object (collider + mesh) into a tile on the grid
-    [MenuItem("Stitch Punk/Terrain/Adopt Selected Ground As Tile")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Adopt Selected Ground As Tile")]
     static void AdoptSelectedGround()
     {
         GameObject groundObject = Selection.activeGameObject;
@@ -268,7 +268,7 @@ public static class TerrainTileCreator
         EditorSceneDirty(groundObject);
     }
 
-    [MenuItem("Stitch Punk/Terrain/Convert Selected Tile To Subscene")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Convert Selected Tile To Subscene")]
     static void ConvertSelectedTileToSubscene()
     {
         TerrainTile tile = Selection.activeGameObject != null ? Selection.activeGameObject.GetComponent<TerrainTile>() : null;

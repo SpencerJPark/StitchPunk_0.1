@@ -227,7 +227,7 @@ public static class GrassCardShapeSetBuilder
         return true;
     }
 
-    [MenuItem("Stitch Punk/Terrain/Grass/Build Default Ground Plant Set")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass/Build Default Ground Plant Set")]
     public static string BuildDefaultGroundPlantSetAndReport()
     {
         const string DefaultSetPath = "Assets/ScriptableObjects/Terrain/GroundPlantSet_Default.asset";
@@ -296,27 +296,27 @@ public static class GrassCardShapeSetBuilder
         return reportText;
     }
 
-    [MenuItem("Stitch Punk/Terrain/Grass/Rebuild Selected Ground Plant Set")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass/Rebuild Selected Ground Plant Set")]
     private static void RebuildSelectedGroundPlantSet()
     {
         GroundPlantSet selectedSet = Selection.activeObject as GroundPlantSet;
         if (selectedSet != null) RebuildAtlas(selectedSet);
     }
 
-    [MenuItem("Stitch Punk/Terrain/Grass/Rebuild Selected Ground Plant Set", true)]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass/Rebuild Selected Ground Plant Set", true)]
     private static bool RebuildSelectedGroundPlantSetValidate()
     {
         return Selection.activeObject is GroundPlantSet;
     }
 
-    [MenuItem("Assets/Stitch Punk/Rebuild Grass Card Shape Set Array")]
+    [MenuItem("Assets/Stitch Punk/Terrain/Dev/Rebuild Grass Card Shape Set Array")]
     private static void RebuildSelected()
     {
         GrassCardShapeSet selectedSet = Selection.activeObject as GrassCardShapeSet;
         if (selectedSet != null) Rebuild(selectedSet);
     }
 
-    [MenuItem("Assets/Stitch Punk/Rebuild Grass Card Shape Set Array", true)]
+    [MenuItem("Assets/Stitch Punk/Terrain/Dev/Rebuild Grass Card Shape Set Array", true)]
     private static bool RebuildSelectedValidate()
     {
         return Selection.activeObject is GrassCardShapeSet;

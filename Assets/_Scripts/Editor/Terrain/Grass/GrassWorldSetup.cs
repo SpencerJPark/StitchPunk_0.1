@@ -18,25 +18,25 @@ public static class GrassWorldSetup
     const string WeatherLibraryPath = WeatherFolder + "/_WeatherLibrary.asset";
     const string GameplaySubSceneNameSuffix = "_Sub";
 
-    [MenuItem("Stitch Punk/Terrain/Grass/Add Weather Presets To Open World")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass/Add Weather Presets To Open World")]
     static void AddWeatherFromMenu()
     {
         Debug.Log("[GrassWorld] " + EnsureWeatherInOpenWorldAndReport());
     }
 
-    [MenuItem("Stitch Punk/Terrain/Grass/Add Grass And Weather To Open World")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass/Add Grass And Weather To Open World")]
     static void AddFromMenu()
     {
         Debug.Log("[GrassWorld] " + AddGrassAndWeatherToOpenWorldAndReport());
     }
 
-    [MenuItem("Stitch Punk/Terrain/Grass/Write Palettes Into Tile Data Of Open World")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass/Write Palettes Into Tile Data Of Open World")]
     static void WritePalettesFromMenu()
     {
         Debug.Log("[GrassWorld] " + WritePalettesIntoTileDataOfOpenWorldAndReport());
     }
 
-    [MenuItem("Stitch Punk/Terrain/Grass/Add Tall Grass And Flower Plants")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass/Add Tall Grass And Flower Plants")]
     static void AddTallGrassAndFlowersFromMenu()
     {
         Debug.Log("[GrassWorld] " + AddTallGrassAndFlowerPlantsAndReport());

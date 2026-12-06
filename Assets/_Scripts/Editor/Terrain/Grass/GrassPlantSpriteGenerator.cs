@@ -36,7 +36,7 @@ public static class GrassPlantSpriteGenerator
 
     public static string[] lastGeneratedAssetPaths = new string[0];
 
-    [MenuItem("Tools/Terrain/Grass/Generate Tall Grass and Flower Sprites")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass/Generate Tall Grass and Flower Sprites")]
     static void GenerateFromMenu()
     {
         GenerateTallGrassAndFlowerSpritesAndReport();
@@ -45,7 +45,7 @@ public static class GrassPlantSpriteGenerator
     const string PlaceholderFolder = "Assets/Textures/Terrain/Grass/Placeholder";
     const string LegacyWheatFolder = "Assets/Textures/Terrain/Grass/Wheat";
 
-    [MenuItem("Tools/Terrain/Grass/Move Existing Plant Sprites Into Slot Folders")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass/Move Existing Plant Sprites Into Slot Folders")]
     static void MoveExistingPlantSpritesFromMenu()
     {
         Debug.Log(MoveExistingPlantSpritesIntoSlotFoldersAndReport());

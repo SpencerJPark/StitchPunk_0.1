@@ -194,19 +194,19 @@ public static class EdgeRecreationScenes
         new Vector3(1960, 80, Edges3NeedlesHeightMetres), new Vector3(1990, 20, Edges3NeedlesHeightMetres)
     };
 
-    [MenuItem("Stitch Punk/Terrain/Edge Recreations/Build Edges1")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Edge Recreations/Build Edges1")]
     static void BuildEdges1FromMenu()
     {
         Debug.Log("[EdgeRecreations] " + Build(1));
     }
 
-    [MenuItem("Stitch Punk/Terrain/Edge Recreations/Build Edges2")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Edge Recreations/Build Edges2")]
     static void BuildEdges2FromMenu()
     {
         Debug.Log("[EdgeRecreations] " + Build(2));
     }
 
-    [MenuItem("Stitch Punk/Terrain/Edge Recreations/Build Edges3")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Edge Recreations/Build Edges3")]
     static void BuildEdges3FromMenu()
     {
         Debug.Log("[EdgeRecreations] " + Build(3));
@@ -1053,7 +1053,7 @@ public static class EdgeRecreationScenes
         RenderSettings.sun = keptLight;
     }
 
-    [MenuItem("Stitch Punk/Terrain/Edge Recreations/Replace Trees In Open Scene")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Edge Recreations/Replace Trees In Open Scene")]
     static void ReplaceTreesInOpenSceneFromMenu()
     {
         string sceneName = EditorSceneManager.GetActiveScene().name;

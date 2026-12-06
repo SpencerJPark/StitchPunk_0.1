@@ -50,7 +50,7 @@ public static class GrassCoverGridBaker
         if (tile.palette != null) tile.tileData.palette = tile.palette;
     }
 
-    [MenuItem("Stitch Punk/Terrain/Grass/Rebake Grass Cover On Open Tiles")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass/Rebake Grass Cover On Open Tiles")]
     private static void RebakeOpenTilesFromMenu()
     {
         Debug.Log(RebakeOpenTilesAndReport());

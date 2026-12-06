@@ -17,7 +17,7 @@ public static class TerrainNavBaker
     private const float PropProbeRadiusMetres = 0.4f;
     private const string WallLayerName = "PathfindingWalls";
 
-    [MenuItem("Stitch Punk/Terrain/Bake Nav (Open Tiles)")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Bake Nav (Open Tiles)")]
     private static void BakeAllOpenTilesMenu()
     {
         int bakedTileCount = BakeAllOpenTiles();
@@ -34,7 +34,7 @@ public static class TerrainNavBaker
         return tiles.Length;
     }
 
-    [MenuItem("Stitch Punk/Terrain/Bake Nav (Stale Open Tiles)")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Bake Nav (Stale Open Tiles)")]
     private static void BakeStaleOpenTilesMenu()
     {
         int bakedTileCount = BakeStaleOpenTiles(true);

@@ -11,7 +11,7 @@ using UnityEngine;
 public static class TerrainClosedTilePreview
 {
     const string PREVIEW_ENABLED_PREF = "TerrainEditor.PreviewClosedTiles";
-    const string MENU_PATH = "Stitch Punk/Terrain/Preview Closed Tiles";
+    const string MENU_PATH = "Stitch Punk/Terrain/Dev/Preview Closed Tiles";
     const double POLL_SECONDS = 0.5;
 
     static readonly Dictionary<Unity.Entities.Hash128, Entity> previewedSceneEntities = new Dictionary<Unity.Entities.Hash128, Entity>();

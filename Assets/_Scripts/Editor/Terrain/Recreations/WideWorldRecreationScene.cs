@@ -45,7 +45,7 @@ public static class WideWorldRecreationScene
     const string ShelfPlateauName = "WideWorld_D_Shelf";
     const string HollowPlateauName = "WideWorld_E_Hollow";
 
-    [MenuItem("Stitch Punk/Terrain/Edge Recreations/Build WideWorld")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Edge Recreations/Build WideWorld")]
     static void BuildFromMenu()
     {
         UnityEngine.Debug.Log("[EdgeRecreations] " + Build());

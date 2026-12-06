@@ -310,7 +310,7 @@ public static class TerrainBrushOverlay
         return true;
     }
 
-    const string MenuRoot = "Stitch Punk/Terrain/Brush/";
+    const string MenuRoot = "Stitch Punk/Terrain/Dev/Brush/";
 
     [MenuItem(MenuRoot + "Off")] static void SelectOff() { SelectTool(TerrainBrushTool.None); }
     [MenuItem(MenuRoot + "Off", true)] static bool ValidateOff() { return ToolIsActive(MenuRoot + "Off", TerrainBrushTool.None); }

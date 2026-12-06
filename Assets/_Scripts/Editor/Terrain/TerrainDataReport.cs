@@ -33,7 +33,7 @@ public static class TerrainDataReport
         }
     }
 
-    [MenuItem("Stitch Punk/Terrain/Report Data Size")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Report Data Size")]
     static void ReportDataSize()
     {
         List<TileReport> tileReports = new List<TileReport>();

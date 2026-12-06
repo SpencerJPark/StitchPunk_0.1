@@ -25,7 +25,7 @@ public static class TerrainPlatformProfileAssets
         AssetDatabase.CreateFolder(parentFolder, folderPath.Substring(separatorIndex + 1));
     }
 
-    [MenuItem("Stitch Punk/Terrain/Create Platform Profiles")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Create Platform Profiles")]
     public static void CreatePlatformProfiles()
     {
         EnsureFolder(ProfilesFolder);

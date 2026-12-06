@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 public static class TerrainNavAutoBaker
 {
     private const string EnabledPrefKey = "StitchPunk.Terrain.AutoBakeNav";
-    private const string MenuPath = "Stitch Punk/Terrain/Auto Bake Nav";
+    private const string MenuPath = "Stitch Punk/Terrain/Dev/Auto Bake Nav";
 
     private static bool isBakingInsideSave;
 

@@ -13,7 +13,7 @@ public static class GrassWheatSetup
     const string GrassLeafPath = "Assets/Textures/Terrain/PlantCards/grassleaf.png";
     const string AccentLeafPath = "Assets/Textures/Terrain/PlantAccents/accentleaf.png";
 
-    [MenuItem("Tools/Terrain/Grass/Apply Wheat To Farmland Palettes")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass/Apply Wheat To Farmland Palettes")]
     static void ApplyFromMenu()
     {
         Debug.Log("[GrassWheat] " + ApplyToFarmlandPalettesAndReport());

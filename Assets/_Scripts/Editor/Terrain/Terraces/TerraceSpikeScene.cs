@@ -14,7 +14,7 @@ public static class TerraceSpikeScene
     const float LevelHeightMetres = 3f;
     const float CameraPitchDegrees = 50f;
 
-    [MenuItem("Stitch Punk/Terrain/Spikes/Build Terrace Spike")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Spikes/Build Terrace Spike")]
     public static void BuildTerraceSpikeScene()
     {
         EnsureFolder("Assets/Terrain", "Spikes");
@@ -199,7 +199,7 @@ public static class TerraceSpikeScene
         }
     }
 
-    [MenuItem("Stitch Punk/Terrain/Spikes/Capture Terrace Spike")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Spikes/Capture Terrace Spike")]
     public static void CaptureTerraceSpikeShots()
     {
         if (!File.Exists(ScenePath)) BuildTerraceSpikeScene();

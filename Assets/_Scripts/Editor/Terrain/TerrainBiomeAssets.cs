@@ -44,7 +44,7 @@ public static class TerrainBiomeAssets
         return PaletteFolder + "/Palette_" + biomeName + ".asset";
     }
 
-    [MenuItem("Stitch Punk/Terrain/Create First Biomes")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Create First Biomes")]
     public static void CreateFirstBiomes()
     {
         EnsureFolder(BiomeFolder);
