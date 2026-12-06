@@ -122,6 +122,7 @@ public static class TerrainTestWorldBuilder
         int tilesCreated = 0;
         try
         {
+            TerrainBuildStageTimer.Mark("Copying the template scene");
             EditorUtility.DisplayProgressBar(target.progressTitle, "Copying the template scene", 0f);
             // Replacing a scene file that is open makes Unity ask "reload?" in a modal dialog, which stalls an unattended build.
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -138,6 +139,7 @@ public static class TerrainTestWorldBuilder
             {
                 for (int tileX = range.x; tileX <= range.y; tileX++)
                 {
+                    TerrainBuildStageTimer.Mark("Creating tile scenes");
                     EditorUtility.DisplayProgressBar(target.progressTitle, "Tile " + tileX + ", " + tileZ, tilesCreated / (float)totalTiles);
                     SubScene created = TerrainTileCreator.CreateTileScene(new Vector2Int(tileX, tileZ), TerrainSplatLayer.Grass);
                     if (created != null) tilesCreated++;
@@ -146,12 +148,16 @@ public static class TerrainTestWorldBuilder
 
             if (afterTilesCreated != null)
             {
+                TerrainBuildStageTimer.Mark("Adding content");
                 EditorUtility.DisplayProgressBar(target.progressTitle, "Adding content", 1f);
                 afterTilesCreated(tilesPerSide);
             }
 
+            TerrainBuildStageTimer.Mark("Forking shared subscene");
             ForkSharedSubScene();
+            TerrainBuildStageTimer.Mark("Adding fast travel");
             AddFastTravel();
+            TerrainBuildStageTimer.Mark("Saving world scene and assets");
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
             AssetDatabase.SaveAssets();
