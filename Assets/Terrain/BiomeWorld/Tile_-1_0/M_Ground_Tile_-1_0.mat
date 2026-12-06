@@ -180,11 +180,15 @@ Material:
     - _LayerTint4: {r: 1, g: 1, b: 1, a: 1}
     - _MacroDark: {r: 0.35999998, g: 0.38999996, b: 0.45, a: 1}
     - _MacroLight: {r: 0.58, g: 0.54999995, b: 0.47999996, a: 1}
+    - _OtherGroundLayerPlantIdSpecial: {r: 3, g: 0, b: 0, a: 0}
+    - _OtherGroundLayerPlantIds: {r: -1, g: 1, b: -1, a: -1}
     - _OtherLayerTint0: {r: 1, g: 1, b: 1, a: 1}
     - _OtherLayerTint1: {r: 1, g: 1, b: 1, a: 1}
     - _OtherLayerTint2: {r: 1, g: 1, b: 1, a: 1}
     - _OtherLayerTint3: {r: 1, g: 1, b: 1, a: 1}
     - _OtherLayerTint4: {r: 1, g: 1, b: 1, a: 1}
+    - _OtherSecondGroundLayerPlantIdSpecial: {r: -1, g: 0, b: 0, a: 0}
+    - _OtherSecondGroundLayerPlantIds: {r: -1, g: 1, b: -1, a: -1}
     - _OtherSecondLayerTint0: {r: 1, g: 1, b: 1, a: 1}
     - _OtherSecondLayerTint1: {r: 1, g: 1, b: 1, a: 1}
     - _OtherSecondLayerTint2: {r: 1, g: 1, b: 1, a: 1}
