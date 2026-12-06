@@ -158,6 +158,8 @@ Material:
     - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}
     - _FootHatchStripColor: {r: 0.41999996, g: 0.32999998, b: 0.23999995, a: 1}
     - _GroundEdgeWarp: {r: 1.2, g: 9, b: 0, a: 0}
+    - _GroundLayerPlantIdSpecial: {r: -1, g: 0, b: 0, a: 0}
+    - _GroundLayerPlantIds: {r: -1, g: -1, b: -1, a: -1}
     - _InkColor: {r: 0.024620876, g: 0.93207544, b: 0.25639436, a: 1}
     - _LayerTint0: {r: 1, g: 1, b: 1, a: 1}
     - _LayerTint1: {r: 1, g: 1, b: 1, a: 1}
