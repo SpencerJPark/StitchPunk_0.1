@@ -1,5 +1,5 @@
 ---
-status: SPEC written 2026-12-06 with the owner away. Phase 0 (build the world as the tools stand, measure) is run the same day; its numbers are in section 9. Nothing else is built. Every `← DECISION` below was taken in place of an owner call and is listed again in section 10.
+status: SPEC written 2026-12-06 with the owner away. Phase 0 (build the world as the tools stand, measure) is DONE; its numbers are in section 9. Nothing else is built. Every `← DECISION` below was taken in place of an owner call and is listed again in section 10.
 source: Raw/TenByTenWorld_ZoomTest_2026-12-06.md (the owner's words)
 builds on: Tasks/Plans/TerrainWorkbench_Run_Ledger.md entry 11 (state of the terrain tools), Memories/Code/Terrain.md
 captures: Tasks/Captures/BigWorldTest_<date>/NN_<what_it_shows>.png
@@ -144,9 +144,67 @@ One rule decides detail everywhere: **Chebyshev tile distance from the focus til
 - **Build debt found on the way in** (do first if Phase 0 says the build is the blocker): the world build's largest stages
   (`TerrainBuildStageTimer`: creating tile scenes, grass set-up, fast travel bake) and the Editor's memory growth across builds.
 
-## 9. Phase 0 results
+## 9. Phase 0 results (2026-12-06, dev PC, Editor play, 1920 x 1080 Game view; captures `Tasks/Captures/BigWorldTest_2026-12-06/`)
 
-(filled in by the Phase 0 run; see below)
+The world: `_BigWorld`, 11 x 11 tiles, seed 20261206, every biome asset, built with the tools as they stand (no sea, no ridge).
+
+**Build**
+| | 5 x 5 probe | 11 x 11 |
+|---|---|---|
+| Time | 519 s (20.8 s a tile) | 2,375 s = 39.6 min (19.6 s a tile) |
+| Editor memory added | 0.6 GB | 2.2 GB |
+| Disk | | 1.7 GB (far-view chunks 95 MB in 4 scenes) |
+
+Cost is linear in tiles. Largest stages at 121 tiles: generating tiles 583 s, creating tile scenes 406 s, grass and weather
+set-up 342 s (+107 s palettes), cliff edges 309 s, water 192 s, roads 111 s, far-view bake 102 s, nav 90 s.
+Before the build the Editor had to be restarted: after a day of world builds and probes it held 69 GB and the machine had
+17 MB free. One build alone does not do that (2.2 GB); the growth across a long session is unexplained.
+
+**Play, focus at the centre**
+| Zoom | SetPass | Draw calls | Triangles | Vertices | Loaded tiles (streaming) | Entities |
+|---|---|---|---|---|---|---|
+| Default (camera 20 m out) | 77 | 341 | 0.79 M | 0.65 M | 9 of 121 | 18 k |
+| Full zoom-out, first sample | 110 | 2,025 | 14.7 M | 17.6 M | 9 | 87 k |
+| Full zoom-out, second sample | 95 | 1,801 | 12.0 M | 13.3 M | 9 | 81 k |
+| Full zoom-out, sun shadows off | 58 | 855 | 3.0 M | 3.0 M | 9 | 81 k |
+
+- **Close up, the big world costs the same as a small one** (77 SetPass, as RandomWorld's 77): streaming holds the 3 x 3 and
+  nothing else scales with world size.
+- **Zoomed out, it costs six times a 25-tile world** (RandomWorld far: 91 SetPass, 2.2 M vertices). A 25-tile world never
+  fills the view ring; this one does, so this is the true far-view cost.
+- **About four fifths of the far-view geometry is the sun's shadow pass**: 12 to 15 M triangles with shadows, 3.0 M without.
+  The zoomed shadow range (2.4 x the camera distance, up to 2,500 m on PC) redraws the whole visible ring into the cascades.
+  This, not units or textures, is the first thing to fix (new decision BW-D14 below).
+- Graphics memory 1.06 GB at default zoom, 1.48 GB zoomed out. Texture memory is not the limit, so BW-D12 (mips) stays
+  "measure first".
+- Frame time in the Editor: median 27 ms at default zoom, 75 to 93 ms zoomed out (the game runs at 4 x time scale there).
+  One 58-second frame happened shortly after play started and was not reproduced or explained. Editor frame times include
+  Editor-only work (the Entities Hierarchy window alone was 28 ms of a 70 ms frame), so only the counts above are trusted.
+
+**The edge today** (a copy of the game camera at full zoom-out placed over five focus points; magenta = nothing drawn)
+| Focus | Empty share of the frame |
+|---|---|
+| Centre | 0% (`05_probe_centre.png`) |
+| South-west corner | 56% (`06_probe_south_west_corner.png`) |
+| South edge | 35% |
+| North edge | 35% |
+| East edge | 32% |
+
+The full zoom-out camera sits 887 m from its focus (417 m up, 780 m back), pitched 28 degrees, 20 degree field of view. On
+flat ground its view reaches about 250 m toward the camera from the focus, 500 m beyond it, and 280 m to each side at the
+focus (420 m at the far end). So with no sea the focus would have to stay inside a box about 250 m wide and 350 m deep on
+a 1,100 m world: the sea (BW-D4) and the horizon (BW-D5) are not decoration, they are what makes the world usable.
+The horizon must hide 500 m behind the north edge; the sea must reach 250 m south and 420 m to each side of the land.
+
+**Not measured:** a crossing of the world (the player could not be moved by script: a direct move of its entity is
+overridden and it returns to the origin; the cost run needs the caravan or the real input path), tile load hitches while
+moving, the Deck and Switch budget tiers, units in number (the world has only the camp's few units).
+
+**BW-D14 (new, from these numbers): far-view shadows are capped, not drawn in full.** ← DECISION. Past a zoom mix of about
+0.5 the real tiles stop casting into the cascades and the stand-in alone casts the hill shadows it already knows how to
+cast, with tree shadows as blob decals baked into the stand-in. Target: the far view under 4 M triangles with shadows on.
+This goes ahead of the unit work: Phase order becomes 1 world shape, 2 sea, backdrop and camera limit, **2b far-view
+shadow cap**, 3 unit detail tier, 4 far props, 5 the proper test, 6 zoom-in pass.
 
 ## 10. Open decisions (defaults above apply until answered)
 
@@ -156,8 +214,9 @@ One rule decides detail everywhere: **Chebyshev tile distance from the focus til
 - [ ] **BW-Q3** Which platform sets the pass mark? Default: counts must pass the Switch budgets, frame time is judged on PC.
 - [ ] **BW-Q4** Horizon as a ridge with a backdrop (BW-D5), or an island with sea all round?
 - [ ] **BW-Q5** Is 11 x 11 acceptable in place of 10 x 10 (BW-D1)?
+- [ ] **BW-Q7** Far-view shadows: cap them as BW-D14 says (hill shadows from the stand-in, blob shadows for trees), or keep full shadows and accept about 13 M triangles zoomed out?
 - [ ] **BW-Q6** Should the big world live in git (about 3 GB) or stay generated from its seed (BW-D7)?
 
 ## 11. Log
 
-- 2026-12-06: spec written; Phase 0 started.
+- 2026-12-06: spec written; Phase 0 run the same day (section 9). The builder makes the world in 39.6 min; close-up cost equals a small world; zoomed out 12 to 15 M triangles, four fifths of it sun shadows; the corner shows 56% void. BW-D14 added.
