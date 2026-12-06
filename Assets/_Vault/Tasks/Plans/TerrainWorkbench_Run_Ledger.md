@@ -529,3 +529,52 @@ thirds; BiomeWorld now includes `Biome_MeadowTest` (the builder loads every biom
   / 110,675 far against 14,113 / 114,295, but its camera started at another zoom (35 chunks, not 45), so that pair is not
   comparable; re-measure at a fixed pose before trusting either.
 - The machine ran short of memory (1.9 GB free of 32; Unity 6.5 GB, Rider 5.7 GB): a 2-minute build took 13, background waits were killed.
+
+## Entry 10 (2026-12-06): fourth sitting, in progress
+
+Briefs for this sitting: `Tasks/Plans/TerrainWorkbench_Sitting4_Briefs.md`. A peer session (SDF unit sheets, its own worktree) shared
+the Editor in three slots; every slot was handed back clean.
+
+**Merged, compiled in the Editor, fixtures green (77 + 90 + 62), pushed. Seen on screen only where a capture is named.**
+- **Cliff textures compressed** (`90_cliff_texture_compression/`): `CliffFormation_Drawn` 85.3 -> 21.3 MB, `CliffTransition_Drawn`
+  42.7 -> 10.7 MB, `BakeSet_RockRelief` 21.3 -> 5.3 MB (RGBA32 -> BC7; 149 -> 37 MB). The CliffFormation and CapEdge slots are now
+  `compressed` in `TerrainArtSlots`; the packed relief's importer was set by hand (its stamp is first-creation only). Edges2 pair:
+  whole frame mean 0.012 of 255 against a 0.011 noise floor between two "before" frames; inside the wall crop 2.2% of pixels
+  differ against 1.0% for the floor, mean 0.11 against 0.09. By eye the crop pair is the same.
+  The whole-project number is not comparable with entry 6's 562 MB (that count's method is not recorded): counted over every
+  `Painted/*` material in `Assets/` it was 669 MB across 269 textures before this change, most of it one 12.5 MB far-view
+  colour texture per super-chunk per world.
+- **Rail finish** (`tw-rail3` + one worker): viaduct deck is linear between the two pad heights; a rail that runs into a plateau
+  wall is refused in plain words on the Rail card and the carve stops at the wall; the rail mesh is three submeshes (bed,
+  sleepers, strips) drawn with `RailProfile_Standard`'s own `M_RailSteel` / `M_RailTimber` (flat tints through `Painted/Ribbon`).
+- **Small debts** (`tw-rail3`): `TerrainDecalSetAssets.LoadOrCreateDefault()` used by generate and the test-world scatter;
+  `TerrainTestWorldBuilder.AddGrassToOpenWorldAndReport()` ends `Create Test World` and the canvas `Generate`.
+  The `BC7 ... not valid with texture type 'Default'` log line is NOT fixed (the lead would not guess without the Editor).
+- **Biome border** (`tw-border`): Special 1 ground (wheat) is now borrowed from the second neighbouring biome too
+  (`PaletteLendingSpecial1`). The lead read the generator and found NO per-tile cut: band plateaus are planned in world space,
+  the ground mask asks `BiomeAt` per texel, the cover bake takes the biome slot per cell. So entry 9's guess (a plateau cut at
+  the tile line) is not supported by the code; the straight farmland edge in `87_biomeworld_rebuilt/` is still unexplained.
+  Suspect: biome cells are 100 m on the tile grid and the warp is only 18 m. Needs a data probe in BiomeWorld.
+- **Edge tiles B2** (`tw-b2` + two workers). Truth pass: none of the 2026-11-25 spec's pinned names exist; the shipped path reads
+  16-case corners from the splat SDF. Built on that path, not replaced:
+  pair overrides (up to three, `TerrainEdgePairTable` on the scene's `TerrainLightingBridge`, upper layer over the dominant lower
+  layer of the cell); `TerrainEdgeCornerCleanup` (islands, holes, buffer between forbidden pairs) applied to the GENERATED base
+  mask on 2 m cells when `TerrainGenerationProfile.edgeCleanupTable` is set (null = today's output; the outer ring of cells is
+  never changed so both sides of a seam agree); a `Snap to 2 m edge cells` toggle on the Paint tab; an `Edge pairs` row on the
+  Look tab (row 8) with `Create pair table`, three pair slots limited to the six valid pairs, `Save template`.
+  Edges2 with no table assigned: unchanged (`91_edge_pair_overrides/`, mean 0.004 of 255).
+
+**Decided in place of an owner call:**
+- BC7 for the three cliff textures (look held on the cliff standard).
+- A rail meeting a cliff is refused, not ramped; a `TerrainRamp` crossing is flagged too.
+- Edge pairs are keyed by ground layer and capped at three; the 2026-11-25 spec's corner texture, vote, packer and seam write
+  are NOT built (they would duplicate the working path). `handEdgeCornerIds` and the live case preview are not built; the snap
+  toggle rounds to world 2 m cells, and the shader's lattice is warped by about 1.2 m, so it is not corner-exact.
+- Generation cleanup is opt-in per profile, so no existing world changes until it is regenerated with a table.
+
+**Owner idea recorded, not in this run:** `Raw/TenByTenWorld_ZoomTest_2026-12-06.md` (10 x 10 world, ocean on three sides, horizon
+behind, never see the edge, cost falling with distance).
+
+**Not yet proven this sitting (the Editor queue):** new fixtures watched failing; Look tab row 8 and Paint tab captures; rail on
+screen (materials, deck over water, cliff refusal); a pair override visibly changing an edge; decals on a canvas reroll; the
+border data probe; FP-L-7 by hand; P5 / P6 measures; third hand-off rehearsal.
