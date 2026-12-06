@@ -156,6 +156,15 @@ public static class TerrainBiomeBorderBaker
         EditorUtility.SetDirty(material);
     }
 
+    // Farmland can be either other biome of a tile; the first palette with special 1 art lends it.
+    public static TerrainPalette PaletteLendingSpecial1(TerrainPalette ownPalette, TerrainPalette firstOtherPalette, TerrainPalette secondOtherPalette)
+    {
+        if (ownPalette == null || ownPalette.special1.layerTexture != null) return null;
+        if (firstOtherPalette != null && firstOtherPalette.special1.layerTexture != null) return firstOtherPalette;
+        if (secondOtherPalette != null && secondOtherPalette.special1.layerTexture != null) return secondOtherPalette;
+        return null;
+    }
+
     public static void ApplyBorderToMaterial(Material material, TerrainBiome ownBiome, TerrainBiome firstOtherBiome, TerrainBiome secondOtherBiome, Texture maskTexture)
     {
         if (material.HasProperty("_BiomeMask")) material.SetTexture("_BiomeMask", maskTexture);
@@ -165,20 +174,21 @@ public static class TerrainBiomeBorderBaker
         SetOtherPaletteOnMaterial(material, otherPalette, "_Other");
 
         // The other biome's own ground (wheat) can reach into this tile: without the slot's art in the own array it would draw as dirt.
-        if (ownPalette.special1.layerTexture == null && otherPalette.special1.layerTexture != null)
+        TerrainPalette lender = PaletteLendingSpecial1(ownPalette, otherPalette, secondOtherBiome != null ? secondOtherBiome.palette : null);
+        if (lender != null)
         {
             Texture2DArray arrayWithBorrowedSpecial1;
             string arrayProblem;
-            if (TerrainPaletteGroundArray.EnsureBakedWithBorrowedSpecial1(ownPalette, otherPalette, out arrayWithBorrowedSpecial1, out arrayProblem))
+            if (TerrainPaletteGroundArray.EnsureBakedWithBorrowedSpecial1(ownPalette, lender, out arrayWithBorrowedSpecial1, out arrayProblem))
             {
                 material.SetTexture("_GroundLayers", arrayWithBorrowedSpecial1);
-                material.SetVector("_LayerTint4", (Vector4)otherPalette.special1.tint.linear);
+                material.SetVector("_LayerTint4", (Vector4)lender.special1.tint.linear);
             }
             else
             {
                 Debug.LogWarning("Biome border tile keeps no borrowed special 1 ground: " + arrayProblem);
             }
-            material.SetFloat("_LayerATileMetres", Mathf.Max(otherPalette.special1.tileSizeMetres, 0.1f));
+            material.SetFloat("_LayerATileMetres", Mathf.Max(lender.special1.tileSizeMetres, 0.1f));
             material.EnableKeyword(Special1ShaderKeyword);
             material.SetFloat("_GroundSpecial1", 1f);
         }
