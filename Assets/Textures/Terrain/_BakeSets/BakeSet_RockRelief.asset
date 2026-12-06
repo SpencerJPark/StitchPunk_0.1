@@ -19,18 +19,26 @@ MonoBehaviour:
     image: {fileID: 2800000, guid: 7116a3e089063f449b5b212068b30698, type: 3}
     sourceChannel: 0
     defaultValue: 0
+    hasSlotOverride: 0
+    slotOverride: 0
   - label: Normal y
     image: {fileID: 2800000, guid: 7116a3e089063f449b5b212068b30698, type: 3}
     sourceChannel: 1
     defaultValue: 0
+    hasSlotOverride: 0
+    slotOverride: 0
   - label: Cavity
     image: {fileID: 2800000, guid: a4fae35e4258ceb4a850a7a6231e461b, type: 3}
     sourceChannel: 0
     defaultValue: 0
+    hasSlotOverride: 1
+    slotOverride: 4
   - label: Top wrap
     image: {fileID: 2800000, guid: 1c37cddb914a50e439ed22a773872856, type: 3}
     sourceChannel: 0
     defaultValue: 0
+    hasSlotOverride: 1
+    slotOverride: 5
   sliceWidth: 2048
   sliceHeight: 1024
   atlasGutterPixels: 4
