@@ -79,8 +79,7 @@ public static class TerrainRandomWorldBuilder
             report.AppendLine().Append("Grass: FAILED after the world was built: ").Append(exception.Message);
         }
         string stageReport = TerrainBuildStageTimer.EndAndReport();
-        Debug.Log("[Terrain] Build stages:
-" + stageReport);
+        Debug.Log("[Terrain] Build stages:\n" + stageReport);
         report.AppendLine().Append("Build stages:").AppendLine().Append(stageReport);
         return report.ToString();
     }
