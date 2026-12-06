@@ -141,12 +141,24 @@ public static class TerrainPaintBrush
         return (hash & 0xFFFFu) / 65535f;
     }
 
+    const float EdgeCellMetres = 2f;
+
+    public static bool snapToEdgeCells;
+
     static void StampDisc(PaintSession session, Vector3 worldPoint)
     {
         Vector2 minCorner = TileMinCorner(session.tileData.coordinate);
         float texelSizeMetres = TerrainTileData.TileSizeMetres / session.resolution;
         float radius = BrushState.radiusMetres;
         float innerRadius = radius * BrushState.hardness;
+        if (snapToEdgeCells)
+        {
+            // Tile min corners are multiples of 100 m, so world rounding matches the 2 m edge grid.
+            worldPoint.x = Mathf.Round(worldPoint.x / EdgeCellMetres) * EdgeCellMetres;
+            worldPoint.z = Mathf.Round(worldPoint.z / EdgeCellMetres) * EdgeCellMetres;
+            radius = Mathf.Max(Mathf.Round(radius / EdgeCellMetres), 1f) * EdgeCellMetres;
+            innerRadius = radius;
+        }
         Color32 paintColour = TerrainSplatCodec.ColourOfLayer(BrushState.paintLayer);
         paintColour.a = 255;
 
