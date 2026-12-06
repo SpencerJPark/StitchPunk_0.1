@@ -32,6 +32,30 @@ namespace StitchPunk.Tests
             return pixels;
         }
 
+        // Revert test: in TerrainEdgePairSetTemplateWriter.SilhouetteMargin change `case 15: return 1f;` to `return -1f;` and it fails.
+        [Test]
+        public void GeneratedTemplateBakesAsIsAndAlphaMatchesCornerBits()
+        {
+            const int TemplateSize = 1024;
+            const int TemplateCellSize = TemplateSize / 4;
+            Color32[] templatePixels = TerrainEdgePairSetTemplateWriter.BuildValidTemplatePixelsFromTop(TemplateSize);
+            Color32[] atlasPixels = TerrainEdgePairAtlasBaker.BuildAtlasPixels(templatePixels, TemplateSize, TemplateSize, out string problem);
+            Assert.IsNotNull(atlasPixels, problem);
+
+            float[] cornerU = { 0.1f, 0.9f, 0.9f, 0.1f };
+            float[] cornerV = { 0.1f, 0.1f, 0.9f, 0.9f };
+            for (int caseIndex = 0; caseIndex < 16; caseIndex++)
+            {
+                for (int corner = 0; corner < 4; corner++)
+                {
+                    int pixelX = (caseIndex % 4) * TemplateCellSize + (int)(cornerU[corner] * TemplateCellSize);
+                    int pixelY = (caseIndex / 4) * TemplateCellSize + (int)(cornerV[corner] * TemplateCellSize);
+                    bool expectedInside = (caseIndex & (1 << corner)) != 0;
+                    Assert.AreEqual(expectedInside, templatePixels[pixelY * TemplateSize + pixelX].a == 255, "case " + caseIndex + " corner " + corner);
+                }
+            }
+        }
+
         [Test]
         public void EveryCaseAndVariantCoversExactlyItsCornerBits()
         {
