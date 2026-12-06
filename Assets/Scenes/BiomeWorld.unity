@@ -124,7 +124,7 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 37231167786880501, guid: 03861dfc8d00abd459062d3c6f074f07, type: 3}
   m_PrefabInstance: {fileID: 6024560862547883253}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &26144790
+--- !u!1 &17703540
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -132,121 +132,39 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 26144791}
+  - component: {fileID: 17703541}
+  - component: {fileID: 17703543}
+  - component: {fileID: 17703542}
   m_Layer: 0
-  m_Name: FarmWalls
+  m_Name: LowPlateau_0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &26144791
+--- !u!4 &17703541
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 26144790}
+  m_GameObject: {fileID: 17703540}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: -94.89538, y: 0, z: -29.302946}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1123310151}
-  m_Father: {fileID: 0}
+  - {fileID: 1522645922}
+  m_Father: {fileID: 125261886}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &67174708
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 67174709}
-  - component: {fileID: 67174710}
-  m_Layer: 0
-  m_Name: Ramp
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &67174709
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 67174708}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 887828146}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &67174710
+--- !u!114 &17703542
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 67174708}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 252fb6b1541c3084b9390be6d082eacd, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRamp
-  controlEdgeIndex: 6
-  alongEdge01: 0.5
-  widthMetres: 3
-  runMetres: 6.0189514
-  protrudes: 1
-  kind: 1
-  runsClockwise: 0
---- !u!1 &73659979
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 73659980}
-  - component: {fileID: 73659982}
-  - component: {fileID: 73659981}
-  m_Layer: 0
-  m_Name: LowPlateau_10
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &73659980
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 73659979}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -94, y: 0, z: -54}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1943169058}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &73659981
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 73659979}
+  m_GameObject: {fileID: 17703540}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
@@ -254,35 +172,35 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
   sourceFeatureId: RandomWorldLandforms
   locked: 0
---- !u!114 &73659982
+--- !u!114 &17703543
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 73659979}
+  m_GameObject: {fileID: 17703540}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
   controlPointsLocal:
-  - {x: 2.171875, y: -9.328125}
-  - {x: 9.104393, y: -6.286251}
-  - {x: 6.744377, y: 0.8806534}
-  - {x: 1.4565811, y: 2.663601}
-  - {x: -2.171875, y: 9.328125}
-  - {x: -9.104385, y: 6.286251}
-  - {x: -6.744377, y: -0.8806534}
-  - {x: -1.4565811, y: -2.6635933}
-  heightMetres: 3
+  - {x: -11.9164505, y: 0.5574341}
+  - {x: -6.4443207, y: -4.155016}
+  - {x: -0.62374115, y: -8.408567}
+  - {x: 7.469635, y: -6.2844105}
+  - {x: 10.6502, y: -0.55737495}
+  - {x: 7.6194534, y: 5.1700516}
+  - {x: 0.19670868, y: 8.199476}
+  - {x: -6.9515076, y: 5.478409}
+  heightMetres: 2.0963175
   cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
   parent: {fileID: 0}
-  detailSeed: 3385526579
+  detailSeed: 785398481
   ledgeMetres: 3
   paintsTop: 0
-  topLayer: 0
---- !u!1 &111757812
+  topLayer: 2
+--- !u!1 &82173255
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -290,88 +208,38 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 111757814}
-  - component: {fileID: 111757813}
+  - component: {fileID: 82173256}
+  - component: {fileID: 82173258}
+  - component: {fileID: 82173257}
   m_Layer: 0
-  m_Name: RandomWorldRegion
+  m_Name: Pond_1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &111757813
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111757812}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b932c6383b9b2c64883e8a7e28433d14, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRegion
-  boundsMin: {x: -149, y: -50, z: -149}
-  boundsMax: {x: 149, y: 600, z: 149}
-  mode: 1
-  profile: {fileID: 11400000, guid: 25aec46016011ea4881bcc38441f87c6, type: 2}
-  paletteOverride: {fileID: 11400000, guid: 51ad4b696012d1c4884a2d059ef31956, type: 2}
-  priority: 0
---- !u!4 &111757814
+--- !u!4 &82173256
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111757812}
+  m_GameObject: {fileID: 82173255}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 540402159}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &137443254
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 137443255}
-  - component: {fileID: 137443257}
-  - component: {fileID: 137443256}
-  m_Layer: 0
-  m_Name: Pond_0
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &137443255
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 137443254}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1884358520}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &137443256
+--- !u!114 &82173257
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 137443254}
+  m_GameObject: {fileID: 82173255}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
@@ -379,25 +247,69 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
   sourceFeatureId: RandomWorldLandforms
   locked: 0
---- !u!114 &137443257
+--- !u!114 &82173258
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 137443254}
+  m_GameObject: {fileID: 82173255}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3f947b8d612836343b9410bfc8660e06, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainWaterBody
-  waterLevelMetres: 3.9944499
-  boundsMin: {x: -93.68171, y: -46.00555, z: -125.318886}
-  boundsMax: {x: -72.34173, y: 53.99445, z: -106.207466}
+  waterLevelMetres: 3.9601643
+  boundsMin: {x: -132.28065, y: -46.039837, z: 102.75392}
+  boundsMax: {x: -110.56706, y: 53.960163, z: 126.02273}
   profile: {fileID: 11400000, guid: d4b1b2fa8bd0e5a44acf05453b26e498, type: 2}
-  fitsHollow: {fileID: 588054417}
+  fitsHollow: {fileID: 189818533}
   waterBelowRimMetres: 0.3
   priority: 0
+--- !u!1 &125261885
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 125261886}
+  m_Layer: 0
+  m_Name: Plateaus
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &125261886
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 125261885}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 17703541}
+  - {fileID: 1192988093}
+  - {fileID: 580379586}
+  - {fileID: 1196114312}
+  - {fileID: 545225453}
+  - {fileID: 719494772}
+  - {fileID: 1096583238}
+  - {fileID: 789424144}
+  - {fileID: 954621494}
+  - {fileID: 806058967}
+  - {fileID: 447644194}
+  - {fileID: 970310972}
+  - {fileID: 189818535}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &144922119 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6821800210226725482, guid: 13c56471a16aaae4b856cd4d2d0fd5c1, type: 3}
@@ -478,81 +390,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 155692907}
   m_CullTransparentMesh: 1
---- !u!1 &161189425
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 161189428}
-  - component: {fileID: 161189426}
-  - component: {fileID: 161189427}
-  m_Layer: 0
-  m_Name: PondHollow_1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &161189426
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 161189425}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: 3.162674, y: -9.270882}
-  - {x: 7.6906586, y: -4.743492}
-  - {x: 8.899384, y: 2.7269974}
-  - {x: 3.4278564, y: 8.208557}
-  - {x: -3.6725464, y: 9.997925}
-  - {x: -8.814209, y: 4.560318}
-  - {x: -7.5865326, y: -3.1210556}
-  - {x: -3.107315, y: -8.358406}
-  heightMetres: -0.8
-  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 2071693143
-  ledgeMetres: 3
-  paintsTop: 1
-  topLayer: 0
---- !u!114 &161189427
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 161189425}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
-  sourceFeatureId: RandomWorldLandforms
-  locked: 0
---- !u!4 &161189428
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 161189425}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -121.466446, y: 0, z: 114.0248}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1943169058}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &163677901
 GameObject:
   m_ObjectHideFlags: 0
@@ -593,7 +430,7 @@ Transform:
   - {fileID: 1306219581}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &216989399
+--- !u!1 &189818532
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -601,38 +438,51 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 216989400}
-  - component: {fileID: 216989402}
-  - component: {fileID: 216989401}
+  - component: {fileID: 189818535}
+  - component: {fileID: 189818533}
+  - component: {fileID: 189818534}
   m_Layer: 0
-  m_Name: Shelf_1
+  m_Name: PondHollow_1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &216989400
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 216989399}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -72.19728, y: 0, z: -67.983116}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1943169058}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &216989401
+--- !u!114 &189818533
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 216989399}
+  m_GameObject: {fileID: 189818532}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: 3.162674, y: -9.270882}
+  - {x: 7.6906586, y: -4.743492}
+  - {x: 8.899384, y: 2.7269974}
+  - {x: 3.4278564, y: 8.208557}
+  - {x: -3.6725464, y: 9.997925}
+  - {x: -8.814209, y: 4.560318}
+  - {x: -7.5865326, y: -3.1210556}
+  - {x: -3.107315, y: -8.358406}
+  heightMetres: -0.8
+  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 2071693143
+  ledgeMetres: 3
+  paintsTop: 1
+  topLayer: 0
+--- !u!114 &189818534
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 189818532}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
@@ -640,34 +490,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
   sourceFeatureId: RandomWorldLandforms
   locked: 0
---- !u!114 &216989402
-MonoBehaviour:
+--- !u!4 &189818535
+Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 216989399}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: 0.99642944, y: 14.733883}
-  - {x: -1.9582596, y: 10.193939}
-  - {x: -4.2312317, y: 0.5702896}
-  - {x: -3.7515106, y: -11.0364}
-  - {x: -0.80072784, y: -14.719902}
-  - {x: 2.217598, y: -9.713844}
-  - {x: 4.1355057, y: 0.059783936}
-  - {x: 3.3921967, y: 9.91227}
-  heightMetres: 1.3807628
-  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 4051888399
-  ledgeMetres: 3
-  paintsTop: 0
-  topLayer: 2
+  m_GameObject: {fileID: 189818532}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -121.466446, y: 0, z: 114.0248}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 125261886}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &218687059
 GameObject:
   m_ObjectHideFlags: 0
@@ -899,7 +736,7 @@ MonoBehaviour:
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
---- !u!1 &269964625
+--- !u!1 &262475256
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -907,199 +744,51 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 269964626}
-  - component: {fileID: 269964629}
-  - component: {fileID: 269964628}
-  - component: {fileID: 269964627}
+  - component: {fileID: 262475257}
+  - component: {fileID: 262475258}
   m_Layer: 0
-  m_Name: RandomWorldRiver_RockBanks
+  m_Name: Tile_-1_-1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &269964626
+--- !u!4 &262475257
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 269964625}
+  m_GameObject: {fileID: 262475256}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 95.29324, y: 0, z: -86.28625}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1025727858}
+  m_Father: {fileID: 1115209445}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &269964627
+--- !u!114 &262475258
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 269964625}
+  m_GameObject: {fileID: 262475256}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
+  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
-  sourceFeatureId: RiverRockBanks
-  locked: 0
---- !u!114 &269964628
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 269964625}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 56599cfd5cb34eb40a42b5a49e5c820f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRiverBankChannel
-  river: {fileID: 1025727859}
-  startFractionOfRiver: 0
-  endFractionOfRiver: 1
-  channelDepthMetres: 1
-  bankMarginMetres: -0.8
---- !u!114 &269964629
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 269964625}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: -10.135742, y: 73.73947}
-  - {x: -11.810097, y: 70.92497}
-  - {x: -13.464874, y: 68.39697}
-  - {x: -14.948219, y: 65.81054}
-  - {x: -16.286255, y: 63.152596}
-  - {x: -17.434074, y: 60.41001}
-  - {x: -18.56466, y: 57.680645}
-  - {x: -19.798386, y: 55.021652}
-  - {x: -20.991219, y: 52.362865}
-  - {x: -21.85315, y: 49.603394}
-  - {x: -22.5149, y: 46.835457}
-  - {x: -23.148773, y: 44.145218}
-  - {x: -23.470154, y: 41.51582}
-  - {x: -23.399513, y: 39.046318}
-  - {x: -23.141762, y: 36.481293}
-  - {x: -22.607101, y: 33.828503}
-  - {x: -21.538734, y: 31.256943}
-  - {x: -20.133942, y: 28.783627}
-  - {x: -18.603706, y: 26.335667}
-  - {x: -16.82386, y: 24.008759}
-  - {x: -14.8446045, y: 21.786629}
-  - {x: -13.005676, y: 19.428871}
-  - {x: -11.23468, y: 16.977936}
-  - {x: -9.494728, y: 14.457474}
-  - {x: -7.841034, y: 11.829376}
-  - {x: -6.4640045, y: 8.988396}
-  - {x: -5.151886, y: 6.077957}
-  - {x: -3.7761307, y: 3.223671}
-  - {x: -2.576889, y: 0.33080292}
-  - {x: -1.5886078, y: -2.6022034}
-  - {x: -0.71784973, y: -5.536133}
-  - {x: 0.10773468, y: -8.448624}
-  - {x: 0.91243744, y: -11.333557}
-  - {x: 1.6914673, y: -14.1927185}
-  - {x: 2.6281738, y: -16.968468}
-  - {x: 3.949417, y: -19.562279}
-  - {x: 5.307434, y: -22.058228}
-  - {x: 6.4803543, y: -24.55037}
-  - {x: 7.674263, y: -26.974022}
-  - {x: 9.170685, y: -29.154335}
-  - {x: 10.966164, y: -31.024864}
-  - {x: 13.032173, y: -32.710983}
-  - {x: 15.184784, y: -34.386856}
-  - {x: 17.299797, y: -36.232903}
-  - {x: 19.491882, y: -38.099426}
-  - {x: 21.926483, y: -39.68032}
-  - {x: 24.54908, y: -41.00267}
-  - {x: 27.232628, y: -42.26728}
-  - {x: 29.897621, y: -43.628105}
-  - {x: 32.5476, y: -45.095818}
-  - {x: 35.248627, y: -46.574577}
-  - {x: 37.935272, y: -48.243507}
-  - {x: 40.56259, y: -50.220634}
-  - {x: 43.0278, y: -52.408836}
-  - {x: 45.31212, y: -54.58909}
-  - {x: 47.555634, y: -56.749046}
-  - {x: 49.72116, y: -58.93966}
-  - {x: 51.678375, y: -60.99299}
-  - {x: 46.09877, y: -66.60189}
-  - {x: 43.845566, y: -64.37263}
-  - {x: 41.675552, y: -62.423134}
-  - {x: 39.660645, y: -60.38993}
-  - {x: 37.760162, y: -58.30494}
-  - {x: 35.87059, y: -56.39489}
-  - {x: 33.655685, y: -54.867424}
-  - {x: 31.236763, y: -53.38192}
-  - {x: 28.740005, y: -51.877953}
-  - {x: 26.204964, y: -50.32618}
-  - {x: 23.658432, y: -48.714012}
-  - {x: 20.930595, y: -47.36158}
-  - {x: 18.190224, y: -45.957497}
-  - {x: 15.587585, y: -44.252632}
-  - {x: 13.009949, y: -42.446617}
-  - {x: 10.471756, y: -40.514168}
-  - {x: 8.011032, y: -38.40001}
-  - {x: 5.632324, y: -36.086884}
-  - {x: 3.3321075, y: -33.58052}
-  - {x: 1.4062042, y: -30.822456}
-  - {x: -0.099487305, y: -27.883636}
-  - {x: -1.3414383, y: -24.89743}
-  - {x: -2.3970642, y: -21.90448}
-  - {x: -3.388153, y: -18.94458}
-  - {x: -4.268051, y: -15.994957}
-  - {x: -5.1931915, y: -13.098907}
-  - {x: -6.0315323, y: -10.214699}
-  - {x: -6.648575, y: -7.302101}
-  - {x: -7.3576126, y: -4.4473343}
-  - {x: -8.097084, y: -1.628685}
-  - {x: -9.059441, y: 1.0836716}
-  - {x: -10.401779, y: 3.5842056}
-  - {x: -11.9817505, y: 5.914093}
-  - {x: -13.525719, y: 8.301773}
-  - {x: -14.986107, y: 10.800392}
-  - {x: -16.451874, y: 13.357002}
-  - {x: -17.959526, y: 15.936142}
-  - {x: -19.599136, y: 18.46334}
-  - {x: -21.344978, y: 20.955238}
-  - {x: -23.031357, y: 23.530647}
-  - {x: -24.55053, y: 26.256622}
-  - {x: -25.856873, y: 29.142372}
-  - {x: -27.156425, y: 32.07981}
-  - {x: -28.274452, y: 35.173573}
-  - {x: -28.82, y: 38.50101}
-  - {x: -28.7434, y: 41.923515}
-  - {x: -28.239853, y: 45.176777}
-  - {x: -27.618416, y: 48.31816}
-  - {x: -26.69815, y: 51.330433}
-  - {x: -25.405693, y: 54.164707}
-  - {x: -24.016777, y: 56.919968}
-  - {x: -22.680527, y: 59.674866}
-  - {x: -21.373032, y: 62.431396}
-  - {x: -19.99685, y: 65.14404}
-  - {x: -18.563232, y: 67.81644}
-  - {x: -17.233536, y: 70.52885}
-  - {x: -15.841385, y: 73.18091}
-  - {x: -14.47467, y: 75.48993}
-  heightMetres: -1
-  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 7919
-  ledgeMetres: 3
-  paintsTop: 1
-  topLayer: 0
+  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
+  _SceneAsset: {fileID: 102900000, guid: 05d25966815e33741880b279550de754, type: 3}
+  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  AutoLoadScene: 1
+  _SceneGUID:
+    Value:
+      x: 1721052496
+      y: 1194583320
+      z: 2536179841
+      w: 1165938773
 --- !u!4 &280655657 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8474253201623531266, guid: 83c0f09124c31cf42821f4a3ae16ed77, type: 3}
@@ -1253,6 +942,59 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &322345602
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 322345603}
+  - component: {fileID: 322345604}
+  m_Layer: 0
+  m_Name: Tile_1_-1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &322345603
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 322345602}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1115209445}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &322345604
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 322345602}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
+  _SceneAsset: {fileID: 102900000, guid: eea9c3701b897a542a63c2718c010697, type: 3}
+  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  AutoLoadScene: 1
+  _SceneGUID:
+    Value:
+      x: 121412334
+      y: 1168611505
+      z: 388773538
+      w: 2036338888
 --- !u!4 &330585546 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6254910006454939351, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
@@ -1493,57 +1235,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 8349b2b7f31d74e4fa02062e2c768094, type: 3}
---- !u!1 &400947968
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 400947969}
-  - component: {fileID: 400947970}
-  m_Layer: 0
-  m_Name: Ramp
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &400947969
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 400947968}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1470516604}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &400947970
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 400947968}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 252fb6b1541c3084b9390be6d082eacd, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRamp
-  controlEdgeIndex: 4
-  alongEdge01: 0.5
-  widthMetres: 3
-  runMetres: 7.0429683
-  protrudes: 1
-  kind: 1
-  runsClockwise: 1
 --- !u!1 &431859628
 GameObject:
   m_ObjectHideFlags: 0
@@ -1657,6 +1348,147 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 20.98, y: 0, z: 0}
+--- !u!1 &447644193
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 447644194}
+  - component: {fileID: 447644196}
+  - component: {fileID: 447644195}
+  m_Layer: 0
+  m_Name: LowPlateau_10
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &447644194
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 447644193}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -94, y: 0, z: -54}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 125261886}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &447644195
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 447644193}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
+  sourceFeatureId: RandomWorldLandforms
+  locked: 0
+--- !u!114 &447644196
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 447644193}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: 2.171875, y: -9.328125}
+  - {x: 9.104393, y: -6.286251}
+  - {x: 6.744377, y: 0.8806534}
+  - {x: 1.4565811, y: 2.663601}
+  - {x: -2.171875, y: 9.328125}
+  - {x: -9.104385, y: 6.286251}
+  - {x: -6.744377, y: -0.8806534}
+  - {x: -1.4565811, y: -2.6635933}
+  heightMetres: 3
+  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 3385526579
+  ledgeMetres: 3
+  paintsTop: 0
+  topLayer: 0
+--- !u!1 &479871103
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 479871104}
+  - component: {fileID: 479871106}
+  - component: {fileID: 479871105}
+  m_Layer: 0
+  m_Name: Pond_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &479871104
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 479871103}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 540402159}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &479871105
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 479871103}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
+  sourceFeatureId: RandomWorldLandforms
+  locked: 0
+--- !u!114 &479871106
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 479871103}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f947b8d612836343b9410bfc8660e06, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainWaterBody
+  waterLevelMetres: 3.9944499
+  boundsMin: {x: -93.68171, y: -46.00555, z: -125.318886}
+  boundsMax: {x: -72.34173, y: 53.99445, z: -106.207466}
+  profile: {fileID: 11400000, guid: d4b1b2fa8bd0e5a44acf05453b26e498, type: 2}
+  fitsHollow: {fileID: 970310974}
+  waterBelowRimMetres: 0.3
+  priority: 0
 --- !u!114 &505783092 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 7494296901514609625, guid: 8349b2b7f31d74e4fa02062e2c768094, type: 3}
@@ -1668,113 +1500,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f9dfa5b682dcd46bda6128250e975f58, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!1 &536208864
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 536208865}
-  - component: {fileID: 536208867}
-  - component: {fileID: 536208866}
-  m_Layer: 0
-  m_Name: LowPlateau_4
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &536208865
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 536208864}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 118.18343, y: 0, z: -20.398005}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1943169058}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &536208866
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 536208864}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
-  sourceFeatureId: RandomWorldLandforms
-  locked: 0
---- !u!114 &536208867
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 536208864}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: -2.0115585, y: -42.930122}
-  - {x: 5.71418, y: -42.79618}
-  - {x: 12.6576, y: -40.427505}
-  - {x: 14.107628, y: -34.966606}
-  - {x: 20.316566, y: -31.890448}
-  - {x: 20.316566, y: -23.813772}
-  - {x: 18.479088, y: -16.681368}
-  - {x: 13.234261, y: -15.1375065}
-  - {x: 13.14492, y: -7.4293537}
-  - {x: 13.011116, y: 0.29637527}
-  - {x: 10.641289, y: 7.239416}
-  - {x: 5.1814423, y: 8.689937}
-  - {x: 7.328636, y: 12.898005}
-  - {x: 13.27784, y: 17.107012}
-  - {x: 15.758568, y: 20.898005}
-  - {x: 20.316566, y: 25.775064}
-  - {x: 20.316566, y: 33.851723}
-  - {x: 16.92707, y: 39.877953}
-  - {x: 13.316566, y: 42.521477}
-  - {x: 8.497742, y: 47.895126}
-  - {x: 0.8028641, y: 47.890285}
-  - {x: -5.5282745, y: 44.17153}
-  - {x: -5.4027023, y: 36.449036}
-  - {x: -5.2687836, y: 28.723244}
-  - {x: -7.017723, y: 23.872242}
-  - {x: -13.457481, y: 20.336863}
-  - {x: -10.845352, y: 13.47708}
-  - {x: -5.601349, y: 11.932803}
-  - {x: -5.512024, y: 4.224598}
-  - {x: -7.5715866, y: -0.10377121}
-  - {x: -13.631958, y: -4.187767}
-  - {x: -16.001564, y: -8.101995}
-  - {x: -21.675713, y: -12.615423}
-  - {x: -24.431358, y: -16.101995}
-  - {x: -29.682533, y: -21.045057}
-  - {x: -29.677681, y: -28.739737}
-  - {x: -25.838516, y: -34.983093}
-  - {x: -18.123322, y: -34.87554}
-  - {x: -10.397697, y: -34.74154}
-  - {x: -5.6703644, y: -36.558983}
-  heightMetres: 3
-  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 966456261
-  ledgeMetres: 3
-  paintsTop: 0
-  topLayer: 0
 --- !u!1 &536606665
 GameObject:
   m_ObjectHideFlags: 0
@@ -1912,11 +1637,205 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &540402158
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 540402159}
+  m_Layer: 0
+  m_Name: RandomWorldWater
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &540402159
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 540402158}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 479871104}
+  - {fileID: 82173256}
+  - {fileID: 1763264553}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &545225452
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 545225453}
+  - component: {fileID: 545225455}
+  - component: {fileID: 545225454}
+  m_Layer: 0
+  m_Name: LowPlateau_4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &545225453
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 545225452}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 118.18343, y: 0, z: -20.398005}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 125261886}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &545225454
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 545225452}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
+  sourceFeatureId: RandomWorldLandforms
+  locked: 0
+--- !u!114 &545225455
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 545225452}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: -2.0115585, y: -42.930122}
+  - {x: 5.71418, y: -42.79618}
+  - {x: 12.6576, y: -40.427505}
+  - {x: 14.107628, y: -34.966606}
+  - {x: 20.316566, y: -31.890448}
+  - {x: 20.316566, y: -23.813772}
+  - {x: 18.479088, y: -16.681368}
+  - {x: 13.234261, y: -15.1375065}
+  - {x: 13.14492, y: -7.4293537}
+  - {x: 13.011116, y: 0.29637527}
+  - {x: 10.641289, y: 7.239416}
+  - {x: 5.1814423, y: 8.689937}
+  - {x: 7.328636, y: 12.898005}
+  - {x: 13.27784, y: 17.107012}
+  - {x: 15.758568, y: 20.898005}
+  - {x: 20.316566, y: 25.775064}
+  - {x: 20.316566, y: 33.851723}
+  - {x: 16.92707, y: 39.877953}
+  - {x: 13.316566, y: 42.521477}
+  - {x: 8.497742, y: 47.895126}
+  - {x: 0.8028641, y: 47.890285}
+  - {x: -5.5282745, y: 44.17153}
+  - {x: -5.4027023, y: 36.449036}
+  - {x: -5.2687836, y: 28.723244}
+  - {x: -7.017723, y: 23.872242}
+  - {x: -13.457481, y: 20.336863}
+  - {x: -10.845352, y: 13.47708}
+  - {x: -5.601349, y: 11.932803}
+  - {x: -5.512024, y: 4.224598}
+  - {x: -7.5715866, y: -0.10377121}
+  - {x: -13.631958, y: -4.187767}
+  - {x: -16.001564, y: -8.101995}
+  - {x: -21.675713, y: -12.615423}
+  - {x: -24.431358, y: -16.101995}
+  - {x: -29.682533, y: -21.045057}
+  - {x: -29.677681, y: -28.739737}
+  - {x: -25.838516, y: -34.983093}
+  - {x: -18.123322, y: -34.87554}
+  - {x: -10.397697, y: -34.74154}
+  - {x: -5.6703644, y: -36.558983}
+  heightMetres: 3
+  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 966456261
+  ledgeMetres: 3
+  paintsTop: 0
+  topLayer: 0
 --- !u!4 &549864144 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 132459616416166868, guid: 6d8f097881add7e489a4b6e00efc8b0e, type: 3}
   m_PrefabInstance: {fileID: 234216395973365026}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &550597152
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 550597153}
+  - component: {fileID: 550597154}
+  m_Layer: 0
+  m_Name: Tile_0_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &550597153
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 550597152}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1115209445}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &550597154
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 550597152}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
+  _SceneAsset: {fileID: 102900000, guid: 3dfdde71f0ff88c4b9d54805c4699536, type: 3}
+  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  AutoLoadScene: 1
+  _SceneGUID:
+    Value:
+      x: 401465299
+      y: 1284046607
+      z: 1350851995
+      w: 1666815564
 --- !u!4 &552462644 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7774434460453628958, guid: 6e3d55a8c1c9a14479c37e52c5f48ddd, type: 3}
@@ -1933,7 +1852,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 62899f850307741f2a39c98a8b639597, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!1 &588054414
+--- !u!1 &580379585
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1941,38 +1860,39 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 588054415}
-  - component: {fileID: 588054417}
-  - component: {fileID: 588054416}
+  - component: {fileID: 580379586}
+  - component: {fileID: 580379588}
+  - component: {fileID: 580379587}
   m_Layer: 0
-  m_Name: PondHollow_0
+  m_Name: LowPlateau_2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &588054415
+--- !u!4 &580379586
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 588054414}
+  m_GameObject: {fileID: 580379585}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -82.985756, y: 0, z: -116.03589}
+  m_LocalPosition: {x: -37.453568, y: 0, z: -78.745125}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1943169058}
+  m_Children:
+  - {fileID: 2036616732}
+  m_Father: {fileID: 125261886}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &588054416
+--- !u!114 &580379587
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 588054414}
+  m_GameObject: {fileID: 580379585}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
@@ -1980,34 +1900,34 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
   sourceFeatureId: RandomWorldLandforms
   locked: 0
---- !u!114 &588054417
+--- !u!114 &580379588
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 588054414}
+  m_GameObject: {fileID: 580379585}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
   controlPointsLocal:
-  - {x: 8.644028, y: -1.3404846}
-  - {x: 7.9074936, y: 4.758072}
-  - {x: 1.0658417, y: 7.8284225}
-  - {x: -5.919098, y: 6.1408615}
-  - {x: -8.695953, y: 0.8781662}
-  - {x: -7.505493, y: -5.023239}
-  - {x: -0.8676605, y: -7.282997}
-  - {x: 5.3708267, y: -5.9587173}
-  heightMetres: -0.8
+  - {x: -6.887932, y: 5.3474045}
+  - {x: -8.044582, y: 0.38789368}
+  - {x: -3.5677261, y: -4.1068497}
+  - {x: 1.8285713, y: -7.5304413}
+  - {x: 7.832226, y: -6.38694}
+  - {x: 7.5277576, y: -0.27598572}
+  - {x: 3.6372108, y: 4.931389}
+  - {x: -2.3255386, y: 7.6334686}
+  heightMetres: 2.4075806
   cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
   parent: {fileID: 0}
-  detailSeed: 3100170521
+  detailSeed: 3023411019
   ledgeMetres: 3
-  paintsTop: 1
-  topLayer: 0
+  paintsTop: 0
+  topLayer: 2
 --- !u!1 &607902809
 GameObject:
   m_ObjectHideFlags: 0
@@ -2132,6 +2052,153 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 674096964}
   m_CullTransparentMesh: 1
+--- !u!1 &719494771
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 719494772}
+  - component: {fileID: 719494774}
+  - component: {fileID: 719494773}
+  m_Layer: 0
+  m_Name: LowPlateau_5
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &719494772
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 719494771}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -88.338, y: 0, z: 36.63201}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 125261886}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &719494773
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 719494771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
+  sourceFeatureId: RandomWorldLandforms
+  locked: 0
+--- !u!114 &719494774
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 719494771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: -3.4901276, y: -19.960136}
+  - {x: 4.0550385, y: -19.738008}
+  - {x: 10.993332, y: -17.813953}
+  - {x: 12.080154, y: -11.750273}
+  - {x: 19.005798, y: -9.78894}
+  - {x: 20.105255, y: -3.762535}
+  - {x: 27.01876, y: -1.7641907}
+  - {x: 26.344078, y: 5.557705}
+  - {x: 19.065483, y: 6.2470284}
+  - {x: 18.889328, y: 13.775017}
+  - {x: 18.660599, y: 21.203213}
+  - {x: 11.396027, y: 22.152142}
+  - {x: 3.85083, y: 22.374256}
+  - {x: 0.9301834, y: 15.800182}
+  - {x: 0.85378265, y: 8.298698}
+  - {x: 0.8390045, y: 0.80436707}
+  - {x: -3.2502975, y: -1.2304688}
+  - {x: -10.752602, y: -1.1500053}
+  - {x: -12.45533, y: 3.4448051}
+  - {x: -18.780533, y: 6.847107}
+  - {x: -26.275131, y: 6.866192}
+  - {x: -31.162003, y: 1.7604752}
+  - {x: -27.057915, y: -4.0824356}
+  - {x: -23.162003, y: -6.267601}
+  - {x: -19.029984, y: -12.085323}
+  - {x: -11.51532, y: -11.947834}
+  - {x: -7.1565704, y: -13.7896}
+  heightMetres: 3
+  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 4232946179
+  ledgeMetres: 3
+  paintsTop: 0
+  topLayer: 0
+--- !u!1 &719830024
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 719830025}
+  - component: {fileID: 719830026}
+  m_Layer: 0
+  m_Name: Tile_0_-1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &719830025
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 719830024}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1115209445}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &719830026
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 719830024}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
+  _SceneAsset: {fileID: 102900000, guid: 4968dbe11e7da5643957bad8d4448aee, type: 3}
+  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  AutoLoadScene: 1
+  _SceneGUID:
+    Value:
+      x: 515737236
+      y: 1180358625
+      z: 2376824211
+      w: 4004004941
 --- !u!1 &738275382
 GameObject:
   m_ObjectHideFlags: 0
@@ -2319,37 +2386,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 66021b7d1ff7efc4cb7e7aa4f40b183d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!1 &759171873
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 759171874}
-  m_Layer: 0
-  m_Name: RandomWorldRoads
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &759171874
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 759171873}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &775517512
 GameObject:
   m_ObjectHideFlags: 0
@@ -2385,7 +2421,7 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!1 &787795339
+--- !u!1 &789424143
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2393,9 +2429,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 787795340}
-  - component: {fileID: 787795342}
-  - component: {fileID: 787795341}
+  - component: {fileID: 789424144}
+  - component: {fileID: 789424146}
+  - component: {fileID: 789424145}
   m_Layer: 0
   m_Name: LowPlateau_7
   m_TagString: Untagged
@@ -2403,28 +2439,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &787795340
+--- !u!4 &789424144
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 787795339}
+  m_GameObject: {fileID: 789424143}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 113.215805, y: 0, z: 101.30949}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1943169058}
+  m_Father: {fileID: 125261886}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &787795341
+--- !u!114 &789424145
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 787795339}
+  m_GameObject: {fileID: 789424143}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
@@ -2432,13 +2468,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
   sourceFeatureId: RandomWorldLandforms
   locked: 0
---- !u!114 &787795342
+--- !u!114 &789424146
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 787795339}
+  m_GameObject: {fileID: 789424143}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
@@ -2496,15 +2532,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _SceneAsset: {fileID: 102900000, guid: 8eca7905e95e94f4caf45a74fc56dd6c, type: 3}
+  _SceneAsset: {fileID: 102900000, guid: e0eb287859ba00b4081265af30c0fc56, type: 3}
   _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   AutoLoadScene: 1
   _SceneGUID:
     Value:
-      x: 1352117480
-      y: 1330242974
-      z: 1202016172
-      w: 3336398287
+      x: 2273492494
+      y: 1258335125
+      z: 4199948672
+      w: 1708067843
 --- !u!4 &795723641
 Transform:
   m_ObjectHideFlags: 0
@@ -2520,7 +2556,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &804625000
+--- !u!1 &806058966
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2528,51 +2564,124 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 804625001}
-  - component: {fileID: 804625002}
+  - component: {fileID: 806058967}
+  - component: {fileID: 806058969}
+  - component: {fileID: 806058968}
   m_Layer: 0
-  m_Name: Tile_1_1
+  m_Name: LowPlateau_9
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &804625001
+--- !u!4 &806058967
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 804625000}
+  m_GameObject: {fileID: 806058966}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -117.08963, y: 0, z: -53.023464}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 125261886}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &806058968
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 806058966}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
+  sourceFeatureId: RandomWorldLandforms
+  locked: 0
+--- !u!114 &806058969
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 806058966}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: 1.2615051, y: -10.304661}
+  - {x: 7.831444, y: -7.992161}
+  - {x: 7.622162, y: -0.7837944}
+  - {x: 7.6574173, y: 6.3846703}
+  - {x: 0.9137955, y: 8.181778}
+  - {x: -6.3182907, y: 8.472645}
+  - {x: -10.41037, y: 2.9376907}
+  - {x: -6.1476593, y: -2.443367}
+  - {x: -2.409996, y: -4.452816}
+  heightMetres: 3
+  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 119036663
+  ledgeMetres: 3
+  paintsTop: 0
+  topLayer: 0
+--- !u!1 &807121237
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 807121239}
+  - component: {fileID: 807121238}
+  m_Layer: 0
+  m_Name: RandomWorldRegion
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &807121238
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 807121237}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b932c6383b9b2c64883e8a7e28433d14, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRegion
+  boundsMin: {x: -149, y: -50, z: -149}
+  boundsMax: {x: 149, y: 600, z: 149}
+  mode: 1
+  profile: {fileID: 11400000, guid: 25aec46016011ea4881bcc38441f87c6, type: 2}
+  paletteOverride: {fileID: 11400000, guid: 51ad4b696012d1c4884a2d059ef31956, type: 2}
+  priority: 0
+--- !u!4 &807121239
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 807121237}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1115209445}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &804625002
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 804625000}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
-  _SceneAsset: {fileID: 102900000, guid: 3bad7a137fb94f9429c06d68ac833ab0, type: 3}
-  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  AutoLoadScene: 1
-  _SceneGUID:
-    Value:
-      x: 833084083
-      y: 1240767479
-      z: 2262174866
-      w: 195246282
 --- !u!1 &813224534
 GameObject:
   m_ObjectHideFlags: 0
@@ -2808,59 +2917,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 840347163}
   m_CullTransparentMesh: 1
---- !u!1 &841455785
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 841455786}
-  - component: {fileID: 841455787}
-  m_Layer: 0
-  m_Name: Tile_-1_0
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &841455786
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 841455785}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1115209445}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &841455787
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 841455785}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
-  _SceneAsset: {fileID: 102900000, guid: 7928641042f31f343960f6a7d55999f3, type: 3}
-  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  AutoLoadScene: 1
-  _SceneGUID:
-    Value:
-      x: 21398167
-      y: 1139883812
-      z: 2054096531
-      w: 1067029853
 --- !u!1 &843865704
 GameObject:
   m_ObjectHideFlags: 0
@@ -3046,7 +3102,7 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 858965687}
   m_CullTransparentMesh: 1
---- !u!1 &887828145
+--- !u!1 &902913398
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -3054,160 +3110,29 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 887828146}
-  - component: {fileID: 887828148}
-  - component: {fileID: 887828147}
+  - component: {fileID: 902913399}
   m_Layer: 0
-  m_Name: LowPlateau_2
+  m_Name: RandomWorldRoads
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &887828146
+--- !u!4 &902913399
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 887828145}
+  m_GameObject: {fileID: 902913398}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -37.453568, y: 0, z: -78.745125}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 67174709}
-  m_Father: {fileID: 1943169058}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &887828147
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 887828145}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
-  sourceFeatureId: RandomWorldLandforms
-  locked: 0
---- !u!114 &887828148
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 887828145}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: -6.887932, y: 5.3474045}
-  - {x: -8.044582, y: 0.38789368}
-  - {x: -3.5677261, y: -4.1068497}
-  - {x: 1.8285713, y: -7.5304413}
-  - {x: 7.832226, y: -6.38694}
-  - {x: 7.5277576, y: -0.27598572}
-  - {x: 3.6372108, y: 4.931389}
-  - {x: -2.3255386, y: 7.6334686}
-  heightMetres: 2.4075806
-  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 3023411019
-  ledgeMetres: 3
-  paintsTop: 0
-  topLayer: 2
---- !u!1 &893302704
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 893302705}
-  - component: {fileID: 893302707}
-  - component: {fileID: 893302706}
-  m_Layer: 0
-  m_Name: LowPlateau_6
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &893302705
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 893302704}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 72.45465, y: 0, z: 31.44645}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1943169058}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &893302706
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 893302704}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
-  sourceFeatureId: RandomWorldLandforms
-  locked: 0
---- !u!114 &893302707
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 893302704}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: -12.282776, y: -22.774574}
-  - {x: -4.6831055, y: -22.579067}
-  - {x: 2.2564774, y: -20.520666}
-  - {x: 3.451027, y: -14.644571}
-  - {x: 10.325737, y: -12.388435}
-  - {x: 11.585152, y: -6.7100735}
-  - {x: 18.394249, y: -4.2558384}
-  - {x: 18.204895, y: 3.341404}
-  - {x: 18.092407, y: 10.911903}
-  - {x: 17.860718, y: 18.398079}
-  - {x: 10.538277, y: 19.305912}
-  - {x: 2.938568, y: 19.5014}
-  - {x: -4.6611404, y: 19.696892}
-  - {x: -12.259441, y: 19.888817}
-  - {x: -15.948639, y: 13.674873}
-  - {x: -15.954651, y: 6.1203003}
-  - {x: -15.954651, y: -1.434227}
-  - {x: -15.954651, y: -8.988762}
-  - {x: -15.948254, y: -16.543346}
-  heightMetres: 3
-  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 3204468799
-  ledgeMetres: 3
-  paintsTop: 0
-  topLayer: 0
 --- !u!1 &934048076
 GameObject:
   m_ObjectHideFlags: 0
@@ -3240,59 +3165,6 @@ Transform:
   - {fileID: 1918555194}
   m_Father: {fileID: 1732386187}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &939593027
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 939593028}
-  - component: {fileID: 939593029}
-  m_Layer: 0
-  m_Name: Tile_0_0
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &939593028
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 939593027}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1115209445}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &939593029
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 939593027}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
-  _SceneAsset: {fileID: 102900000, guid: 799f6cc9094183d4b9f3a385a8229ebd, type: 3}
-  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  AutoLoadScene: 1
-  _SceneGUID:
-    Value:
-      x: 2630285719
-      y: 1295520912
-      z: 1480212379
-      w: 3689489034
 --- !u!1 &947815298
 GameObject:
   m_ObjectHideFlags: 0
@@ -3415,6 +3287,87 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &954621493
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 954621494}
+  - component: {fileID: 954621496}
+  - component: {fileID: 954621495}
+  m_Layer: 0
+  m_Name: LowPlateau_8
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &954621494
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 954621493}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 67.78345, y: 0, z: 127.41869}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 125261886}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &954621495
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 954621493}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
+  sourceFeatureId: RandomWorldLandforms
+  locked: 0
+--- !u!114 &954621496
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 954621493}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: 0.38842773, y: -14.746819}
+  - {x: 8.278809, y: -14.693283}
+  - {x: 15.218399, y: -11.914917}
+  - {x: 15.164856, y: -4.024544}
+  - {x: 15.1113205, y: 3.8658218}
+  - {x: 13.4326935, y: 11.050331}
+  - {x: 5.1740494, y: 11.081306}
+  - {x: -3.085846, y: 11.081306}
+  - {x: -11.345757, y: 11.081306}
+  - {x: -18.68534, y: 9.282188}
+  - {x: -17.038067, y: 1.9614639}
+  - {x: -11.034828, y: 0.5665741}
+  - {x: -8.327175, y: -6.397339}
+  - {x: -3.2515182, y: -8.193367}
+  heightMetres: 3
+  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 1147514041
+  ledgeMetres: 3
+  paintsTop: 0
+  topLayer: 0
 --- !u!1 &964620906
 GameObject:
   m_ObjectHideFlags: 0
@@ -3468,6 +3421,81 @@ MonoBehaviour:
       y: 1107280732
       z: 947672208
       w: 3742121090
+--- !u!1 &970310971
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 970310972}
+  - component: {fileID: 970310974}
+  - component: {fileID: 970310973}
+  m_Layer: 0
+  m_Name: PondHollow_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &970310972
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 970310971}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -82.985756, y: 0, z: -116.03589}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 125261886}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &970310973
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 970310971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
+  sourceFeatureId: RandomWorldLandforms
+  locked: 0
+--- !u!114 &970310974
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 970310971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: 8.644028, y: -1.3404846}
+  - {x: 7.9074936, y: 4.758072}
+  - {x: 1.0658417, y: 7.8284225}
+  - {x: -5.919098, y: 6.1408615}
+  - {x: -8.695953, y: 0.8781662}
+  - {x: -7.505493, y: -5.023239}
+  - {x: -0.8676605, y: -7.282997}
+  - {x: 5.3708267, y: -5.9587173}
+  heightMetres: -0.8
+  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 3100170521
+  ledgeMetres: 3
+  paintsTop: 1
+  topLayer: 0
 --- !u!114 &973008494 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 6073484849864888542, guid: 03861dfc8d00abd459062d3c6f074f07, type: 3}
@@ -3479,269 +3507,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f9dfa5b682dcd46bda6128250e975f58, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!1 &992274069
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 992274070}
-  - component: {fileID: 992274071}
-  m_Layer: 0
-  m_Name: Tile_1_0
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &992274070
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 992274069}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1115209445}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &992274071
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 992274069}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
-  _SceneAsset: {fileID: 102900000, guid: ad87a5d2b1d6e494b9e242224fb55b7f, type: 3}
-  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  AutoLoadScene: 1
-  _SceneGUID:
-    Value:
-      x: 760903898
-      y: 1229876507
-      z: 572796571
-      w: 4155857908
---- !u!1 &1025727857
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1025727858}
-  - component: {fileID: 1025727860}
-  - component: {fileID: 1025727859}
-  m_Layer: 0
-  m_Name: RandomWorldRiver
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1025727858
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1025727857}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 269964626}
-  m_Father: {fileID: 1884358520}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1025727859
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1025727857}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8493fee4794ec534b8d8f140654636f9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRiver
-  profile: {fileID: 11400000, guid: d4b1b2fa8bd0e5a44acf05453b26e498, type: 2}
-  startWaterLevelMetres: NaN
-  priority: 0
-  knotWidthsMetres: []
---- !u!114 &1025727860
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1025727857}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dab5c7d4c32e743048dfca98e2d5914f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Splines::UnityEngine.Splines.SplineContainer
-  m_Spline:
-    m_EditModeType: 1
-    m_Knots: []
-    m_MetaData: []
-    m_Closed: 0
-    m_IntData:
-      m_Data: []
-    m_FloatData:
-      m_Data: []
-    m_Float4Data:
-      m_Data: []
-    m_ObjectData:
-      m_Data: []
-  m_Splines:
-  - m_EditModeType: 1
-    m_Knots:
-    - Position:
-        x: 83.026855
-        y: 0
-        z: -11.68721
-      TangentIn:
-        x: -0
-        y: -0
-        z: -3.7784367
-      TangentOut:
-        x: 0
-        y: 0
-        z: 3.7784367
-      Rotation:
-        value:
-          x: 0
-          y: 0.98167604
-          z: 0
-          w: -0.19055754
-    - Position:
-        x: 68.89053
-        y: 0
-        z: -46.727512
-      TangentIn:
-        x: -0
-        y: -0
-        z: -11.551401
-      TangentOut:
-        x: 0
-        y: 0
-        z: 11.854603
-      Rotation:
-        value:
-          x: 0
-          y: 0.99962264
-          z: 0
-          w: 0.027470792
-    - Position:
-        x: 87.73635
-        y: 0
-        z: -81.77593
-      TangentIn:
-        x: -0
-        y: -0
-        z: -13.183365
-      TangentOut:
-        x: 0
-        y: 0
-        z: 13.069037
-      Rotation:
-        value:
-          x: 0
-          y: 0.9765823
-          z: 0
-          w: 0.21514426
-    - Position:
-        x: 102.02371
-        y: 0
-        z: -118.17934
-      TangentIn:
-        x: -0
-        y: -0
-        z: -12.453364
-      TangentOut:
-        x: 0
-        y: 0
-        z: 12.453365
-      Rotation:
-        value:
-          x: 0
-          y: 0.9437507
-          z: 0
-          w: 0.33065778
-    - Position:
-        x: 134.3705
-        y: 0
-        z: -140.15712
-      TangentIn:
-        x: -0
-        y: -0
-        z: -9.708012
-      TangentOut:
-        x: 0
-        y: 0
-        z: 5.7995396
-      Rotation:
-        value:
-          x: 0
-          y: 0.90453666
-          z: 0
-          w: 0.42639595
-    - Position:
-        x: 144.26509
-        y: 0
-        z: -150
-      TangentIn:
-        x: -0
-        y: -0
-        z: -1.3956549
-      TangentOut:
-        x: 0
-        y: 0
-        z: 1.3956549
-      Rotation:
-        value:
-          x: 0
-          y: 0.9233774
-          z: 0
-          w: 0.38389337
-    m_MetaData:
-    - Mode: 0
-      Tension: 0.5
-    - Mode: 0
-      Tension: 0.5
-    - Mode: 0
-      Tension: 0.5
-    - Mode: 0
-      Tension: 0.5
-    - Mode: 0
-      Tension: 0.5
-    - Mode: 0
-      Tension: 0.5
-    m_Closed: 0
-    m_IntData:
-      m_Data: []
-    m_FloatData:
-      m_Data: []
-    m_Float4Data:
-      m_Data: []
-    m_ObjectData:
-      m_Data: []
-  m_Knots:
-    m_KnotsLink: []
 --- !u!1 &1056881642
 GameObject:
   m_ObjectHideFlags: 0
@@ -3792,7 +3557,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1065309194
+--- !u!1 &1096583237
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -3800,38 +3565,38 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1065309195}
-  - component: {fileID: 1065309197}
-  - component: {fileID: 1065309196}
+  - component: {fileID: 1096583238}
+  - component: {fileID: 1096583240}
+  - component: {fileID: 1096583239}
   m_Layer: 0
-  m_Name: LowPlateau_9
+  m_Name: LowPlateau_6
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &1065309195
+--- !u!4 &1096583238
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1065309194}
+  m_GameObject: {fileID: 1096583237}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -117.08963, y: 0, z: -53.023464}
+  m_LocalPosition: {x: 72.45465, y: 0, z: 31.44645}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1943169058}
+  m_Father: {fileID: 125261886}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1065309196
+--- !u!114 &1096583239
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1065309194}
+  m_GameObject: {fileID: 1096583237}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
@@ -3839,36 +3604,46 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
   sourceFeatureId: RandomWorldLandforms
   locked: 0
---- !u!114 &1065309197
+--- !u!114 &1096583240
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1065309194}
+  m_GameObject: {fileID: 1096583237}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
   controlPointsLocal:
-  - {x: 1.2615051, y: -10.304661}
-  - {x: 7.831444, y: -7.992161}
-  - {x: 7.622162, y: -0.7837944}
-  - {x: 7.6574173, y: 6.3846703}
-  - {x: 0.9137955, y: 8.181778}
-  - {x: -6.3182907, y: 8.472645}
-  - {x: -10.41037, y: 2.9376907}
-  - {x: -6.1476593, y: -2.443367}
-  - {x: -2.409996, y: -4.452816}
+  - {x: -12.282776, y: -22.774574}
+  - {x: -4.6831055, y: -22.579067}
+  - {x: 2.2564774, y: -20.520666}
+  - {x: 3.451027, y: -14.644571}
+  - {x: 10.325737, y: -12.388435}
+  - {x: 11.585152, y: -6.7100735}
+  - {x: 18.394249, y: -4.2558384}
+  - {x: 18.204895, y: 3.341404}
+  - {x: 18.092407, y: 10.911903}
+  - {x: 17.860718, y: 18.398079}
+  - {x: 10.538277, y: 19.305912}
+  - {x: 2.938568, y: 19.5014}
+  - {x: -4.6611404, y: 19.696892}
+  - {x: -12.259441, y: 19.888817}
+  - {x: -15.948639, y: 13.674873}
+  - {x: -15.954651, y: 6.1203003}
+  - {x: -15.954651, y: -1.434227}
+  - {x: -15.954651, y: -8.988762}
+  - {x: -15.948254, y: -16.543346}
   heightMetres: 3
   cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
   parent: {fileID: 0}
-  detailSeed: 119036663
+  detailSeed: 3204468799
   ledgeMetres: 3
   paintsTop: 0
   topLayer: 0
---- !u!1 &1115209444
+--- !u!1 &1114019623
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -3876,53 +3651,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1115209445}
-  m_Layer: 0
-  m_Name: TerrainWorld
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1115209445
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1115209444}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1491933890}
-  - {fileID: 1370065648}
-  - {fileID: 964620907}
-  - {fileID: 1281822974}
-  - {fileID: 2108780834}
-  - {fileID: 1298798299}
-  - {fileID: 1374044734}
-  - {fileID: 841455786}
-  - {fileID: 939593028}
-  - {fileID: 992274070}
-  - {fileID: 1540820655}
-  - {fileID: 1524240069}
-  - {fileID: 804625001}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1123310150
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1123310151}
-  - component: {fileID: 1123310153}
-  - component: {fileID: 1123310152}
+  - component: {fileID: 1114019624}
+  - component: {fileID: 1114019626}
+  - component: {fileID: 1114019625}
   m_Layer: 0
   m_Name: FarmWall_-1_0_0_1_0
   m_TagString: Untagged
@@ -3930,28 +3661,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &1123310151
+--- !u!4 &1114019624
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1123310150}
+  m_GameObject: {fileID: 1114019623}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 26144791}
+  m_Father: {fileID: 2004678721}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1123310152
+--- !u!114 &1114019625
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1123310150}
+  m_GameObject: {fileID: 1114019623}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f6d649e661cc9bb45bd2f9bd0cff68b4, type: 3}
@@ -3962,13 +3693,13 @@ MonoBehaviour:
   seed: 718810083
   closedLoop: 0
   gapKnotIndices: 
---- !u!114 &1123310153
+--- !u!114 &1114019626
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1123310150}
+  m_GameObject: {fileID: 1114019623}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: dab5c7d4c32e743048dfca98e2d5914f, type: 3}
@@ -4062,6 +3793,50 @@ MonoBehaviour:
       m_Data: []
   m_Knots:
     m_KnotsLink: []
+--- !u!1 &1115209444
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1115209445}
+  m_Layer: 0
+  m_Name: TerrainWorld
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1115209445
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1115209444}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1491933890}
+  - {fileID: 1370065648}
+  - {fileID: 964620907}
+  - {fileID: 1281822974}
+  - {fileID: 262475257}
+  - {fileID: 719830025}
+  - {fileID: 322345603}
+  - {fileID: 1339229499}
+  - {fileID: 1681406960}
+  - {fileID: 1393380513}
+  - {fileID: 1854298110}
+  - {fileID: 550597153}
+  - {fileID: 1354557378}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1132216546
 GameObject:
   m_ObjectHideFlags: 0
@@ -4268,6 +4043,158 @@ MonoBehaviour:
   m_PivotReferenceSize: 0
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+--- !u!1 &1192988092
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1192988093}
+  - component: {fileID: 1192988095}
+  - component: {fileID: 1192988094}
+  m_Layer: 0
+  m_Name: Shelf_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1192988093
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1192988092}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -72.19728, y: 0, z: -67.983116}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 125261886}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1192988094
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1192988092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
+  sourceFeatureId: RandomWorldLandforms
+  locked: 0
+--- !u!114 &1192988095
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1192988092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: 0.99642944, y: 14.733883}
+  - {x: -1.9582596, y: 10.193939}
+  - {x: -4.2312317, y: 0.5702896}
+  - {x: -3.7515106, y: -11.0364}
+  - {x: -0.80072784, y: -14.719902}
+  - {x: 2.217598, y: -9.713844}
+  - {x: 4.1355057, y: 0.059783936}
+  - {x: 3.3921967, y: 9.91227}
+  heightMetres: 1.3807628
+  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 4051888399
+  ledgeMetres: 3
+  paintsTop: 0
+  topLayer: 2
+--- !u!1 &1196114311
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1196114312}
+  - component: {fileID: 1196114314}
+  - component: {fileID: 1196114313}
+  m_Layer: 0
+  m_Name: LowPlateau_3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1196114312
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1196114311}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -97.10619, y: 0, z: 83.7959}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1659958077}
+  m_Father: {fileID: 125261886}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1196114313
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1196114311}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
+  sourceFeatureId: RandomWorldLandforms
+  locked: 0
+--- !u!114 &1196114314
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1196114311}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
+  controlPointsLocal:
+  - {x: -7.0759125, y: 9.118103}
+  - {x: -13.434677, y: 3.0590744}
+  - {x: -10.562981, y: -5.753975}
+  - {x: -3.607956, y: -9.852158}
+  - {x: 3.3034363, y: -10.072006}
+  - {x: 11.239601, y: -7.7835007}
+  - {x: 10.895599, y: 0.7459717}
+  - {x: 8.828545, y: 9.186913}
+  - {x: 0.41428375, y: 11.351631}
+  heightMetres: 2.8171873
+  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
+  parent: {fileID: 0}
+  detailSeed: 1994933641
+  ledgeMetres: 3
+  paintsTop: 0
+  topLayer: 2
 --- !u!1 &1245800567
 GameObject:
   m_ObjectHideFlags: 0
@@ -4535,59 +4462,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3f139a8b012ab784e95161ec2af04d5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!1 &1298798298
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1298798299}
-  - component: {fileID: 1298798300}
-  m_Layer: 0
-  m_Name: Tile_0_-1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1298798299
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1298798298}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1115209445}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1298798300
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1298798298}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
-  _SceneAsset: {fileID: 102900000, guid: 4968dbe11e7da5643957bad8d4448aee, type: 3}
-  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  AutoLoadScene: 1
-  _SceneGUID:
-    Value:
-      x: 515737236
-      y: 1180358625
-      z: 2376824211
-      w: 4004004941
 --- !u!1 &1306219580
 GameObject:
   m_ObjectHideFlags: 0
@@ -4678,6 +4552,112 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f34444f6532799840be87f35bb8dc42e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::CutsceneCameraBridge
+--- !u!1 &1339229498
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1339229499}
+  - component: {fileID: 1339229500}
+  m_Layer: 0
+  m_Name: Tile_-1_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1339229499
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1339229498}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1115209445}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1339229500
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1339229498}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
+  _SceneAsset: {fileID: 102900000, guid: 7928641042f31f343960f6a7d55999f3, type: 3}
+  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  AutoLoadScene: 1
+  _SceneGUID:
+    Value:
+      x: 21398167
+      y: 1139883812
+      z: 2054096531
+      w: 1067029853
+--- !u!1 &1354557377
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1354557378}
+  - component: {fileID: 1354557379}
+  m_Layer: 0
+  m_Name: Tile_1_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1354557378
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1354557377}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1115209445}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1354557379
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1354557377}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
+  _SceneAsset: {fileID: 102900000, guid: 3bad7a137fb94f9429c06d68ac833ab0, type: 3}
+  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  AutoLoadScene: 1
+  _SceneGUID:
+    Value:
+      x: 833084083
+      y: 1240767479
+      z: 2262174866
+      w: 195246282
 --- !u!1 &1355442983
 GameObject:
   m_ObjectHideFlags: 0
@@ -4833,59 +4813,6 @@ MonoBehaviour:
       y: 1253287789
       z: 1525956744
       w: 1434094250
---- !u!1 &1374044733
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1374044734}
-  - component: {fileID: 1374044735}
-  m_Layer: 0
-  m_Name: Tile_1_-1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1374044734
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1374044733}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1115209445}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1374044735
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1374044733}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
-  _SceneAsset: {fileID: 102900000, guid: eea9c3701b897a542a63c2718c010697, type: 3}
-  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  AutoLoadScene: 1
-  _SceneGUID:
-    Value:
-      x: 121412334
-      y: 1168611505
-      z: 388773538
-      w: 2036338888
 --- !u!4 &1378997545 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8213933009921552898, guid: af00876333d15584da2cd4c777ae644b, type: 3}
@@ -4902,6 +4829,59 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f9dfa5b682dcd46bda6128250e975f58, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!1 &1393380512
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1393380513}
+  - component: {fileID: 1393380514}
+  m_Layer: 0
+  m_Name: Tile_1_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1393380513
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1393380512}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1115209445}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1393380514
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1393380512}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
+  _SceneAsset: {fileID: 102900000, guid: ad87a5d2b1d6e494b9e242224fb55b7f, type: 3}
+  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  AutoLoadScene: 1
+  _SceneGUID:
+    Value:
+      x: 760903898
+      y: 1229876507
+      z: 572796571
+      w: 4155857908
 --- !u!114 &1415860533 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 903221126846708551, guid: 6e3d55a8c1c9a14479c37e52c5f48ddd, type: 3}
@@ -4913,7 +4893,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c6ed250468508ed4f9a92b386f13ce0d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!1 &1470516603
+--- !u!1 &1453102432
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -4921,75 +4901,199 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1470516604}
-  - component: {fileID: 1470516606}
-  - component: {fileID: 1470516605}
+  - component: {fileID: 1453102433}
+  - component: {fileID: 1453102436}
+  - component: {fileID: 1453102435}
+  - component: {fileID: 1453102434}
   m_Layer: 0
-  m_Name: LowPlateau_3
+  m_Name: RandomWorldRiver_RockBanks
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &1470516604
+--- !u!4 &1453102433
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1470516603}
+  m_GameObject: {fileID: 1453102432}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -97.10619, y: 0, z: 83.7959}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 95.29324, y: 0, z: -86.28625}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 400947969}
-  m_Father: {fileID: 1943169058}
+  m_Children: []
+  m_Father: {fileID: 1763264553}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1470516605
+--- !u!114 &1453102434
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1470516603}
+  m_GameObject: {fileID: 1453102432}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
-  sourceFeatureId: RandomWorldLandforms
+  sourceFeatureId: RiverRockBanks
   locked: 0
---- !u!114 &1470516606
+--- !u!114 &1453102435
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1470516603}
+  m_GameObject: {fileID: 1453102432}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 56599cfd5cb34eb40a42b5a49e5c820f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRiverBankChannel
+  river: {fileID: 1763264554}
+  startFractionOfRiver: 0
+  endFractionOfRiver: 1
+  channelDepthMetres: 1
+  bankMarginMetres: -0.8
+--- !u!114 &1453102436
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1453102432}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
   controlPointsLocal:
-  - {x: -7.0759125, y: 9.118103}
-  - {x: -13.434677, y: 3.0590744}
-  - {x: -10.562981, y: -5.753975}
-  - {x: -3.607956, y: -9.852158}
-  - {x: 3.3034363, y: -10.072006}
-  - {x: 11.239601, y: -7.7835007}
-  - {x: 10.895599, y: 0.7459717}
-  - {x: 8.828545, y: 9.186913}
-  - {x: 0.41428375, y: 11.351631}
-  heightMetres: 2.8171873
+  - {x: -10.135742, y: 73.73947}
+  - {x: -11.810097, y: 70.92497}
+  - {x: -13.464874, y: 68.39697}
+  - {x: -14.948219, y: 65.81054}
+  - {x: -16.286255, y: 63.152596}
+  - {x: -17.434074, y: 60.41001}
+  - {x: -18.56466, y: 57.680645}
+  - {x: -19.798386, y: 55.021652}
+  - {x: -20.991219, y: 52.362865}
+  - {x: -21.85315, y: 49.603394}
+  - {x: -22.5149, y: 46.835457}
+  - {x: -23.148773, y: 44.145218}
+  - {x: -23.470154, y: 41.51582}
+  - {x: -23.399513, y: 39.046318}
+  - {x: -23.141762, y: 36.481293}
+  - {x: -22.607101, y: 33.828503}
+  - {x: -21.538734, y: 31.256943}
+  - {x: -20.133942, y: 28.783627}
+  - {x: -18.603706, y: 26.335667}
+  - {x: -16.82386, y: 24.008759}
+  - {x: -14.8446045, y: 21.786629}
+  - {x: -13.005676, y: 19.428871}
+  - {x: -11.23468, y: 16.977936}
+  - {x: -9.494728, y: 14.457474}
+  - {x: -7.841034, y: 11.829376}
+  - {x: -6.4640045, y: 8.988396}
+  - {x: -5.151886, y: 6.077957}
+  - {x: -3.7761307, y: 3.223671}
+  - {x: -2.576889, y: 0.33080292}
+  - {x: -1.5886078, y: -2.6022034}
+  - {x: -0.71784973, y: -5.536133}
+  - {x: 0.10773468, y: -8.448624}
+  - {x: 0.91243744, y: -11.333557}
+  - {x: 1.6914673, y: -14.1927185}
+  - {x: 2.6281738, y: -16.968468}
+  - {x: 3.949417, y: -19.562279}
+  - {x: 5.307434, y: -22.058228}
+  - {x: 6.4803543, y: -24.55037}
+  - {x: 7.674263, y: -26.974022}
+  - {x: 9.170685, y: -29.154335}
+  - {x: 10.966164, y: -31.024864}
+  - {x: 13.032173, y: -32.710983}
+  - {x: 15.184784, y: -34.386856}
+  - {x: 17.299797, y: -36.232903}
+  - {x: 19.491882, y: -38.099426}
+  - {x: 21.926483, y: -39.68032}
+  - {x: 24.54908, y: -41.00267}
+  - {x: 27.232628, y: -42.26728}
+  - {x: 29.897621, y: -43.628105}
+  - {x: 32.5476, y: -45.095818}
+  - {x: 35.248627, y: -46.574577}
+  - {x: 37.935272, y: -48.243507}
+  - {x: 40.56259, y: -50.220634}
+  - {x: 43.0278, y: -52.408836}
+  - {x: 45.31212, y: -54.58909}
+  - {x: 47.555634, y: -56.749046}
+  - {x: 49.72116, y: -58.93966}
+  - {x: 51.678375, y: -60.99299}
+  - {x: 46.09877, y: -66.60189}
+  - {x: 43.845566, y: -64.37263}
+  - {x: 41.675552, y: -62.423134}
+  - {x: 39.660645, y: -60.38993}
+  - {x: 37.760162, y: -58.30494}
+  - {x: 35.87059, y: -56.39489}
+  - {x: 33.655685, y: -54.867424}
+  - {x: 31.236763, y: -53.38192}
+  - {x: 28.740005, y: -51.877953}
+  - {x: 26.204964, y: -50.32618}
+  - {x: 23.658432, y: -48.714012}
+  - {x: 20.930595, y: -47.36158}
+  - {x: 18.190224, y: -45.957497}
+  - {x: 15.587585, y: -44.252632}
+  - {x: 13.009949, y: -42.446617}
+  - {x: 10.471756, y: -40.514168}
+  - {x: 8.011032, y: -38.40001}
+  - {x: 5.632324, y: -36.086884}
+  - {x: 3.3321075, y: -33.58052}
+  - {x: 1.4062042, y: -30.822456}
+  - {x: -0.099487305, y: -27.883636}
+  - {x: -1.3414383, y: -24.89743}
+  - {x: -2.3970642, y: -21.90448}
+  - {x: -3.388153, y: -18.94458}
+  - {x: -4.268051, y: -15.994957}
+  - {x: -5.1931915, y: -13.098907}
+  - {x: -6.0315323, y: -10.214699}
+  - {x: -6.648575, y: -7.302101}
+  - {x: -7.3576126, y: -4.4473343}
+  - {x: -8.097084, y: -1.628685}
+  - {x: -9.059441, y: 1.0836716}
+  - {x: -10.401779, y: 3.5842056}
+  - {x: -11.9817505, y: 5.914093}
+  - {x: -13.525719, y: 8.301773}
+  - {x: -14.986107, y: 10.800392}
+  - {x: -16.451874, y: 13.357002}
+  - {x: -17.959526, y: 15.936142}
+  - {x: -19.599136, y: 18.46334}
+  - {x: -21.344978, y: 20.955238}
+  - {x: -23.031357, y: 23.530647}
+  - {x: -24.55053, y: 26.256622}
+  - {x: -25.856873, y: 29.142372}
+  - {x: -27.156425, y: 32.07981}
+  - {x: -28.274452, y: 35.173573}
+  - {x: -28.82, y: 38.50101}
+  - {x: -28.7434, y: 41.923515}
+  - {x: -28.239853, y: 45.176777}
+  - {x: -27.618416, y: 48.31816}
+  - {x: -26.69815, y: 51.330433}
+  - {x: -25.405693, y: 54.164707}
+  - {x: -24.016777, y: 56.919968}
+  - {x: -22.680527, y: 59.674866}
+  - {x: -21.373032, y: 62.431396}
+  - {x: -19.99685, y: 65.14404}
+  - {x: -18.563232, y: 67.81644}
+  - {x: -17.233536, y: 70.52885}
+  - {x: -15.841385, y: 73.18091}
+  - {x: -14.47467, y: 75.48993}
+  heightMetres: -1
   cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
   parent: {fileID: 0}
-  detailSeed: 1994933641
+  detailSeed: 7919
   ledgeMetres: 3
-  paintsTop: 0
-  topLayer: 2
+  paintsTop: 1
+  topLayer: 0
 --- !u!4 &1484175829 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4885964276552238319, guid: 3f2fd013933a40b4db2ab2df37b5e23b, type: 3}
@@ -5146,7 +5250,7 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 03861dfc8d00abd459062d3c6f074f07, type: 3}
---- !u!1 &1524240068
+--- !u!1 &1522645921
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -5154,51 +5258,49 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1524240069}
-  - component: {fileID: 1524240070}
+  - component: {fileID: 1522645922}
+  - component: {fileID: 1522645923}
   m_Layer: 0
-  m_Name: Tile_0_1
+  m_Name: Ramp
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &1524240069
+--- !u!4 &1522645922
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1524240068}
+  m_GameObject: {fileID: 1522645921}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1115209445}
+  m_Father: {fileID: 17703541}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1524240070
+--- !u!114 &1522645923
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1524240068}
+  m_GameObject: {fileID: 1522645921}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
+  m_Script: {fileID: 11500000, guid: 252fb6b1541c3084b9390be6d082eacd, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
-  _SceneAsset: {fileID: 102900000, guid: 3dfdde71f0ff88c4b9d54805c4699536, type: 3}
-  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  AutoLoadScene: 1
-  _SceneGUID:
-    Value:
-      x: 401465299
-      y: 1284046607
-      z: 1350851995
-      w: 1666815564
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRamp
+  controlEdgeIndex: 4
+  alongEdge01: 0.5
+  widthMetres: 3
+  runMetres: 5.2407937
+  protrudes: 1
+  kind: 1
+  runsClockwise: 0
 --- !u!1 &1534816469
 GameObject:
   m_ObjectHideFlags: 0
@@ -5320,59 +5422,6 @@ MonoBehaviour:
       BarrelClipping: 0.25
       Anamorphism: 0
   BlendHint: 0
---- !u!1 &1540820654
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1540820655}
-  - component: {fileID: 1540820656}
-  m_Layer: 0
-  m_Name: Tile_-1_1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1540820655
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1540820654}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1115209445}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1540820656
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1540820654}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
-  _SceneAsset: {fileID: 102900000, guid: 8174be19bf38c3943837a7d3d111fea3, type: 3}
-  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  AutoLoadScene: 1
-  _SceneGUID:
-    Value:
-      x: 2448115480
-      y: 1228702715
-      z: 1031435139
-      w: 988746013
 --- !u!224 &1558628099 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 846241076848026433, guid: 3b8ce4ae8bd53dc4ea03c69e66d7786b, type: 3}
@@ -5589,7 +5638,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.UI::TradeOrdersHudUI
   hudDocument: {fileID: 1638209200}
   library: {fileID: 11400000, guid: f119b4738280f8d47a3a052cd7985d87, type: 2}
---- !u!1 &1698829065
+--- !u!1 &1659958076
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -5597,74 +5646,102 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1698829066}
-  - component: {fileID: 1698829068}
-  - component: {fileID: 1698829067}
+  - component: {fileID: 1659958077}
+  - component: {fileID: 1659958078}
   m_Layer: 0
-  m_Name: LowPlateau_0
+  m_Name: Ramp
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &1698829066
+--- !u!4 &1659958077
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1698829065}
+  m_GameObject: {fileID: 1659958076}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -94.89538, y: 0, z: -29.302946}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1774630821}
-  m_Father: {fileID: 1943169058}
+  m_Children: []
+  m_Father: {fileID: 1196114312}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1698829067
+--- !u!114 &1659958078
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1698829065}
+  m_GameObject: {fileID: 1659958076}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
+  m_Script: {fileID: 11500000, guid: 252fb6b1541c3084b9390be6d082eacd, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
-  sourceFeatureId: RandomWorldLandforms
-  locked: 0
---- !u!114 &1698829068
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRamp
+  controlEdgeIndex: 4
+  alongEdge01: 0.5
+  widthMetres: 3
+  runMetres: 7.0429683
+  protrudes: 1
+  kind: 1
+  runsClockwise: 1
+--- !u!1 &1681406959
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1681406960}
+  - component: {fileID: 1681406961}
+  m_Layer: 0
+  m_Name: Tile_0_0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1681406960
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1681406959}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1115209445}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1681406961
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1698829065}
+  m_GameObject: {fileID: 1681406959}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
+  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: -11.9164505, y: 0.5574341}
-  - {x: -6.4443207, y: -4.155016}
-  - {x: -0.62374115, y: -8.408567}
-  - {x: 7.469635, y: -6.2844105}
-  - {x: 10.6502, y: -0.55737495}
-  - {x: 7.6194534, y: 5.1700516}
-  - {x: 0.19670868, y: 8.199476}
-  - {x: -6.9515076, y: 5.478409}
-  heightMetres: 2.0963175
-  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 785398481
-  ledgeMetres: 3
-  paintsTop: 0
-  topLayer: 2
+  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
+  _SceneAsset: {fileID: 102900000, guid: 799f6cc9094183d4b9f3a385a8229ebd, type: 3}
+  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  AutoLoadScene: 1
+  _SceneGUID:
+    Value:
+      x: 2630285719
+      y: 1295520912
+      z: 1480212379
+      w: 3689489034
 --- !u!1 &1716599629
 GameObject:
   m_ObjectHideFlags: 0
@@ -5791,7 +5868,7 @@ Transform:
   - {fileID: 934048077}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1774630820
+--- !u!1 &1763264552
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -5799,130 +5876,208 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1774630821}
-  - component: {fileID: 1774630822}
+  - component: {fileID: 1763264553}
+  - component: {fileID: 1763264555}
+  - component: {fileID: 1763264554}
   m_Layer: 0
-  m_Name: Ramp
+  m_Name: RandomWorldRiver
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &1774630821
+--- !u!4 &1763264553
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1774630820}
+  m_GameObject: {fileID: 1763264552}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1698829066}
+  m_Children:
+  - {fileID: 1453102433}
+  m_Father: {fileID: 540402159}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1774630822
+--- !u!114 &1763264554
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1774630820}
+  m_GameObject: {fileID: 1763264552}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 252fb6b1541c3084b9390be6d082eacd, type: 3}
+  m_Script: {fileID: 11500000, guid: 8493fee4794ec534b8d8f140654636f9, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRamp
-  controlEdgeIndex: 4
-  alongEdge01: 0.5
-  widthMetres: 3
-  runMetres: 5.2407937
-  protrudes: 1
-  kind: 1
-  runsClockwise: 0
---- !u!1 &1791012818
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1791012819}
-  - component: {fileID: 1791012821}
-  - component: {fileID: 1791012820}
-  m_Layer: 0
-  m_Name: LowPlateau_8
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1791012819
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1791012818}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 67.78345, y: 0, z: 127.41869}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1943169058}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1791012820
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRiver
+  profile: {fileID: 11400000, guid: d4b1b2fa8bd0e5a44acf05453b26e498, type: 2}
+  startWaterLevelMetres: NaN
+  priority: 0
+  knotWidthsMetres: []
+--- !u!114 &1763264555
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1791012818}
+  m_GameObject: {fileID: 1763264552}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
+  m_Script: {fileID: 11500000, guid: dab5c7d4c32e743048dfca98e2d5914f, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
-  sourceFeatureId: RandomWorldLandforms
-  locked: 0
---- !u!114 &1791012821
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1791012818}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: 0.38842773, y: -14.746819}
-  - {x: 8.278809, y: -14.693283}
-  - {x: 15.218399, y: -11.914917}
-  - {x: 15.164856, y: -4.024544}
-  - {x: 15.1113205, y: 3.8658218}
-  - {x: 13.4326935, y: 11.050331}
-  - {x: 5.1740494, y: 11.081306}
-  - {x: -3.085846, y: 11.081306}
-  - {x: -11.345757, y: 11.081306}
-  - {x: -18.68534, y: 9.282188}
-  - {x: -17.038067, y: 1.9614639}
-  - {x: -11.034828, y: 0.5665741}
-  - {x: -8.327175, y: -6.397339}
-  - {x: -3.2515182, y: -8.193367}
-  heightMetres: 3
-  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 1147514041
-  ledgeMetres: 3
-  paintsTop: 0
-  topLayer: 0
+  m_EditorClassIdentifier: Unity.Splines::UnityEngine.Splines.SplineContainer
+  m_Spline:
+    m_EditModeType: 1
+    m_Knots: []
+    m_MetaData: []
+    m_Closed: 0
+    m_IntData:
+      m_Data: []
+    m_FloatData:
+      m_Data: []
+    m_Float4Data:
+      m_Data: []
+    m_ObjectData:
+      m_Data: []
+  m_Splines:
+  - m_EditModeType: 1
+    m_Knots:
+    - Position:
+        x: 83.026855
+        y: 0
+        z: -11.68721
+      TangentIn:
+        x: -0
+        y: -0
+        z: -3.7784367
+      TangentOut:
+        x: 0
+        y: 0
+        z: 3.7784367
+      Rotation:
+        value:
+          x: 0
+          y: 0.98167604
+          z: 0
+          w: -0.19055754
+    - Position:
+        x: 68.89053
+        y: 0
+        z: -46.727512
+      TangentIn:
+        x: -0
+        y: -0
+        z: -11.551401
+      TangentOut:
+        x: 0
+        y: 0
+        z: 11.854603
+      Rotation:
+        value:
+          x: 0
+          y: 0.99962264
+          z: 0
+          w: 0.027470792
+    - Position:
+        x: 87.73635
+        y: 0
+        z: -81.77593
+      TangentIn:
+        x: -0
+        y: -0
+        z: -13.183365
+      TangentOut:
+        x: 0
+        y: 0
+        z: 13.069037
+      Rotation:
+        value:
+          x: 0
+          y: 0.9765823
+          z: 0
+          w: 0.21514426
+    - Position:
+        x: 102.02371
+        y: 0
+        z: -118.17934
+      TangentIn:
+        x: -0
+        y: -0
+        z: -12.453364
+      TangentOut:
+        x: 0
+        y: 0
+        z: 12.453365
+      Rotation:
+        value:
+          x: 0
+          y: 0.9437507
+          z: 0
+          w: 0.33065778
+    - Position:
+        x: 134.3705
+        y: 0
+        z: -140.15712
+      TangentIn:
+        x: -0
+        y: -0
+        z: -9.708012
+      TangentOut:
+        x: 0
+        y: 0
+        z: 5.7995396
+      Rotation:
+        value:
+          x: 0
+          y: 0.90453666
+          z: 0
+          w: 0.42639595
+    - Position:
+        x: 144.26509
+        y: 0
+        z: -150
+      TangentIn:
+        x: -0
+        y: -0
+        z: -1.3956549
+      TangentOut:
+        x: 0
+        y: 0
+        z: 1.3956549
+      Rotation:
+        value:
+          x: 0
+          y: 0.9233774
+          z: 0
+          w: 0.38389337
+    m_MetaData:
+    - Mode: 0
+      Tension: 0.5
+    - Mode: 0
+      Tension: 0.5
+    - Mode: 0
+      Tension: 0.5
+    - Mode: 0
+      Tension: 0.5
+    - Mode: 0
+      Tension: 0.5
+    - Mode: 0
+      Tension: 0.5
+    m_Closed: 0
+    m_IntData:
+      m_Data: []
+    m_FloatData:
+      m_Data: []
+    m_Float4Data:
+      m_Data: []
+    m_ObjectData:
+      m_Data: []
+  m_Knots:
+    m_KnotsLink: []
 --- !u!1 &1820419637
 GameObject:
   m_ObjectHideFlags: 0
@@ -5975,6 +6130,59 @@ MonoBehaviour:
   choiceButtonLabels: []
   sequenceAssets:
   - {fileID: 11400000, guid: 3c628b18df8a5c748b2cbcb824a61100, type: 2}
+--- !u!1 &1854298109
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1854298110}
+  - component: {fileID: 1854298111}
+  m_Layer: 0
+  m_Name: Tile_-1_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1854298110
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1854298109}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1115209445}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1854298111
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1854298109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
+  _SceneAsset: {fileID: 102900000, guid: 8174be19bf38c3943837a7d3d111fea3, type: 3}
+  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  AutoLoadScene: 1
+  _SceneGUID:
+    Value:
+      x: 2448115480
+      y: 1228702715
+      z: 1031435139
+      w: 988746013
 --- !u!1 &1854889608
 GameObject:
   m_ObjectHideFlags: 0
@@ -6036,200 +6244,6 @@ MonoBehaviour:
   tensionMusic: {fileID: 8300000, guid: 7e100415a60abe84a9e03d852a7b1987, type: 3}
   combatMusic: {fileID: 8300000, guid: 14c607822eaded44d9d44f37627fecf1, type: 3}
   musicCrossfadeSpeed: 1.5
---- !u!1 &1884358519
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1884358520}
-  m_Layer: 0
-  m_Name: RandomWorldWater
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1884358520
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1884358519}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 137443255}
-  - {fileID: 1904821705}
-  - {fileID: 1025727858}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1889823257
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1889823258}
-  - component: {fileID: 1889823260}
-  - component: {fileID: 1889823259}
-  m_Layer: 0
-  m_Name: LowPlateau_5
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1889823258
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1889823257}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -88.338, y: 0, z: 36.63201}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1943169058}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1889823259
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1889823257}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
-  sourceFeatureId: RandomWorldLandforms
-  locked: 0
---- !u!114 &1889823260
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1889823257}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e2bccf085ca70e43bae7fbd57d4c8b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainPlateau
-  controlPointsLocal:
-  - {x: -3.4901276, y: -19.960136}
-  - {x: 4.0550385, y: -19.738008}
-  - {x: 10.993332, y: -17.813953}
-  - {x: 12.080154, y: -11.750273}
-  - {x: 19.005798, y: -9.78894}
-  - {x: 20.105255, y: -3.762535}
-  - {x: 27.01876, y: -1.7641907}
-  - {x: 26.344078, y: 5.557705}
-  - {x: 19.065483, y: 6.2470284}
-  - {x: 18.889328, y: 13.775017}
-  - {x: 18.660599, y: 21.203213}
-  - {x: 11.396027, y: 22.152142}
-  - {x: 3.85083, y: 22.374256}
-  - {x: 0.9301834, y: 15.800182}
-  - {x: 0.85378265, y: 8.298698}
-  - {x: 0.8390045, y: 0.80436707}
-  - {x: -3.2502975, y: -1.2304688}
-  - {x: -10.752602, y: -1.1500053}
-  - {x: -12.45533, y: 3.4448051}
-  - {x: -18.780533, y: 6.847107}
-  - {x: -26.275131, y: 6.866192}
-  - {x: -31.162003, y: 1.7604752}
-  - {x: -27.057915, y: -4.0824356}
-  - {x: -23.162003, y: -6.267601}
-  - {x: -19.029984, y: -12.085323}
-  - {x: -11.51532, y: -11.947834}
-  - {x: -7.1565704, y: -13.7896}
-  heightMetres: 3
-  cliffStyle: {fileID: 11400000, guid: ed68d631d7894a64bbe85fd0ddf93c13, type: 2}
-  parent: {fileID: 0}
-  detailSeed: 4232946179
-  ledgeMetres: 3
-  paintsTop: 0
-  topLayer: 0
---- !u!1 &1904821704
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1904821705}
-  - component: {fileID: 1904821707}
-  - component: {fileID: 1904821706}
-  m_Layer: 0
-  m_Name: Pond_1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1904821705
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1904821704}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1884358520}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1904821706
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1904821704}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1d117b078da80df4f971c1d042b11ded, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainGeneratedMarker
-  sourceFeatureId: RandomWorldLandforms
-  locked: 0
---- !u!114 &1904821707
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1904821704}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3f947b8d612836343b9410bfc8660e06, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainWaterBody
-  waterLevelMetres: 3.9601643
-  boundsMin: {x: -132.28065, y: -46.039837, z: 102.75392}
-  boundsMax: {x: -110.56706, y: 53.960163, z: 126.02273}
-  profile: {fileID: 11400000, guid: d4b1b2fa8bd0e5a44acf05453b26e498, type: 2}
-  fitsHollow: {fileID: 161189426}
-  waterBelowRimMetres: 0.3
-  priority: 0
 --- !u!1 &1914288234
 GameObject:
   m_ObjectHideFlags: 0
@@ -6389,50 +6403,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1918555193}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &1943169057
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1943169058}
-  m_Layer: 0
-  m_Name: Plateaus
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1943169058
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1943169057}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1698829066}
-  - {fileID: 216989400}
-  - {fileID: 887828146}
-  - {fileID: 1470516604}
-  - {fileID: 536208865}
-  - {fileID: 1889823258}
-  - {fileID: 893302705}
-  - {fileID: 787795340}
-  - {fileID: 1791012819}
-  - {fileID: 1065309195}
-  - {fileID: 73659980}
-  - {fileID: 588054415}
-  - {fileID: 161189428}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2000110224
 GameObject:
   m_ObjectHideFlags: 0
@@ -6502,6 +6472,38 @@ MonoBehaviour:
   m_PivotReferenceSize: 0
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+--- !u!1 &2004678720
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2004678721}
+  m_Layer: 0
+  m_Name: FarmWalls
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2004678721
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2004678720}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1114019624}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2025466353
 GameObject:
   m_ObjectHideFlags: 0
@@ -6610,6 +6612,57 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f9dfa5b682dcd46bda6128250e975f58, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!1 &2036616731
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2036616732}
+  - component: {fileID: 2036616733}
+  m_Layer: 0
+  m_Name: Ramp
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2036616732
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2036616731}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 580379586}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2036616733
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2036616731}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 252fb6b1541c3084b9390be6d082eacd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.MonoBehaviours::TerrainRamp
+  controlEdgeIndex: 6
+  alongEdge01: 0.5
+  widthMetres: 3
+  runMetres: 6.0189514
+  protrudes: 1
+  kind: 1
+  runsClockwise: 0
 --- !u!4 &2075485434 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 37231167786880501, guid: 03861dfc8d00abd459062d3c6f074f07, type: 3}
@@ -6657,59 +6710,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2108780833
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2108780834}
-  - component: {fileID: 2108780835}
-  m_Layer: 0
-  m_Name: Tile_-1_-1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &2108780834
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2108780833}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1115209445}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2108780835
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2108780833}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 45a335734b1572644a6a5d09d87adc65, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Scenes::Unity.Scenes.SubScene
-  _SceneAsset: {fileID: 102900000, guid: 05d25966815e33741880b279550de754, type: 3}
-  _HierarchyColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  AutoLoadScene: 1
-  _SceneGUID:
-    Value:
-      x: 1721052496
-      y: 1194583320
-      z: 2536179841
-      w: 1165938773
 --- !u!1001 &234216395973365026
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8213,8 +8213,8 @@ SceneRoots:
   - {fileID: 4995071216063961432}
   - {fileID: 1056881644}
   - {fileID: 293418715}
-  - {fileID: 1943169058}
-  - {fileID: 1884358520}
-  - {fileID: 111757814}
-  - {fileID: 759171874}
-  - {fileID: 26144791}
+  - {fileID: 125261886}
+  - {fileID: 540402159}
+  - {fileID: 807121239}
+  - {fileID: 902913399}
+  - {fileID: 2004678721}

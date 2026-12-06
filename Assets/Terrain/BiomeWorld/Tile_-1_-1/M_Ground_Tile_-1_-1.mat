@@ -105,7 +105,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _WallFieldTex:
-        m_Texture: {fileID: -440005545568795903, guid: 9296a647122800c4faedb7fec253d79d, type: 2}
+        m_Texture: {fileID: -1718699090369273653, guid: 9296a647122800c4faedb7fec253d79d, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
