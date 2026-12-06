@@ -133,13 +133,14 @@ namespace DotsAnimationToolkit.Editor
         public void LoadRecipe(TexturePackRecipeAsset recipe)
         {
             isRestoringGraph = true;
+            // Before the load: the load raises GraphChanged, and an unassigned size would be replaced by the largest source's.
+            resolutionAssigned = recipe.HasAnySource;
             Graph.LoadFromRecipe(recipe);
             isRestoringGraph = false;
 
             LoadedRecipe = recipe;
             outputAssetPath = recipe.outputAssetPath;
             Graph.OutputNode.SetOutputPathLabel(outputAssetPath);
-            resolutionAssigned = recipe.HasAnySource;
             hasUnsavedChanges = false;
             RefreshRecipeLabel();
             Sidebar.Recipes.SetSelectedRecipe(recipe);
