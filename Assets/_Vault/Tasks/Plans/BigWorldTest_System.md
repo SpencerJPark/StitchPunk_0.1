@@ -1,0 +1,163 @@
+---
+status: SPEC written 2026-12-06 with the owner away. Phase 0 (build the world as the tools stand, measure) is run the same day; its numbers are in section 9. Nothing else is built. Every `← DECISION` below was taken in place of an owner call and is listed again in section 10.
+source: Raw/TenByTenWorld_ZoomTest_2026-12-06.md (the owner's words)
+builds on: Tasks/Plans/TerrainWorkbench_Run_Ledger.md entry 11 (state of the terrain tools), Memories/Code/Terrain.md
+captures: Tasks/Captures/BigWorldTest_<date>/NN_<what_it_shows>.png
+names verified against: main at b32a70f7 (2026-12-06). If a name has drifted, grep and note it in the log.
+---
+
+# Big World Test: a world you can zoom all the way out of and never see the edge
+
+## 1. Context: what the owner asked for
+
+> After we get to a good point of optimization and balancing visuals, I'd like to do a proper test on a 10X10 world, the idea
+> is that the front and sides are ocean so that's what you see and the back area is the horizon. [...] in the extreme zoom
+> out you can see further. At no point do I want the player to see the edge of the world. I need it to be performant and look
+> good, so maybe units outside the 3 by 3 fade, they use less animations like their faces don't need to update since they
+> are so small, various other things should have lods and mips, this is the idea. Extreme zoom out and in
+
+Three promises, each with its own proof:
+1. **Never see the edge.** At every allowed camera position and zoom, no pixel shows the clear colour or the cut end of the ground.
+2. **Performant.** Counted costs stay inside the platform budgets at close, default and extreme zoom, and while crossing the world.
+3. **Looks good at both ends.** Extreme zoom-out reads as a land in a sea under a horizon; extreme zoom-in holds up on a unit's face.
+
+What exists (do not rebuild): tile streaming in a ring round the focus (`TerrainStreamingSystem`, load 1 / unload 2, look-ahead);
+the far-view stand-in (`Strategic_*` chunks, residency texture so a missing tile never shows sky); the zoom rig
+(`StrategicZoomState`, `StrategicZoomProfile`: `visualLoadRadiusTiles`, zoomed scales for wanderers, hordes, vehicles, landmarks, the
+player); abstract simulation for units on unloaded tiles (`AbstractTransitionSystem`: simulated, not drawn); the grass carpet's
+thinning rule; budgets per tier (`TerrainPlatformProfile`); the world builder with a per-stage timer (`TerrainBuildStageTimer`).
+
+What does not exist: any sea or coast in the generator, a horizon, a camera limit tied to the world's size, a detail rule for
+units that are drawn but far, LODs for props, a route-driven cost test.
+
+## 2. Skills Needed
+
+`dots-system-scaffold` (unit detail tier system), `dots-authoring-baker` (world bounds authoring), `dots-test` (frustum and tier
+fixtures), `shader-edit` (ocean and horizon), `urp-postprocessing` (distance haze, only if section 5.3 needs it),
+`worktree-run` (Phases 1, 3 and 4 touch different files and can run in parallel).
+
+## 3. Decisions on the shape of the world
+
+- **BW-D1 Size: 11 x 11 tiles (1.1 km square), not 10 x 10.** ← DECISION. The builder only makes odd sizes so the camp sits on
+  a centre tile (`TerrainTestWorldBuilder.BuildWorld` refuses an even side). 121 tiles is the nearest size and slightly harder.
+- **BW-D2 "Front" is south.** ← DECISION. The gameplay camera looks north (the sun rule in `Terrain.md` already assumes it:
+  shadows fall south, toward the camera). So: sea on the south, east and west edges; horizon on the north edge.
+- **BW-D3 The land ends inside the world, the world does not end at the land.** The outer ring of tiles is coast and sea
+  floor, not a cliff at the last tile. The generator gets a **coast falloff**: a height mask that pulls the ground under sea
+  level over the last 150 m toward the south, east and west edges, with a beach band where it crosses the water line.
+  The player cannot walk past the beach (deep water is already a nav wall).
+- **BW-D4 The sea is one object, not tiles.** One large water surface (the existing `Painted/Water` look, far-field variant)
+  centred on the focus and snapped to a coarse grid, reaching past the far clip. It costs the same at any world size and has
+  no edge to see. Tiles under it carry only the sea floor near the shore.
+- **BW-D5 The horizon is terrain plus a backdrop.** ← DECISION. North edge: the generator raises a ridge across the last
+  two tile rows (mountains the player cannot climb: slope is already a nav wall above 45 degrees), and behind it a backdrop
+  ring of silhouette cards with distance haze closes the view. No skybox change. The alternative (sea on all four sides, an
+  island) is simpler and is the fallback if the ridge reads badly; the owner's words ask for a horizon, so the ridge is first.
+- **BW-D6 The camera is kept where the promise holds.** `StrategicRigDriver` gets a **focus limit**: the focus point may not
+  leave a rectangle inset from the world's edge, and the inset is computed, not typed: from the rig's largest pull-back and
+  field of view, the ground footprint of the view at full zoom-out must stay inside "land + sea + ridge". The player unit is
+  already stopped by the beach and the ridge; the limit matters for the free camera and for the caravan near a shore.
+- **BW-D7 The test world is generated and git-ignored** (`Assets/Terrain/_BigWorld/`, `Assets/Scenes/_BigWorld.unity`), like
+  `_BiomeTest`. ← DECISION. 121 tiles are about 3 GB on disk and the repo is public; the seed in section 9 rebuilds it.
+
+## 4. Decisions on cost falling with distance
+
+One rule decides detail everywhere: **Chebyshev tile distance from the focus tile**, the same measure streaming uses.
+
+| Ring | Tiles | Ground | Plants | Props and trees | Units |
+|---|---|---|---|---|---|
+| Near | the 3 x 3 | real tiles | full carpet | full | full |
+| Mid | out to the visual load radius (`maxVisualLoadRadiusTiles`: 3 PC) | real tiles | thinned by the existing rule | card LOD, no small dressing | reduced (below) |
+| Far | beyond | stand-in chunks | none, tone only | canopy and landmark cards baked into the stand-in | not drawn, except marks |
+
+- **BW-D8 Units outside the 3 x 3: reduced, then gone.** ← DECISION (the owner said "maybe").
+  A drawn unit in the Mid ring: no face or small-part updates, body animation sampled at a third of the rate, no shadow, no
+  health bar, no foot dust; it fades out over the last half tile before its tile unloads, and fades in the same way. A unit on
+  an unloaded tile is abstract and not drawn (as today). At strategic zoom the existing zoomed scales keep hordes, vehicles,
+  landmarks and the player readable; a lone wanderer is allowed to vanish.
+- **BW-D9 The tier is data on the unit, written by one system.** A `UnitDetailTier` component (byte: 0 near, 1 mid) on every
+  brain unit, written by `UnitDetailTierSystem` in `TerrainSystemGroup` after `AbstractTransitionSystem` (it already knows each
+  unit's tile and the focus tile). Consumers read it; nothing else decides distance. No request entity, no singleton: it is
+  per-unit state that changes rarely, so the system writes only on change. ← DECISION (entry pattern and group placement).
+- **BW-D10 The animation toolkit must not learn about the game.** The package cannot name game types, so the seam is a
+  toolkit-side `AnimationDetailLevel` component the game writes from `UnitDetailTier` (data-shaped seam, as
+  `Editor.md` describes for direction sets). Phase 3 starts with a probe of what the toolkit can already skip per actor.
+- **BW-D11 Props and trees get two LODs, not a chain.** Near and Mid draw what they draw today; the Far ring draws nothing
+  live: tree canopy and landmark silhouettes are baked into the stand-in when `Bake Strategic Layer` runs (WF-9 in
+  `WorldFeatures_System.md` wanted this; it is pulled in here). ← DECISION.
+- **BW-D12 Mips: measure before building.** Texture streaming and mip bias only if Phase 0 shows texture memory or sampling
+  cost is the limit. The run's own history says to distrust guesses here (the far-view cost turned out to be resident tiles
+  and loose decals, not the carpet).
+- **BW-D13 Extreme zoom-in is a look pass, not a system.** A capture set at the closest camera on a unit, a cliff, grass and
+  water, judged for texel density and edge quality, with fixes listed per asset. No new tech until that list exists.
+
+## 5. Proofs (each phase ends on one of these, never on a green compile)
+
+- **5.1 Edge proof (automatic).** `BigWorldEdgeProbe` (Editor, play mode): walks the focus limit's rectangle at 24 points and
+  the centre, at zoom mix 0, 0.5 and 1, renders with a magenta clear colour and counts magenta pixels. Pass = 0 at every
+  sample. The sample set and the worst frame are saved as captures.
+- **5.2 Cost proof (counted).** `BigWorldCostRun` (Editor, play mode): a fixed route (caravan from the camp to the south
+  beach, along it, north to the ridge, back), then three zoom cycles at the centre. Records per second: SetPass, draw calls,
+  vertices, triangles, frame time, loaded tile count, resident texture and mesh memory, the worst frame in each tile
+  crossing. Reports the worst and the median against `TerrainPlatformProfile` for PC, Deck and Switch. Counts are judged on
+  every tier; frame time is only meaningful on the dev PC.
+- **5.3 Look proof (captures).** Close, default and extreme zoom-out from the centre, from a beach and from under the ridge;
+  the extreme zoom-in set of BW-D13. Judged by the owner; the director lists what looks wrong first.
+
+## 6. Data model
+
+- `TerrainGenerationProfile`: `coastFalloff` (enabled, sea level metres, falloff width metres, which edges are sea), `horizonRidge`
+  (enabled, edge, height metres, depth in tiles). Empty = today's output, so no existing world changes.
+- `TerrainWorldAuthoring` (already bakes the streaming singleton): add the world's land rectangle and sea level, baked as
+  `TerrainWorldBounds`. The camera limit and the sea object read it.
+- `UnitDetailTier : IComponentData { byte tier }` (Components), baked on brain units by `UnitBakingUtil.BakeRequirements`.
+- Toolkit: `AnimationDetailLevel : IComponentData { byte level }` in the package runtime (level 0 = everything).
+- `StrategicRigSettings`: `focusLimitInsetMetres` is computed at rig start from the bounds and the rig; no authored number.
+
+## 7. Systems and tools
+
+| Piece | Where | Notes |
+|---|---|---|
+| Coast falloff and ridge in the generator | `Editor/Terrain/TerrainProceduralGenerator.cs`, `Data/Terrain/TerrainGenerationProfile.cs` | world-space, so tile seams agree; after flat areas, before valleys (see the valley order trap in `Terrain.md`) |
+| Sea object | new `MonoBehaviours/Terrain/TerrainSeaSurface.cs`, `Painted/Water` far-field variant | follows the focus on a coarse grid; one draw |
+| Horizon backdrop | new `MonoBehaviours/Terrain/TerrainHorizonBackdrop.cs` + card art from the template writer | placeholder silhouettes made by the tools |
+| World bounds bake | `Authoring/Terrain/TerrainWorldAuthoring.cs`, `Components/` | `[BakingVersion]` bump |
+| Camera focus limit | `MonoBehaviours/` strategic rig driver | computed inset; fixture on the pure footprint maths |
+| `UnitDetailTierSystem` | `Systems/TerrainSystemGroup/` | writes on change only; `[UpdateAfter(typeof(AbstractTransitionSystem))]` |
+| Detail consumers | animation seam system (game side), shadow and health-bar presentation | each reads the tier; none measures distance |
+| Canopy and landmarks in the stand-in | `Editor/Terrain/Strategic/` | baked, no runtime cost |
+| `BigWorldEdgeProbe`, `BigWorldCostRun` | `Editor/Terrain/BigWorld/` | the two automatic proofs |
+
+## 8. Phases
+
+- **Phase 0. Build the world as the tools stand and measure.** No new code. Build 11 x 11 with the existing generator,
+  record build time per stage, disk size, then in play: counters at close, default and full zoom-out at the centre and near
+  an edge, loaded tiles, memory, and a capture of the edge as it looks today. Result: section 9. This decides the order below.
+- **Phase 1. World shape** [parallel-safe]: BW-D3, BW-D5 in the generator; fixtures (the ground along the south, east and
+  west edges is below sea level at every sample; the ridge row is above the nav slope limit; seams agree); rebuild; capture.
+- **Phase 2. Sea, backdrop, bounds, camera limit**: BW-D4, BW-D5 backdrop, BW-D6; proof 5.1 must pass.
+- **Phase 3. Unit detail tier** [parallel-safe]: toolkit probe first, then BW-D8 to BW-D10; fixture (tier follows the focus
+  tile; written only on change); counted saving in a crowd scene reported before and after.
+- **Phase 4. Far props** [parallel-safe]: BW-D11; stand-in memory re-checked against `maxStrategicLayerMegabytes`.
+- **Phase 5. The proper test**: proofs 5.2 and 5.3 on the finished world; the report goes in section 9 and to the owner.
+- **Phase 6. Extreme zoom-in pass**: BW-D13 list, then fixes by asset.
+- **Build debt found on the way in** (do first if Phase 0 says the build is the blocker): the world build's largest stages
+  (`TerrainBuildStageTimer`: creating tile scenes, grass set-up, fast travel bake) and the Editor's memory growth across builds.
+
+## 9. Phase 0 results
+
+(filled in by the Phase 0 run; see below)
+
+## 10. Open decisions (defaults above apply until answered)
+
+- [ ] **BW-Q1** How far may the camera pull out and tilt at the extreme? Today's rig is measured in section 9; if you want
+      further, the sea and ridge margins grow with it.
+- [ ] **BW-Q2** Far units: fade to nothing (BW-D8), or keep a simple mark for every unit?
+- [ ] **BW-Q3** Which platform sets the pass mark? Default: counts must pass the Switch budgets, frame time is judged on PC.
+- [ ] **BW-Q4** Horizon as a ridge with a backdrop (BW-D5), or an island with sea all round?
+- [ ] **BW-Q5** Is 11 x 11 acceptable in place of 10 x 10 (BW-D1)?
+- [ ] **BW-Q6** Should the big world live in git (about 3 GB) or stay generated from its seed (BW-D7)?
+
+## 11. Log
+
+- 2026-12-06: spec written; Phase 0 started.
