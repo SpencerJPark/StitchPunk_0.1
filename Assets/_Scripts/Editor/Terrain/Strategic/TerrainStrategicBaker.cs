@@ -395,7 +395,13 @@ public static class TerrainStrategicBaker
                 EditorUtility.SetDirty(existing);
             }
             alreadyLinked.Add(existing.SceneAsset);
-            existing.AutoLoadScene = true;
+            // Only the far-view chunks: this loop also meets every Tile_* subscene, and an auto-loaded tile never unloads
+            // (it left all 121 tiles of the big world resident while streaming reported nine).
+            if (chunkScenes.Contains(existing.SceneAsset) && !existing.AutoLoadScene)
+            {
+                existing.AutoLoadScene = true;
+                EditorUtility.SetDirty(existing);
+            }
         }
 
         foreach (SceneAsset chunkScene in chunkScenes)

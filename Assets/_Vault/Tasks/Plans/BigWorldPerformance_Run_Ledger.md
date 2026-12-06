@@ -13,3 +13,49 @@ Run spec: `Tasks/Plans/BigWorldPerformance_Run.md`. Baseline: `Tasks/Plans/BigWo
 - Nothing is built. First work: section 4 (the harness and the missing baselines), then lever L1.
 - Two sweeps run ahead of the run (in the run spec under L1): shadow reach 2,500 -> 1,050 m gives 14.7 -> 9.9 M triangles; cascades 4 -> 2 -> 1 give 14.7 -> 9.7 -> 8.3 M; shadows off 3.0 M. One cascade still draws about 5.3 M triangles of casters: the lever is the casters, not the map. Profile cap and cascade count were restored (2,500 m, 4).
 - Owner, later the same day: the goal is the Switch; the zoomed-out view is one of the main ways the player moves through the world and must look nice and be performant; nothing too small to see needs rendering. The run spec now makes the Switch tier the pass mark, adds a screen-size rule, and puts the stand-in's own look first on that tier (its view radius is 1). The baseline above is PC tier: the Switch far view has not been measured or looked at.
+
+## Entry 1 (2026-12-06): the baseline was measured on a world that never streamed
+
+- **Finding.** Every tile SubScene in `_BigWorld.unity` had `AutoLoadScene` on (126 of 126; BiomeWorld and GrassSandbox are the same, 14 of 14; RandomWorld is right). So all 121 tiles loaded at start and stayed: the streaming buffer said "9 loaded" while 121 tile sections held 85,151 entities. The Phase 0 "far view" (12 to 15 M triangles, 81 to 87 k entities, trees to the horizon) was 121 real tiles drawn into four cascades, not the view a streamed world gives. The "18 k then 87 k entities" was the tiles still loading, not the zoom.
+- **Fix to the world (data only, scene is git-ignored):** `AutoLoadScene` off on the 121 `Tile_*` SubScenes, scene saved. The builder fault that left it on is being traced (verifier); the code fix follows as its own entry.
+- **True numbers, dev PC, Editor play, 1920 x 1080, centre, hand probes (the harness is being built):**
+
+  | View | SetPass | Draw calls | Triangles | Entities | Tile sections |
+  |---|---|---|---|---|---|
+  | Default zoom, PC tier | 76 | 354 | 0.79 M | 8.3 k | 9 |
+  | Full zoom-out, PC tier (shadow reach 2,160 m) | 85 | 781 | 2.38 M | 8.3 k | 9 |
+  | Full zoom-out, PC tier, sun shadows off | 69 | 554 | 0.80 M | | |
+  | Full zoom-out, **Switch tier** (reach 1,500 m) | 88 | 707 | 2.18 M | 8.3 k | 9 |
+  | Full zoom-out, Switch tier, grass carpet off | 86 | 528 | 2.13 M | | |
+
+  Against the Switch target (60 / 300 / 1.5 M) the far view is over on all three, but by a factor of 1.5 to 2.4, not 10.
+- **Two more facts the run spec had wrong.** (1) No runtime code reads `maxVisualLoadRadiusTiles` or `StrategicZoomProfile.visualLoadRadiusTiles`: the real ring is the streaming radius (1, so 3 x 3) on every tier. (2) No `Resources/TerrainPlatformProfile_Active` asset exists, so every run is the PC preset; the Switch rows above come from a preset swapped in for the measurement.
+- **What the far view is made of (resident world, 6,697 drawn entities, 103 mesh and material pairs):** ground 9 tiles 320 k triangles; cliff walls 7 meshes 131 k; the stand-in 4 chunks 151 k; 4,900 decal cubes 59 k; 543 trees and 543 stump cards; 233 unit parts in 30 pairs for 8 units; grass 179 draws. Draw calls are roughly pairs x passes (forward, depth, up to four cascades): the shadow pass alone is 227 draws and 1.4 to 1.6 M triangles.
+- **The look problem is now plain** (`BigWorldPerf_2026-12-06/01_far_view_streaming_fixed_pc_tier.png`): trees, ponds, cliff walls and roads exist only inside the real 3 x 3, an island in the middle of bare painted ground. That is the view the player travels in. L3 (the stand-in carries trees, cliffs, water and roads) is the first look lever on every tier, not only Switch.
+- **Order decided in place of an owner call:** harness and baselines; builder fix; L1 shadow casters (real ground and walls stop casting far out, fewer cascades); L2 size rule (decals, stumps, unit parts: sub-pixel far out); L3 stand-in look; L4 units; L5 zoom defects.
+
+## Entry 2 (2026-12-06): step 0, the harness and the baselines; the builder fault fixed
+
+- **Builder fault (cause of entry 1):** `TerrainStrategicBaker.EnsureSubScenes` set `AutoLoadScene = true` on every SubScene under `TerrainWorld`, tiles included, after the tile creator had set it false. It now touches only the far-view chunk scenes. Worlds baked before this keep the fault until `Stitch Punk/Terrain/Dev/Refresh Tile Index` runs on them (BiomeWorld and GrassSandbox: 9 tiles each, so no cost there; left alone, other worlds must not change).
+- **Harness (`Assets/_Scripts/Editor/Terrain/BigWorld/`), all called from `execute_code` in play:**
+  - `BigWorldCostProbe.Begin(label, "Switch" | "SteamDeck" | "PC")`: holds the zoom at mix 0, 0.1 ... 1, settles 45 frames, takes the median of 30, then one more row at mix 1 with the sun's shadows off. Writes `Captures/BigWorldPerf_<date>/<label>_<tier>.tsv` and pictures at mix 0, 0.5, 1. Status in `SessionState` key `BigWorldCostProbe.Status`.
+  - `BigWorldZoomStrip.Begin(label, stepsEachWay)`: a fixed 30 fps game clock, one captured frame per zoom step out and back, into `Logs/BigWorldZoomStrip/<label>_strip` (outside Assets on purpose). `python Tools/devloop/zoom_strip_report.py <folder> --sheet <png> --pop-map <png>` reports per-region pops (24 px blocks, each compared with its own four neighbouring steps) and builds the contact sheet.
+  - `BigWorldZoomHold`: holds the mix by stretching the profile's transition time; restores it on leaving play.
+  - `TerrainPlatformProfile.SetMeasurementOverride(profile)`: the tier switch the probe uses (there is no active profile asset in the project).
+- **Baselines from the harness (Editor play, 1920 x 1080, centre; files `03_baseline_Switch.tsv`, `03_baseline_PC.tsv`):**
+
+  | View | SetPass | Draw calls | Triangles |
+  |---|---|---|---|
+  | Default zoom, Switch tier | 76 | 408 | 0.79 M |
+  | Worst of the zoom, Switch tier (mix 0.4) | 99 | 666 | 2.51 M |
+  | Full zoom-out, Switch tier | 100 | 702 | 2.18 M |
+  | Full zoom-out, Switch tier, sun shadows off | 74 | 389 | 0.63 M |
+  | Default zoom, PC tier | 73 | 374 | 0.80 M |
+  | Worst of the zoom, PC tier (mix 0.4) | 108 | 863 | 2.69 M |
+  | Full zoom-out, PC tier | 98 | 801 | 2.35 M |
+  | Full zoom-out, PC tier, sun shadows off | 75 | 566 | 0.81 M |
+
+  The sun's shadow pass is 313 draws and 1.54 M triangles of the Switch far view: seven tenths of the triangles, nearly half the draws. It is the first lever.
+- **Seen in the "before" strip (`04_zoom_strip_before_switch_tier_sheet.png`):** magenta squares beside the camp between mix 0.03 and 0.27 (something draws with a missing shader or as a debug mark); the trees stop at the edge of the 3 x 3. The report flags the first and last six steps, where near objects sweep past the close camera; nothing flagged between mix 0.25 and 1.
+- **Frame time note (Editor, secondary):** median 45 ms close, 81 ms far, with the same or fewer triangles from mix 0.5 on. The far view runs the game at 4 x: check whether the fixed step runs four times a frame there before blaming drawing.
+- Still to measure: a crossing with tile loads, a crowd.
