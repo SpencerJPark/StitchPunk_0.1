@@ -22,6 +22,7 @@ Shader "Hidden/SdfGrassTest"
         _SdfOutlineTexels ("Outline texels", Float) = 0
         _SdfOutlineMinPixels ("Outline min pixels", Float) = 0
         _SdfOutlineOutward ("Outline outward share", Range(0, 1)) = 1
+        _SdfOutlineOwnColour ("Outline = card colour times this (0 = black)", Float) = 0
         _SdfSliceSize ("Slice size", Vector) = (64, 192, 0, 0)
         [HideInInspector] _StitchSrcBlend ("src", Float) = 1
         [HideInInspector] _StitchDstBlend ("dst", Float) = 0
@@ -68,6 +69,7 @@ Shader "Hidden/SdfGrassTest"
             float  _SdfOutlineTexels;
             float  _SdfOutlineMinPixels;
             float  _SdfOutlineOutward;
+            float  _SdfOutlineOwnColour;
             float4 _SdfSliceSize;
             float  _CardLean;
             float  _FakePerspective;
@@ -316,7 +318,7 @@ Shader "Hidden/SdfGrassTest"
                                       _ShadowStrength, _NdotLInfluence, _PointLightBoost, lighting);
                 float3 litColour = IN.flatColour * lighting;
 #endif
-                float3 colour = MixFog(lerp(litColour, float3(0.02, 0.02, 0.02), sdfInk), IN.fogFactor);
+                float3 colour = MixFog(lerp(litColour, _SdfOutlineOwnColour > 0.0 ? litColour * _SdfOutlineOwnColour : float3(0.02, 0.02, 0.02), sdfInk), IN.fogFactor);
                 return half4((half3)colour, 1);
             }
             ENDHLSL

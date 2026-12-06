@@ -19,3 +19,13 @@ What it shows:
 
 Not done: no cost measured, no outline fade with distance, wind and trample not looked at, and the test shader is not
 in the project.
+
+## Follow-up the same day: flipped meadow, outline colour
+Owner asks: wheat looks really good; the world-fixed outline is the better of the two; for the meadow, swap the rare
+standout shape with the normal one, then try a slightly darker green outline instead of black.
+
+- `flipped_meadow_<zoom>_black.png`: the blade tuft is now the common card and the broad leaf the rare bright one, with a
+  black world-fixed outline at 0.6, 1.2 and 2.0 texels.
+- `flipped_meadow_<zoom>_green.png`: same shapes; no outline, black, and the outline drawn as the card's own colour times
+  0.75 and times 0.55.
+- The swap was done on runtime copies of the atlas (slices 6/7 and 15/16 exchanged). `GrassCover_Meadow` is unchanged.
