@@ -40,6 +40,11 @@ namespace DotsAnimationToolkit.Editor
         public PackChannelBinding[] channels;
         public Vector2Int resolution;
         public string outputAssetPath;
+        public bool outputAsSignedDistanceField;
+        // Columns, rows. (1,1) = the whole image is one cell. The field never crosses a cell border.
+        public Vector2Int flipbookCellCount;
+        // 1, 2 or 4: how much larger the composed masks are than the output.
+        public int sourcePixelsPerOutputPixel;
     }
 
     public enum PackPreviewChannel

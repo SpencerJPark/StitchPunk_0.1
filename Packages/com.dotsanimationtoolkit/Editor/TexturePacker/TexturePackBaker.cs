@@ -35,7 +35,22 @@ namespace DotsAnimationToolkit.Editor
                 return false;
             }
 
-            if (!TexturePackMath.ComposePixels(request, sourcesByPath, width, height, out Color32[] packedPixels))
+            Color32[] packedPixels;
+            if (request.outputAsSignedDistanceField)
+            {
+                int sourcePixelsPerOutputPixel = SanitisedSourcePixelsPerOutputPixel(request);
+                int composedWidth = width * sourcePixelsPerOutputPixel;
+                int composedHeight = height * sourcePixelsPerOutputPixel;
+                if (!TexturePackMath.ComposePixels(request, sourcesByPath, composedWidth, composedHeight, out Color32[] composedPixels))
+                {
+                    return false;
+                }
+
+                packedPixels = ConvertWiredChannelsToDistanceFields(
+                    request, composedPixels, composedWidth, composedHeight, width, height,
+                    SanitisedFlipbookCellCount(request), sourcePixelsPerOutputPixel);
+            }
+            else if (!TexturePackMath.ComposePixels(request, sourcesByPath, width, height, out packedPixels))
             {
                 return false;
             }
@@ -71,11 +86,24 @@ namespace DotsAnimationToolkit.Editor
                 if (packedImporter != null)
                 {
                     packedImporter.sRGBTexture = false;
-                    packedImporter.mipmapEnabled = false;
-                    // Block compression (BC/DXT) corrupts hard channel-mask edges into
-                    // mismatched blocks — packed data textures must stay uncompressed.
-                    packedImporter.textureCompression = TextureImporterCompression.Uncompressed;
-                    packedImporter.wrapMode = TextureWrapMode.Repeat;
+                    if (request.outputAsSignedDistanceField)
+                    {
+                        // A distance field needs bilinear + mips, and BC7 (CompressedHQ on Standalone)
+                        // keeps it smooth where DXT5 does not.
+                        packedImporter.mipmapEnabled = true;
+                        packedImporter.filterMode = FilterMode.Bilinear;
+                        packedImporter.wrapMode = TextureWrapMode.Clamp;
+                        packedImporter.textureCompression = TextureImporterCompression.CompressedHQ;
+                    }
+                    else
+                    {
+                        packedImporter.mipmapEnabled = false;
+                        // Block compression (BC/DXT) corrupts hard channel-mask edges into
+                        // mismatched blocks — packed data textures must stay uncompressed.
+                        packedImporter.textureCompression = TextureImporterCompression.Uncompressed;
+                        packedImporter.wrapMode = TextureWrapMode.Repeat;
+                    }
+
                     packedImporter.alphaSource = needsAlpha
                         ? TextureImporterAlphaSource.FromInput
                         : TextureImporterAlphaSource.None;
@@ -85,6 +113,7 @@ namespace DotsAnimationToolkit.Editor
 
             ClearSourceCache();
             Debug.Log(LogPrefix + "baked " + width + "x" + height + " " + outputFormat +
+                      (request.outputAsSignedDistanceField ? " distance field" : string.Empty) +
                       " -> " + request.outputAssetPath + (isNewAsset ? " (new asset)" : " (overwritten in place)"));
             return true;
         }
@@ -103,7 +132,40 @@ namespace DotsAnimationToolkit.Editor
                 return null;
             }
 
-            if (!TexturePackMath.ComposePixels(request, sourcesByPath, previewWidth, previewHeight, out Color32[] packedPixels))
+            Vector2Int cellCount = SanitisedFlipbookCellCount(request);
+            bool previewAsDistanceField = request.outputAsSignedDistanceField &&
+                                          previewWidth >= cellCount.x && previewHeight >= cellCount.y;
+            Color32[] packedPixels;
+            if (previewAsDistanceField)
+            {
+                int sourcePixelsPerOutputPixel = SanitisedSourcePixelsPerOutputPixel(request);
+                int composedWidth = previewWidth * sourcePixelsPerOutputPixel;
+                int composedHeight = previewHeight * sourcePixelsPerOutputPixel;
+                if (!TexturePackMath.ComposePixels(request, sourcesByPath, composedWidth, composedHeight, out Color32[] composedPixels))
+                {
+                    return null;
+                }
+
+                packedPixels = ConvertWiredChannelsToDistanceFields(
+                    request, composedPixels, composedWidth, composedHeight, previewWidth, previewHeight,
+                    cellCount, sourcePixelsPerOutputPixel);
+
+                // Threshold so the thumbnail shows the sharpened art rather than a grey field.
+                for (int channelIndex = 0; channelIndex < request.channels.Length; channelIndex++)
+                {
+                    if (!request.channels[channelIndex].IsWired)
+                    {
+                        continue;
+                    }
+
+                    for (int pixelIndex = 0; pixelIndex < packedPixels.Length; pixelIndex++)
+                    {
+                        byte fieldValue = TexturePackMath.ReadChannel(packedPixels[pixelIndex], channelIndex);
+                        TexturePackMath.WriteChannel(ref packedPixels[pixelIndex], channelIndex, (byte)(fieldValue >= 128 ? 255 : 0));
+                    }
+                }
+            }
+            else if (!TexturePackMath.ComposePixels(request, sourcesByPath, previewWidth, previewHeight, out packedPixels))
             {
                 return null;
             }
@@ -128,6 +190,55 @@ namespace DotsAnimationToolkit.Editor
             previewTexture.SetPixels32(packedPixels);
             previewTexture.Apply();
             return previewTexture;
+        }
+
+        private static Vector2Int SanitisedFlipbookCellCount(PackRequest request)
+        {
+            return new Vector2Int(Mathf.Max(1, request.flipbookCellCount.x), Mathf.Max(1, request.flipbookCellCount.y));
+        }
+
+        private static int SanitisedSourcePixelsPerOutputPixel(PackRequest request)
+        {
+            return request.sourcePixelsPerOutputPixel == 2 || request.sourcePixelsPerOutputPixel == 4
+                ? request.sourcePixelsPerOutputPixel
+                : 1;
+        }
+
+        // Unwired channels keep their flat default; only wired channels become distance fields.
+        private static Color32[] ConvertWiredChannelsToDistanceFields(
+            PackRequest request, Color32[] composedPixels, int composedWidth, int composedHeight,
+            int outputWidth, int outputHeight, Vector2Int flipbookCellCount, int sourcePixelsPerOutputPixel)
+        {
+            Color32[] outputPixels = new Color32[outputWidth * outputHeight];
+            for (int channelIndex = 0; channelIndex < request.channels.Length; channelIndex++)
+            {
+                PackChannelBinding channelBinding = request.channels[channelIndex];
+                if (!channelBinding.IsWired)
+                {
+                    byte defaultByte = TexturePackMath.ToByte(channelBinding.defaultValue);
+                    for (int pixelIndex = 0; pixelIndex < outputPixels.Length; pixelIndex++)
+                    {
+                        TexturePackMath.WriteChannel(ref outputPixels[pixelIndex], channelIndex, defaultByte);
+                    }
+
+                    continue;
+                }
+
+                byte[] sourceMask = new byte[composedPixels.Length];
+                for (int pixelIndex = 0; pixelIndex < composedPixels.Length; pixelIndex++)
+                {
+                    sourceMask[pixelIndex] = TexturePackMath.ReadChannel(composedPixels[pixelIndex], channelIndex);
+                }
+
+                byte[] distanceField = SignedDistanceFieldMath.BuildDistanceFieldChannel(
+                    sourceMask, composedWidth, composedHeight, flipbookCellCount, sourcePixelsPerOutputPixel);
+                for (int pixelIndex = 0; pixelIndex < outputPixels.Length; pixelIndex++)
+                {
+                    TexturePackMath.WriteChannel(ref outputPixels[pixelIndex], channelIndex, distanceField[pixelIndex]);
+                }
+            }
+
+            return outputPixels;
         }
 
         private bool ResolveWiredSources(PackRequest request, out Dictionary<string, PackSourcePixels> sourcesByPath)
@@ -260,6 +371,16 @@ namespace DotsAnimationToolkit.Editor
             if (request.resolution.x < 1 || request.resolution.y < 1)
             {
                 errorMessage = "output resolution must be at least 1x1.";
+                return false;
+            }
+
+            Vector2Int cellCount = SanitisedFlipbookCellCount(request);
+            if (request.outputAsSignedDistanceField &&
+                (request.resolution.x < cellCount.x || request.resolution.y < cellCount.y))
+            {
+                errorMessage = "output resolution " + request.resolution.x + "x" + request.resolution.y +
+                               " is smaller than the " + cellCount.x + "x" + cellCount.y +
+                               " flipbook cell grid, so a cell would be under one pixel.";
                 return false;
             }
 
