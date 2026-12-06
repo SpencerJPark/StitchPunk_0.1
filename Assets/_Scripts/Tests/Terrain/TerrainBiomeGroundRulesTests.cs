@@ -74,7 +74,7 @@ namespace StitchPunk.Tests
         }
 
         [Test]
-        public void PatchworkNeighbouringStripsInABlockAreRarelyTheSameCrop()
+        public void PatchworkNeighbouringStripsInAParcelAreRarelyTheSameCrop()
         {
             const float stripWidthMetres = 12f;
             TerrainBiomeGroundMix mix = new TerrainBiomeGroundMix
@@ -86,28 +86,25 @@ namespace StitchPunk.Tests
                 special1FieldWidthMetres = stripWidthMetres
             };
             List<TerrainBiomeRule> rules = TerrainBiomeGroundRules.FromMix(mix);
-            float blockSizeMetres = TerrainFieldPattern.BlockSizeMetres(stripWidthMetres);
-
             int sameCropPairs = 0;
             int totalPairs = 0;
-            for (int blockZ = 0; blockZ < 8; blockZ++)
+            float2 seedOffset = new float2(0f, 0f);
+            for (float worldZ = 3f; worldZ < AreaMetres; worldZ += 9f)
             {
-                for (int blockX = 0; blockX < 8; blockX++)
+                for (float worldX = 3f; worldX < AreaMetres; worldX += 9f)
                 {
-                    bool stripsRunAlongX = TerrainFieldPattern.BlockStripsRunAlongX(TerrainFieldPattern.BlockHash(new int2(blockX, blockZ), new float2(0f, 0f)));
-                    for (int stripIndex = 0; stripIndex < TerrainFieldPattern.StripsPerBlock - 1; stripIndex++)
-                    {
-                        float acrossMetres = (stripIndex + 0.5f) * stripWidthMetres;
-                        float alongMetres = blockSizeMetres * 0.5f;
-                        float2 blockCorner = new float2(blockX, blockZ) * blockSizeMetres;
-                        float2 here = blockCorner + (stripsRunAlongX ? new float2(alongMetres, acrossMetres) : new float2(acrossMetres, alongMetres));
-                        float2 next = here + (stripsRunAlongX ? new float2(0f, stripWidthMetres) : new float2(stripWidthMetres, 0f));
-                        if (LayerAtIgnoringHeightAndSlope(rules, here.x, here.y) == LayerAtIgnoringHeightAndSlope(rules, next.x, next.y)) sameCropPairs++;
-                        totalPairs++;
-                    }
+                    float2 here = new float2(worldX, worldZ);
+                    FieldParcelSample parcel = TerrainFieldPattern.Sample(here, stripWidthMetres, seedOffset);
+                    float2 acrossDirection = new float2(-math.sin(parcel.directionRadians), math.cos(parcel.directionRadians));
+                    float2 next = here + acrossDirection * stripWidthMetres;
+                    FieldParcelSample nextParcel = TerrainFieldPattern.Sample(next, stripWidthMetres, seedOffset);
+                    if (nextParcel.parcelId != parcel.parcelId) continue;
+                    if (LayerAtIgnoringHeightAndSlope(rules, here.x, here.y) == LayerAtIgnoringHeightAndSlope(rules, next.x, next.y)) sameCropPairs++;
+                    totalPairs++;
                 }
             }
 
+            Assert.Greater(totalPairs, 200);
             Assert.Less(sameCropPairs / (float)totalPairs, 0.12f);
         }
 

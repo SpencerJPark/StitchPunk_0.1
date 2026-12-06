@@ -46,7 +46,7 @@ public static class GrassCoverGridBaker
     public static void BakeTile(TerrainTile tile)
     {
         TerrainTileSampler sampler = new TerrainTileSampler(tile, true);
-        BakeFromSampler(tile.tileData, sampler);
+        BakeFromSampler(tile.tileData, sampler, TerrainGenerateTool.ProfileCoveringTile(tile.tileCoordinate));
         if (tile.palette != null) tile.tileData.palette = tile.palette;
     }
 
@@ -123,7 +123,17 @@ public static class GrassCoverGridBaker
     }
 
     // Deliberately no revision bump and no SaveAssets: a bump would trigger a re-composite of the tile.
-    public static void BakeFromSampler(TerrainTileData tileData, TerrainTileSampler sampler)
+    // Wheat cells inside a farmland biome get the parcel's row direction and tone (GrassParcelCode); no profile means no parcels.
+    private static byte FarmParcelCodeAt(TerrainGenerationProfile profile, float worldX, float worldZ)
+    {
+        if (profile == null || profile.biomes == null) return 0;
+        TerrainBiome biome = TerrainBiomeLookup.BiomeAt(profile.biomes, profile.seed, new Vector2(worldX, worldZ)).biome;
+        if (biome == null || biome.exactGroundRules.Count > 0 || biome.groundMix.special1FieldWidthMetres <= 0f) return 0;
+        FieldParcelSample parcel = TerrainFieldPattern.Sample(new Unity.Mathematics.float2(worldX, worldZ), biome.groundMix.special1FieldWidthMetres, TerrainProceduralGenerator.CreateSeedOffset(profile.seed));
+        return GrassParcelCode.Encode(parcel.directionIndex, parcel.toneIndex);
+    }
+
+    public static void BakeFromSampler(TerrainTileData tileData, TerrainTileSampler sampler, TerrainGenerationProfile profile = null)
     {
         int cellsPerSide = TerrainTileData.GrassCoverCellsPerSide;
         int bytesPerCell = TerrainTileData.GrassCoverBytesPerCell;
@@ -216,7 +226,9 @@ public static class GrassCoverGridBaker
                 else if (special1 > 0f) dominantLayerIndex = 4;
 
                 cellBytes[byteIndex] = dominantLayerIndex;
-                cellBytes[byteIndex + 1] = sampler.AreaIdAt(worldX, worldZ);
+                byte areaId = sampler.AreaIdAt(worldX, worldZ);
+                if (areaId == 0 && dominantLayerIndex == 4) areaId = FarmParcelCodeAt(profile, worldX, worldZ);
+                cellBytes[byteIndex + 1] = areaId;
             }
         }
 
