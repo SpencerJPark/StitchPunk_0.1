@@ -1127,6 +1127,17 @@ namespace StitchPunk.Tests
         [Test]
         public void SharedGroundVerticesAgreeWhereTheSurfaceIsContinuous()
         {
+            AssertSharedGroundVerticesAgree(false);
+        }
+
+        [Test]
+        public void SharedGroundVerticesAgreeWhereTheSurfaceIsContinuousWithFlatBlockMerge()
+        {
+            AssertSharedGroundVerticesAgree(true);
+        }
+
+        private static void AssertSharedGroundVerticesAgree(bool mergeFlatBlocks)
+        {
             List<TerrainSurfacePlateauInput> plateaus = new List<TerrainSurfacePlateauInput>
             {
                 new TerrainSurfacePlateauInput
@@ -1145,13 +1156,24 @@ namespace StitchPunk.Tests
             };
             TerrainSurfaceField field = TerrainSurfaceField.Build(plateaus, ramps);
             TerrainTileData rampTileData;
-            TerrainSurfaceTileBuild build = BuildReliefTile(new Vector2Int(0, 0), field, out rampTileData);
+            bool previousMerge = TerrainSurfaceTileMeshBuilder.MergeFlatBlocks;
+            TerrainSurfaceTileBuild build;
+            try
+            {
+                TerrainSurfaceTileMeshBuilder.MergeFlatBlocks = mergeFlatBlocks;
+                build = BuildReliefTile(new Vector2Int(0, 0), field, out rampTileData);
+            }
+            finally
+            {
+                TerrainSurfaceTileMeshBuilder.MergeFlatBlocks = previousMerge;
+            }
             Vector3[] vertices = build.tileMesh.vertices;
             int[] groundIndices = build.tileMesh.GetIndices(0);
 
             // Crack catchers are two triangles over four consecutive fresh vertices, (i, i+1, i+2) then (i+2, i+1, i+3); they sit below the ground on purpose.
+            // Scanned at every triangle start: a merged fan adds an odd number of triangles, so catchers no longer sit on 6-index boundaries.
             HashSet<int> crackCatcherVertices = new HashSet<int>();
-            for (int indexOffset = 0; indexOffset + 5 < groundIndices.Length; indexOffset += 6)
+            for (int indexOffset = 0; indexOffset + 5 < groundIndices.Length; indexOffset += 3)
             {
                 int first = groundIndices[indexOffset];
                 bool isCatcher = groundIndices[indexOffset + 1] == first + 1 && groundIndices[indexOffset + 2] == first + 2
