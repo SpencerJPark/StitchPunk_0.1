@@ -50,7 +50,7 @@ MonoBehaviour:
     edgeTuftCoverageMin: 0
     rimDarken: 0
     footHatch: 0
-    grassCover: {fileID: 0}
+    grassCover: {fileID: 11400000, guid: 4d786d855f886884597503e3b131f2e5, type: 2}
   stone:
     displayName: Stone
     layerTexture: {fileID: 2800000, guid: 49c3c191dbe44110975720e06e7fc533, type: 3}
@@ -63,7 +63,7 @@ MonoBehaviour:
     edgeTuftCoverageMin: 0
     rimDarken: 0
     footHatch: 0
-    grassCover: {fileID: 0}
+    grassCover: {fileID: 11400000, guid: 5200ec1dfda79f641a22893f3ec9c758, type: 2}
   special1:
     displayName: Special 1
     layerTexture: {fileID: 2800000, guid: 211ee6e25d8ed5d4aab55a6244244bb7, type: 3}
