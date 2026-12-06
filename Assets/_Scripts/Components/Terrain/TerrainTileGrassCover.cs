@@ -14,4 +14,7 @@ public struct TerrainTileGrassCover : IComponentData
     public int2 coordinate;
     // TerrainTileData.palette (written by the editor on purpose); null = the carpet's palette.
     public UnityObjectRef<TerrainPalette> palette;
+    // TerrainTileData.paletteFirstOtherBiome / paletteSecondOtherBiome; null = that biome slot grows the tile's own palette.
+    public UnityObjectRef<TerrainPalette> paletteFirstOtherBiome;
+    public UnityObjectRef<TerrainPalette> paletteSecondOtherBiome;
 }

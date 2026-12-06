@@ -2,7 +2,7 @@ using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
 
-[BakingVersion("stitchpunk", 2)]
+[BakingVersion("stitchpunk", 3)]
 public class TerrainTileGrassCoverBaker : Baker<TerrainTile>
 {
     public override void Bake(TerrainTile authoring)
@@ -15,6 +15,10 @@ public class TerrainTileGrassCoverBaker : Baker<TerrainTile>
         // may have no plants at all (RandomWorld wears TP_EdgeMock and grows the carpet's own palette).
         TerrainPalette tilePalette = tileData.palette;
         if (tilePalette != null) DependsOn(tilePalette);
+        TerrainPalette firstOtherPalette = tileData.paletteFirstOtherBiome;
+        TerrainPalette secondOtherPalette = tileData.paletteSecondOtherBiome;
+        if (firstOtherPalette != null) DependsOn(firstOtherPalette);
+        if (secondOtherPalette != null) DependsOn(secondOtherPalette);
 
         BlobAssetReference<TerrainTileGrassCoverBlob> blob = GrassCoverGrid.BuildBakedCoverBlob(tileData.grassCoverCells);
 
@@ -24,7 +28,9 @@ public class TerrainTileGrassCoverBaker : Baker<TerrainTile>
         {
             blob = blob,
             coordinate = new int2(coordinate.x, coordinate.y),
-            palette = tilePalette
+            palette = tilePalette,
+            paletteFirstOtherBiome = firstOtherPalette,
+            paletteSecondOtherBiome = secondOtherPalette
         });
     }
 }

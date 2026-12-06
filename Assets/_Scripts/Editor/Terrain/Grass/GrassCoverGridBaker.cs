@@ -92,7 +92,7 @@ public static class GrassCoverGridBaker
         int grassCellCount = 0;
         for (int byteIndex = 0; byteIndex < cellBytes.Length; byteIndex += TerrainTileData.GrassCoverBytesPerCell)
         {
-            if (cellBytes[byteIndex] == 1) grassCellCount++;
+            if (GrassCoverGrid.LayerOf(cellBytes[byteIndex]) == 1) grassCellCount++;
         }
         return grassCellCount;
     }
@@ -131,6 +131,44 @@ public static class GrassCoverGridBaker
         if (biome == null || biome.exactGroundRules.Count > 0 || biome.groundMix.special1FieldWidthMetres <= 0f) return 0;
         FieldParcelSample parcel = TerrainFieldPattern.Sample(new Unity.Mathematics.float2(worldX, worldZ), biome.groundMix.special1FieldWidthMetres, TerrainProceduralGenerator.CreateSeedOffset(profile.seed));
         return GrassParcelCode.Encode(parcel.directionIndex, parcel.toneIndex);
+    }
+
+    private struct BiomeBorderForCover
+    {
+        public Color32[] mask;
+        public TerrainPalette firstOtherPalette;
+        public TerrainPalette secondOtherPalette;
+    }
+
+    // Same conditions as TerrainBiomeBorderBaker.Bake: no border drawn on the ground means every cell keeps the tile's own plants.
+    private static BiomeBorderForCover ResolveBiomeBorderForCover(TerrainGenerationProfile profile, TerrainTileSampler sampler)
+    {
+        BiomeBorderForCover border = new BiomeBorderForCover();
+        if (profile == null || profile.biomes == null || profile.biomes.Count == 0) return border;
+        TerrainBiome tileBiome;
+        TerrainBiome firstOtherBiome;
+        TerrainBiome secondOtherBiome;
+        Color32[] mask = TerrainBiomeBorderBaker.BuildTileBorderMask(profile.biomes, profile.seed, sampler.WorldRect.center, out tileBiome, out firstOtherBiome, out secondOtherBiome);
+        bool hasBorder = firstOtherBiome != null && tileBiome != null && tileBiome.palette != null && firstOtherBiome.palette != null;
+        if (!hasBorder) return border;
+        border.mask = mask;
+        border.firstOtherPalette = firstOtherBiome.palette;
+        border.secondOtherPalette = secondOtherBiome != null ? secondOtherBiome.palette : null;
+        return border;
+    }
+
+    // Mask texel red = first other biome, green = second (only when it has a palette); anything else is the tile's own.
+    private static int BiomeSlotOfCell(BiomeBorderForCover border, TerrainTileSampler sampler, float worldX, float worldZ)
+    {
+        if (border.mask == null) return 0;
+        int resolution = TerrainBiomeBorderBaker.BiomeMaskResolution;
+        float texelSizeMetres = TerrainTileData.TileSizeMetres / resolution;
+        int texelX = Mathf.Clamp(Mathf.FloorToInt((worldX - sampler.WorldRect.xMin) / texelSizeMetres), 0, resolution - 1);
+        int texelZ = Mathf.Clamp(Mathf.FloorToInt((worldZ - sampler.WorldRect.yMin) / texelSizeMetres), 0, resolution - 1);
+        Color32 texel = border.mask[texelZ * resolution + texelX];
+        if (texel.g > 127 && border.secondOtherPalette != null) return 2;
+        if (texel.r > 127) return 1;
+        return 0;
     }
 
     public static void BakeFromSampler(TerrainTileData tileData, TerrainTileSampler sampler, TerrainGenerationProfile profile = null)
@@ -194,6 +232,10 @@ public static class GrassCoverGridBaker
             }
         }
 
+        BiomeBorderForCover biomeBorder = ResolveBiomeBorderForCover(profile, sampler);
+        tileData.paletteFirstOtherBiome = biomeBorder.firstOtherPalette;
+        tileData.paletteSecondOtherBiome = biomeBorder.secondOtherPalette;
+
         bool[] grownWaterCells = GrowBlockedCells(waterCells, cellsPerSide, Mathf.CeilToInt(WaterEdgeMarginMetres / cellSizeMetres));
         bool[] grownRoadOrPaintCells = GrowBlockedCells(roadOrPaintCells, cellsPerSide, Mathf.CeilToInt(RoadEdgeMarginMetres / cellSizeMetres));
 
@@ -225,7 +267,7 @@ public static class GrassCoverGridBaker
                 else if (stone > 0f) dominantLayerIndex = 3;
                 else if (special1 > 0f) dominantLayerIndex = 4;
 
-                cellBytes[byteIndex] = dominantLayerIndex;
+                cellBytes[byteIndex] = GrassCoverGrid.WithBiomeSlot(dominantLayerIndex, BiomeSlotOfCell(biomeBorder, sampler, worldX, worldZ));
                 byte areaId = sampler.AreaIdAt(worldX, worldZ);
                 if (areaId == 0 && dominantLayerIndex == 4) areaId = FarmParcelCodeAt(profile, worldX, worldZ);
                 cellBytes[byteIndex + 1] = areaId;
@@ -242,7 +284,7 @@ public static class GrassCoverGridBaker
             for (int cellX = 0; cellX < cellsPerSide; cellX++)
             {
                 int cellIndex = cellZ * cellsPerSide + cellX;
-                if (cellBytes[cellIndex * bytesPerCell] != 1) continue;
+                if (GrassCoverGrid.LayerOf(cellBytes[cellIndex * bytesPerCell]) != 1) continue;
                 float worldX = sampler.WorldRect.xMin + (cellX + 0.5f) * cellSizeMetres;
                 float worldZ = sampler.WorldRect.yMin + (cellZ + 0.5f) * cellSizeMetres;
                 float surfaceOffset = sampler.SurfaceOffsetAt(worldX, worldZ);
@@ -260,7 +302,7 @@ public static class GrassCoverGridBaker
             for (int cellX = 0; cellX < cellsPerSide; cellX++)
             {
                 int cellIndex = cellZ * cellsPerSide + cellX;
-                if (cellBytes[cellIndex * bytesPerCell] != 1) continue;
+                if (GrassCoverGrid.LayerOf(cellBytes[cellIndex * bytesPerCell]) != 1) continue;
                 float worldX = sampler.WorldRect.xMin + (cellX + 0.5f) * cellSizeMetres;
                 float worldZ = sampler.WorldRect.yMin + (cellZ + 0.5f) * cellSizeMetres;
                 float surfaceOffset = grassCellSurfaceOffsets[cellIndex];
