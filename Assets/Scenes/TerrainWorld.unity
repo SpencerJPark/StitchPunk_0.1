@@ -1100,8 +1100,8 @@ MonoBehaviour:
   closeTexelsPerSide: 256
   farWindowSizeMetres: 256
   farTexelsPerSide: 256
-  grassRecoverySeconds: 1.5
-  wheatRecoverySeconds: 90
+  grassRecoverySeconds: 1.2500001
+  wheatRecoverySeconds: 128.57143
   heldDirectionReleasePress: 0.3
   forceOff: 0
   groundPlaneHeightMetres: 0
@@ -1118,56 +1118,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::GrassCarpetRenderer
   palette: {fileID: 11400000, guid: af1fa13ac62e401488dab44569140b07, type: 2}
-  coverTileData:
-  - {fileID: 11400000, guid: 626658b76b0642b4bbc08337e5906b19, type: 2}
-  - {fileID: 11400000, guid: d96dd1447047c2543ad97d8dbce80337, type: 2}
-  - {fileID: 11400000, guid: 164ee203190755f47bc809777cc7e155, type: 2}
-  - {fileID: 11400000, guid: a579a846b31d3ac478c15e550cf1ee9f, type: 2}
-  - {fileID: 11400000, guid: 023366f9b2f89e145945dcc6a7ebc526, type: 2}
-  - {fileID: 11400000, guid: 6ce518fd295ad2f4cba4fd485d4d3de9, type: 2}
-  - {fileID: 11400000, guid: 28e109e3a0358854b9ef3db5ea0deb64, type: 2}
-  - {fileID: 11400000, guid: 30e21feb2a137104ca9d116b9f826cc2, type: 2}
-  - {fileID: 11400000, guid: 5c2a9de2f73cfdd468cf2cf2be052b1e, type: 2}
-  - {fileID: 11400000, guid: 88f1f753963a011479857ac0f3756473, type: 2}
-  - {fileID: 11400000, guid: 726f732aa8510564dba7c1768086490e, type: 2}
-  - {fileID: 11400000, guid: 6d200dd76d4741943b92c72b3a03d804, type: 2}
-  - {fileID: 11400000, guid: 2c6586c7eeddf7c4e8e252a007555854, type: 2}
-  - {fileID: 11400000, guid: 5e779334ee717cb4e91df91589c02770, type: 2}
-  - {fileID: 11400000, guid: 0daef76d752473e419a69ad62aee3d64, type: 2}
-  - {fileID: 11400000, guid: fbfcc8a468a8d5e4fa6becec3033b5fa, type: 2}
-  - {fileID: 11400000, guid: f339ec0fcd407aa4c88d9f03559af1bf, type: 2}
-  - {fileID: 11400000, guid: 40ce47f954e2f1f4eaa1873fc24f547a, type: 2}
-  - {fileID: 11400000, guid: 4119716b5bae3dd49a511fe0b9a2ee34, type: 2}
-  - {fileID: 11400000, guid: ac577d92954707a4598b781deabe28c2, type: 2}
-  - {fileID: 11400000, guid: 4dfc2376844d38d42b100db471212e18, type: 2}
-  - {fileID: 11400000, guid: 59b6418a9ebfb954a89ef79ccfbae9e2, type: 2}
-  - {fileID: 11400000, guid: 0011437b095318e4e9277d9a241e8303, type: 2}
-  - {fileID: 11400000, guid: fd62dd5cb2d867b44a1f0d8965b1d89d, type: 2}
-  - {fileID: 11400000, guid: 668180fd91d4d8e4f8f442a8dd1e2590, type: 2}
-  - {fileID: 11400000, guid: 6301e98f8e9ccee4c8ab251372d63f79, type: 2}
-  - {fileID: 11400000, guid: 4395bec7e4b488040900c9730a11667b, type: 2}
-  - {fileID: 11400000, guid: 4bceabb43e8996c4da96239487f5b8fd, type: 2}
-  - {fileID: 11400000, guid: 4930244666d43f9469549a1255682f3f, type: 2}
-  - {fileID: 11400000, guid: 38a4d4d68d267814ebaa817aa3dfc054, type: 2}
-  - {fileID: 11400000, guid: 7fd58e6c435a1b54eb37be986adad00b, type: 2}
-  - {fileID: 11400000, guid: 5edbd790d2e9fe64cb8cf7436810486e, type: 2}
-  - {fileID: 11400000, guid: ab8141dba98fffe4bae4f8cfa49ba1c2, type: 2}
-  - {fileID: 11400000, guid: dfa11c8810fe5c84faf149c85a975884, type: 2}
-  - {fileID: 11400000, guid: 5012da609dcceeb429285f1f930b1f6b, type: 2}
-  - {fileID: 11400000, guid: 2ca0d07576aa6e247ae56d6b07ba6d38, type: 2}
-  - {fileID: 11400000, guid: ada6e7600d997e54bb0a45b475d19a47, type: 2}
-  - {fileID: 11400000, guid: a69292d8cfa46a7458e8ab33f4315ef4, type: 2}
-  - {fileID: 11400000, guid: f01c8e9e62e885d4694510ab2342df02, type: 2}
-  - {fileID: 11400000, guid: f5eb94cef54d43c4aa5d69c79898ba63, type: 2}
-  - {fileID: 11400000, guid: 0201f51e9f8151148bc8580a338d84e0, type: 2}
-  - {fileID: 11400000, guid: dc68b69eaf2856d47bcb2924394ae88f, type: 2}
-  - {fileID: 11400000, guid: 47c024bec79cde841b50bee74410ce73, type: 2}
-  - {fileID: 11400000, guid: 1e554128fd80689449f1c4af2ddb3354, type: 2}
-  - {fileID: 11400000, guid: 1f774315aa3b801418e76ea0120dc0ce, type: 2}
-  - {fileID: 11400000, guid: 493fa66d8d0930241a9c053a11ef4531, type: 2}
-  - {fileID: 11400000, guid: dc764953712ab034b92a24cc8930278b, type: 2}
-  - {fileID: 11400000, guid: 9c4ba2a635935784095c9d1f8054718f, type: 2}
-  - {fileID: 11400000, guid: 344d1d7e63ed02c4c913189ee64daa22, type: 2}
+  coverTileData: []
   forceOff: 0
   overdrawDebug: 0
   farViewCoverage: 1

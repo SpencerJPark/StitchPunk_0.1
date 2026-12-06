@@ -283,16 +283,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::GrassCarpetRenderer
   palette: {fileID: 11400000, guid: f91b46140810dd148b6525c825c0e1eb, type: 2}
-  coverTileData:
-  - {fileID: 11400000, guid: e5a7543f51b15b94ba2794a42be0b469, type: 2}
-  - {fileID: 11400000, guid: b5192e36bb353054aa832986915bc3ab, type: 2}
-  - {fileID: 11400000, guid: 9bc2940a0dcf1a94b8fcb7a467101af8, type: 2}
-  - {fileID: 11400000, guid: 78c6deb0155085c4baa566bf8b7359d8, type: 2}
-  - {fileID: 11400000, guid: 8d695d33d0e59af419fa1e93af79172a, type: 2}
-  - {fileID: 11400000, guid: 66fb5228cb1dda04c8ef45c4fa5ed498, type: 2}
-  - {fileID: 11400000, guid: cacb5fb76f1efc042a7267f5e3cd3565, type: 2}
-  - {fileID: 11400000, guid: 168302bacd11468408f3bc8701b4afc2, type: 2}
-  - {fileID: 11400000, guid: 55088ceef57ba4b42a04a03aad40ac3f, type: 2}
+  coverTileData: []
   forceOff: 0
   overdrawDebug: 0
   farViewCoverage: 1
