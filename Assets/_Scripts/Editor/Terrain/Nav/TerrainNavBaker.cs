@@ -170,12 +170,14 @@ public static class TerrainNavBaker
         Color32[] compositeMask = null;
         Color32[] surfaceOverlay = null;
         Color32[] roadMask = null;
+        Color32[] railMask = null;
         string maskPath = TerrainTileAssets.MaskPath(coordinate);
         if (File.Exists(maskPath))
         {
             Color32[] baseMask = TerrainSplatCodec.ReadPng(maskPath, out resolution);
             Color32[] paintOverlay = ReadSameResolution(TerrainTileAssets.PaintOverlayPath(coordinate), resolution);
             roadMask = ReadSameResolution(TerrainTileAssets.RoadMaskPath(coordinate), resolution);
+            railMask = ReadSameResolution(TerrainTileAssets.RailMaskPath(coordinate), resolution);
             surfaceOverlay = ReadSameResolution(TerrainTileAssets.SurfaceOverlayPath(coordinate), resolution);
             compositeMask = new Color32[baseMask.Length];
             TerrainCompositor.CompositeTexels(baseMask, paintOverlay, null, roadMask, resolution, new RectInt(0, 0, resolution, resolution), compositeMask);
@@ -209,10 +211,13 @@ public static class TerrainNavBaker
                         input.shallowWater = surfaceOverlay[texelIndex].r > ChannelThreshold;
                         input.deepWater = surfaceOverlay[texelIndex].g > ChannelThreshold;
                     }
+                    bool hasRailMask = railMask != null;
+                    Color32 railMaskPixel = hasRailMask ? railMask[texelIndex] : default(Color32);
                     if (roadMask != null)
                     {
-                        input.onRoad = roadMask[texelIndex].a > ChannelThreshold;
+                        input.onRoad = TerrainRailMaskCodec.ResolveOnRoad(roadMask[texelIndex], hasRailMask, railMaskPixel);
                     }
+                    input.onRail = TerrainRailMaskCodec.ResolveOnRail(hasRailMask, railMaskPixel);
 
                     Color32 composite = compositeMask[texelIndex];
                     // Special1 is white, so it must be tested before the single-channel layers.

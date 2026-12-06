@@ -189,11 +189,13 @@ public static class TerrainRoadBaker
         return stamp;
     }
 
-    public static TerrainRoadStamp StampFromRail(TerrainRail rail)
+    public static List<TerrainRoadStamp> StampsFromRail(TerrainRail rail)
     {
         TerrainRailProfile profile = rail.profile;
         TerrainRoadStamp stamp = new TerrainRoadStamp();
         stamp.points = SampleSmoothedPoints(rail.Container, profile.heightSmoothingMetres);
+        stamp.isRail = true;
+        stamp.paintsBallastGround = profile.paintsBallastGround;
         stamp.widthMetres = rail.EffectiveWidthMetres;
         stamp.shoulderMetres = profile.shoulderMetres;
         stamp.edgeNoiseMetres = 0.2f;
@@ -203,7 +205,39 @@ public static class TerrainRoadBaker
         stamp.carveBlendCurve = profile.carveBlendCurve;
         stamp.surfaceLayer = profile.bedLayer;
         stamp.priority = rail.priority;
-        return stamp;
+
+        List<TerrainRoadStamp> stamps = new List<TerrainRoadStamp>();
+        List<TerrainViaductSpan> spans = TerrainRailViaductPlanner.Plan(
+            stamp.points, HeightWithoutRoadAt, profile.viaductWhenDropExceedsMetres, profile.viaductPierSpacingMetres);
+        if (spans == null || spans.Count == 0)
+        {
+            stamps.Add(stamp);
+            return stamps;
+        }
+
+        List<Vector3[]> runs = TerrainRailStampMath.SplitPointsOutsideSpans(stamp.points, spans);
+        for (int runIndex = 0; runIndex < runs.Count; runIndex++)
+        {
+            TerrainRoadStamp runStamp = stamp;
+            runStamp.points = runs[runIndex];
+            stamps.Add(runStamp);
+        }
+        return stamps;
+    }
+
+    public static List<TerrainViaductSpan> PlanRailViaductSpans(TerrainRail rail)
+    {
+        if (rail == null || rail.profile == null || rail.Container == null)
+        {
+            return new List<TerrainViaductSpan>();
+        }
+
+        tileDataCache.Clear();
+        Vector3[] points = SampleSmoothedPoints(rail.Container, rail.profile.heightSmoothingMetres);
+        List<TerrainViaductSpan> spans = TerrainRailViaductPlanner.Plan(
+            points, HeightWithoutRoadAt, rail.profile.viaductWhenDropExceedsMetres, rail.profile.viaductPierSpacingMetres);
+        tileDataCache.Clear();
+        return spans ?? new List<TerrainViaductSpan>();
     }
 
     // The tile cache is only valid during a bake, so it is cleared on both sides of an overlay sample.
@@ -285,7 +319,36 @@ public static class TerrainRoadBaker
 
         byte[] coverage = new byte[resolution * resolution];
         byte[] owner = new byte[resolution * resolution];
-        TerrainRoadRasterizer.RasteriseRoadMask(touchingStamps, coordinate, resolution, coverage, owner);
+        // A rail bed without ballast ground stays out of the road mask; with no such stamp the list is touchingStamps itself.
+        List<TerrainRoadStamp> maskStamps = touchingStamps;
+        List<TerrainRoadStamp> railOnlyStamps = new List<TerrainRoadStamp>();
+        List<TerrainRoadStamp> roadOnlyStamps = new List<TerrainRoadStamp>();
+        bool anyMaskExcluded = false;
+        foreach (TerrainRoadStamp touching in touchingStamps)
+        {
+            if (touching.isRail)
+            {
+                railOnlyStamps.Add(touching);
+                anyMaskExcluded |= !touching.paintsBallastGround;
+            }
+            else
+            {
+                roadOnlyStamps.Add(touching);
+            }
+        }
+        if (anyMaskExcluded)
+        {
+            maskStamps = new List<TerrainRoadStamp>();
+            foreach (TerrainRoadStamp touching in touchingStamps)
+            {
+                if (!touching.isRail || touching.paintsBallastGround)
+                {
+                    maskStamps.Add(touching);
+                }
+            }
+        }
+
+        TerrainRoadRasterizer.RasteriseRoadMask(maskStamps, coordinate, resolution, coverage, owner);
 
         Color32[] pixels = new Color32[resolution * resolution];
         bool anyTexelCovered = false;
@@ -293,7 +356,7 @@ public static class TerrainRoadBaker
         {
             if (owner[pixelIndex] != 255)
             {
-                pixels[pixelIndex] = TerrainSplatCodec.ColourOfLayer(touchingStamps[owner[pixelIndex]].surfaceLayer);
+                pixels[pixelIndex] = TerrainSplatCodec.ColourOfLayer(maskStamps[owner[pixelIndex]].surfaceLayer);
                 anyTexelCovered = true;
             }
         }
@@ -303,6 +366,36 @@ public static class TerrainRoadBaker
         {
             TerrainSplatCodec.WritePng(roadMaskPath, pixels, resolution, false);
             tileData.roadMask = AssetDatabase.LoadAssetAtPath<Texture2D>(roadMaskPath);
+        }
+
+        string railMaskPath = TerrainTileAssets.RailMaskPath(coordinate);
+        bool railMaskExists = File.Exists(railMaskPath);
+        if (railOnlyStamps.Count > 0)
+        {
+            byte[] railCoverage = new byte[resolution * resolution];
+            byte[] railOwner = new byte[resolution * resolution];
+            byte[] roadCoverage = new byte[resolution * resolution];
+            byte[] roadOwner = new byte[resolution * resolution];
+            TerrainRoadRasterizer.RasteriseRoadMask(railOnlyStamps, coordinate, resolution, railCoverage, railOwner);
+            TerrainRoadRasterizer.RasteriseRoadMask(roadOnlyStamps, coordinate, resolution, roadCoverage, roadOwner);
+
+            Color32[] railPixels = new Color32[resolution * resolution];
+            bool anyRailTexelCovered = false;
+            for (int railPixelIndex = 0; railPixelIndex < railPixels.Length; railPixelIndex++)
+            {
+                bool railCovers = railOwner[railPixelIndex] != 255;
+                anyRailTexelCovered |= railCovers;
+                railPixels[railPixelIndex] = TerrainRailMaskCodec.Encode(railCovers, roadOwner[railPixelIndex] != 255);
+            }
+
+            if (anyRailTexelCovered || railMaskExists)
+            {
+                TerrainSplatCodec.WritePng(railMaskPath, railPixels, resolution, false);
+            }
+        }
+        else if (railMaskExists)
+        {
+            TerrainSplatCodec.WritePng(railMaskPath, new Color32[resolution * resolution], resolution, false);
         }
 
         tileData.EnsureHeightArrays();
@@ -350,6 +443,47 @@ public static class TerrainRoadBaker
         EditorSceneManager.SaveScene(tile.gameObject.scene);
     }
 
+    // Road stamps share their points array, so flattening in place reaches the stamps already in the list.
+    private static void ResolveRailLevelCrossings(List<TerrainRoadStamp> stamps)
+    {
+        foreach (TerrainRail rail in FindAllRails())
+        {
+            if (rail.profile == null)
+            {
+                continue;
+            }
+
+            Vector3[] railPoints = SampleSmoothedPoints(rail.Container, rail.profile.heightSmoothingMetres);
+            List<Vector3> crossings = new List<Vector3>();
+            for (int stampIndex = 0; stampIndex < stamps.Count; stampIndex++)
+            {
+                if (stamps[stampIndex].isRail)
+                {
+                    continue;
+                }
+
+                List<Vector3> found = TerrainRailStampMath.FindLevelCrossings(railPoints, stamps[stampIndex].points, 2f);
+                if (found != null && found.Count > 0)
+                {
+                    crossings.AddRange(found);
+                    TerrainRailStampMath.FlattenRoadPointsToRailGrade(stamps[stampIndex].points, found, rail.EffectiveHalfWidthMetres);
+                }
+            }
+
+            bool changed = rail.levelCrossings == null || rail.levelCrossings.Count != crossings.Count;
+            for (int crossingIndex = 0; !changed && crossingIndex < crossings.Count; crossingIndex++)
+            {
+                changed = (rail.levelCrossings[crossingIndex] - crossings[crossingIndex]).sqrMagnitude > 0.01f * 0.01f;
+            }
+
+            if (changed)
+            {
+                rail.levelCrossings = crossings;
+                EditorUtility.SetDirty(rail);
+            }
+        }
+    }
+
     private static void BakeTiles(HashSet<Vector2Int> affectedTiles, bool openMissingTiles)
     {
         List<Vector2Int> tilesToBake = new List<Vector2Int>();
@@ -390,9 +524,10 @@ public static class TerrainRoadBaker
             {
                 if (rail.profile != null)
                 {
-                    stamps.Add(StampFromRail(rail));
+                    stamps.AddRange(StampsFromRail(rail));
                 }
             }
+            ResolveRailLevelCrossings(stamps);
 
             bool showProgress = tilesToBake.Count > ProgressBarTileThreshold;
             try

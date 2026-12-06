@@ -15,6 +15,8 @@ public struct TerrainRoadStamp
     public AnimationCurve carveBlendCurve;
     public TerrainSplatLayer surfaceLayer;
     public int priority;
+    public bool isRail;
+    public bool paintsBallastGround;
 }
 
 // Pure functions of (roads, tile). Edge noise is sampled in world coordinates so neighbouring tiles agree on a shared edge.
