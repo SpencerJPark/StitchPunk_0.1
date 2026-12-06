@@ -568,3 +568,15 @@ Files live in `Assets/Shaders/Terrain/Include/` (weather, clouds, tones) and `As
 - **`_SplatMap` holds signed distances, not coverage** (0.5 = border). Reading it as coverage broke the tone overlay once; grass lives in `.r`, not `.g`. Threshold the distance.
 - **Roads** are drawn from their own `Tile_x_z_RoadSdf.png` (`_RoadSdfMap`) and are left out of the ground SDF.
 - **Trample field**: channel A is the slow decay, channel B the fast one (ledger P4 numbers). The visual press is hold-then-spring: `smoothstep(0, _PressKnee, stored)`, so a stored value above the knee reads fully flat and only springs back below it. Knee per material (wheat 0.3, grass 0.6 per ledger; the shader default is 0.3). Pushed decay seconds = recoverySeconds / (1 - knee).
+
+## SDF unit sheets — spike result (2026-12-05)
+
+Question: can the packed unit mask sheets (`Textures/Units/Arrays/`) be stored as low-res per-channel signed distance fields? Answer: yes at half resolution. Not built into the game yet; nothing in production references the spike files.
+
+- **Convention is unchanged.** Every channel of the existing packed sheet becomes its own SDF (0.5 = edge, 4 texels of spread). The shader sharpens each channel with `saturate((value - 0.5) / fwidth(value) + 0.5)` and then runs the same composite as `PackedChannelRecolor`. The black outline is still "inside alpha, outside every zone", so it needs no channel of its own.
+- **Half resolution is safe, quarter is not.** Measured in the Editor (`Tasks/Captures/SdfSpike_2026-12-05/`): 128 px SDF of the 256 px head and hair sheets matches the vector at 3x zoom, where the shipped sheet is visibly pixelated. At 64 px, interior ink lines thinner than one texel (skull teeth, mushroom gills, hair strand slits) break up. Rule: an ink line must be at least one SDF texel wide.
+- **Compression decides the memory win.** Head array: 22.4 MB now (RGBA32) → 5.6 MB at SDF 128 RGBA32 → 1.4 MB at SDF 128 BC7. BC7 shows a faint wobble at 3x zoom; DXT5 is visibly lumpy, never use it for an SDF. The Switch override on `HeadArray` is ASTC 4x4, which is already 5.6 MB, so on Switch the saving exists only if the SDF is ASTC-compressed too — untested, BC7 is the proxy.
+- **Needs Bilinear + mips** (the shipped arrays are Point). Texture arrays do not bleed between slices, so no cell padding is needed beyond the art's own margin.
+- **Edge shift gives a free outline-width control**: raise the zone thresholds and lower the alpha threshold by the same amount (`_EdgeShift` in the spike shader).
+- **Bake input is the artist's existing PNG export**: `python Tools/sdf_spike/sdf_bake.py <sheet.png> <grid> <cell> <out.png>` supersamples 4x, thresholds, runs an exact distance transform per cell per channel. A larger export gives a cleaner field (nose from the 64 px sheet scored 0.47 error, from the SVG 0.10).
+- Spike files: `Shaders/Spikes/SdfPackedSpike.shader`, `Textures/Units/Sdf/`, `Tools/sdf_spike/`. Delete them when the real pipeline lands or the idea is dropped.
