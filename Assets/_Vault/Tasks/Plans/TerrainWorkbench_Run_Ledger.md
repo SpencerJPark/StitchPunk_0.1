@@ -654,3 +654,14 @@ falling with distance. Needs its own spec.
 Resume: nothing is half-merged; main is pushed. Merged worker worktrees can be removed (`git worktree list`). Next in value
 order: cut "creating tile scenes" and the grass set-up in the world build; the far view of a border in play; ET-D11 if the
 owner wants hand-placed edge corners; then the 10 x 10 spec.
+
+**Entry 11 addendum (same day): the far view of a border, in play** (`95_biomeworld_rebuilt_sitting4/far_view_in_play.png`, BiomeWorld,
+strategic zoom at mix 1). The forest now meets the meadow on an irregular line, not the straight tile edge of
+`87_biomeworld_rebuilt/far_view_plants_follow_border.png`. NOT fixed: the farmland's gold still ends on two straight lines (its
+right and bottom tile edges). The ground under it does cross the seam (brown field strips continue into the meadow tile in
+`world_top_down_fresh_build.png`), so what stops at the tile edge is the wheat itself: either the wheat cards in a neighbour
+tile's farmland lobe (cover cell on Special 1 with the farmland biome slot) or the far-view gold tone. Next probe: count
+wheat cards per cell on both sides of the (-1,1)/(-1,0) seam in play, then read the far-view chunk material's new
+`_OtherGroundLayerPlantIdSpecial`. Also in that frame: the player and the camp still draw white specks and a magenta dot.
+While the peer session held the Editor it replayed this session's last `execute_code` by mistake during play; the build
+aborted at once and BiomeWorld's files were checked intact (no tracked change).
