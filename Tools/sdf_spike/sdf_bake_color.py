@@ -1,12 +1,14 @@
-"""Bake a full-colour flat-art sheet (eyes, mouths) into a zone SDF sheet plus a per-slice palette.
+"""Bake a full-colour flat-art sheet (eyes, mouths) into a colour-code SDF sheet plus a per-slice palette.
 
-Each cell is split into ink (black) and up to three flat colours. R, G, B hold cumulative zone
-SDFs (R = any colour, G = second-or-third colour, B = third colour), A holds the silhouette.
-The palette PNG is 3 px wide and one row per slice, slice 0 on the BOTTOM row (Unity texel y = 0).
+Each cell is split into ink (black) and up to seven flat colours. Every colour gets a 3-bit code
+(ink is code 0); R, G, B each hold the SDF of one bit of that code and A holds the silhouette.
+Codes are chosen per cell so that colours which touch differ in as few bits as possible.
+The palette PNG is 8 px wide (column = code, column 0 = ink) and one row per slice, slice 0 on the
+BOTTOM row (Unity texel y = 0).
 
 usage: sdf_bake_color.py <hi_res_sheet.png> <grid> <target_cell> <out_sdf.png> <out_palette.png>
 """
-import sys, numpy as np
+import sys, itertools, numpy as np, cv2
 from PIL import Image
 import sdf_bake
 
@@ -14,6 +16,10 @@ Image.MAX_IMAGE_PIXELS = None
 INK_MAX_CHANNEL = 0.04
 MIN_ZONE_SHARE = 0.004
 MIN_COLOUR_DISTANCE = 0.14
+MAX_COLOURS = 7
+PURE_TOLERANCE = 0.03          # a pixel this close to a palette colour is flat fill, anything else is an anti-aliased edge
+EDGE_SEARCH_RADIUS = 2         # edge pixels may only take a colour that is flat fill this close by
+BIT_COUNT = np.array([bin(code).count('1') for code in range(8)])
 
 
 def pick_palette(cell):
@@ -22,14 +28,12 @@ def pick_palette(cell):
     coloured = opaque & (rgb.max(axis=2) >= INK_MAX_CHANNEL)
     if coloured.sum() == 0:
         return np.zeros((0, 3), np.float32), opaque
-    pixels = rgb[coloured]
-    keys = np.round(pixels * 255).astype(np.int64)
+    keys = np.round(rgb[coloured] * 255).astype(np.int64)
     packed = keys[:, 0] * 65536 + keys[:, 1] * 256 + keys[:, 2]
     values, counts = np.unique(packed, return_counts=True)
-    order = np.argsort(-counts)
     chosen = []
-    for index in order:
-        if counts[index] < MIN_ZONE_SHARE * opaque.sum() or len(chosen) == 3:
+    for index in np.argsort(-counts):
+        if counts[index] < MIN_ZONE_SHARE * opaque.sum() or len(chosen) == MAX_COLOURS:
             break
         colour = np.array([values[index] // 65536, (values[index] // 256) % 256, values[index] % 256], np.float32) / 255
         if all(np.abs(colour - other).max() > MIN_COLOUR_DISTANCE for other in chosen):
@@ -37,33 +41,61 @@ def pick_palette(cell):
     return np.array(chosen, np.float32).reshape(-1, 3), opaque
 
 
-def split_zones(cell):
-    palette, opaque = pick_palette(cell)
+def label_pixels(cell, palette):
+    """0 = ink, 1..n = palette colour. Anti-aliased edge pixels take the closest colour that is flat fill nearby,
+    so a white-to-black edge never turns into a hairline of some unrelated mid-tone colour."""
     rgb = cell[..., :3]
-    candidates = np.concatenate([np.zeros((1, 3), np.float32), palette], axis=0)  # index 0 = ink
+    candidates = np.concatenate([np.zeros((1, 3), np.float32), palette], axis=0)
     distance = np.abs(rgb[..., None, :] - candidates[None, None, :, :]).sum(axis=3)
     nearest = distance.argmin(axis=2)
-    zones = [(opaque & (nearest == index + 1)) for index in range(len(palette))]
-    area_order = np.argsort([-zone.sum() for zone in zones])
-    zones = [zones[index] for index in area_order]
-    palette = palette[area_order]
+    pure = distance.min(axis=2) < PURE_TOLERANCE
+    kernel = np.ones((2 * EDGE_SEARCH_RADIUS + 1, 2 * EDGE_SEARCH_RADIUS + 1), np.uint8)
+    nearby = np.stack([cv2.dilate((pure & (nearest == index)).astype(np.uint8), kernel) > 0
+                       for index in range(len(candidates))], axis=2)
+    restricted = np.where(nearby, distance, np.inf)
+    edge_choice = restricted.argmin(axis=2)
+    has_neighbour = nearby.any(axis=2)
+    return np.where(pure | ~has_neighbour, nearest, edge_choice)
+
+
+def assign_codes(labels, opaque, colour_count):
+    """Pick a 3-bit code per colour so that touching colours differ in one bit wherever possible."""
+    touching = np.zeros((colour_count + 1, colour_count + 1), np.int64)
+    for first, second, both in ((labels[:, :-1], labels[:, 1:], opaque[:, :-1] & opaque[:, 1:]),
+                                (labels[:-1, :], labels[1:, :], opaque[:-1, :] & opaque[1:, :])):
+        differs = both & (first != second)
+        np.add.at(touching, (first[differs], second[differs]), 1)
+    touching = touching + touching.T
+    best_codes, best_cost = None, None
+    for codes in itertools.permutations(range(1, 8), colour_count):
+        full = np.array((0,) + codes)
+        extra_bits = BIT_COUNT[full[:, None] ^ full[None, :]] - 1
+        cost = int((touching * np.maximum(extra_bits, 0)).sum())
+        if best_cost is None or cost < best_cost:
+            best_codes, best_cost = full, cost
+    return best_codes
+
+
+def split_zones(cell):
+    palette, opaque = pick_palette(cell)
+    labels = label_pixels(cell, palette)
+    codes = assign_codes(labels, opaque, len(palette))
+    code_map = codes[labels]
     masks = np.zeros(cell.shape[:2] + (4,), np.float32)
-    for channel in range(3):
-        union = np.zeros(cell.shape[:2], bool)
-        for zone in zones[channel:]:
-            union |= zone
-        masks[..., channel] = union
+    for bit in range(3):
+        masks[..., bit] = opaque & (((code_map >> bit) & 1) == 1)
     masks[..., 3] = opaque
-    padded = np.zeros((3, 3), np.float32)
-    padded[:len(palette)] = palette
-    return masks, padded
+    row = np.zeros((8, 3), np.float32)
+    for index in range(len(palette)):
+        row[codes[index + 1]] = palette[index]
+    return masks, row
 
 
 def bake(sheet, grid, target):
     cell_size = sheet.shape[0] // grid
     sdf_bake.SUPERSAMPLE = 1
     out = np.zeros((grid * target, grid * target, 4), np.float32)
-    palette = np.zeros((grid * grid, 3, 3), np.float32)
+    palette = np.zeros((grid * grid, 8, 3), np.float32)
     for row in range(grid):
         for column in range(grid):
             cell = sheet[row * cell_size:(row + 1) * cell_size, column * cell_size:(column + 1) * cell_size]
