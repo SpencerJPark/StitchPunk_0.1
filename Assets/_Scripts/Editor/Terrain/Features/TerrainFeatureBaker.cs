@@ -157,6 +157,14 @@ public static class TerrainFeatureBaker
         stamp.areaIndex = areaIndex;
         stamp.paintsGround = area.recipe.paintsGround;
         stamp.groundLayer = area.recipe.groundLayer;
+        stamp.localToWorld = area.transform.localToWorldMatrix;
+        stamp.edits = area.GetComponent<TerrainFeatureEdits>();
+        stamp.outlineLocalXZ = new Vector2[stamp.outlineXZ.Length];
+        for (int outlineIndex = 0; outlineIndex < stamp.outlineXZ.Length; outlineIndex++)
+        {
+            Vector3 localPoint = area.transform.InverseTransformPoint(new Vector3(stamp.outlineXZ[outlineIndex].x, area.transform.position.y, stamp.outlineXZ[outlineIndex].y));
+            stamp.outlineLocalXZ[outlineIndex] = new Vector2(localPoint.x, localPoint.z);
+        }
         return stamp;
     }
 
