@@ -28,7 +28,7 @@ void SdfChannelSharpen(
     out float4 sharpenedSample,
     out float sharpenedAlpha)
 {
-    // Must match SPREAD_TEXELS in the bake: the field covers 4 texels either side of the edge.
+    // Must match SignedDistanceFieldMath.SpreadInOutputTexels (Texture Packer bake): 4 texels either side of the edge.
     const float bakedSpreadTexels = 4.0;
     float thresholdShift = outlineGrowTexels / (2.0 * bakedSpreadTexels);
     float4 edgeThreshold = float4(0.5 + thresholdShift, 0.5 + thresholdShift, 0.5 + thresholdShift, 0.5 - thresholdShift);
