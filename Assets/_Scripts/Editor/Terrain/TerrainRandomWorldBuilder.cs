@@ -55,21 +55,33 @@ public static class TerrainRandomWorldBuilder
     // A REFUSED step is reported and does not stop the next one: a world without grass is still a usable world.
     static string BuildGeneratedWorldWithGrass(TerrainTestWorldBuilder.TerrainWorldBuildTarget target, int tilesPerSide, int seed, List<TerrainBiome> biomesOverride)
     {
+        TerrainBuildStageTimer.Begin();
         string buildReport = TerrainTestWorldBuilder.BuildWorld(target, tilesPerSide, size => PopulateRandomWorld(size, seed, biomesOverride));
-        if (!buildReport.StartsWith("World built") || EditorSceneManager.GetActiveScene().path != target.scenePath) return buildReport;
+        if (!buildReport.StartsWith("World built") || EditorSceneManager.GetActiveScene().path != target.scenePath)
+        {
+            TerrainBuildStageTimer.EndAndReport();
+            return buildReport;
+        }
 
         System.Text.StringBuilder report = new System.Text.StringBuilder(buildReport);
         try
         {
             // Generated tiles wear their biome's palette, so it goes into the tile data before the cover grid is baked.
+            ReportStep("Grass: palettes into tile data", 0.98f);
             report.AppendLine().Append("Grass: palettes: ").Append(GrassWorldSetup.WritePalettesIntoTileDataOfOpenWorldAndReport().Trim());
+            ReportStep("Grass: add grass and weather", 0.99f);
             report.AppendLine().Append("Grass: setup: ").Append(GrassWorldSetup.AddGrassAndWeatherToOpenWorldAndReport().Trim());
+            ReportStep("Grass: migrate cover", 0.995f);
             report.AppendLine().Append("Grass: migration: ").Append(GrassCoverBakedMigration.MigrateOpenWorldAndReport().Trim());
         }
         catch (System.Exception exception)
         {
             report.AppendLine().Append("Grass: FAILED after the world was built: ").Append(exception.Message);
         }
+        string stageReport = TerrainBuildStageTimer.EndAndReport();
+        Debug.Log("[Terrain] Build stages:
+" + stageReport);
+        report.AppendLine().Append("Build stages:").AppendLine().Append(stageReport);
         return report.ToString();
     }
 
@@ -96,6 +108,7 @@ public static class TerrainRandomWorldBuilder
 
     static void ReportStep(string label, float progress01)
     {
+        TerrainBuildStageTimer.Mark(label);
         EditorUtility.DisplayProgressBar("Create Random World", label, progress01);
     }
 
