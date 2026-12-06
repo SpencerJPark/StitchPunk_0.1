@@ -580,3 +580,10 @@ Question: can the packed unit mask sheets (`Textures/Units/Arrays/`) be stored a
 - **Edge shift gives a free outline-width control**: raise the zone thresholds and lower the alpha threshold by the same amount (`_EdgeShift` in the spike shader).
 - **Bake input is the artist's existing PNG export**: `python Tools/sdf_spike/sdf_bake.py <sheet.png> <grid> <cell> <out.png>` supersamples 4x, thresholds, runs an exact distance transform per cell per channel. A larger export gives a cleaner field (nose from the 64 px sheet scored 0.47 error, from the SVG 0.10).
 - Spike files: `Shaders/Spikes/SdfPackedSpike.shader`, `Textures/Units/Sdf/`, `Tools/sdf_spike/`. Delete them when the real pipeline lands or the idea is dropped.
+
+### SDF unit sheets — lit comparison scene and full-colour parts (2026-12-05, branch `spec/sdf-unit-sheets`)
+
+- `Scenes/SdfCompare.unity` shows now-vs-SDF pairs for nose, head, hair, eyes and mouths under the real unit graphs. SDF variants: `2DArraySdfShader`, `2DPackedArraySdfShader`, `2DViewSwitchingPackedArraySdfShader`, each the production graph plus one `SDF Channel Sharpen` node after the sample, and an `Outline Grow` slider.
+- **Eyes and mouths are full-colour art, so channel-per-colour does not apply.** `Tools/sdf_spike/sdf_bake_color.py` splits each cell into ink plus up to three flat colours, stores cumulative zone SDFs in RGB, the silhouette in A, and the colours in a 3 x N palette texture read with `Load` by `SDF Palette Recolor` (`2DArraySdfPaletteShader`). Near-black shades merge into ink and a fourth colour merges into its nearest neighbour.
+- **Never BC7 a sheet that uses all four channels with fine detail.** The mouth sheet came out lumpy under BC7 and clean as RGBA32; head and hair (two or three smooth channels) survive BC7. So eyes and mouths cost about 1.4 MB a sheet uncompressed against 0.35 MB today: a quality upgrade, not a saving.
+- The mouth SVG in `Textures/Units/Raw` is a different drawing from the shipped `MouthArray.png` for most open mouths, so the scene's "now" mouths are that SVG rendered at today's 64 px (`MouthNowFromSvg.png`) with the shipped import settings.
