@@ -15,16 +15,23 @@ public sealed class TerrainLookPanel : TerrainToolPanel
     const int CliffRowIndex = 5;
     const int EdgeFringeRowIndex = 6;
     const int EdgeTuftsRowIndex = 7;
-    const int WindRowIndex = 8;
-    const int RowCount = 9;
-    const int FirstPlantRowIndex = 9;
+    const int EdgePairsRowIndex = 8;
+    const int WindRowIndex = 9;
+    const int RowCount = 10;
+    const int FirstPlantRowIndex = 10;
     const int NewPlantSelectionIndex = 1000;
     const int NewBiomeSelectionIndex = 1999;
     const int BiomeSelectionBase = 2000;
     const float WideLayoutMinimumWidth = 600f;
     const string HiddenClassName = "terrain-look-hidden";
 
-    static readonly string[] RowNames = { "Dirt", "Grass", "Forest", "Stone", "Special 1", "Cliff", "Edge fringe", "Edge tufts", "Wind and weather" };
+    static readonly string[] RowNames = { "Dirt", "Grass", "Forest", "Stone", "Special 1", "Cliff", "Edge fringe", "Edge tufts", "Edge pairs", "Wind and weather" };
+
+    // Layer indices follow TerrainSplatLayer: 0 Dirt, 1 Grass, 2 Forest, 3 Stone. The upper layer is drawn over the lower one.
+    static readonly string[] EdgePairLayerNames = { "Dirt", "Grass", "Forest", "Stone" };
+    static readonly int[,] ValidEdgePairs = { { 1, 0 }, { 2, 0 }, { 2, 1 }, { 3, 0 }, { 3, 1 }, { 3, 2 } };
+    const string EdgePairOffChoice = "Off";
+    const string EdgePairFolderPath = "Assets/Terrain/EdgePairs";
 
     readonly TerrainLookPalettePicker picker;
     readonly Label tileHintLabel;
@@ -606,6 +613,14 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         }
         SetThumb(rowThumbs[EdgeTuftsRowIndex], firstTuftAtlas);
         SetMeta(EdgeTuftsRowIndex, tuftLayerCount == 0 ? "none" : tuftLayerCount + (tuftLayerCount == 1 ? " layer" : " layers"));
+
+        TerrainEdgePairTable pairTable = FindEdgePairTable();
+        int pairCount = pairTable != null ? pairTable.pairOverrides.Count : 0;
+        Texture2D firstPairAtlas = null;
+        for (int pairIndex = 0; pairIndex < pairCount && firstPairAtlas == null; pairIndex++)
+            firstPairAtlas = pairTable.pairOverrides[pairIndex].atlas;
+        SetThumb(rowThumbs[EdgePairsRowIndex], firstPairAtlas);
+        SetMeta(EdgePairsRowIndex, pairCount == 0 ? "none" : pairCount + (pairCount == 1 ? " pair" : " pairs"));
     }
 
     void SetMeta(int rowIndex, string text)
@@ -691,6 +706,7 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         if (selectedRowIndex < TerrainPalette.LayerCount) BuildLayerDetail(selectedRowIndex);
         else if (selectedRowIndex == CliffRowIndex) BuildCliffDetail();
         else if (selectedRowIndex == EdgeFringeRowIndex) BuildEdgeFringeDetail();
+        else if (selectedRowIndex == EdgePairsRowIndex) BuildEdgePairsDetail();
         else BuildEdgeTuftsDetail();
     }
 
@@ -857,6 +873,137 @@ public sealed class TerrainLookPanel : TerrainToolPanel
                 }, "Change " + layerName + " edge tufts");
         }
         RefreshDetail();
+    }
+
+    static TerrainLightingBridge FindLightingBridge()
+    {
+        return UnityEngine.Object.FindFirstObjectByType<TerrainLightingBridge>();
+    }
+
+    static TerrainEdgePairTable FindEdgePairTable()
+    {
+        TerrainLightingBridge bridge = FindLightingBridge();
+        return bridge != null ? bridge.edgePairTable : null;
+    }
+
+    static string EdgePairChoiceName(int validPairIndex)
+    {
+        return EdgePairLayerNames[ValidEdgePairs[validPairIndex, 0]] + " over " + EdgePairLayerNames[ValidEdgePairs[validPairIndex, 1]];
+    }
+
+    static int FindValidEdgePairIndex(TerrainEdgePairOverride pairOverride)
+    {
+        for (int validPairIndex = 0; validPairIndex < ValidEdgePairs.GetLength(0); validPairIndex++)
+        {
+            if (ValidEdgePairs[validPairIndex, 0] == pairOverride.upperLayer && ValidEdgePairs[validPairIndex, 1] == pairOverride.lowerLayer)
+                return validPairIndex;
+        }
+        return -1;
+    }
+
+    void BuildEdgePairsDetail()
+    {
+        TerrainLightingBridge bridge = FindLightingBridge();
+        if (bridge == null)
+        {
+            detailColumn.Add(TerrainUi.MakeEmpty("No lighting bridge",
+                "Edge pairs live on the Terrain Lighting Bridge, which this scene does not have.", null, null));
+            return;
+        }
+
+        if (bridge.edgePairTable == null)
+        {
+            detailColumn.Add(TerrainUi.MakeEmpty("No pair table",
+                "A pair table lets one ground edge use its own drawn atlas.", "Create pair table",
+                () => CreateEdgePairTable(bridge)));
+            return;
+        }
+
+        TerrainEdgePairTable table = bridge.edgePairTable;
+        for (int slotIndex = 0; slotIndex < TerrainEdgePairTable.MaxPairOverrides; slotIndex++)
+            BuildEdgePairSlot(table, slotIndex);
+    }
+
+    void CreateEdgePairTable(TerrainLightingBridge bridge)
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Terrain")) AssetDatabase.CreateFolder("Assets", "Terrain");
+        if (!AssetDatabase.IsValidFolder(EdgePairFolderPath)) AssetDatabase.CreateFolder("Assets/Terrain", "EdgePairs");
+
+        string assetPath = AssetDatabase.GenerateUniqueAssetPath(EdgePairFolderPath + "/EdgePairTable_" + bridge.gameObject.scene.name + ".asset");
+        TerrainEdgePairTable table = ScriptableObject.CreateInstance<TerrainEdgePairTable>();
+        AssetDatabase.CreateAsset(table, assetPath);
+
+        Undo.RecordObject(bridge, "Create edge pair table");
+        bridge.edgePairTable = table;
+        EditorUtility.SetDirty(bridge);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(bridge.gameObject.scene);
+        RefreshListMeta();
+        RebuildDetail();
+    }
+
+    void CommitEdgePairEdit(TerrainEdgePairTable table, string undoName, Action<List<TerrainEdgePairOverride>> mutate)
+    {
+        Undo.RecordObject(table, undoName);
+        mutate(table.pairOverrides);
+        EditorUtility.SetDirty(table);
+        // The bridge pushes the table to the shader from its own Update, so no explicit re-push is needed.
+        RefreshListMeta();
+    }
+
+    void BuildEdgePairSlot(TerrainEdgePairTable table, int slotIndex)
+    {
+        VisualElement slotBody = AddCard("Pair " + (slotIndex + 1));
+        bool slotInUse = slotIndex < table.pairOverrides.Count;
+        int validPairIndex = slotInUse ? FindValidEdgePairIndex(table.pairOverrides[slotIndex]) : -1;
+
+        List<string> choices = new List<string> { EdgePairOffChoice };
+        for (int choiceIndex = 0; choiceIndex < ValidEdgePairs.GetLength(0); choiceIndex++)
+            choices.Add(EdgePairChoiceName(choiceIndex));
+
+        PopupField<string> pairPopup = new PopupField<string>(choices, validPairIndex + 1);
+        pairPopup.RegisterValueChangedCallback((ChangeEvent<string> changeEvent) =>
+        {
+            int chosenPairIndex = choices.IndexOf(changeEvent.newValue) - 1;
+            CommitEdgePairEdit(table, "Change edge pair", (List<TerrainEdgePairOverride> overrides) =>
+            {
+                if (chosenPairIndex < 0)
+                {
+                    if (slotIndex < overrides.Count) overrides.RemoveAt(slotIndex);
+                    return;
+                }
+                TerrainEdgePairOverride pairOverride = slotIndex < overrides.Count ? overrides[slotIndex] : new TerrainEdgePairOverride();
+                pairOverride.upperLayer = ValidEdgePairs[chosenPairIndex, 0];
+                pairOverride.lowerLayer = ValidEdgePairs[chosenPairIndex, 1];
+                if (slotIndex < overrides.Count) overrides[slotIndex] = pairOverride;
+                else overrides.Add(pairOverride);
+            });
+            RebuildDetail();
+        });
+        slotBody.Add(ToolkitChrome.MakePropertyRow("Over", pairPopup, "Which ground draws over which; only pairs that can occur are listed."));
+
+        ObjectField atlasField = new ObjectField { objectType = typeof(Texture2D), allowSceneObjects = false };
+        atlasField.SetValueWithoutNotify(slotInUse ? table.pairOverrides[slotIndex].atlas : null);
+        atlasField.SetEnabled(validPairIndex >= 0);
+        atlasField.RegisterValueChangedCallback((ChangeEvent<UnityEngine.Object> changeEvent) =>
+        {
+            CommitEdgePairEdit(table, "Change edge pair atlas", (List<TerrainEdgePairOverride> overrides) =>
+            {
+                if (slotIndex >= overrides.Count) return;
+                TerrainEdgePairOverride pairOverride = overrides[slotIndex];
+                pairOverride.atlas = changeEvent.newValue as Texture2D;
+                overrides[slotIndex] = pairOverride;
+            });
+        });
+        slotBody.Add(ToolkitChrome.MakePropertyRow("Atlas", atlasField, "The 8x4 edge atlas drawn on this pair's edges."));
+
+        Button saveTemplateButton = TerrainUi.MakeSecondary("Save template", null,
+            "Copy the 16-case template into Assets/Textures/Terrain/EdgeTiles and select it, ready to paint over", () =>
+            {
+                TerrainEdgePairOverride pairOverride = table.pairOverrides[slotIndex];
+                TerrainEdgePairSetTemplateWriter.WritePairSetTemplate(EdgePairLayerNames[pairOverride.upperLayer], EdgePairLayerNames[pairOverride.lowerLayer]);
+            });
+        saveTemplateButton.SetEnabled(validPairIndex >= 0);
+        slotBody.Add(saveTemplateButton);
     }
 
     void RefreshDetail()
