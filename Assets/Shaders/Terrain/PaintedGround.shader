@@ -57,6 +57,12 @@ Shader "Painted/Ground"
         _BiomeLayerTintG ("Second biome colour ratio: G layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
         _BiomeLayerTintB ("Second biome colour ratio: B layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
         _BiomeLayerTintA ("Second biome colour ratio: special 1 (linear, not a colour)", Vector) = (1, 1, 1, 1)
+        _BiomeSecondLayerTintBase ("Third biome colour ratio: base (linear, not a colour)", Vector) = (1, 1, 1, 1)
+        _BiomeSecondLayerTintR ("Third biome colour ratio: R layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
+        _BiomeSecondLayerTintG ("Third biome colour ratio: G layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
+        _BiomeSecondLayerTintB ("Third biome colour ratio: B layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
+        _BiomeSecondLayerTintA ("Third biome colour ratio: special 1 (linear, not a colour)", Vector) = (1, 1, 1, 1)
+        _BiomeSecondOtherPresent ("Second biome mask has a third biome in green", Float) = 0
 
         [Header(Splat source)]
         [KeywordEnum(VertexColor, WorldTexture)] _Splat ("Splat source", Float) = 0
@@ -186,6 +192,12 @@ Shader "Painted/Ground"
             float4 _BiomeLayerTintG;
             float4 _BiomeLayerTintB;
             float4 _BiomeLayerTintA;
+            float4 _BiomeSecondLayerTintBase;
+            float4 _BiomeSecondLayerTintR;
+            float4 _BiomeSecondLayerTintG;
+            float4 _BiomeSecondLayerTintB;
+            float4 _BiomeSecondLayerTintA;
+            float  _BiomeSecondOtherPresent;
             float4 _SplatBounds;
             float4 _TerraceCornerOrigin;
             half4  _MacroDark;
@@ -654,11 +666,12 @@ Shader "Painted/Ground"
                 float2 biomeBorderCellCoordinate = wxz * 0.5;
                 float2 biomeBorderCellOrigin = floor(biomeBorderCellCoordinate) * 2.0;
                 float2 biomeBorderMaskScale = 1.0 / max(_SplatBounds.zw, 0.001);
-                float4 biomeBorderCorners = float4(
-                    SAMPLE_TEXTURE2D_LOD(_BiomeMask, sampler_linear_clamp, (biomeBorderCellOrigin + float2(0.0, 2.0) - _SplatBounds.xy) * biomeBorderMaskScale, 0).r,
-                    SAMPLE_TEXTURE2D_LOD(_BiomeMask, sampler_linear_clamp, (biomeBorderCellOrigin + float2(2.0, 2.0) - _SplatBounds.xy) * biomeBorderMaskScale, 0).r,
-                    SAMPLE_TEXTURE2D_LOD(_BiomeMask, sampler_linear_clamp, (biomeBorderCellOrigin + float2(2.0, 0.0) - _SplatBounds.xy) * biomeBorderMaskScale, 0).r,
-                    SAMPLE_TEXTURE2D_LOD(_BiomeMask, sampler_linear_clamp, (biomeBorderCellOrigin - _SplatBounds.xy) * biomeBorderMaskScale, 0).r);
+                float2 biomeBorderMaskCornerTopLeft = SAMPLE_TEXTURE2D_LOD(_BiomeMask, sampler_linear_clamp, (biomeBorderCellOrigin + float2(0.0, 2.0) - _SplatBounds.xy) * biomeBorderMaskScale, 0).rg;
+                float2 biomeBorderMaskCornerTopRight = SAMPLE_TEXTURE2D_LOD(_BiomeMask, sampler_linear_clamp, (biomeBorderCellOrigin + float2(2.0, 2.0) - _SplatBounds.xy) * biomeBorderMaskScale, 0).rg;
+                float2 biomeBorderMaskCornerBottomRight = SAMPLE_TEXTURE2D_LOD(_BiomeMask, sampler_linear_clamp, (biomeBorderCellOrigin + float2(2.0, 0.0) - _SplatBounds.xy) * biomeBorderMaskScale, 0).rg;
+                float2 biomeBorderMaskCornerBottomLeft = SAMPLE_TEXTURE2D_LOD(_BiomeMask, sampler_linear_clamp, (biomeBorderCellOrigin - _SplatBounds.xy) * biomeBorderMaskScale, 0).rg;
+                float4 biomeBorderCorners = float4(biomeBorderMaskCornerTopLeft.r, biomeBorderMaskCornerTopRight.r, biomeBorderMaskCornerBottomRight.r, biomeBorderMaskCornerBottomLeft.r);
+                float4 biomeBorderCornersSecond = float4(biomeBorderMaskCornerTopLeft.g, biomeBorderMaskCornerTopRight.g, biomeBorderMaskCornerBottomRight.g, biomeBorderMaskCornerBottomLeft.g);
                 float3 biomeBorderUnusedColour; float biomeBorderUnusedInk; float biomeBorderUnusedRim; float secondBiomeCoverage;
                 PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasR, sampler_linear_clamp, biomeBorderCorners, biomeBorderCellCoordinate, 89.0,
                                                     float3(1, 1, 1), float3(0, 0, 0), 0.0, 0.0,
@@ -671,6 +684,22 @@ Shader "Painted/Ground"
               #if defined(_GROUND_SPECIAL1)
                 layerAColour *= lerp(float3(1, 1, 1), _BiomeLayerTintA.rgb, secondBiomeCoverage);
               #endif
+                float secondBiomeCoverageGreen = 0.0;
+                if (_BiomeSecondOtherPresent > 0.5)
+                {
+                    float3 biomeSecondUnusedColour; float biomeSecondUnusedInk; float biomeSecondUnusedRim;
+                    PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasR, sampler_linear_clamp, biomeBorderCornersSecond, biomeBorderCellCoordinate, 89.0,
+                                                        float3(1, 1, 1), float3(0, 0, 0), 0.0, 0.0,
+                                                        biomeSecondUnusedColour, biomeSecondUnusedInk, biomeSecondUnusedRim, secondBiomeCoverageGreen);
+                    col *= lerp(float3(1, 1, 1), _BiomeSecondLayerTintBase.rgb, secondBiomeCoverageGreen);
+                    dirtLayerColour = col;
+                    layerRColour *= lerp(float3(1, 1, 1), _BiomeSecondLayerTintR.rgb, secondBiomeCoverageGreen);
+                    layerGColour *= lerp(float3(1, 1, 1), _BiomeSecondLayerTintG.rgb, secondBiomeCoverageGreen);
+                    layerBColour *= lerp(float3(1, 1, 1), _BiomeSecondLayerTintB.rgb, secondBiomeCoverageGreen);
+                  #if defined(_GROUND_SPECIAL1)
+                    layerAColour *= lerp(float3(1, 1, 1), _BiomeSecondLayerTintA.rgb, secondBiomeCoverageGreen);
+                  #endif
+                }
             #endif
                 float  ink = 0, rim = 0;
                 // Final paint weight of Dirt, Grass, Forest, Stone. Sums to 1, except under Special 1, which takes its share from all four

@@ -19,45 +19,95 @@ public static class TerrainBiomeBorderBaker
         return TerrainTileAssets.FolderOf(coordinate) + "/Tile_" + coordinate.x + "_" + coordinate.y + "_BiomeMask.png";
     }
 
-    // Red where the texel belongs to a biome other than the tile's own. The second biome is the commonest of those:
-    // where three biomes meet in one tile, the third is drawn as the second.
+    // R = commonest other biome (and any third or later), G = second commonest, so a region can carry two foreign biomes.
+    // Alpha stays 255: the SDF encoder reads it inverted as Special1 coverage, where 255 means none.
+    public static Color32[] BuildOtherBiomeMasks(IReadOnlyList<TerrainBiome> biomes, int seed, Vector2 regionMinWorldXZ, float regionSizeMetres,
+        int resolution, TerrainBiome referenceBiome, out TerrainBiome firstOtherBiome, out TerrainBiome secondOtherBiome)
+    {
+        int biomeCount = biomes.Count;
+        int[] otherBiomeIndexPerTexel = new int[resolution * resolution];
+        int[][] texelCountPerRowPerBiome = new int[resolution][];
+        float texelSizeMetres = regionSizeMetres / resolution;
+        System.Threading.Tasks.Parallel.For(0, resolution, delegate (int texelZ)
+        {
+            int[] rowCounts = new int[biomeCount];
+            for (int texelX = 0; texelX < resolution; texelX++)
+            {
+                Vector2 texelWorld = new Vector2(regionMinWorldXZ.x + (texelX + 0.5f) * texelSizeMetres, regionMinWorldXZ.y + (texelZ + 0.5f) * texelSizeMetres);
+                TerrainBiome biomeHere = TerrainBiomeLookup.BiomeAt(biomes, seed, texelWorld).biome;
+                int biomeIndex = -1;
+                if (!ReferenceEquals(biomeHere, null) && !ReferenceEquals(biomeHere, referenceBiome)) biomeIndex = IndexOfBiome(biomes, biomeHere);
+                otherBiomeIndexPerTexel[texelZ * resolution + texelX] = biomeIndex;
+                if (biomeIndex >= 0) rowCounts[biomeIndex]++;
+            }
+            texelCountPerRowPerBiome[texelZ] = rowCounts;
+        });
+
+        int[] totalCountPerBiome = new int[biomeCount];
+        for (int rowIndex = 0; rowIndex < resolution; rowIndex++)
+        {
+            for (int biomeIndex = 0; biomeIndex < biomeCount; biomeIndex++) totalCountPerBiome[biomeIndex] += texelCountPerRowPerBiome[rowIndex][biomeIndex];
+        }
+
+        int firstIndex = -1;
+        int secondIndex = -1;
+        for (int biomeIndex = 0; biomeIndex < biomeCount; biomeIndex++)
+        {
+            int count = totalCountPerBiome[biomeIndex];
+            if (count <= 0) continue;
+            if (firstIndex < 0 || count > totalCountPerBiome[firstIndex])
+            {
+                secondIndex = firstIndex;
+                firstIndex = biomeIndex;
+            }
+            else if (secondIndex < 0 || count > totalCountPerBiome[secondIndex])
+            {
+                secondIndex = biomeIndex;
+            }
+        }
+        firstOtherBiome = firstIndex >= 0 ? biomes[firstIndex] : null;
+        secondOtherBiome = secondIndex >= 0 ? biomes[secondIndex] : null;
+
+        Color32[] mask = new Color32[resolution * resolution];
+        for (int texelIndex = 0; texelIndex < mask.Length; texelIndex++)
+        {
+            int biomeIndex = otherBiomeIndexPerTexel[texelIndex];
+            if (biomeIndex < 0) mask[texelIndex] = new Color32(0, 0, 0, 255);
+            else if (biomeIndex == secondIndex) mask[texelIndex] = new Color32(0, 255, 0, 255);
+            else mask[texelIndex] = new Color32(255, 0, 0, 255);
+        }
+        return mask;
+    }
+
     public static Color32[] BuildSecondBiomeMask(IReadOnlyList<TerrainBiome> biomes, int seed, Vector2Int coordinate, int resolution,
         out TerrainBiome tileBiome, out TerrainBiome secondBiome)
     {
         Vector2 tileCentreWorld = new Vector2(coordinate.x * TerrainTile.TileSizeMetres, coordinate.y * TerrainTile.TileSizeMetres);
         tileBiome = TerrainBiomeLookup.BiomeAt(biomes, seed, tileCentreWorld).biome;
-        secondBiome = null;
+        TerrainBiome ignoredSecondOtherBiome;
+        return BuildOtherBiomeMasks(biomes, seed, tileCentreWorld - new Vector2(TerrainTile.TileSizeMetres, TerrainTile.TileSizeMetres) * 0.5f,
+            TerrainTile.TileSizeMetres, resolution, tileBiome, out secondBiome, out ignoredSecondOtherBiome);
+    }
 
-        Color32[] mask = new Color32[resolution * resolution];
-        Dictionary<int, int> texelCountPerBiomeIndex = new Dictionary<int, int>();
-        float texelSizeMetres = TerrainTile.TileSizeMetres / resolution;
-        float minCornerX = tileCentreWorld.x - TerrainTile.TileSizeMetres * 0.5f;
-        float minCornerZ = tileCentreWorld.y - TerrainTile.TileSizeMetres * 0.5f;
-        for (int texelZ = 0; texelZ < resolution; texelZ++)
+    // Re-bakes the border mask and tints of every open procedural tile without regenerating heights or ground; run it after this code changes.
+    public static string RebakeBordersOfOpenTilesReport()
+    {
+        int tilesSeen = 0;
+        int tilesWithBorder = 0;
+        int tilesWithThirdBiome = 0;
+        foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Include))
         {
-            for (int texelX = 0; texelX < resolution; texelX++)
-            {
-                Vector2 texelWorld = new Vector2(minCornerX + (texelX + 0.5f) * texelSizeMetres, minCornerZ + (texelZ + 0.5f) * texelSizeMetres);
-                TerrainBiome biomeHere = TerrainBiomeLookup.BiomeAt(biomes, seed, texelWorld).biome;
-                bool isOtherBiome = !ReferenceEquals(biomeHere, tileBiome) && !ReferenceEquals(biomeHere, null);
-                mask[texelZ * resolution + texelX] = isOtherBiome ? new Color32(255, 0, 0, 255) : new Color32(0, 0, 0, 255);
-                if (!isOtherBiome) continue;
-
-                int biomeIndex = IndexOfBiome(biomes, biomeHere);
-                int countSoFar;
-                texelCountPerBiomeIndex.TryGetValue(biomeIndex, out countSoFar);
-                texelCountPerBiomeIndex[biomeIndex] = countSoFar + 1;
-            }
+            TerrainRegion region = TerrainGenerateTool.RegionCoveringTile(tile.tileCoordinate);
+            if (region == null || region.profile == null) continue;
+            tilesSeen++;
+            if (!Bake(tile, region.profile)) continue;
+            tilesWithBorder++;
+            MeshRenderer tileRenderer = tile.GetComponent<MeshRenderer>();
+            Material groundMaterial = tileRenderer != null ? tileRenderer.sharedMaterial : null;
+            if (groundMaterial != null && groundMaterial.HasProperty("_BiomeSecondOtherPresent") && groundMaterial.GetFloat("_BiomeSecondOtherPresent") > 0.5f) tilesWithThirdBiome++;
         }
-
-        int highestCount = 0;
-        foreach (KeyValuePair<int, int> entry in texelCountPerBiomeIndex)
-        {
-            if (entry.Value <= highestCount || entry.Key < 0) continue;
-            highestCount = entry.Value;
-            secondBiome = biomes[entry.Key];
-        }
-        return mask;
+        AssetDatabase.SaveAssets();
+        return "[Terrain] Biome borders re-baked: " + tilesSeen + " tile(s), " + tilesWithBorder + " with a border, " + tilesWithThirdBiome + " with a third biome.";
     }
 
     // Returns true when the tile has a second biome in it. Call after the tile's own palette has been applied to its material.
@@ -68,31 +118,49 @@ public static class TerrainBiomeBorderBaker
         if (groundMaterial == null) return false;
 
         TerrainBiome tileBiome = null;
-        TerrainBiome secondBiome = null;
+        TerrainBiome firstOtherBiome = null;
+        TerrainBiome secondOtherBiome = null;
         Color32[] mask = null;
         if (profile != null && profile.biomes != null && profile.biomes.Count > 0)
-            mask = BuildSecondBiomeMask(profile.biomes, profile.seed, tile.tileCoordinate, BiomeMaskResolution, out tileBiome, out secondBiome);
+        {
+            Vector2 tileCentreWorld = new Vector2(tile.tileCoordinate.x * TerrainTile.TileSizeMetres, tile.tileCoordinate.y * TerrainTile.TileSizeMetres);
+            tileBiome = TerrainBiomeLookup.BiomeAt(profile.biomes, profile.seed, tileCentreWorld).biome;
+            mask = BuildOtherBiomeMasks(profile.biomes, profile.seed, tileCentreWorld - new Vector2(TerrainTile.TileSizeMetres, TerrainTile.TileSizeMetres) * 0.5f,
+                TerrainTile.TileSizeMetres, BiomeMaskResolution, tileBiome, out firstOtherBiome, out secondOtherBiome);
+        }
 
-        bool hasBorder = secondBiome != null && tileBiome != null && tileBiome.palette != null && secondBiome.palette != null;
+        bool hasBorder = firstOtherBiome != null && tileBiome != null && tileBiome.palette != null && firstOtherBiome.palette != null;
         if (!hasBorder)
         {
-            groundMaterial.DisableKeyword(BiomeBorderShaderKeyword);
-            if (groundMaterial.HasProperty("_GroundBiomeBorder")) groundMaterial.SetFloat("_GroundBiomeBorder", 0f);
-            EditorUtility.SetDirty(groundMaterial);
+            ClearBorderOnMaterial(groundMaterial);
             return false;
         }
 
         string maskPath = BiomeMaskPath(tile.tileCoordinate);
         Color32[] signedDistanceField = TerrainSplatCodec.EncodeSignedDistanceField(mask, BiomeMaskResolution, TerrainTile.TileSizeMetres);
         TerrainSplatCodec.WritePng(maskPath, signedDistanceField, BiomeMaskResolution, true);
-        groundMaterial.SetTexture("_BiomeMask", AssetDatabase.LoadAssetAtPath<Texture2D>(maskPath));
+        ApplyBorderToMaterial(groundMaterial, tileBiome, firstOtherBiome, secondOtherBiome, AssetDatabase.LoadAssetAtPath<Texture2D>(maskPath));
+        return true;
+    }
 
-        TerrainPalette ownPalette = tileBiome.palette;
-        TerrainPalette otherPalette = secondBiome.palette;
-        groundMaterial.SetVector("_BiomeLayerTintBase", ColourRatio(ownPalette.dirt.layerTexture, otherPalette.dirt.layerTexture));
-        groundMaterial.SetVector("_BiomeLayerTintR", ColourRatio(ownPalette.grass.layerTexture, otherPalette.grass.layerTexture));
-        groundMaterial.SetVector("_BiomeLayerTintG", ColourRatio(ownPalette.forest.layerTexture, otherPalette.forest.layerTexture));
-        groundMaterial.SetVector("_BiomeLayerTintB", ColourRatio(ownPalette.stone.layerTexture, otherPalette.stone.layerTexture));
+    public static void ClearBorderOnMaterial(Material material)
+    {
+        material.DisableKeyword(BiomeBorderShaderKeyword);
+        if (material.HasProperty("_GroundBiomeBorder")) material.SetFloat("_GroundBiomeBorder", 0f);
+        if (material.HasProperty("_BiomeSecondOtherPresent")) material.SetFloat("_BiomeSecondOtherPresent", 0f);
+        EditorUtility.SetDirty(material);
+    }
+
+    public static void ApplyBorderToMaterial(Material material, TerrainBiome ownBiome, TerrainBiome firstOtherBiome, TerrainBiome secondOtherBiome, Texture maskTexture)
+    {
+        if (material.HasProperty("_BiomeMask")) material.SetTexture("_BiomeMask", maskTexture);
+
+        TerrainPalette ownPalette = ownBiome.palette;
+        TerrainPalette otherPalette = firstOtherBiome.palette;
+        SetVectorIfPresent(material, "_BiomeLayerTintBase", ColourRatio(ownPalette.dirt.layerTexture, otherPalette.dirt.layerTexture));
+        SetVectorIfPresent(material, "_BiomeLayerTintR", ColourRatio(ownPalette.grass.layerTexture, otherPalette.grass.layerTexture));
+        SetVectorIfPresent(material, "_BiomeLayerTintG", ColourRatio(ownPalette.forest.layerTexture, otherPalette.forest.layerTexture));
+        SetVectorIfPresent(material, "_BiomeLayerTintB", ColourRatio(ownPalette.stone.layerTexture, otherPalette.stone.layerTexture));
 
         // The other biome's own ground (wheat) can reach into this tile: without the slot's art here it would draw as dirt.
         Vector4 special1Ratio = Vector4.one;
@@ -106,23 +174,49 @@ public static class TerrainBiomeBorderBaker
             string arrayProblem;
             if (TerrainPaletteGroundArray.EnsureBakedWithBorrowedSpecial1(ownPalette, otherPalette, out arrayWithBorrowedSpecial1, out arrayProblem))
             {
-                groundMaterial.SetTexture("_GroundLayers", arrayWithBorrowedSpecial1);
-                groundMaterial.SetVector("_LayerTint4", (Vector4)otherPalette.special1.tint.linear);
+                material.SetTexture("_GroundLayers", arrayWithBorrowedSpecial1);
+                material.SetVector("_LayerTint4", (Vector4)otherPalette.special1.tint.linear);
             }
             else
             {
                 Debug.LogWarning("Biome border tile keeps no borrowed special 1 ground: " + arrayProblem);
             }
-            groundMaterial.SetFloat("_LayerATileMetres", Mathf.Max(otherPalette.special1.tileSizeMetres, 0.1f));
-            groundMaterial.EnableKeyword(Special1ShaderKeyword);
-            groundMaterial.SetFloat("_GroundSpecial1", 1f);
+            material.SetFloat("_LayerATileMetres", Mathf.Max(otherPalette.special1.tileSizeMetres, 0.1f));
+            material.EnableKeyword(Special1ShaderKeyword);
+            material.SetFloat("_GroundSpecial1", 1f);
         }
-        groundMaterial.SetVector("_BiomeLayerTintA", special1Ratio);
+        SetVectorIfPresent(material, "_BiomeLayerTintA", special1Ratio);
 
-        groundMaterial.EnableKeyword(BiomeBorderShaderKeyword);
-        groundMaterial.SetFloat("_GroundBiomeBorder", 1f);
-        EditorUtility.SetDirty(groundMaterial);
-        return true;
+        bool hasSecondOther = secondOtherBiome != null && secondOtherBiome.palette != null;
+        if (hasSecondOther)
+        {
+            TerrainPalette secondPalette = secondOtherBiome.palette;
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintBase", ColourRatio(ownPalette.dirt.layerTexture, secondPalette.dirt.layerTexture));
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintR", ColourRatio(ownPalette.grass.layerTexture, secondPalette.grass.layerTexture));
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintG", ColourRatio(ownPalette.forest.layerTexture, secondPalette.forest.layerTexture));
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintB", ColourRatio(ownPalette.stone.layerTexture, secondPalette.stone.layerTexture));
+            bool bothHaveSpecial1 = ownPalette.special1.layerTexture != null && secondPalette.special1.layerTexture != null;
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintA",
+                bothHaveSpecial1 ? ColourRatio(ownPalette.special1.layerTexture, secondPalette.special1.layerTexture) : Vector4.one);
+        }
+        else
+        {
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintBase", Vector4.one);
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintR", Vector4.one);
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintG", Vector4.one);
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintB", Vector4.one);
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintA", Vector4.one);
+        }
+        if (material.HasProperty("_BiomeSecondOtherPresent")) material.SetFloat("_BiomeSecondOtherPresent", hasSecondOther ? 1f : 0f);
+
+        material.EnableKeyword(BiomeBorderShaderKeyword);
+        if (material.HasProperty("_GroundBiomeBorder")) material.SetFloat("_GroundBiomeBorder", 1f);
+        EditorUtility.SetDirty(material);
+    }
+
+    static void SetVectorIfPresent(Material material, string propertyName, Vector4 value)
+    {
+        if (material.HasProperty(propertyName)) material.SetVector(propertyName, value);
     }
 
     // Linear average of the other palette's texture over this palette's, per channel: multiplying this slot's colour by it gives the other's.
