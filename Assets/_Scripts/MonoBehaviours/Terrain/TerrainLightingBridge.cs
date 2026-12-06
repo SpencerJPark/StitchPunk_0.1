@@ -23,9 +23,20 @@ public class TerrainLightingBridge : MonoBehaviour
     static readonly int GroundEdgeTileAtlasGrassPropertyId = Shader.PropertyToID("_GroundEdgeTileAtlasR");
     static readonly int GroundEdgeTileAtlasForestPropertyId = Shader.PropertyToID("_GroundEdgeTileAtlasG");
     static readonly int GroundEdgeTileAtlasStonePropertyId = Shader.PropertyToID("_GroundEdgeTileAtlasB");
+    static readonly int[] GroundEdgePairAtlasPropertyIds =
+    {
+        Shader.PropertyToID("_GroundEdgePairAtlas0"), Shader.PropertyToID("_GroundEdgePairAtlas1"), Shader.PropertyToID("_GroundEdgePairAtlas2"),
+    };
+    static readonly int[] GroundEdgePairSpecPropertyIds =
+    {
+        Shader.PropertyToID("_GroundEdgePairSpec0"), Shader.PropertyToID("_GroundEdgePairSpec1"), Shader.PropertyToID("_GroundEdgePairSpec2"),
+    };
     static readonly int GroundEdgeTileCellMetresPropertyId = Shader.PropertyToID("_GroundEdgeTileCellMetres");
     static readonly int TerraceRimRockPropertyId = Shader.PropertyToID("_TerraceRimRock");
     static readonly int TerraceFootRockPropertyId = Shader.PropertyToID("_TerraceFootRock");
+
+    [Tooltip("Optional per-pair edge atlases (upper layer over lower layer); empty = every layer uses its own atlas.")]
+    public TerrainEdgePairTable edgePairTable;
 
     public Color ambientTint = Color.white;
 
@@ -149,6 +160,23 @@ public class TerrainLightingBridge : MonoBehaviour
         Shader.SetGlobalTexture(GroundEdgeTileAtlasGrassPropertyId, grassEdgeTileAtlas);
         Shader.SetGlobalTexture(GroundEdgeTileAtlasForestPropertyId, forestEdgeTileAtlas != null ? forestEdgeTileAtlas : grassEdgeTileAtlas);
         Shader.SetGlobalTexture(GroundEdgeTileAtlasStonePropertyId, stoneEdgeTileAtlas != null ? stoneEdgeTileAtlas : grassEdgeTileAtlas);
+        for (int pairIndex = 0; pairIndex < TerrainEdgePairTable.MaxPairOverrides; pairIndex++)
+        {
+            bool pairActive = edgePairTable != null && edgePairTable.pairOverrides != null
+                && pairIndex < edgePairTable.pairOverrides.Count && edgePairTable.pairOverrides[pairIndex].atlas != null;
+            if (pairActive)
+            {
+                TerrainEdgePairOverride pairOverride = edgePairTable.pairOverrides[pairIndex];
+                Shader.SetGlobalTexture(GroundEdgePairAtlasPropertyIds[pairIndex], pairOverride.atlas);
+                Shader.SetGlobalVector(GroundEdgePairSpecPropertyIds[pairIndex], new Vector4(pairOverride.upperLayer, pairOverride.lowerLayer, 1f, 0f));
+            }
+            else
+            {
+                // Placeholder texture: an unset global samples grey.
+                Shader.SetGlobalTexture(GroundEdgePairAtlasPropertyIds[pairIndex], grassEdgeTileAtlas);
+                Shader.SetGlobalVector(GroundEdgePairSpecPropertyIds[pairIndex], Vector4.zero);
+            }
+        }
         Shader.SetGlobalFloat(GroundEdgeTileCellMetresPropertyId, edgeTileCellMetres);
         Shader.EnableKeyword(GroundEdgeTilesKeyword);
     }

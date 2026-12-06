@@ -403,6 +403,36 @@ Shader "Painted/Ground"
             float  _GroundEdgeTileCellMetres;
             // Global, like the cell size beside it (a material property here breaks Entities Graphics batching: the tile draws pink). Unset = the defaults below.
             float4 _GroundEdgeWarp;
+            // Pair overrides: spec x = upper layer, y = lower layer (0 dirt, 1 grass, 2 forest, 3 stone), z = 1 when active; set by TerrainLightingBridge.
+            TEXTURE2D(_GroundEdgePairAtlas0);
+            TEXTURE2D(_GroundEdgePairAtlas1);
+            TEXTURE2D(_GroundEdgePairAtlas2);
+            float4 _GroundEdgePairSpec0;
+            float4 _GroundEdgePairSpec1;
+            float4 _GroundEdgePairSpec2;
+
+            // Dominant layer under upperLayer in this cell; layerMeans = (dirt, grass, forest, stone) averaged over the four corners.
+            int GroundEdgeLowerLayer(float4 layerMeans, int upperLayer)
+            {
+                int lowerLayer = 0;
+                float lowerMean = layerMeans.x;
+                if (upperLayer > 1 && layerMeans.y > lowerMean) { lowerLayer = 1; lowerMean = layerMeans.y; }
+                if (upperLayer > 2 && layerMeans.z > lowerMean) { lowerLayer = 2; }
+                return lowerLayer;
+            }
+
+            // The atlas is picked by branching on cell-uniform values; the coverage helper samples with explicit gradients, so this is safe.
+            #define GROUND_EDGE_PAIR_MATCH(pairSpec, upperLayer, lowerLayer) \
+                (pairSpec.z > 0.5 && (int)(pairSpec.x + 0.5) == upperLayer && (int)(pairSpec.y + 0.5) == lowerLayer)
+            #define GROUND_EDGE_COVERAGE(upperLayer, lowerLayer, defaultAtlas, corners, seed, layerColour) \
+                if (GROUND_EDGE_PAIR_MATCH(_GroundEdgePairSpec0, upperLayer, lowerLayer)) \
+                    PaintedTransitionTileCoverage_float(_GroundEdgePairAtlas0, sampler_linear_clamp, corners, edgeCellCoordinate, seed, layerColour, col, ink, rim, col, ink, rim, layerCoverage); \
+                else if (GROUND_EDGE_PAIR_MATCH(_GroundEdgePairSpec1, upperLayer, lowerLayer)) \
+                    PaintedTransitionTileCoverage_float(_GroundEdgePairAtlas1, sampler_linear_clamp, corners, edgeCellCoordinate, seed, layerColour, col, ink, rim, col, ink, rim, layerCoverage); \
+                else if (GROUND_EDGE_PAIR_MATCH(_GroundEdgePairSpec2, upperLayer, lowerLayer)) \
+                    PaintedTransitionTileCoverage_float(_GroundEdgePairAtlas2, sampler_linear_clamp, corners, edgeCellCoordinate, seed, layerColour, col, ink, rim, col, ink, rim, layerCoverage); \
+                else \
+                    PaintedTransitionTileCoverage_float(defaultAtlas, sampler_linear_clamp, corners, edgeCellCoordinate, seed, layerColour, col, ink, rim, col, ink, rim, layerCoverage);
             // 0 = off. 1 = flat debug tint: green = edge-tile transition that survives, red = wall hard cut, blue = edge band (round 17 phase 0).
             float  _GroundEdgeDebugView;
             // Terrace cliff rim/foot sets (slices 0-3 rim Dirt/Grass/Forest/Stone, 4-7 foot); globals outside the CBUFFER, set by the terrace bridge.
@@ -805,14 +835,16 @@ Shader "Painted/Ground"
                 float2 worldPositionDerivativeY = ddy(wxz);
                 float2 wallFootScreenDerivative = float2(ddx(wallFootDistance), ddy(wallFootDistance));
                 float2 wallRimScreenDerivative = float2(ddx(wallRimDistance), ddy(wallRimDistance));
-                PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasR, sampler_linear_clamp, float4(edgeCornerTopLeft.r, edgeCornerTopRight.r, edgeCornerBottomRight.r, edgeCornerBottomLeft.r),
-                                            edgeCellCoordinate, 0.0, layerRColour, col, ink, rim, col, ink, rim, layerCoverage);
+                float3 edgeCellMeanRgb = 0.25 * (edgeCornerTopLeft + edgeCornerTopRight + edgeCornerBottomRight + edgeCornerBottomLeft);
+                float4 edgeCellLayerMeans = float4(1.0 - saturate(edgeCellMeanRgb.r + edgeCellMeanRgb.g + edgeCellMeanRgb.b), edgeCellMeanRgb);
+                GROUND_EDGE_COVERAGE(1, GroundEdgeLowerLayer(edgeCellLayerMeans, 1), _GroundEdgeTileAtlasR,
+                                     float4(edgeCornerTopLeft.r, edgeCornerTopRight.r, edgeCornerBottomRight.r, edgeCornerBottomLeft.r), 0.0, layerRColour)
                 layerWeights *= 1.0 - layerCoverage; layerWeights.y = layerCoverage;
-                PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasG, sampler_linear_clamp, float4(edgeCornerTopLeft.g, edgeCornerTopRight.g, edgeCornerBottomRight.g, edgeCornerBottomLeft.g),
-                                            edgeCellCoordinate, 17.0, layerGColour, col, ink, rim, col, ink, rim, layerCoverage);
+                GROUND_EDGE_COVERAGE(2, GroundEdgeLowerLayer(edgeCellLayerMeans, 2), _GroundEdgeTileAtlasG,
+                                     float4(edgeCornerTopLeft.g, edgeCornerTopRight.g, edgeCornerBottomRight.g, edgeCornerBottomLeft.g), 17.0, layerGColour)
                 layerWeights *= 1.0 - layerCoverage; layerWeights.z = layerCoverage;
-                PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasB, sampler_linear_clamp, float4(edgeCornerTopLeft.b, edgeCornerTopRight.b, edgeCornerBottomRight.b, edgeCornerBottomLeft.b),
-                                            edgeCellCoordinate, 31.0, layerBColour, col, ink, rim, col, ink, rim, layerCoverage);
+                GROUND_EDGE_COVERAGE(3, GroundEdgeLowerLayer(edgeCellLayerMeans, 3), _GroundEdgeTileAtlasB,
+                                     float4(edgeCornerTopLeft.b, edgeCornerTopRight.b, edgeCornerBottomRight.b, edgeCornerBottomLeft.b), 31.0, layerBColour)
                 layerWeights *= 1.0 - layerCoverage; layerWeights.w = layerCoverage;
             #if defined(_GROUND_SPECIAL1)
                 // Alpha is stored inverted, so a tile baked before the slot existed (alpha 1 everywhere) has none. Its edge is drawn with the grass set until a biome brings its own.
