@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before, import settings are only stamped the first time the file is created.
 - Recipes save the three new settings. Existing recipes load with the feature off and bake exactly as before.
 
+### Fixed
+- The first recipe opened in a session now keeps its saved size. Loading it used to replace the size with the largest
+  source's, which went unnoticed while recipes baked at source size and broke any recipe that bakes smaller.
+
 ## [0.68.1] — Assemblies sidebar modes
 
 ### Changed
