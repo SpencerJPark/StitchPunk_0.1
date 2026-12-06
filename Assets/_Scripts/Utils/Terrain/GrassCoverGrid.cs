@@ -1,4 +1,5 @@
 using Unity.Collections;
+using Unity.Entities;
 using Unity.Mathematics;
 
 public static class GrassCoverGrid
@@ -47,5 +48,28 @@ public static class GrassCoverGrid
             coverCells[slotStart + byteIndex] = TerrainTileData.GrassCoverNoLayer;
             coverCells[slotStart + byteIndex + 1] = 0;
         }
+    }
+
+    public static BlobAssetReference<TerrainTileGrassCoverBlob> BuildBakedCoverBlob(byte[] grassCoverCells)
+    {
+        BlobBuilder builder = new BlobBuilder(Allocator.Temp);
+        ref TerrainTileGrassCoverBlob root = ref builder.ConstructRoot<TerrainTileGrassCoverBlob>();
+        BlobBuilderArray<byte> cells = builder.Allocate(ref root.cells, grassCoverCells.Length);
+        for (int byteIndex = 0; byteIndex < grassCoverCells.Length; byteIndex++) cells[byteIndex] = grassCoverCells[byteIndex];
+        BlobAssetReference<TerrainTileGrassCoverBlob> blob = builder.CreateBlobAssetReference<TerrainTileGrassCoverBlob>(Allocator.Persistent);
+        builder.Dispose();
+        return blob;
+    }
+
+    // Baked cover wins; the authoring asset is the fallback for worlds not yet re-baked; neither = nothing grows.
+    public static void CopyPreferringBakedCellsIntoSlot(BlobAssetReference<TerrainTileGrassCoverBlob> bakedCover, TerrainTileData fallbackTileData, NativeArray<byte> coverCells, int slotIndex)
+    {
+        if (bakedCover.IsCreated && bakedCover.Value.cells.Length == TerrainTileData.GrassCoverByteCount)
+        {
+            int slotStart = slotIndex * TerrainTileData.GrassCoverByteCount;
+            for (int byteIndex = 0; byteIndex < TerrainTileData.GrassCoverByteCount; byteIndex++) coverCells[slotStart + byteIndex] = bakedCover.Value.cells[byteIndex];
+            return;
+        }
+        CopyTileCellsIntoSlot(fallbackTileData, coverCells, slotIndex);
     }
 }
