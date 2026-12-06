@@ -29,3 +29,10 @@ standout shape with the normal one, then try a slightly darker green outline ins
 - `flipped_meadow_<zoom>_green.png`: same shapes; no outline, black, and the outline drawn as the card's own colour times
   0.75 and times 0.55.
 - The swap was done on runtime copies of the atlas (slices 6/7 and 15/16 exchanged). `GrassCover_Meadow` is unchanged.
+
+## Owner's calls after seeing the captures (2026-12-06)
+- **Wheat:** looks really good with the black outline; the width fixed in the world is the better of the two.
+- **Meadow grass:** take the art swap (blade tuft common, broad leaf rare). **No outline on grass**, black or green.
+- Nothing here is built into the game yet. The swap is two sprite lists on the meadow cover's shape set plus an atlas
+  rebuild; the wheat outline needs the distance-field atlas and the outline lines from `SdfGrassTest.shader.txt` in
+  `Painted/Grass`, switched on per plant.
