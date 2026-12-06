@@ -75,7 +75,7 @@ public static class TerrainSurfaceTileMeshBuilder
     public static bool LogBuildTimings = false;
 
     // Merges flat open ground into big rectangles (the interior grid vertices are never created); tests set it explicitly.
-    public static bool MergeFlatBlocks = true;
+    public static bool MergeFlatBlocks = false;
     public static int LastMergedRectangleCount;
     // Cell units: x, y = origin cell, width, height = size in cells.
     public static List<RectInt> LastMergedRectangles = new List<RectInt>();
