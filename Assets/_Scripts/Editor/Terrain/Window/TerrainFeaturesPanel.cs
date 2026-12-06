@@ -31,6 +31,7 @@ public sealed class TerrainFeaturesPanel : TerrainToolPanel
     bool pickerOpen;
     bool choosingPlacerKind;
     int areaCount;
+    System.Action editPointsToggleRefresh;
 
     public override string DisplayName => "Features";
     public override IReadOnlyList<TerrainKeyHint> KeyHints => Hints;
@@ -59,6 +60,8 @@ public sealed class TerrainFeaturesPanel : TerrainToolPanel
     public override void OnShown()
     {
         TerrainFeatureTool.SelectionChanged += Refresh;
+        TerrainFeatureLivePreview.LiveStateChanged += RefreshOnLiveStateChanged;
+        TerrainFeatureTool.PointsModeChanged += RefreshEditPointsToggle;
         TerrainFeatureBaker.BakeFinished += Refresh;
         Selection.selectionChanged += Refresh;
         EditorApplication.hierarchyChanged += MarkHierarchyChanged;
@@ -70,6 +73,8 @@ public sealed class TerrainFeaturesPanel : TerrainToolPanel
     public override void OnHidden()
     {
         TerrainFeatureTool.SelectionChanged -= Refresh;
+        TerrainFeatureLivePreview.LiveStateChanged -= RefreshOnLiveStateChanged;
+        TerrainFeatureTool.PointsModeChanged -= RefreshEditPointsToggle;
         TerrainFeatureBaker.BakeFinished -= Refresh;
         Selection.selectionChanged -= Refresh;
         EditorApplication.hierarchyChanged -= MarkHierarchyChanged;
@@ -78,6 +83,16 @@ public sealed class TerrainFeaturesPanel : TerrainToolPanel
         TerrainFeatureTool.CancelDrawing();
         armedRecipe = null;
         DestroyThumbnailSprites();
+    }
+
+    void RefreshOnLiveStateChanged(Component changedFeature)
+    {
+        Refresh();
+    }
+
+    void RefreshEditPointsToggle()
+    {
+        if (editPointsToggleRefresh != null) editPointsToggleRefresh();
     }
 
     void MarkHierarchyChanged()
@@ -411,7 +426,27 @@ public sealed class TerrainFeaturesPanel : TerrainToolPanel
         if (area != null) AddAreaControls(cardBody, area);
         AddPlacerReadout(cardBody, RecipeOf(feature) as TerrainFeatureRecipe);
 
-        Button regenerateButton = TerrainUi.MakeSecondary("Regenerate", RerollIconName, "Regenerate this feature's scatter, keeping locked items", () => TerrainFeatureEvents.Raise(feature));
+        bool featureIsLive = TerrainFeatureLivePreview.IsLive(feature);
+        Label stateLabel = new Label(featureIsLive ? "Live" : "Baked");
+        stateLabel.AddToClassList("terrain-ellipsis-label");
+        stateLabel.tooltip = "Live features are drawn as a preview in the Scene view; Baked features are written into tiles";
+        cardBody.Add(ToolkitChrome.MakePropertyRow("State", stateLabel, stateLabel.tooltip));
+
+        if (featureIsLive)
+        {
+            Button bakeFeatureButton = TerrainUi.MakeSecondary("Bake", null, "Write this feature's instances into the tiles now", () =>
+            {
+                TerrainFeatureBaker.BakeFeature(feature);
+                Refresh();
+            });
+            bakeFeatureButton.AddToClassList("terrain-fit-button");
+            bakeFeatureButton.AddToClassList("terrain-ellipsis-button");
+            cardBody.Add(bakeFeatureButton);
+        }
+
+        cardBody.Add(TerrainUi.MakeToggleRow("Edit points", () => TerrainFeatureTool.PointsMode, (bool enabled) => TerrainFeatureTool.SetPointsMode(enabled), "Move, delete or add placed points (key P)", out editPointsToggleRefresh));
+
+        Button regenerateButton =TerrainUi.MakeSecondary("Regenerate", RerollIconName, "Regenerate this feature's scatter, keeping locked items", () => TerrainFeatureEvents.Raise(feature));
         regenerateButton.AddToClassList("terrain-fit-button");
         regenerateButton.AddToClassList("terrain-ellipsis-button");
         cardBody.Add(regenerateButton);
@@ -423,7 +458,7 @@ public sealed class TerrainFeaturesPanel : TerrainToolPanel
             staleLabel.AddToClassList("terrain-warning");
             staleLabel.tooltip = staleLabel.text;
             cardBody.Add(staleLabel);
-            Button bakeButton = TerrainUi.MakePrimary("Bake stale tiles", null, "Rebake every tile a feature has changed", () => TerrainFeatureBaker.RebakeAllFeatures(true));
+            Button bakeButton = TerrainUi.MakeSecondary("Bake stale tiles", null, "Rebake every tile a feature has changed", () => TerrainFeatureBaker.RebakeAllFeatures(true));
             bakeButton.AddToClassList("terrain-fit-button");
             bakeButton.AddToClassList("terrain-ellipsis-button");
             cardBody.Add(bakeButton);
