@@ -168,6 +168,14 @@ Material:
         m_Texture: {fileID: 18700000, guid: 537acca0105c88744b94e2c64c7dbbeb, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _GroundLayersOther:
+        m_Texture: {fileID: 18700000, guid: 8681c5b7281fde64eb809720d1401dbd, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundLayersOtherSecond:
+        m_Texture: {fileID: 18700000, guid: 5d0ad1ad4dde8ee41b110249c95eda64, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _LayerATex:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -233,6 +241,8 @@ Material:
     - _MacroSize: 140
     - _MacroStrength: 0.6
     - _NdotLInfluence: 0.15
+    - _OtherLayerATileMetres: 8
+    - _OtherSecondLayerATileMetres: 10
     - _PatchSize: 35
     - _PointLightBoost: 1
     - _RimDarkenRaggedness: 0
@@ -252,14 +262,14 @@ Material:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
     - _BiomeLayerTintA: {r: 1, g: 1, b: 1, a: 1}
     - _BiomeLayerTintB: {r: 1, g: 1, b: 1, a: 1}
-    - _BiomeLayerTintBase: {r: 0.57391953, g: 0.5393024, b: 0.44620678, a: 1}
+    - _BiomeLayerTintBase: {r: 1, g: 1, b: 1, a: 1}
     - _BiomeLayerTintG: {r: 1, g: 1, b: 1, a: 1}
-    - _BiomeLayerTintR: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeLayerTintR: {r: 1.0436548, g: 0.9387318, b: 1.9322311, a: 1}
     - _BiomeSecondLayerTintA: {r: 1, g: 1, b: 1, a: 1}
     - _BiomeSecondLayerTintB: {r: 1, g: 1, b: 1, a: 1}
-    - _BiomeSecondLayerTintBase: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeSecondLayerTintBase: {r: 0.57391953, g: 0.5393024, b: 0.44620678, a: 1}
     - _BiomeSecondLayerTintG: {r: 1, g: 1, b: 1, a: 1}
-    - _BiomeSecondLayerTintR: {r: 1.0436548, g: 0.9387318, b: 1.9322311, a: 1}
+    - _BiomeSecondLayerTintR: {r: 1, g: 1, b: 1, a: 1}
     - _EdgeBandFoot: {r: 0, g: 0, b: 0, a: 0}
     - _EdgeBandFootColour: {r: 1, g: 1, b: 1, a: 1}
     - _EdgeBandInk: {r: 1.5, g: 0.8, b: 0.8, a: 0.3}
@@ -283,6 +293,18 @@ Material:
     - _LayerTint4: {r: 1, g: 1, b: 1, a: 1}
     - _MacroDark: {r: 0.35999998, g: 0.38999996, b: 0.45, a: 1}
     - _MacroLight: {r: 0.58, g: 0.54999995, b: 0.47999996, a: 1}
+    - _OtherLayerTint0: {r: 1, g: 1, b: 1, a: 1}
+    - _OtherLayerTint1: {r: 1, g: 1, b: 1, a: 1}
+    - _OtherLayerTint2: {r: 1, g: 1, b: 1, a: 1}
+    - _OtherLayerTint3: {r: 1, g: 1, b: 1, a: 1}
+    - _OtherLayerTint4: {r: 1, g: 1, b: 1, a: 1}
+    - _OtherSecondLayerTint0: {r: 1, g: 1, b: 1, a: 1}
+    - _OtherSecondLayerTint1: {r: 1, g: 1, b: 1, a: 1}
+    - _OtherSecondLayerTint2: {r: 1, g: 1, b: 1, a: 1}
+    - _OtherSecondLayerTint3: {r: 1, g: 1, b: 1, a: 1}
+    - _OtherSecondLayerTint4: {r: 1, g: 1, b: 1, a: 1}
+    - _OtherSecondTileSizes: {r: 8, g: 8, b: 8, a: 8}
+    - _OtherTileSizes: {r: 8, g: 8, b: 8, a: 8}
     - _RimColor: {r: 0.95, g: 0.92, b: 0.8, a: 0}
     - _RimDarken: {r: 0, g: 0, b: 0, a: 0}
     - _RimDarkenColor: {r: 0.54999995, g: 0.58, b: 0.62, a: 1}
