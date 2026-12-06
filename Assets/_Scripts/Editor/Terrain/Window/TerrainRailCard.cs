@@ -102,7 +102,9 @@ public sealed class TerrainRailCard
     void RefreshConstraintLines(TerrainRail rail)
     {
         List<string> lines = rail.profile != null ? TerrainRailConstraintOverlay.DescribeLines(rail) : null;
-        string signature = rail.profile == null ? NoProfileLine : (lines == null || lines.Count == 0 ? GoodLine : string.Join("\n", lines));
+        List<string> structureLines = DescribeViaductAndCrossingLines(rail);
+        string signature = (rail.profile == null ? NoProfileLine : (lines == null || lines.Count == 0 ? GoodLine : string.Join("\n", lines)))
+            + "\n#" + string.Join("\n", structureLines);
         if (signature == lastConstraintText && constraintBody.childCount > 0) return;
         lastConstraintText = signature;
 
@@ -119,6 +121,28 @@ public sealed class TerrainRailCard
         {
             foreach (string line in lines) AddLine(line, ToolkitStatusTone.Error);
         }
+        foreach (string structureLine in structureLines) AddLine(structureLine, ToolkitStatusTone.Neutral);
+    }
+
+    static List<string> DescribeViaductAndCrossingLines(TerrainRail rail)
+    {
+        List<string> structureLines = new List<string>();
+        List<TerrainViaductSpan> spans = TerrainRoadBaker.PlanRailViaductSpans(rail);
+        if (spans != null)
+        {
+            foreach (TerrainViaductSpan span in spans)
+            {
+                int lengthMetres = Mathf.RoundToInt(span.endArcMetres - span.startArcMetres);
+                int startMetres = Mathf.RoundToInt(span.startArcMetres);
+                structureLines.Add("Viaduct for " + lengthMetres + " m from " + startMetres + " m");
+            }
+        }
+        if (rail.levelCrossings != null)
+        {
+            foreach (Vector3 crossing in rail.levelCrossings)
+                structureLines.Add("Level crossing at x " + Mathf.RoundToInt(crossing.x) + " z " + Mathf.RoundToInt(crossing.z));
+        }
+        return structureLines;
     }
 
     void AddLine(string text, ToolkitStatusTone tone)

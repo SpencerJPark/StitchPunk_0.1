@@ -166,6 +166,11 @@ public static class TerrainRoadRibbonBaker
             }
         }
 
+        if (BakeRailMeshes(tile, tileData, tileRect, groundHeightAt, dataPath, ref totalVertexCount))
+        {
+            anythingChanged = true;
+        }
+
         foreach (KeyValuePair<string, Mesh> existing in existingMeshes)
         {
             if (!usedNames.Contains(existing.Key) && existing.Value.vertexCount > 0)
@@ -205,6 +210,353 @@ public static class TerrainRoadRibbonBaker
         }
 
         return totalVertexCount;
+    }
+
+    public const string RailRootName = "Rails";
+    public const string ViaductRootName = "Viaducts";
+    public const string RailMeshPrefix = "Rail_";
+    public const string ViaductMeshPrefix = "Viaduct_";
+    private const string PierObjectPrefix = "Pier_";
+    private const string PierLayerName = "PathfindingWalls";
+    private const int PierFallbackLayer = 8;
+    private const float ViaductSideFaceDepthMetres = 0.6f;
+    private const float ViaductPierWidthMetres = 1.2f;
+
+    private static bool pierLayerWarningLogged;
+
+    // Returns true when any rail or viaduct mesh, child or sub-asset was created, overwritten, cleared or destroyed.
+    private static bool BakeRailMeshes(TerrainTile tile, TerrainTileData tileData, Rect tileRect,
+        System.Func<float, float, float> groundHeightAt, string dataPath, ref int totalVertexCount)
+    {
+        Dictionary<string, Mesh> existingRailMeshes = new Dictionary<string, Mesh>();
+        foreach (Object subAsset in AssetDatabase.LoadAllAssetsAtPath(dataPath))
+        {
+            Mesh existingMesh = subAsset as Mesh;
+            if (existingMesh != null
+                && (existingMesh.name.StartsWith(RailMeshPrefix) || existingMesh.name.StartsWith(ViaductMeshPrefix)))
+            {
+                existingRailMeshes[existingMesh.name] = existingMesh;
+            }
+        }
+
+        Transform railRoot = tile.transform.Find(RailRootName);
+        Transform viaductRoot = tile.transform.Find(ViaductRootName);
+        bool anythingChanged = false;
+        HashSet<string> usedNames = new HashSet<string>();
+
+        if (viaductRoot != null)
+        {
+            List<GameObject> oldPiers = new List<GameObject>();
+            foreach (Transform viaductChild in viaductRoot)
+            {
+                if (viaductChild.name.StartsWith(PierObjectPrefix))
+                {
+                    oldPiers.Add(viaductChild.gameObject);
+                }
+            }
+            foreach (GameObject oldPier in oldPiers)
+            {
+                Object.DestroyImmediate(oldPier);
+                anythingChanged = true;
+            }
+        }
+
+        int pierCounter = 0;
+        TerrainRail[] allRails = Object.FindObjectsByType<TerrainRail>(FindObjectsInactive.Exclude);
+        foreach (TerrainRail rail in allRails)
+        {
+            if (rail.profile == null || rail.profile.ribbonStyle == null)
+            {
+                continue;
+            }
+
+            Bounds bounds = rail.WorldBounds();
+            bool overlapsTile = bounds.max.x >= tileRect.xMin && bounds.min.x < tileRect.xMax
+                && bounds.max.z >= tileRect.yMin && bounds.min.z < tileRect.yMax;
+            if (!overlapsTile)
+            {
+                continue;
+            }
+
+            Vector3[] deckPoints = TerrainRoadBaker.SampleRailDeckPoints(rail);
+            List<TerrainViaductSpan> spans = TerrainRoadBaker.PlanRailViaductSpans(rail);
+            if (deckPoints == null || deckPoints.Length < 2)
+            {
+                continue;
+            }
+
+            TerrainRailProfile profile = rail.profile;
+            Material railMaterial = profile.ribbonStyle.material;
+
+            TerrainRailMeshInput railInput = new TerrainRailMeshInput();
+            railInput.deckPointsWorld = deckPoints;
+            railInput.bedWidthMetres = profile.bedWidthMetres;
+            railInput.gaugeMetres = profile.gaugeMetres;
+            railInput.railStripWidthMetres = profile.railStripWidthMetres;
+            railInput.sleeperSpacingMetres = profile.sleeperSpacingMetres;
+            railInput.sleeperLengthMetres = profile.sleeperLengthMetres;
+            railInput.sleeperWidthMetres = profile.sleeperWidthMetres;
+            railInput.style = profile.ribbonStyle;
+            railInput.tileRectXZ = tileRect;
+            railInput.groundHeightAt = BuildViaductAwareGroundSampler(deckPoints, spans, groundHeightAt);
+
+            int sleeperCount;
+            int railVertexCount;
+            Mesh railMesh = TerrainRailMeshBuilder.Build(railInput, tile.transform.position, out sleeperCount, out railVertexCount);
+            if (railMesh != null)
+            {
+                string railMeshName = RailMeshPrefix + rail.name;
+                if (usedNames.Add(railMeshName))
+                {
+                    totalVertexCount += railVertexCount;
+                    anythingChanged = true;
+                    Mesh persistedRailMesh = PersistRailMesh(railMesh, railMeshName, tileData, existingRailMeshes);
+                    if (railRoot == null)
+                    {
+                        railRoot = CreateRootUnderTile(tile, RailRootName);
+                    }
+                    AssignMeshChild(railRoot, railMeshName, persistedRailMesh, railMaterial);
+                }
+                else
+                {
+                    Object.DestroyImmediate(railMesh);
+                }
+            }
+
+            if (spans == null || spans.Count == 0)
+            {
+                continue;
+            }
+
+            TerrainRailViaductInput viaductInput = new TerrainRailViaductInput();
+            viaductInput.deckPointsWorld = deckPoints;
+            viaductInput.spans = spans;
+            viaductInput.halfBedWidthMetres = rail.EffectiveHalfWidthMetres;
+            viaductInput.sideFaceDepthMetres = ViaductSideFaceDepthMetres;
+            viaductInput.pierWidthMetres = ViaductPierWidthMetres;
+            viaductInput.tileRectXZ = tileRect;
+            viaductInput.groundHeightAt = groundHeightAt;
+
+            List<Vector3> pierCentres = new List<Vector3>();
+            List<Vector3> pierSizes = new List<Vector3>();
+            Mesh viaductMesh = TerrainRailViaductMeshBuilder.Build(viaductInput, tile.transform.position, pierCentres, pierSizes);
+            if (viaductMesh == null)
+            {
+                continue;
+            }
+
+            string viaductMeshName = ViaductMeshPrefix + rail.name;
+            if (!usedNames.Add(viaductMeshName))
+            {
+                Object.DestroyImmediate(viaductMesh);
+                continue;
+            }
+
+            anythingChanged = true;
+            totalVertexCount += viaductMesh.vertexCount;
+            Mesh persistedViaductMesh = PersistRailMesh(viaductMesh, viaductMeshName, tileData, existingRailMeshes);
+            if (viaductRoot == null)
+            {
+                viaductRoot = CreateRootUnderTile(tile, ViaductRootName);
+            }
+            AssignMeshChild(viaductRoot, viaductMeshName, persistedViaductMesh, railMaterial);
+
+            int pierLayer = ResolvePierLayer();
+            for (int pierIndex = 0; pierIndex < pierCentres.Count && pierIndex < pierSizes.Count; pierIndex++)
+            {
+                GameObject pierObject = new GameObject(PierObjectPrefix + pierCounter);
+                pierCounter++;
+                pierObject.transform.SetParent(viaductRoot, false);
+                pierObject.transform.position = pierCentres[pierIndex];
+                pierObject.layer = pierLayer;
+                BoxCollider pierCollider = pierObject.AddComponent<BoxCollider>();
+                pierCollider.size = pierSizes[pierIndex];
+            }
+        }
+
+        foreach (KeyValuePair<string, Mesh> existing in existingRailMeshes)
+        {
+            if (!usedNames.Contains(existing.Key) && existing.Value.vertexCount > 0)
+            {
+                existing.Value.Clear();
+                anythingChanged = true;
+            }
+        }
+
+        if (DestroyObsoleteChildrenAndEmptyRoot(railRoot, usedNames))
+        {
+            anythingChanged = true;
+        }
+        if (DestroyObsoleteChildrenAndEmptyRoot(viaductRoot, usedNames))
+        {
+            anythingChanged = true;
+        }
+
+        return anythingChanged;
+    }
+
+    private static Mesh PersistRailMesh(Mesh builtMesh, string meshName, TerrainTileData tileData, Dictionary<string, Mesh> existingMeshes)
+    {
+        Mesh persistedMesh;
+        if (existingMeshes.TryGetValue(meshName, out persistedMesh))
+        {
+            OverwriteMeshThroughApi(builtMesh, persistedMesh);
+            persistedMesh.name = meshName;
+            Object.DestroyImmediate(builtMesh);
+            return persistedMesh;
+        }
+
+        builtMesh.name = meshName;
+        AssetDatabase.AddObjectToAsset(builtMesh, tileData);
+        return builtMesh;
+    }
+
+    // CopySerialized onto a persisted mesh leaves the GPU with the old layout, so rewrite through the Mesh API.
+    private static void OverwriteMeshThroughApi(Mesh source, Mesh target)
+    {
+        target.Clear();
+        target.indexFormat = source.indexFormat;
+        target.SetVertices(source.vertices);
+        if (source.normals.Length > 0)
+        {
+            target.SetNormals(source.normals);
+        }
+
+        for (int channelIndex = 0; channelIndex < 4; channelIndex++)
+        {
+            List<Vector4> channel = new List<Vector4>();
+            source.GetUVs(channelIndex, channel);
+            if (channel.Count > 0)
+            {
+                target.SetUVs(channelIndex, channel);
+            }
+        }
+
+        if (source.colors.Length > 0)
+        {
+            target.SetColors(source.colors);
+        }
+
+        target.subMeshCount = source.subMeshCount;
+        for (int subMeshIndex = 0; subMeshIndex < source.subMeshCount; subMeshIndex++)
+        {
+            target.SetTriangles(source.GetTriangles(subMeshIndex), subMeshIndex);
+        }
+
+        target.RecalculateBounds();
+    }
+
+    private static Transform CreateRootUnderTile(TerrainTile tile, string rootName)
+    {
+        GameObject rootObject = new GameObject(rootName);
+        rootObject.transform.SetParent(tile.transform, false);
+        return rootObject.transform;
+    }
+
+    private static void AssignMeshChild(Transform root, string meshName, Mesh mesh, Material material)
+    {
+        Transform child = root.Find(meshName);
+        if (child == null)
+        {
+            GameObject childObject = new GameObject(meshName, typeof(MeshFilter), typeof(MeshRenderer));
+            childObject.transform.SetParent(root, false);
+            child = childObject.transform;
+        }
+
+        child.GetComponent<MeshFilter>().sharedMesh = mesh;
+        child.GetComponent<MeshRenderer>().sharedMaterial = material;
+    }
+
+    private static bool DestroyObsoleteChildrenAndEmptyRoot(Transform root, HashSet<string> usedNames)
+    {
+        if (root == null)
+        {
+            return false;
+        }
+
+        bool destroyedAnything = false;
+        List<GameObject> obsoleteChildren = new List<GameObject>();
+        foreach (Transform child in root)
+        {
+            bool isPier = child.name.StartsWith(PierObjectPrefix);
+            if (!isPier && !usedNames.Contains(child.name))
+            {
+                obsoleteChildren.Add(child.gameObject);
+            }
+        }
+        foreach (GameObject obsoleteChild in obsoleteChildren)
+        {
+            Object.DestroyImmediate(obsoleteChild);
+            destroyedAnything = true;
+        }
+
+        if (root.childCount == 0)
+        {
+            Object.DestroyImmediate(root.gameObject);
+            destroyedAnything = true;
+        }
+        return destroyedAnything;
+    }
+
+    private static int ResolvePierLayer()
+    {
+        int layer = LayerMask.NameToLayer(PierLayerName);
+        if (layer >= 0)
+        {
+            return layer;
+        }
+
+        if (!pierLayerWarningLogged)
+        {
+            pierLayerWarningLogged = true;
+            Debug.LogWarning("Layer '" + PierLayerName + "' not found; viaduct piers use layer " + PierFallbackLayer + ".");
+        }
+        return PierFallbackLayer;
+    }
+
+    // Inside a viaduct span the bed ribbon lifts to deck grade; elsewhere it follows the ground.
+    private static System.Func<float, float, float> BuildViaductAwareGroundSampler(Vector3[] deckPoints,
+        List<TerrainViaductSpan> spans, System.Func<float, float, float> groundHeightAt)
+    {
+        if (spans == null || spans.Count == 0)
+        {
+            return groundHeightAt;
+        }
+
+        float[] arcAtDeckPoint = new float[deckPoints.Length];
+        for (int pointIndex = 1; pointIndex < deckPoints.Length; pointIndex++)
+        {
+            float deltaX = deckPoints[pointIndex].x - deckPoints[pointIndex - 1].x;
+            float deltaZ = deckPoints[pointIndex].z - deckPoints[pointIndex - 1].z;
+            arcAtDeckPoint[pointIndex] = arcAtDeckPoint[pointIndex - 1] + Mathf.Sqrt(deltaX * deltaX + deltaZ * deltaZ);
+        }
+
+        return (float worldX, float worldZ) =>
+        {
+            int nearestIndex = 0;
+            float nearestDistanceSquared = float.MaxValue;
+            for (int pointIndex = 0; pointIndex < deckPoints.Length; pointIndex++)
+            {
+                float deltaX = deckPoints[pointIndex].x - worldX;
+                float deltaZ = deckPoints[pointIndex].z - worldZ;
+                float distanceSquared = deltaX * deltaX + deltaZ * deltaZ;
+                if (distanceSquared < nearestDistanceSquared)
+                {
+                    nearestDistanceSquared = distanceSquared;
+                    nearestIndex = pointIndex;
+                }
+            }
+
+            float nearestArc = arcAtDeckPoint[nearestIndex];
+            foreach (TerrainViaductSpan span in spans)
+            {
+                if (nearestArc >= span.startArcMetres && nearestArc <= span.endArcMetres)
+                {
+                    return deckPoints[nearestIndex].y;
+                }
+            }
+            return groundHeightAt(worldX, worldZ);
+        };
     }
 
     private static List<List<Vector2>> CentrelinesOf(TerrainRoad road, Dictionary<TerrainRoad, List<List<Vector2>>> cache)
