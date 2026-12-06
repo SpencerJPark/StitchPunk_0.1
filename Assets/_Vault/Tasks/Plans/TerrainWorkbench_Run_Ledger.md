@@ -578,3 +578,79 @@ behind, never see the edge, cost falling with distance).
 **Not yet proven this sitting (the Editor queue):** new fixtures watched failing; Look tab row 8 and Paint tab captures; rail on
 screen (materials, deck over water, cliff refusal); a pair override visibly changing an edge; decals on a canvas reroll; the
 border data probe; FP-L-7 by hand; P5 / P6 measures; third hand-off rehearsal.
+
+## Entry 11 (2026-12-06): fourth sitting, second half. Borders found and fixed, edge pairs usable, rail seen. CLOSING REPORT (replaces entry 6's)
+
+Entry 10 listed what merged in the first half. Everything below was seen in the Editor; every capture is named.
+
+### Found by looking, then fixed
+- **Why biome borders ended on straight tile lines** (`93_biome_border_probe/`). Not generation: the base masks follow the lobed
+  border across seams (each tile's border mask agrees 99.8% with `BiomeAt`), and band plateaus are world-space. The ground
+  shader repainted every layer with the TILE's own plant tone, on top of the neighbour biome's ground inside the lobes. A tile
+  with no plants (Forest) drew its lobes; every tile with plants drew none. Fixed in `PaintedGround` + `TerrainBiomeBorderBaker`
+  (neighbour plant ids per border slot). Seen: forest rises into the meadow tile and meadow dips into the forest tile on one
+  lobed line (`seam_before_left_after_right.png`, `world_before_left_after_right.png`); a fresh build draws it with no manual
+  re-bake (`95_biomeworld_rebuilt_sitting4/`). Entry 9's "plateau cut at the tile line" was wrong.
+  Left: a tile shows two neighbour biomes (a third borrows the first one's ground); faint straight tone steps between two
+  green biomes; far view in play not captured (the far-view bake was re-run, 4 chunks).
+- **The edge pair template was not what the shader reads** (`91_edge_pair_overrides/`, `92_edge_pairs_ui/`). The first writer copied a
+  16-case picture; the shader reads an 8 x 4 data atlas. Now: `Save template` writes a drawn sheet generated in code (bakes
+  as-is) plus a labelled guide; dropping a drawn sheet in a pair slot bakes the data atlas in the Editor
+  (`TerrainEdgePairAtlasBaker`). Seen: the baked placeholder turns the stone-over-grass edge into straight chamfers while other
+  edges keep their art. Look tab row captured empty and filled; Paint tab toggle captured.
+- **Rail** (`94_rail_finish/after_sheet.png`). First look: steel strips invisible, sleepers in bed brown, an earth bed floating
+  across the pond, the pond's bank reported as "a cliff 0 m high". Now: pale steel on dark timber (flat unlit materials, boxed
+  strips), no bed inside a viaduct span, deck straight bank to bank, banks under 0.5 m and walls inside a span are not
+  cliffs, the plateau wall is refused in plain words ("runs into a cliff 2.4 m high at 106 m") and the track stops at it.
+- **An import fight I caused.** With the cliff slots marked compressed, the tile builder's `EnsureLinearMaskImport` still
+  demanded Uncompressed and re-imported both 4096 px atlases on every tile: a 9-tile build went 121 s -> 520 s. Fixed
+  (compression is the art slot's call): 268 s, then 256 s.
+
+### Measured
+- **Generator time (P6), BiomeWorld, 9 tiles, 256 s** (`TerrainBuildStageTimer`, now printed by every world build):
+  creating tile scenes 57 s, grass and weather set-up 43 s + palettes 11 s, fast travel bake 27 s, cliff edges 25 s,
+  per-tile generation 59 s in all (3 to 14 s a tile), water 10 s, props 5 s, nav 4 s. Yesterday's 121 s for the same world
+  is not explained by imports (about 12 s); the stage rows are the place to start. Nothing was cut: measuring is done, the
+  cut is not.
+- **Cliff textures 149 -> 37 MB** (entry 10). The whole-project figure and the per-tier counter table were NOT re-measured
+  this sitting; entry 6's table stands, with one known change in cost: a border tile now reads up to two more plant-id
+  vectors (no texture taps added).
+- **Fixtures:** 34 + 62 + 77 + 87 + 90 green across the sitting. Six of the new fixtures were watched failing with their fix
+  reverted (lender, corner cleanup x2, base mask cleanup, atlas baker, deck heights); the wall-in-span fixture failed for real
+  before its test value was corrected.
+- **Hand-off rehearsal, third run:** six jobs, all "can finish with guesses", 13 guesses; all 13 answered in the guide from the
+  code (four of the answers rest on partial reads: which generation profile to prefer, the press behaviour, the validator
+  and guides, an untitled scene).
+
+### Decisions taken in place of an owner call (this sitting; earlier ones in entry 6)
+17. Cliff formation, cap edge and packed relief textures are BC7.
+18. Edge tiles: build on the shipped SDF path; pair overrides keyed by ground layer, at most three, per scene (on the
+    lighting bridge), not per palette. The 2026-11-25 corner texture, vote, packer and seam write are not built.
+19. A drawn edge sheet: alpha is coverage, darker than the fill is ink, colour comes from the ground texture. Variant 2 is
+    the mirrored sheet.
+20. Generation clean-up is opt-in per profile (existing worlds unchanged).
+21. A rail meeting a cliff is refused, not ramped; a wall under 0.5 m or inside a viaduct span is not a cliff.
+22. Rail steel and timber are flat unlit colours (the ribbon shader cannot draw a thin opaque strip); they ignore night and grade.
+23. The plant ground tone inside a border follows the neighbour biome by a hard pick at half coverage.
+24. BiomeWorld was rebuilt three times (it is the test world); RandomWorld and TerrainWorld were not touched.
+
+### Only the owner's eyes or hands can close (full list: `Tasks/Verification/verify-terrain-workbench.md`, "Fourth sitting")
+Biome borders in play and zoomed out; a three-biome corner; guide Job 9 by hand and real edge art; the Edge pairs card
+layout; the snap toggle's worth; the rail's placeholder look and its unlit materials; the cliff look after compression;
+everything in entry 6's list that needs a mouse (canvas gestures, band handles, Look tab jobs, FP-L Edit points); the real
+hand-off test with a person.
+
+### Not built or not done
+Hand corner overrides and live case preview (ET-D11); pair table per palette; generation clean-up never seen on a world;
+K3 dropped, K4 parked; P5 tile load hitch not re-measured; the generator's largest stages not cut; per-tier counter table
+and whole-project texture memory not re-measured; the `BC7 ... not valid with texture type 'Default'` log line did not appear
+in this sitting's builds (0 in the log) and was not chased; the player still draws as a white silhouette with a magenta bar
+in terrain world captures (not terrain; unchased); the far view of a border in play.
+
+### Owner idea recorded for after this run
+`Raw/TenByTenWorld_ZoomTest_2026-12-06.md`: a 10 x 10 world, ocean on three sides, horizon behind, never see the edge, cost
+falling with distance. Needs its own spec.
+
+Resume: nothing is half-merged; main is pushed. Merged worker worktrees can be removed (`git worktree list`). Next in value
+order: cut "creating tile scenes" and the grass set-up in the world build; the far view of a border in play; ET-D11 if the
+owner wants hand-placed edge corners; then the 10 x 10 spec.
