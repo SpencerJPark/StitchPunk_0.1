@@ -2,7 +2,7 @@ using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
 
-[BakingVersion("stitchpunk", 1)]
+[BakingVersion("stitchpunk", 2)]
 public class TerrainTileGrassCoverBaker : Baker<TerrainTile>
 {
     public override void Bake(TerrainTile authoring)
@@ -11,7 +11,9 @@ public class TerrainTileGrassCoverBaker : Baker<TerrainTile>
         DependsOn(tileData);
         if (tileData == null || !tileData.HasGrassCoverGrid) return;
 
-        TerrainPalette tilePalette = authoring.palette != null ? authoring.palette : tileData.palette;
+        // Only the palette the editor wrote into the tile data counts, as on the authoring-list path: a tile's ground palette
+        // may have no plants at all (RandomWorld wears TP_EdgeMock and grows the carpet's own palette).
+        TerrainPalette tilePalette = tileData.palette;
         if (tilePalette != null) DependsOn(tilePalette);
 
         BlobAssetReference<TerrainTileGrassCoverBlob> blob = GrassCoverGrid.BuildBakedCoverBlob(tileData.grassCoverCells);

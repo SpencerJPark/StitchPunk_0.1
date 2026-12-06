@@ -12,6 +12,6 @@ public struct TerrainTileGrassCover : IComponentData
 {
     public BlobAssetReference<TerrainTileGrassCoverBlob> blob;
     public int2 coordinate;
-    // The tile's own palette (TerrainTile.palette, else TerrainTileData.palette); null = the carpet's palette.
+    // TerrainTileData.palette (written by the editor on purpose); null = the carpet's palette.
     public UnityObjectRef<TerrainPalette> palette;
 }
