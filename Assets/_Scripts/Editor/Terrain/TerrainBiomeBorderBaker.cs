@@ -157,16 +157,16 @@ public static class TerrainBiomeBorderBaker
 
         TerrainPalette ownPalette = ownBiome.palette;
         TerrainPalette otherPalette = firstOtherBiome.palette;
-        SetVectorIfPresent(material, "_BiomeLayerTintBase", ColourRatio(ownPalette.dirt.layerTexture, otherPalette.dirt.layerTexture));
-        SetVectorIfPresent(material, "_BiomeLayerTintR", ColourRatio(ownPalette.grass.layerTexture, otherPalette.grass.layerTexture));
-        SetVectorIfPresent(material, "_BiomeLayerTintG", ColourRatio(ownPalette.forest.layerTexture, otherPalette.forest.layerTexture));
-        SetVectorIfPresent(material, "_BiomeLayerTintB", ColourRatio(ownPalette.stone.layerTexture, otherPalette.stone.layerTexture));
+        SetVectorIfPresent(material, "_BiomeLayerTintBase", ColourRatio(ownPalette.dirt, otherPalette.dirt));
+        SetVectorIfPresent(material, "_BiomeLayerTintR", ColourRatio(ownPalette.grass, otherPalette.grass));
+        SetVectorIfPresent(material, "_BiomeLayerTintG", ColourRatio(ownPalette.forest, otherPalette.forest));
+        SetVectorIfPresent(material, "_BiomeLayerTintB", ColourRatio(ownPalette.stone, otherPalette.stone));
 
         // The other biome's own ground (wheat) can reach into this tile: without the slot's art here it would draw as dirt.
         Vector4 special1Ratio = Vector4.one;
         if (ownPalette.special1.layerTexture != null && otherPalette.special1.layerTexture != null)
         {
-            special1Ratio = ColourRatio(ownPalette.special1.layerTexture, otherPalette.special1.layerTexture);
+            special1Ratio = ColourRatio(ownPalette.special1, otherPalette.special1);
         }
         else if (otherPalette.special1.layerTexture != null)
         {
@@ -191,13 +191,13 @@ public static class TerrainBiomeBorderBaker
         if (hasSecondOther)
         {
             TerrainPalette secondPalette = secondOtherBiome.palette;
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintBase", ColourRatio(ownPalette.dirt.layerTexture, secondPalette.dirt.layerTexture));
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintR", ColourRatio(ownPalette.grass.layerTexture, secondPalette.grass.layerTexture));
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintG", ColourRatio(ownPalette.forest.layerTexture, secondPalette.forest.layerTexture));
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintB", ColourRatio(ownPalette.stone.layerTexture, secondPalette.stone.layerTexture));
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintBase", ColourRatio(ownPalette.dirt, secondPalette.dirt));
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintR", ColourRatio(ownPalette.grass, secondPalette.grass));
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintG", ColourRatio(ownPalette.forest, secondPalette.forest));
+            SetVectorIfPresent(material, "_BiomeSecondLayerTintB", ColourRatio(ownPalette.stone, secondPalette.stone));
             bool bothHaveSpecial1 = ownPalette.special1.layerTexture != null && secondPalette.special1.layerTexture != null;
             SetVectorIfPresent(material, "_BiomeSecondLayerTintA",
-                bothHaveSpecial1 ? ColourRatio(ownPalette.special1.layerTexture, secondPalette.special1.layerTexture) : Vector4.one);
+                bothHaveSpecial1 ? ColourRatio(ownPalette.special1, secondPalette.special1) : Vector4.one);
         }
         else
         {
@@ -219,12 +219,18 @@ public static class TerrainBiomeBorderBaker
         if (material.HasProperty(propertyName)) material.SetVector(propertyName, value);
     }
 
-    // Linear average of the other palette's texture over this palette's, per channel: multiplying this slot's colour by it gives the other's.
-    public static Vector4 ColourRatio(Texture2D ownTexture, Texture2D otherTexture)
+    // Colour the shader draws a slot with = texture average * the palette's tint (_LayerTint*), so the ratio must include both:
+    // leaving the tint out made a tile tinted toward its neighbour differ from the neighbour's own ground by the tint ratio.
+    public static Vector4 ColourRatio(TerrainPaletteLayer ownLayer, TerrainPaletteLayer otherLayer)
     {
-        if (ownTexture == null || otherTexture == null || ownTexture == otherTexture) return Vector4.one;
-        Color ownAverage = AverageLinearColour(ownTexture);
-        Color otherAverage = AverageLinearColour(otherTexture);
+        if (ownLayer.layerTexture == null || otherLayer.layerTexture == null) return Vector4.one;
+        Color ownAverage = AverageLinearColour(ownLayer.layerTexture) * ownLayer.tint.linear;
+        Color otherAverage = AverageLinearColour(otherLayer.layerTexture) * otherLayer.tint.linear;
+        return ColourRatioOfAverages(ownAverage, otherAverage);
+    }
+
+    public static Vector4 ColourRatioOfAverages(Color ownAverage, Color otherAverage)
+    {
         return new Vector4(
             Mathf.Clamp(otherAverage.r / Mathf.Max(ownAverage.r, 0.004f), LowestColourRatio, HighestColourRatio),
             Mathf.Clamp(otherAverage.g / Mathf.Max(ownAverage.g, 0.004f), LowestColourRatio, HighestColourRatio),
