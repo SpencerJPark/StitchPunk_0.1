@@ -1,0 +1,6 @@
+start_grassland: cards 22887 chunks 54
+farmland_a: cards 26074 chunks 70
+farmland_b: cards 35176 chunks 96
+farmland_c: cards 29142 chunks 70
+farmland_d: cards 30648 chunks 96
+farmland_e: cards 27947 chunks 66
