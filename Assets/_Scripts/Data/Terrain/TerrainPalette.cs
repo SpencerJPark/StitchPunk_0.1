@@ -50,6 +50,8 @@ public class TerrainPalette : ScriptableObject
     public Texture2D edgeFringeStrip;
     public float fringeSizeMetres = 3f;
     public float fringeStretch = 1f;
+    [Tooltip("Per-pair edge atlas overrides and adjacency buffer rules for the edge tiles; null = defaults.")]
+    public TerrainEdgePairTable edgePairTable;
 
     [Header("Cliffs")]
     public Texture2D cliffTexture;
