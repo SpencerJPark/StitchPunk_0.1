@@ -21,6 +21,10 @@ public static class TerrainRailMeshBuilder
 {
     public const float BallastLiftMetres = 0.06f;
     public const float RailStripHeightMetres = 0.1f;
+    public const int BedSubmeshIndex = 0;
+    public const int SleeperSubmeshIndex = 1;
+    public const int RailStripSubmeshIndex = 2;
+    public const int SubmeshCount = 3;
 
     private const float SleeperExtraLiftMetres = 0.01f;
     private const int MaxUInt16Vertices = 65000;
@@ -44,9 +48,11 @@ public static class TerrainRailMeshBuilder
         List<Color32> colours = new List<Color32>();
         List<Vector2> primaryUvs = new List<Vector2>();
         List<Vector2> secondaryUvs = new List<Vector2>();
-        List<int> triangles = new List<int>();
+        List<int> bedTriangles = new List<int>();
+        List<int> sleeperTriangles = new List<int>();
+        List<int> railStripTriangles = new List<int>();
 
-        AppendBedRibbon(input, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, triangles);
+        AppendBedRibbon(input, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, bedTriangles);
 
         int pointCount = input.deckPointsWorld.Length;
         float[] cumulativeArc = new float[pointCount];
@@ -74,9 +80,9 @@ public static class TerrainRailMeshBuilder
             Vector3 startPosition = new Vector3(segmentStart.x, segmentStart.y + railLift, segmentStart.z);
             Vector3 endPosition = new Vector3(segmentEnd.x, segmentEnd.y + railLift, segmentEnd.z);
             AppendQuad(startPosition, endPosition, right, halfGauge - input.railStripWidthMetres * 0.5f, halfGauge + input.railStripWidthMetres * 0.5f,
-                RailStripColour, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, triangles);
+                RailStripColour, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, railStripTriangles);
             AppendQuad(startPosition, endPosition, right, -halfGauge - input.railStripWidthMetres * 0.5f, -halfGauge + input.railStripWidthMetres * 0.5f,
-                RailStripColour, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, triangles);
+                RailStripColour, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, railStripTriangles);
         }
 
         if (input.sleeperSpacingMetres > 0f)
@@ -119,7 +125,7 @@ public static class TerrainRailMeshBuilder
                 Vector3 forwardPosition = new Vector3(centre.x + direction.x * halfAlong, centre.y + sleeperLift, centre.z + direction.y * halfAlong);
                 float halfAcross = input.sleeperLengthMetres * 0.5f;
                 AppendQuad(backPosition, forwardPosition, right, -halfAcross, halfAcross,
-                    SleeperColour, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, triangles);
+                    SleeperColour, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, sleeperTriangles);
                 sleeperCount++;
             }
         }
@@ -136,7 +142,10 @@ public static class TerrainRailMeshBuilder
         mesh.SetColors(colours);
         mesh.SetUVs(0, primaryUvs);
         mesh.SetUVs(1, secondaryUvs);
-        mesh.SetTriangles(triangles, 0);
+        mesh.subMeshCount = SubmeshCount;
+        mesh.SetTriangles(bedTriangles, BedSubmeshIndex);
+        mesh.SetTriangles(sleeperTriangles, SleeperSubmeshIndex);
+        mesh.SetTriangles(railStripTriangles, RailStripSubmeshIndex);
         mesh.RecalculateBounds();
 
         vertexCount = vertices.Count;
