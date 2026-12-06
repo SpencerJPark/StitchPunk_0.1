@@ -1,6 +1,10 @@
 # SDF Unit Sheets — build spec
 
-Status: ✅ spec ready 2026-12-05. Branch `spec/sdf-unit-sheets` (already holds the proof of concept). Package part is toolkit amendment **A114**.
+Status: 🔍 Phases 1 to 4 built 2026-12-06 on branch `spec/sdf-unit-sheets` (not merged). Package part is toolkit amendment **A114**, 0.69.0. Checklist and measurements: [verify-sdf-unit-sheets.md](verify-sdf-unit-sheets.md).
+
+**Read this first: the swap does not show in play yet.** The spec assumed the game's units draw `Head.mat` and `MaleHair.mat`. They do not. The only holders are the two `MaleHead` prefabs, and nothing in the game spawns those: the live citizens (`Prefabs/Units/MaleCitizen.prefab`) draw untextured `Materials/UnitsLegacy/BaseHead.mat` and `Hair.mat`. Both prefabs are swapped as the spec says, and the comparison captures were taken on a crowd of the `MaleHead` prefab placed in a running scene. Wiring the citizen visual back to the `MaleHead` parts is a separate job and an owner call (verify file, question 1).
+
+What differs from the text below: the recipe to node sync is in `TexturePackerGraphView.cs` (the panel only resets the values); `Game.unity` has no world content and `CampLoop.unity` was removed, so play captures used `GrassSandbox.unity`; the frame-time check could not resolve 0.2 ms in the Editor (verify file has the numbers).
 
 ## Context
 
