@@ -170,6 +170,10 @@ public static class TerrainAreaFiller
                     continue;
                 }
                 TerrainTileAreaEntry entry = tileData.areaEntries[entryIndex];
+                if (stamp.isLive)
+                {
+                    continue;
+                }
                 TerrainTileSampler tileSampler = new TerrainTileSampler(tile, true);
                 TerrainFeatureRecipe featureRecipe = entry.recipe as TerrainFeatureRecipe;
                 TerrainScatterSet scatterSet = null;
