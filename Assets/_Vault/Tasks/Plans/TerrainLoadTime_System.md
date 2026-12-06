@@ -1,6 +1,6 @@
 # Terrain load time (Editor) — spec
 
-Status 2026-11-26: specced and being built the same day. Terrain Workbench run 2026-12-05: P2 budgets per tier merged; flat-block mesh merge (P3) measured at 47 of 64,625 vertices saved on a cliff tile and left OFF; far-view fix verified for RandomWorld (590 -> 87 SetPass) and TerrainWorld (82 SetPass). Still open: P1 cover grid in the tile subscene, P5 and P6 measurements.
+Status 2026-12-06: budgets per tier are enforced with plain messages; the flat-block mesh merge was measured (47 of 64,625 vertices on a cliff tile) and left OFF, so tile weight is the cliff relief grid and the 30k Switch target needs a look decision; far view fixed for RandomWorld and TerrainWorld (590 -> 87 SetPass); the grass cover grid is baked into the tile subscene. Generator time and tile load hitch: see the Terrain Workbench ledger, entry 10.
 
 ## Problem
 

@@ -1,8 +1,6 @@
 # Terrain Edge Tiles: drawing guide
 
-> **Status (2026-11-25): spec only.** The packer, the table asset and the shader path described here are planned in
-> `Assets/_Vault/Tasks/Plans/TerrainEdgeTiles_System.md` and not built yet. The drawing rules and the templates are
-> final, so you can start drawing now.
+> **Status (2026-12-06): partly replaced.** The packer and table described below were not built. What was built: one data atlas per upper ground, optional pair overrides, and a drawn sheet the Editor bakes. For the steps a designer follows, read `DesignerGuide.md`, Job 9. The 16-case idea and the drawing rules for where pieces line up still hold; the 5-piece layout and the packer sections are history.
 
 This guide covers how biome edges are drawn, where the pieces line up, how to draw a new edge set, and how to give
 two specific biomes their own edge.

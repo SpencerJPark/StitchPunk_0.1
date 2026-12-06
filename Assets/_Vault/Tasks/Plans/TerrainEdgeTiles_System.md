@@ -1,5 +1,5 @@
 ---
-status: PARTLY BUILT, truth pass 2026-12-05. P0 spike and the ground-edge shader path exist in code. Terrain Workbench Track B2 (ground half, P1-P6) was NOT built in the 2026-12-05 run and is still open. Phase T (terrace edges) is DEAD: superseded by Movable Cliffs / the wall mesh.
+status: DECISION ARCHIVE (truth pass 2026-12-06). The 2026-11-25 design in sections 2 to 5 (corner id texture, vote, packer, seam write) was NOT built and will not be: the shipped path reads the 16 cases from the splat SDF with one data atlas per upper layer, and Terrain Workbench B2 was built on that path instead: pair overrides (TerrainEdgePairTable, Look tab row Edge pairs), a drawn-sheet template and in-Editor baker, corner cleanup on generated masks (opt-in per profile), a snap toggle on the Paint tab. Not built: hand corner overrides and the live case preview (ET-D11), a pair table per palette. Phase T (section 8) is DEAD. Current behaviour: Memories/Code/Terrain.md, 'Terrain Workbench, fourth sitting'.
 task list: Tasks/Plans/TerrainWorkbench_Run.md (this file is a decision and findings archive)
 reference: Tasks/Captures/References/edgesSample.png (owner's tile sheet: turf fill, transparent outside, ink flicks along the edge)
 captures: Tasks/Captures/EdgeTiles_<date>/NN_<what_it_shows>.png

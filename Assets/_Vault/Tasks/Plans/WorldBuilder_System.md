@@ -1,5 +1,5 @@
 ---
-status: PARTLY BUILT, truth pass 2026-12-05. Built: B1-B6 and B7 (biome noise bands, Terrain Workbench Track B1), C1-C6 world canvas (merged 2026-12-05, fixtures green, gestures not tried by hand, reroll time not measured). Still open: B3 biome gaps (not built; run stopped). Retires after B3.
+status: BUILT as far as the Terrain Workbench run took it (truth pass 2026-12-06). B1-B7, C1-C6 (world canvas, per-tile reroll re-runs water, roads, cover, props, decals) and the B3 biome gaps are merged: third biome in a tile, far-view border mask, the neighbour palette's real ground and plants drawn inside a lobed border, and (2026-12-06) the plant ground tone following the biome under the pixel. Open and listed in Tasks/Verification/verify-terrain-workbench.md: canvas gestures by hand, a tile shows at most two neighbour biomes, ink and fringe fallback paths ignore Special 1 and borders. Ready to retire to Verification after the owner's pass.
 task list: Tasks/Plans/TerrainWorkbench_Run.md (this file is a decision and findings archive)
 owner answers: Spencer/Prompt_WorldGeneration_Handoff_2026-11-29.md (section "Owner answers 2026-11-30") and the chat of 2026-11-30
 read first: Memories/Code/Terrain.md section "World generation"; Tasks/Plans/MovableCliffs_System.md MC-D11; Tasks/Plans/WorldLook_WorldBuilder_Run.md sections 6-7
