@@ -11,7 +11,7 @@ from PIL import Image
 import sdf_bake
 
 Image.MAX_IMAGE_PIXELS = None
-INK_MAX_CHANNEL = 0.2
+INK_MAX_CHANNEL = 0.04
 MIN_ZONE_SHARE = 0.004
 MIN_COLOUR_DISTANCE = 0.14
 
