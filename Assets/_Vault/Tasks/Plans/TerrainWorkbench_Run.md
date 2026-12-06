@@ -1,5 +1,5 @@
 ---
-status: RUN SPEC 2026-12-05. Nothing in this file is built. One session runs it from start to finish with no owner checkpoints.
+status: RUN IN PROGRESS, see the ledger. Built: Phases 0-3, G phases 1-5 with GP-D9, K1, K2, L1, L2, E1, E4, B1, C, rail, P2. Not built: B2, B3, B4, E2, P1, P5, P6, R2; K3 dropped, K4 parked.
 start prompt: Spencer/Prompt_TerrainWorkbench_Run.md
 ledger: Tasks/Plans/TerrainWorkbench_Run_Ledger.md (append only; resume from its last three entries)
 detail specs this run builds: Tasks/Plans/GroundPlants_System.md, Tasks/Plans/TerrainLook_System.md

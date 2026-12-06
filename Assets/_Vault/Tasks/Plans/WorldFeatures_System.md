@@ -1,5 +1,5 @@
 ---
-status: TRUTH PASS 2026-12-05. WF-1 to WF-4 built and merged (WF-4 owner checkpoint still open). WF-5-1, WF-5-2, WF-5-4, WF-5-6 are DEAD (fields are the wheat grass carpet; no field mesh, no Painted/Field shader). WF-8 (rail) is built by TerrainWorkbench Track R. WF-7, WF-9, WF-10 stay for a later run. WF-6 and the rest of WF-5 are not scheduled. Progress lives in the checkboxes and the log in section 14.
+status: TRUTH PASS 2026-12-05. WF-1 to WF-4 built (WF-4 owner checkpoint open). WF-5-1, 5-2, 5-4, 5-6 are DEAD. WF-8 (rail): second half merged in the Terrain Workbench run (62 fixtures green, no line drawn and looked at yet); sleepers, ribbon art and viaduct meshes not built; R2 hamlet and fence proof not built. WF-7, WF-9, WF-10 stay for a later run.
 task list: Tasks/Plans/TerrainWorkbench_Run.md (this file is a decision and findings archive)
 reference: Tasks/Claude/ExampleZoomOutFasterTravel.png
 names verified against: main at d5c60204 (2026-11-11). If a name has drifted, grep, follow the code, and note the drift in the log.

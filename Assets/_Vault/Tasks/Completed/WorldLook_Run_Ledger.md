@@ -1,5 +1,7 @@
 # World Look + World Builder run: ledger
 
+Status 2026-12-05: CLOSED with its spec. Open gates carried to Verification/verify-world-look.md.
+
 Append only. Spec: `WorldLook_WorldBuilder_Run.md`. After a context summary read spec sections 0-4 and the last three entries here.
 
 ## Entry 0 (2026-11-29, start, base commit 8ec30a0a)
