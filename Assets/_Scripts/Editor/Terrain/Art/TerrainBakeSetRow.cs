@@ -105,7 +105,6 @@ public sealed class TerrainBakeSetRow : VisualElement
     {
         slotsContainer.Clear();
         slotFields.Clear();
-        TerrainArtSlotDefinition slotDefinition = TerrainArtSlots.Get(set.sourceSlot);
         bool isPacked = set.kind == TerrainBakeSetKind.PackedChannels;
         int shownCount = isPacked ? Math.Min(set.sources.Count, PackedChannelCount) : set.sources.Count;
 
@@ -113,6 +112,7 @@ public sealed class TerrainBakeSetRow : VisualElement
         {
             TerrainBakeSource source = set.sources[sourceIndex];
             string label = isPacked ? PackedChannelPrefixes[sourceIndex] + source.label : source.label;
+            TerrainArtSlotDefinition slotDefinition = TerrainArtSlots.Get(source.ResolveSlot(set.sourceSlot));
             TerrainArtSlotField slotField = new TerrainArtSlotField(
                 slotDefinition,
                 label,

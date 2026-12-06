@@ -34,5 +34,12 @@ public sealed class TerrainBakeSource
     public Texture2D image;
     public int sourceChannel;
     public float defaultValue = 0f;
+    public bool hasSlotOverride;
+    public TerrainArtSlotId slotOverride;
+
+    public TerrainArtSlotId ResolveSlot(TerrainArtSlotId setSlot)
+    {
+        return hasSlotOverride ? slotOverride : setSlot;
+    }
 }
 #endif

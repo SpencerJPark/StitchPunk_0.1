@@ -31,8 +31,8 @@ public sealed class TerrainScatterPanel : TerrainToolPanel
     IVisualElementScheduledItem refreshTimer;
     string lastStatus = string.Empty;
 
-    public override string DisplayName => "Scatter";
-    public override string StatusText => "Scatter: " + SelectedRuleLabel();
+    public override string DisplayName => "Props";
+    public override string StatusText => "Props: " + SelectedRuleLabel();
 
     public TerrainScatterPanel()
     {
@@ -40,7 +40,7 @@ public sealed class TerrainScatterPanel : TerrainToolPanel
 
         VisualElement actions;
         VisualElement body;
-        VisualElement pane = TerrainUi.MakePane("Scatter", out actions, out body);
+        VisualElement pane = TerrainUi.MakePane("Props", out actions, out body);
         Add(pane);
 
         actions.Add(TerrainUi.MakePrimary("Scatter Tile", null, "Generate props on the open tile from the selected set", ScatterActiveTile));

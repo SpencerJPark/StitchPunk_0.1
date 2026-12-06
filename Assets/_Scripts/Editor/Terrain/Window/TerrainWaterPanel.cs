@@ -73,7 +73,11 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
 
         VisualElement detailCardBody;
         detailCard = TerrainUi.MakeCard("Selected", out detailCardBody);
-        detailCardBody.Add(TerrainUi.MakeSecondary("Select", null, "Select it in the hierarchy and frame it in the Scene view", FrameSelectedItem));
+        VisualElement selectedButtonRow = new VisualElement();
+        selectedButtonRow.AddToClassList("terrain-scatter-button-row");
+        selectedButtonRow.Add(TerrainUi.MakeSecondary("Select", null, "Select it in the hierarchy and frame it in the Scene view", FrameSelectedItem));
+        selectedButtonRow.Add(TerrainUi.MakeDestructive("Delete", ToolkitIcons.Trash, "Delete the selected water item", DeleteSelectedItem));
+        detailCardBody.Add(selectedButtonRow);
         profileField.objectType = typeof(TerrainWaterProfile);
         profileField.allowSceneObjects = false;
         profileField.AddToClassList("terrain-ellipsis-field");
@@ -84,7 +88,6 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
         detailCardBody.Add(riverWidthLabel);
         useProfileWidthButton = TerrainUi.MakeGhost("Use profile width", null, "Drop this river's own widths and follow the profile's width curve again", UseProfileWidthOnSelectedRiver);
         detailCardBody.Add(useProfileWidthButton);
-        detailCardBody.Add(TerrainUi.MakeDestructive("Delete", ToolkitIcons.Trash, "Delete the selected water item", DeleteSelectedItem));
         cardsHost.Add(detailCard);
 
         VisualElement actionsCardBody;
@@ -94,9 +97,12 @@ public sealed class TerrainWaterPanel : TerrainToolPanel
 
         VisualElement createCardBody;
         VisualElement createCard = TerrainUi.MakeCard("Create", out createCardBody);
-        createCardBody.Add(TerrainUi.MakeSecondary("New water body", null, "Add a lake or sea box at the active tile", CreateWaterBody));
-        createCardBody.Add(TerrainUi.MakeSecondary("New ford", null, "Add a ford crossing at the Scene view pivot", () => CreateCrossing(TerrainCrossingKind.Ford)));
-        createCardBody.Add(TerrainUi.MakeSecondary("New bridge", null, "Add a bridge crossing at the Scene view pivot", () => CreateCrossing(TerrainCrossingKind.Bridge)));
+        VisualElement createButtonRow = new VisualElement();
+        createButtonRow.AddToClassList("terrain-scatter-button-row");
+        createButtonRow.Add(TerrainUi.MakeSecondary("New water body", null, "Add a lake or sea box at the active tile", CreateWaterBody));
+        createButtonRow.Add(TerrainUi.MakeSecondary("New ford", null, "Add a ford crossing at the Scene view pivot", () => CreateCrossing(TerrainCrossingKind.Ford)));
+        createButtonRow.Add(TerrainUi.MakeSecondary("New bridge", null, "Add a bridge crossing at the Scene view pivot", () => CreateCrossing(TerrainCrossingKind.Bridge)));
+        createCardBody.Add(createButtonRow);
 
         body.Add(emptyHost);
         body.Add(cardsHost);

@@ -125,6 +125,57 @@ public static class TerrainLookPlantLogic
         return missing;
     }
 
+    public static string[] BuildFriendlyPlantNames(string[] assetNames, string[] assetPaths)
+    {
+        const string plantPrefix = "GrassCover_";
+        string[] friendlyNames = new string[assetNames.Length];
+        Dictionary<string, int> nameCounts = new Dictionary<string, int>();
+
+        for (int index = 0; index < assetNames.Length; index++)
+        {
+            string assetName = assetNames[index] ?? "";
+            string friendlyName = assetName.StartsWith(plantPrefix, StringComparison.Ordinal) ? assetName.Substring(plantPrefix.Length) : assetName;
+            friendlyNames[index] = friendlyName;
+            nameCounts.TryGetValue(friendlyName, out int count);
+            nameCounts[friendlyName] = count + 1;
+        }
+
+        for (int index = 0; index < friendlyNames.Length; index++)
+        {
+            if (nameCounts[friendlyNames[index]] < 2)
+            {
+                continue;
+            }
+
+            string assetPath = assetPaths != null && index < assetPaths.Length ? assetPaths[index] : null;
+            if (string.IsNullOrEmpty(assetPath))
+            {
+                continue;
+            }
+
+            string[] segments = assetPath.Replace('\\', '/').Split('/');
+            if (segments.Length < 2)
+            {
+                continue;
+            }
+
+            friendlyNames[index] = friendlyNames[index] + " (" + segments[segments.Length - 2] + ")";
+        }
+
+        return friendlyNames;
+    }
+
+    public static string FriendlyWeatherName(string assetName)
+    {
+        const string weatherPrefix = "Weather_";
+        if (assetName == null)
+        {
+            return "";
+        }
+
+        return assetName.StartsWith(weatherPrefix, StringComparison.Ordinal) ? assetName.Substring(weatherPrefix.Length) : assetName;
+    }
+
     private static bool ContainsIgnoringCase(IReadOnlyCollection<string> names, string candidate)
     {
         if (names == null)

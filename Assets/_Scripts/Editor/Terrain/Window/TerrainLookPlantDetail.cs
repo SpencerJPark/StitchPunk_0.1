@@ -152,12 +152,22 @@ public sealed class TerrainLookPlantDetail : VisualElement
         body.Add(ToolkitChrome.MakePropertyRow(label, field, tooltip));
     }
 
+    static string FriendlyPressedModeName(string enumName)
+    {
+        if (enumName == nameof(GrassPressedMode.PlantKindDefault)) return "As this plant kind does";
+        if (enumName == nameof(GrassPressedMode.Shrink)) return "Squashes down";
+        if (enumName == nameof(GrassPressedMode.LieFlat)) return "Bends over flat";
+        return enumName;
+    }
+
     void AddEnumPopup(VisualElement body, string label, string propertyName, string tooltip)
     {
         SerializedProperty property = serializedCover.FindProperty(propertyName);
         if (property == null) return;
         List<string> names = new List<string>(Enum.GetNames(typeof(GrassPressedMode)));
         PopupField<string> popup = new PopupField<string>(names, Mathf.Clamp(property.enumValueIndex, 0, names.Count - 1));
+        popup.formatListItemCallback = FriendlyPressedModeName;
+        popup.formatSelectedValueCallback = FriendlyPressedModeName;
         popup.RegisterValueChangedCallback((ChangeEvent<string> changeEvent) =>
         {
             property.enumValueIndex = names.IndexOf(changeEvent.newValue);

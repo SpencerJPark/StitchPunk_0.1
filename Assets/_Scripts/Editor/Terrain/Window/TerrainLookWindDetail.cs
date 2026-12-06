@@ -62,7 +62,7 @@ public sealed class TerrainLookWindDetail : VisualElement
             if (preset == null) continue;
             WeatherPresetSO capturedPreset = preset;
             string metaText = "wind " + preset.windStrength.ToString("F2") + " / gust " + preset.gustiness.ToString("F2");
-            presetListHost.Add(TerrainUiLists.MakeFlatRow(preset.name, metaText, preset == selectedPreset, (ClickEvent clickEvent) =>
+            presetListHost.Add(TerrainUiLists.MakeFlatRow(TerrainLookPlantLogic.FriendlyWeatherName(preset.name), metaText, preset == selectedPreset, (ClickEvent clickEvent) =>
             {
                 selectedPreset = capturedPreset;
                 TerrainLookWindPreview.PreviewPreset(capturedPreset);
