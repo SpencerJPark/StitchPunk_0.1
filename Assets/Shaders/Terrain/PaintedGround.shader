@@ -39,6 +39,10 @@ Shader "Painted/Ground"
         _LayerTint4 ("Special 1 tint (linear)", Vector) = (1, 1, 1, 1)
         _GroundLayerPlantIds ("Plant id per layer (dirt, grass, forest, stone; -1 = none)", Vector) = (-1, -1, -1, -1)
         _GroundLayerPlantIdSpecial ("Plant id of special 1 (x; -1 = none)", Vector) = (-1, 0, 0, 0)
+        _OtherGroundLayerPlantIds ("Plant id per layer of the first other biome", Vector) = (-1, -1, -1, -1)
+        _OtherGroundLayerPlantIdSpecial ("Plant id of special 1 of the first other biome (x)", Vector) = (-1, 0, 0, 0)
+        _OtherSecondGroundLayerPlantIds ("Plant id per layer of the second other biome", Vector) = (-1, -1, -1, -1)
+        _OtherSecondGroundLayerPlantIdSpecial ("Plant id of special 1 of the second other biome (x)", Vector) = (-1, 0, 0, 0)
         // Retired, no longer sampled: kept one release so old materials keep their serialized data.
         [HideInInspector][NoScaleOffset] _BaseTex   ("Base layer (dirt)",   2D) = "gray" {}
         [HideInInspector][NoScaleOffset] _LayerRTex ("R layer (grass)",     2D) = "gray" {}
@@ -191,6 +195,10 @@ Shader "Painted/Ground"
             float4 _LayerTint4;
             float4 _GroundLayerPlantIds;
             float4 _GroundLayerPlantIdSpecial;
+            float4 _OtherGroundLayerPlantIds;
+            float4 _OtherGroundLayerPlantIdSpecial;
+            float4 _OtherSecondGroundLayerPlantIds;
+            float4 _OtherSecondGroundLayerPlantIdSpecial;
             float  _GroundSpecial1;
             float  _GroundBiomeBorder;
             float4 _OtherLayerTint0;
@@ -732,6 +740,8 @@ Shader "Painted/Ground"
                 // No ink detail sheet of its own yet: it borrows the grass one.
                 float3 layerAColour = InkedLayer(4, _LayerTint4, TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_GroundLayers), wxz, max(_LayerATileMetres, 0.1), _StitchInkDetailTileMetres.y, patchMask);
             #endif
+                float biomeBorderFirstOtherCoverage = 0.0;
+                float biomeBorderSecondOtherCoverage = 0.0;
             #if defined(_GROUND_BIOME_BORDER) && defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
                 // Second biome: its edge is drawn by the same 16-case set on its own 2 m lattice, and it costs four mask taps and one atlas tap.
                 // Each slot is then drawn from the other palette's own array (its tile sizes and tints), blended by this coverage.
@@ -748,6 +758,7 @@ Shader "Painted/Ground"
                 PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasR, sampler_linear_clamp, biomeBorderCorners, biomeBorderCellCoordinate, 89.0,
                                                     float3(1, 1, 1), float3(0, 0, 0), 0.0, 0.0,
                                                     biomeBorderUnusedColour, biomeBorderUnusedInk, biomeBorderUnusedRim, secondBiomeCoverage);
+                biomeBorderFirstOtherCoverage = secondBiomeCoverage;
                 // Where the mask says another biome, each slot is that biome's real ground; the tile's own splat still picks the slot.
                 float3 OtherDirt = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOther, sampler_GroundLayers), 0, _OtherLayerTint0, TEXTURE2D_ARGS(_StitchInkDetailBaseTex, sampler_GroundLayers), wxz, _OtherTileSizes.x, _StitchInkDetailTileMetres.x, patchMask);
                 float3 OtherLayerR = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOther, sampler_GroundLayers), 1, _OtherLayerTint1, TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_GroundLayers), wxz, _OtherTileSizes.y, _StitchInkDetailTileMetres.y, patchMask);
@@ -769,6 +780,7 @@ Shader "Painted/Ground"
                     PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasR, sampler_linear_clamp, biomeBorderCornersSecond, biomeBorderCellCoordinate, 89.0,
                                                         float3(1, 1, 1), float3(0, 0, 0), 0.0, 0.0,
                                                         biomeSecondUnusedColour, biomeSecondUnusedInk, biomeSecondUnusedRim, secondBiomeCoverageGreen);
+                    biomeBorderSecondOtherCoverage = secondBiomeCoverageGreen;
                     float3 OtherSecondDirt = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOtherSecond, sampler_GroundLayers), 0, _OtherSecondLayerTint0, TEXTURE2D_ARGS(_StitchInkDetailBaseTex, sampler_GroundLayers), wxz, _OtherSecondTileSizes.x, _StitchInkDetailTileMetres.x, patchMask);
                     float3 OtherSecondLayerR = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOtherSecond, sampler_GroundLayers), 1, _OtherSecondLayerTint1, TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_GroundLayers), wxz, _OtherSecondTileSizes.y, _StitchInkDetailTileMetres.y, patchMask);
                     float3 OtherSecondLayerG = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOtherSecond, sampler_GroundLayers), 2, _OtherSecondLayerTint2, TEXTURE2D_ARGS(_StitchInkDetailGTex, sampler_GroundLayers), wxz, _OtherSecondTileSizes.z, _StitchInkDetailTileMetres.z, patchMask);
@@ -1455,11 +1467,26 @@ Shader "Painted/Ground"
                 plantToneLayerWeights[4] = 0.0;
             #endif
                 float plantToneLayerPlantIds[5];
-                plantToneLayerPlantIds[0] = _GroundLayerPlantIds.x;
-                plantToneLayerPlantIds[1] = _GroundLayerPlantIds.y;
-                plantToneLayerPlantIds[2] = _GroundLayerPlantIds.z;
-                plantToneLayerPlantIds[3] = _GroundLayerPlantIds.w;
-                plantToneLayerPlantIds[4] = _GroundLayerPlantIdSpecial.x;
+                float4 plantToneActiveIds = _GroundLayerPlantIds;
+                float plantToneActiveSpecialId = _GroundLayerPlantIdSpecial.x;
+            #if defined(_GROUND_BIOME_BORDER)
+                // The coverage from the 16-case atlas is close to binary, so the biome under the pixel is a hard pick.
+                if (biomeBorderSecondOtherCoverage > 0.5)
+                {
+                    plantToneActiveIds = _OtherSecondGroundLayerPlantIds;
+                    plantToneActiveSpecialId = _OtherSecondGroundLayerPlantIdSpecial.x;
+                }
+                else if (biomeBorderFirstOtherCoverage > 0.5)
+                {
+                    plantToneActiveIds = _OtherGroundLayerPlantIds;
+                    plantToneActiveSpecialId = _OtherGroundLayerPlantIdSpecial.x;
+                }
+            #endif
+                plantToneLayerPlantIds[0] = plantToneActiveIds.x;
+                plantToneLayerPlantIds[1] = plantToneActiveIds.y;
+                plantToneLayerPlantIds[2] = plantToneActiveIds.z;
+                plantToneLayerPlantIds[3] = plantToneActiveIds.w;
+                plantToneLayerPlantIds[4] = plantToneActiveSpecialId;
                 [unroll]
                 for (int plantToneLayerIndex = 0; plantToneLayerIndex < 5; plantToneLayerIndex++)
                 {

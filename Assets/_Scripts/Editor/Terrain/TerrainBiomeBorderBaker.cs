@@ -153,6 +153,8 @@ public static class TerrainBiomeBorderBaker
         material.DisableKeyword(BiomeBorderShaderKeyword);
         if (material.HasProperty("_GroundBiomeBorder")) material.SetFloat("_GroundBiomeBorder", 0f);
         if (material.HasProperty("_BiomeSecondOtherPresent")) material.SetFloat("_BiomeSecondOtherPresent", 0f);
+        ResetOtherPlantIdsOnMaterial(material, "_Other");
+        ResetOtherPlantIdsOnMaterial(material, "_OtherSecond");
         EditorUtility.SetDirty(material);
     }
 
@@ -225,6 +227,19 @@ public static class TerrainBiomeBorderBaker
         }
         string special1TileProperty = propertyPrefix + "LayerATileMetres";
         if (material.HasProperty(special1TileProperty)) material.SetFloat(special1TileProperty, Mathf.Max(palette.special1.tileSizeMetres, 0.1f));
+        // The plant ground tone must follow the biome under the pixel, or it repaints the other biome's ground with this tile's own plants.
+        string plantIdsProperty = propertyPrefix + "GroundLayerPlantIds";
+        if (material.HasProperty(plantIdsProperty)) material.SetVector(plantIdsProperty, palette.ResolveGroundPlantIdsDirtToStone(null));
+        string plantIdSpecialProperty = propertyPrefix + "GroundLayerPlantIdSpecial";
+        if (material.HasProperty(plantIdSpecialProperty)) material.SetVector(plantIdSpecialProperty, new Vector4(palette.ResolveLayerPlantId(4, null, false), 0f, 0f, 0f));
+    }
+
+    static void ResetOtherPlantIdsOnMaterial(Material material, string propertyPrefix)
+    {
+        string plantIdsProperty = propertyPrefix + "GroundLayerPlantIds";
+        if (material.HasProperty(plantIdsProperty)) material.SetVector(plantIdsProperty, new Vector4(-1f, -1f, -1f, -1f));
+        string plantIdSpecialProperty = propertyPrefix + "GroundLayerPlantIdSpecial";
+        if (material.HasProperty(plantIdSpecialProperty)) material.SetVector(plantIdSpecialProperty, new Vector4(-1f, 0f, 0f, 0f));
     }
 
     static int IndexOfBiome(IReadOnlyList<TerrainBiome> biomes, TerrainBiome biome)
