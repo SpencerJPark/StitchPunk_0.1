@@ -16,6 +16,18 @@ Owner, 2026-12-06:
 > I want to set this up in a new session with the sole goal of making it performant but visually still good to look at with
 > a clean transition between zoomed in and out. For now let's fade units when they get too far.
 
+And the same day, after the baseline:
+
+> The goal is still switch, so keep that in mind. Understand if something is so small from far away no reason to render. But
+> this view still needs to look nice and be performant. It will be one of the main ways the player will move through the world
+
+Three things follow, and they outrank everything below where they conflict:
+- **The Switch tier is the pass mark** (answers BW-Q3). Every measurement is taken with the Switch profile active first, PC second.
+- **The zoomed-out view is a main way of playing, not a map screen.** It gets the same care as the close view: it is judged at
+  the speed the player travels in it, for minutes at a time, not as a still.
+- **Nothing too small to see is drawn.** Size on screen decides, not kind: a tree, a prop, a unit part or a shadow that covers
+  less than a pixel or two at the current zoom is not rendered, and it leaves by fading, never by popping.
+
 So, on the 11 x 11 test world `_BigWorld`:
 1. **Performant**: the counted costs in section 3 meet their targets at default zoom, at full zoom-out and through the zoom.
 2. **Still good to look at**: every saving is judged by a capture pair; a saving that makes the far view read worse is not taken
@@ -54,13 +66,23 @@ Baseline (2026-12-06, dev PC, Editor play, 1920 x 1080, focus at the world centr
 | Full zoom-out | 95 to 110 | 1,800 to 2,025 | 12 to 15 M | 81 to 87 k |
 | Full zoom-out, sun shadows off | 58 | 855 | 3.0 M | 81 k |
 
-Targets for this run (decided in place of an owner call; BW-Q3 is still open, so these are PC numbers chosen to leave room
-for the Deck and Switch tiers, whose budgets are in `TerrainPlatformProfile`):
+**What the Switch tier changes (read this before measuring).** `TerrainPlatformProfile` for Switch sets `maxVisualLoadRadiusTiles`
+to 1 (PC: 3), so zoomed out the Switch shows the real 3 x 3 and the STAND-IN for everything else: the far view on Switch is
+mostly the stand-in. It also sets a 1,500 m shadow reach, a 1,024 px stand-in texture and 24 MB for the whole far layer, 30,000
+ground vertices a tile, 150 interactable props a tile, 200 grass chunks at 3 cards a square metre, and a 33.3 ms frame. The
+baseline above was taken on the PC tier (49 real tiles in view) and so over-states the Switch's triangle count and
+under-states its real problem: on Switch the stand-in has to look good on its own, with trees, fields, roads and shadows that
+read, because that is what the player travels over. Nobody has looked at that view yet. Step 0 measures and captures it.
+
+Targets for this run (decided in place of an owner call: real Switch hardware cannot be measured here, so these are counts
+chosen for a 33.3 ms frame on that class of machine; say so in the report, and treat them as a first guess to tighten):
 
 | View | SetPass | Draw calls | Triangles |
 |---|---|---|---|
 | Default zoom | no worse than 77 | no worse than 341 | no worse than 0.79 M |
-| Full zoom-out, shadows on | 80 or less | 600 or less | 4 M or less |
+| Full zoom-out, shadows on, PC tier | 80 or less | 600 or less | 4 M or less |
+| Full zoom-out, shadows on, **Switch tier** | 60 or less | 300 or less | 1.5 M or less |
+| Default zoom, **Switch tier** | measure first, then no worse | | 0.5 M or less |
 | Anywhere in the zoom (mix 0 to 1, sampled every 0.1) | never above the full zoom-out target by more than a quarter | | |
 
 And two that have no baseline yet and must be measured in step 0: the worst frame while a tile streams in during a crossing
@@ -83,11 +105,24 @@ Phase 0's probes were hand-typed snippets. Build the two tools first, so every l
   its position). Find what does (grep the player's hybrid bridge in `MonoBehaviours/`), or drive the caravan (the Terrain note has
   the recipe: enable `DrivingCaravan` on the player, `CaravanDriving` on and `CaravanParked` off on the caravan). The crossing
   measurement needs one of them.
+- **Switch tier first.** Find how the active tier is chosen (`TerrainPlatformProfile.Active` loads a Resources asset; there is a
+  per-tier factory in the same file) and make the probe able to run the same measurement under the Switch, Deck and PC
+  profiles in one go, restoring the tier afterwards. Capture the Switch far view at full zoom-out from the centre and while
+  moving: that picture, not the PC one, is what the look gate judges.
 - Then record: the per-mix table, the shadow split, a crossing of at least six tiles with the worst frame per tile load, and
   a crowd baseline (spawn a few hundred citizens through an existing `UnitSpawner` or spawn marker near the camp and outside the
   3 x 3).
 
 ## 5. Levers, in the order the numbers suggest
+
+**Order on the Switch tier:** the stand-in comes first there (L3, then L2's far-ring half), because with a view radius of 1
+the stand-in IS the far view; L1 still matters (the 3 x 3 casts into every cascade) but is a smaller share than on PC. Decide
+the order from the step 0 Switch numbers, not from the PC baseline.
+
+**The size rule (owner):** every kind of thing gets a screen-size cut-off, expressed once (projected size in pixels at the
+current camera distance and field of view), not a hand-typed distance per kind. Below the cut-off it fades out and is not
+submitted at all; the stand-in carries its colour or silhouette if it matters to the picture (a forest must still read as a
+forest when its trees are gone).
 
 Each lever: measure what it should save, build it, re-measure, capture pair at default zoom (must be unchanged) and at full
 zoom-out (judge the look), zoom strip (no new pop), ledger row. Stop a lever when its measured saving is nil.
@@ -125,7 +160,12 @@ zoom-out (judge the look), zoom strip (no new pop), ledger row. Stop a lever whe
   with shadows off. Count by kind (props, trees, decals, edge tufts, walls, water, ribbons) at full zoom-out and cut what is
   smaller than a pixel or two: per-kind draw distance tied to zoom (`StrategicZoomProfile.scatterDistanceMultiplier` exists), tree
   cards merged per tile for the far ring, small dressing dropped. Trees must not pop: fade by the same dither the stand-in uses.
-- **L3 The view ring itself.** `visualLoadRadiusTiles` (profile curve, capped by `maxVisualLoadRadiusTiles`: 3 on PC) decides how
+- **L3 The stand-in must look good on its own, then the view ring shrinks to it.** On Switch the ring is already 1. What the
+  stand-in lacks today (no trees, no props, a 4 m mesh, its own shadow rules) is what the Switch player would see across most
+  of the screen. Bake what reads from far into it: forest canopy and tree silhouettes as cards or a canopy layer (BW-D11), field
+  rows and wheat tone, roads and rail, water, cliff lines, landmark shapes, and soft baked shadow under trees and cliffs. Check
+  the far layer against `maxStrategicLayerMegabytes` (24 MB on Switch) and `strategicTextureSizePixels` (1,024). Then, on PC:
+- **L3b The view ring itself.** `visualLoadRadiusTiles` (profile curve, capped by `maxVisualLoadRadiusTiles`: 3 on PC) decides how
   many real tiles are shown zoomed out; the stand-in exists so that fewer are needed. Measure the far view at radius 3, 2 and 1
   with the stand-in filling the rest, and take the smallest radius whose handover the zoom strip cannot see. If the stand-in's
   look is what forces a large radius (ground detail, missing trees), fix the stand-in, not the radius.

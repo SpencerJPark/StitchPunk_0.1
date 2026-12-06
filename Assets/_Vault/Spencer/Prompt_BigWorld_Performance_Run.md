@@ -10,6 +10,10 @@ Run `Assets/_Vault/Tasks/Plans/BigWorldPerformance_Run.md` from where its ledger
 The sole goal: the 11 x 11 test world `_BigWorld` is performant, still good to look at, and zooms in and out with a clean
 transition. Nothing else is in scope.
 
+The target machine is the Switch: measure and judge on the Switch tier first. The zoomed-out view is one of the main ways the
+player moves through the world, so it must look nice and run well while travelling, not only as a still. Anything too small to
+see from far away should not be rendered at all, and must leave by fading, not popping.
+
 - Read the run spec in full, then the ledger's last two entries, then section 9 of `Tasks/Plans/BigWorldTest_System.md` (the
   baseline), then in `Memories/Code/Terrain.md` the sections "Far view", "Streaming and the abstract tier", "Traps" and
   "Terrain Workbench, fourth sitting". Read `Systems_Animation.md` and `Systems_AI.md` only when the unit lever starts.

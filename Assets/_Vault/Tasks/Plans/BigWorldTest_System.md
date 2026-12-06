@@ -211,7 +211,7 @@ shadow cap**, 3 unit detail tier, 4 far props, 5 the proper test, 6 zoom-in pass
 - [ ] **BW-Q1** How far may the camera pull out and tilt at the extreme? Today's rig is measured in section 9; if you want
       further, the sea and ridge margins grow with it.
 - [x] **BW-Q2** Answered 2026-12-06: "For now let's fade units when they get too far." BW-D8 stands; marks can come later.
-- [ ] **BW-Q3** Which platform sets the pass mark? Default: counts must pass the Switch budgets, frame time is judged on PC.
+- [x] **BW-Q3** Answered 2026-12-06: "The goal is still switch." The Switch tier is the pass mark. The owner added that the zoomed-out view "will be one of the main ways the player will move through the world", must look nice and be performant, and that anything too small to see from far away need not be rendered.
 - [ ] **BW-Q4** Horizon as a ridge with a backdrop (BW-D5), or an island with sea all round?
 - [x] **BW-Q5** Answered 2026-12-06: "11 by 11 feels right I think."
 - [x] **BW-Q7** Answered 2026-12-06: cap shadows (BW-D14).
@@ -226,8 +226,9 @@ shadow cap**, 3 unit detail tier, 4 far props, 5 the proper test, 6 zoom-in pass
 So the next work is a performance run with one goal, in its own session: `Tasks/Plans/BigWorldPerformance_Run.md` (start prompt
 `Spencer/Prompt_BigWorld_Performance_Run.md`). It takes BW-D14 (shadow cap) and BW-D8 (unit fade) from this spec and the zoom
 transition as its look gate. World shape (sea, ridge, camera limit: Phases 1 and 2 here) is NOT part of that run and waits
-for BW-Q1 and BW-Q4; still open: BW-Q1 (how far the camera may pull out), BW-Q3 (which platform sets the pass mark), BW-Q4
-(ridge or island).
+for BW-Q1 and BW-Q4; still open: BW-Q1 (how far the camera may pull out) and BW-Q4 (ridge or island). BW-Q3 was answered
+later the same day: Switch. Note for section 9: the Phase 0 numbers were taken on the PC tier (view radius 3); on the Switch
+tier the view radius is 1, so the zoomed-out picture there is mostly the stand-in and has not been looked at yet.
 
 ## 11. Log
 
