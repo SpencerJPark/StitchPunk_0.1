@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Biome_MeadowTest
   m_EditorClassIdentifier: StitchPunk.Data::TerrainBiome
   displayName: Meadow test
-  palette: {fileID: 11400000, guid: af1fa13ac62e401488dab44569140b07, type: 2}
+  palette: {fileID: 11400000, guid: ffeffe3e401850b47a21523028ac1e53, type: 2}
   mapColour: {r: 0.36, g: 0.5, b: 0.3, a: 1}
   cliffTint: {r: 1, g: 1, b: 1, a: 1}
   groundMix:
