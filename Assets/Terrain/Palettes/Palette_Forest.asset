@@ -37,7 +37,7 @@ MonoBehaviour:
     edgeTuftCoverageMin: 0
     rimDarken: 0
     footHatch: 0
-    grassCover: {fileID: 11400000, guid: b59fdf4db917c1f4db485e38ad11887d, type: 2}
+    grassCover: {fileID: 0}
   forest:
     displayName: Forest
     layerTexture: {fileID: 2800000, guid: 4a7b5f1a2ecc430490bea2a1418b1bdf, type: 3}

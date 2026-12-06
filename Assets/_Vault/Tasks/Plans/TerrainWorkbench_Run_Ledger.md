@@ -422,3 +422,12 @@ the tile index refresh; `Apply to biome`.
 
 Resume: nothing is half-merged. Worktrees for merged leads are removed (`tw-g1` remains, one dirty entry, safe to delete by
 hand). Next work, in value order: P1 (pre-build debt), B3 gaps, B2 edge tiles, a drawn rail check, retire the old relief maps.
+
+## Entry 7 (2026-12-05): owner correction after the closing report
+
+Owner: "Grasslands are good for grass, not forests." Decision 8 of entry 6 is half reversed: `Palette_Grassland` keeps the meadow
+grass on its grass layer; `Palette_Forest` grows NO grass (its grass layer's plant was removed; plant ids rewritten on the
+materials). Where it shows today: BiomeWorld (per-tile palettes written). RandomWorld and TerrainWorld still fall back to the
+carpet's single palette (Farmland), so their forest tiles keep growing grass until
+`GrassWorldSetup.WritePalettesIntoTileDataOfOpenWorldAndReport()` is run in each: do that next sitting and capture a forest
+tile before and after. Not captured this time (another session's scene is open in the Editor).
