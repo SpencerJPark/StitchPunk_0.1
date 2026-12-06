@@ -194,14 +194,41 @@ public sealed class TerrainLookPanel : TerrainToolPanel
     {
         string metaText = "no presets";
         WeatherPresetSO previewed = TerrainLookWindPreview.PreviewedPreset;
-        if (previewed != null) metaText = previewed.name;
+        SetThumb(rowThumbs[WindRowIndex], ToolkitIcons.Resolve(ToolkitIcons.Loop));
+        if (previewed != null) metaText = TerrainLookPlantLogic.FriendlyWeatherName(previewed.name);
         else
         {
             WeatherLibrarySO library = TerrainLookWeatherWorld.LoadLibrary();
             if (library != null && library.presets != null && library.presets.Length > 0 && library.presets[0] != null)
-                metaText = library.presets[0].name;
+                metaText = TerrainLookPlantLogic.FriendlyWeatherName(library.presets[0].name);
         }
         SetMeta(WindRowIndex, metaText);
+    }
+
+    Dictionary<GrassCoverSettings, string> BuildFriendlyPlantNameLookup()
+    {
+        Dictionary<GrassCoverSettings, string> lookup = new Dictionary<GrassCoverSettings, string>();
+        if (plantSet == null || plantSet.covers == null) return lookup;
+        List<GrassCoverSettings> plants = new List<GrassCoverSettings>();
+        List<string> assetNames = new List<string>();
+        List<string> assetPaths = new List<string>();
+        foreach (GrassCoverSettings plant in plantSet.covers)
+        {
+            if (plant == null) continue;
+            plants.Add(plant);
+            assetNames.Add(plant.name);
+            assetPaths.Add(AssetDatabase.GetAssetPath(plant));
+        }
+        string[] friendlyNames = TerrainLookPlantLogic.BuildFriendlyPlantNames(assetNames.ToArray(), assetPaths.ToArray());
+        for (int plantIndex = 0; plantIndex < plants.Count; plantIndex++)
+            lookup[plants[plantIndex]] = friendlyNames[plantIndex];
+        return lookup;
+    }
+
+    static string FriendlyPlantName(Dictionary<GrassCoverSettings, string> lookup, GrassCoverSettings plant)
+    {
+        string friendlyName;
+        return lookup.TryGetValue(plant, out friendlyName) ? friendlyName : plant.name;
     }
 
     void RebuildPlantRows()
@@ -225,11 +252,12 @@ public sealed class TerrainLookPanel : TerrainToolPanel
             coverPerLayer.Add(ReadLayer(palette, layerIndex).grassCover);
         }
 
+        Dictionary<GrassCoverSettings, string> friendlyNames = BuildFriendlyPlantNameLookup();
         for (int plantIndex = 0; plantIndex < plantSet.covers.Length; plantIndex++)
         {
             GrassCoverSettings cover = plantSet.covers[plantIndex];
             if (cover == null) continue;
-            plantRowsHost.Add(BuildPlantRow(plantIndex, cover, layerNames, coverPerLayer));
+            plantRowsHost.Add(BuildPlantRow(plantIndex, cover, FriendlyPlantName(friendlyNames, cover), layerNames, coverPerLayer));
         }
 
         int plantCount = plantSet.covers.Length;
@@ -310,7 +338,7 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         }
     }
 
-    VisualElement BuildPlantRow(int plantIndex, GrassCoverSettings cover, List<string> layerNames, List<GrassCoverSettings> coverPerLayer)
+    VisualElement BuildPlantRow(int plantIndex, GrassCoverSettings cover, string friendlyName, List<string> layerNames, List<GrassCoverSettings> coverPerLayer)
     {
         VisualElement row = new VisualElement();
         row.AddToClassList("terrain-list-row");
@@ -328,9 +356,9 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         SetThumbSprite(thumb, firstShapeSprite);
         row.Add(thumb);
 
-        Label nameLabel = new Label(cover.name);
+        Label nameLabel = new Label(friendlyName);
         nameLabel.AddToClassList("terrain-look-row__name");
-        nameLabel.tooltip = cover.name;
+        nameLabel.tooltip = friendlyName;
         row.Add(nameLabel);
 
         string metaText = TerrainLookPlantLogic.DescribeLayersGrowingPlant(layerNames, coverPerLayer, cover);
@@ -553,12 +581,13 @@ public sealed class TerrainLookPanel : TerrainToolPanel
 
         RebuildPlantRows();
         RefreshWindMeta();
+        Dictionary<GrassCoverSettings, string> friendlyPlantNames = BuildFriendlyPlantNameLookup();
 
         for (int layerIndex = 0; layerIndex < TerrainPalette.LayerCount; layerIndex++)
         {
             TerrainPaletteLayer layer = ReadLayer(palette, layerIndex);
             SetThumb(rowThumbs[layerIndex], layer.layerTexture);
-            SetMeta(layerIndex, layer.grassCover != null ? layer.grassCover.name : "no plant");
+            SetMeta(layerIndex, layer.grassCover != null ? FriendlyPlantName(friendlyPlantNames, layer.grassCover) : "no plant");
         }
 
         SetThumb(rowThumbs[CliffRowIndex], palette.cliffTexture);
@@ -736,17 +765,18 @@ public sealed class TerrainLookPanel : TerrainToolPanel
             List<string> plantChoices = new List<string>();
             plantOptions.Add(null);
             plantChoices.Add("No plant");
+            Dictionary<GrassCoverSettings, string> friendlyNames = BuildFriendlyPlantNameLookup();
             foreach (GrassCoverSettings setCover in plantSet.covers)
             {
                 if (setCover == null) continue;
                 plantOptions.Add(setCover);
-                plantChoices.Add(setCover.name);
+                plantChoices.Add(FriendlyPlantName(friendlyNames, setCover));
             }
             GrassCoverSettings currentCover = ReadLayer(Palette, layerIndex).grassCover;
             if (currentCover != null && !plantOptions.Contains(currentCover))
             {
                 plantOptions.Add(currentCover);
-                plantChoices.Add(currentCover.name + " (not in plant set)");
+                plantChoices.Add(FriendlyPlantName(friendlyNames, currentCover) + " (not in plant set)");
             }
 
             PopupField<string> plantPopup = new PopupField<string>(plantChoices, 0);
