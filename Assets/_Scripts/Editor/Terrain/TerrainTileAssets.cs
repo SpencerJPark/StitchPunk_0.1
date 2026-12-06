@@ -60,6 +60,11 @@ public static class TerrainTileAssets
         return FolderOf(coordinate) + "/Tile_" + coordinate.x + "_" + coordinate.y + "_RoadMask.png";
     }
 
+    public static string RailMaskPath(Vector2Int coordinate)
+    {
+        return FolderOf(coordinate) + "/Tile_" + coordinate.x + "_" + coordinate.y + "_RailMask.png";
+    }
+
     public static string RoadSignedDistanceFieldPath(Vector2Int coordinate)
     {
         return RoadMaskPath(coordinate).Replace("_RoadMask.png", "_RoadSdf.png");
