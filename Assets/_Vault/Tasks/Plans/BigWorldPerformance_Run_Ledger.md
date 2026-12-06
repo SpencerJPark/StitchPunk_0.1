@@ -11,3 +11,4 @@ Run spec: `Tasks/Plans/BigWorldPerformance_Run.md`. Baseline: `Tasks/Plans/BigWo
   1,800 to 2,025 / 12 to 15 M; with sun shadows off 58 / 855 / 3.0 M.
 - Not yet measured: the zoom in between, a crossing with tile loads, a crowd, the Deck and Switch tiers.
 - Nothing is built. First work: section 4 (the harness and the missing baselines), then lever L1.
+- Two sweeps run ahead of the run (in the run spec under L1): shadow reach 2,500 -> 1,050 m gives 14.7 -> 9.9 M triangles; cascades 4 -> 2 -> 1 give 14.7 -> 9.7 -> 8.3 M; shadows off 3.0 M. One cascade still draws about 5.3 M triangles of casters: the lever is the casters, not the map. Profile cap and cascade count were restored (2,500 m, 4).

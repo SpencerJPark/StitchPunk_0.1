@@ -101,6 +101,26 @@ zoom-out (judge the look), zoom strip (no new pop), ledger row. Stop a lever whe
   carry the view; (b) trees cast a blob shadow baked into the stand-in instead of real geometry; (c) fewer or shorter cascades
   when zoomed out. The handover must be invisible in the zoom strip: shadows may soften, they may not jump. Remember the older
   owner call that shadows stay on all the way out (`Terrain.md`, "dark filter dropping from above"): capping is not removing.
+  **Two sweeps already run (2026-12-06, full zoom-out at the centre, captures `Tasks/Captures/BigWorldTest_2026-12-06/10_*` and `11_*`):**
+
+  | Shadow reach cap (`maxZoomedShadowDistanceMetres`) | Triangles | Draw calls |
+  |---|---|---|
+  | 2,500 m (today; the rig asks for 2,160 m) | 14.7 M | 1,640 |
+  | 1,500 m | 12.6 M | 1,606 |
+  | 1,250 m | 11.3 M | 1,542 |
+  | 1,050 m (the far half of the view has no shadows) | 9.9 M | 1,393 |
+
+  | Cascades (reach 2,160 m) | Triangles | Draw calls |
+  |---|---|---|
+  | 4 (today) | 14.7 M | 1,642 |
+  | 2 | 9.7 M | 1,374 |
+  | 1 | 8.3 M | 1,214 |
+  | sun shadows off | 3.0 M | 855 |
+
+  Reading: neither a shorter reach nor fewer cascades gets near the 4 M target. Even ONE cascade draws about 5.3 M triangles
+  of casters, so the cost is what casts (real ground, walls and trees across the whole view ring), not how the shadow map is
+  split. Design (a) or (b), removing or replacing the casters, is the lever; (c) is a helper worth about a third. The look of
+  each setting is in the captures and has not been judged.
 - **L2 What is drawn in the far view that cannot be seen.** Entities go from 18 k to 81-87 k on zooming out, and 855 draws remain
   with shadows off. Count by kind (props, trees, decals, edge tufts, walls, water, ribbons) at full zoom-out and cut what is
   smaller than a pixel or two: per-kind draw distance tied to zoom (`StrategicZoomProfile.scatterDistanceMultiplier` exists), tree
