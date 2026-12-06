@@ -1,5 +1,5 @@
 ---
-status: PARTLY BUILT, truth pass 2026-12-05. Built: B1-B6 (B6 = `TerrainBiomeCliffTint`, 2026-12-01), see Log. B7 (biome recipes) MOVED to TerrainWorkbench_Run.md Track B1. C1-C6 (world canvas; `TerrainWorldMap` not in code yet) and the biome gaps are built by TerrainWorkbench Tracks C and B3; this spec retires after that.
+status: PARTLY BUILT, truth pass 2026-12-05. Built: B1-B6 and B7 (biome noise bands, Terrain Workbench Track B1), C1-C6 world canvas (merged 2026-12-05, fixtures green, gestures not tried by hand, reroll time not measured). Still open: B3 biome gaps (not built; run stopped). Retires after B3.
 task list: Tasks/Plans/TerrainWorkbench_Run.md (this file is a decision and findings archive)
 owner answers: Spencer/Prompt_WorldGeneration_Handoff_2026-11-29.md (section "Owner answers 2026-11-30") and the chat of 2026-11-30
 read first: Memories/Code/Terrain.md section "World generation"; Tasks/Plans/MovableCliffs_System.md MC-D11; Tasks/Plans/WorldLook_WorldBuilder_Run.md sections 6-7

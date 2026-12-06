@@ -1,5 +1,5 @@
 ---
-status: TRUTH PASS 2026-12-05. FP-0 and FP-1 built (FP-1 owner checkpoint open, Spencer/checkpoint-feature-placement-fp1.md). FP-L (drape, floating trees) is built by TerrainWorkbench Track E2. FP-3 and FP-4 (trample cards, crush strokes) are SUPERSEDED by the grass carpet's trample field (GrassTrampleFieldRenderer). FP-2 (breakable fences) stays for a later run.
+status: TRUTH PASS 2026-12-05. FP-0 and FP-1 built (FP-1 owner checkpoint open). FP-L (drape, floating trees, Track E2) was NOT built in the 2026-12-05 Terrain Workbench run and is still open. FP-3 and FP-4 are SUPERSEDED by the grass carpet trample field. FP-2 (breakable fences) stays for a later run.
 task list: Tasks/Plans/TerrainWorkbench_Run.md (this file is a decision and findings archive)
 extends: Tasks/Plans/WorldFeatures_System.md (WF). This spec replaces WF-5's line tasks (WF-5-1, WF-5-2) and becomes the way every later WF stamp places objects.
 reference: Tasks/Claude/coveredUp.png (Features hint strip hidden under the Scene view tool overlay and the Clip Editor overlay)

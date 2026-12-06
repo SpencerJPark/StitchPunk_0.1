@@ -1,6 +1,6 @@
 # Terrain load time (Editor) — spec
 
-Status 2026-11-26: specced and being built the same day (owner: "make it as fast as possible").
+Status 2026-11-26: specced and being built the same day. Terrain Workbench run 2026-12-05: P2 budgets per tier merged; flat-block mesh merge (P3) measured at 47 of 64,625 vertices saved on a cliff tile and left OFF; far-view fix verified for RandomWorld (590 -> 87 SetPass) and TerrainWorld (82 SetPass). Still open: P1 cover grid in the tile subscene, P5 and P6 measurements.
 
 ## Problem
 

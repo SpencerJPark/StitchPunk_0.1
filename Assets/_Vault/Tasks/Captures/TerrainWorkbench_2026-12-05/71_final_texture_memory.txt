@@ -1,0 +1,1 @@
+Final texture memory, same selection as the baseline: materials 52, unique textures 72, unique total 575725 KB (baseline: 48 materials, 66 textures, 466530 KB)

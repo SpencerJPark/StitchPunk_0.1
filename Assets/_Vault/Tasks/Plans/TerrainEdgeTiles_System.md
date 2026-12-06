@@ -1,5 +1,5 @@
 ---
-status: PARTLY BUILT, truth pass 2026-12-05. P0 spike and the ground-edge shader path exist in code (`_GROUND_EDGE_TILES` in PaintedGround.shader, TerrainLightingBridge; Tools/terrain_edge_mock). The ground half (P1-P6) is finished by TerrainWorkbench Track B2. Phase T (terrace edges) is DEAD: superseded by Movable Cliffs / the wall mesh; PT1-PT3 code is not to be extended.
+status: PARTLY BUILT, truth pass 2026-12-05. P0 spike and the ground-edge shader path exist in code. Terrain Workbench Track B2 (ground half, P1-P6) was NOT built in the 2026-12-05 run and is still open. Phase T (terrace edges) is DEAD: superseded by Movable Cliffs / the wall mesh.
 task list: Tasks/Plans/TerrainWorkbench_Run.md (this file is a decision and findings archive)
 reference: Tasks/Captures/References/edgesSample.png (owner's tile sheet: turf fill, transparent outside, ink flicks along the edge)
 captures: Tasks/Captures/EdgeTiles_<date>/NN_<what_it_shows>.png

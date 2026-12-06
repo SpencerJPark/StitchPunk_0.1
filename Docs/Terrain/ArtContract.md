@@ -22,12 +22,13 @@ Related guides: `Docs/Terrain/TerrainEdgeTileGuide.md` (ground edge tiles), `Doc
 ## 2. Sources stay separate; the tool bakes
 
 - A bake set lists source PNGs: one per slice, cell or channel.
-- In the Terrain Editor, Look tab, the set shows as a row of slots. Drop an image on a slot, then press `Bake`.
+- Drop an image on a slot of the Look tab. Ground fills are baked for you; the green line (below the palette dropdown) shows "N bake sets are out of date" with **Fix**, which rebuilds them.
+- To bake one set by hand, select the bake set asset under `Assets/Textures/Terrain/_BakeSets/`. Its Inspector shows the **Stale** or **Baked** badge and the **Bake** button.
 - Never assemble an array, an atlas or a packed texture in a paint program.
-- Replacing one source image and pressing `Bake` again changes only that slice, cell or channel.
+- Replacing one source image and baking again changes only that slice, cell or channel.
 - Baked files live in `Assets/Textures/Terrain/_Baked/`. They are marked generated and are never edited.
-- A set whose sources are newer than its bake shows as stale, with a `Bake` button.
-- Templates live in `Assets/Textures/Terrain/_Templates/`. Press `Save template` beside a slot in the Look tab to write one:
+- A set whose sources are newer than its bake shows the **Stale** badge in its Inspector and a row in the green line.
+- Templates live in `Assets/Textures/Terrain/_Templates/`. In the Look tab every texture slot has an icon button (a floppy disk, tooltip "Save a template PNG for this slot") under the file name. Press it to write one:
   correct size, channel legend, tiling guides, safe area and a labelled example.
 
 ## 3. Slot sheets
@@ -40,6 +41,7 @@ except the LUT.
 | Slot | What it is | Pixel size | Colour or data | Channels | Tiles? | Safe area | Import settings | Folder | Baked into / read by |
 |---|---|---|---|---|---|---|---|---|---|
 | GroundLayerFill | Fill texture of one ground layer (dirt, grass, forest, stone, special) | 1024 x 1024 | colour, sRGB | RGB colour | both ways | whole image | sRGB on, compressed high quality, mips, repeat | `GroundFills/` | one slice of the palette's ground array, read by `Painted/Ground` |
+| Slope cliff fill | Tiling texture drawn on steep ground by the ground shader (Look tab, **Cliff** row) | 1024 x 1024 | colour, sRGB | RGB colour | both ways | whole image | same as GroundLayerFill | `GroundFills/` | read by `Painted/Ground` (`_CliffTex`); same rules as GroundLayerFill |
 | CliffFaceStrip | Rock strip for the cliff wall (non-drawn path) | 2048 x 1024 | colour, sRGB | RGB; rows foot 0-20%, body 20-80%, lip 80-100% | along u (16 m) | keep detail 16 px off the three row seams | sRGB on, compressed high quality, mips, repeat in u, clamp in v | `CliffFaceStrips/` | read by `CliffFace` (`_FaceAtlas`) |
 | CliffFormation | Drawn block formation of the cliff wall | 4096 x 2048 | data, linear | R tone, G ink, B lip mask, A foot mask | along u | block layout is fixed (see note) | sRGB off, uncompressed, mips, repeat in u, clamp in v | `CliffFormations/` | read by `CliffFace` (`_FormationAtlas`) |
 | RockRelief | Relief detail of the rock wall, three sources | 2048 x 1024 | data, linear | sources: normal as n*0.5+0.5 (R and G used), cavity grey, top wrap grey. Baked: RG normal, B cavity, A top wrap | along u (16 m); row 0 = rim | whole image | sRGB off, uncompressed, mips, repeat in u, clamp in v | `RockRelief/` | baked into one packed texture, read by `CliffFace` |

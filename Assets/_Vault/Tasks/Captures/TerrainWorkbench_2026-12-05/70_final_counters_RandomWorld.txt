@@ -1,0 +1,10 @@
+Final counters, RandomWorld, Editor play. Whole-frame Editor render stats, mean of 40 frames after settling.
+tier | zoom | config | SetPass | Vertices | Triangles | carpet cards | carpet chunks
+PC | default | all | 77 | 316193 | 341859 | 11455 | 35
+PC | default | carpet_off | 76 | 316015 | 323930 | 11455 | 35
+PC | far | all | 91 | 2191728 | 1999977 | 110675 | 400
+PC | far | carpet_off | 82 | 2191737 | 1778630 | 110675 | 400
+Switch | default | all | 75 | 315896 | 330568 | 4298 | 35
+Switch | default | carpet_off | 74 | 315913 | 323877 | 4298 | 35
+Switch | far | all | 95 | 2212754 | 1834391 | 23036 | 194
+Switch | far | carpet_off | 92 | 2212746 | 1788316 | 23036 | 194
