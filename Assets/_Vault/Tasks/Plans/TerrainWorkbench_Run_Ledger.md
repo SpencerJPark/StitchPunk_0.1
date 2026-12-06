@@ -509,3 +509,23 @@ thirds; BiomeWorld now includes `Biome_MeadowTest` (the builder loads every biom
 8. Captures need Unity focused; the desktop refused focus all of this half (renders still worked, `delayCall` may not).
 **Harness trap:** an asset passed from `execute_code` into a world build is unloaded mid-build unless pinned
 (`Selection.activeObject` + `HideFlags.DontUnloadUnusedAsset`); the build then sees a dead biome and paints all dirt.
+
+**Entry 9 addendum (same day, later):**
+- **Level crossing seen clean** after the carve-order fix (`84_rail_line/rail_level_crossing_after_fix.png`): 1 crossing recorded, one
+  height, road ribbon whole. **River crossing baked as an earth dam** (`rail_river_crossing.png`); fixed in code: an over-water run
+  is now a viaduct span with a 6 m dry pad, carve and paint skipped inside it (3 fixtures green). NOT yet re-baked and looked at; the
+  deck still follows the channel pit (unsmoothed across the span). A rail meeting a plateau wall is carved straight through
+  (no ramp, no refusal): open.
+- **FP-L-7 by data** (BiomeWorld, forest on a 28 degree slope): 11 instances, worst 0.000 m off the ground; moved 20.9 m and turned
+  30 degrees, live plan kept its 36 points, re-bake gave 12 instances, none within 8 m of the old centre. A scripted feature that
+  never went Live bakes nothing on its first `BakeFeature` (the tool starts features Live). Edit points, the card at 177 pt and the
+  bake triggers (deselect, Play, save) were NOT exercised.
+- **Plants per biome slot** (`tw-b3d`): the cover layer byte carries a 2-bit biome slot, each tile carries three palettes, the carpet
+  picks the plant row per cell. Fixtures green; a cell 5 m inside a Meadow tile next to Farmland reads `biomeSlot 1` in play. By look
+  the far view is unchanged: the farmland still ends on a straight tile edge, because a raised band plateau (Meadow's band outcome)
+  is cut at the tile line and the wheat needs Special 1 ground that the neighbour tile does not have. Next: band plateaus and the
+  ground mask at a biome border are decided per TILE centre somewhere; find it.
+- **No change in the older worlds:** GrassSandbox 11,713 cards at the same camera pose as before. RandomWorld read 11,455 close
+  / 110,675 far against 14,113 / 114,295, but its camera started at another zoom (35 chunks, not 45), so that pair is not
+  comparable; re-measure at a fixed pose before trusting either.
+- The machine ran short of memory (1.9 GB free of 32; Unity 6.5 GB, Rider 5.7 GB): a 2-minute build took 13, background waits were killed.
