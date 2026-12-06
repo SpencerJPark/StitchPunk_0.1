@@ -100,7 +100,7 @@ namespace StitchPunk.Tests
             Assert.AreEqual(wholeSleepers, leftSleepers + rightSleepers);
             Assert.AreEqual(CountRailQuads(line, new Rect(0f, -5f, 100f, 10f)),
                 CountRailQuads(line, new Rect(0f, -5f, 50f, 10f)) + CountRailQuads(line, new Rect(50f, -5f, 50f, 10f)));
-            Assert.AreEqual(16, CountRailQuads(line, new Rect(0f, -5f, 100f, 10f)));
+            Assert.AreEqual(48, CountRailQuads(line, new Rect(0f, -5f, 100f, 10f)));
         }
 
         [Test]

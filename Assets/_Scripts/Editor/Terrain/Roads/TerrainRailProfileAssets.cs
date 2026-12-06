@@ -9,6 +9,8 @@ public static class TerrainRailProfileAssets
     private const string MaterialFolder = "Assets/Materials/Terrain";
     private const string SteelMaterialPath = MaterialFolder + "/M_RailSteel.mat";
     private const string TimberMaterialPath = MaterialFolder + "/M_RailTimber.mat";
+    private static readonly Color SteelTint = new Color(0.72f, 0.75f, 0.8f, 1f);
+    private static readonly Color TimberTint = new Color(0.2f, 0.13f, 0.08f, 1f);
     private const string DefaultRibbonStyleName = "DirtTrack_RibbonStyle";
 
     // The rail mesh renders sleepers and strips with the ribbon style's single material, so the road style is reused.
@@ -49,15 +51,18 @@ public static class TerrainRailProfileAssets
     private static void FillMissingRailMaterials(TerrainRailProfile profile)
     {
         bool changed = false;
+        // Already-assigned materials still go through the loader so old Ribbon-shader assets get corrected to Unlit.
+        LoadOrCreateFlatMaterial(SteelMaterialPath, SteelTint);
+        LoadOrCreateFlatMaterial(TimberMaterialPath, TimberTint);
         if (profile.railStripMaterial == null)
         {
-            profile.railStripMaterial = LoadOrCreateFlatMaterial(SteelMaterialPath, new Color(0.45f, 0.47f, 0.5f, 1f));
+            profile.railStripMaterial = LoadOrCreateFlatMaterial(SteelMaterialPath, SteelTint);
             changed = profile.railStripMaterial != null;
         }
 
         if (profile.sleeperMaterial == null)
         {
-            profile.sleeperMaterial = LoadOrCreateFlatMaterial(TimberMaterialPath, new Color(0.36f, 0.25f, 0.16f, 1f));
+            profile.sleeperMaterial = LoadOrCreateFlatMaterial(TimberMaterialPath, TimberTint);
             changed = changed || profile.sleeperMaterial != null;
         }
 
@@ -68,27 +73,40 @@ public static class TerrainRailProfileAssets
         }
     }
 
+    // Painted/Ribbon fades thin strips out through its across-uv edge dither, so rail parts use URP Unlit: opaque, flat, hard-edged.
     private static Material LoadOrCreateFlatMaterial(string path, Color tint)
     {
+        Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
         Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (existing != null)
         {
+            if (unlitShader != null && existing.shader != unlitShader)
+            {
+                existing.shader = unlitShader;
+                ApplyFlatUnlitSettings(existing, tint);
+                EditorUtility.SetDirty(existing);
+                AssetDatabase.SaveAssets();
+            }
             return existing;
         }
 
-        Shader ribbonShader = Shader.Find("Painted/Ribbon");
-        if (ribbonShader == null || !AssetDatabase.IsValidFolder(MaterialFolder))
+        if (unlitShader == null || !AssetDatabase.IsValidFolder(MaterialFolder))
         {
             return null;
         }
 
-        Material material = new Material(ribbonShader);
-        material.SetColor("_SurfaceTint", tint);
-        material.SetFloat("_EdgeWearAmount", 0f);
-        material.SetFloat("_RutDarkness", 0f);
-        material.SetFloat("_RidgeLighten", 0f);
+        Material material = new Material(unlitShader);
+        ApplyFlatUnlitSettings(material, tint);
         AssetDatabase.CreateAsset(material, path);
         return material;
+    }
+
+    private static void ApplyFlatUnlitSettings(Material material, Color tint)
+    {
+        material.SetColor("_BaseColor", tint);
+        material.SetTexture("_BaseMap", null);
+        material.SetFloat("_Surface", 0f);
+        material.SetFloat("_Cull", 0f);
     }
 
     private static TerrainRoadRibbonStyle FindDefaultRibbonStyle()

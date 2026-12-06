@@ -58,12 +58,22 @@ namespace StitchPunk.Tests
             Assert.AreEqual(TerrainRailViolationKind.CliffWall, violations[0].kind);
             Assert.AreEqual(100f, violations[0].startArcMetres, 1.5f);
             Assert.AreEqual(6f, violations[0].worstValue, 0.001f);
-            StringAssert.Contains("cliff 6 m high", TerrainRailConstraints.Describe(violations[0], MaxGradePercent, MinRadiusMetres));
+            StringAssert.Contains("cliff 6.0 m high", TerrainRailConstraints.Describe(violations[0], MaxGradePercent, MinRadiusMetres));
 
             List<Vector3[]> runs = TerrainRailConstraints.SplitPointsAtWalls(deck, loops);
             Assert.AreEqual(2, runs.Count);
             Assert.AreEqual(100f, runs[0][runs[0].Length - 1].x, 0.01f);
             Assert.AreEqual(101f, runs[1][0].x, 0.01f);
+        }
+
+        [Test]
+        public void WallCrossingInsideABridgedSpan_IsNotReported()
+        {
+            Vector3[] deck = SamplePolylineEveryMetre(new Vector3[] { Vector3.zero, new Vector3(150f, 0f, 0f) }).ToArray();
+            TerrainViaductSpan span = new TerrainViaductSpan { startArcMetres = 90f, endArcMetres = 115f };
+            List<TerrainViaductSpan> spans = new List<TerrainViaductSpan> { span };
+            Assert.AreEqual(0, TerrainRailConstraints.FindWallCrossings(deck, SquarePlateauFrom100To200(6f), spans).Count);
+            Assert.AreEqual(0, TerrainRailConstraints.FindWallCrossings(deck, SquarePlateauFrom100To200(-0.4f)).Count);
         }
 
         [Test]

@@ -29,6 +29,8 @@ public struct TerrainRailViolation
 public static class TerrainRailConstraints
 {
     public const float CurveWindowMetres = 8f;
+    // A bank lower than this (a pond hollow, a kerb) is never a cliff for rail.
+    public const float MinimumCliffHeightMetres = 0.5f;
 
     private const float MinimumSegmentLengthMetres = 1e-5f;
     private const float CollinearCrossThreshold = 1e-6f;
@@ -48,7 +50,8 @@ public static class TerrainRailConstraints
     }
 
     // One violation per deck segment that crosses a plateau outline: the carve would cut straight through the cliff there.
-    public static List<TerrainRailViolation> FindWallCrossings(IReadOnlyList<Vector3> points, IReadOnlyList<TerrainRailWallLoop> loops)
+    public static List<TerrainRailViolation> FindWallCrossings(IReadOnlyList<Vector3> points, IReadOnlyList<TerrainRailWallLoop> loops,
+        IReadOnlyList<TerrainViaductSpan> bridgedSpans = null)
     {
         List<TerrainRailViolation> violations = new List<TerrainRailViolation>();
         if (points == null || loops == null || points.Count < 2)
@@ -59,6 +62,11 @@ public static class TerrainRailConstraints
         float[] arcAtPoint = BuildArcLengths(points);
         for (int index = 0; index < points.Count - 1; index++)
         {
+            float segmentMiddleArc = (arcAtPoint[index] + arcAtPoint[index + 1]) * 0.5f;
+            if (IsInsideAnySpan(segmentMiddleArc, bridgedSpans))
+            {
+                continue;
+            }
             float wallHeight;
             if (!TryFindWallHeightCrossedBySegment(points[index], points[index + 1], loops, out wallHeight))
             {
@@ -85,7 +93,7 @@ public static class TerrainRailConstraints
         for (int loopIndex = 0; loopIndex < loops.Count; loopIndex++)
         {
             Vector2[] outline = loops[loopIndex].outlineWorldXZ;
-            if (outline == null || outline.Length < 2)
+            if (outline == null || outline.Length < 2 || Mathf.Abs(loops[loopIndex].heightMetres) < MinimumCliffHeightMetres)
             {
                 continue;
             }
@@ -173,7 +181,7 @@ public static class TerrainRailConstraints
         string start = Mathf.Round(violation.startArcMetres).ToString("0.#", CultureInfo.InvariantCulture);
         if (violation.kind == TerrainRailViolationKind.CliffWall)
         {
-            string wallHeight = violation.worstValue.ToString("0.#", CultureInfo.InvariantCulture);
+            string wallHeight = violation.worstValue.ToString(Mathf.Abs(violation.worstValue) < 10f ? "0.0" : "0", CultureInfo.InvariantCulture);
             return "This rail runs into a cliff " + wallHeight + " m high at " + start + " m; move the line or add a ramp";
         }
         if (violation.kind == TerrainRailViolationKind.TooSteep)
@@ -186,6 +194,22 @@ public static class TerrainRailConstraints
         string worstRadius = Mathf.Round(violation.worstValue).ToString("0.#", CultureInfo.InvariantCulture);
         string limitRadius = Mathf.Round(minCurveRadiusMetres).ToString("0.#", CultureInfo.InvariantCulture);
         return "Too tight from " + start + " m: radius " + worstRadius + " m against " + limitRadius + " m";
+    }
+
+    private static bool IsInsideAnySpan(float arcMetres, IReadOnlyList<TerrainViaductSpan> spans)
+    {
+        if (spans == null)
+        {
+            return false;
+        }
+        for (int spanIndex = 0; spanIndex < spans.Count; spanIndex++)
+        {
+            if (arcMetres >= spans[spanIndex].startArcMetres && arcMetres <= spans[spanIndex].endArcMetres)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static float HorizontalDistance(Vector3 from, Vector3 to)

@@ -302,6 +302,7 @@ public static class TerrainRoadRibbonBaker
             railInput.sleeperWidthMetres = profile.sleeperWidthMetres;
             railInput.style = profile.ribbonStyle;
             railInput.tileRectXZ = tileRect;
+            railInput.viaductSpans = spans;
             railInput.groundHeightAt = BuildViaductAwareGroundSampler(deckPoints, spans, groundHeightAt);
 
             int sleeperCount;

@@ -44,6 +44,8 @@ MonoBehaviour:
   minCurveRadiusMetres: 80
   bedLayer: 3
   ribbonStyle: {fileID: 11400000, guid: d7a4396befde8f6499b1312b97bbdc33, type: 2}
+  railStripMaterial: {fileID: 2100000, guid: 8615b7ecec30f2a4bb078b6a0a2065e3, type: 2}
+  sleeperMaterial: {fileID: 2100000, guid: 3443c97156e5da841b20e0c777434478, type: 2}
   sleeperSpacingMetres: 0.8
   gaugeMetres: 1.6
   railStripWidthMetres: 0.12

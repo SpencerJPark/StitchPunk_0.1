@@ -29,7 +29,7 @@ public static class TerrainRailConstraintOverlay
         }
 
         List<TerrainRailViolation> violations = TerrainRailConstraints.Check(deckPoints, rail.profile.maxGradePercent, rail.profile.minCurveRadiusMetres);
-        violations.AddRange(TerrainRailConstraints.FindWallCrossings(deckPoints, TerrainRoadBaker.BuildWallLoopsFromLoadedPlateaus()));
+        violations.AddRange(TerrainRailConstraints.FindWallCrossings(deckPoints, TerrainRoadBaker.BuildWallLoopsFromLoadedPlateaus(), TerrainRoadBaker.PlanRailViaductSpans(rail)));
         return violations;
     }
 

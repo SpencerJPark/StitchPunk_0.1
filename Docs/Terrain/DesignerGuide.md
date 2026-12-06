@@ -192,12 +192,31 @@ The World tab's **Generate** button fills painted cells that have no tile, and t
 4. In the Scene view click along the line to add points. The card shows length and point count.
 5. Read **Constraints**. Green "Grade and curves are within the profile limits" is good. Red lines say "Too steep for N m from N m: X% against Y%" or "Too tight from N m: radius X m against Y m". Move points until they clear.
 6. Other lines: "Viaduct for N m from N m" and "Level crossing at x N z N" appear on their own.
+   A rail over a pond or river becomes a viaduct by itself: the deck runs straight from bank to bank. "This rail runs into a cliff N m high at N m; move the line or add a ramp" means the line meets a plateau wall; the track stops at the wall until you move it.
 7. Trees placed before the rail stay on the track until you press **Regenerate** on the **Props** tab for that tile.
 8. **Rebake all roads** (Actions card) rebakes every tile under a road or rail. **Delete rail** removes it after a confirm.
 
 If it goes wrong: "Pick a rail profile to check grade and curves" means the profile is empty.
 
 ![Roads tab](../../Assets/_Vault/Tasks/Captures/TerrainWorkbench_2026-12-05/60_final_tabs_760/roads.png)
+
+### Job 9: Give two ground types their own edge
+
+The drawn edge where one ground meets another comes from the upper ground: every stone edge looks the same whatever lies under it. A pair gives one meeting its own edge, for example stone over grass.
+
+1. Open the world scene. Click **Look**, then the row **Edge pairs**.
+2. The first time it says "No pair table". Press **Create pair table**. (If it says "No lighting bridge", the scene has no terrain lighting object; use a world made by the tool.)
+3. In **Pair 1** set **Over** to the meeting you want. The upper ground is the one drawn on top, in this order: Dirt, Grass, Forest, Stone. So "Stone over Grass" exists and "Grass over Stone" does not.
+4. Press **Save template**. Two files appear in `Assets/Textures/Terrain/EdgeTiles/<Upper>Over<Lower>/`:
+   `T_EdgeDrawn_<Upper>Over<Lower>.png` is the sheet you draw on. `T_EdgeGuide_16Case.png` is a labelled picture of the sixteen cells; it is only for reading.
+5. Draw on the drawn sheet. It is 4 cells by 4 cells. In each cell, paint where the upper ground covers and leave the rest fully transparent. Use one flat fill colour; anything darker than the fill becomes the ink line. Do not leave notes or guides on this sheet: anything that is not transparent becomes ground.
+6. Drag the drawn sheet into **Atlas**. The tool bakes it and shows the baked file in the field. If the sheet is wrong it says why ("Case 0 (top-left cell of the sheet) must be empty", "the sheet must be square").
+7. After changing the drawing, press **Bake again**.
+8. To switch a pair off, set **Over** to **Off**. A world can have three pairs.
+
+To paint ground so it lines up with the drawn edges, tick **Snap to 2 m edge cells** on the **Paint** tab.
+
+![Edge pairs](../../Assets/_Vault/Tasks/Captures/TerrainWorkbench_2026-12-05/92_edge_pairs_ui/b_one_pair/look.png)
 
 ## 4. What the tool does for you
 
@@ -222,5 +241,8 @@ Confirmed from the code:
 - The Wind card gives no button to add a missing weather object; it only explains the problem.
 - A plant sprite dropped from outside `PlantCards/` and `PlantAccents/` adds nothing when it is not imported as a Sprite, with no message.
 - There is no way to paint and generate tiles in a scene that has no Terrain Region with a profile; make the region on the **Generate** tab first.
+- Edge pairs belong to the scene, not to the palette: a new world starts with none. The **Atlas** field shows the baked file, not your drawn sheet; **Bake again** remembers the sheet.
+- **Snap to 2 m edge cells** rounds the brush to the grid, but the drawn edges wander about a metre off the grid on purpose, so a snapped stroke is close to an edge piece, not exact.
+- Speckle clean-up for generated ground (no single-cell islands, a buffer between two grounds that should not touch) has no button: a developer sets the clean-up table on the generation profile.
 
 For developers: `Stitch Punk > Terrain > Dev > Art Slot Preview` shows a bake set with its **Bake** button outside the Inspector. A designer does not need it.
