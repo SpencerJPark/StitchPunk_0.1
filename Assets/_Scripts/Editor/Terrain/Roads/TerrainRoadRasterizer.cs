@@ -165,6 +165,11 @@ public static class TerrainRoadRasterizer
         }
     }
 
+    public static int CarveOrderKey(TerrainRoadStamp stamp)
+    {
+        return stamp.priority * 2 + (stamp.isRail ? 0 : 1);
+    }
+
     public static void ApplyHeightCarve(IReadOnlyList<TerrainRoadStamp> roads, Vector2Int tileCoordinate, float[] terrainHeightsWithoutRoad, float[] roadDeltaOut)
     {
         int sampleCount = SamplesPerSide * SamplesPerSide;
@@ -184,12 +189,12 @@ public static class TerrainRoadRasterizer
         {
             roadOrder.Add(roadIndex);
         }
-        // Insertion sort keeps equal priorities in input order.
+        // Insertion sort keeps equal priorities in input order; at equal priority a road carves after a rail so the road height wins a level crossing.
         for (int sortIndex = 1; sortIndex < roadOrder.Count; sortIndex++)
         {
             int moving = roadOrder[sortIndex];
             int slot = sortIndex - 1;
-            while (slot >= 0 && roads[roadOrder[slot]].priority > roads[moving].priority)
+            while (slot >= 0 && CarveOrderKey(roads[roadOrder[slot]]) > CarveOrderKey(roads[moving]))
             {
                 roadOrder[slot + 1] = roadOrder[slot];
                 slot--;

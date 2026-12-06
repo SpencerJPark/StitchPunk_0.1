@@ -15,6 +15,7 @@ public class TerrainTileSampler : ITerrainScatterSampler
     private readonly Color32[] surfaceOverlay;
     private readonly Color32[] areaMask;
     private readonly Color32[] roadMaskTexels;
+    private readonly Color32[] railMaskTexels;
     private readonly Color32[] paintOverlayTexels;
     private readonly int resolution;
     private readonly bool includeAreaTexels;
@@ -45,6 +46,7 @@ public class TerrainTileSampler : ITerrainScatterSampler
         paintOverlayTexels = paintOverlay;
         Color32[] roadMask = ReadSameResolution(TerrainTileAssets.RoadMaskPath(coordinate));
         roadMaskTexels = roadMask;
+        railMaskTexels = ReadSameResolution(TerrainTileAssets.RailMaskPath(coordinate));
         surfaceOverlay = ReadSameResolution(TerrainTileAssets.SurfaceOverlayPath(coordinate));
         areaMask = TerrainCompositor.ReadAreaMask(tileData, resolution);
 
@@ -155,6 +157,12 @@ public class TerrainTileSampler : ITerrainScatterSampler
             {
                 return false;
             }
+        }
+
+        // A rail bed without ballast ground is absent from the road mask, so the rail mask is what keeps props off the track.
+        if (railMaskTexels != null && TerrainRailMaskCodec.IsUnderRail(railMaskTexels[texelIndex]))
+        {
+            return false;
         }
 
         if (grassCoverRules ? IsOnCliffRock(worldX, worldZ) : IsOnARampOrBesideAWall(worldX, worldZ))
