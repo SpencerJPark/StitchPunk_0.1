@@ -143,7 +143,7 @@ public static class TerrainGenerateTool
         int propCount = TerrainBiomeScatter.Generate(tile, region.profile, region.profile.seed * 31 + 7 + seedOffset);
         AppendStepMilliseconds(reportBuilder, "props (" + propCount + ")", stepWatch);
 
-        TerrainDecalSet decalSet = FirstDecalSetInProject();
+        TerrainDecalSet decalSet = TerrainDecalSetAssets.LoadOrCreateDefault();
         int decalCount = 0;
         if (decalSet != null) decalCount = TerrainDecalScatterer.Regenerate(tile, decalSet, region.profile.seed * 31 + 11 + seedOffset);
         AppendStepMilliseconds(reportBuilder, "decals (" + decalCount + ")", stepWatch);
