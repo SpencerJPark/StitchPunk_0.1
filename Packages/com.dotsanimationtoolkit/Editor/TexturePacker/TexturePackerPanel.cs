@@ -327,6 +327,9 @@ namespace DotsAnimationToolkit.Editor
             outputAssetPath = string.Empty;
             resolutionAssigned = false;
             Graph.OutputNode.SetOutputPathLabel(outputAssetPath);
+            Graph.OutputNode.OutputAsSignedDistanceField = false;
+            Graph.OutputNode.FlipbookCellCount = Vector2Int.one;
+            Graph.OutputNode.SourcePixelsPerOutputPixel = 2;
 
             for (int channelIndex = 0; channelIndex < PackChannelIndex.Count; channelIndex++)
             {

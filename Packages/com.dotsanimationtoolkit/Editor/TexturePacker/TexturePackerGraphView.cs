@@ -283,6 +283,9 @@ namespace DotsAnimationToolkit.Editor
 
             OutputNode.SetPosition(new Rect(recipe.outputNodePosition, Vector2.zero));
             OutputNode.Resolution = recipe.resolution;
+            OutputNode.OutputAsSignedDistanceField = recipe.outputAsSignedDistanceField;
+            OutputNode.FlipbookCellCount = recipe.flipbookCellCount;
+            OutputNode.SourcePixelsPerOutputPixel = recipe.sourcePixelsPerOutputPixel;
 
             for (int channelIndex = 0; channelIndex < PackChannelIndex.Count; channelIndex++)
             {
@@ -327,6 +330,9 @@ namespace DotsAnimationToolkit.Editor
             }
 
             recipe.resolution = OutputNode.Resolution;
+            recipe.outputAsSignedDistanceField = OutputNode.OutputAsSignedDistanceField;
+            recipe.flipbookCellCount = OutputNode.FlipbookCellCount;
+            recipe.sourcePixelsPerOutputPixel = OutputNode.SourcePixelsPerOutputPixel;
             recipe.outputNodePosition = OutputNode.GetPosition().position;
 
             recipe.sourceLayouts = new List<SourceNodeLayout>();
@@ -346,7 +352,10 @@ namespace DotsAnimationToolkit.Editor
             {
                 channels = new PackChannelBinding[PackChannelIndex.Count],
                 resolution = OutputNode.Resolution,
-                outputAssetPath = outputAssetPath
+                outputAssetPath = outputAssetPath,
+                outputAsSignedDistanceField = OutputNode.OutputAsSignedDistanceField,
+                flipbookCellCount = OutputNode.FlipbookCellCount,
+                sourcePixelsPerOutputPixel = OutputNode.SourcePixelsPerOutputPixel
             };
 
             for (int channelIndex = 0; channelIndex < PackChannelIndex.Count; channelIndex++)
