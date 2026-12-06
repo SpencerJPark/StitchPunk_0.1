@@ -210,13 +210,26 @@ shadow cap**, 3 unit detail tier, 4 far props, 5 the proper test, 6 zoom-in pass
 
 - [ ] **BW-Q1** How far may the camera pull out and tilt at the extreme? Today's rig is measured in section 9; if you want
       further, the sea and ridge margins grow with it.
-- [ ] **BW-Q2** Far units: fade to nothing (BW-D8), or keep a simple mark for every unit?
+- [x] **BW-Q2** Answered 2026-12-06: "For now let's fade units when they get too far." BW-D8 stands; marks can come later.
 - [ ] **BW-Q3** Which platform sets the pass mark? Default: counts must pass the Switch budgets, frame time is judged on PC.
 - [ ] **BW-Q4** Horizon as a ridge with a backdrop (BW-D5), or an island with sea all round?
-- [ ] **BW-Q5** Is 11 x 11 acceptable in place of 10 x 10 (BW-D1)?
-- [ ] **BW-Q7** Far-view shadows: cap them as BW-D14 says (hill shadows from the stand-in, blob shadows for trees), or keep full shadows and accept about 13 M triangles zoomed out?
-- [ ] **BW-Q6** Should the big world live in git (about 3 GB) or stay generated from its seed (BW-D7)?
+- [x] **BW-Q5** Answered 2026-12-06: "11 by 11 feels right I think."
+- [x] **BW-Q7** Answered 2026-12-06: cap shadows (BW-D14).
+- [x] **BW-Q6** Answered 2026-12-06: the big world does not live in git; it is a test run (BW-D7 stands).
+
+## 10b. Owner direction, 2026-12-06 (after Phase 0)
+
+> The big world shouldn't live in git since this is a test run, cap shadows, see if you can make performance better. I want to set
+> this up in a new session with the sole goal of making it performant but visually still good to look at with a clean
+> transition between zoomed in and out. For now let's fade units when they get too far. 11 by 11 feels right I think.
+
+So the next work is a performance run with one goal, in its own session: `Tasks/Plans/BigWorldPerformance_Run.md` (start prompt
+`Spencer/Prompt_BigWorld_Performance_Run.md`). It takes BW-D14 (shadow cap) and BW-D8 (unit fade) from this spec and the zoom
+transition as its look gate. World shape (sea, ridge, camera limit: Phases 1 and 2 here) is NOT part of that run and waits
+for BW-Q1 and BW-Q4; still open: BW-Q1 (how far the camera may pull out), BW-Q3 (which platform sets the pass mark), BW-Q4
+(ridge or island).
 
 ## 11. Log
 
+- 2026-12-06: owner answered BW-Q2, Q5, Q6, Q7 and asked for a performance-only run in a new session (section 10b).
 - 2026-12-06: spec written; Phase 0 run the same day (section 9). The builder makes the world in 39.6 min; close-up cost equals a small world; zoomed out 12 to 15 M triangles, four fifths of it sun shadows; the corner shows 56% void. BW-D14 added.
