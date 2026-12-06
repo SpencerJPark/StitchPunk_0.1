@@ -443,3 +443,28 @@ and TerrainWorld so their forest tiles stop growing grass. Read from the tile sc
   entry 7's change already applies. Any world generated with biomes from now on gets it too.
 - In both older worlds the carpet's palette is `Palette_Farmland`, whose forest LAYER has no plant: forest ground there grows
   nothing already. Decided in place of an owner call: both worlds keep falling back to the carpet's palette (no visible change).
+
+**Third sitting, merged and verified in Unity (all pushed):**
+- **P1 cover grid in the tile subscene** (`tw-p1b`): `TerrainTileGrassCover` baked beside the height field; carpet prefers it. Fault found in
+  play and fixed: the baker took `TerrainTile.palette`, so RandomWorld (TP_EdgeMock, no plants) grew nothing; it now takes only
+  `TerrainTileData.palette`. `GrassCoverBakedMigration.MigrateOpenWorldAndReport()` run in all four worlds; cards before = after:
+  BiomeWorld 18,318; RandomWorld 14,113 close / 114,295 far; TerrainWorld 10,955; GrassSandbox 11,713. Captures `81_cover_in_subscene/`.
+- **Relief maps retired** (`tw-k2b`): three old properties gone from `PaintedCliffFace`, stale refs removed from `M_CliffFace_Rock`
+  by the cleaner; Edges2 pair `80_relief_retire_Edges2/` differs less than two "before" frames do. Memory not re-measured;
+  compressing the packed relief not tried.
+- **Biome gaps B3** (`tw-b3`, `tw-b3b`, `tw-b3c`): two-channel mask (third biome), far-view chunk mask, and the border now draws the
+  neighbour palette's REAL ground array (`_GroundLayersOther`, `_GroundLayersOtherSecond`); the colour-ratio tint is deleted. Seen in
+  BiomeWorld `82_biome_gaps/*_realborder.png`: grassland and forest continue across the seam to the lobed line. Still open: plants
+  inside a border use the tile's palette; the camp tile (0,0) is a hand-painted stamp and still meets its neighbours on a straight
+  line; ink/fringe paths; far view of a border not judged (BiomeWorld keeps all tiles loaded, so the stand-in never shows).
+- **Canvas reroll re-runs the tile** (`tw-c2`): water, roads + grass cover, props, decals after the generate. Measured 6.8 s for
+  BiomeWorld tile (1,1). Roads/rivers are re-baked over new heights, not re-traced; decals placed 0 (unchecked); gestures untried.
+- **FP-L drape** (`tw-e2`): merged, compiles, 26 fixtures green. FP-L-7 Editor pass NOT done; nothing seen on screen.
+- **Rail:** a drawn line showed the project had no `TerrainRailProfile` asset, so a new rail had no profile, ribbon or sleepers.
+  `TerrainRailProfileAssets.LoadOrCreateDefault()` now makes `RailProfile_Standard` (dirt-track ribbon style). A proof line was laid
+  and baked in BiomeWorld (unsaved scene); captures written to `84_rail_line/` but NOT YET LOOKED AT. Sleepers share the bed material.
+- **Hand-off rehearsal re-run:** all five jobs now "finish with guesses"; 15 guide defects listed in the session, NOT yet fixed in the guide.
+
+**Stopped on the usage limit. Resume:** look at `84_rail_line/`; BiomeWorld tiles (-1..1, -1..0) are open with an unsaved proof rail
+(discard or keep after judging); branch `spec/tw-b4` (farmland parcels) may be finished by its lead: gate it; then FP-L-7, R2,
+B2 edge tiles, guide fixes, P5/P6, memory table, closing report.
