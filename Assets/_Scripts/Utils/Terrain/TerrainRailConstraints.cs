@@ -5,7 +5,14 @@ using UnityEngine;
 public enum TerrainRailViolationKind
 {
     TooSteep,
-    TooTight
+    TooTight,
+    CliffWall
+}
+
+public struct TerrainRailWallLoop
+{
+    public Vector2[] outlineWorldXZ;
+    public float heightMetres;
 }
 
 public struct TerrainRailViolation
@@ -40,6 +47,114 @@ public static class TerrainRailConstraints
         return violations;
     }
 
+    // One violation per deck segment that crosses a plateau outline: the carve would cut straight through the cliff there.
+    public static List<TerrainRailViolation> FindWallCrossings(IReadOnlyList<Vector3> points, IReadOnlyList<TerrainRailWallLoop> loops)
+    {
+        List<TerrainRailViolation> violations = new List<TerrainRailViolation>();
+        if (points == null || loops == null || points.Count < 2)
+        {
+            return violations;
+        }
+
+        float[] arcAtPoint = BuildArcLengths(points);
+        for (int index = 0; index < points.Count - 1; index++)
+        {
+            float wallHeight;
+            if (!TryFindWallHeightCrossedBySegment(points[index], points[index + 1], loops, out wallHeight))
+            {
+                continue;
+            }
+            TerrainRailViolation violation = new TerrainRailViolation();
+            violation.kind = TerrainRailViolationKind.CliffWall;
+            violation.firstPointIndex = index;
+            violation.lastPointIndex = index + 1;
+            violation.startArcMetres = arcAtPoint[index];
+            violation.lengthMetres = arcAtPoint[index + 1] - arcAtPoint[index];
+            violation.worstValue = wallHeight;
+            violations.Add(violation);
+        }
+        return violations;
+    }
+
+    public static bool TryFindWallHeightCrossedBySegment(Vector3 from, Vector3 to, IReadOnlyList<TerrainRailWallLoop> loops, out float wallHeightMetres)
+    {
+        wallHeightMetres = 0f;
+        bool crossed = false;
+        Vector2 segmentStart = new Vector2(from.x, from.z);
+        Vector2 segmentEnd = new Vector2(to.x, to.z);
+        for (int loopIndex = 0; loopIndex < loops.Count; loopIndex++)
+        {
+            Vector2[] outline = loops[loopIndex].outlineWorldXZ;
+            if (outline == null || outline.Length < 2)
+            {
+                continue;
+            }
+            for (int edgeIndex = 0; edgeIndex < outline.Length; edgeIndex++)
+            {
+                Vector2 edgeStart = outline[edgeIndex];
+                Vector2 edgeEnd = outline[(edgeIndex + 1) % outline.Length];
+                if (SegmentsIntersect(segmentStart, segmentEnd, edgeStart, edgeEnd))
+                {
+                    crossed = true;
+                    wallHeightMetres = Mathf.Max(wallHeightMetres, loops[loopIndex].heightMetres);
+                    break;
+                }
+            }
+        }
+        return crossed;
+    }
+
+    // Splits a deck polyline wherever a segment crosses a wall; the crossing segment itself is dropped.
+    public static List<Vector3[]> SplitPointsAtWalls(Vector3[] points, IReadOnlyList<TerrainRailWallLoop> loops)
+    {
+        List<Vector3[]> runs = new List<Vector3[]>();
+        if (points == null || points.Length < 2)
+        {
+            return runs;
+        }
+        if (loops == null || loops.Count == 0)
+        {
+            runs.Add(points);
+            return runs;
+        }
+
+        List<Vector3> current = new List<Vector3>();
+        current.Add(points[0]);
+        for (int index = 1; index < points.Length; index++)
+        {
+            float ignoredHeight;
+            if (TryFindWallHeightCrossedBySegment(points[index - 1], points[index], loops, out ignoredHeight))
+            {
+                if (current.Count >= 2)
+                {
+                    runs.Add(current.ToArray());
+                }
+                current = new List<Vector3>();
+            }
+            current.Add(points[index]);
+        }
+        if (current.Count >= 2)
+        {
+            runs.Add(current.ToArray());
+        }
+        return runs;
+    }
+
+    private static bool SegmentsIntersect(Vector2 firstStart, Vector2 firstEnd, Vector2 secondStart, Vector2 secondEnd)
+    {
+        Vector2 firstDirection = firstEnd - firstStart;
+        Vector2 secondDirection = secondEnd - secondStart;
+        float denominator = firstDirection.x * secondDirection.y - firstDirection.y * secondDirection.x;
+        if (Mathf.Abs(denominator) < 1e-9f)
+        {
+            return false;
+        }
+        Vector2 offset = secondStart - firstStart;
+        float firstFraction = (offset.x * secondDirection.y - offset.y * secondDirection.x) / denominator;
+        float secondFraction = (offset.x * firstDirection.y - offset.y * firstDirection.x) / denominator;
+        return firstFraction >= 0f && firstFraction <= 1f && secondFraction >= 0f && secondFraction <= 1f;
+    }
+
     public static float CurveRadiusMetres(Vector3 previous, Vector3 current, Vector3 next)
     {
         float firstSide = HorizontalDistance(previous, current);
@@ -56,6 +171,11 @@ public static class TerrainRailConstraints
     public static string Describe(in TerrainRailViolation violation, float maxGradePercent, float minCurveRadiusMetres)
     {
         string start = Mathf.Round(violation.startArcMetres).ToString("0.#", CultureInfo.InvariantCulture);
+        if (violation.kind == TerrainRailViolationKind.CliffWall)
+        {
+            string wallHeight = violation.worstValue.ToString("0.#", CultureInfo.InvariantCulture);
+            return "This rail runs into a cliff " + wallHeight + " m high at " + start + " m; move the line or add a ramp";
+        }
         if (violation.kind == TerrainRailViolationKind.TooSteep)
         {
             string length = Mathf.Round(violation.lengthMetres).ToString("0.#", CultureInfo.InvariantCulture);

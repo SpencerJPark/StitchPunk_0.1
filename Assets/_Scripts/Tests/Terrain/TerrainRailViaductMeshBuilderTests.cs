@@ -248,5 +248,31 @@ namespace StitchPunk.Tests
             Assert.Greater(leftTriangleCount, 0);
             Assert.Greater(rightTriangleCount, 0);
         }
+
+        [Test]
+        public void DeckHeightsAreLinearBetweenSpanEndsAndOutsideUntouched()
+        {
+            Vector3[] deckPoints = new Vector3[7];
+            float[] heights = { 5f, 5f, 2f, 9f, 3f, 4f, 7f };
+            for (int pointIndex = 0; pointIndex < deckPoints.Length; pointIndex++)
+            {
+                deckPoints[pointIndex] = new Vector3(pointIndex * 2f, heights[pointIndex], 0f);
+            }
+
+            TerrainViaductSpan span = new TerrainViaductSpan();
+            span.startArcMetres = 2f;
+            span.endArcMetres = 8f;
+            List<TerrainViaductSpan> spans = new List<TerrainViaductSpan> { span };
+
+            TerrainRoadBaker.MakeDeckHeightsLinearAcrossSpans(deckPoints, spans);
+
+            Assert.AreEqual(5f, deckPoints[0].y, 0.0001f);
+            Assert.AreEqual(5f, deckPoints[1].y, 0.0001f);
+            Assert.AreEqual(5f - 2f / 3f, deckPoints[2].y, 0.0001f);
+            Assert.AreEqual(5f - 4f / 3f, deckPoints[3].y, 0.0001f);
+            Assert.AreEqual(3f, deckPoints[4].y, 0.0001f);
+            Assert.AreEqual(4f, deckPoints[5].y, 0.0001f);
+            Assert.AreEqual(7f, deckPoints[6].y, 0.0001f);
+        }
     }
 }
