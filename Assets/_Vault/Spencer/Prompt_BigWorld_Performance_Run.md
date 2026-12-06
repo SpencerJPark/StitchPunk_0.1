@@ -20,7 +20,8 @@ see from far away should not be rendered at all, and must leave by fading, not p
 - If `Assets/Scenes/_BigWorld.unity` is missing, build it first as the run spec's section 7 says (about 40 minutes, seed 20261206).
 - Follow section 2 exactly: measure before every change, counts over Editor frame time, workers for code, proof by capture
   pair and by the zoom strip, other worlds unchanged.
-- Start with section 4: build the measuring harness and fill in the missing baselines. Then the levers in order, shadows first.
+- Start with section 4: build the measuring harness and fill in the missing baselines. Then the levers, in the order the
+  Switch-tier numbers say (the run spec expects the far-view stand-in's own look first on Switch, shadows first on PC).
 - I am away. Do not stop to ask me anything. Where a decision is open, take the default in the spec, write it in the ledger as
   decided in place of an owner call, and keep going. If a lever cannot pass its proof after three honest attempts, log what
   was tried, park it, and continue with the next.
