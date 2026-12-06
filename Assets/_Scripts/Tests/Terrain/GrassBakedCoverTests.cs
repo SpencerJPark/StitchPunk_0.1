@@ -41,6 +41,33 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void BiomeFieldInTheLayerByteSurvivesTheBlobAndIsReadBackSeparatelyFromTheLayer()
+        {
+            BlobAssetReference<TerrainTileGrassCoverBlob> blob = GrassCoverGrid.BuildBakedCoverBlob(CreateGridWithMarkers(GrassCoverGrid.WithBiomeSlot(1, 2), 4));
+            NativeArray<byte> coverCells = new NativeArray<byte>(TerrainTileData.GrassCoverByteCount, Allocator.Temp);
+            NativeArray<Unity.Mathematics.int2> coverTileCoordinates = new NativeArray<Unity.Mathematics.int2>(1, Allocator.Temp);
+            try
+            {
+                GrassCoverGrid.CopyPreferringBakedCellsIntoSlot(blob, null, coverCells, 0);
+                coverTileCoordinates[0] = new Unity.Mathematics.int2(0, 0);
+                bool found = GrassCoverGrid.TryGetLayerAndArea(coverTileCoordinates, coverCells, new Unity.Mathematics.float2(-49.75f, -49.75f),
+                    out int tileSlotIndex, out byte layerIndex, out byte areaId, out int biomeSlot);
+                Assert.IsTrue(found);
+                Assert.AreEqual(1, layerIndex);
+                Assert.AreEqual(2, biomeSlot);
+                Assert.AreEqual(4, areaId);
+                Assert.AreEqual(0, GrassCoverGrid.BiomeSlotOf(1), "a byte from a grid baked before the biome field means the tile's own biome");
+                Assert.AreEqual(0, GrassCoverGrid.BiomeSlotOf(TerrainTileData.GrassCoverNoLayer));
+            }
+            finally
+            {
+                coverTileCoordinates.Dispose();
+                coverCells.Dispose();
+                blob.Dispose();
+            }
+        }
+
+        [Test]
         public void WithoutBakedCoverTheAuthoringAssetIsUsedThenNothingGrows()
         {
             TerrainTileData tileData = ScriptableObject.CreateInstance<TerrainTileData>();

@@ -43,7 +43,7 @@ namespace StitchPunk.Tests
                 coverCells[cellIndex * TerrainTileData.GrassCoverBytesPerCell + 1] = 0;
             }
 
-            layerSettings = new NativeArray<GrassLayerPlacement>(GrassCardPlacement.LayerCount, Allocator.Persistent);
+            layerSettings = new NativeArray<GrassLayerPlacement>(GrassCardPlacement.LayerCount * TerrainTileData.GrassCoverBiomeSlotCount, Allocator.Persistent);
         }
 
         [TearDown]
@@ -127,6 +127,39 @@ namespace StitchPunk.Tests
             Assert.IsTrue(sawFirstPlant, "no card carried the first plant id");
             Assert.IsTrue(sawSecondPlant, "no card carried the second plant id");
             Assert.AreEqual(cardCount * GrassCardPlacement.VerticesPerCard - 1, indices[cardCount * GrassCardPlacement.IndicesPerCard - 1]);
+        }
+
+        [Test]
+        public void FillChunk_CellsFlaggedFirstOtherBiomeGrowThatPalettesPlant_OwnCellsAndOldGridsKeepTheTilesPlant()
+        {
+            const float OwnPlantId = 3f;
+            const float FirstOtherPlantId = 9f;
+            layerSettings[GrassCardPlacement.LayerSettingsIndex(0, 0, 1)] = new GrassLayerPlacement { enabled = 1, cardsPerSquareMetre = 6f, accentChance = 0f, shapeSliceCount = 4, plantId = OwnPlantId };
+            layerSettings[GrassCardPlacement.LayerSettingsIndex(0, 1, 1)] = new GrassLayerPlacement { enabled = 1, cardsPerSquareMetre = 6f, accentChance = 0f, shapeSliceCount = 4, plantId = FirstOtherPlantId };
+
+            // Old grid: no biome bits anywhere, so the first-other table must never be read.
+            int oldGridCount = FillChunkZero(5, 6f, out NativeArray<GrassCardVertex> oldVertices);
+            Assert.Greater(oldGridCount, 0);
+            for (int cardIndex = 0; cardIndex < oldGridCount; cardIndex++)
+                Assert.AreEqual(OwnPlantId, oldVertices[cardIndex * GrassCardPlacement.VerticesPerCard].cardData.w);
+
+            // Chunk (0,0) spans world x 0..8 m; cells left of the chunk's midline (x = 4) are flagged first-other.
+            int cellsPerSide = TerrainTileData.GrassCoverCellsPerSide;
+            int splitColumn = (int)((TerrainTileData.TileSizeMetres * 0.5f + GrassCardPlacement.ChunkSizeMetres * 0.5f) / TerrainTileData.GrassCoverCellSizeMetres);
+            for (int cellIndex = 0; cellIndex < cellsPerSide * cellsPerSide; cellIndex++)
+                coverCells[cellIndex * TerrainTileData.GrassCoverBytesPerCell] = GrassCoverGrid.WithBiomeSlot(GrassLayerIndex, (cellIndex % cellsPerSide) < splitColumn ? 1 : 0);
+
+            int splitCount = FillChunkZero(5, 6f, out NativeArray<GrassCardVertex> splitVertices);
+            bool sawFirstOther = false;
+            bool sawOwn = false;
+            for (int cardIndex = 0; cardIndex < splitCount; cardIndex++)
+            {
+                GrassCardVertex vertex = splitVertices[cardIndex * GrassCardPlacement.VerticesPerCard];
+                bool leftOfMidline = vertex.position.x < 4f;
+                Assert.AreEqual(leftOfMidline ? FirstOtherPlantId : OwnPlantId, vertex.cardData.w);
+                if (leftOfMidline) sawFirstOther = true; else sawOwn = true;
+            }
+            Assert.IsTrue(sawFirstOther && sawOwn);
         }
 
         [Test]

@@ -5,7 +5,7 @@ using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// layerSettings holds LayerCount entries per tile slot (slot * LayerCount + layer index), built from that tile's own palette; enabled == 0 means the layer grows nothing there.
+// layerSettings holds 3 x LayerCount entries per tile slot (LayerSettingsIndex: own, first other, second other biome palette); enabled == 0 means the layer grows nothing there.
 public struct GrassLayerPlacement
 {
     public byte enabled;
@@ -32,6 +32,12 @@ public static class GrassCardPlacement
     public const int LayerCount = 5;
     public const int VerticesPerCard = 4;
     public const int IndicesPerCard = 6;
+
+    // layerSettings holds BiomeSlotCount x LayerCount entries per tile slot; slot 0 first, so a tile with no other biome indexes as it always did.
+    public static int LayerSettingsIndex(int tileSlotIndex, int biomeSlot, int layerIndex)
+    {
+        return (tileSlotIndex * TerrainTileData.GrassCoverBiomeSlotCount + biomeSlot) * LayerCount + layerIndex;
+    }
 
     public static int2 ChunkCoordinateOf(float2 worldXZ)
     {
@@ -90,7 +96,7 @@ public static class GrassCardPlacement
                 float jitterZ = random.NextFloat();
                 float2 candidate = chunkOrigin + new float2(cellX + jitterX, cellZ + jitterZ) * spacing;
 
-                if (!GrassCoverGrid.TryGetLayerAndArea(coverTileCoordinates, coverCells, candidate, out int tileSlotIndex, out byte layerIndex, out byte areaId)) continue;
+                if (!GrassCoverGrid.TryGetLayerAndArea(coverTileCoordinates, coverCells, candidate, out int tileSlotIndex, out byte layerIndex, out byte areaId, out int biomeSlot)) continue;
                 if (layerIndex >= LayerCount) continue;
 
                 Color32 cardTint = new Color32(255, 255, 255, 0);
@@ -99,11 +105,11 @@ public static class GrassCardPlacement
                     // Wheat only: the draw happens inside this branch so cards of old grids keep their random sequence.
                     float rowJitter = random.NextFloat() - 0.5f;
                     candidate = GrassParcelCode.SnapOntoRow(candidate, GrassParcelCode.RowDirectionOf(rowDirectionIndex), rowJitter);
-                    if (!GrassCoverGrid.TryGetLayerAndArea(coverTileCoordinates, coverCells, candidate, out tileSlotIndex, out layerIndex, out areaId)) continue;
+                    if (!GrassCoverGrid.TryGetLayerAndArea(coverTileCoordinates, coverCells, candidate, out tileSlotIndex, out layerIndex, out areaId, out biomeSlot)) continue;
                     if (layerIndex >= LayerCount) continue;
                     cardTint = GrassParcelCode.TintOf(toneIndex);
                 }
-                GrassLayerPlacement layer = layerSettings[tileSlotIndex * LayerCount + layerIndex];
+                GrassLayerPlacement layer = layerSettings[LayerSettingsIndex(tileSlotIndex, biomeSlot, layerIndex)];
                 if (layer.enabled == 0 || layer.cardsPerSquareMetre <= 0f) continue;
 
                 float keepRoll = random.NextFloat();

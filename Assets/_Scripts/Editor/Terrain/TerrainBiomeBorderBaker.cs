@@ -76,6 +76,16 @@ public static class TerrainBiomeBorderBaker
         return mask;
     }
 
+    // The one place a tile's first / second other biome is decided: the ground mask (R / G) and the grass cover's biome field both read it, so they never disagree.
+    // The mask is BiomeMaskResolution texels over the tile, row 0 at the tile's min Z corner.
+    public static Color32[] BuildTileBorderMask(IReadOnlyList<TerrainBiome> biomes, int seed, Vector2 tileCentreWorld,
+        out TerrainBiome tileBiome, out TerrainBiome firstOtherBiome, out TerrainBiome secondOtherBiome)
+    {
+        tileBiome = TerrainBiomeLookup.BiomeAt(biomes, seed, tileCentreWorld).biome;
+        return BuildOtherBiomeMasks(biomes, seed, tileCentreWorld - new Vector2(TerrainTile.TileSizeMetres, TerrainTile.TileSizeMetres) * 0.5f,
+            TerrainTile.TileSizeMetres, BiomeMaskResolution, tileBiome, out firstOtherBiome, out secondOtherBiome);
+    }
+
     public static Color32[] BuildSecondBiomeMask(IReadOnlyList<TerrainBiome> biomes, int seed, Vector2Int coordinate, int resolution,
         out TerrainBiome tileBiome, out TerrainBiome secondBiome)
     {
@@ -121,9 +131,7 @@ public static class TerrainBiomeBorderBaker
         if (profile != null && profile.biomes != null && profile.biomes.Count > 0)
         {
             Vector2 tileCentreWorld = new Vector2(tile.tileCoordinate.x * TerrainTile.TileSizeMetres, tile.tileCoordinate.y * TerrainTile.TileSizeMetres);
-            tileBiome = TerrainBiomeLookup.BiomeAt(profile.biomes, profile.seed, tileCentreWorld).biome;
-            mask = BuildOtherBiomeMasks(profile.biomes, profile.seed, tileCentreWorld - new Vector2(TerrainTile.TileSizeMetres, TerrainTile.TileSizeMetres) * 0.5f,
-                TerrainTile.TileSizeMetres, BiomeMaskResolution, tileBiome, out firstOtherBiome, out secondOtherBiome);
+            mask = BuildTileBorderMask(profile.biomes, profile.seed, tileCentreWorld, out tileBiome, out firstOtherBiome, out secondOtherBiome);
         }
 
         bool hasBorder = firstOtherBiome != null && tileBiome != null && tileBiome.palette != null && firstOtherBiome.palette != null;
