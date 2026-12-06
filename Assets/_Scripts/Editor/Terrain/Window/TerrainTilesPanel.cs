@@ -19,340 +19,16 @@ public enum TerrainTileCellState
     Unsaved
 }
 
-// One painted element for the whole world rectangle; per-cell elements would be 900 layout nodes.
-public sealed class TerrainTileMapElement : VisualElement
-{
-    public const float CellSizePixels = 14f;
-    const float WorldBoundsLineWidth = 2f;
-
-    public static readonly Color EmptyColor = new Color(0.14f, 0.14f, 0.14f, 1f);
-    public static readonly Color ExistsColor = new Color(0.35f, 0.55f, 0.35f, 1f);
-    public static readonly Color OpenColor = new Color(0.30f, 0.60f, 0.95f, 1f);
-    public static readonly Color UnsavedColor = new Color(0.95f, 0.70f, 0.20f, 1f);
-    public static readonly Color PlusColor = new Color(0.55f, 0.85f, 0.55f, 1f);
-    static readonly Color CellOutlineColor = new Color(0.30f, 0.30f, 0.30f, 1f);
-    static readonly Color WorldBoundsColor = new Color(0.85f, 0.85f, 0.85f, 1f);
-    static readonly Color HoverColor = new Color(1f, 1f, 1f, 0.35f);
-
-    Vector2Int originTile = new Vector2Int(-15, -15);
-    int countX = 30;
-    int countZ = 30;
-    bool isHovering;
-    Vector2Int hoveredCell;
-
-    public Func<Vector2Int, TerrainTileCellState> StateOfCell;
-    public event Action<Vector2Int> CellPrimaryClicked;
-    public event Action<Vector2Int> CellSecondaryClicked;
-    public event Action HoverChanged;
-    public event Action<List<Vector2Int>> cellsDragSelected;
-
-    readonly Label dragCountLabel;
-    bool isDragArmed;
-    bool isDragSpanningCells;
-    int dragPointerId;
-    Vector2Int dragAnchorCell;
-    Vector2Int dragCurrentCell;
-
-    public bool IsHovering => isHovering;
-    public Vector2Int HoveredCell => hoveredCell;
-
-    public TerrainTileMapElement()
-    {
-        AddToClassList("terrain-grid");
-        generateVisualContent += DrawMap;
-        RegisterCallback<PointerMoveEvent>(OnPointerMove);
-        RegisterCallback<PointerLeaveEvent>(OnPointerLeave);
-        RegisterCallback<PointerDownEvent>(OnPointerDown);
-        RegisterCallback<PointerMoveEvent>(OnDragPointerMove);
-        RegisterCallback<PointerUpEvent>(OnPointerUp);
-        RegisterCallback<PointerCaptureOutEvent>(OnPointerCaptureOut);
-        RegisterCallback<KeyDownEvent>(OnKeyDown);
-        focusable = true;
-
-        dragCountLabel = new Label();
-        dragCountLabel.pickingMode = PickingMode.Ignore;
-        dragCountLabel.style.position = Position.Absolute;
-        dragCountLabel.style.display = DisplayStyle.None;
-        dragCountLabel.style.color = PlusColor;
-        dragCountLabel.style.backgroundColor = EmptyColor;
-        dragCountLabel.style.paddingLeft = 4f;
-        dragCountLabel.style.paddingRight = 4f;
-        Add(dragCountLabel);
-        ApplyWorldSize();
-    }
-
-    public void Configure(Vector2Int newOriginTile, int newCountX, int newCountZ)
-    {
-        originTile = newOriginTile;
-        countX = newCountX;
-        countZ = newCountZ;
-        ApplyWorldSize();
-        MarkDirtyRepaint();
-    }
-
-    void ApplyWorldSize()
-    {
-        style.width = countX * CellSizePixels;
-        style.height = countZ * CellSizePixels;
-        style.flexGrow = 0f;
-        style.flexShrink = 0f;
-    }
-
-    Vector2 CellTopLeft(Vector2Int cell)
-    {
-        int column = cell.x - originTile.x;
-        int row = countZ - 1 - (cell.y - originTile.y);
-        return new Vector2(column * CellSizePixels, row * CellSizePixels);
-    }
-
-    bool TryCellAt(Vector2 localPosition, out Vector2Int cell)
-    {
-        int column = Mathf.FloorToInt(localPosition.x / CellSizePixels);
-        int row = Mathf.FloorToInt(localPosition.y / CellSizePixels);
-        cell = new Vector2Int(originTile.x + column, originTile.y + (countZ - 1 - row));
-        return column >= 0 && column < countX && row >= 0 && row < countZ;
-    }
-
-    TerrainTileCellState StateOf(Vector2Int cell)
-    {
-        return StateOfCell != null ? StateOfCell(cell) : TerrainTileCellState.Empty;
-    }
-
-    bool IsPlusCell(Vector2Int cell)
-    {
-        if (StateOf(cell) != TerrainTileCellState.Empty) return false;
-        return StateOf(cell + Vector2Int.right) != TerrainTileCellState.Empty
-            || StateOf(cell + Vector2Int.left) != TerrainTileCellState.Empty
-            || StateOf(cell + Vector2Int.up) != TerrainTileCellState.Empty
-            || StateOf(cell + Vector2Int.down) != TerrainTileCellState.Empty;
-    }
-
-    public bool IsCreatableCell(Vector2Int cell)
-    {
-        bool insideWorld = cell.x >= originTile.x && cell.x < originTile.x + countX
-            && cell.y >= originTile.y && cell.y < originTile.y + countZ;
-        return insideWorld && IsPlusCell(cell);
-    }
-
-    static Color ColorOf(TerrainTileCellState state)
-    {
-        switch (state)
-        {
-            case TerrainTileCellState.Exists: return ExistsColor;
-            case TerrainTileCellState.Open: return OpenColor;
-            case TerrainTileCellState.Unsaved: return UnsavedColor;
-            default: return EmptyColor;
-        }
-    }
-
-    static void FillRectangle(Painter2D painter, Vector2 topLeft, float width, float height, Color color)
-    {
-        painter.fillColor = color;
-        painter.BeginPath();
-        painter.MoveTo(topLeft);
-        painter.LineTo(topLeft + new Vector2(width, 0f));
-        painter.LineTo(topLeft + new Vector2(width, height));
-        painter.LineTo(topLeft + new Vector2(0f, height));
-        painter.ClosePath();
-        painter.Fill();
-    }
-
-    static void StrokeRectangle(Painter2D painter, Vector2 topLeft, float width, float height, Color color, float lineWidth)
-    {
-        painter.strokeColor = color;
-        painter.lineWidth = lineWidth;
-        painter.BeginPath();
-        painter.MoveTo(topLeft);
-        painter.LineTo(topLeft + new Vector2(width, 0f));
-        painter.LineTo(topLeft + new Vector2(width, height));
-        painter.LineTo(topLeft + new Vector2(0f, height));
-        painter.ClosePath();
-        painter.Stroke();
-    }
-
-    void DrawMap(MeshGenerationContext context)
-    {
-        Painter2D painter = context.painter2D;
-        for (int column = 0; column < countX; column++)
-        {
-            for (int row = 0; row < countZ; row++)
-            {
-                Vector2Int cell = new Vector2Int(originTile.x + column, originTile.y + (countZ - 1 - row));
-                Vector2 topLeft = new Vector2(column * CellSizePixels, row * CellSizePixels);
-                TerrainTileCellState state = StateOf(cell);
-                FillRectangle(painter, topLeft, CellSizePixels, CellSizePixels, ColorOf(state));
-                if (state == TerrainTileCellState.Empty)
-                {
-                    StrokeRectangle(painter, topLeft, CellSizePixels, CellSizePixels, CellOutlineColor, 1f);
-                    if (IsPlusCell(cell)) DrawPlus(painter, topLeft);
-                }
-            }
-        }
-
-        if (isDragArmed && isDragSpanningCells) DrawDragRectangle(painter);
-        else if (isHovering)
-            FillRectangle(painter, CellTopLeft(hoveredCell), CellSizePixels, CellSizePixels, HoverColor);
-
-        float inset = WorldBoundsLineWidth * 0.5f;
-        StrokeRectangle(painter, new Vector2(inset, inset), countX * CellSizePixels - WorldBoundsLineWidth, countZ * CellSizePixels - WorldBoundsLineWidth, WorldBoundsColor, WorldBoundsLineWidth);
-    }
-
-    static void DrawPlus(Painter2D painter, Vector2 topLeft)
-    {
-        float middle = CellSizePixels * 0.5f;
-        float arm = CellSizePixels * 0.25f;
-        painter.strokeColor = PlusColor;
-        painter.lineWidth = 2f;
-        painter.BeginPath();
-        painter.MoveTo(topLeft + new Vector2(middle - arm, middle));
-        painter.LineTo(topLeft + new Vector2(middle + arm, middle));
-        painter.MoveTo(topLeft + new Vector2(middle, middle - arm));
-        painter.LineTo(topLeft + new Vector2(middle, middle + arm));
-        painter.Stroke();
-    }
-
-    void OnPointerMove(PointerMoveEvent pointerEvent)
-    {
-        Vector2Int cell;
-        bool insideMap = TryCellAt(pointerEvent.localPosition, out cell);
-        if (insideMap == isHovering && (!insideMap || cell == hoveredCell)) return;
-        isHovering = insideMap;
-        hoveredCell = cell;
-        MarkDirtyRepaint();
-        HoverChanged?.Invoke();
-    }
-
-    void OnPointerLeave(PointerLeaveEvent pointerEvent)
-    {
-        if (!isHovering) return;
-        isHovering = false;
-        MarkDirtyRepaint();
-        HoverChanged?.Invoke();
-    }
-
-    void OnPointerDown(PointerDownEvent pointerEvent)
-    {
-        if (isDragArmed)
-        {
-            if (pointerEvent.button == 1) CancelDrag();
-            return;
-        }
-
-        Vector2Int cell;
-        if (!TryCellAt(pointerEvent.localPosition, out cell)) return;
-        if (pointerEvent.button == 0)
-        {
-            if (!IsCreatableCell(cell))
-            {
-                CellPrimaryClicked?.Invoke(cell);
-                return;
-            }
-            // A creatable cell waits for pointer up: no movement past one cell is a plain click.
-            isDragArmed = true;
-            isDragSpanningCells = false;
-            dragAnchorCell = cell;
-            dragCurrentCell = cell;
-            dragPointerId = pointerEvent.pointerId;
-            this.CapturePointer(dragPointerId);
-            Focus();
-            pointerEvent.StopPropagation();
-        }
-        else if (pointerEvent.button == 1) CellSecondaryClicked?.Invoke(cell);
-    }
-
-    void OnDragPointerMove(PointerMoveEvent pointerEvent)
-    {
-        if (!isDragArmed) return;
-        Vector2Int cell = CellAtClamped(pointerEvent.localPosition);
-        if (cell != dragCurrentCell || !isDragSpanningCells)
-        {
-            dragCurrentCell = cell;
-            if (cell != dragAnchorCell) isDragSpanningCells = true;
-            UpdateDragCountLabel(pointerEvent.localPosition);
-            MarkDirtyRepaint();
-        }
-        else if (isDragSpanningCells) UpdateDragCountLabel(pointerEvent.localPosition);
-    }
-
-    void OnPointerUp(PointerUpEvent pointerEvent)
-    {
-        if (!isDragArmed || pointerEvent.button != 0) return;
-        bool wasSpanningCells = isDragSpanningCells;
-        Vector2Int anchorCell = dragAnchorCell;
-        List<Vector2Int> cellsToCreate = CellsInDragRectangle();
-        CancelDrag();
-        if (!wasSpanningCells) CellPrimaryClicked?.Invoke(anchorCell);
-        else if (cellsToCreate.Count > 0) cellsDragSelected?.Invoke(cellsToCreate);
-    }
-
-    void OnPointerCaptureOut(PointerCaptureOutEvent captureEvent)
-    {
-        if (isDragArmed) CancelDrag();
-    }
-
-    void OnKeyDown(KeyDownEvent keyEvent)
-    {
-        if (isDragArmed && keyEvent.keyCode == KeyCode.Escape)
-        {
-            CancelDrag();
-            keyEvent.StopPropagation();
-        }
-    }
-
-    void CancelDrag()
-    {
-        bool wasArmed = isDragArmed;
-        isDragArmed = false;
-        isDragSpanningCells = false;
-        dragCountLabel.style.display = DisplayStyle.None;
-        if (wasArmed && this.HasPointerCapture(dragPointerId)) this.ReleasePointer(dragPointerId);
-        MarkDirtyRepaint();
-    }
-
-    Vector2Int CellAtClamped(Vector2 localPosition)
-    {
-        int column = Mathf.Clamp(Mathf.FloorToInt(localPosition.x / CellSizePixels), 0, countX - 1);
-        int row = Mathf.Clamp(Mathf.FloorToInt(localPosition.y / CellSizePixels), 0, countZ - 1);
-        return new Vector2Int(originTile.x + column, originTile.y + (countZ - 1 - row));
-    }
-
-    List<Vector2Int> CellsInDragRectangle()
-    {
-        List<Vector2Int> cells = new List<Vector2Int>();
-        int minX = Mathf.Min(dragAnchorCell.x, dragCurrentCell.x);
-        int maxX = Mathf.Max(dragAnchorCell.x, dragCurrentCell.x);
-        int minZ = Mathf.Min(dragAnchorCell.y, dragCurrentCell.y);
-        int maxZ = Mathf.Max(dragAnchorCell.y, dragCurrentCell.y);
-        for (int cellZ = minZ; cellZ <= maxZ; cellZ++)
-            for (int cellX = minX; cellX <= maxX; cellX++)
-                if (StateOf(new Vector2Int(cellX, cellZ)) == TerrainTileCellState.Empty) cells.Add(new Vector2Int(cellX, cellZ));
-        return cells;
-    }
-
-    void UpdateDragCountLabel(Vector2 localPosition)
-    {
-        int tileCount = CellsInDragRectangle().Count;
-        dragCountLabel.text = tileCount + (tileCount == 1 ? " tile" : " tiles");
-        dragCountLabel.style.left = localPosition.x + 12f;
-        dragCountLabel.style.top = localPosition.y + 12f;
-        dragCountLabel.style.display = DisplayStyle.Flex;
-    }
-
-    void DrawDragRectangle(Painter2D painter)
-    {
-        Vector2 anchorTopLeft = CellTopLeft(dragAnchorCell);
-        Vector2 currentTopLeft = CellTopLeft(dragCurrentCell);
-        Vector2 rectangleTopLeft = new Vector2(Mathf.Min(anchorTopLeft.x, currentTopLeft.x), Mathf.Min(anchorTopLeft.y, currentTopLeft.y));
-        float width = Mathf.Abs(anchorTopLeft.x - currentTopLeft.x) + CellSizePixels;
-        float height = Mathf.Abs(anchorTopLeft.y - currentTopLeft.y) + CellSizePixels;
-        FillRectangle(painter, rectangleTopLeft, width, height, HoverColor);
-        StrokeRectangle(painter, rectangleTopLeft, width, height, PlusColor, 2f);
-    }
-}
-
 public sealed class TerrainTilesPanel : TerrainToolPanel
 {
-    readonly TerrainTileMapElement mapElement = new TerrainTileMapElement();
+    readonly TerrainWorldCanvasElement mapElement = new TerrainWorldCanvasElement();
+    readonly VisualElement biomePickerRow = new VisualElement();
+    readonly Label selectionStatLine;
+    TerrainWorldMap currentMap;
+    TerrainBiome pickedBiome;
+    int strokeUndoGroup;
+    int strokePaintedCellCount;
+    bool strokeAccepted;
     readonly VisualElement mapGroup = new VisualElement();
     readonly VisualElement emptyState = new VisualElement();
     readonly Label overBudgetLabel;
@@ -393,10 +69,27 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
         RefreshStaleLookRow();
 
         mapGroup.AddToClassList("terrain-tilesw-map-group");
-        ScrollView mapScroll = new ScrollView(ScrollViewMode.VerticalAndHorizontal);
-        mapScroll.AddToClassList("terrain-tilesw-map-scroll");
-        mapScroll.Add(mapElement);
-        mapGroup.Add(mapScroll);
+        biomePickerRow.AddToClassList("terrain-world-biome-row");
+        mapGroup.Add(biomePickerRow);
+
+        VisualElement modeRow = TerrainUi.MakeSegmented(new string[] { "Open", "Paint", "Select" }, 0, index => mapElement.Mode = (TerrainWorldCanvasMode)index);
+        modeRow.AddToClassList("terrain-world-mode-row");
+        mapGroup.Add(modeRow);
+
+        mapGroup.Add(mapElement);
+
+        selectionStatLine = TerrainUiLists.MakeStatusLine("0 selected");
+        selectionStatLine.AddToClassList("terrain-world-note");
+        mapGroup.Add(selectionStatLine);
+
+        VisualElement actionRow = new VisualElement();
+        actionRow.AddToClassList("terrain-world-action-row");
+        actionRow.Add(TerrainUi.MakeSecondary("Generate", null, "Create and generate tiles for painted cells that have no tile (selection, or the whole world when nothing is selected)", OnGenerateClicked));
+        actionRow.Add(TerrainUi.MakeSecondary("Reroll", null, "New seed for the selected tiles, regenerated one at a time; locked and hand-authored tiles are skipped and named", OnRerollClicked));
+        actionRow.Add(TerrainUi.MakeSecondary("Lock", null, "Keep the selected cells out of Paint and Reroll", () => OnSetLockedClicked(true)));
+        actionRow.Add(TerrainUi.MakeSecondary("Unlock", null, "Allow Paint and Reroll on the selected cells again", () => OnSetLockedClicked(false)));
+        mapGroup.Add(actionRow);
+
         mapGroup.Add(BuildLegend());
         overBudgetLabel = TerrainUiLists.MakeStatusLine(string.Empty);
         overBudgetLabel.style.display = DisplayStyle.None;
@@ -407,21 +100,191 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
         body.Add(emptyState);
 
         mapElement.StateOfCell = StateOfCell;
+        mapElement.BiomeColourOfCell = BiomeColourOfCell;
+        mapElement.IsCellLocked = IsCellLocked;
         mapElement.CellPrimaryClicked += OnCellPrimaryClicked;
         mapElement.CellSecondaryClicked += OnCellSecondaryClicked;
+        mapElement.CellDoubleClicked += OnCellDoubleClicked;
         mapElement.cellsDragSelected += OnCellsDragSelected;
         mapElement.HoverChanged += OnHoverChanged;
+        mapElement.SelectionChanged += OnSelectionChanged;
+        mapElement.PaintStrokeBegan += OnPaintStrokeBegan;
+        mapElement.PaintCellsVisited += OnPaintCellsVisited;
+        mapElement.PaintStrokeEnded += OnPaintStrokeEnded;
+    }
+
+    Color? BiomeColourOfCell(Vector2Int cell)
+    {
+        TerrainWorldMapCell mapCell;
+        if (currentMap != null && currentMap.TryGetCell(cell, out mapCell) && mapCell.biome != null) return mapCell.biome.mapColour;
+        return null;
+    }
+
+    bool IsCellLocked(Vector2Int cell)
+    {
+        TerrainWorldMapCell mapCell;
+        return currentMap != null && currentMap.TryGetCell(cell, out mapCell) && mapCell.locked;
+    }
+
+    void RebuildBiomePicker()
+    {
+        biomePickerRow.Clear();
+        foreach (TerrainBiome biome in TerrainBiomeAssets.LoadAllBiomes())
+        {
+            TerrainBiome chipBiome = biome;
+            VisualElement chip = new VisualElement();
+            chip.AddToClassList("terrain-world-biome-chip");
+            if (chipBiome == pickedBiome) chip.AddToClassList("terrain-world-biome-chip--selected");
+            VisualElement swatch = new VisualElement();
+            swatch.AddToClassList("terrain-world-biome-swatch");
+            swatch.style.backgroundColor = chipBiome.mapColour;
+            chip.Add(swatch);
+            Label chipLabel = new Label(chipBiome.displayName);
+            chipLabel.AddToClassList("terrain-world-biome-chip-label");
+            chip.Add(chipLabel);
+            chip.RegisterCallback<ClickEvent>(clickEvent =>
+            {
+                pickedBiome = chipBiome;
+                RebuildBiomePicker();
+            });
+            biomePickerRow.Add(chip);
+        }
+    }
+
+    void RefreshMapAndRepaint()
+    {
+        currentMap = TerrainWorldMapAssets.LoadOfTheOpenWorld();
+        TerrainWorldMapAssets.RefreshBiomeOverrides();
+        mapElement.MarkDirtyRepaint();
+    }
+
+    void OnSelectionChanged()
+    {
+        selectionStatLine.text = mapElement.SelectedCells.Count + " selected";
+    }
+
+    void OnPaintStrokeBegan()
+    {
+        strokeAccepted = pickedBiome != null;
+        if (!strokeAccepted)
+        {
+            statusText = "Pick a biome first";
+            RaiseStatusChanged();
+            return;
+        }
+        currentMap = TerrainWorldMapAssets.LoadOrCreateOfTheOpenWorld();
+        strokePaintedCellCount = 0;
+        Undo.IncrementCurrentGroup();
+        strokeUndoGroup = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName("Paint biome");
+    }
+
+    void OnPaintCellsVisited(List<Vector2Int> cells)
+    {
+        if (!strokeAccepted || currentMap == null) return;
+        List<TerrainWorldMapCellChange> changes = TerrainWorldMapLogic.BuildPaintChangeSet(currentMap, cells, pickedBiome);
+        if (changes.Count == 0) return;
+        Undo.RecordObject(currentMap, "Paint biome");
+        TerrainWorldMapLogic.ApplyChangeSet(currentMap, changes);
+        EditorUtility.SetDirty(currentMap);
+        TerrainWorldMapAssets.RefreshBiomeOverrides();
+        strokePaintedCellCount += changes.Count;
+        mapElement.MarkDirtyRepaint();
+    }
+
+    void OnPaintStrokeEnded()
+    {
+        if (!strokeAccepted) return;
+        strokeAccepted = false;
+        Undo.CollapseUndoOperations(strokeUndoGroup);
+        AssetDatabase.SaveAssets();
+        statusText = "Painted " + strokePaintedCellCount + " cells";
+        RaiseStatusChanged();
+    }
+
+    List<Vector2Int> SelectedCellsOrNull()
+    {
+        if (mapElement.SelectedCells.Count == 0) return null;
+        return new List<Vector2Int>(mapElement.SelectedCells);
+    }
+
+    void FinishWorldAction(string resultText)
+    {
+        statusText = resultText;
+        RaiseStatusChanged();
+        RefreshAll();
+    }
+
+    void OnGenerateClicked()
+    {
+        if (currentMap == null)
+        {
+            statusText = "Paint some biomes first";
+            RaiseStatusChanged();
+            return;
+        }
+        FinishWorldAction(TerrainWorldCanvasActions.GenerateMissingTiles(currentMap, SelectedCellsOrNull()).statusText);
+    }
+
+    void OnRerollClicked()
+    {
+        if (currentMap == null) currentMap = TerrainWorldMapAssets.LoadOrCreateOfTheOpenWorld();
+        FinishWorldAction(TerrainWorldCanvasActions.RerollTiles(currentMap, SelectedCellsOrNull()).statusText);
+    }
+
+    void OnSetLockedClicked(bool locked)
+    {
+        List<Vector2Int> selected = SelectedCellsOrNull();
+        if (selected == null || currentMap == null)
+        {
+            statusText = "Select cells first";
+            RaiseStatusChanged();
+            return;
+        }
+        FinishWorldAction(TerrainWorldCanvasActions.SetLocked(currentMap, selected, locked));
+    }
+
+    void OnCellDoubleClicked(Vector2Int cell)
+    {
+        if (StateOfCell(cell) == TerrainTileCellState.Empty) return;
+        for (int offsetX = -1; offsetX <= 1; offsetX++)
+        {
+            for (int offsetZ = -1; offsetZ <= 1; offsetZ++)
+            {
+                Vector2Int neighbour = new Vector2Int(cell.x + offsetX, cell.y + offsetZ);
+                if (StateOfCell(neighbour) != TerrainTileCellState.Empty) OpenTileForEditFromUserAction(neighbour);
+            }
+        }
+        List<Vector2Int> openOutsideBlock = new List<Vector2Int>();
+        foreach (Vector2Int openCoordinate in FindOpenTileCoordinates())
+        {
+            bool insideBlock = Mathf.Abs(openCoordinate.x - cell.x) <= 1 && Mathf.Abs(openCoordinate.y - cell.y) <= 1;
+            if (!insideBlock) openOutsideBlock.Add(openCoordinate);
+        }
+        foreach (Vector2Int coordinate in openOutsideBlock)
+        {
+            TerrainOpenTilesSessionRestore.RecordUserClosedTile("Tile_" + coordinate.x + "_" + coordinate.y);
+            CloseTile(coordinate);
+        }
+        if (SceneView.lastActiveSceneView != null)
+            SceneView.lastActiveSceneView.Frame(new Bounds(new Vector3(cell.x * 100f, 0f, cell.y * 100f), new Vector3(300f, 20f, 300f)), false);
+        RefreshAll();
+    }
+
+    List<Vector2Int> FindOpenTileCoordinates()
+    {
+        return new List<Vector2Int>(openTilesAndDirtyFlag.Keys);
     }
 
     static VisualElement BuildLegend()
     {
         VisualElement legend = new VisualElement();
         legend.AddToClassList("terrain-legend");
-        legend.Add(BuildLegendItem("Empty", TerrainTileMapElement.EmptyColor));
-        legend.Add(BuildLegendItem("Exists", TerrainTileMapElement.ExistsColor));
-        legend.Add(BuildLegendItem("Open", TerrainTileMapElement.OpenColor));
-        legend.Add(BuildLegendItem("Unsaved", TerrainTileMapElement.UnsavedColor));
-        legend.Add(BuildLegendItem("Plus (create)", TerrainTileMapElement.PlusColor));
+        legend.Add(BuildLegendItem("Empty", TerrainWorldCanvasElement.EmptyColor));
+        legend.Add(BuildLegendItem("Exists", TerrainWorldCanvasElement.ExistsColor));
+        legend.Add(BuildLegendItem("Open", TerrainWorldCanvasElement.OpenColor));
+        legend.Add(BuildLegendItem("Unsaved", TerrainWorldCanvasElement.UnsavedColor));
+        legend.Add(BuildLegendItem("Plus (create)", TerrainWorldCanvasElement.PlusColor));
         return legend;
     }
 
@@ -443,6 +306,8 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
         EditorApplication.projectChanged += RefreshAll;
         TerrainLookApplier.StaleTilesChanged -= RefreshStaleLookRow;
         TerrainLookApplier.StaleTilesChanged += RefreshStaleLookRow;
+        Undo.undoRedoPerformed -= RefreshMapAndRepaint;
+        Undo.undoRedoPerformed += RefreshMapAndRepaint;
         if (refreshTimer == null) refreshTimer = schedule.Execute(RefreshOpenTiles).Every(500);
         else refreshTimer.Resume();
         RefreshAll();
@@ -452,6 +317,7 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
     {
         EditorApplication.projectChanged -= RefreshAll;
         TerrainLookApplier.StaleTilesChanged -= RefreshStaleLookRow;
+        Undo.undoRedoPerformed -= RefreshMapAndRepaint;
         if (refreshTimer != null) refreshTimer.Pause();
     }
 
@@ -464,6 +330,8 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
             worldTilesX = profile.worldTilesX;
             worldTilesZ = profile.worldTilesZ;
         }
+        currentMap = TerrainWorldMapAssets.LoadOfTheOpenWorld();
+        RebuildBiomePicker();
         mapElement.Configure(worldOriginTile, worldTilesX, worldTilesZ);
 
         tilesWithSceneAsset.Clear();
@@ -531,6 +399,9 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
             Vector2Int cell = mapElement.HoveredCell;
             string stateName = StateOfCell(cell) == TerrainTileCellState.Empty ? "empty" : StateOfCell(cell) == TerrainTileCellState.Exists ? "exists" : "open";
             statusText = "(" + cell.x + ", " + cell.y + ") " + stateName;
+            TerrainWorldMapCell hoveredMapCell;
+            if (currentMap != null && currentMap.TryGetCell(cell, out hoveredMapCell) && hoveredMapCell.biome != null)
+                statusText += "  " + hoveredMapCell.biome.displayName;
             TerrainTileBudgetResult budget;
             if (TerrainBudgetCheck.TryEvaluateByCoordinate(cell, out budget)) statusText += "  " + budget.summary;
         }
