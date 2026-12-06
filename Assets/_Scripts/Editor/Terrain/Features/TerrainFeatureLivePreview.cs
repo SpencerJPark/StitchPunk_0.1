@@ -83,6 +83,105 @@ public static class TerrainFeatureLivePreview
         }
     }
 
+    public static List<TerrainPlacementResult> FinalPlanFor(Component feature)
+    {
+        List<TerrainPlacementResult> plan = new List<TerrainPlacementResult>();
+        TerrainArea area = feature as TerrainArea;
+        TerrainPath path = feature as TerrainPath;
+        if (area != null)
+        {
+            TerrainFeatureRecipe areaRecipe = area.recipe as TerrainFeatureRecipe;
+            if (areaRecipe == null) return plan;
+            List<Vector2> outlineLocalXZ = BuildAreaOutlineLocalXZ(area);
+            if (outlineLocalXZ.Count < 3) return plan;
+
+            TerrainFillPlacer fillPlacer = areaRecipe.placer as TerrainFillPlacer;
+            TerrainRowsPlacer rowsPlacer = areaRecipe.placer as TerrainRowsPlacer;
+            if (fillPlacer != null)
+            {
+                List<float> weights = new List<float>(areaRecipe.placeables.Count);
+                for (int placeableIndex = 0; placeableIndex < areaRecipe.placeables.Count; placeableIndex++)
+                {
+                    weights.Add(areaRecipe.placeables[placeableIndex].weight);
+                }
+                plan = TerrainFeaturePlacement.PlanFill(outlineLocalXZ, fillPlacer, weights, area.seed);
+            }
+            else if (rowsPlacer != null)
+            {
+                plan = TerrainFeaturePlacement.PlanRows(outlineLocalXZ, rowsPlacer, areaRecipe.placeables.Count, area.seed);
+            }
+            else
+            {
+                return plan;
+            }
+        }
+        else if (path != null && path.recipe != null)
+        {
+            TerrainAlongPathPlacer alongPathPlacer = path.recipe.placer as TerrainAlongPathPlacer;
+            if (alongPathPlacer == null) return plan;
+            List<int> edgeStartKnotIndices = new List<int>();
+            List<Vector2> polylineLocalXZ = BuildPathPolylineLocalXZ(path, edgeStartKnotIndices);
+            if (polylineLocalXZ.Count < 2) return plan;
+
+            List<int> gapEdgeIndices = new List<int>();
+            for (int edgeIndex = 0; edgeIndex < edgeStartKnotIndices.Count; edgeIndex++)
+            {
+                if (path.gapKnotIndices.Contains(edgeStartKnotIndices[edgeIndex])) gapEdgeIndices.Add(edgeIndex);
+            }
+            plan = TerrainFeaturePlacement.PlanAlongPath(polylineLocalXZ, path.closedLoop, gapEdgeIndices, alongPathPlacer, path.recipe.placeables.Count, path.seed);
+        }
+        else
+        {
+            return plan;
+        }
+
+        return TerrainFeatureEditApplier.Apply(plan, feature.GetComponent<TerrainFeatureEdits>());
+    }
+
+    private static List<Vector2> BuildAreaOutlineLocalXZ(TerrainArea area)
+    {
+        List<Vector2> worldOutline = area.OutlineWorldXZ(2f);
+        List<Vector2> localOutline = new List<Vector2>(worldOutline.Count);
+        for (int outlineIndex = 0; outlineIndex < worldOutline.Count; outlineIndex++)
+        {
+            Vector3 localPoint = area.transform.InverseTransformPoint(new Vector3(worldOutline[outlineIndex].x, area.transform.position.y, worldOutline[outlineIndex].y));
+            localOutline.Add(new Vector2(localPoint.x, localPoint.z));
+        }
+        return localOutline;
+    }
+
+    // Same chord sampling as TerrainPathBaker.BuildLocalPolyline so live ids match the baked ones.
+    private static List<Vector2> BuildPathPolylineLocalXZ(TerrainPath path, List<int> edgeStartKnotIndices)
+    {
+        List<Vector2> polyline = new List<Vector2>();
+        UnityEngine.Splines.SplineContainer container = path.Container;
+        if (container == null || container.Splines.Count == 0 || container.Splines[0].Count < 2) return polyline;
+
+        UnityEngine.Splines.Spline spline = new UnityEngine.Splines.Spline(container.Splines[0]);
+        spline.Closed = path.closedLoop;
+        float worldScale = Mathf.Max(0.0001f, Mathf.Max(Mathf.Abs(path.transform.lossyScale.x), Mathf.Abs(path.transform.lossyScale.z)));
+        int curveCount = path.closedLoop ? spline.Count : spline.Count - 1;
+        for (int curveIndex = 0; curveIndex < curveCount; curveIndex++)
+        {
+            UnityEngine.Splines.BezierCurve curve = spline.GetCurve(curveIndex);
+            float curveLengthMetres = UnityEngine.Splines.CurveUtility.ApproximateLength(curve) * worldScale;
+            int chordCount = Mathf.Max(1, Mathf.CeilToInt(curveLengthMetres / 2f));
+            for (int chordIndex = 0; chordIndex < chordCount; chordIndex++)
+            {
+                Unity.Mathematics.float3 point = UnityEngine.Splines.CurveUtility.EvaluatePosition(curve, chordIndex / (float)chordCount);
+                polyline.Add(new Vector2(point.x, point.z));
+                edgeStartKnotIndices.Add(curveIndex);
+            }
+        }
+
+        if (!path.closedLoop)
+        {
+            Unity.Mathematics.float3 lastPoint = UnityEngine.Splines.CurveUtility.EvaluatePosition(spline.GetCurve(curveCount - 1), 1f);
+            polyline.Add(new Vector2(lastPoint.x, lastPoint.z));
+        }
+        return polyline;
+    }
+
     public static int Unbake(Component feature)
     {
         string featureId = GetFeatureId(feature);
