@@ -92,6 +92,17 @@ public static class GrassCardPlacement
 
                 if (!GrassCoverGrid.TryGetLayerAndArea(coverTileCoordinates, coverCells, candidate, out int tileSlotIndex, out byte layerIndex, out byte areaId)) continue;
                 if (layerIndex >= LayerCount) continue;
+
+                Color32 cardTint = new Color32(255, 255, 255, 0);
+                if (GrassParcelCode.TryDecode(areaId, out int rowDirectionIndex, out int toneIndex))
+                {
+                    // Wheat only: the draw happens inside this branch so cards of old grids keep their random sequence.
+                    float rowJitter = random.NextFloat() - 0.5f;
+                    candidate = GrassParcelCode.SnapOntoRow(candidate, GrassParcelCode.RowDirectionOf(rowDirectionIndex), rowJitter);
+                    if (!GrassCoverGrid.TryGetLayerAndArea(coverTileCoordinates, coverCells, candidate, out tileSlotIndex, out layerIndex, out areaId)) continue;
+                    if (layerIndex >= LayerCount) continue;
+                    cardTint = GrassParcelCode.TintOf(toneIndex);
+                }
                 GrassLayerPlacement layer = layerSettings[tileSlotIndex * LayerCount + layerIndex];
                 if (layer.enabled == 0 || layer.cardsPerSquareMetre <= 0f) continue;
 
@@ -113,7 +124,7 @@ public static class GrassCardPlacement
 
                 float4 cardData = new float4(slice, 0.85f + 0.3f * sizeRoll, randomValue, layer.plantId);
                 float3 root = new float3(candidate.x, groundHeight, candidate.y);
-                Color32 reservedTint = new Color32(255, 255, 255, 0);
+                Color32 reservedTint = cardTint;
 
                 int vertexBase = cardCount * VerticesPerCard;
                 vertices[vertexBase + 0] = new GrassCardVertex { position = root, color = reservedTint, corner = new float2(-0.5f, 0f), cardData = cardData };
