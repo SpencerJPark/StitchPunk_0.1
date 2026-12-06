@@ -1,0 +1,21 @@
+# SDF grass and wheat test (2026-12-06)
+
+Owner question: would distance-field sheets work for the environment, and what does a black outline look like at
+several zooms? This was a runtime-only test in `GrassSandbox.unity` play. Nothing was added to the game.
+
+How it was made: the live plant atlas (`GroundPlantSet_Default_Atlas`, 21 slices of 64 x 192) was read out, each slice
+baked to a distance field at the same size, and the carpet material's shader swapped for an in-memory copy of
+`Painted/Grass` that reads the field (`SdfGrassTest.shader.txt`, kept here for reference only).
+
+Each sheet has four panels: now, distance field, outline with a fixed width in the world (1.2 texels), outline with a
+fixed width on screen (1.5 px). Sheets: `sheet_<wheat|meadow>_<close|game|far>.png`. `crop_*_close.png` are 1:1 crops.
+
+What it shows:
+- The distance field alone looks the same at gameplay distance and replaces the stair steps with smooth edges up close.
+- An outline costs nothing extra: it is the same field read at a second threshold, and its width is a material value.
+- Every card gets its own outline, so the tone patches that read as one mass today break into separate leaves.
+  Wheat keeps its look; the meadow turns into scales and gets darker from far away.
+- A width fixed on screen stays light at every zoom. A width fixed in the world is heavy up close and fills in from far.
+
+Not done: no cost measured, no outline fade with distance, wind and trample not looked at, and the test shader is not
+in the project.
