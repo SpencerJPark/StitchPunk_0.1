@@ -53,6 +53,15 @@ namespace DotsAnimationToolkit.Editor
         [Tooltip("Project-relative path the packed PNG is written to. Re-baking overwrites it in place, preserving the GUID.")]
         public string outputAssetPath = string.Empty;
 
+        [Tooltip("Bake every wired channel as a signed distance field (0.5 = edge) instead of a plain mask.")]
+        public bool outputAsSignedDistanceField;
+
+        [Tooltip("Flipbook columns and rows. The distance field is computed per cell so it never bleeds across a cell border.")]
+        public Vector2Int flipbookCellCount = Vector2Int.one;
+
+        [Tooltip("1, 2 or 4: how much larger the composed masks are than the baked distance field.")]
+        public int sourcePixelsPerOutputPixel = 2;
+
         [Tooltip("Canvas positions of the source nodes, restored when the recipe is loaded.")]
         public List<SourceNodeLayout> sourceLayouts = new List<SourceNodeLayout>();
 
@@ -118,6 +127,9 @@ namespace DotsAnimationToolkit.Editor
 
             resolution.x = Mathf.Max(1, resolution.x);
             resolution.y = Mathf.Max(1, resolution.y);
+            flipbookCellCount.x = Mathf.Max(1, flipbookCellCount.x);
+            flipbookCellCount.y = Mathf.Max(1, flipbookCellCount.y);
+            sourcePixelsPerOutputPixel = sourcePixelsPerOutputPixel >= 4 ? 4 : sourcePixelsPerOutputPixel >= 2 ? 2 : 1;
         }
 
         public PackRequest ToPackRequest()
@@ -126,6 +138,9 @@ namespace DotsAnimationToolkit.Editor
             {
                 resolution = resolution,
                 outputAssetPath = outputAssetPath,
+                outputAsSignedDistanceField = outputAsSignedDistanceField,
+                flipbookCellCount = flipbookCellCount,
+                sourcePixelsPerOutputPixel = sourcePixelsPerOutputPixel,
                 channels = new PackChannelBinding[PackChannelIndex.Count]
             };
 
