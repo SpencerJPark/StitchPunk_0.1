@@ -431,3 +431,15 @@ materials). Where it shows today: BiomeWorld (per-tile palettes written). Random
 carpet's single palette (Farmland), so their forest tiles keep growing grass until
 `GrassWorldSetup.WritePalettesIntoTileDataOfOpenWorldAndReport()` is run in each: do that next sitting and capture a forest
 tile before and after. Not captured this time (another session's scene is open in the Editor).
+
+## Entry 8 (2026-12-05): third sitting, in progress
+
+**Entry 7's next step was wrong and was NOT run.** It said to run `WritePalettesIntoTileDataOfOpenWorldAndReport()` in RandomWorld
+and TerrainWorld so their forest tiles stop growing grass. Read from the tile scenes on disk:
+- RandomWorld: all 25 tiles wear `TP_EdgeMock`, which has no plant on any layer. Writing per-tile palettes there would remove ALL
+  grass from the world (entry 6's own trap). No tile wears `Palette_Forest`.
+- TerrainWorld (`Assets/Terrain/TestWorld`): all 49 tiles have no palette, so the step would skip every tile.
+- `Palette_Forest` is worn only by three BiomeWorld tiles (`Tile_-1_-1`, `Tile_0_-1`, `Tile_0_1`) and by `Biome_Forest`, where
+  entry 7's change already applies. Any world generated with biomes from now on gets it too.
+- In both older worlds the carpet's palette is `Palette_Farmland`, whose forest LAYER has no plant: forest ground there grows
+  nothing already. Decided in place of an owner call: both worlds keep falling back to the carpet's palette (no visible change).
