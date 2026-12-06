@@ -69,6 +69,9 @@ public class TerrainGenerationProfile : ScriptableObject
 {
     public int seed = 1;
 
+    [Tooltip("Removes speckle and inserts buffer layers on the 2 m edge lattice in the generated ground mask. None = no cleanup.")]
+    public TerrainEdgePairTable edgeCleanupTable;
+
     public List<TerrainHeightLayer> heightLayers = new List<TerrainHeightLayer>
     {
         new TerrainHeightLayer { frequencyPerMetre = 0.01f, amplitudeMetres = 3f, octaves = 4, lacunarity = 2f, gain = 0.5f }
