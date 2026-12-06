@@ -105,35 +105,5 @@ namespace StitchPunk.Tests
                 foreach (TerrainBiome biome in biomes) Object.DestroyImmediate(biome);
             }
         }
-
-        [Test]
-        public void TintedOwnGroundScaledByTheRatioEqualsTheNeighbourTintedGround()
-        {
-            Color ownAverage = new Color(0.4f, 0.5f, 0.2f, 1f) * new Color(1f, 1f, 1f, 1f);
-            Color otherAverage = new Color(0.4f, 0.5f, 0.2f, 1f) * new Color(0.5f, 0.8f, 1f, 1f);
-            Vector4 ratio = TerrainBiomeBorderBaker.ColourRatioOfAverages(ownAverage, otherAverage);
-            Assert.AreEqual(otherAverage.r, ownAverage.r * ratio.x, 0.0001f);
-            Assert.AreEqual(otherAverage.g, ownAverage.g * ratio.y, 0.0001f);
-            Assert.AreEqual(otherAverage.b, ownAverage.b * ratio.z, 0.0001f);
-        }
-
-        [Test]
-        public void SameTextureWithDifferentTintStillGetsATintRatio()
-        {
-            Texture2D sharedTexture = new Texture2D(4, 4, TextureFormat.RGBA32, false, true);
-            sharedTexture.SetPixels(new Color[16].Select(delegate (Color unused) { return Color.white; }).ToArray());
-            sharedTexture.Apply();
-            try
-            {
-                TerrainPaletteLayer ownLayer = new TerrainPaletteLayer { layerTexture = sharedTexture, tint = Color.white };
-                TerrainPaletteLayer otherLayer = new TerrainPaletteLayer { layerTexture = sharedTexture, tint = new Color(0.5f, 0.5f, 0.5f, 1f) };
-                Vector4 ratio = TerrainBiomeBorderBaker.ColourRatio(ownLayer, otherLayer);
-                Assert.AreEqual(0.5f, ratio.x, 0.02f, "a differing tint must change the ratio even when both palettes share the texture");
-            }
-            finally
-            {
-                Object.DestroyImmediate(sharedTexture);
-            }
-        }
     }
 }

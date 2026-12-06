@@ -52,16 +52,22 @@ Shader "Painted/Ground"
         // A tile a biome border runs through: the mask says where the second biome is, the tints turn each slot's colour into that biome's. Baked by TerrainBiomeBorderBaker.
         [Toggle(_GROUND_BIOME_BORDER)] _GroundBiomeBorder ("Biome border inside this tile", Float) = 0
         [NoScaleOffset] _BiomeMask ("Second biome mask (R, 0.5 = border)", 2D) = "black" {}
-        _BiomeLayerTintBase ("Second biome colour ratio: base (linear, not a colour)", Vector) = (1, 1, 1, 1)
-        _BiomeLayerTintR ("Second biome colour ratio: R layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
-        _BiomeLayerTintG ("Second biome colour ratio: G layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
-        _BiomeLayerTintB ("Second biome colour ratio: B layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
-        _BiomeLayerTintA ("Second biome colour ratio: special 1 (linear, not a colour)", Vector) = (1, 1, 1, 1)
-        _BiomeSecondLayerTintBase ("Third biome colour ratio: base (linear, not a colour)", Vector) = (1, 1, 1, 1)
-        _BiomeSecondLayerTintR ("Third biome colour ratio: R layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
-        _BiomeSecondLayerTintG ("Third biome colour ratio: G layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
-        _BiomeSecondLayerTintB ("Third biome colour ratio: B layer (linear, not a colour)", Vector) = (1, 1, 1, 1)
-        _BiomeSecondLayerTintA ("Third biome colour ratio: special 1 (linear, not a colour)", Vector) = (1, 1, 1, 1)
+        [NoScaleOffset] _GroundLayersOther ("Other biome ground layers (same slice order)", 2DArray) = "" {}
+        _OtherLayerTint0 ("Other biome dirt tint (linear)", Vector) = (1, 1, 1, 1)
+        _OtherLayerTint1 ("Other biome grass tint (linear)", Vector) = (1, 1, 1, 1)
+        _OtherLayerTint2 ("Other biome forest tint (linear)", Vector) = (1, 1, 1, 1)
+        _OtherLayerTint3 ("Other biome stone tint (linear)", Vector) = (1, 1, 1, 1)
+        _OtherLayerTint4 ("Other biome special 1 tint (linear)", Vector) = (1, 1, 1, 1)
+        _OtherTileSizes ("Other biome tile size in metres (Base, R, G, B)", Vector) = (12, 10, 14, 12)
+        _OtherLayerATileMetres ("Other biome special 1 tile size in metres", Float) = 10
+        [NoScaleOffset] _GroundLayersOtherSecond ("Third biome ground layers", 2DArray) = "" {}
+        _OtherSecondLayerTint0 ("Third biome dirt tint (linear)", Vector) = (1, 1, 1, 1)
+        _OtherSecondLayerTint1 ("Third biome grass tint (linear)", Vector) = (1, 1, 1, 1)
+        _OtherSecondLayerTint2 ("Third biome forest tint (linear)", Vector) = (1, 1, 1, 1)
+        _OtherSecondLayerTint3 ("Third biome stone tint (linear)", Vector) = (1, 1, 1, 1)
+        _OtherSecondLayerTint4 ("Third biome special 1 tint (linear)", Vector) = (1, 1, 1, 1)
+        _OtherSecondTileSizes ("Third biome tile size in metres (Base, R, G, B)", Vector) = (12, 10, 14, 12)
+        _OtherSecondLayerATileMetres ("Third biome special 1 tile size in metres", Float) = 10
         _BiomeSecondOtherPresent ("Second biome mask has a third biome in green", Float) = 0
 
         [Header(Splat source)]
@@ -187,16 +193,20 @@ Shader "Painted/Ground"
             float4 _GroundLayerPlantIdSpecial;
             float  _GroundSpecial1;
             float  _GroundBiomeBorder;
-            float4 _BiomeLayerTintBase;
-            float4 _BiomeLayerTintR;
-            float4 _BiomeLayerTintG;
-            float4 _BiomeLayerTintB;
-            float4 _BiomeLayerTintA;
-            float4 _BiomeSecondLayerTintBase;
-            float4 _BiomeSecondLayerTintR;
-            float4 _BiomeSecondLayerTintG;
-            float4 _BiomeSecondLayerTintB;
-            float4 _BiomeSecondLayerTintA;
+            float4 _OtherLayerTint0;
+            float4 _OtherLayerTint1;
+            float4 _OtherLayerTint2;
+            float4 _OtherLayerTint3;
+            float4 _OtherLayerTint4;
+            float4 _OtherTileSizes;
+            float  _OtherLayerATileMetres;
+            float4 _OtherSecondLayerTint0;
+            float4 _OtherSecondLayerTint1;
+            float4 _OtherSecondLayerTint2;
+            float4 _OtherSecondLayerTint3;
+            float4 _OtherSecondLayerTint4;
+            float4 _OtherSecondTileSizes;
+            float  _OtherSecondLayerATileMetres;
             float  _BiomeSecondOtherPresent;
             float4 _SplatBounds;
             float4 _TerraceCornerOrigin;
@@ -355,6 +365,9 @@ Shader "Painted/Ground"
             // The array's own import settings (trilinear, repeat, aniso 4) are the one sampler for every ground, ink-detail, fringe and cliff tap.
             TEXTURE2D_ARRAY(_GroundLayers); SAMPLER(sampler_GroundLayers);
             TEXTURE2D(_BiomeMask);
+            // Other biomes' real ground: sampled with sampler_GroundLayers, so no new sampler state.
+            TEXTURE2D_ARRAY(_GroundLayersOther);
+            TEXTURE2D_ARRAY(_GroundLayersOtherSecond);
             TEXTURE2D(_CliffTex);
             TEXTURE2D(_WallFieldTex);
             TEXTURE2D(_EdgeBandSlabTex);
@@ -614,6 +627,35 @@ Shader "Painted/Ground"
                 return layerColour * (half3)layerTint.rgb;
             }
 
+            #if defined(_GROUND_BIOME_BORDER)
+            // Same anti-tiling and ink flattening as InkedLayer, on another biome's ground array with its own tile size and tint.
+            half3 OtherBiomeInkedLayer(TEXTURE2D_ARRAY_PARAM(otherArray, otherSampler), int slice, float4 layerTint,
+                                       TEXTURE2D_PARAM(detailTex, detailSamp), float2 wxz, float tileSize, float detailTileMetres, half patchMask)
+            {
+                float3 c;
+            #if defined(_SECOND_SAMPLE)
+                const float2x2 rotation = float2x2(0.7986, -0.6018, 0.6018, 0.7986);
+                float2 uv = wxz / max(tileSize, 0.01);
+                float3 first = SAMPLE_TEXTURE2D_ARRAY(otherArray, otherSampler, uv, slice).rgb;
+                float2 uvSecond = mul(rotation, uv) * _SecondScale + float2(0.37, 0.71);
+                float3 second = SAMPLE_TEXTURE2D_ARRAY(otherArray, otherSampler, uvSecond, slice).rgb;
+                c = lerp(first, second, patchMask);
+            #else
+                c = SAMPLE_TEXTURE2D_ARRAY(otherArray, otherSampler, wxz / max(tileSize, 0.01), slice).rgb;
+            #endif
+                half3 layerColour = (half3)c;
+            #if defined(STITCH_INK_LOOK)
+                half3 flatLocalColour = (half3)SAMPLE_TEXTURE2D_ARRAY_LOD(otherArray, otherSampler, float2(0.5, 0.5), slice, 14).rgb;
+                layerColour = lerp(layerColour, flatLocalColour, (half)_StitchInkDetailParams.w);
+                half3 detail = Layer(TEXTURE2D_ARGS(detailTex, detailSamp), wxz, detailTileMetres, patchMask);
+                layerColour *= lerp(1.0h, detail.g * 2.0h, (half)_StitchInkDetailParams.y);
+                layerColour *= 1.0h - detail.b * (half)_StitchInkDetailParams.z * 0.25h;
+                layerColour = lerp(layerColour, layerColour * (half3)_StitchInkColor.rgb, saturate(detail.r * (half)_StitchInkDetailParams.x));
+            #endif
+                return layerColour * (half3)layerTint.rgb;
+            }
+            #endif
+
             half4 frag(Varyings IN) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
@@ -662,7 +704,7 @@ Shader "Painted/Ground"
             #endif
             #if defined(_GROUND_BIOME_BORDER) && defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
                 // Second biome: its edge is drawn by the same 16-case set on its own 2 m lattice, and it costs four mask taps and one atlas tap.
-                // No second set of ground textures is sampled: each slot's colour is scaled to the other palette's average for that slot.
+                // Each slot is then drawn from the other palette's own array (its tile sizes and tints), blended by this coverage.
                 float2 biomeBorderCellCoordinate = wxz * 0.5;
                 float2 biomeBorderCellOrigin = floor(biomeBorderCellCoordinate) * 2.0;
                 float2 biomeBorderMaskScale = 1.0 / max(_SplatBounds.zw, 0.001);
@@ -676,14 +718,20 @@ Shader "Painted/Ground"
                 PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasR, sampler_linear_clamp, biomeBorderCorners, biomeBorderCellCoordinate, 89.0,
                                                     float3(1, 1, 1), float3(0, 0, 0), 0.0, 0.0,
                                                     biomeBorderUnusedColour, biomeBorderUnusedInk, biomeBorderUnusedRim, secondBiomeCoverage);
-                col *= lerp(float3(1, 1, 1), _BiomeLayerTintBase.rgb, secondBiomeCoverage);
+                // Where the mask says another biome, each slot is that biome's real ground; the tile's own splat still picks the slot.
+                float3 OtherDirt = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOther, sampler_GroundLayers), 0, _OtherLayerTint0, TEXTURE2D_ARGS(_StitchInkDetailBaseTex, sampler_GroundLayers), wxz, _OtherTileSizes.x, _StitchInkDetailTileMetres.x, patchMask);
+                float3 OtherLayerR = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOther, sampler_GroundLayers), 1, _OtherLayerTint1, TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_GroundLayers), wxz, _OtherTileSizes.y, _StitchInkDetailTileMetres.y, patchMask);
+                float3 OtherLayerG = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOther, sampler_GroundLayers), 2, _OtherLayerTint2, TEXTURE2D_ARGS(_StitchInkDetailGTex, sampler_GroundLayers), wxz, _OtherTileSizes.z, _StitchInkDetailTileMetres.z, patchMask);
+                float3 OtherLayerB = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOther, sampler_GroundLayers), 3, _OtherLayerTint3, TEXTURE2D_ARGS(_StitchInkDetailBTex, sampler_GroundLayers), wxz, _OtherTileSizes.w, _StitchInkDetailTileMetres.w, patchMask);
+                col = lerp(col, OtherDirt, secondBiomeCoverage);
                 dirtLayerColour = col;
-                layerRColour *= lerp(float3(1, 1, 1), _BiomeLayerTintR.rgb, secondBiomeCoverage);
-                layerGColour *= lerp(float3(1, 1, 1), _BiomeLayerTintG.rgb, secondBiomeCoverage);
-                layerBColour *= lerp(float3(1, 1, 1), _BiomeLayerTintB.rgb, secondBiomeCoverage);
-              #if defined(_GROUND_SPECIAL1)
-                layerAColour *= lerp(float3(1, 1, 1), _BiomeLayerTintA.rgb, secondBiomeCoverage);
-              #endif
+                layerRColour = lerp(layerRColour, OtherLayerR, secondBiomeCoverage);
+                layerGColour = lerp(layerGColour, OtherLayerG, secondBiomeCoverage);
+                layerBColour = lerp(layerBColour, OtherLayerB, secondBiomeCoverage);
+                #if defined(_GROUND_SPECIAL1)
+                float3 OtherLayerA = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOther, sampler_GroundLayers), 4, _OtherLayerTint4, TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_GroundLayers), wxz, max(_OtherLayerATileMetres, 0.1), _StitchInkDetailTileMetres.y, patchMask);
+                layerAColour = lerp(layerAColour, OtherLayerA, secondBiomeCoverage);
+                #endif
                 float secondBiomeCoverageGreen = 0.0;
                 if (_BiomeSecondOtherPresent > 0.5)
                 {
@@ -691,14 +739,19 @@ Shader "Painted/Ground"
                     PaintedTransitionTileCoverage_float(_GroundEdgeTileAtlasR, sampler_linear_clamp, biomeBorderCornersSecond, biomeBorderCellCoordinate, 89.0,
                                                         float3(1, 1, 1), float3(0, 0, 0), 0.0, 0.0,
                                                         biomeSecondUnusedColour, biomeSecondUnusedInk, biomeSecondUnusedRim, secondBiomeCoverageGreen);
-                    col *= lerp(float3(1, 1, 1), _BiomeSecondLayerTintBase.rgb, secondBiomeCoverageGreen);
+                    float3 OtherSecondDirt = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOtherSecond, sampler_GroundLayers), 0, _OtherSecondLayerTint0, TEXTURE2D_ARGS(_StitchInkDetailBaseTex, sampler_GroundLayers), wxz, _OtherSecondTileSizes.x, _StitchInkDetailTileMetres.x, patchMask);
+                    float3 OtherSecondLayerR = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOtherSecond, sampler_GroundLayers), 1, _OtherSecondLayerTint1, TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_GroundLayers), wxz, _OtherSecondTileSizes.y, _StitchInkDetailTileMetres.y, patchMask);
+                    float3 OtherSecondLayerG = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOtherSecond, sampler_GroundLayers), 2, _OtherSecondLayerTint2, TEXTURE2D_ARGS(_StitchInkDetailGTex, sampler_GroundLayers), wxz, _OtherSecondTileSizes.z, _StitchInkDetailTileMetres.z, patchMask);
+                    float3 OtherSecondLayerB = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOtherSecond, sampler_GroundLayers), 3, _OtherSecondLayerTint3, TEXTURE2D_ARGS(_StitchInkDetailBTex, sampler_GroundLayers), wxz, _OtherSecondTileSizes.w, _StitchInkDetailTileMetres.w, patchMask);
+                    col = lerp(col, OtherSecondDirt, secondBiomeCoverageGreen);
                     dirtLayerColour = col;
-                    layerRColour *= lerp(float3(1, 1, 1), _BiomeSecondLayerTintR.rgb, secondBiomeCoverageGreen);
-                    layerGColour *= lerp(float3(1, 1, 1), _BiomeSecondLayerTintG.rgb, secondBiomeCoverageGreen);
-                    layerBColour *= lerp(float3(1, 1, 1), _BiomeSecondLayerTintB.rgb, secondBiomeCoverageGreen);
-                  #if defined(_GROUND_SPECIAL1)
-                    layerAColour *= lerp(float3(1, 1, 1), _BiomeSecondLayerTintA.rgb, secondBiomeCoverageGreen);
-                  #endif
+                    layerRColour = lerp(layerRColour, OtherSecondLayerR, secondBiomeCoverageGreen);
+                    layerGColour = lerp(layerGColour, OtherSecondLayerG, secondBiomeCoverageGreen);
+                    layerBColour = lerp(layerBColour, OtherSecondLayerB, secondBiomeCoverageGreen);
+                    #if defined(_GROUND_SPECIAL1)
+                    float3 OtherSecondLayerA = OtherBiomeInkedLayer(TEXTURE2D_ARRAY_ARGS(_GroundLayersOtherSecond, sampler_GroundLayers), 4, _OtherSecondLayerTint4, TEXTURE2D_ARGS(_StitchInkDetailRTex, sampler_GroundLayers), wxz, max(_OtherSecondLayerATileMetres, 0.1), _StitchInkDetailTileMetres.y, patchMask);
+                    layerAColour = lerp(layerAColour, OtherSecondLayerA, secondBiomeCoverageGreen);
+                    #endif
                 }
             #endif
                 float  ink = 0, rim = 0;
