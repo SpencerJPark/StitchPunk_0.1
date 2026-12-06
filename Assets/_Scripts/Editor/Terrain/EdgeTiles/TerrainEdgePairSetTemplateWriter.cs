@@ -1,34 +1,49 @@
 #if UNITY_EDITOR
+using System;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 public static class TerrainEdgePairSetTemplateWriter
 {
     const string TemplateSourcePath = "Docs/Terrain/EdgeTile_Template_16Case.png";
     const string PairSetRootFolder = "Assets/Textures/Terrain/EdgeTiles";
+    const string MenuRoot = "Stitch Punk/Terrain/Dev/Edge Tiles/New Pair Set/";
 
-    [MenuItem("Stitch Punk/Terrain/Edge Tiles/New Pair Set/Grass over Stone")]
-    static void WriteGrassOverStone()
+    // Draw order: a layer is drawn over every layer listed before it.
+    static readonly string[] LayerDrawOrder = { "Dirt", "Grass", "Forest", "Stone" };
+
+    [MenuItem(MenuRoot + "Stone over Grass")]
+    static void WriteStoneOverGrass()
     {
-        WritePairSetTemplate("Grass", "Stone");
+        WritePairSetTemplate("Stone", "Grass");
     }
 
-    [MenuItem("Stitch Punk/Terrain/Edge Tiles/New Pair Set/Grass over Dirt")]
+    [MenuItem(MenuRoot + "Grass over Dirt")]
     static void WriteGrassOverDirt()
     {
         WritePairSetTemplate("Grass", "Dirt");
     }
 
-    [MenuItem("Stitch Punk/Terrain/Edge Tiles/New Pair Set/Forest over Stone")]
-    static void WriteForestOverStone()
+    [MenuItem(MenuRoot + "Stone over Forest")]
+    static void WriteStoneOverForest()
     {
-        WritePairSetTemplate("Forest", "Stone");
+        WritePairSetTemplate("Stone", "Forest");
     }
 
     // Returns the asset path of the new template, or the existing file's path if one is already there (never overwritten).
+    // Returns null (after logging why) when the pair is invalid or the template source is missing.
     public static string WritePairSetTemplate(string upperName, string lowerName)
     {
+        int upperOrder = Array.IndexOf(LayerDrawOrder, upperName);
+        int lowerOrder = Array.IndexOf(LayerDrawOrder, lowerName);
+        if (upperOrder < 0 || lowerOrder < 0 || lowerOrder >= upperOrder)
+        {
+            Debug.LogError("\"" + upperName + " over " + lowerName + "\" can never appear: the lower ground must be drawn below the upper one (Dirt, Grass, Forest, Stone). Try \"" + lowerName + " over " + upperName + "\".");
+            return null;
+        }
+
         string pairName = upperName + "Over" + lowerName;
         string folderAssetPath = PairSetRootFolder + "/" + pairName;
         string assetPath = folderAssetPath + "/T_Edge_" + pairName + "_v1.png";
