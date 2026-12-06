@@ -12,6 +12,7 @@ public static class TerrainStrategicGroundProxy
     private const string SplatBoundsProperty = "_SplatBounds";
     private const string RoadSignedDistanceProperty = "_RoadSdfMap";
     private const string StrategicProxyProperty = "_StrategicProxy";
+    private const int MaximumBiomeMaskPixels = 512;
     private static readonly Rect FlippedSourceRect = new Rect(0f, 1f, 1f, -1f);
 
     public static Dictionary<Vector2Int, TerrainTile> CollectTilesOfOpenScene()
@@ -27,12 +28,17 @@ public static class TerrainStrategicGroundProxy
     // The tile nearest the chunk centre that has a real ground material; null when no tile renders with Painted/Ground.
     public static Material FindTemplateGroundMaterial(IReadOnlyDictionary<Vector2Int, TerrainTile> tiles, Vector2 chunkCentreMetres)
     {
-        Material best = null;
+        TerrainTile templateTile = FindTemplateTile(tiles, chunkCentreMetres);
+        return templateTile != null ? GroundMaterialOf(templateTile) : null;
+    }
+
+    public static TerrainTile FindTemplateTile(IReadOnlyDictionary<Vector2Int, TerrainTile> tiles, Vector2 chunkCentreMetres)
+    {
+        TerrainTile best = null;
         float bestDistance = float.MaxValue;
         foreach (KeyValuePair<Vector2Int, TerrainTile> entry in tiles)
         {
-            Material material = GroundMaterialOf(entry.Value);
-            if (material == null)
+            if (GroundMaterialOf(entry.Value) == null)
             {
                 continue;
             }
@@ -40,10 +46,32 @@ public static class TerrainStrategicGroundProxy
             if (distance < bestDistance)
             {
                 bestDistance = distance;
-                best = material;
+                best = entry.Value;
             }
         }
         return best;
+    }
+
+    // The ground shader samples _BiomeMask with the splat's world mapping, so a per-chunk mask needs no shader change.
+    // Null (and null outs) when the chunk touches no biome other than the reference one.
+    public static Texture2D BuildBiomeMaskComposite(TerrainGenerationProfile profile, Vector2 chunkMinMetres, float chunkSizeMetres, int pixelsPerSide, TerrainBiome referenceBiome, out TerrainBiome firstOtherBiome, out TerrainBiome secondOtherBiome)
+    {
+        int resolution = Mathf.Min(pixelsPerSide, MaximumBiomeMaskPixels);
+        Color32[] mask = TerrainBiomeBorderBaker.BuildOtherBiomeMasks(profile.biomes, profile.seed, chunkMinMetres, chunkSizeMetres, resolution, referenceBiome, out firstOtherBiome, out secondOtherBiome);
+        if (mask == null || firstOtherBiome == null)
+        {
+            firstOtherBiome = null;
+            secondOtherBiome = null;
+            return null;
+        }
+        Color32[] signedDistanceField = TerrainSplatCodec.EncodeSignedDistanceField(mask, resolution, chunkSizeMetres);
+        Texture2D composite = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false, true);
+        composite.SetPixels32(signedDistanceField);
+        composite.wrapMode = TextureWrapMode.Clamp;
+        composite.filterMode = FilterMode.Bilinear;
+        composite.Apply(false);
+        EditorUtility.CompressTexture(composite, TextureFormat.BC7, TextureCompressionQuality.Normal);
+        return composite;
     }
 
     private static Material GroundMaterialOf(TerrainTile tile)

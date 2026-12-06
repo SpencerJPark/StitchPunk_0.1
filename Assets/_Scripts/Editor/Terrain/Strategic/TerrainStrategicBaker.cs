@@ -20,6 +20,8 @@ public static class TerrainStrategicBaker
     private const string ColourSubAssetName = "StrategicColour";
     private const string RoadSubAssetName = "StrategicRoadSignedDistance";
     private const string MaterialSubAssetName = "StrategicMaterial";
+    private const string BiomeMaskSubAssetName = "BiomeMask";
+    private static int chunksWithBiomeBorderInLastBake;
     private const string TerrainWorldRootName = "TerrainWorld";
     private const string FallbackRootName = "StrategicLayer";
     private const string ColourTextureProperty = "_ColourTex";
@@ -32,6 +34,16 @@ public static class TerrainStrategicBaker
         int maxTexturePixels = platform != null ? platform.strategicTextureSizePixels : 2048;
         int chunkCount = BakeAll(profile, maxTexturePixels);
         Debug.Log("[Terrain] Baked " + chunkCount + " strategic super-chunk(s).");
+    }
+
+    public static string RebakeStrategicLayerOfOpenWorldReport()
+    {
+        TerrainStrategicProfile profile = FindOrCreateProfile();
+        TerrainPlatformProfile platform = TerrainPlatformProfileAssets.LoadEditorPreview();
+        int maxTexturePixels = platform != null ? platform.strategicTextureSizePixels : 2048;
+        chunksWithBiomeBorderInLastBake = 0;
+        int chunkCount = BakeAll(profile, maxTexturePixels);
+        return "[Terrain] Strategic rebake: " + chunkCount + " chunk(s), " + chunksWithBiomeBorderInLastBake + " with a biome border.";
     }
 
     // Worlds reuse the same tile coordinates, so the far view must be baked from the open world's own tiles and nothing else.
@@ -176,8 +188,21 @@ public static class TerrainStrategicBaker
         Material groundTemplate = TerrainStrategicGroundProxy.FindTemplateGroundMaterial(tilesInOpenScene, chunkMinMetres + Vector2.one * (chunkSizeMetres * 0.5f));
         bool drawWithGroundMaterial = groundTemplate != null;
         Texture2D builtRoadTexture = null;
+        Texture2D builtBiomeMask = null;
+        TerrainBiome referenceBiome = null;
+        TerrainBiome firstOtherBiome = null;
+        TerrainBiome secondOtherBiome = null;
         if (drawWithGroundMaterial)
         {
+            TerrainTile templateTile = TerrainStrategicGroundProxy.FindTemplateTile(tilesInOpenScene, chunkMinMetres + Vector2.one * (chunkSizeMetres * 0.5f));
+            TerrainRegion templateRegion = templateTile != null ? TerrainGenerateTool.RegionCoveringTile(templateTile.tileCoordinate) : null;
+            TerrainGenerationProfile biomeProfile = templateRegion != null ? templateRegion.profile : null;
+            if (biomeProfile != null && biomeProfile.biomes != null && biomeProfile.biomes.Count > 0)
+            {
+                referenceBiome = TerrainGenerateTool.BiomeAtTileCentre(biomeProfile, templateTile.tileCoordinate);
+                int biomeMaskPixels = TerrainStrategicGroundProxy.NativeSplatPixelsPerSide(tilesInOpenScene, profile.superChunkTiles, MaximumSplatPixels);
+                builtBiomeMask = TerrainStrategicGroundProxy.BuildBiomeMaskComposite(biomeProfile, chunkMinMetres, chunkSizeMetres, biomeMaskPixels, referenceBiome, out firstOtherBiome, out secondOtherBiome);
+            }
             int splatPixelsPerSide = TerrainStrategicGroundProxy.NativeSplatPixelsPerSide(tilesInOpenScene, profile.superChunkTiles, MaximumSplatPixels);
             builtRoadTexture = TerrainStrategicGroundProxy.BuildRoadSignedDistanceComposite(tilesInOpenScene, chunkMinMetres, chunkSizeMetres, splatPixelsPerSide);
             // Same material as the real tiles, so zoomed out is exactly zoomed in; only the splat map is stitched per chunk.
@@ -202,9 +227,11 @@ public static class TerrainStrategicBaker
         Mesh persistedMesh = null;
         Texture2D persistedTexture = null;
         Texture2D persistedRoadTexture = null;
+        Texture2D persistedBiomeMask = null;
         Material persistedMaterial = null;
         foreach (Object subAsset in AssetDatabase.LoadAllAssetsAtPath(dataPath))
         {
+            if (subAsset is Texture2D && subAsset.name == BiomeMaskSubAssetName) persistedBiomeMask = (Texture2D)subAsset;
             if (subAsset is Mesh && subAsset.name == MeshSubAssetName) persistedMesh = (Mesh)subAsset;
             else if (subAsset is Texture2D && subAsset.name == ColourSubAssetName) persistedTexture = (Texture2D)subAsset;
             else if (subAsset is Texture2D && subAsset.name == RoadSubAssetName) persistedRoadTexture = (Texture2D)subAsset;
@@ -223,6 +250,16 @@ public static class TerrainStrategicBaker
             Object.DestroyImmediate(persistedRoadTexture, true);
             persistedRoadTexture = null;
         }
+        if (builtBiomeMask != null)
+        {
+            persistedBiomeMask = PersistSubAsset(builtBiomeMask, persistedBiomeMask, BiomeMaskSubAssetName, chunkData);
+            chunksWithBiomeBorderInLastBake++;
+        }
+        else if (persistedBiomeMask != null)
+        {
+            Object.DestroyImmediate(persistedBiomeMask, true);
+            persistedBiomeMask = null;
+        }
         Material materialSource = drawWithGroundMaterial ? groundTemplate : sharedMaterial;
         if (persistedMaterial == null)
         {
@@ -239,6 +276,14 @@ public static class TerrainStrategicBaker
         if (drawWithGroundMaterial)
         {
             TerrainStrategicGroundProxy.ConfigureStandInMaterial(persistedMaterial, persistedTexture, persistedRoadTexture, chunkMinMetres, chunkSizeMetres);
+            if (persistedBiomeMask != null)
+            {
+                TerrainBiomeBorderBaker.ApplyBorderToMaterial(persistedMaterial, referenceBiome, firstOtherBiome, secondOtherBiome, persistedBiomeMask);
+            }
+            else
+            {
+                TerrainBiomeBorderBaker.ClearBorderOnMaterial(persistedMaterial);
+            }
         }
         else
         {
