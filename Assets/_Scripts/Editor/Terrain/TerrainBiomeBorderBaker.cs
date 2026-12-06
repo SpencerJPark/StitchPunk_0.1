@@ -3,16 +3,13 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
-// A tile a biome border runs through wears its centre biome's palette; this bakes where the other biome is (a mask) and how each
-// ground slot's colour changes there (a ratio per slot), which is all the ground shader needs to draw the second biome.
+// A tile a biome border runs through wears its centre biome's palette; this bakes where the other biome is (a mask) and hands the
+// shader the other palette's real ground array, tile sizes and tints, so the border draws the neighbour's own ground.
 public static class TerrainBiomeBorderBaker
 {
     public const int BiomeMaskResolution = 128;
     const string BiomeBorderShaderKeyword = "_GROUND_BIOME_BORDER";
     const string Special1ShaderKeyword = "_GROUND_SPECIAL1";
-    const float LowestColourRatio = 0.25f;
-    const float HighestColourRatio = 4f;
-    const int AverageColourSamplePixels = 8;
 
     public static string BiomeMaskPath(Vector2Int coordinate)
     {
@@ -157,18 +154,10 @@ public static class TerrainBiomeBorderBaker
 
         TerrainPalette ownPalette = ownBiome.palette;
         TerrainPalette otherPalette = firstOtherBiome.palette;
-        SetVectorIfPresent(material, "_BiomeLayerTintBase", ColourRatio(ownPalette.dirt, otherPalette.dirt));
-        SetVectorIfPresent(material, "_BiomeLayerTintR", ColourRatio(ownPalette.grass, otherPalette.grass));
-        SetVectorIfPresent(material, "_BiomeLayerTintG", ColourRatio(ownPalette.forest, otherPalette.forest));
-        SetVectorIfPresent(material, "_BiomeLayerTintB", ColourRatio(ownPalette.stone, otherPalette.stone));
+        SetOtherPaletteOnMaterial(material, otherPalette, "_Other");
 
-        // The other biome's own ground (wheat) can reach into this tile: without the slot's art here it would draw as dirt.
-        Vector4 special1Ratio = Vector4.one;
-        if (ownPalette.special1.layerTexture != null && otherPalette.special1.layerTexture != null)
-        {
-            special1Ratio = ColourRatio(ownPalette.special1, otherPalette.special1);
-        }
-        else if (otherPalette.special1.layerTexture != null)
+        // The other biome's own ground (wheat) can reach into this tile: without the slot's art in the own array it would draw as dirt.
+        if (ownPalette.special1.layerTexture == null && otherPalette.special1.layerTexture != null)
         {
             Texture2DArray arrayWithBorrowedSpecial1;
             string arrayProblem;
@@ -185,28 +174,10 @@ public static class TerrainBiomeBorderBaker
             material.EnableKeyword(Special1ShaderKeyword);
             material.SetFloat("_GroundSpecial1", 1f);
         }
-        SetVectorIfPresent(material, "_BiomeLayerTintA", special1Ratio);
 
         bool hasSecondOther = secondOtherBiome != null && secondOtherBiome.palette != null;
-        if (hasSecondOther)
-        {
-            TerrainPalette secondPalette = secondOtherBiome.palette;
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintBase", ColourRatio(ownPalette.dirt, secondPalette.dirt));
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintR", ColourRatio(ownPalette.grass, secondPalette.grass));
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintG", ColourRatio(ownPalette.forest, secondPalette.forest));
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintB", ColourRatio(ownPalette.stone, secondPalette.stone));
-            bool bothHaveSpecial1 = ownPalette.special1.layerTexture != null && secondPalette.special1.layerTexture != null;
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintA",
-                bothHaveSpecial1 ? ColourRatio(ownPalette.special1, secondPalette.special1) : Vector4.one);
-        }
-        else
-        {
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintBase", Vector4.one);
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintR", Vector4.one);
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintG", Vector4.one);
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintB", Vector4.one);
-            SetVectorIfPresent(material, "_BiomeSecondLayerTintA", Vector4.one);
-        }
+        if (hasSecondOther) SetOtherPaletteOnMaterial(material, secondOtherBiome.palette, "_OtherSecond");
+        else if (material.HasProperty("_GroundLayersOtherSecond")) material.SetTexture("_GroundLayersOtherSecond", null);
         if (material.HasProperty("_BiomeSecondOtherPresent")) material.SetFloat("_BiomeSecondOtherPresent", hasSecondOther ? 1f : 0f);
 
         material.EnableKeyword(BiomeBorderShaderKeyword);
@@ -214,48 +185,28 @@ public static class TerrainBiomeBorderBaker
         EditorUtility.SetDirty(material);
     }
 
-    static void SetVectorIfPresent(Material material, string propertyName, Vector4 value)
+    // propertyPrefix is "_Other" or "_OtherSecond": the array, five tints, four tile sizes and the special 1 tile size of that biome's palette.
+    static void SetOtherPaletteOnMaterial(Material material, TerrainPalette palette, string propertyPrefix)
     {
-        if (material.HasProperty(propertyName)) material.SetVector(propertyName, value);
-    }
-
-    // Colour the shader draws a slot with = texture average * the palette's tint (_LayerTint*), so the ratio must include both:
-    // leaving the tint out made a tile tinted toward its neighbour differ from the neighbour's own ground by the tint ratio.
-    public static Vector4 ColourRatio(TerrainPaletteLayer ownLayer, TerrainPaletteLayer otherLayer)
-    {
-        if (ownLayer.layerTexture == null || otherLayer.layerTexture == null) return Vector4.one;
-        Color ownAverage = AverageLinearColour(ownLayer.layerTexture) * ownLayer.tint.linear;
-        Color otherAverage = AverageLinearColour(otherLayer.layerTexture) * otherLayer.tint.linear;
-        return ColourRatioOfAverages(ownAverage, otherAverage);
-    }
-
-    public static Vector4 ColourRatioOfAverages(Color ownAverage, Color otherAverage)
-    {
-        return new Vector4(
-            Mathf.Clamp(otherAverage.r / Mathf.Max(ownAverage.r, 0.004f), LowestColourRatio, HighestColourRatio),
-            Mathf.Clamp(otherAverage.g / Mathf.Max(ownAverage.g, 0.004f), LowestColourRatio, HighestColourRatio),
-            Mathf.Clamp(otherAverage.b / Mathf.Max(ownAverage.b, 0.004f), LowestColourRatio, HighestColourRatio),
-            1f);
-    }
-
-    // Through a small render texture, so a texture that is not readable or is compressed still gives its average.
-    static Color AverageLinearColour(Texture2D texture)
-    {
-        RenderTexture smallTarget = RenderTexture.GetTemporary(AverageColourSamplePixels, AverageColourSamplePixels, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
-        RenderTexture previousActive = RenderTexture.active;
-        Graphics.Blit(texture, smallTarget);
-        RenderTexture.active = smallTarget;
-        Texture2D readBack = new Texture2D(AverageColourSamplePixels, AverageColourSamplePixels, TextureFormat.RGBAFloat, false, true);
-        readBack.ReadPixels(new Rect(0f, 0f, AverageColourSamplePixels, AverageColourSamplePixels), 0, 0);
-        readBack.Apply();
-        RenderTexture.active = previousActive;
-        RenderTexture.ReleaseTemporary(smallTarget);
-
-        Color sum = Color.clear;
-        Color[] pixels = readBack.GetPixels();
-        foreach (Color pixel in pixels) sum += pixel;
-        Object.DestroyImmediate(readBack);
-        return sum / pixels.Length;
+        string bakeProblem;
+        if (palette.groundLayerArray == null && !TerrainPaletteGroundArray.EnsureBaked(palette, out bakeProblem))
+        {
+            Debug.LogWarning("Biome border cannot draw the ground of palette " + palette.name + ": " + bakeProblem);
+        }
+        string arrayProperty = "_GroundLayers" + propertyPrefix.Substring(1);
+        if (material.HasProperty(arrayProperty)) material.SetTexture(arrayProperty, palette.groundLayerArray);
+        for (int layerIndex = 0; layerIndex < TerrainPalette.LayerCount; layerIndex++)
+        {
+            string tintProperty = propertyPrefix + "LayerTint" + layerIndex;
+            if (material.HasProperty(tintProperty)) material.SetVector(tintProperty, (Vector4)palette.GetLayer(layerIndex).tint.linear);
+        }
+        string tileSizesProperty = propertyPrefix + "TileSizes";
+        if (material.HasProperty(tileSizesProperty))
+        {
+            material.SetVector(tileSizesProperty, new Vector4(palette.dirt.tileSizeMetres, palette.grass.tileSizeMetres, palette.forest.tileSizeMetres, palette.stone.tileSizeMetres));
+        }
+        string special1TileProperty = propertyPrefix + "LayerATileMetres";
+        if (material.HasProperty(special1TileProperty)) material.SetFloat(special1TileProperty, Mathf.Max(palette.special1.tileSizeMetres, 0.1f));
     }
 
     static int IndexOfBiome(IReadOnlyList<TerrainBiome> biomes, TerrainBiome biome)
