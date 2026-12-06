@@ -97,18 +97,14 @@ MonoBehaviour:
     flatRadiusMetres: 45
     blendEndRadiusMetres: 110
     heightMetres: 0
-  - centreWorld: {x: -82.759674, y: -36.0673}
-    flatRadiusMetres: 15.296478
-    blendEndRadiusMetres: 29.296478
-    heightMetres: 3.320911
-  - centreWorld: {x: -108.78511, y: -16.785673}
-    flatRadiusMetres: 12.989952
-    blendEndRadiusMetres: 26.989952
-    heightMetres: 4.1712503
-  - centreWorld: {x: -104.29928, y: 111.42471}
-    flatRadiusMetres: 15.907812
-    blendEndRadiusMetres: 29.907812
-    heightMetres: 4.2647448
+  - centreWorld: {x: -82.95211, y: -116.27467}
+    flatRadiusMetres: 15.257873
+    blendEndRadiusMetres: 29.257874
+    heightMetres: 4.29445
+  - centreWorld: {x: -121.4429, y: 113.60327}
+    flatRadiusMetres: 16.091251
+    blendEndRadiusMetres: 30.091251
+    heightMetres: 4.2601643
   riverValleys:
   - bedPointsWorld:
     - {x: 83.026855, y: 42.854458, z: -11.68721}
@@ -125,6 +121,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3e38c93e7f580ea46ace73dd6281940c, type: 2}
   - {fileID: 11400000, guid: 0519869fe646de244bf3c64b951bb86c, type: 2}
   - {fileID: 11400000, guid: e77e5872f9c00dd41948cac9f09ffb8b, type: 2}
+  - {fileID: 11400000, guid: 825857099dd0dff45bb6175dd7645424, type: 2}
   biomeNoiseWarpMetres: 11
   biomeNoiseWarpFrequency: 0.035
   biomeNoiseRotationDegrees: 27
@@ -136,6 +133,14 @@ MonoBehaviour:
     noiseThreshold: 0
     weight: 1
     fieldWidthMetres: 0
+    useStackNoise: 0
+    stackNoise:
+      patchSizeMetres: 0
+      stretchX: 0
+      stretchZ: 0
+      octaves: 0
+      gain: 0
+      seedOffset: 0
   - layer: 2
     heightRange: {x: -1000, y: 1000}
     slopeRangeDegrees: {x: 0, y: 30}
@@ -143,6 +148,14 @@ MonoBehaviour:
     noiseThreshold: 0.62
     weight: 1
     fieldWidthMetres: 0
+    useStackNoise: 0
+    stackNoise:
+      patchSizeMetres: 0
+      stretchX: 0
+      stretchZ: 0
+      octaves: 0
+      gain: 0
+      seedOffset: 0
   - layer: 3
     heightRange: {x: -1000, y: 1000}
     slopeRangeDegrees: {x: 35, y: 90}
@@ -150,3 +163,11 @@ MonoBehaviour:
     noiseThreshold: 0
     weight: 1
     fieldWidthMetres: 0
+    useStackNoise: 0
+    stackNoise:
+      patchSizeMetres: 0
+      stretchX: 0
+      stretchZ: 0
+      octaves: 0
+      gain: 0
+      seedOffset: 0

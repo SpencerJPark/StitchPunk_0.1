@@ -468,3 +468,44 @@ and TerrainWorld so their forest tiles stop growing grass. Read from the tile sc
 **Stopped on the usage limit. Resume:** look at `84_rail_line/`; BiomeWorld tiles (-1..1, -1..0) are open with an unsaved proof rail
 (discard or keep after judging); branch `spec/tw-b4` (farmland parcels) may be finished by its lead: gate it; then FP-L-7, R2,
 B2 edge tiles, guide fixes, P5/P6, memory table, closing report.
+
+## Entry 9 (2026-12-06): third sitting, second half. Rail seen, farmland parcels, hamlet proof, builders grow grass
+
+**Merged, compiled, fixtures green (93 + 25 + 26), pushed:**
+- **Rail, drawn and looked at** (`84_rail_line/`): bed carved, sleepers and two rail strips read as track (all in the dirt-track
+  material: placeholder). Faults found by looking, fixed: scatter and grass cover now stay off the rail bed
+  (`TerrainTileSampler` reads the rail mask; trees placed BEFORE a rail stay until `Regenerate`), and a road now carves after a
+  rail at equal priority so a crossing has one height. NOT re-checked on screen after the fix: the level crossing (the first
+  bake recorded 0 crossings and tore the road ribbon; cause of the 0 not found) and a viaduct (needs a valley deeper than
+  `viaductWhenDropExceedsMetres` = 4 m under the smoothed deck; the proof route had none).
+- **Farmland B4** (`tw-b4`, `85_farmland/`): `TerrainFieldPattern` is now irregular warped parcels, each with its own row direction
+  and tone; wheat rows and tone ride in the cover grid's area byte (`GrassParcelCode`, bit 7 = parcel); walls follow parcel edges
+  (a third stone wall, a third "hedge" hook, a third bare). Seen: turned strips of gold and green over the hills, wheat in the
+  game camera, walls on edges. Against `Farm.png`, still off: parcels are long 84 m bands, not small fields; tone variety inside
+  the gold is faint; no hedges; strip edges are saw-toothed (needs B2 edge tiles); the wheat ground fill still has drawn rows that
+  cannot turn (swap `palette.special1` fill for a rowless soil); fields run up mountains.
+- **R2 hamlet and fence proof** (`86_hamlet_fence/`): a `Hamlet` recipe (existing Along-path type, a placeholder house prefab) placed
+  7 houses along a path and `WoodenFence` placed 57 pieces, all on the ground by data, no new code. Gaps: no levelled pad under
+  a building; scatter already standing under a placement is not cleared.
+- **World builds set up grass:** "Test this biome", Create Random World and BiomeWorld now end with per-tile palettes, the cover
+  bake and the subscene migration (before, a biome test world grew nothing). BiomeWorld rebuilt through it in 121 s
+  (`87_biomeworld_rebuilt/`), 15,285 cards close, 119,354 far. `Create Test World` and the world canvas `Generate` do NOT (unchecked).
+- **Designer guide:** the 15 rehearsal defects answered from the code. Rehearsal not run a third time.
+
+**Decided in place of an owner call:** baked cover uses only `TerrainTileData.palette`; RandomWorld and TerrainWorld keep the
+carpet's palette; road beats rail in carve order; rail scatter block is at scatter time only (as roads); farmland wall mix by
+thirds; BiomeWorld now includes `Biome_MeadowTest` (the builder loads every biome asset).
+
+**Seen and still wrong / open, in value order:**
+1. Plants at a biome border follow the TILE's palette: wheat stops on a straight tile edge although the ground now crosses it.
+   Needs a per-cell palette choice in the cover grid / carpet.
+2. Level crossing and viaduct unseen after the fix; rail strips need their own material.
+3. Farmland look items above; B2 ground edge tiles not started.
+4. FP-L-7 Editor pass (drape, Live/Baked, Edit points) not done: merged code is unseen.
+5. Build log: `BC7 ... not valid with texture type 'Default'` once per generated tile (`TerrainSplatCodec.StampSignedDistanceFieldImportSettings`);
+   no `TerrainDecalSet` asset exists, so generated worlds and rerolls place no decals.
+6. The player draws as a white silhouette and a magenta bar shows top-left in every terrain world capture (not terrain; unchased).
+7. Texture memory not re-measured after the relief retirement; packed relief compression untried; P5/P6 unmeasured.
+8. Captures need Unity focused; the desktop refused focus all of this half (renders still worked, `delayCall` may not).
+**Harness trap:** an asset passed from `execute_code` into a world build is unloaded mid-build unless pinned
+(`Selection.activeObject` + `HideFlags.DontUnloadUnusedAsset`); the build then sees a dead biome and paints all dirt.

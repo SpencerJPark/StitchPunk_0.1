@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &1968113229
+--- !u!1 &1820489693
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,9 +127,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1968113232}
-  - component: {fileID: 1968113231}
-  - component: {fileID: 1968113230}
+  - component: {fileID: 1820489696}
+  - component: {fileID: 1820489695}
+  - component: {fileID: 1820489694}
   m_Layer: 0
   m_Name: Strategic_-1_0
   m_TagString: Untagged
@@ -137,13 +137,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!23 &1968113230
+--- !u!23 &1820489694
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1968113229}
+  m_GameObject: {fileID: 1820489693}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -162,7 +162,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 6970170753330149015, guid: 8fee53cad135820478c5dc1a10569056, type: 2}
+  - {fileID: -14197925074725225, guid: 8fee53cad135820478c5dc1a10569056, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -186,21 +186,21 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &1968113231
+--- !u!33 &1820489695
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1968113229}
-  m_Mesh: {fileID: 2302781280623103451, guid: 8fee53cad135820478c5dc1a10569056, type: 2}
---- !u!4 &1968113232
+  m_GameObject: {fileID: 1820489693}
+  m_Mesh: {fileID: -2948600038359487578, guid: 8fee53cad135820478c5dc1a10569056, type: 2}
+--- !u!4 &1820489696
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1968113229}
+  m_GameObject: {fileID: 1820489693}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -1050, y: 0, z: -50}
@@ -213,4 +213,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1968113232}
+  - {fileID: 1820489696}

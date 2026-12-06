@@ -57,15 +57,15 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _GroundLayers:
-        m_Texture: {fileID: 18700000, guid: 8681c5b7281fde64eb809720d1401dbd, type: 3}
+        m_Texture: {fileID: 18700000, guid: 0f88e28791aa8194da8a1cecf9d952b6, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _GroundLayersOther:
-        m_Texture: {fileID: 18700000, guid: 676b0d4259de84d4e9b7df68bc3fa4ed, type: 3}
+        m_Texture: {fileID: 18700000, guid: 8681c5b7281fde64eb809720d1401dbd, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _GroundLayersOtherSecond:
-        m_Texture: {fileID: 18700000, guid: 5d0ad1ad4dde8ee41b110249c95eda64, type: 3}
+        m_Texture: {fileID: 18700000, guid: 8d831712e16a5ab4dbb47aa85d98728b, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _LayerATex:
@@ -105,7 +105,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _WallFieldTex:
-        m_Texture: {fileID: 3850061621194297898, guid: aa648a78932aa4e468905028161d88f7, type: 2}
+        m_Texture: {fileID: -3622709573227845284, guid: aa648a78932aa4e468905028161d88f7, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -133,8 +133,8 @@ Material:
     - _MacroSize: 140
     - _MacroStrength: 0.6
     - _NdotLInfluence: 0.15
-    - _OtherLayerATileMetres: 10
-    - _OtherSecondLayerATileMetres: 10
+    - _OtherLayerATileMetres: 8
+    - _OtherSecondLayerATileMetres: 8
     - _PatchSize: 35
     - _PointLightBoost: 1
     - _RimDarkenRaggedness: 0
@@ -154,14 +154,9 @@ Material:
     - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
     - _BiomeLayerTintA: {r: 1, g: 1, b: 1, a: 1}
     - _BiomeLayerTintB: {r: 1, g: 1, b: 1, a: 1}
-    - _BiomeLayerTintBase: {r: 1.7424045, g: 1.8542472, b: 2.2411134, a: 1}
+    - _BiomeLayerTintBase: {r: 1, g: 1, b: 1, a: 1}
     - _BiomeLayerTintG: {r: 1, g: 1, b: 1, a: 1}
     - _BiomeLayerTintR: {r: 1, g: 1, b: 1, a: 1}
-    - _BiomeSecondLayerTintA: {r: 1, g: 1, b: 1, a: 1}
-    - _BiomeSecondLayerTintB: {r: 1, g: 1, b: 1, a: 1}
-    - _BiomeSecondLayerTintBase: {r: 1.7424045, g: 1.8542472, b: 2.2411134, a: 1}
-    - _BiomeSecondLayerTintG: {r: 1, g: 1, b: 1, a: 1}
-    - _BiomeSecondLayerTintR: {r: 1.0436548, g: 0.9387318, b: 1.9322311, a: 1}
     - _EdgeBandFoot: {r: 0, g: 0, b: 0, a: 0}
     - _EdgeBandFootColour: {r: 1, g: 1, b: 1, a: 1}
     - _EdgeBandInk: {r: 1.5, g: 0.8, b: 0.8, a: 0.3}
@@ -175,8 +170,8 @@ Material:
     - _FootHatch: {r: 0, g: 0, b: 0, a: 0}
     - _FootHatchColor: {r: 0.15999997, g: 0.14999998, b: 0.11999995, a: 1}
     - _FootHatchStripColor: {r: 0.41999996, g: 0.32999998, b: 0.23999995, a: 1}
-    - _GroundLayerPlantIdSpecial: {r: 3, g: 0, b: 0, a: 0}
-    - _GroundLayerPlantIds: {r: -1, g: 1, b: -1, a: -1}
+    - _GroundLayerPlantIdSpecial: {r: -1, g: 0, b: 0, a: 0}
+    - _GroundLayerPlantIds: {r: -1, g: -1, b: -1, a: -1}
     - _InkColor: {r: 0.024620876, g: 0.93207544, b: 0.25639436, a: 1}
     - _LayerTint0: {r: 1, g: 1, b: 1, a: 1}
     - _LayerTint1: {r: 1, g: 1, b: 1, a: 1}
