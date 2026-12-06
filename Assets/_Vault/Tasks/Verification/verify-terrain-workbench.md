@@ -38,5 +38,15 @@ Index of what the Terrain Workbench run left for the owner (run spec: [TerrainWo
 - [ ] The flat-block mesh merge (P3) saved 47 of 64,625 vertices on a cliff tile and is left OFF. Say if you want it dropped.
 - [ ] Carpet draw cost: 1 to 2 SetPass, triangles up to about 373 k on PC at far zoom.
 
+## Fourth sitting, 2026-12-06 (ledger entry 10; captures 90_ to 95_)
+- [ ] Biome borders: open `Assets/Scenes/BiomeWorld.unity`, play, zoom out. Forest, meadow, grassland and farmland should meet on lobed lines, not on straight tile edges (`93_biome_border_probe/world_before_left_after_right.png`). Faint straight tone steps between two green biomes may remain: say if they bother you.
+- [ ] A tile shows at most two neighbouring biomes; a third is drawn with the first one's ground. Look at a three-biome corner.
+- [ ] Edge pairs: guide Job 9 by hand (Look tab, Edge pairs, Save template, draw, drop the sheet, Bake again). The placeholder template gives straight chamfers (`91_edge_pair_overrides/stone_patch_default_left_baked_template_right.png`); real art is yours to draw.
+- [ ] The Edge pairs card: two stacked full-width buttons per pair and the field shows the baked file, not your drawn sheet. Say if you want it tightened.
+- [ ] Paint tab, `Snap to 2 m edge cells`: paint a patch and judge whether it helps.
+- [ ] Rail: draw a line over a pond and into a plateau (guide Job 8). Steel rails, timber sleepers, a deck over the water, the track stopping at the cliff with a plain message (`94_rail_finish/after_sheet.png`). The rail and sleeper materials are flat unlit colours: they do not darken at night or take the grade. The deck and piers are placeholder boxes.
+- [ ] Cliff look after texture compression: open `Edges2`, compare with your memory of round 37 (`90_cliff_texture_compression/Edges2_wall_before_left_after_right.png`). Memory for the three cliff textures went from 149 MB to 37 MB.
+- [ ] Generated-ground clean-up (no speckle, buffer between forest and stone) is built but OFF and unseen: it needs a clean-up table set on a generation profile.
+
 ## Not built in this run
-B2 ground edge tiles, B3 biome gaps, B4 farmland, E2 floating-tree drape (FP-L), P1 cover grid in the tile subscene, P5 and P6 measurements, R2 hamlet and fence proof. K3 dropped, K4 parked. The designer guide hand-off rehearsal and closing report are not done either.
+Hand corner overrides and the live case preview for edge tiles (ET-D11); a pair table per palette; K3 dropped, K4 parked; tile load hitch (P5) not re-measured; canvas gestures, band editor, Look tab jobs and FP-L Edit points not driven by hand (they need a mouse). Built since this list was first written: B2 (on the shipped edge path), B3, B4, E2, P1, R2.
