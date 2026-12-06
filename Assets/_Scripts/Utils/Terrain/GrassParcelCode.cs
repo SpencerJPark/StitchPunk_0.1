@@ -10,14 +10,6 @@ public static class GrassParcelCode
     public const float WheatRowSpacingMetres = 0.8f;
     public const float WheatRowJitterMetres = 0.08f;
 
-    private static readonly Color32[] ToneTints =
-    {
-        new Color32(255, 255, 255, 0),
-        new Color32(220, 255, 180, 0),
-        new Color32(150, 235, 125, 0),
-        new Color32(105, 180, 100, 0),
-    };
-
     public static byte Encode(int directionIndex, int toneIndex)
     {
         return (byte)(ParcelFlag | ((toneIndex & 3) << 5) | (directionIndex & (DirectionSteps - 1)));
@@ -39,7 +31,14 @@ public static class GrassParcelCode
     // Multiplies the wheat card tone, so it can only darken or shift it; tone 0 leaves the plant's own tone untouched.
     public static Color32 TintOf(int toneIndex)
     {
-        return ToneTints[toneIndex & 3];
+        // A switch, not a static array: Burst cannot read managed statics.
+        switch (toneIndex & 3)
+        {
+            case 0: return new Color32(255, 255, 255, 0);
+            case 1: return new Color32(220, 255, 180, 0);
+            case 2: return new Color32(150, 235, 125, 0);
+            default: return new Color32(105, 180, 100, 0);
+        }
     }
 
     public static float2 SnapOntoRow(float2 worldXZ, float2 rowDirection, float jitterMinusHalfToHalf)
