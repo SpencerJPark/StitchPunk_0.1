@@ -68,6 +68,9 @@ public sealed class TerrainPaintPanel : TerrainToolPanel
             layerChips[layerIndex] = chip;
         }
         layerCardBody.Add(TerrainUi.MakeHint("Pick a layer, then drag in the Scene view. The ground blends between the layers. Special 1 is the biome's own ground and shows once its palette has a texture for it."));
+        Action snapToggleRefresh;
+        layerCardBody.Add(TerrainUi.MakeToggleRow("Snap to 2 m edge cells", () => TerrainPaintBrush.snapToEdgeCells, (bool enabled) => TerrainPaintBrush.snapToEdgeCells = enabled, "Paint whole 2 m grid cells", out snapToggleRefresh));
+        layerCardBody.Add(TerrainUi.MakeHint("Paints whole grid cells so the drawn edge tiles line up. Off = soft brush."));
         cardsHost.Add(layerCard);
         cardsHost.Add(TerrainBrushCard.Make(out brushRefresh));
 
