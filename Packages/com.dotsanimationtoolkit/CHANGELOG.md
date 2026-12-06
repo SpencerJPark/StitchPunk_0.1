@@ -8,6 +8,19 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.69.0] — Distance-field baking in the Texture Packer
+
+### Added
+- **The Pack Output node can bake a signed distance field.** Turn **Distance field** on and every wired channel is
+  written as its own field (0.5 is the edge, four texels of spread) instead of a plain mask. Flat vector art with
+  hard edges stays sharp at any zoom from a texture half the size or smaller. **Cells** sets the flipbook grid so
+  the field never bleeds from one cell into the next; **Source scale** (1x, 2x, 4x) says how much larger the source
+  art is than the baked field. The node's footer shows the resulting cell size and warns when a cell is under
+  32 px or the size does not divide evenly by the cells. The preview shows the sharpened result, not the grey field.
+- A new distance-field output is imported linear, Bilinear, with mips, clamped and high-quality compressed. As
+  before, import settings are only stamped the first time the file is created.
+- Recipes save the three new settings. Existing recipes load with the feature off and bake exactly as before.
+
 ## [0.68.1] — Assemblies sidebar modes
 
 ### Changed

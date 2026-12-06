@@ -2376,6 +2376,24 @@
     margin: 4px 0;
 }
 
+.texture-packer-output-divider {
+    height: 1px;
+    margin: 4px 8px;
+    background-color: var(--unity-colors-default-border);
+    flex-shrink: 0;
+}
+
+.texture-packer-output-toggle {
+    flex-grow: 0;
+    margin-left: 0;
+}
+
+.texture-packer-output-footer {
+    margin-top: 4px;
+    border-top-width: 1px;
+    border-top-color: var(--unity-colors-default-border);
+}
+
 /* Every thumbnail aspect-fits one square slot, on the list's own surface with a hairline. */
 .texture-packer-thumbnail-slot {
     width: 24px;

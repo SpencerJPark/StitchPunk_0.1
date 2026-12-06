@@ -86,5 +86,15 @@ in place.
   it is wired to a source, or its flat value is set to anything other than
   fully opaque. An output nobody asked to have transparency does not get an
   alpha channel it doesn't need.
+- **A distance-field output is baked per cell.** With **Distance field** on,
+  the sources are composed at the output size times **Source scale**, each
+  wired channel is upsampled four times, cut at half coverage, and the exact
+  distance to that edge is stored (0.5 is the edge, four output texels of
+  spread). Unwired channels keep their flat value. Set **Cells** to the
+  flipbook's columns and rows, or distances leak across cell borders. A line
+  thinner than one output texel does not survive, so keep the footer's cell
+  size at half the source cell or more. Sample the result with bilinear
+  filtering and sharpen it in the shader around 0.5; a first bake sets the
+  import settings for that (linear, Bilinear, mips, high-quality compression).
 
 ---

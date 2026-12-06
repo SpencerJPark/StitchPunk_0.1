@@ -28,6 +28,14 @@ namespace DotsAnimationToolkit.Editor
         private readonly Image previewImage;
         private readonly Label outputPathLabel;
 
+        private readonly ToolbarToggle distanceFieldToggle;
+        private readonly Vector2IntField cellsField;
+        private readonly DropdownField sourceScaleField;
+        private readonly VisualElement cellsRow;
+        private readonly VisualElement sourceScaleRow;
+        private readonly VisualElement distanceFieldFooter;
+        private readonly Label distanceFieldStatusLabel;
+
         private Texture2D previewTexture;
 
         public event Action SettingsChanged;
@@ -64,6 +72,7 @@ namespace DotsAnimationToolkit.Editor
                 {
                     resolutionField.SetValueWithoutNotify(clamped);
                 }
+                RefreshDistanceFieldControls();
                 SettingsChanged?.Invoke();
             });
 
@@ -78,6 +87,56 @@ namespace DotsAnimationToolkit.Editor
             sizeRow.Add(resolutionField);
             sizeRow.Add(presetsButton);
             extensionContainer.Add(sizeRow);
+
+            extensionContainer.Add(MakeDivider());
+
+            distanceFieldToggle = new ToolbarToggle();
+            distanceFieldToggle.name = "output-distance-field-toggle";
+            distanceFieldToggle.AddToClassList("toolkit-toggle-button");
+            distanceFieldToggle.AddToClassList("texture-packer-output-toggle");
+            distanceFieldToggle.RegisterValueChangedCallback(changeEvent =>
+            {
+                RefreshDistanceFieldControls();
+                SettingsChanged?.Invoke();
+            });
+            VisualElement distanceFieldRow = MakeBodyRow("Distance field");
+            distanceFieldRow.Q<Label>().tooltip = "Bake each wired channel as a signed distance field: sharp at any zoom from a smaller texture.";
+            distanceFieldRow.Add(distanceFieldToggle);
+            extensionContainer.Add(distanceFieldRow);
+
+            cellsField = new Vector2IntField();
+            cellsField.name = "output-cells-field";
+            cellsField.value = new Vector2Int(1, 1);
+            cellsField.AddToClassList("texture-packer-output-value");
+            cellsField.RegisterValueChangedCallback(changeEvent =>
+            {
+                Vector2Int clamped = new Vector2Int(Mathf.Max(1, changeEvent.newValue.x), Mathf.Max(1, changeEvent.newValue.y));
+                if (clamped != changeEvent.newValue)
+                {
+                    cellsField.SetValueWithoutNotify(clamped);
+                }
+                RefreshDistanceFieldControls();
+                SettingsChanged?.Invoke();
+            });
+            cellsRow = MakeBodyRow("Cells");
+            cellsRow.Q<Label>().tooltip = "Flipbook columns and rows. The field is computed per cell so it never bleeds across a cell border.";
+            cellsRow.Add(cellsField);
+            extensionContainer.Add(cellsRow);
+
+            sourceScaleField = new DropdownField(new List<string> { "1x", "2x", "4x" }, 1);
+            sourceScaleField.name = "output-source-scale-field";
+            sourceScaleField.AddToClassList("texture-packer-output-value");
+            sourceScaleField.RegisterValueChangedCallback(changeEvent =>
+            {
+                RefreshDistanceFieldControls();
+                SettingsChanged?.Invoke();
+            });
+            sourceScaleRow = MakeBodyRow("Source scale");
+            sourceScaleRow.Q<Label>().tooltip = "How much larger the source art is than the baked field. 2x is the safe default.";
+            sourceScaleRow.Add(sourceScaleField);
+            extensionContainer.Add(sourceScaleRow);
+
+            extensionContainer.Add(MakeDivider());
 
             previewChannelField = new EnumField(PackPreviewChannel.RGB);
             previewChannelField.AddToClassList("texture-packer-output-value");
@@ -102,6 +161,11 @@ namespace DotsAnimationToolkit.Editor
             SetDisplayed(previewImage, false);
             extensionContainer.Add(previewImage);
 
+            distanceFieldFooter = ToolkitChrome.MakeStatusRow(out distanceFieldStatusLabel, out VisualElement footerActions, true);
+            distanceFieldFooter.AddToClassList("texture-packer-output-footer");
+            extensionContainer.Add(distanceFieldFooter);
+
+            RefreshDistanceFieldControls();
             RefreshExpandedState();
             RefreshPorts();
         }
@@ -197,6 +261,7 @@ namespace DotsAnimationToolkit.Editor
         private void ApplyResolutionPreset(int size)
         {
             Resolution = new Vector2Int(size, size);
+            RefreshDistanceFieldControls();
             SettingsChanged?.Invoke();
         }
 
@@ -230,7 +295,81 @@ namespace DotsAnimationToolkit.Editor
         public Vector2Int Resolution
         {
             get => resolutionField.value;
-            set => resolutionField.SetValueWithoutNotify(value);
+            set
+            {
+                resolutionField.SetValueWithoutNotify(value);
+                RefreshDistanceFieldControls();
+            }
+        }
+
+        public bool OutputAsSignedDistanceField
+        {
+            get => distanceFieldToggle.value;
+            set
+            {
+                distanceFieldToggle.SetValueWithoutNotify(value);
+                RefreshDistanceFieldControls();
+            }
+        }
+
+        public Vector2Int FlipbookCellCount
+        {
+            get => cellsField.value;
+            set
+            {
+                cellsField.SetValueWithoutNotify(new Vector2Int(Mathf.Max(1, value.x), Mathf.Max(1, value.y)));
+                RefreshDistanceFieldControls();
+            }
+        }
+
+        public int SourcePixelsPerOutputPixel
+        {
+            get => ParseSourceScale(sourceScaleField.value);
+            set
+            {
+                int snappedScale = value >= 4 ? 4 : value >= 2 ? 2 : 1;
+                sourceScaleField.SetValueWithoutNotify(snappedScale + "x");
+                RefreshDistanceFieldControls();
+            }
+        }
+
+        private static int ParseSourceScale(string choiceText)
+        {
+            return choiceText == "4x" ? 4 : choiceText == "2x" ? 2 : 1;
+        }
+
+        private void RefreshDistanceFieldControls()
+        {
+            bool isOn = distanceFieldToggle.value;
+            distanceFieldToggle.text = isOn ? "On" : "Off";
+            SetDisplayed(cellsRow, isOn);
+            SetDisplayed(sourceScaleRow, isOn);
+            SetDisplayed(distanceFieldFooter, isOn);
+
+            Vector2Int size = resolutionField.value;
+            Vector2Int cells = cellsField.value;
+            int cellWidth = size.x / cells.x;
+            int cellHeight = size.y / cells.y;
+            string cellText = "Cell " + cellWidth + " x " + cellHeight + " px";
+            if (size.x % cells.x != 0 || size.y % cells.y != 0)
+            {
+                ToolkitChrome.SetStatus(distanceFieldStatusLabel, "Size does not divide evenly by the cells", ToolkitStatusTone.Warning);
+            }
+            else if (cellWidth < 32 || cellHeight < 32)
+            {
+                ToolkitChrome.SetStatus(distanceFieldStatusLabel, cellText + " is under 32 px", ToolkitStatusTone.Warning);
+            }
+            else
+            {
+                ToolkitChrome.SetStatus(distanceFieldStatusLabel, cellText, ToolkitStatusTone.Neutral);
+            }
+        }
+
+        private static VisualElement MakeDivider()
+        {
+            VisualElement divider = new VisualElement();
+            divider.AddToClassList("texture-packer-output-divider");
+            return divider;
         }
 
         public PackPreviewChannel PreviewChannel => (PackPreviewChannel)previewChannelField.value;
