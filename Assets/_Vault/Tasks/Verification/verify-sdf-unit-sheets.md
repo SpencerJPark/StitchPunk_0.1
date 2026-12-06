@@ -29,7 +29,7 @@ prefabs. Measured in play on 2026-12-06: the live citizens come from `Prefabs/Un
 |---|---|
 | C# bake against `Tools/sdf_spike/sdf_bake.py` (acceptance: 2/255 mean per channel) | 0/255 on every channel, head and hair, both offline and baked through the tab |
 | EditMode fixtures (`SignedDistanceFieldMathTests`, `TexturePackMathTests`, `PackagingConformanceTests`) | 18 of 18 pass |
-| Texture memory, head | `HeadArray` 44.7 MB (RGBA32, 256 px cells) to `HeadSdfArray` 2.8 MB (BC7, 128 px cells) |
+| Texture memory, head | `HeadArray` 44.7 MB (RGBA32, 256 px cells) to `HeadSdfArray` 2.8 MB as BC7 when measured. It is now uncompressed (see Blood mask shape): expect about 11 MB by the same Editor measure, not re-measured |
 | Texture memory, hair | `HairArray` 11.2 MB (DXT5, 256 px cells) to `HairSdfArray` 1.4 MB (BC7, 128 px cells) |
 | Bake time in the tab | about 12 s a sheet (head), synchronous |
 
@@ -48,6 +48,26 @@ The two old windows differ from each other by 0.40 ms, so the Editor's own drift
 looked for. The SDF windows are 0.11 and 0.64 ms higher. A rise over 0.2 ms cannot be ruled out from this, and it cannot
 be confirmed either. It needs a player build with a real crowd once the citizens draw these parts. CPU frame time showed
 no difference (32 to 34 ms medians in every window).
+
+## Blood mask shape (owner note, 2026-12-06)
+The owner found the blood mask's shape off on the SDF head. Two causes, measured against the original sheet as edge
+distance in source pixels (all 64 slices):
+
+| | Blood | Fill | Silhouette |
+|---|---|---|---|
+| First build (BC7, plain bake), worst slice | 2.0 px | 11.6 px | 1.7 px |
+| Now (uncompressed, corner fit), worst slice | 0.50 px | 0.55 px | 0.40 px |
+
+- **BC7 was the larger cause.** Where the blood edge runs beside the outline, three channels change inside one 4 x 4
+  block and BC7 cannot hold them: stepped edges and a notch where blood meets the outline. `HeadSdfArray` is now
+  uncompressed. GPU cost: about 5.6 MB instead of 1.4 MB (the old `HeadArray` is about 22 MB).
+- **The bake rounded corners.** It now fits the field to the GPU's bilinear read-back (toolkit bake and
+  `Tools/sdf_spike/sdf_bake.py`, which still agree to 1/255). Both sheets were re-baked.
+- `HairSdfArray` stays BC7. It was re-baked with the corner fit only.
+- Picture: `Tasks/Captures/SdfUnitSheets_2026-12-06/blood_original_bc7_uncompressed.png` (original, first build, now).
+  It is rendered offline from the sheet data (the BC7 column is decoded from Unity's own import), not an Editor capture.
+- [ ] Not yet seen in the Editor: open `SdfCompare.unity`, look at the bloody-mouth pair up close, and rerun
+      `SignedDistanceFieldMathTests` (the bake changed).
 
 ## Not done as the spec wrote it
 - **Captures are from `GrassSandbox.unity`, not `Game.unity`.** `Game.unity` has no world content and `CampLoop.unity`

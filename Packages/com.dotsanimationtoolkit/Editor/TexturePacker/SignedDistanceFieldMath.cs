@@ -10,6 +10,12 @@ namespace DotsAnimationToolkit.Editor
         public const float SpreadInOutputTexels = 4f;
         public const int EdgeRecoverySupersample = 4;
 
+        // The corner fit: only texels this close to an edge are adjusted, and edge samples count most.
+        const float CornerFitBandInOutputTexels = 2f;
+        const float CornerFitWeightFalloffInOutputTexels = 1f;
+        const int CornerFitIterationCount = 20;
+        const float CornerFitPullTowardsSampledField = 0.002f;
+
         const float EffectivelyInfinite = 1e20f;
         const float CubicCoefficient = -0.75f;
 
@@ -80,11 +86,11 @@ namespace DotsAnimationToolkit.Editor
 
             int step = EdgeRecoverySupersample * sourcePixelsPerOutputPixel;
             int half = step / 2;
+            float[] encodedCell = new float[outputCellWidth * outputCellHeight];
             for (int outputRow = 0; outputRow < outputCellHeight; outputRow++)
             {
                 int lowRow = outputRow * step + half - 1;
                 int highRow = lowRow + 1;
-                int outputRowStart = (outputOriginY + outputRow) * outputWidth + outputOriginX;
                 for (int outputColumn = 0; outputColumn < outputCellWidth; outputColumn++)
                 {
                     int lowColumn = outputColumn * step + half - 1;
@@ -94,9 +100,129 @@ namespace DotsAnimationToolkit.Editor
                         + signedDistance[highRow * supersampledWidth + lowColumn]
                         + signedDistance[lowRow * supersampledWidth + highColumn]
                         + signedDistance[highRow * supersampledWidth + highColumn]) * 0.25f;
-                    float distanceInOutputTexels = centreDistanceInSupersampledPixels / step;
-                    float encoded = Mathf.Clamp01(0.5f + distanceInOutputTexels / (2f * SpreadInOutputTexels));
+                    encodedCell[outputRow * outputCellWidth + outputColumn] =
+                        EncodeDistanceInOutputTexels(centreDistanceInSupersampledPixels / step);
+                }
+            }
+
+            FitFieldToBilinearReconstruction(
+                signedDistance, supersampledWidth, supersampledHeight, step,
+                encodedCell, outputCellWidth, outputCellHeight);
+
+            for (int outputRow = 0; outputRow < outputCellHeight; outputRow++)
+            {
+                int outputRowStart = (outputOriginY + outputRow) * outputWidth + outputOriginX;
+                for (int outputColumn = 0; outputColumn < outputCellWidth; outputColumn++)
+                {
+                    float encoded = Mathf.Clamp01(encodedCell[outputRow * outputCellWidth + outputColumn]);
                     output[outputRowStart + outputColumn] = (byte)(encoded * 255f + 0.5f);
+                }
+            }
+        }
+
+        static float EncodeDistanceInOutputTexels(float distanceInOutputTexels)
+        {
+            return Mathf.Clamp01(0.5f + distanceInOutputTexels / (2f * SpreadInOutputTexels));
+        }
+
+        // A field sampled at texel centres rounds every corner once the GPU reads it back bilinearly.
+        // This nudges the texels beside an edge until the bilinear read-back matches the full-resolution field there.
+        static void FitFieldToBilinearReconstruction(
+            float[] signedDistance, int supersampledWidth, int supersampledHeight, int step,
+            float[] encodedCell, int outputCellWidth, int outputCellHeight)
+        {
+            float bandInSupersampledPixels = CornerFitBandInOutputTexels * step;
+            int sampleCount = 0;
+            for (int pixelIndex = 0; pixelIndex < signedDistance.Length; pixelIndex++)
+            {
+                if (Mathf.Abs(signedDistance[pixelIndex]) < bandInSupersampledPixels)
+                {
+                    sampleCount++;
+                }
+            }
+            if (sampleCount == 0)
+            {
+                return;
+            }
+
+            int[] sampleTexelIndices = new int[sampleCount * 4];
+            float[] sampleTexelWeights = new float[sampleCount * 4];
+            float[] sampleTargets = new float[sampleCount];
+            float[] sampleImportance = new float[sampleCount];
+            float[] importancePerTexel = new float[encodedCell.Length];
+
+            int sampleIndex = 0;
+            for (int supersampledRow = 0; supersampledRow < supersampledHeight; supersampledRow++)
+            {
+                float rowPosition = (supersampledRow + 0.5f) / step - 0.5f;
+                int rowFloor = Mathf.FloorToInt(rowPosition);
+                float rowFraction = rowPosition - rowFloor;
+                int lowTexelRow = Mathf.Clamp(rowFloor, 0, outputCellHeight - 1);
+                int highTexelRow = Mathf.Clamp(rowFloor + 1, 0, outputCellHeight - 1);
+                for (int supersampledColumn = 0; supersampledColumn < supersampledWidth; supersampledColumn++)
+                {
+                    float distance = signedDistance[supersampledRow * supersampledWidth + supersampledColumn];
+                    if (Mathf.Abs(distance) >= bandInSupersampledPixels)
+                    {
+                        continue;
+                    }
+                    float columnPosition = (supersampledColumn + 0.5f) / step - 0.5f;
+                    int columnFloor = Mathf.FloorToInt(columnPosition);
+                    float columnFraction = columnPosition - columnFloor;
+                    int lowTexelColumn = Mathf.Clamp(columnFloor, 0, outputCellWidth - 1);
+                    int highTexelColumn = Mathf.Clamp(columnFloor + 1, 0, outputCellWidth - 1);
+
+                    float distanceInOutputTexels = distance / step;
+                    float falloffRatio = distanceInOutputTexels / CornerFitWeightFalloffInOutputTexels;
+                    float importance = Mathf.Exp(-falloffRatio * falloffRatio);
+
+                    int firstTap = sampleIndex * 4;
+                    sampleTexelIndices[firstTap] = lowTexelRow * outputCellWidth + lowTexelColumn;
+                    sampleTexelIndices[firstTap + 1] = lowTexelRow * outputCellWidth + highTexelColumn;
+                    sampleTexelIndices[firstTap + 2] = highTexelRow * outputCellWidth + lowTexelColumn;
+                    sampleTexelIndices[firstTap + 3] = highTexelRow * outputCellWidth + highTexelColumn;
+                    sampleTexelWeights[firstTap] = (1f - rowFraction) * (1f - columnFraction);
+                    sampleTexelWeights[firstTap + 1] = (1f - rowFraction) * columnFraction;
+                    sampleTexelWeights[firstTap + 2] = rowFraction * (1f - columnFraction);
+                    sampleTexelWeights[firstTap + 3] = rowFraction * columnFraction;
+                    sampleTargets[sampleIndex] = EncodeDistanceInOutputTexels(distanceInOutputTexels);
+                    sampleImportance[sampleIndex] = importance;
+                    for (int tapIndex = 0; tapIndex < 4; tapIndex++)
+                    {
+                        importancePerTexel[sampleTexelIndices[firstTap + tapIndex]] += importance * sampleTexelWeights[firstTap + tapIndex];
+                    }
+                    sampleIndex++;
+                }
+            }
+
+            float[] sampledField = (float[])encodedCell.Clone();
+            float[] correctionPerTexel = new float[encodedCell.Length];
+            for (int iteration = 0; iteration < CornerFitIterationCount; iteration++)
+            {
+                System.Array.Clear(correctionPerTexel, 0, correctionPerTexel.Length);
+                for (int fittedSampleIndex = 0; fittedSampleIndex < sampleCount; fittedSampleIndex++)
+                {
+                    int firstTap = fittedSampleIndex * 4;
+                    float reconstructed =
+                        sampleTexelWeights[firstTap] * encodedCell[sampleTexelIndices[firstTap]]
+                        + sampleTexelWeights[firstTap + 1] * encodedCell[sampleTexelIndices[firstTap + 1]]
+                        + sampleTexelWeights[firstTap + 2] * encodedCell[sampleTexelIndices[firstTap + 2]]
+                        + sampleTexelWeights[firstTap + 3] * encodedCell[sampleTexelIndices[firstTap + 3]];
+                    float weightedError = sampleImportance[fittedSampleIndex] * (sampleTargets[fittedSampleIndex] - reconstructed);
+                    correctionPerTexel[sampleTexelIndices[firstTap]] += weightedError * sampleTexelWeights[firstTap];
+                    correctionPerTexel[sampleTexelIndices[firstTap + 1]] += weightedError * sampleTexelWeights[firstTap + 1];
+                    correctionPerTexel[sampleTexelIndices[firstTap + 2]] += weightedError * sampleTexelWeights[firstTap + 2];
+                    correctionPerTexel[sampleTexelIndices[firstTap + 3]] += weightedError * sampleTexelWeights[firstTap + 3];
+                }
+                for (int texelIndex = 0; texelIndex < encodedCell.Length; texelIndex++)
+                {
+                    if (importancePerTexel[texelIndex] <= 0f)
+                    {
+                        continue;
+                    }
+                    encodedCell[texelIndex] +=
+                        correctionPerTexel[texelIndex] / (importancePerTexel[texelIndex] + 0.001f)
+                        - CornerFitPullTowardsSampledField * (encodedCell[texelIndex] - sampledField[texelIndex]);
                 }
             }
         }

@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A new distance-field output is imported linear, Bilinear, with mips, clamped and high-quality compressed. As
   before, import settings are only stamped the first time the file is created.
 - Recipes save the three new settings. Existing recipes load with the feature off and bake exactly as before.
+- The bake fits each field to the way the GPU reads it back (bilinear), so corners and points stay close to the
+  source art instead of rounding off. Edges land within about half a source pixel at half resolution.
+- **Compression moves the edges.** A sheet that packs several shapes into one texture and is block-compressed can
+  shift an edge by a texel where two channels' edges run close together. If a shape looks off, set the baked
+  texture's Compression to None before raising its size.
 
 ### Fixed
 - The first recipe opened in a session now keeps its saved size. Loading it used to replace the size with the largest
