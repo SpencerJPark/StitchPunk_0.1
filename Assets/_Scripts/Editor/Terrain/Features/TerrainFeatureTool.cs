@@ -74,6 +74,42 @@ public static class TerrainFeatureTool
     {
         SceneView.duringSceneGui += OnSceneGui;
         Selection.selectionChanged += OnSelectionChanged;
+        TerrainFeatureEvents.FeatureChanged -= OnTrackedFeatureChanged;
+        TerrainFeatureEvents.FeatureChanged += OnTrackedFeatureChanged;
+    }
+
+    private static bool handlingTrackedFeatureChange;
+
+    // Load-time events for other features are ignored so baked features are never flipped Live.
+    private static void OnTrackedFeatureChanged(Component feature)
+    {
+        if (handlingTrackedFeatureChange || feature == null || feature != trackedFeature)
+        {
+            return;
+        }
+
+        handlingTrackedFeatureChange = true;
+        try
+        {
+            pointsPlanDirty = true;
+            if (!TerrainFeatureLivePreview.IsLive(feature))
+            {
+                TerrainFeatureBaker.MakeFeatureLive(feature);
+            }
+            else
+            {
+                DropTrackedKnotsOntoGround();
+            }
+
+            if (lastSceneView != null)
+            {
+                lastSceneView.Repaint();
+            }
+        }
+        finally
+        {
+            handlingTrackedFeatureChange = false;
+        }
     }
 
     private static bool redirectingSelection;
@@ -1157,6 +1193,8 @@ public static class TerrainFeatureTool
         EditorUtility.SetDirty(area);
         Selection.activeGameObject = areaObject;
         RefreshTrackedSelection();
+        TerrainFeatureLivePreview.MarkLive(area);
+        pointsPlanDirty = true;
         TerrainFeatureEvents.Raise(area);
         SceneView.RepaintAll();
     }
@@ -1198,6 +1236,8 @@ public static class TerrainFeatureTool
         EditorUtility.SetDirty(path);
         Selection.activeGameObject = pathObject;
         RefreshTrackedSelection();
+        TerrainFeatureLivePreview.MarkLive(path);
+        pointsPlanDirty = true;
         TerrainFeatureEvents.Raise(path);
         SceneView.RepaintAll();
     }
