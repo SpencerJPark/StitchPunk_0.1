@@ -36,6 +36,9 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int PlantAccentToneId = Shader.PropertyToID("_StitchPlantAccentTone");
     static readonly int PlantGroundToneId = Shader.PropertyToID("_StitchPlantGroundTone");
     static readonly int ToneFarPatchScaleId = Shader.PropertyToID("_StitchGrassToneFarPatchScale");
+    static readonly int FarViewMeshId = Shader.PropertyToID("_FarViewMesh");
+    static readonly int FarViewShareOfPresenceId = Shader.PropertyToID("_FarViewShareOfPresence");
+    const float FarViewTileSizeMetres = 100f;
 
     public TerrainPalette palette;
     public TerrainTileData[] coverTileData;
@@ -50,6 +53,10 @@ public class GrassCarpetRenderer : MonoBehaviour
     [Tooltip("Ground height the view rays are intersected with to find the camera's focus and footprint.")]
     public float groundPlaneHeightMetres = 0f;
     public int placementSeed = 1;
+    [Tooltip("Baked per-tile meshes of the wheat cards still standing at full zoom-out; drawn while zoomed out so wheat shows on tiles that are not loaded.")]
+    public GrassFarViewMeshSet farViewMeshSet;
+    [Tooltip("Share of a wheat cover's far-view presence that the far mesh keeps; fewer, larger cards.")]
+    [Range(0f, 1f)] public float farViewMeshShareOfPresence = 0.5f;
     [Tooltip("Zooming out to the far view: the cards thin out one by one and the last are gone once the camera has pulled back this many metres.")]
     [Min(1f)] public float cardsGoneWhenPulledBackMetres = 250f;
     [Tooltip("The grass colour patches have fully merged into the bigger far-view patches once the camera has pulled back this many metres.")]
@@ -150,6 +157,7 @@ public class GrassCarpetRenderer : MonoBehaviour
     readonly Dictionary<Vector2Int, int[]> tileLayerPlantIds = new Dictionary<Vector2Int, int[]>();
     readonly List<GrassCoverSettings> growingCovers = new List<GrassCoverSettings>();
     Material carpetMaterial;
+    Material farViewMaterial;
     GroundPlantSet activePlantSet;
     readonly HashSet<string> reportedProblems = new HashSet<string>();
 
@@ -247,6 +255,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         Shader.SetGlobalVector(CloseViewCameraId, zoomOutInProgress
             ? new Vector4(zoomOutCloseViewCameraPosition.x, zoomOutCloseViewCameraPosition.y, zoomOutCloseViewCameraPosition.z, 1f)
             : Vector4.zero);
+        DrawFarViewMeshes();
         // Fully zoomed out, only covers that keep a share of their cards (wheat) are still worth drawing.
         if (zoomOutThinned >= 1f && !AnyCoverKeepsCardsInFarView()) return;
         ReleaseChunksOutsideRing();
@@ -400,6 +409,111 @@ public class GrassCarpetRenderer : MonoBehaviour
 #if UNITY_EDITOR
         if (!Application.isPlaying) UnityEditor.SceneView.RepaintAll();
 #endif
+    }
+
+    void DrawFarViewMeshes()
+    {
+        if (farViewMeshSet == null || farViewMaterial == null || !zoomOutInProgress || zoomedOutShare <= 0f) return;
+        RenderParams renderParams = new RenderParams(farViewMaterial)
+        {
+            layer = 0,
+            shadowCastingMode = ShadowCastingMode.Off,
+            receiveShadows = false,
+            camera = null,
+        };
+        List<GrassFarViewTileMesh> farViewTiles = farViewMeshSet.tiles;
+        for (int tileIndex = 0; tileIndex < farViewTiles.Count; tileIndex++)
+        {
+            GrassFarViewTileMesh entry = farViewTiles[tileIndex];
+            if (entry.mesh == null) continue;
+            renderParams.worldBounds = entry.worldBounds;
+            Graphics.RenderMesh(renderParams, entry.mesh, 0, Matrix4x4.identity);
+        }
+    }
+
+    // Keeps only wheat cards whose roll is under the far-view presence share, so a tile's mesh matches what survives at full zoom-out.
+    public Mesh BuildFarViewMeshForTile(Vector2Int tileCoordinate, out Bounds worldBounds, out int cardCount)
+    {
+        worldBounds = new Bounds();
+        cardCount = 0;
+        if (!coverCells.IsCreated || !layerSettings.IsCreated || !coverTileCoordinates.IsCreated || !loadedTiles.IsCreated) return null;
+        if (activePlantSet == null || activePlantSet.covers == null || chunkCapacity <= 0) return null;
+
+        int plantSlotCount = activePlantSet.covers.Length;
+        bool[] plantIsWheat = new bool[plantSlotCount];
+        float[] plantRollLimit = new float[plantSlotCount];
+        for (int plantId = 0; plantId < plantSlotCount; plantId++)
+        {
+            GrassCoverSettings cover = activePlantSet.covers[plantId];
+            if (cover == null || cover.plantKind != GrassPlantKind.Wheat) continue;
+            plantIsWheat[plantId] = true;
+            plantRollLimit[plantId] = cover.EffectiveFarViewPresence * farViewMeshShareOfPresence;
+        }
+
+        float2 tileMin = new float2(tileCoordinate.x, tileCoordinate.y) * FarViewTileSizeMetres - FarViewTileSizeMetres * 0.5f;
+        float2 tileMax = tileMin + FarViewTileSizeMetres;
+        int2 firstChunk = GrassCardPlacement.ChunkCoordinateOf(tileMin);
+        int2 lastChunk = GrassCardPlacement.ChunkCoordinateOf(tileMax - 0.001f);
+
+        NativeArray<GrassCardVertex> scratchVertices = new NativeArray<GrassCardVertex>(chunkCapacity * GrassCardPlacement.VerticesPerCard, Allocator.Temp);
+        NativeArray<ushort> scratchIndices = new NativeArray<ushort>(chunkCapacity * GrassCardPlacement.IndicesPerCard, Allocator.Temp);
+        List<GrassCardVertex> keptVertices = new List<GrassCardVertex>();
+        List<uint> keptIndices = new List<uint>();
+        float lowestRoot = float.MaxValue;
+        float highestRoot = float.MinValue;
+        float2 rootMin = new float2(float.MaxValue);
+        float2 rootMax = new float2(float.MinValue);
+
+        for (int chunkY = firstChunk.y; chunkY <= lastChunk.y; chunkY++)
+        {
+            for (int chunkX = firstChunk.x; chunkX <= lastChunk.x; chunkX++)
+            {
+                int cardsInChunk = GrassCardPlacement.FillChunk(new int2(chunkX, chunkY), placementSeed, gridCardsPerSquareMetre,
+                    layerSettings, coverTileCoordinates, coverCells, loadedTiles, scratchVertices, scratchIndices);
+                for (int cardIndex = 0; cardIndex < cardsInChunk; cardIndex++)
+                {
+                    int vertexBase = cardIndex * GrassCardPlacement.VerticesPerCard;
+                    GrassCardVertex firstVertex = scratchVertices[vertexBase];
+                    float3 root = firstVertex.position;
+                    if (root.x < tileMin.x || root.x >= tileMax.x || root.z < tileMin.y || root.z >= tileMax.y) continue;
+                    int plantId = (int)math.round(firstVertex.cardData.w);
+                    if (plantId < 0 || plantId >= plantSlotCount || !plantIsWheat[plantId]) continue;
+                    if (firstVertex.cardData.z >= plantRollLimit[plantId]) continue;
+
+                    uint keptVertexBase = (uint)keptVertices.Count;
+                    for (int cornerIndex = 0; cornerIndex < GrassCardPlacement.VerticesPerCard; cornerIndex++)
+                        keptVertices.Add(scratchVertices[vertexBase + cornerIndex]);
+                    int indexBase = cardIndex * GrassCardPlacement.IndicesPerCard;
+                    for (int indexOffset = 0; indexOffset < GrassCardPlacement.IndicesPerCard; indexOffset++)
+                        keptIndices.Add(keptVertexBase + (uint)(scratchIndices[indexBase + indexOffset] - vertexBase));
+
+                    lowestRoot = math.min(lowestRoot, root.y);
+                    highestRoot = math.max(highestRoot, root.y);
+                    rootMin = math.min(rootMin, root.xz);
+                    rootMax = math.max(rootMax, root.xz);
+                    cardCount++;
+                }
+            }
+        }
+        scratchVertices.Dispose();
+        scratchIndices.Dispose();
+        if (cardCount == 0) return null;
+
+        float verticalPadding = cardPaddingMetres + 1f;
+        Vector3 boundsMin = new Vector3(rootMin.x - cardPaddingMetres, lowestRoot - 1f, rootMin.y - cardPaddingMetres);
+        Vector3 boundsMax = new Vector3(rootMax.x + cardPaddingMetres, highestRoot + verticalPadding, rootMax.y + cardPaddingMetres);
+        worldBounds = new Bounds((boundsMin + boundsMax) * 0.5f, boundsMax - boundsMin);
+
+        Mesh mesh = new Mesh { name = "GrassFarView_" + tileCoordinate.x + "_" + tileCoordinate.y };
+        mesh.indexFormat = IndexFormat.UInt32;
+        mesh.SetVertexBufferParams(keptVertices.Count, GrassCardPlacement.CreateVertexLayout());
+        mesh.SetVertexBufferData(keptVertices, 0, 0, keptVertices.Count);
+        mesh.SetIndexBufferParams(keptIndices.Count, IndexFormat.UInt32);
+        mesh.SetIndexBufferData(keptIndices, 0, 0, keptIndices.Count);
+        mesh.subMeshCount = 1;
+        mesh.SetSubMesh(0, new SubMeshDescriptor(0, keptIndices.Count, MeshTopology.Triangles));
+        mesh.bounds = worldBounds;
+        return mesh;
     }
 
     void DrawChunks()
@@ -957,11 +1071,17 @@ public class GrassCarpetRenderer : MonoBehaviour
         {
             DestroyObject(carpetMaterial);
             carpetMaterial = null;
+            DestroyObject(farViewMaterial);
+            farViewMaterial = null;
             return;
         }
         if (carpetMaterial == null) carpetMaterial = new Material(grassShader) { name = "GrassCarpet", hideFlags = HideFlags.HideAndDontSave };
         ApplyMaterialSettings(carpetMaterial, activePlantSet, profile);
         ApplyOverdrawDebug(carpetMaterial, overdrawDebug);
+        if (farViewMaterial == null) farViewMaterial = new Material(carpetMaterial) { name = "GrassCarpetFarView", hideFlags = HideFlags.HideAndDontSave };
+        else farViewMaterial.CopyPropertiesFromMaterial(carpetMaterial);
+        farViewMaterial.SetFloat(FarViewMeshId, 1f);
+        farViewMaterial.SetFloat(FarViewShareOfPresenceId, farViewMeshShareOfPresence);
     }
 
     static void ApplyOverdrawDebug(Material material, bool enabled)
@@ -1108,6 +1228,8 @@ public class GrassCarpetRenderer : MonoBehaviour
         DisposeSharedArrays();
         DestroyObject(carpetMaterial);
         carpetMaterial = null;
+        DestroyObject(farViewMaterial);
+        farViewMaterial = null;
         if (queriedWorld != null && queriedWorld.IsCreated)
         {
             heightFieldQuery.Dispose();
