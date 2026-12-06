@@ -33,7 +33,7 @@ public static class GrassSandboxSceneBuilder
     static int dirtRoadCellsPainted;
     const int UnitCount = 20;
 
-    [MenuItem("Stitch Punk/Terrain/Grass Sandbox/Build GrassSandbox")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass Sandbox/Build GrassSandbox")]
     static void BuildFromMenu()
     {
         Debug.Log("[GrassSandbox] " + BuildAndReport());
@@ -129,7 +129,7 @@ public static class GrassSandboxSceneBuilder
             report.AppendLine("saved " + ScenePath + " (left loaded additively, tile subscenes opened for edit)");
             AppendSelfCheck(report, palette, tileSubScenes.Count, sandboxScene);
             report.AppendLine("reused: TerrainTileCreator.CreateTile/ConvertToTileScene, TerrainTileAssets, TerrainTileBuilder.Rebuild, EdgeRecreationScenes.CreatePlateau, TerrainTestWorldContent.CreateRoad, TerrainRoadBaker.BakeTile, TerrainCompositor.Composite, GrassCardShapeSetBuilder.Rebuild, GrassCoverGridBaker.BakeTile");
-            report.AppendLine("MISSING: the zoomed-out view; run Stitch Punk/Terrain/Grass Sandbox/Add Zoomed-Out View with the sandbox as the active scene.");
+            report.AppendLine("MISSING: the zoomed-out view; run Stitch Punk/Terrain/Dev/Grass Sandbox/Add Zoomed-Out View with the sandbox as the active scene.");
             report.AppendLine("MISSING: wheat is hand paint (paintOverlay), not a TerrainArea recipe; units are one persistent spawn marker (spawns only at runtime once the tile subscene bakes). Play streams the tiles from the forked gameplay subscene " + SandboxSubSceneName + ".");
         }
         catch (System.Exception exception)
@@ -605,7 +605,7 @@ public static class GrassSandboxSceneBuilder
     }
 
     // The build strips the template's far view (its ground belonged to the template world); this bakes the sandbox's own.
-    [MenuItem("Stitch Punk/Terrain/Grass Sandbox/Add Zoomed-Out View")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass Sandbox/Add Zoomed-Out View")]
     public static void AddZoomedOutViewMenu()
     {
         Debug.Log("[GrassSandbox] " + AddZoomedOutViewAndReport());
@@ -626,7 +626,7 @@ public static class GrassSandboxSceneBuilder
         return "far view chunks: " + farViewChunkCount + ", scene saved: " + saved;
     }
 
-    [MenuItem("Stitch Punk/Terrain/Grass Sandbox/Refresh Wheat Assets")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Grass Sandbox/Refresh Wheat Assets")]
     public static void RefreshWheatAssetsMenu()
     {
         Debug.Log("[GrassSandbox] " + RefreshWheatAssetsAndReport());

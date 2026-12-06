@@ -102,7 +102,7 @@ public static class TerrainTileAssets
         TerrainSplatCodec.StampSignedDistanceFieldImportSettings(SignedDistanceFieldPath(tile.tileCoordinate), MaskResolutionFor(tile));
     }
 
-    [MenuItem("Stitch Punk/Terrain/Compress Selected Tile SDF (BC7)")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Compress Selected Tile SDF (BC7)")]
     static void CompressSelectedTileSignedDistanceField()
     {
         GameObject selectedObject = Selection.activeGameObject;
@@ -249,7 +249,7 @@ public static class TerrainTileAssets
         EditorUtility.SetDirty(tile);
     }
 
-    [MenuItem("Stitch Punk/Terrain/Migrate Selected Tile Assets")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Migrate Selected Tile Assets")]
     static void MigrateSelectedTile()
     {
         GameObject selectedObject = Selection.activeGameObject;

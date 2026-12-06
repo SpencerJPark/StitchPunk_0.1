@@ -17,7 +17,7 @@ public static class TerrainRebakeGate
     private const int SettleUpdateTicks = 8;
     private const int PruneDestroyedKeysAboveCount = 256;
     private const string KillSwitchFilePath = "UserSettings/TerrainAutoRebake.off";
-    private const string KillSwitchMenuPath = "Stitch Punk/Terrain/Auto Rebake On Edit";
+    private const string KillSwitchMenuPath = "Stitch Punk/Terrain/Dev/Auto Rebake On Edit";
 
     private static bool sceneOpeningInProgress;
     private static bool domainReloadInProgress;

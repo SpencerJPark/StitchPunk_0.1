@@ -20,14 +20,14 @@ public static class StrategicCameraRigBuilder
     private const string RigSettingsFieldName = "strategicRigSettings";
     private const string HandWiredDepthOfFieldObjectName = "StrategicDepthOfField";
 
-    [MenuItem("Stitch Punk/Terrain/Strategic Camera/Ensure Shared Rig Settings")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Strategic Camera/Ensure Shared Rig Settings")]
     public static void EnsureSharedRigSettingsFromMenu()
     {
         StrategicRigSettings settings = EnsureSharedRigSettings();
         Debug.Log("[StrategicRig] Shared settings " + (settings != null ? RigSettingsPath + " are on the CameraManager prefab." : "could not be set up."));
     }
 
-    [MenuItem("Stitch Punk/Terrain/Strategic Camera/Remove Hand-Wired Rig From Open Scene")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Strategic Camera/Remove Hand-Wired Rig From Open Scene")]
     public static void RemoveHandWiredRigFromMenu()
     {
         Debug.Log("[StrategicRig] " + RemoveHandWiredRigFromOpenSceneAndReport());

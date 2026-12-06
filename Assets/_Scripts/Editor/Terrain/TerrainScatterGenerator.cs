@@ -302,7 +302,7 @@ public static class TerrainScatterGenerator
         return doomed.Count;
     }
 
-    [MenuItem("Stitch Punk/Terrain/Face Tree Cards South (Open Scenes)")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Face Tree Cards South (Open Scenes)")]
     static void FaceBillboardCardsSouthInOpenScenes()
     {
         int rotatedCount = 0;

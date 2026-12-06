@@ -7,7 +7,7 @@ public static class TerrainSeamVerifier
     const float HeightToleranceMetres = 0.001f;
     const float MaskChannelTolerance = 0.1f;
 
-    [MenuItem("Stitch Punk/Terrain/Verify Seams")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Verify Seams")]
     static void VerifySeams()
     {
         Dictionary<Vector2Int, TerrainTileData> tilesByCoordinate = new Dictionary<Vector2Int, TerrainTileData>();

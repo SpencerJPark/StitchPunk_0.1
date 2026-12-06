@@ -360,7 +360,7 @@ public sealed class TerrainTerracesPanel : TerrainToolPanel
 
     static void RebuildOpenTiles()
     {
-        EditorApplication.ExecuteMenuItem("Stitch Punk/Terrain/Terraces/Rebuild All Open Tiles");
+        EditorApplication.ExecuteMenuItem("Stitch Punk/Terrain/Dev/Terraces/Rebuild All Open Tiles");
     }
 
     void OnBrushStateChanged()

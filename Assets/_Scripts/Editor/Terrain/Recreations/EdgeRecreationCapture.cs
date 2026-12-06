@@ -145,7 +145,7 @@ public static class EdgeRecreationCapture
         return report.ToString();
     }
 
-    [MenuItem("Stitch Punk/Terrain/Edge Recreations/Capture All To Scratch")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Edge Recreations/Capture All To Scratch")]
     static void CaptureAllToScratchMenu()
     {
         UnityEngine.Debug.Log(CaptureAll("Temp/EdgeRecreationCaptures", "menu", false));

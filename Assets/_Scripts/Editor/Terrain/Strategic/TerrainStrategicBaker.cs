@@ -24,7 +24,7 @@ public static class TerrainStrategicBaker
     private const string FallbackRootName = "StrategicLayer";
     private const string ColourTextureProperty = "_ColourTex";
 
-    [MenuItem("Stitch Punk/Terrain/Bake Strategic Layer")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Bake Strategic Layer")]
     public static void BakeFromMenu()
     {
         TerrainStrategicProfile profile = FindOrCreateProfile();

@@ -10,7 +10,7 @@ public static class TerrainAtmosphereSetup
     private const string RainShaderName = "Universal Render Pipeline/Particles/Unlit";
     private const string ObjectName = "Atmosphere";
 
-    [MenuItem("Stitch Punk/Terrain/Set Up Atmosphere (Day Night Weather)")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Set Up Atmosphere (Day Night Weather)")]
     public static void EnsureInOpenScene()
     {
         WorldAtmosphereDriver driver = Object.FindFirstObjectByType<WorldAtmosphereDriver>();

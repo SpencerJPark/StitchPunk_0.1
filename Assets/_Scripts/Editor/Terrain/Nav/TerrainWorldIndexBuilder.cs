@@ -44,7 +44,7 @@ public static class TerrainWorldIndexBuilder
         return collectedTiles.Count;
     }
 
-    [MenuItem("Stitch Punk/Terrain/Refresh Tile Index")]
+    [MenuItem("Stitch Punk/Terrain/Dev/Refresh Tile Index")]
     static void RefreshMenu()
     {
         TerrainWorldAuthoring world = Object.FindFirstObjectByType<TerrainWorldAuthoring>(FindObjectsInactive.Include);
