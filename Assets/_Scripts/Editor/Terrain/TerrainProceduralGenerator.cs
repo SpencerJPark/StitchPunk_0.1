@@ -276,6 +276,8 @@ public static class TerrainProceduralGenerator
                 outMask[texelZ * resolution + texelX] = TerrainSplatCodec.ColourOfLayer(BiomeLayerAt(profile, groundRules, worldX, worldZ, seedOffset));
             }
         });
+
+        TerrainBaseMaskEdgeCleanup.RemoveSpeckleAndInsertBuffersOnTwoMetreEdgeCells(profile.edgeCleanupTable, TileSizeMetres, resolution, outMask);
     }
 
     private static TerrainSplatLayer BiomeLayerAt(TerrainGenerationProfile profile, List<TerrainBiomeRule> groundRules, float worldX, float worldZ, float2 seedOffset)
