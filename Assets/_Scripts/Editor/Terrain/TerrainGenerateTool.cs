@@ -18,6 +18,7 @@ public static class TerrainGenerateTool
 
     public static int Generate(TerrainRegion region, bool allowHandAuthored, Action<float, string> reportProgress)
     {
+        TerrainWorldMapAssets.RefreshBiomeOverrides();
         if (region.mode == TerrainRegionMode.Hand || region.profile == null)
         {
             Debug.LogWarning("[Terrain] Region " + region.name + " is Hand mode or has no profile; nothing generated.");
@@ -101,6 +102,23 @@ public static class TerrainGenerateTool
 
     internal static bool GenerateOneTile(TerrainRegion region, Vector2Int coordinate, bool allowHandAuthored)
     {
+        return GenerateOneTileWithSeedOffset(region, coordinate, allowHandAuthored, 0);
+    }
+
+    internal static TerrainRegion RegionCoveringTile(Vector2Int coordinate)
+    {
+        TerrainRegion[] regions = UnityEngine.Object.FindObjectsByType<TerrainRegion>(FindObjectsInactive.Exclude);
+        return ProceduralRegionCovering(regions, coordinate);
+    }
+
+    internal static bool RerollOneTile(TerrainRegion region, Vector2Int coordinate, int seedOffset)
+    {
+        return GenerateOneTileWithSeedOffset(region, coordinate, false, seedOffset);
+    }
+
+    internal static bool GenerateOneTileWithSeedOffset(TerrainRegion region, Vector2Int coordinate, bool allowHandAuthored, int seedOffset)
+    {
+        TerrainWorldMapAssets.RefreshBiomeOverrides();
         TerrainTile tile = TerrainTileCreator.FindTileAt(coordinate);
         if (tile == null)
         {
@@ -115,6 +133,20 @@ public static class TerrainGenerateTool
 
         tileData.EnsureHeightArrays();
         TerrainProceduralGenerator.GenerateHeights(region.profile, coordinate, 0, tileData.baseHeights);
+        if (seedOffset != 0)
+        {
+            TerrainWorldMapLogic.AddSeededRelief(tileData.baseHeights, coordinate, seedOffset, TerrainTileData.HeightSamplesPerSide, 12, 4f);
+        }
+        // Read, never rewrite, the neighbour: copying its edge keeps the seam samples equal.
+        Vector2Int[] seamDirections = { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
+        foreach (Vector2Int seamDirection in seamDirections)
+        {
+            TerrainTile neighbourTile = TerrainTileCreator.FindTileAt(coordinate + seamDirection);
+            if (neighbourTile != null && neighbourTile.tileData != null && neighbourTile.tileData.baseHeights != null)
+            {
+                TerrainWorldMapLogic.CopyNeighbourSeam(tileData.baseHeights, neighbourTile.tileData.baseHeights, TerrainTileData.HeightSamplesPerSide, seamDirection);
+            }
+        }
 
         int resolution = tileData.maskResolution > 0 ? tileData.maskResolution : TerrainSplatCodec.FallbackMaskResolution;
         Color32[] maskPixels = new Color32[resolution * resolution];

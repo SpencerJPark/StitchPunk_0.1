@@ -37,8 +37,17 @@ public static class TerrainBiomeLookup
             Mathf.FloorToInt(worldXZ.y / BiomeCellMetres + 0.5f));
     }
 
+    // Replaced whole by TerrainWorldMapAssets, read from worker threads, never mutated.
+    public static Dictionary<Vector2Int, TerrainBiome> WorldMapBiomeOverrides;
+
     public static TerrainBiome CellBiome(IReadOnlyList<TerrainBiome> biomes, int seed, Vector2Int cell)
     {
+        Dictionary<Vector2Int, TerrainBiome> overrides = WorldMapBiomeOverrides;
+        if (overrides != null && overrides.TryGetValue(cell, out TerrainBiome paintedBiome) && !ReferenceEquals(paintedBiome, null))
+        {
+            return paintedBiome;
+        }
+
         if (biomes == null)
         {
             return null;
