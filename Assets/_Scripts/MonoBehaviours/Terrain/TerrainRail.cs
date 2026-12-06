@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using Unity.Mathematics;
 using UnityEngine;
@@ -34,6 +35,9 @@ public class TerrainRail : TerrainSplineStrip
     [Tooltip("Full bed width in metres. 0 uses the profile's width.")]
     [Min(0f)]
     public float widthOverrideMetres;
+
+    [Tooltip("Where a road crosses this rail within 2 m. Written by the road bake, do not edit.")]
+    public List<Vector3> levelCrossings = new List<Vector3>();
 
     public float EffectiveWidthMetres
     {

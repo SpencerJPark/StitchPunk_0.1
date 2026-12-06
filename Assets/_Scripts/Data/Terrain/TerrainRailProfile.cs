@@ -30,6 +30,18 @@ public class TerrainRailProfile : ScriptableObject
 
     public float sleeperSpacingMetres = 0.8f;
 
+    [Tooltip("Distance between the two rail strip centres in metres")]
+    public float gaugeMetres = 1.6f;
+
+    public float railStripWidthMetres = 0.12f;
+
+    public float sleeperLengthMetres = 2.4f;
+
+    public float sleeperWidthMetres = 0.25f;
+
+    [Tooltip("When on, the bed still paints its layer into the road mask the way a road does. When off the bed is rail coverage only.")]
+    public bool paintsBallastGround = true;
+
     [Tooltip("Where the bed sits higher than the ground by more than this, a viaduct replaces the embankment")]
     public float viaductWhenDropExceedsMetres = 4f;
 
