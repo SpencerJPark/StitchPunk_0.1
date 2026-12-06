@@ -101,6 +101,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _BiomeSecondOtherPresent: 1
     - _BlendNoiseAmount: 0.039
     - _BlendNoiseSize: 9.89
     - _CliffEnd: 0.7
@@ -144,7 +145,12 @@ Material:
     - _BiomeLayerTintB: {r: 1, g: 1, b: 1, a: 1}
     - _BiomeLayerTintBase: {r: 1, g: 1, b: 1, a: 1}
     - _BiomeLayerTintG: {r: 1, g: 1, b: 1, a: 1}
-    - _BiomeLayerTintR: {r: 0.951766, g: 1.065118, b: 0.5237624, a: 1}
+    - _BiomeLayerTintR: {r: 0.9581712, g: 1.0652671, b: 0.51753646, a: 1}
+    - _BiomeSecondLayerTintA: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeSecondLayerTintB: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeSecondLayerTintBase: {r: 0.57391953, g: 0.5393024, b: 0.44620678, a: 1}
+    - _BiomeSecondLayerTintG: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeSecondLayerTintR: {r: 0.9581712, g: 1.0652671, b: 0.51753646, a: 1}
     - _EdgeBandFoot: {r: 0, g: 0, b: 0, a: 0}
     - _EdgeBandFootColour: {r: 1, g: 1, b: 1, a: 1}
     - _EdgeBandInk: {r: 1.5, g: 0.8, b: 0.8, a: 0.3}

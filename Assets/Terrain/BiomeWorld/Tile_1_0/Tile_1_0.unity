@@ -229,6 +229,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1 &73860422
 GameObject:
   m_ObjectHideFlags: 0
@@ -429,6 +430,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1 &253212084
 GameObject:
   m_ObjectHideFlags: 0
@@ -571,6 +573,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1001 &394767928
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -681,6 +684,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1001 &455462028
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -791,6 +795,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1 &545743172
 GameObject:
   m_ObjectHideFlags: 0
@@ -1002,6 +1007,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1001 &937089494
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1112,6 +1118,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1001 &983616868
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1222,6 +1229,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1001 &1012807314
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1332,6 +1340,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1001 &1149683924
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1442,6 +1451,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1 &1334729877
 GameObject:
   m_ObjectHideFlags: 0
@@ -1642,6 +1652,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1 &1363658026
 GameObject:
   m_ObjectHideFlags: 0
@@ -1842,6 +1853,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1001 &1608132548
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1952,6 +1964,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1001 &1771530068
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2062,6 +2075,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1001 &1847673285
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2172,6 +2186,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1001 &1983263173
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2282,6 +2297,7 @@ MonoBehaviour:
   ruleIndex: 0
   sourceFeatureId: 
   footprintRadiusMetres: 1.75
+  placementId: 0
 --- !u!1 &2097864771
 GameObject:
   m_ObjectHideFlags: 0
