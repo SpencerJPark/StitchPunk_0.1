@@ -1341,3 +1341,68 @@
     padding: 0 8px;
     margin-bottom: 2px;
 }
+
+/* World canvas (tw-c1) */
+.terrain-world-canvas {
+    width: 100%;
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.terrain-world-mode-row {
+    flex-direction: row;
+    margin-bottom: 6px;
+}
+
+.terrain-world-biome-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.terrain-world-biome-chip {
+    flex-direction: row;
+    align-items: center;
+    padding: 3px 8px;
+    margin: 0 4px 4px 0;
+    border-width: 0;
+    border-radius: 2px;
+    font-size: var(--toolkit-text-body);
+    color: var(--toolkit-text);
+}
+
+.terrain-world-biome-chip:hover {
+    background-color: var(--toolkit-raised);
+}
+
+.terrain-world-biome-chip--selected,
+.terrain-world-biome-chip--selected:hover {
+    background-color: var(--toolkit-text);
+    color: var(--toolkit-window);
+}
+
+.terrain-world-biome-swatch {
+    width: 12px;
+    height: 12px;
+    margin-right: 6px;
+}
+
+.terrain-world-biome-chip-label {
+    white-space: normal;
+}
+
+.terrain-world-action-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.terrain-world-action-row > * {
+    margin-right: 6px;
+    margin-bottom: 4px;
+}
+
+.terrain-world-note {
+    font-size: var(--toolkit-text-meta);
+    color: var(--toolkit-color-muted);
+    white-space: normal;
+}
