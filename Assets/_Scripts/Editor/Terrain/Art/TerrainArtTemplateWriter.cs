@@ -11,6 +11,7 @@ public static class TerrainArtTemplateWriter
     const int CheckerStripPixels = 4;
     const int DashLengthPixels = 4;
     const int MinimumLegendSidePixels = 128;
+    const int ShortStripHeightPixels = 320;
     const int LabelInsetPixels = 8;
     const byte NeutralGrey = 128;
 
@@ -213,12 +214,43 @@ public static class TerrainArtTemplateWriter
             scale--;
         }
 
-        layout.scale = scale;
         layout.left = CheckerStripPixels + 2;
         layout.top = CheckerStripPixels + 2;
+        if (IsCellSlot(slot))
+        {
+            int cellSafeWidth = width / Mathf.Max(1, slot.cellColumns) - slot.safeAreaPixels * 2;
+            int cellSafeHeight = height / Mathf.Max(1, slot.cellRows) - slot.safeAreaPixels * 2;
+            scale = FitLegendScaleToBox(longestLine, layout.lines.Count, scale, cellSafeWidth, cellSafeHeight);
+            layout.left = slot.safeAreaPixels;
+            layout.top = slot.safeAreaPixels;
+        }
+
+        layout.scale = scale;
         layout.boxWidth = LegendBoxWidth(longestLine, scale);
         layout.boxHeight = layout.lines.Count * (GlyphHeight + 2) * scale + 4 * scale * 2;
         return layout;
+    }
+
+    static bool IsCellSlot(TerrainArtSlotDefinition slot)
+    {
+        return Mathf.Max(1, slot.cellColumns) * Mathf.Max(1, slot.cellRows) > 1;
+    }
+
+    static bool IsShortStrip(int height)
+    {
+        return height < ShortStripHeightPixels;
+    }
+
+    static int FitLegendScaleToBox(int longestLine, int lineCount, int scale, int maximumWidth, int maximumHeight)
+    {
+        while (scale > 1
+            && (LegendBoxWidth(longestLine, scale) > maximumWidth
+                || lineCount * (GlyphHeight + 2) * scale + 4 * scale * 2 > maximumHeight))
+        {
+            scale--;
+        }
+
+        return scale;
     }
 
     static int LegendBoxWidth(int longestLine, int scale)
@@ -367,6 +399,20 @@ public static class TerrainArtTemplateWriter
             }
 
             string text = ChannelLetters[channel] + ": " + slot.channelMeanings[channel].ToUpperInvariant() + "  0 LEFT TO 255 RIGHT";
+            if (IsShortStrip(height))
+            {
+                string shortText = ChannelLetters[channel] + ": " + slot.channelMeanings[channel].ToUpperInvariant();
+                int shortScale = layout.scale;
+                while (shortScale > 1 && LabelHeight(shortScale) > bandHeight)
+                {
+                    shortScale--;
+                }
+
+                int shortTop = bandTop + (bandHeight - LabelHeight(shortScale)) / 2;
+                DrawLabel(pixels, width, height, LabelInsetPixels, shortTop, shortScale, shortText);
+                continue;
+            }
+
             int labelTop = bandTop + LabelInsetPixels;
             if (OverlapsLegend(layout, LabelInsetPixels, labelTop, LabelWidth(text, layout.scale), LabelHeight(layout.scale)))
             {
@@ -444,7 +490,11 @@ public static class TerrainArtTemplateWriter
                 cellNumber++;
                 int left = cellColumn * cellWidth + slot.safeAreaPixels + 2;
                 int top = cellRow * cellHeight + slot.safeAreaPixels + 2;
-                if (OverlapsLegend(layout, left, top, LabelWidth(text, scale), LabelHeight(scale)))
+                if (cellNumber == 2 && OverlapsLegend(layout, left, top, LabelWidth(text, scale), LabelHeight(scale)))
+                {
+                    top = cellHeight - slot.safeAreaPixels - LabelHeight(scale) - 2;
+                }
+                else if (OverlapsLegend(layout, left, top, LabelWidth(text, scale), LabelHeight(scale)))
                 {
                     left = layout.left + layout.boxWidth + 4;
                 }
@@ -481,7 +531,18 @@ public static class TerrainArtTemplateWriter
                 top = layout.top + layout.boxHeight + LabelInsetPixels;
             }
 
-            DrawLabel(pixels, width, height, LabelInsetPixels, top, layout.scale, text);
+            int labelLeft = LabelInsetPixels;
+            if (IsShortStrip(height) && !slot.isColour)
+            {
+                // Channel band labels own the left side on short data strips.
+                labelLeft = width - labelWidth - LabelInsetPixels;
+            }
+            else if (OverlapsLegend(layout, LabelInsetPixels, top, labelWidth, labelHeight))
+            {
+                top = layout.top + layout.boxHeight + LabelInsetPixels;
+            }
+
+            DrawLabel(pixels, width, height, labelLeft, top, layout.scale, text);
         }
     }
 
@@ -493,6 +554,12 @@ public static class TerrainArtTemplateWriter
         }
 
         int edgeInset = CheckerStripPixels + 2;
+        if (IsShortStrip(height))
+        {
+            DrawShortStripTilingLabels(slot, pixels, width, height, layout, edgeInset);
+            return;
+        }
+
         if (slot.tilesHorizontally)
         {
             string text = "LEFT EDGE MUST MATCH RIGHT EDGE";
@@ -525,6 +592,29 @@ public static class TerrainArtTemplateWriter
             }
 
             DrawLabel(pixels, width, height, left, top, scale, text);
+        }
+    }
+
+    static void DrawShortStripTilingLabels(TerrainArtSlotDefinition slot, Color32[] pixels, int width, int height, LegendLayout layout, int edgeInset)
+    {
+        List<string> texts = new List<string>();
+        if (slot.tilesVertically)
+        {
+            texts.Add("TOP EDGE MUST MATCH BOTTOM EDGE");
+        }
+
+        if (slot.tilesHorizontally)
+        {
+            texts.Add("LEFT EDGE MUST MATCH RIGHT EDGE");
+        }
+
+        int bottom = height - edgeInset;
+        foreach (string text in texts)
+        {
+            int scale = FitScale(text, Mathf.Max(1, layout.scale / 2), width - edgeInset * 2);
+            int top = bottom - LabelHeight(scale);
+            DrawLabel(pixels, width, height, width - edgeInset - LabelWidth(text, scale), top, scale, text);
+            bottom = top - 2;
         }
     }
 
