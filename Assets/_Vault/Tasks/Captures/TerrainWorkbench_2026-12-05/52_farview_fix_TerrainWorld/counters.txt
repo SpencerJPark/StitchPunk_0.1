@@ -1,0 +1,5 @@
+TerrainWorld after the fix (49 tiles streamed, legacy decals baked through the gameplay subscene), PC tier, Editor play, mean of 30 frames.
+config | SetPass | Vertices
+default | 74 | 349877
+far | 82 | 920953
+far_carpet_off | 76 | 920941
