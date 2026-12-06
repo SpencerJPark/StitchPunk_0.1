@@ -59,3 +59,30 @@ Run spec: `Tasks/Plans/BigWorldPerformance_Run.md`. Baseline: `Tasks/Plans/BigWo
 - **Seen in the "before" strip (`04_zoom_strip_before_switch_tier_sheet.png`):** magenta squares beside the camp between mix 0.03 and 0.27 (something draws with a missing shader or as a debug mark); the trees stop at the edge of the 3 x 3. The report flags the first and last six steps, where near objects sweep past the close camera; nothing flagged between mix 0.25 and 1.
 - **Frame time note (Editor, secondary):** median 45 ms close, 81 ms far, with the same or fewer triangles from mix 0.5 on. The far view runs the game at 4 x: check whether the fixed step runs four times a frame there before blaming drawing.
 - Still to measure: a crossing with tile loads, a crowd.
+
+## Owner direction received mid-run (2026-12-06)
+
+> Grass doesn't have to show in far zoom, but wheat does on all of them or else it looks weird. One thing I will be hard on is wheat showing up, running it over and creating crop circles is part of the fun of the zoomed out view, I just want you to keep that in mind, it needs to be visually present on all visible chunks, not just the middle ones like it is right now
+
+So: plain grass cards may go far out (a saving), wheat cards must stand on every tile in view, loaded or not, and must still take trample marks. This becomes its own lever (**L3w, wheat everywhere**) and outranks the draw-call target where they conflict.
+
+## Entry 3 (2026-12-06): L1 shadows, PASS
+
+- **Who cast (Switch far view, 1.54 M shadow triangles, 352 draws):** real ground 569 k, the stand-in 523 k, cliff walls 359 k, small things (units, props) 80 k but 271 of the draws, trees 14 k.
+- **Built:**
+  - `FarViewRealGroundGateSystem` (Presentation): once the stand-in fully covers the real ground (`_StrategicLayerFade` x 1.6 >= 1, about mix 0.63) the real ground's passes are switched off altogether (it was fully clipped per pixel yet still drawn and cast into every cascade) and the cliff walls stop casting; the stand-in already casts the same hills. Passes are put back below the threshold and on shutdown.
+  - `ZoomedShadowRange`: the cascade count falls with the pull-back, 4 until the shadow reach is twice the authored 150 m, 2 until five times, then 1. Far out the whole view sits at one distance, so more cascades only redraw every caster.
+- **Measured (`06_shadow_lever_Switch.tsv` against `03_baseline_Switch.tsv`):**
+
+  | Switch tier | SetPass | Draw calls | Triangles |
+  |---|---|---|---|
+  | Full zoom-out before | 100 | 702 | 2.18 M |
+  | Full zoom-out after | 81 | 473 | 0.63 M |
+  | Worst of the zoom before (mix 0.4) | 99 | 666 | 2.51 M |
+  | Worst of the zoom after (mix 0.1) | 102 | 630 | 1.76 M |
+  | Default zoom | 79 | 399 | 0.79 M (unchanged: nothing acts at mix 0) |
+
+- **Look:** capture pair at full zoom-out, gate on and off with the game clock stopped: mean difference 0.003 / 255 for the ground gate, 0.07 with one cascade. Strip against the baseline strip frame by frame: the difference falls smoothly from mix 0 to 1 with no step at the three hand-over points (4 to 2 cascades near mix 0.1, 2 to 1 near 0.32, the ground gate near 0.63). Pair at mix 0.13 and 0.33: `06_shadow_lever_before_left_after_right_mix_013_and_033.png`. Shadows soften slightly on trees between mix 0.1 and 0.3; nothing jumps.
+- **Other worlds:** both changes act only above mix 0, so default zoom in every world is untouched.
+- **Decided in place of an owner call:** cascade thresholds 2 x and 5 x the authored shadow distance; walls keep drawing but hand their shadow to the stand-in.
+- Still over the Switch far target on SetPass (81 against 60) and draws (473 against 300); triangles are under (0.63 M against 1.5 M).
