@@ -23282,10 +23282,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::GrassTrampleFieldRenderer
   stepsPerSecond: 8
-  windowSizeMetres: 128
-  texelsPerSide: 512
-  grassRecoverySeconds: 1.5
-  wheatRecoverySeconds: 90
+  closeWindowSizeMetres: 64
+  closeTexelsPerSide: 256
+  farWindowSizeMetres: 256
+  farTexelsPerSide: 256
+  grassRecoverySeconds: 1.2500001
+  wheatRecoverySeconds: 128.57143
   heldDirectionReleasePress: 0.3
   forceOff: 0
   groundPlaneHeightMetres: 0
@@ -23314,7 +23316,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 0ca7e82ef2f51374e966c816a17c98bb, type: 2}
   forceOff: 0
   overdrawDebug: 0
-  maxRingChunkCount: 400
+  farViewCoverage: 1
+  minimumReferenceDistanceMetres: 40
+  maxDistanceScale: 3
   groundPlaneHeightMetres: 0
   placementSeed: 1
   cardsGoneWhenPulledBackMetres: 250
