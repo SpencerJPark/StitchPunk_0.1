@@ -26,9 +26,6 @@ Shader "Painted/CliffFace"
 
         [Header(Rock relief, set on the material so it survives scene and domain reloads)]
         [NoScaleOffset] _RockReliefPacked ("Rock relief packed (R normal x, G normal y as n * 0.5 + 0.5, B cavity, A top wrap; linear)", 2D) = "white" {}
-        [HideInInspector][NoScaleOffset] _RockReliefNormalTex ("Rock relief normal (RGB = n * 0.5 + 0.5, not a Unity normal map)", 2D) = "bump" {}
-        [HideInInspector][NoScaleOffset] _RockReliefCavityTex ("Rock relief cavity (R)", 2D) = "white" {}
-        [HideInInspector][NoScaleOffset] _RockReliefTopWrapTex ("Rock relief top wrap (R, 1 at the rim to 0 at each pillar's dome depth)", 2D) = "black" {}
         _RockReliefTopWrapEnabled ("Top wrap map bound (0 = pre-wrap look)", Float) = 0
         [NoScaleOffset] _MarginClusterTex ("Rock margin fill-priority mask (R, 12 m tile)", 2D) = "white" {}
         _RockReliefEnabled ("Rock relief enabled (0 = pre-relief look)", Float) = 0
@@ -117,7 +114,7 @@ Shader "Painted/CliffFace"
         TEXTURE2D(_MarginClusterTex);
         // Authored rock relief maps (Tools/terrain_edge_mock/rock_relief_map.py), material properties.
         // Normal map is plain RGB = n * 0.5 + 0.5 (R along +u, G up the wall, B outward), NOT a Unity normal-map import. Cavity: 0 in crevice bottoms, 1 on fronts.
-        // The three old maps are packed into _RockReliefPacked (BakeSet_RockRelief): R normal x, G normal y, B cavity, A top wrap. The old properties stay declared for one release.
+        // The three old maps are packed into _RockReliefPacked (BakeSet_RockRelief): R normal x, G normal y, B cavity, A top wrap. The three old texture properties are gone; the PNGs are bake sources only.
         TEXTURE2D(_RockReliefPacked);
         // Tools/terrain_edge_mock/rock_block_formation.py: same u / zone-row layout as the mesh relief, so drawn cracks sit on the mesh steps.
         TEXTURE2D(_FormationAtlas);
