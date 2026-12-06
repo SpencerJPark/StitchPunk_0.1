@@ -20,6 +20,9 @@ public static class TerrainRoadBaker
     private static readonly List<Bounds> pendingAffectedBounds = new List<Bounds>();
     private static readonly HashSet<Vector2Int> staleTiles = new HashSet<Vector2Int>();
     private static readonly Dictionary<Vector2Int, TerrainTileData> tileDataCache = new Dictionary<Vector2Int, TerrainTileData>();
+    private static readonly Dictionary<Vector2Int, Color32[]> surfaceOverlayCache = new Dictionary<Vector2Int, Color32[]>();
+    private static readonly Dictionary<Vector2Int, int> surfaceOverlayResolutionCache = new Dictionary<Vector2Int, int>();
+    private const byte WaterChannelThreshold = 127;
     private static double lastEventTime;
     private static bool updateHooked;
 
@@ -214,7 +217,8 @@ public static class TerrainRoadBaker
 
         List<TerrainRoadStamp> stamps = new List<TerrainRoadStamp>();
         List<TerrainViaductSpan> spans = TerrainRailViaductPlanner.Plan(
-            stamp.points, HeightWithoutRoadAt, profile.viaductWhenDropExceedsMetres, profile.viaductPierSpacingMetres);
+            stamp.points, HeightWithoutRoadAt, profile.viaductWhenDropExceedsMetres, profile.viaductPierSpacingMetres,
+            FlagPointsOverWater(stamp.points), TerrainRailViaductPlanner.WaterSpanPadMetres);
         if (spans == null || spans.Count == 0)
         {
             stamps.Add(stamp);
@@ -239,10 +243,13 @@ public static class TerrainRoadBaker
         }
 
         tileDataCache.Clear();
+        surfaceOverlayCache.Clear();
         Vector3[] points = SampleSmoothedPoints(rail.Container, rail.profile.heightSmoothingMetres);
         List<TerrainViaductSpan> spans = TerrainRailViaductPlanner.Plan(
-            points, HeightWithoutRoadAt, rail.profile.viaductWhenDropExceedsMetres, rail.profile.viaductPierSpacingMetres);
+            points, HeightWithoutRoadAt, rail.profile.viaductWhenDropExceedsMetres, rail.profile.viaductPierSpacingMetres,
+            FlagPointsOverWater(points), TerrainRailViaductPlanner.WaterSpanPadMetres);
         tileDataCache.Clear();
+        surfaceOverlayCache.Clear();
         return spans ?? new List<TerrainViaductSpan>();
     }
 
@@ -255,8 +262,10 @@ public static class TerrainRoadBaker
         }
 
         tileDataCache.Clear();
+        surfaceOverlayCache.Clear();
         Vector3[] deckPoints = SampleSmoothedPoints(rail.Container, rail.profile.heightSmoothingMetres);
         tileDataCache.Clear();
+        surfaceOverlayCache.Clear();
         return deckPoints;
     }
 
@@ -278,6 +287,43 @@ public static class TerrainRoadBaker
         Vector3[] pointArray = points.ToArray();
         TerrainRoadRasterizer.SmoothPointHeights(pointArray, smoothingMetres);
         return pointArray;
+    }
+
+    private static bool[] FlagPointsOverWater(Vector3[] points)
+    {
+        bool[] overWater = new bool[points.Length];
+        for (int pointIndex = 0; pointIndex < points.Length; pointIndex++)
+        {
+            overWater[pointIndex] = IsOnWaterSurfaceOverlay(points[pointIndex].x, points[pointIndex].z);
+        }
+        return overWater;
+    }
+
+    // Reads the baked R/G water channels of the surface overlay, the same test the grass cover bake uses (TerrainTileSampler.IsOnWaterSurfaceOverlay).
+    private static bool IsOnWaterSurfaceOverlay(float worldX, float worldZ)
+    {
+        Vector2Int coordinate = TerrainTile.CoordinateContaining(new Vector3(worldX, 0f, worldZ));
+        Color32[] overlay;
+        int resolution = 0;
+        if (!surfaceOverlayCache.TryGetValue(coordinate, out overlay))
+        {
+            string path = TerrainTileAssets.SurfaceOverlayPath(coordinate);
+            overlay = File.Exists(path) ? TerrainSplatCodec.ReadPng(path, out resolution) : null;
+            surfaceOverlayCache[coordinate] = overlay;
+            surfaceOverlayResolutionCache[coordinate] = resolution;
+        }
+        if (overlay == null)
+        {
+            return false;
+        }
+
+        resolution = surfaceOverlayResolutionCache[coordinate];
+        float tileMinX = coordinate.x * TerrainTile.TileSizeMetres - 50f;
+        float tileMinZ = coordinate.y * TerrainTile.TileSizeMetres - 50f;
+        int texelX = Mathf.Clamp((int)((worldX - tileMinX) / TerrainTile.TileSizeMetres * resolution), 0, resolution - 1);
+        int texelY = Mathf.Clamp((int)((worldZ - tileMinZ) / TerrainTile.TileSizeMetres * resolution), 0, resolution - 1);
+        Color32 surface = overlay[texelY * resolution + texelX];
+        return surface.r > WaterChannelThreshold || surface.g > WaterChannelThreshold;
     }
 
     private static float HeightWithoutRoadAt(float worldX, float worldZ)
@@ -518,6 +564,7 @@ public static class TerrainRoadBaker
         if (tilesToBake.Count > 0)
         {
             tileDataCache.Clear();
+            surfaceOverlayCache.Clear();
             List<TerrainRoadStamp> stamps = new List<TerrainRoadStamp>();
             foreach (TerrainRoad road in FindAllRoads())
             {
@@ -570,6 +617,7 @@ public static class TerrainRoadBaker
                     EditorUtility.ClearProgressBar();
                 }
                 tileDataCache.Clear();
+                surfaceOverlayCache.Clear();
             }
         }
 

@@ -101,5 +101,48 @@ namespace StitchPunk.Tests
                 Assert.AreEqual(slopedGround(pier.x, pier.z), pier.y, 0.0001f);
             }
         }
+
+        private static bool[] WaterBetween(int pointCount, float firstWaterX, float lastWaterX)
+        {
+            bool[] overWater = new bool[pointCount];
+            for (int pointIndex = 0; pointIndex < pointCount; pointIndex++)
+            {
+                overWater[pointIndex] = pointIndex >= firstWaterX && pointIndex <= lastWaterX;
+            }
+            return overWater;
+        }
+
+        [Test]
+        public void WaterRunOnFlatLine_GivesOneSpanCoveringTheRunPlusThePad()
+        {
+            List<Vector3> deckPoints = BuildDeckAlongX(201, worldX => 0f, 0f);
+            bool[] overWater = WaterBetween(201, 90f, 102f);
+            List<TerrainViaductSpan> spans = TerrainRailViaductPlanner.Plan(deckPoints, FlatGround, DropThresholdMetres, 12f, overWater, 6f);
+
+            Assert.AreEqual(1, spans.Count);
+            Assert.AreEqual(84f, spans[0].startArcMetres, 0.001f);
+            Assert.AreEqual(108f, spans[0].endArcMetres, 0.001f);
+        }
+
+        [Test]
+        public void NoWaterAndNoDrop_GivesNoSpan_EvenWithAWaterArray()
+        {
+            List<Vector3> deckPoints = BuildDeckAlongX(201, worldX => 0f, 0f);
+            List<TerrainViaductSpan> spans = TerrainRailViaductPlanner.Plan(deckPoints, FlatGround, DropThresholdMetres, 12f, new bool[201], 6f);
+            Assert.AreEqual(0, spans.Count);
+        }
+
+        [Test]
+        public void WaterRunTouchingADropSpan_MergesIntoOneSpan()
+        {
+            Func<float, float> deckHeight = worldX => (worldX >= 40f && worldX <= 80f) ? 6f : 0f;
+            List<Vector3> deckPoints = BuildDeckAlongX(201, deckHeight, 0f);
+            bool[] overWater = WaterBetween(201, 85f, 100f);
+            List<TerrainViaductSpan> spans = TerrainRailViaductPlanner.Plan(deckPoints, FlatGround, DropThresholdMetres, 12f, overWater, 6f);
+
+            Assert.AreEqual(1, spans.Count);
+            Assert.AreEqual(40f, spans[0].startArcMetres, 0.001f);
+            Assert.AreEqual(106f, spans[0].endArcMetres, 0.001f);
+        }
     }
 }
