@@ -219,20 +219,46 @@ public static class TerrainRoadBaker
         List<TerrainViaductSpan> spans = TerrainRailViaductPlanner.Plan(
             stamp.points, HeightWithoutRoadAt, profile.viaductWhenDropExceedsMetres, profile.viaductPierSpacingMetres,
             FlagPointsOverWater(stamp.points), TerrainRailViaductPlanner.WaterSpanPadMetres);
-        if (spans == null || spans.Count == 0)
-        {
-            stamps.Add(stamp);
-            return stamps;
-        }
+        List<Vector3[]> runs = spans == null || spans.Count == 0
+            ? new List<Vector3[]> { stamp.points }
+            : TerrainRailStampMath.SplitPointsOutsideSpans(stamp.points, spans);
 
-        List<Vector3[]> runs = TerrainRailStampMath.SplitPointsOutsideSpans(stamp.points, spans);
+        // A rail meeting a plateau wall is refused on the Rail card; the bake leaves the wall uncut instead of carving through it.
+        List<TerrainRailWallLoop> wallLoops = BuildWallLoopsFromLoadedPlateaus();
         for (int runIndex = 0; runIndex < runs.Count; runIndex++)
         {
-            TerrainRoadStamp runStamp = stamp;
-            runStamp.points = runs[runIndex];
-            stamps.Add(runStamp);
+            List<Vector3[]> wallFreeRuns = TerrainRailConstraints.SplitPointsAtWalls(runs[runIndex], wallLoops);
+            for (int wallFreeIndex = 0; wallFreeIndex < wallFreeRuns.Count; wallFreeIndex++)
+            {
+                TerrainRoadStamp runStamp = stamp;
+                runStamp.points = wallFreeRuns[wallFreeIndex];
+                stamps.Add(runStamp);
+            }
         }
         return stamps;
+    }
+
+    public static List<TerrainRailWallLoop> BuildWallLoopsFromLoadedPlateaus()
+    {
+        List<TerrainRailWallLoop> loops = new List<TerrainRailWallLoop>();
+        List<TerrainPlateau> plateaus = TerrainSurfaceTileAssembly.FindLoadedPlateaus();
+        for (int plateauIndex = 0; plateauIndex < plateaus.Count; plateauIndex++)
+        {
+            List<Unity.Mathematics.float2> outline = plateaus[plateauIndex].BuildDetailedOutlineWorld();
+            if (outline.Count < 3)
+            {
+                continue;
+            }
+            TerrainRailWallLoop loop = new TerrainRailWallLoop();
+            loop.heightMetres = plateaus[plateauIndex].heightMetres;
+            loop.outlineWorldXZ = new Vector2[outline.Count];
+            for (int pointIndex = 0; pointIndex < outline.Count; pointIndex++)
+            {
+                loop.outlineWorldXZ[pointIndex] = new Vector2(outline[pointIndex].x, outline[pointIndex].y);
+            }
+            loops.Add(loop);
+        }
+        return loops;
     }
 
     public static List<TerrainViaductSpan> PlanRailViaductSpans(TerrainRail rail)
@@ -266,7 +292,56 @@ public static class TerrainRoadBaker
         Vector3[] deckPoints = SampleSmoothedPoints(rail.Container, rail.profile.heightSmoothingMetres);
         tileDataCache.Clear();
         surfaceOverlayCache.Clear();
+        MakeDeckHeightsLinearAcrossSpans(deckPoints, PlanRailViaductSpans(rail));
         return deckPoints;
+    }
+
+    // Inside a viaduct span the deck runs straight between its two end heights instead of following the smoothed ground.
+    public static void MakeDeckHeightsLinearAcrossSpans(Vector3[] deckPoints, List<TerrainViaductSpan> spans)
+    {
+        if (deckPoints == null || spans == null || deckPoints.Length < 2)
+        {
+            return;
+        }
+
+        float[] arcAtDeckPoint = new float[deckPoints.Length];
+        for (int pointIndex = 1; pointIndex < deckPoints.Length; pointIndex++)
+        {
+            float deltaX = deckPoints[pointIndex].x - deckPoints[pointIndex - 1].x;
+            float deltaZ = deckPoints[pointIndex].z - deckPoints[pointIndex - 1].z;
+            arcAtDeckPoint[pointIndex] = arcAtDeckPoint[pointIndex - 1] + Mathf.Sqrt(deltaX * deltaX + deltaZ * deltaZ);
+        }
+
+        foreach (TerrainViaductSpan span in spans)
+        {
+            int firstIndex = -1;
+            int lastIndex = -1;
+            for (int pointIndex = 0; pointIndex < deckPoints.Length; pointIndex++)
+            {
+                if (arcAtDeckPoint[pointIndex] >= span.startArcMetres - 0.0001f && firstIndex < 0)
+                {
+                    firstIndex = pointIndex;
+                }
+                if (arcAtDeckPoint[pointIndex] <= span.endArcMetres + 0.0001f)
+                {
+                    lastIndex = pointIndex;
+                }
+            }
+
+            if (firstIndex < 0 || lastIndex - firstIndex < 2)
+            {
+                continue;
+            }
+
+            float startHeight = deckPoints[firstIndex].y;
+            float endHeight = deckPoints[lastIndex].y;
+            float lengthMetres = arcAtDeckPoint[lastIndex] - arcAtDeckPoint[firstIndex];
+            for (int pointIndex = firstIndex + 1; pointIndex < lastIndex; pointIndex++)
+            {
+                float blend = lengthMetres > 0f ? (arcAtDeckPoint[pointIndex] - arcAtDeckPoint[firstIndex]) / lengthMetres : 0f;
+                deckPoints[pointIndex].y = Mathf.Lerp(startHeight, endHeight, blend);
+            }
+        }
     }
 
     private static Vector3[] SampleSmoothedPoints(UnityEngine.Splines.SplineContainer container, float smoothingMetres)
