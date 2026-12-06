@@ -1,5 +1,5 @@
 ---
-status: RUN IN PROGRESS, see the ledger. Built: Phases 0-3, G phases 1-5 with GP-D9, K1, K2, L1, L2, E1, E4, B1, C, rail, P2. Not built: B2, B3, B4, E2, P1, P5, P6, R2; K3 dropped, K4 parked.
+status: CLOSED AS FAR AS IT CAN GO WITHOUT THE OWNER (2026-12-06, ledger entry 11 is the closing report). Built: Phases 0-3, G1-G5 with GP-D9, K1, K2, L1, L2, E1, E2, E4, B1, B2 (on the shipped edge path), B3, B4, C, rail, R2, P1, P2, P6 measured. Not built: K3 dropped, K4 parked, P5 not re-measured, ET-D11 hand edge corners. Open owner checks: Tasks/Verification/verify-terrain-workbench.md.
 start prompt: Spencer/Prompt_TerrainWorkbench_Run.md
 ledger: Tasks/Plans/TerrainWorkbench_Run_Ledger.md (append only; resume from its last three entries)
 detail specs this run builds: Tasks/Plans/GroundPlants_System.md, Tasks/Plans/TerrainLook_System.md
