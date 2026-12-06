@@ -32,7 +32,7 @@ public static class TerrainEdgePairSetTemplateWriter
         WritePairSetTemplate("Stone", "Forest");
     }
 
-    // Returns the asset path of the new template, or the existing file's path if one is already there (never overwritten).
+    // The written file is the DRAWN SHEET (alpha = upper ground, RGB = ink); the Edit tool bakes it into the shader atlas. Returns the asset path of the new sheet, or the existing file's path if one is already there (never overwritten).
     // Returns null (after logging why) when the pair is invalid or the template source is missing.
     public static string WritePairSetTemplate(string upperName, string lowerName)
     {
@@ -46,20 +46,20 @@ public static class TerrainEdgePairSetTemplateWriter
 
         string pairName = upperName + "Over" + lowerName;
         string folderAssetPath = PairSetRootFolder + "/" + pairName;
-        string assetPath = folderAssetPath + "/T_Edge_" + pairName + "_v1.png";
+        string assetPath = folderAssetPath + "/T_EdgeDrawn_" + pairName + ".png";
         string projectRoot = Directory.GetParent(Application.dataPath).FullName;
         string sourceFullPath = Path.Combine(projectRoot, TemplateSourcePath);
         string targetFullPath = Path.Combine(projectRoot, assetPath);
 
         if (!File.Exists(sourceFullPath))
         {
-            Debug.LogError("Edge pair template source missing: " + TemplateSourcePath);
+            Debug.LogError("Edge pair drawn sheet source missing: " + TemplateSourcePath);
             return null;
         }
 
         if (File.Exists(targetFullPath))
         {
-            Debug.Log("Edge pair template already exists, not overwritten: " + assetPath);
+            Debug.Log("Edge pair drawn sheet already exists, not overwritten: " + assetPath);
             PingAsset(assetPath);
             return assetPath;
         }

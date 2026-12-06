@@ -10,6 +10,8 @@ public struct TerrainEdgePairOverride
     public int lowerLayer;
     [Tooltip("Same 8x4 atlas layout (128 px cells) as the grass, forest and stone edge atlases.")]
     public Texture2D atlas;
+    [Tooltip("The drawn 16-case sheet the atlas was baked from, kept so it can be baked again.")]
+    public Texture2D drawnSheet;
 }
 
 [Serializable]

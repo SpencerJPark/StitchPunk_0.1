@@ -981,20 +981,60 @@ public sealed class TerrainLookPanel : TerrainToolPanel
         });
         slotBody.Add(ToolkitChrome.MakePropertyRow("Over", pairPopup, "Which ground draws over which; only pairs that can occur are listed."));
 
+        Label bakeProblemHint = TerrainUi.MakeHint(string.Empty);
+        bakeProblemHint.AddToClassList(HiddenClassName);
+
         ObjectField atlasField = new ObjectField { objectType = typeof(Texture2D), allowSceneObjects = false };
         atlasField.SetValueWithoutNotify(slotInUse ? table.pairOverrides[slotIndex].atlas : null);
         atlasField.SetEnabled(validPairIndex >= 0);
         atlasField.RegisterValueChangedCallback((ChangeEvent<UnityEngine.Object> changeEvent) =>
         {
+            Texture2D chosenTexture = changeEvent.newValue as Texture2D;
+            Texture2D drawnSheetToRemember = null;
+            if (chosenTexture != null && !TerrainEdgePairAtlasBaker.IsAtlasSized(chosenTexture))
+            {
+                Texture2D bakedAtlas = BakeEdgePairDrawnSheet(chosenTexture, bakeProblemHint);
+                if (bakedAtlas == null)
+                {
+                    atlasField.SetValueWithoutNotify(changeEvent.previousValue);
+                    return;
+                }
+                drawnSheetToRemember = chosenTexture;
+                chosenTexture = bakedAtlas;
+                atlasField.SetValueWithoutNotify(bakedAtlas);
+            }
+            else
+            {
+                bakeProblemHint.AddToClassList(HiddenClassName);
+            }
             CommitEdgePairEdit(table, "Change edge pair atlas", (List<TerrainEdgePairOverride> overrides) =>
             {
                 if (slotIndex >= overrides.Count) return;
                 TerrainEdgePairOverride pairOverride = overrides[slotIndex];
-                pairOverride.atlas = changeEvent.newValue as Texture2D;
+                pairOverride.atlas = chosenTexture;
+                pairOverride.drawnSheet = drawnSheetToRemember;
                 overrides[slotIndex] = pairOverride;
             });
         });
-        slotBody.Add(ToolkitChrome.MakePropertyRow("Atlas", atlasField, "The 8x4 edge atlas drawn on this pair's edges."));
+        slotBody.Add(ToolkitChrome.MakePropertyRow("Atlas", atlasField, "Drop the finished 8x4 atlas here, or a drawn 16-case sheet: a sheet is baked into an atlas for you."));
+        slotBody.Add(bakeProblemHint);
+
+        Button bakeAgainButton = TerrainUi.MakeSecondary("Bake again", null,
+            "Bake the remembered drawn sheet into the atlas again after you repainted it", () =>
+            {
+                Texture2D rememberedSheet = table.pairOverrides[slotIndex].drawnSheet;
+                Texture2D bakedAtlas = BakeEdgePairDrawnSheet(rememberedSheet, bakeProblemHint);
+                if (bakedAtlas == null) return;
+                CommitEdgePairEdit(table, "Bake edge pair atlas", (List<TerrainEdgePairOverride> overrides) =>
+                {
+                    TerrainEdgePairOverride pairOverride = overrides[slotIndex];
+                    pairOverride.atlas = bakedAtlas;
+                    overrides[slotIndex] = pairOverride;
+                });
+                atlasField.SetValueWithoutNotify(bakedAtlas);
+            });
+        bakeAgainButton.SetEnabled(validPairIndex >= 0 && table.pairOverrides[slotIndex].drawnSheet != null);
+        slotBody.Add(bakeAgainButton);
 
         Button saveTemplateButton = TerrainUi.MakeSecondary("Save template", null,
             "Copy the 16-case template into Assets/Textures/Terrain/EdgeTiles and select it, ready to paint over", () =>
@@ -1004,6 +1044,20 @@ public sealed class TerrainLookPanel : TerrainToolPanel
             });
         saveTemplateButton.SetEnabled(validPairIndex >= 0);
         slotBody.Add(saveTemplateButton);
+    }
+
+    // Returns the baked atlas, or null after showing the reason in plain words on the hint label.
+    static Texture2D BakeEdgePairDrawnSheet(Texture2D drawnSheet, Label problemHint)
+    {
+        string bakedAssetPath = TerrainEdgePairAtlasBaker.BakeDrawnSheetIntoAtlas(AssetDatabase.GetAssetPath(drawnSheet), out string problemInPlainWords);
+        if (bakedAssetPath == null)
+        {
+            problemHint.text = problemInPlainWords;
+            problemHint.RemoveFromClassList(HiddenClassName);
+            return null;
+        }
+        problemHint.AddToClassList(HiddenClassName);
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(bakedAssetPath);
     }
 
     void RefreshDetail()
