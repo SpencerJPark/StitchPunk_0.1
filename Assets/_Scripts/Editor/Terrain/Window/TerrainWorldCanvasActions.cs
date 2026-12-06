@@ -132,10 +132,11 @@ public static class TerrainWorldCanvasActions
 
                     bool wasOpen = TerrainTileCreator.FindTileAt(coordinate) != null;
                     Stopwatch tileWatch = Stopwatch.StartNew();
-                    bool succeeded = TerrainGenerateTool.RerollOneTile(region, coordinate, cell.seedOffset);
+                    string stepReport;
+                    bool succeeded = TerrainGenerateTool.RerollOneTileFully(region, coordinate, cell.seedOffset, out stepReport);
                     if (!wasOpen) TerrainTilesPanel.SaveAndCloseTile(coordinate);
                     tileWatch.Stop();
-                    Debug.Log("[Terrain] Reroll tile (" + coordinate.x + ", " + coordinate.y + "): " + tileWatch.Elapsed.TotalSeconds.ToString("F1") + " s");
+                    Debug.Log("[Terrain] Reroll tile (" + coordinate.x + ", " + coordinate.y + "): " + tileWatch.Elapsed.TotalSeconds.ToString("F1") + " s\n" + stepReport);
                     if (succeeded) rerolledCount++;
                 }
                 catch (Exception exception)

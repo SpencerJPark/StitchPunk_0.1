@@ -147,6 +147,12 @@ public static class TerrainRoadBaker
         BakeTiles(affectedTiles, openMissingTiles);
     }
 
+    // Re-bakes every road and rail over one open tile's current heights; the strokes themselves do not move.
+    public static void RebakeOneOpenTile(Vector2Int coordinate)
+    {
+        BakeTiles(new HashSet<Vector2Int> { coordinate }, false);
+    }
+
     public static List<Vector2Int> MissingTilesUnderRoads()
     {
         HashSet<Vector2Int> coveredTiles = new HashSet<Vector2Int>();
