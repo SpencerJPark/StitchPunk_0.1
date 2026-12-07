@@ -156,6 +156,14 @@ public partial struct FlowFieldFollowerSystem : ISystem
                 return;
             }
             
+            // A crowd shares the field of a neighbour's target: at the field's own cell the flow ends, so walk the last metres directly.
+            if (gridPosition.Equals(targets[follower.flowFieldIndex].gridPosition))
+            {
+                movement.targetPosition = follower.targetPosition;
+                flowFieldFollowerEnabled.ValueRW = false;
+                return;
+            }
+
             int localIndex = NavGridSystem.CalculateIndex(gridPosition, width);
             int globalIndex = follower.flowFieldIndex * cellsPerLayer + localIndex;
             

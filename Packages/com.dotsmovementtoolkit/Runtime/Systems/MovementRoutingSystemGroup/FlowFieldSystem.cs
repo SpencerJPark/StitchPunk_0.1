@@ -16,6 +16,9 @@ public partial struct FlowFieldSystem : ISystem
     // Default map count, used when NavGridSettings.flowFieldMapCount is 0; the live count is flowFieldData.targets.Length.
     public const int FLOW_FIELD_MAP_COUNT = 50;
     private const int MAX_ITERATIONS = 10000;
+    // One field is a search of the whole grid (3.4 ms on 500 x 500). A crowd asking for many in one frame waits its turn
+    // in the queue instead: 300 wandering units measured 29 searches and 170 ms a frame without this.
+    private const int MaximumNewFlowFieldsPerFrame = 2;
     
     /// <summary>
     /// Flow field system state.
@@ -52,6 +55,9 @@ public partial struct FlowFieldSystem : ISystem
         public int targetLayer;
         public float3 targetWorldPosition;
         public Entity requester;
+        // A crowd the switch system gathered shares the field of a neighbour's target; a horde's field is exact.
+        public bool mayShareFieldOfNearbyTarget;
+        public bool waitedForAnEarlierFrame;
     }
     
     [BurstCompile]
@@ -104,17 +110,34 @@ public partial struct FlowFieldSystem : ISystem
         
         // Process pending requests
         JobHandle flowFieldHandle = state.Dependency;
-        
-        while (pendingRequests.TryDequeue(out FlowFieldRequest request))
+        int sharedTargetRadiusCells = gridConfig.cellSize > 0f ? (int)math.floor(gridSettings.crowdTargetRadius / gridConfig.cellSize) : 0;
+        int requestsWaiting = pendingRequests.Count;
+        int newFlowFieldsThisFrame = 0;
+
+        for (int requestIndex = 0; requestIndex < requestsWaiting; requestIndex++)
         {
+            FlowFieldRequest request = pendingRequests.Dequeue();
+            // A crowd request that waited a frame may have been replaced by a newer order; following it now would walk the unit back.
+            if (request.waitedForAnEarlierFrame && request.mayShareFieldOfNearbyTarget && !RequesterStillWantsThisFlowField(ref state, request))
+                continue;
+
             // Check for existing valid flow field
-            int existingIndex = FindExistingFlowField(request.targetGridPosition, request.targetLayer, flowFieldData);
+            int existingIndex = FindExistingFlowField(request.targetGridPosition, request.targetLayer, flowFieldData,
+                request.mayShareFieldOfNearbyTarget ? sharedTargetRadiusCells : 0);
             if (existingIndex >= 0)
             {
                 AssignFollowerToFlowField(ref state, request.requester, existingIndex, request.targetWorldPosition);
                 continue;
             }
-            
+
+            if (newFlowFieldsThisFrame >= MaximumNewFlowFieldsPerFrame)
+            {
+                request.waitedForAnEarlierFrame = true;
+                pendingRequests.Enqueue(request);
+                continue;
+            }
+            newFlowFieldsThisFrame++;
+
             // Allocate new flow field slot
             int flowFieldIndex = flowFieldSystemData.nextFlowFieldIndex;
             flowFieldSystemData.nextFlowFieldIndex = (flowFieldSystemData.nextFlowFieldIndex + 1) % flowFieldData.targets.Length;
@@ -200,27 +223,49 @@ public partial struct FlowFieldSystem : ISystem
 
             pathRequestEnabled.ValueRW = false;
 
+            bool requesterIsInSwitchedCrowd = SystemAPI.HasComponent<PathfindingAgent>(entity)
+                && SystemAPI.GetComponent<PathfindingAgent>(entity).crowdFlowFieldActive;
+
             pendingRequests.Enqueue(new FlowFieldRequest
             {
                 targetGridPosition  = targetGridPos,
                 targetLayer         = targetLayer,
                 targetWorldPosition = pathRequest.ValueRO.targetPosition,
-                requester           = entity
+                requester           = entity,
+                mayShareFieldOfNearbyTarget = requesterIsInSwitchedCrowd
             });
         }
     }
     
-    private int FindExistingFlowField(int2 targetPos, int layer, FlowFieldData data)
+    // sharedTargetRadiusCells 0 = only a field built for this exact cell; above 0 the nearest field within that many cells.
+    private int FindExistingFlowField(int2 targetPos, int layer, FlowFieldData data, int sharedTargetRadiusCells)
     {
-        for (int i = 0; i < data.targets.Length; i++)
+        int nearestFlowFieldIndex = -1;
+        int nearestDistanceSquared = sharedTargetRadiusCells * sharedTargetRadiusCells + 1;
+        for (int flowFieldIndex = 0; flowFieldIndex < data.targets.Length; flowFieldIndex++)
         {
-            FlowFieldTarget target = data.targets[i];
-            if (target.isValid && target.gridPosition.Equals(targetPos) && target.layer == layer)
+            FlowFieldTarget target = data.targets[flowFieldIndex];
+            if (!target.isValid || target.layer != layer)
+                continue;
+            int2 cellsApart = target.gridPosition - targetPos;
+            int distanceSquared = cellsApart.x * cellsApart.x + cellsApart.y * cellsApart.y;
+            if (distanceSquared < nearestDistanceSquared)
             {
-                return i;
+                nearestDistanceSquared = distanceSquared;
+                nearestFlowFieldIndex = flowFieldIndex;
             }
         }
-        return -1;
+        return nearestFlowFieldIndex;
+    }
+
+    private bool RequesterStillWantsThisFlowField(ref SystemState state, FlowFieldRequest request)
+    {
+        if (!SystemAPI.HasComponent<PathfindingAgent>(request.requester))
+            return false;
+        PathfindingAgent agent = SystemAPI.GetComponent<PathfindingAgent>(request.requester);
+        return agent.isActive
+            && agent.currentMode == PathfindingMode.FlowField
+            && math.distancesq(agent.targetPosition, request.targetWorldPosition) < 0.0001f;
     }
     
     private void AssignFollowerToFlowField(ref SystemState state, Entity entity, int flowFieldIndex, float3 targetPosition)

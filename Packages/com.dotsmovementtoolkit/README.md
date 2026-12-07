@@ -67,7 +67,8 @@ either `PathfindingAuthoring` (individual A* / flow-field agent) or `HordeAuthor
   to the nearest open cell within 4 cells.
 - **`FlowField` — hordes and crowds.** `HordeSystem` routes horde members here, and
   `CrowdFlowFieldSwitchSystem` moves A* requests here automatically once enough agents share a target
-  (see `crowdFlowFieldThreshold`). Agents it switched carry `PathfindingAgent.crowdFlowFieldActive` and go
+  (see `crowdFlowFieldThreshold`). A switched agent uses the nearest live field within `crowdTargetRadius` of its target and
+  walks the last metres directly; at most two new fields are searched a frame. Agents it switched carry `PathfindingAgent.crowdFlowFieldActive` and go
   back to A* when the crowd thins out.
 - **`DStarLite` — optional, one agent at a time.** Every D* Lite agent shares one search grid, so only the
   most recent request's path is right; the system logs one warning when two agents follow it at once.
