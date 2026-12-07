@@ -438,3 +438,27 @@ Not like for like with the Phase 0 table: a peer session landed crowd AI and gra
   `AStarPathWaypoint`) not trimmed; `BakedDeathClipKey` not moved to the unit blob.
 - `Prefabs/Units/Visuals/HealthBar.prefab` (the old bar) is no longer used by `MaleCitizen`; left in place.
 - Phase 4 (head): spike not started. Head trace is in the round log above.
+
+### Phase 4 spike, first Editor probe, 2026-12-07: the live head has no art or design wiring
+
+Read from one baked citizen in Play (`TestArea`), every drawn entity's material, textures and components:
+
+- **No head piece has a texture bound.** Ear, Eyes, FaceDetails, Faceware, Hair, Mouth, Mustache, Nose, Neck,
+  BaseHead and Bulge show no texture on their material. The five body groups bind 16 x 16 or 8 x 16
+  placeholder sheets (`Jacket_Sheet` and so on, plain 2D textures, not arrays). This is why citizens draw as
+  one flat cream colour.
+- **Only Neck and BaseHead carry `BodyPartInfo` and the three tint components**, and their flags are `HasQuad`
+  only, with no design slot. Ear, Hair, Mustache, Nose, Faceware, FaceDetails, Eyes and Mouth have no
+  `BodyPartInfo` and no tints, so `DesignApplyUtil.ApplyDesign` never reaches them.
+- So the first spike question has a plain answer: **today nothing gives a live citizen a random ear, hair or
+  mustache.** The slice path exists in code (`restSliceIndex` to `_ImageIndex`) but no head piece is wired to it.
+- Each slot is one quad of fixed size (Hair 0.55 x 0.52, Mustache 0.38 x 0.19, Ear 0.16 x 0.23, Nose
+  0.19 x 0.23, Eyes 0.30 x 0.24, Mouth 0.21 x 0.17), so "all variants of a slot fit one quad" holds by
+  construction once variants are slices.
+- Two head materials (FaceDetails, Faceware) use `Shader Graphs/2DShader`, the rest `2DPaintedShader`.
+
+**What this changes.** There is no working head look to protect or compare against, so the motion gate for
+the head can only check position and order, not pictures. Phase 4 cannot be validated until head art exists
+in a form the merged head can read. Owner call needed before the spike goes further: which sheets feed the
+head (the SDF head sheets from the SDF Unit Sheets work, or new arrays), and whether wiring variants and
+tints for the head is part of Phase 4 or a separate art pass first.
