@@ -19,6 +19,8 @@ public class StrategicLodDriver : MonoBehaviour
     private World cachedWorld;
     private EntityQuery worldTimeScaleQuery;
     private bool ownsUnityTimeScale;
+    private FixedStepSimulationSystemGroup fixedStepGroup;
+    private float fixedTimestepAtNormalSpeed;
 
     public static void PushRealTimeLock()
     {
@@ -74,6 +76,8 @@ public class StrategicLodDriver : MonoBehaviour
         {
             cachedWorld = defaultWorld;
             worldTimeScaleQuery = defaultWorld.EntityManager.CreateEntityQuery(ComponentType.ReadWrite<WorldTimeScale>());
+            fixedStepGroup = defaultWorld.GetExistingSystemManaged<FixedStepSimulationSystemGroup>();
+            fixedTimestepAtNormalSpeed = fixedStepGroup != null ? fixedStepGroup.Timestep : 0f;
         }
         if (worldTimeScaleQuery.CalculateEntityCount() != 1)
         {
@@ -104,6 +108,17 @@ public class StrategicLodDriver : MonoBehaviour
         bool backToNormal = Mathf.Abs(currentScale - 1f) < 0.01f;
         Time.timeScale = backToNormal ? 1f : currentScale;
         ownsUnityTimeScale = !backToNormal;
+        StretchFixedTimestepWithTimeScale(backToNormal ? 1f : currentScale);
+    }
+
+    // Sped-up time otherwise multiplies the fixed steps per frame: at 4x, physics and tile streaming ran 4 to 19 times a frame.
+    private void StretchFixedTimestepWithTimeScale(float timeScale)
+    {
+        if (fixedStepGroup == null || fixedTimestepAtNormalSpeed <= 0f)
+        {
+            return;
+        }
+        fixedStepGroup.Timestep = fixedTimestepAtNormalSpeed * Mathf.Max(1f, timeScale);
     }
 
     private void OnDisable()
@@ -113,5 +128,9 @@ public class StrategicLodDriver : MonoBehaviour
             Time.timeScale = 1f;
         }
         ownsUnityTimeScale = false;
+        if (cachedWorld != null && cachedWorld.IsCreated)
+        {
+            StretchFixedTimestepWithTimeScale(1f);
+        }
     }
 }

@@ -36,7 +36,7 @@ MonoBehaviour:
   pressKnee: 0
   pressedMode: 0
   pressLieSpreadDegrees: 0
-  farViewPresence: 0
+  farViewPresence: 0.5
   outlineWidthMetres: 0.011
   groundToneMode: 0
   groundTone: {r: 0.42, g: 0.29, b: 0.17, a: 1}

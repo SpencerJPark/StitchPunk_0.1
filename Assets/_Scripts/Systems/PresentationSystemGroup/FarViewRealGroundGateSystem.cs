@@ -12,7 +12,6 @@ public partial class FarViewRealGroundGateSystem : SystemBase
 
     // Must match StrategicHandoverSpeed in Assets/Shaders/Terrain/PaintedGround.shader.
     private const float StandInHandoverSpeed = 1.6f;
-    private const int RescanIntervalFrames = 30;
 
     private const string RealGroundShaderName = "Painted/Ground";
     private const string CliffFaceShaderName = "Painted/CliffFace";
@@ -27,9 +26,11 @@ public partial class FarViewRealGroundGateSystem : SystemBase
     private static readonly string[] AllGatedPassNames = { "ShadowCaster", "UniversalForward", "DepthOnly", "DepthNormals" };
 
     private readonly List<RenderMeshArray> renderMeshArrays = new List<RenderMeshArray>();
-    private readonly HashSet<Material> gatedMaterials = new HashSet<Material>();
-    private int lastScannedArrayCount = -1;
-    private int lastScanFrame = int.MinValue;
+    // Classified once and kept: reading every RenderMeshArray and every shader name each frame cost 145 ms zoomed out.
+    private readonly HashSet<UnityObjectRef<Material>> classifiedMaterialReferences = new HashSet<UnityObjectRef<Material>>();
+    private readonly Dictionary<Material, string[]> passNamesToDisableByGateableMaterial = new Dictionary<Material, string[]>();
+    private int sharedComponentCountAtLastScan = -1;
+    private bool passesAreDisabled;
 
     protected override void OnUpdate()
     {
@@ -41,14 +42,22 @@ public partial class FarViewRealGroundGateSystem : SystemBase
             return;
         }
 
-        EntityManager.GetAllUniqueSharedComponentsManaged(renderMeshArrays);
-        bool countChanged = renderMeshArrays.Count != lastScannedArrayCount;
-        bool intervalElapsed = UnityEngine.Time.frameCount - lastScanFrame >= RescanIntervalFrames;
-        if (!countChanged && !intervalElapsed)
-            return;
+        // A tile streaming in adds render mesh arrays, which changes this count; nothing else can bring a new material.
+        int sharedComponentCount = EntityManager.GetSharedComponentCount();
+        bool newMaterialsMayHaveArrived = sharedComponentCount != sharedComponentCountAtLastScan;
+        if (newMaterialsMayHaveArrived)
+        {
+            sharedComponentCountAtLastScan = sharedComponentCount;
+            ClassifyMaterialsNotSeenBefore();
+        }
 
-        lastScannedArrayCount = renderMeshArrays.Count;
-        lastScanFrame = UnityEngine.Time.frameCount;
+        if (newMaterialsMayHaveArrived || !passesAreDisabled)
+            DisablePassesOfGateableMaterials();
+    }
+
+    private void ClassifyMaterialsNotSeenBefore()
+    {
+        EntityManager.GetAllUniqueSharedComponentsManaged(renderMeshArrays);
         for (int arrayIndex = 0; arrayIndex < renderMeshArrays.Count; arrayIndex++)
         {
             UnityObjectRef<Material>[] materialReferences = renderMeshArrays[arrayIndex].MaterialReferences;
@@ -56,12 +65,35 @@ public partial class FarViewRealGroundGateSystem : SystemBase
                 continue;
             for (int materialIndex = 0; materialIndex < materialReferences.Length; materialIndex++)
             {
+                if (!classifiedMaterialReferences.Add(materialReferences[materialIndex]))
+                    continue;
                 Material material = materialReferences[materialIndex];
                 if (material == null || material.shader == null)
                     continue;
-                GateMaterial(material);
+                string[] passNamesToDisable = PassNamesToDisableFor(material);
+                if (passNamesToDisable != null)
+                    passNamesToDisableByGateableMaterial[material] = passNamesToDisable;
             }
         }
+        renderMeshArrays.Clear();
+    }
+
+    private void DisablePassesOfGateableMaterials()
+    {
+        foreach (KeyValuePair<Material, string[]> gateable in passNamesToDisableByGateableMaterial)
+        {
+            Material material = gateable.Key;
+            if (material == null)
+                continue;
+            string[] passNamesToDisable = gateable.Value;
+            for (int passIndex = 0; passIndex < passNamesToDisable.Length; passIndex++)
+            {
+                string passName = passNamesToDisable[passIndex];
+                if (material.GetShaderPassEnabled(passName))
+                    material.SetShaderPassEnabled(passName, false);
+            }
+        }
+        passesAreDisabled = true;
     }
 
     protected override void OnStopRunning()
@@ -74,44 +106,29 @@ public partial class FarViewRealGroundGateSystem : SystemBase
         RestoreDisabledPasses();
     }
 
-    private void GateMaterial(Material material)
+    private static string[] PassNamesToDisableFor(Material material)
     {
         string shaderName = material.shader.name;
-        string[] passNamesToDisable = null;
         if (shaderName == RealGroundShaderName)
         {
             bool isRealGround = material.HasProperty(StrategicProxyId) && material.GetFloat(StrategicProxyId) < 0.5f;
-            if (isRealGround)
-                passNamesToDisable = RealGroundPassNames;
+            return isRealGround ? RealGroundPassNames : null;
         }
-        else if (shaderName == CliffFaceShaderName || shaderName == CliffTransitionStripShaderName)
-        {
-            passNamesToDisable = ShadowOnlyPassNames;
-        }
-        else if (shaderName == DecalShaderName)
-        {
-            passNamesToDisable = DecalPassNames;
-        }
-
-        if (passNamesToDisable == null)
-            return;
-
-        gatedMaterials.Add(material);
-        for (int passIndex = 0; passIndex < passNamesToDisable.Length; passIndex++)
-        {
-            string passName = passNamesToDisable[passIndex];
-            if (material.GetShaderPassEnabled(passName))
-                material.SetShaderPassEnabled(passName, false);
-        }
+        if (shaderName == CliffFaceShaderName || shaderName == CliffTransitionStripShaderName)
+            return ShadowOnlyPassNames;
+        if (shaderName == DecalShaderName)
+            return DecalPassNames;
+        return null;
     }
 
     private void RestoreDisabledPasses()
     {
-        if (gatedMaterials.Count == 0)
+        if (!passesAreDisabled)
             return;
 
-        foreach (Material material in gatedMaterials)
+        foreach (KeyValuePair<Material, string[]> gateable in passNamesToDisableByGateableMaterial)
         {
+            Material material = gateable.Key;
             if (material == null)
                 continue;
             for (int passIndex = 0; passIndex < AllGatedPassNames.Length; passIndex++)
@@ -121,8 +138,6 @@ public partial class FarViewRealGroundGateSystem : SystemBase
                     material.SetShaderPassEnabled(passName, true);
             }
         }
-        gatedMaterials.Clear();
-        lastScannedArrayCount = -1;
-        lastScanFrame = int.MinValue;
+        passesAreDisabled = false;
     }
 }

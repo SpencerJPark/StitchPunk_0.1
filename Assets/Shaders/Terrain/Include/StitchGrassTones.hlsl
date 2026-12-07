@@ -93,7 +93,6 @@ float3 StitchPlantToneAt(float2 worldXZ, int plantId)
 }
 
 // Ground under a plant: the pushed ground colour (a >= 0.5) with the same bands as a gentle brightness step, else the card tones.
-// As the cards thin out for the far view the ground takes the cards' own tones, so a wheat field stays a wheat field from far.
 float StitchPlantGroundBandScaleFromPatchValue(float patchValue, int plantId)
 {
     float4 patch = _StitchPlantTonePatch[clamp(plantId, 0, STITCH_PLANT_CAPACITY - 1)];
@@ -110,10 +109,7 @@ float3 StitchPlantGroundToneAt(float2 worldXZ, int plantId)
     if (groundTone.a < 0.5)
         return StitchPlantToneAt(worldXZ, clampedPlantId);
 
-    float cardsThinned = saturate(_StitchGrassZoomOut.x);
-    if (cardsThinned >= 1.0)
-        return StitchPlantToneAt(worldXZ, clampedPlantId);
-
+    // A plant with its own ground colour keeps it at every zoom: yellow ground under far wheat hid the crop circles (owner, 2026-12-06).
     float patchSize = _StitchPlantTonePatch[clampedPlantId].x;
     float coarsen = saturate(_StitchGrassZoomOut.w);
     float closeBand = 1.0;
@@ -122,10 +118,7 @@ float3 StitchPlantGroundToneAt(float2 worldXZ, int plantId)
         closeBand = StitchPlantGroundBandScaleFromPatchValue(StitchGrassPatchValueFromPatchSize(worldXZ, patchSize, 1.0), clampedPlantId);
     if (coarsen > 0.0)
         farBand = StitchPlantGroundBandScaleFromPatchValue(StitchGrassPatchValueFromPatchSize(worldXZ, patchSize, StitchGrassFarPatchScale()), clampedPlantId);
-    float3 bareGround = groundTone.rgb * lerp(closeBand, farBand, coarsen);
-    if (cardsThinned <= 0.0)
-        return bareGround;
-    return lerp(bareGround, StitchPlantToneAt(worldXZ, clampedPlantId), cardsThinned);
+    return groundTone.rgb * lerp(closeBand, farBand, coarsen);
 }
 
 #endif // STITCH_GRASS_TONES_INCLUDED
