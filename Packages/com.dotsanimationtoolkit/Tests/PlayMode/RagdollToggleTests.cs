@@ -208,6 +208,34 @@ namespace DotsAnimationToolkit.Tests.PlayMode
         }
 
         [Test]
+        public void StandingActorChunkVersionDoesNotChangeOverTwoUpdates()
+        {
+            RigAsset rig;
+            ClipSetAsset clipSet = CreateClipSet(out rig);
+            AddPathBody(rig, "Whole Actor", string.Empty, 100u);
+            GameObject actorGameObject = fixture.CreateStandardActor("Actor", rig, clipSet, false);
+
+            bakingWorld.Bake(actorGameObject);
+            bakingWorld.AssertNoUnexpectedToolkitErrors();
+            CreateRealisticRagdollConfig();
+
+            Entity actorEntity = bakingWorld.GetPrimaryEntity(actorGameObject);
+            Assert.AreEqual(0, (int)(bakingWorld.EntityManager.GetComponentData<RagdollState>(actorEntity).flags & RagdollStateFlags.RestoreNeeded),
+                "Guard: a standing actor has nothing to restore.");
+
+            RunRelease();
+            ComponentTypeHandle<RagdollState> handle = bakingWorld.EntityManager.GetComponentTypeHandle<RagdollState>(true);
+            uint versionAfterFirstUpdate = bakingWorld.EntityManager.GetChunk(actorEntity).GetChangeVersion(ref handle);
+
+            RunRelease();
+            handle = bakingWorld.EntityManager.GetComponentTypeHandle<RagdollState>(true);
+            uint versionAfterSecondUpdate = bakingWorld.EntityManager.GetChunk(actorEntity).GetChangeVersion(ref handle);
+
+            Assert.AreEqual(versionAfterFirstUpdate, versionAfterSecondUpdate,
+                "A release pass over a standing actor must not write RagdollState.");
+        }
+
+        [Test]
         public void AnActorWhoseRigDeclaresNoRagdollBodies_IsUntouchedThroughout()
         {
             // A separate baking world with no ragdoll body anywhere: every ragdoll system's

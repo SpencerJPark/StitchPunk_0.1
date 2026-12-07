@@ -113,6 +113,22 @@ namespace DotsAnimationToolkit
         public Entity actor;
         public int mergedBoneIndex; // index into MergedRigBlob.bones
         public float4x4 restLocalMatrix; // the entity's own local matrix under the bone at rest; a rig part multiplies its sampled pose instead
+        public int followedBoneSlot; // index into the actor's FollowedBonePose buffer, -1 = sample directly (old path)
+    }
+
+    // One element per distinct bone that any follower of this actor rides. Filled once per sample tick by SampleFollowedBonesJob.
+    [InternalBufferCapacity(2)]
+    public struct FollowedBonePose : IBufferElementData
+    {
+        public int mergedBoneIndex;
+        public float4x4 boneRootMatrix;
+    }
+
+    // On an actor with followers: whether SampleFollowedBonesJob has filled FollowedBonePose yet, and whether it sampled this frame.
+    public struct FollowedBoneSampleState : IComponentData
+    {
+        public byte hasSampledOnce;
+        public byte sampledThisFrame;
     }
 
     /// <summary>Singleton owned by PoseRowTextureSystem: the CPU copy of the pose-row texture and its row allocator.</summary>

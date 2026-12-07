@@ -87,14 +87,59 @@ namespace DotsAnimationToolkit.Authoring
             {
                 Entity actor = followerActors[actorIndex];
                 NativeArray<MergedFollowerLink> actorLinks = EntityManager.GetBuffer<MergedFollowerLink>(actor, true).ToNativeArray(Allocator.Temp);
+                if (actorLinks.Length == 0)
+                {
+                    continue;
+                }
+
+                // Baking reruns every pass, so the shared-bone list is rebuilt from empty. Slots are computed before any
+                // follower structural change so no buffer handle is held across one.
+                DynamicBuffer<FollowedBonePose> followedBones = EntityManager.HasBuffer<FollowedBonePose>(actor)
+                    ? EntityManager.GetBuffer<FollowedBonePose>(actor)
+                    : EntityManager.AddBuffer<FollowedBonePose>(actor);
+                followedBones.Clear();
+                if (EntityManager.HasComponent<FollowedBoneSampleState>(actor))
+                {
+                    EntityManager.SetComponentData(actor, default(FollowedBoneSampleState));
+                }
+                else
+                {
+                    EntityManager.AddComponentData(actor, default(FollowedBoneSampleState));
+                }
+                followedBones = EntityManager.GetBuffer<FollowedBonePose>(actor);
+
+                NativeArray<int> followedBoneSlots = new NativeArray<int>(actorLinks.Length, Allocator.Temp);
                 for (int linkIndex = 0; linkIndex < actorLinks.Length; linkIndex++)
                 {
-                    ReparentFollowerUnderMergedRoot(actor, actorLinks[linkIndex]);
+                    int slot = -1;
+                    for (int boneIndex = 0; boneIndex < followedBones.Length; boneIndex++)
+                    {
+                        if (followedBones[boneIndex].mergedBoneIndex == actorLinks[linkIndex].mergedBoneIndex)
+                        {
+                            slot = boneIndex;
+                            break;
+                        }
+                    }
+                    if (slot < 0)
+                    {
+                        slot = followedBones.Length;
+                        followedBones.Add(new FollowedBonePose
+                        {
+                            mergedBoneIndex = actorLinks[linkIndex].mergedBoneIndex,
+                            boneRootMatrix = Unity.Mathematics.float4x4.identity
+                        });
+                    }
+                    followedBoneSlots[linkIndex] = slot;
+                }
+
+                for (int linkIndex = 0; linkIndex < actorLinks.Length; linkIndex++)
+                {
+                    ReparentFollowerUnderMergedRoot(actor, actorLinks[linkIndex], followedBoneSlots[linkIndex]);
                 }
             }
         }
 
-        private void ReparentFollowerUnderMergedRoot(Entity actor, MergedFollowerLink link)
+        private void ReparentFollowerUnderMergedRoot(Entity actor, MergedFollowerLink link, int followedBoneSlot)
         {
             if (!EntityManager.Exists(link.follower) || !EntityManager.Exists(link.mergedRoot))
             {
@@ -115,7 +160,8 @@ namespace DotsAnimationToolkit.Authoring
             {
                 actor = actor,
                 mergedBoneIndex = link.mergedBoneIndex,
-                restLocalMatrix = link.restLocalMatrix
+                restLocalMatrix = link.restLocalMatrix,
+                followedBoneSlot = followedBoneSlot
             };
             if (EntityManager.HasComponent<SocketFollow>(link.follower))
             {

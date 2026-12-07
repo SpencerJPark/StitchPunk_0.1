@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Spencer Park. All rights reserved.
 
 using Unity.Burst;
+using Unity.Collections;
 using Unity.Entities;
 
 namespace DotsAnimationToolkit
@@ -11,10 +12,15 @@ namespace DotsAnimationToolkit
     [BurstCompile]
     public partial struct RagdollFreezeSystem : ISystem
     {
+        private ComponentLookup<RagdollState> ragdollStateLookup;
+        private ComponentLookup<RagdollFrozen> ragdollFrozenLookup;
+
         [BurstCompile]
         public void OnCreate(ref SystemState state)
         {
             state.RequireForUpdate<RagdollBody>();
+            ragdollStateLookup = state.GetComponentLookup<RagdollState>(false);
+            ragdollFrozenLookup = state.GetComponentLookup<RagdollFrozen>(false);
         }
 
         [BurstCompile]
@@ -30,7 +36,13 @@ namespace DotsAnimationToolkit
             };
             state.Dependency = freezeJob.ScheduleParallel(state.Dependency);
 
-            ReviveRagdollJob reviveJob = new ReviveRagdollJob();
+            ragdollStateLookup.Update(ref state);
+            ragdollFrozenLookup.Update(ref state);
+            ReviveRagdollJob reviveJob = new ReviveRagdollJob
+            {
+                ragdollStateLookup = ragdollStateLookup,
+                ragdollFrozenLookup = ragdollFrozenLookup
+            };
             state.Dependency = reviveJob.ScheduleParallel(state.Dependency);
         }
     }
@@ -59,16 +71,28 @@ namespace DotsAnimationToolkit
         }
     }
 
-    // A switched-off ragdoll starts its next fall clean: not frozen, awake clock at zero.
+    // Writes only on a real difference: a standing actor must not bump its chunk's RagdollState change version every frame.
+    // Lookup reads are read-only access (no version bump); each entity touches only itself, so parallel writes are safe.
     [BurstCompile]
+    [WithAll(typeof(RagdollState))]
     [WithDisabled(typeof(RagdollActor))]
     [WithPresent(typeof(RagdollFrozen))]
     internal partial struct ReviveRagdollJob : IJobEntity
     {
-        private void Execute(ref RagdollState ragdollState, EnabledRefRW<RagdollFrozen> ragdollFrozenEnabled)
+        [NativeDisableParallelForRestriction] public ComponentLookup<RagdollState> ragdollStateLookup;
+        [NativeDisableParallelForRestriction] public ComponentLookup<RagdollFrozen> ragdollFrozenLookup;
+
+        private void Execute(Entity entity)
         {
-            ragdollState.awakeSeconds = 0f;
-            ragdollFrozenEnabled.ValueRW = false;
+            if (ragdollStateLookup[entity].awakeSeconds != 0f)
+            {
+                ragdollStateLookup.GetRefRW(entity).ValueRW.awakeSeconds = 0f;
+            }
+
+            if (ragdollFrozenLookup.IsComponentEnabled(entity))
+            {
+                ragdollFrozenLookup.SetComponentEnabled(entity, false);
+            }
         }
     }
 }

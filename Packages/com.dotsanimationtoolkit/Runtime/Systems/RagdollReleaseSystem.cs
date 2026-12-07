@@ -32,7 +32,8 @@ namespace DotsAnimationToolkit
             ReleaseRagdollJob releaseJob = new ReleaseRagdollJob
             {
                 localTransformLookup = SystemAPI.GetComponentLookup<LocalTransform>(),
-                postTransformMatrixLookup = SystemAPI.GetComponentLookup<PostTransformMatrix>()
+                postTransformMatrixLookup = SystemAPI.GetComponentLookup<PostTransformMatrix>(),
+                ragdollStateLookup = SystemAPI.GetComponentLookup<RagdollState>()
             };
             state.Dependency = releaseJob.ScheduleParallel(state.Dependency);
         }
@@ -87,15 +88,19 @@ namespace DotsAnimationToolkit
     // WithPresent this job would silently run on nothing at all, every frame, with no error.
     [BurstCompile]
     [WithPresent(typeof(RagdollActor))]
+    [WithAll(typeof(RagdollState))]
     internal partial struct ReleaseRagdollJob : IJobEntity
     {
+        // Not a ref parameter: a ref RagdollState bumps the chunk change version for every standing actor every frame. Each entity only writes itself.
+        [NativeDisableParallelForRestriction] public ComponentLookup<RagdollState> ragdollStateLookup;
+
         [NativeDisableParallelForRestriction] public ComponentLookup<LocalTransform> localTransformLookup; // not ReadOnly: the restore writes every ragdolled node's transform back
 
         [NativeDisableParallelForRestriction] public ComponentLookup<PostTransformMatrix> postTransformMatrixLookup; // not ReadOnly: scale travels in the matrix, so it is restored too
 
         private void Execute(
+            Entity actorEntity,
             EnabledRefRO<RagdollActor> ragdollActorEnabled,
-            ref RagdollState ragdollState,
             in DynamicBuffer<RagdollBody> bodyElements,
             in DynamicBuffer<RagdollRestPose> restPoseElements)
         {
@@ -103,6 +108,7 @@ namespace DotsAnimationToolkit
             {
                 return;
             }
+            RagdollState ragdollState = ragdollStateLookup[actorEntity];
             if ((ragdollState.flags & RagdollStateFlags.RestoreNeeded) == 0)
             {
                 return;
@@ -148,6 +154,7 @@ namespace DotsAnimationToolkit
             ragdollState.flags &= ~RagdollStateFlags.Sleeping;
             ragdollState.substepAccumulator = 0f;
             ragdollState.sleepTimer = 0f;
+            ragdollStateLookup[actorEntity] = ragdollState;
         }
     }
 }

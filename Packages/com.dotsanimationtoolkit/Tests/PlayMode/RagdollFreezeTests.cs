@@ -79,6 +79,30 @@ namespace DotsAnimationToolkit.Tests.PlayMode
             Assert.AreEqual(0f, bakingWorld.EntityManager.GetComponentData<RagdollState>(actorEntity).awakeSeconds, "switch-off must reset the awake clock");
         }
 
+        // Fails if the revive job writes RagdollState for a standing actor: the write bumps the chunk change version every frame.
+        [Test]
+        public void StandingActor_ChunkVersionDoesNotChange_OverTwoUpdates()
+        {
+            Entity actorEntity = BakeFallingActor(0.5f);
+            EntityManager entityManager = bakingWorld.EntityManager;
+            Assert.IsFalse(entityManager.IsComponentEnabled<RagdollActor>(actorEntity));
+            entityManager.SetComponentEnabled<RagdollFrozen>(actorEntity, false);
+            entityManager.SetComponentData(actorEntity, new RagdollState());
+
+            UpdateSystem<RagdollFreezeSystem>();
+            uint versionAfterFirstUpdate = ReadRagdollStateChangeVersion(actorEntity);
+            UpdateSystem<RagdollFreezeSystem>();
+            UpdateSystem<RagdollFreezeSystem>();
+
+            Assert.AreEqual(versionAfterFirstUpdate, ReadRagdollStateChangeVersion(actorEntity), "a standing actor must not be written");
+        }
+
+        private uint ReadRagdollStateChangeVersion(Entity actorEntity)
+        {
+            ComponentTypeHandle<RagdollState> typeHandle = bakingWorld.EntityManager.GetComponentTypeHandle<RagdollState>(true);
+            return bakingWorld.EntityManager.GetChunk(actorEntity).GetChangeVersion(ref typeHandle);
+        }
+
         // Fails if the solver or probes treat a missing RagdollFrozen as frozen (the opt-in read breaks existing actors).
         [Test]
         public void ActorWithoutFrozenComponent_StillSimulates()
