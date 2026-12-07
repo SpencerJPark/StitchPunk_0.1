@@ -179,7 +179,11 @@ Shader "Painted/Grass"
                 float farDistanceScale = 1.0 / sqrt(max(_FarViewShareOfPresence, 0.01));
                 distanceScale = lerp(distanceScale, farDistanceScale, farViewMesh);
                 surviveFactor = lerp(surviveFactor, 1.0, farViewMesh);
-                carpetFade = lerp(carpetFade, (1.0 - carpetFade) * zoomedOut, farViewMesh);
+                // The ring retires far out (_StitchGrassZoomOut.z, 0 to 1): its cards shrink to nothing while the far cards close the hole it leaves.
+                float ringRetired = saturate(_StitchGrassZoomOut.z);
+                float ringCardFade = carpetFade * (1.0 - ringRetired);
+                float farCardFade = lerp(1.0 - carpetFade, 1.0, ringRetired) * zoomedOut;
+                carpetFade = lerp(ringCardFade, farCardFade, farViewMesh);
                 float sizeMultiplier = StitchPlantSizeOfKept(distanceScale, _StitchGrassDistanceRule.z, zoomShare) * surviveFactor * carpetFade * sizeScale;
 
                 float3 cameraRight = UNITY_MATRIX_V[0].xyz;

@@ -59,6 +59,7 @@ public class GrassCarpetRenderer : MonoBehaviour
     [Range(0f, 1f)] public float farViewMeshShareOfPresence = 0.5f;
     [Tooltip("Zooming out to the far view: the cards thin out one by one and the last are gone once the camera has pulled back this many metres.")]
     [Min(1f)] public float cardsGoneWhenPulledBackMetres = 250f;
+    [Min(1f)] [Tooltip("Extra camera pull-back at which the close ring has fully handed over to the far-view wheat meshes and is no longer drawn. Only used when a far-view mesh set is assigned.")] public float ringRetiredWhenPulledBackMetres = 450f;
     [Tooltip("The grass colour patches have fully merged into the bigger far-view patches once the camera has pulled back this many metres.")]
     [Min(1f)] public float tonePatchesCoarseWhenPulledBackMetres = 400f;
     [Tooltip("How many times bigger the colour patches are in the far view.")]
@@ -250,12 +251,19 @@ public class GrassCarpetRenderer : MonoBehaviour
         zoomedOutShare = zoomOutThinned;
         Shader.SetGlobalVector(DistanceRuleId, new Vector4(ReferenceDistanceMetres, effectiveFadeOutDistanceMetres, farViewCoverage, maxDistanceScale));
         float tonePatchesCoarsened = zoomOutInProgress ? math.smoothstep(0f, tonePatchesCoarseWhenPulledBackMetres, zoomOutExtraDistanceMetres) : 0f;
-        Shader.SetGlobalVector(ZoomOutId, new Vector4(zoomOutThinned, zoomOutExtraDistanceMetres, 0f, tonePatchesCoarsened));
+        // With far-view wheat meshes present the ring cross-fades into them and stops drawing (about 180 draws on the Switch tier for a patch of the far view).
+        bool farViewMeshesCanTakeOver = farViewMeshSet != null && farViewMaterial != null;
+        float ringRetired = zoomOutInProgress && farViewMeshesCanTakeOver
+            ? math.smoothstep(cardsGoneWhenPulledBackMetres, math.max(ringRetiredWhenPulledBackMetres, cardsGoneWhenPulledBackMetres + 1f), zoomOutExtraDistanceMetres)
+            : 0f;
+        Shader.SetGlobalVector(ZoomOutId, new Vector4(zoomOutThinned, zoomOutExtraDistanceMetres, ringRetired, tonePatchesCoarsened));
         Shader.SetGlobalFloat(ToneFarPatchScaleId, farViewTonePatchScale);
         Shader.SetGlobalVector(CloseViewCameraId, zoomOutInProgress
             ? new Vector4(zoomOutCloseViewCameraPosition.x, zoomOutCloseViewCameraPosition.y, zoomOutCloseViewCameraPosition.z, 1f)
             : Vector4.zero);
         DrawFarViewMeshes();
+        // Retired ring: keep its chunks built (zooming back in finds them) but neither pool, schedule nor draw.
+        if (ringRetired >= 1f) return;
         // Fully zoomed out, only covers that keep a share of their cards (wheat) are still worth drawing.
         if (zoomOutThinned >= 1f && !AnyCoverKeepsCardsInFarView()) return;
         ReleaseChunksOutsideRing();
