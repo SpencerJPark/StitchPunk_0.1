@@ -45,6 +45,11 @@ It does not have to be universal. It has to be the same steps each time.
   moved, flipped or hidden. The head has two ears (`EarNear`, `EarFar`): both show from the front and the
   back, one is hidden from the sides.
 
+- **UPS-D7 The workflow is the product (owner, 2026-12-07).** Drawing to character must be approachable and
+  repeatable for the owner, through clear editor UI, working left to right across the Animation Toolkit
+  tabs. This replaces the "no new editor window" half of UPS-D2: posing still happens by moving quads in a
+  view, but inside the toolkit window, not by a bare prefab and a menu item. Section 7A is the design.
+
 Calls made by the planner (architecture, recorded here):
 
 - Game-side first (`Assets/_Scripts/`, `Assets/Shaders/Units/`). Only one small toolkit change (section 6).
@@ -165,6 +170,56 @@ before Phase 4. The toolkit owns only "a part has N numbered frame slots"; it kn
 
 The written recipe goes in `Docs/Units/PartSheets_Recipe.md` at Phase 5, tested by making the second
 character from it without help.
+
+## 7A. Workflow and editor UI (UPS-D7)
+
+Built to `Docs/AnimationToolkit/EditorStyleGuide.md` (R01-R22), judged by captures, never by a green gate.
+Section 7 above stays as the data steps; this section is how the owner does them.
+
+**Tab order today, left to right:** Texture Packer, Flipbooks, Cutouts, Assemblies, Materials, Rigs,
+Clip Sets, Events, Clip Editor, Retarget, VAT Bake, Actor Editor, Ragdoll, Cutscenes, Capture, Stats, Health.
+The part sheet steps go into tabs that already sit in the right place. No new tab unless the probe in
+Phase U0 shows Assemblies cannot hold it.
+
+| Step | Tab | What the owner does there |
+|---|---|---|
+| 1. Describe the sheet | Flipbooks | Says once, on the sheet, how it is laid out: drawings per look, states per look, a name for each drawing (Front, Side, Near, Far). The grid shows the blocks as coloured bands so a wrong count is seen at once. |
+| 2. Choose the parts | Assemblies | A part list on the left (Head, Hair, EarNear, EarFar, ...). Add a part by dragging a sheet onto the list. Per part: tint role, can be empty, random or game state. |
+| 3. Pose each view | Assemblies | The character in the viewport. A six-way direction picker on the viewport rail. Drag a quad to move it; the inspector shows the drawings of that part as thumbnails to click, plus flip and hide. "Copy from view" and "mirror of left" fill a new view from an existing one. |
+| 4. Try it | Assemblies | A dice button shuffles random looks; a looks strip shows human, zombie, hypnotised. Turning the picker spins the character. One primary action: Build. |
+| 5. Animate | Clip Editor | Eye and mouth tracks pick a state from thumbnails, not a slice number. |
+| 6. Check | Health | Short sheet, part with no pose in a view, more than 16 parts: each with a button that jumps to the fix. |
+
+**Rules taken from references (read 2026-12-07):**
+
+- *Unity Sprite Library Editor.* Parts and their looks are a category list with a thumbnail grid of labels;
+  dragging art in creates the entries; a variant asset inherits a main one and marks what it overrides.
+  Take: thumbnail grids, never slice numbers; drag a sheet in to make a part; a character type can inherit
+  another's part list (female from male, drop the mustache) and show only what differs.
+- *Spine skins and slots.* Slots own draw order and are separate from the art put in them; animate
+  against a template so swapping art never breaks a clip. Take: clips name states, never slices; the pose
+  per view belongs to the part, not to a look, so every look of a part shares one pose.
+- *Stepper guidance (GitLab, PatternFly, Visa, ServiceTitan design systems).* Steps suit linear related work,
+  three to six of them, always show where you are, let the user go back and edit a finished step, and the
+  stepper is not the only way to move. Take: a thin progress strip under the tab bar for the selected
+  character (Sheets, Parts, Views 2 of 4, Clips, Build) where each item is a status and a link to its tab.
+  Tabs stay free to click in any order.
+- House rules already in force: one primary action per tab (R12), empty states say what to do (R13), status
+  in the footer (R14), direct manipulation in the view first and panels second, no tab that is only a form.
+
+**UI phases (run beside the data phases in section 10):**
+
+- **U0 Probe.** Read the Flipbooks and Assemblies tabs as built; capture both; decide whether Assemblies holds
+  parts and views or a sibling mode is needed. One page in the build log before any UI code.
+- **U1 Sheet description** in Flipbooks (with data Phase 1).
+- **U2 Parts and view posing** in Assemblies (with data Phase 2). Owner checkpoint: pose the side view of the
+  male head with no help.
+- **U3 Try it** strip and dice (with data Phase 3).
+- **U4 State thumbnails** in the Clip Editor (with data Phase 4, A116).
+- **U5 Progress strip and Health checks**, then the recipe document, then the second character made from it.
+
+Each UI phase: brief names the guide and rule ids, before and after captures of every touched tab at real
+docked size, audit against R01-R21 in the log.
 
 ## 8. Systems
 
