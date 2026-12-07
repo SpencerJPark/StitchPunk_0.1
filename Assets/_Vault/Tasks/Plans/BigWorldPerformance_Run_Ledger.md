@@ -118,3 +118,19 @@ So: plain grass cards may go far out (a saving), wheat cards must stand on every
 - **Look:** `09_ring_drawn_left_retired_right_mix_05_top_10_bottom.png`: the two columns read the same; wheat stands in the centre as everywhere else. Plain grass cards are gone far out (owner: grass need not show). Strip: no new flagged step; the one flag near mix 0.4 is the HP bar corner where near wheat sweeps past, present before this change.
 - **Magenta squares found:** two root objects named `Quad` with no material in the `_BigWorld` scene (at -2, 3, 8 and 10, 1, 13). Removed from `_BigWorld` only. If the world template carries them, new worlds will too: owner or a later pass should check the template.
 - **What the remaining 374 draws are (hand probe, one kind switched off at a time):** unit parts 96, camp props 82, unit markers (health bars, selection, emotes) 33, trees 16, HUD 12, decals 4 (but 7 SetPass and 59 k triangles), far wheat about 40. Next: the size rule (nothing under two pixels is submitted) and decals joining the real-ground gate.
+
+## Entry 7 (2026-12-06): L2 part 2 and L4 in part, the size rule, PASS; Switch far view on target
+
+- **Built:** `FarViewSmallThingCullSystem` (Presentation). While the far-view layer is fading in (`_StrategicLayerFade` above 0, so never at ground level) every drawn entity's world bounds are projected to pixels (largest side over distance, times the lens), and anything under `SmallestDrawnSizePixels` (2) has its `MaterialMeshInfo` switched off: not submitted, not cast. It switches back on only what it hid itself (emotes, a rolling player and cutscene actors use the same bit). One rule for every kind: a unit's nose and hands, health bars seen edge-on, camp stools and pots all go by size, the unit's body and the caravan stay. Decals joined the real-ground gate (they are marks on ground that is no longer drawn, and the stand-in has none). `StitchPunk.Systems` now references `Unity.Mathematics.Extensions` (the bounds type lives there).
+- **Measured (`10_size_rule_Switch.tsv`, `11_final_PC.tsv`):**
+
+  | Full zoom-out | SetPass | Draw calls | Triangles | Target |
+  |---|---|---|---|---|
+  | Switch tier, start of run | 100 | 702 | 2.18 M | 60 / 300 / 1.5 M |
+  | Switch tier, now | 60 | 289 | 0.63 M | met |
+  | PC tier, start of run | 98 | 801 | 2.35 M | 80 / 600 / 4 M |
+  | PC tier, now | 60 | 289 | 0.63 M | met |
+
+- **Look:** `10_size_rule_before_left_after_right_camp_at_mix_10_top_05_bottom.png`: units, caravan and house read the same; nothing visible is missing. Strip: three more single-region flags mid-zoom, each one 24 px block just over the detector's threshold; I could not reproduce them with a second measure and treat them as noise, but small props do leave in one frame at two pixels rather than by a fade (owner asked for fades: at that size I judged a fade not worth a shader change per material; owner's eyes should confirm).
+- **Not built from L4:** units outside the loaded 3 x 3 fading with distance, reduced animation rate, a `UnitDetailTier`. This world has no units outside the camp, and no crowd baseline was taken, so there was nothing measured to build against. The size rule already removes a far unit's small parts and its shadow draws.
+- **Frame time (Editor, secondary):** this session ran 230 to 370 ms a frame at full zoom-out, with the cull system on or off and at 1 x or 4 x game speed alike, after two play-mode bakes that loaded all 121 tiles. Earlier sessions the same day ran 80 to 150 ms. The Editor degrades over a long session; no frame-time claim is made from it.

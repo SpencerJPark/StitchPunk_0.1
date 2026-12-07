@@ -18,6 +18,10 @@ public partial class FarViewRealGroundGateSystem : SystemBase
     private const string CliffFaceShaderName = "Painted/CliffFace";
     private const string CliffTransitionStripShaderName = "Painted/CliffTransitionStrip";
 
+    // Decals are marks on the real ground; the stand-in has none, so they go with it.
+    private const string DecalShaderName = "Painted/Decal";
+    private static readonly string[] DecalPassNames = { "UniversalForward" };
+
     private static readonly string[] RealGroundPassNames = { "ShadowCaster", "UniversalForward", "DepthOnly", "DepthNormals" };
     private static readonly string[] ShadowOnlyPassNames = { "ShadowCaster" };
     private static readonly string[] AllGatedPassNames = { "ShadowCaster", "UniversalForward", "DepthOnly", "DepthNormals" };
@@ -83,6 +87,10 @@ public partial class FarViewRealGroundGateSystem : SystemBase
         else if (shaderName == CliffFaceShaderName || shaderName == CliffTransitionStripShaderName)
         {
             passNamesToDisable = ShadowOnlyPassNames;
+        }
+        else if (shaderName == DecalShaderName)
+        {
+            passNamesToDisable = DecalPassNames;
         }
 
         if (passNamesToDisable == null)
