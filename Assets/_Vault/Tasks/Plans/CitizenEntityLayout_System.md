@@ -1,6 +1,6 @@
 ---
 title: Citizen Entity Layout
-status: building, Phase 0
+status: building, Phases 0-3 merged, Phase 4 next
 created: 2026-12-07
 area: Units, Animation Toolkit
 ---
@@ -384,3 +384,57 @@ the toolkit's baked merged root, held by ragdoll and billboard code. Before pict
 - Bloody mouth is alternate colour mode plus a mask layer on the secondary or tertiary tint, not a sprite swap.
 - Unknown until the Editor: which head pieces carry tint components, real layer order, why only four head
   parts are sampled, whether every variant of a slot shares one cell size and pivot.
+
+### Phases 1, 2, 3 merged to main, 2026-12-07 (owner approved all three)
+
+Merged in the order `cel-p2`, `cel-p1`, `cel-p3`; 67 of 67 touched PlayMode tests pass on the combined main.
+Then on main: `Assets/Shaders/UI/HealthBarOverlay.shader` (one quad, background and fill from `_HealthFill`,
+transparent queue because an opaque pass with no depth-only pass is rejected by the depth prepass),
+`Materials/UIMaterials/HealthBarOverlay.mat`, `Prefabs/Units/Visuals/HealthBarOverlay.prefab` and
+`SelectionRing.prefab`, and `MaleCitizen.prefab` (bar authoring on the root, ring field points at the ring
+prefab, the old `HealthBar` tree and `Selected` child deleted).
+
+**Layout, one baked citizen in `TestArea`** (`Logs/UnitEntityLayout_after_p1p2p3.md`):
+
+| | Before | After |
+|---|---|---|
+| Entities a citizen | 25 | 21 (20 + the design entity, which has no transform) |
+| Entities in the transform hierarchy | 24 | 19 |
+| Root bytes | 7,704 | 4,190 |
+| Root chunk capacity | 1 | 3 |
+| Bytes a citizen | 16,377 | 13,195 |
+| Design entity | none | 1,760 bytes, capacity 9 |
+
+Root bytes missed the plan's "under 1,900" target: 26 buffers still cost 2,728 bytes and M3 (folding small
+components) was not built. The ratchet (`UnitEntityLayoutRatchet.cs`) is set to 4,400 bytes and capacity 2.
+500 clones made with `EntityManager.Instantiate` hold 500 distinct design entities, so `UnitDesignRef` remaps.
+
+**Look.** Bar and ring before and after at half health, selected:
+`Logs/UnitMotionCapture/bar_ring/before_half_selected.png` and `after_half_selected.png`. Same place and
+size; bar colours matched to the before picture by sampling it. Motion sheets after all three merges against
+the baseline: worst cell 4.2% of character pixels (edges), no part moved.
+
+**Frame time, 500 citizens, zero workers, `TestArea`, AI and movement on, 213 frames after the crowd settled.**
+Not like for like with the Phase 0 table: a peer session landed crowd AI and gravity fixes the same day
+(simulation 25.9 to 17.9 ms by its measure), and the figure moves with how long the crowd has been walking
+(16.9 ms over the first 149 frames after spawning, 8.6 ms later). Read as sizes.
+
+| ms a frame | Phase 0 | After merges |
+|---|---|---|
+| SimulationSystemGroup | 28.6 | 8.6 (settled) |
+| Toolkit, whole group | 3.2 | 1.9 |
+| TransformSystemGroup | 2.4 | 1.1 |
+| MovementSystemGroup | 5.6 | 2.2 |
+| UtilityAISystemGroup | 11.9 | 0.7 |
+
+**Not done, in order of weight.**
+- E3 (collapse `Visual`, the empty level under it and the toolkit merged root) not started.
+- S3 not cut (see above). Reduced-sample-rate and back-on-screen captures not taken.
+- Not seen in a real play session: zombify (payload now on the design entity), save and load of a designed
+  citizen, a fight (bars appearing and going on many units, and whether `ThreatEntry`, `UtilityActions`,
+  `AvailableAttack` at capacity 4 spill).
+- No test in the three branches was reverted to watch it fail.
+- Toolkit and movement package buffers (`RigPartRef`, `MergedGroupRef`, `BillboardRootElement`,
+  `AStarPathWaypoint`) not trimmed; `BakedDeathClipKey` not moved to the unit blob.
+- `Prefabs/Units/Visuals/HealthBar.prefab` (the old bar) is no longer used by `MaleCitizen`; left in place.
+- Phase 4 (head): spike not started. Head trace is in the round log above.

@@ -11,10 +11,10 @@ namespace StitchPunk.Editor.ContentAuthoring
     [InitializeOnLoad]
     public static class UnitEntityLayoutRatchet
     {
-        // Baseline measured 2026-12-07 before Citizen Entity Layout Phase 1: root 7,704 bytes, chunk capacity 1.
-        // The orchestrator tightens these after measuring the merged layout on the stage.
-        public const int MaxRootBytes = 7704;
-        public const int MinRootChunkCapacity = 1;
+        // Measured 2026-12-07 after Citizen Entity Layout Phases 1-3: citizen root 4,190 bytes, chunk capacity 3
+        // (was 7,704 and 1). Capacity limit is 2 because the first unit found is not always a citizen.
+        public const int MaxRootBytes = 4400;
+        public const int MinRootChunkCapacity = 2;
         private const double GiveUpAfterSeconds = 10.0;
 
         private static double playModeEnteredAtSeconds;
