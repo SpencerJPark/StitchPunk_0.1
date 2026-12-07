@@ -64,6 +64,7 @@ namespace DotsAnimationToolkit
             switch (resolvedLoopMode)
             {
                 case LoopMode.Once:
+                case LoopMode.Hold:
                     return ElapsedOnce(markerTime, currentTime, duration, isReverse);
                 case LoopMode.Loop:
                     return ElapsedLoop(markerTime, currentTime, duration, isReverse);

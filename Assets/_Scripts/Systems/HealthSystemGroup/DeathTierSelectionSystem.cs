@@ -27,10 +27,10 @@ public partial struct DeathTierSelectionSystem : ISystem
     public void OnUpdate(ref SystemState state)
     {
         // Revived: hand the unit a clean slate for its next death.
-        foreach ((EnabledRefRW<DeathTierDecided> decidedEnabled, EnabledRefRW<BakedDeath> bakedDeathEnabled) in
+        foreach ((EnabledRefRW<DeathTierDecided> deathTierDecidedEnabled, EnabledRefRW<BakedDeath> bakedDeathEnabled) in
             SystemAPI.Query<EnabledRefRW<DeathTierDecided>, EnabledRefRW<BakedDeath>>().WithPresent<DeathTierDecided, BakedDeath>().WithDisabled<Dead>())
         {
-            decidedEnabled.ValueRW = false;
+            deathTierDecidedEnabled.ValueRW = false;
             bakedDeathEnabled.ValueRW = false;
         }
 
@@ -86,8 +86,10 @@ public partial struct DeathTierSelectionSystem : ISystem
     {
         SystemAPI.SetComponentEnabled<BakedDeath>(unitEntity, true);
 
+        if (!SystemAPI.HasBuffer<AnimationCommand>(unitEntity)) return;
+        RemoveQueuedDeathAnimation(ref state, unitEntity);
+
         if (!SystemAPI.HasBuffer<BakedDeathClipKey>(unitEntity)
-            || !SystemAPI.HasBuffer<AnimationCommand>(unitEntity)
             || !SystemAPI.HasComponent<AnimationCommandPending>(unitEntity)) return;
 
         Health health = SystemAPI.GetComponent<Health>(unitEntity);
@@ -107,5 +109,25 @@ public partial struct DeathTierSelectionSystem : ISystem
         DynamicBuffer<AnimationCommand> animationCommands = SystemAPI.GetBuffer<AnimationCommand>(unitEntity);
         PlaybackApi.PlayAnimation(ref animationCommands,
             SystemAPI.GetComponentLookup<AnimationCommandPending>().GetEnabledRefRW<AnimationCommandPending>(unitEntity), clipKeys[clipIndex].animationKey);
+    }
+
+    // DeathSystem queued the unit's Death animation this frame, and that animation's ragdoll trigger would start the
+    // real ragdoll the budget just refused.
+    private void RemoveQueuedDeathAnimation(ref SystemState state, Entity unitEntity)
+    {
+        if (!SystemAPI.HasComponent<UnitData>(unitEntity)
+            || !SystemAPI.TryGetSingleton<UnitDataLibrary>(out UnitDataLibrary unitDataLibrary)) return;
+        int unitIndex = unitDataLibrary.library.Value.FindByUnitType(SystemAPI.GetComponent<UnitData>(unitEntity).unitType);
+        if (unitIndex < 0) return;
+        uint deathAnimationKey = AIUtils.GetAnimationKeyByAction(ref unitDataLibrary.library.Value.units[unitIndex], ActionType.Death);
+        if (deathAnimationKey == 0) return;
+
+        DynamicBuffer<AnimationCommand> animationCommands = SystemAPI.GetBuffer<AnimationCommand>(unitEntity);
+        for (int commandIndex = animationCommands.Length - 1; commandIndex >= 0; commandIndex--)
+        {
+            AnimationCommand command = animationCommands[commandIndex];
+            if (command.kind == CommandKind.PlayAnimation && command.animationKey == deathAnimationKey)
+                animationCommands.RemoveAt(commandIndex);
+        }
     }
 }

@@ -48,6 +48,7 @@ namespace DotsAnimationToolkit
             switch (resolvedLoopMode)
             {
                 case LoopMode.Once:
+                case LoopMode.Hold:
                     CollectOnce(ref events, previousTime, currentTime, duration, ref crossedEventIndices);
                     break;
                 case LoopMode.Loop:

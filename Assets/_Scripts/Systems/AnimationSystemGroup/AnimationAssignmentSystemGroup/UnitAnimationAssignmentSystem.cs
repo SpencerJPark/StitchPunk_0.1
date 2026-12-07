@@ -26,6 +26,7 @@ public partial struct UnitAnimationAssignmentSystem : ISystem
         new UnitAnimationAssignmentJob
         {
             library = library,
+            bakedDeathLookup = SystemAPI.GetComponentLookup<BakedDeath>(true),
         }.ScheduleParallel();
     }
 }
@@ -39,8 +40,10 @@ public partial struct UnitAnimationAssignmentSystem : ISystem
 public partial struct UnitAnimationAssignmentJob : IJobEntity
 {
     [ReadOnly] public BlobAssetReference<UnitLibraryBlob> library;
+    [ReadOnly] public ComponentLookup<BakedDeath> bakedDeathLookup;
 
     public void Execute(
+        Entity unitEntity,
         ref DynamicBuffer<AnimationCommand>   commands,
         EnabledRefRW<AnimationCommandPending> animationCommandPendingEnabled,
         EnabledRefRO<CutsceneActor>           cutsceneActorEnabled,
@@ -53,6 +56,10 @@ public partial struct UnitAnimationAssignmentJob : IJobEntity
         // Base's single writer while it runs; CutsceneEndSystem disabling this flag hands Base
         // back, and IsAnimationPlaying above means no pop on hand-back.
         if (cutsceneActorEnabled.ValueRO)
+            return;
+
+        // A baked death clip plays on Base (the one layer a merged body draws) and must hold its last frame.
+        if (bakedDeathLookup.HasComponent(unitEntity) && bakedDeathLookup.IsComponentEnabled(unitEntity))
             return;
 
         int unitIndex = (int)unitData.unitType;

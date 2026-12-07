@@ -24,7 +24,10 @@ namespace DotsAnimationToolkit
         /// Reflect at each end: sampling follows
         /// <c>duration − |duration − mod(time, 2 × duration)|</c>; the layer never finishes.
         /// </summary>
-        PingPong = 3
+        PingPong = 3,
+
+        /// <summary>Play once, then stay active on the last frame: the layer never finishes, so sampled parts hold the pose (a death).</summary>
+        Hold = 4
     }
 
     /// <summary>

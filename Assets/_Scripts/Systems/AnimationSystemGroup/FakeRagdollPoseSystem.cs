@@ -65,7 +65,11 @@ public partial struct FakeRagdollPoseSystem : ISystem
 
             // Seen from the camera, +Z roll turns the body counter-clockwise: falling screen-right needs a negative roll.
             float screenSide = math.dot(fakeRagdoll.ValueRO.fallDirection, flatCameraRight) >= 0f ? -1f : 1f;
-            float4x4 toppledMatrix = math.mul(float4x4.RotateZ(math.radians(fakeRagdoll.ValueRO.toppleDegrees * screenSide)),
+            // A baked death clip already contains the fall; toppling the root as well lays the collapsed body edge-on.
+            bool bakedDeathClipDoesTheFall = SystemAPI.HasComponent<BakedDeath>(unitEntity) && SystemAPI.IsComponentEnabled<BakedDeath>(unitEntity)
+                && SystemAPI.HasBuffer<BakedDeathClipKey>(unitEntity) && SystemAPI.GetBuffer<BakedDeathClipKey>(unitEntity).Length > 0;
+            float toppleDegrees = bakedDeathClipDoesTheFall ? 0f : fakeRagdoll.ValueRO.toppleDegrees;
+            float4x4 toppledMatrix = math.mul(float4x4.RotateZ(math.radians(toppleDegrees * screenSide)),
                 fakeRagdollRig.ValueRO.visualRestMatrix);
 
             float flailStrength = 0f;

@@ -113,6 +113,12 @@ namespace DotsAnimationToolkit
             // it. Only Once has an end to reach. Time is never wrapped here, only at sampling time,
             // or EventWrapMath.CollectCrossings would lose the lap count it needs to fire markers on
             // a frame long enough to cross the loop point more than once.
+            if (resolvedLoopMode == LoopMode.Hold)
+            {
+                layer.time = math.clamp(layer.time, 0f, clip.duration);
+                return;
+            }
+
             if (resolvedLoopMode != LoopMode.Once)
             {
                 return;

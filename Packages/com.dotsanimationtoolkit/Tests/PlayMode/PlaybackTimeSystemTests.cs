@@ -169,6 +169,20 @@ namespace DotsAnimationToolkit.Tests.PlayMode
             Assert.IsTrue((layer.flags & PlaybackFlags.Active) == 0, "A finished layer with no queue deactivates.");
         }
 
+        // Fails if a Hold clip deactivates at its end (sampled parts would snap back to rest) or runs past its duration.
+        [Test]
+        public void AHoldClip_ClampsAtItsEndAndStaysActive()
+        {
+            SeedActiveLayer(0, AttackClipIndex, AttackClipId, time: 0.9f, speed: 1f, loop: LoopMode.Hold);
+
+            Advance(0.5f);
+            Advance(0.5f);
+
+            PlaybackLayer layer = GetLayer(0);
+            Assert.AreEqual(AttackDuration, layer.time, 1e-5f);
+            Assert.IsTrue((layer.flags & PlaybackFlags.Active) != 0, "A held layer stays active on its last frame.");
+        }
+
         /// <summary>
         /// Catches: a reverse Once clip that only ever checks the forward end. Played backwards it
         /// would run past zero into negative time and never report finishing.

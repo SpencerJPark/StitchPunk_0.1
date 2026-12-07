@@ -14,7 +14,8 @@ namespace StitchPunk.Editor.ContentAuthoring
         private const string RigPath = "Assets/ScriptableObjects/Animations/NewRig.asset";
         private const string ClipSetPath = "Assets/ScriptableObjects/Animations/NewClipSet.asset";
         private const string ProfilePath = "Assets/ScriptableObjects/Animations/MaleCitizen.profile.asset";
-        private const string ActionLayerName = "Action";
+        // A merged group draws one layer only (its VAT driving layer, the Base layer here): a death on Action would not show.
+        private const string DeathLayerName = "Base";
         private const int DirectionCount = 8;
         private const int VariantCount = 3;
         private const float DeathSeconds = 1.5f;
@@ -38,7 +39,7 @@ namespace StitchPunk.Editor.ContentAuthoring
             }
 
             List<ClipAsset> writtenClips = DeathClipWriter.WriteDeathClips(rig, clipSet, DirectionCount, VariantCount, DeathSeconds, FramesPerSecond, LaunchSpeed);
-            ActorLayerDefinition actionLayer = FindOrCreateLayer(profile, ActionLayerName);
+            ActorLayerDefinition deathLayer = FindOrCreateLayer(profile, DeathLayerName);
 
             int animationsAdded = 0;
             int animationsUpdated = 0;
@@ -51,11 +52,15 @@ namespace StitchPunk.Editor.ContentAuthoring
                 ActorAnimationDefinition existingAnimation = FindAnimationInProfile(profile, animationKey);
                 bool isNew = existingAnimation == null;
                 ActorAnimationDefinition animation = existingAnimation ?? new ActorAnimationDefinition { animationKey = animationKey };
-                if (isNew) actionLayer.animations.Add(animation);
+                if (!deathLayer.animations.Contains(animation))
+                {
+                    for (int layerIndex = 0; layerIndex < profile.layers.Count; layerIndex++) profile.layers[layerIndex].animations.Remove(animation);
+                    deathLayer.animations.Add(animation);
+                }
 
                 animation.hasDirections = false;
                 animation.clip = deathClip;
-                animation.loop = LoopMode.Once;
+                animation.loop = LoopMode.Hold; // Once would deactivate the layer at the end and the sampled head would snap back to rest
                 if (isNew) animationsAdded++;
                 else animationsUpdated++;
             }
