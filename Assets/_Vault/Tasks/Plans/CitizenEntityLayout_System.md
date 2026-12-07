@@ -195,7 +195,8 @@ What stands in the way, and the answer for each:
 | Obstacle | Answer |
 |---|---|
 | Design picks a hair, a mustache, a faceware per citizen | each variant slot is a fixed quad in the merged mesh; a per-instance value per slot picks its sheet cell (0 = hidden). Four to six values a citizen, carried as material properties on the head entity |
-| Hair and skin are tinted per citizen | tints are already per group (`BodyPartTint` and friends); a per-vertex slot id selects which of the group's three tints applies |
+| Hair and skin are tinted per citizen | **Owner call 2026-12-07 (D8): three tints cover the head.** Tint 1 hair = hair, eyebrows, facial hair. Tint 2 skin = head, ears, nose, neck. Tint 3 = the head's bloody-mouth colour. Every other colour is already in the textures and is sampled. This is the three tint properties a group has today, so no new per-citizen colour data: each quad's vertices carry which tint (or none) it uses |
+| Texture layout | Keep texture arrays, not an atlas (slices do not bleed; a variant is a slice number). One material binds a shape array (tinted parts, SDF) and a colour array (sampled parts); each quad's vertices say which array it reads |
 | Eyes and Mouth swap sprites inside a clip (blink, talk) | merge groups refuse sprite-swapping pieces today. Either keep Eyes and Mouth as two layered entities riding the head bone, or drive their sheet cell from the clip through the same per-slot value |
 | Bulge is a design option on its own material | joins the Trousers sheet as a variant slot, or is dropped from far citizens |
 
@@ -270,4 +271,5 @@ with its own editor surface.
 - [ ] **D4** Selection ring: pooled (recommended), or left on the citizen.
 - [ ] **D5** Head and body on shared sheets (E4, E5): go, and when. This is the only decision that needs art.
 - [ ] **D6** Eyes and Mouth: stay as two layered entities (recommended for the first pass), or sheet-cell tracks.
+- [x] **D8** Head colours: three tints (hair, skin, bloody mouth); all other colours sampled from the textures. Arrays, not an atlas. Settled 2026-12-07.
 - [ ] **D7** Order: recommended 0, then 1 + 2 + 3 in parallel, then decide 4 from the new numbers.
