@@ -1,0 +1,273 @@
+---
+title: Citizen Entity Layout
+status: plan, decisions open
+created: 2026-12-07
+area: Units, Animation Toolkit
+---
+
+# Citizen Entity Layout
+
+## 1. Context
+
+The A115 profiler pass (`Tasks/Verification/A115_MergedVatGroupsAndRagdoll_Spec.md`, section 7) found that the
+largest animation-side cost left at 500 citizens is the shape of the citizen itself, not the toolkit: 25 entities
+a citizen, a root that fills a whole chunk, and CPU sampling for parts that could ride the bone texture.
+
+This plan records what a merged `MaleCitizen` is at run time today, then sets out how to cut three things:
+
+1. **Chunk memory** of the root and its children.
+2. **Entity count**, which is what the transform hierarchy job pays for.
+3. **Sampling**, the per-frame CPU work that poses parts.
+
+No game code is written by this plan. Nothing here is built.
+
+## 2. Skills needed
+
+`dots-authoring-baker` (bakers and the post-baking pass), `dots-system-scaffold` (any new system),
+`shader-edit` (health bar shader, head sheet material), `dots-test` (layout ratchet test).
+
+## 3. What a citizen is today
+
+Measured 2026-12-07 in `Assets/Scenes/TestArea.unity`, Play mode, one baked merged citizen. Entity names are
+blank in Play mode, so the name column is matched from components and child counts against the prefab tree; the
+two rows marked (inferred) are the least certain. Phase 0 replaces this table with a dump tool's output.
+
+### 3.1 Totals
+
+| | Value |
+|---|---|
+| GameObjects in `Assets/Prefabs/Units/MaleCitizen.prefab` | 39 |
+| Entities after baking with merge groups | 25 (root + 24 children) |
+| Bytes a citizen, summed from `TypeInfo.SizeInChunk` | 16,377 |
+| Of which the root | 7,704 (47%) |
+| Root component types | 137 (75 data, 26 buffers, 36 tags; 64 enableable) |
+| Root chunk capacity | **1** (one citizen fills a 16 KB chunk) |
+| Parts sampled on the CPU every frame | 4 (`TargetPose`) + 2 bone followers (`SocketFollow`) |
+| Merge group entities that publish a VAT frame every frame | 5 |
+
+### 3.2 The 25 entities
+
+| # | Entity | Parent | Bytes | Chunk capacity | What it does every frame |
+|---|---|---|---|---|---|
+| 0 | Root (`MaleCitizen`) | none | 7,704 | 1 | all simulation |
+| 7 | Selected ring | root | 324 | 66 | drawn only when selected |
+| 8 | `Visual` (billboard) | root | 128 | 120 | transform only |
+| 9 | `HealthBar` | Visual | 144 | 106 | transform only |
+| 10 | Bar background | HealthBar | 388 | 52 | draw |
+| 11 | `BarAmount` (scale pivot) | HealthBar | 192 | 80 | transform only |
+| 12 | Bar fill | BarAmount | 388 | 52 | draw |
+| 13 | Empty transform (inferred: `MaleUnitVisual`) | Visual | 128 | 120 | transform only |
+| 1 | Visual root with `PostTransformMatrix` (inferred) | 13 | 192 | 80 | transform only |
+| 2–6 | Merge groups: Jacket, Trousers, Feet, Hands, Eyebrows | visual root | 405 each | 48 | VAT frame publish |
+| 14 | Bulge | visual root | 468 | 41 | bone follower, draw |
+| 15 | Neck | visual root | 690 | 25 | bone follower **and** sampled, draw |
+| 16 | BaseHead | Neck | 614 | 29 | sampled, draw |
+| 18, 22 | Eyes, Mouth | BaseHead | 512 each | 37 | sampled, draw |
+| 17, 19, 20, 21, 23, 24 | Ear, Face details, Faceware, Hair, Mustache, Nose | BaseHead | 328 each | 64 | draw only |
+
+Grouped by what they cost:
+
+| Kind | Count | Notes |
+|---|---|---|
+| Root | 1 | |
+| Merge groups | 5 | one per shared material |
+| Sampled parts | 4 | Neck, BaseHead, Eyes, Mouth |
+| Bone followers | 2 | Bulge, Neck (Neck is in both rows) |
+| Draw-only head pieces | 6 | never animated, one material each |
+| Health bar | 4 | two of them only hold a transform |
+| Selection ring | 1 | |
+| Empty transforms | 3 | Visual, HealthBar, entity 13 |
+
+### 3.3 The root, largest first
+
+| Bytes | Component | Kind |
+|---|---|---|
+| 784 | `PlaybackLayer` | buffer, 8 inline x 96 |
+| 648 | `ChangeDesignRequest` | enableable request, payload always carried |
+| 584 | `CharacterPalette` | data |
+| 528 | `RandomTagOption` | buffer, 8 x 64 |
+| 528 | `BodyPart` | buffer, 32 x 16 |
+| 512 | `PersistedDesign` | data |
+| 208 | `RigPartRef` | buffer, 16 x 12 |
+| 176 | `AnimationCommand` | buffer, 4 x 40 |
+| 160 | `BillboardRootElement` | buffer, 2 x 72 |
+| 136–144 each | 14 more buffers (waypoints, personality, threats, motivations, attacks, faction, death clip keys, group refs, event output, fake ragdoll limbs, utility actions, recent interactions) | buffers |
+| 3,184 total | 75 data components | |
+| 4,520 total | 26 buffers | |
+
+Two facts follow from this table:
+
+- **Design data is 2,800 bytes** (`ChangeDesignRequest`, `CharacterPalette`, `RandomTagOption`, `BodyPart`,
+  `PersistedDesign`). It is read when a citizen is spawned, redesigned or saved, and never in a normal frame.
+- **Capacity is 1 although two roots sum to 15.4 KB.** Entities aligns each of the 100 non-empty component arrays
+  to a cache line, so alignment alone costs several KB a chunk. Fewer bytes is not enough; the count of non-empty
+  component types matters too. (The peer session measured the same root in `_BigWorld`:
+  `Tasks/Plans/BigWorldPerformance_Run_Ledger.md`, entry 11.)
+
+### 3.4 What it costs at 500 citizens (Editor, all CPU, zero workers)
+
+| ms a frame | Now | Scales with |
+|---|---|---|
+| Transform hierarchy job | 2.44 | child entities (12,000) |
+| Per-actor toolkit work (playback, events, billboard, idle ragdoll) | about 1.8 | citizens, and root chunk capacity |
+| Bone followers | 0.72 | followers (1,000) |
+| Sampled parts | 0.71 | sampled parts (2,000) |
+| VAT frame publish | 0.45 | merge group entities (2,500) |
+| Root memory | 8 MB for 500 roots, 8.2 MB for all entities | chunk capacity |
+
+Capacity 1 also means every job that walks citizens gets one citizen a chunk, so every per-actor system in the
+game (AI, movement, health, not only the toolkit) pays chunk overhead per citizen. That cost has not been
+measured apart from the rest; Phase 0 measures it.
+
+## 4. Target
+
+| | Now | After Phase 1–3 (no art change) | After Phase 4–5 (head on one sheet) |
+|---|---|---|---|
+| Entities a citizen | 25 | 18 | 9 to 11 |
+| Child entities in the transform hierarchy | 24 | 17 | 3 to 5 |
+| Root bytes | 7,704 | under 1,900 | same |
+| Root chunk capacity | 1 | 6 or more | same |
+| Parts sampled on the CPU | 4 + 2 followers | 4 + 1 shared bone sample | 0 to 2 |
+| VAT frame publishes | 5 | 5 | 2 to 3 |
+
+The end state is a citizen that is **a root, one visual root, and two or three drawn meshes**, with all motion
+read from the bone texture by the shader and nothing sampled on the CPU while the citizen is alive.
+
+## 5. The changes
+
+### 5.1 Root chunk memory
+
+**M1. Move cold design data off the root.** `ChangeDesignRequest` payload, `CharacterPalette`,
+`RandomTagOption`, `BodyPart`, `PersistedDesign` go to one **design entity** per citizen, referenced from the
+root by a small `UnitDesignRef { Entity design }`. The design entity is not in the transform hierarchy and no
+per-frame system touches it. The request stays an enableable flag on the root; only its payload moves.
+Saves about 2,800 bytes and 5 component arrays. ← DECISION D1 (design entity, or keep on root as heap buffers)
+
+**M2. Set inline buffer capacity by how hot the buffer is.** Rule: a buffer read every frame keeps a small
+inline capacity sized to its normal length; a buffer read rarely gets capacity 0 (16 bytes on the root, contents
+on the heap).
+
+| Buffer | Now | Proposed | Why |
+|---|---|---|---|
+| `PlaybackLayer` | 8 x 96 = 784 | 3 inline | a citizen uses Base, Action, Face; 8 is the maximum, not the norm |
+| `AttackFaction` | 128 x 1 | 0, or a bit mask component | a faction set is a mask |
+| `BakedDeathClipKey` | 32 x 4 | 0 | read once, at death; identical for every citizen of a type, so better in the unit blob |
+| `RecentWaypoint`, `AStarPathWaypoint`, `AbstractRouteWaypoint` | 16, 8, 4 | 0 | read by path code only, already off the hot path |
+| `RecentInteraction`, `MotivationChangeRequest`, `PersonalityAttributes` | 10, 10, 8 | 0 | read on think ticks, not every frame |
+| `RigPartRef`, `MergedGroupRef`, `BillboardRootElement` | 16, 16, 2 | sized to the real count (4, 5, 1) | fixed after baking |
+| `Motivation`, `ThreatEntry`, `UtilityActions`, `AvailableAttack` | 10, 6, 3, 16 | keep inline, trim to the real count | AI reads them on think ticks; measure first |
+
+Saves about 2,500 to 3,000 bytes. ← DECISION D2 (accept the rule; the per-buffer numbers are set in the build
+from measured lengths)
+
+**M3. Fold small one-field components that always travel together.** Nine minion order components, four AI
+request components and several 4-byte state components each cost a cache-line-aligned array. Folding is a wide
+code change for a modest gain, so it is **out of scope** unless Phase 1 fails its capacity target.
+
+**M4. Ratchet.** An EditMode test bakes the citizen and fails if root bytes or chunk capacity pass a recorded
+limit, so the next feature that adds a 500-byte component to every unit is caught the day it lands.
+
+Expected: root from 7,704 to under 1,900 bytes, capacity from 1 to 6 or more. The exact capacity depends on
+alignment and is measured, not predicted.
+
+### 5.2 Entity count
+
+**E1. Health bar: four entities to one.** One quad with a shader that draws background and fill from a
+per-instance `fill` value. `HealthBar` moves to that entity. Removes 3 entities. Better still, the bar entity
+exists only while a unit is damaged or selected. ← DECISION D3 (one always-present entity, or made on demand)
+
+**E2. Selection ring: off the citizen.** One ring entity per selected unit, taken from a small pool by the
+selection system. Removes 1 entity from every citizen. ← DECISION D4 (pool, or keep and accept the cost)
+
+**E3. Collapse the empty transforms.** `Visual`, entity 13 and the visual root are three levels that hold one
+billboard rotation and one `PostTransformMatrix`. Bake them into one. Removes 2 entities. The billboard and
+ragdoll code read these by entity reference (`MergedRig.visualRoot`, `BillboardRootElement`), so the baker
+change must keep those references pointing at the surviving entity.
+
+**E4. Head as one mesh (the large one).** BaseHead, Ear, Face details, Faceware, Hair, Mustache, Nose, Eyes,
+Mouth, Eyebrows and Neck are 11 entities because each has its own material, and a merge group needs one
+material. Put the head pieces on **one sheet with one material** and the whole head becomes one merge group:
+1 entity, no CPU sampling, no followers. The SDF unit sheet work (`project_sdf_unit_sheets`) already builds
+head sheets; this plan reuses it.
+
+What stands in the way, and the answer for each:
+
+| Obstacle | Answer |
+|---|---|
+| Design picks a hair, a mustache, a faceware per citizen | each variant slot is a fixed quad in the merged mesh; a per-instance value per slot picks its sheet cell (0 = hidden). Four to six values a citizen, carried as material properties on the head entity |
+| Hair and skin are tinted per citizen | tints are already per group (`BodyPartTint` and friends); a per-vertex slot id selects which of the group's three tints applies |
+| Eyes and Mouth swap sprites inside a clip (blink, talk) | merge groups refuse sprite-swapping pieces today. Either keep Eyes and Mouth as two layered entities riding the head bone, or drive their sheet cell from the clip through the same per-slot value |
+| Bulge is a design option on its own material | joins the Trousers sheet as a variant slot, or is dropped from far citizens |
+
+Removes 8 to 10 entities. ← DECISION D5 (do E4 at all; it changes art assets and the design system)
+← DECISION D6 (Eyes and Mouth: stay layered, or become sheet-cell tracks)
+
+**E5. Fewer body groups.** Jacket, Trousers, Feet and Hands are four groups because they are four materials.
+On one body sheet they are one group. Removes 3 entities and 3 VAT publishes. Same sheet work as E4, so it is
+decided with D5.
+
+### 5.3 Sampling
+
+**S1. Sample a followed bone once per citizen.** Today each follower samples its own bone chain from the
+clips (0.72 microseconds each). Replace with one small per-citizen buffer of followed bone poses, filled once,
+read by every follower. Halves follower cost now, and the cost stops growing with follower count.
+
+**S2. Followers obey the citizen's sample rate and visibility.** `SocketFollowPartSystem` ignores
+`SampleSettings` and `AnimVisible`. A citizen off screen or at a reduced rate should skip its followers the same
+way its sampled parts do.
+
+**S3. Stop sampling Neck twice.** Neck is both a follower and a sampled part. If it rides the Jacket's neck
+bone it needs no clip sampling of its own.
+
+**S4. After E4, nothing is sampled.** The head bone is in the bone texture; the head mesh reads it in the
+shader. CPU work per live citizen is then playback time, events and one VAT publish per group.
+
+**S5. VAT publish only on change.** A group's frame pair and blend change only when the citizen's sample tick
+advances. Skip the write when it did not; this also stops dirtying the chunk for the renderer upload.
+
+**S6. Idle ragdoll writes.** `ReviveRagdollJob` and `ReleaseRagdollJob` write every standing citizen every
+frame. Gate them on a changed flag, as the capture fix did.
+
+### 5.4 Not in this plan
+
+- Per-instance motion vector matrix (`BuiltinMaterialPropertyUnity_MatrixPreviousM`, 64 bytes on every drawn
+  entity). Removable only if nothing uses motion vectors; check with the render settings first.
+- Splitting the root into simulation and AI entities. Larger change, revisit if capacity stays under 6.
+- Other unit types. The citizen is the only toolkit actor; the same passes apply to later ones.
+
+## 6. Build phases
+
+Each phase ends with the same measurement: `TestArea`, 500 citizens, the A115 profiler recipe (zero workers for
+whole CPU, 19 workers for main thread), entity and byte totals from the dump tool. Numbers go in a log section
+at the end of this file.
+
+| Phase | Work | Changes | Risk |
+|---|---|---|---|
+| 0 | **Dump tool and baseline.** Editor menu command that bakes a unit prefab and writes the tables in section 3 (with names). Experiment: strip the design components from 500 live citizens in Play and measure what capacity alone is worth | Editor only | none |
+| 1 | **Root memory:** M1, M2, M4 | game components, design systems, save | medium: design and save paths touch moved data |
+| 2 | **Cheap sampling fixes:** S1, S2, S3, S5, S6 | toolkit runtime | low: covered by PlayMode fixtures |
+| 3 | **Cheap entity cuts:** E1, E2, E3 | prefab, two bakers, health bar shader, selection system | low to medium: look of the bar and ring must be captured before and after |
+| 4 | **Head on one sheet:** E4, S4 | art sheets, toolkit merge groups (variant slots), design system | high: new toolkit feature and an art pass |
+| 5 | **Body on one sheet:** E5 | art sheets, rig asset | medium |
+
+Phases 1, 2 and 3 are independent and can run in parallel worktrees. Phase 4 needs its own spec in
+`Tasks/AnimationPackage/` before it is built, because "variant slots in a merge group" is a toolkit feature
+with its own editor surface.
+
+## 7. Verification
+
+- EditMode: the layout ratchet (M4); design round trip (randomize, change, save, load) after M1.
+- PlayMode: existing toolkit fixtures; a follower fixture that fails if two followers on one bone sample twice.
+- Captures: health bar at full, half and empty; selection ring; a citizen before and after each entity cut,
+  compared pixel for pixel in `TestArea`.
+- Numbers: the table in section 3.4 re-measured after every phase.
+
+## 8. Open decisions
+
+- [ ] **D1** Cold design data: a design entity per citizen (recommended), or heap buffers on the root.
+- [ ] **D2** Buffer capacity rule in M2 (recommended: accept).
+- [ ] **D3** Health bar: made only while damaged or selected (recommended), or one always-present entity.
+- [ ] **D4** Selection ring: pooled (recommended), or left on the citizen.
+- [ ] **D5** Head and body on shared sheets (E4, E5): go, and when. This is the only decision that needs art.
+- [ ] **D6** Eyes and Mouth: stay as two layered entities (recommended for the first pass), or sheet-cell tracks.
+- [ ] **D7** Order: recommended 0, then 1 + 2 + 3 in parallel, then decide 4 from the new numbers.
