@@ -61,7 +61,7 @@ namespace DotsAnimationToolkit.Editor
             row.style.alignItems = Align.Center;
 
             Label nameLabel = new Label(resolved.group.displayName);
-            nameLabel.style.flexShrink = 1f;
+            nameLabel.style.flexShrink = 0f;
             nameLabel.style.overflow = Overflow.Hidden;
             nameLabel.style.textOverflow = TextOverflow.Ellipsis;
             nameLabel.tooltip = resolved.group.displayName;
@@ -73,13 +73,16 @@ namespace DotsAnimationToolkit.Editor
 
             string meta = resolved.memberTargetIndices.Count.ToString() + " bones · "
                 + resolved.pieces.Count.ToString() + " pieces";
+            string metaTooltip = meta + " · not baked";
             if (baked != null)
             {
                 string boneTextureSize = baked.boneTexture != null
                     ? baked.boneTexture.width.ToString() + "x" + baked.boneTexture.height.ToString()
                     : "no bone texture";
-                meta = meta + " · baked " + baked.boneCount.ToString() + " bones · " + boneTextureSize
+                // One line a row: the material name and the baked bone count ride in the tooltip.
+                metaTooltip = meta + " · baked " + baked.boneCount.ToString() + " bones · " + boneTextureSize
                     + " · " + (baked.mergedMaterial != null ? baked.mergedMaterial.name : "no material");
+                meta = meta + " · " + boneTextureSize;
             }
             else
             {
@@ -91,7 +94,8 @@ namespace DotsAnimationToolkit.Editor
             metaLabel.style.flexShrink = 1f;
             metaLabel.style.overflow = Overflow.Hidden;
             metaLabel.style.textOverflow = TextOverflow.Ellipsis;
-            metaLabel.tooltip = meta;
+            metaLabel.style.whiteSpace = WhiteSpace.NoWrap;
+            metaLabel.tooltip = metaTooltip;
             row.Add(metaLabel);
             return slot;
         }

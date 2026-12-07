@@ -226,6 +226,19 @@ namespace DotsAnimationToolkit
                 return;
             }
 
+            Entity mergedVisualRoot = Entity.Null;
+            float4x4 mergedVisualRootLocalToWorld = float4x4.identity;
+            bool hasMergedVisualRoot = false;
+            if (mergedRigLookup.HasComponent(actorEntity))
+            {
+                mergedVisualRoot = mergedRigLookup[actorEntity].visualRoot;
+                if (localToWorldLookup.HasComponent(mergedVisualRoot))
+                {
+                    mergedVisualRootLocalToWorld = localToWorldLookup[mergedVisualRoot].Value;
+                    hasMergedVisualRoot = true;
+                }
+            }
+
             for (int bodyIndex = 0; bodyIndex < bodyElements.Length; bodyIndex++)
             {
                 ref RagdollBody body = ref bodyElements.ElementAt(bodyIndex);
@@ -250,15 +263,33 @@ namespace DotsAnimationToolkit
                         : new PostTransformMatrix { Value = float4x4.identity }
                 };
 
-                RagdollTransformMath.ComputeWorldTransform(
-                    in node, in localTransformLookup, in parentLookup, out LocalTransform nodeWorldTransform);
+                quaternion nodeWorldRotation;
+                float3 nodeWorldPosition;
+                if (hasMergedVisualRoot)
+                {
+                    // A merged actor's loose parts hang under a follower (PostTransformMatrix) under the merged root;
+                    // the LocalTransform-only walk would miss both, so walk full matrices anchored at the root's LocalToWorld.
+                    RagdollTransformMath.ComputeWorldMatrixWithAnchor(
+                        in node, in localTransformLookup, in parentLookup, in postTransformMatrixLookup,
+                        mergedVisualRoot, in mergedVisualRootLocalToWorld, out float4x4 nodeWorldMatrix);
+                    MergedPoseMath.ExtractSignedScaleAndRotation(
+                        in nodeWorldMatrix, out float3 nodeWorldScaleUnused, out nodeWorldRotation);
+                    nodeWorldPosition = nodeWorldMatrix.c3.xyz;
+                }
+                else
+                {
+                    RagdollTransformMath.ComputeWorldTransform(
+                        in node, in localTransformLookup, in parentLookup, out LocalTransform nodeWorldTransform);
+                    nodeWorldRotation = nodeWorldTransform.Rotation;
+                    nodeWorldPosition = nodeWorldTransform.Position;
+                }
 
                 // The solver's body frame is the box's own center of mass, not the node's origin —
                 // boxCenter folds in here.
                 RagdollBodyState seededState = default;
-                seededState.orientation = nodeWorldTransform.Rotation;
-                seededState.position = nodeWorldTransform.Position
-                    + math.mul(nodeWorldTransform.Rotation, body.parameters.boxCenter);
+                seededState.orientation = nodeWorldRotation;
+                seededState.position = nodeWorldPosition
+                    + math.mul(nodeWorldRotation, body.parameters.boxCenter);
                 seededState.linearVelocity = float3.zero;
                 seededState.angularVelocity = float3.zero;
                 body.state = seededState;

@@ -119,8 +119,9 @@ namespace DotsAnimationToolkit
             int poseRow = actorPoseRowLookup.HasComponent(actorEntity) ? actorPoseRowLookup[actorEntity].row : MergedPose.NoPoseRow;
             if (poseRow >= 0 && hasPoseRowStore && boneIndex < PoseRowStore.BonesPerRow)
             {
-                ReadPoseRowMatrix(poseRow, boneIndex, out float4x4 rowMatrix);
-                boneRootMatrix = math.mul(rowMatrix, math.inverse(mergedRigBlob.restBoneInverse[boneIndex]));
+                float4x4 restBoneInverse = mergedRigBlob.restBoneInverse[boneIndex];
+                SocketFollowMath.ReadBoneRootMatrixFromPoseRow(
+                    in poseRowTexels, poseRow, boneIndex, in restBoneInverse, out boneRootMatrix);
             }
             else
             {
@@ -182,7 +183,12 @@ namespace DotsAnimationToolkit
             return false;
         }
 
-        private void ReadPoseRowMatrix(int poseRow, int boneColumn, out float4x4 rowMatrix)
+    }
+
+    // One formula for a follower's matrix, shared with RagdollApplySystem, which needs this frame's value before this system runs.
+    internal static class SocketFollowMath
+    {
+        public static void ReadPoseRowMatrix(in NativeArray<float4> poseRowTexels, int poseRow, int boneColumn, out float4x4 rowMatrix)
         {
             float4 texelRow0 = poseRowTexels[PoseRowStore.TexelIndex(poseRow, boneColumn, 0)];
             float4 texelRow1 = poseRowTexels[PoseRowStore.TexelIndex(poseRow, boneColumn, 1)];
@@ -192,6 +198,13 @@ namespace DotsAnimationToolkit
                 new float4(texelRow0.y, texelRow1.y, texelRow2.y, 0f),
                 new float4(texelRow0.z, texelRow1.z, texelRow2.z, 0f),
                 new float4(texelRow0.w, texelRow1.w, texelRow2.w, 1f));
+        }
+
+        public static void ReadBoneRootMatrixFromPoseRow(
+            in NativeArray<float4> poseRowTexels, int poseRow, int boneIndex, in float4x4 restBoneInverse, out float4x4 boneRootMatrix)
+        {
+            ReadPoseRowMatrix(in poseRowTexels, poseRow, boneIndex, out float4x4 rowMatrix);
+            boneRootMatrix = math.mul(rowMatrix, math.inverse(restBoneInverse));
         }
     }
 }

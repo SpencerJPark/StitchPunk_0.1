@@ -143,6 +143,69 @@ namespace DotsAnimationToolkit.Tests.PlayMode
             Assert.AreEqual(0, dirty.Value, "A frozen corpse must not force a texture upload.");
         }
 
+        // Fails if the node write-back walks LocalTransform only (ignoring the root's PostTransformMatrix), or reads the follower's
+        // one-frame-old LocalTransform instead of the bone texels written in the same job: the head would end off its seeded pose.
+        [Test]
+        public void NodeUnderFollowerUnderPostTransformRoot_KeepsItsWorldPose()
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            Entity visualRoot = entityManager.GetComponentData<MergedRig>(actorEntity).visualRoot;
+
+            quaternion rootRotation = quaternion.RotateX(math.radians(26f));
+            float4x4 rootWorldMatrix = float4x4.TRS(new float3(4f, -2f, 6f), rootRotation, new float3(1f));
+            entityManager.AddComponentData(visualRoot, LocalTransform.Identity);
+            entityManager.AddComponentData(visualRoot, new PostTransformMatrix { Value = rootWorldMatrix });
+            entityManager.SetComponentData(visualRoot, new LocalToWorld { Value = rootWorldMatrix });
+
+            // Bone 1 copies bone 0, whose texels become identity in group space when the merged body sits exactly on the root.
+            DynamicBuffer<RagdollBody> bodies = entityManager.GetBuffer<RagdollBody>(actorEntity);
+            RagdollBody mergedBody = bodies[0];
+            mergedBody.state.position = rootWorldMatrix.c3.xyz;
+            mergedBody.state.orientation = rootRotation;
+            bodies[0] = mergedBody;
+
+            float3 followerPosition = new float3(0.5f, 1f, -0.25f);
+            quaternion followerRotation = quaternion.RotateY(math.radians(40f));
+            float4x4 followerRestLocalMatrix = float4x4.TRS(followerPosition, followerRotation, new float3(1f));
+            Entity followerEntity = entityManager.CreateEntity(
+                typeof(LocalTransform), typeof(PostTransformMatrix), typeof(Parent), typeof(SocketFollow));
+            // Deliberately stale: the fresh pose has to come from the texels, not from this value.
+            entityManager.SetComponentData(followerEntity, LocalTransform.FromPosition(new float3(9f, 9f, 9f)));
+            entityManager.SetComponentData(followerEntity, new PostTransformMatrix { Value = float4x4.identity });
+            entityManager.SetComponentData(followerEntity, new Parent { Value = visualRoot });
+            entityManager.SetComponentData(followerEntity, new SocketFollow
+            {
+                actor = actorEntity,
+                mergedBoneIndex = 1,
+                restLocalMatrix = followerRestLocalMatrix
+            });
+
+            float3 nodePosition = new float3(0.2f, 0.7f, 0.1f);
+            quaternion nodeRotation = quaternion.RotateZ(math.radians(15f));
+            entityManager.AddComponentData(nodeEntity, new Parent { Value = followerEntity });
+            entityManager.SetComponentData(nodeEntity, LocalTransform.FromPositionRotation(nodePosition, nodeRotation));
+
+            // What was drawn before the kill, which capture seeds the body from.
+            float4x4 nodeWorldBefore = math.mul(
+                rootWorldMatrix, math.mul(followerRestLocalMatrix, float4x4.TRS(nodePosition, nodeRotation, new float3(1f))));
+            bodies = entityManager.GetBuffer<RagdollBody>(actorEntity); // the entity creation above invalidated the first handle
+            RagdollBody nodeBody = bodies[1];
+            nodeBody.state.position = nodeWorldBefore.c3.xyz;
+            nodeBody.state.orientation = math.mul(rootRotation, math.mul(followerRotation, nodeRotation));
+            bodies[1] = nodeBody;
+
+            RunApplySystem();
+
+            float4x4 nodeWorldAfter = math.mul(
+                rootWorldMatrix, math.mul(followerRestLocalMatrix, entityManager.GetComponentData<LocalTransform>(nodeEntity).ToMatrix()));
+            for (int columnIndex = 0; columnIndex < 4; columnIndex++)
+            {
+                Assert.IsTrue(
+                    math.all(math.abs(nodeWorldAfter[columnIndex] - nodeWorldBefore[columnIndex]) < 1e-3f),
+                    "Column " + columnIndex + " was " + nodeWorldAfter[columnIndex] + ", expected " + nodeWorldBefore[columnIndex]);
+            }
+        }
+
         private void RunApplySystem()
         {
             SystemHandle applySystem = testWorld.GetOrCreateSystem<RagdollApplySystem>();

@@ -754,3 +754,56 @@ Open after this block:
 - The kill-frame captures taken in this block are not usable (the first unit was thrown by its collider, the
   camera framing was poor). The match of the frame before and the first ragdoll frame is not yet shown.
 - The game's `RagdollReviveSystem` switches a hand-enabled ragdoll off on a living unit; tests by hand disable it.
+
+### Build log, Waves 3 and 4 and the second Editor block (2026-12-06 to 12-07)
+
+Built (merge 5f70163c, fixes 6be03022):
+
+- U1 `RigMergeGroupsElement` in the Rigs tab: group list (swatch, name, material, count, remove), the selected
+  group's pieces, Suggest groups, Add group, Add piece popup, refusals, Draw layered toggle. Click a piece in the
+  preview to assign it (`RigSourcePreviewElement.PiecePicked`, ray against each renderer's triangles, nearest wins).
+- U2 `MergeGroupBakeRowsElement` in the Bake tab, and Bake is reachable for a rig with merge groups and no skinned
+  mesh (`BakeMergeGroupsOnly`). There was no parts list before; the rows are their own card.
+- U3 `DeathClipWriter` + `DeathClipGeneratorElement`: clips "Death_<d>_<v>", once, keyed every frame as offsets
+  from rest (position) and ZXY Euler degrees (rotation), parent-relative.
+- G1 group entities get `BodyPartTint`, secondary, tertiary, `BodyPartFlash`, `InteractableVisual`, `BaseParent`
+  at bake (`CharacterRigBakingSystem`); `MergedGroupDesignSlot` copies the anchor piece's slot through the new
+  bake-only `MergedGroupAnchorPiece`; spawn and design change colour groups; wind-up flash reaches groups.
+- G2/G3 `DeathTierSelectionSystem` (budget `DeathTierConfig.maxLiveRagdolls` = 32, counts ragdolls that are on
+  and not frozen), tags `BakedDeath` and `DeathTierDecided`, buffer `BakedDeathClipKey` baked by `HealthAuthoring`
+  from the profile's "Death_<d>_<v>" animations; a refused ragdoll (no pose row) falls to the baked tier;
+  `FakeRagdollPoseSystem` skips the limb loop for a merged unit.
+- Content: `CitizenDeathClips.GenerateAndRegisterDeathClips()` wrote 24 clips and 24 Action-layer animations.
+  The citizen's bone textures are now 8 x 4986 and 2 x 4986 (1662 frames, 175 ranges); the bake takes 13 s.
+
+Deviations:
+
+- No "before" capture of either tab was taken before the code landed. The "before" images were made by hiding
+  the new elements in the live window, which shows the same layout the tab had.
+- "Generate deaths" and "Suggest groups" are secondary buttons: each tab already has one primary action (R12).
+- Planar ragdoll: the recorder simulates in the billboard plane, so the 8 directions give only left or right
+  impulses of different strength. The clip set still has 24 clips; they differ less than MV-D12 pictured.
+- The game cannot resolve an animation name at runtime, so death keys are baked per unit (24 uints).
+- G4 needs no code (see the first Editor block).
+
+Defects found by looking, all fixed:
+
+- The merge section squeezed the Rigs tab's targets list to zero height at the default window size. The section
+  now scrolls inside itself and is capped at 45% of the column.
+- Bake rows said "not baked" while the preview field was empty; they now read the clip set's own baked set.
+- `Mesh.vertices` returns an empty array for a mesh asset saved non-readable, so the rebake after a domain reload
+  wrote five empty group meshes and the garments vanished in play. The builder reads through
+  `Mesh.AcquireReadOnlyMeshData` and refuses a piece with no vertices.
+- A custom Unity Physics collector in the ragdoll probe never reported a hit (bodies fell through the ground).
+  The probe uses `BoxCastAll` and skips hits on entities that carry `RagdollRigConfig`.
+- `SystemAPI.GetComponentEnabledRefRW` does not exist; the offline gate could not see it because the game
+  assemblies compiled against a stale Components DLL.
+
+Open:
+
+- The unit's `BodyPart` buffer still lists the 14 stripped pieces (dead entity references at runtime).
+- The citizen has no design colours in `TestArea` (no piece is tinted either), so group colours are not shown
+  to work on screen. `BodyPartAuthoring` on the citizen sets only `target`.
+- The Bake tab's preview does not play merged groups ("Nothing baked yet").
+- `MergeGroupMeshBuilder` ignores a submesh's base vertex.
+- A baked death holds its last frame only as long as the Action layer stays active; not yet watched.

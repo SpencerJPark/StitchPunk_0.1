@@ -47,6 +47,9 @@ namespace DotsAnimationToolkit
                 mergedRigLookup = SystemAPI.GetComponentLookup<MergedRig>(true),
                 actorPoseRowLookup = SystemAPI.GetComponentLookup<ActorPoseRow>(true),
                 ragdollFrozenLookup = SystemAPI.GetComponentLookup<RagdollFrozen>(true),
+                postTransformMatrixLookup = SystemAPI.GetComponentLookup<PostTransformMatrix>(true),
+                socketFollowLookup = SystemAPI.GetComponentLookup<SocketFollow>(true),
+                targetPoseLookup = SystemAPI.GetComponentLookup<TargetPose>(true),
                 poseRowStoreExists = poseRowStoreExists,
                 poseRowTexels = poseRowStoreExists ? poseRowStore.texels : default
             };
@@ -77,6 +80,9 @@ namespace DotsAnimationToolkit
         [ReadOnly] public ComponentLookup<MergedRig> mergedRigLookup;
         [ReadOnly] public ComponentLookup<ActorPoseRow> actorPoseRowLookup;
         [ReadOnly] public ComponentLookup<RagdollFrozen> ragdollFrozenLookup;
+        [ReadOnly] public ComponentLookup<PostTransformMatrix> postTransformMatrixLookup;
+        [ReadOnly] public ComponentLookup<SocketFollow> socketFollowLookup;
+        [ReadOnly] public ComponentLookup<TargetPose> targetPoseLookup;
         public bool poseRowStoreExists;
         // Each actor writes only its own pose row, so parallel writes never overlap.
         // Container safety is off as well: a world with no pose-row store passes a default array, which a job may not otherwise hold.
@@ -88,12 +94,13 @@ namespace DotsAnimationToolkit
             // Frozen skips only the merged texel writes (texels persist); node bodies are re-applied every frame because TransformApplySystem stomps them.
             bool isFrozen = ragdollFrozenLookup.HasComponent(actorEntity) && ragdollFrozenLookup.IsComponentEnabled(actorEntity);
 
+            bool canReadMergedRow = false;
             bool canWriteMergedRow = false;
             int rowIndex = -1;
             MergedRig mergedRig = default;
             float4x4 groupLocalToWorld = float4x4.identity;
             float4x4 groupWorldToLocal = float4x4.identity;
-            if (!isFrozen && poseRowStoreExists && mergedRigLookup.HasComponent(actorEntity) && actorPoseRowLookup.HasComponent(actorEntity))
+            if (poseRowStoreExists && mergedRigLookup.HasComponent(actorEntity) && actorPoseRowLookup.HasComponent(actorEntity))
             {
                 mergedRig = mergedRigLookup[actorEntity];
                 rowIndex = actorPoseRowLookup[actorEntity].row;
@@ -102,10 +109,12 @@ namespace DotsAnimationToolkit
                 {
                     groupLocalToWorld = localToWorldLookup[mergedRig.visualRoot].Value;
                     groupWorldToLocal = math.inverse(groupLocalToWorld);
-                    canWriteMergedRow = true;
+                    canReadMergedRow = true;
+                    canWriteMergedRow = !isFrozen;
                 }
             }
 
+            // Merged bodies first, then the source-bone copy, so a follower's bone texels are this frame's before any node reads them.
             for (int bodyIndex = 0; bodyIndex < bodyElements.Length; bodyIndex++)
             {
                 RagdollBody body = bodyElements[bodyIndex];
@@ -126,6 +135,35 @@ namespace DotsAnimationToolkit
                             in nodeWorldScale, in groupWorldToLocal, in restBoneInverse, out float3x4 boneRow);
                         WriteBoneRow(rowIndex, boneIndex, in boneRow);
                     }
+                }
+            }
+
+            if (canWriteMergedRow)
+            {
+                // A bone without a body rigidly follows its source bone's fresh texels.
+                ref MergedRigBlob rigBlob = ref mergedRig.Value.Value;
+                int boneCount = math.min(rigBlob.bones.Length, PoseRowStore.BonesPerRow);
+                for (int boneIndex = 0; boneIndex < boneCount; boneIndex++)
+                {
+                    int sourceBone = rigBlob.bones[boneIndex].bodySourceBone;
+                    if (sourceBone < 0 || sourceBone == boneIndex || sourceBone >= PoseRowStore.BonesPerRow)
+                    {
+                        continue;
+                    }
+
+                    for (int matrixRow = 0; matrixRow < PoseRowStore.TexelsPerBone; matrixRow++)
+                    {
+                        poseRowTexels[PoseRowStore.TexelIndex(rowIndex, boneIndex, matrixRow)] =
+                            poseRowTexels[PoseRowStore.TexelIndex(rowIndex, sourceBone, matrixRow)];
+                    }
+                }
+            }
+
+            for (int bodyIndex = 0; bodyIndex < bodyElements.Length; bodyIndex++)
+            {
+                RagdollBody body = bodyElements[bodyIndex];
+                if (body.mergedBone.IsMerged)
+                {
                     continue;
                 }
 
@@ -143,6 +181,24 @@ namespace DotsAnimationToolkit
                 // Bodies are written shallowest-first (RagdollBody's own ordering guarantee), so by
                 // the time this reaches a child body, a parent that is itself a body already holds
                 // this frame's solved LocalTransform, and this walk picks that up rather than a stale one.
+                if (canReadMergedRow)
+                {
+                    float4x4 parentWorldMatrix = ComputeParentWorldMatrixThisFrame(
+                        node, actorEntity, in mergedRig, rowIndex, in groupLocalToWorld, in bodyElements);
+                    // The node's own PostTransformMatrix is not folded in: the layered path ignores it too.
+                    float4x4 wantedNodeWorldMatrix = float4x4.TRS(nodeWorldPosition, nodeWorldRotation, new float3(1f));
+                    float4x4 nodeLocalMatrix = math.mul(math.inverse(parentWorldMatrix), wantedNodeWorldMatrix);
+                    MergedPoseMath.ExtractSignedScaleAndRotation(
+                        in nodeLocalMatrix, out float3 nodeLocalScaleUnused, out quaternion nodeLocalRotation);
+                    localTransformLookup[node] = new LocalTransform
+                    {
+                        Position = nodeLocalMatrix.c3.xyz,
+                        Rotation = nodeLocalRotation,
+                        Scale = localTransformLookup[node].Scale
+                    };
+                    continue;
+                }
+
                 RagdollTransformMath.ComputeParentWorldTransform(
                     in node, in localTransformLookup, in parentLookup, out LocalTransform parentWorldTransform);
 
@@ -164,26 +220,80 @@ namespace DotsAnimationToolkit
                 };
             }
 
-            if (canWriteMergedRow)
-            {
-                // Second pass, after every body wrote: a bone without a body rigidly follows its source bone's fresh texels.
-                ref MergedRigBlob rigBlob = ref mergedRig.Value.Value;
-                int boneCount = math.min(rigBlob.bones.Length, PoseRowStore.BonesPerRow);
-                for (int boneIndex = 0; boneIndex < boneCount; boneIndex++)
-                {
-                    int sourceBone = rigBlob.bones[boneIndex].bodySourceBone;
-                    if (sourceBone < 0 || sourceBone == boneIndex || sourceBone >= PoseRowStore.BonesPerRow)
-                    {
-                        continue;
-                    }
+        }
 
-                    for (int matrixRow = 0; matrixRow < PoseRowStore.TexelsPerBone; matrixRow++)
-                    {
-                        poseRowTexels[PoseRowStore.TexelIndex(rowIndex, boneIndex, matrixRow)] =
-                            poseRowTexels[PoseRowStore.TexelIndex(rowIndex, sourceBone, matrixRow)];
-                    }
+        // SocketFollowPartSystem runs after this job, so a follower's LocalTransform is a frame old here;
+        // its matrix is rebuilt from the texels written above with the same formula it will use.
+        private float4x4 ComputeParentWorldMatrixThisFrame(
+            Entity node, Entity actorEntity, in MergedRig mergedRig, int rowIndex,
+            in float4x4 visualRootWorldMatrix, in DynamicBuffer<RagdollBody> bodyElements)
+        {
+            float4x4 accumulated = float4x4.identity;
+            Entity walker = node;
+            while (parentLookup.HasComponent(walker))
+            {
+                Entity parent = parentLookup[walker].Value;
+                if (parent == mergedRig.visualRoot)
+                {
+                    return math.mul(visualRootWorldMatrix, accumulated);
+                }
+                if (!localTransformLookup.HasComponent(parent))
+                {
+                    break;
+                }
+
+                float4x4 ancestorLocalMatrix;
+                if (!TryComputeFreshFollowerMatrix(parent, actorEntity, in mergedRig, rowIndex, in bodyElements, out ancestorLocalMatrix))
+                {
+                    ancestorLocalMatrix = RagdollTransformMath.LocalMatrixOf(in parent, in localTransformLookup, in postTransformMatrixLookup);
+                }
+                accumulated = math.mul(ancestorLocalMatrix, accumulated);
+                walker = parent;
+            }
+            return accumulated;
+        }
+
+        // A follower that is itself a ragdoll body was already written this frame, so it keeps its own LocalTransform.
+        private bool TryComputeFreshFollowerMatrix(
+            Entity candidate, Entity actorEntity, in MergedRig mergedRig, int rowIndex,
+            in DynamicBuffer<RagdollBody> bodyElements, out float4x4 followerMatrix)
+        {
+            followerMatrix = float4x4.identity;
+            if (!socketFollowLookup.HasComponent(candidate))
+            {
+                return false;
+            }
+            SocketFollow socketFollow = socketFollowLookup[candidate];
+            if (socketFollow.actor != actorEntity || !mergedRig.Value.IsCreated)
+            {
+                return false;
+            }
+            ref MergedRigBlob rigBlob = ref mergedRig.Value.Value;
+            int boneIndex = socketFollow.mergedBoneIndex;
+            if (boneIndex < 0 || boneIndex >= rigBlob.bones.Length || boneIndex >= PoseRowStore.BonesPerRow
+                || boneIndex >= rigBlob.restBoneInverse.Length)
+            {
+                return false;
+            }
+            for (int bodyIndex = 0; bodyIndex < bodyElements.Length; bodyIndex++)
+            {
+                if (bodyElements[bodyIndex].node == candidate)
+                {
+                    return false;
                 }
             }
+
+            float4x4 restBoneInverse = rigBlob.restBoneInverse[boneIndex];
+            SocketFollowMath.ReadBoneRootMatrixFromPoseRow(
+                in poseRowTexels, rowIndex, boneIndex, in restBoneInverse, out float4x4 boneRootMatrix);
+            float4x4 ownLocalMatrix = socketFollow.restLocalMatrix;
+            if (targetPoseLookup.HasComponent(candidate))
+            {
+                TargetPose ownPose = targetPoseLookup[candidate];
+                MergedPoseMath.TargetPoseToLocalMatrix(in ownPose, out ownLocalMatrix);
+            }
+            followerMatrix = math.mul(boneRootMatrix, ownLocalMatrix);
+            return true;
         }
 
         private void WriteBoneRow(int rowIndex, int boneIndex, in float3x4 boneRow)
