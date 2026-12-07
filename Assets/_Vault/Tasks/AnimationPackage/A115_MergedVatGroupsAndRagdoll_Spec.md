@@ -35,6 +35,11 @@ Prefix for decisions: **MV**.
 - **Per-part look is per entity.** `DesignApplySystem` writes a slice and three tints plus a flash colour onto
   each child quad.
 - **Nothing measures what a part entity, or a live ragdoll, costs per frame.**
+- **The citizen has no working toolkit content.** `MaleCitizen.prefab`'s `ActorAuthoring.profile` points at a
+  missing asset (guid `b68693475b98e0947817efc19bba73bb` resolves to nothing), so it has no rig, no clip set and no
+  ragdoll bodies. It carries 20 `RigTargetAuthoring` parts and 34 renderers on about 30 materials.
+  `Assets/_Scripts/Editor/ContentAuthoring/MaleCitizenContentAuthoring.cs` holds menu steps that authored a
+  profile, idle, attack and blink clips by code; whether they still run against today's assets is unchecked.
 
 ---
 
@@ -98,8 +103,12 @@ Prefix for decisions: **MV**.
 
 ### Open
 
-- [ ] **MV-Q1 — First subject.** Which rig and clip set is the test character? The spec assumes the cutout
-  assembly the owner has started. ← DECISION
+- [x] **MV-Q1 — First subject: `Assets/Prefabs/Units/MaleCitizen.prefab`** (owner, 2026-12-06), because it has AI
+  behaviour. It has no animation today, so filler clips are generated (Wave X).
+- [ ] **MV-Q4 — What the citizen's garments are drawn from.** Checked 2026-12-06: the prefab's 34 renderers use
+  about 30 different materials, so merging by shared material would merge almost nothing as it stands. Either the
+  citizen's body pieces move onto the owner's new atlas pieces (one material per garment), or Wave X packs the
+  existing part textures into one filler sheet per garment for the test. ← DECISION
 - [ ] **MV-Q2 — Go or no-go after Phase 0**, and the live-ragdoll budget, from the numbers in §7. ← DECISION
 - [ ] **MV-Q3 — Baked death set size.** Proposed: 8 directions x 3 variants, 1.5 s each at 30 fps. ← DECISION
 
@@ -293,6 +302,20 @@ At turn 20 stop editing and report. Report in 15 lines or fewer: files changed, 
 - [ ] **Gate (MV-Q2).** Numbers and a recommendation in §7. Under a 20% saving of animation plus transform
   main-thread time at 500 units: stop and report. Then fix any task line below that a probe answer changes.
 
+### 4.2b Wave X — citizen content (game side; runs beside Waves 0 and 1, shares no files with them)
+
+The test character needs a rig, clips and ragdoll bodies before W-accept. All of it is filler, made by code, and
+replaced when real animation exists.
+
+| Id | Who | Files | Does |
+|---|---|---|---|
+| X1 | orchestrator (Editor) | none | run the `Stitch Punk/Content Authoring` menu steps and its `G5 - Verify`; record what still works. Decides how much of X2 is new |
+| X2 | worker | new `Assets/_Scripts/Editor/ContentAuthoring/CitizenFillerClips.cs` | one menu step that writes filler clips into the citizen's clip set: Idle (breathing bob), Walk (legs and arms swing in opposition), Attack (one arm swing), GetUp (rise from flat). Keys are written through the helpers in `MaleCitizenContentAuthoring` (`GetOrCreateClip`, `MintOrReuseAnimationName`); read those two members only |
+| X3 | worker | `Assets/_Scripts/Editor/ContentAuthoring/NewRigRagdollAuthoring.cs` | point its ragdoll body authoring at the citizen's rig, so Phase 4 has bodies |
+| X4 | orchestrator (Editor) | assets | run X2 and X3's steps, wire the profile onto the prefab, rebake, and watch one citizen walk. Then apply MV-Q4's answer so each garment's pieces share a material |
+
+Gate `StitchPunk.Editor` after X2 and X3. Filler clips get no fixtures.
+
 ### 4.3 Wave 0 — contracts [parallel-safe, 3 workers, no fixtures]
 
 | Id | Files | Does | Reads |
@@ -374,7 +397,7 @@ In parallel the orchestrator does **G5**: the unit shader graph takes the VAT st
 
 ### 4.9 Budget
 
-About 29 subagents: 4 probes, 3 + 7 + 8 + 3 + 4 workers, 3 verifiers. Five package gates, one full test run.
+About 31 subagents: 4 probes, 2 + 3 + 7 + 8 + 3 + 4 workers, 3 verifiers. Five package gates, one full test run.
 The orchestrator's own Editor work is Phase 0, W-accept, the UI captures, G5 and Wave 5.
 
 ---
@@ -402,5 +425,7 @@ The orchestrator's own Editor work is Phase 0, W-accept, the UI captures, G5 and
   target at hundreds of corpses (MV-D10 replaces it).
 - 2026-12-06 — owner: eyes merge as a pair, eyebrows merge as a pair, rest of the face stays separate (MV-D16).
   MV-D8 widened to allow one shared flipbook per group; MV-D17 added so a rigid pair needs no VAT.
+- 2026-12-06 — owner: the test character is the citizen prefab (MV-Q1 closed). Grounding found its profile
+  missing and its parts on about 30 materials; Wave X and MV-Q4 added.
 - 2026-12-06 — §4 recut into parallel waves with a shared brief header and a signature block, at the owner's
   request for a parallel, token-aware build. Task ids changed; decisions did not.
