@@ -109,6 +109,8 @@ Prefix for decisions: **MV**.
   same day: the prefab's 34 renderers use about 30 different materials, so nothing would merge as it stands.
   Wave X packs each garment's existing part textures into one sheet with one material. The owner's real atlas
   art replaces the filler later; nothing in the package depends on which it is.
+- [ ] **MV-Q2 — Go or no-go after Phase 0**, and the live-ragdoll budget, from the numbers in §7. ← DECISION
+- [x] **MV-Q3 — Baked death set: 8 directions x 3 variants, 1.5 s each at 30 fps** (owner, 2026-12-06).
 
 ---
 
@@ -438,5 +440,6 @@ The orchestrator's own Editor work is Phase 0, W-accept, the UI captures, G5 and
 - 2026-12-06 — owner: the test character is the citizen prefab (MV-Q1 closed). Grounding found its profile
   missing and its parts on about 30 materials; Wave X and MV-Q4 added.
 - 2026-12-06 — owner: filler sheets for the test (MV-Q4 closed). X4 and the filler garment list added.
+- 2026-12-06 — owner accepted the 8 x 3 death set (MV-Q3 closed). Start prompt: `Spencer/Prompt_A115_MergedVatGroups.md`.
 - 2026-12-06 — §4 recut into parallel waves with a shared brief header and a signature block, at the owner's
   request for a parallel, token-aware build. Task ids changed; decisions did not.
