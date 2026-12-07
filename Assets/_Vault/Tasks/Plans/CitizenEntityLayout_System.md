@@ -462,3 +462,52 @@ the head can only check position and order, not pictures. Phase 4 cannot be vali
 in a form the merged head can read. Owner call needed before the spike goes further: which sheets feed the
 head (the SDF head sheets from the SDF Unit Sheets work, or new arrays), and whether wiring variants and
 tints for the head is part of Phase 4 or a separate art pass first.
+
+### Phase 4 spike, 2026-12-07: one-draw head from the `MaleHead` prefab art (owner: "that is a complete head")
+
+Art source: `Assets/Prefabs/Units/Visuals/MaleHead.prefab`. Its ten quads (head shape, hair, ear, nose,
+mustache, mouth, two eyes, two eyebrows) each read one texture array at a slice.
+
+**How the arrays are made (owner question).** Each array is an ordinary PNG grid sheet in
+`Assets/Textures/Units/Arrays/` or `Units/Sdf/`. The importer has Texture Shape = 2D Array and a
+rows x columns count (for example `EarArray` 4 x 4 = 16 slices of 64 px), so Unity cuts the grid into
+slices on import. Nothing is built by hand or by a tool. A variant is a slice number.
+
+**Built for the spike (on main, not yet on any prefab):**
+
+- `Assets/Shaders/Units/MergedHead.shader`: one hand-written, DOTS-instanced shader. It binds the eight
+  existing arrays as they are (no repacking, no combined array). `UV1.x` on each quad names its slot; the
+  pixel shader reads that slot's array at a per-instance slice (`_HeadSlicesA`, `_HeadSlicesB`, a negative
+  slice hides a slot). Head shape and hair use the same SDF maths as their graphs, the rest sample colour.
+  Tints per instance: `_BaseColor` (skin: head, ear, nose), `_HairColor` (hair, facial hair, eyebrows),
+  `_SecondaryColor` (bloody mouth, the head sheet's G layer, alpha = strength). Lighting is the same
+  `PaintedLighting` the graphs call. Forward, shadow and depth passes.
+- `Assets/_Scripts/Editor/ContentAuthoring/MergedHeadBuilder.cs` (menu Stitch Punk/Content/Build Merged
+  Head From MaleHead Prefab): reads the prefab and writes `Assets/Models/Units/MergedHead/MaleMergedHead.asset`
+  (40 vertices) and `Assets/Materials/Units/MaleMergedHead.mat`.
+
+**Measured.**
+
+- Picture match: the prefab drawn normally against the one mesh, same camera: 1.3% of head pixels differ
+  (edge pixels only). `Logs/UnitMotionCapture/head_spike/reference.png`, `merged.png`, `diff.png`.
+- On a live citizen in `TestArea` Play: the `BaseHead` entity's mesh and material were swapped at runtime
+  and the other head entities hidden. `live_after.png`. All 35 motion sheets captured with the swap on
+  (`Logs/UnitMotionCapture/head_spike_merged/`): the head stays on the neck through walk, melee and every
+  death, because the entity that carries it and its sampling are unchanged.
+- The existing `BodyPartTint` on `BaseHead` already drives the skin tint of the merged head (it binds
+  `_BaseColor`), seen as the debug pink in the sheets.
+
+**The four spike questions.**
+
+1. Random ear, hair, mustache: a per-instance slice per slot (two `float4` material properties). Nothing
+   does this today; design has to write them.
+2. All variants of a slot fit one quad: yes, every array has one slice size and each slot is one quad.
+3. One call with depth order: yes, and with eight arrays bound directly instead of two repacked ones.
+   Order comes from each quad's small Z offset, as in the prefab.
+4. Bloody mouth: `_SecondaryColor` alpha on the head entity (`BodyPartSecondaryTint` is already there).
+
+**What this means for the toolkit.** The head is one sampled part, not a merge group, so "variant slots in
+a merge group" is not needed. The toolkit is untouched.
+
+**Not checked.** Per-facing slices (the hair graph is the view-switching one; the spike drew one facing).
+The size of the art head against the body (spike used scale 1.7 by eye). Cost in a 500 crowd.
