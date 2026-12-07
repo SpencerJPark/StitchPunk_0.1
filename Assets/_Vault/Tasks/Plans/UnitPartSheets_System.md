@@ -1,6 +1,6 @@
 ---
 title: Unit Part Sheets (a repeatable recipe for a character drawn from sheet slices)
-status: spec, not built
+status: Phase 1 and U1 built 2026-12-07; Phase 2 waits on the owner (pose views; UPS-Q1, Q4, Q5, Q7)
 created: 2026-12-07
 area: units, shaders, animation toolkit
 parent: CitizenEntityLayout_System.md
@@ -276,19 +276,165 @@ After each phase: layout dump, 500-citizen profile, motion sheets, log in sectio
 
 ## 12. Build log
 
-(empty)
+### U0 probe, 2026-12-07: what Flipbooks and Assemblies are today, and where the part sheet steps go
+
+Captures at the real docked size (873 x 475 points, the owner's remote display):
+`Tasks/Captures/UnitPartSheets/U0/Flipbooks_before.png`, `Assemblies_before.png`. No flipbook asset and no
+assembly asset exists in the project; the unit sheets are plain imported arrays.
+
+**Flipbooks as built** (`Editor/Flipbooks/FlipbooksPanel.cs`, `FlipbookPreviewElement.cs`,
+`Authoring/Assets/FlipbookAsset.cs`). An imported array opens as a working copy with one numbered frame a
+layer. Save writes a names asset beside the array (`GetOrCreateFlipbookForArray`), so the tab already has a
+place to keep facts about a sheet. The contact sheet is a flat wrap of thumbnails with no grouping, and the
+frame list names layers by number. At docked size the Import settings card takes a third of the height and
+the contact sheet is two thumbnails wide (sidebar 280 + frame list 300 leave it about 190 points).
+
+Verdict: Flipbooks can hold step 1. The sheet layout is three fields on `FlipbookAsset` and one control row
+above the frame list and contact sheet. The contact sheet groups thumbnails into one band a look, so a wrong
+count shows as bands that cut across the drawings. It must not be another full card: there is no height.
+
+**Assemblies as built** (`Editor/Cutouts/CutoutAssembliesPanel.cs`, `CutoutAssemblyCanvasElement.cs`,
+`CutoutAssemblyInspector.cs`, `CutoutAssemblyAsset.cs`). An assembly is a list of pieces. A piece is a
+`CutoutAsset` (a traced mesh over one flipbook frame) with a position, a rotation, a draw order and a parent
+piece. There is one pose. Output is a layered prefab plus rig, or one merged mesh.
+
+| Needed for part sheets | In Assemblies today |
+|---|---|
+| Canvas with pan, zoom, drag a piece, draw order, selection | yes |
+| List on the left, inspector on the right, viewport rail, status footer, empty states | yes |
+| A piece that is a sheet slot (sheet + which drawing), not a traced mesh | no: a piece must be a `CutoutAsset` |
+| A pose per view, with a view picker | no: one pose, no view idea anywhere |
+| Flip and hide per view | no |
+| Drag a sheet in to make a part | no: the sidebar's second mode lists cutouts only |
+| Looks strip, dice, Build to a part sheet set | no: Build writes a prefab and a rig |
+| Rotation ring, parent bones, traced outlines | yes, and part sheets do not want them |
+
+Verdict: **the tab position and its frame are right; the cutout assembly asset and its canvas are not.** No
+new tab. Assemblies gets a second kind of assembly, a sheet assembly, that shares the tab's list, viewport
+frame, rail, inspector column and footer:
+
+- The left list shows both kinds (cutout assemblies and sheet assemblies), each with a kind glyph. The
+  sidebar's second mode becomes Cutouts or Sheets by the kind that is open.
+- A sheet assembly opens its own canvas element inside the same `ViewportFrameElement`. The cutout canvas
+  (832 lines of polygon painting, rotation ring and parent drops) is left alone. The six-way picker goes on
+  the shared rail.
+- The inspector column swaps its body by kind: part list on top, the selected part's drawings as thumbnails,
+  flip, hide, tint role under it. Build is the one primary action in both kinds.
+- The toolkit owns a neutral asset: parts over flipbooks, one pose a view (centre, size, depth, flip, hidden,
+  drawing). It knows nothing about tints or game state. The game's builder turns it into `PartSheetSet`, the
+  layout table and the mesh, so `PartSheetSet` stays game-side as section 2 says.
+
+Risk seen in the capture: at docked size the Assemblies canvas is about 270 x 330 points between a 280
+point sidebar and a 320 point inspector. Posing in that is cramped. U2 must let the sidebar fold away while
+posing, and must be captured at this size, not a large floating window.
+
+This costs more toolkit work than section 6 planned ("only one small toolkit change"). It follows from
+UPS-D7. It is U2 work, not Phase 1.
+
+### Phase 1 and U1, 2026-12-07: table-driven head, same picture; sheet layout on the Flipbooks tab
+
+**Built (data).**
+
+- `Assets/Shaders/Units/PartSheet.shader`. Unit quads, slot in `UV1.x`, placed in the vertex shader from a
+  table texture for the instance's drawn view. Eight sheet slots (`_Sheet0` to `_Sheet7`), kinds Colour,
+  SdfRecolor, SdfSwitch, tint by role, a lit flag a slot. Per-instance `_SlotVariantsA..D`, `_SlotFramesA..D`,
+  `_PartView` exist in the shader now; nothing writes them until Phases 2 to 4, so the material's values draw.
+- `Assets/_Scripts/Data/Units/PartSheetSet.cs`: the set, `SliceFor` (the 4.2 rule), `FindFirstProblem`
+  (validation), and `PartSheetLayoutTable` (the table's rows).
+- `Assets/_Scripts/Editor/ContentAuthoring/PartSheetBuilder.cs` (Stitch Punk/Content/Build Male Head Part
+  Sheet). Reads one view from `MaleHead.prefab`, writes
+  `ScriptableObjects/Units/PartSheets/MaleHead_PartSheetSet.asset` (table as a sub-asset),
+  `Models/Units/PartSheets/MaleHead_PartSheet.asset`, `Materials/Units/MaleHead_PartSheet.mat`, and puts mesh
+  and material on `MaleCitizen`'s `BaseHead`. Five slots: HeadShape, Hair, Ear, Nose, Mustache.
+- Deleted: `MergedHead.shader`, `MergedHeadBuilder.cs`, `MaleMergedHead.mat`, `MaleMergedHead.asset`,
+  `MaleCitizenHead.asset`. The eye and mouth meshes stay and are rebuilt by the new builder.
+- Test: `Assets/_Scripts/Tests/PartSheetSliceRuleTests.cs` (slice rule on the hair and eye layouts; a short
+  sheet is refused). The eye and short-sheet tests were watched failing with the rule and the check broken on
+  purpose. A mouth test that could not fail that way was deleted.
+
+**UPS-Q3 settled: data texture.** Probe: a material with `SetVectorArray` set was written to a file and the
+array was not in it. So arrays would need a runtime component to push them on every load, for every material.
+The table is an RGBAFloat, point-filtered texture, 16 wide, 2 rows of slot facts plus 2 rows a view, saved as a
+sub-asset of the set and read with `Load`. It worked under Entities Graphics in Play with no runtime step.
+
+**Gate: same picture.** Old head mesh and material against the new, same camera, 768 px: **0.22% of head
+pixels differ** (limit 1.3%). All of it is the ear outline: the `MaleHead` ear quad is turned 0.56 degrees and
+the table holds no rotation. `Logs/UnitMotionCapture/partsheet_p1/reference_merged_head.png`,
+`part_sheet.png`, `diff.png`.
+
+**Gate: motion sheets unchanged.** 35 sheets, `Logs/UnitMotionCapture/partsheet_p1_motion/`, compared with
+`p4_head`: **coverage difference 0.0000 on every clip** (`compare_p4_head_partsheet_p1_motion.md`). The colour
+column reads 0.156 on every clip for two reasons that are not the head: the capture tool picks each part's
+debug colour from its material name, which changed, and the scene background differs from the earlier run.
+
+**Layout dump.** 15 entities, 13 in the hierarchy, 11,227 bytes a unit, root 4,190 bytes at capacity 3. Same as
+before. The head entity is 614 bytes.
+
+**Profile, 501 citizens, `TestArea`, workers 0, 200 frames.** Frame 22.9 ms (and 23.3 ms on the run before it),
+SimulationSystemGroup 12.31, PresentationSystemGroup 0.74. Before, from the Citizen Entity Layout log: 22.1,
+12.17, 0.67. That is inside the run-to-run noise noted there (0.9 ms). There was no same-session A/B because the
+old head assets were already deleted; the four other markers did not read (name lookup returned a marker that
+stayed at zero).
+
+**Built (UI, U1).** Guide `Docs/AnimationToolkit/EditorStyleGuide.md`; toolkit 0.72.0.
+
+- `FlipbookAsset`: `drawingsPerLook`, `statesPerLook`, `drawingNames`. The game builder reads them per sheet
+  (`PartSheetBuilder.FindSheetLayout`), so a slot's drawings and states come from what the owner set here.
+- Flipbooks tab: a counts row (Drawings, States, looks badge) and a names row above the frame list. The contact
+  sheet draws one band a look, keeps a state's drawings on one line, and captions each thumbnail with its
+  drawing name. Hover reads "Look 3 · Side". A count that does not divide the sheet shows an amber badge.
+- Eight sheets seeded from table 4.0 (`<Array>_Flipbook.asset` beside each array). The eye sheet shows the amber
+  badge on purpose: 64 layers do not divide by 12, which is UPS-Q7.
+
+**Captures, docked at 873 x 475 points.** Before: `Tasks/Captures/UnitPartSheets/U0/Flipbooks_before.png`.
+After: `Tasks/Captures/UnitPartSheets/U1/Flipbooks_after_hair.png`, `_eyes.png`, `_ear.png`.
+
+| Rule | Audit of the after captures |
+|---|---|
+| R01 no clipped text | Pass after two fixes. Four names beside the counts clipped ("Anglec"), so names moved to their own row. The header wrapped to two rows; the badge now shows the size only. |
+| R02 four text styles | Pass: labels 12, captions 11. |
+| R03 say it once | Pass: the layer count was in the header badge and the frame list header; the badge lost it. |
+| R04, R05 spacing, one inset | Pass: both rows use the 12 inset and 4 gaps. |
+| R07 control row 24 high | Pass. |
+| R09 no nested cards | Pass: the layout is rows, not a card. |
+| R10 only content grows | Pass, and the point of the pass: the Import settings card now folds (folded by default), and the frame list starts at 180 instead of 300, so the contact sheet went from 4 thumbnails on screen to 9 or more. |
+| R12 one primary | Pass: Bake. |
+| R15, R16 colour | Pass: band strips use the marker data colours, backgrounds use Unity variables; amber only on the warning badge. Conformance_I and the other style tests pass (34 tests run). |
+| R13, R14, R17 to R21 | Unchanged by this pass. |
+
+**Weak points left, judged from the captures.**
+
+- At the default zoom a four-drawing look wraps three and one at the docked width. Zooming down one step fits
+  it. A fit-a-look-per-row default would be better.
+- The frame list still names layers 0, 1, 2. It should read "Look 1 · Front" once a layout is set.
+- The layout is typed counts with live bands. Dragging a look's edge in the contact sheet would be more direct.
+- The first capture showed the bands squeezed to one row of two thumbnails; that is what forced the fold and
+  the narrower list. Nobody has used this by hand yet.
+
+**Process notes.** Two Sonnet workers built the contact sheet and the control row in parallel; the offline gate
+could not check them (stale Authoring DLL after the new fields), so the Editor compile was the gate. The Editor
+held a stale copy of `MaleCitizen.prefab` until a forced refresh.
+
+**Not done in Phase 1, by plan.** No second ear, no views, no `PartSheetViewSystem`, no components, no design
+apply, eyes and mouth still their own entities, body groups untouched.
+
+**Phase 2 needs the owner.** Pose the views (U2 gives the tool), and answer UPS-Q1 (16 slots, 8 sheets
+enough?), UPS-Q4 (eyebrows by frame only?), UPS-Q5 (neck a slot or its own part?), UPS-Q7 (eye layers 36 and
+up). One new question from this phase: **UPS-Q8** a quad cannot be rotated by the table; is move, scale, flip,
+hide enough, or do views need a turn (the ear already has a small one)?
 
 ## Open decisions
 
 - [ ] **UPS-Q1** Is 16 slots and 8 sheets per object enough for the busiest character planned?
 - [x] **UPS-Q2** Eyes answered by the owner 2026-12-07: pairs are far eye (small) and near eye (large); see 4.0.
       Looks answered too: black human, red zombie, white hypnotised.
-- [ ] **UPS-Q3** Layout table storage: pushed to the material at load (simple, one small runtime
-      component) or a tiny saved data texture (no runtime step, harder to inspect). Planner leans to the
-      data texture; decide at Phase 1 after a probe.
+- [x] **UPS-Q3** Settled at Phase 1 by probe: a saved data texture. `Material.SetVectorArray` values are not
+      written to the material file, so arrays would need a push on every load. See the Phase 1 log.
 - [ ] **UPS-Q4** Eyebrows are baked animation today. As a slot they change by frame only. Acceptable, or do
       brows need to keep moving smoothly?
 - [ ] **UPS-Q5** Does the neck join the head object as a slot, or stay its own posed part?
 - [ ] **UPS-Q6** Phase 6: may the body become one draw (reverses D5)?
 - [ ] **UPS-Q7** Eye slices 36 and up (dripping, dead crosses, hearts) are not in 12-slice look blocks.
       Re-lay them as looks, or let a clip name those slices directly as an override?
+- [ ] **UPS-Q8** (from Phase 1) The layout table holds no rotation. Is move, scale, flip and hide enough for
+      every view, or does a quad need a turn? Adding one costs a third table row a view.

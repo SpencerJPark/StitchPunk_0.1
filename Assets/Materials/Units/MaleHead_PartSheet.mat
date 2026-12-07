@@ -1,0 +1,86 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MaleHead_PartSheet
+  m_Shader: {fileID: 4800000, guid: 69566eefea8ecdb499a4567b38ab857f, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Sheet0:
+        m_Texture: {fileID: 18700000, guid: 341c54242f3802a4ea8214a0537810e7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Sheet1:
+        m_Texture: {fileID: 18700000, guid: 221c179cbceab014f9e9cf9c559d89c1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Sheet2:
+        m_Texture: {fileID: 18700000, guid: f1c869b74e005c34b92053e04b00f2f6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Sheet3:
+        m_Texture: {fileID: 18700000, guid: 740d28b056e397043920f4c43d8f9d9c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Sheet4:
+        m_Texture: {fileID: 18700000, guid: 7e473cadeb65d944c872598771582bb1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Sheet5:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Sheet6:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Sheet7:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SlotLayoutTable:
+        m_Texture: {fileID: -7030866649906142248, guid: 8cc05419e440a864cbc6a528c664159e, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _NdotLInfluence: 0.15
+    - _OutlineGrow: 0
+    - _PointLightBoost: 1
+    - _ShadowStrength: 0.6
+    - _UseAltShape: 0
+    m_Colors:
+    - _AccentColor: {r: 1, g: 1, b: 1, a: 1}
+    - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
+    - _BaseColor: {r: 0.9529411, g: 0.81960785, b: 0.7529412, a: 1}
+    - _HairColor: {r: 0.12941173, g: 0.11372546, b: 0.11372546, a: 1}
+    - _PartView: {r: 0, g: 1, b: 0, a: 0}
+    - _SecondaryColor: {r: 0.6, g: 0.049999803, b: 0.049999803, a: 0}
+    - _SlotFramesA: {r: 0, g: 0, b: 0, a: 0}
+    - _SlotFramesB: {r: 0, g: 0, b: 0, a: 0}
+    - _SlotFramesC: {r: 0, g: 0, b: 0, a: 0}
+    - _SlotFramesD: {r: 0, g: 0, b: 0, a: 0}
+    - _SlotVariantsA: {r: 2, g: 3, b: 0, a: 0}
+    - _SlotVariantsB: {r: 5, g: 0, b: 0, a: 0}
+    - _SlotVariantsC: {r: 0, g: 0, b: 0, a: 0}
+    - _SlotVariantsD: {r: 0, g: 0, b: 0, a: 0}
+    - _TertiaryColor: {r: 0.14999989, g: 0.2999999, b: 0.8, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

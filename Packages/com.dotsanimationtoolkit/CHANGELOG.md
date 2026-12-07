@@ -8,6 +8,21 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.72.0] — Sheet layout on the Flipbooks tab
+
+### Added
+- A flipbook can say how its layers repeat: `FlipbookAsset.drawingsPerLook`, `statesPerLook` and `drawingNames`
+  (for example a hair sheet of 16 looks, each drawn Front, Angled, Side, Back). Set them on the Flipbooks tab in the
+  row above the frame list; Save keeps them, for an imported array too.
+- The contact sheet groups thumbnails into one band a look, keeps a state's drawings on one line and captions each
+  thumbnail with its drawing name. A count that does not divide the sheet shows a warning badge and a short last band.
+  Hovering a frame reads "Look 3 · Side" instead of a layer number.
+
+### Changed
+- Flipbooks tab: the Import settings card folds (folded by default, remembered), the frame list starts narrower so
+  the contact sheet gets the width, and the header badge shows the layer size only (the frame count is in the list
+  header).
+
 ## [0.71.0] — Cheaper sampling for merged citizens
 
 ### Changed

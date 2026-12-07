@@ -621,16 +621,31 @@ Spec and checklist: `Tasks/Verification/PlantOutline_System.md`, `verify-plant-o
 - **A keyword switched on a live material compiles its variant in the background in the Editor, and the mesh is not drawn until it lands.** An A/B capture taken in the same frame as the switch compares against a frame with no grass at all. Set `ShaderUtil.allowAsyncCompilation = false` for the comparison, and confirm two "off" renders are identical before trusting a difference.
 - **Cost:** about 8% of a GPU-bound, wheat-filled 4K frame on an RTX 4060 laptop, most of it the outline path itself and not the wider cards. Editor frame times cannot resolve it; render the view back to back at 4K with a one-pixel `ReadPixels` to sync.
 
-## One-draw unit head — `Units/MergedHead.shader` (2026-12-07)
+## One-draw part objects — `Units/PartSheet.shader` (2026-12-07, replaces `Units/MergedHead.shader`)
 
-Hand-written, DOTS-instanced. A head is one mesh of quads; `UV1.x` on each quad is its slot (0 head, 1 hair,
-2 ear, 3 nose, 4 facial hair, 5 mouth, 6 eyes, 7 eyebrows). Each slot reads its own existing texture array at
-a per-instance slice (`_HeadSlicesA`, `_HeadSlicesB`; negative hides the slot). No art is repacked.
+Hand-written, DOTS-instanced. Spec and build log: `Tasks/Plans/UnitPartSheets_System.md`. A part object (the
+citizen head) is one mesh of unit quads with no positions; `UV1.x` on each quad is its slot. The vertex shader
+places each quad from a table texture, so a facing change is one per-instance number.
 
-- The SDF maths is copied from `Nodes/Sprite/SdfChannelSharpen.hlsl`, `PackedChannelRecolor.hlsl` and
-  `PackedChannelSwitch.hlsl`. Change one, change the other; the spread constant (4 texels) must match.
-- Texture gradients are taken before the slot branch, so one array is sampled per pixel.
-- `_BaseColor` is the skin tint, so the existing `BodyPartTint` component drives it with no new code.
-- Meshes and the material come from `MergedHeadBuilder` (Stitch Punk/Content menu), which reads
-  `Prefabs/Units/Visuals/MaleHead.prefab`. Re-run it after moving a piece in that prefab; never hand-edit
-  the mesh assets.
+- **The table is a texture, not a material array** (`_SlotLayoutTable`, RGBAFloat, point, 16 wide, a sub-asset of
+  the `PartSheetSet`). Probe: `Material.SetVectorArray` values are not written to the material file, so an array
+  would need a runtime push on every load. The shader reads the table with `Load`. Row meanings are listed in the
+  shader's include block and mirrored by `PartSheetLayoutTable` in `Data/Units/PartSheetSet.cs`; change both.
+- **Slice rule in two places:** `PlacePartQuad` in the shader and `PartSheetSet.SliceFor` in C#
+  (variant x layers per variant + frame x drawings per variant + drawing).
+- **Flip and mirror never negate a size.** The centre is mirrored and U is flipped; the corner offset keeps its
+  sign, so the winding survives `Cull Back`. A negative width in the table means flipped, zero height means hidden.
+- **The mesh bounds are set by the builder** to cover every view and its mirror, because the vertices sit at the
+  origin until the shader places them. A new view posed outside the old bounds needs a rebuild or the part is culled.
+- Sheets bind as `_Sheet0` to `_Sheet7`, each with its own sampler (the SDF sheets are bilinear, the colour sheets
+  point). Kinds: Colour, SdfRecolor (head: tint x R, second and third layers on G and B), SdfSwitch (hair). The SDF
+  maths is still a copy of `Nodes/Sprite/SdfChannelSharpen.hlsl`, `PackedChannelRecolor.hlsl` and
+  `PackedChannelSwitch.hlsl`; the spread constant (4 texels) must match.
+- Per instance: `_SlotVariantsA..D`, `_SlotFramesA..D`, `_PartView` (x view, y mirror sign), the tints. Nothing
+  writes them yet (Phase 1); the material's values draw today's head. `_BaseColor` is still the skin tint, so
+  `BodyPartTint` drives it.
+- A quad cannot be rotated by the table. The `MaleHead` ear had a 0.56 degree turn; dropping it is the whole
+  0.22% picture difference measured against the old head.
+- Assets come from `PartSheetBuilder` (Stitch Punk/Content/Build Male Head Part Sheet). Never hand-edit the
+  built mesh, material or table.
+- The shader reports one warning, "floating point division by zero" (line 44, D3D). It draws correctly; not chased.

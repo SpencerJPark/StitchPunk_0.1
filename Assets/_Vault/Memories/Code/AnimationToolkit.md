@@ -1733,3 +1733,22 @@ Spec and numbers: `Tasks/Verification/A115_MergedVatGroupsAndRagdoll_Spec.md` se
 - Pose rows are finite (`PoseRowStore`, 64 bones a row). `ActorPoseRow.row < 0` after a ragdoll request means refused.
 - Kill-frame check recipe: set `RagdollConfig.maxSubstepsPerFrame = 0`, enable `RagdollActor`, one `World.Update()`, diff the two captures. Anything over edge noise is a capture or apply fault.
 - Play test recipe in `TestArea`: disable `UtilityAISystemGroup`, `MinionActionSelectionSystemGroup`, `ActionSelectionSystemGroup`, `StateMachineSystemGroup`; kill with `Health.healthAmount = 0` **and** `SetComponentEnabled<Dead>(true)` (zero health alone does nothing); set `DeathTierConfig.maxLiveRagdolls` to force a tier.
+
+## Sheet layout on the Flipbooks tab (0.72.0, 2026-12-07, Unit Part Sheets U1)
+
+- `FlipbookAsset` carries `drawingsPerLook`, `statesPerLook`, `drawingNames`. A look is states x drawings layers.
+  The toolkit only stores and shows them; the game's `PartSheetBuilder.FindSheetLayout` reads them per array.
+- An imported array has no asset until Save (`GetOrCreateFlipbookForArray` writes `<Array>_Flipbook.asset` beside
+  it). Save is enabled for an imported array once a layout is set, not only after a frame rename.
+- The contact sheet (`FlipbookPreviewElement`) nests look group, then state group, then cells. A state group
+  never wraps, so a look breaks between states. Styles are USS classes (`flipbook-preview-look`, `-state`,
+  `-cell-slot`, `-cell-caption`); Conformance_I refuses new inline colours.
+- **The owner's docked window is 873 x 475 points.** At that size a full card costs a third of the tab. The
+  Import settings card folds (EditorPrefs `DotsAnimationToolkit.Flipbooks.ImportSettingsFolded`, folded by
+  default), and the frame list split uses a new key (`Flipbooks.FrameList`, 180) so the old saved 300 does not
+  starve the contact sheet. Capture UI at the docked size, never in a large floating window.
+- The offline gate reads a stale `DotsAnimationToolkit.Authoring` DLL after a field is added there: CS1061 in the
+  Editor assembly until the Editor recompiles. Refresh the Editor first, then gate.
+- U0 verdict for the next step (parts and view posing): keep the Assemblies tab and its frame, add a sheet
+  assembly kind with its own canvas; do not bend `CutoutAssemblyCanvasElement`. Full table in the build log of
+  `Tasks/Plans/UnitPartSheets_System.md`.

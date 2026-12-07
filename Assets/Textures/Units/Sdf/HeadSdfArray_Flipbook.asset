@@ -1,0 +1,220 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4fffedabc3fb463486f5fc5c3cfed67d, type: 3}
+  m_Name: HeadSdfArray_Flipbook
+  m_EditorClassIdentifier: DotsAnimationToolkit.Authoring::DotsAnimationToolkit.Authoring.FlipbookAsset
+  texture: {fileID: 18700000, guid: 341c54242f3802a4ea8214a0537810e7, type: 3}
+  layerSize: {x: 128, y: 128}
+  importSettingsSource: {fileID: 0}
+  filterMode: 0
+  wrapMode: 1
+  generateMips: 1
+  linear: 0
+  frames:
+  - name: 0
+    index: 0
+    source: {fileID: 0}
+  - name: 1
+    index: 1
+    source: {fileID: 0}
+  - name: 2
+    index: 2
+    source: {fileID: 0}
+  - name: 3
+    index: 3
+    source: {fileID: 0}
+  - name: 4
+    index: 4
+    source: {fileID: 0}
+  - name: 5
+    index: 5
+    source: {fileID: 0}
+  - name: 6
+    index: 6
+    source: {fileID: 0}
+  - name: 7
+    index: 7
+    source: {fileID: 0}
+  - name: 8
+    index: 8
+    source: {fileID: 0}
+  - name: 9
+    index: 9
+    source: {fileID: 0}
+  - name: 10
+    index: 10
+    source: {fileID: 0}
+  - name: 11
+    index: 11
+    source: {fileID: 0}
+  - name: 12
+    index: 12
+    source: {fileID: 0}
+  - name: 13
+    index: 13
+    source: {fileID: 0}
+  - name: 14
+    index: 14
+    source: {fileID: 0}
+  - name: 15
+    index: 15
+    source: {fileID: 0}
+  - name: 16
+    index: 16
+    source: {fileID: 0}
+  - name: 17
+    index: 17
+    source: {fileID: 0}
+  - name: 18
+    index: 18
+    source: {fileID: 0}
+  - name: 19
+    index: 19
+    source: {fileID: 0}
+  - name: 20
+    index: 20
+    source: {fileID: 0}
+  - name: 21
+    index: 21
+    source: {fileID: 0}
+  - name: 22
+    index: 22
+    source: {fileID: 0}
+  - name: 23
+    index: 23
+    source: {fileID: 0}
+  - name: 24
+    index: 24
+    source: {fileID: 0}
+  - name: 25
+    index: 25
+    source: {fileID: 0}
+  - name: 26
+    index: 26
+    source: {fileID: 0}
+  - name: 27
+    index: 27
+    source: {fileID: 0}
+  - name: 28
+    index: 28
+    source: {fileID: 0}
+  - name: 29
+    index: 29
+    source: {fileID: 0}
+  - name: 30
+    index: 30
+    source: {fileID: 0}
+  - name: 31
+    index: 31
+    source: {fileID: 0}
+  - name: 32
+    index: 32
+    source: {fileID: 0}
+  - name: 33
+    index: 33
+    source: {fileID: 0}
+  - name: 34
+    index: 34
+    source: {fileID: 0}
+  - name: 35
+    index: 35
+    source: {fileID: 0}
+  - name: 36
+    index: 36
+    source: {fileID: 0}
+  - name: 37
+    index: 37
+    source: {fileID: 0}
+  - name: 38
+    index: 38
+    source: {fileID: 0}
+  - name: 39
+    index: 39
+    source: {fileID: 0}
+  - name: 40
+    index: 40
+    source: {fileID: 0}
+  - name: 41
+    index: 41
+    source: {fileID: 0}
+  - name: 42
+    index: 42
+    source: {fileID: 0}
+  - name: 43
+    index: 43
+    source: {fileID: 0}
+  - name: 44
+    index: 44
+    source: {fileID: 0}
+  - name: 45
+    index: 45
+    source: {fileID: 0}
+  - name: 46
+    index: 46
+    source: {fileID: 0}
+  - name: 47
+    index: 47
+    source: {fileID: 0}
+  - name: 48
+    index: 48
+    source: {fileID: 0}
+  - name: 49
+    index: 49
+    source: {fileID: 0}
+  - name: 50
+    index: 50
+    source: {fileID: 0}
+  - name: 51
+    index: 51
+    source: {fileID: 0}
+  - name: 52
+    index: 52
+    source: {fileID: 0}
+  - name: 53
+    index: 53
+    source: {fileID: 0}
+  - name: 54
+    index: 54
+    source: {fileID: 0}
+  - name: 55
+    index: 55
+    source: {fileID: 0}
+  - name: 56
+    index: 56
+    source: {fileID: 0}
+  - name: 57
+    index: 57
+    source: {fileID: 0}
+  - name: 58
+    index: 58
+    source: {fileID: 0}
+  - name: 59
+    index: 59
+    source: {fileID: 0}
+  - name: 60
+    index: 60
+    source: {fileID: 0}
+  - name: 61
+    index: 61
+    source: {fileID: 0}
+  - name: 62
+    index: 62
+    source: {fileID: 0}
+  - name: 63
+    index: 63
+    source: {fileID: 0}
+  outputPath: 
+  drawingsPerLook: 2
+  statesPerLook: 1
+  drawingNames:
+  - Front
+  - Angled

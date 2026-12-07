@@ -45,13 +45,25 @@ namespace DotsAnimationToolkit.Editor
             "Unity's importer builds this array. Press Make editable to bake your own copy.";
         private const string SaveButtonNormalTooltip = "Write this flipbook to its asset.";
         private const string SaveButtonImportedDisabledTooltip =
-            "Rename a frame to enable Save (it stores the frame names).";
+            "Rename a frame or set the sheet layout to enable Save.";
+        private const int MaximumDrawingNameFields = 8;
+        private readonly VisualElement sheetLayoutRow;
+        private readonly IntegerField sheetLayoutDrawingsField;
+        private readonly IntegerField sheetLayoutStatesField;
+        private readonly VisualElement sheetLayoutNamesHost;
+        private Label sheetLayoutBadge;
         private readonly VisualElement headerActions;
         private readonly VisualElement bodyHost;
         private readonly VisualElement flipbookContent;
         private readonly VisualElement noFlipbookEmptyState;
         private readonly VisualElement outputCard;
         private const string NothingSelectedTooltip = "Select a flipbook on the left first.";
+
+        // A new key: the contact sheet now needs the width the frame list used to take by default.
+        private const string FrameListSplitPrefsKeySuffix = "Flipbooks.FrameList";
+        private const string ImportSettingsFoldedPrefsKey = "DotsAnimationToolkit.Flipbooks.ImportSettingsFolded";
+        private const string FoldedGlyph = "▸  ";
+        private const string UnfoldedGlyph = "▾  ";
 
         private FlipbookAsset workingCopy;
 
@@ -109,7 +121,7 @@ namespace DotsAnimationToolkit.Editor
             preview.HoverTextChanged += hoverText => ToolkitChrome.SetStatus(previewStatusLabel, hoverText, ToolkitStatusTone.Neutral);
             previewColumn.Add(previewStatusRow);
 
-            CoverPaneSplitView framesSplit = new CoverPaneSplitView("Flipbooks.Frames", 0, 300f, TwoPaneSplitViewOrientation.Horizontal);
+            CoverPaneSplitView framesSplit = new CoverPaneSplitView(FrameListSplitPrefsKeySuffix, 0, 180f, TwoPaneSplitViewOrientation.Horizontal);
             framesSplit.style.flexGrow = 1f;
             // Shrinks below its content so the Output row under it stays on screen.
             framesSplit.style.flexShrink = 1f;
@@ -165,7 +177,7 @@ namespace DotsAnimationToolkit.Editor
             headerActions.Add(saveButton);
 
             importedHintLabel = ToolkitChrome.MakeHint(
-                "Imported array: Unity's importer owns the layers. Rename frames and Save to keep the names, or press Make editable to reorder, remove and bake.");
+                "Imported array: Unity's importer owns the layers. Set the sheet layout and names here and Save keeps them, or press Make editable to reorder, remove and bake.");
             importedHintLabel.name = "flipbook-imported-hint";
             importedHintLabel.style.display = DisplayStyle.None;
             importedHintLabel.style.flexShrink = 0f;
@@ -181,6 +193,7 @@ namespace DotsAnimationToolkit.Editor
                 "flipbook-import-settings-card", "Import settings",
                 out VisualElement importSettingsCardBody, out VisualElement importSettingsCardHeaderActions);
             importSettingsCard.style.flexShrink = 0f;
+            MakeImportSettingsCardFoldable(importSettingsCard, importSettingsCardBody);
 
             importSettingsCardBody.Add(ToolkitChrome.MakePropertyRow("Filter", filterModeField, null));
             importSettingsCardBody.Add(ToolkitChrome.MakePropertyRow("Wrap", wrapModeField, null));
@@ -200,7 +213,52 @@ namespace DotsAnimationToolkit.Editor
             flipbookContent = new VisualElement { name = "flipbook-content" };
             flipbookContent.style.flexGrow = 1f;
             flipbookContent.style.minHeight = 0f;
+            sheetLayoutRow = new VisualElement { name = "flipbooks-sheet-layout-row" };
+            sheetLayoutRow.AddToClassList("flipbooks-sheet-layout-row");
+            sheetLayoutRow.style.flexShrink = 0f;
+
+            const string drawingsTooltip = "How many drawings one look has on this sheet (for example front, side, back).";
+            const string statesTooltip =
+                "How many states one look has (for example eye open, squint, shut). 1 for a still part.";
+            sheetLayoutDrawingsField = new IntegerField
+            {
+                name = "flipbooks-sheet-layout-drawings",
+                isDelayed = true,
+                tooltip = drawingsTooltip
+            };
+            sheetLayoutDrawingsField.AddToClassList("flipbooks-sheet-layout-count");
+            sheetLayoutDrawingsField.RegisterValueChangedCallback(
+                countChangeEvent => OnSheetLayoutCountChanged(true, countChangeEvent.newValue));
+            sheetLayoutStatesField = new IntegerField
+            {
+                name = "flipbooks-sheet-layout-states",
+                isDelayed = true,
+                tooltip = statesTooltip
+            };
+            sheetLayoutStatesField.AddToClassList("flipbooks-sheet-layout-count");
+            sheetLayoutStatesField.RegisterValueChangedCallback(
+                countChangeEvent => OnSheetLayoutCountChanged(false, countChangeEvent.newValue));
+
+            // Names get their own line: four of them beside the counts clipped at the docked width.
+            sheetLayoutNamesHost = new VisualElement { name = "flipbooks-sheet-layout-names" };
+            sheetLayoutNamesHost.AddToClassList("flipbooks-sheet-layout-names-row");
+
+            VisualElement sheetLayoutSpacer = new VisualElement();
+            sheetLayoutSpacer.AddToClassList("flipbooks-sheet-layout-spacer");
+
+            sheetLayoutBadge = ToolkitChrome.MakeBadge(string.Empty, ToolkitStatusTone.Neutral);
+            sheetLayoutBadge.name = "flipbooks-sheet-layout-badge";
+
+            sheetLayoutRow.Add(new Label("Drawings") { tooltip = drawingsTooltip });
+            sheetLayoutRow.Add(sheetLayoutDrawingsField);
+            sheetLayoutRow.Add(new Label("States") { tooltip = statesTooltip });
+            sheetLayoutRow.Add(sheetLayoutStatesField);
+            sheetLayoutRow.Add(sheetLayoutSpacer);
+            sheetLayoutRow.Add(sheetLayoutBadge);
+
             flipbookContent.Add(importSettingsCard);
+            flipbookContent.Add(sheetLayoutRow);
+            flipbookContent.Add(sheetLayoutNamesHost);
             flipbookContent.Add(bodyHost);
             flipbookContent.Add(outputCard);
 
@@ -274,6 +332,8 @@ namespace DotsAnimationToolkit.Editor
                 }
             }
 
+            RefreshSheetLayoutControls();
+
             SetControlsEnabled(true);
             RefreshFlipbookLabel();
             RefreshInfoLabel();
@@ -326,6 +386,7 @@ namespace DotsAnimationToolkit.Editor
             linearToggle.SetValueWithoutNotify(workingCopy.linear);
             importSettingsSourceField.SetValueWithoutNotify(workingCopy.importSettingsSource);
             outputPathRow.Path = workingCopy.outputPath;
+            RefreshSheetLayoutControls();
 
             HasUnsavedChanges = false;
             SetControlsEnabled(true);
@@ -478,6 +539,100 @@ namespace DotsAnimationToolkit.Editor
             MarkUnsaved();
             preview.Refresh();
             RefreshInfoLabel();
+            RefreshSheetLayoutControls();
+        }
+
+        private void RefreshSheetLayoutControls()
+        {
+            if (workingCopy == null)
+            {
+                return;
+            }
+
+            sheetLayoutDrawingsField.SetValueWithoutNotify(workingCopy.drawingsPerLook);
+            sheetLayoutStatesField.SetValueWithoutNotify(workingCopy.statesPerLook);
+
+            sheetLayoutNamesHost.Clear();
+            sheetLayoutNamesHost.Add(new Label("Names") { tooltip = "One name a drawing, in sheet order. Shown under the thumbnails and wherever a drawing is picked." });
+            int visibleNameCount = Mathf.Min(workingCopy.drawingsPerLook, MaximumDrawingNameFields);
+            for (int drawingIndex = 0; drawingIndex < visibleNameCount; drawingIndex++)
+            {
+                string drawingName = drawingIndex < workingCopy.drawingNames.Count
+                    ? workingCopy.drawingNames[drawingIndex]
+                    : string.Empty;
+                TextField nameField = new TextField
+                {
+                    value = drawingName,
+                    isDelayed = true,
+                    tooltip = "Name of drawing " + (drawingIndex + 1) + ", shown under its thumbnails."
+                };
+                nameField.AddToClassList("flipbooks-sheet-layout-name");
+                nameField.textEdition.placeholder = "Drawing " + (drawingIndex + 1);
+                int capturedDrawingIndex = drawingIndex;
+                nameField.RegisterValueChangedCallback(
+                    nameChangeEvent => OnDrawingNameChanged(capturedDrawingIndex, nameChangeEvent.newValue));
+                sheetLayoutNamesHost.Add(nameField);
+            }
+
+            int layerCount = workingCopy.frames.Count;
+            bool layerCountDivides = workingCopy.SheetLayoutFitsLayerCount(layerCount);
+            Label freshBadge = layerCountDivides
+                ? ToolkitChrome.MakeBadge(
+                    (layerCount / workingCopy.LayersPerLook) + " looks", ToolkitStatusTone.Neutral)
+                : ToolkitChrome.MakeBadge(
+                    layerCount + " layers do not divide by " + workingCopy.LayersPerLook, ToolkitStatusTone.Warning);
+            freshBadge.name = "flipbooks-sheet-layout-badge";
+            freshBadge.tooltip = layerCountDivides
+                ? "How many looks this sheet holds."
+                : "Change Drawings or States until the bands in the contact sheet line up with the art.";
+
+            int badgePosition = sheetLayoutRow.IndexOf(sheetLayoutBadge);
+            sheetLayoutRow.Remove(sheetLayoutBadge);
+            sheetLayoutRow.Insert(badgePosition, freshBadge);
+            sheetLayoutBadge = freshBadge;
+        }
+
+        private void OnSheetLayoutCountChanged(bool isDrawings, int newValue)
+        {
+            if (workingCopy == null)
+            {
+                return;
+            }
+
+            int clampedValue = Mathf.Clamp(newValue, 1, 64);
+            if (isDrawings)
+            {
+                workingCopy.drawingsPerLook = clampedValue;
+                if (workingCopy.drawingNames.Count > clampedValue)
+                {
+                    workingCopy.drawingNames.RemoveRange(clampedValue, workingCopy.drawingNames.Count - clampedValue);
+                }
+            }
+            else
+            {
+                workingCopy.statesPerLook = clampedValue;
+            }
+
+            MarkUnsaved();
+            RefreshSheetLayoutControls();
+            preview.Refresh();
+        }
+
+        private void OnDrawingNameChanged(int drawingIndex, string newName)
+        {
+            if (workingCopy == null)
+            {
+                return;
+            }
+
+            while (workingCopy.drawingNames.Count <= drawingIndex)
+            {
+                workingCopy.drawingNames.Add(string.Empty);
+            }
+
+            workingCopy.drawingNames[drawingIndex] = newName.Trim();
+            MarkUnsaved();
+            preview.Refresh();
         }
 
         private void OnFrameSelected(int frameIndex)
@@ -771,7 +926,7 @@ namespace DotsAnimationToolkit.Editor
             }
 
             bool saveEnabled = workingCopy != null
-                && (LoadedArray == null || AnyFrameNameDiffersFromLayerIndex(workingCopy));
+                && (LoadedArray == null || AnyFrameNameDiffersFromLayerIndex(workingCopy) || workingCopy.HasSheetLayout);
             saveButton.SetEnabled(saveEnabled);
             saveButton.tooltip = workingCopy == null
                 ? NothingSelectedTooltip
@@ -794,6 +949,29 @@ namespace DotsAnimationToolkit.Editor
             return false;
         }
 
+        // Folded by default: the card is set once a sheet, and unfolded it takes the height the contact sheet needs.
+        private static void MakeImportSettingsCardFoldable(VisualElement card, VisualElement cardBody)
+        {
+            Label cardTitle = card.Q<Label>(className: "toolkit-card__title");
+            VisualElement cardHeader = cardTitle.parent;
+            string titleText = cardTitle.text;
+            cardHeader.tooltip = "Filter, wrap, mips and colour space of the baked array. Click to fold or unfold.";
+
+            void ApplyFolded(bool folded)
+            {
+                cardBody.style.display = folded ? DisplayStyle.None : DisplayStyle.Flex;
+                cardTitle.text = (folded ? FoldedGlyph : UnfoldedGlyph) + titleText;
+            }
+
+            ApplyFolded(EditorPrefs.GetBool(ImportSettingsFoldedPrefsKey, true));
+            cardHeader.RegisterCallback<ClickEvent>(clickEvent =>
+            {
+                bool folded = !EditorPrefs.GetBool(ImportSettingsFoldedPrefsKey, true);
+                EditorPrefs.SetBool(ImportSettingsFoldedPrefsKey, folded);
+                ApplyFolded(folded);
+            });
+        }
+
         private void RefreshInfoLabel()
         {
             string infoText = BuildInfoText();
@@ -810,13 +988,13 @@ namespace DotsAnimationToolkit.Editor
 
             if (workingCopy.texture != null)
             {
-                return workingCopy.layerSize.x + "x" + workingCopy.layerSize.y + " · " + workingCopy.frames.Count + " layers";
+                return workingCopy.layerSize.x + "x" + workingCopy.layerSize.y;
             }
 
             if (workingCopy.frames.Count > 0 && workingCopy.frames[0].source != null)
             {
                 Texture2D firstSource = workingCopy.frames[0].source;
-                return firstSource.width + "x" + firstSource.height + " · " + workingCopy.frames.Count + " layers";
+                return firstSource.width + "x" + firstSource.height;
             }
 
             return string.Empty;

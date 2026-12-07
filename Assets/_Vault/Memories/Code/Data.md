@@ -152,3 +152,10 @@ ComponentRecord
 ```
 
 The encoder (`SaveSerialization.cs`) is a swappable seam — a future named-field JSON encoder (migration-resilient) can replace the raw-bytes one without touching the DTO or systems. Save files are written to `Application.persistentDataPath/save_slot_N.json`. Use `SavePaths.GetSlotPath(slot)` to resolve the path.
+
+## Part sheets (`Data/Units/PartSheetSet.cs`, 2026-12-07)
+
+`PartSheetSet` is one character part object drawn from sheet slices in one draw: sheets (at most 8), slots (at
+most 16), one pose a slot a drawn view, a six-entry facing map. `PartSheetLayoutTable` turns it into the texture
+`Units/PartSheet.shader` reads; the row order there and in the shader must match. `SliceFor` is the slice rule.
+Spec: `Tasks/Plans/UnitPartSheets_System.md`.

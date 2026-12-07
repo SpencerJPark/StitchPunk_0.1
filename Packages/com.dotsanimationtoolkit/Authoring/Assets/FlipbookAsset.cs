@@ -36,6 +36,37 @@ namespace DotsAnimationToolkit.Authoring
         public List<FlipbookFrame> frames = new List<FlipbookFrame>();
         public string outputPath = string.Empty;
 
+        // Sheet layout: the layers repeat in looks. One look is statesPerLook groups of drawingsPerLook layers.
+        public int drawingsPerLook = 1;
+        public int statesPerLook = 1;
+
+        // One name a drawing (Front, Side, Near, Far); shorter than drawingsPerLook leaves the rest unnamed.
+        public List<string> drawingNames = new List<string>();
+
+        public int LayersPerLook => Mathf.Max(1, drawingsPerLook) * Mathf.Max(1, statesPerLook);
+
+        public bool HasSheetLayout => LayersPerLook > 1 || (drawingNames != null && drawingNames.Count > 0);
+
+        public bool SheetLayoutFitsLayerCount(int layerCount)
+        {
+            return layerCount > 0 && layerCount % LayersPerLook == 0;
+        }
+
+        public string DrawingNameAt(int drawingIndex)
+        {
+            return drawingNames != null && drawingIndex >= 0 && drawingIndex < drawingNames.Count
+                ? drawingNames[drawingIndex]
+                : string.Empty;
+        }
+
+        public void DescribeLayer(int layerIndex, out int lookIndex, out int stateIndex, out int drawingIndex)
+        {
+            int drawingCount = Mathf.Max(1, drawingsPerLook);
+            lookIndex = layerIndex / LayersPerLook;
+            stateIndex = (layerIndex % LayersPerLook) / drawingCount;
+            drawingIndex = layerIndex % drawingCount;
+        }
+
         // Names only: the importer owns the layers, so Bake, reorder and frame removal do not apply.
         public bool IsImportedArray => texture != null && frames != null && frames.TrueForAll(frame => frame == null || frame.source == null);
 

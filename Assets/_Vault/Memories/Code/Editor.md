@@ -138,3 +138,12 @@ asset ever existed in `Assets/`, so nothing needed migrating).
 To capture a state that needs a selected row (a list row, a plant, a layer), select it first through reflection from `execute_code`: get the panel, call its private `SelectRow(int)` (`TerrainLookPanel.SelectRow`) with `BindingFlags.NonPublic | BindingFlags.Instance`, then capture in a separate call. `execute_code` with `NonPublic` needs `safety_checks: false`, or it returns `success: false` with null data and nothing runs.
 Recipe for repaint count and DPI scale: `Memories/Code/AnimationToolkit.md`, "A session CAN see the editor UI".
 
+
+## Part sheets: `ContentAuthoring/PartSheetBuilder.cs` (2026-12-07)
+
+Builds a `PartSheetSet` (table sub-asset, unit-quad mesh, material) from posed quads. Phase 1 reads one view from
+`Prefabs/Units/Visuals/MaleHead.prefab` and puts the result on `MaleCitizen`'s `BaseHead`. It also rebuilds the
+eye and mouth meshes, which stay separate entities until slot frame tracks (A116). Owner fields on a slot that
+already exists are kept across a rebuild; drawings and states per variant are re-read from the sheet's flipbook
+layout every time. `Build` refuses to write when `PartSheetSet.FindFirstProblem` returns a message.
+`SeedMaleHeadSheetLayouts` wrote the eight sheet layouts once and skips a sheet that has one.

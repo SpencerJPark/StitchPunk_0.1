@@ -34,6 +34,7 @@ namespace DotsAnimationToolkit.Editor
         private readonly ScrollView scrollView;
         private readonly VisualElement frameContainer;
         private readonly List<VisualElement> cellElements = new List<VisualElement>();
+        private readonly List<VisualElement> slotElements = new List<VisualElement>();
 
         private readonly FlipbookLayerThumbnailCache layerThumbnailCache = new FlipbookLayerThumbnailCache();
 
@@ -88,12 +89,18 @@ namespace DotsAnimationToolkit.Editor
                 cellElement.style.width = this.thumbnailSize;
                 cellElement.style.height = this.thumbnailSize;
             }
+
+            foreach (VisualElement slotElement in this.slotElements)
+            {
+                slotElement.style.width = this.thumbnailSize;
+            }
         }
 
         public void Refresh()
         {
             this.frameContainer.Clear();
             this.cellElements.Clear();
+            this.slotElements.Clear();
             this.SetHoverText(HoverDefaultText);
 
             if (this.flipbookAsset == null)
@@ -108,12 +115,63 @@ namespace DotsAnimationToolkit.Editor
                 return;
             }
 
+            int layersPerLook = this.flipbookAsset.LayersPerLook;
+            bool groupByLook = layersPerLook > 1;
+            Dictionary<int, int> framesPerLook = new Dictionary<int, int>();
+            if (groupByLook)
+            {
+                foreach (FlipbookFrame countedFrame in this.flipbookAsset.frames)
+                {
+                    this.flipbookAsset.DescribeLayer(countedFrame.index, out int countedLook, out int countedState, out int countedDrawing);
+                    framesPerLook.TryGetValue(countedLook, out int countedSoFar);
+                    framesPerLook[countedLook] = countedSoFar + 1;
+                }
+            }
+
+            VisualElement lookGroup = null;
+            VisualElement stateGroup = null;
+            int currentLookIndex = -1;
+            int previousStateIndex = -1;
+
             for (int listPosition = 0; listPosition < this.flipbookAsset.frames.Count; listPosition++)
             {
                 FlipbookFrame frame = this.flipbookAsset.frames[listPosition];
-                VisualElement cellElement = this.BuildCellElement(frame, listPosition);
+                VisualElement parentElement = this.frameContainer;
+
+                if (groupByLook)
+                {
+                    this.flipbookAsset.DescribeLayer(frame.index, out int lookIndex, out int stateIndex, out int drawingIndex);
+                    if (lookGroup == null || lookIndex != currentLookIndex)
+                    {
+                        currentLookIndex = lookIndex;
+                        previousStateIndex = -1;
+                        stateGroup = null;
+                        lookGroup = new VisualElement();
+                        lookGroup.AddToClassList("flipbook-preview-look");
+                        lookGroup.AddToClassList(lookIndex % 2 == 0 ? "flipbook-preview-look--even" : "flipbook-preview-look--odd");
+                        if (framesPerLook[lookIndex] < layersPerLook)
+                        {
+                            lookGroup.AddToClassList("flipbook-preview-look--short");
+                        }
+
+                        this.frameContainer.Add(lookGroup);
+                    }
+
+                    // A state's drawings stay on one line, so a look wraps state by state and never mid-state.
+                    if (this.flipbookAsset.statesPerLook > 1 && (stateGroup == null || stateIndex != previousStateIndex))
+                    {
+                        stateGroup = new VisualElement();
+                        stateGroup.AddToClassList("flipbook-preview-state");
+                        lookGroup.Add(stateGroup);
+                    }
+
+                    previousStateIndex = stateIndex;
+                    parentElement = this.flipbookAsset.statesPerLook > 1 ? stateGroup : lookGroup;
+                }
+
+                VisualElement cellElement = this.BuildCellElement(frame, listPosition, out VisualElement placedElement);
                 this.cellElements.Add(cellElement);
-                this.frameContainer.Add(cellElement);
+                parentElement.Add(placedElement);
             }
 
             if (this.highlightedListPosition >= 0 && this.highlightedListPosition < this.cellElements.Count)
@@ -143,11 +201,43 @@ namespace DotsAnimationToolkit.Editor
             this.ApplyHighlightBorder(this.cellElements[listPosition]);
         }
 
-        private VisualElement BuildCellElement(FlipbookFrame frame, int listPosition)
+        private string DescribeFrame(FlipbookFrame frame)
         {
+            if (this.flipbookAsset == null)
+            {
+                return frame.name + "  #" + frame.index;
+            }
+
+            this.flipbookAsset.DescribeLayer(frame.index, out int lookIndex, out int stateIndex, out int drawingIndex);
+            string drawingName = this.flipbookAsset.DrawingNameAt(drawingIndex);
+            if (this.flipbookAsset.LayersPerLook <= 1 && string.IsNullOrEmpty(drawingName))
+            {
+                return frame.name + "  #" + frame.index;
+            }
+
+            string description = "Look " + (lookIndex + 1);
+            if (this.flipbookAsset.statesPerLook > 1)
+            {
+                description += " · State " + (stateIndex + 1);
+            }
+
+            description += " · " + (string.IsNullOrEmpty(drawingName) ? "Drawing " + (drawingIndex + 1) : drawingName);
+            description += "  #" + frame.index;
+
+            if (frame.name != frame.index.ToString())
+            {
+                description = frame.name + "  ·  " + description;
+            }
+
+            return description;
+        }
+
+        private VisualElement BuildCellElement(FlipbookFrame frame, int listPosition, out VisualElement placedElement)
+        {
+            string frameDescription = this.DescribeFrame(frame);
             VisualElement cellElement = new VisualElement
             {
-                tooltip = frame.name + "  #" + frame.index,
+                tooltip = frameDescription,
             };
             cellElement.style.width = this.thumbnailSize;
             cellElement.style.height = this.thumbnailSize;
@@ -187,7 +277,7 @@ namespace DotsAnimationToolkit.Editor
 
             cellElement.RegisterCallback<PointerEnterEvent>(pointerEnterEvent =>
             {
-                this.SetHoverText(frame.name + "  #" + frame.index);
+                this.SetHoverText(frameDescription);
             });
             cellElement.RegisterCallback<PointerLeaveEvent>(pointerLeaveEvent =>
             {
@@ -198,6 +288,28 @@ namespace DotsAnimationToolkit.Editor
                 this.HighlightFrame(listPosition);
                 this.FrameClicked?.Invoke(listPosition);
             });
+
+            placedElement = cellElement;
+            if (this.flipbookAsset != null)
+            {
+                this.flipbookAsset.DescribeLayer(frame.index, out int lookIndex, out int stateIndex, out int drawingIndex);
+                string drawingName = this.flipbookAsset.DrawingNameAt(drawingIndex);
+                if (!string.IsNullOrEmpty(drawingName))
+                {
+                    VisualElement slotElement = new VisualElement();
+                    slotElement.AddToClassList("flipbook-preview-cell-slot");
+                    slotElement.style.width = this.thumbnailSize;
+                    Label captionLabel = new Label(drawingName)
+                    {
+                        tooltip = drawingName,
+                    };
+                    captionLabel.AddToClassList("flipbook-preview-cell-caption");
+                    slotElement.Add(cellElement);
+                    slotElement.Add(captionLabel);
+                    this.slotElements.Add(slotElement);
+                    placedElement = slotElement;
+                }
+            }
 
             return cellElement;
         }
