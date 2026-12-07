@@ -172,6 +172,11 @@ public static class GrassCardShapeSetBuilder
         atlas.filterMode = FilterMode.Point;
         atlas.name = plantSet.name + "_Atlas";
 
+        // Every slice side by side in one mask, so the distance-field bake sees each slice as one flipbook cell.
+        bool buildDistanceAtlas = plantSet.AnyCoverWantsOutline();
+        int allSlicesWidth = layout.sliceWidth * layout.totalSliceCount;
+        byte[] alphaOfAllSlicesSideBySide = buildDistanceAtlas ? new byte[allSlicesWidth * layout.sliceHeight] : null;
+
         Color32 clear = new Color32(0, 0, 0, 0);
         Color32[] sliceBuffer = new Color32[layout.sliceWidth * layout.sliceHeight];
         RenderTexture previousActive = RenderTexture.active;
@@ -207,6 +212,15 @@ public static class GrassCardShapeSetBuilder
                 Object.DestroyImmediate(readback);
 
                 atlas.SetPixels32(sliceBuffer, sliceIndex);
+                if (buildDistanceAtlas)
+                {
+                    for (int row = 0; row < layout.sliceHeight; row++)
+                    {
+                        int maskRowStart = row * allSlicesWidth + sliceIndex * layout.sliceWidth;
+                        int sliceRowStart = row * layout.sliceWidth;
+                        for (int column = 0; column < layout.sliceWidth; column++) alphaOfAllSlicesSideBySide[maskRowStart + column] = sliceBuffer[sliceRowStart + column].a;
+                    }
+                }
                 sliceIndex++;
             }
         }
@@ -220,11 +234,49 @@ public static class GrassCardShapeSetBuilder
             Object.DestroyImmediate(plantSet.builtAtlas, true);
         }
 
+        if (plantSet.builtDistanceAtlas != null && AssetDatabase.IsSubAsset(plantSet.builtDistanceAtlas))
+        {
+            AssetDatabase.RemoveObjectFromAsset(plantSet.builtDistanceAtlas);
+            Object.DestroyImmediate(plantSet.builtDistanceAtlas, true);
+        }
+        plantSet.builtDistanceAtlas = null;
+
         AssetDatabase.AddObjectToAsset(atlas, plantSet);
         plantSet.builtAtlas = atlas;
+        if (buildDistanceAtlas)
+        {
+            Texture2DArray distanceAtlas = BuildDistanceAtlas(alphaOfAllSlicesSideBySide, layout);
+            distanceAtlas.name = plantSet.name + "_DistanceAtlas";
+            AssetDatabase.AddObjectToAsset(distanceAtlas, plantSet);
+            plantSet.builtDistanceAtlas = distanceAtlas;
+        }
         EditorUtility.SetDirty(plantSet);
         AssetDatabase.SaveAssetIfDirty(plantSet);
         return true;
+    }
+
+    // Uncompressed on purpose: block compression moves distance-field edges.
+    static Texture2DArray BuildDistanceAtlas(byte[] alphaOfAllSlicesSideBySide, GroundPlantSet.AtlasLayout layout)
+    {
+        int allSlicesWidth = layout.sliceWidth * layout.totalSliceCount;
+        byte[] fieldOfAllSlicesSideBySide = DotsAnimationToolkit.Editor.SignedDistanceFieldMath.BuildDistanceFieldChannel(
+            alphaOfAllSlicesSideBySide, allSlicesWidth, layout.sliceHeight, new Vector2Int(layout.totalSliceCount, 1), 1);
+
+        Texture2DArray distanceAtlas = new Texture2DArray(layout.sliceWidth, layout.sliceHeight, layout.totalSliceCount, TextureFormat.R8, true, true);
+        distanceAtlas.wrapMode = TextureWrapMode.Clamp;
+        distanceAtlas.filterMode = FilterMode.Bilinear;
+
+        byte[] sliceField = new byte[layout.sliceWidth * layout.sliceHeight];
+        for (int sliceIndex = 0; sliceIndex < layout.totalSliceCount; sliceIndex++)
+        {
+            for (int row = 0; row < layout.sliceHeight; row++)
+            {
+                System.Array.Copy(fieldOfAllSlicesSideBySide, row * allSlicesWidth + sliceIndex * layout.sliceWidth, sliceField, row * layout.sliceWidth, layout.sliceWidth);
+            }
+            distanceAtlas.SetPixelData(sliceField, 0, sliceIndex);
+        }
+        distanceAtlas.Apply(true, false);
+        return distanceAtlas;
     }
 
     [MenuItem("Stitch Punk/Terrain/Dev/Grass/Build Default Ground Plant Set")]
@@ -285,6 +337,7 @@ public static class GrassCardShapeSetBuilder
         report.AppendLine("Plants: " + growableCovers.Count);
         report.AppendLine("Slice size: " + plantSet.sliceWidth + "x" + plantSet.sliceHeight);
         report.AppendLine("Total slices: " + plantSet.builtAtlas.depth);
+        report.AppendLine("Distance atlas: " + (plantSet.builtDistanceAtlas != null ? plantSet.builtDistanceAtlas.depth + " slices" : "none (no cover has an outline width)"));
         for (int coverIndex = 0; coverIndex < growableCovers.Count; coverIndex++)
         {
             GroundPlantSet.PlantRow row = plantSet.rows[coverIndex];

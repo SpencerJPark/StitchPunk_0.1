@@ -1,6 +1,6 @@
 # Plant Outline (wheat first)
 
-Status: ✅ spec ready 2026-12-06. No code written. Depends on branch `spec/sdf-unit-sheets` being merged (it holds the distance-field bake).
+Status: 🔍 built 2026-12-06 on main (branch `spec/sdf-unit-sheets` merged the same day). Retired to `Tasks/Verification/`; owner checks in [verify-plant-outline.md](verify-plant-outline.md). Captures: `Tasks/Captures/PlantOutline_2026-12-06/`.
 
 ## Context
 
@@ -71,4 +71,12 @@ How the test worked, and what this build keeps: the plant atlas (`GroundPlantSet
 - [x] PO-D1 width: 0.011 m (owner's capture).
 - [x] PO-D2 colour: shared near black.
 - [x] PO-D3 outward.
-- [ ] PO-D4 far view: decide from the phase 3 far capture.
+- [x] PO-D4 far view: the outline fades. Measured in `_BigWorld` at full zoom-out: with no fade the wheat gold fell 16% (the small mips of the field thin the cards and the line greys them); with the fade the frame is pixel-identical to no outline.
+
+## As built (2026-12-06), where it differs from the text above
+
+- **Distance atlas is R8, not RGBA32.** One channel is all the shader reads; a quarter of the memory (about 0.35 MB with mips).
+- **PO-D4 is a material value, `_PlantOutlineFadeBelowPixels` (default 0.4).** The outline is at full strength while the line is at least that wide on screen, fades below it, and at half of it the card is drawn the old way from the colour atlas. 0 = never fade. It is keyed on the line's width in pixels, not on `_ShrinkBand`, so it also holds for the far-view tile meshes.
+- **Keyword is `multi_compile_local` on both stages**, so the width varying exists only in the outline variant.
+- **A pixel that is all outline skips lighting** (the band around every card would otherwise pay for it).
+- **Cost (phase 4): over the 0.3 ms budget.** Editor frame times were too noisy to see it (37 to 44 ms a frame, on and off overlapping). Measured instead by rendering the same wheat-filled view back to back at 3840 x 2160 on the RTX 4060 laptop, GPU bound: 48.3 ms off, 52.3 ms on (+4.0 ms, 8%); it was +5.5 ms before the lighting skip. About 3 ms of that stays with the width at zero, so it is the outline path itself, not the wider cards. Scaled by pixel count that is roughly 1 ms at 1080p with wheat filling the whole screen. A hard step instead of the smooth edge would not change it (the edge maths is not the cost). Not measured on a Switch-class GPU or in a player build. Owner call in the verify file.

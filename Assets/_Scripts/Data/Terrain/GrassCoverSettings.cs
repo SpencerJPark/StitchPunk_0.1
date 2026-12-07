@@ -88,6 +88,10 @@ public class GrassCoverSettings : ScriptableObject
     [Range(0f, 1f), Tooltip("Share of the cards still standing when fully zoomed out; the ones left grow so the covered ground stays the same. 0 means use the default (wheat keeps a quarter, anything else about an eighth).")]
     public float farViewPresence = 0f;
 
+    [Header("Outline")]
+    [Min(0f), Tooltip("Width of the outline drawn around each card, in metres on the standing card. 0 = no outline. Rebuild the ground plant set after the first cover in it gets a width.")]
+    public float outlineWidthMetres = 0f;
+
     [Header("Ground")]
     [Tooltip("Plant-kind default: wheat grows on its own soil tone, grass keeps the card tones. Card Tones and Own Tone force either.")]
     public GrassGroundToneMode groundToneMode = GrassGroundToneMode.PlantKindDefault;

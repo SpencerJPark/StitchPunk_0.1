@@ -444,3 +444,9 @@ The round 42 scene-setup rules now live in the generators. Build: `TerrainRandom
 - **Adding a baker or a baked component re-imports every subscene** on the next play (the Editor title says "Importing assets" and `execute_code` returns `success:false` with nothing until it ends): wait on the window title, do not re-send.
 - **The Editor's frame time degrades inside a long session** (28 ms fresh, 250 ms after two all-tile bakes, same counts): take frame times only from a fresh play session, and trust counts.
 - **Moving the streaming focus without the player:** create an entity with `TerrainStreamingFocusOverride { position }` and move it; that is how the crossing was timed (tile loads cost 60 to 160 ms frames in the Editor, unsplit).
+
+## Plant outline (2026-12-06; spec `Tasks/Verification/PlantOutline_System.md`, captures `Tasks/Captures/PlantOutline_2026-12-06/`)
+- `GrassCoverSettings.outlineWidthMetres` (0 = none) switches an outline on per plant. Wheat has 0.011 m on both wheat covers; nothing else has one, and the owner ruled out outlines on grass.
+- `GrassCardShapeSetBuilder.RebuildAtlas` builds `GroundPlantSet.builtDistanceAtlas` (a second sub-asset) only when some cover in the set has a width, and removes it when none has. **A cover's first width needs a plant set rebuild** (`Stitch Punk/Terrain/Dev/Grass/Build Default Ground Plant Set`); until then the width is ignored. Changing an existing width needs no rebuild.
+- The far-view tile meshes draw with the same material settings, so they get the outline and its fade with no re-bake (no vertex data changed).
+- Shader side, the fade and the cost: `Shaders.md`, "Plant outline in `Painted/Grass`".

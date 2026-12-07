@@ -16,6 +16,9 @@ Shader "Painted/Grass"
     Properties
     {
         [NoScaleOffset] _CardShapes ("Card shapes (array)", 2DArray) = "" {}
+        [NoScaleOffset] _CardShapesSdf ("Card shapes distance field (array, set by the renderer)", 2DArray) = "" {}
+        _PlantOutlineColour ("Plant outline colour", Color) = (0.02, 0.02, 0.02, 1)
+        _PlantOutlineFadeBelowPixels ("Plant outline fades when thinner than (pixels, 0 = never); gone at half", Range(0, 2)) = 0.4
         _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
         [HideInInspector] _StitchSrcBlend ("src", Float) = 1
         [HideInInspector] _StitchDstBlend ("dst", Float) = 0
@@ -59,6 +62,9 @@ Shader "Painted/Grass"
 
         CBUFFER_START(UnityPerMaterial)
             float4 _AmbientTint;
+            float4 _PlantOutlineColour;
+            float4 _CardShapesSdf_TexelSize;
+            float  _PlantOutlineFadeBelowPixels;
             float  _Cutoff;
             float  _CardLean;
             float  _FakePerspective;
@@ -80,10 +86,11 @@ Shader "Painted/Grass"
         // Per-plant rows pushed by the C# grass renderer, indexed by plant id.
         float4 _StitchPlantSize[STITCH_PLANT_CAPACITY];     // x card width m, y card height m, z max wind bend degrees, w wind frame rate (0 = global)
         float4 _StitchPlantPress[STITCH_PLANT_CAPACITY];    // x press channel (0 fast, 1 slow), y press shade, z pressed height kept, w press knee
-        float4 _StitchPlantPressLie[STITCH_PLANT_CAPACITY]; // x lie flat (0/1), y lie spread degrees, z far view presence (share kept at full zoom-out), w unused
+        float4 _StitchPlantPressLie[STITCH_PLANT_CAPACITY]; // x lie flat (0/1), y lie spread degrees, z far view presence (share kept at full zoom-out), w outline width in atlas texels (0 = none)
         float4 _StitchPlantAtlas[STITCH_PLANT_CAPACITY];    // x uvScale.x, y uvScale.y, z atlas slice start, w accent slice start (1000 = no accents)
 
         TEXTURE2D_ARRAY(_CardShapes); SAMPLER(sampler_CardShapes);
+        TEXTURE2D_ARRAY(_CardShapesSdf); SAMPLER(sampler_CardShapesSdf);
         ENDHLSL
 
         // ------------------------------------------------------------------------------------
@@ -115,6 +122,8 @@ Shader "Painted/Grass"
             #pragma multi_compile_instancing
             #pragma multi_compile _ DOTS_INSTANCING_ON
             #pragma multi_compile_local _ _STITCH_GRASS_OVERDRAW
+            // Set by the grass renderer when the plant set holds a distance atlas; a plant draws an outline only when its table width is above 0.
+            #pragma multi_compile_local _ _STITCH_PLANT_OUTLINE
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Include/PaintedGroundCore.hlsl"
@@ -137,6 +146,9 @@ Shader "Painted/Grass"
                 nointerpolation float  fogFactor : TEXCOORD3;
 #if !GRASS_LIGHT_IN_VERTEX
                 nointerpolation float3 rootWS    : TEXCOORD4;
+#endif
+#if defined(_STITCH_PLANT_OUTLINE)
+                nointerpolation float  outlineTexels : TEXCOORD5;
 #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
@@ -272,6 +284,9 @@ Shader "Painted/Grass"
                 OUT.cardUv = float2(0.5 + IN.corner.x * plantAtlas.x, IN.corner.y * plantAtlas.y);
                 OUT.slice = sliceIndex + plantAtlas.z;
                 OUT.fogFactor = ComputeFogFactor(rootCS.z);
+#if defined(_STITCH_PLANT_OUTLINE)
+                OUT.outlineTexels = plantPressLie.w;
+#endif
 
 #if GRASS_LIGHT_IN_VERTEX
                 float3 lighting;
@@ -290,8 +305,35 @@ Shader "Painted/Grass"
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
 
+#if defined(_STITCH_PLANT_OUTLINE)
+                // Explicit gradients: the two samples sit in a branch on a per-card value, where implicit derivatives are not allowed.
+                float2 cardUvDdx = ddx(IN.cardUv);
+                float2 cardUvDdy = ddy(IN.cardUv);
+                float outlineInk = 0.0;
+                float texelsPerPixel = max(max(length(cardUvDdx * _CardShapesSdf_TexelSize.zw), length(cardUvDdy * _CardShapesSdf_TexelSize.zw)), 0.0001);
+                float outlineWidthPixels = IN.outlineTexels / texelsPerPixel;
+                // Far out the line is thinner than a pixel and the small mips of the field thin the card itself (a zoomed-out wheat field lost a quarter
+                // of its gold). So the outline fades as it gets thin, and below half the fade width the card is drawn the plain way.
+                float outlineGoneBelowPixels = _PlantOutlineFadeBelowPixels * 0.5;
+                UNITY_BRANCH
+                if (outlineWidthPixels > outlineGoneBelowPixels)
+                {
+                    float outlineStrength = saturate((outlineWidthPixels - outlineGoneBelowPixels) / max(_PlantOutlineFadeBelowPixels - outlineGoneBelowPixels, 0.0001));
+                    // 0.5 is the shape edge and the field spans 4 texels either side (SignedDistanceFieldMath.SpreadInOutputTexels).
+                    float fieldValue = SAMPLE_TEXTURE2D_ARRAY_GRAD(_CardShapesSdf, sampler_CardShapesSdf, IN.cardUv, IN.slice, cardUvDdx, cardUvDdy).r;
+                    float distanceTexels = (fieldValue - 0.5) * 8.0;
+                    clip(distanceTexels + IN.outlineTexels * outlineStrength);
+                    outlineInk = saturate(0.5 - distanceTexels / texelsPerPixel) * outlineStrength;
+                }
+                else
+                {
+                    float4 texel = SAMPLE_TEXTURE2D_ARRAY_GRAD(_CardShapes, sampler_CardShapes, IN.cardUv, IN.slice, cardUvDdx, cardUvDdy);
+                    clip(texel.a - _Cutoff);
+                }
+#else
                 float4 texel = SAMPLE_TEXTURE2D_ARRAY(_CardShapes, sampler_CardShapes, IN.cardUv, IN.slice);
                 clip(texel.a - _Cutoff);
+#endif
 #if defined(_STITCH_GRASS_OVERDRAW)
                 return half4(0.1h, 0.1h, 0.1h, 1.0h);
 #endif
@@ -299,10 +341,21 @@ Shader "Painted/Grass"
 #if GRASS_LIGHT_IN_VERTEX
                 float3 litColour = IN.flatColour;
 #else
-                float3 lighting;
-                PaintedLighting_float(IN.rootWS + float3(0.0, GRASS_ROOT_SHADOW_LIFT_METRES, 0.0), float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
-                                      _ShadowStrength, _NdotLInfluence, _PointLightBoost, lighting);
-                float3 litColour = IN.flatColour * lighting;
+                float3 litColour = _PlantOutlineColour.rgb;
+    #if defined(_STITCH_PLANT_OUTLINE)
+                // A pixel that is all outline needs no lighting; the band around every card would otherwise pay for it.
+                UNITY_BRANCH
+                if (outlineInk < 0.999)
+    #endif
+                {
+                    float3 lighting;
+                    PaintedLighting_float(IN.rootWS + float3(0.0, GRASS_ROOT_SHADOW_LIFT_METRES, 0.0), float3(0.0, 1.0, 0.0), GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,
+                                          _ShadowStrength, _NdotLInfluence, _PointLightBoost, lighting);
+                    litColour = IN.flatColour * lighting;
+                }
+#endif
+#if defined(_STITCH_PLANT_OUTLINE)
+                litColour = lerp(litColour, _PlantOutlineColour.rgb, outlineInk);
 #endif
                 float3 colour = MixFog(litColour, IN.fogFactor);
                 return half4((half3)colour, 1);

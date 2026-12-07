@@ -18,7 +18,9 @@ public class GrassCarpetRenderer : MonoBehaviour
     const int MaxVerticesPerMesh = 65535;
     const string GrassShaderName = "Painted/Grass";
 
+    const string PlantOutlineKeyword = "_STITCH_PLANT_OUTLINE";
     static readonly int CardShapesId = Shader.PropertyToID("_CardShapes");
+    static readonly int CardShapesDistanceFieldId = Shader.PropertyToID("_CardShapesSdf");
     static readonly int DistanceRuleId = Shader.PropertyToID("_StitchGrassDistanceRule");
     static readonly int StitchSrcBlendId = Shader.PropertyToID("_StitchSrcBlend");
     static readonly int StitchDstBlendId = Shader.PropertyToID("_StitchDstBlend");
@@ -925,6 +927,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         hash.Add(plantSet);
         if (plantSet == null) return;
         hash.Add(plantSet.builtAtlas);
+        hash.Add(plantSet.builtDistanceAtlas);
         int coverCount = plantSet.covers != null ? plantSet.covers.Length : 0;
         hash.Add(coverCount);
         for (int coverIndex = 0; coverIndex < coverCount; coverIndex++) hash.Add(plantSet.covers[coverIndex]);
@@ -975,6 +978,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         hash.Add(cover.pressLieSpreadDegrees);
         hash.Add(cover.groundToneMode);
         hash.Add(cover.groundTone);
+        hash.Add(cover.outlineWidthMetres);
     }
 
     void RebuildSharedData(NativeArray<TerrainTileHeightField> heightFields, TerrainPlatformProfile profile)
@@ -1104,6 +1108,9 @@ public class GrassCarpetRenderer : MonoBehaviour
     static void ApplyMaterialSettings(Material material, GroundPlantSet plantSet, TerrainPlatformProfile profile)
     {
         SetTextureIfPresent(material, CardShapesId, plantSet.builtAtlas);
+        SetTextureIfPresent(material, CardShapesDistanceFieldId, plantSet.builtDistanceAtlas);
+        if (plantSet.builtDistanceAtlas != null) material.EnableKeyword(PlantOutlineKeyword);
+        else material.DisableKeyword(PlantOutlineKeyword);
     }
 
     static void SetTextureIfPresent(Material material, int propertyId, Texture texture)
@@ -1144,7 +1151,7 @@ public class GrassCarpetRenderer : MonoBehaviour
                 GroundPlantSet.PlantRow row = activePlantSet.rows[plantId];
                 size[plantId] = new Vector4(cover.cardWidthMetres, cover.cardHeightMetres, cover.maxBendDegrees, cover.windFramesPerSecond);
                 press[plantId] = new Vector4((float)(int)cover.pressChannel, cover.EffectivePressShade, cover.EffectivePressedHeightKeep, cover.EffectivePressKnee);
-                pressLie[plantId] = new Vector4(cover.EffectivePressLieFlat ? 1f : 0f, cover.EffectivePressLieSpreadDegrees, cover.EffectiveFarViewPresence, 0f);
+                pressLie[plantId] = new Vector4(cover.EffectivePressLieFlat ? 1f : 0f, cover.EffectivePressLieSpreadDegrees, cover.EffectiveFarViewPresence, activePlantSet.OutlineWidthInAtlasTexels(cover, row));
                 atlas[plantId] = new Vector4(row.uvScale.x, row.uvScale.y, row.sliceStart, row.accentSliceCount > 0 ? row.shapeSliceCount : 1000f);
                 Color darkLinear = cover.toneDark.linear;
                 Color baseLinear = cover.toneBase.linear;
