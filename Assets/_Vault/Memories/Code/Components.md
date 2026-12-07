@@ -137,7 +137,9 @@ DamageBus (singleton)   recycled NativeQueue<DamageEvent> raw + resolved (Compon
 HazardZone              proximity damage zone (Components/Combat/Hazard.cs) — spike-trap example.
                         damageAmount, damageSource, radius, retriggerInterval, lastTriggerTime.
 Health                  int healthAmount, int healthAmountMax
-HealthBar               Entity barVisualEntity, Entity healthEntity
+HealthBarOverlay        Entity overlayPrefab, float heightAboveUnit (unit root; HealthBarAuthoring)
+HealthBarOverlayVisual  Entity unit — on the free-standing bar entity (HealthBarOverlayVisualAuthoring)
+HealthBarFill           float Value 0..1, [MaterialProperty("_HealthFill")] — on the bar
 CombatTarget            Entity entity
 AttackCooldown          float timer
 Attack (enableable)     tag
@@ -153,11 +155,22 @@ ZombifyRequest          UnitType targetUnitType (None = the unit's authored beco
 Minion (enableable)     tag — unit is a player minion
 
 Selected (enableable)
-    Entity  visualEntity
-    float   showScale
-    bool    onSelected      — true on the frame selection starts
-    bool    onDeselected    — true on the frame selection ends
+    Entity      ringPrefab   — ring prefab ASSET (MinionAuthoring.selectedVisual), pooled
+    float       showScale
+    CommandType commandType  — ring colour
+SelectionRing           Entity unit (Null = free in the pool) — on the ring (SelectionVisualAuthoring,
+                        which also bakes SelectionColor)
 ```
+
+**Bars and rings are free-standing entities (cel-p3).** Neither is a child of the unit nor in its
+`LinkedEntityGroup`; the overlay owns the link (`HealthBarOverlayVisual.unit` / `SelectionRing.unit`), the unit
+holds no instance handle, so a moment commit that replaces unit entities just re-links next frame. Bars are made
+and destroyed on demand by `HealthBarSystem`; rings are pooled by `SelectedVisualSystem` and never destroyed.
+To give a new unit prefab a bar: `HealthBarAuthoring` on the root pointing at a bar prefab asset that carries
+`HealthBarOverlayVisualAuthoring` (one quad, shader reads `_HealthFill`). A ring: `MinionAuthoring.selectedVisual`
+pointing at a ring prefab asset with `SelectionVisualAuthoring` (the prefab's own local offset and X-90 rotation
+are kept). Null prefab = no bar / no ring. `HitVisual` (float) and `SelectionColor` (float4) both bind
+`_SelectionColor`: never put both on one entity.
 
 ---
 

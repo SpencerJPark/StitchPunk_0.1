@@ -274,7 +274,7 @@ Combat runs on a **recycled `NativeQueue<DamageEvent>` bus (v2)** — no per-uni
 | `SwapBrainSystem` | `SwapBrainSystem.cs` | `[UpdateAfter(ReviveRequestSystem)]`. Consumes an enabled `SwapBrainRequest`: re-keys `UtilityBrain.unitType`/`UnitData.unitType`, `Faction`, and rebuilds the `AttackFaction`/`AvailableAttack`/`Motivation` buffers from `UnitDataLibrary[newUnit]`; fires `ActionInterruptRequest`; consumes the request via ECB. Generic brain-swap hook (revive, future feral turn, debug). Rebuilt motivations are zero-decay (blob has no decay data). |
 | `ZombifySystem` | `ZombifySystem.cs` | `[UpdateAfter(ReviveRequestSystem)]` + `[UpdateBefore(SwapBrainSystem)]`. Consumes `ZombifyRequest` on a LIVING unit (`[WithDisabled(Dead)]`): counts down `delaySeconds`, resolves the target type (`None` → `UnitDataBlob.becomesUnitType`), then stamps + enables `SwapBrainRequest` (consumed the same frame, and it fires the `ActionInterruptRequest`) and `ChangeDesignRequest` (skin group → "Zombie" tag + `AlternateColorMode.Enable`, applied the same frame by `DesignSystemGroup`), and enables `Undead` if present. Defers a frame when a `SwapBrainRequest` is already in flight (a revive that frame) rather than clobbering it. Corpses convert through `ReviveRequestSystem`, not this. |
 | `Ragdoll2DReviveSystem` | `Ragdoll2DReviveSystem.cs` | Runs after `ReviveRequestSystem`. Resets visual child + joint rotations to their pre-death pose and disables ragdoll components |
-| `HealthBarSystem` | `HealthBarSystem.cs` | Syncs `HealthBar` visual entity scale to `Health` values |
+| `HealthBarSystem` | `HealthBarSystem.cs` | Makes a free-standing bar per unit that is alive and (damaged or selected), destroys it otherwise (end-sim ECB); writes `HealthBarFill`, camera-yaw billboard `LocalTransform` + `LocalToWorld` at unit + `heightAboveUnit`. Bar owns the link (see Components.md, cel-p3) |
 
 > ⚠ **`Ragdoll2DSystem` does NOT run in HealthSystemGroup** — it lives in the declared `RagdollSystemGroup` (`LateSimulationSystemGroup`, SpawnInit → Ragdoll → Sound) so it runs *after* `ApplyAnimatedPoseSystem`, which stomps every part `LocalTransform` unconditionally each frame — this is also why sleeping corpses still re-write their settled rotations.
 
@@ -388,7 +388,7 @@ Runs after all transforms have settled.
 |---|---|---|
 | `InteractionHighlightSystem` | `InteractionHighlightSystem.cs` | Highlights the player's current interaction target |
 | `OrderMarkerSystem` | `OrderMarkerSystem.cs` | Move-order marker visual (updates in raw `LateSimulationSystemGroup` — exempted) |
-| `SelectedVisualSystem` | `SelectedVisualSystem.cs` | Shows/hides selection circle visual under units (raw `LateSimulationSystemGroup` — exempted) |
+| `SelectedVisualSystem` | `SelectedVisualSystem.cs` | Pools free-standing selection rings: a ring per `Selected`-enabled unit, released (unit Null, scale 0) on deselect or unit gone, never destroyed; writes `SelectionColor` + `LocalToWorld` itself because it runs after transforms (raw `LateSimulationSystemGroup` — exempted) |
 
 > `OutlineSystem` / `OutlineLayerUpdateSystem` are **parked** in `Core/Unused/`.
 
