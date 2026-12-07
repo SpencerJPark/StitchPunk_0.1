@@ -218,6 +218,10 @@ Counts after: default zoom 72 / 374 / 0.62 M; worst (mix 0.3) 71 / 715 / 1.57 M;
 
 **What the profiler says is left, default zoom, about 7 units in the world:** main thread about 17 ms with the profiler on, of which simulation 10.9 ms spread thin over every group (physics 2.6, movement toolkit 2.2, the rest 0.2 to 0.7 each), rendering 5.7, Editor 5.8. Halving render scale or switching Entities Graphics off did not move the frame: it is main-thread bound, not GPU bound. Editor frame times vary 25 to 36 ms between identical runs and are far worse for some minutes after any recompile (Burst): compare counts and per-system profiler times, not frame times.
 
+**Stand-in cut measured (`17_stand_in_no_cast_up_close_PC.tsv`, counts only: frame times in that file were taken while Burst recompiled after a merge and mean nothing):** default zoom 65 / 238 / 0.15 M (was 73 / 394 / 0.80 M at the start of the evening); mix 0.3 68 / 681 / 1.50 M; far 48 / 269 / 0.80 M. The default-zoom camera sat closer in that run than in `15_`, so part of the triangle drop is the view; the like-for-like figure from the `15_` test is 0.18 M.
+
+**A trap met building it:** `frameCount - int.MinValue` overflows, so a "frames since last scan" check seeded with `int.MinValue` never passes. Seed with minus the interval.
+
 **Not done:** mid-zoom draws (mix 0.1 to 0.4, about 700: the grass ring and four cascades); a crowd (the A115 session measured `DStarLiteSystem` at 169 ms a frame with 500 wandering units, and a unit archetype with chunk capacity 1); tile-load hitches; any build.
 
 **Owner checks added:** wheat size at mid and far zoom (`14_gate_fix_PC_mix_05.png`, `13_wheat_size_soil_ground_PC_mix_10.png`); soil colour against crop circles; hills without shadows at default zoom; driving and the caravan while zoomed out (the stretched physics step).
