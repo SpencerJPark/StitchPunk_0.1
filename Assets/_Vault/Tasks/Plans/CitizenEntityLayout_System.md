@@ -338,3 +338,49 @@ chunk overhead; at this size that cost is too small to measure.
 **What this changes.** Phase 1 (root memory) is a memory saving only: about 8 MB to 4 MB a 500 citizens at
 capacity 2, less at higher capacity. It should not be expected to speed the frame up. The CPU wins are in
 Phases 2 to 4 (sampling, entity count, head). Outside this plan, awareness is 40% of simulation at 500.
+
+### Build round, 2026-12-07 (Phases 1 to 3 in parallel worktrees; nothing merged yet)
+
+**Owner calls this round.** Phase 1 is in this round (memory saving only). Leads are Opus, workers Sonnet.
+Owner concern recorded as section 7.1 (motion gate).
+
+**Motion capture tool.** `Stitch Punk > Diagnostics > Capture Unit Motion Sheets (Play mode)`
+(`Assets/_Scripts/Editor/ContentAuthoring/UnitMotionCapture.cs`) freezes the simulation, forces each of the
+35 clips to 8 clip times on layer 0, and writes a contact sheet a clip to `Logs/UnitMotionCapture/<label>/`.
+Baseline: `baseline_2026-12-07`. Limits found the first day:
+- Citizens in `TestArea` draw as one flat cream colour (Game view too). The tool tints parts by material name
+  so groups show; head pieces did not take the tint, so the baseline shows the head's outline and position
+  only. The Phase 4 spike must make head pieces visible first.
+- The tool's own compare is not usable yet: the ground is opaque, and the first unit stands in a different
+  place each Play. Compare by part colour with a small shift allowed (script: `python Tools/devloop/unit_motion_diff.py <before folder> <after folder>`; fold
+  it into the tool, and render the unit alone, before Phase 4).
+- It forces layer 0 only and clears upper layers, so blink and other upper-layer motion is not covered.
+
+**Phase 2 (branch `spec/cel-p2`, toolkit 0.71.0, ready, not merged).** Built: S1 (one bone sample a citizen,
+`FollowedBonePose` buffer), S2 (followers step on the body's tick and skip when not visible), S5 (VAT values
+written only when they change), S6 (ragdoll revive and release write only on change). **S3 not cut: Neck
+keeps its own sampling**; its own pose rides on the bone, and nothing proved the track is rest in every clip.
+Checks: broker gate (compile + Burst) pass; 42 of 42 PlayMode tests pass on the stage; motion sheets against
+the baseline: worst cell 4.3% of character pixels differ after a 2 pixel shift (edge pixels), no part moved,
+judged by eye on Walk as well. Not done: frame-time measure, reduced-rate and back-on-screen captures, and no
+worker reverted a fix to watch its test fail.
+
+**Phase 1 (branch `spec/cel-p1`, ready, not merged).** Built as specced; `BodyPart` stays on the root (three
+per-frame readers), capacity 32 to 16. Broker gate pass (EditMode 21 of 21). Not run yet: the four PlayMode
+fixtures, a baked citizen in Play (colours, zombify, respawn), root bytes and capacity.
+
+**Phase 3.** E1 and E2 building in `spec/cel-p3` (code only). E3 moved to the orchestrator: the third level is
+the toolkit's baked merged root, held by ragdoll and billboard code. Before picture of the bar and ring:
+`Logs/UnitMotionCapture/bar_ring/before_half_selected.png`.
+
+**Head trace for Phase 4 (code read only, not yet checked in the Editor).**
+- A variant is already a texture-array slice: `DesignApplyUtil.ApplyDesign` writes
+  `TargetRestPose.restSliceIndex` on the part; `SpriteMaterialSystem` copies the sampled slice to `_ImageIndex`.
+- **Facing changes the slice too** (`ClipSampler.ResolveViewSlice` adds a per-facing offset inside the
+  variant's block). A merged head needs variant and facing per slot. Not in section 5.2; add to the spec.
+- Blink is a sprite track on the Eyes layer, the one upper-layer head motion in use. Merged groups follow the
+  Base layer only, so D6 (Eyes and Mouth stay separate) is what keeps blink. Mouth and Face layers are empty.
+- No code hides a part: "no mustache" must be a blank slice in the art, to confirm.
+- Bloody mouth is alternate colour mode plus a mask layer on the secondary or tertiary tint, not a sprite swap.
+- Unknown until the Editor: which head pieces carry tint components, real layer order, why only four head
+  parts are sampled, whether every variant of a slot shares one cell size and pivot.
