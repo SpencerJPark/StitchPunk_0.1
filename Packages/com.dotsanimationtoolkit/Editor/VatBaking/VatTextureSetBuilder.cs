@@ -177,6 +177,12 @@ namespace DotsAnimationToolkit.Editor
                 {
                     // Same property mapping as VatMaterialUpgrader.
                     mergedMaterial.SetTexture("_VatBoneTex", groupPart.boneTexture);
+                    if (mergedMaterial.HasProperty("_VatEnabled"))
+                    {
+                        // A graph shared with layered pieces skins only where this is on.
+                        mergedMaterial.SetFloat("_VatEnabled", 1f);
+                    }
+
                     mergedMaterial.SetVector(
                         "_VatTexelParams",
                         new Vector4(groupPart.textureWidth, groupPart.boneTexture.height, groupPart.rowsPerFrame, groupPart.boneCount));
