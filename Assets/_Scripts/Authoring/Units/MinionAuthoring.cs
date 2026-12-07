@@ -2,19 +2,19 @@
 using UnityEngine;
 
 // Bakes the player-controllable minion components onto a unit body entity.
-// Assign the selection ring child quad to selectedVisual — it must also have
-// SelectionVisualAuthoring on it so SelectionColor gets baked onto that entity.
+// selectedVisual is a ring prefab ASSET (not a child) carrying SelectionVisualAuthoring; SelectedVisualSystem
+// pools free-standing instances of it. The field keeps its old name so serialized prefabs survive.
 //
 // Add UndeadAuthoring separately on zombie prefabs that can also be revived.
 public class MinionAuthoring : MonoBehaviour
 {
     public bool startMinion;
 
-    [Tooltip("Child quad that shows the selection ring. Also receives SelectionColor for shader tinting.")]
+    [Tooltip("Selection ring prefab asset with SelectionVisualAuthoring. Pooled and placed under the unit while selected.")]
     public GameObject selectedVisual;
     public float showScale;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<MinionAuthoring>
     {
         public override void Bake(MinionAuthoring authoring)
@@ -24,13 +24,13 @@ public class MinionAuthoring : MonoBehaviour
             AddComponent<Minion>(bodyEntity);
             SetComponentEnabled<Minion>(bodyEntity, authoring.startMinion);
 
-            Entity visualEntity = authoring.selectedVisual != null
+            Entity ringPrefabEntity = authoring.selectedVisual != null
                 ? GetEntity(authoring.selectedVisual, TransformUsageFlags.Dynamic)
                 : Entity.Null;
 
             AddComponent(bodyEntity, new Selected
             {
-                visualEntity = visualEntity,
+                ringPrefab   = ringPrefabEntity,
                 showScale    = authoring.showScale,
             });
             SetComponentEnabled<Selected>(bodyEntity, false);

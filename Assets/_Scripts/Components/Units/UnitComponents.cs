@@ -39,9 +39,23 @@ public struct HealRequest : IComponentData, IEnableableComponent
     public int healAmount;
 }
 
-public struct HealthBar : IComponentData {
-    public Entity barVisualEntity;
-    public Entity healthEntity;
+// On the unit root. The bar is a free-standing entity made on demand by HealthBarSystem; the unit holds no handle to it.
+public struct HealthBarOverlay : IComponentData
+{
+    public Entity overlayPrefab;
+    public float heightAboveUnit;
+}
+
+// On the bar entity: the bar owns the link, so it survives a moment commit replacing the unit entity.
+public struct HealthBarOverlayVisual : IComponentData
+{
+    public Entity unit;
+}
+
+[MaterialProperty("_HealthFill")]
+public struct HealthBarFill : IComponentData
+{
+    public float Value; // 0..1
 }
 
 [MaterialProperty("_SelectionColor")]
@@ -72,9 +86,10 @@ public struct ZombifyRequest : IComponentData, IEnableableComponent
 public struct Minion: IComponentData, IEnableableComponent, IPersist { }
 public struct Selected : IComponentData, IEnableableComponent
 {
-    public Entity visualEntity;
+    // Pooled by SelectedVisualSystem; the ring is free-standing, not a child of the unit.
+    public Entity ringPrefab;
     public float showScale;
-    // Written by MinionCommandSystem on a new order, read by SelectedVisualSystem for ring color.
+    // Written on a new order, read by SelectedVisualSystem for ring color.
     public CommandType commandType;
 }
 
@@ -83,6 +98,12 @@ public struct Selected : IComponentData, IEnableableComponent
 public struct SelectionColor : IComponentData
 {
     public float4 Value; // RGBA
+}
+
+// On a pooled selection ring. Rings are never destroyed: a free ring has unit Entity.Null and scale 0.
+public struct SelectionRing : IComponentData
+{
+    public Entity unit;
 }
 
 // State durations are seconds (-1 = permanent); UnitStateExpirySystem disables the component at 0.

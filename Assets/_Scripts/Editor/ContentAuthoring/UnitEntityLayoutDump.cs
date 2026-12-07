@@ -189,7 +189,7 @@ namespace StitchPunk.Editor.ContentAuthoring
                 if (material != null) { return material.name; }
             }
             if (entityManager.HasComponent<VisualBillboard>(entity)) { return "Visual"; }
-            if (entityManager.HasComponent<HealthBar>(entity)) { return "HealthBar"; }
+            if (entityManager.HasComponent<HealthBarOverlayVisual>(entity)) { return "HealthBar"; }
             return "(no mesh)";
         }
     }
