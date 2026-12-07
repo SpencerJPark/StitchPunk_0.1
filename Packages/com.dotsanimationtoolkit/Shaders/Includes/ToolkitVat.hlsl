@@ -13,8 +13,10 @@
 //            but it reproduces anything: cloth, blendshapes, simulation caches.
 //
 // STANDALONE BY DESIGN, like the other includes here: no other includes, no property
-// declarations, no globals. Textures and parameters arrive as arguments so these can be
-// lifted into any URP project or driven from a Custom Function node.
+// declarations, and no globals except the pose-row texture (_ToolkitPoseRowTex and
+// _ToolkitPoseRowTexelParams): one runtime texture shared by every merged unit cannot be a
+// per-material argument. Everything else arrives as arguments so these can be lifted into
+// any URP project or driven from a Custom Function node.
 //
 // ------------------------------------------------------------------------------------
 // TEXTURE LAYOUT (the contract with VatTextureBaker)
@@ -135,6 +137,65 @@ float3 VatBoneSkin(
             boneMatrix = boneMatrix + (boneMatrixB - boneMatrix) * blendWeight;
         }
 
+        skinned += mul(boneMatrix, position) * weight;
+    }
+    return skinned;
+}
+
+// -------------------------------------------------------------------------------------
+// Pose-row path (A115): one runtime texture row per unit, bone matrices written by the CPU.
+// Bone b of a group starting at `boneColumn` (in bones) sits at x = (boneColumn + b) * 3 + {0,1,2}
+// on row `poseRow`. poseRowTexelParams = (width, height, 0, 0). Point-loaded, no blending.
+// -------------------------------------------------------------------------------------
+Texture2D _ToolkitPoseRowTex;
+// Named cbuffer so the global stays out of $Globals-style material data.
+cbuffer ToolkitPoseRowGlobals
+{
+    float4 _ToolkitPoseRowTexelParams;
+};
+
+float3x4 ToolkitVatReadPoseRowBoneMatrix(
+    Texture2D poseRowTexture, float4 poseRowTexelParams,
+    float poseRow, float boneColumn, float boneIndex)
+{
+    // Load takes exact texel coordinates, so there is no half-texel offset to get wrong.
+    int texelX = (int)((boneColumn + boneIndex) * 3.0);
+    int texelY = (int)poseRow;
+    float4 row0 = poseRowTexture.Load(int3(texelX, texelY, 0));
+    float4 row1 = poseRowTexture.Load(int3(texelX + 1, texelY, 0));
+    float4 row2 = poseRowTexture.Load(int3(texelX + 2, texelY, 0));
+    return float3x4(row0, row1, row2);
+}
+
+// poseRow < 0 means "no pose row": behaves exactly as VatBoneSkin.
+float3 VatBoneSkinWithPoseRow(
+    Texture2D vatTexture, SamplerState vatSampler,
+    float3 positionOS, float4 boneIndices, float4 boneWeights,
+    float globalFrameA, float globalFrameB, float blendWeight,
+    float4 vatTexelParams,
+    Texture2D poseRowTexture, float4 poseRowTexelParams, float poseRow, float boneColumn)
+{
+    if (poseRow < 0.0)
+    {
+        return VatBoneSkin(
+            vatTexture, vatSampler, positionOS, boneIndices, boneWeights,
+            globalFrameA, globalFrameB, blendWeight, vatTexelParams);
+    }
+
+    float4 position = float4(positionOS, 1.0);
+    float3 skinned = float3(0.0, 0.0, 0.0);
+
+    [unroll]
+    for (int influence = 0; influence < 4; influence++)
+    {
+        float weight = boneWeights[influence];
+        if (weight <= 0.0)
+        {
+            continue;
+        }
+
+        float3x4 boneMatrix = ToolkitVatReadPoseRowBoneMatrix(
+            poseRowTexture, poseRowTexelParams, poseRow, boneColumn, boneIndices[influence]);
         skinned += mul(boneMatrix, position) * weight;
     }
     return skinned;

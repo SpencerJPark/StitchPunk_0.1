@@ -30,6 +30,13 @@ namespace DotsAnimationToolkit
         public RagdollBodyParams parameters; // constant, baked-once configuration
 
         public RagdollBodyState state; // integrated, world-space state
+
+        public MergedBone mergedBone; // zero value = this body drives its node, as before A115
+    }
+
+    /// <summary>The body is down: solver, probes and pose rewrite skip this actor until revive.</summary>
+    public struct RagdollFrozen : IComponentData, IEnableableComponent
+    {
     }
 
     /// <summary>One body's pre-drop pose, captured the frame its actor's ragdoll switched on. Parallel to <see cref="RagdollBody"/> — same length, same order.</summary>
@@ -70,6 +77,8 @@ namespace DotsAnimationToolkit
         public float substepAccumulator; // fixed-timestep remainder carried from the last frame that stepped this actor
 
         public float sleepTimer; // seconds every body has spent below both sleep thresholds, consecutively
+
+        public float awakeSeconds; // seconds since this ragdoll switched on
 
         public RagdollStateFlags flags;
     }
@@ -122,6 +131,8 @@ namespace DotsAnimationToolkit
         public float sleepAngularSpeed; // radians/second; below this a body counts as settled for the sleep check
 
         public float sleepDelaySeconds; // every body must stay below both sleep thresholds this long before the actor sleeps
+
+        public float maxAwakeSeconds; // MV-D18: a ragdoll awake longer than this is frozen; default 4
 
         public int maxSubstepsPerFrame; // hard cap so a stalled frame cannot make the next one simulate an unbounded catch-up
 
