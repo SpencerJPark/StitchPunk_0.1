@@ -37,7 +37,9 @@ public partial struct FakeRagdollDeathSystem : ISystem
         for (int unitIndex = 0; unitIndex < freshlyDeadUnits.Length; unitIndex++)
         {
             Entity unitEntity = freshlyDeadUnits[unitIndex];
-            if (SystemAPI.HasBuffer<RagdollBody>(unitEntity) && SystemAPI.GetBuffer<RagdollBody>(unitEntity).Length > 0) continue;
+            bool onBakedTier = SystemAPI.HasComponent<BakedDeath>(unitEntity) && SystemAPI.IsComponentEnabled<BakedDeath>(unitEntity);
+            // A real ragdoll body set means the toolkit flings it; the baked tier has none running and wants the root arc.
+            if (!onBakedTier && SystemAPI.HasBuffer<RagdollBody>(unitEntity) && SystemAPI.GetBuffer<RagdollBody>(unitEntity).Length > 0) continue;
 
             Health health = SystemAPI.GetComponent<Health>(unitEntity);
             float3 unitPosition = SystemAPI.GetComponent<LocalTransform>(unitEntity).Position;

@@ -36,6 +36,7 @@ public partial struct RagdollLaunchInitSystem : ISystem
             SystemAPI.Query<RefRO<Health>, RefRO<LocalTransform>>()
                 .WithAll<Dead>()
                 .WithPresent<RagdollActor>()
+                .WithDisabled<BakedDeath>() // DeathTierSelectionSystem sent these to the baked tier
                 .WithEntityAccess())
         {
             if (!ragdollActorLookup.HasComponent(entity)) continue;

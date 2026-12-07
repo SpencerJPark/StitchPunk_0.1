@@ -21,6 +21,8 @@ namespace DotsAnimationToolkit.Editor
         private VisualElement resolvedSourceBadgeSlot;
         private VatFreshnessBadgeElement freshnessBadge;
         private Button bakeButton;
+        private MergeGroupBakeRowsElement mergeGroupRows;
+        private DeathClipGeneratorElement deathClipGenerator;
         private const string BakeButtonDefaultTooltip = "Bake every VAT-bound clip in the set to textures.";
         private List<VatBakeSource> resolvedSources;
         private EnumField flavorField;
@@ -199,6 +201,18 @@ namespace DotsAnimationToolkit.Editor
                 previewSetField,
                 "The baked set shown in the preview on the right. Filled automatically after a bake, or pick one by hand."));
 
+            VisualElement mergeGroupCardBody;
+            VisualElement mergeGroupCard = ToolkitChrome.MakeCard("vat-merge-groups-card", "Merge Groups", out mergeGroupCardBody, out _);
+            mergeGroupRows = new MergeGroupBakeRowsElement();
+            mergeGroupCardBody.Add(mergeGroupRows);
+            mergeGroupCard.style.display = DisplayStyle.None;
+            root.Add(mergeGroupCard);
+
+            VisualElement deathsCardBody;
+            root.Add(ToolkitChrome.MakeCard("vat-deaths-card", "Deaths", out deathsCardBody, out _));
+            deathClipGenerator = new DeathClipGeneratorElement();
+            deathsCardBody.Add(deathClipGenerator);
+
             logView = new ScrollView();
             logView.style.flexGrow = 1f;
             logView.style.marginTop = 4f;
@@ -345,6 +359,11 @@ namespace DotsAnimationToolkit.Editor
             string resolveFailureMessage;
             if (!VatBakeSourceResolver.TryResolve(rig, out sources, out resolveFailureMessage))
             {
+                if (IsMergeGroupOnlyRig(rig, resolveFailureMessage))
+                {
+                    BakeMergeGroupsOnly(clipSet, rig);
+                    return;
+                }
                 ReportFailure(resolveFailureMessage);
                 return;
             }
@@ -478,6 +497,41 @@ namespace DotsAnimationToolkit.Editor
             RefreshFreshnessBadge();
         }
 
+        // A rig with merge groups but no skinned mesh (the citizen) bakes through the groups alone.
+        private static bool IsMergeGroupOnlyRig(RigAsset rig, string resolveFailureMessage)
+        {
+            return rig != null && rig.mergeGroups != null && rig.mergeGroups.Count > 0
+                && resolveFailureMessage != null
+                && resolveFailureMessage.IndexOf("no skinned mesh", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private void BakeMergeGroupsOnly(ClipSetAsset clipSet, RigAsset rig)
+        {
+            string outputFolder = ResolveOutputFolder(clipSet);
+            string setPath = VatTextureSetBuilder.WriteSet(
+                clipSet, rig, (VatFlavor)flavorField.value, outputFolder, new List<VatBakePartResult>());
+            VatTextureSetAsset bakedSet = AssetDatabase.LoadAssetAtPath<VatTextureSetAsset>(setPath);
+            int groupCount = bakedSet != null && bakedSet.parts != null ? bakedSet.parts.Count : 0;
+            ShowSummary(
+                "Baked " + groupCount.ToString() + (groupCount == 1 ? " merge group" : " merge groups") + " to " + setPath,
+                ToolkitStatusTone.Ok);
+            previewSetField.SetValueWithoutNotify(bakedSet);
+            RefreshPreview();
+            RefreshFreshnessBadge();
+            RefreshMergeGroupSection();
+        }
+
+        private void RefreshMergeGroupSection()
+        {
+            RigAsset sectionRig = rigField.value as RigAsset;
+            ClipSetAsset sectionClipSet = clipSetField.value as ClipSetAsset;
+            int groupCount = mergeGroupRows.Refresh(sectionRig, sectionClipSet, previewSetField.value as VatTextureSetAsset);
+            mergeGroupRows.parent.parent.style.display = groupCount > 0 || mergeGroupRows.childCount > 0
+                ? DisplayStyle.Flex
+                : DisplayStyle.None;
+            deathClipGenerator.Refresh(sectionRig, sectionClipSet);
+        }
+
         private void OnPreviewSetFieldChanged(ChangeEvent<Object> changeEvent)
         {
             RefreshPreview();
@@ -510,12 +564,21 @@ namespace DotsAnimationToolkit.Editor
         private void RefreshResolvedSources(bool rebuildPreview)
         {
             RigAsset rig = rigField.value as RigAsset;
+            RefreshMergeGroupSection();
             List<VatBakeSource> sources;
             string failureMessage;
             if (!VatBakeSourceResolver.TryResolve(rig, out sources, out failureMessage))
             {
                 resolvedSources = null;
                 resolvedSourceFailureMessage = failureMessage;
+                if (IsMergeGroupOnlyRig(rig, failureMessage) && clipSetField.value != null)
+                {
+                    ToolkitChrome.SetStatus(
+                        resolvedSourceLabel, "Baking merge groups only: this rig has no skinned mesh.", ToolkitStatusTone.Neutral);
+                    UpdateResolvedSourceBadge(false);
+                    RefreshPreview();
+                    return;
+                }
                 bool lacksSkinnedMesh = failureMessage != null
                     && failureMessage.IndexOf("no skinned mesh", System.StringComparison.OrdinalIgnoreCase) >= 0;
                 // The asset-bar badge already names the problem; the footer only says what to do.

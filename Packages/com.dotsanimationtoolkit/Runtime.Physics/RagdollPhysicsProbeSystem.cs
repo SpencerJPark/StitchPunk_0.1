@@ -53,7 +53,8 @@ namespace DotsAnimationToolkit.Physics
                 collisionWorld = physicsWorldSingleton.CollisionWorld,
                 worldGravity = config.worldGravity,
                 probeDistance = math.max(config.contactProbeRadius, MinimumProbeDistance),
-                ragdollFrozenLookup = SystemAPI.GetComponentLookup<RagdollFrozen>(true)
+                ragdollFrozenLookup = SystemAPI.GetComponentLookup<RagdollFrozen>(true),
+                ragdollRigConfigLookup = SystemAPI.GetComponentLookup<RagdollRigConfig>(true)
             };
             state.Dependency = probeJob.ScheduleParallel(state.Dependency);
         }
@@ -70,6 +71,7 @@ namespace DotsAnimationToolkit.Physics
         public float probeDistance;
 
         [ReadOnly] public ComponentLookup<RagdollFrozen> ragdollFrozenLookup;
+        [ReadOnly] public ComponentLookup<RagdollRigConfig> ragdollRigConfigLookup;
 
         private void Execute(Entity actorEntity, in DynamicBuffer<RagdollBody> bodyElements, ref DynamicBuffer<RagdollWorldContact> worldContacts)
         {
@@ -96,19 +98,26 @@ namespace DotsAnimationToolkit.Physics
 
                 quaternion boxWorldOrientation = math.mul(body.state.orientation, body.parameters.boxRotation);
 
-                bool hitFound = collisionWorld.BoxCast(
+                // A unit's own collider (and a neighbour's) is not the world: a body starts inside it and would be thrown out.
+                ClosestHitIgnoringRagdollActorsCollector hitCollector = new ClosestHitIgnoringRagdollActorsCollector
+                {
+                    ragdollRigConfigLookup = ragdollRigConfigLookup,
+                    closestFraction = 1f
+                };
+                collisionWorld.BoxCastCustom(
                     body.state.position,
                     boxWorldOrientation,
                     body.parameters.boxHalfExtents,
                     castDirection,
                     probeDistance,
-                    out ColliderCastHit hitInfo,
+                    ref hitCollector,
                     CollisionFilter.Default);
 
-                if (!hitFound)
+                if (hitCollector.hitCount == 0)
                 {
                     continue;
                 }
+                ColliderCastHit hitInfo = hitCollector.closestHit;
 
                 worldContacts.Add(new RagdollWorldContact
                 {
@@ -130,6 +139,30 @@ namespace DotsAnimationToolkit.Physics
                     restitution = body.parameters.restitution,
                     friction = body.parameters.friction
                 });
+            }
+        }
+
+        private struct ClosestHitIgnoringRagdollActorsCollector : ICollector<ColliderCastHit>
+        {
+            [ReadOnly] public ComponentLookup<RagdollRigConfig> ragdollRigConfigLookup;
+            public ColliderCastHit closestHit;
+            public float closestFraction;
+            public int hitCount;
+
+            public bool EarlyOutOnFirstHit => false;
+            public float MaxFraction => closestFraction;
+            public int NumHits => hitCount;
+
+            public bool AddHit(ColliderCastHit hit)
+            {
+                if (ragdollRigConfigLookup.HasComponent(hit.Entity))
+                {
+                    return false;
+                }
+                closestFraction = hit.Fraction;
+                closestHit = hit;
+                hitCount = 1;
+                return true;
             }
         }
 

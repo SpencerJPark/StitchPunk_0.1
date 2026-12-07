@@ -716,3 +716,41 @@ Open after Wave 2:
 - A sampled, animated scale on a merged bone is not kept through a ragdoll (the rest scale is used).
 - Two rig targets on one node get two bones; followers and parent lookups see only the first.
 
+
+### Build log, first Editor block (2026-12-06, commits c7b42688 and 507ff1cc)
+
+Content and bake, on `Assets/Scenes/TestArea.unity` with two citizens:
+
+- Filler garment sheets and five merge groups written by `CitizenFillerSheets` (Jacket 5 targets + 3 other pieces,
+  Trousers 5 + 1, Feet 2, Hands 2, Eyebrows 2). The bake wrote five group parts (Jacket 5 bones / 32 vertices,
+  Trousers 5 / 24, the other three 2 / 8), 55 clip ranges, and a merged material per group with `_VatEnabled` = 1.
+- A unit's `LinkedEntityGroup` went from 39 entities to 25. 16 bones, 11 ragdoll bodies, 4 followers.
+- Tests in the Editor: 33 EditMode and 32 PlayMode (every ragdoll and merged fixture) pass.
+
+Defects found by running it, both fixed:
+
+- `ApplyRagdollJob` could not be scheduled when no pose-row store exists (seven older ragdoll fixtures failed).
+  The texel array is now marked as allowed to be unassigned.
+- A merged ragdoll's bodies flew tens of metres. A merged root body has no node, so the capture and solve jobs
+  found no billboard frame and simulated in the world XY plane while the bodies were seeded in the tilted
+  billboard plane. Both jobs now take the frame from the merged root's world rotation. After the fix the bodies
+  collapse in place and come to rest (velocities 0 by step 60).
+
+Deviations and facts for later waves:
+
+- G5: the stage has an `_VatEnabled` input (default 0 on `2DPaintedShader` and `2DShader`, 1 on
+  `ToolkitVatCrowdUnlit`, which was converted in place). A material without it set passes the vertex through.
+- Plain groups (MV-D17) are baked as VAT like the others: nothing drew them otherwise.
+- `RightJacketInside` uses `2DShader` in the prefab but rides the Jacket group's material once merged.
+- The citizen draws white in play: every citizen material has no texture and the tint arrives at runtime (G1).
+- G4 needs no code: the game does not save corpses (`PersistentSaveSystem.cs:24-27`, query `.WithDisabled<Dead>()`;
+  line 176 "Dead minions are skipped; they despawn on reload"). If corpses are ever saved, capture needs a way to
+  take a row and write it from restored body states instead of seeding them.
+
+Open after this block:
+
+- A ragdoll switched on by hand was shoved hard by the unit's own physics collider (bodies settled only after
+  the collider was removed). Whether the real death path already removes it is being checked in G2.
+- The kill-frame captures taken in this block are not usable (the first unit was thrown by its collider, the
+  camera framing was poor). The match of the frame before and the first ragdoll frame is not yet shown.
+- The game's `RagdollReviveSystem` switches a hand-enabled ragdoll off on a living unit; tests by hand disable it.

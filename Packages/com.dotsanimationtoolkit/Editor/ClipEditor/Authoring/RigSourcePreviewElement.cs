@@ -86,9 +86,163 @@ namespace DotsAnimationToolkit.Editor
 
             cameraNavigation.Rig = cameraRig;
             cameraNavigation.AttachTo(viewportImage);
+            AttachPiecePicking();
 
             RegisterCallback<AttachToPanelEvent>(attachEvent => EditorApplication.update += Tick);
             RegisterCallback<DetachFromPanelEvent>(detachEvent => EditorApplication.update -= Tick);
+        }
+
+        /// <summary>Raised on a plain left click with the node path of the front-most piece under the pointer.</summary>
+        public event Action<string> PiecePicked;
+
+        private const float ClickMoveTolerancePixels = 4f;
+
+        // Observes the same events the orbit gesture uses without consuming them, so a drag still orbits.
+        private void AttachPiecePicking()
+        {
+            Vector2 pressPosition = Vector2.zero;
+            bool pressArmed = false;
+            viewportImage.RegisterCallback<PointerDownEvent>(downEvent =>
+            {
+                pressArmed = downEvent.button == 0 && downEvent.clickCount < 2;
+                pressPosition = downEvent.localPosition;
+            });
+            viewportImage.RegisterCallback<PointerUpEvent>(upEvent =>
+            {
+                bool wasClick = pressArmed && upEvent.button == 0
+                    && Vector2.Distance(pressPosition, upEvent.localPosition) < ClickMoveTolerancePixels;
+                pressArmed = false;
+                if (!wasClick || PiecePicked == null)
+                {
+                    return;
+                }
+                string pickedPath = PickNodePathAt(upEvent.localPosition);
+                if (!string.IsNullOrEmpty(pickedPath))
+                {
+                    PiecePicked(pickedPath);
+                }
+            });
+        }
+
+        // Nearest triangle hit along the camera ray wins, so layered cutout quads resolve to the top one.
+        private string PickNodePathAt(Vector2 localPosition)
+        {
+            if (renderUtility == null || prefabCopyRoot == null)
+            {
+                return null;
+            }
+            Rect viewportRect = viewportImage.contentRect;
+            if (viewportRect.width < 1f || viewportRect.height < 1f)
+            {
+                return null;
+            }
+
+            float normalizedX = (localPosition.x - viewportRect.x) / viewportRect.width;
+            float normalizedY = 1f - (localPosition.y - viewportRect.y) / viewportRect.height;
+            if (normalizedX < 0f || normalizedX > 1f || normalizedY < 0f || normalizedY > 1f)
+            {
+                return null;
+            }
+
+            cameraRig.ApplyTo(renderUtility.camera);
+            Ray pointerRay = renderUtility.camera.ViewportPointToRay(new Vector3(normalizedX, normalizedY, 0f));
+
+            string nearestPath = null;
+            float nearestDistance = float.MaxValue;
+            foreach (KeyValuePair<string, PreviewNode> nodeEntry in nodesBySourcePath)
+            {
+                Renderer candidate = nodeEntry.Value.CopiedRenderer;
+                if (candidate == null || !candidate.enabled || !candidate.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+                float boundsDistance;
+                if (!candidate.bounds.IntersectRay(pointerRay, out boundsDistance))
+                {
+                    continue;
+                }
+
+                float hitDistance;
+                if (!TryRayHitRendererMesh(pointerRay, candidate, boundsDistance, out hitDistance))
+                {
+                    continue;
+                }
+                if (hitDistance < nearestDistance)
+                {
+                    nearestDistance = hitDistance;
+                    nearestPath = nodeEntry.Key;
+                }
+            }
+            return nearestPath;
+        }
+
+        private static bool TryRayHitRendererMesh(Ray ray, Renderer candidate, float boundsDistance, out float hitDistance)
+        {
+            hitDistance = boundsDistance;
+            Mesh mesh = null;
+            if (candidate is SkinnedMeshRenderer skinned)
+            {
+                mesh = skinned.sharedMesh;
+            }
+            else
+            {
+                MeshFilter filter = candidate.GetComponent<MeshFilter>();
+                mesh = filter != null ? filter.sharedMesh : null;
+            }
+            // Without readable geometry the bounds hit is the best answer available.
+            if (mesh == null || !mesh.isReadable)
+            {
+                return true;
+            }
+
+            Matrix4x4 localToWorld = candidate.transform.localToWorldMatrix;
+            Vector3[] vertices = mesh.vertices;
+            int[] triangles = mesh.triangles;
+            bool hasHit = false;
+            float nearest = float.MaxValue;
+            for (int triangleIndex = 0; triangleIndex + 2 < triangles.Length; triangleIndex += 3)
+            {
+                Vector3 cornerA = localToWorld.MultiplyPoint3x4(vertices[triangles[triangleIndex]]);
+                Vector3 cornerB = localToWorld.MultiplyPoint3x4(vertices[triangles[triangleIndex + 1]]);
+                Vector3 cornerC = localToWorld.MultiplyPoint3x4(vertices[triangles[triangleIndex + 2]]);
+                float distance;
+                if (TryRayHitTriangle(ray, cornerA, cornerB, cornerC, out distance) && distance < nearest)
+                {
+                    nearest = distance;
+                    hasHit = true;
+                }
+            }
+            hitDistance = nearest;
+            return hasHit;
+        }
+
+        // Moller-Trumbore, double sided.
+        private static bool TryRayHitTriangle(Ray ray, Vector3 cornerA, Vector3 cornerB, Vector3 cornerC, out float distance)
+        {
+            distance = 0f;
+            Vector3 edgeAB = cornerB - cornerA;
+            Vector3 edgeAC = cornerC - cornerA;
+            Vector3 directionCrossEdge = Vector3.Cross(ray.direction, edgeAC);
+            float determinant = Vector3.Dot(edgeAB, directionCrossEdge);
+            if (Mathf.Abs(determinant) < 1e-8f)
+            {
+                return false;
+            }
+            float inverseDeterminant = 1f / determinant;
+            Vector3 originToA = ray.origin - cornerA;
+            float barycentricU = Vector3.Dot(originToA, directionCrossEdge) * inverseDeterminant;
+            if (barycentricU < 0f || barycentricU > 1f)
+            {
+                return false;
+            }
+            Vector3 originCrossEdge = Vector3.Cross(originToA, edgeAB);
+            float barycentricV = Vector3.Dot(ray.direction, originCrossEdge) * inverseDeterminant;
+            if (barycentricV < 0f || barycentricU + barycentricV > 1f)
+            {
+                return false;
+            }
+            distance = Vector3.Dot(edgeAC, originCrossEdge) * inverseDeterminant;
+            return distance > 0f;
         }
 
         /// <summary>Re-points the preview at a prefab, or clears it when given null.</summary>

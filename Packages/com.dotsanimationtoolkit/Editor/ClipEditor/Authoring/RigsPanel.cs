@@ -48,6 +48,7 @@ namespace DotsAnimationToolkit.Editor
         private VisualElement candidateContainer;
         private Label resultLabel;
         private RigSourcePreviewElement preview;
+        private RigMergeGroupsElement mergeGroupsSection;
         private CandidateRow focusedRow;
         private VisualElement targetCard;
         private Label targetNameLabel;
@@ -411,6 +412,10 @@ namespace DotsAnimationToolkit.Editor
             targetCard.style.display = DisplayStyle.None;
             editorContent.Add(targetCard);
 
+            mergeGroupsSection = new RigMergeGroupsElement();
+            mergeGroupsSection.style.flexShrink = 0f;
+            editorContent.Add(mergeGroupsSection);
+
             targetsColumn.Add(editorContent);
 
             targetsColumn.Add(ToolkitChrome.MakeStatusRow(out resultLabel, out _, true));
@@ -434,6 +439,13 @@ namespace DotsAnimationToolkit.Editor
 
             preview = new RigSourcePreviewElement();
             preview.style.flexGrow = 1f;
+            preview.PiecePicked += nodePath =>
+            {
+                if (mergeGroupsSection != null && mergeGroupsSection.PickPiecesEnabled)
+                {
+                    mergeGroupsSection.AddPieceToSelectedGroup(nodePath);
+                }
+            };
             previewPane.Add(preview);
 
             return previewPane;
@@ -660,6 +672,7 @@ namespace DotsAnimationToolkit.Editor
             RefreshTargetCard();
 
             preview.ShowPrefab(rig != null ? rig.sourcePrefab : null);
+            mergeGroupsSection.SetRig(rig);
 
             if (rig == null)
             {

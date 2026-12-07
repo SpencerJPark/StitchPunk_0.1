@@ -41,10 +41,11 @@ public partial struct FakeRagdollPoseSystem : ISystem
         EntityCommandBuffer commandBuffer = new EntityCommandBuffer(Allocator.Temp);
 
         foreach ((RefRW<FakeRagdollRig> fakeRagdollRig, RefRO<FakeRagdoll> fakeRagdoll,
-                     EnabledRefRW<FakeRagdoll> fakeRagdollEnabled, DynamicBuffer<FakeRagdollLimb> limbs)
+                     EnabledRefRW<FakeRagdoll> fakeRagdollEnabled, DynamicBuffer<FakeRagdollLimb> limbs, Entity unitEntity)
                  in SystemAPI.Query<RefRW<FakeRagdollRig>, RefRO<FakeRagdoll>, EnabledRefRW<FakeRagdoll>,
-                     DynamicBuffer<FakeRagdollLimb>>())
+                     DynamicBuffer<FakeRagdollLimb>>().WithEntityAccess())
         {
+            bool isMergedUnit = SystemAPI.HasComponent<MergedRig>(unitEntity);
             Entity visualEntity = fakeRagdollRig.ValueRO.visual;
             if (!SystemAPI.HasComponent<LocalTransform>(visualEntity)) continue;
 
@@ -53,7 +54,7 @@ public partial struct FakeRagdollPoseSystem : ISystem
 
             if (fakeRagdoll.ValueRO.phase == FakeRagdollPhase.Restoring)
             {
-                ApplyPose(ref state, ref commandBuffer, visualEntity, fakeRagdollRig.ValueRO.visualRestMatrix, limbs, 0f, 0f);
+                ApplyPose(ref state, ref commandBuffer, visualEntity, fakeRagdollRig.ValueRO.visualRestMatrix, limbs, 0f, 0f, isMergedUnit);
                 fakeRagdollRig.ValueRW.restCaptured = false;
                 fakeRagdollEnabled.ValueRW = false;
                 continue;
@@ -73,7 +74,7 @@ public partial struct FakeRagdollPoseSystem : ISystem
             else if (fakeRagdoll.ValueRO.phase == FakeRagdollPhase.Lying)
                 flailStrength = LYING_FLAIL_STRENGTH * math.saturate(1f - fakeRagdoll.ValueRO.phaseSeconds / LYING_FLAIL_FADE_SECONDS);
 
-            ApplyPose(ref state, ref commandBuffer, visualEntity, toppledMatrix, limbs, flailStrength, elapsedSeconds);
+            ApplyPose(ref state, ref commandBuffer, visualEntity, toppledMatrix, limbs, flailStrength, elapsedSeconds, isMergedUnit);
         }
 
         commandBuffer.Playback(state.EntityManager);
@@ -96,12 +97,15 @@ public partial struct FakeRagdollPoseSystem : ISystem
     }
 
     private void ApplyPose(ref SystemState state, ref EntityCommandBuffer commandBuffer, Entity visualEntity,
-        float4x4 visualMatrix, DynamicBuffer<FakeRagdollLimb> limbs, float flailStrength, float elapsedSeconds)
+        float4x4 visualMatrix, DynamicBuffer<FakeRagdollLimb> limbs, float flailStrength, float elapsedSeconds, bool isMergedUnit)
     {
         if (SystemAPI.HasComponent<PostTransformMatrix>(visualEntity))
             SystemAPI.SetComponent(visualEntity, new PostTransformMatrix { Value = visualMatrix });
         else
             commandBuffer.AddComponent(visualEntity, new PostTransformMatrix { Value = visualMatrix });
+
+        // A merged unit has no limb entities to rotate; its baked death clip supplies the pose.
+        if (isMergedUnit) return;
 
         for (int limbIndex = 0; limbIndex < limbs.Length; limbIndex++)
         {

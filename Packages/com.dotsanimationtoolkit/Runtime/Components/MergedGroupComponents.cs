@@ -95,6 +95,13 @@ namespace DotsAnimationToolkit
 
     /// <summary>On the actor: its merged group entities, so ragdoll capture and release can set their pose row.</summary>
     [InternalBufferCapacity(0)]
+    // Baking-world only: the stripped piece the group stands for, so a game baker can copy its own per-piece data onto the group.
+    [BakingType]
+    public struct MergedGroupAnchorPiece : IComponentData
+    {
+        public Entity piece;
+    }
+
     public struct MergedGroupRef : IBufferElementData
     {
         public Entity group;
