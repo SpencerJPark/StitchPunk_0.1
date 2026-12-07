@@ -106,6 +106,6 @@ public partial struct DeathTierSelectionSystem : ISystem
 
         DynamicBuffer<AnimationCommand> animationCommands = SystemAPI.GetBuffer<AnimationCommand>(unitEntity);
         PlaybackApi.PlayAnimation(ref animationCommands,
-            SystemAPI.GetComponentEnabledRefRW<AnimationCommandPending>(unitEntity), clipKeys[clipIndex].animationKey);
+            SystemAPI.GetComponentLookup<AnimationCommandPending>().GetEnabledRefRW<AnimationCommandPending>(unitEntity), clipKeys[clipIndex].animationKey);
     }
 }

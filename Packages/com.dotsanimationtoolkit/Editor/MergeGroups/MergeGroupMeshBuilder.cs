@@ -1,11 +1,57 @@
 using System.Collections.Generic;
 using DotsAnimationToolkit.Authoring;
+using Unity.Collections;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace DotsAnimationToolkit.Editor
 {
     public static class MergeGroupMeshBuilder
     {
+        // Mesh.vertices returns nothing for a mesh asset saved non-readable; the mesh data API reads it in the Editor either way.
+        private static void ReadPieceMesh(
+            Mesh pieceMesh, out Vector3[] vertices, out Vector3[] normals, out Vector2[] uvs, out int[] triangles)
+        {
+            Mesh.MeshDataArray meshDataArray = Mesh.AcquireReadOnlyMeshData(pieceMesh);
+            try
+            {
+                Mesh.MeshData meshData = meshDataArray[0];
+                int vertexCount = meshData.vertexCount;
+                NativeArray<Vector3> vertexBuffer = new NativeArray<Vector3>(vertexCount, Allocator.Temp);
+                meshData.GetVertices(vertexBuffer);
+                vertices = vertexBuffer.ToArray();
+
+                normals = new Vector3[0];
+                if (meshData.HasVertexAttribute(VertexAttribute.Normal))
+                {
+                    NativeArray<Vector3> normalBuffer = new NativeArray<Vector3>(vertexCount, Allocator.Temp);
+                    meshData.GetNormals(normalBuffer);
+                    normals = normalBuffer.ToArray();
+                }
+
+                uvs = new Vector2[0];
+                if (meshData.HasVertexAttribute(VertexAttribute.TexCoord0))
+                {
+                    NativeArray<Vector2> uvBuffer = new NativeArray<Vector2>(vertexCount, Allocator.Temp);
+                    meshData.GetUVs(0, uvBuffer);
+                    uvs = uvBuffer.ToArray();
+                }
+
+                List<int> triangleList = new List<int>();
+                for (int subMeshIndex = 0; subMeshIndex < meshData.subMeshCount; subMeshIndex++)
+                {
+                    NativeArray<int> indexBuffer = new NativeArray<int>(meshData.GetSubMesh(subMeshIndex).indexCount, Allocator.Temp);
+                    meshData.GetIndices(indexBuffer, subMeshIndex);
+                    triangleList.AddRange(indexBuffer.ToArray());
+                }
+                triangles = triangleList.ToArray();
+            }
+            finally
+            {
+                meshDataArray.Dispose();
+            }
+        }
+
         // Vertices are root-space rest positions, so the shader's bone matrix for a frame must be
         // rootSpaceBoneMatrixAtFrame * inverse(restBoneMatrix); the clip baker applies it.
         // restBoneMatrices[boneIndex] = the member target's rest matrix in the space of rig.sourcePrefab's root.
@@ -72,9 +118,16 @@ namespace DotsAnimationToolkit.Editor
 
                 Matrix4x4 pieceRest = root.worldToLocalMatrix * pieceNode.localToWorldMatrix;
                 bool flipWinding = pieceRest.determinant < 0f;
-                Vector3[] pieceVertices = pieceMesh.vertices;
-                Vector3[] pieceNormals = pieceMesh.normals;
-                Vector2[] pieceUvs = pieceMesh.uv;
+                Vector3[] pieceVertices;
+                Vector3[] pieceNormals;
+                Vector2[] pieceUvs;
+                int[] pieceTriangles;
+                ReadPieceMesh(pieceMesh, out pieceVertices, out pieceNormals, out pieceUvs, out pieceTriangles);
+                if (pieceVertices.Length == 0)
+                {
+                    failureReason = "Piece '" + piece.nodePath + "' has a mesh with no vertices.";
+                    return false;
+                }
                 int firstVertex = positions.Count;
                 for (int vertexIndex = 0; vertexIndex < pieceVertices.Length; vertexIndex++)
                 {
@@ -87,7 +140,6 @@ namespace DotsAnimationToolkit.Editor
                     boneWeightChannel.Add(new Vector4(1f, 0f, 0f, 0f));
                 }
 
-                int[] pieceTriangles = pieceMesh.triangles;
                 for (int triangleStart = 0; triangleStart + 2 < pieceTriangles.Length; triangleStart += 3)
                 {
                     triangles.Add(firstVertex + pieceTriangles[triangleStart]);

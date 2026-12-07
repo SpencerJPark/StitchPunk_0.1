@@ -44,6 +44,102 @@
             {
                 "name": "GetUp",
                 "animationKey": 21111842
+            },
+            {
+                "name": "Death_0_0",
+                "animationKey": 613343930
+            },
+            {
+                "name": "Death_0_1",
+                "animationKey": 171802887
+            },
+            {
+                "name": "Death_0_2",
+                "animationKey": 3855139677
+            },
+            {
+                "name": "Death_1_0",
+                "animationKey": 2303930094
+            },
+            {
+                "name": "Death_1_1",
+                "animationKey": 2919385054
+            },
+            {
+                "name": "Death_1_2",
+                "animationKey": 4259265933
+            },
+            {
+                "name": "Death_2_0",
+                "animationKey": 60658703
+            },
+            {
+                "name": "Death_2_1",
+                "animationKey": 4065380435
+            },
+            {
+                "name": "Death_2_2",
+                "animationKey": 1248436599
+            },
+            {
+                "name": "Death_3_0",
+                "animationKey": 3302986213
+            },
+            {
+                "name": "Death_3_1",
+                "animationKey": 2560478044
+            },
+            {
+                "name": "Death_3_2",
+                "animationKey": 2044047319
+            },
+            {
+                "name": "Death_4_0",
+                "animationKey": 230695181
+            },
+            {
+                "name": "Death_4_1",
+                "animationKey": 3770808678
+            },
+            {
+                "name": "Death_4_2",
+                "animationKey": 3446026035
+            },
+            {
+                "name": "Death_5_0",
+                "animationKey": 697750151
+            },
+            {
+                "name": "Death_5_1",
+                "animationKey": 12643158
+            },
+            {
+                "name": "Death_5_2",
+                "animationKey": 3092135631
+            },
+            {
+                "name": "Death_6_0",
+                "animationKey": 1030831377
+            },
+            {
+                "name": "Death_6_1",
+                "animationKey": 1925597528
+            },
+            {
+                "name": "Death_6_2",
+                "animationKey": 2962181076
+            },
+            {
+                "name": "Death_7_0",
+                "animationKey": 843805644
+            },
+            {
+                "name": "Death_7_1",
+                "animationKey": 2622355971
+            },
+            {
+                "name": "Death_7_2",
+                "animationKey": 3678139516
             }
         ],
         "generatedConstantsPath": "Assets/Generated/DotsAnimationToolkit/AnimNames.cs"

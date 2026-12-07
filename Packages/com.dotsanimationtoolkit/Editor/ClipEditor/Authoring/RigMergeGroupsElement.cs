@@ -49,23 +49,30 @@ namespace DotsAnimationToolkit.Editor
             VisualElement header = ToolkitChrome.MakePaneHeader("Merge groups", out _, out VisualElement headerActions);
             headerActions.Add(ToolkitChrome.MakeSecondaryAction(
                 AddEmptyGroup, "Toolbar Plus", "Add an empty merge group", "Add group"));
-            headerActions.Add(ToolkitChrome.MakePrimaryAction(
+            headerActions.Add(ToolkitChrome.MakeSecondaryAction(
                 SuggestGroups, "d_Refresh", "Propose one group per material shared by two or more renderers", "Suggest groups"));
             Add(header);
 
+            // The section scrolls inside itself so a long piece list never squeezes the targets list above it.
+            ScrollView body = new ScrollView(ScrollViewMode.Vertical) { name = "rig-merge-body" };
+            body.style.flexGrow = 1f;
+            body.style.flexShrink = 1f;
+            Add(body);
+
+
             emptyHintLabel = ToolkitChrome.MakeHint(
                 "Pieces that share a material can bake into one mesh. Suggest groups finds them from the source prefab.");
-            Add(emptyHintLabel);
+            body.Add(emptyHintLabel);
 
             groupListContainer = new VisualElement { name = "rig-merge-group-list" };
             groupListContainer.style.flexShrink = 0f;
-            Add(groupListContainer);
+            body.Add(groupListContainer);
 
             membersTitleLabel = ToolkitChrome.MakeHeading(string.Empty);
-            Add(membersTitleLabel);
+            body.Add(membersTitleLabel);
             membersContainer = new VisualElement { name = "rig-merge-member-list" };
             membersContainer.style.flexShrink = 0f;
-            Add(membersContainer);
+            body.Add(membersContainer);
 
             addPieceRow = new VisualElement { name = "rig-merge-add-piece-row" };
             addPieceRow.style.flexDirection = FlexDirection.Row;
@@ -73,25 +80,23 @@ namespace DotsAnimationToolkit.Editor
             addPieceButton = ToolkitChrome.MakeSecondaryAction(
                 OpenAddPieceMenu, "Toolbar Plus", "Add a piece of the source prefab to the selected group", "Add piece");
             addPieceRow.Add(addPieceButton);
-            pickPiecesToggle = new Toggle("Pick pieces")
-            {
-                tooltip = "Click a piece in the preview to add it to the selected group."
-            };
+            pickPiecesToggle = new Toggle();
             pickPiecesToggle.RegisterValueChangedCallback(changeEvent =>
             {
                 pickPiecesEnabled = changeEvent.newValue;
                 RefreshPickHint();
             });
-            addPieceRow.Add(pickPiecesToggle);
-            Add(addPieceRow);
+            body.Add(addPieceRow);
+            body.Add(ToolkitChrome.MakePropertyRow(
+                "Pick pieces in preview", pickPiecesToggle, "Click a piece in the preview to add it to the selected group."));
             pickHintLabel = ToolkitChrome.MakeHint("Click a piece in the preview to add it.");
             pickHintLabel.name = "rig-merge-pick-hint";
             pickHintLabel.style.display = DisplayStyle.None;
-            Add(pickHintLabel);
+            body.Add(pickHintLabel);
 
             refusalContainer = new VisualElement { name = "rig-merge-refusals" };
             refusalContainer.style.flexShrink = 0f;
-            Add(refusalContainer);
+            body.Add(refusalContainer);
 
             forceLayeredToggle = new Toggle { name = "rig-merge-force-layered-toggle" };
             forceLayeredToggle.RegisterValueChangedCallback(changeEvent =>
@@ -105,7 +110,7 @@ namespace DotsAnimationToolkit.Editor
                 rig.forceLayeredForm = changeEvent.newValue;
                 CommitRigEdit(false);
             });
-            Add(ToolkitChrome.MakePropertyRow(
+            body.Add(ToolkitChrome.MakePropertyRow(
                 "Draw layered (do not merge)", forceLayeredToggle, "Keeps every piece as its own layer even when groups exist."));
 
             SetRig(null);
@@ -485,6 +490,7 @@ namespace DotsAnimationToolkit.Editor
             TextField nameField = new TextField { value = group.displayName, tooltip = "Group name" };
             nameField.style.flexGrow = 1f;
             nameField.style.flexShrink = 1f;
+            nameField.style.flexBasis = 0f;
             nameField.style.minWidth = 40f;
             nameField.RegisterCallback<FocusOutEvent>(focusEvent =>
             {
@@ -508,6 +514,7 @@ namespace DotsAnimationToolkit.Editor
             };
             materialField.style.flexGrow = 1f;
             materialField.style.flexShrink = 1f;
+            materialField.style.flexBasis = 0f;
             materialField.style.minWidth = 60f;
             materialField.RegisterValueChangedCallback(changeEvent =>
             {

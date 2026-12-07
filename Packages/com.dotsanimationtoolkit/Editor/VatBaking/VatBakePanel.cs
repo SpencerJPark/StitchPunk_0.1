@@ -525,7 +525,13 @@ namespace DotsAnimationToolkit.Editor
         {
             RigAsset sectionRig = rigField.value as RigAsset;
             ClipSetAsset sectionClipSet = clipSetField.value as ClipSetAsset;
-            int groupCount = mergeGroupRows.Refresh(sectionRig, sectionClipSet, previewSetField.value as VatTextureSetAsset);
+            // An empty preview field must not make baked groups read "not baked": the clip set knows its own set.
+            VatTextureSetAsset bakedSet = previewSetField.value as VatTextureSetAsset;
+            if (bakedSet == null && sectionClipSet != null)
+            {
+                bakedSet = sectionClipSet.vatTextures;
+            }
+            int groupCount = mergeGroupRows.Refresh(sectionRig, sectionClipSet, bakedSet);
             mergeGroupRows.parent.parent.style.display = groupCount > 0 || mergeGroupRows.childCount > 0
                 ? DisplayStyle.Flex
                 : DisplayStyle.None;

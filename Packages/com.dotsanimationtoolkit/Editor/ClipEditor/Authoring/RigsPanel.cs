@@ -414,6 +414,7 @@ namespace DotsAnimationToolkit.Editor
 
             mergeGroupsSection = new RigMergeGroupsElement();
             mergeGroupsSection.style.flexShrink = 0f;
+            mergeGroupsSection.style.maxHeight = Length.Percent(45f);
             editorContent.Add(mergeGroupsSection);
 
             targetsColumn.Add(editorContent);
