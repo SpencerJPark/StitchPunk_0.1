@@ -6,8 +6,7 @@ area: Units, Texture Packer
 ---
 
 ## Goal
-Confirm the SDF Unit Sheets build (spec: [SdfUnitSheets_System.md](SdfUnitSheets_System.md)) on branch `spec/sdf-unit-sheets`
-(not merged). The head and hair sheets are now half-resolution distance fields baked by the Texture Packer tab, and both
+Confirm the SDF Unit Sheets build (spec: [SdfUnitSheets_System.md](SdfUnitSheets_System.md)) (merged to main 2026-12-06). The head and hair sheets are now half-resolution distance fields baked by the Texture Packer tab, and both
 `MaleHead` prefabs hold the SDF materials. Captures: `Tasks/Captures/SdfUnitSheets_2026-12-06/`.
 
 ## Read this first
@@ -66,8 +65,7 @@ distance in source pixels (all 64 slices):
 - `HairSdfArray` stays BC7. It was re-baked with the corner fit only.
 - Picture: `Tasks/Captures/SdfUnitSheets_2026-12-06/blood_original_bc7_uncompressed.png` (original, first build, now).
   It is rendered offline from the sheet data (the BC7 column is decoded from Unity's own import), not an Editor capture.
-- [ ] Not yet seen in the Editor: open `SdfCompare.unity`, look at the bloody-mouth pair up close, and rerun
-      `SignedDistanceFieldMathTests` (the bake changed).
+- [x] Seen in the Editor 2026-12-06 after the merge to main: the bloody-mouth pair in `SdfCompare.unity` (`Tasks/Captures/SdfSpike_2026-12-05/scene/head_bloody_after_mask_fix_2026-12-06.png`, left now, right SDF). The blood shape matches, with slightly softer corners. The distance-field EditMode fixtures pass. The owner has not looked yet.
 
 ## Not done as the spec wrote it
 - **Captures are from `GrassSandbox.unity`, not `Game.unity`.** `Game.unity` has no world content and `CampLoop.unity`
