@@ -2,6 +2,7 @@
 
 using Unity.Burst;
 using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Transforms;
@@ -78,7 +79,8 @@ namespace DotsAnimationToolkit
         [ReadOnly] public ComponentLookup<RagdollFrozen> ragdollFrozenLookup;
         public bool poseRowStoreExists;
         // Each actor writes only its own pose row, so parallel writes never overlap.
-        [NativeDisableParallelForRestriction] public NativeArray<float4> poseRowTexels;
+        // Container safety is off as well: a world with no pose-row store passes a default array, which a job may not otherwise hold.
+        [NativeDisableParallelForRestriction] [NativeDisableContainerSafetyRestriction] public NativeArray<float4> poseRowTexels;
 
         private void Execute(Entity actorEntity, in DynamicBuffer<RagdollBody> bodyElements)
         {
