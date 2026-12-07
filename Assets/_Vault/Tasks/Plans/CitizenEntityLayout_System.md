@@ -558,3 +558,20 @@ tool reports up to 42% because the head now has art where it had a flat tint, so
 - Not seen: east-facing head art, zombify, bloody mouth on a live citizen, far zoom.
 - Next cuts: fold Eyes and Mouth into the head (blink becomes a slice slot write, 15 to 13), E3 empty
   transforms (13 to about 11), S3.
+
+### Owner input, 2026-12-07: six views, quads shuffle per view
+
+Planned views: forward, left side, back left, backwards, back right, right side. The arrays already hold
+them. Per view the head parts are remixed: quads move, change depth order, flip, or hide, and the head needs
+a second ear. **The head's quad layout is therefore per-view data, never baked into one fixed mesh.**
+
+Design that follows (not built):
+
+- The mesh stops carrying positions. It is N unit quads tagged with a slot (add slot 8, second ear, reading
+  the ear array).
+- The material holds a layout table: for each view and slot, centre, size (negative width = flipped), depth,
+  slice offset, and size 0 = hidden. The vertex shader places each quad from the table.
+- One per-instance number picks the view. A facing change is one write; mesh, material and batch stay the same.
+- `MergedHeadBuilder` fills the table from one authored head layout per view (six posed copies of the
+  `MaleHead` pieces), so moving a quad is done by moving it in the prefab and re-running the builder.
+- Eyes and Mouth must move with the view too. That is a second reason to fold them into the head as slots.
