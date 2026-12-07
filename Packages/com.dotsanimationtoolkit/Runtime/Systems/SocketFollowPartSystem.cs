@@ -29,11 +29,23 @@ namespace DotsAnimationToolkit
         private ComponentLookup<RagdollActor> ragdollActorLookup;
         private BufferLookup<RagdollBody> ragdollBodyLookup;
         private ComponentLookup<TargetPose> targetPoseLookup;
+        private BufferLookup<FollowedBonePose> followedBonePoseLookup;
+        private ComponentLookup<FollowedBoneSampleState> followedBoneSampleStateLookup;
+        private ComponentLookup<AnimVisible> animVisibleLookup;
+        private ComponentLookup<SampleSettings> sampleSettingsLookup;
+        private ComponentLookup<AnimLod> animLodLookup;
+        private float previousElapsedTime;
 
         [BurstCompile]
         public void OnCreate(ref SystemState state)
         {
             state.RequireForUpdate<SocketFollow>();
+            previousElapsedTime = 0f;
+            followedBonePoseLookup = state.GetBufferLookup<FollowedBonePose>(true);
+            followedBoneSampleStateLookup = state.GetComponentLookup<FollowedBoneSampleState>(true);
+            animVisibleLookup = state.GetComponentLookup<AnimVisible>(true);
+            sampleSettingsLookup = state.GetComponentLookup<SampleSettings>(true);
+            animLodLookup = state.GetComponentLookup<AnimLod>(true);
             clipRegistryLookup = state.GetComponentLookup<ClipRegistry>(true);
             playbackLayerLookup = state.GetBufferLookup<PlaybackLayer>(true);
             mergedRigLookup = state.GetComponentLookup<MergedRig>(true);
@@ -53,10 +65,36 @@ namespace DotsAnimationToolkit
             ragdollActorLookup.Update(ref state);
             ragdollBodyLookup.Update(ref state);
             targetPoseLookup.Update(ref state);
+            followedBonePoseLookup.Update(ref state);
+            followedBoneSampleStateLookup.Update(ref state);
+            animVisibleLookup.Update(ref state);
+            sampleSettingsLookup.Update(ref state);
+            animLodLookup.Update(ref state);
+
+            float currentElapsedTime = (float)SystemAPI.Time.ElapsedTime;
+            float defaultSampleRateHz = 0f;
+            if (SystemAPI.TryGetSingleton(out AnimationToolkitConfig toolkitConfig))
+            {
+                defaultSampleRateHz = toolkitConfig.defaultSampleRateHz;
+            }
+
+            SampleFollowedBonesJob sampleJob = new SampleFollowedBonesJob
+            {
+                previousElapsedTime = previousElapsedTime,
+                currentElapsedTime = currentElapsedTime,
+                defaultSampleRateHz = defaultSampleRateHz,
+                animLodLookup = animLodLookup,
+                actorPoseRowLookup = actorPoseRowLookup
+            };
+            state.Dependency = sampleJob.ScheduleParallel(state.Dependency);
 
             bool hasPoseRowStore = SystemAPI.TryGetSingleton(out PoseRowStore poseRowStore);
             SocketFollowPartJob followJob = new SocketFollowPartJob
             {
+                followedBonePoseLookup = followedBonePoseLookup,
+                followedBoneSampleStateLookup = followedBoneSampleStateLookup,
+                animVisibleLookup = animVisibleLookup,
+                sampleSettingsLookup = sampleSettingsLookup,
                 clipRegistryLookup = clipRegistryLookup,
                 playbackLayerLookup = playbackLayerLookup,
                 mergedRigLookup = mergedRigLookup,
@@ -68,6 +106,77 @@ namespace DotsAnimationToolkit
                 poseRowTexels = hasPoseRowStore ? poseRowStore.texels : default
             };
             state.Dependency = followJob.ScheduleParallel(state.Dependency);
+
+            previousElapsedTime = currentElapsedTime;
+        }
+    }
+
+    // Samples each followed bone once per actor on the body's own tick predicate, so followers step with their body.
+    [BurstCompile]
+    [WithAll(typeof(AnimVisible))]
+    internal partial struct SampleFollowedBonesJob : IJobEntity
+    {
+        public float previousElapsedTime;
+        public float currentElapsedTime;
+        public float defaultSampleRateHz;
+        [ReadOnly] public ComponentLookup<AnimLod> animLodLookup;
+        [ReadOnly] public ComponentLookup<ActorPoseRow> actorPoseRowLookup;
+
+        private void Execute(
+            Entity actorEntity,
+            in MergedRig mergedRig,
+            in ClipRegistry clipRegistry,
+            in DynamicBuffer<PlaybackLayer> layers,
+            in SampleSettings sampleSettings,
+            ref DynamicBuffer<FollowedBonePose> followedBones,
+            ref FollowedBoneSampleState sampleState)
+        {
+            sampleState.sampledThisFrame = 0;
+
+            // Pose-row actors are read from the row by the follower, every frame.
+            if (actorPoseRowLookup.HasComponent(actorEntity) && actorPoseRowLookup[actorEntity].row >= 0)
+            {
+                return;
+            }
+
+            byte lodLevel = animLodLookup.HasComponent(actorEntity) ? animLodLookup[actorEntity].level : (byte)0;
+            float requestedRateHz = sampleSettings.rateHz > 0f ? sampleSettings.rateHz : defaultSampleRateHz;
+            float effectiveRateHz = AnimationLodResolver.EffectiveSampleRateHz(lodLevel, requestedRateHz);
+            bool shouldSample = ClipSampler.ShouldSample(
+                previousElapsedTime, currentElapsedTime, effectiveRateHz, sampleSettings.phase01);
+            if (!shouldSample && sampleState.hasSampledOnce != 0)
+            {
+                return;
+            }
+
+            BlobAssetReference<MergedRigBlob> mergedRigReference = mergedRig.Value;
+            if (!mergedRigReference.IsCreated)
+            {
+                return;
+            }
+
+            ref MergedRigBlob mergedRigBlob = ref mergedRigReference.Value;
+            BlobAssetReference<ClipRegistryBlob> registryReference = clipRegistry.Value;
+            ref ClipRegistryBlob registry = ref registryReference.Value;
+            DynamicBuffer<PlaybackLayer> layerBuffer = layers;
+            NativeArray<PlaybackLayer> layerArray = layerBuffer.AsNativeArray();
+
+            for (int slotIndex = 0; slotIndex < followedBones.Length; slotIndex++)
+            {
+                FollowedBonePose followedBone = followedBones[slotIndex];
+                if (followedBone.mergedBoneIndex < 0 || followedBone.mergedBoneIndex >= mergedRigBlob.bones.Length)
+                {
+                    continue;
+                }
+
+                MergedPoseMath.SampleMergedBoneRootPose(
+                    ref registry, in layerArray, ref mergedRigBlob, followedBone.mergedBoneIndex, out float4x4 boneRootMatrix);
+                followedBone.boneRootMatrix = boneRootMatrix;
+                followedBones[slotIndex] = followedBone;
+            }
+
+            sampleState.hasSampledOnce = 1;
+            sampleState.sampledThisFrame = 1;
         }
     }
 
@@ -81,6 +190,10 @@ namespace DotsAnimationToolkit
         [ReadOnly] public ComponentLookup<RagdollActor> ragdollActorLookup;
         [ReadOnly] public BufferLookup<RagdollBody> ragdollBodyLookup;
         [ReadOnly] public ComponentLookup<TargetPose> targetPoseLookup;
+        [ReadOnly] public BufferLookup<FollowedBonePose> followedBonePoseLookup;
+        [ReadOnly] public ComponentLookup<FollowedBoneSampleState> followedBoneSampleStateLookup;
+        [ReadOnly] public ComponentLookup<AnimVisible> animVisibleLookup;
+        [ReadOnly] public ComponentLookup<SampleSettings> sampleSettingsLookup;
         public bool hasPoseRowStore;
         [ReadOnly] [NativeDisableContainerSafetyRestriction] public NativeArray<float4> poseRowTexels;
 
@@ -123,6 +236,17 @@ namespace DotsAnimationToolkit
                 SocketFollowMath.ReadBoneRootMatrixFromPoseRow(
                     in poseRowTexels, poseRow, boneIndex, in restBoneInverse, out boneRootMatrix);
             }
+            else if (CanUseSharedSlot(actorEntity, in socketFollow, poseRow, boneIndex))
+            {
+                // The shared buffer is only refilled on the body's own sample ticks, so a follower steps exactly when its body does.
+                if (!animVisibleLookup.IsComponentEnabled(actorEntity)
+                    || followedBoneSampleStateLookup[actorEntity].sampledThisFrame == 0)
+                {
+                    return;
+                }
+
+                boneRootMatrix = followedBonePoseLookup[actorEntity][socketFollow.followedBoneSlot].boneRootMatrix;
+            }
             else
             {
                 ref ClipRegistryBlob registry = ref clipRegistryLookup[actorEntity].Value.Value;
@@ -156,6 +280,32 @@ namespace DotsAnimationToolkit
                 new float4(remainder.c1, 0f),
                 new float4(remainder.c2, 0f),
                 new float4(0f, 0f, 0f, 1f));
+        }
+
+        // A default SocketFollow has slot 0, so the actor must really carry the buffer; a pose-row actor keeps its row path.
+        private bool CanUseSharedSlot(Entity actorEntity, in SocketFollow socketFollow, int poseRow, int boneIndex)
+        {
+            if (socketFollow.followedBoneSlot < 0 || poseRow >= 0)
+            {
+                return false;
+            }
+
+            if (ragdollActorLookup.HasComponent(actorEntity) && ragdollActorLookup.IsComponentEnabled(actorEntity))
+            {
+                return false;
+            }
+
+            if (!followedBonePoseLookup.HasBuffer(actorEntity)
+                || !followedBoneSampleStateLookup.HasComponent(actorEntity)
+                || !sampleSettingsLookup.HasComponent(actorEntity)
+                || !animVisibleLookup.HasComponent(actorEntity))
+            {
+                return false;
+            }
+
+            DynamicBuffer<FollowedBonePose> followedBones = followedBonePoseLookup[actorEntity];
+            return socketFollow.followedBoneSlot < followedBones.Length
+                && followedBones[socketFollow.followedBoneSlot].mergedBoneIndex == boneIndex;
         }
 
         // A ragdoll body's node is the ragdoll's to move while it is on.

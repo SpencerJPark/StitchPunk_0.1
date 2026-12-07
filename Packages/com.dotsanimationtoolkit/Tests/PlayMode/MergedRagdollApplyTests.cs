@@ -177,7 +177,8 @@ namespace DotsAnimationToolkit.Tests.PlayMode
             {
                 actor = actorEntity,
                 mergedBoneIndex = 1,
-                restLocalMatrix = followerRestLocalMatrix
+                restLocalMatrix = followerRestLocalMatrix,
+                followedBoneSlot = -1
             });
 
             float3 nodePosition = new float3(0.2f, 0.7f, 0.1f);

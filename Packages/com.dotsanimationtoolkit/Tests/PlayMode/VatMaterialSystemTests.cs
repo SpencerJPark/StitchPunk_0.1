@@ -296,6 +296,39 @@ namespace DotsAnimationToolkit.Tests.PlayMode
                 Tolerance);
         }
 
+        /// <summary>
+        /// Catches: taking the three properties as <c>ref</c> job parameters, which marks the chunk
+        /// changed on every run — even one that returns early off tick — so Entities Graphics
+        /// re-uploads every VAT chunk every frame.
+        /// </summary>
+        [Test]
+        public void AnOffTickUpdate_LeavesTheChunkChangeVersionAlone()
+        {
+            Entity body = AddVatPart(BodyTargetIndex, drivingLayerIndex: 0);
+            PlayOnLayer(0, RunClipId, RunClipIndex, playbackTime: 0.5f);
+            EntityManager entityManager = testWorld.EntityManager;
+            entityManager.AddComponentData(actor, new SampleSettings { rateHz = 1f, phase01 = 0f });
+
+            // Sample frame index at 1 Hz is floor(elapsed): 0 -> 1 is a tick, 1.5 -> 1.7 is not.
+            testWorld.SetTime(new Unity.Core.TimeData(1.5, 0.1f));
+            RunSystem();
+            Assert.AreEqual(
+                RunFrameStart + 12f, entityManager.GetComponentData<VatFrameAProperty>(body).Value, Tolerance);
+
+            ComponentTypeHandle<VatFrameAProperty> frameAHandle =
+                entityManager.GetComponentTypeHandle<VatFrameAProperty>(true);
+            uint versionAfterTick = entityManager.GetChunk(body).GetChangeVersion(ref frameAHandle);
+
+            testWorld.SetTime(new Unity.Core.TimeData(1.7, 0.2f));
+            RunSystem();
+
+            frameAHandle = entityManager.GetComponentTypeHandle<VatFrameAProperty>(true);
+            Assert.AreEqual(
+                versionAfterTick,
+                entityManager.GetChunk(body).GetChangeVersion(ref frameAHandle),
+                "An off-tick update publishes nothing, so it must not mark the chunk changed.");
+        }
+
         // -------------------------------------------------------------------------------------
         // Fixture helpers
         // -------------------------------------------------------------------------------------

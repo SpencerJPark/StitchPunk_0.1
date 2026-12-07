@@ -79,6 +79,91 @@ namespace DotsAnimationToolkit.Tests.PlayMode
             texels.Dispose();
         }
 
+        // Breaks if followers do not read the shared buffer (it stays at identity) or the sampler writes more than one element per bone.
+        [Test]
+        public void TwoFollowersOnOneBone_ShareOneSampledSlot_AndMatchTheDirectPath()
+        {
+            Entity actorEntity = CreateActor(-1);
+            AddSharedSampling(actorEntity, 0f);
+            float4x4 firstLocal = float4x4.Translate(new float3(0f, 1f, 0f));
+            float4x4 secondLocal = float4x4.Translate(new float3(0f, 0f, 3f));
+            Entity firstFollower = CreateFollower(actorEntity, firstLocal, 0);
+            Entity secondFollower = CreateFollower(actorEntity, secondLocal, 0);
+
+            UpdateAt(0.0, 0.016);
+
+            AssertFollowerMatrix(firstFollower, math.mul(boneRestMatrix, firstLocal));
+            AssertFollowerMatrix(secondFollower, math.mul(boneRestMatrix, secondLocal));
+            Assert.That(testWorld.EntityManager.GetBuffer<FollowedBonePose>(actorEntity).Length, Is.EqualTo(1));
+        }
+
+        // Breaks if a follower is re-posed on frames its body does not sample (the sentinel gets overwritten off tick).
+        [Test]
+        public void Follower_StepsOnlyOnTheBodysSampleTicks()
+        {
+            Entity actorEntity = CreateActor(-1);
+            AddSharedSampling(actorEntity, 2f);
+            float4x4 ownLocalMatrix = float4x4.Translate(new float3(0f, 1f, 0f));
+            Entity followerEntity = CreateFollower(actorEntity, ownLocalMatrix, 0);
+            UpdateAt(0.0, 0.016);
+
+            LocalTransform sentinel = LocalTransform.FromPosition(new float3(99f, 99f, 99f));
+            testWorld.EntityManager.SetComponentData(followerEntity, sentinel);
+
+            UpdateAt(0.1, 0.1);
+            Assert.That(testWorld.EntityManager.GetComponentData<LocalTransform>(followerEntity).Position, Is.EqualTo(sentinel.Position));
+
+            UpdateAt(0.6, 0.5);
+            AssertFollowerMatrix(followerEntity, math.mul(boneRestMatrix, ownLocalMatrix));
+        }
+
+        // Breaks if the follower ignores a hidden actor and writes the stale buffered pose (sampledThisFrame stays 1 once the job skips the actor).
+        [Test]
+        public void Follower_HoldsStill_WhenTheActorIsNotVisible()
+        {
+            Entity actorEntity = CreateActor(-1);
+            AddSharedSampling(actorEntity, 0f);
+            Entity followerEntity = CreateFollower(actorEntity, float4x4.Translate(new float3(0f, 1f, 0f)), 0);
+            UpdateAt(0.0, 0.016);
+
+            LocalTransform sentinel = LocalTransform.FromPosition(new float3(99f, 99f, 99f));
+            testWorld.EntityManager.SetComponentData(followerEntity, sentinel);
+            testWorld.EntityManager.SetComponentEnabled<AnimVisible>(actorEntity, false);
+            UpdateAt(0.016, 0.016);
+
+            Assert.That(testWorld.EntityManager.GetComponentData<LocalTransform>(followerEntity).Position, Is.EqualTo(sentinel.Position));
+        }
+
+        // Breaks if a never-sampled actor waits for its first tick: the follower would stay at identity until then.
+        [Test]
+        public void Follower_IsPosedOnTheFirstUpdate_EvenOffTick()
+        {
+            Entity actorEntity = CreateActor(-1);
+            AddSharedSampling(actorEntity, 2f);
+            float4x4 ownLocalMatrix = float4x4.Translate(new float3(0f, 1f, 0f));
+            Entity followerEntity = CreateFollower(actorEntity, ownLocalMatrix, 0);
+
+            UpdateAt(0.1, 0.1);
+
+            AssertFollowerMatrix(followerEntity, math.mul(boneRestMatrix, ownLocalMatrix));
+        }
+
+        private void UpdateAt(double elapsedTime, double deltaTime)
+        {
+            testWorld.SetTime(new Unity.Core.TimeData(elapsedTime, (float)deltaTime));
+            testWorld.GetOrCreateSystem<SocketFollowPartSystem>().Update(testWorld.Unmanaged);
+        }
+
+        private void AddSharedSampling(Entity actorEntity, float rateHz)
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            entityManager.AddComponentData(actorEntity, new SampleSettings { rateHz = rateHz });
+            entityManager.AddComponent<AnimVisible>(actorEntity);
+            DynamicBuffer<FollowedBonePose> followedBones = entityManager.AddBuffer<FollowedBonePose>(actorEntity);
+            followedBones.Add(new FollowedBonePose { mergedBoneIndex = 0, boneRootMatrix = float4x4.identity });
+            entityManager.AddComponentData(actorEntity, new FollowedBoneSampleState());
+        }
+
         private void BuildMergedRig()
         {
             TargetRestPose restPose = new TargetRestPose
@@ -118,7 +203,7 @@ namespace DotsAnimationToolkit.Tests.PlayMode
             return actorEntity;
         }
 
-        private Entity CreateFollower(Entity actorEntity, float4x4 ownLocalMatrix)
+        private Entity CreateFollower(Entity actorEntity, float4x4 ownLocalMatrix, int followedBoneSlot = -1)
         {
             EntityManager entityManager = testWorld.EntityManager;
             Entity followerEntity = entityManager.CreateEntity();
@@ -126,7 +211,8 @@ namespace DotsAnimationToolkit.Tests.PlayMode
             {
                 actor = actorEntity,
                 mergedBoneIndex = 0,
-                restLocalMatrix = ownLocalMatrix
+                restLocalMatrix = ownLocalMatrix,
+                followedBoneSlot = followedBoneSlot
             });
             entityManager.AddComponentData(followerEntity, LocalTransform.Identity);
             entityManager.AddComponentData(followerEntity, new PostTransformMatrix { Value = float4x4.identity });

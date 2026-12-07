@@ -45,7 +45,10 @@ namespace DotsAnimationToolkit
                 playbackLayerLookup = SystemAPI.GetBufferLookup<PlaybackLayer>(true),
                 clipRegistryLookup = SystemAPI.GetComponentLookup<ClipRegistry>(true),
                 sampleSettingsLookup = SystemAPI.GetComponentLookup<SampleSettings>(true),
-                animLodLookup = SystemAPI.GetComponentLookup<AnimLod>(true)
+                animLodLookup = SystemAPI.GetComponentLookup<AnimLod>(true),
+                vatFrameALookup = SystemAPI.GetComponentLookup<VatFrameAProperty>(),
+                vatFrameBLookup = SystemAPI.GetComponentLookup<VatFrameBProperty>(),
+                vatBlendLookup = SystemAPI.GetComponentLookup<VatBlendProperty>()
             };
             state.Dependency = writeJob.ScheduleParallel(state.Dependency);
 
@@ -54,7 +57,7 @@ namespace DotsAnimationToolkit
     }
 
     [BurstCompile]
-    [WithAll(typeof(AnimVisible))]
+    [WithAll(typeof(AnimVisible), typeof(VatFrameAProperty), typeof(VatFrameBProperty), typeof(VatBlendProperty))]
     internal partial struct WriteVatPropertiesJob : IJobEntity
     {
         public float previousElapsedTime;
@@ -67,12 +70,17 @@ namespace DotsAnimationToolkit
 
         [ReadOnly] public ComponentLookup<AnimLod> animLodLookup; // opt-in — see the identical note in SampleActorPosesJob
 
+        // Writable lookups instead of `ref` params: a `ref` marks every chunk changed even when the
+        // job returns early, so Entities Graphics would re-upload every VAT chunk every frame.
+        // Each entity only ever writes itself, hence the parallel restriction opt-out.
+        [NativeDisableParallelForRestriction] public ComponentLookup<VatFrameAProperty> vatFrameALookup;
+        [NativeDisableParallelForRestriction] public ComponentLookup<VatFrameBProperty> vatFrameBLookup;
+        [NativeDisableParallelForRestriction] public ComponentLookup<VatBlendProperty> vatBlendLookup;
+
         private void Execute(
+            Entity partEntity,
             in VatDriven vatDriven,
-            in RigPartBinding partBinding,
-            ref VatFrameAProperty vatFrameA,
-            ref VatFrameBProperty vatFrameB,
-            ref VatBlendProperty vatBlend)
+            in RigPartBinding partBinding)
         {
             Entity actorEntity = partBinding.actorRoot;
             if (!playbackLayerLookup.HasBuffer(actorEntity) || !clipRegistryLookup.HasComponent(actorEntity))
@@ -114,7 +122,7 @@ namespace DotsAnimationToolkit
                 // the last published frame — a VAT mesh has no rest pose to fall back to, so
                 // freezing is the only sane still — but force the weight to 0 so the shader cannot
                 // keep interpolating toward a B frame that no longer means anything.
-                vatBlend.Value = 0f;
+                WriteBlendIfChanged(partEntity, 0f);
                 return;
             }
 
@@ -135,9 +143,28 @@ namespace DotsAnimationToolkit
 
             // A is the destination and B the source, so the weight runs 0 -> 1 from the outgoing clip
             // to the incoming one, matching how blendElapsed advances.
-            vatFrameA.Value = currentFrame;
-            vatFrameB.Value = sourceFrame;
-            vatBlend.Value = blendWeight;
+            VatFrameAProperty previousFrameA = vatFrameALookup[partEntity];
+            if (math.asuint(previousFrameA.Value) != math.asuint(currentFrame))
+            {
+                vatFrameALookup[partEntity] = new VatFrameAProperty { Value = currentFrame };
+            }
+
+            VatFrameBProperty previousFrameB = vatFrameBLookup[partEntity];
+            if (math.asuint(previousFrameB.Value) != math.asuint(sourceFrame))
+            {
+                vatFrameBLookup[partEntity] = new VatFrameBProperty { Value = sourceFrame };
+            }
+
+            WriteBlendIfChanged(partEntity, blendWeight);
+        }
+
+        private void WriteBlendIfChanged(Entity partEntity, float blendWeight)
+        {
+            VatBlendProperty previousBlend = vatBlendLookup[partEntity];
+            if (math.asuint(previousBlend.Value) != math.asuint(blendWeight))
+            {
+                vatBlendLookup[partEntity] = new VatBlendProperty { Value = blendWeight };
+            }
         }
 
         /// <summary>
