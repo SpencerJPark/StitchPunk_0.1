@@ -188,3 +188,36 @@ So: plain grass cards may go far out (a saving), wheat cards must stand on every
 **Resume from here:** hitch split with a profiler or a build; the mid-zoom draw count; L4 with a crowd.
 
 **Section 6 proofs not taken:** the default-zoom capture pairs in `GrassSandbox` and `BiomeWorld`. No "before" picture of those worlds was taken at the start, so there is no pair. What stands in for it: every lever acts only above zoom mix 0 or only when a far-view mesh set is assigned (neither world has one), the `Painted/Grass` far-mode lines reduce to the old arithmetic when `_FarViewMesh` and `_StitchGrassZoomOut.z` are 0, and `_BigWorld`'s own default-zoom counts did not move (76 / 408 / 0.79 M to 72 / 378 / 0.79 M). That is reasoning plus one world's numbers, not the proof the spec asked for; a capture pair of those two worlds against commit `05186c23` would close it.
+
+## Entry 10 (2026-12-06, evening): profiler pass after the close (owner asked for 60 fps)
+
+The run measured draw counts; nobody had read the profiler. Doing so found four faults, three of them made by the run itself.
+
+**Faults found and fixed (all on `main`):**
+1. `FarViewSmallThingCullSystem` left its job running into the render step. While zoomed out, Entities Graphics' culling threw a job-safety exception every frame and leaked its TempJob memory; the Editor reached 83 GB in a nine-hour session. Fix: `CompleteDependency()` in the same `OnUpdate` (commit `0130dba6`). Check: 75 s zoomed out, 0 exceptions, flat memory.
+2. `FarViewRealGroundGateSystem` called `GetAllUniqueSharedComponentsManaged` and read every shader name every frame while zoomed out: 145 ms and 68 k allocations a frame. Fix: classify each material once, rescan only when the shared component count changes (`fadb8bda`). Now under 2 ms for the whole `PresentationSystemGroup`.
+3. Fast travel sets `Time.timeScale` to 4, which multiplied the fixed steps: physics and `TerrainStreamingSystemGroup` ran 4 to 19 times a frame (a spiral: slow frames add steps). Fix: `StrategicLodDriver` stretches `FixedStepSimulationSystemGroup.Timestep` by the time scale, so one step a frame (`fadb8bda`). Fixed group 22.7 ms to 1.8 ms. NOT play-checked: physics steps are 1/15 s at full zoom-out.
+4. The Game view had VSync on, so every frame time the run recorded at default zoom was pinned to 16.6 ms. Turn it off before timing (it is a per-window Editor setting).
+
+**Shadow casters up close:** at default zoom 625 k of 800 k triangles were the ground casting shadows (real ground about 180 k, the invisible stand-in about 440 k), for no difference in the camp captures (`15_shadow_a_baseline.png` against `15_shadow_b_ground_does_not_cast.png`). `FarViewRealGroundGateSystem` now has three bands: up close neither ground casts; from the first step of the zoom the stand-in casts; once it covers, the real ground is not drawn. `RealGroundCastsShadowsUpClose` (static, default false) puts it back. Cost of the cut: hills no longer shadow valleys at default zoom. Cliff walls, trees, buildings and units still cast.
+
+**Owner look fixes:** ground under wheat keeps its soil colour at every zoom (`StitchPlantGroundToneAt` no longer blends to the card tones); wheat `farViewPresence` 0.25 to 0.5 and `_BigWorld`'s `farViewMeshShareOfPresence` 0.5 to 1, so kept cards grow 1.4 times instead of 2.8. Far wheat re-baked: 189,642 cards, 33 MB, +170 k triangles in the far view.
+
+**Frame times, Editor play, VSync off, PC tier, fresh session (`16_ground_no_cast_timestep_PC.tsv`; real-ground cut only, stand-in cut not yet in):**
+
+| Mix | Before tonight (`13_`) | After |
+|---|---|---|
+| 0.0 | 16.3 ms (pinned) | 8.7 ms |
+| 0.2 | 25.7 | 14.3 |
+| 0.4 | 34.2 | 16.7 |
+| 0.6 | 42.7 | 13.1 |
+| 0.8 | 103.0 | 11.5 |
+| 1.0 | 89.1 | 12.5 |
+
+Counts after: default zoom 72 / 374 / 0.62 M; worst (mix 0.3) 71 / 715 / 1.57 M; far 51 / 299 / 0.80 M.
+
+**What the profiler says is left, default zoom, about 7 units in the world:** main thread about 17 ms with the profiler on, of which simulation 10.9 ms spread thin over every group (physics 2.6, movement toolkit 2.2, the rest 0.2 to 0.7 each), rendering 5.7, Editor 5.8. Halving render scale or switching Entities Graphics off did not move the frame: it is main-thread bound, not GPU bound. Editor frame times vary 25 to 36 ms between identical runs and are far worse for some minutes after any recompile (Burst): compare counts and per-system profiler times, not frame times.
+
+**Not done:** mid-zoom draws (mix 0.1 to 0.4, about 700: the grass ring and four cascades); a crowd (the A115 session measured `DStarLiteSystem` at 169 ms a frame with 500 wandering units, and a unit archetype with chunk capacity 1); tile-load hitches; any build.
+
+**Owner checks added:** wheat size at mid and far zoom (`14_gate_fix_PC_mix_05.png`, `13_wheat_size_soil_ground_PC_mix_10.png`); soil colour against crop circles; hills without shadows at default zoom; driving and the caravan while zoomed out (the stretched physics step).
