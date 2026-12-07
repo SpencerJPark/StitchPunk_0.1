@@ -68,7 +68,7 @@ Calls made by the planner (architecture, recorded here):
 | Ear | 16 | 2 (ear from the front, ear from behind) | 8 | |
 | Eyebrow | 16 | 2 | 8 | |
 | Nose | 16 | 1 | 16 | |
-| Eye | 64 | pairs (small, large) | unclear | also holds states: open, angry, squint, shut, dead, heart |
+| Eye | 64 | 2 (far eye small, near eye large) | 32 pairs | owner: head-on both eyes use the large one, one flipped; at a side angle the far eye uses the small one. Pairs are also states: open, angry, squint, shut, dead, heart |
 | Mouth | 64 | 1 | none | 64 free shapes; no variant blocks |
 
 So the number of drawings is a fact of each slot, and "which drawing in this view" is part of the posed
@@ -101,8 +101,10 @@ typed by hand except the fields marked "owner".
 `slice = variant * drawingsPerVariant + layout[view][slot].drawing`
 
 `variant` is chosen once per character. `drawing` comes from the posed layout for the current view, so a
-head with two drawings and hair with four both work, and two views may share a drawing. A clip-driven slot
-ignores this and shows the slice its clip names.
+head with two drawings and hair with four both work, and two views may share a drawing. For a clip-driven slot
+the clip names the block instead of the character (eye state, mouth shape) and the view still picks the
+drawing inside it, so a blink works in every view. Eyes are two slots, `EyeNear` and `EyeFar`, reading the
+same sheet.
 
 ### 4.3 Per-instance data on the part object's entity
 
@@ -216,8 +218,9 @@ After each phase: layout dump, 500-citizen profile, motion sheets, log in sectio
 ## Open decisions
 
 - [ ] **UPS-Q1** Is 16 slots and 8 sheets per object enough for the busiest character planned?
-- [ ] **UPS-Q2** Eyes: what are the pairs (small and large), and which slices are a character's variant
-      against states a clip picks (shut, angry, dead)? Mouth is taken as fully clip-driven.
+- [x] **UPS-Q2** Eyes answered by the owner 2026-12-07: pairs are far eye (small) and near eye (large); see 4.0.
+      Still open inside it: does each character own one eye look (black, red, white) with clips picking the
+      state within that look?
 - [ ] **UPS-Q3** Layout table storage: pushed to the material at load (simple, one small runtime
       component) or a tiny saved data texture (no runtime step, harder to inspect). Planner leans to the
       data texture; decide at Phase 1 after a probe.
