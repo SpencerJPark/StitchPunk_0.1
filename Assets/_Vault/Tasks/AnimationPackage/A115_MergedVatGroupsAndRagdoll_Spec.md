@@ -1,6 +1,6 @@
 # Amendment A115 — Merged VAT groups: bake a layered character's garments into single meshes, and keep the ragdoll
 
-> **Status:** 📝 specced 2026-12-06, not built. Phase 0 is a measuring gate that can cancel or reshape the rest.
+> **Status:** 🔨 building. Phase 0 passed 2026-12-06 (70% saving, §7); owner said go the same day.
 > Would ship as **0.70.0** (merge and bake) and **0.71.0** (ragdoll on merged groups, baked deaths).
 > **Why:** the owner builds a character from separate cutout meshes and animates it in the Clip Editor. A unit
 > made that way is one entity per piece. He wants the living unit to cost less: pieces that share a material
@@ -60,6 +60,12 @@ Prefix for decisions: **MV**.
   Each pair always shows the same frame, and the owner will redraw those textures and their animation to suit.
   Every other face part stays its own part.
 
+- **MV-D18 — A ragdoll turns off once the body is down** (owner, 2026-12-06). The ragdoll is for the fall, not for
+  continual rustling on the ground. A ragdoll that has slept, or has been awake longer than a time limit
+  (`RagdollConfig.maxAwakeSeconds`, default 4 s), is **frozen**: the solver, the contact probes and the per-frame
+  pose rewrite all skip it, and the corpse holds its last pose until revive. This is a package rule, so it holds
+  for layered units as well as merged ones.
+
 ### Orchestrator calls (delegated; recorded here)
 
 - **MV-D6 — The bake samples the toolkit's own clips, not a posed prefab.** For each clip and frame, each piece's
@@ -109,7 +115,7 @@ Prefix for decisions: **MV**.
   same day: the prefab's 34 renderers use about 30 different materials, so nothing would merge as it stands.
   Wave X packs each garment's existing part textures into one sheet with one material. The owner's real atlas
   art replaces the filler later; nothing in the package depends on which it is.
-- [ ] **MV-Q2 — Go or no-go after Phase 0**, and the live-ragdoll budget, from the numbers in §7. ← DECISION
+- [x] **MV-Q2 — Go** (owner, 2026-12-06). Live-ragdoll budget stays 32.
 - [x] **MV-Q3 — Baked death set: 8 directions x 3 variants, 1.5 s each at 30 fps** (owner, 2026-12-06).
 
 ---
@@ -136,6 +142,7 @@ Authoring, `RigAsset`:
     public StableId id;
     public Material material;           // every member renders with this
     public List<uint> memberTargetIds;  // rig targets merged into this group
+    public List<string> memberNodePaths; // pieces that are not rig targets (a jacket flap); each rides its nearest target ancestor's bone
 }
 public List<RigMergeGroup> mergeGroups;
 public bool forceLayeredForm;           // MV-D9 compare toggle
@@ -152,6 +159,12 @@ public struct VatPoseRowProperty : IComponentData { public float Value; }   // o
 
 public struct ActorPoseRow : IComponentData { public int row; }             // on the actor; -1 = none held
 public struct MergedBone { public int groupIndex; public int boneIndex; }   // where a ragdoll body's matrix goes
+
+// Baked per actor (P2): what capture and socket-follow need for a piece that has no entity. Parent-before-child.
+public struct MergedBoneBlob { public int targetIndex; public int parentMergedBone; /* -1 = actor visual root */ public TargetRestPose restPose; public int groupIndex; public int boneIndex; }
+public struct MergedRigBlob { public BlobArray<MergedBoneBlob> bones; public BlobArray<float4x4> restBoneInverse; }
+public struct MergedRig : IComponentData { public BlobAssetReference<MergedRigBlob> Value; }   // on the actor
+public struct RagdollFrozen : IComponentData, IEnableableComponent { }   // MV-D18; baked disabled on every actor with ragdoll bodies
 // RagdollBody gains: MergedBone mergedBone (groupIndex -1 = this body drives a node, as today)
 
 public struct PoseRowTextureConfig : IComponentData { public int rowCount; } // singleton, default 1024
@@ -165,7 +178,8 @@ frames where a row changed. At 1024 rows and 32 bones it is about 100k texels.
 
 ```csharp
 // Editor/MergeGroups/
-public sealed class ResolvedMergeGroup { public RigMergeGroup group; public List<int> memberTargetIndices; /* draw order */ public bool isPlain; }
+public sealed class ResolvedMergePiece { public string nodePath; public int boneTargetIndex; /* the rig target whose bone this piece rides; itself when it is a target */ }
+public sealed class ResolvedMergeGroup { public RigMergeGroup group; public List<int> memberTargetIndices; /* bones, parent before child */ public List<ResolvedMergePiece> pieces; /* draw order, targets and non-targets */ public bool isPlain; }
 public sealed class MergeGroupReport   { public List<ResolvedMergeGroup> groups; public List<string> refusals; }
 public static class MergeGroupValidation   { public static MergeGroupReport Validate(RigAsset rig, ClipSetAsset clipSet); }
 public static class MergeGroupMeshBuilder  { public static bool TryBuild(RigAsset rig, ResolvedMergeGroup resolvedGroup, Mesh target, out Matrix4x4[] restBoneMatrices, out string failureReason); }
@@ -179,6 +193,8 @@ public static class MergedPoseMath
 {
     public static void BodyWorldPoseToBoneRow(in float3 bodyWorldPosition, in quaternion bodyWorldRotation, in float3 boxCenter, in float4x4 groupWorldToLocal, in float4x4 restBoneInverse, out float3x4 boneRow);
     public static void BoneRowToBodyWorldPose(in float3x4 boneRow, in float3 boxCenter, in float4x4 groupLocalToWorld, in float4x4 restBone, out float3 bodyWorldPosition, out quaternion bodyWorldRotation);
+    // P2: the shown pose of one merged bone in actor-root space, composed up MergedRigBlob's parent chain. Capture and socket-follow both call this.
+    public static void SampleMergedBoneRootPose(ref ClipRegistryBlob registry, in NativeArray<PlaybackLayer> layers, ref MergedRigBlob mergedRig, int mergedBoneIndex, out float4x4 rootSpaceMatrix);
 }
 ```
 
@@ -310,8 +326,8 @@ replaced when real animation exists.
 | Id | Who | Files | Does |
 |---|---|---|---|
 | X1 | orchestrator (Editor) | none | run the `Stitch Punk/Content Authoring` menu steps and its `G5 - Verify`; record what still works. Decides how much of X2 is new |
-| X2 | worker | new `Assets/_Scripts/Editor/ContentAuthoring/CitizenFillerClips.cs` | one menu step that writes filler clips into the citizen's clip set: Idle (breathing bob), Walk (legs and arms swing in opposition), Attack (one arm swing), GetUp (rise from flat). Keys are written through the helpers in `MaleCitizenContentAuthoring` (`GetOrCreateClip`, `MintOrReuseAnimationName`); read those two members only |
-| X3 | worker | `Assets/_Scripts/Editor/ContentAuthoring/NewRigRagdollAuthoring.cs` | point its ragdoll body authoring at the citizen's rig, so Phase 4 has bodies |
+| X2 | worker | new `Assets/_Scripts/Editor/ContentAuthoring/CitizenFillerClips.cs` | one menu step that writes a filler **GetUp** clip (rise from flat) into the citizen's clip set and adds it to the profile's Action layer (Idle, Walk and Attack came back with the restored content, §7). Keys are written through the helpers in `MaleCitizenContentAuthoring` (`GetOrCreateClip`, `MintOrReuseAnimationName`); read those two members only |
+| ~~X3~~ | — | — | not needed: the restored rig carries its 11 ragdoll bodies (§7) |
 | X4 | worker | new `Assets/_Scripts/Editor/ContentAuthoring/CitizenFillerSheets.cs` | one menu step (MV-Q4): for each garment below, pack the members' textures into one sheet (a part with no texture gets a white cell), write a UV-remapped copy of each member's mesh, make one material per garment as a copy of the first member's material on the sheet, and assign both on the prefab. Outputs under `Assets/Art/CutoutSheets/CitizenFiller/`. Re-running overwrites in place |
 | X5 | orchestrator (Editor) | assets | run X2 to X4's steps, wire the profile onto the prefab, rebake, watch one citizen walk, and capture it before and after X4. The two captures must look the same |
 
@@ -332,42 +348,45 @@ Gate `StitchPunk.Editor` after X2 to X4. Filler clips get no fixtures.
 
 | Id | Files | Does | Reads |
 |---|---|---|---|
-| C1 | `Authoring/Assets/RigAsset.cs` | `RigMergeGroup`, `mergeGroups`, `forceLayeredForm`; ids minted in `EnsureStableIds` | `EnsureStableIds`, `RigTargetDefinition` |
+| C1 | `Authoring/Assets/RigAsset.cs` | `RigMergeGroup` (with `memberNodePaths`), `mergeGroups`, `forceLayeredForm`; ids minted in `EnsureStableIds` | `EnsureStableIds`, `RigTargetDefinition` |
 | C2 | `Authoring/Assets/VatTextureSetAsset.cs` | `VatPartTextures.mergeGroupId` (0 = ordinary part), `isPlainGroup`; `TryGetGroupPart` | `VatPartTextures`, `TryGetPart` |
-| C3 | new `Runtime/Components/MergedGroupComponents.cs`; `Runtime/Components/RagdollComponents.cs` | §3 runtime components; `RagdollBody.mergedBone` defaulting to group -1 | `RagdollBody` |
+| C3 | new `Runtime/Components/MergedGroupComponents.cs`; `Runtime/Components/RagdollComponents.cs` | §3 runtime components and the `MergedRigBlob` types; `RagdollBody.mergedBone` defaulting to group -1; `RagdollFrozen`; `RagdollConfig.maxAwakeSeconds` (default 4) and `RagdollState.awakeSeconds` (MV-D18) | `RagdollBody`, `RagdollConfig`, `RagdollState` |
 
 Gate the package. Commit `A115-C1..C3:`.
 
-### 4.4 Wave 1 — pure logic [parallel-safe, 7 workers, all new files]
+### 4.4 Wave 1 — pure logic [parallel-safe, 8 workers, all new files]
 
 | Id | Files | Does | Fixture (same task) |
 |---|---|---|---|
-| B1 | new `Editor/MergeGroups/MergeGroupValidation.cs` + `Tests/EditMode/MergeGroupValidationTests.cs` | MV-D8 refusals by name; MV-D17 plain or VAT | other material refused; foreign flipbook refused; rigid pair is plain; rotating member is VAT |
+| B1 | new `Editor/MergeGroups/MergeGroupValidation.cs` + `Tests/EditMode/MergeGroupValidationTests.cs` | MV-D8 refusals by name; MV-D17 plain or VAT; a non-target piece resolves to its nearest target ancestor's bone, and is refused when that ancestor is not in the group | other material refused; foreign flipbook refused; rigid pair is plain; rotating member is VAT; a non-target flap rides its parent's bone |
 | B2 | new `Editor/MergeGroups/MergeGroupMeshBuilder.cs` + `Tests/EditMode/MergeGroupMeshBuilderTests.cs` | one mesh per group, draw order, bone index per vertex. Reads `CutoutAssemblyMergedWriter.TryBuildMergedMesh` | every vertex weights fully to its piece's bone; triangles in draw order |
 | B3 | new `Editor/MergeGroups/MergeGroupClipBaker.cs` + `Tests/EditMode/MergeGroupClipBakerTests.cs` | MV-D6 rows, root-relative. Reads `ClipSampler.SampleTransformTrack` and P5's answer | child with a 90 degree key matches its root-space matrix at first, middle, last frame |
 | B4 | new `Runtime/Sampling/PoseRowAllocator.cs` + `Tests/EditMode/PoseRowAllocatorTests.cs` | take, free, exhaustion | each row handed out once; freed rows reused; exhaustion returns -1 |
-| B5 | new `Runtime/Sampling/MergedPoseMath.cs` + `Tests/EditMode/MergedPoseMathTests.cs` | body world pose to group-relative bone row and back. Reads `ApplyRagdollJob.Execute` for the box-centre rule | round trip within 1e-4, with a rotated and scaled group |
-| B6 | new `Editor/MergeGroups/RagdollDeathClipRecorder.cs` + `Tests/EditMode/RagdollDeathClipRecorderTests.cs` | MV-D12: step `RagdollSolver.Step`, return per-body tracks. Reads `RagdollSolver.Step`, `ApplyLaunchImpulse`, P6's answer | same seed gives the same tracks; final frame speed is under the sleep threshold |
-| B7 | `Shaders/Includes/ToolkitVat.hlsl` | `_VatPoseRow` >= 0 reads the global pose-row texture, point sampled, no blend | none; seen in Wave 5 captures |
+| B5 | new `Runtime/Sampling/MergedPoseMath.cs` + `Tests/EditMode/MergedPoseMathTests.cs` | body world pose to group-relative bone row and back; `SampleMergedBoneRootPose` (P2: `ClipSampler.CompositeLayers` per bone, composed up the blob's parent chain, same rotation order as `TransformApplySystem`). Reads `ApplyRagdollJob.Execute` for the box-centre rule | round trip within 1e-4, with a rotated and scaled group; a two-bone chain's child matches parent x child by hand |
+| B6 | new `Editor/MergeGroups/RagdollDeathClipRecorder.cs` + `Tests/EditMode/RagdollDeathClipRecorderTests.cs` | MV-D12: step `RagdollSolver.Step`, return per-body tracks. Lifts the body-building and stepping loop of `RagdollPreviewSimulation` and the ground contacts of `RagdollPreviewProbe.BuildContacts` (P6); reads `ApplyLaunchImpulse` | same seed gives the same tracks; no body ends below the ground plane (a still-moving last frame is reported, not refused) |
+| B7 | `Shaders/Includes/ToolkitVat.hlsl` | `_VatPoseRow` >= 0 reads the global pose-row texture, point sampled, no blend. This is the include's first global; its "no globals" header comment is corrected | none; seen in Wave 5 captures |
+| B8 | new `Runtime/Sampling/RagdollFreezeRule.cs` + `Tests/EditMode/RagdollFreezeRuleTests.cs` | MV-D18 as a pure function: from sleeping flag, awake seconds and the limit, say whether the actor freezes this frame | freezes on sleep; freezes at the limit; does not freeze before either |
 
-Gate the package, run the six new fixtures, commit `A115-B1..B7:`.
+Gate the package, run the seven new fixtures, commit `A115-B1..B8:`.
 
-### 4.5 Wave 2 — wiring [parallel-safe, 8 workers, one existing file each]
+### 4.5 Wave 2 — wiring [two messages: W1 to W8 (10 workers), then W9, which touches files W5 to W7 own neighbours of]
 
 | Id | Files | Does | Fixture |
 |---|---|---|---|
 | W1 | `Editor/VatBaking/VatTextureSetBuilder.cs` | call B1 to B3; write group parts, ranges per (clip, group), socket tracks; hash covers membership | none; W-accept below |
-| W2 | new `Authoring/Baking/MergedGroupBaking.cs`; hook in `Authoring/Baking/ActorBaker.cs` (P1's methods) | group entities, no entity for merged pieces, MV-D9 fallback | verifier |
+| W2a | new `Authoring/Baking/MergedGroupBaking.cs`; hooks in `Authoring/Baking/ActorBaker.cs` (`Bake`, after the rig and VAT set resolve) and `Authoring/Baking/RigTargetBaker.cs` (`Bake`, early return for a merged piece after the `effectiveRig` check) | one additional entity per group (mesh, material, VAT properties, `_VatPoseRow` = -1, parented to the actor's visual root); the `MergedRig` blob; `DependsOn` the rig and the VAT set; MV-D9 fallback to layered | verifier |
+| W2b | new `Authoring/Baking/MergedPieceStripBakingSystem.cs` | post-bake: the renderer entities Unity's own baker made for merged pieces are removed from the unit (a baker cannot touch another GameObject's entity, P1); children of a merged piece that stay are re-parented to the visual root and marked to follow their socket | verifier |
 | W3 | new `Runtime/Systems/SocketFollowPartSystem.cs` + `Tests/PlayMode/SocketFollowPartTests.cs` | MV-D14. Reads `SocketClipTrackBlob`, P2's answer | a following part lands on the baked sample composed with its own track |
 | W4 | new `Runtime/Systems/PoseRowTextureSystem.cs` | owns the texture and the allocator singleton; uploads only when dirty; sets the global texture | none |
 | W5 | `Runtime/Systems/RagdollCaptureSystem.cs` + `Tests/PlayMode/MergedRagdollCaptureTests.cs` | take a row; seed merged bodies from the clip pose (P2) | seeded pose equals the baked bone matrix for the layer's time within 1e-3; verifier |
-| W6 | `Runtime/Systems/RagdollApplySystem.cs` + `Tests/PlayMode/MergedRagdollApplyTests.cs` | merged bodies write their row through B5; `_VatPoseRow` set | a moved body changes its row entry and no node; verifier |
+| W6 | `Runtime/Systems/RagdollApplySystem.cs` + `Tests/PlayMode/MergedRagdollApplyTests.cs` | merged bodies write their row through B5; `_VatPoseRow` set. Node bodies keep their every-frame rewrite until the actor is frozen | a moved body changes its row entry and no node; verifier |
 | W7 | `Runtime/Systems/RagdollReleaseSystem.cs` + `Tests/PlayMode/MergedRagdollReleaseTests.cs` | free the row; `_VatPoseRow` = -1 | after release the row is taken again by the next request |
 | W8 | `Authoring/Baking/RagdollBodyResolver.cs` | fill `mergedBone` for bodies whose target was merged | none |
+| W9 | new `Runtime/Systems/RagdollFreezeSystem.cs` + `Tests/PlayMode/RagdollFreezeTests.cs`; one-line skips in `RagdollSolveSystem.cs` and the two probe systems | MV-D18: count awake seconds, enable `RagdollFrozen` through B8's rule, clear it on release. A frozen actor is skipped by solve, probes and apply, and its parts are not re-sampled (the frozen flag, not `RagdollActor`, is what sampling tests, so actors that never ragdoll are unaffected: Gotchas, "A ragdoll must re-write its pose every frame") | a frozen actor's nodes keep their pose for 10 frames with no ragdoll write; revive clears the flag and sampling resumes |
 
-Gate the package, run the four new fixtures. **W-accept (orchestrator):** bake the MV-Q1 character in memory
+Gate the package, run the five new fixtures. **W-accept (orchestrator):** bake the MV-Q1 character in memory
 (never through `WriteSet`, which calls `SaveAssets`): one part per group, texture of `pieces x total frames`.
-Commit `A115-W1..W8:`. This closes **0.70.0** content except UI.
+Commit `A115-W1..W9:`. This closes **0.70.0** content except UI.
 
 ### 4.6 Wave 3 — editor UI [Editor UI hard rule]
 
@@ -389,11 +408,11 @@ it shows the merged form; no task unless it does not.
 | Id | Files | Does |
 |---|---|---|
 | G1 | `Assets/_Scripts/Systems/SpawnInitSystemGroup/DesignApplySystem.cs` | tints, flash, selection colour go to the group entity for merged pieces |
-| G2 | new `Assets/_Scripts/Systems/HealthSystemGroup/DeathTierSelectionSystem.cs`; `FakeRagdollDeathSystem.cs` | MV-D13 budget; baked tier picks a death clip by hit direction plus a random variant |
+| G2 | new `Assets/_Scripts/Systems/HealthSystemGroup/DeathTierSelectionSystem.cs`; `FakeRagdollDeathSystem.cs` | MV-D13 budget; baked tier picks a death clip by hit direction plus a random variant. The budget counts ragdolls that are not yet frozen (MV-D18), so a frozen corpse gives its slot back |
 | G3 | `Assets/_Scripts/Systems/AnimationSystemGroup/FakeRagdollPoseSystem.cs` | merged units: keep the root arc, skip limb rotation |
 | G4 | the save system file a Haiku grep names for corpse restore | rewrite a loaded corpse's row from `RagdollBody.state` |
 
-In parallel the orchestrator does **G5**: the unit shader graph takes the VAT stage and pose-row read, through the
+In parallel the orchestrator does **G5**: the graphs the citizen really draws with (`Assets/Shaders/Graphs/2DPaintedShader.shadergraph`, and `2DShader.shadergraph` if a garment uses it; not `MaleNPC`, P3) take the VAT stage and pose-row read, through the
 `shader-edit` skill (graph surgery needs its validation scripts, so it is not delegated).
 
 ### 4.8 Wave 5 — verification (orchestrator)
@@ -574,3 +593,8 @@ half more valuable than the spec assumed. Live-ragdoll budget: **keep the defaul
 6. **W6 keeps the node bodies' every-frame rewrite as it is** (the Gotchas rule) and only merged bodies stop
    writing when asleep, so the saving on a corpse is in proportion to how many of its bodies are merged (the
    citizen: 10 of 11; the head stays a node).
+
+- 2026-12-06 — **owner: go (MV-Q2).** He added MV-D18: a ragdoll is for the fall and turns off once the body is
+  down. Task rows changed to match the six Phase 0 findings and MV-D18: C1, C3, B1, B5, B6, B7 edited; B8, W2b and
+  W9 added; W2 became W2a; X2 cut to GetUp; X3 dropped; G2 and G5 edited. The "sleep by a time limit in G2" idea in
+  finding 5 is replaced by MV-D18 in the package.
