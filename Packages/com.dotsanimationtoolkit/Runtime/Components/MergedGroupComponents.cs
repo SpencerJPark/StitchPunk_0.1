@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Spencer Park. All rights reserved.
 
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Rendering;
@@ -60,6 +61,7 @@ namespace DotsAnimationToolkit
         public TargetRestPose restPose;
         public int groupIndex;
         public int boneIndex;
+        public int bodySourceBone; // nearest self-or-ancestor merged bone that a ragdoll body drives; -1 = none, the bone holds the pose captured at switch-on
     }
 
     public struct MergedRigBlob
@@ -72,6 +74,7 @@ namespace DotsAnimationToolkit
     public struct MergedRig : IComponentData
     {
         public BlobAssetReference<MergedRigBlob> Value;
+        public Entity visualRoot; // the entity every merged group and every bone matrix is relative to
     }
 
     /// <summary>On each merged group entity: which actor it belongs to and where its bones start in the actor's pose row.</summary>
@@ -81,5 +84,44 @@ namespace DotsAnimationToolkit
         public int groupIndex;
         public int firstBoneColumn;
         public int boneCount;
+    }
+
+    /// <summary>Per-instance <c>_VatBoneColumn</c> on a merged group entity: the group's first bone column in its actor's pose row.</summary>
+    [MaterialProperty("_VatBoneColumn")]
+    public struct VatBoneColumnProperty : IComponentData
+    {
+        public float Value;
+    }
+
+    /// <summary>On the actor: its merged group entities, so ragdoll capture and release can set their pose row.</summary>
+    [InternalBufferCapacity(0)]
+    public struct MergedGroupRef : IBufferElementData
+    {
+        public Entity group;
+    }
+
+    /// <summary>On an unmerged entity whose prefab parent was merged away: it follows that merged bone (MV-D14).</summary>
+    public struct SocketFollow : IComponentData
+    {
+        public Entity actor;
+        public int mergedBoneIndex; // index into MergedRigBlob.bones
+        public float4x4 restLocalMatrix; // the entity's own local matrix under the bone at rest; a rig part multiplies its sampled pose instead
+    }
+
+    /// <summary>Singleton owned by PoseRowTextureSystem: the CPU copy of the pose-row texture and its row allocator.</summary>
+    public struct PoseRowStore : IComponentData
+    {
+        public const int BonesPerRow = 64;
+        public const int TexelsPerBone = 3;
+
+        public NativeArray<float4> texels; // rowCount rows of BonesPerRow * TexelsPerBone texels; texel k of bone b on row r is matrix row k with translation in w
+        public int rowCount;
+        public PoseRowAllocator allocator;
+        public NativeReference<int> dirty; // set to 1 by whoever wrote a row this frame (main thread only); the texture system uploads and clears it
+
+        public static int TexelIndex(int row, int boneColumn, int matrixRow)
+        {
+            return row * BonesPerRow * TexelsPerBone + boneColumn * TexelsPerBone + matrixRow;
+        }
     }
 }
