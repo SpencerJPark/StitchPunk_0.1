@@ -56,8 +56,8 @@ two rows marked (inferred) are the least certain. Phase 0 replaces this table wi
 | 10 | Bar background | HealthBar | 388 | 52 | draw |
 | 11 | `BarAmount` (scale pivot) | HealthBar | 192 | 80 | transform only |
 | 12 | Bar fill | BarAmount | 388 | 52 | draw |
-| 13 | Empty transform (inferred: `MaleUnitVisual`) | Visual | 128 | 120 | transform only |
-| 1 | Visual root with `PostTransformMatrix` (inferred) | 13 | 192 | 80 | transform only |
+| 13 | Empty transform, no mesh (confirmed child of Visual) | Visual | 128 | 120 | transform only |
+| 1 | Visual root with `PostTransformMatrix` (confirmed child of 13) | 13 | 192 | 80 | transform only |
 | 2–6 | Merge groups: Jacket, Trousers, Feet, Hands, Eyebrows | visual root | 405 each | 48 | VAT frame publish |
 | 14 | Bulge | visual root | 468 | 41 | bone follower, draw |
 | 15 | Neck | visual root | 690 | 25 | bone follower **and** sampled, draw |
@@ -149,7 +149,7 @@ on the heap).
 
 | Buffer | Now | Proposed | Why |
 |---|---|---|---|
-| `PlaybackLayer` | 8 x 96 = 784 | 3 inline | a citizen uses Base, Action, Face; 8 is the maximum, not the norm |
+| `PlaybackLayer` | 8 x 96 = 784 | keep 8, or 6 | measured live length is 6, so there is little to trim here |
 | `AttackFaction` | 128 x 1 | 0, or a bit mask component | a faction set is a mask |
 | `BakedDeathClipKey` | 32 x 4 | 0 | read once, at death; identical for every citizen of a type, so better in the unit blob |
 | `RecentWaypoint`, `AStarPathWaypoint`, `AbstractRouteWaypoint` | 16, 8, 4 | 0 | read by path code only, already off the hot path |
@@ -276,3 +276,45 @@ with its own editor surface.
       Arrays, not an atlas.
 
 ## 9. Build log
+
+### Phase 0, 2026-12-07: dump tool and baseline
+
+**Tool.** `Stitch Punk > Diagnostics > Dump Unit Entity Layout (Play mode)`
+(`Assets/_Scripts/Editor/ContentAuthoring/UnitEntityLayoutDump.cs`) writes `Logs/UnitEntityLayout.md`: every
+entity of the first unit labelled by its material, parent, bytes, chunk capacity and role, then every root
+component with its size and, for buffers, the live length. Run it after each phase. It confirmed the table in
+section 3.2, including the two rows that were inferred.
+
+**Live buffer lengths that change M2** (inline capacity against what a standing citizen holds):
+
+| Buffer | Inline | Live | Note |
+|---|---|---|---|
+| `PlaybackLayer` | 8 | 6 | nothing to trim |
+| `Motivation` | 10 | 12 | already spills to the heap, so its 136 inline bytes are wasted |
+| `FakeRagdollLimb` | 4 | 9 | same, 144 bytes wasted |
+| `BakedDeathClipKey` | 32 | 24 | same for every citizen: belongs in the unit blob |
+| `BodyPart` | 32 | 16 | moves with the design data |
+| `RigPartRef` | 16 | 9 | fixed after baking |
+| `MergedGroupRef` | 16 | 5 | fixed after baking |
+| `AttackFaction`, `RandomTagOption`, `AnimationCommand`, `AnimEventOutput`, `UtilityActions`, `ThreatEntry`, `RecentInteraction`, `MotivationChangeRequest`, `AbstractRouteWaypoint` | 3 to 128 | 0 | empty on a standing citizen |
+
+**Baseline with AI and movement on** (`TestArea`, 500 citizens, zero workers so the figures are whole CPU,
+150 frames):
+
+| ms a frame | |
+|---|---|
+| SimulationSystemGroup | 28.6 |
+| UtilityAISystemGroup (11.4 of it awareness) | 11.9 |
+| MovementSystemGroup | 5.6 |
+| Toolkit, whole group | 3.2 |
+| TransformSystemGroup | 2.4 |
+
+**Capacity experiment: chunk capacity alone is not a CPU win.** Removing the five design components from 500
+live citizens took the root from capacity 1 to 2 (500 chunks to 251). Frame time did not fall: simulation 28.6
+to 30.8 ms, toolkit 3.20 to 3.24, transform 2.36 to 2.50 (238 frames; the rise is movement routing, 1.2 to
+2.9 ms, as the crowd spread out, not the strip). Section 3.4 said capacity 1 makes every per-actor system pay
+chunk overhead; at this size that cost is too small to measure.
+
+**What this changes.** Phase 1 (root memory) is a memory saving only: about 8 MB to 4 MB a 500 citizens at
+capacity 2, less at higher capacity. It should not be expected to speed the frame up. The CPU wins are in
+Phases 2 to 4 (sampling, entity count, head). Outside this plan, awareness is 40% of simulation at 500.
