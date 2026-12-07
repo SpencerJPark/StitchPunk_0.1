@@ -1,6 +1,6 @@
 ---
 title: Unit Part Sheets (a repeatable recipe for a character drawn from sheet slices)
-status: Phase 1 and U1 built 2026-12-07; Phase 2 waits on the owner (pose views; UPS-Q1, Q4, Q7). Hide per view replaced by rotate (owner, 2026-12-07)
+status: Phase 1 and U1 built 2026-12-07; Phase 2 waits on the owner (pose views; UPS-Q4, Q7). Hide per view replaced by rotate (owner, 2026-12-07)
 created: 2026-12-07
 area: units, shaders, animation toolkit
 parent: CitizenEntityLayout_System.md
@@ -439,11 +439,11 @@ The second ear in a side view is posed behind the head by the owner. A slot can 
   head (was 282). `Logs/UnitMotionCapture/partsheet_p1/part_sheet_with_turn.png`.
 - UPS-Q5: the neck is part of the main body and stays out of the head object.
 
-Still open for Phase 2: pose the views, UPS-Q1, UPS-Q4, UPS-Q7.
+Still open for Phase 2: pose the views, UPS-Q4, UPS-Q7. (UPS-Q1 settled the same day: the limits stay.)
 
 ## Open decisions
 
-- [ ] **UPS-Q1** Is 16 slots and 8 sheets per object enough for the busiest character planned?
+- [x] **UPS-Q1** Owner, 2026-12-07: 16 slots and 8 sheets per object is the right size. Do not raise either.
 - [x] **UPS-Q2** Eyes answered by the owner 2026-12-07: pairs are far eye (small) and near eye (large); see 4.0.
       Looks answered too: black human, red zombie, white hypnotised.
 - [x] **UPS-Q3** Settled at Phase 1 by probe: a saved data texture. `Material.SetVectorArray` values are not
