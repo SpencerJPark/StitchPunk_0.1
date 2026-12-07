@@ -145,6 +145,7 @@ namespace DotsAnimationToolkit.Editor
                     CreateOrReplaceAsset(groupPart.boneTexture, outputFolder + "/" + groupBaseName + "Bone.asset");
                 }
                 CreateOrReplaceAsset(groupPart.runtimeMesh, outputFolder + "/" + groupBaseName + "RuntimeMesh.asset");
+                groupPart.mergedMaterial = WriteMergedMaterial(rig, groupPart, outputFolder + "/" + groupBaseName + ".mat", groupBake.messages);
                 textureSet.parts.Add(groupPart);
                 if (groupPart.boneTexture != null)
                 {
@@ -158,6 +159,37 @@ namespace DotsAnimationToolkit.Editor
             {
                 Debug.Log("Merge groups: " + string.Join("; ", groupBake.messages));
             }
+        }
+
+        // A copy, never the group's own material: the layered pieces still draw with that one when the unit falls back (MV-D9).
+        private static Material WriteMergedMaterial(RigAsset rig, VatPartTextures groupPart, string materialPath, List<string> messages)
+        {
+            RigMergeGroup sourceGroup = rig.mergeGroups.Find(candidate => candidate.StableId == groupPart.mergeGroupId);
+            if (sourceGroup == null || sourceGroup.material == null)
+            {
+                return null;
+            }
+
+            Material mergedMaterial = new Material(sourceGroup.material) { name = System.IO.Path.GetFileNameWithoutExtension(materialPath) };
+            if (groupPart.boneTexture != null)
+            {
+                if (mergedMaterial.HasProperty("_VatBoneTex"))
+                {
+                    // Same property mapping as VatMaterialUpgrader.
+                    mergedMaterial.SetTexture("_VatBoneTex", groupPart.boneTexture);
+                    mergedMaterial.SetVector(
+                        "_VatTexelParams",
+                        new Vector4(groupPart.textureWidth, groupPart.boneTexture.height, groupPart.rowsPerFrame, groupPart.boneCount));
+                }
+                else
+                {
+                    messages.Add(groupPart.displayName + ": " + sourceGroup.material.name
+                        + " has no _VatBoneTex input, so the merged mesh will not animate; add the VAT inputs to its shader (see shader-contract.md)");
+                }
+            }
+
+            CreateOrReplaceAsset(mergedMaterial, materialPath);
+            return mergedMaterial;
         }
 
         private static string SanitizePartName(string displayName)

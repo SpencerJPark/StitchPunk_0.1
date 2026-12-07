@@ -46,6 +46,12 @@ namespace DotsAnimationToolkit.Authoring
                 return;
             }
 
+            MergedBoneLayout mergedLayout = MergedBoneLayoutBuilder.Build(effectiveRig, ResolveBindVatTextures(actorAuthoring));
+            if (MergedGroupBaking.IsStrippedTarget(mergedLayout, authoring.targetStableId))
+            {
+                return;
+            }
+
             RigTargetDefinition targetDefinition = FindTargetDefinition(effectiveRig, authoring.targetStableId);
             TargetKind targetKind = ResolveTargetKind(authoring, targetDefinition);
 

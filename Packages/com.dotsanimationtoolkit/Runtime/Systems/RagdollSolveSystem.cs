@@ -36,7 +36,8 @@ namespace DotsAnimationToolkit
                 config = config,
                 deltaTime = SystemAPI.Time.DeltaTime,
                 billboardMemberLookup = SystemAPI.GetComponentLookup<BillboardMember>(true),
-                billboardRootElementLookup = SystemAPI.GetBufferLookup<BillboardRootElement>(true)
+                billboardRootElementLookup = SystemAPI.GetBufferLookup<BillboardRootElement>(true),
+                ragdollFrozenLookup = SystemAPI.GetComponentLookup<RagdollFrozen>(true)
             };
             state.Dependency = solveJob.ScheduleParallel(state.Dependency);
         }
@@ -52,12 +53,21 @@ namespace DotsAnimationToolkit
         [ReadOnly] public ComponentLookup<BillboardMember> billboardMemberLookup;
         [ReadOnly] public BufferLookup<BillboardRootElement> billboardRootElementLookup;
 
+        [ReadOnly] public ComponentLookup<RagdollFrozen> ragdollFrozenLookup;
+
         private void Execute(
+            Entity actorEntity,
             in RagdollRigConfig rigConfig,
             ref RagdollState ragdollState,
             ref DynamicBuffer<RagdollBody> bodyElements,
             in DynamicBuffer<RagdollWorldContact> worldContacts)
         {
+            // Opt-in: an actor without RagdollFrozen is never frozen.
+            if (ragdollFrozenLookup.HasComponent(actorEntity) && ragdollFrozenLookup.IsComponentEnabled(actorEntity))
+            {
+                return;
+            }
+
             int bodyCount = bodyElements.Length;
             if (bodyCount == 0)
             {

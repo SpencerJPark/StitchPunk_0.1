@@ -1,0 +1,418 @@
+// Copyright (c) 2026 Spencer Park. All rights reserved.
+
+using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using Unity.Transforms;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace DotsAnimationToolkit.Authoring
+{
+    internal static class MergedGroupBaking
+    {
+        // Null = the actor bakes layered, exactly as before.
+        public static MergedBoneLayout Bake(
+            Baker<ActorAuthoring> baker,
+            Entity actorEntity,
+            ActorAuthoring authoring,
+            RigAsset rig,
+            VatTextureSetAsset vatTextures,
+            BlobAssetReference<ClipRegistryBlob> registry)
+        {
+            MergedBoneLayout layout = MergedBoneLayoutBuilder.Build(rig, vatTextures);
+            if (layout == null)
+            {
+                return null;
+            }
+
+            baker.DependsOn(rig);
+            baker.DependsOn(vatTextures);
+
+            Transform actorRoot = authoring.transform;
+            Dictionary<string, int> boneIndexByNodePath = new Dictionary<string, int>();
+            List<Transform> boneNodes = new List<Transform>();
+            for (int boneIndex = 0; boneIndex < layout.bones.Count; boneIndex++)
+            {
+                string nodePath = layout.bones[boneIndex].nodePath;
+                Transform boneNode = FindNode(actorRoot, nodePath);
+                boneNodes.Add(boneNode);
+                if (!boneIndexByNodePath.ContainsKey(nodePath))
+                {
+                    boneIndexByNodePath.Add(nodePath, boneIndex);
+                }
+            }
+
+            Transform parentNode = ResolveMergedRootParentNode(authoring, rig, boneNodes);
+            Entity mergedRootEntity = CreateMergedRootEntity(baker, authoring, parentNode);
+
+            DynamicBuffer<MergedGroupRef> groupRefs = baker.AddBuffer<MergedGroupRef>(actorEntity);
+            for (int groupIndex = 0; groupIndex < layout.groups.Count; groupIndex++)
+            {
+                MergedGroupLayoutEntry group = layout.groups[groupIndex];
+                if (group.part.runtimeMesh != null)
+                {
+                    baker.DependsOn(group.part.runtimeMesh);
+                }
+                if (group.isPlain)
+                {
+                    continue;
+                }
+                Entity groupEntity = CreateVatGroupEntity(baker, actorEntity, authoring, rig, registry, group, mergedRootEntity);
+                groupRefs.Add(new MergedGroupRef { group = groupEntity });
+            }
+
+            BlobAssetReference<MergedRigBlob> blob = BuildBlob(layout, rig, registry);
+            baker.AddBlobAsset(ref blob, out Unity.Entities.Hash128 blobHash);
+            baker.AddComponent(actorEntity, new MergedRig { Value = blob, visualRoot = mergedRootEntity });
+            baker.AddComponent(actorEntity, new ActorPoseRow { row = MergedPose.NoPoseRow });
+
+            BakeStripAndFollowers(baker, actorEntity, authoring, rig, layout, boneIndexByNodePath, mergedRootEntity);
+            return layout;
+        }
+
+        // A bone of a VAT group, or a plain group's member other than its anchor.
+        public static bool IsStrippedTarget(MergedBoneLayout layout, uint targetStableId)
+        {
+            if (layout == null)
+            {
+                return false;
+            }
+            int ignoredBoneIndex;
+            if (layout.TryGetBone(targetStableId, out ignoredBoneIndex))
+            {
+                return true;
+            }
+            for (int groupIndex = 0; groupIndex < layout.groups.Count; groupIndex++)
+            {
+                MergedGroupLayoutEntry group = layout.groups[groupIndex];
+                if (!group.isPlain || group.group.memberTargetIds == null)
+                {
+                    continue;
+                }
+                if (targetStableId != group.anchorTargetStableId && group.group.memberTargetIds.Contains(targetStableId))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static Transform FindNode(Transform actorRoot, string nodePath)
+        {
+            return string.IsNullOrEmpty(nodePath) ? actorRoot : actorRoot.Find(nodePath);
+        }
+
+        private static string PathFromRoot(Transform actorRoot, Transform node)
+        {
+            if (node == actorRoot)
+            {
+                return string.Empty;
+            }
+            string path = node.name;
+            Transform walker = node.parent;
+            while (walker != null && walker != actorRoot)
+            {
+                path = walker.name + "/" + path;
+                walker = walker.parent;
+            }
+            return path;
+        }
+
+        // The deepest declared billboard root that is an ancestor-or-self of every bone node; the actor transform otherwise.
+        private static Transform ResolveMergedRootParentNode(ActorAuthoring authoring, RigAsset rig, List<Transform> boneNodes)
+        {
+            List<string> unresolvedRoots = new List<string>();
+            List<ResolvedBillboardRoot> resolvedRoots = BillboardRootResolver.Resolve(rig, authoring.transform, unresolvedRoots);
+            Transform best = authoring.transform;
+            int bestDepth = 0;
+            for (int rootIndex = 0; rootIndex < resolvedRoots.Count; rootIndex++)
+            {
+                Transform candidate = resolvedRoots[rootIndex].node;
+                bool containsEveryBone = true;
+                for (int boneIndex = 0; boneIndex < boneNodes.Count; boneIndex++)
+                {
+                    if (boneNodes[boneIndex] == null || !boneNodes[boneIndex].IsChildOf(candidate))
+                    {
+                        containsEveryBone = false;
+                        break;
+                    }
+                }
+                if (!containsEveryBone)
+                {
+                    continue;
+                }
+                int depth = 0;
+                for (Transform walker = candidate; walker != null && walker != authoring.transform; walker = walker.parent)
+                {
+                    depth++;
+                }
+                if (depth > bestDepth)
+                {
+                    best = candidate;
+                    bestDepth = depth;
+                }
+            }
+            return best;
+        }
+
+        private static float4x4 ToFloat4x4(Matrix4x4 matrix)
+        {
+            return new float4x4(
+                matrix.GetColumn(0),
+                matrix.GetColumn(1),
+                matrix.GetColumn(2),
+                matrix.GetColumn(3));
+        }
+
+        private static LocalTransform ToLocalTransform(Matrix4x4 matrix)
+        {
+            return new LocalTransform
+            {
+                Position = (Vector3)matrix.GetColumn(3),
+                Rotation = matrix.rotation,
+                Scale = matrix.lossyScale.x
+            };
+        }
+
+        // Additional entities get no hierarchy from Unity, and TransformUsageFlags.None keeps the transform baker from
+        // overwriting the manual Parent / LocalTransform / LocalToWorld below.
+        private static Entity CreateChildEntity(Baker<ActorAuthoring> baker, string entityName, Entity parentEntity, Matrix4x4 localMatrix)
+        {
+            Entity entity = baker.CreateAdditionalEntity(TransformUsageFlags.None, false, entityName);
+            baker.AddComponent(entity, new Parent { Value = parentEntity });
+            baker.AddComponent(entity, ToLocalTransform(localMatrix));
+            baker.AddComponent(entity, new LocalToWorld { Value = ToFloat4x4(localMatrix) });
+            return entity;
+        }
+
+        private static Entity CreateMergedRootEntity(Baker<ActorAuthoring> baker, ActorAuthoring authoring, Transform parentNode)
+        {
+            Entity parentEntity = baker.GetEntity(parentNode, TransformUsageFlags.Dynamic);
+            Matrix4x4 parentInActorSpace = authoring.transform.worldToLocalMatrix * parentNode.localToWorldMatrix;
+            return CreateChildEntity(baker, "Merged Root", parentEntity, parentInActorSpace.inverse);
+        }
+
+        private static Entity CreateVatGroupEntity(
+            Baker<ActorAuthoring> baker,
+            Entity actorEntity,
+            ActorAuthoring authoring,
+            RigAsset rig,
+            BlobAssetReference<ClipRegistryBlob> registry,
+            MergedGroupLayoutEntry group,
+            Entity mergedRootEntity)
+        {
+            Entity entity = CreateChildEntity(baker, "Merged Group " + group.group.displayName, mergedRootEntity, Matrix4x4.identity);
+
+            baker.AddComponent(entity, new VatFrameAProperty { Value = 0f });
+            baker.AddComponent(entity, new VatFrameBProperty { Value = 0f });
+            baker.AddComponent(entity, new VatBlendProperty { Value = 0f });
+            baker.AddComponent(entity, new VatPoseRowProperty { Value = MergedPose.NoPoseRow });
+            baker.AddComponent(entity, new VatBoneColumnProperty { Value = group.firstBone });
+            baker.AddComponent(entity, new VatDriven { layerIndex = ResolveDrivingLayerIndex(baker, authoring, group.anchorTargetStableId) });
+            baker.AddComponent(entity, new VatPartTextureBinding
+            {
+                boneOrPositionTexture = baker.DependsOn(group.part.boneTexture)
+            });
+            baker.AddComponent<AnimVisible>(entity);
+            baker.AddComponent(entity, new MergedGroup
+            {
+                actor = actorEntity,
+                groupIndex = group.groupIndex,
+                firstBoneColumn = group.firstBone,
+                boneCount = group.boneCount
+            });
+
+            // Set directly instead of through RigPartBakeLink: the job would also append the group to RigPartRef.
+            baker.AddComponent(entity, new RigPartBinding
+            {
+                actorRoot = actorEntity,
+                targetIndex = ResolveDenseTargetIndex(registry, group.anchorTargetStableId)
+            });
+
+            // The baked copy carries the bone texture; the group's own material stays on the layered pieces.
+            Material material = group.part.mergedMaterial != null ? group.part.mergedMaterial : group.group.material;
+            baker.DependsOn(material);
+            MergedGroupRenderRequest request = new MergedGroupRenderRequest
+            {
+                mesh = group.part.runtimeMesh,
+                material = material,
+                layer = authoring.gameObject.layer,
+                renderingLayerMask = 1u,
+                shadowCastingMode = ShadowCastingMode.On,
+                receiveShadows = true,
+                lightProbeUsage = LightProbeUsage.Off
+            };
+            MeshRenderer anchorRenderer = FindAnchorRenderer(authoring, rig, group.anchorTargetStableId);
+            if (anchorRenderer != null)
+            {
+                request.layer = anchorRenderer.gameObject.layer;
+                request.renderingLayerMask = anchorRenderer.renderingLayerMask;
+                request.shadowCastingMode = anchorRenderer.shadowCastingMode;
+                request.receiveShadows = anchorRenderer.receiveShadows;
+                request.lightProbeUsage = anchorRenderer.lightProbeUsage;
+            }
+            baker.AddComponent(entity, request);
+            return entity;
+        }
+
+        private static MeshRenderer FindAnchorRenderer(ActorAuthoring authoring, RigAsset rig, uint anchorTargetStableId)
+        {
+            for (int targetIndex = 0; rig.targets != null && targetIndex < rig.targets.Count; targetIndex++)
+            {
+                if (rig.targets[targetIndex] != null && rig.targets[targetIndex].stableId == anchorTargetStableId)
+                {
+                    Transform node = FindNode(authoring.transform, rig.targets[targetIndex].sourceNodePath);
+                    return node != null ? node.GetComponent<MeshRenderer>() : null;
+                }
+            }
+            return null;
+        }
+
+        private static byte ResolveDrivingLayerIndex(Baker<ActorAuthoring> baker, ActorAuthoring authoring, uint anchorTargetStableId)
+        {
+            RigTargetAuthoring[] targets = baker.GetComponentsInChildren<RigTargetAuthoring>(authoring.gameObject);
+            for (int targetIndex = 0; targetIndex < targets.Length; targetIndex++)
+            {
+                if (targets[targetIndex].targetStableId == anchorTargetStableId)
+                {
+                    return (byte)math.clamp(targets[targetIndex].vatDrivingLayerIndex, 0, ActorProfileAsset.MaxLayerCount - 1);
+                }
+            }
+            return 0;
+        }
+
+        private static int ResolveDenseTargetIndex(BlobAssetReference<ClipRegistryBlob> registry, uint targetStableId)
+        {
+            if (!registry.IsCreated)
+            {
+                return -1;
+            }
+            int denseTargetIndex;
+            return ClipRegistryApi.TryResolveTarget(ref registry.Value, new TargetId(targetStableId), out denseTargetIndex)
+                ? denseTargetIndex
+                : -1;
+        }
+
+        private static BlobAssetReference<MergedRigBlob> BuildBlob(MergedBoneLayout layout, RigAsset rig, BlobAssetReference<ClipRegistryBlob> registry)
+        {
+            BlobBuilder builder = new BlobBuilder(Allocator.Temp);
+            ref MergedRigBlob root = ref builder.ConstructRoot<MergedRigBlob>();
+            BlobBuilderArray<MergedBoneBlob> bones = builder.Allocate(ref root.bones, layout.bones.Count);
+            BlobBuilderArray<float4x4> restBoneInverse = builder.Allocate(ref root.restBoneInverse, layout.bones.Count);
+            for (int boneIndex = 0; boneIndex < layout.bones.Count; boneIndex++)
+            {
+                MergedBoneLayoutEntry entry = layout.bones[boneIndex];
+                Matrix4x4 local = entry.restLocalToParentBone;
+                bones[boneIndex] = new MergedBoneBlob
+                {
+                    targetIndex = ResolveDenseTargetIndex(registry, entry.targetStableId),
+                    parentMergedBone = entry.parentBone,
+                    restPose = new TargetRestPose
+                    {
+                        localPosition = (Vector3)local.GetColumn(3),
+                        rotation = RestPoseCapture.ExtractZxyEulerRadians(local.rotation),
+                        scale = local.lossyScale,
+                        restSliceIndex = 0
+                    },
+                    groupIndex = entry.groupIndex,
+                    boneIndex = entry.boneIndexInGroup,
+                    bodySourceBone = entry.bodySourceBone
+                };
+                restBoneInverse[boneIndex] = ToFloat4x4(entry.restRootMatrix.inverse);
+            }
+            BlobAssetReference<MergedRigBlob> blob = builder.CreateBlobAssetReference<MergedRigBlob>(Allocator.Persistent);
+            builder.Dispose();
+            return blob;
+        }
+
+        private static void BakeStripAndFollowers(
+            Baker<ActorAuthoring> baker,
+            Entity actorEntity,
+            ActorAuthoring authoring,
+            RigAsset rig,
+            MergedBoneLayout layout,
+            Dictionary<string, int> boneIndexByNodePath,
+            Entity mergedRootEntity)
+        {
+            Transform actorRoot = authoring.transform;
+            HashSet<string> plainAnchorPaths = new HashSet<string>();
+            for (int groupIndex = 0; groupIndex < layout.groups.Count; groupIndex++)
+            {
+                if (!layout.groups[groupIndex].isPlain)
+                {
+                    continue;
+                }
+                for (int targetIndex = 0; rig.targets != null && targetIndex < rig.targets.Count; targetIndex++)
+                {
+                    RigTargetDefinition target = rig.targets[targetIndex];
+                    if (target != null && target.stableId == layout.groups[groupIndex].anchorTargetStableId)
+                    {
+                        plainAnchorPaths.Add(target.sourceNodePath ?? string.Empty);
+                    }
+                }
+            }
+
+            DynamicBuffer<MergedPieceStrip> strips = baker.AddBuffer<MergedPieceStrip>(actorEntity);
+            DynamicBuffer<MergedFollowerLink> followers = baker.AddBuffer<MergedFollowerLink>(actorEntity);
+            Transform[] allNodes = actorRoot.GetComponentsInChildren<Transform>(true);
+
+            for (int nodeIndex = 0; nodeIndex < allNodes.Length; nodeIndex++)
+            {
+                Transform node = allNodes[nodeIndex];
+                if (node == actorRoot)
+                {
+                    continue;
+                }
+                string nodePath = PathFromRoot(actorRoot, node);
+                if (!IsStrippedNode(layout, plainAnchorPaths, nodePath))
+                {
+                    continue;
+                }
+                strips.Add(new MergedPieceStrip { piece = baker.GetEntity(node, TransformUsageFlags.None) });
+
+                int boneIndex = FindRiddenBoneIndex(actorRoot, node, boneIndexByNodePath);
+                Transform boneNode = boneIndex >= 0 ? FindNode(actorRoot, layout.bones[boneIndex].nodePath) : actorRoot;
+                for (int childIndex = 0; childIndex < node.childCount; childIndex++)
+                {
+                    Transform child = node.GetChild(childIndex);
+                    if (IsStrippedNode(layout, plainAnchorPaths, PathFromRoot(actorRoot, child)))
+                    {
+                        continue;
+                    }
+                    followers.Add(new MergedFollowerLink
+                    {
+                        follower = baker.GetEntity(child, TransformUsageFlags.Dynamic),
+                        mergedRoot = mergedRootEntity,
+                        mergedBoneIndex = boneIndex,
+                        restLocalMatrix = ToFloat4x4(boneNode.worldToLocalMatrix * child.localToWorldMatrix)
+                    });
+                }
+            }
+        }
+
+        private static bool IsStrippedNode(MergedBoneLayout layout, HashSet<string> plainAnchorPaths, string nodePath)
+        {
+            return layout.IsMergedNodePath(nodePath) && !plainAnchorPaths.Contains(nodePath);
+        }
+
+        // The node itself when it is a bone, else its nearest ancestor bone; -1 = the visual root.
+        private static int FindRiddenBoneIndex(Transform actorRoot, Transform node, Dictionary<string, int> boneIndexByNodePath)
+        {
+            for (Transform walker = node; walker != null; walker = walker.parent)
+            {
+                int boneIndex;
+                if (boneIndexByNodePath.TryGetValue(PathFromRoot(actorRoot, walker), out boneIndex))
+                {
+                    return boneIndex;
+                }
+                if (walker == actorRoot)
+                {
+                    break;
+                }
+            }
+            return -1;
+        }
+    }
+}

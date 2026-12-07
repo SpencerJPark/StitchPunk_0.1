@@ -296,6 +296,9 @@ namespace DotsAnimationToolkit.Authoring
         /// <summary>Every prefab node merged into a group part, targets and non-targets, as paths from the rig's source prefab root.</summary>
         public List<string> pieceNodePaths = new List<string>();
 
+        /// <summary>A group part's own copy of the group material with the bone texture bound; the layered pieces keep the original, so the fallback form still draws.</summary>
+        public Material mergedMaterial;
+
         /// <summary>Cosmetic label; identity is <see cref="targetId"/>, not this string.</summary>
         public string displayName;
 
