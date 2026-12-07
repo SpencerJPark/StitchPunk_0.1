@@ -263,6 +263,26 @@ with its own editor surface.
   compared pixel for pixel in `TestArea`.
 - Numbers: the table in section 3.4 re-measured after every phase.
 
+### 7.1 Motion gate (owner concern, 2026-12-07: "merging must not make animating weird")
+
+Every phase that changes how a part is posed (S1, S2, S3, S5, E3, E4) passes this before it merges. A still
+frame is not enough, and a green fixture is not enough.
+
+- **Motion inventory first.** Before a part is merged, re-parented or stops being sampled, list every way it
+  moves today: its own clip curves, the bone it rides, sprite swaps, layers above Base (look, hit, talk), the
+  billboard turn, ragdoll, and its depth order against its neighbours. A cut is allowed only if each row has a
+  named replacement or the owner accepts the loss in writing here.
+- **Known loss to rule on:** merged groups draw the Base layer only (A115). Any head piece that moves on an
+  upper layer today cannot join a merge group until that is solved or the piece stays layered.
+- **Pose compare across a clip, not one frame.** Same citizen, same seed, same clip time, before and after:
+  walk, run, idle, attack, talk, hit, death into ragdoll and revive, at 8 or more times through each clip, in
+  both facings. Differences over a small pixel threshold fail the phase.
+- **Timing compare.** Followers, sampled parts and VAT groups must all show the same sample tick. A capture at
+  a reduced sample rate and one just after a citizen comes back on screen must show no part a tick behind or
+  ahead of the body (hair or neck sliding off the head is the failure this catches).
+- **If in doubt, keep the part layered.** Entity count is the goal, but a part that cannot be shown to move
+  the same stays its own entity and is logged as not cut.
+
 ## 8. Decisions (all settled by the owner, 2026-12-07; do not re-ask)
 
 - [x] **D1** Cold design data moves to a design entity per citizen.
