@@ -1,5 +1,5 @@
 ---
-status: NOT STARTED. Written 2026-12-06 from the owner's direction after the Big World Test Phase 0. One goal only (section 1).
+status: RUN CLOSED 2026-12-06 (ledger entry 9). Switch and PC far-view targets met; open: default-zoom triangles on Switch, mid-zoom draws, tile-load hitches, L4 units. Written 2026-12-06 from the owner's direction after the Big World Test Phase 0. One goal only (section 1).
 start prompt: Spencer/Prompt_BigWorld_Performance_Run.md
 ledger: Tasks/Plans/BigWorldPerformance_Run_Ledger.md (append only; resume from its last two entries)
 parent spec: Tasks/Plans/BigWorldTest_System.md (decisions BW-D1 to BW-D14; its section 9 is the baseline)

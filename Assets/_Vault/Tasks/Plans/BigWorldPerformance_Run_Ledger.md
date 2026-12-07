@@ -134,3 +134,57 @@ So: plain grass cards may go far out (a saving), wheat cards must stand on every
 - **Look:** `10_size_rule_before_left_after_right_camp_at_mix_10_top_05_bottom.png`: units, caravan and house read the same; nothing visible is missing. Strip: three more single-region flags mid-zoom, each one 24 px block just over the detector's threshold; I could not reproduce them with a second measure and treat them as noise, but small props do leave in one frame at two pixels rather than by a fade (owner asked for fades: at that size I judged a fade not worth a shader change per material; owner's eyes should confirm).
 - **Not built from L4:** units outside the loaded 3 x 3 fading with distance, reduced animation rate, a `UnitDetailTier`. This world has no units outside the camp, and no crowd baseline was taken, so there was nothing measured to build against. The size rule already removes a far unit's small parts and its shadow draws.
 - **Frame time (Editor, secondary):** this session ran 230 to 370 ms a frame at full zoom-out, with the cull system on or off and at 1 x or 4 x game speed alike, after two play-mode bakes that loaded all 121 tiles. Earlier sessions the same day ran 80 to 150 ms. The Editor degrades over a long session; no frame-time claim is made from it.
+
+## Entry 8 (2026-12-06): the crossing baseline (measured, nothing built)
+
+- The streaming focus was moved 450 m along a diagonal at 20 m/s at default zoom (about seven tile borders, 40 load bursts), in a fresh play session: frame median 28.9 ms (27.5 standing still), 95th percentile 105 ms, worst 281 ms. Worst frame per load burst: 32 bursts between 21 and 31 ms (no hitch), 8 bursts of 60, 66, 93, 116, 132, 147, 158 and 160 ms.
+- So a tile streaming in costs up to 160 ms in the Editor against a 5 ms budget. Not split: the Editor loads entity scenes from its own cache, and the grass renderer regathers its cover when tiles arrive; a player build may differ a lot. This is the first thing to measure next, and it needs a build or a profiler capture, which this run could not take.
+- One 4.4 s frame happened while standing still shortly after play started (the same kind as Phase 0's unexplained 58 s frame).
+
+## Entry 9 (2026-12-06): CLOSE
+
+**Cost table, `_BigWorld`, Editor play, 1920 x 1080, centre (harness TSVs `03_baseline_*`, `10_size_rule_Switch`, `11_final_PC`).** "Start" is the first true measurement, after the streaming fault was fixed; the Phase 0 baseline (12 to 15 M triangles) was that fault.
+
+| View | Start | Now | Target | |
+|---|---|---|---|---|
+| Full zoom-out, Switch tier | 100 / 702 / 2.18 M | 60 / 289 / 0.63 M | 60 / 300 / 1.5 M | met |
+| Full zoom-out, PC tier | 98 / 801 / 2.35 M | 60 / 289 / 0.63 M | 80 / 600 / 4 M | met |
+| Default zoom, Switch tier | 76 / 408 / 0.79 M | 72 / 378 / 0.79 M | no worse; 0.5 M triangles | no worse: yes; 0.5 M: NOT met |
+| Default zoom, PC tier | 73 / 374 / 0.80 M | 70 / 371 / 0.80 M | no worse than 77 / 341 / 0.79 M | SetPass yes, draws 30 over the Phase 0 figure (it was 374 before any lever) |
+| Worst of the zoom, Switch tier | 99 / 666 / 2.51 M (mix 0.4) | 101 / 618 / 1.77 M (mix 0.1) | 75 / 375 / 1.88 M | triangles met; SetPass and draws NOT met between mix 0.1 and 0.4 |
+| Worst of the zoom, PC tier | 108 / 863 / 2.69 M | 95 / 738 / 1.86 M | 100 / 750 / 5 M | met |
+| Entities resident | 86.7 k (every tile loaded) | 15.8 k (8.3 k + 7.5 k far copies) | | |
+
+(SetPass / draw calls / triangles.) The targets themselves are counts chosen for a 33 ms frame on Switch-class hardware; no Switch was measured.
+
+**What was cut or changed, and what it saved (Switch far view, in order):**
+1. Streaming fault (far-view baker set every tile to auto-load): 121 resident tiles to 9; 12 to 15 M triangles to 2.2 M.
+2. Shadows: hidden real ground not drawn or cast, walls hand their shadow to the stand-in, cascades fall 4, 2, 1 with the pull-back: 2.18 M to 0.63 M triangles, 702 to 473 draws.
+3. Trees and ponds copied into the far-view layer: +23 draws, +60 k triangles, bought for the look.
+4. Wheat on every visible tile: +41 draws, +55 k triangles, bought for the look (owner direction).
+5. Close grass ring hands over to the far wheat: 537 to 374 draws.
+6. Size rule (nothing under two pixels) and decals leaving with the real ground: 374 to 289 draws, 78 to 60 SetPass.
+
+**What looks different, and whether it is better or worse:**
+- Better: trees, ponds and wheat now cover the whole far view instead of an island in the middle (`07_far_props_Switch_mix_10.png`, `08_far_wheat_Switch_mix_10.png`, strip sheets `04_..._before` and `12_..._after`).
+- Same: shadows at full zoom-out (pair difference 0.07 / 255), the ground, units, caravan, buildings.
+- Slightly softer: tree shadows between mix 0.1 and 0.3 (two cascades, then one).
+- Gone far out, on purpose: plain grass cards (owner: grass need not show), ground decals, unit parts and camp props under two pixels, the two magenta squares (stray material-less quads in the scene).
+- Not improved: cliff walls still exist only on loaded tiles; far plateaus are the coarse ground's slopes.
+
+**Decided in place of an owner call:** the cost targets; lever order; cascade thresholds (2 x and 5 x the authored shadow distance); 4 m as the size at which a thing is copied into the far layer; far wheat share 0.5 of the far presence, baked at Switch density; ring retired at 450 m of pull-back; two pixels as the size cut, applied as a cut, not a fade; decals leave with the real ground; removing the two stray quads from `_BigWorld`.
+
+**Only the owner's eyes can judge:**
+1. Wheat far out: is it dense and tall enough, on every tile, while travelling? (`08_far_wheat_Switch_mix_10.png`)
+2. Crop circles: drive over far wheat zoomed out. The far cards use the ring's trample lookup; nobody has driven it.
+3. The zoom in motion: the strip is 30 steps each way; pops between steps, and the feel at real speed, need a person.
+4. Small props leaving at two pixels without a fade.
+5. Whether the far plateaus need real cliff walls.
+6. The same two material-less `Quad` objects are in BiomeWorld, RandomWorld and GrassSandbox (not touched).
+7. I closed the Editor's Hierarchy window at the start to keep it out of the frame times and reopened it at the end through the menu; it may not sit where it was docked.
+
+**Still over target or not done:** default zoom on the Switch tier is 0.79 M triangles against 0.5 M (tile mesh weight, L6: a look trade nobody has made); SetPass and draws between mix 0.1 and 0.4 on the Switch tier (the grass ring and four or two cascades are still drawn there); tile-load hitches up to 160 ms (entry 8); no crowd baseline and no unit fade by distance (L4); worlds built before today keep every tile auto-loading until their tile index is refreshed; the far wheat bake is a manual play-mode step, not yet part of the world build.
+
+**Resume from here:** hitch split with a profiler or a build; the mid-zoom draw count; L4 with a crowd.
+
+**Section 6 proofs not taken:** the default-zoom capture pairs in `GrassSandbox` and `BiomeWorld`. No "before" picture of those worlds was taken at the start, so there is no pair. What stands in for it: every lever acts only above zoom mix 0 or only when a far-view mesh set is assigned (neither world has one), the `Painted/Grass` far-mode lines reduce to the old arithmetic when `_FarViewMesh` and `_StitchGrassZoomOut.z` are 0, and `_BigWorld`'s own default-zoom counts did not move (76 / 408 / 0.79 M to 72 / 378 / 0.79 M). That is reasoning plus one world's numbers, not the proof the spec asked for; a capture pair of those two worlds against commit `05186c23` would close it.
