@@ -13,8 +13,7 @@
 //            but it reproduces anything: cloth, blendshapes, simulation caches.
 //
 // STANDALONE BY DESIGN, like the other includes here: no other includes, no property
-// declarations, and no globals except the pose-row texture (_ToolkitPoseRowTex and
-// _ToolkitPoseRowTexelParams): one runtime texture shared by every merged unit cannot be a
+// declarations, and no globals except the pose-row texture (_ToolkitPoseRowTex): one runtime texture shared by every merged unit cannot be a
 // per-material argument. Everything else arrives as arguments so these can be lifted into
 // any URP project or driven from a Custom Function node.
 //
@@ -148,12 +147,6 @@ float3 VatBoneSkin(
 // on row `poseRow`. poseRowTexelParams = (width, height, 0, 0). Point-loaded, no blending.
 // -------------------------------------------------------------------------------------
 Texture2D _ToolkitPoseRowTex;
-// Named cbuffer so the global stays out of $Globals-style material data.
-cbuffer ToolkitPoseRowGlobals
-{
-    float4 _ToolkitPoseRowTexelParams;
-};
-
 float3x4 ToolkitVatReadPoseRowBoneMatrix(
     Texture2D poseRowTexture, float4 poseRowTexelParams,
     float poseRow, float boneColumn, float boneIndex)

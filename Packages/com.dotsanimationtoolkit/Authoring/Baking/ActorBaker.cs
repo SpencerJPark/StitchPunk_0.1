@@ -85,6 +85,7 @@ namespace DotsAnimationToolkit.Authoring
             AddComponent(actorEntity, new ActorProfile { Value = profileBlob });
             AddSocketRegistry(actorEntity, rig, vatTextures);
             AddPlaybackLayers(actorEntity, authoring, profile, registry, profileBlob);
+            MergedBoneLayout mergedLayout = MergedGroupBaking.Bake(this, actorEntity, authoring, rig, vatTextures, registry);
             AddBuffer<AnimationCommand>(actorEntity);
             AddComponent<AnimationCommandPending>(actorEntity);
             SetComponentEnabled<AnimationCommandPending>(actorEntity, false);
@@ -139,7 +140,7 @@ namespace DotsAnimationToolkit.Authoring
             SetComponentEnabled<ActorRagdollRequest>(actorEntity, false);
 
             AddBillboardRoots(actorEntity, authoring, rig);
-            AddRagdollBodies(actorEntity, authoring, rig);
+            AddRagdollBodies(actorEntity, authoring, rig, mergedLayout);
         }
 
         // -----------------------------------------------------------------------------------
@@ -269,7 +270,7 @@ namespace DotsAnimationToolkit.Authoring
         /// <see cref="RagdollActor"/> toggle, <see cref="RagdollState"/> and
         /// <see cref="RagdollWorldContact"/> buffer every ragdoll needs alongside them.
         /// </summary>
-        private void AddRagdollBodies(Entity actorEntity, ActorAuthoring authoring, RigAsset rig)
+        private void AddRagdollBodies(Entity actorEntity, ActorAuthoring authoring, RigAsset rig, MergedBoneLayout mergedLayout)
         {
             List<string> unresolvedBodies = new List<string>();
             List<string> boneOnlyBodies = new List<string>();
@@ -323,6 +324,8 @@ namespace DotsAnimationToolkit.Authoring
 
             AddComponent<RagdollActor>(actorEntity);
             SetComponentEnabled<RagdollActor>(actorEntity, false);
+            AddComponent<RagdollFrozen>(actorEntity);
+            SetComponentEnabled<RagdollFrozen>(actorEntity, false);
 
             DynamicBuffer<RagdollBody> bodyElements = AddBuffer<RagdollBody>(actorEntity);
             DynamicBuffer<RagdollRestPose> restPoseElements = AddBuffer<RagdollRestPose>(actorEntity);
@@ -331,10 +334,22 @@ namespace DotsAnimationToolkit.Authoring
             for (int bodyIndex = 0; bodyIndex < resolvedBodies.Count; bodyIndex++)
             {
                 ResolvedRagdollBody resolvedBody = resolvedBodies[bodyIndex];
+                MergedBone mergedBone = default;
+                Entity bodyNode = Entity.Null;
+                int mergedBoneIndex = -1;
+                if (mergedLayout != null && mergedLayout.TryGetBone(resolvedBody.definition.address.targetId, out mergedBoneIndex))
+                {
+                    mergedBone = MergedBone.ForGroup(mergedLayout.bones[mergedBoneIndex].groupIndex, mergedBoneIndex);
+                }
+                else
+                {
+                    bodyNode = GetEntity(resolvedBody.node.gameObject, TransformUsageFlags.Dynamic);
+                }
                 bodyElements.Add(new RagdollBody
                 {
                     bodyId = resolvedBody.definition.Id,
-                    node = GetEntity(resolvedBody.node.gameObject, TransformUsageFlags.Dynamic),
+                    node = bodyNode,
+                    mergedBone = mergedBone,
                     parentBodyIndex = resolvedBody.parentBodyIndex,
                     parameters = BuildBodyParams(resolvedBody, rigSettings),
                     state = default

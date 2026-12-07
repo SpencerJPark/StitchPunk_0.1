@@ -52,7 +52,8 @@ namespace DotsAnimationToolkit.Physics
             {
                 collisionWorld = physicsWorldSingleton.CollisionWorld,
                 worldGravity = config.worldGravity,
-                probeDistance = math.max(config.contactProbeRadius, MinimumProbeDistance)
+                probeDistance = math.max(config.contactProbeRadius, MinimumProbeDistance),
+                ragdollFrozenLookup = SystemAPI.GetComponentLookup<RagdollFrozen>(true)
             };
             state.Dependency = probeJob.ScheduleParallel(state.Dependency);
         }
@@ -68,8 +69,15 @@ namespace DotsAnimationToolkit.Physics
         public float3 worldGravity;
         public float probeDistance;
 
-        private void Execute(in DynamicBuffer<RagdollBody> bodyElements, ref DynamicBuffer<RagdollWorldContact> worldContacts)
+        [ReadOnly] public ComponentLookup<RagdollFrozen> ragdollFrozenLookup;
+
+        private void Execute(Entity actorEntity, in DynamicBuffer<RagdollBody> bodyElements, ref DynamicBuffer<RagdollWorldContact> worldContacts)
         {
+            if (ragdollFrozenLookup.HasComponent(actorEntity) && ragdollFrozenLookup.IsComponentEnabled(actorEntity))
+            {
+                return;
+            }
+
             worldContacts.Clear();
 
             // A single cast per body along gravity (never per-body velocity or a multi-direction

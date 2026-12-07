@@ -29,6 +29,8 @@ namespace DotsAnimationToolkit
         [BurstCompile]
         public void OnUpdate(ref SystemState state)
         {
+            SeedMergedActorsOnSwitchOn(ref state);
+
             CaptureRagdollJob captureJob = new CaptureRagdollJob
             {
                 localTransformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
@@ -39,6 +41,143 @@ namespace DotsAnimationToolkit
                 launchLookup = SystemAPI.GetComponentLookup<RagdollLaunch>()
             };
             state.Dependency = captureJob.ScheduleParallel(state.Dependency);
+        }
+
+        // Main thread: the row allocator is not thread safe. Merged bodies are seeded here, so the
+        // capture job skips them and only node bodies take its path.
+        private void SeedMergedActorsOnSwitchOn(ref SystemState state)
+        {
+            if (!SystemAPI.HasSingleton<PoseRowStore>())
+            {
+                return;
+            }
+            EntityQuery mergedActorQuery = SystemAPI.QueryBuilder().WithAll<MergedRig, ActorPoseRow>().Build();
+            if (mergedActorQuery.IsEmptyIgnoreFilter)
+            {
+                return;
+            }
+
+            // Completes the previous frame's jobs on RagdollBody/PlaybackLayer before main-thread access.
+            state.CompleteDependency();
+
+            RefRW<PoseRowStore> poseRowStoreReference = SystemAPI.GetSingletonRW<PoseRowStore>();
+            ComponentLookup<LocalToWorld> localToWorldLookup = SystemAPI.GetComponentLookup<LocalToWorld>(true);
+            ComponentLookup<VatPoseRowProperty> poseRowPropertyLookup = SystemAPI.GetComponentLookup<VatPoseRowProperty>();
+
+            foreach ((
+                RefRO<RagdollState> ragdollState,
+                RefRO<MergedRig> mergedRig,
+                RefRO<ClipRegistry> clipRegistry,
+                RefRW<ActorPoseRow> actorPoseRow,
+                EnabledRefRW<RagdollActor> ragdollActorEnabled,
+                DynamicBuffer<PlaybackLayer> playbackLayers,
+                DynamicBuffer<RagdollBody> bodyElements,
+                Entity actorEntity)
+                in SystemAPI.Query<
+                    RefRO<RagdollState>,
+                    RefRO<MergedRig>,
+                    RefRO<ClipRegistry>,
+                    RefRW<ActorPoseRow>,
+                    EnabledRefRW<RagdollActor>,
+                    DynamicBuffer<PlaybackLayer>,
+                    DynamicBuffer<RagdollBody>>().WithEntityAccess())
+            {
+                // An EnabledRefRW parameter filters to enabled actors only.
+                if ((ragdollState.ValueRO.flags & RagdollStateFlags.CaptureNeeded) == 0)
+                {
+                    continue;
+                }
+                if (!mergedRig.ValueRO.Value.IsCreated || !clipRegistry.ValueRO.Value.IsCreated)
+                {
+                    // Without the blobs the bodies would simulate from position 0; switching off makes the host play a baked death.
+                    ragdollActorEnabled.ValueRW = false;
+                    continue;
+                }
+
+                if (actorPoseRow.ValueRO.row < 0)
+                {
+                    actorPoseRow.ValueRW.row = poseRowStoreReference.ValueRW.allocator.Take();
+                    int takenRow = actorPoseRow.ValueRO.row;
+                    if (takenRow >= 0 && poseRowStoreReference.ValueRO.owners.IsCreated
+                        && takenRow < poseRowStoreReference.ValueRO.owners.Length)
+                    {
+                        poseRowStoreReference.ValueRW.owners[takenRow] = actorEntity;
+                    }
+                }
+                int row = actorPoseRow.ValueRO.row;
+                if (row < 0 || row >= poseRowStoreReference.ValueRO.rowCount)
+                {
+                    // No free row: stays off with CaptureNeeded set and row -1 (the host plays a baked death); the capture job skips disabled actors.
+                    ragdollActorEnabled.ValueRW = false;
+                    continue;
+                }
+
+                float4x4 visualRootLocalToWorld = float4x4.identity;
+                if (localToWorldLookup.HasComponent(mergedRig.ValueRO.visualRoot))
+                {
+                    visualRootLocalToWorld = localToWorldLookup[mergedRig.ValueRO.visualRoot].Value;
+                }
+
+                DynamicBuffer<MergedGroupRef> mergedGroupRefs = SystemAPI.GetBuffer<MergedGroupRef>(actorEntity);
+                for (int groupIndex = 0; groupIndex < mergedGroupRefs.Length; groupIndex++)
+                {
+                    Entity groupEntity = mergedGroupRefs[groupIndex].group;
+                    if (poseRowPropertyLookup.HasComponent(groupEntity))
+                    {
+                        poseRowPropertyLookup[groupEntity] = new VatPoseRowProperty { Value = row };
+                    }
+                }
+
+                ref MergedRigBlob mergedRigBlob = ref mergedRig.ValueRO.Value.Value;
+                ref ClipRegistryBlob registryBlob = ref clipRegistry.ValueRO.Value.Value;
+                NativeArray<PlaybackLayer> layerArray = playbackLayers.AsNativeArray();
+
+                int boneCount = math.min(mergedRigBlob.bones.Length, PoseRowStore.BonesPerRow);
+                for (int boneIndex = 0; boneIndex < boneCount; boneIndex++)
+                {
+                    MergedPoseMath.SampleMergedBoneRootPose(
+                        ref registryBlob, in layerArray, ref mergedRigBlob, boneIndex, out float4x4 boneRootMatrix);
+                    float4x4 skinMatrix = math.mul(boneRootMatrix, mergedRigBlob.restBoneInverse[boneIndex]);
+                    for (int matrixRow = 0; matrixRow < PoseRowStore.TexelsPerBone; matrixRow++)
+                    {
+                        poseRowStoreReference.ValueRW.texels[PoseRowStore.TexelIndex(row, boneIndex, matrixRow)] =
+                            new float4(
+                                skinMatrix.c0[matrixRow],
+                                skinMatrix.c1[matrixRow],
+                                skinMatrix.c2[matrixRow],
+                                skinMatrix.c3[matrixRow]);
+                    }
+                }
+                // Set directly rather than via PoseRowTextureSystem.MarkDirty: that is a managed SystemBase's static, not callable from this Burst system.
+                poseRowStoreReference.ValueRW.dirty.Value = 1;
+
+                DynamicBuffer<RagdollBody> writableBodyElements = bodyElements;
+                for (int bodyIndex = 0; bodyIndex < writableBodyElements.Length; bodyIndex++)
+                {
+                    RagdollBody body = writableBodyElements[bodyIndex];
+                    if (!body.mergedBone.IsMerged
+                        || body.mergedBone.boneIndex < 0
+                        || body.mergedBone.boneIndex >= mergedRigBlob.bones.Length)
+                    {
+                        continue;
+                    }
+
+                    MergedPoseMath.SampleMergedBoneRootPose(
+                        ref registryBlob, in layerArray, ref mergedRigBlob, body.mergedBone.boneIndex, out float4x4 bodyRootMatrix);
+                    float4x4 bodyWorldMatrix = math.mul(visualRootLocalToWorld, bodyRootMatrix);
+                    MergedPoseMath.ExtractSignedScaleAndRotation(
+                        in bodyWorldMatrix, out float3 bodyWorldScaleUnused, out quaternion bodyWorldRotation);
+
+                    RagdollBodyState seededState = default;
+                    seededState.orientation = bodyWorldRotation;
+                    seededState.position = bodyWorldMatrix.c3.xyz
+                        + math.mul(bodyWorldRotation, body.parameters.boxCenter);
+                    seededState.linearVelocity = float3.zero;
+                    seededState.angularVelocity = float3.zero;
+                    body.state = seededState;
+                    writableBodyElements[bodyIndex] = body;
+                }
+            }
         }
     }
 
@@ -86,6 +225,11 @@ namespace DotsAnimationToolkit
             for (int bodyIndex = 0; bodyIndex < bodyElements.Length; bodyIndex++)
             {
                 ref RagdollBody body = ref bodyElements.ElementAt(bodyIndex);
+                if (body.mergedBone.IsMerged)
+                {
+                    // Seeded on the main thread from its shown bone pose.
+                    continue;
+                }
                 Entity node = body.node;
                 if (!localTransformLookup.HasComponent(node))
                 {

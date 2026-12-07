@@ -107,6 +107,11 @@ namespace DotsAnimationToolkit.Editor
                 }
             }
 
+            if (isBoneFlavor && rig.mergeGroups != null && rig.mergeGroups.Count > 0)
+            {
+                AppendMergeGroups(textureSet, clipSet, rig, outputFolder, setBaseName);
+            }
+
             // Set-wide, because part 0's own hash never saw an edit to any other part.
             textureSet.sourceHash = VatSourceHashResolver.ComputeSourceHash(clipSet, rig, flavor);
             textureSet.sourceRigStructureHash = VatSourceHashResolver.ComputeRigStructureHash(rig, flavor);
@@ -122,6 +127,75 @@ namespace DotsAnimationToolkit.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             return setPath;
+        }
+
+        private static void AppendMergeGroups(
+            VatTextureSetAsset textureSet, ClipSetAsset clipSet, RigAsset rig, string outputFolder, string setBaseName)
+        {
+            // A previous bake's group parts, and the ranges its VAT groups put on their anchors, must not survive.
+            textureSet.parts.RemoveAll(existingPart => existingPart.mergeGroupId != 0u);
+
+            MergeGroupBakeResult groupBake = MergeGroupBake.BakeInMemory(rig, clipSet);
+            for (int partIndex = 0; partIndex < groupBake.parts.Count; partIndex++)
+            {
+                VatPartTextures groupPart = groupBake.parts[partIndex];
+                string groupBaseName = setBaseName + "Merged" + SanitizePartName(groupPart.displayName);
+                if (groupPart.boneTexture != null)
+                {
+                    CreateOrReplaceAsset(groupPart.boneTexture, outputFolder + "/" + groupBaseName + "Bone.asset");
+                }
+                CreateOrReplaceAsset(groupPart.runtimeMesh, outputFolder + "/" + groupBaseName + "RuntimeMesh.asset");
+                groupPart.mergedMaterial = WriteMergedMaterial(rig, groupPart, outputFolder + "/" + groupBaseName + ".mat", groupBake.messages);
+                textureSet.parts.Add(groupPart);
+                if (groupPart.boneTexture != null)
+                {
+                    uint anchorTargetId = groupPart.boneTargetIds[0];
+                    textureSet.clipRanges.RemoveAll(existingRange => existingRange.targetId == anchorTargetId);
+                }
+            }
+            textureSet.clipRanges.AddRange(groupBake.clipRanges);
+
+            if (groupBake.messages.Count > 0)
+            {
+                Debug.Log("Merge groups: " + string.Join("; ", groupBake.messages));
+            }
+        }
+
+        // A copy, never the group's own material: the layered pieces still draw with that one when the unit falls back (MV-D9).
+        private static Material WriteMergedMaterial(RigAsset rig, VatPartTextures groupPart, string materialPath, List<string> messages)
+        {
+            RigMergeGroup sourceGroup = rig.mergeGroups.Find(candidate => candidate.StableId == groupPart.mergeGroupId);
+            if (sourceGroup == null || sourceGroup.material == null)
+            {
+                return null;
+            }
+
+            Material mergedMaterial = new Material(sourceGroup.material) { name = System.IO.Path.GetFileNameWithoutExtension(materialPath) };
+            if (groupPart.boneTexture != null)
+            {
+                if (mergedMaterial.HasProperty("_VatBoneTex"))
+                {
+                    // Same property mapping as VatMaterialUpgrader.
+                    mergedMaterial.SetTexture("_VatBoneTex", groupPart.boneTexture);
+                    if (mergedMaterial.HasProperty("_VatEnabled"))
+                    {
+                        // A graph shared with layered pieces skins only where this is on.
+                        mergedMaterial.SetFloat("_VatEnabled", 1f);
+                    }
+
+                    mergedMaterial.SetVector(
+                        "_VatTexelParams",
+                        new Vector4(groupPart.textureWidth, groupPart.boneTexture.height, groupPart.rowsPerFrame, groupPart.boneCount));
+                }
+                else
+                {
+                    messages.Add(groupPart.displayName + ": " + sourceGroup.material.name
+                        + " has no _VatBoneTex input, so the merged mesh will not animate; add the VAT inputs to its shader (see shader-contract.md)");
+                }
+            }
+
+            CreateOrReplaceAsset(mergedMaterial, materialPath);
+            return mergedMaterial;
         }
 
         private static string SanitizePartName(string displayName)

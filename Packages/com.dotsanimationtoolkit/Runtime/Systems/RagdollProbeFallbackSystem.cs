@@ -37,7 +37,8 @@ namespace DotsAnimationToolkit
             FallbackProbeRagdollJob probeJob = new FallbackProbeRagdollJob
             {
                 fallbackGroundHeight = config.fallbackGroundHeight,
-                contactProbeRadius = config.contactProbeRadius
+                contactProbeRadius = config.contactProbeRadius,
+                ragdollFrozenLookup = SystemAPI.GetComponentLookup<RagdollFrozen>(true)
             };
             state.Dependency = probeJob.ScheduleParallel(state.Dependency);
         }
@@ -50,8 +51,15 @@ namespace DotsAnimationToolkit
         public float fallbackGroundHeight;
         public float contactProbeRadius;
 
-        private void Execute(in DynamicBuffer<RagdollBody> bodyElements, ref DynamicBuffer<RagdollWorldContact> worldContacts)
+        [ReadOnly] public ComponentLookup<RagdollFrozen> ragdollFrozenLookup;
+
+        private void Execute(Entity actorEntity, in DynamicBuffer<RagdollBody> bodyElements, ref DynamicBuffer<RagdollWorldContact> worldContacts)
         {
+            if (ragdollFrozenLookup.HasComponent(actorEntity) && ragdollFrozenLookup.IsComponentEnabled(actorEntity))
+            {
+                return;
+            }
+
             worldContacts.Clear();
 
             float3 groundNormal = new float3(0f, 1f, 0f);

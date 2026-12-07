@@ -170,7 +170,7 @@ public struct RagdollFrozen : IComponentData, IEnableableComponent { }   // MV-D
 public struct PoseRowTextureConfig : IComponentData { public int rowCount; } // singleton, default 1024
 ```
 
-The pose-row texture is one global `RGBAHalf` point-filtered texture, `rowCount` rows, wide enough for the largest
+The pose-row texture is one global `RGBAFloat` point-filtered texture (see "Wave 2 contracts"), `rowCount` rows, wide enough for the largest
 rig's merged bones. One row covers all of a unit's groups (each group has a column offset). It is uploaded only on
 frames where a row changed. At 1024 rows and 32 bones it is about 100k texels.
 
@@ -200,6 +200,75 @@ public static class MergedPoseMath
 
 A piece's mesh and rest transform are read from `rig.sourcePrefab` at the target's `sourceNodePath`
 (`PrefabAuthoringBridge.ResolveByPath`), the same way `VatBakeSourceResolver` finds a renderer.
+
+### Wave 2 contracts (written after Phase 0; every Wave 2 brief reads this block and nothing else of section 3)
+
+All types below exist in `Runtime/Components/MergedGroupComponents.cs`; read that file whole (about 130 lines).
+
+**Spaces.** Everything merged is expressed in the space of the actor's **visual root**: the entity baked from the
+node `RigAsset.sourcePrefab`'s root maps to (`MergedRig.visualRoot`). A merged group entity is a child of the
+visual root with an identity local transform. The merged mesh's vertices are rest positions in that space. A bone's
+shader matrix is `rootSpaceBoneMatrix * inverse(restBoneMatrix)` (`MergedRigBlob.restBoneInverse[bone]`), in the
+baked texture and in a pose row alike.
+
+**Bones are numbered once per actor.** `MergedRigBlob.bones` lists every merged member target of every VAT group,
+group after group, parent before child inside a group. A bone's index in that array is also its **column in the
+actor's pose row**. A group's bones are contiguous; `MergedGroup.firstBoneColumn` and `VatBoneColumnProperty` hold
+the group's first index, and the mesh's UV1.x holds the bone's index inside the group. `MergedBone.boneIndex` on a
+`RagdollBody` is the blob index. `MergedBoneBlob.parentMergedBone` may point into another group (an arm under a
+torso) or be -1 (the visual root); a merged bone's unmerged ancestors between it and the root are static, and
+their rest offset is folded into `restPose` at bake. `bodySourceBone` is the nearest self-or-ancestor bone that
+a ragdoll body drives (-1 = none).
+
+**What the bake writes (`VatTextureSetAsset`).** One `VatPartTextures` per VAT group: `targetId = 0`,
+`mergeGroupId = group.StableId`, `runtimeMesh` (B2's mesh), `boneTexture` (`RGBAHalf`, point, the existing bone
+layout: three texels a bone, `rowsPerFrame`, `textureWidth`, `boneCount`), frames numbered from the group's own 0.
+A plain group (MV-D17) gets a part with `isPlainGroup = true`, a mesh and no texture. Every group part also records `boneTargetIds` (bone order as baked) and `pieceNodePaths` (every merged node), so the baker never re-runs validation: `MergedBoneLayoutBuilder.Build(rig, vatTextures)` (Authoring) turns those into the per-actor bone numbering that the baker, the strip step and the ragdoll body resolver all share. Clip ranges are written per
+(clip, group) with **`VatClipRange.targetId` = the stable id of the group's first member target** (its "anchor"),
+so `ClipRegistryBuilder` and `VatMaterialSystem` resolve a group's frames with no change. Socket tracks are not
+used: a following part samples the clip itself (below).
+
+**What the baker emits per actor** (only when the rig has merge groups, `forceLayeredForm` is off and the set holds
+a part for the group; otherwise the unit bakes layered exactly as before):
+- Per VAT group, one additional entity: child of the visual root, identity local transform, render components for
+  the part's `runtimeMesh` and the group's material, `VatFrameAProperty`, `VatFrameBProperty`, `VatBlendProperty`,
+  `VatDriven`, the managed VAT texture binding the per-part path uses, a `RigPartBinding` resolved to the actor and
+  the anchor target's index (so `WriteVatPropertiesJob` drives it), `AnimVisible`, `VatPoseRowProperty` = -1,
+  `VatBoneColumnProperty`, `MergedGroup`. It has no `TargetPose` and no `TargetRestPose`, so sampling and apply
+  skip it.
+- A plain group: the members' renderer entities are stripped and the merged mesh goes on the anchor member's own
+  part entity, which stays an ordinary part.
+- On the actor: `MergedRig` (blob + `visualRoot`), `ActorPoseRow { row = -1 }`, a `MergedGroupRef` buffer.
+- A merged piece gets no part components (`RigTargetBaker` returns early) and its renderer entity is removed after
+  bake (W2b). An entity that stays but whose parent was merged is re-parented to the visual root and given
+  `SocketFollow { actor, mergedBoneIndex, restLocalMatrix }`.
+
+**Runtime, in frame order** (all inside the toolkit's presentation group; a ragdoll body is "merged" when
+`RagdollBody.mergedBone.IsMerged`):
+1. `SocketFollowPartSystem` (after transform apply): a follower's world pose = visual root x bone root matrix x own
+   local matrix. The bone root matrix is `MergedPoseMath.SampleMergedBoneRootPose` while the actor holds no row,
+   and `rowMatrix x restBone` read from `PoseRowStore` while it holds one. Own local matrix is the sampled
+   `TargetPose` for a rig part, `restLocalMatrix` otherwise. A follower that is itself a ragdoll body's node is
+   left alone while `RagdollActor` is enabled.
+2. Capture (ragdoll switches on, actor has `MergedRig`): take a row from `PoseRowStore.allocator` on the main
+   thread (none free = leave the actor without a row; the game falls back to a baked death), write
+   `ActorPoseRow.row`, write the **whole** row from the shown clip pose (every bone:
+   `SampleMergedBoneRootPose x restBoneInverse`), seed each merged body from its bone's root matrix
+   (world = visual root `LocalToWorld` x bone root matrix, then the box-centre rule), set `VatPoseRowProperty` on
+   every `MergedGroupRef` entity, set `dirty`.
+3. Solve: unchanged.
+4. Apply: a merged body writes `MergedPoseMath.BodyWorldPoseToBoneRow(body pose, boxCenter, inverse(visual root
+   LocalToWorld), restBoneInverse[bone])` into its bone's three texels; then every bone with no body copies the
+   matrix of its `bodySourceBone` (rigid follow). Node bodies as before. Sets `dirty`. Skipped for a frozen actor.
+5. `PoseRowTextureSystem`: creates the store (`rowCount` from `PoseRowTextureConfig`, default 1024, rows filled
+   with identity) and an `RGBAFloat` point-filtered texture of `BonesPerRow x 3` by `rowCount`; when `dirty` is
+   set, `SetPixelData` + `Apply(false)` and clears it; sets globals `_ToolkitPoseRowTex` and
+   `_ToolkitPoseRowTexelParams` (width, height, 0, 0). `RGBAFloat`, not the `RGBAHalf` of the first draft: the CPU
+   copy is `float4`, and converting 200k texels a frame would cost more than the 1.5 MB it saves.
+6. Release (ragdoll switches off): `VatPoseRowProperty` = -1 on the group entities, free the row,
+   `ActorPoseRow.row = -1`.
+7. Freeze (MV-D18): `RagdollFreezeSystem` advances `RagdollState.awakeSeconds` and enables `RagdollFrozen` by
+   `RagdollFreezeRule`; a frozen actor is skipped by solve, probes and apply, and keeps its row.
 
 ### Bake
 
@@ -598,3 +667,52 @@ half more valuable than the spec assumed. Live-ragdoll budget: **keep the defaul
   down. Task rows changed to match the six Phase 0 findings and MV-D18: C1, C3, B1, B5, B6, B7 edited; B8, W2b and
   W9 added; W2 became W2a; X2 cut to GetUp; X3 dropped; G2 and G5 edited. The "sleep by a time limit in G2" idea in
   finding 5 is replaced by MV-D18 in the package.
+
+### Build log, Waves 0 to 2 (2026-12-06)
+
+Deviations from the plan, each made by the orchestrator:
+
+- **Built in a worktree** (`.claude/worktrees/a115`, branch `spec/a115`) because a peer session held the Editor and
+  trunk all night. The single-assembly gate cannot see a branch's new types in a sibling assembly, so every worker
+  gated the whole package (about 20 s).
+- **Contract files the orchestrator wrote** so parallel workers shared types: `Editor/MergeGroups/MergeGroupTypes.cs`,
+  `Authoring/Baking/MergedBakeLinks.cs`, and the "Wave 2 contracts" block in section 3.
+- **Section 3 signatures that changed:** `RigMergeGroup.stableId` is a `uint` (there is no `StableId` type);
+  `MergeGroupClipBaker.BakeBoneRows` takes the clip set as well (the registry needs it); `MergedBone` stores
+  `groupIndexPlusOne` so the zero value means "drives its node"; `MergedBone.boneIndex` is the actor-wide bone
+  index, which is also the bone's column in the pose row.
+- **W2 became W2a, W2b and W2c.** W2c (`MergedBoneLayout`) is the one place that numbers bones; the baker, the strip
+  step and the ragdoll body bake all read it. The bake records `boneTargetIds` and `pieceNodePaths` on each group
+  part so the baker never runs validation.
+- **A merged group draws with its own material copy** (`VatPartTextures.mergedMaterial`, written by the bake with
+  the bone texture bound). The group's own material stays on the layered pieces, so the MV-D9 fallback still draws.
+- **Merged pieces are removed with Unity's `BakingOnlyEntity` tag**, set in `BakingSystemGroup` (before
+  `LinkedEntityGroup` is built), not by destroying entities.
+- **Group entities are made drawable by a baking system in the Runtime assembly**
+  (`MergedGroupRenderBakingSystem`, `RenderMeshUtility.AddComponents`): the Authoring assembly has no reference to
+  Entities Graphics, and adding one makes the offline gate unusable until the Editor reopens.
+- **MV-D17 is recorded but not acted on.** A plain group still bakes a bone texture (one bone or a few), because
+  nothing draws a texture-less group mesh yet. Cost: one tiny texture per plain group. Open.
+- **MV-D14 followers sample the clip themselves** (`SocketFollowPartSystem` + `MergedPoseMath`), not a baked
+  socket track. They run after the ragdoll group so a hat on a ragdolling head is not a frame late.
+- **Pose-row texture is `RGBAFloat`, 192 x 1024**, with a 64-bone limit per unit (a rig over it bakes layered, with
+  a warning). `Apply` uploads the whole texture on any frame a live merged ragdoll wrote; there is no partial
+  upload without a `GraphicsBuffer`. Rows of destroyed actors are swept every 30 frames.
+- **A merged unit that cannot get a pose row does not ragdoll**: capture switches `RagdollActor` back off. The game
+  reads that as "play a baked death" (G2).
+- **MV-D18 freeze:** `maxAwakeSeconds` default 4 s. A frozen actor skips the solver and both contact probes. Its
+  node bodies are still written each frame (the animation would stomp them otherwise); only merged bones cost
+  nothing once frozen.
+
+Verifier findings fixed before the first Editor bake: transform flags (`ManualOverride`, not `None`), mirrored
+pieces in the rest pose, the merged root under a scaled billboard node, the 64-bone limit, nothing released a pose
+row, scale lost through a ragdoll on a scaled unit, a full row table left bodies unseeded, one corpse forced a
+texture upload every frame, frozen layered corpses snapped back to the animation.
+
+Open after Wave 2:
+
+- Removing every merge group from a rig and re-baking leaves a follower's `Parent` and `SocketFollow` in the
+  baking world until the subscene is reimported.
+- A sampled, animated scale on a merged bone is not kept through a ragdoll (the rest scale is used).
+- Two rig targets on one node get two bones; followers and parent lookups see only the first.
+
