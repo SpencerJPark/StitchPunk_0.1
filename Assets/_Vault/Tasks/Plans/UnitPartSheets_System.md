@@ -1,6 +1,6 @@
 ---
 title: Unit Part Sheets (a repeatable recipe for a character drawn from sheet slices)
-status: Phase 1 and U1 built 2026-12-07; Phase 2 waits on the owner (pose views; UPS-Q4, Q7). Hide per view replaced by rotate (owner, 2026-12-07)
+status: Phase 1 and U1 built 2026-12-07; U2 built 2026-12-07; the owner poses the head views next (UPS-Q7 still open). Hide per view replaced by rotate (owner, 2026-12-07)
 created: 2026-12-07
 area: units, shaders, animation toolkit
 parent: CitizenEntityLayout_System.md
@@ -441,6 +441,58 @@ The second ear in a side view is posed behind the head by the owner. A slot can 
 
 Still open for Phase 2: pose the views, UPS-Q4, UPS-Q7. (UPS-Q1 settled the same day: the limits stay.)
 
+### U2, 2026-12-07: parts and view posing on the Assemblies tab (toolkit 0.73.0)
+
+Guide `Docs/AnimationToolkit/EditorStyleGuide.md`. Before: `Tasks/Captures/UnitPartSheets/U0/Assemblies_before.png`.
+After, docked at 873 x 475 points: `Tasks/Captures/UnitPartSheets/U2/Assemblies_front.png`,
+`_front_selected.png`, `_side_unposed.png`, `_list_unfolded.png`.
+
+**Built (toolkit, `Editor/SheetAssemblies/`).**
+
+- `SheetAssemblyAsset`: parts over flipbooks, one pose a part a view (centre, size, depth, flip, turn, drawing),
+  six facings that each own a view, mirror another, or are not posed. It knows nothing about the game.
+- `ISheetAssemblyHost` / `SheetAssemblyHostApi.Current`: the project supplies colour names, a preview renderer
+  and a builder. With no host the canvas shows plain thumbnails.
+- Assemblies tab: a Sheets list beside Assemblies and Cutouts; `SheetAssemblyCanvasElement` (drag to move,
+  corners to size, knob to turn, click again to reach the part underneath, arrows nudge, undo);
+  `SheetAssemblyFacingPicker` (six-way, over the canvas); `SheetAssemblyInspector` (parts in draw order with
+  forward, back and remove; drawings as thumbnails; flip; turn; look stepper; colour; can be empty; look set by).
+  The list folds away from a rail button and opens folded for a sheet assembly.
+- A facing with no view offers Copy from, Mirror of the other side, or Start empty. A mirror offers Make its own.
+
+**Built (game).** `PartSheetAssemblyHost` draws the canvas with `PartSheet.shader` from an in-memory set
+(nothing saved), and Build writes `<Name>_PartSheetSet`, mesh and material. `MaleHead_SheetAssembly.asset` was
+seeded from the built head: five parts, Front posed, the other five facings empty. **The assembly is now the
+source for the head; the old prefab-reading menu still exists and should not be used once views are posed.**
+
+**Checked.** Compile clean; style and packaging conformance pass (20 tests). By simulated pointer events:
+click picks the top part, a second click reaches the one under it, a drag moves it, undo restores it. Build on
+a throwaway copy with four views and two mirrors: "Built: 5 parts, 4 views", table 10 rows, mirrors mapped. A
+mirrored preview draws the ear on the other side with its turn reversed. **Not checked:** a real mouse (the
+owner is remote), corner sizing, the turn knob, key nudge, rename, add and remove from the menu.
+
+**Found.** URP in this project draws nothing on layer 31 through `SubmitRenderRequest`; the preview object is on
+the default layer at a far origin instead.
+
+| Rule | Audit of the after captures |
+|---|---|
+| R01 no clipped text | Pass with the list folded. Fails with the list unfolded: the footer hint clips at a 270 point canvas. |
+| R02, R05, R07 | Pass: one inset, 24 point rows, captions on the type scale (a 10 px literal was caught by the ratchet and fixed). |
+| R09 no nested cards | Pass: list, divider, detail. |
+| R10 only content grows | Pass: the canvas takes 550 of 873 points with the list folded. |
+| R12 one primary | Pass: Build, disabled with the reason as its tooltip until every facing is posed. |
+| R13 empty states | Pass: "Left side is not posed" with the actions under it. |
+| R15, R16 colour | Pass: selected blue, part purple, amber only for the warning footer. |
+| R19 direct manipulation | Pass in principle; see Not checked. |
+
+**Weak points.** Opening a sheet does not switch the list to Sheets. Unfolding the list does not re-frame the
+canvas, so the picker can sit over the head. Hair and nose share a depth in the seeded view. The asset bar and
+the "Canvas" header spend 60 points of a 475 point tab on two labels. The picker's unposed rings are plain
+white circles; they read, but they do not say which way the character faces.
+
+**Owner next: pose the head** (steps given in the session). Then Phase 2 data: `PartSheetViewSystem`,
+components, facing writes.
+
 ## Open decisions
 
 - [x] **UPS-Q1** Owner, 2026-12-07: 16 slots and 8 sheets per object is the right size. Do not raise either.
@@ -448,8 +500,8 @@ Still open for Phase 2: pose the views, UPS-Q4, UPS-Q7. (UPS-Q1 settled the same
       Looks answered too: black human, red zombie, white hypnotised.
 - [x] **UPS-Q3** Settled at Phase 1 by probe: a saved data texture. `Material.SetVectorArray` values are not
       written to the material file, so arrays would need a push on every load. See the Phase 1 log.
-- [ ] **UPS-Q4** Eyebrows are baked animation today. As a slot they change by frame only. Acceptable, or do
-      brows need to keep moving smoothly?
+- [x] **UPS-Q4** Owner, 2026-12-07: eyebrows get their design by index (a look picked for the character, like
+      hair) and are then posed by frames (a clip picks the state).
 - [x] **UPS-Q5** Owner, 2026-12-07: the neck is part of the main body. It never becomes a head slot.
 - [ ] **UPS-Q6** Phase 6: may the body become one draw (reverses D5)?
 - [ ] **UPS-Q7** Eye slices 36 and up (dripping, dead crosses, hearts) are not in 12-slice look blocks.

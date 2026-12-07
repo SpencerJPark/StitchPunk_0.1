@@ -8,6 +8,17 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.73.0] — Sheet assemblies on the Assemblies tab
+
+### Added
+- **Sheet assembly**, a second kind of assembly: a character part (a head) as quads over flipbooks, posed once
+  a view. The Assemblies tab lists them under Sheets, shows a six-way view picker on the viewport, and lets a
+  part be moved, sized and turned by dragging. A view can be copied from another or be a mirror of the
+  opposite side.
+- `ISheetAssemblyHost`: the project registers a preview renderer and a builder, so the canvas draws the
+  character with the project's own shader. Without a host the canvas shows plain thumbnails.
+- The list can fold away from a rail button to give the canvas the room.
+
 ## [0.72.0] — Sheet layout on the Flipbooks tab
 
 ### Added

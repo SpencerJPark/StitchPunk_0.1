@@ -258,6 +258,39 @@ namespace StitchPunk.Editor.ContentAuthoring
         // to cover every view and its mirror.
         private static Mesh WriteUnitQuadMesh(PartSheetSet set, string meshPath)
         {
+            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+            bool meshIsNew = mesh == null;
+            if (meshIsNew)
+            {
+                mesh = new Mesh();
+            }
+
+            FillUnitQuadMesh(mesh, set.slots.Length);
+            mesh.name = Path.GetFileNameWithoutExtension(meshPath);
+            mesh.bounds = ComputePlacedBounds(set);
+            if (meshIsNew)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(meshPath));
+                AssetDatabase.CreateAsset(mesh, meshPath);
+            }
+            else
+            {
+                EditorUtility.SetDirty(mesh);
+            }
+
+            AssetDatabase.SaveAssetIfDirty(mesh);
+            return mesh;
+        }
+
+        public static Mesh BuildUnitQuadMeshInMemory(int slotCount)
+        {
+            Mesh mesh = new Mesh();
+            FillUnitQuadMesh(mesh, slotCount);
+            return mesh;
+        }
+
+        private static void FillUnitQuadMesh(Mesh mesh, int slotCount)
+        {
             List<Vector3> positions = new List<Vector3>();
             List<Vector3> normals = new List<Vector3>();
             List<Vector2> textureCoordinates = new List<Vector2>();
@@ -266,7 +299,7 @@ namespace StitchPunk.Editor.ContentAuthoring
             Vector2[] corners = { new Vector2(-0.5f, -0.5f), new Vector2(0.5f, -0.5f), new Vector2(-0.5f, 0.5f), new Vector2(0.5f, 0.5f) };
             int[] quadTriangles = { 0, 3, 1, 3, 0, 2 };
 
-            for (int slotIndex = 0; slotIndex < set.slots.Length; slotIndex++)
+            for (int slotIndex = 0; slotIndex < slotCount; slotIndex++)
             {
                 int firstVertexIndex = positions.Count;
                 for (int cornerIndex = 0; cornerIndex < corners.Length; cornerIndex++)
@@ -283,33 +316,12 @@ namespace StitchPunk.Editor.ContentAuthoring
                 }
             }
 
-            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
-            bool meshIsNew = mesh == null;
-            if (meshIsNew)
-            {
-                mesh = new Mesh();
-            }
-
             mesh.Clear();
-            mesh.name = Path.GetFileNameWithoutExtension(meshPath);
             mesh.SetVertices(positions);
             mesh.SetNormals(normals);
             mesh.SetUVs(0, textureCoordinates);
             mesh.SetUVs(1, slotCoordinates);
             mesh.SetTriangles(triangleIndices, 0);
-            mesh.bounds = ComputePlacedBounds(set);
-            if (meshIsNew)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(meshPath));
-                AssetDatabase.CreateAsset(mesh, meshPath);
-            }
-            else
-            {
-                EditorUtility.SetDirty(mesh);
-            }
-
-            AssetDatabase.SaveAssetIfDirty(mesh);
-            return mesh;
         }
 
         private static Bounds ComputePlacedBounds(PartSheetSet set)

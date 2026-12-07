@@ -1752,3 +1752,18 @@ Spec and numbers: `Tasks/Verification/A115_MergedVatGroupsAndRagdoll_Spec.md` se
 - U0 verdict for the next step (parts and view posing): keep the Assemblies tab and its frame, add a sheet
   assembly kind with its own canvas; do not bend `CutoutAssemblyCanvasElement`. Full table in the build log of
   `Tasks/Plans/UnitPartSheets_System.md`.
+
+## Sheet assemblies on the Assemblies tab (0.73.0, 2026-12-07, Unit Part Sheets U2)
+
+- `Editor/SheetAssemblies/`: `SheetAssemblyAsset` (parts over flipbooks, a pose a view, six facings),
+  canvas, inspector, list, facing picker. `CutoutAssembliesPanel` shows one kind at a time (`ShowKind`); both
+  inspectors share one host element because a split view pane must be a single element.
+- The project plugs in through `ISheetAssemblyHost` (`SheetAssemblyHostApi.Current`, set from an
+  `[InitializeOnLoad]` static constructor). The static class needs the `Api` suffix (Conformance_G).
+- The canvas asks the host to render the view into a RenderTexture for the visible rect in posed units; a
+  mirrored facing is mirrored by the host, and the rect is already in displayed coordinates.
+- Driving it from a session: `ShowSheetAssembly(asset)`, `SetActiveFacing(int)`, `SetSidebarFolded(bool, bool)`
+  on the panel by reflection; pointer events via `PointerDownEvent.GetPooled(new Event{...})` + `SendEvent`
+  do reach the canvas, so drags can be tested without a mouse.
+- Workers put their USS in scratch files and the orchestrator merged them: three workers cannot share
+  `ClipEditorWindow.uss`. A literal `font-size` there fails the Conformance_J ratchet.

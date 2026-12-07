@@ -147,3 +147,12 @@ eye and mouth meshes, which stay separate entities until slot frame tracks (A116
 already exists are kept across a rebuild; drawings and states per variant are re-read from the sheet's flipbook
 layout every time. `Build` refuses to write when `PartSheetSet.FindFirstProblem` returns a message.
 `SeedMaleHeadSheetLayouts` wrote the eight sheet layouts once and skips a sheet that has one.
+
+## Part sheets: `ContentAuthoring/PartSheetAssemblyHost.cs` (2026-12-07)
+
+The game's side of the toolkit's sheet assemblies: `FillSetFromAssembly` (assembly to `PartSheetSet`),
+`RenderPreview` (in-memory set, table, mesh and material drawn by a hidden camera), `Build` (names from the
+assembly name minus `_SheetAssembly`). Sheet kind is kept from the existing set or guessed from the texture name
+("HairSdf" switch, "Sdf" recolour, else colour). The preview object must not sit on layer 31: this project's
+URP renderer draws nothing there. Once a head has an assembly, build it from the Assemblies tab, not from
+`PartSheetBuilder.BuildMaleHead`, which re-reads the old one-view prefab.
