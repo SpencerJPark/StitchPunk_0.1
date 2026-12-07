@@ -53,7 +53,7 @@ Base layer unless you changed it. A clip playing on another layer moves the laye
 ones where the driving layer has them. Put body animations a merged garment must show (walk, idle, death) on that
 layer.
 
-Parts that are not merged can ride a merged bone. A head parented under a merged neck follows it automatically.
+Parts that are not merged can ride a merged bone. A head parented under a merged neck follows it automatically. The follower samples its bone once per actor, on the actor's sample ticks, so with a reduced `SampleSettings` rate it steps with the merged body. It holds still while the actor is hidden, and a ragdolling actor's followers are moved every frame from the pose row as before.
 
 ## Holding the last frame
 

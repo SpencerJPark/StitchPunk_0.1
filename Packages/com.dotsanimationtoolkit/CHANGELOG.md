@@ -8,6 +8,20 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.71.0] — Cheaper sampling for merged citizens
+
+### Changed
+- Parts that ride a merged bone (a head on a merged neck) now share one sample of that bone per actor, taken on the
+  actor's own sample ticks (SampleSettings rate, phase and AnimLod), so at a reduced sample rate they step on the
+  same frames as the merged body instead of every frame. At the default rate nothing changes on screen. An actor on
+  a ragdoll pose row, or with its ragdoll on, keeps the old every-frame path. A follower of a hidden actor
+  (AnimVisible off) holds still. New data: `FollowedBonePose` buffer and `FollowedBoneSampleState` on the actor,
+  `SocketFollow.followedBoneSlot` (-1 = sample directly). Rebake subscenes that hold merged actors.
+- VAT material properties (`VatFrameAProperty`, `VatFrameBProperty`, `VatBlendProperty`) are written only when their
+  value changes, so off-tick frames no longer mark VAT chunks changed. Values written are identical to before.
+- Ragdoll revive and release no longer write `RagdollState` on standing actors every frame, so their chunks keep
+  their change version.
+
 ## [0.70.0] — Merge groups, merged ragdolls and recorded deaths
 
 ### Added
