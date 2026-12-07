@@ -28,7 +28,9 @@ public static class TerrainRailConstraintOverlay
             return new List<TerrainRailViolation>();
         }
 
-        return TerrainRailConstraints.Check(deckPoints, rail.profile.maxGradePercent, rail.profile.minCurveRadiusMetres);
+        List<TerrainRailViolation> violations = TerrainRailConstraints.Check(deckPoints, rail.profile.maxGradePercent, rail.profile.minCurveRadiusMetres);
+        violations.AddRange(TerrainRailConstraints.FindWallCrossings(deckPoints, TerrainRoadBaker.BuildWallLoopsFromLoadedPlateaus(), TerrainRoadBaker.PlanRailViaductSpans(rail)));
+        return violations;
     }
 
     public static List<string> DescribeLines(TerrainRail rail)
@@ -92,7 +94,7 @@ public static class TerrainRailConstraintOverlay
                 continue;
             }
 
-            Handles.color = violation.kind == TerrainRailViolationKind.TooSteep ? Color.red : new Color(1f, 0.55f, 0f, 1f);
+            Handles.color = violation.kind == TerrainRailViolationKind.TooSteep || violation.kind == TerrainRailViolationKind.CliffWall ? Color.red : new Color(1f, 0.55f, 0f, 1f);
             Handles.DrawAAPolyLine(LineWidth, scratchStretch.ToArray());
         }
 

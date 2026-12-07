@@ -48,7 +48,40 @@ public static class TerrainRandomWorldBuilder
 
     public static string BuildRandomWorld(int tilesPerSide, int seed)
     {
-        return TerrainTestWorldBuilder.BuildWorld(TerrainTestWorldBuilder.RandomWorldTarget, tilesPerSide, size => PopulateRandomWorld(size, seed, null));
+        return BuildGeneratedWorldWithGrass(TerrainTestWorldBuilder.RandomWorldTarget, tilesPerSide, seed, null);
+    }
+
+    // BuildWorld leaves its scene open, saved and active with every tile subscene in place, which is what the grass steps need.
+    // A REFUSED step is reported and does not stop the next one: a world without grass is still a usable world.
+    static string BuildGeneratedWorldWithGrass(TerrainTestWorldBuilder.TerrainWorldBuildTarget target, int tilesPerSide, int seed, List<TerrainBiome> biomesOverride)
+    {
+        TerrainBuildStageTimer.Begin();
+        string buildReport = TerrainTestWorldBuilder.BuildWorld(target, tilesPerSide, size => PopulateRandomWorld(size, seed, biomesOverride));
+        if (!buildReport.StartsWith("World built") || EditorSceneManager.GetActiveScene().path != target.scenePath)
+        {
+            TerrainBuildStageTimer.EndAndReport();
+            return buildReport;
+        }
+
+        System.Text.StringBuilder report = new System.Text.StringBuilder(buildReport);
+        try
+        {
+            // Generated tiles wear their biome's palette, so it goes into the tile data before the cover grid is baked.
+            ReportStep("Grass: palettes into tile data", 0.98f);
+            report.AppendLine().Append("Grass: palettes: ").Append(GrassWorldSetup.WritePalettesIntoTileDataOfOpenWorldAndReport().Trim());
+            ReportStep("Grass: add grass and weather", 0.99f);
+            report.AppendLine().Append("Grass: setup: ").Append(GrassWorldSetup.AddGrassAndWeatherToOpenWorldAndReport().Trim());
+            ReportStep("Grass: migrate cover", 0.995f);
+            report.AppendLine().Append("Grass: migration: ").Append(GrassCoverBakedMigration.MigrateOpenWorldAndReport().Trim());
+        }
+        catch (System.Exception exception)
+        {
+            report.AppendLine().Append("Grass: FAILED after the world was built: ").Append(exception.Message);
+        }
+        string stageReport = TerrainBuildStageTimer.EndAndReport();
+        Debug.Log("[Terrain] Build stages:\n" + stageReport);
+        report.AppendLine().Append("Build stages:").AppendLine().Append(stageReport);
+        return report.ToString();
     }
 
     // A second target for trying generation changes: a build deletes its target's folder, and RandomWorld holds the owner's hand edits.
@@ -63,17 +96,18 @@ public static class TerrainRandomWorldBuilder
 
     public static string BuildBiomeWorld(int tilesPerSide, int seed)
     {
-        return TerrainTestWorldBuilder.BuildWorld(BiomeWorldTarget, tilesPerSide, size => PopulateRandomWorld(size, seed, null));
+        return BuildGeneratedWorldWithGrass(BiomeWorldTarget, tilesPerSide, seed, null);
     }
 
     // Same generator and steps as a real world, but into another target and with only the given biomes (the Look tab's biome test).
     public static string BuildWorldOfBiomes(TerrainTestWorldBuilder.TerrainWorldBuildTarget target, int tilesPerSide, int seed, List<TerrainBiome> biomes)
     {
-        return TerrainTestWorldBuilder.BuildWorld(target, tilesPerSide, size => PopulateRandomWorld(size, seed, biomes));
+        return BuildGeneratedWorldWithGrass(target, tilesPerSide, seed, biomes);
     }
 
     static void ReportStep(string label, float progress01)
     {
+        TerrainBuildStageTimer.Mark(label);
         EditorUtility.DisplayProgressBar("Create Random World", label, progress01);
     }
 
@@ -206,85 +240,151 @@ public static class TerrainRandomWorldBuilder
 
     const string FarmWallsRootName = "FarmWalls";
     const string StoneWallRecipePath = "Assets/ScriptableObjects/Terrain/Features/StoneWall.asset";
-    const float FarmWallChance01 = 0.55f;
     const float FarmWallGatewayMetres = 7f;
     const float FarmWallCheckStepMetres = 2f;
     const float ShortestFarmWallMetres = 14f;
     const float FarmWallClearOfLandformMetres = 3f;
+    const float FarmWallSimplifyToleranceMetres = 0.6f;
+    const int FarmWallKindStone = 0;
+    const int FarmWallKindHedge = 1;
 
-    // A drystone wall along some of the lines where two blocks of fields meet (Tasks/References/Farm.png), stopping short of one corner for a gateway.
+    // A drystone wall along about a third of the shared edges between farm parcels (Tasks/References/Farm.png), with one gateway gap per edge.
+    // Edge kind 1 (hedge) is the hook for a hedge recipe: it is counted and logged, nothing is drawn yet.
     static void CreateFarmFieldWalls(TerrainGenerationProfile profile, Scene worldScene, int tilesPerSide)
     {
         TerrainFeatureRecipe wallRecipe = AssetDatabase.LoadAssetAtPath<TerrainFeatureRecipe>(StoneWallRecipePath);
         if (wallRecipe == null || profile.biomes == null) return;
 
         Unity.Mathematics.float2 seedOffset = TerrainProceduralGenerator.CreateSeedOffset(profile.seed);
+        int seedHash = TerrainFieldPattern.SeedHashOf(seedOffset);
         float worldHalfMetres = (tilesPerSide / 2) * TerrainTile.TileSizeMetres + TerrainTile.TileSizeMetres * 0.5f - 2f;
         Transform wallsRoot = null;
+        int hedgeEdgeCount = 0;
 
         // Ponds, river channels and plateaus are all plateau outlines: a wall never crosses one.
         List<List<Unity.Mathematics.float2>> landformOutlines = new List<List<Unity.Mathematics.float2>>();
         foreach (TerrainPlateau plateau in Object.FindObjectsByType<TerrainPlateau>(FindObjectsInactive.Exclude))
             landformOutlines.Add(plateau.BuildDetailedOutlineWorld());
 
+        // Four of the eight neighbours: each unordered pair of parcels is visited once, from its lower side.
+        Unity.Mathematics.int2[] neighbourOffsets =
+        {
+            new Unity.Mathematics.int2(1, 0), new Unity.Mathematics.int2(-1, 1), new Unity.Mathematics.int2(0, 1), new Unity.Mathematics.int2(1, 1)
+        };
+
         foreach (TerrainBiome biome in profile.biomes)
         {
             float stripWidthMetres = biome != null ? biome.groundMix.special1FieldWidthMetres : 0f;
             if (stripWidthMetres <= 0f || biome.exactGroundRules.Count > 0) continue;
 
-            float blockSizeMetres = TerrainFieldPattern.BlockSizeMetres(stripWidthMetres);
-            int firstBlock = Mathf.FloorToInt(-worldHalfMetres / blockSizeMetres);
-            int lastBlock = Mathf.FloorToInt(worldHalfMetres / blockSizeMetres);
-            for (int blockZ = firstBlock; blockZ <= lastBlock; blockZ++)
+            float parcelSizeMetres = TerrainFieldPattern.ParcelSizeMetres(stripWidthMetres);
+            int firstCell = Mathf.FloorToInt(-worldHalfMetres / parcelSizeMetres) - 1;
+            int lastCell = Mathf.FloorToInt(worldHalfMetres / parcelSizeMetres) + 1;
+            for (int cellZ = firstCell; cellZ <= lastCell; cellZ++)
             {
-                for (int blockX = firstBlock; blockX <= lastBlock; blockX++)
+                for (int cellX = firstCell; cellX <= lastCell; cellX++)
                 {
-                    Unity.Mathematics.int2 block = new Unity.Mathematics.int2(blockX, blockZ);
-                    uint blockHash = TerrainFieldPattern.BlockHash(block, seedOffset);
-                    Vector2 blockCorner = new Vector2(blockX, blockZ) * blockSizeMetres;
-                    for (int edgeIndex = 0; edgeIndex < 2; edgeIndex++)
+                    Unity.Mathematics.int2 cell = new Unity.Mathematics.int2(cellX, cellZ);
+                    Unity.Mathematics.float2 site = TerrainFieldPattern.SiteOf(cell, parcelSizeMetres, seedHash);
+                    foreach (Unity.Mathematics.int2 neighbourOffset in neighbourOffsets)
                     {
-                        float chance01 = ((blockHash >> (edgeIndex == 0 ? 12 : 22)) & 0x3FFu) / 1023f;
-                        if (chance01 > FarmWallChance01) continue;
+                        Unity.Mathematics.int2 neighbourCell = cell + neighbourOffset;
+                        int edgeKind = TerrainFieldPattern.EdgeKindBetween(cell, neighbourCell, seedHash);
+                        if (edgeKind == FarmWallKindHedge) { hedgeEdgeCount++; continue; }
+                        if (edgeKind != FarmWallKindStone) continue;
 
-                        Vector2 edgeDirection = edgeIndex == 0 ? Vector2.right : Vector2.up;
-                        string wallName = "FarmWall_" + blockX + "_" + blockZ + (edgeIndex == 0 ? "_AlongX" : "_AlongZ");
-
-                        // A biome patch is about as big as a block, so a whole edge seldom fits: wall each stretch of it that lies in this biome.
-                        float runStartMetres = -1f;
-                        for (float alongMetres = FarmWallGatewayMetres; alongMetres <= blockSizeMetres + FarmWallCheckStepMetres; alongMetres += FarmWallCheckStepMetres)
+                        Unity.Mathematics.float2 neighbourSite = TerrainFieldPattern.SiteOf(neighbourCell, parcelSizeMetres, seedHash);
+                        List<List<Vector2>> runs = TraceParcelEdgeRuns(profile, biome, cell, neighbourCell, site, neighbourSite, parcelSizeMetres, seedOffset, seedHash, worldHalfMetres, landformOutlines);
+                        for (int runIndex = 0; runIndex < runs.Count; runIndex++)
                         {
-                            Vector2 point = blockCorner + edgeDirection * alongMetres;
-                            bool isWallable = alongMetres <= blockSizeMetres
-                                && Mathf.Abs(point.x) <= worldHalfMetres && Mathf.Abs(point.y) <= worldHalfMetres
-                                && ReferenceEquals(TerrainBiomeLookup.BiomeAt(profile.biomes, profile.seed, point).biome, biome)
-                                && !IsOnOrBesideALandform(point, landformOutlines);
-                            if (isWallable && runStartMetres < 0f) runStartMetres = alongMetres;
-                            if (isWallable || runStartMetres < 0f) continue;
-
-                            float runEndMetres = alongMetres - FarmWallCheckStepMetres;
-                            if (runEndMetres - runStartMetres >= ShortestFarmWallMetres)
+                            List<Vector2> simplified = SimplifyPolyline(runs[runIndex], FarmWallSimplifyToleranceMetres);
+                            if (PolylineLengthMetres(simplified) < ShortestFarmWallMetres) continue;
+                            if (wallsRoot == null)
                             {
-                                if (wallsRoot == null)
-                                {
-                                    GameObject rootObject = new GameObject(FarmWallsRootName);
-                                    SceneManager.MoveGameObjectToScene(rootObject, worldScene);
-                                    wallsRoot = rootObject.transform;
-                                }
-                                CreateFarmWall(wallName + "_" + Mathf.RoundToInt(runStartMetres), wallsRoot, wallRecipe,
-                                    blockCorner + edgeDirection * runStartMetres, blockCorner + edgeDirection * runEndMetres, (int)(blockHash & 0x7FFFFFFFu));
+                                GameObject rootObject = new GameObject(FarmWallsRootName);
+                                SceneManager.MoveGameObjectToScene(rootObject, worldScene);
+                                wallsRoot = rootObject.transform;
                             }
-                            runStartMetres = -1f;
+                            string wallName = "FarmWall_" + cellX + "_" + cellZ + "_" + neighbourOffset.x + "_" + neighbourOffset.y + "_" + runIndex;
+                            CreateFarmWall(wallName, wallsRoot, wallRecipe, simplified, (int)(TerrainFieldPattern.ParcelHash(cell, seedHash, 99u) & 0x7FFFFFFFu));
                         }
                     }
                 }
             }
         }
 
+        if (hedgeEdgeCount > 0) Debug.Log("[Terrain] Farm parcels: " + hedgeEdgeCount + " hedge edges skipped (no hedge recipe yet).");
         if (wallsRoot == null) return;
         TerrainPath[] allPaths = Object.FindObjectsByType<TerrainPath>(FindObjectsInactive.Exclude);
         foreach (TerrainTile tile in Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Exclude))
             TerrainPathBaker.BakeTile(tile, allPaths);
+    }
+
+    // Walks the bisector of two parcel sites; a point belongs to the edge only while those two sites are the nearest pair (a neighbour parcel can cut the bisector short).
+    static List<List<Vector2>> TraceParcelEdgeRuns(TerrainGenerationProfile profile, TerrainBiome biome, Unity.Mathematics.int2 firstCell, Unity.Mathematics.int2 secondCell,
+        Unity.Mathematics.float2 firstSite, Unity.Mathematics.float2 secondSite, float parcelSizeMetres, Unity.Mathematics.float2 seedOffset, int seedHash,
+        float worldHalfMetres, List<List<Unity.Mathematics.float2>> landformOutlines)
+    {
+        List<List<Vector2>> runs = new List<List<Vector2>>();
+        Unity.Mathematics.float2 midpoint = (firstSite + secondSite) * 0.5f;
+        Unity.Mathematics.float2 normal = Unity.Mathematics.math.normalize(secondSite - firstSite);
+        Unity.Mathematics.float2 tangent = new Unity.Mathematics.float2(-normal.y, normal.x);
+        uint gatewayHash = TerrainFieldPattern.ParcelHash(firstCell, seedHash, 71u) ^ TerrainFieldPattern.ParcelHash(secondCell, seedHash, 73u);
+        float gatewayCentreMetres = ((gatewayHash & 0xFFFFu) / 65535f - 0.5f) * parcelSizeMetres * 0.6f;
+
+        List<Vector2> currentRun = null;
+        for (float alongMetres = -parcelSizeMetres; alongMetres <= parcelSizeMetres; alongMetres += FarmWallCheckStepMetres)
+        {
+            Unity.Mathematics.float2 warpedPoint = midpoint + tangent * alongMetres;
+            TerrainFieldPattern.NearestTwoSites(warpedPoint, parcelSizeMetres, seedHash, out Unity.Mathematics.int2 nearestCell, out Unity.Mathematics.float2 unusedNearestSite,
+                out Unity.Mathematics.int2 nextCell, out Unity.Mathematics.float2 unusedNextSite);
+            bool isOnThisEdge = (Unity.Mathematics.math.all(nearestCell == firstCell) && Unity.Mathematics.math.all(nextCell == secondCell))
+                || (Unity.Mathematics.math.all(nearestCell == secondCell) && Unity.Mathematics.math.all(nextCell == firstCell));
+            Unity.Mathematics.float2 worldPoint = TerrainFieldPattern.UnwarpedPoint(warpedPoint, parcelSizeMetres, seedOffset);
+            Vector2 point = new Vector2(worldPoint.x, worldPoint.y);
+            bool isWallable = isOnThisEdge
+                && Mathf.Abs(alongMetres - gatewayCentreMetres) > FarmWallGatewayMetres * 0.5f
+                && Mathf.Abs(point.x) <= worldHalfMetres && Mathf.Abs(point.y) <= worldHalfMetres
+                && ReferenceEquals(TerrainBiomeLookup.BiomeAt(profile.biomes, profile.seed, point).biome, biome)
+                && !IsOnOrBesideALandform(point, landformOutlines);
+            if (isWallable)
+            {
+                if (currentRun == null) { currentRun = new List<Vector2>(); runs.Add(currentRun); }
+                currentRun.Add(point);
+            }
+            else currentRun = null;
+        }
+        return runs;
+    }
+
+    static float PolylineLengthMetres(List<Vector2> points)
+    {
+        float lengthMetres = 0f;
+        for (int pointIndex = 1; pointIndex < points.Count; pointIndex++) lengthMetres += Vector2.Distance(points[pointIndex - 1], points[pointIndex]);
+        return lengthMetres;
+    }
+
+    static List<Vector2> SimplifyPolyline(List<Vector2> points, float toleranceMetres)
+    {
+        if (points.Count < 3) return new List<Vector2>(points);
+        int farthestIndex = 0;
+        float farthestDistance = 0f;
+        Vector2 first = points[0];
+        Vector2 last = points[points.Count - 1];
+        Vector2 chord = last - first;
+        float chordLengthSquared = chord.sqrMagnitude;
+        for (int pointIndex = 1; pointIndex < points.Count - 1; pointIndex++)
+        {
+            float alongChord01 = chordLengthSquared > 0f ? Mathf.Clamp01(Vector2.Dot(points[pointIndex] - first, chord) / chordLengthSquared) : 0f;
+            float distance = Vector2.Distance(points[pointIndex], first + chord * alongChord01);
+            if (distance > farthestDistance) { farthestDistance = distance; farthestIndex = pointIndex; }
+        }
+        if (farthestDistance <= toleranceMetres) return new List<Vector2> { first, last };
+        List<Vector2> head = SimplifyPolyline(points.GetRange(0, farthestIndex + 1), toleranceMetres);
+        List<Vector2> tail = SimplifyPolyline(points.GetRange(farthestIndex, points.Count - farthestIndex), toleranceMetres);
+        head.RemoveAt(head.Count - 1);
+        head.AddRange(tail);
+        return head;
     }
 
     static bool IsOnOrBesideALandform(Vector2 point, List<List<Unity.Mathematics.float2>> landformOutlines)
@@ -310,14 +410,14 @@ public static class TerrainRandomWorldBuilder
         return false;
     }
 
-    static void CreateFarmWall(string wallName, Transform wallsRoot, TerrainFeatureRecipe wallRecipe, Vector2 wallStart, Vector2 wallEnd, int wallSeed)
+    static void CreateFarmWall(string wallName, Transform wallsRoot, TerrainFeatureRecipe wallRecipe, List<Vector2> wallPoints, int wallSeed)
     {
         GameObject wallObject = new GameObject(wallName);
         wallObject.transform.SetParent(wallsRoot, false);
         SplineContainer container = wallObject.AddComponent<SplineContainer>();
         container.Spline.Clear();
-        container.Spline.Add(new BezierKnot(new Unity.Mathematics.float3(wallStart.x, 0f, wallStart.y)), TangentMode.Linear);
-        container.Spline.Add(new BezierKnot(new Unity.Mathematics.float3(wallEnd.x, 0f, wallEnd.y)), TangentMode.Linear);
+        foreach (Vector2 wallPoint in wallPoints)
+            container.Spline.Add(new BezierKnot(new Unity.Mathematics.float3(wallPoint.x, 0f, wallPoint.y)), TangentMode.Linear);
         TerrainPath wallPath = wallObject.AddComponent<TerrainPath>();
         wallPath.featureId = wallName;
         wallPath.recipe = wallRecipe;

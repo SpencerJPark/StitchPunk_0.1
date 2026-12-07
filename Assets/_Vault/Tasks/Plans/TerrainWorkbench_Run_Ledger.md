@@ -298,3 +298,370 @@ mask + nav, ribbon and sleepers, viaduct meshes, a drawn-line capture), R2 (haml
 clean-up), P1 (cover grid in the tile subscene), P5/P6/P7 measurements, the Look tab polish list (entry 4), template label
 overlaps, section 8 close (designer guide, hand-off rehearsal, verification files, document retirement, closing report).
 Worktrees `tw-g5`, `tw-p1`, `tw-b1` still exist; `tw-g1` was not removed (one dirty entry).
+
+## Entry 6 (2026-12-05): second sitting. Merged G5, P2, B1, C, rail 2, E4; far view fixed; close written. CLOSING REPORT.
+
+Entry 5's three waiting branches were gated and merged, three more leads ran (world canvas, rail second half, menu clean-up
+and polish), and the close (section 8) was done as far as it can be without the owner. What is NOT built is listed plainly below.
+
+### What was built in this sitting
+
+- **Far view cost** (the Phase 0 finding, Track P7's target). Two causes, both fixed in RandomWorld and TerrainWorld: every tile
+  subscene was `AutoLoadScene` on, so all tiles stayed resident; and 500 legacy `GroundDecals` GameObjects from the camp template
+  each drew alone. Tiles are now streamed and the decals bake through the world's gameplay subscene. Captures
+  `51_farview_fix_RandomWorld/`, `52_farview_fix_TerrainWorld/`: no holes at default or full zoom-out. BiomeWorld and GrassSandbox
+  were left auto-loading (small worlds; the sandbox capture harness relies on it).
+- **Ground Plants Phase 5** (`tw-g5`): the carpet reads each tile's own palette; the ground tint follows the plant table through
+  `_GroundLayerPlantIds` on each tile material; the legacy length-2 tone globals are gone; plant sprites moved to `PlantCards/`
+  and `PlantAccents/`; two new plants (tall grass, flowers) with tool-made placeholder sprites. 45 fixtures green.
+  Proof `34_trackG5/`: BiomeWorld grows plants on three palettes in one carpet. Two faults found and fixed at the gate:
+  (1) `Palette_Forest` and `Palette_Grassland` had no plants at all (every tile used to borrow Farmland's through the single
+  carpet palette), so they were given the meadow grass; (2) my first placement of flowers on Farmland's Stone layer grew flowers
+  out of the camp paving in TerrainWorld, so flowers and tall grass moved to a new `Palette_Meadow` and Farmland and the sandbox
+  palette went back to their original plants.
+- **Biome noise bands and test tile** (`tw-b1`, TL-D8, TL-D9): a biome row in the Look tab opens a noise preview coloured by
+  band, a draggable band strip, an outcome per band (a ground layer with its plant, or raised ground with a height), `Test this
+  biome` and `Reroll`. Proof `25_look_tab_biomes/`: a meadow biome made from nothing (grass 55%, flowers 25%, raised 3 m 20%;
+  measured shares 54 / 25 / 22%), its test world built in 123 s, and in play it shows grass, flower bands and band plateaus.
+  One noise stack is read by the generator; the data holds a list for later stacks.
+- **World canvas** (`tw-c1`, C1 to C6): `TerrainWorldMap`, biome chips, `Open | Paint | Select`, `Generate`, `Reroll`, `Lock`,
+  `Unlock`, double-click to jump; the map scales to the tab width. 9 fixtures green. Not done: a reroll changes heights and
+  biome only (roads, rivers, features, scatter and cover are not re-run for the tile); gestures untried by hand; reroll time
+  not measured against the 15 s target; cells are not coloured by the seed-picked biome until painted.
+- **Rail, second half** (`tw-r2`): ribbon with sleepers and rail strips, a rail mask PNG read by the nav bake
+  (`TerrainSurface.Rail`), viaduct deck and piers, level crossings, the Rail card's plain-words lines. 62 fixtures green.
+  NO rail line has been drawn and looked at: the look of sleepers, deck and piers is unseen.
+- **P2** budgets per tier (PC, Deck, Switch) with plain messages; `maxGroundVerticesPerTile` 60k / 45k / 30k.
+  **P3** flat-block merge measured and left OFF: 47 of 64,625 vertices on a cliff tile, 2,611 of 10,201 on a flat tile. Tile
+  weight is the cliff relief grid, so the 30k target needs a look decision, not this merge. **P4** was already done.
+- **E4** menu clean-up: only `Terrain Editor` and the four world-creation items remain at the top of `Stitch Punk/Terrain/`;
+  everything else is under `Dev/`. Polish: friendly plant and weather names, plain words in the walked-on dropdown, Props
+  title, Water button rows, template label fixes, per-source slot on bake sets.
+- **Close:** `Docs/Terrain/DesignerGuide.md`, `Docs/Terrain/ArtContract.md` corrected, four `verify-*.md` checklists, Ground Plants
+  and Terrain Look specs retired to Verification, World Look run closed to Completed, README and code notes updated.
+  **Hand-off rehearsal:** a fresh agent given only the guide and the contract could NOT finish all five jobs and listed 18
+  places it had to guess (weakest: sketching a world, then adding a flower). The guide and contract were then corrected from
+  the code for every item that has a true answer; the rest went into the guide's "Not in the tool yet" list.
+
+### Cost table, before and after (Editor play, 1920 x 1080 Game view; SetPass / vertices / triangles)
+
+| Scene, tier, zoom | Before | After |
+|---|---|---|
+| GrassSandbox, PC, default | 77 / 460 k / 390 k | 78 / 460 k / 390 k |
+| GrassSandbox, PC, far | 85 / 867 k / 1,355 k | 84 / 867 k / 1,355 k |
+| GrassSandbox, Switch, far | 88 / 906 k / 1,063 k | 91 / 906 k / 1,063 k |
+| RandomWorld, PC, default | 91 / 316 k / 342 k | 77 / 316 k / 342 k |
+| RandomWorld, PC, far | 592 / 5,000 k / 4,489 k | 91 / 2,192 k / 2,000 k |
+| RandomWorld, Switch, far | 595 / 4,777 k / 4,132 k | 95 / 2,213 k / 1,834 k |
+| TerrainWorld, PC, far | not measured | 82 / 921 k |
+
+Carpet alone: SetPass at far zoom 5 -> 2; cards and triangles unchanged on foot (16,655 close, 186,689 far).
+Caravan: close view 57,026 cards (was thinned), full zoom-out 188,127 against 186,689 on foot.
+**Texture memory bound to `Painted/*` materials went UP: 456 MB -> 562 MB in the Editor** (72 textures, was 66). Causes: twelve
+ground arrays at 3.4 MB each on top of fills that other things still reference, and the packed relief texture (21 MB,
+uncompressed 2048 x 1024) added while the three old relief maps are still referenced by the cliff material (its hidden
+properties and `_RockReliefEnabled` still key off them). Samplers went down (ground 5 -> 1, cliff relief 3 -> 1); memory did
+not. Debt: retire the three old relief maps (about 27 MB), then compress the packed relief if the look holds.
+
+### Decisions taken in place of an owner call (all sittings)
+
+1. Art contract: slot sizes, folders and import rules; fills at 1024; `NoiseSources/` and `DecalPictures/` folder names.
+2. Ground arrays use normal compression (DXT1, as the fills did), not "high quality".
+3. Materials whose textures matched no palette got their own custom bake set.
+4. Palette tints were reset to white before the colour control went live.
+5. K3 (noise packing) dropped, K4 (tufts in the plant atlas) parked.
+6. Plant far-view presence: wheat 0.25, others 0.12 (GP-Q2); Switch tier sets the budget (GP-Q4); no single-draw phase (GP-Q3:
+   the carpet is 1 to 2 SetPass).
+7. GP-D9: the reference distance is the current mode's own close-camera distance, floored at 40 m.
+8. `Palette_Forest` and `Palette_Grassland` grow the meadow grass on their grass layer.
+9. Flowers and tall grass live on a new `Palette_Meadow`; no shipped palette grows them.
+10. A look edit changes every world that wears the palette (TL-Q3); guide is markdown (TL-Q5); bands decide ground, plants and
+    plateaus only (TL-Q6).
+11. Biome test world: no automatic rebuild on edit (40 s to 2 min); it replaces the open scene with `_BiomeTest`.
+12. Rail is a mode of the Roads tab; rail has its own mask PNG; a road beats rail at a level crossing.
+13. Canvas reroll keeps seam points fixed (C5-a).
+14. Far view: RandomWorld and TerrainWorld tiles are streamed, their legacy decals bake through the gameplay subscene.
+15. The flat-block mesh merge stays off.
+16. Rail started before its phase; canvas, rail and clean-up ran while biome work was still open (no shared files).
+
+### Only the owner's eyes or hands can close (full lists: `Tasks/Verification/verify-terrain-workbench.md`)
+
+- The caravan close view's plant density and the far look under the one scaling rule (wheat 2.0x, grass 2.9x).
+- A trample trail 100 m back in the far view (two masks).
+- The Look tab by hand: swap a ground texture, `Blow`, create a plant from sprites, pick a weather preset, `Use in this world`.
+- The band editor by hand (dragging handles) and whether the test-world wait is acceptable.
+- The canvas gestures: paint, select, reroll, double-click.
+- A drawn rail line: sleepers, viaduct deck and piers, a level crossing.
+- The far view of RandomWorld and TerrainWorld after streaming: popping at the ring edge while driving.
+- Placeholder plant art (tall grass, flowers with white heads) and every template's readability.
+- `Assets/EdgesTest2.png` (the fringe strip) is tagged as colour but holds data: retag or leave.
+- Whether the 30k ground vertex target should be met by thinning the cliff relief grid (a look trade).
+- The real hand-off test: a person, not an agent, doing the guide's jobs.
+
+### Not built in this run (each stays in its own spec)
+
+B2 ground edge tiles; B3 biome gaps (far view of a border tile, cliff tint in hand mode, seam colour step, third biome in a
+tile, ink and fringe paths ignoring Special 1); B4 farmland toward `Farm.png`; E2 floating-tree drape (FP-L); P1 cover grid
+baked into the tile subscene (a player build still loads every tile's authoring data through the carpet); P5 tile load hitch
+and wall-tile build time; P6 generator rebuild time; R2 hamlet and fence proof; canvas reroll of roads, rivers and features;
+streaming for BiomeWorld and GrassSandbox; the Look tab has no control for the drawn cliff face, the strategic layer bake or
+the tile index refresh; `Apply to biome`.
+
+### Traps from this sitting
+
+- A blind-built fixture can be wrong in its own scan (the 6 m "mismatch" was the test stepping the index buffer by 6): read the
+  test before blaming the mesher, and run every existing fixture with a new flag both on and off.
+- With per-tile palettes a palette layer with no plant grows nothing: check every palette a world wears before switching a
+  world to per-tile palettes (`WritePalettesIntoTileDataOfOpenWorldAndReport`). RandomWorld and TerrainWorld have NOT had that
+  step run; they still fall back to the carpet's palette.
+- `GrassWorldSetup.AddGrassAndWeatherToOpenWorldAndReport` re-points the carpet at `Palette_Farmland`; restore the scene's own
+  palette afterwards (done for GrassSandbox).
+- A peer session may hold untracked files on main (`Assets/Shaders/Spikes/`, `Assets/Textures/Units/Sdf/`): never sweep
+  untracked `.meta` files into a commit without excluding them.
+- First frames after a new ground variant render cyan in play captures; wait or warm first.
+
+Resume: nothing is half-merged. Worktrees for merged leads are removed (`tw-g1` remains, one dirty entry, safe to delete by
+hand). Next work, in value order: P1 (pre-build debt), B3 gaps, B2 edge tiles, a drawn rail check, retire the old relief maps.
+
+## Entry 7 (2026-12-05): owner correction after the closing report
+
+Owner: "Grasslands are good for grass, not forests." Decision 8 of entry 6 is half reversed: `Palette_Grassland` keeps the meadow
+grass on its grass layer; `Palette_Forest` grows NO grass (its grass layer's plant was removed; plant ids rewritten on the
+materials). Where it shows today: BiomeWorld (per-tile palettes written). RandomWorld and TerrainWorld still fall back to the
+carpet's single palette (Farmland), so their forest tiles keep growing grass until
+`GrassWorldSetup.WritePalettesIntoTileDataOfOpenWorldAndReport()` is run in each: do that next sitting and capture a forest
+tile before and after. Not captured this time (another session's scene is open in the Editor).
+
+## Entry 8 (2026-12-05): third sitting, in progress
+
+**Entry 7's next step was wrong and was NOT run.** It said to run `WritePalettesIntoTileDataOfOpenWorldAndReport()` in RandomWorld
+and TerrainWorld so their forest tiles stop growing grass. Read from the tile scenes on disk:
+- RandomWorld: all 25 tiles wear `TP_EdgeMock`, which has no plant on any layer. Writing per-tile palettes there would remove ALL
+  grass from the world (entry 6's own trap). No tile wears `Palette_Forest`.
+- TerrainWorld (`Assets/Terrain/TestWorld`): all 49 tiles have no palette, so the step would skip every tile.
+- `Palette_Forest` is worn only by three BiomeWorld tiles (`Tile_-1_-1`, `Tile_0_-1`, `Tile_0_1`) and by `Biome_Forest`, where
+  entry 7's change already applies. Any world generated with biomes from now on gets it too.
+- In both older worlds the carpet's palette is `Palette_Farmland`, whose forest LAYER has no plant: forest ground there grows
+  nothing already. Decided in place of an owner call: both worlds keep falling back to the carpet's palette (no visible change).
+
+**Third sitting, merged and verified in Unity (all pushed):**
+- **P1 cover grid in the tile subscene** (`tw-p1b`): `TerrainTileGrassCover` baked beside the height field; carpet prefers it. Fault found in
+  play and fixed: the baker took `TerrainTile.palette`, so RandomWorld (TP_EdgeMock, no plants) grew nothing; it now takes only
+  `TerrainTileData.palette`. `GrassCoverBakedMigration.MigrateOpenWorldAndReport()` run in all four worlds; cards before = after:
+  BiomeWorld 18,318; RandomWorld 14,113 close / 114,295 far; TerrainWorld 10,955; GrassSandbox 11,713. Captures `81_cover_in_subscene/`.
+- **Relief maps retired** (`tw-k2b`): three old properties gone from `PaintedCliffFace`, stale refs removed from `M_CliffFace_Rock`
+  by the cleaner; Edges2 pair `80_relief_retire_Edges2/` differs less than two "before" frames do. Memory not re-measured;
+  compressing the packed relief not tried.
+- **Biome gaps B3** (`tw-b3`, `tw-b3b`, `tw-b3c`): two-channel mask (third biome), far-view chunk mask, and the border now draws the
+  neighbour palette's REAL ground array (`_GroundLayersOther`, `_GroundLayersOtherSecond`); the colour-ratio tint is deleted. Seen in
+  BiomeWorld `82_biome_gaps/*_realborder.png`: grassland and forest continue across the seam to the lobed line. Still open: plants
+  inside a border use the tile's palette; the camp tile (0,0) is a hand-painted stamp and still meets its neighbours on a straight
+  line; ink/fringe paths; far view of a border not judged (BiomeWorld keeps all tiles loaded, so the stand-in never shows).
+- **Canvas reroll re-runs the tile** (`tw-c2`): water, roads + grass cover, props, decals after the generate. Measured 6.8 s for
+  BiomeWorld tile (1,1). Roads/rivers are re-baked over new heights, not re-traced; decals placed 0 (unchecked); gestures untried.
+- **FP-L drape** (`tw-e2`): merged, compiles, 26 fixtures green. FP-L-7 Editor pass NOT done; nothing seen on screen.
+- **Rail:** a drawn line showed the project had no `TerrainRailProfile` asset, so a new rail had no profile, ribbon or sleepers.
+  `TerrainRailProfileAssets.LoadOrCreateDefault()` now makes `RailProfile_Standard` (dirt-track ribbon style). A proof line was laid
+  and baked in BiomeWorld (unsaved scene); captures written to `84_rail_line/` but NOT YET LOOKED AT. Sleepers share the bed material.
+- **Hand-off rehearsal re-run:** all five jobs now "finish with guesses"; 15 guide defects listed in the session, NOT yet fixed in the guide.
+
+**Stopped on the usage limit. Resume:** look at `84_rail_line/`; BiomeWorld tiles (-1..1, -1..0) are open with an unsaved proof rail
+(discard or keep after judging); branch `spec/tw-b4` (farmland parcels) may be finished by its lead: gate it; then FP-L-7, R2,
+B2 edge tiles, guide fixes, P5/P6, memory table, closing report.
+
+## Entry 9 (2026-12-06): third sitting, second half. Rail seen, farmland parcels, hamlet proof, builders grow grass
+
+**Merged, compiled, fixtures green (93 + 25 + 26), pushed:**
+- **Rail, drawn and looked at** (`84_rail_line/`): bed carved, sleepers and two rail strips read as track (all in the dirt-track
+  material: placeholder). Faults found by looking, fixed: scatter and grass cover now stay off the rail bed
+  (`TerrainTileSampler` reads the rail mask; trees placed BEFORE a rail stay until `Regenerate`), and a road now carves after a
+  rail at equal priority so a crossing has one height. NOT re-checked on screen after the fix: the level crossing (the first
+  bake recorded 0 crossings and tore the road ribbon; cause of the 0 not found) and a viaduct (needs a valley deeper than
+  `viaductWhenDropExceedsMetres` = 4 m under the smoothed deck; the proof route had none).
+- **Farmland B4** (`tw-b4`, `85_farmland/`): `TerrainFieldPattern` is now irregular warped parcels, each with its own row direction
+  and tone; wheat rows and tone ride in the cover grid's area byte (`GrassParcelCode`, bit 7 = parcel); walls follow parcel edges
+  (a third stone wall, a third "hedge" hook, a third bare). Seen: turned strips of gold and green over the hills, wheat in the
+  game camera, walls on edges. Against `Farm.png`, still off: parcels are long 84 m bands, not small fields; tone variety inside
+  the gold is faint; no hedges; strip edges are saw-toothed (needs B2 edge tiles); the wheat ground fill still has drawn rows that
+  cannot turn (swap `palette.special1` fill for a rowless soil); fields run up mountains.
+- **R2 hamlet and fence proof** (`86_hamlet_fence/`): a `Hamlet` recipe (existing Along-path type, a placeholder house prefab) placed
+  7 houses along a path and `WoodenFence` placed 57 pieces, all on the ground by data, no new code. Gaps: no levelled pad under
+  a building; scatter already standing under a placement is not cleared.
+- **World builds set up grass:** "Test this biome", Create Random World and BiomeWorld now end with per-tile palettes, the cover
+  bake and the subscene migration (before, a biome test world grew nothing). BiomeWorld rebuilt through it in 121 s
+  (`87_biomeworld_rebuilt/`), 15,285 cards close, 119,354 far. `Create Test World` and the world canvas `Generate` do NOT (unchecked).
+- **Designer guide:** the 15 rehearsal defects answered from the code. Rehearsal not run a third time.
+
+**Decided in place of an owner call:** baked cover uses only `TerrainTileData.palette`; RandomWorld and TerrainWorld keep the
+carpet's palette; road beats rail in carve order; rail scatter block is at scatter time only (as roads); farmland wall mix by
+thirds; BiomeWorld now includes `Biome_MeadowTest` (the builder loads every biome asset).
+
+**Seen and still wrong / open, in value order:**
+1. Plants at a biome border follow the TILE's palette: wheat stops on a straight tile edge although the ground now crosses it.
+   Needs a per-cell palette choice in the cover grid / carpet.
+2. Level crossing and viaduct unseen after the fix; rail strips need their own material.
+3. Farmland look items above; B2 ground edge tiles not started.
+4. FP-L-7 Editor pass (drape, Live/Baked, Edit points) not done: merged code is unseen.
+5. Build log: `BC7 ... not valid with texture type 'Default'` once per generated tile (`TerrainSplatCodec.StampSignedDistanceFieldImportSettings`);
+   no `TerrainDecalSet` asset exists, so generated worlds and rerolls place no decals.
+6. The player draws as a white silhouette and a magenta bar shows top-left in every terrain world capture (not terrain; unchased).
+7. Texture memory not re-measured after the relief retirement; packed relief compression untried; P5/P6 unmeasured.
+8. Captures need Unity focused; the desktop refused focus all of this half (renders still worked, `delayCall` may not).
+**Harness trap:** an asset passed from `execute_code` into a world build is unloaded mid-build unless pinned
+(`Selection.activeObject` + `HideFlags.DontUnloadUnusedAsset`); the build then sees a dead biome and paints all dirt.
+
+**Entry 9 addendum (same day, later):**
+- **Level crossing seen clean** after the carve-order fix (`84_rail_line/rail_level_crossing_after_fix.png`): 1 crossing recorded, one
+  height, road ribbon whole. **River crossing baked as an earth dam** (`rail_river_crossing.png`); fixed in code: an over-water run
+  is now a viaduct span with a 6 m dry pad, carve and paint skipped inside it (3 fixtures green). NOT yet re-baked and looked at; the
+  deck still follows the channel pit (unsmoothed across the span). A rail meeting a plateau wall is carved straight through
+  (no ramp, no refusal): open.
+- **FP-L-7 by data** (BiomeWorld, forest on a 28 degree slope): 11 instances, worst 0.000 m off the ground; moved 20.9 m and turned
+  30 degrees, live plan kept its 36 points, re-bake gave 12 instances, none within 8 m of the old centre. A scripted feature that
+  never went Live bakes nothing on its first `BakeFeature` (the tool starts features Live). Edit points, the card at 177 pt and the
+  bake triggers (deselect, Play, save) were NOT exercised.
+- **Plants per biome slot** (`tw-b3d`): the cover layer byte carries a 2-bit biome slot, each tile carries three palettes, the carpet
+  picks the plant row per cell. Fixtures green; a cell 5 m inside a Meadow tile next to Farmland reads `biomeSlot 1` in play. By look
+  the far view is unchanged: the farmland still ends on a straight tile edge, because a raised band plateau (Meadow's band outcome)
+  is cut at the tile line and the wheat needs Special 1 ground that the neighbour tile does not have. Next: band plateaus and the
+  ground mask at a biome border are decided per TILE centre somewhere; find it.
+- **No change in the older worlds:** GrassSandbox 11,713 cards at the same camera pose as before. RandomWorld read 11,455 close
+  / 110,675 far against 14,113 / 114,295, but its camera started at another zoom (35 chunks, not 45), so that pair is not
+  comparable; re-measure at a fixed pose before trusting either.
+- The machine ran short of memory (1.9 GB free of 32; Unity 6.5 GB, Rider 5.7 GB): a 2-minute build took 13, background waits were killed.
+
+## Entry 10 (2026-12-06): fourth sitting, in progress
+
+Briefs for this sitting: `Tasks/Plans/TerrainWorkbench_Sitting4_Briefs.md`. A peer session (SDF unit sheets, its own worktree) shared
+the Editor in three slots; every slot was handed back clean.
+
+**Merged, compiled in the Editor, fixtures green (77 + 90 + 62), pushed. Seen on screen only where a capture is named.**
+- **Cliff textures compressed** (`90_cliff_texture_compression/`): `CliffFormation_Drawn` 85.3 -> 21.3 MB, `CliffTransition_Drawn`
+  42.7 -> 10.7 MB, `BakeSet_RockRelief` 21.3 -> 5.3 MB (RGBA32 -> BC7; 149 -> 37 MB). The CliffFormation and CapEdge slots are now
+  `compressed` in `TerrainArtSlots`; the packed relief's importer was set by hand (its stamp is first-creation only). Edges2 pair:
+  whole frame mean 0.012 of 255 against a 0.011 noise floor between two "before" frames; inside the wall crop 2.2% of pixels
+  differ against 1.0% for the floor, mean 0.11 against 0.09. By eye the crop pair is the same.
+  The whole-project number is not comparable with entry 6's 562 MB (that count's method is not recorded): counted over every
+  `Painted/*` material in `Assets/` it was 669 MB across 269 textures before this change, most of it one 12.5 MB far-view
+  colour texture per super-chunk per world.
+- **Rail finish** (`tw-rail3` + one worker): viaduct deck is linear between the two pad heights; a rail that runs into a plateau
+  wall is refused in plain words on the Rail card and the carve stops at the wall; the rail mesh is three submeshes (bed,
+  sleepers, strips) drawn with `RailProfile_Standard`'s own `M_RailSteel` / `M_RailTimber` (flat tints through `Painted/Ribbon`).
+- **Small debts** (`tw-rail3`): `TerrainDecalSetAssets.LoadOrCreateDefault()` used by generate and the test-world scatter;
+  `TerrainTestWorldBuilder.AddGrassToOpenWorldAndReport()` ends `Create Test World` and the canvas `Generate`.
+  The `BC7 ... not valid with texture type 'Default'` log line is NOT fixed (the lead would not guess without the Editor).
+- **Biome border** (`tw-border`): Special 1 ground (wheat) is now borrowed from the second neighbouring biome too
+  (`PaletteLendingSpecial1`). The lead read the generator and found NO per-tile cut: band plateaus are planned in world space,
+  the ground mask asks `BiomeAt` per texel, the cover bake takes the biome slot per cell. So entry 9's guess (a plateau cut at
+  the tile line) is not supported by the code; the straight farmland edge in `87_biomeworld_rebuilt/` is still unexplained.
+  Suspect: biome cells are 100 m on the tile grid and the warp is only 18 m. Needs a data probe in BiomeWorld.
+- **Edge tiles B2** (`tw-b2` + two workers). Truth pass: none of the 2026-11-25 spec's pinned names exist; the shipped path reads
+  16-case corners from the splat SDF. Built on that path, not replaced:
+  pair overrides (up to three, `TerrainEdgePairTable` on the scene's `TerrainLightingBridge`, upper layer over the dominant lower
+  layer of the cell); `TerrainEdgeCornerCleanup` (islands, holes, buffer between forbidden pairs) applied to the GENERATED base
+  mask on 2 m cells when `TerrainGenerationProfile.edgeCleanupTable` is set (null = today's output; the outer ring of cells is
+  never changed so both sides of a seam agree); a `Snap to 2 m edge cells` toggle on the Paint tab; an `Edge pairs` row on the
+  Look tab (row 8) with `Create pair table`, three pair slots limited to the six valid pairs, `Save template`.
+  Edges2 with no table assigned: unchanged (`91_edge_pair_overrides/`, mean 0.004 of 255).
+
+**Decided in place of an owner call:**
+- BC7 for the three cliff textures (look held on the cliff standard).
+- A rail meeting a cliff is refused, not ramped; a `TerrainRamp` crossing is flagged too.
+- Edge pairs are keyed by ground layer and capped at three; the 2026-11-25 spec's corner texture, vote, packer and seam write
+  are NOT built (they would duplicate the working path). `handEdgeCornerIds` and the live case preview are not built; the snap
+  toggle rounds to world 2 m cells, and the shader's lattice is warped by about 1.2 m, so it is not corner-exact.
+- Generation cleanup is opt-in per profile, so no existing world changes until it is regenerated with a table.
+
+**Owner idea recorded, not in this run:** `Raw/TenByTenWorld_ZoomTest_2026-12-06.md` (10 x 10 world, ocean on three sides, horizon
+behind, never see the edge, cost falling with distance).
+
+**Not yet proven this sitting (the Editor queue):** new fixtures watched failing; Look tab row 8 and Paint tab captures; rail on
+screen (materials, deck over water, cliff refusal); a pair override visibly changing an edge; decals on a canvas reroll; the
+border data probe; FP-L-7 by hand; P5 / P6 measures; third hand-off rehearsal.
+
+## Entry 11 (2026-12-06): fourth sitting, second half. Borders found and fixed, edge pairs usable, rail seen. CLOSING REPORT (replaces entry 6's)
+
+Entry 10 listed what merged in the first half. Everything below was seen in the Editor; every capture is named.
+
+### Found by looking, then fixed
+- **Why biome borders ended on straight tile lines** (`93_biome_border_probe/`). Not generation: the base masks follow the lobed
+  border across seams (each tile's border mask agrees 99.8% with `BiomeAt`), and band plateaus are world-space. The ground
+  shader repainted every layer with the TILE's own plant tone, on top of the neighbour biome's ground inside the lobes. A tile
+  with no plants (Forest) drew its lobes; every tile with plants drew none. Fixed in `PaintedGround` + `TerrainBiomeBorderBaker`
+  (neighbour plant ids per border slot). Seen: forest rises into the meadow tile and meadow dips into the forest tile on one
+  lobed line (`seam_before_left_after_right.png`, `world_before_left_after_right.png`); a fresh build draws it with no manual
+  re-bake (`95_biomeworld_rebuilt_sitting4/`). Entry 9's "plateau cut at the tile line" was wrong.
+  Left: a tile shows two neighbour biomes (a third borrows the first one's ground); faint straight tone steps between two
+  green biomes; far view in play not captured (the far-view bake was re-run, 4 chunks).
+- **The edge pair template was not what the shader reads** (`91_edge_pair_overrides/`, `92_edge_pairs_ui/`). The first writer copied a
+  16-case picture; the shader reads an 8 x 4 data atlas. Now: `Save template` writes a drawn sheet generated in code (bakes
+  as-is) plus a labelled guide; dropping a drawn sheet in a pair slot bakes the data atlas in the Editor
+  (`TerrainEdgePairAtlasBaker`). Seen: the baked placeholder turns the stone-over-grass edge into straight chamfers while other
+  edges keep their art. Look tab row captured empty and filled; Paint tab toggle captured.
+- **Rail** (`94_rail_finish/after_sheet.png`). First look: steel strips invisible, sleepers in bed brown, an earth bed floating
+  across the pond, the pond's bank reported as "a cliff 0 m high". Now: pale steel on dark timber (flat unlit materials, boxed
+  strips), no bed inside a viaduct span, deck straight bank to bank, banks under 0.5 m and walls inside a span are not
+  cliffs, the plateau wall is refused in plain words ("runs into a cliff 2.4 m high at 106 m") and the track stops at it.
+- **An import fight I caused.** With the cliff slots marked compressed, the tile builder's `EnsureLinearMaskImport` still
+  demanded Uncompressed and re-imported both 4096 px atlases on every tile: a 9-tile build went 121 s -> 520 s. Fixed
+  (compression is the art slot's call): 268 s, then 256 s.
+
+### Measured
+- **Generator time (P6), BiomeWorld, 9 tiles, 256 s** (`TerrainBuildStageTimer`, now printed by every world build):
+  creating tile scenes 57 s, grass and weather set-up 43 s + palettes 11 s, fast travel bake 27 s, cliff edges 25 s,
+  per-tile generation 59 s in all (3 to 14 s a tile), water 10 s, props 5 s, nav 4 s. Yesterday's 121 s for the same world
+  is not explained by imports (about 12 s); the stage rows are the place to start. Nothing was cut: measuring is done, the
+  cut is not.
+- **Cliff textures 149 -> 37 MB** (entry 10). The whole-project figure and the per-tier counter table were NOT re-measured
+  this sitting; entry 6's table stands, with one known change in cost: a border tile now reads up to two more plant-id
+  vectors (no texture taps added).
+- **Fixtures:** 34 + 62 + 77 + 87 + 90 green across the sitting. Six of the new fixtures were watched failing with their fix
+  reverted (lender, corner cleanup x2, base mask cleanup, atlas baker, deck heights); the wall-in-span fixture failed for real
+  before its test value was corrected.
+- **Hand-off rehearsal, third run:** six jobs, all "can finish with guesses", 13 guesses; all 13 answered in the guide from the
+  code (four of the answers rest on partial reads: which generation profile to prefer, the press behaviour, the validator
+  and guides, an untitled scene).
+
+### Decisions taken in place of an owner call (this sitting; earlier ones in entry 6)
+17. Cliff formation, cap edge and packed relief textures are BC7.
+18. Edge tiles: build on the shipped SDF path; pair overrides keyed by ground layer, at most three, per scene (on the
+    lighting bridge), not per palette. The 2026-11-25 corner texture, vote, packer and seam write are not built.
+19. A drawn edge sheet: alpha is coverage, darker than the fill is ink, colour comes from the ground texture. Variant 2 is
+    the mirrored sheet.
+20. Generation clean-up is opt-in per profile (existing worlds unchanged).
+21. A rail meeting a cliff is refused, not ramped; a wall under 0.5 m or inside a viaduct span is not a cliff.
+22. Rail steel and timber are flat unlit colours (the ribbon shader cannot draw a thin opaque strip); they ignore night and grade.
+23. The plant ground tone inside a border follows the neighbour biome by a hard pick at half coverage.
+24. BiomeWorld was rebuilt three times (it is the test world); RandomWorld and TerrainWorld were not touched.
+
+### Only the owner's eyes or hands can close (full list: `Tasks/Verification/verify-terrain-workbench.md`, "Fourth sitting")
+Biome borders in play and zoomed out; a three-biome corner; guide Job 9 by hand and real edge art; the Edge pairs card
+layout; the snap toggle's worth; the rail's placeholder look and its unlit materials; the cliff look after compression;
+everything in entry 6's list that needs a mouse (canvas gestures, band handles, Look tab jobs, FP-L Edit points); the real
+hand-off test with a person.
+
+### Not built or not done
+Hand corner overrides and live case preview (ET-D11); pair table per palette; generation clean-up never seen on a world;
+K3 dropped, K4 parked; P5 tile load hitch not re-measured; the generator's largest stages not cut; per-tier counter table
+and whole-project texture memory not re-measured; the `BC7 ... not valid with texture type 'Default'` log line did not appear
+in this sitting's builds (0 in the log) and was not chased; the player still draws as a white silhouette with a magenta bar
+in terrain world captures (not terrain; unchased); the far view of a border in play.
+
+### Owner idea recorded for after this run
+`Raw/TenByTenWorld_ZoomTest_2026-12-06.md`: a 10 x 10 world, ocean on three sides, horizon behind, never see the edge, cost
+falling with distance. Needs its own spec.
+
+Resume: nothing is half-merged; main is pushed. Merged worker worktrees can be removed (`git worktree list`). Next in value
+order: cut "creating tile scenes" and the grass set-up in the world build; the far view of a border in play; ET-D11 if the
+owner wants hand-placed edge corners; then the 10 x 10 spec.
+
+**Entry 11 addendum (same day): the far view of a border, in play** (`95_biomeworld_rebuilt_sitting4/far_view_in_play.png`, BiomeWorld,
+strategic zoom at mix 1). The forest now meets the meadow on an irregular line, not the straight tile edge of
+`87_biomeworld_rebuilt/far_view_plants_follow_border.png`. NOT fixed: the farmland's gold still ends on two straight lines (its
+right and bottom tile edges). The ground under it does cross the seam (brown field strips continue into the meadow tile in
+`world_top_down_fresh_build.png`), so what stops at the tile edge is the wheat itself: either the wheat cards in a neighbour
+tile's farmland lobe (cover cell on Special 1 with the farmland biome slot) or the far-view gold tone. Next probe: count
+wheat cards per cell on both sides of the (-1,1)/(-1,0) seam in play, then read the far-view chunk material's new
+`_OtherGroundLayerPlantIdSpecial`. Also in that frame: the player and the camp still draw white specks and a magenta dot.
+While the peer session held the Editor it replayed this session's last `execute_code` by mistake during play; the build
+aborted at once and BiomeWorld's files were checked intact (no tracked change).

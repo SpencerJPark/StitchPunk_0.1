@@ -1,5 +1,5 @@
 ---
-status: IN PROGRESS, autonomous run started 2026-11-06 (owner away; decisions below were made by the orchestrator and are final unless the owner overrides)
+status: DECISIONS STAND (TE-D1 to TE-D10); the phase table below is replaced by Track E of Tasks/Plans/TerrainWorkbench_Run.md, which is built: every panel is on the shared skeleton, menus are under Dev, the Look tab and the world canvas are in. Not driven by hand yet: see Tasks/Verification/verify-terrain-workbench.md.
 inputs: Tasks/Claude/Audit_TerrainEditor_UI_2026-11-06.md, Research_WorldEditor_Splines.md, Research_WorldEditor_Brushes.md, Research_WorldEditor_Workflow.md
 style: Docs/AnimationToolkit/EditorStyleGuide.md (R01-R22, shadcn + Blender, owner-approved)
 ---

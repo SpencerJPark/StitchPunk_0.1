@@ -15,12 +15,18 @@ public struct TerrainRailMeshInput
     public TerrainRoadRibbonStyle style;
     public Rect tileRectXZ;
     public Func<float, float, float> groundHeightAt;
+    // The bed ribbon is not emitted inside these spans (the viaduct deck carries sleepers and strips alone).
+    public IReadOnlyList<TerrainViaductSpan> viaductSpans;
 }
 
 public static class TerrainRailMeshBuilder
 {
     public const float BallastLiftMetres = 0.06f;
-    public const float RailStripHeightMetres = 0.1f;
+    public const float RailStripHeightMetres = 0.12f;
+    public const int BedSubmeshIndex = 0;
+    public const int SleeperSubmeshIndex = 1;
+    public const int RailStripSubmeshIndex = 2;
+    public const int SubmeshCount = 3;
 
     private const float SleeperExtraLiftMetres = 0.01f;
     private const int MaxUInt16Vertices = 65000;
@@ -44,9 +50,11 @@ public static class TerrainRailMeshBuilder
         List<Color32> colours = new List<Color32>();
         List<Vector2> primaryUvs = new List<Vector2>();
         List<Vector2> secondaryUvs = new List<Vector2>();
-        List<int> triangles = new List<int>();
+        List<int> bedTriangles = new List<int>();
+        List<int> sleeperTriangles = new List<int>();
+        List<int> railStripTriangles = new List<int>();
 
-        AppendBedRibbon(input, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, triangles);
+        AppendBedRibbon(input, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, bedTriangles);
 
         int pointCount = input.deckPointsWorld.Length;
         float[] cumulativeArc = new float[pointCount];
@@ -73,10 +81,11 @@ public static class TerrainRailMeshBuilder
             Vector2 right = new Vector2(direction.y, -direction.x);
             Vector3 startPosition = new Vector3(segmentStart.x, segmentStart.y + railLift, segmentStart.z);
             Vector3 endPosition = new Vector3(segmentEnd.x, segmentEnd.y + railLift, segmentEnd.z);
-            AppendQuad(startPosition, endPosition, right, halfGauge - input.railStripWidthMetres * 0.5f, halfGauge + input.railStripWidthMetres * 0.5f,
-                RailStripColour, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, triangles);
-            AppendQuad(startPosition, endPosition, right, -halfGauge - input.railStripWidthMetres * 0.5f, -halfGauge + input.railStripWidthMetres * 0.5f,
-                RailStripColour, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, triangles);
+            float halfStripWidth = input.railStripWidthMetres * 0.5f;
+            AppendStripBox(startPosition, endPosition, right, halfGauge - halfStripWidth, halfGauge + halfStripWidth,
+                meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, railStripTriangles);
+            AppendStripBox(startPosition, endPosition, right, -halfGauge - halfStripWidth, -halfGauge + halfStripWidth,
+                meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, railStripTriangles);
         }
 
         if (input.sleeperSpacingMetres > 0f)
@@ -119,7 +128,7 @@ public static class TerrainRailMeshBuilder
                 Vector3 forwardPosition = new Vector3(centre.x + direction.x * halfAlong, centre.y + sleeperLift, centre.z + direction.y * halfAlong);
                 float halfAcross = input.sleeperLengthMetres * 0.5f;
                 AppendQuad(backPosition, forwardPosition, right, -halfAcross, halfAcross,
-                    SleeperColour, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, triangles);
+                    SleeperColour, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, sleeperTriangles);
                 sleeperCount++;
             }
         }
@@ -136,7 +145,10 @@ public static class TerrainRailMeshBuilder
         mesh.SetColors(colours);
         mesh.SetUVs(0, primaryUvs);
         mesh.SetUVs(1, secondaryUvs);
-        mesh.SetTriangles(triangles, 0);
+        mesh.subMeshCount = SubmeshCount;
+        mesh.SetTriangles(bedTriangles, BedSubmeshIndex);
+        mesh.SetTriangles(sleeperTriangles, SleeperSubmeshIndex);
+        mesh.SetTriangles(railStripTriangles, RailStripSubmeshIndex);
         mesh.RecalculateBounds();
 
         vertexCount = vertices.Count;
@@ -146,10 +158,23 @@ public static class TerrainRailMeshBuilder
     private static void AppendBedRibbon(in TerrainRailMeshInput input, Vector3 meshOriginWorld, List<Vector3> vertices, List<Vector3> normals,
         List<Color32> colours, List<Vector2> primaryUvs, List<Vector2> secondaryUvs, List<int> triangles)
     {
-        Vector2[] centreline = new Vector2[input.deckPointsWorld.Length];
+        List<Vector3[]> bedRuns = TerrainRailStampMath.SplitPointsOutsideSpans(input.deckPointsWorld, input.viaductSpans);
+        for (int runIndex = 0; runIndex < bedRuns.Count; runIndex++)
+        {
+            if (bedRuns[runIndex].Length >= 2)
+            {
+                AppendBedRibbonRun(input, bedRuns[runIndex], meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, triangles);
+            }
+        }
+    }
+
+    private static void AppendBedRibbonRun(in TerrainRailMeshInput input, Vector3[] runPoints, Vector3 meshOriginWorld, List<Vector3> vertices,
+        List<Vector3> normals, List<Color32> colours, List<Vector2> primaryUvs, List<Vector2> secondaryUvs, List<int> triangles)
+    {
+        Vector2[] centreline = new Vector2[runPoints.Length];
         for (int pointIndex = 0; pointIndex < centreline.Length; pointIndex++)
         {
-            centreline[pointIndex] = new Vector2(input.deckPointsWorld[pointIndex].x, input.deckPointsWorld[pointIndex].z);
+            centreline[pointIndex] = new Vector2(runPoints[pointIndex].x, runPoints[pointIndex].z);
         }
 
         TerrainRoadRibbonInput ribbonInput = new TerrainRoadRibbonInput
@@ -170,6 +195,7 @@ public static class TerrainRailMeshBuilder
             return;
         }
 
+        int vertexOffset = vertices.Count;
         vertices.AddRange(bedMesh.vertices);
         normals.AddRange(bedMesh.normals);
         colours.AddRange(bedMesh.colors32);
@@ -179,8 +205,53 @@ public static class TerrainRailMeshBuilder
         bedMesh.GetUVs(1, bedSecondaryUvs);
         primaryUvs.AddRange(bedPrimaryUvs);
         secondaryUvs.AddRange(bedSecondaryUvs);
-        triangles.AddRange(bedMesh.GetTriangles(0));
+        int[] bedTriangleIndices = bedMesh.GetTriangles(0);
+        for (int indexIndex = 0; indexIndex < bedTriangleIndices.Length; indexIndex++)
+        {
+            triangles.Add(bedTriangleIndices[indexIndex] + vertexOffset);
+        }
         UnityEngine.Object.DestroyImmediate(bedMesh);
+    }
+
+    // A box of top plus two outward side faces; the sides drop to the sleeper top so the strip reads from a low camera.
+    private static void AppendStripBox(Vector3 topStart, Vector3 topEnd, Vector2 right, float lowerLateralOffset, float upperLateralOffset,
+        Vector3 meshOriginWorld, List<Vector3> vertices, List<Vector3> normals, List<Color32> colours,
+        List<Vector2> primaryUvs, List<Vector2> secondaryUvs, List<int> triangles)
+    {
+        AppendQuad(topStart, topEnd, right, lowerLateralOffset, upperLateralOffset,
+            RailStripColour, meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, triangles);
+
+        Vector3 drop = new Vector3(0f, RailStripHeightMetres, 0f);
+        Vector3 rightDirection = new Vector3(right.x, 0f, right.y);
+        AppendSideFace(topStart + rightDirection * upperLateralOffset, topEnd + rightDirection * upperLateralOffset, drop, rightDirection, true,
+            meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, triangles);
+        AppendSideFace(topStart + rightDirection * lowerLateralOffset, topEnd + rightDirection * lowerLateralOffset, drop, -rightDirection, false,
+            meshOriginWorld, vertices, normals, colours, primaryUvs, secondaryUvs, triangles);
+    }
+
+    private static void AppendSideFace(Vector3 topStart, Vector3 topEnd, Vector3 drop, Vector3 outwardNormal, bool windingForRightFace,
+        Vector3 meshOriginWorld, List<Vector3> vertices, List<Vector3> normals, List<Color32> colours,
+        List<Vector2> primaryUvs, List<Vector2> secondaryUvs, List<int> triangles)
+    {
+        int firstIndex = vertices.Count;
+        vertices.Add(topStart - drop - meshOriginWorld);
+        vertices.Add(topStart - meshOriginWorld);
+        vertices.Add(topEnd - drop - meshOriginWorld);
+        vertices.Add(topEnd - meshOriginWorld);
+        for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++)
+        {
+            normals.Add(outwardNormal);
+            colours.Add(RailStripColour);
+            primaryUvs.Add(Vector2.zero);
+            secondaryUvs.Add(new Vector2(0f, 1f));
+        }
+
+        // Corners: 0 start-bottom, 1 start-top, 2 end-bottom, 3 end-top. Cull is also off on the strip material as a safety net.
+        int[] order = windingForRightFace ? new int[] { 0, 1, 2, 2, 1, 3 } : new int[] { 0, 2, 1, 1, 2, 3 };
+        for (int orderIndex = 0; orderIndex < order.Length; orderIndex++)
+        {
+            triangles.Add(firstIndex + order[orderIndex]);
+        }
     }
 
     private static void AppendQuad(Vector3 startPosition, Vector3 endPosition, Vector2 right, float lowerLateralOffset, float upperLateralOffset,

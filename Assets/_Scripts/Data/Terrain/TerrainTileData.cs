@@ -31,12 +31,19 @@ public class TerrainTileData : ScriptableObject
     public const float GrassCoverCellSizeMetres = 0.5f;
     public const int GrassCoverBytesPerCell = 2;              // byte 0 = dominant palette layer index (0 dirt,1 grass,2 forest,3 stone,4 special1), byte 1 = area id (0 = none)
     public const byte GrassCoverNoLayer = 255;                // water, ramp, wall clearance: nothing grows
+    // Layer byte: bits 0-5 = layer index, bits 6-7 = which biome's plants grow (0 own, 1 first other, 2 second other; same order as the ground's _BiomeMask R/G). 255 stays "no layer".
+    public const byte GrassCoverLayerMask = 0x3F;
+    public const int GrassCoverBiomeShift = 6;
+    public const int GrassCoverBiomeSlotCount = 3;
     public const int GrassCoverByteCount = GrassCoverCellsPerSide * GrassCoverCellsPerSide * GrassCoverBytesPerCell;
     [HideInInspector] public byte[] grassCoverCells;          // [(z * 200 + x) * 2 + channel]; null = not baked, so no grass grows on this tile
     public bool HasGrassCoverGrid => grassCoverCells != null && grassCoverCells.Length == GrassCoverByteCount;
 
     [Tooltip("The tile's palette, copied here by the editor so the grass carpet can read it for tiles whose scene is not loaded; null = the carpet's own palette.")]
     public TerrainPalette palette;
+    [Tooltip("Palettes of the biomes a border inside this tile hands to its cover cells (biome field 1 and 2); null = that slot grows the tile's own palette.")]
+    public TerrainPalette paletteFirstOtherBiome;
+    public TerrainPalette paletteSecondOtherBiome;
     public Vector2Int coordinate;
     public int maskResolution = 256;
 

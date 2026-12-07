@@ -117,8 +117,29 @@ public sealed class TerrainTilesPanel : TerrainToolPanel
     {
         TerrainWorldMapCell mapCell;
         if (currentMap != null && currentMap.TryGetCell(cell, out mapCell) && mapCell.biome != null) return mapCell.biome.mapColour;
-        return null;
+        TerrainBiome seedPickedBiome = TerrainGenerateTool.BiomeAtTileCentre(ProfileForUnpaintedCells(), cell);
+        return seedPickedBiome != null ? seedPickedBiome.mapColour : (Color?)null;
     }
+
+    // Looked up at most every two seconds: the canvas asks once per cell per repaint.
+    TerrainGenerationProfile ProfileForUnpaintedCells()
+    {
+        double now = EditorApplication.timeSinceStartup;
+        if (now - unpaintedProfileLookupTime > 2.0)
+        {
+            unpaintedProfileLookupTime = now;
+            TerrainRegion[] regions = UnityEngine.Object.FindObjectsByType<TerrainRegion>(FindObjectsInactive.Exclude);
+            unpaintedCellsProfile = null;
+            foreach (TerrainRegion region in regions)
+            {
+                if (region.mode != TerrainRegionMode.Hand && region.profile != null) { unpaintedCellsProfile = region.profile; break; }
+            }
+        }
+        return unpaintedCellsProfile;
+    }
+
+    TerrainGenerationProfile unpaintedCellsProfile;
+    double unpaintedProfileLookupTime = -10.0;
 
     bool IsCellLocked(Vector2Int cell)
     {

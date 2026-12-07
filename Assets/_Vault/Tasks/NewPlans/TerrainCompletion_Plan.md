@@ -1,5 +1,5 @@
 ---
-status: IN PROGRESS, autonomous run started 2026-11-06 (owner away until the final review). Source of truth for what is done; append to the log at the bottom after every wave.
+status: CLOSED into the Terrain Workbench run (2026-12-06). Built there: E4 and E5 (old panels on the shared skeleton, menu clean-up), S1b budgets per tier. S4 (flow field map count) was already a setting. What is still open from this plan lives in Tasks/Plans/TerrainWorkbench_Run_Ledger.md and Tasks/Verification/verify-terrain-workbench.md; the log below is history.
 task list: Tasks/Plans/TerrainWorkbench_Run.md
 inputs: Tasks/Verification/Terrain_System.md (master spec, P11 and P12 are unbuilt), Tasks/NewPlans/TerrainEditorRedesign_System.md (editor), Tasks/Verification/RibbonRoads_System.md, Tasks/Claude/Audit_TerrainEditor_UI_2026-11-06.md, Research_WorldEditor_*.md
 ---

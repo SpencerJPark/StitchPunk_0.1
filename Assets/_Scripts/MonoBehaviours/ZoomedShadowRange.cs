@@ -12,7 +12,11 @@ public class ZoomedShadowRange
     // Fraction of the focus distance that is still air above the nearest visible ground.
     private const float EmptyAirFractionOfFocusDistance = 0.5f;
 
+    private const float TwoCascadesFromDistanceMultiple = 2f;
+    private const float OneCascadeFromDistanceMultiple = 5f;
+
     private UniversalRenderPipelineAsset capturedAsset;
+    private int originalCascadeCount;
     private float originalShadowDistance;
     private float originalCascade2Split;
     private Vector2 originalCascade3Split;
@@ -35,6 +39,9 @@ public class ZoomedShadowRange
         float pullBackAmount = Mathf.Clamp01((shadowDistance - originalShadowDistance) / originalShadowDistance);
         float emptyAirFraction = Mathf.Clamp01(cameraToFocusMetres * EmptyAirFractionOfFocusDistance / shadowDistance) * pullBackAmount;
 
+        int wantedCascadeCount = CascadeCountForShadowDistance(originalCascadeCount, originalShadowDistance, shadowDistance);
+        if (pipelineAsset.shadowCascadeCount != wantedCascadeCount)
+            pipelineAsset.shadowCascadeCount = wantedCascadeCount;
         pipelineAsset.shadowDistance = shadowDistance;
         pipelineAsset.cascade2Split = ShiftSplitPastAir(originalCascade2Split, emptyAirFraction);
         pipelineAsset.cascade3Split = new Vector2(
@@ -50,6 +57,7 @@ public class ZoomedShadowRange
     {
         if (capturedAsset == null)
             return;
+        capturedAsset.shadowCascadeCount = originalCascadeCount;
         capturedAsset.shadowDistance = originalShadowDistance;
         capturedAsset.cascade2Split = originalCascade2Split;
         capturedAsset.cascade3Split = originalCascade3Split;
@@ -60,10 +68,23 @@ public class ZoomedShadowRange
     private void Capture(UniversalRenderPipelineAsset pipelineAsset)
     {
         capturedAsset = pipelineAsset;
+        originalCascadeCount = pipelineAsset.shadowCascadeCount;
         originalShadowDistance = pipelineAsset.shadowDistance;
         originalCascade2Split = pipelineAsset.cascade2Split;
         originalCascade3Split = pipelineAsset.cascade3Split;
         originalCascade4Split = pipelineAsset.cascade4Split;
+    }
+
+    // Far out the whole view sits at one distance, so extra cascades only redraw every caster again.
+    public static int CascadeCountForShadowDistance(int originalCascadeCount, float originalShadowDistance, float shadowDistance)
+    {
+        if (originalShadowDistance <= 0f)
+            return originalCascadeCount;
+        if (shadowDistance < originalShadowDistance * TwoCascadesFromDistanceMultiple)
+            return originalCascadeCount;
+        if (shadowDistance < originalShadowDistance * OneCascadeFromDistanceMultiple)
+            return Mathf.Min(originalCascadeCount, 2);
+        return 1;
     }
 
     private static float ShiftSplitPastAir(float originalSplit, float emptyAirFraction)

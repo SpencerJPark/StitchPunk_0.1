@@ -388,9 +388,6 @@ public static class EdgeRecreationScenes
 
     const string MarginClusterMaskPath = "Assets/Textures/Terrain/NoiseSources/MarginClusterMask.png";
     // Plain RGB = n * 0.5 + 0.5 data (not a Unity normal-map import); the wall shader unpacks it by hand.
-    const string RockReliefNormalPath = "Assets/Textures/Terrain/RockRelief/RockRelief_Normal.png";
-    const string RockReliefCavityPath = "Assets/Textures/Terrain/RockRelief/RockRelief_Cavity.png";
-    const string RockReliefTopWrapPath = "Assets/Textures/Terrain/RockRelief/RockRelief_TopWrap.png";
 
     static void EnsureDataMaskImportSettings(string texturePath, TextureWrapMode wrapModeV)
     {
@@ -436,20 +433,12 @@ public static class EdgeRecreationScenes
         if (wallMaterial.HasProperty("_RimTransition")) wallMaterial.SetVector("_RimTransition", RimTransitionValues);
         // Material properties (not globals) so the bindings survive a scene reopen.
         EnsureDataMaskImportSettings(MarginClusterMaskPath, TextureWrapMode.Repeat);
-        EnsureDataMaskImportSettings(RockReliefNormalPath, TextureWrapMode.Clamp);
-        EnsureDataMaskImportSettings(RockReliefCavityPath, TextureWrapMode.Clamp);
-        EnsureDataMaskImportSettings(RockReliefTopWrapPath, TextureWrapMode.Clamp);
         Texture2D marginClusterTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(MarginClusterMaskPath);
-        Texture2D rockReliefNormalTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(RockReliefNormalPath);
-        Texture2D rockReliefCavityTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(RockReliefCavityPath);
-        Texture2D rockReliefTopWrapTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(RockReliefTopWrapPath);
         if (wallMaterial.HasProperty("_MarginClusterTex")) wallMaterial.SetTexture("_MarginClusterTex", marginClusterTexture);
-        if (wallMaterial.HasProperty("_RockReliefNormalTex")) wallMaterial.SetTexture("_RockReliefNormalTex", rockReliefNormalTexture);
-        if (wallMaterial.HasProperty("_RockReliefCavityTex")) wallMaterial.SetTexture("_RockReliefCavityTex", rockReliefCavityTexture);
-        if (wallMaterial.HasProperty("_RockReliefTopWrapTex")) wallMaterial.SetTexture("_RockReliefTopWrapTex", rockReliefTopWrapTexture);
-        if (wallMaterial.HasProperty(TerrainCliffReliefPack.PackedRockReliefProperty)) wallMaterial.SetTexture(TerrainCliffReliefPack.PackedRockReliefProperty, TerrainCliffReliefPack.LoadPackedRockReliefTexture());
-        if (wallMaterial.HasProperty("_RockReliefTopWrapEnabled")) wallMaterial.SetFloat("_RockReliefTopWrapEnabled", rockReliefTopWrapTexture != null ? 1f : 0f);
-        if (wallMaterial.HasProperty("_RockReliefEnabled")) wallMaterial.SetFloat("_RockReliefEnabled", rockReliefNormalTexture != null && rockReliefCavityTexture != null ? 1f : 0f);
+        Texture packedRockReliefTexture = TerrainCliffReliefPack.LoadPackedRockReliefTexture();
+        if (wallMaterial.HasProperty(TerrainCliffReliefPack.PackedRockReliefProperty)) wallMaterial.SetTexture(TerrainCliffReliefPack.PackedRockReliefProperty, packedRockReliefTexture);
+        if (wallMaterial.HasProperty("_RockReliefTopWrapEnabled")) wallMaterial.SetFloat("_RockReliefTopWrapEnabled", packedRockReliefTexture != null ? 1f : 0f);
+        if (wallMaterial.HasProperty("_RockReliefEnabled")) wallMaterial.SetFloat("_RockReliefEnabled", packedRockReliefTexture != null ? 1f : 0f);
         if (wallMaterial.HasProperty("_RockReliefCavityDark")) wallMaterial.SetFloat("_RockReliefCavityDark", 0.45f);
         if (wallMaterial.HasProperty("_RockReliefNormalStrength")) wallMaterial.SetFloat("_RockReliefNormalStrength", 1f);
         TerrainSurfaceTileAssembly.BindDrawnFormation(wallMaterial);

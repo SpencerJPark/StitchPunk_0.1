@@ -13,6 +13,12 @@ public struct TerrainAreaStamp
     public byte areaIndex;
     public bool paintsGround;
     public TerrainSplatLayer groundLayer;
+    // Feature-local plan inputs (FP-D24); outlineLocalXZ == null means a legacy world-space stamp.
+    public Vector2[] outlineLocalXZ;
+    public Matrix4x4 localToWorld;
+    public TerrainFeatureEdits edits;
+    // A Live feature still paints its ground but places no props or cards (FP-D25).
+    public bool isLive;
 }
 
 // Pure functions of (areas, tile). Edge noise is sampled in world coordinates so neighbouring tiles agree on a shared edge.

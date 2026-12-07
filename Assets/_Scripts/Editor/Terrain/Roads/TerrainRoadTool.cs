@@ -298,11 +298,7 @@ public static class TerrainRoadTool
             spline.Add(new float3(endPoint.x, endPoint.y, endPoint.z), TangentMode.AutoSmooth);
         }
 
-        string[] profileGuids = AssetDatabase.FindAssets("t:TerrainRailProfile");
-        if (profileGuids.Length > 0)
-        {
-            rail.profile = AssetDatabase.LoadAssetAtPath<TerrainRailProfile>(AssetDatabase.GUIDToAssetPath(profileGuids[0]));
-        }
+        rail.profile = TerrainRailProfileAssets.LoadOrCreateDefault();
 
         Undo.RegisterCreatedObjectUndo(railObject, "Create Rail");
         cachedRoads = FindRoads();

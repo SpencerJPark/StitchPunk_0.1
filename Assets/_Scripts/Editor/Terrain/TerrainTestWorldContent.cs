@@ -393,24 +393,14 @@ public static class TerrainTestWorldContent
 
     internal static void ScatterDecals(int decalSeed)
     {
-        TerrainDecalSet decalSet = FindFirstAsset<TerrainDecalSet>();
-        if (decalSet == null)
-        {
-            Debug.LogWarning("[Terrain] No TerrainDecalSet asset in the project; decals skipped.");
-            return;
-        }
+        TerrainDecalSet decalSet = TerrainDecalSetAssets.LoadOrCreateDefault();
         foreach (TerrainTile tile in UnityEngine.Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Include))
             TerrainDecalScatterer.Scatter(tile, decalSet, decalSeed, null);
     }
 
     static void ScatterDecals(WorldLayout layout)
     {
-        TerrainDecalSet decalSet = FindFirstAsset<TerrainDecalSet>();
-        if (decalSet == null)
-        {
-            Debug.LogWarning("[Terrain] No TerrainDecalSet asset in the project; decals skipped.");
-            return;
-        }
+        TerrainDecalSet decalSet = TerrainDecalSetAssets.LoadOrCreateDefault();
         foreach (TerrainTile tile in UnityEngine.Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Include))
             TerrainDecalScatterer.Scatter(tile, decalSet, DecalSeed, null);
     }

@@ -36,6 +36,9 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int PlantAccentToneId = Shader.PropertyToID("_StitchPlantAccentTone");
     static readonly int PlantGroundToneId = Shader.PropertyToID("_StitchPlantGroundTone");
     static readonly int ToneFarPatchScaleId = Shader.PropertyToID("_StitchGrassToneFarPatchScale");
+    static readonly int FarViewMeshId = Shader.PropertyToID("_FarViewMesh");
+    static readonly int FarViewShareOfPresenceId = Shader.PropertyToID("_FarViewShareOfPresence");
+    const float FarViewTileSizeMetres = 100f;
 
     public TerrainPalette palette;
     public TerrainTileData[] coverTileData;
@@ -50,8 +53,13 @@ public class GrassCarpetRenderer : MonoBehaviour
     [Tooltip("Ground height the view rays are intersected with to find the camera's focus and footprint.")]
     public float groundPlaneHeightMetres = 0f;
     public int placementSeed = 1;
+    [Tooltip("Baked per-tile meshes of the wheat cards still standing at full zoom-out; drawn while zoomed out so wheat shows on tiles that are not loaded.")]
+    public GrassFarViewMeshSet farViewMeshSet;
+    [Tooltip("Share of a wheat cover's far-view presence that the far mesh keeps; fewer, larger cards.")]
+    [Range(0f, 1f)] public float farViewMeshShareOfPresence = 0.5f;
     [Tooltip("Zooming out to the far view: the cards thin out one by one and the last are gone once the camera has pulled back this many metres.")]
     [Min(1f)] public float cardsGoneWhenPulledBackMetres = 250f;
+    [Min(1f)] [Tooltip("Extra camera pull-back at which the close ring has fully handed over to the far-view wheat meshes and is no longer drawn. Only used when a far-view mesh set is assigned.")] public float ringRetiredWhenPulledBackMetres = 450f;
     [Tooltip("The grass colour patches have fully merged into the bigger far-view patches once the camera has pulled back this many metres.")]
     [Min(1f)] public float tonePatchesCoarseWhenPulledBackMetres = 400f;
     [Tooltip("How many times bigger the colour patches are in the far view.")]
@@ -132,14 +140,25 @@ public class GrassCarpetRenderer : MonoBehaviour
     readonly List<GrassRingEntry> wantedChunks = new List<GrassRingEntry>();
     readonly HashSet<int2> wantedChunkSet = new HashSet<int2>();
     readonly List<int2> releaseScratch = new List<int2>();
-    readonly Dictionary<Vector2Int, TerrainTileData> gatheredTiles = new Dictionary<Vector2Int, TerrainTileData>();
+    // Baked cover (streamed tile entity) wins over the authoring asset, which stays as the fallback for worlds not yet re-baked.
+    public struct GatheredTileCover
+    {
+        public TerrainTileData tileData;
+        public BlobAssetReference<TerrainTileGrassCoverBlob> bakedCover;
+    }
+    readonly Dictionary<Vector2Int, GatheredTileCover> gatheredTiles = new Dictionary<Vector2Int, GatheredTileCover>();
     // Every palette in play: the carpet's fallback plus each gathered tile's own.
     readonly List<TerrainPalette> distinctPalettes = new List<TerrainPalette>();
     readonly Dictionary<Vector2Int, TerrainPalette> gatheredTilePalettes = new Dictionary<Vector2Int, TerrainPalette>();
     // Plant id per palette layer for each gathered tile, from that tile's own palette; -1 = the layer grows nothing there.
+    // A tile's other-biome palettes (biome slots 1 and 2); a missing entry means that slot grows the tile's own palette.
+    readonly Dictionary<Vector2Int, TerrainPalette> gatheredTileFirstOtherPalettes = new Dictionary<Vector2Int, TerrainPalette>();
+    readonly Dictionary<Vector2Int, TerrainPalette> gatheredTileSecondOtherPalettes = new Dictionary<Vector2Int, TerrainPalette>();
+    // BiomeSlotCount x LayerCount plant ids per tile: [biomeSlot * LayerCount + layer].
     readonly Dictionary<Vector2Int, int[]> tileLayerPlantIds = new Dictionary<Vector2Int, int[]>();
     readonly List<GrassCoverSettings> growingCovers = new List<GrassCoverSettings>();
     Material carpetMaterial;
+    Material farViewMaterial;
     GroundPlantSet activePlantSet;
     readonly HashSet<string> reportedProblems = new HashSet<string>();
 
@@ -150,6 +169,7 @@ public class GrassCarpetRenderer : MonoBehaviour
 
     World queriedWorld;
     EntityQuery heightFieldQuery;
+    EntityQuery grassCoverQuery;
     float nextInputCheckTime;
     int inputFingerprint;
     bool hasFingerprint;
@@ -231,11 +251,19 @@ public class GrassCarpetRenderer : MonoBehaviour
         zoomedOutShare = zoomOutThinned;
         Shader.SetGlobalVector(DistanceRuleId, new Vector4(ReferenceDistanceMetres, effectiveFadeOutDistanceMetres, farViewCoverage, maxDistanceScale));
         float tonePatchesCoarsened = zoomOutInProgress ? math.smoothstep(0f, tonePatchesCoarseWhenPulledBackMetres, zoomOutExtraDistanceMetres) : 0f;
-        Shader.SetGlobalVector(ZoomOutId, new Vector4(zoomOutThinned, zoomOutExtraDistanceMetres, 0f, tonePatchesCoarsened));
+        // With far-view wheat meshes present the ring cross-fades into them and stops drawing (about 180 draws on the Switch tier for a patch of the far view).
+        bool farViewMeshesCanTakeOver = farViewMeshSet != null && farViewMaterial != null;
+        float ringRetired = zoomOutInProgress && farViewMeshesCanTakeOver
+            ? math.smoothstep(cardsGoneWhenPulledBackMetres, math.max(ringRetiredWhenPulledBackMetres, cardsGoneWhenPulledBackMetres + 1f), zoomOutExtraDistanceMetres)
+            : 0f;
+        Shader.SetGlobalVector(ZoomOutId, new Vector4(zoomOutThinned, zoomOutExtraDistanceMetres, ringRetired, tonePatchesCoarsened));
         Shader.SetGlobalFloat(ToneFarPatchScaleId, farViewTonePatchScale);
         Shader.SetGlobalVector(CloseViewCameraId, zoomOutInProgress
             ? new Vector4(zoomOutCloseViewCameraPosition.x, zoomOutCloseViewCameraPosition.y, zoomOutCloseViewCameraPosition.z, 1f)
             : Vector4.zero);
+        DrawFarViewMeshes();
+        // Retired ring: keep its chunks built (zooming back in finds them) but neither pool, schedule nor draw.
+        if (ringRetired >= 1f) return;
         // Fully zoomed out, only covers that keep a share of their cards (wheat) are still worth drawing.
         if (zoomOutThinned >= 1f && !AnyCoverKeepsCardsInFarView()) return;
         ReleaseChunksOutsideRing();
@@ -391,6 +419,111 @@ public class GrassCarpetRenderer : MonoBehaviour
 #endif
     }
 
+    void DrawFarViewMeshes()
+    {
+        if (farViewMeshSet == null || farViewMaterial == null || !zoomOutInProgress || zoomedOutShare <= 0f) return;
+        RenderParams renderParams = new RenderParams(farViewMaterial)
+        {
+            layer = 0,
+            shadowCastingMode = ShadowCastingMode.Off,
+            receiveShadows = false,
+            camera = null,
+        };
+        List<GrassFarViewTileMesh> farViewTiles = farViewMeshSet.tiles;
+        for (int tileIndex = 0; tileIndex < farViewTiles.Count; tileIndex++)
+        {
+            GrassFarViewTileMesh entry = farViewTiles[tileIndex];
+            if (entry.mesh == null) continue;
+            renderParams.worldBounds = entry.worldBounds;
+            Graphics.RenderMesh(renderParams, entry.mesh, 0, Matrix4x4.identity);
+        }
+    }
+
+    // Keeps only wheat cards whose roll is under the far-view presence share, so a tile's mesh matches what survives at full zoom-out.
+    public Mesh BuildFarViewMeshForTile(Vector2Int tileCoordinate, out Bounds worldBounds, out int cardCount)
+    {
+        worldBounds = new Bounds();
+        cardCount = 0;
+        if (!coverCells.IsCreated || !layerSettings.IsCreated || !coverTileCoordinates.IsCreated || !loadedTiles.IsCreated) return null;
+        if (activePlantSet == null || activePlantSet.covers == null || chunkCapacity <= 0) return null;
+
+        int plantSlotCount = activePlantSet.covers.Length;
+        bool[] plantIsWheat = new bool[plantSlotCount];
+        float[] plantRollLimit = new float[plantSlotCount];
+        for (int plantId = 0; plantId < plantSlotCount; plantId++)
+        {
+            GrassCoverSettings cover = activePlantSet.covers[plantId];
+            if (cover == null || cover.plantKind != GrassPlantKind.Wheat) continue;
+            plantIsWheat[plantId] = true;
+            plantRollLimit[plantId] = cover.EffectiveFarViewPresence * farViewMeshShareOfPresence;
+        }
+
+        float2 tileMin = new float2(tileCoordinate.x, tileCoordinate.y) * FarViewTileSizeMetres - FarViewTileSizeMetres * 0.5f;
+        float2 tileMax = tileMin + FarViewTileSizeMetres;
+        int2 firstChunk = GrassCardPlacement.ChunkCoordinateOf(tileMin);
+        int2 lastChunk = GrassCardPlacement.ChunkCoordinateOf(tileMax - 0.001f);
+
+        NativeArray<GrassCardVertex> scratchVertices = new NativeArray<GrassCardVertex>(chunkCapacity * GrassCardPlacement.VerticesPerCard, Allocator.Temp);
+        NativeArray<ushort> scratchIndices = new NativeArray<ushort>(chunkCapacity * GrassCardPlacement.IndicesPerCard, Allocator.Temp);
+        List<GrassCardVertex> keptVertices = new List<GrassCardVertex>();
+        List<uint> keptIndices = new List<uint>();
+        float lowestRoot = float.MaxValue;
+        float highestRoot = float.MinValue;
+        float2 rootMin = new float2(float.MaxValue);
+        float2 rootMax = new float2(float.MinValue);
+
+        for (int chunkY = firstChunk.y; chunkY <= lastChunk.y; chunkY++)
+        {
+            for (int chunkX = firstChunk.x; chunkX <= lastChunk.x; chunkX++)
+            {
+                int cardsInChunk = GrassCardPlacement.FillChunk(new int2(chunkX, chunkY), placementSeed, gridCardsPerSquareMetre,
+                    layerSettings, coverTileCoordinates, coverCells, loadedTiles, scratchVertices, scratchIndices);
+                for (int cardIndex = 0; cardIndex < cardsInChunk; cardIndex++)
+                {
+                    int vertexBase = cardIndex * GrassCardPlacement.VerticesPerCard;
+                    GrassCardVertex firstVertex = scratchVertices[vertexBase];
+                    float3 root = firstVertex.position;
+                    if (root.x < tileMin.x || root.x >= tileMax.x || root.z < tileMin.y || root.z >= tileMax.y) continue;
+                    int plantId = (int)math.round(firstVertex.cardData.w);
+                    if (plantId < 0 || plantId >= plantSlotCount || !plantIsWheat[plantId]) continue;
+                    if (firstVertex.cardData.z >= plantRollLimit[plantId]) continue;
+
+                    uint keptVertexBase = (uint)keptVertices.Count;
+                    for (int cornerIndex = 0; cornerIndex < GrassCardPlacement.VerticesPerCard; cornerIndex++)
+                        keptVertices.Add(scratchVertices[vertexBase + cornerIndex]);
+                    int indexBase = cardIndex * GrassCardPlacement.IndicesPerCard;
+                    for (int indexOffset = 0; indexOffset < GrassCardPlacement.IndicesPerCard; indexOffset++)
+                        keptIndices.Add(keptVertexBase + (uint)(scratchIndices[indexBase + indexOffset] - vertexBase));
+
+                    lowestRoot = math.min(lowestRoot, root.y);
+                    highestRoot = math.max(highestRoot, root.y);
+                    rootMin = math.min(rootMin, root.xz);
+                    rootMax = math.max(rootMax, root.xz);
+                    cardCount++;
+                }
+            }
+        }
+        scratchVertices.Dispose();
+        scratchIndices.Dispose();
+        if (cardCount == 0) return null;
+
+        float verticalPadding = cardPaddingMetres + 1f;
+        Vector3 boundsMin = new Vector3(rootMin.x - cardPaddingMetres, lowestRoot - 1f, rootMin.y - cardPaddingMetres);
+        Vector3 boundsMax = new Vector3(rootMax.x + cardPaddingMetres, highestRoot + verticalPadding, rootMax.y + cardPaddingMetres);
+        worldBounds = new Bounds((boundsMin + boundsMax) * 0.5f, boundsMax - boundsMin);
+
+        Mesh mesh = new Mesh { name = "GrassFarView_" + tileCoordinate.x + "_" + tileCoordinate.y };
+        mesh.indexFormat = IndexFormat.UInt32;
+        mesh.SetVertexBufferParams(keptVertices.Count, GrassCardPlacement.CreateVertexLayout());
+        mesh.SetVertexBufferData(keptVertices, 0, 0, keptVertices.Count);
+        mesh.SetIndexBufferParams(keptIndices.Count, IndexFormat.UInt32);
+        mesh.SetIndexBufferData(keptIndices, 0, 0, keptIndices.Count);
+        mesh.subMeshCount = 1;
+        mesh.SetSubMesh(0, new SubMeshDescriptor(0, keptIndices.Count, MeshTopology.Triangles));
+        mesh.bounds = worldBounds;
+        return mesh;
+    }
+
     void DrawChunks()
     {
         if (carpetMaterial == null) return;
@@ -517,6 +650,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         if (world != queriedWorld)
         {
             heightFieldQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<TerrainTileHeightField>());
+            grassCoverQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<TerrainTileGrassCover>());
             queriedWorld = world;
         }
 
@@ -537,7 +671,7 @@ public class GrassCarpetRenderer : MonoBehaviour
 
     // TerrainTileData.coordinate is 0,0 in every baked sandbox asset, so keying by it collapsed all tiles onto one slot.
     // Trust it only when non-zero; otherwise read "Tile_X_Y_Data" from the asset name, then the live tile's position.
-    static Vector2Int ResolveTileCoordinate(TerrainTileData tileData, TerrainTile liveTile)
+    public static Vector2Int ResolveTileCoordinate(TerrainTileData tileData, TerrainTile liveTile)
     {
         if (tileData.coordinate != Vector2Int.zero) return tileData.coordinate;
         string[] nameParts = tileData.name.Split('_');
@@ -570,15 +704,18 @@ public class GrassCarpetRenderer : MonoBehaviour
         int column = cellIndex % TerrainTileData.GrassCoverCellsPerSide;
         int byteIndex = slotIndex * TerrainTileData.GrassCoverByteCount + cellByteOffset;
         string assetLayer = "no asset";
-        if (gatheredTiles.TryGetValue(new Vector2Int(tileCoordinate.x, tileCoordinate.y), out TerrainTileData tileData) && tileData.HasGrassCoverGrid)
-            assetLayer = tileData.grassCoverCells[cellByteOffset].ToString() + " (" + tileData.name + ")";
+        if (gatheredTiles.TryGetValue(new Vector2Int(tileCoordinate.x, tileCoordinate.y), out GatheredTileCover gatheredCover))
+        {
+            if (gatheredCover.bakedCover.IsCreated) assetLayer = GrassCoverGrid.LayerOf(gatheredCover.bakedCover.Value.cells[cellByteOffset]).ToString() + " (baked)";
+            else if (gatheredCover.tileData != null && gatheredCover.tileData.HasGrassCoverGrid) assetLayer = GrassCoverGrid.LayerOf(gatheredCover.tileData.grassCoverCells[cellByteOffset]).ToString() + " (" + gatheredCover.tileData.name + ")";
+        }
         string cardRootHeightDescription;
         if (!loadedTiles.IsCreated) cardRootHeightDescription = " cardRootHeight none (array not created)";
         else if (TerrainHeightSampler.TrySampleGroundHeight(loadedTiles, new float3(worldPoint.x, 0f, worldPoint.z), out float cardRootHeight))
             cardRootHeightDescription = " cardRootHeight " + cardRootHeight.ToString("F2");
         else cardRootHeightDescription = " cardRootHeight lookup failed (card would be skipped)";
         return "tile " + tileCoordinate + " slot " + slotIndex + " row " + row + " column " + column
-            + " jobLayer " + coverCells[byteIndex] + " jobArea " + coverCells[byteIndex + 1] + " assetLayer " + assetLayer
+            + " jobLayer " + GrassCoverGrid.LayerOf(coverCells[byteIndex]) + " biomeSlot " + GrassCoverGrid.BiomeSlotOf(coverCells[byteIndex]) + " jobArea " + coverCells[byteIndex + 1] + " assetLayer " + assetLayer
             + " slots=" + coverTileCoordinates.Length
             + cardRootHeightDescription + " pointY " + worldPoint.y.ToString("F2");
     }
@@ -587,6 +724,8 @@ public class GrassCarpetRenderer : MonoBehaviour
     {
         gatheredTiles.Clear();
         gatheredTilePalettes.Clear();
+        gatheredTileFirstOtherPalettes.Clear();
+        gatheredTileSecondOtherPalettes.Clear();
         tileLayerPlantIds.Clear();
         distinctPalettes.Clear();
         growingCovers.Clear();
@@ -601,14 +740,32 @@ public class GrassCarpetRenderer : MonoBehaviour
         }
         if (fallbackPalette != null) distinctPalettes.Add(fallbackPalette);
 
+        if (queriedWorld != null && queriedWorld.IsCreated)
+        {
+            NativeArray<TerrainTileGrassCover> bakedCovers = grassCoverQuery.ToComponentDataArray<TerrainTileGrassCover>(Allocator.Temp);
+            for (int bakedIndex = 0; bakedIndex < bakedCovers.Length; bakedIndex++)
+            {
+                TerrainTileGrassCover bakedCover = bakedCovers[bakedIndex];
+                if (!bakedCover.blob.IsCreated) continue;
+                Vector2Int bakedCoordinate = new Vector2Int(bakedCover.coordinate.x, bakedCover.coordinate.y);
+                TerrainPalette bakedPalette = bakedCover.palette.Value;
+                gatheredTiles[bakedCoordinate] = new GatheredTileCover { bakedCover = bakedCover.blob };
+                gatheredTilePalettes[bakedCoordinate] = bakedPalette != null ? bakedPalette : fallbackPalette;
+                RememberOtherBiomePalettes(bakedCoordinate, bakedCover.paletteFirstOtherBiome.Value, bakedCover.paletteSecondOtherBiome.Value);
+            }
+            bakedCovers.Dispose();
+        }
+
         if (coverTileData != null)
         {
             foreach (TerrainTileData tileData in coverTileData)
             {
                 if (tileData == null) continue;
                 Vector2Int coordinate = ResolveTileCoordinate(tileData, null);
-                gatheredTiles[coordinate] = tileData;
+                if (gatheredTiles.ContainsKey(coordinate)) continue;
+                gatheredTiles[coordinate] = new GatheredTileCover { tileData = tileData };
                 gatheredTilePalettes[coordinate] = tileData.palette != null ? tileData.palette : fallbackPalette;
+                RememberOtherBiomePalettes(coordinate, tileData.paletteFirstOtherBiome, tileData.paletteSecondOtherBiome);
             }
         }
         foreach (TerrainTile tile in liveTiles)
@@ -616,12 +773,21 @@ public class GrassCarpetRenderer : MonoBehaviour
             if (tile.tileData == null) continue;
             Vector2Int liveCoordinate = ResolveTileCoordinate(tile.tileData, tile);
             if (gatheredTiles.ContainsKey(liveCoordinate)) continue;
-            gatheredTiles.Add(liveCoordinate, tile.tileData);
+            gatheredTiles.Add(liveCoordinate, new GatheredTileCover { tileData = tile.tileData });
             gatheredTilePalettes[liveCoordinate] = tile.palette != null ? tile.palette : (tile.tileData.palette != null ? tile.tileData.palette : fallbackPalette);
+            RememberOtherBiomePalettes(liveCoordinate, tile.tileData.paletteFirstOtherBiome, tile.tileData.paletteSecondOtherBiome);
         }
         foreach (KeyValuePair<Vector2Int, TerrainPalette> pair in gatheredTilePalettes)
         {
             if (pair.Value != null && !distinctPalettes.Contains(pair.Value)) distinctPalettes.Add(pair.Value);
+        }
+        foreach (KeyValuePair<Vector2Int, TerrainPalette> pair in gatheredTileFirstOtherPalettes)
+        {
+            if (!distinctPalettes.Contains(pair.Value)) distinctPalettes.Add(pair.Value);
+        }
+        foreach (KeyValuePair<Vector2Int, TerrainPalette> pair in gatheredTileSecondOtherPalettes)
+        {
+            if (!distinctPalettes.Contains(pair.Value)) distinctPalettes.Add(pair.Value);
         }
 
         activePlantSet = null;
@@ -638,8 +804,29 @@ public class GrassCarpetRenderer : MonoBehaviour
         }
         foreach (KeyValuePair<Vector2Int, TerrainPalette> pair in gatheredTilePalettes)
         {
-            tileLayerPlantIds[pair.Key] = ResolvePlantIdPerLayer(pair.Value, activePlantSet, growingCovers, ReportOnce);
+            int[] plantIdPerBiomeSlotAndLayer = new int[TerrainTileData.GrassCoverBiomeSlotCount * GrassCardPlacement.LayerCount];
+            for (int biomeSlot = 0; biomeSlot < TerrainTileData.GrassCoverBiomeSlotCount; biomeSlot++)
+            {
+                int[] plantIdPerLayer = ResolvePlantIdPerLayer(PaletteOfBiomeSlot(pair.Key, biomeSlot), activePlantSet, growingCovers, ReportOnce);
+                System.Array.Copy(plantIdPerLayer, 0, plantIdPerBiomeSlotAndLayer, biomeSlot * GrassCardPlacement.LayerCount, GrassCardPlacement.LayerCount);
+            }
+            tileLayerPlantIds[pair.Key] = plantIdPerBiomeSlotAndLayer;
         }
+    }
+
+    void RememberOtherBiomePalettes(Vector2Int coordinate, TerrainPalette firstOtherPalette, TerrainPalette secondOtherPalette)
+    {
+        if (firstOtherPalette != null) gatheredTileFirstOtherPalettes[coordinate] = firstOtherPalette;
+        if (secondOtherPalette != null) gatheredTileSecondOtherPalettes[coordinate] = secondOtherPalette;
+    }
+
+    // Slot 0 is the tile's own palette; an other-biome slot with no palette of its own grows the tile's.
+    TerrainPalette PaletteOfBiomeSlot(Vector2Int coordinate, int biomeSlot)
+    {
+        TerrainPalette otherPalette;
+        if (biomeSlot == 1 && gatheredTileFirstOtherPalettes.TryGetValue(coordinate, out otherPalette)) return otherPalette;
+        if (biomeSlot == 2 && gatheredTileSecondOtherPalettes.TryGetValue(coordinate, out otherPalette)) return otherPalette;
+        return gatheredTilePalettes[coordinate];
     }
 
     // Pure per-palette lookup; covers that grow are appended once to growingCoversOut. A cover outside the set is reported and grows nothing.
@@ -684,14 +871,19 @@ public class GrassCarpetRenderer : MonoBehaviour
             for (int layerIndex = 0; layerIndex < GrassCardPlacement.LayerCount; layerIndex++) AddCoverSettings(ref hash, distinctPalette.GetLayer(layerIndex).grassCover);
         }
         AddPlantSetSettings(ref hash, activePlantSet);
-        foreach (KeyValuePair<Vector2Int, TerrainTileData> pair in gatheredTiles)
+        foreach (KeyValuePair<Vector2Int, GatheredTileCover> pair in gatheredTiles)
         {
             hash.Add(pair.Key);
             int[] plantIdPerLayer = tileLayerPlantIds[pair.Key];
             for (int layerIndex = 0; layerIndex < plantIdPerLayer.Length; layerIndex++) hash.Add(plantIdPerLayer[layerIndex]);
-            hash.Add(pair.Value.GetHashCode());
-            if (!pair.Value.HasGrassCoverGrid) continue;
-            hash.Add(GetCoverCellChecksum(pair.Value.grassCoverCells));
+            if (pair.Value.bakedCover.IsCreated)
+            {
+                hash.Add(pair.Value.bakedCover.GetHashCode());
+                continue;
+            }
+            hash.Add(pair.Value.tileData.GetHashCode());
+            if (!pair.Value.tileData.HasGrassCoverGrid) continue;
+            hash.Add(GetCoverCellChecksum(pair.Value.tileData.grassCoverCells));
         }
         PruneCoverCellChecksumsNotInGatheredTiles();
         for (int index = 0; index < heightFields.Length; index++)
@@ -719,9 +911,9 @@ public class GrassCarpetRenderer : MonoBehaviour
         foreach (KeyValuePair<byte[], int> pair in coverCellChecksumByArray)
         {
             bool stillGathered = false;
-            foreach (KeyValuePair<Vector2Int, TerrainTileData> tilePair in gatheredTiles)
+            foreach (KeyValuePair<Vector2Int, GatheredTileCover> tilePair in gatheredTiles)
             {
-                if (ReferenceEquals(tilePair.Value.grassCoverCells, pair.Key)) { stillGathered = true; break; }
+                if (tilePair.Value.tileData != null && ReferenceEquals(tilePair.Value.tileData.grassCoverCells, pair.Key)) { stillGathered = true; break; }
             }
             if (!stillGathered) staleChecksumArrays.Add(pair.Key);
         }
@@ -792,35 +984,39 @@ public class GrassCarpetRenderer : MonoBehaviour
         fadeOutDistanceMetres = profile.grassFadeOutDistanceMetres;
 
         int tileCount = gatheredTiles.Count;
-        layerSettings = new NativeArray<GrassLayerPlacement>(math.max(tileCount, 1) * GrassCardPlacement.LayerCount, Allocator.Persistent);
+        layerSettings = new NativeArray<GrassLayerPlacement>(math.max(tileCount, 1) * TerrainTileData.GrassCoverBiomeSlotCount * GrassCardPlacement.LayerCount, Allocator.Persistent);
         coverTileCoordinates = new NativeArray<int2>(tileCount, Allocator.Persistent);
         coverCells = new NativeArray<byte>(tileCount * TerrainTileData.GrassCoverByteCount, Allocator.Persistent);
         float gridDensity = 0f;
         float largestCardSide = 0.1f;
         int slotIndex = 0;
-        foreach (KeyValuePair<Vector2Int, TerrainTileData> pair in gatheredTiles)
+        foreach (KeyValuePair<Vector2Int, GatheredTileCover> pair in gatheredTiles)
         {
             coverTileCoordinates[slotIndex] = new int2(pair.Key.x, pair.Key.y);
-            GrassCoverGrid.CopyTileCellsIntoSlot(pair.Value, coverCells, slotIndex);
-            int[] plantIdPerLayer = tileLayerPlantIds[pair.Key];
-            TerrainPalette tilePalette = gatheredTilePalettes[pair.Key];
-            for (int layerIndex = 0; layerIndex < GrassCardPlacement.LayerCount; layerIndex++)
+            GrassCoverGrid.CopyPreferringBakedCellsIntoSlot(pair.Value.bakedCover, pair.Value.tileData, coverCells, slotIndex);
+            int[] plantIdPerBiomeSlotAndLayer = tileLayerPlantIds[pair.Key];
+            for (int biomeSlot = 0; biomeSlot < TerrainTileData.GrassCoverBiomeSlotCount; biomeSlot++)
             {
-                if (plantIdPerLayer[layerIndex] < 0) continue;
-                GrassCoverSettings cover = tilePalette.GetLayer(layerIndex).grassCover;
-                GroundPlantSet.PlantRow plantRow = activePlantSet.rows[plantIdPerLayer[layerIndex]];
-                float density = math.min(cover.cardsPerSquareMetre, profile.maxGrassCardsPerSquareMetre);
-                gridDensity = math.max(gridDensity, density);
-                largestCardSide = math.max(largestCardSide, math.max(cover.cardWidthMetres, cover.cardHeightMetres));
-                layerSettings[slotIndex * GrassCardPlacement.LayerCount + layerIndex] = new GrassLayerPlacement
+                TerrainPalette slotPalette = PaletteOfBiomeSlot(pair.Key, biomeSlot);
+                for (int layerIndex = 0; layerIndex < GrassCardPlacement.LayerCount; layerIndex++)
                 {
-                    enabled = 1,
-                    cardsPerSquareMetre = density,
-                    accentChance = cover.accentChance,
-                    shapeSliceCount = plantRow.shapeSliceCount,
-                    accentSliceCount = plantRow.accentSliceCount,
-                    plantId = (float)plantIdPerLayer[layerIndex],
-                };
+                    int plantId = plantIdPerBiomeSlotAndLayer[biomeSlot * GrassCardPlacement.LayerCount + layerIndex];
+                    if (plantId < 0) continue;
+                    GrassCoverSettings cover = slotPalette.GetLayer(layerIndex).grassCover;
+                    GroundPlantSet.PlantRow plantRow = activePlantSet.rows[plantId];
+                    float density = math.min(cover.cardsPerSquareMetre, profile.maxGrassCardsPerSquareMetre);
+                    gridDensity = math.max(gridDensity, density);
+                    largestCardSide = math.max(largestCardSide, math.max(cover.cardWidthMetres, cover.cardHeightMetres));
+                    layerSettings[GrassCardPlacement.LayerSettingsIndex(slotIndex, biomeSlot, layerIndex)] = new GrassLayerPlacement
+                    {
+                        enabled = 1,
+                        cardsPerSquareMetre = density,
+                        accentChance = cover.accentChance,
+                        shapeSliceCount = plantRow.shapeSliceCount,
+                        accentSliceCount = plantRow.accentSliceCount,
+                        plantId = (float)plantId,
+                    };
+                }
             }
             slotIndex++;
         }
@@ -883,11 +1079,17 @@ public class GrassCarpetRenderer : MonoBehaviour
         {
             DestroyObject(carpetMaterial);
             carpetMaterial = null;
+            DestroyObject(farViewMaterial);
+            farViewMaterial = null;
             return;
         }
         if (carpetMaterial == null) carpetMaterial = new Material(grassShader) { name = "GrassCarpet", hideFlags = HideFlags.HideAndDontSave };
         ApplyMaterialSettings(carpetMaterial, activePlantSet, profile);
         ApplyOverdrawDebug(carpetMaterial, overdrawDebug);
+        if (farViewMaterial == null) farViewMaterial = new Material(carpetMaterial) { name = "GrassCarpetFarView", hideFlags = HideFlags.HideAndDontSave };
+        else farViewMaterial.CopyPropertiesFromMaterial(carpetMaterial);
+        farViewMaterial.SetFloat(FarViewMeshId, 1f);
+        farViewMaterial.SetFloat(FarViewShareOfPresenceId, farViewMeshShareOfPresence);
     }
 
     static void ApplyOverdrawDebug(Material material, bool enabled)
@@ -1034,7 +1236,13 @@ public class GrassCarpetRenderer : MonoBehaviour
         DisposeSharedArrays();
         DestroyObject(carpetMaterial);
         carpetMaterial = null;
-        if (queriedWorld != null && queriedWorld.IsCreated) heightFieldQuery.Dispose();
+        DestroyObject(farViewMaterial);
+        farViewMaterial = null;
+        if (queriedWorld != null && queriedWorld.IsCreated)
+        {
+            heightFieldQuery.Dispose();
+            grassCoverQuery.Dispose();
+        }
         queriedWorld = null;
         hasDrawableData = false;
         hasFingerprint = false;

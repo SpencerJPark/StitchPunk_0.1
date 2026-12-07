@@ -116,6 +116,59 @@ public static class TerrainGenerateTool
         return GenerateOneTileWithSeedOffset(region, coordinate, false, seedOffset);
     }
 
+    // Whole-tile reroll. Roads and rivers keep their strokes (so their seam points stay fixed) and are re-baked over the new heights.
+    // Report lines read "step: N ms", one per step, then "total: N ms".
+    internal static bool RerollOneTileFully(TerrainRegion region, Vector2Int coordinate, int seedOffset, out string report)
+    {
+        System.Text.StringBuilder reportBuilder = new System.Text.StringBuilder();
+        System.Diagnostics.Stopwatch totalWatch = System.Diagnostics.Stopwatch.StartNew();
+        System.Diagnostics.Stopwatch stepWatch = System.Diagnostics.Stopwatch.StartNew();
+
+        bool generated = GenerateOneTileWithSeedOffset(region, coordinate, false, seedOffset);
+        AppendStepMilliseconds(reportBuilder, "heights, mask, palette, border, mesh", stepWatch);
+        TerrainTile tile = generated ? TerrainTileCreator.FindTileAt(coordinate) : null;
+        if (tile == null)
+        {
+            report = "reroll refused or tile missing";
+            return false;
+        }
+
+        TerrainWaterBaker.RebakeOneOpenTile(coordinate);
+        AppendStepMilliseconds(reportBuilder, "water", stepWatch);
+
+        // Road bake also re-bakes the grass cover grid when the tile has one.
+        TerrainRoadBaker.RebakeOneOpenTile(coordinate);
+        AppendStepMilliseconds(reportBuilder, "roads and grass cover", stepWatch);
+
+        int propCount = TerrainBiomeScatter.Generate(tile, region.profile, region.profile.seed * 31 + 7 + seedOffset);
+        AppendStepMilliseconds(reportBuilder, "props (" + propCount + ")", stepWatch);
+
+        TerrainDecalSet decalSet = TerrainDecalSetAssets.LoadOrCreateDefault();
+        int decalCount = 0;
+        if (decalSet != null) decalCount = TerrainDecalScatterer.Regenerate(tile, decalSet, region.profile.seed * 31 + 11 + seedOffset);
+        AppendStepMilliseconds(reportBuilder, "decals (" + decalCount + ")", stepWatch);
+
+        EditorSceneManager.SaveScene(tile.gameObject.scene);
+        AppendStepMilliseconds(reportBuilder, "save scene", stepWatch);
+
+        totalWatch.Stop();
+        reportBuilder.Append("total: ").Append(totalWatch.ElapsedMilliseconds).Append(" ms");
+        report = reportBuilder.ToString();
+        return true;
+    }
+
+    static void AppendStepMilliseconds(System.Text.StringBuilder reportBuilder, string stepName, System.Diagnostics.Stopwatch stepWatch)
+    {
+        reportBuilder.Append(stepName).Append(": ").Append(stepWatch.ElapsedMilliseconds).Append(" ms\n");
+        stepWatch.Restart();
+    }
+
+    static TerrainDecalSet FirstDecalSetInProject()
+    {
+        string[] guids = AssetDatabase.FindAssets("t:TerrainDecalSet");
+        return guids.Length == 0 ? null : AssetDatabase.LoadAssetAtPath<TerrainDecalSet>(AssetDatabase.GUIDToAssetPath(guids[0]));
+    }
+
     internal static bool GenerateOneTileWithSeedOffset(TerrainRegion region, Vector2Int coordinate, bool allowHandAuthored, int seedOffset)
     {
         TerrainWorldMapAssets.RefreshBiomeOverrides();

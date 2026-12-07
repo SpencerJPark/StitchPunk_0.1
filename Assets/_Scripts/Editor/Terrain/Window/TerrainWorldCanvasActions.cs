@@ -80,6 +80,12 @@ public static class TerrainWorldCanvasActions
         result.doneCount = generatedCount;
         result.secondsPerTile = generatedCount > 0 ? (float)totalWatch.Elapsed.TotalSeconds / generatedCount : 0f;
         result.statusText = "Generated " + generatedCount + " tiles, " + skippedNoRegionCount + " skipped (no procedural region)";
+        if (generatedCount > 0)
+        {
+            string grassReport = TerrainTestWorldBuilder.AddGrassToOpenWorldAndReport();
+            Debug.Log("[Terrain] " + grassReport);
+            if (grassReport.Contains("REFUSED") || grassReport.Contains("FAILED")) result.statusText += ". Grass set-up did not complete, see the console";
+        }
         return result;
     }
 
@@ -132,10 +138,11 @@ public static class TerrainWorldCanvasActions
 
                     bool wasOpen = TerrainTileCreator.FindTileAt(coordinate) != null;
                     Stopwatch tileWatch = Stopwatch.StartNew();
-                    bool succeeded = TerrainGenerateTool.RerollOneTile(region, coordinate, cell.seedOffset);
+                    string stepReport;
+                    bool succeeded = TerrainGenerateTool.RerollOneTileFully(region, coordinate, cell.seedOffset, out stepReport);
                     if (!wasOpen) TerrainTilesPanel.SaveAndCloseTile(coordinate);
                     tileWatch.Stop();
-                    Debug.Log("[Terrain] Reroll tile (" + coordinate.x + ", " + coordinate.y + "): " + tileWatch.Elapsed.TotalSeconds.ToString("F1") + " s");
+                    Debug.Log("[Terrain] Reroll tile (" + coordinate.x + ", " + coordinate.y + "): " + tileWatch.Elapsed.TotalSeconds.ToString("F1") + " s\n" + stepReport);
                     if (succeeded) rerolledCount++;
                 }
                 catch (Exception exception)

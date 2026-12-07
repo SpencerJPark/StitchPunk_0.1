@@ -44,6 +44,28 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void SubmeshesSplitBedSleepersAndRailStrips_EachNonEmptyAndOwningItsOwnVertices()
+        {
+            Mesh mesh = BuildMesh(CreateLine(0f, 40f, 10f), new Rect(-5f, -5f, 60f, 10f), out int sleeperCount, out int vertexCount);
+
+            Assert.AreEqual(TerrainRailMeshBuilder.SubmeshCount, mesh.subMeshCount);
+            Color32[] colours = mesh.colors32;
+            int[] sleeperIndices = mesh.GetTriangles(TerrainRailMeshBuilder.SleeperSubmeshIndex);
+            int[] railStripIndices = mesh.GetTriangles(TerrainRailMeshBuilder.RailStripSubmeshIndex);
+            Assert.IsNotEmpty(mesh.GetTriangles(TerrainRailMeshBuilder.BedSubmeshIndex));
+            Assert.IsNotEmpty(sleeperIndices);
+            Assert.IsNotEmpty(railStripIndices);
+            for (int indexPosition = 0; indexPosition < sleeperIndices.Length; indexPosition++)
+            {
+                Assert.IsFalse(IsRailColour(colours[sleeperIndices[indexPosition]]));
+            }
+            for (int indexPosition = 0; indexPosition < railStripIndices.Length; indexPosition++)
+            {
+                Assert.IsTrue(IsRailColour(colours[railStripIndices[indexPosition]]));
+            }
+        }
+
+        [Test]
         public void RailStrips_SitAtHalfGaugeEitherSideOfTheLine()
         {
             Mesh mesh = BuildMesh(CreateLine(0f, 40f, 10f), new Rect(-5f, -5f, 60f, 10f), out int sleeperCount, out int vertexCount);
@@ -78,7 +100,7 @@ namespace StitchPunk.Tests
             Assert.AreEqual(wholeSleepers, leftSleepers + rightSleepers);
             Assert.AreEqual(CountRailQuads(line, new Rect(0f, -5f, 100f, 10f)),
                 CountRailQuads(line, new Rect(0f, -5f, 50f, 10f)) + CountRailQuads(line, new Rect(50f, -5f, 50f, 10f)));
-            Assert.AreEqual(16, CountRailQuads(line, new Rect(0f, -5f, 100f, 10f)));
+            Assert.AreEqual(48, CountRailQuads(line, new Rect(0f, -5f, 100f, 10f)));
         }
 
         [Test]

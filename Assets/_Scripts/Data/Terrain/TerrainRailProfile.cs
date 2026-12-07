@@ -28,6 +28,12 @@ public class TerrainRailProfile : ScriptableObject
 
     public TerrainRoadRibbonStyle ribbonStyle;
 
+    [Tooltip("Flat steel material for the two rail strips. Null falls back to the ribbon style material.")]
+    public Material railStripMaterial;
+
+    [Tooltip("Flat timber material for the sleepers. Null falls back to the ribbon style material.")]
+    public Material sleeperMaterial;
+
     public float sleeperSpacingMetres = 0.8f;
 
     [Tooltip("Distance between the two rail strip centres in metres")]

@@ -85,7 +85,27 @@ public static class TerrainTestWorldBuilder
 
     public static string BuildTestWorld(int tilesPerSide, Action<int> afterTilesCreated)
     {
-        return BuildWorld(TestWorldTarget, tilesPerSide, afterTilesCreated);
+        string buildReport = BuildWorld(TestWorldTarget, tilesPerSide, afterTilesCreated);
+        if (!buildReport.StartsWith("World built") || EditorSceneManager.GetActiveScene().path != TestWorldTarget.scenePath) return buildReport;
+        return buildReport + System.Environment.NewLine + AddGrassToOpenWorldAndReport();
+    }
+
+    // The end step of every generated world: per-tile palettes, then grass and weather, then the cover migration into the tile subscenes.
+    // A REFUSED step is reported and does not stop the next one: a world without grass is still a usable world.
+    public static string AddGrassToOpenWorldAndReport()
+    {
+        System.Text.StringBuilder report = new System.Text.StringBuilder();
+        try
+        {
+            report.Append("Grass: palettes: ").AppendLine(GrassWorldSetup.WritePalettesIntoTileDataOfOpenWorldAndReport().Trim());
+            report.Append("Grass: setup: ").AppendLine(GrassWorldSetup.AddGrassAndWeatherToOpenWorldAndReport().Trim());
+            report.Append("Grass: migration: ").Append(GrassCoverBakedMigration.MigrateOpenWorldAndReport().Trim());
+        }
+        catch (Exception exception)
+        {
+            report.AppendLine().Append("Grass: FAILED after the world was built: ").Append(exception.Message);
+        }
+        return report.ToString();
     }
 
     public static string BuildWorld(TerrainWorldBuildTarget target, int tilesPerSide, Action<int> afterTilesCreated)
@@ -102,6 +122,7 @@ public static class TerrainTestWorldBuilder
         int tilesCreated = 0;
         try
         {
+            TerrainBuildStageTimer.Mark("Copying the template scene");
             EditorUtility.DisplayProgressBar(target.progressTitle, "Copying the template scene", 0f);
             // Replacing a scene file that is open makes Unity ask "reload?" in a modal dialog, which stalls an unattended build.
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -118,6 +139,7 @@ public static class TerrainTestWorldBuilder
             {
                 for (int tileX = range.x; tileX <= range.y; tileX++)
                 {
+                    TerrainBuildStageTimer.Mark("Creating tile scenes");
                     EditorUtility.DisplayProgressBar(target.progressTitle, "Tile " + tileX + ", " + tileZ, tilesCreated / (float)totalTiles);
                     SubScene created = TerrainTileCreator.CreateTileScene(new Vector2Int(tileX, tileZ), TerrainSplatLayer.Grass);
                     if (created != null) tilesCreated++;
@@ -126,12 +148,16 @@ public static class TerrainTestWorldBuilder
 
             if (afterTilesCreated != null)
             {
+                TerrainBuildStageTimer.Mark("Adding content");
                 EditorUtility.DisplayProgressBar(target.progressTitle, "Adding content", 1f);
                 afterTilesCreated(tilesPerSide);
             }
 
+            TerrainBuildStageTimer.Mark("Forking shared subscene");
             ForkSharedSubScene();
+            TerrainBuildStageTimer.Mark("Adding fast travel");
             AddFastTravel();
+            TerrainBuildStageTimer.Mark("Saving world scene and assets");
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
             AssetDatabase.SaveAssets();

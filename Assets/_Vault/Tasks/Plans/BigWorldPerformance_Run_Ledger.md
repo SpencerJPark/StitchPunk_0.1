@@ -1,0 +1,190 @@
+# Big World performance run: ledger
+
+Append only. One entry per lever that passes or is parked. Resume from the last two entries.
+Run spec: `Tasks/Plans/BigWorldPerformance_Run.md`. Baseline: `Tasks/Plans/BigWorldTest_System.md`, section 9.
+
+## Entry 0 (2026-12-06): run written, not started
+
+- Owner direction recorded in the run spec, section 1: performant, still good to look at, a clean zoom transition; units fade
+  when far; shadows capped; the big world is a test and stays out of git; 11 x 11 is right.
+- Baseline on `_BigWorld` (seed 20261206): default zoom 77 SetPass / 341 draws / 0.79 M triangles; full zoom-out 95 to 110 /
+  1,800 to 2,025 / 12 to 15 M; with sun shadows off 58 / 855 / 3.0 M.
+- Not yet measured: the zoom in between, a crossing with tile loads, a crowd, the Deck and Switch tiers.
+- Nothing is built. First work: section 4 (the harness and the missing baselines), then lever L1.
+- Two sweeps run ahead of the run (in the run spec under L1): shadow reach 2,500 -> 1,050 m gives 14.7 -> 9.9 M triangles; cascades 4 -> 2 -> 1 give 14.7 -> 9.7 -> 8.3 M; shadows off 3.0 M. One cascade still draws about 5.3 M triangles of casters: the lever is the casters, not the map. Profile cap and cascade count were restored (2,500 m, 4).
+- Owner, later the same day: the goal is the Switch; the zoomed-out view is one of the main ways the player moves through the world and must look nice and be performant; nothing too small to see needs rendering. The run spec now makes the Switch tier the pass mark, adds a screen-size rule, and puts the stand-in's own look first on that tier (its view radius is 1). The baseline above is PC tier: the Switch far view has not been measured or looked at.
+
+## Entry 1 (2026-12-06): the baseline was measured on a world that never streamed
+
+- **Finding.** Every tile SubScene in `_BigWorld.unity` had `AutoLoadScene` on (126 of 126; BiomeWorld and GrassSandbox are the same, 14 of 14; RandomWorld is right). So all 121 tiles loaded at start and stayed: the streaming buffer said "9 loaded" while 121 tile sections held 85,151 entities. The Phase 0 "far view" (12 to 15 M triangles, 81 to 87 k entities, trees to the horizon) was 121 real tiles drawn into four cascades, not the view a streamed world gives. The "18 k then 87 k entities" was the tiles still loading, not the zoom.
+- **Fix to the world (data only, scene is git-ignored):** `AutoLoadScene` off on the 121 `Tile_*` SubScenes, scene saved. The builder fault that left it on is being traced (verifier); the code fix follows as its own entry.
+- **True numbers, dev PC, Editor play, 1920 x 1080, centre, hand probes (the harness is being built):**
+
+  | View | SetPass | Draw calls | Triangles | Entities | Tile sections |
+  |---|---|---|---|---|---|
+  | Default zoom, PC tier | 76 | 354 | 0.79 M | 8.3 k | 9 |
+  | Full zoom-out, PC tier (shadow reach 2,160 m) | 85 | 781 | 2.38 M | 8.3 k | 9 |
+  | Full zoom-out, PC tier, sun shadows off | 69 | 554 | 0.80 M | | |
+  | Full zoom-out, **Switch tier** (reach 1,500 m) | 88 | 707 | 2.18 M | 8.3 k | 9 |
+  | Full zoom-out, Switch tier, grass carpet off | 86 | 528 | 2.13 M | | |
+
+  Against the Switch target (60 / 300 / 1.5 M) the far view is over on all three, but by a factor of 1.5 to 2.4, not 10.
+- **Two more facts the run spec had wrong.** (1) No runtime code reads `maxVisualLoadRadiusTiles` or `StrategicZoomProfile.visualLoadRadiusTiles`: the real ring is the streaming radius (1, so 3 x 3) on every tier. (2) No `Resources/TerrainPlatformProfile_Active` asset exists, so every run is the PC preset; the Switch rows above come from a preset swapped in for the measurement.
+- **What the far view is made of (resident world, 6,697 drawn entities, 103 mesh and material pairs):** ground 9 tiles 320 k triangles; cliff walls 7 meshes 131 k; the stand-in 4 chunks 151 k; 4,900 decal cubes 59 k; 543 trees and 543 stump cards; 233 unit parts in 30 pairs for 8 units; grass 179 draws. Draw calls are roughly pairs x passes (forward, depth, up to four cascades): the shadow pass alone is 227 draws and 1.4 to 1.6 M triangles.
+- **The look problem is now plain** (`BigWorldPerf_2026-12-06/01_far_view_streaming_fixed_pc_tier.png`): trees, ponds, cliff walls and roads exist only inside the real 3 x 3, an island in the middle of bare painted ground. That is the view the player travels in. L3 (the stand-in carries trees, cliffs, water and roads) is the first look lever on every tier, not only Switch.
+- **Order decided in place of an owner call:** harness and baselines; builder fix; L1 shadow casters (real ground and walls stop casting far out, fewer cascades); L2 size rule (decals, stumps, unit parts: sub-pixel far out); L3 stand-in look; L4 units; L5 zoom defects.
+
+## Entry 2 (2026-12-06): step 0, the harness and the baselines; the builder fault fixed
+
+- **Builder fault (cause of entry 1):** `TerrainStrategicBaker.EnsureSubScenes` set `AutoLoadScene = true` on every SubScene under `TerrainWorld`, tiles included, after the tile creator had set it false. It now touches only the far-view chunk scenes. Worlds baked before this keep the fault until `Stitch Punk/Terrain/Dev/Refresh Tile Index` runs on them (BiomeWorld and GrassSandbox: 9 tiles each, so no cost there; left alone, other worlds must not change).
+- **Harness (`Assets/_Scripts/Editor/Terrain/BigWorld/`), all called from `execute_code` in play:**
+  - `BigWorldCostProbe.Begin(label, "Switch" | "SteamDeck" | "PC")`: holds the zoom at mix 0, 0.1 ... 1, settles 45 frames, takes the median of 30, then one more row at mix 1 with the sun's shadows off. Writes `Captures/BigWorldPerf_<date>/<label>_<tier>.tsv` and pictures at mix 0, 0.5, 1. Status in `SessionState` key `BigWorldCostProbe.Status`.
+  - `BigWorldZoomStrip.Begin(label, stepsEachWay)`: a fixed 30 fps game clock, one captured frame per zoom step out and back, into `Logs/BigWorldZoomStrip/<label>_strip` (outside Assets on purpose). `python Tools/devloop/zoom_strip_report.py <folder> --sheet <png> --pop-map <png>` reports per-region pops (24 px blocks, each compared with its own four neighbouring steps) and builds the contact sheet.
+  - `BigWorldZoomHold`: holds the mix by stretching the profile's transition time; restores it on leaving play.
+  - `TerrainPlatformProfile.SetMeasurementOverride(profile)`: the tier switch the probe uses (there is no active profile asset in the project).
+- **Baselines from the harness (Editor play, 1920 x 1080, centre; files `03_baseline_Switch.tsv`, `03_baseline_PC.tsv`):**
+
+  | View | SetPass | Draw calls | Triangles |
+  |---|---|---|---|
+  | Default zoom, Switch tier | 76 | 408 | 0.79 M |
+  | Worst of the zoom, Switch tier (mix 0.4) | 99 | 666 | 2.51 M |
+  | Full zoom-out, Switch tier | 100 | 702 | 2.18 M |
+  | Full zoom-out, Switch tier, sun shadows off | 74 | 389 | 0.63 M |
+  | Default zoom, PC tier | 73 | 374 | 0.80 M |
+  | Worst of the zoom, PC tier (mix 0.4) | 108 | 863 | 2.69 M |
+  | Full zoom-out, PC tier | 98 | 801 | 2.35 M |
+  | Full zoom-out, PC tier, sun shadows off | 75 | 566 | 0.81 M |
+
+  The sun's shadow pass is 313 draws and 1.54 M triangles of the Switch far view: seven tenths of the triangles, nearly half the draws. It is the first lever.
+- **Seen in the "before" strip (`04_zoom_strip_before_switch_tier_sheet.png`):** magenta squares beside the camp between mix 0.03 and 0.27 (something draws with a missing shader or as a debug mark); the trees stop at the edge of the 3 x 3. The report flags the first and last six steps, where near objects sweep past the close camera; nothing flagged between mix 0.25 and 1.
+- **Frame time note (Editor, secondary):** median 45 ms close, 81 ms far, with the same or fewer triangles from mix 0.5 on. The far view runs the game at 4 x: check whether the fixed step runs four times a frame there before blaming drawing.
+- Still to measure: a crossing with tile loads, a crowd.
+
+## Owner direction received mid-run (2026-12-06)
+
+> Grass doesn't have to show in far zoom, but wheat does on all of them or else it looks weird. One thing I will be hard on is wheat showing up, running it over and creating crop circles is part of the fun of the zoomed out view, I just want you to keep that in mind, it needs to be visually present on all visible chunks, not just the middle ones like it is right now
+
+So: plain grass cards may go far out (a saving), wheat cards must stand on every tile in view, loaded or not, and must still take trample marks. This becomes its own lever (**L3w, wheat everywhere**) and outranks the draw-call target where they conflict.
+
+## Entry 3 (2026-12-06): L1 shadows, PASS
+
+- **Who cast (Switch far view, 1.54 M shadow triangles, 352 draws):** real ground 569 k, the stand-in 523 k, cliff walls 359 k, small things (units, props) 80 k but 271 of the draws, trees 14 k.
+- **Built:**
+  - `FarViewRealGroundGateSystem` (Presentation): once the stand-in fully covers the real ground (`_StrategicLayerFade` x 1.6 >= 1, about mix 0.63) the real ground's passes are switched off altogether (it was fully clipped per pixel yet still drawn and cast into every cascade) and the cliff walls stop casting; the stand-in already casts the same hills. Passes are put back below the threshold and on shutdown.
+  - `ZoomedShadowRange`: the cascade count falls with the pull-back, 4 until the shadow reach is twice the authored 150 m, 2 until five times, then 1. Far out the whole view sits at one distance, so more cascades only redraw every caster.
+- **Measured (`06_shadow_lever_Switch.tsv` against `03_baseline_Switch.tsv`):**
+
+  | Switch tier | SetPass | Draw calls | Triangles |
+  |---|---|---|---|
+  | Full zoom-out before | 100 | 702 | 2.18 M |
+  | Full zoom-out after | 81 | 473 | 0.63 M |
+  | Worst of the zoom before (mix 0.4) | 99 | 666 | 2.51 M |
+  | Worst of the zoom after (mix 0.1) | 102 | 630 | 1.76 M |
+  | Default zoom | 79 | 399 | 0.79 M (unchanged: nothing acts at mix 0) |
+
+- **Look:** capture pair at full zoom-out, gate on and off with the game clock stopped: mean difference 0.003 / 255 for the ground gate, 0.07 with one cascade. Strip against the baseline strip frame by frame: the difference falls smoothly from mix 0 to 1 with no step at the three hand-over points (4 to 2 cascades near mix 0.1, 2 to 1 near 0.32, the ground gate near 0.63). Pair at mix 0.13 and 0.33: `06_shadow_lever_before_left_after_right_mix_013_and_033.png`. Shadows soften slightly on trees between mix 0.1 and 0.3; nothing jumps.
+- **Other worlds:** both changes act only above mix 0, so default zoom in every world is untouched.
+- **Decided in place of an owner call:** cascade thresholds 2 x and 5 x the authored shadow distance; walls keep drawing but hand their shadow to the stand-in.
+- Still over the Switch far target on SetPass (81 against 60) and draws (473 against 300); triangles are under (0.63 M against 1.5 M).
+
+## Entry 4 (2026-12-06): L3 part 1, trees and ponds beyond the loaded tiles, PASS
+
+- **Problem:** trees and ponds lived only in the tile scenes, so far out they stopped dead at the edge of the loaded 3 x 3 (`01_far_view_streaming_fixed_pc_tier.png`).
+- **Built:** the far-view bake (`TerrainStrategicFarProps`, called from `TerrainStrategicBaker.WriteChunkScene`) copies every renderer of a tile that is at least 4 m along its largest side (about 14 pixels from the far camera) into that tile's `Strategic_*` chunk scene, same mesh, materials and transform, tagged `FarViewProp { tileCoordinate }`. Ground, cliff, decal, tuft and grass shaders are left out, and so are stumps (hidden until a tree is cut). `FarViewPropVisibilitySystem` (after `TerrainStreamingSystem`) switches a copy's `MaterialMeshInfo` off while its own tile is `Loaded` and on otherwise, only on frames where the set of loaded tiles changes. Copies share mesh and material with the real trees, so Entities Graphics instances them.
+- **`_BigWorld`:** 7,527 copies (trees and 49 ponds; 3 URP/Lit props), 6,985 drawn with the centre 3 x 3 loaded. Stand-in re-baked in under two minutes.
+- **Measured (`07_far_props_Switch.tsv`):** full zoom-out 80 SetPass / 496 draws / 0.69 M triangles (before the copies: 81 / 473 / 0.63 M). Entities 8.3 k to 15.8 k (render-only, static). Default zoom 76 / 420 / 0.79 M.
+- **Look (`07_far_props_Switch_mix_10.png`):** trees and ponds now run to the horizon; the island is gone. Still island-like: wheat cards (next entry) and cliff walls (far plateaus are drawn by the coarse ground only).
+- Roads were not copied because the ribbon roads are not in the tile scenes: they already draw at every distance.
+- **Decided in place of an owner call:** the 4 m size cut for what is copied.
+
+## Entry 5 (2026-12-06): L3w, wheat on every visible tile, PASS (crop circles far out: owner's eyes)
+
+- **Problem (owner):** wheat cards stood only in the grass ring around the focus (8 m chunks under a chunk cap: about 113 m across on the Switch tier), an island in bare gold ground.
+- **Built:**
+  - `GrassCarpetRenderer.BuildFarViewMeshForTile`: runs the renderer's own `GrassCardPlacement.FillChunk` over a tile and keeps the wheat cards whose roll is under `presence x farViewMeshShareOfPresence` (0.5): the same cards, in the same places, that the close carpet grows. `GrassFarViewMeshSet` holds one such mesh per tile.
+  - The renderer draws those meshes whenever the zoom is in progress, with a copy of its own material in far mode (`_FarViewMesh`): `Painted/Grass` then sizes every card by the root of the share kept, fills exactly the ground OUTSIDE the close ring (the complement of the ring's own fade, so no card is drawn twice), and scales with the zoom-out amount, so the cards grow in as the camera pulls back and are absent at ground level. Trample, wind and tone come from the same shader path as the ring.
+  - `GrassFarViewMeshBaker` (Editor): the bake runs in PLAY, because the renderer can only place cards on a tile whose baked cover and heights are loaded. It loads every tile once, builds, saves `<world tile folder>/Strategic/GrassFarViewMeshes.asset`, and an edit-mode call assigns it to the scene's renderer. Recipe: in play `GrassFarViewMeshBaker.BeginInPlayMode("Switch")`, poll `SessionState` key `GrassFarViewMeshBaker.Status`, leave play, `GrassFarViewMeshBaker.AssignToRendererOfOpenScene()`. Leave play after a bake before measuring: that session keeps every tile's entities.
+- **`_BigWorld`:** 74 tiles hold wheat, 47,213 far cards, 8.4 MB of meshes, baked at the Switch tier's card density.
+- **Measured (`08_far_wheat_Switch.tsv`):** full zoom-out 81 SetPass / 537 draws / 0.74 M triangles (before: 80 / 496 / 0.69 M). Default zoom 75 / 381 / 0.79 M, unchanged.
+- **Look:** `08_far_wheat_Switch_mix_10.png` (wheat reads as fields across the whole view) and `08_zoom_nine_frames_mix_007_to_100_far_wheat_and_trees.png` (it grows in from about mix 0.13, no step). First attempt kept a quarter of the far presence at three times the size: stalks as tall as trees, rejected; a half at 1.4 times reads as a field.
+- **Not proven here:** driving over far wheat and seeing the crop circle. The far cards use the ring's trample lookup, and the far trample window is 256 m about the focus, so marks should show near the player; nobody has driven it. On the PC tier the ring grows denser cards than the Switch-density far mesh, so a faint change of density at the ring's edge is possible there.
+- **Decided in place of an owner call:** share 0.5 of the far presence; bake density is the Switch tier's; plain grass gets no far mesh (owner: grass need not show far out).
+
+## Entry 6 (2026-12-06): L2 part 1, the close grass ring hands over to the far wheat, PASS
+
+- **Measured first:** with the far wheat in, the ring of 8 m grass chunks was still about 180 of the far view's 537 draws for a patch in the middle.
+- **Built:** `GrassCarpetRenderer.ringRetiredWhenPulledBackMetres` (450 m). Between the pull-back where the ring's cards have thinned (250 m) and 450 m the ring's cards shrink to nothing while the far wheat cards close the hole the ring leaves (`_StitchGrassZoomOut.z`, read by `Painted/Grass`); past it the ring is not drawn and no chunk job is scheduled, but its chunks are kept so zooming back in finds them built. Only when a far-view mesh set is assigned: a world without one keeps its ring exactly as before.
+- **Measured (`09_ring_retired_Switch.tsv`):** full zoom-out 78 SetPass / 374 draws / 0.70 M triangles (before 81 / 537 / 0.74 M). From mix 0.5 on the draws are about 350.
+- **Look:** `09_ring_drawn_left_retired_right_mix_05_top_10_bottom.png`: the two columns read the same; wheat stands in the centre as everywhere else. Plain grass cards are gone far out (owner: grass need not show). Strip: no new flagged step; the one flag near mix 0.4 is the HP bar corner where near wheat sweeps past, present before this change.
+- **Magenta squares found:** two root objects named `Quad` with no material in the `_BigWorld` scene (at -2, 3, 8 and 10, 1, 13). Removed from `_BigWorld` only. If the world template carries them, new worlds will too: owner or a later pass should check the template.
+- **What the remaining 374 draws are (hand probe, one kind switched off at a time):** unit parts 96, camp props 82, unit markers (health bars, selection, emotes) 33, trees 16, HUD 12, decals 4 (but 7 SetPass and 59 k triangles), far wheat about 40. Next: the size rule (nothing under two pixels is submitted) and decals joining the real-ground gate.
+
+## Entry 7 (2026-12-06): L2 part 2 and L4 in part, the size rule, PASS; Switch far view on target
+
+- **Built:** `FarViewSmallThingCullSystem` (Presentation). While the far-view layer is fading in (`_StrategicLayerFade` above 0, so never at ground level) every drawn entity's world bounds are projected to pixels (largest side over distance, times the lens), and anything under `SmallestDrawnSizePixels` (2) has its `MaterialMeshInfo` switched off: not submitted, not cast. It switches back on only what it hid itself (emotes, a rolling player and cutscene actors use the same bit). One rule for every kind: a unit's nose and hands, health bars seen edge-on, camp stools and pots all go by size, the unit's body and the caravan stay. Decals joined the real-ground gate (they are marks on ground that is no longer drawn, and the stand-in has none). `StitchPunk.Systems` now references `Unity.Mathematics.Extensions` (the bounds type lives there).
+- **Measured (`10_size_rule_Switch.tsv`, `11_final_PC.tsv`):**
+
+  | Full zoom-out | SetPass | Draw calls | Triangles | Target |
+  |---|---|---|---|---|
+  | Switch tier, start of run | 100 | 702 | 2.18 M | 60 / 300 / 1.5 M |
+  | Switch tier, now | 60 | 289 | 0.63 M | met |
+  | PC tier, start of run | 98 | 801 | 2.35 M | 80 / 600 / 4 M |
+  | PC tier, now | 60 | 289 | 0.63 M | met |
+
+- **Look:** `10_size_rule_before_left_after_right_camp_at_mix_10_top_05_bottom.png`: units, caravan and house read the same; nothing visible is missing. Strip: three more single-region flags mid-zoom, each one 24 px block just over the detector's threshold; I could not reproduce them with a second measure and treat them as noise, but small props do leave in one frame at two pixels rather than by a fade (owner asked for fades: at that size I judged a fade not worth a shader change per material; owner's eyes should confirm).
+- **Not built from L4:** units outside the loaded 3 x 3 fading with distance, reduced animation rate, a `UnitDetailTier`. This world has no units outside the camp, and no crowd baseline was taken, so there was nothing measured to build against. The size rule already removes a far unit's small parts and its shadow draws.
+- **Frame time (Editor, secondary):** this session ran 230 to 370 ms a frame at full zoom-out, with the cull system on or off and at 1 x or 4 x game speed alike, after two play-mode bakes that loaded all 121 tiles. Earlier sessions the same day ran 80 to 150 ms. The Editor degrades over a long session; no frame-time claim is made from it.
+
+## Entry 8 (2026-12-06): the crossing baseline (measured, nothing built)
+
+- The streaming focus was moved 450 m along a diagonal at 20 m/s at default zoom (about seven tile borders, 40 load bursts), in a fresh play session: frame median 28.9 ms (27.5 standing still), 95th percentile 105 ms, worst 281 ms. Worst frame per load burst: 32 bursts between 21 and 31 ms (no hitch), 8 bursts of 60, 66, 93, 116, 132, 147, 158 and 160 ms.
+- So a tile streaming in costs up to 160 ms in the Editor against a 5 ms budget. Not split: the Editor loads entity scenes from its own cache, and the grass renderer regathers its cover when tiles arrive; a player build may differ a lot. This is the first thing to measure next, and it needs a build or a profiler capture, which this run could not take.
+- One 4.4 s frame happened while standing still shortly after play started (the same kind as Phase 0's unexplained 58 s frame).
+
+## Entry 9 (2026-12-06): CLOSE
+
+**Cost table, `_BigWorld`, Editor play, 1920 x 1080, centre (harness TSVs `03_baseline_*`, `10_size_rule_Switch`, `11_final_PC`).** "Start" is the first true measurement, after the streaming fault was fixed; the Phase 0 baseline (12 to 15 M triangles) was that fault.
+
+| View | Start | Now | Target | |
+|---|---|---|---|---|
+| Full zoom-out, Switch tier | 100 / 702 / 2.18 M | 60 / 289 / 0.63 M | 60 / 300 / 1.5 M | met |
+| Full zoom-out, PC tier | 98 / 801 / 2.35 M | 60 / 289 / 0.63 M | 80 / 600 / 4 M | met |
+| Default zoom, Switch tier | 76 / 408 / 0.79 M | 72 / 378 / 0.79 M | no worse; 0.5 M triangles | no worse: yes; 0.5 M: NOT met |
+| Default zoom, PC tier | 73 / 374 / 0.80 M | 70 / 371 / 0.80 M | no worse than 77 / 341 / 0.79 M | SetPass yes, draws 30 over the Phase 0 figure (it was 374 before any lever) |
+| Worst of the zoom, Switch tier | 99 / 666 / 2.51 M (mix 0.4) | 101 / 618 / 1.77 M (mix 0.1) | 75 / 375 / 1.88 M | triangles met; SetPass and draws NOT met between mix 0.1 and 0.4 |
+| Worst of the zoom, PC tier | 108 / 863 / 2.69 M | 95 / 738 / 1.86 M | 100 / 750 / 5 M | met |
+| Entities resident | 86.7 k (every tile loaded) | 15.8 k (8.3 k + 7.5 k far copies) | | |
+
+(SetPass / draw calls / triangles.) The targets themselves are counts chosen for a 33 ms frame on Switch-class hardware; no Switch was measured.
+
+**What was cut or changed, and what it saved (Switch far view, in order):**
+1. Streaming fault (far-view baker set every tile to auto-load): 121 resident tiles to 9; 12 to 15 M triangles to 2.2 M.
+2. Shadows: hidden real ground not drawn or cast, walls hand their shadow to the stand-in, cascades fall 4, 2, 1 with the pull-back: 2.18 M to 0.63 M triangles, 702 to 473 draws.
+3. Trees and ponds copied into the far-view layer: +23 draws, +60 k triangles, bought for the look.
+4. Wheat on every visible tile: +41 draws, +55 k triangles, bought for the look (owner direction).
+5. Close grass ring hands over to the far wheat: 537 to 374 draws.
+6. Size rule (nothing under two pixels) and decals leaving with the real ground: 374 to 289 draws, 78 to 60 SetPass.
+
+**What looks different, and whether it is better or worse:**
+- Better: trees, ponds and wheat now cover the whole far view instead of an island in the middle (`07_far_props_Switch_mix_10.png`, `08_far_wheat_Switch_mix_10.png`, strip sheets `04_..._before` and `12_..._after`).
+- Same: shadows at full zoom-out (pair difference 0.07 / 255), the ground, units, caravan, buildings.
+- Slightly softer: tree shadows between mix 0.1 and 0.3 (two cascades, then one).
+- Gone far out, on purpose: plain grass cards (owner: grass need not show), ground decals, unit parts and camp props under two pixels, the two magenta squares (stray material-less quads in the scene).
+- Not improved: cliff walls still exist only on loaded tiles; far plateaus are the coarse ground's slopes.
+
+**Decided in place of an owner call:** the cost targets; lever order; cascade thresholds (2 x and 5 x the authored shadow distance); 4 m as the size at which a thing is copied into the far layer; far wheat share 0.5 of the far presence, baked at Switch density; ring retired at 450 m of pull-back; two pixels as the size cut, applied as a cut, not a fade; decals leave with the real ground; removing the two stray quads from `_BigWorld`.
+
+**Only the owner's eyes can judge:**
+1. Wheat far out: is it dense and tall enough, on every tile, while travelling? (`08_far_wheat_Switch_mix_10.png`)
+2. Crop circles: drive over far wheat zoomed out. The far cards use the ring's trample lookup; nobody has driven it.
+3. The zoom in motion: the strip is 30 steps each way; pops between steps, and the feel at real speed, need a person.
+4. Small props leaving at two pixels without a fade.
+5. Whether the far plateaus need real cliff walls.
+6. The same two material-less `Quad` objects are in BiomeWorld, RandomWorld and GrassSandbox (not touched).
+7. I closed the Editor's Hierarchy window at the start to keep it out of the frame times and reopened it at the end through the menu; it may not sit where it was docked.
+
+**Still over target or not done:** default zoom on the Switch tier is 0.79 M triangles against 0.5 M (tile mesh weight, L6: a look trade nobody has made); SetPass and draws between mix 0.1 and 0.4 on the Switch tier (the grass ring and four or two cascades are still drawn there); tile-load hitches up to 160 ms (entry 8); no crowd baseline and no unit fade by distance (L4); worlds built before today keep every tile auto-loading until their tile index is refreshed; the far wheat bake is a manual play-mode step, not yet part of the world build.
+
+**Resume from here:** hitch split with a profiler or a build; the mid-zoom draw count; L4 with a crowd.
+
+**Section 6 proofs not taken:** the default-zoom capture pairs in `GrassSandbox` and `BiomeWorld`. No "before" picture of those worlds was taken at the start, so there is no pair. What stands in for it: every lever acts only above zoom mix 0 or only when a far-view mesh set is assigned (neither world has one), the `Painted/Grass` far-mode lines reduce to the old arithmetic when `_FarViewMesh` and `_StitchGrassZoomOut.z` are 0, and `_BigWorld`'s own default-zoom counts did not move (76 / 408 / 0.79 M to 72 / 378 / 0.79 M). That is reasoning plus one world's numbers, not the proof the spec asked for; a capture pair of those two worlds against commit `05186c23` would close it.

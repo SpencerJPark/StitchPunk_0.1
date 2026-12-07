@@ -1,5 +1,7 @@
 # World Look + World Builder: autonomous run
 
+Status 2026-12-05: CLOSED. Look accepted at round 37; open gates W4 and W5 carried to Verification/verify-world-look.md.
+
 Written 2026-11-29 after Movable Cliffs look round 20. One Fable session runs this from start to finish with no owner
 checkpoints. It supersedes the open waves of `MovableCliffs_System.md` (waves 4-5 and section 9) and inherits that
 spec's settled decisions (MC-D1..D14) and its findings log (section 8: read the round 19 and 20 entries, nothing older).

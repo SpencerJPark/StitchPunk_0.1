@@ -30,6 +30,178 @@ public static class TerrainFeatureBaker
     {
         TerrainFeatureEvents.FeatureChanged -= OnFeatureChanged;
         TerrainFeatureEvents.FeatureChanged += OnFeatureChanged;
+        Selection.selectionChanged -= OnSelectionChangedBakePreviousLiveFeature;
+        Selection.selectionChanged += OnSelectionChangedBakePreviousLiveFeature;
+        EditorApplication.playModeStateChanged -= OnPlayModeStateChangedBakeLiveFeatures;
+        EditorApplication.playModeStateChanged += OnPlayModeStateChangedBakeLiveFeatures;
+        EditorSceneManager.sceneSaving -= OnSceneSavingBakeLiveFeatures;
+        EditorSceneManager.sceneSaving += OnSceneSavingBakeLiveFeatures;
+    }
+
+    private static Component previousSelectedFeature;
+    private static GameObject previousSelectedObject;
+    private static bool bakingLiveFeatures;
+
+    private static Component FeatureOnObject(GameObject target)
+    {
+        if (target == null)
+        {
+            return null;
+        }
+        Component area = target.GetComponent<TerrainArea>();
+        if (area != null)
+        {
+            return area;
+        }
+        return target.GetComponent<TerrainPath>();
+    }
+
+    private static void OnSelectionChangedBakePreviousLiveFeature()
+    {
+        GameObject currentObject = Selection.activeGameObject;
+        if (currentObject != previousSelectedObject)
+        {
+            Component leftFeature = previousSelectedFeature;
+            if (leftFeature != null && TerrainFeatureLivePreview.IsLive(leftFeature))
+            {
+                BakeFeature(leftFeature);
+            }
+        }
+        previousSelectedObject = currentObject;
+        previousSelectedFeature = FeatureOnObject(currentObject);
+    }
+
+    private static void OnPlayModeStateChangedBakeLiveFeatures(PlayModeStateChange change)
+    {
+        if (change == PlayModeStateChange.ExitingEditMode)
+        {
+            BakeAllLiveFeatures();
+        }
+    }
+
+    private static void OnSceneSavingBakeLiveFeatures(UnityEngine.SceneManagement.Scene scene, string path)
+    {
+        BakeAllLiveFeatures();
+    }
+
+    private static void AddFeatureBoundsToPending(Component feature)
+    {
+        Bounds previousBounds;
+        if (lastBounds.TryGetValue(feature, out previousBounds))
+        {
+            pendingAffectedBounds.Add(previousBounds);
+        }
+
+        TerrainArea area = feature as TerrainArea;
+        TerrainPath path = feature as TerrainPath;
+        Bounds currentBounds = default(Bounds);
+        if (area != null)
+        {
+            currentBounds = area.WorldBounds();
+        }
+        else if (path != null)
+        {
+            currentBounds = path.WorldBounds();
+        }
+        else
+        {
+            return;
+        }
+        pendingAffectedBounds.Add(currentBounds);
+        lastBounds[feature] = currentBounds;
+    }
+
+    private static void BakePendingNow()
+    {
+        HashSet<Vector2Int> affectedTiles = new HashSet<Vector2Int>();
+        foreach (Bounds affectedBounds in pendingAffectedBounds)
+        {
+            AddTilesOverlapping(affectedBounds, affectedTiles);
+        }
+        pendingAffectedBounds.Clear();
+        pendingOpenMissingTiles = false;
+        BakeTiles(affectedTiles, true);
+    }
+
+    public static void BakeFeature(Component feature)
+    {
+        if (feature == null || Application.isPlaying || bakingLiveFeatures)
+        {
+            return;
+        }
+
+        bakingLiveFeatures = true;
+        try
+        {
+            TerrainFeatureLivePreview.MarkBaked(feature);
+            AddFeatureBoundsToPending(feature);
+            pendingOpenMissingTiles = true;
+            BakePendingNow();
+        }
+        finally
+        {
+            bakingLiveFeatures = false;
+        }
+    }
+
+    public static void BakeAllLiveFeatures()
+    {
+        if (Application.isPlaying || bakingLiveFeatures)
+        {
+            return;
+        }
+
+        List<Component> liveFeatures = new List<Component>();
+        foreach (TerrainArea area in FindAllAreas())
+        {
+            if (TerrainFeatureLivePreview.IsLive(area))
+            {
+                liveFeatures.Add(area);
+            }
+        }
+        foreach (TerrainPath path in FindAllPaths())
+        {
+            if (TerrainFeatureLivePreview.IsLive(path))
+            {
+                liveFeatures.Add(path);
+            }
+        }
+        if (liveFeatures.Count == 0)
+        {
+            return;
+        }
+
+        bakingLiveFeatures = true;
+        try
+        {
+            foreach (Component liveFeature in liveFeatures)
+            {
+                TerrainFeatureLivePreview.MarkBaked(liveFeature);
+                AddFeatureBoundsToPending(liveFeature);
+            }
+            pendingOpenMissingTiles = true;
+            BakePendingNow();
+        }
+        finally
+        {
+            bakingLiveFeatures = false;
+        }
+    }
+
+    public static void MakeFeatureLive(Component feature)
+    {
+        if (feature == null || TerrainFeatureLivePreview.IsLive(feature))
+        {
+            return;
+        }
+
+        TerrainFeatureEdits edits = feature.GetComponent<TerrainFeatureEdits>();
+        if (edits != null)
+        {
+            TerrainFeatureLivePreview.ConvertLockedInstancesToEdits(feature, edits);
+        }
+        TerrainFeatureLivePreview.Unbake(feature);
+        TerrainFeatureLivePreview.MarkLive(feature);
     }
 
     private static void OnFeatureChanged(Component feature)
@@ -80,7 +252,7 @@ public static class TerrainFeatureBaker
         }
 
         // The feature being edited must show its result, so its closed tiles get opened; scene loads and unselected features do not
-        if (feature != null && UnityEditor.Selection.activeGameObject == feature.gameObject)
+        if (feature != null && UnityEditor.Selection.activeGameObject == feature.gameObject && !TerrainFeatureLivePreview.IsLive(feature))
         {
             pendingOpenMissingTiles = true;
         }
@@ -157,6 +329,15 @@ public static class TerrainFeatureBaker
         stamp.areaIndex = areaIndex;
         stamp.paintsGround = area.recipe.paintsGround;
         stamp.groundLayer = area.recipe.groundLayer;
+        stamp.localToWorld = area.transform.localToWorldMatrix;
+        stamp.edits = area.GetComponent<TerrainFeatureEdits>();
+        stamp.isLive = TerrainFeatureLivePreview.IsLive(area);
+        stamp.outlineLocalXZ = new Vector2[stamp.outlineXZ.Length];
+        for (int outlineIndex = 0; outlineIndex < stamp.outlineXZ.Length; outlineIndex++)
+        {
+            Vector3 localPoint = area.transform.InverseTransformPoint(new Vector3(stamp.outlineXZ[outlineIndex].x, area.transform.position.y, stamp.outlineXZ[outlineIndex].y));
+            stamp.outlineLocalXZ[outlineIndex] = new Vector2(localPoint.x, localPoint.z);
+        }
         return stamp;
     }
 
@@ -174,7 +355,15 @@ public static class TerrainFeatureBaker
         }
 
         BakeAreaPass(tile, tileData, allAreas);
-        TerrainPathBaker.BakeTile(tile, allPaths);
+        List<TerrainPath> bakedPaths = new List<TerrainPath>();
+        foreach (TerrainPath path in allPaths)
+        {
+            if (!TerrainFeatureLivePreview.IsLive(path))
+            {
+                bakedPaths.Add(path);
+            }
+        }
+        TerrainPathBaker.BakeTile(tile, bakedPaths);
         EditorSceneManager.SaveScene(tile.gameObject.scene);
     }
 

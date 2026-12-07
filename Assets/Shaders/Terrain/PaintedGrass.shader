@@ -27,6 +27,8 @@ Shader "Painted/Grass"
 
         [Header(Distance)]
         _ShrinkBand ("Shrink band at survive threshold", Range(0.001, 1)) = 0.1
+        [Toggle] _FarViewMesh ("Far-view tile mesh (drawn outside the close ring)", Float) = 0
+        _FarViewShareOfPresence ("Far-view mesh: share of the far presence it holds", Range(0.01, 1)) = 0.5
 
         [Header(Wind)]
         _SwayDegrees ("Sway (degrees)", Range(0, 30)) = 4
@@ -61,6 +63,8 @@ Shader "Painted/Grass"
             float  _CardLean;
             float  _FakePerspective;
             float  _ShrinkBand;
+            float  _FarViewMesh;
+            float  _FarViewShareOfPresence;
             float  _SwayDegrees;
             float  _SwaySpeed;
             float  _TrampleBendDegrees;
@@ -168,6 +172,18 @@ Shader "Painted/Grass"
                 float fadeOutDistance = _StitchGrassDistanceRule.y;
                 float fadeStart = fadeOutDistance * 0.9;
                 float carpetFade = 1.0 - saturate((cameraDistance - fadeStart) / max(fadeOutDistance - fadeStart, 0.0001));
+                // Far-view tile meshes hold only the cards kept at full zoom-out: every one stands at the far size, they fill the ground
+                // outside the close ring (the exact complement of its fade, so nothing doubles), and they grow in as the camera pulls back.
+                float farViewMesh = step(0.5, _FarViewMesh);
+                // The mesh holds a share of the cards the ring keeps at full zoom-out; each grows by the root of that share so the cover holds.
+                float farDistanceScale = 1.0 / sqrt(max(_FarViewShareOfPresence, 0.01));
+                distanceScale = lerp(distanceScale, farDistanceScale, farViewMesh);
+                surviveFactor = lerp(surviveFactor, 1.0, farViewMesh);
+                // The ring retires far out (_StitchGrassZoomOut.z, 0 to 1): its cards shrink to nothing while the far cards close the hole it leaves.
+                float ringRetired = saturate(_StitchGrassZoomOut.z);
+                float ringCardFade = carpetFade * (1.0 - ringRetired);
+                float farCardFade = lerp(1.0 - carpetFade, 1.0, ringRetired) * zoomedOut;
+                carpetFade = lerp(ringCardFade, farCardFade, farViewMesh);
                 float sizeMultiplier = StitchPlantSizeOfKept(distanceScale, _StitchGrassDistanceRule.z, zoomShare) * surviveFactor * carpetFade * sizeScale;
 
                 float3 cameraRight = UNITY_MATRIX_V[0].xyz;

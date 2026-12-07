@@ -129,7 +129,7 @@ public static class TerrainArtSlots
                 id = TerrainArtSlotId.CliffFormation, displayName = "Cliff formation",
                 whatItIs = "The drawn block formation of the cliff wall.",
                 folderName = "CliffFormations", width = 4096, height = 2048, sizeRule = TerrainArtSizeRule.Exact,
-                needsAlpha = true, tilesHorizontally = true, hasMips = true, clampsVertically = true,
+                needsAlpha = true, compressed = true, tilesHorizontally = true, hasMips = true, clampsVertically = true,
                 channelMeanings = Channels("tone", "ink", "lip mask", "foot mask"),
                 consumer = "read by CliffFace (_FormationAtlas)"
             },
@@ -174,7 +174,7 @@ public static class TerrainArtSlots
                 id = TerrainArtSlotId.CapEdge, displayName = "Cap edge",
                 whatItIs = "The drawn edge where the wall meets the ground.",
                 folderName = "CapEdges", width = 4096, height = 1024, sizeRule = TerrainArtSizeRule.Exact,
-                needsAlpha = true, tilesHorizontally = true, hasMips = true, clampsVertically = true, safeAreaPixels = 8,
+                needsAlpha = true, compressed = true, tilesHorizontally = true, hasMips = true, clampsVertically = true, safeAreaPixels = 8,
                 channelMeanings = Channels("tone", "ink", null, "cut-out"),
                 rowLabels = new string[] { "foot skirt", "rim lip" }, rowTopFractions = new float[] { 0f, 0.5f },
                 consumer = "read by CliffFace (_CapEdgeAtlas) and CliffTransitionStrip (_StripAtlas)"

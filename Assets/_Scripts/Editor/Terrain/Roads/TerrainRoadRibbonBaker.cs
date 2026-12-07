@@ -287,6 +287,10 @@ public static class TerrainRoadRibbonBaker
 
             TerrainRailProfile profile = rail.profile;
             Material railMaterial = profile.ribbonStyle.material;
+            Material[] railSubmeshMaterials = new Material[TerrainRailMeshBuilder.SubmeshCount];
+            railSubmeshMaterials[TerrainRailMeshBuilder.BedSubmeshIndex] = railMaterial;
+            railSubmeshMaterials[TerrainRailMeshBuilder.SleeperSubmeshIndex] = profile.sleeperMaterial != null ? profile.sleeperMaterial : railMaterial;
+            railSubmeshMaterials[TerrainRailMeshBuilder.RailStripSubmeshIndex] = profile.railStripMaterial != null ? profile.railStripMaterial : railMaterial;
 
             TerrainRailMeshInput railInput = new TerrainRailMeshInput();
             railInput.deckPointsWorld = deckPoints;
@@ -298,6 +302,7 @@ public static class TerrainRoadRibbonBaker
             railInput.sleeperWidthMetres = profile.sleeperWidthMetres;
             railInput.style = profile.ribbonStyle;
             railInput.tileRectXZ = tileRect;
+            railInput.viaductSpans = spans;
             railInput.groundHeightAt = BuildViaductAwareGroundSampler(deckPoints, spans, groundHeightAt);
 
             int sleeperCount;
@@ -315,7 +320,7 @@ public static class TerrainRoadRibbonBaker
                     {
                         railRoot = CreateRootUnderTile(tile, RailRootName);
                     }
-                    AssignMeshChild(railRoot, railMeshName, persistedRailMesh, railMaterial);
+                    AssignMeshChild(railRoot, railMeshName, persistedRailMesh, railSubmeshMaterials);
                 }
                 else
                 {
@@ -455,6 +460,11 @@ public static class TerrainRoadRibbonBaker
 
     private static void AssignMeshChild(Transform root, string meshName, Mesh mesh, Material material)
     {
+        AssignMeshChild(root, meshName, mesh, new Material[] { material });
+    }
+
+    private static void AssignMeshChild(Transform root, string meshName, Mesh mesh, Material[] materials)
+    {
         Transform child = root.Find(meshName);
         if (child == null)
         {
@@ -464,7 +474,7 @@ public static class TerrainRoadRibbonBaker
         }
 
         child.GetComponent<MeshFilter>().sharedMesh = mesh;
-        child.GetComponent<MeshRenderer>().sharedMaterial = material;
+        child.GetComponent<MeshRenderer>().sharedMaterials = materials;
     }
 
     private static bool DestroyObsoleteChildrenAndEmptyRoot(Transform root, HashSet<string> usedNames)

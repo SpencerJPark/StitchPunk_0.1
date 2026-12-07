@@ -1,5 +1,5 @@
 ---
-status: SPEC DRAFT 2026-12-05. Nothing in this file is built. GP-Q1 answered 2026-12-05; GP-Q2 to GP-Q4 are the owner's; GP-D calls are made.
+status: BUILT in the Terrain Workbench run 2026-12-05: phases 1 to 5 and GP-D9 (45 fixtures green). Owner checks in verify-ground-plants.md. GP-Q2 to GP-Q4 stayed on their defaults.
 read first: Memories/Code/Terrain.md section "Grass and weather in a world scene"; Tasks/Verification/verify-grass-weather.md ("Known open items", budget line)
 captures: Tasks/Captures/GroundPlants_<date>/NN_<what_it_shows>.png
 names verified against: main at c88a9cec (2026-12-05). If a name has drifted, grep and note it in the log at the bottom.

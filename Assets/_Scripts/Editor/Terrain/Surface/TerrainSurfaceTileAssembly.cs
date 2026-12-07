@@ -139,7 +139,7 @@ public static class TerrainSurfaceTileAssembly
             return;
         bool differs = importer.sRGBTexture || importer.alphaIsTransparency || importer.maxTextureSize != maxTextureSize
             || importer.wrapModeU != wrapModeU || importer.wrapModeV != wrapModeV || importer.filterMode != FilterMode.Trilinear
-            || importer.textureCompression != TextureImporterCompression.Uncompressed || !importer.mipmapEnabled || importer.anisoLevel != 8;
+            || !importer.mipmapEnabled || importer.anisoLevel != 8;
         if (!differs)
             return;
         importer.sRGBTexture = false;
@@ -148,7 +148,7 @@ public static class TerrainSurfaceTileAssembly
         importer.wrapModeU = wrapModeU;
         importer.wrapModeV = wrapModeV;
         importer.filterMode = FilterMode.Trilinear;
-        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        // Compression is the art slot's call (TerrainArtImportPostprocessor): demanding one here re-imported both atlases on every tile build.
         importer.mipmapEnabled = true;
         importer.anisoLevel = 8;
         importer.SaveAndReimport();

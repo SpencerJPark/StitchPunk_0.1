@@ -11,11 +11,26 @@ public struct TerrainViaductSpan
 
 public static class TerrainRailViaductPlanner
 {
+    // A span over water starts and ends this far back on dry ground, so the abutments never stand in the bank.
+    public const float WaterSpanPadMetres = 6f;
+
     public static List<TerrainViaductSpan> Plan(
         IReadOnlyList<Vector3> deckPoints,
         Func<float, float, float> groundHeightAt,
         float dropThresholdMetres,
         float pierSpacingMetres)
+    {
+        return Plan(deckPoints, groundHeightAt, dropThresholdMetres, pierSpacingMetres, null, 0f);
+    }
+
+    // overWaterPerPoint (same length as deckPoints, or null) forces a span over every water run whatever the drop is.
+    public static List<TerrainViaductSpan> Plan(
+        IReadOnlyList<Vector3> deckPoints,
+        Func<float, float, float> groundHeightAt,
+        float dropThresholdMetres,
+        float pierSpacingMetres,
+        bool[] overWaterPerPoint,
+        float waterPadMetres)
     {
         List<TerrainViaductSpan> spans = new List<TerrainViaductSpan>();
         if (deckPoints == null || deckPoints.Count < 2 || pierSpacingMetres <= 0f)
@@ -33,11 +48,14 @@ public static class TerrainRailViaductPlanner
                 + Mathf.Sqrt(deltaX * deltaX + deltaZ * deltaZ);
         }
 
+        bool[] paddedWater = PadWaterRuns(cumulativeArcMetres, overWaterPerPoint, waterPadMetres);
+
         int runStartIndex = -1;
         for (int pointIndex = 0; pointIndex <= pointCount; pointIndex++)
         {
             bool isHigh = pointIndex < pointCount
-                && deckPoints[pointIndex].y - groundHeightAt(deckPoints[pointIndex].x, deckPoints[pointIndex].z) > dropThresholdMetres;
+                && ((paddedWater != null && paddedWater[pointIndex])
+                    || deckPoints[pointIndex].y - groundHeightAt(deckPoints[pointIndex].x, deckPoints[pointIndex].z) > dropThresholdMetres);
 
             if (isHigh)
             {
@@ -56,6 +74,36 @@ public static class TerrainRailViaductPlanner
         }
 
         return spans;
+    }
+
+    private static bool[] PadWaterRuns(float[] cumulativeArcMetres, bool[] overWaterPerPoint, float padMetres)
+    {
+        int pointCount = cumulativeArcMetres.Length;
+        if (overWaterPerPoint == null || overWaterPerPoint.Length != pointCount)
+        {
+            return null;
+        }
+
+        bool[] padded = new bool[pointCount];
+        for (int pointIndex = 0; pointIndex < pointCount; pointIndex++)
+        {
+            if (!overWaterPerPoint[pointIndex])
+            {
+                continue;
+            }
+
+            int neighbourIndex = pointIndex;
+            while (neighbourIndex >= 0 && cumulativeArcMetres[pointIndex] - cumulativeArcMetres[neighbourIndex] <= padMetres)
+            {
+                padded[neighbourIndex--] = true;
+            }
+            neighbourIndex = pointIndex;
+            while (neighbourIndex < pointCount && cumulativeArcMetres[neighbourIndex] - cumulativeArcMetres[pointIndex] <= padMetres)
+            {
+                padded[neighbourIndex++] = true;
+            }
+        }
+        return padded;
     }
 
     private static TerrainViaductSpan BuildSpan(

@@ -148,6 +148,12 @@ public static class TerrainWaterBaker
         BakeTiles(affectedTiles, openMissingTiles);
     }
 
+    // Re-bakes every river, body and crossing over one open tile's current heights; the sources themselves do not move.
+    public static void RebakeOneOpenTile(Vector2Int coordinate)
+    {
+        BakeTiles(new HashSet<Vector2Int> { coordinate }, false);
+    }
+
     public static List<Vector2Int> MissingTilesUnderWater()
     {
         HashSet<Vector2Int> coveredTiles = new HashSet<Vector2Int>();

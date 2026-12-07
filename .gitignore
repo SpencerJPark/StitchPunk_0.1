@@ -127,3 +127,11 @@ Assets/Scenes/SubScenes/_BiomeTest_Sub.unity
 Assets/Scenes/SubScenes/_BiomeTest_Sub.unity.meta
 Assets/Terrain/_BiomeTest/
 Assets/Terrain/_BiomeTest.meta
+
+# Big World Test: generated from its seed (about 3 GB), see Assets/_Vault/Tasks/Plans/BigWorldTest_System.md
+Assets/Scenes/_BigWorld.unity
+Assets/Scenes/_BigWorld.unity.meta
+Assets/Scenes/SubScenes/_BigWorld_Sub.unity
+Assets/Scenes/SubScenes/_BigWorld_Sub.unity.meta
+Assets/Terrain/_BigWorld/
+Assets/Terrain/_BigWorld.meta

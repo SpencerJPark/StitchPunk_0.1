@@ -170,6 +170,10 @@ public static class TerrainAreaFiller
                     continue;
                 }
                 TerrainTileAreaEntry entry = tileData.areaEntries[entryIndex];
+                if (stamp.isLive)
+                {
+                    continue;
+                }
                 TerrainTileSampler tileSampler = new TerrainTileSampler(tile, true);
                 TerrainFeatureRecipe featureRecipe = entry.recipe as TerrainFeatureRecipe;
                 TerrainScatterSet scatterSet = null;
@@ -223,23 +227,34 @@ public static class TerrainAreaFiller
                         scaledRule.densityPer100SquareMetres *= multiplier;
                         rules[scaleRuleIndex] = scaledRule;
                     }
-                    TerrainAreaRestrictedSampler sampler = new TerrainAreaRestrictedSampler(tileSampler, stamp, clearingNoiseScaleMetres, clearingThreshold01);
-                    List<TerrainScatterPlacement> planned = TerrainScatterPlanner.Plan(rules, sampler, tileSampler.WorldRect, TerrainDecalScatterer.SeedFor(entry.seed, coordinate), obstacles);
-
                     Rect tileRect = tileSampler.WorldRect;
                     List<TerrainScatterPlacement> owned = new List<TerrainScatterPlacement>();
                     List<float> edgeDistances = new List<float>();
-                    for (int plannedIndex = 0; plannedIndex < planned.Count; plannedIndex++)
+                    List<uint> ownedPlacementIds = null;
+                    TerrainFillPlacer featureLocalFillPlacer = featureRecipe != null ? featureRecipe.placer as TerrainFillPlacer : null;
+                    if (stamp.outlineLocalXZ != null && featureLocalFillPlacer != null)
                     {
-                        TerrainScatterPlacement placement = planned[plannedIndex];
-                        int texelX = Mathf.Clamp(Mathf.FloorToInt((placement.position.x - tileRect.xMin) / tileRect.width * resolution), 0, resolution - 1);
-                        int texelZ = Mathf.Clamp(Mathf.FloorToInt((placement.position.z - tileRect.yMin) / tileRect.height * resolution), 0, resolution - 1);
-                        if (ownerAreaIndex[texelZ * resolution + texelX] != stamp.areaIndex)
+                        ownedPlacementIds = new List<uint>();
+                        PlanFeatureLocalFillForTile(
+                            tileData, tileSampler, resolution, ownerAreaIndex, stamp, entry, featureRecipe, featureLocalFillPlacer,
+                            obstacles, owned, edgeDistances, ownedPlacementIds);
+                    }
+                    else
+                    {
+                        TerrainAreaRestrictedSampler sampler = new TerrainAreaRestrictedSampler(tileSampler, stamp, clearingNoiseScaleMetres, clearingThreshold01);
+                        List<TerrainScatterPlacement> planned = TerrainScatterPlanner.Plan(rules, sampler, tileSampler.WorldRect, TerrainDecalScatterer.SeedFor(entry.seed, coordinate), obstacles);
+                        for (int plannedIndex = 0; plannedIndex < planned.Count; plannedIndex++)
                         {
-                            continue;
+                            TerrainScatterPlacement placement = planned[plannedIndex];
+                            int texelX = Mathf.Clamp(Mathf.FloorToInt((placement.position.x - tileRect.xMin) / tileRect.width * resolution), 0, resolution - 1);
+                            int texelZ = Mathf.Clamp(Mathf.FloorToInt((placement.position.z - tileRect.yMin) / tileRect.height * resolution), 0, resolution - 1);
+                            if (ownerAreaIndex[texelZ * resolution + texelX] != stamp.areaIndex)
+                            {
+                                continue;
+                            }
+                            owned.Add(placement);
+                            edgeDistances.Add(sampler.EdgeDistanceMetresAt(placement.position.x, placement.position.z));
                         }
-                        owned.Add(placement);
-                        edgeDistances.Add(sampler.EdgeDistanceMetresAt(placement.position.x, placement.position.z));
                     }
 
                     List<TerrainScatterTier> ruleTiers = new List<TerrainScatterTier>();
@@ -258,7 +273,8 @@ public static class TerrainAreaFiller
                     {
                         int placementIndex = interactableIndices[listIndex];
                         TerrainScatterPlacement placement = owned[placementIndex];
-                        System.Random pickRandom = new System.Random(unchecked(entry.seed * 73856093) ^ (placementIndex * 19349663));
+                        int pickSalt = ownedPlacementIds != null ? (int)ownedPlacementIds[placementIndex] : placementIndex * 19349663;
+                        System.Random pickRandom = new System.Random(unchecked(entry.seed * 73856093) ^ pickSalt);
                         GameObject prefab = scatterSet.PickPrefab(placement.ruleIndex, (float)pickRandom.NextDouble());
                         if (prefab == null)
                         {
@@ -270,7 +286,12 @@ public static class TerrainAreaFiller
                         {
                             continue;
                         }
-                        instance.GetComponent<TerrainScatterMarker>().sourceFeatureId = entry.featureId;
+                        TerrainScatterMarker scatterMarker = instance.GetComponent<TerrainScatterMarker>();
+                        scatterMarker.sourceFeatureId = entry.featureId;
+                        if (ownedPlacementIds != null)
+                        {
+                            scatterMarker.placementId = ownedPlacementIds[placementIndex];
+                        }
                         if (ruleData.blocksNavigation)
                         {
                             if (!navigationLayerResolved)
@@ -390,6 +411,142 @@ public static class TerrainAreaFiller
         return scatterSet;
     }
 
+    private static Vector2 FeatureLocalToWorldXZ(TerrainAreaStamp stamp, Vector2 localXZ)
+    {
+        Vector3 world = stamp.localToWorld.MultiplyPoint3x4(new Vector3(localXZ.x, 0f, localXZ.y));
+        return new Vector2(world.x, world.z);
+    }
+
+    // Added points and moved points were placed by the owner on purpose, so mask ownership and slope must not veto them (FP-D26).
+    private static bool IsPlacementOwnerExempt(TerrainAreaStamp stamp, uint placementId)
+    {
+        if ((placementId & 0x80000000u) != 0u)
+        {
+            return true;
+        }
+        if (stamp.edits == null || stamp.edits.moved == null)
+        {
+            return false;
+        }
+        for (int movedIndex = 0; movedIndex < stamp.edits.moved.Count; movedIndex++)
+        {
+            if (stamp.edits.moved[movedIndex].placementId == placementId)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Plans the whole feature once in local space (NOT per tile seed), then keeps only the points this tile owns.
+    private static void PlanFeatureLocalFillForTile(
+        TerrainTileData tileData,
+        TerrainTileSampler tileSampler,
+        int resolution,
+        byte[] ownerAreaIndex,
+        TerrainAreaStamp stamp,
+        TerrainTileAreaEntry entry,
+        TerrainFeatureRecipe recipe,
+        TerrainFillPlacer fillPlacer,
+        List<TerrainScatterObstacle> obstacles,
+        List<TerrainScatterPlacement> owned,
+        List<float> edgeDistances,
+        List<uint> ownedPlacementIds)
+    {
+        List<float> placeableWeights = new List<float>();
+        List<int> ruleIndexByPlaceableIndex = new List<int>();
+        int nextRuleIndex = 0;
+        for (int placeableIndex = 0; placeableIndex < recipe.placeables.Count; placeableIndex++)
+        {
+            float weight = Mathf.Max(0f, recipe.placeables[placeableIndex].weight);
+            placeableWeights.Add(weight);
+            ruleIndexByPlaceableIndex.Add(weight > 0f ? nextRuleIndex++ : -1);
+        }
+
+        float multiplier = entry.densityMultiplier > 0f ? entry.densityMultiplier : 1f;
+        TerrainFillPlacer scaledPlacer = new TerrainFillPlacer();
+        scaledPlacer.densityPer100SquareMetres = fillPlacer.densityPer100SquareMetres * multiplier;
+        scaledPlacer.minSpacingMetres = fillPlacer.minSpacingMetres;
+        scaledPlacer.scaleRange = fillPlacer.scaleRange;
+        scaledPlacer.maxSlopeDegrees = fillPlacer.maxSlopeDegrees;
+        scaledPlacer.cardAtlas = fillPlacer.cardAtlas;
+        scaledPlacer.interiorDemotionMetres = fillPlacer.interiorDemotionMetres;
+        scaledPlacer.clearingNoiseScaleMetres = fillPlacer.clearingNoiseScaleMetres;
+        scaledPlacer.clearingThreshold01 = fillPlacer.clearingThreshold01;
+
+        List<TerrainPlacementResult> plan = TerrainFeaturePlacement.PlanFill(stamp.outlineLocalXZ, scaledPlacer, placeableWeights, entry.seed);
+        plan = TerrainFeatureEditApplier.Apply(plan, stamp.edits);
+
+        TerrainAreaRestrictedSampler edgeSampler = new TerrainAreaRestrictedSampler(tileSampler, stamp, 0f, 0f);
+        Rect tileRect = tileSampler.WorldRect;
+        float featureYawDegrees = stamp.localToWorld.rotation.eulerAngles.y;
+        for (int planIndex = 0; planIndex < plan.Count; planIndex++)
+        {
+            TerrainPlacementResult planResult = plan[planIndex];
+            if (planResult.placeableIndex < 0 || planResult.placeableIndex >= ruleIndexByPlaceableIndex.Count
+                || ruleIndexByPlaceableIndex[planResult.placeableIndex] < 0)
+            {
+                continue;
+            }
+            Vector2 worldXZ = FeatureLocalToWorldXZ(stamp, planResult.localXZ);
+            if (!TerrainFeaturePlacement.IsOwnedByTile(worldXZ, tileRect))
+            {
+                continue;
+            }
+            bool ownerExempt = IsPlacementOwnerExempt(stamp, planResult.placementId);
+            int texelX = Mathf.Clamp(Mathf.FloorToInt((worldXZ.x - tileRect.xMin) / tileRect.width * resolution), 0, resolution - 1);
+            int texelZ = Mathf.Clamp(Mathf.FloorToInt((worldXZ.y - tileRect.yMin) / tileRect.height * resolution), 0, resolution - 1);
+            if (!ownerExempt && ownerAreaIndex[texelZ * resolution + texelX] != stamp.areaIndex)
+            {
+                continue;
+            }
+            float dirt;
+            float grass;
+            float forest;
+            float stone;
+            if (!tileSampler.TryGetBiome(worldXZ.x, worldXZ.y, out dirt, out grass, out forest, out stone))
+            {
+                continue;
+            }
+            Vector3 normal = tileSampler.NormalAt(worldXZ.x, worldXZ.y);
+            if (!ownerExempt && Vector3.Angle(Vector3.up, normal) > fillPlacer.maxSlopeDegrees)
+            {
+                continue;
+            }
+            if (IsInsideAnyObstacle(obstacles, worldXZ))
+            {
+                continue;
+            }
+            TerrainScatterPlacement placement = new TerrainScatterPlacement();
+            placement.ruleIndex = ruleIndexByPlaceableIndex[planResult.placeableIndex];
+            placement.position = new Vector3(
+                worldXZ.x,
+                tileData.SampleBilinear(worldXZ.x, worldXZ.y) + TerrainTileData.GroundTopHeightMetres,
+                worldXZ.y);
+            placement.normal = normal;
+            placement.yawDegrees = planResult.yawDegrees + featureYawDegrees;
+            placement.scale = planResult.scale;
+            owned.Add(placement);
+            edgeDistances.Add(edgeSampler.EdgeDistanceMetresAt(worldXZ.x, worldXZ.y));
+            ownedPlacementIds.Add(planResult.placementId);
+        }
+    }
+
+    private static bool IsInsideAnyObstacle(List<TerrainScatterObstacle> obstacles, Vector2 worldXZ)
+    {
+        for (int obstacleIndex = 0; obstacleIndex < obstacles.Count; obstacleIndex++)
+        {
+            TerrainScatterObstacle obstacle = obstacles[obstacleIndex];
+            float deltaX = worldXZ.x - obstacle.position.x;
+            float deltaZ = worldXZ.y - obstacle.position.z;
+            if (deltaX * deltaX + deltaZ * deltaZ < obstacle.radius * obstacle.radius)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Plans from entry.seed alone so every tile that touches the area agrees on the same layout.
     private static TerrainAreaFillResult PlaceRowsArea(
         TerrainTileData tileData,
@@ -406,18 +563,30 @@ public static class TerrainAreaFiller
     {
         TerrainAreaFillResult rowsResult = new TerrainAreaFillResult();
         skippedDressing = false;
-        List<TerrainPlacementResult> planned = TerrainFeaturePlacement.PlanRows(stamp.outlineXZ, rowsPlacer, recipe.placeables.Count, entry.seed);
+        bool featureLocalPlan = stamp.outlineLocalXZ != null;
+        List<TerrainPlacementResult> planned;
+        if (featureLocalPlan)
+        {
+            planned = TerrainFeaturePlacement.PlanRows(stamp.outlineLocalXZ, rowsPlacer, recipe.placeables.Count, entry.seed);
+            planned = TerrainFeatureEditApplier.Apply(planned, stamp.edits);
+        }
+        else
+        {
+            planned = TerrainFeaturePlacement.PlanRows(stamp.outlineXZ, rowsPlacer, recipe.placeables.Count, entry.seed);
+        }
         int navigationLayer = LayerMask.NameToLayer(NavigationWallLayerName);
         for (int plannedIndex = 0; plannedIndex < planned.Count; plannedIndex++)
         {
             TerrainPlacementResult planResult = planned[plannedIndex];
-            if (!TerrainFeaturePlacement.IsOwnedByTile(planResult.localXZ, tileRect))
+            Vector2 worldXZ = featureLocalPlan ? FeatureLocalToWorldXZ(stamp, planResult.localXZ) : planResult.localXZ;
+            if (!TerrainFeaturePlacement.IsOwnedByTile(worldXZ, tileRect))
             {
                 continue;
             }
-            int texelX = Mathf.Clamp(Mathf.FloorToInt((planResult.localXZ.x - tileRect.xMin) / tileRect.width * resolution), 0, resolution - 1);
-            int texelZ = Mathf.Clamp(Mathf.FloorToInt((planResult.localXZ.y - tileRect.yMin) / tileRect.height * resolution), 0, resolution - 1);
-            if (ownerAreaIndex[texelZ * resolution + texelX] != stamp.areaIndex)
+            int texelX = Mathf.Clamp(Mathf.FloorToInt((worldXZ.x - tileRect.xMin) / tileRect.width * resolution), 0, resolution - 1);
+            int texelZ = Mathf.Clamp(Mathf.FloorToInt((worldXZ.y - tileRect.yMin) / tileRect.height * resolution), 0, resolution - 1);
+            bool ownerExempt = featureLocalPlan && IsPlacementOwnerExempt(stamp, planResult.placementId);
+            if (!ownerExempt && ownerAreaIndex[texelZ * resolution + texelX] != stamp.areaIndex)
             {
                 continue;
             }
@@ -438,18 +607,20 @@ public static class TerrainAreaFiller
             TerrainScatterPlacement placement = new TerrainScatterPlacement();
             placement.ruleIndex = planResult.placeableIndex;
             placement.position = new Vector3(
-                planResult.localXZ.x,
-                tileData.SampleBilinear(planResult.localXZ.x, planResult.localXZ.y) + TerrainTileData.GroundTopHeightMetres,
-                planResult.localXZ.y);
+                worldXZ.x,
+                tileData.SampleBilinear(worldXZ.x, worldXZ.y) + TerrainTileData.GroundTopHeightMetres,
+                worldXZ.y);
             placement.normal = Vector3.up;
-            placement.yawDegrees = planResult.yawDegrees;
+            placement.yawDegrees = featureLocalPlan ? planResult.yawDegrees + stamp.localToWorld.rotation.eulerAngles.y : planResult.yawDegrees;
             placement.scale = planResult.scale;
             GameObject instance = InstantiateScatterInstance(scatterParent, placeable.prefab, placement, new TerrainScatterRuleData());
             if (instance == null)
             {
                 continue;
             }
-            instance.GetComponent<TerrainScatterMarker>().sourceFeatureId = entry.featureId;
+            TerrainScatterMarker rowsMarker = instance.GetComponent<TerrainScatterMarker>();
+            rowsMarker.sourceFeatureId = entry.featureId;
+            rowsMarker.placementId = planResult.placementId;
             if (placeable.blocksNavigation && navigationLayer >= 0)
             {
                 SetLayerOnColliderObjects(instance, navigationLayer);

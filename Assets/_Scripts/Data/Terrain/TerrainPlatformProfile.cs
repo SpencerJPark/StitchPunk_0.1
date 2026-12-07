@@ -90,11 +90,29 @@ public class TerrainPlatformProfile : ScriptableObject
     public float grassFadeOutDistanceMetres = 120f;
 
     private static TerrainPlatformProfile cachedDefault;
+    private static TerrainPlatformProfile measurementOverride;
+
+    // Measuring tools run the same scene under another tier; null hands control back to the Resources asset.
+    public static void SetMeasurementOverride(TerrainPlatformProfile profileOrNull)
+    {
+        measurementOverride = profileOrNull;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetMeasurementOverrideOnEnteringPlay()
+    {
+        measurementOverride = null;
+    }
 
     public static TerrainPlatformProfile Active
     {
         get
         {
+            if (measurementOverride != null)
+            {
+                return measurementOverride;
+            }
+
             TerrainPlatformProfile loaded = Resources.Load<TerrainPlatformProfile>(ActiveResourceName);
             if (loaded != null)
             {

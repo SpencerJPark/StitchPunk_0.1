@@ -12,4 +12,7 @@ public class TerrainScatterMarker : MonoBehaviour
     public string sourceFeatureId;
 
     public float footprintRadiusMetres = 1f;
+
+    // Stable id from the feature's local-space plan; 0 = none.
+    public uint placementId;
 }

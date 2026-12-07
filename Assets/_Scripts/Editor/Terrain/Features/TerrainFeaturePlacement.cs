@@ -19,6 +19,8 @@ public static class TerrainFeaturePlacement
     private const uint SegmentKind = 2u;
     private const uint RowKind = 3u;
     private const float MinimumSpacingMetres = 0.01f;
+    private const uint FillCellSalt = 4u;
+    private const long MaximumFillCellCount = 4000000L;
 
     private struct PlannedPost
     {
@@ -177,6 +179,111 @@ public static class TerrainFeaturePlacement
         return results;
     }
 
+    public static List<TerrainPlacementResult> PlanFill(IReadOnlyList<Vector2> closedOutlineLocalXZ, TerrainFillPlacer placer, IReadOnlyList<float> placeableWeights, int seed)
+    {
+        List<TerrainPlacementResult> results = new List<TerrainPlacementResult>();
+        if (closedOutlineLocalXZ == null || closedOutlineLocalXZ.Count < 3 || placer == null || placeableWeights == null)
+        {
+            return results;
+        }
+
+        float totalWeight = 0f;
+        for (int weightIndex = 0; weightIndex < placeableWeights.Count; weightIndex++)
+        {
+            totalWeight += Mathf.Max(0f, placeableWeights[weightIndex]);
+        }
+
+        if (totalWeight <= 0f)
+        {
+            return results;
+        }
+
+        Vector2 boundsMin = closedOutlineLocalXZ[0];
+        Vector2 boundsMax = closedOutlineLocalXZ[0];
+        for (int vertexIndex = 1; vertexIndex < closedOutlineLocalXZ.Count; vertexIndex++)
+        {
+            boundsMin = Vector2.Min(boundsMin, closedOutlineLocalXZ[vertexIndex]);
+            boundsMax = Vector2.Max(boundsMax, closedOutlineLocalXZ[vertexIndex]);
+        }
+
+        float cellSize = Mathf.Max(0.5f, placer.minSpacingMetres / 0.6f);
+        int firstCellX = Mathf.FloorToInt(boundsMin.x / cellSize);
+        int lastCellX = Mathf.FloorToInt(boundsMax.x / cellSize);
+        int firstCellZ = Mathf.FloorToInt(boundsMin.y / cellSize);
+        int lastCellZ = Mathf.FloorToInt(boundsMax.y / cellSize);
+        long cellCount = (long)(lastCellX - firstCellX + 1) * (lastCellZ - firstCellZ + 1);
+        if (cellCount > MaximumFillCellCount)
+        {
+            return results;
+        }
+
+        float acceptChance = Mathf.Min(1f, placer.densityPer100SquareMetres * cellSize * cellSize / 100f);
+        bool usesClearings = placer.clearingThreshold01 > 0f && placer.clearingNoiseScaleMetres > 0f;
+        // Same seed-derived offset as TerrainAreaRestrictedSampler, so clearings differ per seed.
+        uint noiseHash = Unity.Mathematics.math.hash(new Unity.Mathematics.int2(seed, 0x5bd1e995));
+        Unity.Mathematics.float2 noiseOffset = new Unity.Mathematics.float2((noiseHash & 0xFFFFu) * 0.01f, ((noiseHash >> 16) & 0xFFFFu) * 0.01f);
+
+        for (int cellX = firstCellX; cellX <= lastCellX; cellX++)
+        {
+            for (int cellZ = firstCellZ; cellZ <= lastCellZ; cellZ++)
+            {
+                uint cellHash = MixHash((uint)cellX, (uint)cellZ, (uint)seed, FillCellSalt);
+                if (HashToUnit(cellHash) >= acceptChance)
+                {
+                    continue;
+                }
+
+                float jitterX = HashToUnit(MixHash(cellHash, 1u, 0u, FillCellSalt));
+                float jitterZ = HashToUnit(MixHash(cellHash, 2u, 0u, FillCellSalt));
+                Vector2 point = new Vector2(cellX + 0.2f + 0.6f * jitterX, cellZ + 0.2f + 0.6f * jitterZ) * cellSize;
+                if (!IsInsidePolygon(closedOutlineLocalXZ, point))
+                {
+                    continue;
+                }
+
+                if (usesClearings)
+                {
+                    Unity.Mathematics.float2 noiseCoordinate = new Unity.Mathematics.float2(point.x, point.y) / placer.clearingNoiseScaleMetres + noiseOffset;
+                    if (Unity.Mathematics.noise.snoise(noiseCoordinate) * 0.5f + 0.5f < placer.clearingThreshold01)
+                    {
+                        continue;
+                    }
+                }
+
+                float pickTarget = HashToUnit(MixHash(cellHash, 3u, 0u, FillCellSalt)) * totalWeight;
+                int pickedIndex = -1;
+                float accumulated = 0f;
+                for (int weightIndex = 0; weightIndex < placeableWeights.Count; weightIndex++)
+                {
+                    float weight = Mathf.Max(0f, placeableWeights[weightIndex]);
+                    if (weight <= 0f)
+                    {
+                        continue;
+                    }
+
+                    pickedIndex = weightIndex;
+                    accumulated += weight;
+                    if (pickTarget < accumulated)
+                    {
+                        break;
+                    }
+                }
+
+                uint placementId = MixHash((uint)cellX, (uint)cellZ, (uint)seed, (uint)pickedIndex + FillCellSalt + 1u) & 0x7FFFFFFFu;
+                TerrainPlacementResult result = new TerrainPlacementResult();
+                result.placementId = placementId == 0u ? 1u : placementId;
+                result.localXZ = point;
+                result.yawDegrees = HashToUnit(MixHash(cellHash, 4u, 0u, FillCellSalt)) * 360f;
+                result.scale = Mathf.Lerp(placer.scaleRange.x, placer.scaleRange.y, HashToUnit(MixHash(cellHash, 5u, 0u, FillCellSalt)));
+                result.placeableIndex = pickedIndex;
+                results.Add(result);
+            }
+        }
+
+        results.Sort((TerrainPlacementResult left, TerrainPlacementResult right) => left.placementId.CompareTo(right.placementId));
+        return results;
+    }
+
     public static bool IsOwnedByTile(Vector2 worldXZ, Rect tileRectXZ)
     {
         return worldXZ.x >= tileRectXZ.xMin && worldXZ.x < tileRectXZ.xMax
@@ -247,6 +354,29 @@ public static class TerrainFeaturePlacement
         }
 
         return inside;
+    }
+
+    private static uint MixHash(uint first, uint second, uint third, uint fourth)
+    {
+        unchecked
+        {
+            uint hash = 2166136261u;
+            hash = (hash ^ first) * 16777619u;
+            hash = (hash ^ second) * 16777619u;
+            hash = (hash ^ third) * 16777619u;
+            hash = (hash ^ fourth) * 16777619u;
+            hash ^= hash >> 15;
+            hash *= 2246822519u;
+            hash ^= hash >> 13;
+            hash *= 3266489917u;
+            hash ^= hash >> 16;
+            return hash;
+        }
+    }
+
+    private static float HashToUnit(uint hash)
+    {
+        return (hash >> 8) / 16777216f;
     }
 
     private static uint HashId(int first, int second, uint kind)

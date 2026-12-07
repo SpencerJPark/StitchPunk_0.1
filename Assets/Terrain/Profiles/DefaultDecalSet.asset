@@ -1,0 +1,103 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 44742ded3f75f654f937d1209feac093, type: 3}
+  m_Name: DefaultDecalSet
+  m_EditorClassIdentifier: StitchPunk.Data::TerrainDecalSet
+  atlas: {fileID: 2800000, guid: d1aba7e6ae16af844a81a22301cce6cf, type: 3}
+  atlasGrid: {x: 4, y: 2}
+  multiplyMaterial: {fileID: 2100000, guid: 2c96734230a0abd43b932154976f8136, type: 2}
+  normalMaterial: {fileID: 2100000, guid: c07128671304e7245b49ba093e4434f8, type: 2}
+  entries:
+  - label: Crack
+    atlasTile: 0
+    multiplyBlend: 1
+    sizeRangeMetres: {x: 1.6, y: 3.2}
+    onDirt: 0.6
+    onGrass: 0.05
+    onForest: 0
+    onStone: 1.4
+    maxSlopeDegrees: 40
+    opacityRange: {x: 0.7, y: 1}
+    densityPer100SquareMetres: 0.6
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - label: Crack 2
+    atlasTile: 1
+    multiplyBlend: 1
+    sizeRangeMetres: {x: 1.6, y: 3.2}
+    onDirt: 0.6
+    onGrass: 0.05
+    onForest: 0
+    onStone: 1.4
+    maxSlopeDegrees: 40
+    opacityRange: {x: 0.7, y: 1}
+    densityPer100SquareMetres: 0.6
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - label: Stain
+    atlasTile: 2
+    multiplyBlend: 1
+    sizeRangeMetres: {x: 1.5, y: 3.5}
+    onDirt: 1
+    onGrass: 0.35
+    onForest: 0.6
+    onStone: 0.5
+    maxSlopeDegrees: 40
+    opacityRange: {x: 0.7, y: 1}
+    densityPer100SquareMetres: 0.8
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - label: Puddle
+    atlasTile: 4
+    multiplyBlend: 0
+    sizeRangeMetres: {x: 1.2, y: 2.4}
+    onDirt: 0.7
+    onGrass: 0.1
+    onForest: 0.2
+    onStone: 0.2
+    maxSlopeDegrees: 40
+    opacityRange: {x: 0.7, y: 1}
+    densityPer100SquareMetres: 0.5
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - label: Leaves
+    atlasTile: 5
+    multiplyBlend: 0
+    sizeRangeMetres: {x: 1.8, y: 3.2}
+    onDirt: 0.2
+    onGrass: 0.3
+    onForest: 1.6
+    onStone: 0.1
+    maxSlopeDegrees: 40
+    opacityRange: {x: 0.7, y: 1}
+    densityPer100SquareMetres: 0.9
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - label: Pebbles
+    atlasTile: 6
+    multiplyBlend: 0
+    sizeRangeMetres: {x: 1.2, y: 2.2}
+    onDirt: 0.8
+    onGrass: 0.15
+    onForest: 0.1
+    onStone: 1
+    maxSlopeDegrees: 40
+    opacityRange: {x: 0.7, y: 1}
+    densityPer100SquareMetres: 0.9
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - label: Moss
+    atlasTile: 7
+    multiplyBlend: 0
+    sizeRangeMetres: {x: 1.4, y: 2.8}
+    onDirt: 0.2
+    onGrass: 0.5
+    onForest: 1
+    onStone: 0.5
+    maxSlopeDegrees: 40
+    opacityRange: {x: 0.7, y: 1}
+    densityPer100SquareMetres: 0.7
+    tint: {r: 1, g: 1, b: 1, a: 1}

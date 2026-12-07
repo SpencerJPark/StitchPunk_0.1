@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0cb0247a54ca0674380f6d7423242be4, type: 3}
+  m_Name: RailProfile_Standard
+  m_EditorClassIdentifier: StitchPunk.Data::TerrainRailProfile
+  bedWidthMetres: 5
+  shoulderMetres: 2
+  carveShoulderMetres: 10
+  heightSmoothingMetres: 80
+  carveBlendCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  maxGradePercent: 2.5
+  minCurveRadiusMetres: 80
+  bedLayer: 3
+  ribbonStyle: {fileID: 11400000, guid: d7a4396befde8f6499b1312b97bbdc33, type: 2}
+  railStripMaterial: {fileID: 2100000, guid: 8615b7ecec30f2a4bb078b6a0a2065e3, type: 2}
+  sleeperMaterial: {fileID: 2100000, guid: 3443c97156e5da841b20e0c777434478, type: 2}
+  sleeperSpacingMetres: 0.8
+  gaugeMetres: 1.6
+  railStripWidthMetres: 0.12
+  sleeperLengthMetres: 2.4
+  sleeperWidthMetres: 0.25
+  paintsBallastGround: 1
+  viaductWhenDropExceedsMetres: 4
+  viaductPierSpacingMetres: 12
+  viaductPierPrefab: {fileID: 0}
