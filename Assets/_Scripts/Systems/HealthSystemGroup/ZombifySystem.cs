@@ -13,7 +13,9 @@ public partial struct ZombifySystem : ISystem
 {
     private ComponentLookup<SwapBrainRequest>    swapBrainLookup;
     private ComponentLookup<ChangeDesignRequest> changeDesignLookup;
-    private ComponentLookup<Undead>              undeadLookup;
+    private ComponentLookup<UnitDesignRef>       unitDesignRefLookup;
+    private ComponentLookup<ChangeDesignRequestPayload> changeDesignPayloadLookup;
+    private ComponentLookup<Undead>             undeadLookup;
 
     // Skin shape tag moves to the zombie designs; palette entries switch to alternate colours.
     private FixedString32Bytes skinPaletteGroup;
@@ -30,7 +32,9 @@ public partial struct ZombifySystem : ISystem
         state.RequireForUpdate<UnitDataLibrary>();
         swapBrainLookup    = state.GetComponentLookup<SwapBrainRequest>(false);
         changeDesignLookup = state.GetComponentLookup<ChangeDesignRequest>(false);
-        undeadLookup       = state.GetComponentLookup<Undead>(false);
+        unitDesignRefLookup       = state.GetComponentLookup<UnitDesignRef>(true);
+        changeDesignPayloadLookup = state.GetComponentLookup<ChangeDesignRequestPayload>(false);
+        undeadLookup      = state.GetComponentLookup<Undead>(false);
     }
 
     [BurstCompile]
@@ -38,6 +42,8 @@ public partial struct ZombifySystem : ISystem
     {
         swapBrainLookup.Update(ref state);
         changeDesignLookup.Update(ref state);
+        unitDesignRefLookup.Update(ref state);
+        changeDesignPayloadLookup.Update(ref state);
         undeadLookup.Update(ref state);
 
         BlobAssetReference<UnitLibraryBlob> unitLibrary =
@@ -47,7 +53,9 @@ public partial struct ZombifySystem : ISystem
         {
             swapBrainLookup    = swapBrainLookup,
             changeDesignLookup = changeDesignLookup,
-            undeadLookup       = undeadLookup,
+            unitDesignRefLookup       = unitDesignRefLookup,
+            changeDesignPayloadLookup = changeDesignPayloadLookup,
+            undeadLookup      = undeadLookup,
             unitLibrary        = unitLibrary,
             skinPaletteGroup   = skinPaletteGroup,
             zombiePaletteTag   = zombiePaletteTag,
@@ -63,6 +71,8 @@ public partial struct ZombifyJob : IJobEntity
 {
     public ComponentLookup<SwapBrainRequest>    swapBrainLookup;
     public ComponentLookup<ChangeDesignRequest> changeDesignLookup;
+    [ReadOnly] public ComponentLookup<UnitDesignRef> unitDesignRefLookup;
+    public ComponentLookup<ChangeDesignRequestPayload> changeDesignPayloadLookup;
     public ComponentLookup<Undead>              undeadLookup;
     [ReadOnly] public BlobAssetReference<UnitLibraryBlob> unitLibrary;
     public FixedString32Bytes skinPaletteGroup;
@@ -109,20 +119,24 @@ public partial struct ZombifyJob : IJobEntity
         swapBrainLookup[entity] = new SwapBrainRequest { newUnit = targetUnitType };
         swapBrainLookup.SetComponentEnabled(entity, true);
 
-        if (changeDesignLookup.HasComponent(entity))
+        if (changeDesignLookup.HasComponent(entity) && unitDesignRefLookup.HasComponent(entity))
         {
-            ChangeDesignRequest changeDesignRequest = new ChangeDesignRequest
+            Entity designEntity = unitDesignRefLookup[entity].designEntity;
+            if (changeDesignPayloadLookup.HasComponent(designEntity))
             {
-                alternateColorMode = AlternateColorMode.Enable,
-            };
-            changeDesignRequest.paletteChanges.Add(new PaletteEntry
-            {
-                group = skinPaletteGroup,
-                tag   = zombiePaletteTag,
-            });
+                ChangeDesignRequestPayload changeDesignPayload = new ChangeDesignRequestPayload
+                {
+                    alternateColorMode = AlternateColorMode.Enable,
+                };
+                changeDesignPayload.paletteChanges.Add(new PaletteEntry
+                {
+                    group = skinPaletteGroup,
+                    tag   = zombiePaletteTag,
+                });
 
-            changeDesignLookup[entity] = changeDesignRequest;
-            changeDesignLookup.SetComponentEnabled(entity, true);
+                changeDesignPayloadLookup[designEntity] = changeDesignPayload;
+                changeDesignLookup.SetComponentEnabled(entity, true);
+            }
         }
 
         if (undeadLookup.HasComponent(entity))

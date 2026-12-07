@@ -3,7 +3,8 @@ using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 
-// Runtime re-skin consumer. Reads ChangeDesignRequest (enabled-only): applies the palette shifts
+// Runtime re-skin consumer. Reads the root ChangeDesignRequest flag (enabled-only) and the payload on the
+// design entity: applies the palette shifts
 // (shape tags + alternate-colour mode) to CharacterPalette and the explicit shape overrides to
 // PersistedDesign so the new look persists, then re-derives EVERY design-driven slice + colour
 // through the blobs and fans it to the child quads (a palette shift touches many parts at once —
@@ -18,6 +19,9 @@ public partial struct DesignChangeSystem : ISystem
     private ComponentLookup<BodyPartTint>            _baseTintLookup;
     private ComponentLookup<BodyPartSecondaryTint>   _secondaryTintLookup;
     private ComponentLookup<BodyPartTertiaryTint>    _tertiaryTintLookup;
+    private ComponentLookup<PersistedDesign>         _persistedDesignLookup;
+    private ComponentLookup<CharacterPalette>        _paletteLookup;
+    private ComponentLookup<ChangeDesignRequestPayload> _payloadLookup;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -29,6 +33,9 @@ public partial struct DesignChangeSystem : ISystem
         _baseTintLookup      = state.GetComponentLookup<BodyPartTint>(false);
         _secondaryTintLookup = state.GetComponentLookup<BodyPartSecondaryTint>(false);
         _tertiaryTintLookup  = state.GetComponentLookup<BodyPartTertiaryTint>(false);
+        _persistedDesignLookup = state.GetComponentLookup<PersistedDesign>(false);
+        _paletteLookup         = state.GetComponentLookup<CharacterPalette>(false);
+        _payloadLookup         = state.GetComponentLookup<ChangeDesignRequestPayload>(true);
     }
 
     [BurstCompile]
@@ -43,34 +50,53 @@ public partial struct DesignChangeSystem : ISystem
         _baseTintLookup.Update(ref state);
         _secondaryTintLookup.Update(ref state);
         _tertiaryTintLookup.Update(ref state);
+        _persistedDesignLookup.Update(ref state);
+        _paletteLookup.Update(ref state);
+        _payloadLookup.Update(ref state);
 
         // Main-thread ComponentLookup writes below conflict with toolkit presentation jobs reading
         // these same components still in flight from a prior frame — complete the input dependency
         // before writing.
         state.CompleteDependency();
 
-        foreach ((RefRW<PersistedDesign> persistedDesign, RefRW<CharacterPalette> palette, RefRO<ChangeDesignRequest> changeRequest, DynamicBuffer<BodyPart> parts, Entity entity) in
-            SystemAPI.Query<RefRW<PersistedDesign>, RefRW<CharacterPalette>, RefRO<ChangeDesignRequest>,
-                DynamicBuffer<BodyPart>>()
+        foreach ((RefRO<UnitDesignRef> unitDesignRef, DynamicBuffer<BodyPart> parts, Entity entity) in
+            SystemAPI.Query<RefRO<UnitDesignRef>, DynamicBuffer<BodyPart>>()
+                .WithAll<ChangeDesignRequest>()
                 .WithEntityAccess())
         {
-            FixedList512Bytes<PaletteEntry> paletteChanges = changeRequest.ValueRO.paletteChanges;
+            Entity designEntity = unitDesignRef.ValueRO.designEntity;
+            if (!_persistedDesignLookup.HasComponent(designEntity)
+                || !_paletteLookup.HasComponent(designEntity)
+                || !_payloadLookup.HasComponent(designEntity))
+            {
+                SystemAPI.SetComponentEnabled<ChangeDesignRequest>(entity, false);
+                continue;
+            }
+
+            ChangeDesignRequestPayload changeRequest = _payloadLookup[designEntity];
+            PersistedDesign persistedDesign = _persistedDesignLookup[designEntity];
+            CharacterPalette palette = _paletteLookup[designEntity];
+
+            FixedList512Bytes<PaletteEntry> paletteChanges = changeRequest.paletteChanges;
             for (int changeIndex = 0; changeIndex < paletteChanges.Length; changeIndex++)
-                DesignApplyUtil.SetTag(ref palette.ValueRW.groups, paletteChanges[changeIndex].group, paletteChanges[changeIndex].tag);
+                DesignApplyUtil.SetTag(ref palette.groups, paletteChanges[changeIndex].group, paletteChanges[changeIndex].tag);
 
-            FixedList128Bytes<ShapeOverride> shapeOverrides = changeRequest.ValueRO.shapeOverrides;
+            FixedList128Bytes<ShapeOverride> shapeOverrides = changeRequest.shapeOverrides;
             for (int overrideIndex = 0; overrideIndex < shapeOverrides.Length; overrideIndex++)
-                DesignApplyUtil.UpsertShape(ref persistedDesign.ValueRW.slots, shapeOverrides[overrideIndex].target, shapeOverrides[overrideIndex].shapeIndex);
+                DesignApplyUtil.UpsertShape(ref persistedDesign.slots, shapeOverrides[overrideIndex].target, shapeOverrides[overrideIndex].shapeIndex);
 
-            if (changeRequest.ValueRO.alternateColorMode == AlternateColorMode.Enable)
-                palette.ValueRW.useAlternateColors = 1;
-            else if (changeRequest.ValueRO.alternateColorMode == AlternateColorMode.Disable)
-                palette.ValueRW.useAlternateColors = 0;
+            if (changeRequest.alternateColorMode == AlternateColorMode.Enable)
+                palette.useAlternateColors = 1;
+            else if (changeRequest.alternateColorMode == AlternateColorMode.Disable)
+                palette.useAlternateColors = 0;
+
+            _persistedDesignLookup[designEntity] = persistedDesign;
+            _paletteLookup[designEntity] = palette;
 
             DesignApplyUtil.ApplyDesign(
                 parts,
-                persistedDesign.ValueRO.slots,
-                palette.ValueRO,
+                persistedDesign.slots,
+                palette,
                 ref library.library.Value,
                 ref colorLibrary.blob.Value,
                 ref _restPoseLookup,
@@ -83,8 +109,8 @@ public partial struct DesignChangeSystem : ISystem
                 ComponentLookup<MergedGroupDesignSlot> groupDesignSlotLookup = SystemAPI.GetComponentLookup<MergedGroupDesignSlot>(true);
                 DesignApplySystem.ApplyDesignColourToMergedGroups(
                     SystemAPI.GetBuffer<MergedGroupRef>(entity),
-                    persistedDesign.ValueRO.slots,
-                    palette.ValueRO,
+                    persistedDesign.slots,
+                    palette,
                     ref library.library.Value,
                     ref colorLibrary.blob.Value,
                     ref groupDesignSlotLookup,

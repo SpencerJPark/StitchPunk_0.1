@@ -6,7 +6,8 @@ using UnityEngine;
 
 // Root of a character rig. Replaces AnimatorAuthoring + Ragdoll2DAuthoring (root config) +
 // DesignAuthoring in a single component on the body root:
-//   • design state → RandomizeDesign + PersistedDesign + CharacterPalette + ChangeDesignRequest,
+//   • design state on a linked design entity (PersistedDesign, CharacterPalette, payload, RandomTagOption); root keeps
+//     RandomizeDesign + ChangeDesignRequest flag + UnitDesignRef,
 //   • an empty BodyPart buffer that CharacterRigBakingSystem / BodyPartInitSystem fill from descendants.
 // Animation and ragdoll baking (starting layers, AnimationCommand buffer, RagdollActor/RagdollLaunch)
 // is the toolkit's own ActorAuthoring component, added directly to the rig root alongside this one —
@@ -36,7 +37,7 @@ public class CharacterRigAuthoring : MonoBehaviour
         public List<string> tags = new();
     }
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<CharacterRigAuthoring>
     {
         public override void Bake(CharacterRigAuthoring authoring)
@@ -58,13 +59,18 @@ public class CharacterRigAuthoring : MonoBehaviour
             // --- Design ---
             AddComponent<RandomizeDesign>(entity);
             SetComponentEnabled<RandomizeDesign>(entity, true);
-            AddComponent(entity, new PersistedDesign());
-            AddComponent(entity, new CharacterPalette());
             AddComponent<ChangeDesignRequest>(entity);
             SetComponentEnabled<ChangeDesignRequest>(entity, false);
 
+            // Design state lives off the root to save root chunk memory; it rides in the root's LinkedEntityGroup.
+            Entity designEntity = CreateAdditionalEntity(TransformUsageFlags.None, false, "Design");
+            AddComponent(entity, new UnitDesignRef { designEntity = designEntity });
+            AddComponent(designEntity, new PersistedDesign());
+            AddComponent(designEntity, new CharacterPalette());
+            AddComponent(designEntity, new ChangeDesignRequestPayload());
+
             // Authoring-decided random roll pool: one entry per (group, tag) a spawn may roll.
-            DynamicBuffer<RandomTagOption> randomTagOptions = AddBuffer<RandomTagOption>(entity);
+            DynamicBuffer<RandomTagOption> randomTagOptions = AddBuffer<RandomTagOption>(designEntity);
             foreach (RandomTagGroup tagGroup in authoring.randomTags)
             {
                 if (tagGroup == null || string.IsNullOrEmpty(tagGroup.group)) continue;

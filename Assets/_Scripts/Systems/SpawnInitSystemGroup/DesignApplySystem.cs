@@ -20,6 +20,8 @@ public partial struct DesignApplySystem : ISystem
     private ComponentLookup<BodyPartSecondaryTint>   _secondaryTintLookup;
     private ComponentLookup<BodyPartTertiaryTint>    _tertiaryTintLookup;
     private ComponentLookup<MergedGroupDesignSlot>   _groupDesignSlotLookup;
+    private ComponentLookup<PersistedDesign>         _persistedDesignLookup;
+    private ComponentLookup<CharacterPalette>        _paletteLookup;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -32,6 +34,8 @@ public partial struct DesignApplySystem : ISystem
         _secondaryTintLookup = state.GetComponentLookup<BodyPartSecondaryTint>(false);
         _tertiaryTintLookup  = state.GetComponentLookup<BodyPartTertiaryTint>(false);
         _groupDesignSlotLookup = state.GetComponentLookup<MergedGroupDesignSlot>(true);
+        _persistedDesignLookup = state.GetComponentLookup<PersistedDesign>(true);
+        _paletteLookup         = state.GetComponentLookup<CharacterPalette>(true);
     }
 
     [BurstCompile]
@@ -46,20 +50,26 @@ public partial struct DesignApplySystem : ISystem
         _baseTintLookup.Update(ref state);
         _secondaryTintLookup.Update(ref state);
         _tertiaryTintLookup.Update(ref state);
+        _persistedDesignLookup.Update(ref state);
+        _paletteLookup.Update(ref state);
 
         // Main-thread ComponentLookup writes below conflict with toolkit presentation jobs reading
         // these same components still in flight from a prior frame — complete the input dependency
         // before writing.
         state.CompleteDependency();
 
-        foreach ((DynamicBuffer<BodyPart> parts, RefRO<PersistedDesign> persistedDesign, RefRO<CharacterPalette> palette) in
-            SystemAPI.Query<DynamicBuffer<BodyPart>, RefRO<PersistedDesign>, RefRO<CharacterPalette>>()
+        foreach ((DynamicBuffer<BodyPart> parts, RefRO<UnitDesignRef> unitDesignRef) in
+            SystemAPI.Query<DynamicBuffer<BodyPart>, RefRO<UnitDesignRef>>()
                 .WithAll<NewlySpawned>())
         {
+            Entity designEntity = unitDesignRef.ValueRO.designEntity;
+            if (!_persistedDesignLookup.HasComponent(designEntity) || !_paletteLookup.HasComponent(designEntity))
+                continue;
+
             DesignApplyUtil.ApplyDesign(
                 parts,
-                persistedDesign.ValueRO.slots,
-                palette.ValueRO,
+                _persistedDesignLookup[designEntity].slots,
+                _paletteLookup[designEntity],
                 ref library.library.Value,
                 ref colorLibrary.blob.Value,
                 ref _restPoseLookup,
@@ -69,14 +79,18 @@ public partial struct DesignApplySystem : ISystem
         }
 
         _groupDesignSlotLookup.Update(ref state);
-        foreach ((DynamicBuffer<MergedGroupRef> mergedGroups, RefRO<PersistedDesign> persistedDesign, RefRO<CharacterPalette> palette) in
-            SystemAPI.Query<DynamicBuffer<MergedGroupRef>, RefRO<PersistedDesign>, RefRO<CharacterPalette>>()
+        foreach ((DynamicBuffer<MergedGroupRef> mergedGroups, RefRO<UnitDesignRef> unitDesignRef) in
+            SystemAPI.Query<DynamicBuffer<MergedGroupRef>, RefRO<UnitDesignRef>>()
                 .WithAll<NewlySpawned>())
         {
+            Entity designEntity = unitDesignRef.ValueRO.designEntity;
+            if (!_persistedDesignLookup.HasComponent(designEntity) || !_paletteLookup.HasComponent(designEntity))
+                continue;
+
             ApplyDesignColourToMergedGroups(
                 mergedGroups,
-                persistedDesign.ValueRO.slots,
-                palette.ValueRO,
+                _persistedDesignLookup[designEntity].slots,
+                _paletteLookup[designEntity],
                 ref library.library.Value,
                 ref colorLibrary.blob.Value,
                 ref _groupDesignSlotLookup,

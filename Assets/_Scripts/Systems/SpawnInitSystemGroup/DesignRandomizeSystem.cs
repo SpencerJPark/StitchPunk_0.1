@@ -12,12 +12,19 @@ using Unity.Mathematics;
 [UpdateBefore(typeof(MinionRestoreApplySystem))]
 public partial struct DesignRandomizeSystem : ISystem
 {
+    private BufferLookup<RandomTagOption>     _randomTagLookup;
+    private ComponentLookup<CharacterPalette> _paletteLookup;
+    private ComponentLookup<PersistedDesign>  _persistedDesignLookup;
+
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
         state.RequireForUpdate<GameSceneTag>();
         state.RequireForUpdate<PartLibrary>();
         state.RequireForUpdate<ColorPaletteLibrary>();
+        _randomTagLookup       = state.GetBufferLookup<RandomTagOption>(true);
+        _paletteLookup         = state.GetComponentLookup<CharacterPalette>(false);
+        _persistedDesignLookup = state.GetComponentLookup<PersistedDesign>(false);
     }
 
     [BurstCompile]
@@ -28,12 +35,19 @@ public partial struct DesignRandomizeSystem : ISystem
         if (!library.library.IsCreated || !colorLibrary.blob.IsCreated)
             return;
 
+        _randomTagLookup.Update(ref state);
+        _paletteLookup.Update(ref state);
+        _persistedDesignLookup.Update(ref state);
+
         uint seedBase = (uint)(SystemAPI.Time.ElapsedTime * 1000.0) + 1u; // never 0
         state.Dependency = new DesignRandomizeJob
         {
-            seedBase     = seedBase,
-            library      = library.library,
-            colorLibrary = colorLibrary.blob,
+            seedBase               = seedBase,
+            library                = library.library,
+            colorLibrary           = colorLibrary.blob,
+            randomTagLookup        = _randomTagLookup,
+            paletteLookup          = _paletteLookup,
+            persistedDesignLookup  = _persistedDesignLookup,
         }.ScheduleParallel(state.Dependency);
     }
 }
@@ -46,14 +60,31 @@ public partial struct DesignRandomizeJob : IJobEntity
     [ReadOnly] public BlobAssetReference<PartLibraryBlob> library;
     [ReadOnly] public BlobAssetReference<ColorPaletteLibraryBlob> colorLibrary;
 
+    [ReadOnly] public BufferLookup<RandomTagOption> randomTagLookup;
+    // Each design entity belongs to exactly one root, so parallel writes never alias.
+    [NativeDisableParallelForRestriction] public ComponentLookup<CharacterPalette> paletteLookup;
+    [NativeDisableParallelForRestriction] public ComponentLookup<PersistedDesign> persistedDesignLookup;
+
     public void Execute(
         [EntityIndexInQuery] int indexInQuery,
         in DynamicBuffer<BodyPart> parts,
-        in DynamicBuffer<RandomTagOption> randomTags,
-        ref CharacterPalette palette,
-        ref PersistedDesign persistedDesign,
+        in UnitDesignRef unitDesignRef,
         EnabledRefRW<RandomizeDesign> randomizeDesignEnabled)
     {
+        Entity designEntity = unitDesignRef.designEntity;
+        if (!randomTagLookup.HasBuffer(designEntity)
+            || !paletteLookup.HasComponent(designEntity)
+            || !persistedDesignLookup.HasComponent(designEntity))
+        {
+            // Disabled so a design-less root does not retry every frame.
+            randomizeDesignEnabled.ValueRW = false;
+            return;
+        }
+
+        DynamicBuffer<RandomTagOption> randomTags = randomTagLookup[designEntity];
+        CharacterPalette palette = paletteLookup[designEntity];
+        PersistedDesign persistedDesign = persistedDesignLookup[designEntity];
+
         Random random = Random.CreateFromIndex(seedBase + (uint)indexInQuery);
 
         palette.groups.Clear();
@@ -120,6 +151,8 @@ public partial struct DesignRandomizeJob : IJobEntity
             persistedDesign.slots.Add(new DesignSlot { target = (int)parts[partIndex].target, shapeIndex = offset });
         }
 
+        paletteLookup[designEntity] = palette;
+        persistedDesignLookup[designEntity] = persistedDesign;
         randomizeDesignEnabled.ValueRW = false;
     }
 

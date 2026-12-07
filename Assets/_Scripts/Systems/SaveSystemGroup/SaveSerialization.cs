@@ -23,26 +23,13 @@ public static class SaveSerialization
     public static EntityRecord WriteEntity(EntityManager entityManager, Entity entity, string role)
     {
         List<ComponentRecord> records = new List<ComponentRecord>();
+        HashSet<Type> recordedTypes = new HashSet<Type>();
 
-        foreach (PersistRegistry.SaveableType saveable in PersistRegistry.SaveableTypes)
-        {
-            if (!entityManager.HasComponent(entity, saveable.componentType))
-                continue;
+        AppendSaveableComponentRecords(entityManager, entity, records, recordedTypes);
 
-            object boxed = ClosedGet(saveable.managedType).Invoke(entityManager, new object[] { entity });
-            int size = SizeOf(saveable.managedType);
-            byte[] bytes = StructToBytes(boxed, size);
-
-            bool enabled = !saveable.isEnableable
-                || entityManager.IsComponentEnabled(entity, saveable.componentType);
-
-            records.Add(new ComponentRecord
-            {
-                type    = saveable.managedType.AssemblyQualifiedName,
-                enabled = enabled,
-                data    = Convert.ToBase64String(bytes),
-            });
-        }
+        // Design data lives on the linked design entity; the record stays per-root so old saves still load.
+        if (TryGetDesignEntity(entityManager, entity, out Entity designEntity))
+            AppendSaveableComponentRecords(entityManager, designEntity, records, recordedTypes);
 
         return new EntityRecord
         {
@@ -51,11 +38,50 @@ public static class SaveSerialization
         };
     }
 
+    private static void AppendSaveableComponentRecords(
+        EntityManager entityManager, Entity source, List<ComponentRecord> records, HashSet<Type> recordedTypes)
+    {
+        foreach (PersistRegistry.SaveableType saveable in PersistRegistry.SaveableTypes)
+        {
+            if (!entityManager.HasComponent(source, saveable.componentType))
+                continue;
+            if (!recordedTypes.Add(saveable.managedType))
+                continue;
+
+            object boxed = ClosedGet(saveable.managedType).Invoke(entityManager, new object[] { source });
+            int size = SizeOf(saveable.managedType);
+            byte[] bytes = StructToBytes(boxed, size);
+
+            bool enabled = !saveable.isEnableable
+                || entityManager.IsComponentEnabled(source, saveable.componentType);
+
+            records.Add(new ComponentRecord
+            {
+                type    = saveable.managedType.AssemblyQualifiedName,
+                enabled = enabled,
+                data    = Convert.ToBase64String(bytes),
+            });
+        }
+    }
+
+    private static bool TryGetDesignEntity(EntityManager entityManager, Entity root, out Entity designEntity)
+    {
+        designEntity = Entity.Null;
+        if (!entityManager.Exists(root) || !entityManager.HasComponent<UnitDesignRef>(root))
+            return false;
+
+        designEntity = entityManager.GetComponentData<UnitDesignRef>(root).designEntity;
+        return entityManager.Exists(designEntity);
+    }
+
     // Records with an unresolvable type or a component the entity lacks are skipped, so old saves still load.
+    // A component the root lacks but its linked design entity has is applied to the design entity.
     public static void ApplyEntity(EntityManager entityManager, Entity entity, EntityRecord record)
     {
         if (record?.components == null)
             return;
+
+        bool hasDesignEntity = TryGetDesignEntity(entityManager, entity, out Entity designEntity);
 
         foreach (ComponentRecord component in record.components)
         {
@@ -66,8 +92,14 @@ public static class SaveSerialization
             }
 
             ComponentType componentType = ComponentType.ReadWrite(type);
+            Entity target = entity;
             if (!entityManager.HasComponent(entity, componentType))
-                continue; // entity archetype no longer carries this component
+            {
+                if (hasDesignEntity && entityManager.HasComponent(designEntity, componentType))
+                    target = designEntity;
+                else
+                    continue; // entity archetype no longer carries this component
+            }
 
             byte[] bytes = Convert.FromBase64String(component.data);
             int size = SizeOf(type);
@@ -79,10 +111,10 @@ public static class SaveSerialization
             }
 
             object boxed = BytesToStruct(type, bytes);
-            ClosedSet(type).Invoke(entityManager, new object[] { entity, boxed });
+            ClosedSet(type).Invoke(entityManager, new object[] { target, boxed });
 
             if (typeof(IEnableableComponent).IsAssignableFrom(type))
-                entityManager.SetComponentEnabled(entity, componentType, component.enabled);
+                entityManager.SetComponentEnabled(target, componentType, component.enabled);
         }
     }
 

@@ -2,8 +2,8 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
-// Static per-part config lives in the PartLibrary blob; the root carries only the rolled shape per
-// part (PersistedDesign) and the character colours (CharacterPalette, in BodyPartComponents.cs).
+// The design entity (UnitDesignRef.designEntity) carries PersistedDesign, CharacterPalette, ChangeDesignRequestPayload
+// and the RandomTagOption buffer; the root keeps BodyPart, RandomizeDesign and the ChangeDesignRequest flag.
 
 // Shape offset within the part's tag pool, so a tag swap keeps the shape. Colour lives in CharacterPalette.
 public struct DesignSlot
@@ -32,17 +32,27 @@ public enum AlternateColorMode : byte
     Disable,    // back to the primary colours (revert)
 }
 
-// Enable it to re-skin; DesignChangeSystem upserts into CharacterPalette / PersistedDesign, re-applies, then disables it.
-// Zombify = paletteChanges { "Skin", "Zombie" } + alternateColorMode Enable. Not IPersist: only the upserted state is saved.
-public struct ChangeDesignRequest : IComponentData, IEnableableComponent
+// Root-side one-shot flag; the change itself is ChangeDesignRequestPayload on UnitDesignRef.designEntity.
+// Write the payload first, then enable this. DesignChangeSystem applies it and disables the flag.
+public struct ChangeDesignRequest : IComponentData, IEnableableComponent { }
+
+// Lives on the design entity. Zombify = paletteChanges { "Skin", "Zombie" } + alternateColorMode Enable. Not IPersist.
+public struct ChangeDesignRequestPayload : IComponentData
 {
     public FixedList512Bytes<PaletteEntry> paletteChanges;
     public FixedList128Bytes<ShapeOverride> shapeOverrides;
     public AlternateColorMode alternateColorMode;
 }
 
+// On the unit root. The design entity is a baker additional entity in the root's LinkedEntityGroup, so it is
+// instantiated, remapped and destroyed with the root. Not IPersist (holds an Entity).
+public struct UnitDesignRef : IComponentData
+{
+    public Entity designEntity;
+}
+
 // Tags a random spawn may roll, per group. Designs whose tag is in no entry (e.g. "Zombie") are reachable only via ChangeDesignRequest.
-[InternalBufferCapacity(8)]
+[InternalBufferCapacity(0)]
 public struct RandomTagOption : IBufferElementData
 {
     public FixedString32Bytes group;
