@@ -13,6 +13,7 @@ Component files are **pure data structs**. No methods, no logic, no Unity API ca
 
 - `IComponentData` — single value or small fixed set of values on an entity.
 - `IBufferElementData` — variable-length list on an entity (e.g. `ActionOption` buffer for scored actions).
+  - **Capacity rule (Citizen Entity Layout M2, 2026-12-07):** a buffer on a unit root gets an explicit `[InternalBufferCapacity(n)]` sized to its measured live length — the default (128 bytes / element size) burns root chunk space on every unit. Use 0 when the live length is usually 0 or already spills to the heap; measure with `Stitch Punk/Diagnostics/Dump Unit Entity Layout`. `UnitEntityLayoutRatchet` logs an error on Play if root bytes or chunk capacity regress past its constants.
 - `IEnableableComponent` — tag or component that can be toggled on/off without structural change. Prefer this over adding/removing when the component will toggle frequently.
 - Group related components in one file (e.g. `UtilityAiComponents.cs`, `UnitComponents.cs`).
 - Never put helper methods or logic inside a component. If you need a helper, put it in the matching `Utils/` file.
@@ -175,11 +176,20 @@ BodyPart (buffer, capacity 32, on the root)   -- replaces AnimatorTarget
 BodyPartInfo (on each part child)             -- replaces AnimationTargetTag
     AnimationTarget target; PartDefId partDef; BodyPartFlags flags
 
-CharacterPalette (IPersist, on the root)
+Design entity (2026-12-07, Citizen Entity Layout P1) — design data is OFF the unit root, on a baker
+additional entity ("Design", no transform) in the root's LinkedEntityGroup, reached via the root's
+UnitDesignRef { Entity designEntity }. It holds PersistedDesign, CharacterPalette,
+ChangeDesignRequestPayload and DynamicBuffer<RandomTagOption>. The root keeps BodyPart, RandomizeDesign,
+the empty ChangeDesignRequest flag and UnitDesignRef. Readers hop through UnitDesignRef with lookups.
+SaveSerialization writes/applies the design entity's IPersist components inside the root's record, so
+the save format did not change. Instantiate and the moment snapshot remap UnitDesignRef (LinkedEntityGroup).
+
+CharacterPalette (IPersist, on the design entity)
     FixedList512Bytes<PaletteEntry> groups   — active SHAPE tag per free-text group (e.g. "Skin"→"Tan")
     FixedList64Bytes<ColorChoice>   colors   — rolled COLOUR index per ColorPaletteType (palette = sharing group)
     byte useAlternateColors                  — 1 = every palette entry shows its ALTERNATIVE (zombie) variant
-    Zombify = ChangeDesignRequest{ paletteChanges("Skin"→"Zombie") + alternateColorMode = Enable };
+    Zombify = ChangeDesignRequestPayload{ paletteChanges("Skin"→"Zombie") + alternateColorMode = Enable }
+              on the design entity, then enable the root's ChangeDesignRequest flag;
     parts re-derive shape slices + palette colours through DesignApplyUtil.ApplyDesign — rolled
     identity is kept (pale skin → its corresponding pale-zombie alternative).
 
