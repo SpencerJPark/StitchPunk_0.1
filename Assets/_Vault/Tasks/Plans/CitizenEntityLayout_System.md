@@ -1,6 +1,6 @@
 ---
 title: Citizen Entity Layout
-status: plan, decisions open
+status: building, Phase 0
 created: 2026-12-07
 area: Units, Animation Toolkit
 ---
@@ -263,13 +263,16 @@ with its own editor surface.
   compared pixel for pixel in `TestArea`.
 - Numbers: the table in section 3.4 re-measured after every phase.
 
-## 8. Open decisions
+## 8. Decisions (all settled by the owner, 2026-12-07; do not re-ask)
 
-- [ ] **D1** Cold design data: a design entity per citizen (recommended), or heap buffers on the root.
-- [ ] **D2** Buffer capacity rule in M2 (recommended: accept).
-- [ ] **D3** Health bar: made only while damaged or selected (recommended), or one always-present entity.
-- [ ] **D4** Selection ring: pooled (recommended), or left on the citizen.
-- [ ] **D5** Head and body on shared sheets (E4, E5): go, and when. This is the only decision that needs art.
-- [ ] **D6** Eyes and Mouth: stay as two layered entities (recommended for the first pass), or sheet-cell tracks.
-- [x] **D8** Head colours: three tints (hair, skin, bloody mouth); all other colours sampled from the textures. Arrays, not an atlas. Settled 2026-12-07.
-- [ ] **D7** Order: recommended 0, then 1 + 2 + 3 in parallel, then decide 4 from the new numbers.
+- [x] **D1** Cold design data moves to a design entity per citizen.
+- [x] **D2** Buffer capacity rule in M2 accepted; exact sizes come from measured lengths in the build.
+- [x] **D3** Health bar is made on demand: one entity, only while the unit is damaged or selected.
+- [x] **D4** Selection ring is pooled, not carried by every citizen.
+- [x] **D5** Head on one shared texture array: **go, head only.** The body stays four groups (E5 is not built).
+- [x] **D6** Eyes and Mouth stay two layered entities riding the head bone in the first pass.
+- [x] **D7** Order: Phase 0, then Phases 1, 2 and 3 in parallel worktrees, then Phase 4 (head).
+- [x] **D8** Head colours: three tints (hair, skin, bloody mouth); all other colours sampled from the textures.
+      Arrays, not an atlas.
+
+## 9. Build log
