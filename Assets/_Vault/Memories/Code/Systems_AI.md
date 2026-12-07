@@ -340,3 +340,10 @@ Backquote debug panel → "Unit inspector" toggle (off by default). Click a unit
 - `UtilityActions` is filled only on think ticks (about 1 frame in 6), so the reader keeps the last non-empty options table and the panel shows its age.
 - The gate reports CS0246/CS1061 for a brand-new Components type until Unity recompiles; refresh the Editor, then rerun it.
 - `run_tests` with `test_names` returned 0 tests for global-namespace fixtures; use `group_names: ["FixtureName"]`.
+
+## Faction spatial index (2026-12-07)
+
+- **"Nearest unit of faction X" goes through `FactionSpatialIndex`, not `FactionRegistry`.** `FactionSpatialIndexSystem` (GameManager group) rebuilds it each frame: living units keyed by `FactionSpatialIndexMath.KeyOf(faction, cell)`, 5 m cells, each entry carrying the position, so a search needs no `Dead` or `LocalTransform` lookup. `SocialAwarenessSystem` and `EnemyAwarenessSystem` use it; copy their ring loop (nearest cells first, stop when `NearestPossibleDistanceInRing` passes the best found).
+- **Keys can collide:** a reader checks `entry.faction` and `entry.cell` before trusting an entry.
+- **Why:** the whole-faction scan was 4.67 ms at 500 citizens against 0.14 after (ledger `Tasks/Plans/BigWorldPerformance_Run_Ledger.md`, entry 12).
+- **Not converted:** Retreat, Drunk, AllyAlert, RangedAttack still read `FactionRegistry`. A PlayMode fixture that runs a converted system must create the `FactionSpatialIndex` singleton itself, the way `SmartHumanAiTests` builds `FactionRegistry`.

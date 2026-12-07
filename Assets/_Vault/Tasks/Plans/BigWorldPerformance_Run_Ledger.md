@@ -245,3 +245,22 @@ Editor play, PC tier, VSync off, taken after the A115 merge had settled. Frame t
 **Tile-load hitches split (profiler over the entry 8 crossing: 450 m at 20 m/s, 678 frames, median 26.6 ms, worst 141 ms, 75 frames over 55 ms).** Mean of those 75 frames: `EditorLoop` 43.9 ms and `Unity.Entities.Editor.UpdateHierarchySystem` 9.1 ms, both Editor only; `GrassCarpetRenderer.Update` 9.0 ms; `SceneSectionStreamingSystem` 0.4 ms; everything else at its usual size. So about 53 of a typical 83 ms hitch does not exist in a build, and the game's own share is the grass: `RebuildSharedData` runs whenever the set of loaded tiles changes, completes every chunk job, reallocates the cover arrays, rebuilds the materials and bumps `dataVersion`, which makes every ring chunk rebuild over the following frames. Not changed tonight. The fix is to keep chunks that touch no arriving or leaving tile; judge it after the first build run shows what the hitch really is there.
 
 **Crowd at 500, from the A115 session (TestArea, 500 merged citizens, AI and movement on, zero job workers so every figure is whole CPU, Editor).** `MovementSystemGroup` 5.61 ms (Execution 3.03, Routing 1.21, Coordinator 0.79, Follower 0.43); 7.39 ms once the crowd had spread out (Routing 2.89). So the flow-field fix holds at 500. Same run: `SimulationSystemGroup` 28.6 ms, of which `UtilityAwarenessSystemGroup` 11.4 ms, animation toolkit 3.2, transforms 2.4. Awareness is now the largest crowd cost in CPU terms. With 19 workers it hides (`UtilityAISystemGroup` read 0.48 ms on the main thread at 300 in `_BigWorld`), so it matters for the three-core tiers, not for PC. Not profiled per system yet. The same session found that taking the unit root from one to two units a chunk did not move frame time: root capacity is a memory saving, not a CPU one (`Tasks/Plans/CitizenEntityLayout_System.md`, section 9).
+
+## Entry 12: crowd AI and gravity (2026-12-07 morning)
+
+TestArea, 500 cloned citizens (25-wide grid, 1.5 m apart), AI and movement on, zero job workers so each job's time is its whole CPU cost, Editor, 300 frames each, taken once Burst had finished compiling (a recording taken during it showed `ExecuteJobFunction.Invoke` at 8.5 ms and means nothing).
+
+| | Before | After |
+|---|---|---|
+| `SimulationSystemGroup` | 25.85 ms | 17.94 ms |
+| `UtilityAwarenessSystemGroup` | 5.84 | 1.14 |
+| `SocialAwarenessJob` | 4.67 | 0.14 (plus `FactionSpatialIndexSystem` 0.15) |
+| `UnitGravityJob` | 2.02 | 0.46 |
+
+**Social and enemy awareness** scanned every unit of a faction per thinking unit, with a `Dead` and a `LocalTransform` lookup for each (about 90 ns a candidate). `FactionSpatialIndexSystem` (GameManager group) now keeps living units by faction and 5 m cell with their positions; both searches walk cell rings outward and stop once no farther ring can hold a nearer unit. After the change 261 of the 500 were in `Talk`, so partners are still found. `EnemyAwarenessSystem` got the same search and compiles and runs, but no scene has a hostile crowd, so its saving is unmeasured.
+
+**Gravity** cast one physics ray per unit per frame. A unit standing exactly where it last touched ground now probes every 8th update, staggered by entity; anything that moves it or clears `isGrounded` (a throw) probes again at once.
+
+**Left for a crowd, whole CPU at 500:** `ComputeHierarchyLocalToWorldJob` 2.1 ms (the citizen layout plan's), `AStarPathJob` 1.5, `UnitMoverJob` 1.4 to 3.1 (one collider sweep per moving unit; cutting it changes how units collide), `FrustumCullingJob` 1.4, flow-field searches 0.8. Still whole-faction scans: `RetreatAwarenessSystem`, `DrunkAwarenessSystem`, `AllyAlertSystem`, `RangedAttackAwarenessSystem` (they count or test allies rather than take the nearest; three of them are driven by PlayMode fixtures that build a `FactionRegistry` by hand, so converting them means giving those fixtures the index too).
+
+**Seen once:** the first Play session after two branch checkouts logged a Burst `NullReferenceException` from `ZombifySystem` every frame (3.3 ms a frame of logging). It was gone in the next session after a recompile.
