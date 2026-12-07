@@ -27,8 +27,10 @@ It does not have to be universal. It has to be the same steps each time.
 
 ## 2. Owner decisions (2026-12-07, settled, do not re-ask)
 
-- **UPS-D1 Sheet layout.** A variant is a block of 4 consecutive slices: front, left side, back left, back.
-  Right side and back right are the left ones flipped. Six views from four drawings.
+- **UPS-D1 Sheet layout (corrected by the owner the same day, after the sheets were read).** Parts do
+  not all have four drawings. Each part has its own number of drawings per variant, and a view chooses which
+  drawing to show and where to put it. The head has two drawings; the views are made by moving the head,
+  neck and mask and choosing a drawing. See the table in section 4.0.
 - **UPS-D2 Authoring.** One posed prefab per character part object, with a child group per drawn view. The
   owner moves quads in the Scene view; a builder button turns them into data. No new editor window.
 - **UPS-D3 Eyes and mouth.** They become slots inside the head. Clips change their slice. They cannot be
@@ -56,6 +58,22 @@ Calls made by the planner (architecture, recorded here):
 
 ## 4. Data model
 
+### 4.0 What the sheets hold today (read 2026-12-07 from `Assets/Textures/Units/Arrays/`)
+
+| Sheet | Slices | Drawings per variant | Variants | Notes |
+|---|---|---|---|---|
+| Head | 64 | 2 | 32 | second colour area is the mask (mouth and chin region) |
+| Hair | 64 | 4 (front, three-quarter, side, back) | 16 | one block is empty = bald |
+| Facial hair | 64 | 2 | 32 | first pair empty = none |
+| Ear | 16 | 2 (ear from the front, ear from behind) | 8 | |
+| Eyebrow | 16 | 2 | 8 | |
+| Nose | 16 | 1 | 16 | |
+| Eye | 64 | pairs (small, large) | unclear | also holds states: open, angry, squint, shut, dead, heart |
+| Mouth | 64 | 1 | none | 64 free shapes; no variant blocks |
+
+So the number of drawings is a fact of each slot, and "which drawing in this view" is part of the posed
+layout, not a global rule.
+
 ### 4.1 The part sheet set (one asset per character part object)
 
 `PartSheetSet` ScriptableObject, `Assets/_Scripts/Data/Units/PartSheetSet.cs`. Built by the builder, never
@@ -67,23 +85,24 @@ typed by hand except the fields marked "owner".
   - sheet index
   - tint role: `None`, `Skin`, `Hair`, `Accent`, `Second` (owner)
   - `variantCount` (owner): how many variants the sheet holds for this slot
-  - `framesPerView`: 1 for a still part; more for an animated one (blink frames) ← DECISION UPS-Q2
-  - `followsView`: false for a part drawn once and reused in every view
+  - `drawingsPerVariant`: 1, 2, 4, ... read from the sheet (owner)
+  - `clipDriven`: the slice comes from a clip instead (mouth; eyes ← DECISION UPS-Q2)
   - `canBeEmpty` (owner): a random pick may choose "none" (no mustache)
 - `drawnViewCount`: 4 for humans. A simple creature may have 1 or 2.
 - `facingMap[6]`: for each of the six facings, which drawn view and whether the whole object is mirrored.
   Humans: forward (0), left side (1), back left (2), back (3), back right (2, mirrored), right side
   (1, mirrored).
-- `layout[drawnView][slot]`: centre, size, depth, flipped, hidden. Read from the posed prefab.
+- `layout[drawnView][slot]`: centre, size, depth, flipped, hidden, **and which drawing of the variant to
+  show**. All read from the posed prefab: in each view group the owner sets the quad's preview slice to the
+  drawing wanted there.
 
 ### 4.2 Slice rule (one rule for every slot)
 
-`slice = variant * blockSize + drawnView * framesPerView + frame`, where
-`blockSize = (followsView ? drawnViewCount : 1) * framesPerView`.
+`slice = variant * drawingsPerVariant + layout[view][slot].drawing`
 
-This is the toolkit's existing block rule (`ClipSampler.ResolveViewSlice`, `framesPerVariant`), applied per
-slot. `variant` is chosen once per character. `drawnView` comes from facing. `frame` comes from a clip and
-is 0 for still parts.
+`variant` is chosen once per character. `drawing` comes from the posed layout for the current view, so a
+head with two drawings and hair with four both work, and two views may share a drawing. A clip-driven slot
+ignores this and shows the slice its clip names.
 
 ### 4.3 Per-instance data on the part object's entity
 
@@ -128,7 +147,7 @@ before Phase 4. The toolkit owns only "a part has N numbered frame slots"; it kn
 4. Fill the owner fields on the set: tint role, variant count, can-be-empty.
 5. Press Build (menu and a button on the prefab's inspector). It writes the set, the material and the mesh,
    and it **validates**: slot names match across views, sheet depth is at least
-   `variantCount * blockSize`, no more than 8 sheets or 16 slots. It refuses to write on a failure and
+   `variantCount * drawingsPerVariant`, no more than 8 sheets or 16 slots. It refuses to write on a failure and
    says which quad.
 6. The builder renders a contact sheet: six facings across, three random variants down, to
    `Logs/PartSheets/<set>.png`. That picture is the acceptance check.
@@ -197,8 +216,8 @@ After each phase: layout dump, 500-citizen profile, motion sheets, log in sectio
 ## Open decisions
 
 - [ ] **UPS-Q1** Is 16 slots and 8 sheets per object enough for the busiest character planned?
-- [ ] **UPS-Q2** Animated slots: are eye and mouth sheets laid out as view blocks of N frames each (front
-      blink frames, then side blink frames, ...)? How many frames, and do back views have any?
+- [ ] **UPS-Q2** Eyes: what are the pairs (small and large), and which slices are a character's variant
+      against states a clip picks (shut, angry, dead)? Mouth is taken as fully clip-driven.
 - [ ] **UPS-Q3** Layout table storage: pushed to the material at load (simple, one small runtime
       component) or a tiny saved data texture (no runtime step, harder to inspect). Planner leans to the
       data texture; decide at Phase 1 after a probe.
