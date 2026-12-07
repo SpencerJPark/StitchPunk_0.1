@@ -8,6 +8,36 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.70.0] — Merge groups, merged ragdolls and recorded deaths
+
+### Added
+- **Merge groups.** Pieces of a cutout character that share a material can be merged into one mesh on one entity,
+  moved by a baked bone texture instead of being sampled part by part. Make groups in the Rigs tab's new
+  **Merge groups** section (Suggest groups, Add group, Add piece, or pick pieces in the preview) and bake them from
+  the Bake tab's **Merge Groups** card. See `Documentation~/merged-groups.md`.
+- **A merged actor ragdolls without splitting up.** Each ragdoll body writes one bone into a row of a shared
+  pose-row texture, and the first ragdoll frame matches the frame before it. Parts that hang off a merged bone
+  (a head on a merged neck) follow through the fall.
+- **Ragdolls switch off.** `RagdollConfig.maxAwakeSeconds` (default 4) freezes a ragdoll that is still awake: the
+  solver, probes and pose rewrite skip it until `RagdollActor` is switched off. A merged corpse at rest holds its
+  row and costs almost nothing.
+- **Recorded deaths.** The Bake tab's **Deaths** card drops the character through its own ragdoll and writes each
+  fall as a clip (`Death_<direction>_<variant>`), for deaths beyond the number of live ragdolls a game can afford.
+- **`LoopMode.Hold`**: play once and stay active on the last frame. `Once` still ends its layer.
+
+### Changed
+- The three ragdoll buffers no longer reserve chunk space (`InternalBufferCapacity(0)`), which took 5.5 KB off
+  every ragdoll actor's archetype.
+- The physics contact probe ignores the colliders of ragdoll actors, so a unit's own collider no longer shoves
+  its ragdoll bodies.
+
+### Known limits
+- A merge group draws one layer of the actor profile (its VAT driving layer). A clip on another layer does not
+  move merged pieces.
+- The Bake tab's preview does not play merge groups yet.
+- Recorded deaths come from the 2D ragdoll and fall left or right only.
+- A merged mesh ignores a source mesh's submesh base vertex.
+
 ## [0.69.0] — Distance-field baking in the Texture Packer
 
 ### Added

@@ -227,6 +227,28 @@ writing its settled pose every frame regardless, because the animation system re
 transform unconditionally and would otherwise overwrite it. A sleeping ragdoll costs a transform copy,
 not a simulation.
 
+### Freezing
+
+Sleeping waits for the bodies to go quiet, and some rigs never do. `RagdollConfig.maxAwakeSeconds` (default 4)
+is a hard stop: a ragdoll awake that long is marked `RagdollFrozen` and the solver, the contact probes and the
+pose rewrite all skip it. A ragdoll is for the fall, not for lying on the ground. Switching `RagdollActor` off
+(a revive) clears the freeze. Set `maxAwakeSeconds` to 0 to turn the limit off. The freeze is opt-in per actor:
+an actor baked without `RagdollFrozen` is never frozen.
+
+### Merged actors
+
+An actor built from [merge groups](merged-groups.md) ragdolls as one mesh per group. When the ragdoll starts, the
+actor takes one row of the pose-row texture and each body writes its bone into that row; the shader reads the row
+instead of the baked clip. The first ragdoll frame is the same pose the baked clip was showing. A frozen or
+sleeping merged corpse stops writing and keeps its row, so it costs a texture read and nothing else.
+
+The texture has a fixed number of rows. An actor that asks for one when none is free does not ragdoll;
+`ActorPoseRow.row` stays below zero and the game should play a recorded death instead. The row is returned when
+`RagdollActor` switches off.
+
+Parts that are not merged but hang off a merged bone (a head on a merged neck) keep their own body and follow
+correctly through the fall.
+
 ---
 
 ## World collision
@@ -241,6 +263,8 @@ assembly that Unity excludes entirely when the package is not present, so instal
 never drags a physics dependency into your project. The solver names no physics type at all — which is
 also what lets it run in the editor preview, where there is no physics world.
 
+The probe ignores the colliders of other ragdoll actors, so a unit's own capsule does not shove its bodies.
+
 The shipped probe casts **along gravity**. A body falling onto a floor or a ledge is caught; a wall it
 is drifting sideways into is not.
 
@@ -248,7 +272,7 @@ is drifting sideways into is not.
 
 ## Limitations
 
-1. **A VAT/skinned actor does not ragdoll at run time.** Its skeleton exists only as texels in a
+1. **A VAT/skinned actor does not ragdoll at run time**, except through merge groups (see "Merged actors"). Its skeleton exists only as texels in a
    texture — there is no bone entity to move. It authors and previews fully, which is where you judge
    the boxes and limits, but at run time it keeps playing its baked clip. Cutout and transform-track
    parts ragdoll completely.
@@ -258,7 +282,8 @@ is drifting sideways into is not.
    with a genuinely broken address.
 3. **Self-collision is box-vs-box only.** No capsules, no hulls.
 4. **Contact response is linear.** A box does not spin up from landing on its corner.
-5. **A ragdoll has no timeline.** It cannot be keyed, scrubbed, or baked into a clip.
+5. **A ragdoll has no timeline.** It cannot be keyed or scrubbed. The Bake tab's Deaths card can record falls as
+   clips (see [`merged-groups.md`](merged-groups.md)).
 6. **3D mode is unfinished** (see above).
 
 ---

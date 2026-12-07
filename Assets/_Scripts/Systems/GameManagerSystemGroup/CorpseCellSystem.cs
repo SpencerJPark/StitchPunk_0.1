@@ -48,11 +48,14 @@ public partial class CorpseCellSystem : SystemBase
 
         cells.Clear();
 
-        foreach ((RefRO<LocalTransform> transform, RefRO<RagdollState> ragdollState) in
+        foreach ((RefRO<LocalTransform> transform, RefRO<RagdollState> ragdollState, Entity corpseEntity) in
             SystemAPI.Query<RefRO<LocalTransform>, RefRO<RagdollState>>()
-                .WithAll<RagdollActor>())
+                .WithAll<RagdollActor>()
+                .WithEntityAccess())
         {
-            if ((ragdollState.ValueRO.flags & RagdollStateFlags.Sleeping) == 0)
+            // A ragdoll frozen by the awake limit (A115) is settled too, and may never have slept.
+            bool isFrozen = SystemAPI.HasComponent<RagdollFrozen>(corpseEntity) && SystemAPI.IsComponentEnabled<RagdollFrozen>(corpseEntity);
+            if ((ragdollState.ValueRO.flags & RagdollStateFlags.Sleeping) == 0 && !isFrozen)
                 continue;
 
             float3 position = transform.ValueRO.Position;

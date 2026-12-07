@@ -923,3 +923,12 @@ Exit 2 (unknown assembly). Editor scripts outside a package need the Editor comp
 
 ### A job that writes `MaterialMeshInfo` must be complete before the frame renders (2026-12-06)
 Entities Graphics' culling callback runs during rendering, outside the system dependency chain, and schedules `FrustumCullingJob` reading `MaterialMeshInfo`. A system job still writing it (enabled bit included) throws `InvalidOperationException: The previously scheduled job ... writes to ... MaterialMeshInfo` every frame. Each throw aborts culling half way: its TempJob filter is never freed (console: `TempJob leak`, `JobTempAlloc ... 4 frames old`), `SelectLodEnabled` is orphaned, and later `CompleteAllTrackedJobs` or structural changes throw too. `FarViewSmallThingCullSystem` did this while zoomed out and the Editor reached 83 GB. Call `CompleteDependency()` in the same `OnUpdate` that schedules the job. Check: zoom out for a minute and grep the Editor log for `previously scheduled job`.
+
+### A merged citizen shows only Base-layer body clips, and `Once` lets the head pop back (2026-12-07, A115)
+A merge group draws one profile layer. A death clip on Action left the body standing; a `Once` death on Base dropped the sampled head back to rest when the layer finished. Deaths are on Base with `LoopMode.Hold`. Details: [[Systems_Animation]], "Death tiers and merged citizens".
+
+### An animation's `ragdollTrigger` fires no matter who queued the command (2026-12-07, A115)
+Any system that wants a unit dead **without** the live ragdoll must remove the queued Death `PlayAnimation` command before `CommandApplySystem` runs, as `DeathTierSelectionSystem.RemoveQueuedDeathAnimation` does. Filtering `RagdollLaunchInitSystem` alone is not enough.
+
+### Setting `Health.healthAmount = 0` by hand does not kill a unit (2026-12-07)
+`DeathJob` runs on `Dead`. A test or tool must also enable `Dead`.

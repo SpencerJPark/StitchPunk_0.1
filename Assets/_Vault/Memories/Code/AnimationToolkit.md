@@ -1719,3 +1719,17 @@ Traps only; the record is each spec's §7 and HANDOFF §4.
   existing asset so its GUID (and every MeshFilter using it) survives.
 - Drive trap: `execute_code` history is wiped by every domain reload, so `replay` indices from before a recompile are
   gone — and replaying index 0 blind re-ran a tab switch.
+
+## Merge groups, merged ragdolls, recorded deaths (A115, 0.70.0, 2026-12-07) — traps only
+
+Spec and numbers: `Tasks/Verification/A115_MergedVatGroupsAndRagdoll_Spec.md` section 7. User page: `Documentation~/merged-groups.md`.
+
+- **A merge group draws one profile layer** (`VatDriven.layerIndex`, from the anchor target's `vatDrivingLayerIndex`, Base by default). A clip on any other layer does not move merged pieces. Body clips a merged garment must show go on that layer.
+- **`LoopMode.Once` deactivates its layer at the end**; VAT parts hold the last frame but sampled parts fall back to rest. Use `LoopMode.Hold` for a pose that must stay (deaths).
+- **`Mesh.vertices` is empty for a mesh asset saved non-readable.** `MergeGroupMeshBuilder` reads through `Mesh.AcquireReadOnlyMeshData`; a piece with no vertices is a refusal, never an empty mesh.
+- **A merged root body has no node.** Capture and solve take the billboard frame from `MergedRig.visualRoot`'s `LocalToWorld`. `RagdollTransformMath.ComputeWorldTransform` ignores `PostTransformMatrix`; use the `ComputeWorldMatrix*` family for anything under the merged root or a `SocketFollow` follower.
+- **A custom Unity Physics `ICollector<ColliderCastHit>` in the probe never reported a hit.** The probe uses `BoxCastAll` and skips entities with `RagdollRigConfig`.
+- **Stripped pieces carry no `RigPartBinding`.** A group finds its source piece through the baking-only `MergedGroupAnchorPiece`.
+- Pose rows are finite (`PoseRowStore`, 64 bones a row). `ActorPoseRow.row < 0` after a ragdoll request means refused.
+- Kill-frame check recipe: set `RagdollConfig.maxSubstepsPerFrame = 0`, enable `RagdollActor`, one `World.Update()`, diff the two captures. Anything over edge noise is a capture or apply fault.
+- Play test recipe in `TestArea`: disable `UtilityAISystemGroup`, `MinionActionSelectionSystemGroup`, `ActionSelectionSystemGroup`, `StateMachineSystemGroup`; kill with `Health.healthAmount = 0` **and** `SetComponentEnabled<Dead>(true)` (zero health alone does nothing); set `DeathTierConfig.maxLiveRagdolls` to force a tier.

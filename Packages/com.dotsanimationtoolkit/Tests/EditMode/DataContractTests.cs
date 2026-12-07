@@ -523,7 +523,8 @@ namespace DotsAnimationToolkit.Tests.EditMode
                 Field("node", typeof(Entity)),
                 Field("parentBodyIndex", typeof(int)),
                 Field("parameters", typeof(RagdollBodyParams)),
-                Field("state", typeof(RagdollBodyState))
+                Field("state", typeof(RagdollBodyState)),
+                Field("mergedBone", typeof(MergedBone))
             });
 
             // RagdollRestPose's own field-exactness is asserted in
@@ -545,6 +546,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
                 Field("planeOrigin", typeof(float3)),
                 Field("substepAccumulator", typeof(float)),
                 Field("sleepTimer", typeof(float)),
+                Field("awakeSeconds", typeof(float)),
                 Field("flags", typeof(RagdollStateFlags))
             });
 
@@ -654,6 +656,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
                 Field("sleepLinearSpeed", typeof(float)),
                 Field("sleepAngularSpeed", typeof(float)),
                 Field("sleepDelaySeconds", typeof(float)),
+                Field("maxAwakeSeconds", typeof(float)),
                 Field("maxSubstepsPerFrame", typeof(int)),
                 Field("fallbackGroundHeight", typeof(float)),
                 Field("contactProbeRadius", typeof(float))

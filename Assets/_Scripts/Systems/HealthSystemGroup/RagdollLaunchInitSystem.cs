@@ -36,10 +36,12 @@ public partial struct RagdollLaunchInitSystem : ISystem
             SystemAPI.Query<RefRO<Health>, RefRO<LocalTransform>>()
                 .WithAll<Dead>()
                 .WithPresent<RagdollActor>()
-                .WithDisabled<BakedDeath>() // DeathTierSelectionSystem sent these to the baked tier
                 .WithEntityAccess())
         {
             if (!ragdollActorLookup.HasComponent(entity)) continue;
+
+            // DeathTierSelectionSystem sent these to the baked tier. A lookup, not a query filter: a unit baked without BakedDeath must still launch.
+            if (SystemAPI.HasComponent<BakedDeath>(entity) && SystemAPI.IsComponentEnabled<BakedDeath>(entity)) continue;
 
             // Skip if already ragdolling (Dead stays enabled until revived).
             if (ragdollActorLookup.IsComponentEnabled(entity)) continue;

@@ -807,3 +807,67 @@ Open:
 - The Bake tab's preview does not play merged groups ("Nothing baked yet").
 - `MergeGroupMeshBuilder` ignores a submesh's base vertex.
 - A baked death holds its last frame only as long as the Action layer stays active; not yet watched.
+
+### Build log, third Editor block and Wave 5 (2026-12-07, commits 489ee24d, 54b17911 and the close commit)
+
+**Kill frame (section 4.8).** With the solver held at zero substeps, the frame before a kill and the first ragdoll
+frame differ by 1,060 of 360,000 pixels (0.3%, edge pixels). The head defect is fixed (capture and apply walk
+matrices, not `LocalTransform`). With the solver running, the body has already moved by the first drawn frame,
+which is the fall and not a handover fault.
+
+**The baked death tier did not work when first watched. Five defects, all fixed and re-watched:**
+
+- A unit over the budget still got a live ragdoll: `DeathSystem` queues the Death animation and that animation's
+  `ragdollTrigger = Start` switched it on. `DeathTierSelectionSystem` now removes the queued Death command for a
+  unit it sends to the baked tier.
+- The death clips were on the Action layer. **A merge group draws one layer** (its VAT driving layer, Base), so
+  the body stood still. The 24 death animations are now on Base (`CitizenDeathClips` writes them there).
+- `UnitAnimationAssignmentJob` replaced the death with Idle one frame later. It now skips a unit with
+  `BakedDeath` enabled.
+- The fake-ragdoll topple laid the already-collapsed body edge-on. `FakeRagdollPoseSystem` uses no topple for a
+  baked-tier unit that has death clips.
+- When the `Once` clip finished its layer went inactive and the sampled head snapped back to standing height.
+  New **`LoopMode.Hold`** in the toolkit (play once, stay active on the last frame); the death animations use it.
+
+Watched after the fixes: 16 killed with a budget of 4 gives 4 live ragdolls and 12 baked, none both; a baked death
+collapses over 1.5 s and holds, head down. Live ragdolls freeze at 4.0 s.
+
+**Deviation recorded:** "a merge group draws one layer" also means an Action-layer attack does not move merged
+garments on the citizen. Not fixed. The fix that fits the design: the bake skips a clip with no track on any
+member of the group, and the runtime draws the highest active layer whose clip has a range for the group.
+
+**T1 with the real merged form** (same method as Phase 0: `TestArea`, 500 citizens, AI and movement off, zero job
+workers, Editor):
+
+| 500 units | Entities | Toolkit animation (ms) | TransformSystemGroup (ms) | Sum (ms) |
+|---|---|---|---|---|
+| Layered (Phase 0) | 19,894 | 4.50 | 6.27 | 10.77 |
+| Merged stand-in (Phase 0) | 12,394 | 1.51 | 1.69 | 3.20 |
+| **Merged, real** | 12,812 | 4.32 | 3.41 | 7.73 |
+
+- **Saving 28%** of animation plus transform CPU against the 20% gate. It passes, but it is far short of the 70%
+  the stand-in predicted. Transform cost fell as predicted; **toolkit animation cost did not fall** (4.32 against
+  4.50) although only 4 parts a unit are still sampled (2,000 `TargetPose`). Which toolkit system holds the time
+  was not found: per-system recorders read zero with zero workers. One sample of 20 frames; Phase 0 saw 25%
+  run-to-run spread. **Open, and the first thing to look at next.**
+- 4,500 `RigPartBinding` entities remain for 500 units (9 a unit): the five group entities and four sampled parts.
+
+**200 corpses at rest** (200 of the 500 ragdolled, all frozen at 4.0 s, 200 pose rows in use): ragdoll group
+0.78 ms a frame all-CPU, against 0.40 ms with no ragdolls and against about 10.9 ms for 200 sleeping layered
+corpses (Phase 0: 27.2 ms for 500). Toolkit and transform cost did not change while they fell or after.
+
+**Not measured:** the 100 against 100 fight (needs the AI groups on, which hide animation cost behind
+`DStarLiteSystem`), draw calls with the merged form, and a player build.
+
+**Tests.** EditMode 1,573 of 1,573. PlayMode 468 of 468 (first run 466: `RagdollLaunchInitSystem` filtered on `BakedDeath` being present, so a unit baked without it never launched; now a lookup). Conformance updates: three field
+inventories (`RagdollBody.mergedBone`, `RagdollState.awakeSeconds`, `RagdollConfig.maxAwakeSeconds`), seven static
+classes added to the plain-noun allowlist rather than renamed, the version pin.
+
+**Also changed:** `CorpseCellSystem` counts a frozen ragdoll as a settled corpse. A baked-tier corpse has no
+`RagdollActor` and is still not in the corpse map.
+
+**Not done in the Editor:** the Bake tab was not recaptured after the one-line rows; the preview's
+**Pick pieces** click was not tried; revive after a baked death was not watched.
+
+**Editor note:** the first Play entry after a recompile (domain reload off) sometimes comes up with no ECS world.
+Stop and enter again.

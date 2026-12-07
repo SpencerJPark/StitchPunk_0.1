@@ -127,3 +127,12 @@ presentation, then sockets). See the package's `Runtime/Systems/AnimationToolkit
 `AnimationSystemGroup` runs before `SpawnSystemGroup`, so a spawned entity's toolkit part bindings
 (`RigPartRef`) are only reliable from frame 2 onward — the toolkit's own `RigBindingSystem` handles
 this the same way `BodyPartInitSystem` handles `BodyPart` (see [[Gotchas]]).
+
+## Death tiers and merged citizens (A115, 2026-12-07)
+
+- `DeathTierSelectionSystem` (`HealthSystemGroup`, after `DeathSystem`, before `RagdollLaunchInitSystem`) budgets live ragdolls with `DeathTierConfig.maxLiveRagdolls` (32). Over budget, or refused a pose row: `BakedDeath` on, the queued Death animation command removed (its ragdoll trigger would start the live ragdoll), one of 24 `BakedDeathClipKey` animations played by push direction.
+- **Base has a second writer while `BakedDeath` is on.** `UnitAnimationAssignmentJob` skips such a unit, or it would replace the death with Idle the next frame. `BakedDeath` clears when `Dead` clears.
+- The death animations live on the **Base** layer with `LoopMode.Hold`, because a merged body draws only its driving layer and `Once` drops the head back to rest.
+- `FakeRagdollPoseSystem` applies no topple to a baked-tier unit that has death clips (the clip is the fall), and skips the limb loop for any `MergedRig` unit.
+- Group tint, flash and design colour reach merged groups through `MergedGroupRef` and `MergedGroupDesignSlot`. Not seen on screen: the citizen has no design colours in `TestArea`.
+- `CorpseCellSystem` counts `Sleeping` or `RagdollFrozen` as settled. A baked-tier corpse is not in the map.

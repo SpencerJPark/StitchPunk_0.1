@@ -12,7 +12,8 @@ namespace DotsAnimationToolkit.Tests.EditMode
 {
     public sealed class DeathClipWriterTests
     {
-        private const string TempFolder = "Assets/__A115Temp";
+        private const string TempFolderName = "__A115Temp";
+        private const string TempFolder = "Assets/" + TempFolderName;
         private const float FramesPerSecond = 30f;
 
         private GameObject root;
@@ -56,7 +57,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
 
             if (!AssetDatabase.IsValidFolder(TempFolder))
             {
-                AssetDatabase.CreateFolder("Assets", "__A115Temp");
+                AssetDatabase.CreateFolder("Assets", TempFolderName);
             }
             clipSet = ScriptableObject.CreateInstance<ClipSetAsset>();
             clipSet.EnsureStableIds();
