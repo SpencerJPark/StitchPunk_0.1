@@ -83,6 +83,7 @@ Binding reference: [`Docs/AnimationToolkit/EditorStyleGuide.md`](../../../../Doc
 ### Phase 8 — asset pipeline
 
 - [x] **A113 — Cutout sheets** (`0.67.0`, specced 2026-11-21, built + Editor-gated 2026-11-22; T17 owner gestures open) — many pieces from one atlas by alpha, sheet flipbooks on the AtlasRect path, rotation, Assemble mode with Layered or Merged (rigid-bone VAT) output. `A113_CutoutSheets_Spec.md`.
+- [ ] **A115 — Merged VAT groups and ragdoll** (specced 2026-12-06, not built; Phase 0 is a measuring gate) — bake a layered character's garments into one mesh per material from the toolkit's own clips; ragdoll and corpses held in a pose-row texture, baked deaths as the cheap tier. `A115_MergedVatGroupsAndRagdoll_Spec.md`.
 
 ## 2. Standing owner calls these specs inherit (do not re-ask)
 
