@@ -16,7 +16,9 @@ namespace DotsAnimationToolkit
     /// </summary>
     [UpdateInGroup(typeof(AnimationToolkitPresentationSystemGroup))]
     [UpdateAfter(typeof(TransformApplySystem))]
-    [UpdateBefore(typeof(AnimationToolkitRagdollSystemGroup))]
+    [UpdateAfter(typeof(AnimationToolkitRagdollSystemGroup))]
+    [UpdateBefore(typeof(PoseRowTextureSystem))]
+    [UpdateBefore(typeof(SocketResolveSystem))]
     [BurstCompile]
     public partial struct SocketFollowPartSystem : ISystem
     {

@@ -44,7 +44,7 @@ namespace DotsAnimationToolkit.Authoring
                 }
             }
 
-            Transform parentNode = ResolveMergedRootParentNode(authoring, rig, boneNodes);
+            Transform parentNode = ResolveMergedRootParentNode(authoring, rig, layout, boneNodes);
             Entity mergedRootEntity = CreateMergedRootEntity(baker, authoring, parentNode);
 
             DynamicBuffer<MergedGroupRef> groupRefs = baker.AddBuffer<MergedGroupRef>(actorEntity);
@@ -121,7 +121,7 @@ namespace DotsAnimationToolkit.Authoring
         }
 
         // The deepest declared billboard root that is an ancestor-or-self of every bone node; the actor transform otherwise.
-        private static Transform ResolveMergedRootParentNode(ActorAuthoring authoring, RigAsset rig, List<Transform> boneNodes)
+        private static Transform ResolveMergedRootParentNode(ActorAuthoring authoring, RigAsset rig, MergedBoneLayout layout, List<Transform> boneNodes)
         {
             List<string> unresolvedRoots = new List<string>();
             List<ResolvedBillboardRoot> resolvedRoots = BillboardRootResolver.Resolve(rig, authoring.transform, unresolvedRoots);
@@ -130,6 +130,11 @@ namespace DotsAnimationToolkit.Authoring
             for (int rootIndex = 0; rootIndex < resolvedRoots.Count; rootIndex++)
             {
                 Transform candidate = resolvedRoots[rootIndex].node;
+                // IsChildOf is true for the node itself, and a merged node is stripped from the entity world.
+                if (layout.IsMergedNodePath(PathFromRoot(authoring.transform, candidate)))
+                {
+                    continue;
+                }
                 bool containsEveryBone = true;
                 for (int boneIndex = 0; boneIndex < boneNodes.Count; boneIndex++)
                 {
@@ -166,32 +171,55 @@ namespace DotsAnimationToolkit.Authoring
                 matrix.GetColumn(3));
         }
 
-        private static LocalTransform ToLocalTransform(Matrix4x4 matrix)
+        // TRS(position, EulerZXY(rotation), 1) x Scale(scale) == local for a matrix without shear; a mirror becomes a negative scale.x.
+        private static TargetRestPose DecomposeToRestPose(Matrix4x4 local)
         {
-            return new LocalTransform
+            Vector3 column0 = local.GetColumn(0);
+            Vector3 column1 = local.GetColumn(1);
+            Vector3 column2 = local.GetColumn(2);
+            Vector3 scale = new Vector3(column0.magnitude, column1.magnitude, column2.magnitude);
+            float determinant = Vector3.Dot(Vector3.Cross(column0, column1), column2);
+            if (determinant < 0f)
             {
-                Position = (Vector3)matrix.GetColumn(3),
-                Rotation = matrix.rotation,
-                Scale = matrix.lossyScale.x
+                scale.x = -scale.x;
+                column0 = -column0;
+            }
+            Quaternion rotation = Quaternion.LookRotation(column2 / scale.z, column1 / scale.y);
+            return new TargetRestPose
+            {
+                localPosition = (Vector3)local.GetColumn(3),
+                rotation = RestPoseCapture.ExtractZxyEulerRadians(rotation),
+                scale = scale,
+                restSliceIndex = 0
             };
         }
 
-        // Additional entities get no hierarchy from Unity, and TransformUsageFlags.None keeps the transform baker from
-        // overwriting the manual Parent / LocalTransform / LocalToWorld below.
-        private static Entity CreateChildEntity(Baker<ActorAuthoring> baker, string entityName, Entity parentEntity, Matrix4x4 localMatrix)
+        // Additional entities get no hierarchy from Unity; None would make the transform baker strip the manual
+        // Parent / LocalTransform / LocalToWorld below, ManualOverride makes it skip the entity.
+        private static Entity CreateChildEntity(
+            Baker<ActorAuthoring> baker,
+            string entityName,
+            Entity parentEntity,
+            LocalTransform localTransform,
+            float4x4 localToWorld)
         {
-            Entity entity = baker.CreateAdditionalEntity(TransformUsageFlags.None, false, entityName);
+            Entity entity = baker.CreateAdditionalEntity(TransformUsageFlags.ManualOverride, false, entityName);
             baker.AddComponent(entity, new Parent { Value = parentEntity });
-            baker.AddComponent(entity, ToLocalTransform(localMatrix));
-            baker.AddComponent(entity, new LocalToWorld { Value = ToFloat4x4(localMatrix) });
+            baker.AddComponent(entity, localTransform);
+            baker.AddComponent(entity, new LocalToWorld { Value = localToWorld });
             return entity;
         }
 
+        // The full inverse rides in PostTransformMatrix so a non-uniform or mirrored billboard parent still cancels exactly.
         private static Entity CreateMergedRootEntity(Baker<ActorAuthoring> baker, ActorAuthoring authoring, Transform parentNode)
         {
             Entity parentEntity = baker.GetEntity(parentNode, TransformUsageFlags.Dynamic);
             Matrix4x4 parentInActorSpace = authoring.transform.worldToLocalMatrix * parentNode.localToWorldMatrix;
-            return CreateChildEntity(baker, "Merged Root", parentEntity, parentInActorSpace.inverse);
+            float4x4 inverseMatrix = ToFloat4x4(parentInActorSpace.inverse);
+            Entity entity = CreateChildEntity(
+                baker, "Merged Root", parentEntity, LocalTransform.Identity, ToFloat4x4(authoring.transform.localToWorldMatrix));
+            baker.AddComponent(entity, new PostTransformMatrix { Value = inverseMatrix });
+            return entity;
         }
 
         private static Entity CreateVatGroupEntity(
@@ -203,7 +231,7 @@ namespace DotsAnimationToolkit.Authoring
             MergedGroupLayoutEntry group,
             Entity mergedRootEntity)
         {
-            Entity entity = CreateChildEntity(baker, "Merged Group " + group.group.displayName, mergedRootEntity, Matrix4x4.identity);
+            Entity entity = CreateChildEntity(baker, "Merged Group " + group.group.displayName, mergedRootEntity, LocalTransform.Identity, float4x4.identity);
 
             baker.AddComponent(entity, new VatFrameAProperty { Value = 0f });
             baker.AddComponent(entity, new VatFrameBProperty { Value = 0f });
@@ -309,13 +337,7 @@ namespace DotsAnimationToolkit.Authoring
                 {
                     targetIndex = ResolveDenseTargetIndex(registry, entry.targetStableId),
                     parentMergedBone = entry.parentBone,
-                    restPose = new TargetRestPose
-                    {
-                        localPosition = (Vector3)local.GetColumn(3),
-                        rotation = RestPoseCapture.ExtractZxyEulerRadians(local.rotation),
-                        scale = local.lossyScale,
-                        restSliceIndex = 0
-                    },
+                    restPose = DecomposeToRestPose(local),
                     groupIndex = entry.groupIndex,
                     boneIndex = entry.boneIndexInGroup,
                     bodySourceBone = entry.bodySourceBone

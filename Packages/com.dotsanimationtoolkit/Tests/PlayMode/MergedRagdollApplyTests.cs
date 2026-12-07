@@ -124,6 +124,25 @@ namespace DotsAnimationToolkit.Tests.PlayMode
             AssertTexelRow(ActorRow, 1, new float4(1f, 0f, 0f, 0f), new float4(0f, 1f, 0f, 3f), new float4(0f, 0f, 1f, 0f));
         }
 
+        // Fails if a frozen actor's node bodies stop being written (the animation stomps them each frame), if its texels are rewritten, or if a frozen corpse still marks the store dirty.
+        [Test]
+        public void FrozenActor_StillWritesNodes_ButNoTexels_AndDoesNotMarkDirty()
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            entityManager.AddComponent<RagdollFrozen>(actorEntity);
+            entityManager.SetComponentEnabled<RagdollFrozen>(actorEntity, true);
+            DynamicBuffer<RagdollBody> bodies = entityManager.GetBuffer<RagdollBody>(actorEntity);
+            RagdollBody mergedBody = bodies[0];
+            mergedBody.state.position = new float3(0f, 3f, 0f);
+            bodies[0] = mergedBody;
+
+            RunApplySystem();
+
+            Assert.AreEqual(5f, entityManager.GetComponentData<LocalTransform>(nodeEntity).Position.x, 1e-4f, "The frozen actor's node body must still be written.");
+            Assert.AreEqual(SentinelValue, texels[PoseRowStore.TexelIndex(ActorRow, 0, 1)].w, "A frozen actor's texels persist untouched.");
+            Assert.AreEqual(0, dirty.Value, "A frozen corpse must not force a texture upload.");
+        }
+
         private void RunApplySystem()
         {
             SystemHandle applySystem = testWorld.GetOrCreateSystem<RagdollApplySystem>();

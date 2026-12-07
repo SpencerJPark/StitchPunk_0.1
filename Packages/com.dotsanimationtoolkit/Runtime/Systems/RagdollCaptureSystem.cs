@@ -69,34 +69,46 @@ namespace DotsAnimationToolkit
                 RefRO<MergedRig> mergedRig,
                 RefRO<ClipRegistry> clipRegistry,
                 RefRW<ActorPoseRow> actorPoseRow,
+                EnabledRefRW<RagdollActor> ragdollActorEnabled,
                 DynamicBuffer<PlaybackLayer> playbackLayers,
-                DynamicBuffer<MergedGroupRef> mergedGroupRefs,
-                DynamicBuffer<RagdollBody> bodyElements)
+                DynamicBuffer<RagdollBody> bodyElements,
+                Entity actorEntity)
                 in SystemAPI.Query<
                     RefRO<RagdollState>,
                     RefRO<MergedRig>,
                     RefRO<ClipRegistry>,
                     RefRW<ActorPoseRow>,
+                    EnabledRefRW<RagdollActor>,
                     DynamicBuffer<PlaybackLayer>,
-                    DynamicBuffer<MergedGroupRef>,
-                    DynamicBuffer<RagdollBody>>().WithAll<RagdollActor>())
+                    DynamicBuffer<RagdollBody>>().WithEntityAccess())
             {
-                // WithAll on an enableable component filters to enabled actors only.
-                if ((ragdollState.ValueRO.flags & RagdollStateFlags.CaptureNeeded) == 0
-                    || !mergedRig.ValueRO.Value.IsCreated
-                    || !clipRegistry.ValueRO.Value.IsCreated)
+                // An EnabledRefRW parameter filters to enabled actors only.
+                if ((ragdollState.ValueRO.flags & RagdollStateFlags.CaptureNeeded) == 0)
                 {
+                    continue;
+                }
+                if (!mergedRig.ValueRO.Value.IsCreated || !clipRegistry.ValueRO.Value.IsCreated)
+                {
+                    // Without the blobs the bodies would simulate from position 0; switching off makes the host play a baked death.
+                    ragdollActorEnabled.ValueRW = false;
                     continue;
                 }
 
                 if (actorPoseRow.ValueRO.row < 0)
                 {
-                    // -1 when full: the row stays unheld and the host falls back to a baked death.
                     actorPoseRow.ValueRW.row = poseRowStoreReference.ValueRW.allocator.Take();
+                    int takenRow = actorPoseRow.ValueRO.row;
+                    if (takenRow >= 0 && poseRowStoreReference.ValueRO.owners.IsCreated
+                        && takenRow < poseRowStoreReference.ValueRO.owners.Length)
+                    {
+                        poseRowStoreReference.ValueRW.owners[takenRow] = actorEntity;
+                    }
                 }
                 int row = actorPoseRow.ValueRO.row;
                 if (row < 0 || row >= poseRowStoreReference.ValueRO.rowCount)
                 {
+                    // No free row: stays off with CaptureNeeded set and row -1 (the host plays a baked death); the capture job skips disabled actors.
+                    ragdollActorEnabled.ValueRW = false;
                     continue;
                 }
 
@@ -106,6 +118,7 @@ namespace DotsAnimationToolkit
                     visualRootLocalToWorld = localToWorldLookup[mergedRig.ValueRO.visualRoot].Value;
                 }
 
+                DynamicBuffer<MergedGroupRef> mergedGroupRefs = SystemAPI.GetBuffer<MergedGroupRef>(actorEntity);
                 for (int groupIndex = 0; groupIndex < mergedGroupRefs.Length; groupIndex++)
                 {
                     Entity groupEntity = mergedGroupRefs[groupIndex].group;
@@ -152,10 +165,8 @@ namespace DotsAnimationToolkit
                     MergedPoseMath.SampleMergedBoneRootPose(
                         ref registryBlob, in layerArray, ref mergedRigBlob, body.mergedBone.boneIndex, out float4x4 bodyRootMatrix);
                     float4x4 bodyWorldMatrix = math.mul(visualRootLocalToWorld, bodyRootMatrix);
-                    quaternion bodyWorldRotation = new quaternion(new float3x3(
-                        math.normalize(bodyWorldMatrix.c0.xyz),
-                        math.normalize(bodyWorldMatrix.c1.xyz),
-                        math.normalize(bodyWorldMatrix.c2.xyz)));
+                    MergedPoseMath.ExtractSignedScaleAndRotation(
+                        in bodyWorldMatrix, out float3 bodyWorldScaleUnused, out quaternion bodyWorldRotation);
 
                     RagdollBodyState seededState = default;
                     seededState.orientation = bodyWorldRotation;

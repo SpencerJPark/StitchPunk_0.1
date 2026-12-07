@@ -32,8 +32,9 @@ namespace DotsAnimationToolkit.Tests.EditMode
             float3 bodyPosition = new float3(4f, 1f, -7f);
             quaternion bodyRotation = quaternion.Euler(0.7f, -0.2f, 0.35f);
 
+            float3 unitScale = new float3(1f);
             MergedPoseMath.BodyWorldPoseToBoneRow(
-                in bodyPosition, in bodyRotation, in boxCenter, in groupWorldToLocal, in restBoneInverse, out float3x4 boneRow);
+                in bodyPosition, in bodyRotation, in boxCenter, in unitScale, in groupWorldToLocal, in restBoneInverse, out float3x4 boneRow);
             MergedPoseMath.BoneRowToBodyWorldPose(
                 in boneRow, in boxCenter, in groupLocalToWorld, in restBone,
                 out float3 roundTripPosition, out quaternion roundTripRotation);
@@ -41,6 +42,37 @@ namespace DotsAnimationToolkit.Tests.EditMode
             Assert.That(math.length(roundTripPosition - bodyPosition), Is.LessThan(Tolerance));
             float rotationAgreement = math.abs(math.dot(bodyRotation.value, roundTripRotation.value));
             Assert.That(rotationAgreement, Is.EqualTo(1f).Within(Tolerance));
+        }
+
+        // Fails if capture/apply drop the node scale (unit scale 2 and a mirrored piece): the row then comes out scaled by 1/2 or unmirrored.
+        [Test]
+        public void CaptureSeedThenApply_ReproducesTheBoneRow_WithScaledUnitAndMirroredPiece()
+        {
+            float4x4 groupLocalToWorld = float4x4.TRS(new float3(5f, -2f, 3f), quaternion.Euler(0.3f, 1.1f, -0.4f), new float3(2f));
+            float4x4 restBone = float4x4.TRS(new float3(0.2f, 1f, -0.5f), quaternion.Euler(0.5f, 0.1f, 0.9f), new float3(-1f, 1f, 1f));
+            float4x4 restBoneInverse = math.inverse(restBone);
+            float4x4 animatedRigidOffset = float4x4.TRS(new float3(0.3f, -0.2f, 0.7f), quaternion.Euler(-0.4f, 0.6f, 0.2f), new float3(1f));
+            float4x4 boneRootMatrix = math.mul(animatedRigidOffset, restBone);
+            float3 boxCenter = new float3(0.1f, 0.4f, -0.2f);
+
+            // Capture side: seed the body from the shown bone pose.
+            float4x4 bodyWorldMatrix = math.mul(groupLocalToWorld, boneRootMatrix);
+            MergedPoseMath.ExtractSignedScaleAndRotation(in bodyWorldMatrix, out float3 seedScale, out quaternion seedRotation);
+            float3 seedPosition = bodyWorldMatrix.c3.xyz + math.mul(seedRotation, boxCenter);
+
+            // Apply side: scale comes from the rest bone's world matrix.
+            float4x4 restNodeWorld = math.mul(groupLocalToWorld, math.inverse(restBoneInverse));
+            MergedPoseMath.ExtractSignedScaleAndRotation(in restNodeWorld, out float3 restScale, out quaternion restRotationUnused);
+            float4x4 groupWorldToLocal = math.inverse(groupLocalToWorld);
+            MergedPoseMath.BodyWorldPoseToBoneRow(
+                in seedPosition, in seedRotation, in boxCenter, in restScale, in groupWorldToLocal, in restBoneInverse, out float3x4 boneRow);
+
+            float4x4 expected = math.mul(boneRootMatrix, restBoneInverse);
+            Assert.That(restScale.x, Is.LessThan(0f), "the mirrored piece keeps its negative x scale");
+            Assert.That(math.length(seedScale - restScale), Is.LessThan(Tolerance));
+            AssertMatrixNear(
+                new float4x4(new float4(expected.c0.xyz, 0f), new float4(expected.c1.xyz, 0f), new float4(expected.c2.xyz, 0f), new float4(expected.c3.xyz, 1f)),
+                new float4x4(new float4(boneRow.c0, 0f), new float4(boneRow.c1, 0f), new float4(boneRow.c2, 0f), new float4(boneRow.c3, 1f)));
         }
 
         // Fails if the rotation order is not ZXY or the scale is applied before the rotation.

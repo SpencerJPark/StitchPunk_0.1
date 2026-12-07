@@ -26,12 +26,51 @@ namespace DotsAnimationToolkit
         [BurstCompile]
         public void OnUpdate(ref SystemState state)
         {
+            // Before the job: the job clears RestoreNeeded, which is this loop's trigger.
+            ReleasePoseRowsOfSwitchedOffActors(ref state);
+
             ReleaseRagdollJob releaseJob = new ReleaseRagdollJob
             {
                 localTransformLookup = SystemAPI.GetComponentLookup<LocalTransform>(),
                 postTransformMatrixLookup = SystemAPI.GetComponentLookup<PostTransformMatrix>()
             };
             state.Dependency = releaseJob.ScheduleParallel(state.Dependency);
+        }
+
+        // Main thread: PoseRowAllocator is not thread safe.
+        private void ReleasePoseRowsOfSwitchedOffActors(ref SystemState state)
+        {
+            if (!SystemAPI.TryGetSingleton<PoseRowStore>(out PoseRowStore poseRowStore))
+            {
+                return;
+            }
+
+            foreach ((RefRO<RagdollState> ragdollState, RefRW<ActorPoseRow> actorPoseRow, DynamicBuffer<MergedGroupRef> groupRefs)
+                in SystemAPI.Query<RefRO<RagdollState>, RefRW<ActorPoseRow>, DynamicBuffer<MergedGroupRef>>()
+                    .WithDisabled<RagdollActor>())
+            {
+                int row = actorPoseRow.ValueRO.row;
+                if (row < 0 || (ragdollState.ValueRO.flags & RagdollStateFlags.RestoreNeeded) == 0)
+                {
+                    continue;
+                }
+
+                for (int groupIndex = 0; groupIndex < groupRefs.Length; groupIndex++)
+                {
+                    Entity groupEntity = groupRefs[groupIndex].group;
+                    if (state.EntityManager.Exists(groupEntity) && SystemAPI.HasComponent<VatPoseRowProperty>(groupEntity))
+                    {
+                        SystemAPI.SetComponent(groupEntity, new VatPoseRowProperty { Value = MergedPose.NoPoseRow });
+                    }
+                }
+
+                poseRowStore.allocator.Free(row);
+                if (poseRowStore.owners.IsCreated && row < poseRowStore.owners.Length)
+                {
+                    poseRowStore.owners[row] = Entity.Null;
+                }
+                actorPoseRow.ValueRW.row = MergedPose.NoPoseRow;
+            }
         }
     }
 

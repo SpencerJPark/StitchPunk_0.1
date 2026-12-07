@@ -99,6 +99,11 @@ namespace DotsAnimationToolkit.Authoring
                 {
                     continue;
                 }
+                // A failed bake leaves no bone texture; a group entity without one would render garbage.
+                if (!part.isPlainGroup && part.boneTexture == null)
+                {
+                    continue;
+                }
 
                 MergedGroupLayoutEntry groupEntry = new MergedGroupLayoutEntry();
                 groupEntry.group = group;
@@ -160,6 +165,12 @@ namespace DotsAnimationToolkit.Authoring
 
             if (layout.groups.Count == 0)
             {
+                return null;
+            }
+            if (layout.bones.Count > PoseRowStore.BonesPerRow)
+            {
+                Debug.LogWarning("MergedBoneLayoutBuilder: rig '" + rig.name + "' has " + layout.bones.Count
+                    + " merged bones, over the " + PoseRowStore.BonesPerRow + " a pose row holds; using layered form.");
                 return null;
             }
 

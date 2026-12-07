@@ -111,6 +111,18 @@ namespace DotsAnimationToolkit.Tests.EditMode
             Assert.IsNull(MergedBoneLayoutBuilder.Build(rig, set));
         }
 
+        // Fails if a layout past one pose row's width is returned, which would write into another unit's row.
+        [Test]
+        public void MoreThanSixtyFourBones_ReturnsNull()
+        {
+            for (int extraBone = 0; extraBone < 64; extraBone++)
+            {
+                set.parts[1].boneTargetIds.Add(rig.targets[2].stableId);
+            }
+            UnityEngine.TestTools.LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("merged bones"));
+            Assert.IsNull(MergedBoneLayoutBuilder.Build(rig, set));
+        }
+
         private static RigTargetDefinition MakeTarget(string displayName, string sourceNodePath)
         {
             RigTargetDefinition target = new RigTargetDefinition();
@@ -123,6 +135,8 @@ namespace DotsAnimationToolkit.Tests.EditMode
         {
             VatPartTextures part = new VatPartTextures();
             part.mergeGroupId = mergeGroupId;
+            // Build skips a non-plain group whose bone texture failed to bake.
+            part.boneTexture = new Texture2D(1, 1);
             part.boneTargetIds.AddRange(boneTargetIds);
             return part;
         }

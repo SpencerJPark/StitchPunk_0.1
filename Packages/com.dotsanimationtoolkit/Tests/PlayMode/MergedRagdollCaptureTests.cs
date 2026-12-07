@@ -116,6 +116,91 @@ namespace DotsAnimationToolkit.Tests.PlayMode
             }
         }
 
+        // Fails if capture seeds nothing and still lets the ragdoll run when the pose-row store is full: the unit would simulate from position 0.
+        [Test]
+        public void NoFreeRow_LeavesTheRagdollOff()
+        {
+            World world = new World("MergedRagdollCaptureNoRowTests");
+            BlobAssetReference<ClipRegistryBlob> registry = default;
+            BlobAssetReference<MergedRigBlob> mergedRigBlob = default;
+            PoseRowStore poseRowStore = default;
+            try
+            {
+                EntityManager entityManager = world.EntityManager;
+                registry = PlaybackTestActor.BuildRegistry(new PlaybackTestActor.ClipSpec[0], 1);
+                mergedRigBlob = BuildSingleBoneRig(new float3(0f, 1f, 0f));
+
+                PoseRowAllocator fullAllocator = new PoseRowAllocator(1, Allocator.Persistent);
+                fullAllocator.Take();
+                poseRowStore = new PoseRowStore
+                {
+                    texels = new NativeArray<float4>(
+                        PoseRowStore.BonesPerRow * PoseRowStore.TexelsPerBone, Allocator.Persistent),
+                    rowCount = 1,
+                    allocator = fullAllocator,
+                    dirty = new NativeReference<int>(0, Allocator.Persistent)
+                };
+                Entity storeEntity = entityManager.CreateEntity();
+                entityManager.AddComponentData(storeEntity, poseRowStore);
+
+                Entity visualRoot = entityManager.CreateEntity(typeof(LocalToWorld));
+                entityManager.SetComponentData(visualRoot, new LocalToWorld { Value = float4x4.identity });
+
+                Entity actor = entityManager.CreateEntity(
+                    typeof(RagdollActor),
+                    typeof(RagdollRigConfig),
+                    typeof(RagdollState),
+                    typeof(ClipRegistry),
+                    typeof(MergedRig),
+                    typeof(ActorPoseRow),
+                    typeof(LocalTransform));
+                entityManager.AddBuffer<RagdollBody>(actor);
+                entityManager.AddBuffer<RagdollRestPose>(actor);
+                entityManager.AddBuffer<PlaybackLayer>(actor);
+                entityManager.AddBuffer<MergedGroupRef>(actor);
+                entityManager.SetComponentData(actor, LocalTransform.Identity);
+                entityManager.SetComponentData(actor, new RagdollState { flags = RagdollStateFlags.CaptureNeeded });
+                entityManager.SetComponentData(actor, new ClipRegistry { Value = registry });
+                entityManager.SetComponentData(actor, new MergedRig { Value = mergedRigBlob, visualRoot = visualRoot });
+                entityManager.SetComponentData(actor, new ActorPoseRow { row = MergedPose.NoPoseRow });
+
+                RagdollBody body = default;
+                body.node = Entity.Null;
+                body.parentBodyIndex = -1;
+                body.mergedBone = MergedBone.ForGroup(0, 0);
+                entityManager.GetBuffer<RagdollBody>(actor).Add(body);
+                entityManager.GetBuffer<RagdollRestPose>(actor).Add(default);
+                entityManager.SetComponentEnabled<RagdollActor>(actor, true);
+
+                world.GetOrCreateSystem<RagdollCaptureSystem>().Update(world.Unmanaged);
+                entityManager.CompleteAllTrackedJobs();
+
+                Assert.IsFalse(entityManager.IsComponentEnabled<RagdollActor>(actor), "no row means the ragdoll must not run");
+                Assert.AreEqual(MergedPose.NoPoseRow, entityManager.GetComponentData<ActorPoseRow>(actor).row);
+                Assert.AreNotEqual(
+                    0, (int)(entityManager.GetComponentData<RagdollState>(actor).flags & RagdollStateFlags.CaptureNeeded),
+                    "CaptureNeeded stays set");
+            }
+            finally
+            {
+                world.Dispose();
+                if (poseRowStore.texels.IsCreated)
+                {
+                    poseRowStore.texels.Dispose();
+                    poseRowStore.allocator.Dispose();
+                    poseRowStore.dirty.Dispose();
+                }
+                if (registry.IsCreated)
+                {
+                    registry.Dispose();
+                }
+                if (mergedRigBlob.IsCreated)
+                {
+                    mergedRigBlob.Dispose();
+                }
+            }
+        }
+
         private static BlobAssetReference<MergedRigBlob> BuildSingleBoneRig(float3 restTranslation)
         {
             BlobBuilder builder = new BlobBuilder(Allocator.Temp);

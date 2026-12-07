@@ -20,10 +20,18 @@ namespace DotsAnimationToolkit
     [BurstCompile]
     public partial struct RagdollApplySystem : ISystem
     {
+        private EntityQuery unfrozenMergedRagdollQuery;
+        private EntityQuery mergedRagdollWithoutFrozenComponentQuery;
+
         [BurstCompile]
         public void OnCreate(ref SystemState state)
         {
             state.RequireForUpdate<RagdollBody>();
+            // Merged actors are baked with RagdollFrozen, but an actor without it is never frozen, so two queries.
+            unfrozenMergedRagdollQuery = SystemAPI.QueryBuilder()
+                .WithAll<RagdollActor, MergedRig, ActorPoseRow>().WithDisabled<RagdollFrozen>().Build();
+            mergedRagdollWithoutFrozenComponentQuery = SystemAPI.QueryBuilder()
+                .WithAll<RagdollActor, MergedRig, ActorPoseRow>().WithNone<RagdollFrozen>().Build();
         }
 
         [BurstCompile]
@@ -44,8 +52,10 @@ namespace DotsAnimationToolkit
             state.Dependency = applyJob.ScheduleParallel(state.Dependency);
 
             // Set directly: PoseRowTextureSystem.MarkDirty lives on a managed class, which this Burst system must not call.
-            EntityQuery ragdollingActorsQuery = SystemAPI.QueryBuilder().WithAll<RagdollActor>().Build();
-            if (poseRowStoreExists && poseRowStore.dirty.IsCreated && !ragdollingActorsQuery.IsEmpty)
+            // IsEmpty (not IsEmptyIgnoreFilter) honours the enabled bits, so a frozen corpse stops forcing uploads.
+            bool anyMergedRowWrittenThisFrame =
+                !unfrozenMergedRagdollQuery.IsEmpty || !mergedRagdollWithoutFrozenComponentQuery.IsEmpty;
+            if (poseRowStoreExists && poseRowStore.dirty.IsCreated && anyMergedRowWrittenThisFrame)
             {
                 poseRowStore.dirty.Value = 1;
             }
@@ -73,23 +83,23 @@ namespace DotsAnimationToolkit
         private void Execute(Entity actorEntity, in DynamicBuffer<RagdollBody> bodyElements)
         {
             // RagdollFrozen is opt-in on ragdoll actors, so it is read through a lookup, not a query filter.
-            if (ragdollFrozenLookup.HasComponent(actorEntity) && ragdollFrozenLookup.IsComponentEnabled(actorEntity))
-            {
-                return;
-            }
+            // Frozen skips only the merged texel writes (texels persist); node bodies are re-applied every frame because TransformApplySystem stomps them.
+            bool isFrozen = ragdollFrozenLookup.HasComponent(actorEntity) && ragdollFrozenLookup.IsComponentEnabled(actorEntity);
 
             bool canWriteMergedRow = false;
             int rowIndex = -1;
             MergedRig mergedRig = default;
+            float4x4 groupLocalToWorld = float4x4.identity;
             float4x4 groupWorldToLocal = float4x4.identity;
-            if (poseRowStoreExists && mergedRigLookup.HasComponent(actorEntity) && actorPoseRowLookup.HasComponent(actorEntity))
+            if (!isFrozen && poseRowStoreExists && mergedRigLookup.HasComponent(actorEntity) && actorPoseRowLookup.HasComponent(actorEntity))
             {
                 mergedRig = mergedRigLookup[actorEntity];
                 rowIndex = actorPoseRowLookup[actorEntity].row;
                 if (rowIndex >= 0 && rowIndex < poseRowTexels.Length / (PoseRowStore.BonesPerRow * PoseRowStore.TexelsPerBone)
                     && mergedRig.Value.IsCreated && localToWorldLookup.HasComponent(mergedRig.visualRoot))
                 {
-                    groupWorldToLocal = math.inverse(localToWorldLookup[mergedRig.visualRoot].Value);
+                    groupLocalToWorld = localToWorldLookup[mergedRig.visualRoot].Value;
+                    groupWorldToLocal = math.inverse(groupLocalToWorld);
                     canWriteMergedRow = true;
                 }
             }
@@ -105,9 +115,13 @@ namespace DotsAnimationToolkit
                     {
                         // Same boxCenter rule as the node path: unscaled, rotated by the body orientation.
                         float4x4 restBoneInverse = mergedRig.Value.Value.restBoneInverse[boneIndex];
+                        // Rest world scale only: a sampled animated scale is not kept once the body is rigid.
+                        float4x4 restNodeWorld = math.mul(groupLocalToWorld, math.inverse(restBoneInverse));
+                        MergedPoseMath.ExtractSignedScaleAndRotation(
+                            in restNodeWorld, out float3 nodeWorldScale, out quaternion restRotationUnused);
                         MergedPoseMath.BodyWorldPoseToBoneRow(
                             in body.state.position, in body.state.orientation, in body.parameters.boxCenter,
-                            in groupWorldToLocal, in restBoneInverse, out float3x4 boneRow);
+                            in nodeWorldScale, in groupWorldToLocal, in restBoneInverse, out float3x4 boneRow);
                         WriteBoneRow(rowIndex, boneIndex, in boneRow);
                     }
                     continue;

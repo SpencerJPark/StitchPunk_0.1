@@ -55,7 +55,8 @@ namespace DotsAnimationToolkit.Editor
             VatPartTextures part = new VatPartTextures();
             part.targetId = 0u;
             part.mergeGroupId = resolvedGroup.group.StableId;
-            part.isPlainGroup = resolvedGroup.isPlain;
+            // MV-D17 is recorded, not acted on yet: a plain group still bakes a bone texture, because nothing draws a texture-less group mesh (spec section 7).
+            part.isPlainGroup = false;
             part.displayName = groupName;
             part.runtimeMesh = mergedMesh;
             part.boneCount = resolvedGroup.memberTargetIndices.Count;
@@ -70,7 +71,7 @@ namespace DotsAnimationToolkit.Editor
             }
             result.parts.Add(part);
 
-            if (resolvedGroup.isPlain)
+            if (part.isPlainGroup)
             {
                 result.messages.Add(groupName + ": plain");
                 return;
