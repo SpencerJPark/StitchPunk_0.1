@@ -16,7 +16,6 @@ public partial class FarViewSmallThingCullSystem : SystemBase
 
     // A destroyed entity left in the set is harmless: it is never matched again.
     private NativeHashSet<Entity> entitiesThisSystemHid;
-    private bool jobWasScheduledLastFrame;
 
     protected override void OnCreate()
     {
@@ -33,11 +32,6 @@ public partial class FarViewSmallThingCullSystem : SystemBase
     protected override void OnUpdate()
     {
         bool zoomedOut = Shader.GetGlobalFloat(StrategicLayerFadeId) > 0.0001f;
-        if (jobWasScheduledLastFrame)
-        {
-            CompleteDependency();
-            jobWasScheduledLastFrame = false;
-        }
         if (!zoomedOut && entitiesThisSystemHid.IsEmpty)
             return;
 
@@ -56,7 +50,9 @@ public partial class FarViewSmallThingCullSystem : SystemBase
             entitiesThisSystemHid = entitiesThisSystemHid,
         };
         Dependency = job.Schedule(Dependency);
-        jobWasScheduledLastFrame = true;
+        // Must finish before this frame renders: the renderer's culling callback reads MaterialMeshInfo outside the system
+        // dependency chain, so a job still running there throws every frame and leaks the culling pass's TempJob memory.
+        CompleteDependency();
     }
 
     [BurstCompile]
