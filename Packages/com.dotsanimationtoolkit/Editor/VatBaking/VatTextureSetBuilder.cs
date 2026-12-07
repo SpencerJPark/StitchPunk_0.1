@@ -107,6 +107,11 @@ namespace DotsAnimationToolkit.Editor
                 }
             }
 
+            if (isBoneFlavor && rig.mergeGroups != null && rig.mergeGroups.Count > 0)
+            {
+                AppendMergeGroups(textureSet, clipSet, rig, outputFolder, setBaseName);
+            }
+
             // Set-wide, because part 0's own hash never saw an edit to any other part.
             textureSet.sourceHash = VatSourceHashResolver.ComputeSourceHash(clipSet, rig, flavor);
             textureSet.sourceRigStructureHash = VatSourceHashResolver.ComputeRigStructureHash(rig, flavor);
@@ -122,6 +127,37 @@ namespace DotsAnimationToolkit.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             return setPath;
+        }
+
+        private static void AppendMergeGroups(
+            VatTextureSetAsset textureSet, ClipSetAsset clipSet, RigAsset rig, string outputFolder, string setBaseName)
+        {
+            // A previous bake's group parts, and the ranges its VAT groups put on their anchors, must not survive.
+            textureSet.parts.RemoveAll(existingPart => existingPart.mergeGroupId != 0u);
+
+            MergeGroupBakeResult groupBake = MergeGroupBake.BakeInMemory(rig, clipSet);
+            for (int partIndex = 0; partIndex < groupBake.parts.Count; partIndex++)
+            {
+                VatPartTextures groupPart = groupBake.parts[partIndex];
+                string groupBaseName = setBaseName + "Merged" + SanitizePartName(groupPart.displayName);
+                if (groupPart.boneTexture != null)
+                {
+                    CreateOrReplaceAsset(groupPart.boneTexture, outputFolder + "/" + groupBaseName + "Bone.asset");
+                }
+                CreateOrReplaceAsset(groupPart.runtimeMesh, outputFolder + "/" + groupBaseName + "RuntimeMesh.asset");
+                textureSet.parts.Add(groupPart);
+                if (groupPart.boneTexture != null)
+                {
+                    uint anchorTargetId = groupPart.boneTargetIds[0];
+                    textureSet.clipRanges.RemoveAll(existingRange => existingRange.targetId == anchorTargetId);
+                }
+            }
+            textureSet.clipRanges.AddRange(groupBake.clipRanges);
+
+            if (groupBake.messages.Count > 0)
+            {
+                Debug.Log("Merge groups: " + string.Join("; ", groupBake.messages));
+            }
         }
 
         private static string SanitizePartName(string displayName)

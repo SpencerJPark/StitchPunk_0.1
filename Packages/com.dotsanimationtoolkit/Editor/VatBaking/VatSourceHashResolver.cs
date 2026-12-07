@@ -136,6 +136,25 @@ namespace DotsAnimationToolkit.Editor
                 }
             }
 
+            // Folded only when groups exist, so every set baked before merge groups keeps its hash.
+            int mergeGroupCount = rig.mergeGroups == null ? 0 : rig.mergeGroups.Count;
+            for (int groupIndex = 0; groupIndex < mergeGroupCount; groupIndex++)
+            {
+                RigMergeGroup mergeGroup = rig.mergeGroups[groupIndex];
+                hash = Fold(hash, mergeGroup.StableId);
+                string materialPath = mergeGroup.material == null ? string.Empty : AssetDatabase.GetAssetPath(mergeGroup.material);
+                hash = FoldString(hash, string.IsNullOrEmpty(materialPath) ? string.Empty : AssetDatabase.AssetPathToGUID(materialPath));
+                for (int memberIndex = 0; memberIndex < mergeGroup.memberTargetIds.Count; memberIndex++)
+                {
+                    hash = Fold(hash, mergeGroup.memberTargetIds[memberIndex]);
+                }
+
+                for (int pathIndex = 0; pathIndex < mergeGroup.memberNodePaths.Count; pathIndex++)
+                {
+                    hash = FoldString(hash, mergeGroup.memberNodePaths[pathIndex]);
+                }
+            }
+
             List<VatBakeSource> sources;
             string failureMessage;
             if (VatBakeSourceResolver.TryResolve(rig, out sources, out failureMessage))
