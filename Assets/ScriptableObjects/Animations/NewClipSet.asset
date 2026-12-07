@@ -27,4 +27,5 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e914c46e7e70bd646a603ef82ec47877, type: 2}
   - {fileID: 11400000, guid: 14ce4b186fcbc9f40b42c03751c82d16, type: 2}
   - {fileID: 11400000, guid: 99c2b3b6d116e4741b365f4f176b3f11, type: 2}
-  vatTextures: {fileID: 0}
+  - {fileID: 11400000, guid: 12021c31333d5b14099398329fc4cec2, type: 2}
+  vatTextures: {fileID: 11400000, guid: d1e9a2887008f5d4a93ae9dca83af034, type: 2}

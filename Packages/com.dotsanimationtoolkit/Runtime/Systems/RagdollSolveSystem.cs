@@ -4,6 +4,7 @@ using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.Transforms;
 
 namespace DotsAnimationToolkit
 {
@@ -37,6 +38,8 @@ namespace DotsAnimationToolkit
                 deltaTime = SystemAPI.Time.DeltaTime,
                 billboardMemberLookup = SystemAPI.GetComponentLookup<BillboardMember>(true),
                 billboardRootElementLookup = SystemAPI.GetBufferLookup<BillboardRootElement>(true),
+                mergedRigLookup = SystemAPI.GetComponentLookup<MergedRig>(true),
+                localToWorldLookup = SystemAPI.GetComponentLookup<LocalToWorld>(true),
                 ragdollFrozenLookup = SystemAPI.GetComponentLookup<RagdollFrozen>(true)
             };
             state.Dependency = solveJob.ScheduleParallel(state.Dependency);
@@ -52,6 +55,8 @@ namespace DotsAnimationToolkit
 
         [ReadOnly] public ComponentLookup<BillboardMember> billboardMemberLookup;
         [ReadOnly] public BufferLookup<BillboardRootElement> billboardRootElementLookup;
+        [ReadOnly] public ComponentLookup<MergedRig> mergedRigLookup;
+        [ReadOnly] public ComponentLookup<LocalToWorld> localToWorldLookup;
 
         [ReadOnly] public ComponentLookup<RagdollFrozen> ragdollFrozenLookup;
 
@@ -84,6 +89,16 @@ namespace DotsAnimationToolkit
                 {
                     BillboardMember member = billboardMemberLookup[rootNode];
                     BillboardApi.TryGetFrame(in member, in billboardRootElementLookup, out frameRotation);
+                }
+                else if (bodyElements[0].mergedBone.IsMerged && mergedRigLookup.HasComponent(actorEntity))
+                {
+                    // A merged root body has no node; the merged root sits under the billboard node, so its world rotation is the frame.
+                    Entity visualRoot = mergedRigLookup[actorEntity].visualRoot;
+                    if (localToWorldLookup.HasComponent(visualRoot))
+                    {
+                        float4x4 visualRootMatrix = localToWorldLookup[visualRoot].Value;
+                        MergedPoseMath.ExtractSignedScaleAndRotation(in visualRootMatrix, out float3 ignoredScale, out frameRotation);
+                    }
                 }
             }
             ragdollState.frameRotation = frameRotation;

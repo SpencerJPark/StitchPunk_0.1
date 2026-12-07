@@ -234,6 +234,37 @@ MonoBehaviour:
     framesPerVariant: 1
     facesDirection: 0
     tagId: 118646659
+  mergeGroups:
+  - displayName: Jacket
+    stableId: 1304583982
+    material: {fileID: 2100000, guid: 6356dea59f96aeb4491fcd7d84a8c38d, type: 2}
+    memberTargetIds: a182c80ffd7bf3455e3936613a23e366c42dde7e
+    memberNodePaths:
+    - Visual/MaleUnitVisual/Pelvis/Torso/LeftJacket
+    - Visual/MaleUnitVisual/Pelvis/Torso/RightJacket
+    - Visual/MaleUnitVisual/Pelvis/Torso/RightJacket/RightJacketInside
+  - displayName: Trousers
+    stableId: 1257456346
+    material: {fileID: 2100000, guid: 3477f0f94edb7fd438284cc057b17ee6, type: 2}
+    memberTargetIds: 9998f743c3e6cacd83c10a6601cb41b196591788
+    memberNodePaths:
+    - Visual/MaleUnitVisual/Pelvis/Belt
+  - displayName: Feet
+    stableId: 3226365360
+    material: {fileID: 2100000, guid: af93a73ef79b86b4481ce651fa69238d, type: 2}
+    memberTargetIds: a1168368d8f3b647
+    memberNodePaths: []
+  - displayName: Hands
+    stableId: 2385531004
+    material: {fileID: 2100000, guid: 9d9cabc028dce1c4799b35f81ec4dad9, type: 2}
+    memberTargetIds: 4226300dbf7583ea
+    memberNodePaths: []
+  - displayName: Eyebrows
+    stableId: 3841042785
+    material: {fileID: 2100000, guid: 1252d4dd595ecc648a939051f4db8b5b, type: 2}
+    memberTargetIds: 97b17c9bdb8a1177
+    memberNodePaths: []
+  forceLayeredForm: 0
   mirrorPairs:
   - leftTargetId: 1173584893
     rightTargetId: 1726161722

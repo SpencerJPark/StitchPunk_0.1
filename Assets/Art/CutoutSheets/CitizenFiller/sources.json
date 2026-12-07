@@ -1,0 +1,124 @@
+{
+    "entries": [
+        {
+            "memberName": "Torso",
+            "materialGuid": "ff7a9e078f9d33e4a97a86ef6e775342",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": 2346716986137308042
+        },
+        {
+            "memberName": "LeftJacket",
+            "materialGuid": "94f693c24eab3654f970dbf74197963c",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": -540479851806069307
+        },
+        {
+            "memberName": "RightJacket",
+            "materialGuid": "12c583d33945221478c7586039f55839",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": 3831821050798869554
+        },
+        {
+            "memberName": "RightJacketInside",
+            "materialGuid": "ebe4c7030f55fd94196a6d24e56e9d9f",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": 5980508139831569488
+        },
+        {
+            "memberName": "LeftUpperArm",
+            "materialGuid": "eca7019d753c97942b4886d834e575e3",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": 6203175587852505565
+        },
+        {
+            "memberName": "LeftLowerArm",
+            "materialGuid": "09bf84aa543987b4d9ac9f1b24daddea",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": -7641511462515273006
+        },
+        {
+            "memberName": "RightUpperArm",
+            "materialGuid": "eca7019d753c97942b4886d834e575e3",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": -5860375196672130610
+        },
+        {
+            "memberName": "RightLowerArm",
+            "materialGuid": "09bf84aa543987b4d9ac9f1b24daddea",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": 1286098961635238838
+        },
+        {
+            "memberName": "Pelvis",
+            "materialGuid": "1df0cd51901c3814fbbfc1df4c42f6de",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": 119786298737061702
+        },
+        {
+            "memberName": "Belt",
+            "materialGuid": "5c5461335ec7cd24cb3a2fa7db542186",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": 7497134608830541777
+        },
+        {
+            "memberName": "LeftUpperLeg",
+            "materialGuid": "4f7ddda5d577e7a46b2fde8efa7eff33",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": 6468802259084973531
+        },
+        {
+            "memberName": "LeftLowerLeg",
+            "materialGuid": "a00b0f1c1f26f7e45b624df9c8b9d2c9",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": 5291115563335669376
+        },
+        {
+            "memberName": "RightUpperLeg",
+            "materialGuid": "4f7ddda5d577e7a46b2fde8efa7eff33",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": 5512727279456761809
+        },
+        {
+            "memberName": "RightLowerLeg",
+            "materialGuid": "a00b0f1c1f26f7e45b624df9c8b9d2c9",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": 1824567707383996654
+        },
+        {
+            "memberName": "LeftFoot",
+            "materialGuid": "df3227f91d09f1f4d8d501847077e9f3",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": 7036116145549807840
+        },
+        {
+            "memberName": "RightFoot",
+            "materialGuid": "8865a9d7a7899364bb08c242e052d7d0",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": -7152587309189073877
+        },
+        {
+            "memberName": "LeftHand",
+            "materialGuid": "af669b7f249ce0e4d8c26711686e1f8f",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": -4299625302041532480
+        },
+        {
+            "memberName": "RightHand",
+            "materialGuid": "89afaef6fb1ceb24db6b5e3c716b22ae",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": -4179581466302418777
+        },
+        {
+            "memberName": "LeftEyeBrow",
+            "materialGuid": "43e7bfe6b97a2084ab71003f78eef41b",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": 6182967828276532063
+        },
+        {
+            "memberName": "RightEyeBrow",
+            "materialGuid": "9aa80d5254d840544ae7403d975719f7",
+            "meshGuid": "57a3dea4b08c71c448f81b8aa7fe69d5",
+            "meshLocalFileId": -8486015497913031488
+        }
+    ]
+}

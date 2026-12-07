@@ -152,8 +152,8 @@ float3x4 ToolkitVatReadPoseRowBoneMatrix(
     float poseRow, float boneColumn, float boneIndex)
 {
     // Load takes exact texel coordinates, so there is no half-texel offset to get wrong.
-    int texelX = (int)((boneColumn + boneIndex) * 3.0);
-    int texelY = (int)poseRow;
+    int texelX = (int)((boneColumn + boneIndex) * 3.0 + 0.5);
+    int texelY = (int)(poseRow + 0.5);
     float4 row0 = poseRowTexture.Load(int3(texelX, texelY, 0));
     float4 row1 = poseRowTexture.Load(int3(texelX + 1, texelY, 0));
     float4 row2 = poseRowTexture.Load(int3(texelX + 2, texelY, 0));
@@ -168,28 +168,29 @@ float3 VatBoneSkinWithPoseRow(
     float4 vatTexelParams,
     Texture2D poseRowTexture, float4 poseRowTexelParams, float poseRow, float boneColumn)
 {
+    // One exit: an early return here made the compiler warn about an uninitialised result.
+    float3 skinned = float3(0.0, 0.0, 0.0);
     if (poseRow < 0.0)
     {
-        return VatBoneSkin(
+        skinned = VatBoneSkin(
             vatTexture, vatSampler, positionOS, boneIndices, boneWeights,
             globalFrameA, globalFrameB, blendWeight, vatTexelParams);
     }
-
-    float4 position = float4(positionOS, 1.0);
-    float3 skinned = float3(0.0, 0.0, 0.0);
-
-    [unroll]
-    for (int influence = 0; influence < 4; influence++)
+    else
     {
-        float weight = boneWeights[influence];
-        if (weight <= 0.0)
-        {
-            continue;
-        }
+        float4 position = float4(positionOS, 1.0);
 
-        float3x4 boneMatrix = ToolkitVatReadPoseRowBoneMatrix(
-            poseRowTexture, poseRowTexelParams, poseRow, boneColumn, boneIndices[influence]);
-        skinned += mul(boneMatrix, position) * weight;
+        [unroll]
+        for (int influence = 0; influence < 4; influence++)
+        {
+            float weight = boneWeights[influence];
+            if (weight > 0.0)
+            {
+                float3x4 boneMatrix = ToolkitVatReadPoseRowBoneMatrix(
+                    poseRowTexture, poseRowTexelParams, poseRow, boneColumn, boneIndices[influence]);
+                skinned += mul(boneMatrix, position) * weight;
+            }
+        }
     }
     return skinned;
 }

@@ -101,6 +101,21 @@ MonoBehaviour:
       blendIn: NaN
       ragdollTrigger: 2
       ragdollAtEventKey: 0
+    - animationKey: 21111842
+      hasDirections: 1
+      clip: {fileID: 0}
+      directionSlots:
+        southEast: {fileID: 11400000, guid: 12021c31333d5b14099398329fc4cec2, type: 2}
+        northEast: {fileID: 0}
+        south: {fileID: 0}
+        north: {fileID: 0}
+        east: {fileID: 0}
+        targetDirections: 1
+      loop: 1
+      speed: 1
+      blendIn: NaN
+      ragdollTrigger: 0
+      ragdollAtEventKey: 0
   - displayName: Eyes
     defaultActive: 1
     startingAnimationKey: 477041898

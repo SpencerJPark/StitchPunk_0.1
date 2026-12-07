@@ -40,6 +40,10 @@
             {
                 "name": "ResurrectionFace",
                 "animationKey": 2531436239
+            },
+            {
+                "name": "GetUp",
+                "animationKey": 21111842
             }
         ],
         "generatedConstantsPath": "Assets/Generated/DotsAnimationToolkit/AnimNames.cs"
