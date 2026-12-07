@@ -152,6 +152,30 @@ The pose-row texture is one global `RGBAHalf` point-filtered texture, `rowCount`
 rig's merged bones. One row covers all of a unit's groups (each group has a column offset). It is uploaded only on
 frames where a row changed. At 1024 rows and 32 bones it is about 100k texels.
 
+### Signatures (the only shared context a brief needs; paste the lines a task uses)
+
+```csharp
+// Editor/MergeGroups/
+public sealed class ResolvedMergeGroup { public RigMergeGroup group; public List<int> memberTargetIndices; /* draw order */ public bool isPlain; }
+public sealed class MergeGroupReport   { public List<ResolvedMergeGroup> groups; public List<string> refusals; }
+public static class MergeGroupValidation   { public static MergeGroupReport Validate(RigAsset rig, ClipSetAsset clipSet); }
+public static class MergeGroupMeshBuilder  { public static bool TryBuild(RigAsset rig, ResolvedMergeGroup resolvedGroup, Mesh target, out Matrix4x4[] restBoneMatrices, out string failureReason); }
+public static class MergeGroupClipBaker    { public static Matrix4x4[][] BakeBoneRows(RigAsset rig, ResolvedMergeGroup resolvedGroup, ClipAsset clip, float framesPerSecond); } // [frame][bone], actor-root space
+public sealed class RecordedBodyTrack      { public uint targetId; public List<Vector3> positions; public List<Quaternion> rotations; }
+public static class RagdollDeathClipRecorder { public static List<RecordedBodyTrack> Record(RigAsset rig, Vector3 launchImpulse, uint seed, float seconds, float framesPerSecond); }
+
+// Runtime/Sampling/
+public struct PoseRowAllocator : IDisposable { public PoseRowAllocator(int rowCount, Allocator allocator); public int Take(); /* -1 when full */ public void Free(int row); }
+public static class MergedPoseMath
+{
+    public static void BodyWorldPoseToBoneRow(in float3 bodyWorldPosition, in quaternion bodyWorldRotation, in float3 boxCenter, in float4x4 groupWorldToLocal, in float4x4 restBoneInverse, out float3x4 boneRow);
+    public static void BoneRowToBodyWorldPose(in float3x4 boneRow, in float3 boxCenter, in float4x4 groupLocalToWorld, in float4x4 restBone, out float3 bodyWorldPosition, out quaternion bodyWorldRotation);
+}
+```
+
+A piece's mesh and rest transform are read from `rig.sourcePrefab` at the target's `sourceNodePath`
+(`PrefabAuthoringBridge.ResolveByPath`), the same way `VatBakeSourceResolver` finds a renderer.
+
 ### Bake
 
 1. Resolve merge groups from the rig. Validate MV-D8; a failing piece is named in the report and left unmerged.
@@ -210,94 +234,148 @@ frame. Revive plays the get-up clip, blended from the held frame by the existing
 
 ## 4. Tasks
 
-Tiers: Sonnet `worker` for edits, `verifier` for checks, Haiku for greps only. No subagent touches Unity MCP. Each
-worker edits at most two named files and runs `python Tools/devloop/devloop.py gate com.dotsanimationtoolkit`
-before reporting. Fixtures must be shown to fail with the fix reverted, or they are deleted.
+### 4.1 How this is run (parallel, and cheap on tokens)
 
-Phases 1 to 6 are an outline. Their file lists are fixed after Phase 0, because the probes decide them.
+The work is cut so that most tasks create a **new small file** instead of editing a large one, and so that every
+task in a wave touches different files. A wave is spawned as one message of parallel workers and gated once.
 
-### Phase 0 — measure and probe (gate; nothing ships)
+- **Tiers.** Sonnet `worker` edits, Sonnet `verifier` checks, Haiku greps only. No subagent touches Unity MCP.
+- **Contracts first.** Wave 0 lands every shared type. §3's signature block is the only shared context after that;
+  a brief pastes the two or three signatures its task needs and nothing else. No worker reads another worker's file.
+- **Brief = header + task line.** The header below is pasted once per brief. The task line gives files, reads,
+  fixture. Nothing is restated from §1 to §3 unless the task line names the decision id.
+- **Reads are by member, not by file.** "grep `SampleTransformTrack`, read 40 lines either side." The large files
+  (`ActorBaker.cs` 1050, `VatBakePanel.cs` 834, `RigAsset.cs` 561) are never read whole; logic goes in a new file
+  and the large file gets a hook of a few lines.
+- **Worker gate is one assembly** (`devloop.py gate <assembly>`, about 5 s), not the whole package. The
+  orchestrator gates the package once per wave, then runs only the fixtures that wave added.
+- **Fixtures only where listed.** Plain data, hooks and UI wiring get none. Every listed fixture is shown to fail
+  with its fix reverted, or deleted.
+- **Verifiers only on the three silent-failure tasks** (W2, W5, W6: baking and enableable filters). Everything
+  else is trusted on gate plus fixture. The orchestrator does not re-read worker output.
+- **Tasks are sized for about 20 turns.** A HIGH or OVER ledger line means the next task in that family is split,
+  never that the agent is resumed.
+- **Optional:** after Wave 0, tracks B (bake), R (runtime form) and D (ragdoll rows) share no files and can run as
+  three `/worktree-run` leads instead of waves. Use this only if no peer session is on trunk.
 
-- [ ] **T0 — Baseline.** Run the gate; record EditMode and PlayMode totals in §7.
-- [ ] **T1 — Measure.** Orchestrator, in the Editor. One scene, one camera, 500 units, four runs: layered as
-  today; a hand-made stand-in for the merged form (garment pieces replaced by one mesh per material); 500 settled
-  layered corpses; 32, 64 and 128 live ragdolls stepping at once (a rig with ragdoll bodies is needed; use the
-  package's sample rig if the game has none). Record entity count, frame time, main-thread time for the transform,
-  sampling and ragdoll systems, and draw calls.
-- [ ] **Probes** (verifiers unless marked), answers in §7:
-  - **P1** What `ActorBaker` puts on a part entity, and what must change so a merged piece's GameObject bakes no
-    entity while the group entity is created in its place.
-  - **P2** Whether the runtime clip blob can be sampled for one target at one time from inside a job, including a
-    blend in progress, so capture can seed merged bodies. Name the function.
-  - **P3** The bone-matrix VAT vertex stage: what `ToolkitVat.hlsl` exposes, what the mesh must carry
-    (`VatMeshPreparer`), how the texture is bound (`VatMaterialUpgrader`), which graphs live units draw with, and
-    what a second, global texture read costs to add. Use the `shader-edit` skill's notes.
-  - **P4** How unit parts sort today: opaque with alpha clip and z offsets, or transparent with per-object sorting.
-  - **P5** (one `execute_code` probe, orchestrator) Sample one piece's transform track through the editor-side
-    sampler and compare with the runtime `ClipSampler` for the same clip and time. They must match, or MV-D6 needs a
-    shared function first.
-  - **P6** (one `execute_code` probe, orchestrator) Step `RagdollSolver.Step` in the Editor without a `World` for
-    the sample rig and confirm the bodies settle. This decides whether MV-D12 is an editor loop or needs a temporary
-    world.
-  - **P7** (one `execute_code` probe, orchestrator) Write 32 rows of a 1024-row `RGBAHalf` texture with
-    `SetPixelData` and `Apply` each frame and record the cost.
-- [ ] **Gate.** Write the numbers and a recommendation in §7 (MV-Q2). If the merged stand-in does not save at
-  least 20% of the animation and transform main-thread time at 500 units, stop and report.
+Brief header (paste as is):
 
-### Phase 1 — data and bake (package, no UI) — 0.70.0
+```
+Spec: Assets/_Vault/Tasks/AnimationPackage/A115_MergedVatGroupsAndRagdoll_Spec.md (read only the sections named below).
+Rules: no var, no single-letter names, never .Run() a job, comments one line of why. Package code is in namespace DotsAnimationToolkit.
+Edit only the files named. Read only the members named (grep, then 40 lines either side). Do not use Unity MCP.
+Verify any Unity or Entities API you call in Library/PackageCache before using it.
+Before reporting run: python Tools/devloop/devloop.py gate <assembly named in the task>. Exit 2 is not a pass.
+At turn 20 stop editing and report. Report in 15 lines or fewer: files changed, gate result, anything you could not do.
+```
 
-- `RigAsset.cs`: `RigMergeGroup`, `mergeGroups`, `forceLayeredForm`, stable ids.
-- New `MergeGroupValidation.cs` + fixtures: a piece with a different material, or a flipbook that is not the
-  group's, is refused by name; a group with no relative motion in any clip is classed plain, one with a rotating
-  member is classed VAT.
-- New `MergeGroupMeshBuilder.cs`, lifting the mesh half of `CutoutAssemblyMergedWriter.TryBuildMergedMesh`. Fixture:
-  every vertex weights fully to its own piece's bone; triangles are in draw order.
-- New `MergeGroupClipBaker.cs`: MV-D6 sampling into bone rows. Fixture: a two-piece group with a 90 degree rotation
-  key on the child reproduces the child's root-space matrix at the first, middle and last frame.
-- `VatTextureSetBuilder.cs`: write group parts, ranges and socket tracks; the source hash includes group membership.
-- Acceptance: baking the MV-Q1 character in memory (never through `WriteSet`, which calls `SaveAssets`) gives one
-  part per group and a texture of `pieces x total frames`.
+### 4.2 Phase 0 — measure and probe (orchestrator; nothing ships)
 
-### Phase 2 — merged form at runtime (package) — 0.70.0
+- [ ] **T0** Baseline gate; record EditMode and PlayMode totals in §7.
+- [ ] **T1** Measure in the Editor. One scene, one camera, 500 units, four runs: layered as today; a hand-made
+  stand-in for the merged form (garment pieces replaced by one mesh per material); 500 settled layered corpses;
+  32, 64 and 128 live ragdolls stepping at once (use the package's sample rig if the game has none with bodies).
+  Record entity count, frame time, main-thread time of the transform, sampling and ragdoll systems, draw calls.
+- [ ] **Probes.** P1 to P4 go out in one message; each report is 20 lines or fewer and lands in §7.
+  - **P1** (verifier) `ActorBaker`: what a part entity receives, and the smallest change so a merged piece's
+    GameObject bakes no entity while a group entity is created in its place. Name the methods.
+  - **P2** (verifier) `ClipSampler.SampleTransformTrack` / `SamplePose`: can one target be sampled at one time
+    from inside a job, including a blend in progress? Name the call capture would make.
+  - **P3** (verifier) `Shaders/Includes/ToolkitVat.hlsl`, `VatMeshPreparer`, `VatMaterialUpgrader`: what the mesh
+    must carry, how the bone texture is bound, and which graphs the live unit materials use.
+  - **P4** (Haiku) Surface type and render queue of the materials on `Prefabs/Units/MaleCitizen.prefab`: opaque
+    with alpha clip, or transparent.
+  - **P5** (`execute_code`) Editor-side sampling of one transform track against runtime `ClipSampler` at the same
+    time. They must match, or B3 gets a shared function first.
+  - **P6** (`execute_code`) Step `RagdollSolver.Step` with no `World` on the sample rig; confirm it settles.
+  - **P7** (`execute_code`) Write 32 rows of a 1024-row `RGBAHalf` texture with `SetPixelData` + `Apply` per
+    frame; record the cost.
+- [ ] **Gate (MV-Q2).** Numbers and a recommendation in §7. Under a 20% saving of animation plus transform
+  main-thread time at 500 units: stop and report. Then fix any task line below that a probe answer changes.
 
-- `ActorBaker`: group entities, no entities for merged pieces, the layered fallback of MV-D9.
-- Rig part follows a bone socket (MV-D14). PlayMode fixture: a part following a socket lands on the baked sample
-  composed with its own track.
-- Docs: a `Documentation~/` page for merged groups.
+### 4.3 Wave 0 — contracts [parallel-safe, 3 workers, no fixtures]
 
-### Phase 3 — editor (Editor UI hard rule applies) — 0.70.0
+| Id | Files | Does | Reads |
+|---|---|---|---|
+| C1 | `Authoring/Assets/RigAsset.cs` | `RigMergeGroup`, `mergeGroups`, `forceLayeredForm`; ids minted in `EnsureStableIds` | `EnsureStableIds`, `RigTargetDefinition` |
+| C2 | `Authoring/Assets/VatTextureSetAsset.cs` | `VatPartTextures.mergeGroupId` (0 = ordinary part), `isPlainGroup`; `TryGetGroupPart` | `VatPartTextures`, `TryGetPart` |
+| C3 | new `Runtime/Components/MergedGroupComponents.cs`; `Runtime/Components/RagdollComponents.cs` | §3 runtime components; `RagdollBody.mergedBone` defaulting to group -1 | `RagdollBody` |
 
-- Rigs tab: merge groups as a list beside the targets, suggested by material, members shown by colour on the
-  preview. Pieces are assigned by clicking them in the preview, never by typing ids.
-- VAT Bake tab: groups appear as bake parts, with Phase 1's validation report.
-- Clip Editor: the existing Baked VAT preview toggle (A103) shows the merged form.
-- Briefs name `Docs/AnimationToolkit/EditorStyleGuide.md` and audit R01, R04, R07, R08, R14, R17. Before and after
-  captures of the Rigs tab and the VAT Bake tab; the orchestrator judges the captures.
+Gate the package. Commit `A115-C1..C3:`.
 
-### Phase 4 — ragdoll on merged groups (package) — 0.71.0
+### 4.4 Wave 1 — pure logic [parallel-safe, 7 workers, all new files]
 
-- Pose-row texture: allocator, dirty upload system, `_VatPoseRow` in `ToolkitVat.hlsl`. Fixture: rows are handed
-  out once each, freed rows are reused, exhaustion returns -1.
-- `RagdollBody.mergedBone`; baker fills it for bodies whose target was merged.
-- Capture, apply and release as in §3. PlayMode fixtures: on the capture frame a merged body's seeded pose equals
-  the baked bone matrix for the layer's time within 1e-3; after release the row is free and `_VatPoseRow` is -1.
-- `ragdoll.md` gains the merged path.
+| Id | Files | Does | Fixture (same task) |
+|---|---|---|---|
+| B1 | new `Editor/MergeGroups/MergeGroupValidation.cs` + `Tests/EditMode/MergeGroupValidationTests.cs` | MV-D8 refusals by name; MV-D17 plain or VAT | other material refused; foreign flipbook refused; rigid pair is plain; rotating member is VAT |
+| B2 | new `Editor/MergeGroups/MergeGroupMeshBuilder.cs` + `Tests/EditMode/MergeGroupMeshBuilderTests.cs` | one mesh per group, draw order, bone index per vertex. Reads `CutoutAssemblyMergedWriter.TryBuildMergedMesh` | every vertex weights fully to its piece's bone; triangles in draw order |
+| B3 | new `Editor/MergeGroups/MergeGroupClipBaker.cs` + `Tests/EditMode/MergeGroupClipBakerTests.cs` | MV-D6 rows, root-relative. Reads `ClipSampler.SampleTransformTrack` and P5's answer | child with a 90 degree key matches its root-space matrix at first, middle, last frame |
+| B4 | new `Runtime/Sampling/PoseRowAllocator.cs` + `Tests/EditMode/PoseRowAllocatorTests.cs` | take, free, exhaustion | each row handed out once; freed rows reused; exhaustion returns -1 |
+| B5 | new `Runtime/Sampling/MergedPoseMath.cs` + `Tests/EditMode/MergedPoseMathTests.cs` | body world pose to group-relative bone row and back. Reads `ApplyRagdollJob.Execute` for the box-centre rule | round trip within 1e-4, with a rotated and scaled group |
+| B6 | new `Editor/MergeGroups/RagdollDeathClipRecorder.cs` + `Tests/EditMode/RagdollDeathClipRecorderTests.cs` | MV-D12: step `RagdollSolver.Step`, return per-body tracks. Reads `RagdollSolver.Step`, `ApplyLaunchImpulse`, P6's answer | same seed gives the same tracks; final frame speed is under the sleep threshold |
+| B7 | `Shaders/Includes/ToolkitVat.hlsl` | `_VatPoseRow` >= 0 reads the global pose-row texture, point sampled, no blend | none; seen in Wave 5 captures |
 
-### Phase 5 — baked deaths (package editor + game) — 0.71.0
+Gate the package, run the six new fixtures, commit `A115-B1..B7:`.
 
-- Editor: generate death clips from the rig's ragdoll (MV-D12), as a big primary action on the VAT Bake tab with
-  the direction and variant counts beside it. The generated clips preview like any clip. Captures as in Phase 3.
-- Game: `DeathSystem` path picks the tier (MV-D13) and, for the baked tier, the clip by hit direction and a random
-  variant; `FakeRagdoll` keeps moving the root and stops rotating limbs for merged units.
+### 4.5 Wave 2 — wiring [parallel-safe, 8 workers, one existing file each]
 
-### Phase 6 — game wiring and verification
+| Id | Files | Does | Fixture |
+|---|---|---|---|
+| W1 | `Editor/VatBaking/VatTextureSetBuilder.cs` | call B1 to B3; write group parts, ranges per (clip, group), socket tracks; hash covers membership | none; W-accept below |
+| W2 | new `Authoring/Baking/MergedGroupBaking.cs`; hook in `Authoring/Baking/ActorBaker.cs` (P1's methods) | group entities, no entity for merged pieces, MV-D9 fallback | verifier |
+| W3 | new `Runtime/Systems/SocketFollowPartSystem.cs` + `Tests/PlayMode/SocketFollowPartTests.cs` | MV-D14. Reads `SocketClipTrackBlob`, P2's answer | a following part lands on the baked sample composed with its own track |
+| W4 | new `Runtime/Systems/PoseRowTextureSystem.cs` | owns the texture and the allocator singleton; uploads only when dirty; sets the global texture | none |
+| W5 | `Runtime/Systems/RagdollCaptureSystem.cs` + `Tests/PlayMode/MergedRagdollCaptureTests.cs` | take a row; seed merged bodies from the clip pose (P2) | seeded pose equals the baked bone matrix for the layer's time within 1e-3; verifier |
+| W6 | `Runtime/Systems/RagdollApplySystem.cs` + `Tests/PlayMode/MergedRagdollApplyTests.cs` | merged bodies write their row through B5; `_VatPoseRow` set | a moved body changes its row entry and no node; verifier |
+| W7 | `Runtime/Systems/RagdollReleaseSystem.cs` + `Tests/PlayMode/MergedRagdollReleaseTests.cs` | free the row; `_VatPoseRow` = -1 | after release the row is taken again by the next request |
+| W8 | `Authoring/Baking/RagdollBodyResolver.cs` | fill `mergedBone` for bodies whose target was merged | none |
 
-- `DesignApplySystem`: write tints, flash and selection colour to the group entity for merged pieces.
-- Save: rewrite a loaded corpse's row from `RagdollBody.state`.
-- Update `Systems_Animation.md`, `Gotchas.md`, `Contracts.md`.
+Gate the package, run the four new fixtures. **W-accept (orchestrator):** bake the MV-Q1 character in memory
+(never through `WriteSet`, which calls `SaveAssets`): one part per group, texture of `pieces x total frames`.
+Commit `A115-W1..W8:`. This closes **0.70.0** content except UI.
+
+### 4.6 Wave 3 — editor UI [Editor UI hard rule]
+
+Before captures of the Rigs tab and VAT Bake tab first (orchestrator, one pass). Briefs name
+`Docs/AnimationToolkit/EditorStyleGuide.md` and audit R01, R04, R07, R08, R14, R17.
+
+| Id | Files | Does |
+|---|---|---|
+| U1 | new `Editor/ClipEditor/Authoring/RigMergeGroupsElement.cs`; hook in `RigsPanel.cs` | groups listed beside targets, suggested by material; pieces assigned by clicking them in the preview; members coloured |
+| U2 | `Editor/VatBaking/VatBakePanel.cs` (members named after a Haiku grep) | groups shown as bake parts, B1's report, plain or VAT stated per group |
+| U3 | new `Editor/VatBaking/DeathClipGeneratorElement.cs`; hook in `VatBakePanel.cs` | big primary action "Generate deaths", direction and variant counts beside it (MV-Q3) |
+
+U1 and U2 run in parallel; U3 follows U2 (same panel file). Gate, then after captures, then the orchestrator
+drives each new control on and off and judges the captures. The A103 Baked VAT toggle is driven once to confirm
+it shows the merged form; no task unless it does not.
+
+### 4.7 Wave 4 — game [parallel-safe, 4 workers; gate the `StitchPunk.*` assembly named]
+
+| Id | Files | Does |
+|---|---|---|
+| G1 | `Assets/_Scripts/Systems/SpawnInitSystemGroup/DesignApplySystem.cs` | tints, flash, selection colour go to the group entity for merged pieces |
+| G2 | new `Assets/_Scripts/Systems/HealthSystemGroup/DeathTierSelectionSystem.cs`; `FakeRagdollDeathSystem.cs` | MV-D13 budget; baked tier picks a death clip by hit direction plus a random variant |
+| G3 | `Assets/_Scripts/Systems/AnimationSystemGroup/FakeRagdollPoseSystem.cs` | merged units: keep the root arc, skip limb rotation |
+| G4 | the save system file a Haiku grep names for corpse restore | rewrite a loaded corpse's row from `RagdollBody.state` |
+
+In parallel the orchestrator does **G5**: the unit shader graph takes the VAT stage and pose-row read, through the
+`shader-edit` skill (graph surgery needs its validation scripts, so it is not delegated).
+
+### 4.8 Wave 5 — verification (orchestrator)
+
+- Editor pass: refresh, console clean, rebake, play.
 - Captures: one unit killed mid-walk, the frame before and the first ragdoll frame, side by side. They must match.
-- The Phase 0 measurement repeated with the real merged form, plus 200 corpses at rest and a 100 against 100 fight.
+- T1 repeated with the real merged form, plus 200 corpses at rest and a 100 against 100 fight.
+- Full EditMode and PlayMode suites once.
+- `CHANGELOG.md`, `package.json` (0.70.0 and 0.71.0, or one bump if built in one sitting), `Documentation~/`
+  page for merged groups, `ragdoll.md`, vault notes `AnimationToolkit.md`, `Systems_Animation.md`, `Gotchas.md`,
+  `Contracts.md`.
 - `git mv` to `Tasks/Verification/` with a `verify-merged-vat-groups.md` checklist.
+
+### 4.9 Budget
+
+About 29 subagents: 4 probes, 3 + 7 + 8 + 3 + 4 workers, 3 verifiers. Five package gates, one full test run.
+The orchestrator's own Editor work is Phase 0, W-accept, the UI captures, G5 and Wave 5.
 
 ---
 
@@ -324,3 +402,5 @@ Phases 1 to 6 are an outline. Their file lists are fixed after Phase 0, because 
   target at hundreds of corpses (MV-D10 replaces it).
 - 2026-12-06 — owner: eyes merge as a pair, eyebrows merge as a pair, rest of the face stays separate (MV-D16).
   MV-D8 widened to allow one shared flipbook per group; MV-D17 added so a rigid pair needs no VAT.
+- 2026-12-06 — §4 recut into parallel waves with a shared brief header and a signature block, at the owner's
+  request for a parallel, token-aware build. Task ids changed; decisions did not.
