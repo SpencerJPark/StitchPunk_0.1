@@ -4,34 +4,31 @@ using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Transforms;
 
-// Finds the nearest live hostile in awareness range from the faction registry and offers each of the unit's attacks against it at the action's authored tier.
+// Finds the nearest live hostile in awareness range from the faction spatial index and offers each of the unit's attacks against it at the action's authored tier.
 // Sets BloodLust to 100 so the attack curves score it (a stopgap until the perception cache, AF-P6).
 [BurstCompile]
 [UpdateInGroup(typeof(UtilityAwarenessSystemGroup))]
 public partial struct EnemyAwarenessSystem : ISystem
 {
-    private UnitStateLookups                 unitStateLookups;
     private ComponentLookup<CutsceneActor>   cutsceneActorLookup;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
-        state.RequireForUpdate<FactionRegistry>();
+        state.RequireForUpdate<FactionSpatialIndex>();
         state.RequireForUpdate<AttackLibrary>();
         state.RequireForUpdate<UnitDataLibrary>();
         state.RequireForUpdate<BrainLibrary>();
 
-        unitStateLookups   = UnitStateLookups.Create(ref state);
         cutsceneActorLookup = state.GetComponentLookup<CutsceneActor>(true);
     }
 
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        unitStateLookups.Update(ref state);
         cutsceneActorLookup.Update(ref state);
 
-        FactionRegistry registry = SystemAPI.GetSingleton<FactionRegistry>();
+        FactionSpatialIndex spatialIndex = SystemAPI.GetSingleton<FactionSpatialIndex>();
 
         BlobAssetReference<AttackLibraryBlob> attackLibrary =
             SystemAPI.GetSingleton<AttackLibrary>().library;
@@ -51,9 +48,8 @@ public partial struct EnemyAwarenessSystem : ISystem
 
         state.Dependency = new CombatAwarenessJob
         {
-            unitStateLookups   = unitStateLookups,
             cutsceneActorLookup = cutsceneActorLookup,
-            factionEntities    = registry.entities,
+            entriesByFactionAndCell = spatialIndex.entriesByFactionAndCell,
             attackLibrary      = attackLibrary,
             unitLibrary        = unitLibrary,
             aiConfig           = brainLibrary.blob,
@@ -70,9 +66,8 @@ public partial struct EnemyAwarenessSystem : ISystem
 [WithDisabled(typeof(CutsceneActor))]
 public partial struct CombatAwarenessJob : IJobEntity
 {
-    public UnitStateLookups                                    unitStateLookups;
     [ReadOnly] public ComponentLookup<CutsceneActor>           cutsceneActorLookup;
-    [ReadOnly] public NativeParallelMultiHashMap<byte, Entity> factionEntities;
+    [ReadOnly] public NativeParallelMultiHashMap<int, FactionSpatialEntry> entriesByFactionAndCell;
     [ReadOnly] public BlobAssetReference<AttackLibraryBlob>    attackLibrary;
     [ReadOnly] public BlobAssetReference<UnitLibraryBlob>      unitLibrary;
     [ReadOnly] public BlobAssetReference<BrainLibraryBlob>     aiConfig;
@@ -97,39 +92,30 @@ public partial struct CombatAwarenessJob : IJobEntity
         Entity nearestHostile    = Entity.Null;
         float  nearestDistanceSq = float.MaxValue;
 
-        for (int attackFactionIndex = 0; attackFactionIndex < attackFactions.Length; attackFactionIndex++)
+        // Nearest cells first, and stop once no farther ring can hold a nearer hostile: a whole-faction scan per unit is quadratic in a battle.
+        int2 ownCell = FactionSpatialIndexMath.CellOf(myPos);
+        int ringCount = FactionSpatialIndexMath.RingCountCovering(awareness.range);
+        for (int ring = 0; ring <= ringCount; ring++)
         {
-            byte factionKey = (byte)attackFactions[attackFactionIndex].faction;
+            float nearestPossibleDistance = FactionSpatialIndexMath.NearestPossibleDistanceInRing(ring);
+            if (nearestPossibleDistance * nearestPossibleDistance >= math.min(nearestDistanceSq, rangeSq))
+                break;
 
-            if (!factionEntities.TryGetFirstValue(factionKey, out Entity candidate,
-                    out NativeParallelMultiHashMapIterator<byte> iterator))
-                continue;
-
-            do
+            for (int cellOffsetX = -ring; cellOffsetX <= ring; cellOffsetX++)
             {
-                if (candidate == self)
-                    continue;
-
-                // DamageEventSystem makes a puppeted actor immune, so committing to one would leave
-                // this unit swinging at an invulnerable target forever — and on camera at that.
-                // Skipping it here is what makes the immunity invisible instead of a stalemate.
-                if (cutsceneActorLookup.HasComponent(candidate) && cutsceneActorLookup.IsComponentEnabled(candidate))
-                    continue;
-
-                if (!unitStateLookups.TryGetTransformUnlessDead(candidate, out LocalTransform candidateTransform))
-                    continue;
-
-                float distSq = math.distancesq(myPos, candidateTransform.Position);
-                if (distSq > rangeSq)
-                    continue;
-
-                if (distSq < nearestDistanceSq)
+                for (int cellOffsetZ = -ring; cellOffsetZ <= ring; cellOffsetZ++)
                 {
-                    nearestDistanceSq = distSq;
-                    nearestHostile    = candidate;
-                }
+                    if (math.max(math.abs(cellOffsetX), math.abs(cellOffsetZ)) != ring)
+                        continue;
 
-            } while (factionEntities.TryGetNextValue(out candidate, ref iterator));
+                    int2 cell = ownCell + new int2(cellOffsetX, cellOffsetZ);
+                    for (int attackFactionIndex = 0; attackFactionIndex < attackFactions.Length; attackFactionIndex++)
+                    {
+                        byte factionKey = (byte)attackFactions[attackFactionIndex].faction;
+                        ConsiderHostilesInCell(self, myPos, rangeSq, factionKey, cell, ref nearestHostile, ref nearestDistanceSq);
+                    }
+                }
+            }
         }
 
         if (nearestHostile != Entity.Null)
@@ -171,5 +157,39 @@ public partial struct CombatAwarenessJob : IJobEntity
                     $"[EnemyAwareness] Entity {self.Index} found hostile {nearestHostile.Index} at dist {math.round(nearestDist * 100f) / 100f}. Actions added: {addedCount}",
                     LogLevel.Info, timestamp, category: LogCategory.AI);
         }
+    }
+
+    private void ConsiderHostilesInCell(
+        Entity self,
+        float3 myPos,
+        float rangeSq,
+        byte factionKey,
+        int2 cell,
+        ref Entity nearestHostile,
+        ref float nearestDistanceSq)
+    {
+        if (!entriesByFactionAndCell.TryGetFirstValue(FactionSpatialIndexMath.KeyOf(factionKey, cell), out FactionSpatialEntry candidate,
+                out NativeParallelMultiHashMapIterator<int> iterator))
+            return;
+
+        do
+        {
+            if (candidate.faction != factionKey || !candidate.cell.Equals(cell) || candidate.entity == self)
+                continue;
+
+            float distSq = math.distancesq(myPos, candidate.position);
+            if (distSq > rangeSq || distSq >= nearestDistanceSq)
+                continue;
+
+            // DamageEventSystem makes a puppeted actor immune, so committing to one would leave
+            // this unit swinging at an invulnerable target forever — and on camera at that.
+            // Skipping it here is what makes the immunity invisible instead of a stalemate.
+            if (cutsceneActorLookup.HasComponent(candidate.entity) && cutsceneActorLookup.IsComponentEnabled(candidate.entity))
+                continue;
+
+            nearestDistanceSq = distSq;
+            nearestHostile    = candidate.entity;
+
+        } while (entriesByFactionAndCell.TryGetNextValue(out candidate, ref iterator));
     }
 }
