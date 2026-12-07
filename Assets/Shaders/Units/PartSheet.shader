@@ -118,8 +118,8 @@ Shader "StitchPunk/Units/PartSheet"
 
         // Table rows, one column a slot. Must match PartSheetLayoutTable in PartSheetSet.cs.
         // Row 0: sheet, kind, tint role, lit. Row 1: layers per variant, drawings per variant.
-        // Row 2 + 2 * view: centre xy, size xy (negative width = flipped, zero height = hidden).
-        // Row 3 + 2 * view: depth, drawing.
+        // Row 2 + 2 * view: centre xy, size xy (negative width = flipped).
+        // Row 3 + 2 * view: depth, drawing, turn in radians.
         static const int PartSheetFirstViewRow = 2;
         static const int PartSheetKindColour = 0;
         static const int PartSheetKindSdfRecolor = 1;
@@ -157,9 +157,16 @@ Shader "StitchPunk/Units/PartSheet"
             slice = round(variant) * slotBlock.x + round(frame) * slotBlock.y + poseExtra.y;
 
             // The centre is mirrored, the corner offset is not, so the winding survives Cull Back.
-            bool isHidden = variant < 0.0 || poseRect.w == 0.0;
-            float2 quadSize = isHidden ? float2(0.0, 0.0) : abs(poseRect.zw);
-            placedOS = float3(poseRect.x * mirrorSign + cornerOS.x * quadSize.x, poseRect.y + cornerOS.y * quadSize.y, poseExtra.x);
+            // A negative variant is an empty slot (no mustache). A mirrored facing turns the quad the other way.
+            float2 quadSize = variant < 0.0 ? float2(0.0, 0.0) : abs(poseRect.zw);
+            float2 cornerOffset = cornerOS.xy * quadSize;
+            float turnSine;
+            float turnCosine;
+            sincos(poseExtra.z * mirrorSign, turnSine, turnCosine);
+            float2 turnedOffset = float2(
+                cornerOffset.x * turnCosine - cornerOffset.y * turnSine,
+                cornerOffset.x * turnSine + cornerOffset.y * turnCosine);
+            placedOS = float3(poseRect.x * mirrorSign + turnedOffset.x, poseRect.y + turnedOffset.y, poseExtra.x);
 
             bool flipTexture = (poseRect.z < 0.0) != (mirrorSign < 0.0);
             placedUV = float2(flipTexture ? 1.0 - cornerUV.x : cornerUV.x, cornerUV.y);

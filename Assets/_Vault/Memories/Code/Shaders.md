@@ -634,7 +634,8 @@ places each quad from a table texture, so a facing change is one per-instance nu
 - **Slice rule in two places:** `PlacePartQuad` in the shader and `PartSheetSet.SliceFor` in C#
   (variant x layers per variant + frame x drawings per variant + drawing).
 - **Flip and mirror never negate a size.** The centre is mirrored and U is flipped; the corner offset keeps its
-  sign, so the winding survives `Cull Back`. A negative width in the table means flipped, zero height means hidden.
+  sign, so the winding survives `Cull Back`. A negative width in the table means flipped. There is no hide (owner call 2026-12-07): a quad is hidden by
+  posing it behind another. A negative variant still draws nothing (empty slot).
 - **The mesh bounds are set by the builder** to cover every view and its mirror, because the vertices sit at the
   origin until the shader places them. A new view posed outside the old bounds needs a rebuild or the part is culled.
 - Sheets bind as `_Sheet0` to `_Sheet7`, each with its own sampler (the SDF sheets are bilinear, the colour sheets
@@ -644,8 +645,8 @@ places each quad from a table texture, so a facing change is one per-instance nu
 - Per instance: `_SlotVariantsA..D`, `_SlotFramesA..D`, `_PartView` (x view, y mirror sign), the tints. Nothing
   writes them yet (Phase 1); the material's values draw today's head. `_BaseColor` is still the skin tint, so
   `BodyPartTint` drives it.
-- A quad cannot be rotated by the table. The `MaleHead` ear had a 0.56 degree turn; dropping it is the whole
-  0.22% picture difference measured against the old head.
+- A pose carries a turn about the quad's centre (table row 3, third channel, radians). A mirrored facing negates
+  it. The mesh bounds use half the diagonal so any turn stays inside them.
 - Assets come from `PartSheetBuilder` (Stitch Punk/Content/Build Male Head Part Sheet). Never hand-edit the
   built mesh, material or table.
 - The shader reports one warning, "floating point division by zero" (line 44, D3D). It draws correctly; not chased.

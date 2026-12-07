@@ -161,7 +161,7 @@ namespace StitchPunk.Editor.ContentAuthoring
                     size = new Vector2(Mathf.Abs(pieceScale.x), Mathf.Abs(pieceScale.y)),
                     depth = fromOrigin.z,
                     flipped = pieceScale.x < 0f,
-                    hidden = !piece.gameObject.activeSelf,
+                    rotationDegrees = Mathf.DeltaAngle(originPiece.eulerAngles.z, piece.eulerAngles.z),
                     drawing = previewSlice % slot.drawingsPerVariant,
                 };
             }
@@ -325,10 +325,11 @@ namespace StitchPunk.Editor.ContentAuthoring
                 {
                     PartSheetSlotPose pose = set.views[viewIndex].poses[slotIndex];
                     Vector2 centre = pose.centre * set.layoutScale + set.layoutOffset;
-                    Vector2 halfSize = pose.size * set.layoutScale * 0.5f;
-                    furthestX = Mathf.Max(furthestX, Mathf.Abs(centre.x) + halfSize.x);
-                    lowestY = Mathf.Min(lowestY, centre.y - halfSize.y);
-                    highestY = Mathf.Max(highestY, centre.y + halfSize.y);
+                    // Half the diagonal covers the quad at any turn.
+                    float reach = (pose.size * set.layoutScale).magnitude * 0.5f;
+                    furthestX = Mathf.Max(furthestX, Mathf.Abs(centre.x) + reach);
+                    lowestY = Mathf.Min(lowestY, centre.y - reach);
+                    highestY = Mathf.Max(highestY, centre.y + reach);
                     nearestDepth = Mathf.Min(nearestDepth, pose.depth * set.layoutScale);
                     furthestDepth = Mathf.Max(furthestDepth, pose.depth * set.layoutScale);
                 }

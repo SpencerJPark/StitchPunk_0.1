@@ -1,6 +1,6 @@
 ---
 title: Unit Part Sheets (a repeatable recipe for a character drawn from sheet slices)
-status: Phase 1 and U1 built 2026-12-07; Phase 2 waits on the owner (pose views; UPS-Q1, Q4, Q5, Q7)
+status: Phase 1 and U1 built 2026-12-07; Phase 2 waits on the owner (pose views; UPS-Q1, Q4, Q7). Hide per view replaced by rotate (owner, 2026-12-07)
 created: 2026-12-07
 area: units, shaders, animation toolkit
 parent: CitizenEntityLayout_System.md
@@ -423,6 +423,24 @@ enough?), UPS-Q4 (eyebrows by frame only?), UPS-Q5 (neck a slot or its own part?
 up). One new question from this phase: **UPS-Q8** a quad cannot be rotated by the table; is move, scale, flip,
 hide enough, or do views need a turn (the ear already has a small one)?
 
+### Owner calls after Phase 1, 2026-12-07: rotate replaces hide; neck stays on the body
+
+**These override every earlier mention of "hide" or "hidden" per view in this spec** (sections 1, 4, 5, 7A and
+the U0 table). A pose is now centre, size, depth, flip, turn, drawing. There is no hide control to build in U2.
+The second ear in a side view is posed behind the head by the owner. A slot can still be empty by variant
+(-1, no mustache); that is design data, not a pose.
+
+- `PartSheetSlotPose.hidden` removed, `rotationDegrees` added (about the quad's centre). It rides in the free
+  third channel of the second view row, so the table did not grow.
+- Shader: the corner offset is turned before it is added to the centre. A mirrored facing negates the turn.
+  Not yet seen on screen: nothing writes a mirrored facing until Phase 2.
+- Builder reads the turn from the posed prefab; bounds use half the diagonal.
+- **Picture gate again:** with the ear's 0.56 degree turn carried, **1 pixel of 129,143 differs** from the old
+  head (was 282). `Logs/UnitMotionCapture/partsheet_p1/part_sheet_with_turn.png`.
+- UPS-Q5: the neck is part of the main body and stays out of the head object.
+
+Still open for Phase 2: pose the views, UPS-Q1, UPS-Q4, UPS-Q7.
+
 ## Open decisions
 
 - [ ] **UPS-Q1** Is 16 slots and 8 sheets per object enough for the busiest character planned?
@@ -432,9 +450,9 @@ hide enough, or do views need a turn (the ear already has a small one)?
       written to the material file, so arrays would need a push on every load. See the Phase 1 log.
 - [ ] **UPS-Q4** Eyebrows are baked animation today. As a slot they change by frame only. Acceptable, or do
       brows need to keep moving smoothly?
-- [ ] **UPS-Q5** Does the neck join the head object as a slot, or stay its own posed part?
+- [x] **UPS-Q5** Owner, 2026-12-07: the neck is part of the main body. It never becomes a head slot.
 - [ ] **UPS-Q6** Phase 6: may the body become one draw (reverses D5)?
 - [ ] **UPS-Q7** Eye slices 36 and up (dripping, dead crosses, hearts) are not in 12-slice look blocks.
       Re-lay them as looks, or let a clip name those slices directly as an override?
-- [ ] **UPS-Q8** (from Phase 1) The layout table holds no rotation. Is move, scale, flip and hide enough for
-      every view, or does a quad need a turn? Adding one costs a third table row a view.
+- [x] **UPS-Q8** Owner, 2026-12-07: no hide per view; a pose has a turn instead. The owner hides a quad by posing
+      it behind another. Built the same day, see the log.

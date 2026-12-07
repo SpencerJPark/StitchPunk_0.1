@@ -71,7 +71,9 @@ public struct PartSheetSlotPose
     public Vector2 size;
     public float depth;
     public bool flipped;
-    public bool hidden;
+
+    [Tooltip("Turn about the quad's centre, anticlockwise as posed. A mirrored facing turns it the other way.")]
+    public float rotationDegrees;
 
     [Tooltip("Which drawing of the variant this view shows.")]
     public int drawing;
@@ -232,10 +234,9 @@ public static class PartSheetLayoutTable
                 Vector2 centre = pose.centre * set.layoutScale + set.layoutOffset;
                 Vector2 size = pose.size * set.layoutScale;
                 float signedWidth = pose.flipped ? -Mathf.Abs(size.x) : Mathf.Abs(size.x);
-                float visibleHeight = pose.hidden ? 0f : Mathf.Abs(size.y);
                 int rectRow = FirstViewRow + RowsPerView * viewIndex;
-                pixels[rectRow * Width + slotIndex] = new Color(centre.x, centre.y, signedWidth, visibleHeight);
-                pixels[(rectRow + 1) * Width + slotIndex] = new Color(pose.depth * set.layoutScale, pose.drawing, 0f, 0f);
+                pixels[rectRow * Width + slotIndex] = new Color(centre.x, centre.y, signedWidth, Mathf.Abs(size.y));
+                pixels[(rectRow + 1) * Width + slotIndex] = new Color(pose.depth * set.layoutScale, pose.drawing, pose.rotationDegrees * Mathf.Deg2Rad, 0f);
             }
         }
 
