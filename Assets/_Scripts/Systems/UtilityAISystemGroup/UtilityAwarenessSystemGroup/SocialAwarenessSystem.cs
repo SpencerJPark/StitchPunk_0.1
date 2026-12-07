@@ -14,36 +14,32 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(UtilityAwarenessSystemGroup))]
 public partial struct SocialAwarenessSystem : ISystem
 {
-    private UnitStateLookups                unitStateLookups;
     private ComponentLookup<StateMachine>   _stateMachineLookup;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
         state.RequireForUpdate<GameSceneTag>();
-        state.RequireForUpdate<FactionRegistry>();
+        state.RequireForUpdate<FactionSpatialIndex>();
         state.RequireForUpdate<UnitDataLibrary>();
         state.RequireForUpdate<BrainLibrary>();
-        unitStateLookups    = UnitStateLookups.Create(ref state);
         _stateMachineLookup = state.GetComponentLookup<StateMachine>(true);
     }
 
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        unitStateLookups.Update(ref state);
         _stateMachineLookup.Update(ref state);
 
-        FactionRegistry registry = SystemAPI.GetSingleton<FactionRegistry>();
+        FactionSpatialIndex spatialIndex = SystemAPI.GetSingleton<FactionSpatialIndex>();
         BlobAssetReference<UnitLibraryBlob> unitLibrary =
             SystemAPI.GetSingleton<UnitDataLibrary>().library;
         BrainLibrary brainLibrary = SystemAPI.GetSingleton<BrainLibrary>();
 
         state.Dependency = new SocialAwarenessJob
         {
-            unitStateLookups   = unitStateLookups,
             stateMachineLookup = _stateMachineLookup,
-            factionEntities    = registry.entities,
+            entriesByFactionAndCell = spatialIndex.entriesByFactionAndCell,
             unitLibrary        = unitLibrary,
             aiConfig           = brainLibrary.blob,
             timestamp          = SystemAPI.Time.ElapsedTime,
@@ -57,9 +53,8 @@ public partial struct SocialAwarenessSystem : ISystem
 [WithDisabled(typeof(CutsceneActor))]
 public partial struct SocialAwarenessJob : IJobEntity
 {
-    public UnitStateLookups                                    unitStateLookups;
     [ReadOnly] public ComponentLookup<StateMachine>            stateMachineLookup;
-    [ReadOnly] public NativeParallelMultiHashMap<byte, Entity> factionEntities;
+    [ReadOnly] public NativeParallelMultiHashMap<int, FactionSpatialEntry> entriesByFactionAndCell;
     [ReadOnly] public BlobAssetReference<UnitLibraryBlob>      unitLibrary;
     [ReadOnly] public BlobAssetReference<BrainLibraryBlob>     aiConfig;
     public double timestamp;
@@ -91,39 +86,30 @@ public partial struct SocialAwarenessJob : IJobEntity
         Entity nearestPartner    = Entity.Null;
         float  nearestDistanceSq = float.MaxValue;
 
-        for (int f = 0; f < unitBlob.socialFactions.Length; f++)
+        // Nearest cells first, and stop once no farther ring can hold a nearer partner: in a crowd that is the first ring or two.
+        int2 ownCell = FactionSpatialIndexMath.CellOf(myPos);
+        int ringCount = FactionSpatialIndexMath.RingCountCovering(awareness.range);
+        for (int ring = 0; ring <= ringCount; ring++)
         {
-            byte factionKey = (byte)unitBlob.socialFactions[f];
+            float nearestPossibleDistance = FactionSpatialIndexMath.NearestPossibleDistanceInRing(ring);
+            if (nearestPossibleDistance * nearestPossibleDistance >= math.min(nearestDistanceSq, rangeSq))
+                break;
 
-            if (!factionEntities.TryGetFirstValue(factionKey, out Entity candidate,
-                    out NativeParallelMultiHashMapIterator<byte> iterator))
-                continue;
-
-            do
+            for (int cellOffsetX = -ring; cellOffsetX <= ring; cellOffsetX++)
             {
-                if (candidate == self)
-                    continue;
+                for (int cellOffsetZ = -ring; cellOffsetZ <= ring; cellOffsetZ++)
+                {
+                    if (math.max(math.abs(cellOffsetX), math.abs(cellOffsetZ)) != ring)
+                        continue;
 
-                if (!unitStateLookups.TryGetTransformUnlessDead(candidate, out LocalTransform candidateTransform))
-                    continue;
-
-                float distSq = math.distancesq(myPos, candidateTransform.Position);
-                if (distSq > rangeSq || distSq >= nearestDistanceSq)
-                    continue;
-
-                // Skip partners that are already talking or fighting — SocialResponseSystem would
-                // decline anyway; filtering here avoids wasted approaches.
-                if (stateMachineLookup.TryGetComponent(candidate, out StateMachine candidateSm)
-                    && (candidateSm.action == ActionType.Talk || candidateSm.action.IsCombatAction()))
-                    continue;
-
-                if (IsOnCooldown(candidate, in recentInteractions))
-                    continue;
-
-                nearestDistanceSq = distSq;
-                nearestPartner    = candidate;
-
-            } while (factionEntities.TryGetNextValue(out candidate, ref iterator));
+                    int2 cell = ownCell + new int2(cellOffsetX, cellOffsetZ);
+                    for (int socialFactionIndex = 0; socialFactionIndex < unitBlob.socialFactions.Length; socialFactionIndex++)
+                    {
+                        byte factionKey = (byte)unitBlob.socialFactions[socialFactionIndex];
+                        ConsiderPartnersInCell(self, myPos, rangeSq, factionKey, cell, in recentInteractions, ref nearestPartner, ref nearestDistanceSq);
+                    }
+                }
+            }
         }
 
         if (nearestPartner == Entity.Null) return;
@@ -134,6 +120,44 @@ public partial struct SocialAwarenessJob : IJobEntity
             actionDefIndex  = talkDefIndex,
             targetEntity    = nearestPartner,
         });
+    }
+
+    private void ConsiderPartnersInCell(
+        Entity self,
+        float3 myPos,
+        float rangeSq,
+        byte factionKey,
+        int2 cell,
+        in DynamicBuffer<RecentInteraction> recentInteractions,
+        ref Entity nearestPartner,
+        ref float nearestDistanceSq)
+    {
+        if (!entriesByFactionAndCell.TryGetFirstValue(FactionSpatialIndexMath.KeyOf(factionKey, cell), out FactionSpatialEntry candidate,
+                out NativeParallelMultiHashMapIterator<int> iterator))
+            return;
+
+        do
+        {
+            if (candidate.faction != factionKey || !candidate.cell.Equals(cell) || candidate.entity == self)
+                continue;
+
+            float distSq = math.distancesq(myPos, candidate.position);
+            if (distSq > rangeSq || distSq >= nearestDistanceSq)
+                continue;
+
+            // Skip partners that are already talking or fighting — SocialResponseSystem would
+            // decline anyway; filtering here avoids wasted approaches.
+            if (stateMachineLookup.TryGetComponent(candidate.entity, out StateMachine candidateStateMachine)
+                && (candidateStateMachine.action == ActionType.Talk || candidateStateMachine.action.IsCombatAction()))
+                continue;
+
+            if (IsOnCooldown(candidate.entity, in recentInteractions))
+                continue;
+
+            nearestDistanceSq = distSq;
+            nearestPartner    = candidate.entity;
+
+        } while (entriesByFactionAndCell.TryGetNextValue(out candidate, ref iterator));
     }
 
     // Expiry-aware recency check: an entry only blocks while its cooldown is still running.
