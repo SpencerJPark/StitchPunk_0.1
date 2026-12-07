@@ -51,6 +51,9 @@ Prefix for decisions: **MV**.
 - **MV-D4 — Units are revived**, so whatever death does must undo cleanly.
 - **MV-D5 — Keep the real ragdoll if it can be kept.** Death animations generated from the ragdoll setup, picked
   by hit direction with some randomness, are welcome where they are cheaper.
+- **MV-D16 — On the face, two things merge: the two eyes into one mesh, and the two eyebrows into one mesh.**
+  Each pair always shows the same frame, and the owner will redraw those textures and their animation to suit.
+  Every other face part stays its own part.
 
 ### Orchestrator calls (delegated; recorded here)
 
@@ -58,9 +61,14 @@ Prefix for decisions: **MV**.
   transform track is sampled through the same `ClipSampler` path the runtime uses, composed up the piece's parent
   chain to the actor root, and written as one bone-matrix row. No `Animator`, no `SkinnedMeshRenderer`.
 - **MV-D7 — Bone-matrix flavour, one bone per piece.** Not per-vertex positions.
-- **MV-D8 — A piece may join a group only if** it uses the group's material, has no sprite or flipbook track in
-  any clip of the clip set, and is a still mesh. Animated faces never merge (A113 S-D12 stands). The Rigs tab
+- **MV-D8 — A piece may join a group only if** it uses the group's material and is either a still mesh or shares
+  the group's one flipbook. A group has at most one sprite or flipbook track, and every member shows the same
+  frame of it (MV-D16's eyes and eyebrows). A piece with its own, different flipbook stays separate. The Rigs tab
   suggests groups by material; the owner confirms.
+- **MV-D17 — A group whose members never move against each other is a plain part, not a VAT part.** If no clip
+  moves one member relative to another (the two eyes), the group is one merged mesh on one ordinary part entity:
+  it follows its parent and plays its flipbook as a part does today, with no bone texture. Only a group with
+  relative motion (a jacket's sleeves) gets bone rows. The bake decides this per group and says which it chose.
 - **MV-D9 — The unit prefab stays the full layered hierarchy.** It is the single source. The baker emits the
   merged form from it when the rig has merge groups and a fresh bake; merged pieces' own entities are not baked
   into the unit at all. With no bake, or a stale one, the unit bakes layered exactly as today. A per-rig toggle
@@ -147,6 +155,7 @@ frames where a row changed. At 1024 rows and 32 bones it is about 100k texels.
 ### Bake
 
 1. Resolve merge groups from the rig. Validate MV-D8; a failing piece is named in the report and left unmerged.
+   Sort each group into plain or VAT (MV-D17).
 2. Build one mesh per group from its pieces' meshes at rest, back to front in draw order, keeping each piece's z
    offset (A113 S-D13). Each vertex carries its piece's bone index.
 3. For every clip in the clip set, at the bake rate: sample each piece's track, compose to the actor root, write
@@ -192,7 +201,10 @@ frame. Revive plays the get-up clip, blended from the held frame by the existing
   ground; on a cliff edge the live tier is the right answer, and the tier chooser can prefer it there later.
 - **Saving a corpse.** A row is runtime state. `RagdollBody.state` holds the same pose, so a loaded corpse can
   rewrite its row, but the save path must do it. A moment commit replaces unit entities (Save note).
-- **The saving may be small.** Face parts stay separate, so a 31-part unit roughly halves. Phase 0 exists for this.
+- **A shared flipbook needs the art laid out for it.** One frame value drives every member, so each frame of the
+  eyes' sheet must hold both eyes (or the second eye must be a mirrored copy of the first). The owner is redrawing
+  these (MV-D16); the bake refuses a pair whose members point at different frames at rest.
+- **The saving may be small.** Most face parts stay separate. Phase 0 exists for this.
 
 ---
 
@@ -235,7 +247,9 @@ Phases 1 to 6 are an outline. Their file lists are fixed after Phase 0, because 
 ### Phase 1 — data and bake (package, no UI) — 0.70.0
 
 - `RigAsset.cs`: `RigMergeGroup`, `mergeGroups`, `forceLayeredForm`, stable ids.
-- New `MergeGroupValidation.cs` + fixture: a piece with a sprite track, or a different material, is refused by name.
+- New `MergeGroupValidation.cs` + fixtures: a piece with a different material, or a flipbook that is not the
+  group's, is refused by name; a group with no relative motion in any clip is classed plain, one with a rotating
+  member is classed VAT.
 - New `MergeGroupMeshBuilder.cs`, lifting the mesh half of `CutoutAssemblyMergedWriter.TryBuildMergedMesh`. Fixture:
   every vertex weights fully to its own piece's bone; triangles are in draw order.
 - New `MergeGroupClipBaker.cs`: MV-D6 sampling into bone rows. Fixture: a two-piece group with a 90 degree rotation
@@ -297,7 +311,7 @@ Phases 1 to 6 are an outline. Their file lists are fixed after Phase 0, because 
 
 ## 6. Not in this build
 
-- Merging pieces that swap sprites. They stay separate.
+- Merging pieces that each swap sprites on their own. Only a pair sharing one flipbook merges (MV-D16).
 - Lifting A113 S-D12 for flipbook pieces inside a Merged assembly; MV-D14 makes it possible, a later amendment does it.
 - Authoring ragdoll bodies for the game's rigs (`Tasks/NewPlans/RagdollTuning_System.md`). Phase 4 needs them on
   the test character.
@@ -308,3 +322,5 @@ Phases 1 to 6 are an outline. Their file lists are fixed after Phase 0, because 
 - 2026-12-06 — specced. Grounding in §1. Owner calls MV-D1 to MV-D5 from the same conversation. A first draft
   spawned part entities on death and destroyed them on revive; it was dropped the same day when the owner set the
   target at hundreds of corpses (MV-D10 replaces it).
+- 2026-12-06 — owner: eyes merge as a pair, eyebrows merge as a pair, rest of the face stays separate (MV-D16).
+  MV-D8 widened to allow one shared flipbook per group; MV-D17 added so a rigid pair needs no VAT.
