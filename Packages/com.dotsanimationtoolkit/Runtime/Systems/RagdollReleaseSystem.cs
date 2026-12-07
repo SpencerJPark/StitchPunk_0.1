@@ -45,6 +45,14 @@ namespace DotsAnimationToolkit
                 return;
             }
 
+            // Every held row belongs to a ragdoll that is still on: nothing to release, so skip walking every standing actor.
+            EntityQuery mergedRagdollOnQuery = SystemAPI.QueryBuilder().WithAll<MergedRig, ActorPoseRow, RagdollActor>().Build();
+            int heldRowCount = poseRowStore.allocator.RowCount - poseRowStore.allocator.FreeCount;
+            if (heldRowCount <= mergedRagdollOnQuery.CalculateEntityCount())
+            {
+                return;
+            }
+
             foreach ((RefRO<RagdollState> ragdollState, RefRW<ActorPoseRow> actorPoseRow, DynamicBuffer<MergedGroupRef> groupRefs)
                 in SystemAPI.Query<RefRO<RagdollState>, RefRW<ActorPoseRow>, DynamicBuffer<MergedGroupRef>>()
                     .WithDisabled<RagdollActor>())

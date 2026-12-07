@@ -39,8 +39,8 @@ are in section 7 of the spec. This list covers what only the owner's eye or a re
 - [ ] Known gap: the Bake tab's preview does not play merge groups.
 
 ## Cost (Editor numbers in spec section 7)
-- [ ] The measured saving alive is 28% of animation plus transform cost at 500 citizens, against 70% predicted.
-      The toolkit's own animation cost did not fall and the reason was not found. Decide whether that needs a
-      profiler pass before more characters are merged.
+- [ ] The measured saving alive is 34% of animation plus transform cost at 500 citizens (same-sitting figure; 70%
+      was predicted). The profiler pass in spec section 7 says why and lists what is left. The largest remaining
+      cost is the citizen prefab's 12 unanimated child entities, a prefab call rather than a toolkit one.
 - [ ] A 100 against 100 fight was not measured.
 - [ ] No player build was made.

@@ -53,8 +53,11 @@ namespace DotsAnimationToolkit
             {
                 return;
             }
-            EntityQuery mergedActorQuery = SystemAPI.QueryBuilder().WithAll<MergedRig, ActorPoseRow>().Build();
-            if (mergedActorQuery.IsEmptyIgnoreFilter)
+            // Only a merged ragdoll that is on and not yet frozen can need seeding. Without one, return before
+            // CompleteDependency: it stalled the main thread every frame of a crowd with no ragdoll in it.
+            EntityQuery liveMergedRagdollQuery = SystemAPI.QueryBuilder()
+                .WithAll<MergedRig, ActorPoseRow, RagdollActor>().WithNone<RagdollFrozen>().Build();
+            if (liveMergedRagdollQuery.IsEmpty)
             {
                 return;
             }

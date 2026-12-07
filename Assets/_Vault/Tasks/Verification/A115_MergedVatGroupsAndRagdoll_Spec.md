@@ -871,3 +871,59 @@ classes added to the plain-noun allowlist rather than renamed, the version pin.
 
 **Editor note:** the first Play entry after a recompile (domain reload off) sometimes comes up with no ECS world.
 Stop and enter again.
+
+### Profiler pass (2026-12-07, owner asked: why did the toolkit's cost not fall)
+
+**Method.** `TestArea`, 500 citizens playing Idle, AI and movement groups off, Editor. Layered and merged measured
+in the same sitting (layered by clearing the rig's merge groups for one Play session, then restored from git).
+Every profiler marker of the toolkit and the transform group recorded with `ProfilerRecorderHandle.GetAvailable`;
+with zero job workers a system's marker holds its jobs' time, so it is that system's whole CPU cost.
+
+| All CPU, zero workers (ms a frame) | Layered | Merged | Change |
+|---|---|---|---|
+| TransformSystemGroup (all of it is `ComputeHierarchyLocalToWorldJob`) | 5.46 | 2.57 | -2.89 |
+| Toolkit, whole group | 4.26 | 3.82 | -0.44 |
+| TransformSampleSystem (10,000 parts, then 2,000) | 2.40 | 0.71 | -1.69 |
+| SocketFollowPartSystem (1,000 followers, two a unit) | 0 | 0.72 | +0.72 |
+| VatMaterialSystem (2,500 group entities) | 0 | 0.45 | +0.45 |
+| TransformApplySystem | 0.20 | 0.05 | -0.15 |
+| BillboardResolveSystem | 0.50 | 0.57 | same |
+| Logic group (playback, events, commands) | 0.74 | 0.80 | same |
+| Ragdoll group with no ragdoll on | 0.31 | 0.40 | same |
+| **Sum, toolkit plus transform** | **9.72** | **6.39** | **-34%** |
+
+Layered is 173 frames, merged 23 frames; entities 19,896 against 12,812.
+
+**Answer.** Nothing is broken; the Phase 0 stand-in was wrong. Merging removed 1.7 ms of part sampling and added
+1.2 ms the stand-in left out: the two parts that ride a merged bone (0.72 microseconds each, as much as the four
+parts still sampled put together, because each one samples its bone chain from the clips) and one frame publish
+per group entity. About 1.7 ms of the toolkit's cost is per actor (playback, events, billboard, idle ragdoll
+systems) and merging cannot touch it. The same-sitting saving is **34%**; the 28% recorded above compared against
+a baseline from another sitting.
+
+**One real defect found and fixed (main thread, normal workers).** With 19 workers the toolkit's main-thread time
+at 500 merged citizens was 1.38 ms, and 0.86 ms of it was two ragdoll systems with no ragdoll on:
+`RagdollCaptureSystem` called `CompleteDependency` every frame as soon as any merged actor existed (0.63 ms
+stalled), and `RagdollReleaseSystem` walked every standing actor on the main thread (0.23 ms). Capture now returns
+unless a merged ragdoll is on and not frozen; release returns unless more rows are held than ragdolls are on.
+
+| Main thread, 19 workers (ms a frame) | Before | After | After, 200 frozen corpses |
+|---|---|---|---|
+| Toolkit, whole group | 1.38 | 0.89 | 0.87 |
+| Ragdoll group | 1.04 | 0.61 | 0.61 |
+| RagdollCaptureSystem | 0.63 | 0.32 | 0.37 |
+| RagdollReleaseSystem | 0.23 | 0.03 | 0.03 |
+
+Checked after the fix: 200 ragdolls switched on, fell, froze and held 200 rows; switched off, all 200 rows came
+back (1,024 of 1,024 free). PlayMode 468 of 468.
+
+**What is left, largest first:**
+- `ComputeHierarchyLocalToWorldJob`, 2.4 ms: a merged citizen is still 25 entities, 24 of them children. Twelve
+  are not animated at all (7 render-only children, 3 empty transforms, 2 roots). This is the prefab, not the
+  toolkit, and it is now the largest single cost.
+- The remaining 0.5 ms of ragdoll-group main-thread time is three `IsEmpty` checks on enableable queries
+  (capture, apply twice) that wait for small job chains. Setting the texture-dirty flag inside the apply job
+  would remove the apply ones.
+- `SocketFollowPartJob`: two followers a unit usually ride the same bone and each samples it; sampling once per
+  actor would halve 0.72 ms. It also ignores the actor's sample rate and animation LOD.
+- `VatMaterialSystem` repeats the same per-actor lookups for each of an actor's five groups.
