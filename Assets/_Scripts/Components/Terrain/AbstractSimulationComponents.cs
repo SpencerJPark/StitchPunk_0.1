@@ -29,7 +29,7 @@ public struct AbstractRoute : IComponentData
     public AbstractRouteEnd endBehaviour;
 }
 
-[InternalBufferCapacity(4)]
+[InternalBufferCapacity(0)]
 public struct AbstractRouteWaypoint : IBufferElementData
 {
     public float3 position;

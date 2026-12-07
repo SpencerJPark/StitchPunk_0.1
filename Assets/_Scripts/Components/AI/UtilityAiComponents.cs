@@ -15,6 +15,8 @@ public struct ActionRequest : IComponentData, IEnableableComponent { }
 public struct ActionInterruptRequest : IComponentData, IEnableableComponent { }
 
 
+// Inline capacities are sized to the measured live length (Citizen Entity Layout M2, 2026-12-07); 0 = always on the heap.
+[InternalBufferCapacity(4)]
 public struct UtilityActions : IBufferElementData
 {
     public Entity targetEntity;
@@ -60,6 +62,7 @@ public struct Awareness : IComponentData
     public float range;
 }
 // value is rolled at runtime by PersonalityRollSystem from baseValue ± variance (never in the baker).
+[InternalBufferCapacity(0)]
 public struct PersonalityAttributes : IBufferElementData
 {
     public PersonalityTypes personality;
@@ -69,6 +72,7 @@ public struct PersonalityAttributes : IBufferElementData
 }
 // Enabled at bake and on pool reuse; PersonalityRollSystem rolls the traits and disables it.
 public struct PersonalityRollPending : IComponentData, IEnableableComponent { }
+[InternalBufferCapacity(0)]
 public struct Motivation : IBufferElementData // Shared and Common
 {
     public NeedType needType;           // drives curve + spatial hash key (Interaction mode)
@@ -79,10 +83,12 @@ public struct Faction : IComponentData
 {
     public FactionType factionType;
 }
+[InternalBufferCapacity(0)]
 public struct AttackFaction : IBufferElementData
 {
     public FactionType faction;
 }
+[InternalBufferCapacity(4)]
 public struct ThreatEntry : IBufferElementData
 {
     public Entity attackerEntity;
@@ -90,10 +96,12 @@ public struct ThreatEntry : IBufferElementData
     public float  reactionDelay;     // counts down to 0 before fight-back activates
     public float  staleTimer;        // refreshed on each hit; entry is removed once it reaches 0
 }
+[InternalBufferCapacity(0)]
 public struct RecentWaypoint : IBufferElementData
 {
     public Entity entity;
 }
+[InternalBufferCapacity(0)]
 public struct RecentInteraction : IBufferElementData
 {
     public Entity entity;
@@ -133,6 +141,7 @@ public struct SocialInvite : IComponentData, IEnableableComponent
     public Entity initiator;
 }
 
+[InternalBufferCapacity(0)]
 public struct MotivationChangeRequest : IBufferElementData
 {
     public NeedType             needType;

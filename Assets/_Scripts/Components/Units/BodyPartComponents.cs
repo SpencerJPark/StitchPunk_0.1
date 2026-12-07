@@ -6,7 +6,7 @@ using Unity.Rendering;
 // The root BodyPart buffer is built identically from a bake-time descendant scan and a spawn-time LinkedEntityGroup scan.
 
 // Root buffer entry; fields are copied from BodyPartInfo so readers skip a second lookup.
-[InternalBufferCapacity(32)]
+[InternalBufferCapacity(16)]
 public struct BodyPart : IBufferElementData
 {
     public Entity        entity;

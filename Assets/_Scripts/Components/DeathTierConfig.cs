@@ -13,6 +13,7 @@ public struct BakedDeath : IComponentData, IEnableableComponent { }
 public struct DeathTierDecided : IComponentData, IEnableableComponent { }
 
 // Death clip keys "Death_<direction>_<variant>" at index direction * 3 + variant; a missing buffer or a 0 key means no clip.
+[InternalBufferCapacity(0)]
 public struct BakedDeathClipKey : IBufferElementData
 {
     public uint animationKey;

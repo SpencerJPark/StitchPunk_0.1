@@ -9,6 +9,7 @@ public struct AttackRequest : IComponentData, IEnableableComponent
     public bool         hitFired;
     public float      elapsed;
 }
+[InternalBufferCapacity(4)]
 public struct AvailableAttack : IBufferElementData
 {
     public ActionType   actionType;

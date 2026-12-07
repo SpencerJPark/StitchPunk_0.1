@@ -29,6 +29,8 @@ public struct FakeRagdollRig : IComponentData
     public float4x4 visualRestMatrix;
 }
 
+// Live length 9 already spilled to the heap; 0 drops the dead inline bytes from the root chunk.
+[InternalBufferCapacity(0)]
 public struct FakeRagdollLimb : IBufferElementData
 {
     public Entity limb;
