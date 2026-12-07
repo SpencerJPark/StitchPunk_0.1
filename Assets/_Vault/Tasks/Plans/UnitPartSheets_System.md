@@ -36,6 +36,13 @@ It does not have to be universal. It has to be the same steps each time.
 - **UPS-D4 Scope.** Non-humans must fit from the start, so the slot list, the sheets and the number of
   drawn views are data, not code.
 
+- **UPS-D5 Flexibility (owner, later the same day).** Characters differ in what parts they have: a female
+  character has no mustache, a rabbit has fewer parts and fewer variants. A set lists only the slots that
+  character has, each with its own variant count. Nothing assumes the human list.
+- **UPS-D6 Same quads in every view.** A view never adds or removes a quad. Every view uses the same quads,
+  moved, flipped or hidden. The head has two ears (`EarNear`, `EarFar`): both show from the front and the
+  back, one is hidden from the sides.
+
 Calls made by the planner (architecture, recorded here):
 
 - Game-side first (`Assets/_Scripts/`, `Assets/Shaders/Units/`). Only one small toolkit change (section 6).
