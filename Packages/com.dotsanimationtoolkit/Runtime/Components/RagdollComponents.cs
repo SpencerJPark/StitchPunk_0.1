@@ -18,7 +18,7 @@ namespace DotsAnimationToolkit
 
     /// <summary>One box-collider body of an actor's ragdoll, living on the actor root alongside every other ragdoll component.</summary>
     // Buffer order = hierarchy depth, shallowest first; the solver reads parents through it.
-    [InternalBufferCapacity(16)]
+    [InternalBufferCapacity(0)] // heap, not chunk: 16 inline bodies cost 5.5 KB per actor and pushed a game unit past one chunk
     public struct RagdollBody : IBufferElementData
     {
         public RagdollBodyId bodyId; // addressed by id, never buffer position
@@ -33,7 +33,7 @@ namespace DotsAnimationToolkit
     }
 
     /// <summary>One body's pre-drop pose, captured the frame its actor's ragdoll switched on. Parallel to <see cref="RagdollBody"/> — same length, same order.</summary>
-    [InternalBufferCapacity(16)]
+    [InternalBufferCapacity(0)] // heap, not chunk: 16 inline bodies cost 5.5 KB per actor and pushed a game unit past one chunk
     public struct RagdollRestPose : IBufferElementData
     {
         public LocalTransform localTransform; // at the moment its ragdoll switched on
@@ -94,7 +94,7 @@ namespace DotsAnimationToolkit
     /// constraint. A probe fills this buffer every step (a fallback ground-plane probe, or the
     /// optional Physics assembly's box-cast probe); the solver reads only this buffer.
     /// </summary>
-    [InternalBufferCapacity(16)]
+    [InternalBufferCapacity(0)] // heap, not chunk: 16 inline bodies cost 5.5 KB per actor and pushed a game unit past one chunk
     public struct RagdollWorldContact : IBufferElementData
     {
         public int bodyIndex; // index into this actor's RagdollBody buffer; mandatory, this buffer is per actor not per body

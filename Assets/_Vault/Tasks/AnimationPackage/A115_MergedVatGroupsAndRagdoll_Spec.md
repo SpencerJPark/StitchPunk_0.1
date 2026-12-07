@@ -443,3 +443,134 @@ The orchestrator's own Editor work is Phase 0, W-accept, the UI captures, G5 and
 - 2026-12-06 — owner accepted the 8 x 3 death set (MV-Q3 closed). Start prompt: `Spencer/Prompt_A115_MergedVatGroups.md`.
 - 2026-12-06 — §4 recut into parallel waves with a shared brief header and a signature block, at the owner's
   request for a parallel, token-aware build. Task ids changed; decisions did not.
+
+### Phase 0 (2026-12-06, orchestrator) — numbers, probe answers, recommendation
+
+**T0 baseline.** Package gate pass. EditMode 1539 / 1539, PlayMode 455 / 455 (both re-run green after the two
+changes below).
+
+**Two things had to change before anything could be measured (both kept; Wave X needs them either way):**
+
+- **X1 answer: the citizen's content was restored from git, not re-authored.** `NewRig.asset`, `NewClipSet.asset`
+  and `MaleCitizen.profile.asset` (deleted in `c07dfd75`) came back from `c07dfd75^` into
+  `Assets/ScriptableObjects/Animations/` with their old guids. Everything still resolves: 20 targets matching the
+  prefab's 20 `RigTargetAuthoring` ids, 13 clip slots (Idle, Walk, MeleeContinuous, Blink, DeathFace and the
+  east-facing copies; three slots are null), 6 profile layers, **11 ragdoll bodies**. So X3 is not needed, and X2
+  shrinks to a GetUp clip (Idle, Walk and Attack exist). `MaleCitizenContentAuthoring`'s menu steps still point at
+  the right paths again.
+- **A citizen with a profile could not bake at all.** Its root archetype was 15,936 bytes and the subscene import
+  threw "Entity archetype component data is too large". The toolkit's three ragdoll buffers were 5.5 KB of that
+  (`RagdollBody` 3,088, `RagdollRestPose` 1,552, `RagdollWorldContact` 848, all `InternalBufferCapacity(16)`).
+  They are now `InternalBufferCapacity(0)` in `RagdollComponents.cs`. The subscene needed one forced reimport
+  afterwards. The root still has 131 component types and **chunk capacity 1** (one unit per 16 KB chunk); that is a
+  game-side cost outside this spec, passed to the session doing the performance pass.
+
+**T1 method.** `Scenes/TestArea.unity` in Play mode, 500 citizens (2 baked + 498 `EntityManager.Instantiate`) in a
+25-wide grid in front of the game camera, playing Idle on the Base layer, all `AnimVisible`. AI and movement groups
+disabled (with them on, `DStarLiteSystem` alone was 169 ms a frame and hid everything else). Job markers on worker
+threads cannot be read by `ProfilerRecorder`, so the cost figures were taken with `JobsUtility.JobWorkerCount = 0`:
+every job then runs on the main thread and a system group's marker is its whole CPU cost. Each figure is the mean
+of 50 to 1,600 frames. Run-to-run spread between two Play sessions was about 25%, so read these as sizes, not
+decimals. Editor, not a build.
+
+| 500 units | Entities | Toolkit animation (ms) | TransformSystemGroup (ms) | Sum (ms) | Frame, 19 workers (ms) | Main thread, 19 workers (ms) |
+|---|---|---|---|---|---|---|
+| Layered as today (39 entities, 20 sampled parts a unit) | 19,894 | 4.50 (4.42 and 4.50; 3.26 in a second session) | 6.27 (6.05 and 6.27; 5.16) | 10.77 | 31.7 | 17.7 |
+| Merged stand-in (24 entities, 5 sampled parts a unit) | 12,394 | 1.51 | 1.69 | 3.20 | 22.8 | 9.7 |
+
+- **Saving: 70% of animation plus transform CPU** (7.6 ms of 10.8 at 500 units), against a gate of 20%. The whole
+  frame fell 28% and the main thread 45% with normal workers.
+- The stand-in is the section 4.2b garment list applied at runtime: the 20 garment pieces of each unit reduced to
+  one renderer each for Jacket, Trousers, Feet and Hands (no sampling, parented to the visual root) and one
+  eyebrow part; Neck, BaseHead, Eyes, Mouth still sampled. It leaves out two small costs the real form adds
+  (three floats a frame per group entity, one socket sample for the neck) and it draws one quad per group instead
+  of the merged mesh.
+- **Draw calls barely move:** 902 to 805 BRG draw calls, SetPass about 400 in both. The citizen's 30 materials are
+  what cost here, and merging entities does not change that. The filler sheets (X4, one material per garment)
+  are what cut it; that part is not measured yet.
+- With normal workers the same systems show 0.33 ms (toolkit) and 0.06 ms (transform) of main-thread time, so the
+  saving is job time and whatever the main thread waits for, not main-thread script time.
+
+| Live ragdolls among 500 layered units | Ragdoll group, all CPU (ms a frame) |
+|---|---|
+| 0 | 0.20 |
+| 32 | 3.23 |
+| 64 | 6.78 |
+| 128 | 13.60 |
+| 500 | 48.2 |
+| 500 forced asleep | 27.2 |
+
+- **A live ragdoll costs about 0.1 ms of CPU a frame, and the cost is linear.** These were taken at 14 to 25 fps,
+  where the solver runs several substeps a frame, so at 60 fps a ragdoll costs roughly a third of that. It is job
+  work and spreads over workers (500 awake ragdolls cost 0.6 ms of main-thread time with 19 workers).
+- **A sleeping layered corpse is not cheap today: 500 of them cost 27 ms of CPU a frame**, more than half of what
+  they cost awake. The ragdoll group re-writes every node's pose each frame while asleep (Gotchas: "A ragdoll must
+  re-write its pose every frame, including while asleep") and the contact probes still run. MV-D3 is not met
+  today by a wide margin; a held pose row removes this cost for merged bodies.
+- **The citizen's ragdolls never fall asleep.** After 20 s all 500 were still awake: median body angular speed 0.36
+  rad/s against a 0.05 threshold, sleep timer never above 0. The bodies jitter on the ground. This is ragdoll
+  tuning (section 6 puts body authoring out of this build), but it bears on two tasks: see the changed rows below.
+
+**Probes.**
+
+- **P1 (ActorBaker).** Part entities are not made by `ActorBaker`. Each piece's own `RigTargetBaker.Bake`
+  (`Authoring/Baking/RigTargetBaker.cs:23`) calls `GetEntity` and adds the part components; Unity's built-in
+  `MeshRenderer` baker adds the renderable ones; `RigBindingBakingSystem` (post-bake) appends `RigPartRef`. Nothing
+  in the package strips a child entity or builds a renderable entity from a mesh and a material today. Smallest
+  change: an early return in `RigTargetBaker.Bake` for a merged piece (after the `effectiveRig` check at :47), a
+  hook in `ActorBaker.Bake` (after the rig and VAT set resolve, :42-45) that creates one additional entity per
+  group, and **a post-bake system that removes the merged pieces' renderer entities**, because a baker cannot
+  touch another GameObject's entity. `DependsOn` the rig and the VAT set (pattern: `DependsOnVatTextures`,
+  `ActorBaker.cs:565`). Merged pieces must stay in the clip registry's target list.
+- **P2 (ClipSampler).** One target at one time can be sampled in a Burst job:
+  `ClipSampler.CompositeLayers(ref ClipRegistryBlob, in NativeArray<PlaybackLayer>, targetIndex, in TargetRestPose, false, out TargetPose)`
+  includes the crossfade and all layers. **What is missing is everything around it for a piece with no entity:**
+  no blob holds a target's parent index or rest pose (rest pose is a component on the part entity, the parent
+  chain is entity `Parent`), `RigPartRef` lists only parts that have entities, and `CaptureRagdollJob` reads
+  neither `PlaybackLayer` nor `ClipRegistry`.
+- **P3 (shader).** Bone-matrix flavour: `VatBoneSkin` in `ToolkitVat.hlsl:109`, bone indices in UV1 and weights in
+  UV2 (`VatMeshPreparer`), three texels per bone, frame on the Y axis, `_VatTexelParams` = (width, height,
+  rowsPerFrame, boneCount). Per instance: `_VatFrameA`, `_VatFrameB`, `_VatBlend`. Per material: `_VatBoneTex`,
+  `_VatTexelParams` (so one bone texture per material, which fits one material per garment).
+  `VatMaterialUpgrader` refuses two parts sharing a material. **The citizen draws with
+  `Assets/Shaders/Graphs/2DPaintedShader.shadergraph` (24 materials), `2DShader.shadergraph` (3) and URP Lit (3:
+  health bar and selection). None has a VAT vertex stage.** `MaleNPC.shadergraph` has the VAT properties but no
+  skinning node and no citizen material uses it. Nothing in the include reads a global texture.
+- **P4 (materials).** 34 renderers, 30 materials, 27 textures. The garment and body materials are opaque alpha
+  clip (queue 2450, ZWrite on, cutoff 0.5 or 0.46). Only `Faceware` and `Selected` are transparent (queue 3000),
+  and neither is in a garment. **Draw order inside a merged group is settled by depth, not by sorting**, so the
+  section 3 draw-order risk does not apply to this character; pieces need only keep their z offsets.
+- **P5 (editor sampling).** The editor has no second sampler. `RegistryTargetPoser.Rebuild(rig, clipSets)` builds
+  the real `ClipRegistryBlob` in the editor and `PoseTargets` calls `ClipSampler.SamplePose`. Run on the citizen:
+  outcome Built, 10 clips, 20 targets. B3 samples through it and needs no shared function first.
+- **P6 (solver with no World).** Already done in the package: `Editor/ClipEditor/Preview/RagdollPreviewSimulation`
+  steps `RagdollSolver.Step` and `RagdollPreviewProbe.BuildContacts` supplies ground contacts, both with no
+  `World`. It is tied to `ClipPreviewController`'s transforms, so B6 lifts its body-building and stepping loop.
+  **It was not shown to settle:** in play the same rig never sleeps (above).
+- **P7 (pose-row upload).** A 96 x 1024 `RGBAHalf` texture (768 KB), 32 rows rewritten a frame: writing into
+  `GetPixelData` in place and calling `Apply(false)` costs 0.003 ms on the main thread; `SetPixelData` from a
+  second array costs 0.35 ms. W4 writes in place.
+
+**Recommendation (MV-Q2): go.** The saving is 70% against a 20% gate, and the corpse measurement makes the pose-row
+half more valuable than the spec assumed. Live-ragdoll budget: **keep the default of 32** (about 1 ms of job CPU at
+60 fps). Six task changes follow from the probes; none changes a decision:
+
+1. **W2 grows a blob and a post-bake step.** The actor needs a small baked table for merged pieces: per merged
+   bone its target index, parent (another merged bone, an unmerged part entity or the root) and rest pose. W5 and
+   W3 read it (P2). W2 also needs the post-bake system that removes merged pieces' renderer entities (P1). Split
+   W2 in two tasks.
+2. **Merge groups must take pieces that are not rig targets.** Half the citizen's garment pieces (LeftJacket,
+   RightJacket, RightJacketInside, Belt) are plain child renderers with no `RigTargetAuthoring`. `RigMergeGroup`
+   needs member node paths as well as `memberTargetIds`; a non-target piece rides the bone of its nearest target
+   ancestor. Changes C1, B1, B2.
+3. **G5 targets `2DPaintedShader.shadergraph`** (and `2DShader` if a garment uses it), not `MaleNPC`.
+   B7's pose-row read is the include's first global texture; its header comment says "no globals" and must change.
+4. **B6's fixture changes.** "Final frame speed under the sleep threshold" cannot pass on this rig. The clip is a
+   fixed 1.5 s (MV-Q3) and clamps on its last frame, so the fixture is: same seed gives the same tracks, and no
+   body ends below the ground plane. A clip whose last frame is still moving is reported, not refused.
+5. **X2 and X3 shrink** as described under X1. Ragdoll settling for the citizen rig goes to
+   `Tasks/NewPlans/RagdollTuning_System.md`; until it is tuned, a live-tier corpse is put to sleep by a time limit
+   in G2 (owner call if he would rather wait for tuning).
+6. **W6 keeps the node bodies' every-frame rewrite as it is** (the Gotchas rule) and only merged bodies stop
+   writing when asleep, so the saving on a corpse is in proportion to how many of its bodies are merged (the
+   citizen: 10 of 11; the head stays a node).
