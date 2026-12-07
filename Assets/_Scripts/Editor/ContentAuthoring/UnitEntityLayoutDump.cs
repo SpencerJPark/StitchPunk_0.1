@@ -168,7 +168,7 @@ namespace StitchPunk.Editor.ContentAuthoring
             }
         }
 
-        private static int SumBytes(NativeArray<ComponentType> componentTypes)
+        internal static int SumBytes(NativeArray<ComponentType> componentTypes)
         {
             int bytes = 0;
             foreach (ComponentType componentType in componentTypes)
