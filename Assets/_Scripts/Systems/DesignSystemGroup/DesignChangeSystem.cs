@@ -78,6 +78,21 @@ public partial struct DesignChangeSystem : ISystem
                 ref _secondaryTintLookup,
                 ref _tertiaryTintLookup);
 
+            if (SystemAPI.HasBuffer<MergedGroupRef>(entity))
+            {
+                ComponentLookup<MergedGroupDesignSlot> groupDesignSlotLookup = SystemAPI.GetComponentLookup<MergedGroupDesignSlot>(true);
+                DesignApplySystem.ApplyDesignColourToMergedGroups(
+                    SystemAPI.GetBuffer<MergedGroupRef>(entity),
+                    persistedDesign.ValueRO.slots,
+                    palette.ValueRO,
+                    ref library.library.Value,
+                    ref colorLibrary.blob.Value,
+                    ref groupDesignSlotLookup,
+                    ref _baseTintLookup,
+                    ref _secondaryTintLookup,
+                    ref _tertiaryTintLookup);
+            }
+
             SystemAPI.SetComponentEnabled<ChangeDesignRequest>(entity, false);
         }
     }

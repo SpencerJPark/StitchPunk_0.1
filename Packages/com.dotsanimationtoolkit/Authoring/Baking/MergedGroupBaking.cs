@@ -275,6 +275,10 @@ namespace DotsAnimationToolkit.Authoring
             MeshRenderer anchorRenderer = FindAnchorRenderer(authoring, rig, group.anchorTargetStableId);
             if (anchorRenderer != null)
             {
+                baker.AddComponent(entity, new MergedGroupAnchorPiece { piece = baker.GetEntity(anchorRenderer.transform, TransformUsageFlags.None) });
+            }
+            if (anchorRenderer != null)
+            {
                 request.layer = anchorRenderer.gameObject.layer;
                 request.renderingLayerMask = anchorRenderer.renderingLayerMask;
                 request.shadowCastingMode = anchorRenderer.shadowCastingMode;

@@ -1,3 +1,4 @@
+using DotsAnimationToolkit;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
@@ -17,6 +18,7 @@ public partial struct WindUpPresentationSystem : ISystem
     private ComponentLookup<LocalTransform> localTransformLookup;
     private ComponentLookup<Parent> parentLookup;
     private ComponentLookup<RangedAim> rangedAimLookup;
+    private BufferLookup<MergedGroupRef> mergedGroupRefLookup;
 
     public static float WindUpEasedProgress(in RangedAim rangedAim)
     {
@@ -33,6 +35,7 @@ public partial struct WindUpPresentationSystem : ISystem
         localTransformLookup = state.GetComponentLookup<LocalTransform>();
         parentLookup = state.GetComponentLookup<Parent>(true);
         rangedAimLookup = state.GetComponentLookup<RangedAim>(true);
+        mergedGroupRefLookup = state.GetBufferLookup<MergedGroupRef>(true);
     }
 
     [BurstCompile]
@@ -52,12 +55,14 @@ public partial struct WindUpPresentationSystem : ISystem
         localTransformLookup.Update(ref state);
         parentLookup.Update(ref state);
         rangedAimLookup.Update(ref state);
+        mergedGroupRefLookup.Update(ref state);
 
         WindUpFlashJob flashJob = new WindUpFlashJob
         {
             flashColor = flashColor,
             flashMaximum = flashMaximum,
-            bodyPartFlashLookup = bodyPartFlashLookup
+            bodyPartFlashLookup = bodyPartFlashLookup,
+            mergedGroupRefLookup = mergedGroupRefLookup
         };
         state.Dependency = flashJob.ScheduleParallel(state.Dependency);
 
@@ -82,7 +87,10 @@ public partial struct WindUpFlashJob : IJobEntity
     // Each unit root only writes its own body-part children.
     [NativeDisableParallelForRestriction] public ComponentLookup<BodyPartFlash> bodyPartFlashLookup;
 
-    private void Execute(in DynamicBuffer<BodyPart> bodyParts, in RangedAim rangedAim, EnabledRefRO<RangedAim> rangedAimEnabled)
+    // Merged garment groups are not in the BodyPart buffer at runtime; flash them via the unit's MergedGroupRef.
+    [ReadOnly] public BufferLookup<MergedGroupRef> mergedGroupRefLookup;
+
+    private void Execute(Entity unitEntity, in DynamicBuffer<BodyPart> bodyParts, in RangedAim rangedAim, EnabledRefRO<RangedAim> rangedAimEnabled)
     {
         float alpha = rangedAimEnabled.ValueRO
             ? WindUpPresentationSystem.WindUpEasedProgress(in rangedAim) * flashMaximum
@@ -101,6 +109,24 @@ public partial struct WindUpFlashJob : IJobEntity
                 continue;
             }
             bodyPartFlashLookup[partEntity] = new BodyPartFlash { Value = target };
+        }
+
+        if (!mergedGroupRefLookup.TryGetBuffer(unitEntity, out DynamicBuffer<MergedGroupRef> mergedGroups))
+        {
+            return;
+        }
+        for (int groupIndex = 0; groupIndex < mergedGroups.Length; groupIndex++)
+        {
+            Entity groupEntity = mergedGroups[groupIndex].group;
+            if (!bodyPartFlashLookup.HasComponent(groupEntity))
+            {
+                continue;
+            }
+            if (math.all(bodyPartFlashLookup[groupEntity].Value == target))
+            {
+                continue;
+            }
+            bodyPartFlashLookup[groupEntity] = new BodyPartFlash { Value = target };
         }
     }
 }
