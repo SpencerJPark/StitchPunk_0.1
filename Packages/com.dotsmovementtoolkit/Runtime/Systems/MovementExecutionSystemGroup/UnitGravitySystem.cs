@@ -12,6 +12,8 @@ namespace DotsMovementToolkit
 [UpdateAfter(typeof(UnitMoverSystem))] // move first, then stick to ground
 public partial struct UnitGravitySystem : ISystem
 {
+    private uint updateCount;
+
     public void OnCreate(ref SystemState state)
     {
         state.RequireForUpdate<PhysicsWorldSingleton>();
@@ -38,7 +40,8 @@ public partial struct UnitGravitySystem : ISystem
             deltaTime       = deltaTime,
             collisionWorld  = collisionWorld,
             collisionFilter = filter,
-            maxCheckDist    = 3f
+            maxCheckDist    = 3f,
+            updateCount     = updateCount++
         };
 
         job.ScheduleParallel();
@@ -55,12 +58,23 @@ public partial struct UnitGravityJob : IJobEntity
     [ReadOnly] public CollisionFilter collisionFilter;
 
     public float maxCheckDist;
+    public uint updateCount;
+
+    // A unit standing where it last touched ground only re-probes this often (staggered by entity), in case the ground under it went away.
+    private const uint UpdatesBetweenProbesWhileStandingStill = 8;
 
     public void Execute(
+        Entity entity,
         ref LocalTransform transform,
         ref Gravity gravity)
     {
         float3 position = transform.Position;
+        // The ground ray was 2 ms a frame for 500 units, most of it spent on units that had not moved.
+        bool standingWhereLastGrounded = gravity.isGrounded && gravity.hasLastGroundedPosition
+            && math.all(position == gravity.lastGroundedPosition);
+        if (standingWhereLastGrounded && (updateCount + (uint)entity.Index) % UpdatesBetweenProbesWhileStandingStill != 0)
+            return;
+
         float3 up       = new float3(0f, 1f, 0f);
 
         RaycastInput input = new RaycastInput
