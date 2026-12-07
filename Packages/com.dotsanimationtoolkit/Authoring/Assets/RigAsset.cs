@@ -23,6 +23,12 @@ namespace DotsAnimationToolkit.Authoring
         [Tooltip("Animatable slots of this rig. Bound to by stable id, never by name or list position.")]
         public List<RigTargetDefinition> targets = new List<RigTargetDefinition>();
 
+        [Tooltip("Garments whose pieces bake into one merged mesh each (A115).")]
+        public List<RigMergeGroup> mergeGroups = new List<RigMergeGroup>();
+
+        [Tooltip("Bake layered even when a fresh merged bake exists, to compare in play (MV-D9).")]
+        public bool forceLayeredForm;
+
         [Tooltip("Left/right target pairs the Mirror Clip utility swaps. Editor data only; never reaches the baked blob.")]
         public MirrorPair[] mirrorPairs = Array.Empty<MirrorPair>();
 
@@ -149,6 +155,23 @@ namespace DotsAnimationToolkit.Authoring
                     }
                 }
             }
+
+            if (mergeGroups != null)
+            {
+                for (int groupIndex = 0; groupIndex < mergeGroups.Count; groupIndex++)
+                {
+                    RigMergeGroup mergeGroup = mergeGroups[groupIndex];
+                    if (mergeGroup == null)
+                    {
+                        continue;
+                    }
+                    if (mergeGroup.stableId == 0u)
+                    {
+                        mergeGroup.stableId = StableIdMinting.NewTargetStableId();
+                        hasUnpersistedStableId = true;
+                    }
+                }
+            }
         }
 
 
@@ -190,6 +213,24 @@ namespace DotsAnimationToolkit.Authoring
         {
             EnsureStableIds();
         }
+    }
+
+    /// <summary>Pieces of one garment that bake into a single mesh (A115, MV-D1).</summary>
+    [Serializable]
+    public sealed class RigMergeGroup
+    {
+        public string displayName = string.Empty;
+
+        [SerializeField] internal uint stableId;
+
+        public uint StableId { get { return stableId; } }
+
+        public Material material;
+
+        public List<uint> memberTargetIds = new List<uint>();
+
+        // Pieces that are not rig targets; each rides its nearest target ancestor's bone.
+        public List<string> memberNodePaths = new List<string>();
     }
 
     /// <summary>

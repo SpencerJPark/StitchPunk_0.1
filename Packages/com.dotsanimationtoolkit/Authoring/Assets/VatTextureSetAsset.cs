@@ -136,6 +136,10 @@ namespace DotsAnimationToolkit.Authoring
                 for (int partIndex = 0; partIndex < parts.Count; partIndex++)
                 {
                     VatPartTextures candidate = parts[partIndex];
+                    if (candidate == null || candidate.mergeGroupId != 0u)
+                    {
+                        continue;
+                    }
                     if (targetId != 0u && candidate.targetId == targetId)
                     {
                         part = candidate;
@@ -152,6 +156,25 @@ namespace DotsAnimationToolkit.Authoring
             {
                 part = untargetedPart;
                 return true;
+            }
+            part = null;
+            return false;
+        }
+
+        /// <summary>Finds the part baked from one merge group. Never falls back to the untargeted part: a group either has its own bake or has none.</summary>
+        public bool TryGetGroupPart(uint mergeGroupId, out VatPartTextures part)
+        {
+            if (mergeGroupId != 0u && parts != null)
+            {
+                for (int partIndex = 0; partIndex < parts.Count; partIndex++)
+                {
+                    VatPartTextures candidate = parts[partIndex];
+                    if (candidate != null && candidate.mergeGroupId == mergeGroupId)
+                    {
+                        part = candidate;
+                        return true;
+                    }
+                }
             }
             part = null;
             return false;
@@ -260,6 +283,12 @@ namespace DotsAnimationToolkit.Authoring
     {
         /// <summary>Stable id of the rig target this part covers, or 0 for the set's single untargeted part.</summary>
         public uint targetId;
+
+        /// <summary>RigMergeGroup.StableId this part was baked from; 0 = an ordinary per-target part.</summary>
+        public uint mergeGroupId;
+
+        /// <summary>MV-D17: members never move against each other, so the group is one mesh on an ordinary part with no bone texture.</summary>
+        public bool isPlainGroup;
 
         /// <summary>Cosmetic label; identity is <see cref="targetId"/>, not this string.</summary>
         public string displayName;

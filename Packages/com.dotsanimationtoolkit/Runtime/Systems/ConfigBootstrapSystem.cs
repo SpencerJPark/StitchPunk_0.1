@@ -50,6 +50,7 @@ namespace DotsAnimationToolkit
                         sleepLinearSpeed = 0.05f,
                         sleepAngularSpeed = 0.05f,
                         sleepDelaySeconds = 0.5f,
+                        maxAwakeSeconds = 4f, // MV-D18: the ragdoll is for the fall; 0 turns the limit off
                         maxSubstepsPerFrame = 4,
                         fallbackGroundHeight = 0f,
                         contactProbeRadius = 0.02f
