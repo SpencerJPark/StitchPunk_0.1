@@ -105,12 +105,10 @@ Prefix for decisions: **MV**.
 
 - [x] **MV-Q1 — First subject: `Assets/Prefabs/Units/MaleCitizen.prefab`** (owner, 2026-12-06), because it has AI
   behaviour. It has no animation today, so filler clips are generated (Wave X).
-- [ ] **MV-Q4 — What the citizen's garments are drawn from.** Checked 2026-12-06: the prefab's 34 renderers use
-  about 30 different materials, so merging by shared material would merge almost nothing as it stands. Either the
-  citizen's body pieces move onto the owner's new atlas pieces (one material per garment), or Wave X packs the
-  existing part textures into one filler sheet per garment for the test. ← DECISION
-- [ ] **MV-Q2 — Go or no-go after Phase 0**, and the live-ragdoll budget, from the numbers in §7. ← DECISION
-- [ ] **MV-Q3 — Baked death set size.** Proposed: 8 directions x 3 variants, 1.5 s each at 30 fps. ← DECISION
+- [x] **MV-Q4 — The citizen's garments are drawn from filler sheets for the test** (owner, 2026-12-06). Checked the
+  same day: the prefab's 34 renderers use about 30 different materials, so nothing would merge as it stands.
+  Wave X packs each garment's existing part textures into one sheet with one material. The owner's real atlas
+  art replaces the filler later; nothing in the package depends on which it is.
 
 ---
 
@@ -312,9 +310,21 @@ replaced when real animation exists.
 | X1 | orchestrator (Editor) | none | run the `Stitch Punk/Content Authoring` menu steps and its `G5 - Verify`; record what still works. Decides how much of X2 is new |
 | X2 | worker | new `Assets/_Scripts/Editor/ContentAuthoring/CitizenFillerClips.cs` | one menu step that writes filler clips into the citizen's clip set: Idle (breathing bob), Walk (legs and arms swing in opposition), Attack (one arm swing), GetUp (rise from flat). Keys are written through the helpers in `MaleCitizenContentAuthoring` (`GetOrCreateClip`, `MintOrReuseAnimationName`); read those two members only |
 | X3 | worker | `Assets/_Scripts/Editor/ContentAuthoring/NewRigRagdollAuthoring.cs` | point its ragdoll body authoring at the citizen's rig, so Phase 4 has bodies |
-| X4 | orchestrator (Editor) | assets | run X2 and X3's steps, wire the profile onto the prefab, rebake, and watch one citizen walk. Then apply MV-Q4's answer so each garment's pieces share a material |
+| X4 | worker | new `Assets/_Scripts/Editor/ContentAuthoring/CitizenFillerSheets.cs` | one menu step (MV-Q4): for each garment below, pack the members' textures into one sheet (a part with no texture gets a white cell), write a UV-remapped copy of each member's mesh, make one material per garment as a copy of the first member's material on the sheet, and assign both on the prefab. Outputs under `Assets/Art/CutoutSheets/CitizenFiller/`. Re-running overwrites in place |
+| X5 | orchestrator (Editor) | assets | run X2 to X4's steps, wire the profile onto the prefab, rebake, watch one citizen walk, and capture it before and after X4. The two captures must look the same |
 
-Gate `StitchPunk.Editor` after X2 and X3. Filler clips get no fixtures.
+Filler garments (part names from the prefab; X1 confirms each garment's members carry the same tints, and splits
+a garment where they do not):
+
+- **Jacket:** Torso, LeftJacket, RightJacket, RightJacketInside, LeftUpperArm, LeftLowerArm, RightUpperArm, RightLowerArm
+- **Trousers:** Pelvis, Belt, LeftUpperLeg, LeftLowerLeg, RightUpperLeg, RightLowerLeg
+- **Feet:** LeftFoot, RightFoot
+- **Hands:** LeftHand, RightHand
+- **Eyebrows:** LeftEyeBrow, RightEyeBrow (MV-D16; expected to bake as a plain group)
+- `Eyes` is already one part on this prefab, so MV-D16's eye pair needs nothing here.
+- Left separate: BaseHead, Hair, Ear, Nose, Mouth, Mustache, Facedetails, Faceware, Neck, Buldge.
+
+Gate `StitchPunk.Editor` after X2 to X4. Filler clips get no fixtures.
 
 ### 4.3 Wave 0 — contracts [parallel-safe, 3 workers, no fixtures]
 
@@ -397,7 +407,7 @@ In parallel the orchestrator does **G5**: the unit shader graph takes the VAT st
 
 ### 4.9 Budget
 
-About 31 subagents: 4 probes, 2 + 3 + 7 + 8 + 3 + 4 workers, 3 verifiers. Five package gates, one full test run.
+About 32 subagents: 4 probes, 3 + 3 + 7 + 8 + 3 + 4 workers, 3 verifiers. Five package gates, one full test run.
 The orchestrator's own Editor work is Phase 0, W-accept, the UI captures, G5 and Wave 5.
 
 ---
@@ -427,5 +437,6 @@ The orchestrator's own Editor work is Phase 0, W-accept, the UI captures, G5 and
   MV-D8 widened to allow one shared flipbook per group; MV-D17 added so a rigid pair needs no VAT.
 - 2026-12-06 — owner: the test character is the citizen prefab (MV-Q1 closed). Grounding found its profile
   missing and its parts on about 30 materials; Wave X and MV-Q4 added.
+- 2026-12-06 — owner: filler sheets for the test (MV-Q4 closed). X4 and the filler garment list added.
 - 2026-12-06 — §4 recut into parallel waves with a shared brief header and a signature block, at the owner's
   request for a parallel, token-aware build. Task ids changed; decisions did not.
