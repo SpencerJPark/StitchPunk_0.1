@@ -178,4 +178,4 @@ The player could not walk up terrain slopes. Each scene's `PlayerUnit` instance 
 - **At most two new fields are searched a frame** (`MaximumNewFlowFieldsPerFrame`); the rest stay in `pendingRequests`. A unit waiting there is active in `FlowField` mode with its follower still off, the same state as after the line-of-sight shortcut.
 - **A follower on the field's own target cell leaves the field** and walks to its own `follower.targetPosition`: the shared field ends up to `crowdTargetRadius` short of it.
 - **Where a profile blames `DStarLiteSystem`, look at what it waits for.** Its early-out is `IsEmpty` on an enabled bit, which completes every job chained behind `PathRequest`, the flow-field searches included.
-- **Flow-field memory is `flowFieldMapCount` x width x height x 12 bytes**: 150 MB at the default 50 slots on the 500 x 500 streaming window.
+- **Flow-field memory is `flowFieldMapCount` x width x height x 12 bytes.** Every scene sets 8 slots (24 MB on the 500 x 500 streaming window); the default of 50 would be 150 MB.
