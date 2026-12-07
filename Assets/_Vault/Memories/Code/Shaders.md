@@ -620,3 +620,17 @@ Spec and checklist: `Tasks/Verification/PlantOutline_System.md`, `verify-plant-o
 - **Two samples in a branch on a per-card value need explicit gradients** (`SAMPLE_TEXTURE2D_ARRAY_GRAD` with `ddx`/`ddy` taken before the branch) and `UNITY_BRANCH`, or the compiler flattens it and every pixel pays both.
 - **A keyword switched on a live material compiles its variant in the background in the Editor, and the mesh is not drawn until it lands.** An A/B capture taken in the same frame as the switch compares against a frame with no grass at all. Set `ShaderUtil.allowAsyncCompilation = false` for the comparison, and confirm two "off" renders are identical before trusting a difference.
 - **Cost:** about 8% of a GPU-bound, wheat-filled 4K frame on an RTX 4060 laptop, most of it the outline path itself and not the wider cards. Editor frame times cannot resolve it; render the view back to back at 4K with a one-pixel `ReadPixels` to sync.
+
+## One-draw unit head — `Units/MergedHead.shader` (2026-12-07)
+
+Hand-written, DOTS-instanced. A head is one mesh of quads; `UV1.x` on each quad is its slot (0 head, 1 hair,
+2 ear, 3 nose, 4 facial hair, 5 mouth, 6 eyes, 7 eyebrows). Each slot reads its own existing texture array at
+a per-instance slice (`_HeadSlicesA`, `_HeadSlicesB`; negative hides the slot). No art is repacked.
+
+- The SDF maths is copied from `Nodes/Sprite/SdfChannelSharpen.hlsl`, `PackedChannelRecolor.hlsl` and
+  `PackedChannelSwitch.hlsl`. Change one, change the other; the spread constant (4 texels) must match.
+- Texture gradients are taken before the slot branch, so one array is sampled per pixel.
+- `_BaseColor` is the skin tint, so the existing `BodyPartTint` component drives it with no new code.
+- Meshes and the material come from `MergedHeadBuilder` (Stitch Punk/Content menu), which reads
+  `Prefabs/Units/Visuals/MaleHead.prefab`. Re-run it after moving a piece in that prefab; never hand-edit
+  the mesh assets.

@@ -511,3 +511,50 @@ a merge group" is not needed. The toolkit is untouched.
 
 **Not checked.** Per-facing slices (the hair graph is the view-switching one; the spike drew one facing).
 The size of the art head against the body (spike used scale 1.7 by eye). Cost in a 500 crowd.
+
+### Phase 4 built on `MaleCitizen`, 2026-12-07: head, hair, ear, nose, facial hair in one entity
+
+`MaleCitizen.prefab`: `BaseHead` now draws `MaleCitizenHead.asset` with `MaleMergedHead.mat`. Its children
+Ear, Facedetails, Faceware, Hair, Mustache and Nose are deleted. Eyes and Mouth stay their own animated
+entities (D6) and now draw the `MaleHead` eye and mouth art through their own array materials, on meshes the
+builder places in each entity's frame. The eyebrow VAT group is untouched. No toolkit change, no runtime
+`.cs` change. No error in the console on bake or in Play.
+
+| | Before (Phases 1 to 3) | After |
+|---|---|---|
+| Entities a citizen | 21 | 15 |
+| In the transform hierarchy | 19 | 13 |
+| Bytes a unit | 13,195 | 11,227 |
+| Root bytes, chunk capacity | 4,190, 3 | same |
+
+Dump: `Logs/UnitEntityLayout_after_p4_head.md`. Picture: `Logs/UnitMotionCapture/head_spike/prefab_head.png`.
+
+**Frame time, 501 citizens, `TestArea`, workers 0, one run each in the same session, 200 frames:**
+
+| Marker | 21 entities | 15 entities |
+|---|---|---|
+| Frame | 28.3 ms | 22.1 ms |
+| SimulationSystemGroup | 14.07 | 12.17 |
+| AnimationToolkitSystemGroup | 2.95 | 2.70 |
+| TransformSystemGroup | 1.57 | 1.16 |
+| MovementSystemGroup | 4.52 | 3.62 |
+| PresentationSystemGroup | 0.92 | 0.67 |
+
+Movement cannot have changed from a head edit, so its 0.9 ms gap is the run-to-run noise. Read the transform
+and presentation drops as real in direction, not in size.
+
+**Motion gate.** All 35 sheets captured (`Logs/UnitMotionCapture/p4_head/`). Body classes line up with
+`merged_p1p2p3`; the head stays on the neck through walk, melee, blink and every death. The class-colour diff
+tool reports up to 42% because the head now has art where it had a flat tint, so the head was judged by eye.
+
+**Open.**
+
+- Every citizen has the same face. Random variants need design to write the slice vectors and a hair tint
+  per citizen (two `float4` and one colour material property on `BaseHead`). Needs the sheet layout: which
+  slices are valid per slot and how facings are laid out in `HairSdfArray`.
+- The art eyebrows are not drawn; the VAT eyebrow group still is, untinted. Its place against the new art
+  is an art call.
+- Head scale 1.7 and offset are by eye (`MergedHeadBuilder.CitizenHeadScale`).
+- Not seen: east-facing head art, zombify, bloody mouth on a live citizen, far zoom.
+- Next cuts: fold Eyes and Mouth into the head (blink becomes a slice slot write, 15 to 13), E3 empty
+  transforms (13 to about 11), S3.

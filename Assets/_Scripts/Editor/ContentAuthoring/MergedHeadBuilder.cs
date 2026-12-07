@@ -28,10 +28,146 @@ namespace StitchPunk.Editor.ContentAuthoring
             "_FacialHairArray", "_MouthArray", "_EyeArray", "_EyebrowArray",
         };
 
+        public const string CitizenPrefabPath = "Assets/Prefabs/Units/MaleCitizen.prefab";
+        public const string CitizenHeadMeshPath = "Assets/Models/Units/MergedHead/MaleCitizenHead.asset";
+        public const string CitizenEyesMeshPath = "Assets/Models/Units/MergedHead/MaleCitizenEyes.asset";
+        public const string CitizenMouthMeshPath = "Assets/Models/Units/MergedHead/MaleCitizenMouth.asset";
+
+        // The MaleHead art is drawn for a smaller unit; these fit it onto the citizen's BaseHead part.
+        public const float CitizenHeadScale = 1.7f;
+        public static readonly Vector2 CitizenHeadOffset = new Vector2(-0.06f, 0.15f);
+
+        private const int MouthSlot = 5;
+        private const int EyesSlot = 6;
+        private const int EyebrowsSlot = 7;
+
+        // Head, hair, ear, nose and facial hair become one mesh on BaseHead. Eyes and Mouth keep their own
+        // animated entities (blink and mouth shapes are sprite tracks on them); eyebrows stay the VAT group.
+        public static string BuildCitizenMeshes()
+        {
+            GameObject sourcePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SourcePrefabPath);
+            GameObject citizenPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CitizenPrefabPath);
+            if (sourcePrefab == null || citizenPrefab == null)
+            {
+                return "Merged head: missing " + (sourcePrefab == null ? SourcePrefabPath : CitizenPrefabPath);
+            }
+
+            Transform baseHead = FindDescendantByName(citizenPrefab.transform, "BaseHead");
+            Transform eyes = baseHead != null ? baseHead.Find("Eyes") : null;
+            Transform mouth = baseHead != null ? baseHead.Find("Mouth") : null;
+            if (eyes == null || mouth == null)
+            {
+                return "Merged head: MaleCitizen has no BaseHead/Eyes or BaseHead/Mouth.";
+            }
+
+            int headVertexCount = WritePieceMesh(sourcePrefab, CitizenHeadMeshPath, "MaleCitizenHead", Vector3.zero, false,
+                slot => slot != MouthSlot && slot != EyesSlot && slot != EyebrowsSlot);
+            int eyesVertexCount = WritePieceMesh(sourcePrefab, CitizenEyesMeshPath, "MaleCitizenEyes", eyes.localPosition, true,
+                slot => slot == EyesSlot);
+            int mouthVertexCount = WritePieceMesh(sourcePrefab, CitizenMouthMeshPath, "MaleCitizenMouth", mouth.localPosition, true,
+                slot => slot == MouthSlot);
+            return "Citizen head meshes built: head " + headVertexCount + ", eyes " + eyesVertexCount + ", mouth " + mouthVertexCount + " vertices";
+        }
+
+        private static Transform FindDescendantByName(Transform parent, string wantedName)
+        {
+            Transform[] descendants = parent.GetComponentsInChildren<Transform>(true);
+            for (int descendantIndex = 0; descendantIndex < descendants.Length; descendantIndex++)
+            {
+                if (descendants[descendantIndex].name == wantedName)
+                {
+                    return descendants[descendantIndex];
+                }
+            }
+
+            return null;
+        }
+
+        // Vertices land in the frame of a child of BaseHead sitting at ownerLocalPosition. A separate entity
+        // already carries its own depth offset, so its mesh is flattened.
+        private static int WritePieceMesh(GameObject sourcePrefab, string meshAssetPath, string meshName,
+            Vector3 ownerLocalPosition, bool flattenDepth, System.Predicate<int> includeSlot)
+        {
+            List<Vector3> positions = new List<Vector3>();
+            List<Vector3> normals = new List<Vector3>();
+            List<Vector2> textureCoordinates = new List<Vector2>();
+            List<Vector2> slotCoordinates = new List<Vector2>();
+            List<int> triangleIndices = new List<int>();
+
+            Transform headShape = sourcePrefab.transform.Find("HeadShape");
+            Vector3 headCentre = headShape != null ? headShape.position : sourcePrefab.transform.position;
+            MeshRenderer[] pieceRenderers = sourcePrefab.GetComponentsInChildren<MeshRenderer>(true);
+            for (int pieceIndex = 0; pieceIndex < pieceRenderers.Length; pieceIndex++)
+            {
+                MeshRenderer pieceRenderer = pieceRenderers[pieceIndex];
+                if (!SlotByPieceName.TryGetValue(pieceRenderer.name, out int slot) || !includeSlot(slot))
+                {
+                    continue;
+                }
+
+                Mesh pieceMesh = pieceRenderer.GetComponent<MeshFilter>().sharedMesh;
+                Matrix4x4 pieceToWorld = pieceRenderer.transform.localToWorldMatrix;
+                int firstVertexIndex = positions.Count;
+                Vector3[] piecePositions = pieceMesh.vertices;
+                Vector3[] pieceNormals = pieceMesh.normals;
+                Vector2[] pieceTextureCoordinates = pieceMesh.uv;
+                for (int vertexIndex = 0; vertexIndex < piecePositions.Length; vertexIndex++)
+                {
+                    Vector3 inHeadArt = pieceToWorld.MultiplyPoint3x4(piecePositions[vertexIndex]) - headCentre;
+                    Vector3 inBaseHead = inHeadArt * CitizenHeadScale + (Vector3)CitizenHeadOffset;
+                    Vector3 inOwner = inBaseHead - ownerLocalPosition;
+                    if (flattenDepth)
+                    {
+                        inOwner.z = 0f;
+                    }
+
+                    positions.Add(inOwner);
+                    normals.Add(pieceToWorld.MultiplyVector(pieceNormals[vertexIndex]).normalized);
+                    textureCoordinates.Add(pieceTextureCoordinates[vertexIndex]);
+                    slotCoordinates.Add(new Vector2(slot, 0f));
+                }
+
+                int[] pieceTriangles = pieceMesh.triangles;
+                for (int triangleIndex = 0; triangleIndex < pieceTriangles.Length; triangleIndex++)
+                {
+                    triangleIndices.Add(firstVertexIndex + pieceTriangles[triangleIndex]);
+                }
+            }
+
+            Mesh writtenMesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshAssetPath);
+            bool meshIsNew = writtenMesh == null;
+            if (meshIsNew)
+            {
+                writtenMesh = new Mesh();
+            }
+
+            writtenMesh.Clear();
+            writtenMesh.name = meshName;
+            writtenMesh.SetVertices(positions);
+            writtenMesh.SetNormals(normals);
+            writtenMesh.SetUVs(0, textureCoordinates);
+            writtenMesh.SetUVs(1, slotCoordinates);
+            writtenMesh.SetTriangles(triangleIndices, 0);
+            writtenMesh.RecalculateBounds();
+            if (meshIsNew)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(meshAssetPath));
+                AssetDatabase.CreateAsset(writtenMesh, meshAssetPath);
+            }
+            else
+            {
+                EditorUtility.SetDirty(writtenMesh);
+            }
+
+            AssetDatabase.SaveAssetIfDirty(writtenMesh);
+            return positions.Count;
+        }
+
         [MenuItem("Stitch Punk/Content/Build Merged Head From MaleHead Prefab")]
         public static void BuildFromMenu()
         {
             Debug.Log(Build());
+            Debug.Log(BuildCitizenMeshes());
         }
 
         public static string Build()
