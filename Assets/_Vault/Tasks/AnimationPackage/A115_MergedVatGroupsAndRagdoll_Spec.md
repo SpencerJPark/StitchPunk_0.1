@@ -667,3 +667,52 @@ half more valuable than the spec assumed. Live-ragdoll budget: **keep the defaul
   down. Task rows changed to match the six Phase 0 findings and MV-D18: C1, C3, B1, B5, B6, B7 edited; B8, W2b and
   W9 added; W2 became W2a; X2 cut to GetUp; X3 dropped; G2 and G5 edited. The "sleep by a time limit in G2" idea in
   finding 5 is replaced by MV-D18 in the package.
+
+### Build log, Waves 0 to 2 (2026-12-06)
+
+Deviations from the plan, each made by the orchestrator:
+
+- **Built in a worktree** (`.claude/worktrees/a115`, branch `spec/a115`) because a peer session held the Editor and
+  trunk all night. The single-assembly gate cannot see a branch's new types in a sibling assembly, so every worker
+  gated the whole package (about 20 s).
+- **Contract files the orchestrator wrote** so parallel workers shared types: `Editor/MergeGroups/MergeGroupTypes.cs`,
+  `Authoring/Baking/MergedBakeLinks.cs`, and the "Wave 2 contracts" block in section 3.
+- **Section 3 signatures that changed:** `RigMergeGroup.stableId` is a `uint` (there is no `StableId` type);
+  `MergeGroupClipBaker.BakeBoneRows` takes the clip set as well (the registry needs it); `MergedBone` stores
+  `groupIndexPlusOne` so the zero value means "drives its node"; `MergedBone.boneIndex` is the actor-wide bone
+  index, which is also the bone's column in the pose row.
+- **W2 became W2a, W2b and W2c.** W2c (`MergedBoneLayout`) is the one place that numbers bones; the baker, the strip
+  step and the ragdoll body bake all read it. The bake records `boneTargetIds` and `pieceNodePaths` on each group
+  part so the baker never runs validation.
+- **A merged group draws with its own material copy** (`VatPartTextures.mergedMaterial`, written by the bake with
+  the bone texture bound). The group's own material stays on the layered pieces, so the MV-D9 fallback still draws.
+- **Merged pieces are removed with Unity's `BakingOnlyEntity` tag**, set in `BakingSystemGroup` (before
+  `LinkedEntityGroup` is built), not by destroying entities.
+- **Group entities are made drawable by a baking system in the Runtime assembly**
+  (`MergedGroupRenderBakingSystem`, `RenderMeshUtility.AddComponents`): the Authoring assembly has no reference to
+  Entities Graphics, and adding one makes the offline gate unusable until the Editor reopens.
+- **MV-D17 is recorded but not acted on.** A plain group still bakes a bone texture (one bone or a few), because
+  nothing draws a texture-less group mesh yet. Cost: one tiny texture per plain group. Open.
+- **MV-D14 followers sample the clip themselves** (`SocketFollowPartSystem` + `MergedPoseMath`), not a baked
+  socket track. They run after the ragdoll group so a hat on a ragdolling head is not a frame late.
+- **Pose-row texture is `RGBAFloat`, 192 x 1024**, with a 64-bone limit per unit (a rig over it bakes layered, with
+  a warning). `Apply` uploads the whole texture on any frame a live merged ragdoll wrote; there is no partial
+  upload without a `GraphicsBuffer`. Rows of destroyed actors are swept every 30 frames.
+- **A merged unit that cannot get a pose row does not ragdoll**: capture switches `RagdollActor` back off. The game
+  reads that as "play a baked death" (G2).
+- **MV-D18 freeze:** `maxAwakeSeconds` default 4 s. A frozen actor skips the solver and both contact probes. Its
+  node bodies are still written each frame (the animation would stomp them otherwise); only merged bones cost
+  nothing once frozen.
+
+Verifier findings fixed before the first Editor bake: transform flags (`ManualOverride`, not `None`), mirrored
+pieces in the rest pose, the merged root under a scaled billboard node, the 64-bone limit, nothing released a pose
+row, scale lost through a ragdoll on a scaled unit, a full row table left bodies unseeded, one corpse forced a
+texture upload every frame, frozen layered corpses snapped back to the animation.
+
+Open after Wave 2:
+
+- Removing every merge group from a rig and re-baking leaves a follower's `Parent` and `SocketFollow` in the
+  baking world until the subscene is reimported.
+- A sampled, animated scale on a merged bone is not kept through a ragdoll (the rest scale is used).
+- Two rig targets on one node get two bones; followers and parent lookups see only the first.
+
