@@ -86,6 +86,8 @@ typed by hand except the fields marked "owner".
   - tint role: `None`, `Skin`, `Hair`, `Accent`, `Second` (owner)
   - `variantCount` (owner): how many variants the sheet holds for this slot
   - `drawingsPerVariant`: 1, 2, 4, ... read from the sheet (owner)
+  - `statesPerVariant`: 1 for a still part; 6 for eyes; 64 for the mouth (owner)
+  - `variantSource`: `RandomAtDesign` or `GameState` (eyes)
   - `clipDriven`: the slice comes from a clip instead (mouth; eyes ← DECISION UPS-Q2)
   - `canBeEmpty` (owner): a random pick may choose "none" (no mustache)
 - `drawnViewCount`: 4 for humans. A simple creature may have 1 or 2.
@@ -98,13 +100,19 @@ typed by hand except the fields marked "owner".
 
 ### 4.2 Slice rule (one rule for every slot)
 
-`slice = variant * drawingsPerVariant + layout[view][slot].drawing`
+`slice = variant * (statesPerVariant * drawingsPerVariant) + state * drawingsPerVariant + drawing`
 
-`variant` is chosen once per character. `drawing` comes from the posed layout for the current view, so a
-head with two drawings and hair with four both work, and two views may share a drawing. For a clip-driven slot
-the clip names the block instead of the character (eye state, mouth shape) and the view still picks the
-drawing inside it, so a blink works in every view. Eyes are two slots, `EyeNear` and `EyeFar`, reading the
-same sheet.
+- `variant`: the character's own choice for the slot. Random at design for most slots; **set by game state
+  for eyes** (owner 2026-12-07: black = human, red = zombie, white = hypnotised human), so zombifying a
+  character writes one number.
+- `state`: picked by a clip (eye open, angry, squint, shut; mouth shape). 0 and `statesPerVariant = 1` for
+  still parts.
+- `drawing`: picked by the posed layout for the current view.
+
+Eyes are two slots, `EyeNear` and `EyeFar`, reading the same sheet: 6 states x 2 drawings = 12 slices a
+look, as the sheet is laid out today (slices 0-11 black, 12-23 red, 24-35 white). Slices 36 and up (dripping
+eyes, dead crosses, hearts) do not follow that block and need a call ← DECISION UPS-Q7. Mouth: one variant,
+64 states, one drawing.
 
 ### 4.3 Per-instance data on the part object's entity
 
@@ -219,8 +227,7 @@ After each phase: layout dump, 500-citizen profile, motion sheets, log in sectio
 
 - [ ] **UPS-Q1** Is 16 slots and 8 sheets per object enough for the busiest character planned?
 - [x] **UPS-Q2** Eyes answered by the owner 2026-12-07: pairs are far eye (small) and near eye (large); see 4.0.
-      Still open inside it: does each character own one eye look (black, red, white) with clips picking the
-      state within that look?
+      Looks answered too: black human, red zombie, white hypnotised.
 - [ ] **UPS-Q3** Layout table storage: pushed to the material at load (simple, one small runtime
       component) or a tiny saved data texture (no runtime step, harder to inspect). Planner leans to the
       data texture; decide at Phase 1 after a probe.
@@ -228,3 +235,5 @@ After each phase: layout dump, 500-citizen profile, motion sheets, log in sectio
       brows need to keep moving smoothly?
 - [ ] **UPS-Q5** Does the neck join the head object as a slot, or stay its own posed part?
 - [ ] **UPS-Q6** Phase 6: may the body become one draw (reverses D5)?
+- [ ] **UPS-Q7** Eye slices 36 and up (dripping, dead crosses, hearts) are not in 12-slice look blocks.
+      Re-lay them as looks, or let a clip name those slices directly as an override?
