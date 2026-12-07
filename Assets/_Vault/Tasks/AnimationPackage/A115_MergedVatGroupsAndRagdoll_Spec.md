@@ -223,7 +223,7 @@ a ragdoll body drives (-1 = none).
 **What the bake writes (`VatTextureSetAsset`).** One `VatPartTextures` per VAT group: `targetId = 0`,
 `mergeGroupId = group.StableId`, `runtimeMesh` (B2's mesh), `boneTexture` (`RGBAHalf`, point, the existing bone
 layout: three texels a bone, `rowsPerFrame`, `textureWidth`, `boneCount`), frames numbered from the group's own 0.
-A plain group (MV-D17) gets a part with `isPlainGroup = true`, a mesh and no texture. Clip ranges are written per
+A plain group (MV-D17) gets a part with `isPlainGroup = true`, a mesh and no texture. Every group part also records `boneTargetIds` (bone order as baked) and `pieceNodePaths` (every merged node), so the baker never re-runs validation: `MergedBoneLayoutBuilder.Build(rig, vatTextures)` (Authoring) turns those into the per-actor bone numbering that the baker, the strip step and the ragdoll body resolver all share. Clip ranges are written per
 (clip, group) with **`VatClipRange.targetId` = the stable id of the group's first member target** (its "anchor"),
 so `ClipRegistryBuilder` and `VatMaterialSystem` resolve a group's frames with no change. Socket tracks are not
 used: a following part samples the clip itself (below).

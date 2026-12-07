@@ -290,6 +290,12 @@ namespace DotsAnimationToolkit.Authoring
         /// <summary>MV-D17: members never move against each other, so the group is one mesh on an ordinary part with no bone texture.</summary>
         public bool isPlainGroup;
 
+        /// <summary>A group part's bones as baked: member target stable ids, parent before child. Bone i of the mesh and the texture is entry i.</summary>
+        public List<uint> boneTargetIds = new List<uint>();
+
+        /// <summary>Every prefab node merged into a group part, targets and non-targets, as paths from the rig's source prefab root.</summary>
+        public List<string> pieceNodePaths = new List<string>();
+
         /// <summary>Cosmetic label; identity is <see cref="targetId"/>, not this string.</summary>
         public string displayName;
 
