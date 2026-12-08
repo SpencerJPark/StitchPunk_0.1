@@ -46,6 +46,7 @@ public class StrategicRigDriver : MonoBehaviour
     private EntityQuery sizeScalesQuery;
     private World cachedViewStateWorld;
     private EntityQuery simulationViewStateQuery;
+    private EntityQuery cameraAttentionRequestQuery;
     private bool takenOver;
     private readonly ZoomedShadowRange zoomedShadowRange = new ZoomedShadowRange();
 
@@ -111,10 +112,21 @@ public class StrategicRigDriver : MonoBehaviour
         {
             cachedViewStateWorld = defaultWorld;
             simulationViewStateQuery = defaultWorld.EntityManager.CreateEntityQuery(ComponentType.ReadWrite<SimulationViewState>());
+            cameraAttentionRequestQuery = defaultWorld.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<CameraAttentionRequest>());
         }
         if (simulationViewStateQuery.CalculateEntityCount() == 0)
             defaultWorld.EntityManager.CreateSingleton(new SimulationViewState());
         simulationViewStateQuery.SetSingleton(new SimulationViewState { strategicMix01 = strategicMix01 });
+        ConsumeCameraAttentionRequests(defaultWorld.EntityManager);
+    }
+
+    // The player or the caravan is under attack, or someone walked up to talk: ease back to the normal view, as the zoom key would.
+    private void ConsumeCameraAttentionRequests(EntityManager entityManager)
+    {
+        if (cameraAttentionRequestQuery.IsEmptyIgnoreFilter)
+            return;
+        StrategicZoomState.SetStrategicTarget(false);
+        entityManager.DestroyEntity(cameraAttentionRequestQuery);
     }
 
     private void PublishSizeScales(StrategicSizeScales scales)

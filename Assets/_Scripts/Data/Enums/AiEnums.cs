@@ -156,6 +156,15 @@ public enum ActionType // used for animation linking
     PassOut,
     KeepRange,
     Retreat,
+
+    // World interactions (Simulation Tiers Wave 5). The interaction library holds one entry per ActionType, so each kind of spot has its own.
+    WorkAtPost,
+    GoHome,
+    EatAtTable,
+    Loiter,
+    PassThroughGate,
+    Fish,
+    RestAtCampfire,
 }
 
 public enum PersonalityTypes

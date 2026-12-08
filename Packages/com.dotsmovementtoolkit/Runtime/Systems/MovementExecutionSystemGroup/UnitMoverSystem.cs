@@ -34,8 +34,61 @@ public partial struct UnitMoverSystem : ISystem
             deltaTime = deltaTime,
             collisionWorld = physicsWorld.CollisionWorld
         };
-        
+
+        if (SystemAPI.TryGetSingleton(out NavGridConfig navGridConfig)
+            && SystemAPI.TryGetSingleton(out NavGridCostMap navGridCostMap)
+            && SystemAPI.TryGetSingleton(out NavGridSettings navGridSettings)
+            && navGridCostMap.costs.IsCreated)
+        {
+            job.hasNavGrid = true;
+            job.navGridCosts = navGridCostMap.costs;
+            job.navGridWidth = navGridConfig.width;
+            job.navGridHeight = navGridConfig.height;
+            job.navGridCellSize = navGridConfig.cellSize;
+            job.navGridOrigin = navGridConfig.gridOrigin;
+            job.navGridWallCost = navGridSettings.wallCost;
+        }
+
         state.Dependency = job.ScheduleParallel(state.Dependency);
+    }
+}
+
+public static class NavGridStep
+{
+    // Refuses only a step that ENTERS a wall cell, so a unit already inside one can still walk out.
+    public static float3 Resolve(
+        float3 currentPosition,
+        float3 desiredStep,
+        int width,
+        int height,
+        NativeArray<byte> costMap,
+        float cellSize,
+        float3 gridOrigin,
+        byte wallCost)
+    {
+        if (PathfindingUtils.IsWalkable(currentPosition + desiredStep, width, height, costMap, cellSize, gridOrigin, wallCost))
+        {
+            return desiredStep;
+        }
+
+        if (!PathfindingUtils.IsWalkable(currentPosition, width, height, costMap, cellSize, gridOrigin, wallCost))
+        {
+            return desiredStep;
+        }
+
+        float3 xOnlyStep = new float3(desiredStep.x, 0f, 0f);
+        if (PathfindingUtils.IsWalkable(currentPosition + xOnlyStep, width, height, costMap, cellSize, gridOrigin, wallCost))
+        {
+            return xOnlyStep;
+        }
+
+        float3 zOnlyStep = new float3(0f, 0f, desiredStep.z);
+        if (PathfindingUtils.IsWalkable(currentPosition + zOnlyStep, width, height, costMap, cellSize, gridOrigin, wallCost))
+        {
+            return zOnlyStep;
+        }
+
+        return float3.zero;
     }
 }
 
@@ -47,6 +100,13 @@ public partial struct UnitMoverJob : IJobEntity
 {
     public float deltaTime;
     [ReadOnly] public CollisionWorld collisionWorld;
+    public bool hasNavGrid;
+    [ReadOnly] public NativeArray<byte> navGridCosts;
+    public int navGridWidth;
+    public int navGridHeight;
+    public float navGridCellSize;
+    public float3 navGridOrigin;
+    public byte navGridWallCost;
 
     public void Execute(
         ref LocalTransform localTransform, 
@@ -71,6 +131,30 @@ public partial struct UnitMoverJob : IJobEntity
         float moveDist = math.min(dist, activeSpeed * deltaTime);
         float3 moveDir = toTarget / dist;
         float3 desiredMove = moveDir * moveDist;
+
+        if (movement.usesNavGridCollisionOnly && hasNavGrid)
+        {
+            float3 allowedMove = NavGridStep.Resolve(
+                currentPosition, desiredMove, navGridWidth, navGridHeight,
+                navGridCosts, navGridCellSize, navGridOrigin, navGridWallCost);
+            localTransform.Position = currentPosition + allowedMove;
+
+            if (movement.rotationSpeed > 0f)
+            {
+                float3 crowdFlatDir = math.normalize(new float3(moveDir.x, 0f, moveDir.z));
+                if (math.lengthsq(crowdFlatDir) > 0.001f)
+                {
+                    quaternion crowdTargetRotation = quaternion.LookRotationSafe(crowdFlatDir, math.up());
+                    localTransform.Rotation = math.slerp(
+                        localTransform.Rotation,
+                        crowdTargetRotation,
+                        movement.rotationSpeed * deltaTime);
+                }
+            }
+
+            movement.isMoving = math.lengthsq(allowedMove) > 1e-6f;
+            return;
+        }
 
         unsafe
         {

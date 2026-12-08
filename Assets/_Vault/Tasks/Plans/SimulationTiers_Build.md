@@ -577,3 +577,37 @@ Editor stayed in the background (owner rule), 19 job workers, safety checks on.
 Gate green on Systems, Authoring, MonoBehaviours, Tests, Tests.PlayMode. Fixtures: `SimulationTierRulesTests`
 (6), `HouseholdRulesTests` (4), `UnitSpawnerPopulationSlotTests` (2), `PopulationSpawnResetTests` (2), all
 pass, and each fixture was watched to fail with its fix broken (Burst off for the run).
+
+### Waves 2, 3 and 4, built 2026-12-08
+
+Gate green (Systems, Tests.PlayMode, MonoBehaviours, Editor, the movement package). Fixtures, all passing and
+each watched to fail with its fix broken (Burst off for that run): `SimulationTierAssignmentTests` (4),
+`DamageEventTierHookTests` (3), `CrowdActivityTests` (2), `CrowdPromotionScanTests` (4), `CameraAttentionTests`
+(5), `CrowdWallInvariantTests` (2).
+
+- **Tier assignment** is three chained single-threaded jobs: release (a Crowd unit that died, was revived,
+  pinned or cast in a cutscene leaves the tier system), scan (promotion requests and the budget list every
+  frame, the distance pass every 10th frame per unit), budget (sort by rank, spend `maximumFullBrainCost`; a
+  unit that does not fit is Puppet and a lighter brain further down may still fit).
+- **A promoted unit is held Full for 10 s**, and for as long as it targets the player or is in a combat
+  action. Without the hold the next distance pass would send a far-view attacker straight back to Crowd.
+- **`cameraPullInDamageFractionOfMaxHealth` = 0.2.** Player health is 100. Claw is 8 (three cross at 24, two
+  do not at 16), a one-hand shot is 25. Punch and Swing are 5 (three do not cross) and Slash is 15 (two do
+  cross), so "three ordinary melee hits" is true for the zombie claw only. The caravan has 200 health, so a
+  one-hand shot (25) does not cross its 40; a two-hand shot (40) does. No single fraction satisfies the
+  bullet rule for both; the caravan would need its own setting.
+- **The talk approach** (T3.3/T3.4): a Crowd unit that rolls it is promoted, a small awareness job offers it
+  a walk to the player (the Wander action aimed at the player, tier Ambient), and `CameraAttentionSystem`
+  raises `TalkApproachArrived` within 3 m. What happens then is the player's (pressing E); nothing opens a
+  dialogue by itself.
+- **The producer honours `pullInOnAttack` and `pullInOnTalkApproach`**, not the camera bridge (T3.5), so the
+  bridge only consumes.
+- **Wave 4's invariant test runs the step rule, not the system.** `NavGridStep.Resolve` is one pure function
+  the mover calls; the test walks 200 walkers 2,000 steps through it. Running `UnitMoverSystem` in a bare
+  test world needs a physics world. `Movement.usesNavGridCollisionOnly` follows the `CrowdAgent` bit through
+  one small job (T4.2), not through the transitions. Package 0.3.0.
+- A flagged unit already standing in a wall cell may walk out (else it could never leave); the rule refuses
+  entering a wall, and a blocked step tries X-only, then Z-only, so walkers slide along walls. Layer 0 only.
+- T3.6 (notes) is done with the Wave 8 notes pass. The Wave 2 Game-view captures are taken after Wave 3, so
+  they show crowd units walking as well.
+

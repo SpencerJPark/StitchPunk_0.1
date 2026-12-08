@@ -11,6 +11,8 @@ namespace DotsMovementToolkit
         public float3 targetPosition;
         public bool isMoving;
         public bool isRunning;
+        // Crowd-tier units: no collider cast and no turn check; a step that would end in a nav-grid wall cell is refused instead.
+        public bool usesNavGridCollisionOnly;
     }
 
     public struct Gravity : IComponentData, IEnableableComponent

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DotsMovementToolkit;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
@@ -90,6 +91,18 @@ public partial struct SimulationTierAssignmentSystem : ISystem
             crowdAgentLookup = SystemAPI.GetComponentLookup<CrowdAgent>(false)
         };
         state.Dependency = budgetJob.Schedule(state.Dependency);
+        state.Dependency = new CrowdMoverCollisionModeJob().ScheduleParallel(state.Dependency);
+    }
+}
+
+// The mover's cheap wall check is on exactly while the unit is in the Crowd tier, whichever path put it there or took it out.
+[BurstCompile]
+[WithPresent(typeof(CrowdAgent))]
+public partial struct CrowdMoverCollisionModeJob : IJobEntity
+{
+    public void Execute(ref Movement movement, EnabledRefRO<CrowdAgent> crowdAgentEnabled)
+    {
+        movement.usesNavGridCollisionOnly = crowdAgentEnabled.ValueRO;
     }
 }
 

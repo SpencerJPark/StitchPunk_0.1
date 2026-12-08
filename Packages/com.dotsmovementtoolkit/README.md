@@ -20,6 +20,9 @@ compiling, play-tested — not yet a polished sellable toolkit. See Known Issues
   made progress in ~4 seconds; map it onto whatever "cancel the current action" concept your
   game uses (see `MovementStuckBridgeSystem` in the consuming game for a worked example — it
   disables `MovementStuck` and enables the game's own interrupt tag).
+- **Crowd collision (0.3.0):** `Movement.usesNavGridCollisionOnly` makes `UnitMoverSystem` skip the collider cast
+  and turn check; a step that would enter a nav-grid wall cell is refused (X-only, then Z-only slide, else none).
+  A unit already standing in a wall cell may walk out. Without a nav grid the flag falls back to the cast path.
 - **Death/despawn:** `Movement` and `Gravity` are `IEnableableComponent`. Disable both when an
   entity dies or otherwise shouldn't move under its own power (a ragdoll, a cutscene actor);
   re-enable both on revive/respawn. A pooled entity being reclaimed must have every enableable

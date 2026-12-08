@@ -130,3 +130,9 @@ public struct MobJoinRequest : IComponentData, IEnableableComponent
 {
     public Entity districtEntity;
 }
+
+// Singleton. Spots are found by id because tiles unload and a save replaces entities; rebuilt when the set of spots changes.
+public struct InteractionSpotRegistry : IComponentData
+{
+    public NativeHashMap<int, Entity> spotEntityById;
+}
