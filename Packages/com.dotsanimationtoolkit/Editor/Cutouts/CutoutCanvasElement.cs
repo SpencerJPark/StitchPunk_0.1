@@ -67,6 +67,7 @@ namespace DotsAnimationToolkit.Editor
         private bool isOriginVisible = true;
         private bool isReferenceVisible = true;
         private bool isAllFramesGhostVisible = true;
+        private bool isFrameImageHidden;
         private bool isOutlineInvalid;
         private bool hasFrameTexture;
         private bool hasGhostTexture;
@@ -233,6 +234,20 @@ namespace DotsAnimationToolkit.Editor
             {
                 isReferenceVisible = value;
                 Refresh();
+            }
+        }
+
+        // The bones overlay draws the art itself while a bone is swung.
+        public bool IsFrameImageHidden
+        {
+            get => isFrameImageHidden;
+            set
+            {
+                if (isFrameImageHidden != value)
+                {
+                    isFrameImageHidden = value;
+                    Refresh();
+                }
             }
         }
 
@@ -577,7 +592,7 @@ namespace DotsAnimationToolkit.Editor
             }
 
             PlaceImage(ghostImageElement, frameTopLeft, frameElementSize, hasFrame && hasGhostTexture && isAllFramesGhostVisible);
-            PlaceImage(frameImageElement, frameTopLeft, frameElementSize, hasFrame && hasFrameTexture);
+            PlaceImage(frameImageElement, frameTopLeft, frameElementSize, hasFrame && hasFrameTexture && !isFrameImageHidden);
             if (hasFrame)
             {
                 RotateImageAboutOrigin(ghostImageElement, frameTopLeft);

@@ -68,6 +68,9 @@ namespace DotsAnimationToolkit.Editor
         [Tooltip("Cells of a sheet flipbook in play order, all one size. Empty means a still piece.")]
         public List<RectInt> sheetFrameCells = new List<RectInt>();
 
+        [Tooltip("Joints of a bendable piece (an arm, a leg) in frame pixels, from the root down the limb. Fewer than two means it does not bend.")]
+        public List<Vector2> jointPixels = new List<Vector2>();
+
         public bool IsSheetFlipbook => sheetFrameCells != null && sheetFrameCells.Count > 1;
 
         public RectInt ResolveSourceRectPixels()

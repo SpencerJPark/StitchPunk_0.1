@@ -36,6 +36,10 @@ namespace DotsAnimationToolkit.Editor
 
         private VisualElement editModeSegmented;
         private ToolbarToggle editMeshToggle;
+        private ToolbarToggle bonesToggle;
+        private ToolbarButton restPoseButton;
+        private ToolbarButton clearBonesButton;
+        private CutoutBonesOverlay bonesOverlay;
         private CutoutCanvasMode lastEditMode = CutoutCanvasMode.EditVertices;
         private CutoutAsset workingCopy;
         private List<bool[]> layerMasks;
@@ -135,6 +139,17 @@ namespace DotsAnimationToolkit.Editor
             sheetOverlay.SelectionChanged += OnSheetSelectionChanged;
             viewportFrame.ViewportImage.Add(sheetOverlay);
             canvas.ViewChanged += sheetOverlay.Refresh;
+
+            // A child of the canvas, so wheel zoom and Alt-drag pan still reach it.
+            bonesOverlay = new CutoutBonesOverlay { name = "cutouts-bones-overlay" };
+            bonesOverlay.style.display = DisplayStyle.None;
+            bonesOverlay.PixelToElement = pixel => canvas.PixelToElement(pixel);
+            bonesOverlay.ElementToPixel = elementPoint => canvas.ElementToPixel(elementPoint);
+            bonesOverlay.EditStarting += RecordUndo;
+            bonesOverlay.JointsChanged += OnJointsChanged;
+            bonesOverlay.PoseChanged += () => canvas.IsFrameImageHidden = bonesToggle != null && bonesToggle.value && bonesOverlay.IsPosed;
+            canvas.Add(bonesOverlay);
+            canvas.ViewChanged += bonesOverlay.Refresh;
             manipulator = new CutoutShapeManipulator(canvas);
             canvas.AddManipulator(manipulator);
             canvas.ShapeChanged += OnCanvasShapeChanged;
@@ -281,6 +296,71 @@ namespace DotsAnimationToolkit.Editor
                 "Edit");
             editMeshToggle.RegisterValueChangedCallback(
                 changeEvent => canvas.Mode = changeEvent.newValue ? lastEditMode : CutoutCanvasMode.Object);
+
+            bonesToggle = viewportFrame.AddRailToggle(
+                "d_Avatar Icon",
+                "Bones: make a limb bend. Click down the limb to add joints, drag a joint to move it, drag a bone to try the bend.",
+                "Bones",
+                true);
+            bonesToggle.RegisterValueChangedCallback(changeEvent => SetBonesMode(changeEvent.newValue));
+            restPoseButton = viewportFrame.AddRailButton("d_Refresh", "Straighten the limb again. A bend is only a try-out and is never saved.", "Rest", () => bonesOverlay.RestPose());
+            clearBonesButton = viewportFrame.AddRailButton("d_TreeEditor.Trash", "Remove every joint: the piece no longer bends.", "Clear", ClearBones);
+            restPoseButton.style.display = DisplayStyle.None;
+            clearBonesButton.style.display = DisplayStyle.None;
+        }
+
+        private void SetBonesMode(bool isOn)
+        {
+            bonesToggle.SetValueWithoutNotify(isOn);
+            bonesOverlay.style.display = isOn ? DisplayStyle.Flex : DisplayStyle.None;
+            restPoseButton.style.display = isOn ? DisplayStyle.Flex : DisplayStyle.None;
+            clearBonesButton.style.display = isOn ? DisplayStyle.Flex : DisplayStyle.None;
+            bonesOverlay.RestPose();
+            if (!isOn)
+            {
+                return;
+            }
+
+            canvas.Mode = CutoutCanvasMode.Object;
+            ReportBonesStatus();
+        }
+
+        private void ReportBonesStatus()
+        {
+            int jointCount = workingCopy != null ? workingCopy.jointPixels.Count : 0;
+            if (jointCount == 0)
+            {
+                SetStatus("Bones: click where the limb starts (the shoulder or hip), then click each joint down to the tip.", ToolkitStatusTone.Neutral);
+            }
+            else if (jointCount == 1)
+            {
+                SetStatus("Bones: click the next joint down the limb.", ToolkitStatusTone.Neutral);
+            }
+            else
+            {
+                SetStatus(
+                    (jointCount - 1) + (jointCount == 2 ? " bone" : " bones") + ". Drag a bone to try the bend. Save Mesh writes the skinned mesh.",
+                    ToolkitStatusTone.Ok);
+            }
+        }
+
+        private void OnJointsChanged()
+        {
+            MarkEdited();
+            ReportBonesStatus();
+        }
+
+        private void ClearBones()
+        {
+            if (workingCopy == null || workingCopy.jointPixels.Count == 0)
+            {
+                return;
+            }
+
+            RecordUndo();
+            workingCopy.jointPixels.Clear();
+            bonesOverlay.RestPose();
+            OnJointsChanged();
         }
 
         private static bool SourceHasArray(UnityEngine.Object source)
@@ -409,10 +489,12 @@ namespace DotsAnimationToolkit.Editor
                 workingCopy.outlinePixels, workingCopy.innerEdges, workingCopy.originPixels, workingCopy.artPositionWorld,
                 workingCopy.pixelsPerUnit, workingCopy.FrameSize, workingCopy.rotationDegrees);
             canvas.SetFrameTexture(FrameTextureAt(frameIndex));
+            bonesOverlay.SetFrameTexture(FrameTextureAt(frameIndex), FrameSourceUvRect(frameIndex));
             canvas.SetFrameSourceUvRect(FrameSourceUvRect(frameIndex));
             canvas.SetAllFramesGhost(ghostTexture);
             canvas.SetReference(workingCopy.referenceImage, workingCopy.referenceRectWorld, workingCopy.referenceOpacity);
             canvas.IsOutlineInvalid = PolygonTriangulator.IsSelfIntersecting(workingCopy.outlinePixels);
+            bonesOverlay.SetCutout(workingCopy.jointPixels, workingCopy.outlinePixels, workingCopy.innerEdges, workingCopy.FrameSize);
         }
 
         private void Unload()
@@ -422,6 +504,7 @@ namespace DotsAnimationToolkit.Editor
             HasUnsavedChanges = false;
             canvas.ClearCutout();
             canvas.SetFrameTexture(null);
+            bonesOverlay.SetCutout(null, null, null, Vector2Int.zero);
             canvas.SetAllFramesGhost(null);
             RefreshAll();
         }
@@ -746,6 +829,7 @@ namespace DotsAnimationToolkit.Editor
 
             frameIndex = ((frameIndex + step) % frameCount + frameCount) % frameCount;
             canvas.SetFrameTexture(FrameTextureAt(frameIndex));
+            bonesOverlay.SetFrameTexture(FrameTextureAt(frameIndex), FrameSourceUvRect(frameIndex));
             canvas.SetFrameSourceUvRect(FrameSourceUvRect(frameIndex));
             RefreshInspector();
         }
@@ -759,6 +843,7 @@ namespace DotsAnimationToolkit.Editor
 
             frameIndex = Mathf.Clamp(requestedFrameIndex, 0, workingCopy.FrameCount - 1);
             canvas.SetFrameTexture(FrameTextureAt(frameIndex));
+            bonesOverlay.SetFrameTexture(FrameTextureAt(frameIndex), FrameSourceUvRect(frameIndex));
             canvas.SetFrameSourceUvRect(FrameSourceUvRect(frameIndex));
             RefreshInspector();
         }
@@ -1000,6 +1085,11 @@ namespace DotsAnimationToolkit.Editor
             }
 
             editMeshToggle.SetValueWithoutNotify(isEditing);
+            if (isEditing && bonesToggle.value)
+            {
+                SetBonesMode(false);
+            }
+
             editModeSegmented.style.display = isEditing ? DisplayStyle.Flex : DisplayStyle.None;
             ToolkitChrome.SetSegmentedSelection(editModeSegmented, canvas.Mode == CutoutCanvasMode.EditEdges ? 1 : 0);
         }

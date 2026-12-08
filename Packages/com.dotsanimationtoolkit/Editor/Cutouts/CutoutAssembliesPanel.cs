@@ -10,20 +10,16 @@ using UnityEngine.UIElements;
 namespace DotsAnimationToolkit.Editor
 {
     // The Assemblies tab: assemblies on the left, a canvas in the middle, an inspector on the right.
-    // It opens two kinds: a cutout assembly (traced pieces, one pose) and a sheet assembly (flipbook quads, a pose a view).
+    // An assembly stacks parts cut on the Cutouts tab and poses them once a view.
     public sealed class CutoutAssembliesPanel : VisualElement, IDisposable
     {
-        private const string AssembliesModeName = "assemblies";
         private const string CutoutsModeName = "cutouts";
         private const string SheetsModeName = "sheets";
         private readonly CatalogSidebarElement sidebar;
         private const string SidebarFoldedForSheetsPrefsKey = "DotsAnimationToolkit.Assemblies.SidebarFoldedForSheets";
 
-        private readonly CutoutAssemblyListElement assemblyList;
         private readonly CutoutCatalogColumn cutoutCatalog;
         private readonly ViewportFrameElement viewportFrame;
-        private readonly CutoutAssemblyCanvasElement assemblyCanvas;
-        private readonly CutoutAssemblyInspector assemblyInspector;
         private readonly Label assemblyNameLabel;
         private readonly Label statusLabel;
         private readonly SheetAssemblyListElement sheetAssemblyList;
@@ -33,7 +29,6 @@ namespace DotsAnimationToolkit.Editor
         private readonly SheetAssemblyPreviewBar previewBar;
         private readonly CoverPaneSplitView sidebarSplit;
         private readonly ToolbarToggle sidebarFoldToggle;
-        private CutoutAssemblyAsset activeAssembly;
         private SheetAssemblyAsset activeSheetAssembly;
         private int activeFacingIndex;
 
@@ -50,12 +45,6 @@ namespace DotsAnimationToolkit.Editor
             assetBar.Add(assemblyNameLabel);
             assetBar.Add(ToolkitChrome.MakeAssetBarSpacer());
 
-            assemblyList = new CutoutAssemblyListElement();
-            assemblyList.AssemblyActivated += OnAssemblyActivated;
-            assemblyList.AssemblyCreated += assembly => SetStatus("Created " + assembly.name, ToolkitStatusTone.Ok);
-            assemblyList.AssemblyRenamed += OnAssemblyRenamed;
-            assemblyList.AssemblyDeleted += OnAssemblyDeleted;
-
             cutoutCatalog = new CutoutCatalogColumn();
             cutoutCatalog.style.flexGrow = 1f;
             // Cutouts are made in the Cutouts tab; here the list is only something to drag from.
@@ -71,16 +60,10 @@ namespace DotsAnimationToolkit.Editor
             sheetAssemblyList.AssemblyRenamed += OnSheetAssemblyRenamed;
             sheetAssemblyList.AssemblyDeleted += OnSheetAssemblyDeleted;
 
-            // Left to right is the order of work: the cutouts to drag in, then the two things built from them.
+            // Left to right is the order of work: the cutouts to drag in, then the assemblies built from them.
             sidebar = new CatalogSidebarElement { name = "assemblies-sidebar" };
             sidebar.AddMode(CutoutsModeName, "Cutouts", cutoutCatalog, cutoutCatalog.HeaderActions);
             sidebar.AddMode(SheetsModeName, "Assemblies", sheetAssemblyList, sheetAssemblyList.HeaderActions);
-            // The older rig-built kind is being folded into the one above; its list shows only while a project still has some.
-            if (AssetDatabase.FindAssets("t:CutoutAssemblyAsset").Length > 0)
-            {
-                sidebar.AddMode(AssembliesModeName, "Rigged (old)", assemblyList, assemblyList.HeaderActions);
-            }
-
             sidebar.SetMode(SheetsModeName);
 
             VisualElement centreColumn = ToolkitChrome.MakeColumn("assemblies-centre-column");
@@ -90,16 +73,6 @@ namespace DotsAnimationToolkit.Editor
 
             viewportFrame = new ViewportFrameElement();
             viewportFrame.style.flexGrow = 1f;
-            assemblyCanvas = new CutoutAssemblyCanvasElement();
-            assemblyCanvas.style.position = Position.Absolute;
-            assemblyCanvas.style.left = 0f;
-            assemblyCanvas.style.top = 0f;
-            assemblyCanvas.style.right = 0f;
-            assemblyCanvas.style.bottom = 0f;
-            assemblyCanvas.RegisterCallback<DragUpdatedEvent>(OnCanvasDragUpdated);
-            assemblyCanvas.RegisterCallback<DragPerformEvent>(OnCanvasDragPerformed);
-            viewportFrame.ViewportImage.Add(assemblyCanvas);
-
             sheetCanvas = new SheetAssemblyCanvasElement();
             sheetCanvas.style.position = Position.Absolute;
             sheetCanvas.style.left = 0f;
@@ -132,19 +105,12 @@ namespace DotsAnimationToolkit.Editor
             viewportFrame.SetEmptyState(
                 "assemblies-empty-state",
                 "No assembly open",
-                "Pick an assembly on the left, or press + to start one. Assemblies take cutouts; Sheets take flipbooks.");
+                "Pick an assembly on the left, or press + to start one, then drag cutouts onto the canvas.");
             centreColumn.Add(viewportFrame);
 
             VisualElement statusRow = ToolkitChrome.MakeStatusRow(out statusLabel, out VisualElement _, true);
             statusRow.name = "assemblies-status";
             centreColumn.Add(statusRow);
-
-            assemblyInspector = new CutoutAssemblyInspector();
-            assemblyInspector.StatusReported += report => SetStatus(report, ToolkitStatusTone.Neutral);
-            assemblyCanvas.PieceSelected += assemblyInspector.SetSelectedPiece;
-            assemblyInspector.PieceSelected += assemblyCanvas.SetSelectedPiece;
-            assemblyCanvas.AssemblyEdited += assemblyInspector.Refresh;
-            assemblyInspector.AssemblyEdited += assemblyCanvas.MarkDirtyRepaint;
 
             sheetInspector = new SheetAssemblyInspector();
             sheetInspector.StatusReported += SetStatus;
@@ -154,19 +120,12 @@ namespace DotsAnimationToolkit.Editor
             sheetInspector.AssemblyEdited += sheetCanvas.RefreshPreview;
             sheetInspector.FacingsChanged += OnSheetFacingsChanged;
 
-            // A split view pane must be one element, so both inspectors share a host and one is shown.
-            VisualElement inspectorHost = new VisualElement { name = "assemblies-inspector-host" };
-            inspectorHost.style.flexGrow = 1f;
-            assemblyInspector.style.flexGrow = 1f;
-            sheetInspector.style.flexGrow = 1f;
-            inspectorHost.Add(assemblyInspector);
-            inspectorHost.Add(sheetInspector);
-
             CoverPaneSplitView inspectorSplit =
                 new CoverPaneSplitView("Assemblies.Inspector", 1, 320f, TwoPaneSplitViewOrientation.Horizontal);
             inspectorSplit.style.flexGrow = 1f;
             inspectorSplit.Add(centreColumn);
-            inspectorSplit.Add(inspectorHost);
+            sheetInspector.style.flexGrow = 1f;
+            inspectorSplit.Add(sheetInspector);
 
             sidebarSplit =
                 new CoverPaneSplitView("Assemblies.Sidebar", 0, 280f, TwoPaneSplitViewOrientation.Horizontal);
@@ -175,76 +134,43 @@ namespace DotsAnimationToolkit.Editor
             sidebarSplit.Add(inspectorSplit);
             Add(sidebarSplit);
 
-            ShowAssembly(null);
+            ShowSheetAssembly(null);
         }
 
         public void RescanProject()
         {
-            assemblyList.Rescan();
             sheetAssemblyList.Rescan();
             cutoutCatalog.RescanProject();
         }
 
         public void Dispose()
         {
-            assemblyCanvas.SetAssembly(null);
-            assemblyInspector.SetAssembly(null);
             sheetCanvas.Dispose();
             sheetInspector.Dispose();
         }
 
-        private void ShowAssembly(CutoutAssemblyAsset assembly)
-        {
-            activeAssembly = assembly;
-            activeSheetAssembly = null;
-            sheetCanvas.SetAssembly(null);
-            sheetInspector.SetAssembly(null);
-            facingPicker.SetAssembly(null);
-            ShowKind(false);
-            assemblyCanvas.SetAssembly(assembly);
-            assemblyInspector.SetAssembly(assembly);
-            assemblyNameLabel.text = assembly != null ? assembly.name : "None";
-            viewportFrame.ShowEmptyState(assembly == null);
-            if (assembly != null)
-            {
-                assemblyCanvas.FrameAll();
-            }
-        }
-
         private void ShowSheetAssembly(SheetAssemblyAsset sheetAssembly)
         {
-            if (sheetAssembly == null)
-            {
-                ShowAssembly(null);
-                return;
-            }
-
-            activeAssembly = null;
-            assemblyCanvas.SetAssembly(null);
-            assemblyInspector.SetAssembly(null);
             activeSheetAssembly = sheetAssembly;
             activeFacingIndex = 0;
-            ShowKind(true);
+            bool hasAssembly = sheetAssembly != null;
             sheetCanvas.SetAssembly(sheetAssembly);
             sheetInspector.SetAssembly(sheetAssembly);
             facingPicker.SetAssembly(sheetAssembly);
+            facingPicker.style.display = hasAssembly ? DisplayStyle.Flex : DisplayStyle.None;
+            previewBar.style.display = hasAssembly ? DisplayStyle.Flex : DisplayStyle.None;
+            assemblyNameLabel.text = hasAssembly ? sheetAssembly.name : "None";
+            viewportFrame.ShowEmptyState(!hasAssembly);
+            // Posing needs the canvas wide, so an assembly opens with the list folded unless the owner unfolded it.
+            SetSidebarFolded(hasAssembly && EditorPrefs.GetBool(SidebarFoldedForSheetsPrefsKey, true), false);
+            if (!hasAssembly)
+            {
+                return;
+            }
+
             previewBar.SetAssembly(sheetAssembly);
-            assemblyNameLabel.text = sheetAssembly.name;
-            viewportFrame.ShowEmptyState(false);
             SetActiveFacing(0);
             sheetCanvas.FrameAll();
-        }
-
-        private void ShowKind(bool isSheetAssembly)
-        {
-            assemblyCanvas.style.display = isSheetAssembly ? DisplayStyle.None : DisplayStyle.Flex;
-            assemblyInspector.style.display = isSheetAssembly ? DisplayStyle.None : DisplayStyle.Flex;
-            sheetCanvas.style.display = isSheetAssembly ? DisplayStyle.Flex : DisplayStyle.None;
-            sheetInspector.style.display = isSheetAssembly ? DisplayStyle.Flex : DisplayStyle.None;
-            facingPicker.style.display = isSheetAssembly ? DisplayStyle.Flex : DisplayStyle.None;
-            previewBar.style.display = isSheetAssembly ? DisplayStyle.Flex : DisplayStyle.None;
-            // Posing needs the canvas wide, so a sheet assembly opens with the list folded unless the owner unfolded it.
-            SetSidebarFolded(isSheetAssembly && EditorPrefs.GetBool(SidebarFoldedForSheetsPrefsKey, true), false);
         }
 
         private void SetSidebarFolded(bool isFolded, bool rememberForSheets)
@@ -270,10 +196,7 @@ namespace DotsAnimationToolkit.Editor
             if (activeSheetAssembly != null)
             {
                 sheetCanvas.FrameAll();
-                return;
             }
-
-            assemblyCanvas.FrameAll();
         }
 
         private void SetActiveFacing(int facingIndex)
@@ -345,7 +268,7 @@ namespace DotsAnimationToolkit.Editor
         {
             if (activeSheetAssembly == deletedSheetAssembly)
             {
-                ShowAssembly(null);
+                ShowSheetAssembly(null);
             }
 
             SetStatus("Deleted assembly", ToolkitStatusTone.Ok);
@@ -413,35 +336,6 @@ namespace DotsAnimationToolkit.Editor
             SetStatus("Added part " + draggedFlipbook.texture.name, ToolkitStatusTone.Ok);
         }
 
-        private void OnAssemblyActivated(CutoutAssemblyAsset assembly)
-        {
-            ShowAssembly(assembly);
-            if (assembly != null && assembly.pieces.Count == 0)
-            {
-                SetStatus("Switch the sidebar to Cutouts and drag them onto the canvas", ToolkitStatusTone.Neutral);
-            }
-        }
-
-        private void OnAssemblyRenamed(CutoutAssemblyAsset assembly, string newName)
-        {
-            if (assembly == activeAssembly)
-            {
-                assemblyNameLabel.text = newName;
-            }
-
-            SetStatus("Renamed to " + newName, ToolkitStatusTone.Ok);
-        }
-
-        private void OnAssemblyDeleted(CutoutAssemblyAsset deletedAssembly)
-        {
-            if (activeAssembly == deletedAssembly)
-            {
-                ShowAssembly(null);
-            }
-
-            SetStatus("Deleted assembly", ToolkitStatusTone.Ok);
-        }
-
         private static CutoutAsset FindDraggedCutout()
         {
             UnityEngine.Object[] references = DragAndDrop.objectReferences;
@@ -455,37 +349,6 @@ namespace DotsAnimationToolkit.Editor
             }
 
             return null;
-        }
-
-        private void OnCanvasDragUpdated(DragUpdatedEvent dragEvent)
-        {
-            if (FindDraggedCutout() == null)
-            {
-                return;
-            }
-
-            DragAndDrop.visualMode = DragAndDropVisualMode.Copy;
-            dragEvent.StopPropagation();
-        }
-
-        private void OnCanvasDragPerformed(DragPerformEvent dragEvent)
-        {
-            CutoutAsset draggedCutout = FindDraggedCutout();
-            if (draggedCutout == null)
-            {
-                return;
-            }
-
-            DragAndDrop.AcceptDrag();
-            dragEvent.StopPropagation();
-            if (activeAssembly == null)
-            {
-                SetStatus("Pick or create an assembly first", ToolkitStatusTone.Warning);
-                return;
-            }
-
-            Vector2 localPosition = assemblyCanvas.WorldToLocal(dragEvent.mousePosition);
-            assemblyCanvas.AddPiece(draggedCutout, assemblyCanvas.ElementToWorld(localPosition));
         }
 
         private void SetStatus(string message, ToolkitStatusTone tone)

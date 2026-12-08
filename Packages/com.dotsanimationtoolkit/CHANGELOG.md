@@ -34,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pose when the new count has the same direction.
 - An assembly part can take a cutout as its **Shape**: the built mesh then carries the cutout's trimmed outline
   in place of a whole square, so empty corners are not drawn. A cutout dragged onto the canvas sets it.
+- **Removed:** the older rig-built Cutout Assembly (asset, canvas, inspector, layered and merged writers). There is
+  one assembly kind.
+- Cutouts tab, **Bones**: place a chain of joints on a cutout and drag a bone to bend the art live. Save Mesh then
+  writes a skinned mesh and a `_Bendable` prefab with the bone chain.
 - A **State** strip for a part whose sheet has states (blink steps, mouth shapes): click one to preview it.
 
 ### Fixed

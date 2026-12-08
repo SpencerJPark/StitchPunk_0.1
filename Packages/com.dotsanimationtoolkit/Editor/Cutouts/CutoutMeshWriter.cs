@@ -132,7 +132,10 @@ namespace DotsAnimationToolkit.Editor
             }
 
             workingCopy.outputMesh = targetMesh;
+            CutoutSkinBuilder.ApplySkin(workingCopy, targetMesh);
+            EditorUtility.SetDirty(targetMesh);
             AssetDatabase.SaveAssetIfDirty(targetMesh);
+            CutoutSkinBuilder.WriteBendablePrefab(workingCopy, targetMesh, outputPath);
 
             if (existingCutout == null)
             {

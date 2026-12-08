@@ -1773,3 +1773,9 @@ Spec and numbers: `Tasks/Verification/A115_MergedVatGroupsAndRagdoll_Spec.md` se
   do reach the canvas, so drags can be tested without a mouse.
 - Workers put their USS in scratch files and the orchestrator merged them: three workers cannot share
   `ClipEditorWindow.uss`. A literal `font-size` there fails the Conformance_J ratchet.
+
+## Cutout bones and the single assembly kind (2026-12-07)
+
+- `CutoutAssemblyAsset` and its canvas/inspector/writers are deleted; `SheetAssemblyAsset` is the only assembly. Older notes naming `CutoutAssemblyCanvasElement` are history.
+- Bones live on the Cutouts tab: `CutoutBonesOverlay` is a child of `CutoutCanvasElement` (a sibling would swallow wheel zoom). Mesh vertex N is outline point N, which is what lets `CutoutSkinBuilder.ApplySkin` weight the built mesh.
+- After a domain reload a docked window hidden behind another tab has no GUI (`rootVisualElement.childCount == 0`). Select its tab without focusing Unity by setting `DockArea.selected` through reflection on `m_Parent`. Showing an assembly in the same call that first creates the panel frames a zero-size canvas (NaN camera); show it again one tick later.
