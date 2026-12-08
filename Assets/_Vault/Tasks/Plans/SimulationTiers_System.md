@@ -1,6 +1,6 @@
 ---
 title: Simulation Tiers + World Interactions
-status: spec drafted 2026-12-08, Phase 0 (measure) is the first build step; ST-Q3 answered, ST-Q1, Q2, Q4, Q5 open
+status: design settled 2026-12-08; build from SimulationTiers_Build.md (start prompt in Spencer/Prompt_SimulationTiers_Build_2026-12-08.md); ST-Q1, Q2, Q4 built as settings, ST-Q5 not built
 created: 2026-12-08
 area: AI, Movement, Terrain, Interactions
 ---
@@ -85,8 +85,8 @@ says, doing what its schedule says. This is the answer to "promotion must look s
 
 ### 4.1 Camera state (new)
 
-`CameraViewState` singleton: `float pullBack01` (0 normal view, 1 fully out), `float3 focusPosition`. Written
-each frame by the existing camera MonoBehaviour bridge. No ECS component carries zoom today.
+`SimulationViewState` singleton: `float pullBack01` (0 normal view, 1 fully out), `float3 focusPosition`. Written
+each frame by the existing camera MonoBehaviour bridge. No ECS component carries zoom today (the existing `CameraView` singleton carries only centre and radius).
 
 ### 4.2 Tier state (new)
 
@@ -126,12 +126,12 @@ No new top-level group.
 
 | System | Group | Does |
 |---|---|---|
-| `SimulationTierAssignmentSystem` | `TerrainSystemGroup`, after `AbstractArrivalSystem` | Reads `CameraViewState`, distances and `TierPromotionRequest`; writes `UnitSimulationTier`, the `UtilityBrain` and `CrowdAgent` bits and `ThinkRate.interval`. Single-threaded, each unit gets a turn every 10th frame (the `AbstractTransitionSystem` pattern); promotion requests are handled every frame. Early in the frame so a promoted unit thinks the same frame |
+| `SimulationTierAssignmentSystem` | `TerrainSystemGroup`, after `AbstractArrivalSystem` | Reads `SimulationViewState`, distances and `TierPromotionRequest`; writes `UnitSimulationTier`, the `UtilityBrain` and `CrowdAgent` bits and `ThinkRate.interval`. Single-threaded, each unit gets a turn every 10th frame (the `AbstractTransitionSystem` pattern); promotion requests are handled every frame. Early in the frame so a promoted unit thinks the same frame |
 | `CrowdPromotionScanSystem` | `UtilityAwarenessSystemGroup` | The only awareness Crowd units get: hostile-near-player and the talk roll, from the unit spatial cells. Enables `TierPromotionRequest` |
 | `ScheduleAwarenessSystem` | `UtilityAwarenessSystemGroup` | Full and Puppet: offers "go to my post for this block" at `AIPriorityTier.Ambient` |
 | `CrowdActivitySystem` | `CrowdLifeSystemGroup` | Crowd: sets `Movement.targetPosition` from route, post or shepherd; plays the post's far-view pose |
 | `CameraAttentionSystem` | `CrowdLifeSystemGroup` | Counts hits on the player, watches talk approaches arrive; spawns `CameraAttentionRequest` |
-| Damage hook | existing `DamageResolutionSystem` | Enables `TierPromotionRequest` on both ends of a hit |
+| Damage hook | existing `DamageEventSystem` | Enables `TierPromotionRequest` on both ends of a hit |
 
 Puppet awareness: `ThinkScheduleSystem` already gates every awareness system through `ActionRequest`, so a
 longer interval is the whole change. Which awareness systems a Puppet skips entirely is decided from Phase 0
@@ -355,7 +355,7 @@ placement for story locations. A town needs hundreds; nothing here is placed one
 New, `Assets/_Scripts/`:
 
 - `Components/AI/SimulationTierComponents.cs`, `Components/AI/ResidentComponents.cs`,
-  `Components/Camera/CameraViewState.cs`
+  `Components/Camera/SimulationViewState.cs`
 - `Data/SOs/SimulationTierSettingsSO.cs`, `Data/SOs/ScheduleSO.cs`, `Data/Structs/ScheduleBlobs.cs`
 - `Authoring/AI/SimulationTierSettingsAuthoring.cs`, `Authoring/AI/ScheduleLibraryAuthoring.cs`,
   `Authoring/AI/ResidentAuthoring.cs`, `Authoring/AI/CrowdGroupAuthoring.cs`
@@ -369,7 +369,7 @@ New, `Assets/_Scripts/`:
 - `Utils/ScheduleQuery.cs`, `Utils/SimulationTierRules.cs` (the pure rank and radius maths, tested)
 
 Edited: `InteractionSO.cs`, `InteractionBlobs.cs` and its baking system, `InteractionAuthoring.cs`,
-`AbstractTransitionSystem.cs` (indoors reason), `DamageResolutionSystem.cs`, `UnitBakingUtil.cs`, the camera
+`AbstractTransitionSystem.cs` (indoors reason), `DamageEventSystem.cs`, `UnitBakingUtil.cs`, the camera
 bridge, `EntityLibraries.cs`. Package: `Movement` (`collisionMode`), `UnitMoverSystem.cs`,
 `UnitGravitySystem.cs`.
 
@@ -379,7 +379,7 @@ bridge, `EntityLibraries.cs`. Package: `Movement` (`collisionMode`), `UnitMoverS
    times for AI, movement (mover cast, gravity ray, pathing), physics broadphase and animation, through the
    `Performance.md` recorder recipe. Confirm whether units block each other. Results go in `Performance.md`
    and decide ST-D7 and which awareness systems the Puppet tier drops. No game code.
-1. **Tier core.** `CameraViewState`, `UnitSimulationTier`, settings, the assignment system with cap, rank and
+1. **Tier core.** `SimulationViewState`, `UnitSimulationTier`, settings, the assignment system with cap, rank and
    hysteresis. A debug tint by tier in the Game view so the owner can see the rings move with the zoom.
 2. **Puppet and Crowd brains.** Think interval by tier; `CrowdAgent` with stand and walk; promotion triggers;
    the damage hook. Needs the unit spatial cells from `CrowdScaleAwareness` phases 1 to 3 first.

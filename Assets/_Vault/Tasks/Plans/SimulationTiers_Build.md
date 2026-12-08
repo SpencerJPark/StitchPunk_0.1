@@ -1,0 +1,451 @@
+---
+title: Simulation Tiers + World Interactions, build spec
+status: not started. Wave 0 (measure) is first
+created: 2026-12-08
+area: AI, Movement, Terrain, Interactions, Population
+design: SimulationTiers_System.md
+---
+
+# Simulation Tiers + World Interactions: build spec
+
+The design, the owner's words and the reasons are in [`SimulationTiers_System.md`](SimulationTiers_System.md).
+This file is what a fresh session builds from. Where the two disagree, this file wins (section 2 lists the
+corrections) and the disagreement goes in the log (section 9).
+
+## 1. Read first, in this order
+
+1. Root `CLAUDE.md`, then `Assets/_Vault/Memories/Code/RULES.md`, `Gotchas.md`, `Contracts.md`.
+2. `SimulationTiers_System.md` in full, then this file in full.
+3. `Memories/Code/Systems_AI.md`, `Systems_Movement.md`, `Terrain.md` section "Streaming and the abstract
+   tier", `Performance.md` section "How to measure from the MCP".
+4. Only then the files a task names. Do not read the other plans.
+
+Execution protocol: `Tasks/NewPlans/Cutscene_Roadmap.md` section 4, items 2 to 8, with these differences.
+The gate is `python Tools/devloop/devloop.py gate StitchPunk.Systems` (or the assembly touched) once per
+wave, then the Editor pass (refresh, console, rebake). Workers are `worker`, checkers are `verifier`, both
+Sonnet, neither touches `mcp__UnityMCP__*`. There are no hard owner stops: every owner look goes into
+`verify-simulation-tiers.md` at the end (standing rule: unseen checkpoints close as accepted).
+
+## 2. Facts checked against the code on 2026-12-08
+
+Names marked *(verify)* were not opened; grep before relying on them.
+
+| Fact | Where |
+|---|---|
+| Unit capsules already do not collide with each other: layer 6, exclude mask 1663 includes layer 6 | `Assets/Prefabs/Units/BaseUnit.prefab` CapsuleCollider |
+| Zoom amount is the static `StrategicZoomState.Mix01` (0 normal view, 1 fully out); `IsStrategicTarget` is the target state | `MonoBehaviours/StrategicZoomState.cs:9`, driven by `StrategicRigDriver.cs` |
+| No ECS component carries zoom. `CameraView { float3 center; float viewRadius; }` singleton carries the view | `Components/Audio/SoundComponents.cs:35` |
+| Systems that need zoom today read `Shader.GetGlobalFloat(_StrategicLayerFade)` | `FarViewSmallThingCullSystem.cs:34` |
+| `UtilityBrain : IComponentData, IEnableableComponent { UnitType unitType; }`; disabled cuts every awareness and scoring system | `Components/AI/UtilityAiComponents.cs:7` |
+| `ThinkRate { float interval; float timeUntilNextThink; bool wasIdle; }`, baked from `unitSo.thinkInterval` | `ThinkComponents.cs:6`, `Utils/UnitBakingUtil.cs:19` |
+| `ThinkScheduleJob` is `[WithAll(UtilityBrain)]` and raises `ActionRequest` when the timer is due | `ThinkScheduleSystem.cs:29` |
+| The system that sees victim and attacker on every hit is `DamageEventSystem` (not `DamageResolutionSystem`); it enables `Dead` at :150 and checks `DodgeInvulnerable` at :89 | `Systems/CombatSystemGroup/CombatReactionSystemGroup/DamageEventSystem.cs` |
+| `Health` stores no killer entity; after `DamageEventSystem` the attacker is gone | `Components/Units/UnitComponents.cs:22` |
+| `Despawn : IComponentData, IEnableableComponent { DespawnMode mode; }`; pooled when `PoolOwner` is present and mode is not `ForceDestroy`; pool cap 64 per `UnitType` | `Components/Spawners/SpawnerComponents.cs:4`, `Systems/DespawnSystemGroup/DespawnSystem.cs` |
+| Units are spawned by enabling `UnitSpawner { UnitType unitType; int spawnCount; float range; }` on a spawner entity that has a `LocalTransform`; `UnitSpawnerSystem` reclaims pooled bodies first and spawns out of `CameraView` | `SpawnerComponents.cs:15`, `Systems/SpawnSystemGroup/UnitSpawnerSystem.cs` |
+| `NewlySpawned` (enableable) marks this frame's arrivals, fresh or reclaimed; init systems live in `SpawnInitSystemGroup` | `SpawnerComponents.cs:35` |
+| A random design is rolled by `DesignRandomizeSystem` on `[WithAll(NewlySpawned, RandomizeDesign)]`, which then disables `RandomizeDesign`. Nothing re-enables it on a reclaim | `Systems/SpawnInitSystemGroup/DesignRandomizeSystem.cs:56` |
+| Zombify and revive edit the same entity in place (`ZombifyRequest`, `ReviveRequest`, `SwapBrainRequest`); the result has `Undead` and an enabled `PlayerUnitBrain` | `Systems/HealthSystemGroup/` |
+| `IPersist` is a marker; only blittable components save, `Entity` fields and buffers do not. Singleton snapshots use `FixedList4096Bytes<T>` | `Components/Save/PersistComponents.cs:5`, `TradeBoardSnapshot` in `Components/Trade/TradeComponents.cs:144` |
+| The interaction library holds **one entry per `ActionType`**, so a new kind of spot needs a new `ActionType` (append only) | `Systems/PostBakingSystemGroup/InteractionLibraryBakingSystem.cs` |
+| `InteractionAuthoring` has `ActionType actionType; bool playerInteractable;` and bakes an enabled `Interaction { action }` | `Authoring/AI/InteractionAuthoring.cs` |
+| `SpatialHashRegistry` has `waypointCells`, `interactionCells` (key `SpatialInteractionKey { int2 cell; NeedType needType; }`), `itemCells`; `CELL_SIZE = 20f`; no `unitCells` yet | `Components/AI/SpatialHashRegistry.cs`, `Systems/GameManagerSystemGroup/InteractionSpatialHashSystem.cs` |
+| `AIPriorityTier` is a static class of int consts (`Idle 0 … Leash 5`) | `Data/Enums/AIPriorityTier.cs` |
+| `FleeAwarenessJob` sets `priority = FLEE_CRITICAL_PRIORITY` when `WouldBreakOffToFlee(...)` | `FleeAwarenessSystem.cs:146` |
+| `AttackFaction : IBufferElementData { FactionType faction; }` lists who a unit attacks; `Faction { FactionType factionType; }` | `UtilityAiComponents.cs:82-87` |
+| `AbstractTransitionJob` excludes `PinnedActive, PlayerUnitBrain, TerrainNavFocus, Dead, CutsceneActor, Parent`; go-active is `TryGoActive` (:239); parking is the private `SwitchSimulationOff` (:217) | `Systems/TerrainSystemGroup/AbstractTransitionSystem.cs` |
+| Package `Movement { moveSpeed, runSpeed, rotationSpeed, float3 targetPosition, isMoving, isRunning }`; `UnitMoverJob` casts the collider every frame | `Packages/com.dotsmovementtoolkit/Runtime/` |
+| `UnitGravityJob` already skips a unit standing still except every 8th update; moving units ray every update | `UnitGravitySystem.cs:64-87` |
+| Wall check helper: `PathfindingUtils.IsWalkable(float3 worldPos, int width, int height, NativeArray<byte> costMap, float gridNodeSize, float3 gridOrigin, byte wallCost)`; `wallCost` is on `NavGridSettings`; layer 0 only | `Runtime/Utils/PathfindingUtils.cs:104` |
+| `HordeUtils.CreateHorde / JoinHorde / LeaveHorde` take an `EntityManager` and need a `HordeRegistry`; no game code calls Create or Join today | `Runtime/Utils/HordeUtils.cs` |
+| A system file's folder must be named after its `[UpdateInGroup]` group; ordering attributes never cross groups | `Tests/SystemPlacementConformanceTests.cs`, `SystemGroupOrderTests.cs` |
+
+Corrections to the design doc that follow from this:
+
+- The damage hook goes in `DamageEventSystem`.
+- `CameraViewState` is renamed `SimulationViewState` to keep clear of the existing `CameraView`.
+- The gravity cut is already half built; only the mover's collider cast is a candidate for Wave 4.
+- New spot kinds cost a new `ActionType` and a behaviour asset each (Wave 5 content tasks).
+
+## 3. Owner questions: built as settings on the recommended value
+
+None of these blocks the build. Each is one field on the settings asset the owner can change.
+
+| | Setting | Default |
+|---|---|---|
+| ST-Q1 | `maximumFullUnits`; district quotas are per-district data | 40 |
+| ST-Q2 | `hitsOnPlayerBeforeCameraPullIn`, `hitsOnMinionsBeforeCameraPullIn`, `minionHitWindowSeconds` | 1, 3, 5 |
+| ST-Q4 | `pullInOnAttack`, `pullInOnTalkApproach`. Both automatic; a prompt needs HUD work and is not in this run | true, true |
+| ST-Q5 | Not built. How far units are drawn belongs to Big World "L4 units and crowd" | n/a |
+
+Settled by the owner, do not re-ask: story / hero / filler (ST-D8), roles with district quotas, heroes
+replaced after about two days, households replaced whole by moving out, a witness to a family kill turns
+hostile, a zombified relative causes panic.
+
+## 4. Pinned public surfaces
+
+Workers code against these exactly. A task may use another task's surface in the same wave.
+
+```csharp
+// Assets/_Scripts/Data/Enums/PopulationEnums.cs
+public enum SimulationTier : byte { Full, Puppet, Crowd }
+public enum CrowdActivity : byte { StandStill, WalkToDestination, StandAtSpot, FollowShepherd }
+public enum TierPromotionReason : byte { None, TookDamage, DealtDamage, HostileNearPlayer, ApproachingPlayerToTalk, PlayerOrder }
+public enum CameraAttentionReason : byte { PlayerAttacked, MinionsAttacked, TalkApproachArrived }
+public enum ScheduleBlock : byte { None, Work, Eat, Sleep, Leisure, Travel }
+public enum PopulationKind : byte { Filler, Hero, Story }
+public enum HeroSlotState : byte { Empty, Occupied, MovingOut, WaitingForNewHousehold }
+```
+
+```csharp
+// Assets/_Scripts/Components/AI/SimulationTierComponents.cs
+public struct UnitSimulationTier : IComponentData
+{
+    public SimulationTier current;
+    public SimulationTier wanted;
+    public float secondsWantedTierHasHeld;
+    public float bakedThinkIntervalSeconds;   // ThinkRate.interval as baked; Puppet overrides it, Full restores it
+}
+
+// Enabled exactly while current == Crowd.
+public struct CrowdAgent : IComponentData, IEnableableComponent
+{
+    public CrowdActivity activity;
+    public float3 destination;
+    public Entity spotEntity;                 // same-tile handle, re-resolved from spotId when Null
+    public int spotId;
+    public float secondsUntilNextDecision;
+}
+
+public struct TierPromotionRequest : IComponentData, IEnableableComponent
+{
+    public TierPromotionReason reason;
+}
+
+// Singleton. Absent means normal view (strategicMix01 = 0).
+public struct SimulationViewState : IComponentData
+{
+    public float strategicMix01;
+}
+
+// One-frame signal entity, destroyed by its consumer.
+public struct CameraAttentionRequest : IComponentData
+{
+    public Entity focusUnit;
+    public CameraAttentionReason reason;
+}
+
+// Singleton baked from SimulationTierSettingsSO. Field list and defaults: section 5.
+public struct SimulationTierSettings : IComponentData { /* section 5 */ }
+```
+
+```csharp
+// Assets/_Scripts/Components/AI/PopulationComponents.cs
+public struct Citizen : IComponentData
+{
+    public PopulationKind kind;
+    public byte roleIndex;                    // index into CitizenRoleLibraryBlob.roles
+    public int districtId;                    // 0 = belongs to no district
+}
+
+public struct Resident : IComponentData       // zeroed on fillers
+{
+    public int homeSpotId;
+    public int workSpotId;
+}
+
+public struct HouseholdMember : IComponentData
+{
+    public int householdId;                   // 0 = none. Kept through zombification
+    public bool isPostHolder;
+    public float moveOutAtWorldDay;           // 0 = staying
+}
+
+public struct HouseholdGrudge : IComponentData, IEnableableComponent { }
+public struct Immortal : IComponentData { }
+public struct Indoors : IComponentData, IEnableableComponent { public double untilWorldSeconds; }
+
+public struct InteractionSpot : IComponentData
+{
+    public int spotId;                        // hash(tile coordinate, per-tile index), baked
+    public ScheduleBlock scheduleBlock;
+    public bool isLongStay;
+    public bool hidesOccupant;
+}
+
+public struct District : IComponentData { public int districtId; public float radiusMetres; }
+
+public struct DistrictRoleQuota : IBufferElementData
+{
+    public byte roleIndex;
+    public int wantedCount;
+    public int liveCount;
+}
+
+public struct HeroPost : IComponentData       // on a work-post entity
+{
+    public byte roleIndex;
+    public int homeSpotId;
+    public int minimumFamilySize;
+    public int maximumFamilySize;
+}
+
+public struct SpawnedForPopulationSlot : IComponentData
+{
+    public int slotKey;                       // HeroPost: the work spotId; filler door: 0
+    public int districtId;
+}
+
+// Frame-local singleton list, cleared at the start of DamageEventSystem. Name and shape from Damage Reaction DR-D4.
+public struct WitnessEvents : IComponentData
+{
+    public NativeList<WitnessEvent> events;
+}
+public struct WitnessEvent { public Entity victim; public Entity attacker; public float3 position; public bool wasLethal; }
+
+// Singleton, saved. 4096 bytes holds about 120 hero slots.
+public struct PopulationSnapshot : IComponentData, IPersist
+{
+    public byte hasData;
+    public FixedList4096Bytes<HeroSlotRecord> heroSlots;
+    public int nextHouseholdId;
+}
+public struct HeroSlotRecord
+{
+    public int workSpotId;
+    public int householdId;
+    public HeroSlotState state;
+    public float vacantSinceWorldDay;
+    public float refillAtWorldDay;
+    public uint designSeed;
+}
+```
+
+`UnitSpawner` gains two fields, default 0: `public int populationSlotKey; public int districtId;`.
+`SpatialHashRegistry` gains `NativeParallelMultiHashMap<int2, Entity> unitCells` (Wave 3) and
+`NativeParallelMultiHashMap<SpatialScheduleKey, Entity> scheduleSpotCells` with
+`SpatialScheduleKey { int2 cell; ScheduleBlock block; }` (Wave 5).
+
+```csharp
+// Assets/_Scripts/Utils/SimulationTierRules.cs  (pure, Burst-safe, no lookups)
+public static class SimulationTierRules
+{
+    public static float RadiusScaleForStrategicMix(float strategicMix01, float mixAtWhichRadiiReachZero);
+    public static SimulationTier WantedTier(float distanceMetres, SimulationTier currentTier,
+        float fullRadiusMetres, float puppetRadiusMetres, float dropRadiusMultiplier);
+    // Lower sorts first. Pinned < targeting the player < in a fight < by distance.
+    public static float FullSlotRank(bool isPinned, bool isTargetingPlayer, bool isInFight, float distanceMetres);
+}
+
+// Assets/_Scripts/Utils/ScheduleQuery.cs
+public static class ScheduleQuery
+{
+    public static ScheduleBlock CurrentBlock(ref CitizenRoleLibraryBlob library, byte roleIndex, float timeOfDay01);
+}
+
+// Assets/_Scripts/Utils/HouseholdRules.cs
+public static class HouseholdRules
+{
+    public static float RefillWorldDay(float vacantSinceWorldDay, float delayDays, float randomExtraDays, uint seed);
+    // Each survivor gets a different day, all before refillWorldDay.
+    public static float MoveOutWorldDay(float vacantSinceWorldDay, float refillWorldDay, int survivorIndex, int survivorCount);
+    public static int RollFamilySize(int minimumFamilySize, int maximumFamilySize, uint seed);
+}
+```
+
+```csharp
+// Assets/_Scripts/Data/Structs/CitizenRoleBlobs.cs
+public struct ScheduleEntryBlob { public float startTimeOfDay01; public ScheduleBlock block; }
+public struct CitizenRoleBlob
+{
+    public BlobArray<ScheduleEntryBlob> schedule;   // sorted by startTimeOfDay01
+    public bool isHeroRole;
+}
+public struct CitizenRoleLibraryBlob { public BlobArray<CitizenRoleBlob> roles; }
+```
+
+## 5. Settings (`SimulationTierSettingsSO` → `SimulationTierSettings`)
+
+| Field | Default | Meaning |
+|---|---|---|
+| `fullRadiusMetres` | 40 | At normal view. Keep at or above the longest gun range |
+| `puppetRadiusMetres` | 90 | |
+| `dropRadiusMultiplier` | 1.25 | A unit leaves a tier further out than it entered |
+| `strategicMixAtWhichRadiiReachZero` | 0.6 | Past this zoom only promoted units are Full |
+| `maximumFullUnits` | 40 | |
+| `tierChangeDelaySeconds` | 1 | Promotion requests skip it |
+| `puppetThinkIntervalSeconds` | 1 | |
+| `crowdDecisionIntervalSeconds` | 4 | How often a Crowd unit picks a new leg |
+| `crowdPromotionScanIntervalSeconds` | 0.5 | |
+| `hostilePromotionRadiusMetres` | 25 | |
+| `talkApproachRadiusMetres`, `talkApproachChancePerScan` | 12, 0.01 | |
+| `hitsOnPlayerBeforeCameraPullIn` | 1 | |
+| `hitsOnMinionsBeforeCameraPullIn`, `minionHitWindowSeconds` | 3, 5 | |
+| `pullInOnAttack`, `pullInOnTalkApproach` | true, true | |
+| `fillerRecycleDelaySeconds` | 20 | Out of view and beyond the Puppet radius this long |
+| `heroReplacementDelayDays`, `heroReplacementRandomExtraDays` | 2, 1 | |
+| `householdWitnessRadiusMetres` | 8 | Damage Reaction's radius |
+
+## 6. Rules the systems must keep
+
+1. **Who is never touched by tiers:** enabled `PlayerUnitBrain`, enabled `Dead`, enabled `CutsceneActor`,
+   enabled `AbstractSimulation`, `PinnedActive`, `TerrainNavFocus`. They are Full.
+2. **Demotion to Crowd is two steps.** A unit with a live behaviour (`stateMachine.activeBehavior != None`)
+   first gets `ActionInterruptRequest` enabled, so `BehaviorInterruptSystem` runs its cleanup (it releases
+   the interaction). Only when the unit is idle is `UtilityBrain` disabled and `CrowdAgent` enabled.
+3. **Promotion is one step and immediate:** enable `UtilityBrain`, disable `CrowdAgent`, restore
+   `ThinkRate.interval`, set `ThinkRate.timeUntilNextThink = 0`.
+4. **The cap holds every frame.** When Full is over the cap, the worst-ranked Full unit drops to Puppet
+   without the delay.
+5. **A Crowd unit never writes `StateMachine`.** It moves by issuing one `PathRequest` per leg, the same way
+   `Utils/BehaviorCommands/MovementCommands.cs` does for Approach, and never re-requests every frame.
+6. **Story NPCs:** `Immortal` refuses damage in `DamageEventSystem` beside the `DodgeInvulnerable` check, and
+   they are baked `PinnedActive`.
+7. **Fillers never go abstract.** A filler whose tile unloads is despawned to its pool.
+8. **Entity handles are never saved.** Spots are found by `spotId` through `InteractionSpotRegistry`.
+
+## 7. Waves
+
+Each task: at most two files, named. `[P]` = parallel-safe with every other `[P]` task in its wave. A task
+with a fixture keeps it only if the fixture fails with the fix reverted. Gate once at the end of each wave,
+then commit with explicit paths.
+
+### Wave 0. Measure (orchestrator, Editor)
+
+- **M1.** In `Assets/Scenes/TestArea.unity`, Play mode, clone citizens to 300 through `execute_code` (the
+  crowd recipe in `Terrain.md`, "Big World performance run"). Record at `StrategicZoomState.Mix01` 0 and 1:
+  `UtilityAISystemGroup`, `ActionSelectionSystemGroup`, `StateMachineSystemGroup`, every awareness system,
+  `MovementSystemGroup`, `UnitMoverJob (Burst)`, `UnitGravityJob (Burst)`, `PhysicsSystemGroup`,
+  `AnimationToolkitSystemGroup`, `SimulationSystemGroup`. Use the `ProfilerRecorder` recipe in
+  `Performance.md`. Write the table into `Performance.md` and into section 9 here.
+- **M2. Decide Wave 4** from M1: build it only if `UnitMoverJob` summed across workers is over 1.0 ms at 300
+  units. Otherwise mark Wave 4 "not built, measured" in section 9.
+- **M3. Decide tasks T3.7 and T3.8** the same way: convert `EnemyAwarenessSystem` and `SocialAwarenessSystem`
+  to unit cells only if either is over 0.5 ms at 300.
+
+### Wave 1. Surfaces (all `[P]`)
+
+| Task | Files | Fixture |
+|---|---|---|
+| T1.1 | new `Data/Enums/PopulationEnums.cs` | none (enums) |
+| T1.2 | new `Components/AI/SimulationTierComponents.cs` | none (data) |
+| T1.3 | new `Components/AI/PopulationComponents.cs` | none (data) |
+| T1.4 | new `Data/SOs/SimulationTierSettingsSO.cs`, new `Authoring/AI/SimulationTierSettingsAuthoring.cs` (skill `dots-authoring-baker`) | none |
+| T1.5 | new `Utils/SimulationTierRules.cs`, new `Tests/SimulationTierRulesTests.cs` | zoom scale reaches 0 at the setting; a unit between enter and drop radius keeps its tier; rank order pinned < targeting < fight < distance |
+| T1.6 | new `Utils/HouseholdRules.cs`, new `Tests/HouseholdRulesTests.cs` | refill day is at least `delayDays` later; every survivor's move-out day is distinct and before the refill day; family size inside the range |
+| T1.7 | edit `Utils/UnitBakingUtil.cs` | none. Bakes on every brain unit, next to the abstract components (:132): `UnitSimulationTier` (with `bakedThinkIntervalSeconds`), `CrowdAgent` disabled, `TierPromotionRequest` disabled, `Citizen`, `Resident`, `HouseholdMember`, `HouseholdGrudge` disabled, `Indoors` disabled, `SpawnedForPopulationSlot` |
+| T1.8 | edit `MonoBehaviours/StrategicRigDriver.cs` | none. Each frame writes `SimulationViewState.strategicMix01 = StrategicZoomState.Mix01` into the default world, creating the singleton once (copy how `AudioManager` writes `CameraView`) |
+| T1.9 | edit `Components/Spawners/SpawnerComponents.cs`, edit `Systems/SpawnSystemGroup/UnitSpawnerSystem.cs` | PlayMode: a unit spawned from a spawner with `populationSlotKey = 7` carries `SpawnedForPopulationSlot.slotKey == 7`. Mirror how `SpawnedByMarker` is stamped (grep it) |
+
+Orchestrator after the wave: create the settings asset and put `SimulationTierSettingsAuthoring` in
+`TestArea`'s subscene and `CampLoop_Sub`.
+
+### Wave 2. Tier core
+
+| Task | Files | Fixture |
+|---|---|---|
+| T2.1 | new `Systems/TerrainSystemGroup/SimulationTierAssignmentSystem.cs`, new `Tests/PlayMode/SimulationTierAssignmentTests.cs` | manual `World`: (a) 60 units inside the Full radius with cap 40 gives exactly 40 Full; (b) a Crowd unit with `TierPromotionRequest` is Full with `UtilityBrain` enabled after one update; (c) a busy unit wanted at Crowd gets `ActionInterruptRequest` and keeps its brain that update; (d) `strategicMix01 = 1` leaves only promoted units Full |
+| T2.2 `[P]` | edit `Systems/CombatSystemGroup/CombatReactionSystemGroup/DamageEventSystem.cs` | PlayMode if a `DamageEventSystem` fixture exists to copy (grep `Tests/PlayMode`), else static review logged: a hit enables `TierPromotionRequest` on victim and attacker; `Immortal` target takes no damage; the hit is appended to `WitnessEvents` |
+| T2.3 `[P]` | new `Systems/PresentationSystemGroup/SimulationTierDebugMarkerSystem.cs`, new `Editor/Diagnostics/SimulationTierDebugMenu.cs` | none. Menu `Stitch Punk/Diagnostics/Toggle Simulation Tier Markers` creates or destroys a `SimulationTierDebug` singleton; while it exists the system draws a 2 m `Debug.DrawLine` above each unit: green Full, yellow Puppet, grey Crowd, and logs the three counts once a second |
+
+`SimulationTierAssignmentSystem`: `[UpdateInGroup(typeof(TerrainSystemGroup))]`,
+`[UpdateAfter(typeof(AbstractArrivalSystem))]`. Single-threaded job. Promotion requests every frame; the
+distance pass gives each unit a turn every 10th frame by `entity.Index` (the `AbstractTransitionJob`
+pattern). Focus position: the `TerrainNavFocus` entity's `LocalTransform`. Puppet sets
+`ThinkRate.interval = max(baked, puppetThinkIntervalSeconds)`.
+
+Orchestrator: Editor pass, then capture the Game view at Mix01 0, 0.5 and 1 with markers on
+(`Tasks/Captures/SimulationTiers/`).
+
+### Wave 3. Crowd, promotion, camera
+
+| Task | Files | Fixture |
+|---|---|---|
+| T3.1 | edit `Components/AI/SpatialHashRegistry.cs`, edit `Systems/GameManagerSystemGroup/InteractionSpatialHashSystem.cs` | PlayMode: a living unit at a known position is found in `unitCells` under `GetCell(position)`; a dead one is not. This is `CrowdScaleAwareness_System.md` phase 1 |
+| T3.2 `[P]` | new `Systems/CrowdLifeSystemGroup/CrowdActivitySystem.cs`, new `Tests/PlayMode/CrowdActivityTests.cs` | a Crowd unit with `StandStill` issues no `PathRequest`; one with `WalkToDestination` issues exactly one over 100 updates and picks a new waypoint from `waypointCells` on arrival |
+| T3.3 `[P]` | new `Systems/UtilityAISystemGroup/UtilityAwarenessSystemGroup/CrowdPromotionScanSystem.cs`, new `Tests/PlayMode/CrowdPromotionScanTests.cs` | a Crowd unit whose `AttackFaction` holds `Player` inside `hostilePromotionRadiusMetres` gets `TierPromotionRequest { HostileNearPlayer }`; one outside does not; a friendly one never does at chance 0 |
+| T3.4 `[P]` | new `Systems/CrowdLifeSystemGroup/CameraAttentionSystem.cs`, new `Tests/PlayMode/CameraAttentionTests.cs` | one `WitnessEvent` on the player creates one `CameraAttentionRequest`; two minion hits inside the window create none, the third creates one |
+| T3.5 `[P]` | edit `MonoBehaviours/StrategicRigDriver.cs` | none. Consumes `CameraAttentionRequest`: sets the strategic target off through the same call the zoom input uses (find the writer of `StrategicZoomState.IsStrategicTarget`), honouring the two settings, then destroys the entity |
+| T3.6 `[P]` | edit `Memories/Code/Systems_AI.md`, edit `Memories/Code/Contracts.md` | none. Tier section, the two new requests, the `WitnessEvents` list |
+| T3.7, T3.8 `[P]` | `EnemyAwarenessSystem.cs` / `SocialAwarenessSystem.cs`, one each | only if M3 says so; A/B per `CrowdScaleAwareness_System.md` section 10 |
+
+T3.1 lands first inside the wave (T3.3 reads `unitCells`); the rest code against the surface.
+
+### Wave 4. Mover cut (only if M2 says so)
+
+| Task | Files | Fixture |
+|---|---|---|
+| T4.1 | package `Runtime/Components/MovementComponents.cs`, `Runtime/Systems/MovementExecutionSystemGroup/UnitMoverSystem.cs` | new `Tests/PlayMode/CrowdWallInvariantTests.cs`: 200 units with `Movement.usesNavGridCollisionOnly` walk random targets in a walled grid for 2,000 updates; none is ever in a cell where `PathfindingUtils.IsWalkable` is false. Must fail with the step check removed |
+| T4.2 | edit `SimulationTierAssignmentSystem.cs` | sets `usesNavGridCollisionOnly` true on demotion to Crowd, false on promotion; one assert added to the T2.1 fixture |
+
+`Movement` gains `public bool usesNavGridCollisionOnly;` (default false, so nothing changes for other users).
+When true `UnitMoverJob` skips `CastCollider` and the turn check, and refuses a step whose end fails
+`IsWalkable`. Follow the package's own version and changelog rule in its README.
+
+### Wave 5. Interactions, spots, schedules
+
+| Task | Files | Fixture |
+|---|---|---|
+| T5.1 `[P]` | edit `Data/SOs/InteractionSO.cs`, edit `Data/Structs/InteractionBlobs.cs` | none. Adds `ScheduleBlock scheduleBlock; bool isLongStay; bool hidesOccupant; string farViewPoseClipName` (blob: a hash, resolved the way named playback resolves clip names, see `Systems_Animation.md`) |
+| T5.2 | edit `Systems/PostBakingSystemGroup/InteractionLibraryBakingSystem.cs` | none; after T5.1. Copies the four fields |
+| T5.3 `[P]` | edit `Authoring/AI/InteractionAuthoring.cs`, new `Systems/GameManagerSystemGroup/InteractionSpotRegistrySystem.cs` | PlayMode: two baked spots register under distinct `spotId`s and resolve back to their entities; a destroyed spot stops resolving. The baker adds `InteractionSpot` with the id |
+| T5.4 `[P]` | role library through skill `dots-blob-library` (five files; split across two workers): `Data/SOs/CitizenRoleSO.cs`, `Data/Structs/CitizenRoleBlobs.cs`, `Components/EntityLibraries.cs` pair, `Authoring/EntityLibraries/CitizenRoleLibraryAuthoring.cs`, `Systems/PostBakingSystemGroup/CitizenRoleLibraryBakingSystem.cs` | covered by T5.5 |
+| T5.5 `[P]` | new `Utils/ScheduleQuery.cs`, new `Tests/ScheduleQueryTests.cs` | a three-entry schedule returns the right block at each boundary, wraps past midnight, and returns `None` for an empty role |
+| T5.6 `[P]` | edit `Data/Enums/AiEnums.cs` | none. Appends to `ActionType`, in this order: `WorkAtPost, GoHome, EatAtTable, Loiter, PassThroughGate, Fish, RestAtCampfire` |
+| T5.7 | edit `SpatialHashRegistry.cs`, edit `InteractionSpatialHashSystem.cs` | PlayMode: a spot with `scheduleBlock = Work` is found under `(cell, Work)` |
+| T5.8 | new `Systems/UtilityAISystemGroup/UtilityAwarenessSystemGroup/ScheduleAwarenessSystem.cs`, new `Tests/PlayMode/ScheduleAwarenessTests.cs` | a hero in the Work block gets one `UtilityActions` entry targeting its work spot at `AIPriorityTier.Ambient` with a valid `actionDefIndex`; outside the block it gets none; a hero whose brain lacks the action gets none |
+| T5.9 | edit `CrowdActivitySystem.cs` | extends the T3.2 fixture: a Crowd hero in the Work block walks to its spot and switches to `StandAtSpot`; a Crowd filler picks a free spot of the block's kind from `scheduleSpotCells` or a waypoint |
+| T5.10 | new `Editor/ContentAuthoring/WorldInteractionSetup.cs` | none. Menu `Stitch Punk/Content/Create World Interaction Assets`, safe to run twice. Per new `ActionType`: an `InteractionSO`, a `BehaviorSO` cloned from the Sit behaviour (approach, play clip, wait, release), a utility action wired into the citizen brain, and a prefab with `InteractionAuthoring`. Clips are placeholders (idle or sit); list them in section 9 for the art lane. Roles: factory worker, shopkeeper, old person, idler, child, night worker, shopper, fisherman |
+
+Orchestrator: run the T5.10 menu, rebake, confirm a citizen in `TestArea` walks to a stall and stands.
+
+### Wave 6. Population
+
+| Task | Files | Fixture |
+|---|---|---|
+| T6.1 `[P]` | new `Authoring/AI/DistrictAuthoring.cs`, new `Authoring/AI/HeroPostAuthoring.cs` | none. `DistrictAuthoring` bakes `District` + the `DistrictRoleQuota` buffer; door and gate prefabs carry `UnitSpawner` (disabled) so they can spawn |
+| T6.2 `[P]` | new `Systems/SpawnSystemGroup/FillerPopulationSystem.cs`, new `Tests/PlayMode/FillerPopulationTests.cs` | a district wanting 10 shoppers and holding 4 enables a door spawner for the shortfall with `districtId` set; at quota it enables none; `wantedCount` follows the role's schedule (0 while the role sleeps) |
+| T6.3 `[P]` | new `Systems/SpawnInitSystemGroup/CitizenRoleInitSystem.cs`, new `Tests/PlayMode/CitizenRoleInitTests.cs` | a `NewlySpawned` filler takes the most under-filled role of its district and has `RandomizeDesign` enabled before `DesignRandomizeSystem` runs, on a first spawn and on a reclaim |
+| T6.4 `[P]` | new `Systems/DespawnSystemGroup/FillerRecycleSystem.cs`, new `Tests/PlayMode/FillerRecycleTests.cs` | a filler at a `hidesOccupant` spot gets `Despawn { ReturnToPool }`; one in view does not; a hero, a `Dead` unit and a minion never do. Model on `DeliveredUnitDespawnSystem` |
+| T6.5 | new `Systems/SpawnSystemGroup/HeroHouseholdSystem.cs`, new `Tests/PlayMode/HeroHouseholdTests.cs` | an `Empty` slot spawns a household at once; killing the post-holder sets `MovingOut` and gives each survivor a `moveOutAtWorldDay`; a survivor past its day gets `Despawn`; at `refillAtWorldDay` a new household spawns with a different `householdId`; killing a non-post-holder changes nothing |
+| T6.6 `[P]` | new `Systems/SpawnInitSystemGroup/HeroHouseholdInitSystem.cs` | covered by T6.5. Stamps `Citizen.kind = Hero`, `Resident`, `HouseholdMember` on arrivals whose `SpawnedForPopulationSlot.slotKey != 0`; first arrival is the post-holder |
+| T6.7 `[P]` | edit `Systems/TerrainSystemGroup/AbstractTransitionSystem.cs`, edit `Tests/PlayMode/Terrain/AbstractTransitionTests.cs` | a unit with `Indoors` enabled and `untilWorldSeconds` in the future is parked on a loaded tile and is not materialised; once the time passes it is. Existing tests stay green |
+| T6.8 `[P]` | new `Systems/CombatSystemGroup/CombatReactionSystemGroup/HouseholdWitnessSystem.cs`, new `Tests/PlayMode/HouseholdWitnessTests.cs` | a lethal `WitnessEvent` whose attacker is the player or has `PlayerUnitBrain` enabled gives `HouseholdGrudge` and an `AttackFaction { Player }` entry to same-household units within the radius; other households and units outside it get nothing. `[UpdateAfter(typeof(DamageEventSystem))]` |
+| T6.9 `[P]` | edit `Systems/UtilityAISystemGroup/UtilityAwarenessSystemGroup/FleeAwarenessSystem.cs` | add a case to the existing flee fixture (grep `Tests` for `FleeAwareness`): a threat that is `Undead` with the unit's own `householdId` forces `FLEE_CRITICAL_PRIORITY` at full health and full bravery |
+| T6.10 | new `Systems/SaveSystemGroup/PopulationSnapshotSystem.cs`, new `Tests/PlayMode/PopulationSnapshotTests.cs` | hero slot records survive a write and a read; a restored `Occupied` slot respawns its household with the stored `designSeed` and `householdId`. Read `Memories/Code` save notes first; model on how `TradeBoardSnapshot` is written and restored |
+
+`HeroHouseholdSystem` owns `PopulationSnapshot.heroSlots`. It reads world days from
+`WorldClock.totalWorldSeconds / secondsPerDay`. A zombified post-holder (enabled `PlayerUnitBrain`) counts as
+gone. Hero identity across a reload is the `designSeed`; if `DesignRandomizeSystem` cannot be seeded per
+unit, stop that part, log it in section 9, and leave heroes re-rolled on load.
+
+### Wave 7. Shepherds (may be cut; log it if so)
+
+| Task | Files | Fixture |
+|---|---|---|
+| T7.1 | new `Authoring/AI/CrowdGroupAuthoring.cs`, new `Systems/SpawnInitSystemGroup/CrowdGroupInitSystem.cs` | PlayMode: a group of 6 becomes one `Horde` with 6 `HordeMemberBuffer` entries through `HordeUtils.CreateHorde` and `JoinHorde` |
+| T7.2 | edit `CrowdActivitySystem.cs` | a shepherd's new destination is written to `Horde.targetPosition` with `needsPathUpdate`; members with `FollowShepherd` issue no `PathRequest` of their own |
+
+### Wave 8. Market street, verify, retire (orchestrator)
+
+1. Scene: copy the `CampLoop` scene pair to `Assets/Scenes/MarketStreet.unity` + subscene. One street with
+   walls, 6 hero posts with home doors, 2 gates, benches, a tavern table, one story NPC (`Immortal`,
+   `PinnedActive`), one district wanting about 60 fillers across four roles. `WorldClock.secondsPerDay = 240`.
+2. Counted checks from the design doc section 8, numbers into section 9 here.
+3. Full suites once: `StitchPunk.Tests`, `StitchPunk.Tests.PlayMode`, and the movement package's if Wave 4
+   ran. `python Tools/devloop/devloop.py lint`.
+4. `git mv` both spec files to `Tasks/Verification/`, write `verify-simulation-tiers.md`, fix the
+   `Plans/README.md` links, update `Systems_AI.md`, `Systems_Movement.md`, `Terrain.md`, `Contracts.md`,
+   `Gotchas.md`. Commit with explicit paths, push.
+
+## 8. What this run does not build
+
+- Hiding or fading far units (ST-Q5), a talk-approach prompt (ST-Q4), deriving the Full radius from weapon
+  data (it is a typed setting).
+- Role-specific look tags; every role rolls from the unit's existing `RandomTagOption` list.
+- Real clips for the new spots (placeholders), town generation placing spots (hand placed in the test scene).
+- The rest of Damage Reaction. Only its `WitnessEvents` list is introduced, in its own shape.
+
+## 9. Build log
+
+*(The building session writes here: Wave 0 numbers, decisions M2 and M3, every deviation, everything cut.)*
