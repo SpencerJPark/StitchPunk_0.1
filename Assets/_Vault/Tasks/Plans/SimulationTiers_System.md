@@ -436,7 +436,7 @@ The owner's:
 
 - [ ] **ST-Q1** How many bodies should a city street hold on Switch, and what is the Full cap? *Recommend:
   300 bodies in view, 40 Full, re-set from Phase 0 numbers.*
-- [ ] **ST-Q2** What counts as attacked "enough" to pull the camera in? *Recommend: any hit on the player
+- [x] **ST-Q2** answered 2026-12-08: only hits on the player or the caravan pull the camera in, never hits on minions. *Was: any hit on the player
   character, or three hits on minions inside five seconds.*
 - [x] **ST-Q3** answered 2026-12-08 (ST-D8, section 5.3): story NPCs immortal and mostly still, a few heroes
   with homes and jobs, everyone else recycled filler with a randomised design.

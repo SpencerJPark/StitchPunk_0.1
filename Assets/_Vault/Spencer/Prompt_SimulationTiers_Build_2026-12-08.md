@@ -14,8 +14,8 @@ build spec's section 2 was checked against the code that day.
 (immortal, mostly still), a few hero units with a home and a job, everyone else recycled filler with a
 re-rolled look; roles such as shopper and fisherman with per-district quotas the city fills by itself; a dead
 hero is replaced after about two days and its family moves out and is replaced whole; a family member who
-sees you kill one of theirs turns hostile; a zombified relative makes them panic. "It doesn't need to be a
-perfect simulation." Do not re-ask any of it. The four open questions are built as settings on the
+sees you kill one of theirs turns hostile; a zombified relative makes them panic; the camera pulls in only for hits on the player or the caravan, never minions. "It doesn't need to be a
+perfect simulation." Do not re-ask any of it. The remaining open questions are built as settings on the
 recommended values (build spec section 3).
 
 **Work, in order:**

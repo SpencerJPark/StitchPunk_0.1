@@ -74,7 +74,7 @@ None of these blocks the build. Each is one field on the settings asset the owne
 | | Setting | Default |
 |---|---|---|
 | ST-Q1 | `maximumFullUnits`; district quotas are per-district data | 40 |
-| ST-Q2 | `hitsOnPlayerBeforeCameraPullIn`, `hitsOnMinionsBeforeCameraPullIn`, `minionHitWindowSeconds` | 1, 3, 5 |
+| ST-Q2 | answered by the owner 2026-12-08: only hits on the player or the caravan pull the camera in, never hits on minions. `hitsOnPlayerBeforeCameraPullIn`, `hitsOnCaravanBeforeCameraPullIn` | 1, 1 |
 | ST-Q4 | `pullInOnAttack`, `pullInOnTalkApproach`. Both automatic; a prompt needs HUD work and is not in this run | true, true |
 | ST-Q5 | Not built. How far units are drawn belongs to Big World "L4 units and crowd" | n/a |
 
@@ -91,7 +91,7 @@ Workers code against these exactly. A task may use another task's surface in the
 public enum SimulationTier : byte { Full, Puppet, Crowd }
 public enum CrowdActivity : byte { StandStill, WalkToDestination, StandAtSpot, FollowShepherd }
 public enum TierPromotionReason : byte { None, TookDamage, DealtDamage, HostileNearPlayer, ApproachingPlayerToTalk, PlayerOrder }
-public enum CameraAttentionReason : byte { PlayerAttacked, MinionsAttacked, TalkApproachArrived }
+public enum CameraAttentionReason : byte { PlayerAttacked, CaravanAttacked, TalkApproachArrived }
 public enum ScheduleBlock : byte { None, Work, Eat, Sleep, Leisure, Travel }
 public enum PopulationKind : byte { Filler, Hero, Story }
 public enum HeroSlotState : byte { Empty, Occupied, MovingOut, WaitingForNewHousehold }
@@ -280,7 +280,7 @@ public struct CitizenRoleLibraryBlob { public BlobArray<CitizenRoleBlob> roles; 
 | `hostilePromotionRadiusMetres` | 25 | |
 | `talkApproachRadiusMetres`, `talkApproachChancePerScan` | 12, 0.01 | |
 | `hitsOnPlayerBeforeCameraPullIn` | 1 | |
-| `hitsOnMinionsBeforeCameraPullIn`, `minionHitWindowSeconds` | 3, 5 | |
+| `hitsOnCaravanBeforeCameraPullIn` | 1 | The target has the `Caravan` component (`Components/Structures/CaravanComponents.cs`). Hits on minions never pull the camera in |
 | `pullInOnAttack`, `pullInOnTalkApproach` | true, true | |
 | `fillerRecycleDelaySeconds` | 20 | Out of view and beyond the Puppet radius this long |
 | `heroReplacementDelayDays`, `heroReplacementRandomExtraDays` | 2, 1 | |
@@ -364,7 +364,7 @@ Orchestrator: Editor pass, then capture the Game view at Mix01 0, 0.5 and 1 with
 | T3.1 | edit `Components/AI/SpatialHashRegistry.cs`, edit `Systems/GameManagerSystemGroup/InteractionSpatialHashSystem.cs` | PlayMode: a living unit at a known position is found in `unitCells` under `GetCell(position)`; a dead one is not. This is `CrowdScaleAwareness_System.md` phase 1 |
 | T3.2 `[P]` | new `Systems/CrowdLifeSystemGroup/CrowdActivitySystem.cs`, new `Tests/PlayMode/CrowdActivityTests.cs` | a Crowd unit with `StandStill` issues no `PathRequest`; one with `WalkToDestination` issues exactly one over 100 updates and picks a new waypoint from `waypointCells` on arrival |
 | T3.3 `[P]` | new `Systems/UtilityAISystemGroup/UtilityAwarenessSystemGroup/CrowdPromotionScanSystem.cs`, new `Tests/PlayMode/CrowdPromotionScanTests.cs` | a Crowd unit whose `AttackFaction` holds `Player` inside `hostilePromotionRadiusMetres` gets `TierPromotionRequest { HostileNearPlayer }`; one outside does not; a friendly one never does at chance 0 |
-| T3.4 `[P]` | new `Systems/CrowdLifeSystemGroup/CameraAttentionSystem.cs`, new `Tests/PlayMode/CameraAttentionTests.cs` | one `WitnessEvent` on the player creates one `CameraAttentionRequest`; two minion hits inside the window create none, the third creates one |
+| T3.4 `[P]` | new `Systems/CrowdLifeSystemGroup/CameraAttentionSystem.cs`, new `Tests/PlayMode/CameraAttentionTests.cs` | one `WitnessEvent` whose victim is the player creates one `CameraAttentionRequest { PlayerAttacked }`; one whose victim has `Caravan` creates one `{ CaravanAttacked }`; any number of hits on minions creates none |
 | T3.5 `[P]` | edit `MonoBehaviours/StrategicRigDriver.cs` | none. Consumes `CameraAttentionRequest`: sets the strategic target off through the same call the zoom input uses (find the writer of `StrategicZoomState.IsStrategicTarget`), honouring the two settings, then destroys the entity |
 | T3.6 `[P]` | edit `Memories/Code/Systems_AI.md`, edit `Memories/Code/Contracts.md` | none. Tier section, the two new requests, the `WitnessEvents` list |
 | T3.7, T3.8 `[P]` | `EnemyAwarenessSystem.cs` / `SocialAwarenessSystem.cs`, one each | only if M3 says so; A/B per `CrowdScaleAwareness_System.md` section 10 |
