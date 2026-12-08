@@ -46,8 +46,9 @@ public partial struct HeroHouseholdSystem : ISystem
             .Build(ref state);
         if (snapshotQuery.IsEmptyIgnoreFilter)
         {
-            snapshotEntity = state.EntityManager.CreateEntity(typeof(PopulationSnapshot));
-            state.EntityManager.SetComponentData(snapshotEntity, new PopulationSnapshot { hasData = 1, nextHouseholdId = 1 });
+            // No CreateEntity(typeof(...)): its params array is managed, which Burst refuses in a player build (BC1028).
+            snapshotEntity = state.EntityManager.CreateEntity();
+            state.EntityManager.AddComponentData(snapshotEntity, new PopulationSnapshot { hasData = 1, nextHouseholdId = 1 });
         }
         else
         {
