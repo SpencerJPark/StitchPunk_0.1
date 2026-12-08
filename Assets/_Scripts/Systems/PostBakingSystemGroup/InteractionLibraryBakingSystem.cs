@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Entities;
 
-[BakingVersion("stitchpunk", 1)]
+[BakingVersion("stitchpunk", 2)]
 [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
 [UpdateInGroup(typeof(PostBakingSystemGroup))]
 public partial struct InteractionLibraryBakingSystem : ISystem
@@ -43,6 +43,9 @@ public partial struct InteractionLibraryBakingSystem : ISystem
                 interactionsBuilder[i].satisfiedNeed = so.motivationSatisfaction.needType;
                 interactionsBuilder[i].restorationAmount   = so.motivationSatisfaction.value;
                 interactionsBuilder[i].duration            = so.duration;
+                interactionsBuilder[i].scheduleBlock       = so.scheduleBlock;
+                interactionsBuilder[i].isLongStay          = so.isLongStay;
+                interactionsBuilder[i].hidesOccupant       = so.hidesOccupant;
 
                 int factionCount = so.factionsThatCanInteractWith != null
                     ? so.factionsThatCanInteractWith.Length : 0;
@@ -61,6 +64,9 @@ public partial struct InteractionLibraryBakingSystem : ISystem
                 interactionsBuilder[i].satisfiedNeed = NeedType.None;
                 interactionsBuilder[i].restorationAmount   = 0f;
                 interactionsBuilder[i].duration            = 4f;
+                interactionsBuilder[i].scheduleBlock       = ScheduleBlock.None;
+                interactionsBuilder[i].isLongStay          = false;
+                interactionsBuilder[i].hidesOccupant       = false;
                 builder.Allocate(ref interactionsBuilder[i].allowedFactions, 0);
             }
         }

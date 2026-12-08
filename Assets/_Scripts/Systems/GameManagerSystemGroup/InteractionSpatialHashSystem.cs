@@ -20,6 +20,7 @@ public partial struct InteractionSpatialHashSystem : ISystem
             waypointCells    = new NativeParallelMultiHashMap<int2, Entity>(1024, Allocator.Persistent),
             interactionCells = new NativeParallelMultiHashMap<SpatialInteractionKey, Entity>(1024, Allocator.Persistent),
             itemCells        = new NativeParallelMultiHashMap<int2, Entity>(512, Allocator.Persistent),
+            scheduleSpotCells = new NativeParallelMultiHashMap<SpatialScheduleKey, Entity>(512, Allocator.Persistent),
         });
     }
 
@@ -30,6 +31,7 @@ public partial struct InteractionSpatialHashSystem : ISystem
             if (singleton.waypointCells.IsCreated)    singleton.waypointCells.Dispose();
             if (singleton.interactionCells.IsCreated) singleton.interactionCells.Dispose();
             if (singleton.itemCells.IsCreated)        singleton.itemCells.Dispose();
+            if (singleton.scheduleSpotCells.IsCreated) singleton.scheduleSpotCells.Dispose();
         }
     }
 
@@ -43,11 +45,13 @@ public partial struct InteractionSpatialHashSystem : ISystem
         registryRW.ValueRW.waypointCells.Clear();
         registryRW.ValueRW.interactionCells.Clear();
         registryRW.ValueRW.itemCells.Clear();
+        registryRW.ValueRW.scheduleSpotCells.Clear();
 
         JobHandle interactionsHandle = new RegisterInteractionsJob
         {
             interactionLibrary = interactionLib.library,
             interactionWriter  = registryRW.ValueRW.interactionCells.AsParallelWriter(),
+            scheduleSpotWriter = registryRW.ValueRW.scheduleSpotCells.AsParallelWriter(),
         }.ScheduleParallel(state.Dependency);
 
         JobHandle itemsHandle = new RegisterItemsJob
@@ -85,6 +89,7 @@ public partial struct RegisterInteractionsJob : IJobEntity
 {
     [ReadOnly] public BlobAssetReference<InteractionLibraryBlob> interactionLibrary;
     public NativeParallelMultiHashMap<SpatialInteractionKey, Entity>.ParallelWriter interactionWriter;
+    public NativeParallelMultiHashMap<SpatialScheduleKey, Entity>.ParallelWriter scheduleSpotWriter;
 
     public void Execute(Entity entity, in LocalTransform transform, in Interaction interaction)
     {
@@ -93,5 +98,7 @@ public partial struct RegisterInteractionsJob : IJobEntity
         ref InteractionBlob blob = ref interactionLibrary.Value.interactions[(int)interaction.action];
         if (blob.satisfiedNeed != NeedType.None)
             interactionWriter.Add(new SpatialInteractionKey(cell, blob.satisfiedNeed), entity);
+        if (blob.scheduleBlock != ScheduleBlock.None)
+            scheduleSpotWriter.Add(new SpatialScheduleKey(cell, blob.scheduleBlock), entity);
     }
 }

@@ -10,6 +10,7 @@ using Unity.Transforms;
 public partial struct CrowdActivitySystem : ISystem
 {
     private ComponentLookup<LocalTransform> transformLookup;
+    private ComponentLookup<InteractionSpot> interactionSpotLookup;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -17,18 +18,42 @@ public partial struct CrowdActivitySystem : ISystem
         state.RequireForUpdate<SimulationTierSettings>();
         state.RequireForUpdate<SpatialHashRegistry>();
         transformLookup = state.GetComponentLookup<LocalTransform>(true);
+        interactionSpotLookup = state.GetComponentLookup<InteractionSpot>(true);
     }
 
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
         transformLookup.Update(ref state);
+        interactionSpotLookup.Update(ref state);
 
         SimulationTierSettings settings = SystemAPI.GetSingleton<SimulationTierSettings>();
         SpatialHashRegistry    registry = SystemAPI.GetSingleton<SpatialHashRegistry>();
 
+        bool hasRoleLibrary = SystemAPI.TryGetSingleton(out CitizenRoleLibrary roleLibrary) && roleLibrary.library.IsCreated;
+        bool hasClock       = SystemAPI.TryGetSingleton(out WorldClock worldClock);
+        bool hasSpotRegistry = SystemAPI.TryGetSingleton(out InteractionSpotRegistry spotRegistry) && spotRegistry.spotEntityById.IsCreated;
+        bool hasSchedules   = hasRoleLibrary && hasClock;
+
+        // A job may not be scheduled with a container that was never created, even one it will not touch.
+        NativeHashMap<int, Entity> spotEntityById = hasSpotRegistry
+            ? spotRegistry.spotEntityById
+            : new NativeHashMap<int, Entity>(1, state.WorldUpdateAllocator);
+        bool hasScheduleSpotCells = registry.scheduleSpotCells.IsCreated;
+        NativeParallelMultiHashMap<SpatialScheduleKey, Entity> scheduleSpotCells = hasScheduleSpotCells
+            ? registry.scheduleSpotCells
+            : new NativeParallelMultiHashMap<SpatialScheduleKey, Entity>(1, state.WorldUpdateAllocator);
+
         state.Dependency = new CrowdActivityJob
         {
+            hasSchedules                = hasSchedules,
+            hasSpotRegistry             = hasSpotRegistry,
+            hasScheduleSpotCells        = hasScheduleSpotCells,
+            roleLibrary                 = hasRoleLibrary ? roleLibrary.library : default,
+            timeOfDay01                 = hasClock ? worldClock.timeOfDay01 : 0f,
+            spotEntityById              = spotEntityById,
+            scheduleSpotCells           = scheduleSpotCells,
+            interactionSpotLookup       = interactionSpotLookup,
             deltaTime                   = SystemAPI.Time.DeltaTime,
             perFrameSeed                = (uint)(SystemAPI.Time.ElapsedTime * 1000.0) + 1u,
             crowdDecisionIntervalSeconds = settings.crowdDecisionIntervalSeconds,
@@ -52,11 +77,23 @@ public partial struct CrowdActivityJob : IJobEntity
     private const float RestScaleMaximum         = 1.5f;
     private const int   WaypointCellRange        = 2;
     private const uint  EntityIndexSeedMultiplier = 747796405u;
+    private const float SpotStaySeconds          = 20f;
+    private const int   ScheduleSpotCellRange    = 2;
+    private const int   MaximumSpotCandidates    = 16;
 
     public float deltaTime;
     public uint  perFrameSeed;
     public float crowdDecisionIntervalSeconds;
 
+    public bool  hasSchedules;
+    public bool  hasSpotRegistry;
+    public bool  hasScheduleSpotCells;
+    public float timeOfDay01;
+    public BlobAssetReference<CitizenRoleLibraryBlob> roleLibrary;
+
+    [ReadOnly] public NativeHashMap<int, Entity> spotEntityById;
+    [ReadOnly] public NativeParallelMultiHashMap<SpatialScheduleKey, Entity> scheduleSpotCells;
+    [ReadOnly] public ComponentLookup<InteractionSpot> interactionSpotLookup;
     [ReadOnly] public NativeParallelMultiHashMap<int2, Entity> waypointCells;
     [ReadOnly] public ComponentLookup<LocalTransform>          transformLookup;
 
@@ -64,6 +101,8 @@ public partial struct CrowdActivityJob : IJobEntity
         Entity                    entity,
         ref CrowdAgent            crowdAgent,
         in LocalTransform         localTransform,
+        in Citizen                citizen,
+        in Resident               resident,
         ref PathRequest           pathRequest,
         EnabledRefRW<PathRequest> pathRequestEnabled)
     {
@@ -75,18 +114,7 @@ public partial struct CrowdActivityJob : IJobEntity
         {
             case CrowdActivity.StandStill:
                 if (crowdAgent.secondsUntilNextDecision > 0f) break;
-
-                if (TryPickRandomNearbyWaypoint(localTransform.Position, ref random, out float3 waypointPosition))
-                {
-                    crowdAgent.activity                 = CrowdActivity.WalkToDestination;
-                    crowdAgent.destination              = waypointPosition;
-                    crowdAgent.hasIssuedPathForThisLeg  = false;
-                    crowdAgent.secondsUntilNextDecision = LegTimeoutSeconds;
-                }
-                else
-                {
-                    crowdAgent.secondsUntilNextDecision = crowdDecisionIntervalSeconds;
-                }
+                DecideNextLegFromStandStill(ref crowdAgent, localTransform.Position, citizen, resident, ref random);
                 break;
 
             case CrowdActivity.WalkToDestination:
@@ -100,13 +128,163 @@ public partial struct CrowdActivityJob : IJobEntity
                 float2 offsetToDestination = crowdAgent.destination.xz - localTransform.Position.xz;
                 bool   hasArrived          = math.length(offsetToDestination) <= ArrivalDistanceMetres + ArrivalSlackMetres;
                 bool   legTimedOut         = crowdAgent.secondsUntilNextDecision <= 0f;
-                if (hasArrived || legTimedOut)
+                if (hasArrived && crowdAgent.spotId != 0)
                 {
+                    BeginStandingAtSpot(ref crowdAgent);
+                }
+                else if (hasArrived || legTimedOut)
+                {
+                    crowdAgent.spotEntity               = Entity.Null;
+                    crowdAgent.spotId                   = 0;
                     crowdAgent.activity                 = CrowdActivity.StandStill;
                     crowdAgent.secondsUntilNextDecision = crowdDecisionIntervalSeconds * random.NextFloat(RestScaleMinimum, RestScaleMaximum);
                 }
                 break;
+
+            case CrowdActivity.StandAtSpot:
+                if (crowdAgent.secondsUntilNextDecision > 0f) break;
+                StayAtSpotOrLeave(ref crowdAgent, citizen);
+                break;
         }
+    }
+
+    private void DecideNextLegFromStandStill(ref CrowdAgent crowdAgent, float3 unitPosition, in Citizen citizen, in Resident resident, ref Random random)
+    {
+        if (hasSchedules)
+        {
+            ScheduleBlock block = CurrentBlockFor(citizen);
+            if (block != ScheduleBlock.None && TryChooseScheduledSpot(block, unitPosition, citizen, resident, ref random,
+                    out Entity spotEntity, out InteractionSpot spot, out float3 spotPosition))
+            {
+                crowdAgent.spotEntity  = spotEntity;
+                crowdAgent.spotId      = spot.spotId;
+                crowdAgent.destination = spotPosition;
+
+                float2 offsetToSpot = spotPosition.xz - unitPosition.xz;
+                if (math.length(offsetToSpot) <= ArrivalDistanceMetres + ArrivalSlackMetres)
+                {
+                    BeginStandingAtSpot(ref crowdAgent);
+                    return;
+                }
+
+                crowdAgent.activity                 = CrowdActivity.WalkToDestination;
+                crowdAgent.hasIssuedPathForThisLeg  = false;
+                crowdAgent.secondsUntilNextDecision = LegTimeoutSeconds;
+                return;
+            }
+        }
+
+        crowdAgent.spotEntity = Entity.Null;
+        crowdAgent.spotId     = 0;
+
+        if (TryPickRandomNearbyWaypoint(unitPosition, ref random, out float3 waypointPosition))
+        {
+            crowdAgent.activity                 = CrowdActivity.WalkToDestination;
+            crowdAgent.destination              = waypointPosition;
+            crowdAgent.hasIssuedPathForThisLeg  = false;
+            crowdAgent.secondsUntilNextDecision = LegTimeoutSeconds;
+        }
+        else
+        {
+            crowdAgent.secondsUntilNextDecision = crowdDecisionIntervalSeconds;
+        }
+    }
+
+    private ScheduleBlock CurrentBlockFor(in Citizen citizen)
+    {
+        return ScheduleQuery.CurrentBlock(ref roleLibrary.Value, citizen.roleIndex, timeOfDay01);
+    }
+
+    private bool TryChooseScheduledSpot(ScheduleBlock block, float3 unitPosition, in Citizen citizen, in Resident resident, ref Random random,
+        out Entity spotEntity, out InteractionSpot spot, out float3 spotPosition)
+    {
+        if (citizen.kind == PopulationKind.Hero)
+        {
+            int ownSpotId = block == ScheduleBlock.Work ? resident.workSpotId : block == ScheduleBlock.Sleep ? resident.homeSpotId : 0;
+            if (ownSpotId != 0 && TryResolveSpot(ownSpotId, out spotEntity, out spot, out spotPosition))
+                return true;
+        }
+
+        // Crowd tier does no occupancy check: two crowd units may stand at one stall.
+        return TryPickRandomNearbyScheduleSpot(block, unitPosition, ref random, out spotEntity, out spot, out spotPosition);
+    }
+
+    private bool TryResolveSpot(int spotId, out Entity spotEntity, out InteractionSpot spot, out float3 spotPosition)
+    {
+        spot         = default;
+        spotPosition = default;
+        spotEntity   = Entity.Null;
+        if (!hasSpotRegistry || !spotEntityById.TryGetValue(spotId, out spotEntity)) return false;
+        if (!interactionSpotLookup.TryGetComponent(spotEntity, out spot)) return false;
+        if (!transformLookup.TryGetComponent(spotEntity, out LocalTransform spotTransform)) return false;
+        spotPosition = spotTransform.Position;
+        return true;
+    }
+
+    private bool TryPickRandomNearbyScheduleSpot(ScheduleBlock block, float3 unitPosition, ref Random random,
+        out Entity spotEntity, out InteractionSpot spot, out float3 spotPosition)
+    {
+        spotEntity   = Entity.Null;
+        spot         = default;
+        spotPosition = default;
+        if (!hasScheduleSpotCells) return false;
+
+        FixedList128Bytes<Entity> candidates = default;
+        int2 centerCell = InteractionSpatialHashSystem.GetCell(unitPosition);
+
+        for (int cellOffsetX = -ScheduleSpotCellRange; cellOffsetX <= ScheduleSpotCellRange; cellOffsetX++)
+        {
+            for (int cellOffsetZ = -ScheduleSpotCellRange; cellOffsetZ <= ScheduleSpotCellRange; cellOffsetZ++)
+            {
+                SpatialScheduleKey key = new SpatialScheduleKey(centerCell + new int2(cellOffsetX, cellOffsetZ), block);
+                if (!scheduleSpotCells.TryGetFirstValue(key, out Entity candidate, out NativeParallelMultiHashMapIterator<SpatialScheduleKey> iterator))
+                    continue;
+
+                do
+                {
+                    if (candidates.Length >= MaximumSpotCandidates) break;
+                    candidates.Add(candidate);
+                }
+                while (scheduleSpotCells.TryGetNextValue(out candidate, ref iterator));
+            }
+        }
+
+        while (candidates.Length > 0)
+        {
+            int pickedIndex = random.NextInt(0, candidates.Length);
+            spotEntity = candidates[pickedIndex];
+            if (interactionSpotLookup.TryGetComponent(spotEntity, out spot) && transformLookup.TryGetComponent(spotEntity, out LocalTransform spotTransform))
+            {
+                spotPosition = spotTransform.Position;
+                return true;
+            }
+            candidates.RemoveAtSwapBack(pickedIndex);
+        }
+
+        spotEntity = Entity.Null;
+        return false;
+    }
+
+    private void BeginStandingAtSpot(ref CrowdAgent crowdAgent)
+    {
+        bool isLongStay = interactionSpotLookup.TryGetComponent(crowdAgent.spotEntity, out InteractionSpot spot) && spot.isLongStay;
+        crowdAgent.activity                 = CrowdActivity.StandAtSpot;
+        crowdAgent.secondsUntilNextDecision = isLongStay ? crowdDecisionIntervalSeconds : SpotStaySeconds;
+    }
+
+    private void StayAtSpotOrLeave(ref CrowdAgent crowdAgent, in Citizen citizen)
+    {
+        if (interactionSpotLookup.TryGetComponent(crowdAgent.spotEntity, out InteractionSpot spot)
+            && spot.isLongStay && hasSchedules && CurrentBlockFor(citizen) == spot.scheduleBlock)
+        {
+            crowdAgent.secondsUntilNextDecision = crowdDecisionIntervalSeconds;
+            return;
+        }
+
+        crowdAgent.activity                 = CrowdActivity.StandStill;
+        crowdAgent.spotEntity               = Entity.Null;
+        crowdAgent.spotId                   = 0;
+        crowdAgent.secondsUntilNextDecision = crowdDecisionIntervalSeconds;
     }
 
     private bool TryPickRandomNearbyWaypoint(float3 unitPosition, ref Random random, out float3 waypointPosition)

@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14e3f9f65fddbec4b9e726842e8a1dea, type: 3}
+  m_Name: SimulationTierSettings
+  m_EditorClassIdentifier: StitchPunk.Data::SimulationTierSettingsSO
+  fullRadiusMetres: 40
+  puppetRadiusMetres: 90
+  dropRadiusMultiplier: 1.25
+  strategicMixAtWhichRadiiReachZero: 0.6
+  maximumFullBrainCost: 40
+  minimumBrainCostWeight: 0.1
+  tierChangeDelaySeconds: 1
+  puppetThinkIntervalSeconds: 1
+  crowdDecisionIntervalSeconds: 4
+  crowdPromotionScanIntervalSeconds: 0.5
+  hostilePromotionRadiusMetres: 25
+  talkApproachRadiusMetres: 12
+  talkApproachChancePerScan: 0.05
+  talkApproachCooldownSeconds: 60
+  cameraPullInDamageFractionOfMaxHealth: 0.2
+  cameraPullInDamageWindowSeconds: 8
+  pullInOnAttack: 1
+  pullInOnTalkApproach: 1
+  fillerRecycleDelaySeconds: 20
+  heroReplacementDelayDays: 2
+  heroReplacementRandomExtraDays: 1
+  householdWitnessRadiusMetres: 8
+  mobFormsAtOutrage: 3
+  outragePerKill: 1
+  outragePerHit: 0.1
+  outrageDecayPerSecond: 0.01
+  mobRecruitRadiusMetres: 30
+  maximumMobSize: 30
+  mobFullSizeCeiling: 100
+  mobReinforcementsPerSecond: 2
+  mobTargetRefreshSeconds: 2
+  mobDisbandAfterPlayerOutsideSeconds: 20
+  mobBreakWhenFractionDead: 0.5
+  mobJoinFactions: 0306
+  mobImprovisedWeaponPrefabs: []

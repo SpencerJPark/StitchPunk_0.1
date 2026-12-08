@@ -40,6 +40,16 @@ public struct InteractionLibraryReference : IComponentData
     public UnityObjectRef<InteractionLibrarySO> library;
 }
 
+public struct CitizenRoleLibrary : IComponentData
+{
+    public BlobAssetReference<CitizenRoleLibraryBlob> library;
+}
+
+public struct CitizenRoleLibraryReference : IComponentData
+{
+    public UnityObjectRef<CitizenRoleLibrarySO> library;
+}
+
 
 public struct BehaviorLibrary : IComponentData
 {

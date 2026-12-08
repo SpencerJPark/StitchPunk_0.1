@@ -220,6 +220,7 @@ public enum BehaviorType : byte
     KeepRange,
     Retreat,
     Shoot,
+    UseSpot,        // Simulation Tiers Wave 5: walk to a world interaction spot, stay, release. Shared by every schedule spot action.
 }
 
 public enum StanceType

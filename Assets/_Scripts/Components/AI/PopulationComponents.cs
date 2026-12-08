@@ -9,6 +9,8 @@ public struct Citizen : IComponentData
     public byte roleIndex;
     // 0 = belongs to no district.
     public int districtId;
+    // Fillers only: how long this one has been out of the camera's view and beyond the Puppet radius.
+    public float secondsOutOfSight;
 }
 
 // Zeroed on fillers.
@@ -56,15 +58,28 @@ public struct District : IComponentData
 public struct DistrictRoleQuota : IBufferElementData
 {
     public byte roleIndex;
+    // As authored. wantedCount is this while the role is awake and 0 while its schedule says Sleep.
+    public int authoredCount;
     public int wantedCount;
     public int liveCount;
+}
+
+// A door or a gate of a district: bodies come and go here. Carries a disabled UnitSpawner.
+public struct PopulationDoor : IComponentData
+{
+    public int districtId;
 }
 
 // On a work-post entity.
 public struct HeroPost : IComponentData
 {
     public byte roleIndex;
+    // What the rest of the household is: idler, child, old person.
+    public byte familyRoleIndex;
+    public int districtId;
     public int homeSpotId;
+    // The household spawns at this door (same subscene, so the baked handle is valid). Never saved.
+    public Entity homeDoorEntity;
     public int minimumFamilySize;
     public int maximumFamilySize;
 }
@@ -135,4 +150,13 @@ public struct MobJoinRequest : IComponentData, IEnableableComponent
 public struct InteractionSpotRegistry : IComponentData
 {
     public NativeHashMap<int, Entity> spotEntityById;
+}
+
+// What UnitSpawner.populationSlotKey and SpawnedForPopulationSlot.slotKey mean. Any other value is a HeroPost's work spotId.
+public static class PopulationSlotKeys
+{
+    public const int Filler = 0;
+    public const int MobReinforcement = -2;
+    // Citizen.roleIndex of a body with no role: it follows no schedule and counts toward no district quota.
+    public const byte NoRoleIndex = 255;
 }

@@ -19,6 +19,9 @@ namespace StitchPunk.Tests.PlayMode
         private float3 waypointAPosition;
         private float3 waypointBPosition;
         private float3 waypointCPosition;
+        private BlobAssetReference<CitizenRoleLibraryBlob> roleLibraryBlob;
+        private NativeHashMap<int, Entity> spotEntityById;
+        private Entity clockEntity;
 
         [SetUp]
         public void SetUp()
@@ -48,6 +51,9 @@ namespace StitchPunk.Tests.PlayMode
         [TearDown]
         public void TearDown()
         {
+            if (roleLibraryBlob.IsCreated) roleLibraryBlob.Dispose();
+            if (spotEntityById.IsCreated) spotEntityById.Dispose();
+            if (registry.scheduleSpotCells.IsCreated) registry.scheduleSpotCells.Dispose();
             registry.waypointCells.Dispose();
             registry.interactionCells.Dispose();
             registry.itemCells.Dispose();
@@ -97,6 +103,99 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(1, secondLegRequestCount);
         }
 
+        [Test]
+        public void HeroWalksToItsWorkSpotStaysWhileWorkLastsAndLeavesWhenSleepStarts()
+        {
+            CreateScheduleSingletons(0.5f);
+            float3 workSpotPosition = new float3(20f, 0f, 0f);
+            AddScheduleSpot(500, ScheduleBlock.Work, true, workSpotPosition);
+            Entity unit = CreateUnit(float3.zero, CrowdActivity.StandStill, 0f, float3.zero);
+            entityManager.SetComponentData(unit, new Citizen { kind = PopulationKind.Hero, roleIndex = 0 });
+            entityManager.SetComponentData(unit, new Resident { workSpotId = 500 });
+
+            int requestCount = 0;
+            for (int updateIndex = 0; updateIndex < 100; updateIndex++)
+            {
+                if (UpdateAndPlayRouter(unit, out float3 requestedTarget))
+                {
+                    requestCount++;
+                    Assert.AreEqual(workSpotPosition, requestedTarget);
+                }
+            }
+            Assert.AreEqual(1, requestCount);
+
+            entityManager.SetComponentData(unit, LocalTransform.FromPosition(workSpotPosition));
+            for (int updateIndex = 0; updateIndex < 5; updateIndex++) UpdateAndPlayRouter(unit, out float3 unusedTarget);
+            Assert.AreEqual(CrowdActivity.StandAtSpot, entityManager.GetComponentData<CrowdAgent>(unit).activity);
+            Assert.AreEqual(500, entityManager.GetComponentData<CrowdAgent>(unit).spotId);
+
+            for (int updateIndex = 0; updateIndex < 100; updateIndex++)
+            {
+                UpdateAndPlayRouter(unit, out float3 unusedTarget);
+                Assert.AreEqual(CrowdActivity.StandAtSpot, entityManager.GetComponentData<CrowdAgent>(unit).activity);
+            }
+
+            entityManager.SetComponentData(clockEntity, new WorldClock { timeOfDay01 = 0.95f });
+            bool hasLeft = false;
+            for (int updateIndex = 0; updateIndex < 100 && !hasLeft; updateIndex++)
+            {
+                UpdateAndPlayRouter(unit, out float3 unusedTarget);
+                hasLeft = entityManager.GetComponentData<CrowdAgent>(unit).activity != CrowdActivity.StandAtSpot;
+            }
+            Assert.IsTrue(hasLeft);
+        }
+
+        [Test]
+        public void FillerPrefersANearbyScheduledSpotOverAWaypoint()
+        {
+            CreateScheduleSingletons(0.5f);
+            float3 firstSpotPosition  = new float3(6f, 0f, 0f);
+            float3 secondSpotPosition = new float3(-4f, 0f, 4f);
+            AddScheduleSpot(701, ScheduleBlock.Work, false, firstSpotPosition);
+            AddScheduleSpot(702, ScheduleBlock.Work, false, secondSpotPosition);
+            Entity unit = CreateUnit(new float3(2f, 0f, 2f), CrowdActivity.StandStill, 0f, float3.zero);
+            entityManager.SetComponentData(unit, new Citizen { kind = PopulationKind.Filler, roleIndex = 0 });
+
+            UpdateAndPlayRouter(unit, out float3 unusedTarget);
+            CrowdAgent crowdAgent = entityManager.GetComponentData<CrowdAgent>(unit);
+            Assert.AreEqual(CrowdActivity.WalkToDestination, crowdAgent.activity);
+            bool aimsAtFirst  = crowdAgent.spotId == 701 && crowdAgent.destination.Equals(firstSpotPosition);
+            bool aimsAtSecond = crowdAgent.spotId == 702 && crowdAgent.destination.Equals(secondSpotPosition);
+            Assert.IsTrue(aimsAtFirst || aimsAtSecond);
+        }
+
+        private void CreateScheduleSingletons(float timeOfDay01)
+        {
+            BlobBuilder builder = new BlobBuilder(Allocator.Temp);
+            ref CitizenRoleLibraryBlob root = ref builder.ConstructRoot<CitizenRoleLibraryBlob>();
+            BlobBuilderArray<CitizenRoleBlob> roles = builder.Allocate(ref root.roles, 1);
+            BlobBuilderArray<ScheduleEntryBlob> schedule = builder.Allocate(ref roles[0].schedule, 2);
+            schedule[0] = new ScheduleEntryBlob { startTimeOfDay01 = 0.25f, block = ScheduleBlock.Work };
+            schedule[1] = new ScheduleEntryBlob { startTimeOfDay01 = 0.9f, block = ScheduleBlock.Sleep };
+            roleLibraryBlob = builder.CreateBlobAssetReference<CitizenRoleLibraryBlob>(Allocator.Persistent);
+            builder.Dispose();
+
+            entityManager.CreateSingleton(new CitizenRoleLibrary { library = roleLibraryBlob });
+            clockEntity = entityManager.CreateEntity(typeof(WorldClock));
+            entityManager.SetComponentData(clockEntity, new WorldClock { timeOfDay01 = timeOfDay01 });
+
+            spotEntityById = new NativeHashMap<int, Entity>(16, Allocator.Persistent);
+            entityManager.CreateSingleton(new InteractionSpotRegistry { spotEntityById = spotEntityById });
+
+            registry.scheduleSpotCells = new NativeParallelMultiHashMap<SpatialScheduleKey, Entity>(16, Allocator.Persistent);
+            EntityQuery registryQuery = entityManager.CreateEntityQuery(typeof(SpatialHashRegistry));
+            registryQuery.SetSingleton(registry);
+        }
+
+        private void AddScheduleSpot(int spotId, ScheduleBlock block, bool isLongStay, float3 position)
+        {
+            Entity spot = entityManager.CreateEntity(typeof(LocalTransform), typeof(InteractionSpot));
+            entityManager.SetComponentData(spot, LocalTransform.FromPosition(position));
+            entityManager.SetComponentData(spot, new InteractionSpot { spotId = spotId, scheduleBlock = block, isLongStay = isLongStay });
+            spotEntityById.Add(spotId, spot);
+            registry.scheduleSpotCells.Add(new SpatialScheduleKey(InteractionSpatialHashSystem.GetCell(position), block), spot);
+        }
+
         private void AddWaypoint(float3 position)
         {
             Entity waypoint = entityManager.CreateEntity(typeof(LocalTransform));
@@ -106,7 +205,7 @@ namespace StitchPunk.Tests.PlayMode
 
         private Entity CreateUnit(float3 position, CrowdActivity activity, float secondsUntilNextDecision, float3 destination)
         {
-            Entity unit = entityManager.CreateEntity(typeof(LocalTransform), typeof(CrowdAgent), typeof(PathRequest));
+            Entity unit = entityManager.CreateEntity(typeof(LocalTransform), typeof(CrowdAgent), typeof(PathRequest), typeof(Citizen), typeof(Resident));
             entityManager.SetComponentData(unit, LocalTransform.FromPosition(position));
             entityManager.SetComponentData(unit, new CrowdAgent
             {

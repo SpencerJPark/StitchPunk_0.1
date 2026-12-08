@@ -2166,6 +2166,51 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &980092230
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 980092232}
+  - component: {fileID: 980092231}
+  m_Layer: 0
+  m_Name: SimulationTierSettings
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &980092231
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 980092230}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8b5ca8ec8b11534999b80a633486188, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.Authoring::SimulationTierSettingsAuthoring
+  settings: {fileID: 11400000, guid: b25a6e470f0152f47a83e2983d843a6c, type: 2}
+--- !u!4 &980092232
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 980092230}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &984322906
 GameObject:
   m_ObjectHideFlags: 0
@@ -3364,6 +3409,11 @@ MonoBehaviour:
   wallCost: 255
   heavyCost: 50
   defaultCost: 1
+  crowdFlowFieldThreshold: 8
+  crowdTargetRadius: 4
+  crowdMinimumTravelDistance: 20
+  flowFieldMapCount: 0
+  externalCostRegions: 0
   debugDisplayMode: 0
   debugLayerToDraw: 0
   debugHeightOffset: 0.05
@@ -4282,3 +4332,4 @@ SceneRoots:
   - {fileID: 2025827604}
   - {fileID: 2110455100}
   - {fileID: 152602344}
+  - {fileID: 980092232}

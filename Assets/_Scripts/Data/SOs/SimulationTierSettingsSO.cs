@@ -18,7 +18,10 @@ public class SimulationTierSettingsSO : ScriptableObject
     public float crowdPromotionScanIntervalSeconds = 0.5f;
     public float hostilePromotionRadiusMetres = 25f;
     public float talkApproachRadiusMetres = 12f;
-    public float talkApproachChancePerScan = 0.01f;
+    [Tooltip("Chance that one scan (see crowdPromotionScanIntervalSeconds) sends ONE nearby townsperson to walk up to the player. Rolled once for the whole crowd, not per unit.")]
+    public float talkApproachChancePerScan = 0.05f;
+    [Tooltip("After a talk approach starts, no other can start for this long.")]
+    public float talkApproachCooldownSeconds = 60f;
     public float cameraPullInDamageFractionOfMaxHealth = 0.2f;
     public float cameraPullInDamageWindowSeconds = 8f;
     public bool pullInOnAttack = true;
@@ -42,5 +45,6 @@ public class SimulationTierSettingsSO : ScriptableObject
     public float mobDisbandAfterPlayerOutsideSeconds = 20f;
     public float mobBreakWhenFractionDead = 0.5f;
     public List<FactionType> mobJoinFactions = new List<FactionType> { FactionType.Citizens, FactionType.Army };
-    public List<ItemSO> mobImprovisedWeaponItems = new List<ItemSO>();
+    [Tooltip("Item prefabs (each with an ItemAuthoring) an unarmed mob member may be handed: a rock, a torch, a pitchfork.")]
+    public List<GameObject> mobImprovisedWeaponPrefabs = new List<GameObject>();
 }

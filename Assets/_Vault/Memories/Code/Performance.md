@@ -15,6 +15,26 @@ Traps that cost time on the first run:
 
 **Reading the Profiler window instead:** while the window still holds frames (paused or stopped, same Editor session), `ProfilerDriver.firstFrameIndex..lastFrameIndex` plus `ProfilerDriver.GetHierarchyFrameDataView(frame, 0 /*main thread*/, ViewModes.MergeSamplesWithTheSameName, columnTotalTime, false)` reads every frame. 1,300 frames take about 2 s. To keep a capture, save it from the Profiler toolbar as a `.data` file under `Library/` (never `Assets/`). `ProfilerDriver.LoadProfile(path, false)` loads it back for the same read.
 
+## 2026-12-08 — TestArea, 300 citizens with simulation tiers on (after Waves 1 to 4)
+
+Setup: as the Wave 0 entry below (TestArea, Editor in the background, 19 workers, safety checks on), but the 298 clones are scattered over 190 x 190 m and the tier systems are running. Same Play session for both columns, 144 and 224 frames. Tier counts from `SimulationTierDebugCounts`.
+
+| ms a frame | Normal view: 47 Full, 253 Puppet, 0 Crowd | Far view: 0 / 0 / 300 Crowd | Wave 0, no tiers (normal) |
+|---|---|---|---|
+| Thirteen AI jobs, summed over workers | 4.18 | 4.53 | 6.07 |
+| `AStarPathJob` | 6.81 | 0.05 | 9.01 |
+| `UnitMoverJob` / `UnitGravityJob` | 1.15 / 0.97 | 0.53 / 1.02 | 1.42 / 1.05 |
+| `UtilityAISystemGroup` + `ActionSelection` + `StateMachine` (main thread) | 1.35 | 0.96 | 1.10 |
+| `SimulationSystemGroup` (main thread, this session) | 19.0 | 12.7 | 11.7 (a fresh session) |
+| Tier systems: `SimulationTierScanJob` + `FullSlotBudgetJob` + `CrowdReleaseJob` + `CrowdMoverCollisionModeJob` | 0.40 | 0.68 | |
+| `CrowdActivityJob` / `CrowdPromotionScanJob` | 0.02 / 0.00 | 0.08 / 0.02 | |
+
+What it shows:
+- **The budget holds:** 47 Full citizens at a brain weight of 0.84 (21 considerations against the Bandit's 25) spend 39.5 of 40.
+- **The far view wins on pathing and the mover, not on awareness.** `AStarPathJob` goes from 6.8 ms to 0.05 (a Crowd unit asks for one path a leg) and the mover halves. The thirteen AI jobs do not move: 4.5 ms with every brain off. That is the scheduling floor from Wave 0: a `ScheduleParallel` job that matches no enabled unit still costs about 0.35 ms summed over 19 workers. On three cores the same floor would be about a sixth of that. To make the far view cheap in job time, the awareness systems need to schedule single-threaded (or not at all) when few units are thinking; that is not built.
+- `CrowdMoverCollisionModeJob` (0.28 to 0.46 ms) is the same floor: a parallel job that copies one bit. It should be `.Schedule`.
+- Main-thread figures between sessions are not comparable (the Editor's frame time grows inside a long session; 19.0 here against 11.7 fresh). Inside this one session the far view is a third cheaper on the main thread.
+
 ## 2026-12-08 — TestArea, 300 cloned citizens, normal and far view (Simulation Tiers Wave 0)
 
 Setup: `Scenes/TestArea.unity` in Play mode, Editor in the background (never focused, `BackgroundEditorPump`), 19 job workers, safety checks on. 298 `EntityManager.Instantiate` clones of one baked MaleCitizen in a 25-wide grid 1.5 m apart beside the player, 300 enabled `UtilityBrain`, 4,449 entities. Normal view is 320 frames, far view (`StrategicZoomState.Mix01` = 1) is 39 frames. Job rows are summed over worker threads; group rows are main-thread time only, which hides the jobs.

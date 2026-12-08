@@ -39,6 +39,18 @@ public partial struct SimulationTierAssignmentSystem : ISystem
             foundFocus = true;
             break;
         }
+        // Scenes without terrain streaming have no nav focus; the player is the centre there.
+        if (!foundFocus)
+        {
+            foreach ((RefRO<LocalTransform> playerTransform, Entity playerEntity)
+                in SystemAPI.Query<RefRO<LocalTransform>>().WithAll<Player>().WithEntityAccess())
+            {
+                focusPosition = playerTransform.ValueRO.Position;
+                focusEntity = playerEntity;
+                foundFocus = true;
+                break;
+            }
+        }
         if (!foundFocus)
             return;
 
@@ -91,7 +103,8 @@ public partial struct SimulationTierAssignmentSystem : ISystem
             crowdAgentLookup = SystemAPI.GetComponentLookup<CrowdAgent>(false)
         };
         state.Dependency = budgetJob.Schedule(state.Dependency);
-        state.Dependency = new CrowdMoverCollisionModeJob().ScheduleParallel(state.Dependency);
+        // Single-threaded on purpose: waking every worker to copy one bit a unit cost 0.3 ms summed (300 units, 2026-12-08).
+        state.Dependency = new CrowdMoverCollisionModeJob().Schedule(state.Dependency);
     }
 }
 
@@ -187,7 +200,7 @@ public partial struct CrowdReleaseJob : IJobEntity
 
 [BurstCompile]
 [WithPresent(typeof(UtilityBrain), typeof(CrowdAgent), typeof(TierPromotionRequest), typeof(ActionInterruptRequest))]
-[WithNone(typeof(PinnedActive), typeof(PlayerUnitBrain), typeof(TerrainNavFocus), typeof(Dead), typeof(CutsceneActor), typeof(AbstractSimulation), typeof(Parent))]
+[WithNone(typeof(PinnedActive), typeof(PlayerUnitBrain), typeof(TerrainNavFocus), typeof(Dead), typeof(CutsceneActor), typeof(AbstractSimulation), typeof(Indoors), typeof(Parent))]
 public partial struct SimulationTierScanJob : IJobEntity
 {
     private const float PromotionHoldSeconds = 10f;

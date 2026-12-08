@@ -85,10 +85,26 @@ public partial struct CameraAttentionSystem : ISystem
                 RequestWhenDamageIsEnough(ref caravanDamageWindow, caravanEntity, CameraAttentionReason.CaravanAttacked, settings, ref commandBuffer);
         }
 
-        if (SystemAPI.TryGetSingletonEntity<TerrainNavFocus>(out Entity focusEntity)
-            && SystemAPI.HasComponent<LocalTransform>(focusEntity))
+        // The nav focus where the scene has one (terrain worlds), else the player.
+        bool foundFocus = false;
+        float3 focusPosition = float3.zero;
+        foreach (RefRO<LocalTransform> focusTransform in SystemAPI.Query<RefRO<LocalTransform>>().WithAll<TerrainNavFocus>())
         {
-            float3 focusPosition = SystemAPI.GetComponent<LocalTransform>(focusEntity).Position;
+            focusPosition = focusTransform.ValueRO.Position;
+            foundFocus = true;
+            break;
+        }
+        if (!foundFocus)
+        {
+            foreach (RefRO<LocalTransform> playerTransform in SystemAPI.Query<RefRO<LocalTransform>>().WithAll<Player>())
+            {
+                focusPosition = playerTransform.ValueRO.Position;
+                foundFocus = true;
+                break;
+            }
+        }
+        if (foundFocus)
+        {
             foreach ((RefRW<UnitSimulationTier> unitTier, RefRO<LocalTransform> unitTransform, Entity unitEntity)
                 in SystemAPI.Query<RefRW<UnitSimulationTier>, RefRO<LocalTransform>>().WithEntityAccess())
             {

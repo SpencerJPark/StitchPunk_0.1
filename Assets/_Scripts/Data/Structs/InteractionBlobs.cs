@@ -10,6 +10,9 @@ public struct InteractionBlob
     public NeedType               satisfiedNeed;
     public float                  restorationAmount;
     public float                  duration;
+    public ScheduleBlock          scheduleBlock;
+    public bool                   isLongStay;
+    public bool                   hidesOccupant;
 }
 
 public struct InteractionLibraryBlob

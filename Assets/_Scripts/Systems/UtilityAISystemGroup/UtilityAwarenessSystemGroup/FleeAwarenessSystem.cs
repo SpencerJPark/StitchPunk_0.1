@@ -28,7 +28,13 @@ public partial struct FleeAwarenessSystem : ISystem
         return healthRatio < CRITICAL_HEALTH && (1f - healthRatio) * (1f - bravery) > BREAK_OFF_THRESHOLD;
     }
 
+    // A relative come back as a zombie: panic, whatever the health and bravery.
+    public static bool IsZombifiedRelative(int ownHouseholdId, int threatHouseholdId, bool threatIsUndead)
+        => threatIsUndead && ownHouseholdId != 0 && ownHouseholdId == threatHouseholdId;
+
     private UnitStateLookups unitStateLookups;
+    private ComponentLookup<HouseholdMember> householdMemberLookup;
+    private ComponentLookup<Undead> undeadLookup;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -36,12 +42,16 @@ public partial struct FleeAwarenessSystem : ISystem
         state.RequireForUpdate<GameSceneTag>();
         state.RequireForUpdate<BrainLibrary>();
         unitStateLookups = UnitStateLookups.Create(ref state);
+        householdMemberLookup = state.GetComponentLookup<HouseholdMember>(true);
+        undeadLookup = state.GetComponentLookup<Undead>(true);
     }
 
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
         unitStateLookups.Update(ref state);
+        householdMemberLookup.Update(ref state);
+        undeadLookup.Update(ref state);
 
         BrainLibrary brainLibrary = SystemAPI.GetSingleton<BrainLibrary>();
 
@@ -56,6 +66,8 @@ public partial struct FleeAwarenessSystem : ISystem
         state.Dependency = new FleeAwarenessJob
         {
             unitStateLookups = unitStateLookups,
+            householdMemberLookup = householdMemberLookup,
+            undeadLookup    = undeadLookup,
             aiConfig        = brainLibrary.blob,
             ecb             = ecb,
             loggingEnabled  = loggingEnabled,
@@ -71,10 +83,32 @@ public partial struct FleeAwarenessSystem : ISystem
 public partial struct FleeAwarenessJob : IJobEntity
 {
     public UnitStateLookups unitStateLookups;
+    [ReadOnly] public ComponentLookup<HouseholdMember> householdMemberLookup;
+    [ReadOnly] public ComponentLookup<Undead> undeadLookup;
     [ReadOnly] public BlobAssetReference<BrainLibraryBlob> aiConfig;
     public bool   loggingEnabled;
     public double timestamp;
     public EntityCommandBuffer.ParallelWriter ecb;
+
+    private Entity FindZombifiedRelativeAmongThreats(in DynamicBuffer<ThreatEntry> threats, int ownHouseholdId, float3 ownPosition, float rangeSq)
+    {
+        if (ownHouseholdId == 0)
+            return Entity.Null;
+
+        for (int threatIndex = 0; threatIndex < threats.Length; threatIndex++)
+        {
+            Entity attacker = threats[threatIndex].attackerEntity;
+            int attackerHouseholdId = householdMemberLookup.HasComponent(attacker) ? householdMemberLookup[attacker].householdId : 0;
+            bool attackerIsUndead = undeadLookup.HasComponent(attacker) && undeadLookup.IsComponentEnabled(attacker);
+            if (!FleeAwarenessSystem.IsZombifiedRelative(ownHouseholdId, attackerHouseholdId, attackerIsUndead))
+                continue;
+            if (!unitStateLookups.TryGetTransformIfAlive(attacker, out LocalTransform attackerTransform)
+                || math.distancesq(ownPosition, attackerTransform.Position) > rangeSq)
+                continue;
+            return attacker;
+        }
+        return Entity.Null;
+    }
 
     public void Execute(
         [EntityIndexInQuery] int                  entityIndex,
@@ -99,11 +133,14 @@ public partial struct FleeAwarenessJob : IJobEntity
         float healthRatio = health.healthAmountMax > 0
             ? (float)health.healthAmount / health.healthAmountMax
             : 1f;
-        if (healthRatio >= FleeAwarenessSystem.LOW_HEALTH_THRESHOLD) return;
+        // A relative come back as a zombie is the one threat a healthy unit runs from (owner 2026-12-08).
+        float  rangeSq      = awareness.range * awareness.range;
+        int ownHouseholdId = householdMemberLookup.HasComponent(self) ? householdMemberLookup[self].householdId : 0;
+        Entity zombifiedRelative = FindZombifiedRelativeAmongThreats(in threats, ownHouseholdId, transform.Position, rangeSq);
+        if (healthRatio >= FleeAwarenessSystem.LOW_HEALTH_THRESHOLD && zombifiedRelative == Entity.Null) return;
 
         // Same candidate rules as SelfDefence: past the flinch delay (SelfDefence owns ticking it
         // and runs first this frame), still alive, within awareness range. Highest threat wins.
-        float  rangeSq      = awareness.range * awareness.range;
         Entity topAggressor = Entity.Null;
         float  topThreat    = 0f;
 
@@ -125,6 +162,8 @@ public partial struct FleeAwarenessJob : IJobEntity
             topAggressor = threat.attackerEntity;
         }
 
+        if (zombifiedRelative != Entity.Null)
+            topAggressor = zombifiedRelative;
         if (topAggressor == Entity.Null) return;
 
         int defIndex = BrainBlobUtils.GetActionDefIndex(ref aiConfig.Value, brain.unitType, ActionType.Flee);
@@ -144,7 +183,7 @@ public partial struct FleeAwarenessJob : IJobEntity
         // priority 0 → scoring promotes to the FleeAction actionDef's tier (3); the critical
         // break-off bump outranks an active fight so a hurt coward disengages mid-combat.
         int priority = 0;
-        bool breakOff = FleeAwarenessSystem.WouldBreakOffToFlee(healthRatio, bravery);
+        bool breakOff = zombifiedRelative != Entity.Null || FleeAwarenessSystem.WouldBreakOffToFlee(healthRatio, bravery);
         if (breakOff)
             priority = FleeAwarenessSystem.FLEE_CRITICAL_PRIORITY;
 

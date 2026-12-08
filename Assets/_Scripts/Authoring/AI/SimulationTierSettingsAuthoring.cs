@@ -5,7 +5,7 @@ public class SimulationTierSettingsAuthoring : MonoBehaviour
 {
     public SimulationTierSettingsSO settings;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 3)]
     public class Baker : Baker<SimulationTierSettingsAuthoring>
     {
         public override void Bake(SimulationTierSettingsAuthoring authoring)
@@ -36,6 +36,7 @@ public class SimulationTierSettingsAuthoring : MonoBehaviour
                 hostilePromotionRadiusMetres = source.hostilePromotionRadiusMetres,
                 talkApproachRadiusMetres = source.talkApproachRadiusMetres,
                 talkApproachChancePerScan = source.talkApproachChancePerScan,
+                talkApproachCooldownSeconds = source.talkApproachCooldownSeconds,
                 cameraPullInDamageFractionOfMaxHealth = source.cameraPullInDamageFractionOfMaxHealth,
                 cameraPullInDamageWindowSeconds = source.cameraPullInDamageWindowSeconds,
                 pullInOnAttack = source.pullInOnAttack,
@@ -59,13 +60,12 @@ public class SimulationTierSettingsAuthoring : MonoBehaviour
             });
 
             DynamicBuffer<MobImprovisedWeapon> weaponBuffer = AddBuffer<MobImprovisedWeapon>(entity);
-            for (int itemIndex = 0; itemIndex < source.mobImprovisedWeaponItems.Count; itemIndex++)
+            for (int prefabIndex = 0; prefabIndex < source.mobImprovisedWeaponPrefabs.Count; prefabIndex++)
             {
-                ItemSO itemSo = source.mobImprovisedWeaponItems[itemIndex];
-                if (itemSo == null)
+                GameObject weaponPrefab = source.mobImprovisedWeaponPrefabs[prefabIndex];
+                if (weaponPrefab == null)
                     continue;
-                DependsOn(itemSo);
-                weaponBuffer.Add(new MobImprovisedWeapon { itemType = itemSo.itemType });
+                weaponBuffer.Add(new MobImprovisedWeapon { itemPrefab = GetEntity(weaponPrefab, TransformUsageFlags.Dynamic) });
             }
         }
     }

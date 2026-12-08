@@ -8,8 +8,13 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(UtilityAwarenessSystemGroup))]
 public partial struct CrowdPromotionScanSystem : ISystem
 {
+    // A talk approach walks for as long as the promotion hold lasts; the offer job is only scheduled inside that time.
+    private const float TalkApproachWalkSeconds = 10f;
+
     private float secondsSinceLastScan;
     private uint scanCount;
+    private float secondsUntilTalkApproachIsAllowed;
+    private float secondsATalkApproachMayStillBeWalking;
     private BufferLookup<AttackFaction> attackFactionLookup;
 
     [BurstCompile]
@@ -31,29 +36,54 @@ public partial struct CrowdPromotionScanSystem : ISystem
             focusPosition = focusTransform.ValueRO.Position;
             break;
         }
+        // Scenes without terrain streaming have no nav focus; the player is the centre there.
+        if (focusEntity == Entity.Null)
+        {
+            foreach ((RefRO<LocalTransform> playerTransform, Entity playerEntity)
+                in SystemAPI.Query<RefRO<LocalTransform>>().WithAll<Player>().WithEntityAccess())
+            {
+                focusEntity = playerEntity;
+                focusPosition = playerTransform.ValueRO.Position;
+                break;
+            }
+        }
         if (focusEntity == Entity.Null) return;
 
         SimulationTierSettings settings = SystemAPI.GetSingleton<SimulationTierSettings>();
 
-        secondsSinceLastScan += SystemAPI.Time.DeltaTime;
+        float deltaTime = SystemAPI.Time.DeltaTime;
+        secondsSinceLastScan += deltaTime;
+        secondsUntilTalkApproachIsAllowed = math.max(0f, secondsUntilTalkApproachIsAllowed - deltaTime);
+        secondsATalkApproachMayStillBeWalking = math.max(0f, secondsATalkApproachMayStillBeWalking - deltaTime);
         if (secondsSinceLastScan >= settings.crowdPromotionScanIntervalSeconds)
         {
             secondsSinceLastScan = 0f;
             scanCount++;
             attackFactionLookup.Update(ref state);
 
+            // One roll a scan for the whole crowd, then a cooldown: a roll per unit pulled the far camera back
+            // every few seconds with a crowd round the player (300 citizens, 2026-12-08).
+            uint scanSeed = scanCount * 2654435761u;
+            bool startsATalkApproach = secondsUntilTalkApproachIsAllowed <= 0f
+                && Random.CreateFromIndex(scanSeed).NextFloat() < settings.talkApproachChancePerScan;
+            if (startsATalkApproach)
+            {
+                secondsUntilTalkApproachIsAllowed = settings.talkApproachCooldownSeconds;
+                secondsATalkApproachMayStillBeWalking = TalkApproachWalkSeconds;
+            }
+
             state.Dependency = new CrowdPromotionScanJob
             {
                 focusPosition = focusPosition,
                 hostilePromotionRadiusMetres = settings.hostilePromotionRadiusMetres,
                 talkApproachRadiusMetres = settings.talkApproachRadiusMetres,
-                talkApproachChancePerScan = settings.talkApproachChancePerScan,
-                frameSeed = scanCount * 2654435761u,
+                talkApproachesLeftThisScan = startsATalkApproach ? 1 : 0,
                 attackFactionLookup = attackFactionLookup,
             }.Schedule(state.Dependency);
         }
 
-        if (SystemAPI.TryGetSingleton<BrainLibrary>(out BrainLibrary brainLibrary))
+        if (secondsATalkApproachMayStillBeWalking > 0f
+            && SystemAPI.TryGetSingleton<BrainLibrary>(out BrainLibrary brainLibrary))
         {
             state.Dependency = new TalkApproachOfferJob
             {
@@ -73,8 +103,8 @@ public partial struct CrowdPromotionScanJob : IJobEntity
     public float3 focusPosition;
     public float hostilePromotionRadiusMetres;
     public float talkApproachRadiusMetres;
-    public float talkApproachChancePerScan;
-    public uint frameSeed;
+    // Counted down inside the job: it runs single-threaded, so the first friendly unit in reach takes it.
+    public int talkApproachesLeftThisScan;
     [ReadOnly] public BufferLookup<AttackFaction> attackFactionLookup;
 
     public void Execute(
@@ -108,13 +138,10 @@ public partial struct CrowdPromotionScanJob : IJobEntity
             return;
         }
 
-        if (distanceToFocus > talkApproachRadiusMetres) return;
-        Random random = Random.CreateFromIndex((uint)entity.Index ^ frameSeed);
-        if (random.NextFloat() < talkApproachChancePerScan)
-        {
-            tierPromotionRequest.reason = TierPromotionReason.ApproachingPlayerToTalk;
-            tierPromotionRequestEnabled.ValueRW = true;
-        }
+        if (talkApproachesLeftThisScan <= 0 || distanceToFocus > talkApproachRadiusMetres) return;
+        talkApproachesLeftThisScan--;
+        tierPromotionRequest.reason = TierPromotionReason.ApproachingPlayerToTalk;
+        tierPromotionRequestEnabled.ValueRW = true;
     }
 }
 

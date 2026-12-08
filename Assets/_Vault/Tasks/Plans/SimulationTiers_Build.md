@@ -611,3 +611,76 @@ each watched to fail with its fix broken (Burst off for that run): `SimulationTi
 - T3.6 (notes) is done with the Wave 8 notes pass. The Wave 2 Game-view captures are taken after Wave 3, so
   they show crowd units walking as well.
 
+### Editor pass after Wave 4 (TestArea, 300 citizens over 190 x 190 m, markers on)
+
+Numbers: `Performance.md`, entry "300 citizens with simulation tiers on". Captures:
+`Tasks/Captures/SimulationTiers/01_markers_mix_0.png` and `02_markers_mix_1.png` (the markers are
+`Debug.DrawLine` posts, so the Game view needs Gizmos on; at the far view they are a few pixels and the count
+log is the evidence, not the picture).
+
+- Normal view: 47 Full, 253 Puppet, 0 Crowd; 47 citizens at weight 0.84 spend 39.5 of the 40 budget.
+- Far view: 0 / 0 / 300 Crowd within two seconds, every brain off, every unit on the nav-grid step check, 275
+  of 300 walking a leg.
+- **Found in play, fixed:** TestArea has no `TerrainNavFocus` entity (only terrain worlds bake one), so the
+  tier systems did nothing. They now fall back to the `Player` entity.
+- **Found in play, fixed:** with a crowd round the player the talk approach fired every few seconds and
+  pulled the far camera straight back in. It is now ONE roll a scan for the whole crowd
+  (`talkApproachChancePerScan` 0.05) and a new `talkApproachCooldownSeconds` (60).
+- **The design doc's check "AI groups at full pull-back under a tenth of normal view" is NOT met**, and
+  cannot be by tiers alone. Thirteen AI jobs: 4.2 ms at normal view, 4.5 ms with every brain off. A
+  `ScheduleParallel` job that matches nothing still costs about 0.35 ms summed over 19 workers. What the far
+  view does win: `AStarPathJob` 6.8 to 0.05 ms, `UnitMoverJob` 1.15 to 0.53 ms, and a third off the main
+  thread inside one session (19.0 to 12.7 ms). To make the far view cheap in job time the awareness systems
+  must schedule on one thread (or not at all) when few units think. Not built; raised for the owner.
+- **Pre-existing, not from this run:** the unit layout ratchet logs "root is 5,658 bytes (limit 4,400), chunk
+  capacity 2" on entering Play. The tier and population components are 125 bytes of that; the root was
+  already over before Wave 1.
+
+### Waves 5 and 6, built 2026-12-08
+
+Gate green on every game assembly. Fixtures, all passing and each watched to fail with its fix broken:
+`ScheduleQueryTests` (5), `ScheduleSpotCellsTests` (1), `InteractionSpotRegistryTests` (2),
+`ScheduleAwarenessTests` (3), `CrowdActivityTests` (4), `HouseholdWitnessTests` (3), `FillerPopulationTests`
+(5), `CitizenRoleInitTests` (3), `FillerRecycleTests` (5), `IndoorsSystemTests` (4), `HeroHouseholdTests` (5),
+`HeroHouseholdInitTests` (2), `HouseholdPanicRuleTests` (1).
+
+Deviations and cuts:
+
+- **No far-view pose.** `farViewPoseClipName` was not added to `InteractionSO`: a Crowd unit at a spot simply
+  stands. The clips are placeholders anyway (section 8); the field would have been unread data.
+- **One shared behaviour for the seven new spot actions.** The behaviour library is indexed by `BehaviorType`,
+  so "a `BehaviorSO` cloned from Sit per action" would have cost seven enum values. One `BehaviorType.UseSpot`
+  (approach, wait 12 s, release) serves all seven actions.
+- **Spot ids are a hash of the baked world position and the action type** (`InteractionAuthoring.SpotIdFor`),
+  not of a tile coordinate and a per-tile index: it needs no tile and survives a re-bake as long as the spot
+  does not move. Two spots of one kind on the same 10 cm get the same id; the registry keeps the first and
+  logs a warning.
+- **`InteractionSpot`'s schedule fields are filled at run time** by `InteractionSpotRegistrySystem` from the
+  interaction library (the baker has no library to read). The registry rebuilds only when the set of spots
+  changes.
+- **Indoors does not use the abstract tier (T6.7 re-scoped).** `AbstractTransitionSystem` only runs in
+  terrain worlds and does not hide a unit. `IndoorsSystem` (`CrowdLifeSystemGroup`) instead: a hero at its own
+  door in its Sleep block gets `Indoors` enabled until its next schedule entry, its `MaterialMeshInfo` bits
+  switched off and its brain off; it steps out as a Crowd unit, or at once when hit. No edit to the tested
+  abstract system. Limits: the body's collider is still there (a stray bullet can hit an indoor unit, which
+  then steps out), and other units' awareness still sees it.
+- **Fillers spawn only at doors within the Puppet radius of the player**, preferring doors out of view, and
+  are recycled when out of view and beyond that radius for `fillerRecycleDelaySeconds`, or at once on walking
+  into a door or gate. Without the radius rule a far district would spawn and recycle its whole population
+  every 20 s for nobody.
+- **A household moving out is despawned, not walked to the gate.** Each survivor gets its own day
+  (`HouseholdRules.MoveOutWorldDay`) and is returned to the pool on that day.
+- **A zombified relative bypasses the flee health gate.** `FleeAwarenessJob` returns early for units above 60%
+  health; that early return now lets a threat that is an undead member of the unit's own household through,
+  so the panic holds at full health as the owner asked. Only a relative that is already the unit's threat
+  (it attacked) triggers it; there is no scan for nearby undead relatives.
+- **`DistrictRoleQuota` gained `authoredCount`**, `HeroPost` gained `familyRoleIndex`, `districtId` and
+  `homeDoorEntity`, `Citizen` gained `secondsOutOfSight`; new `PopulationDoor`, `InteractionSpotRegistry`,
+  `PopulationSlotKeys`. `PopulationDoorAuthoring` is a third authoring file beside the two in T6.1.
+- **T6.10 (saving the hero slots) is not built.** The progress save holds the Player and GameData only, and
+  `DesignRandomizeSystem` seeds from time and query index, so a hero's look cannot be restored either. After a
+  load every post gets a fresh household. `PopulationSnapshot` is shaped for the save (flat, `IPersist`); it
+  lives on its own entity until the save pass is built.
+- **Crowd units do not check spot occupancy**: two Crowd fillers may stand at one stall. Full and Puppet units
+  go through the normal reservation filter.
+

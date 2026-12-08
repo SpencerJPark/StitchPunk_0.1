@@ -63,6 +63,7 @@ public struct SimulationTierSettings : IComponentData
     public float hostilePromotionRadiusMetres;
     public float talkApproachRadiusMetres;
     public float talkApproachChancePerScan;
+    public float talkApproachCooldownSeconds;
     public float cameraPullInDamageFractionOfMaxHealth;
     public float cameraPullInDamageWindowSeconds;
     public bool pullInOnAttack;
@@ -87,8 +88,8 @@ public struct SimulationTierSettings : IComponentData
     public uint mobJoinFactionMask;
 }
 
-// On the settings singleton entity: items an unarmed mob member may be handed.
+// On the settings singleton entity: item prefabs an unarmed mob member may be handed (there is no ItemType to prefab map).
 public struct MobImprovisedWeapon : IBufferElementData
 {
-    public ItemType itemType;
+    public Entity itemPrefab;
 }

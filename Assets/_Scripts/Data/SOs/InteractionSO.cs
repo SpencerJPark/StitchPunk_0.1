@@ -23,6 +23,16 @@ public class InteractionSO : ScriptableObject
 
     [Tooltip("How long the interaction takes in seconds")]
     public float duration = 4f;
+
+    [Header("Schedule (Simulation Tiers)")]
+    [Tooltip("Which part of the day this spot serves. None = not a schedule spot.")]
+    public ScheduleBlock scheduleBlock;
+
+    [Tooltip("The occupant keeps the spot for the whole block (a vendor at a stall) instead of 'duration' seconds (a chair).")]
+    public bool isLongStay;
+
+    [Tooltip("A door or a gate: the unit that arrives goes out of sight here (fillers are recycled, residents are indoors).")]
+    public bool hidesOccupant;
 }
 
 [Serializable]
