@@ -141,22 +141,20 @@ namespace StitchPunk.Editor.ContentAuthoring
 
         public static void FillSetFromAssembly(PartSheetSet set, SheetAssemblyAsset assembly)
         {
-            Dictionary<Texture2DArray, PartSheetKind> keptKindByTexture = new Dictionary<Texture2DArray, PartSheetKind>();
-            for (int sheetIndex = 0; sheetIndex < set.sheets.Length; sheetIndex++)
-            {
-                if (set.sheets[sheetIndex].texture != null)
-                {
-                    keptKindByTexture[set.sheets[sheetIndex].texture] = set.sheets[sheetIndex].kind;
-                }
-            }
-
+            Dictionary<Texture2DArray, PartSheetKind> kindByTexture = new Dictionary<Texture2DArray, PartSheetKind>();
             List<Texture2DArray> sheetTextures = new List<Texture2DArray>();
             for (int partIndex = 0; partIndex < assembly.parts.Count; partIndex++)
             {
-                Texture2DArray texture = assembly.parts[partIndex].flipbook != null ? assembly.parts[partIndex].flipbook.texture : null;
+                FlipbookAsset flipbook = assembly.parts[partIndex].flipbook;
+                Texture2DArray texture = flipbook != null ? flipbook.texture : null;
                 if (texture != null && !sheetTextures.Contains(texture))
                 {
                     sheetTextures.Add(texture);
+                }
+
+                if (texture != null)
+                {
+                    kindByTexture[texture] = KindFor(flipbook.readMode);
                 }
             }
 
@@ -165,7 +163,7 @@ namespace StitchPunk.Editor.ContentAuthoring
             {
                 Texture2DArray texture = sheetTextures[sheetIndex];
                 sheets[sheetIndex].texture = texture;
-                sheets[sheetIndex].kind = keptKindByTexture.TryGetValue(texture, out PartSheetKind keptKind) ? keptKind : GuessKindFromName(texture.name);
+                sheets[sheetIndex].kind = kindByTexture[texture];
             }
 
             PartSheetSlot[] slots = new PartSheetSlot[assembly.parts.Count];
@@ -223,14 +221,15 @@ namespace StitchPunk.Editor.ContentAuthoring
             set.facingMap = facingMap;
         }
 
-        private static PartSheetKind GuessKindFromName(string textureName)
+        // The flipbook says how its sheet is read.
+        private static PartSheetKind KindFor(FlipbookReadMode readMode)
         {
-            if (textureName.Contains("HairSdf"))
+            if (readMode == FlipbookReadMode.DistanceFieldTwoShapes)
             {
                 return PartSheetKind.SdfSwitch;
             }
 
-            return textureName.Contains("Sdf") ? PartSheetKind.SdfRecolor : PartSheetKind.Colour;
+            return readMode == FlipbookReadMode.DistanceFieldLayers ? PartSheetKind.SdfRecolor : PartSheetKind.Colour;
         }
 
         public bool RenderPreview(SheetAssemblyAsset assembly, int viewIndex, bool mirrored, Rect visibleRect, RenderTexture target)

@@ -213,6 +213,7 @@ MonoBehaviour:
     index: 63
     source: {fileID: 0}
   outputPath: 
+  readMode: 2
   drawingsPerLook: 4
   statesPerLook: 1
   drawingNames:

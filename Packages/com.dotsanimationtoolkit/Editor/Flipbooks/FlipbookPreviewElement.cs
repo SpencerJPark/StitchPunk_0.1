@@ -255,7 +255,7 @@ namespace DotsAnimationToolkit.Editor
             Texture2D cellTexture = frame.source;
             if (cellTexture == null && this.flipbookAsset != null && this.flipbookAsset.texture != null)
             {
-                cellTexture = this.layerThumbnailCache.GetLayerThumbnail(this.flipbookAsset.texture, frame.index);
+                cellTexture = this.layerThumbnailCache.GetLayerThumbnail(this.flipbookAsset.texture, frame.index, this.flipbookAsset.readMode);
             }
 
             if (cellTexture != null)

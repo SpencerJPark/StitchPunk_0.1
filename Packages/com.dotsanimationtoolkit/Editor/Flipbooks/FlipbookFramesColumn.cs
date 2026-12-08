@@ -258,7 +258,7 @@ namespace DotsAnimationToolkit.Editor
             Image thumbnailImage = row.Q<Image>("flipbook-frame-thumbnail");
             thumbnailImage.image = frame.source != null
                 ? frame.source
-                : (flipbook.texture != null ? layerThumbnailCache.GetLayerThumbnail(flipbook.texture, frame.index) : null);
+                : (flipbook.texture != null ? layerThumbnailCache.GetLayerThumbnail(flipbook.texture, frame.index, flipbook.readMode) : null);
 
             Label nameLabel = row.Q<Label>("flipbook-frame-name");
             nameLabel.text = frame.name;

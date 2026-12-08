@@ -17,6 +17,18 @@ namespace DotsAnimationToolkit.Authoring
         public Texture2D source;
     }
 
+    public enum FlipbookReadMode
+    {
+        // Plain colour art.
+        Colour = 0,
+
+        // Distance field: R base fill, G and B extra colour layers, A the outline shape.
+        DistanceFieldLayers = 1,
+
+        // Distance field holding two shapes to switch between: R with A, G with B.
+        DistanceFieldTwoShapes = 2,
+    }
+
     /// <summary>A named stack of same-size frames baked into one Texture2DArray; authoring-only, never baked into a clip blob.</summary>
     [CreateAssetMenu(fileName = "NewFlipbook", menuName = "DOTS Animation Toolkit/Flipbook", order = 41)]
     public sealed class FlipbookAsset : ScriptableObject
@@ -35,6 +47,9 @@ namespace DotsAnimationToolkit.Authoring
         public bool linear;
         public List<FlipbookFrame> frames = new List<FlipbookFrame>();
         public string outputPath = string.Empty;
+
+        [Tooltip("What a layer's pixels mean. Previews draw a distance field resolved; a host picks its shader path from this.")]
+        public FlipbookReadMode readMode;
 
         // Sheet layout: the layers repeat in looks. One look is statesPerLook groups of drawingsPerLook layers.
         public int drawingsPerLook = 1;

@@ -398,7 +398,7 @@ namespace DotsAnimationToolkit.Editor
 
                 SheetAssemblyPose pose = view.poses[partIndex];
                 int layerIndex = part.PreviewLayerFor(pose.drawing);
-                partImage.image = thumbnailCache.GetLayerThumbnail(part.flipbook.texture, layerIndex);
+                partImage.image = thumbnailCache.GetLayerThumbnail(part.flipbook.texture, layerIndex, part.flipbook.readMode);
                 Vector2 centreElement = PosedToElement(DisplayedCentre(pose));
                 float widthPixels = pose.size.x * pixelsPerUnit;
                 float heightPixels = pose.size.y * pixelsPerUnit;

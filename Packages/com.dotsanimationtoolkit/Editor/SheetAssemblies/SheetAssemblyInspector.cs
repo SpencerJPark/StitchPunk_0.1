@@ -460,7 +460,7 @@ namespace DotsAnimationToolkit.Editor
             }
 
             int drawingIndex = pose != null ? pose.drawing : 0;
-            return thumbnailCache.GetLayerThumbnail(part.flipbook.texture, part.previewLook * part.flipbook.LayersPerLook + drawingIndex);
+            return thumbnailCache.GetLayerThumbnail(part.flipbook.texture, part.PreviewLayerFor(drawingIndex), part.flipbook.readMode);
         }
 
         private void BeginRename(VisualElement row, Label nameLabel, int partIndex)
@@ -736,7 +736,7 @@ namespace DotsAnimationToolkit.Editor
                 Image drawingImage = new Image();
                 drawingImage.style.width = DrawingThumbnailSize;
                 drawingImage.style.height = DrawingThumbnailSize;
-                drawingImage.image = thumbnailCache.GetLayerThumbnail(part.flipbook.texture, part.PreviewLayerFor(drawingIndex));
+                drawingImage.image = thumbnailCache.GetLayerThumbnail(part.flipbook.texture, part.PreviewLayerFor(drawingIndex), part.flipbook.readMode);
                 drawingCell.Add(drawingImage);
 
                 Label caption = new Label(string.IsNullOrEmpty(drawingName) ? (drawingIndex + 1).ToString() : drawingName);
@@ -774,7 +774,7 @@ namespace DotsAnimationToolkit.Editor
                 stateImage.style.width = StateThumbnailSize;
                 stateImage.style.height = StateThumbnailSize;
                 stateImage.image = thumbnailCache.GetLayerThumbnail(
-                    part.flipbook.texture, part.previewLook * part.flipbook.LayersPerLook + stateIndex * drawingCount + shownDrawing);
+                    part.flipbook.texture, part.previewLook * part.flipbook.LayersPerLook + stateIndex * drawingCount + shownDrawing, part.flipbook.readMode);
                 stateCell.Add(stateImage);
                 stateCell.RegisterCallback<ClickEvent>((ClickEvent clickEvent) => ChooseState(capturedStateIndex));
                 stateStrip.Add(stateCell);

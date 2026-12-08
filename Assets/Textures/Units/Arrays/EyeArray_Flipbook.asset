@@ -214,7 +214,7 @@ MonoBehaviour:
     source: {fileID: 0}
   outputPath: 
   drawingsPerLook: 2
-  statesPerLook: 6
+  statesPerLook: 32
   drawingNames:
   - Far
   - Near

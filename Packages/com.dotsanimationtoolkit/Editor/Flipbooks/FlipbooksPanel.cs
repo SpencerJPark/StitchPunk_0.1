@@ -50,6 +50,7 @@ namespace DotsAnimationToolkit.Editor
         private readonly VisualElement sheetLayoutRow;
         private readonly IntegerField sheetLayoutDrawingsField;
         private readonly IntegerField sheetLayoutStatesField;
+        private readonly VisualElement readModeControl;
         private readonly VisualElement sheetLayoutNamesHost;
         private Label sheetLayoutBadge;
         private readonly VisualElement headerActions;
@@ -253,6 +254,14 @@ namespace DotsAnimationToolkit.Editor
             sheetLayoutRow.Add(sheetLayoutDrawingsField);
             sheetLayoutRow.Add(new Label("States per look") { tooltip = statesTooltip });
             sheetLayoutRow.Add(sheetLayoutStatesField);
+            const string readModeTooltip =
+                "What a layer's pixels mean. Colour: plain art. Distance field: red is the fill, green and blue are extra colour layers, "
+                + "alpha is the outline shape. Two shapes: a distance field holding two shapes to switch between. "
+                + "A distance field is drawn here as the shape it holds, in stand-in colours.";
+            sheetLayoutRow.Add(new Label("Read as") { tooltip = readModeTooltip });
+            readModeControl = ToolkitChrome.MakeSegmentedControl("flipbooks-read-mode", ReadModeLabels, 0, OnReadModeChanged);
+            readModeControl.tooltip = readModeTooltip;
+            sheetLayoutRow.Add(readModeControl);
             sheetLayoutRow.Add(sheetLayoutSpacer);
             sheetLayoutRow.Add(sheetLayoutBadge);
 
@@ -551,6 +560,7 @@ namespace DotsAnimationToolkit.Editor
 
             sheetLayoutDrawingsField.SetValueWithoutNotify(workingCopy.drawingsPerLook);
             sheetLayoutStatesField.SetValueWithoutNotify(workingCopy.statesPerLook);
+            ToolkitChrome.SetSegmentedSelection(readModeControl, (int)workingCopy.readMode);
 
             sheetLayoutNamesHost.Clear();
             sheetLayoutNamesHost.Add(new Label("Names") { tooltip = "One name a drawing, in sheet order. Shown under the thumbnails and wherever a drawing is picked." });
@@ -590,6 +600,22 @@ namespace DotsAnimationToolkit.Editor
             sheetLayoutRow.Remove(sheetLayoutBadge);
             sheetLayoutRow.Insert(badgePosition, freshBadge);
             sheetLayoutBadge = freshBadge;
+        }
+
+        private static readonly string[] ReadModeLabels = { "Colour", "Distance field", "Two shapes" };
+
+        private void OnReadModeChanged(int selectedIndex)
+        {
+            if (workingCopy == null || (int)workingCopy.readMode == selectedIndex)
+            {
+                return;
+            }
+
+            workingCopy.readMode = (FlipbookReadMode)selectedIndex;
+            MarkUnsaved();
+            RefreshSheetLayoutControls();
+            frames.RefreshRows();
+            preview.Refresh();
         }
 
         private void OnSheetLayoutCountChanged(bool isDrawings, int newValue)

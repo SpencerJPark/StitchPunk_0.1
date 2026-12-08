@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   show over the sheet canvas and change the preview only. **A host must now implement this property.**
 - A part's **Lift** (how far it sits in front of the character's plane, per view) beside Turn, and
   **Shaded** / **Shadow** switches a part.
+- `FlipbookAsset.readMode` (**Read as** on the Flipbooks tab): Colour, Distance field, or Two shapes. Thumbnails and the
+  contact sheet draw a distance-field sheet as the shape it holds, and a host reads the mode instead of guessing.
 - A **State** strip for a part whose sheet has states (blink steps, mouth shapes): click one to preview it.
 
 ### Fixed
