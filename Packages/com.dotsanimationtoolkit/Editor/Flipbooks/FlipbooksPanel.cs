@@ -217,9 +217,9 @@ namespace DotsAnimationToolkit.Editor
             sheetLayoutRow.AddToClassList("flipbooks-sheet-layout-row");
             sheetLayoutRow.style.flexShrink = 0f;
 
-            const string drawingsTooltip = "How many drawings one look has on this sheet (for example front, side, back).";
+            const string drawingsTooltip = "How many drawings one look has (front, side, back). A view of the character picks one. A look is one design: one hair style, one eye colour.";
             const string statesTooltip =
-                "How many states one look has (for example eye open, squint, shut). 1 for a still part.";
+                "How many states one look has (eye open, squint, shut; mouth shapes). A clip picks one. 1 for a still part.";
             sheetLayoutDrawingsField = new IntegerField
             {
                 name = "flipbooks-sheet-layout-drawings",
@@ -249,9 +249,9 @@ namespace DotsAnimationToolkit.Editor
             sheetLayoutBadge = ToolkitChrome.MakeBadge(string.Empty, ToolkitStatusTone.Neutral);
             sheetLayoutBadge.name = "flipbooks-sheet-layout-badge";
 
-            sheetLayoutRow.Add(new Label("Drawings") { tooltip = drawingsTooltip });
+            sheetLayoutRow.Add(new Label("Drawings per look") { tooltip = drawingsTooltip });
             sheetLayoutRow.Add(sheetLayoutDrawingsField);
-            sheetLayoutRow.Add(new Label("States") { tooltip = statesTooltip });
+            sheetLayoutRow.Add(new Label("States per look") { tooltip = statesTooltip });
             sheetLayoutRow.Add(sheetLayoutStatesField);
             sheetLayoutRow.Add(sheetLayoutSpacer);
             sheetLayoutRow.Add(sheetLayoutBadge);
@@ -583,8 +583,8 @@ namespace DotsAnimationToolkit.Editor
                     layerCount + " layers do not divide by " + workingCopy.LayersPerLook, ToolkitStatusTone.Warning);
             freshBadge.name = "flipbooks-sheet-layout-badge";
             freshBadge.tooltip = layerCountDivides
-                ? "How many looks this sheet holds."
-                : "Change Drawings or States until the bands in the contact sheet line up with the art.";
+                ? "How many looks this sheet holds: its layers divided by drawings times states. A look is one design; the Assemblies tab steps through them."
+                : "Change Drawings per look or States per look until the bands in the contact sheet line up with the art.";
 
             int badgePosition = sheetLayoutRow.IndexOf(sheetLayoutBadge);
             sheetLayoutRow.Remove(sheetLayoutBadge);

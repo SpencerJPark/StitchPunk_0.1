@@ -129,7 +129,7 @@ namespace DotsAnimationToolkit.Editor
             lookLabel.AddToClassList("sheet-assembly-look-label");
             lookStepper.Add(lookLabel);
             lookStepper.Add(ToolkitChrome.MakeIconSquare(() => StepLook(1), ToolkitIcons.StepForward, "Next look"));
-            detailArea.Add(ToolkitChrome.MakePropertyRow("Look", lookStepper, "Which look of the sheet is shown while posing. Not saved into the built character."));
+            detailArea.Add(ToolkitChrome.MakePropertyRow("Look", lookStepper, "Which look (one design: a hair style, an eye colour) is shown while posing. The sheet's looks are counted on the Flipbooks tab. Not saved into the built character."));
 
             colourField = new PopupField<string>(new List<string>(DefaultColourChannelNames), 0);
             colourField.RegisterValueChangedCallback((ChangeEvent<string> changeEvent) => ChangeColourChannel(colourField.index));
@@ -706,7 +706,7 @@ namespace DotsAnimationToolkit.Editor
             int lookCount = Mathf.Max(1, part.flipbook.texture.depth / part.flipbook.LayersPerLook);
             part.previewLook = Mathf.Clamp(part.previewLook, 0, lookCount - 1);
             RebuildStateStrip(part, pose);
-            lookLabel.text = (part.previewLook + 1) + " / " + lookCount;
+            lookLabel.text = (part.previewLook + 1) + " of " + lookCount;
 
             IReadOnlyList<string> channelNames = SheetAssemblyHostApi.Current != null ? SheetAssemblyHostApi.Current.ColourChannelNames : DefaultColourChannelNames;
             List<string> channelChoices = new List<string>(channelNames);
