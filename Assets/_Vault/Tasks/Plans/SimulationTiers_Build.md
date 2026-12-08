@@ -73,7 +73,7 @@ None of these blocks the build. Each is one field on the settings asset the owne
 
 | | Setting | Default |
 |---|---|---|
-| ST-Q1 | `maximumFullUnits`; district quotas are per-district data | 40 |
+| ST-Q1 | `maximumFullBrainCost` (owner is for the cap, and asked that brain complexity count); district quotas are per-district data | 40 |
 | ST-Q2 | answered by the owner 2026-12-08: only hits on the player or the caravan pull the camera in, never hits on minions, and it is damage based: about three melee hits or one bullet. `cameraPullInDamageFractionOfMaxHealth`, `cameraPullInDamageWindowSeconds` | set from weapon data (see section 5), 8 |
 | ST-Q4 | `pullInOnAttack`, `pullInOnTalkApproach`. Both automatic; a prompt needs HUD work and is not in this run | true, true |
 | ST-Q5 | Not built. How far units are drawn belongs to Big World "L4 units and crowd" | n/a |
@@ -235,7 +235,14 @@ public static class SimulationTierRules
         float fullRadiusMetres, float puppetRadiusMetres, float dropRadiusMultiplier);
     // Lower sorts first. Pinned < targeting the player < in a fight < by distance.
     public static float FullSlotRank(bool isPinned, bool isTargetingPlayer, bool isInFight, float distanceMetres);
+    // What one Full unit of this brain spends from maximumFullBrainCost. 1 for the heaviest brain.
+    public static float BrainCostWeight(int totalConsiderationCount, int largestTotalConsiderationCount,
+        float minimumBrainCostWeight);
 }
+
+// Assets/_Scripts/Data/Structs/AIConfigBlobs.cs  (two fields added, task T1.10)
+public struct BrainBlob        { /* existing */ public int totalConsiderationCount; }  // summed over its action defs
+public struct BrainLibraryBlob { /* existing */ public int largestTotalConsiderationCount; }
 
 // Assets/_Scripts/Utils/ScheduleQuery.cs
 public static class ScheduleQuery
@@ -272,7 +279,8 @@ public struct CitizenRoleLibraryBlob { public BlobArray<CitizenRoleBlob> roles; 
 | `puppetRadiusMetres` | 90 | |
 | `dropRadiusMultiplier` | 1.25 | A unit leaves a tier further out than it entered |
 | `strategicMixAtWhichRadiiReachZero` | 0.6 | Past this zoom only promoted units are Full |
-| `maximumFullUnits` | 40 | |
+| `maximumFullBrainCost` | 40 | A budget, not a head count (owner 2026-12-08: brain complexity varies by unit and should be a factor). Each Full unit spends its brain's weight: the heaviest brain in `BrainLibraryBlob` weighs 1, a brain with a quarter of its considerations weighs 0.25, so 40 buys 40 humans or 160 of those |
+| `minimumBrainCostWeight` | 0.1 | Floor on a brain's weight, so no unit is free |
 | `tierChangeDelaySeconds` | 1 | Promotion requests skip it |
 | `puppetThinkIntervalSeconds` | 1 | |
 | `crowdDecisionIntervalSeconds` | 4 | How often a Crowd unit picks a new leg |
@@ -295,7 +303,8 @@ public struct CitizenRoleLibraryBlob { public BlobArray<CitizenRoleBlob> roles; 
    the interaction). Only when the unit is idle is `UtilityBrain` disabled and `CrowdAgent` enabled.
 3. **Promotion is one step and immediate:** enable `UtilityBrain`, disable `CrowdAgent`, restore
    `ThinkRate.interval`, set `ThinkRate.timeUntilNextThink = 0`.
-4. **The cap holds every frame.** When Full is over the cap, the worst-ranked Full unit drops to Puppet
+4. **The cap holds every frame.** It is a budget of brain cost (`maximumFullBrainCost`), each Full unit
+   spending its brain's weight. When Full is over the budget, the worst-ranked Full unit drops to Puppet
    without the delay. The units in rule 1 hold no slot and are not counted: 56 minions (enabled
    `PlayerUnitBrain`) under an order all stay Full and the 40 slots are still all there for citizens and
    enemies.
@@ -320,6 +329,10 @@ then commit with explicit paths.
   `MovementSystemGroup`, `UnitMoverJob (Burst)`, `UnitGravityJob (Burst)`, `PhysicsSystemGroup`,
   `AnimationToolkitSystemGroup`, `SimulationSystemGroup`. Use the `ProfilerRecorder` recipe in
   `Performance.md`. Write the table into `Performance.md` and into section 9 here.
+- **M1b.** Repeat M1's AI groups with 300 of the simplest-brained hostile in the unit library (fewest
+  considerations in `BrainLibraryBlob`). Log the per-unit AI time ratio against the citizen beside the ratio
+  of consideration counts. If they differ by more than two times, say so in section 9: the weight in
+  `BrainCostWeight` is then a poor stand-in and needs a measured table instead.
 - **M2. Decide Wave 4** from M1: build it only if `UnitMoverJob` summed across workers is over 1.0 ms at 300
   units. Otherwise mark Wave 4 "not built, measured" in section 9.
 - **M3. Decide tasks T3.7 and T3.8** the same way: convert `EnemyAwarenessSystem` and `SocialAwarenessSystem`
@@ -333,11 +346,12 @@ then commit with explicit paths.
 | T1.2 | new `Components/AI/SimulationTierComponents.cs` | none (data) |
 | T1.3 | new `Components/AI/PopulationComponents.cs` | none (data) |
 | T1.4 | new `Data/SOs/SimulationTierSettingsSO.cs`, new `Authoring/AI/SimulationTierSettingsAuthoring.cs` (skill `dots-authoring-baker`) | none |
-| T1.5 | new `Utils/SimulationTierRules.cs`, new `Tests/SimulationTierRulesTests.cs` | zoom scale reaches 0 at the setting; a unit between enter and drop radius keeps its tier; rank order pinned < targeting < fight < distance |
+| T1.5 | new `Utils/SimulationTierRules.cs`, new `Tests/SimulationTierRulesTests.cs` | zoom scale reaches 0 at the setting; a unit between enter and drop radius keeps its tier; rank order pinned < targeting < fight < distance; `BrainCostWeight` is 1 for the largest brain, 0.25 for a quarter of it, and never below the minimum |
 | T1.6 | new `Utils/HouseholdRules.cs`, new `Tests/HouseholdRulesTests.cs` | refill day is at least `delayDays` later; every survivor's move-out day is distinct and before the refill day; family size inside the range |
 | T1.7 | edit `Utils/UnitBakingUtil.cs` | none. Bakes on every brain unit, next to the abstract components (:132): `UnitSimulationTier` (with `bakedThinkIntervalSeconds`), `CrowdAgent` disabled, `TierPromotionRequest` disabled, `Citizen`, `Resident`, `HouseholdMember`, `HouseholdGrudge` disabled, `Indoors` disabled, `SpawnedForPopulationSlot` |
 | T1.8 | edit `MonoBehaviours/StrategicRigDriver.cs` | none. Each frame writes `SimulationViewState.strategicMix01 = StrategicZoomState.Mix01` into the default world, creating the singleton once (copy how `AudioManager` writes `CameraView`) |
 | T1.9 | edit `Components/Spawners/SpawnerComponents.cs`, edit `Systems/SpawnSystemGroup/UnitSpawnerSystem.cs` | PlayMode: a unit spawned from a spawner with `populationSlotKey = 7` carries `SpawnedForPopulationSlot.slotKey == 7`. Mirror how `SpawnedByMarker` is stamped (grep it) |
+| T1.10 | edit `Data/Structs/AIConfigBlobs.cs`, edit `Systems/PostBakingSystemGroup/BrainLibraryBakingSystem.cs` | none (bake data; T2.1 reads it). Where the baker allocates `actionDefIndices` (:150) it also writes `totalConsiderationCount`, the sum of `considerations.Length` over that brain's action defs, and after the loop `largestTotalConsiderationCount`. A blob layout change: recompile and re-run before trusting the first EditMode run |
 
 Orchestrator after the wave: create the settings asset and put `SimulationTierSettingsAuthoring` in
 `TestArea`'s subscene and `CampLoop_Sub`.
@@ -346,7 +360,7 @@ Orchestrator after the wave: create the settings asset and put `SimulationTierSe
 
 | Task | Files | Fixture |
 |---|---|---|
-| T2.1 | new `Systems/TerrainSystemGroup/SimulationTierAssignmentSystem.cs`, new `Tests/PlayMode/SimulationTierAssignmentTests.cs` | manual `World`: (a) 60 units inside the Full radius with cap 40 gives exactly 40 Full; (b) a Crowd unit with `TierPromotionRequest` is Full with `UtilityBrain` enabled after one update; (c) a busy unit wanted at Crowd gets `ActionInterruptRequest` and keeps its brain that update; (d) `strategicMix01 = 1` leaves only promoted units Full |
+| T2.1 | new `Systems/TerrainSystemGroup/SimulationTierAssignmentSystem.cs`, new `Tests/PlayMode/SimulationTierAssignmentTests.cs` | manual `World`: (a) 60 units of the heaviest brain inside the Full radius with budget 40 gives exactly 40 Full, and 60 units of a brain weighing 0.25 are all Full (weight read from `BrainLibraryBlob.brains[(int)utilityBrain.unitType]`, no per-unit field); (b) a Crowd unit with `TierPromotionRequest` is Full with `UtilityBrain` enabled after one update; (c) a busy unit wanted at Crowd gets `ActionInterruptRequest` and keeps its brain that update; (d) `strategicMix01 = 1` leaves only promoted units Full |
 | T2.2 `[P]` | edit `Systems/CombatSystemGroup/CombatReactionSystemGroup/DamageEventSystem.cs` | PlayMode if a `DamageEventSystem` fixture exists to copy (grep `Tests/PlayMode`), else static review logged: a hit enables `TierPromotionRequest` on victim and attacker; `Immortal` target takes no damage; the hit is appended to `WitnessEvents` |
 | T2.3 `[P]` | new `Systems/PresentationSystemGroup/SimulationTierDebugMarkerSystem.cs`, new `Editor/Diagnostics/SimulationTierDebugMenu.cs` | none. Menu `Stitch Punk/Diagnostics/Toggle Simulation Tier Markers` creates or destroys a `SimulationTierDebug` singleton; while it exists the system draws a 2 m `Debug.DrawLine` above each unit: green Full, yellow Puppet, grey Crowd, and logs the three counts once a second |
 

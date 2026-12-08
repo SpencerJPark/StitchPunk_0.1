@@ -57,9 +57,13 @@ prerequisite of Phase 2 here.
 **ST-D1. Tier comes from zoom and distance together.** The camera's pull-back shrinks the Full and Puppet
 radii; at full pull-back both are zero except for the promoted units in ST-D4.
 
-**ST-D2. Full is capped.** `maximumFullUnits` is a fixed budget. When more units want Full than the cap
-allows, slots go by rank: pinned, then targeting the player, then in a fight, then nearest. A unit that loses
-its slot drops to Puppet. This is the Ubisoft pool, and it makes worst-case AI cost a setting instead of a
+**ST-D2. Full is capped.** `maximumFullBrainCost` is a fixed budget of brain cost, not a head count. Owner,
+2026-12-08: "between units their own ai decision and action complexity varies, I feel like this should also
+be a factor"; some enemies only walk to the caravan or player and attack, humans carry the complex brains.
+So each Full unit spends its brain's weight: the heaviest brain weighs 1 and a simpler one weighs its share
+of that brain's consideration count, worked out at bake, not typed. Minions spend nothing (they have no
+utility brain). When more is wanted than the budget allows, slots go by rank: pinned, then targeting the
+player, then in a fight, then nearest. A unit that loses its slot drops to Puppet. This is the Ubisoft pool, and it makes worst-case AI cost a setting instead of a
 consequence of city size. ← DECISION ST-Q1 (the numbers).
 
 **ST-D3. The Full radius is sized to reach**, as Origins sized it to bow range: the longest gun range in the
