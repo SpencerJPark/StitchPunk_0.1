@@ -8,6 +8,7 @@ Ask follow-up questions until you are ~95% confident before making changes. Afte
 
 - **Unity 6000.5.0f1 (6.5), DOTS:** Entities/Physics 6.5, Burst, Collections, Mathematics, Jobs; URP 17.5 (2.5D); Cinemachine 3.1, Input System 1.19, UniTask, Reflex (DI), Rive (UI). Verify real API signatures in `Library/PackageCache` before calling — there is no compiler mid-task.
 - **Unity MCP is live** (`mcp__UnityMCP__*`), and only while the Editor is open.
+- **Never bring Unity to the front** (hard rule, owner 2026-12-07: it interrupts their other work). Nothing needs focus: play mode, scene loads, imports, compiles (`AssetDatabase.Refresh()` through `execute_code`) and `ScreenCapture` all run unfocused. For edit-mode ticks, `delayCall`, Scene-view GUI and window repaints call `BackgroundEditorPump.KeepAwakeForMinutes(30)` through `execute_code` first; capture editor windows from behind with `Tools/devloop/unity_capture.ps1 -OutFolder <folder>`. `unity_focus.ps1` refuses without `-Force`; do not pass it.
 
 ## Commands
 

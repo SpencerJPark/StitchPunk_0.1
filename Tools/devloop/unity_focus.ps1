@@ -1,6 +1,13 @@
-# Brings the Unity Editor window to the front (restoring it if minimised). An unfocused Editor stops ticking:
-# EditorApplication.delayCall/update, live baking and closed-tile streaming all wait until it has focus again.
-#   powershell -NoProfile -File Tools/devloop/unity_focus.ps1
+# DO NOT USE IN NORMAL WORK. Pulling Unity to the front interrupts the owner (it also taps Alt into whatever they are typing).
+# Since 2026-12-07 nothing needs focus: run BackgroundEditorPump.KeepAwakeForMinutes(n) through execute_code and the Editor
+# ticks, repaints and runs delayCall in the background; Tools/devloop/unity_capture.ps1 captures its windows from behind.
+# This script now does nothing unless -Force is given, and -Force is only for a case the owner has agreed to.
+#   powershell -NoProfile -File Tools/devloop/unity_focus.ps1 -Force
+param([switch]$Force)
+if (-not $Force) {
+    "NOT FOCUSED: focusing Unity interrupts the owner. Use BackgroundEditorPump.KeepAwakeForMinutes(30) (execute_code) and Tools/devloop/unity_capture.ps1 instead."
+    exit 3
+}
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
