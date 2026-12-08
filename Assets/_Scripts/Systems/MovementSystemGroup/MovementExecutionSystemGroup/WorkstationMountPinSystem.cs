@@ -1,6 +1,5 @@
 using DotsMovementToolkit;
 using Unity.Burst;
-using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Transforms;
@@ -22,41 +21,27 @@ public partial struct WorkstationMountPinSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        // A job chained behind the mover, gravity and body-block jobs instead of a main-thread wait for all three.
-        state.Dependency = new WorkstationMountPinJob
+        // Main-thread lookup reads on other entities wait for nothing on their own (Gotchas.md).
+        state.CompleteDependency();
+
+        foreach ((RefRW<LocalTransform> playerTransform, RefRO<WorkstationMounted> workstationMounted, Entity playerEntity)
+                 in SystemAPI.Query<RefRW<LocalTransform>, RefRO<WorkstationMounted>>()
+                     .WithAll<Player>()
+                     .WithEntityAccess())
         {
-            workstationLookup = SystemAPI.GetComponentLookup<Workstation>(true),
-            localTransformLookup = SystemAPI.GetComponentLookup<LocalTransform>(false),
-            movementLookup = SystemAPI.GetComponentLookup<Movement>(false),
-            gravityLookup = SystemAPI.GetComponentLookup<Gravity>(false),
-        }.Schedule(state.Dependency);
-    }
-}
+            Entity workstationEntity = workstationMounted.ValueRO.workstation;
+            if (!SystemAPI.HasComponent<Workstation>(workstationEntity) || !SystemAPI.HasComponent<LocalTransform>(workstationEntity))
+                continue;
 
-[BurstCompile]
-[WithAll(typeof(Player), typeof(LocalTransform))]
-public partial struct WorkstationMountPinJob : IJobEntity
-{
-    [ReadOnly] public ComponentLookup<Workstation> workstationLookup;
-    // One lookup reads the workstation's pose and writes the player's, so LocalTransform is not also a job parameter.
-    public ComponentLookup<LocalTransform> localTransformLookup;
-    public ComponentLookup<Movement> movementLookup;
-    public ComponentLookup<Gravity> gravityLookup;
+            LocalTransform workstationTransform = SystemAPI.GetComponent<LocalTransform>(workstationEntity);
+            float3 mountPosition = workstationTransform.Position
+                + math.rotate(workstationTransform.Rotation, SystemAPI.GetComponent<Workstation>(workstationEntity).mountLocalOffset);
+            playerTransform.ValueRW.Position = mountPosition;
 
-    public void Execute(Entity playerEntity, in WorkstationMounted workstationMounted)
-    {
-        Entity workstationEntity = workstationMounted.workstation;
-        if (!workstationLookup.HasComponent(workstationEntity) || !localTransformLookup.HasComponent(workstationEntity))
-            return;
-
-        LocalTransform workstationTransform = localTransformLookup[workstationEntity];
-        float3 mountPosition = workstationTransform.Position
-            + math.rotate(workstationTransform.Rotation, workstationLookup[workstationEntity].mountLocalOffset);
-        localTransformLookup.GetRefRW(playerEntity).ValueRW.Position = mountPosition;
-
-        if (movementLookup.HasComponent(playerEntity))
-            movementLookup.GetRefRW(playerEntity).ValueRW.targetPosition = mountPosition;
-        if (gravityLookup.HasComponent(playerEntity))
-            gravityLookup.GetRefRW(playerEntity).ValueRW.verticalVelocity = 0f;
+            if (SystemAPI.HasComponent<Movement>(playerEntity))
+                SystemAPI.GetComponentRW<Movement>(playerEntity).ValueRW.targetPosition = mountPosition;
+            if (SystemAPI.HasComponent<Gravity>(playerEntity))
+                SystemAPI.GetComponentRW<Gravity>(playerEntity).ValueRW.verticalVelocity = 0f;
+        }
     }
 }
