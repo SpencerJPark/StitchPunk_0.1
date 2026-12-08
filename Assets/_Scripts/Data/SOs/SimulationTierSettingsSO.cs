@@ -39,7 +39,7 @@ public class SimulationTierSettingsSO : ScriptableObject
     public float mobRecruitRadiusMetres = 30f;
     public int maximumMobSize = 30;
     [Tooltip("Mob size above which a mob can no longer be simulated as full units.")]
-    public int mobFullSizeCeiling = 100;
+    public int mobFullSizeCeiling = 150;
     public float mobReinforcementsPerSecond = 2f;
     public float mobTargetRefreshSeconds = 2f;
     public float mobDisbandAfterPlayerOutsideSeconds = 20f;

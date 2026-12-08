@@ -94,6 +94,35 @@ namespace StitchPunk.Tests.PlayMode
             Assert.IsFalse(entityManager.IsComponentEnabled<Despawn>(atStall));
         }
 
+        private Entity AddThinkingFillerTargeting(float3 position, Entity targetSpot)
+        {
+            Entity unit = AddFillerAt(position);
+            entityManager.SetComponentEnabled<CrowdAgent>(unit, false);
+            entityManager.AddComponentData(unit, new StateMachine { targetEntity = targetSpot });
+            return unit;
+        }
+
+        private void PlaceSpotAt(Entity spotEntity, float3 position)
+        {
+            entityManager.AddComponentData(spotEntity, new LocalToWorld { Value = float4x4.Translate(position) });
+        }
+
+        [Test]
+        public void ThinkingFillerTargetingDoor_IsRecycledOnlyWithinDoorReach()
+        {
+            float3 doorPosition = new float3(10f, 0f, 0f);
+            PlaceSpotAt(doorSpot, doorPosition);
+            Entity nearDoor = AddThinkingFillerTargeting(doorPosition + new float3(1f, 0f, 0f), doorSpot);
+            Entity farFromDoor = AddThinkingFillerTargeting(doorPosition + new float3(10f, 0f, 0f), doorSpot);
+
+            UpdateSeconds(1);
+
+            Assert.IsTrue(entityManager.IsComponentEnabled<Despawn>(nearDoor));
+            Assert.AreEqual(DespawnMode.ReturnToPool, entityManager.GetComponentData<Despawn>(nearDoor).mode);
+            Assert.IsFalse(entityManager.IsComponentEnabled<Despawn>(farFromDoor));
+        }
+
+
         [Test]
         public void FillerFarOutOfSight_IsRecycledOnlyAfterTheDelay()
         {

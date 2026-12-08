@@ -194,6 +194,11 @@ public partial struct MobFormationSystem : ISystem
             entityManager.SetComponentData(unitEntity, new SwapBrainRequest { newUnit = UnitType.MobMember });
             entityManager.SetComponentEnabled<SwapBrainRequest>(unitEntity, true);
         }
+        // SwapBrainJob only matches a unit whose ActionInterruptRequest is enabled too (its EnabledRefRW filters the query).
+        if (entityManager.HasComponent<ActionInterruptRequest>(unitEntity))
+        {
+            entityManager.SetComponentEnabled<ActionInterruptRequest>(unitEntity, true);
+        }
         if (entityManager.HasComponent<TierPromotionRequest>(unitEntity))
         {
             entityManager.SetComponentData(unitEntity, new TierPromotionRequest { reason = TierPromotionReason.HostileNearPlayer });

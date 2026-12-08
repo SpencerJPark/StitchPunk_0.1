@@ -70,6 +70,10 @@ public partial struct InteractionSpotRegistrySystem : ISystem
                 }
             }
 
+            // Only schedule spots are looked up by id. Every unit also carries a Talk interaction, and spawned units share their prefab's id.
+            if (spot.scheduleBlock == ScheduleBlock.None)
+                continue;
+
             if (!registry.spotEntityById.TryAdd(spot.spotId, spotEntity) && !loggedDuplicate)
             {
                 loggedDuplicate = true;

@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 37ae3b292cc59f347a88c9c4d609ca4e, type: 3}
+  m_Name: MobMemberBrain
+  m_EditorClassIdentifier: StitchPunk.Data::BrainSO
+  unitType: 10
+  baseBrain: {fileID: 0}
+  modules:
+  - {fileID: 11400000, guid: 11b7dfab92b5d0d4781025f881976bfa, type: 2}
+  - {fileID: 11400000, guid: c34437dbc922b864f8aef316fe9ec97e, type: 2}
+  - {fileID: 11400000, guid: ed45079965e0e1f4383b6518312980bc, type: 2}
+  actions: []
+  priorityOverrides: []

@@ -1,6 +1,6 @@
 ---
 title: Simulation Tiers + World Interactions, build spec
-status: not started. Wave 0 (measure) is first
+status: built 2026-12-08, Waves 0 to 8 (T6.10 save not built). Owner checks in verify-simulation-tiers.md
 created: 2026-12-08
 area: AI, Movement, Terrain, Interactions, Population
 design: SimulationTiers_System.md
@@ -711,4 +711,95 @@ Fixtures, all passing and each watched to fail with its fix broken: `MobRulesTes
 - An enabled `MobMember` keeps its unit Full (`SimulationTierScanJob`), spending its small brain's weight.
 - Disband also clears `MobMember` on dead members, destroys the horde entity (`DisbandHorde` only marks it
   inactive) and removes only the Player entry from `AttackFaction`.
+
+### Wave 7 (shepherds), built 2026-12-08
+
+Not cut: the horde API behaved once the mob wave had used it. `CrowdGroupAuthoring` bakes a `CrowdGroup` and a
+disabled spawner; `CrowdGroupSpawnSystem` spawns the members once with `PopulationSlotKeys.CrowdGroup`;
+`CrowdGroupInitSystem` (not Burst) makes one `Horde` and joins them, the first arrival as shepherd
+(`HordeMembership.priority == 1`). In `CrowdActivitySystem` a follower does nothing and the shepherd writes
+its leg to `Horde.targetPosition` instead of asking for a path. Fixtures `CrowdGroupInitTests` (2) and three
+new cases in `CrowdActivityTests`, each watched to fail. Group members are fillers of district 0, so they
+are never recycled. Live: 5 of 6 members read `FollowShepherd` from the far view.
+
+### Wave 8: market street, live checks, suites (2026-12-08)
+
+Scene: `Assets/Scenes/MarketStreet.unity` + `SubScenes/MarketStreet_Sub.unity`, built by the menu
+`Stitch Punk/Content/Build Market Street Test Scene` (`MarketStreetSceneBuilder`, safe to re-run): a copy of
+the TestArea pair plus one district (60 fillers over four roles), six stalls with a house door each, two
+gates, four benches, a tavern table, one story NPC, one shepherd group of six, two walls, a `WorldClock` at
+240 s a day (TestArea had no clock at all) and the role library. Content assets come from
+`Stitch Punk/Content/Create World Interaction Assets` (`WorldInteractionSetup`).
+
+Counted, driven from `execute_code` in Play with the Editor in the background:
+
+| Check (design doc section 8) | Result |
+|---|---|
+| AI groups at full pull-back under a tenth of normal view | **Not met.** See "Editor pass after Wave 4": the awareness jobs cost the same with every brain off (scheduling floor). Pathing and the mover are what get cheaper |
+| Full never exceeds the cap | Held in every sample: 46 or 47 citizens Full (0.875 each after the spot actions made the citizen brain 28 of 32) plus units that hold no slot |
+| A promotion reaches a thinking Full unit within two frames | One update, by fixture (`SimulationTierAssignmentTests`) |
+| No Crowd unit in a wall cell | `CrowdWallInvariantTests`, on the step rule (200 walkers, 2,000 steps) |
+| A hero at 10:00 is at or walking to its post; at 23:00 it is absent and its door is occupied | 6 of 6 post holders within 3 m of their stall from 08:00 to 19:00, at normal view and as Crowd units at the far view. From 22:00 they walk home and go indoors (3 of 10 by midnight in the sample; the rest were on their way) |
+| Every role within 10% of its quota through a day | Exactly at quota from 11:00 to 20:00 (30 / 15 / 10 / 5). Each role's count falls to 0 within about two hours of its Sleep start, as its people reach a door |
+| ... and through killing a third of the street | 20 of 60 fillers killed at 14:00: every role back at quota by 16:00 |
+| A recycled filler never returns with the look it left with (200 recycles) | **Not checked.** `CitizenRoleInitSystem` enables `RandomizeDesign` on every arrival (fixture), but nobody compared designs |
+| Far view | 78 of 79 units Crowd with their brain off (the story NPC is pinned Full): 44 standing at a spot, 26 walking, 5 following the shepherd |
+| Hero replacement | Post holder killed on day 0.24: slot `WaitingForNewHousehold`, refill day 2.50; after a three-day clock skip the slot is `Occupied` by household 7 (was 5) |
+
+Mobs, live (outrage set by hand to 4 at the street centre; disband switched off for the measure):
+
+| Mob size (`District.mobFullSize`) | Members Full | Mob's brain cost (of 40) | `PlayerLoop` | `SimulationSystemGroup` (main thread) | AI jobs |
+|---|---|---|---|---|---|
+| 40 | 40 of 40 | 4.0 | 23.9 ms (includes the spawn burst) | 13.9 ms | 2.0 ms |
+| 100 | 100 of 100 | 10.0 | 17.7 ms | 10.4 ms | 2.3 ms |
+| 150 | 128 of 150 (fixed afterwards, see below) | 15.0 | 21.7 ms | 13.3 ms | 2.8 ms |
+
+Editor, background, safety checks on; only good for comparing rows. **`mobFullSizeCeiling` is set to 150**,
+the largest of the three; the frame did not move outside noise between 40 and 150. A build on the target
+hardware has not been measured.
+
+- Formation: 30 recruited on the spot, the rest spawned at doors; every member on the `MobMember` brain
+  (3 considerations, weight 0.1), holding a rock, in the horde, hostile to the player; the player went from
+  100 to 40 health while it stood.
+- Disband (player outside for the delay): 0 members, 0 mob brains, nothing held, nobody hostile, horde gone,
+  outrage 0.
+
+Found in play during this wave and fixed:
+
+- **`SwapBrainRequest` alone never ran.** `SwapBrainJob` only matches a unit whose `ActionInterruptRequest`
+  is enabled too. The first live mob had 40 members with the swap pending for ever. `MobFormationSystem` and
+  `MobDisbandSystem` now enable both (asserted in `MobFormationTests`; that one new assert was not separately
+  watched to fail).
+- **A pooled body resumed its old behaviour.** `PopulationSpawnResetSystem` now resets `StateMachine` to idle
+  (new test, watched to fail). Without it a recycled filler was recycled again the frame it spawned at a door
+  and the district could not refill.
+- **Thinking fillers never left at night.** `FillerRecycleSystem` also recycles a Full or Puppet filler within
+  1.75 m of the `hidesOccupant` spot its behaviour is aimed at (new test, watched to fail).
+- **Mob members rank with the promoted for a Full slot** (at 150, 22 far members had lost theirs to citizens
+  standing nearer the player). Not re-measured after the change.
+- **A body with no role is always in the Travel block** (`ScheduleQuery`), so the 120 reinforcements left over
+  after a disband head for a gate and are recycled there. Tested as a rule; not watched in play.
+- `InteractionSpotRegistrySystem` registers schedule spots only (every unit is an `InteractionSpot` too).
+- Mob outrage must be above the threshold when it is checked: it decays every frame, so setting it to exactly
+  3.0 by hand forms nothing.
+
+Known limits, not fixed:
+
+- **Mob members in a combat behaviour path on their own.** `AStarPathJob` stayed at 2.4 to 3.5 ms with a mob
+  up and `CalculateFlowFieldJob` at 0: the melee and ranged behaviours issue their own `PathRequest`, so the
+  shared flow field only moves members that are not attacking. The owner's "move with a flow field in a
+  group" needs mob attack behaviours without an approach step.
+- Improvised weapons are the rock only: there is no melee item to duplicate for a torch or a pitchfork.
+- The tier settings, the clock and the role library are authored in `DOTSTestScene` and `MarketStreet_Sub`
+  only. Another world gets tiers by adding `SimulationTierSettingsAuthoring` (and, for schedules, a
+  `WorldClockAuthoring` and `CitizenRoleLibraryAuthoring`) to its subscene.
+- Placeholder content to replace (art lane): seven spot prefabs in `Prefabs/Interactions/` (a cube each), no
+  clips for any spot action (units stand), `MobMember.asset` is a copy of the Bandit unit with the citizen
+  prefab.
+
+Suites, once: PlayMode `StitchPunk.Tests.PlayMode` 278 of 278. EditMode `StitchPunk.Tests` + the movement
+package 638 of 639; the failure is `GroundPlantSetTests.TryGetRowFindsTheRowOfTheMatchingCoverOnly`, a terrain
+test this run does not touch (not checked whether it failed before today). `devloop lint` passes.
+
+New in this run: 30 fixture files holding 111 tests (plus cases added to existing fixtures), and 45 new source files.
 

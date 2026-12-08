@@ -164,6 +164,64 @@ namespace StitchPunk.Tests.PlayMode
             Assert.IsTrue(aimsAtFirst || aimsAtSecond);
         }
 
+        [Test]
+        public void ShepherdSendsItsLegToTheHordeInsteadOfPathingAlone()
+        {
+            Entity horde = entityManager.CreateEntity(typeof(Horde));
+            Entity shepherd = CreateHordeMemberUnit(new float3(20f, 0f, 0f), CrowdActivity.WalkToDestination, 60f, waypointAPosition, horde, 1, true);
+
+            int requestCount = 0;
+            for (int updateIndex = 0; updateIndex < 100; updateIndex++)
+                requestCount += UpdateAndPlayRouter(shepherd, out float3 unusedTarget) ? 1 : 0;
+
+            Assert.AreEqual(0, requestCount);
+            Horde hordeData = entityManager.GetComponentData<Horde>(horde);
+            Assert.AreEqual(waypointAPosition, hordeData.targetPosition);
+            Assert.IsTrue(hordeData.needsPathUpdate);
+        }
+
+        [Test]
+        public void FollowerNeverPathsOrDecidesAndLeavesTheHordeTargetAlone()
+        {
+            float3 sentinelTarget = new float3(77f, 0f, 88f);
+            Entity horde = entityManager.CreateEntity(typeof(Horde));
+            entityManager.SetComponentData(horde, new Horde { targetPosition = sentinelTarget });
+            Entity follower = CreateHordeMemberUnit(new float3(5f, 0f, 0f), CrowdActivity.StandStill, 0f, float3.zero, horde, 0, true);
+
+            int requestCount = 0;
+            for (int updateIndex = 0; updateIndex < 100; updateIndex++)
+                requestCount += UpdateAndPlayRouter(follower, out float3 unusedTarget) ? 1 : 0;
+
+            Assert.AreEqual(0, requestCount);
+            Assert.AreEqual(CrowdActivity.FollowShepherd, entityManager.GetComponentData<CrowdAgent>(follower).activity);
+            Horde hordeData = entityManager.GetComponentData<Horde>(horde);
+            Assert.AreEqual(sentinelTarget, hordeData.targetPosition);
+            Assert.IsFalse(hordeData.needsPathUpdate);
+        }
+
+        [Test]
+        public void UnitWithDisabledHordeMembershipPathsLikeAnOrdinaryCrowdUnit()
+        {
+            Entity horde = entityManager.CreateEntity(typeof(Horde));
+            Entity unit = CreateHordeMemberUnit(new float3(20f, 0f, 0f), CrowdActivity.WalkToDestination, 60f, waypointAPosition, horde, 1, false);
+
+            int requestCount = 0;
+            for (int updateIndex = 0; updateIndex < 100; updateIndex++)
+                requestCount += UpdateAndPlayRouter(unit, out float3 unusedTarget) ? 1 : 0;
+
+            Assert.AreEqual(1, requestCount);
+            Assert.IsFalse(entityManager.GetComponentData<Horde>(horde).needsPathUpdate);
+        }
+
+        private Entity CreateHordeMemberUnit(float3 position, CrowdActivity activity, float secondsUntilNextDecision, float3 destination,
+            Entity hordeEntity, int priority, bool membershipEnabled)
+        {
+            Entity unit = CreateUnit(position, activity, secondsUntilNextDecision, destination);
+            entityManager.AddComponentData(unit, new HordeMembership { hordeEntity = hordeEntity, priority = priority });
+            entityManager.SetComponentEnabled<HordeMembership>(unit, membershipEnabled);
+            return unit;
+        }
+
         private void CreateScheduleSingletons(float timeOfDay01)
         {
             BlobBuilder builder = new BlobBuilder(Allocator.Temp);

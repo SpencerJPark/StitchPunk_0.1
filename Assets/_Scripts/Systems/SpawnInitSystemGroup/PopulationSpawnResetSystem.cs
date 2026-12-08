@@ -11,7 +11,10 @@ public partial struct PopulationSpawnResetSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        state.Dependency = new PopulationSpawnResetJob().Schedule(state.Dependency);
+        state.Dependency = new PopulationSpawnResetJob
+        {
+            stateMachineLookup = SystemAPI.GetComponentLookup<StateMachine>(false)
+        }.Schedule(state.Dependency);
     }
 }
 
@@ -22,7 +25,11 @@ public partial struct PopulationSpawnResetSystem : ISystem
     typeof(MobMember), typeof(MobJoinRequest), typeof(UtilityBrain))]
 public partial struct PopulationSpawnResetJob : IJobEntity
 {
+    // A lookup, not a parameter: a unit without a StateMachine must still be reset.
+    public ComponentLookup<StateMachine> stateMachineLookup;
+
     public void Execute(
+        Entity entity,
         ref UnitSimulationTier unitSimulationTier,
         ref ThinkRate thinkRate,
         ref UtilityBrain utilityBrain,
@@ -41,6 +48,18 @@ public partial struct PopulationSpawnResetJob : IJobEntity
         unitSimulationTier.current = SimulationTier.Full;
         unitSimulationTier.wanted = SimulationTier.Full;
         unitSimulationTier.secondsWantedTierHasHeld = 0f;
+        unitSimulationTier.promotionHoldSecondsRemaining = 0f;
+        unitSimulationTier.lastPromotionReason = TierPromotionReason.None;
+
+        // A body pooled mid-behaviour came back still "walking into the door" and was recycled again the frame it spawned at one.
+        if (stateMachineLookup.HasComponent(entity))
+        {
+            StateMachine stateMachine = stateMachineLookup[entity];
+            StateMachineTransitions.ResetToIdle(ref stateMachine);
+            StateMachineTransitions.ClearPending(ref stateMachine);
+            stateMachineLookup[entity] = stateMachine;
+        }
+
         thinkRate.interval = unitSimulationTier.bakedThinkIntervalSeconds;
 
         if (mobMemberEnabled.ValueRO)

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d80b7fd08421b743941925e3c3dc444, type: 3}
+  m_Name: _CitizenRoleLibrary
+  m_EditorClassIdentifier: StitchPunk.Data::CitizenRoleLibrarySO
+  roles:
+  - {fileID: 11400000, guid: 7627c05fc5bd4df4a83496dcc12e1190, type: 2}
+  - {fileID: 11400000, guid: 7c50a59d10f554d41b5f50a7299c9e96, type: 2}
+  - {fileID: 11400000, guid: 4171eb24fb9b33545a50316cb3e32ea3, type: 2}
+  - {fileID: 11400000, guid: 02cd6651d15af544fa1cc313102cfb1d, type: 2}
+  - {fileID: 11400000, guid: d56553c78a61c00408dbca7cf0b19d81, type: 2}
+  - {fileID: 11400000, guid: 83b43a2a20449bd4c93d2a1a43b84f24, type: 2}
+  - {fileID: 11400000, guid: 79ca33c99ec7bec4c94b709a6847a988, type: 2}
+  - {fileID: 11400000, guid: 9c08bcfe9d85be14da25dce12ef7516c, type: 2}

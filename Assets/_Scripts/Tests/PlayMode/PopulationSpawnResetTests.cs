@@ -99,5 +99,27 @@ namespace StitchPunk.Tests.PlayMode
             Assert.IsTrue(entityManager.IsComponentEnabled<CrowdAgent>(unit));
             Assert.IsTrue(entityManager.IsComponentEnabled<MobMember>(unit));
         }
+
+        [Test]
+        public void BodyPooledMidBehaviour_ComesOutIdleWithNoTarget()
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            Entity recycledUnit = CreateRecycledHeroMobMember(entityManager, newlySpawned: true);
+            Entity doorItWasWalkingInto = entityManager.CreateEntity();
+            entityManager.AddComponentData(recycledUnit, new StateMachine
+            {
+                action = ActionType.GoHome,
+                activeBehavior = BehaviorType.UseSpot,
+                targetEntity = doorItWasWalkingInto,
+                pendingBehavior = BehaviorType.Wander,
+            });
+
+            RunResetSystem(entityManager);
+
+            StateMachine stateMachine = entityManager.GetComponentData<StateMachine>(recycledUnit);
+            Assert.AreEqual(BehaviorType.None, stateMachine.activeBehavior);
+            Assert.AreEqual(Entity.Null, stateMachine.targetEntity);
+            Assert.AreEqual(BehaviorType.None, stateMachine.pendingBehavior);
+        }
     }
 }

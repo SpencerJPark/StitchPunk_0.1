@@ -1,6 +1,6 @@
 ---
 title: Simulation Tiers + World Interactions
-status: design settled 2026-12-08; build from SimulationTiers_Build.md (start prompt in Spencer/Prompt_SimulationTiers_Build_2026-12-08.md); ST-Q1, Q2, Q4 built as settings, ST-Q5 not built
+status: built 2026-12-08 from SimulationTiers_Build.md (its section 9 is the as-built record and wins where the two differ); owner checks in verify-simulation-tiers.md
 created: 2026-12-08
 area: AI, Movement, Terrain, Interactions
 ---

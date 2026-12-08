@@ -40,10 +40,11 @@ MonoBehaviour:
   outrageDecayPerSecond: 0.01
   mobRecruitRadiusMetres: 30
   maximumMobSize: 30
-  mobFullSizeCeiling: 100
+  mobFullSizeCeiling: 150
   mobReinforcementsPerSecond: 2
   mobTargetRefreshSeconds: 2
   mobDisbandAfterPlayerOutsideSeconds: 20
   mobBreakWhenFractionDead: 0.5
   mobJoinFactions: 0306
-  mobImprovisedWeaponPrefabs: []
+  mobImprovisedWeaponPrefabs:
+  - {fileID: 8995440563598542113, guid: 33740cc24a8b1514fb775d3e84e87793, type: 3}

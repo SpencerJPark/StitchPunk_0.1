@@ -15,6 +15,20 @@ Traps that cost time on the first run:
 
 **Reading the Profiler window instead:** while the window still holds frames (paused or stopped, same Editor session), `ProfilerDriver.firstFrameIndex..lastFrameIndex` plus `ProfilerDriver.GetHierarchyFrameDataView(frame, 0 /*main thread*/, ViewModes.MergeSamplesWithTheSameName, columnTotalTime, false)` reads every frame. 1,300 frames take about 2 s. To keep a capture, save it from the Profiler toolbar as a `.data` file under `Library/` (never `Assets/`). `ProfilerDriver.LoadProfile(path, false)` loads it back for the same read.
 
+## 2026-12-08 — MarketStreet, an angry mob at 40, 100 and 150
+
+Setup: `Scenes/MarketStreet.unity` in Play, Editor in the background, 19 workers, safety checks on. About 50 townspeople besides the mob. The mob was formed by setting the district's outrage by hand; members are on the `MobMember` brain (3 considerations, weight 0.1) and all Full. 90 to 230 frames a row.
+
+| Mob size | `PlayerLoop` | `SimulationSystemGroup` (main thread) | Thirteen AI jobs | `AStarPathJob` | `MovementSystemGroup` (main thread) |
+|---|---|---|---|---|---|
+| 40 | 23.9 (includes the spawn burst) | 13.9 | 2.0 | 2.4 | 2.1 |
+| 100 | 17.7 | 10.4 | 2.3 | 3.5 | 2.0 |
+| 150 | 21.7 | 13.3 | 2.8 | 3.5 | 2.3 |
+
+What it shows:
+- A mob of 150 costs about what a mob of 40 does at this scale; the differences are inside the Editor's noise.
+- `AStarPathJob` is still there with a mob up and `CalculateFlowFieldJob` reads 0: members that are attacking path on their own, so the horde's flow field is not what moves a fighting mob.
+
 ## 2026-12-08 — TestArea, 300 citizens with simulation tiers on (after Waves 1 to 4)
 
 Setup: as the Wave 0 entry below (TestArea, Editor in the background, 19 workers, safety checks on), but the 298 clones are scattered over 190 x 190 m and the tier systems are running. Same Play session for both columns, 144 and 224 frames. Tier counts from `SimulationTierDebugCounts`.

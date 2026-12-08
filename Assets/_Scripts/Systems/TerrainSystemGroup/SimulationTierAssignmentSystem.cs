@@ -285,7 +285,8 @@ public partial struct SimulationTierScanJob : IJobEntity
             fullSlotCandidates.Add(new FullSlotCandidate
             {
                 entity = entity,
-                rank = SimulationTierRules.FullSlotRank(isHeldFull, isTargetingPlayer, isInFight, distanceMetres),
+                // A mob member ranks with the promoted: at 150 the far ones lost their slot to citizens standing nearer the player.
+                rank = SimulationTierRules.FullSlotRank(isHeldFull || isMobMember, isTargetingPlayer, isInFight, distanceMetres),
                 brainCost = brainCost
             });
         }

@@ -121,6 +121,11 @@ public partial struct MobDisbandSystem : ISystem
             entityManager.SetComponentData(memberEntity, new SwapBrainRequest { newUnit = mobMember.unitTypeBeforeMob });
             entityManager.SetComponentEnabled<SwapBrainRequest>(memberEntity, true);
         }
+        // SwapBrainJob only matches a unit whose ActionInterruptRequest is enabled too (its EnabledRefRW filters the query).
+        if (entityManager.HasComponent<ActionInterruptRequest>(memberEntity))
+        {
+            entityManager.SetComponentEnabled<ActionInterruptRequest>(memberEntity, true);
+        }
 
         bool holdsGrudge = entityManager.HasComponent<HouseholdGrudge>(memberEntity)
             && entityManager.IsComponentEnabled<HouseholdGrudge>(memberEntity);

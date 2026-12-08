@@ -938,3 +938,29 @@ Any system that wants a unit dead **without** the live ragdoll must remove the q
 - Measure: `ProfilerCaptureJobWaitReport.WriteReport(rawPath)` from `execute_code` on a profiler `.raw` (the benchmark's, or one recorded in play with `Profiler.logFile` + `enableBinaryLog`). It writes `<capture>_job_waits.tsv`, wait and total per system.
 - A `ProfilerRecorder` found by marker name can pick a dead handle: `ProfilerRecorderHandle.GetAvailable` returned 37 handles for 24 system marker names in the Editor. Record every handle with the name and add them up.
 - `FixedStepSimulationSystemGroup`'s own marker wraps all of a frame's steps; count steps on a system inside it (`BuildPhysicsWorld`).
+
+## Simulation tiers run (2026-12-08)
+
+### A job cannot be scheduled with a native container that was never created
+"The UNKNOWN_OBJECT_TYPE JobData.spotEntityById has not been assigned or constructed" at `Schedule`, even though a `bool` guards every use inside the job. A `default` container from a missing optional singleton is not allowed. Pass an empty one allocated from `state.WorldUpdateAllocator` (`CrowdActivitySystem`). The offline gate cannot see it.
+
+### A `ScheduleParallel` job that matches nothing still costs about 0.35 ms summed over 19 workers
+Measured twice on 300 citizens: thirteen awareness jobs cost 4.2 ms with 47 brains thinking and 4.5 ms with every brain off. Turning units off does not make a parallel job free. A job that does almost nothing per unit belongs on `.Schedule` (`CrowdMoverCollisionModeJob` went from 0.3 ms to nothing that way).
+
+### `TerrainNavFocus` only exists in terrain worlds
+TestArea and MarketStreet have no nav focus, so a system that returns when there is none silently does nothing there. The tier, crowd, population and mob systems fall back to the `Player` entity; copy that.
+
+### `SwapBrainSystem` rebuilds far more than the brain
+It rewrites `UnitData.unitType` and `Faction` and clears and refills `AttackFaction`, `AvailableAttack` and `Motivation` from the unit library entry. Anything appended to those buffers at run time is gone after any swap (zombify, mob join, mob disband). A new swap target needs a `UnitSO` in `_UnitLibrary` and a `BrainSO` in `_BrainLibrary`.
+
+### Every unit is an interaction "spot" too
+`MaleCitizen.prefab` carries `InteractionAuthoring(Talk)`, so each unit bakes an `InteractionSpot`, and spawned units share their prefab's id. `InteractionSpotRegistrySystem` therefore registers schedule spots only. Never treat "has `InteractionSpot`" as "is a place".
+
+### A hero post's ids come from baked positions
+`InteractionAuthoring.SpotIdFor(position, actionType)`: moving a stall or a door re-keys it, and the household slot recorded under the old id is orphaned (a new household moves in).
+
+### `SwapBrainRequest` alone does nothing: enable `ActionInterruptRequest` with it
+`SwapBrainJob` takes `EnabledRefRW<ActionInterruptRequest>` without a `[WithPresent]`, so it only matches units whose interrupt request is ALREADY enabled. Revive and zombify enable both, which is why it always worked. The first mob (2026-12-08) had 40 members with the request pending for ever and their citizen brains still on. Whoever enables `SwapBrainRequest` enables `ActionInterruptRequest` on the same unit. A fixture cannot catch this unless it runs `SwapBrainSystem`.
+
+### A pooled body resumed its old behaviour
+`SpawnStateInitSystem` never reset `StateMachine`. A filler recycled while walking into a door came back still targeting it, and was recycled again the frame it spawned at a door (found on the market street: a district that could not refill). `PopulationSpawnResetSystem` now resets it to idle on every arrival.

@@ -39,6 +39,8 @@ public partial struct FillerRecycleSystem : ISystem
         FillerRecycleJob job = new FillerRecycleJob
         {
             interactionSpotLookup = SystemAPI.GetComponentLookup<InteractionSpot>(true),
+            stateMachineLookup = SystemAPI.GetComponentLookup<StateMachine>(true),
+            spotLocalToWorldLookup = SystemAPI.GetComponentLookup<LocalToWorld>(true),
             hasCameraView = hasCameraView,
             cameraView = cameraView,
             hasPlayerPosition = hasPlayerPosition,
@@ -55,7 +57,12 @@ public partial struct FillerRecycleSystem : ISystem
     [WithNone(typeof(Dead), typeof(PlayerUnitBrain), typeof(AbstractSimulation))]
     private partial struct FillerRecycleJob : IJobEntity
     {
+        // A thinking filler counts as "through the door" this close to the door its behaviour is aimed at (UseSpot stops at 1.35 m).
+        private const float DoorReachMetres = 1.75f;
+
         [ReadOnly] public ComponentLookup<InteractionSpot> interactionSpotLookup;
+        [ReadOnly] public ComponentLookup<StateMachine> stateMachineLookup;
+        [ReadOnly] public ComponentLookup<LocalToWorld> spotLocalToWorldLookup;
         public bool hasCameraView;
         public CameraView cameraView;
         public bool hasPlayerPosition;
@@ -65,6 +72,7 @@ public partial struct FillerRecycleSystem : ISystem
         public float deltaTime;
 
         private void Execute(
+            Entity entity,
             ref Citizen citizen,
             in LocalTransform localTransform,
             in CrowdAgent crowdAgent,
@@ -82,6 +90,20 @@ public partial struct FillerRecycleSystem : ISystem
                 && crowdAgent.spotEntity != Entity.Null
                 && interactionSpotLookup.HasComponent(crowdAgent.spotEntity)
                 && interactionSpotLookup[crowdAgent.spotEntity].hidesOccupant;
+
+            // Full and Puppet fillers reach a door through a behaviour, not through CrowdAgent: without this the street never empties at night near the player.
+            if (!walkedIntoDoor && !crowdAgentEnabled.ValueRO && stateMachineLookup.HasComponent(entity))
+            {
+                Entity targetSpot = stateMachineLookup[entity].targetEntity;
+                if (targetSpot != Entity.Null
+                    && interactionSpotLookup.HasComponent(targetSpot)
+                    && interactionSpotLookup[targetSpot].hidesOccupant
+                    && spotLocalToWorldLookup.HasComponent(targetSpot))
+                {
+                    float metresFromDoor = math.distance(localTransform.Position.xz, spotLocalToWorldLookup[targetSpot].Position.xz);
+                    walkedIntoDoor = metresFromDoor <= DoorReachMetres;
+                }
+            }
 
             bool unseenLongEnough = false;
             if (!walkedIntoDoor)

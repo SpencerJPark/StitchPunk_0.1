@@ -2,6 +2,10 @@ public static class ScheduleQuery
 {
     public static ScheduleBlock CurrentBlock(ref CitizenRoleLibraryBlob library, byte roleIndex, float timeOfDay01)
     {
+        // A body with no role (a mob reinforcement after the mob is gone) is always on its way out: it heads for a gate and is recycled there.
+        if (roleIndex == PopulationSlotKeys.NoRoleIndex)
+            return ScheduleBlock.Travel;
+
         if (roleIndex >= library.roles.Length)
             return ScheduleBlock.None;
 

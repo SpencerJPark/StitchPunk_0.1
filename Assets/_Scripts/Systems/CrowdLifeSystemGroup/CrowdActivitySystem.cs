@@ -11,6 +11,8 @@ public partial struct CrowdActivitySystem : ISystem
 {
     private ComponentLookup<LocalTransform> transformLookup;
     private ComponentLookup<InteractionSpot> interactionSpotLookup;
+    private ComponentLookup<HordeMembership> hordeMembershipLookup;
+    private ComponentLookup<Horde> hordeLookup;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -19,6 +21,8 @@ public partial struct CrowdActivitySystem : ISystem
         state.RequireForUpdate<SpatialHashRegistry>();
         transformLookup = state.GetComponentLookup<LocalTransform>(true);
         interactionSpotLookup = state.GetComponentLookup<InteractionSpot>(true);
+        hordeMembershipLookup = state.GetComponentLookup<HordeMembership>(true);
+        hordeLookup           = state.GetComponentLookup<Horde>(false);
     }
 
     [BurstCompile]
@@ -26,6 +30,8 @@ public partial struct CrowdActivitySystem : ISystem
     {
         transformLookup.Update(ref state);
         interactionSpotLookup.Update(ref state);
+        hordeMembershipLookup.Update(ref state);
+        hordeLookup.Update(ref state);
 
         SimulationTierSettings settings = SystemAPI.GetSingleton<SimulationTierSettings>();
         SpatialHashRegistry    registry = SystemAPI.GetSingleton<SpatialHashRegistry>();
@@ -59,6 +65,8 @@ public partial struct CrowdActivitySystem : ISystem
             crowdDecisionIntervalSeconds = settings.crowdDecisionIntervalSeconds,
             waypointCells               = registry.waypointCells,
             transformLookup             = transformLookup,
+            hordeMembershipLookup       = hordeMembershipLookup,
+            hordeLookup                 = hordeLookup,
         }.Schedule(state.Dependency);
     }
 }
@@ -96,6 +104,8 @@ public partial struct CrowdActivityJob : IJobEntity
     [ReadOnly] public ComponentLookup<InteractionSpot> interactionSpotLookup;
     [ReadOnly] public NativeParallelMultiHashMap<int2, Entity> waypointCells;
     [ReadOnly] public ComponentLookup<LocalTransform>          transformLookup;
+    [ReadOnly] public ComponentLookup<HordeMembership>         hordeMembershipLookup;
+    public ComponentLookup<Horde>                              hordeLookup;
 
     public void Execute(
         Entity                    entity,
@@ -107,6 +117,26 @@ public partial struct CrowdActivityJob : IJobEntity
         EnabledRefRW<PathRequest> pathRequestEnabled)
     {
         crowdAgent.secondsUntilNextDecision -= deltaTime;
+
+        Entity shepherdHordeEntity = Entity.Null;
+        bool   isInHorde           = false;
+        if (hordeMembershipLookup.HasComponent(entity) && hordeMembershipLookup.IsComponentEnabled(entity))
+        {
+            HordeMembership membership = hordeMembershipLookup[entity];
+            isInHorde = hordeLookup.HasComponent(membership.hordeEntity);
+            if (isInHorde && membership.priority == 1) shepherdHordeEntity = membership.hordeEntity;
+            else if (isInHorde)
+            {
+                crowdAgent.activity = CrowdActivity.FollowShepherd;
+                return;
+            }
+        }
+
+        if (crowdAgent.activity == CrowdActivity.FollowShepherd)
+        {
+            crowdAgent.activity                 = CrowdActivity.StandStill;
+            crowdAgent.secondsUntilNextDecision = 0f;
+        }
 
         Random random = Random.CreateFromIndex((uint)entity.Index * EntityIndexSeedMultiplier ^ perFrameSeed);
 
@@ -120,7 +150,7 @@ public partial struct CrowdActivityJob : IJobEntity
             case CrowdActivity.WalkToDestination:
                 if (!crowdAgent.hasIssuedPathForThisLeg)
                 {
-                    MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled, crowdAgent.destination, ArrivalDistanceMetres);
+                    SendLegToPathfinderOrHorde(ref pathRequest, pathRequestEnabled, crowdAgent.destination, shepherdHordeEntity);
                     crowdAgent.hasIssuedPathForThisLeg = true;
                     break;
                 }
@@ -146,6 +176,21 @@ public partial struct CrowdActivityJob : IJobEntity
                 StayAtSpotOrLeave(ref crowdAgent, citizen);
                 break;
         }
+    }
+
+    // A horde walks to one target on a shared flow field, so its shepherd must never path alone.
+    private void SendLegToPathfinderOrHorde(ref PathRequest pathRequest, EnabledRefRW<PathRequest> pathRequestEnabled, float3 destination, Entity shepherdHordeEntity)
+    {
+        if (shepherdHordeEntity == Entity.Null)
+        {
+            MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled, destination, ArrivalDistanceMetres);
+            return;
+        }
+
+        Horde horde = hordeLookup[shepherdHordeEntity];
+        horde.targetPosition  = destination;
+        horde.needsPathUpdate = true;
+        hordeLookup[shepherdHordeEntity] = horde;
     }
 
     private void DecideNextLegFromStandStill(ref CrowdAgent crowdAgent, float3 unitPosition, in Citizen citizen, in Resident resident, ref Random random)

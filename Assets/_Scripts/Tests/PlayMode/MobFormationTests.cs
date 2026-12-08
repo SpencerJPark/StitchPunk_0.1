@@ -64,7 +64,7 @@ namespace StitchPunk.Tests.PlayMode
             Entity citizen = entityManager.CreateEntity(
                 typeof(LocalTransform), typeof(Faction), typeof(UnitData), typeof(MobJoinRequest), typeof(MobMember),
                 typeof(TierPromotionRequest), typeof(SwapBrainRequest), typeof(Dead), typeof(PlayerUnitBrain),
-                typeof(AttackFaction), typeof(HordeMembership));
+                typeof(AttackFaction), typeof(HordeMembership), typeof(ActionInterruptRequest));
             entityManager.SetComponentData(citizen, LocalTransform.FromPosition(position));
             entityManager.SetComponentData(citizen, new Faction { factionType = factionType });
             entityManager.SetComponentData(citizen, new UnitData { unitType = UnitType.MaleCitizen });
@@ -72,6 +72,7 @@ namespace StitchPunk.Tests.PlayMode
             entityManager.SetComponentEnabled<MobMember>(citizen, false);
             entityManager.SetComponentEnabled<TierPromotionRequest>(citizen, false);
             entityManager.SetComponentEnabled<SwapBrainRequest>(citizen, false);
+            entityManager.SetComponentEnabled<ActionInterruptRequest>(citizen, false);
             entityManager.SetComponentEnabled<Dead>(citizen, false);
             entityManager.SetComponentEnabled<PlayerUnitBrain>(citizen, false);
             entityManager.SetComponentEnabled<HordeMembership>(citizen, false);
@@ -145,6 +146,8 @@ namespace StitchPunk.Tests.PlayMode
                 Assert.AreEqual(UnitType.MaleCitizen, mobMember.unitTypeBeforeMob);
                 Assert.AreEqual(districtEntity, mobMember.districtEntity);
                 Assert.IsTrue(entityManager.IsComponentEnabled<SwapBrainRequest>(citizen));
+                Assert.IsTrue(entityManager.IsComponentEnabled<ActionInterruptRequest>(citizen),
+                    "SwapBrainJob only runs on a unit whose ActionInterruptRequest is enabled as well");
                 Assert.AreEqual(UnitType.MobMember, entityManager.GetComponentData<SwapBrainRequest>(citizen).newUnit);
                 Assert.IsTrue(entityManager.IsComponentEnabled<TierPromotionRequest>(citizen));
                 Assert.IsFalse(entityManager.IsComponentEnabled<MobJoinRequest>(citizen));

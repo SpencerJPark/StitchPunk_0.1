@@ -455,3 +455,6 @@ The round 42 scene-setup rules now live in the generators. Build: `TerrainRandom
 - `GrassCardShapeSetBuilder.RebuildAtlas` builds `GroundPlantSet.builtDistanceAtlas` (a second sub-asset) only when some cover in the set has a width, and removes it when none has. **A cover's first width needs a plant set rebuild** (`Stitch Punk/Terrain/Dev/Grass/Build Default Ground Plant Set`); until then the width is ignored. Changing an existing width needs no rebuild.
 - The far-view tile meshes draw with the same material settings, so they get the outline and its fade with no re-bake (no vertex data changed).
 - Shader side, the fade and the cost: `Shaders.md`, "Plant outline in `Painted/Grass`".
+
+## Indoors is not the abstract tier (2026-12-08, Simulation Tiers)
+- A resident who goes home at night is hidden by `IndoorsSystem` (`CrowdLifeSystemGroup`): `Indoors` enabled, `MaterialMeshInfo` off on its render entities, brain off, until its next schedule entry. `AbstractTransitionSystem` was left alone: it only runs in terrain worlds (it requires the tile buffer) and it parks a unit without hiding it. Fillers never go abstract either: they are despawned to the pool by `FillerRecycleSystem`. Details in `Systems_AI.md`, "Simulation tiers, population and mobs".

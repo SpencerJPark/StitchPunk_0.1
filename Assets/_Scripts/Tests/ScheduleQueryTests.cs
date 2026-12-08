@@ -69,6 +69,14 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void BodyWithNoRoleIsAlwaysTravelling()
+        {
+            ref CitizenRoleLibraryBlob library = ref libraryReference.Value;
+            Assert.AreEqual(ScheduleBlock.Travel, ScheduleQuery.CurrentBlock(ref library, PopulationSlotKeys.NoRoleIndex, 0.1f));
+            Assert.AreEqual(ScheduleBlock.Travel, ScheduleQuery.CurrentBlock(ref library, PopulationSlotKeys.NoRoleIndex, 0.6f));
+        }
+
+        [Test]
         public void FractionOfDayUntilNextEntryWrapsPastMidnight()
         {
             ref CitizenRoleLibraryBlob library = ref libraryReference.Value;

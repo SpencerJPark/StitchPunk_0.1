@@ -157,6 +157,20 @@ public static class PopulationSlotKeys
 {
     public const int Filler = 0;
     public const int MobReinforcement = -2;
+    // A member of a walking group; the stamp's districtId field then carries CrowdGroup.groupId.
+    public const int CrowdGroup = -3;
     // Citizen.roleIndex of a body with no role: it follows no schedule and counts toward no district quota.
     public const byte NoRoleIndex = 255;
 }
+
+// A group that walks together behind one shepherd (a package Horde). On the group's own entity, with a disabled UnitSpawner.
+public struct CrowdGroup : IComponentData
+{
+    public int groupId;
+    public int memberCount;
+    public byte roleIndex;
+    public bool hasSpawned;
+    // Made when the first member arrives. Never saved.
+    public Entity hordeEntity;
+}
+
