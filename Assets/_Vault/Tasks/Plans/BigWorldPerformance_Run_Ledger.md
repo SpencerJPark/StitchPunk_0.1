@@ -290,3 +290,25 @@ Entry 11's figures without a crowd were 730 draws / 1.57 M at mix 0.3 and about 
 **Traps:** reading 200 profiler frames with 23 k entities through `HierarchyFrameDataView` in one `execute_code` call froze the Editor for over a minute and the reply was lost; read 30 frames. `ProfilerRecorder` on a `[Invoke]` script marker returns 0 unless the Profiler is recording. A camera target moved by hand needs the ground height (`TerrainHeightSampler.TrySampleGroundHeight`), or the camera ends up inside a hill.
 
 **Open:** split the mid-zoom triangles with and without the crowd; a build run to see the hitch that is left.
+
+## Entry 14: crowd ladder to 2,000, and a crowd key for the build (2026-12-07 night)
+
+`_BigWorld`, PC tier, Editor in the background, clones of one baked citizen (15 entities each now, after A115). Frame medians are from an unfocused Editor with safety checks and are only good for comparing rows. The clones all walk to the source citizen's home and stand in one clump about 30 m across, so this is the dense case: hard on movement, easy on drawing.
+
+| Units | Entities | Frame median, mix 0 | mix 0.3 | mix 0, 3 job workers | Draws / triangles, mix 0 | mix 0.3 |
+|---|---|---|---|---|---|---|
+| 0 | 15,511 | 31.7 ms | 32.0 | 21.8 | 325 / 0.18 M | 682 / 1.57 M |
+| 300 | 20,011 | 41.1 | 46.5 | 33.3 | 403 / 0.21 M | 716 / 1.61 M |
+| 600 | 24,511 | 43.7 | 54.4 | 40.8 | 358 / 0.24 M | 703 / 1.64 M |
+| 1,000 | 30,511 | 51.2 | 63.7 | 52.0 | 361 / 0.27 M | 721 / 1.68 M |
+| 2,000 | 45,511 | 83.4 | 90.1 | 76.2 | 398 / 0.37 M | 736 / 1.79 M |
+
+- **Entry 13's open split is answered.** A crowd adds about 0.1 M triangles and 40 draws at mid zoom per 1,000 units. The 2.45 M read in entry 13 was not the crowd (a different camera spot; not chased).
+- **Drawing is not what limits a crowd; the simulation's main thread is.** Three job workers ran as fast as nineteen at every size, so the frame is waiting on the main thread, not on job throughput.
+- **Where the main thread goes at 2,000 (12 profiler frames, total time, of a 75 ms `PlayerLoop`):** `SimulationSystemGroup` 61.9; `MovementSystemGroup` 28.8 (routing 15.5, of which `DStarLiteSystem` 11.2 and `FlowFieldSystem` 4.2; execution 12.1, of which `PlayerBodyBlockSystem` 9.2 and `WorkstationMountPinSystem` 2.4); physics 9.9; `ItemAttachSystem` 3.9; animation toolkit 2.8 + 2.6 + ragdoll 2.4; rendering 5.7. `EditorLoop` was another 30.
+- **Read those names with care.** `DStarLiteSystem`, `PlayerBodyBlockSystem`, `WorkstationMountPinSystem` and `ItemAttachSystem` do almost no work of their own. Each is the first main-thread query after a big job (`CalculateFlowFieldJob`, `UnitMoverJob`), so the wait for that job lands on it. The costs are the two jobs: `UnitMoverJob` (one collider sweep per moving unit, 6.6 ms of it run on the main thread while it waits at 2,000) and the flow-field searches (5 to 7 ms on the main thread from 300 units up, flat with crowd size). Moving these four systems off `LocalTransform` on the main thread would let the jobs overlap the rest of the frame.
+- **Empty world:** 14 of the 32 ms at zero units is `EditorLoop`.
+
+**Crowd key for the build (`CrowdStressSpawner`, development builds and Editor):** `[` clones 250 citizens in front of the player and writes frame times per crowd size to `persistentDataPath/perf/crowd_<date>.tsv`. Checked in the Editor (two batches, 508 units, file written). Owner steps added to `Spencer/BuildPerformanceTest.md`.
+
+**Open:** the build run (no-crowd, then crowd); then, judged on its numbers, the four sync points above, `UnitMoverJob`'s sweep, and the flow-field search rate.
