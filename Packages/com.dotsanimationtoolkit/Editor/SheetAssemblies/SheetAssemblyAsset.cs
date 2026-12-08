@@ -96,13 +96,162 @@ namespace DotsAnimationToolkit.Editor
     [CreateAssetMenu(fileName = "NewSheetAssembly", menuName = "DOTS Animation Toolkit/Sheet Assembly", order = 44)]
     public sealed class SheetAssemblyAsset : ScriptableObject
     {
-        public const int FacingCount = 6;
+        public const int DefaultFacingCount = 6;
         public const float DepthStep = 0.001f;
 
-        public static readonly string[] FacingNames =
+        // How many facings an assembly may have. Each count is a named set, not an even ring: six leans to the back.
+        public static readonly int[] SupportedFacingCounts = { 1, 2, 4, 6, 8 };
+
+        public int FacingCount => facings.Length;
+
+        public static string[] FacingNamesFor(int facingCount)
         {
-            "Front", "Left side", "Back left", "Back", "Back right", "Right side",
-        };
+            switch (facingCount)
+            {
+                case 1: return new[] { "Front" };
+                case 2: return new[] { "Front", "Back" };
+                case 4: return new[] { "Front", "Left side", "Back", "Right side" };
+                case 8:
+                    return new[] { "Front", "Front left", "Left side", "Back left", "Back", "Back right", "Right side", "Front right" };
+                default: return new[] { "Front", "Left side", "Back left", "Back", "Back right", "Right side" };
+            }
+        }
+
+        // Where each facing sits on the picker ring, in clock degrees from the top. Front is at the bottom, toward the camera.
+        public static float[] FacingClockDegreesFor(int facingCount)
+        {
+            switch (facingCount)
+            {
+                case 1: return new[] { 180f };
+                case 2: return new[] { 180f, 0f };
+                case 4: return new[] { 180f, 270f, 0f, 90f };
+                case 8: return new[] { 180f, 225f, 270f, 315f, 0f, 45f, 90f, 135f };
+                default: return new[] { 180f, 270f, 315f, 0f, 45f, 90f };
+            }
+        }
+
+        public string FacingName(int facingIndex)
+        {
+            string[] facingNames = FacingNamesFor(FacingCount);
+            return facingIndex >= 0 && facingIndex < facingNames.Length ? facingNames[facingIndex] : "Facing " + facingIndex;
+        }
+
+        private static int IndexOfClockDegrees(float[] clockDegrees, float wantedDegrees)
+        {
+            for (int facingIndex = 0; facingIndex < clockDegrees.Length; facingIndex++)
+            {
+                if (Mathf.Approximately(clockDegrees[facingIndex], wantedDegrees))
+                {
+                    return facingIndex;
+                }
+            }
+
+            return -1;
+        }
+
+        // How many posed facings have no place in a set of newFacingCount.
+        public int CountPosedFacingsLostBy(int newFacingCount)
+        {
+            float[] currentDegrees = FacingClockDegreesFor(FacingCount);
+            float[] newDegrees = FacingClockDegreesFor(newFacingCount);
+            int lostCount = 0;
+            for (int facingIndex = 0; facingIndex < FacingCount; facingIndex++)
+            {
+                if (ViewForFacing(facingIndex) != null && IndexOfClockDegrees(newDegrees, currentDegrees[facingIndex]) < 0)
+                {
+                    lostCount++;
+                }
+            }
+
+            return lostCount;
+        }
+
+        // A facing keeps its pose when the new set has the same direction. Views nothing points at any more are dropped.
+        public void SetFacingCount(int newFacingCount)
+        {
+            if (newFacingCount == FacingCount || Array.IndexOf(SupportedFacingCounts, newFacingCount) < 0)
+            {
+                return;
+            }
+
+            float[] currentDegrees = FacingClockDegreesFor(FacingCount);
+            float[] newDegrees = FacingClockDegreesFor(newFacingCount);
+            SheetAssemblyFacing[] newFacings = new SheetAssemblyFacing[newFacingCount];
+            for (int newFacingIndex = 0; newFacingIndex < newFacingCount; newFacingIndex++)
+            {
+                int currentFacingIndex = IndexOfClockDegrees(currentDegrees, newDegrees[newFacingIndex]);
+                newFacings[newFacingIndex] = currentFacingIndex >= 0 && ViewForFacing(currentFacingIndex) != null
+                    ? facings[currentFacingIndex]
+                    : new SheetAssemblyFacing { viewIndex = -1 };
+            }
+
+            // A mirror whose source view lost its owner would have nothing to follow: it takes the view over, mirrored poses and all.
+            List<SheetAssemblyView> keptViews = new List<SheetAssemblyView>();
+            int[] keptIndexByOldIndex = new int[views.Count];
+            for (int viewIndex = 0; viewIndex < views.Count; viewIndex++)
+            {
+                keptIndexByOldIndex[viewIndex] = -1;
+            }
+
+            for (int newFacingIndex = 0; newFacingIndex < newFacingCount; newFacingIndex++)
+            {
+                int oldViewIndex = newFacings[newFacingIndex].viewIndex;
+                if (oldViewIndex < 0)
+                {
+                    continue;
+                }
+
+                if (keptIndexByOldIndex[oldViewIndex] < 0)
+                {
+                    keptIndexByOldIndex[oldViewIndex] = keptViews.Count;
+                    keptViews.Add(views[oldViewIndex]);
+                }
+
+                newFacings[newFacingIndex].viewIndex = keptIndexByOldIndex[oldViewIndex];
+            }
+
+            views = keptViews;
+            facings = newFacings;
+            for (int viewIndex = 0; viewIndex < views.Count; viewIndex++)
+            {
+                bool hasOwner = false;
+                int firstUser = -1;
+                for (int facingIndex = 0; facingIndex < facings.Length; facingIndex++)
+                {
+                    if (facings[facingIndex].viewIndex != viewIndex)
+                    {
+                        continue;
+                    }
+
+                    firstUser = firstUser < 0 ? facingIndex : firstUser;
+                    hasOwner |= !facings[facingIndex].mirrored;
+                }
+
+                if (!hasOwner && firstUser >= 0)
+                {
+                    MirrorViewInPlace(views[viewIndex]);
+                    views[viewIndex].name = FacingName(firstUser);
+                    for (int facingIndex = 0; facingIndex < facings.Length; facingIndex++)
+                    {
+                        if (facings[facingIndex].viewIndex == viewIndex)
+                        {
+                            facings[facingIndex].mirrored = !facings[facingIndex].mirrored;
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void MirrorViewInPlace(SheetAssemblyView view)
+        {
+            for (int poseIndex = 0; poseIndex < view.poses.Count; poseIndex++)
+            {
+                SheetAssemblyPose pose = view.poses[poseIndex];
+                pose.centre.x = -pose.centre.x;
+                pose.flipped = !pose.flipped;
+                pose.rotationDegrees = -pose.rotationDegrees;
+            }
+        }
 
         public List<SheetAssemblyPart> parts = new List<SheetAssemblyPart>();
         public List<SheetAssemblyView> views = new List<SheetAssemblyView>();
@@ -128,8 +277,8 @@ namespace DotsAnimationToolkit.Editor
 
         private static SheetAssemblyFacing[] NewUnposedFacings()
         {
-            SheetAssemblyFacing[] unposedFacings = new SheetAssemblyFacing[FacingCount];
-            for (int facingIndex = 0; facingIndex < FacingCount; facingIndex++)
+            SheetAssemblyFacing[] unposedFacings = new SheetAssemblyFacing[DefaultFacingCount];
+            for (int facingIndex = 0; facingIndex < DefaultFacingCount; facingIndex++)
             {
                 unposedFacings[facingIndex].viewIndex = -1;
             }
@@ -138,9 +287,11 @@ namespace DotsAnimationToolkit.Editor
         }
 
         // The facing across the left-right axis: left side <-> right side, back left <-> back right.
-        public static int OppositeSideFacing(int facingIndex)
+        public int OppositeSideFacing(int facingIndex)
         {
-            return (FacingCount - facingIndex) % FacingCount;
+            float[] clockDegrees = FacingClockDegreesFor(FacingCount);
+            int oppositeFacing = IndexOfClockDegrees(clockDegrees, (360f - clockDegrees[facingIndex]) % 360f);
+            return oppositeFacing >= 0 ? oppositeFacing : facingIndex;
         }
 
         public SheetAssemblyView ViewForFacing(int facingIndex)
@@ -182,7 +333,7 @@ namespace DotsAnimationToolkit.Editor
         // Gives the facing a view of its own: a copy of sourceView's poses, or fresh poses when sourceView is null.
         public SheetAssemblyView CreateViewForFacing(int facingIndex, SheetAssemblyView sourceView, bool mirrorTheCopy)
         {
-            SheetAssemblyView createdView = new SheetAssemblyView { name = FacingNames[facingIndex] };
+            SheetAssemblyView createdView = new SheetAssemblyView { name = FacingName(facingIndex) };
             for (int partIndex = 0; partIndex < parts.Count; partIndex++)
             {
                 SheetAssemblyPose pose = sourceView != null
@@ -232,7 +383,7 @@ namespace DotsAnimationToolkit.Editor
             {
                 if (ViewForFacing(facingIndex) == null)
                 {
-                    return FacingNames[facingIndex] + " is not posed yet.";
+                    return FacingName(facingIndex) + " is not posed yet.";
                 }
             }
 

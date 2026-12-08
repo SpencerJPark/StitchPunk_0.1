@@ -208,7 +208,7 @@ namespace StitchPunk.Editor.ContentAuthoring
                 }
             }
 
-            PartSheetFacing[] facingMap = new PartSheetFacing[PartSheetSet.FacingCount];
+            PartSheetFacing[] facingMap = new PartSheetFacing[assembly.FacingCount];
             for (int facingIndex = 0; facingIndex < facingMap.Length && facingIndex < assembly.facings.Length; facingIndex++)
             {
                 facingMap[facingIndex].drawnView = Mathf.Max(0, assembly.facings[facingIndex].viewIndex);

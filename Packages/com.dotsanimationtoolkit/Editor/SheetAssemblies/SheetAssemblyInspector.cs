@@ -170,7 +170,8 @@ namespace DotsAnimationToolkit.Editor
 
         public void SetFacing(int newFacingIndex)
         {
-            facingIndex = Mathf.Clamp(newFacingIndex, 0, SheetAssemblyAsset.FacingCount - 1);
+            int facingCount = assembly != null ? assembly.FacingCount : SheetAssemblyAsset.DefaultFacingCount;
+            facingIndex = Mathf.Clamp(newFacingIndex, 0, facingCount - 1);
             RefreshAll();
         }
 
@@ -554,7 +555,8 @@ namespace DotsAnimationToolkit.Editor
         private void RebuildViewState()
         {
             viewStateContainer.Clear();
-            string facingName = SheetAssemblyAsset.FacingNames[facingIndex];
+            viewStateContainer.Add(MakeFacingCountRow());
+            string facingName = assembly.FacingName(facingIndex);
             SheetAssemblyView view = CurrentView();
             if (view == null)
             {
@@ -574,13 +576,51 @@ namespace DotsAnimationToolkit.Editor
             }
         }
 
+        // How many directions this assembly is posed for. One is a fixed stack; a head that turns needs more.
+        private VisualElement MakeFacingCountRow()
+        {
+            List<string> countLabels = new List<string>();
+            for (int countIndex = 0; countIndex < SheetAssemblyAsset.SupportedFacingCounts.Length; countIndex++)
+            {
+                countLabels.Add(SheetAssemblyAsset.SupportedFacingCounts[countIndex].ToString());
+            }
+
+            VisualElement countControl = ToolkitChrome.MakeSegmentedControl(
+                "sheet-assembly-facing-count", countLabels,
+                Array.IndexOf(SheetAssemblyAsset.SupportedFacingCounts, assembly.FacingCount),
+                chosenIndex => ChooseFacingCount(SheetAssemblyAsset.SupportedFacingCounts[chosenIndex]));
+            return ToolkitChrome.MakePropertyRow(
+                "Views", countControl, "How many directions this is posed for: 1 is a fixed stack, 2 is front and back, up to 8 all round.");
+        }
+
+        private void ChooseFacingCount(int newFacingCount)
+        {
+            if (newFacingCount == assembly.FacingCount)
+            {
+                return;
+            }
+
+            int lostCount = assembly.CountPosedFacingsLostBy(newFacingCount);
+            if (lostCount > 0 && !EditorUtility.DisplayDialog(
+                "Change views",
+                "Going to " + newFacingCount + " drops " + lostCount + " posed view" + (lostCount == 1 ? "" : "s") + " that have no place in it. Undo brings them back.",
+                "Change", "Cancel"))
+            {
+                RefreshAll();
+                return;
+            }
+
+            facingIndex = 0;
+            ChangeFacings("Change Assembly Views", () => assembly.SetFacingCount(newFacingCount));
+        }
+
         private string NameOfViewOwner(int viewIndex)
         {
-            for (int candidateFacing = 0; candidateFacing < SheetAssemblyAsset.FacingCount; candidateFacing++)
+            for (int candidateFacing = 0; candidateFacing < assembly.FacingCount; candidateFacing++)
             {
                 if (assembly.facings[candidateFacing].viewIndex == viewIndex && !assembly.facings[candidateFacing].mirrored)
                 {
-                    return SheetAssemblyAsset.FacingNames[candidateFacing];
+                    return assembly.FacingName(candidateFacing);
                 }
             }
 
@@ -596,15 +636,15 @@ namespace DotsAnimationToolkit.Editor
             int sourceFacing = FindNearestFacingOwningAView();
             if (sourceFacing >= 0)
             {
-                string sourceName = SheetAssemblyAsset.FacingNames[sourceFacing];
+                string sourceName = assembly.FacingName(sourceFacing);
                 emptyState.Add(ToolkitChrome.MakeSecondaryAction(() => CopyViewFrom(sourceFacing), "TreeEditor.Duplicate",
                     "Start from a copy of the " + sourceName + " poses", "Copy from " + sourceName));
             }
 
-            int oppositeFacing = SheetAssemblyAsset.OppositeSideFacing(facingIndex);
+            int oppositeFacing = assembly.OppositeSideFacing(facingIndex);
             if (oppositeFacing != facingIndex && assembly.ViewForFacing(oppositeFacing) != null)
             {
-                string oppositeName = SheetAssemblyAsset.FacingNames[oppositeFacing];
+                string oppositeName = assembly.FacingName(oppositeFacing);
                 emptyState.Add(ToolkitChrome.MakeSecondaryAction(() => MirrorFacingOf(oppositeFacing), ToolkitIcons.Link,
                     "Show the " + oppositeName + " view mirrored", "Mirror of " + oppositeName));
             }
@@ -622,7 +662,7 @@ namespace DotsAnimationToolkit.Editor
 
             int nearestFacing = -1;
             int nearestDistance = int.MaxValue;
-            for (int candidateFacing = 0; candidateFacing < SheetAssemblyAsset.FacingCount; candidateFacing++)
+            for (int candidateFacing = 0; candidateFacing < assembly.FacingCount; candidateFacing++)
             {
                 if (candidateFacing == facingIndex || !assembly.FacingOwnsItsView(candidateFacing))
                 {
@@ -630,7 +670,7 @@ namespace DotsAnimationToolkit.Editor
                 }
 
                 int rawDistance = Mathf.Abs(candidateFacing - facingIndex);
-                int ringDistance = Mathf.Min(rawDistance, SheetAssemblyAsset.FacingCount - rawDistance);
+                int ringDistance = Mathf.Min(rawDistance, assembly.FacingCount - rawDistance);
                 if (ringDistance < nearestDistance)
                 {
                     nearestDistance = ringDistance;
@@ -646,7 +686,7 @@ namespace DotsAnimationToolkit.Editor
             SheetAssemblyView sourceView = assembly.ViewForFacing(sourceFacing);
             if (sourceView != null && sourceView.poses.Count != assembly.parts.Count)
             {
-                ReportStatus(SheetAssemblyAsset.FacingNames[sourceFacing] + " has out-of-date poses; pose it again first.", ToolkitStatusTone.Warning);
+                ReportStatus(assembly.FacingName(sourceFacing) + " has out-of-date poses; pose it again first.", ToolkitStatusTone.Warning);
                 return;
             }
 

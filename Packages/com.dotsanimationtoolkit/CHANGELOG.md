@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Assemblies sidebar reads Cutouts, Assemblies: one list, where an assembly is posed for each view and drawn
   from a table. A cutout dragged onto it adds a part from the flipbook it was cut from. The older rig-built list
   shows only while a project still holds such assets.
+- An assembly chooses how many views it has: 1, 2, 4, 6 or 8 (the Views row in its inspector). A view keeps its
+  pose when the new count has the same direction.
 - A **State** strip for a part whose sheet has states (blink steps, mouth shapes): click one to preview it.
 
 ### Fixed

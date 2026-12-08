@@ -105,6 +105,7 @@ public class PartSheetSet : ScriptableObject
 {
     public const int MaximumSheetCount = 8;
     public const int MaximumSlotCount = 16;
+    // A set may have 1, 2, 4, 6 or 8 facings; this is only what a new one starts with.
     public const int FacingCount = 6;
 
     public PartSheetSheet[] sheets = Array.Empty<PartSheetSheet>();

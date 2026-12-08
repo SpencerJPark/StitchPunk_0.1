@@ -6,17 +6,14 @@ using UnityEngine.UIElements;
 
 namespace DotsAnimationToolkit.Editor
 {
-    // Six round buttons on a ring, one a facing, shown over the viewport.
+    // Round buttons on a ring, one a facing of the open assembly, shown over the viewport.
     public sealed class SheetAssemblyFacingPicker : VisualElement
     {
         private const float PickerSize = 96f;
         private const float ButtonSize = 24f;
         private const float DotSize = 6f;
 
-        // Ring slot of each facing in clock degrees from the top, indexed like SheetAssemblyAsset.FacingNames.
-        private static readonly float[] RingClockDegreesPerFacing = { 180f, 270f, 315f, 0f, 45f, 90f };
-
-        private readonly Button[] facingButtons = new Button[SheetAssemblyAsset.FacingCount];
+        private Button[] facingButtons = new Button[0];
         private SheetAssemblyAsset assembly;
         private int activeFacing = -1;
 
@@ -41,10 +38,22 @@ namespace DotsAnimationToolkit.Editor
             centreDot.style.top = (PickerSize - DotSize) * 0.5f;
             Add(centreDot);
 
-            float ringRadius = (PickerSize - ButtonSize) * 0.5f;
-            for (int facingIndex = 0; facingIndex < SheetAssemblyAsset.FacingCount; facingIndex++)
+            Refresh();
+        }
+
+        private void RebuildButtons(int facingCount)
+        {
+            for (int buttonIndex = 0; buttonIndex < facingButtons.Length; buttonIndex++)
             {
-                float radians = RingClockDegreesPerFacing[facingIndex] * Mathf.Deg2Rad;
+                facingButtons[buttonIndex].RemoveFromHierarchy();
+            }
+
+            facingButtons = new Button[facingCount];
+            float[] clockDegrees = SheetAssemblyAsset.FacingClockDegreesFor(facingCount);
+            float ringRadius = (PickerSize - ButtonSize) * 0.5f;
+            for (int facingIndex = 0; facingIndex < facingCount; facingIndex++)
+            {
+                float radians = clockDegrees[facingIndex] * Mathf.Deg2Rad;
                 int capturedFacingIndex = facingIndex;
                 Button facingButton = new Button(() => FacingPicked?.Invoke(capturedFacingIndex));
                 facingButton.name = "sheet-assembly-facing-" + facingIndex;
@@ -58,8 +67,6 @@ namespace DotsAnimationToolkit.Editor
                 facingButtons[facingIndex] = facingButton;
                 Add(facingButton);
             }
-
-            Refresh();
         }
 
         public void SetAssembly(SheetAssemblyAsset newAssembly)
@@ -76,7 +83,14 @@ namespace DotsAnimationToolkit.Editor
 
         public void Refresh()
         {
-            for (int facingIndex = 0; facingIndex < SheetAssemblyAsset.FacingCount; facingIndex++)
+            int facingCount = assembly != null ? assembly.FacingCount : SheetAssemblyAsset.DefaultFacingCount;
+            if (facingButtons.Length != facingCount)
+            {
+                RebuildButtons(facingCount);
+            }
+
+            string[] facingNames = SheetAssemblyAsset.FacingNamesFor(facingCount);
+            for (int facingIndex = 0; facingIndex < facingCount; facingIndex++)
             {
                 Button facingButton = facingButtons[facingIndex];
                 bool hasView = assembly != null && assembly.ViewForFacing(facingIndex) != null;
@@ -88,11 +102,11 @@ namespace DotsAnimationToolkit.Editor
                 facingButton.EnableInClassList("sheet-assembly-facing--unposed", !hasView);
                 facingButton.EnableInClassList("sheet-assembly-facing--active", facingIndex == activeFacing);
 
-                string facingName = SheetAssemblyAsset.FacingNames[facingIndex];
+                string facingName = facingNames[facingIndex];
                 if (isMirror)
                 {
-                    int oppositeFacing = SheetAssemblyAsset.OppositeSideFacing(facingIndex);
-                    facingButton.tooltip = facingName + ": mirror of " + SheetAssemblyAsset.FacingNames[oppositeFacing];
+                    int oppositeFacing = assembly.OppositeSideFacing(facingIndex);
+                    facingButton.tooltip = facingName + ": mirror of " + facingNames[oppositeFacing];
                 }
                 else
                 {

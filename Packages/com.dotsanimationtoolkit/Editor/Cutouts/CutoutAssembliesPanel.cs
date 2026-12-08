@@ -292,7 +292,7 @@ namespace DotsAnimationToolkit.Editor
 
         private void ReportFacingStatus()
         {
-            string facingName = SheetAssemblyAsset.FacingNames[activeFacingIndex];
+            string facingName = activeSheetAssembly.FacingName(activeFacingIndex);
             if (activeSheetAssembly.ViewForFacing(activeFacingIndex) == null)
             {
                 SetStatus(facingName + " is not posed yet", ToolkitStatusTone.Warning);
@@ -312,7 +312,10 @@ namespace DotsAnimationToolkit.Editor
 
         private void OnSheetFacingsChanged()
         {
+            // The number of views may have changed under the active one.
+            activeFacingIndex = Mathf.Clamp(activeFacingIndex, 0, activeSheetAssembly.FacingCount - 1);
             facingPicker.Refresh();
+            facingPicker.SetActiveFacing(activeFacingIndex);
             sheetCanvas.SetFacing(activeFacingIndex);
             sheetInspector.SetFacing(activeFacingIndex);
             sheetCanvas.FrameAll();
