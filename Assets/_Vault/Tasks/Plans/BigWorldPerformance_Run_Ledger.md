@@ -285,8 +285,8 @@ All of it was run with Unity in the background (see root `CLAUDE.md`, "Never bri
 
 Entry 11's figures without a crowd were 730 draws / 1.57 M at mix 0.3 and about 0.80 M far out, so the crowd, or something else that changed since, adds up to 0.9 M triangles at mid zoom. Not split: no run without the crowd was taken today. Main thread at mix 0.3 with the crowd: nothing of the game's above 3 ms (`WaitForJobGroupID` 2.7, `GrassCarpetRenderer.Update` 1.5, physics broadphase 1.1).
 
-**Seen in the captures, not fixed:** every citizen's body draws flat white (faces are drawn); the crowd reads as a white patch at every zoom. The player's health fell from 100 to 50 during the test (cause not looked at).
+**Seen in the captures, not fixed:** every citizen's body draws flat white (faces are drawn), so the crowd reads as a white patch at every zoom. This is not a fault: they are the A115 filler garment sheets, white by design until real art replaces them (owner call MV-Q4). The player's health fell from 100 to 50 during the test (cause not looked at).
 
 **Traps:** reading 200 profiler frames with 23 k entities through `HierarchyFrameDataView` in one `execute_code` call froze the Editor for over a minute and the reply was lost; read 30 frames. `ProfilerRecorder` on a `[Invoke]` script marker returns 0 unless the Profiler is recording. A camera target moved by hand needs the ground height (`TerrainHeightSampler.TrySampleGroundHeight`), or the camera ends up inside a hill.
 
-**Open:** split the mid-zoom triangles with and without the crowd; a build run to see the hitch that is left; the white bodies.
+**Open:** split the mid-zoom triangles with and without the crowd; a build run to see the hitch that is left.
