@@ -79,13 +79,19 @@ namespace DotsAnimationToolkit.Authoring
         // Null on any stale or unsupported input so the caller falls back to layered form, never half-merged.
         public static MergedBoneLayout Build(RigAsset rig, VatTextureSetAsset vatTextures)
         {
-            if (rig == null || vatTextures == null || rig.forceLayeredForm || rig.sourcePrefab == null
+            // RigAsset.sourcePrefab only exists in the Editor, and so does baking; a player build must still compile this.
+#if UNITY_EDITOR
+            GameObject sourcePrefab = rig == null ? null : rig.sourcePrefab;
+#else
+            GameObject sourcePrefab = null;
+#endif
+            if (rig == null || vatTextures == null || rig.forceLayeredForm || sourcePrefab == null
                 || rig.mergeGroups == null || rig.mergeGroups.Count == 0)
             {
                 return null;
             }
 
-            Transform root = rig.sourcePrefab.transform;
+            Transform root = sourcePrefab.transform;
             MergedBoneLayout layout = new MergedBoneLayout();
             List<Transform> boneNodes = new List<Transform>();
             Dictionary<Transform, int> boneIndexByNode = new Dictionary<Transform, int>();

@@ -353,3 +353,40 @@ At 2,000, summed over threads: `UnitMoverJob` 6.8 to 1.1 ms, `AStarPathJob` 5.6 
 **Changes with the shape, none checked in play:** melee and thrown-item hits, mouse picking and anything else that tests the unit capsule now meet a body 1 m across standing over the feet, where it used to be a 1.9 m bar pointing forward. Units pass 0.5 m from a wall on every side. `PlayerBodyBlockSystem` and `CaravanCrashSystem` probe at 0.9 m height, which the new capsule still covers.
 
 **Largest items left at 2,000 (main thread):** physics 5.1, movement 7.0, `ItemAttachSystem` 3.0 (a wait, see entry 14), `EditorLoop` 27. **Open:** the build run.
+
+## Entry 17: the first player build, benchmarked by an autopilot (2026-12-08, owner away, owner's go-ahead)
+
+**The build.** Development build of `_BigWorld` alone, Windows, Mono, to `C:\Users\spenc\StitchPunkBuilds\BigWorldBench` (outside the repository). First build 787 s and 908 MB; a rebuild after a script change is about 90 to 140 s. `BuildPipeline.BuildPlayer` was run from `execute_code` inside `EditorApplication.delayCall`; the scene list in Build Profiles was not touched.
+
+**Three things only a build shows, all fixed:**
+1. It did not compile: `MergedBoneLayoutBuilder.Build` read `RigAsset.sourcePrefab`, which exists only under `UNITY_EDITOR`. Guarded (baking never runs in a player).
+2. No grass, outlines or trample: `Painted/Grass`, `Hidden/SilhouetteOutline`, the two `StitchTrample` shaders and `Custom/ViewSpaceNormalsCapture` are found by name and nothing references them, so the build stripped them. Added to Always Included Shaders.
+3. Still no grass: a build holds two copies of each `GrassCoverSettings` and `GroundPlantSet` (one loaded with the scene, one with the baked tiles' content archive), and `GroundPlantSet.TryGetPlantId` matched covers by object. It falls back to the asset name now. Grass and wheat draw in the build (`Captures/BigWorldPerf_2026-12-08/04` to `06`).
+
+**The autopilot.** `BenchmarkAutopilot` (development builds, started with `-benchmark`): vsync off, five held zoom levels, the real zoom transition both ways, 300 m of travel up close and far out, then a crowd in steps of 250 to 2,000 (`CrowdStressSpawner`), a row per leg in `persistentDataPath/perf/benchmark_<date>.tsv`, screenshots, and four 2-second profiler captures (`.raw`, open with `ProfilerDriver.LoadProfile`). It quits by itself after about six and a half minutes. `-job-worker-count N` is Unity's own switch. Frame Timing Stats is now on in Player Settings, which is what fills the main-thread and GPU columns.
+
+**Results, 1920 x 1080, PC tier, RTX 4060 laptop, i9-13900H, medians (tables in `Captures/BigWorldPerf_2026-12-08`):**
+
+| Leg | 19 workers: frame / main thread / GPU | 6 workers |
+|---|---|---|
+| No crowd, up close | 17.0 / 17.7 / 5.1 ms | 15.1 / 13.8 / 5.0 |
+| No crowd, mix 0.3 | 23.5 / 23.8 / 11.4 | 17.5 / 15.6 / 13.5 |
+| No crowd, far out | 24.8 / 25.6 / 6.4 | 17.9 / 16.9 / 7.2 |
+| Travel up close (worst frame) | 24.2 (75) | 17.3 (36) |
+| Travel far out (worst frame) | 26.5 (68) | 19.6 (31) |
+| 250 units, up close | 28.5 / 29.7 / 6.6 | 23.0 / 22.3 / 6.3 |
+| 500 | 33.7 / 35.1 / 8.1 | 30.6 / 30.8 / 8.5 |
+| 1,000 | 44.5 / 46.3 / 9.1 | 39.8 / 39.9 / 10.5 |
+| 2,000 | 78.1 / 78.6 / 12.4 | 71.5 / 69.4 / 11.1 |
+| 2,000, mix 0.3 | 74.8 / 76.6 / 20.7 | 76.7 / 75.9 / 21.0 |
+
+- **The GPU is not the limit anywhere.** 5 ms up close, 11 to 13 at mid zoom, 21 at mid zoom with 2,000 units. The frame is the main thread.
+- **The world with nobody in it is already at the edge of 60 fps** (13.8 to 17.7 ms of main thread), and every 250 units add about 6 ms.
+- **Fewer job workers is faster.** Six beat nineteen on every no-crowd leg by 2 to 8 ms, and three (run before the grass fix, so not comparable row for row) beat nineteen without a crowd as well: 11.8 against 16.1 ms. The 13900H has 6 fast cores; with 19 workers the main thread waits on jobs that landed on the slow ones. Capping `JobsUtility.JobWorkerCount` at start-up is a free win on this class of CPU. Not done: it wants a rule (fast-core count), not a constant.
+- **Tile loading in a build:** worst frame during 300 m of travel was 31 to 36 ms with six workers. The hitch entries 8 to 13 chased is gone.
+- **Profile of the build with no crowd (20 ms frame while recording):** `SimulationSystemGroup` 8.1 ms, the render loop on the main thread 6.3, presentation 1.2, MonoBehaviour updates 1.9. No single system in the 8.1 is above 1.7 ms (fixed step 1.7, movement 1.4, items 0.8, late simulation 0.8, terrain 0.5): it is the sum of a few hundred systems each doing a little, mostly waiting on a small job.
+- **At 1,000 units (45 ms while recording):** simulation 28.9: movement 7.9 (follower 3.8, `PlayerMoveSystem` 3.7), fixed step 5.5 (physics solve 3.0), items 3.9 (`ItemAttachSystem` 2.8), presentation 2.7, `GameManagerSystemGroup` 2.5, late simulation 2.2, animation toolkit about 4.5 across its three groups, terrain 1.8 (`TerrainSpawnSystem` 1.3, which should not grow with units). The render loop stays at 7.
+
+**Read with care.** One run each; a run made while the compile gate was running read 20 to 40% slower and was thrown away, and the very first run (before any fix) read 110 ms at 2,000. The crowd is clones of one citizen that walk into two clumps. The citizen's head is the SDF part sheet; body garments are the white filler sheets.
+
+**Open:** a job-worker rule; the per-unit main-thread waits (`PlayerMoveSystem`, `ItemAttachSystem`, `PlayerBodyBlockSystem`); why `TerrainSpawnSystem` and `GameManagerSystemGroup` grow with units; the empty-world 8 ms of simulation (system count); a Rive `NullReferenceException` at start-up in the build (`RiveCanvasRenderer.LogInputErrorWarningsIfNeeded`).

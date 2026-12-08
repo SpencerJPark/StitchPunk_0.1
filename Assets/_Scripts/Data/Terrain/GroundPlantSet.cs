@@ -99,6 +99,16 @@ public class GroundPlantSet : ScriptableObject
             plantId = plantIndex;
             return true;
         }
+
+        // A player build holds two copies of each cover asset: one loaded with the scene, one with the baked tiles'
+        // content archive. They are the same asset but not the same object, so the first build grew no grass at all.
+        string coverName = cover.name;
+        for (int plantIndex = 0; plantIndex < plantCount; plantIndex++)
+        {
+            if (covers[plantIndex] == null || covers[plantIndex].name != coverName) continue;
+            plantId = plantIndex;
+            return true;
+        }
         return false;
     }
 

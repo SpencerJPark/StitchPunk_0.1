@@ -2,6 +2,14 @@
 
 Editor frame times swing 2x between runs and carry safety checks, so the 60 fps target is judged from a development build. You make and run the build; a session reads the file it leaves behind. No build of this world has been made yet, so a build that fails or looks wrong is itself the first finding: say what happened.
 
+## Or let it play itself
+
+A session made the first build on 2026-12-08 at `C:\Users\spenc\StitchPunkBuilds\BigWorldBench`. Started with `-benchmark` it runs the zoom, travel and crowd legs by itself (about six and a half minutes, vsync off), writes `benchmark_<date>.tsv`, screenshots and profiler captures into the same `perf` folder, and quits:
+
+`StitchPunk.exe -benchmark -screen-width 1920 -screen-height 1080 -screen-fullscreen 0`
+
+Add `-job-worker-count 6` to try fewer job threads. Leave the computer alone while it runs: a compile in the background made one run read 20 to 40% slower. Results of the first runs: ledger entry 17 in `Tasks/Plans/BigWorldPerformance_Run_Ledger.md`.
+
 ## Make the build
 
 1. `File > Build Profiles`. Add `Assets/Scenes/_BigWorld.unity` to the scene list and put it first (the list holds only `Game.unity` today). Do not commit that change unless you want it kept.

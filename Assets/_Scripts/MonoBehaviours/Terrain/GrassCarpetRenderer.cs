@@ -813,7 +813,7 @@ public class GrassCarpetRenderer : MonoBehaviour
                 GroundPlantSet layerPlantSet = cover != null ? cover.plantSet : null;
                 if (layerPlantSet == null) continue;
                 if (activePlantSet == null) activePlantSet = layerPlantSet;
-                else if (layerPlantSet != activePlantSet) ReportOnce("covers point at different plant sets; using " + activePlantSet.name);
+                else if (layerPlantSet != activePlantSet && layerPlantSet.name != activePlantSet.name) ReportOnce("covers point at different plant sets; using " + activePlantSet.name);
             }
         }
         foreach (KeyValuePair<Vector2Int, TerrainPalette> pair in gatheredTilePalettes)

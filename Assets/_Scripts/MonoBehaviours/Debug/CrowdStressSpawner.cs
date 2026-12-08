@@ -17,7 +17,7 @@ using UnityEngine.InputSystem;
 public class CrowdStressSpawner : MonoBehaviour
 {
     private const Key SpawnKey = Key.LeftBracket;
-    private const int UnitsPerBatch = 250;
+    public const int UnitsPerBatch = 250;
     private const int UnitsPerGridRow = 25;
     private const float MetresBetweenUnits = 1.5f;
     private const float MetresInFrontOfPlayer = 6f;
@@ -32,6 +32,8 @@ public class CrowdStressSpawner : MonoBehaviour
     }
 
     private static CrowdStressSpawner installedInstance;
+
+    public static CrowdStressSpawner Installed => installedInstance;
 
     private readonly List<CrowdSizeSamples> samplesByCrowdSize = new List<CrowdSizeSamples>();
     private readonly List<float> sortedScratch = new List<float>();
@@ -93,7 +95,7 @@ public class CrowdStressSpawner : MonoBehaviour
         GUI.Label(new Rect(20f, Screen.height - 90f, 900f, 24f), label);
     }
 
-    private void SpawnOneBatchAroundThePlayer()
+    public void SpawnOneBatchAroundThePlayer()
     {
         World world = World.DefaultGameObjectInjectionWorld;
         if (world == null || !world.IsCreated)
