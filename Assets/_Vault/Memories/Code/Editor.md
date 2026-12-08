@@ -150,6 +150,8 @@ layout every time. `Build` refuses to write when `PartSheetSet.FindFirstProblem`
 
 ## Part sheets: `ContentAuthoring/PartSheetAssemblyHost.cs` (2026-12-07)
 
+**0.74.0 addition:** `PreviewOptions` gives Skin / Hair swatches and a Zombie switch; the palettes are loaded by path because their `paletteType` fields do not match their names (Blood is typed Hair, HairColors is typed Shirts). A part's `unshaded` and `castsNoShadow` become the slot's `lit` and `castsNoShadow` (table row 1, third channel).
+
 The game's side of the toolkit's sheet assemblies: `FillSetFromAssembly` (assembly to `PartSheetSet`),
 `RenderPreview` (in-memory set, table, mesh and material drawn by a hidden camera), `Build` (names from the
 assembly name minus `_SheetAssembly`). Sheet kind is kept from the existing set or guessed from the texture name

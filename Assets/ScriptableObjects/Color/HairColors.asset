@@ -14,9 +14,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.Data::ColorPaletteSO
   paletteType: 5
   colors:
-  - {r: 0.12941177, g: 0.11372549, b: 0.11372549, a: 0}
-  - {r: 0.24705882, g: 0.15686275, b: 0.14901961, a: 0}
-  - {r: 0.32156864, g: 0.24313726, b: 0.24313726, a: 0}
-  - {r: 0.9137255, g: 0.8862745, b: 0.5764706, a: 0}
-  - {r: 0.8352941, g: 0.8352941, b: 0.8352941, a: 0}
-  - {r: 0.5254902, g: 0.26666668, b: 0.23921569, a: 0}
+  - color: {r: 0.12941177, g: 0.11372549, b: 0.11372549, a: 1}
+    hasAlternative: 0
+    alternative: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0.24705882, g: 0.15686275, b: 0.14901961, a: 1}
+    hasAlternative: 0
+    alternative: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0.32156864, g: 0.24313726, b: 0.24313726, a: 1}
+    hasAlternative: 0
+    alternative: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0.9137255, g: 0.8862745, b: 0.5764706, a: 1}
+    hasAlternative: 0
+    alternative: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0.8352941, g: 0.8352941, b: 0.8352941, a: 1}
+    hasAlternative: 0
+    alternative: {r: 0, g: 0, b: 0, a: 0}
+  - color: {r: 0.5254902, g: 0.26666668, b: 0.23921569, a: 1}
+    hasAlternative: 0
+    alternative: {r: 0, g: 0, b: 0, a: 0}

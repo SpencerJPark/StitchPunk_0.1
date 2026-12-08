@@ -1755,6 +1755,8 @@ Spec and numbers: `Tasks/Verification/A115_MergedVatGroupsAndRagdoll_Spec.md` se
 
 ## Sheet assemblies on the Assemblies tab (0.73.0, 2026-12-07, Unit Part Sheets U2)
 
+**0.74.0:** the canvas preview texture needs a depth buffer (24), or parts draw in part order and the list lies. `SheetAssemblyPreviewBar` shows the host's `PreviewOptions` over the canvas; values live in `SheetAssemblyAsset.previewOptionValues`. Lift field = `-depth * 1000`. Equal depths list with the later part on top, as the GPU draws them.
+
 - `Editor/SheetAssemblies/`: `SheetAssemblyAsset` (parts over flipbooks, a pose a view, six facings),
   canvas, inspector, list, facing picker. `CutoutAssembliesPanel` shows one kind at a time (`ShowKind`); both
   inspectors share one host element because a split view pane must be a single element.

@@ -19,6 +19,14 @@ namespace StitchPunk.Editor.ContentAuthoring
         private static readonly string[] FrameGroupNames = { "_SlotFramesA", "_SlotFramesB", "_SlotFramesC", "_SlotFramesD" };
         private static readonly string[] ColourNames = { "None", "Skin", "Hair", "Accent", "Second" };
 
+        // By path: the palettes' own type fields do not all match their names.
+        private const string SkinPalettePath = "Assets/ScriptableObjects/Color/SkinColors.asset";
+        private const string HairPalettePath = "Assets/ScriptableObjects/Color/HairColors.asset";
+        private const string BloodPalettePath = "Assets/ScriptableObjects/Color/Blood.asset";
+        private const int SkinPreviewOption = 0;
+        private const int HairPreviewOption = 1;
+        private const int ZombiePreviewOption = 2;
+
         private static PartSheetSet previewSet;
         private static Texture2D previewTable;
         private static Mesh previewMesh;
@@ -34,6 +42,79 @@ namespace StitchPunk.Editor.ContentAuthoring
         }
 
         public IReadOnlyList<string> ColourChannelNames => ColourNames;
+
+        public IReadOnlyList<SheetAssemblyPreviewOption> PreviewOptions
+        {
+            get
+            {
+                return new[]
+                {
+                    new SheetAssemblyPreviewOption { name = "Skin", swatches = PaletteSwatches(SkinPalettePath) },
+                    new SheetAssemblyPreviewOption { name = "Hair", swatches = PaletteSwatches(HairPalettePath) },
+                    new SheetAssemblyPreviewOption
+                    {
+                        name = "Zombie",
+                        tooltip = "Show the head as a zombie: the skin's zombie colour and the bloody mouth layer",
+                    },
+                };
+            }
+        }
+
+        private static Color[] PaletteSwatches(string palettePath)
+        {
+            ColorPaletteSO palette = AssetDatabase.LoadAssetAtPath<ColorPaletteSO>(palettePath);
+            if (palette == null || palette.colors == null)
+            {
+                return new Color[0];
+            }
+
+            Color[] swatches = new Color[palette.colors.Length];
+            for (int colourIndex = 0; colourIndex < swatches.Length; colourIndex++)
+            {
+                swatches[colourIndex] = palette.colors[colourIndex].color;
+            }
+
+            return swatches;
+        }
+
+        private static bool TryGetPaletteColour(string palettePath, int colourIndex, bool useAlternative, out Color colour)
+        {
+            ColorPaletteSO palette = AssetDatabase.LoadAssetAtPath<ColorPaletteSO>(palettePath);
+            if (palette == null || palette.colors == null || palette.colors.Length == 0)
+            {
+                colour = Color.white;
+                return false;
+            }
+
+            ColorVariation variation = palette.colors[Mathf.Clamp(colourIndex, 0, palette.colors.Length - 1)];
+            colour = useAlternative && variation.hasAlternative ? variation.alternative : variation.color;
+            colour.a = 1f;
+            return true;
+        }
+
+        private static void ApplyPreviewOptions(Material material, SheetAssemblyAsset assembly)
+        {
+            bool isZombie = assembly.PreviewOptionValue(ZombiePreviewOption) != 0;
+            if (TryGetPaletteColour(SkinPalettePath, assembly.PreviewOptionValue(SkinPreviewOption), isZombie, out Color skinColour))
+            {
+                material.SetColor("_BaseColor", skinColour);
+            }
+
+            if (TryGetPaletteColour(HairPalettePath, assembly.PreviewOptionValue(HairPreviewOption), isZombie, out Color hairColour))
+            {
+                material.SetColor("_HairColor", hairColour);
+            }
+
+            Color bloodColour = material.GetColor("_SecondaryColor");
+            if (TryGetPaletteColour(BloodPalettePath, 0, false, out Color paletteBloodColour))
+            {
+                bloodColour = paletteBloodColour;
+            }
+
+            // Alpha is the layer's strength: the bloody mouth shows on a zombie only.
+            bloodColour.a = isZombie ? 1f : 0f;
+            material.SetColor("_SecondaryColor", bloodColour);
+        }
 
         public static string SetPathFor(string assemblyName)
         {
@@ -67,12 +148,6 @@ namespace StitchPunk.Editor.ContentAuthoring
                 {
                     keptKindByTexture[set.sheets[sheetIndex].texture] = set.sheets[sheetIndex].kind;
                 }
-            }
-
-            Dictionary<string, bool> keptLitBySlotName = new Dictionary<string, bool>();
-            for (int slotIndex = 0; slotIndex < set.slots.Length; slotIndex++)
-            {
-                keptLitBySlotName[set.slots[slotIndex].name] = set.slots[slotIndex].lit;
             }
 
             List<Texture2DArray> sheetTextures = new List<Texture2DArray>();
@@ -109,7 +184,8 @@ namespace StitchPunk.Editor.ContentAuthoring
                     : PartSheetVariantSource.RandomAtDesign;
                 slot.clipDriven = slot.statesPerVariant > 1;
                 slot.canBeEmpty = part.canBeEmpty;
-                slot.lit = keptLitBySlotName.TryGetValue(part.name, out bool keptLit) ? keptLit : true;
+                slot.lit = !part.unshaded;
+                slot.castsNoShadow = part.castsNoShadow;
                 slots[partIndex] = slot;
             }
 
@@ -227,6 +303,8 @@ namespace StitchPunk.Editor.ContentAuthoring
             {
                 previewMaterial.CopyPropertiesFromMaterial(builtMaterial);
             }
+
+            ApplyPreviewOptions(previewMaterial, assembly);
 
             for (int sheetIndex = 0; sheetIndex < PartSheetSet.MaximumSheetCount; sheetIndex++)
             {
@@ -420,6 +498,8 @@ namespace StitchPunk.Editor.ContentAuthoring
                         ? SheetAssemblyLookSource.SetByGame
                         : SheetAssemblyLookSource.RandomPerCharacter,
                     previewLook = previewLook,
+                    unshaded = !slot.lit,
+                    castsNoShadow = slot.castsNoShadow,
                 });
             }
 

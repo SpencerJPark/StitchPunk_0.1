@@ -3012,3 +3012,76 @@
     border-width: 3px;
     border-color: var(--toolkit-color-selected);
 }
+
+/* Preview colours over the sheet canvas. */
+.sheet-assembly-preview-bar {
+    position: absolute;
+    left: 44px;
+    top: 8px;
+    flex-direction: row;
+    align-items: center;
+    padding: 3px 6px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: var(--toolkit-color-box-border);
+    background-color: var(--unity-colors-window-background);
+}
+
+.sheet-assembly-preview-group {
+    flex-direction: row;
+    align-items: center;
+    margin-right: 10px;
+}
+
+.sheet-assembly-preview-label {
+    font-size: var(--toolkit-text-meta);
+    margin-right: 4px;
+}
+
+.sheet-assembly-preview-swatch {
+    width: 14px;
+    height: 14px;
+    margin-right: 2px;
+    border-radius: 7px;
+    border-width: 2px;
+    border-color: var(--unity-colors-window-background);
+}
+
+.sheet-assembly-preview-swatch:hover {
+    border-color: var(--toolkit-color-box-border);
+}
+
+.sheet-assembly-preview-swatch--chosen,
+.sheet-assembly-preview-swatch--chosen:hover {
+    border-color: var(--toolkit-color-accent);
+}
+
+.sheet-assembly-preview-switch {
+    margin: 0;
+    padding: 1px 8px;
+    font-size: var(--toolkit-text-meta);
+}
+
+.sheet-assembly-preview-switch--on {
+    background-color: var(--toolkit-color-selected);
+}
+
+.sheet-assembly-light-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.sheet-assembly-light-row > .unity-toggle {
+    margin-right: 10px;
+}
+
+/* Turn and Lift share one row, so their labels hug the text. */
+.sheet-assembly-turn-field {
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.sheet-assembly-turn-field > .unity-label {
+    min-width: 30px;
+    width: 30px;
+}

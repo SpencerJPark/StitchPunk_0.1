@@ -117,7 +117,7 @@ Shader "StitchPunk/Units/PartSheet"
         #endif
 
         // Table rows, one column a slot. Must match PartSheetLayoutTable in PartSheetSet.cs.
-        // Row 0: sheet, kind, tint role, lit. Row 1: layers per variant, drawings per variant.
+        // Row 0: sheet, kind, tint role, lit. Row 1: layers per variant, drawings per variant, casts no shadow.
         // Row 2 + 2 * view: centre xy, size xy (negative width = flipped).
         // Row 3 + 2 * view: depth, drawing, turn in radians.
         static const int PartSheetFirstViewRow = 2;
@@ -363,7 +363,9 @@ Shader "StitchPunk/Units/PartSheet"
             #else
                 positionCS.z = max(positionCS.z, UNITY_NEAR_CLIP_VALUE);
             #endif
-                OUT.positionCS = positionCS;
+                // A slot that casts no shadow is thrown outside the shadow map.
+                float castsNoShadow = LOAD_TEXTURE2D_LOD(_SlotLayoutTable, int2((int)round(IN.slot.x), 1), 0).z;
+                OUT.positionCS = castsNoShadow > 0.5 ? float4(2.0, 2.0, 2.0, 1.0) : positionCS;
                 return OUT;
             }
 

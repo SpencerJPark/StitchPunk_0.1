@@ -61,6 +61,9 @@ public struct PartSheetSlot
     [Tooltip("Off for parts drawn without shadow or shading (eyes).")]
     public bool lit;
 
+    [Tooltip("On for a part that throws no shadow.")]
+    public bool castsNoShadow;
+
     public int LayersPerVariant => Mathf.Max(1, statesPerVariant) * Mathf.Max(1, drawingsPerVariant);
 }
 
@@ -226,7 +229,8 @@ public static class PartSheetLayoutTable
             PartSheetSlot slot = set.slots[slotIndex];
             pixels[SlotConstantsRow * Width + slotIndex] = new Color(
                 slot.sheetIndex, (int)set.sheets[slot.sheetIndex].kind, (int)slot.tintRole, slot.lit ? 1f : 0f);
-            pixels[SlotBlockRow * Width + slotIndex] = new Color(slot.LayersPerVariant, Mathf.Max(1, slot.drawingsPerVariant), 0f, 0f);
+            pixels[SlotBlockRow * Width + slotIndex] = new Color(
+                slot.LayersPerVariant, Mathf.Max(1, slot.drawingsPerVariant), slot.castsNoShadow ? 1f : 0f, 0f);
 
             for (int viewIndex = 0; viewIndex < set.views.Length; viewIndex++)
             {

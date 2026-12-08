@@ -346,7 +346,8 @@ namespace DotsAnimationToolkit.Editor
             if (renderTexture == null || renderTexture.width != textureWidth || renderTexture.height != textureHeight)
             {
                 ReleaseRenderTexture();
-                renderTexture = new RenderTexture(textureWidth, textureHeight, 0, RenderTextureFormat.ARGB32);
+                // Without a depth buffer the parts draw in part order, not by their depth.
+                renderTexture = new RenderTexture(textureWidth, textureHeight, 24, RenderTextureFormat.ARGB32);
                 renderTexture.hideFlags = HideFlags.DontSave;
                 renderImage.image = renderTexture;
             }
@@ -416,7 +417,7 @@ namespace DotsAnimationToolkit.Editor
             partsInDrawOrder.Sort((int leftIndex, int rightIndex) =>
             {
                 int depthComparison = view.poses[rightIndex].depth.CompareTo(view.poses[leftIndex].depth);
-                return depthComparison != 0 ? depthComparison : rightIndex.CompareTo(leftIndex);
+                return depthComparison != 0 ? depthComparison : leftIndex.CompareTo(rightIndex);
             });
             for (int orderIndex = 0; orderIndex < partsInDrawOrder.Count; orderIndex++)
             {
@@ -469,7 +470,7 @@ namespace DotsAnimationToolkit.Editor
             partsUnderPointer.Sort((int leftIndex, int rightIndex) =>
             {
                 int depthComparison = view.poses[leftIndex].depth.CompareTo(view.poses[rightIndex].depth);
-                return depthComparison != 0 ? depthComparison : leftIndex.CompareTo(rightIndex);
+                return depthComparison != 0 ? depthComparison : rightIndex.CompareTo(leftIndex);
             });
         }
 

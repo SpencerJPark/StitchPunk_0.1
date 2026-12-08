@@ -8,6 +8,19 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.74.0] — Sheet assembly preview colours, lift and light
+
+### Added
+- `ISheetAssemblyHost.PreviewOptions`: the project names swatch rows and switches (skin colour, zombie) that
+  show over the sheet canvas and change the preview only. **A host must now implement this property.**
+- A part's **Lift** (how far it sits in front of the character's plane, per view) beside Turn, and
+  **Shaded** / **Casts shadow** switches a part.
+
+### Fixed
+- The sheet canvas preview had no depth buffer, so parts drew in part order instead of by depth and the
+  part list disagreed with the picture.
+- Parts on one plane now list in the order they draw (the later part on top).
+
 ## [0.73.0] — Sheet assemblies on the Assemblies tab
 
 ### Added

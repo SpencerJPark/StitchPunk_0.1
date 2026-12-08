@@ -31,6 +31,12 @@ namespace DotsAnimationToolkit.Editor
 
         [Tooltip("The look shown while posing. Not saved into the built character.")]
         public int previewLook;
+
+        [Tooltip("Drawn flat: no shading and no shadow falls on it (eyes).")]
+        public bool unshaded;
+
+        [Tooltip("This part throws no shadow.")]
+        public bool castsNoShadow;
     }
 
     [Serializable]
@@ -90,6 +96,24 @@ namespace DotsAnimationToolkit.Editor
         public List<SheetAssemblyPart> parts = new List<SheetAssemblyPart>();
         public List<SheetAssemblyView> views = new List<SheetAssemblyView>();
         public SheetAssemblyFacing[] facings = NewUnposedFacings();
+
+        [Tooltip("The host's preview choices, by option order. Not saved into the built character.")]
+        public List<int> previewOptionValues = new List<int>();
+
+        public int PreviewOptionValue(int optionIndex)
+        {
+            return optionIndex >= 0 && optionIndex < previewOptionValues.Count ? previewOptionValues[optionIndex] : 0;
+        }
+
+        public void SetPreviewOptionValue(int optionIndex, int value)
+        {
+            while (previewOptionValues.Count <= optionIndex)
+            {
+                previewOptionValues.Add(0);
+            }
+
+            previewOptionValues[optionIndex] = value;
+        }
 
         private static SheetAssemblyFacing[] NewUnposedFacings()
         {

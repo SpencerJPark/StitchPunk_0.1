@@ -18,6 +18,7 @@ namespace DotsAnimationToolkit.Editor
 
         private const float PartThumbnailSize = 28f;
         private const float DrawingThumbnailSize = 40f;
+        private const float LiftUnitsPerPosedUnit = 1000f;
         private const string TrimmedSuffixArray = "Array";
         private const string TrimmedSuffixSdfArray = "SdfArray";
         private const string TrimmedSuffixFlipbook = "_Flipbook";
@@ -37,6 +38,9 @@ namespace DotsAnimationToolkit.Editor
         private readonly VisualElement flipTurnRow;
         private readonly Button flipButton;
         private readonly FloatField turnField;
+        private readonly FloatField liftField;
+        private readonly Toggle shadedToggle;
+        private readonly Toggle castsShadowToggle;
         private readonly Label lookLabel;
         private readonly PopupField<string> colourField;
         private readonly Toggle canBeEmptyToggle;
@@ -96,6 +100,13 @@ namespace DotsAnimationToolkit.Editor
             turnField.AddToClassList("sheet-assembly-turn-field");
             turnField.RegisterValueChangedCallback((ChangeEvent<float> changeEvent) => ChangeTurn(changeEvent.newValue));
             flipTurnRow.Add(turnField);
+            liftField = new FloatField("Lift");
+            liftField.tooltip = "How far this part sits in front of the plane the character is drawn on, in thousandths of a unit. "
+                + "Parts with the same lift share one plane. A bigger gap shows as a shadow and as a shift when the camera tilts.";
+            liftField.AddToClassList("sheet-assembly-turn-field");
+            liftField.isDelayed = true;
+            liftField.RegisterValueChangedCallback((ChangeEvent<float> changeEvent) => ChangeLift(changeEvent.newValue));
+            flipTurnRow.Add(liftField);
             detailArea.Add(flipTurnRow);
 
             VisualElement lookStepper = new VisualElement();
@@ -110,6 +121,18 @@ namespace DotsAnimationToolkit.Editor
             colourField = new PopupField<string>(new List<string>(DefaultColourChannelNames), 0);
             colourField.RegisterValueChangedCallback((ChangeEvent<string> changeEvent) => ChangeColourChannel(colourField.index));
             detailArea.Add(ToolkitChrome.MakePropertyRow("Colour", colourField, "Which of the character's colours tints this part"));
+
+            VisualElement lightRow = new VisualElement();
+            lightRow.AddToClassList("sheet-assembly-light-row");
+            shadedToggle = new Toggle { text = "Shaded" };
+            shadedToggle.tooltip = "Off draws the part flat: no shading, and no shadow falls on it (eyes)";
+            shadedToggle.RegisterValueChangedCallback((ChangeEvent<bool> changeEvent) => ChangeShaded(changeEvent.newValue));
+            lightRow.Add(shadedToggle);
+            castsShadowToggle = new Toggle { text = "Shadow" };
+            castsShadowToggle.tooltip = "Off stops this part throwing a shadow on the parts behind it and on the ground";
+            castsShadowToggle.RegisterValueChangedCallback((ChangeEvent<bool> changeEvent) => ChangeCastsShadow(changeEvent.newValue));
+            lightRow.Add(castsShadowToggle);
+            detailArea.Add(ToolkitChrome.MakePropertyRow("Light", lightRow, "How light treats this part in the game"));
 
             canBeEmptyToggle = new Toggle();
             canBeEmptyToggle.RegisterValueChangedCallback((ChangeEvent<bool> changeEvent) => ChangeCanBeEmpty(changeEvent.newValue));
@@ -342,7 +365,8 @@ namespace DotsAnimationToolkit.Editor
                 order.Sort((int left, int right) =>
                 {
                     int depthComparison = view.poses[left].depth.CompareTo(view.poses[right].depth);
-                    return depthComparison != 0 ? depthComparison : left.CompareTo(right);
+                    // On one plane the later part draws on top, as the graphics card does it.
+                    return depthComparison != 0 ? depthComparison : right.CompareTo(left);
                 });
             }
 
@@ -663,6 +687,7 @@ namespace DotsAnimationToolkit.Editor
                 RebuildDrawingStrip(part, pose);
                 flipButton.EnableInClassList("sheet-assembly-flip--on", pose.flipped);
                 turnField.SetValueWithoutNotify(Mathf.Round(pose.rotationDegrees * 10f) / 10f);
+                liftField.SetValueWithoutNotify(Mathf.Round(-pose.depth * LiftUnitsPerPosedUnit * 100f) / 100f);
             }
 
             int lookCount = Mathf.Max(1, part.flipbook.texture.depth / part.flipbook.LayersPerLook);
@@ -676,6 +701,8 @@ namespace DotsAnimationToolkit.Editor
             colourField.SetValueWithoutNotify(channelChoices[channelIndex]);
 
             canBeEmptyToggle.SetValueWithoutNotify(part.canBeEmpty);
+            shadedToggle.SetValueWithoutNotify(!part.unshaded);
+            castsShadowToggle.SetValueWithoutNotify(!part.castsNoShadow);
             ToolkitChrome.SetSegmentedSelection(lookSourceControl, (int)part.lookSource);
         }
 
@@ -738,6 +765,39 @@ namespace DotsAnimationToolkit.Editor
             }
 
             Edit("Turn Part", () => pose.rotationDegrees = degrees);
+        }
+
+        private void ChangeLift(float lift)
+        {
+            SheetAssemblyPose pose = PoseFor(selectedPartIndex);
+            if (pose == null)
+            {
+                return;
+            }
+
+            Edit("Change Part Lift", () => pose.depth = -lift / LiftUnitsPerPosedUnit);
+        }
+
+        private void ChangeShaded(bool shaded)
+        {
+            SheetAssemblyPart part = SelectedPart();
+            if (part == null || part.unshaded == !shaded)
+            {
+                return;
+            }
+
+            Edit("Change Part Shading", () => part.unshaded = !shaded);
+        }
+
+        private void ChangeCastsShadow(bool castsShadow)
+        {
+            SheetAssemblyPart part = SelectedPart();
+            if (part == null || part.castsNoShadow == !castsShadow)
+            {
+                return;
+            }
+
+            Edit("Change Part Shadow", () => part.castsNoShadow = !castsShadow);
         }
 
         private void StepLook(int direction)

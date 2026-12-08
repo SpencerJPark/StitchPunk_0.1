@@ -29,6 +29,7 @@ namespace DotsAnimationToolkit.Editor
         private readonly SheetAssemblyCanvasElement sheetCanvas;
         private readonly SheetAssemblyInspector sheetInspector;
         private readonly SheetAssemblyFacingPicker facingPicker;
+        private readonly SheetAssemblyPreviewBar previewBar;
         private readonly CoverPaneSplitView sidebarSplit;
         private readonly ToolbarToggle sidebarFoldToggle;
         private CutoutAssemblyAsset activeAssembly;
@@ -106,6 +107,10 @@ namespace DotsAnimationToolkit.Editor
             facingPicker.AddToClassList("sheet-assembly-facing-picker--on-viewport");
             facingPicker.FacingPicked += SetActiveFacing;
             viewportFrame.Overlay.Add(facingPicker);
+
+            previewBar = new SheetAssemblyPreviewBar { name = "assemblies-preview-bar" };
+            previewBar.PreviewChanged += () => sheetCanvas.RefreshPreview();
+            viewportFrame.Overlay.Add(previewBar);
 
             viewportFrame.AddRailButton(
                 "d_ViewToolZoom",
@@ -216,6 +221,7 @@ namespace DotsAnimationToolkit.Editor
             sheetCanvas.SetAssembly(sheetAssembly);
             sheetInspector.SetAssembly(sheetAssembly);
             facingPicker.SetAssembly(sheetAssembly);
+            previewBar.SetAssembly(sheetAssembly);
             assemblyNameLabel.text = sheetAssembly.name;
             viewportFrame.ShowEmptyState(false);
             SetActiveFacing(0);
@@ -229,6 +235,7 @@ namespace DotsAnimationToolkit.Editor
             sheetCanvas.style.display = isSheetAssembly ? DisplayStyle.Flex : DisplayStyle.None;
             sheetInspector.style.display = isSheetAssembly ? DisplayStyle.Flex : DisplayStyle.None;
             facingPicker.style.display = isSheetAssembly ? DisplayStyle.Flex : DisplayStyle.None;
+            previewBar.style.display = isSheetAssembly ? DisplayStyle.Flex : DisplayStyle.None;
             // Posing needs the canvas wide, so a sheet assembly opens with the list folded unless the owner unfolded it.
             SetSidebarFolded(isSheetAssembly && EditorPrefs.GetBool(SidebarFoldedForSheetsPrefsKey, true), false);
         }

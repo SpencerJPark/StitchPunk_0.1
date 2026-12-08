@@ -493,6 +493,29 @@ white circles; they read, but they do not say which way the character faces.
 **Owner next: pose the head** (steps given in the session). Then Phase 2 data: `PartSheetViewSystem`,
 components, facing writes.
 
+### U2 follow-up: draw order, preview colours, lift and light (2026-12-07, toolkit 0.74.0)
+
+Owner feedback after first use (10 parts posed, eyes, eyebrows and mouth included).
+
+- **Draw order fault fixed.** The canvas preview texture had no depth buffer, so parts drew in part order, not
+  by depth; the mustache drew over the nose though listed under it. The texture now has one. Parts on one
+  plane list in the order they draw (later part on top).
+- **Preview colours.** `ISheetAssemblyHost.PreviewOptions`: the game gives Skin and Hair swatch rows (from the
+  palettes) and a Zombie switch (skin's zombie colour, bloody mouth layer at full strength). Shown over the
+  canvas; kept on the assembly; preview only.
+- **Lift.** A field beside Turn: the part's distance in front of the character's plane, in thousandths of a
+  unit, a view. Same lift = same plane. The list arrows still swap order.
+- **Light.** Two switches a part: Shaded (off = flat, takes no shadow; replaces the kept-by-name lit flag) and
+  Shadow (off = casts none). Carried in table row 1, third channel (1 = casts none), so old tables still cast.
+- **Checked:** captures in `Captures/UnitPartSheets/U2b/` (zombie + skin + hair; eyes with shadow off);
+  conformance + slice tests 20/20. **Not checked:** the shadow switch in Play; the Lift field by hand.
+- **Data fault found:** `HairColors.asset` was saved in an old shape and loaded as six blacks; its six colours
+  are restored. Still wrong and left for the owner: `Blood.asset` is typed Hair and `HairColors.asset` is typed
+  Shirts, while parts ask for Blood (3) and Hair (4).
+- Eyes, eyebrows and mouth are now in the owner's assembly ahead of Phase 4; nothing stops a still pose, but
+  their clip-driven state is not previewed yet.
+
+
 ## Open decisions
 
 - [x] **UPS-Q1** Owner, 2026-12-07: 16 slots and 8 sheets per object is the right size. Do not raise either.
