@@ -243,25 +243,46 @@ curve can only be read by running the scorer, and the Crowd tier exists to not r
 **ST-D8 (owner). Only heroes and story NPCs own a home and a post.**
 **ST-D9 (mine). Schedules run on the shared `WorldClock`.** Nothing else keeps time.
 
-### 5.3a Filler recycling
+### 5.3a Roles and the self-balancing city (owner, 2026-12-08)
 
-A district carries the crowd it should hold, and fillers are pooled bodies that keep it topped up.
+The owner's words: "Units get shopper or fisher men ext... Cities become self balancing then trying to fill
+their archetypes. Hero ones stay the same for consistency until killed, the rest are loose."
+
+An archetype is a **role**: shopper, fisherman, factory worker, old person, vendor. A role is one
+`CitizenRoleSO` (baked into the `ScheduleLibrary` blob beside its schedule): the schedule, the kinds of spot
+it prefers (a fisherman wants fishing spots, a shopper wants stalls), its look tags for the random design,
+and whether it is a hero role.
+
+A district lists the roles it wants and how many of each. One system counts who is alive in each role and
+fills whichever role is furthest below its quota. That is the whole balancing rule.
 
 ```csharp
-public struct DistrictPopulation : IComponentData
+public struct DistrictRoleQuota : IBufferElementData
 {
-    public int targetFillerCount;                 // scaled by the block table below and by the platform tier
-    public BlobAssetReference<DistrictPopulationBlob> blob;   // archetype weights, density per ScheduleBlock
+    public byte roleIndex;
+    public int wantedCount;        // scaled by time of day (the role's schedule) and by the platform tier
+    public int liveCount;          // rebuilt by FillerPopulationSystem each pass
+    public int heroWorkSpotId;     // hero roles only: the post this slot is tied to, else 0
 }
 ```
+
+- **Filler roles are loose.** Who fills a slot does not matter and changes all day through recycling.
+- **Hero roles hold one fixed person.** A hero slot is a quota of one tied to a post. While its hero lives,
+  the slot is full and nothing touches it; the same face runs the same stall every day and is saved.
+- **A killed or zombified hero opens its slot.** After `heroReplacementDelayDays` the district fills it with
+  a new person (new design, new save record) who takes over the post. (My reading of "until killed"; it
+  replaces my earlier call that the post stays empty.)
+- **Story NPCs are outside the quotas.** They are placed by hand and never replaced.
+
+### 5.3b Filler recycling
 
 - **Leaving:** a filler is recycled when it walks into a `hidesOccupant` door, passes a town gate, or has been
   outside the camera's view and beyond the Puppet radius for `fillerRecycleDelaySeconds`. It goes through the
   existing `Despawn` funnel into its pool. Fillers never use the abstract tier.
-- **Returning:** `FillerPopulationSystem` (`SpawnSystemGroup`) compares each loaded district's live count with
-  its target for the current block and respawns from the pool at a door, gate or off-screen street end. Each
-  return gets a fresh `ChangeDesignRequest` (random parts and palette) and an archetype drawn from the
-  district's weights, so nobody recognises the same person twice.
+- **Returning:** `FillerPopulationSystem` (`SpawnSystemGroup`) finds the role furthest below its quota in each
+  loaded district and respawns a pooled body into it at a door, gate or off-screen street end. Each return
+  gets a fresh `ChangeDesignRequest` (random parts and palette from the role's look tags), so nobody
+  recognises the same person twice.
 - **At the far view** nothing is off screen, so doors and gates are the only places bodies come and go. That
   is why homes with doors are on the list in 5.2 even though fillers do not live in them.
 - **Killed or zombified:** the body stays in the world as a corpse or a minion and no longer counts toward the
@@ -297,7 +318,7 @@ New, `Assets/_Scripts/`:
 - `Systems/CrowdLifeSystemGroup/CrowdActivitySystem.cs`, `.../CameraAttentionSystem.cs`
 - `Systems/PostBakingSystemGroup/ScheduleLibraryBakingSystem.cs`
 - `Systems/SpawnSystemGroup/FillerPopulationSystem.cs`, `Authoring/AI/DistrictPopulationAuthoring.cs`,
-  `Components/AI/PopulationComponents.cs` (`Citizen`, `DistrictPopulation`, `Immortal`)
+  `Components/AI/PopulationComponents.cs` (`Citizen`, `DistrictRoleQuota`, `Immortal`), `Data/SOs/CitizenRoleSO.cs`
 - `Utils/ScheduleQuery.cs`, `Utils/SimulationTierRules.cs` (the pure rank and radius maths, tested)
 
 Edited: `InteractionSO.cs`, `InteractionBlobs.cs` and its baking system, `InteractionAuthoring.cs`,
@@ -319,7 +340,7 @@ bridge, `EntityLibraries.cs`. Package: `Movement` (`collisionMode`), `UnitMoverS
 4. **Movement cuts** chosen in Phase 0, with the wall invariant test.
 5. **Interaction data.** The four new fields, `InteractionSpotId` and registry, `ScheduleLibrary`, `Citizen`,
    `Resident`, `ScheduleAwarenessSystem`, and the first assets of each of the six kinds.
-6. **Filler recycling.** `DistrictPopulation`, `FillerPopulationSystem`, door and gate recycling with a
+6. **Roles and recycling.** `CitizenRoleSO`, `DistrictRoleQuota`, `FillerPopulationSystem`, door and gate recycling with a
    randomised design on return, the `Immortal` tag.
 7. **Shepherds and hero doors.** `CrowdGroupAuthoring` on `Horde`; heroes parking indoors through the
    abstract tier.
@@ -338,7 +359,7 @@ Counted, in the Phase 8 scene and the 300-unit Phase 0 scene:
 - No Crowd unit ever stands in a wall cell (the invariant test).
 - A hero promoted at 10:00 is at or walking to its work post; at 23:00 it is absent and its home door is
   occupied.
-- A district's live filler count stays within 10% of its target through a full day, and through killing a
+- Every role in a district stays within 10% of its quota through a full day, and through killing a
   third of the street.
 - A recycled filler never returns with the design it left with (checked on 200 recycles).
 
@@ -360,7 +381,8 @@ promotion (PlayMode, manual `World`), the wall invariant (PlayMode).
 Mine, recorded:
 
 - [x] ST-D9 schedules on `WorldClock`.
-- [x] A dead or zombified hero stays that way in the save, and its post stays empty.
+- [x] A dead or zombified hero stays that way in the save; its slot is refilled by a new person after a delay
+  (section 5.3a).
 - [ ] ST-D7 which movement cuts are built, after Phase 0.
 
 The owner's:
