@@ -3126,3 +3126,23 @@
     font-size: var(--toolkit-text-meta);
     margin-top: 4px;
 }
+
+/* Textures tab: one image in the big view. */
+.texture-viewer {
+    flex-grow: 1;
+    min-height: 0;
+    margin-top: 8px;
+}
+
+.texture-viewer-image {
+    flex-grow: 1;
+    min-height: 0;
+    border-width: 1px;
+    border-color: var(--toolkit-divider);
+    background-color: var(--unity-colors-button-background);
+}
+
+.texture-viewer-detail {
+    flex-shrink: 0;
+    margin-top: 4px;
+}

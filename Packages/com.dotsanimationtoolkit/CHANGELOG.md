@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sheet gets a flipbook with the source's layout, read as a distance field.
   The button opens a compare window first: one frame as drawn beside the same frame as a distance field at the
   chosen source kind and size, with nothing written until Bake is pressed.
+- The Flipbooks tab is now **Textures**, with three lists in the order of work: Images (every image in the project),
+  Textures (every array, plus images marked with Use as texture or baked here) and Flipbooks (flipbooks only; a texture
+  becomes one with Make flipbook). An image opens in a large viewer; a texture shows its layers.
 - A **State** strip for a part whose sheet has states (blink steps, mouth shapes): click one to preview it.
 
 ### Fixed

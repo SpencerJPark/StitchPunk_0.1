@@ -154,6 +154,12 @@ namespace DotsAnimationToolkit.Editor
             return flipbook;
         }
 
+        public static FlipbookAsset FindFlipbookForArray(Texture2DArray array)
+        {
+            string arrayAssetPath = array != null ? AssetDatabase.GetAssetPath(array) : null;
+            return string.IsNullOrEmpty(arrayAssetPath) ? null : FindFlipbookWrappingArrayPath(arrayAssetPath);
+        }
+
         private static FlipbookAsset FindFlipbookWrappingArrayPath(string arrayAssetPath)
         {
             string[] existingFlipbookGuids = AssetDatabase.FindAssets("t:FlipbookAsset");

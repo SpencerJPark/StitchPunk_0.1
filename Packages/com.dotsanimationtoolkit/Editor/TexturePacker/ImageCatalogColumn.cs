@@ -56,6 +56,9 @@ namespace DotsAnimationToolkit.Editor
 
         public VisualElement HeaderActions => headerActions;
 
+        // The first selected image, or null when the selection empties.
+        public event Action<ImageCatalogEntry> SelectionChanged;
+
         public IReadOnlyList<ImageCatalogEntry> SelectedEntries => GetSelectedEntries();
 
         public ImageCatalogColumn()
@@ -101,6 +104,11 @@ namespace DotsAnimationToolkit.Editor
             imagesListView.AddToClassList("toolkit-list-surface");
             imagesListView.itemsSource = filteredImages;
             imagesListView.RegisterCallback<KeyDownEvent>(OnImagesListKeyDown);
+            imagesListView.selectionChanged += _ =>
+            {
+                List<ImageCatalogEntry> selectedEntries = GetSelectedEntries();
+                SelectionChanged?.Invoke(selectedEntries.Count > 0 ? selectedEntries[0] : null);
+            };
             Add(imagesListView);
 
             emptyListSurface = new ToolkitEmptyListSurface("images-empty", imagesListView);

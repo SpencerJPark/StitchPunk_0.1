@@ -19,6 +19,19 @@ namespace DotsAnimationToolkit.Editor
 
         private readonly FlipbookCatalogColumn catalog;
         private readonly ImageCatalogColumn images;
+        private readonly FlipbookCatalogColumn textureCatalog;
+        private readonly CatalogSidebarElement sidebar;
+        private readonly TextureViewerElement textureViewer;
+        private readonly Button useAsTextureButton;
+        private Texture2D viewedImage;
+
+        private const string ImagesModeName = "images";
+        private const string TexturesModeName = "textures";
+        private const string FlipbooksModeName = "flipbooks";
+        private const string ImportedFlipbookHint =
+            "Imported array: Unity's importer owns the layers. Set the sheet layout and names here and Save keeps them, or press Make editable to reorder, remove and bake.";
+        private const string BareTextureHint =
+            "A texture cut into layers. Press Make flipbook to give it looks, states and frame names.";
         private readonly FlipbookFramesColumn frames;
         private readonly FlipbookPreviewElement preview;
         private readonly FlipbookBaker baker = new FlipbookBaker();
@@ -75,15 +88,19 @@ namespace DotsAnimationToolkit.Editor
         {
             style.flexGrow = 1f;
 
-            catalog = new FlipbookCatalogColumn();
+            catalog = new FlipbookCatalogColumn(FlipbookCatalogRows.FlipbooksOnly);
             catalog.FlipbookSelected += OnFlipbookSelected;
-            catalog.ArraySelected += OnArraySelected;
+
+            textureCatalog = new FlipbookCatalogColumn(FlipbookCatalogRows.TexturesOnly);
+            textureCatalog.ArraySelected += OnArraySelected;
+            textureCatalog.TextureSelected += ShowImage;
             catalog.NewRequested += OnNewRequested;
             catalog.FlipbookRenameRequested += OnFlipbookRenameRequested;
             catalog.FlipbookDeleteRequested += OnFlipbookDeleteRequested;
 
             images = new ImageCatalogColumn();
             images.ImagesActivated += OnImagesActivated;
+            images.SelectionChanged += OnImageSelectionChanged;
             Button bakeImagesDistanceFieldButton = ToolkitChrome.MakeIconSquare(
                 OpenBakeDistanceFieldMenuForSelectedImages, "d_PreTextureAlpha",
                 "Bake the selected images to distance fields. Each is saved beside its image with Sdf in the name.");
@@ -93,10 +110,12 @@ namespace DotsAnimationToolkit.Editor
             // FlipbookCatalogColumn's own options.title is non-empty ("Flipbooks"), so its
             // internal header already carries HeaderActions once; the sidebar mode header renders
             // the same HeaderActions a second time above it.
-            CatalogSidebarElement sidebar = new CatalogSidebarElement { name = "flipbooks-sidebar" };
-            sidebar.AddMode("flipbooks", "Flipbooks", catalog, catalog.HeaderActions);
-            sidebar.AddMode("images", "Images", images, images.HeaderActions);
-            sidebar.SetMode("flipbooks");
+            // Left to right is the order of work: a raw image, a texture made from it, a flipbook made from that.
+            sidebar = new CatalogSidebarElement { name = "flipbooks-sidebar" };
+            sidebar.AddMode(ImagesModeName, "Images", images, images.HeaderActions);
+            sidebar.AddMode(TexturesModeName, "Textures", textureCatalog, textureCatalog.HeaderActions);
+            sidebar.AddMode(FlipbooksModeName, "Flipbooks", catalog, catalog.HeaderActions);
+            sidebar.SetMode(FlipbooksModeName);
 
             frames = new FlipbookFramesColumn();
             frames.FramesChanged += OnFramesChanged;
@@ -187,12 +206,16 @@ namespace DotsAnimationToolkit.Editor
                 OpenBakeDistanceFieldMenuForLoadedFlipbook, "d_PreTextureAlpha",
                 "Compare this sheet with a distance-field copy at a size you pick, then bake the copy beside it with the same layout.", "Bake SDF");
             bakeDistanceFieldButton.name = "flipbooks-bake-distance-field-button";
+            useAsTextureButton = ToolkitChrome.MakeSecondaryAction(
+                ToggleViewedImageIsTexture, "d_Toolbar Plus",
+                "List this image under Textures. It stays the same file; nothing is copied.", "Use as texture");
+            useAsTextureButton.name = "flipbooks-use-as-texture-button";
+            headerActions.Add(useAsTextureButton);
             headerActions.Add(bakeDistanceFieldButton);
             headerActions.Add(bakeButton);
             headerActions.Add(saveButton);
 
-            importedHintLabel = ToolkitChrome.MakeHint(
-                "Imported array: Unity's importer owns the layers. Set the sheet layout and names here and Save keeps them, or press Make editable to reorder, remove and bake.");
+            importedHintLabel = ToolkitChrome.MakeHint(ImportedFlipbookHint);
             importedHintLabel.name = "flipbook-imported-hint";
             importedHintLabel.style.display = DisplayStyle.None;
             importedHintLabel.style.flexShrink = 0f;
@@ -286,8 +309,11 @@ namespace DotsAnimationToolkit.Editor
             flipbookContent.Add(outputCard);
 
             noFlipbookEmptyState = ToolkitChrome.MakeEmptyState(
-                "flipbooks-empty-state", "No flipbook selected",
-                "Pick a flipbook on the left, or create one from images.", "New flipbook", OnNewRequested);
+                "flipbooks-empty-state", "Nothing selected",
+                "Pick an image, a texture or a flipbook on the left, or create a flipbook from images.", "New flipbook", OnNewRequested);
+
+            textureViewer = new TextureViewerElement();
+            textureViewer.style.display = DisplayStyle.None;
 
             VisualElement flipbookColumn = new VisualElement();
             flipbookColumn.AddToClassList("toolkit-column");
@@ -295,6 +321,7 @@ namespace DotsAnimationToolkit.Editor
             flipbookColumn.Add(importedHintLabel);
             flipbookColumn.Add(depthWarningLabel);
             flipbookColumn.Add(noFlipbookEmptyState);
+            flipbookColumn.Add(textureViewer);
             flipbookColumn.Add(flipbookContent);
 
             CoverPaneSplitView sidebarSplit = new CoverPaneSplitView("Flipbooks.Sidebar", 0, 280f, TwoPaneSplitViewOrientation.Horizontal);
@@ -312,11 +339,74 @@ namespace DotsAnimationToolkit.Editor
         public void RescanProject()
         {
             catalog.RescanProject();
+            textureCatalog.RescanProject();
             images.RescanProject();
+        }
+
+        // Shows one image in the big view. The image is only looked at: nothing about it is loaded for editing.
+        public void ShowImage(Texture2D image)
+        {
+            if (image == null || ReferenceEquals(image, viewedImage))
+            {
+                return;
+            }
+
+            if (!ConfirmDiscardIfUnsaved())
+            {
+                RestoreCatalogSelection();
+                return;
+            }
+
+            if (workingCopy != null)
+            {
+                UnityEngine.Object.DestroyImmediate(workingCopy);
+                workingCopy = null;
+            }
+
+            LoadedFlipbook = null;
+            LoadedArray = null;
+            HasUnsavedChanges = false;
+            frames.SetFlipbook(null);
+            preview.SetFlipbook(null);
+            viewedImage = image;
+            textureViewer.SetTexture(image);
+            depthWarningLabel.style.display = DisplayStyle.None;
+            SetControlsEnabled(false);
+            RefreshFlipbookLabel();
+            RefreshInfoLabel();
+            RefreshModeControls();
+        }
+
+        private void OnImageSelectionChanged(ImageCatalogEntry selectedEntry)
+        {
+            if (selectedEntry != null)
+            {
+                ShowImage(selectedEntry.Load());
+            }
+        }
+
+        private void ToggleViewedImageIsTexture()
+        {
+            if (viewedImage == null)
+            {
+                return;
+            }
+
+            bool nowTexture = !ToolkitTextureLabelUtility.IsMarkedAsTexture(viewedImage);
+            ToolkitTextureLabelUtility.SetMarkedAsTexture(viewedImage, nowTexture);
+            textureCatalog.RescanProject();
+            if (nowTexture)
+            {
+                sidebar.SetMode(TexturesModeName);
+                textureCatalog.SetSelectedTexture(viewedImage);
+            }
+
+            RefreshModeControls();
         }
 
         public void LoadFlipbook(FlipbookAsset flipbook)
         {
+            viewedImage = null;
             if (workingCopy != null)
             {
                 UnityEngine.Object.DestroyImmediate(workingCopy);
@@ -377,6 +467,7 @@ namespace DotsAnimationToolkit.Editor
 
         public void LoadArray(Texture2DArray array)
         {
+            viewedImage = null;
             if (workingCopy != null)
             {
                 UnityEngine.Object.DestroyImmediate(workingCopy);
@@ -418,7 +509,7 @@ namespace DotsAnimationToolkit.Editor
             RefreshModeControls();
             depthWarningLabel.style.display = DisplayStyle.None;
 
-            catalog.SetSelectedArray(array);
+            textureCatalog.SetSelectedArray(array);
         }
 
         public void Dispose()
@@ -472,9 +563,13 @@ namespace DotsAnimationToolkit.Editor
             {
                 catalog.SetSelectedFlipbook(LoadedFlipbook);
             }
-            else
+            else if (LoadedArray != null)
             {
-                catalog.SetSelectedArray(LoadedArray);
+                textureCatalog.SetSelectedArray(LoadedArray);
+            }
+            else if (viewedImage != null)
+            {
+                textureCatalog.SetSelectedTexture(viewedImage);
             }
         }
 
@@ -625,6 +720,26 @@ namespace DotsAnimationToolkit.Editor
 
         private void OpenBakeDistanceFieldMenuForLoadedFlipbook()
         {
+            if (viewedImage != null)
+            {
+                string imagePath = AssetDatabase.GetAssetPath(viewedImage);
+                FlipbookDistanceFieldCompareWindow.Open(imagePath, 1, 0, (int sourcePixelsPerOutputPixel, bool sourceIsPackedMasks) =>
+                {
+                    string bakedImagePath = BakeDistanceFieldAndReport(imagePath, sourcePixelsPerOutputPixel, sourceIsPackedMasks);
+                    if (bakedImagePath == null)
+                    {
+                        return;
+                    }
+
+                    RescanProject();
+                    Texture2D bakedImage = AssetDatabase.LoadAssetAtPath<Texture2D>(bakedImagePath);
+                    sidebar.SetMode(TexturesModeName);
+                    ShowImage(bakedImage);
+                    textureCatalog.SetSelectedTexture(bakedImage);
+                });
+                return;
+            }
+
             if (workingCopy == null || workingCopy.texture == null || !ConfirmDiscardIfUnsaved())
             {
                 return;
@@ -640,6 +755,20 @@ namespace DotsAnimationToolkit.Editor
                 string outputPath = BakeDistanceFieldAndReport(sourcePath, sourcePixelsPerOutputPixel, sourceIsPackedMasks);
                 if (outputPath == null)
                 {
+                    return;
+                }
+
+                // A flipbook's bake keeps its layout as a new flipbook; a bare texture's bake stays a texture.
+                if (sourceFlipbook == null)
+                {
+                    RescanProject();
+                    Texture2DArray bakedArray = AssetDatabase.LoadAssetAtPath<Texture2DArray>(outputPath);
+                    if (bakedArray != null)
+                    {
+                        sidebar.SetMode(TexturesModeName);
+                        LoadArray(bakedArray);
+                    }
+
                     return;
                 }
 
@@ -963,6 +1092,15 @@ namespace DotsAnimationToolkit.Editor
 
             if (LoadedArray != null)
             {
+                FlipbookAsset existingFlipbook = FlipbookAssetUtility.FindFlipbookForArray(LoadedArray);
+                if (existingFlipbook != null)
+                {
+                    // Open it as saved: writing this bare view over it would wipe its layout.
+                    sidebar.SetMode(FlipbooksModeName);
+                    LoadFlipbook(existingFlipbook);
+                    return;
+                }
+
                 FlipbookAsset namesFlipbook = FlipbookAssetUtility.GetOrCreateFlipbookForArray(LoadedArray);
                 if (namesFlipbook == null)
                 {
@@ -978,6 +1116,7 @@ namespace DotsAnimationToolkit.Editor
                 LoadedFlipbook = namesFlipbook;
                 LoadedArray = null;
                 catalog.RescanProject();
+                sidebar.SetMode(FlipbooksModeName);
                 catalog.SetSelectedFlipbook(namesFlipbook);
             }
             else
@@ -1017,13 +1156,32 @@ namespace DotsAnimationToolkit.Editor
         {
             string baseText = LoadedFlipbook != null
                 ? LoadedFlipbook.name
-                : LoadedArray != null ? LoadedArray.name : "Flipbook";
+                : LoadedArray != null ? LoadedArray.name : viewedImage != null ? viewedImage.name : "Textures";
             flipbookLabel.text = HasUnsavedChanges ? baseText + "  ●" : baseText;
         }
 
         private void RefreshModeControls()
         {
             bool importedMode = workingCopy != null && workingCopy.IsImportedArray;
+            bool viewingImage = viewedImage != null;
+            bool bareTexture = LoadedArray != null;
+            FlipbookAsset flipbookOfBareTexture = bareTexture ? FlipbookAssetUtility.FindFlipbookForArray(LoadedArray) : null;
+
+            bakeButton.style.display = viewingImage || bareTexture ? DisplayStyle.None : DisplayStyle.Flex;
+            saveButton.style.display = viewingImage ? DisplayStyle.None : DisplayStyle.Flex;
+            useAsTextureButton.style.display = viewingImage ? DisplayStyle.Flex : DisplayStyle.None;
+            if (viewingImage)
+            {
+                bool isTexture = ToolkitTextureLabelUtility.IsMarkedAsTexture(viewedImage);
+                ToolkitIcons.SetButtonIconAndText(
+                    useAsTextureButton, isTexture ? "d_Toolbar Minus" : "d_Toolbar Plus", isTexture ? "Remove from textures" : "Use as texture");
+            }
+
+            ToolkitIcons.SetButtonIconAndText(
+                saveButton, "d_SaveAs", !bareTexture ? "Save" : flipbookOfBareTexture != null ? "Open flipbook" : "Make flipbook");
+            sheetLayoutRow.style.display = bareTexture ? DisplayStyle.None : DisplayStyle.Flex;
+            sheetLayoutNamesHost.style.display = bareTexture ? DisplayStyle.None : DisplayStyle.Flex;
+            importedHintLabel.text = bareTexture ? BareTextureHint : ImportedFlipbookHint;
 
             bakeButton.SetEnabled(workingCopy != null && !importedMode);
             bakeButton.tooltip = workingCopy == null
@@ -1033,8 +1191,9 @@ namespace DotsAnimationToolkit.Editor
             importSettingsSourceField.tooltip = importedMode
                 ? "An imported array takes its settings from its own importer."
                 : "Bake copies this array's import settings (compression, filter, mips, sRGB). Empty uses the project defaults.";
-            makeEditableButton.style.display = importedMode ? DisplayStyle.Flex : DisplayStyle.None;
-            bool canBakeDistanceField = workingCopy != null && workingCopy.texture != null && workingCopy.readMode == FlipbookReadMode.Colour;
+            makeEditableButton.style.display = importedMode && !bareTexture ? DisplayStyle.Flex : DisplayStyle.None;
+            bool canBakeDistanceField = viewingImage
+                || (workingCopy != null && workingCopy.texture != null && workingCopy.readMode == FlipbookReadMode.Colour);
             bakeDistanceFieldButton.style.display = canBakeDistanceField ? DisplayStyle.Flex : DisplayStyle.None;
 
             outputCard.style.display = importedMode ? DisplayStyle.None : DisplayStyle.Flex;
@@ -1061,11 +1220,14 @@ namespace DotsAnimationToolkit.Editor
                 }
             }
 
-            bool saveEnabled = workingCopy != null
-                && (LoadedArray == null || AnyFrameNameDiffersFromLayerIndex(workingCopy) || workingCopy.HasSheetLayout);
+            bool saveEnabled = workingCopy != null;
             saveButton.SetEnabled(saveEnabled);
             saveButton.tooltip = workingCopy == null
                 ? NothingSelectedTooltip
+                : bareTexture
+                ? (flipbookOfBareTexture != null
+                    ? "This texture already has a flipbook. Open it."
+                    : "Make a flipbook for this texture, saved beside it. It then shows under Flipbooks.")
                 : importedMode && !saveEnabled
                 ? SaveButtonImportedDisabledTooltip
                 : SaveButtonNormalTooltip;
@@ -1117,6 +1279,11 @@ namespace DotsAnimationToolkit.Editor
 
         private string BuildInfoText()
         {
+            if (viewedImage != null)
+            {
+                return viewedImage.width + "x" + viewedImage.height;
+            }
+
             if (workingCopy == null)
             {
                 return string.Empty;
@@ -1138,8 +1305,10 @@ namespace DotsAnimationToolkit.Editor
 
         private void SetControlsEnabled(bool enabled)
         {
-            flipbookContent.style.display = enabled ? DisplayStyle.Flex : DisplayStyle.None;
-            noFlipbookEmptyState.style.display = enabled ? DisplayStyle.None : DisplayStyle.Flex;
+            bool viewingImage = viewedImage != null;
+            flipbookContent.style.display = enabled && !viewingImage ? DisplayStyle.Flex : DisplayStyle.None;
+            textureViewer.style.display = viewingImage ? DisplayStyle.Flex : DisplayStyle.None;
+            noFlipbookEmptyState.style.display = enabled || viewingImage ? DisplayStyle.None : DisplayStyle.Flex;
         }
     }
 }

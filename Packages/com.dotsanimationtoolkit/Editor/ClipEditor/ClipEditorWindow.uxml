@@ -4,7 +4,7 @@
         <uie:Toolbar name="clip-editor-toolbar" class="toolkit-tablist-bar">
             <ui:VisualElement name="tab-strip" class="clip-editor__tab-strip toolkit-tablist">
                 <uie:ToolbarToggle name="tab-texture-packer" text="Texture Packer" class="clip-editor__tab toolkit-tablist__tab"/>
-                <uie:ToolbarToggle name="tab-flipbooks" text="Flipbooks" class="clip-editor__tab toolkit-tablist__tab"/>
+                <uie:ToolbarToggle name="tab-flipbooks" text="Textures" class="clip-editor__tab toolkit-tablist__tab"/>
                 <uie:ToolbarToggle name="tab-cutouts" text="Cutouts" class="clip-editor__tab toolkit-tablist__tab"/>
                 <uie:ToolbarToggle name="tab-assemblies" text="Assemblies" class="clip-editor__tab toolkit-tablist__tab"/>
                 <uie:ToolbarToggle name="tab-new-rig" text="Rigs" class="clip-editor__tab toolkit-tablist__tab"/>

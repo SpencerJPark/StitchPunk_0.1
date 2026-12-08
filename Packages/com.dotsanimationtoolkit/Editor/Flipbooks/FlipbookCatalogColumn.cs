@@ -4,13 +4,24 @@ using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 using DotsAnimationToolkit.Authoring;
 
 namespace DotsAnimationToolkit.Editor
 {
     /// <summary>The Flipbooks tab's catalog: every FlipbookAsset plus every Texture2DArray no flipbook wraps yet.</summary>
+    public enum FlipbookCatalogRows
+    {
+        // Flipbooks, plus every array no flipbook wraps yet.
+        FlipbooksAndUnwrappedArrays = 0,
+        FlipbooksOnly = 1,
+        // Every array, plus every image marked as a texture.
+        TexturesOnly = 2,
+    }
+
     public sealed class FlipbookCatalogColumn : ToolkitCatalogColumn<UnityEngine.Object>
     {
+        public event Action<Texture2D> TextureSelected;
         public event Action<FlipbookAsset> FlipbookSelected;
         public event Action<Texture2DArray> ArraySelected;
         public event Action<FlipbookAsset, string> FlipbookRenameRequested;
@@ -19,8 +30,22 @@ namespace DotsAnimationToolkit.Editor
         public FlipbookAsset SelectedFlipbook => SelectedAsset as FlipbookAsset;
         public Texture2DArray SelectedArray => SelectedAsset as Texture2DArray;
 
-        public FlipbookCatalogColumn() : base(BuildOptions())
+        public FlipbookCatalogColumn() : this(FlipbookCatalogRows.FlipbooksAndUnwrappedArrays)
         {
+        }
+
+        public FlipbookCatalogColumn(FlipbookCatalogRows rows) : base(BuildOptions(rows))
+        {
+            if (rows == FlipbookCatalogRows.TexturesOnly)
+            {
+                // A texture is made by importing or baking, never from this list.
+                VisualElement newButton = HeaderActions.Q<VisualElement>("textures-new-button");
+                if (newButton != null)
+                {
+                    newButton.style.display = DisplayStyle.None;
+                }
+            }
+
             AssetSelected += RaiseRowSelected;
             RenameRequested += RaiseFlipbookRenameRequested;
             DeleteRequested += RaiseFlipbookDeleteRequested;
@@ -41,8 +66,41 @@ namespace DotsAnimationToolkit.Editor
             Select(array);
         }
 
-        private static CatalogColumnOptions<UnityEngine.Object> BuildOptions()
+        public void SetSelectedTexture(Texture2D texture)
         {
+            Select(texture);
+        }
+
+        private static CatalogColumnOptions<UnityEngine.Object> BuildOptions(FlipbookCatalogRows rows)
+        {
+            if (rows == FlipbookCatalogRows.TexturesOnly)
+            {
+                return new CatalogColumnOptions<UnityEngine.Object>
+                {
+                    elementName = "texture-catalog-column",
+                    namePrefix = "textures",
+                    title = string.Empty,
+                    newButtonIconName = "d_Toolbar Plus",
+                    refreshButtonIconName = "d_Refresh",
+                    refreshButtonTooltip = "Rescan the project for textures",
+                    emptyProjectTitle = "No textures yet",
+                    emptyProjectMessage = "Pick an image under Images and press Use as texture, or bake a distance field.",
+                    emptyProjectActionText = string.Empty,
+                    emptySearchMessage = "No textures match your search.",
+                    scan = ScanTextureRows,
+                    secondLine = DescribeRow,
+                    tooltip = DescribeRowExtraTooltip,
+                    allowRename = false,
+                    allowDelete = false,
+                };
+            }
+
+            Func<IReadOnlyList<UnityEngine.Object>> scanRows = ScanProjectRows;
+            if (rows == FlipbookCatalogRows.FlipbooksOnly)
+            {
+                scanRows = ScanFlipbookRows;
+            }
+
             return new CatalogColumnOptions<UnityEngine.Object>
             {
                 elementName = "flipbook-catalog-column",
@@ -57,13 +115,59 @@ namespace DotsAnimationToolkit.Editor
                 emptyProjectMessage = "Build a flipbook or texture array from sprite frames.",
                 emptyProjectActionText = "New Flipbook",
                 emptySearchMessage = "No flipbooks match your search.",
-                scan = ScanProjectRows,
+                scan = scanRows,
                 secondLine = DescribeRow,
                 tooltip = DescribeRowExtraTooltip,
                 allowRename = true,
                 allowDelete = true,
                 rowAllowsRenameAndDelete = row => row is FlipbookAsset,
             };
+        }
+
+        private static IReadOnlyList<UnityEngine.Object> ScanFlipbookRows()
+        {
+            List<UnityEngine.Object> foundRows = new List<UnityEngine.Object>();
+            string[] flipbookGuids = AssetDatabase.FindAssets("t:FlipbookAsset");
+            for (int guidIndex = 0; guidIndex < flipbookGuids.Length; guidIndex++)
+            {
+                FlipbookAsset flipbook = AssetDatabase.LoadAssetAtPath<FlipbookAsset>(AssetDatabase.GUIDToAssetPath(flipbookGuids[guidIndex]));
+                if (flipbook != null)
+                {
+                    foundRows.Add(flipbook);
+                }
+            }
+
+            foundRows.Sort((firstRow, secondRow) =>
+                string.Compare(firstRow.name, secondRow.name, StringComparison.OrdinalIgnoreCase));
+            return foundRows;
+        }
+
+        private static IReadOnlyList<UnityEngine.Object> ScanTextureRows()
+        {
+            List<UnityEngine.Object> foundRows = new List<UnityEngine.Object>();
+            string[] arrayGuids = AssetDatabase.FindAssets("t:Texture2DArray");
+            for (int guidIndex = 0; guidIndex < arrayGuids.Length; guidIndex++)
+            {
+                Texture2DArray array = AssetDatabase.LoadAssetAtPath<Texture2DArray>(AssetDatabase.GUIDToAssetPath(arrayGuids[guidIndex]));
+                if (array != null)
+                {
+                    foundRows.Add(array);
+                }
+            }
+
+            string[] markedGuids = AssetDatabase.FindAssets("l:" + ToolkitTextureLabelUtility.TextureLabel + " t:Texture2D");
+            for (int guidIndex = 0; guidIndex < markedGuids.Length; guidIndex++)
+            {
+                Texture2D markedImage = AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath(markedGuids[guidIndex]));
+                if (markedImage != null)
+                {
+                    foundRows.Add(markedImage);
+                }
+            }
+
+            foundRows.Sort((firstRow, secondRow) =>
+                string.Compare(firstRow.name, secondRow.name, StringComparison.OrdinalIgnoreCase));
+            return foundRows;
         }
 
         // Flipbooks first found, then every array whose path no flipbook's texture points at; one name-sorted list.
@@ -114,6 +218,12 @@ namespace DotsAnimationToolkit.Editor
         // Short form for the row's meta line (R01/R03): count and size only, state moves to a badge/tooltip.
         private static string DescribeRow(UnityEngine.Object row)
         {
+            Texture2D singleImage = row as Texture2D;
+            if (singleImage != null)
+            {
+                return singleImage.width.ToString() + "×" + singleImage.height.ToString();
+            }
+
             Texture2DArray bareArray = row as Texture2DArray;
             if (bareArray != null)
             {
@@ -138,6 +248,12 @@ namespace DotsAnimationToolkit.Editor
         // Long form kept for the tooltip so shortening DescribeRow drops nothing (R01/R03 "say it once").
         private static string DescribeRowTooltip(UnityEngine.Object row)
         {
+            Texture2D singleImage = row as Texture2D;
+            if (singleImage != null)
+            {
+                return "One image · " + singleImage.width.ToString() + "×" + singleImage.height.ToString();
+            }
+
             Texture2DArray bareArray = row as Texture2DArray;
             if (bareArray != null)
             {
@@ -194,6 +310,13 @@ namespace DotsAnimationToolkit.Editor
             if (bareArray != null)
             {
                 ArraySelected?.Invoke(bareArray);
+                return;
+            }
+
+            Texture2D singleImage = row as Texture2D;
+            if (singleImage != null)
+            {
+                TextureSelected?.Invoke(singleImage);
                 return;
             }
 

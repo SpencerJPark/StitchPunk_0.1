@@ -147,6 +147,7 @@ namespace DotsAnimationToolkit.Editor
             outputImporter.maxTextureSize = Mathf.Max(sourceImporter.maxTextureSize, Mathf.NextPowerOfTwo(Mathf.Max(outputWidth, outputHeight)));
             outputImporter.userData = BakedByMarkerPrefix + sourceGuid;
             outputImporter.SaveAndReimport();
+            ToolkitTextureLabelUtility.SetMarkedAsTexture(AssetDatabase.LoadMainAssetAtPath(outputPath), true);
 
             error = null;
             return outputPath;
