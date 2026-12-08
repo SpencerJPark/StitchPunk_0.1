@@ -512,8 +512,9 @@ Owner feedback after first use (10 parts posed, eyes, eyebrows and mouth include
 - **Data fault found:** `HairColors.asset` was saved in an old shape and loaded as six blacks; its six colours
   are restored. Still wrong and left for the owner: `Blood.asset` is typed Hair and `HairColors.asset` is typed
   Shirts, while parts ask for Blood (3) and Hair (4).
-- Eyes, eyebrows and mouth are now in the owner's assembly ahead of Phase 4; nothing stops a still pose, but
-  their clip-driven state is not previewed yet.
+- Eyes, eyebrows and mouth are now in the owner's assembly ahead of Phase 4. A **State strip** (same day)
+  previews a part's states: eye 6, mouth 64. `SheetAssemblyPart.previewState`; the host writes it to the
+  frame vectors for the preview only. The eye sheet still shows 5 looks of 12 with 4 layers over (UPS-Q7).
 
 
 ## Open decisions

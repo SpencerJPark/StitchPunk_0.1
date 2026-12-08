@@ -18,6 +18,7 @@ namespace DotsAnimationToolkit.Editor
 
         private const float PartThumbnailSize = 28f;
         private const float DrawingThumbnailSize = 40f;
+        private const float StateThumbnailSize = 28f;
         private const float LiftUnitsPerPosedUnit = 1000f;
         private const string TrimmedSuffixArray = "Array";
         private const string TrimmedSuffixSdfArray = "SdfArray";
@@ -36,6 +37,9 @@ namespace DotsAnimationToolkit.Editor
         private readonly VisualElement drawingStrip;
         private readonly VisualElement drawingRow;
         private readonly VisualElement flipTurnRow;
+        private readonly VisualElement stateRow;
+        private readonly Label stateHeading;
+        private readonly ScrollView stateStrip;
         private readonly Button flipButton;
         private readonly FloatField turnField;
         private readonly FloatField liftField;
@@ -89,6 +93,15 @@ namespace DotsAnimationToolkit.Editor
             drawingStrip.AddToClassList("sheet-assembly-drawing-strip");
             drawingRow.Add(drawingStrip);
             detailArea.Add(drawingRow);
+
+            stateRow = new VisualElement();
+            stateHeading = ToolkitChrome.MakeHeading("State");
+            stateHeading.tooltip = "The blink step or mouth shape shown while posing. In the game a clip picks it.";
+            stateRow.Add(stateHeading);
+            stateStrip = new ScrollView(ScrollViewMode.Horizontal) { name = "sheet-assembly-state-strip" };
+            stateStrip.AddToClassList("sheet-assembly-state-strip");
+            stateRow.Add(stateStrip);
+            detailArea.Add(stateRow);
 
             flipTurnRow = new VisualElement { name = "sheet-assembly-flip-turn-row" };
             flipTurnRow.AddToClassList("sheet-assembly-flip-turn-row");
@@ -692,6 +705,7 @@ namespace DotsAnimationToolkit.Editor
 
             int lookCount = Mathf.Max(1, part.flipbook.texture.depth / part.flipbook.LayersPerLook);
             part.previewLook = Mathf.Clamp(part.previewLook, 0, lookCount - 1);
+            RebuildStateStrip(part, pose);
             lookLabel.text = (part.previewLook + 1) + " / " + lookCount;
 
             IReadOnlyList<string> channelNames = SheetAssemblyHostApi.Current != null ? SheetAssemblyHostApi.Current.ColourChannelNames : DefaultColourChannelNames;
@@ -722,7 +736,7 @@ namespace DotsAnimationToolkit.Editor
                 Image drawingImage = new Image();
                 drawingImage.style.width = DrawingThumbnailSize;
                 drawingImage.style.height = DrawingThumbnailSize;
-                drawingImage.image = thumbnailCache.GetLayerThumbnail(part.flipbook.texture, part.previewLook * part.flipbook.LayersPerLook + drawingIndex);
+                drawingImage.image = thumbnailCache.GetLayerThumbnail(part.flipbook.texture, part.PreviewLayerFor(drawingIndex));
                 drawingCell.Add(drawingImage);
 
                 Label caption = new Label(string.IsNullOrEmpty(drawingName) ? (drawingIndex + 1).ToString() : drawingName);
@@ -732,6 +746,55 @@ namespace DotsAnimationToolkit.Editor
                 drawingCell.RegisterCallback<ClickEvent>((ClickEvent clickEvent) => ChooseDrawing(capturedDrawingIndex));
                 drawingStrip.Add(drawingCell);
             }
+        }
+
+        private void RebuildStateStrip(SheetAssemblyPart part, SheetAssemblyPose pose)
+        {
+            int stateCount = Mathf.Max(1, part.flipbook.statesPerLook);
+            stateRow.style.display = stateCount > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+            stateStrip.Clear();
+            if (stateCount <= 1)
+            {
+                return;
+            }
+
+            int shownState = Mathf.Clamp(part.previewState, 0, stateCount - 1);
+            stateHeading.text = "State " + (shownState + 1) + " of " + stateCount + " (preview)";
+            int drawingCount = Mathf.Max(1, part.flipbook.drawingsPerLook);
+            int shownDrawing = pose != null ? Mathf.Clamp(pose.drawing, 0, drawingCount - 1) : 0;
+            for (int stateIndex = 0; stateIndex < stateCount; stateIndex++)
+            {
+                int capturedStateIndex = stateIndex;
+                VisualElement stateCell = new VisualElement();
+                stateCell.AddToClassList("sheet-assembly-drawing");
+                stateCell.EnableInClassList("sheet-assembly-drawing--selected", stateIndex == shownState);
+                stateCell.tooltip = "State " + (stateIndex + 1);
+
+                Image stateImage = new Image();
+                stateImage.style.width = StateThumbnailSize;
+                stateImage.style.height = StateThumbnailSize;
+                stateImage.image = thumbnailCache.GetLayerThumbnail(
+                    part.flipbook.texture, part.previewLook * part.flipbook.LayersPerLook + stateIndex * drawingCount + shownDrawing);
+                stateCell.Add(stateImage);
+                stateCell.RegisterCallback<ClickEvent>((ClickEvent clickEvent) => ChooseState(capturedStateIndex));
+                stateStrip.Add(stateCell);
+                if (stateIndex == shownState)
+                {
+                    // The cell has no layout until the next pass.
+                    stateStrip.schedule.Execute(() => stateStrip.ScrollTo(stateCell));
+                }
+            }
+        }
+
+        private void ChooseState(int stateIndex)
+        {
+            SheetAssemblyPart part = SelectedPart();
+            if (part == null || part.previewState == stateIndex)
+            {
+                return;
+            }
+
+            Edit("Change Preview State", () => part.previewState = stateIndex);
         }
 
         private void ChooseDrawing(int drawingIndex)

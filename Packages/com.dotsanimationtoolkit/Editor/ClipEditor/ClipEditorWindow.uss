@@ -3085,3 +3085,12 @@
     min-width: 30px;
     width: 30px;
 }
+
+/* States (blink steps, mouth shapes) scroll sideways in one row. */
+.sheet-assembly-state-strip {
+    margin-bottom: 4px;
+}
+
+.sheet-assembly-state-strip .unity-scroll-view__content-container {
+    flex-direction: row;
+}

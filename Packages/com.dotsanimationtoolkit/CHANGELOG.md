@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ISheetAssemblyHost.PreviewOptions`: the project names swatch rows and switches (skin colour, zombie) that
   show over the sheet canvas and change the preview only. **A host must now implement this property.**
 - A part's **Lift** (how far it sits in front of the character's plane, per view) beside Turn, and
-  **Shaded** / **Casts shadow** switches a part.
+  **Shaded** / **Shadow** switches a part.
+- A **State** strip for a part whose sheet has states (blink steps, mouth shapes): click one to preview it.
 
 ### Fixed
 - The sheet canvas preview had no depth buffer, so parts drew in part order instead of by depth and the

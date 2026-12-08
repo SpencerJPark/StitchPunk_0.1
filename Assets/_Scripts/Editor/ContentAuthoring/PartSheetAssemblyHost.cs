@@ -313,9 +313,11 @@ namespace StitchPunk.Editor.ContentAuthoring
 
             previewMaterial.SetTexture("_SlotLayoutTable", previewTable);
             float[] lookBySlot = new float[PartSheetSet.MaximumSlotCount];
+            float[] stateBySlot = new float[PartSheetSet.MaximumSlotCount];
             for (int partIndex = 0; partIndex < assembly.parts.Count && partIndex < lookBySlot.Length; partIndex++)
             {
                 lookBySlot[partIndex] = assembly.parts[partIndex].previewLook;
+                stateBySlot[partIndex] = Mathf.Clamp(assembly.parts[partIndex].previewState, 0, previewSet.slots[partIndex].statesPerVariant - 1);
             }
 
             for (int groupIndex = 0; groupIndex < VariantGroupNames.Length; groupIndex++)
@@ -323,7 +325,8 @@ namespace StitchPunk.Editor.ContentAuthoring
                 int firstSlot = groupIndex * 4;
                 previewMaterial.SetVector(VariantGroupNames[groupIndex], new Vector4(
                     lookBySlot[firstSlot], lookBySlot[firstSlot + 1], lookBySlot[firstSlot + 2], lookBySlot[firstSlot + 3]));
-                previewMaterial.SetVector(FrameGroupNames[groupIndex], Vector4.zero);
+                previewMaterial.SetVector(FrameGroupNames[groupIndex], new Vector4(
+                    stateBySlot[firstSlot], stateBySlot[firstSlot + 1], stateBySlot[firstSlot + 2], stateBySlot[firstSlot + 3]));
             }
 
             previewMaterial.SetVector("_PartView", new Vector4(viewIndex, mirrored ? -1f : 1f, 0f, 0f));

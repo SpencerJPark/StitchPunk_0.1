@@ -32,6 +32,17 @@ namespace DotsAnimationToolkit.Editor
         [Tooltip("The look shown while posing. Not saved into the built character.")]
         public int previewLook;
 
+        [Tooltip("The state (blink step, mouth shape) shown while posing. In the game a clip picks it.")]
+        public int previewState;
+
+        // The flipbook layer the preview shows for a drawing, at the part's preview look and state.
+        public int PreviewLayerFor(int drawing)
+        {
+            int drawingCount = Mathf.Max(1, flipbook.drawingsPerLook);
+            int state = Mathf.Clamp(previewState, 0, Mathf.Max(1, flipbook.statesPerLook) - 1);
+            return previewLook * flipbook.LayersPerLook + state * drawingCount + drawing;
+        }
+
         [Tooltip("Drawn flat: no shading and no shadow falls on it (eyes).")]
         public bool unshaded;
 
