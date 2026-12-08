@@ -684,3 +684,31 @@ Deviations and cuts:
 - **Crowd units do not check spot occupancy**: two Crowd fillers may stand at one stall. Full and Puppet units
   go through the normal reservation filter.
 
+### Wave 7b (angry mobs), code built 2026-12-08
+
+T7b.0 (verifier) findings that re-shaped the wave:
+
+- **`SwapBrainSystem` is not a brain swap only.** It rewrites `UnitData.unitType`, `Faction`, and clears and
+  rebuilds `AttackFaction`, `AvailableAttack` and `Motivation` from the unit library entry of the new type. So
+  a mob member's hostility to the player comes from the MobMember unit entry (its attack factions), the swap
+  back gives the unit its library defaults again (needs are reset; that is accepted), and it also wipes a
+  household grudge's Player entry. `HouseholdWitnessSystem` therefore re-adds the Player entry for grudge
+  holders once a second. The swap needs a `UnitSO` and a `BrainSO` for `UnitType.MobMember` in the libraries.
+- **There is no `ItemType` to prefab map and no "give item" function.** `mobImprovisedWeaponItems` (item SOs)
+  became `mobImprovisedWeaponPrefabs` (item prefabs, baked to entity handles in the `MobImprovisedWeapon`
+  buffer), and `MobWeaponUtils` (T7b.7, a new Utils file and fixture) hands one out the way
+  `StartingWeaponSpawnSystem` does and destroys it on disband. "Unarmed" means holding nothing: equipping
+  never touched `AvailableAttack`.
+- **`HordeUtils` is main-thread and structural**, and the `HordeRegistry` is created by `HordeSystem` at run
+  time (none is baked). The three mob systems that call it are not Burst-compiled.
+
+Fixtures, all passing and each watched to fail with its fix broken: `MobRulesTests` (4), `MobFormationTests`
+(5), `MobSteeringTests` (3), `MobDisbandTests` (4), `MobReinforcementTests` (5), `MobReinforcementInitTests`
+(3), `MobWeaponUtilsTests` (3).
+
+- A reinforcement is a filler with `PopulationSlotKeys.NoRoleIndex` (255): no schedule, counted in no role
+  quota. After a disband it wanders and is recycled by the out-of-sight rule, not by walking to a door.
+- An enabled `MobMember` keeps its unit Full (`SimulationTierScanJob`), spending its small brain's weight.
+- Disband also clears `MobMember` on dead members, destroys the horde entity (`DisbandHorde` only marks it
+  inactive) and removes only the Player entry from `AttackFaction`.
+

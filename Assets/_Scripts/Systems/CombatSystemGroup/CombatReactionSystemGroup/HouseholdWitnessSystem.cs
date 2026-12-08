@@ -31,8 +31,41 @@ public partial struct HouseholdWitnessSystem : ISystem
         attackFactionLookup = state.GetBufferLookup<AttackFaction>();
     }
 
+    private const float GrudgeHostilityCheckIntervalSeconds = 1f;
+    private float secondsSinceGrudgeHostilityCheck;
+
+    // A brain swap (zombify, a mob forming or disbanding) rebuilds AttackFaction from the unit library; a grudge outlives it.
+    private void KeepGrudgeHoldersHostile(ref SystemState state)
+    {
+        secondsSinceGrudgeHostilityCheck += SystemAPI.Time.DeltaTime;
+        if (secondsSinceGrudgeHostilityCheck < GrudgeHostilityCheckIntervalSeconds)
+        {
+            return;
+        }
+        secondsSinceGrudgeHostilityCheck = 0f;
+
+        foreach (DynamicBuffer<AttackFaction> attackFactions in SystemAPI.Query<DynamicBuffer<AttackFaction>>().WithAll<HouseholdGrudge>())
+        {
+            bool alreadyAttacksPlayer = false;
+            for (int factionIndex = 0; factionIndex < attackFactions.Length; factionIndex++)
+            {
+                if (attackFactions[factionIndex].faction == FactionType.Player)
+                {
+                    alreadyAttacksPlayer = true;
+                    break;
+                }
+            }
+            if (!alreadyAttacksPlayer)
+            {
+                attackFactions.Add(new AttackFaction { faction = FactionType.Player });
+            }
+        }
+    }
+
     public void OnUpdate(ref SystemState state)
     {
+        KeepGrudgeHoldersHostile(ref state);
+
         Entity witnessEventsEntity = SystemAPI.GetSingletonEntity<WitnessEvents>();
         WitnessEvents witnessEvents = state.EntityManager.GetComponentData<WitnessEvents>(witnessEventsEntity);
         if (!witnessEvents.events.IsCreated || witnessEvents.events.Length == 0)

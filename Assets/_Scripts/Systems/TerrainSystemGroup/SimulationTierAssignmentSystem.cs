@@ -88,6 +88,7 @@ public partial struct SimulationTierAssignmentSystem : ISystem
             minimumBrainCostWeight = settings.minimumBrainCostWeight,
             hasBrainLibrary = hasBrainLibrary,
             brainLibraryBlob = hasBrainLibrary ? brainLibrary.blob : default,
+            mobMemberLookup = SystemAPI.GetComponentLookup<MobMember>(true),
             fullSlotCandidates = fullSlotCandidates
         };
         state.Dependency = scanJob.Schedule(state.Dependency);
@@ -217,6 +218,7 @@ public partial struct SimulationTierScanJob : IJobEntity
     public float puppetThinkIntervalSeconds;
     public float minimumBrainCostWeight;
     public bool hasBrainLibrary;
+    [ReadOnly] public ComponentLookup<MobMember> mobMemberLookup;
     public BlobAssetReference<BrainLibraryBlob> brainLibraryBlob;
     public NativeList<FullSlotCandidate> fullSlotCandidates;
 
@@ -238,7 +240,9 @@ public partial struct SimulationTierScanJob : IJobEntity
         bool isTargetingPlayer = stateMachine.targetEntity != Entity.Null && stateMachine.targetEntity == focusEntity;
         bool isInFight = stateMachine.action.IsCombatAction();
         bool isHeldFull = unitSimulationTier.promotionHoldSecondsRemaining > 0f;
-        bool mustBeFull = isHeldFull || isTargetingPlayer || isInFight;
+        // A mob member storms the player for as long as the mob stands; its small brain is what keeps a whole mob inside the budget.
+        bool isMobMember = mobMemberLookup.HasComponent(entity) && mobMemberLookup.IsComponentEnabled(entity);
+        bool mustBeFull = isHeldFull || isTargetingPlayer || isInFight || isMobMember;
 
         if (mustBeFull)
         {
