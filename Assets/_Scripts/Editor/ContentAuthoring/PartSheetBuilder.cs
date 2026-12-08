@@ -28,7 +28,7 @@ namespace StitchPunk.Editor.ContentAuthoring
         public const float CitizenHeadScale = 1.7f;
         public static readonly Vector2 CitizenHeadOffset = new Vector2(-0.06f, 0.15f);
 
-        // Eyes, Mouth and eyebrows stay their own animated entities until slot frame tracks exist (A116).
+        // Eyes and Mouth stay their own animated entities until slot frame tracks exist (A116); eyebrows come from the assembly.
         private static readonly string[] MaleHeadSlotPieceNames = { "HeadShape", "Hair", "Ear", "Nose", "Mustache" };
 
         private static readonly string[] HumanFacingNames = { "Forward", "LeftSide", "BackLeft", "Back", "BackRight", "RightSide" };

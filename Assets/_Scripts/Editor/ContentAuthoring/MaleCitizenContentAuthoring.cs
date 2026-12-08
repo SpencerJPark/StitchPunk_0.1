@@ -28,11 +28,9 @@ namespace StitchPunk.Editor.ContentAuthoring
         {
             "Visual/MaleUnitVisual/Pelvis/Torso/Neck/BaseHead/Eyes",
             "Visual/MaleUnitVisual/Pelvis/Torso/Neck/BaseHead/Mouth",
-            "Visual/MaleUnitVisual/Pelvis/Torso/Neck/BaseHead/LeftEyeBrow",
-            "Visual/MaleUnitVisual/Pelvis/Torso/Neck/BaseHead/RightEyeBrow",
         };
 
-        private static readonly string[] FaceTagNames = { "Eyes", "Mouth", "LeftEyebrow", "RightEyebrow" };
+        private static readonly string[] FaceTagNames = { "Eyes", "Mouth" };
 
         [MenuItem("Stitch Punk/Content Authoring/G5 P5 - Add Face Targets")]
         public static string AddFaceTargets()
@@ -97,23 +95,6 @@ namespace StitchPunk.Editor.ContentAuthoring
                 }
 
                 rig.EnsureStableIds();
-
-                bool hasEyebrowMirrorPair = rig.mirrorPairs != null && rig.mirrorPairs.Any(pair =>
-                    IsFaceTagPair(rig, pair, "LeftEyebrow", "RightEyebrow"));
-                if (!hasEyebrowMirrorPair)
-                {
-                    RigTargetDefinition leftEyebrowTarget = rig.targets.First(target => target.sourceNodePath == FacePartPaths[2]);
-                    RigTargetDefinition rightEyebrowTarget = rig.targets.First(target => target.sourceNodePath == FacePartPaths[3]);
-                    List<MirrorPair> mirrorPairList = rig.mirrorPairs != null
-                        ? rig.mirrorPairs.ToList()
-                        : new List<MirrorPair>();
-                    mirrorPairList.Add(new MirrorPair
-                    {
-                        leftTargetId = GetTargetStableId(leftEyebrowTarget),
-                        rightTargetId = GetTargetStableId(rightEyebrowTarget),
-                    });
-                    rig.mirrorPairs = mirrorPairList.ToArray();
-                }
 
                 EditorUtility.SetDirty(rig);
                 AssetDatabase.SaveAssets();
@@ -278,12 +259,6 @@ namespace StitchPunk.Editor.ContentAuthoring
                 });
             }
             blinkClip.spriteTracks.Add(eyesSpriteTrack);
-
-            uint leftEyebrowTagId = MintOrReuseTargetTag("LeftEyebrow");
-            uint rightEyebrowTagId = MintOrReuseTargetTag("RightEyebrow");
-            blinkClip.transformTracks.RemoveAll(track => track.tagId == leftEyebrowTagId || track.tagId == rightEyebrowTagId);
-            AddEyebrowBobTrack(blinkClip, leftEyebrowTagId);
-            AddEyebrowBobTrack(blinkClip, rightEyebrowTagId);
 
             EditorUtility.SetDirty(blinkClip);
             AssetDatabase.SaveAssets();
@@ -614,14 +589,6 @@ namespace StitchPunk.Editor.ContentAuthoring
             return targetDefinition.Id.Value;
         }
 
-        private static bool IsFaceTagPair(RigAsset rig, MirrorPair pair, string leftTagName, string rightTagName)
-        {
-            RigTargetDefinition leftTarget = rig.targets.FirstOrDefault(target => GetTargetStableId(target) == pair.leftTargetId);
-            RigTargetDefinition rightTarget = rig.targets.FirstOrDefault(target => GetTargetStableId(target) == pair.rightTargetId);
-            return leftTarget != null && rightTarget != null &&
-                   leftTarget.sourceNodePath.EndsWith(leftTagName) && rightTarget.sourceNodePath.EndsWith(rightTagName);
-        }
-
         private static ActorLayerDefinition FindOrCreateLayer(ActorProfileAsset profile, string displayName)
         {
             ActorLayerDefinition existingLayer = profile.layers.FirstOrDefault(layer => layer.displayName == displayName);
@@ -689,20 +656,6 @@ namespace StitchPunk.Editor.ContentAuthoring
             armTrack.keys.Add(MakeTransformKey(0.35f, float3.zero, new float3(0f, 0f, strikeDegrees), Interpolation.EaseOut));
             armTrack.keys.Add(MakeTransformKey(1f, float3.zero, float3.zero, Interpolation.EaseOut));
             clip.transformTracks.Add(armTrack);
-        }
-
-        private static void AddEyebrowBobTrack(ClipAsset clip, uint tagId)
-        {
-            TransformTrack eyebrowTrack = new TransformTrack
-            {
-                tagId = tagId,
-                blendOp = TrackBlendOp.Override,
-                channels = AnimatedChannels.PositionXY,
-            };
-            eyebrowTrack.keys.Add(MakeTransformKey(0f, new float3(0f, -0.005f, 0f), float3.zero, Interpolation.EaseInOut));
-            eyebrowTrack.keys.Add(MakeTransformKey(0.5f, new float3(0f, 0.01f, 0f), float3.zero, Interpolation.EaseInOut));
-            eyebrowTrack.keys.Add(MakeTransformKey(1f, new float3(0f, -0.005f, 0f), float3.zero, Interpolation.EaseInOut));
-            clip.transformTracks.Add(eyebrowTrack);
         }
 
         private static TransformKey MakeTransformKey(float normalizedTime, float3 position, float3 rotationDegrees, Interpolation interpolation)

@@ -51,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The sheet canvas preview had no depth buffer, so parts drew in part order instead of by depth and the
   part list disagreed with the picture.
 - Parts on one plane now list in the order they draw (the later part on top).
+- Baking merge groups threw "Not allowed to access vertex data" once a non-readable piece mesh had been
+  drawn in the Editor; the baker now reads such a mesh through a readable copy.
 
 ## [0.73.0] — Sheet assemblies on the Assemblies tab
 

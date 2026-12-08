@@ -8,8 +8,31 @@ namespace DotsAnimationToolkit.Editor
 {
     public static class MergeGroupMeshBuilder
     {
-        // Mesh.vertices returns nothing for a mesh asset saved non-readable; the mesh data API reads it in the Editor either way.
+        // A mesh asset saved non-readable drops its vertex data once it has been drawn; a copy flagged readable gets it back from the asset.
         private static void ReadPieceMesh(
+            Mesh pieceMesh, out Vector3[] vertices, out Vector3[] normals, out Vector2[] uvs, out int[] triangles)
+        {
+            if (pieceMesh.isReadable)
+            {
+                ReadReadableMesh(pieceMesh, out vertices, out normals, out uvs, out triangles);
+                return;
+            }
+
+            Mesh readableCopy = Object.Instantiate(pieceMesh);
+            try
+            {
+                UnityEditor.SerializedObject serializedCopy = new UnityEditor.SerializedObject(readableCopy);
+                serializedCopy.FindProperty("m_IsReadable").boolValue = true;
+                serializedCopy.ApplyModifiedPropertiesWithoutUndo();
+                ReadReadableMesh(readableCopy, out vertices, out normals, out uvs, out triangles);
+            }
+            finally
+            {
+                Object.DestroyImmediate(readableCopy);
+            }
+        }
+
+        private static void ReadReadableMesh(
             Mesh pieceMesh, out Vector3[] vertices, out Vector3[] normals, out Vector2[] uvs, out int[] triangles)
         {
             Mesh.MeshDataArray meshDataArray = Mesh.AcquireReadOnlyMeshData(pieceMesh);

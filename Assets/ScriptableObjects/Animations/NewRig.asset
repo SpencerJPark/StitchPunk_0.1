@@ -212,28 +212,6 @@ MonoBehaviour:
     framesPerVariant: 1
     facesDirection: 0
     tagId: 1172876258
-  - displayName: LeftEyeBrow
-    stableId: 2608640407
-    sourceNodePath: Visual/MaleUnitVisual/Pelvis/Torso/Neck/BaseHead/LeftEyeBrow
-    kind: 0
-    boundsExtents:
-      x: 0.16687518
-      y: 0.10283441
-      z: 0.02
-    framesPerVariant: 1
-    facesDirection: 0
-    tagId: 2306479416
-  - displayName: RightEyeBrow
-    stableId: 1997638363
-    sourceNodePath: Visual/MaleUnitVisual/Pelvis/Torso/Neck/BaseHead/RightEyeBrow
-    kind: 0
-    boundsExtents:
-      x: 0.13839081
-      y: 0.084107906
-      z: 0.02
-    framesPerVariant: 1
-    facesDirection: 0
-    tagId: 118646659
   mergeGroups:
   - displayName: Jacket
     stableId: 1304583982
@@ -259,11 +237,6 @@ MonoBehaviour:
     material: {fileID: 2100000, guid: 9d9cabc028dce1c4799b35f81ec4dad9, type: 2}
     memberTargetIds: 4226300dbf7583ea
     memberNodePaths: []
-  - displayName: Eyebrows
-    stableId: 3841042785
-    material: {fileID: 2100000, guid: 1252d4dd595ecc648a939051f4db8b5b, type: 2}
-    memberTargetIds: 97b17c9bdb8a1177
-    memberNodePaths: []
   forceLayeredForm: 0
   mirrorPairs:
   - leftTargetId: 1173584893
@@ -278,8 +251,6 @@ MonoBehaviour:
     rightTargetId: 2283231638
   - leftTargetId: 1753421473
     rightTargetId: 1203172312
-  - leftTargetId: 2608640407
-    rightTargetId: 1997638363
   sourcePrefab: {fileID: 9101195342176660511, guid: c7df5a12f0afc5a4186c4dc99eba6f7f, type: 3}
   sockets:
   - displayName: RightHand

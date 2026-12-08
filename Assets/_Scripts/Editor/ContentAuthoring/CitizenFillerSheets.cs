@@ -43,7 +43,6 @@ namespace StitchPunk.Editor.ContentAuthoring
             }),
             new GarmentDefinition("Feet", new string[] { "LeftFoot", "RightFoot" }),
             new GarmentDefinition("Hands", new string[] { "LeftHand", "RightHand" }),
-            new GarmentDefinition("Eyebrows", new string[] { "LeftEyeBrow", "RightEyeBrow" }),
         };
 
         [System.Serializable]

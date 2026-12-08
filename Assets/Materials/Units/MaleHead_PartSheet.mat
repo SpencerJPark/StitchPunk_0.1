@@ -44,7 +44,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Sheet5:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 18700000, guid: d7d25faa35891e949acedcb2fd3b7987, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Sheet6:
@@ -77,8 +77,8 @@ Material:
     - _SlotFramesB: {r: 0, g: 0, b: 0, a: 0}
     - _SlotFramesC: {r: 0, g: 0, b: 0, a: 0}
     - _SlotFramesD: {r: 0, g: 0, b: 0, a: 0}
-    - _SlotVariantsA: {r: 2, g: 3, b: 0, a: 0}
-    - _SlotVariantsB: {r: 5, g: 0, b: 0, a: 0}
+    - _SlotVariantsA: {r: 2, g: 5, b: 0, a: 0}
+    - _SlotVariantsB: {r: 6, g: 0, b: 0, a: 0}
     - _SlotVariantsC: {r: 0, g: 0, b: 0, a: 0}
     - _SlotVariantsD: {r: 0, g: 0, b: 0, a: 0}
     - _TertiaryColor: {r: 0.14999989, g: 0.2999999, b: 0.8, a: 0}
