@@ -74,6 +74,10 @@ public partial struct ScheduleAwarenessJob : IJobEntity
         if (block == ScheduleBlock.None)
             return;
 
+        // A body with no role (a mob reinforcement once the mob is gone) is leaving town: it looks further for a gate and prefers it to wandering.
+        bool isLeavingTown = citizen.roleIndex == PopulationSlotKeys.NoRoleIndex;
+        int searchCellRange = isLeavingTown ? LeavingTownSearchCellRange : OrdinarySearchCellRange;
+
         Entity spot = Entity.Null;
         bool isHeroAtOwnSpotBlock = citizen.kind == PopulationKind.Hero
             && (block == ScheduleBlock.Work || block == ScheduleBlock.Sleep);
@@ -86,7 +90,7 @@ public partial struct ScheduleAwarenessJob : IJobEntity
         }
         else
         {
-            spot = FindNearestFreeSpot(entity, localTransform.Position, block);
+            spot = FindNearestFreeSpot(entity, localTransform.Position, block, searchCellRange);
         }
 
         if (spot == Entity.Null)
@@ -103,20 +107,23 @@ public partial struct ScheduleAwarenessJob : IJobEntity
         {
             targetEntity   = spot,
             actionType     = interaction.action,
-            priority       = AIPriorityTier.Ambient,
+            priority       = isLeavingTown ? AIPriorityTier.Engage : AIPriorityTier.Ambient,
             actionDefIndex = actionDefIndex,
         });
     }
 
-    private Entity FindNearestFreeSpot(Entity self, float3 position, ScheduleBlock block)
+    private const int OrdinarySearchCellRange = 1;
+    private const int LeavingTownSearchCellRange = 4;
+
+    private Entity FindNearestFreeSpot(Entity self, float3 position, ScheduleBlock block, int searchCellRange)
     {
         int2   centerCell       = InteractionSpatialHashSystem.GetCell(position);
         Entity nearestSpot      = Entity.Null;
         float  nearestDistance  = float.MaxValue;
 
-        for (int offsetX = -1; offsetX <= 1; offsetX++)
+        for (int offsetX = -searchCellRange; offsetX <= searchCellRange; offsetX++)
         {
-            for (int offsetZ = -1; offsetZ <= 1; offsetZ++)
+            for (int offsetZ = -searchCellRange; offsetZ <= searchCellRange; offsetZ++)
             {
                 SpatialScheduleKey key = new SpatialScheduleKey(centerCell + new int2(offsetX, offsetZ), block);
                 if (!registry.scheduleSpotCells.TryGetFirstValue(key, out Entity candidate,

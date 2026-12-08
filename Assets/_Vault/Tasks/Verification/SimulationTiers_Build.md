@@ -1,6 +1,6 @@
 ---
 title: Simulation Tiers + World Interactions, build spec
-status: built 2026-12-08, Waves 0 to 8 (T6.10 save not built). Owner checks in verify-simulation-tiers.md
+status: built 2026-12-08, Waves 0 to 8 and the completion pass (hero slots saved, melee weapons, mob on the shared field). Owner checks in verify-simulation-tiers.md
 created: 2026-12-08
 area: AI, Movement, Terrain, Interactions, Population
 design: SimulationTiers_System.md
@@ -813,4 +813,53 @@ rock with no ranged use, so they are held and never thrown), `Prefabs/Items/Torc
 about the item changes the damage. Live on the market street, mob of 40: 12 rocks, 15 torches, 11 pitchforks
 (2 members not yet handed one at the sample), 36 of 38 items within 2.5 m of their holder. Nobody has looked
 at how they sit in the hand.
+
+### Completion pass (2026-12-08, owner: "do whatever is left to complete what we planned")
+
+Closes the "Not built" and "never watched in play" lists above. Suites after it: PlayMode 286 of 286, EditMode
+638 of 639 (the same `GroundPlantSetTests` failure).
+
+- **Torches and pitchforks are melee weapons that hit harder than fists (owner).** `ItemSO.meleeUsesWeaponAttack`:
+  while a unit holds such an item, its melee swings (`MeleeContinuous`, `MeleeSingle`, `Swing`; never a brawl)
+  use the item's `weaponAttack` (`RequestCommands.RunRequestAttack`). Torch = `Slash` (15), pitchfork = a new
+  `Stab` attack asset (20, reach 1.8 m), fists = `Punch` (5); the mob unit's own attack was a copied zombie
+  claw and is a punch now. No fixture (the interpreter fixture cannot reach `RequestAttack` cheaply). Live,
+  one mob of 40 against the player: 245 hits of 15, 30 of 20, 47 of 5; every torch holder's last swing was
+  `Slash`, every pitchfork holder's `Stab`, every empty-handed member's `Punch`.
+- **T6.10, hero slots are saved.** `PopulationSaveSyncSystem` / `PopulationLoadSyncSystem` (the Trade pattern:
+  a copy of `PopulationSnapshot` on the Player, written on a save request, applied after a load when it
+  differs from live). A restored `Occupied` slot gets `respawnHouseholdAfterLoad`; `HeroHouseholdSystem` then
+  walks the same household id back out of its door, unless its members are still in the world. The look is
+  still re-rolled (see the next point). Because two entities now carry the snapshot, nothing may read it as a
+  singleton; the live one is the entity without `Player`. Fixture `PopulationSnapshotTests` (5), watched to
+  fail. Not run through a real save file.
+- **The mob rides the horde's field.** `MovementCommands.RunApproach` issues no path of its own for an enabled
+  `MobMember` further than 8 m from its target, and `MobSteeringSystem` sends every far member a
+  `FlowField`-mode `PathRequest` to the player on each refresh (a horde's field only moves members that ask to
+  follow it; with the first half alone the mob stood still). Inside 8 m a member paths alone to close and
+  swing. **Not shown in the profile:** on the market street every approach is under the package's 20 m
+  short-trip rule, which keeps a request on A* whatever mode it asks for, so `CalculateFlowFieldJob` still
+  read about 0 and `AStarPathJob` about 3 ms. It needs a mob that starts more than 20 m away to see the field
+  used. No fixture.
+- **Leftover reinforcements leave.** A body with no role looks four cells out for a gate and takes it at the
+  Engage tier, above wandering (`ScheduleAwarenessSystem`). Live: 12 leftovers all on `PassThroughGate`
+  within an in-game hour of the disband and gone within three. Before this, 2 of 20 had left in three hours.
+- **Kill in front of family, end to end.** `HouseholdKillChainTests` (3, watched to fail) puts a real
+  `DamageEvent` on the bus and runs `DamageEventSystem` then `HouseholdWitnessSystem`: the victim dies, the
+  relative 4 m away gets the grudge and the Player entry, the other household gets nothing.
+- **Camera pull-in, watched.** From the far view (mix 1.00) the zoom target flipped back to the normal view on
+  the frame the player's health went from 100 to 80 (one thrown rock).
+- **The recycled look cannot change today (found while counting it).** Every citizen on the market street has
+  zero `RandomTagOption` entries on its design entity and an empty `CharacterPalette`, so
+  `DesignRandomizeSystem` has nothing to roll: all 79 units are the same person. The recycle path does enable
+  `RandomizeDesign` on every arrival (fixture); the options are missing from the citizen's content. Raised for
+  the owner; not fixed (it is art content on the citizen, not this system).
+- **Tiers in the other worlds:** menu `Stitch Punk > Content > Add Simulation Tier Objects To Open Subscenes`
+  (`SimulationTierSceneSetup`) adds the settings, the role library and a world clock (only where none exists)
+  to every open subscene that holds the game libraries. Not run on any world yet: that belongs with the build
+  the optimisation session makes.
+
+Still open after this pass: the zombified-relative panic has only its rule test and has not been seen in a
+running world; fists (reach 0.8 m) were never seen to land before the player was moved inside the street
+walls, and the mob could not path round the 100 m wall to a player standing behind it in the time watched.
 

@@ -5,6 +5,7 @@ public struct ItemBlob
     public ItemType     itemType;
     public ItemCategory category;
     public DamageSource weaponAttack;
+    public bool         meleeUsesWeaponAttack;
     public EffectType   onHitEffect;
     public EffectType   consumeEffect;
     public float        pickupRange;

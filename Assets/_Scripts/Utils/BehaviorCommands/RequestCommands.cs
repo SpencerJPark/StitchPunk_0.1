@@ -25,6 +25,15 @@ public static class RequestCommands
             break;
         }
 
+        bool isMeleeAction = stateMachine.action == ActionType.MeleeContinuous
+                          || stateMachine.action == ActionType.MeleeSingle
+                          || stateMachine.action == ActionType.Swing;
+        if (damageSource != DamageSource.None && isMeleeAction)
+        {
+            DamageSource heldWeaponAttack = HeldMeleeWeaponAttack(ref context, unit);
+            if (heldWeaponAttack != DamageSource.None) damageSource = heldWeaponAttack;
+        }
+
         if (damageSource != DamageSource.None && stateMachine.targetEntity != Entity.Null)
         {
             context.attackRequestLookup[unit] = new AttackRequest
@@ -42,6 +51,22 @@ public static class RequestCommands
                 $"[BehaviorExecution] RequestAttack skipped — no attack mapped to {stateMachine.action.Name()} or no target",
                 LogLevel.Warning, context.timestamp, category: LogCategory.StateMachine);
         }
+    }
+
+    static DamageSource HeldMeleeWeaponAttack(ref BehaviorCommandContext context, Entity unit)
+    {
+        if (!context.itemLibrary.IsCreated) return DamageSource.None;
+        if (!context.unitEquipLookup.HasComponent(unit)) return DamageSource.None;
+
+        Entity heldItemEntity = context.unitEquipLookup[unit].equipItemEntity;
+        if (heldItemEntity == Entity.Null || !context.itemLookup.HasComponent(heldItemEntity)) return DamageSource.None;
+
+        int itemIndex = (int)context.itemLookup[heldItemEntity].itemType;
+        ref BlobArray<ItemBlob> items = ref context.itemLibrary.Value.items;
+        if (itemIndex < 0 || itemIndex >= items.Length) return DamageSource.None;
+
+        if (!items[itemIndex].meleeUsesWeaponAttack) return DamageSource.None;
+        return items[itemIndex].weaponAttack;
     }
 
     public static void RunRequestSocialResponse(

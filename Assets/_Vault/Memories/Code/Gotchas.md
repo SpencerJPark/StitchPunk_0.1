@@ -964,3 +964,12 @@ It rewrites `UnitData.unitType` and `Faction` and clears and refills `AttackFact
 
 ### A pooled body resumed its old behaviour
 `SpawnStateInitSystem` never reset `StateMachine`. A filler recycled while walking into a door came back still targeting it, and was recycled again the frame it spawned at a door (found on the market street: a district that could not refill). `PopulationSpawnResetSystem` now resets it to idle on every arrival.
+
+### A horde's flow field moves only the members that ask to follow it (2026-12-08)
+`HordeUtils.SetHordeTarget` sets the target and `HordeSystem` finds or requests ONE field through one member; nothing puts the other members on it. Each member needs its own `PathRequest` with `requestedMode = FlowField` for the same target (`MobSteeringSystem.SendFarMembersAlongTheSharedField`). And a request for a trip under `NavGridSettings.crowdMinimumTravelDistance` (20 m) stays on A* whatever mode it asks for, so a small test scene never shows the field in the profile.
+
+### `PopulationSnapshot` is on two entities: never read it as a singleton
+The save keeps a copy on the Player (the only entity the progress save writes). The live one is `WithAll<PopulationSnapshot>().WithNone<Player>()`.
+
+### A held item does nothing to a melee hit unless its asset says so
+`ItemSO.weaponAttack` was read for guns only. `meleeUsesWeaponAttack` makes the holder's melee swings use it (`RequestCommands.RunRequestAttack`); a brawl stays fists on purpose.

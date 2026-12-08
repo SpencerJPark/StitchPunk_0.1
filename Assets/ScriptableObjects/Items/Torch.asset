@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.Data::ItemSO
   itemType: 14
   category: 1
-  weaponAttack: 4
+  weaponAttack: 6
+  meleeUsesWeaponAttack: 1
   onHitEffect: 0
   consumeEffect: 0
   pickupRange: 1.5

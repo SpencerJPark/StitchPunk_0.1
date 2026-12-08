@@ -59,7 +59,7 @@ MonoBehaviour:
   attackFactions: 01
   attacks:
   - action: 17
-    attack: 3
+    attack: 2
   moveSpeed: 1
   runSpeed: 2.2
   rotationSpeed: 10

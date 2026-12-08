@@ -11,6 +11,9 @@ public class ItemSO : ScriptableObject
     [Tooltip("Attack this weapon enables when wielded. Damage / range / timing live on the AttackSO.")]
     [SearchableEnum] public DamageSource weaponAttack;
 
+    [Tooltip("A melee weapon (torch, pitchfork): while a unit holds it, its melee swings use Weapon Attack instead of the unit's own attack.")]
+    public bool meleeUsesWeaponAttack;
+
     [Tooltip("Optional on-hit effect (poison, fire, etc). Leave None for vanilla damage.")]
     [SearchableEnum] public EffectType onHitEffect;
 

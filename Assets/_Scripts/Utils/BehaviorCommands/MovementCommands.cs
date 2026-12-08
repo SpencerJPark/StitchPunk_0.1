@@ -9,8 +9,20 @@ using Unity.Transforms;
 [BurstCompile]
 public static class MovementCommands
 {
+    // Inside this range a mob member paths on its own to close the last metres; beyond it the horde's flow field carries it.
+    private const float MobClosesInAloneWithinMetres = 8f;
+
+    private static bool HordeCarriesThisUnit(ref BehaviorCommandContext context, Entity unit, float3 unitPosition, float3 approachPoint)
+    {
+        if (!context.mobMemberLookup.HasComponent(unit) || !context.mobMemberLookup.IsComponentEnabled(unit))
+            return false;
+        float2 offsetXZ = approachPoint.xz - unitPosition.xz;
+        return math.lengthsq(offsetXZ) > MobClosesInAloneWithinMetres * MobClosesInAloneWithinMetres;
+    }
+
     public static void RunApproach(
         ref BehaviorCommandContext context,
+        Entity                     unit,
         ref StateMachine           stateMachine,
         ref PathRequest            pathRequest,
         EnabledRefRW<PathRequest>  pathRequestEnabled,
@@ -18,10 +30,18 @@ public static class MovementCommands
         float                      stoppingDist,
         int                        stanceIntParam)
     {
+        float3 approachPoint = stateMachine.targetPosition;
+        if (stateMachine.targetEntity != Entity.Null
+            && context.transformLookup.TryGetComponent(stateMachine.targetEntity, out LocalTransform approachTargetTransform))
+        {
+            approachPoint = approachTargetTransform.Position;
+        }
+        bool hordeCarriesThisUnit = HordeCarriesThisUnit(ref context, unit, transform.Position, approachPoint);
+
         // Raw position target (player move orders): path once and wait; the moving-target block below misses safely on Null.
         if (stateMachine.targetEntity == Entity.Null && stateMachine.hasTargetPosition)
         {
-            if (!pathRequestEnabled.ValueRO)
+            if (!pathRequestEnabled.ValueRO && !hordeCarriesThisUnit)
             {
                 stateMachine.currentStance = (StanceType)stanceIntParam;
                 MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled,
@@ -62,7 +82,8 @@ public static class MovementCommands
             }
 
             stateMachine.currentStance = (StanceType)stanceIntParam;
-            MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled, targetPos, stoppingDist);
+            if (!hordeCarriesThisUnit)
+                MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled, targetPos, stoppingDist);
         }
 
         // Arrival is measured against the live target, not the pathed point: the stale point can sit just
@@ -74,7 +95,7 @@ public static class MovementCommands
         {
             arrivalPoint = livePos.Position;
 
-            if (pathRequestEnabled.ValueRO
+            if (pathRequestEnabled.ValueRO && !hordeCarriesThisUnit
                 && math.distancesq(livePos.Position, pathRequest.targetPosition) > REPATH_THRESHOLD_SQ)
             {
                 MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled, livePos.Position, stoppingDist);

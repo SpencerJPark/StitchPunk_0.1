@@ -122,6 +122,8 @@ public struct HeroSlotRecord
     public float vacantSinceWorldDay;
     public float refillAtWorldDay;
     public uint designSeed;
+    // Set by the load, cleared when the household has been spawned again.
+    public bool respawnHouseholdAfterLoad;
 }
 
 public struct DistrictOutrage : IComponentData

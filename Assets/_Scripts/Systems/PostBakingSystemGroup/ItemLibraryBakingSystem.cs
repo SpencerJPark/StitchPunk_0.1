@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Entities;
 
-[BakingVersion("stitchpunk", 1)]
+[BakingVersion("stitchpunk", 2)]
 [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
 [UpdateInGroup(typeof(PostBakingSystemGroup))]
 public partial struct ItemLibraryBakingSystem : ISystem
@@ -59,6 +59,7 @@ public partial struct ItemLibraryBakingSystem : ISystem
         itemType          = (ItemType)id,
         category          = ItemCategory.None,
         weaponAttack      = DamageSource.None,
+        meleeUsesWeaponAttack = false,
         onHitEffect       = EffectType.None,
         consumeEffect     = EffectType.None,
         pickupRange       = 1.5f,
@@ -77,6 +78,7 @@ public partial struct ItemLibraryBakingSystem : ISystem
         itemType          = so.itemType,
         category          = so.category,
         weaponAttack      = so.weaponAttack,
+        meleeUsesWeaponAttack = so.meleeUsesWeaponAttack,
         onHitEffect       = so.onHitEffect,
         consumeEffect     = so.consumeEffect,
         pickupRange       = so.pickupRange,

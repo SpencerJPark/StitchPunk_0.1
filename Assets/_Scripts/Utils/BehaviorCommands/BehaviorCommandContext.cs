@@ -21,6 +21,7 @@ public struct BehaviorCommandContext
     // Aliases the StateMachine the job writes by ref. Safe: qualifier checks only read OTHER units' StateMachine, and each unit writes only its own.
     [ReadOnly] [NativeDisableContainerSafetyRestriction] public ComponentLookup<StateMachine>            stateMachineLookup;
     [ReadOnly] public ComponentLookup<UnitFacing>              unitFacingLookup;
+    [ReadOnly] public ComponentLookup<MobMember>               mobMemberLookup;
     [ReadOnly] public NativeParallelMultiHashMap<int2, Entity> waypointCells;
     [ReadOnly] public BlobAssetReference<UnitLibraryBlob>      unitLibrary;
     [ReadOnly] public BufferLookup<AnimEventOutput>            animEventOutputLookup;

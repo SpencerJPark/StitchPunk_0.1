@@ -63,10 +63,47 @@ public partial struct MobSteeringSystem : ISystem
             else if (refreshTargetsThisUpdate && playerPositionFound)
             {
                 HordeUtils.SetHordeTarget(entityManager, districtOutrage.mobHordeEntity, playerPosition);
+                SendFarMembersAlongTheSharedField(ref state, districtEntity, playerPosition);
             }
         }
 
         districtEntities.Dispose();
+    }
+
+    // Same distance at which MovementCommands.RunApproach lets a mob member path on its own again.
+    private const float MembersCloseInAloneWithinMetres = 8f;
+
+    // A horde's flow field only moves the members that ask to follow it, so every far member asks, for the same target (one shared field).
+    private void SendFarMembersAlongTheSharedField(ref SystemState state, Entity districtEntity, float3 playerPosition)
+    {
+        EntityManager entityManager = state.EntityManager;
+        NativeList<Entity> farMembers = new NativeList<Entity>(Allocator.Temp);
+        foreach ((RefRO<MobMember> mobMember, RefRO<LocalTransform> memberTransform, Entity memberEntity) in
+            SystemAPI.Query<RefRO<MobMember>, RefRO<LocalTransform>>().WithEntityAccess())
+        {
+            if (mobMember.ValueRO.districtEntity != districtEntity)
+                continue;
+            if (math.distance(memberTransform.ValueRO.Position.xz, playerPosition.xz) <= MembersCloseInAloneWithinMetres)
+                continue;
+            farMembers.Add(memberEntity);
+        }
+
+        for (int memberIndex = 0; memberIndex < farMembers.Length; memberIndex++)
+        {
+            Entity memberEntity = farMembers[memberIndex];
+            if (!entityManager.HasComponent<PathRequest>(memberEntity))
+                continue;
+            if (entityManager.HasComponent<Dead>(memberEntity) && entityManager.IsComponentEnabled<Dead>(memberEntity))
+                continue;
+            entityManager.SetComponentData(memberEntity, new PathRequest
+            {
+                targetPosition = playerPosition,
+                requestedMode = PathfindingMode.FlowField,
+                stoppingDistance = 0f,
+            });
+            entityManager.SetComponentEnabled<PathRequest>(memberEntity, true);
+        }
+        farMembers.Dispose();
     }
 
     private bool TryFindPlayerPosition(ref SystemState state, out float3 playerPosition)

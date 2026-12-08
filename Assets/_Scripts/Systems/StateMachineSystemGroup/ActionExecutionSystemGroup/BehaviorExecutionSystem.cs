@@ -32,6 +32,7 @@ public partial struct BehaviorExecutionSystem : ISystem
     private BufferLookup<Motivation>            _motivationLookup;
     private ComponentLookup<StateMachine>       _stateMachineLookup;
     private ComponentLookup<UnitFacing>         _unitFacingLookup;
+    private ComponentLookup<MobMember>          _mobMemberLookup;
     private ComponentLookup<SocialInvite>       _socialInviteLookup;
     private BufferLookup<AnimEventOutput>       _animEventOutputLookup;
     private ComponentLookup<AnimEventsPending>  _animEventsPendingLookup;
@@ -62,6 +63,7 @@ public partial struct BehaviorExecutionSystem : ISystem
         _motivationLookup        = state.GetBufferLookup<Motivation>(true);
         _stateMachineLookup      = state.GetComponentLookup<StateMachine>(true);
         _unitFacingLookup        = state.GetComponentLookup<UnitFacing>(true);
+        _mobMemberLookup         = state.GetComponentLookup<MobMember>(true);
         _socialInviteLookup      = state.GetComponentLookup<SocialInvite>(true);
         _animEventOutputLookup   = state.GetBufferLookup<AnimEventOutput>(true);
         _animEventsPendingLookup = state.GetComponentLookup<AnimEventsPending>(true);
@@ -90,6 +92,7 @@ public partial struct BehaviorExecutionSystem : ISystem
         _motivationLookup.Update(ref state);
         _stateMachineLookup.Update(ref state);
         _unitFacingLookup.Update(ref state);
+        _mobMemberLookup.Update(ref state);
         _socialInviteLookup.Update(ref state);
         _animEventOutputLookup.Update(ref state);
         _animEventsPendingLookup.Update(ref state);
@@ -119,6 +122,7 @@ public partial struct BehaviorExecutionSystem : ISystem
             socialInviteLookup            = _socialInviteLookup,
             stateMachineLookup            = _stateMachineLookup,
             unitFacingLookup              = _unitFacingLookup,
+            mobMemberLookup               = _mobMemberLookup,
             animEventOutputLookup         = _animEventOutputLookup,
             animEventsPendingLookup       = _animEventsPendingLookup,
             waypointCells                 = registry.waypointCells,
@@ -265,7 +269,7 @@ public partial struct BehaviorExecutionJob : IJobEntity
         switch (cmd.type)
         {
             case BehaviorCommandType.Approach:
-                MovementCommands.RunApproach(ref context, ref stateMachine, ref pathRequest,
+                MovementCommands.RunApproach(ref context, unit, ref stateMachine, ref pathRequest,
                     pathRequestEnabled, in transform, cmd.FloatParam, cmd.IntParam);
                 return; // blocking — owns its advancement
 

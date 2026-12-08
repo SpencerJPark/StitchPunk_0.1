@@ -19,7 +19,13 @@ public partial struct HeroHouseholdInitSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        PopulationSnapshot populationSnapshot = SystemAPI.GetSingleton<PopulationSnapshot>();
+        // Two entities carry the snapshot once the save has put its copy on the Player; the live one is the other.
+        PopulationSnapshot populationSnapshot = default;
+        foreach (RefRO<PopulationSnapshot> liveSnapshot in SystemAPI.Query<RefRO<PopulationSnapshot>>().WithNone<Player>())
+        {
+            populationSnapshot = liveSnapshot.ValueRO;
+            break;
+        }
 
         NativeHashMap<int, HeroHouseholdInitPost> postsBySpotId =
             new NativeHashMap<int, HeroHouseholdInitPost>(16, state.WorldUpdateAllocator);

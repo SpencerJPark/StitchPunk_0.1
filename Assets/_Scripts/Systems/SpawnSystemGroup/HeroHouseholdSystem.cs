@@ -39,7 +39,11 @@ public partial struct HeroHouseholdSystem : ISystem
         state.RequireForUpdate<WorldClock>();
         state.RequireForUpdate<HeroPost>();
 
-        EntityQuery snapshotQuery = state.GetEntityQuery(ComponentType.ReadWrite<PopulationSnapshot>());
+        // The Player carries a saved copy of the snapshot too; the live one is the entity without Player.
+        EntityQuery snapshotQuery = new EntityQueryBuilder(Allocator.Temp)
+            .WithAllRW<PopulationSnapshot>()
+            .WithNone<Player>()
+            .Build(ref state);
         if (snapshotQuery.IsEmptyIgnoreFilter)
         {
             snapshotEntity = state.EntityManager.CreateEntity(typeof(PopulationSnapshot));
@@ -127,7 +131,7 @@ public partial struct HeroHouseholdSystem : ISystem
                     MoveNewHouseholdIn(ref entityManager, ref snapshot, ref record, in gatheredPost);
                     break;
                 case HeroSlotState.Occupied:
-                    UpdateOccupied(ref entityManager, ref record, members, settings, today);
+                    UpdateOccupied(ref entityManager, ref record, members, settings, today, in gatheredPost);
                     break;
                 case HeroSlotState.MovingOut:
                     UpdateMovingOut(ref entityManager, ref record, members, today);
@@ -161,11 +165,7 @@ public partial struct HeroHouseholdSystem : ISystem
     private static void MoveNewHouseholdIn(ref EntityManager entityManager, ref PopulationSnapshot snapshot, ref HeroSlotRecord record, in GatheredPost gatheredPost)
     {
         Entity doorEntity = gatheredPost.post.homeDoorEntity;
-        if (!entityManager.Exists(doorEntity) || !entityManager.HasComponent<UnitSpawner>(doorEntity))
-        {
-            return;
-        }
-        if (entityManager.IsComponentEnabled<UnitSpawner>(doorEntity))
+        if (!CanEnableHomeDoorSpawner(ref entityManager, doorEntity))
         {
             return;
         }
@@ -173,22 +173,62 @@ public partial struct HeroHouseholdSystem : ISystem
         record.householdId = snapshot.nextHouseholdId;
         snapshot.nextHouseholdId++;
         record.designSeed = (uint)math.hash(new int2(record.workSpotId, record.householdId));
-        int familySize = HouseholdRules.RollFamilySize(gatheredPost.post.minimumFamilySize, gatheredPost.post.maximumFamilySize, record.designSeed);
-
-        UnitSpawner spawner = entityManager.GetComponentData<UnitSpawner>(doorEntity);
-        spawner.spawnCount = familySize;
-        spawner.populationSlotKey = record.workSpotId;
-        spawner.districtId = gatheredPost.post.districtId;
-        entityManager.SetComponentData(doorEntity, spawner);
-        entityManager.SetComponentEnabled<UnitSpawner>(doorEntity, true);
+        EnableHomeDoorSpawner(ref entityManager, in record, in gatheredPost);
 
         record.state = HeroSlotState.Occupied;
         record.vacantSinceWorldDay = JustMovedInMarker;
         record.refillAtWorldDay = 0f;
     }
 
-    private static void UpdateOccupied(ref EntityManager entityManager, ref HeroSlotRecord record, NativeList<GatheredMember> members, SimulationTierSettings settings, float today)
+    private static bool CanEnableHomeDoorSpawner(ref EntityManager entityManager, Entity doorEntity)
     {
+        return entityManager.Exists(doorEntity)
+            && entityManager.HasComponent<UnitSpawner>(doorEntity)
+            && !entityManager.IsComponentEnabled<UnitSpawner>(doorEntity);
+    }
+
+    private static void EnableHomeDoorSpawner(ref EntityManager entityManager, in HeroSlotRecord record, in GatheredPost gatheredPost)
+    {
+        Entity doorEntity = gatheredPost.post.homeDoorEntity;
+        int familySize = HouseholdRules.RollFamilySize(gatheredPost.post.minimumFamilySize, gatheredPost.post.maximumFamilySize, record.designSeed);
+        UnitSpawner spawner = entityManager.GetComponentData<UnitSpawner>(doorEntity);
+        spawner.spawnCount = familySize;
+        spawner.populationSlotKey = record.workSpotId;
+        spawner.districtId = gatheredPost.post.districtId;
+        entityManager.SetComponentData(doorEntity, spawner);
+        entityManager.SetComponentEnabled<UnitSpawner>(doorEntity, true);
+    }
+
+    private static void UpdateOccupied(ref EntityManager entityManager, ref HeroSlotRecord record, NativeList<GatheredMember> members, SimulationTierSettings settings, float today, in GatheredPost gatheredPost)
+    {
+        if (record.respawnHouseholdAfterLoad)
+        {
+            bool householdAlreadyInWorld = false;
+            for (int memberIndex = 0; memberIndex < members.Length; memberIndex++)
+            {
+                if (members[memberIndex].householdId == record.householdId && members[memberIndex].stillCounts)
+                {
+                    householdAlreadyInWorld = true;
+                    break;
+                }
+            }
+            if (householdAlreadyInWorld)
+            {
+                record.respawnHouseholdAfterLoad = false;
+            }
+            else
+            {
+                if (CanEnableHomeDoorSpawner(ref entityManager, gatheredPost.post.homeDoorEntity))
+                {
+                    EnableHomeDoorSpawner(ref entityManager, in record, in gatheredPost);
+                    record.respawnHouseholdAfterLoad = false;
+                    record.vacantSinceWorldDay = JustMovedInMarker;
+                }
+                return;
+            }
+        }
+
+
         if (record.vacantSinceWorldDay == JustMovedInMarker)
         {
             // The spawn has had one pass to arrive; decide from the next pass on.

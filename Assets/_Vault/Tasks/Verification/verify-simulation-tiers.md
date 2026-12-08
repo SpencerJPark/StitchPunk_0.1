@@ -50,7 +50,7 @@ What was checked when it was built:
 
 ### Mobs
 - [ ] Kill three people on the street within a few minutes: the people nearby turn into a mob and come for you, and more run in from the doors until there are 40. **Is three kills the right trigger?** (`mobFormsAtOutrage`, `outragePerKill`, `outragePerHit`.)
-- [ ] Mob members carry a rock, a torch or a pitchfork (the torch and pitchfork are thin boxes for now). **Do the stand-ins sit in the hand acceptably?** Rock holders throw; the others hit you in melee. **Known gap:** attacking members path one by one, so it does not look like one body moving on a flow field yet.
+- [ ] Mob members carry a rock, a torch or a pitchfork (the torch and pitchfork are thin boxes for now). **Do the stand-ins sit in the hand acceptably?** Rock holders throw. A torch hits for 15 and a pitchfork for 20 against 5 for bare fists (`Items/Torch.asset`, `Items/Pitchfork.asset`, `Attacks/Slash.asset`, `Attacks/Stab.asset`). **Are those the right numbers?** Far members are carried on the mob's shared flow field and path alone only for the last 8 m. **Does it read as one body coming at you?** (On this short street the pathfinder keeps trips under 20 m on single paths, so try it from the far end of the street.)
 - [ ] Leave the district (80 m from its centre) for 20 seconds, or kill half of them: the mob breaks up, everyone drops their rock and stops being hostile, and the extra people walk out through a gate.
 - [ ] Set `mobFullSize` on the `MarketStreet_District` object to 100 or 150 and try again. Measured in the Editor: no frame-time difference between 40 and 150. **What size feels right for a town, and for a city?**
 
@@ -58,6 +58,7 @@ What was checked when it was built:
 
 - **The far view does not make AI cheaper in job time.** Thirteen awareness jobs cost 4.2 ms with 47 brains thinking and 4.5 ms with all 300 off; an empty parallel job still costs about 0.35 ms across 19 workers. What the far view does save is pathing (6.8 ms to 0.05) and the mover (1.15 to 0.53). Making the far view cheap needs the awareness systems to schedule on one thread when few units think. Worth a pass?
 - **Brain size is a poor measure of brain cost** (a 3-consideration brain cost 0.75 of a 21-consideration one). The Full budget still weighs brains by size. A measured weight per unit type would be truer.
-- **Hero slots are not saved.** After a load every stall gets a fresh household.
+- **Everyone looks the same.** The citizen has no random design options in these scenes, so a recycled filler cannot come back with a new look, and neither can a new household. The systems ask for the re-roll; the options are missing from the citizen's content.
+- **Hero slots are saved now**, but only checked through the save encoder and the load step in tests, not through a real save file. A restored household walks back out of its door with the same id and a re-rolled look.
 - **`cameraPullInDamageFractionOfMaxHealth` is 0.2**: three zombie claws or one pistol shot on the player. The caravan (200 health) needs a rifle shot or two pistol shots; it may want its own number.
 - The unit layout ratchet logs "root is 5,658 bytes (limit 4,400)" on entering Play. That was already over before this work; the new components add 125 bytes.
