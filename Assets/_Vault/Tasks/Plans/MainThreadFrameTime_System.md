@@ -1,6 +1,6 @@
 ---
 title: Main Thread Frame Time
-status: spec written 2026-12-08, not started; MT-D1 to MT-D4 open
+status: spec written 2026-12-08, decisions MT-D1 to MT-D4 settled by the owner the same day; not started
 created: 2026-12-08
 area: Performance, Movement, Physics, Systems
 ---
@@ -85,13 +85,18 @@ worker rule; PlayMode fixtures only where a converted system changes behaviour).
 
 A `RuntimeInitializeOnLoadMethod` (before the first scene) sets `JobsUtility.JobWorkerCount` once.
 
-- **MT-D1 (mine, recommended): workers = fast cores, clamped 2 to 8.** Windows: count the cores in the
-  highest efficiency class through `GetLogicalProcessorInformationEx`. Other platforms and any failure:
-  `min(SystemInfo.processorCount - 1, 8)`. On the benchmark laptop this gives 6.
+- **MT-D1 (owner, 2026-12-08): workers = this machine's fast cores, clamped 2 to 8, worked out on each
+  machine at start-up.** No number for a particular CPU is written into the game.
+- **Detection, one provider per platform behind one function** (`JobWorkerRule.FastCoreCount()`), so a new
+  platform or a new kind of CPU is one more provider, not a change to the rule:
+  - Windows: cores in the highest efficiency class, from `GetLogicalProcessorInformationEx`. A CPU whose
+    cores are all one class reports them all as fast, which is correct.
+  - Consoles and anything else with a known fixed layout: that platform's provider returns its own count.
+  - Unknown platform, or detection fails: `min(SystemInfo.processorCount - 1, 8)`.
+- The count leaves one fast core for the main thread when there are more than two.
+- The chosen count and how it was found are logged once at start-up and written into the benchmark table.
 - A command-line `-job-worker-count` still wins, so the benchmark can sweep it.
 - The Editor is left alone (its own preference owns the count).
-
-← DECISION MT-D1: fast-core rule (recommended) / a flat cap of 6 / leave Unity's default.
 
 ### 3.2 No main-thread waits in the movement and item path (cause B)
 
@@ -116,22 +121,18 @@ this file (system, what it waits for, cost in the capture, verdict: convert / mo
 verdict for a system that runs rarely (`CaravanBoardSystem`, `MomentSnapshot`). Only those above 0.2 ms in
 the 1,000-unit capture are converted.
 
-← DECISION MT-D2: when a converted system's result arrives one frame later (the body-block push, an item
-snapping to its socket), is one frame of delay acceptable? Recommended: yes for item attach, **no** for
-body-block (keep it in the same frame by scheduling it after the mover and completing it only at the group
-end).
+**MT-D2 (owner, 2026-12-08): one frame of delay is accepted for item attach, not for body-block.** The
+body-block job is scheduled after the mover and its result lands in the same frame.
 
 ### 3.3 Fixed step (cause C)
 
-- **MT-D3 (recommended): cap catch-up at two steps a frame.** Replace the group's rate manager with
+- **MT-D3 (owner, 2026-12-08): cap catch-up at two steps a frame.** Replace the group's rate manager with
   `FixedRateCatchUpManager` behaviour limited by `World.MaximumDeltaTime = 2 x Timestep`. Below 30 fps the
   simulation then runs slightly slow instead of spiralling. `StrategicLodDriver` already rewrites
   `Timestep` with the time scale; the cap must be set from the same place so they agree.
 - Unit capsules are kinematic bodies moved by `UnitMoverJob`'s own sweeps, so a lower physics rate changes
   only real dynamic bodies (ragdolls, thrown items). Whether the step can drop to 30 Hz while a crowd is on
   screen is measured in Phase 0, not assumed.
-
-← DECISION MT-D3: cap at two steps (recommended) / cap at one / leave catch-up as it is.
 
 ### 3.4 Idle systems (cause D)
 
@@ -145,8 +146,7 @@ end).
   group folder; a `worker` applies each batch; the PlayMode suite runs per batch.
 - This overrides nothing in `RULES.md`: the rule against per-system `RequireForUpdate<GameSceneTag>` stays.
 
-← DECISION MT-D4: do all 209 in group-sized batches (recommended, about 16 batches) / only the groups that
-show in the empty-world capture.
+**MT-D4 (owner, 2026-12-08): all game systems, in group-sized batches (about 16).**
 
 ### 3.5 Per-event instead of per-frame (cause E)
 
@@ -213,9 +213,12 @@ Render-thread and draw-submission cost; per-unit simulation cost by distance (`S
 entity count per citizen (`CitizenEntityLayout_System.md`); IL2CPP (the benchmark build was Mono, and IL2CPP
 alone may move every number here, so it is worth one benchmark run before Phase 2 is judged).
 
-## 8. Open decisions
+## 8. Decisions
 
-- [ ] **MT-D1** job worker rule: fast cores clamped 2 to 8 (recommended) / flat 6 / default.
-- [ ] **MT-D2** one frame of delay: yes for item attach, no for body-block (recommended).
-- [ ] **MT-D3** fixed-step catch-up: cap at two (recommended) / one / unchanged.
-- [ ] **MT-D4** idle-system attribute: all groups in batches (recommended) / only groups in the capture.
+- [x] **MT-D1** job worker rule: fast cores clamped 2 to 8, detected per machine, one provider per platform.
+- [x] **MT-D2** one frame of delay: accepted for item attach, not for body-block.
+- [x] **MT-D3** fixed-step catch-up capped at two steps a frame.
+- [x] **MT-D4** idle-system attribute on all game systems, in group-sized batches.
+
+Still open, decided by Phase 0's numbers and not by the owner: whether cause C is real (steps per frame), and
+which audited systems clear the 0.2 ms bar.
