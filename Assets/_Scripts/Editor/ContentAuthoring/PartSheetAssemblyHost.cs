@@ -184,6 +184,11 @@ namespace StitchPunk.Editor.ContentAuthoring
                 slot.canBeEmpty = part.canBeEmpty;
                 slot.lit = !part.unshaded;
                 slot.castsNoShadow = part.castsNoShadow;
+                List<Vector2> trimOutline = new List<Vector2>();
+                List<int> trimTriangles = new List<int>();
+                bool isTrimmed = part.TryBuildTrimmedShape(trimOutline, trimTriangles);
+                slot.trimOutline = isTrimmed ? trimOutline.ToArray() : new Vector2[0];
+                slot.trimTriangles = isTrimmed ? trimTriangles.ToArray() : new int[0];
                 slots[partIndex] = slot;
             }
 
@@ -276,17 +281,15 @@ namespace StitchPunk.Editor.ContentAuthoring
             previewTable.SetPixels(PartSheetLayoutTable.BuildPixels(previewSet));
             previewTable.Apply(false, false);
 
-            if (previewMesh == null || previewMeshSlotCount != previewSet.slots.Length)
+            // Rebuilt each draw: a part's trimmed shape can change without the part count changing, and it is a few dozen vertices.
+            if (previewMesh != null)
             {
-                if (previewMesh != null)
-                {
-                    Object.DestroyImmediate(previewMesh);
-                }
-
-                previewMesh = PartSheetBuilder.BuildUnitQuadMeshInMemory(previewSet.slots.Length);
-                previewMesh.hideFlags = HideFlags.HideAndDontSave;
-                previewMeshSlotCount = previewSet.slots.Length;
+                Object.DestroyImmediate(previewMesh);
             }
+
+            previewMesh = PartSheetBuilder.BuildPartMeshInMemory(previewSet.slots);
+            previewMesh.hideFlags = HideFlags.HideAndDontSave;
+            previewMeshSlotCount = previewSet.slots.Length;
 
             previewMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 100f);
 

@@ -21,6 +21,43 @@ namespace DotsAnimationToolkit.Editor
 
         public FlipbookAsset flipbook;
 
+        [Tooltip("The cutout whose outline trims this part, so empty corners are not drawn. None draws the whole square.")]
+        public CutoutAsset cutout;
+
+        // The cutout's outline as points inside the part's unit square (0..1, v up), with triangles. False draws the whole square.
+        public bool TryBuildTrimmedShape(List<Vector2> unitSquarePoints, List<int> triangles)
+        {
+            unitSquarePoints.Clear();
+            triangles.Clear();
+            if (cutout == null || cutout.outlinePixels == null || cutout.outlinePixels.Count < CutoutAsset.MinimumVertexCount)
+            {
+                return false;
+            }
+
+            // A piece of an atlas, or a turned piece, does not map onto a whole layer of the sheet.
+            Vector2Int frameSize = cutout.FrameSize;
+            RectInt sourceRect = cutout.ResolveSourceRectPixels();
+            bool coversWholeFrame = sourceRect.xMin == 0 && sourceRect.yMin == 0 && sourceRect.width == frameSize.x && sourceRect.height == frameSize.y;
+            if (frameSize.x <= 0 || frameSize.y <= 0 || !coversWholeFrame || cutout.IsSheetFlipbook || !Mathf.Approximately(cutout.rotationDegrees, 0f))
+            {
+                return false;
+            }
+
+            if (!PolygonTriangulator.TryTriangulateWithEdges(cutout.outlinePixels, cutout.innerEdges, triangles, new List<int>()))
+            {
+                triangles.Clear();
+                return false;
+            }
+
+            for (int pointIndex = 0; pointIndex < cutout.outlinePixels.Count; pointIndex++)
+            {
+                Vector2 pixel = cutout.outlinePixels[pointIndex];
+                unitSquarePoints.Add(new Vector2(Mathf.Clamp01(pixel.x / frameSize.x), Mathf.Clamp01(pixel.y / frameSize.y)));
+            }
+
+            return true;
+        }
+
         [Tooltip("Which of the character's colours tints this part. 0 is none; the host names the rest.")]
         public int colourChannel;
 
@@ -308,7 +345,12 @@ namespace DotsAnimationToolkit.Editor
 
         public void AddPart(FlipbookAsset flipbook, string partName)
         {
-            parts.Add(new SheetAssemblyPart { name = partName, flipbook = flipbook });
+            AddPart(flipbook, partName, null);
+        }
+
+        public void AddPart(FlipbookAsset flipbook, string partName, CutoutAsset cutout)
+        {
+            parts.Add(new SheetAssemblyPart { name = partName, flipbook = flipbook, cutout = cutout });
             for (int viewIndex = 0; viewIndex < views.Count; viewIndex++)
             {
                 float nearestDepth = 0f;

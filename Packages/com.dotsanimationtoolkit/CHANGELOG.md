@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shows only while a project still holds such assets.
 - An assembly chooses how many views it has: 1, 2, 4, 6 or 8 (the Views row in its inspector). A view keeps its
   pose when the new count has the same direction.
+- An assembly part can take a cutout as its **Shape**: the built mesh then carries the cutout's trimmed outline
+  in place of a whole square, so empty corners are not drawn. A cutout dragged onto the canvas sets it.
 - A **State** strip for a part whose sheet has states (blink steps, mouth shapes): click one to preview it.
 
 ### Fixed

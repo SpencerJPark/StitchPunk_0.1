@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using DotsAnimationToolkit.Authoring;
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -47,6 +48,7 @@ namespace DotsAnimationToolkit.Editor
         private readonly Toggle castsShadowToggle;
         private readonly Label lookLabel;
         private readonly PopupField<string> colourField;
+        private readonly ObjectField cutoutField;
         private readonly Toggle canBeEmptyToggle;
         private readonly VisualElement lookSourceControl;
 
@@ -130,6 +132,11 @@ namespace DotsAnimationToolkit.Editor
             lookStepper.Add(lookLabel);
             lookStepper.Add(ToolkitChrome.MakeIconSquare(() => StepLook(1), ToolkitIcons.StepForward, "Next look"));
             detailArea.Add(ToolkitChrome.MakePropertyRow("Look", lookStepper, "Which look (one design: a hair style, an eye colour) is shown while posing. The sheet's looks are counted on the Textures tab. Not saved into the built character."));
+
+            cutoutField = new ObjectField { objectType = typeof(CutoutAsset), allowSceneObjects = false };
+            cutoutField.name = "sheet-assembly-part-cutout";
+            cutoutField.RegisterValueChangedCallback((ChangeEvent<UnityEngine.Object> changeEvent) => ChangeCutout(changeEvent.newValue as CutoutAsset));
+            detailArea.Add(ToolkitChrome.MakePropertyRow("Shape", cutoutField, "The cutout whose outline trims this part, so its empty corners are not drawn. Drag one from the Cutouts list. None draws the whole square."));
 
             colourField = new PopupField<string>(new List<string>(DefaultColourChannelNames), 0);
             colourField.RegisterValueChangedCallback((ChangeEvent<string> changeEvent) => ChangeColourChannel(colourField.index));
@@ -313,6 +320,21 @@ namespace DotsAnimationToolkit.Editor
             }
 
             menu.DropDown(buildButton.parent.worldBound);
+        }
+
+        private void ChangeCutout(CutoutAsset newCutout)
+        {
+            SheetAssemblyPart part = SelectedPart();
+            if (part == null || part.cutout == newCutout)
+            {
+                return;
+            }
+
+            Edit("Change Part Shape", () => part.cutout = newCutout);
+            if (newCutout != null && !part.TryBuildTrimmedShape(new List<Vector2>(), new List<int>()))
+            {
+                ReportStatus("That cutout cannot trim a sheet part (it is a piece of an atlas, or turned). The whole square is drawn.", ToolkitStatusTone.Warning);
+            }
         }
 
         private void AddPartFromFlipbook(FlipbookAsset flipbook)
@@ -747,6 +769,7 @@ namespace DotsAnimationToolkit.Editor
             part.previewLook = Mathf.Clamp(part.previewLook, 0, lookCount - 1);
             RebuildStateStrip(part, pose);
             lookLabel.text = (part.previewLook + 1) + " of " + lookCount;
+            cutoutField.SetValueWithoutNotify(part.cutout);
 
             IReadOnlyList<string> channelNames = SheetAssemblyHostApi.Current != null ? SheetAssemblyHostApi.Current.ColourChannelNames : DefaultColourChannelNames;
             List<string> channelChoices = new List<string>(channelNames);

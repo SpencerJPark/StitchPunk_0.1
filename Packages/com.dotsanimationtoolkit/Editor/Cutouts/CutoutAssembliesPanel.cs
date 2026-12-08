@@ -406,7 +406,7 @@ namespace DotsAnimationToolkit.Editor
             DragAndDrop.AcceptDrag();
             dragEvent.StopPropagation();
             Undo.RecordObject(activeSheetAssembly, "Add part");
-            activeSheetAssembly.AddPart(draggedFlipbook, draggedFlipbook.texture.name);
+            activeSheetAssembly.AddPart(draggedFlipbook, draggedFlipbook.texture.name, FindDraggedCutout());
             EditorUtility.SetDirty(activeSheetAssembly);
             sheetInspector.Refresh();
             sheetCanvas.RefreshPreview();

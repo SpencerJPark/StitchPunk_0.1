@@ -64,6 +64,12 @@ public struct PartSheetSlot
     [Tooltip("On for a part that throws no shadow.")]
     public bool castsNoShadow;
 
+    [Tooltip("The part's trimmed outline as points inside its unit square (0..1). Empty draws the whole square.")]
+    public Vector2[] trimOutline;
+
+    [Tooltip("Triangles over trimOutline, three indices each.")]
+    public int[] trimTriangles;
+
     public int LayersPerVariant => Mathf.Max(1, statesPerVariant) * Mathf.Max(1, drawingsPerVariant);
 }
 

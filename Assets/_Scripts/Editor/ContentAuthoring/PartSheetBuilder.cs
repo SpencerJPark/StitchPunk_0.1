@@ -265,7 +265,7 @@ namespace StitchPunk.Editor.ContentAuthoring
                 mesh = new Mesh();
             }
 
-            FillUnitQuadMesh(mesh, set.slots.Length);
+            FillPartMesh(mesh, set.slots);
             mesh.name = Path.GetFileNameWithoutExtension(meshPath);
             mesh.bounds = ComputePlacedBounds(set);
             if (meshIsNew)
@@ -282,15 +282,18 @@ namespace StitchPunk.Editor.ContentAuthoring
             return mesh;
         }
 
-        public static Mesh BuildUnitQuadMeshInMemory(int slotCount)
+        public static Mesh BuildPartMeshInMemory(PartSheetSlot[] slots)
         {
             Mesh mesh = new Mesh();
-            FillUnitQuadMesh(mesh, slotCount);
+            FillPartMesh(mesh, slots);
             return mesh;
         }
 
-        private static void FillUnitQuadMesh(Mesh mesh, int slotCount)
+        // One shape a slot, slot number in UV1.x: the slot's trimmed outline when it has one, else the whole unit square.
+        // A vertex is a place inside the unit square, so the shader places a trimmed shape exactly as it places a square.
+        private static void FillPartMesh(Mesh mesh, PartSheetSlot[] slots)
         {
+            int slotCount = slots.Length;
             List<Vector3> positions = new List<Vector3>();
             List<Vector3> normals = new List<Vector3>();
             List<Vector2> textureCoordinates = new List<Vector2>();
@@ -302,6 +305,33 @@ namespace StitchPunk.Editor.ContentAuthoring
             for (int slotIndex = 0; slotIndex < slotCount; slotIndex++)
             {
                 int firstVertexIndex = positions.Count;
+                Vector2[] trimOutline = slots[slotIndex].trimOutline;
+                int[] trimTriangles = slots[slotIndex].trimTriangles;
+                if (trimOutline != null && trimOutline.Length >= 3 && trimTriangles != null && trimTriangles.Length >= 3)
+                {
+                    for (int pointIndex = 0; pointIndex < trimOutline.Length; pointIndex++)
+                    {
+                        positions.Add(trimOutline[pointIndex] - new Vector2(0.5f, 0.5f));
+                        normals.Add(Vector3.back);
+                        textureCoordinates.Add(trimOutline[pointIndex]);
+                        slotCoordinates.Add(new Vector2(slotIndex, 0f));
+                    }
+
+                    for (int triangleStart = 0; triangleStart + 2 < trimTriangles.Length; triangleStart += 3)
+                    {
+                        Vector2 first = trimOutline[trimTriangles[triangleStart]];
+                        Vector2 second = trimOutline[trimTriangles[triangleStart + 1]];
+                        Vector2 third = trimOutline[trimTriangles[triangleStart + 2]];
+                        // The square's triangles run clockwise seen from the front; Cull Back needs the same here.
+                        bool isClockwise = (second.x - first.x) * (third.y - first.y) - (second.y - first.y) * (third.x - first.x) < 0f;
+                        triangleIndices.Add(firstVertexIndex + trimTriangles[triangleStart]);
+                        triangleIndices.Add(firstVertexIndex + trimTriangles[triangleStart + (isClockwise ? 1 : 2)]);
+                        triangleIndices.Add(firstVertexIndex + trimTriangles[triangleStart + (isClockwise ? 2 : 1)]);
+                    }
+
+                    continue;
+                }
+
                 for (int cornerIndex = 0; cornerIndex < corners.Length; cornerIndex++)
                 {
                     positions.Add(corners[cornerIndex]);
