@@ -1,6 +1,6 @@
 ---
 title: Main Thread Frame Time
-status: Phases 0 to 2 built 2026-12-08 (ledger entry 18); benchmark build owed before Phase 2 is kept and before Phases 3 to 6 start
+status: Phases 0 and 1 built and kept; Phase 2 built, benchmarked and reverted 2026-12-08 (ledger entries 18 and 19); Phases 3 to 6 not started
 created: 2026-12-08
 area: Performance, Movement, Physics, Systems
 ---
@@ -136,13 +136,13 @@ Systems above the 0.2 ms bar:
 
 | System | Wait, ms a frame | Why it waits | Verdict |
 |---|---|---|---|
-| `PlayerMoveSystem` | 3.95 | query on `Movement` | converted (Phase 2) |
-| `ItemAttachSystem` | 1.96 | query on `AttachedTo`, then a mid-frame playback | converted (Phase 2) |
-| `PlayerBodyBlockSystem` | 1.71 | query on `LocalTransform` | converted (Phase 2) |
+| `PlayerMoveSystem` | 3.95 | query on `Movement` | reverted: redo in Phase 5 with its whole chain |
+| `ItemAttachSystem` | 1.96 | query on `AttachedTo`, then a mid-frame playback | reverted: redo in Phase 5 with its whole chain |
+| `PlayerBodyBlockSystem` | 1.71 | query on `LocalTransform` | reverted: redo in Phase 5 with its whole chain |
 | `Unity.Physics` `SolveAndIntegrateSystem` | 1.51 | physics completes its own solve, once per fixed step | keep; shrinks with Phase 3 |
 | `TerrainSpawnSystem` | 1.44 | per-frame scan reading `LocalTransform` | Phase 4 |
 | `SelectedVisualSystem` | 1.21 | `CompleteDependency()` | convert |
-| `WorkstationMountPinSystem` | 1.06 | `CompleteDependency()` | converted (Phase 2) |
+| `WorkstationMountPinSystem` | 1.06 | `CompleteDependency()` | reverted: redo in Phase 5 with its whole chain |
 | `EntitiesGraphicsSystem` | 0.86 | Unity's own | keep |
 | `RagdollApplySystem` (animation toolkit) | 0.76 | query | convert |
 | `FlowFieldSystem` (movement toolkit) | 0.69 | query | convert |
@@ -246,11 +246,14 @@ phase that does not move its number is reverted, not kept.
 0. **Measure, no game code.** *(Done 2026-12-08: audit in 3.2, steps in 3.3.)* Add to `BenchmarkAutopilot`: fixed steps per frame, and main-thread time in
    job waits per system (profiler markers under each system in the `.raw` captures the autopilot already
    writes). Fill the audit table of 3.2 from the 1,000-unit capture. Confirms or kills cause C.
-1. **Job worker rule** (3.1). Smallest change, largest known gain. *(Built 2026-12-08; this laptop gets 5
-   workers. Only a build can measure it.)*
+1. **Job worker rule** (3.1). Smallest change, largest known gain. *(Built 2026-12-08 and kept; this laptop gets 5
+   workers. Benchmark, ledger entry 19: 5 or 6 workers beat 19 by about 5 ms with no crowd and 7 to 9 ms at
+   1,000 units; 5 against 6 is inside the noise.)*
 2. **The four named systems** (3.2). Expected: most of the 6.5 ms they hold at 1,000 units. *(Built
-   2026-12-08. In the Editor the frame did not move: the waits passed to the next system in line, see the
-   audit. The benchmark build decides keep or revert.)*
+   2026-12-08, then reverted the same day. Two builds from the same tree, with and without it, read the
+   same at 6 workers (26.2 against 27.0 ms mean at 1,000 units, job wait 12.8 against 13.1): the waits pass to
+   the next system in line. The jobs are in commit `bf4bb93c`; Phase 5 re-applies them together with the
+   three inheritors.)*
 3. **Fixed-step cap** (3.3), if Phase 0 showed more than one step a frame.
 4. **Per-event scans** (3.5).
 5. **Audit conversions** (3.2 table, everything above 0.2 ms).
@@ -289,5 +292,5 @@ alone may move every number here, so it is worth one benchmark run before Phase 
 Decided by Phase 0's numbers: cause C is real (3.3), and the audit in 3.2 names the systems above the 0.2 ms
 bar.
 
-Still open, decided by the benchmark build: whether Phase 2 is kept before its three inheritors are converted,
-and whether five workers (the rule) beat six on the benchmark laptop.
+Decided by the benchmark build (ledger entry 19): Phase 2 is reverted until its three inheritors are converted
+with it, and the worker rule stays at five on the benchmark laptop (five and six read the same).

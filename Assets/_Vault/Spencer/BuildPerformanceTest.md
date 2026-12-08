@@ -10,9 +10,11 @@ A session made the first build on 2026-12-08 at `C:\Users\spenc\StitchPunkBuilds
 
 Add `-job-worker-count 6` to try fewer job threads. Leave the computer alone while it runs: a compile in the background made one run read 20 to 40% slower. Results of the first runs: ledger entry 17 in `Tasks/Plans/BigWorldPerformance_Run_Ledger.md`.
 
-## After Main Thread Frame Time Phases 0 to 2 (owed since 2026-12-08)
+**Close Unity before a run.** With the Editor open the machine had 0.4 GB free, and the runs made that way read one and a half to two times slower (ledger entries 17 against 19; other causes were not ruled out). Compare runs only against other runs made with Unity closed.
 
-Rebuild first (the last build does not hold the new code), then three runs, computer left alone:
+## After Main Thread Frame Time Phases 0 to 2 (done 2026-12-08, ledger entry 19)
+
+A session ran these with the owner's go-ahead; kept here as the recipe for the next phase. Rebuild first, then three runs, computer left alone:
 
 1. `StitchPunk.exe -benchmark -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -job-worker-count 6` judges Phase 2 alone, against the 6-worker column of ledger entry 17.
 2. The same without `-job-worker-count` judges the worker rule: the header line should read `job workers 5 (6 fast cores by Windows efficiency class)`.

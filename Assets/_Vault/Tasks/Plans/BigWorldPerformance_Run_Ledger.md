@@ -418,4 +418,37 @@ Spec: `MainThreadFrameTime_System.md`. No player build was made in this sitting,
 - A first "after" read taken 45 s after the spawn was 52 ms with 4.5 fixed steps a frame; a second, a minute later, was 35.1. Editor reads of a crowd that is still spreading out are not comparable.
 - Checked in play by writing components from `execute_code` (no keyboard, nobody watching the screen): a player placed 0.3 m inside a hostile is pushed out and one walking into it gets no closer than 0.85 m (block radius 1.0); a roll from 1.3 m in front of a frozen hostile ends 2.75 m behind it; a mounted player sits exactly on the mount point, 1.93 m above the caravan's origin, with no fall speed; an item given a socket and an attach request is parented at the socket origin with the request off.
 
-**Open:** the benchmark build (`Spencer/BuildPerformanceTest.md`, "After Main Thread Frame Time Phases 0 to 2"). It decides whether five workers beat six, and whether Phase 2 is kept as groundwork or reverted until its three inheritors are converted with it.
+**Closed by entry 19:** the benchmark build ran; Phase 2 was reverted and the worker rule kept.
+
+## Entry 19: the benchmark build for Phases 0 to 2, with Simulation Tiers on main (2026-12-08, owner's go-ahead)
+
+**Two builds from the same tree** (`5ace4acb`, which holds the whole Simulation Tiers run): `BigWorldBench` with Phase 2 and `BigWorldBench_NoPhase2` with only commit `bf4bb93c` taken out. Unity was closed for every run (owner's idea); it was open for entry 17. One run each, about six and a half minutes.
+
+**Two faults only the build showed, both from the Simulation Tiers run, both fixed first:**
+1. It did not compile: `HeroHouseholdSystem.OnCreate` is Burst-compiled and called `CreateEntity(typeof(PopulationSnapshot))`, a managed array (BC1028). `f9a20338`.
+2. It crashed in the first seconds inside `EntityManager.AddComponent`. The saved hero slots put a 4 KB `PopulationSnapshot` on the Player, which already carries the trade board (4.6 KB) and the cut-tree ledger (4.1 KB): 13,440 + 4,672 bytes against a 16,320 byte chunk. The Editor only logs an exception for it. The saved copy is on the GameData entity now (`5ace4acb`); `Gotchas.md` has the trap.
+
+**Mean frame, ms (job wait on the main thread in brackets):**
+
+| Leg | Phase 2, 6 workers | No Phase 2, 6 workers | Phase 2, rule (5 workers) | Phase 2, 19 workers | Entry 17, 6 workers |
+|---|---|---|---|---|---|
+| No crowd, up close | 8.3 (0.8) | 8.6 (1.0) | 10.0 (1.1) | 14.3 (2.9) | 14.0 |
+| No crowd, far out | 10.9 (1.3) | 11.3 (1.3) | 10.1 (0.9) | 16.4 (3.2) | 17.2 |
+| Travel up close | 11.4 | 12.4 | 9.7 | 16.9 | 17.1 |
+| 250 units | 16.3 (4.8) | 16.1 (4.8) | 13.6 (4.0) | 24.6 (7.5) | 22.5 |
+| 500 | 20.0 (7.6) | 20.3 (7.9) | 19.1 (7.3) | 27.5 (10.3) | 30.8 |
+| 1,000 | 26.2 (12.8) | 27.0 (13.1) | 28.1 (14.2) | 34.9 (17.3) | 39.9 |
+| 1,500 | 34.2 (18.9) | 32.5 (17.9) | 38.2 (21.1) | 36.1 (18.4) | 46.1 |
+| 2,000 | 38.2 (22.5) | 39.2 (22.9) | 37.9 (22.5) | 42.5 (23.8) | 69.6 |
+
+Fixed steps a frame at 6 workers: 0.5 to 0.9 with no crowd, 1.6 at 1,000 units, 2.3 at 2,000 (2.6 at mid zoom).
+
+- **Phase 2 does not move its number: reverted.** With and without it the sixteen crowd legs differ by 3% on average and swap sign from leg to leg; job wait is the same. The Editor's reading (entry 18) was right: the four waits pass to `FlowFieldFollowerSystem`, `SetupUnitMoverDefaultPositionSystem` and `ThrownItemSystem`. The job versions stay in commit `bf4bb93c` for Phase 5 to re-apply with those three.
+- **Phase 1 is kept.** Left to Unity (19 workers) the same build is 5 to 6 ms slower with no crowd and 7 to 9 ms slower at 1,000 units than with 5 or 6. Five (the rule) against six is inside the noise: five reads better with no crowd and at 250, six at 1,000 and 1,500.
+- **Every row is far below entry 17** (1,000 units 39.9 to 26.2 ms, 2,000 units 69.6 to 38.2, same worker count). The cause was not separated. The likeliest is Unity being closed: with it open the machine had 0.4 GB of 31.7 free. So entry 17's absolute numbers are not a baseline any more; compare against this entry, with Unity closed.
+- **Where the frame is now:** at 1,000 units the main thread spends 12.8 of 26.2 ms waiting for jobs, and at 2,000 it is 22.5 of 38.2. No crowd is inside 60 fps on every leg (8 to 14 ms); 250 units is the edge (16.3).
+- **Simulation Tiers cost nothing here because it does not run here.** `_BigWorld` bakes no tier settings, district or world clock objects, so nearly all the new systems are gated off. Its always-on edits (mover, approach command, damage events, 125 bytes a unit) did not make any leg slower than entry 17.
+
+**Read with care.** One run per column; legs next to each other differ by 1 to 3 ms between identical builds. The player build crashes on quit, after the table is written (not looked into). Tables: `persistentDataPath/perf/benchmark_2026-12-08_14-48-19` (Phase 2, 6), `_14-55-35` (no Phase 2, 6), `_15-02-14` (rule), `_15-08-54` (19).
+
+**Open:** Phases 3 to 6. A tiers benchmark needs the tier objects added to `_BigWorld`'s subscenes first (`SimulationTierSceneSetup`). The wait chain is longer in a tier scene: `HouseholdWitnessSystem`, `MobFormationSystem`, `FillerPopulationSystem` and `MobReinforcementSystem` read positions on the main thread after movement.
