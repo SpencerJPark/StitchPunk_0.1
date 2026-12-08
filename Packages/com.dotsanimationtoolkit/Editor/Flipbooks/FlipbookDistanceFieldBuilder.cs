@@ -152,6 +152,142 @@ namespace DotsAnimationToolkit.Editor
             return outputPath;
         }
 
+        // One cell of the source as it is, and as it would draw after a bake at these settings, both previewSize square.
+        // Nothing is written. The distance field is read back the way a shader reads it: smoothly, then cut at the edge.
+        public static bool BuildComparePreview(
+            string sourceAssetPath, int cellIndex, int sourcePixelsPerOutputPixel, bool sourceIsPackedMasks, int previewSize,
+            out Texture2D originalCell, out Texture2D bakedCell, out Vector2Int bakedCellSize, out string error)
+        {
+            originalCell = null;
+            bakedCell = null;
+            bakedCellSize = Vector2Int.zero;
+            TextureImporter sourceImporter = AssetImporter.GetAtPath(sourceAssetPath) as TextureImporter;
+            if (sourceImporter == null || !File.Exists(sourceAssetPath))
+            {
+                error = "No image at " + sourceAssetPath + ".";
+                return false;
+            }
+
+            TextureImporterSettings sourceSettings = new TextureImporterSettings();
+            sourceImporter.ReadTextureSettings(sourceSettings);
+            Vector2Int cellCount = sourceImporter.textureShape == TextureImporterShape.Texture2DArray
+                ? new Vector2Int(Mathf.Max(1, sourceSettings.flipbookColumns), Mathf.Max(1, sourceSettings.flipbookRows))
+                : Vector2Int.one;
+
+            Texture2D decodedSource = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            Color32[] sourcePixels;
+            int sourceWidth;
+            int sourceHeight;
+            try
+            {
+                if (!decodedSource.LoadImage(File.ReadAllBytes(sourceAssetPath)))
+                {
+                    error = "Could not read " + sourceAssetPath + ".";
+                    return false;
+                }
+
+                sourcePixels = decodedSource.GetPixels32();
+                sourceWidth = decodedSource.width;
+                sourceHeight = decodedSource.height;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(decodedSource);
+            }
+
+            int cellWidth = sourceWidth / cellCount.x;
+            int cellHeight = sourceHeight / cellCount.y;
+            if (cellWidth % sourcePixelsPerOutputPixel != 0 || cellHeight % sourcePixelsPerOutputPixel != 0)
+            {
+                error = "A " + cellWidth + " x " + cellHeight + " cell does not divide by " + sourcePixelsPerOutputPixel + ".";
+                return false;
+            }
+
+            // Cells count from the top row; pixels count from the bottom.
+            int clampedCellIndex = Mathf.Clamp(cellIndex, 0, cellCount.x * cellCount.y - 1);
+            int cellColumn = clampedCellIndex % cellCount.x;
+            int cellRowFromBottom = cellCount.y - 1 - clampedCellIndex / cellCount.x;
+            Color32[] cellPixels = new Color32[cellWidth * cellHeight];
+            for (int rowIndex = 0; rowIndex < cellHeight; rowIndex++)
+            {
+                Array.Copy(
+                    sourcePixels, (cellRowFromBottom * cellHeight + rowIndex) * sourceWidth + cellColumn * cellWidth,
+                    cellPixels, rowIndex * cellWidth, cellWidth);
+            }
+
+            originalCell = new Texture2D(cellWidth, cellHeight, TextureFormat.RGBA32, false);
+            originalCell.hideFlags = HideFlags.HideAndDontSave;
+            originalCell.filterMode = FilterMode.Point;
+            originalCell.SetPixels32(cellPixels);
+            originalCell.Apply(false, false);
+
+            int fieldWidth = cellWidth / sourcePixelsPerOutputPixel;
+            int fieldHeight = cellHeight / sourcePixelsPerOutputPixel;
+            bakedCellSize = new Vector2Int(fieldWidth, fieldHeight);
+            byte[][] fieldByChannel = new byte[ChannelCount][];
+            byte[] channelMask = new byte[cellPixels.Length];
+            for (int channelIndex = 0; channelIndex < ChannelCount; channelIndex++)
+            {
+                bool channelIsFlat = FillChannelMask(cellPixels, channelIndex, sourceIsPackedMasks, channelMask);
+                if (channelIsFlat)
+                {
+                    fieldByChannel[channelIndex] = new byte[fieldWidth * fieldHeight];
+                    for (int fieldIndex = 0; fieldIndex < fieldByChannel[channelIndex].Length; fieldIndex++)
+                    {
+                        fieldByChannel[channelIndex][fieldIndex] = channelMask[0];
+                    }
+
+                    continue;
+                }
+
+                fieldByChannel[channelIndex] = SignedDistanceFieldMath.BuildDistanceFieldChannel(
+                    channelMask, cellWidth, cellHeight, Vector2Int.one, sourcePixelsPerOutputPixel);
+            }
+
+            // One stored distance step spans SpreadInOutputTexels texels each side of the edge.
+            float edgeSlope = 2f * SignedDistanceFieldMath.SpreadInOutputTexels * previewSize / fieldWidth;
+            Color32[] previewPixels = new Color32[previewSize * previewSize];
+            float[] coverageByChannel = new float[ChannelCount];
+            for (int previewRow = 0; previewRow < previewSize; previewRow++)
+            {
+                float fieldRow = (previewRow + 0.5f) * fieldHeight / previewSize - 0.5f;
+                for (int previewColumn = 0; previewColumn < previewSize; previewColumn++)
+                {
+                    float fieldColumn = (previewColumn + 0.5f) * fieldWidth / previewSize - 0.5f;
+                    for (int channelIndex = 0; channelIndex < ChannelCount; channelIndex++)
+                    {
+                        float distance = SampleFieldSmoothly(fieldByChannel[channelIndex], fieldWidth, fieldHeight, fieldColumn, fieldRow);
+                        coverageByChannel[channelIndex] = Mathf.Clamp01((distance - 0.5f) * edgeSlope + 0.5f);
+                    }
+
+                    previewPixels[previewRow * previewSize + previewColumn] = FlipbookLayerThumbnailCache.ColourFromCoverage(
+                        coverageByChannel[0], coverageByChannel[1], coverageByChannel[2], coverageByChannel[AlphaChannelIndex],
+                        FlipbookReadMode.DistanceFieldLayers);
+                }
+            }
+
+            bakedCell = new Texture2D(previewSize, previewSize, TextureFormat.RGBA32, false);
+            bakedCell.hideFlags = HideFlags.HideAndDontSave;
+            bakedCell.filterMode = FilterMode.Bilinear;
+            bakedCell.SetPixels32(previewPixels);
+            bakedCell.Apply(false, false);
+            error = null;
+            return true;
+        }
+
+        private static float SampleFieldSmoothly(byte[] field, int fieldWidth, int fieldHeight, float column, float row)
+        {
+            int leftColumn = Mathf.Clamp(Mathf.FloorToInt(column), 0, fieldWidth - 1);
+            int lowerRow = Mathf.Clamp(Mathf.FloorToInt(row), 0, fieldHeight - 1);
+            int rightColumn = Mathf.Min(leftColumn + 1, fieldWidth - 1);
+            int upperRow = Mathf.Min(lowerRow + 1, fieldHeight - 1);
+            float columnBlend = Mathf.Clamp01(column - leftColumn);
+            float rowBlend = Mathf.Clamp01(row - lowerRow);
+            float lower = Mathf.Lerp(field[lowerRow * fieldWidth + leftColumn], field[lowerRow * fieldWidth + rightColumn], columnBlend);
+            float upper = Mathf.Lerp(field[upperRow * fieldWidth + leftColumn], field[upperRow * fieldWidth + rightColumn], columnBlend);
+            return Mathf.Lerp(lower, upper, rowBlend) / 255f;
+        }
+
         // Gives a baked grid a flipbook that reads as a distance field, with the source flipbook's layout.
         public static FlipbookAsset ConfigureFlipbookForBakedGrid(string outputPath, FlipbookAsset sourceFlipbook)
         {

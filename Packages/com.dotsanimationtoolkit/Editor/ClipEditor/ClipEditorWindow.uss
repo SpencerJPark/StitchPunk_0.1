@@ -3094,3 +3094,35 @@
 .sheet-assembly-state-strip .unity-scroll-view__content-container {
     flex-direction: row;
 }
+
+/* Bake distance field: original beside the baked look. */
+.flipbooks-distance-field-compare {
+    padding: 10px;
+}
+
+.flipbooks-distance-field-compare-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.flipbooks-distance-field-compare-row > .unity-label {
+    margin-right: 6px;
+    margin-left: 6px;
+}
+
+.flipbooks-distance-field-compare-column {
+    align-items: center;
+    margin-right: 10px;
+}
+
+.flipbooks-distance-field-compare-image {
+    border-width: 1px;
+    border-color: var(--toolkit-divider);
+    background-color: var(--unity-colors-button-background);
+}
+
+.flipbooks-distance-field-compare-caption {
+    font-size: var(--toolkit-text-meta);
+    margin-top: 4px;
+}

@@ -72,21 +72,27 @@ namespace DotsAnimationToolkit.Editor
             for (int pixelIndex = 0; pixelIndex < pixels.Length; pixelIndex++)
             {
                 Color32 distances = pixels[pixelIndex];
-                float baseFill = SharpenDistance(distances.r);
-                Color colour = BaseFillColour * baseFill;
-                if (readMode == FlipbookReadMode.DistanceFieldLayers)
-                {
-                    colour = Color.Lerp(colour, SecondLayerColour, SharpenDistance(distances.g) * ExtraLayerStrength);
-                    colour = Color.Lerp(colour, ThirdLayerColour, SharpenDistance(distances.b) * ExtraLayerStrength);
-                }
-
-                colour.a = SharpenDistance(distances.a);
-                pixels[pixelIndex] = colour;
+                pixels[pixelIndex] = ColourFromCoverage(
+                    SharpenDistance(distances.r), SharpenDistance(distances.g), SharpenDistance(distances.b), SharpenDistance(distances.a), readMode);
             }
 
             resolved.SetPixels32(pixels);
             resolved.Apply(false, false);
             return resolved;
+        }
+
+        // The stand-in colours every distance-field preview uses. Each input is how much of the pixel a channel's shape covers.
+        public static Color ColourFromCoverage(float baseFill, float secondLayer, float thirdLayer, float outlineShape, FlipbookReadMode readMode)
+        {
+            Color colour = BaseFillColour * baseFill;
+            if (readMode == FlipbookReadMode.DistanceFieldLayers)
+            {
+                colour = Color.Lerp(colour, SecondLayerColour, secondLayer * ExtraLayerStrength);
+                colour = Color.Lerp(colour, ThirdLayerColour, thirdLayer * ExtraLayerStrength);
+            }
+
+            colour.a = outlineShape;
+            return colour;
         }
 
         private static float SharpenDistance(byte storedDistance)

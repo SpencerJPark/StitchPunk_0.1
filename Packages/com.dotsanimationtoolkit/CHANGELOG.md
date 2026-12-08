@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Bake SDF** on the Flipbooks tab: a colour sheet, or images picked in the Images list, bake to a distance-field
   copy beside the source (`<name>Sdf`), from plain art or from packed masks, at full, half or quarter size. A baked
   sheet gets a flipbook with the source's layout, read as a distance field.
+  The button opens a compare window first: one frame as drawn beside the same frame as a distance field at the
+  chosen source kind and size, with nothing written until Bake is pressed.
 - A **State** strip for a part whose sheet has states (blink steps, mouth shapes): click one to preview it.
 
 ### Fixed

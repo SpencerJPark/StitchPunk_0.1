@@ -38,6 +38,7 @@ namespace DotsAnimationToolkit.Editor
         private readonly Button makeEditableButton;
         private readonly Button bakeDistanceFieldButton;
         private readonly Label statusLabel;
+        private int selectedFrameListPosition = -1;
 
         private const string MakeEditableTooltip =
             "Copy every layer out as a PNG frame and make a flipbook you can reorder, rename and bake. The imported array is left untouched.";
@@ -184,7 +185,7 @@ namespace DotsAnimationToolkit.Editor
             headerActions.Add(makeEditableButton);
             bakeDistanceFieldButton = ToolkitChrome.MakeSecondaryAction(
                 OpenBakeDistanceFieldMenuForLoadedFlipbook, "d_PreTextureAlpha",
-                "Bake this sheet to a distance-field copy beside it, with the same layout. The copy opens when it is done.", "Bake SDF");
+                "Compare this sheet with a distance-field copy at a size you pick, then bake the copy beside it with the same layout.", "Bake SDF");
             bakeDistanceFieldButton.name = "flipbooks-bake-distance-field-button";
             headerActions.Add(bakeDistanceFieldButton);
             headerActions.Add(bakeButton);
@@ -631,7 +632,10 @@ namespace DotsAnimationToolkit.Editor
 
             FlipbookAsset sourceFlipbook = LoadedFlipbook;
             string sourcePath = AssetDatabase.GetAssetPath(workingCopy.texture);
-            ShowDistanceFieldSizeMenu((int sourcePixelsPerOutputPixel, bool sourceIsPackedMasks) =>
+            int startLayerIndex = selectedFrameListPosition >= 0 && selectedFrameListPosition < workingCopy.frames.Count
+                ? workingCopy.frames[selectedFrameListPosition].index
+                : 0;
+            FlipbookDistanceFieldCompareWindow.Open(sourcePath, workingCopy.texture.depth, startLayerIndex, (int sourcePixelsPerOutputPixel, bool sourceIsPackedMasks) =>
             {
                 string outputPath = BakeDistanceFieldAndReport(sourcePath, sourcePixelsPerOutputPixel, sourceIsPackedMasks);
                 if (outputPath == null)
@@ -766,6 +770,7 @@ namespace DotsAnimationToolkit.Editor
 
         private void OnFrameSelected(int frameIndex)
         {
+            selectedFrameListPosition = frameIndex;
             preview.HighlightFrame(frameIndex);
         }
 
