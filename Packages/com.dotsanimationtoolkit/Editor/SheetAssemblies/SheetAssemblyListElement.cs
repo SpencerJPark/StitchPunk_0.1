@@ -37,6 +37,7 @@ namespace DotsAnimationToolkit.Editor
             ScrollView assemblyScroll = new ScrollView();
             assemblyScroll.name = "sheet-assembly-list-rows";
             assemblyScroll.AddToClassList("toolkit-list-surface");
+            assemblyScroll.AddToClassList("toolkit-list-surface--flush");
             assemblyScroll.style.flexGrow = 1f;
             assemblyRowContainer = assemblyScroll.contentContainer;
             Add(assemblyScroll);

@@ -126,7 +126,7 @@ namespace DotsAnimationToolkit.Editor
             viewportFrame.SetEmptyState(
                 "vat-preview-empty",
                 "Nothing baked yet",
-                "Bake this clip set in the Settings column to see the baked motion play here.");
+                "Press Bake, top right, to see the baked motion play here.");
             Add(viewportFrame);
 
             statusLabel =new Label("No VAT texture set to preview.");

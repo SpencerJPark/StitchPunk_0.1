@@ -21,6 +21,7 @@ namespace DotsAnimationToolkit.Editor
         public TexturePackerGraphView Graph { get; }
 
         private readonly VisualElement graphHost;
+        private readonly VisualElement emptyGraphHint;
         private readonly Label recipeLabel;
         private readonly Label unsavedChangesBadge;
         private readonly TexturePackBaker baker = new TexturePackBaker();
@@ -65,6 +66,17 @@ namespace DotsAnimationToolkit.Editor
             graphHost.style.flexGrow = 1f;
             graphHost.Add(Graph);
 
+            // Over the graph but never in its way: pointer events fall through to the canvas.
+            emptyGraphHint = ToolkitChrome.MakeEmptyState(
+                "texture-packer-empty",
+                "Nothing to pack yet",
+                "Double-click an image on the left to put it on the canvas, then drag from one of its channels to R, G, B or A on Pack Output.",
+                null,
+                null);
+            emptyGraphHint.pickingMode = PickingMode.Ignore;
+            emptyGraphHint.Query<VisualElement>().ForEach(child => child.pickingMode = PickingMode.Ignore);
+            graphHost.Add(emptyGraphHint);
+
             VisualElement graphColumn = new VisualElement();
             graphColumn.name = "texture-packer-graph-column";
             graphColumn.style.flexGrow = 1f;
@@ -79,7 +91,13 @@ namespace DotsAnimationToolkit.Editor
             Add(splitView);
 
             RefreshRecipeLabel();
+            RefreshEmptyGraphHint();
             SchedulePreviewRefresh();
+        }
+
+        private void RefreshEmptyGraphHint()
+        {
+            emptyGraphHint.style.display = Graph.CollectSourceGuids().Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private VisualElement BuildHeader()
@@ -226,6 +244,7 @@ namespace DotsAnimationToolkit.Editor
         {
             AutoAssignResolution();
             Sidebar.Images.SetOnCanvasGuids(Graph.CollectSourceGuids());
+            RefreshEmptyGraphHint();
             MarkUnsaved();
             SchedulePreviewRefresh();
         }
@@ -306,6 +325,13 @@ namespace DotsAnimationToolkit.Editor
 
         private void RefreshPreview()
         {
+            // With no image on the canvas the result is a black square, which says nothing.
+            if (Graph.CollectSourceGuids().Count == 0)
+            {
+                Graph.OutputNode.SetPreviewTexture(null);
+                return;
+            }
+
             PackRequest request = Graph.BuildPackRequest(outputAssetPath);
             Texture2D previewTexture = baker.BakePreview(request, PreviewMaxDimension, Graph.OutputNode.PreviewChannel);
             Graph.OutputNode.SetPreviewTexture(previewTexture);

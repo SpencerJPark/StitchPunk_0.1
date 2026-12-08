@@ -49,6 +49,8 @@ namespace DotsAnimationToolkit.Editor
         private Label resultLabel;
         private RigSourcePreviewElement preview;
         private RigMergeGroupsElement mergeGroupsSection;
+        private VisualElement targetsSection;
+        private VisualElement mergeGroupsHost;
         private CandidateRow focusedRow;
         private VisualElement targetCard;
         private Label targetNameLabel;
@@ -331,17 +333,26 @@ namespace DotsAnimationToolkit.Editor
             editorContent.Add(ToolkitChrome.MakePropertyRow(
                 "Source Prefab", sourcePrefabField, sourcePrefabField.tooltip));
 
-            VisualElement targetsHeader = ToolkitChrome.MakePaneHeader(
-                "Targets", out _, out VisualElement targetsHeaderActions);
+            // Two long lists do not share one column: the switch gives each the full height.
+            VisualElement sectionSwitchRow = ToolkitChrome.MakePaneHeader(
+                string.Empty, out Label sectionSwitchTitle, out VisualElement targetsHeaderActions);
+            sectionSwitchRow.name = "rigs-section-switch-row";
+            sectionSwitchTitle.style.display = DisplayStyle.None;
+            sectionSwitchRow.Insert(0, ToolkitChrome.MakeSegmentedControl(
+                "rigs-section-switch", new List<string> { "Targets", "Merge groups" }, 0, ShowEditorSection));
             targetsCountBadge = ToolkitChrome.MakeBadge(string.Empty, ToolkitStatusTone.Neutral);
             targetsHeaderActions.Add(targetsCountBadge);
-            editorContent.Add(targetsHeader);
+            editorContent.Add(sectionSwitchRow);
+
+            targetsSection = new VisualElement { name = "rigs-targets-section" };
+            targetsSection.style.flexGrow = 1f;
+            editorContent.Add(targetsSection);
 
             // RG3: the count now lives only in the badge above; this label says which rig (or, with
             // no rig/prefab yet, the same guidance it always gave) so nothing is said twice (R03).
             candidateSummaryLabel = ToolkitChrome.MakeHint(
                 "Assign a source prefab to scan its hierarchy for renderer-bearing nodes.");
-            editorContent.Add(candidateSummaryLabel);
+            targetsSection.Add(candidateSummaryLabel);
 
             ScrollView candidateScroll = new ScrollView();
             candidateScroll.style.flexGrow = 1f;
@@ -351,7 +362,7 @@ namespace DotsAnimationToolkit.Editor
             // .toolkit-column), so no --flush modifier is needed here.
             candidateScroll.AddToClassList("toolkit-list-surface");
             candidateContainer = candidateScroll.contentContainer;
-            editorContent.Add(candidateScroll);
+            targetsSection.Add(candidateScroll);
 
             // Fixed-content card beside the flexGrow scroll region above; flexShrink 0 keeps it
             // from being squashed into an overlap when the column runs short (recorded trap).
@@ -410,18 +421,30 @@ namespace DotsAnimationToolkit.Editor
             targetCardBody.Add(targetUntickedHint);
 
             targetCard.style.display = DisplayStyle.None;
-            editorContent.Add(targetCard);
+            targetsSection.Add(targetCard);
 
+            // The element shows and hides itself with its rig, so the switch toggles a host around it.
             mergeGroupsSection = new RigMergeGroupsElement();
-            mergeGroupsSection.style.flexShrink = 0f;
-            mergeGroupsSection.style.maxHeight = Length.Percent(45f);
-            editorContent.Add(mergeGroupsSection);
+            mergeGroupsSection.style.flexGrow = 1f;
+            mergeGroupsHost = new VisualElement { name = "rigs-merge-groups-section" };
+            mergeGroupsHost.style.flexGrow = 1f;
+            mergeGroupsHost.style.display = DisplayStyle.None;
+            mergeGroupsHost.Add(mergeGroupsSection);
+            editorContent.Add(mergeGroupsHost);
 
             targetsColumn.Add(editorContent);
 
             targetsColumn.Add(ToolkitChrome.MakeStatusRow(out resultLabel, out _, true));
 
             return targetsColumn;
+        }
+
+        private void ShowEditorSection(int sectionIndex)
+        {
+            bool showsMergeGroups = sectionIndex == 1;
+            targetsSection.style.display = showsMergeGroups ? DisplayStyle.None : DisplayStyle.Flex;
+            targetsCountBadge.style.display = showsMergeGroups ? DisplayStyle.None : DisplayStyle.Flex;
+            mergeGroupsHost.style.display = showsMergeGroups ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private VisualElement BuildPreviewPane()

@@ -17,7 +17,7 @@ namespace DotsAnimationToolkit.Editor
     /// </summary>
     public sealed class PackOutputNodeView : Node
     {
-        private const float PreviewSize = 128f;
+        private const float PreviewSize = 256f;
 
         private readonly Port[] channelPorts = new Port[PackChannelIndex.Count];
         private readonly Toggle[] invertToggles = new Toggle[PackChannelIndex.Count];

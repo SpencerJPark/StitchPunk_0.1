@@ -60,7 +60,7 @@ namespace DotsAnimationToolkit.Editor
             Add(frame);
 
             Label hintLabel = ToolkitChrome.MakeHint(
-                "Drag: orbit Â· Right-drag + WASD/QE: fly (Shift fast) Â· Middle-drag: pan Â· Wheel: zoom Â· F: return");
+                "Drag: orbit · Right-drag + WASD/QE: fly (Shift fast) · Middle-drag: pan · Wheel: zoom · F: return");
             hintLabel.name = "material-check-preview-hint";
             Add(hintLabel);
 

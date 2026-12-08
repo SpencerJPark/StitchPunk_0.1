@@ -33,6 +33,7 @@ namespace DotsAnimationToolkit.Editor
         private readonly Label emptyHint;
         private readonly ScrollView partScroll;
         private readonly VisualElement partListContainer;
+        private readonly VisualElement facingCountHost;
         private readonly VisualElement viewStateContainer;
         private readonly VisualElement detailArea;
         private readonly VisualElement drawingStrip;
@@ -70,6 +71,10 @@ namespace DotsAnimationToolkit.Editor
             buildButton.name = "sheet-assembly-build";
             headerActions.Add(buildButton);
             Add(headerRow);
+
+            facingCountHost = new VisualElement { name = "sheet-assembly-facing-count-host" };
+            facingCountHost.style.flexShrink = 0f;
+            Add(facingCountHost);
 
             emptyHint = ToolkitChrome.MakeHint("Pick or create an assembly to pose its parts.");
             Add(emptyHint);
@@ -576,7 +581,8 @@ namespace DotsAnimationToolkit.Editor
         private void RebuildViewState()
         {
             viewStateContainer.Clear();
-            viewStateContainer.Add(MakeFacingCountRow());
+            facingCountHost.Clear();
+            facingCountHost.Add(MakeFacingCountRow());
             string facingName = assembly.FacingName(facingIndex);
             SheetAssemblyView view = CurrentView();
             if (view == null)

@@ -3146,3 +3146,28 @@
     flex-shrink: 0;
     margin-top: 4px;
 }
+
+/* Dragged narrower than this, the label column left the Space dropdown room for "Pla" only (R01). */
+#ragdoll-inspector-column {
+    min-width: 288px;
+}
+
+/* The tab strip reads as stages of one pipeline: art, set-up, animate, build, present, check. */
+.toolkit-tablist__stage-divider {
+    width: 1px;
+    height: 16px;
+    margin: 0 6px;
+    flex-shrink: 0;
+    align-self: center;
+    background-color: var(--toolkit-divider);
+}
+
+/* The Texture Packer's start hint floats over the top of the graph, clear of the Pack Output node. */
+#texture-packer-empty {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 16px;
+    flex-grow: 0;
+    padding: 8px 24px;
+}

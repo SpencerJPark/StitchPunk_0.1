@@ -298,7 +298,7 @@ namespace DotsAnimationToolkit.Editor
                 changeEvent => canvas.Mode = changeEvent.newValue ? lastEditMode : CutoutCanvasMode.Object);
 
             bonesToggle = viewportFrame.AddRailToggle(
-                "d_Avatar Icon",
+                ToolkitGlyphs.Resolve(ToolkitGlyphId.Ragdoll),
                 "Bones: make a limb bend. Click down the limb to add joints, drag a joint to move it, drag a bone to try the bend.",
                 "Bones",
                 true);
