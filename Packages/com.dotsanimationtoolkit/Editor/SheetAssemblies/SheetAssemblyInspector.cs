@@ -107,8 +107,7 @@ namespace DotsAnimationToolkit.Editor
 
             flipTurnRow = new VisualElement { name = "sheet-assembly-flip-turn-row" };
             flipTurnRow.AddToClassList("sheet-assembly-flip-turn-row");
-            flipButton = ToolkitChrome.MakeIconSquare(ToggleFlip, ToolkitIcons.Scale, "Mirror the art left to right");
-            ToolkitIcons.SetButtonIcon(flipButton, ToolkitIcons.Scale, "⇄");
+            flipButton = ToolkitChrome.MakeSecondaryAction(ToggleFlip, "Mirror", "Mirror this part's art left to right in this view (X on the canvas)", "Flip");
             flipTurnRow.Add(flipButton);
             turnField = new FloatField("Turn");
             turnField.tooltip = "Turn in degrees, anticlockwise, about the quad's centre";

@@ -38,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one assembly kind.
 - Cutouts tab, **Bones**: place a chain of joints on a cutout and drag a bone to bend the art live. Save Mesh then
   writes a skinned mesh and a `_Bendable` prefab with the bone chain.
+- Assemblies canvas: a click grabs the part whose **drawing** is under the pointer, not its empty square, and only
+  the selected part shows a frame. **Flip** (X) mirrors the selected part; **All** (Shift+X) mirrors the whole view.
 - A **State** strip for a part whose sheet has states (blink steps, mouth shapes): click one to preview it.
 
 ### Fixed

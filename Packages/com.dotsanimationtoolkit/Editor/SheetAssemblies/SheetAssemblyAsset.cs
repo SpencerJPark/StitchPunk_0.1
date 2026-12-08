@@ -279,7 +279,7 @@ namespace DotsAnimationToolkit.Editor
             }
         }
 
-        private static void MirrorViewInPlace(SheetAssemblyView view)
+        public static void MirrorViewInPlace(SheetAssemblyView view)
         {
             for (int poseIndex = 0; poseIndex < view.poses.Count; poseIndex++)
             {

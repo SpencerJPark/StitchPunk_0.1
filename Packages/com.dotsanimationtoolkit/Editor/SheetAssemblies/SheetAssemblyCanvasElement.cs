@@ -46,6 +46,8 @@ namespace DotsAnimationToolkit.Editor
         private readonly List<Image> fallbackImagesByPartIndex = new List<Image>();
         private readonly FlipbookLayerThumbnailCache thumbnailCache = new FlipbookLayerThumbnailCache();
         private readonly List<int> partsUnderPointer = new List<int>();
+        private readonly SheetPartAlphaMaskCache alphaMaskCache = new SheetPartAlphaMaskCache();
+        private const float ArtPickReachPixels = 4f;
         private readonly List<int> partsInDrawOrder = new List<int>();
         private readonly Vector2[] cornerElementPoints = new Vector2[4];
 
@@ -184,6 +186,7 @@ namespace DotsAnimationToolkit.Editor
             Undo.undoRedoPerformed -= RefreshPreview;
             ReleaseRenderTexture();
             thumbnailCache.Dispose();
+            alphaMaskCache.Dispose();
         }
 
         private static VisualElement MakeLayer()
@@ -272,6 +275,27 @@ namespace DotsAnimationToolkit.Editor
         {
             Vector2 local = RotateVector(posedPoint - DisplayedCentre(pose), -DisplayedRotationDegrees(pose));
             return Mathf.Abs(local.x) <= pose.size.x * 0.5f && Mathf.Abs(local.y) <= pose.size.y * 0.5f;
+        }
+
+        // True where the part's drawing is solid, not anywhere in its square.
+        private bool PartArtIsUnderPosedPoint(SheetAssemblyPart part, SheetAssemblyPose pose, Vector2 posedPoint)
+        {
+            if (!PartContainsPosedPoint(pose, posedPoint) || part.flipbook == null || part.flipbook.texture == null
+                || pose.size.x <= 0f || pose.size.y <= 0f)
+            {
+                return false;
+            }
+
+            Vector2 local = RotateVector(posedPoint - DisplayedCentre(pose), -DisplayedRotationDegrees(pose));
+            Vector2 unitPoint = new Vector2(local.x / pose.size.x + 0.5f, local.y / pose.size.y + 0.5f);
+            if (pose.flipped != CurrentFacingIsMirrored())
+            {
+                unitPoint.x = 1f - unitPoint.x;
+            }
+
+            Texture2D partArt = thumbnailCache.GetLayerThumbnail(part.flipbook.texture, part.PreviewLayerFor(pose.drawing), part.flipbook.readMode);
+            float reachInUnits = ArtPickReachPixels / Mathf.Max(1f, Mathf.Min(pose.size.x, pose.size.y) * pixelsPerUnit);
+            return alphaMaskCache.IsSolidNear(partArt, unitPoint, reachInUnits);
         }
 
         private Vector2 CornerElementPoint(SheetAssemblyPose pose, int signX, int signY)
@@ -461,10 +485,16 @@ namespace DotsAnimationToolkit.Editor
             int usablePartCount = UsablePartCount(view);
             for (int partIndex = 0; partIndex < usablePartCount; partIndex++)
             {
-                if (PartContainsPosedPoint(view.poses[partIndex], posedPoint))
+                if (PartArtIsUnderPosedPoint(assembly.parts[partIndex], view.poses[partIndex], posedPoint))
                 {
                     partsUnderPointer.Add(partIndex);
                 }
+            }
+
+            // Empty space inside the selected part's frame still drags it, so a thin part is not lost mid-pose.
+            if (partsUnderPointer.Count == 0 && IsSelectedPartValid(view) && PartContainsPosedPoint(view.poses[selectedPartIndex], posedPoint))
+            {
+                partsUnderPointer.Add(selectedPartIndex);
             }
 
             partsUnderPointer.Sort((int leftIndex, int rightIndex) =>
@@ -698,6 +728,21 @@ namespace DotsAnimationToolkit.Editor
                 return;
             }
 
+            if (keyDownEvent.keyCode == KeyCode.X && !keyDownEvent.actionKey)
+            {
+                if (keyDownEvent.shiftKey)
+                {
+                    FlipWholeView();
+                }
+                else
+                {
+                    FlipSelectedPart();
+                }
+
+                keyDownEvent.StopPropagation();
+                return;
+            }
+
             Vector2 nudgeDirection = Vector2.zero;
             switch (keyDownEvent.keyCode)
             {
@@ -726,6 +771,36 @@ namespace DotsAnimationToolkit.Editor
             view.poses[selectedPartIndex].centre += nudgeDirection * (nudgePixels / pixelsPerUnit);
             CommitEdit();
             keyDownEvent.StopPropagation();
+        }
+
+        // Mirrors the selected part's art left to right in this view. False when there is nothing to flip.
+        public bool FlipSelectedPart()
+        {
+            SheetAssemblyView view = CurrentView();
+            if (!CanEdit() || !IsSelectedPartValid(view))
+            {
+                return false;
+            }
+
+            Undo.RecordObject(assembly, "Flip Part");
+            view.poses[selectedPartIndex].flipped = !view.poses[selectedPartIndex].flipped;
+            CommitEdit();
+            return true;
+        }
+
+        // Mirrors every part of this view about the centre line, so the whole character faces the other way.
+        public bool FlipWholeView()
+        {
+            SheetAssemblyView view = CurrentView();
+            if (!CanEdit() || view == null)
+            {
+                return false;
+            }
+
+            Undo.RecordObject(assembly, "Flip Whole View");
+            SheetAssemblyAsset.MirrorViewInPlace(view);
+            CommitEdit();
+            return true;
         }
 
         private void BeginEditOnce(string undoName)
@@ -757,20 +832,7 @@ namespace DotsAnimationToolkit.Editor
             Painter2D painter = context.painter2D;
             PaintOriginCross(painter);
 
-            Color lowEmphasisOutline = ToolkitPalette.MarkerPart;
-            // Faint: the art is what the owner looks at, the boxes only hint where a click lands.
-            lowEmphasisOutline.a = 0.18f;
-            painter.strokeColor = lowEmphasisOutline;
-            painter.lineWidth = 1f;
-            int usablePartCount = UsablePartCount(view);
-            for (int partIndex = 0; partIndex < usablePartCount; partIndex++)
-            {
-                if (partIndex != selectedPartIndex)
-                {
-                    PaintPartOutline(painter, view.poses[partIndex]);
-                }
-            }
-
+            // Only the selected part shows its frame: a click lands on the art itself, so the other squares say nothing.
             if (!IsSelectedPartValid(view))
             {
                 return;

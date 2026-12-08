@@ -97,6 +97,16 @@ namespace DotsAnimationToolkit.Editor
                 "Frame every piece (F). Wheel zooms at the cursor; middle-drag or Alt+drag pans.",
                 "Frame",
                 FrameActiveCanvas);
+            viewportFrame.AddRailButton(
+                "Mirror",
+                "Flip the selected part left to right (X).",
+                "Flip",
+                FlipSelectedPart);
+            viewportFrame.AddRailButton(
+                "d_RotateTool",
+                "Flip the whole character in this view, every part at once (Shift+X).",
+                "All",
+                FlipWholeView);
             sidebarFoldToggle = viewportFrame.AddRailToggle(
                 "d_VerticalSplit",
                 "Fold the list away to give the canvas the room.",
@@ -196,6 +206,31 @@ namespace DotsAnimationToolkit.Editor
             if (activeSheetAssembly != null)
             {
                 sheetCanvas.FrameAll();
+            }
+        }
+
+        private void FlipSelectedPart()
+        {
+            if (activeSheetAssembly != null && !sheetCanvas.FlipSelectedPart())
+            {
+                SetStatus("Click a part on the canvas first, then flip it", ToolkitStatusTone.Warning);
+            }
+        }
+
+        private void FlipWholeView()
+        {
+            if (activeSheetAssembly == null)
+            {
+                return;
+            }
+
+            if (sheetCanvas.FlipWholeView())
+            {
+                SetStatus("Flipped every part in this view", ToolkitStatusTone.Ok);
+            }
+            else
+            {
+                SetStatus("This view is a mirror of the other side, or not posed yet: flip the side it copies", ToolkitStatusTone.Warning);
             }
         }
 
