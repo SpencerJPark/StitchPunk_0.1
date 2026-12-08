@@ -15,7 +15,7 @@ namespace DotsAnimationToolkit.Editor
     {
         private const string CutoutsModeName = "cutouts";
         private const string FlipbooksModeName = "flipbooks";
-        private const string ImagesModeName = "images";
+        private const string TexturesModeName = "textures";
 
         private readonly Label cutoutNameLabel;
         private readonly VisualElement badgeRow;
@@ -25,7 +25,7 @@ namespace DotsAnimationToolkit.Editor
         private readonly CatalogSidebarElement sidebar;
         private readonly CutoutCatalogColumn cutoutCatalog;
         private readonly FlipbookCatalogColumn flipbookCatalog;
-        private readonly ImageCatalogColumn imageCatalog;
+        private readonly FlipbookCatalogColumn textureCatalog;
         private readonly ViewportFrameElement viewportFrame;
         private readonly CutoutCanvasElement canvas;
         private readonly CutoutShapeManipulator manipulator;
@@ -87,18 +87,20 @@ namespace DotsAnimationToolkit.Editor
             cutoutCatalog.RenameRequested += OnCutoutRenameRequested;
             cutoutCatalog.DeleteRequested += OnCutoutDeleteRequested;
 
-            flipbookCatalog = new FlipbookCatalogColumn();
+            flipbookCatalog = new FlipbookCatalogColumn(FlipbookCatalogRows.FlipbooksOnly);
             flipbookCatalog.FlipbookSelected += LoadFlipbookSource;
-            flipbookCatalog.ArraySelected += LoadFlipbookSource;
             flipbookCatalog.NewRequested += OnFlipbookNewRequested;
 
-            imageCatalog = new ImageCatalogColumn();
-            imageCatalog.ImagesActivated += OnImagesActivated;
+            // Only what the Textures tab lists: a raw image joins the pipeline there, with Use as texture.
+            textureCatalog = new FlipbookCatalogColumn(FlipbookCatalogRows.TexturesOnly);
+            textureCatalog.ArraySelected += LoadFlipbookSource;
+            textureCatalog.TextureSelected += LoadFlipbookSource;
 
+            // Left to right is the order of work: a texture, a flipbook made from it, the cutouts cut from either.
             sidebar = new CatalogSidebarElement { name = "cutouts-sidebar" };
-            sidebar.AddMode(CutoutsModeName, "Cutouts", cutoutCatalog, cutoutCatalog.HeaderActions);
+            sidebar.AddMode(TexturesModeName, "Textures", textureCatalog, textureCatalog.HeaderActions);
             sidebar.AddMode(FlipbooksModeName, "Flipbooks", flipbookCatalog, null);
-            sidebar.AddMode(ImagesModeName, "Images", imageCatalog, imageCatalog.HeaderActions);
+            sidebar.AddMode(CutoutsModeName, "Cutouts", cutoutCatalog, cutoutCatalog.HeaderActions);
             sidebar.SetMode(CutoutsModeName);
 
             VisualElement centreColumn = ToolkitChrome.MakeColumn("cutouts-centre-column");
@@ -199,15 +201,7 @@ namespace DotsAnimationToolkit.Editor
         {
             cutoutCatalog.RescanProject();
             flipbookCatalog.RescanProject();
-            imageCatalog.RescanProject();
-        }
-
-        private void OnImagesActivated(IReadOnlyList<Texture2D> activatedImages)
-        {
-            if (activatedImages != null && activatedImages.Count > 0)
-            {
-                LoadFlipbookSource(activatedImages[0]);
-            }
+            textureCatalog.RescanProject();
         }
 
         public void LoadCutout(CutoutAsset cutout)
@@ -675,13 +669,13 @@ namespace DotsAnimationToolkit.Editor
 
         private void OnCutoutNewRequested()
         {
-            sidebar.SetMode(FlipbooksModeName);
-            SetStatus("Pick the flipbook to cut out.", ToolkitStatusTone.Neutral);
+            sidebar.SetMode(TexturesModeName);
+            SetStatus("Pick the texture or flipbook to cut out.", ToolkitStatusTone.Neutral);
         }
 
         private void OnFlipbookNewRequested()
         {
-            SetStatus("Create flipbooks on the Flipbooks tab.", ToolkitStatusTone.Neutral);
+            SetStatus("Create flipbooks on the Textures tab.", ToolkitStatusTone.Neutral);
         }
 
         private void OnCutoutRenameRequested(CutoutAsset cutout, string newName)

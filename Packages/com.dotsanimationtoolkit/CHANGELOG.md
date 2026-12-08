@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Flipbooks tab is now **Textures**, with three lists in the order of work: Images (every image in the project),
   Textures (every array, plus images marked with Use as texture or baked here) and Flipbooks (flipbooks only; a texture
   becomes one with Make flipbook). An image opens in a large viewer; a texture shows its layers.
+- The Cutouts sidebar reads Textures, Flipbooks, Cutouts. It lists what the Textures tab lists, so a raw image
+  is cut only after it is marked as a texture.
 - A **State** strip for a part whose sheet has states (blink steps, mouth shapes): click one to preview it.
 
 ### Fixed
