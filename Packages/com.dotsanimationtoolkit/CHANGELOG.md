@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   becomes one with Make flipbook). An image opens in a large viewer; a texture shows its layers.
 - The Cutouts sidebar reads Textures, Flipbooks, Cutouts. It lists what the Textures tab lists, so a raw image
   is cut only after it is marked as a texture.
+- The Assemblies sidebar reads Cutouts, Sheets, Assemblies. A cutout dragged onto a sheet adds a part from the
+  flipbook it was cut from; flipbook and texture rows can be dragged too.
 - A **State** strip for a part whose sheet has states (blink steps, mouth shapes): click one to preview it.
 
 ### Fixed

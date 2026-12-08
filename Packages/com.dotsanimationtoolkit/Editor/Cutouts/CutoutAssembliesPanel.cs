@@ -16,6 +16,7 @@ namespace DotsAnimationToolkit.Editor
         private const string AssembliesModeName = "assemblies";
         private const string CutoutsModeName = "cutouts";
         private const string SheetsModeName = "sheets";
+        private readonly CatalogSidebarElement sidebar;
         private const string SidebarFoldedForSheetsPrefsKey = "DotsAnimationToolkit.Assemblies.SidebarFoldedForSheets";
 
         private readonly CutoutAssemblyListElement assemblyList;
@@ -70,10 +71,11 @@ namespace DotsAnimationToolkit.Editor
             sheetAssemblyList.AssemblyRenamed += OnSheetAssemblyRenamed;
             sheetAssemblyList.AssemblyDeleted += OnSheetAssemblyDeleted;
 
-            CatalogSidebarElement sidebar = new CatalogSidebarElement { name = "assemblies-sidebar" };
-            sidebar.AddMode(AssembliesModeName, "Assemblies", assemblyList, assemblyList.HeaderActions);
-            sidebar.AddMode(SheetsModeName, "Sheets", sheetAssemblyList, sheetAssemblyList.HeaderActions);
+            // Left to right is the order of work: the cutouts to drag in, then the two things built from them.
+            sidebar = new CatalogSidebarElement { name = "assemblies-sidebar" };
             sidebar.AddMode(CutoutsModeName, "Cutouts", cutoutCatalog, cutoutCatalog.HeaderActions);
+            sidebar.AddMode(SheetsModeName, "Sheets", sheetAssemblyList, sheetAssemblyList.HeaderActions);
+            sidebar.AddMode(AssembliesModeName, "Assemblies", assemblyList, assemblyList.HeaderActions);
             sidebar.SetMode(AssembliesModeName);
 
             VisualElement centreColumn = ToolkitChrome.MakeColumn("assemblies-centre-column");
@@ -315,6 +317,10 @@ namespace DotsAnimationToolkit.Editor
         private void OnSheetAssemblyActivated(SheetAssemblyAsset sheetAssembly)
         {
             ShowSheetAssembly(sheetAssembly);
+            if (sheetAssembly != null && sheetAssembly.parts.Count == 0)
+            {
+                SetStatus("Switch the sidebar to Cutouts and drag them onto the canvas", ToolkitStatusTone.Neutral);
+            }
         }
 
         private void OnSheetAssemblyRenamed(SheetAssemblyAsset sheetAssembly, string newName)
@@ -343,6 +349,18 @@ namespace DotsAnimationToolkit.Editor
             for (int referenceIndex = 0; referenceIndex < references.Length; referenceIndex++)
             {
                 FlipbookAsset flipbook = references[referenceIndex] as FlipbookAsset;
+                // A dragged cutout stands for the flipbook it was cut from.
+                CutoutAsset cutout = references[referenceIndex] as CutoutAsset;
+                if (cutout != null)
+                {
+                    flipbook = cutout.flipbook as FlipbookAsset;
+                    if (flipbook == null)
+                    {
+                        // Cut from a bare texture: use the flipbook made for that texture, when there is one.
+                        flipbook = FlipbookAssetUtility.FindFlipbookForArray(cutout.flipbook as Texture2DArray);
+                    }
+                }
+
                 if (flipbook != null && flipbook.texture != null)
                 {
                     return flipbook;
@@ -354,6 +372,12 @@ namespace DotsAnimationToolkit.Editor
 
         private void OnSheetCanvasDragUpdated(DragUpdatedEvent dragEvent)
         {
+            if (activeSheetAssembly != null && FindDraggedFlipbook() == null && FindDraggedCutout() != null)
+            {
+                SetStatus("That cutout's texture has no flipbook yet. Make one on the Textures tab first.", ToolkitStatusTone.Warning);
+                return;
+            }
+
             if (activeSheetAssembly == null || FindDraggedFlipbook() == null)
             {
                 return;

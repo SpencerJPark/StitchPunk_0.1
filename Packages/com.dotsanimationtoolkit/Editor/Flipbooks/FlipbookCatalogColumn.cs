@@ -47,6 +47,9 @@ namespace DotsAnimationToolkit.Editor
             }
 
             AssetSelected += RaiseRowSelected;
+            RegisterCallback<PointerDownEvent>(OnRowPointerDown, TrickleDown.TrickleDown);
+            RegisterCallback<PointerMoveEvent>(OnRowPointerMove, TrickleDown.TrickleDown);
+            RegisterCallback<PointerUpEvent>(pointerUpEvent => pendingDragRow = null, TrickleDown.TrickleDown);
             RenameRequested += RaiseFlipbookRenameRequested;
             DeleteRequested += RaiseFlipbookDeleteRequested;
         }
@@ -54,6 +57,43 @@ namespace DotsAnimationToolkit.Editor
         public void RescanProject()
         {
             Rescan();
+        }
+
+        private const float DragStartDistance = 6f;
+        private UnityEngine.Object pendingDragRow;
+        private Vector2 pendingDragOrigin;
+
+        // A row drags as its asset, so a canvas on another panel can take a flipbook or a texture dropped on it.
+        private void OnRowPointerDown(PointerDownEvent pointerDownEvent)
+        {
+            pendingDragRow = null;
+            pendingDragOrigin = pointerDownEvent.position;
+            if (pointerDownEvent.button != 0)
+            {
+                return;
+            }
+
+            VisualElement current = pointerDownEvent.target as VisualElement;
+            while (current != null && pendingDragRow == null)
+            {
+                pendingDragRow = current.userData as UnityEngine.Object;
+                current = current.parent;
+            }
+        }
+
+        private void OnRowPointerMove(PointerMoveEvent pointerMoveEvent)
+        {
+            if (pendingDragRow == null || (pointerMoveEvent.pressedButtons & 1) == 0
+                || Vector2.Distance(pendingDragOrigin, pointerMoveEvent.position) < DragStartDistance)
+            {
+                return;
+            }
+
+            UnityEngine.Object draggedRow = pendingDragRow;
+            pendingDragRow = null;
+            DragAndDrop.PrepareStartDrag();
+            DragAndDrop.objectReferences = new UnityEngine.Object[] { draggedRow };
+            DragAndDrop.StartDrag(draggedRow.name);
         }
 
         public void SetSelectedFlipbook(FlipbookAsset flipbook)
