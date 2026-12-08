@@ -325,16 +325,23 @@ namespace DotsAnimationToolkit.Editor
 
         private void RefreshPreview()
         {
-            // With no image on the canvas the result is a black square, which says nothing.
-            if (Graph.CollectSourceGuids().Count == 0)
+            PackRequest request = Graph.BuildPackRequest(outputAssetPath);
+            // An untouched canvas packs to a black square, which says nothing; a colour set on the sliders still shows.
+            if (Graph.CollectSourceGuids().Count == 0 && PacksToBlack(request))
             {
                 Graph.OutputNode.SetPreviewTexture(null);
                 return;
             }
 
-            PackRequest request = Graph.BuildPackRequest(outputAssetPath);
             Texture2D previewTexture = baker.BakePreview(request, PreviewMaxDimension, Graph.OutputNode.PreviewChannel);
             Graph.OutputNode.SetPreviewTexture(previewTexture);
+        }
+
+        private static bool PacksToBlack(PackRequest request)
+        {
+            return request.channels[PackChannelIndex.Red].defaultValue <= 0f
+                && request.channels[PackChannelIndex.Green].defaultValue <= 0f
+                && request.channels[PackChannelIndex.Blue].defaultValue <= 0f;
         }
 
         private void OnClearButtonClicked()

@@ -275,6 +275,8 @@ namespace DotsAnimationToolkit.Editor
         private void OnSharedClipSetChanged(ClipSetAsset clipSet)
         {
             clipSetField.SetValueWithoutNotify(clipSet);
+            // The clip set knows its own bake: without this the badge read "Fresh" over an empty preview.
+            previewSetField?.SetValueWithoutNotify(clipSet != null ? clipSet.vatTextures : null);
             RefreshPreview();
             RefreshResolvedSources(true);
             RefreshFreshnessBadge();

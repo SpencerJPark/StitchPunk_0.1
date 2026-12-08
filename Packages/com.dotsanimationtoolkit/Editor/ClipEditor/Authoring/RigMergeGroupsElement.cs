@@ -46,7 +46,9 @@ namespace DotsAnimationToolkit.Editor
         {
             name = "rig-merge-groups";
 
-            VisualElement header = ToolkitChrome.MakePaneHeader("Merge groups", out _, out VisualElement headerActions);
+            // The Rigs tab's section switch already names this list, so the header keeps only its actions.
+            VisualElement header = ToolkitChrome.MakePaneHeader("Merge groups", out Label headerTitle, out VisualElement headerActions);
+            headerTitle.style.display = DisplayStyle.None;
             headerActions.Add(ToolkitChrome.MakeSecondaryAction(
                 AddEmptyGroup, "Toolbar Plus", "Add an empty merge group", "Add group"));
             headerActions.Add(ToolkitChrome.MakeSecondaryAction(
