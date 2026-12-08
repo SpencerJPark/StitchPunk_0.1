@@ -1,6 +1,6 @@
 using Unity.Entities;
 
-// After PersistentLoadSystem has patched the Player snapshot from the file, writes it back into the live hero slots.
+// After PersistentLoadSystem has patched the GameData entity's snapshot from the file, writes it back into the live hero slots.
 // hasData is the "something to apply" flag: a save sets it too, but then the copy equals live and nothing changes.
 [UpdateInGroup(typeof(SaveSystemGroup))]
 [UpdateAfter(typeof(PersistentLoadSystem))]
@@ -10,23 +10,23 @@ public partial struct PopulationLoadSyncSystem : ISystem
 
     public void OnCreate(ref SystemState state)
     {
-        state.RequireForUpdate<Player>();
-        liveSnapshotQuery = SystemAPI.QueryBuilder().WithAll<PopulationSnapshot>().WithNone<Player>().Build();
+        state.RequireForUpdate<GameDataTag>();
+        liveSnapshotQuery = SystemAPI.QueryBuilder().WithAll<PopulationSnapshot>().WithNone<GameDataTag>().Build();
     }
 
     public void OnUpdate(ref SystemState state)
     {
         EntityManager entityManager = state.EntityManager;
-        Entity playerEntity = SystemAPI.GetSingletonEntity<Player>();
-        if (!entityManager.HasComponent<PopulationSnapshot>(playerEntity))
+        Entity savedCopyEntity = SystemAPI.GetSingletonEntity<GameDataTag>();
+        if (!entityManager.HasComponent<PopulationSnapshot>(savedCopyEntity))
             return;
 
-        PopulationSnapshot savedSnapshot = entityManager.GetComponentData<PopulationSnapshot>(playerEntity);
+        PopulationSnapshot savedSnapshot = entityManager.GetComponentData<PopulationSnapshot>(savedCopyEntity);
         if (savedSnapshot.hasData == 0)
             return;
 
         savedSnapshot.hasData = 0;
-        entityManager.SetComponentData(playerEntity, savedSnapshot);
+        entityManager.SetComponentData(savedCopyEntity, savedSnapshot);
         if (liveSnapshotQuery.IsEmptyIgnoreFilter)
             return;
 

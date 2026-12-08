@@ -11,7 +11,7 @@ namespace StitchPunk.Tests.PlayMode
 
         private World testWorld;
         private EntityManager entityManager;
-        private Entity playerEntity;
+        private Entity savedCopyEntity;
         private Entity liveSnapshotEntity;
         private Entity doorEntity;
         private double elapsedSeconds;
@@ -23,7 +23,7 @@ namespace StitchPunk.Tests.PlayMode
             entityManager = testWorld.EntityManager;
             elapsedSeconds = 0d;
 
-            playerEntity = entityManager.CreateEntity(typeof(Player), typeof(PopulationSnapshot));
+            savedCopyEntity = entityManager.CreateEntity(typeof(GameDataTag), typeof(PopulationSnapshot));
             liveSnapshotEntity = entityManager.CreateEntity(typeof(PopulationSnapshot));
             entityManager.SetComponentData(liveSnapshotEntity, new PopulationSnapshot { hasData = 1, nextHouseholdId = 1 });
 
@@ -75,13 +75,13 @@ namespace StitchPunk.Tests.PlayMode
             PopulationSnapshot snapshot = new PopulationSnapshot { hasData = 1, nextHouseholdId = 9 };
             snapshot.heroSlots.Add(new HeroSlotRecord { workSpotId = 500, householdId = 7, state = HeroSlotState.Occupied, designSeed = 4242u });
             snapshot.heroSlots.Add(new HeroSlotRecord { workSpotId = 501, state = HeroSlotState.WaitingForNewHousehold, refillAtWorldDay = 14.5f });
-            entityManager.SetComponentData(playerEntity, snapshot);
+            entityManager.SetComponentData(savedCopyEntity, snapshot);
 
-            EntityRecord record = SaveSerialization.WriteEntity(entityManager, playerEntity, SaveRoles.Player);
-            Entity freshPlayer = entityManager.CreateEntity(typeof(PopulationSnapshot));
-            SaveSerialization.ApplyEntity(entityManager, freshPlayer, record);
+            EntityRecord record = SaveSerialization.WriteEntity(entityManager, savedCopyEntity, SaveRoles.GameData);
+            Entity freshGameData = entityManager.CreateEntity(typeof(PopulationSnapshot));
+            SaveSerialization.ApplyEntity(entityManager, freshGameData, record);
 
-            PopulationSnapshot restored = entityManager.GetComponentData<PopulationSnapshot>(freshPlayer);
+            PopulationSnapshot restored = entityManager.GetComponentData<PopulationSnapshot>(freshGameData);
             Assert.AreEqual(9, restored.nextHouseholdId);
             Assert.AreEqual(2, restored.heroSlots.Length);
             Assert.AreEqual(7, restored.heroSlots[0].householdId);
@@ -95,7 +95,7 @@ namespace StitchPunk.Tests.PlayMode
         [Test]
         public void ALoadRestoresTheSlotsAndFlagsOccupiedOnesForRespawn()
         {
-            entityManager.SetComponentData(playerEntity, SnapshotWithOccupiedHousehold());
+            entityManager.SetComponentData(savedCopyEntity, SnapshotWithOccupiedHousehold());
 
             RunLoadSync();
 
@@ -105,7 +105,7 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(7, live.heroSlots[0].householdId);
             Assert.IsTrue(live.heroSlots[0].respawnHouseholdAfterLoad);
             Assert.AreEqual(9, live.nextHouseholdId);
-            Assert.AreEqual(0, entityManager.GetComponentData<PopulationSnapshot>(playerEntity).hasData);
+            Assert.AreEqual(0, entityManager.GetComponentData<PopulationSnapshot>(savedCopyEntity).hasData);
 
             live.heroSlots.Clear();
             entityManager.SetComponentData(liveSnapshotEntity, live);
@@ -118,7 +118,7 @@ namespace StitchPunk.Tests.PlayMode
         {
             PopulationSnapshot snapshot = SnapshotWithOccupiedHousehold();
             entityManager.SetComponentData(liveSnapshotEntity, snapshot);
-            entityManager.SetComponentData(playerEntity, snapshot);
+            entityManager.SetComponentData(savedCopyEntity, snapshot);
 
             RunLoadSync();
 

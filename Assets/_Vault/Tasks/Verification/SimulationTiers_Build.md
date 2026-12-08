@@ -827,7 +827,7 @@ Closes the "Not built" and "never watched in play" lists above. Suites after it:
   one mob of 40 against the player: 245 hits of 15, 30 of 20, 47 of 5; every torch holder's last swing was
   `Slash`, every pitchfork holder's `Stab`, every empty-handed member's `Punch`.
 - **T6.10, hero slots are saved.** `PopulationSaveSyncSystem` / `PopulationLoadSyncSystem` (the Trade pattern:
-  a copy of `PopulationSnapshot` on the Player, written on a save request, applied after a load when it
+  a copy of `PopulationSnapshot` on the GameData entity (moved off the Player 2026-12-08: the Player had no room and the player build crashed), written on a save request, applied after a load when it
   differs from live). A restored `Occupied` slot gets `respawnHouseholdAfterLoad`; `HeroHouseholdSystem` then
   walks the same household id back out of its door, unless its members are still in the world. The look is
   still re-rolled (see the next point). Because two entities now carry the snapshot, nothing may read it as a

@@ -1,7 +1,8 @@
 using Unity.Entities;
 
-// Copies the live hero slots into the Player's PopulationSnapshot just before PersistentSaveSystem serializes it
-// (the TradeSaveSyncSystem pattern). Not Burst-compiled: it adds a component to the Player.
+// Copies the live hero slots into the GameData entity's PopulationSnapshot just before PersistentSaveSystem serializes it
+// (the TradeSaveSyncSystem pattern). On GameData, not the Player: the Player has no room left for 4 KB (16 KB chunk limit).
+// Not Burst-compiled: it adds a component.
 [UpdateInGroup(typeof(SaveSystemGroup))]
 [UpdateAfter(typeof(AutoSaveTimerSystem))]
 [UpdateBefore(typeof(PersistentSaveSystem))]
@@ -11,22 +12,20 @@ public partial struct PopulationSaveSyncSystem : ISystem
 
     public void OnCreate(ref SystemState state)
     {
-        state.RequireForUpdate<Player>();
         state.RequireForUpdate<GameDataTag>();
-        // The Player's copy also carries PopulationSnapshot, so the live one is found by excluding Player.
-        liveSnapshotQuery = SystemAPI.QueryBuilder().WithAll<PopulationSnapshot>().WithNone<Player>().Build();
+        // The saved copy also carries PopulationSnapshot, so the live one is found by excluding GameDataTag.
+        liveSnapshotQuery = SystemAPI.QueryBuilder().WithAll<PopulationSnapshot>().WithNone<GameDataTag>().Build();
     }
 
     public void OnUpdate(ref SystemState state)
     {
         EntityManager entityManager = state.EntityManager;
-        Entity playerEntity = SystemAPI.GetSingletonEntity<Player>();
-
-        // The load side can only restore into a component the Player already has, so it must exist from the first frame.
-        if (!entityManager.HasComponent<PopulationSnapshot>(playerEntity))
-            entityManager.AddComponent<PopulationSnapshot>(playerEntity);
-
         Entity gameDataEntity = SystemAPI.GetSingletonEntity<GameDataTag>();
+
+        // The load side can only restore into a component the entity already has, so it must exist from the first frame.
+        if (!entityManager.HasComponent<PopulationSnapshot>(gameDataEntity))
+            entityManager.AddComponent<PopulationSnapshot>(gameDataEntity);
+
         if (!entityManager.IsComponentEnabled<SaveRequest>(gameDataEntity))
             return;
         if (liveSnapshotQuery.IsEmptyIgnoreFilter)
@@ -34,6 +33,6 @@ public partial struct PopulationSaveSyncSystem : ISystem
 
         PopulationSnapshot liveSnapshot = entityManager.GetComponentData<PopulationSnapshot>(liveSnapshotQuery.GetSingletonEntity());
         liveSnapshot.hasData = 1;
-        entityManager.SetComponentData(playerEntity, liveSnapshot);
+        entityManager.SetComponentData(gameDataEntity, liveSnapshot);
     }
 }

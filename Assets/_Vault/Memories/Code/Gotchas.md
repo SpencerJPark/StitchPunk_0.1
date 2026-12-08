@@ -969,7 +969,10 @@ It rewrites `UnitData.unitType` and `Faction` and clears and refills `AttackFact
 `HordeUtils.SetHordeTarget` sets the target and `HordeSystem` finds or requests ONE field through one member; nothing puts the other members on it. Each member needs its own `PathRequest` with `requestedMode = FlowField` for the same target (`MobSteeringSystem.SendFarMembersAlongTheSharedField`). And a request for a trip under `NavGridSettings.crowdMinimumTravelDistance` (20 m) stays on A* whatever mode it asks for, so a small test scene never shows the field in the profile.
 
 ### `PopulationSnapshot` is on two entities: never read it as a singleton
-The save keeps a copy on the Player (the only entity the progress save writes). The live one is `WithAll<PopulationSnapshot>().WithNone<Player>()`.
+The save keeps a copy on the GameData entity. The live one is `WithAll<PopulationSnapshot>().WithNone<GameDataTag>()`. The copy was on the Player until the first player build with it crashed at start-up: see the next entry.
+
+### The Player entity is 9.3 KB of a 16 KB chunk before the save mirrors: never add a 4 KB component to it
+`TradeBoardSnapshot` (4.6 KB) and `HarvestedNodeLedgerSnapshot` (4.1 KB) already ride on the Player, which leaves about 2.3 KB. A third 4 KB mirror throws "Entity archetype component data is too large" in the Editor (easy to miss among the scene's standing errors) and is a native crash in a player build, inside `EntityManager.AddComponent`. It only shows in a world that has trade, so a test scene passes. New save mirrors go on the GameData entity, which the progress save writes the same way (`SaveRoles.GameData`).
 
 ### A held item does nothing to a melee hit unless its asset says so
 `ItemSO.weaponAttack` was read for guns only. `meleeUsesWeaponAttack` makes the holder's melee swings use it (`RequestCommands.RunRequestAttack`); a brawl stays fists on purpose.

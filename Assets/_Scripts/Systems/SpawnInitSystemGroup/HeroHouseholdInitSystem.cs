@@ -19,9 +19,9 @@ public partial struct HeroHouseholdInitSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        // Two entities carry the snapshot once the save has put its copy on the Player; the live one is the other.
+        // Two entities carry the snapshot once the save has put its copy on the GameData entity; the live one is the other.
         PopulationSnapshot populationSnapshot = default;
-        foreach (RefRO<PopulationSnapshot> liveSnapshot in SystemAPI.Query<RefRO<PopulationSnapshot>>().WithNone<Player>())
+        foreach (RefRO<PopulationSnapshot> liveSnapshot in SystemAPI.Query<RefRO<PopulationSnapshot>>().WithNone<GameDataTag>())
         {
             populationSnapshot = liveSnapshot.ValueRO;
             break;

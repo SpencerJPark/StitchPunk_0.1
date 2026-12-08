@@ -39,10 +39,10 @@ public partial struct HeroHouseholdSystem : ISystem
         state.RequireForUpdate<WorldClock>();
         state.RequireForUpdate<HeroPost>();
 
-        // The Player carries a saved copy of the snapshot too; the live one is the entity without Player.
+        // The GameData entity carries a saved copy of the snapshot too; the live one is the entity without GameDataTag.
         EntityQuery snapshotQuery = new EntityQueryBuilder(Allocator.Temp)
             .WithAllRW<PopulationSnapshot>()
-            .WithNone<Player>()
+            .WithNone<GameDataTag>()
             .Build(ref state);
         if (snapshotQuery.IsEmptyIgnoreFilter)
         {
