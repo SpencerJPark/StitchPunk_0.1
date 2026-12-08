@@ -44,6 +44,8 @@ public class StrategicRigDriver : MonoBehaviour
 
     private World cachedSizeWorld;
     private EntityQuery sizeScalesQuery;
+    private World cachedViewStateWorld;
+    private EntityQuery simulationViewStateQuery;
     private bool takenOver;
     private readonly ZoomedShadowRange zoomedShadowRange = new ZoomedShadowRange();
 
@@ -81,6 +83,7 @@ public class StrategicRigDriver : MonoBehaviour
         if (focusTarget != null)
             Shader.SetGlobalVector(TerrainFocusPositionId, focusTarget.position);
         UpdateShadowRange(mix > 0.001f);
+        PublishSimulationViewState(mix);
 
         if (zoomProfile == null)
             return;
@@ -96,6 +99,22 @@ public class StrategicRigDriver : MonoBehaviour
         zoomProfile.EvaluateSizeScales(mix, out sizeScales.wandererScale, out sizeScales.hordeScale, out sizeScales.vehicleScale,
             out sizeScales.landmarkScale, out sizeScales.playerScale);
         PublishSizeScales(sizeScales);
+    }
+
+    // Simulation tiers shrink their radii by this; no ECS system can read the static zoom state from Burst.
+    private void PublishSimulationViewState(float strategicMix01)
+    {
+        World defaultWorld = World.DefaultGameObjectInjectionWorld;
+        if (defaultWorld == null || !defaultWorld.IsCreated)
+            return;
+        if (cachedViewStateWorld != defaultWorld)
+        {
+            cachedViewStateWorld = defaultWorld;
+            simulationViewStateQuery = defaultWorld.EntityManager.CreateEntityQuery(ComponentType.ReadWrite<SimulationViewState>());
+        }
+        if (simulationViewStateQuery.CalculateEntityCount() == 0)
+            defaultWorld.EntityManager.CreateSingleton(new SimulationViewState());
+        simulationViewStateQuery.SetSingleton(new SimulationViewState { strategicMix01 = strategicMix01 });
     }
 
     private void PublishSizeScales(StrategicSizeScales scales)

@@ -15,6 +15,33 @@ Traps that cost time on the first run:
 
 **Reading the Profiler window instead:** while the window still holds frames (paused or stopped, same Editor session), `ProfilerDriver.firstFrameIndex..lastFrameIndex` plus `ProfilerDriver.GetHierarchyFrameDataView(frame, 0 /*main thread*/, ViewModes.MergeSamplesWithTheSameName, columnTotalTime, false)` reads every frame. 1,300 frames take about 2 s. To keep a capture, save it from the Profiler toolbar as a `.data` file under `Library/` (never `Assets/`). `ProfilerDriver.LoadProfile(path, false)` loads it back for the same read.
 
+## 2026-12-08 — TestArea, 300 cloned citizens, normal and far view (Simulation Tiers Wave 0)
+
+Setup: `Scenes/TestArea.unity` in Play mode, Editor in the background (never focused, `BackgroundEditorPump`), 19 job workers, safety checks on. 298 `EntityManager.Instantiate` clones of one baked MaleCitizen in a 25-wide grid 1.5 m apart beside the player, 300 enabled `UtilityBrain`, 4,449 entities. Normal view is 320 frames, far view (`StrategicZoomState.Mix01` = 1) is 39 frames. Job rows are summed over worker threads; group rows are main-thread time only, which hides the jobs.
+
+| Marker (ms a frame) | Mix01 0 | Mix01 1 |
+|---|---|---|
+| `SimulationSystemGroup` (main thread) | 11.73 | 10.74 |
+| `UtilityAISystemGroup` / `UtilityAwarenessSystemGroup` (main thread) | 0.81 / 0.68 | 0.63 / 0.53 |
+| `ActionSelectionSystemGroup` / `StateMachineSystemGroup` (main thread) | 0.12 / 0.17 | 0.12 / 0.14 |
+| `MovementSystemGroup` (main thread) | 2.60 | 2.19 |
+| `PhysicsSystemGroup` / `AnimationToolkitSystemGroup` (main thread) | 1.13 / 1.00 | 0.83 / 0.97 |
+| `UnitMoverJob` / `UnitGravityJob` | 1.42 / 1.05 | 1.75 / 1.36 |
+| `AStarPathJob` | 9.01 | 3.81 |
+| `BehaviorExecutionJob` / `ConsiderationScoringJob` | 0.84 / 0.55 | 0.95 / 0.64 |
+| `SocialAwarenessJob` / `CombatAwarenessJob` (the job of `EnemyAwarenessSystem`) | 0.59 / 0.41 | 0.75 / 0.59 |
+| `FleeAwarenessJob` / `SelfDefenceAwarenessJob` | 0.50 / 0.48 | 0.48 / 0.47 |
+| `ItemAwarenessJob` / `InteractionAwarenessJob` / `NavigationAwarenessJob` | 0.45 / 0.43 / 0.40 | 0.72 / 0.71 / 0.59 |
+| `RetreatAwarenessJob` / `RangedAttackAwarenessJob` / `DrunkAwarenessJob` | 0.37 / 0.36 / 0.35 | 0.43 / 0.37 / 0.32 |
+| `MinionSelfDefenceAwarenessJob` (no minion in the scene) | 0.35 | 0.33 |
+| Thirteen AI jobs summed | 6.07 | 7.03 |
+
+What it shows:
+- **Zoom changes nothing today.** Every figure is the same at the far view within noise; nothing reads the zoom yet.
+- **A parallel job that matches no entity still costs about 0.33 ms summed over 19 workers** (`MinionSelfDefenceAwarenessJob`). So roughly 4.3 of the 6.07 ms of AI jobs is the price of scheduling thirteen jobs, not of thinking. Turning 260 brains off can only win back the part above that floor, about 1.8 ms here. The floor needs fewer or merged jobs, which tiers do not give.
+- **`AStarPathJob` at 9 ms is the largest unit cost**, and it is the known every-frame re-request (`Systems_Movement.md`), made worse by 300 clones wandering to the same waypoints. A Crowd unit that requests one path a leg removes its share.
+- **Brain size barely moves AI cost.** The same 300 bodies with `UtilityBrain.unitType` set to MaleRotter (3 considerations against the citizen's 21): thirteen AI jobs 5.71 ms against 6.07. Above the scheduling floor that is about 1.4 against 1.8, a ratio of 1.3 for a consideration ratio of 7. There is no MaleRotter prefab in the unit library, so this was a brain swap on citizen bodies, not a real Rotter.
+
 ## 2026-10-23 — CampLoop, after the spawn-init fix and A* (MCP recorders)
 
 Setup: `Scenes/CampLoop.unity` in Play mode, Editor focused, about 590 frames. 7 `PathfindingAgent` units, all on A*. Compare with the owner's 69-frame capture earlier the same day (30–60 ms frames).

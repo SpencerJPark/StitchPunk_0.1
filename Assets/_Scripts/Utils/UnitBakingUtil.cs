@@ -137,6 +137,36 @@ public static class UnitBakingUtil
         baker.AddComponent<AbstractRouteCompleted>(entity);
         baker.SetComponentEnabled<AbstractRouteCompleted>(entity, false);
         baker.AddBuffer<AbstractRouteWaypoint>(entity);
+        AddSimulationTierAndPopulationComponents(baker, entity, unitSo);
+    }
+
+    // Every brain unit carries the tier and population data so a pooled body can be any kind of person.
+    private static void AddSimulationTierAndPopulationComponents<T>(Baker<T> baker, Entity entity, UnitSO unitSo)
+        where T : UnityEngine.Component
+    {
+        baker.AddComponent(entity, new UnitSimulationTier
+        {
+            current = SimulationTier.Full,
+            wanted = SimulationTier.Full,
+            secondsWantedTierHasHeld = 0f,
+            bakedThinkIntervalSeconds = unitSo.thinkInterval
+        });
+        baker.AddComponent<CrowdAgent>(entity);
+        baker.SetComponentEnabled<CrowdAgent>(entity, false);
+        baker.AddComponent<TierPromotionRequest>(entity);
+        baker.SetComponentEnabled<TierPromotionRequest>(entity, false);
+        baker.AddComponent<Citizen>(entity);
+        baker.AddComponent<Resident>(entity);
+        baker.AddComponent<HouseholdMember>(entity);
+        baker.AddComponent<HouseholdGrudge>(entity);
+        baker.SetComponentEnabled<HouseholdGrudge>(entity, false);
+        baker.AddComponent<Indoors>(entity);
+        baker.SetComponentEnabled<Indoors>(entity, false);
+        baker.AddComponent<SpawnedForPopulationSlot>(entity);
+        baker.AddComponent<MobMember>(entity);
+        baker.SetComponentEnabled<MobMember>(entity, false);
+        baker.AddComponent<MobJoinRequest>(entity);
+        baker.SetComponentEnabled<MobJoinRequest>(entity, false);
     }
 
     public static void AddAction<TAuthoring, TTask>(Baker<TAuthoring> baker, Entity entity)

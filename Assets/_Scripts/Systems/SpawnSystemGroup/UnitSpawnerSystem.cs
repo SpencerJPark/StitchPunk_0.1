@@ -40,6 +40,8 @@ public partial struct UnitSpawnerSystem : ISystem
         NativeList<int> spawnerCounts         = new NativeList<int>(Allocator.Temp);
         NativeList<float3> spawnerPositions   = new NativeList<float3>(Allocator.Temp);
         NativeList<float> spawnerRanges       = new NativeList<float>(Allocator.Temp);
+        NativeList<int> spawnerPopulationSlotKeys = new NativeList<int>(Allocator.Temp);
+        NativeList<int> spawnerDistrictIds        = new NativeList<int>(Allocator.Temp);
 
         foreach ((RefRO<UnitSpawner> spawner, RefRO<LocalTransform> transform, Entity entity) in
             SystemAPI.Query<RefRO<UnitSpawner>, RefRO<LocalTransform>>().WithEntityAccess())
@@ -49,12 +51,15 @@ public partial struct UnitSpawnerSystem : ISystem
             spawnerCounts.Add(spawner.ValueRO.spawnCount);
             spawnerPositions.Add(transform.ValueRO.Position);
             spawnerRanges.Add(spawner.ValueRO.range);
+            spawnerPopulationSlotKeys.Add(spawner.ValueRO.populationSlotKey);
+            spawnerDistrictIds.Add(spawner.ValueRO.districtId);
         }
 
         if (spawnerEntities.IsEmpty)
         {
             spawnerEntities.Dispose(); spawnerTypes.Dispose();
             spawnerCounts.Dispose(); spawnerPositions.Dispose(); spawnerRanges.Dispose();
+            spawnerPopulationSlotKeys.Dispose(); spawnerDistrictIds.Dispose();
             return;
         }
 
@@ -79,6 +84,11 @@ public partial struct UnitSpawnerSystem : ISystem
             int needed          = spawnerCounts[s];
             float3 center       = spawnerPositions[s];
             float range         = spawnerRanges[s];
+            SpawnedForPopulationSlot populationStamp = new SpawnedForPopulationSlot
+            {
+                slotKey = spawnerPopulationSlotKeys[s],
+                districtId = spawnerDistrictIds[s]
+            };
 
             // Terrain marker units are stamped so they can leave with their tile or count against its budget.
             bool fromMarker = markerLookup.TryGetComponent(spawnerEntities[s], out TerrainSpawnMarkerData marker);
@@ -114,6 +124,8 @@ public partial struct UnitSpawnerSystem : ISystem
                 ecb.RemoveComponent<SpawnedByMarker>(pooledEntities[i]);
                 if (fromMarker)
                     ecb.AddComponent(pooledEntities[i], markerStamp);
+                // Written on every spawn, zeros included, because the body keeps its previous life's stamp.
+                ecb.AddComponent(pooledEntities[i], populationStamp);
                
                 reclaimed.Set(i, true);
                 spawned++;
@@ -129,6 +141,7 @@ public partial struct UnitSpawnerSystem : ISystem
                 ecb.AddComponent(newBody, new PoolOwner { unitType = targetType });
                 if (fromMarker)
                     ecb.AddComponent(newBody, markerStamp);
+                ecb.AddComponent(newBody, populationStamp);
 
                 ecb.SetComponentEnabled<NewlySpawned>(newBody, true);
                 ecb.SetComponentEnabled<ActionRequest>(newBody, true);
@@ -146,6 +159,7 @@ public partial struct UnitSpawnerSystem : ISystem
 
         spawnerEntities.Dispose(); spawnerTypes.Dispose();
         spawnerCounts.Dispose(); spawnerPositions.Dispose(); spawnerRanges.Dispose();
+        spawnerPopulationSlotKeys.Dispose(); spawnerDistrictIds.Dispose();
     }
 
     private static Entity GetBodyPrefabForType(DynamicBuffer<UnitPrefabEntry> prefabs, UnitType type)

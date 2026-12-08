@@ -6,7 +6,7 @@ public class RotterBrainAuthoring : MonoBehaviour
     public bool active = true;
     public UnitLibrarySO unitLibrary;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<RotterBrainAuthoring>
     {
         public override void Bake(RotterBrainAuthoring authoring)

@@ -3,7 +3,7 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
-[BakingVersion("stitchpunk", 1)]
+[BakingVersion("stitchpunk", 2)]
 [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
 [UpdateInGroup(typeof(PostBakingSystemGroup))]
 public partial struct BrainLibraryBakingSystem : ISystem
@@ -100,6 +100,7 @@ public partial struct BrainLibraryBakingSystem : ISystem
         BlobBuilderArray<ActionDefBlob> actionDefsBuilder =
             builder.Allocate(ref root.actionDefs, actionDefList.Count);
 
+        int[] considerationCountByActionDef = new int[actionDefList.Count];
         for (int defIndex = 0; defIndex < actionDefList.Count; defIndex++)
         {
             ActionDefVariant variant = actionDefList[defIndex];
@@ -110,6 +111,7 @@ public partial struct BrainLibraryBakingSystem : ISystem
                 action.behavior != null ? action.behavior.behaviorType : BehaviorType.None;
 
             int considerationCount = action.considerations != null ? action.considerations.Count : 0;
+            considerationCountByActionDef[defIndex] = considerationCount;
             BlobBuilderArray<ConsiderationBlob> considerationsBuilder =
                 builder.Allocate(ref actionDefsBuilder[defIndex].considerations, considerationCount);
 
@@ -136,6 +138,7 @@ public partial struct BrainLibraryBakingSystem : ISystem
         // --- Brains (indexed by UnitType, pointing into actionDefs) ---
         BlobBuilderArray<BrainBlob> brainsBuilder = builder.Allocate(ref root.brains, unitTypeCount);
 
+        int largestTotalConsiderationCount = 0;
         for (int unitIndex = 0; unitIndex < unitTypeCount; unitIndex++)
         {
             brainsBuilder[unitIndex].unitType = (UnitType)unitIndex;
@@ -150,7 +153,15 @@ public partial struct BrainLibraryBakingSystem : ISystem
                 builder.Allocate(ref brainsBuilder[unitIndex].actionDefIndices, indices.Count);
             for (int slotIndex = 0; slotIndex < indices.Count; slotIndex++)
                 indicesBuilder[slotIndex] = indices[slotIndex];
+
+            int totalConsiderationCount = 0;
+            for (int slotIndex = 0; slotIndex < indices.Count; slotIndex++)
+                totalConsiderationCount += considerationCountByActionDef[indices[slotIndex]];
+            brainsBuilder[unitIndex].totalConsiderationCount = totalConsiderationCount;
+            if (totalConsiderationCount > largestTotalConsiderationCount)
+                largestTotalConsiderationCount = totalConsiderationCount;
         }
+        root.largestTotalConsiderationCount = largestTotalConsiderationCount;
 
         BlobAssetReference<BrainLibraryBlob> blobRef =
             builder.CreateBlobAssetReference<BrainLibraryBlob>(Allocator.Persistent);

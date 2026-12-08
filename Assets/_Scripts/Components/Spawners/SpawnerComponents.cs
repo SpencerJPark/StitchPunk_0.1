@@ -17,6 +17,9 @@ public struct UnitSpawner : IComponentData, IEnableableComponent
     public UnitType unitType;
     public int spawnCount;
     public float range;
+    // Who the spawned units are for: a HeroPost's work spotId, 0 for a filler door, MobRules.MobReinforcementSlotKey for a mob.
+    public int populationSlotKey;
+    public int districtId;
 }
 
 // Attached to every entity managed by the pool (active or dormant).

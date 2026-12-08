@@ -28,4 +28,5 @@ public enum UnitType {
     PlayerZombieBrute,
     PlayerZombieRunner,
     Bandit,         // CampLoop Phase 5 camp guard; revives into PlayerZombie.
+    MobMember,      // Simulation Tiers Wave 7b: the small brain a human is swapped to while in an angry mob.
 }

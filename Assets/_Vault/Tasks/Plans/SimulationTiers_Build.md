@@ -517,4 +517,63 @@ owner wants 100 or more for a city if possible) and log the number.
 
 ## 9. Build log
 
-*(The building session writes here: Wave 0 numbers, decisions M2 and M3, every deviation, everything cut.)*
+### Wave 0, measured 2026-12-08
+
+Full table and setup: `Memories/Code/Performance.md`, entry "2026-12-08, TestArea, 300 cloned citizens". The
+Editor stayed in the background (owner rule), 19 job workers, safety checks on.
+
+| ms a frame, 300 citizens | Mix01 0 | Mix01 1 |
+|---|---|---|
+| `SimulationSystemGroup` (main thread) | 11.73 | 10.74 |
+| Thirteen AI jobs, summed over workers | 6.07 | 7.03 |
+| `UtilityAISystemGroup` + `ActionSelection` + `StateMachine` (main thread) | 1.10 | 0.89 |
+| `UnitMoverJob` / `UnitGravityJob` | 1.42 / 1.05 | 1.75 / 1.36 |
+| `AStarPathJob` | 9.01 | 3.81 |
+| `MovementSystemGroup` / `PhysicsSystemGroup` / `AnimationToolkitSystemGroup` (main thread) | 2.60 / 1.13 / 1.00 | 2.19 / 0.83 / 0.97 |
+| `SocialAwarenessJob` / `CombatAwarenessJob` (Enemy) | 0.59 / 0.41 | 0.75 / 0.59 |
+
+- **M2: Wave 4 is built.** `UnitMoverJob` is 1.42 ms summed at 300, over the 1.0 line.
+- **M3: T3.7 and T3.8 are not built.** `SocialAwarenessJob` reads 0.59, over the 0.5 line, but both systems
+  were already moved onto `FactionSpatialIndex` on 2026-12-07 (`Systems_AI.md`), which is the conversion those
+  tasks describe, and 0.33 ms of every job here is the cost of scheduling it on 19 workers (a job matching no
+  entity, `MinionSelfDefenceAwarenessJob`, reads 0.35).
+- **M1b: the consideration count is a poor stand-in for brain cost** (raised for the owner). The simplest
+  hostile brain is MaleRotter (3 considerations; citizen 21; Bandit is the heaviest at 25). There is no
+  MaleRotter prefab in the unit library, so the measure was the same 300 citizen bodies with
+  `UtilityBrain.unitType` set to MaleRotter. Thirteen AI jobs: 5.71 ms against 6.07. Above the scheduling
+  floor (about 4.3 ms) that is 1.4 against 1.8: a cost ratio of 1.3 for a consideration ratio of 7. Reason:
+  most awareness jobs run their scan before they look at what the brain can do. `BrainCostWeight` is built as
+  pinned (it is one function and one setting), but with these numbers a Rotter is charged 0.12 of a slot
+  while costing about 0.75 of one. A measured weight per `UnitType` would replace it; not built.
+- **What the tiers can and cannot win.** About 4.3 of the 6.07 ms of AI jobs is thirteen jobs being
+  scheduled, whatever they match. Turning brains off wins back the rest (about 1.8 ms) plus the Crowd units'
+  share of `AStarPathJob` (9 ms, the known every-frame re-request). The design doc's check "AI groups at
+  full pull-back under a tenth of normal view" cannot be met on summed job time without merging jobs; it is
+  checked on the main-thread group time and on the job time above the floor, and both are logged in Wave 8.
+
+### Deviations
+
+- **T3.1 (`unitCells`) is not built.** `FactionSpatialIndex` (2026-12-07) already is the per-frame index of
+  living units by cell, and nothing in this run needs a second one: `CrowdPromotionScanSystem` only asks
+  "how far is this Crowd unit from the player", which is one distance per unit and no index at all.
+- T1.1 to T1.3 (enums and data, copied from section 4) and T1.8 (the zoom value into ECS, 19 lines) were
+  written by the orchestrator, not by workers.
+- **The CampLoop scenes no longer exist** (the owner removed them in `817e7dac7`). The settings authoring goes
+  into `DOTSTestScene` (TestArea's subscene) only, and Wave 8 copies the TestArea pair, not CampLoop.
+- **`UnitSimulationTier` gained two fields** beyond section 4: `promotionHoldSecondsRemaining` (a promoted
+  unit stays Full for 10 s whatever the zoom, else the next distance pass would drop it mid-fight) and
+  `lastPromotionReason` (the request is consumed the frame it is read; the talk approach needs the reason
+  later).
+- **T1.11 added: `PopulationSpawnResetSystem`** (`SpawnInitSystemGroup`, after `SpawnStateInitSystem`). Units
+  are pooled, and a reclaimed body kept the `Citizen`, `Resident`, `HouseholdMember` data and the tier and
+  mob bits of its previous life. The spec had no task for it.
+- The Wave 7b data (`UnitType.MobMember`, `DistrictOutrage`, `MobMember`, `MobJoinRequest`, the mob settings
+  and their bake in `UnitBakingUtil`) landed with Wave 1, so the unit archetype changes once, not twice.
+  `mobJoinFactions` bakes to a bit mask and `mobImprovisedWeaponItems` to a `MobImprovisedWeapon` buffer on
+  the settings entity.
+
+### Wave 1, built 2026-12-08
+
+Gate green on Systems, Authoring, MonoBehaviours, Tests, Tests.PlayMode. Fixtures: `SimulationTierRulesTests`
+(6), `HouseholdRulesTests` (4), `UnitSpawnerPopulationSlotTests` (2), `PopulationSpawnResetTests` (2), all
+pass, and each fixture was watched to fail with its fix broken (Burst off for the run).

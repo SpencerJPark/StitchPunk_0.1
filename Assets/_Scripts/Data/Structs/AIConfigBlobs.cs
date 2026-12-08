@@ -36,6 +36,8 @@ public struct BrainBlob
 {
     public UnitType       unitType;
     public BlobArray<int> actionDefIndices;
+    // Summed over this brain's action defs; SimulationTierRules.BrainCostWeight turns it into a Full-slot cost.
+    public int            totalConsiderationCount;
 }
 
 // Master config blob: brains (indexed by UnitType) + the shared, de-duplicated action-def table.
@@ -43,4 +45,5 @@ public struct BrainLibraryBlob
 {
     public BlobArray<BrainBlob>      brains;       // indexed by (int)UnitType
     public BlobArray<ActionDefBlob>  actionDefs;
+    public int                       largestTotalConsiderationCount;
 }
