@@ -179,6 +179,18 @@ public class GrassCarpetRenderer : MonoBehaviour
     bool warnedMissingShader;
     int dataVersion;
     int chunkCapacity;
+    // What each tile's chunks were filled from at the last rebuild; a rebuild refills only chunks over a tile whose entry changed.
+    Dictionary<Vector2Int, int> tilePlacementHashes = new Dictionary<Vector2Int, int>();
+    Dictionary<Vector2Int, int> previousTilePlacementHashes = new Dictionary<Vector2Int, int>();
+    bool hasBuiltPlacementGrid;
+    float builtGridCardsPerSquareMetre;
+    int builtPlacementSeed;
+    // Wheat cards snap onto rows, so a card can sit a little outside its chunk's square.
+    const float ChunkTileDependencyMarginMetres = 2f;
+    // Measurement switch: true restores the old behaviour (every chunk refills whenever a tile loads or unloads).
+    public static bool RefillEveryChunkWhenTilesChange;
+    public static int ChunksKeptAtLastRebuild { get; private set; }
+    public static int ChunksRefilledAtLastRebuild { get; private set; }
     float gridCardsPerSquareMetre;
     float cardPaddingMetres = 1f;
     float fadeOutDistanceMetres = 120f;
@@ -983,8 +995,13 @@ public class GrassCarpetRenderer : MonoBehaviour
 
     void RebuildSharedData(NativeArray<TerrainTileHeightField> heightFields, TerrainPlatformProfile profile)
     {
-        CompleteAllJobs();
+        // Upload what the finished jobs filled: a kept chunk is not refilled, so this is its only upload.
+        CompleteAllJobsAndUploadActiveChunks();
         DisposeSharedArrays();
+        Dictionary<Vector2Int, int> hashesOfLastRebuild = previousTilePlacementHashes;
+        previousTilePlacementHashes = tilePlacementHashes;
+        tilePlacementHashes = hashesOfLastRebuild;
+        tilePlacementHashes.Clear();
         fadeOutDistanceMetres = profile.grassFadeOutDistanceMetres;
 
         int tileCount = gatheredTiles.Count;
@@ -999,16 +1016,23 @@ public class GrassCarpetRenderer : MonoBehaviour
             coverTileCoordinates[slotIndex] = new int2(pair.Key.x, pair.Key.y);
             GrassCoverGrid.CopyPreferringBakedCellsIntoSlot(pair.Value.bakedCover, pair.Value.tileData, coverCells, slotIndex);
             int[] plantIdPerBiomeSlotAndLayer = tileLayerPlantIds[pair.Key];
+            System.HashCode tilePlacementHash = new System.HashCode();
+            tilePlacementHash.Add(CoverIdentityHash(pair.Value));
             for (int biomeSlot = 0; biomeSlot < TerrainTileData.GrassCoverBiomeSlotCount; biomeSlot++)
             {
                 TerrainPalette slotPalette = PaletteOfBiomeSlot(pair.Key, biomeSlot);
                 for (int layerIndex = 0; layerIndex < GrassCardPlacement.LayerCount; layerIndex++)
                 {
                     int plantId = plantIdPerBiomeSlotAndLayer[biomeSlot * GrassCardPlacement.LayerCount + layerIndex];
+                    tilePlacementHash.Add(plantId);
                     if (plantId < 0) continue;
                     GrassCoverSettings cover = slotPalette.GetLayer(layerIndex).grassCover;
                     GroundPlantSet.PlantRow plantRow = activePlantSet.rows[plantId];
                     float density = math.min(cover.cardsPerSquareMetre, profile.maxGrassCardsPerSquareMetre);
+                    tilePlacementHash.Add(density);
+                    tilePlacementHash.Add(cover.accentChance);
+                    tilePlacementHash.Add(plantRow.shapeSliceCount);
+                    tilePlacementHash.Add(plantRow.accentSliceCount);
                     gridDensity = math.max(gridDensity, density);
                     largestCardSide = math.max(largestCardSide, math.max(cover.cardWidthMetres, cover.cardHeightMetres));
                     layerSettings[GrassCardPlacement.LayerSettingsIndex(slotIndex, biomeSlot, layerIndex)] = new GrassLayerPlacement
@@ -1022,11 +1046,18 @@ public class GrassCarpetRenderer : MonoBehaviour
                     };
                 }
             }
+            tilePlacementHashes[pair.Key] = tilePlacementHash.ToHashCode();
             slotIndex++;
         }
         gridCardsPerSquareMetre = gridDensity;
         cardPaddingMetres = largestCardSide * 3f;
         loadedTiles = new NativeArray<TerrainTileHeightField>(heightFields, Allocator.Persistent);
+        for (int heightFieldIndex = 0; heightFieldIndex < heightFields.Length; heightFieldIndex++)
+        {
+            Vector2Int heightTileCoordinate = new Vector2Int(heightFields[heightFieldIndex].coordinate.x, heightFields[heightFieldIndex].coordinate.y);
+            tilePlacementHashes.TryGetValue(heightTileCoordinate, out int coverPartOfHash);
+            tilePlacementHashes[heightTileCoordinate] = System.HashCode.Combine(coverPartOfHash, heightFields[heightFieldIndex].blob.GetHashCode(), 1);
+        }
 
         int newCapacity = gridDensity > 0f ? GrassCardPlacement.MaxCardsPerChunk(gridDensity) : 0;
         if (newCapacity * GrassCardPlacement.VerticesPerCard > MaxVerticesPerMesh)
@@ -1034,14 +1065,61 @@ public class GrassCarpetRenderer : MonoBehaviour
             Debug.LogWarning("GrassCarpetRenderer: chunk would exceed 65535 vertices; lower the grass density.");
             newCapacity = 0;
         }
+        bool placementGridUnchanged = hasBuiltPlacementGrid && newCapacity == chunkCapacity && gridDensity == builtGridCardsPerSquareMetre && placementSeed == builtPlacementSeed;
         if (newCapacity != chunkCapacity) DestroyAllChunks();
         chunkCapacity = newCapacity;
         hasDrawableData = newCapacity > 0 && tileCount > 0 && heightFields.Length > 0;
+        int versionBeforeRebuild = dataVersion;
         dataVersion++;
+        ChunksKeptAtLastRebuild = 0;
+        ChunksRefilledAtLastRebuild = activeChunks.Count;
+        if (placementGridUnchanged && !RefillEveryChunkWhenTilesChange) KeepChunksOverUnchangedTiles(versionBeforeRebuild);
+        hasBuiltPlacementGrid = true;
+        builtGridCardsPerSquareMetre = gridDensity;
+        builtPlacementSeed = placementSeed;
 
         RebuildMaterials(profile);
         PushTrampleRecoveryTimes();
         PushToneGlobals(forceOff);
+    }
+
+    static int CoverIdentityHash(GatheredTileCover gatheredCover)
+    {
+        if (gatheredCover.bakedCover.IsCreated) return gatheredCover.bakedCover.GetHashCode();
+        if (gatheredCover.tileData == null) return 0;
+        // A repaint assigns a new cell array, so the array's identity changes with the cover.
+        int cellArrayIdentity = gatheredCover.tileData.grassCoverCells != null ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(gatheredCover.tileData.grassCoverCells) : 0;
+        return System.HashCode.Combine(gatheredCover.tileData.GetHashCode(), cellArrayIdentity);
+    }
+
+    void KeepChunksOverUnchangedTiles(int versionBeforeRebuild)
+    {
+        foreach (GrassChunk chunk in activeChunks.Values)
+        {
+            if (chunk.builtVersion != versionBeforeRebuild || ChunkTouchesChangedTile(chunk.coordinate)) continue;
+            chunk.builtVersion = dataVersion;
+            ChunksKeptAtLastRebuild++;
+        }
+        ChunksRefilledAtLastRebuild = activeChunks.Count - ChunksKeptAtLastRebuild;
+    }
+
+    bool ChunkTouchesChangedTile(int2 chunkCoordinate)
+    {
+        float2 chunkMin = (float2)chunkCoordinate * GrassCardPlacement.ChunkSizeMetres - ChunkTileDependencyMarginMetres;
+        float2 chunkMax = chunkMin + GrassCardPlacement.ChunkSizeMetres + 2f * ChunkTileDependencyMarginMetres;
+        int2 firstTile = TerrainNavWindowMath.TileCoordinateOf(new float3(chunkMin.x, 0f, chunkMin.y), TerrainTileData.TileSizeMetres);
+        int2 lastTile = TerrainNavWindowMath.TileCoordinateOf(new float3(chunkMax.x, 0f, chunkMax.y), TerrainTileData.TileSizeMetres);
+        for (int tileY = firstTile.y; tileY <= lastTile.y; tileY++)
+        {
+            for (int tileX = firstTile.x; tileX <= lastTile.x; tileX++)
+            {
+                Vector2Int tileCoordinate = new Vector2Int(tileX, tileY);
+                bool hadTile = previousTilePlacementHashes.TryGetValue(tileCoordinate, out int previousHash);
+                bool hasTile = tilePlacementHashes.TryGetValue(tileCoordinate, out int currentHash);
+                if (hadTile != hasTile || previousHash != currentHash) return true;
+            }
+        }
+        return false;
     }
 
     void PushTrampleRecoveryTimes()
@@ -1184,6 +1262,12 @@ public class GrassCarpetRenderer : MonoBehaviour
         hasDrawableData = false;
         hasFingerprint = false;
         PushToneGlobals(forceOff);
+    }
+
+    void CompleteAllJobsAndUploadActiveChunks()
+    {
+        foreach (GrassChunk chunk in activeChunks.Values) FinishChunkIfCompleted(chunk, true, true);
+        for (int index = 0; index < pooledChunks.Count; index++) FinishChunkIfCompleted(pooledChunks[index], false, true);
     }
 
     void CompleteAllJobs()
