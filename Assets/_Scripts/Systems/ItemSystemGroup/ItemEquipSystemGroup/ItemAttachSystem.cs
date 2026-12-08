@@ -1,40 +1,47 @@
-using Unity.Collections;
+using Unity.Burst;
 using Unity.Entities;
 using Unity.Transforms;
 
-/// <summary>
-/// Parents an item entity to its socket and resets its local transform so it
-/// sits at the socket origin. Runs after ItemEquipSystem so all equip data is final.
-/// </summary>
+// Parents a newly equipped item to its socket and resets its local transform so it sits at the socket origin.
+// Runs after ItemEquipSystem so all equip data is final. The parenting lands at the end of the simulation group,
+// so the item reaches the hand one frame after it is equipped (MT-D2).
+[BurstCompile]
 [UpdateInGroup(typeof(ItemEquipSystemGroup))]
 [UpdateAfter(typeof(ItemEquipSystem))]
 public partial struct ItemAttachSystem : ISystem
 {
+    [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
         state.RequireForUpdate<GameSceneTag>();
+        state.RequireForUpdate<EndSimulationEntityCommandBufferSystem.Singleton>();
     }
 
+    [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        EntityCommandBuffer ecb = new EntityCommandBuffer(Allocator.Temp);
+        // A temporary buffer played back here was a structural change mid-frame, which completes every running job.
+        EntityCommandBuffer endOfSimulationCommands = SystemAPI
+            .GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>()
+            .CreateCommandBuffer(state.WorldUnmanaged);
 
-        foreach ((RefRO<AttachedTo> attachedTo, Entity entity) in
-            SystemAPI.Query<RefRO<AttachedTo>>()
-                .WithAll<AttachItemRequest>()
-                .WithEntityAccess())
-        {
-            Entity socket = attachedTo.ValueRO.socket;
-            if (socket == Entity.Null) continue;
-
-            ecb.AddComponent(entity, new Parent { Value = socket });
-            ecb.SetComponent(entity, LocalTransform.Identity);
-            ecb.SetComponentEnabled<AttachItemRequest>(entity, false);
-        }
-
-        ecb.Playback(state.EntityManager);
-        ecb.Dispose();
+        state.Dependency = new ItemAttachJob { endOfSimulationCommands = endOfSimulationCommands }.Schedule(state.Dependency);
     }
+}
 
-    public void OnDestroy(ref SystemState state) { }
+[BurstCompile]
+public partial struct ItemAttachJob : IJobEntity
+{
+    public EntityCommandBuffer endOfSimulationCommands;
+
+    public void Execute(Entity itemEntity, in AttachedTo attachedTo, EnabledRefRW<AttachItemRequest> attachItemRequestEnabled)
+    {
+        Entity socket = attachedTo.socket;
+        if (socket == Entity.Null) return;
+
+        endOfSimulationCommands.AddComponent(itemEntity, new Parent { Value = socket });
+        endOfSimulationCommands.SetComponent(itemEntity, LocalTransform.Identity);
+        // Switched off now, not at playback, so the request is not handled a second time before the buffer runs.
+        attachItemRequestEnabled.ValueRW = false;
+    }
 }

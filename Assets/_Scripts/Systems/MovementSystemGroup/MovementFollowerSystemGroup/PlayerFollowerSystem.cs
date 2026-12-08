@@ -21,50 +21,39 @@ partial struct PlayerMoveSystem : ISystem
         bool cutsceneActive = SystemAPI.TryGetSingletonEntity<NarrativeEventTag>(out Entity narrativeEntity)
             && SystemAPI.IsComponentEnabled<CutsceneActiveTag>(narrativeEntity);
 
-        foreach ((RefRO<LocalTransform> transform, RefRW<Movement> unitMover, RefRO<MovePlayerInput> moveInput, EnabledRefRO<MovePlayerInput> movePlayerInputEnabled, RefRO<PlayerActionMap> actionMap, EnabledRefRO<AimPlayerInput> aimPlayerInputEnabled) in
-            SystemAPI.Query<
-                RefRO<LocalTransform>,
-                RefRW<Movement>,
-                RefRO<MovePlayerInput>,
-                EnabledRefRO<MovePlayerInput>,
-                RefRO<PlayerActionMap>,
-                EnabledRefRO<AimPlayerInput>>()
-                    .WithAll<Player>()
-                    .WithOptions(EntityQueryOptions.IgnoreComponentEnabledState))
+        // A job, not a main-thread loop: touching Movement here would stop the frame for the whole crowd's path jobs.
+        state.Dependency = new PlayerMoveJob { cutsceneActive = cutsceneActive }.Schedule(state.Dependency);
+    }
+}
+
+[BurstCompile]
+[WithAll(typeof(Player))]
+[WithOptions(EntityQueryOptions.IgnoreComponentEnabledState)]
+partial struct PlayerMoveJob : IJobEntity
+{
+    public bool cutsceneActive;
+
+    public void Execute(in LocalTransform transform, ref Movement unitMover, in MovePlayerInput moveInput,
+        EnabledRefRO<MovePlayerInput> movePlayerInputEnabled, in PlayerActionMap actionMap,
+        EnabledRefRO<AimPlayerInput> aimPlayerInputEnabled)
+    {
+        float3 currentPosition = transform.Position;
+
+        // Movement is locked outside the player action map, during a cutscene, and while aiming.
+        bool movementLocked = actionMap.activeActionMap != ActionMaps.Player
+            || cutsceneActive
+            || aimPlayerInputEnabled.ValueRO
+            || !movePlayerInputEnabled.ValueRO;
+        if (movementLocked)
         {
-            if (actionMap.ValueRO.activeActionMap != ActionMaps.Player)
-            {
-                unitMover.ValueRW.targetPosition = transform.ValueRO.Position;
-                continue;
-            }
-
-            float3 currentPos = transform.ValueRO.Position;
-
-            // Lock movement while a cutscene is running (same shape as the aim lock below).
-            if (cutsceneActive)
-            {
-                unitMover.ValueRW.targetPosition = currentPos;
-                continue;
-            }
-
-            // Lock movement while aiming
-            if (aimPlayerInputEnabled.ValueRO)
-            {
-                unitMover.ValueRW.targetPosition = currentPos;
-                continue;
-            }
-
-            if (!movePlayerInputEnabled.ValueRO)
-            {
-                unitMover.ValueRW.targetPosition = currentPos;
-                continue;
-            }
-
-            float3 moveDir = new float3(moveInput.ValueRO.moveInput.x, 0f, moveInput.ValueRO.moveInput.y);
-            if (math.lengthsq(moveDir) > 0.0001f)
-                unitMover.ValueRW.targetPosition = currentPos + math.normalize(moveDir) * 50f;
-            else
-                unitMover.ValueRW.targetPosition = currentPos;
+            unitMover.targetPosition = currentPosition;
+            return;
         }
+
+        float3 moveDirection = new float3(moveInput.moveInput.x, 0f, moveInput.moveInput.y);
+        if (math.lengthsq(moveDirection) > 0.0001f)
+            unitMover.targetPosition = currentPosition + math.normalize(moveDirection) * 50f;
+        else
+            unitMover.targetPosition = currentPosition;
     }
 }
