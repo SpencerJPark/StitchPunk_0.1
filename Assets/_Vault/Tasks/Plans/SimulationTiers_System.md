@@ -1,6 +1,6 @@
 ---
 title: Simulation Tiers + World Interactions
-status: spec drafted 2026-12-08, Phase 0 (measure) is the first build step; ST-Q1 to ST-Q5 open
+status: spec drafted 2026-12-08, Phase 0 (measure) is the first build step; ST-Q3 answered, ST-Q1, Q2, Q4, Q5 open
 created: 2026-12-08
 area: AI, Movement, Terrain, Interactions
 ---
@@ -196,32 +196,79 @@ camera bridge eases back to the normal view on it. Sources:
 Each is an `InteractionSO` asset plus a prefab with `InteractionAuthoring`. New `ActionType` values are added
 only where an existing one (Sit, Interact) cannot carry the behaviour; the build checks the enum first.
 
-**Stable ids, not entity handles.** A resident's home and post live on tiles that load and unload, and a
+**Stable ids, not entity handles.** A hero's home and post live on tiles that load and unload, and a
 moment save replaces unit entities. Each spot bakes an `InteractionSpotId` (hash of tile coordinate and a
-per-tile index) and registers in a `InteractionSpotRegistry` singleton on load. Residents store ids.
+per-tile index) and registers in a `InteractionSpotRegistry` singleton on load. Heroes store ids; fillers
+find spots through the existing interaction spatial hash and store nothing.
 
-### 5.3 Residents and schedules
+### 5.3 Three kinds of people (owner, 2026-12-08)
+
+The owner's words: "a few hero units with actual homes and then a lot of filler ones"; fillers "just walk
+around and are recycled behind the scenes getting their designs randomized before being dropped back in";
+story NPCs "will be immortal and honestly might not move so much on their own"; "think gta citizens not super
+complex ones, you are meant to be able to kill and zombify most. It doesn't need to be a perfect simulation."
+
+| Kind | How many | Home and post | Persistent | Can die |
+|---|---|---|---|---|
+| **Story** | A handful | Hand placed, mostly stays put | Yes | No. `Immortal` tag; damage is refused |
+| **Hero** | A few per town: shopkeepers, people with jobs | Owns one home door and one work post, hand placed or generated | Yes, including dead or zombified | Yes. The stall stays empty afterwards |
+| **Filler** | Everyone else | None. Uses any free spot of the right kind, or walks | No. Recycled | Yes. A killed or zombified filler leaves the pool; a fresh one replaces it |
 
 ```csharp
+public enum PopulationKind : byte { Filler, Hero, Story }
+
+// On every citizen. Heroes and story NPCs also carry Resident.
+public struct Citizen : IComponentData
+{
+    public PopulationKind kind;
+    public byte scheduleArchetype;   // index into ScheduleLibrary
+}
+
 public struct Resident : IComponentData
 {
     public int homeSpotId;
     public int workSpotId;
-    public byte scheduleArchetype;   // index into ScheduleLibrary
 }
 ```
 
-`ScheduleSO` → `ScheduleLibrary` blob (the five-file pipeline): per archetype, an ordered list of
-`{ startTimeOfDay01, ScheduleBlock }`. Archetypes to start: day worker, night worker, vendor, idler, child.
-`ScheduleQuery.CurrentBlock` is a pure static function with an EditMode test.
+**Schedules are archetypes, not per-person plans.** `ScheduleSO` → `ScheduleLibrary` blob (the five-file
+pipeline): per archetype, an ordered list of `{ startTimeOfDay01, ScheduleBlock }`. To start: factory worker,
+shopkeeper, old person, idler, child, night worker. `ScheduleQuery.CurrentBlock` is a pure static function
+with an EditMode test. A hero goes to *its* post for the block; a filler drifts to any free spot of that
+block's kind. The Sims-style need scoring stays as it is on Full units and picks between spots.
 
 This replaces the "time-of-day curves on action SOs" recommendation in `SchedulesWaypoints_System.md`: a
-curve can only be read by running the scorer, and the Crowd and Abstract tiers exist to not run it.
+curve can only be read by running the scorer, and the Crowd tier exists to not run it.
 
-**ST-D8 (mine). Residents own a specific home and post**, assigned when the town is generated. The murder
-mystery needs people who can be found. ← ST-Q3 asks how far down the population that goes.
-
+**ST-D8 (owner). Only heroes and story NPCs own a home and a post.**
 **ST-D9 (mine). Schedules run on the shared `WorldClock`.** Nothing else keeps time.
+
+### 5.3a Filler recycling
+
+A district carries the crowd it should hold, and fillers are pooled bodies that keep it topped up.
+
+```csharp
+public struct DistrictPopulation : IComponentData
+{
+    public int targetFillerCount;                 // scaled by the block table below and by the platform tier
+    public BlobAssetReference<DistrictPopulationBlob> blob;   // archetype weights, density per ScheduleBlock
+}
+```
+
+- **Leaving:** a filler is recycled when it walks into a `hidesOccupant` door, passes a town gate, or has been
+  outside the camera's view and beyond the Puppet radius for `fillerRecycleDelaySeconds`. It goes through the
+  existing `Despawn` funnel into its pool. Fillers never use the abstract tier.
+- **Returning:** `FillerPopulationSystem` (`SpawnSystemGroup`) compares each loaded district's live count with
+  its target for the current block and respawns from the pool at a door, gate or off-screen street end. Each
+  return gets a fresh `ChangeDesignRequest` (random parts and palette) and an archetype drawn from the
+  district's weights, so nobody recognises the same person twice.
+- **At the far view** nothing is off screen, so doors and gates are the only places bodies come and go. That
+  is why homes with doors are on the list in 5.2 even though fillers do not live in them.
+- **Killed or zombified:** the body stays in the world as a corpse or a minion and no longer counts toward the
+  district. The pool grows a replacement, which arrives through a door like any other.
+- **No memory.** A filler the player wronged is gone once recycled. Grudges belong to heroes.
+
+Heroes and story NPCs keep the abstract tier (5.1 doors, unloaded tiles) and are saved.
 
 ### 5.4 Shepherds
 
@@ -249,6 +296,8 @@ New, `Assets/_Scripts/`:
   `.../ScheduleAwarenessSystem.cs`
 - `Systems/CrowdLifeSystemGroup/CrowdActivitySystem.cs`, `.../CameraAttentionSystem.cs`
 - `Systems/PostBakingSystemGroup/ScheduleLibraryBakingSystem.cs`
+- `Systems/SpawnSystemGroup/FillerPopulationSystem.cs`, `Authoring/AI/DistrictPopulationAuthoring.cs`,
+  `Components/AI/PopulationComponents.cs` (`Citizen`, `DistrictPopulation`, `Immortal`)
 - `Utils/ScheduleQuery.cs`, `Utils/SimulationTierRules.cs` (the pure rank and radius maths, tested)
 
 Edited: `InteractionSO.cs`, `InteractionBlobs.cs` and its baking system, `InteractionAuthoring.cs`,
@@ -268,24 +317,30 @@ bridge, `EntityLibraries.cs`. Package: `Movement` (`collisionMode`), `UnitMoverS
    the damage hook. Needs the unit spatial cells from `CrowdScaleAwareness` phases 1 to 3 first.
 3. **Camera pull-in.** `CameraAttentionRequest` and the bridge.
 4. **Movement cuts** chosen in Phase 0, with the wall invariant test.
-5. **Interaction data.** The four new fields, `InteractionSpotId` and registry, `ScheduleLibrary`,
+5. **Interaction data.** The four new fields, `InteractionSpotId` and registry, `ScheduleLibrary`, `Citizen`,
    `Resident`, `ScheduleAwarenessSystem`, and the first assets of each of the six kinds.
-6. **Doors and shepherds.** `hidesOccupant` through the abstract tier; `CrowdGroupAuthoring` on `Horde`.
-7. **Market street test.** One street, about 60 residents with homes and posts, fast clock. Play a full day
-   at normal and far view. Counted acceptance in section 8.
+6. **Filler recycling.** `DistrictPopulation`, `FillerPopulationSystem`, door and gate recycling with a
+   randomised design on return, the `Immortal` tag.
+7. **Shepherds and hero doors.** `CrowdGroupAuthoring` on `Horde`; heroes parking indoors through the
+   abstract tier.
+8. **Market street test.** One street: one story NPC, about six heroes with homes and posts, about 60
+   fillers, fast clock. Play a full day at normal and far view. Counted acceptance in section 8.
 
 Phases 1 to 4 and phase 5 touch different files and can run as parallel worktrees after Phase 0.
 
 ## 8. Verification
 
-Counted, in the Phase 7 scene and the 300-unit Phase 0 scene:
+Counted, in the Phase 8 scene and the 300-unit Phase 0 scene:
 
 - At full pull-back the AI groups together cost under a tenth of their Phase 0 normal-view figure.
 - The Full count never exceeds the cap (asserted every frame in a development build).
 - A promotion trigger reaches a thinking Full unit within two frames.
 - No Crowd unit ever stands in a wall cell (the invariant test).
-- A resident promoted at 10:00 is at or walking to its work post; at 23:00 it is absent and its home door is
+- A hero promoted at 10:00 is at or walking to its work post; at 23:00 it is absent and its home door is
   occupied.
+- A district's live filler count stays within 10% of its target through a full day, and through killing a
+  third of the street.
+- A recycled filler never returns with the design it left with (checked on 200 recycles).
 
 Owner's eyes: the tier tint while zooming; a vendor standing at a stall from the far view; a hostile running
 in and the camera easing back; a townsperson walking up to talk.
@@ -297,14 +352,15 @@ promotion (PlayMode, manual `World`), the wall invariant (PlayMode).
 
 - How a far unit is drawn (fade, impostor, far-view body). That is Big World "L4 units and crowd".
 - Fights between units nobody can reach. A fight promotes its members; there is no abstract combat in v1.
-- Anonymous pooled bodies with no identity. Decided by ST-Q3 and Phase 0 memory numbers.
+- A faithful simulation. Fillers have no memory, no family and no home; the owner's bar is "parts feel alive".
 - Crowd reactions to events (a corpse, a gunshot). Damage Reaction owns witnessed attacks.
 
 ## 10. Open decisions
 
 Mine, recorded:
 
-- [x] ST-D8 residents own a home and a post. ST-D9 schedules on `WorldClock`.
+- [x] ST-D9 schedules on `WorldClock`.
+- [x] A dead or zombified hero stays that way in the save, and its post stays empty.
 - [ ] ST-D7 which movement cuts are built, after Phase 0.
 
 The owner's:
@@ -313,9 +369,8 @@ The owner's:
   300 bodies in view, 40 Full, re-set from Phase 0 numbers.*
 - [ ] **ST-Q2** What counts as attacked "enough" to pull the camera in? *Recommend: any hit on the player
   character, or three hits on minions inside five seconds.*
-- [ ] **ST-Q3** Is every resident a persistent person, or only named people plus whoever lives in the loaded
-  town? *Recommend: named people everywhere; ordinary residents persistent only while their town is loaded,
-  regenerated from the town's seed otherwise.*
+- [x] **ST-Q3** answered 2026-12-08 (ST-D8, section 5.3): story NPCs immortal and mostly still, a few heroes
+  with homes and jobs, everyone else recycled filler with a randomised design.
 - [ ] **ST-Q4** Is the camera pull-in automatic, or a prompt? *Recommend: automatic for an attack, a prompt
   for a talk approach.*
 - [ ] **ST-Q5** Should units be hidden entirely at extreme zoom (the Big World answer "fade units when too
