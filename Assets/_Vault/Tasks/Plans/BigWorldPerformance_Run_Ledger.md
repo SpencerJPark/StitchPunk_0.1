@@ -335,3 +335,21 @@ Same ladder as entry 14 (same clones, same spot, Editor in the background), afte
 **Not watched:** nobody has looked at how a crowd on A* moves compared with one on a shared field; the clones did leave the spawn grid and walk off.
 
 **Open:** the build run; then `UnitMoverJob`'s sweep, how often a wandering unit asks for a new path, and the four sync points from entry 14, in whatever order the build's numbers give.
+
+## Entry 16: the unit capsule stood upright (2026-12-07 late, owner call)
+
+The unit collider was a capsule lying along Z that reached 1.6 m ahead of the feet. It is now upright: radius 0.5, height 1.7, centre (0, 1.07, 0), the same 0.22 m off the ground, in `BaseUnit.prefab` and in `MaleCitizen.prefab`, which holds its own copy (Bandit and the zombies are variants of it; `PlayerUnit` is a variant of `BaseUnit`). Checked live: every `Unit` collider reads min (-0.5, 0.22, -0.5), max (0.5, 1.92, 0.5). `UnitMoverJob` now skips its turn check (two overlap queries a turning unit) for a capsule or sphere centred on the vertical axis.
+
+Same ladder as entries 14 and 15:
+
+| Units | Frame median, entry 15 | Now | `SimulationSystemGroup` | Now | Movement | Now |
+|---|---|---|---|---|---|---|
+| 300 | 25.9 ms | 27.5 | 14.4 | 14.7 | 2.8 | 2.2 |
+| 1,000 | 42.8 | 35.3 | 28.9 | 26.1 | 9.6 | 5.1 |
+| 2,000 | 67.4 | 44.9 | 57.5 | 32.5 | 26.6 | 7.0 |
+
+At 2,000, summed over threads: `UnitMoverJob` 6.8 to 1.1 ms, `AStarPathJob` 5.6 to 1.2, `UnitGravityJob` 2.3 to 1.1. Not a like-for-like state: 1,232 agents were active at the sample against 1,969 before. My reading is that the forward capsule kept units wedged against trees and each other's destinations and asking for new paths, and that upright ones arrive and stop; nobody watched it, the camera was not on the crowd. From entry 14 to here the 2,000-unit frame went 83 to 45 ms and movement 28.8 to 7.0.
+
+**Changes with the shape, none checked in play:** melee and thrown-item hits, mouse picking and anything else that tests the unit capsule now meet a body 1 m across standing over the feet, where it used to be a 1.9 m bar pointing forward. Units pass 0.5 m from a wall on every side. `PlayerBodyBlockSystem` and `CaravanCrashSystem` probe at 0.9 m height, which the new capsule still covers.
+
+**Largest items left at 2,000 (main thread):** physics 5.1, movement 7.0, `ItemAttachSystem` 3.0 (a wait, see entry 14), `EditorLoop` 27. **Open:** the build run.

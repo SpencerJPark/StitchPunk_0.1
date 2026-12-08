@@ -228,6 +228,10 @@ public partial struct UnitMoverJob : IJobEntity
         {
             return false;
         }
+        if (ColliderIsRoundAboutItsVerticalAxis(collider))
+        {
+            return false;
+        }
 
         NativeList<DistanceHit> overlaps = new NativeList<DistanceHit>(8, Allocator.Temp);
         float turnedPenetration = DeepestWallPenetration(position, turnedRotation, collider, ref overlaps, out float3 unusedNormal);
@@ -239,6 +243,26 @@ public partial struct UnitMoverJob : IJobEntity
         }
         overlaps.Dispose();
         return swingsIntoWall;
+    }
+
+    // Turning an upright capsule or a sphere centred on the unit cannot swing it into anything, so the two overlap
+    // queries a turning unit would pay every frame are skipped. Every other shape still gets the check.
+    private const float OffAxisToleranceMetres = 0.001f;
+
+    private static unsafe bool ColliderIsRoundAboutItsVerticalAxis(Unity.Physics.Collider* collider)
+    {
+        if (collider->Type == ColliderType.Capsule)
+        {
+            CapsuleCollider* capsule = (CapsuleCollider*)collider;
+            return math.lengthsq(capsule->Vertex0.xz) < OffAxisToleranceMetres * OffAxisToleranceMetres
+                && math.lengthsq(capsule->Vertex1.xz) < OffAxisToleranceMetres * OffAxisToleranceMetres;
+        }
+        if (collider->Type == ColliderType.Sphere)
+        {
+            SphereCollider* sphere = (SphereCollider*)collider;
+            return math.lengthsq(sphere->Center.xz) < OffAxisToleranceMetres * OffAxisToleranceMetres;
+        }
+        return false;
     }
 
     private unsafe float3 PushOutOfWalls(float3 position, Unity.Physics.Collider* collider, quaternion orientation)
