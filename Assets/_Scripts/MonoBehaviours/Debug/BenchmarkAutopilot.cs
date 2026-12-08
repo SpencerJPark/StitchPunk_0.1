@@ -10,6 +10,8 @@ using Unity.Cinemachine;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.Profiling;
+using Unity.Profiling.LowLevel.Unsafe;
 using UnityEngine;
 using UnityEngine.Profiling;
 
@@ -31,6 +33,9 @@ public class BenchmarkAutopilot : MonoBehaviour
     private const float HeldTransitionSeconds = 1000000000f;
     private const float SixtyFpsBudgetWithToleranceMs = 18.2f;
     private const float SecondsOfProfilerCapture = 2f;
+    private const string JobWaitMarkerName = "JobHandle.Complete";
+    // The fixed-step group's own marker wraps every step of a frame, so the steps are counted on a system inside it.
+    private const string OncePerFixedStepMarkerName = "Default World Unity.Physics.Systems.BuildPhysicsWorld";
 
     private static readonly float[] HeldZoomMixes = { 0f, 0.15f, 0.3f, 0.6f, 1f };
 
@@ -40,6 +45,12 @@ public class BenchmarkAutopilot : MonoBehaviour
     private double mainThreadMillisecondsSum;
     private double gpuMillisecondsSum;
     private int framesWithTimingStats;
+    // A marker name can be registered more than once (measured in the Editor: 37 handles for 24 names), and only one of them counts.
+    private readonly List<ProfilerRecorder> mainThreadJobWaitRecorders = new List<ProfilerRecorder>();
+    private readonly List<ProfilerRecorder> fixedStepRecorders = new List<ProfilerRecorder>();
+    private double jobWaitMillisecondsSum;
+    private long fixedStepsSum;
+    private int framesWithMarkerSamples;
     private bool isSampling;
     private bool isHoldingMix;
     private float heldMix;
@@ -72,6 +83,7 @@ public class BenchmarkAutopilot : MonoBehaviour
         WriteHeader();
         yield return new WaitForSecondsRealtime(SecondsForTheSceneToLoad);
         FindTheZoomProfile();
+        StartTheMarkerRecorders();
 
         for (int mixIndex = 0; mixIndex < HeldZoomMixes.Length; mixIndex++)
         {
@@ -125,12 +137,56 @@ public class BenchmarkAutopilot : MonoBehaviour
             return;
 
         frameMilliseconds.Add(Time.unscaledDeltaTime * 1000f);
+        AddTheLastFrameOfMarkerSamples();
         FrameTimingManager.CaptureFrameTimings();
         if (FrameTimingManager.GetLatestTimings(1, latestFrameTiming) == 0 || latestFrameTiming[0].cpuMainThreadFrameTime <= 0.0)
             return;
         mainThreadMillisecondsSum += latestFrameTiming[0].cpuMainThreadFrameTime;
         gpuMillisecondsSum += latestFrameTiming[0].gpuFrameTime;
         framesWithTimingStats++;
+    }
+
+    private void OnDestroy()
+    {
+        for (int recorderIndex = 0; recorderIndex < mainThreadJobWaitRecorders.Count; recorderIndex++)
+            mainThreadJobWaitRecorders[recorderIndex].Dispose();
+        for (int recorderIndex = 0; recorderIndex < fixedStepRecorders.Count; recorderIndex++)
+            fixedStepRecorders[recorderIndex].Dispose();
+    }
+
+    // Both markers are read on the main thread only: a wait on a worker thread does not hold the frame.
+    private void StartTheMarkerRecorders()
+    {
+        List<ProfilerRecorderHandle> availableMarkers = new List<ProfilerRecorderHandle>();
+        ProfilerRecorderHandle.GetAvailable(availableMarkers);
+        ProfilerRecorderOptions mainThreadOnly = ProfilerRecorderOptions.Default | ProfilerRecorderOptions.CollectOnlyOnCurrentThread | ProfilerRecorderOptions.StartImmediately;
+        for (int markerIndex = 0; markerIndex < availableMarkers.Count; markerIndex++)
+        {
+            ProfilerRecorderDescription description = ProfilerRecorderHandle.GetDescription(availableMarkers[markerIndex]);
+            if (description.UnitType != ProfilerMarkerDataUnit.TimeNanoseconds)
+                continue;
+            if (description.Name == JobWaitMarkerName)
+                mainThreadJobWaitRecorders.Add(new ProfilerRecorder(availableMarkers[markerIndex], 1, mainThreadOnly));
+            else if (description.Name == OncePerFixedStepMarkerName)
+                fixedStepRecorders.Add(new ProfilerRecorder(availableMarkers[markerIndex], 1, mainThreadOnly));
+        }
+
+        if (mainThreadJobWaitRecorders.Count == 0 || fixedStepRecorders.Count == 0)
+            Debug.LogWarning("[BenchmarkAutopilot] A profiler marker was not found; the fixed-step and job-wait columns will be empty.");
+    }
+
+    private void AddTheLastFrameOfMarkerSamples()
+    {
+        if (mainThreadJobWaitRecorders.Count == 0 || fixedStepRecorders.Count == 0)
+            return;
+        for (int recorderIndex = 0; recorderIndex < mainThreadJobWaitRecorders.Count; recorderIndex++)
+            jobWaitMillisecondsSum += mainThreadJobWaitRecorders[recorderIndex].LastValue / 1000000.0;
+        for (int recorderIndex = 0; recorderIndex < fixedStepRecorders.Count; recorderIndex++)
+        {
+            if (fixedStepRecorders[recorderIndex].Count > 0)
+                fixedStepsSum += fixedStepRecorders[recorderIndex].GetSample(0).Count;
+        }
+        framesWithMarkerSamples++;
     }
 
     private void FindTheZoomProfile()
@@ -266,6 +322,9 @@ public class BenchmarkAutopilot : MonoBehaviour
         mainThreadMillisecondsSum = 0.0;
         gpuMillisecondsSum = 0.0;
         framesWithTimingStats = 0;
+        jobWaitMillisecondsSum = 0.0;
+        fixedStepsSum = 0;
+        framesWithMarkerSamples = 0;
         isSampling = true;
     }
 
@@ -276,7 +335,7 @@ public class BenchmarkAutopilot : MonoBehaviour
         table.Append(label).Append('\t').Append(frameCount).Append('\t');
         if (frameCount == 0)
         {
-            table.Append("-\t-\t-\t-\t-\t-\t-\t-\n");
+            table.Append("-\t-\t-\t-\t-\t-\t-\t-\t-\t-\n");
             WriteTable();
             return;
         }
@@ -300,7 +359,17 @@ public class BenchmarkAutopilot : MonoBehaviour
         if (framesWithTimingStats > 0)
         {
             table.Append(Fixed((float)(mainThreadMillisecondsSum / framesWithTimingStats), 2)).Append('\t');
-            table.Append(Fixed((float)(gpuMillisecondsSum / framesWithTimingStats), 2)).Append('\n');
+            table.Append(Fixed((float)(gpuMillisecondsSum / framesWithTimingStats), 2)).Append('\t');
+        }
+        else
+        {
+            table.Append("-\t-\t");
+        }
+
+        if (framesWithMarkerSamples > 0)
+        {
+            table.Append(Fixed((float)((double)fixedStepsSum / framesWithMarkerSamples), 2)).Append('\t');
+            table.Append(Fixed((float)(jobWaitMillisecondsSum / framesWithMarkerSamples), 2)).Append('\n');
         }
         else
         {
@@ -316,9 +385,10 @@ public class BenchmarkAutopilot : MonoBehaviour
         table.Append(" | vsync off");
         table.Append(" | quality ").Append(QualitySettings.names[QualitySettings.GetQualityLevel()]);
         table.Append(" | job workers ").Append(Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount);
+        table.Append(" (").Append(JobWorkerRule.HowTheCountWasFound).Append(')');
         table.Append(" | ").Append(SystemInfo.graphicsDeviceName);
         table.Append(" | ").Append(SystemInfo.processorType).Append('\n');
-        table.Append("leg\tframes\tmean_ms\tmedian_ms\tp95_ms\tp99_ms\tworst_ms\tpercent_missing_60\tmain_thread_ms\tgpu_ms\n");
+        table.Append("leg\tframes\tmean_ms\tmedian_ms\tp95_ms\tp99_ms\tworst_ms\tpercent_missing_60\tmain_thread_ms\tgpu_ms\tfixed_steps_per_frame\tjob_wait_ms\n");
     }
 
     private void WriteTable()
