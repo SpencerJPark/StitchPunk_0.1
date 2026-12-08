@@ -174,7 +174,7 @@ public struct InteractionSpot : IComponentData
     public bool hidesOccupant;
 }
 
-public struct District : IComponentData { public int districtId; public float radiusMetres; }
+public struct District : IComponentData { public int districtId; public float radiusMetres; public int mobFullSize; }  // mobFullSize: 40 for a town, 100 or more for a city (owner); authored per district, default 40
 
 public struct DistrictRoleQuota : IBufferElementData
 {
@@ -465,8 +465,9 @@ public static class MobRules
 ```
 
 Settings added to `SimulationTierSettingsSO`: `mobFormsAtOutrage` 3, `outragePerKill` 1, `outragePerHit` 0.1,
-`outrageDecayPerSecond` 0.01, `mobRecruitRadiusMetres` 30, `maximumMobSize` 30 (recruited from people already there), `mobFullSize` 80
-(reached by spawning, owner: "people should spawn in to join the mob to make it large"),
+`outrageDecayPerSecond` 0.01, `mobRecruitRadiusMetres` 30, `maximumMobSize` 30 (recruited from people already there; the rest reach `District.mobFullSize` by spawning,
+owner: "people should spawn in to join the mob to make it large", "Towns 40 city more maybe 100+ if
+possible"), `mobFullSizeCeiling` 100 (no district's mob grows past this; the Wave 7b check sets it),
 `mobReinforcementsPerSecond` 2, `mobTargetRefreshSeconds` 2,
 `mobDisbandAfterPlayerOutsideSeconds` 20, `mobBreakWhenFractionDead` 0.5, `mobJoinFactions`
 (`Citizens`, `Army`), `mobImprovisedWeaponItems` (list of item SOs; the owner wants improvised weapons, on placeholder art).
@@ -481,15 +482,16 @@ Settings added to `SimulationTierSettingsSO`: `mobFormsAtOutrage` 3, `outragePer
 | T7b.5 `[P]` | new `Systems/CrowdLifeSystemGroup/MobSteeringSystem.cs`, new `Tests/PlayMode/MobSteeringTests.cs` | every `mobTargetRefreshSeconds` writes the `TerrainNavFocus` position to the mob's `Horde.targetPosition` with `needsPathUpdate`; no member has a `PathRequest` of its own enabled by this system; outrage decays only while the district has no mob |
 | T7b.6 `[P]` | new `Systems/CrowdLifeSystemGroup/MobDisbandSystem.cs`, new `Tests/PlayMode/MobDisbandTests.cs` | player outside `District.radiusMetres` for the setting disbands; half the members `Dead` disbands; on disband every living member has `MobMember` disabled, `SwapBrainRequest { unitTypeBeforeMob }`, the `AttackFaction { Player }` entry removed unless `HouseholdGrudge` is enabled, has left the horde, and the district's `outrage` is 0 and `mobHordeEntity` is `Entity.Null` |
 | T7b.7 | per T7b.0's finding: edit `MobFormationSystem.cs` plus at most one item-system file | required (owner 2026-12-08), not optional. A joining member with no `AvailableAttack` entry is given one random item from `mobImprovisedWeaponItems`, equipped so its attack is usable, and `wasGivenWeapon = true`; an armed member is left alone; on disband (T7b.6) a given weapon is removed. If T7b.0 found no run-time equip path, this task first adds the smallest one and the orchestrator splits it in two briefs. Fixture in `MobFormationTests` |
-| T7b.8 `[P]` | new `Systems/SpawnSystemGroup/MobReinforcementSystem.cs`, new `Tests/PlayMode/MobReinforcementTests.cs` | while a district has a mob below `mobFullSize`, enables door and gate `UnitSpawner`s of that district at `mobReinforcementsPerSecond`, with `populationSlotKey = MobRules.MobReinforcementSlotKey` and `districtId` set, choosing spawners by the same out-of-view test T6.4 uses and nearest the mob first; none once full, none with no mob. `largestMemberCount` rises as the mob grows, so the break rule is half of its peak |
+| T7b.8 `[P]` | new `Systems/SpawnSystemGroup/MobReinforcementSystem.cs`, new `Tests/PlayMode/MobReinforcementTests.cs` | while a district has a mob below `min(District.mobFullSize, mobFullSizeCeiling)`, enables door and gate `UnitSpawner`s of that district at `mobReinforcementsPerSecond`, with `populationSlotKey = MobRules.MobReinforcementSlotKey` and `districtId` set, choosing spawners by the same out-of-view test T6.4 uses and nearest the mob first; none once full, none with no mob. `largestMemberCount` rises as the mob grows, so the break rule is half of its peak |
 | T7b.9 `[P]` | new `Systems/SpawnInitSystemGroup/MobReinforcementInitSystem.cs`, new `Tests/PlayMode/MobReinforcementInitTests.cs` | a `NewlySpawned` unit whose `SpawnedForPopulationSlot.slotKey` is `MobReinforcementSlotKey` is `PopulationKind.Filler` with `RandomizeDesign` enabled and gets `MobJoinRequest` for its district; it takes no role and is not counted in `DistrictRoleQuota.liveCount`. After a disband it is an ordinary over-quota filler: it walks to the nearest `hidesOccupant` spot and T6.4 recycles it |
 
 Orchestrator after the wave: create the `MobMember` brain asset (three actions copied from the Bandit brain:
 approach the target, ranged attack, melee attack; no need, talk or flee actions) and register it in the brain
 library; placeholder rock, torch and pitchfork items by duplicating an existing thrown or ranged item and an existing
-melee item, set on `mobImprovisedWeaponItems`. Check with the tier markers that a mob grown to `mobFullSize`
-is all green (Full), and note its summed brain cost and the frame time with it on screen in section 9; if
-the frame time is over budget, lower `mobFullSize` and log the number that fits.
+melee item, set on `mobImprovisedWeaponItems`. Check with the tier markers, in a district authored with `mobFullSize` 40 and again with 100 and with 150,
+that the mob is all green (Full), and note for each its summed brain cost and the frame time with it on
+screen in section 9. Set `mobFullSizeCeiling` to the largest of the three that holds the frame budget (the
+owner wants 100 or more for a city if possible) and log the number.
 
 ### Wave 8. Market street, verify, retire (orchestrator)
 

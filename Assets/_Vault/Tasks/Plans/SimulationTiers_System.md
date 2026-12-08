@@ -372,7 +372,8 @@ shoot, attack, wave torches and pitch forks... but they form a mob."
   yes use placeholders."
 - **Growing.** Owner: "people should spawn in to join the mob to make it large." After it forms from the
   people already there, more spawn at the district's doors and gates out of view, through the filler spawn
-  path with a fresh look, and run to join until the mob reaches its full size (80 by default). After a
+  path with a fresh look, and run to join until the mob reaches its district's full size. Owner: "Towns 40 city more maybe 100+ if possible", so the
+  size is set per district (40 for a town, 100 for a city) under one measured ceiling. After a
   disband they are ordinary fillers and are recycled at the next door.
 - **Ending.** The mob wants the player out of town: it disbands when the player has been outside the district
   for a while, or breaks when enough of it has died. Members get their old brain back, leave the horde, lose
@@ -482,4 +483,4 @@ The owner's:
   and vendors visible so a town reads as alive.*
 - [ ] **ST-Q6** What sets a mob off, and how big is it? *Built as settings on: district outrage from
   witnessed kills and hits by the player or minions, threshold about three kills, 30 recruited on the spot,
-  grown to 80 by spawning.*
+  grown by spawning to 40 in a town and 100 or more in a city (owner).*
