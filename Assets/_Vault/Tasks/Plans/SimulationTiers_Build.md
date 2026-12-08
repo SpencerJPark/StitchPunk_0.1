@@ -296,7 +296,9 @@ public struct CitizenRoleLibraryBlob { public BlobArray<CitizenRoleBlob> roles; 
 3. **Promotion is one step and immediate:** enable `UtilityBrain`, disable `CrowdAgent`, restore
    `ThinkRate.interval`, set `ThinkRate.timeUntilNextThink = 0`.
 4. **The cap holds every frame.** When Full is over the cap, the worst-ranked Full unit drops to Puppet
-   without the delay.
+   without the delay. The units in rule 1 hold no slot and are not counted: 56 minions (enabled
+   `PlayerUnitBrain`) under an order all stay Full and the 40 slots are still all there for citizens and
+   enemies.
 5. **A Crowd unit never writes `StateMachine`.** It moves by issuing one `PathRequest` per leg, the same way
    `Utils/BehaviorCommands/MovementCommands.cs` does for Approach, and never re-requests every frame.
 6. **Story NPCs:** `Immortal` refuses damage in `DamageEventSystem` beside the `DodgeInvulnerable` check, and
