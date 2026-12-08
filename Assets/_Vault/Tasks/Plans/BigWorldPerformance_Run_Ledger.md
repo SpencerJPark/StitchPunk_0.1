@@ -264,3 +264,29 @@ TestArea, 500 cloned citizens (25-wide grid, 1.5 m apart), AI and movement on, z
 **Left for a crowd, whole CPU at 500:** `ComputeHierarchyLocalToWorldJob` 2.1 ms (the citizen layout plan's), `AStarPathJob` 1.5, `UnitMoverJob` 1.4 to 3.1 (one collider sweep per moving unit; cutting it changes how units collide), `FrustumCullingJob` 1.4, flow-field searches 0.8. Still whole-faction scans: `RetreatAwarenessSystem`, `DrunkAwarenessSystem`, `AllyAlertSystem`, `RangedAttackAwarenessSystem` (they count or test allies rather than take the nearest; three of them are driven by PlayMode fixtures that build a `FactionRegistry` by hand, so converting them means giving those fixtures the index too).
 
 **Seen once:** the first Play session after two branch checkouts logged a Burst `NullReferenceException` from `ZombifySystem` every frame (3.3 ms a frame of logging). It was gone in the next session after a recompile.
+
+## Entry 13: the tile-load hitch in the grass, and a crowd across the zoom (2026-12-07 evening)
+
+All of it was run with Unity in the background (see root `CLAUDE.md`, "Never bring Unity to the front"): frame times from an unfocused Editor are slower and noisier than a focused one, so only counts and per-call times are claimed.
+
+**Tile-load hitch, the game's share (commit `b13b3944`).** Entry 11 blamed the ring refilling its chunks. Timing `RebuildSharedData` by itself showed the cost was somewhere else: 40.2 ms a call with 21 tiles resident, almost all of it `GrassCoverGrid.CopyPreferringBakedCellsIntoSlot` copying 80,000 cover bytes a tile one byte at a time through the blob reference. It is one `MemCpy` now: 1.05 ms a call at 9 tiles. The rebuild also keeps every chunk that sits over no changed tile (per-tile placement hash; a 2 m margin for wheat row snapping): over a 300 m crossing the old path refilled 232 to 283 chunks, the new one 0. `GrassCarpetRenderer.RefillEveryChunkWhenTilesChange` (static, default false) puts the old refill back for a comparison.
+- Profiler over a 180 m crossing after the fix: `GrassCarpetRenderer.Update` at most 3.8 ms in any frame (it was the third item of every hitch frame at 6 ms mean, with single calls of 40 to 50 ms). What is left in a hitch frame is `EditorLoop` (63 ms) and `UpdateHierarchySystem` (7 ms), neither of which exists in a build.
+- Look: `Captures/BigWorldPerf_2026-12-07/02_grass_after_tile_crossings.png`, three stops along the crossing; wheat, grass and flowers are all there after the tile set changed under the ring.
+
+**300 cloned citizens, the zoom held at five mixes (`01_crowd_300_zoom_mix_0_015_03_06_10.png`), PC tier:**
+
+| Mix | SetPass | Draws | Triangles |
+|---|---|---|---|
+| 0.00 | 69 | 387 | 0.21 M |
+| 0.15 | 81 | 648 | 1.45 M |
+| 0.30 | 71 | 793 | 2.45 M |
+| 0.60 | 67 | 391 | 1.81 M |
+| 1.00 | 55 | 350 | 1.10 M |
+
+Entry 11's figures without a crowd were 730 draws / 1.57 M at mix 0.3 and about 0.80 M far out, so the crowd, or something else that changed since, adds up to 0.9 M triangles at mid zoom. Not split: no run without the crowd was taken today. Main thread at mix 0.3 with the crowd: nothing of the game's above 3 ms (`WaitForJobGroupID` 2.7, `GrassCarpetRenderer.Update` 1.5, physics broadphase 1.1).
+
+**Seen in the captures, not fixed:** every citizen's body draws flat white (faces are drawn); the crowd reads as a white patch at every zoom. The player's health fell from 100 to 50 during the test (cause not looked at).
+
+**Traps:** reading 200 profiler frames with 23 k entities through `HierarchyFrameDataView` in one `execute_code` call froze the Editor for over a minute and the reply was lost; read 30 frames. `ProfilerRecorder` on a `[Invoke]` script marker returns 0 unless the Profiler is recording. A camera target moved by hand needs the ground height (`TerrainHeightSampler.TrySampleGroundHeight`), or the camera ends up inside a hill.
+
+**Open:** split the mid-zoom triangles with and without the crowd; a build run to see the hitch that is left; the white bodies.
