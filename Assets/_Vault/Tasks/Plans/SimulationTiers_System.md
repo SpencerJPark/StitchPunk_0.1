@@ -368,7 +368,12 @@ shoot, attack, wave torches and pitch forks... but they form a mob."
 - **Moving.** The mob is a package `Horde`. Its target is the player's position, refreshed on a timer, and the
   members follow the shared flow field. Nobody in it paths alone.
 - **Weapons.** Soldiers and police use what they carry. An unarmed citizen is handed one improvised weapon on
-  joining from a settings list (rock to throw, torch, pitchfork).
+  joining from a settings list (rock to throw, torch, pitchfork). Owner: "Improvised weapons should be added,
+  yes use placeholders."
+- **Growing.** Owner: "people should spawn in to join the mob to make it large." After it forms from the
+  people already there, more spawn at the district's doors and gates out of view, through the filler spawn
+  path with a fresh look, and run to join until the mob reaches its full size (80 by default). After a
+  disband they are ordinary fillers and are recycled at the next door.
 - **Ending.** The mob wants the player out of town: it disbands when the player has been outside the district
   for a while, or breaks when enough of it has died. Members get their old brain back, leave the horde, lose
   their hostility and walk home; outrage resets.
@@ -476,4 +481,5 @@ The owner's:
   far, for now"), which would make the Crowd tier there invisible? *Recommend: fade lone units, keep groups
   and vendors visible so a town reads as alive.*
 - [ ] **ST-Q6** What sets a mob off, and how big is it? *Built as settings on: district outrage from
-  witnessed kills and hits by the player or minions, threshold about three kills, at most 30 members.*
+  witnessed kills and hits by the player or minions, threshold about three kills, 30 recruited on the spot,
+  grown to 80 by spawning.*

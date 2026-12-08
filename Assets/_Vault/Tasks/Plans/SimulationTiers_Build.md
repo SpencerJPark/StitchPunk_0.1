@@ -450,38 +450,46 @@ Pinned for this wave (paste into every brief):
 ```csharp
 // Data/Enums/UnitType.cs: append `MobMember` to UnitType (append only, assets serialize the int)
 // Components/AI/PopulationComponents.cs
-public struct DistrictOutrage : IComponentData { public float outrage; public float3 lastIncidentPosition; public Entity mobHordeEntity; public int membersAtFormation; public float secondsPlayerHasBeenOutside; }
+public struct DistrictOutrage : IComponentData { public float outrage; public float3 lastIncidentPosition; public Entity mobHordeEntity; public int largestMemberCount; public float secondsPlayerHasBeenOutside; }
 public struct MobMember : IComponentData, IEnableableComponent { public Entity districtEntity; public UnitType unitTypeBeforeMob; public bool wasGivenWeapon; }
+public struct MobJoinRequest : IComponentData, IEnableableComponent { public Entity districtEntity; }  // the one way into a mob, for recruits and for spawned reinforcements
 // Utils/MobRules.cs  (pure)
 public static class MobRules
 {
     public static float OutrageAfterIncident(float outrage, bool wasLethal, float outragePerKill, float outragePerHit);
     public static float OutrageAfterDecay(float outrage, float deltaSeconds, float outrageDecayPerSecond);
-    public static bool ShouldBreak(int membersAlive, int membersAtFormation, float breakWhenFractionDead);
+    public const int MobReinforcementSlotKey = -2;  // UnitSpawner.populationSlotKey of a unit spawned to join a mob
+    public static int ReinforcementsToSpawn(int membersAlive, int spawnsPending, int mobFullSize);
+    public static bool ShouldBreak(int membersAlive, int largestMemberCount, float breakWhenFractionDead);
 }
 ```
 
 Settings added to `SimulationTierSettingsSO`: `mobFormsAtOutrage` 3, `outragePerKill` 1, `outragePerHit` 0.1,
-`outrageDecayPerSecond` 0.01, `mobRecruitRadiusMetres` 30, `maximumMobSize` 30, `mobTargetRefreshSeconds` 2,
+`outrageDecayPerSecond` 0.01, `mobRecruitRadiusMetres` 30, `maximumMobSize` 30 (recruited from people already there), `mobFullSize` 80
+(reached by spawning, owner: "people should spawn in to join the mob to make it large"),
+`mobReinforcementsPerSecond` 2, `mobTargetRefreshSeconds` 2,
 `mobDisbandAfterPlayerOutsideSeconds` 20, `mobBreakWhenFractionDead` 0.5, `mobJoinFactions`
-(`Citizens`, `Army`), `mobImprovisedWeaponItems` (list of item SOs, may be empty).
+(`Citizens`, `Army`), `mobImprovisedWeaponItems` (list of item SOs; the owner wants improvised weapons, on placeholder art).
 
 | Task | Files | Fixture |
 |---|---|---|
-| T7b.0 | `verifier`, no edits | Reports with file:line, for section 2: what `SwapBrainSystem` changes besides `UtilityBrain.unitType` and whether swapping back is lossless; how a unit is handed and equipped with an item at run time (grep how `Bandit` gets its weapon; `ItemAttachSystem`); how T6.8 added and can remove an `AttackFaction` entry; whether `HordeUtils.LeaveHorde` restores solo pathing. A finding that blocks a task below is logged and that task is re-scoped, not guessed |
-| T7b.1 `[P]` | edit `Data/Enums/UnitType.cs`, edit `Components/AI/PopulationComponents.cs` | none (data). `MobMember` is baked disabled by T7b.2 |
-| T7b.2 `[P]` | new `Utils/MobRules.cs`, new `Tests/MobRulesTests.cs` | a kill adds `outragePerKill`, a hit `outragePerHit`; decay never goes below 0; `ShouldBreak` is true at exactly half dead with 0.5 |
-| T7b.3 | edit `Data/SOs/SimulationTierSettingsSO.cs` (+ its authoring blob fields), edit `Utils/UnitBakingUtil.cs` | none. Bakes `MobMember` disabled beside `HouseholdGrudge`; `DistrictOutrage` is added in `DistrictAuthoring`'s baker by the orchestrator |
-| T7b.4 | new `Systems/CombatSystemGroup/CombatReactionSystemGroup/MobFormationSystem.cs`, new `Tests/PlayMode/MobFormationTests.cs` | `[UpdateAfter(typeof(HouseholdWitnessSystem))]`. Reads `WitnessEvents` whose attacker is the player or has `PlayerUnitBrain` enabled and whose position is inside a `District`. Fixture: two kills leave no mob, a third forms one; members are only units of a `mobJoinFactions` faction inside the radius, never `Immortal`, `Dead`, enabled `PlayerUnitBrain`, or already `MobMember`; never more than `maximumMobSize`; each member has `MobMember` enabled, `SwapBrainRequest { MobMember }`, an `AttackFaction { Player }` entry, `TierPromotionRequest { HostileNearPlayer }`, and is in one `Horde` made with `HordeUtils.CreateHorde` and `JoinHorde` (these take an `EntityManager`: do the structural part on the main thread after the job, as Wave 7's T7.1 does) |
+| T7b.0 | `verifier`, no edits | Reports with file:line, for section 2: what `SwapBrainSystem` changes besides `UtilityBrain.unitType` and whether swapping back is lossless; how a unit is handed and equipped with an item at run time (grep how `Bandit` gets its weapon; `ItemAttachSystem`), and if no run-time path exists, the smallest one to add; how T6.8 added and can remove an `AttackFaction` entry; whether `HordeUtils.LeaveHorde` restores solo pathing. A finding that blocks a task below is logged and that task is re-scoped, not guessed |
+| T7b.1 `[P]` | edit `Data/Enums/UnitType.cs`, edit `Components/AI/PopulationComponents.cs` | none (data). `MobMember` and `MobJoinRequest` are baked disabled by T7b.3 |
+| T7b.2 `[P]` | new `Utils/MobRules.cs`, new `Tests/MobRulesTests.cs` | a kill adds `outragePerKill`, a hit `outragePerHit`; decay never goes below 0; `ReinforcementsToSpawn` is 0 at `mobFullSize` counting pending spawns and never negative; `ShouldBreak` is true at exactly half dead with 0.5 |
+| T7b.3 | edit `Data/SOs/SimulationTierSettingsSO.cs` (+ its authoring blob fields), edit `Utils/UnitBakingUtil.cs` | none. Bakes `MobMember` and `MobJoinRequest` disabled beside `HouseholdGrudge`; `DistrictOutrage` is added in `DistrictAuthoring`'s baker by the orchestrator |
+| T7b.4 | new `Systems/CombatSystemGroup/CombatReactionSystemGroup/MobFormationSystem.cs`, new `Tests/PlayMode/MobFormationTests.cs` | `[UpdateAfter(typeof(HouseholdWitnessSystem))]`. Reads `WitnessEvents` whose attacker is the player or has `PlayerUnitBrain` enabled and whose position is inside a `District`. Fixture: two kills leave no mob, a third forms one and enables `MobJoinRequest` on the recruits; the same system then joins every unit with `MobJoinRequest` enabled (a recruit or a spawned reinforcement) and disables the request; a request for a district with no mob is dropped; recruits are only units of a `mobJoinFactions` faction inside the radius, never `Immortal`, `Dead`, enabled `PlayerUnitBrain`, or already `MobMember`; never more than `maximumMobSize`; each member has `MobMember` enabled, `SwapBrainRequest { MobMember }`, an `AttackFaction { Player }` entry, `TierPromotionRequest { HostileNearPlayer }`, and is in one `Horde` made with `HordeUtils.CreateHorde` and `JoinHorde` (these take an `EntityManager`: do the structural part on the main thread after the job, as Wave 7's T7.1 does) |
 | T7b.5 `[P]` | new `Systems/CrowdLifeSystemGroup/MobSteeringSystem.cs`, new `Tests/PlayMode/MobSteeringTests.cs` | every `mobTargetRefreshSeconds` writes the `TerrainNavFocus` position to the mob's `Horde.targetPosition` with `needsPathUpdate`; no member has a `PathRequest` of its own enabled by this system; outrage decays only while the district has no mob |
 | T7b.6 `[P]` | new `Systems/CrowdLifeSystemGroup/MobDisbandSystem.cs`, new `Tests/PlayMode/MobDisbandTests.cs` | player outside `District.radiusMetres` for the setting disbands; half the members `Dead` disbands; on disband every living member has `MobMember` disabled, `SwapBrainRequest { unitTypeBeforeMob }`, the `AttackFaction { Player }` entry removed unless `HouseholdGrudge` is enabled, has left the horde, and the district's `outrage` is 0 and `mobHordeEntity` is `Entity.Null` |
-| T7b.7 | edit `MobFormationSystem.cs` | only if T7b.0 found a run-time equip path: a member with no `AvailableAttack` entry is given one random item from `mobImprovisedWeaponItems` and `wasGivenWeapon = true`. Otherwise cut and logged |
+| T7b.7 | per T7b.0's finding: edit `MobFormationSystem.cs` plus at most one item-system file | required (owner 2026-12-08), not optional. A joining member with no `AvailableAttack` entry is given one random item from `mobImprovisedWeaponItems`, equipped so its attack is usable, and `wasGivenWeapon = true`; an armed member is left alone; on disband (T7b.6) a given weapon is removed. If T7b.0 found no run-time equip path, this task first adds the smallest one and the orchestrator splits it in two briefs. Fixture in `MobFormationTests` |
+| T7b.8 `[P]` | new `Systems/SpawnSystemGroup/MobReinforcementSystem.cs`, new `Tests/PlayMode/MobReinforcementTests.cs` | while a district has a mob below `mobFullSize`, enables door and gate `UnitSpawner`s of that district at `mobReinforcementsPerSecond`, with `populationSlotKey = MobRules.MobReinforcementSlotKey` and `districtId` set, choosing spawners by the same out-of-view test T6.4 uses and nearest the mob first; none once full, none with no mob. `largestMemberCount` rises as the mob grows, so the break rule is half of its peak |
+| T7b.9 `[P]` | new `Systems/SpawnInitSystemGroup/MobReinforcementInitSystem.cs`, new `Tests/PlayMode/MobReinforcementInitTests.cs` | a `NewlySpawned` unit whose `SpawnedForPopulationSlot.slotKey` is `MobReinforcementSlotKey` is `PopulationKind.Filler` with `RandomizeDesign` enabled and gets `MobJoinRequest` for its district; it takes no role and is not counted in `DistrictRoleQuota.liveCount`. After a disband it is an ordinary over-quota filler: it walks to the nearest `hidesOccupant` spot and T6.4 recycles it |
 
 Orchestrator after the wave: create the `MobMember` brain asset (three actions copied from the Bandit brain:
 approach the target, ranged attack, melee attack; no need, talk or flee actions) and register it in the brain
-library; placeholder rock, torch and pitchfork items by duplicating an existing thrown and an existing melee
-item, only if T7b.7 was built. Check with the tier markers that a 30-member mob is all green (Full) and note
-its summed brain cost in section 9.
+library; placeholder rock, torch and pitchfork items by duplicating an existing thrown or ranged item and an existing
+melee item, set on `mobImprovisedWeaponItems`. Check with the tier markers that a mob grown to `mobFullSize`
+is all green (Full), and note its summed brain cost and the frame time with it on screen in section 9; if
+the frame time is over budget, lower `mobFullSize` and log the number that fits.
 
 ### Wave 8. Market street, verify, retire (orchestrator)
 
