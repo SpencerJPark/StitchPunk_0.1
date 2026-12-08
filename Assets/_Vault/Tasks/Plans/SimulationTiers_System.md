@@ -303,19 +303,23 @@ public struct HouseholdMember : IComponentData
 change that:
 
 - **Seeing the player kill a family member turns the witness hostile.** When a household member dies to the
-  player or a minion, every living member of the same `householdId` with line of sight inside
-  `householdWitnessRadiusMetres` gets `HouseholdGrudge` (enabled, saved). A grudge holder treats the player's
-  faction as an enemy from then on: brave ones attack, the rest flee, through the existing Bravery balance.
-  It still moves out on schedule if it survives, and takes the grudge with it.
+  player or a minion, every living member of the same `householdId` who witnessed it gets `HouseholdGrudge`
+  (enabled, saved). "Witnessed" is Damage Reaction's rule, not a new one: a `WitnessedAttack` entry from its
+  `WitnessSystem` (DR-D4: 8 m, no line of sight in v1). A grudge holder treats the player's faction as an
+  enemy from then on: brave ones attack, the rest flee, through the existing Bravery balance. Unlike Damage
+  Reaction's `Grudge` buffer it never decays. It still moves out on schedule if it survives.
 - **A zombified family member coming at them makes them panic.** A household member whose attacker or nearby
   hostile is a minion carrying its own `householdId` (kept on the body through zombification) gets Flee
   bumped to `AIPriorityTier.Critical` and never fights back, whatever its bravery. This covers the moment
   without writing grief.
 
 Both are checked only on Full-tier units, and both ends of the kill are already promoted by ST-D4, so no
-extra tier work is needed; family members within the witness radius are promoted with them. The README lists
-a Damage Reaction spec for witnessed attacks in general, but its file is not in `Tasks/` and nothing of it is
-in code, so these two rules are specified here and should move under it if it is rebuilt.
+extra tier work is needed; family members within the witness radius are promoted with them.
+
+**Depends on `DamageReaction_System.md`** (spec ready, not built): the hostile rule needs its Phase 4
+(witnesses). Both rules are inputs to its appraisal, a "victim is my household" factor and a "threat is my
+household" override, and are built as part of Phase 6 here only after that phase lands. The panic rule alone
+can ship earlier through `FleeAwarenessSystem`.
 
 ### 5.3b Filler recycling
 
