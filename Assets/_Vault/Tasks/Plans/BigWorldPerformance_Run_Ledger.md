@@ -390,3 +390,32 @@ At 2,000, summed over threads: `UnitMoverJob` 6.8 to 1.1 ms, `AStarPathJob` 5.6 
 **Read with care.** One run each; a run made while the compile gate was running read 20 to 40% slower and was thrown away, and the very first run (before any fix) read 110 ms at 2,000. The crowd is clones of one citizen that walk into two clumps. The citizen's head is the SDF part sheet; body garments are the white filler sheets.
 
 **Open:** a job-worker rule; the per-unit main-thread waits (`PlayerMoveSystem`, `ItemAttachSystem`, `PlayerBodyBlockSystem`); why `TerrainSpawnSystem` and `GameManagerSystemGroup` grow with units; the empty-world 8 ms of simulation (system count); a Rive `NullReferenceException` at start-up in the build (`RiveCanvasRenderer.LogInputErrorWarningsIfNeeded`).
+
+## Entry 18: Main Thread Frame Time, Phases 0 to 2 (2026-12-08)
+
+Spec: `MainThreadFrameTime_System.md`. No player build was made in this sitting, so nothing below is a benchmark result: the Phase 0 numbers are read from entry 17's captures, and the Phase 2 numbers are from the Editor and only rank changes.
+
+**Phase 0, measurement.**
+- `BenchmarkAutopilot` writes two more columns, `fixed_steps_per_frame` and `job_wait_ms` (main-thread time inside `JobHandle.Complete`), and the header says how the worker count was found. Not yet run in a build.
+- `ProfilerCaptureJobWaitReport.WriteReport(rawPath)` (Editor, from `execute_code`) turns any of the autopilot's `.raw` captures into `<capture>_job_waits.tsv`: wait and total per system on the main thread, and fixed steps per frame.
+- **Cause C is confirmed.** 6-worker captures: 0.95 steps a frame with no crowd (15.7 ms frames), 2.34 at 1,000 units (38.1 ms; 47 of 53 frames ran two or three), 3.6 at 2,000 (58.5 ms; 24 of 35 frames ran four). A step is about 1.4 ms at 1,000, so capping at two is worth about 0.5 ms there and 2.5 ms at 2,000.
+- **The main thread waits on jobs for 17.65 of 38.1 ms at 1,000 units**, 34.2 of 58.5 at 2,000 and 1.9 of 15.7 with no crowd. The four named systems hold 8.7 ms of it (`PlayerMoveSystem` 3.95, `ItemAttachSystem` 1.96, `PlayerBodyBlockSystem` 1.71, `WorkstationMountPinSystem` 1.06). The full table is in the spec, section 3.2.
+
+**Phase 1, job worker rule.** `JobWorkerRule` (`Assets/_Scripts/Core`): fast cores from Windows' efficiency classes, one left for the main thread, clamped 2 to 8; `-job-worker-count` wins; the Editor is left alone. On the benchmark laptop the detector reads 6 fast cores, so the build gets **5 workers**, one fewer than the 6 entry 17 measured. Before: 19. After: not measured, it only acts in a build.
+
+**Phase 2, the four systems.** `PlayerMoveSystem`, `PlayerBodyBlockSystem` and `WorkstationMountPinSystem` schedule a job each; `ItemAttachSystem` is a job that writes to the end-of-simulation command buffer. Editor, `_BigWorld`, 1,008 units, 19 workers, medians over about 350 frames:
+
+| | Before | After |
+|---|---|---|
+| `PlayerLoop` | 33.8 and 34.4 ms (two reads) | 35.1 |
+| `SimulationSystemGroup` | 22.8 and 22.1 | 24.8 |
+| The four systems together | 5.3 | 0.2 |
+| `MovementSystemGroup` | 5.2 and 5.6 | 6.6 |
+| `ItemSystemGroup` | 2.5 | 3.5 |
+
+- **The frame did not move.** The four systems are gone from the profile, and the same waits sit on the next system that touches the same component on the main thread: `FlowFieldFollowerSystem` 3.14 ms (it calls `CompleteDependency()`), `SetupUnitMoverDefaultPositionSystem` 3.12, `ThrownItemSystem` 2.00. All three read 0.00 to 0.10 ms in the build capture. A sync point removed in the middle of a chain buys nothing until the chain is clear to its end.
+- **Not reverted yet, and that is a call for the build.** The rule is that a phase that does not move its number goes; the number is the benchmark's, and the Editor only ranks. The Editor's ranking says no gain. Phase 2 is one commit so it reverts cleanly.
+- A first "after" read taken 45 s after the spawn was 52 ms with 4.5 fixed steps a frame; a second, a minute later, was 35.1. Editor reads of a crowd that is still spreading out are not comparable.
+- Checked in play by writing components from `execute_code` (no keyboard, nobody watching the screen): a player placed 0.3 m inside a hostile is pushed out and one walking into it gets no closer than 0.85 m (block radius 1.0); a roll from 1.3 m in front of a frozen hostile ends 2.75 m behind it; a mounted player sits exactly on the mount point, 1.93 m above the caravan's origin, with no fall speed; an item given a socket and an attach request is parented at the socket origin with the request off.
+
+**Open:** the benchmark build (`Spencer/BuildPerformanceTest.md`, "After Main Thread Frame Time Phases 0 to 2"). It decides whether five workers beat six, and whether Phase 2 is kept as groundwork or reverted until its three inheritors are converted with it.

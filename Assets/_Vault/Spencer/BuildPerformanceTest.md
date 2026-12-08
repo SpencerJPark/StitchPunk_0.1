@@ -10,6 +10,16 @@ A session made the first build on 2026-12-08 at `C:\Users\spenc\StitchPunkBuilds
 
 Add `-job-worker-count 6` to try fewer job threads. Leave the computer alone while it runs: a compile in the background made one run read 20 to 40% slower. Results of the first runs: ledger entry 17 in `Tasks/Plans/BigWorldPerformance_Run_Ledger.md`.
 
+## After Main Thread Frame Time Phases 0 to 2 (owed since 2026-12-08)
+
+Rebuild first (the last build does not hold the new code), then three runs, computer left alone:
+
+1. `StitchPunk.exe -benchmark -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -job-worker-count 6` judges Phase 2 alone, against the 6-worker column of ledger entry 17.
+2. The same without `-job-worker-count` judges the worker rule: the header line should read `job workers 5 (6 fast cores by Windows efficiency class)`.
+3. The same with `-job-worker-count 19`, against entry 17's 19-worker column.
+
+The table has two new columns: `fixed_steps_per_frame` (expect about the frame time divided by 16.7) and `job_wait_ms`. A session then reads the tables and runs `ProfilerCaptureJobWaitReport.WriteReport` on the 1,000-unit capture. What each run decides: ledger entry 18.
+
 ## Make the build
 
 1. `File > Build Profiles`. Add `Assets/Scenes/_BigWorld.unity` to the scene list and put it first (the list holds only `Game.unity` today). Do not commit that change unless you want it kept.

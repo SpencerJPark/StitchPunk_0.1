@@ -932,3 +932,9 @@ Any system that wants a unit dead **without** the live ragdoll must remove the q
 
 ### Setting `Health.healthAmount = 0` by hand does not kill a unit (2026-12-07)
 `DeathJob` runs on `Dead`. A test or tool must also enable `Dead`.
+
+### Turning one main-thread sync point into a job moves the wait, it does not remove it (2026-12-08)
+`PlayerMoveSystem`, `PlayerBodyBlockSystem`, `WorkstationMountPinSystem` and `ItemAttachSystem` became jobs and dropped out of the profile, and the frame stayed the same: the next system that touched `Movement` / `LocalTransform` on the main thread took the whole wait (`FlowFieldFollowerSystem`, `SetupUnitMoverDefaultPositionSystem`, `ThrownItemSystem`, each near zero before). Follow a chain to its end before expecting a gain, and re-measure after each link.
+- Measure: `ProfilerCaptureJobWaitReport.WriteReport(rawPath)` from `execute_code` on a profiler `.raw` (the benchmark's, or one recorded in play with `Profiler.logFile` + `enableBinaryLog`). It writes `<capture>_job_waits.tsv`, wait and total per system.
+- A `ProfilerRecorder` found by marker name can pick a dead handle: `ProfilerRecorderHandle.GetAvailable` returned 37 handles for 24 system marker names in the Editor. Record every handle with the name and add them up.
+- `FixedStepSimulationSystemGroup`'s own marker wraps all of a frame's steps; count steps on a system inside it (`BuildPhysicsWorld`).

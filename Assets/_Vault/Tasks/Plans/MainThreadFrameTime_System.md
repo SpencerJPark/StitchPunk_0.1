@@ -1,6 +1,6 @@
 ---
 title: Main Thread Frame Time
-status: spec written 2026-12-08, decisions MT-D1 to MT-D4 settled by the owner the same day; not started
+status: Phases 0 to 2 built 2026-12-08 (ledger entry 18); benchmark build owed before Phase 2 is kept and before Phases 3 to 6 start
 created: 2026-12-08
 area: Performance, Movement, Physics, Systems
 ---
@@ -124,7 +124,70 @@ the 1,000-unit capture are converted.
 **MT-D2 (owner, 2026-12-08): one frame of delay is accepted for item attach, not for body-block.** The
 body-block job is scheduled after the mover and its result lands in the same frame.
 
+#### Audit (Phase 0, 2026-12-08)
+
+Source: `benchmark_2026-12-08_05-51-48_crowd_1000_up_close.raw` (development build, 6 job workers, 53 frames,
+38.1 ms a frame while recording). Made with `ProfilerCaptureJobWaitReport.WriteReport(rawPath)` from
+`execute_code`; it writes `<capture>_job_waits.tsv` beside the capture with every system in it. "Wait" is
+main-thread time inside `JobHandle.Complete` under that system. **The main thread spends 17.65 ms of the
+38.1 ms frame waiting on jobs.**
+
+Systems above the 0.2 ms bar:
+
+| System | Wait, ms a frame | Why it waits | Verdict |
+|---|---|---|---|
+| `PlayerMoveSystem` | 3.95 | query on `Movement` | converted (Phase 2) |
+| `ItemAttachSystem` | 1.96 | query on `AttachedTo`, then a mid-frame playback | converted (Phase 2) |
+| `PlayerBodyBlockSystem` | 1.71 | query on `LocalTransform` | converted (Phase 2) |
+| `Unity.Physics` `SolveAndIntegrateSystem` | 1.51 | physics completes its own solve, once per fixed step | keep; shrinks with Phase 3 |
+| `TerrainSpawnSystem` | 1.44 | per-frame scan reading `LocalTransform` | Phase 4 |
+| `SelectedVisualSystem` | 1.21 | `CompleteDependency()` | convert |
+| `WorkstationMountPinSystem` | 1.06 | `CompleteDependency()` | converted (Phase 2) |
+| `EntitiesGraphicsSystem` | 0.86 | Unity's own | keep |
+| `RagdollApplySystem` (animation toolkit) | 0.76 | query | convert |
+| `FlowFieldSystem` (movement toolkit) | 0.69 | query | convert |
+| `RagdollCaptureSystem` (animation toolkit) | 0.69 | `CompleteDependency()` | convert |
+| `FarViewSmallThingCullSystem` | 0.42 | `CompleteDependency()` | keep: must finish before rendering (`Gotchas.md`, `MaterialMeshInfo`) |
+| `TerrainStreamingSystem` | 0.38 | query | convert |
+
+**A converted system hands its wait to the next system that touches the same component on the main thread.**
+Seen in the Editor after Phase 2 (ledger entry 18): the four systems dropped to about zero and the same
+waits appeared on three systems that read 0.00 to 0.10 ms above. Phase 5 has to clear each chain to its end,
+and these three come first:
+
+| Inherits from | System | Wait after Phase 2 (Editor) | Why it waits | Verdict |
+|---|---|---|---|---|
+| `PlayerMoveSystem` | `FlowFieldFollowerSystem` (movement toolkit) | 3.14 | `CompleteDependency()`, written to make the cost map safe to read | convert, with care: its jobs read native arrays that `FlowFieldSystem`'s jobs write |
+| `PlayerBodyBlockSystem`, `WorkstationMountPinSystem` | `SetupUnitMoverDefaultPositionSystem` (movement toolkit) | 3.12 | query on `LocalTransform` and `Movement` | convert (a job writing to the end-of-simulation buffer) |
+| `ItemAttachSystem` | `ThrownItemSystem` | 2.00 | query on `LocalTransform` | convert |
+
+Everything else on the two lists reads under 0.15 ms and is **keep**. Forced completes: `FakeRagdollPoseSystem`,
+`VehicleAnimationSystem` (0.06), `VehiclePoseSystem` (0.09), `CaravanChimneySystem`, `CaravanExitSequenceSystem`,
+`CaravanPlayerExitDoorSystem`, `DoorZoneSystem`, `CaravanCrashSystem`, `DamageResolutionSystem` (0.08),
+`VehicleDamageSystem`, `DesignChangeSystem`, `DespawnSystem`, `CorpseCellSystem`, `DamageBusSystem`,
+`InteractionSpatialHashSystem` (0.13), `WaypointRegistrationSystem` (0.02), `DeathTierSelectionSystem`,
+`FakeRagdollDeathSystem` (0.08), `HealthBarSystem`, `NavFootprintStampSystem`, `NavWindowSystem`,
+`CaravanDriveSystem`, `CaravanExitWalkSystem`, `CaravanBoardSystem`, `CaravanLinkSystem`,
+`InteractionHighlightSystem`, `DesignApplySystem`, `SpawnInitCleanupSystem` (0.04), `SpawnStateInitSystem`,
+`FarViewPropVisibilitySystem`, `PoseRowTextureSystem`, `NavGridDebugRenderSystem`, `NavGridSystem`.
+Mid-frame playbacks: `WorkstationPackUpSystem`, `UnitPoolReturnSystem`, `BanditCampSystem`, `AiThrowItemSystem`,
+`PlayerUnequipSystem`, `WorkstationMountSystem`, `PersistentLoadSystem`, `PlayerMinionSpawnInitSystem`,
+`UnitSpawnerSystem`, `WorkstationSummonSpawnSystem`, `UnitLibraryBakingSystem` (bake time only). Any of these
+can become the next link of a chain once the systems above it are converted, so the report is run again after
+each conversion.
+
 ### 3.3 Fixed step (cause C)
+
+**Confirmed by Phase 0.** Steps a frame, counted in the build captures of the 6-worker run:
+
+| Capture | Frame while recording | Steps a frame | Frames with 0 / 1 / 2 / 3 / 4 / 5 steps | Fixed-step group |
+|---|---|---|---|---|
+| No crowd | 15.7 ms | 0.95 | 18 / 99 / 10 / 0 / 1 / 0 | 0.94 ms |
+| 1,000 units | 38.1 ms | 2.34 | 1 / 4 / 25 / 22 / 1 / 0 | 3.36 ms |
+| 2,000 units | 58.5 ms | 3.6 | 1 / 0 / 5 / 3 / 24 / 2 | 5.62 ms |
+
+A step costs about 1.4 ms at 1,000 units and 1.6 ms at 2,000. Capped at two (MT-D3), the group would cost
+about 2.9 ms at 1,000 and 3.1 ms at 2,000: Phase 3 is worth about 0.5 ms at 1,000 units and 2.5 ms at 2,000.
 
 - **MT-D3 (owner, 2026-12-08): cap catch-up at two steps a frame.** Replace the group's rate manager with
   `FixedRateCatchUpManager` behaviour limited by `World.MaximumDeltaTime = 2 x Timestep`. Below 30 fps the
@@ -180,11 +243,14 @@ List the systems with `grep -rl "ISystem" Assets/_Scripts/Systems`; do not copy 
 Each phase ends with the same benchmark (`-benchmark`, default workers and 6) and a row in the ledger. A
 phase that does not move its number is reverted, not kept.
 
-0. **Measure, no game code.** Add to `BenchmarkAutopilot`: fixed steps per frame, and main-thread time in
+0. **Measure, no game code.** *(Done 2026-12-08: audit in 3.2, steps in 3.3.)* Add to `BenchmarkAutopilot`: fixed steps per frame, and main-thread time in
    job waits per system (profiler markers under each system in the `.raw` captures the autopilot already
    writes). Fill the audit table of 3.2 from the 1,000-unit capture. Confirms or kills cause C.
-1. **Job worker rule** (3.1). Smallest change, largest known gain.
-2. **The four named systems** (3.2). Expected: most of the 6.5 ms they hold at 1,000 units.
+1. **Job worker rule** (3.1). Smallest change, largest known gain. *(Built 2026-12-08; this laptop gets 5
+   workers. Only a build can measure it.)*
+2. **The four named systems** (3.2). Expected: most of the 6.5 ms they hold at 1,000 units. *(Built
+   2026-12-08. In the Editor the frame did not move: the waits passed to the next system in line, see the
+   audit. The benchmark build decides keep or revert.)*
 3. **Fixed-step cap** (3.3), if Phase 0 showed more than one step a frame.
 4. **Per-event scans** (3.5).
 5. **Audit conversions** (3.2 table, everything above 0.2 ms).
@@ -220,5 +286,8 @@ alone may move every number here, so it is worth one benchmark run before Phase 
 - [x] **MT-D3** fixed-step catch-up capped at two steps a frame.
 - [x] **MT-D4** idle-system attribute on all game systems, in group-sized batches.
 
-Still open, decided by Phase 0's numbers and not by the owner: whether cause C is real (steps per frame), and
-which audited systems clear the 0.2 ms bar.
+Decided by Phase 0's numbers: cause C is real (3.3), and the audit in 3.2 names the systems above the 0.2 ms
+bar.
+
+Still open, decided by the benchmark build: whether Phase 2 is kept before its three inheritors are converted,
+and whether five workers (the rule) beat six on the benchmark laptop.
