@@ -1,0 +1,323 @@
+---
+title: Simulation Tiers + World Interactions
+status: spec drafted 2026-12-08, Phase 0 (measure) is the first build step; ST-Q1 to ST-Q5 open
+created: 2026-12-08
+area: AI, Movement, Terrain, Interactions
+---
+
+# Simulation Tiers + World Interactions
+
+## 1. Context
+
+The owner's idea (2026-12-08): the further a unit is from the player and the further the camera is pulled out,
+the less of it is simulated. From the far view a unit only needs to move as part of a crowd, stand at a post
+(a vendor at a stall), run up to the player to talk, or attack the player. The last two pull the camera back
+to the normal view. Towns, a city and the wild all use it. At extreme zoom units may pass through each other
+and skip other physics, but never walk through walls.
+
+Reference, researched the same day:
+
+- **Assassin's Creed Unity** ("Massive Crowd: AI Recycling", GDC 2015). Three tiers by distance: Autonomous
+  under 12 m (full AI, **capped at 40**), Puppet 12 to 40 m, Low res beyond 40 m (no physics, fixed paths, a
+  bump only pushes the unit aside). A "shepherd" carries the AI for its group. Cost per unit: 0.5 to 5 ms,
+  under 0.15 ms, under 0.025 ms.
+- **Assassin's Creed Origins** ("Meta AI"). Virtual (no body, updates every 5 to 15 s), Bulk, Real (within
+  80 m, chosen from the longest bow range). Every NPC keeps a schedule in all three states.
+
+What the game already has, so this spec builds on it instead of beside it:
+
+| Exists | Where | Use here |
+|---|---|---|
+| Off-screen tier: a unit on an unloaded tile turns off brain, movement, gravity and keeps a route or a rest anchor | `AbstractTransitionSystem`, `AbstractSimulation`, `AbstractSavedState` (`Terrain.md`, "Streaming and the abstract tier") | This is the Virtual tier. Not rebuilt; given a second reason to park a unit (indoors) |
+| Per-unit think timer | `ThinkRate`, `ThinkScheduleSystem` | The Puppet tier is a longer interval |
+| Brain on/off bit that cuts every awareness and scoring system | enableable `UtilityBrain` | The Crowd tier turns it off, as the abstract tier already does |
+| World clock with monotonic seconds | `WorldClock` | Schedules read it |
+| Interaction assets with capacity | `InteractionSO`, `TargetReservationUtils` | Extended in section 5 |
+| Groups that share one formation and one flow field | package `Horde`, `HordeMembership`, `FormationOffsetSystem` | A shepherd's group |
+| Opt-outs | `PinnedActive`, enabled `PlayerUnitBrain`, `CutsceneActor` | Always Full |
+
+Two older specs overlap and are folded in: `SchedulesWaypoints_System.md` (its clock is built; its schedule
+model is replaced by section 5.3) and the reserved follow-up of `CrowdScaleAwareness_System.md` ("LOD-ing
+awareness frequency"). `CrowdScaleAwareness` phases 1 to 3 (unit spatial cells) are still wanted and are a
+prerequisite of Phase 2 here.
+
+## 2. Skills needed
+
+`dots-system-scaffold`, `dots-authoring-baker`, `dots-blob-library` (the schedule library), `dots-test`.
+
+## 3. The four tiers
+
+| Tier | When | Brain | Movement | Looks like |
+|---|---|---|---|---|
+| **Full** | Near the player at normal view; always for minions, fighters, cutscene actors, anyone targeting the player | Today's pipeline | Today's mover | Today |
+| **Puppet** | On screen, mid distance or mid zoom | Same brain, long think interval, only the cheap awareness systems | Today's mover | Finishes what it chose, reacts late |
+| **Crowd** | Far view, or far from the player | `UtilityBrain` off. One small job picks: walk my route, stand at my post, follow my shepherd | Cheap mover (section 4.4) | A body in a crowd |
+| **Abstract** | Tile not loaded, or indoors | None | Position is a function of `WorldClock.totalWorldSeconds` | Nothing |
+
+**ST-D1. Tier comes from zoom and distance together.** The camera's pull-back shrinks the Full and Puppet
+radii; at full pull-back both are zero except for the promoted units in ST-D4.
+
+**ST-D2. Full is capped.** `maximumFullUnits` is a fixed budget. When more units want Full than the cap
+allows, slots go by rank: pinned, then targeting the player, then in a fight, then nearest. A unit that loses
+its slot drops to Puppet. This is the Ubisoft pool, and it makes worst-case AI cost a setting instead of a
+consequence of city size. ← DECISION ST-Q1 (the numbers).
+
+**ST-D3. The Full radius is sized to reach**, as Origins sized it to bow range: the longest gun range in the
+item library, or the minion order range, whichever is larger. It is computed at bake, not typed.
+
+**ST-D4. Promotion triggers.** A unit jumps straight to Full, whatever the zoom, when:
+
+- it takes or deals damage (both ends of a hit are promoted, so no fight is ever half-simulated);
+- it is hostile and within its aggro radius of the player or a minion;
+- it rolls "go and talk to the player" (a cheap timed roll on Crowd units near the player);
+- it is the target of a player order, a cutscene, or `PinnedActive`.
+
+**ST-D5. Hysteresis.** A unit changes tier only after the new tier has been the right answer for
+`tierChangeDelaySeconds`, and the radii for dropping are wider than for rising. Promotion triggers skip the
+delay.
+
+**ST-D6. One function says what a unit is doing.** `ScheduleQuery.CurrentBlock(scheduleArchetype,
+timeOfDay01)` is read by the Full brain (as an offered action), the Crowd job (as its activity) and the
+abstract tier (as its rest anchor). A unit promoted from any tier is therefore already where its schedule
+says, doing what its schedule says. This is the answer to "promotion must look seamless".
+
+## 4. Data model and systems
+
+### 4.1 Camera state (new)
+
+`CameraViewState` singleton: `float pullBack01` (0 normal view, 1 fully out), `float3 focusPosition`. Written
+each frame by the existing camera MonoBehaviour bridge. No ECS component carries zoom today.
+
+### 4.2 Tier state (new)
+
+```csharp
+public enum SimulationTier : byte { Full, Puppet, Crowd }
+
+public struct UnitSimulationTier : IComponentData
+{
+    public SimulationTier current;
+    public SimulationTier wanted;
+    public float secondsWantedTierHasHeld;
+}
+
+// Enabled exactly while current == Crowd. Queries for the crowd job use it; everything else is cut by the disabled UtilityBrain.
+public struct CrowdAgent : IComponentData, IEnableableComponent
+{
+    public CrowdActivity activity;      // WalkRoute, StandAtPost, FollowShepherd
+    public int interactionSpotId;       // the post, by stable id (section 5.2)
+}
+
+public struct TierPromotionRequest : IComponentData, IEnableableComponent
+{
+    public TierPromotionReason reason;  // TookDamage, DealtDamage, HostileNearPlayer, ApproachingPlayerToTalk, PlayerOrder
+}
+```
+
+`SimulationTierSettings` singleton, baked from one settings asset: radii, pull-back curve, the cap, think
+intervals per tier, `tierChangeDelaySeconds`. Abstract stays its own enableable `AbstractSimulation`; this
+spec does not fold it into the enum, because its restore logic (`AbstractSavedState`) is built and tested.
+
+**Entry pattern:** an enableable request on the unit (`TierPromotionRequest`), matching `ActionRequest` and
+`ActionInterruptRequest`. The camera pull-in is a one-frame signal entity (4.5).
+
+### 4.3 Systems and placement
+
+No new top-level group.
+
+| System | Group | Does |
+|---|---|---|
+| `SimulationTierAssignmentSystem` | `TerrainSystemGroup`, after `AbstractArrivalSystem` | Reads `CameraViewState`, distances and `TierPromotionRequest`; writes `UnitSimulationTier`, the `UtilityBrain` and `CrowdAgent` bits and `ThinkRate.interval`. Single-threaded, each unit gets a turn every 10th frame (the `AbstractTransitionSystem` pattern); promotion requests are handled every frame. Early in the frame so a promoted unit thinks the same frame |
+| `CrowdPromotionScanSystem` | `UtilityAwarenessSystemGroup` | The only awareness Crowd units get: hostile-near-player and the talk roll, from the unit spatial cells. Enables `TierPromotionRequest` |
+| `ScheduleAwarenessSystem` | `UtilityAwarenessSystemGroup` | Full and Puppet: offers "go to my post for this block" at `AIPriorityTier.Ambient` |
+| `CrowdActivitySystem` | `CrowdLifeSystemGroup` | Crowd: sets `Movement.targetPosition` from route, post or shepherd; plays the post's far-view pose |
+| `CameraAttentionSystem` | `CrowdLifeSystemGroup` | Counts hits on the player, watches talk approaches arrive; spawns `CameraAttentionRequest` |
+| Damage hook | existing `DamageResolutionSystem` | Enables `TierPromotionRequest` on both ends of a hit |
+
+Puppet awareness: `ThinkScheduleSystem` already gates every awareness system through `ActionRequest`, so a
+longer interval is the whole change. Which awareness systems a Puppet skips entirely is decided from Phase 0
+numbers, not guessed here.
+
+### 4.4 Movement and physics at the Crowd tier (the owner's "walk through each other" idea)
+
+`Systems_Movement.md` records that the unit capsule already ignores the Units layer, so units very likely
+pass through each other today at every zoom. Phase 0 confirms it. The physics a Crowd unit still pays for,
+and the cut for each:
+
+| Cost today | Cut at Crowd tier | Walls still hold because |
+|---|---|---|
+| `UnitMoverJob` casts the unit's collider through the whole physics world every frame | `Movement.collisionMode = NavGridOnly`: the mover refuses a step into a nav-grid wall cell and does no cast (package change, default unchanged) | Routes come from the nav grid and road graph, and the step check reads the same cost map |
+| `UnitGravityJob` ray every frame | Ray every Nth frame, staggered by entity index; height held between | Ground height changes slowly along a walked path |
+| Turn-into-wall check | Skipped | No collider cast means nothing swings into a wall |
+| The body sits in the physics broadphase | Kept in v1. Bullets and swept hits must still find it, and a hit is what promotes it | n/a |
+
+← DECISION ST-D7 (mine, after Phase 0): build only the cuts whose measured cost at 300 units is worth it.
+
+**Invariant test (PlayMode):** 200 Crowd-tier units walk random routes in a walled test grid for 2,000
+steps; no unit's cell is ever a wall cell. This is the "never through walls" guarantee, and it must be
+watched to fail with the step check removed.
+
+### 4.5 Camera pull-in
+
+`CameraAttentionRequest` (one-frame signal entity): `Entity focusUnit`, `CameraAttentionReason reason`. The
+camera bridge eases back to the normal view on it. Sources:
+
+- a unit that approached to talk arrives within talk range of the player;
+- the player has been attacked "enough". ← DECISION ST-Q2.
+
+← DECISION ST-Q4: whether the pull-in is automatic or a prompt the player accepts.
+
+## 5. World interactions
+
+### 5.1 What an interaction gains
+
+`InteractionSO` and `InteractionBlob` gain:
+
+| Field | Meaning |
+|---|---|
+| `ScheduleBlock scheduleBlock` | None, Work, Eat, Sleep, Leisure, Travel. Which part of the day this spot serves |
+| `farViewPoseClip` | The one looping clip a Crowd unit shows here (stand, sit, work). No behaviour runs |
+| `bool isLongStay` | The occupant keeps the spot for the whole block (a vendor) instead of `duration` seconds (a chair) |
+| `bool hidesOccupant` | A door: the unit arrives, goes Abstract on the spot, and comes back out when its block ends |
+
+`hidesOccupant` is what lets a town hold more residents than bodies. It reuses the abstract tier, with
+"indoors" as a second reason to park beside "tile not loaded".
+
+### 5.2 The six kinds to author
+
+| Kind | Spots | Block |
+|---|---|---|
+| Work posts | Market stall, forge, loom, dock crane, factory bench | Work, long stay |
+| Homes | Bed, house door (hides occupant) | Sleep |
+| Food and drink | Tavern table, food cart, well (extends `Bar`) | Eat |
+| Leisure | Bench, street performer, notice board, church pew (extends `Chair`, `Gramophone`) | Leisure |
+| Travel | Town gate, road waypoint, cart or tram stop | Travel |
+| Wild | Campfire, hunting blind, forage patch, shrine | Any; used by travellers, bandits, hermits |
+
+Each is an `InteractionSO` asset plus a prefab with `InteractionAuthoring`. New `ActionType` values are added
+only where an existing one (Sit, Interact) cannot carry the behaviour; the build checks the enum first.
+
+**Stable ids, not entity handles.** A resident's home and post live on tiles that load and unload, and a
+moment save replaces unit entities. Each spot bakes an `InteractionSpotId` (hash of tile coordinate and a
+per-tile index) and registers in a `InteractionSpotRegistry` singleton on load. Residents store ids.
+
+### 5.3 Residents and schedules
+
+```csharp
+public struct Resident : IComponentData
+{
+    public int homeSpotId;
+    public int workSpotId;
+    public byte scheduleArchetype;   // index into ScheduleLibrary
+}
+```
+
+`ScheduleSO` → `ScheduleLibrary` blob (the five-file pipeline): per archetype, an ordered list of
+`{ startTimeOfDay01, ScheduleBlock }`. Archetypes to start: day worker, night worker, vendor, idler, child.
+`ScheduleQuery.CurrentBlock` is a pure static function with an EditMode test.
+
+This replaces the "time-of-day curves on action SOs" recommendation in `SchedulesWaypoints_System.md`: a
+curve can only be read by running the scorer, and the Crowd and Abstract tiers exist to not run it.
+
+**ST-D8 (mine). Residents own a specific home and post**, assigned when the town is generated. The murder
+mystery needs people who can be found. ← ST-Q3 asks how far down the population that goes.
+
+**ST-D9 (mine). Schedules run on the shared `WorldClock`.** Nothing else keeps time.
+
+### 5.4 Shepherds
+
+A group walking between districts is a package `Horde`: one shepherd at Puppet tier picks the destination
+from its schedule, the members are Crowd tier with `CrowdActivity.FollowShepherd` and take formation offsets.
+Designers place a `CrowdGroupAuthoring` (member count, schedule archetype, home district); town generation
+places them too.
+
+### 5.5 Placement
+
+Spots are placed by Feature Placement placers and by village generation in World Features, with hand
+placement for story locations. A town needs hundreds; nothing here is placed one at a time by default.
+
+## 6. File manifest
+
+New, `Assets/_Scripts/`:
+
+- `Components/AI/SimulationTierComponents.cs`, `Components/AI/ResidentComponents.cs`,
+  `Components/Camera/CameraViewState.cs`
+- `Data/SOs/SimulationTierSettingsSO.cs`, `Data/SOs/ScheduleSO.cs`, `Data/Structs/ScheduleBlobs.cs`
+- `Authoring/AI/SimulationTierSettingsAuthoring.cs`, `Authoring/AI/ScheduleLibraryAuthoring.cs`,
+  `Authoring/AI/ResidentAuthoring.cs`, `Authoring/AI/CrowdGroupAuthoring.cs`
+- `Systems/TerrainSystemGroup/SimulationTierAssignmentSystem.cs`
+- `Systems/UtilityAISystemGroup/UtilityAwarenessSystemGroup/CrowdPromotionScanSystem.cs`,
+  `.../ScheduleAwarenessSystem.cs`
+- `Systems/CrowdLifeSystemGroup/CrowdActivitySystem.cs`, `.../CameraAttentionSystem.cs`
+- `Systems/PostBakingSystemGroup/ScheduleLibraryBakingSystem.cs`
+- `Utils/ScheduleQuery.cs`, `Utils/SimulationTierRules.cs` (the pure rank and radius maths, tested)
+
+Edited: `InteractionSO.cs`, `InteractionBlobs.cs` and its baking system, `InteractionAuthoring.cs`,
+`AbstractTransitionSystem.cs` (indoors reason), `DamageResolutionSystem.cs`, `UnitBakingUtil.cs`, the camera
+bridge, `EntityLibraries.cs`. Package: `Movement` (`collisionMode`), `UnitMoverSystem.cs`,
+`UnitGravitySystem.cs`.
+
+## 7. Build phases
+
+0. **Measure.** 300 cloned citizens in a walled test scene at normal and far view. Per-group and per-job
+   times for AI, movement (mover cast, gravity ray, pathing), physics broadphase and animation, through the
+   `Performance.md` recorder recipe. Confirm whether units block each other. Results go in `Performance.md`
+   and decide ST-D7 and which awareness systems the Puppet tier drops. No game code.
+1. **Tier core.** `CameraViewState`, `UnitSimulationTier`, settings, the assignment system with cap, rank and
+   hysteresis. A debug tint by tier in the Game view so the owner can see the rings move with the zoom.
+2. **Puppet and Crowd brains.** Think interval by tier; `CrowdAgent` with stand and walk; promotion triggers;
+   the damage hook. Needs the unit spatial cells from `CrowdScaleAwareness` phases 1 to 3 first.
+3. **Camera pull-in.** `CameraAttentionRequest` and the bridge.
+4. **Movement cuts** chosen in Phase 0, with the wall invariant test.
+5. **Interaction data.** The four new fields, `InteractionSpotId` and registry, `ScheduleLibrary`,
+   `Resident`, `ScheduleAwarenessSystem`, and the first assets of each of the six kinds.
+6. **Doors and shepherds.** `hidesOccupant` through the abstract tier; `CrowdGroupAuthoring` on `Horde`.
+7. **Market street test.** One street, about 60 residents with homes and posts, fast clock. Play a full day
+   at normal and far view. Counted acceptance in section 8.
+
+Phases 1 to 4 and phase 5 touch different files and can run as parallel worktrees after Phase 0.
+
+## 8. Verification
+
+Counted, in the Phase 7 scene and the 300-unit Phase 0 scene:
+
+- At full pull-back the AI groups together cost under a tenth of their Phase 0 normal-view figure.
+- The Full count never exceeds the cap (asserted every frame in a development build).
+- A promotion trigger reaches a thinking Full unit within two frames.
+- No Crowd unit ever stands in a wall cell (the invariant test).
+- A resident promoted at 10:00 is at or walking to its work post; at 23:00 it is absent and its home door is
+  occupied.
+
+Owner's eyes: the tier tint while zooming; a vendor standing at a stall from the far view; a hostile running
+in and the camera easing back; a townsperson walking up to talk.
+
+Tests worth writing: `SimulationTierRules` rank and hysteresis (EditMode), `ScheduleQuery` (EditMode), cap and
+promotion (PlayMode, manual `World`), the wall invariant (PlayMode).
+
+## 9. Out of scope
+
+- How a far unit is drawn (fade, impostor, far-view body). That is Big World "L4 units and crowd".
+- Fights between units nobody can reach. A fight promotes its members; there is no abstract combat in v1.
+- Anonymous pooled bodies with no identity. Decided by ST-Q3 and Phase 0 memory numbers.
+- Crowd reactions to events (a corpse, a gunshot). Damage Reaction owns witnessed attacks.
+
+## 10. Open decisions
+
+Mine, recorded:
+
+- [x] ST-D8 residents own a home and a post. ST-D9 schedules on `WorldClock`.
+- [ ] ST-D7 which movement cuts are built, after Phase 0.
+
+The owner's:
+
+- [ ] **ST-Q1** How many bodies should a city street hold on Switch, and what is the Full cap? *Recommend:
+  300 bodies in view, 40 Full, re-set from Phase 0 numbers.*
+- [ ] **ST-Q2** What counts as attacked "enough" to pull the camera in? *Recommend: any hit on the player
+  character, or three hits on minions inside five seconds.*
+- [ ] **ST-Q3** Is every resident a persistent person, or only named people plus whoever lives in the loaded
+  town? *Recommend: named people everywhere; ordinary residents persistent only while their town is loaded,
+  regenerated from the town's seed otherwise.*
+- [ ] **ST-Q4** Is the camera pull-in automatic, or a prompt? *Recommend: automatic for an attack, a prompt
+  for a talk approach.*
+- [ ] **ST-Q5** Should units be hidden entirely at extreme zoom (the Big World answer "fade units when too
+  far, for now"), which would make the Crowd tier there invisible? *Recommend: fade lone units, keep groups
+  and vendors visible so a town reads as alive.*
