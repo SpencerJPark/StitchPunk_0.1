@@ -269,10 +269,35 @@ public struct DistrictRoleQuota : IBufferElementData
 - **Filler roles are loose.** Who fills a slot does not matter and changes all day through recycling.
 - **Hero roles hold one fixed person.** A hero slot is a quota of one tied to a post. While its hero lives,
   the slot is full and nothing touches it; the same face runs the same stall every day and is saved.
-- **A killed or zombified hero opens its slot.** After `heroReplacementDelayDays` the district fills it with
-  a new person (new design, new save record) who takes over the post. (My reading of "until killed"; it
-  replaces my earlier call that the post stays empty.)
+- **A killed or zombified hero opens its slot, a couple of days later** (owner). The post stands empty for
+  `heroReplacementDelayDays` (default 2, with a random extra day so two deaths do not refill together), then a
+  new person (new design, new save record) takes it over.
 - **Story NPCs are outside the quotas.** They are placed by hand and never replaced.
+
+**Households (owner, 2026-12-08).** "If they have a family those should also eventually be remixed by
+'moving out' so it doesn't feel like it's just the dad or mom swapping."
+
+A hero may head a household: the people who share its home door. Family members are persistent like the
+hero (same faces every day) but hold no post; they use the child, old person or idler roles.
+
+```csharp
+public struct HouseholdMember : IComponentData
+{
+    public int householdId;        // shared by everyone behind one home door
+    public bool isPostHolder;      // the hero whose post the household exists for
+}
+```
+
+- **A household is replaced whole, never one person at a time.** No family member is ever swapped
+  individually. A dead child or spouse simply leaves the household smaller.
+- **When the post-holder is gone the household moves out.** Over the replacement delay the surviving members
+  leave one at a time, each on a different day: they walk to the town gate and are removed there (removed
+  silently if nobody can see them). The home door stands empty until the last one has left.
+- **A new household moves in remixed.** The new post-holder arrives with a freshly rolled family: size
+  (alone, couple, with children, with a parent), ages and designs are all rolled again, so the new household
+  is not the old one with one face changed.
+- **A zombified post-holder counts as gone.** The family still moves out; the minion stays the player's.
+- Household state (members alive, moving-out day per member, the door's vacancy) is saved.
 
 ### 5.3b Filler recycling
 
@@ -318,7 +343,7 @@ New, `Assets/_Scripts/`:
 - `Systems/CrowdLifeSystemGroup/CrowdActivitySystem.cs`, `.../CameraAttentionSystem.cs`
 - `Systems/PostBakingSystemGroup/ScheduleLibraryBakingSystem.cs`
 - `Systems/SpawnSystemGroup/FillerPopulationSystem.cs`, `Authoring/AI/DistrictPopulationAuthoring.cs`,
-  `Components/AI/PopulationComponents.cs` (`Citizen`, `DistrictRoleQuota`, `Immortal`), `Data/SOs/CitizenRoleSO.cs`
+  `Components/AI/PopulationComponents.cs` (`Citizen`, `DistrictRoleQuota`, `HouseholdMember`, `Immortal`), `Data/SOs/CitizenRoleSO.cs`
 - `Utils/ScheduleQuery.cs`, `Utils/SimulationTierRules.cs` (the pure rank and radius maths, tested)
 
 Edited: `InteractionSO.cs`, `InteractionBlobs.cs` and its baking system, `InteractionAuthoring.cs`,
@@ -341,7 +366,7 @@ bridge, `EntityLibraries.cs`. Package: `Movement` (`collisionMode`), `UnitMoverS
 5. **Interaction data.** The four new fields, `InteractionSpotId` and registry, `ScheduleLibrary`, `Citizen`,
    `Resident`, `ScheduleAwarenessSystem`, and the first assets of each of the six kinds.
 6. **Roles and recycling.** `CitizenRoleSO`, `DistrictRoleQuota`, `FillerPopulationSystem`, door and gate recycling with a
-   randomised design on return, the `Immortal` tag.
+   randomised design on return, the `Immortal` tag, hero replacement after the delay, households moving out and in.
 7. **Shepherds and hero doors.** `CrowdGroupAuthoring` on `Horde`; heroes parking indoors through the
    abstract tier.
 8. **Market street test.** One street: one story NPC, about six heroes with homes and posts, about 60
