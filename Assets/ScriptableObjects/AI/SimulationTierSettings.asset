@@ -48,3 +48,5 @@ MonoBehaviour:
   mobJoinFactions: 0306
   mobImprovisedWeaponPrefabs:
   - {fileID: 8995440563598542113, guid: 33740cc24a8b1514fb775d3e84e87793, type: 3}
+  - {fileID: 8995440563598542113, guid: 5489d7dd68185cf43bb026e78a53b8b8, type: 3}
+  - {fileID: 8995440563598542113, guid: f2856b2359bba824c92b9e6ea0f42a73, type: 3}

@@ -789,7 +789,7 @@ Known limits, not fixed:
   up and `CalculateFlowFieldJob` at 0: the melee and ranged behaviours issue their own `PathRequest`, so the
   shared flow field only moves members that are not attacking. The owner's "move with a flow field in a
   group" needs mob attack behaviours without an approach step.
-- Improvised weapons are the rock only: there is no melee item to duplicate for a torch or a pitchfork.
+- (Closed the same day, see "Torch and pitchfork" below.) Improvised weapons were the rock only.
 - The tier settings, the clock and the role library are authored in `DOTSTestScene` and `MarketStreet_Sub`
   only. Another world gets tiers by adding `SimulationTierSettingsAuthoring` (and, for schedules, a
   `WorldClockAuthoring` and `CitizenRoleLibraryAuthoring`) to its subscene.
@@ -802,4 +802,15 @@ package 638 of 639; the failure is `GroundPlantSetTests.TryGetRowFindsTheRowOfTh
 test this run does not touch (not checked whether it failed before today). `devloop lint` passes.
 
 New in this run: 30 fixture files holding 111 tests (plus cases added to existing fixtures), and 45 new source files.
+
+### Torch and pitchfork stand-ins (2026-12-08, after the owner asked where they were)
+
+The owner had asked for placeholder torches and pitchforks; the first pass shipped the rock only. Added:
+`ItemType.Torch` and `ItemType.Pitchfork` (appended), `Items/Torch.asset` and `Pitchfork.asset` (copies of the
+rock with no ranged use, so they are held and never thrown), `Prefabs/Items/Torch.prefab` and
+`Pitchfork.prefab` (the rock prefab with a thin box: 0.9 m and 1.8 m long), both in `_ItemLibrary` and in
+`mobImprovisedWeaponPrefabs` beside the rock. A member holding one fights with its own melee attack; nothing
+about the item changes the damage. Live on the market street, mob of 40: 12 rocks, 15 torches, 11 pitchforks
+(2 members not yet handed one at the sample), 36 of 38 items within 2.5 m of their holder. Nobody has looked
+at how they sit in the hand.
 

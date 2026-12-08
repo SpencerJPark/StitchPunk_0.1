@@ -14,6 +14,8 @@ public enum ItemType
     Rock,      // SmartHumanAI H3 — appended; the old Rock.asset sat on slot 2 (MedKit)
     Pistol,    // SmartHumanAI H5 — appended
     Rifle,
+    Torch,     // Simulation Tiers: improvised mob weapons, held while the unit uses its own melee attack. Appended.
+    Pitchfork,
 }
 
 // How the AI fires a held item (SmartHumanAI H5-D7). Throw = it leaves the hand (rock); Shoot = it spawns a projectile.

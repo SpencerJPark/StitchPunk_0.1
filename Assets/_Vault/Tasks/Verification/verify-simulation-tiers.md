@@ -50,7 +50,7 @@ What was checked when it was built:
 
 ### Mobs
 - [ ] Kill three people on the street within a few minutes: the people nearby turn into a mob and come for you, and more run in from the doors until there are 40. **Is three kills the right trigger?** (`mobFormsAtOutrage`, `outragePerKill`, `outragePerHit`.)
-- [ ] They throw rocks and hit you. **Known gap:** attacking members path one by one, so it does not look like one body moving on a flow field yet.
+- [ ] Mob members carry a rock, a torch or a pitchfork (the torch and pitchfork are thin boxes for now). **Do the stand-ins sit in the hand acceptably?** Rock holders throw; the others hit you in melee. **Known gap:** attacking members path one by one, so it does not look like one body moving on a flow field yet.
 - [ ] Leave the district (80 m from its centre) for 20 seconds, or kill half of them: the mob breaks up, everyone drops their rock and stops being hostile, and the extra people walk out through a gate.
 - [ ] Set `mobFullSize` on the `MarketStreet_District` object to 100 or 150 and try again. Measured in the Editor: no frame-time difference between 40 and 150. **What size feels right for a town, and for a city?**
 
