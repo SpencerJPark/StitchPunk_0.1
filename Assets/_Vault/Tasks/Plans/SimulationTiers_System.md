@@ -299,6 +299,24 @@ public struct HouseholdMember : IComponentData
 - **A zombified post-holder counts as gone.** The family still moves out; the minion stays the player's.
 - Household state (members alive, moving-out day per member, the door's vacancy) is saved.
 
+**Household reactions (owner, 2026-12-08).** A family that did not see anything leaves quietly. Two things
+change that:
+
+- **Seeing the player kill a family member turns the witness hostile.** When a household member dies to the
+  player or a minion, every living member of the same `householdId` with line of sight inside
+  `householdWitnessRadiusMetres` gets `HouseholdGrudge` (enabled, saved). A grudge holder treats the player's
+  faction as an enemy from then on: brave ones attack, the rest flee, through the existing Bravery balance.
+  It still moves out on schedule if it survives, and takes the grudge with it.
+- **A zombified family member coming at them makes them panic.** A household member whose attacker or nearby
+  hostile is a minion carrying its own `householdId` (kept on the body through zombification) gets Flee
+  bumped to `AIPriorityTier.Critical` and never fights back, whatever its bravery. This covers the moment
+  without writing grief.
+
+Both are checked only on Full-tier units, and both ends of the kill are already promoted by ST-D4, so no
+extra tier work is needed; family members within the witness radius are promoted with them. The README lists
+a Damage Reaction spec for witnessed attacks in general, but its file is not in `Tasks/` and nothing of it is
+in code, so these two rules are specified here and should move under it if it is rebuilt.
+
 ### 5.3b Filler recycling
 
 - **Leaving:** a filler is recycled when it walks into a `hidesOccupant` door, passes a town gate, or has been
@@ -343,7 +361,7 @@ New, `Assets/_Scripts/`:
 - `Systems/CrowdLifeSystemGroup/CrowdActivitySystem.cs`, `.../CameraAttentionSystem.cs`
 - `Systems/PostBakingSystemGroup/ScheduleLibraryBakingSystem.cs`
 - `Systems/SpawnSystemGroup/FillerPopulationSystem.cs`, `Authoring/AI/DistrictPopulationAuthoring.cs`,
-  `Components/AI/PopulationComponents.cs` (`Citizen`, `DistrictRoleQuota`, `HouseholdMember`, `Immortal`), `Data/SOs/CitizenRoleSO.cs`
+  `Components/AI/PopulationComponents.cs` (`Citizen`, `DistrictRoleQuota`, `HouseholdMember`, `HouseholdGrudge`, `Immortal`), `Data/SOs/CitizenRoleSO.cs`
 - `Utils/ScheduleQuery.cs`, `Utils/SimulationTierRules.cs` (the pure rank and radius maths, tested)
 
 Edited: `InteractionSO.cs`, `InteractionBlobs.cs` and its baking system, `InteractionAuthoring.cs`,
@@ -366,7 +384,7 @@ bridge, `EntityLibraries.cs`. Package: `Movement` (`collisionMode`), `UnitMoverS
 5. **Interaction data.** The four new fields, `InteractionSpotId` and registry, `ScheduleLibrary`, `Citizen`,
    `Resident`, `ScheduleAwarenessSystem`, and the first assets of each of the six kinds.
 6. **Roles and recycling.** `CitizenRoleSO`, `DistrictRoleQuota`, `FillerPopulationSystem`, door and gate recycling with a
-   randomised design on return, the `Immortal` tag, hero replacement after the delay, households moving out and in.
+   randomised design on return, the `Immortal` tag, hero replacement after the delay, households moving out and in, the two household reactions.
 7. **Shepherds and hero doors.** `CrowdGroupAuthoring` on `Horde`; heroes parking indoors through the
    abstract tier.
 8. **Market street test.** One street: one story NPC, about six heroes with homes and posts, about 60
