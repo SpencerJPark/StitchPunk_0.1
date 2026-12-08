@@ -2,6 +2,7 @@ using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.Transforms;
 
 // Drains DamageBus.resolved. DamageResolutionSystem completes its expand job first, so this
 // main-thread drain is safe.
@@ -22,12 +23,27 @@ public partial struct DamageEventSystem : ISystem
     private ComponentLookup<Faction>      factionLookup;
     private BufferLookup<AttackFaction>   attackFactionLookup;
     private ComponentLookup<StateMachine> stateMachineLookup;
+    private ComponentLookup<Immortal>     immortalLookup;
+    private ComponentLookup<TierPromotionRequest> tierPromotionRequestLookup;
+    private ComponentLookup<LocalTransform> localTransformLookup;
+    private Entity witnessEventsEntity;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
         state.RequireForUpdate<GameSceneTag>();
         state.RequireForUpdate<DamageBus>();
+
+        immortalLookup             = state.GetComponentLookup<Immortal>(true);
+        tierPromotionRequestLookup = state.GetComponentLookup<TierPromotionRequest>(false);
+        localTransformLookup       = state.GetComponentLookup<LocalTransform>(true);
+
+        // Later systems in CombatReactionSystemGroup read this list on the main thread after this system.
+        witnessEventsEntity = state.EntityManager.CreateEntity();
+        state.EntityManager.AddComponentData(witnessEventsEntity, new WitnessEvents
+        {
+            events = new NativeList<WitnessEvent>(64, Allocator.Persistent),
+        });
 
         healthLookup        = state.GetComponentLookup<Health>(false);
         threatLookup        = state.GetBufferLookup<ThreatEntry>(false);
@@ -40,12 +56,31 @@ public partial struct DamageEventSystem : ISystem
     }
 
     [BurstCompile]
+    public void OnDestroy(ref SystemState state)
+    {
+        if (!state.EntityManager.Exists(witnessEventsEntity))
+            return;
+        WitnessEvents witnessEvents = state.EntityManager.GetComponentData<WitnessEvents>(witnessEventsEntity);
+        if (witnessEvents.events.IsCreated)
+            witnessEvents.events.Dispose();
+    }
+
+    [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
         DamageBus bus = SystemAPI.GetSingleton<DamageBus>();
 
+        // Cleared before the early return so later systems never re-read last frame's hits.
+        NativeList<WitnessEvent> witnessEventList =
+            state.EntityManager.GetComponentData<WitnessEvents>(witnessEventsEntity).events;
+        witnessEventList.Clear();
+
         if (bus.resolved.Count == 0)
             return;
+
+        immortalLookup.Update(ref state);
+        tierPromotionRequestLookup.Update(ref state);
+        localTransformLookup.Update(ref state);
 
         healthLookup.Update(ref state);
         threatLookup.Update(ref state);
@@ -89,7 +124,14 @@ public partial struct DamageEventSystem : ISystem
             if (dodgeInvulnerableLookup.HasComponent(target) && dodgeInvulnerableLookup.IsComponentEnabled(target))
                 continue;
 
+            if (immortalLookup.HasComponent(target))
+                continue;
+
             appliedCount++;
+
+            RequestFullTier(target, TierPromotionReason.TookDamage);
+            if (damageEvent.sourceEntity != Entity.Null)
+                RequestFullTier(damageEvent.sourceEntity, TierPromotionReason.DealtDamage);
 
             // Faction gate: allies caught in an AOE must not turn on the caster.
             if (SourceHostileToTarget(damageEvent.sourceEntity, target) && threatLookup.HasBuffer(target))
@@ -156,12 +198,31 @@ public partial struct DamageEventSystem : ISystem
             }
 
             healthLookup[target] = health;
+
+            witnessEventList.Add(new WitnessEvent
+            {
+                victim       = target,
+                attacker     = damageEvent.sourceEntity,
+                position     = localTransformLookup.HasComponent(target)
+                    ? localTransformLookup[target].Position
+                    : damageEvent.sourcePosition,
+                damageAmount = appliedDamage,
+                wasLethal    = health.healthAmount <= 0,
+            });
         }
 
         if (combatLogging && appliedCount > 0)
             LogUtil.Log(ref ecb,
                 $"[DamageBus] Applied {appliedCount} damage event(s) this frame.",
                 LogLevel.Info, timestamp, category: LogCategory.Combat);
+    }
+
+    private void RequestFullTier(Entity entity, TierPromotionReason reason)
+    {
+        if (!tierPromotionRequestLookup.HasComponent(entity))
+            return;
+        tierPromotionRequestLookup[entity] = new TierPromotionRequest { reason = reason };
+        tierPromotionRequestLookup.SetComponentEnabled(entity, true);
     }
 
     // Brawls are drunk flavour and must never kill (LH-D14).

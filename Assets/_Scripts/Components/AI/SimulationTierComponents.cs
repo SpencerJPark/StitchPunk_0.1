@@ -22,6 +22,8 @@ public struct CrowdAgent : IComponentData, IEnableableComponent
     public Entity spotEntity;
     public int spotId;
     public float secondsUntilNextDecision;
+    // One PathRequest per leg: the routers switch the request bit off when they take it, so the bit cannot say "already asked".
+    public bool hasIssuedPathForThisLeg;
 }
 
 public struct TierPromotionRequest : IComponentData, IEnableableComponent

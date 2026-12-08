@@ -19,7 +19,7 @@ public class SimulationTierSettingsSO : ScriptableObject
     public float hostilePromotionRadiusMetres = 25f;
     public float talkApproachRadiusMetres = 12f;
     public float talkApproachChancePerScan = 0.01f;
-    public float cameraPullInDamageFractionOfMaxHealth = 0.25f;
+    public float cameraPullInDamageFractionOfMaxHealth = 0.2f;
     public float cameraPullInDamageWindowSeconds = 8f;
     public bool pullInOnAttack = true;
     public bool pullInOnTalkApproach = true;
