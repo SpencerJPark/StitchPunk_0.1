@@ -69,7 +69,7 @@ namespace DotsAnimationToolkit.Editor
             headerActions.Add(buildButton);
             Add(headerRow);
 
-            emptyHint = ToolkitChrome.MakeHint("Pick or create a sheet assembly to pose its parts.");
+            emptyHint = ToolkitChrome.MakeHint("Pick or create an assembly to pose its parts.");
             Add(emptyHint);
 
             partScroll = new ScrollView { name = "sheet-assembly-part-scroll" };

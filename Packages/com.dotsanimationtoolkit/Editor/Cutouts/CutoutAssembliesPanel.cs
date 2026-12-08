@@ -74,9 +74,14 @@ namespace DotsAnimationToolkit.Editor
             // Left to right is the order of work: the cutouts to drag in, then the two things built from them.
             sidebar = new CatalogSidebarElement { name = "assemblies-sidebar" };
             sidebar.AddMode(CutoutsModeName, "Cutouts", cutoutCatalog, cutoutCatalog.HeaderActions);
-            sidebar.AddMode(SheetsModeName, "Sheets", sheetAssemblyList, sheetAssemblyList.HeaderActions);
-            sidebar.AddMode(AssembliesModeName, "Assemblies", assemblyList, assemblyList.HeaderActions);
-            sidebar.SetMode(AssembliesModeName);
+            sidebar.AddMode(SheetsModeName, "Assemblies", sheetAssemblyList, sheetAssemblyList.HeaderActions);
+            // The older rig-built kind is being folded into the one above; its list shows only while a project still has some.
+            if (AssetDatabase.FindAssets("t:CutoutAssemblyAsset").Length > 0)
+            {
+                sidebar.AddMode(AssembliesModeName, "Rigged (old)", assemblyList, assemblyList.HeaderActions);
+            }
+
+            sidebar.SetMode(SheetsModeName);
 
             VisualElement centreColumn = ToolkitChrome.MakeColumn("assemblies-centre-column");
             centreColumn.AddToClassList("toolkit-column--flush");
@@ -340,7 +345,7 @@ namespace DotsAnimationToolkit.Editor
                 ShowAssembly(null);
             }
 
-            SetStatus("Deleted sheet assembly", ToolkitStatusTone.Ok);
+            SetStatus("Deleted assembly", ToolkitStatusTone.Ok);
         }
 
         private static FlipbookAsset FindDraggedFlipbook()

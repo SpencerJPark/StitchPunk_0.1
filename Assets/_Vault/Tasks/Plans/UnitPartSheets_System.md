@@ -517,6 +517,29 @@ Owner feedback after first use (10 parts posed, eyes, eyebrows and mouth include
   frame vectors for the preview only. The eye sheet still shows 5 looks of 12 with 4 layers over (UPS-Q7).
 
 
+### Owner call 2026-12-07: one assembly, not two pipelines (UPS-D9)
+
+The owner ruled that "Assemblies" (cutout meshes on a rig) and "Sheets" (flipbook quads placed by a table) are one idea and must be one tool. Settled, do not re-ask:
+
+- **One kind, called Assembly.** Its parts come from cutouts, so a part keeps its trimmed shape (less overdraw), and the shader still places and textures each part from the table (looks, states, per-view poses, colours, light).
+- **The number of views is per assembly:** 1, 2, 6 or 8. Six is not a rule. A one-view assembly is a fixed stack.
+- **The eye sheet is 2 drawings by 32 states, one look (answers UPS-Q7).** Blink runs and special eyes are states; a character gets a start state; named state runs come with the animated-slots phase.
+- **The pipeline reads left to right in every sidebar:** Images, Textures, Flipbooks (Textures tab); Textures, Flipbooks, Cutouts (Cutouts tab); Cutouts, Assemblies (Assemblies tab). A flipbook is only made by hand.
+
+Facts found while answering (2026-12-07): the project holds no `CutoutAssemblyAsset` at all, only `MaleHead_SheetAssembly`; views are already a list, only `FacingCount = 6` is fixed (`SheetAssemblyAsset`, `PartSheetSet`, the facing picker); the built mesh is one unit quad a slot (`PartSheetBuilder.BuildUnitQuadMeshInMemory`); every existing cutout points at a bare array, not a flipbook; the merged writer refuses only atlas-cell flipbooks (`CutoutAsset.IsSheetFlipbook`), not array flipbooks.
+
+**Build order (M phases, after the owner finishes posing the head; poses carry over):**
+
+| Phase | What | Done when |
+|---|---|---|
+| M1 | Sidebar shows Cutouts, Assemblies. The rig-built list shows only if a project still has such assets. **Built 2026-12-07.** | Capture of the sidebar |
+| M2 | Views per assembly: a count of 1, 2, 6 or 8 on the assembly, the facing picker draws that many, the table and the facing map follow, the game reads the count. | Head still draws the same; a 1-view and an 8-view test assembly build |
+| M3 | A part remembers its cutout. Build writes each part's trimmed outline into the mesh (vertex = position inside the part's unit square, plus the slot number) in place of a unit quad; the shader maps that square through the table as it does now. Canvas outlines show the trimmed shape. | Same picture, fewer pixels drawn; overdraw measured before and after |
+| M4 | Fold the rig build in as a build choice of the one asset (for limbs that need bones), then delete `CutoutAssemblyAsset`, its canvas, inspector and writers. | No second asset type left in the package |
+| M5 | **Bendable part (owner ask 2026-12-07):** one cutout, such as a whole arm or leg drawn as a single piece, gets joints placed along it on the canvas and becomes a skinned mesh that bends, instead of being cut into upper and lower pieces. Needs inner vertices along the limb, a weight a vertex, and a way for the part to follow bones; where it sits against the table-driven parts is the open design question for this phase. | An arm drawn as one image bends at the elbow in the preview |
+
+M3 keeps the shader change small: a unit quad is the special case where the outline is the square's four corners, so the table and every per-part value stay as they are.
+
 ## Open decisions
 
 - [x] **UPS-Q1** Owner, 2026-12-07: 16 slots and 8 sheets per object is the right size. Do not raise either.

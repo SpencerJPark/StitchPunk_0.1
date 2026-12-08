@@ -30,7 +30,7 @@ namespace DotsAnimationToolkit.Editor
             HeaderActions = ToolkitChrome.MakeIconSquareRun("sheet-assembly-list-actions");
             HeaderActions.AddToClassList("toolkit-pane-actions");
             Button newAssemblyButton = ToolkitChrome.MakeIconSquare(
-                CreateNewAssembly, "d_Toolbar Plus", "New sheet assembly: a character part posed from flipbook sheets");
+                CreateNewAssembly, "d_Toolbar Plus", "New assembly: a character part built from cutouts and posed for each view");
             newAssemblyButton.name = "sheet-assembly-list-new-button";
             HeaderActions.Add(newAssemblyButton);
 
@@ -80,7 +80,7 @@ namespace DotsAnimationToolkit.Editor
             List<SheetAssemblyAsset> assemblies = ScanProjectAssemblies();
             if (assemblies.Count == 0)
             {
-                Label emptyLabel = new Label("No sheet assemblies yet");
+                Label emptyLabel = new Label("No assemblies yet");
                 emptyLabel.AddToClassList("toolkit-list-row__meta");
                 assemblyRowContainer.Add(emptyLabel);
                 return;
@@ -170,7 +170,7 @@ namespace DotsAnimationToolkit.Editor
         private void DeleteAssembly(SheetAssemblyAsset assembly)
         {
             if (!EditorUtility.DisplayDialog(
-                    "Delete sheet assembly",
+                    "Delete assembly",
                     "Delete '" + assembly.name + "'? The flipbooks it uses are not deleted.",
                     "Delete",
                     "Cancel"))
