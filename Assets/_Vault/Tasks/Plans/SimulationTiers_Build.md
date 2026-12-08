@@ -74,7 +74,7 @@ None of these blocks the build. Each is one field on the settings asset the owne
 | | Setting | Default |
 |---|---|---|
 | ST-Q1 | `maximumFullUnits`; district quotas are per-district data | 40 |
-| ST-Q2 | answered by the owner 2026-12-08: only hits on the player or the caravan pull the camera in, never hits on minions. `hitsOnPlayerBeforeCameraPullIn`, `hitsOnCaravanBeforeCameraPullIn` | 1, 1 |
+| ST-Q2 | answered by the owner 2026-12-08: only hits on the player or the caravan pull the camera in, never hits on minions, and it is damage based: about three melee hits or one bullet. `cameraPullInDamageFractionOfMaxHealth`, `cameraPullInDamageWindowSeconds` | set from weapon data (see section 5), 8 |
 | ST-Q4 | `pullInOnAttack`, `pullInOnTalkApproach`. Both automatic; a prompt needs HUD work and is not in this run | true, true |
 | ST-Q5 | Not built. How far units are drawn belongs to Big World "L4 units and crowd" | n/a |
 
@@ -201,7 +201,7 @@ public struct WitnessEvents : IComponentData
 {
     public NativeList<WitnessEvent> events;
 }
-public struct WitnessEvent { public Entity victim; public Entity attacker; public float3 position; public bool wasLethal; }
+public struct WitnessEvent { public Entity victim; public Entity attacker; public float3 position; public int damageAmount; public bool wasLethal; }
 
 // Singleton, saved. 4096 bytes holds about 120 hero slots.
 public struct PopulationSnapshot : IComponentData, IPersist
@@ -279,8 +279,8 @@ public struct CitizenRoleLibraryBlob { public BlobArray<CitizenRoleBlob> roles; 
 | `crowdPromotionScanIntervalSeconds` | 0.5 | |
 | `hostilePromotionRadiusMetres` | 25 | |
 | `talkApproachRadiusMetres`, `talkApproachChancePerScan` | 12, 0.01 | |
-| `hitsOnPlayerBeforeCameraPullIn` | 1 | |
-| `hitsOnCaravanBeforeCameraPullIn` | 1 | The target has the `Caravan` component (`Components/Structures/CaravanComponents.cs`). Hits on minions never pull the camera in |
+| `cameraPullInDamageFractionOfMaxHealth` | set by T3.4 | Damage taken by the player (or by the caravan, each counted on its own) inside the window, as a share of its `Health.healthAmountMax`. T3.4 reads the melee attack and gun `damageAmount` values and picks the default so three ordinary melee hits or one bullet cross it and two melee hits do not; if no value satisfies both, the bullet rule wins and the log says so |
+| `cameraPullInDamageWindowSeconds` | 8 | Damage older than this is forgotten. The caravan is the entity with the `Caravan` component (`Components/Structures/CaravanComponents.cs`). Hits on minions never count |
 | `pullInOnAttack`, `pullInOnTalkApproach` | true, true | |
 | `fillerRecycleDelaySeconds` | 20 | Out of view and beyond the Puppet radius this long |
 | `heroReplacementDelayDays`, `heroReplacementRandomExtraDays` | 2, 1 | |
@@ -364,7 +364,7 @@ Orchestrator: Editor pass, then capture the Game view at Mix01 0, 0.5 and 1 with
 | T3.1 | edit `Components/AI/SpatialHashRegistry.cs`, edit `Systems/GameManagerSystemGroup/InteractionSpatialHashSystem.cs` | PlayMode: a living unit at a known position is found in `unitCells` under `GetCell(position)`; a dead one is not. This is `CrowdScaleAwareness_System.md` phase 1 |
 | T3.2 `[P]` | new `Systems/CrowdLifeSystemGroup/CrowdActivitySystem.cs`, new `Tests/PlayMode/CrowdActivityTests.cs` | a Crowd unit with `StandStill` issues no `PathRequest`; one with `WalkToDestination` issues exactly one over 100 updates and picks a new waypoint from `waypointCells` on arrival |
 | T3.3 `[P]` | new `Systems/UtilityAISystemGroup/UtilityAwarenessSystemGroup/CrowdPromotionScanSystem.cs`, new `Tests/PlayMode/CrowdPromotionScanTests.cs` | a Crowd unit whose `AttackFaction` holds `Player` inside `hostilePromotionRadiusMetres` gets `TierPromotionRequest { HostileNearPlayer }`; one outside does not; a friendly one never does at chance 0 |
-| T3.4 `[P]` | new `Systems/CrowdLifeSystemGroup/CameraAttentionSystem.cs`, new `Tests/PlayMode/CameraAttentionTests.cs` | one `WitnessEvent` whose victim is the player creates one `CameraAttentionRequest { PlayerAttacked }`; one whose victim has `Caravan` creates one `{ CaravanAttacked }`; any number of hits on minions creates none |
+| T3.4 `[P]` | new `Systems/CrowdLifeSystemGroup/CameraAttentionSystem.cs`, new `Tests/PlayMode/CameraAttentionTests.cs` | damage on the player below the threshold creates no `CameraAttentionRequest`; crossing it inside the window creates one `{ PlayerAttacked }`; the same damage spread wider than the window creates none; the caravan (`Caravan`) is counted on its own and gives `{ CaravanAttacked }`; any damage to minions creates none. `WitnessEvent` gains `public int damageAmount;` |
 | T3.5 `[P]` | edit `MonoBehaviours/StrategicRigDriver.cs` | none. Consumes `CameraAttentionRequest`: sets the strategic target off through the same call the zoom input uses (find the writer of `StrategicZoomState.IsStrategicTarget`), honouring the two settings, then destroys the entity |
 | T3.6 `[P]` | edit `Memories/Code/Systems_AI.md`, edit `Memories/Code/Contracts.md` | none. Tier section, the two new requests, the `WitnessEvents` list |
 | T3.7, T3.8 `[P]` | `EnemyAwarenessSystem.cs` / `SocialAwarenessSystem.cs`, one each | only if M3 says so; A/B per `CrowdScaleAwareness_System.md` section 10 |
