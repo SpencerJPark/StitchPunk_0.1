@@ -40,6 +40,7 @@ set:
 | `cellSize` / `layerHeight` | World-unit size of one cell / vertical distance between layers. |
 | `wallLayerMask` / `heavyLayerMask` / `groundLayerMask` | Physics `LayerMask`s the grid samples against — walls block pathing entirely, "heavy" cells cost more, `groundLayerMask` is what `UnitGravitySystem` raycasts down onto. |
 | `crowdFlowFieldThreshold` / `crowdTargetRadius` | When this many A* agents head for targets within `crowdTargetRadius` of each other, their requests become one shared flow field; below it they return to A*. `0` turns the switch off. Default 8 agents within 4 m. |
+| `crowdMinimumTravelDistance` | An agent closer to its target than this stays on A* even inside a crowd, because a flow field searches the whole grid. Default 20 m; `0` turns the minimum off. |
 | `wallCost` / `heavyCost` / `defaultCost` | Byte cost-map values. `wallCost` doubles as the "impassable" sentinel every pathfinding/flow-field comparison in the package checks against — pick a value nothing else would realistically produce (`byte.MaxValue` by default). |
 
 **The grid is positioned by the authoring GameObject's transform.** With

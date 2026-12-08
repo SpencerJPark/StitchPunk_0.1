@@ -38,6 +38,10 @@ namespace DotsMovementToolkit.Authoring
         [Tooltip("World distance within which two agents' targets count as the same spot.")]
         public float crowdTargetRadius = 4f;
 
+        [Min(0f)]
+        [Tooltip("An agent closer to its target than this stays on A* even in a crowd; a flow field searches the whole grid, which is wasted on a short walk. 0 turns the minimum off.")]
+        public float crowdMinimumTravelDistance = 20f;
+
         [Min(0)]
         [Tooltip("Flow fields kept alive at once; each costs width x height x 12 bytes (50 maps on a 500 x 500 grid is 150 MB). 0 uses the default of 50.")]
         public int flowFieldMapCount = 0;
@@ -126,6 +130,7 @@ namespace DotsMovementToolkit.Authoring
                     defaultCost = authoring.defaultCost,
                     crowdFlowFieldThreshold = authoring.crowdFlowFieldThreshold,
                     crowdTargetRadius = authoring.crowdTargetRadius,
+                    crowdMinimumTravelDistance = authoring.crowdMinimumTravelDistance,
                     flowFieldMapCount = authoring.flowFieldMapCount,
                     externalCostRegions = authoring.externalCostRegions,
                 });

@@ -312,3 +312,26 @@ Entry 11's figures without a crowd were 730 draws / 1.57 M at mix 0.3 and about 
 **Crowd key for the build (`CrowdStressSpawner`, development builds and Editor):** `[` clones 250 citizens in front of the player and writes frame times per crowd size to `persistentDataPath/perf/crowd_<date>.tsv`. Checked in the Editor (two batches, 508 units, file written). Owner steps added to `Spencer/BuildPerformanceTest.md`.
 
 **Open:** the build run (no-crowd, then crowd); then, judged on its numbers, the four sync points above, `UnitMoverJob`'s sweep, and the flow-field search rate.
+
+## Entry 15: crowd routing made cheaper (2026-12-07 late)
+
+Same ladder as entry 14 (same clones, same spot, Editor in the background), after two changes in `com.dotsmovementtoolkit`:
+
+1. **A trip under 20 m stays on A\*** (`NavGridSettings.crowdMinimumTravelDistance`, new, 0 = off). The crowd switch was sending every short wander through a whole-grid flow-field search.
+2. **`AStarSearch.FindNodePath` pays for the nodes it visits.** Turning (1) on alone made things far worse, 193 ms a frame at 300 units with 130 ms in the follower group, and that exposed it: each request allocated and cleared three arrays the size of the grid (250,000 nodes). It keeps visited nodes in a hash map now. Same algorithm, same paths; the package's 19 EditMode tests pass.
+
+| Units | Frame median before | After | `SimulationSystemGroup` before | After | Movement before | After |
+|---|---|---|---|---|---|---|
+| 300 | 41.1 ms | 25.9 | - | 14.4 | - | 2.8 |
+| 1,000 | 51.2 | 42.8 | - | 28.9 | - | 9.6 |
+| 2,000 | 83.4 | 67.4 | 61.9 | 57.5 | 28.8 | 26.6 |
+
+- Routing at 2,000 went from 15.5 ms to 1.2 ms. Part of that moved into the follower group (11.4 ms), which is now where the wait for `AStarPathJob` lands.
+- Also in the commit: the flow-field search's inner loop without a normalize and vector bounds test per relaxed cell (same field out; not measured by itself).
+- Tried and dropped: skipping `UnitMoverJob`'s turn check for a collider that is round about its vertical axis. The unit capsule lies along Z, 0.67 m ahead of the pivot (owner change, see `Systems_Movement.md`), so it never applies to a citizen.
+
+**What is left at 2,000, and why the Editor cannot rank it.** Summed over threads, `UnitMoverJob` is 6.8 ms, `AStarPathJob` 5.6 and `UnitGravityJob` 2.3 a frame, yet the main thread waits 13.6 ms on the first and 11.4 on the second. Jobs of that size should finish in a millisecond or two across 19 workers. My reading, not proven: Windows runs a background process's worker threads on the efficiency cores at low priority, so every parallel wait measured with the Editor unfocused is inflated. That would also explain entry 14's "3 workers as fast as 19". The build run decides it.
+
+**Not watched:** nobody has looked at how a crowd on A* moves compared with one on a shared field; the clones did leave the spawn grid and walk off.
+
+**Open:** the build run; then `UnitMoverJob`'s sweep, how often a wandering unit asks for a new path, and the four sync points from entry 14, in whatever order the build's numbers give.

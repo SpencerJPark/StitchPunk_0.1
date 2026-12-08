@@ -336,6 +336,8 @@ public struct CalculateFlowFieldJob : IJob
     [NativeDisableParallelForRestriction]
     public NativeArray<float2> vectors;
 
+    private const float DiagonalUnitComponent = 0.70710678f;
+
     public void Execute()
     {
         // Validate target
@@ -365,41 +367,41 @@ public struct CalculateFlowFieldJob : IJob
             int currentLocalIndex = queue[queueHead++];
             if (queueHead >= cellsPerLayer) queueHead = 0;
             
-            int2 currentPos = NavGridSystem.GetGridPositionFromIndex(currentLocalIndex, width);
-            int currentGlobalIndex = flowFieldIndex * cellsPerLayer + currentLocalIndex;
-            int currentBestCost = bestCosts[currentGlobalIndex];
-            
-            // Check all 8 neighbors
+            int currentX = currentLocalIndex % width;
+            int currentY = currentLocalIndex / width;
+            int fieldStart = flowFieldIndex * cellsPerLayer;
+            int currentBestCost = bestCosts[fieldStart + currentLocalIndex];
+
+            // The innermost loop of a whole-grid search: plain integer bounds tests and no normalize per relaxed cell.
             for (int dy = -1; dy <= 1; dy++)
             {
+                int neighborY = currentY + dy;
+                if ((uint)neighborY >= (uint)height) continue;
+
                 for (int dx = -1; dx <= 1; dx++)
                 {
                     if (dx == 0 && dy == 0) continue;
-                    
-                    int2 neighborPos = currentPos + new int2(dx, dy);
-                    
-                    if (!NavGridSystem.IsValidGridPosition(neighborPos, width, height))
-                        continue;
-                    
-                    int neighborLocalIndex = NavGridSystem.CalculateIndex(neighborPos, width);
+
+                    int neighborX = currentX + dx;
+                    if ((uint)neighborX >= (uint)width) continue;
+
+                    int neighborLocalIndex = neighborY * width + neighborX;
                     byte neighborCost = costs[neighborLocalIndex];
-                    
+
                     if (neighborCost == wallCost)
                         continue;
-                    
-                    // Diagonal costs more
-                    int moveCost = (dx != 0 && dy != 0) ? 14 : 10;
-                    moveCost *= neighborCost;
-                    
-                    int newBestCost = currentBestCost + moveCost;
-                    int neighborGlobalIndex = flowFieldIndex * cellsPerLayer + neighborLocalIndex;
-                    
+
+                    bool isDiagonal = dx != 0 && dy != 0;
+                    int newBestCost = currentBestCost + (isDiagonal ? 14 : 10) * neighborCost;
+                    int neighborGlobalIndex = fieldStart + neighborLocalIndex;
+
                     if (newBestCost >= bestCosts[neighborGlobalIndex])
                         continue;
-                    
+
                     bestCosts[neighborGlobalIndex] = newBestCost;
-                    vectors[neighborGlobalIndex] = math.normalizesafe(new float2(-dx, -dy));
-                    
+                    float directionLength = isDiagonal ? DiagonalUnitComponent : 1f;
+                    vectors[neighborGlobalIndex] = new float2(-dx * directionLength, -dy * directionLength);
+
                     queue[queueTail++] = neighborLocalIndex;
                     if (queueTail >= cellsPerLayer) queueTail = 0;
                 }

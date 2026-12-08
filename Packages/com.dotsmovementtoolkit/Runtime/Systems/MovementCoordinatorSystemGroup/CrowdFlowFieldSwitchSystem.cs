@@ -2,6 +2,7 @@ using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.Transforms;
 
 namespace DotsMovementToolkit
 {
@@ -46,6 +47,7 @@ public partial struct CrowdFlowFieldSwitchSystem : ISystem
             hordeMembershipLookup = hordeMembershipLookup,
             threshold = gridSettings.crowdFlowFieldThreshold,
             targetRadiusSquared = gridSettings.crowdTargetRadius * gridSettings.crowdTargetRadius,
+            minimumTravelDistanceSquared = gridSettings.crowdMinimumTravelDistance * gridSettings.crowdMinimumTravelDistance,
         }.ScheduleParallel(state.Dependency);
     }
 
@@ -83,8 +85,9 @@ public partial struct CrowdFlowFieldSwitchJob : IJobEntity
     [ReadOnly] public ComponentLookup<HordeMembership> hordeMembershipLookup;
     public int threshold;
     public float targetRadiusSquared;
+    public float minimumTravelDistanceSquared;
 
-    public void Execute(Entity entity, ref PathRequest pathRequest, ref PathfindingAgent agent)
+    public void Execute(Entity entity, ref PathRequest pathRequest, ref PathfindingAgent agent, in LocalTransform transform)
     {
         if (CrowdFlowFieldSwitchSystem.IsHordeMember(hordeMembershipLookup, entity))
             return;
@@ -92,6 +95,14 @@ public partial struct CrowdFlowFieldSwitchJob : IJobEntity
             || (pathRequest.requestedMode == PathfindingMode.FlowField && agent.crowdFlowFieldActive);
         if (!isSwitchCandidate)
             return;
+
+        // 300 milling citizens measured 5 to 7 ms a frame of whole-grid searches for walks of a few metres.
+        if (math.distancesq(transform.Position.xz, pathRequest.targetPosition.xz) < minimumTravelDistanceSquared)
+        {
+            agent.crowdFlowFieldActive = false;
+            pathRequest.requestedMode = PathfindingMode.AStar;
+            return;
+        }
 
         int agentsSharingTarget = 0;
         for (int targetIndex = 0; targetIndex < crowdTargets.Length; targetIndex++)

@@ -29,6 +29,8 @@ namespace DotsMovementToolkit
         // once there are at least crowdFlowFieldThreshold of them. 0 turns the switch off.
         public int crowdFlowFieldThreshold;
         public float crowdTargetRadius;
+        // A trip shorter than this stays on A*: a whole-grid field search to walk a few metres costs more than the short path. 0 = no minimum.
+        public float crowdMinimumTravelDistance;
 
         // Flow fields kept alive at once; each costs width * height * 12 bytes, so a big grid wants few. 0 = FlowFieldSystem default.
         public int flowFieldMapCount;
