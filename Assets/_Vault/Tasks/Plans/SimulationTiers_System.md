@@ -349,6 +349,32 @@ from its schedule, the members are Crowd tier with `CrowdActivity.FollowShepherd
 Designers place a `CrowdGroupAuthoring` (member count, schedule archetype, home district); town generation
 places them too.
 
+### 5.4a Angry mobs (owner, 2026-12-08)
+
+Owner: "humans can form angry mobs (citizens and soldiers and police), they then should also drop down to
+more simple ai and try to storm you out of town. They will move with a flow field in a group and throw rocks,
+shoot, attack, wave torches and pitch forks... but they form a mob."
+
+**ST-D10. A mob is one horde with one simple brain.**
+
+- **Forming** (my call, the owner has not said what sets one off): each district keeps an outrage number.
+  Witnessed violence by the player or a minion inside the district raises it (a kill far more than a hit), it
+  drains over time, and when it crosses a threshold the humans near the last incident form a mob. Story NPCs,
+  minions and anyone panicking at a zombified relative never join. Who can join is a faction list (Citizens,
+  Army today), so soldiers and police join as soon as those units exist.
+- **Simple AI.** A member's brain is swapped (`SwapBrainRequest`) to a small mob brain: close on the target,
+  attack at range if it has a ranged attack, attack in melee. No needs, no schedule, no talk. Under ST-D2 the
+  small brain weighs little, so a whole mob fits inside the Full budget.
+- **Moving.** The mob is a package `Horde`. Its target is the player's position, refreshed on a timer, and the
+  members follow the shared flow field. Nobody in it paths alone.
+- **Weapons.** Soldiers and police use what they carry. An unarmed citizen is handed one improvised weapon on
+  joining from a settings list (rock to throw, torch, pitchfork).
+- **Ending.** The mob wants the player out of town: it disbands when the player has been outside the district
+  for a while, or breaks when enough of it has died. Members get their old brain back, leave the horde, lose
+  their hostility and walk home; outrage resets.
+- **Not here:** torch, pitchfork and rock art and clips (placeholders), chants and crowd sound, a mob that
+  follows the player out of town, mobs fighting other factions.
+
 ### 5.5 Placement
 
 Spots are placed by Feature Placement placers and by village generation in World Features, with hand
@@ -449,3 +475,5 @@ The owner's:
 - [ ] **ST-Q5** Should units be hidden entirely at extreme zoom (the Big World answer "fade units when too
   far, for now"), which would make the Crowd tier there invisible? *Recommend: fade lone units, keep groups
   and vendors visible so a town reads as alive.*
+- [ ] **ST-Q6** What sets a mob off, and how big is it? *Built as settings on: district outrage from
+  witnessed kills and hits by the player or minions, threshold about three kills, at most 30 members.*

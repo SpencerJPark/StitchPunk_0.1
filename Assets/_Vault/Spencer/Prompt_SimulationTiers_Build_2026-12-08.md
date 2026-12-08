@@ -14,7 +14,7 @@ build spec's section 2 was checked against the code that day.
 (immortal, mostly still), a few hero units with a home and a job, everyone else recycled filler with a
 re-rolled look; roles such as shopper and fisherman with per-district quotas the city fills by itself; a dead
 hero is replaced after about two days and its family moves out and is replaced whole; a family member who
-sees you kill one of theirs turns hostile; a zombified relative makes them panic; the camera pulls in only for damage to the player or the caravan (about three melee hits or one bullet), never minions. "It doesn't need to be a
+sees you kill one of theirs turns hostile; a zombified relative makes them panic; the camera pulls in only for damage to the player or the caravan (about three melee hits or one bullet), never minions; the cap on full brains is a budget weighted by brain complexity and minions hold no slot; humans can form an angry mob (one horde on a flow field with a small swapped-in brain) that storms the player out of town (Wave 7b). "It doesn't need to be a
 perfect simulation." Do not re-ask any of it. The remaining open questions are built as settings on the
 recommended values (build spec section 3).
 
@@ -24,7 +24,7 @@ recommended values (build spec section 3).
    (`/worktree-run`).
 2. **Wave 0, measure.** 300 citizens, normal and far view, per-system times into `Performance.md` and the
    build log. This decides whether Wave 4 and tasks T3.7 and T3.8 are built. No game code in this wave.
-3. **Waves 1 to 7** as written. One `worker` per task, at most two files each, the pinned surface from
+3. **Waves 1 to 7b** as written (7b, angry mobs, opens with a `verifier` task whose findings can re-scope it). One `worker` per task, at most two files each, the pinned surface from
    section 4 pasted into its brief, `python Tools/devloop/devloop.py gate <assembly>` before its report. Every
    `[P]` task in a wave is spawned together. Gate once per wave, run the wave's fixtures, prove each new
    fixture fails with its fix reverted, commit with explicit paths, push.

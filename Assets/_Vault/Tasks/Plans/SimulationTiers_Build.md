@@ -74,6 +74,7 @@ None of these blocks the build. Each is one field on the settings asset the owne
 | | Setting | Default |
 |---|---|---|
 | ST-Q1 | `maximumFullBrainCost` (owner is for the cap, and asked that brain complexity count); district quotas are per-district data | 40 |
+| ST-Q6 | what sets a mob off and how big: `mobFormsAtOutrage`, `outragePerKill`, `outragePerHit`, `maximumMobSize` (Wave 7b) | 3, 1, 0.1, 30 |
 | ST-Q2 | answered by the owner 2026-12-08: only hits on the player or the caravan pull the camera in, never hits on minions, and it is damage based: about three melee hits or one bullet. `cameraPullInDamageFractionOfMaxHealth`, `cameraPullInDamageWindowSeconds` | set from weapon data (see section 5), 8 |
 | ST-Q4 | `pullInOnAttack`, `pullInOnTalkApproach`. Both automatic; a prompt needs HUD work and is not in this run | true, true |
 | ST-Q5 | Not built. How far units are drawn belongs to Big World "L4 units and crowd" | n/a |
@@ -442,6 +443,46 @@ unit, stop that part, log it in section 9, and leave heroes re-rolled on load.
 | T7.1 | new `Authoring/AI/CrowdGroupAuthoring.cs`, new `Systems/SpawnInitSystemGroup/CrowdGroupInitSystem.cs` | PlayMode: a group of 6 becomes one `Horde` with 6 `HordeMemberBuffer` entries through `HordeUtils.CreateHorde` and `JoinHorde` |
 | T7.2 | edit `CrowdActivitySystem.cs` | a shepherd's new destination is written to `Horde.targetPosition` with `needsPathUpdate`; members with `FollowShepherd` issue no `PathRequest` of their own |
 
+### Wave 7b. Angry mobs (design doc 5.4a; does not need Wave 7)
+
+Pinned for this wave (paste into every brief):
+
+```csharp
+// Data/Enums/UnitType.cs: append `MobMember` to UnitType (append only, assets serialize the int)
+// Components/AI/PopulationComponents.cs
+public struct DistrictOutrage : IComponentData { public float outrage; public float3 lastIncidentPosition; public Entity mobHordeEntity; public int membersAtFormation; public float secondsPlayerHasBeenOutside; }
+public struct MobMember : IComponentData, IEnableableComponent { public Entity districtEntity; public UnitType unitTypeBeforeMob; public bool wasGivenWeapon; }
+// Utils/MobRules.cs  (pure)
+public static class MobRules
+{
+    public static float OutrageAfterIncident(float outrage, bool wasLethal, float outragePerKill, float outragePerHit);
+    public static float OutrageAfterDecay(float outrage, float deltaSeconds, float outrageDecayPerSecond);
+    public static bool ShouldBreak(int membersAlive, int membersAtFormation, float breakWhenFractionDead);
+}
+```
+
+Settings added to `SimulationTierSettingsSO`: `mobFormsAtOutrage` 3, `outragePerKill` 1, `outragePerHit` 0.1,
+`outrageDecayPerSecond` 0.01, `mobRecruitRadiusMetres` 30, `maximumMobSize` 30, `mobTargetRefreshSeconds` 2,
+`mobDisbandAfterPlayerOutsideSeconds` 20, `mobBreakWhenFractionDead` 0.5, `mobJoinFactions`
+(`Citizens`, `Army`), `mobImprovisedWeaponItems` (list of item SOs, may be empty).
+
+| Task | Files | Fixture |
+|---|---|---|
+| T7b.0 | `verifier`, no edits | Reports with file:line, for section 2: what `SwapBrainSystem` changes besides `UtilityBrain.unitType` and whether swapping back is lossless; how a unit is handed and equipped with an item at run time (grep how `Bandit` gets its weapon; `ItemAttachSystem`); how T6.8 added and can remove an `AttackFaction` entry; whether `HordeUtils.LeaveHorde` restores solo pathing. A finding that blocks a task below is logged and that task is re-scoped, not guessed |
+| T7b.1 `[P]` | edit `Data/Enums/UnitType.cs`, edit `Components/AI/PopulationComponents.cs` | none (data). `MobMember` is baked disabled by T7b.2 |
+| T7b.2 `[P]` | new `Utils/MobRules.cs`, new `Tests/MobRulesTests.cs` | a kill adds `outragePerKill`, a hit `outragePerHit`; decay never goes below 0; `ShouldBreak` is true at exactly half dead with 0.5 |
+| T7b.3 | edit `Data/SOs/SimulationTierSettingsSO.cs` (+ its authoring blob fields), edit `Utils/UnitBakingUtil.cs` | none. Bakes `MobMember` disabled beside `HouseholdGrudge`; `DistrictOutrage` is added in `DistrictAuthoring`'s baker by the orchestrator |
+| T7b.4 | new `Systems/CombatSystemGroup/CombatReactionSystemGroup/MobFormationSystem.cs`, new `Tests/PlayMode/MobFormationTests.cs` | `[UpdateAfter(typeof(HouseholdWitnessSystem))]`. Reads `WitnessEvents` whose attacker is the player or has `PlayerUnitBrain` enabled and whose position is inside a `District`. Fixture: two kills leave no mob, a third forms one; members are only units of a `mobJoinFactions` faction inside the radius, never `Immortal`, `Dead`, enabled `PlayerUnitBrain`, or already `MobMember`; never more than `maximumMobSize`; each member has `MobMember` enabled, `SwapBrainRequest { MobMember }`, an `AttackFaction { Player }` entry, `TierPromotionRequest { HostileNearPlayer }`, and is in one `Horde` made with `HordeUtils.CreateHorde` and `JoinHorde` (these take an `EntityManager`: do the structural part on the main thread after the job, as Wave 7's T7.1 does) |
+| T7b.5 `[P]` | new `Systems/CrowdLifeSystemGroup/MobSteeringSystem.cs`, new `Tests/PlayMode/MobSteeringTests.cs` | every `mobTargetRefreshSeconds` writes the `TerrainNavFocus` position to the mob's `Horde.targetPosition` with `needsPathUpdate`; no member has a `PathRequest` of its own enabled by this system; outrage decays only while the district has no mob |
+| T7b.6 `[P]` | new `Systems/CrowdLifeSystemGroup/MobDisbandSystem.cs`, new `Tests/PlayMode/MobDisbandTests.cs` | player outside `District.radiusMetres` for the setting disbands; half the members `Dead` disbands; on disband every living member has `MobMember` disabled, `SwapBrainRequest { unitTypeBeforeMob }`, the `AttackFaction { Player }` entry removed unless `HouseholdGrudge` is enabled, has left the horde, and the district's `outrage` is 0 and `mobHordeEntity` is `Entity.Null` |
+| T7b.7 | edit `MobFormationSystem.cs` | only if T7b.0 found a run-time equip path: a member with no `AvailableAttack` entry is given one random item from `mobImprovisedWeaponItems` and `wasGivenWeapon = true`. Otherwise cut and logged |
+
+Orchestrator after the wave: create the `MobMember` brain asset (three actions copied from the Bandit brain:
+approach the target, ranged attack, melee attack; no need, talk or flee actions) and register it in the brain
+library; placeholder rock, torch and pitchfork items by duplicating an existing thrown and an existing melee
+item, only if T7b.7 was built. Check with the tier markers that a 30-member mob is all green (Full) and note
+its summed brain cost in section 9.
+
 ### Wave 8. Market street, verify, retire (orchestrator)
 
 1. Scene: copy the `CampLoop` scene pair to `Assets/Scenes/MarketStreet.unity` + subscene. One street with
@@ -460,6 +501,8 @@ unit, stop that part, log it in section 9, and leave heroes re-rolled on load.
   data (it is a typed setting).
 - Role-specific look tags; every role rolls from the unit's existing `RandomTagOption` list.
 - Real clips for the new spots (placeholders), town generation placing spots (hand placed in the test scene).
+- For mobs: real torch, pitchfork and rock art and clips, crowd sound, soldier and police unit types (the join
+  rule is a faction list, so they join once they exist), a mob leaving its district.
 - The rest of Damage Reaction. Only its `WitnessEvents` list is introduced, in its own shape.
 
 ## 9. Build log
