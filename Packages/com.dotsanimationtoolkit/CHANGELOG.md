@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   **Shaded** / **Shadow** switches a part.
 - `FlipbookAsset.readMode` (**Read as** on the Flipbooks tab): Colour, Distance field, or Two shapes. Thumbnails and the
   contact sheet draw a distance-field sheet as the shape it holds, and a host reads the mode instead of guessing.
+- **Bake SDF** on the Flipbooks tab: a colour sheet, or images picked in the Images list, bake to a distance-field
+  copy beside the source (`<name>Sdf`), from plain art or from packed masks, at full, half or quarter size. A baked
+  sheet gets a flipbook with the source's layout, read as a distance field.
 - A **State** strip for a part whose sheet has states (blink steps, mouth shapes): click one to preview it.
 
 ### Fixed

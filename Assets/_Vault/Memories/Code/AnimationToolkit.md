@@ -1755,6 +1755,8 @@ Spec and numbers: `Tasks/Verification/A115_MergedVatGroupsAndRagdoll_Spec.md` se
 
 ## Sheet assemblies on the Assemblies tab (0.73.0, 2026-12-07, Unit Part Sheets U2)
 
+**0.74.0, distance fields at the flipbook:** `FlipbookAsset.readMode` (Colour / DistanceFieldLayers / DistanceFieldTwoShapes) is set by "Read as" on the Flipbooks tab; `FlipbookLayerThumbnailCache.GetLayerThumbnail(array, layer, readMode)` resolves a distance field on the CPU (blit to a render texture of the layer's own colour space, read back, sharpen). `FlipbookDistanceFieldBuilder.Bake(path, sourcePixelsPerOutputPixel, sourceIsPackedMasks, out error)` reuses `SignedDistanceFieldMath`; plain art writes fill to R and alpha to A and leaves G and B empty, because a white fill copied into G turns the whole part into the second colour layer. The output importer's `userData` marks it as baked so a re-bake may overwrite it and nothing else.
+
 **0.74.0:** the canvas preview texture needs a depth buffer (24), or parts draw in part order and the list lies. `SheetAssemblyPreviewBar` shows the host's `PreviewOptions` over the canvas; values live in `SheetAssemblyAsset.previewOptionValues`. Lift field = `-depth * 1000`. Equal depths list with the later part on top, as the GPU draws them.
 
 - `Editor/SheetAssemblies/`: `SheetAssemblyAsset` (parts over flipbooks, a pose a view, six facings),

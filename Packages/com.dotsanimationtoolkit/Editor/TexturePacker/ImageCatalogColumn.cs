@@ -56,6 +56,8 @@ namespace DotsAnimationToolkit.Editor
 
         public VisualElement HeaderActions => headerActions;
 
+        public IReadOnlyList<ImageCatalogEntry> SelectedEntries => GetSelectedEntries();
+
         public ImageCatalogColumn()
         {
             name = "image-catalog-column";

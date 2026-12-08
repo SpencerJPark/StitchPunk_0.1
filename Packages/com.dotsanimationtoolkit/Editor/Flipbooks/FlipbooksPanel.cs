@@ -36,6 +36,8 @@ namespace DotsAnimationToolkit.Editor
         private readonly Button bakeButton;
         private readonly Button saveButton;
         private readonly Button makeEditableButton;
+        private readonly Button bakeDistanceFieldButton;
+        private readonly Label statusLabel;
 
         private const string MakeEditableTooltip =
             "Copy every layer out as a PNG frame and make a flipbook you can reorder, rename and bake. The imported array is left untouched.";
@@ -81,6 +83,11 @@ namespace DotsAnimationToolkit.Editor
 
             images = new ImageCatalogColumn();
             images.ImagesActivated += OnImagesActivated;
+            Button bakeImagesDistanceFieldButton = ToolkitChrome.MakeIconSquare(
+                OpenBakeDistanceFieldMenuForSelectedImages, "d_PreTextureAlpha",
+                "Bake the selected images to distance fields. Each is saved beside its image with Sdf in the name.");
+            bakeImagesDistanceFieldButton.name = "flipbooks-images-bake-distance-field";
+            images.HeaderActions.Add(bakeImagesDistanceFieldButton);
 
             // FlipbookCatalogColumn's own options.title is non-empty ("Flipbooks"), so its
             // internal header already carries HeaderActions once; the sidebar mode header renders
@@ -117,6 +124,7 @@ namespace DotsAnimationToolkit.Editor
             previewColumn.Add(preview);
 
             VisualElement previewStatusRow = ToolkitChrome.MakeStatusRow(out Label previewStatusLabel, out _, true);
+            statusLabel = previewStatusLabel;
             previewStatusRow.AddToClassList("flipbooks-status-row");
             ToolkitChrome.SetStatus(previewStatusLabel, FlipbookPreviewElement.DefaultHoverText, ToolkitStatusTone.Neutral);
             preview.HoverTextChanged += hoverText => ToolkitChrome.SetStatus(previewStatusLabel, hoverText, ToolkitStatusTone.Neutral);
@@ -174,6 +182,11 @@ namespace DotsAnimationToolkit.Editor
             // which left the badge floating mid-header.
             headerActions.Add(infoLabel);
             headerActions.Add(makeEditableButton);
+            bakeDistanceFieldButton = ToolkitChrome.MakeSecondaryAction(
+                OpenBakeDistanceFieldMenuForLoadedFlipbook, "d_PreTextureAlpha",
+                "Bake this sheet to a distance-field copy beside it, with the same layout. The copy opens when it is done.", "Bake SDF");
+            bakeDistanceFieldButton.name = "flipbooks-bake-distance-field-button";
+            headerActions.Add(bakeDistanceFieldButton);
             headerActions.Add(bakeButton);
             headerActions.Add(saveButton);
 
@@ -588,7 +601,7 @@ namespace DotsAnimationToolkit.Editor
             bool layerCountDivides = workingCopy.SheetLayoutFitsLayerCount(layerCount);
             Label freshBadge = layerCountDivides
                 ? ToolkitChrome.MakeBadge(
-                    (layerCount / workingCopy.LayersPerLook) + " looks", ToolkitStatusTone.Neutral)
+                    (layerCount / workingCopy.LayersPerLook) + (layerCount == workingCopy.LayersPerLook ? " look" : " looks"), ToolkitStatusTone.Neutral)
                 : ToolkitChrome.MakeBadge(
                     layerCount + " layers do not divide by " + workingCopy.LayersPerLook, ToolkitStatusTone.Warning);
             freshBadge.name = "flipbooks-sheet-layout-badge";
@@ -600,6 +613,96 @@ namespace DotsAnimationToolkit.Editor
             sheetLayoutRow.Remove(sheetLayoutBadge);
             sheetLayoutRow.Insert(badgePosition, freshBadge);
             sheetLayoutBadge = freshBadge;
+        }
+
+        private static readonly string[] DistanceFieldSizeLabels =
+        {
+            "Same size", "Half size (cleaner edges from big art)", "Quarter size",
+        };
+
+        private static readonly int[] DistanceFieldSourcePixelsPerOutputPixel = { 1, 2, 4 };
+
+        private void OpenBakeDistanceFieldMenuForLoadedFlipbook()
+        {
+            if (workingCopy == null || workingCopy.texture == null || !ConfirmDiscardIfUnsaved())
+            {
+                return;
+            }
+
+            FlipbookAsset sourceFlipbook = LoadedFlipbook;
+            string sourcePath = AssetDatabase.GetAssetPath(workingCopy.texture);
+            ShowDistanceFieldSizeMenu((int sourcePixelsPerOutputPixel, bool sourceIsPackedMasks) =>
+            {
+                string outputPath = BakeDistanceFieldAndReport(sourcePath, sourcePixelsPerOutputPixel, sourceIsPackedMasks);
+                if (outputPath == null)
+                {
+                    return;
+                }
+
+                FlipbookAsset bakedFlipbook = FlipbookDistanceFieldBuilder.ConfigureFlipbookForBakedGrid(outputPath, sourceFlipbook);
+                RescanProject();
+                if (bakedFlipbook != null)
+                {
+                    LoadFlipbook(bakedFlipbook);
+                }
+            });
+        }
+
+        private void OpenBakeDistanceFieldMenuForSelectedImages()
+        {
+            IReadOnlyList<ImageCatalogEntry> selectedImages = images.SelectedEntries;
+            if (selectedImages.Count == 0)
+            {
+                ToolkitChrome.SetStatus(statusLabel, "Select an image in the list first.", ToolkitStatusTone.Warning);
+                return;
+            }
+
+            ShowDistanceFieldSizeMenu((int sourcePixelsPerOutputPixel, bool sourceIsPackedMasks) =>
+            {
+                for (int imageIndex = 0; imageIndex < selectedImages.Count; imageIndex++)
+                {
+                    BakeDistanceFieldAndReport(selectedImages[imageIndex].AssetPath, sourcePixelsPerOutputPixel, sourceIsPackedMasks);
+                }
+
+                RescanProject();
+            });
+        }
+
+        private static readonly string[] DistanceFieldSourceKindLabels =
+        {
+            "Plain art (fill and outline)", "Packed masks (a shape in each channel)",
+        };
+
+        private static void ShowDistanceFieldSizeMenu(Action<int, bool> onChosen)
+        {
+            GenericMenu sizeMenu = new GenericMenu();
+            for (int kindIndex = 0; kindIndex < DistanceFieldSourceKindLabels.Length; kindIndex++)
+            {
+                bool sourceIsPackedMasks = kindIndex == 1;
+                for (int sizeIndex = 0; sizeIndex < DistanceFieldSizeLabels.Length; sizeIndex++)
+                {
+                    int sourcePixelsPerOutputPixel = DistanceFieldSourcePixelsPerOutputPixel[sizeIndex];
+                    sizeMenu.AddItem(
+                        new GUIContent(DistanceFieldSourceKindLabels[kindIndex] + "/" + DistanceFieldSizeLabels[sizeIndex]), false,
+                        () => onChosen(sourcePixelsPerOutputPixel, sourceIsPackedMasks));
+                }
+            }
+
+            sizeMenu.ShowAsContext();
+        }
+
+        private string BakeDistanceFieldAndReport(string sourcePath, int sourcePixelsPerOutputPixel, bool sourceIsPackedMasks)
+        {
+            string outputPath = FlipbookDistanceFieldBuilder.Bake(sourcePath, sourcePixelsPerOutputPixel, sourceIsPackedMasks, out string error);
+            if (outputPath == null)
+            {
+                ToolkitChrome.SetStatus(statusLabel, error, ToolkitStatusTone.Error);
+                Debug.LogWarning("Bake SDF: " + error);
+                return null;
+            }
+
+            ToolkitChrome.SetStatus(statusLabel, "Baked " + System.IO.Path.GetFileName(outputPath), ToolkitStatusTone.Ok);
+            return outputPath;
         }
 
         private static readonly string[] ReadModeLabels = { "Colour", "Distance field", "Two shapes" };
@@ -926,6 +1029,8 @@ namespace DotsAnimationToolkit.Editor
                 ? "An imported array takes its settings from its own importer."
                 : "Bake copies this array's import settings (compression, filter, mips, sRGB). Empty uses the project defaults.";
             makeEditableButton.style.display = importedMode ? DisplayStyle.Flex : DisplayStyle.None;
+            bool canBakeDistanceField = workingCopy != null && workingCopy.texture != null && workingCopy.readMode == FlipbookReadMode.Colour;
+            bakeDistanceFieldButton.style.display = canBakeDistanceField ? DisplayStyle.Flex : DisplayStyle.None;
 
             outputCard.style.display = importedMode ? DisplayStyle.None : DisplayStyle.Flex;
             importedHintLabel.style.display = importedMode ? DisplayStyle.Flex : DisplayStyle.None;
