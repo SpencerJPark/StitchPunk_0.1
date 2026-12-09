@@ -47,4 +47,32 @@ namespace DotsAnimationToolkit
     {
         public float4 Value; // x = mode (0 off, 1 full spherical, 2 Y-axis upright, 3 frozen-yaw), y = frozen yaw radians, zw reserved
     }
+
+    /// <summary>Per-instance <c>_SlotFramesA</c> shader property: the clip-driven frame of a part's slots 0 to 3. Written by <c>TransformSampleSystem</c> from the actor's <see cref="RigSlotRef"/> buffer.</summary>
+    [MaterialProperty("_SlotFramesA")]
+    public struct SlotFramesAProperty : IComponentData
+    {
+        public float4 Value; // lane n holds slot n
+    }
+
+    /// <summary>Per-instance <c>_SlotFramesB</c> shader property: slots 4 to 7.</summary>
+    [MaterialProperty("_SlotFramesB")]
+    public struct SlotFramesBProperty : IComponentData
+    {
+        public float4 Value;
+    }
+
+    /// <summary>Per-instance <c>_SlotFramesC</c> shader property: slots 8 to 11.</summary>
+    [MaterialProperty("_SlotFramesC")]
+    public struct SlotFramesCProperty : IComponentData
+    {
+        public float4 Value;
+    }
+
+    /// <summary>Per-instance <c>_SlotFramesD</c> shader property: slots 12 to 15.</summary>
+    [MaterialProperty("_SlotFramesD")]
+    public struct SlotFramesDProperty : IComponentData
+    {
+        public float4 Value;
+    }
 }

@@ -6,6 +6,25 @@ using Unity.Mathematics;
 namespace DotsAnimationToolkit
 {
     /// <summary>
+    /// Actor-root buffer routing a rig target's sampled sprite frame into one numbered frame slot of
+    /// another part, instead of onto a part entity of its own. One target may feed several slots.
+    /// </summary>
+    // Capacity 0: most actors route nothing, and an inline element would cost every actor root.
+    [InternalBufferCapacity(0)]
+    public struct RigSlotRef : IBufferElementData
+    {
+        public Entity ownerPart;
+
+        public int targetIndex; // position in ClipRegistryBlob.sortedTargetIds
+
+        public int restFrame; // shown while no sprite track overrides it
+
+        public byte slotIndex; // 0 to 15: group slotIndex / 4, lane slotIndex % 4
+
+        public const int MaximumSlotCount = 16;
+    }
+
+    /// <summary>
     /// Actor-root buffer mapping each bound part entity to its dense target index. Instantiating
     /// via ECB does not remap entity references inside dynamic buffers, so <c>RigBindingSystem</c>
     /// must rebuild this after spawn; until then it is correct only for baked instances.

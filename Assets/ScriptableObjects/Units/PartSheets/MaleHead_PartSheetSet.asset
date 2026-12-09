@@ -1,51 +1,5 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!28 &-7030866649906142248
-Texture2D:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: LayoutTable
-  m_ImageContentsHash:
-    serializedVersion: 2
-    Hash: 00000000000000000000000000000000
-  m_IsAlphaChannelOptional: 0
-  serializedVersion: 4
-  m_Width: 16
-  m_Height: 4
-  m_CompleteImageSize: 1024
-  m_MipsStripped: 0
-  m_TextureFormat: 20
-  m_MipCount: 1
-  m_IsReadable: 1
-  m_IsPreProcessed: 0
-  m_IgnoreMipmapLimit: 1
-  m_MipmapLimitGroupName: 
-  m_StreamingMipmaps: 0
-  m_StreamingMipmapsPriority: 0
-  m_VTOnly: 0
-  m_AlphaIsTransparency: 0
-  m_ImageCount: 1
-  m_TextureDimension: 2
-  m_TextureSettings:
-    serializedVersion: 2
-    m_FilterMode: 0
-    m_Aniso: 1
-    m_MipBias: 0
-    m_WrapU: 1
-    m_WrapV: 1
-    m_WrapW: 1
-  m_LightmapFormat: 0
-  m_ColorSpace: 0
-  m_PlatformBlob: 
-  image data: 1024
-  _typelessdata: 000000000000803f0000803f0000803f0000803f00000040000000400000803f00000040000000000000803f0000803f00004040000000000000803f0000803f0000804000000000000000400000803f0000a04000000000000000000000803f0000a04000000000000000000000803f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004000000040000000000000000000008040000080400000000000000000000000400000004000000000000000000000803f0000803f00000000000000000000004000000040000000000000000000000040000000400000000000000000000000400000004000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008fc275bd9a99193e9a99593f9a99593f8fc275bd9a99193e9a99593f9a99593fa874fa3df6ffc63d9a99593e9a99593e3dd911be2593993d9a99593e9a99593e8a77babd3cd0f4bd9a99d93e9a99d93ef1656ebd31387a3ecaa1063fcaa1063fd0d66ebef0bb6d3ee911cf3ee911cf3e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008ad2debb0000803f000000000000000039f842bc0000000026062cbc000000008ad2debb000000000000000000000000e71da7bb00000000000000000000000096430bbc000000000000000000000000e81d27bc000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-  m_StreamData:
-    serializedVersion: 2
-    offset: 0
-    size: 0
-    path: 
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -71,6 +25,10 @@ MonoBehaviour:
     kind: 0
   - texture: {fileID: 18700000, guid: d7d25faa35891e949acedcb2fd3b7987, type: 3}
     kind: 0
+  - texture: {fileID: 18700000, guid: db1eda09a4e61414d8631fb9103d85bc, type: 3}
+    kind: 0
+  - texture: {fileID: 18700000, guid: d540bacedc6f866479336283fb59b8c7, type: 3}
+    kind: 0
   slots:
   - name: HeadShape
     sheetIndex: 0
@@ -80,6 +38,8 @@ MonoBehaviour:
     statesPerVariant: 1
     variantSource: 0
     clipDriven: 0
+    animatedByTargetName: 
+    restFrame: 0
     canBeEmpty: 0
     lit: 1
     castsNoShadow: 0
@@ -93,6 +53,8 @@ MonoBehaviour:
     statesPerVariant: 1
     variantSource: 0
     clipDriven: 0
+    animatedByTargetName: 
+    restFrame: 0
     canBeEmpty: 0
     lit: 1
     castsNoShadow: 0
@@ -106,6 +68,8 @@ MonoBehaviour:
     statesPerVariant: 1
     variantSource: 0
     clipDriven: 0
+    animatedByTargetName: 
+    restFrame: 0
     canBeEmpty: 0
     lit: 1
     castsNoShadow: 0
@@ -119,6 +83,8 @@ MonoBehaviour:
     statesPerVariant: 1
     variantSource: 0
     clipDriven: 0
+    animatedByTargetName: 
+    restFrame: 0
     canBeEmpty: 0
     lit: 1
     castsNoShadow: 0
@@ -132,6 +98,8 @@ MonoBehaviour:
     statesPerVariant: 1
     variantSource: 0
     clipDriven: 0
+    animatedByTargetName: 
+    restFrame: 0
     canBeEmpty: 0
     lit: 1
     castsNoShadow: 0
@@ -145,6 +113,8 @@ MonoBehaviour:
     statesPerVariant: 1
     variantSource: 0
     clipDriven: 0
+    animatedByTargetName: 
+    restFrame: 0
     canBeEmpty: 0
     lit: 1
     castsNoShadow: 0
@@ -158,6 +128,53 @@ MonoBehaviour:
     statesPerVariant: 1
     variantSource: 0
     clipDriven: 0
+    animatedByTargetName: 
+    restFrame: 0
+    canBeEmpty: 0
+    lit: 1
+    castsNoShadow: 0
+    trimOutline: []
+    trimTriangles: 
+  - name: Eye
+    sheetIndex: 6
+    tintRole: 0
+    variantCount: 1
+    drawingsPerVariant: 2
+    statesPerVariant: 32
+    variantSource: 0
+    clipDriven: 1
+    animatedByTargetName: Eyes
+    restFrame: 0
+    canBeEmpty: 0
+    lit: 1
+    castsNoShadow: 0
+    trimOutline: []
+    trimTriangles: 
+  - name: Eye 2
+    sheetIndex: 6
+    tintRole: 0
+    variantCount: 1
+    drawingsPerVariant: 2
+    statesPerVariant: 32
+    variantSource: 0
+    clipDriven: 1
+    animatedByTargetName: Eyes
+    restFrame: 0
+    canBeEmpty: 0
+    lit: 1
+    castsNoShadow: 0
+    trimOutline: []
+    trimTriangles: 
+  - name: Mouth
+    sheetIndex: 7
+    tintRole: 0
+    variantCount: 1
+    drawingsPerVariant: 1
+    statesPerVariant: 64
+    variantSource: 0
+    clipDriven: 1
+    animatedByTargetName: Mouth
+    restFrame: 0
     canBeEmpty: 0
     lit: 1
     castsNoShadow: 0
@@ -208,10 +225,90 @@ MonoBehaviour:
       flipped: 0
       rotationDegrees: 0
       drawing: 0
+    - centre: {x: 0.0023081899, y: -0.013079662}
+      size: {x: 0.08396012, y: 0.08396012}
+      depth: -0.008
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 1
+    - centre: {x: -0.089237474, y: -0.018386414}
+      size: {x: 0.1099392, y: 0.1099392}
+      depth: -0.009000001
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: -0.029195115, y: -0.119286224}
+      size: {x: 0.1172048, y: 0.1172048}
+      depth: -0.0019999999
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+  - name: Left side
+    poses:
+    - centre: {x: 0, y: 0}
+      size: {x: 0.5, y: 0.5}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0, y: 0}
+      size: {x: 0.5, y: 0.5}
+      depth: -0.003
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 1
+    - centre: {x: 0.1099, y: -0.03250003}
+      size: {x: 0.125, y: 0.125}
+      depth: -0.004
+      flipped: 0
+      rotationDegrees: -0.55999756
+      drawing: 0
+    - centre: {x: -0.051999997, y: -0.036599994}
+      size: {x: 0.125, y: 0.125}
+      depth: -0.003
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: -0.027324608, y: -0.13791597}
+      size: {x: 0.25, y: 0.25}
+      depth: -0.002
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0, y: 0}
+      size: {x: 1, y: 1}
+      depth: -0.0050000004
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0, y: 0}
+      size: {x: 1, y: 1}
+      depth: -0.0060000005
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0, y: 0}
+      size: {x: 1, y: 1}
+      depth: -0.0070000007
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0, y: 0}
+      size: {x: 1, y: 1}
+      depth: -0.008
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0, y: 0}
+      size: {x: 1, y: 1}
+      depth: -0.009000001
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
   facingMap:
   - drawnView: 0
     mirrored: 0
-  - drawnView: 0
+  - drawnView: 1
     mirrored: 0
   - drawnView: 0
     mirrored: 0
@@ -223,6 +320,52 @@ MonoBehaviour:
     mirrored: 0
   layoutScale: 1.7
   layoutOffset: {x: -0.06, y: 0.15}
-  layoutTable: {fileID: -7030866649906142248}
+  layoutTable: {fileID: 5334069179942653617}
   mesh: {fileID: 4300000, guid: fcfb84e64ef9408408ff1cffb033213b, type: 2}
   material: {fileID: 2100000, guid: 0a2796f8cd8bfe44d9d37c4c5a79fe4e, type: 2}
+--- !u!28 &5334069179942653617
+Texture2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: LayoutTable
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 4
+  m_Width: 16
+  m_Height: 6
+  m_CompleteImageSize: 1536
+  m_MipsStripped: 0
+  m_TextureFormat: 20
+  m_MipCount: 1
+  m_IsReadable: 1
+  m_IsPreProcessed: 0
+  m_IgnoreMipmapLimit: 1
+  m_MipmapLimitGroupName: 
+  m_StreamingMipmaps: 0
+  m_StreamingMipmapsPriority: 0
+  m_VTOnly: 0
+  m_AlphaIsTransparency: 0
+  m_ImageCount: 1
+  m_TextureDimension: 2
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 0
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_LightmapFormat: 0
+  m_ColorSpace: 0
+  m_PlatformBlob: 
+  image data: 1536
+  _typelessdata: 000000000000803f0000803f0000803f0000803f00000040000000400000803f00000040000000000000803f0000803f00004040000000000000803f0000803f0000804000000000000000400000803f0000a04000000000000000000000803f0000a04000000000000000000000803f0000c04000000000000000000000803f0000c04000000000000000000000803f0000e04000000000000000000000803f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004000000040000000000000000000008040000080400000000000000000000000400000004000000000000000000000803f0000803f00000000000000000000004000000040000000000000000000000040000000400000000000000000000000400000004000000000000000000000804200000040000000000000000000008042000000400000000000000000000080420000803f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008fc275bd9a99193e9a99593f9a99593f8fc275bd9a99193e9a99593f9a99593fa874fa3df6ffc63d9a99593e9a99593e3dd911be2593993d9a99593e9a99593e8a77babd3cd0f4bd9a99d93e9a99d93ef1656ebd31387a3ecaa1063fcaa1063fd0d66ebef0bb6d3ee911cf3ee911cf3e07b065bdb8d4023e6528123e6528123edcc858be952ff33dd6613f3ed6613f3e9586e0bdbc3658bdb6074c3eb6074c3e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008ad2debb0000803f000000000000000039f842bc0000000026062cbc000000008ad2debb000000000000000000000000e71da7bb00000000000000000000000096430bbc000000000000000000000000e81d27bc0000000000000000000000008ad25ebc0000803f0000000000000000dbac7abc00000000000000000000000088d25ebb0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008fc275bd9a99193e9a99593f9a99593f8fc275bd9a99193e9a99593f9a99593fb9df013e440cc23d9a99593e9a99593e2bf617be02c6b33d9a99593e9a99593e6b03dabddef7acbd9a99d93e9a99d93e8fc275bd9a99193e9a99d93f9a99d93f8fc275bd9a99193e9a99d93f9a99d93f8fc275bd9a99193e9a99d93f9a99d93f8fc275bd9a99193e9a99d93f9a99d93f8fc275bd9a99193e9a99d93f9a99d93f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e71da7bb0000803f00000000000000008ad2debb000000004b2220bc00000000e71da7bb0000000000000000000000008ad25ebb00000000000000000000000096430bbc000000000000000000000000e81d27bc00000000000000000000000039f842bc0000000000000000000000008ad25ebc000000000000000000000000dbac7abc000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+  m_StreamData:
+    serializedVersion: 2
+    offset: 0
+    size: 0
+    path: 

@@ -72,6 +72,12 @@ namespace DotsAnimationToolkit.Editor
         [Tooltip("The state (blink step, mouth shape) shown while posing. In the game a clip picks it.")]
         public int previewState;
 
+        [Tooltip("The state the part shows in the game while no clip picks another (eyes open, mouth shut).")]
+        public int restState;
+
+        [Tooltip("Name of the rig target whose clip track picks this part's state (Eyes, Mouth). Empty for a part no clip animates.")]
+        public string animatedByTargetName = string.Empty;
+
         // The flipbook layer the preview shows for a drawing, at the part's preview look and state.
         public int PreviewLayerFor(int drawing)
         {

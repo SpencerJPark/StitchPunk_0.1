@@ -8,6 +8,21 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.75.0] — Slot frame tracks (A116)
+
+### Added
+- **Slot frame tracks.** A rig target's sprite track can now pick the frame of one numbered slot inside
+  another part, so a part that only swaps drawings (eyes, mouth) needs no object and no entity of its own.
+  Add `RigSlotTracksAuthoring` to the part that draws the slots and list which target animates which slot.
+  One target may feed several slots (both eyes blink from one track); one slot takes one target.
+- `SlotFramesAProperty` to `SlotFramesDProperty` (`_SlotFramesA` to `_SlotFramesD`): the frames reach the
+  owning part's material as four per-instance vectors, slots 0 to 15.
+- A sheet assembly part has **Animated by** (the rig target's name) and a **rest state** (shown while no
+  clip picks another), so a host can write the routes at build without anyone typing a slot number.
+
+### Changed
+- A target routed to a slot must not also have its own part object; the bake reports it and keeps the object.
+
 ## [0.74.0] — Sheet assembly preview colours, lift and light
 
 ### Added

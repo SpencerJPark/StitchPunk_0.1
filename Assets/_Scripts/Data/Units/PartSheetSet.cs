@@ -55,6 +55,12 @@ public struct PartSheetSlot
     [Tooltip("The state comes from a clip.")]
     public bool clipDriven;
 
+    [Tooltip("Name of the rig target whose clip track picks this slot's state. Empty when no clip animates it.")]
+    public string animatedByTargetName;
+
+    [Tooltip("The state shown while no clip picks another.")]
+    public int restFrame;
+
     [Tooltip("Owner: a random pick may choose none (no mustache).")]
     public bool canBeEmpty;
 

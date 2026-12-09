@@ -3,6 +3,7 @@
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 
 namespace DotsAnimationToolkit
 {
@@ -49,7 +50,12 @@ namespace DotsAnimationToolkit
                 restPoseLookup = SystemAPI.GetComponentLookup<TargetRestPose>(true),
                 partFacingLookup = SystemAPI.GetComponentLookup<PartFacing>(true),
                 mirrorFromAncestorLookup = SystemAPI.GetComponentLookup<PartMirrorFromAncestor>(true),
-                targetPoseLookup = SystemAPI.GetComponentLookup<TargetPose>()
+                targetPoseLookup = SystemAPI.GetComponentLookup<TargetPose>(),
+                slotRefLookup = SystemAPI.GetBufferLookup<RigSlotRef>(true),
+                slotFramesALookup = SystemAPI.GetComponentLookup<SlotFramesAProperty>(),
+                slotFramesBLookup = SystemAPI.GetComponentLookup<SlotFramesBProperty>(),
+                slotFramesCLookup = SystemAPI.GetComponentLookup<SlotFramesCProperty>(),
+                slotFramesDLookup = SystemAPI.GetComponentLookup<SlotFramesDProperty>()
             };
             state.Dependency = sampleJob.ScheduleParallel(state.Dependency);
 
@@ -79,6 +85,16 @@ namespace DotsAnimationToolkit
         [ReadOnly] public ComponentLookup<PartMirrorFromAncestor> mirrorFromAncestorLookup;
 
         [NativeDisableParallelForRestriction] public ComponentLookup<TargetPose> targetPoseLookup;
+
+        // A lookup, not a parameter, for the same reason as animLodLookup: most actors route no slots.
+        [ReadOnly] public BufferLookup<RigSlotRef> slotRefLookup;
+
+        // Written on the owner part, never on the actor being iterated; safe in parallel because a
+        // part belongs to exactly one actor.
+        [NativeDisableParallelForRestriction] public ComponentLookup<SlotFramesAProperty> slotFramesALookup;
+        [NativeDisableParallelForRestriction] public ComponentLookup<SlotFramesBProperty> slotFramesBLookup;
+        [NativeDisableParallelForRestriction] public ComponentLookup<SlotFramesCProperty> slotFramesCLookup;
+        [NativeDisableParallelForRestriction] public ComponentLookup<SlotFramesDProperty> slotFramesDLookup;
 
         private void Execute(
             Entity actorEntity,
@@ -183,6 +199,81 @@ namespace DotsAnimationToolkit
                 }
 
                 targetPoseLookup[partRef.part] = sampledPose;
+            }
+
+            if (slotRefLookup.HasBuffer(actorEntity))
+            {
+                SampleSlotFrames(ref registry, in layerArray, slotRefLookup[actorEntity], snapBlendWeights);
+            }
+        }
+
+        // In this job, not a system of its own, so a slot is sampled on the same tick and under the
+        // same visibility and level-of-detail rule as the part it is drawn on.
+        private void SampleSlotFrames(
+            ref ClipRegistryBlob registry,
+            in NativeArray<PlaybackLayer> layerArray,
+            DynamicBuffer<RigSlotRef> slotRefs,
+            bool snapBlendWeights)
+        {
+            for (int slotRefIndex = 0; slotRefIndex < slotRefs.Length; slotRefIndex++)
+            {
+                RigSlotRef slotRef = slotRefs[slotRefIndex];
+                if (slotRef.targetIndex < 0)
+                {
+                    continue;
+                }
+
+                // Only the sprite frame of the composed pose is kept: a slot has no transform of its own.
+                TargetRestPose slotRestPose = new TargetRestPose
+                {
+                    scale = new float3(1f, 1f, 1f),
+                    restSliceIndex = slotRef.restFrame
+                };
+                ClipSampler.CompositeLayers(
+                    ref registry,
+                    in layerArray,
+                    slotRef.targetIndex,
+                    in slotRestPose,
+                    snapBlendWeights,
+                    out TargetPose slotPose);
+
+                int laneIndex = slotRef.slotIndex & 3;
+                float sampledFrame = slotPose.sliceIndex;
+                switch (slotRef.slotIndex >> 2)
+                {
+                    case 0:
+                        if (slotFramesALookup.HasComponent(slotRef.ownerPart))
+                        {
+                            SlotFramesAProperty slotFrames = slotFramesALookup[slotRef.ownerPart];
+                            slotFrames.Value[laneIndex] = sampledFrame;
+                            slotFramesALookup[slotRef.ownerPart] = slotFrames;
+                        }
+                        break;
+                    case 1:
+                        if (slotFramesBLookup.HasComponent(slotRef.ownerPart))
+                        {
+                            SlotFramesBProperty slotFrames = slotFramesBLookup[slotRef.ownerPart];
+                            slotFrames.Value[laneIndex] = sampledFrame;
+                            slotFramesBLookup[slotRef.ownerPart] = slotFrames;
+                        }
+                        break;
+                    case 2:
+                        if (slotFramesCLookup.HasComponent(slotRef.ownerPart))
+                        {
+                            SlotFramesCProperty slotFrames = slotFramesCLookup[slotRef.ownerPart];
+                            slotFrames.Value[laneIndex] = sampledFrame;
+                            slotFramesCLookup[slotRef.ownerPart] = slotFrames;
+                        }
+                        break;
+                    case 3:
+                        if (slotFramesDLookup.HasComponent(slotRef.ownerPart))
+                        {
+                            SlotFramesDProperty slotFrames = slotFramesDLookup[slotRef.ownerPart];
+                            slotFrames.Value[laneIndex] = sampledFrame;
+                            slotFramesDLookup[slotRef.ownerPart] = slotFrames;
+                        }
+                        break;
+                }
             }
         }
 

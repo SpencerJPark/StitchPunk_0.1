@@ -181,6 +181,8 @@ namespace StitchPunk.Editor.ContentAuthoring
                     ? PartSheetVariantSource.GameState
                     : PartSheetVariantSource.RandomAtDesign;
                 slot.clipDriven = slot.statesPerVariant > 1;
+                slot.animatedByTargetName = part.animatedByTargetName ?? string.Empty;
+                slot.restFrame = Mathf.Clamp(part.restState, 0, slot.statesPerVariant - 1);
                 slot.canBeEmpty = part.canBeEmpty;
                 slot.lit = !part.unshaded;
                 slot.castsNoShadow = part.castsNoShadow;
@@ -449,7 +451,8 @@ namespace StitchPunk.Editor.ContentAuthoring
             }
 
             succeeded = true;
-            return "Built " + builtName + ": " + set.slots.Length + " parts, " + set.views.Length + " views.";
+            string routeSummary = PartSheetSlotRouteSync.ApplyRoutesToPrefabsUsing(set);
+            return "Built " + builtName + ": " + set.slots.Length + " parts, " + set.views.Length + " views." + routeSummary;
         }
 
         [MenuItem("Stitch Punk/Content/Seed Male Head Sheet Assembly")]

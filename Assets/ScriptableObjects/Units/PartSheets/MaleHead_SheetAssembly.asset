@@ -15,36 +15,178 @@ MonoBehaviour:
   parts:
   - name: HeadShape
     flipbook: {fileID: 11400000, guid: 58aa575b370226146b83e30748e3f6b6, type: 2}
+    cutout: {fileID: 0}
     colourChannel: 1
     canBeEmpty: 0
     lookSource: 0
     previewLook: 2
+    previewState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
   - name: Hair
     flipbook: {fileID: 11400000, guid: 58dd586f8d58d654e8a1678fbd7cd901, type: 2}
-    colourChannel: 2
-    canBeEmpty: 0
-    lookSource: 0
-    previewLook: 3
-  - name: Ear
-    flipbook: {fileID: 11400000, guid: b80d38e5d59f9cf478b4de3e86a11f1a, type: 2}
-    colourChannel: 1
-    canBeEmpty: 0
-    lookSource: 0
-    previewLook: 0
-  - name: Nose
-    flipbook: {fileID: 11400000, guid: a61ea542f4671784cb62c771c185b0d1, type: 2}
-    colourChannel: 1
-    canBeEmpty: 0
-    lookSource: 0
-    previewLook: 0
-  - name: Mustache
-    flipbook: {fileID: 11400000, guid: cbcd703f7a19cc3469b1baa8cf740274, type: 2}
+    cutout: {fileID: 0}
     colourChannel: 2
     canBeEmpty: 0
     lookSource: 0
     previewLook: 5
+    previewState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Ear
+    flipbook: {fileID: 11400000, guid: b80d38e5d59f9cf478b4de3e86a11f1a, type: 2}
+    cutout: {fileID: 0}
+    colourChannel: 1
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Nose
+    flipbook: {fileID: 11400000, guid: a61ea542f4671784cb62c771c185b0d1, type: 2}
+    cutout: {fileID: 0}
+    colourChannel: 1
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Mustache
+    flipbook: {fileID: 11400000, guid: cbcd703f7a19cc3469b1baa8cf740274, type: 2}
+    cutout: {fileID: 0}
+    colourChannel: 2
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 6
+    previewState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Eyebrow
+    flipbook: {fileID: 11400000, guid: 96b639ae4dc87d04291cd177e398124d, type: 2}
+    cutout: {fileID: 0}
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Eyebrow 2
+    flipbook: {fileID: 11400000, guid: 96b639ae4dc87d04291cd177e398124d, type: 2}
+    cutout: {fileID: 0}
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Eye
+    flipbook: {fileID: 11400000, guid: 220097165ba38b445b802ba9c85ea90e, type: 2}
+    cutout: {fileID: 0}
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    animatedByTargetName: Eyes
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Eye 2
+    flipbook: {fileID: 11400000, guid: 220097165ba38b445b802ba9c85ea90e, type: 2}
+    cutout: {fileID: 0}
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    animatedByTargetName: Eyes
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Mouth
+    flipbook: {fileID: 11400000, guid: 92d322941d83f69469606ffd4457c9df, type: 2}
+    cutout: {fileID: 0}
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 6
+    animatedByTargetName: Mouth
+    unshaded: 0
+    castsNoShadow: 0
   views:
   - name: Front
+    poses:
+    - centre: {x: 0, y: 0}
+      size: {x: 0.5, y: 0.5}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0, y: 0}
+      size: {x: 0.5, y: 0.5}
+      depth: -0.004
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 1
+    - centre: {x: 0.107231066, y: -0.031077709}
+      size: {x: 0.125, y: 0.125}
+      depth: -0.0070000007
+      flipped: 0
+      rotationDegrees: -0.60157776
+      drawing: 0
+    - centre: {x: -0.04848839, y: -0.044124894}
+      size: {x: 0.125, y: 0.125}
+      depth: -0.004
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: -0.018263713, y: -0.15855165}
+      size: {x: 0.25, y: 0.25}
+      depth: -0.003
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0.0010572411, y: 0.05550292}
+      size: {x: 0.30935657, y: 0.30935657}
+      depth: -0.0050000004
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: -0.10190666, y: 0.048330728}
+      size: {x: 0.23790206, y: 0.23790206}
+      depth: -0.0060000005
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0.0023081899, y: -0.013079662}
+      size: {x: 0.08396012, y: 0.08396012}
+      depth: -0.008
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 1
+    - centre: {x: -0.089237474, y: -0.018386414}
+      size: {x: 0.1099392, y: 0.1099392}
+      depth: -0.009000001
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: -0.029195115, y: -0.119286224}
+      size: {x: 0.1172048, y: 0.1172048}
+      depth: -0.0019999999
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+  - name: Left side
     poses:
     - centre: {x: 0, y: 0}
       size: {x: 0.5, y: 0.5}
@@ -70,16 +212,46 @@ MonoBehaviour:
       flipped: 0
       rotationDegrees: 0
       drawing: 0
-    - centre: {x: -0.038399998, y: -0.086000025}
+    - centre: {x: -0.027324608, y: -0.13791597}
       size: {x: 0.25, y: 0.25}
       depth: -0.002
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0, y: 0}
+      size: {x: 1, y: 1}
+      depth: -0.0050000004
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0, y: 0}
+      size: {x: 1, y: 1}
+      depth: -0.0060000005
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0, y: 0}
+      size: {x: 1, y: 1}
+      depth: -0.0070000007
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0, y: 0}
+      size: {x: 1, y: 1}
+      depth: -0.008
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+    - centre: {x: 0, y: 0}
+      size: {x: 1, y: 1}
+      depth: -0.009000001
       flipped: 0
       rotationDegrees: 0
       drawing: 0
   facings:
   - viewIndex: 0
     mirrored: 0
-  - viewIndex: -1
+  - viewIndex: 1
     mirrored: 0
   - viewIndex: -1
     mirrored: 0
@@ -89,3 +261,4 @@ MonoBehaviour:
     mirrored: 0
   - viewIndex: -1
     mirrored: 0
+  previewOptionValues: 000000000000000001000000

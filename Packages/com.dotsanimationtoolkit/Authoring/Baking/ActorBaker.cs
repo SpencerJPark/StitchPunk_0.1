@@ -99,6 +99,8 @@ namespace DotsAnimationToolkit.Authoring
             SetComponentEnabled<AnimEventMask>(actorEntity, false);
 
             AddBuffer<RigPartRef>(actorEntity);
+            // Always present, usually empty: RigBindingBakingSystem fills it from the parts' slot routes.
+            AddBuffer<RigSlotRef>(actorEntity);
 
             // Baked enabled: an ECB-instantiated copy starts enabled so RigBindingSystem rebinds it,
             // a first-frame bounds write is guaranteed, and everything animates until some provider says otherwise.
