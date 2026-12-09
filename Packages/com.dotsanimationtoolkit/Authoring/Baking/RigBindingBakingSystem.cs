@@ -29,6 +29,7 @@ namespace DotsAnimationToolkit.Authoring
         private ComponentLookup<ClipRegistry> clipRegistryLookup;
         private ComponentLookup<ActorBakeFailed> actorBakeFailedLookup;
         private BufferLookup<RigPartRef> rigPartRefLookup;
+        private BufferLookup<RigSlotRef> rigSlotRefLookup;
 
         /// <inheritdoc />
         [BurstCompile]
@@ -37,6 +38,7 @@ namespace DotsAnimationToolkit.Authoring
             clipRegistryLookup = state.GetComponentLookup<ClipRegistry>(true);
             actorBakeFailedLookup = state.GetComponentLookup<ActorBakeFailed>(true);
             rigPartRefLookup = state.GetBufferLookup<RigPartRef>();
+            rigSlotRefLookup = state.GetBufferLookup<RigSlotRef>();
         }
 
         /// <inheritdoc />
@@ -46,6 +48,7 @@ namespace DotsAnimationToolkit.Authoring
             clipRegistryLookup.Update(ref state);
             actorBakeFailedLookup.Update(ref state);
             rigPartRefLookup.Update(ref state);
+            rigSlotRefLookup.Update(ref state);
 
             ClearRigPartRefsJob clearJob = new ClearRigPartRefsJob();
             state.Dependency = clearJob.ScheduleParallel(state.Dependency);
@@ -57,6 +60,102 @@ namespace DotsAnimationToolkit.Authoring
                 rigPartRefLookup = rigPartRefLookup
             };
             state.Dependency = resolveJob.Schedule(state.Dependency);
+
+            ClearRigSlotRefsJob clearSlotsJob = new ClearRigSlotRefsJob();
+            state.Dependency = clearSlotsJob.ScheduleParallel(state.Dependency);
+
+            ResolveRigSlotRoutesJob resolveSlotsJob = new ResolveRigSlotRoutesJob
+            {
+                clipRegistryLookup = clipRegistryLookup,
+                rigPartRefLookup = rigPartRefLookup,
+                rigSlotRefLookup = rigSlotRefLookup
+            };
+            state.Dependency = resolveSlotsJob.Schedule(state.Dependency);
+        }
+    }
+
+    [BurstCompile]
+    [WithAll(typeof(ClipRegistry))]
+    [WithOptions(EntityQueryOptions.IncludeDisabledEntities | EntityQueryOptions.IncludePrefab)]
+    internal partial struct ClearRigSlotRefsJob : IJobEntity
+    {
+        private void Execute(ref DynamicBuffer<RigSlotRef> rigSlotRefs)
+        {
+            rigSlotRefs.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Resolves each slot route's target id against its actor's registry and appends it to the
+    /// actor's <see cref="RigSlotRef"/> buffer. Runs after the part pass, so it can refuse a target
+    /// that a part object of the same actor already owns.
+    /// </summary>
+    // Single-threaded for the same reason as the part pass: it appends to another entity's buffer.
+    [BurstCompile]
+    [WithOptions(EntityQueryOptions.IncludeDisabledEntities | EntityQueryOptions.IncludePrefab)]
+    internal partial struct ResolveRigSlotRoutesJob : IJobEntity
+    {
+        [ReadOnly] public ComponentLookup<ClipRegistry> clipRegistryLookup;
+
+        [ReadOnly] public BufferLookup<RigPartRef> rigPartRefLookup;
+
+        public BufferLookup<RigSlotRef> rigSlotRefLookup;
+
+        private void Execute(Entity ownerPartEntity, in DynamicBuffer<RigSlotBakeLink> bakeLinks)
+        {
+            for (int linkIndex = 0; linkIndex < bakeLinks.Length; linkIndex++)
+            {
+                RigSlotBakeLink bakeLink = bakeLinks[linkIndex];
+
+                // A missing registry is already reported once per part by the part pass.
+                if (!clipRegistryLookup.HasComponent(bakeLink.actorRoot) ||
+                    !rigSlotRefLookup.HasBuffer(bakeLink.actorRoot) ||
+                    !clipRegistryLookup[bakeLink.actorRoot].Value.IsCreated)
+                {
+                    continue;
+                }
+
+                ClipRegistry clipRegistry = clipRegistryLookup[bakeLink.actorRoot];
+                if (!ClipRegistryApi.TryResolveTarget(
+                        ref clipRegistry.Value.Value,
+                        new TargetId(bakeLink.targetId),
+                        out int denseTargetIndex))
+                {
+                    Debug.LogError($"[DOTS Animation Toolkit] Slot track on '{bakeLink.authoringPath}' names target id {bakeLink.targetId} for slot {bakeLink.slotIndex}, which the actor's rig does not declare. The slot stays on its rest frame. Pick a target of this actor's rig.");
+                    continue;
+                }
+
+                if (TargetIsOwnedByAPart(bakeLink.actorRoot, denseTargetIndex))
+                {
+                    Debug.LogError($"[DOTS Animation Toolkit] Slot track on '{bakeLink.authoringPath}' routes target id {bakeLink.targetId} into slot {bakeLink.slotIndex}, but a part object of the same actor already represents that target. The part keeps the target and the slot stays on its rest frame. Remove the part object, or remove the slot track.");
+                    continue;
+                }
+
+                rigSlotRefLookup[bakeLink.actorRoot].Add(new RigSlotRef
+                {
+                    ownerPart = ownerPartEntity,
+                    targetIndex = denseTargetIndex,
+                    restFrame = bakeLink.restFrame,
+                    slotIndex = bakeLink.slotIndex
+                });
+            }
+        }
+
+        private bool TargetIsOwnedByAPart(Entity actorRoot, int denseTargetIndex)
+        {
+            if (!rigPartRefLookup.HasBuffer(actorRoot))
+            {
+                return false;
+            }
+            DynamicBuffer<RigPartRef> rigPartRefs = rigPartRefLookup[actorRoot];
+            for (int refIndex = 0; refIndex < rigPartRefs.Length; refIndex++)
+            {
+                if (rigPartRefs[refIndex].targetIndex == denseTargetIndex)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 

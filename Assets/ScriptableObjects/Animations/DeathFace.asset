@@ -25,9 +25,11 @@ MonoBehaviour:
     mode: 0
     sliceSpace: 0
     baseIndex: 0
+    flipbook: {fileID: 0}
+    sheetFlipbook: {fileID: 0}
     keys:
     - normalizedTime: 0
-      sliceIndex: 1
+      sliceIndex: 0
       indexMode: 0
       atlasRect:
         x: 0
@@ -35,7 +37,7 @@ MonoBehaviour:
         z: 0
         w: 0
     - normalizedTime: 1
-      sliceIndex: 1
+      sliceIndex: 0
       indexMode: 0
       atlasRect:
         x: 0

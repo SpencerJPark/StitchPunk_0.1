@@ -48,15 +48,15 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Sheet6:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 18700000, guid: db1eda09a4e61414d8631fb9103d85bc, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Sheet7:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 18700000, guid: d540bacedc6f866479336283fb59b8c7, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _SlotLayoutTable:
-        m_Texture: {fileID: -7030866649906142248, guid: 8cc05419e440a864cbc6a528c664159e, type: 2}
+        m_Texture: {fileID: 5334069179942653617, guid: 8cc05419e440a864cbc6a528c664159e, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []

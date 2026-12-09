@@ -555,3 +555,19 @@ M3 keeps the shader change small: a unit quad is the special case where the outl
       Re-lay them as looks, or let a clip name those slices directly as an override?
 - [x] **UPS-Q8** Owner, 2026-12-07: no hide per view; a pose has a turn instead. The owner hides a quad by posing
       it behind another. Built the same day, see the log.
+
+### Owner calls 2026-12-09: a unit draws as two entities (head, body)
+
+Settled, do not re-ask:
+
+- **UPS-D10 Two drawn entities a unit.** Target is root + design + head + body. This reverses D5 of the parent
+  plan ("head only"): the body becomes one draw (Phase 6 here is now wanted, not optional).
+- **UPS-D11 Bulge is part of the trousers**, never its own entity or material.
+- **UPS-D12 Neck is part of the torso.** The head rides the torso's neck bone; the neck is not sampled on its own.
+- **UPS-D13 The empty transform levels go** (E3 of the parent plan).
+- Eyes and mouth as head slots (UPS-D3) is confirmed again; the owner expects blink to keep working.
+- **Owner wish:** no hand-written shader per character. A new character gives a part count and sheets and the
+  builder produces mesh and material against a shared shader.
+
+Open, to explore with the owner before A116 is specced: how a clip track is routed to a slot of a merged part
+("slot frame tracks", section 6), shown to him in plain terms first.
