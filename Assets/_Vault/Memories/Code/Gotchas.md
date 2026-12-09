@@ -977,3 +977,9 @@ The save keeps a copy on the GameData entity. The live one is `WithAll<Populatio
 
 ### A held item does nothing to a melee hit unless its asset says so
 `ItemSO.weaponAttack` was read for guns only. `meleeUsesWeaponAttack` makes the holder's melee swings use it (`RequestCommands.RunRequestAttack`); a brawl stays fists on purpose.
+
+### A seed that includes the time, inside a command that runs every frame, is a new answer every frame
+`RunApproach` scattered a wander waypoint with `Random(entityIndex * timestamp)`. The branch runs every frame of the walk, so the goal moved every frame and each unit ran a full A* search every frame (780 a frame at 1,000 units, the largest job in the game). Nothing looked wrong on screen. Seed per-walk choices from stable things (unit index, target entity), and when `AStarPathJob` is high, count goal-node changes before tuning the search. Fixed 2026-12-08 (ledger entry 20).
+
+### Two game units fit one chunk, and one more does not buy frame time
+A unit is about 4.4 KB over 114 sized components, each array padded to 64 bytes. Capacity 3 was reached by shrinking five buffers and benchmarked: no gain (ledger entry 20), reverted. Do not spend a pass on unit chunk density again without a new reason.

@@ -46,7 +46,7 @@ Setup: as the Wave 0 entry below (TestArea, Editor in the background, 19 workers
 What it shows:
 - **The budget holds:** 47 Full citizens at a brain weight of 0.84 (21 considerations against the Bandit's 25) spend 39.5 of 40.
 - **The far view wins on pathing and the mover, not on awareness.** `AStarPathJob` goes from 6.8 ms to 0.05 (a Crowd unit asks for one path a leg) and the mover halves. The thirteen AI jobs do not move: 4.5 ms with every brain off. That is the scheduling floor from Wave 0: a `ScheduleParallel` job that matches no enabled unit still costs about 0.35 ms summed over 19 workers. On three cores the same floor would be about a sixth of that. To make the far view cheap in job time, the awareness systems need to schedule single-threaded (or not at all) when few units are thinking; that is not built.
-- `CrowdMoverCollisionModeJob` (0.28 to 0.46 ms) is the same floor: a parallel job that copies one bit. It should be `.Schedule`.
+- `CrowdMoverCollisionModeJob` (0.28 to 0.46 ms) is the same floor: a parallel job that copies one bit. It should be `.Schedule`. (Gone 2026-12-08: `UnitBodyLodJob` writes the bit, single-threaded.)
 - Main-thread figures between sessions are not comparable (the Editor's frame time grows inside a long session; 19.0 here against 11.7 fresh). Inside this one session the far view is a third cheaper on the main thread.
 
 ## 2026-12-08 — TestArea, 300 cloned citizens, normal and far view (Simulation Tiers Wave 0)

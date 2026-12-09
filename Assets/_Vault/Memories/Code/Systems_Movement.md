@@ -186,4 +186,6 @@ The player could not walk up terrain slopes. Each scene's `PlayerUnit` instance 
 
 ## Nav-grid-only step for crowd units (package 0.3.0, 2026-12-08)
 
+**Who writes it (2026-12-08):** `UnitBodyLodSystem` (TerrainSystemGroup, after the tier pass) is the only writer: on for the Crowd tier and for body level 1 and up (`UnitBodyLodRules`: distance to the focus 25 / 50 / 90 m, or zoom). The same system writes `Gravity.groundProbeEveryNthUpdate` (a grounded unit probes the ground every Nth update) and the toolkit's `AnimLod.level`. A unit that must keep full collision far from the player needs a rule there, not a write elsewhere: it is overwritten every frame.
+
 `Movement.usesNavGridCollisionOnly` (default false): `UnitMoverJob` skips the collider cast, the push-out, the slide and the turn check, and applies the step through `NavGridStep.Resolve`, which refuses a step that would end in a wall cell of the nav grid (it tries X only, then Z only; a unit already inside a wall cell may walk out). Layer 0 only. Game side, `CrowdMoverCollisionModeJob` (in `SimulationTierAssignmentSystem.cs`) keeps the flag equal to the unit's `CrowdAgent` bit. Measured at 300 units: `UnitMoverJob` 1.15 ms with casts, 0.53 ms with every unit on the step check. The invariant test (`CrowdWallInvariantTests`) runs the pure function, not the system.

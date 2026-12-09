@@ -1,6 +1,6 @@
 ---
 title: Main Thread Frame Time
-status: Phases 0 and 1 built and kept; Phase 2 built, benchmarked and reverted 2026-12-08 (ledger entries 18 and 19); Phases 3 to 6 not started
+status: Phases 0 and 1 built and kept; Phase 2 built, benchmarked and reverted 2026-12-08 (ledger entries 18 and 19); Phase 3 (fixed-step cap) built and kept with the body level of detail pass (ledger entry 20); Phases 4 to 6 not started
 created: 2026-12-08
 area: Performance, Movement, Physics, Systems
 ---

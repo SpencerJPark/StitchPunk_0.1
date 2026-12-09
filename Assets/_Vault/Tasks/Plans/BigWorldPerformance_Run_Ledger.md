@@ -452,3 +452,48 @@ Fixed steps a frame at 6 workers: 0.5 to 0.9 with no crowd, 1.6 at 1,000 units, 
 **Read with care.** One run per column; legs next to each other differ by 1 to 3 ms between identical builds. The player build crashes on quit, after the table is written (not looked into). Tables: `persistentDataPath/perf/benchmark_2026-12-08_14-48-19` (Phase 2, 6), `_14-55-35` (no Phase 2, 6), `_15-02-14` (rule), `_15-08-54` (19).
 
 **Open:** Phases 3 to 6. A tiers benchmark needs the tier objects added to `_BigWorld`'s subscenes first (`SimulationTierSceneSetup`). The wait chain is longer in a tier scene: `HouseholdWitnessSystem`, `MobFormationSystem`, `FillerPopulationSystem` and `MobReinforcementSystem` read positions on the main thread after movement.
+
+## Entry 20: detail by distance and zoom, and the wander re-path fault (2026-12-08, owner's "run free" pass)
+
+**Read from the entry 19 capture first** (1,000 units, 6 workers, job work summed over workers 70.5 ms a frame): `AStarPathJob` 9.95, `UnitMoverJob` 7.33, `UnitGravityJob` 5.31, `ComputeHierarchyLocalToWorldJob` 4.07, `FrustumCullingJob` 2.63, then a long tail under 2 ms each. `ProfilerCaptureJobWaitReport.WorkerJobReport(rawPath, count)` prints this list for any capture.
+
+**Built (commit `c4624d55`):**
+1. **Wander re-pathed every frame.** `MovementCommands.RunApproach` scattered the waypoint with a seed that included the time, so the goal moved every frame and every wandering unit ran a full path search every frame (93,259 goal changes in 120 frames, about 780 searches a frame). The seed is the unit and the waypoint now. `AStarPathJob` 9.95 to 0.47 ms.
+2. **One level of detail per unit** (`UnitBodyLodSystem`, rules in `UnitBodyLodRules`): the less detailed of distance to the focus (25 / 50 / 90 m) and strategic zoom (0.15 / 0.45 / 0.8). It writes `AnimLod.level` (animation rate), `Gravity.groundProbeEveryNthUpdate` (1, 2, 4, 8; new field in the movement package) and `Movement.usesNavGridCollisionOnly` (from level 1; the Crowd tier keeps it on). The player is never touched. `MaleCitizen` has `addDistanceLod` on. `UnitMoverJob` 7.33 to 0.62 ms, `UnitGravityJob` 5.31 to 1.68.
+3. **Fixed-step cap, MT-D3** (Phase 3 of the Main Thread spec): `World.MaximumDeltaTime` is two fixed steps, set in `StrategicLodDriver`. 2,000 units at mid zoom 2.61 to 2.0 steps a frame.
+4. `_BigWorld_Sub.unity` has the tier objects now (`SimulationTierSceneSetup`), so tiers run in this benchmark. The file is git-ignored; a regenerated world needs them added again.
+
+**Benchmark, Unity closed, 6 workers, mean ms (job wait in brackets). After = mean of two runs.**
+
+| Leg | Before (entry 19, no Phase 2) | After |
+|---|---|---|
+| No crowd, up close | 8.6 (1.0) | 8.3 (0.9) |
+| No crowd, far out | 11.3 (1.3) | 11.1 (1.3) |
+| Zoom out, moving | 24.7 | 11.8 |
+| Travel up close | 12.4 | 11.3 |
+| 250 units | 16.1 (4.8) | 16.4 (4.6) |
+| 500 | 20.3 (7.9) | 21.3 (7.5) |
+| 1,000 | 27.0 (13.1) | 22.8 (9.8) |
+| 1,500 | 32.5 (17.9) | 28.4 (13.7) |
+| 2,000 | 39.2 (22.9) | 32.7 (16.5) |
+
+All sixteen crowd legs averaged: 30.9 to 27.7 ms (10%), job wait 15.1 to 11.6 ms (23%), 95th percentile 45.5 to 36.9. Job work at 1,000 units: 70.5 to 39.7 ms summed over workers.
+
+- **Kept.** The gain is from 1,000 units up and in the zoom moves. At 500 and below nothing changed: the frame there is not job work.
+- **Not separated:** the four changes and the tiers switching on were measured together. The capture attributes the job time (path, mover, gravity) cleanly; the zoom-out gain was not traced to one cause.
+- **Run-to-run noise is large on single legs** (500 up close read 23.7 and 18.9 on the same build; 750 mid zoom 36.1 and 25.4). Judge by the averaged rows or by captures, never by one leg.
+
+**Tried and reverted: three units a chunk instead of two.** A unit is 4,368 bytes over 114 sized component types, and each type's array is padded to 64 bytes, so three units need 17,088 of 16,320 bytes. Shrinking five half-empty buffers (`RigPartRef` 16 to 8, `AnimationCommand` and `AnimEventOutput` 4 to 1, `AStarPathWaypoint` 8 to 4, `ThreatEntry` 4 to 1) gave capacity 3 (505 chunks to 339). Crowd legs 27.1 ms against 27.3 and 28.0 for the two runs without it: no gain, reverted. Chunk density is not the lever at this size; `PlaybackLayer` (784 bytes, always 6 of 8 used) and `BodyPart` (272, always full) would have to leave the chunk to reach four.
+
+**Where the frame is now (1,000 units, 20.7 ms in the capture):** main thread waits 8.4 ms for jobs; job work 39.7 ms summed, led by `ComputeHierarchyLocalToWorldJob` 2.9, `FrustumCullingJob` 2.2, `UnitGravityJob` 1.7, `EmitDrawCommandsJob` 1.6, `ResolveBillboardRootsJob` 1.4, `SocialAwarenessJob` 1.2, three animation sample jobs 3.3 together. No single job is over 3 ms: what is left is the count of jobs and of entities (each unit is 14 entities), not one hot loop.
+
+**Next levers, largest first (none built):**
+1. **Fewer entities a unit.** 14 linked entities a unit feed the hierarchy, culling, draw-command and bounds jobs (about 9 ms summed at 1,000). At level 2 and 3 a unit could draw as one merged quad. This is the A115 finding again (prefab child entities are the cost left).
+2. **A simpler brain = fewer jobs, not fewer considerations.** Measured in the tiers run: a 3-consideration brain costs 0.75 of a 21-consideration one, because 4.3 of 6.1 ms is thirteen awareness jobs being scheduled and scanning before they look at what the brain can do. Options: (a) a per-unit capability mask baked from the brain, tested as the first line of every awareness job and used as a query filter so a job with no takers is not scheduled; (b) one merged "simple brain" job for units whose brain is only wander / flee / attack-nearest, with `UtilityBrain` off for them; (c) think less often by level (level 1 half rate, level 2 quarter), which is one multiply in `ThinkScheduleJob`.
+3. **Main-thread waits still in the chain:** `ItemAttachSystem` 2.2, `TerrainSpawnSystem` 1.4, `PlayerAimSystem` 1.2, `SelectedVisualSystem` 1.1 ms at 2,000 units (Phase 5 of the Main Thread spec).
+
+**SDF status in `_BigWorld`:** the citizen head draws the SDF part sheet. The body garments draw 8 and 16 px filler sheets through `2DPaintedShader`, eyes and mouth draw `2DArrayShader`: there is no SDF art for them to swap to, so nothing was changed. Texture memory is not what this scene is short of.
+
+**Simulation Tiers on main:** yes, through `7d1ea31c`; no tiers branch is unmerged (the only unmerged branches are two terrace art branches).
+
+Tables: `benchmark_2026-12-08_16-34-21` and `_17-04-35` (after), `_17-11-43` (three a chunk). Builds: `StitchPunkBuilds/BigWorldBench_Lod` matches the tree; `BigWorldBench_Density` holds the reverted experiment.
