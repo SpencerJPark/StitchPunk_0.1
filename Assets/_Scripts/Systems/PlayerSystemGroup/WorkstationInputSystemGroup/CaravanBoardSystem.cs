@@ -23,9 +23,8 @@ public partial struct CaravanBoardSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        // Main-thread lookup reads/writes on other entities wait for nothing on their own (Gotchas.md).
-        state.CompleteDependency();
-
+        // Lookups on other entities wait for nothing on their own (Gotchas.md), so CompleteDependency runs only
+        // once a player really drives or boards; the common idle frame never waits on the movement jobs.
         foreach ((
             RefRW<DrivingCaravan> drivingCaravan,
             EnabledRefRW<DrivingCaravan> drivingCaravanEnabled,
@@ -50,6 +49,7 @@ public partial struct CaravanBoardSystem : ISystem
 
             if (drivingCaravanEnabled.ValueRO)
             {
+                state.CompleteDependency();
                 Entity drivenCaravan = drivingCaravan.ValueRO.caravan;
                 if (!SystemAPI.Exists(drivenCaravan))
                 {
@@ -82,6 +82,7 @@ public partial struct CaravanBoardSystem : ISystem
             if (!onInteractPlayerInputEnabled.ValueRO
                 || workstationMountedEnabled.ValueRO
                 || playerWorkstationPlacementEnabled.ValueRO) continue;
+            state.CompleteDependency();
             if (!SystemAPI.IsComponentEnabled<Target>(playerEntity)) continue;
 
             Entity targetEntity = SystemAPI.GetComponent<Target>(playerEntity).entity;

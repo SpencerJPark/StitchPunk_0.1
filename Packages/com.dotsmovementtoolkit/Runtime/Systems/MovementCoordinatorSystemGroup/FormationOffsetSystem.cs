@@ -30,14 +30,28 @@ public partial struct FormationOffsetSystem : ISystem
         membershipLookup.Update(ref state);
         followerLookup.Update(ref state);
 
-        foreach ((RefRO<Horde> horde, DynamicBuffer<HordeMemberBuffer> memberBuffer) in
-            SystemAPI.Query<RefRO<Horde>, DynamicBuffer<HordeMemberBuffer>>())
+        FormationOffsetJob formationOffsetJob = new FormationOffsetJob
+        {
+            membershipLookup = membershipLookup,
+            followerLookup   = followerLookup,
+        };
+        // Single-threaded Schedule: members are written through lookups, so no parallel writes.
+        state.Dependency = formationOffsetJob.Schedule(state.Dependency);
+    }
+
+    [BurstCompile]
+    private partial struct FormationOffsetJob : IJobEntity
+    {
+        public ComponentLookup<HordeMembership>   membershipLookup;
+        public ComponentLookup<FlowFieldFollower> followerLookup;
+
+        private void Execute(in Horde horde, in DynamicBuffer<HordeMemberBuffer> memberBuffer)
         {
             int count = memberBuffer.Length;
-            if (count == 0) continue;
+            if (count == 0) return;
 
-            FormationType formation = horde.ValueRO.formationType;
-            float3        target    = horde.ValueRO.targetPosition;
+            FormationType formation = horde.formationType;
+            float3        target    = horde.targetPosition;
 
             for (int i = 0; i < count; i++)
             {

@@ -16,11 +16,15 @@ public partial struct SimulationTierAssignmentSystem : ISystem
     private const int InitialCandidateCapacity = 256;
 
     private uint frameCounter;
+    private EntityQuery navFocusQuery;
+    private EntityQuery playerFocusQuery;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
         state.RequireForUpdate<SimulationTierSettings>();
+        navFocusQuery = SystemAPI.QueryBuilder().WithAll<LocalTransform, TerrainNavFocus>().Build();
+        playerFocusQuery = SystemAPI.QueryBuilder().WithAll<LocalTransform, Player>().Build();
     }
 
     [BurstCompile]
@@ -28,30 +32,12 @@ public partial struct SimulationTierAssignmentSystem : ISystem
     {
         frameCounter++;
 
-        bool foundFocus = false;
-        float3 focusPosition = float3.zero;
-        Entity focusEntity = Entity.Null;
-        foreach ((RefRO<LocalTransform> focusTransform, Entity candidateFocusEntity)
-            in SystemAPI.Query<RefRO<LocalTransform>>().WithAll<TerrainNavFocus>().WithEntityAccess())
-        {
-            focusPosition = focusTransform.ValueRO.Position;
-            focusEntity = candidateFocusEntity;
-            foundFocus = true;
-            break;
-        }
+        // Only the focus entity is resolved here; its position is read inside the scan job so no job writing LocalTransform has to finish first.
         // Scenes without terrain streaming have no nav focus; the player is the centre there.
-        if (!foundFocus)
-        {
-            foreach ((RefRO<LocalTransform> playerTransform, Entity playerEntity)
-                in SystemAPI.Query<RefRO<LocalTransform>>().WithAll<Player>().WithEntityAccess())
-            {
-                focusPosition = playerTransform.ValueRO.Position;
-                focusEntity = playerEntity;
-                foundFocus = true;
-                break;
-            }
-        }
-        if (!foundFocus)
+        Entity focusEntity = FirstEntityOrNull(navFocusQuery);
+        if (focusEntity == Entity.Null)
+            focusEntity = FirstEntityOrNull(playerFocusQuery);
+        if (focusEntity == Entity.Null)
             return;
 
         SimulationTierSettings settings = SystemAPI.GetSingleton<SimulationTierSettings>();
@@ -77,7 +63,7 @@ public partial struct SimulationTierAssignmentSystem : ISystem
         SimulationTierScanJob scanJob = new SimulationTierScanJob
         {
             focusEntity = focusEntity,
-            focusPosition = focusPosition,
+            localTransformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
             deltaTime = SystemAPI.Time.DeltaTime,
             frameCounter = frameCounter,
             scaledFullRadiusMetres = settings.fullRadiusMetres * radiusScale,
@@ -105,6 +91,17 @@ public partial struct SimulationTierAssignmentSystem : ISystem
         };
         state.Dependency = budgetJob.Schedule(state.Dependency);
         // The mover's cheap wall check follows the Crowd tier in UnitBodyLodSystem, which runs after this.
+    }
+
+    [BurstCompile]
+    private static Entity FirstEntityOrNull(in EntityQuery query)
+    {
+        if (query.IsEmptyIgnoreFilter)
+            return Entity.Null;
+        NativeArray<Entity> entities = query.ToEntityArray(Allocator.Temp);
+        Entity first = entities[0];
+        entities.Dispose();
+        return first;
     }
 }
 
@@ -196,7 +193,7 @@ public partial struct SimulationTierScanJob : IJobEntity
     private const uint FramesBetweenUnitChecks = 10;
 
     public Entity focusEntity;
-    public float3 focusPosition;
+    [ReadOnly] public ComponentLookup<LocalTransform> localTransformLookup;
     public float deltaTime;
     public uint frameCounter;
     public float scaledFullRadiusMetres;
@@ -224,6 +221,7 @@ public partial struct SimulationTierScanJob : IJobEntity
             unitSimulationTier.promotionHoldSecondsRemaining = PromotionHoldSeconds;
         }
 
+        float3 focusPosition = localTransformLookup[focusEntity].Position;
         float distanceMetres = math.distance(localTransform.Position, focusPosition);
         bool isTargetingPlayer = stateMachine.targetEntity != Entity.Null && stateMachine.targetEntity == focusEntity;
         bool isInFight = stateMachine.action.IsCombatAction();

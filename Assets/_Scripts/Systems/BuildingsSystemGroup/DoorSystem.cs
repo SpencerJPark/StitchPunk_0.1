@@ -19,19 +19,33 @@ public partial struct DoorSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        float deltaTime = SystemAPI.Time.DeltaTime;
+        AdvanceDoorsJob advanceDoorsJob = new AdvanceDoorsJob { deltaTime = SystemAPI.Time.DeltaTime };
+        state.Dependency = advanceDoorsJob.ScheduleParallel(state.Dependency);
 
-        foreach (RefRW<Door> door in SystemAPI.Query<RefRW<Door>>())
+        SwingDoorsJob swingDoorsJob = new SwingDoorsJob();
+        state.Dependency = swingDoorsJob.ScheduleParallel(state.Dependency);
+    }
+
+    [BurstCompile]
+    private partial struct AdvanceDoorsJob : IJobEntity
+    {
+        public float deltaTime;
+
+        private void Execute(ref Door door)
         {
-            DoorControl.ApplyRequests(ref door.ValueRW);
-            DoorControl.Advance(ref door.ValueRW, deltaTime);
+            DoorControl.ApplyRequests(ref door);
+            DoorControl.Advance(ref door, deltaTime);
         }
+    }
 
-        foreach ((RefRW<LocalTransform> doorTransform, RefRO<Door> door, RefRO<DoorHinge> doorHinge)
-                 in SystemAPI.Query<RefRW<LocalTransform>, RefRO<Door>, RefRO<DoorHinge>>().WithNone<DoorAnimationKeys>())
+    [BurstCompile]
+    [WithNone(typeof(DoorAnimationKeys))]
+    private partial struct SwingDoorsJob : IJobEntity
+    {
+        private void Execute(ref LocalTransform doorTransform, in Door door, in DoorHinge doorHinge)
         {
-            quaternion swing = quaternion.AxisAngle(math.up(), math.radians(door.ValueRO.angleDegrees));
-            doorTransform.ValueRW.Rotation = math.mul(swing, doorHinge.ValueRO.restRotation);
+            quaternion swing = quaternion.AxisAngle(math.up(), math.radians(door.angleDegrees));
+            doorTransform.Rotation = math.mul(swing, doorHinge.restRotation);
         }
     }
 }

@@ -9,6 +9,7 @@ using Unity.Entities;
 [BurstCompile]
 public partial struct SpawnStateInitSystem : ISystem
 {
+    private EntityQuery                        _newlySpawnedQuery;
     private ComponentLookup<Dead>              _deadLookup;
     private ComponentLookup<RagdollActor>      _ragdollActorLookup;
     private ComponentLookup<RagdollLaunch>     _ragdollLaunchLookup;
@@ -35,6 +36,7 @@ public partial struct SpawnStateInitSystem : ISystem
     public void OnCreate(ref SystemState state)
     {
         state.RequireForUpdate<GameSceneTag>();
+        _newlySpawnedQuery = SystemAPI.QueryBuilder().WithAll<NewlySpawned>().Build();
         _deadLookup            = state.GetComponentLookup<Dead>(false);
         _ragdollActorLookup    = state.GetComponentLookup<RagdollActor>(false);
         _ragdollLaunchLookup   = state.GetComponentLookup<RagdollLaunch>(false);
@@ -61,6 +63,9 @@ public partial struct SpawnStateInitSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
+        // Most frames spawn nothing; NewlySpawned's enabled bit is only written on the main thread, so this check never waits.
+        if (_newlySpawnedQuery.IsEmpty) return;
+
         // Main-thread lookup writes don't wait for in-flight jobs (ZombifyJob writes Undead/ZombifyRequest).
         state.CompleteDependency();
 
