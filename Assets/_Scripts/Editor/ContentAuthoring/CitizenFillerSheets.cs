@@ -36,10 +36,14 @@ namespace StitchPunk.Editor.ContentAuthoring
             {
                 "Torso", "LeftJacket", "RightJacket", "RightJacketInside",
                 "LeftUpperArm", "LeftLowerArm", "RightUpperArm", "RightLowerArm",
+                // UPS-D12: the neck is part of the torso; the head rides the neck bone.
+                "Neck",
             }),
             new GarmentDefinition("Trousers", new string[]
             {
                 "Pelvis", "Belt", "LeftUpperLeg", "LeftLowerLeg", "RightUpperLeg", "RightLowerLeg",
+                // UPS-D11: the bulge is part of the trousers (the prefab node is spelled Buldge).
+                "Buldge",
             }),
             new GarmentDefinition("Feet", new string[] { "LeftFoot", "RightFoot" }),
             new GarmentDefinition("Hands", new string[] { "LeftHand", "RightHand" }),

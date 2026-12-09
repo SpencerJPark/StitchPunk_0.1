@@ -12,16 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 58d6484bda0c4755afd593d6ca9ba4af, type: 3}
   m_Name: NewClipSetVatSet
   m_EditorClassIdentifier: DotsAnimationToolkit.Authoring::DotsAnimationToolkit.Authoring.VatTextureSetAsset
-  setKey: 13820550306314771221
+  setKey: 15461746829830552916
   flavor: 0
   parts:
   - targetId: 0
-    mergeGroupId: 1304583982
+    mergeGroupId: 4129702424
     isPlainGroup: 0
-    boneTargetIds: a182c80ffd7bf3453a23e3665e393661c42dde7e
+    boneTargetIds: a182c80ffd7bf3456473aa843a23e3665e393661c42dde7e
     pieceNodePaths:
     - Visual/MaleUnitVisual/Pelvis/Torso/RightUpperArm/RightLowerArm
     - Visual/MaleUnitVisual/Pelvis/Torso/RightUpperArm
+    - Visual/MaleUnitVisual/Pelvis/Torso/Neck
     - Visual/MaleUnitVisual/Pelvis/Torso/RightJacket/RightJacketInside
     - Visual/MaleUnitVisual/Pelvis/Torso
     - Visual/MaleUnitVisual/Pelvis/Torso/LeftJacket
@@ -34,18 +35,19 @@ MonoBehaviour:
     positionTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     runtimeMesh: {fileID: 4300000, guid: 68ee5f8227af9db45ba8102117581c97, type: 2}
-    boneCount: 5
-    vertexCount: 32
+    boneCount: 6
+    vertexCount: 36
     textureWidth: 8
     rowsPerFrame: 3
   - targetId: 0
-    mergeGroupId: 1257456346
+    mergeGroupId: 3485079715
     isPlainGroup: 0
     boneTargetIds: c3e6cacd9998f74301cb41b183c10a6696591788
     pieceNodePaths:
     - Visual/MaleUnitVisual/Pelvis
     - Visual/MaleUnitVisual/Pelvis/Belt
     - Visual/MaleUnitVisual/RightUpperLeg
+    - Visual/MaleUnitVisual/Pelvis/Buldge
     - Visual/MaleUnitVisual/RightUpperLeg/RightLowerLeg
     - Visual/MaleUnitVisual/LeftUpperLeg
     - Visual/MaleUnitVisual/LeftUpperLeg/LeftLowerLeg
@@ -56,11 +58,11 @@ MonoBehaviour:
     normalTexture: {fileID: 0}
     runtimeMesh: {fileID: 4300000, guid: 466e1bb6a36a82c4f86266086f7ff3fd, type: 2}
     boneCount: 5
-    vertexCount: 24
+    vertexCount: 28
     textureWidth: 8
     rowsPerFrame: 3
   - targetId: 0
-    mergeGroupId: 3226365360
+    mergeGroupId: 3567656734
     isPlainGroup: 0
     boneTargetIds: a1168368d8f3b647
     pieceNodePaths:
@@ -77,7 +79,7 @@ MonoBehaviour:
     textureWidth: 2
     rowsPerFrame: 3
   - targetId: 0
-    mergeGroupId: 2385531004
+    mergeGroupId: 3352976973
     isPlainGroup: 0
     boneTargetIds: 4226300dbf7583ea
     pieceNodePaths:
@@ -100,280 +102,280 @@ MonoBehaviour:
     frameCount: 30
     fps: 30
     bounds:
-      m_Center: {x: 0.08874625, y: 1.3754914, z: -0.006029766}
-      m_Extent: {x: 0.38170737, y: 0.47528076, z: 0.012529809}
+      m_Center: {x: 0.08874625, y: 1.4179932, z: -0.006029766}
+      m_Extent: {x: 0.38170737, y: 0.51778245, z: 0.012529809}
   - clipId: 7831277179476612749
     targetId: 264798881
     frameStart: 30
     frameCount: 30
     fps: 30
     bounds:
-      m_Center: {x: 0.08874625, y: 1.3754914, z: -0.006029766}
-      m_Extent: {x: 0.38170737, y: 0.47528076, z: 0.012529809}
+      m_Center: {x: 0.08874625, y: 1.4179932, z: -0.006029766}
+      m_Extent: {x: 0.38170737, y: 0.51778245, z: 0.012529809}
   - clipId: 17929205651740358465
     targetId: 264798881
     frameStart: 60
     frameCount: 31
     fps: 30
     bounds:
-      m_Center: {x: 0.08874625, y: 1.3754914, z: -0.006029766}
-      m_Extent: {x: 0.38170737, y: 0.47528076, z: 0.012529809}
+      m_Center: {x: 0.08874625, y: 1.4179932, z: -0.006029766}
+      m_Extent: {x: 0.38170737, y: 0.51778245, z: 0.012529809}
   - clipId: 12726042986583805257
     targetId: 264798881
     frameStart: 91
     frameCount: 121
     fps: 30
     bounds:
-      m_Center: {x: 0.08874625, y: 1.3754914, z: -0.006029766}
-      m_Extent: {x: 0.38170737, y: 0.47528076, z: 0.012529809}
+      m_Center: {x: 0.08874625, y: 1.4179932, z: -0.006029766}
+      m_Extent: {x: 0.38170737, y: 0.51778245, z: 0.012529809}
   - clipId: 317581377122978869
     targetId: 264798881
     frameStart: 212
     frameCount: 15
     fps: 30
     bounds:
-      m_Center: {x: 0.08874625, y: 1.3754914, z: -0.006029766}
-      m_Extent: {x: 0.38170737, y: 0.47528076, z: 0.012529809}
+      m_Center: {x: 0.08874625, y: 1.4179932, z: -0.006029766}
+      m_Extent: {x: 0.38170737, y: 0.51778245, z: 0.012529809}
   - clipId: 17529445929432004033
     targetId: 264798881
     frameStart: 227
     frameCount: 151
     fps: 30
     bounds:
-      m_Center: {x: 0.08874625, y: 1.3754914, z: -0.006029766}
-      m_Extent: {x: 0.38170737, y: 0.47528076, z: 0.012529809}
+      m_Center: {x: 0.08874625, y: 1.4179932, z: -0.006029766}
+      m_Extent: {x: 0.38170737, y: 0.51778245, z: 0.012529809}
   - clipId: 2963534691936796897
     targetId: 264798881
     frameStart: 378
     frameCount: 7
     fps: 30
     bounds:
-      m_Center: {x: 0.08874625, y: 1.3754914, z: -0.006029766}
-      m_Extent: {x: 0.38170737, y: 0.47528076, z: 0.012529809}
+      m_Center: {x: 0.08874625, y: 1.4179932, z: -0.006029766}
+      m_Extent: {x: 0.38170737, y: 0.51778245, z: 0.012529809}
   - clipId: 14689069027486980701
     targetId: 264798881
     frameStart: 385
     frameCount: 121
     fps: 30
     bounds:
-      m_Center: {x: 0.08874625, y: 1.3754914, z: -0.006029766}
-      m_Extent: {x: 0.38170737, y: 0.47528076, z: 0.012529809}
+      m_Center: {x: 0.08874625, y: 1.4179932, z: -0.006029766}
+      m_Extent: {x: 0.38170737, y: 0.51778245, z: 0.012529809}
   - clipId: 9548166182967173130
     targetId: 264798881
     frameStart: 506
     frameCount: 31
     fps: 30
     bounds:
-      m_Center: {x: 0.08874625, y: 1.3754914, z: -0.006029766}
-      m_Extent: {x: 0.38170737, y: 0.47528076, z: 0.012529809}
+      m_Center: {x: 0.08874625, y: 1.4179932, z: -0.006029766}
+      m_Extent: {x: 0.38170737, y: 0.51778245, z: 0.012529809}
   - clipId: 9181496186991461856
     targetId: 264798881
     frameStart: 537
     frameCount: 15
     fps: 30
     bounds:
-      m_Center: {x: 0.05891797, y: 1.3754914, z: -0.006029766}
-      m_Extent: {x: 0.41153562, y: 0.47528076, z: 0.012529809}
+      m_Center: {x: 0.05891797, y: 1.4179932, z: -0.006029766}
+      m_Extent: {x: 0.41153562, y: 0.51778245, z: 0.012529809}
   - clipId: 808376455902703038
     targetId: 264798881
     frameStart: 552
     frameCount: 30
     fps: 30
     bounds:
-      m_Center: {x: -0.07200199, y: 0.85399026, z: -0.0060297446}
-      m_Extent: {x: 0.5424557, y: 0.99678195, z: 0.01252983}
+      m_Center: {x: -0.09795761, y: 0.8964921, z: -0.0060297446}
+      m_Extent: {x: 0.56841135, y: 1.0392838, z: 0.01252983}
   - clipId: 4184257217165309196
     targetId: 264798881
     frameStart: 582
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.23681784, y: 1.0512438, z: -0.006029766}
-      m_Extent: {x: 0.52977896, y: 0.79952836, z: 0.012529809}
+      m_Center: {x: 0.23681784, y: 1.0937455, z: -0.006029766}
+      m_Extent: {x: 0.52977896, y: 0.84203005, z: 0.012529809}
   - clipId: 13483719400519721794
     targetId: 264798881
     frameStart: 627
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.28541374, y: 1.0246258, z: -0.006029766}
-      m_Extent: {x: 0.57837486, y: 0.82614684, z: 0.012529809}
+      m_Center: {x: 0.28541374, y: 1.0671275, z: -0.006029766}
+      m_Extent: {x: 0.57837486, y: 0.8686485, z: 0.012529809}
   - clipId: 9512126612799674688
     targetId: 264798881
     frameStart: 672
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.32735515, y: 1.048115, z: -0.006029766}
-      m_Extent: {x: 0.62031627, y: 0.8026571, z: 0.012529809}
+      m_Center: {x: 0.32735515, y: 1.0906167, z: -0.006029766}
+      m_Extent: {x: 0.62031627, y: 0.8451588, z: 0.012529809}
   - clipId: 14324892800250146015
     targetId: 264798881
     frameStart: 717
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.18078971, y: 1.0391452, z: -0.006029766}
-      m_Extent: {x: 0.47375083, y: 0.8116269, z: 0.012529809}
+      m_Center: {x: 0.18078971, y: 1.0816469, z: -0.006029766}
+      m_Extent: {x: 0.47375083, y: 0.8541286, z: 0.012529809}
   - clipId: 4298713118607375506
     targetId: 264798881
     frameStart: 762
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.12195969, y: 1.0387666, z: -0.006029766}
-      m_Extent: {x: 0.4149208, y: 0.8120054, z: 0.012529809}
+      m_Center: {x: 0.12195969, y: 1.0812685, z: -0.006029766}
+      m_Extent: {x: 0.4149208, y: 0.8545072, z: 0.012529809}
   - clipId: 1760140362949166353
     targetId: 264798881
     frameStart: 807
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.13545346, y: 1.0419416, z: -0.006029766}
-      m_Extent: {x: 0.42841458, y: 0.8088305, z: 0.012529809}
+      m_Center: {x: 0.13545346, y: 1.0844433, z: -0.006029766}
+      m_Extent: {x: 0.42841458, y: 0.8513322, z: 0.012529809}
   - clipId: 12632023369900187718
     targetId: 264798881
     frameStart: 852
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.09062028, y: 1.0172923, z: -0.006029766}
-      m_Extent: {x: 0.3835814, y: 0.83347964, z: 0.012529809}
+      m_Center: {x: 0.09062028, y: 1.059794, z: -0.006029766}
+      m_Extent: {x: 0.3835814, y: 0.87598133, z: 0.012529809}
   - clipId: 837598245190016547
     targetId: 264798881
     frameStart: 897
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.109044045, y: 1.0104587, z: -0.006029766}
-      m_Extent: {x: 0.40200517, y: 0.8403139, z: 0.012529809}
+      m_Center: {x: 0.109044045, y: 1.0529604, z: -0.006029766}
+      m_Extent: {x: 0.40200517, y: 0.8828156, z: 0.012529809}
   - clipId: 10440146830263784811
     targetId: 264798881
     frameStart: 942
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.08874625, y: 1.0333033, z: -0.006029766}
-      m_Extent: {x: 0.38170737, y: 0.81746924, z: 0.012529809}
+      m_Center: {x: 0.08874625, y: 1.075805, z: -0.006029766}
+      m_Extent: {x: 0.38170737, y: 0.8599709, z: 0.012529809}
   - clipId: 7610007827313088159
     targetId: 264798881
     frameStart: 987
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: -0.013985962, y: 0.98379534, z: -0.006029766}
-      m_Extent: {x: 0.48443955, y: 0.8669768, z: 0.012529809}
+      m_Center: {x: -0.013985962, y: 1.0262971, z: -0.006029766}
+      m_Extent: {x: 0.48443955, y: 0.90947855, z: 0.012529809}
   - clipId: 5408610500610123997
     targetId: 264798881
     frameStart: 1032
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.035306633, y: 0.9866881, z: -0.006029766}
-      m_Extent: {x: 0.435147, y: 0.864084, z: 0.012529809}
+      m_Center: {x: 0.035306633, y: 1.0291898, z: -0.006029766}
+      m_Extent: {x: 0.435147, y: 0.9065857, z: 0.012529809}
   - clipId: 3351264145542165172
     targetId: 264798881
     frameStart: 1077
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.017091453, y: 1.0028744, z: -0.006029766}
-      m_Extent: {x: 0.45336214, y: 0.847898, z: 0.012529809}
+      m_Center: {x: 0.017091453, y: 1.0453761, z: -0.006029766}
+      m_Extent: {x: 0.45336214, y: 0.8903997, z: 0.012529809}
   - clipId: 2691142256108395934
     targetId: 264798881
     frameStart: 1122
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: -0.1144228, y: 0.98283625, z: -0.006029766}
-      m_Extent: {x: 0.5848765, y: 0.8679359, z: 0.012529809}
+      m_Center: {x: -0.1144228, y: 1.0253379, z: -0.006029766}
+      m_Extent: {x: 0.5848765, y: 0.9104376, z: 0.012529809}
   - clipId: 15109942101330644742
     targetId: 264798881
     frameStart: 1167
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: -0.075591505, y: 0.98683405, z: -0.006029766}
-      m_Extent: {x: 0.54604495, y: 0.86393833, z: 0.012529809}
+      m_Center: {x: -0.075591505, y: 1.0293357, z: -0.006029766}
+      m_Extent: {x: 0.54604495, y: 0.90644, z: 0.012529809}
   - clipId: 16853167081505466478
     targetId: 264798881
     frameStart: 1212
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: -0.095921755, y: 0.98388404, z: -0.006029766}
-      m_Extent: {x: 0.5663755, y: 0.8668879, z: 0.012529809}
+      m_Center: {x: -0.095921755, y: 1.026386, z: -0.006029766}
+      m_Extent: {x: 0.5663755, y: 0.90938985, z: 0.012529809}
   - clipId: 1063208092585420258
     targetId: 264798881
     frameStart: 1257
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: -0.055756927, y: 0.99531543, z: -0.006029766}
-      m_Extent: {x: 0.5262104, y: 0.8554566, z: 0.012529809}
+      m_Center: {x: -0.055756927, y: 1.0378171, z: -0.006029766}
+      m_Extent: {x: 0.5262104, y: 0.8979583, z: 0.012529809}
   - clipId: 16474007978271534967
     targetId: 264798881
     frameStart: 1302
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: -0.028024256, y: 0.98460203, z: -0.006029766}
-      m_Extent: {x: 0.49847788, y: 0.8661699, z: 0.012529809}
+      m_Center: {x: -0.028024256, y: 1.0271037, z: -0.006029766}
+      m_Extent: {x: 0.49847788, y: 0.9086716, z: 0.012529809}
   - clipId: 4453959407109264829
     targetId: 264798881
     frameStart: 1347
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: -0.002819389, y: 0.9873889, z: -0.006029766}
-      m_Extent: {x: 0.47327298, y: 0.86338353, z: 0.012529809}
+      m_Center: {x: -0.002819389, y: 1.0298908, z: -0.006029766}
+      m_Extent: {x: 0.47327298, y: 0.90588546, z: 0.012529809}
   - clipId: 4673030370288864713
     targetId: 264798881
     frameStart: 1392
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.12103799, y: 1.0330076, z: -0.006029766}
-      m_Extent: {x: 0.4139991, y: 0.8177645, z: 0.012529809}
+      m_Center: {x: 0.12103799, y: 1.0755093, z: -0.006029766}
+      m_Extent: {x: 0.4139991, y: 0.8602662, z: 0.012529809}
   - clipId: 11810927832757788804
     targetId: 264798881
     frameStart: 1437
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.08874625, y: 1.0018619, z: -0.006029766}
-      m_Extent: {x: 0.38170737, y: 0.8489102, z: 0.012529809}
+      m_Center: {x: 0.08874625, y: 1.0443637, z: -0.006029766}
+      m_Extent: {x: 0.38170737, y: 0.891412, z: 0.012529809}
   - clipId: 14303913965824921085
     targetId: 264798881
     frameStart: 1482
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.1405749, y: 1.0302181, z: -0.006029766}
-      m_Extent: {x: 0.43353602, y: 0.820554, z: 0.012529809}
+      m_Center: {x: 0.1405749, y: 1.07272, z: -0.006029766}
+      m_Extent: {x: 0.43353602, y: 0.86305594, z: 0.012529809}
   - clipId: 3437734853418558339
     targetId: 264798881
     frameStart: 1527
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.25000334, y: 1.0241225, z: -0.006029766}
-      m_Extent: {x: 0.54296446, y: 0.82664967, z: 0.012529809}
+      m_Center: {x: 0.25000334, y: 1.0666242, z: -0.006029766}
+      m_Extent: {x: 0.54296446, y: 0.86915135, z: 0.012529809}
   - clipId: 13596838119439523879
     targetId: 264798881
     frameStart: 1572
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.24906349, y: 1.0494083, z: -0.006029766}
-      m_Extent: {x: 0.5420246, y: 0.80136395, z: 0.012529809}
+      m_Center: {x: 0.24906349, y: 1.09191, z: -0.006029766}
+      m_Extent: {x: 0.5420246, y: 0.84386563, z: 0.012529809}
   - clipId: 12148887481732259689
     targetId: 264798881
     frameStart: 1617
     frameCount: 45
     fps: 30
     bounds:
-      m_Center: {x: 0.2321887, y: 1.023005, z: -0.006029766}
-      m_Extent: {x: 0.5251498, y: 0.8277669, z: 0.012529809}
+      m_Center: {x: 0.2321887, y: 1.0655069, z: -0.006029766}
+      m_Extent: {x: 0.5251498, y: 0.8702688, z: 0.012529809}
   - clipId: 10139577885715315585
     targetId: 3452626627
     frameStart: 0
@@ -1215,7 +1217,7 @@ MonoBehaviour:
       m_Center: {x: 0.123974234, y: 0.96653646, z: -0.0023297789}
       m_Extent: {x: 0.4730622, y: 0.54087496, z: 0.011629821}
   socketTracks: []
-  sourceHash: 8145952185421937965
-  sourceRigStructureHash: 12104096053817677215
+  sourceHash: 12324778678916375468
+  sourceRigStructureHash: 11821759281297162148
   sourceRigKey: 9991656416296622103
   schemaVersion: 1
