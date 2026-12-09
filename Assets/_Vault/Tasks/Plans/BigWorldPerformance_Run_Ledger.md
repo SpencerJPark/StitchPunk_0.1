@@ -535,3 +535,16 @@ Checked in play with Burst on: close view 206 of 1,007 units animate (98 truly i
 4. **The long tail of systems**: 330 systems at 0.01 to 0.05 ms of scheduling each is about 4 ms.
 
 Tables: `benchmark_2026-12-08_18-26-19`, `_18-33-50` (this entry), `_17-53-06`, `_18-00-30` (visibility only). Build: `StitchPunkBuilds/BigWorldBench_MainThread`.
+
+## Entry 22 (2026-12-09): main-thread job waits tried on a branch; eyes and mouth folded into the head
+
+**Job waits (branch `spec/main-thread-waits`, commit 390c0b64, not on main).** 13 systems changed so they stop touching transforms on the main thread. Two Editor benchmark rounds (`benchmark_2026-12-09_14-08-46`, `_14-21-15`). No job-safety errors to 2,000 units.
+
+- The changed systems stopped waiting, but each round the wait moved to the next main-thread reader. Round 1 moved it to ThrownItemHit, WorkstationSummon, PlayerRollStart, WorkstationSummonSpawn, TerrainSpawnDespawn. Round 2 moved it to FormationOffsetSystem 2.21 ms, DoorSystem 1.08, CaravanBoardSystem 0.65, SpawnStateInitSystem 0.51, SimulationTierAssignmentSystem 0.37.
+- Total wait at 1,000 units in the Editor: 13.83 to 12.92 ms. That is inside Editor noise (legs swing 5 to 10 ms).
+- About 75 system files still read transforms or movement on the main thread. Estimate: 4 to 6 ms at 1,000 units, and only once nearly all are handled.
+- Traps found: `SystemAPI.GetBuffer<T>` registers the system as a writer (use a read-only `BufferLookup`); a job that writes an enabled bit makes every later `IsEmpty` on that bit wait, so ThrownItemSystem and PlayerAimSystem stay on the main thread with an early-out.
+- **Verdict: unproven.** Needs a player-build A/B against `StitchPunkBuilds/BigWorldBench_MainThread` (owner go-ahead per sitting). Not played on that branch: body-block, mount pin, item attach, thrown items, summon.
+
+**Entities a citizen (main, commit after 1fe6089a).** A116 slot frame tracks: eyes and mouth are slots of the head. 14 to 12 entities. No benchmark run yet; run one after the remaining cuts (empty transforms, neck into torso, bulge into trousers, body as one draw).
+
