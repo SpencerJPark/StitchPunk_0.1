@@ -21,6 +21,7 @@ public class StrategicLodDriver : MonoBehaviour
     private bool ownsUnityTimeScale;
     private FixedStepSimulationSystemGroup fixedStepGroup;
     private float fixedTimestepAtNormalSpeed;
+    private const float MostFixedStepsAFrame = 2f;
 
     public static void PushRealTimeLock()
     {
@@ -78,6 +79,7 @@ public class StrategicLodDriver : MonoBehaviour
             worldTimeScaleQuery = defaultWorld.EntityManager.CreateEntityQuery(ComponentType.ReadWrite<WorldTimeScale>());
             fixedStepGroup = defaultWorld.GetExistingSystemManaged<FixedStepSimulationSystemGroup>();
             fixedTimestepAtNormalSpeed = fixedStepGroup != null ? fixedStepGroup.Timestep : 0f;
+            StretchFixedTimestepWithTimeScale(1f);
         }
         if (worldTimeScaleQuery.CalculateEntityCount() != 1)
         {
@@ -119,6 +121,8 @@ public class StrategicLodDriver : MonoBehaviour
             return;
         }
         fixedStepGroup.Timestep = fixedTimestepAtNormalSpeed * Mathf.Max(1f, timeScale);
+        // MT-D3: at most two catch-up steps a frame. Below 30 fps the simulation runs slightly slow instead of spiralling.
+        cachedWorld.MaximumDeltaTime = fixedStepGroup.Timestep * MostFixedStepsAFrame;
     }
 
     private void OnDisable()

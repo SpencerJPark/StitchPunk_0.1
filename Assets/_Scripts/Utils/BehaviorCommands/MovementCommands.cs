@@ -74,8 +74,10 @@ public static class MovementCommands
             if (context.waypointLookup.TryGetComponent(stateMachine.targetEntity, out NavigationWaypoint waypoint)
                 && waypoint.radius > 0f)
             {
-                Unity.Mathematics.Random rng = new Unity.Mathematics.Random(
-                    (uint)(context.entityIndex + 1) * (uint)(context.timestamp * 1000f + 1f));
+                // Seeded by unit and waypoint, never by time: this branch runs every frame of the walk, and a point
+                // that moved each frame made every wandering unit run a full path search every frame.
+                Unity.Mathematics.Random rng = Unity.Mathematics.Random.CreateFromIndex(
+                    math.hash(new int2(context.entityIndex, stateMachine.targetEntity.Index)));
                 float angle = rng.NextFloat(0f, math.PI * 2f);
                 float dist  = rng.NextFloat(0f, waypoint.radius);
                 targetPos  += new float3(math.cos(angle) * dist, 0f, math.sin(angle) * dist);

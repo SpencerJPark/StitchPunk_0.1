@@ -3391,7 +3391,7 @@ MonoBehaviour:
   sampleOverride:
     rateHz: 0
     phase01: 0
-  addDistanceLod: 0
+  addDistanceLod: 1
   billboardMode: 0
   frozenYawDegrees: 0
 --- !u!114 &4970892448338541378

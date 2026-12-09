@@ -121,6 +121,59 @@ public static class ProfilerCaptureJobWaitReport
         return summaryLine + reportPath;
     }
 
+    // What the job worker threads spent their time on: milliseconds a frame summed over every worker, largest first.
+    // When the main thread waits on jobs, this is the list that says which work it was waiting for.
+    public static string WorkerJobReport(string rawPath, int howManyJobsToList)
+    {
+        if (!ProfilerDriver.LoadProfile(rawPath, false))
+            return "could not load " + rawPath;
+
+        const int MostThreadsToLookAt = 400;
+        Dictionary<string, double> millisecondsByJob = new Dictionary<string, double>();
+        List<int> topLevelItemIds = new List<int>();
+        int frameCount = 0;
+        for (int frameIndex = ProfilerDriver.firstFrameIndex; frameIndex <= ProfilerDriver.lastFrameIndex; frameIndex++)
+        {
+            frameCount++;
+            for (int threadIndex = 1; threadIndex < MostThreadsToLookAt; threadIndex++)
+            {
+                using (HierarchyFrameDataView threadView = ProfilerDriver.GetHierarchyFrameDataView(frameIndex, threadIndex,
+                           HierarchyFrameDataView.ViewModes.MergeSamplesWithTheSameName, HierarchyFrameDataView.columnTotalTime, false))
+                {
+                    if (threadView == null || !threadView.valid)
+                        break;
+                    if (!threadView.threadName.Contains("Job") && !threadView.threadGroupName.Contains("Job"))
+                        continue;
+
+                    threadView.GetItemChildren(threadView.GetRootItemID(), topLevelItemIds);
+                    for (int itemIndex = 0; itemIndex < topLevelItemIds.Count; itemIndex++)
+                    {
+                        string jobName = threadView.GetItemName(topLevelItemIds[itemIndex]);
+                        if (jobName == "Idle" || jobName.StartsWith("Semaphore", StringComparison.Ordinal))
+                            continue;
+                        AddTo(millisecondsByJob, jobName.Replace(" (Burst)", ""),
+                            threadView.GetItemColumnDataAsFloat(topLevelItemIds[itemIndex], HierarchyFrameDataView.columnTotalTime));
+                    }
+                }
+            }
+        }
+        if (frameCount == 0)
+            return "no frames in " + rawPath;
+
+        List<string> jobNames = new List<string>(millisecondsByJob.Keys);
+        jobNames.Sort((string left, string right) => millisecondsByJob[right].CompareTo(millisecondsByJob[left]));
+        double allJobsMilliseconds = 0.0;
+        for (int jobIndex = 0; jobIndex < jobNames.Count; jobIndex++)
+            allJobsMilliseconds += millisecondsByJob[jobNames[jobIndex]];
+
+        StringBuilder report = new StringBuilder();
+        report.Append("frames ").Append(frameCount).Append(" | all jobs, ms a frame over every worker ")
+            .Append(Fixed(allJobsMilliseconds / frameCount)).Append('\n');
+        for (int jobIndex = 0; jobIndex < jobNames.Count && jobIndex < howManyJobsToList; jobIndex++)
+            report.Append(Fixed(millisecondsByJob[jobNames[jobIndex]] / frameCount)).Append('\t').Append(jobNames[jobIndex]).Append('\n');
+        return report.ToString();
+    }
+
     private static void AddTo(Dictionary<string, double> millisecondsByName, string name, double milliseconds)
     {
         millisecondsByName.TryGetValue(name, out double millisecondsSoFar);

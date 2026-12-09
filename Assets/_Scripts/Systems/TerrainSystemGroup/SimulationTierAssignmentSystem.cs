@@ -104,19 +104,7 @@ public partial struct SimulationTierAssignmentSystem : ISystem
             crowdAgentLookup = SystemAPI.GetComponentLookup<CrowdAgent>(false)
         };
         state.Dependency = budgetJob.Schedule(state.Dependency);
-        // Single-threaded on purpose: waking every worker to copy one bit a unit cost 0.3 ms summed (300 units, 2026-12-08).
-        state.Dependency = new CrowdMoverCollisionModeJob().Schedule(state.Dependency);
-    }
-}
-
-// The mover's cheap wall check is on exactly while the unit is in the Crowd tier, whichever path put it there or took it out.
-[BurstCompile]
-[WithPresent(typeof(CrowdAgent))]
-public partial struct CrowdMoverCollisionModeJob : IJobEntity
-{
-    public void Execute(ref Movement movement, EnabledRefRO<CrowdAgent> crowdAgentEnabled)
-    {
-        movement.usesNavGridCollisionOnly = crowdAgentEnabled.ValueRO;
+        // The mover's cheap wall check follows the Crowd tier in UnitBodyLodSystem, which runs after this.
     }
 }
 

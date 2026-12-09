@@ -27,6 +27,9 @@ namespace DotsMovementToolkit
         // Last position this entity stood on ground; UnitGravitySystem returns it there if it ever falls through the floor.
         public float3 lastGroundedPosition;
         public bool   hasLastGroundedPosition;
+        // Host-written level of detail: a grounded unit probes the ground only every Nth update (staggered by entity).
+        // 0 and 1 both mean every update. A unit in the air always probes.
+        public byte   groundProbeEveryNthUpdate;
     }
 
     public struct SetupUnitMoverDefaultPosition : IComponentData {

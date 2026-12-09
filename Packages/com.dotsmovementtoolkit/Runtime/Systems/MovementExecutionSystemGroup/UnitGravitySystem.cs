@@ -74,6 +74,10 @@ public partial struct UnitGravityJob : IJobEntity
             && math.all(position == gravity.lastGroundedPosition);
         if (standingWhereLastGrounded && (updateCount + (uint)entity.Index) % UpdatesBetweenProbesWhileStandingStill != 0)
             return;
+        // A walking unit the host marked as far away keeps its height between probes; the next probe snaps it to the ground.
+        if (gravity.isGrounded && gravity.groundProbeEveryNthUpdate > 1
+            && (updateCount + (uint)entity.Index) % gravity.groundProbeEveryNthUpdate != 0)
+            return;
 
         float3 up       = new float3(0f, 1f, 0f);
 
