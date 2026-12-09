@@ -497,3 +497,41 @@ All sixteen crowd legs averaged: 30.9 to 27.7 ms (10%), job wait 15.1 to 11.6 ms
 **Simulation Tiers on main:** yes, through `7d1ea31c`; no tiers branch is unmerged (the only unmerged branches are two terrace art branches).
 
 Tables: `benchmark_2026-12-08_16-34-21` and `_17-04-35` (after), `_17-11-43` (three a chunk). Builds: `StitchPunkBuilds/BigWorldBench_Lod` matches the tree; `BigWorldBench_Density` holds the reverted experiment.
+
+## Entry 21: per-view captures, off-screen units, five main-thread systems (2026-12-08, same pass)
+
+**The benchmark now captures every held zoom and, at 1,000 and 2,000 units, the mid and far views** (`BenchmarkAutopilot`; new legs `crowd_N_far_out`, captures `no_crowd_zoom_X`, `crowd_N_mid_zoom`, `crowd_N_far_out`).
+
+**Where a 25.7 ms frame goes at 1,000 units up close (capture before this entry):** main thread waiting for jobs 10.6 ms; 336 systems' own main-thread work 7.3 ms; rendering and everything outside the systems about 8 ms. Job work is 50 ms summed over six workers and no job is over 4 ms. By view, the leading jobs are: close `ComputeHierarchyLocalToWorldJob` 3.7, `UnitMoverJob` 3.3, `UnitGravityJob` 3.2, `FrustumCullingJob` 2.6; mid and far `EmitDrawCommandsJob` 4.1 to 4.9, `FrustumCullingJob` 3.5 to 3.8, `ComputeHierarchyLocalToWorldJob` 3.5 (all three scale with entities drawn: 14 a unit).
+
+**Built:**
+1. **Five systems that walked every unit on the main thread each frame, 3.0 ms together.** `FactionSpatialIndexSystem` 0.70 and `FactionRegistrySystem` 0.59 rebuild their maps in single-threaded jobs now (a clear job, then a fill job; a reader's `GetSingleton` waits if the job is still running). `StartingWeaponSpawnSystem` 0.62, `ThrownItemHitSystem` 0.57 and `DeathTierSelectionSystem` 0.50 ask a query's enabled bits first and return when there is nothing to arm, nothing in flight, nobody revived.
+2. **Off-screen units were never switched off.** `AnimVisibleMirrorJob` took `EnabledRefRO<CameraVisible>` with `[WithAll(AnimVisible)]`, so it only visited units where both were already on and could not turn either way: every unit animated always. It is `[WithPresent]` on both now (`CameraVisibilityTests`).
+3. **Visibility is the camera's four side planes, not the view circle** (`CameraSidePlanes`, written by `AudioManager` beside `CameraView`; `CameraView` is unchanged for its simulation users). The circle is clamped to 120 m around the point under the camera, which in the far views is 240 m from the player: with the mirror fixed, the circle alone froze every unit from mid zoom out. Margins are 2 m to become visible and 3 m to stay, measured square to the plane (4 and 7 m kept 990 of 1,000 "on screen" because the close view's top and bottom planes lie shallow to the ground).
+4. `FaceCameraJob`, `WindUpFlashJob` and `WindUpSwellJob` skip off-screen units; the flash job stops at its first already-clear part when the unit is not aiming (one lookup a unit instead of sixteen).
+
+Checked in play with Burst on: close view 206 of 1,007 units animate (98 truly in view), mid and far all 1,007; no unit in view was frozen in any reading.
+
+**Benchmark, Unity closed, 6 workers, mean ms; two runs each.**
+
+| Rows averaged | Entry 19 | Entry 20 | Visibility only | This entry |
+|---|---|---|---|---|
+| Eight crowd sizes, up close | 28.8 | 25.5, 26.6 | 24.1, 27.2 | 22.2, 22.7 |
+| Eight crowd sizes, mid zoom | 33.0 | 29.1, 29.5 | 30.9, 30.8 | 26.9, 28.3 |
+| 1,000 up close | 27.0 | 21.5, 24.2 | 23.1, 25.7 | 22.2, 21.6 |
+| 2,000 up close | 39.2 | 32.2, 33.2 | 32.4, 34.1 | 27.0, 30.1 |
+| 750 up close | 26.8 | 28.5, 30.8 | 20.4, 23.7 | 19.4, 19.8 |
+
+- **Kept.** About 3.5 ms up close and 1.5 ms at mid zoom over entry 20. The main-thread wait did not move (10.6 to 11.0 ms): the gain is the five systems' own work.
+- **The visibility fix on its own did not move the frame** (middle column: built with the 4 and 7 m margins, where almost nothing was culled). It is kept as a correctness fix and for the job time at the close view; its own frame gain with the 2 and 3 m margins was not measured separately.
+- No crowd and the held zooms are unchanged (8.2 to 16.8 ms). `zoom_held_0.30` is the slowest no-crowd view at 16 ms; its capture is in this run's files and has not been read.
+
+**Trap met:** after editing a Burst job's body the Editor kept running the old compiled job until it was restarted (the live counts matched the previous code exactly; with Burst off they matched the new). A player build is not affected. Check a changed job's behaviour with Burst off before believing an Editor reading.
+
+**What is left, largest first:**
+1. **Main-thread waits, 10.6 ms at 1,000 units.** `ItemAttachSystem` 1.8, `TerrainSpawnSystem` 1.1, `SolveAndIntegrateSystem` 0.9, `PlayerBodyBlockSystem` 0.8, `SelectedVisualSystem` 0.7, `PlayerAimSystem` 0.7, then a tail. Phase 2 showed that turning one of these into a job only passes the wait to the next reader; the chain has to be cut at the systems that read positions after movement (Phase 5).
+2. **Entities drawn per unit** (owner call, asked 2026-12-08): 14 entities a unit feed hierarchy, culling, draw commands and bounds, about 10 ms summed in the far views.
+3. **Rendering outside the systems, about 8 ms**, not yet broken down.
+4. **The long tail of systems**: 330 systems at 0.01 to 0.05 ms of scheduling each is about 4 ms.
+
+Tables: `benchmark_2026-12-08_18-26-19`, `_18-33-50` (this entry), `_17-53-06`, `_18-00-30` (visibility only). Build: `StitchPunkBuilds/BigWorldBench_MainThread`.

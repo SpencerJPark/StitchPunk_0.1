@@ -1,6 +1,7 @@
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Transforms;
 
 // Scanning a whole faction per thinking unit cost 4.7 ms at 500 citizens (SocialAwarenessJob, all of it lookups).
@@ -32,28 +33,54 @@ public partial struct FactionSpatialIndexSystem : ISystem
     {
         deadLookup.Update(ref state);
 
-        // Taking the singleton for writing waits for last frame's readers of the map.
+        // Taking the singleton for writing waits for last frame's readers of the map. The rebuild itself is a job
+        // (0.7 ms of main thread at 1,000 units before); a reader's GetSingleton waits for it if it is still running.
         RefRW<FactionSpatialIndex> index = SystemAPI.GetSingletonRW<FactionSpatialIndex>();
-        NativeParallelMultiHashMap<int, FactionSpatialEntry> entriesByFactionAndCell = index.ValueRW.entriesByFactionAndCell;
-        entriesByFactionAndCell.Clear();
-
-        foreach ((RefRO<Faction> faction, RefRO<LocalTransform> transform, Entity entity) in
-            SystemAPI.Query<RefRO<Faction>, RefRO<LocalTransform>>().WithNone<AbstractSimulation>().WithEntityAccess())
+        state.Dependency = new ClearFactionSpatialIndexJob
         {
-            if (EntityUtils.IsDead(in deadLookup, entity))
-                continue;
+            entriesByFactionAndCell = index.ValueRW.entriesByFactionAndCell,
+        }.Schedule(state.Dependency);
+        state.Dependency = new RebuildFactionSpatialIndexJob
+        {
+            entriesByFactionAndCell = index.ValueRW.entriesByFactionAndCell,
+            deadLookup = deadLookup,
+        }.Schedule(state.Dependency);
+    }
+}
 
-            byte factionKey = (byte)faction.ValueRO.factionType;
-            FactionSpatialEntry entry = new FactionSpatialEntry
-            {
-                entity = entity,
-                position = transform.ValueRO.Position,
-                cell = FactionSpatialIndexMath.CellOf(transform.ValueRO.Position),
-                faction = factionKey,
-            };
-            entriesByFactionAndCell.Add(FactionSpatialIndexMath.KeyOf(factionKey, entry.cell), entry);
-        }
+// Its own job: the rebuild's Execute never runs when no unit matches, and the map must still empty.
+[BurstCompile]
+public struct ClearFactionSpatialIndexJob : IJob
+{
+    public NativeParallelMultiHashMap<int, FactionSpatialEntry> entriesByFactionAndCell;
 
-        index.ValueRW.entriesByFactionAndCell = entriesByFactionAndCell;
+    public void Execute()
+    {
+        entriesByFactionAndCell.Clear();
+    }
+}
+
+// Single-threaded: one map, filled in entity order so readers see the same order every frame.
+[BurstCompile]
+[WithNone(typeof(AbstractSimulation))]
+public partial struct RebuildFactionSpatialIndexJob : IJobEntity
+{
+    public NativeParallelMultiHashMap<int, FactionSpatialEntry> entriesByFactionAndCell;
+    [ReadOnly] public ComponentLookup<Dead> deadLookup;
+
+    public void Execute(Entity entity, in Faction faction, in LocalTransform transform)
+    {
+        if (EntityUtils.IsDead(in deadLookup, entity))
+            return;
+
+        byte factionKey = (byte)faction.factionType;
+        FactionSpatialEntry entry = new FactionSpatialEntry
+        {
+            entity = entity,
+            position = transform.Position,
+            cell = FactionSpatialIndexMath.CellOf(transform.Position),
+            faction = factionKey,
+        };
+        entriesByFactionAndCell.Add(FactionSpatialIndexMath.KeyOf(factionKey, entry.cell), entry);
     }
 }

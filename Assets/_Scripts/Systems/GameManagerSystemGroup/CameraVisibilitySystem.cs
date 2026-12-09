@@ -15,6 +15,11 @@ public partial struct CameraVisibilitySystem : ISystem
     // Hysteresis: visible inside radius + ENABLE, invisible only outside radius + DISABLE (stops edge flicker).
     private const float ENABLE_PADDING = 5f;
     private const float DISABLE_PADDING = 10f;
+    // How far outside the view's side planes a unit still counts as on screen (its body, its shadow, one stale frame).
+    // Measured square to the plane: the close view's top and bottom planes lie shallow to the ground, so 7 m here was
+    // 15 m of ground and kept 990 of 1,000 units "on screen".
+    private const float METRES_OUTSIDE_THE_VIEW_TO_BECOME_VISIBLE = 2f;
+    private const float METRES_OUTSIDE_THE_VIEW_TO_STAY_VISIBLE = 3f;
 
     private ComponentLookup<CameraVisible> partVisibleLookup;
     private ComponentLookup<Prefab> prefabLookup;
@@ -38,6 +43,7 @@ public partial struct CameraVisibilitySystem : ISystem
 
         float enableRadius = cameraView.viewRadius + ENABLE_PADDING;
         float disableRadius = cameraView.viewRadius + DISABLE_PADDING;
+        SystemAPI.TryGetSingleton<CameraSidePlanes>(out CameraSidePlanes cameraSidePlanes);
 
         state.Dependency = new CameraVisibilityJob
         {
@@ -46,6 +52,9 @@ public partial struct CameraVisibilitySystem : ISystem
             viewCenter = cameraView.center,
             enableRadiusSq = enableRadius * enableRadius,
             disableRadiusSq = disableRadius * disableRadius,
+            cameraSidePlanes = cameraSidePlanes,
+            metresOutsideTheViewToBecomeVisible = METRES_OUTSIDE_THE_VIEW_TO_BECOME_VISIBLE,
+            metresOutsideTheViewToStayVisible = METRES_OUTSIDE_THE_VIEW_TO_STAY_VISIBLE,
         }.ScheduleParallel(state.Dependency);
 
         // Toolkit actors also carry AnimVisible; mirror the root's CameraVisible onto it so there is one authority.
@@ -54,8 +63,10 @@ public partial struct CameraVisibilitySystem : ISystem
 }
 
 // Must run after CameraVisibilityJob so it reads this frame's result.
+// WithPresent on both: an EnabledRef parameter alone only visits entities where the component is enabled, and then
+// this job could never switch AnimVisible off or back on (it did nothing until 2026-12-08).
 [BurstCompile]
-[WithAll(typeof(AnimVisible))]
+[WithPresent(typeof(AnimVisible), typeof(CameraVisible))]
 public partial struct AnimVisibleMirrorJob : IJobEntity
 {
     public void Execute(EnabledRefRO<CameraVisible> cameraVisibleEnabled, EnabledRefRW<AnimVisible> animVisibleEnabled)
@@ -80,6 +91,9 @@ public partial struct CameraVisibilityJob : IJobEntity
     public float3 viewCenter;
     public float enableRadiusSq;
     public float disableRadiusSq;
+    public CameraSidePlanes cameraSidePlanes;
+    public float metresOutsideTheViewToBecomeVisible;
+    public float metresOutsideTheViewToStayVisible;
 
     public void Execute(
         Entity rootEntity,
@@ -90,9 +104,21 @@ public partial struct CameraVisibilityJob : IJobEntity
         float distanceSq = math.lengthsq(offsetFromCamera);
 
         bool currentlyVisible = partVisibleLookup.IsComponentEnabled(rootEntity);
-        bool shouldBeVisible = currentlyVisible
-            ? distanceSq <= disableRadiusSq
-            : distanceSq <= enableRadiusSq;
+        bool shouldBeVisible;
+        if (cameraSidePlanes.hasBeenWritten)
+        {
+            // The planes are the real view. The circle is clamped to 120 m, less than the far views show, so it is
+            // only the fallback for a world whose camera has not written planes.
+            float3 chestPoint = rootTransform.Position + new float3(0f, 1f, 0f);
+            float metresAllowedOutside = currentlyVisible ? metresOutsideTheViewToStayVisible : metresOutsideTheViewToBecomeVisible;
+            shouldBeVisible = cameraSidePlanes.SignedDistanceInsideMetres(chestPoint) >= -metresAllowedOutside;
+        }
+        else
+        {
+            shouldBeVisible = currentlyVisible
+                ? distanceSq <= disableRadiusSq
+                : distanceSq <= enableRadiusSq;
+        }
 
         if (shouldBeVisible != currentlyVisible)
             partVisibleLookup.SetComponentEnabled(rootEntity, shouldBeVisible);

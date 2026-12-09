@@ -34,6 +34,7 @@ public partial struct VoiceSelectionSystem : ISystem
         });
         state.EntityManager.AddComponentData(_singleton, new ListenerPosition { value = float3.zero });
         state.EntityManager.AddComponentData(_singleton, new CameraView { center = float3.zero, viewRadius = 25f });
+        state.EntityManager.AddComponentData(_singleton, new CameraSidePlanes());
     }
 
     public void OnDestroy(ref SystemState state)

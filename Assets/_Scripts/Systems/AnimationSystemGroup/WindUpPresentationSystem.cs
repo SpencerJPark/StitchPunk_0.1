@@ -19,6 +19,7 @@ public partial struct WindUpPresentationSystem : ISystem
     private ComponentLookup<Parent> parentLookup;
     private ComponentLookup<RangedAim> rangedAimLookup;
     private BufferLookup<MergedGroupRef> mergedGroupRefLookup;
+    private ComponentLookup<CameraVisible> cameraVisibleLookup;
 
     public static float WindUpEasedProgress(in RangedAim rangedAim)
     {
@@ -36,6 +37,7 @@ public partial struct WindUpPresentationSystem : ISystem
         parentLookup = state.GetComponentLookup<Parent>(true);
         rangedAimLookup = state.GetComponentLookup<RangedAim>(true);
         mergedGroupRefLookup = state.GetBufferLookup<MergedGroupRef>(true);
+        cameraVisibleLookup = state.GetComponentLookup<CameraVisible>(true);
     }
 
     [BurstCompile]
@@ -56,13 +58,15 @@ public partial struct WindUpPresentationSystem : ISystem
         parentLookup.Update(ref state);
         rangedAimLookup.Update(ref state);
         mergedGroupRefLookup.Update(ref state);
+        cameraVisibleLookup.Update(ref state);
 
         WindUpFlashJob flashJob = new WindUpFlashJob
         {
             flashColor = flashColor,
             flashMaximum = flashMaximum,
             bodyPartFlashLookup = bodyPartFlashLookup,
-            mergedGroupRefLookup = mergedGroupRefLookup
+            mergedGroupRefLookup = mergedGroupRefLookup,
+            cameraVisibleLookup = cameraVisibleLookup
         };
         state.Dependency = flashJob.ScheduleParallel(state.Dependency);
 
@@ -71,7 +75,8 @@ public partial struct WindUpPresentationSystem : ISystem
             scaleMaximum = scaleMaximum,
             localTransformLookup = localTransformLookup,
             parentLookup = parentLookup,
-            rangedAimLookup = rangedAimLookup
+            rangedAimLookup = rangedAimLookup,
+            cameraVisibleLookup = cameraVisibleLookup
         };
         state.Dependency = swellJob.ScheduleParallel(state.Dependency);
     }
@@ -89,9 +94,16 @@ public partial struct WindUpFlashJob : IJobEntity
 
     // Merged garment groups are not in the BodyPart buffer at runtime; flash them via the unit's MergedGroupRef.
     [ReadOnly] public BufferLookup<MergedGroupRef> mergedGroupRefLookup;
+    [ReadOnly] public ComponentLookup<CameraVisible> cameraVisibleLookup;
 
     private void Execute(Entity unitEntity, in DynamicBuffer<BodyPart> bodyParts, in RangedAim rangedAim, EnabledRefRO<RangedAim> rangedAimEnabled)
     {
+        // Off screen: the flash is brought up to date on the frame the unit comes back into view.
+        if (cameraVisibleLookup.HasComponent(unitEntity) && !cameraVisibleLookup.IsComponentEnabled(unitEntity))
+        {
+            return;
+        }
+
         float alpha = rangedAimEnabled.ValueRO
             ? WindUpPresentationSystem.WindUpEasedProgress(in rangedAim) * flashMaximum
             : 0f;
@@ -106,6 +118,12 @@ public partial struct WindUpFlashJob : IJobEntity
             }
             if (math.all(bodyPartFlashLookup[partEntity].Value == target))
             {
+                // Only this job writes the flash and it writes every part alike, so a unit that is not aiming and
+                // whose first part is already clear has nothing to do: one lookup a unit instead of sixteen.
+                if (!rangedAimEnabled.ValueRO)
+                {
+                    return;
+                }
                 continue;
             }
             bodyPartFlashLookup[partEntity] = new BodyPartFlash { Value = target };
@@ -140,6 +158,7 @@ public partial struct WindUpSwellJob : IJobEntity
     [NativeDisableParallelForRestriction] public ComponentLookup<LocalTransform> localTransformLookup;
     [ReadOnly] public ComponentLookup<Parent> parentLookup;
     [ReadOnly] public ComponentLookup<RangedAim> rangedAimLookup;
+    [ReadOnly] public ComponentLookup<CameraVisible> cameraVisibleLookup;
 
     private void Execute(Entity entity)
     {
@@ -148,6 +167,10 @@ public partial struct WindUpSwellJob : IJobEntity
             return;
         }
         Entity parent = parentLookup[entity].Value;
+        if (cameraVisibleLookup.HasComponent(parent) && !cameraVisibleLookup.IsComponentEnabled(parent))
+        {
+            return;
+        }
 
         float targetScale = 1f;
         if (rangedAimLookup.HasComponent(parent) && rangedAimLookup.IsComponentEnabled(parent))

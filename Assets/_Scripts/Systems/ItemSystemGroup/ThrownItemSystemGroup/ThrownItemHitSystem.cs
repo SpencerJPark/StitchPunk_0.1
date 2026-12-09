@@ -39,6 +39,11 @@ public partial struct ThrownItemHitSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
+        // Nothing in flight: do not list every living unit as a target (0.6 ms a frame at 1,000 units).
+        EntityQuery itemsInFlightQuery = SystemAPI.QueryBuilder().WithAll<ThrownItemRequest, Item, LocalTransform>().Build();
+        if (itemsInFlightQuery.IsEmpty)
+            return;
+
         transformLookup.Update(ref state);
         deadLookup.Update(ref state);
         dodgeInvulnerableLookup.Update(ref state);

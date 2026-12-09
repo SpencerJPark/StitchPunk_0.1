@@ -91,8 +91,8 @@ public class BenchmarkAutopilot : MonoBehaviour
             yield return new WaitForSecondsRealtime(SecondsToSettleBeforeSampling);
             yield return SampleFor(SecondsSampledPerHeldZoom, "zoom_held_" + Fixed(HeldZoomMixes[mixIndex], 2));
             yield return SaveScreenshot("zoom_held_" + Fixed(HeldZoomMixes[mixIndex], 2));
-            if (mixIndex == 0)
-                yield return CaptureProfilerFrames("no_crowd_up_close");
+            // Every held zoom gets a capture: which job leads changes with the view, and a table row cannot say which.
+            yield return CaptureProfilerFrames(mixIndex == 0 ? "no_crowd_up_close" : "no_crowd_zoom_" + Fixed(HeldZoomMixes[mixIndex], 2));
         }
 
         HoldMix(0f);
@@ -121,6 +121,15 @@ public class BenchmarkAutopilot : MonoBehaviour
             yield return SampleFor(SecondsSampledPerCrowdSize, "crowd_" + crowdSize + "_mid_zoom");
             if (batchIndex == 1 || batchIndex == 4 || batchIndex == CrowdBatches)
                 yield return SaveScreenshot("crowd_" + crowdSize + "_mid_zoom");
+            if (batchIndex == 4 || batchIndex == CrowdBatches)
+            {
+                yield return CaptureProfilerFrames("crowd_" + crowdSize + "_mid_zoom");
+                HoldMix(1f);
+                yield return new WaitForSecondsRealtime(SecondsToSettleBeforeSampling);
+                yield return SampleFor(SecondsSampledPerCrowdSize, "crowd_" + crowdSize + "_far_out");
+                yield return SaveScreenshot("crowd_" + crowdSize + "_far_out");
+                yield return CaptureProfilerFrames("crowd_" + crowdSize + "_far_out");
+            }
         }
 
         ReleaseMix();

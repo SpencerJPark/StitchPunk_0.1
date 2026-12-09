@@ -983,3 +983,9 @@ The save keeps a copy on the GameData entity. The live one is `WithAll<Populatio
 
 ### Two game units fit one chunk, and one more does not buy frame time
 A unit is about 4.4 KB over 114 sized components, each array padded to 64 bytes. Capacity 3 was reached by shrinking five buffers and benchmarked: no gain (ledger entry 20), reverted. Do not spend a pass on unit chunk density again without a new reason.
+
+### An `EnabledRefRO/RW<T>` parameter only visits entities where T is enabled
+Without `[WithPresent(typeof(T))]` (or `.WithPresent<T>()` on a foreach) the query treats the parameter as an enabled-only filter, so a job meant to switch T back on never sees the entities it should. `AnimVisibleMirrorJob` did nothing for months this way: off-screen units were never switched off. Any job that copies or flips an enabled bit needs `WithPresent` on every enableable type it names (2026-12-08, ledger entry 21).
+
+### The camera view circle (`CameraView`) is not "on screen"
+It is a circle around the ground point under the camera, clamped to 120 m. In the close view it holds ten times the units the screen does; in the far views the player is outside it. Presentation culling uses `CameraSidePlanes`; margins there are measured square to the plane, and the close view's top and bottom planes are shallow to the ground, so a few metres of margin is many metres of ground.

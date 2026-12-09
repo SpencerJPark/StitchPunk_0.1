@@ -59,6 +59,8 @@ public class AudioManager : PersistentSingleton<AudioManager>
     private EntityQuery _resolvedQuery;
     private EntityQuery _listenerQuery;
     private EntityQuery _cameraViewQuery;
+    private EntityQuery _cameraSidePlanesQuery;
+    private readonly Plane[] _frustumPlanes = new Plane[6];
     private EntityQuery _musicQuery;
 
     protected override void Awake()
@@ -137,6 +139,7 @@ public class AudioManager : PersistentSingleton<AudioManager>
         _resolvedQuery   = _entityManager.CreateEntityQuery(typeof(ResolvedVoices));
         _listenerQuery   = _entityManager.CreateEntityQuery(typeof(ListenerPosition));
         _cameraViewQuery = _entityManager.CreateEntityQuery(typeof(CameraView));
+        _cameraSidePlanesQuery = _entityManager.CreateEntityQuery(typeof(CameraSidePlanes));
         _musicQuery      = _entityManager.CreateEntityQuery(typeof(MusicState));
         _worldReady = true;
         return true;
@@ -156,6 +159,25 @@ public class AudioManager : PersistentSingleton<AudioManager>
 
         if (_cameraViewQuery.CalculateEntityCount() == 1)
             _cameraViewQuery.SetSingleton(new CameraView { center = ground, viewRadius = ComputeGroundViewRadius(cam, ground) });
+
+        if (_cameraSidePlanesQuery.CalculateEntityCount() == 1)
+        {
+            // Unity's order: left, right, bottom, top, near, far; normals point into the view.
+            GeometryUtility.CalculateFrustumPlanes(cam, _frustumPlanes);
+            _cameraSidePlanesQuery.SetSingleton(new CameraSidePlanes
+            {
+                leftPlane = AsNormalAndDistance(_frustumPlanes[0]),
+                rightPlane = AsNormalAndDistance(_frustumPlanes[1]),
+                bottomPlane = AsNormalAndDistance(_frustumPlanes[2]),
+                topPlane = AsNormalAndDistance(_frustumPlanes[3]),
+                hasBeenWritten = true,
+            });
+        }
+    }
+
+    private static float4 AsNormalAndDistance(Plane plane)
+    {
+        return new float4(plane.normal.x, plane.normal.y, plane.normal.z, plane.distance);
     }
 
     // Farthest hit of the four viewport-corner rays on y = 0, clamped to [cameraViewRadius, maxCameraViewRadius];

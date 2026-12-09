@@ -13,6 +13,7 @@ public partial struct VisualBillboardSystem : ISystem
     private ComponentLookup<LocalTransform> localTransformLookup;
     [ReadOnly] private ComponentLookup<Parent> parentLookup;
     [ReadOnly] private ComponentLookup<LocalToWorld> localToWorldLookup;
+    [ReadOnly] private ComponentLookup<CameraVisible> cameraVisibleLookup;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -22,6 +23,7 @@ public partial struct VisualBillboardSystem : ISystem
         localTransformLookup = state.GetComponentLookup<LocalTransform>();
         parentLookup = state.GetComponentLookup<Parent>(true);
         localToWorldLookup = state.GetComponentLookup<LocalToWorld>(true);
+        cameraVisibleLookup = state.GetComponentLookup<CameraVisible>(true);
     }
 
     [BurstCompile]
@@ -37,6 +39,7 @@ public partial struct VisualBillboardSystem : ISystem
         localTransformLookup.Update(ref state);
         parentLookup.Update(ref state);
         localToWorldLookup.Update(ref state);
+        cameraVisibleLookup.Update(ref state);
 
         // Upright, turned to the camera's yaw only: CameraWorldLean tilts sprites and 3D meshes by the same
         // view-matrix lean, so a screen-aligned tilt here would lean sprites twice.
@@ -45,7 +48,8 @@ public partial struct VisualBillboardSystem : ISystem
             uprightFacingWorldRotation = quaternion.LookRotation(math.normalize(flatCameraForward), math.up()),
             localTransformLookup = localTransformLookup,
             parentLookup = parentLookup,
-            localToWorldLookup = localToWorldLookup
+            localToWorldLookup = localToWorldLookup,
+            cameraVisibleLookup = cameraVisibleLookup
         };
         state.Dependency = faceCameraJob.ScheduleParallel(state.Dependency);
     }
@@ -61,6 +65,7 @@ public partial struct FaceCameraJob : IJobEntity
     [NativeDisableParallelForRestriction] public ComponentLookup<LocalTransform> localTransformLookup;
     [ReadOnly] public ComponentLookup<Parent> parentLookup;
     [ReadOnly] public ComponentLookup<LocalToWorld> localToWorldLookup;
+    [ReadOnly] public ComponentLookup<CameraVisible> cameraVisibleLookup;
 
     private void Execute(Entity entity)
     {
@@ -69,6 +74,11 @@ public partial struct FaceCameraJob : IJobEntity
             return;
         }
         Entity parent = parentLookup[entity].Value;
+        // Off screen: the facing is written again on the frame the unit comes back into view.
+        if (cameraVisibleLookup.HasComponent(parent) && !cameraVisibleLookup.IsComponentEnabled(parent))
+        {
+            return;
+        }
 
         quaternion parentWorldRotation;
         if (localTransformLookup.HasComponent(parent) && !parentLookup.HasComponent(parent))
