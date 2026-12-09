@@ -1,6 +1,7 @@
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 using Unity.Transforms;
 
@@ -10,39 +11,70 @@ using Unity.Transforms;
 [BurstCompile]
 public partial struct SelectedVisualSystem : ISystem
 {
+    private EntityQuery selectionRingQuery;
+    private EntityQuery selectedUnitQuery;
+
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
         state.RequireForUpdate<GameSceneTag>();
+        state.RequireForUpdate<EndSimulationEntityCommandBufferSystem.Singleton>();
+        selectionRingQuery = SystemAPI.QueryBuilder().WithAll<SelectionRing>().Build();
+        selectedUnitQuery = SystemAPI.QueryBuilder().WithAll<Selected>().Build();
     }
 
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        // Main-thread writes through lookups below; earlier jobs may still be writing LocalTransform.
-        state.CompleteDependency();
-        ComponentLookup<Selected> selectedLookup = SystemAPI.GetComponentLookup<Selected>(true);
-        ComponentLookup<SelectionRing> ringLookup = SystemAPI.GetComponentLookup<SelectionRing>(false);
-        ComponentLookup<LocalTransform> transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(false);
-        ComponentLookup<LocalToWorld> localToWorldLookup = SystemAPI.GetComponentLookup<LocalToWorld>(false);
-        ComponentLookup<SelectionColor> colorLookup = SystemAPI.GetComponentLookup<SelectionColor>(false);
+        // One job behind the frame's movement jobs: the main thread no longer stops for the whole crowd to place a ring.
+        NativeList<Entity> ringEntities = selectionRingQuery.ToEntityListAsync(
+            state.WorldUpdateAllocator, state.Dependency, out JobHandle ringListHandle);
+        NativeList<Entity> selectedUnitEntities = selectedUnitQuery.ToEntityListAsync(
+            state.WorldUpdateAllocator, state.Dependency, out JobHandle selectedUnitListHandle);
 
-        NativeHashMap<Entity, Entity> unitToRing = new NativeHashMap<Entity, Entity>(16, state.WorldUpdateAllocator);
-        NativeList<Entity> heldRings = new NativeList<Entity>(16, state.WorldUpdateAllocator);
-        NativeList<Entity> freeRings = new NativeList<Entity>(16, state.WorldUpdateAllocator);
-        NativeList<Entity> activeUnits = new NativeList<Entity>(16, state.WorldUpdateAllocator);
-
-        foreach ((RefRO<SelectionRing> ring, Entity ringEntity) in
-            SystemAPI.Query<RefRO<SelectionRing>>().WithEntityAccess())
+        state.Dependency = new SelectedVisualJob
         {
-            if (ring.ValueRO.unit == Entity.Null) freeRings.Add(ringEntity);
-            else heldRings.Add(ringEntity);
-        }
+            ringEntities = ringEntities,
+            selectedUnitEntities = selectedUnitEntities,
+            endOfSimulationCommands = SystemAPI.GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>()
+                .CreateCommandBuffer(state.WorldUnmanaged),
+            selectedLookup = SystemAPI.GetComponentLookup<Selected>(true),
+            ringLookup = SystemAPI.GetComponentLookup<SelectionRing>(false),
+            transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(false),
+            localToWorldLookup = SystemAPI.GetComponentLookup<LocalToWorld>(false),
+            colorLookup = SystemAPI.GetComponentLookup<SelectionColor>(false),
+        }.Schedule(JobHandle.CombineDependencies(ringListHandle, selectedUnitListHandle, state.Dependency));
+    }
+}
 
-        for (int heldIndex = 0; heldIndex < heldRings.Length; heldIndex++)
+[BurstCompile]
+public struct SelectedVisualJob : IJob
+{
+    [ReadOnly] public NativeList<Entity> ringEntities;
+    [ReadOnly] public NativeList<Entity> selectedUnitEntities;
+    public EntityCommandBuffer endOfSimulationCommands;
+    [ReadOnly] public ComponentLookup<Selected> selectedLookup;
+    public ComponentLookup<SelectionRing> ringLookup;
+    public ComponentLookup<LocalTransform> transformLookup;
+    public ComponentLookup<LocalToWorld> localToWorldLookup;
+    public ComponentLookup<SelectionColor> colorLookup;
+
+    public void Execute()
+    {
+        NativeHashMap<Entity, Entity> unitToRing = new NativeHashMap<Entity, Entity>(16, Allocator.Temp);
+        NativeList<Entity> freeRings = new NativeList<Entity>(16, Allocator.Temp);
+        NativeList<Entity> activeUnits = new NativeList<Entity>(16, Allocator.Temp);
+
+        for (int ringIndex = 0; ringIndex < ringEntities.Length; ringIndex++)
         {
-            Entity ringEntity = heldRings[heldIndex];
+            Entity ringEntity = ringEntities[ringIndex];
             Entity unitEntity = ringLookup[ringEntity].unit;
+            if (unitEntity == Entity.Null)
+            {
+                freeRings.Add(ringEntity);
+                continue;
+            }
+
             bool unitStillSelected = selectedLookup.HasComponent(unitEntity)
                 && selectedLookup.IsComponentEnabled(unitEntity)
                 && transformLookup.HasComponent(unitEntity)
@@ -67,13 +99,11 @@ public partial struct SelectedVisualSystem : ISystem
             freeRings.Add(ringEntity);
         }
 
-        EntityCommandBuffer commandBuffer = default;
-        bool commandBufferCreated = false;
-
-        foreach ((RefRO<Selected> selected, Entity unitEntity) in
-            SystemAPI.Query<RefRO<Selected>>().WithEntityAccess())
+        for (int selectedIndex = 0; selectedIndex < selectedUnitEntities.Length; selectedIndex++)
         {
+            Entity unitEntity = selectedUnitEntities[selectedIndex];
             if (unitToRing.ContainsKey(unitEntity)) continue;
+            Selected selected = selectedLookup[unitEntity];
 
             if (freeRings.Length > 0)
             {
@@ -83,31 +113,25 @@ public partial struct SelectedVisualSystem : ISystem
                 unitToRing.Add(unitEntity, pooledRing);
                 activeUnits.Add(unitEntity);
             }
-            else if (selected.ValueRO.ringPrefab != Entity.Null)
+            else if (selected.ringPrefab != Entity.Null)
             {
-                if (!commandBufferCreated)
-                {
-                    commandBuffer = SystemAPI.GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>()
-                        .CreateCommandBuffer(state.WorldUnmanaged);
-                    commandBufferCreated = true;
-                }
-                Entity newRing = commandBuffer.Instantiate(selected.ValueRO.ringPrefab);
-                commandBuffer.SetComponent(newRing, new SelectionRing { unit = unitEntity });
+                Entity newRing = endOfSimulationCommands.Instantiate(selected.ringPrefab);
+                endOfSimulationCommands.SetComponent(newRing, new SelectionRing { unit = unitEntity });
 
                 // Playback is after transforms; without a placement the new ring draws one frame at the prefab's origin.
-                if (transformLookup.HasComponent(unitEntity) && transformLookup.HasComponent(selected.ValueRO.ringPrefab))
+                if (transformLookup.HasComponent(unitEntity) && transformLookup.HasComponent(selected.ringPrefab))
                 {
-                    LocalTransform prefabTransform = transformLookup[selected.ValueRO.ringPrefab];
+                    LocalTransform prefabTransform = transformLookup[selected.ringPrefab];
                     float3 newRingPosition = transformLookup[unitEntity].Position + prefabTransform.Position;
-                    float newRingScale = selected.ValueRO.showScale;
-                    commandBuffer.SetComponent(newRing,
+                    float newRingScale = selected.showScale;
+                    endOfSimulationCommands.SetComponent(newRing,
                         LocalTransform.FromPositionRotationScale(newRingPosition, prefabTransform.Rotation, newRingScale));
-                    commandBuffer.SetComponent(newRing, new LocalToWorld
+                    endOfSimulationCommands.SetComponent(newRing, new LocalToWorld
                     {
                         Value = float4x4.TRS(newRingPosition, prefabTransform.Rotation, new float3(newRingScale)),
                     });
-                    if (colorLookup.HasComponent(selected.ValueRO.ringPrefab))
-                        commandBuffer.SetComponent(newRing, new SelectionColor { Value = CommandTypeToColor(selected.ValueRO.commandType) });
+                    if (colorLookup.HasComponent(selected.ringPrefab))
+                        endOfSimulationCommands.SetComponent(newRing, new SelectionColor { Value = CommandTypeToColor(selected.commandType) });
                 }
             }
         }

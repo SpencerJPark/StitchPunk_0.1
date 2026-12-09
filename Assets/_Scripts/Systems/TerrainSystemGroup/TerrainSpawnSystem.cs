@@ -15,17 +15,27 @@ public partial struct TerrainSpawnSystem : ISystem
     private const int MaxMarkerUnitsPerTile = 64;
 
     private Entity ledgerEntity;
+    private EntityQuery markersNotYetHandledQuery;
 
     public void OnCreate(ref SystemState state)
     {
         state.RequireForUpdate<TerrainTileEntry>();
         state.RequireForUpdate<WorldClock>();
+        markersNotYetHandledQuery = SystemAPI.QueryBuilder()
+            .WithAll<TerrainSpawnMarkerData>()
+            .WithDisabled<TerrainSpawnMarkerHandled>()
+            .Build();
         ledgerEntity = state.EntityManager.CreateEntity();
         state.EntityManager.AddBuffer<TerrainSpawnLedgerEntry>(ledgerEntity);
     }
 
     public void OnUpdate(ref SystemState state)
     {
+        // The loop below reads LocalTransform, which stops the main thread for the crowd's move jobs: only pay that
+        // on a frame that has a marker still waiting.
+        if (markersNotYetHandledQuery.IsEmpty)
+            return;
+
         Entity settingsEntity = SystemAPI.GetSingletonEntity<TerrainStreamingSettings>();
         DynamicBuffer<TerrainTileEntry> tileEntries = SystemAPI.GetBuffer<TerrainTileEntry>(settingsEntity);
         DynamicBuffer<TerrainSpawnLedgerEntry> ledger = SystemAPI.GetBuffer<TerrainSpawnLedgerEntry>(ledgerEntity);
@@ -37,12 +47,12 @@ public partial struct TerrainSpawnSystem : ISystem
         NativeList<int> requestedCounts = new NativeList<int>(Allocator.Temp);
 
         foreach ((RefRO<TerrainSpawnMarkerData> marker, RefRO<LocalTransform> transform, RefRW<UnitSpawner> spawner,
-                  EnabledRefRW<UnitSpawner> spawnerEnabled, EnabledRefRW<TerrainSpawnMarkerHandled> handledEnabled)
+                  EnabledRefRW<UnitSpawner> unitSpawnerEnabled, EnabledRefRW<TerrainSpawnMarkerHandled> terrainSpawnMarkerHandledEnabled)
             in SystemAPI.Query<RefRO<TerrainSpawnMarkerData>, RefRO<LocalTransform>, RefRW<UnitSpawner>,
                 EnabledRefRW<UnitSpawner>, EnabledRefRW<TerrainSpawnMarkerHandled>>()
                 .WithPresent<UnitSpawner, TerrainSpawnMarkerHandled>())
         {
-            if (handledEnabled.ValueRO)
+            if (terrainSpawnMarkerHandledEnabled.ValueRO)
                 continue;
 
             int2 tile = TerrainNavWindowMath.TileCoordinateOf(transform.ValueRO.Position, TileSizeMetres);
@@ -51,7 +61,7 @@ public partial struct TerrainSpawnSystem : ISystem
 
             TerrainSpawnMarkerData data = marker.ValueRO;
             int ledgerIndex = data.persistent ? FindLedgerIndex(ledger, data.markerKey) : -1;
-            handledEnabled.ValueRW = true;
+            terrainSpawnMarkerHandledEnabled.ValueRW = true;
             if (ledgerIndex >= 0 && !RespawnIsDue(ledger[ledgerIndex], data, clock))
                 continue;
 
@@ -63,7 +73,7 @@ public partial struct TerrainSpawnSystem : ISystem
                 continue;
 
             spawner.ValueRW = new UnitSpawner { unitType = data.unitType, spawnCount = spawnCount, range = data.radiusMetres };
-            spawnerEnabled.ValueRW = true;
+            unitSpawnerEnabled.ValueRW = true;
             requestedTiles.Add(tile);
             requestedCounts.Add(spawnCount);
 
@@ -145,7 +155,9 @@ public partial struct TerrainSpawnDespawnSystem : ISystem
     public void OnUpdate(ref SystemState state)
     {
         Entity settingsEntity = SystemAPI.GetSingletonEntity<TerrainStreamingSettings>();
-        NativeArray<TerrainTileEntry> tileEntries = SystemAPI.GetBuffer<TerrainTileEntry>(settingsEntity)
+        // A read-only lookup: SystemAPI.GetBuffer marks this system's job as a writer of the tile list, and the next
+        // reader then waits for it.
+        NativeArray<TerrainTileEntry> tileEntries = SystemAPI.GetBufferLookup<TerrainTileEntry>(true)[settingsEntity]
             .ToNativeArray(state.WorldUpdateAllocator);
         state.Dependency = new TerrainSpawnDespawnJob { tileEntries = tileEntries }.Schedule(state.Dependency);
     }

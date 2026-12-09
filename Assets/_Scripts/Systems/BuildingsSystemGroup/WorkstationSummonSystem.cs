@@ -34,8 +34,9 @@ public partial struct WorkstationSummonSystem : ISystem
         double elapsedTime = SystemAPI.Time.ElapsedTime;
         float deltaTime = SystemAPI.Time.DeltaTime;
 
+        // LocalTransform is read only when a summon is actually released, never in the query: a main-thread
+        // read of it every frame stops the frame for the crowd's move jobs.
         foreach ((RefRO<Workstation> workstation,
-                  RefRO<LocalTransform> localTransform,
                   DynamicBuffer<WorkstationSummonOption> options,
                   DynamicBuffer<WorkstationSummonRequest> requests,
                   DynamicBuffer<WorkstationSummonQueueEntry> queue,
@@ -43,7 +44,6 @@ public partial struct WorkstationSummonSystem : ISystem
                   Entity workstationEntity) in
             SystemAPI.Query<
                 RefRO<Workstation>,
-                RefRO<LocalTransform>,
                 DynamicBuffer<WorkstationSummonOption>,
                 DynamicBuffer<WorkstationSummonRequest>,
                 DynamicBuffer<WorkstationSummonQueueEntry>,
@@ -99,8 +99,9 @@ public partial struct WorkstationSummonSystem : ISystem
                 continue;
             }
 
-            float3 spawnPosition = localTransform.ValueRO.Position
-                + math.rotate(localTransform.ValueRO.Rotation, workstation.ValueRO.summonSpawnLocalOffset);
+            LocalTransform workstationTransform = SystemAPI.GetComponent<LocalTransform>(workstationEntity);
+            float3 spawnPosition = workstationTransform.Position
+                + math.rotate(workstationTransform.Rotation, workstation.ValueRO.summonSpawnLocalOffset);
             pendingSpawns.Add(new PendingMinionSpawn { unitType = head.unitType, position = spawnPosition });
         }
     }

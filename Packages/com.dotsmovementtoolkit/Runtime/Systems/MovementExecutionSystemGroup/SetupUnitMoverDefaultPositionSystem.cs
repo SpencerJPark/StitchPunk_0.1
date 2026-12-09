@@ -15,24 +15,27 @@ partial struct SetupUnitMoverDefaultPositionSystem : ISystem {
 
     [BurstCompile]
     public void OnUpdate(ref SystemState state) {
-        EntityCommandBuffer entityCommandBuffer =
+        EntityCommandBuffer endOfSimulationCommands =
             SystemAPI.GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>().CreateCommandBuffer(state.WorldUnmanaged);
 
-        foreach ((
-            RefRO<LocalTransform> localTransform,
-            RefRW<Movement> unitMover,
-            RefRO<SetupUnitMoverDefaultPosition> setupUnitMoverDefaultPosition,
-            Entity entity)
-            in SystemAPI.Query<
-                RefRO<LocalTransform>,
-                RefRW<Movement>,
-                RefRO<SetupUnitMoverDefaultPosition>>().WithEntityAccess()) {
-
-            unitMover.ValueRW.targetPosition = localTransform.ValueRO.Position;
-            entityCommandBuffer.RemoveComponent<SetupUnitMoverDefaultPosition>(entity);
-        }
+        // A job, not a main-thread loop: touching Movement here would stop the frame for every running path and move job.
+        state.Dependency = new SetupUnitMoverDefaultPositionJob
+        {
+            endOfSimulationCommands = endOfSimulationCommands,
+        }.Schedule(state.Dependency);
     }
+}
 
+[BurstCompile]
+[WithAll(typeof(SetupUnitMoverDefaultPosition))]
+partial struct SetupUnitMoverDefaultPositionJob : IJobEntity
+{
+    public EntityCommandBuffer endOfSimulationCommands;
 
+    public void Execute(Entity unitEntity, in LocalTransform localTransform, ref Movement unitMover)
+    {
+        unitMover.targetPosition = localTransform.Position;
+        endOfSimulationCommands.RemoveComponent<SetupUnitMoverDefaultPosition>(unitEntity);
+    }
 }
 }

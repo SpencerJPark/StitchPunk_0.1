@@ -41,7 +41,9 @@ public partial struct AbstractTransitionSystem : ISystem
             return;
 
         Entity settingsEntity = SystemAPI.GetSingletonEntity<TerrainStreamingSettings>();
-        NativeArray<TerrainTileEntry> tileEntries = SystemAPI.GetBuffer<TerrainTileEntry>(settingsEntity)
+        // A read-only lookup: SystemAPI.GetBuffer marks this system's job as a writer of the tile list, and the next
+        // reader then waits for it.
+        NativeArray<TerrainTileEntry> tileEntries = SystemAPI.GetBufferLookup<TerrainTileEntry>(true)[settingsEntity]
             .ToNativeArray(state.WorldUpdateAllocator);
 
         bool hasRoadGraph = SystemAPI.TryGetSingleton<RoadGraphSingleton>(out RoadGraphSingleton roadGraphSingleton);

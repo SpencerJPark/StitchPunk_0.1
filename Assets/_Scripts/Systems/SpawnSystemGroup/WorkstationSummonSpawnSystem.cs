@@ -17,6 +17,19 @@ public partial struct WorkstationSummonSpawnSystem : ISystem
 
     public void OnUpdate(ref SystemState state)
     {
+        // Listing every minion's position reads LocalTransform, which stops the main thread for the frame's
+        // jobs: only pay that on a frame with a summon waiting to be spawned.
+        bool anySummonWaiting = false;
+        foreach (DynamicBuffer<PendingMinionSpawn> waitingSpawns in SystemAPI.Query<DynamicBuffer<PendingMinionSpawn>>())
+        {
+            if (waitingSpawns.IsEmpty)
+                continue;
+            anySummonWaiting = true;
+            break;
+        }
+        if (!anySummonWaiting)
+            return;
+
         Entity libraryEntity = SystemAPI.GetSingletonEntity<UnitDataLibrary>();
         DynamicBuffer<UnitPrefabEntry> prefabs = SystemAPI.GetBuffer<UnitPrefabEntry>(libraryEntity);
 

@@ -28,8 +28,8 @@ public partial struct FlowFieldFollowerSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        // Complete any pending jobs on the cost map before reading
-        state.CompleteDependency();
+        // No CompleteDependency: FlowFieldSystem's field-building jobs are already ahead of these jobs in
+        // state.Dependency (both systems declare FlowFieldFollower), and GetSingleton waits for cost map writers.
 
         NavGridConfig gridConfig = SystemAPI.GetSingleton<NavGridConfig>();
         NavGridCostMap gridCostMap = SystemAPI.GetSingleton<NavGridCostMap>();
