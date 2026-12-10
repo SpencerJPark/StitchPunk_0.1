@@ -4,6 +4,18 @@
 >
 > Differences from the plan as built: no `Yielding` or `Abstract` phase (yielding is `CaravanYieldSystem` shortening the steer; off-screen is the `isOnUnloadedTile` flag); the seated driver is scaled through `LocalTransform.Scale`, not `StrategicSizeTag`; crew carry no `PoolOwner`; one traveller tint, not four; `CaravanItineraryOverride` is baked but nothing reads it yet. NC-Q5 (frame cost of the drive sync points with wagons driving) is not measured.
 
+## 0. Owner answers, 2026-12-10 (arrived after Phases 0–4 were built on my defaults; these win)
+
+1. **Who rides:** a mix. Mostly traders and travellers; bandits chase and attack the player. A parked trader buys and sells; the player can also kill and rob them. **Not built:** every wagon is a neutral citizen crew.
+2. **Run off roads:** forced only. Built as asked.
+3. **When attacked:** brave crews stand, timid ones drive off (built). **Plus, not built:** a chance the crew abandon the wagon so it can be driven, and a non-lethal way to steal a wagon without destroying it. As built, only a wagon whose crew are dead can be taken.
+4. **Who attacks:** ordinary awareness, no scripted ambushes. Units treat the player as friendly until the player attacks. Not verified in play.
+5. **Taking one:** drive only, no workstation (built). **Cargo can be stolen: not built.**
+6. **Far wagons:** route positions, 5–10 in the world. Built (four in the test world).
+7. **Zones:** placed in the Terrain Editor; at night the crew sit around the camp. **Tool and sitting not built.**
+8. **Art:** the caravan model as a new vehicle type, colour changed. Built.
+9. **Test place:** build a small town and camp loop; none exists yet. **Not built:** the wagons run on the three existing roads of `TerrainWorld.unity` with zones placed by a command and no town.
+
 ## 1. Context
 
 The owner, 2026-12-10: NPC caravans "drive around the country, sometimes park and make camp at night, and may park at a town or the city, there will be designated zones for that". They follow roads, can be run off roads, can be attacked by other NPCs on the way, and in the zoomed-out view the vehicle grows and the people grow with it only while they sit in it. "The one rule is npcs won't drive your caravan, but you can drive theirs." Follow-up the same day: "They can run you over and hurt you, but most unless hostile will try to stop and not hit you", and the art is "the normal caravan model I already have in there, but maybe change the color slightly".
