@@ -21,6 +21,6 @@ MonoBehaviour:
   pitchDegrees: 28
   fieldOfView: 20
   farClipMetres: 4000
-  minimumDistanceMetres: 645
+  minimumDistanceMetres: 510
   thirdPersonDistanceMultiplier: 6
   composerDistanceMultiplier: 3

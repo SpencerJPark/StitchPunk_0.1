@@ -19,7 +19,7 @@ public class StrategicRigSettings : ScriptableObject
     [Range(5f, 90f)] public float fieldOfView = 20f;
     [Min(100f)] public float farClipMetres = 4000f;
     [Tooltip("The camera sits at least this far from what it follows.")]
-    [Min(10f)] public float minimumDistanceMetres = 645f;
+    [Min(10f)] public float minimumDistanceMetres = 510f;
     [Tooltip("Also at least this many times the close camera's own distance (third-person follow).")]
     [Min(1f)] public float thirdPersonDistanceMultiplier = 6f;
     [Tooltip("Also at least this many times the close camera's own distance (position composer).")]
