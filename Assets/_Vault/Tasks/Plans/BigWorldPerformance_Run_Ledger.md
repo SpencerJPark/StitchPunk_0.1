@@ -769,3 +769,57 @@ Full tables are beside the captures as `<capture>_wait_attribution.tsv`.
 | `StairTransitionSystem` | 0.15 | 3.40 | AStarPathJob 0.50 |
 | `WorldMoodSystem` | 0.15 | 2.72 | SocketFollowPartJob 0.27 |
 | `AbstractTransitionSystem` | 0.11 | 0.63 | none over 0.1 |
+
+### Phase 1: what was built (commit 213be98e, build `BigWorldBench_Pass3a`)
+
+Seven changes, one build:
+
+| Wait | Change |
+|---|---|
+| `HordeSystem` | `CrowdActivityJob` stopped writing `Horde`; shepherd target orders applied on the main thread next frame |
+| `DamageResolutionSystem` | `AttackRequestJob` read `LocalToWorld` in place of `LocalTransform` |
+| `PlayerRollStartSystem` | `LocalTransform` read only when a roll starts |
+| `FlowFieldSystem` | requests collected in a job, built one frame later |
+| `StairTransitionSystem` | stair buffer read as read-only |
+| `RagdollApplySystem` + `RagdollReleaseSystem` | two `IsEmpty` syncs deleted; the job raises the pose-row dirty flag |
+| `FarViewSmallThingCullSystem` | scan made parallel; set cleared at ground level |
+
+Not built, and why: the faction job merge (the faction jobs are not in the physics chain, a merged walk would be slower, and `WithPresent(Dead)` would drop the workstation); `WorldMoodSystem` (the wait moves to `VoiceSelectionSystem`); `RagdollCaptureSystem` (pose-row allocator ownership); physics and `EntitiesGraphicsSystem` (package code).
+
+PlayMode 594 of 595 (the known `BakingAnActor_ProducesTheSection52RootArchetype`). Play in `TestArea` found one fault the gate cannot see: `in PathRequest` beside `EnabledRefRW<PathRequest>` in an `IJobEntity` throws an aliasing error at run time; the parameter must be `ref`.
+
+### Phase 2: measured, all seven reverted
+
+Two alternating sets, three runs a build. The first set is void: two runs (one of each build) ran 30 to 70% slow at every crowd size while the Editor-side work of this session touched the machine. The second set ran with nothing else running. Mean ms:
+
+| Leg | Pass2e (old) | Pass3a (new) |
+|---|---|---|
+| 250 up close / mid zoom | 11.4 / 11.8 | 10.8 / 11.8 |
+| 500 up close / mid zoom | 11.8 / 12.5 | 12.1 / 13.2 |
+| 750 up close / mid zoom | 12.8 / 14.2 | 13.9 / 15.8 |
+| 1,000 up close / mid zoom / far out | 15.8 / 17.3 / 16.7 | 16.4 / 17.2 / 15.4 |
+| 1,250 up close / mid zoom | 17.2 / 19.1 | 17.8 / 18.1 |
+| 1,500 up close / mid zoom | 18.7 / 20.6 | 18.5 / 19.9 |
+| 1,750 up close / mid zoom | 19.9 / 23.9 | 19.7 / 20.5 |
+| 2,000 up close / mid zoom / far out | 21.4 / 21.7 / 20.7 | 20.1 / 21.3 / 20.5 |
+
+1,000 mid zoom by pairing (old, new): 16.80 / 17.01, 17.05 / 17.46, 17.96 / 17.17. The new build is lower in one of three. Median 16.2 / 15.8, 95th percentile 22.9 / 24.2, job wait 6.5 / 6.4 ms. 500 and 750 mid zoom are worse by 0.7 and 1.6 ms. By the rule in the spec the wave is reverted; a split build was not run because the total wait did not move at all, so no subset of the seven can have moved it.
+
+Why it did not move: `WaitAttributionReport` on the new build's 1,000 mid zoom capture (`benchmark_2026-12-10_10-07-12_crowd_1000_mid_zoom.raw`). Every removed wait came back at the next main-thread reader of the same data, with the same jobs inside it:
+
+| Before | ms | After | ms | Jobs inside |
+|---|---|---|---|---|
+| `HordeSystem` | 1.33 | `HordeSystem` | 0.92 | BehaviorExecutionJob 0.64 and the AI jobs |
+| `DamageResolutionSystem` | 0.86 | `FakeRagdollDeathSystem` | 0.74 | UnitGravityJob 2.02 over four workers |
+| `PlayerRollStartSystem` | 0.45 | `WorkstationPlacementSystem` | 0.37 | ComputeHierarchyLocalToWorldJob 0.92 |
+| `FlowFieldSystem` | 0.49 | `DStarLiteSystem` | 0.47 | CrowdFlowFieldSwitchJob, GatherCrowdTargetsJob, PathRequestJob |
+| `WorldMoodSystem` | 0.53 | `WorldMoodSystem` | 0.57 | SampleFollowedBonesJob 1.01, SocketFollowPartJob 0.46 |
+| `SolveAndIntegrateSystem` | 0.71 | `SolveAndIntegrateSystem` | 0.57 | faction jobs co-running, physics tree build |
+
+What this says: these are not stray sync points. The main thread reaches the end of its own work before the workers finish theirs, so it waits for the job work wherever the first reader stands. Moving the reader does nothing; only less job work, or the same work started earlier in the frame, shortens the wait. The largest pieces inside the waits are `UnitGravityJob` (2.0 ms of worker time), `BehaviorExecutionJob` with the AI scoring jobs (about 1.3 ms), `SampleFollowedBonesJob` with `SocketFollowPartJob` (1.5 ms) and `ComputeHierarchyLocalToWorldJob` (0.9 ms).
+
+Reverted: all seven changes and the `PoseRowStore.dirty` comment. Kept: `ProfilerCaptureJobWaitReport.WaitAttributionReport` (22d796b8). Standing numbers are unchanged from entry 28: 1,000 mid zoom 17.3 ms mean, 16.2 median, 22.9 at the 95th percentile. The goal of 16.7 mean is still open.
+
+Not watched in play before the revert: a hit dealing damage, stairs, a ragdoll death, horde movement.
+
+Next, if another round is wanted: cut the job work named above (gravity first: skip units standing on flat ground that did not move), not the readers.

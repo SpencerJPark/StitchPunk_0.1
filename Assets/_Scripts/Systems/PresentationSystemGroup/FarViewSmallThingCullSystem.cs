@@ -16,15 +16,10 @@ public partial class FarViewSmallThingCullSystem : SystemBase
 
     // A destroyed entity left in the set is harmless: it is never matched again.
     private NativeHashSet<Entity> entitiesThisSystemHid;
-    // The set cannot be written in parallel, so the job queues its changes and the main thread applies them after completion.
-    private NativeQueue<Entity> newlyHiddenEntities;
-    private NativeQueue<Entity> restoredEntities;
 
     protected override void OnCreate()
     {
         entitiesThisSystemHid = new NativeHashSet<Entity>(1024, Allocator.Persistent);
-        newlyHiddenEntities = new NativeQueue<Entity>(Allocator.Persistent);
-        restoredEntities = new NativeQueue<Entity>(Allocator.Persistent);
     }
 
     protected override void OnDestroy()
@@ -32,10 +27,6 @@ public partial class FarViewSmallThingCullSystem : SystemBase
         CompleteDependency();
         if (entitiesThisSystemHid.IsCreated)
             entitiesThisSystemHid.Dispose();
-        if (newlyHiddenEntities.IsCreated)
-            newlyHiddenEntities.Dispose();
-        if (restoredEntities.IsCreated)
-            restoredEntities.Dispose();
     }
 
     protected override void OnUpdate()
@@ -57,30 +48,11 @@ public partial class FarViewSmallThingCullSystem : SystemBase
             smallestDrawnSizePixels = SmallestDrawnSizePixels,
             zoomedOut = zoomedOut,
             entitiesThisSystemHid = entitiesThisSystemHid,
-            newlyHiddenEntities = newlyHiddenEntities.AsParallelWriter(),
-            restoredEntities = restoredEntities.AsParallelWriter(),
         };
-        Dependency = job.ScheduleParallel(Dependency);
+        Dependency = job.Schedule(Dependency);
         // Must finish before this frame renders: the renderer's culling callback reads MaterialMeshInfo outside the system
         // dependency chain, so a job still running there throws every frame and leaks the culling pass's TempJob memory.
         CompleteDependency();
-
-        if (zoomedOut)
-        {
-            Entity newlyHiddenEntity;
-            while (newlyHiddenEntities.TryDequeue(out newlyHiddenEntity))
-                entitiesThisSystemHid.Add(newlyHiddenEntity);
-            Entity restoredEntity;
-            while (restoredEntities.TryDequeue(out restoredEntity))
-                entitiesThisSystemHid.Remove(restoredEntity);
-        }
-        else
-        {
-            // Everything still matching was just restored; stale entries (destroyed or re-enabled elsewhere) would keep the scan alive for ever.
-            newlyHiddenEntities.Clear();
-            restoredEntities.Clear();
-            entitiesThisSystemHid.Clear();
-        }
     }
 
     [BurstCompile]
@@ -92,9 +64,7 @@ public partial class FarViewSmallThingCullSystem : SystemBase
         public float pixelsPerMetreAtOneMetre;
         public float smallestDrawnSizePixels;
         public bool zoomedOut;
-        [ReadOnly] public NativeHashSet<Entity> entitiesThisSystemHid;
-        public NativeQueue<Entity>.ParallelWriter newlyHiddenEntities;
-        public NativeQueue<Entity>.ParallelWriter restoredEntities;
+        public NativeHashSet<Entity> entitiesThisSystemHid;
 
         private void Execute(Entity entity, in WorldRenderBounds worldRenderBounds, EnabledRefRW<MaterialMeshInfo> materialMeshInfoEnabled)
         {
@@ -107,13 +77,12 @@ public partial class FarViewSmallThingCullSystem : SystemBase
             if (materialMeshInfoEnabled.ValueRO && tooSmallToSee)
             {
                 materialMeshInfoEnabled.ValueRW = false;
-                newlyHiddenEntities.Enqueue(entity);
+                entitiesThisSystemHid.Add(entity);
             }
-            else if (!materialMeshInfoEnabled.ValueRO && !tooSmallToSee && entitiesThisSystemHid.Contains(entity))
+            else if (!materialMeshInfoEnabled.ValueRO && !tooSmallToSee && entitiesThisSystemHid.Remove(entity))
             {
                 // Only what this system hid comes back: emotes, a rolling player and cutscene actors switch the same bit for their own reasons.
                 materialMeshInfoEnabled.ValueRW = true;
-                restoredEntities.Enqueue(entity);
             }
         }
     }

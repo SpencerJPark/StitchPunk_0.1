@@ -2,7 +2,6 @@ using DotsMovementToolkit;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
-using Unity.Jobs;
 using Unity.Mathematics;
 using Unity.Transforms;
 
@@ -14,8 +13,6 @@ public partial struct CrowdActivitySystem : ISystem
     private ComponentLookup<InteractionSpot> interactionSpotLookup;
     private ComponentLookup<HordeMembership> hordeMembershipLookup;
     private ComponentLookup<Horde> hordeLookup;
-    private NativeList<ShepherdHordeTargetOrder> shepherdHordeTargetOrders;
-    private JobHandle crowdActivityJobHandle;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -25,28 +22,12 @@ public partial struct CrowdActivitySystem : ISystem
         transformLookup = state.GetComponentLookup<LocalTransform>(true);
         interactionSpotLookup = state.GetComponentLookup<InteractionSpot>(true);
         hordeMembershipLookup = state.GetComponentLookup<HordeMembership>(true);
-        hordeLookup           = state.GetComponentLookup<Horde>(true);
-        shepherdHordeTargetOrders = new NativeList<ShepherdHordeTargetOrder>(16, Allocator.Persistent);
+        hordeLookup           = state.GetComponentLookup<Horde>(false);
     }
 
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        // Orders land one frame late: a job that writes Horde makes HordeSystem's active-horde check wait for the whole AI job chain.
-        crowdActivityJobHandle.Complete();
-        if (shepherdHordeTargetOrders.Length > 0)
-        {
-            for (int orderIndex = 0; orderIndex < shepherdHordeTargetOrders.Length; orderIndex++)
-            {
-                ShepherdHordeTargetOrder order = shepherdHordeTargetOrders[orderIndex];
-                if (!SystemAPI.HasComponent<Horde>(order.hordeEntity)) continue;
-                RefRW<Horde> horde = SystemAPI.GetComponentRW<Horde>(order.hordeEntity);
-                horde.ValueRW.targetPosition  = order.targetPosition;
-                horde.ValueRW.needsPathUpdate = true;
-            }
-            shepherdHordeTargetOrders.Clear();
-        }
-
         transformLookup.Update(ref state);
         interactionSpotLookup.Update(ref state);
         hordeMembershipLookup.Update(ref state);
@@ -86,23 +67,8 @@ public partial struct CrowdActivitySystem : ISystem
             transformLookup             = transformLookup,
             hordeMembershipLookup       = hordeMembershipLookup,
             hordeLookup                 = hordeLookup,
-            shepherdHordeTargetOrders   = shepherdHordeTargetOrders,
         }.Schedule(state.Dependency);
-        crowdActivityJobHandle = state.Dependency;
     }
-
-    [BurstCompile]
-    public void OnDestroy(ref SystemState state)
-    {
-        crowdActivityJobHandle.Complete();
-        if (shepherdHordeTargetOrders.IsCreated) shepherdHordeTargetOrders.Dispose();
-    }
-}
-
-public struct ShepherdHordeTargetOrder
-{
-    public Entity hordeEntity;
-    public float3 targetPosition;
 }
 
 [BurstCompile]
@@ -139,8 +105,7 @@ public partial struct CrowdActivityJob : IJobEntity
     [ReadOnly] public NativeParallelMultiHashMap<int2, Entity> waypointCells;
     [ReadOnly] public ComponentLookup<LocalTransform>          transformLookup;
     [ReadOnly] public ComponentLookup<HordeMembership>         hordeMembershipLookup;
-    [ReadOnly] public ComponentLookup<Horde>                   hordeLookup;
-    public NativeList<ShepherdHordeTargetOrder>                shepherdHordeTargetOrders;
+    public ComponentLookup<Horde>                              hordeLookup;
 
     public void Execute(
         Entity                    entity,
@@ -222,7 +187,10 @@ public partial struct CrowdActivityJob : IJobEntity
             return;
         }
 
-        shepherdHordeTargetOrders.Add(new ShepherdHordeTargetOrder { hordeEntity = shepherdHordeEntity, targetPosition = destination });
+        Horde horde = hordeLookup[shepherdHordeEntity];
+        horde.targetPosition  = destination;
+        horde.needsPathUpdate = true;
+        hordeLookup[shepherdHordeEntity] = horde;
     }
 
     private void DecideNextLegFromStandStill(ref CrowdAgent crowdAgent, float3 unitPosition, in Citizen citizen, in Resident resident, ref Random random)

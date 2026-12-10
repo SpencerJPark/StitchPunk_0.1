@@ -21,10 +21,18 @@ namespace DotsAnimationToolkit
     [BurstCompile]
     public partial struct RagdollApplySystem : ISystem
     {
+        private EntityQuery unfrozenMergedRagdollQuery;
+        private EntityQuery mergedRagdollWithoutFrozenComponentQuery;
+
         [BurstCompile]
         public void OnCreate(ref SystemState state)
         {
             state.RequireForUpdate<RagdollBody>();
+            // Merged actors are baked with RagdollFrozen, but an actor without it is never frozen, so two queries.
+            unfrozenMergedRagdollQuery = SystemAPI.QueryBuilder()
+                .WithAll<RagdollActor, MergedRig, ActorPoseRow>().WithDisabled<RagdollFrozen>().Build();
+            mergedRagdollWithoutFrozenComponentQuery = SystemAPI.QueryBuilder()
+                .WithAll<RagdollActor, MergedRig, ActorPoseRow>().WithNone<RagdollFrozen>().Build();
         }
 
         [BurstCompile]
@@ -43,10 +51,18 @@ namespace DotsAnimationToolkit
                 socketFollowLookup = SystemAPI.GetComponentLookup<SocketFollow>(true),
                 targetPoseLookup = SystemAPI.GetComponentLookup<TargetPose>(true),
                 poseRowStoreExists = poseRowStoreExists,
-                poseRowTexels = poseRowStoreExists ? poseRowStore.texels : default,
-                poseRowDirty = poseRowStoreExists ? poseRowStore.dirty : default
+                poseRowTexels = poseRowStoreExists ? poseRowStore.texels : default
             };
             state.Dependency = applyJob.ScheduleParallel(state.Dependency);
+
+            // Set directly: PoseRowTextureSystem.MarkDirty lives on a managed class, which this Burst system must not call.
+            // IsEmpty (not IsEmptyIgnoreFilter) honours the enabled bits, so a frozen corpse stops forcing uploads.
+            bool anyMergedRowWrittenThisFrame =
+                !unfrozenMergedRagdollQuery.IsEmpty || !mergedRagdollWithoutFrozenComponentQuery.IsEmpty;
+            if (poseRowStoreExists && poseRowStore.dirty.IsCreated && anyMergedRowWrittenThisFrame)
+            {
+                poseRowStore.dirty.Value = 1;
+            }
         }
     }
 
@@ -71,8 +87,6 @@ namespace DotsAnimationToolkit
         // Each actor writes only its own pose row, so parallel writes never overlap.
         // Container safety is off as well: a world with no pose-row store passes a default array, which a job may not otherwise hold.
         [NativeDisableParallelForRestriction] [NativeDisableContainerSafetyRestriction] public NativeArray<float4> poseRowTexels;
-        // Every thread writes the same value (1), so the unsynchronised write is harmless; PoseRowTextureSystem uploads and clears it.
-        [NativeDisableParallelForRestriction] [NativeDisableContainerSafetyRestriction] public NativeReference<int> poseRowDirty;
 
         private void Execute(Entity actorEntity, in DynamicBuffer<RagdollBody> bodyElements)
         {
@@ -97,10 +111,6 @@ namespace DotsAnimationToolkit
                     groupWorldToLocal = math.inverse(groupLocalToWorld);
                     canReadMergedRow = true;
                     canWriteMergedRow = !isFrozen;
-                    if (canWriteMergedRow && poseRowDirty.IsCreated)
-                    {
-                        poseRowDirty.Value = 1;
-                    }
                 }
             }
 

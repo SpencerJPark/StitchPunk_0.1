@@ -48,8 +48,7 @@ public partial struct FlowFieldSystem : ISystem
     }
     
     private NativeQueue<FlowFieldRequest> pendingRequests;
-    private JobHandle collectFlowFieldRequestsHandle;
-
+    
     private struct FlowFieldRequest
     {
         public int2 targetGridPosition;
@@ -76,9 +75,8 @@ public partial struct FlowFieldSystem : ISystem
     [BurstCompile]
     public void OnDestroy(ref SystemState state)
     {
-        collectFlowFieldRequestsHandle.Complete();
         if (pendingRequests.IsCreated) pendingRequests.Dispose();
-
+        
         if (SystemAPI.HasComponent<FlowFieldData>(state.SystemHandle))
         {
             FlowFieldData data = SystemAPI.GetComponent<FlowFieldData>(state.SystemHandle);
@@ -107,9 +105,9 @@ public partial struct FlowFieldSystem : ISystem
         
         int cellsPerLayer = gridConfig.width * gridConfig.height;
         
-        // Requests were collected by last frame's job; it has long finished.
-        collectFlowFieldRequestsHandle.Complete();
-
+        // Collect path requests from entities with FlowFieldFollower
+        CollectRequests(ref state, gridConfig);
+        
         // Process pending requests
         JobHandle flowFieldHandle = state.Dependency;
         int sharedTargetRadiusCells = gridConfig.cellSize > 0f ? (int)math.floor(gridSettings.crowdTargetRadius / gridConfig.cellSize) : 0;
@@ -182,16 +180,7 @@ public partial struct FlowFieldSystem : ISystem
         }
         
         SystemAPI.SetComponent(state.SystemHandle, flowFieldSystemData);
-
-        // Collected by a job, not a main-thread query: a main-thread query on PathRequest waits for the whole crowd's path jobs every frame.
-        CollectFlowFieldRequestsJob collectJob = new CollectFlowFieldRequestsJob
-        {
-            gridConfig = gridConfig,
-            pathfindingAgentLookup = SystemAPI.GetComponentLookup<PathfindingAgent>(true),
-            pendingRequests = pendingRequests
-        };
-        collectFlowFieldRequestsHandle = collectJob.Schedule(flowFieldHandle);
-        state.Dependency = collectFlowFieldRequestsHandle;
+        state.Dependency = flowFieldHandle;
     }
     
     private void InitializeFlowFieldData(ref SystemState state, NavGridConfig gridConfig, int configuredMapCount)
@@ -217,35 +206,31 @@ public partial struct FlowFieldSystem : ISystem
         state.EntityManager.SetComponentData(state.SystemHandle, flowFieldData);
     }
     
-    [BurstCompile]
-    [WithPresent(typeof(FlowFieldFollower))]
-    private partial struct CollectFlowFieldRequestsJob : IJobEntity
+    private void CollectRequests(ref SystemState state, NavGridConfig gridConfig)
     {
-        public NavGridConfig gridConfig;
-        [ReadOnly] public ComponentLookup<PathfindingAgent> pathfindingAgentLookup;
-        public NativeQueue<FlowFieldRequest> pendingRequests;
-
-        // `ref`, not `in`: a read-only parameter beside EnabledRefRW of the same type throws an aliasing error at run time.
-        public void Execute(Entity entity, ref PathRequest pathRequest, EnabledRefRW<PathRequest> pathRequestEnabled)
+        foreach ((RefRO<PathRequest> pathRequest, EnabledRefRW<PathRequest> pathRequestEnabled, Entity entity) in
+            SystemAPI.Query<
+                RefRO<PathRequest>,
+                EnabledRefRW<PathRequest>>()
+                .WithPresent<FlowFieldFollower>()
+                .WithEntityAccess())
         {
-            if (!pathRequestEnabled.ValueRO)
-                return;
-            if (pathRequest.requestedMode != PathfindingMode.FlowField)
-                return;
+            if (pathRequest.ValueRO.requestedMode != PathfindingMode.FlowField)
+                continue;
 
-            int2 targetGridPos = NavGridSystem.GetGridPosition(pathRequest.targetPosition, gridConfig);
-            int  targetLayer   = NavGridSystem.GetLayer(pathRequest.targetPosition, gridConfig);
+            int2 targetGridPos = NavGridSystem.GetGridPosition(pathRequest.ValueRO.targetPosition, gridConfig);
+            int  targetLayer   = NavGridSystem.GetLayer(pathRequest.ValueRO.targetPosition, gridConfig);
 
             pathRequestEnabled.ValueRW = false;
 
-            bool requesterIsInSwitchedCrowd = pathfindingAgentLookup.HasComponent(entity)
-                && pathfindingAgentLookup[entity].crowdFlowFieldActive;
+            bool requesterIsInSwitchedCrowd = SystemAPI.HasComponent<PathfindingAgent>(entity)
+                && SystemAPI.GetComponent<PathfindingAgent>(entity).crowdFlowFieldActive;
 
             pendingRequests.Enqueue(new FlowFieldRequest
             {
                 targetGridPosition  = targetGridPos,
                 targetLayer         = targetLayer,
-                targetWorldPosition = pathRequest.targetPosition,
+                targetWorldPosition = pathRequest.ValueRO.targetPosition,
                 requester           = entity,
                 mayShareFieldOfNearbyTarget = requesterIsInSwitchedCrowd
             });
