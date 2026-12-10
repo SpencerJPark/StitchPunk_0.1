@@ -79,7 +79,7 @@ namespace DotsMovementToolkit
     }
 
     // Corner points of the agent's current A* path, start excluded, final target last.
-    [InternalBufferCapacity(8)]
+    [InternalBufferCapacity(2)]
     public struct AStarPathWaypoint : IBufferElementData
     {
         public float3 position;

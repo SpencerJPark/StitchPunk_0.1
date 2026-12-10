@@ -45,7 +45,7 @@ namespace DotsAnimationToolkit
     // BillboardResolveSystem resolves in order and reads each node's rest orientation up the
     // parent chain, so an outer root has already written its result before a nested root reads
     // through it. Reorder this buffer and nested billboards double-rotate.
-    [InternalBufferCapacity(2)]
+    [InternalBufferCapacity(1)]
     public struct BillboardRootElement : IBufferElementData
     {
         public uint rootId; // addressed by id, not buffer position, so it survives another root being added/removed

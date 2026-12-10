@@ -9,7 +9,7 @@ namespace DotsAnimationToolkit
     /// the layer index, and higher indices composite later. Written only by the package's
     /// command/time systems; games read it through <c>PlaybackApi</c>.
     /// </summary>
-    [InternalBufferCapacity(8)]
+    [InternalBufferCapacity(6)]
     public struct PlaybackLayer : IBufferElementData
     {
         public ClipId clip;

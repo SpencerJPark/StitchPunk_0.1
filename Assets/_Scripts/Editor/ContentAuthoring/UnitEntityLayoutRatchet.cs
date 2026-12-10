@@ -11,10 +11,10 @@ namespace StitchPunk.Editor.ContentAuthoring
     [InitializeOnLoad]
     public static class UnitEntityLayoutRatchet
     {
-        // Measured 2026-12-10 after trimming five inline buffers: citizen root 3,784 to 3,792 bytes, chunk capacity 3
-        // (4,340 and 2 before; 7,704 and 1 on 2026-12-07). Capacity 3 is lost at about 4,200 bytes.
-        public const int MaxRootBytes = 3900;
-        public const int MinRootChunkCapacity = 3;
+        // Measured 2026-12-10 after trimming eleven inline buffers: citizen root 3,156 to 3,164 bytes, chunk capacity 4
+        // (4,340 and 2 before; 7,704 and 1 on 2026-12-07). Capacity 4 is lost somewhere under 3,784 bytes.
+        public const int MaxRootBytes = 3200;
+        public const int MinRootChunkCapacity = 4;
         private const double GiveUpAfterSeconds = 10.0;
 
         private static double playModeEnteredAtSeconds;

@@ -16,7 +16,7 @@ public struct ActionInterruptRequest : IComponentData, IEnableableComponent { }
 
 
 // Inline capacities are sized to the measured live length (Citizen Entity Layout M2, 2026-12-07); 0 = always on the heap.
-[InternalBufferCapacity(4)]
+[InternalBufferCapacity(0)]
 public struct UtilityActions : IBufferElementData
 {
     public Entity targetEntity;

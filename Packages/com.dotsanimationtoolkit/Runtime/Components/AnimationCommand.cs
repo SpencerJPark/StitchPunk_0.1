@@ -9,7 +9,7 @@ namespace DotsAnimationToolkit
     /// they call <c>PlaybackApi</c>, which appends the element and enables
     /// <see cref="AnimationCommandPending"/>. <c>CommandApplySystem</c> drains the buffer each frame.
     /// </summary>
-    [InternalBufferCapacity(1)]
+    [InternalBufferCapacity(0)]
     public struct AnimationCommand : IBufferElementData
     {
         public CommandKind kind;

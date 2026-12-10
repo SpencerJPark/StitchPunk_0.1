@@ -181,7 +181,7 @@ namespace DotsAnimationToolkit
     }
 
     // One element per distinct bone that any follower of this actor rides. Filled once per sample tick by SampleFollowedBonesJob.
-    [InternalBufferCapacity(2)]
+    [InternalBufferCapacity(1)]
     public struct FollowedBonePose : IBufferElementData
     {
         public int mergedBoneIndex;
