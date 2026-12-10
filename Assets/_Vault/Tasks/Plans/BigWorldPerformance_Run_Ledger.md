@@ -548,3 +548,26 @@ Tables: `benchmark_2026-12-08_18-26-19`, `_18-33-50` (this entry), `_17-53-06`, 
 
 **Entities a citizen (main, commit after 1fe6089a).** A116 slot frame tracks: eyes and mouth are slots of the head. 14 to 12 entities. No benchmark run yet; run one after the remaining cuts (empty transforms, neck into torso, bulge into trousers, body as one draw).
 
+
+## Entry 23 (2026-12-09): citizen at 4 entities with a one-draw SDF body, player build A/B
+
+**What changed between the builds.** Baseline `StitchPunkBuilds/BigWorldBench_MainThread` (tree 1fe6089a, citizen 14 entities, body 4 draws plus head, eyes, mouth). New `StitchPunkBuilds/BigWorldBench_Body` (tree 94503355, citizen 4 entities: main, design, body, head; body one draw with SDF layers and twelve packed tints; no `Visual`, `MaleUnitVisual` or merged root). Nothing else of weight differs. Both development builds, 1920x1080, vsync off, `-job-worker-count 6`, Unity closed.
+
+**Runs.** Baseline `benchmark_2026-12-08_18-26-19`, `_18-33-50` (made yesterday). New `benchmark_2026-12-09_17-50-00`, `_17-57-42`. Two runs averaged each side.
+
+| Crowd legs, mean ms | Baseline | 4 entities | Change |
+|---|---|---|---|
+| Up close (all sizes) | 22.5 | 20.3 | -10% |
+| Mid zoom (all sizes) | 27.6 | 23.7 | -14% |
+| Far out (1,000 and 2,000) | 32.0 | 24.1 | -25% |
+| 1,000 up close / mid / far | 21.9 / 29.5 / 27.6 | 19.5 / 22.3 / 22.1 | -11% / -24% / -20% |
+| 2,000 up close / mid / far | 28.5 / 36.6 / 36.4 | 24.9 / 29.6 / 26.2 | -13% / -19% / -28% |
+| Job wait at 1,000 mid, 2,000 mid | 13.0, 20.1 | 8.9, 15.1 | |
+
+- No-crowd legs (zoom, travel) did not move: differences of -8% to +17% with single runs swinging as much (`travel_up_close` 11.97 then 9.69 on the same build). Few citizens are on screen there.
+- One outlier: the second new run read 31.1 and 38.2 ms at 1,500 units where the first read 22.6 and 26.3, so that size shows +3%. Every other crowd size from 500 up improved by 7 to 28%.
+- Limits of this reading: two runs a side, and the baseline runs are a day old. The crowd clones one citizen into a tight clump, which favours drawing and stresses movement.
+- The player process ends with a segmentation fault at shutdown on the new build (after `# finished` is written and all modules have cleaned up). The tables are complete. Not looked into.
+- **Verdict: kept.** The entity cut is worth about a tenth of the frame up close and a fifth to a quarter zoomed out with a crowd on screen.
+
+**Still open:** `spec/main-thread-waits` has no build A/B yet (it needs its own build from that branch against `BigWorldBench_Body`).
