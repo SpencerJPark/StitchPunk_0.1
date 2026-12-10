@@ -726,3 +726,46 @@ about 950 MB over the run. Streamed tiles release their meshes in the player.
 **Not seen.** PlayMode 594 of 595: `BakingAnActor_ProducesTheSection52RootArchetype` expects 18 components and
 finds `RigSlotRef` (from A116, not this entry). No fight, death or minion order was watched with the smaller
 buffers; a buffer over its inline size moves to the heap, it does not fail.
+
+## Entry 29 (2026-12-10): Frame Time Pass 3
+
+Spec `Plans/FrameTimePass3_Run.md`.
+
+**Phase 0: what each wait is waiting for.** `ProfilerCaptureJobWaitReport.WaitAttributionReport(rawPath, 0.1f)` walks the
+main thread's raw samples, takes every `JobHandle.Complete` window with its owning system, and adds up the job samples on the
+six workers that overlap it, plus the jobs the main thread ran itself inside the wait. "Workers busy" is worker job time inside
+the waits divided by the wait: about 1 means the wait sat behind one single-threaded job, 4 to 6 means behind parallel work.
+Full tables are beside the captures as `<capture>_wait_attribution.tsv`.
+
+1,000 at mid zoom (`benchmark_2026-12-10_06-43-19_crowd_1000_mid_zoom.raw`, build Pass2e):
+
+| System | Wait ms | Workers busy | Jobs running during the wait (ms a frame; "on main" = run by the main thread while it waits) |
+|---|---|---|---|
+| `HordeSystem` | 1.33 | 2.11 | BehaviorExecutionJob 0.85, ConsiderationScoringJob 0.21, BehaviorInterruptJob 0.21, ItemAwarenessJob 0.18, TargetReservationJob [on main] 0.18 |
+| `DamageResolutionSystem` | 0.86 | 3.98 | UnitGravityJob 2.39, UnitGravityJob [on main] 0.40, UnitMoverJob 0.29, UnitFloorSafetyJob 0.17, TerrainSurfaceSpeedApplyJob 0.13 |
+| `SolveAndIntegrateSystem` | 0.71 | 1.97 | RebuildFactionRegistryJob 0.41, BuildBranchesJob 0.20, RebuildFactionSpatialIndexJob 0.14, PrepareStaticBodyDataJob 0.14, Jobs:CreateRigidBodies 0.12 |
+| `WorldMoodSystem` | 0.53 | 4.01 | SampleFollowedBonesJob 1.39, SocketFollowPartJob 0.62, SampleFollowedBonesJob [on main] 0.22, SocketFollowPartJob [on main] 0.10 |
+| `FlowFieldSystem` | 0.49 | 2.69 | CrowdFlowFieldSwitchJob 0.28, GatherCrowdTargetsJob 0.27, PathRequestJob 0.21, IndoorsJob 0.18, ConversationJob 0.17 |
+| `RagdollCaptureSystem` | 0.45 | 5.44 | SampleActorPosesJob 0.48, WindUpFlashJob 0.41, EmitAnimationEventsJob 0.39, AdvancePlaybackJob 0.33, RebuildEventWindowsJob 0.23 |
+| `EntitiesGraphicsSystem` | 0.45 | 2.35 | ExecuteGpuUploads 0.34, UpdateOldEntitiesGraphicsChunksJob 0.21, RenderBoundsUpdateSystem:BoundsJob 0.18, UpdateDrawCommandFlagsJob 0.13, ExecuteGpuUploads [on main] 0.10 |
+| `PlayerRollStartSystem` | 0.45 | 3.35 | ComputeHierarchyLocalToWorldJob 1.22, ComputeHierarchyLocalToWorldJob [on main] 0.20, CollectGrassTrampleStampsJob 0.15, AbstractTransitionJob [on main] 0.14 |
+| `FarViewSmallThingCullSystem` | 0.33 | 0.32 | HideWhatIsTooSmallToSeeJob [on main] 0.29, MatrixPreviousSystem:UpdateMatrixPrevious 0.10 |
+| `RagdollApplySystem` | 0.32 | 4.38 | SampleActorPosesJob 1.01, SampleActorPosesJob [on main] 0.16, ResolveBillboardRootsJob 0.14, CaptureRagdollJob 0.13 |
+| `StairTransitionSystem` | 0.16 | 3.92 | AStarPathJob 0.63, AStarPathJob [on main] 0.10 |
+| `AbstractTransitionSystem` | 0.10 | 0.57 | none over 0.1 |
+
+1,000 up close (`benchmark_2026-12-10_06-43-19_crowd_1000_up_close.raw`):
+
+| System | Wait ms | Workers busy | Jobs running during the wait (ms a frame; "on main" = run by the main thread while it waits) |
+|---|---|---|---|
+| `HordeSystem` | 1.32 | 2.12 | BehaviorExecutionJob 0.85, BehaviorInterruptJob 0.22, ConsiderationScoringJob 0.21, TargetReservationJob [on main] 0.16, WinnerSelectJob 0.16 |
+| `DamageResolutionSystem` | 0.95 | 4.02 | UnitGravityJob 2.44, UnitMoverJob 0.63, UnitGravityJob [on main] 0.42, UnitFloorSafetyJob 0.19, LocomotionStanceSyncJob 0.12 |
+| `SolveAndIntegrateSystem` | 0.74 | 1.92 | RebuildFactionRegistryJob 0.42, BuildBranchesJob 0.23, PrepareStaticBodyDataJob 0.13, RebuildFactionSpatialIndexJob 0.13 |
+| `FlowFieldSystem` | 0.53 | 2.64 | CrowdFlowFieldSwitchJob 0.32, GatherCrowdTargetsJob 0.23, PathRequestJob 0.23, IndoorsJob 0.17, ConversationJob 0.15 |
+| `PlayerRollStartSystem` | 0.46 | 3.28 | ComputeHierarchyLocalToWorldJob 1.24, ComputeHierarchyLocalToWorldJob [on main] 0.20, AbstractTransitionJob [on main] 0.17, CollectGrassTrampleStampsJob 0.16 |
+| `EntitiesGraphicsSystem` | 0.42 | 2.31 | ExecuteGpuUploads 0.25, UpdateOldEntitiesGraphicsChunksJob 0.22, RenderBoundsUpdateSystem:BoundsJob 0.20, UpdateDrawCommandFlagsJob 0.10 |
+| `RagdollCaptureSystem` | 0.35 | 4.67 | EmitAnimationEventsJob 0.44, AdvancePlaybackJob 0.36, RebuildEventWindowsJob 0.28, EmitAnimationEventsJob [on main] 0.13, ApplyRagdollTriggersJob 0.12 |
+| `FarViewSmallThingCullSystem` | 0.21 | 0.51 | HideWhatIsTooSmallToSeeJob [on main] 0.16 |
+| `StairTransitionSystem` | 0.15 | 3.40 | AStarPathJob 0.50 |
+| `WorldMoodSystem` | 0.15 | 2.72 | SocketFollowPartJob 0.27 |
+| `AbstractTransitionSystem` | 0.11 | 0.63 | none over 0.1 |

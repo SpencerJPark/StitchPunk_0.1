@@ -34,14 +34,13 @@ public partial struct PlayerRollStartSystem : ISystem
         foreach ((RefRW<OnRollPlayerInput> rollInput, EnabledRefRW<OnRollPlayerInput> onRollPlayerInputEnabled,
                      RefRW<PlayerRoll> playerRoll, EnabledRefRW<PlayerRoll> playerRollEnabled,
                      RefRO<PlayerRollSettings> rollSettings,
-                     RefRO<LocalTransform> playerTransform, Entity playerEntity) in
+                     Entity playerEntity) in
                  SystemAPI.Query<
                          RefRW<OnRollPlayerInput>,
                          EnabledRefRW<OnRollPlayerInput>,
                          RefRW<PlayerRoll>,
                          EnabledRefRW<PlayerRoll>,
-                         RefRO<PlayerRollSettings>,
-                         RefRO<LocalTransform>>()
+                         RefRO<PlayerRollSettings>>()
                      .WithAll<Player>()
                      .WithOptions(EntityQueryOptions.IgnoreComponentEnabledState)
                      .WithEntityAccess())
@@ -78,7 +77,9 @@ public partial struct PlayerRollStartSystem : ISystem
 
             onRollPlayerInputEnabled.ValueRW = false;
 
-            float3 rollDirection = ResolveRollDirection(ref state, playerEntity, playerTransform.ValueRO);
+            // Not in the query: a query that reads LocalTransform waits for the transform jobs every frame.
+            LocalTransform playerTransform = SystemAPI.GetComponent<LocalTransform>(playerEntity);
+            float3 rollDirection = ResolveRollDirection(ref state, playerEntity, playerTransform);
 
             playerRoll.ValueRW = new PlayerRoll
             {
@@ -94,7 +95,7 @@ public partial struct PlayerRollStartSystem : ISystem
 
             CancelOwnSwingAndAim(ref state, playerEntity);
 
-            float3 feetPosition = playerTransform.ValueRO.Position;
+            float3 feetPosition = playerTransform.Position;
             SoundUtil.PlayOn(ref entityCommandBuffer, SoundType.RollWhoosh, playerEntity);
             VfxUtil.Play(ref entityCommandBuffer, VfxType.RollDustStart, feetPosition, rollDirection);
         }

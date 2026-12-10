@@ -32,7 +32,7 @@ public partial struct StairTransitionSystem : ISystem
         if (stairConnectionQuery.IsEmpty) return;
         
         Entity stairEntity = stairConnectionQuery.GetSingletonEntity();
-        DynamicBuffer<NavGridStairConnection> stairConnections = state.EntityManager.GetBuffer<NavGridStairConnection>(stairEntity);
+        DynamicBuffer<NavGridStairConnection> stairConnections = state.EntityManager.GetBuffer<NavGridStairConnection>(stairEntity, true); // read-only: write access waits for AStarPathJob, which reads this buffer
         
         if (stairConnections.Length == 0) return;
         

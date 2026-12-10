@@ -9,7 +9,7 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(CombatExecutionSystemGroup))]
 public partial struct AttackRequestSystem : ISystem
 {
-    private ComponentLookup<LocalTransform> transformLookup;
+    private ComponentLookup<LocalToWorld> localToWorldLookup;
     private ComponentLookup<Dead>          deadLookup;
     private BufferLookup<AnimEventOutput>      animEventOutputLookup;
     private ComponentLookup<AnimEventsPending> animEventsPendingLookup;
@@ -22,7 +22,7 @@ public partial struct AttackRequestSystem : ISystem
         state.RequireForUpdate<DamageBus>();
         state.RequireForUpdate<UnitDataLibrary>();
 
-        transformLookup = state.GetComponentLookup<LocalTransform>(true);
+        localToWorldLookup = state.GetComponentLookup<LocalToWorld>(true);
         deadLookup      = state.GetComponentLookup<Dead>(true);
         animEventOutputLookup   = state.GetBufferLookup<AnimEventOutput>(true);
         animEventsPendingLookup = state.GetComponentLookup<AnimEventsPending>(true);
@@ -31,7 +31,7 @@ public partial struct AttackRequestSystem : ISystem
 
     public void OnUpdate(ref SystemState state)
     {
-        transformLookup.Update(ref state);
+        localToWorldLookup.Update(ref state);
         deadLookup.Update(ref state);
         animEventOutputLookup.Update(ref state);
         animEventsPendingLookup.Update(ref state);
@@ -56,7 +56,7 @@ public partial struct AttackRequestSystem : ISystem
 
         state.Dependency = new AttackRequestJob
         {
-            transformLookup = transformLookup,
+            localToWorldLookup = localToWorldLookup,
             deadLookup      = deadLookup,
             attackLibrary   = attackLibrary,
             unitLibrary     = unitLibrary,
@@ -82,7 +82,7 @@ public partial struct AttackRequestJob : IJobEntity
     // Lunge tolerance: absorbs repath jitter after the action system confirmed range; a fled target still whiffs.
     private const float HIT_RANGE_MULT = 1.5f;
 
-    [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
+    [ReadOnly] public ComponentLookup<LocalToWorld> localToWorldLookup;
     [ReadOnly] public ComponentLookup<Dead>           deadLookup;
     [ReadOnly] public BufferLookup<AnimEventOutput>      animEventOutputLookup;
     [ReadOnly] public ComponentLookup<AnimEventsPending> animEventsPendingLookup;
@@ -98,8 +98,9 @@ public partial struct AttackRequestJob : IJobEntity
     public void Execute(
         [ChunkIndexInQuery] int     sortKey,
         Entity                      attackerEntity,
-        in LocalTransform           attackerTransform,
-        ref AttackRequest           attackRequest,
+        // Positions are the ones drawn last frame: reading LocalTransform makes this job (and the main thread in DamageResolutionSystem) wait for the whole movement chain; the 1.5x hit range allowance covers a frame of movement.
+        in LocalToWorld             attackerLocalToWorld,
+        ref AttackRequest          attackRequest,
         EnabledRefRW<AttackRequest> attackRequestEnabled)
     {
         if (attackRequest.hitFired)
@@ -128,7 +129,7 @@ public partial struct AttackRequestJob : IJobEntity
                 LogLevel.Warning, timestamp, category: LogCategory.Combat);
         }
 
-        ResolveHitAgainstVictim(sortKey, attackerEntity, in attackerTransform, attackRequest.targetEntity, in attackBlob);
+        ResolveHitAgainstVictim(sortKey, attackerEntity, in attackerLocalToWorld, attackRequest.targetEntity, in attackBlob);
 
         // Mark fired even on a whiff so a target stepping out of range is not retried.
         attackRequest.hitFired       = true;
@@ -169,14 +170,14 @@ public partial struct AttackRequestJob : IJobEntity
     }
 
     private void ResolveHitAgainstVictim(
-        int sortKey, Entity attackerEntity, in LocalTransform attackerTransform,
+        int sortKey, Entity attackerEntity, in LocalToWorld attackerLocalToWorld,
         Entity victim, in AttackBlob attackBlob)
     {
         // Alive means Dead is present but disabled.
         bool victimAlive = EntityUtils.IsAlive(in deadLookup, victim);
 
         if (!victimAlive ||
-            !transformLookup.TryGetComponent(victim, out LocalTransform victimTransform))
+            !localToWorldLookup.TryGetComponent(victim, out LocalToWorld victimLocalToWorld))
         {
             if (loggingEnabled)
                 LogUtil.Log(ref logEcb, sortKey,
@@ -185,7 +186,7 @@ public partial struct AttackRequestJob : IJobEntity
             return;
         }
 
-        float distanceSq = math.distancesq(attackerTransform.Position, victimTransform.Position);
+        float distanceSq = math.distancesq(attackerLocalToWorld.Position, victimLocalToWorld.Position);
         float hitRange   = attackBlob.range * HIT_RANGE_MULT;
 
         if (!(distanceSq <= hitRange * hitRange))
@@ -199,7 +200,7 @@ public partial struct AttackRequestJob : IJobEntity
 
         // Validation is producer-side so whiffs never enqueue; DamageResolutionSystem expands AOE.
         damageWriter.Enqueue(BuildDamageEventFromAttack(
-            in attackBlob, victim, attackerEntity, attackerTransform.Position, math.sqrt(distanceSq)));
+            in attackBlob, victim, attackerEntity, attackerLocalToWorld.Position, math.sqrt(distanceSq)));
 
         if (loggingEnabled)
             LogUtil.Log(ref logEcb, sortKey,

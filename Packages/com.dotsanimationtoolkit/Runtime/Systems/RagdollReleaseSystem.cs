@@ -46,9 +46,15 @@ namespace DotsAnimationToolkit
                 return;
             }
 
+            // No row held means nothing to release; also avoids the enabled-bit count below, which waits on the ragdoll capture jobs.
+            int heldRowCount = poseRowStore.allocator.RowCount - poseRowStore.allocator.FreeCount;
+            if (heldRowCount <= 0)
+            {
+                return;
+            }
+
             // Every held row belongs to a ragdoll that is still on: nothing to release, so skip walking every standing actor.
             EntityQuery mergedRagdollOnQuery = SystemAPI.QueryBuilder().WithAll<MergedRig, ActorPoseRow, RagdollActor>().Build();
-            int heldRowCount = poseRowStore.allocator.RowCount - poseRowStore.allocator.FreeCount;
             if (heldRowCount <= mergedRagdollOnQuery.CalculateEntityCount())
             {
                 return;
