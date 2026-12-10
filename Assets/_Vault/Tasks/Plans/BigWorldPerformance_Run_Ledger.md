@@ -677,3 +677,52 @@ mix 0, 0.05, 0.13, 0.30, 0.63 and 1.00.
 nothing to win back, and the extra shadow sample in every lit pixel costs more than that. Default is off
 (`cachedShadowRingCount = 0`). A build leg with `-benchmark-on-cached-shadows` against the plain build is the
 number that decides it; the Editor cannot see the CPU side of culling 25 fewer casters.
+
+## Entry 28 (2026-12-10): citizen root four a chunk, grass ring sort skipped once retired; Editor memory
+
+**Builds.** `BigWorldBench_Pass2e` (79f2c810) against `BigWorldBench_Pass2d` (round 4 of entry 26), three runs
+each, alternating, Unity closed, 06:05 to 07:00. Tables `benchmark_2026-12-10_06-05-47`, `06-24-44`, `06-43-19`
+(new) and `06-15-26`, `06-34-02`, `06-52-36` (old). The machine was slower than overnight: the old build read
+20.0 ms at 1,000 mid zoom here against 18.6 at 02:45, so compare within this set only.
+
+**What changed.** Eleven inline buffers on the citizen root sized to their live lengths (root 4,340 to 3,156
+bytes, chunk capacity 2 to 4; `UnitEntityLayoutRatchet` now measures a citizen and holds 3,200 bytes and 4).
+`GrassCarpetRenderer` no longer gathers and sorts its 400 wanted chunks a frame while the ring is retired
+(0.5 ms of main thread at mid zoom in the Editor, 1.2 ms for the whole `Update` in the build capture). The two
+changes are in one build, so their shares are not separated.
+
+| Leg (mean ms, mean of three runs) | Old | New | New fps | New median | New p95 |
+|---|---|---|---|---|---|
+| No crowd, mid zoom after travel | 10.2 | 10.2 | 98 | 9.7 | 13.7 |
+| 500, mid zoom | 13.7 | 13.5 | 74 | 12.0 | 19.0 |
+| 750, mid zoom | 16.3 | 16.2 | 62 | 16.3 | 21.0 |
+| 1,000, up close | 16.8 | 16.7 | 60 | 15.5 | 24.1 |
+| 1,000, mid zoom | 20.0 | 17.7 | 56 | 16.7 | 23.1 |
+| 1,000, far out | 17.9 | 15.9 | 63 | 14.5 | 22.3 |
+| 1,500, mid zoom | 21.8 | 21.1 | 47 | 18.9 | 28.8 |
+| 2,000, mid zoom | 26.2 | 22.8 | 44 | 21.3 | 33.2 |
+| 2,000, far out | 24.4 | 20.9 | 48 | 18.9 | 28.9 |
+
+1,000 mid zoom per run: new 16.0, 18.2, 19.0; old 20.1, 19.3, 20.4. Goal (16.7 ms mean, p95 within 1.4 times
+the median): mean not met (17.7), median on it (16.7), p95 ratio 1.39. Below 1,000 units the two builds read
+the same.
+
+**Where the 1,000 mid zoom frame went before this entry** (capture of 2d, 18.0 ms): job wait 6.8, rendering on
+the main thread 3.2, systems' own work 2.4, MonoBehaviour updates 1.8 (grass 1.2), presentation 1.2. No job is
+hot: the per-unit jobs run on all six workers at about 0.4 ms on the busiest thread. Single-threaded jobs are
+about 2 ms together (`RebuildFactionSpatialIndexJob` 0.60, `RebuildFactionRegistryJob` 0.52, `IndoorsJob` 0.29,
+`SimulationTierScanJob` 0.28, `GatherCrowdTargetsJob` 0.23); the two faction rebuilds are the next candidate.
+The "root is 10,298 bytes" console line of entry 26 was the player (two save snapshots, 8.7 KB), not a citizen.
+
+**Streaming and memory in the player.** New table columns `allocated_mb`, `graphics_mb`, `loaded_meshes`. Meshes
+324 at ground level, 588 zoomed out, 323 after zooming back in, 327 after both travel legs; allocated 723 to
+about 950 MB over the run. Streamed tiles release their meshes in the player.
+
+**Editor memory (not a frame-time matter).** Entities never removes entries from
+`AsyncLoadSceneOperation.s_UnityObjectsRefs`, so after `_BigWorld` 221 terrain meshes (1.2 GB) stayed loaded;
+`SubsceneAssetPinRelease` now empties it on scene open and on leaving Play. Import workers capped at 2 desired,
+0 standby (was 5 and 2, 1.6 GB each). A headless build was killed for memory once at the old setting.
+
+**Not seen.** PlayMode 594 of 595: `BakingAnActor_ProducesTheSection52RootArchetype` expects 18 components and
+finds `RigSlotRef` (from A116, not this entry). No fight, death or minion order was watched with the smaller
+buffers; a buffer over its inline size moves to the heap, it does not fail.
