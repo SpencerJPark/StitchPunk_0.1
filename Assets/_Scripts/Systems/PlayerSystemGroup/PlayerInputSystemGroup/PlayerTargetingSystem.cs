@@ -27,96 +27,74 @@ public partial struct PlayerTargetingSystem : ISystem
             .WithAll<Player, LocalTransform>()
             .WithPresent<Target>()
             .Build();
-        EntityQuery candidateQuery = SystemAPI.QueryBuilder()
-            .WithAll<LocalTransform, PlayerInteractable>()
-            .Build();
+        if (playerQuery.IsEmptyIgnoreFilter) return;
+        Entity playerEntity = playerQuery.GetSingletonEntity();
 
-        // The async gathers read transforms inside jobs, so the main thread never waits on transform writers here.
-        NativeList<Entity> playerEntities = playerQuery.ToEntityListAsync(
-            state.WorldUpdateAllocator, state.Dependency, out JobHandle playerEntitiesHandle);
-        NativeList<Entity> candidateEntities = candidateQuery.ToEntityListAsync(
-            state.WorldUpdateAllocator, state.Dependency, out JobHandle candidateEntitiesHandle);
-        NativeList<LocalTransform> candidateTransforms = candidateQuery.ToComponentDataListAsync<LocalTransform>(
-            state.WorldUpdateAllocator, state.Dependency, out JobHandle candidateTransformsHandle);
+        // Single-threaded so chunks are visited in query order and ties resolve as the old main-thread loop did.
+        NativeReference<NearestCandidate> nearestCandidate = new NativeReference<NearestCandidate>(state.WorldUpdateAllocator);
+        nearestCandidate.Value = new NearestCandidate { entity = Entity.Null, distanceSquared = float.MaxValue };
 
-        JobHandle gatheredHandle = JobHandle.CombineDependencies(
-            playerEntitiesHandle, candidateEntitiesHandle, candidateTransformsHandle);
-
-        state.Dependency = new PickNearestInteractableJob
+        JobHandle scanHandle = new ScanForNearestInteractableJob
         {
-            playerEntities = playerEntities,
-            candidateEntities = candidateEntities,
-            candidateTransforms = candidateTransforms,
+            playerEntity = playerEntity,
             transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
             reachLookup = SystemAPI.GetComponentLookup<PlayerInteractableReach>(true),
-            targetLookup = SystemAPI.GetComponentLookup<Target>(false),
+            nearestCandidate = nearestCandidate,
             rangeSq = TARGET_RANGE * TARGET_RANGE,
-        }.Schedule(JobHandle.CombineDependencies(state.Dependency, gatheredHandle));
+        }.Schedule(state.Dependency);
+
+        state.Dependency = new WriteTargetJob
+        {
+            playerEntity = playerEntity,
+            nearestCandidate = nearestCandidate,
+            targetLookup = SystemAPI.GetComponentLookup<Target>(false),
+        }.Schedule(scanHandle);
     }
 
     [BurstCompile]
     public void OnDestroy(ref SystemState state) { }
 
-    [BurstCompile]
-    private struct PickNearestInteractableJob : IJob
+    private struct NearestCandidate
     {
-        [ReadOnly] public NativeList<Entity> playerEntities;
-        [ReadOnly] public NativeList<Entity> candidateEntities;
-        [ReadOnly] public NativeList<LocalTransform> candidateTransforms;
+        public Entity entity;
+        public float distanceSquared;
+    }
+
+    [BurstCompile]
+    [WithAll(typeof(PlayerInteractable))]
+    private partial struct ScanForNearestInteractableJob : IJobEntity
+    {
+        public Entity playerEntity;
         [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
         [ReadOnly] public ComponentLookup<PlayerInteractableReach> reachLookup;
-        public ComponentLookup<Target> targetLookup;
+        public NativeReference<NearestCandidate> nearestCandidate;
         public float rangeSq;
 
-        public void Execute()
+        public void Execute(Entity candidateEntity, in LocalTransform candidateTransform)
         {
-            for (int playerIndex = 0; playerIndex < playerEntities.Length; playerIndex++)
+            float3 playerPos = transformLookup[playerEntity].Position;
+
+            float distSq;
+            if (reachLookup.TryGetComponent(candidateEntity, out PlayerInteractableReach reach))
             {
-                Entity playerEntity = playerEntities[playerIndex];
-                float3 playerPos = transformLookup[playerEntity].Position;
+                // Range to the capsule's surface, so a 10 m caravan is reachable from anywhere along its side.
+                float3 segmentStart = candidateTransform.TransformPoint(reach.localSegmentStart);
+                float3 segmentEnd = candidateTransform.TransformPoint(reach.localSegmentEnd);
+                float distanceToSurface = math.max(0f,
+                    PlanarDistanceToSegment(playerPos, segmentStart, segmentEnd) - reach.radius);
+                distSq = distanceToSurface * distanceToSurface;
+            }
+            else
+            {
+                float3 toCandidate = candidateTransform.Position - playerPos;
+                toCandidate.y = 0f;
+                distSq = math.lengthsq(toCandidate);
+            }
 
-                Entity bestTarget = Entity.Null;
-                float bestDistSq = float.MaxValue;
-
-                for (int candidateIndex = 0; candidateIndex < candidateEntities.Length; candidateIndex++)
-                {
-                    Entity candidateEntity = candidateEntities[candidateIndex];
-                    LocalTransform candidateTransform = candidateTransforms[candidateIndex];
-
-                    float distSq;
-                    if (reachLookup.TryGetComponent(candidateEntity, out PlayerInteractableReach reach))
-                    {
-                        // Range to the capsule's surface, so a 10 m caravan is reachable from anywhere along its side.
-                        float3 segmentStart = candidateTransform.TransformPoint(reach.localSegmentStart);
-                        float3 segmentEnd = candidateTransform.TransformPoint(reach.localSegmentEnd);
-                        float distanceToSurface = math.max(0f,
-                            PlanarDistanceToSegment(playerPos, segmentStart, segmentEnd) - reach.radius);
-                        distSq = distanceToSurface * distanceToSurface;
-                    }
-                    else
-                    {
-                        float3 toCandidate = candidateTransform.Position - playerPos;
-                        toCandidate.y = 0f;
-                        distSq = math.lengthsq(toCandidate);
-                    }
-
-                    if (distSq > rangeSq) continue;
-                    if (distSq < bestDistSq)
-                    {
-                        bestDistSq = distSq;
-                        bestTarget = candidateEntity;
-                    }
-                }
-
-                if (bestTarget != Entity.Null)
-                {
-                    targetLookup[playerEntity] = new Target { entity = bestTarget };
-                    targetLookup.SetComponentEnabled(playerEntity, true);
-                }
-                else
-                {
-                    targetLookup.SetComponentEnabled(playerEntity, false);
-                }
+            if (distSq > rangeSq) return;
+            if (distSq < nearestCandidate.Value.distanceSquared)
+            {
+                nearestCandidate.Value = new NearestCandidate { entity = candidateEntity, distanceSquared = distSq };
             }
         }
 
@@ -128,6 +106,28 @@ public partial struct PlayerTargetingSystem : ISystem
                 ? math.saturate(math.dot(point.xz - segmentStart.xz, segment) / segmentLengthSquared)
                 : 0f;
             return math.distance(point.xz, segmentStart.xz + segment * alongSegment);
+        }
+    }
+
+    [BurstCompile]
+    private struct WriteTargetJob : IJob
+    {
+        public Entity playerEntity;
+        [ReadOnly] public NativeReference<NearestCandidate> nearestCandidate;
+        public ComponentLookup<Target> targetLookup;
+
+        public void Execute()
+        {
+            Entity bestTarget = nearestCandidate.Value.entity;
+            if (bestTarget != Entity.Null)
+            {
+                targetLookup[playerEntity] = new Target { entity = bestTarget };
+                targetLookup.SetComponentEnabled(playerEntity, true);
+            }
+            else
+            {
+                targetLookup.SetComponentEnabled(playerEntity, false);
+            }
         }
     }
 }

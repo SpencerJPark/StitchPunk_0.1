@@ -122,7 +122,9 @@ public class StrategicLodDriver : MonoBehaviour
         }
         fixedStepGroup.Timestep = fixedTimestepAtNormalSpeed * Mathf.Max(1f, timeScale);
         // MT-D3: at most two catch-up steps a frame. Below 30 fps the simulation runs slightly slow instead of spiralling.
-        cachedWorld.MaximumDeltaTime = fixedStepGroup.Timestep * MostFixedStepsAFrame;
+        // Benchmark proof switch (-benchmark-one-fixed-step): never catch up, so the simulation slows below 60 fps.
+        float mostFixedStepsThisFrame = BenchmarkFeatureSwitches.OnlyOneFixedStepAFrame ? 1.01f : MostFixedStepsAFrame;
+        cachedWorld.MaximumDeltaTime = fixedStepGroup.Timestep * mostFixedStepsThisFrame;
     }
 
     private void OnDisable()

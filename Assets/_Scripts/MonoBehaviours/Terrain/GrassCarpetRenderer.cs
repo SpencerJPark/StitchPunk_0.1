@@ -199,6 +199,13 @@ public class GrassCarpetRenderer : MonoBehaviour
     {
         hasFingerprint = false;
         nextInputCheckTime = 0f;
+        // Benchmark proof switches: no ground plants at all, or the close ring handed to the far-view meshes by zoom mix 0.15.
+        if (BenchmarkFeatureSwitches.GroundPlantsAreOff) forceOff = true;
+        if (BenchmarkFeatureSwitches.CloseGrassRingHandsOverEarly)
+        {
+            cardsGoneWhenPulledBackMetres = 130f;
+            ringRetiredWhenPulledBackMetres = 150f;
+        }
         GatherPaletteAndTiles();
         PushToneGlobals(forceOff);
 #if UNITY_EDITOR

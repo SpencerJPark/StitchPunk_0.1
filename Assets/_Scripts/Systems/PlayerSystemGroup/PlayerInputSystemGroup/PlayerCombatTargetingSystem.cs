@@ -36,79 +36,81 @@ public partial struct PlayerCombatTargetingSystem : ISystem
             .WithAll<Player, LocalTransform>()
             .WithPresent<CombatTarget>()
             .Build();
-        EntityQuery candidateQuery = SystemAPI.QueryBuilder()
-            .WithAll<LocalTransform, Health>()
-            .WithNone<Player, PlayerImmune, Dead>()
-            .Build();
 
-        // The async gathers read transforms inside jobs, so the main thread never waits on transform writers here.
-        NativeList<Entity> playerEntities = playerQuery.ToEntityListAsync(
-            state.WorldUpdateAllocator, state.Dependency, out JobHandle playerEntitiesHandle);
-        NativeList<Entity> candidateEntities = candidateQuery.ToEntityListAsync(
-            state.WorldUpdateAllocator, state.Dependency, out JobHandle candidateEntitiesHandle);
-        NativeList<LocalTransform> candidateTransforms = candidateQuery.ToComponentDataListAsync<LocalTransform>(
-            state.WorldUpdateAllocator, state.Dependency, out JobHandle candidateTransformsHandle);
+        if (playerQuery.IsEmptyIgnoreFilter) return;
+        Entity playerEntity = playerQuery.GetSingletonEntity();
 
-        JobHandle gatheredHandle = JobHandle.CombineDependencies(
-            playerEntitiesHandle, candidateEntitiesHandle, candidateTransformsHandle);
+        // Single-threaded so chunks are visited in query order and ties resolve as the old main-thread loop did.
+        NativeReference<NearestCandidate> nearestCandidate = new NativeReference<NearestCandidate>(state.WorldUpdateAllocator);
+        nearestCandidate.Value = new NearestCandidate { entity = Entity.Null, distanceSquared = float.MaxValue };
 
-        state.Dependency = new PickNearestCombatTargetJob
+        JobHandle scanHandle = new ScanForNearestCombatTargetJob
         {
-            playerEntities = playerEntities,
-            candidateEntities = candidateEntities,
-            candidateTransforms = candidateTransforms,
+            playerEntity = playerEntity,
             transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
-            combatTargetLookup = SystemAPI.GetComponentLookup<CombatTarget>(false),
+            nearestCandidate = nearestCandidate,
             rangeSq = COMBAT_TARGET_RANGE * COMBAT_TARGET_RANGE,
-        }.Schedule(JobHandle.CombineDependencies(state.Dependency, gatheredHandle));
+        }.Schedule(state.Dependency);
+
+        state.Dependency = new WriteCombatTargetJob
+        {
+            playerEntity = playerEntity,
+            nearestCandidate = nearestCandidate,
+            combatTargetLookup = SystemAPI.GetComponentLookup<CombatTarget>(false),
+        }.Schedule(scanHandle);
     }
 
     [BurstCompile]
     public void OnDestroy(ref SystemState state) { }
 
-    [BurstCompile]
-    private struct PickNearestCombatTargetJob : IJob
+    private struct NearestCandidate
     {
-        [ReadOnly] public NativeList<Entity> playerEntities;
-        [ReadOnly] public NativeList<Entity> candidateEntities;
-        [ReadOnly] public NativeList<LocalTransform> candidateTransforms;
+        public Entity entity;
+        public float distanceSquared;
+    }
+
+    [BurstCompile]
+    [WithAll(typeof(Health))]
+    [WithNone(typeof(Player), typeof(PlayerImmune), typeof(Dead))]
+    private partial struct ScanForNearestCombatTargetJob : IJobEntity
+    {
+        public Entity playerEntity;
         [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
-        public ComponentLookup<CombatTarget> combatTargetLookup;
+        public NativeReference<NearestCandidate> nearestCandidate;
         public float rangeSq;
+
+        public void Execute(Entity candidateEntity, in LocalTransform candidateTransform)
+        {
+            float3 toCandidate = candidateTransform.Position - transformLookup[playerEntity].Position;
+            toCandidate.y = 0f;
+            float distSq = math.lengthsq(toCandidate);
+
+            if (distSq > rangeSq) return;
+            if (distSq < nearestCandidate.Value.distanceSquared)
+            {
+                nearestCandidate.Value = new NearestCandidate { entity = candidateEntity, distanceSquared = distSq };
+            }
+        }
+    }
+
+    [BurstCompile]
+    private struct WriteCombatTargetJob : IJob
+    {
+        public Entity playerEntity;
+        [ReadOnly] public NativeReference<NearestCandidate> nearestCandidate;
+        public ComponentLookup<CombatTarget> combatTargetLookup;
 
         public void Execute()
         {
-            for (int playerIndex = 0; playerIndex < playerEntities.Length; playerIndex++)
+            Entity bestTarget = nearestCandidate.Value.entity;
+            if (bestTarget != Entity.Null)
             {
-                Entity playerEntity = playerEntities[playerIndex];
-                float3 playerPos = transformLookup[playerEntity].Position;
-
-                Entity bestTarget = Entity.Null;
-                float bestDistSq = float.MaxValue;
-
-                for (int candidateIndex = 0; candidateIndex < candidateEntities.Length; candidateIndex++)
-                {
-                    float3 toCandidate = candidateTransforms[candidateIndex].Position - playerPos;
-                    toCandidate.y = 0f;
-                    float distSq = math.lengthsq(toCandidate);
-
-                    if (distSq > rangeSq) continue;
-                    if (distSq < bestDistSq)
-                    {
-                        bestDistSq = distSq;
-                        bestTarget = candidateEntities[candidateIndex];
-                    }
-                }
-
-                if (bestTarget != Entity.Null)
-                {
-                    combatTargetLookup[playerEntity] = new CombatTarget { entity = bestTarget };
-                    combatTargetLookup.SetComponentEnabled(playerEntity, true);
-                }
-                else
-                {
-                    combatTargetLookup.SetComponentEnabled(playerEntity, false);
-                }
+                combatTargetLookup[playerEntity] = new CombatTarget { entity = bestTarget };
+                combatTargetLookup.SetComponentEnabled(playerEntity, true);
+            }
+            else
+            {
+                combatTargetLookup.SetComponentEnabled(playerEntity, false);
             }
         }
     }
