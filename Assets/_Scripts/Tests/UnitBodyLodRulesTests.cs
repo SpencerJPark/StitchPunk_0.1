@@ -21,11 +21,11 @@ public sealed class UnitBodyLodRulesTests
     }
 
     [Test]
-    public void GroundProbesHalveWithEachLevelDownToEveryEighth()
+    public void GroundProbesHalveWithEachLevel()
     {
-        Assert.AreEqual(2, UnitBodyLodRules.GroundProbeEveryNthUpdate(0));
-        Assert.AreEqual(4, UnitBodyLodRules.GroundProbeEveryNthUpdate(1));
-        Assert.AreEqual(8, UnitBodyLodRules.GroundProbeEveryNthUpdate(2));
+        Assert.AreEqual(1, UnitBodyLodRules.GroundProbeEveryNthUpdate(0));
+        Assert.AreEqual(2, UnitBodyLodRules.GroundProbeEveryNthUpdate(1));
+        Assert.AreEqual(4, UnitBodyLodRules.GroundProbeEveryNthUpdate(2));
         Assert.AreEqual(8, UnitBodyLodRules.GroundProbeEveryNthUpdate(3));
     }
 }

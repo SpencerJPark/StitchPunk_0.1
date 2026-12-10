@@ -62,9 +62,6 @@ public partial struct UnitGravityJob : IJobEntity
 
     // A unit standing where it last touched ground only re-probes this often (staggered by entity), in case the ground under it went away.
     private const uint UpdatesBetweenProbesWhileStandingStill = 8;
-    private const float MetresWalkedBeforeProbingAnyway = 1f;
-    // A hit steeper than this is a wall face, not ground to follow.
-    private const float FlattestNormalHeightStillGround = 0.45f;
 
     public void Execute(
         Entity entity,
@@ -77,22 +74,10 @@ public partial struct UnitGravityJob : IJobEntity
             && math.all(position == gravity.lastGroundedPosition);
         if (standingWhereLastGrounded && (updateCount + (uint)entity.Index) % UpdatesBetweenProbesWhileStandingStill != 0)
             return;
-        // Between probes a walking unit follows the slope it last stood on; the next probe snaps it to the ground.
+        // A walking unit the host marked as far away keeps its height between probes; the next probe snaps it to the ground.
         if (gravity.isGrounded && gravity.groundProbeEveryNthUpdate > 1
             && (updateCount + (uint)entity.Index) % gravity.groundProbeEveryNthUpdate != 0)
-        {
-            if (!gravity.hasLastGroundedPosition)
-                return;
-            float2 movedSinceLastProbe = position.xz - gravity.lastGroundedPosition.xz;
-            // Further than this since the last probe is a teleport or a recycle, not a walk: probe now.
-            if (math.lengthsq(movedSinceLastProbe) <= MetresWalkedBeforeProbingAnyway * MetresWalkedBeforeProbingAnyway)
-            {
-                float2 groundRisePerMetre = new float2(gravity.groundRisePerMetreAlongXInSixtyFourths, gravity.groundRisePerMetreAlongZInSixtyFourths) / 64f;
-                position.y = gravity.lastGroundedPosition.y + math.dot(groundRisePerMetre, movedSinceLastProbe);
-                transform.Position = position;
-                return;
-            }
-        }
+            return;
 
         float3 up       = new float3(0f, 1f, 0f);
 
@@ -122,11 +107,6 @@ public partial struct UnitGravityJob : IJobEntity
         {
             gravity.lastGroundedPosition    = transform.Position;
             gravity.hasLastGroundedPosition = true;
-            float2 groundRisePerMetreInSixtyFourths = float2.zero;
-            if (hasGround && hit.SurfaceNormal.y >= FlattestNormalHeightStillGround)
-                groundRisePerMetreInSixtyFourths = math.clamp(-hit.SurfaceNormal.xz / hit.SurfaceNormal.y * 64f, -127f, 127f);
-            gravity.groundRisePerMetreAlongXInSixtyFourths = (sbyte)math.round(groundRisePerMetreInSixtyFourths.x);
-            gravity.groundRisePerMetreAlongZInSixtyFourths = (sbyte)math.round(groundRisePerMetreInSixtyFourths.y);
         }
         else if (!hasGround && gravity.hasLastGroundedPosition
                  && transform.Position.y < gravity.lastGroundedPosition.y - GravityStep.RECOVERY_FALL_DISTANCE)

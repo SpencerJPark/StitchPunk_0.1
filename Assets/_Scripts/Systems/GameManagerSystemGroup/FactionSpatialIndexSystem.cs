@@ -1,5 +1,4 @@
 using Unity.Burst;
-using Unity.Burst.Intrinsics;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
@@ -10,7 +9,7 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(GameManagerSystemGroup))]
 public partial struct FactionSpatialIndexSystem : ISystem
 {
-    private ComponentTypeHandle<Dead> deadHandle;
+    private ComponentLookup<Dead> deadLookup;
 
     public void OnCreate(ref SystemState state)
     {
@@ -19,7 +18,7 @@ public partial struct FactionSpatialIndexSystem : ISystem
             entriesByFactionAndCell = new NativeParallelMultiHashMap<int, FactionSpatialEntry>(1024, Allocator.Persistent)
         });
 
-        deadHandle = state.GetComponentTypeHandle<Dead>(true);
+        deadLookup = state.GetComponentLookup<Dead>(true);
         state.RequireForUpdate<Faction>();
     }
 
@@ -32,7 +31,7 @@ public partial struct FactionSpatialIndexSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        deadHandle.Update(ref state);
+        deadLookup.Update(ref state);
 
         // Taking the singleton for writing waits for last frame's readers of the map. The rebuild itself is a job
         // (0.7 ms of main thread at 1,000 units before); a reader's GetSingleton waits for it if it is still running.
@@ -44,7 +43,7 @@ public partial struct FactionSpatialIndexSystem : ISystem
         state.Dependency = new RebuildFactionSpatialIndexJob
         {
             entriesByFactionAndCell = index.ValueRW.entriesByFactionAndCell,
-            deadHandle = deadHandle,
+            deadLookup = deadLookup,
         }.Schedule(state.Dependency);
     }
 }
@@ -64,28 +63,14 @@ public struct ClearFactionSpatialIndexJob : IJob
 // Single-threaded: one map, filled in entity order so readers see the same order every frame.
 [BurstCompile]
 [WithNone(typeof(AbstractSimulation))]
-public partial struct RebuildFactionSpatialIndexJob : IJobEntity, IJobEntityChunkBeginEnd
+public partial struct RebuildFactionSpatialIndexJob : IJobEntity
 {
     public NativeParallelMultiHashMap<int, FactionSpatialEntry> entriesByFactionAndCell;
-    [ReadOnly] public ComponentTypeHandle<Dead> deadHandle;
-    private bool chunkHasDead;
-    private ArchetypeChunk currentChunk;
+    [ReadOnly] public ComponentLookup<Dead> deadLookup;
 
-    public bool OnChunkBegin(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
+    public void Execute(Entity entity, in Faction faction, in LocalTransform transform)
     {
-        chunkHasDead = chunk.Has(ref deadHandle);
-        currentChunk = chunk;
-        return true;
-    }
-
-    public void OnChunkEnd(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask, bool chunkWasExecuted)
-    {
-    }
-
-    // Dead is read from the chunk: the per-entity lookup was two random chunk lookups a unit.
-    public void Execute(Entity entity, [EntityIndexInChunk] int entityIndexInChunk, in Faction faction, in LocalTransform transform)
-    {
-        if (chunkHasDead && currentChunk.IsComponentEnabled(ref deadHandle, entityIndexInChunk))
+        if (EntityUtils.IsDead(in deadLookup, entity))
             return;
 
         byte factionKey = (byte)faction.factionType;

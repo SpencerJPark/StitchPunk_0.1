@@ -30,9 +30,6 @@ namespace DotsMovementToolkit
         // Host-written level of detail: a grounded unit probes the ground only every Nth update (staggered by entity).
         // 0 and 1 both mean every update. A unit in the air always probes.
         public byte   groundProbeEveryNthUpdate;
-        // Ground slope at the last probe (rise per metre, in 64ths), so a walker follows it between probes. They fill the struct's two spare bytes.
-        public sbyte  groundRisePerMetreAlongXInSixtyFourths;
-        public sbyte  groundRisePerMetreAlongZInSixtyFourths;
     }
 
     public struct SetupUnitMoverDefaultPosition : IComponentData {
