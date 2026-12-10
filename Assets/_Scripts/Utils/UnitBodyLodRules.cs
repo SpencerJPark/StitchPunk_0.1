@@ -46,6 +46,7 @@ public static class UnitBodyLodRules
     // Level 0 probes the ground every update, then every 2nd, 4th and 8th.
     public static byte GroundProbeEveryNthUpdate(byte level)
     {
-        return (byte)(1 << math.min((int)level, (int)LeastDetailLevel));
+        // One step sparser than the level: units follow the last slope between probes, so even the closest ones probe every other update.
+        return (byte)(1 << math.min((int)level + 1, (int)LeastDetailLevel));
     }
 }

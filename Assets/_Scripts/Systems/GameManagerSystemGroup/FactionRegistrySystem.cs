@@ -1,4 +1,5 @@
 using Unity.Burst;
+using Unity.Burst.Intrinsics;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
@@ -18,7 +19,7 @@ using Unity.Jobs;
 [UpdateInGroup(typeof(GameManagerSystemGroup))]
 public partial struct FactionRegistrySystem : ISystem
 {
-    private ComponentLookup<Dead> deadLookup;
+    private ComponentTypeHandle<Dead> deadHandle;
 
     public void OnCreate(ref SystemState state)
     {
@@ -27,7 +28,7 @@ public partial struct FactionRegistrySystem : ISystem
             entities = new NativeParallelMultiHashMap<byte, Entity>(256, Allocator.Persistent)
         });
 
-        deadLookup = state.GetComponentLookup<Dead>(true);
+        deadHandle = state.GetComponentTypeHandle<Dead>(true);
 
         state.RequireForUpdate<GameSceneTag>();
         state.RequireForUpdate<Faction>();
@@ -45,7 +46,7 @@ public partial struct FactionRegistrySystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        deadLookup.Update(ref state);
+        deadHandle.Update(ref state);
 
         // Rebuilt in a job (0.6 ms of main thread at 1,000 units before); a reader's GetSingleton waits for it if needed.
         RefRW<FactionRegistry> registry = SystemAPI.GetSingletonRW<FactionRegistry>();
@@ -53,7 +54,7 @@ public partial struct FactionRegistrySystem : ISystem
         state.Dependency = new RebuildFactionRegistryJob
         {
             entities = registry.ValueRW.entities,
-            deadLookup = deadLookup,
+            deadHandle = deadHandle,
         }.Schedule(state.Dependency);
     }
 }
@@ -73,14 +74,28 @@ public struct ClearFactionRegistryJob : IJob
 // Single-threaded: one map, filled in entity order.
 [BurstCompile]
 [WithNone(typeof(AbstractSimulation))]
-public partial struct RebuildFactionRegistryJob : IJobEntity
+public partial struct RebuildFactionRegistryJob : IJobEntity, IJobEntityChunkBeginEnd
 {
     public NativeParallelMultiHashMap<byte, Entity> entities;
-    [ReadOnly] public ComponentLookup<Dead> deadLookup;
+    [ReadOnly] public ComponentTypeHandle<Dead> deadHandle;
+    private bool chunkHasDead;
+    private ArchetypeChunk currentChunk;
 
-    public void Execute(Entity entity, in Faction faction)
+    public bool OnChunkBegin(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
     {
-        if (EntityUtils.IsDead(in deadLookup, entity))
+        chunkHasDead = chunk.Has(ref deadHandle);
+        currentChunk = chunk;
+        return true;
+    }
+
+    public void OnChunkEnd(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask, bool chunkWasExecuted)
+    {
+    }
+
+    // Dead is read from the chunk: the per-entity lookup was two random chunk lookups a unit.
+    public void Execute(Entity entity, [EntityIndexInChunk] int entityIndexInChunk, in Faction faction)
+    {
+        if (chunkHasDead && currentChunk.IsComponentEnabled(ref deadHandle, entityIndexInChunk))
             return;
 
         entities.Add((byte)faction.factionType, entity);
