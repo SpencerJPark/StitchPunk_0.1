@@ -361,15 +361,26 @@ namespace StitchPunk.Editor.ContentAuthoring
             public Entity partEntity;
             public float4 tintValue;
             public bool hasColourRegions;
-            public float4 regionColourB;
-            public float4 regionColourC;
-            public float4 regionColourD;
+            public float4 regionTintsA;
+            public float4 regionTintsB;
+            public float4 regionTintsC;
+            public float4 regionTintsD;
         }
 
-        // A body drawn as one mesh keeps the colours its four garment groups had in older sheets, so they still compare. Linear values.
-        private static readonly float4 DebugJacketColour = new float4(0.893f, 0.106f, 0.471f, 1f);
-        private static readonly float4 DebugTrousersColour = new float4(0.093f, 0.141f, 0.531f, 1f);
-        private static readonly float4 DebugSkinColour = new float4(0.106f, 0.736f, 0.612f, 1f);
+        // Every layer of every texture gets its own hue, so a layer that takes the wrong tint shows at a glance.
+        private static float4 DebugRegionTints(int regionIndex, float tintLayersFlag)
+        {
+            float4 regionTints = new float4(0f, 0f, 0f, tintLayersFlag);
+            for (int layerIndex = 0; layerIndex < 3; layerIndex++)
+            {
+                float hue = (regionIndex * 3 + layerIndex) / 12f;
+                float brightness = layerIndex == 0 ? 0.95f : (layerIndex == 1 ? 0.55f : 1f);
+                float saturation = layerIndex == 2 ? 0.35f : 0.8f;
+                Color layerColour = Color.HSVToRGB(hue, saturation, brightness).linear;
+                regionTints[layerIndex] = PackedTintMath.Pack(new float3(layerColour.r, layerColour.g, layerColour.b));
+            }
+            return regionTints;
+        }
 
         private static List<OriginalTint> originalTints;
 
@@ -408,18 +419,22 @@ namespace StitchPunk.Editor.ContentAuthoring
                     tintValue = entityManager.GetComponentData<BodyPartTint>(partEntity).Value,
                 };
                 float4 mainDebugColour = new float4(debugColor.r, debugColor.g, debugColor.b, 1f);
-                if (entityManager.HasComponent<RegionColourBProperty>(partEntity)
-                    && entityManager.HasComponent<RegionColourCProperty>(partEntity)
-                    && entityManager.HasComponent<RegionColourDProperty>(partEntity))
+                if (entityManager.HasComponent<RegionTintsAProperty>(partEntity)
+                    && entityManager.HasComponent<RegionTintsBProperty>(partEntity)
+                    && entityManager.HasComponent<RegionTintsCProperty>(partEntity)
+                    && entityManager.HasComponent<RegionTintsDProperty>(partEntity))
                 {
                     originalTint.hasColourRegions = true;
-                    originalTint.regionColourB = entityManager.GetComponentData<RegionColourBProperty>(partEntity).Value;
-                    originalTint.regionColourC = entityManager.GetComponentData<RegionColourCProperty>(partEntity).Value;
-                    originalTint.regionColourD = entityManager.GetComponentData<RegionColourDProperty>(partEntity).Value;
-                    mainDebugColour = DebugJacketColour;
-                    entityManager.SetComponentData(partEntity, new RegionColourBProperty { Value = DebugTrousersColour });
-                    entityManager.SetComponentData(partEntity, new RegionColourCProperty { Value = DebugSkinColour });
-                    entityManager.SetComponentData(partEntity, new RegionColourDProperty { Value = DebugSkinColour });
+                    originalTint.regionTintsA = entityManager.GetComponentData<RegionTintsAProperty>(partEntity).Value;
+                    originalTint.regionTintsB = entityManager.GetComponentData<RegionTintsBProperty>(partEntity).Value;
+                    originalTint.regionTintsC = entityManager.GetComponentData<RegionTintsCProperty>(partEntity).Value;
+                    originalTint.regionTintsD = entityManager.GetComponentData<RegionTintsDProperty>(partEntity).Value;
+                    // The overall tint stays white so the layer colours read true.
+                    mainDebugColour = new float4(1f, 1f, 1f, 1f);
+                    entityManager.SetComponentData(partEntity, new RegionTintsAProperty { Value = DebugRegionTints(0, originalTint.regionTintsA.w) });
+                    entityManager.SetComponentData(partEntity, new RegionTintsBProperty { Value = DebugRegionTints(1, originalTint.regionTintsB.w) });
+                    entityManager.SetComponentData(partEntity, new RegionTintsCProperty { Value = DebugRegionTints(2, originalTint.regionTintsC.w) });
+                    entityManager.SetComponentData(partEntity, new RegionTintsDProperty { Value = DebugRegionTints(3, originalTint.regionTintsD.w) });
                 }
                 originalTints.Add(originalTint);
                 entityManager.SetComponentData(partEntity, new BodyPartTint { Value = mainDebugColour });
@@ -446,9 +461,10 @@ namespace StitchPunk.Editor.ContentAuthoring
                         originalTint.partEntity, new BodyPartTint { Value = originalTint.tintValue });
                     if (originalTint.hasColourRegions)
                     {
-                        entityManager.SetComponentData(originalTint.partEntity, new RegionColourBProperty { Value = originalTint.regionColourB });
-                        entityManager.SetComponentData(originalTint.partEntity, new RegionColourCProperty { Value = originalTint.regionColourC });
-                        entityManager.SetComponentData(originalTint.partEntity, new RegionColourDProperty { Value = originalTint.regionColourD });
+                        entityManager.SetComponentData(originalTint.partEntity, new RegionTintsAProperty { Value = originalTint.regionTintsA });
+                        entityManager.SetComponentData(originalTint.partEntity, new RegionTintsBProperty { Value = originalTint.regionTintsB });
+                        entityManager.SetComponentData(originalTint.partEntity, new RegionTintsCProperty { Value = originalTint.regionTintsC });
+                        entityManager.SetComponentData(originalTint.partEntity, new RegionTintsDProperty { Value = originalTint.regionTintsD });
                     }
                 }
             }

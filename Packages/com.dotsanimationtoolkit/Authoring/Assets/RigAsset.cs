@@ -263,11 +263,22 @@ namespace DotsAnimationToolkit.Authoring
         }
     }
 
-    /// <summary>The pieces of a merge group that share one colour (A117).</summary>
+    public enum RigMergeRegionTintMode
+    {
+        // Drawn with the colours painted in the texture.
+        TextureColours = 0,
+        // The texture holds three shapes as distance fields (R, G, B; A is the outline); each takes its own tint.
+        TintedLayers = 1,
+    }
+
+    /// <summary>The pieces of a merge group that share one texture and its tints (A117).</summary>
     [Serializable]
     public sealed class RigMergeColourRegion
     {
         public string displayName = string.Empty;
+
+        [Tooltip("Texture Colours draws what is painted. Tinted Layers recolours the texture's three layers per character.")]
+        public RigMergeRegionTintMode tintMode = RigMergeRegionTintMode.TextureColours;
 
         public List<uint> memberTargetIds = new List<uint>();
 

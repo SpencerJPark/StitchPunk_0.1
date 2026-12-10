@@ -655,3 +655,4 @@ places each quad from a table texture, so a facing change is one per-instance nu
 
 - The graph has three more hybrid-instanced colours, `_RegionColorB/C/D`, a UV3 node and the toolkit's Region Colour node between `_BaseColor` and its multiply. Region comes from `UV3.x` (0 = `_BaseColor`). Meshes with no UV3 draw as before.
 - A new character needs no new shader: give its merge group colour regions and use a material on a graph that has the node.
+- **Same day, replaced:** the node is now Region Layers (`ToolkitRegionLayers.hlsl`): texture sample in, colour and alpha out, properties `_RegionTintsA..D` (Vector4, hybrid instanced, single precision, default `16777215 x3, 0` = texture colours, so every other material on the graph draws as before). The Multiply by `_BaseColor` after the sample is gone; the node applies it as the overall tint.

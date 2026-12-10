@@ -1,18 +1,5 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-9005999597004531715
-MonoBehaviour:
-  m_ObjectHideFlags: 11
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Editor::UnityEditor.Rendering.Universal.AssetVersion
-  version: 10
 --- !u!21 &2100000
 Material:
   serializedVersion: 8
@@ -189,6 +176,10 @@ Material:
     - _RegionColorB: {r: 1, g: 1, b: 1, a: 1}
     - _RegionColorC: {r: 1, g: 1, b: 1, a: 1}
     - _RegionColorD: {r: 1, g: 1, b: 1, a: 1}
+    - _RegionTintsA: {r: 16777220, g: 16777220, b: 16777220, a: 0}
+    - _RegionTintsB: {r: 16777220, g: 16777220, b: 16777220, a: 0}
+    - _RegionTintsC: {r: 16777220, g: 16777220, b: 16777220, a: 0}
+    - _RegionTintsD: {r: 16777220, g: 16777220, b: 16777220, a: 0}
     - _RimColor: {r: 1, g: 1, b: 1, a: 1}
     - _ShadowColor: {r: 0.6, g: 0.5, b: 0.7, a: 1}
     - _ShadowTint: {r: 0.27999997, g: 0.33999997, b: 0.52, a: 1}
@@ -197,3 +188,16 @@ Material:
     - _VatTexelParams: {r: 16, g: 4986, b: 3, a: 15}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
+--- !u!114 &5082418696116494935
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Editor::UnityEditor.Rendering.Universal.AssetVersion
+  version: 10

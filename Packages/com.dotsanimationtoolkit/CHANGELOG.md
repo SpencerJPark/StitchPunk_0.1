@@ -8,6 +8,20 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.77.0] — Layered tints per colour region (A117)
+
+### Changed
+- **A colour region is one texture with a tint mode.** *Texture Colours* draws what is painted in it.
+  *Tinted Layers* reads the texture as three distance-field layers (R, G, B; A is the outline, 0.5 on the
+  edge, 4 texels of spread) and gives each layer its own colour per character. The material's main colour
+  is the tint over the whole body in both modes.
+- The **Region Layers** shader node (`ToolkitRegionLayers`) replaces Region Colour. It takes the texture
+  sample and returns colour and alpha.
+- `RegionTintsAProperty` to `RegionTintsDProperty` (`_RegionTintsA` to `_RegionTintsD`) replace the three
+  region colour components. Each holds a region's three layer colours, one float each (`PackedTintMath.Pack`),
+  and the mode in `w`: 16 bytes more an instance than one flat colour a region.
+- A sheet with layered textures must be imported with sRGB off and no compression.
+
 ## [0.76.0] — Colour regions in a merge group (A117)
 
 ### Added

@@ -214,7 +214,7 @@ MonoBehaviour:
     tagId: 1172876258
   mergeGroups:
   - displayName: Body
-    stableId: 2149745273
+    stableId: 3913358239
     material: {fileID: 2100000, guid: 49ac26eb5dc5f36448a1658ac1678a5f, type: 2}
     memberTargetIds: a182c80ffd7bf3455e3936613a23e366c42dde7e6473aa849998f743c3e6cacd83c10a6601cb41b196591788a1168368d8f3b6474226300dbf7583ea
     memberNodePaths:
@@ -225,20 +225,24 @@ MonoBehaviour:
     - Visual/MaleUnitVisual/Pelvis/Buldge
     colourRegions:
     - displayName: Jacket
+      tintMode: 1
       memberTargetIds: a182c80ffd7bf3455e3936613a23e366c42dde7e6473aa84
       memberNodePaths:
       - Visual/MaleUnitVisual/Pelvis/Torso/LeftJacket
       - Visual/MaleUnitVisual/Pelvis/Torso/RightJacket
       - Visual/MaleUnitVisual/Pelvis/Torso/RightJacket/RightJacketInside
     - displayName: Trousers
+      tintMode: 1
       memberTargetIds: 9998f743c3e6cacd83c10a6601cb41b196591788
       memberNodePaths:
       - Visual/MaleUnitVisual/Pelvis/Belt
       - Visual/MaleUnitVisual/Pelvis/Buldge
     - displayName: Feet
+      tintMode: 1
       memberTargetIds: a1168368d8f3b647
       memberNodePaths: []
     - displayName: Hands
+      tintMode: 1
       memberTargetIds: 4226300dbf7583ea
       memberNodePaths: []
   forceLayeredForm: 0

@@ -334,10 +334,10 @@ namespace DotsAnimationToolkit.Authoring
                 return;
             }
 
-            float4 white = new float4(1f, 1f, 1f, 1f);
-            baker.AddComponent(groupEntity, new RegionColourBProperty { Value = white });
-            baker.AddComponent(groupEntity, new RegionColourCProperty { Value = white });
-            baker.AddComponent(groupEntity, new RegionColourDProperty { Value = white });
+            baker.AddComponent(groupEntity, new RegionTintsAProperty { Value = UntintedRegionAt(mergeGroup, 0) });
+            baker.AddComponent(groupEntity, new RegionTintsBProperty { Value = UntintedRegionAt(mergeGroup, 1) });
+            baker.AddComponent(groupEntity, new RegionTintsCProperty { Value = UntintedRegionAt(mergeGroup, 2) });
+            baker.AddComponent(groupEntity, new RegionTintsDProperty { Value = UntintedRegionAt(mergeGroup, 3) });
 
             DynamicBuffer<MergedGroupColourRegionAnchor> regionAnchors = baker.AddBuffer<MergedGroupColourRegionAnchor>(groupEntity);
             int regionCount = math.min(mergeGroup.colourRegions.Count, RigMergeGroup.MaximumColourRegionCount);
@@ -359,6 +359,13 @@ namespace DotsAnimationToolkit.Authoring
                     piece = anchorNode != null ? baker.GetEntity(anchorNode, TransformUsageFlags.None) : Entity.Null
                 });
             }
+        }
+
+        private static float4 UntintedRegionAt(RigMergeGroup mergeGroup, int regionIndex)
+        {
+            bool tintLayers = regionIndex < mergeGroup.colourRegions.Count
+                && mergeGroup.colourRegions[regionIndex].tintMode == RigMergeRegionTintMode.TintedLayers;
+            return PackedTintMath.UntintedRegion(tintLayers);
         }
 
         private static MeshRenderer FindAnchorRenderer(ActorAuthoring authoring, RigAsset rig, uint anchorTargetStableId)

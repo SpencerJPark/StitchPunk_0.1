@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 58d6484bda0c4755afd593d6ca9ba4af, type: 3}
   m_Name: NewClipSetVatSet
   m_EditorClassIdentifier: DotsAnimationToolkit.Authoring::DotsAnimationToolkit.Authoring.VatTextureSetAsset
-  setKey: 10284064318814220542
+  setKey: 4141338755966475717
   flavor: 0
   parts:
   - targetId: 0
-    mergeGroupId: 2149745273
+    mergeGroupId: 3913358239
     isPlainGroup: 0
     boneTargetIds: c3e6cacd9998f74301cb41b183c10a66a182c80f96591788a1168368fd7bf3456473aa843a23e366d8f3b6475e393661c42dde7e4226300dbf7583ea
     pieceNodePaths:
@@ -332,7 +332,7 @@ MonoBehaviour:
       m_Center: {x: 0.17651099, y: 0.9444532, z: -0.0046297666}
       m_Extent: {x: 0.5808276, y: 0.99132246, z: 0.0139298085}
   socketTracks: []
-  sourceHash: 13709779649561447921
-  sourceRigStructureHash: 12810439399043479499
+  sourceHash: 6836983972870538391
+  sourceRigStructureHash: 2094894852834088845
   sourceRigKey: 9991656416296622103
   schemaVersion: 1

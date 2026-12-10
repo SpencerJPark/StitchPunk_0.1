@@ -119,9 +119,10 @@ public partial struct DesignChangeSystem : ISystem
                     ref _tertiaryTintLookup);
 
                 BufferLookup<MergedGroupRegionDesignSlot> regionDesignSlotLookup = SystemAPI.GetBufferLookup<MergedGroupRegionDesignSlot>(true);
-                ComponentLookup<RegionColourBProperty> regionColourBLookup = SystemAPI.GetComponentLookup<RegionColourBProperty>(false);
-                ComponentLookup<RegionColourCProperty> regionColourCLookup = SystemAPI.GetComponentLookup<RegionColourCProperty>(false);
-                ComponentLookup<RegionColourDProperty> regionColourDLookup = SystemAPI.GetComponentLookup<RegionColourDProperty>(false);
+                ComponentLookup<RegionTintsAProperty> regionTintsALookup = SystemAPI.GetComponentLookup<RegionTintsAProperty>(false);
+                ComponentLookup<RegionTintsBProperty> regionTintsBLookup = SystemAPI.GetComponentLookup<RegionTintsBProperty>(false);
+                ComponentLookup<RegionTintsCProperty> regionTintsCLookup = SystemAPI.GetComponentLookup<RegionTintsCProperty>(false);
+                ComponentLookup<RegionTintsDProperty> regionTintsDLookup = SystemAPI.GetComponentLookup<RegionTintsDProperty>(false);
                 DesignApplySystem.ApplyDesignColourToMergedGroupRegions(
                     SystemAPI.GetBuffer<MergedGroupRef>(entity),
                     persistedDesign.slots,
@@ -129,10 +130,10 @@ public partial struct DesignChangeSystem : ISystem
                     ref library.library.Value,
                     ref colorLibrary.blob.Value,
                     ref regionDesignSlotLookup,
-                    ref _baseTintLookup,
-                    ref regionColourBLookup,
-                    ref regionColourCLookup,
-                    ref regionColourDLookup);
+                    ref regionTintsALookup,
+                    ref regionTintsBLookup,
+                    ref regionTintsCLookup,
+                    ref regionTintsDLookup);
             }
 
             SystemAPI.SetComponentEnabled<ChangeDesignRequest>(entity, false);

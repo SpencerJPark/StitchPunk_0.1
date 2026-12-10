@@ -176,6 +176,10 @@ Material:
     - _RegionColorB: {r: 1, g: 1, b: 1, a: 1}
     - _RegionColorC: {r: 1, g: 1, b: 1, a: 1}
     - _RegionColorD: {r: 1, g: 1, b: 1, a: 1}
+    - _RegionTintsA: {r: 16777220, g: 16777220, b: 16777220, a: 0}
+    - _RegionTintsB: {r: 16777220, g: 16777220, b: 16777220, a: 0}
+    - _RegionTintsC: {r: 16777220, g: 16777220, b: 16777220, a: 0}
+    - _RegionTintsD: {r: 16777220, g: 16777220, b: 16777220, a: 0}
     - _RimColor: {r: 1, g: 1, b: 1, a: 1}
     - _ShadowColor: {r: 0.6, g: 0.5, b: 0.7, a: 1}
     - _ShadowTint: {r: 0.27999997, g: 0.33999997, b: 0.52, a: 1}
