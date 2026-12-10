@@ -429,7 +429,10 @@ Spec: `Tasks/Plans/TravellingCaravans_System.md`. `TravellingCaravanSystemGroup`
 - **Routes** come from `RoadGraphQuery.TryFindRoute`, shifted left by the lane offset, with the first 12 m and last 20 m of road trimmed so the wagon pulls out of and into a bay at a shallow angle. A bay is entered from whichever end the road brings the wagon to.
 - **Unloaded tiles:** `CaravanOffScreenTravelSystem` sets `isOnUnloadedTile` and slides the wagon along its route; the crew are seated without walking. The real drive takes over when the tile loads.
 - **Sharing the road:** `CaravanYieldSystem` casts the bumper ahead on the Units and Structures layers, brakes to stop 2.5 m short, and after `blockedSecondsBeforeGoingRound` aims to one side. A stopped cart can only pivot (20°/s), so it keeps a side three waits before trying the other.
-- **Scene setup:** `Stitch Punk/Content/Add Travelling Caravans To Open World` builds the road graph, settings, four zones and the wagons in the open world's subscene.
+- **Kinds:** `TravellingCaravan.crewKind` (Traveller, Trader, Bandit). Bandits add the `Hunting` phase: `CaravanThreatSystem` writes `huntPosition` (the player) and `CaravanRoadFollowSystem` steers straight at it; the route stays on the wagon for afterwards.
+- **Cargo, trade, theft:** `CaravanCargo` buffer (Currency row = the crew's purse). E on a wagon is `CaravanTakeoverSystem`: Parked/Defending enables `CaravanShopOpen` (panel `CaravanShopUI`, presses become `CaravanShopRequest`s, applied by `CaravanShopSystem`); Abandoned empties the cargo on the first press and gives the reins on the second. The shared main-thread steps are in `CaravanTheft`. A robbed crew get a 25 s `ThreatEntry` for the player, so each fights or flees by its own AI.
+- **The panel pauses the game** (`PlayerInputManager.OpenModalUi` sets time scale 0); systems still update, so requests apply while it is up.
+- **Scene setup:** `Stitch Punk/Content/Add Travelling Caravans To Open World` builds the road graph, settings, a town and camp on the loop road, a city stop, a far camp, six wagons and (once) the `CaravanShopUI` object in the main scene. Stops can also be placed by hand in the Terrain Editor's Stops tab.
 - Checked in play 2026-12-10 in `TerrainWorld.unity` by reading entity state and captures; the owner has not driven it.
 
 ## Spawn Init Pattern

@@ -9,18 +9,18 @@ public class TerrainEditorWindow : EditorWindow
 {
     const string ToolIndexSessionKey = "TerrainEditor.ToolIndex";
     const int FooterRefreshMilliseconds = 500;
-    const int PanelCount = 12;
+    const int PanelCount = 13;
     const string FooterSeparator = "  \u2022  ";
 
-    static readonly string[] TabLabels = { "World", "Sculpt", "Plateaus", "Paint", "Look", "Features", "Roads", "Water", "Decals", "Props", "Generate", "Nav" };
+    static readonly string[] TabLabels = { "World", "Sculpt", "Plateaus", "Paint", "Look", "Features", "Roads", "Stops", "Water", "Decals", "Props", "Generate", "Nav" };
     // Monochrome editor built-in icons (verified to resolve), one weight like the rest of the rail (R21).
     static readonly string[] TabIcons =
     {
-        "Grid.Default", "TerrainInspector.TerrainToolRaise", "TerrainInspector.TerrainToolSetHeight", "TerrainInspector.TerrainToolSplat", "d_PreMatSphere", "TerrainInspector.TerrainToolPlants", "TerrainInspector.TerrainToolSmoothHeight", "d_Particle Effect",
+        "Grid.Default", "TerrainInspector.TerrainToolRaise", "TerrainInspector.TerrainToolSetHeight", "TerrainInspector.TerrainToolSplat", "d_PreMatSphere", "TerrainInspector.TerrainToolPlants", "TerrainInspector.TerrainToolSmoothHeight", "d_AvatarPivot", "d_Particle Effect",
         "d_Image Icon", "TerrainInspector.TerrainToolTrees", "d_Profiler.Rendering", "TerrainInspector.TerrainToolSettings"
     };
-    // Display position -> panel index (0 Tiles, 1 Paint, 2 Height, 3 Generate, 4 Roads, 5 Water, 6 Decals, 7 Scatter, 8 Nav, 9 Features, 10 Terraces, 11 Look).
-    static readonly int[] PanelIndexByTabPosition = { 0, 2, 10, 1, 11, 9, 4, 5, 6, 7, 3, 8 };
+    // Display position -> panel index (0 Tiles, 1 Paint, 2 Height, 3 Generate, 4 Roads, 5 Water, 6 Decals, 7 Scatter, 8 Nav, 9 Features, 10 Terraces, 11 Look, 12 Stops).
+    static readonly int[] PanelIndexByTabPosition = { 0, 2, 10, 1, 11, 9, 4, 12, 5, 6, 7, 3, 8 };
 
     readonly TerrainToolPanel[] panelsByToolIndex = new TerrainToolPanel[PanelCount];
 
@@ -159,6 +159,7 @@ public class TerrainEditorWindow : EditorWindow
                 case 9: panelsByToolIndex[toolIndex] = new TerrainFeaturesPanel(); break;
                 case 10: panelsByToolIndex[toolIndex] = new TerrainTerracesPanel(); break;
                 case 11: panelsByToolIndex[toolIndex] = new TerrainLookPanel(); break;
+                case 12: panelsByToolIndex[toolIndex] = new TerrainStopsPanel(); break;
             }
         }
         return panelsByToolIndex[toolIndex];

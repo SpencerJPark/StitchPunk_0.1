@@ -1022,3 +1022,12 @@ Death comes from the damage event path. A test or script that wants a unit dead 
 
 ### Extra components on a citizen root count against `UnitEntityLayoutRatchet`
 The limit is 3,200 bytes and plain citizens already reach it at runtime. A seated caravan driver is scaled through `LocalTransform.Scale` (set by `CaravanDriveSystem`, reset by `CaravanCrewSystem`) instead of `StrategicSizeTag` + `PostTransformMatrix`, which cost 80 bytes.
+
+### A unit pinned while abstract never moves again (2026-12-10)
+`AbstractTransitionSystem` skips `PinnedActive` units. A caravan crew body spawned on an unloaded tile went abstract (`Movement`, `Gravity`, brain off, `AbstractSimulation` on), was then seated and pinned, and after stepping out stood still for good with its brain on and a target chosen. Anything that pins a unit must first clear `AbstractSimulation` and re-enable `Movement` and `Gravity` (`CaravanCrewSystem.WakeFromTheAbstractTier`). Symptom: `StateMachine.action` is an attack, `Movement` is disabled.
+
+### A prefab instantiated in the step that first saves it lands at the origin (2026-12-10)
+`TravellingCaravanWorldSetup` made a prefab variant with `SaveAsPrefabAsset` and instantiated it into the subscene in the same loop: that one instance ignored `SetPositionAndRotation` and baked at (0,0,0). Create the assets before opening the scene they go into.
+
+### The player's E press goes to the nearest interactable, which is usually a person (2026-12-10)
+`Target` is the nearest thing, so with a crew crowding the player E never reaches the wagon behind them. `CaravanTakeoverSystem` falls back to the nearest Abandoned wagon within 4.5 m when the target is not a wagon. In `execute_code` probes, setting `Target` by hand is overwritten before the next system reads it, and a `WorkstationMounted` player is snapped back to their caravan every frame.

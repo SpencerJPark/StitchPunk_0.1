@@ -1,20 +1,22 @@
 # Travelling Caravans — NPC-driven caravans on the roads
 
-> Status: 🔨 Phases 0–4 built 2026-12-10 and checked in play in `TerrainWorld.unity` (entity state + captures; the owner has not driven it). Off-screen travel from Phase 5 is built too. **Not built:** the rest of Phase 5 (population upkeep, save), Phase 6 (stop-zone tool in the Terrain Editor), Phase 7 (the real world). Decision ids are `NC-D` (settled) and `NC-Q` (open).
+> Status: 🔨 Phases 0–4 and 6 built 2026-12-10, plus the owner's answers below (wagon kinds, cargo, trade, theft, abandon chance, town and camp on the loop). Checked in play in `TerrainWorld.unity` by entity state and captures; the owner has not driven it. Off-screen travel from Phase 5 is built too. **Not built:** the rest of Phase 5 (population upkeep, cargo restock, save), Phase 7 (the real world). Decision ids are `NC-D` (settled) and `NC-Q` (open).
 >
 > Differences from the plan as built: no `Yielding` or `Abstract` phase (yielding is `CaravanYieldSystem` shortening the steer; off-screen is the `isOnUnloadedTile` flag); the seated driver is scaled through `LocalTransform.Scale`, not `StrategicSizeTag`; crew carry no `PoolOwner`; one traveller tint, not four; `CaravanItineraryOverride` is baked but nothing reads it yet. NC-Q5 (frame cost of the drive sync points with wagons driving) is not measured.
 
 ## 0. Owner answers, 2026-12-10 (arrived after Phases 0–4 were built on my defaults; these win)
 
-1. **Who rides:** a mix. Mostly traders and travellers; bandits chase and attack the player. A parked trader buys and sells; the player can also kill and rob them. **Not built:** every wagon is a neutral citizen crew.
+1. **Who rides:** a mix. Mostly traders and travellers; bandits chase and attack the player. A parked trader buys and sells; the player can also kill and rob them. **Built:** `CaravanCrewKind` (Traveller, Trader, Bandit), one prefab and canvas colour each. A bandit wagon turns off the road for the player inside 45 m (`Hunting`), stops 12 m short, the crew jump down and fight, and it goes back to the road when the player has been gone 20 s. Seen in play: three bandits closed on the player and killed them.
 2. **Run off roads:** forced only. Built as asked.
-3. **When attacked:** brave crews stand, timid ones drive off (built). **Plus, not built:** a chance the crew abandon the wagon so it can be driven, and a non-lethal way to steal a wagon without destroying it. As built, only a wagon whose crew are dead can be taken.
-4. **Who attacks:** ordinary awareness, no scripted ambushes. Units treat the player as friendly until the player attacks. Not verified in play.
-5. **Taking one:** drive only, no workstation (built). **Cargo can be stolen: not built.**
-6. **Far wagons:** route positions, 5–10 in the world. Built (four in the test world).
-7. **Zones:** placed in the Terrain Editor; at night the crew sit around the camp. **Tool and sitting not built.**
+3. **When attacked:** brave crews stand, timid ones drive off. **Built:** a timid crew has a 30% chance (`abandonChanceWhenFrightened`) to jump down and run, leaving the wagon whole (not seen in play). Non-lethal theft: E beside a parked wagon opens its panel, *Steal the wagon* leaves it to the player and turns the crew on them; E again climbs on. Seen in play.
+4. **Who attacks:** ordinary awareness, no scripted ambushes. Citizen crews leave the player alone until robbed or hit (seen: no damage before a theft, attacked straight after).
+5. **Taking one:** drive only, no workstation. **Built:** `CaravanCargo` on every wagon (the Currency row is the crew's purse). *Steal the cargo* in the panel, or E on a wagon its crew have left, moves all of it to the player's ledger. Cargo does not restock yet.
+6. **Far wagons:** route positions, 5–10 in the world. Built (six in the test world).
+7. **Zones:** placed in the Terrain Editor. **Built:** the *Stops* tab (`TerrainStopsPanel` + `CaravanStopZoneTool`): click beside a road to place a stop, drag to slide it, kind and bays in the panel. Camps get a `Campfire` and towns two `Bench`es from the setup command, which the crew's own AI may use; nobody has watched a crew sit at night.
 8. **Art:** the caravan model as a new vehicle type, colour changed. Built.
-9. **Test place:** build a small town and camp loop; none exists yet. **Not built:** the wagons run on the three existing roads of `TerrainWorld.unity` with zones placed by a command and no town.
+9. **Test place:** **Built:** the setup command puts a town (three bays, four placeholder houses, benches) and a camp on opposite sides of `TerrainWorld.unity`'s loop road, a city stop and a far camp on the other roads, and six wagons (three traders, two travellers, one bandit). The houses are grey placeholder boxes.
+
+**Trade:** a parked trader's panel (`CaravanShopUI`, placeholder UI Toolkit) buys and sells one unit a press at the prices baked on each cargo row; the trader pays from its purse. Seen in play: 3 wood bought, 2 scrap sold, both purses right.
 
 ## 1. Context
 
