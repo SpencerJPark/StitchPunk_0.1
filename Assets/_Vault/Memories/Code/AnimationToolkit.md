@@ -1779,3 +1779,11 @@ Spec and numbers: `Tasks/Verification/A115_MergedVatGroupsAndRagdoll_Spec.md` se
 - `CutoutAssemblyAsset` and its canvas/inspector/writers are deleted; `SheetAssemblyAsset` is the only assembly. Older notes naming `CutoutAssemblyCanvasElement` are history.
 - Bones live on the Cutouts tab: `CutoutBonesOverlay` is a child of `CutoutCanvasElement` (a sibling would swallow wheel zoom). Mesh vertex N is outline point N, which is what lets `CutoutSkinBuilder.ApplySkin` weight the built mesh.
 - After a domain reload a docked window hidden behind another tab has no GUI (`rootVisualElement.childCount == 0`). Select its tab without focusing Unity by setting `DockArea.selected` through reflection on `m_Parent`. Showing an assembly in the same call that first creates the panel frames a zero-size canvas (NaN camera); show it again one tick later.
+
+## Colour regions and the single merged body (A117, 0.76.0, 2026-12-09)
+
+- A merge group can hold up to four `colourRegions`. Still one mesh and one draw: region index per vertex in `UV3.x` (`MergeGroupMeshBuilder`), colours per instance in `_BaseColor` (region A) and `RegionColourB/C/DProperty`. Shader side is the node `Shaders/Nodes/ToolkitRegionColour.hlsl`; a mesh without UV3 reads region A.
+- After changing regions or members: Pack, Write Merge Groups, then `VatTextureSetBuilder.WriteSet` (the runtime mesh is rebuilt there).
+- One merged mesh bakes no `Merged Root`: the group entity is `MergedRig.visualRoot` and the followers' parent. With `ActorAuthoring.mergedBodyHangsFromActor` it is parented to the actor and every object between actor and the old root parent is stripped (appended to `MergedPieceStrip` inside `BakeStripAndFollowers`; `baker.SetBuffer` there would wipe the piece list and bring every piece entity back).
+- Anything a host authored against a stripped object must be repointed in a baking system (the game does it for `VisualBillboard` and `FakeRagdollRig.visual`). Check the prefab for references to the object's file ids before ticking the box.
+- An off-screen actor (`AnimVisible` off) does not sample followed bones, but a VAT body keeps playing on the GPU. A second camera therefore shows a frozen head on a moving body. That is not a follower fault.

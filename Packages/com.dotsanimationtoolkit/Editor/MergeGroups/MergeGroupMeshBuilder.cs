@@ -114,6 +114,9 @@ namespace DotsAnimationToolkit.Editor
             List<Vector2> uvs = new List<Vector2>();
             List<Vector4> boneIndexChannel = new List<Vector4>();
             List<Vector4> boneWeightChannel = new List<Vector4>();
+            List<Vector4> colourRegionChannel = new List<Vector4>();
+            bool hasColourRegions = resolvedGroup.group != null && resolvedGroup.group.colourRegions != null
+                && resolvedGroup.group.colourRegions.Count > 0;
             List<int> triangles = new List<int>();
 
             for (int pieceIndex = 0; pieceIndex < resolvedGroup.pieces.Count; pieceIndex++)
@@ -161,6 +164,7 @@ namespace DotsAnimationToolkit.Editor
                     uvs.Add(pieceUvs.Length == pieceVertices.Length ? pieceUvs[vertexIndex] : Vector2.zero);
                     boneIndexChannel.Add(new Vector4(boneIndex, 0f, 0f, 0f));
                     boneWeightChannel.Add(new Vector4(1f, 0f, 0f, 0f));
+                    colourRegionChannel.Add(new Vector4(piece.colourRegionIndex, 0f, 0f, 0f));
                 }
 
                 for (int triangleStart = 0; triangleStart + 2 < pieceTriangles.Length; triangleStart += 3)
@@ -178,6 +182,11 @@ namespace DotsAnimationToolkit.Editor
             target.SetUVs(0, uvs);
             target.SetUVs(1, boneIndexChannel);
             target.SetUVs(2, boneWeightChannel);
+            // UV3.x names the colour region; a shader reads it to pick that region's colour. Absent = one colour.
+            if (hasColourRegions)
+            {
+                target.SetUVs(3, colourRegionChannel);
+            }
             target.SetTriangles(triangles, 0);
             target.RecalculateBounds();
 

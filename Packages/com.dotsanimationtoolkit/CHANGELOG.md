@@ -8,6 +8,26 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.76.0] — Colour regions in a merge group (A117)
+
+### Added
+- **Colour regions.** A merge group can name up to four colour regions (jacket, trousers, skin), each a list
+  of its pieces. The whole group still bakes to one mesh and one draw; every vertex carries its region in
+  `UV3.x`, and each region takes its own per-instance colour. A piece listed in no region belongs to the first.
+- **Region Colour** shader node (`ToolkitRegionColour`): picks the colour for a vertex from the material's
+  main colour (region A) and `_RegionColorB`, `_RegionColorC`, `_RegionColorD`. A mesh without the channel
+  reads region A, so one graph draws both kinds.
+- `RegionColourBProperty`, `RegionColourCProperty`, `RegionColourDProperty` on a group entity that has regions,
+  and the baking-only `MergedGroupColourRegionAnchor` buffer naming one stripped piece per region, so a host
+  baker can read which of its colours each region takes.
+- **Merged body hangs from actor** on the Actor component. When ticked on a rig with one merged mesh, the
+  mesh's entity is parented straight to the actor and the empty objects between them are not baked.
+
+### Changed
+- A rig with exactly one merged mesh no longer bakes a separate "Merged Root" entity. The mesh's entity is the
+  root: `MergedRig.visualRoot` names it and bone followers are parented to it. A host that moved the old root
+  moves this entity instead. Rigs with several merged meshes are unchanged.
+
 ## [0.75.0] — Slot frame tracks (A116)
 
 ### Added

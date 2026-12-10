@@ -102,6 +102,36 @@ namespace DotsAnimationToolkit
         public Entity piece;
     }
 
+    // Baking-world only, one per colour region in region order: a stripped piece of that region,
+    // so a game baker can read which of its own colours the region takes.
+    [BakingType]
+    [InternalBufferCapacity(0)]
+    public struct MergedGroupColourRegionAnchor : IBufferElementData
+    {
+        public Entity piece;
+    }
+
+    /// <summary>Per-instance colour of a merged group's second colour region (<c>_RegionColorB</c>). The first region uses the material's own main colour.</summary>
+    [MaterialProperty("_RegionColorB")]
+    public struct RegionColourBProperty : IComponentData
+    {
+        public float4 Value;
+    }
+
+    /// <summary>Per-instance colour of a merged group's third colour region (<c>_RegionColorC</c>).</summary>
+    [MaterialProperty("_RegionColorC")]
+    public struct RegionColourCProperty : IComponentData
+    {
+        public float4 Value;
+    }
+
+    /// <summary>Per-instance colour of a merged group's fourth colour region (<c>_RegionColorD</c>).</summary>
+    [MaterialProperty("_RegionColorD")]
+    public struct RegionColourDProperty : IComponentData
+    {
+        public float4 Value;
+    }
+
     public struct MergedGroupRef : IBufferElementData
     {
         public Entity group;

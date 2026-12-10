@@ -231,6 +231,47 @@ namespace DotsAnimationToolkit.Authoring
 
         // Pieces that are not rig targets; each rides its nearest target ancestor's bone.
         public List<string> memberNodePaths = new List<string>();
+
+        // Parts of the one mesh that take their own colour (jacket, trousers, skin). Empty = the whole group is one colour.
+        // A piece listed in no region belongs to the first.
+        public List<RigMergeColourRegion> colourRegions = new List<RigMergeColourRegion>();
+
+        public const int MaximumColourRegionCount = 4;
+
+        public int ColourRegionIndexOfTarget(uint targetStableId)
+        {
+            for (int regionIndex = 0; colourRegions != null && regionIndex < colourRegions.Count; regionIndex++)
+            {
+                if (colourRegions[regionIndex].memberTargetIds.Contains(targetStableId))
+                {
+                    return regionIndex;
+                }
+            }
+            return 0;
+        }
+
+        public int ColourRegionIndexOfNodePath(string nodePath)
+        {
+            for (int regionIndex = 0; colourRegions != null && regionIndex < colourRegions.Count; regionIndex++)
+            {
+                if (colourRegions[regionIndex].memberNodePaths.Contains(nodePath))
+                {
+                    return regionIndex;
+                }
+            }
+            return 0;
+        }
+    }
+
+    /// <summary>The pieces of a merge group that share one colour (A117).</summary>
+    [Serializable]
+    public sealed class RigMergeColourRegion
+    {
+        public string displayName = string.Empty;
+
+        public List<uint> memberTargetIds = new List<uint>();
+
+        public List<string> memberNodePaths = new List<string>();
     }
 
     /// <summary>

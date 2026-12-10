@@ -34,5 +34,10 @@ namespace DotsAnimationToolkit.Authoring
 
         [Tooltip("Yaw held by Frozen Yaw mode, in degrees.")]
         public float frozenYawDegrees;
+
+        // Only applies when the rig bakes to one merged mesh. Anything that moved those empty objects at runtime
+        // (a billboard, a squash) must move the merged body's entity instead: MergedRig.visualRoot on the actor.
+        [Tooltip("The merged body hangs straight from this actor, and the empty objects between them are not baked. Use when the rig has one merge group and those objects only hold the hierarchy together.")]
+        public bool mergedBodyHangsFromActor;
     }
 }

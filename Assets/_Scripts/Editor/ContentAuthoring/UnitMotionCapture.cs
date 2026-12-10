@@ -285,6 +285,11 @@ namespace StitchPunk.Editor.ContentAuthoring
         private static void WritePlaybackForCell(int clipIndex, int cellIndex)
         {
             EntityManager entityManager = captureWorld.EntityManager;
+            // A unit the game camera cannot see stops animating: its head would freeze while the baked body plays on.
+            if (entityManager.HasComponent<AnimVisible>(unitRoot))
+            {
+                entityManager.SetComponentEnabled<AnimVisible>(unitRoot, true);
+            }
             DynamicBuffer<PlaybackLayer> layerBuffer = entityManager.GetBuffer<PlaybackLayer>(unitRoot);
             ref ClipBlob clipBlob = ref registry.Value.clips[clipIndex];
             float clipTime = clipBlob.duration * cellIndex / CellCount;
@@ -355,7 +360,16 @@ namespace StitchPunk.Editor.ContentAuthoring
         {
             public Entity partEntity;
             public float4 tintValue;
+            public bool hasColourRegions;
+            public float4 regionColourB;
+            public float4 regionColourC;
+            public float4 regionColourD;
         }
+
+        // A body drawn as one mesh keeps the colours its four garment groups had in older sheets, so they still compare. Linear values.
+        private static readonly float4 DebugJacketColour = new float4(0.893f, 0.106f, 0.471f, 1f);
+        private static readonly float4 DebugTrousersColour = new float4(0.093f, 0.141f, 0.531f, 1f);
+        private static readonly float4 DebugSkinColour = new float4(0.106f, 0.736f, 0.612f, 1f);
 
         private static List<OriginalTint> originalTints;
 
@@ -388,13 +402,27 @@ namespace StitchPunk.Editor.ContentAuthoring
                 float hue = (nameHash % 360u) / 360f;
                 float brightness = 0.55f + 0.4f * ((nameHash >> 9) % 4u) / 3f;
                 Color debugColor = Color.HSVToRGB(hue, 0.85f, brightness);
-                originalTints.Add(new OriginalTint
+                OriginalTint originalTint = new OriginalTint
                 {
                     partEntity = partEntity,
                     tintValue = entityManager.GetComponentData<BodyPartTint>(partEntity).Value,
-                });
-                entityManager.SetComponentData(
-                    partEntity, new BodyPartTint { Value = new float4(debugColor.r, debugColor.g, debugColor.b, 1f) });
+                };
+                float4 mainDebugColour = new float4(debugColor.r, debugColor.g, debugColor.b, 1f);
+                if (entityManager.HasComponent<RegionColourBProperty>(partEntity)
+                    && entityManager.HasComponent<RegionColourCProperty>(partEntity)
+                    && entityManager.HasComponent<RegionColourDProperty>(partEntity))
+                {
+                    originalTint.hasColourRegions = true;
+                    originalTint.regionColourB = entityManager.GetComponentData<RegionColourBProperty>(partEntity).Value;
+                    originalTint.regionColourC = entityManager.GetComponentData<RegionColourCProperty>(partEntity).Value;
+                    originalTint.regionColourD = entityManager.GetComponentData<RegionColourDProperty>(partEntity).Value;
+                    mainDebugColour = DebugJacketColour;
+                    entityManager.SetComponentData(partEntity, new RegionColourBProperty { Value = DebugTrousersColour });
+                    entityManager.SetComponentData(partEntity, new RegionColourCProperty { Value = DebugSkinColour });
+                    entityManager.SetComponentData(partEntity, new RegionColourDProperty { Value = DebugSkinColour });
+                }
+                originalTints.Add(originalTint);
+                entityManager.SetComponentData(partEntity, new BodyPartTint { Value = mainDebugColour });
             }
 
             linkedEntities.Dispose();
@@ -416,6 +444,12 @@ namespace StitchPunk.Editor.ContentAuthoring
                 {
                     entityManager.SetComponentData(
                         originalTint.partEntity, new BodyPartTint { Value = originalTint.tintValue });
+                    if (originalTint.hasColourRegions)
+                    {
+                        entityManager.SetComponentData(originalTint.partEntity, new RegionColourBProperty { Value = originalTint.regionColourB });
+                        entityManager.SetComponentData(originalTint.partEntity, new RegionColourCProperty { Value = originalTint.regionColourC });
+                        entityManager.SetComponentData(originalTint.partEntity, new RegionColourDProperty { Value = originalTint.regionColourD });
+                    }
                 }
             }
 
@@ -432,6 +466,10 @@ namespace StitchPunk.Editor.ContentAuthoring
             if (worldAlive && originalLayers != null)
             {
                 EntityManager entityManager = captureWorld.EntityManager;
+                if (entityManager.Exists(unitRoot) && entityManager.HasComponent<AnimVisible>(unitRoot))
+                {
+                    entityManager.SetComponentEnabled<AnimVisible>(unitRoot, animVisibleWasEnabled);
+                }
                 if (entityManager.Exists(unitRoot) && entityManager.HasBuffer<PlaybackLayer>(unitRoot))
                 {
                     DynamicBuffer<PlaybackLayer> layerBuffer = entityManager.GetBuffer<PlaybackLayer>(unitRoot);

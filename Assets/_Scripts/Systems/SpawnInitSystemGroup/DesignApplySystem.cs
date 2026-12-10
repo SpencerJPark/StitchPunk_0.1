@@ -20,6 +20,10 @@ public partial struct DesignApplySystem : ISystem
     private ComponentLookup<BodyPartSecondaryTint>   _secondaryTintLookup;
     private ComponentLookup<BodyPartTertiaryTint>    _tertiaryTintLookup;
     private ComponentLookup<MergedGroupDesignSlot>   _groupDesignSlotLookup;
+    private BufferLookup<MergedGroupRegionDesignSlot> _regionDesignSlotLookup;
+    private ComponentLookup<RegionColourBProperty>   _regionColourBLookup;
+    private ComponentLookup<RegionColourCProperty>   _regionColourCLookup;
+    private ComponentLookup<RegionColourDProperty>   _regionColourDLookup;
     private ComponentLookup<PersistedDesign>         _persistedDesignLookup;
     private ComponentLookup<CharacterPalette>        _paletteLookup;
 
@@ -34,6 +38,10 @@ public partial struct DesignApplySystem : ISystem
         _secondaryTintLookup = state.GetComponentLookup<BodyPartSecondaryTint>(false);
         _tertiaryTintLookup  = state.GetComponentLookup<BodyPartTertiaryTint>(false);
         _groupDesignSlotLookup = state.GetComponentLookup<MergedGroupDesignSlot>(true);
+        _regionDesignSlotLookup = state.GetBufferLookup<MergedGroupRegionDesignSlot>(true);
+        _regionColourBLookup = state.GetComponentLookup<RegionColourBProperty>(false);
+        _regionColourCLookup = state.GetComponentLookup<RegionColourCProperty>(false);
+        _regionColourDLookup = state.GetComponentLookup<RegionColourDProperty>(false);
         _persistedDesignLookup = state.GetComponentLookup<PersistedDesign>(true);
         _paletteLookup         = state.GetComponentLookup<CharacterPalette>(true);
     }
@@ -79,6 +87,10 @@ public partial struct DesignApplySystem : ISystem
         }
 
         _groupDesignSlotLookup.Update(ref state);
+        _regionDesignSlotLookup.Update(ref state);
+        _regionColourBLookup.Update(ref state);
+        _regionColourCLookup.Update(ref state);
+        _regionColourDLookup.Update(ref state);
         foreach ((DynamicBuffer<MergedGroupRef> mergedGroups, RefRO<UnitDesignRef> unitDesignRef) in
             SystemAPI.Query<DynamicBuffer<MergedGroupRef>, RefRO<UnitDesignRef>>()
                 .WithAll<NewlySpawned>())
@@ -97,6 +109,83 @@ public partial struct DesignApplySystem : ISystem
                 ref _baseTintLookup,
                 ref _secondaryTintLookup,
                 ref _tertiaryTintLookup);
+            ApplyDesignColourToMergedGroupRegions(
+                mergedGroups,
+                _persistedDesignLookup[designEntity].slots,
+                _paletteLookup[designEntity],
+                ref library.library.Value,
+                ref colorLibrary.blob.Value,
+                ref _regionDesignSlotLookup,
+                ref _baseTintLookup,
+                ref _regionColourBLookup,
+                ref _regionColourCLookup,
+                ref _regionColourDLookup);
+        }
+    }
+
+    // A group drawn as one mesh with colour regions (jacket, trousers, skin): one colour per region.
+    // Region 0 is the material's main colour; a region with no design slot takes the Shirts palette.
+    public static void ApplyDesignColourToMergedGroupRegions(
+        in DynamicBuffer<MergedGroupRef> mergedGroups,
+        in FixedList512Bytes<DesignSlot> slots,
+        in CharacterPalette palette,
+        ref PartLibraryBlob library,
+        ref ColorPaletteLibraryBlob colorLibrary,
+        ref BufferLookup<MergedGroupRegionDesignSlot> regionDesignSlotLookup,
+        ref ComponentLookup<BodyPartTint> baseTintLookup,
+        ref ComponentLookup<RegionColourBProperty> regionColourBLookup,
+        ref ComponentLookup<RegionColourCProperty> regionColourCLookup,
+        ref ComponentLookup<RegionColourDProperty> regionColourDLookup)
+    {
+        PartPaletteSlot clothingSlot = new PartPaletteSlot
+        {
+            palette = ColorPaletteType.Shirts,
+            minColorIndex = 0,
+            maxColorIndex = short.MaxValue,
+            useAlternateColor = false,
+        };
+        bool hasClothingColor = DesignApplyUtil.ResolveColor(ref colorLibrary, palette, clothingSlot, out float4 clothingColor);
+
+        for (int groupIndex = 0; groupIndex < mergedGroups.Length; groupIndex++)
+        {
+            Entity groupEntity = mergedGroups[groupIndex].group;
+            if (!regionDesignSlotLookup.HasBuffer(groupEntity))
+                continue;
+
+            DynamicBuffer<MergedGroupRegionDesignSlot> regionSlots = regionDesignSlotLookup[groupEntity];
+            for (int regionIndex = 0; regionIndex < regionSlots.Length; regionIndex++)
+            {
+                MergedGroupRegionDesignSlot regionSlot = regionSlots[regionIndex];
+                float4 regionColor = clothingColor;
+                bool hasRegionColor = hasClothingColor;
+
+                int defIndex = (int)regionSlot.unitPart;
+                if (regionSlot.unitPart != UnitPartId.None && defIndex >= 0 && defIndex < library.parts.Length)
+                {
+                    ref PartDef def = ref library.parts[defIndex];
+                    FixedString32Bytes tag = DesignApplyUtil.GetTag(palette.groups, def.group);
+                    int offset = DesignApplyUtil.GetShapeIndex(slots, (int)regionSlot.target);
+                    DesignApplyUtil.SliceAtOffset(ref def, tag, offset, out int matchedDesignIndex);
+                    if (matchedDesignIndex >= 0 && matchedDesignIndex < def.designs.Length
+                        && DesignApplyUtil.ResolveColor(ref colorLibrary, palette, def.designs[matchedDesignIndex].primaryColor, out float4 primaryColor))
+                    {
+                        regionColor = primaryColor;
+                        hasRegionColor = true;
+                    }
+                }
+
+                if (!hasRegionColor)
+                    continue;
+
+                if (regionIndex == 0 && baseTintLookup.HasComponent(groupEntity))
+                    baseTintLookup[groupEntity] = new BodyPartTint { Value = regionColor };
+                else if (regionIndex == 1 && regionColourBLookup.HasComponent(groupEntity))
+                    regionColourBLookup[groupEntity] = new RegionColourBProperty { Value = regionColor };
+                else if (regionIndex == 2 && regionColourCLookup.HasComponent(groupEntity))
+                    regionColourCLookup[groupEntity] = new RegionColourCProperty { Value = regionColor };
+                else if (regionIndex == 3 && regionColourDLookup.HasComponent(groupEntity))
+                    regionColourDLookup[groupEntity] = new RegionColourDProperty { Value = regionColor };
+            }
         }
     }
 

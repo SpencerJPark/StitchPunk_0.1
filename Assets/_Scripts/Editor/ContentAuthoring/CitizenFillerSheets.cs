@@ -30,6 +30,10 @@ namespace StitchPunk.Editor.ContentAuthoring
             }
         }
 
+        // UPS-D10: the body is one mesh and one draw. Each garment is a colour region of it, in this order
+        // (region 0 takes the material's main colour, the rest Region Colour B, C, D).
+        private const string BodyGroupName = "Body";
+
         private static readonly GarmentDefinition[] Garments =
         {
             new GarmentDefinition("Jacket", new string[]
@@ -86,10 +90,12 @@ namespace StitchPunk.Editor.ContentAuthoring
                 File.WriteAllText(SourcesJsonPath, JsonUtility.ToJson(record, true));
                 AssetDatabase.ImportAsset(SourcesJsonPath);
 
+                List<string> everyBodyPieceName = new List<string>();
                 for (int garmentIndex = 0; garmentIndex < Garments.Length; garmentIndex++)
                 {
-                    PackGarment(prefabRoot, Garments[garmentIndex], record);
+                    everyBodyPieceName.AddRange(Garments[garmentIndex].memberNames);
                 }
+                PackGarment(prefabRoot, new GarmentDefinition(BodyGroupName, everyBodyPieceName.ToArray()), record);
 
                 PrefabUtility.SaveAsPrefabAsset(prefabRoot, PrefabPath);
             }
@@ -177,17 +183,19 @@ namespace StitchPunk.Editor.ContentAuthoring
                 }
 
                 List<RigMergeGroup> groups = new List<RigMergeGroup>();
+                RigMergeGroup bodyGroup = new RigMergeGroup();
+                bodyGroup.displayName = BodyGroupName;
+                bodyGroup.material = AssetDatabase.LoadAssetAtPath<Material>(FillerFolder + "/" + BodyGroupName + ".mat");
+                if (bodyGroup.material == null)
+                {
+                    Debug.LogWarning("[CitizenFillerSheets] " + BodyGroupName + ": material missing, run the pack step first.");
+                }
+
                 for (int garmentIndex = 0; garmentIndex < Garments.Length; garmentIndex++)
                 {
                     GarmentDefinition garment = Garments[garmentIndex];
-                    RigMergeGroup group = new RigMergeGroup();
-                    group.displayName = garment.name;
-                    group.material = AssetDatabase.LoadAssetAtPath<Material>(FillerFolder + "/" + garment.name + ".mat");
-                    if (group.material == null)
-                    {
-                        Debug.LogWarning("[CitizenFillerSheets] " + garment.name + ": material missing, run the pack step first.");
-                    }
-
+                    RigMergeColourRegion region = new RigMergeColourRegion();
+                    region.displayName = garment.name;
                     for (int memberIndex = 0; memberIndex < garment.memberNames.Length; memberIndex++)
                     {
                         Transform memberTransform = FindByName(prefabRoot.transform, garment.memberNames[memberIndex]);
@@ -200,18 +208,23 @@ namespace StitchPunk.Editor.ContentAuthoring
                         uint targetId;
                         if (targetIdByTransform.TryGetValue(memberTransform, out targetId))
                         {
-                            group.memberTargetIds.Add(targetId);
+                            bodyGroup.memberTargetIds.Add(targetId);
+                            region.memberTargetIds.Add(targetId);
                         }
                         else
                         {
-                            group.memberNodePaths.Add(AnimationUtility.CalculateTransformPath(memberTransform, prefabRoot.transform));
+                            string nodePath = AnimationUtility.CalculateTransformPath(memberTransform, prefabRoot.transform);
+                            bodyGroup.memberNodePaths.Add(nodePath);
+                            region.memberNodePaths.Add(nodePath);
                         }
                     }
 
-                    groups.Add(group);
-                    Debug.Log("[CitizenFillerSheets] " + garment.name + ": " + group.memberTargetIds.Count
-                        + " targets, " + group.memberNodePaths.Count + " non-target pieces");
+                    bodyGroup.colourRegions.Add(region);
+                    Debug.Log("[CitizenFillerSheets] region " + garment.name + ": " + region.memberTargetIds.Count
+                        + " targets, " + region.memberNodePaths.Count + " non-target pieces");
                 }
+
+                groups.Add(bodyGroup);
 
                 rig.mergeGroups = groups;
             }
