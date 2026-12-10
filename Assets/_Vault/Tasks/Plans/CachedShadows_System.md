@@ -1,6 +1,6 @@
 ---
 title: Cached Sun Shadows
-status: measured 2026-12-09, not worth it for cost. Phase 0 done: the shadow pass is 0.10 ms of GPU at mix 0.30, under the stop rule. Not built. Section 11 has the numbers and the probe results
+status: built 2026-12-09 and shipped OFF. In the Editor it costs about half a millisecond of GPU and the on/off pictures are the same, so it fails the owner's bar ("as long as it doesn't cost anything") until a build says otherwise. Turn on with cachedShadowRingCount = 4 or -benchmark-on-cached-shadows. Section 12
 created: 2026-12-09
 area: Rendering, Performance, Terrain, Shaders
 ---
@@ -323,12 +323,13 @@ percentile, and the worst frame during a ring redraw. Entry in `BigWorldPerforma
 
 ## 10. Open decisions
 
-- [ ] **CS-D1** How a caster is marked still. Recommended: rendering layer plus the sun's custom shadow
-  layers; fallbacks (b) and (c) in 3.1 if the probe fails.
-- [ ] **CS-D2** Ring widths and count. Recommended: 256 m, 1,024 m, 4,096 m, tuned in Phase 3.
-- [ ] **CS-D3** Hand-over. Recommended: nothing changes at default zoom; the cache takes the still casters
-  from about mix 0.1 outward. Phase 6 extends it to default zoom.
-- [ ] **CS-D4** How a ring is drawn. Recommended: capture camera with its own minimal renderer.
+- [x] **CS-D1** Built: rendering layer bit 7 **instead of** Default (not as well as it), plus the sun's custom
+  shadow layers. See 12.
+- [x] **CS-D2** Built: four rings, 64 m, 256 m, 1,024 m, 4,096 m, 2,048 texels each (1,024 on Steam Deck and
+  Switch). See 12.
+- [x] **CS-D3** Built: the cache takes the still casters at every zoom, default zoom included. See 12.
+- [x] **CS-D4** Built differently: no second renderer and no renderer feature. The ring is drawn directly in
+  `beginContextRendering`. See 12.
 - [x] **CS-D5** Stop rule after Phase 0: 3 ms of GPU or 150 draw calls at mix 0.30. Taken as recommended and
   applied 2026-12-09: measured 0.10 ms and 135 to 139 draw calls, so the build stops here (section 11).
 - [x] **CS-D6** Answered by the owner 2026-12-09: **yes, if performant.** Hills cast onto valleys again at
@@ -382,3 +383,62 @@ removes entity batches by Unity layer (the real ground is layer 8). CPU cost of 
 shaders were warm, 15.7 ms the first time. The risk "Entities Graphics and a second camera" in section 9 is
 closed. Not probed: a `ShadowCaster`-only renderer feature and the depth read-back (the probe drew colour with
 the game's renderer).
+
+## 12. What was built (2026-12-09)
+
+The owner asked for it after Phase 0 for the look gains, on the condition that it costs nothing. Where this
+section and sections 3 to 7 disagree, this section is what the code does.
+
+**Marking (CS-D1).** `CachedShadowInvalidationSystem` moves every still renderer (no `LocalTransform`, or
+`LocalTransform` with `Static`) from the Default rendering layer to bit 7 (`CachedShadowSignals.StillCasterRenderingLayerMask`).
+The sun's `shadowRenderingLayers` drops bit 7 once the ring under the view is drawn, and takes every layer back
+when the cache lets go. It only marks while `CachedShadowSignals.CacheIsRunning`.
+
+**Drawing (CS-D4).** `CachedSunShadowCache` (a plain class owned by `StrategicRigDriver`) draws one ring at most
+a frame inside `RenderPipelineManager.beginContextRendering`: cull with a disabled orthographic camera, then a
+renderer list of the real `ShadowCaster` passes filtered to bit 7, into that ring's own D16 texture. One frame,
+whole ring, so there is no spare slot and no slicing (Phase 5 is not needed). A ring draw measured 1.0 to 2.0 ms
+of CPU in the Editor.
+
+**Rings (CS-D2, CS-D3).** Four rings, each four times the last. Three are kept fresh: the smallest the view
+fits in, the one inside it (so shadows near the focus stay as fine as a near cascade) and the one outside it
+(so zooming out lands on a drawn ring). Rings 0 and 1 draw the real ground and the cliff walls, so hills cast
+at default zoom (CS-D6); rings 2 and 3 draw the stand-in ground.
+
+**Receiving.** `Assets/Shaders/Terrain/Include/StitchCachedShadow.hlsl` (not `Assets/Shaders/Include/`), four
+separate depth textures because a compare sample of a texture array does not compile inside the sprite Shader
+Graph. `PaintedGroundCore.hlsl`, `PaintedCard.shader` and `PaintedDecal.shader` take
+`min(cascade shadow, cached shadow)` before the cel bands.
+
+**Switches. It is off by default.** `TerrainPlatformProfile.cachedShadowRingCount` is 0 (off); 4 is the tested
+count. `cachedShadowRingResolution` sets the texels. In a build `-benchmark-on-cached-shadows` forces four rings
+and `-benchmark-off-cached-shadows` forces none. In play, through `execute_code`:
+`CachedSunShadowCache.IsSwitchedOnForComparison`, `.IsSwitchedOffForComparison`, `.Strength`, `.ShowRingTint`.
+Off, nothing is marked and the sun keeps every layer, so the old path is exact apart from one branch in the
+lit shaders.
+
+**Checked in `_BigWorld`, Editor, PC tier.** Cache on against cache off at mix 0, 0.05, 0.13, 0.30, 0.63 and
+1.00: same picture, no missing ground, no acne seen; close shadow edges as sharp as the cascades. Shadow casters
+drawn each frame fall by 14 to 28, draw calls by 14 to 32, triangles by 8% (mix 0) to 30% (mix 0.13 to 1.00).
+
+**Cost, and why it is off.** Editor, RTX 4060 laptop, cache off and on alternated four times a zoom, median GPU
+milliseconds:
+
+| Mix | Shadow pass off / on | Opaque pass off / on | Whole render graph off / on |
+|---|---|---|---|
+| 0.00 | 0.039 / 0.027 | 3.61 / 3.93 | 5.41 / 5.99 |
+| 0.13 | 0.079 / 0.020 | 5.35 / 5.61 | 7.22 / 7.65 |
+| 0.30 | 0.113 / 0.024 | 9.59 / 10.09 | 11.41 / 11.98 |
+
+The shadow pass gets cheaper by under 0.1 ms and every lit pixel pays one more shadow sample, so the frame is
+0.4 to 0.6 ms of GPU dearer. CPU frame time moved both ways inside the noise. And in every view captured the
+picture was the same with it on, so no look gain was shown: there was no hill beside the player at default zoom
+to show hills casting. It turns on when (a) a build A/B shows the fewer casters and draws pay for the sample,
+or (b) the owner sees hills casting and wants it at that price.
+
+**Not done.**
+- Nothing sends `CachedShadowDirtyRequest` yet. A placed or removed still object is caught by the still-renderer
+  count changing; an object that changes shape without changing the count is not.
+- Tree wind sway does not move a cached shadow.
+- Not looked at in motion by a person: panning across a recentre, tiles streaming in, zooming across rings.
+- No player build. The Frame Time Pass 2 build is the first one with it in.

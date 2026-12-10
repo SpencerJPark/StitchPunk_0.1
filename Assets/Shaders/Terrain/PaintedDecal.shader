@@ -189,7 +189,7 @@ Shader "Painted/Decal"
                 float4 shadowCoord = TransformWorldToShadowCoord(posWS);
             #endif
                 Light mainLight = GetMainLight(shadowCoord);
-                half3 lighting = SampleSH(half3(0, 1, 0)) + mainLight.color * StitchCloudSunMultiplier(posWS) * lerp(1.0h, mainLight.shadowAttenuation, 0.6h);
+                half3 lighting = SampleSH(half3(0, 1, 0)) + mainLight.color * StitchCloudSunMultiplier(posWS) * lerp(1.0h, min(mainLight.shadowAttenuation, (half)StitchCachedSunShadowAmount(posWS)), 0.6h);
 
             #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
                 #if USE_CLUSTER_LIGHT_LOOP

@@ -992,3 +992,12 @@ It is a circle around the ground point under the camera, clamped to 120 m. In th
 
 ### GPU time in the Editor: read a pass with `Recorder.gpuElapsedNanoseconds`, not `FrameTimingManager`
 `FrameTimingManager.gpuFrameTime` reads about 0.8 ms in the Editor whatever is drawn. `UnityEngine.Profiling.Recorder.Get("DrawOpaqueObjects")` (also `MainLightShadow`, `ExecuteRenderGraph`) with `enabled = true` gives real per-pass GPU milliseconds in play mode, unfocused, and matched the player build to within a millisecond (ledger entry 25). Other URP sampler names return 0 without an error, so check the number moves before trusting a name.
+
+### `Shader.PropertyToID` in a field initializer throws on every frame, not once
+A class that holds `static readonly int` shader ids is fine until a MonoBehaviour creates it in a field initializer (`private Foo foo = new Foo();`). Unity then refuses `TagToID`/`PropertyToID` ("not allowed to be called from a MonoBehaviour constructor"), the type initializer fails, and every later touch of the class throws `TypeInitializationException`. Create it in `OnEnable` or lazily in the first update. Hit by `CachedSunShadowCache` in `StrategicRigDriver` (2026-12-09).
+
+### A compare sample of a texture ARRAY does not compile inside the sprite Shader Graph
+`SAMPLE_TEXTURE2D_ARRAY_SHADOW` in an include pulled into `Shader Graphs/2DPaintedShader` fails with "cannot map expression to ps_4_0 instruction set", and everything using that graph turns magenta. The hand-written terrain shaders compiled it fine, so the gate and the ground looked right. Use one `TEXTURE2D_SHADOW` per slice (`StitchCachedShadow.hlsl` has four). After any change to `PaintedGroundCore.hlsl` or what it includes, check every shader for errors, not only the terrain ones (2026-12-09).
+
+### A still renderer no longer carries the Default rendering layer while cached shadows run
+`CachedShadowInvalidationSystem` moves every renderer without `LocalTransform` (or with `Static`) from rendering layer Default to bit 7, so the sun's cascades skip it and the cached rings draw it. Anything that filters by rendering layer (a decal, a light's `renderingLayerMask`, a renderer feature) must include bit 7 or it stops touching trees, buildings and ground. The Directional Light in `_BigWorld` already has every layer (2026-12-09).

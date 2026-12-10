@@ -181,6 +181,27 @@ public partial class FarViewRealGroundGateSystem : SystemBase
         appliedRealGroundCastsShadowsUpClose = RealGroundCastsShadowsUpClose;
     }
 
+    // The cached sun shadow rings are drawn outside the zoom bands: an inner ring wants the real ground and the walls casting,
+    // an outer ring wants the stand-in casting, whatever the zoom is. RestorePassesAfterCachedShadowCapture puts the band back.
+    public void ApplyShadowCasterPassesForCachedShadowCapture(bool realGroundAndWallsCast)
+    {
+        foreach (KeyValuePair<Material, GatedKind> gated in kindByGatedMaterial)
+        {
+            Material material = gated.Key;
+            if (material == null || gated.Value == GatedKind.Decal)
+                continue;
+            bool wantedEnabled = gated.Value == GatedKind.StandInGround ? !realGroundAndWallsCast : realGroundAndWallsCast;
+            if (material.GetShaderPassEnabled("ShadowCaster") != wantedEnabled)
+                material.SetShaderPassEnabled("ShadowCaster", wantedEnabled);
+        }
+    }
+
+    public void RestorePassesAfterCachedShadowCapture()
+    {
+        if (appliedZoomBand != ZoomBand.NothingApplied)
+            ApplyPassesFor(appliedZoomBand);
+    }
+
     // These are asset materials: a pass left off would survive Play mode in the Editor.
     private void RestoreEveryPass()
     {

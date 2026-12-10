@@ -53,6 +53,14 @@ public class TerrainPlatformProfile : ScriptableObject
     [Tooltip("Furthest main-light shadow distance while zoomed out; shadows stay on in the miniature view up to this range.")]
     public float maxZoomedShadowDistanceMetres = 2500f;
 
+    [Range(0, 4)]
+    [Tooltip("Cached sun shadow rings around the camera focus (4 is the tested count). 0 switches the cache off and every caster stays in the cascades. Off until a build shows it is free: it measured about half a millisecond of GPU in the Editor.")]
+    public int cachedShadowRingCount = 0;
+
+    [Min(256)]
+    [Tooltip("Texels across one cached sun shadow ring. Memory is rings x resolution squared x 2 bytes.")]
+    public int cachedShadowRingResolution = 2048;
+
     [Min(0.1f)]
     [Tooltip("Main-thread time one tile load may spend per frame.")]
     public float maxTileLoadMainThreadMilliseconds = 5f;
@@ -145,6 +153,7 @@ public class TerrainPlatformProfile : ScriptableObject
                 profile.useDepthOfField = true;
                 profile.useGradientBlurFallback = false;
                 profile.maxZoomedShadowDistanceMetres = 2000f;
+                profile.cachedShadowRingResolution = 1024;
                 profile.maxTileLoadsPerFrame = 1;
                 profile.maxRibbonVerticesPerTile = 4000;
                 profile.maxGroundVerticesPerTile = 45000;
@@ -165,6 +174,7 @@ public class TerrainPlatformProfile : ScriptableObject
                 profile.useDepthOfField = false;
                 profile.useGradientBlurFallback = true;
                 profile.maxZoomedShadowDistanceMetres = 1500f;
+                profile.cachedShadowRingResolution = 1024;
                 profile.maxTileLoadsPerFrame = 1;
                 profile.maxRibbonVerticesPerTile = 3000;
                 profile.maxGroundVerticesPerTile = 30000;

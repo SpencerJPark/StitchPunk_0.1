@@ -145,7 +145,7 @@ Shader "Painted/Card"
                 float4 shadowCoord = TransformWorldToShadowCoord(posWS);
             #endif
                 Light mainLight = GetMainLight(shadowCoord);
-                half3 lighting = SampleSH(half3(0, 1, 0)) + mainLight.color * StitchCloudSunMultiplier(posWS) * lerp(1.0h, mainLight.shadowAttenuation, _ShadowStrength);
+                half3 lighting = SampleSH(half3(0, 1, 0)) + mainLight.color * StitchCloudSunMultiplier(posWS) * lerp(1.0h, min(mainLight.shadowAttenuation, (half)StitchCachedSunShadowAmount(posWS)), _ShadowStrength);
 
             #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
                 #if USE_CLUSTER_LIGHT_LOOP

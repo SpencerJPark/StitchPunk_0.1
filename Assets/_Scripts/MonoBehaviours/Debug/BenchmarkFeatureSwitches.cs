@@ -7,6 +7,9 @@ public static class BenchmarkFeatureSwitches
     public static readonly bool CloseGrassRingIsOff = CommandLineHas("-benchmark-off-grass-ring");
     public static readonly bool OutlinesAreOff = CommandLineHas("-benchmark-off-outlines");
     public static readonly bool ZoomedShadowsAreOff = CommandLineHas("-benchmark-off-zoomed-shadows");
+    public static readonly bool CachedShadowsAreOff = CommandLineHas("-benchmark-off-cached-shadows");
+    // The cache is off by default, so its build A/B needs a switch that turns it on.
+    public static readonly bool CachedShadowsAreForcedOn = CommandLineHas("-benchmark-on-cached-shadows");
 
     private static bool CommandLineHas(string commandLineSwitch)
     {

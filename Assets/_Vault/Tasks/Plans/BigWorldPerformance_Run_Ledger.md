@@ -607,3 +607,24 @@ Spec `Plans/CachedShadows_System.md`. Editor play mode, `_BigWorld`, 1920x1080 G
 - **The mid-zoom GPU cost is the opaque pass**: 8.8 ms at mix 0.30 against about 4 ms at mix 0.10, with or without shadows. The Editor's 10.5 ms for the whole graph matches the player build's 11.2 ms at the same zoom (Frame Time Pass 2, finding 3), so the Editor reading can be trusted for this. This narrows task D1 of `FrameTimePass2_Run.md` to what is drawn in `DrawOpaqueObjects` at that zoom (pixels shaded more than once is the likely kind of cost: the triangle count rises by half and the time more than doubles).
 - **How the GPU time was read.** `UnityEngine.Profiling.Recorder.Get(name)` with `enabled = true`, then `gpuElapsedNanoseconds` each frame. Names that return time under the render graph: `MainLightShadow`, `DrawOpaqueObjects`, `ExecuteRenderGraph`. `FrameTimingManager.gpuFrameTime` reads about 0.8 ms in the Editor whatever is drawn and is of no use there.
 - Probes of the two technical decisions (static shadow layer, capture camera) both worked; the results are in the spec's section 11 for whoever picks it up for the look.
+
+## Entry 27 (2026-12-09): Cached Sun Shadows built, shipped off: about half a millisecond of GPU dearer in the Editor
+
+(Entry 26 is left for Frame Time Pass 2.)
+
+Built as `CachedShadows_System.md` section 12 describes. `_BigWorld`, Editor play, PC tier, RTX 4060 laptop,
+cache off and on alternated four times a zoom, 60 frames a leg, medians:
+
+| Mix | Shadow GPU off / on | Opaque GPU off / on | Render graph GPU off / on | Draws off / on | Casters off / on | Triangles off / on |
+|---|---|---|---|---|---|---|
+| 0.00 | 0.039 / 0.027 | 3.61 / 3.93 | 5.41 / 5.99 | 325 / 306 | 130 / 105 | 176 k / 162 k |
+| 0.13 | 0.079 / 0.020 | 5.35 / 5.61 | 7.22 / 7.65 | 537 / 509 | 132 / 104 | 1.24 M / 0.87 M |
+| 0.30 | 0.113 / 0.024 | 9.59 / 10.09 | 11.41 / 11.98 | 661 / 631 | 135 / 105 | 1.57 M / 1.13 M |
+
+One ring redraw: 1.0 to 2.0 ms of CPU, on the frame it happens only. Pictures with it on and off matched at
+mix 0, 0.05, 0.13, 0.30, 0.63 and 1.00.
+
+**Reading.** The triangles and casters it removes were in a pass that already cost 0.1 ms, so there was almost
+nothing to win back, and the extra shadow sample in every lit pixel costs more than that. Default is off
+(`cachedShadowRingCount = 0`). A build leg with `-benchmark-on-cached-shadows` against the plain build is the
+number that decides it; the Editor cannot see the CPU side of culling 25 fewer casters.

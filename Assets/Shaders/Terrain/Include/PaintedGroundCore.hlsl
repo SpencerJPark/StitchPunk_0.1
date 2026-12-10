@@ -214,6 +214,7 @@ float4 _StitchTintedShadowParams;          // x = enabled, y = depth bias, z = s
 float4 _StitchInkColor;        // rgb = the one ink colour
 
 #ifndef SHADERGRAPH_PREVIEW
+#include "StitchCachedShadow.hlsl"
 TEXTURE2D(_StitchTintedShadowTexture);     // rgb = colour the sunlight was filtered to, a = depth01 of the nearest glass
 
 float3 StitchTintedSunlight(float3 positionWS)
@@ -277,7 +278,8 @@ void PaintedLightingCore(float3 positionWS, float3 normalWS, float2 screenUV,
 
     // The positionWS overload applies URP's soft fade near the shadow distance; the shadowCoord-only one cuts shadows off in a hard line.
     Light mainLight = GetMainLight(shadowCoord, positionWS, half4(1, 1, 1, 1));
-    float castShadow  = StitchBandedLightAmount(mainLight.shadowAttenuation, 0.5, 0.05);
+    float sunShadowAmount = min(mainLight.shadowAttenuation, StitchCachedSunShadowAmount(positionWS));
+    float castShadow  = StitchBandedLightAmount(sunShadowAmount, 0.5, 0.05);
     float formShading = StitchBandedLightAmount(saturate(dot(normalWS, mainLight.direction)), 0.025, 0.025);
     float shade = lerp(1.0, castShadow, shadowStrength * (1.0 - saturate(_StitchShadowSoftening)));
     shade = ignoreMainShadowMap > 0.5 ? 1.0 : shade;
@@ -309,6 +311,7 @@ void PaintedLightingCore(float3 positionWS, float3 normalWS, float2 screenUV,
     #endif
 
     lighting *= 1.0 + _TerrainGroundExposureBoost;
+    lighting *= StitchCachedShadowRingTint(positionWS);
     lighting += _TerrainLightningFlash.xxx;
 #endif
 }

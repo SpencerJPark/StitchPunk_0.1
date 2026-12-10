@@ -49,6 +49,8 @@ public class StrategicRigDriver : MonoBehaviour
     private EntityQuery cameraAttentionRequestQuery;
     private bool takenOver;
     private readonly ZoomedShadowRange zoomedShadowRange = new ZoomedShadowRange();
+    // Made on first use: its shader property ids cannot be looked up while this component is being constructed.
+    private CachedSunShadowCache cachedSunShadowCache;
 
     // Called by StrategicRigRuntime before the rig object is switched on.
     public void Initialise(StrategicZoomMix[] mixes, StrategicZoomProfile profile, ScriptableRendererFeature tiltShift, ScriptableRendererFeature[] outlineFeatures)
@@ -68,6 +70,8 @@ public class StrategicRigDriver : MonoBehaviour
         Shader.SetGlobalFloat(TiltShiftStrengthId, 0f);
         Shader.SetGlobalFloat(ZoomOutlineSuppressionId, 0f);
         zoomedShadowRange.Restore();
+        if (cachedSunShadowCache != null)
+            cachedSunShadowCache.Release();
         SetTiltShiftActive(false);
         SetOutlinesActive(true);
     }
@@ -84,6 +88,12 @@ public class StrategicRigDriver : MonoBehaviour
         if (focusTarget != null)
             Shader.SetGlobalVector(TerrainFocusPositionId, focusTarget.position);
         UpdateShadowRange(mix > 0.001f);
+        if (cachedSunShadowCache == null)
+            cachedSunShadowCache = new CachedSunShadowCache();
+        if (focusTarget != null)
+            cachedSunShadowCache.Tick(Camera.main, focusTarget.position);
+        else
+            cachedSunShadowCache.Release();
         PublishSimulationViewState(mix);
 
         if (zoomProfile == null)

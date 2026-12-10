@@ -13,6 +13,7 @@ Keep this file current: add a row when you add a request component; delete the r
 
 | Contract | Produced by | Consumed by (owner feature) |
 |---|---|---|
+| `CachedShadowDirtyRequest` (one-frame entity: `centreMetres`, `halfExtentsMetres`) | **nobody yet** (2026-12-09). Send one when a still object changes shape or place without the count of still renderers changing | `CachedShadowInvalidationSystem` (`PresentationSystemGroup`) destroys it the frame it reads it and queues the box into `CachedShadowSignals.ChangedWorldBoxes`; `CachedSunShadowCache` redraws the rings the box or its shadow touches |
 | `PathRequest` | BehaviorExecution/Interrupt, DeathSystem, HordeSystem, SpawnStateInit | `MovementSystemGroup` (package `com.dotsmovementtoolkit`, namespace `DotsMovementToolkit`) — PathRequestSystem → routing → followers. Issued via `MovementAPI.BeginPathRequest`/`HaltPathing` |
 | `MovementStuck` | `MovementSystemGroup` package — PathStuckCheckSystem (unit has an active `PathRequest`, no progress in ~4s) | Game's `MovementStuckBridgeSystem` (same package group, `UpdateAfter(PathStuckCheckSystem)`) maps it to `ActionInterruptRequest` |
 | `AttackRequest` | BehaviorExecutionSystem (RequestAttack), PlayerAttackSystem | `CombatSystemGroup` — AttackRequestSystem (AnimationTimeSystem reads swing timing; WorldMoodSystem reads for mood; BehaviorInterruptSystem cancels) |
