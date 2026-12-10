@@ -87,6 +87,10 @@ public class GrassCoverSettings : ScriptableObject
     [FormerlySerializedAs("farViewKeepShare")]
     [Range(0f, 1f), Tooltip("Share of the cards still standing when fully zoomed out; the ones left grow so the covered ground stays the same. 0 means use the default (wheat keeps a quarter, anything else about an eighth).")]
     public float farViewPresence = 0f;
+    [Range(0f, 3f), Tooltip("Card width multiplier reached at full zoom-out, on top of the growth that holds the cover. 0 means unchanged.")]
+    public float farViewWidthScale = 0f;
+    [Range(0f, 3f), Tooltip("Card height multiplier reached at full zoom-out, on top of the growth that holds the cover. 0 means unchanged.")]
+    public float farViewHeightScale = 0f;
 
     [Header("Outline")]
     [Min(0f), Tooltip("Width of the outline drawn around each card, in metres on the standing card. 0 = no outline. Rebuild the ground plant set after the first cover in it gets a width.")]
@@ -102,6 +106,8 @@ public class GrassCoverSettings : ScriptableObject
 
     public float EffectivePressedHeightKeep => pressedHeightKeep > 0f ? pressedHeightKeep : (plantKind == GrassPlantKind.Wheat ? 0.15f : 0.35f);
     public float EffectiveFarViewPresence => farViewPresence > 0f ? farViewPresence : (plantKind == GrassPlantKind.Wheat ? 0.25f : 0.12f);
+    public float EffectiveFarViewWidthScale => farViewWidthScale > 0f ? farViewWidthScale : 1f;
+    public float EffectiveFarViewHeightScale => farViewHeightScale > 0f ? farViewHeightScale : 1f;
     public float EffectivePressKnee => pressKnee > 0f ? pressKnee : (plantKind == GrassPlantKind.Wheat ? 0.3f : 0.6f);
     public float EffectivePressShade => plantKind == GrassPlantKind.Wheat ? Mathf.Min(pressShade, 0.7f) : pressShade;
 

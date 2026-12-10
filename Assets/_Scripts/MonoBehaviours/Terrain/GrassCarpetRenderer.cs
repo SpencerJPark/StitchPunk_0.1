@@ -30,6 +30,7 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int PlantSizeId = Shader.PropertyToID("_StitchPlantSize");
     static readonly int PlantPressId = Shader.PropertyToID("_StitchPlantPress");
     static readonly int PlantPressLieId = Shader.PropertyToID("_StitchPlantPressLie");
+    static readonly int PlantFarShapeId = Shader.PropertyToID("_StitchPlantFarShape");
     static readonly int PlantAtlasId = Shader.PropertyToID("_StitchPlantAtlas");
     static readonly int PlantToneDarkId = Shader.PropertyToID("_StitchPlantToneDark");
     static readonly int PlantToneBaseId = Shader.PropertyToID("_StitchPlantToneBase");
@@ -996,6 +997,8 @@ public class GrassCarpetRenderer : MonoBehaviour
         hash.Add(cover.lightThreshold);
         hash.Add(cover.maxBendDegrees);
         hash.Add(cover.farViewPresence);
+        hash.Add(cover.farViewWidthScale);
+        hash.Add(cover.farViewHeightScale);
         hash.Add(cover.windFramesPerSecond);
         hash.Add(cover.pressChannel);
         hash.Add(cover.pressShade);
@@ -1228,6 +1231,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         Vector4[] press = new Vector4[tableSize];
         Vector4[] pressLie = new Vector4[tableSize];
         Vector4[] atlas = new Vector4[tableSize];
+        Vector4[] farShape = new Vector4[tableSize];
         Vector4[] toneDark = new Vector4[tableSize];
         Vector4[] toneBase = new Vector4[tableSize];
         Vector4[] toneLight = new Vector4[tableSize];
@@ -1245,6 +1249,7 @@ public class GrassCarpetRenderer : MonoBehaviour
                 size[plantId] = new Vector4(cover.cardWidthMetres, cover.cardHeightMetres, cover.maxBendDegrees, cover.windFramesPerSecond);
                 press[plantId] = new Vector4((float)(int)cover.pressChannel, cover.EffectivePressShade, cover.EffectivePressedHeightKeep, cover.EffectivePressKnee);
                 pressLie[plantId] = new Vector4(cover.EffectivePressLieFlat ? 1f : 0f, cover.EffectivePressLieSpreadDegrees, cover.EffectiveFarViewPresence, activePlantSet.OutlineWidthInAtlasTexels(cover, row));
+                farShape[plantId] = new Vector4(cover.EffectiveFarViewWidthScale, cover.EffectiveFarViewHeightScale, 0f, 0f);
                 atlas[plantId] = new Vector4(row.uvScale.x, row.uvScale.y, row.sliceStart, row.accentSliceCount > 0 ? row.shapeSliceCount : 1000f);
                 Color darkLinear = cover.toneDark.linear;
                 Color baseLinear = cover.toneBase.linear;
@@ -1263,6 +1268,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         Shader.SetGlobalVectorArray(PlantPressId, press);
         Shader.SetGlobalVectorArray(PlantPressLieId, pressLie);
         Shader.SetGlobalVectorArray(PlantAtlasId, atlas);
+        Shader.SetGlobalVectorArray(PlantFarShapeId, farShape);
         Shader.SetGlobalVectorArray(PlantToneDarkId, toneDark);
         Shader.SetGlobalVectorArray(PlantToneBaseId, toneBase);
         Shader.SetGlobalVectorArray(PlantToneLightId, toneLight);

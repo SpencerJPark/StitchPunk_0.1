@@ -88,6 +88,7 @@ Shader "Painted/Grass"
         float4 _StitchPlantPress[STITCH_PLANT_CAPACITY];    // x press channel (0 fast, 1 slow), y press shade, z pressed height kept, w press knee
         float4 _StitchPlantPressLie[STITCH_PLANT_CAPACITY]; // x lie flat (0/1), y lie spread degrees, z far view presence (share kept at full zoom-out), w outline width in atlas texels (0 = none)
         float4 _StitchPlantAtlas[STITCH_PLANT_CAPACITY];    // x uvScale.x, y uvScale.y, z atlas slice start, w accent slice start (1000 = no accents)
+        float4 _StitchPlantFarShape[STITCH_PLANT_CAPACITY]; // x card width multiplier at full zoom-out, y card height multiplier at full zoom-out
 
         TEXTURE2D_ARRAY(_CardShapes); SAMPLER(sampler_CardShapes);
         TEXTURE2D_ARRAY(_CardShapesSdf); SAMPLER(sampler_CardShapesSdf);
@@ -150,6 +151,7 @@ Shader "Painted/Grass"
 #if defined(_STITCH_PLANT_OUTLINE)
                 nointerpolation float  outlineTexels : TEXCOORD5;
 #endif
+                nointerpolation float2 farShapeSquash : TEXCOORD6;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -267,7 +269,10 @@ Shader "Painted/Grass"
                     lieLiftMetres = pressAmount * (0.03 + 0.05 * random01);
                 }
 
-                float2 cardSizeMetres = plantSize.xy * sizeMultiplier;
+                // Far out a card may squash or widen (tall wheat reads as tall as the trees otherwise); a zero row means an unset plant.
+                float2 farShape = _StitchPlantFarShape[plantId].xy;
+                farShape = lerp(float2(1.0, 1.0), (farShape.x > 0.0) ? farShape : float2(1.0, 1.0), zoomedOut);
+                float2 cardSizeMetres = plantSize.xy * farShape * sizeMultiplier;
                 float3 positionWS = rootWS + float3(0.0, lieLiftMetres, 0.0)
                     + widthAxis * (IN.corner.x * cardSizeMetres.x * perspectiveSquish)
                     + bentUp * (IN.corner.y * cardSizeMetres.y * pressHeightScale);
@@ -284,6 +289,7 @@ Shader "Painted/Grass"
                 OUT.cardUv = float2(0.5 + IN.corner.x * plantAtlas.x, IN.corner.y * plantAtlas.y);
                 OUT.slice = sliceIndex + plantAtlas.z;
                 OUT.fogFactor = ComputeFogFactor(rootCS.z);
+                OUT.farShapeSquash = min(farShape, float2(1.0, 1.0));
 #if defined(_STITCH_PLANT_OUTLINE)
                 OUT.outlineTexels = plantPressLie.w;
 #endif
@@ -305,10 +311,12 @@ Shader "Painted/Grass"
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
 
+                // A card squashed for the far view is sampled at the mip its full size would get: a smaller mip drops thin stalks under the cutoff
+                // and the field goes to specks.
+                float2 cardUvDdx = ddx(IN.cardUv) * IN.farShapeSquash;
+                float2 cardUvDdy = ddy(IN.cardUv) * IN.farShapeSquash;
 #if defined(_STITCH_PLANT_OUTLINE)
                 // Explicit gradients: the two samples sit in a branch on a per-card value, where implicit derivatives are not allowed.
-                float2 cardUvDdx = ddx(IN.cardUv);
-                float2 cardUvDdy = ddy(IN.cardUv);
                 float outlineInk = 0.0;
                 float texelsPerPixel = max(max(length(cardUvDdx * _CardShapesSdf_TexelSize.zw), length(cardUvDdy * _CardShapesSdf_TexelSize.zw)), 0.0001);
                 float outlineWidthPixels = IN.outlineTexels / texelsPerPixel;
@@ -331,7 +339,7 @@ Shader "Painted/Grass"
                     clip(texel.a - _Cutoff);
                 }
 #else
-                float4 texel = SAMPLE_TEXTURE2D_ARRAY(_CardShapes, sampler_CardShapes, IN.cardUv, IN.slice);
+                float4 texel = SAMPLE_TEXTURE2D_ARRAY_GRAD(_CardShapes, sampler_CardShapes, IN.cardUv, IN.slice, cardUvDdx, cardUvDdy);
                 clip(texel.a - _Cutoff);
 #endif
 #if defined(_STITCH_GRASS_OVERDRAW)

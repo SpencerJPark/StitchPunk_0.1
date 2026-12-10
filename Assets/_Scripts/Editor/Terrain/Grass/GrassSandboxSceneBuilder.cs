@@ -499,6 +499,8 @@ public static class GrassSandboxSceneBuilder
             settings.cardsPerSquareMetre = 6f;
             settings.cardWidthMetres = 0.6f;
             settings.cardHeightMetres = 1.75f;
+            settings.farViewWidthScale = 1.3f;
+            settings.farViewHeightScale = 0.7f;
             settings.maxBendDegrees = 25f;
             settings.pressChannel = GrassPressChannel.SlowA;
             settings.recoverySeconds = 90f;

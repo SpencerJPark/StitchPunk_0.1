@@ -117,6 +117,8 @@ public sealed class TerrainLookPlantDetail : VisualElement
         Add(TerrainUi.MakeCard("Far view", out VisualElement body));
         AddSlider(body, "Far view presence", farViewProperty.name, 0f, 1f,
             "Share of the plants still standing when fully zoomed out. 0 uses the plant-kind default.");
+        AddSlider(body, "Far view width", "farViewWidthScale", 0f, 3f, "Width multiplier reached when fully zoomed out. 0 leaves the width alone.");
+        AddSlider(body, "Far view height", "farViewHeightScale", 0f, 3f, "Height multiplier reached when fully zoomed out. 0 leaves the height alone.");
     }
 
     void AddSlider(VisualElement body, string label, string propertyName, float minimum, float maximum, string tooltip)
