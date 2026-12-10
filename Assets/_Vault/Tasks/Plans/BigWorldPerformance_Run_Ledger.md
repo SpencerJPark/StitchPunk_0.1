@@ -571,3 +571,22 @@ Tables: `benchmark_2026-12-08_18-26-19`, `_18-33-50` (this entry), `_17-53-06`, 
 - **Verdict: kept.** The entity cut is worth about a tenth of the frame up close and a fifth to a quarter zoomed out with a crowd on screen.
 
 **Still open:** `spec/main-thread-waits` has no build A/B yet (it needs its own build from that branch against `BigWorldBench_Body`).
+
+## Entry 24 (2026-12-09): job waits branch, player build A/B
+
+**Builds.** Baseline `BigWorldBench_Body` (main, 94503355), three runs: `benchmark_2026-12-09_17-50-00`, `_17-57-42`, `_18-52-29`. New `BigWorldBench_Waits` (`spec/main-thread-waits` at 574c98b8 = main plus 18 systems moved off the main thread), two runs: `_18-44-40`, `_18-59-55`. Same settings as entry 23. Both built headless through `BenchmarkPlayerBuild.BuildFromCommandLine`.
+
+The first build of the branch failed: Burst BC1064, a `[BurstCompile]` static helper in `SimulationTierAssignmentSystem` returned an `Entity` by value. The Editor and the offline gate do not catch this; only the player build does. Fixed with an `out` parameter (574c98b8).
+
+| Crowd legs, mean ms | Baseline | Job waits | Change |
+|---|---|---|---|
+| Up close (all sizes) | 20.2 | 17.2 | -15% |
+| Mid zoom (all sizes) | 26.7 | 24.7 | -7%, not trustworthy, see below |
+| Far out (1,000 and 2,000) | 25.2 | 19.1 | -24% |
+| 1,000 up close: frame / job wait | 18.6 / 7.9 | 15.9 / 6.2 | |
+| 2,000 up close: frame / job wait | 28.6 / 15.2 | 21.9 / 11.7 | |
+
+- **Mid zoom drifted during the evening.** In the last baseline run and the last job-waits run every mid-zoom leg read about 27 ms from 250 units to 2,000, and `zoom_held_0.30` with no crowd read 24.9 against 15.7 an hour before. Both builds, so it is the machine (the GPU is the limit at that zoom; heat is the likely cause), not the branch. Mid-zoom rows of this entry are not evidence either way.
+- The 250 up close leg read 23.2 then 11.3 on the new build; one bad run, no pattern.
+- No-crowd legs unchanged beyond noise.
+- **Verdict: keep, merge after a play check.** Nobody has watched the branch play. The merge and the check are the first step of `Plans/FrameTimePass2_Run.md`.
