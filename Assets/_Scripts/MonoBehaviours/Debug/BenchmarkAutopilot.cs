@@ -354,7 +354,8 @@ public class BenchmarkAutopilot : MonoBehaviour
         table.Append(label).Append('\t').Append(frameCount).Append('\t');
         if (frameCount == 0)
         {
-            table.Append("-\t-\t-\t-\t-\t-\t-\t-\t-\t-\n");
+            table.Append("-\t-\t-\t-\t-\t-\t-\t-\t-\t-\t");
+            AppendMemoryColumns();
             WriteTable();
             return;
         }
@@ -388,13 +389,23 @@ public class BenchmarkAutopilot : MonoBehaviour
         if (framesWithMarkerSamples > 0)
         {
             table.Append(Fixed((float)((double)fixedStepsSum / framesWithMarkerSamples), 2)).Append('\t');
-            table.Append(Fixed((float)(jobWaitMillisecondsSum / framesWithMarkerSamples), 2)).Append('\n');
+            table.Append(Fixed((float)(jobWaitMillisecondsSum / framesWithMarkerSamples), 2)).Append('\t');
         }
         else
         {
-            table.Append("-\t-\n");
+            table.Append("-\t-\t");
         }
+        AppendMemoryColumns();
         WriteTable();
+    }
+
+    // Read at the end of a leg, never during it. Mesh count is the tell for streamed tiles that never unload.
+    private void AppendMemoryColumns()
+    {
+        const double BytesInAMegabyte = 1048576.0;
+        table.Append(Fixed((float)(Profiler.GetTotalAllocatedMemoryLong() / BytesInAMegabyte), 0)).Append('\t');
+        table.Append(Fixed((float)(Profiler.GetAllocatedMemoryForGraphicsDriver() / BytesInAMegabyte), 0)).Append('\t');
+        table.Append(Resources.FindObjectsOfTypeAll<Mesh>().Length).Append('\n');
     }
 
     private void WriteHeader()
@@ -407,7 +418,7 @@ public class BenchmarkAutopilot : MonoBehaviour
         table.Append(" (").Append(JobWorkerRule.HowTheCountWasFound).Append(')');
         table.Append(" | ").Append(SystemInfo.graphicsDeviceName);
         table.Append(" | ").Append(SystemInfo.processorType).Append('\n');
-        table.Append("leg\tframes\tmean_ms\tmedian_ms\tp95_ms\tp99_ms\tworst_ms\tpercent_missing_60\tmain_thread_ms\tgpu_ms\tfixed_steps_per_frame\tjob_wait_ms\n");
+        table.Append("leg\tframes\tmean_ms\tmedian_ms\tp95_ms\tp99_ms\tworst_ms\tpercent_missing_60\tmain_thread_ms\tgpu_ms\tfixed_steps_per_frame\tjob_wait_ms\tallocated_mb\tgraphics_mb\tloaded_meshes\n");
     }
 
     private void WriteTable()
