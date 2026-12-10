@@ -590,3 +590,20 @@ The first build of the branch failed: Burst BC1064, a `[BurstCompile]` static he
 - The 250 up close leg read 23.2 then 11.3 on the new build; one bad run, no pattern.
 - No-crowd legs unchanged beyond noise.
 - **Verdict: keep, merge after a play check.** Nobody has watched the branch play. The merge and the check are the first step of `Plans/FrameTimePass2_Run.md`.
+
+
+## Entry 25 (2026-12-09): Cached Sun Shadows, Phase 0: the shadow pass is not the mid-zoom GPU cost
+
+Spec `Plans/CachedShadows_System.md`. Editor play mode, `_BigWorld`, 1920x1080 Game view, RTX 4060 laptop, default (PC) tier, no crowd, zoom held with `BigWorldZoomHold`, sun shadows switched `Soft` / `None` in alternation, medians over 90 to 100 frames, three rounds for counts and five for GPU time. No player build was made: none exists with `-benchmark-off-zoomed-shadows`, and a build needs the owner's go-ahead.
+
+| Zoom mix | Sun shadows | Draw calls | Triangles | Shadow casters | Shadow pass GPU ms | Opaque pass GPU ms | Whole render graph GPU ms |
+|---|---|---|---|---|---|---|---|
+| 0.10 (reach 292 m, 4 cascades) | on | 557 to 559 | 1.03 M | 178 to 182 | 0.05 to 0.06 | 3.8 to 4.1 | 5.6 to 6.1 |
+| 0.10 | off | 377 to 379 | 0.77 M | 0 | 0 | 3.8 to 4.7 | 5.4 to 6.7 |
+| 0.30 (reach 707 m, 2 cascades) | on | 659 to 665 | 1.57 M | 135 to 139 | 0.10 | 8.7 to 8.8 | 10.5 |
+| 0.30 | off | 515 to 526 | 1.11 M | 0 | 0 | 8.7 to 9.3 | 10.2 to 10.9 |
+
+- **The shadow pass costs 0.10 ms of GPU at mix 0.30**, and switching the sun's shadows off moves the whole frame by 0.2 to 0.3 ms at most (inside the noise of the last round). It is 135 to 139 draw calls and 0.46 M triangles. Both are under the stop rule (3 ms or 150 draw calls), so Cached Sun Shadows is not built.
+- **The mid-zoom GPU cost is the opaque pass**: 8.8 ms at mix 0.30 against about 4 ms at mix 0.10, with or without shadows. The Editor's 10.5 ms for the whole graph matches the player build's 11.2 ms at the same zoom (Frame Time Pass 2, finding 3), so the Editor reading can be trusted for this. This narrows task D1 of `FrameTimePass2_Run.md` to what is drawn in `DrawOpaqueObjects` at that zoom (pixels shaded more than once is the likely kind of cost: the triangle count rises by half and the time more than doubles).
+- **How the GPU time was read.** `UnityEngine.Profiling.Recorder.Get(name)` with `enabled = true`, then `gpuElapsedNanoseconds` each frame. Names that return time under the render graph: `MainLightShadow`, `DrawOpaqueObjects`, `ExecuteRenderGraph`. `FrameTimingManager.gpuFrameTime` reads about 0.8 ms in the Editor whatever is drawn and is of no use there.
+- Probes of the two technical decisions (static shadow layer, capture camera) both worked; the results are in the spec's section 11 for whoever picks it up for the look.

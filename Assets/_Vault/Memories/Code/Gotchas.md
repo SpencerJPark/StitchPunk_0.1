@@ -989,3 +989,6 @@ Without `[WithPresent(typeof(T))]` (or `.WithPresent<T>()` on a foreach) the que
 
 ### The camera view circle (`CameraView`) is not "on screen"
 It is a circle around the ground point under the camera, clamped to 120 m. In the close view it holds ten times the units the screen does; in the far views the player is outside it. Presentation culling uses `CameraSidePlanes`; margins there are measured square to the plane, and the close view's top and bottom planes are shallow to the ground, so a few metres of margin is many metres of ground.
+
+### GPU time in the Editor: read a pass with `Recorder.gpuElapsedNanoseconds`, not `FrameTimingManager`
+`FrameTimingManager.gpuFrameTime` reads about 0.8 ms in the Editor whatever is drawn. `UnityEngine.Profiling.Recorder.Get("DrawOpaqueObjects")` (also `MainLightShadow`, `ExecuteRenderGraph`) with `enabled = true` gives real per-pass GPU milliseconds in play mode, unfocused, and matched the player build to within a millisecond (ledger entry 25). Other URP sampler names return 0 without an error, so check the number moves before trusting a name.
