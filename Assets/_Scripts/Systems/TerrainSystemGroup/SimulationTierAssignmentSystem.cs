@@ -34,9 +34,9 @@ public partial struct SimulationTierAssignmentSystem : ISystem
 
         // Only the focus entity is resolved here; its position is read inside the scan job so no job writing LocalTransform has to finish first.
         // Scenes without terrain streaming have no nav focus; the player is the centre there.
-        Entity focusEntity = FirstEntityOrNull(navFocusQuery);
+        ResolveFirstEntityOrNull(navFocusQuery, out Entity focusEntity);
         if (focusEntity == Entity.Null)
-            focusEntity = FirstEntityOrNull(playerFocusQuery);
+            ResolveFirstEntityOrNull(playerFocusQuery, out focusEntity);
         if (focusEntity == Entity.Null)
             return;
 
@@ -93,15 +93,16 @@ public partial struct SimulationTierAssignmentSystem : ISystem
         // The mover's cheap wall check follows the Crowd tier in UnitBodyLodSystem, which runs after this.
     }
 
+    // Burst cannot return a struct from a static entry point (BC1064), so the entity comes back through out.
     [BurstCompile]
-    private static Entity FirstEntityOrNull(in EntityQuery query)
+    private static void ResolveFirstEntityOrNull(in EntityQuery query, out Entity firstEntity)
     {
+        firstEntity = Entity.Null;
         if (query.IsEmptyIgnoreFilter)
-            return Entity.Null;
+            return;
         NativeArray<Entity> entities = query.ToEntityArray(Allocator.Temp);
-        Entity first = entities[0];
+        firstEntity = entities[0];
         entities.Dispose();
-        return first;
     }
 }
 
