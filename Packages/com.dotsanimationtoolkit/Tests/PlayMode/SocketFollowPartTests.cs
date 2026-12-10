@@ -117,6 +117,28 @@ namespace DotsAnimationToolkit.Tests.PlayMode
             AssertFollowerMatrix(followerEntity, math.mul(boneRestMatrix, ownLocalMatrix));
         }
 
+        // Breaks if an animated follower (a head) waits for the body's tick: ApplyTargetPoseJob moves it to its own local
+        // pose every frame, so between ticks it would sit at the actor's feet.
+        [Test]
+        public void FollowerWithItsOwnPose_IsReposedBetweenTheBodysSampleTicks()
+        {
+            Entity actorEntity = CreateActor(-1);
+            AddSharedSampling(actorEntity, 2f);
+            Entity followerEntity = CreateFollower(actorEntity, float4x4.identity, 0);
+            testWorld.EntityManager.AddComponentData(followerEntity, new TargetPose
+            {
+                localPosition = new float3(0f, 1f, 0f),
+                rotation = float3.zero,
+                scale = new float3(1f)
+            });
+            UpdateAt(0.0, 0.016);
+
+            testWorld.EntityManager.SetComponentData(followerEntity, LocalTransform.FromPosition(new float3(99f, 99f, 99f)));
+            UpdateAt(0.1, 0.1);
+
+            AssertFollowerMatrix(followerEntity, math.mul(boneRestMatrix, float4x4.Translate(new float3(0f, 1f, 0f))));
+        }
+
         // Breaks if the follower ignores a hidden actor and writes the stale buffered pose (sampledThisFrame stays 1 once the job skips the actor).
         [Test]
         public void Follower_HoldsStill_WhenTheActorIsNotVisible()

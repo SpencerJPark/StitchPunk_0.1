@@ -239,8 +239,16 @@ namespace DotsAnimationToolkit
             else if (CanUseSharedSlot(actorEntity, in socketFollow, poseRow, boneIndex))
             {
                 // The shared buffer is only refilled on the body's own sample ticks, so a follower steps exactly when its body does.
-                if (!animVisibleLookup.IsComponentEnabled(actorEntity)
-                    || followedBoneSampleStateLookup[actorEntity].sampledThisFrame == 0)
+                // A follower with its own TargetPose is the exception: ApplyTargetPoseJob rewrote its local transform this
+                // frame, so it is re-posed from the last sampled bone, or it sits at its own local pose between ticks.
+                if (!animVisibleLookup.IsComponentEnabled(actorEntity))
+                {
+                    return;
+                }
+
+                FollowedBoneSampleState sampleState = followedBoneSampleStateLookup[actorEntity];
+                bool reposeBetweenTicks = hasOwnTargetPose && sampleState.hasSampledOnce != 0;
+                if (sampleState.sampledThisFrame == 0 && !reposeBetweenTicks)
                 {
                     return;
                 }
