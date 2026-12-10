@@ -222,6 +222,7 @@ public partial struct CaravanCrewSystem : ISystem
         if (!state.EntityManager.Exists(crewBody)) return;
         crewSlot.isWalkingToBoard = true;
         crewSlots[work.slotIndex] = crewSlot;
+        WakeFromTheAbstractTier(ref state, crewBody);
 
         LocalTransform caravanTransform = state.EntityManager.GetComponentData<LocalTransform>(work.caravan);
         float3 boardPoint = caravanTransform.TransformPoint(
@@ -255,6 +256,7 @@ public partial struct CaravanCrewSystem : ISystem
         crewSlot.isAboard = true;
         crewSlots[work.slotIndex] = crewSlot;
 
+        WakeFromTheAbstractTier(ref state, crewBody);
         state.EntityManager.SetComponentEnabled<CaravanCrewMember>(crewBody, true);
         if (state.EntityManager.HasComponent<PathRequest>(crewBody)) state.EntityManager.SetComponentEnabled<PathRequest>(crewBody, false);
         // Seated without having been called (an unloaded tile): the same brain-off, out-of-the-tiers state a called walker has.
@@ -293,10 +295,21 @@ public partial struct CaravanCrewSystem : ISystem
             SetRendering(ref state, crewBody, true);
         }
 
+        WakeFromTheAbstractTier(ref state, crewBody);
         state.EntityManager.SetComponentEnabled<CaravanCrewMember>(crewBody, false);
         if (state.EntityManager.HasComponent<PathRequest>(crewBody)) state.EntityManager.SetComponentEnabled<PathRequest>(crewBody, false);
         if (state.EntityManager.HasComponent<UtilityBrain>(crewBody)) state.EntityManager.SetComponentEnabled<UtilityBrain>(crewBody, true);
         if (state.EntityManager.HasComponent<PinnedActive>(crewBody)) state.EntityManager.RemoveComponent<PinnedActive>(crewBody);
+    }
+
+    // A body spawned where no tile was loaded went abstract (movement, gravity and brain off) before the wagon pinned it,
+    // and a pinned body is never brought back by AbstractTransitionSystem: it would stand where it stepped out for good.
+    private void WakeFromTheAbstractTier(ref SystemState state, Entity crewBody)
+    {
+        if (!state.EntityManager.HasComponent<AbstractSimulation>(crewBody) || !state.EntityManager.IsComponentEnabled<AbstractSimulation>(crewBody)) return;
+        state.EntityManager.SetComponentEnabled<AbstractSimulation>(crewBody, false);
+        if (state.EntityManager.HasComponent<Movement>(crewBody)) state.EntityManager.SetComponentEnabled<Movement>(crewBody, true);
+        if (state.EntityManager.HasComponent<Gravity>(crewBody)) state.EntityManager.SetComponentEnabled<Gravity>(crewBody, true);
     }
 
     // Crew stand in a row beside the driver's side, back from the board point. Scaled with the wagon in the zoomed-out view so they never appear inside it.

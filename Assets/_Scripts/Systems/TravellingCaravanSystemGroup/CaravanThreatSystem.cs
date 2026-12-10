@@ -1,10 +1,13 @@
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
+using Unity.Transforms;
 
 // What a travelling caravan does when it or its crew are hurt (TravellingCaravans_System.md NC-D8): a timid driver
-// whips the horse and flees along the road, a brave one stops and the crew climb down to fight with their own AI.
-// A wrecked wagon, or one with no crew left, is abandoned for good: that is the one the player may take (NC-D10).
+// whips the horse and flees along the road (or, by chance, the crew jump down and run, leaving the wagon whole), a
+// brave one stops and the crew climb down to fight with their own AI. A bandit wagon needs no provoking: it turns for
+// the player on sight. A wrecked wagon, or one with no crew left, is abandoned for good: the player may take it (NC-D10).
 [BurstCompile]
 [UpdateInGroup(typeof(TravellingCaravanSystemGroup))]
 [UpdateAfter(typeof(CaravanItinerarySystem))]
@@ -34,10 +37,17 @@ public partial struct CaravanThreatSystem : ISystem
         BufferLookup<CaravanStopBay> bayLookup = SystemAPI.GetBufferLookup<CaravanStopBay>(false);
         NativeList<WagonToStop> wagonsToStop = new NativeList<WagonToStop>(4, Allocator.Temp);
         bool waitedForJobs = false;
+        bool playerCanBeHunted = false;
+        float3 playerPosition = float3.zero;
+        Entity playerEntity = Entity.Null;
+        if (SystemAPI.TryGetSingletonEntity<Player>(out playerEntity))
+            playerCanBeHunted = !SystemAPI.HasComponent<Dead>(playerEntity) || !SystemAPI.IsComponentEnabled<Dead>(playerEntity);
+        ComponentLookup<LocalTransform> transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true);
 
         foreach ((RefRW<TravellingCaravan> travellingCaravan, RefRO<Health> health, DynamicBuffer<CaravanCrewSlot> crewSlots,
-                     Entity caravanEntity)
-                 in SystemAPI.Query<RefRW<TravellingCaravan>, RefRO<Health>, DynamicBuffer<CaravanCrewSlot>>().WithEntityAccess())
+                     RefRO<LocalTransform> caravanTransform, Entity caravanEntity)
+                 in SystemAPI.Query<RefRW<TravellingCaravan>, RefRO<Health>, DynamicBuffer<CaravanCrewSlot>, RefRO<LocalTransform>>()
+                     .WithEntityAccess())
         {
             ref TravellingCaravan wagon = ref travellingCaravan.ValueRW;
             if (wagon.phase == TravellingCaravanPhase.Abandoned) continue;
@@ -55,7 +65,8 @@ public partial struct CaravanThreatSystem : ISystem
                 if (crewSlots[slotIndex].isDriver) driverEntity = crewSlots[slotIndex].unit;
             }
 
-            bool isOnTheRoad = wagon.phase == TravellingCaravanPhase.Travelling || wagon.phase == TravellingCaravanPhase.Fleeing;
+            bool isOnTheRoad = wagon.phase == TravellingCaravanPhase.Travelling || wagon.phase == TravellingCaravanPhase.Fleeing
+                || wagon.phase == TravellingCaravanPhase.Hunting;
             bool isWrecked = healthAmount <= 0;
             if (isWrecked || (livingCrew == 0 && wagon.phase != TravellingCaravanPhase.Parked && wagon.phase != TravellingCaravanPhase.Boarding))
             {
@@ -78,7 +89,14 @@ public partial struct CaravanThreatSystem : ISystem
             {
                 state.CompleteDependency();
                 waitedForJobs = true;
+                if (playerCanBeHunted && transformLookup.TryGetComponent(playerEntity, out LocalTransform playerTransform))
+                    playerPosition = playerTransform.Position;
+                else
+                    playerCanBeHunted = false;
             }
+
+            bool huntsThePlayer = wagon.crewKind == CaravanCrewKind.Bandit && playerCanBeHunted && !wagon.isOnUnloadedTile;
+            float metresToPlayer = huntsThePlayer ? math.distance(caravanTransform.ValueRO.Position.xz, playerPosition.xz) : float.MaxValue;
 
             bool crewAreUnderAttack = false;
             for (int slotIndex = 0; slotIndex < crewSlots.Length; slotIndex++)
@@ -87,24 +105,61 @@ public partial struct CaravanThreatSystem : ISystem
                 if (crewSlot.isDead || crewSlot.unit == Entity.Null || !threatLookup.HasBuffer(crewSlot.unit)) continue;
                 if (threatLookup[crewSlot.unit].Length > 0) crewAreUnderAttack = true;
             }
-            if (wagonWasHit || crewAreUnderAttack) wagon.lastHurtWorldSeconds = nowWorldSeconds;
+            // Bandits who have jumped down stay down while the player is still about.
+            bool banditsStillSeeThePlayer = wagon.phase == TravellingCaravanPhase.Defending && metresToPlayer < settings.banditSpotsPlayerMetres;
+            if (wagonWasHit || crewAreUnderAttack || banditsStillSeeThePlayer) wagon.lastHurtWorldSeconds = nowWorldSeconds;
             bool hasCalmedDown = nowWorldSeconds - wagon.lastHurtWorldSeconds >= settings.calmAfterAttackSeconds;
 
             switch (wagon.phase)
             {
                 case TravellingCaravanPhase.Travelling:
                 {
+                    if (metresToPlayer < settings.banditSpotsPlayerMetres)
+                    {
+                        wagon.huntPosition = playerPosition;
+                        wagon.phase = TravellingCaravanPhase.Hunting;
+                        wagon.phaseStartedWorldSeconds = nowWorldSeconds;
+                        break;
+                    }
                     if (!wagonWasHit && !crewAreUnderAttack) break;
-                    if (BraveryOf(ref personalityLookup, driverEntity) >= settings.braveryToStandAndFight)
+                    if (wagon.crewKind == CaravanCrewKind.Bandit
+                        || BraveryOf(ref personalityLookup, driverEntity) >= settings.braveryToStandAndFight)
                     {
                         wagonsToStop.Add(new WagonToStop { caravan = caravanEntity });
                         wagon.phase = TravellingCaravanPhase.Defending;
+                    }
+                    else if (wagon.random.NextFloat() < settings.abandonChanceWhenFrightened)
+                    {
+                        // The crew jump down and run with their own AI; the wagon is left whole (owner answer 3).
+                        wagonsToStop.Add(new WagonToStop { caravan = caravanEntity });
+                        ReleaseBay(ref bayLookup, wagon.destinationZone, wagon.destinationBayIndex, caravanEntity);
+                        wagon.destinationZone = Entity.Null;
+                        wagon.phase = TravellingCaravanPhase.Abandoned;
                     }
                     else
                     {
                         wagon.phase = TravellingCaravanPhase.Fleeing;
                     }
                     wagon.phaseStartedWorldSeconds = nowWorldSeconds;
+                    break;
+                }
+
+                case TravellingCaravanPhase.Hunting:
+                {
+                    wagon.huntPosition = playerPosition;
+                    if (metresToPlayer <= settings.banditDismountMetres)
+                    {
+                        wagonsToStop.Add(new WagonToStop { caravan = caravanEntity });
+                        wagon.lastHurtWorldSeconds = nowWorldSeconds;
+                        wagon.phase = TravellingCaravanPhase.Defending;
+                        wagon.phaseStartedWorldSeconds = nowWorldSeconds;
+                    }
+                    else if (metresToPlayer > settings.banditGivesUpMetres)
+                    {
+                        // The route is still on the wagon: it drives back to the road and carries on.
+                        wagon.phase = TravellingCaravanPhase.Travelling;
+                        wagon.phaseStartedWorldSeconds = nowWorldSeconds;
+                    }
                     break;
                 }
 

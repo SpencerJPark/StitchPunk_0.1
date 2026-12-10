@@ -6,7 +6,13 @@ public enum TravellingCaravanPhase : byte
     Travelling,    // following the road
     Fleeing,       // full speed, may leave the road
     Defending,     // stopped, crew out and fighting
-    Abandoned,     // no living crew, or taken by the player: NPC systems leave it alone for good
+    Abandoned,     // no living crew, left by its crew, or taken by the player: NPC systems leave it alone for good
+    Hunting,       // bandits only: off the road, straight at the player
 }
+
+// Who rides it. Traders buy and sell while parked; bandits chase the player (owner answer 1, 2026-12-10).
+public enum CaravanCrewKind : byte { Traveller, Trader, Bandit }
+
+public enum CaravanShopRequestKind : byte { Buy, Sell, StealCargo, StealWagon, Close }
 
 public enum CaravanStopZoneKind : byte { TownParking, CityParking, Camp }

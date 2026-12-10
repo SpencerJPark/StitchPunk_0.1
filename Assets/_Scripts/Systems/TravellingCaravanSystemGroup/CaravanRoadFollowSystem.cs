@@ -49,9 +49,20 @@ public partial struct CaravanRoadFollowJob : IJobEntity
     {
         autoSteer.steer = float2.zero;
         bool isFleeing = travellingCaravan.phase == TravellingCaravanPhase.Fleeing;
-        if (travellingCaravan.phase != TravellingCaravanPhase.Travelling && !isFleeing) return;
+        bool isHunting = travellingCaravan.phase == TravellingCaravanPhase.Hunting;
+        if (travellingCaravan.phase != TravellingCaravanPhase.Travelling && !isFleeing && !isHunting) return;
         // No ground to drive on: CaravanOffScreenTravelSystem moves it.
         if (travellingCaravan.isOnUnloadedTile) return;
+
+        if (isHunting)
+        {
+            // Bandits leave the road and drive straight at the player; the route stays on the wagon for afterwards.
+            float3 wagonForward = math.rotate(caravanTransform.Rotation, new float3(0f, 0f, 1f));
+            float huntSpeedFraction = math.min(settings.fleeSpeedFraction,
+                CaravanRoadFollowMath.SpeedFractionForBend(wagonForward, caravanTransform.Position, travellingCaravan.huntPosition));
+            autoSteer.steer = CaravanRoadFollowMath.SteerToward(caravanTransform.Position, travellingCaravan.huntPosition, huntSpeedFraction);
+            return;
+        }
 
         int vehicleIndex = (int)vehicle.vehicleType;
         if (vehicleIndex <= 0 || vehicleIndex >= vehicleLibrary.Value.vehicles.Length) return;

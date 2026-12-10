@@ -94,6 +94,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9164416022e8a0a47a1ca03342d3a09f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.Authoring::TravellingCaravanAuthoring
+  crewKind: 0
+  cargo:
+  - resourceType: 5
+    amount: 15
+    priceToBuyOne: 0
+    pricePaidForOne: 0
+  - resourceType: 1
+    amount: 4
+    priceToBuyOne: 0
+    pricePaidForOne: 0
   crewUnitType: 2
   crewCount: 2
   laneOffsetMetres: 1.6
+  maxHealth: 200
+  faction: 3

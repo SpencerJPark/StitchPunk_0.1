@@ -17,6 +17,9 @@ public struct TravellingCaravan : IComponentData
     public float laneOffsetMetres;         // to the left of the road centre line (NC-D12)
     public int lastCampRerouteDay;         // weekNumber * 7 + dayOfWeek of the last night it turned for a camp
     public UnitType crewUnitType;
+    public CaravanCrewKind crewKind;
+    // Hunting only: where the player was this frame.
+    public float3 huntPosition;
     public bool needsGrounding;            // placed without knowing the ground height: CaravanGroundingSystem settles it once
     // Its tile is not loaded: there is no ground to drive on, so CaravanOffScreenTravelSystem slides it along its route
     // and the crew are seated without walking.
@@ -71,6 +74,29 @@ public struct CaravanCrewMember : IComponentData, IEnableableComponent
     public bool isDriver;
 }
 
+// What the wagon carries. The Currency row is the crew's purse: a trader pays from it and is paid into it.
+// A price of 0 means that side of the trade is not offered.
+[InternalBufferCapacity(4)]
+public struct CaravanCargo : IBufferElementData
+{
+    public ResourceType resourceType;
+    public int amount;
+    public int priceToBuyOne;
+    public int pricePaidForOne;
+}
+
+// Enabled while the player has this wagon's panel up (CaravanTakeoverSystem opens it, CaravanShopSystem closes it).
+public struct CaravanShopOpen : IComponentData, IEnableableComponent { }
+
+// What the player pressed in the panel. CaravanShopSystem applies and clears it.
+[InternalBufferCapacity(0)]
+public struct CaravanShopRequest : IBufferElementData
+{
+    public CaravanShopRequestKind kind;
+    public ResourceType resourceType;
+    public int quantity;
+}
+
 // Enable on a wagon to send it somewhere; CaravanItinerarySystem consumes it at its next stop.
 public struct CaravanItineraryOverride : IComponentData, IEnableableComponent
 {
@@ -108,4 +134,8 @@ public struct TravellingCaravanSettings : IComponentData
     public float braveryToStandAndFight;
     public float firstDepartureDelaySeconds;
     public float calmAfterAttackSeconds;
+    public float abandonChanceWhenFrightened;
+    public float banditSpotsPlayerMetres;
+    public float banditDismountMetres;
+    public float banditGivesUpMetres;
 }

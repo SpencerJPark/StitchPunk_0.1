@@ -38,11 +38,23 @@ public class TravellingCaravanSettingsAuthoring : MonoBehaviour
     [Tooltip("A crew whose average bravery is at least this stops and fights; a more timid one drives on.")]
     public float braveryToStandAndFight = 0.5f;
 
+    [Range(0f, 1f)]
+    [Tooltip("When a timid crew is attacked on the road: the chance they jump down and run instead of driving off. The wagon is left whole for anyone to take.")]
+    public float abandonChanceWhenFrightened = 0.3f;
+
+    [Header("Bandits")]
+    [Tooltip("A bandit wagon on the road turns for the player inside this distance.")]
+    public float banditSpotsPlayerMetres = 45f;
+    [Tooltip("This close to the player it stops and the crew jump down to fight.")]
+    public float banditDismountMetres = 12f;
+    [Tooltip("Further than this and the bandits give up and go back to the road.")]
+    public float banditGivesUpMetres = 90f;
+
     [Header("Start")]
     [Tooltip("Game seconds every wagon waits after the world starts before its first trip.")]
     public float firstDepartureDelaySeconds = 5f;
 
-    [BakingVersion("stitchpunk", 2)]
+    [BakingVersion("stitchpunk", 3)]
     public class Baker : Baker<TravellingCaravanSettingsAuthoring>
     {
         public override void Bake(TravellingCaravanSettingsAuthoring authoring)
@@ -64,6 +76,10 @@ public class TravellingCaravanSettingsAuthoring : MonoBehaviour
                 fleeOffRoadSeconds = authoring.fleeOffRoadSeconds,
                 braveryToStandAndFight = authoring.braveryToStandAndFight,
                 firstDepartureDelaySeconds = authoring.firstDepartureDelaySeconds,
+                abandonChanceWhenFrightened = authoring.abandonChanceWhenFrightened,
+                banditSpotsPlayerMetres = authoring.banditSpotsPlayerMetres,
+                banditDismountMetres = authoring.banditDismountMetres,
+                banditGivesUpMetres = authoring.banditGivesUpMetres,
             });
         }
     }
