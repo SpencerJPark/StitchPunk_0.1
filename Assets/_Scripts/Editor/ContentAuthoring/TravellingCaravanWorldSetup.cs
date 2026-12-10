@@ -31,6 +31,8 @@ namespace StitchPunk.Editor.ContentAuthoring
         const float BuildingClearOfRoadsMetres = 9f;
 
         static readonly List<Vector3> roadPointsToKeepClearOf = new List<Vector3>();
+        const float BuildingClearOfPlayerCaravanMetres = 30f;
+        static readonly List<Vector3> playerCaravanPointsToKeepClearOf = new List<Vector3>();
 
         struct ZoneSite
         {
@@ -63,6 +65,8 @@ namespace StitchPunk.Editor.ContentAuthoring
             Scene mainScene = SceneManager.GetActiveScene();
             TerrainRoad[] roads = Object.FindObjectsByType<TerrainRoad>(FindObjectsInactive.Exclude);
             if (roads.Length == 0) return "Refused: " + mainScene.path + " has no roads to drive on.";
+            // FindObjectsByType has no fixed order: unsorted, every run laid the stops out differently.
+            System.Array.Sort(roads, (TerrainRoad firstRoad, TerrainRoad secondRoad) => string.CompareOrdinal(firstRoad.name, secondRoad.name));
 
             string subScenePath = "Assets/Scenes/SubScenes/" + mainScene.name + "_Sub.unity";
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(subScenePath) == null)
@@ -85,6 +89,13 @@ namespace StitchPunk.Editor.ContentAuthoring
 
             GameObject root = new GameObject(RootName);
             SceneManager.MoveGameObjectToScene(root, subScene);
+
+            playerCaravanPointsToKeepClearOf.Clear();
+            foreach (GameObject rootObject in subScene.GetRootGameObjects())
+            {
+                foreach (WorkstationAuthoring playerCaravan in rootObject.GetComponentsInChildren<WorkstationAuthoring>())
+                    playerCaravanPointsToKeepClearOf.Add(playerCaravan.transform.position);
+            }
 
             TerrainRoadGraphAuthoring roadGraph = FindInScene<TerrainRoadGraphAuthoring>(subScene);
             if (roadGraph == null) roadGraph = CreateChild(root, "RoadGraph", Vector3.zero).AddComponent<TerrainRoadGraphAuthoring>();
@@ -296,6 +307,12 @@ namespace StitchPunk.Editor.ContentAuthoring
                 Vector3 offset = roadPoint - worldPoint;
                 offset.y = 0f;
                 if (offset.magnitude < BuildingClearOfRoadsMetres) return;
+            }
+            foreach (Vector3 playerCaravanPoint in playerCaravanPointsToKeepClearOf)
+            {
+                Vector3 offset = playerCaravanPoint - worldPoint;
+                offset.y = 0f;
+                if (offset.magnitude < BuildingClearOfPlayerCaravanMetres) return;
             }
             GameObject placed = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent.scene);
             placed.transform.SetParent(parent.transform, true);
