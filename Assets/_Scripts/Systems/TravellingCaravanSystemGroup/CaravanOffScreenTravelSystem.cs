@@ -1,0 +1,130 @@
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using Unity.Transforms;
+
+// A caravan whose terrain tile is not loaded has no ground to drive on (TravellingCaravans_System.md NC-D11). This marks
+// it, and while it is travelling slides it along its route at cruising speed, so wagons keep crossing the country out
+// of sight. When it rolls onto a loaded tile the mark clears and the real drive takes over where it is.
+[BurstCompile]
+[UpdateInGroup(typeof(TravellingCaravanSystemGroup))]
+[UpdateAfter(typeof(CaravanItinerarySystem))]
+public partial struct CaravanOffScreenTravelSystem : ISystem
+{
+    [BurstCompile]
+    public void OnCreate(ref SystemState state)
+    {
+        state.RequireForUpdate<TravellingCaravan>();
+        state.RequireForUpdate<TravellingCaravanSettings>();
+        state.RequireForUpdate<VehicleLibrary>();
+        state.RequireForUpdate<TerrainStreamingSettings>();
+    }
+
+    [BurstCompile]
+    public void OnUpdate(ref SystemState state)
+    {
+        BlobAssetReference<VehicleLibraryBlob> vehicleLibrary = SystemAPI.GetSingleton<VehicleLibrary>().library;
+        if (!vehicleLibrary.IsCreated) return;
+
+        Entity streamingSettingsEntity = SystemAPI.GetSingletonEntity<TerrainStreamingSettings>();
+        // A read-only lookup: SystemAPI.GetBuffer would mark this system as a writer of the tile list.
+        NativeArray<TerrainTileEntry> tileEntries = SystemAPI.GetBufferLookup<TerrainTileEntry>(true)[streamingSettingsEntity]
+            .ToNativeArray(state.WorldUpdateAllocator);
+
+        new CaravanOffScreenTravelJob
+        {
+            tileEntries = tileEntries,
+            settings = SystemAPI.GetSingleton<TravellingCaravanSettings>(),
+            vehicleLibrary = vehicleLibrary,
+            deltaTime = SystemAPI.Time.DeltaTime,
+        }.ScheduleParallel();
+    }
+}
+
+[BurstCompile]
+public partial struct CaravanOffScreenTravelJob : IJobEntity
+{
+    private const float TileSizeMetres = 100f;
+
+    [ReadOnly] public NativeArray<TerrainTileEntry> tileEntries;
+    public TravellingCaravanSettings settings;
+    [ReadOnly] public BlobAssetReference<VehicleLibraryBlob> vehicleLibrary;
+    public float deltaTime;
+
+    private void Execute(
+        ref LocalTransform caravanTransform,
+        ref TravellingCaravan travellingCaravan,
+        ref CaravanRouteProgress routeProgress,
+        ref CaravanDriveState driveState,
+        in Vehicle vehicle,
+        in DynamicBuffer<CaravanRouteWaypoint> routeWaypoints)
+    {
+        bool wasOnUnloadedTile = travellingCaravan.isOnUnloadedTile;
+        travellingCaravan.isOnUnloadedTile = IsOnUnloadedTile(caravanTransform.Position);
+        if (!travellingCaravan.isOnUnloadedTile) return;
+        // The height it stops at here is a guess: settle it again once the ground loads.
+        travellingCaravan.needsGrounding = true;
+        if (!wasOnUnloadedTile) driveState.forwardSpeed = 0f;
+
+        bool isRolling = travellingCaravan.phase == TravellingCaravanPhase.Travelling || travellingCaravan.phase == TravellingCaravanPhase.Fleeing;
+        if (!isRolling || routeProgress.reachedEnd) return;
+
+        NativeArray<CaravanRouteWaypoint> waypoints = routeWaypoints.AsNativeArray();
+        if (waypoints.Length < 2)
+        {
+            routeProgress.reachedEnd = true;
+            return;
+        }
+
+        int vehicleIndex = (int)vehicle.vehicleType;
+        if (vehicleIndex <= 0 || vehicleIndex >= vehicleLibrary.Value.vehicles.Length) return;
+        float metresToTravel = vehicleLibrary.Value.vehicles[vehicleIndex].moveSpeed * settings.cruiseSpeedFraction * deltaTime;
+
+        float3 position = caravanTransform.Position;
+        int waypointIndex = math.clamp(routeProgress.nextWaypointIndex, 0, waypoints.Length - 1);
+        float3 travelDirection = math.rotate(caravanTransform.Rotation, new float3(0f, 0f, 1f));
+        while (metresToTravel > 0f)
+        {
+            float3 waypoint = waypoints[waypointIndex].position;
+            float2 toWaypoint = waypoint.xz - position.xz;
+            float distanceToWaypoint = math.length(toWaypoint);
+            if (distanceToWaypoint > 0.001f) travelDirection = new float3(toWaypoint.x, 0f, toWaypoint.y) / distanceToWaypoint;
+
+            if (distanceToWaypoint > metresToTravel)
+            {
+                position.xz += travelDirection.xz * metresToTravel;
+                break;
+            }
+
+            position.xz = waypoint.xz;
+            metresToTravel -= distanceToWaypoint;
+            if (waypointIndex >= waypoints.Length - 1)
+            {
+                routeProgress.reachedEnd = true;
+                break;
+            }
+            waypointIndex++;
+        }
+
+        routeProgress.nextWaypointIndex = waypointIndex;
+        caravanTransform.Position = position;
+        float headingDegrees = CaravanDriveMath.HeadingDegrees(travelDirection);
+        caravanTransform.Rotation = quaternion.RotateY(math.radians(headingDegrees));
+        // The real drive resumes from this heading, not the one it had when it left the loaded world.
+        driveState.headingDegrees = headingDegrees;
+        driveState.headingTurnVelocity = 0f;
+    }
+
+    // A tile with no entry is not a streamed tile at all (a scene without terrain tiles): the wagon drives normally there.
+    private bool IsOnUnloadedTile(float3 position)
+    {
+        int2 tileCoordinate = TerrainNavWindowMath.TileCoordinateOf(position, TileSizeMetres);
+        for (int tileIndex = 0; tileIndex < tileEntries.Length; tileIndex++)
+        {
+            if (!tileEntries[tileIndex].coordinate.Equals(tileCoordinate)) continue;
+            return tileEntries[tileIndex].state != TerrainTileState.Loaded;
+        }
+        return false;
+    }
+}

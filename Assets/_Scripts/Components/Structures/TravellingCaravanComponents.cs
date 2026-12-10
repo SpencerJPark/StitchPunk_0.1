@@ -1,0 +1,107 @@
+using Unity.Entities;
+using Unity.Mathematics;
+
+// An NPC-driven caravan (TravellingCaravans_System.md). It has Caravan and Vehicle like the player's, but no
+// Workstation: the player's caravan never carries this component, which is what keeps NPCs off it (NC-D1).
+public struct TravellingCaravan : IComponentData
+{
+    public TravellingCaravanPhase phase;
+    public Entity destinationZone;
+    public int destinationBayIndex;
+    public Entity occupiedZone;            // the bay it is standing in, freed when it pulls away
+    public int occupiedBayIndex;
+    public float arrivalHeadingDegrees;
+    public bool hasArrivalHeading;
+    public double stayUntilWorldSeconds;
+    public double phaseStartedWorldSeconds;
+    public float laneOffsetMetres;         // to the left of the road centre line (NC-D12)
+    public int lastCampRerouteDay;         // weekNumber * 7 + dayOfWeek of the last night it turned for a camp
+    public UnitType crewUnitType;
+    public bool needsGrounding;            // placed without knowing the ground height: CaravanGroundingSystem settles it once
+    // Its tile is not loaded: there is no ground to drive on, so CaravanOffScreenTravelSystem slides it along its route
+    // and the crew are seated without walking.
+    public bool isOnUnloadedTile;
+    public Random random;
+}
+
+// The steer an NPC wagon wants this frame, in the same form as the player's stick: a world direction whose length
+// is the fraction of top speed. It lives on the wagon, not the driver, so writing it never touches another entity.
+public struct CaravanAutoSteer : IComponentData
+{
+    public float2 steer;
+}
+
+// The current leg, lane offset already applied.
+[InternalBufferCapacity(0)]
+public struct CaravanRouteWaypoint : IBufferElementData
+{
+    public float3 position;
+}
+
+public struct CaravanRouteProgress : IComponentData
+{
+    public int nextWaypointIndex;
+    public bool reachedEnd;
+    // How long it has wanted to move and could not (CaravanYieldSystem).
+    public float blockedSeconds;
+    // While going round something: how far to the right of its line it aims (negative = left), and for how much longer.
+    public float avoidOffsetMetres;
+    public float avoidSecondsLeft;
+}
+
+// Who belongs to this wagon. unit is Entity.Null until the body is spawned, and again while the wagon is abstract.
+[InternalBufferCapacity(4)]
+public struct CaravanCrewSlot : IBufferElementData
+{
+    public Entity unit;
+    public bool isDriver;
+    public bool isDead;
+    public bool isAboard;
+    public bool isWalkingToBoard;
+}
+
+// On a crew body. Enabled = riding: the brain is off and the drive system or the wagon places the body.
+public struct CaravanCrewMember : IComponentData, IEnableableComponent
+{
+    public Entity caravan;
+    // The driver sits on the seat in view and is placed by CaravanDriveSystem; passengers ride hidden inside.
+    public bool isDriver;
+}
+
+// Enable on a wagon to send it somewhere; CaravanItinerarySystem consumes it at its next stop.
+public struct CaravanItineraryOverride : IComponentData, IEnableableComponent
+{
+    public Entity destinationZone;
+}
+
+public struct CaravanStopZone : IComponentData
+{
+    public CaravanStopZoneKind kind;
+    public float minimumStayHours;
+    public float maximumStayHours;
+}
+
+[InternalBufferCapacity(4)]
+public struct CaravanStopBay : IBufferElementData
+{
+    public float3 position;
+    public float headingDegrees;
+    public Entity occupant;
+}
+
+public struct TravellingCaravanSettings : IComponentData
+{
+    public float cruiseSpeedFraction;
+    public float fleeSpeedFraction;
+    public float campHourStart01;
+    public float campHourEnd01;
+    public float lookaheadMetres;
+    public float waypointReachedMetres;
+    public float arrivalRadiusMetres;
+    public float arrivalOvershootMetres;
+    public float brakeLookaheadSeconds;
+    public float blockedSecondsBeforeGoingRound;
+    public float fleeOffRoadSeconds;
+    public float braveryToStandAndFight;
+    public float firstDepartureDelaySeconds;
+}

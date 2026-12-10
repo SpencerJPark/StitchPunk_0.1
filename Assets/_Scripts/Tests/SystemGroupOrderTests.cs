@@ -29,6 +29,7 @@ namespace StitchPunk.Tests
             typeof(ActionSelectionSystemGroup),
             typeof(StateMachineSystemGroup),
             typeof(CrowdLifeSystemGroup),
+            typeof(TravellingCaravanSystemGroup),
             typeof(ItemSystemGroup),
             typeof(MovementSystemGroup),
             typeof(BuildingsSystemGroup),

@@ -1,0 +1,49 @@
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine;
+
+// Goes beside CaravanAuthoring on an NPC-driven caravan (TravellerCaravanSim.prefab, TravellingCaravans_System.md).
+// The wagon must not have a WorkstationAuthoring: that is what makes a caravan the player's.
+public class TravellingCaravanAuthoring : MonoBehaviour
+{
+    [Tooltip("The unit type of the driver and the passengers.")]
+    public UnitType crewUnitType = UnitType.MaleCitizen;
+
+    [Range(1, 4)]
+    [Tooltip("Driver included. Passengers ride hidden inside and step out when the wagon parks.")]
+    public int crewCount = 2;
+
+    [Tooltip("How far to the left of the road centre line it drives, so two wagons pass each other.")]
+    public float laneOffsetMetres = 1.6f;
+
+    [BakingVersion("stitchpunk", 1)]
+    public class Baker : Baker<TravellingCaravanAuthoring>
+    {
+        public override void Bake(TravellingCaravanAuthoring authoring)
+        {
+            if (GetComponent<WorkstationAuthoring>(authoring) != null)
+                Debug.LogWarning($"[TravellingCaravanAuthoring] {authoring.name} also has a WorkstationAuthoring: the player would be handed this wagon as their own. Remove it.", authoring);
+
+            Entity entity = GetEntity(TransformUsageFlags.Dynamic);
+            AddComponent(entity, new TravellingCaravan
+            {
+                phase = TravellingCaravanPhase.Parked,
+                laneOffsetMetres = authoring.laneOffsetMetres,
+                crewUnitType = authoring.crewUnitType,
+                lastCampRerouteDay = -1,
+                needsGrounding = true,
+            });
+            AddComponent(entity, new CaravanAutoSteer());
+            AddComponent(entity, new CaravanRouteProgress());
+            AddBuffer<CaravanRouteWaypoint>(entity);
+            AddComponent(entity, new CaravanItineraryOverride());
+            SetComponentEnabled<CaravanItineraryOverride>(entity, false);
+
+            DynamicBuffer<CaravanCrewSlot> crewSlots = AddBuffer<CaravanCrewSlot>(entity);
+            for (int crewIndex = 0; crewIndex < math.max(1, authoring.crewCount); crewIndex++)
+            {
+                crewSlots.Add(new CaravanCrewSlot { isDriver = crewIndex == 0 });
+            }
+        }
+    }
+}

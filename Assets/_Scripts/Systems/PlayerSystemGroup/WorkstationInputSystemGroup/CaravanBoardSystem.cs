@@ -87,6 +87,8 @@ public partial struct CaravanBoardSystem : ISystem
 
             Entity targetEntity = SystemAPI.GetComponent<Target>(playerEntity).entity;
             if (!SystemAPI.HasComponent<Caravan>(targetEntity)) continue;
+            // A travelling caravan has no Workstation; taking one is CaravanTakeoverSystem's job (TravellingCaravans_System.md NC-D10).
+            if (!SystemAPI.HasComponent<Workstation>(targetEntity)) continue;
             Workstation caravanWorkstation = SystemAPI.GetComponent<Workstation>(targetEntity);
             if (caravanWorkstation.ownerPlayer != playerEntity) continue;
             if (!SystemAPI.IsComponentEnabled<CaravanParked>(targetEntity)) continue;

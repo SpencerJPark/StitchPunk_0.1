@@ -54,7 +54,7 @@ public partial class GameManagerSystemGroup : ComponentSystemGroup { }
 
 // --------------------------------------------------------------------------------------------
 // SimulationSystemGroup pipeline:
-// GameManager → WorldTime → Weather → Terrain → Player → Cutscene → UtilityAI → MinionActionSelection → ActionSelection → StateMachine → CrowdLife → Item
+// GameManager → WorldTime → Weather → Terrain → Player → Cutscene → UtilityAI → MinionActionSelection → ActionSelection → StateMachine → CrowdLife → TravellingCaravan → Item
 //   → Movement → Buildings → Trade → PlayerResource → Combat → Health → Design → Animation
 // (Adjacent edges below are asserted by SystemGroupOrderTests — keep them explicit.)
 // --------------------------------------------------------------------------------------------
@@ -156,8 +156,15 @@ public partial class StateMachineSystemGroup : GameSceneSystemGroup { }
 // Living Humans flavour (conversation beats, intoxication, emote timers). After decisions/execution so it reacts to this frame's StateMachine; before items/movement.
 [UpdateInGroup(typeof(SimulationSystemGroup))]
 [UpdateAfter(typeof(StateMachineSystemGroup))]
-[UpdateBefore(typeof(ItemSystemGroup))]
+[UpdateBefore(typeof(TravellingCaravanSystemGroup))]
 public partial class CrowdLifeSystemGroup : GameSceneSystemGroup { }
+
+// NPC-driven caravans (TravellingCaravans_System.md): itinerary, road following, yielding and threat response. After the
+// brains so a crew's fight or flight is known; before Movement, which reads the steer these systems write.
+[UpdateInGroup(typeof(SimulationSystemGroup))]
+[UpdateAfter(typeof(CrowdLifeSystemGroup))]
+[UpdateBefore(typeof(ItemSystemGroup))]
+public partial class TravellingCaravanSystemGroup : GameSceneSystemGroup { }
 
 [UpdateInGroup(typeof(SimulationSystemGroup))]
 [UpdateBefore(typeof(MovementSystemGroup))]

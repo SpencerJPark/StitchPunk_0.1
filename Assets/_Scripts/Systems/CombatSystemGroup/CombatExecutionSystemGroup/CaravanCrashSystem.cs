@@ -92,7 +92,11 @@ public partial struct CaravanCrashSystem : ISystem
             {
                 Entity unitEntity = unitHits[overlapIndex].Entity;
                 if (unitEntity == caravanEntity || unitEntity == driverEntity) continue;
-                if (SystemAPI.HasComponent<Player>(unitEntity)) continue;
+                // The player's own caravan never runs the player over; someone else's does (NC-D2).
+                if (SystemAPI.HasComponent<Player>(unitEntity) && SystemAPI.HasComponent<Player>(driverEntity)) continue;
+                // A wagon's own crew stand beside it while it parks and pulls away.
+                if (SystemAPI.HasComponent<CaravanCrewMember>(unitEntity)
+                    && SystemAPI.GetComponent<CaravanCrewMember>(unitEntity).caravan == caravanEntity) continue;
                 if (!SystemAPI.HasComponent<Health>(unitEntity)) continue;
                 if (SystemAPI.HasComponent<Dead>(unitEntity) && SystemAPI.IsComponentEnabled<Dead>(unitEntity)) continue;
                 if (WasHitRecently(recentHits, unitEntity)) continue;

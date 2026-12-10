@@ -5,28 +5,81 @@ using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Splines;
 
-// One per persistent subscene; bakes every TerrainRoad in the authoring scene into the shared road graph blob.
+[System.Serializable]
+public struct CapturedRoadPolyline
+{
+    public Vector3[] points;
+}
+
+// One per persistent subscene; bakes the world's roads into the shared road graph blob.
 public class TerrainRoadGraphAuthoring : MonoBehaviour
 {
     private const float SampleSpacingMetres = 1f;
 
-    [BakingVersion("stitchpunk", 1)]
+    // The roads live in the main scene, which a closed subscene's bake cannot see. So an editor step copies their
+    // lines in here (CaptureRoadsFromLoadedScenes) and the baker reads this copy. Empty = look for roads at bake time.
+    [HideInInspector]
+    public List<CapturedRoadPolyline> capturedRoadPolylines = new List<CapturedRoadPolyline>();
+
+    // Returns how many roads were captured. Call again after roads change, then save the subscene.
+    public int CaptureRoadsFromLoadedScenes()
+    {
+        TerrainRoad[] roads = Object.FindObjectsByType<TerrainRoad>(FindObjectsInactive.Exclude);
+        System.Array.Sort(roads, (TerrainRoad left, TerrainRoad right) => string.CompareOrdinal(left.name, right.name));
+        capturedRoadPolylines.Clear();
+        foreach (TerrainRoad road in roads)
+        {
+            Vector3[] polyline = SampleRoadWorldPolyline(road);
+            if (polyline.Length >= 2) capturedRoadPolylines.Add(new CapturedRoadPolyline { points = polyline });
+        }
+        return capturedRoadPolylines.Count;
+    }
+
+    private static Vector3[] SampleRoadWorldPolyline(TerrainRoad road)
+    {
+        SplineContainer container = road.Container;
+        List<Vector3> samples = new List<Vector3>();
+        for (int splineIndex = 0; splineIndex < container.Splines.Count; splineIndex++)
+        {
+            float splineLength = container.CalculateLength(splineIndex);
+            int segmentCount = Mathf.Max(1, Mathf.CeilToInt(splineLength / SampleSpacingMetres));
+            for (int sampleIndex = 0; sampleIndex <= segmentCount; sampleIndex++)
+            {
+                float normalizedTime = (float)sampleIndex / segmentCount;
+                float3 localPosition = container.EvaluatePosition(splineIndex, normalizedTime);
+                samples.Add(road.transform.TransformPoint(localPosition));
+            }
+        }
+
+        return samples.ToArray();
+    }
+
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<TerrainRoadGraphAuthoring>
     {
         public override void Bake(TerrainRoadGraphAuthoring authoring)
         {
-            TerrainRoad[] roads = Object.FindObjectsByType<TerrainRoad>(FindObjectsInactive.Exclude);
-            System.Array.Sort(roads, (TerrainRoad left, TerrainRoad right) => string.CompareOrdinal(left.name, right.name));
-
-            List<Vector3[]> roadPolylines = new List<Vector3[]>(roads.Length);
-            foreach (TerrainRoad road in roads)
+            List<Vector3[]> roadPolylines = new List<Vector3[]>();
+            if (authoring.capturedRoadPolylines.Count > 0)
             {
-                DependsOn(road);
-                DependsOn(road.Container);
-                Vector3[] polyline = SampleRoadWorldPolyline(road);
-                if (polyline.Length >= 2)
+                foreach (CapturedRoadPolyline captured in authoring.capturedRoadPolylines)
                 {
-                    roadPolylines.Add(polyline);
+                    if (captured.points != null && captured.points.Length >= 2) roadPolylines.Add(captured.points);
+                }
+            }
+            else
+            {
+                TerrainRoad[] roads = Object.FindObjectsByType<TerrainRoad>(FindObjectsInactive.Exclude);
+                System.Array.Sort(roads, (TerrainRoad left, TerrainRoad right) => string.CompareOrdinal(left.name, right.name));
+                foreach (TerrainRoad road in roads)
+                {
+                    DependsOn(road);
+                    DependsOn(road.Container);
+                    Vector3[] polyline = SampleRoadWorldPolyline(road);
+                    if (polyline.Length >= 2)
+                    {
+                        roadPolylines.Add(polyline);
+                    }
                 }
             }
 
@@ -35,25 +88,6 @@ public class TerrainRoadGraphAuthoring : MonoBehaviour
             BlobAssetReference<RoadGraphBlob> blob = BuildBlob(graphData);
             AddBlobAsset(ref blob, out Unity.Entities.Hash128 blobHash);
             AddComponent(GetEntity(TransformUsageFlags.None), new RoadGraphSingleton { graph = blob });
-        }
-
-        private static Vector3[] SampleRoadWorldPolyline(TerrainRoad road)
-        {
-            SplineContainer container = road.Container;
-            List<Vector3> samples = new List<Vector3>();
-            for (int splineIndex = 0; splineIndex < container.Splines.Count; splineIndex++)
-            {
-                float splineLength = container.CalculateLength(splineIndex);
-                int segmentCount = Mathf.Max(1, Mathf.CeilToInt(splineLength / SampleSpacingMetres));
-                for (int sampleIndex = 0; sampleIndex <= segmentCount; sampleIndex++)
-                {
-                    float normalizedTime = (float)sampleIndex / segmentCount;
-                    float3 localPosition = container.EvaluatePosition(splineIndex, normalizedTime);
-                    samples.Add(road.transform.TransformPoint(localPosition));
-                }
-            }
-
-            return samples.ToArray();
         }
 
         private static BlobAssetReference<RoadGraphBlob> BuildBlob(RoadGraphData graphData)

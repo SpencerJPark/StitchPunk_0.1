@@ -14,3 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.Data::VehicleLibrarySO
   vehicles:
   - {fileID: 11400000, guid: 3688ae4c6bf06834db1f792c890f1c66, type: 2}
+  - {fileID: 11400000, guid: a311f521e96deec4183fbd5c2a381084, type: 2}

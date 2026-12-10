@@ -7,6 +7,8 @@ public enum StrategicSizeCategory : byte
     Vehicle,
     Landmark,
     Player,
+    // True size on foot, vehicle size while seated: the crew of an NPC caravan.
+    SeatedOnly,
 }
 
 // Marks an entity that grows in the zoomed-out view. Absence of the tag means "keeps its true size".
@@ -46,6 +48,7 @@ public struct StrategicSizeScales : IComponentData
             case StrategicSizeCategory.Vehicle: return vehicleScale;
             case StrategicSizeCategory.Landmark: return landmarkScale;
             case StrategicSizeCategory.Player: return playerScale;
+            case StrategicSizeCategory.SeatedOnly: return 1f;
             default: return wandererScale;
         }
     }

@@ -44,6 +44,13 @@ public partial struct CaravanDriveSystem : ISystem
     private const int WHEEL_REAR_LEFT = 2;
     private const int WHEEL_REAR_RIGHT = 3;
 
+    private struct SeatedDriverPose
+    {
+        public Entity driver;
+        public float3 seatPosition;
+        public quaternion seatRotation;
+    }
+
     private EntityQuery loadedTileHeightFieldQuery;
 
     [BurstCompile]
@@ -87,9 +94,8 @@ public partial struct CaravanDriveSystem : ISystem
         NativeArray<TerrainTileHeightField> loadedTileHeightFields =
             loadedTileHeightFieldQuery.ToComponentDataArray<TerrainTileHeightField>(Allocator.Temp);
 
-        Entity seatedDriver = Entity.Null;
-        float3 seatPosition = float3.zero;
-        quaternion seatRotation = quaternion.identity;
+        // One row per driven caravan: NPC caravans mean several drivers are seated in the same frame.
+        NativeList<SeatedDriverPose> seatedDriverPoses = new NativeList<SeatedDriverPose>(8, Allocator.Temp);
 
         foreach ((RefRW<LocalTransform> caravanTransform, RefRW<CaravanDriveState> driveState, RefRO<Vehicle> vehicle,
                      RefRO<CaravanDriving> caravanDriving, Entity caravanEntity)
@@ -102,9 +108,12 @@ public partial struct CaravanDriveSystem : ISystem
             ref VehicleProfileBlob profile = ref vehicleLibrary.Value.vehicles[vehicleIndex];
 
             Entity driverEntity = caravanDriving.ValueRO.driver;
-            float2 steer = SystemAPI.HasComponent<CaravanDriveInput>(driverEntity)
-                ? SystemAPI.GetComponent<CaravanDriveInput>(driverEntity).steer
-                : float2.zero;
+            // A player at the reins steers with the stick; an NPC wagon steers itself (CaravanRoadFollowSystem).
+            float2 steer = float2.zero;
+            if (SystemAPI.HasComponent<CaravanDriveInput>(driverEntity))
+                steer = SystemAPI.GetComponent<CaravanDriveInput>(driverEntity).steer;
+            else if (SystemAPI.HasComponent<CaravanAutoSteer>(caravanEntity))
+                steer = SystemAPI.GetComponent<CaravanAutoSteer>(caravanEntity).steer;
 
             // The stick is a world direction to head toward (world axes, like the player's own WASD) and its tilt is
             // the target speed. There is no reverse.
@@ -252,19 +261,26 @@ public partial struct CaravanDriveSystem : ISystem
             driveState.ValueRW.wheelSpinRadians = CaravanDriveMath.AdvanceWheelSpin(
                 driveState.ValueRO.wheelSpinRadians, forwardSpeed, profile.wheelRadius, deltaTime);
 
-            seatedDriver = driverEntity;
             // The zoomed-out view grows the caravan about its pivot, so the seat has to move out with it.
             float seatVisualScale = SystemAPI.TryGetSingleton(out StrategicSizeScales sizeScales) ? sizeScales.vehicleScale : 1f;
-            seatPosition = position + math.rotate(rotation, profile.DriverSeatOffset(facing) * seatVisualScale);
-            seatRotation = yawRotation;
+            seatedDriverPoses.Add(new SeatedDriverPose
+            {
+                driver = driverEntity,
+                seatPosition = position + math.rotate(rotation, profile.DriverSeatOffset(facing) * seatVisualScale),
+                seatRotation = yawRotation,
+            });
         }
 
         // Written after the loop: the query above holds LocalTransform read-write.
-        if (seatedDriver != Entity.Null && SystemAPI.HasComponent<LocalTransform>(seatedDriver))
+        for (int seatedIndex = 0; seatedIndex < seatedDriverPoses.Length; seatedIndex++)
         {
+            Entity seatedDriver = seatedDriverPoses[seatedIndex].driver;
+            float3 seatPosition = seatedDriverPoses[seatedIndex].seatPosition;
+            if (seatedDriver == Entity.Null || !SystemAPI.HasComponent<LocalTransform>(seatedDriver)) continue;
+
             LocalTransform driverTransform = SystemAPI.GetComponent<LocalTransform>(seatedDriver);
             driverTransform.Position = seatPosition;
-            driverTransform.Rotation = seatRotation;
+            driverTransform.Rotation = seatedDriverPoses[seatedIndex].seatRotation;
             SystemAPI.SetComponent(seatedDriver, driverTransform);
             if (SystemAPI.HasComponent<StrategicSizeTag>(seatedDriver))
             {
@@ -277,6 +293,7 @@ public partial struct CaravanDriveSystem : ISystem
                 SystemAPI.GetComponentRW<Gravity>(seatedDriver).ValueRW.verticalVelocity = 0f;
         }
 
+        seatedDriverPoses.Dispose();
         wallHits.Dispose();
         groundHits.Dispose();
         loadedTileHeightFields.Dispose();

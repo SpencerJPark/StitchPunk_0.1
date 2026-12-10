@@ -3,8 +3,7 @@ using Unity.Mathematics;
 using UnityEngine;
 
 // Goes beside WorkstationAuthoring and VehicleRigAuthoring on CaravanSim.prefab (Caravan_System.md). The art is
-// part of the same prefab and bakes with it (CV-D21).
-[RequireComponent(typeof(WorkstationAuthoring))]
+// part of the same prefab and bakes with it (CV-D21). A travelling (NPC) caravan has no WorkstationAuthoring.
 public class CaravanAuthoring : MonoBehaviour
 {
     [Tooltip("How it drives, crashes and rides, and where the driver and horse sit per facing (CV-D18).")]

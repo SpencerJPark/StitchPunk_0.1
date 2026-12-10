@@ -22,6 +22,7 @@ public partial struct CaravanLinkSystem : ISystem
         foreach ((RefRW<Workstation> workstation, EnabledRefRW<CaravanParked> caravanParkedEnabled, Entity caravanEntity)
                  in SystemAPI.Query<RefRW<Workstation>, EnabledRefRW<CaravanParked>>()
                      .WithAll<Caravan>()
+                     .WithNone<TravellingCaravan>()
                      .WithOptions(EntityQueryOptions.IgnoreComponentEnabledState)
                      .WithEntityAccess())
         {

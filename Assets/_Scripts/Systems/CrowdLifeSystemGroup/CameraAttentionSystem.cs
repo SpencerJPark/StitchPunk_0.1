@@ -21,6 +21,7 @@ public partial struct CameraAttentionSystem : ISystem
     private FixedList512Bytes<CameraAttentionDamageSample> caravanDamageWindow;
     private ComponentLookup<Player> playerLookup;
     private ComponentLookup<Caravan> caravanLookup;
+    private ComponentLookup<TravellingCaravan> travellingCaravanLookup;
     private ComponentLookup<Health> healthLookup;
 
     [BurstCompile]
@@ -29,6 +30,7 @@ public partial struct CameraAttentionSystem : ISystem
         state.RequireForUpdate<SimulationTierSettings>();
         playerLookup = state.GetComponentLookup<Player>(true);
         caravanLookup = state.GetComponentLookup<Caravan>(true);
+        travellingCaravanLookup = state.GetComponentLookup<TravellingCaravan>(true);
         healthLookup = state.GetComponentLookup<Health>(true);
     }
 
@@ -37,6 +39,7 @@ public partial struct CameraAttentionSystem : ISystem
     {
         playerLookup.Update(ref state);
         caravanLookup.Update(ref state);
+        travellingCaravanLookup.Update(ref state);
         healthLookup.Update(ref state);
 
         SimulationTierSettings settings = SystemAPI.GetSingleton<SimulationTierSettings>();
@@ -68,7 +71,8 @@ public partial struct CameraAttentionSystem : ISystem
                     playerEntity = witnessEvent.victim;
                     playerGotSample = true;
                 }
-                else if (caravanLookup.HasComponent(witnessEvent.victim))
+                // Only the player's caravan pulls the camera in; an NPC wagon being hit is somebody else's trouble.
+                else if (caravanLookup.HasComponent(witnessEvent.victim) && !travellingCaravanLookup.HasComponent(witnessEvent.victim))
                 {
                     AddSample(ref caravanDamageWindow, sample);
                     caravanEntity = witnessEvent.victim;
