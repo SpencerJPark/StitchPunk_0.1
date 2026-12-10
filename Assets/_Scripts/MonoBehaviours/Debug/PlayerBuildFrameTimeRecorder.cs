@@ -106,6 +106,10 @@ public class PlayerBuildFrameTimeRecorder : MonoBehaviour
         if (secondsSinceStart < SecondsSkippedWhileTheSceneLoads)
             return;
 
+        // unscaledDeltaTime is the PREVIOUS frame's duration, so the frame after the window closes still carries the hitch.
+        if (BenchmarkCaptureWindow.IsOpen || Time.frameCount <= BenchmarkCaptureWindow.LastOpenFrame + 1)
+            return;
+
         float frameMilliseconds = Time.unscaledDeltaTime * 1000f;
         float zoomMix = StrategicZoomState.Mix01;
         BandSamples samples = samplesByBand[(int)BandFor(zoomMix)];

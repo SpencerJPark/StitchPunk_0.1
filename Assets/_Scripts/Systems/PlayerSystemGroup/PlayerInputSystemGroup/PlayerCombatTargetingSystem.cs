@@ -1,5 +1,7 @@
 using Unity.Burst;
+using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 using Unity.Transforms;
 
@@ -30,53 +32,84 @@ public partial struct PlayerCombatTargetingSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        float rangeSq = COMBAT_TARGET_RANGE * COMBAT_TARGET_RANGE;
+        EntityQuery playerQuery = SystemAPI.QueryBuilder()
+            .WithAll<Player, LocalTransform>()
+            .WithPresent<CombatTarget>()
+            .Build();
+        EntityQuery candidateQuery = SystemAPI.QueryBuilder()
+            .WithAll<LocalTransform, Health>()
+            .WithNone<Player, PlayerImmune, Dead>()
+            .Build();
 
-        foreach ((RefRO<LocalTransform> playerTransform,
-                  RefRW<CombatTarget> combatTarget,
-                  EnabledRefRW<CombatTarget> combatTargetEnabled) in
-            SystemAPI.Query<
-                RefRO<LocalTransform>,
-                RefRW<CombatTarget>,
-                EnabledRefRW<CombatTarget>>()
-                    .WithAll<Player>()
-                    .WithPresent<CombatTarget>())
+        // The async gathers read transforms inside jobs, so the main thread never waits on transform writers here.
+        NativeList<Entity> playerEntities = playerQuery.ToEntityListAsync(
+            state.WorldUpdateAllocator, state.Dependency, out JobHandle playerEntitiesHandle);
+        NativeList<Entity> candidateEntities = candidateQuery.ToEntityListAsync(
+            state.WorldUpdateAllocator, state.Dependency, out JobHandle candidateEntitiesHandle);
+        NativeList<LocalTransform> candidateTransforms = candidateQuery.ToComponentDataListAsync<LocalTransform>(
+            state.WorldUpdateAllocator, state.Dependency, out JobHandle candidateTransformsHandle);
+
+        JobHandle gatheredHandle = JobHandle.CombineDependencies(
+            playerEntitiesHandle, candidateEntitiesHandle, candidateTransformsHandle);
+
+        state.Dependency = new PickNearestCombatTargetJob
         {
-            float3 playerPos = playerTransform.ValueRO.Position;
-
-            Entity bestTarget = Entity.Null;
-            float bestDistSq = float.MaxValue;
-
-            foreach ((RefRO<LocalTransform> candidateTransform, Entity candidateEntity) in
-                SystemAPI.Query<RefRO<LocalTransform>>()
-                    .WithAll<Health>()
-                    .WithNone<Player, PlayerImmune, Dead>()
-                    .WithEntityAccess())
-            {
-                float3 toCandidate = candidateTransform.ValueRO.Position - playerPos;
-                toCandidate.y = 0f;
-                float distSq = math.lengthsq(toCandidate);
-
-                if (distSq > rangeSq) continue;
-                if (distSq < bestDistSq)
-                {
-                    bestDistSq = distSq;
-                    bestTarget = candidateEntity;
-                }
-            }
-
-            if (bestTarget != Entity.Null)
-            {
-                combatTarget.ValueRW = new CombatTarget { entity = bestTarget };
-                combatTargetEnabled.ValueRW = true;
-            }
-            else
-            {
-                combatTargetEnabled.ValueRW = false;
-            }
-        }
+            playerEntities = playerEntities,
+            candidateEntities = candidateEntities,
+            candidateTransforms = candidateTransforms,
+            transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
+            combatTargetLookup = SystemAPI.GetComponentLookup<CombatTarget>(false),
+            rangeSq = COMBAT_TARGET_RANGE * COMBAT_TARGET_RANGE,
+        }.Schedule(JobHandle.CombineDependencies(state.Dependency, gatheredHandle));
     }
 
     [BurstCompile]
     public void OnDestroy(ref SystemState state) { }
+
+    [BurstCompile]
+    private struct PickNearestCombatTargetJob : IJob
+    {
+        [ReadOnly] public NativeList<Entity> playerEntities;
+        [ReadOnly] public NativeList<Entity> candidateEntities;
+        [ReadOnly] public NativeList<LocalTransform> candidateTransforms;
+        [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
+        public ComponentLookup<CombatTarget> combatTargetLookup;
+        public float rangeSq;
+
+        public void Execute()
+        {
+            for (int playerIndex = 0; playerIndex < playerEntities.Length; playerIndex++)
+            {
+                Entity playerEntity = playerEntities[playerIndex];
+                float3 playerPos = transformLookup[playerEntity].Position;
+
+                Entity bestTarget = Entity.Null;
+                float bestDistSq = float.MaxValue;
+
+                for (int candidateIndex = 0; candidateIndex < candidateEntities.Length; candidateIndex++)
+                {
+                    float3 toCandidate = candidateTransforms[candidateIndex].Position - playerPos;
+                    toCandidate.y = 0f;
+                    float distSq = math.lengthsq(toCandidate);
+
+                    if (distSq > rangeSq) continue;
+                    if (distSq < bestDistSq)
+                    {
+                        bestDistSq = distSq;
+                        bestTarget = candidateEntities[candidateIndex];
+                    }
+                }
+
+                if (bestTarget != Entity.Null)
+                {
+                    combatTargetLookup[playerEntity] = new CombatTarget { entity = bestTarget };
+                    combatTargetLookup.SetComponentEnabled(playerEntity, true);
+                }
+                else
+                {
+                    combatTargetLookup.SetComponentEnabled(playerEntity, false);
+                }
+            }
+        }
+    }
 }

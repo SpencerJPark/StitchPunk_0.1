@@ -276,6 +276,8 @@ public class GrassCarpetRenderer : MonoBehaviour
             ? new Vector4(zoomOutCloseViewCameraPosition.x, zoomOutCloseViewCameraPosition.y, zoomOutCloseViewCameraPosition.z, 1f)
             : Vector4.zero);
         DrawFarViewMeshes();
+        // Benchmark proof switch (-benchmark-off-grass-ring): no close ring pooled, scheduled or drawn.
+        if (BenchmarkFeatureSwitches.CloseGrassRingIsOff) return;
         // Retired ring: keep its chunks built (zooming back in finds them) but neither pool, schedule nor draw.
         if (ringRetired >= 1f) return;
         // Fully zoomed out, only covers that keep a share of their cards (wheat) are still worth drawing.

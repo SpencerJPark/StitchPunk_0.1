@@ -1,5 +1,7 @@
 using Unity.Burst;
+using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 using Unity.Transforms;
 
@@ -21,71 +23,111 @@ public partial struct PlayerTargetingSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        ComponentLookup<PlayerInteractableReach> reachLookup = SystemAPI.GetComponentLookup<PlayerInteractableReach>(true);
+        EntityQuery playerQuery = SystemAPI.QueryBuilder()
+            .WithAll<Player, LocalTransform>()
+            .WithPresent<Target>()
+            .Build();
+        EntityQuery candidateQuery = SystemAPI.QueryBuilder()
+            .WithAll<LocalTransform, PlayerInteractable>()
+            .Build();
 
-        foreach ((RefRO<LocalTransform> transform, RefRW<Target> target, EnabledRefRW<Target> targetEnabled) in
-            SystemAPI.Query<RefRO<LocalTransform>, RefRW<Target>, EnabledRefRW<Target>>()
-                .WithAll<Player>()
-                .WithPresent<Target>())
+        // The async gathers read transforms inside jobs, so the main thread never waits on transform writers here.
+        NativeList<Entity> playerEntities = playerQuery.ToEntityListAsync(
+            state.WorldUpdateAllocator, state.Dependency, out JobHandle playerEntitiesHandle);
+        NativeList<Entity> candidateEntities = candidateQuery.ToEntityListAsync(
+            state.WorldUpdateAllocator, state.Dependency, out JobHandle candidateEntitiesHandle);
+        NativeList<LocalTransform> candidateTransforms = candidateQuery.ToComponentDataListAsync<LocalTransform>(
+            state.WorldUpdateAllocator, state.Dependency, out JobHandle candidateTransformsHandle);
+
+        JobHandle gatheredHandle = JobHandle.CombineDependencies(
+            playerEntitiesHandle, candidateEntitiesHandle, candidateTransformsHandle);
+
+        state.Dependency = new PickNearestInteractableJob
         {
-            float3 playerPos = transform.ValueRO.Position;
-            float rangeSq = TARGET_RANGE * TARGET_RANGE;
-
-            Entity bestTarget = Entity.Null;
-            float bestDistSq = float.MaxValue;
-
-            foreach ((RefRO<LocalTransform> enemyTransform, Entity enemyEntity) in
-                SystemAPI.Query<RefRO<LocalTransform>>()
-                    .WithAll<PlayerInteractable>()
-                    .WithEntityAccess())
-            {
-                float distSq;
-                if (reachLookup.TryGetComponent(enemyEntity, out PlayerInteractableReach reach))
-                {
-                    // Range to the capsule's surface, so a 10 m caravan is reachable from anywhere along its side.
-                    float3 segmentStart = enemyTransform.ValueRO.TransformPoint(reach.localSegmentStart);
-                    float3 segmentEnd = enemyTransform.ValueRO.TransformPoint(reach.localSegmentEnd);
-                    float distanceToSurface = math.max(0f,
-                        PlanarDistanceToSegment(playerPos, segmentStart, segmentEnd) - reach.radius);
-                    distSq = distanceToSurface * distanceToSurface;
-                }
-                else
-                {
-                    float3 toEnemy = enemyTransform.ValueRO.Position - playerPos;
-                    toEnemy.y = 0f;
-                    distSq = math.lengthsq(toEnemy);
-                }
-
-                if (distSq > rangeSq) continue;
-                if (distSq < bestDistSq)
-                {
-                    bestDistSq = distSq;
-                    bestTarget = enemyEntity;
-                }
-            }
-
-            if (bestTarget != Entity.Null)
-            {
-                target.ValueRW = new Target { entity = bestTarget };
-                targetEnabled.ValueRW = true;
-            }
-            else
-            {
-                targetEnabled.ValueRW = false;
-            }
-        }
-    }
-
-    private static float PlanarDistanceToSegment(float3 point, float3 segmentStart, float3 segmentEnd)
-    {
-        float2 segment = segmentEnd.xz - segmentStart.xz;
-        float segmentLengthSquared = math.lengthsq(segment);
-        float alongSegment = segmentLengthSquared > 0.0001f
-            ? math.saturate(math.dot(point.xz - segmentStart.xz, segment) / segmentLengthSquared)
-            : 0f;
-        return math.distance(point.xz, segmentStart.xz + segment * alongSegment);
+            playerEntities = playerEntities,
+            candidateEntities = candidateEntities,
+            candidateTransforms = candidateTransforms,
+            transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
+            reachLookup = SystemAPI.GetComponentLookup<PlayerInteractableReach>(true),
+            targetLookup = SystemAPI.GetComponentLookup<Target>(false),
+            rangeSq = TARGET_RANGE * TARGET_RANGE,
+        }.Schedule(JobHandle.CombineDependencies(state.Dependency, gatheredHandle));
     }
 
     [BurstCompile]
     public void OnDestroy(ref SystemState state) { }
+
+    [BurstCompile]
+    private struct PickNearestInteractableJob : IJob
+    {
+        [ReadOnly] public NativeList<Entity> playerEntities;
+        [ReadOnly] public NativeList<Entity> candidateEntities;
+        [ReadOnly] public NativeList<LocalTransform> candidateTransforms;
+        [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
+        [ReadOnly] public ComponentLookup<PlayerInteractableReach> reachLookup;
+        public ComponentLookup<Target> targetLookup;
+        public float rangeSq;
+
+        public void Execute()
+        {
+            for (int playerIndex = 0; playerIndex < playerEntities.Length; playerIndex++)
+            {
+                Entity playerEntity = playerEntities[playerIndex];
+                float3 playerPos = transformLookup[playerEntity].Position;
+
+                Entity bestTarget = Entity.Null;
+                float bestDistSq = float.MaxValue;
+
+                for (int candidateIndex = 0; candidateIndex < candidateEntities.Length; candidateIndex++)
+                {
+                    Entity candidateEntity = candidateEntities[candidateIndex];
+                    LocalTransform candidateTransform = candidateTransforms[candidateIndex];
+
+                    float distSq;
+                    if (reachLookup.TryGetComponent(candidateEntity, out PlayerInteractableReach reach))
+                    {
+                        // Range to the capsule's surface, so a 10 m caravan is reachable from anywhere along its side.
+                        float3 segmentStart = candidateTransform.TransformPoint(reach.localSegmentStart);
+                        float3 segmentEnd = candidateTransform.TransformPoint(reach.localSegmentEnd);
+                        float distanceToSurface = math.max(0f,
+                            PlanarDistanceToSegment(playerPos, segmentStart, segmentEnd) - reach.radius);
+                        distSq = distanceToSurface * distanceToSurface;
+                    }
+                    else
+                    {
+                        float3 toCandidate = candidateTransform.Position - playerPos;
+                        toCandidate.y = 0f;
+                        distSq = math.lengthsq(toCandidate);
+                    }
+
+                    if (distSq > rangeSq) continue;
+                    if (distSq < bestDistSq)
+                    {
+                        bestDistSq = distSq;
+                        bestTarget = candidateEntity;
+                    }
+                }
+
+                if (bestTarget != Entity.Null)
+                {
+                    targetLookup[playerEntity] = new Target { entity = bestTarget };
+                    targetLookup.SetComponentEnabled(playerEntity, true);
+                }
+                else
+                {
+                    targetLookup.SetComponentEnabled(playerEntity, false);
+                }
+            }
+        }
+
+        private static float PlanarDistanceToSegment(float3 point, float3 segmentStart, float3 segmentEnd)
+        {
+            float2 segment = segmentEnd.xz - segmentStart.xz;
+            float segmentLengthSquared = math.lengthsq(segment);
+            float alongSegment = segmentLengthSquared > 0.0001f
+                ? math.saturate(math.dot(point.xz - segmentStart.xz, segment) / segmentLengthSquared)
+                : 0f;
+            return math.distance(point.xz, segmentStart.xz + segment * alongSegment);
+        }
+    }
 }

@@ -26,8 +26,25 @@ public partial struct HordeSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
+        // Every loop below is driven by Horde entities; IsEmptyIgnoreFilter reads chunk structure only, so it never waits on jobs.
+        EntityQuery hordeQuery = SystemAPI.QueryBuilder().WithAll<Horde>().Build();
+        if (hordeQuery.IsEmptyIgnoreFilter)
+            return;
+
+        // The member loops below touch every unit's path components and so wait for the whole crowd's movement
+        // jobs; with no active horde they change nothing (this system only ever deactivates a horde).
+        bool anyHordeIsActive = false;
+        foreach (RefRO<Horde> horde in SystemAPI.Query<RefRO<Horde>>())
+        {
+            if (!horde.ValueRO.isActive) continue;
+            anyHordeIsActive = true;
+            break;
+        }
+        if (!anyHordeIsActive)
+            return;
+
         RefRW<HordeRegistry> registry = SystemAPI.GetSingletonRW<HordeRegistry>();
-        
+
         // Update member counts and handle disbanded hordes
         UpdateHordeMemberCounts(ref state);
         

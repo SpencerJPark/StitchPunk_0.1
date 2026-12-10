@@ -31,8 +31,15 @@ public partial struct DamageResolutionSystem : ISystem
     {
         DamageBus bus = SystemAPI.GetSingleton<DamageBus>();
 
+        // Completing state.Dependency here would wait on every transform-writing movement job; on a
+        // no-damage frame only the raw-queue producers need to finish.
+        JobHandle producerHandle = state.World.GetExistingSystemManaged<DamageBusSystem>().ProducerHandle;
+        producerHandle.Complete();
+        if (bus.raw.IsEmpty())
+            return;
+
         // Producers ScheduleParallel-write raw in other groups, so complete before reading it here.
-        state.Dependency = JobHandle.CombineDependencies(
+        state.Dependency =JobHandle.CombineDependencies(
             state.Dependency,
             state.World.GetExistingSystemManaged<DamageBusSystem>().ProducerHandle);
         state.Dependency.Complete();

@@ -233,7 +233,8 @@ public class StrategicRigDriver : MonoBehaviour
     private void UpdateShadowRange(bool zoomed)
     {
         Camera activeCamera = Camera.main;
-        if (!zoomed || activeCamera == null || focusTarget == null)
+        // Benchmark proof switch: zoomed shadow range never applies.
+        if (BenchmarkFeatureSwitches.ZoomedShadowsAreOff || !zoomed || activeCamera == null || focusTarget == null)
         {
             zoomedShadowRange.Restore();
             return;
@@ -248,7 +249,8 @@ public class StrategicRigDriver : MonoBehaviour
     {
         float suppression = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(mix / Mathf.Max(fullyFadedAtMix, 0.01f)));
         Shader.SetGlobalFloat(ZoomOutlineSuppressionId, suppression);
-        SetOutlinesActive(suppression < 1f);
+        // Benchmark proof switch: outline features stay inactive at every zoom.
+        SetOutlinesActive(!BenchmarkFeatureSwitches.OutlinesAreOff && suppression < 1f);
     }
 
     // Renderer features are shared assets, so the on/off state is restored whenever the zoom ends or this component is disabled.

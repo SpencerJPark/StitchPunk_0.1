@@ -25,6 +25,12 @@ public class CrowdStressSpawner : MonoBehaviour
     private const float SecondsToSettleAfterASpawn = 6f;
     private const float SixtyFpsBudgetWithToleranceMs = 18.2f;
 
+    private const int SpreadCellsPerSide = 45;
+    private const int SpreadCellCount = SpreadCellsPerSide * SpreadCellsPerSide;
+    private const int SpreadCellStride = 977;
+    private const float SpreadMetresBetweenUnits = 2.7f;
+    private static readonly bool UseSpreadLayout = CommandLineAsksForSpreadLayout();
+
     private class CrowdSizeSamples
     {
         public int clonedUnits;
@@ -126,10 +132,12 @@ public class CrowdStressSpawner : MonoBehaviour
         for (int batchIndex = 0; batchIndex < UnitsPerBatch; batchIndex++)
         {
             int gridIndex = unitsAlreadyCloned + batchIndex;
-            float3 position = playerPosition + new float3(
-                (gridIndex % UnitsPerGridRow - UnitsPerGridRow * 0.5f) * MetresBetweenUnits,
-                0f,
-                MetresInFrontOfPlayer + (gridIndex / UnitsPerGridRow) * MetresBetweenUnits);
+            float3 position = UseSpreadLayout
+                ? playerPosition + SpreadOffsetForCloneNumber(gridIndex)
+                : playerPosition + new float3(
+                    (gridIndex % UnitsPerGridRow - UnitsPerGridRow * 0.5f) * MetresBetweenUnits,
+                    0f,
+                    MetresInFrontOfPlayer + (gridIndex / UnitsPerGridRow) * MetresBetweenUnits);
             if (TerrainHeightSampler.TrySampleGroundHeight(in loadedTileHeightFields, position, out float groundHeight))
                 position.y = groundHeight + 0.05f;
 
@@ -144,6 +152,28 @@ public class CrowdStressSpawner : MonoBehaviour
         recordingResumesAtRealtime = Time.realtimeSinceStartup + SecondsToSettleAfterASpawn;
         lastSpawnMessage = "";
         WriteTable();
+    }
+
+    // A stride coprime with the cell count visits every cell once while scattering early clones across the whole square.
+    private static float3 SpreadOffsetForCloneNumber(int cloneNumber)
+    {
+        int cellIndex = (int)((long)cloneNumber * SpreadCellStride % SpreadCellCount);
+        float halfSideInCells = (SpreadCellsPerSide - 1) * 0.5f;
+        return new float3(
+            (cellIndex % SpreadCellsPerSide - halfSideInCells) * SpreadMetresBetweenUnits,
+            0f,
+            (cellIndex / SpreadCellsPerSide - halfSideInCells) * SpreadMetresBetweenUnits);
+    }
+
+    private static bool CommandLineAsksForSpreadLayout()
+    {
+        string[] arguments = Environment.GetCommandLineArgs();
+        for (int argumentIndex = 0; argumentIndex < arguments.Length - 1; argumentIndex++)
+        {
+            if (arguments[argumentIndex] == "-benchmark-crowd" && arguments[argumentIndex + 1] == "spread")
+                return true;
+        }
+        return false;
     }
 
     private static Entity FirstLivingUnit(EntityManager entityManager, NativeArray<Entity> units)
@@ -168,7 +198,10 @@ public class CrowdStressSpawner : MonoBehaviour
         table.Append(" | ").Append(Screen.width).Append('x').Append(Screen.height);
         table.Append(" | quality ").Append(QualitySettings.names[QualitySettings.GetQualityLevel()]);
         table.Append(" | job workers ").Append(Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount);
-        table.Append(" | ").Append(SystemInfo.processorType).Append('\n');
+        table.Append(" | ").Append(SystemInfo.processorType);
+        if (UseSpreadLayout)
+            table.Append(" | layout spread");
+        table.Append('\n');
         table.Append("cloned_units\tframes\tmedian_ms\tp95_ms\tworst_ms\tpercent_missing_60\n");
         for (int sizeIndex = 0; sizeIndex < samplesByCrowdSize.Count; sizeIndex++)
             AppendCrowdSizeRow(table, samplesByCrowdSize[sizeIndex]);

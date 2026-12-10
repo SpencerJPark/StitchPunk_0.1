@@ -306,6 +306,7 @@ public class BenchmarkAutopilot : MonoBehaviour
     // Taken after a leg's row, never during it: recording costs frame time. The .raw file opens in the Editor's Profiler.
     private IEnumerator CaptureProfilerFrames(string label)
     {
+        BenchmarkCaptureWindow.Open();
         Profiler.maxUsedMemory = 512 * 1024 * 1024;
         Profiler.logFile = Path.Combine(Path.GetDirectoryName(outputPath), Path.GetFileNameWithoutExtension(outputPath) + "_" + label + ".raw");
         Profiler.enableBinaryLog = true;
@@ -315,14 +316,17 @@ public class BenchmarkAutopilot : MonoBehaviour
         Profiler.enableBinaryLog = false;
         Profiler.logFile = "";
         yield return null;
+        BenchmarkCaptureWindow.Close();
     }
 
     // A build has nobody looking at it: these are how a missing shader or a pink unit gets noticed.
     private IEnumerator SaveScreenshot(string label)
     {
+        BenchmarkCaptureWindow.Open();
         ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(outputPath), Path.GetFileNameWithoutExtension(outputPath) + "_" + label + ".png"));
         yield return null;
         yield return null;
+        BenchmarkCaptureWindow.Close();
     }
 
     private void BeginSampling()
@@ -416,6 +420,24 @@ public class BenchmarkAutopilot : MonoBehaviour
     private static string Fixed(float value, int decimals)
     {
         return value.ToString("F" + decimals, CultureInfo.InvariantCulture);
+    }
+}
+
+public static class BenchmarkCaptureWindow
+{
+    public static bool IsOpen { get; private set; }
+    public static int LastOpenFrame { get; private set; } = -10;
+
+    public static void Open()
+    {
+        IsOpen = true;
+        LastOpenFrame = Time.frameCount;
+    }
+
+    public static void Close()
+    {
+        IsOpen = false;
+        LastOpenFrame = Time.frameCount;
     }
 }
 #endif
