@@ -8,7 +8,7 @@ namespace DotsAnimationToolkit
     /// One emitted animation event on the actor root. <c>EventEmissionSystem</c> clears the buffer
     /// every frame before emitting; events are valid only until that system's next execution.
     /// </summary>
-    [InternalBufferCapacity(4)]
+    [InternalBufferCapacity(1)]
     public struct AnimEventOutput : IBufferElementData
     {
         public uint eventKey; // user keys >= 16; 0 invalid; 1-15 reserved, see ReservedEventKeys

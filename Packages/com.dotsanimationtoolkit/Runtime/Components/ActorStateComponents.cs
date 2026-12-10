@@ -29,7 +29,7 @@ namespace DotsAnimationToolkit
     /// via ECB does not remap entity references inside dynamic buffers, so <c>RigBindingSystem</c>
     /// must rebuild this after spawn; until then it is correct only for baked instances.
     /// </summary>
-    [InternalBufferCapacity(16)]
+    [InternalBufferCapacity(4)]
     public struct RigPartRef : IBufferElementData
     {
         public Entity part;

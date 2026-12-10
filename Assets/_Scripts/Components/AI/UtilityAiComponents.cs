@@ -88,7 +88,7 @@ public struct AttackFaction : IBufferElementData
 {
     public FactionType faction;
 }
-[InternalBufferCapacity(4)]
+[InternalBufferCapacity(0)]
 public struct ThreatEntry : IBufferElementData
 {
     public Entity attackerEntity;

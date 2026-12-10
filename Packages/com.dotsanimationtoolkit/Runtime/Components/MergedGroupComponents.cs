@@ -165,6 +165,7 @@ namespace DotsAnimationToolkit
         }
     }
 
+    [InternalBufferCapacity(2)]
     public struct MergedGroupRef : IBufferElementData
     {
         public Entity group;

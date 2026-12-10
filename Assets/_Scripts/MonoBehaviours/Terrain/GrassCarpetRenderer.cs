@@ -272,11 +272,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         zoomedOutShare = zoomOutThinned;
         Shader.SetGlobalVector(DistanceRuleId, new Vector4(ReferenceDistanceMetres, effectiveFadeOutDistanceMetres, farViewCoverage, maxDistanceScale));
         float tonePatchesCoarsened = zoomOutInProgress ? math.smoothstep(0f, tonePatchesCoarseWhenPulledBackMetres, zoomOutExtraDistanceMetres) : 0f;
-        // With far-view wheat meshes present the ring cross-fades into them and stops drawing (about 180 draws on the Switch tier for a patch of the far view).
-        bool farViewMeshesCanTakeOver = farViewMeshSet != null && farViewMaterial != null;
-        float ringRetired = zoomOutInProgress && farViewMeshesCanTakeOver
-            ? math.smoothstep(cardsGoneWhenPulledBackMetres, math.max(ringRetiredWhenPulledBackMetres, cardsGoneWhenPulledBackMetres + 1f), zoomOutExtraDistanceMetres)
-            : 0f;
+        float ringRetired = RingRetiredShare();
         Shader.SetGlobalVector(ZoomOutId, new Vector4(zoomOutThinned, zoomOutExtraDistanceMetres, ringRetired, tonePatchesCoarsened));
         Shader.SetGlobalFloat(ToneFarPatchScaleId, farViewTonePatchScale);
         Shader.SetGlobalVector(CloseViewCameraId, zoomOutInProgress
@@ -292,6 +288,14 @@ public class GrassCarpetRenderer : MonoBehaviour
         ReleaseChunksOutsideRing();
         ScheduleChunkJobs();
         DrawChunks();
+    }
+
+    // With far-view wheat meshes present the ring cross-fades into them and stops drawing (about 180 draws on the Switch tier for a patch of the far view).
+    float RingRetiredShare()
+    {
+        bool farViewMeshesCanTakeOver = farViewMeshSet != null && farViewMaterial != null;
+        if (!zoomOutInProgress || !farViewMeshesCanTakeOver) return 0f;
+        return math.smoothstep(cardsGoneWhenPulledBackMetres, math.max(ringRetiredWhenPulledBackMetres, cardsGoneWhenPulledBackMetres + 1f), zoomOutExtraDistanceMetres);
     }
 
     // A wider close view (the caravan) widens the fade distance in step, so it keeps the same far rows; the chunk cap bounds how far.
@@ -630,6 +634,8 @@ public class GrassCarpetRenderer : MonoBehaviour
         Vector3 closeViewCameraPosition = focusPoint + closeViewCameraOffsetFromFocus;
         zoomOutExtraDistanceMetres = math.max(0f, planeDistance - closeViewCameraOffsetFromFocus.magnitude);
         zoomOutCloseViewCameraPosition = closeViewCameraPosition;
+        // Retired ring: nothing reads the wanted list until the ring comes back, and gathering and sorting it is 0.5 ms a frame.
+        if (RingRetiredShare() >= 1f) return;
         // Pulled back, the view takes in far more ground than the close view did, so the ring grows to everything inside the fade distance
         // (the chunk cap keeps the nearest); the close view's own footprint would end in a straight line across a wheat field.
         float2 wholeFadeDistance = new float2(effectiveFadeOutDistanceMetres, effectiveFadeOutDistanceMetres);
