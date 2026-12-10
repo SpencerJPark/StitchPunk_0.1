@@ -16,7 +16,13 @@ public class TravellingCaravanAuthoring : MonoBehaviour
     [Tooltip("How far to the left of the road centre line it drives, so two wagons pass each other.")]
     public float laneOffsetMetres = 1.6f;
 
-    [BakingVersion("stitchpunk", 1)]
+    [Tooltip("At 0 the wagon is wrecked for good: the crew climb down and nobody can drive it.")]
+    public int maxHealth = 200;
+
+    [Tooltip("Whose wagon it is. Anyone who attacks this faction attacks the wagon too.")]
+    public FactionType faction = FactionType.Citizens;
+
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<TravellingCaravanAuthoring>
     {
         public override void Bake(TravellingCaravanAuthoring authoring)
@@ -32,7 +38,12 @@ public class TravellingCaravanAuthoring : MonoBehaviour
                 crewUnitType = authoring.crewUnitType,
                 lastCampRerouteDay = -1,
                 needsGrounding = true,
+                lastSeenHealthAmount = authoring.maxHealth,
             });
+            // On the player's caravan these three come from WorkstationAuthoring, which this wagon must not have.
+            AddComponent(entity, new Health { healthAmount = authoring.maxHealth, healthAmountMax = authoring.maxHealth });
+            AddComponent(entity, new Faction { factionType = authoring.faction });
+            AddComponent<PlayerInteractable>(entity);
             AddComponent(entity, new CaravanAutoSteer());
             AddComponent(entity, new CaravanRouteProgress());
             AddBuffer<CaravanRouteWaypoint>(entity);

@@ -9,7 +9,7 @@ using Unity.Transforms;
 // of sight. When it rolls onto a loaded tile the mark clears and the real drive takes over where it is.
 [BurstCompile]
 [UpdateInGroup(typeof(TravellingCaravanSystemGroup))]
-[UpdateAfter(typeof(CaravanItinerarySystem))]
+[UpdateAfter(typeof(CaravanThreatSystem))]
 public partial struct CaravanOffScreenTravelSystem : ISystem
 {
     [BurstCompile]

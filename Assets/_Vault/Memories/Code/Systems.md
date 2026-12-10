@@ -421,6 +421,17 @@ Design and as-built notes: [[Caravan_System]] (§12). The caravan **is** a works
 
 ---
 
+## Travelling Caravans (NPC wagons)
+
+Spec: `Tasks/Plans/TravellingCaravans_System.md`. `TravellingCaravanSystemGroup` runs after CrowdLife and before Item, in this order: `CaravanCrewSystem` (main thread, first) → `CaravanGroundingSystem` → `CaravanItinerarySystem` → `CaravanThreatSystem` → `CaravanOffScreenTravelSystem` → `CaravanRoadFollowSystem` → `CaravanYieldSystem`. They only decide; the wagon moves in the existing `CaravanDriveSystem`, which reads `CaravanAutoSteer` when the driver has no `CaravanDriveInput`.
+
+- **A wagon is the player's caravan prefab without `WorkstationAuthoring`** plus `TravellingCaravanAuthoring`, which bakes the `Health`, `Faction` and `PlayerInteractable` the workstation baker would have. Every system that means "the player's caravan" must ask for `Workstation`, not `Caravan`.
+- **Routes** come from `RoadGraphQuery.TryFindRoute`, shifted left by the lane offset, with the first 12 m and last 20 m of road trimmed so the wagon pulls out of and into a bay at a shallow angle. A bay is entered from whichever end the road brings the wagon to.
+- **Unloaded tiles:** `CaravanOffScreenTravelSystem` sets `isOnUnloadedTile` and slides the wagon along its route; the crew are seated without walking. The real drive takes over when the tile loads.
+- **Sharing the road:** `CaravanYieldSystem` casts the bumper ahead on the Units and Structures layers, brakes to stop 2.5 m short, and after `blockedSecondsBeforeGoingRound` aims to one side. A stopped cart can only pivot (20°/s), so it keeps a side three waits before trying the other.
+- **Scene setup:** `Stitch Punk/Content/Add Travelling Caravans To Open World` builds the road graph, settings, four zones and the wagons in the open world's subscene.
+- Checked in play 2026-12-10 in `TerrainWorld.unity` by reading entity state and captures; the owner has not driven it.
+
 ## Spawn Init Pattern
 
 Every body entity has `NewlySpawned : IComponentData, IEnableableComponent` baked **disabled** by `UnitAuthoring.Baker`. `UnitSpawnerSystem` enables it at spawn time (new instantiation and pool reclaim). `SpawnInitCleanupSystem` disables it `[OrderLast]` so it persists across pool cycles.

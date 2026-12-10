@@ -10,7 +10,7 @@ using UnityEngine;
 // press near the board point drives off instead of mounting the work table at the back (CV-Q1).
 [BurstCompile]
 [UpdateInGroup(typeof(WorkstationInputSystemGroup))]
-[UpdateAfter(typeof(CaravanLinkSystem))]
+[UpdateAfter(typeof(CaravanTakeoverSystem))]
 [UpdateBefore(typeof(WorkstationMountSystem))]
 public partial struct CaravanBoardSystem : ISystem
 {

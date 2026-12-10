@@ -17,6 +17,8 @@ public class TravellingCaravanSettingsAuthoring : MonoBehaviour
     public float arrivalRadiusMetres = 1.2f;
     [Tooltip("A wagon that draws level with the bay this close to it also counts as arrived, so a near miss never circles back.")]
     public float arrivalOvershootMetres = 5f;
+    [Tooltip("World seconds with nobody hurt before a fleeing wagon slows down, or a crew that stood to fight climbs back aboard.")]
+    public float calmAfterAttackSeconds = 20f;
 
     [Header("Sharing the road")]
     public float brakeLookaheadSeconds = 2.5f;
@@ -40,7 +42,7 @@ public class TravellingCaravanSettingsAuthoring : MonoBehaviour
     [Tooltip("Game seconds every wagon waits after the world starts before its first trip.")]
     public float firstDepartureDelaySeconds = 5f;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<TravellingCaravanSettingsAuthoring>
     {
         public override void Bake(TravellingCaravanSettingsAuthoring authoring)
@@ -56,6 +58,7 @@ public class TravellingCaravanSettingsAuthoring : MonoBehaviour
                 waypointReachedMetres = authoring.waypointReachedMetres,
                 arrivalRadiusMetres = authoring.arrivalRadiusMetres,
                 arrivalOvershootMetres = authoring.arrivalOvershootMetres,
+                calmAfterAttackSeconds = authoring.calmAfterAttackSeconds,
                 brakeLookaheadSeconds = authoring.brakeLookaheadSeconds,
                 blockedSecondsBeforeGoingRound = authoring.blockedSecondsBeforeGoingRound,
                 fleeOffRoadSeconds = authoring.fleeOffRoadSeconds,

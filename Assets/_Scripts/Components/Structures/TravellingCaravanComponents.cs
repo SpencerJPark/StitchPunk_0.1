@@ -21,6 +21,9 @@ public struct TravellingCaravan : IComponentData
     // Its tile is not loaded: there is no ground to drive on, so CaravanOffScreenTravelSystem slides it along its route
     // and the crew are seated without walking.
     public bool isOnUnloadedTile;
+    // CaravanThreatSystem: the wagon's health when last looked at, and when it or its crew were last hurt.
+    public int lastSeenHealthAmount;
+    public double lastHurtWorldSeconds;
     public Random random;
 }
 
@@ -104,4 +107,5 @@ public struct TravellingCaravanSettings : IComponentData
     public float fleeOffRoadSeconds;
     public float braveryToStandAndFight;
     public float firstDepartureDelaySeconds;
+    public float calmAfterAttackSeconds;
 }

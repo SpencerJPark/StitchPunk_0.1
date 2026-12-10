@@ -42,9 +42,9 @@ public partial struct CaravanPassengerRideJob : IJobEntity
     [ReadOnly] public ComponentLookup<Caravan> caravanLookup;
 
     private void Execute(ref LocalTransform passengerTransform, ref Movement movement, ref Gravity gravity, in CaravanCrewMember crewMember,
-        EnabledRefRO<CaravanCrewMember> crewMemberEnabled)
+        EnabledRefRO<CaravanCrewMember> caravanCrewMemberEnabled)
     {
-        if (!crewMemberEnabled.ValueRO || crewMember.isDriver) return;
+        if (!caravanCrewMemberEnabled.ValueRO || crewMember.isDriver) return;
         if (!caravanLookup.HasComponent(crewMember.caravan) || !localTransformLookup.HasComponent(crewMember.caravan)) return;
 
         LocalTransform caravanTransform = localTransformLookup[crewMember.caravan];

@@ -49,6 +49,7 @@ public partial struct CaravanDriveSystem : ISystem
         public Entity driver;
         public float3 seatPosition;
         public quaternion seatRotation;
+        public float seatVisualScale;
     }
 
     private EntityQuery loadedTileHeightFieldQuery;
@@ -268,6 +269,7 @@ public partial struct CaravanDriveSystem : ISystem
                 driver = driverEntity,
                 seatPosition = position + math.rotate(rotation, profile.DriverSeatOffset(facing) * seatVisualScale),
                 seatRotation = yawRotation,
+                seatVisualScale = seatVisualScale,
             });
         }
 
@@ -281,6 +283,10 @@ public partial struct CaravanDriveSystem : ISystem
             LocalTransform driverTransform = SystemAPI.GetComponent<LocalTransform>(seatedDriver);
             driverTransform.Position = seatPosition;
             driverTransform.Rotation = seatedDriverPoses[seatedIndex].seatRotation;
+            // An NPC crew member carries no StrategicSizeTag (it would push the unit root over its size limit), so the
+            // seat grows the body itself; CaravanCrewSystem puts it back to 1 when the crew step down.
+            if (SystemAPI.HasComponent<CaravanCrewMember>(seatedDriver))
+                driverTransform.Scale = seatedDriverPoses[seatedIndex].seatVisualScale;
             SystemAPI.SetComponent(seatedDriver, driverTransform);
             if (SystemAPI.HasComponent<StrategicSizeTag>(seatedDriver))
             {

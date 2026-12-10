@@ -144,6 +144,9 @@ public partial struct CaravanCrewSystem : ISystem
                 bool bodyGone = !SystemAPI.Exists(crewSlot.unit) || !SystemAPI.HasComponent<Dead>(crewSlot.unit);
                 if (!bodyGone && !SystemAPI.IsComponentEnabled<Dead>(crewSlot.unit)) continue;
 
+                // A driver who dies on the seat falls at true size, not the size the zoomed-out view gave it.
+                if (!bodyGone && SystemAPI.HasComponent<LocalTransform>(crewSlot.unit))
+                    SystemAPI.GetComponentRW<LocalTransform>(crewSlot.unit).ValueRW.Scale = 1f;
                 driverDied |= crewSlot.isDriver;
                 crewSlot.isDead = true;
                 crewSlot.isAboard = false;
@@ -207,11 +210,8 @@ public partial struct CaravanCrewSystem : ISystem
 
         state.EntityManager.AddComponentData(crewBody, new CaravanCrewMember { caravan = work.caravan, isDriver = crewSlot.isDriver });
         state.EntityManager.SetComponentEnabled<CaravanCrewMember>(crewBody, false);
-        // True size on foot, wagon size on the seat (NC-D4).
-        if (!state.EntityManager.HasComponent<StrategicSizeTag>(crewBody))
-            state.EntityManager.AddComponentData(crewBody, new StrategicSizeTag { category = StrategicSizeCategory.SeatedOnly });
-        if (!state.EntityManager.HasComponent<PostTransformMatrix>(crewBody))
-            state.EntityManager.AddComponentData(crewBody, new PostTransformMatrix { Value = float4x4.identity });
+        // No StrategicSizeTag + PostTransformMatrix: 80 bytes on the root puts a citizen over UnitEntityLayoutRatchet's
+        // limit. CaravanDriveSystem scales the seated driver's LocalTransform instead, and StepOut puts it back (NC-D4).
     }
 
     private void CallAboard(ref SystemState state, CrewWork work, float vehicleZoomScale)
@@ -280,6 +280,8 @@ public partial struct CaravanCrewSystem : ISystem
             float3 standPoint = CrewStandPoint(ref state, work.caravan, work.slotIndex, vehicleZoomScale);
             LocalTransform bodyTransform = state.EntityManager.GetComponentData<LocalTransform>(crewBody);
             bodyTransform.Position = standPoint;
+            // Back to true size: the seat scaled the body with the wagon in the zoomed-out view.
+            bodyTransform.Scale = 1f;
             state.EntityManager.SetComponentData(crewBody, bodyTransform);
             // The mover would otherwise walk the body back to wherever it last aimed before boarding.
             if (state.EntityManager.HasComponent<Movement>(crewBody))

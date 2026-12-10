@@ -1,6 +1,8 @@
 # Travelling Caravans — NPC-driven caravans on the roads
 
-> Status: ✅ spec 2026-12-10. Nothing built. Decision ids are `NC-D` (settled) and `NC-Q` (open).
+> Status: 🔨 Phases 0–4 built 2026-12-10 and checked in play in `TerrainWorld.unity` (entity state + captures; the owner has not driven it). Off-screen travel from Phase 5 is built too. **Not built:** the rest of Phase 5 (population upkeep, save), Phase 6 (stop-zone tool in the Terrain Editor), Phase 7 (the real world). Decision ids are `NC-D` (settled) and `NC-Q` (open).
+>
+> Differences from the plan as built: no `Yielding` or `Abstract` phase (yielding is `CaravanYieldSystem` shortening the steer; off-screen is the `isOnUnloadedTile` flag); the seated driver is scaled through `LocalTransform.Scale`, not `StrategicSizeTag`; crew carry no `PoolOwner`; one traveller tint, not four; `CaravanItineraryOverride` is baked but nothing reads it yet. NC-Q5 (frame cost of the drive sync points with wagons driving) is not measured.
 
 ## 1. Context
 

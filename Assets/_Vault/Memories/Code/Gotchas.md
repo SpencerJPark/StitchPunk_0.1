@@ -1010,3 +1010,15 @@ A class that holds `static readonly int` shader ids is fine until a MonoBehaviou
 
 ### Entities pins every object a streamed section ever referenced (Editor memory)
 `AsyncLoadSceneOperation.s_UnityObjectsRefs` (Unity.Scenes, internal static) gets every Unity object id a section references added on load and nothing ever removes them; the list marks them as asset-unload roots until the next domain reload. With `TerrainClosedTilePreview` streaming all 100 `_BigWorld` tiles in edit mode, that left 221 terrain meshes (1.2 GB CPU plus the same on the GPU) loaded after leaving the scene. `SubsceneAssetPinRelease` (Editor/DevLoop) empties the list once no section is mid-load, on scene open and on leaving Play; menu `Stitch Punk/Diagnostics/Release Subscene Asset Pins` does it by hand. No managed or serialized reference search finds this holder: it is a native id list. Whether the player build is affected is read from the benchmark table's `loaded_meshes` column.
+
+### `UnitPoolReturnSystem` takes any `PoolOwner` unit over 200 m from the player
+It adds `Disabled` and the body is handed to the next spawner. A unit that must live far from the player (an NPC caravan's crew) must not carry `PoolOwner`; it is then destroyed on death instead of pooled. Found 2026-12-10 when caravan passengers were left behind asleep.
+
+### A unit's `Health` set to 0 by hand does not kill it
+Death comes from the damage event path. A test or script that wants a unit dead enables `Dead`.
+
+### A closed subscene's baker cannot see the main scene
+`TerrainRoadGraphAuthoring` sits in the subscene and the `TerrainRoad` splines in the main scene, so its bake found no roads. It now stores `capturedRoadPolylines` (filled by `CaptureRoadsFromLoadedScenes`, which the caravan setup command calls); re-run the command after moving a road.
+
+### Extra components on a citizen root count against `UnitEntityLayoutRatchet`
+The limit is 3,200 bytes and plain citizens already reach it at runtime. A seated caravan driver is scaled through `LocalTransform.Scale` (set by `CaravanDriveSystem`, reset by `CaravanCrewSystem`) instead of `StrategicSizeTag` + `PostTransformMatrix`, which cost 80 bytes.
