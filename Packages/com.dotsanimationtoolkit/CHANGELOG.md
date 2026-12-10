@@ -8,6 +8,40 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.77.0] — Layered tints per colour region (A117)
+
+### Changed
+- **A colour region is one texture with a tint mode.** *Texture Colours* draws what is painted in it.
+  *Tinted Layers* reads the texture as three distance-field layers (R, G, B; A is the outline, 0.5 on the
+  edge, 4 texels of spread) and gives each layer its own colour per character. The material's main colour
+  is the tint over the whole body in both modes.
+- The **Region Layers** shader node (`ToolkitRegionLayers`) replaces Region Colour. It takes the texture
+  sample and returns colour and alpha.
+- `RegionTintsAProperty` to `RegionTintsDProperty` (`_RegionTintsA` to `_RegionTintsD`) replace the three
+  region colour components. Each holds a region's three layer colours, one float each (`PackedTintMath.Pack`),
+  and the mode in `w`: 16 bytes more an instance than one flat colour a region.
+- A sheet with layered textures must be imported with sRGB off and no compression.
+
+## [0.76.0] — Colour regions in a merge group (A117)
+
+### Added
+- **Colour regions.** A merge group can name up to four colour regions (jacket, trousers, skin), each a list
+  of its pieces. The whole group still bakes to one mesh and one draw; every vertex carries its region in
+  `UV3.x`, and each region takes its own per-instance colour. A piece listed in no region belongs to the first.
+- **Region Colour** shader node (`ToolkitRegionColour`): picks the colour for a vertex from the material's
+  main colour (region A) and `_RegionColorB`, `_RegionColorC`, `_RegionColorD`. A mesh without the channel
+  reads region A, so one graph draws both kinds.
+- `RegionColourBProperty`, `RegionColourCProperty`, `RegionColourDProperty` on a group entity that has regions,
+  and the baking-only `MergedGroupColourRegionAnchor` buffer naming one stripped piece per region, so a host
+  baker can read which of its colours each region takes.
+- **Merged body hangs from actor** on the Actor component. When ticked on a rig with one merged mesh, the
+  mesh's entity is parented straight to the actor and the empty objects between them are not baked.
+
+### Changed
+- A rig with exactly one merged mesh no longer bakes a separate "Merged Root" entity. The mesh's entity is the
+  root: `MergedRig.visualRoot` names it and bone followers are parented to it. A host that moved the old root
+  moves this entity instead. Rigs with several merged meshes are unchanged.
+
 ## [0.75.0] — Slot frame tracks (A116)
 
 ### Added

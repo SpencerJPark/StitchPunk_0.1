@@ -2,6 +2,7 @@ using DotsAnimationToolkit;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.Transforms;
 
 // Cross-entity baking for the character rig. Assembles the BodyPart buffer (subscene / non-prefab):
 // clear every BodyPart buffer, then for each BodyPartInfo child map it to its root via BaseParent
@@ -11,7 +12,7 @@ using Unity.Mathematics;
 // Ragdoll component stamping (formerly section 2 here, Ragdoll2D/Ragdoll2DJoint) is gone — the
 // toolkit's own ActorBaker stamps RagdollActor/RagdollLaunch/RagdollBody from the rig's authored
 // ragdoll bodies, nothing for this system to do.
-[BakingVersion("stitchpunk", 2)]
+[BakingVersion("stitchpunk", 5)]
 [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
 [UpdateInGroup(typeof(PostBakingSystemGroup))]
 public partial struct CharacterRigBakingSystem : ISystem
@@ -57,6 +58,77 @@ public partial struct CharacterRigBakingSystem : ISystem
         }
 
         StampDesignSlotOnMergedGroups(ref state);
+        StampRegionDesignSlotsOnMergedGroups(ref state);
+        BillboardMergedBodiesThatHangFromTheirActor(ref state);
+    }
+
+    // A body that hangs straight from its actor has no Visual object above it any more, so it faces the camera itself.
+    private static void BillboardMergedBodiesThatHangFromTheirActor(ref SystemState state)
+    {
+        EntityQueryOptions options = EntityQueryOptions.IncludePrefab | EntityQueryOptions.IncludeDisabledEntities;
+        EntityQuery actorsWithMergedRigQuery = new EntityQueryBuilder(Allocator.Temp)
+            .WithAll<MergedRig>()
+            .WithOptions(options)
+            .Build(ref state);
+        NativeArray<Entity> actorEntities = actorsWithMergedRigQuery.ToEntityArray(Allocator.Temp);
+        NativeArray<MergedRig> mergedRigs = actorsWithMergedRigQuery.ToComponentDataArray<MergedRig>(Allocator.Temp);
+        for (int actorIndex = 0; actorIndex < actorEntities.Length; actorIndex++)
+        {
+            Entity bodyEntity = mergedRigs[actorIndex].visualRoot;
+            if (!state.EntityManager.Exists(bodyEntity)
+                || !state.EntityManager.HasComponent<MergedGroup>(bodyEntity)
+                || !state.EntityManager.HasComponent<Parent>(bodyEntity)
+                || state.EntityManager.GetComponentData<Parent>(bodyEntity).Value != actorEntities[actorIndex])
+                continue;
+
+            if (!state.EntityManager.HasComponent<VisualBillboard>(bodyEntity))
+                state.EntityManager.AddComponent<VisualBillboard>(bodyEntity);
+            // The knock-down topple was authored against the Visual object, which this body replaces.
+            if (state.EntityManager.HasComponent<FakeRagdollRig>(actorEntities[actorIndex]))
+            {
+                state.EntityManager.SetComponentData(actorEntities[actorIndex], new FakeRagdollRig { visual = bodyEntity });
+            }
+        }
+    }
+
+    // One design slot per colour region, read from the stripped piece the package names for that region.
+    private static void StampRegionDesignSlotsOnMergedGroups(ref SystemState state)
+    {
+        EntityQueryOptions options = EntityQueryOptions.IncludePrefab | EntityQueryOptions.IncludeDisabledEntities;
+        EntityQuery groupsWithoutRegionSlotsQuery = new EntityQueryBuilder(Allocator.Temp)
+            .WithAll<MergedGroup, MergedGroupColourRegionAnchor>()
+            .WithNone<MergedGroupRegionDesignSlot>()
+            .WithOptions(options)
+            .Build(ref state);
+        if (groupsWithoutRegionSlotsQuery.IsEmptyIgnoreFilter)
+            return;
+
+        NativeArray<Entity> groupEntities = groupsWithoutRegionSlotsQuery.ToEntityArray(Allocator.Temp);
+        for (int groupIndex = 0; groupIndex < groupEntities.Length; groupIndex++)
+        {
+            NativeArray<MergedGroupColourRegionAnchor> regionAnchors = state.EntityManager
+                .GetBuffer<MergedGroupColourRegionAnchor>(groupEntities[groupIndex], true)
+                .ToNativeArray(Allocator.Temp);
+            NativeArray<MergedGroupRegionDesignSlot> regionSlots =
+                new NativeArray<MergedGroupRegionDesignSlot>(regionAnchors.Length, Allocator.Temp);
+            for (int regionIndex = 0; regionIndex < regionAnchors.Length; regionIndex++)
+            {
+                Entity anchorPiece = regionAnchors[regionIndex].piece;
+                if (anchorPiece == Entity.Null || !state.EntityManager.HasComponent<BodyPartInfo>(anchorPiece))
+                    continue;
+
+                BodyPartInfo pieceInfo = state.EntityManager.GetComponentData<BodyPartInfo>(anchorPiece);
+                regionSlots[regionIndex] = new MergedGroupRegionDesignSlot
+                {
+                    unitPart = pieceInfo.unitPart,
+                    target = pieceInfo.target,
+                };
+            }
+
+            DynamicBuffer<MergedGroupRegionDesignSlot> slotBuffer =
+                state.EntityManager.AddBuffer<MergedGroupRegionDesignSlot>(groupEntities[groupIndex]);
+            slotBuffer.AddRange(regionSlots);
+        }
     }
 
     // The package names the stripped piece each group stands for; that piece still carries BodyPartInfo in the baking world.

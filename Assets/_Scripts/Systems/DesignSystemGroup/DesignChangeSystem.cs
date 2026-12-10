@@ -117,6 +117,23 @@ public partial struct DesignChangeSystem : ISystem
                     ref _baseTintLookup,
                     ref _secondaryTintLookup,
                     ref _tertiaryTintLookup);
+
+                BufferLookup<MergedGroupRegionDesignSlot> regionDesignSlotLookup = SystemAPI.GetBufferLookup<MergedGroupRegionDesignSlot>(true);
+                ComponentLookup<RegionTintsAProperty> regionTintsALookup = SystemAPI.GetComponentLookup<RegionTintsAProperty>(false);
+                ComponentLookup<RegionTintsBProperty> regionTintsBLookup = SystemAPI.GetComponentLookup<RegionTintsBProperty>(false);
+                ComponentLookup<RegionTintsCProperty> regionTintsCLookup = SystemAPI.GetComponentLookup<RegionTintsCProperty>(false);
+                ComponentLookup<RegionTintsDProperty> regionTintsDLookup = SystemAPI.GetComponentLookup<RegionTintsDProperty>(false);
+                DesignApplySystem.ApplyDesignColourToMergedGroupRegions(
+                    SystemAPI.GetBuffer<MergedGroupRef>(entity),
+                    persistedDesign.slots,
+                    palette,
+                    ref library.library.Value,
+                    ref colorLibrary.blob.Value,
+                    ref regionDesignSlotLookup,
+                    ref regionTintsALookup,
+                    ref regionTintsBLookup,
+                    ref regionTintsCLookup,
+                    ref regionTintsDLookup);
             }
 
             SystemAPI.SetComponentEnabled<ChangeDesignRequest>(entity, false);

@@ -10,6 +10,8 @@ namespace DotsAnimationToolkit.Editor
         public string nodePath = string.Empty; // from the rig's sourcePrefab root
 
         public int boneTargetIndex; // index into rig.targets of the target whose bone this piece rides; itself when the piece is a target
+
+        public int colourRegionIndex; // index into group.colourRegions; 0 when the group has none
     }
 
     /// <summary>A merge group that passed validation (A115, MV-D8 and MV-D17).</summary>

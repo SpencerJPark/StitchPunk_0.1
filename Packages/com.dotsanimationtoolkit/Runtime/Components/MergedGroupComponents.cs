@@ -102,6 +102,69 @@ namespace DotsAnimationToolkit
         public Entity piece;
     }
 
+    // Baking-world only, one per colour region in region order: a stripped piece of that region,
+    // so a game baker can read which of its own colours the region takes.
+    [BakingType]
+    [InternalBufferCapacity(0)]
+    public struct MergedGroupColourRegionAnchor : IBufferElementData
+    {
+        public Entity piece;
+    }
+
+    // One per colour region (one per texture in the group's sheet). x, y, z are the colours of the texture's
+    // three layers, each packed by PackedTintMath.Pack; w is 1 to tint the layers and 0 to draw the texture's own colours.
+    [MaterialProperty("_RegionTintsA")]
+    public struct RegionTintsAProperty : IComponentData
+    {
+        public float4 Value;
+    }
+
+    [MaterialProperty("_RegionTintsB")]
+    public struct RegionTintsBProperty : IComponentData
+    {
+        public float4 Value;
+    }
+
+    [MaterialProperty("_RegionTintsC")]
+    public struct RegionTintsCProperty : IComponentData
+    {
+        public float4 Value;
+    }
+
+    [MaterialProperty("_RegionTintsD")]
+    public struct RegionTintsDProperty : IComponentData
+    {
+        public float4 Value;
+    }
+
+    // Three layer colours fit one float each (8 bits a channel), so a region's tints cost one float4 an instance.
+    // Must match UnpackTint in Shaders/Nodes/ToolkitRegionLayers.hlsl.
+    public static class PackedTintMath
+    {
+        public const float White = 16777215f;
+        private const float DisplayGamma = 2.2f;
+
+        public static float Pack(float3 linearColour)
+        {
+            float3 displayColour = math.pow(math.saturate(linearColour), 1f / DisplayGamma);
+            float3 channelBytes = math.round(displayColour * 255f);
+            return channelBytes.x * 65536f + channelBytes.y * 256f + channelBytes.z;
+        }
+
+        public static float3 Unpack(float packedColour)
+        {
+            float redByte = math.floor(packedColour / 65536f);
+            float greenByte = math.floor((packedColour - redByte * 65536f) / 256f);
+            float blueByte = packedColour - redByte * 65536f - greenByte * 256f;
+            return math.pow(new float3(redByte, greenByte, blueByte) / 255f, DisplayGamma);
+        }
+
+        public static float4 UntintedRegion(bool tintLayers)
+        {
+            return new float4(White, White, White, tintLayers ? 1f : 0f);
+        }
+    }
+
     public struct MergedGroupRef : IBufferElementData
     {
         public Entity group;

@@ -18,6 +18,11 @@ namespace StitchPunk.Editor.ContentAuthoring
         private const int SheetPaddingPixels = 2;
         private const int SheetMaxSize = 2048;
 
+        // The filler body has no drawn art, so every piece gets a stand-in texture with the three layers a real
+        // garment sheet would have (whole piece, a centre stripe, a small disc). Real art replaces these cells.
+        private const int LayerCellSizeInTexels = 64;
+        private const int LayerMaskPixelsPerTexel = 4;
+
         private sealed class GarmentDefinition
         {
             public readonly string name;
@@ -30,16 +35,24 @@ namespace StitchPunk.Editor.ContentAuthoring
             }
         }
 
+        // UPS-D10: the body is one mesh and one draw. Each garment is a colour region of it, in this order
+        // (region 0 takes the material's main colour, the rest Region Colour B, C, D).
+        private const string BodyGroupName = "Body";
+
         private static readonly GarmentDefinition[] Garments =
         {
             new GarmentDefinition("Jacket", new string[]
             {
                 "Torso", "LeftJacket", "RightJacket", "RightJacketInside",
                 "LeftUpperArm", "LeftLowerArm", "RightUpperArm", "RightLowerArm",
+                // UPS-D12: the neck is part of the torso; the head rides the neck bone.
+                "Neck",
             }),
             new GarmentDefinition("Trousers", new string[]
             {
                 "Pelvis", "Belt", "LeftUpperLeg", "LeftLowerLeg", "RightUpperLeg", "RightLowerLeg",
+                // UPS-D11: the bulge is part of the trousers (the prefab node is spelled Buldge).
+                "Buldge",
             }),
             new GarmentDefinition("Feet", new string[] { "LeftFoot", "RightFoot" }),
             new GarmentDefinition("Hands", new string[] { "LeftHand", "RightHand" }),
@@ -82,10 +95,12 @@ namespace StitchPunk.Editor.ContentAuthoring
                 File.WriteAllText(SourcesJsonPath, JsonUtility.ToJson(record, true));
                 AssetDatabase.ImportAsset(SourcesJsonPath);
 
+                List<string> everyBodyPieceName = new List<string>();
                 for (int garmentIndex = 0; garmentIndex < Garments.Length; garmentIndex++)
                 {
-                    PackGarment(prefabRoot, Garments[garmentIndex], record);
+                    everyBodyPieceName.AddRange(Garments[garmentIndex].memberNames);
                 }
+                PackGarment(prefabRoot, new GarmentDefinition(BodyGroupName, everyBodyPieceName.ToArray()), record);
 
                 PrefabUtility.SaveAsPrefabAsset(prefabRoot, PrefabPath);
             }
@@ -173,17 +188,20 @@ namespace StitchPunk.Editor.ContentAuthoring
                 }
 
                 List<RigMergeGroup> groups = new List<RigMergeGroup>();
+                RigMergeGroup bodyGroup = new RigMergeGroup();
+                bodyGroup.displayName = BodyGroupName;
+                bodyGroup.material = AssetDatabase.LoadAssetAtPath<Material>(FillerFolder + "/" + BodyGroupName + ".mat");
+                if (bodyGroup.material == null)
+                {
+                    Debug.LogWarning("[CitizenFillerSheets] " + BodyGroupName + ": material missing, run the pack step first.");
+                }
+
                 for (int garmentIndex = 0; garmentIndex < Garments.Length; garmentIndex++)
                 {
                     GarmentDefinition garment = Garments[garmentIndex];
-                    RigMergeGroup group = new RigMergeGroup();
-                    group.displayName = garment.name;
-                    group.material = AssetDatabase.LoadAssetAtPath<Material>(FillerFolder + "/" + garment.name + ".mat");
-                    if (group.material == null)
-                    {
-                        Debug.LogWarning("[CitizenFillerSheets] " + garment.name + ": material missing, run the pack step first.");
-                    }
-
+                    RigMergeColourRegion region = new RigMergeColourRegion();
+                    region.displayName = garment.name;
+                    region.tintMode = RigMergeRegionTintMode.TintedLayers;
                     for (int memberIndex = 0; memberIndex < garment.memberNames.Length; memberIndex++)
                     {
                         Transform memberTransform = FindByName(prefabRoot.transform, garment.memberNames[memberIndex]);
@@ -196,18 +214,23 @@ namespace StitchPunk.Editor.ContentAuthoring
                         uint targetId;
                         if (targetIdByTransform.TryGetValue(memberTransform, out targetId))
                         {
-                            group.memberTargetIds.Add(targetId);
+                            bodyGroup.memberTargetIds.Add(targetId);
+                            region.memberTargetIds.Add(targetId);
                         }
                         else
                         {
-                            group.memberNodePaths.Add(AnimationUtility.CalculateTransformPath(memberTransform, prefabRoot.transform));
+                            string nodePath = AnimationUtility.CalculateTransformPath(memberTransform, prefabRoot.transform);
+                            bodyGroup.memberNodePaths.Add(nodePath);
+                            region.memberNodePaths.Add(nodePath);
                         }
                     }
 
-                    groups.Add(group);
-                    Debug.Log("[CitizenFillerSheets] " + garment.name + ": " + group.memberTargetIds.Count
-                        + " targets, " + group.memberNodePaths.Count + " non-target pieces");
+                    bodyGroup.colourRegions.Add(region);
+                    Debug.Log("[CitizenFillerSheets] region " + garment.name + ": " + region.memberTargetIds.Count
+                        + " targets, " + region.memberNodePaths.Count + " non-target pieces");
                 }
+
+                groups.Add(bodyGroup);
 
                 rig.mergeGroups = groups;
             }
@@ -277,13 +300,12 @@ namespace StitchPunk.Editor.ContentAuthoring
             Texture2D[] copies = new Texture2D[members.Count];
             for (int memberIndex = 0; memberIndex < members.Count; memberIndex++)
             {
-                Material memberMaterial = members[memberIndex].originalMaterial;
-                Texture memberTexture = memberMaterial != null ? memberMaterial.mainTexture : null;
-                copies[memberIndex] = CopyTextureReadable(memberTexture);
+                copies[memberIndex] = BuildStandInLayerTexture();
             }
 
-            Texture2D packedSheet = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
+            Texture2D packedSheet = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
             Rect[] rects = packedSheet.PackTextures(copies, SheetPaddingPixels, SheetMaxSize, false);
+            FillBetweenCellsWithSolidFirstLayer(packedSheet, rects);
             string sheetPath = FillerFolder + "/" + garment.name + "_Sheet.png";
             File.WriteAllBytes(sheetPath, packedSheet.EncodeToPNG());
             Object.DestroyImmediate(packedSheet);
@@ -293,7 +315,7 @@ namespace StitchPunk.Editor.ContentAuthoring
             }
 
             AssetDatabase.ImportAsset(sheetPath, ImportAssetOptions.ForceUpdate);
-            ConfigureSheetImporter(sheetPath, FirstMemberTextureImporter(members));
+            ConfigureSheetImporter(sheetPath);
             Texture2D sheetTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(sheetPath);
 
             Material garmentMaterial = WriteGarmentMaterial(garment.name, sourceMaterial, sheetTexture);
@@ -308,6 +330,82 @@ namespace StitchPunk.Editor.ContentAuthoring
                 packed.memberTransform.GetComponent<MeshFilter>().sharedMesh = savedMesh;
                 packed.memberTransform.GetComponent<MeshRenderer>().sharedMaterial = garmentMaterial;
             }
+        }
+
+        // Channels as the Region Layers shader node reads them: R, G, B are the three layers and A the outline,
+        // each a distance field with 0.5 on the edge.
+        private static Texture2D BuildStandInLayerTexture()
+        {
+            int maskSize = LayerCellSizeInTexels * LayerMaskPixelsPerTexel;
+            byte[] wholePieceMask = new byte[maskSize * maskSize];
+            byte[] stripeMask = new byte[maskSize * maskSize];
+            byte[] discMask = new byte[maskSize * maskSize];
+            float discRadius = maskSize * 0.14f;
+            Vector2 discCentre = new Vector2(maskSize * 0.5f, maskSize * 0.74f);
+            for (int pixelY = 0; pixelY < maskSize; pixelY++)
+            {
+                for (int pixelX = 0; pixelX < maskSize; pixelX++)
+                {
+                    int pixelIndex = pixelY * maskSize + pixelX;
+                    wholePieceMask[pixelIndex] = 255;
+                    bool insideStripe = pixelX > maskSize * 0.38f && pixelX < maskSize * 0.62f;
+                    stripeMask[pixelIndex] = insideStripe ? (byte)255 : (byte)0;
+                    bool insideDisc = Vector2.Distance(new Vector2(pixelX, pixelY), discCentre) < discRadius;
+                    discMask[pixelIndex] = insideDisc ? (byte)255 : (byte)0;
+                }
+            }
+
+            Vector2Int oneCell = new Vector2Int(1, 1);
+            byte[] firstLayer = DotsAnimationToolkit.Editor.SignedDistanceFieldMath.BuildDistanceFieldChannel(
+                wholePieceMask, maskSize, maskSize, oneCell, LayerMaskPixelsPerTexel);
+            byte[] secondLayer = DotsAnimationToolkit.Editor.SignedDistanceFieldMath.BuildDistanceFieldChannel(
+                stripeMask, maskSize, maskSize, oneCell, LayerMaskPixelsPerTexel);
+            byte[] thirdLayer = DotsAnimationToolkit.Editor.SignedDistanceFieldMath.BuildDistanceFieldChannel(
+                discMask, maskSize, maskSize, oneCell, LayerMaskPixelsPerTexel);
+
+            Color32[] texels = new Color32[LayerCellSizeInTexels * LayerCellSizeInTexels];
+            for (int texelIndex = 0; texelIndex < texels.Length; texelIndex++)
+            {
+                texels[texelIndex] = new Color32(firstLayer[texelIndex], secondLayer[texelIndex], thirdLayer[texelIndex], firstLayer[texelIndex]);
+            }
+            Texture2D layerTexture = new Texture2D(LayerCellSizeInTexels, LayerCellSizeInTexels, TextureFormat.RGBA32, false, true);
+            layerTexture.SetPixels32(texels);
+            layerTexture.Apply(false);
+            return layerTexture;
+        }
+
+        // Padding left empty would read as an outline edge in the small mips and thin every piece at a distance.
+        private static void FillBetweenCellsWithSolidFirstLayer(Texture2D packedSheet, Rect[] cellRects)
+        {
+            int sheetWidth = packedSheet.width;
+            int sheetHeight = packedSheet.height;
+            bool[] insideSomeCell = new bool[sheetWidth * sheetHeight];
+            for (int rectIndex = 0; rectIndex < cellRects.Length; rectIndex++)
+            {
+                int minimumX = Mathf.RoundToInt(cellRects[rectIndex].xMin * sheetWidth);
+                int maximumX = Mathf.RoundToInt(cellRects[rectIndex].xMax * sheetWidth);
+                int minimumY = Mathf.RoundToInt(cellRects[rectIndex].yMin * sheetHeight);
+                int maximumY = Mathf.RoundToInt(cellRects[rectIndex].yMax * sheetHeight);
+                for (int texelY = minimumY; texelY < maximumY; texelY++)
+                {
+                    for (int texelX = minimumX; texelX < maximumX; texelX++)
+                    {
+                        insideSomeCell[texelY * sheetWidth + texelX] = true;
+                    }
+                }
+            }
+
+            Color32[] sheetTexels = packedSheet.GetPixels32();
+            Color32 solidFirstLayer = new Color32(255, 0, 0, 255);
+            for (int texelIndex = 0; texelIndex < sheetTexels.Length; texelIndex++)
+            {
+                if (!insideSomeCell[texelIndex])
+                {
+                    sheetTexels[texelIndex] = solidFirstLayer;
+                }
+            }
+            packedSheet.SetPixels32(sheetTexels);
+            packedSheet.Apply(false);
         }
 
         private static Material WriteGarmentMaterial(string garmentName, Material sourceMaterial, Texture2D sheetTexture)
@@ -406,54 +504,8 @@ namespace StitchPunk.Editor.ContentAuthoring
             return false;
         }
 
-        private static Texture2D CopyTextureReadable(Texture source)
-        {
-            if (source == null)
-            {
-                Texture2D white = new Texture2D(4, 4, TextureFormat.RGBA32, false, false);
-                Color32[] whitePixels = new Color32[16];
-                for (int pixelIndex = 0; pixelIndex < whitePixels.Length; pixelIndex++)
-                {
-                    whitePixels[pixelIndex] = new Color32(255, 255, 255, 255);
-                }
-                white.SetPixels32(whitePixels);
-                white.Apply();
-                return white;
-            }
-
-            RenderTexture previousActive = RenderTexture.active;
-            RenderTexture temporary = RenderTexture.GetTemporary(source.width, source.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            Graphics.Blit(source, temporary);
-            RenderTexture.active = temporary;
-            Texture2D copy = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false, false);
-            copy.ReadPixels(new Rect(0, 0, source.width, source.height), 0, 0);
-            copy.Apply();
-            RenderTexture.active = previousActive;
-            RenderTexture.ReleaseTemporary(temporary);
-            return copy;
-        }
-
-        private static TextureImporter FirstMemberTextureImporter(List<PackedMember> members)
-        {
-            for (int memberIndex = 0; memberIndex < members.Count; memberIndex++)
-            {
-                Material memberMaterial = members[memberIndex].originalMaterial;
-                if (memberMaterial == null || memberMaterial.mainTexture == null)
-                {
-                    continue;
-                }
-                string texturePath = AssetDatabase.GetAssetPath(memberMaterial.mainTexture);
-                TextureImporter importer = AssetImporter.GetAtPath(texturePath) as TextureImporter;
-                if (importer != null)
-                {
-                    return importer;
-                }
-                return null;
-            }
-            return null;
-        }
-
-        private static void ConfigureSheetImporter(string sheetPath, TextureImporter sourceImporter)
+        // A layered sheet is data, not colour: no gamma, no compression (it eats the distance field's edge).
+        private static void ConfigureSheetImporter(string sheetPath)
         {
             TextureImporter sheetImporter = AssetImporter.GetAtPath(sheetPath) as TextureImporter;
             if (sheetImporter == null)
@@ -461,20 +513,13 @@ namespace StitchPunk.Editor.ContentAuthoring
                 return;
             }
 
-            if (sourceImporter != null)
-            {
-                sheetImporter.textureType = sourceImporter.textureType;
-                sheetImporter.sRGBTexture = sourceImporter.sRGBTexture;
-                sheetImporter.alphaIsTransparency = sourceImporter.alphaIsTransparency;
-                sheetImporter.filterMode = sourceImporter.filterMode;
-                sheetImporter.mipmapEnabled = sourceImporter.mipmapEnabled;
-                sheetImporter.wrapMode = sourceImporter.wrapMode;
-                sheetImporter.textureCompression = sourceImporter.textureCompression;
-            }
-            else
-            {
-                sheetImporter.alphaIsTransparency = true;
-            }
+            sheetImporter.textureType = TextureImporterType.Default;
+            sheetImporter.sRGBTexture = false;
+            sheetImporter.alphaIsTransparency = false;
+            sheetImporter.filterMode = FilterMode.Bilinear;
+            sheetImporter.mipmapEnabled = true;
+            sheetImporter.wrapMode = TextureWrapMode.Clamp;
+            sheetImporter.textureCompression = TextureImporterCompression.Uncompressed;
             sheetImporter.maxTextureSize = SheetMaxSize;
             sheetImporter.SaveAndReimport();
         }

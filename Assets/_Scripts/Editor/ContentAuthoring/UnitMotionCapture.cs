@@ -285,6 +285,11 @@ namespace StitchPunk.Editor.ContentAuthoring
         private static void WritePlaybackForCell(int clipIndex, int cellIndex)
         {
             EntityManager entityManager = captureWorld.EntityManager;
+            // A unit the game camera cannot see stops animating: its head would freeze while the baked body plays on.
+            if (entityManager.HasComponent<AnimVisible>(unitRoot))
+            {
+                entityManager.SetComponentEnabled<AnimVisible>(unitRoot, true);
+            }
             DynamicBuffer<PlaybackLayer> layerBuffer = entityManager.GetBuffer<PlaybackLayer>(unitRoot);
             ref ClipBlob clipBlob = ref registry.Value.clips[clipIndex];
             float clipTime = clipBlob.duration * cellIndex / CellCount;
@@ -355,6 +360,26 @@ namespace StitchPunk.Editor.ContentAuthoring
         {
             public Entity partEntity;
             public float4 tintValue;
+            public bool hasColourRegions;
+            public float4 regionTintsA;
+            public float4 regionTintsB;
+            public float4 regionTintsC;
+            public float4 regionTintsD;
+        }
+
+        // Every layer of every texture gets its own hue, so a layer that takes the wrong tint shows at a glance.
+        private static float4 DebugRegionTints(int regionIndex, float tintLayersFlag)
+        {
+            float4 regionTints = new float4(0f, 0f, 0f, tintLayersFlag);
+            for (int layerIndex = 0; layerIndex < 3; layerIndex++)
+            {
+                float hue = (regionIndex * 3 + layerIndex) / 12f;
+                float brightness = layerIndex == 0 ? 0.95f : (layerIndex == 1 ? 0.55f : 1f);
+                float saturation = layerIndex == 2 ? 0.35f : 0.8f;
+                Color layerColour = Color.HSVToRGB(hue, saturation, brightness).linear;
+                regionTints[layerIndex] = PackedTintMath.Pack(new float3(layerColour.r, layerColour.g, layerColour.b));
+            }
+            return regionTints;
         }
 
         private static List<OriginalTint> originalTints;
@@ -388,13 +413,31 @@ namespace StitchPunk.Editor.ContentAuthoring
                 float hue = (nameHash % 360u) / 360f;
                 float brightness = 0.55f + 0.4f * ((nameHash >> 9) % 4u) / 3f;
                 Color debugColor = Color.HSVToRGB(hue, 0.85f, brightness);
-                originalTints.Add(new OriginalTint
+                OriginalTint originalTint = new OriginalTint
                 {
                     partEntity = partEntity,
                     tintValue = entityManager.GetComponentData<BodyPartTint>(partEntity).Value,
-                });
-                entityManager.SetComponentData(
-                    partEntity, new BodyPartTint { Value = new float4(debugColor.r, debugColor.g, debugColor.b, 1f) });
+                };
+                float4 mainDebugColour = new float4(debugColor.r, debugColor.g, debugColor.b, 1f);
+                if (entityManager.HasComponent<RegionTintsAProperty>(partEntity)
+                    && entityManager.HasComponent<RegionTintsBProperty>(partEntity)
+                    && entityManager.HasComponent<RegionTintsCProperty>(partEntity)
+                    && entityManager.HasComponent<RegionTintsDProperty>(partEntity))
+                {
+                    originalTint.hasColourRegions = true;
+                    originalTint.regionTintsA = entityManager.GetComponentData<RegionTintsAProperty>(partEntity).Value;
+                    originalTint.regionTintsB = entityManager.GetComponentData<RegionTintsBProperty>(partEntity).Value;
+                    originalTint.regionTintsC = entityManager.GetComponentData<RegionTintsCProperty>(partEntity).Value;
+                    originalTint.regionTintsD = entityManager.GetComponentData<RegionTintsDProperty>(partEntity).Value;
+                    // The overall tint stays white so the layer colours read true.
+                    mainDebugColour = new float4(1f, 1f, 1f, 1f);
+                    entityManager.SetComponentData(partEntity, new RegionTintsAProperty { Value = DebugRegionTints(0, originalTint.regionTintsA.w) });
+                    entityManager.SetComponentData(partEntity, new RegionTintsBProperty { Value = DebugRegionTints(1, originalTint.regionTintsB.w) });
+                    entityManager.SetComponentData(partEntity, new RegionTintsCProperty { Value = DebugRegionTints(2, originalTint.regionTintsC.w) });
+                    entityManager.SetComponentData(partEntity, new RegionTintsDProperty { Value = DebugRegionTints(3, originalTint.regionTintsD.w) });
+                }
+                originalTints.Add(originalTint);
+                entityManager.SetComponentData(partEntity, new BodyPartTint { Value = mainDebugColour });
             }
 
             linkedEntities.Dispose();
@@ -416,6 +459,13 @@ namespace StitchPunk.Editor.ContentAuthoring
                 {
                     entityManager.SetComponentData(
                         originalTint.partEntity, new BodyPartTint { Value = originalTint.tintValue });
+                    if (originalTint.hasColourRegions)
+                    {
+                        entityManager.SetComponentData(originalTint.partEntity, new RegionTintsAProperty { Value = originalTint.regionTintsA });
+                        entityManager.SetComponentData(originalTint.partEntity, new RegionTintsBProperty { Value = originalTint.regionTintsB });
+                        entityManager.SetComponentData(originalTint.partEntity, new RegionTintsCProperty { Value = originalTint.regionTintsC });
+                        entityManager.SetComponentData(originalTint.partEntity, new RegionTintsDProperty { Value = originalTint.regionTintsD });
+                    }
                 }
             }
 
@@ -432,6 +482,10 @@ namespace StitchPunk.Editor.ContentAuthoring
             if (worldAlive && originalLayers != null)
             {
                 EntityManager entityManager = captureWorld.EntityManager;
+                if (entityManager.Exists(unitRoot) && entityManager.HasComponent<AnimVisible>(unitRoot))
+                {
+                    entityManager.SetComponentEnabled<AnimVisible>(unitRoot, animVisibleWasEnabled);
+                }
                 if (entityManager.Exists(unitRoot) && entityManager.HasBuffer<PlaybackLayer>(unitRoot))
                 {
                     DynamicBuffer<PlaybackLayer> layerBuffer = entityManager.GetBuffer<PlaybackLayer>(unitRoot);

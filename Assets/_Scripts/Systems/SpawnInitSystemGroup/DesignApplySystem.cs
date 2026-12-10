@@ -20,6 +20,11 @@ public partial struct DesignApplySystem : ISystem
     private ComponentLookup<BodyPartSecondaryTint>   _secondaryTintLookup;
     private ComponentLookup<BodyPartTertiaryTint>    _tertiaryTintLookup;
     private ComponentLookup<MergedGroupDesignSlot>   _groupDesignSlotLookup;
+    private BufferLookup<MergedGroupRegionDesignSlot> _regionDesignSlotLookup;
+    private ComponentLookup<RegionTintsAProperty>    _regionTintsALookup;
+    private ComponentLookup<RegionTintsBProperty>    _regionTintsBLookup;
+    private ComponentLookup<RegionTintsCProperty>    _regionTintsCLookup;
+    private ComponentLookup<RegionTintsDProperty>    _regionTintsDLookup;
     private ComponentLookup<PersistedDesign>         _persistedDesignLookup;
     private ComponentLookup<CharacterPalette>        _paletteLookup;
 
@@ -34,6 +39,11 @@ public partial struct DesignApplySystem : ISystem
         _secondaryTintLookup = state.GetComponentLookup<BodyPartSecondaryTint>(false);
         _tertiaryTintLookup  = state.GetComponentLookup<BodyPartTertiaryTint>(false);
         _groupDesignSlotLookup = state.GetComponentLookup<MergedGroupDesignSlot>(true);
+        _regionDesignSlotLookup = state.GetBufferLookup<MergedGroupRegionDesignSlot>(true);
+        _regionTintsALookup = state.GetComponentLookup<RegionTintsAProperty>(false);
+        _regionTintsBLookup = state.GetComponentLookup<RegionTintsBProperty>(false);
+        _regionTintsCLookup = state.GetComponentLookup<RegionTintsCProperty>(false);
+        _regionTintsDLookup = state.GetComponentLookup<RegionTintsDProperty>(false);
         _persistedDesignLookup = state.GetComponentLookup<PersistedDesign>(true);
         _paletteLookup         = state.GetComponentLookup<CharacterPalette>(true);
     }
@@ -79,6 +89,11 @@ public partial struct DesignApplySystem : ISystem
         }
 
         _groupDesignSlotLookup.Update(ref state);
+        _regionDesignSlotLookup.Update(ref state);
+        _regionTintsALookup.Update(ref state);
+        _regionTintsBLookup.Update(ref state);
+        _regionTintsCLookup.Update(ref state);
+        _regionTintsDLookup.Update(ref state);
         foreach ((DynamicBuffer<MergedGroupRef> mergedGroups, RefRO<UnitDesignRef> unitDesignRef) in
             SystemAPI.Query<DynamicBuffer<MergedGroupRef>, RefRO<UnitDesignRef>>()
                 .WithAll<NewlySpawned>())
@@ -97,6 +112,87 @@ public partial struct DesignApplySystem : ISystem
                 ref _baseTintLookup,
                 ref _secondaryTintLookup,
                 ref _tertiaryTintLookup);
+            ApplyDesignColourToMergedGroupRegions(
+                mergedGroups,
+                _persistedDesignLookup[designEntity].slots,
+                _paletteLookup[designEntity],
+                ref library.library.Value,
+                ref colorLibrary.blob.Value,
+                ref _regionDesignSlotLookup,
+                ref _regionTintsALookup,
+                ref _regionTintsBLookup,
+                ref _regionTintsCLookup,
+                ref _regionTintsDLookup);
+        }
+    }
+
+    // Each region is one texture: its three layers take the matched design's primary, secondary and tertiary colour.
+    // BodyPartTint stays the tint over the whole body.
+    public static void ApplyDesignColourToMergedGroupRegions(
+        in DynamicBuffer<MergedGroupRef> mergedGroups,
+        in FixedList512Bytes<DesignSlot> slots,
+        in CharacterPalette palette,
+        ref PartLibraryBlob library,
+        ref ColorPaletteLibraryBlob colorLibrary,
+        ref BufferLookup<MergedGroupRegionDesignSlot> regionDesignSlotLookup,
+        ref ComponentLookup<RegionTintsAProperty> regionTintsALookup,
+        ref ComponentLookup<RegionTintsBProperty> regionTintsBLookup,
+        ref ComponentLookup<RegionTintsCProperty> regionTintsCLookup,
+        ref ComponentLookup<RegionTintsDProperty> regionTintsDLookup)
+    {
+        PartPaletteSlot clothingSlot = new PartPaletteSlot
+        {
+            palette = ColorPaletteType.Shirts,
+            minColorIndex = 0,
+            maxColorIndex = short.MaxValue,
+            useAlternateColor = false,
+        };
+        bool hasClothingColor = DesignApplyUtil.ResolveColor(ref colorLibrary, palette, clothingSlot, out float4 clothingColor);
+
+        for (int groupIndex = 0; groupIndex < mergedGroups.Length; groupIndex++)
+        {
+            Entity groupEntity = mergedGroups[groupIndex].group;
+            if (!regionDesignSlotLookup.HasBuffer(groupEntity) || !regionTintsALookup.HasComponent(groupEntity)
+                || !regionTintsBLookup.HasComponent(groupEntity) || !regionTintsCLookup.HasComponent(groupEntity)
+                || !regionTintsDLookup.HasComponent(groupEntity))
+                continue;
+
+            DynamicBuffer<MergedGroupRegionDesignSlot> regionSlots = regionDesignSlotLookup[groupEntity];
+            for (int regionIndex = 0; regionIndex < regionSlots.Length && regionIndex < 4; regionIndex++)
+            {
+                MergedGroupRegionDesignSlot regionSlot = regionSlots[regionIndex];
+                float4 regionTints = regionTintsALookup[groupEntity].Value;
+                if (regionIndex == 1) regionTints = regionTintsBLookup[groupEntity].Value;
+                else if (regionIndex == 2) regionTints = regionTintsCLookup[groupEntity].Value;
+                else if (regionIndex == 3) regionTints = regionTintsDLookup[groupEntity].Value;
+
+                // A region with no design part of its own still takes the unit's clothing colour on its first layer.
+                if (hasClothingColor)
+                    regionTints.x = PackedTintMath.Pack(clothingColor.xyz);
+
+                int defIndex = (int)regionSlot.unitPart;
+                if (regionSlot.unitPart != UnitPartId.None && defIndex >= 0 && defIndex < library.parts.Length)
+                {
+                    ref PartDef def = ref library.parts[defIndex];
+                    FixedString32Bytes tag = DesignApplyUtil.GetTag(palette.groups, def.group);
+                    int offset = DesignApplyUtil.GetShapeIndex(slots, (int)regionSlot.target);
+                    DesignApplyUtil.SliceAtOffset(ref def, tag, offset, out int matchedDesignIndex);
+                    if (matchedDesignIndex >= 0 && matchedDesignIndex < def.designs.Length)
+                    {
+                        if (DesignApplyUtil.ResolveColor(ref colorLibrary, palette, def.designs[matchedDesignIndex].primaryColor, out float4 primaryColor))
+                            regionTints.x = PackedTintMath.Pack(primaryColor.xyz);
+                        if (DesignApplyUtil.ResolveColor(ref colorLibrary, palette, def.designs[matchedDesignIndex].secondaryColor, out float4 secondaryColor))
+                            regionTints.y = PackedTintMath.Pack(secondaryColor.xyz);
+                        if (DesignApplyUtil.ResolveColor(ref colorLibrary, palette, def.designs[matchedDesignIndex].tertiaryColor, out float4 tertiaryColor))
+                            regionTints.z = PackedTintMath.Pack(tertiaryColor.xyz);
+                    }
+                }
+
+                if (regionIndex == 0) regionTintsALookup[groupEntity] = new RegionTintsAProperty { Value = regionTints };
+                else if (regionIndex == 1) regionTintsBLookup[groupEntity] = new RegionTintsBProperty { Value = regionTints };
+                else if (regionIndex == 2) regionTintsCLookup[groupEntity] = new RegionTintsCProperty { Value = regionTints };
+                else regionTintsDLookup[groupEntity] = new RegionTintsDProperty { Value = regionTints };
+            }
         }
     }
 

@@ -129,5 +129,42 @@ namespace DotsAnimationToolkit.Tests.EditMode
             Assert.AreEqual(new Vector3(1f, 0f, 0f), (Vector3)restMatrices[0].GetColumn(3));
             Assert.AreEqual(new Vector3(0f, 2f, 0.5f), (Vector3)restMatrices[1].GetColumn(3));
         }
+
+        // Fails if the builder drops the per-piece colour region index or writes it to the wrong vertices.
+        [Test]
+        public void GroupWithColourRegionsWritesEachPiecesRegionIntoTheFourthUvChannel()
+        {
+            ResolvedMergeGroup resolvedGroup = BuildGroup(0, 1);
+            resolvedGroup.group = new RigMergeGroup();
+            resolvedGroup.group.colourRegions.Add(new RigMergeColourRegion { displayName = "First" });
+            resolvedGroup.group.colourRegions.Add(new RigMergeColourRegion { displayName = "Second" });
+            resolvedGroup.pieces[0].colourRegionIndex = 0;
+            resolvedGroup.pieces[1].colourRegionIndex = 1;
+            Matrix4x4[] restMatrices;
+            string failureReason;
+            Assert.IsTrue(MergeGroupMeshBuilder.TryBuild(rig, resolvedGroup, builtMesh, out restMatrices, out failureReason), failureReason);
+            List<Vector4> colourRegionChannel = new List<Vector4>();
+            builtMesh.GetUVs(3, colourRegionChannel);
+            Assert.AreEqual(builtMesh.vertexCount, colourRegionChannel.Count);
+            Assert.AreEqual(8, colourRegionChannel.Count);
+            for (int vertexIndex = 0; vertexIndex < colourRegionChannel.Count; vertexIndex++)
+            {
+                Assert.AreEqual(vertexIndex < 4 ? 0f : 1f, colourRegionChannel[vertexIndex].x);
+            }
+        }
+
+        // Fails if a group with no colour regions starts writing a UV3 channel the shader would then read.
+        [Test]
+        public void GroupWithoutColourRegionsWritesNoFourthUvChannel()
+        {
+            ResolvedMergeGroup resolvedGroup = BuildGroup(0, 1);
+            resolvedGroup.group = new RigMergeGroup();
+            Matrix4x4[] restMatrices;
+            string failureReason;
+            Assert.IsTrue(MergeGroupMeshBuilder.TryBuild(rig, resolvedGroup, builtMesh, out restMatrices, out failureReason), failureReason);
+            List<Vector4> colourRegionChannel = new List<Vector4>();
+            builtMesh.GetUVs(3, colourRegionChannel);
+            Assert.AreEqual(0, colourRegionChannel.Count);
+        }
     }
 }

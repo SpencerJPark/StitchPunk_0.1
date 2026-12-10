@@ -231,6 +231,58 @@ namespace DotsAnimationToolkit.Authoring
 
         // Pieces that are not rig targets; each rides its nearest target ancestor's bone.
         public List<string> memberNodePaths = new List<string>();
+
+        // Parts of the one mesh that take their own colour (jacket, trousers, skin). Empty = the whole group is one colour.
+        // A piece listed in no region belongs to the first.
+        public List<RigMergeColourRegion> colourRegions = new List<RigMergeColourRegion>();
+
+        public const int MaximumColourRegionCount = 4;
+
+        public int ColourRegionIndexOfTarget(uint targetStableId)
+        {
+            for (int regionIndex = 0; colourRegions != null && regionIndex < colourRegions.Count; regionIndex++)
+            {
+                if (colourRegions[regionIndex].memberTargetIds.Contains(targetStableId))
+                {
+                    return regionIndex;
+                }
+            }
+            return 0;
+        }
+
+        public int ColourRegionIndexOfNodePath(string nodePath)
+        {
+            for (int regionIndex = 0; colourRegions != null && regionIndex < colourRegions.Count; regionIndex++)
+            {
+                if (colourRegions[regionIndex].memberNodePaths.Contains(nodePath))
+                {
+                    return regionIndex;
+                }
+            }
+            return 0;
+        }
+    }
+
+    public enum RigMergeRegionTintMode
+    {
+        // Drawn with the colours painted in the texture.
+        TextureColours = 0,
+        // The texture holds three shapes as distance fields (R, G, B; A is the outline); each takes its own tint.
+        TintedLayers = 1,
+    }
+
+    /// <summary>The pieces of a merge group that share one texture and its tints (A117).</summary>
+    [Serializable]
+    public sealed class RigMergeColourRegion
+    {
+        public string displayName = string.Empty;
+
+        [Tooltip("Texture Colours draws what is painted. Tinted Layers recolours the texture's three layers per character.")]
+        public RigMergeRegionTintMode tintMode = RigMergeRegionTintMode.TextureColours;
+
+        public List<uint> memberTargetIds = new List<uint>();
+
+        public List<string> memberNodePaths = new List<string>();
     }
 
     /// <summary>

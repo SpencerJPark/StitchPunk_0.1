@@ -45,7 +45,16 @@ namespace DotsAnimationToolkit.Authoring
             }
 
             Transform parentNode = ResolveMergedRootParentNode(authoring, rig, layout, boneNodes);
-            Entity mergedRootEntity = CreateMergedRootEntity(baker, authoring, parentNode);
+
+            // One merged mesh needs no separate root to hold several together: the mesh's own entity is the root.
+            int vatGroupCount = 0;
+            for (int groupIndex = 0; groupIndex < layout.groups.Count; groupIndex++)
+            {
+                vatGroupCount += layout.groups[groupIndex].isPlain ? 0 : 1;
+            }
+            bool bodyIsVisualRoot = vatGroupCount == 1;
+            bool bodyHangsFromActor = bodyIsVisualRoot && authoring.mergedBodyHangsFromActor;
+            Entity mergedRootEntity = bodyIsVisualRoot ? Entity.Null : CreateMergedRootEntity(baker, authoring, parentNode);
 
             DynamicBuffer<MergedGroupRef> groupRefs = baker.AddBuffer<MergedGroupRef>(actorEntity);
             for (int groupIndex = 0; groupIndex < layout.groups.Count; groupIndex++)
@@ -59,8 +68,23 @@ namespace DotsAnimationToolkit.Authoring
                 {
                     continue;
                 }
-                Entity groupEntity = CreateVatGroupEntity(baker, actorEntity, authoring, rig, registry, group, mergedRootEntity);
+                Entity groupParentEntity = mergedRootEntity;
+                if (bodyIsVisualRoot)
+                {
+                    groupParentEntity = bodyHangsFromActor ? actorEntity : baker.GetEntity(parentNode, TransformUsageFlags.Dynamic);
+                }
+                Entity groupEntity = CreateVatGroupEntity(baker, actorEntity, authoring, rig, registry, group, groupParentEntity);
                 groupRefs.Add(new MergedGroupRef { group = groupEntity });
+                if (bodyIsVisualRoot)
+                {
+                    mergedRootEntity = groupEntity;
+                    if (!bodyHangsFromActor)
+                    {
+                        // Same cancel the separate root carried: the mesh is in actor space, its parent may not be.
+                        Matrix4x4 parentInActorSpace = authoring.transform.worldToLocalMatrix * parentNode.localToWorldMatrix;
+                        baker.AddComponent(groupEntity, new PostTransformMatrix { Value = ToFloat4x4(parentInActorSpace.inverse) });
+                    }
+                }
             }
 
             BlobAssetReference<MergedRigBlob> blob = BuildBlob(layout, rig, registry);
@@ -68,8 +92,19 @@ namespace DotsAnimationToolkit.Authoring
             baker.AddComponent(actorEntity, new MergedRig { Value = blob, visualRoot = mergedRootEntity });
             baker.AddComponent(actorEntity, new ActorPoseRow { row = MergedPose.NoPoseRow });
 
-            BakeStripAndFollowers(baker, actorEntity, authoring, rig, layout, boneIndexByNodePath, mergedRootEntity);
+            BakeStripAndFollowers(
+                baker, actorEntity, authoring, rig, layout, boneIndexByNodePath, mergedRootEntity, bodyHangsFromActor ? parentNode : null);
             return layout;
+        }
+
+        // The body hangs from the actor, so the objects that used to sit between them hold nothing an entity is needed for.
+        private static void StripEmptyObjectsBetweenActorAndBody(
+            Baker<ActorAuthoring> baker, DynamicBuffer<MergedPieceStrip> strips, Transform actorRoot, Transform formerBodyParent)
+        {
+            for (Transform node = formerBodyParent; node != null && node != actorRoot; node = node.parent)
+            {
+                strips.Add(new MergedPieceStrip { piece = baker.GetEntity(node, TransformUsageFlags.None) });
+            }
         }
 
         // A bone of a VAT group, or a plain group's member other than its anchor.
@@ -286,7 +321,51 @@ namespace DotsAnimationToolkit.Authoring
                 request.lightProbeUsage = anchorRenderer.lightProbeUsage;
             }
             baker.AddComponent(entity, request);
+            AddColourRegions(baker, entity, authoring, rig, group.group);
             return entity;
+        }
+
+        // A group with colour regions gets one colour per region; the first region keeps the material's own main colour.
+        private static void AddColourRegions(
+            Baker<ActorAuthoring> baker, Entity groupEntity, ActorAuthoring authoring, RigAsset rig, RigMergeGroup mergeGroup)
+        {
+            if (mergeGroup.colourRegions == null || mergeGroup.colourRegions.Count == 0)
+            {
+                return;
+            }
+
+            baker.AddComponent(groupEntity, new RegionTintsAProperty { Value = UntintedRegionAt(mergeGroup, 0) });
+            baker.AddComponent(groupEntity, new RegionTintsBProperty { Value = UntintedRegionAt(mergeGroup, 1) });
+            baker.AddComponent(groupEntity, new RegionTintsCProperty { Value = UntintedRegionAt(mergeGroup, 2) });
+            baker.AddComponent(groupEntity, new RegionTintsDProperty { Value = UntintedRegionAt(mergeGroup, 3) });
+
+            DynamicBuffer<MergedGroupColourRegionAnchor> regionAnchors = baker.AddBuffer<MergedGroupColourRegionAnchor>(groupEntity);
+            int regionCount = math.min(mergeGroup.colourRegions.Count, RigMergeGroup.MaximumColourRegionCount);
+            for (int regionIndex = 0; regionIndex < regionCount; regionIndex++)
+            {
+                RigMergeColourRegion region = mergeGroup.colourRegions[regionIndex];
+                Transform anchorNode = null;
+                for (int memberIndex = 0; anchorNode == null && memberIndex < region.memberTargetIds.Count; memberIndex++)
+                {
+                    MeshRenderer memberRenderer = FindAnchorRenderer(authoring, rig, region.memberTargetIds[memberIndex]);
+                    anchorNode = memberRenderer != null ? memberRenderer.transform : null;
+                }
+                for (int pathIndex = 0; anchorNode == null && pathIndex < region.memberNodePaths.Count; pathIndex++)
+                {
+                    anchorNode = FindNode(authoring.transform, region.memberNodePaths[pathIndex]);
+                }
+                regionAnchors.Add(new MergedGroupColourRegionAnchor
+                {
+                    piece = anchorNode != null ? baker.GetEntity(anchorNode, TransformUsageFlags.None) : Entity.Null
+                });
+            }
+        }
+
+        private static float4 UntintedRegionAt(RigMergeGroup mergeGroup, int regionIndex)
+        {
+            bool tintLayers = regionIndex < mergeGroup.colourRegions.Count
+                && mergeGroup.colourRegions[regionIndex].tintMode == RigMergeRegionTintMode.TintedLayers;
+            return PackedTintMath.UntintedRegion(tintLayers);
         }
 
         private static MeshRenderer FindAnchorRenderer(ActorAuthoring authoring, RigAsset rig, uint anchorTargetStableId)
@@ -360,7 +439,8 @@ namespace DotsAnimationToolkit.Authoring
             RigAsset rig,
             MergedBoneLayout layout,
             Dictionary<string, int> boneIndexByNodePath,
-            Entity mergedRootEntity)
+            Entity mergedRootEntity,
+            Transform emptyParentToStripOrNull)
         {
             Transform actorRoot = authoring.transform;
             HashSet<string> plainAnchorPaths = new HashSet<string>();
@@ -382,6 +462,10 @@ namespace DotsAnimationToolkit.Authoring
 
             DynamicBuffer<MergedPieceStrip> strips = baker.AddBuffer<MergedPieceStrip>(actorEntity);
             DynamicBuffer<MergedFollowerLink> followers = baker.AddBuffer<MergedFollowerLink>(actorEntity);
+            if (emptyParentToStripOrNull != null)
+            {
+                StripEmptyObjectsBetweenActorAndBody(baker, strips, actorRoot, emptyParentToStripOrNull);
+            }
             Transform[] allNodes = actorRoot.GetComponentsInChildren<Transform>(true);
 
             for (int nodeIndex = 0; nodeIndex < allNodes.Length; nodeIndex++)

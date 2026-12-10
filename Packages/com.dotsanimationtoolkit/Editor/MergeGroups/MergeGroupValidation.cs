@@ -150,10 +150,16 @@ namespace DotsAnimationToolkit.Editor
             });
             for (int pieceIndex = 0; pieceIndex < allPieces.Count; pieceIndex++)
             {
+                string pieceNodePath = allPieces[pieceIndex].nodePath;
+                RigTargetDefinition riddenTarget = rig.targets[allPieces[pieceIndex].boneTargetIndex];
+                bool pieceIsItsOwnTarget = (riddenTarget.sourceNodePath ?? string.Empty) == pieceNodePath;
                 resolved.pieces.Add(new ResolvedMergePiece
                 {
-                    nodePath = allPieces[pieceIndex].nodePath,
-                    boneTargetIndex = allPieces[pieceIndex].boneTargetIndex
+                    nodePath = pieceNodePath,
+                    boneTargetIndex = allPieces[pieceIndex].boneTargetIndex,
+                    colourRegionIndex = pieceIsItsOwnTarget
+                        ? resolved.group.ColourRegionIndexOfTarget(riddenTarget.Id.Value)
+                        : resolved.group.ColourRegionIndexOfNodePath(pieceNodePath)
                 });
             }
             resolved.isPlain = IsPlain(rig, clipSet, targetPieces);
