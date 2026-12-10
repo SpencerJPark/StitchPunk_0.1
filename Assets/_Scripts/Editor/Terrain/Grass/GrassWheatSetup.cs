@@ -54,6 +54,11 @@ public static class GrassWheatSetup
             wheatShapeSet.accentSprites = new Sprite[0];
             EditorUtility.SetDirty(wheatShapeSet);
         }
+        if (wheatShapeSet.FarViewSliceCount == 0)
+        {
+            wheatShapeSet.farViewSprites = GrassSandboxSceneBuilder.GenerateAndLoadWheatFarViewSprites(CoverFolder);
+            EditorUtility.SetDirty(wheatShapeSet);
+        }
         RebuildIfArrayMissing(meadowShapeSet, report);
         RebuildIfArrayMissing(wheatShapeSet, report);
 

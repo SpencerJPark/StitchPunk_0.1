@@ -967,6 +967,7 @@ public class GrassCarpetRenderer : MonoBehaviour
             hash.Add(row.sliceStart);
             hash.Add(row.shapeSliceCount);
             hash.Add(row.accentSliceCount);
+            hash.Add(row.farViewSliceCount);
             hash.Add(row.uvScale);
         }
     }
@@ -1249,7 +1250,7 @@ public class GrassCarpetRenderer : MonoBehaviour
                 size[plantId] = new Vector4(cover.cardWidthMetres, cover.cardHeightMetres, cover.maxBendDegrees, cover.windFramesPerSecond);
                 press[plantId] = new Vector4((float)(int)cover.pressChannel, cover.EffectivePressShade, cover.EffectivePressedHeightKeep, cover.EffectivePressKnee);
                 pressLie[plantId] = new Vector4(cover.EffectivePressLieFlat ? 1f : 0f, cover.EffectivePressLieSpreadDegrees, cover.EffectiveFarViewPresence, activePlantSet.OutlineWidthInAtlasTexels(cover, row));
-                farShape[plantId] = new Vector4(cover.EffectiveFarViewWidthScale, cover.EffectiveFarViewHeightScale, 0f, 0f);
+                farShape[plantId] = new Vector4(cover.EffectiveFarViewWidthScale, cover.EffectiveFarViewHeightScale, row.shapeSliceCount + row.accentSliceCount, row.farViewSliceCount);
                 atlas[plantId] = new Vector4(row.uvScale.x, row.uvScale.y, row.sliceStart, row.accentSliceCount > 0 ? row.shapeSliceCount : 1000f);
                 Color darkLinear = cover.toneDark.linear;
                 Color baseLinear = cover.toneBase.linear;

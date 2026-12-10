@@ -573,6 +573,7 @@ public static class GrassSandboxSceneBuilder
         GrassCardShapeSet wheatShapeSet = ScriptableObject.CreateInstance<GrassCardShapeSet>();
         AssetDatabase.CreateAsset(wheatShapeSet, SandboxFolder + "/GrassCardShapeSet_Wheat.asset");
         wheatShapeSet.shapeSprites = GenerateAndLoadWheatSprites(SandboxFolder);
+        wheatShapeSet.farViewSprites = GenerateAndLoadWheatFarViewSprites(SandboxFolder);
         wheatShapeSet.accentSprites = new Sprite[0];
         EditorUtility.SetDirty(wheatShapeSet);
         bool wheatShapeSetBuilt = GrassCardShapeSetBuilder.Rebuild(wheatShapeSet);
@@ -596,7 +597,16 @@ public static class GrassSandboxSceneBuilder
 
     internal static Sprite[] GenerateAndLoadWheatSprites(string folder)
     {
-        string[] wheatSpritePaths = GrassWheatSpriteGenerator.GenerateInto(folder);
+        return LoadSpritesAt(GrassWheatSpriteGenerator.GenerateInto(folder));
+    }
+
+    internal static Sprite[] GenerateAndLoadWheatFarViewSprites(string folder)
+    {
+        return LoadSpritesAt(GrassWheatSpriteGenerator.GenerateFarViewInto(folder));
+    }
+
+    static Sprite[] LoadSpritesAt(string[] wheatSpritePaths)
+    {
         List<Sprite> loadedSprites = new List<Sprite>();
         for (int pathIndex = 0; pathIndex < wheatSpritePaths.Length; pathIndex++)
         {

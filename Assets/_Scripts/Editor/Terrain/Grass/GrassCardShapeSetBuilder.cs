@@ -120,6 +120,7 @@ public static class GrassCardShapeSetBuilder
         Vector2Int[] largestSpriteSizePerPlant = new Vector2Int[plantCount];
         int[] shapeSliceCountPerPlant = new int[plantCount];
         int[] accentSliceCountPerPlant = new int[plantCount];
+        int[] farViewSliceCountPerPlant = new int[plantCount];
 
         for (int plantIndex = 0; plantIndex < plantCount; plantIndex++)
         {
@@ -142,6 +143,7 @@ public static class GrassCardShapeSetBuilder
             List<Sprite> plantSprites = new List<Sprite>();
             plantSprites.AddRange(shapeSet.shapeSprites);
             if (accentCount > 0) plantSprites.AddRange(shapeSet.accentSprites);
+            if (shapeSet.FarViewSliceCount > 0) plantSprites.AddRange(shapeSet.farViewSprites);
 
             Vector2Int largestSpriteSize = Vector2Int.zero;
             for (int spriteIndex = 0; spriteIndex < plantSprites.Count; spriteIndex++)
@@ -160,9 +162,10 @@ public static class GrassCardShapeSetBuilder
             largestSpriteSizePerPlant[plantIndex] = largestSpriteSize;
             shapeSliceCountPerPlant[plantIndex] = shapeCount;
             accentSliceCountPerPlant[plantIndex] = accentCount;
+            farViewSliceCountPerPlant[plantIndex] = shapeSet.FarViewSliceCount;
         }
 
-        GroundPlantSet.AtlasLayout layout = GroundPlantSet.ComputeLayout(largestSpriteSizePerPlant, shapeSliceCountPerPlant, accentSliceCountPerPlant);
+        GroundPlantSet.AtlasLayout layout = GroundPlantSet.ComputeLayout(largestSpriteSizePerPlant, shapeSliceCountPerPlant, accentSliceCountPerPlant, farViewSliceCountPerPlant);
         plantSet.rows = layout.rows;
         plantSet.sliceWidth = layout.sliceWidth;
         plantSet.sliceHeight = layout.sliceHeight;

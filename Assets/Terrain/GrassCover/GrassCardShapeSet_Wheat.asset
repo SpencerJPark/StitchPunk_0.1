@@ -57,4 +57,8 @@ MonoBehaviour:
   - {fileID: 21300000, guid: aa90d0c2386ad854c988401f84f06aeb, type: 3}
   - {fileID: 21300000, guid: ab7853ec3dadb634a913393be7ec1f84, type: 3}
   accentSprites: []
+  farViewSprites:
+  - {fileID: 21300000, guid: bb07157c47c40ea49924835c318e06b3, type: 3}
+  - {fileID: 21300000, guid: 8e12fa665b4e77243a5081ee294c0b50, type: 3}
+  - {fileID: 21300000, guid: 4e5187feb1aca8a4486259740eda1aca, type: 3}
   builtArray: {fileID: -1481168983296892265}

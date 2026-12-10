@@ -13,6 +13,8 @@ public class GroundPlantSet : ScriptableObject
         public int sliceStart;
         public int shapeSliceCount;
         public int accentSliceCount;
+        // Far view slices sit after the shapes and accents; 0 = the plant has none.
+        public int farViewSliceCount;
         // Share of the slice the plant's largest sprite fills; sprites sit at the bottom centre of the slice, never rescaled.
         public Vector2 uvScale;
     }
@@ -54,7 +56,7 @@ public class GroundPlantSet : ScriptableObject
     }
 
     // Pure so it can be tested: one slice size for the whole set, plants laid out one after another.
-    public static AtlasLayout ComputeLayout(Vector2Int[] largestSpriteSizePerPlant, int[] shapeSliceCountPerPlant, int[] accentSliceCountPerPlant)
+    public static AtlasLayout ComputeLayout(Vector2Int[] largestSpriteSizePerPlant, int[] shapeSliceCountPerPlant, int[] accentSliceCountPerPlant, int[] farViewSliceCountPerPlant = null)
     {
         int plantCount = largestSpriteSizePerPlant.Length;
         AtlasLayout layout = new AtlasLayout { rows = new PlantRow[plantCount] };
@@ -67,16 +69,18 @@ public class GroundPlantSet : ScriptableObject
         int nextSliceStart = 0;
         for (int plantIndex = 0; plantIndex < plantCount; plantIndex++)
         {
+            int farViewSliceCount = farViewSliceCountPerPlant != null ? farViewSliceCountPerPlant[plantIndex] : 0;
             layout.rows[plantIndex] = new PlantRow
             {
                 sliceStart = nextSliceStart,
                 shapeSliceCount = shapeSliceCountPerPlant[plantIndex],
                 accentSliceCount = accentSliceCountPerPlant[plantIndex],
+                farViewSliceCount = farViewSliceCount,
                 uvScale = new Vector2(
                     (float)largestSpriteSizePerPlant[plantIndex].x / layout.sliceWidth,
                     (float)largestSpriteSizePerPlant[plantIndex].y / layout.sliceHeight),
             };
-            nextSliceStart += shapeSliceCountPerPlant[plantIndex] + accentSliceCountPerPlant[plantIndex];
+            nextSliceStart += shapeSliceCountPerPlant[plantIndex] + accentSliceCountPerPlant[plantIndex] + farViewSliceCount;
         }
         layout.totalSliceCount = nextSliceStart;
         return layout;

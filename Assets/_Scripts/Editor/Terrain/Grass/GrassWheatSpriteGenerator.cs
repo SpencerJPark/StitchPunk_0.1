@@ -25,6 +25,25 @@ public static class GrassWheatSpriteGenerator
         new float[] { 0.80f, 0.96f, 0.86f, 0.72f, 0.90f },
         new float[] { 0.96f, 0.78f, 0.90f, 0.70f },
     };
+    // Far view: three fat stalks with fat ears and nothing thin, so the shape survives being drawn about ten pixels tall.
+    static readonly string[] FarViewVariantLetters = { "A", "B", "C" };
+    static readonly int[] FarViewVariantSeeds = { 5701, 6833, 7919 };
+    static readonly float[][] FarViewVariantHeightFractions =
+    {
+        new float[] { 0.84f, 0.96f, 0.88f },
+        new float[] { 0.96f, 0.86f, 0.90f },
+        new float[] { 0.88f, 0.92f, 0.96f },
+    };
+    static readonly int[][] FarViewVariantDroopSides =
+    {
+        new int[] { -1, 1, 1 },
+        new int[] { -1, -1, 1 },
+        new int[] { -1, 1, 1 },
+    };
+    const float FarViewStalkSpacing = 13f;
+    const float FarViewStalkBaseRadius = 5.5f;
+    const float FarViewStalkTopRadius = 4.5f;
+
     static readonly int[][] VariantDroopSides =
     {
         new int[] { 1, -1, 1 },
@@ -75,8 +94,60 @@ public static class GrassWheatSpriteGenerator
             ImportAsFullRectSprite(assetPath);
             assetPaths[variantIndex] = assetPath;
         }
-        WriteContactSheet(variantPixels);
+        WriteContactSheet(variantPixels, "wheat_sprites.png");
         return assetPaths;
+    }
+
+    public static string[] GenerateFarViewInto(string folder)
+    {
+        GrassSandboxSceneBuilder.EnsureFolder(folder);
+        string[] assetPaths = new string[FarViewVariantLetters.Length];
+        Color32[][] variantPixels = new Color32[FarViewVariantLetters.Length][];
+        for (int variantIndex = 0; variantIndex < FarViewVariantLetters.Length; variantIndex++)
+        {
+            Color32[] pixels = Rasterise(BuildFarViewVariantShapes(variantIndex));
+            variantPixels[variantIndex] = pixels;
+
+            string assetPath = folder + "/Wheat_FarView_" + FarViewVariantLetters[variantIndex] + ".png";
+            Texture2D texture = new Texture2D(SpriteWidth, SpriteHeight, TextureFormat.RGBA32, false, false);
+            texture.SetPixels32(pixels);
+            texture.Apply(false, false);
+            File.WriteAllBytes(Path.GetFullPath(assetPath), texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+            ImportAsFullRectSprite(assetPath);
+            assetPaths[variantIndex] = assetPath;
+        }
+        WriteContactSheet(variantPixels, "wheat_far_view_sprites.png");
+        return assetPaths;
+    }
+
+    static List<VectorShape> BuildFarViewVariantShapes(int variantIndex)
+    {
+        List<VectorShape> shapes = new List<VectorShape>();
+        System.Random random = new System.Random(FarViewVariantSeeds[variantIndex]);
+        float[] heightFractions = FarViewVariantHeightFractions[variantIndex];
+        int[] droopSides = FarViewVariantDroopSides[variantIndex];
+        int stalkCount = heightFractions.Length;
+        float centreX = SpriteWidth * 0.5f;
+
+        for (int stalkIndex = 0; stalkIndex < stalkCount; stalkIndex++)
+        {
+            float slot = stalkIndex - (stalkCount - 1) * 0.5f;
+            int droopSide = droopSides[stalkIndex];
+            float tiltRadians = NextFloat(random, 6f, 12f) * Mathf.Deg2Rad;
+            float earLength = NextFloat(random, 46f, 54f);
+            float earHalfWidth = NextFloat(random, 9f, 10.5f);
+
+            Vector2 earTipOffset = ComputeEarPoint(earLength, tiltRadians, droopSide, 1f);
+            float stalkTopY = heightFractions[stalkIndex] * SpriteHeight - earTipOffset.y - earLength / EarEllipseCount;
+            Vector2 stalkBase = new Vector2(centreX + slot * FarViewStalkSpacing * 0.6f, -1f);
+            Vector2 stalkTop = new Vector2(centreX + slot * FarViewStalkSpacing + NextFloat(random, -1.5f, 1.5f), stalkTopY);
+
+            shapes.Add(MakeCapsule(stalkBase, stalkTop, FarViewStalkBaseRadius, FarViewStalkTopRadius));
+            AddEarBody(shapes, stalkTop, earLength, earHalfWidth, tiltRadians, droopSide);
+        }
+        return shapes;
     }
 
     // FullRect keeps the sprite rect equal to the whole texture, so every variant has the same size regardless of its transparent margins.
@@ -232,16 +303,7 @@ public static class GrassWheatSpriteGenerator
     static void AddEar(List<VectorShape> shapes, System.Random random, Vector2 earStart, float earLength, float earHalfWidth,
         float tiltRadians, int droopSide, float awnLength)
     {
-        float alongSemiAxis = earLength / EarEllipseCount * 0.8f;
-        for (int ellipseIndex = 0; ellipseIndex < EarEllipseCount; ellipseIndex++)
-        {
-            float progress = (ellipseIndex + 0.5f) / EarEllipseCount;
-            Vector2 centre = earStart + ComputeEarPoint(earLength, tiltRadians, droopSide, progress);
-            float angle = EarAngle(tiltRadians, progress);
-            Vector2 axis = new Vector2(droopSide * Mathf.Sin(angle), Mathf.Cos(angle));
-            float profile = Mathf.Clamp(Mathf.Sin(Mathf.PI * Mathf.Pow(progress, 0.75f)), 0.25f, 1f);
-            shapes.Add(MakeEllipse(centre, axis, alongSemiAxis, earHalfWidth * profile));
-        }
+        AddEarBody(shapes, earStart, earLength, earHalfWidth, tiltRadians, droopSide);
 
         Vector2 earTip = earStart + ComputeEarPoint(earLength, tiltRadians, droopSide, 1f);
         float tipAngle = droopSide * EarAngle(tiltRadians, 1f);
@@ -256,6 +318,20 @@ public static class GrassWheatSpriteGenerator
             Vector2 awnStart = earTip - tipAxis * ((awnIndex % 2) * 2f);
             float thisAwnLength = awnLength * NextFloat(random, 0.9f, 1.1f);
             shapes.Add(MakeCapsule(awnStart, awnStart + awnDirection * thisAwnLength, 1f, 0.7f));
+        }
+    }
+
+    static void AddEarBody(List<VectorShape> shapes, Vector2 earStart, float earLength, float earHalfWidth, float tiltRadians, int droopSide)
+    {
+        float alongSemiAxis = earLength / EarEllipseCount * 0.8f;
+        for (int ellipseIndex = 0; ellipseIndex < EarEllipseCount; ellipseIndex++)
+        {
+            float progress = (ellipseIndex + 0.5f) / EarEllipseCount;
+            Vector2 centre = earStart + ComputeEarPoint(earLength, tiltRadians, droopSide, progress);
+            float angle = EarAngle(tiltRadians, progress);
+            Vector2 axis = new Vector2(droopSide * Mathf.Sin(angle), Mathf.Cos(angle));
+            float profile = Mathf.Clamp(Mathf.Sin(Mathf.PI * Mathf.Pow(progress, 0.75f)), 0.25f, 1f);
+            shapes.Add(MakeEllipse(centre, axis, alongSemiAxis, earHalfWidth * profile));
         }
     }
 
@@ -348,7 +424,7 @@ public static class GrassWheatSpriteGenerator
         return pixels;
     }
 
-    static void WriteContactSheet(Color32[][] variantPixels)
+    static void WriteContactSheet(Color32[][] variantPixels, string fileName)
     {
         int sheetWidth = SpriteWidth * ContactSheetScale * variantPixels.Length;
         int sheetHeight = SpriteHeight * ContactSheetScale;
@@ -376,7 +452,7 @@ public static class GrassWheatSpriteGenerator
         sheetTexture.Apply(false, false);
         string logFolder = Path.Combine(Application.dataPath, "..", "Logs", "GrassWeather");
         Directory.CreateDirectory(logFolder);
-        File.WriteAllBytes(Path.Combine(logFolder, "wheat_sprites.png"), sheetTexture.EncodeToPNG());
+        File.WriteAllBytes(Path.Combine(logFolder, fileName), sheetTexture.EncodeToPNG());
         Object.DestroyImmediate(sheetTexture);
     }
 

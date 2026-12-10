@@ -88,7 +88,7 @@ Shader "Painted/Grass"
         float4 _StitchPlantPress[STITCH_PLANT_CAPACITY];    // x press channel (0 fast, 1 slow), y press shade, z pressed height kept, w press knee
         float4 _StitchPlantPressLie[STITCH_PLANT_CAPACITY]; // x lie flat (0/1), y lie spread degrees, z far view presence (share kept at full zoom-out), w outline width in atlas texels (0 = none)
         float4 _StitchPlantAtlas[STITCH_PLANT_CAPACITY];    // x uvScale.x, y uvScale.y, z atlas slice start, w accent slice start (1000 = no accents)
-        float4 _StitchPlantFarShape[STITCH_PLANT_CAPACITY]; // x card width multiplier at full zoom-out, y card height multiplier at full zoom-out
+        float4 _StitchPlantFarShape[STITCH_PLANT_CAPACITY]; // x card width multiplier at full zoom-out, y card height multiplier at full zoom-out, z first far view slice (from the plant's slice start), w far view slice count (0 = none)
 
         TEXTURE2D_ARRAY(_CardShapes); SAMPLER(sampler_CardShapes);
         TEXTURE2D_ARRAY(_CardShapesSdf); SAMPLER(sampler_CardShapesSdf);
@@ -270,7 +270,8 @@ Shader "Painted/Grass"
                 }
 
                 // Far out a card may squash or widen (tall wheat reads as tall as the trees otherwise); a zero row means an unset plant.
-                float2 farShape = _StitchPlantFarShape[plantId].xy;
+                float4 plantFarShape = _StitchPlantFarShape[plantId];
+                float2 farShape = plantFarShape.xy;
                 farShape = lerp(float2(1.0, 1.0), (farShape.x > 0.0) ? farShape : float2(1.0, 1.0), zoomedOut);
                 float2 cardSizeMetres = plantSize.xy * farShape * sizeMultiplier;
                 float3 positionWS = rootWS + float3(0.0, lieLiftMetres, 0.0)
@@ -287,7 +288,11 @@ Shader "Painted/Grass"
                 float4 rootCS = TransformWorldToHClip(rootWS);
                 OUT.positionCS = TransformWorldToHClip(positionWS);
                 OUT.cardUv = float2(0.5 + IN.corner.x * plantAtlas.x, IN.corner.y * plantAtlas.y);
-                OUT.slice = sliceIndex + plantAtlas.z;
+                // Far out a card swaps to the plant's chunky far view sprite; each card has its own swap point so the field never changes at once.
+                float farSpriteSwapPoint = lerp(0.45, 0.8, frac(random01 * 37.31));
+                float drawsFarSprite = step(0.5, plantFarShape.w) * step(farSpriteSwapPoint, zoomedOut) * step(sliceIndex, plantAtlas.w - 0.5);
+                float farSliceIndex = plantFarShape.z + fmod(sliceIndex, max(plantFarShape.w, 1.0));
+                OUT.slice = lerp(sliceIndex, farSliceIndex, drawsFarSprite) + plantAtlas.z;
                 OUT.fogFactor = ComputeFogFactor(rootCS.z);
                 OUT.farShapeSquash = min(farShape, float2(1.0, 1.0));
 #if defined(_STITCH_PLANT_OUTLINE)
