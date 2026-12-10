@@ -828,7 +828,7 @@ Next, if another round is wanted: cut the job work named above (gravity first: s
 
 Built (commit e9797dab, build `BigWorldBench_Pass3b`): a grounded walker follows the stored ground slope between probes, probes halved at every detail level (every 2nd, 4th, 8th, 8th update); the two faction rebuild jobs read `Dead` per chunk instead of through a lookup. Play check before the build: 1,022 units all grounded, worst 2 mm off the ground.
 
-Diagnosed and not built: world mood and voice (the wait would land in the Despawn group and end at the end-of-frame command playback; also a standing fault, `VoiceSelectionSystem.cs:82` reads a transform lookup on the main thread before any sync); ragdoll capture (`liveMergedRagdollQuery.IsEmpty` syncs every frame; a real fix means three systems as jobs and `PoseRowTextureSystem` moved to presentation, with a pose-row leak risk).
+Diagnosed and not built: world mood and voice (the wait would land in the Despawn group and end at the end-of-frame command playback; also a standing fault, `VoiceSelectionSystem.cs:82` reads a transform lookup on the main thread before any sync; fixed 2026-12-10 with `CompleteDependencyBeforeRO<LocalTransform>()` ahead of the one-shot loop, the same wait the loop query below it already made); ragdoll capture (`liveMergedRagdollQuery.IsEmpty` syncs every frame; a real fix means three systems as jobs and `PoseRowTextureSystem` moved to presentation, with a pose-row leak risk).
 
 Three alternating pairs, Unity closed, machine idle (mean ms, new first):
 

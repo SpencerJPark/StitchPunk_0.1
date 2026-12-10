@@ -57,6 +57,8 @@ public partial struct VoiceSelectionSystem : ISystem
             return;
         }
 
+        // A lookup read waits for nothing: without this the one-shot loop reads positions while movement jobs still write them.
+        state.EntityManager.CompleteDependencyBeforeRO<LocalTransform>();
         _transformLookup.Update(ref state);
 
         BlobAssetReference<SoundLibraryBlob> libraryRef = SystemAPI.GetSingleton<SoundLibrary>().library;
