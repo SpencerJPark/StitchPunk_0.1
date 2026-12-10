@@ -60,8 +60,8 @@ public class GrassCarpetRenderer : MonoBehaviour
     [Tooltip("Share of a wheat cover's far-view presence that the far mesh keeps; fewer, larger cards.")]
     [Range(0f, 1f)] public float farViewMeshShareOfPresence = 0.5f;
     [Tooltip("Zooming out to the far view: the cards thin out one by one and the last are gone once the camera has pulled back this many metres.")]
-    [Min(1f)] public float cardsGoneWhenPulledBackMetres = 250f;
-    [Min(1f)] [Tooltip("Extra camera pull-back at which the close ring has fully handed over to the far-view wheat meshes and is no longer drawn. Only used when a far-view mesh set is assigned.")] public float ringRetiredWhenPulledBackMetres = 450f;
+    [Min(1f)] public float cardsGoneWhenPulledBackMetres = 130f;
+    [Min(1f)] [Tooltip("Extra camera pull-back at which the close ring has fully handed over to the far-view wheat meshes and is no longer drawn. Only used when a far-view mesh set is assigned.")] public float ringRetiredWhenPulledBackMetres = 150f;
     [Tooltip("The grass colour patches have fully merged into the bigger far-view patches once the camera has pulled back this many metres.")]
     [Min(1f)] public float tonePatchesCoarseWhenPulledBackMetres = 400f;
     [Tooltip("How many times bigger the colour patches are in the far view.")]
@@ -199,12 +199,12 @@ public class GrassCarpetRenderer : MonoBehaviour
     {
         hasFingerprint = false;
         nextInputCheckTime = 0f;
-        // Benchmark proof switches: no ground plants at all, or the close ring handed to the far-view meshes by zoom mix 0.15.
+        // Benchmark proof switches: no ground plants at all, or the close ring kept until far out (the hand-over before 2026-12-10, 4.5 ms GPU dearer at zoom mix 0.30).
         if (BenchmarkFeatureSwitches.GroundPlantsAreOff) forceOff = true;
-        if (BenchmarkFeatureSwitches.CloseGrassRingHandsOverEarly)
+        if (BenchmarkFeatureSwitches.CloseGrassRingHandsOverLate)
         {
-            cardsGoneWhenPulledBackMetres = 130f;
-            ringRetiredWhenPulledBackMetres = 150f;
+            cardsGoneWhenPulledBackMetres = 250f;
+            ringRetiredWhenPulledBackMetres = 450f;
         }
         GatherPaletteAndTiles();
         PushToneGlobals(forceOff);

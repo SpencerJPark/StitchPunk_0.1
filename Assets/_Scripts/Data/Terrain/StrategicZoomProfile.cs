@@ -21,6 +21,8 @@ public class StrategicZoomProfile : ScriptableObject
     [Min(1f)] public float playerZoomedScale = 2.4f;
 
     [Range(0f, 1f)] public float dofStartMix01 = 0.5f;
+    [Tooltip("Zoom mix at which the outlines have fully faded and their passes stop drawing. Each outline pass draws the scene again (6 ms a frame at mix 0.30 in the big world).")]
+    [Range(0.05f, 1f)] public float outlinesGoneAtMix01 = 0.25f;
     [Min(0.05f)] public float transitionSeconds = 1.5f;
     public AnimationCurve transitionEase;
 

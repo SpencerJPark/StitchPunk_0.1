@@ -104,6 +104,12 @@ public class BenchmarkAutopilot : MonoBehaviour
         yield return TravelInAStraightLine(0f, "travel_up_close");
         yield return TravelInAStraightLine(1f, "travel_far_out");
 
+        // The mid-zoom view again with no crowd yet: separates what the crowd costs from what the later hour and the travelled tiles cost.
+        HoldMix(CrowdMidZoomMix);
+        yield return new WaitForSecondsRealtime(SecondsToSettleBeforeSampling);
+        yield return SampleFor(SecondsSampledPerHeldZoom, "no_crowd_mid_zoom_after_travel");
+        yield return SaveScreenshot("no_crowd_mid_zoom_after_travel");
+
         for (int batchIndex = 1; batchIndex <= CrowdBatches; batchIndex++)
         {
             HoldMix(0f);

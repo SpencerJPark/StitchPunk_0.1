@@ -608,6 +608,55 @@ Spec `Plans/CachedShadows_System.md`. Editor play mode, `_BigWorld`, 1920x1080 G
 - **How the GPU time was read.** `UnityEngine.Profiling.Recorder.Get(name)` with `enabled = true`, then `gpuElapsedNanoseconds` each frame. Names that return time under the render graph: `MainLightShadow`, `DrawOpaqueObjects`, `ExecuteRenderGraph`. `FrameTimingManager.gpuFrameTime` reads about 0.8 ms in the Editor whatever is drawn and is of no use there.
 - Probes of the two technical decisions (static shadow layer, capture camera) both worked; the results are in the spec's section 11 for whoever picks it up for the look.
 
+## Entry 26 (2026-12-09 to 12-10): Frame Time Pass 2, four build rounds
+
+Spec `Plans/FrameTimePass2_Run.md`. Same machine and settings as entry 23 (1920x1080, vsync off, PC tier, 6 job workers, development build), Unity closed during every run, 120 s idle between runs, builds alternated in one sitting. Every number below is a mean over the runs named; mid-zoom means zoom mix 0.30. Every run still ends with the exit crash (code -1073741819, `UnityPlayer.dll` offset `0x1dd029`, in every build since 2026-12-08); the tables are complete before it.
+
+**Builds and tables.**
+
+| Build | What it is | Tables (`benchmark_...`) |
+|---|---|---|
+| `BigWorldBench_Waits` | Baseline: main before this run (entry 24's branch) | `2026-12-09_21-09-56`, `_21-28-14`, `_21-46-27` |
+| `BigWorldBench_Pass2` | Round 1, main at 72c669e3 | `_21-00-31`, `_21-19-05`, `_21-37-21`, `_22-04-38`, `_23-08-24` |
+| `BigWorldBench_Pass2b` | Round 2, main at 3480b020 | `_22-58-52`, `_23-17-31`, `_23-35-41`, `2026-12-10_00-12-04` |
+| `BigWorldBench_Pass2c` | Round 3: early ring hand-over | `2026-12-10_00-28-52`, `_00-47-24`, `_01-15-13`, `_01-37-59`, `_02-17-08`, `_02-35-43`, `_02-54-16` |
+| `BigWorldBench_Pass2d` | Round 4: outline passes off by mix 0.25 | `2026-12-10_01-28-41`, `_01-47-17`, `_01-56-36`, `_02-07-24`, `_02-26-24`, `_02-45-00` |
+
+Switch runs: grass ring off `2026-12-09_21-55-32`; outlines off `_22-13-43` and `2026-12-10_01-05-57`; cached shadows on `2026-12-09_22-22-48`; spread crowd `_22-31-54`; early ring hand-over (on Pass2b) `_23-26-35`, `2026-12-10_00-03-00`; ground plants off `2026-12-09_23-44-46`, `2026-12-10_00-56-40`; one fixed step `2026-12-09_23-53-52`; late ring hand-over (on Pass2c) `2026-12-10_00-38-08`.
+
+| Leg, mean ms (95th percentile) | Baseline | Round 1 | Round 2 | Round 3 | Round 3, late runs | Round 4, late runs |
+|---|---|---|---|---|---|---|
+| No crowd, mix 0.15 | 11.1 (12.8) | 11.4 (14.9) | 11.8 (16.3) | 10.2 (14.6) | 11.0 (12.5) | 11.4 (15.8) |
+| No crowd, mix 0.30 | 13.5 (17.1) | 14.1 (17.1) | 14.2 (16.9) | 9.3 (12.1) | 9.4 (9.8) | 8.9 (12.7) |
+| No crowd, mix 1.00 | 12.6 (16.7) | 10.1 (14.7) | 9.1 (12.2) | 9.7 (13.8) | 10.6 (15.4) | 10.9 (15.2) |
+| Zoom out, real transition | 15.8 (22.8) | 11.9 (18.3) | 10.5 (17.6) | 11.0 (16.6) | 10.8 (15.5) | 11.1 (16.0) |
+| No crowd, mid zoom, after the travel legs | not measured | not measured | not measured | 16.5 (17.1) | 16.7 (17.2) | **11.6** (16.6) |
+| 250 mid zoom | 16.8 (17.5) | 16.7 (17.1) | 16.4 (16.9) | 16.7 (17.2) | 17.1 (17.5) | **12.6** (17.4) |
+| 1,000 up close | 20.6 (31.1) | 17.1 (23.7) | 13.9 (17.0) | 14.9 (19.5) | 16.8 (25.7) | 17.2 (24.2) |
+| **1,000 mid zoom** | 23.7 (29.9) | 20.7 (27.6) | 17.3 (18.7) | 17.4 (19.4) | 18.2 (21.4) | 19.5 (27.0) |
+| 1,000 far out | 17.1 (23.7) | 17.8 (25.4) | 14.3 (18.2) | 14.6 (19.1) | 16.9 (23.4) | 18.2 (25.9) |
+| 2,000 mid zoom | 26.5 (40.6) | 27.1 (37.9) | 23.1 (28.9) | 21.6 (29.2) | 25.4 (39.5) | 25.4 (34.3) |
+
+**What was changed, and what each change did.**
+
+- **Round 1 (f5ed6c97).** Three main-thread waits removed: `DamageResolutionSystem` completes only the damage producers and returns when the bus is empty; `HordeSystem` returns when no horde is active (the first gate, "no horde exists", never fired: `_BigWorld` has four inactive player hordes); the two player targeting scans became jobs. Crowd legs up to 1,000 improved, 1,250 and more did not. The worker timeline showed why: the targeting jobs gathered every candidate into lists each frame, 1.2 ms of worker time at 1,000 units (`GatherEntitiesJob` 0.8, `GatherComponentDataJob` 0.45), and at that size the main thread's wait is the length of the whole job chain, so added job work is added frame time.
+- **Round 2 (3480b020).** Both targeting scans are now one single-threaded `IJobEntity` each, writing through a `NativeReference`, with no gathers. Job wait at 1,000 mid zoom 7.9 to 5.3 ms, frame 20.7 to 17.3, 95th percentile 27.6 to 18.7. Kept.
+- **Round 3.** Proof first, on the round 2 build: ground plants off takes the mix 0.30 view from 11.7 to 6.1 ms of GPU, and handing the close ring over early takes it to 7.2. The close ring was still drawing every card inside 120 m at mix 0.30 while the far-view wheat meshes already covered the same ground. `GrassCarpetRenderer` now defaults to `cardsGoneWhenPulledBackMetres` 130 and `ringRetiredWhenPulledBackMetres` 150 (were 250 and 450; pull-back is 133 m at mix 0.15 and 277 m at mix 0.30). Mix 0.30 frame 14.2 to 9.3 ms. The wheat reads the same in the mix 0.15 and 0.30 screenshots; what goes is the small grass sprigs between those zooms. `-benchmark-late-grass-ring-handover` restores the old distances for a check. `_BigWorld.unity` is generated and not in git, so the code default is what carries this; the local scene file was edited by hand to match.
+- **Round 3 also found the flat mid-zoom crowd cost.** Every mid-zoom crowd leg read 16 to 17 ms from 250 units up, plants on or off. The new leg `no_crowd_mid_zoom_after_travel` reads the same 16.5 ms with no crowd at all, against 9.3 ms for the same view at the start of the run. One outlines-off run reads 10.5 ms there and 11.3 at 250 units. The two outline features (`RobertsCrossRenderFeature`, `SilhouetteOutlineFeature`) each draw the scene again, and stayed on until mix 0.5; once the travel legs have loaded more tiles that redraw costs about 6 ms a frame at mix 0.30, where the outlines are 65% faded and cannot be told apart from off in the screenshots.
+- **Round 4.** `StrategicZoomProfile.outlinesGoneAtMix01` (0.25) replaces `dofStartMix01` as the mix at which the outline passes stop. Judged on six runs alternated between the round 3 and round 4 builds from 02:07 to 03:03 (the two right-hand columns; the machine ran 1 to 2 ms slower on crowd legs than earlier in the night on both builds, and the first three round 4 runs at 01:28 to 02:05 are left out of the columns because one of them was slow on every leg). No crowd at mid zoom after travel 16.7 to 11.6 ms, 250 units 17.1 to 12.6, 500 units 17.3 to 15.4, 750 units 18.0 to 17.0. From 1,000 units up the main thread is the limit and the legs do not move (medians 17.7 and 18.1 at 1,000). Kept: it is what the frame costs in a normal mid-zoom view. The look between mix 0.15 and 0.5 changes slightly (outlines fade sooner); nobody has looked at it moving.
+
+**Measured and not changed.**
+
+- Outline passes at mix 0.30 before any travel: 0.2 to 0.4 ms. Cached sun shadows on: 1.0 to 1.9 ms of GPU dearer on mid-zoom crowd legs; stays off (reported to the Cached Sun Shadows session).
+- One fixed step a frame (`-benchmark-one-fixed-step`, one run): 1,250 and 1,500 legs 3 ms better, 1,000 and 2,000 legs worse; no clear gain, and it slows the simulation under 60 fps. Not adopted.
+- Spread crowd (`-benchmark-crowd spread`): 1,000 mid zoom 18.4 ms against 21.1 for the clump on the same build, one run. The clones walk off afterwards (a resident's home is a spot id, not a position).
+- `gpu_ms` on legs where the main thread is the limit rises with frame time (4.8 ms at 250 units to 12 ms at 1,500, outlines off) and a few rows hold garbage values; it is only evidence on legs the GPU limits.
+- The capture window (E1) removed the profiler-capture and screenshot hitches from the worst-frame lists. Two hitches of about 1.2 s remain in the first run after each build only.
+
+**Not seen in play.** The merged job-waits branch and round 1 were checked in `TestArea` (body-block push, walking) and by PlayMode 287/287 after each round up to round 2. Not watched: roll-through, the mounted player pin, an item in hand, minion move orders, a death, a combat lock on an enemy (the reworked scan set `CombatTarget` to the nearest unit in a probe, but nobody played a fight). Rounds 3 and 4 were measured in the player build only; afterwards the Editor compiled them clean and PlayMode ran 287/287, but nobody has watched the earlier ring hand-over or the sooner outline fade while the camera moves.
+
+**Open.** 1,000 at mid zoom is 17.3 to 18.2 ms mean (median about 17.5, 95th percentile 19 to 27 depending on the run) against the 16.7 ms goal. What is left at that size is job work: `EmitDrawCommandsJob`, `FrustumCullingJob`, `UnitGravityJob`, `SampleActorPosesJob` and `SampleFollowedBonesJob` together are about 10 ms of worker time a frame. The console line "Unit entity layout ratchet: root is 10298 bytes (limit 4400) with chunk capacity 1" in `_BigWorld` was noted and not looked into; one unit a chunk would explain much of the per-unit job cost.
+
 ## Entry 27 (2026-12-09): Cached Sun Shadows built, shipped off: about half a millisecond of GPU dearer in the Editor
 
 (Entry 26 is left for Frame Time Pass 2.)

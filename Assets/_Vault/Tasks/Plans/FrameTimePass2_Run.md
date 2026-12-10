@@ -1,5 +1,7 @@
 # Frame Time Pass 2 (run spec)
 
+**Run 2026-12-09 to 12-10: done, results in ledger entry 26.** 1,000 citizens at mid zoom went from 23.7 to about 17.5 ms; the 16.7 ms goal is still open and what is left is per-unit job work (entry 26, "Open").
+
 Written 2026-12-09 from the player build of the 4-entity citizen (ledger entry 23). One Fable session directs; the work is done by smaller agents in parallel. Results go in `BigWorldPerformance_Run_Ledger.md` as entry 25 onward.
 
 ## 1. Where the frame is today

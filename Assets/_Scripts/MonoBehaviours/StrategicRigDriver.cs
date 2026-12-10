@@ -105,7 +105,7 @@ public class StrategicRigDriver : MonoBehaviour
         HudFade = zoomProfile.EvaluateHudFade(mix);
 
         ApplyDepthOfField(zoomProfile.EvaluateDofStrength(mix));
-        ApplyOutlineFade(mix, zoomProfile.dofStartMix01);
+        ApplyOutlineFade(mix, zoomProfile.outlinesGoneAtMix01);
         StrategicSizeScales sizeScales = new StrategicSizeScales();
         zoomProfile.EvaluateSizeScales(mix, out sizeScales.wandererScale, out sizeScales.hordeScale, out sizeScales.vehicleScale,
             out sizeScales.landmarkScale, out sizeScales.playerScale);

@@ -1001,3 +1001,9 @@ A class that holds `static readonly int` shader ids is fine until a MonoBehaviou
 
 ### A still renderer no longer carries the Default rendering layer while cached shadows run
 `CachedShadowInvalidationSystem` moves every renderer without `LocalTransform` (or with `Static`) from rendering layer Default to bit 7, so the sun's cascades skip it and the cached rings draw it. Anything that filters by rendering layer (a decal, a light's `renderingLayerMask`, a renderer feature) must include bit 7 or it stops touching trees, buildings and ground. The Directional Light in `_BigWorld` already has every layer (2026-12-09).
+
+### Gathering a query into a list every frame costs worker time that the main thread then waits for
+`ToEntityListAsync` / `ToComponentDataListAsync` over every unit cost 1.2 ms of worker time a frame at 1,000 units (`GatherEntitiesJob`, `GatherComponentDataJob`). With a crowd the main thread's wait is the length of the whole job chain, so that is 1.2 ms of frame. Scan with one single-threaded `IJobEntity` that keeps its best candidate in a `NativeReference` instead (`PlayerCombatTargetingSystem`). Ledger entry 26.
+
+### Each outline renderer feature draws the scene again
+`RobertsCrossRenderFeature` and `SilhouetteOutlineFeature` each redraw their layers, so their cost grows with what is loaded and in view: 0.3 ms at ground level, 5 ms at zoom mix 0.30 in the big world once more tiles are loaded. `StrategicRigDriver` stops them at `StrategicZoomProfile.outlinesGoneAtMix01`; a fade that only lowers their strength saves nothing. Ledger entry 26.
