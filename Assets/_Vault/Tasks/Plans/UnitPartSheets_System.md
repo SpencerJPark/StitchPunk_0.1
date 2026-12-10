@@ -571,3 +571,12 @@ Settled, do not re-ask:
 
 Open, to explore with the owner before A116 is specced: how a clip track is routed to a slot of a merged part
 ("slot frame tracks", section 6), shown to him in plain terms first.
+
+### Progress 2026-12-09 (14 to 10 entities)
+
+- **Eyes and mouth are head slots** (A116, toolkit 0.75.0): 14 to 12.
+- **Neck bakes into the Jacket group, bulge into the Trousers group** (UPS-D11, D12): 12 to 10. Done by adding `Neck` and `Buldge` to the garment lists in `CitizenFillerSheets.cs`, then Pack, Write Merge Groups and `VatTextureSetBuilder.WriteSet`. The head became a bone follower of the neck bone with no code change: any unmerged child of a merged node follows its nearest bone.
+- **Colour changed, by design of the merge:** the garment sheets are plain white; colour is a tint per drawn entity. So the neck now takes the jacket's tint (was yellow) and the bulge the trousers' tint (was untinted, pale).
+- **Left: 10 to 4.** Body as one draw (4 groups to 1) needs a tint per garment inside one draw: a role index per vertex and four tints per instance on the body material (the same idea as the head's tint roles). Then the three empty transforms (`Visual`, `MaleUnitVisual`, the merged root) can go: the merged root only exists to carry the body's matrix for several groups and followers.
+- **Found, not fixed:** an `ObjectDisposedException` on `ComponentLookup<CutsceneActiveTag>` fires every frame in the Editor in TestArea. It predates today's changes (first seen in the log before any of them).
+
