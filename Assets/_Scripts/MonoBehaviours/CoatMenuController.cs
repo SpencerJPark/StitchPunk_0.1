@@ -16,6 +16,8 @@ public class CoatMenuController : MonoBehaviour
     [SerializeField] private float closingSeconds = 0.35f;
     [SerializeField] private float stageHeightAbovePlayerFeetMetres = 1.2f;
     [SerializeField] private float stageDistanceTowardsCameraMetres = 0.6f;
+    [Tooltip("Downward tilt of the coat view. Shallower than the gameplay camera so the world behind the player shows, not the ground.")]
+    [SerializeField] private float coatViewPitchDegrees = 8f;
     [Tooltip("CameraManager's active priority is 20, inactive 1.")]
     [SerializeField] private int coatCameraLivePriority = 40;
     [Tooltip("When >= 0 the opening stops advancing at this progress, for mid-open captures.")]
@@ -150,10 +152,13 @@ public class CoatMenuController : MonoBehaviour
     private void PlaceStageInFrontOfPlayer(Entity playerEntity, Camera mainCamera)
     {
         Vector3 playerPosition = entityManager.GetComponentData<LocalTransform>(playerEntity).Position;
-        stageRoot.rotation = mainCamera.transform.rotation;
+        // Keeps the gameplay camera's heading, so the push-in stays on one side of the player.
+        float gameplayCameraYawDegrees = mainCamera.transform.eulerAngles.y;
+        Vector3 levelDirectionAwayFromCamera = Quaternion.Euler(0f, gameplayCameraYawDegrees, 0f) * Vector3.forward;
+        stageRoot.rotation = Quaternion.Euler(coatViewPitchDegrees, gameplayCameraYawDegrees, 0f);
         stageRoot.position = playerPosition
             + Vector3.up * stageHeightAbovePlayerFeetMetres
-            - mainCamera.transform.forward * stageDistanceTowardsCameraMetres;
+            - levelDirectionAwayFromCamera * stageDistanceTowardsCameraMetres;
         stageRoot.gameObject.SetActive(true);
     }
 

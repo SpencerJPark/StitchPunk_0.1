@@ -220,3 +220,14 @@ Not checked, or known rough:
 - Opening the pause menu over the coat may leave the cursor unlocked after both close (verifier risk, not reproduced).
 - The stage hides on the last closing frame while the camera blend may still have a frame to run: a possible small pop.
 - The offline gate cannot see a new type across assemblies from a worktree; it reads Unity's prebuilt DLLs. New cross-assembly types need one Editor compile before the gate means anything.
+
+### Phase 1, owner framing round (2026-12-11)
+
+The owner looked at the first captures and asked for three changes; all three are in the prefab and the controller now.
+
+- **CM-D9, framing: belt to chin.** The coat is the body, not a board in front of it. The view runs from a little of the top of the trousers (the belt, so what hangs from the belt loops can be seen) up the torso to a little of the chin. The head stays above the frame and is never covered by the coat. The coat is wider than it is tall and fills most of the screen width.
+- **CM-D10, the view looks past the character, not down at the ground.** `CoatMenuController.coatViewPitchDegrees` (8°) replaces the gameplay camera's 41° tilt; the heading is still the gameplay camera's.
+- Grey-box now: lining 2.0 × 1.3 m with lapel strips, a shirt panel down the middle, neck and chin quads at the top, belt, buckle and trousers at the bottom, the tool pocket hanging on the belt. `CoatCamera` sits 6.7 m back at 15°.
+- Captures: `04_mid_open_belt_to_chin.png`, `05_open_belt_to_chin.png` (taken in `_BigWorld.unity`). `01`–`03` show the first, rejected framing.
+
+Found in this round: with the low view, anything standing between the camera and the player (a crate and a wheat plant in the capture) draws over the coat. The stage needs to draw over the world, or the camera needs to sit closer; this bears on CM-Q2. The player's own body (white in the test scene) still shows beside the neck.
