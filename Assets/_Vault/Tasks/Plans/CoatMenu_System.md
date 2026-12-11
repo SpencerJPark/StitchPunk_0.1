@@ -25,7 +25,7 @@ Owner calls from that conversation:
 | Middle, on the body | Hand creatures with eyes | Throwable creatures cling here when carried. Eyes follow the cursor; they shuffle or flinch when hovered. Creatures are not in the game yet. | One placeholder creature, behind a debug toggle |
 | Right | Journal | Opens to an index with sticky-note tabs down the side: Resources (written as a note), Letters, Missions, Photographs. Active letters stick out of the closed book. | Resources and Letters tabs; Missions and Photographs are empty tabs |
 | Right | Radio | Call in resources from the factory, contact people | Slot only |
-| Right | Shepherd's Harp | Minion management. A Shepherd's Harp can be any instrument, for example a violin or a flute; the player picks one to learn at the start. The choice changes only its look and its sounds. | Slot only |
+| Right | Shepherd's Harp | Minion management. A Shepherd's Harp can be any instrument, for example a violin or a flute; the player picks one to learn in the tutorial. The choice changes only its look and its sounds. Until the tutorial exists it is always a flute, with no swapping. | Slot only, flute placeholder |
 | Lower | Coin purse | Drawn fat or thin from `Currency` | Yes |
 | Lower | Pocket watch on a chain | Click to equip or put away. Equipped = the world clock HUD shows; put away = it does not. | Yes |
 | Lower | Folded map | Opens a map view. It is not fast travel. | Slot only |
@@ -112,7 +112,7 @@ public struct CoatPockets : IComponentData, IPersist
 
 Both are baked by `PlayerControllerAuthoring` (`CoatMenuOpen` disabled; the mask defaults to the starting pockets in CM-D8). `WorldClockHudUI` hides itself when `pocketWatchEquipped` is false. Unlocking a pocket later is one bit set by whatever grants the item.
 
-**Starting pockets (CM-D8).** Most of the coat is empty at the start of a new game. Sewn in: the journal and the tool pocket. The sword arrives late in the tutorial, the guns and the coin purse later still; nothing grants them yet. A debug toggle on `CoatMenuController` sews every pocket in so the built items can be seen. ← DECISION CM-Q6
+**Starting pockets (CM-D8).** Most of the coat is empty at the start of a new game. Sewn in: the journal, the pocket watch and the tool pocket. The sword arrives late in the tutorial, the guns and the coin purse later still; nothing grants them yet. A debug toggle on `CoatMenuController` sews every pocket in so the built items can be seen. ← DECISION CM-Q6
 
 Group placement: none. Nothing here runs as a system; the coat is paused-world presentation and lives in `MonoBehaviours/` and `UI/`.
 
@@ -170,6 +170,7 @@ Settled by the owner 2026-12-11: the instrument is the Shepherd's Harp (was CM-Q
 
 - [ ] **CM-Q2** Stage placed in the world in front of the player (default) or drawn by a separate overlay camera. Phase 1 captures decide.
 - [ ] **CM-Q3** Scrolling in at the closest zoom also opens the coat in Control Units. Default: yes.
-- [ ] **CM-Q6** Are the pocket watch and the revival vials sewn in at the start? The owner named the sword, guns and coin purse as later and did not mention these two. Default: not at the start.
+- [ ] **CM-Q6** Are the revival vials sewn in at the start? The owner put the pocket watch in from the start (2026-12-11) and did not mention the vials. Default: not at the start.
 - [ ] **CM-Q7** Opening time 0.6 s on foot, 1.0 s while driving (the camera has further to swing), closing 0.35 s. Tuned in the capture rounds.
-- [ ] **CM-Q8** Where the player picks their Shepherd's Harp and which instruments are offered. Not part of this spec; the slot only needs the chosen instrument's art.
+
+Deferred by the owner: choosing a Shepherd's Harp belongs to the tutorial, which is not being built yet. Nothing in this spec swaps instruments.
