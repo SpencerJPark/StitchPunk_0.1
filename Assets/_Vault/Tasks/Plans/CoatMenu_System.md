@@ -157,6 +157,17 @@ Group placement: none. Nothing here runs as a system; the coat is paused-world p
 
 Phases 3 and 4 touch different files and can run in parallel after 2.
 
+## 5a. Other sessions are working in this repo
+
+When this was specced (2026-12-11) another session was building NPC caravan driving on `main` (`CaravanLanes_System.md`, the `TravellingCaravan*` and `Caravan*` systems, road profiles, the TerrainWorld test content), with many uncommitted files in the main checkout. The build session must:
+
+1. Call `ListAgents` first and `git status` second. If any peer is on `main`, work in a git worktree on branch `spec/coat-menu`, not in the main checkout.
+2. Never stage with `git add -A` or `git add .`. Commit by naming paths (`git commit --only <paths>`); the index usually holds a peer's staged files.
+3. Stay out of the caravan session's files. The overlap is small and known: `PlayerInputManager.cs` and the input actions asset (the `Vehicle` map, Phase 5b) and anything under `Systems/TravellingCaravanSystemGroup/`. Do Phases 1 to 5 first; before Phase 5b, check whether the caravan work has been committed and re-read those files.
+4. Leave `Plans/README.md` alone if it has a peer's uncommitted rows; the Coat Menu row is already in the working copy.
+5. One Unity Editor is shared. Do not enter or leave play mode, reload scenes or trigger a recompile while a peer is in play mode; message the peer with `SendMessage` to agree a slot. Never bring Unity to the front.
+6. If a merge hits "cannot lock ref HEAD", reset and merge again; never commit that index.
+
 ## 6. Verification
 
 - **Compile gate** after every `.cs` change: `python Tools/devloop/devloop.py gate` on the touched assemblies.
