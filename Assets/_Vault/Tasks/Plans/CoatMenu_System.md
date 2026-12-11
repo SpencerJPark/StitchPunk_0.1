@@ -1,6 +1,6 @@
 # Coat Menu — the player's trench coat is the menu
 
-> Status: 📝 specced 2026-12-11, not built. Decision ids are `CM-D` (settled by the owner or by the code check) and `CM-Q` (open, each has a default the build uses unless the owner says otherwise).
+> Status: 🔨 Phase 1 (the spike) built 2026-12-11; captures await the owner's CM-Q2 call. Phases 2–6 not built. Decision ids are `CM-D` (settled by the owner or by the code check) and `CM-Q` (open, each has a default the build uses unless the owner says otherwise).
 
 ## 1. Context
 
@@ -195,3 +195,28 @@ Settled by the owner 2026-12-11: the instrument is the Shepherd's Harp (was CM-Q
 - [ ] **CM-Q7** Opening time 0.6 s on foot, 1.0 s while driving (the camera has further to swing), closing 0.35 s. Tuned in the capture rounds.
 
 Deferred by the owner: choosing a Shepherd's Harp belongs to the tutorial, which is not being built yet. Nothing in this spec swaps instruments.
+
+## 8. Build log
+
+### Phase 1 — the spike (2026-12-11, commits ccf25a7a, c0f6c79a and the prefab commit after them)
+
+Built:
+
+- `CoatMenuOpen` (`Components/Player/CoatMenuComponents.cs`), baked disabled by `PlayerControllerAuthoring`. `CoatPockets` and `CoatItemId` wait for Phase 3.
+- `CoatMenuMath` (`Utils/`) with all four functions and `CoatMenuMathTests` (4 tests, pass in the Editor).
+- `CoatMenuController` (`MonoBehaviours/`): open and close on unscaled time, the time ramp, the stage placed in front of the player facing the camera, the Cinemachine blend. It overrides the brain's `IgnoreTimeScale` and `DefaultBlend` for the sequence and puts them back at the end, because the scene brain runs on scaled time with a 3 s default blend.
+- `PlayerInputManager.OpenCoatMenu()` / `CloseCoatMenu()`: the map and cursor hand-over, never the time scale.
+- Input: `OpenCoat` in `Player` and `ControlUnits`, `CloseCoat` in `UI`. Keyboard `I` in all three. No pad button is free in both gameplay maps, so the pad uses right trigger on foot and Select in Control Units; `CloseCoat` takes either. Owner call if a different button is wanted.
+- `Prefabs/UI/CoatStage.prefab`: controller on the root, `Stage` child (lining 1.6 × 2.0 m, two lapel strips, one flat quad per item in the CM-D1 table, unlit materials in `Prefabs/UI/CoatStageGreyBox/`), `CoatCamera` 10.5 m back at the gameplay camera's 15° field of view. One instance is in `Game.unity`.
+- Captures: `Tasks/Captures/CoatMenu_Phase1/01_closed.png`, `02_mid_open.png` (progress 0.51, time scale 0.48), `03_open.png` (time scale 0). Taken in `TerrainWorld.unity` with the prefab instantiated at runtime, because another session had that scene loaded.
+
+Checked in play mode: the open returns true, the world reaches time scale 0, and after a close the phase is Closed, time scale is 1, the action map is `Player`, the stage is hidden and the brain's two values are back.
+
+Not checked, or known rough:
+
+- Nobody has pressed the key or the pad button; the captures drove `RequestOpen()` / `RequestClose()` from code. The scroll-out and Cancel ways back are Phase 2 and 5.
+- The HUD (resources, clock, workstation panel) stays drawn over the open coat. Nothing in the spec hides it yet.
+- The player's body shows as a thin strip above and below the lining, because the lining is shorter than the player from this angle.
+- Opening the pause menu over the coat may leave the cursor unlocked after both close (verifier risk, not reproduced).
+- The stage hides on the last closing frame while the camera blend may still have a frame to run: a possible small pop.
+- The offline gate cannot see a new type across assemblies from a worktree; it reads Unity's prebuilt DLLs. New cross-assembly types need one Editor compile before the gate means anything.
