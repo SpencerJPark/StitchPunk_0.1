@@ -54,7 +54,7 @@ Dropped by the owner: minion dolls, surgeon's tool roll, hip flask, key ring. Ph
 
 ## 3. Design
 
-### 3.1 The coat stage (CM-D2)
+### 3.1 The coat stage (CM-D2) — SUPERSEDED 2026-12-11 by CM-D11: the menu is the real player, not a separate stage
 
 The gameplay citizen cannot be the menu: its head sheet is a 128 px distance field and the body is not a distance field at all, so edges stay sharp but shapes go round and empty at this zoom.
 
@@ -189,7 +189,7 @@ The build session orchestrates and subagents write the code, so the expensive mo
 
 Settled by the owner 2026-12-11: the instrument is the Shepherd's Harp (was CM-Q1), the coat opens while driving (CM-Q4 → CM-D6), a hit plays out in slow motion and then cancels (CM-Q5 → CM-D7), most pockets start empty (CM-D8).
 
-- [ ] **CM-Q2** Stage placed in the world in front of the player (default) or drawn by a separate overlay camera. Phase 1 captures decide.
+- [x] **CM-Q2** Settled by the owner 2026-12-11 after the Phase 1 captures: in the world, and on the real player. See CM-D11 to D13 in the build log; they replace section 3.1.
 - [ ] **CM-Q3** Scrolling in at the closest zoom also opens the coat in Control Units. Default: yes.
 - [ ] **CM-Q6** Are the revival vials sewn in at the start? The owner put the pocket watch in from the start (2026-12-11) and did not mention the vials. Default: not at the start.
 - [ ] **CM-Q7** Opening time 0.6 s on foot, 1.0 s while driving (the camera has further to swing), closing 0.35 s. Tuned in the capture rounds.
@@ -231,3 +231,17 @@ The owner looked at the first captures and asked for three changes; all three ar
 - Captures: `04_mid_open_belt_to_chin.png`, `05_open_belt_to_chin.png` (taken in `_BigWorld.unity`). `01`–`03` show the first, rejected framing.
 
 Found in this round: with the low view, anything standing between the camera and the player (a crate and a wheat plant in the capture) draws over the coat. The stage needs to draw over the world, or the camera needs to sit closer; this bears on CM-Q2. The player's own body (white in the test scene) still shows beside the neck.
+
+### Owner direction after the framing round (2026-12-11) — replaces section 3.1
+
+- **CM-D11, it is the real player.** No separate stage placed in front of the character and no fade or swap to one; the owner does not think a fade to or from a stand-in will look good. The camera pushes in on the actual character, the coat opens, and what is revealed is what is under the coat on that character's own torso. It has to read as part of the character's build and body. The sharpness problem that made CM-D2 choose a separate stage is not a concern: every unit sheet is being converted to a signed distance field.
+- **CM-D12, things in front of the player go away, they are not drawn over.** The coat is never drawn on top of the world. Instead walls, 3D objects and the like disappear when the player is behind them. The owner wants this as a general rule of the game, not a coat-only trick, so it gets its own spec.
+- **CM-D13, a wider lens with a slight curve.** The coat view uses a wider lens than the gameplay camera's 15°, with a little curvature.
+
+What this does to the plan: the grey-box `CoatStage` prefab stays only as a framing reference (CM-D9, CM-D10) and is not the thing Phase 2 builds on. `CoatMenuController`'s sequence, time ramp, input hand-over and `CoatMenuOpen` carry over unchanged. Section 3.3 (items you can point at) now needs the items to live on the character's torso rather than on stage quads. Phases 2 to 5 need re-cutting once the open points below are answered.
+
+Open after this round:
+
+- [ ] **CM-Q8** What "a slight curve" means: lens distortion on the picture, or the open coat itself curving round the body.
+- [ ] **CM-Q9** Where the coat interior art comes from: an open-coat pose and interior drawn on the player's own part sheets, or a larger torso piece attached to the player that only shows while the coat is open.
+- [ ] **CM-Q10** Whether "objects in front of the player disappear" is specced and built before Coat Menu Phase 2, or alongside it.
