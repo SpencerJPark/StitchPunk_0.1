@@ -41,7 +41,7 @@ public class TravellingCaravanAuthoring : MonoBehaviour
     [Tooltip("Whose wagon it is. Anyone who attacks this faction attacks the wagon too.")]
     public FactionType faction = FactionType.Citizens;
 
-    [BakingVersion("stitchpunk", 3)]
+    [BakingVersion("stitchpunk", 4)]
     public class Baker : Baker<TravellingCaravanAuthoring>
     {
         public override void Bake(TravellingCaravanAuthoring authoring)
@@ -84,6 +84,9 @@ public class TravellingCaravanAuthoring : MonoBehaviour
             }
             AddComponent<CaravanShopOpen>(entity);
             SetComponentEnabled<CaravanShopOpen>(entity, false);
+            AddComponent<CaravanSlidingUnseen>(entity);
+            SetComponentEnabled<CaravanSlidingUnseen>(entity, false);
+            AddComponent<CameraVisible>(entity);
             AddBuffer<CaravanShopRequest>(entity);
 
             DynamicBuffer<CaravanCrewSlot> crewSlots = AddBuffer<CaravanCrewSlot>(entity);

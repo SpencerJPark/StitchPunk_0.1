@@ -12,9 +12,12 @@ using Unity.Transforms;
 [UpdateAfter(typeof(CaravanThreatSystem))]
 public partial struct CaravanOffScreenTravelSystem : ISystem
 {
+    private EntityQuery loadedTileHeightFieldQuery;
+
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
+        loadedTileHeightFieldQuery = SystemAPI.QueryBuilder().WithAll<TerrainTileHeightField>().Build();
         state.RequireForUpdate<TravellingCaravan>();
         state.RequireForUpdate<TravellingCaravanSettings>();
         state.RequireForUpdate<VehicleLibrary>();
@@ -39,19 +42,47 @@ public partial struct CaravanOffScreenTravelSystem : ISystem
         {
             vehicleScale = vehicleScale,
             tileEntries = tileEntries,
+            loadedTileHeightFields = loadedTileHeightFieldQuery.ToComponentDataArray<TerrainTileHeightField>(state.WorldUpdateAllocator),
             settings = SystemAPI.GetSingleton<TravellingCaravanSettings>(),
             vehicleLibrary = vehicleLibrary,
             deltaTime = SystemAPI.Time.DeltaTime,
         }.ScheduleParallel();
+
+        new CarryDriverOfSlidingWagonJob
+        {
+            localTransformLookup = SystemAPI.GetComponentLookup<LocalTransform>(false),
+        }.Schedule();
+    }
+}
+
+// Seats the driver on the sliding wagon so he is not left behind; CaravanDriveSystem re-seats him when the wagon is seen again.
+[BurstCompile]
+[WithAll(typeof(CaravanSlidingUnseen))]
+public partial struct CarryDriverOfSlidingWagonJob : IJobEntity
+{
+    public ComponentLookup<LocalTransform> localTransformLookup;
+
+    private void Execute(Entity caravanEntity, in CaravanDriving caravanDriving, in TravellingCaravan travellingCaravan)
+    {
+        // A parked wagon's driver is out, a boarding one's is walking back: only a rolling wagon carries him.
+        if (travellingCaravan.phase != TravellingCaravanPhase.Travelling) return;
+        if (!localTransformLookup.HasComponent(caravanDriving.driver)) return;
+        LocalTransform caravanTransform = localTransformLookup[caravanEntity];
+        LocalTransform driverTransform = localTransformLookup[caravanDriving.driver];
+        driverTransform.Position = caravanTransform.Position;
+        driverTransform.Rotation = caravanTransform.Rotation;
+        localTransformLookup[caravanDriving.driver] = driverTransform;
     }
 }
 
 [BurstCompile]
+[WithPresent(typeof(CameraVisible), typeof(CaravanSlidingUnseen))]
 public partial struct CaravanOffScreenTravelJob : IJobEntity
 {
     private const float TileSizeMetres = 100f;
 
     [ReadOnly] public NativeArray<TerrainTileEntry> tileEntries;
+    [ReadOnly] public NativeArray<TerrainTileHeightField> loadedTileHeightFields;
     public TravellingCaravanSettings settings;
     [ReadOnly] public BlobAssetReference<VehicleLibraryBlob> vehicleLibrary;
     public float deltaTime;
@@ -63,14 +94,27 @@ public partial struct CaravanOffScreenTravelJob : IJobEntity
         ref CaravanRouteProgress routeProgress,
         ref CaravanDriveState driveState,
         in Vehicle vehicle,
-        in DynamicBuffer<CaravanRouteWaypoint> routeWaypoints)
+        in DynamicBuffer<CaravanRouteWaypoint> routeWaypoints,
+        EnabledRefRO<CameraVisible> cameraVisibleEnabled,
+        EnabledRefRW<CaravanSlidingUnseen> caravanSlidingUnseenEnabled)
     {
         bool wasOnUnloadedTile = travellingCaravan.isOnUnloadedTile;
         travellingCaravan.isOnUnloadedTile = IsOnUnloadedTile(caravanTransform.Position);
-        if (!travellingCaravan.isOnUnloadedTile) return;
-        // The height it stops at here is a guess: settle it again once the ground loads.
-        travellingCaravan.needsGrounding = true;
-        if (!wasOnUnloadedTile) driveState.forwardSpeed = 0f;
+
+        // Out of view and either standing or rolling freely: the real drive skips it, and with every wagon like this it need not run at all.
+        bool isStandingStill = travellingCaravan.phase == TravellingCaravanPhase.Parked || travellingCaravan.phase == TravellingCaravanPhase.Boarding;
+        bool isRollingFreely = travellingCaravan.phase == TravellingCaravanPhase.Travelling && routeProgress.avoidOffsetMetres == 0f;
+        bool isLeftToThisSystem = !cameraVisibleEnabled.ValueRO && (isStandingStill || isRollingFreely);
+        caravanSlidingUnseenEnabled.ValueRW = isLeftToThisSystem;
+        bool isSlidingUnseen = isLeftToThisSystem && isRollingFreely && !travellingCaravan.isOnUnloadedTile;
+        if (!travellingCaravan.isOnUnloadedTile && !isSlidingUnseen) return;
+
+        if (travellingCaravan.isOnUnloadedTile)
+        {
+            // The height it stops at here is a guess: settle it again once the ground loads.
+            travellingCaravan.needsGrounding = true;
+            if (!wasOnUnloadedTile) driveState.forwardSpeed = 0f;
+        }
 
         bool isRolling = travellingCaravan.phase == TravellingCaravanPhase.Travelling || travellingCaravan.phase == TravellingCaravanPhase.Fleeing;
         if (!isRolling || routeProgress.reachedEnd) return;
@@ -117,6 +161,12 @@ public partial struct CaravanOffScreenTravelJob : IJobEntity
         }
 
         routeProgress.nextWaypointIndex = waypointIndex;
+        if (isSlidingUnseen)
+        {
+            // Keep the cruising speed so the real drive does not restart from a standstill when it is seen again.
+            driveState.forwardSpeed = vehicleLibrary.Value.vehicles[vehicleIndex].moveSpeed * settings.cruiseSpeedFraction;
+            if (TerrainHeightSampler.TrySampleGroundHeight(in loadedTileHeightFields, position, out float groundHeight)) position.y = groundHeight;
+        }
         caravanTransform.Position = position;
         float headingDegrees = CaravanDriveMath.HeadingDegrees(travelDirection);
         caravanTransform.Rotation = quaternion.RotateY(math.radians(headingDegrees));

@@ -21,6 +21,10 @@ public partial struct CameraVisibilitySystem : ISystem
     private const float METRES_OUTSIDE_THE_VIEW_TO_BECOME_VISIBLE = 2f;
     private const float METRES_OUTSIDE_THE_VIEW_TO_STAY_VISIBLE = 3f;
 
+    // A wagon is 7 m long and drawn up to 2x, so it needs more slack than a unit.
+    private const float METRES_OUTSIDE_THE_VIEW_FOR_A_VEHICLE_TO_BECOME_VISIBLE = 6f;
+    private const float METRES_OUTSIDE_THE_VIEW_FOR_A_VEHICLE_TO_STAY_VISIBLE = 8f;
+
     private ComponentLookup<CameraVisible> partVisibleLookup;
     private ComponentLookup<Prefab> prefabLookup;
 
@@ -59,6 +63,51 @@ public partial struct CameraVisibilitySystem : ISystem
 
         // Toolkit actors also carry AnimVisible; mirror the root's CameraVisible onto it so there is one authority.
         state.Dependency = new AnimVisibleMirrorJob().ScheduleParallel(state.Dependency);
+
+        state.Dependency = new VehicleCameraVisibilityJob
+        {
+            viewCenter = cameraView.center,
+            enableRadiusSq = enableRadius * enableRadius,
+            disableRadiusSq = disableRadius * disableRadius,
+            cameraSidePlanes = cameraSidePlanes,
+            metresOutsideTheViewToBecomeVisible = METRES_OUTSIDE_THE_VIEW_FOR_A_VEHICLE_TO_BECOME_VISIBLE,
+            metresOutsideTheViewToStayVisible = METRES_OUTSIDE_THE_VIEW_FOR_A_VEHICLE_TO_STAY_VISIBLE,
+        }.ScheduleParallel(state.Dependency);
+    }
+}
+
+// Wagons have no BodyPart buffer, so CameraVisibilityJob never matches them. WithPresent: an EnabledRef alone would
+// skip wagons that are currently invisible and they could never come back.
+[BurstCompile]
+[WithAll(typeof(Vehicle))]
+[WithPresent(typeof(CameraVisible))]
+public partial struct VehicleCameraVisibilityJob : IJobEntity
+{
+    public float3 viewCenter;
+    public float enableRadiusSq;
+    public float disableRadiusSq;
+    public CameraSidePlanes cameraSidePlanes;
+    public float metresOutsideTheViewToBecomeVisible;
+    public float metresOutsideTheViewToStayVisible;
+
+    public void Execute(in LocalTransform vehicleTransform, EnabledRefRW<CameraVisible> cameraVisibleEnabled)
+    {
+        bool currentlyVisible = cameraVisibleEnabled.ValueRO;
+        bool shouldBeVisible;
+        if (cameraSidePlanes.hasBeenWritten)
+        {
+            float3 bodyPoint = vehicleTransform.Position + new float3(0f, 1f, 0f);
+            float metresAllowedOutside = currentlyVisible ? metresOutsideTheViewToStayVisible : metresOutsideTheViewToBecomeVisible;
+            shouldBeVisible = cameraSidePlanes.SignedDistanceInsideMetres(bodyPoint) >= -metresAllowedOutside;
+        }
+        else
+        {
+            float distanceSq = math.lengthsq(vehicleTransform.Position.xz - viewCenter.xz);
+            shouldBeVisible = currentlyVisible ? distanceSq <= disableRadiusSq : distanceSq <= enableRadiusSq;
+        }
+
+        if (shouldBeVisible != currentlyVisible)
+            cameraVisibleEnabled.ValueRW = shouldBeVisible;
     }
 }
 

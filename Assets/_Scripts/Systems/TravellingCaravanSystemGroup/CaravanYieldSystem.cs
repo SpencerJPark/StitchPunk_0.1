@@ -51,6 +51,7 @@ public partial struct CaravanYieldSystem : ISystem
 
 [BurstCompile]
 [WithAll(typeof(CaravanDriving))]
+[WithNone(typeof(CaravanSlidingUnseen))]
 public partial struct CaravanYieldJob : IJobEntity
 {
     // TagManager layers "Units" and "Structures": people, and vehicles and buildings.

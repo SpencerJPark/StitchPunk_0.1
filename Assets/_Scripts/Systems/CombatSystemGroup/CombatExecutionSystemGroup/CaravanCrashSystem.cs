@@ -32,7 +32,7 @@ public partial struct CaravanCrashSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        if (SystemAPI.QueryBuilder().WithAll<CaravanDriving>().Build().IsEmpty) return;
+        if (SystemAPI.QueryBuilder().WithAll<CaravanDriving>().WithNone<CaravanSlidingUnseen>().Build().IsEmpty) return;
         // Main-thread lookup reads/writes on other entities wait for nothing on their own (Gotchas.md).
         state.CompleteDependency();
         BlobAssetReference<VehicleLibraryBlob> vehicleLibrary = SystemAPI.GetSingleton<VehicleLibrary>().library;
@@ -57,6 +57,7 @@ public partial struct CaravanCrashSystem : ISystem
                      RefRW<Health> caravanHealth, Entity caravanEntity)
                  in SystemAPI.Query<RefRO<LocalTransform>, RefRW<CaravanDriveState>, RefRO<Vehicle>,
                          RefRO<CaravanDriving>, DynamicBuffer<CaravanRecentHit>, RefRW<Health>>()
+                     .WithNone<CaravanSlidingUnseen>()
                      .WithEntityAccess())
         {
             int vehicleIndex = (int)vehicle.ValueRO.vehicleType;

@@ -91,6 +91,9 @@ public struct CaravanCargo : IBufferElementData
 // Enabled while the player has this wagon's panel up (CaravanTakeoverSystem opens it, CaravanShopSystem closes it).
 public struct CaravanShopOpen : IComponentData, IEnableableComponent { }
 
+// Enabled while an unseen NPC wagon slides along its lane in CaravanOffScreenTravelSystem; the real drive skips it, so CaravanDriveSystem and CaravanCrashSystem need not complete dependencies for it.
+public struct CaravanSlidingUnseen : IComponentData, IEnableableComponent { }
+
 // What the player pressed in the panel. CaravanShopSystem applies and clears it.
 [InternalBufferCapacity(0)]
 public struct CaravanShopRequest : IBufferElementData

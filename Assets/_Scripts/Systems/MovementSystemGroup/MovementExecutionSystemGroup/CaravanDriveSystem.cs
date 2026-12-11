@@ -70,7 +70,7 @@ public partial struct CaravanDriveSystem : ISystem
         float deltaTime = SystemAPI.Time.DeltaTime;
         if (deltaTime <= 0f) return;
         // Parked is the common case: skip the sync point below unless someone is actually driving.
-        if (SystemAPI.QueryBuilder().WithAll<CaravanDriving>().Build().IsEmpty) return;
+        if (SystemAPI.QueryBuilder().WithAll<CaravanDriving>().WithNone<CaravanSlidingUnseen>().Build().IsEmpty) return;
         // Main-thread lookup reads/writes on other entities wait for nothing on their own (Gotchas.md).
         state.CompleteDependency();
 
@@ -102,6 +102,7 @@ public partial struct CaravanDriveSystem : ISystem
                      RefRO<CaravanDriving> caravanDriving, Entity caravanEntity)
                  in SystemAPI.Query<RefRW<LocalTransform>, RefRW<CaravanDriveState>, RefRO<Vehicle>, RefRO<CaravanDriving>>()
                      .WithAll<Caravan>()
+                     .WithNone<CaravanSlidingUnseen>()
                      .WithEntityAccess())
         {
             int vehicleIndex = (int)vehicle.ValueRO.vehicleType;

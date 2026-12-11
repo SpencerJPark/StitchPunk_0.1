@@ -9,6 +9,8 @@ using Unity.Mathematics;
 // ⚠ HARD RULE: only presentation-side systems (animation sampling/apply, image-index push,
 // billboard) may gate on this tag. Simulation systems (AI, movement, combat, health) must NEVER
 // filter on it — the world keeps running off screen, or behavior becomes camera-dependent.
+// The one named exception: CaravanOffScreenTravelSystem slides an unseen NPC wagon along its lane
+// (CaravanLanes CL-D6, owner 2026-12-11).
 //
 // Baked ENABLED by CharacterRigAuthoring (roots), BodyPartAuthoring (parts), and
 // ImageIndexAuthoring (standalone image-index quads — never flipped, they belong to no rig, the

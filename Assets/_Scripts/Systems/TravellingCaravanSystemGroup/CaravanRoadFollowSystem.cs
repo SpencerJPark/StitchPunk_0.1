@@ -41,6 +41,8 @@ public partial struct CaravanRoadFollowSystem : ISystem
 }
 
 [BurstCompile]
+// An unseen wagon is moved by CaravanOffScreenTravelSystem; steering it too would fight the slide.
+[WithNone(typeof(CaravanSlidingUnseen))]
 public partial struct CaravanRoadFollowJob : IJobEntity
 {
     public TravellingCaravanSettings settings;
