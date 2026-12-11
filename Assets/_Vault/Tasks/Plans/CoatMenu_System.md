@@ -168,6 +168,16 @@ When this was specced (2026-12-11) another session was building NPC caravan driv
 5. One Unity Editor is shared. Do not enter or leave play mode, reload scenes or trigger a recompile while a peer is in play mode; message the peer with `SendMessage` to agree a slot. Never bring Unity to the front.
 6. If a merge hits "cannot lock ref HEAD", reset and merge again; never commit that index.
 
+## 5b. How the build session spends its budget
+
+The build session orchestrates and subagents write the code, so the expensive model's context stays small. Per the Subagent Delegation section of `CLAUDE.md`:
+
+- Every edit goes to a `worker`: at most two named files, the snippets it needs pasted into the brief, reading limited to named line ranges, the compile gate run before its report, a report of 30 lines or fewer. Never `general-purpose`.
+- Checks go to a `verifier`, not into the orchestrator's own context.
+- Independent workers run in parallel. Phase 1 splits into: components + authoring; `CoatMenuMath` + its test; `CoatMenuController`; the `PlayerInputManager` change. The prefab and the captures are the orchestrator's, through Unity MCP.
+- A capped worker is never resumed; read its diff and brief a fresh one with what is left.
+- The orchestrator's own context is for briefs, gate results and reading the captures.
+
 ## 6. Verification
 
 - **Compile gate** after every `.cs` change: `python Tools/devloop/devloop.py gate` on the touched assemblies.
