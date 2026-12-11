@@ -25,7 +25,7 @@ Owner calls from that conversation:
 | Middle, on the body | Hand creatures with eyes | Throwable creatures cling here when carried. Eyes follow the cursor; they shuffle or flinch when hovered. Creatures are not in the game yet. | One placeholder creature, behind a debug toggle |
 | Right | Journal | Opens to an index with sticky-note tabs down the side: Resources (written as a note), Letters, Missions, Photographs. Active letters stick out of the closed book. | Resources and Letters tabs; Missions and Photographs are empty tabs |
 | Right | Radio | Call in resources from the factory, contact people | Slot only |
-| Right | Instrument | Minion management (CM-Q1) | Slot only |
+| Right | Shepherd's Harp | Minion management. A Shepherd's Harp can be any instrument; the player picks one to learn at the start. The choice changes only its look and its sounds. | Slot only |
 | Lower | Coin purse | Drawn fat or thin from `Currency` | Yes |
 | Lower | Pocket watch on a chain | Click to equip or put away. Equipped = the world clock HUD shows; put away = it does not. | Yes |
 | Lower | Folded map | Opens a map view. It is not fast travel. | Slot only |
@@ -76,8 +76,9 @@ One controller, `CoatMenuController` (MonoBehaviour), owns the whole sequence. A
 
 - **Back is always "zoom out one level".** Cancel, scroll out, or the open-coat button: journal page → coat → world.
 - **Entry:** a new `OpenCoat` action in the `Player` and `ControlUnits` maps. In `ControlUnits`, scrolling in again while already at the closest zoom also opens it. ← DECISION CM-Q3
-- **Not while driving, in a cutscene, in dialogue, dead, or zoomed out** (strategic mix above 0.05). ← DECISION CM-Q4
-- **A hit cancels the opening.** If the player takes damage during the 0.6 s opening, the coat snaps shut and time returns to 1. Once open the world is paused, so nothing can hit. No invulnerability is added. ← DECISION CM-Q5
+- **Not in a cutscene, in dialogue, dead, or zoomed out** (strategic mix above 0.05).
+- **While driving it opens too (CM-D6).** The driver always sits exposed on the outside of the caravan. The camera pushes in on the seated player and also swings round to whichever side shows them from the front, because with the caravan pointing away from the camera the player is hidden behind it. `CoatCamera` therefore takes its facing from the player's seat, not from the gameplay camera, and the opening blend is longer (CM-Q7). The caravan coasts to a stop with the slowing world like everything else; `OpenCoat` is added to the `Vehicle` map.
+- **A hit cancels the opening (CM-D7).** If the player takes damage during the opening, the hit is left to play out in the slow motion it landed in, then time speeds back up to 1 while the camera pulls back out and the coat never opens. Once open the world is paused, so nothing can hit. No invulnerability is added.
 - `PlayerInputManager` gains `OpenCoatMenu()` / `CloseCoatMenu()`: like the modal pair (remember the map, switch to `Menu`, show the cursor state) but they never touch `Time.timeScale`; the controller owns it. The pause menu opening over the coat follows the existing "menu over a modal panel" path.
 - `UnitSelectionCursorUI` steers from the right stick while `CoatMenuOpen` is enabled, as well as in `ControlUnits`.
 
@@ -85,7 +86,7 @@ One controller, `CoatMenuController` (MonoBehaviour), owns the whole sequence. A
 
 Every thing in the coat is a `CoatItem` component on a stage object:
 
-- `CoatItemId itemId` (enum: Sword, Pistol, Shotgun, Rifle, AmmunitionLoops, RevivalVials, Creatures, Journal, Radio, Instrument, CoinPurse, PocketWatch, FoldedMap, ToolPocket).
+- `CoatItemId itemId` (enum: Sword, Pistol, Shotgun, Rifle, AmmunitionLoops, RevivalVials, Creatures, Journal, Radio, ShepherdsHarp, CoinPurse, PocketWatch, FoldedMap, ToolPocket).
 - A pick rectangle taken from its renderer bounds projected to the screen. The controller tests `CursorScreenPosition` against all items each frame; nearest to the camera wins. No physics colliders (physics does not step while paused).
 - Three states: resting, hovered (lifts 2 cm out of its pocket and tilts), pressed.
 - What a press does is one of: **toggle** (watch), **go deeper** (journal, map: blend to the item's camera and show its panel), **open an existing screen** (tool pocket → settings), or **nothing yet** (slot only).
@@ -109,7 +110,9 @@ public struct CoatPockets : IComponentData, IPersist
 }
 ```
 
-Both are baked by `PlayerControllerAuthoring` (`CoatMenuOpen` disabled; the mask defaults to the "first build" column above). `WorldClockHudUI` hides itself when `pocketWatchEquipped` is false. Unlocking a pocket later is one bit set by whatever grants the item.
+Both are baked by `PlayerControllerAuthoring` (`CoatMenuOpen` disabled; the mask defaults to the starting pockets in CM-D8). `WorldClockHudUI` hides itself when `pocketWatchEquipped` is false. Unlocking a pocket later is one bit set by whatever grants the item.
+
+**Starting pockets (CM-D8).** Most of the coat is empty at the start of a new game. Sewn in: the journal and the tool pocket. The sword arrives late in the tutorial, the guns and the coin purse later still; nothing grants them yet. A debug toggle on `CoatMenuController` sews every pocket in so the built items can be seen. ← DECISION CM-Q6
 
 Group placement: none. Nothing here runs as a system; the coat is paused-world presentation and lives in `MonoBehaviours/` and `UI/`.
 
@@ -138,7 +141,7 @@ Group placement: none. Nothing here runs as a system; the coat is paused-world p
 | `UI/UnitSelectionCursorUI.cs` | changed | right stick steers while the coat is open |
 | `UI/WorldClockHudUI.cs` | changed | hidden unless the watch is equipped |
 | `MonoBehaviours/CameraZoomController.cs` | changed | "scroll in at closest zoom" raises an event |
-| Input actions asset | changed | `OpenCoat` in `Player` and `ControlUnits` |
+| Input actions asset | changed | `OpenCoat` in `Player`, `ControlUnits` and `Vehicle` |
 | `Prefabs/UI/CoatStage.prefab` | new | grey-box stage, `CoatCamera`, journal camera |
 | `Tests/CoatMenuMathTests.cs` | new | see 6 |
 
@@ -149,6 +152,7 @@ Group placement: none. Nothing here runs as a system; the coat is paused-world p
 3. **Live items.** `CoatPockets` baked and saved; vials, purse, watch (and the clock HUD gate); chalk outlines for locked items; tool pocket opens settings.
 4. **Journal.** Second zoom level, index and tabs, Resources note, Letters tab reusing the trade letter, letters sticking out of the closed book.
 5. **Life.** Placeholder creature, hit-cancels-opening, scroll-in entry in `ControlUnits`.
+5b. **Driving.** `OpenCoat` in the `Vehicle` map and the camera swing to the seated player. Capture with the caravan pointing towards, away from and across the camera.
 6. **Retire.** Move this file to `Tasks/Verification/`, write `verify-coat-menu.md`, update `MonoBehaviours.md`, `Components.md`, `Contracts.md` and the README row.
 
 Phases 3 and 4 touch different files and can run in parallel after 2.
@@ -158,14 +162,14 @@ Phases 3 and 4 touch different files and can run in parallel after 2.
 - **Compile gate** after every `.cs` change: `python Tools/devloop/devloop.py gate` on the touched assemblies.
 - **One EditMode fixture,** `CoatMenuMathTests`: the time-scale ease is exactly 1 at progress 0 and exactly 0 at progress 1 and never rises between; a point inside, outside and on the edge of a pick rectangle; purse fullness clamps at both ends.
 - **Captures** (play mode, unfocused) for each phase as listed above. The owner judges the look from those.
-- **Owner play checks** go in `verify-coat-menu.md`: open and close on foot and from Control Units with mouse and with pad; a hit during the opening shuts it; the watch toggles the clock HUD and survives a save and load; the purse changes after a trade; an unread letter shows in the closed book and opens from the Letters tab; the pause menu over the open coat returns to the coat.
+- **Owner play checks** go in `verify-coat-menu.md`: open and close on foot and from Control Units with mouse and with pad; a hit during the opening plays out slowly, then time speeds up and the camera pulls back with the coat unopened; the coat opens while driving from every caravan heading; the watch toggles the clock HUD and survives a save and load; the purse changes after a trade; an unread letter shows in the closed book and opens from the Letters tab; the pause menu over the open coat returns to the coat.
 
 ## 7. Open decisions
 
-- [ ] **CM-Q1** What is "the instrument" that manages minions? Default: one slot named Instrument with placeholder art, no behaviour, until the owner says what it is.
+Settled by the owner 2026-12-11: the instrument is the Shepherd's Harp (was CM-Q1), the coat opens while driving (CM-Q4 → CM-D6), a hit plays out in slow motion and then cancels (CM-Q5 → CM-D7), most pockets start empty (CM-D8).
+
 - [ ] **CM-Q2** Stage placed in the world in front of the player (default) or drawn by a separate overlay camera. Phase 1 captures decide.
 - [ ] **CM-Q3** Scrolling in at the closest zoom also opens the coat in Control Units. Default: yes.
-- [ ] **CM-Q4** The coat cannot open while driving. Default: cannot.
-- [ ] **CM-Q5** A hit during the opening cancels it. Default: yes, and no invulnerability. The other reading of the owner's note is that the hit plays out in slow motion and the coat still opens.
-- [ ] **CM-Q6** Which pockets are sewn in at the start of a new game. Default: journal, coin purse, pocket watch, revival vials, tool pocket; everything else is a chalk outline.
-- [ ] **CM-Q7** Opening time 0.6 s and closing time 0.35 s. Default as written; tuned in the Phase 1 capture round.
+- [ ] **CM-Q6** Are the pocket watch and the revival vials sewn in at the start? The owner named the sword, guns and coin purse as later and did not mention these two. Default: not at the start.
+- [ ] **CM-Q7** Opening time 0.6 s on foot, 1.0 s while driving (the camera has further to swing), closing 0.35 s. Tuned in the capture rounds.
+- [ ] **CM-Q8** Where the player picks their Shepherd's Harp and which instruments are offered. Not part of this spec; the slot only needs the chosen instrument's art.
