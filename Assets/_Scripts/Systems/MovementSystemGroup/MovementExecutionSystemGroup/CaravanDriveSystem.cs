@@ -111,10 +111,15 @@ public partial struct CaravanDriveSystem : ISystem
             Entity driverEntity = caravanDriving.ValueRO.driver;
             // A player at the reins steers with the stick; an NPC wagon steers itself (CaravanRoadFollowSystem).
             float2 steer = float2.zero;
+            float2 laneCorrectionMetresPerSecond = float2.zero;
             if (SystemAPI.HasComponent<CaravanDriveInput>(driverEntity))
                 steer = SystemAPI.GetComponent<CaravanDriveInput>(driverEntity).steer;
             else if (SystemAPI.HasComponent<CaravanAutoSteer>(caravanEntity))
-                steer = SystemAPI.GetComponent<CaravanAutoSteer>(caravanEntity).steer;
+            {
+                CaravanAutoSteer autoSteer = SystemAPI.GetComponent<CaravanAutoSteer>(caravanEntity);
+                steer = autoSteer.steer;
+                laneCorrectionMetresPerSecond = autoSteer.laneCorrectionMetresPerSecond;
+            }
 
             // The stick is a world direction to head toward (world axes, like the player's own WASD) and its tilt is
             // the target speed. There is no reverse.
@@ -181,6 +186,18 @@ public partial struct CaravanDriveSystem : ISystem
                     }
                 }
                 position += travelDirection * stepLength;
+            }
+
+            // Lane pull is a sideways nudge, capped at half the forward step so it never outruns the drive; a wall stop zeroes forwardSpeed and skips it.
+            if (forwardSpeed > ROLLING_SPEED)
+            {
+                float2 laneCorrectionStep = laneCorrectionMetresPerSecond * deltaTime;
+                float laneCorrectionStepLimit = forwardSpeed * deltaTime * 0.5f;
+                float laneCorrectionStepLength = math.length(laneCorrectionStep);
+                if (laneCorrectionStepLength > laneCorrectionStepLimit && laneCorrectionStepLength > 0f)
+                    laneCorrectionStep *= laneCorrectionStepLimit / laneCorrectionStepLength;
+                position.x += laneCorrectionStep.x;
+                position.z += laneCorrectionStep.y;
             }
 
             float3 bodyForward = CaravanDriveMath.HeadingDirection(newBodyYawDegrees);

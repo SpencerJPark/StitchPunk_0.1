@@ -28,8 +28,14 @@ public partial struct CaravanYieldSystem : ISystem
         BlobAssetReference<VehicleLibraryBlob> vehicleLibrary = SystemAPI.GetSingleton<VehicleLibrary>().library;
         if (!vehicleLibrary.IsCreated) return;
 
+        float vehicleScale = 1f;
+        if (SystemAPI.TryGetSingleton<StrategicSizeScales>(out StrategicSizeScales sizeScales)) vehicleScale = sizeScales.vehicleScale;
+
         new CaravanYieldJob
         {
+            vehicleScale = vehicleScale,
+            travellingCaravanLookup = SystemAPI.GetComponentLookup<TravellingCaravan>(true),
+            localTransformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
             collisionWorld = SystemAPI.GetSingleton<PhysicsWorldSingleton>().CollisionWorld,
             settings = SystemAPI.GetSingleton<TravellingCaravanSettings>(),
             vehicleLibrary = vehicleLibrary,
@@ -64,11 +70,15 @@ public partial struct CaravanYieldJob : IJobEntity
     // A cart stopped against something can only pivot, slowly: it keeps to the side it chose this many times longer
     // than it waited before trying the other, or it swings back and forth and never gets clear.
     private const float SwitchSidesAfterWaits = 3f;
+    private const float OncomingDotMax = -0.5f;
 
     [ReadOnly] public CollisionWorld collisionWorld;
     public TravellingCaravanSettings settings;
     [ReadOnly] public BlobAssetReference<VehicleLibraryBlob> vehicleLibrary;
     public float deltaTime;
+    public float vehicleScale;
+    [ReadOnly] public ComponentLookup<TravellingCaravan> travellingCaravanLookup;
+    [ReadOnly] public ComponentLookup<LocalTransform> localTransformLookup;
     [ReadOnly] public ComponentLookup<CaravanCrewMember> crewMemberLookup;
     [ReadOnly] public ComponentLookup<Faction> factionLookup;
     [ReadOnly] public ComponentLookup<Dead> deadLookup;
@@ -131,7 +141,9 @@ public partial struct CaravanYieldJob : IJobEntity
         {
             // Out to the right first: it drives on the left, so the right is the middle of the road. Blocked again
             // while already going round means that side was no good either: try the other.
-            float goRoundMetres = profile.halfWidth * 2f + GoRoundClearanceMetres;
+            // Capped at the other lane: going round never means the verge.
+            float goRoundMetres = math.min(profile.halfWidth * 2f + GoRoundClearanceMetres,
+                2f * travellingCaravan.laneOffsetMetres * vehicleScale);
             float sideSign = 1f;
             if (isAlreadyGoingRound)
             {
@@ -163,6 +175,7 @@ public partial struct CaravanYieldJob : IJobEntity
     private float ClearMetresAhead(ref NativeList<ColliderCastHit> castHits, Entity caravanEntity, Entity driverEntity,
         in LocalTransform caravanTransform, ref VehicleProfileBlob profile, float2 direction, float lookaheadMetres)
     {
+        float3 ownForward = math.forward(caravanTransform.Rotation);
         float bumperRadius = profile.halfWidth * 0.9f;
         float3 bumperCentre = caravanTransform.Position + math.rotate(caravanTransform.Rotation,
             new float3(0f, profile.bumperGroundClearance + profile.halfWidth, profile.frontBumperLocalZ - profile.halfWidth));
@@ -187,6 +200,9 @@ public partial struct CaravanYieldJob : IJobEntity
             if (crewMemberLookup.HasComponent(hitEntity) && crewMemberLookup[hitEntity].caravan == caravanEntity) continue;
             if (deadLookup.HasComponent(hitEntity) && deadLookup.IsComponentEnabled(hitEntity)) continue;
             if (DriverIsHostileTo(driverEntity, hitEntity)) continue;
+            // On a bend the straight cast clips the oncoming lane; that wagon passes cleanly, so do not brake for it.
+            if (travellingCaravanLookup.HasComponent(hitEntity) && localTransformLookup.HasComponent(hitEntity)
+                && math.dot(math.forward(localTransformLookup[hitEntity].Rotation), ownForward) < OncomingDotMax) continue;
             clearMetres = math.min(clearMetres, castHit.Fraction * lookaheadMetres);
         }
         return clearMetres;

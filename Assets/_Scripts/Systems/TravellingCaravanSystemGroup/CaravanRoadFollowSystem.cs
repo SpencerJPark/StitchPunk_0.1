@@ -25,10 +25,17 @@ public partial struct CaravanRoadFollowSystem : ISystem
         BlobAssetReference<VehicleLibraryBlob> vehicleLibrary = SystemAPI.GetSingleton<VehicleLibrary>().library;
         if (!vehicleLibrary.IsCreated) return;
 
+        float strategicMix01 = 0f;
+        if (SystemAPI.TryGetSingleton(out SimulationViewState simulationViewState)) strategicMix01 = simulationViewState.strategicMix01;
+        float vehicleScale = 1f;
+        if (SystemAPI.TryGetSingleton(out StrategicSizeScales strategicSizeScales)) vehicleScale = strategicSizeScales.vehicleScale;
+
         new CaravanRoadFollowJob
         {
             settings = SystemAPI.GetSingleton<TravellingCaravanSettings>(),
             vehicleLibrary = vehicleLibrary,
+            strategicMix01 = strategicMix01,
+            vehicleScale = vehicleScale,
         }.ScheduleParallel();
     }
 }
@@ -39,7 +46,11 @@ public partial struct CaravanRoadFollowJob : IJobEntity
     public TravellingCaravanSettings settings;
     [ReadOnly] public BlobAssetReference<VehicleLibraryBlob> vehicleLibrary;
 
+    public float strategicMix01;
+    public float vehicleScale;
+
     private void Execute(
+        Entity caravanEntity,
         in LocalTransform caravanTransform,
         in Vehicle vehicle,
         in TravellingCaravan travellingCaravan,
@@ -48,6 +59,7 @@ public partial struct CaravanRoadFollowJob : IJobEntity
         in DynamicBuffer<CaravanRouteWaypoint> routeWaypoints)
     {
         autoSteer.steer = float2.zero;
+        autoSteer.laneCorrectionMetresPerSecond = float2.zero;
         bool isFleeing = travellingCaravan.phase == TravellingCaravanPhase.Fleeing;
         bool isHunting = travellingCaravan.phase == TravellingCaravanPhase.Hunting;
         if (travellingCaravan.phase != TravellingCaravanPhase.Travelling && !isFleeing && !isHunting) return;
@@ -68,12 +80,17 @@ public partial struct CaravanRoadFollowJob : IJobEntity
         if (vehicleIndex <= 0 || vehicleIndex >= vehicleLibrary.Value.vehicles.Length) return;
         ref VehicleProfileBlob profile = ref vehicleLibrary.Value.vehicles[vehicleIndex];
 
-        NativeArray<CaravanRouteWaypoint> waypoints = routeWaypoints.AsNativeArray();
-        if (waypoints.Length < 2)
+        NativeArray<CaravanRouteWaypoint> centreLineWaypoints = routeWaypoints.AsNativeArray();
+        if (centreLineWaypoints.Length < 2)
         {
             routeProgress.reachedEnd = true;
             return;
         }
+
+        // Route waypoints are the road centre line; the lane offset is applied per frame so it scales with the wagon.
+        NativeList<CaravanRouteWaypoint> laneWaypointList = new NativeList<CaravanRouteWaypoint>(centreLineWaypoints.Length, Allocator.Temp);
+        CaravanRoadFollowMath.BuildLaneWaypoints(in centreLineWaypoints, travellingCaravan.laneOffsetMetres * vehicleScale, ref laneWaypointList);
+        NativeArray<CaravanRouteWaypoint> waypoints = laneWaypointList.AsArray();
 
         float3 position = caravanTransform.Position;
         routeProgress.nextWaypointIndex = CaravanRoadFollowMath.AdvancePastReachedWaypoints(in waypoints,
@@ -87,14 +104,31 @@ public partial struct CaravanRoadFollowJob : IJobEntity
             return;
         }
 
+        bool isFollowingLane = travellingCaravan.phase == TravellingCaravanPhase.Travelling && routeProgress.avoidOffsetMetres == 0f;
+        float railBlend01 = isFollowingLane
+            ? math.smoothstep(settings.railFollowStartsAtStrategicMix01, settings.railFollowFullAtStrategicMix01, strategicMix01)
+            : 0f;
+        float lookaheadMetres = math.lerp(settings.lookaheadMetres, settings.railLookaheadMetres, railBlend01);
+
         float3 aimPoint = CaravanRoadFollowMath.LookaheadPoint(in waypoints, routeProgress.nextWaypointIndex, position,
-            settings.lookaheadMetres);
+            lookaheadMetres);
+        float2 aimDirection = math.normalizesafe(aimPoint.xz - position.xz);
+        float2 rightOfAim = new float2(aimDirection.y, -aimDirection.x);
         if (routeProgress.avoidOffsetMetres != 0f)
         {
             // Going round something (CaravanYieldSystem): aim to one side of the line for a while.
-            float2 aimDirection = math.normalizesafe(aimPoint.xz - position.xz);
-            float2 rightOfAim = new float2(aimDirection.y, -aimDirection.x);
             aimPoint.xz += rightOfAim * routeProgress.avoidOffsetMetres;
+        }
+        else if (isFollowingLane)
+        {
+            float laneWanderMetres = CaravanRoadFollowMath.LaneWanderMetres(position, (uint)caravanEntity.Index,
+                settings.laneWanderMetres, settings.laneWanderWavelengthMetres) * (1f - railBlend01);
+            aimPoint.xz += rightOfAim * laneWanderMetres;
+
+            float3 closestPointOnLeg = CaravanRoadFollowMath.ClosestPointOnCurrentLeg(in waypoints, routeProgress.nextWaypointIndex, position);
+            float2 towardLane = closestPointOnLeg.xz - position.xz;
+            float2 sidewaysTowardLane = towardLane - aimDirection * math.dot(towardLane, aimDirection);
+            autoSteer.laneCorrectionMetresPerSecond = sidewaysTowardLane * railBlend01 * settings.laneCorrectionPerSecond;
         }
         float3 bodyForward = math.rotate(caravanTransform.Rotation, new float3(0f, 0f, 1f));
 

@@ -51,19 +51,6 @@ namespace StitchPunk.Tests
             waypoints.Dispose();
         }
 
-        [Test]
-        public void TheLaneOffsetIsToTheLeftOfTravel()
-        {
-            NativeList<float3> points = new NativeList<float3>(Allocator.Temp);
-            points.Add(new float3(0f, 0f, 0f));
-            points.Add(new float3(0f, 0f, 10f));
-            CaravanRoadFollowMath.ApplyLaneOffset(ref points, 2f);
-            // Travelling north (+Z), left is west (-X).
-            Assert.AreEqual(-2f, points[0].x, 0.001f);
-            Assert.AreEqual(-2f, points[1].x, 0.001f);
-            points.Dispose();
-        }
-
         private static CaravanRouteWaypoint RoadPoint(float3 position, bool isOnRoad)
         {
             return new CaravanRouteWaypoint { position = position, isOnRoad = isOnRoad };

@@ -13,25 +13,6 @@ public static class CaravanRoadFollowMath
     private const float MinimumArrivalSpeedFraction = 0.12f;
     private const float MinimumRouteLeftAfterTrimMetres = 5f;
 
-    // Moves every point to the left of the direction of travel, so two caravans on one road pass each other.
-    public static void ApplyLaneOffset(ref NativeList<float3> points, float laneOffsetMetres)
-    {
-        if (points.Length < 2 || laneOffsetMetres == 0f) return;
-
-        NativeArray<float3> centreLine = points.ToArray(Allocator.Temp);
-        for (int pointIndex = 0; pointIndex < centreLine.Length; pointIndex++)
-        {
-            float3 previousPoint = centreLine[math.max(pointIndex - 1, 0)];
-            float3 nextPoint = centreLine[math.min(pointIndex + 1, centreLine.Length - 1)];
-            float2 travelDirection = math.normalizesafe(nextPoint.xz - previousPoint.xz);
-            float2 leftOfTravel = new float2(-travelDirection.y, travelDirection.x);
-            float3 shiftedPoint = centreLine[pointIndex];
-            shiftedPoint.xz += leftOfTravel * laneOffsetMetres;
-            points[pointIndex] = shiftedPoint;
-        }
-        centreLine.Dispose();
-    }
-
     // Road points move left of travel by the lane offset; points with isOnRoad false (bay approach, bay) are copied as they are.
     public static void BuildLaneWaypoints(in NativeArray<CaravanRouteWaypoint> centreLineWaypoints, float laneOffsetMetres,
         ref NativeList<CaravanRouteWaypoint> laneWaypoints)
@@ -42,8 +23,11 @@ public static class CaravanRoadFollowMath
             CaravanRouteWaypoint waypoint = centreLineWaypoints[pointIndex];
             if (waypoint.isOnRoad && centreLineWaypoints.Length >= 2)
             {
-                float3 previousPoint = centreLineWaypoints[math.max(pointIndex - 1, 0)].position;
-                float3 nextPoint = centreLineWaypoints[math.min(pointIndex + 1, centreLineWaypoints.Length - 1)].position;
+                // Only road neighbours give the direction: the turn-off to a bay would skew the last road point's sideways shift.
+                bool previousIsOnRoad = pointIndex > 0 && centreLineWaypoints[pointIndex - 1].isOnRoad;
+                bool nextIsOnRoad = pointIndex < centreLineWaypoints.Length - 1 && centreLineWaypoints[pointIndex + 1].isOnRoad;
+                float3 previousPoint = centreLineWaypoints[previousIsOnRoad ? pointIndex - 1 : pointIndex].position;
+                float3 nextPoint = centreLineWaypoints[nextIsOnRoad ? pointIndex + 1 : pointIndex].position;
                 float2 travelDirection = math.normalizesafe(nextPoint.xz - previousPoint.xz);
                 float2 leftOfTravel = new float2(-travelDirection.y, travelDirection.x);
                 waypoint.position.xz += leftOfTravel * laneOffsetMetres;

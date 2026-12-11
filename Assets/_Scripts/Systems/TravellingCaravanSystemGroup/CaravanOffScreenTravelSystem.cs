@@ -32,8 +32,12 @@ public partial struct CaravanOffScreenTravelSystem : ISystem
         NativeArray<TerrainTileEntry> tileEntries = SystemAPI.GetBufferLookup<TerrainTileEntry>(true)[streamingSettingsEntity]
             .ToNativeArray(state.WorldUpdateAllocator);
 
+        float vehicleScale = 1f;
+        if (SystemAPI.TryGetSingleton<StrategicSizeScales>(out StrategicSizeScales strategicSizeScales)) vehicleScale = strategicSizeScales.vehicleScale;
+
         new CaravanOffScreenTravelJob
         {
+            vehicleScale = vehicleScale,
             tileEntries = tileEntries,
             settings = SystemAPI.GetSingleton<TravellingCaravanSettings>(),
             vehicleLibrary = vehicleLibrary,
@@ -51,6 +55,7 @@ public partial struct CaravanOffScreenTravelJob : IJobEntity
     public TravellingCaravanSettings settings;
     [ReadOnly] public BlobAssetReference<VehicleLibraryBlob> vehicleLibrary;
     public float deltaTime;
+    public float vehicleScale;
 
     private void Execute(
         ref LocalTransform caravanTransform,
@@ -70,12 +75,16 @@ public partial struct CaravanOffScreenTravelJob : IJobEntity
         bool isRolling = travellingCaravan.phase == TravellingCaravanPhase.Travelling || travellingCaravan.phase == TravellingCaravanPhase.Fleeing;
         if (!isRolling || routeProgress.reachedEnd) return;
 
-        NativeArray<CaravanRouteWaypoint> waypoints = routeWaypoints.AsNativeArray();
-        if (waypoints.Length < 2)
+        NativeArray<CaravanRouteWaypoint> centreLineWaypoints = routeWaypoints.AsNativeArray();
+        if (centreLineWaypoints.Length < 2)
         {
             routeProgress.reachedEnd = true;
             return;
         }
+
+        NativeList<CaravanRouteWaypoint> laneWaypointList = new NativeList<CaravanRouteWaypoint>(centreLineWaypoints.Length, Allocator.Temp);
+        CaravanRoadFollowMath.BuildLaneWaypoints(in centreLineWaypoints, travellingCaravan.laneOffsetMetres * vehicleScale, ref laneWaypointList);
+        NativeArray<CaravanRouteWaypoint> waypoints = laneWaypointList.AsArray();
 
         int vehicleIndex = (int)vehicle.vehicleType;
         if (vehicleIndex <= 0 || vehicleIndex >= vehicleLibrary.Value.vehicles.Length) return;

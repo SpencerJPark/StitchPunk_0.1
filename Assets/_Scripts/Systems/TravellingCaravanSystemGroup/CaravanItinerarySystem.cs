@@ -101,13 +101,13 @@ public partial struct CaravanItinerarySystem : ISystem
 
                     int zoneRowIndex = PickNextZone(in stopZones, ref bayLookup, ref wagon, caravanPosition, isNight);
                     if (zoneRowIndex < 0 || !TryPlanLeg(stopZones[zoneRowIndex], ref bayLookup, ref wagon, caravanEntity,
-                            caravanPosition, hasRoadGraph, roadGraphSingleton, ref routePoints))
+                            caravanPosition, hasRoadGraph, roadGraphSingleton, ref routePoints, out int roadPointCount))
                     {
                         wagon.stayUntilWorldSeconds = nowWorldSeconds + RetrySeconds;
                         break;
                     }
 
-                    WriteRoute(routeWaypoints, in routePoints);
+                    WriteRoute(routeWaypoints, in routePoints, roadPointCount);
                     routeProgress.ValueRW = default;
                     ReleaseBay(ref bayLookup, wagon.occupiedZone, wagon.occupiedBayIndex, caravanEntity);
                     wagon.occupiedZone = Entity.Null;
@@ -164,14 +164,14 @@ public partial struct CaravanItinerarySystem : ISystem
                     Entity previousDestination = wagon.destinationZone;
                     int previousBayIndex = wagon.destinationBayIndex;
                     if (!TryPlanLeg(stopZones[campRowIndex], ref bayLookup, ref wagon, caravanEntity, caravanPosition,
-                            hasRoadGraph, roadGraphSingleton, ref routePoints))
+                            hasRoadGraph, roadGraphSingleton, ref routePoints, out int campRoadPointCount))
                     {
                         wagon.destinationZone = previousDestination;
                         wagon.destinationBayIndex = previousBayIndex;
                         break;
                     }
                     ReleaseBay(ref bayLookup, previousDestination, previousBayIndex, caravanEntity);
-                    WriteRoute(routeWaypoints, in routePoints);
+                    WriteRoute(routeWaypoints, in routePoints, campRoadPointCount);
                     routeProgress.ValueRW = default;
                     break;
                 }
@@ -308,8 +308,9 @@ public partial struct CaravanItinerarySystem : ISystem
     // Reserves a bay in the zone and fills routePoints with the way there. On failure nothing is reserved.
     private static bool TryPlanLeg(StopZoneRow destination, ref BufferLookup<CaravanStopBay> bayLookup, ref TravellingCaravan wagon,
         Entity caravanEntity, float3 caravanPosition, bool hasRoadGraph, RoadGraphSingleton roadGraphSingleton,
-        ref NativeList<float3> routePoints)
+        ref NativeList<float3> routePoints, out int roadPointCount)
     {
+        roadPointCount = 0;
         int bayIndex = FindFreeBay(ref bayLookup, destination.zone);
         if (bayIndex < 0) return false;
         DynamicBuffer<CaravanStopBay> bays = bayLookup[destination.zone];
@@ -322,7 +323,7 @@ public partial struct CaravanItinerarySystem : ISystem
                 return false;
             CaravanRoadFollowMath.TrimRouteStart(ref routePoints, PullOutMetres);
             CaravanRoadFollowMath.TrimRouteEnd(ref routePoints, PullInMetres);
-            CaravanRoadFollowMath.ApplyLaneOffset(ref routePoints, wagon.laneOffsetMetres);
+            roadPointCount = routePoints.Length;
         }
         else
         {
@@ -346,12 +347,12 @@ public partial struct CaravanItinerarySystem : ISystem
         return true;
     }
 
-    private static void WriteRoute(DynamicBuffer<CaravanRouteWaypoint> routeWaypoints, in NativeList<float3> routePoints)
+    private static void WriteRoute(DynamicBuffer<CaravanRouteWaypoint> routeWaypoints, in NativeList<float3> routePoints, int roadPointCount)
     {
         routeWaypoints.Clear();
         for (int pointIndex = 0; pointIndex < routePoints.Length; pointIndex++)
         {
-            routeWaypoints.Add(new CaravanRouteWaypoint { position = routePoints[pointIndex] });
+            routeWaypoints.Add(new CaravanRouteWaypoint { position = routePoints[pointIndex], isOnRoad = pointIndex < roadPointCount });
         }
     }
 
