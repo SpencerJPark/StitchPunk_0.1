@@ -25,7 +25,7 @@ Owner calls from that conversation:
 | Middle, on the body | Hand creatures with eyes | Throwable creatures cling here when carried. Eyes follow the cursor; they shuffle or flinch when hovered. Creatures are not in the game yet. | One placeholder creature, behind a debug toggle |
 | Right | Journal | Opens to an index with sticky-note tabs down the side: Resources (written as a note), Letters, Missions, Photographs. Active letters stick out of the closed book. | Resources and Letters tabs; Missions and Photographs are empty tabs |
 | Right | Radio | Call in resources from the factory, contact people | Slot only |
-| Right | Shepherd's Harp | Minion management. A Shepherd's Harp can be any instrument; the player picks one to learn at the start. The choice changes only its look and its sounds. | Slot only |
+| Right | Shepherd's Harp | Minion management. A Shepherd's Harp can be any instrument, for example a violin or a flute; the player picks one to learn at the start. The choice changes only its look and its sounds. | Slot only |
 | Lower | Coin purse | Drawn fat or thin from `Currency` | Yes |
 | Lower | Pocket watch on a chain | Click to equip or put away. Equipped = the world clock HUD shows; put away = it does not. | Yes |
 | Lower | Folded map | Opens a map view. It is not fast travel. | Slot only |
