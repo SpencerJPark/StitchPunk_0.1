@@ -35,13 +35,16 @@ public struct TravellingCaravan : IComponentData
 public struct CaravanAutoSteer : IComponentData
 {
     public float2 steer;
+    // Sideways pull onto the lane line that CaravanDriveSystem adds to the wagon's position on auto steer, strongest zoomed out.
+    public float2 laneCorrectionMetresPerSecond;
 }
 
-// The current leg, lane offset already applied.
+// The current leg along the road centre line; the lane offset is applied each frame.
 [InternalBufferCapacity(0)]
 public struct CaravanRouteWaypoint : IBufferElementData
 {
     public float3 position;
+    public bool isOnRoad;
 }
 
 public struct CaravanRouteProgress : IComponentData
@@ -125,6 +128,12 @@ public struct TravellingCaravanSettings : IComponentData
     public float campHourStart01;
     public float campHourEnd01;
     public float lookaheadMetres;
+    public float railFollowStartsAtStrategicMix01;
+    public float railFollowFullAtStrategicMix01;
+    public float railLookaheadMetres;
+    public float laneWanderMetres;
+    public float laneWanderWavelengthMetres;
+    public float laneCorrectionPerSecond;
     public float waypointReachedMetres;
     public float arrivalRadiusMetres;
     public float arrivalOvershootMetres;

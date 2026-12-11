@@ -105,7 +105,7 @@ MonoBehaviour:
     priceToBuyOne: 0
     pricePaidForOne: 0
   crewUnitType: 2
-  crewCount: 2
-  laneOffsetMetres: 1.6
+  crewCount: 1
+  laneOffsetMetres: 2.5
   maxHealth: 200
   faction: 3

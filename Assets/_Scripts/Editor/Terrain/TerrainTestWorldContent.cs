@@ -25,7 +25,7 @@ public static class TerrainTestWorldContent
     const int DecalSeed = 1337;
     const int MarkerSeed = 99;
     const int RoadKnotCount = 9;
-    internal const float RoadWidthMetres = 4f;
+    internal const float RoadWidthMetres = 10f;
 
     struct WorldLayout
     {

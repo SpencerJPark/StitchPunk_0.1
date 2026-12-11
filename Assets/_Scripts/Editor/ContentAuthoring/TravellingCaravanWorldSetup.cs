@@ -24,11 +24,11 @@ namespace StitchPunk.Editor.ContentAuthoring
         const int DefaultCaravanCount = 6;
         const int WantedZoneCount = 4;
         // From the road centre line to the middle of a bay: clear of the carriageway, well inside the 30 m road snap.
-        const float BayOffsetFromRoadCentreMetres = 9f;
+        const float BayOffsetFromRoadCentreMetres = 14f;
         const float BaySpacingAlongRoadMetres = 16f;
         const float MinimumZoneSeparationMetres = 60f;
         // Nothing is built this close to any road's centre line.
-        const float BuildingClearOfRoadsMetres = 9f;
+        const float BuildingClearOfRoadsMetres = 16f;
 
         static readonly List<Vector3> roadPointsToKeepClearOf = new List<Vector3>();
         const float BuildingClearOfPlayerCaravanMetres = 30f;
@@ -262,7 +262,7 @@ namespace StitchPunk.Editor.ContentAuthoring
             for (int houseIndex = 0; houseIndex < houseOffsetsAlongRoad.Length; houseIndex++)
             {
                 // Uneven setbacks, so the row reads as a village and not a wall.
-                float setbackMetres = 13f + (houseIndex % 2) * 4f;
+                float setbackMetres = BuildingClearOfRoadsMetres + 3f + (houseIndex % 2) * 4f;
                 Vector3 housePoint = site.roadPoint + site.roadDirection * houseOffsetsAlongRoad[houseIndex] - leftOfRoad * setbackMetres;
                 PlacePrefab(dressingRoot, HousePrefabPath, housePoint, leftOfRoad);
             }
@@ -394,7 +394,7 @@ namespace StitchPunk.Editor.ContentAuthoring
                 case CaravanCrewKind.Bandit:
                     authoring.crewUnitType = UnitType.Bandit;
                     authoring.faction = FactionType.Bandits;
-                    authoring.crewCount = 3;
+                    authoring.crewCount = 1;
                     authoring.cargo.Add(CargoRow(ResourceType.Currency, 45, 0, 0));
                     authoring.cargo.Add(CargoRow(ResourceType.ScrapMetal, 8, 0, 0));
                     break;

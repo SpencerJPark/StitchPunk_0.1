@@ -30,10 +30,10 @@ public class TravellingCaravanAuthoring : MonoBehaviour
 
     [Range(1, 4)]
     [Tooltip("Driver included. Passengers ride hidden inside and step out when the wagon parks.")]
-    public int crewCount = 2;
+    public int crewCount = 1;
 
     [Tooltip("How far to the left of the road centre line it drives, so two wagons pass each other.")]
-    public float laneOffsetMetres = 1.6f;
+    public float laneOffsetMetres = 2.5f;
 
     [Tooltip("At 0 the wagon is wrecked for good: the crew climb down and nobody can drive it.")]
     public int maxHealth = 200;

@@ -20,6 +20,22 @@ public class TravellingCaravanSettingsAuthoring : MonoBehaviour
     [Tooltip("World seconds with nobody hurt before a fleeing wagon slows down, or a crew that stood to fight climbs back aboard.")]
     public float calmAfterAttackSeconds = 20f;
 
+    [Header("Lanes")]
+    [Range(0f, 1f)]
+    [Tooltip("Camera zoom mix (0 ground level, 1 fully zoomed out) at which a wagon starts blending from free driving toward its lane line.")]
+    public float railFollowStartsAtStrategicMix01 = 0.15f;
+    [Range(0f, 1f)]
+    [Tooltip("Zoom mix at which a wagon follows its lane line almost exactly.")]
+    public float railFollowFullAtStrategicMix01 = 0.45f;
+    [Tooltip("Pure-pursuit lookahead in metres at full rail follow.")]
+    public float railLookaheadMetres = 3f;
+    [Tooltip("Sideways drift near the camera: amplitude in metres.")]
+    public float laneWanderMetres = 0.5f;
+    [Tooltip("Sideways drift near the camera: wavelength in metres along the ground.")]
+    public float laneWanderWavelengthMetres = 45f;
+    [Tooltip("How fast the sideways error to the lane line is closed at full rail follow, per second.")]
+    public float laneCorrectionPerSecond = 3f;
+
     [Header("Sharing the road")]
     public float brakeLookaheadSeconds = 2.5f;
     public float blockedSecondsBeforeGoingRound = 8f;
@@ -54,7 +70,7 @@ public class TravellingCaravanSettingsAuthoring : MonoBehaviour
     [Tooltip("Game seconds every wagon waits after the world starts before its first trip.")]
     public float firstDepartureDelaySeconds = 5f;
 
-    [BakingVersion("stitchpunk", 3)]
+    [BakingVersion("stitchpunk", 4)]
     public class Baker : Baker<TravellingCaravanSettingsAuthoring>
     {
         public override void Bake(TravellingCaravanSettingsAuthoring authoring)
@@ -67,6 +83,12 @@ public class TravellingCaravanSettingsAuthoring : MonoBehaviour
                 campHourStart01 = authoring.campHourStart01,
                 campHourEnd01 = authoring.campHourEnd01,
                 lookaheadMetres = authoring.lookaheadMetres,
+                railFollowStartsAtStrategicMix01 = authoring.railFollowStartsAtStrategicMix01,
+                railFollowFullAtStrategicMix01 = authoring.railFollowFullAtStrategicMix01,
+                railLookaheadMetres = authoring.railLookaheadMetres,
+                laneWanderMetres = authoring.laneWanderMetres,
+                laneWanderWavelengthMetres = authoring.laneWanderWavelengthMetres,
+                laneCorrectionPerSecond = authoring.laneCorrectionPerSecond,
                 waypointReachedMetres = authoring.waypointReachedMetres,
                 arrivalRadiusMetres = authoring.arrivalRadiusMetres,
                 arrivalOvershootMetres = authoring.arrivalOvershootMetres,

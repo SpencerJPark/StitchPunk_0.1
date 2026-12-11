@@ -32,6 +32,50 @@ public static class CaravanRoadFollowMath
         centreLine.Dispose();
     }
 
+    // Road points move left of travel by the lane offset; points with isOnRoad false (bay approach, bay) are copied as they are.
+    public static void BuildLaneWaypoints(in NativeArray<CaravanRouteWaypoint> centreLineWaypoints, float laneOffsetMetres,
+        ref NativeList<CaravanRouteWaypoint> laneWaypoints)
+    {
+        laneWaypoints.Clear();
+        for (int pointIndex = 0; pointIndex < centreLineWaypoints.Length; pointIndex++)
+        {
+            CaravanRouteWaypoint waypoint = centreLineWaypoints[pointIndex];
+            if (waypoint.isOnRoad && centreLineWaypoints.Length >= 2)
+            {
+                float3 previousPoint = centreLineWaypoints[math.max(pointIndex - 1, 0)].position;
+                float3 nextPoint = centreLineWaypoints[math.min(pointIndex + 1, centreLineWaypoints.Length - 1)].position;
+                float2 travelDirection = math.normalizesafe(nextPoint.xz - previousPoint.xz);
+                float2 leftOfTravel = new float2(-travelDirection.y, travelDirection.x);
+                waypoint.position.xz += leftOfTravel * laneOffsetMetres;
+            }
+            laneWaypoints.Add(waypoint);
+        }
+    }
+
+    // Nearest point on the leg from waypoint nextWaypointIndex - 1 to nextWaypointIndex (the waypoint itself when the index is 0).
+    public static float3 ClosestPointOnCurrentLeg(in NativeArray<CaravanRouteWaypoint> waypoints, int nextWaypointIndex, float3 position)
+    {
+        if (waypoints.Length == 0) return position;
+        int endIndex = math.clamp(nextWaypointIndex, 0, waypoints.Length - 1);
+        float3 legEnd = waypoints[endIndex].position;
+        if (endIndex == 0) return legEnd;
+
+        float3 legStart = waypoints[endIndex - 1].position;
+        float3 legVector = legEnd - legStart;
+        float legLengthSquared = math.lengthsq(legVector);
+        if (legLengthSquared < 1e-6f) return legEnd;
+        float fractionAlongLeg = math.saturate(math.dot(position - legStart, legVector) / legLengthSquared);
+        return legStart + legVector * fractionAlongLeg;
+    }
+
+    // Signed sideways drift in metres, within ±amplitudeMetres, from noise.snoise on position.xz / wavelengthMetres offset by the seed.
+    public static float LaneWanderMetres(float3 position, uint wagonSeed, float amplitudeMetres, float wavelengthMetres)
+    {
+        if (wavelengthMetres <= 0f) return 0f;
+        float2 seedOffset = new float2(wagonSeed % 1024u, (wagonSeed / 1024u) % 1024u) * 17.31f;
+        return math.clamp(noise.snoise(position.xz / wavelengthMetres + seedOffset), -1f, 1f) * amplitudeMetres;
+    }
+
     // A waypoint counts as done when the caravan is close to it or has driven past it.
     public static int AdvancePastReachedWaypoints(in NativeArray<CaravanRouteWaypoint> waypoints, int nextWaypointIndex,
         float3 position, float reachedMetres)

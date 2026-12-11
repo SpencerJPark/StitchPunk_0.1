@@ -104,6 +104,28 @@ public class TerrainTileSampler : ITerrainScatterSampler
         return roadMaskTexels[texelY * resolution + texelX].a > ChannelThreshold;
     }
 
+    private const float RoadVergeClearMetres = 4f;
+    private const int RoadMarginProbeCount = 8;
+
+    public bool IsWithinMetresOfRoad(float worldX, float worldZ, float marginMetres)
+    {
+        if (IsOnRoad(worldX, worldZ))
+        {
+            return true;
+        }
+
+        for (int probeIndex = 0; probeIndex < RoadMarginProbeCount; probeIndex++)
+        {
+            float angleRadians = probeIndex * (Mathf.PI * 2f / RoadMarginProbeCount);
+            if (IsOnRoad(worldX + Mathf.Cos(angleRadians) * marginMetres, worldZ + Mathf.Sin(angleRadians) * marginMetres))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public bool IsOnWaterSurfaceOverlay(float worldX, float worldZ)
     {
         if (surfaceOverlay == null || !WorldRect.Contains(new Vector2(worldX, worldZ)))
@@ -166,6 +188,12 @@ public class TerrainTileSampler : ITerrainScatterSampler
         }
 
         if (grassCoverRules ? IsOnCliffRock(worldX, worldZ) : IsOnARampOrBesideAWall(worldX, worldZ))
+        {
+            return false;
+        }
+
+        // Scattered features (not grass) keep a strip clear beside roads so zoomed-out, oversized wagons never overlap them.
+        if (!grassCoverRules && IsWithinMetresOfRoad(worldX, worldZ, RoadVergeClearMetres))
         {
             return false;
         }

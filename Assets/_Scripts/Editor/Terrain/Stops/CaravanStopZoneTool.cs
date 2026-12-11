@@ -16,7 +16,7 @@ public static class CaravanStopZoneTool
 
     const string RootName = "TravellingCaravans";
     // From the road centre line to the middle of a bay: clear of the carriageway, well inside the 30 m road snap.
-    const float BayOffsetFromRoadCentreMetres = 9f;
+    const float BayOffsetFromRoadCentreMetres = 14f;
     const float BaySpacingAlongRoadMetres = 16f;
     const float SnapsToARoadWithinMetres = 40f;
     const float PicksAStopWithinMetres = 7f;
