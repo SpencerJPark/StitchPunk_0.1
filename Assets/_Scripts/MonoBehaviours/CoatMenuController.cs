@@ -138,8 +138,11 @@ public class CoatMenuController : MonoBehaviour
 
         Time.timeScale = 1f;
         RestoreBrain();
+        if (coatCamera != null) coatCamera.Priority = 0;
+        if (stageRoot != null) stageRoot.gameObject.SetActive(false);
+        // Input first: on play-mode exit the world may already be gone and the entity call below can throw.
+        if (PlayerInputManager.Instance != null) PlayerInputManager.Instance.CloseCoatMenu();
         DisableCoatMenuOpenOnPlayer();
-        PlayerInputManager.Instance?.CloseCoatMenu();
         OpenProgress01 = 0f;
         CurrentPhase = CoatMenuPhase.Closed;
     }
