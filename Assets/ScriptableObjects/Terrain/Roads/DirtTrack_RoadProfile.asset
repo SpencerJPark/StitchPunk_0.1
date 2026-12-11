@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 45c026da53b143041ba84d6200e98917, type: 3}
   m_Name: DirtTrack_RoadProfile
   m_EditorClassIdentifier: StitchPunk.Data::TerrainRoadProfile
-  widthMetres: 4
+  widthMetres: 10
   shoulderMetres: 2
   surfaceLayer: 0
   edgeNoiseMetres: 0.3
