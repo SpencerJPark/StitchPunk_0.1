@@ -311,6 +311,9 @@ public class PlayerControllerAuthoring : MonoBehaviour
 
             AddComponent(entity, new CutsceneActor());
             SetComponentEnabled<CutsceneActor>(entity, false);
+
+            AddComponent(entity, new CoatMenuOpen());
+            SetComponentEnabled<CoatMenuOpen>(entity, false);
         }
     }
 }

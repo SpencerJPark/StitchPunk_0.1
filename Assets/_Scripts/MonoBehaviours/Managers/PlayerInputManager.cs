@@ -47,6 +47,15 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     private bool cursorVisibleBeforeModalUi;
     private CursorLockMode cursorLockBeforeModalUi;
 
+    // The coat borrows the modal pair's map and cursor hand-over but never writes Time.timeScale; CoatMenuController owns it.
+    private bool coatMenuOpen;
+    private ActionMaps mapBeforeCoatMenu;
+    private bool cursorVisibleBeforeCoatMenu;
+    private CursorLockMode cursorLockBeforeCoatMenu;
+    private InputAction openCoatOnFootAction;
+    private InputAction openCoatInControlUnitsAction;
+    private InputAction closeCoatAction;
+
     // Polled (like DeployWorkstation) so opening the menu needs no PlayerInput event wiring in the scene.
     private InputAction[] toggleMenuActions;
 
@@ -81,6 +90,9 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         exitVehicleAction = playerInput.actions.FindAction(VEHICLE_ACTION_MAP_NAME + "/ExitVehicle");
         openLetterAction = playerInput.actions.FindAction(PLAYER_ACTION_MAP_NAME + "/OpenLetter");
         closeLetterAction = playerInput.actions.FindAction(UI_ACTION_MAP_NAME + "/CloseLetter");
+        openCoatOnFootAction = playerInput.actions.FindAction(PLAYER_ACTION_MAP_NAME + "/OpenCoat");
+        openCoatInControlUnitsAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/OpenCoat");
+        closeCoatAction = playerInput.actions.FindAction(UI_ACTION_MAP_NAME + "/CloseCoat");
         playerInput.actions.Disable();
         playerInput.SwitchCurrentActionMap(PLAYER_ACTION_MAP_NAME);
 
@@ -354,6 +366,52 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
 
     public bool IsModalUiOpen => modalUiOpen;
 
+    public bool IsCoatMenuOpen => coatMenuOpen;
+
+    public bool IsPauseMenuOpen => menuOpen;
+
+    public bool OpenCoatPressedThisFrame()
+    {
+        return (openCoatOnFootAction != null && openCoatOnFootAction.WasPressedThisFrame())
+            || (openCoatInControlUnitsAction != null && openCoatInControlUnitsAction.WasPressedThisFrame());
+    }
+
+    public bool CloseCoatPressedThisFrame() => closeCoatAction != null && closeCoatAction.WasPressedThisFrame();
+
+    public bool OpenCoatMenu()
+    {
+        if (coatMenuOpen || modalUiOpen || menuOpen || titleScreenOwnsInput || !TryResolvePlayerEntity()) return false;
+
+        PlayerActionMap actionMap = entityManager.GetComponentData<PlayerActionMap>(playerEntity);
+        mapBeforeCoatMenu = actionMap.activeActionMap;
+
+        coatMenuOpen = true;
+        cursorVisibleBeforeCoatMenu = Cursor.visible;
+        cursorLockBeforeCoatMenu = Cursor.lockState;
+        Cursor.visible = true;
+        Cursor.lockState = CursorLockMode.None;
+        ApplyActionMapSwitch(ActionMaps.Menu);
+        return true;
+    }
+
+    public void CloseCoatMenu()
+    {
+        if (!coatMenuOpen) return;
+
+        coatMenuOpen = false;
+
+        // The pause menu is up over the coat: it restores the map itself when it closes.
+        if (menuOpen)
+        {
+            mapBeforeMenu = mapBeforeCoatMenu;
+            return;
+        }
+
+        ApplyActionMapSwitch(mapBeforeCoatMenu);
+        Cursor.visible = cursorVisibleBeforeCoatMenu;
+        Cursor.lockState = cursorLockBeforeCoatMenu;
+    }
+
     // The UI input module only reads the UI map, so the title gets no key, pad or mouse input while the gameplay map is current.
     public void BeginTitleScreenInput()
     {
@@ -379,7 +437,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
 
     public void OpenModalUi()
     {
-        if (modalUiOpen || menuOpen || !TryResolvePlayerEntity()) return;
+        if (modalUiOpen || menuOpen || coatMenuOpen || !TryResolvePlayerEntity()) return;
 
         PlayerActionMap actionMap = entityManager.GetComponentData<PlayerActionMap>(playerEntity);
         mapBeforeModalUi = actionMap.activeActionMap;
