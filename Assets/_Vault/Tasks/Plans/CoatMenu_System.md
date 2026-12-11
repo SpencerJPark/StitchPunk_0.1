@@ -1,0 +1,171 @@
+# Coat Menu — the player's trench coat is the menu
+
+> Status: 📝 specced 2026-12-11, not built. Decision ids are `CM-D` (settled by the owner or by the code check) and `CM-Q` (open, each has a default the build uses unless the owner says otherwise).
+
+## 1. Context
+
+The owner, 2026-12-11: the game plays with scale. Zooming far out makes the world small. The menu is the opposite move: the camera pushes far into the player, they open their trench coat, and everything they carry is inside it. Only the player character has this.
+
+Owner calls from that conversation:
+
+1. The world slows down as the camera pushes in and is fully paused once the coat is open.
+2. Built in Unity in the world, not in Rive. Placeholder art is fine; there is no reference image yet.
+3. Works with mouse and with gamepad. Gamepad uses the same virtual cursor as unit selection, on the **right stick**.
+4. Pockets get sewn in as items are unlocked.
+5. The paused world stays visible past the edges of the coat.
+6. The view shifts a little as the cursor moves, so the coat feels alive.
+
+### What is in the coat (CM-D1)
+
+| Where | Item | What it does | In the first build |
+|---|---|---|---|
+| Left | Sword, pistol, shotgun, rifle | The player's four weapons. No weapon data exists yet. | Empty slots with chalk outlines |
+| Left, beside the guns | Ammunition loops | Rounds per gun. Shares one strip design with the revival vials so both read as "things you count". | Slot only |
+| Chest | Revival round vials | One vial per `RevivalRound` in the ledger | Yes |
+| Middle, on the body | Hand creatures with eyes | Throwable creatures cling here when carried. Eyes follow the cursor; they shuffle or flinch when hovered. Creatures are not in the game yet. | One placeholder creature, behind a debug toggle |
+| Right | Journal | Opens to an index with sticky-note tabs down the side: Resources (written as a note), Letters, Missions, Photographs. Active letters stick out of the closed book. | Resources and Letters tabs; Missions and Photographs are empty tabs |
+| Right | Radio | Call in resources from the factory, contact people | Slot only |
+| Right | Instrument | Minion management (CM-Q1) | Slot only |
+| Lower | Coin purse | Drawn fat or thin from `Currency` | Yes |
+| Lower | Pocket watch on a chain | Click to equip or put away. Equipped = the world clock HUD shows; put away = it does not. | Yes |
+| Lower | Folded map | Opens a map view. It is not fast travel. | Slot only |
+| Lower | Pocket of tools | Settings | Yes, opens the existing settings menu |
+
+Dropped by the owner: minion dolls, surgeon's tool roll, hip flask, key ring. Photographs live in the journal, not on the lining. "The coat shows your state" (bullet holes, blood) is liked but not needed; it is not in this spec.
+
+### What the code check found (2026-12-11)
+
+| Fact | Where | Consequence |
+|---|---|---|
+| Zoom is only read in the `ControlUnits` map and clamps at `closestOffset` | `CameraZoomController.ObservedUpdate`, `CalculateOffset` | On foot there is no zoom to push past. The coat needs its own input action; "scroll in past the closest zoom" can only be a second trigger in `ControlUnits`. |
+| `StrategicLodDriver` mirrors `WorldTimeScale.current` into `Time.timeScale`, but leaves it alone when it does not own the value and time is not at 1 | `StrategicLodDriver.MirrorIntoUnityTimeScale` | Something else can ramp `Time.timeScale` from 1 to 0 without a fight, as long as the camera is at ground zoom. |
+| A modal panel pauses and switches to the `Menu` map, remembering the map and time scale from the moment it opens | `PlayerInputManager.OpenModalUi` / `CloseModalUi` | Calling it at the end of a slow-down would remember a time scale near 0. The coat needs its own open/close pair. |
+| The virtual cursor moves in unscaled time, so it works while paused | `UnitSelectionCursorUI.UpdatePosition` | Good. |
+| The right stick only steers the cursor in the `ControlUnits` map | same method, `stickSteers` | Must also steer while the coat is open. |
+| UI under the virtual cursor is picked by hand through a router | `VirtualCursorPanel`, `VirtualCursorUiRouter` | Coat items register with the same router. |
+| The letter is a UI Toolkit panel shown while `TradeLetterOpen` is enabled on the trade board | `TradeLetterUI`, `TradeComponents.cs` | The journal's Letters tab enables that component; the letter UI is reused as it is. |
+| The ledger has `Wood, ScrapMetal, Corpse, Electricity, Currency, RevivalRound`, held by the player or the linked caravan | `ResourceType.cs`, `ResourceLedger.HolderOf` | Purse, vials and the resources note read through `ResourceLedger.HolderOf`. |
+| The clock HUD exists | `WorldClockHudUI` | The watch only gates it. |
+| There is no inventory, journal, weapon set or map code outside `Core/Unused/` | grep | Those slots stay empty in this spec. |
+
+## 2. Skills Needed
+
+`dots-authoring-baker` (two components on the player), `ui-uitk` (journal pages), `dots-test` (one EditMode fixture for the pure maths). No new system group and no new systems.
+
+## 3. Design
+
+### 3.1 The coat stage (CM-D2)
+
+The gameplay citizen cannot be the menu: its head sheet is a 128 px distance field and the body is not a distance field at all, so edges stay sharp but shapes go round and empty at this zoom.
+
+The menu is a separate prefab, `CoatStage`: a small layered diorama of the coat interior, about 1.6 m wide, built from flat quads at slightly different depths (lining, pockets, items, chain, creatures). When the coat opens it is placed in the world in front of the player's chest, facing the camera. A second Cinemachine camera, `CoatCamera`, frames it with a margin so the paused world shows around it. The gameplay camera blends to `CoatCamera`; the player's coat-open pose covers the hand-over. Unlit materials for the placeholder, so world light and weather do not change it.
+
+Why in the world and not on an overlay camera: the paused world past the coat edges, the single continuous camera move and the parallax all come for free. ← DECISION CM-Q2
+
+### 3.2 Opening and closing (CM-D3)
+
+One controller, `CoatMenuController` (MonoBehaviour), owns the whole sequence. All of it runs on unscaled time.
+
+| Step | Camera | Time scale | Input |
+|---|---|---|---|
+| Closed | Gameplay | 1 | Gameplay map |
+| Opening, 0.6 s | Blend towards `CoatCamera` | Eased from 1 to 0 by `CoatMenuMath.TimeScaleForOpenProgress` | Gameplay input off, only "close" is read |
+| Open | `CoatCamera`, plus a small pan and tilt that follows the cursor (at most 4 cm and 1.5°) | 0 | `Menu` map, virtual cursor on |
+| Deeper (journal, map) | Blend to that item's own camera | 0 | same |
+| Closing, 0.35 s | Blend back | Eased from 0 to 1 | Gameplay map restored at the end |
+
+- **Back is always "zoom out one level".** Cancel, scroll out, or the open-coat button: journal page → coat → world.
+- **Entry:** a new `OpenCoat` action in the `Player` and `ControlUnits` maps. In `ControlUnits`, scrolling in again while already at the closest zoom also opens it. ← DECISION CM-Q3
+- **Not while driving, in a cutscene, in dialogue, dead, or zoomed out** (strategic mix above 0.05). ← DECISION CM-Q4
+- **A hit cancels the opening.** If the player takes damage during the 0.6 s opening, the coat snaps shut and time returns to 1. Once open the world is paused, so nothing can hit. No invulnerability is added. ← DECISION CM-Q5
+- `PlayerInputManager` gains `OpenCoatMenu()` / `CloseCoatMenu()`: like the modal pair (remember the map, switch to `Menu`, show the cursor state) but they never touch `Time.timeScale`; the controller owns it. The pause menu opening over the coat follows the existing "menu over a modal panel" path.
+- `UnitSelectionCursorUI` steers from the right stick while `CoatMenuOpen` is enabled, as well as in `ControlUnits`.
+
+### 3.3 Items you can point at (CM-D4)
+
+Every thing in the coat is a `CoatItem` component on a stage object:
+
+- `CoatItemId itemId` (enum: Sword, Pistol, Shotgun, Rifle, AmmunitionLoops, RevivalVials, Creatures, Journal, Radio, Instrument, CoinPurse, PocketWatch, FoldedMap, ToolPocket).
+- A pick rectangle taken from its renderer bounds projected to the screen. The controller tests `CursorScreenPosition` against all items each frame; nearest to the camera wins. No physics colliders (physics does not step while paused).
+- Three states: resting, hovered (lifts 2 cm out of its pocket and tilts), pressed.
+- What a press does is one of: **toggle** (watch), **go deeper** (journal, map: blend to the item's camera and show its panel), **open an existing screen** (tool pocket → settings), or **nothing yet** (slot only).
+- Locked items draw as a chalk outline and cannot be hovered.
+
+The controller registers with `VirtualCursorUiRouter`, so a click on the coat never reaches unit selection.
+
+### 3.4 Data on the player (CM-D5)
+
+Entry pattern: **state on the player entity, flipped by the controller**. No signal entity and no singleton, because exactly one entity can ever have a coat.
+
+```csharp
+// Enabled while the coat is opening, open or closing. Other code gates on it.
+public struct CoatMenuOpen : IComponentData, IEnableableComponent { }
+
+// Which pockets are sewn in, and what is worn. Saved.
+public struct CoatPockets : IComponentData, IPersist
+{
+    public uint sewnInPocketMask;      // bit = (int)CoatItemId
+    public bool pocketWatchEquipped;
+}
+```
+
+Both are baked by `PlayerControllerAuthoring` (`CoatMenuOpen` disabled; the mask defaults to the "first build" column above). `WorldClockHudUI` hides itself when `pocketWatchEquipped` is false. Unlocking a pocket later is one bit set by whatever grants the item.
+
+Group placement: none. Nothing here runs as a system; the coat is paused-world presentation and lives in `MonoBehaviours/` and `UI/`.
+
+### 3.5 What each built item shows
+
+- **Revival vials:** `CoatCountStrip` shows up to 12 vials filled from the ledger's `RevivalRound`, then "+N". The same component will draw ammunition loops, with a different sprite and source.
+- **Coin purse:** scale and sag from `CoatMenuMath.PurseFullness01(currency)` (0 at 0, 1 at 500, eased). The exact number is in the journal.
+- **Pocket watch:** hands show the `WorldClock` time. Pressed: flips `pocketWatchEquipped`; equipped draws the chain clipped to the lapel, put away draws it tucked in.
+- **Journal:** closed book on the stage, with one paper edge sticking out per unread letter (0 to 3 drawn). Pressed: the camera pushes in until the open book fills the screen and a UI Toolkit panel, `CoatJournal.uxml`, is shown over it. Left page is the index; sticky-note tabs down the right edge switch the right page. *Resources* lists every ledger row as a handwritten note. *Letters* lists active letters; choosing one enables `TradeLetterOpen` and the existing letter appears. The panel uses `VirtualCursorPanel` like the other menus.
+- **Creature:** eyes turn to the cursor; hovered, it shuffles 3 cm along the body away from the cursor.
+
+## 4. File manifest
+
+| File | New or changed | What |
+|---|---|---|
+| `Components/Player/CoatMenuComponents.cs` | new | `CoatMenuOpen`, `CoatPockets` |
+| `Data/Enums/CoatItemId.cs` | new | the enum |
+| `Authoring/Player/PlayerControllerAuthoring.cs` | changed | bake both components |
+| `Utils/CoatMenuMath.cs` | new | time-scale ease, purse fullness, cursor parallax offset, pick-rectangle test; pure and static |
+| `MonoBehaviours/CoatMenuController.cs` | new | the open/close sequence, picking, parallax |
+| `MonoBehaviours/CoatItem.cs` | new | one item's states and press kind |
+| `MonoBehaviours/CoatCountStrip.cs` | new | vials now, ammunition later |
+| `MonoBehaviours/CoatCreature.cs` | new | eyes and shuffle |
+| `UI/CoatJournalUI.cs` + `UI Toolkit/CoatJournal.uxml/.uss` | new | index, tabs, Resources and Letters pages |
+| `MonoBehaviours/Managers/PlayerInputManager.cs` | changed | `OpenCoat` action, `OpenCoatMenu` / `CloseCoatMenu` |
+| `UI/UnitSelectionCursorUI.cs` | changed | right stick steers while the coat is open |
+| `UI/WorldClockHudUI.cs` | changed | hidden unless the watch is equipped |
+| `MonoBehaviours/CameraZoomController.cs` | changed | "scroll in at closest zoom" raises an event |
+| Input actions asset | changed | `OpenCoat` in `Player` and `ControlUnits` |
+| `Prefabs/UI/CoatStage.prefab` | new | grey-box stage, `CoatCamera`, journal camera |
+| `Tests/CoatMenuMathTests.cs` | new | see 6 |
+
+## 5. Build phases
+
+1. **Spike: the move.** Grey-box `CoatStage` (one quad per item, flat colours), `CoatCamera`, `CoatMenuController` open/close with the time ramp and input hand-over, `CoatMenuOpen`. Capture: closed, mid-open, open, with the world visible at the edges. This phase answers CM-Q2; stop and show the owner the captures before going on.
+2. **Pointing.** `CoatItem`, picking, hover and press, right-stick cursor, parallax, router registration. Capture a hovered item with mouse and with stick.
+3. **Live items.** `CoatPockets` baked and saved; vials, purse, watch (and the clock HUD gate); chalk outlines for locked items; tool pocket opens settings.
+4. **Journal.** Second zoom level, index and tabs, Resources note, Letters tab reusing the trade letter, letters sticking out of the closed book.
+5. **Life.** Placeholder creature, hit-cancels-opening, scroll-in entry in `ControlUnits`.
+6. **Retire.** Move this file to `Tasks/Verification/`, write `verify-coat-menu.md`, update `MonoBehaviours.md`, `Components.md`, `Contracts.md` and the README row.
+
+Phases 3 and 4 touch different files and can run in parallel after 2.
+
+## 6. Verification
+
+- **Compile gate** after every `.cs` change: `python Tools/devloop/devloop.py gate` on the touched assemblies.
+- **One EditMode fixture,** `CoatMenuMathTests`: the time-scale ease is exactly 1 at progress 0 and exactly 0 at progress 1 and never rises between; a point inside, outside and on the edge of a pick rectangle; purse fullness clamps at both ends.
+- **Captures** (play mode, unfocused) for each phase as listed above. The owner judges the look from those.
+- **Owner play checks** go in `verify-coat-menu.md`: open and close on foot and from Control Units with mouse and with pad; a hit during the opening shuts it; the watch toggles the clock HUD and survives a save and load; the purse changes after a trade; an unread letter shows in the closed book and opens from the Letters tab; the pause menu over the open coat returns to the coat.
+
+## 7. Open decisions
+
+- [ ] **CM-Q1** What is "the instrument" that manages minions? Default: one slot named Instrument with placeholder art, no behaviour, until the owner says what it is.
+- [ ] **CM-Q2** Stage placed in the world in front of the player (default) or drawn by a separate overlay camera. Phase 1 captures decide.
+- [ ] **CM-Q3** Scrolling in at the closest zoom also opens the coat in Control Units. Default: yes.
+- [ ] **CM-Q4** The coat cannot open while driving. Default: cannot.
+- [ ] **CM-Q5** A hit during the opening cancels it. Default: yes, and no invulnerability. The other reading of the owner's note is that the hit plays out in slow motion and the coat still opens.
+- [ ] **CM-Q6** Which pockets are sewn in at the start of a new game. Default: journal, coin purse, pocket watch, revival vials, tool pocket; everything else is a chalk outline.
+- [ ] **CM-Q7** Opening time 0.6 s and closing time 0.35 s. Default as written; tuned in the Phase 1 capture round.
