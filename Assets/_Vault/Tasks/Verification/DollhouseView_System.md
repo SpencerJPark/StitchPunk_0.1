@@ -1,6 +1,6 @@
 # Dollhouse View — things in front of the player go away
 
-> Status: 📝 specced 2026-12-11, not built. All decisions are settled (owner, 2026-12-11): the defaults stand, except that pieces fade instead of snapping. Decision ids are `DV-D`.
+> Status: 🔨 built 2026-12-11 (Phases 1, 2, 3; Phase 4 interiors has its code path but waits for the first enterable building). Owner play pass owed: [verify-dollhouse-view.md](verify-dollhouse-view.md). What the build changed from this spec is in section 8. Decision ids are `DV-D`.
 
 ## 1. Context
 
@@ -65,10 +65,10 @@ public struct PlayerViewCorridor : IComponentData, IEnableableComponent
     public float radiusMetres;
 }
 
-// On a prop root (or a building front root). Combined bounds of every renderer in the prop, in world space; props do not move.
+// On a prop root (or a building front root). Combined bounds of every renderer in the prop, in the root's local space (built so; see section 8).
 public struct DollhousePiece : IComponentData
 {
-    public AABB worldBounds;
+    public AABB localBounds;
     public Entity interiorOwner;      // Entity.Null for a plain prop; the building for a front piece
 }
 
@@ -199,3 +199,27 @@ All settled by the owner on 2026-12-11 ("fade is the only change" to the default
 - [x] **DV-D8** (was DV-Q5) Cliffs and terrain walls do not hide.
 
 One thing the build decides by capture and records here: how the outline passes treat a fading piece (3.2, Phase 1b).
+
+## 8. Build log (2026-12-11)
+
+Captures: `Tasks/Captures/DollhouseView/` (`01` before, `02` after behind a tree; `03` to `05` a gravestone at three quarters, half and a quarter shown; `06` gravestones and wheat gone; `07` closed, everything back). Taken in `_BigWorld.unity` with `CoatStage.prefab` instantiated at runtime and `RequestOpen()` driven from code.
+
+What was built differently from sections 3 and 4, and why:
+
+- **Bounds are in the root's local space** (`DollhousePiece.localBounds`), not world space. The caravan moves and the workstation is spawned at runtime; `DollhouseDecisionJob` transforms the box by the root's `LocalToWorld` each frame the corridor is on.
+- **A baking system tags the renderers.** A baker cannot add components to other entities, so `DollhousePieceAuthoring` writes a baking-only buffer (`DollhouseRendererBakingElement`) and `DollhouseRendererBakingSystem` (`PostBakingSystemGroup`) adds `DollhouseRenderer` and `DollhouseFadeMaterialProperty` to every entity that draws, including the extra entities of a multi-material renderer.
+- **Outline decision (3.2): option (b).** With the ink line left alone, a half-faded gravestone showed a solid wire box over the coat. `ViewSpaceNormalsCapture.shader` now reads the per-instance `_DollhouseFade` and clips the whole object while it is below 1, so a fading piece leaves the ink pass at once and the body dithers out without a line. Option (a) was not captured: a dithered normals buffer gives the edge detector a hole at every other pixel.
+- **The grass corridor is measured on the ground plane.** A card's root sits on the ground and the coat camera is 2 m up, so a true capsule missed tall wheat right in front of the lens. `StitchDollhouseInsideCorridor` compares XZ only.
+- **Corridor radius is 1.5 m** (`CoatMenuController.viewCorridorRadiusMetres`), the half width of the open coat at the player. 1 m left wheat over the coat's edge.
+- **`DollhouseApplySystem` writes the `MaterialMeshInfo` bit only on the frame a piece reaches 0 or leaves it** (the material property doubles as "last applied"), so it never fights far-view culling, emotes or cutscenes on idle frames.
+- **The fade lives in two graphs:** `3DShader` (caravan, gravestones) and `2DPaintedShader` (trees), through the node `Nodes/Utility/DollhouseDitherAlpha.hlsl`. Alpha clipping is now on for both graphs and for the six materials on `3DShader` (they stored it off, which overrode the graph).
+
+What is marked: `BanditLootCrate`, `FencePost`, `FenceRail`, `StoneWallPost`, `StoneWallSegment`, `Workstation`, `tree1` (and through it `ResourceNodes/Tree`), `CaravanSim` and its variants, and the four cross gravestones in `_BigWorld_Sub`. Low stone walls are marked because they stood over the coat in the captures; DV-D8 is about terrain cliffs.
+
+Known rough edges:
+
+- **Props on URP Lit do not fade; they switch off a quarter second after the corridor opens.** The crate, fence, stone wall and workstation placeholder all use the stock `Lit` material, which cannot take the dither. They fade once they move to `3DShader`.
+- The caravan and the workstation were marked but not captured.
+- `ResourceNodes/Tree`'s stump card (`Painted/TreeCard`) is not a piece of its own; the tree card shader has the grass-style corridor clip instead.
+- Phase 4 (interiors): `BuildingInterior` and the `interiorOwner` branch of the decision job exist and compile; nothing bakes a `BuildingInterior` yet and there is no `BuildingInteriorAuthoring`.
+- Save and load with the coat open was not tried. Nothing dollhouse is saved, and the hidden state is recomputed every frame from the corridor.

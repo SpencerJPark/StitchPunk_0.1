@@ -11,15 +11,16 @@ Material:
   m_Shader: {fileID: -6465566751694194690, guid: 6de63fabd6bf77a41bdb92021c57de0a, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _ALPHATEST_ON
   m_InvalidKeywords:
   - _SPECULAR_SETUP
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
+  m_CustomRenderQueue: 2450
   stringTagMap:
-    RenderType: Opaque
+    RenderType: TransparentCutout
   disabledShaderPasses:
   - MOTIONVECTORS
   m_LockedProperties: 
@@ -112,7 +113,7 @@ Material:
     - _ADDITIONAL_LIGHTS_SHADOWS: 0
     - _ADDITIONAL_LIGHT_SHADOWS: 0
     - _AddPrecomputedVelocity: 0
-    - _AlphaClip: 0
+    - _AlphaClip: 1
     - _AlphaToMask: 0
     - _AngleSwitch: 0
     - _Blend: 0
@@ -130,6 +131,7 @@ Material:
     - _DetailAlbedoMapScale: 0.05
     - _DetailNormalMapScale: 1
     - _DetailStrength: 0
+    - _DollhouseFade: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
     - _EdgeDiffuse: 0.01

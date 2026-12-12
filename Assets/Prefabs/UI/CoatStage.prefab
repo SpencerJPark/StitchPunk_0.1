@@ -1711,7 +1711,10 @@ MonoBehaviour:
   closingSeconds: 0.35
   stageHeightAbovePlayerFeetMetres: 1.2
   stageDistanceTowardsCameraMetres: 0.6
+  coatViewPitchDegrees: 8
   coatCameraLivePriority: 40
+  viewCorridorRadiusMetres: 1.5
+  playerChestHeightAbovePlayerFeetMetres: 1.1
   debugHoldOpeningAtProgress01: -1
 --- !u!1 &7243433101621551539
 GameObject:

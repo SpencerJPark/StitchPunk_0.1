@@ -483,3 +483,10 @@ public partial struct MySpawnInitSystem : ISystem
 ---
 
 DOTS/ECS coding conventions: [[RULES]].
+
+## Dollhouse View (2026-12-11, `GameManagerSystemGroup`, after `CameraVisibilitySystem`)
+Order: `DollhouseDecisionSystem` → `DollhouseFadeSystem` → `DollhouseApplySystem`. Presentation only. Spec: `Tasks/Verification/DollhouseView_System.md`.
+- **Decision** sets `DollhouseHidden` on piece roots: a plain prop when the player's `PlayerViewCorridor` is enabled and its capsule touches the root's box (local bounds through `LocalToWorld`); an interior piece when the player stands inside its owner's `BuildingInterior`.
+- **Fade** moves `DollhouseFade.shown01` on `UnityEngine.Time.unscaledDeltaTime` (the coat stops the world), so its `OnUpdate` is not Burst compiled.
+- **Apply** copies the root's amount to each renderer's `_DollhouseFade` and switches `MaterialMeshInfo` off at exactly 0. It writes only when the root's amount differs from the renderer's, so it does not fight `FarViewSmallThingCullSystem`, emotes or cutscenes on idle frames.
+- `DollhouseRendererBakingSystem` (`PostBakingSystemGroup`) turns the baker's renderer list into runtime components, including the extra entities Entities Graphics makes for a multi-material renderer (`AdditionalEntitiesBakingData`).

@@ -1,5 +1,10 @@
 Shader "Custom/ViewSpaceNormalsCapture"
 {
+    Properties
+    {
+        // Per instance on Dollhouse View pieces (DollhouseFadeMaterialProperty); 1 everywhere else.
+        _DollhouseFade ("Dollhouse Fade", Float) = 1
+    }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" }
@@ -22,6 +27,17 @@ Shader "Custom/ViewSpaceNormalsCapture"
             
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             
+            CBUFFER_START(UnityPerMaterial)
+                float _DollhouseFade;
+            CBUFFER_END
+
+            #ifdef UNITY_DOTS_INSTANCING_ENABLED
+            UNITY_DOTS_INSTANCING_START(MaterialPropertyMetadata)
+                UNITY_DOTS_INSTANCED_PROP(float, _DollhouseFade)
+            UNITY_DOTS_INSTANCING_END(MaterialPropertyMetadata)
+            #define _DollhouseFade UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _DollhouseFade)
+            #endif
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
@@ -52,6 +68,9 @@ Shader "Custom/ViewSpaceNormalsCapture"
             float4 frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+
+                // A fading dollhouse piece leaves the ink pass at once: a solid outline over a dithered body reads as a wire box.
+                clip(_DollhouseFade - 0.999);
                 
                 float3 normalVS = normalize(input.normalVS);
                 return float4(normalVS * 0.5 + 0.5, 1.0);

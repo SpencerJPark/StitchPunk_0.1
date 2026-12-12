@@ -244,4 +244,4 @@ Open after this round:
 
 - [x] **CM-Q8** Settled 2026-12-11: lens distortion, a slight fisheye on the picture.
 - [x] **CM-Q9** Settled 2026-12-11: a larger torso piece attached to the character, shown only while the coat is open. While the coat is closed it should not exist in the world at all, because it carries a lot of close-up detail.
-- [x] **CM-Q10** Settled 2026-12-11: yes, objects in front of the player disappear; specced separately in `DollhouseView_System.md`.
+- [x] **CM-Q10** Settled 2026-12-11: yes, objects in front of the player disappear; specced separately in `../Verification/DollhouseView_System.md` (built 2026-12-11).

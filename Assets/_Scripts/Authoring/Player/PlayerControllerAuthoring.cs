@@ -314,6 +314,9 @@ public class PlayerControllerAuthoring : MonoBehaviour
 
             AddComponent(entity, new CoatMenuOpen());
             SetComponentEnabled<CoatMenuOpen>(entity, false);
+
+            AddComponent(entity, new PlayerViewCorridor());
+            SetComponentEnabled<PlayerViewCorridor>(entity, false);
         }
     }
 }

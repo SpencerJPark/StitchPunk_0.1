@@ -83,6 +83,7 @@ Shader "Painted/Grass"
         #include "Include/StitchWeather.hlsl"
         #include "Include/StitchGrassTones.hlsl"
         #include "Include/StitchPlantScale.hlsl"
+        #include "Include/StitchDollhouse.hlsl"
         // Per-plant rows pushed by the C# grass renderer, indexed by plant id.
         float4 _StitchPlantSize[STITCH_PLANT_CAPACITY];     // x card width m, y card height m, z max wind bend degrees, w wind frame rate (0 = global)
         float4 _StitchPlantPress[STITCH_PLANT_CAPACITY];    // x press channel (0 fast, 1 slow), y press shade, z pressed height kept, w press knee
@@ -315,6 +316,8 @@ Shader "Painted/Grass"
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
+
+                StitchDollhouseDitherClip(StitchDollhouseCardShown01(IN.rootWS), IN.positionCS.xy);
 
                 // A card squashed for the far view is sampled at the mip its full size would get: a smaller mip drops thin stalks under the cutoff
                 // and the field goes to specks.

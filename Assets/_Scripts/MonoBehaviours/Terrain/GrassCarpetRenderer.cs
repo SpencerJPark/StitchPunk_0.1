@@ -42,6 +42,11 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int FarViewMeshId = Shader.PropertyToID("_FarViewMesh");
     static readonly int FarViewShareOfPresenceId = Shader.PropertyToID("_FarViewShareOfPresence");
     const float FarViewTileSizeMetres = 100f;
+    static readonly int DollhouseViewerPositionId = Shader.PropertyToID("_DollhouseViewerPosition");
+    static readonly int DollhousePlayerPositionId = Shader.PropertyToID("_DollhousePlayerPosition");
+    static readonly int DollhouseRadiusId = Shader.PropertyToID("_DollhouseRadius");
+    static readonly int DollhouseGrassShown01Id = Shader.PropertyToID("_DollhouseGrassShown01");
+    float dollhouseGrassShown01 = 1f;
 
     public TerrainPalette palette;
     public TerrainTileData[] coverTileData;
@@ -247,8 +252,26 @@ public class GrassCarpetRenderer : MonoBehaviour
         RefreshIfInputsChanged();
     }
 
+    void PublishDollhouseViewCorridor()
+    {
+        if (!Application.isPlaying)
+        {
+            Shader.SetGlobalFloat(DollhouseRadiusId, 0f);
+            return;
+        }
+
+        // Unscaled: the coat stops the world.
+        dollhouseGrassShown01 = DollhouseViewMath.StepFadeTowardsTarget(dollhouseGrassShown01, DollhouseViewCorridorState.IsOn, Time.unscaledDeltaTime);
+        bool corridorStillMatters = DollhouseViewCorridorState.IsOn || dollhouseGrassShown01 < 1f;
+        Shader.SetGlobalVector(DollhouseViewerPositionId, DollhouseViewCorridorState.ViewerPosition);
+        Shader.SetGlobalVector(DollhousePlayerPositionId, DollhouseViewCorridorState.PlayerChestPosition);
+        Shader.SetGlobalFloat(DollhouseRadiusId, corridorStillMatters ? DollhouseViewCorridorState.RadiusMetres : 0f);
+        Shader.SetGlobalFloat(DollhouseGrassShown01Id, dollhouseGrassShown01);
+    }
+
     void Tick()
     {
+        PublishDollhouseViewCorridor();
         float now = Time.realtimeSinceStartup;
         if (now >= nextInputCheckTime)
         {
@@ -1343,6 +1366,8 @@ public class GrassCarpetRenderer : MonoBehaviour
         Shader.SetGlobalVector(ZoomOutId, Vector4.zero);
         Shader.SetGlobalVector(DistanceRuleId, new Vector4(GroundPlantScale.MinimumReferenceDistanceMetres, 120f, 1f, 3f));
         Shader.SetGlobalVector(CloseViewCameraId, Vector4.zero);
+        Shader.SetGlobalFloat(DollhouseRadiusId, 0f);
+        dollhouseGrassShown01 = 1f;
         hasCloseView = false;
         zoomOutInProgress = false;
         DestroyAllChunks();

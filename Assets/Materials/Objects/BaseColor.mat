@@ -11,15 +11,16 @@ Material:
   m_Shader: {fileID: -6465566751694194690, guid: 6de63fabd6bf77a41bdb92021c57de0a, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _ALPHATEST_ON
   m_InvalidKeywords:
   - _SPECULAR_SETUP
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
+  m_CustomRenderQueue: 2450
   stringTagMap:
-    RenderType: Opaque
+    RenderType: TransparentCutout
   disabledShaderPasses:
   - MOTIONVECTORS
   m_LockedProperties: 
@@ -110,14 +111,16 @@ Material:
     m_Floats:
     - _ADDITIONAL_LIGHTS: 0
     - _ADDITIONAL_LIGHTS_SHADOWS: 0
+    - _ADDITIONAL_LIGHT_SHADOWS: 0
     - _AddPrecomputedVelocity: 0
-    - _AlphaClip: 0
+    - _AlphaClip: 1
     - _AlphaToMask: 0
     - _AngleSwitch: 0
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
     - _BlendOp: 0
     - _BumpScale: 1
+    - _CLUSTER_LIGHT_LOOP: 0
     - _CameraAngle: 35
     - _CastShadows: 1
     - _ClearCoat: 0
@@ -128,6 +131,7 @@ Material:
     - _DetailAlbedoMapScale: 0.05
     - _DetailNormalMapScale: 1
     - _DetailStrength: 0
+    - _DollhouseFade: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
     - _EdgeDiffuse: 0.01
@@ -146,10 +150,13 @@ Material:
     - _IsInteractable: 0
     - _MAIN_LIGHT_SHADOWS: 0
     - _MAIN_LIGHT_SHADOWS_CASCADE: 0
+    - _MAIN_LIGHT_SHADOWS_SCREEN: 0
     - _Metallic: 0
     - _Mode: 0
+    - _NdotLInfluence: 0.15
     - _OcclusionStrength: 1
     - _Parallax: 0.005
+    - _PointLightBoost: 1
     - _QueueControl: 0
     - _QueueOffset: 0
     - _ReceiveShadows: 1
@@ -159,6 +166,7 @@ Material:
     - _SHADOWS_SOFT: 0
     - _SampleGI: 0
     - _ShadowSmoothness: 0.05
+    - _ShadowStrength: 0.6
     - _ShadowThreshold: 0.5
     - _Smoothness: 0.5
     - _SmoothnessTextureChannel: 1
@@ -179,6 +187,7 @@ Material:
     - _xAngle: 0
     - _yAngle: 0
     m_Colors:
+    - _AmbientTint: {r: 1, g: 1, b: 1, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _BaseTiling: {r: 1, g: 1, b: 0, a: 0}
     - _Color: {r: 1, g: 1, b: 1, a: 1}

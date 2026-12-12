@@ -35,6 +35,7 @@ Shader "Painted/TreeCard"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Include/StitchWeather.hlsl"
+        #include "Include/StitchDollhouse.hlsl"
 
         CBUFFER_START(UnityPerMaterial)
             float  _WindBend;
@@ -157,6 +158,7 @@ Shader "Painted/TreeCard"
                 float  heightFraction : TEXCOORD3;
                 float  tint01     : TEXCOORD4;
                 half   fogFactor  : TEXCOORD5;
+                nointerpolation float3 rootWS : TEXCOORD6;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -175,6 +177,7 @@ Shader "Painted/TreeCard"
                 OUT.heightFraction = IN.uv2.y;
                 OUT.tint01     = IN.color.r;
                 OUT.fogFactor  = ComputeFogFactor(OUT.positionCS.z);
+                OUT.rootWS     = baseCentreWS;
                 return OUT;
             }
 
@@ -182,6 +185,8 @@ Shader "Painted/TreeCard"
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
+
+                StitchDollhouseDitherClip(StitchDollhouseCardShown01(IN.rootWS), IN.positionCS.xy);
 
                 half4 texel = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv);
                 clip(texel.a - _Cutoff);
@@ -240,6 +245,7 @@ Shader "Painted/TreeCard"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv         : TEXCOORD0;
+                nointerpolation float3 rootWS : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -250,7 +256,9 @@ Shader "Painted/TreeCard"
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 float3 positionWS;
                 float3 normalWS;
-                BillboardCardToCameraYaw(IN.positionOS.xyz, IN.normalOS, IN.uv2, IN.uv3, positionWS, normalWS);
+                float3 baseCentreWS;
+                BillboardCardToCameraYawWithRoot(IN.positionOS.xyz, IN.normalOS, IN.uv2, IN.uv3, positionWS, normalWS, baseCentreWS);
+                OUT.rootWS = baseCentreWS;
                 #if _CASTING_PUNCTUAL_LIGHT_SHADOW
                     float3 lightDirectionWS = normalize(_LightPosition - positionWS);
                 #else
@@ -272,6 +280,7 @@ Shader "Painted/TreeCard"
             half4 frag(Varyings IN) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
+                StitchDollhouseDitherClip(StitchDollhouseCardShown01(IN.rootWS), IN.positionCS.xy);
                 clip(SampleCardAlpha(IN.uv) - _Cutoff);
                 return 0;
             }
@@ -308,6 +317,7 @@ Shader "Painted/TreeCard"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv         : TEXCOORD0;
+                nointerpolation float3 rootWS : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -320,15 +330,18 @@ Shader "Painted/TreeCard"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
                 float3 billboardPositionWS;
                 float3 billboardNormalWS;
-                BillboardCardToCameraYaw(IN.positionOS.xyz, IN.normalOS, IN.uv2, IN.uv3, billboardPositionWS, billboardNormalWS);
+                float3 baseCentreWS;
+                BillboardCardToCameraYawWithRoot(IN.positionOS.xyz, IN.normalOS, IN.uv2, IN.uv3, billboardPositionWS, billboardNormalWS, baseCentreWS);
                 OUT.positionCS = TransformWorldToHClip(billboardPositionWS);
                 OUT.uv = TRANSFORM_TEX(IN.uv, _BaseMap);
+                OUT.rootWS = baseCentreWS;
                 return OUT;
             }
 
             half frag(Varyings IN) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
+                StitchDollhouseDitherClip(StitchDollhouseCardShown01(IN.rootWS), IN.positionCS.xy);
                 clip(SampleCardAlpha(IN.uv) - _Cutoff);
                 return IN.positionCS.z;
             }
@@ -365,6 +378,7 @@ Shader "Painted/TreeCard"
                 float4 positionCS : SV_POSITION;
                 half3  normalWS   : TEXCOORD0;
                 float2 uv         : TEXCOORD1;
+                nointerpolation float3 rootWS : TEXCOORD2;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -377,16 +391,19 @@ Shader "Painted/TreeCard"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
                 float3 billboardPositionWS;
                 float3 billboardNormalWS;
-                BillboardCardToCameraYaw(IN.positionOS.xyz, IN.normalOS, IN.uv2, IN.uv3, billboardPositionWS, billboardNormalWS);
+                float3 baseCentreWS;
+                BillboardCardToCameraYawWithRoot(IN.positionOS.xyz, IN.normalOS, IN.uv2, IN.uv3, billboardPositionWS, billboardNormalWS, baseCentreWS);
                 OUT.positionCS = TransformWorldToHClip(billboardPositionWS);
                 OUT.normalWS   = billboardNormalWS;
                 OUT.uv = TRANSFORM_TEX(IN.uv, _BaseMap);
+                OUT.rootWS = baseCentreWS;
                 return OUT;
             }
 
             half4 frag(Varyings IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
+                StitchDollhouseDitherClip(StitchDollhouseCardShown01(IN.rootWS), IN.positionCS.xy);
                 clip(SampleCardAlpha(IN.uv) - _Cutoff);
                 return half4(normalize(IN.normalWS) * (isFrontFace ? 1 : -1), 0);
             }

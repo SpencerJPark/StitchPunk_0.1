@@ -437,3 +437,11 @@ CorpseCells (singleton, owned by CorpseCellSystem)
 - `Ragdoll2D` → **visual root child** (added disabled by `CharacterRigBakingSystem`)
 - `Ragdoll2DJoint` → **each joint pivot entity** (added disabled by `CharacterRigBakingSystem`; `settleSpeed` from override-or-blob, `segmentLength`/`weight` from the `PartDef`)
 - Joints are discovered at death/revive by walking the root's **`BodyPart` buffer** for `RagdollJoint`-flagged entries; **landing zones** come from the `PartLibrary` blob via each joint's `PartDefId` (no per-root zone buffer anymore). `Ragdoll2DJointRef`/`Ragdoll2DJointZone` are gone.
+
+## Dollhouse View (2026-12-11, `Components/Player/DollhouseViewComponents.cs`)
+Spec and build log: `Tasks/Verification/DollhouseView_System.md`.
+- `PlayerViewCorridor` (enableable, on the player, baked disabled): viewer end, player chest, radius. Written by `CoatMenuController`.
+- On a piece root (`DollhousePieceAuthoring`): `DollhousePiece` (bounds in the root's LOCAL space, `interiorOwner`), `DollhouseHidden` (enableable, baked disabled), `DollhouseFade` (1 shown, 0 gone).
+- On every entity of the piece that draws (`DollhouseRendererBakingSystem`): `DollhouseRenderer { pieceRoot }` and `DollhouseFadeMaterialProperty` (`_DollhouseFade`).
+- `BuildingInterior` (world box on a building): read by the decision job, baked by nothing yet.
+- Write `Unity.Mathematics.AABB` in full. The Rive package declares a global `AABB`, and a global type beats a `using`; an assembly that references Rive gets CS1061 on `.Min`. The assembly also needs the `Unity.Mathematics.Extensions` reference.

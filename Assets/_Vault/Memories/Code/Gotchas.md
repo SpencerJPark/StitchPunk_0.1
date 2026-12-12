@@ -1031,3 +1031,9 @@ The limit is 3,200 bytes and plain citizens already reach it at runtime. A seate
 
 ### The player's E press goes to the nearest interactable, which is usually a person (2026-12-10)
 `Target` is the nearest thing, so with a crew crowding the player E never reaches the wagon behind them. `CaravanTakeoverSystem` falls back to the nearest Abandoned wagon within 4.5 m when the target is not a wagon. In `execute_code` probes, setting `Target` by hand is overwritten before the next system reads it, and a `WorkstationMounted` player is snapped back to their caravan every frame.
+
+### A global `AABB` from Rive shadows `Unity.Mathematics.AABB` (2026-12-11)
+`Packages/app.rive.rive-unity/Runtime/Component.cs` declares `public struct AABB` in the global namespace. Game code is in the global namespace too, so in any assembly that references Rive a bare `AABB` is Rive's, `using Unity.Mathematics` or not (CS1061 on `.Min`). Write `Unity.Mathematics.AABB` in full.
+
+### An asmdef edit makes the offline gate stale until the Editor compiles (2026-12-11)
+Adding a reference to an `.asmdef` gives `GATE STALE` (exit 2) for that assembly. Refresh the Editor through Unity MCP, then gate again.

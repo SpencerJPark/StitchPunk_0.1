@@ -20,6 +20,8 @@ public class CoatMenuController : MonoBehaviour
     [SerializeField] private float coatViewPitchDegrees = 8f;
     [Tooltip("CameraManager's active priority is 20, inactive 1.")]
     [SerializeField] private int coatCameraLivePriority = 40;
+    [SerializeField] private float viewCorridorRadiusMetres = 1.5f;
+    [SerializeField] private float playerChestHeightAbovePlayerFeetMetres = 1.1f;
     [Tooltip("When >= 0 the opening stops advancing at this progress, for mid-open captures.")]
     [SerializeField] private float debugHoldOpeningAtProgress01 = -1f;
 
@@ -91,6 +93,7 @@ public class CoatMenuController : MonoBehaviour
             entityManager.SetComponentEnabled<CoatMenuOpen>(playerEntity, true);
 
         PlaceStageInFrontOfPlayer(playerEntity, mainCamera);
+        SwitchOnViewCorridor(playerEntity);
         BlendBrainTo(openingSeconds);
         coatCamera.Priority = coatCameraLivePriority;
         OpenProgress01 = 0f;
@@ -205,8 +208,33 @@ public class CoatMenuController : MonoBehaviour
 
     private void DisableCoatMenuOpenOnPlayer()
     {
-        if (TryGetPlayerEntity(out Entity playerEntity) && entityManager.HasComponent<CoatMenuOpen>(playerEntity))
+        // Before the entity lookup: on play-mode exit the world may be gone.
+        DollhouseViewCorridorState.SwitchOff();
+        if (!TryGetPlayerEntity(out Entity playerEntity)) return;
+
+        if (entityManager.HasComponent<CoatMenuOpen>(playerEntity))
             entityManager.SetComponentEnabled<CoatMenuOpen>(playerEntity, false);
+        if (entityManager.HasComponent<PlayerViewCorridor>(playerEntity))
+            entityManager.SetComponentEnabled<PlayerViewCorridor>(playerEntity, false);
+    }
+
+    private void SwitchOnViewCorridor(Entity playerEntity)
+    {
+        Vector3 viewerPosition = coatCamera.transform.position;
+        Vector3 playerFeetPosition = entityManager.GetComponentData<LocalTransform>(playerEntity).Position;
+        Vector3 playerChestPosition = playerFeetPosition + Vector3.up * playerChestHeightAbovePlayerFeetMetres;
+
+        if (entityManager.HasComponent<PlayerViewCorridor>(playerEntity))
+        {
+            entityManager.SetComponentData(playerEntity, new PlayerViewCorridor
+            {
+                viewerPosition = viewerPosition,
+                playerChestPosition = playerChestPosition,
+                radiusMetres = viewCorridorRadiusMetres
+            });
+            entityManager.SetComponentEnabled<PlayerViewCorridor>(playerEntity, true);
+        }
+        DollhouseViewCorridorState.SwitchOn(viewerPosition, playerChestPosition, viewCorridorRadiusMetres);
     }
 
     private bool TryGetPlayerEntity(out Entity playerEntity)
@@ -231,4 +259,23 @@ public class CoatMenuController : MonoBehaviour
         queriesCreated = true;
         return true;
     }
+}
+
+// The coat's view corridor for MonoBehaviour renderers (grass); the ECS side reads PlayerViewCorridor on the player.
+public static class DollhouseViewCorridorState
+{
+    public static bool IsOn { get; private set; }
+    public static Vector3 ViewerPosition { get; private set; }
+    public static Vector3 PlayerChestPosition { get; private set; }
+    public static float RadiusMetres { get; private set; }
+
+    public static void SwitchOn(Vector3 viewerPosition, Vector3 playerChestPosition, float radiusMetres)
+    {
+        IsOn = true;
+        ViewerPosition = viewerPosition;
+        PlayerChestPosition = playerChestPosition;
+        RadiusMetres = radiusMetres;
+    }
+
+    public static void SwitchOff() { IsOn = false; }
 }

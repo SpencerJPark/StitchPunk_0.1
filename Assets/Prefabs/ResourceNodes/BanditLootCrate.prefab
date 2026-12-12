@@ -101,6 +101,7 @@ GameObject:
   - component: {fileID: 8208651935579199784}
   - component: {fileID: 3094550270669555407}
   - component: {fileID: 8142077190401008446}
+  - component: {fileID: 9063284105791355296}
   m_Layer: 6
   m_Name: BanditLootCrate
   m_TagString: Untagged
@@ -161,3 +162,16 @@ MonoBehaviour:
   amount: 10
   harvestSeconds: 3
   loadPerTrip: 1
+--- !u!114 &9063284105791355296
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6041867749827645771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a61bbf58dea9394e8cef8f8c9418c37, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.Authoring::DollhousePieceAuthoring
+  interiorOwner: {fileID: 0}

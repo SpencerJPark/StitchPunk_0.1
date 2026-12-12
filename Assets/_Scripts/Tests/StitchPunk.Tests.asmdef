@@ -17,6 +17,7 @@
         "GUID:8819f35a0fc84499b990e90a4ca1911f",
         "GUID:ba421a79b27a24842844f060498180ac",
         "DotsMovementToolkit.Runtime",
+        "Unity.Mathematics.Extensions",
         "DotsAnimationToolkit.Runtime",
         "DotsAnimationToolkit.Authoring",
         "UnityEngine.TestRunner",
