@@ -242,6 +242,6 @@ What this does to the plan: the grey-box `CoatStage` prefab stays only as a fram
 
 Open after this round:
 
-- [ ] **CM-Q8** What "a slight curve" means: lens distortion on the picture, or the open coat itself curving round the body.
-- [ ] **CM-Q9** Where the coat interior art comes from: an open-coat pose and interior drawn on the player's own part sheets, or a larger torso piece attached to the player that only shows while the coat is open.
-- [ ] **CM-Q10** Whether "objects in front of the player disappear" is specced and built before Coat Menu Phase 2, or alongside it.
+- [x] **CM-Q8** Settled 2026-12-11: lens distortion, a slight fisheye on the picture.
+- [x] **CM-Q9** Settled 2026-12-11: a larger torso piece attached to the character, shown only while the coat is open. While the coat is closed it should not exist in the world at all, because it carries a lot of close-up detail.
+- [x] **CM-Q10** Settled 2026-12-11: yes, objects in front of the player disappear; specced separately in `DollhouseView_System.md`.
