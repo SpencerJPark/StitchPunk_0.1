@@ -55,11 +55,11 @@ Shader "Custom/RobertsCrossOutline"
             // One ink width for the whole world (metres). The 2D art carries the same width: unit head sheets bake about 12 mm, wheat cards 11 mm.
             // 0 falls back to the old fixed line of _OutlineThickness pixels.
             static const float DiagonalStep = 0.70710678;
+            // The first four point one way (right and up), the last four are their opposites.
             static const float2 RingDirections[8] =
             {
-                float2(1.0, 0.0), float2(-1.0, 0.0), float2(0.0, 1.0), float2(0.0, -1.0),
-                float2(DiagonalStep, DiagonalStep), float2(-DiagonalStep, -DiagonalStep),
-                float2(DiagonalStep, -DiagonalStep), float2(-DiagonalStep, DiagonalStep)
+                float2(1.0, 0.0), float2(0.0, 1.0), float2(DiagonalStep, DiagonalStep), float2(-DiagonalStep, DiagonalStep),
+                float2(-1.0, 0.0), float2(0.0, -1.0), float2(-DiagonalStep, -DiagonalStep), float2(DiagonalStep, -DiagonalStep)
             };
 
             float4 SampleNormalAndInkMask(float2 uv)
@@ -81,28 +81,49 @@ Shader "Custom/RobertsCrossOutline"
                 return clamp(_InkWidthMetres * screenHeightPixels / max(viewHeightMetres, 0.0001), _InkThinnestPixels, _InkWidestPixels);
             }
 
-            // x = edge strength of a ring of eight taps around the pixel (an edge closer than the radius crosses a tap), y = strongest ink mask on the ring.
-            float2 RingEdgeAndInkMask(float2 uv, float2 texelSize, float radiusPixels, float3 centreNormal, float centreLinearDepth)
+            float EdgeStrength(float strongestNormalChangeSquared, float strongestDepthChange)
             {
-                float strongestNormalChange = 0.0;
-                float strongestDepthChange = 0.0;
+                // The old 2 x 2 Roberts Cross read a straight edge on both diagonals, so its response was root two times one difference.
+                float normalEdge = smoothstep(_NormalThreshold, _NormalThreshold + 0.1, sqrt(2.0 * strongestNormalChangeSquared));
+                float depthEdge = smoothstep(_DepthThreshold, _DepthThreshold + 0.01, sqrt(2.0) * strongestDepthChange);
+                return saturate((depthEdge + normalEdge) * _RobertsCrossMultiplier);
+            }
+
+            // A ring of eight taps around the pixel: an edge closer than the radius crosses a tap.
+            // x = edge strength on the right-and-up half, y = on the opposite half, z = strongest ink mask on the ring.
+            float3 RingEdgesAndInkMask(float2 uv, float2 texelSize, float radiusPixels, float3 centreNormal, float centreLinearDepth)
+            {
+                float2 strongestNormalChange = 0.0;
+                float2 strongestDepthChange = 0.0;
                 float strongestInkMask = 0.0;
                 for (int tap = 0; tap < 8; tap++)
                 {
                     float2 tapUv = uv + RingDirections[tap] * radiusPixels * texelSize;
                     float4 tapNormalAndMask = SampleNormalAndInkMask(tapUv);
                     float3 normalChange = (tapNormalAndMask.rgb * 2.0 - 1.0) - centreNormal;
-                    strongestNormalChange = max(strongestNormalChange, dot(normalChange, normalChange));
+                    float normalChangeSquared = dot(normalChange, normalChange);
                     strongestInkMask = max(strongestInkMask, tapNormalAndMask.a);
                     // Depth edges only ever fire across a gap of a tenth of the far plane, so the four axis taps are enough.
+                    float depthChange = 0.0;
+                    if ((tap & 3) < 2)
+                        depthChange = abs(Linear01Depth(SampleSceneDepth(tapUv), _ZBufferParams) - centreLinearDepth);
+
                     if (tap < 4)
-                        strongestDepthChange = max(strongestDepthChange, abs(Linear01Depth(SampleSceneDepth(tapUv), _ZBufferParams) - centreLinearDepth));
+                    {
+                        strongestNormalChange.x = max(strongestNormalChange.x, normalChangeSquared);
+                        strongestDepthChange.x = max(strongestDepthChange.x, depthChange);
+                    }
+                    else
+                    {
+                        strongestNormalChange.y = max(strongestNormalChange.y, normalChangeSquared);
+                        strongestDepthChange.y = max(strongestDepthChange.y, depthChange);
+                    }
                 }
 
-                // The old 2 x 2 Roberts Cross read a straight edge on both diagonals, so its response was root two times one difference.
-                float normalEdge = smoothstep(_NormalThreshold, _NormalThreshold + 0.1, sqrt(2.0 * strongestNormalChange));
-                float depthEdge = smoothstep(_DepthThreshold, _DepthThreshold + 0.01, sqrt(2.0) * strongestDepthChange);
-                return float2(saturate((depthEdge + normalEdge) * _RobertsCrossMultiplier), strongestInkMask);
+                return float3(
+                    EdgeStrength(strongestNormalChange.x, strongestDepthChange.x),
+                    EdgeStrength(strongestNormalChange.y, strongestDepthChange.y),
+                    strongestInkMask);
             }
 
             float4 Frag(Varyings input) : SV_Target
@@ -118,30 +139,38 @@ Shader "Custom/RobertsCrossOutline"
                 float3 centreNormal = centreNormalAndMask.rgb * 2.0 - 1.0;
 
                 // The line is centred on the edge, half its width either side. Whole pixels inside the half width are solid;
-                // the next pixel out takes the fractional rest, so the line widens smoothly as the camera closes in and fades as it pulls away.
-                float halfWidthPixels = 0.5 * InkWidthInPixels(rawDepth, _MainTex_TexelSize.w);
+                // the next pixel out takes the fractional rest, so the line widens smoothly as the camera closes in.
+                float widthPixels = InkWidthInPixels(rawDepth, _MainTex_TexelSize.w);
+                float halfWidthPixels = 0.5 * widthPixels;
                 float solidRadiusPixels = floor(halfWidthPixels);
-                float fringeCoverage = halfWidthPixels - solidRadiusPixels;
 
-                float2 fringe = RingEdgeAndInkMask(uv, texelSize, solidRadiusPixels + 1.0, centreNormal, centreLinearDepth);
-                float edge = fringe.x * fringeCoverage;
-                float inkMask = max(centreNormalAndMask.a, fringe.y);
+                float3 fringe = RingEdgesAndInkMask(uv, texelSize, solidRadiusPixels + 1.0, centreNormal, centreLinearDepth);
+                float inkMask = max(centreNormalAndMask.a, fringe.z);
+                float edge;
 
                 UNITY_BRANCH
                 if (solidRadiusPixels >= 1.0)
                 {
-                    float2 solid = RingEdgeAndInkMask(uv, texelSize, solidRadiusPixels, centreNormal, centreLinearDepth);
-                    edge = max(edge, solid.x);
-                    inkMask = max(inkMask, solid.y);
+                    edge = max(fringe.x, fringe.y) * (halfWidthPixels - solidRadiusPixels);
+
+                    float3 solid = RingEdgesAndInkMask(uv, texelSize, solidRadiusPixels, centreNormal, centreLinearDepth);
+                    edge = max(edge, max(solid.x, solid.y));
+                    inkMask = max(inkMask, solid.z);
 
                     // A wide ring steps over anything thinner than its radius (spokes, planks), so a half-radius ring fills the hole it would leave.
                     UNITY_BRANCH
                     if (solidRadiusPixels >= 3.0)
                     {
-                        float2 inner = RingEdgeAndInkMask(uv, texelSize, floor(solidRadiusPixels * 0.5), centreNormal, centreLinearDepth);
-                        edge = max(edge, inner.x);
-                        inkMask = max(inkMask, inner.y);
+                        float3 inner = RingEdgesAndInkMask(uv, texelSize, floor(solidRadiusPixels * 0.5), centreNormal, centreLinearDepth);
+                        edge = max(edge, max(inner.x, inner.y));
+                        inkMask = max(inkMask, inner.z);
                     }
+                }
+                else
+                {
+                    // Under two pixels the line fills one side of the edge first and only then the other: one black pixel reads as ink,
+                    // the same amount spread over two grey ones reads as a smudge beside the crisp 2D art.
+                    edge = max(fringe.x * saturate(widthPixels), fringe.y * saturate(widthPixels - 1.0));
                 }
 
                 // Only ink where there is outlined geometry (or next to it).
