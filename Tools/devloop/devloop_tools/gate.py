@@ -16,7 +16,8 @@ from dataclasses import dataclass, field
 
 from devloop_tools import packages, rsp_harvest
 
-_ERROR_LINE_PATTERN: re.Pattern[str] = re.compile(r"error CS\d+")
+# Source generators report their own ids (Entities: SGSG/SGJE/SGQC...); csc then emits no assembly, so match any "error ID".
+_ERROR_LINE_PATTERN: re.Pattern[str] = re.compile(r"error [A-Z]+\d+")
 _WARNING_LINE_PATTERN: re.Pattern[str] = re.compile(r"warning CS\d+")
 
 
