@@ -78,6 +78,12 @@ public partial struct PlayerGunFireSystem : ISystem
 
             if (firePressed && canFire && !charging)
             {
+                // Press and release inside one Update: a zero-length charge still fires (lines fully open).
+                if (fireReleased)
+                {
+                    FireGun(ref state, entityManager, playerEntity, arsenal.equippedGun, false, 0f);
+                    return;
+                }
                 entityManager.SetComponentData(playerEntity, new PlayerRifleCharge { elapsed = 0f });
                 entityManager.SetComponentEnabled<PlayerRifleCharge>(playerEntity, true);
                 return;
@@ -293,6 +299,8 @@ public partial struct PlayerGunFireSystem : ISystem
         if (IsEnabled<PlayerRoll>(entityManager, playerEntity)) return false;
         if (IsEnabled<PlayerDeath>(entityManager, playerEntity)) return false;
         if (IsEnabled<PlayerParry>(entityManager, playerEntity)) return false;
+        if (IsEnabled<WorkstationMounted>(entityManager, playerEntity)) return false;
+        if (IsEnabled<DrivingCaravan>(entityManager, playerEntity)) return false;
         return true;
     }
 

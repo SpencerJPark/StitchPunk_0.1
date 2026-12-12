@@ -48,6 +48,9 @@ public partial struct PlayerGunEquipReloadSystem : ISystem
             reloadRunning = false;
         }
 
+        // A save can carry an equipped gun the player no longer owns; holster it rather than fire an unowned gun.
+        if (!OwnsGun(in arsenal.ValueRO, arsenal.ValueRO.equippedGun)) arsenal.ValueRW.equippedGun = ItemType.None;
+
         ApplySlotPress(ref state, playerEntity, ref arsenal.ValueRW, reloadRunning);
         if (reloadRunning && arsenal.ValueRO.equippedGun != SystemAPI.GetComponent<PlayerReload>(playerEntity).gun)
         {
@@ -109,13 +112,27 @@ public partial struct PlayerGunEquipReloadSystem : ISystem
 
         bool firePressed = SystemAPI.HasComponent<OnFirePressedPlayerInput>(playerEntity)
             && SystemAPI.IsComponentEnabled<OnFirePressedPlayerInput>(playerEntity);
-        if (firePressed && loaded <= 0 && reserve <= 0)
+        bool mountedOrDriving = (SystemAPI.HasComponent<WorkstationMounted>(playerEntity) && SystemAPI.IsComponentEnabled<WorkstationMounted>(playerEntity))
+            || (SystemAPI.HasComponent<DrivingCaravan>(playerEntity) && SystemAPI.IsComponentEnabled<DrivingCaravan>(playerEntity));
+        if (firePressed && loaded <= 0 && reserve <= 0 && !mountedOrDriving)
         {
             EntityCommandBuffer entityCommandBuffer = SystemAPI
                 .GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>()
                 .CreateCommandBuffer(state.WorldUnmanaged);
             SoundUtil.PlayOn(ref entityCommandBuffer, SoundType.DryFire, playerEntity);
         }
+    }
+
+    private static bool OwnsGun(in PlayerArsenal arsenal, ItemType gun)
+    {
+        return gun switch
+        {
+            ItemType.None => true,
+            ItemType.Pistol => arsenal.hasPistol,
+            ItemType.Blunderbuss => arsenal.hasBlunderbuss,
+            ItemType.Rifle => arsenal.hasRifle,
+            _ => false,
+        };
     }
 
     // Pressing a gun slot equips it; pressing the slot of the gun already in hand holsters it. Unowned guns are ignored.
