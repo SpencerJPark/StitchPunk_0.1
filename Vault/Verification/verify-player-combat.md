@@ -1,6 +1,6 @@
 ---
 title: Verify Player Combat
-status: awaiting rebake + play-test
+status: awaiting play-test
 created: 2026-12-12
 area: Player, Combat
 ---
@@ -11,10 +11,11 @@ Confirm the Player Combat build (spec: [PlayerCombat_System.md](PlayerCombat_Sys
 ## Setup (once, in the Editor)
 - [x] Let the Editor recompile; `Console` shows no `error CS`/`BC####`. Commit any `.meta` files Unity generated for new scripts. (2026-12-12, `b237d080`)
 - [x] Run **Stitch Punk > Content > Player Combat > Create Attack And Item Assets**. Its log line reports the eight sword/gun AttackSOs, `Bread.asset` fixed, `Blunderbuss.asset` created and added to `_ItemLibrary`, player gun fields set on 3 items, and `PlayerUnit.prefab` health set to 6.
-- [ ] Rebake: reopen the subscenes (or enter Play). Bumped bakers: `PlayerControllerAuthoring` 5, `HealthAuthoring` 2, `AttackLibraryAuthoring` 2, `WorkstationAuthoring` 3, `ItemLibraryBakingSystem` 3.
+- [x] Rebake: reopen the subscenes (or enter Play). (2026-12-12: forced reimport of every subscene in `TerrainWorld`, no baker errors. Other scenes rebake by themselves on first open, because the baker versions were bumped.) Bumped bakers: `PlayerControllerAuthoring` 5, `HealthAuthoring` 2, `AttackLibraryAuthoring` 2, `WorkstationAuthoring` 3, `ItemLibraryBakingSystem` 3.
 - [x] Test Runner, EditMode: `PlayerCombatRulesTests` all pass. (15/15, 2026-12-12)
 
-## Scene: `Assets/Scenes/CampLoop.unity`
+## Scene: any scene with bandits, a caravan and squads
+`Scenes/CampLoop.unity` no longer exists. The player is placed in the subscenes of `TerrainWorld`, `_BigWorld`, `TestArea`, `MarketStreet`, `RandomWorld`, `BiomeWorld` and `GrassSandbox`.
 
 ### Checkpoint 1: hit feel and the sword
 - [ ] Hit a bandit with the sword (X / left click): white flash, tiny freeze, small push, light shake.
