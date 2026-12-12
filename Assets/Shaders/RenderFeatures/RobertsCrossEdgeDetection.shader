@@ -6,7 +6,7 @@ Shader "Custom/RobertsCrossOutline"
         _OutlineColor ("Outline Color", Color) = (0, 0, 0, 1)
         _OutlineThickness ("Outline Thickness in pixels (only when the world width is 0)", Range(0.1, 10)) = 1.0
         _InkWidthMetres ("Ink width in the world (metres, 0 = fixed pixels)", Range(0, 0.1)) = 0.012
-        _InkThinnestPixels ("Ink never thinner than (pixels)", Range(0, 2)) = 1
+        _InkThinnestPixels ("Ink never thinner than (pixels, 0 = keep the world width at every zoom)", Range(0, 2)) = 0
         _InkWidestPixels ("Ink never wider than (pixels)", Range(2, 32)) = 16
         _RobertsCrossMultiplier ("Edge Sensitivity", Range(0.1, 10)) = 1.0
         _DepthThreshold ("Depth Threshold", Range(0, 1)) = 0.1
@@ -77,7 +77,7 @@ Shader "Custom/RobertsCrossOutline"
                 float viewHeightMetres = unity_OrthoParams.w > 0.5
                     ? 2.0 * unity_OrthoParams.y
                     : 2.0 * eyeDepth / abs(unity_CameraProjection._m11);
-                // The floor keeps far-away ink readable, the way a wheat card's line never drops under a pixel.
+                // Owner call 2026-12-11: no floor by default, the line keeps its world width and thins out with distance like the 2D ink.
                 return clamp(_InkWidthMetres * screenHeightPixels / max(viewHeightMetres, 0.0001), _InkThinnestPixels, _InkWidestPixels);
             }
 

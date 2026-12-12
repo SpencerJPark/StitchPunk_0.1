@@ -114,6 +114,9 @@ Material:
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
+    - _InkThinnestPixels: 0
+    - _InkWidestPixels: 16
+    - _InkWidthMetres: 0.012
     - _Metallic: 0
     - _NormalThreshold: 0.3
     - _OcclusionStrength: 1
