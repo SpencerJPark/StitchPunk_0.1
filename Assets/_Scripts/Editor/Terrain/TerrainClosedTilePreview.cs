@@ -34,6 +34,7 @@ public static class TerrainClosedTilePreview
     static readonly List<Vector2Int> allTileCoordinates = new List<Vector2Int>();
     static readonly HashSet<Vector2Int> drawnTileCoordinates = new HashSet<Vector2Int>();
     static readonly List<SubScene> autoLoadedStrategicSubScenes = new List<SubScene>();
+    static readonly List<SubScene> subScenesOfOpenScenes = new List<SubScene>();
     static readonly HashSet<SceneGuid> timeoutLoggedThisWindow = new HashSet<SceneGuid>();
     static readonly List<SceneGuid> staleSceneGuids = new List<SceneGuid>();
 
@@ -132,8 +133,10 @@ public static class TerrainClosedTilePreview
         if (world.GetExistingSystem<SceneSystem>() == SystemHandle.Null) return;
 
         CollectTilesOfOpenScenes();
+        TerrainEditorGroundPreview.SyncWithOpenScenes(world, subScenesOfOpenScenes);
         if (!IsPreviewEnabled)
         {
+            TerrainEditorGroundPreview.AddTilesThePreviewDraws(wantedTiles, drawnTileCoordinates);
             TerrainEditorTileResidency.Publish(allTileCoordinates, drawnTileCoordinates);
             return;
         }
@@ -164,6 +167,7 @@ public static class TerrainClosedTilePreview
 
         foreach ((SceneGuid sceneGuid, Vector2Int coordinate) wantedTile in wantedTiles)
             if (previewQueue.IsLoaded(wantedTile.sceneGuid)) drawnTileCoordinates.Add(wantedTile.coordinate);
+        TerrainEditorGroundPreview.AddTilesThePreviewDraws(wantedTiles, drawnTileCoordinates);
         TerrainEditorTileResidency.Publish(allTileCoordinates, drawnTileCoordinates);
 
         bool anyWantedTileNotLoaded = previewQueue.AnyWantedNotLoaded;
@@ -180,8 +184,10 @@ public static class TerrainClosedTilePreview
         allTileCoordinates.Clear();
         drawnTileCoordinates.Clear();
         autoLoadedStrategicSubScenes.Clear();
+        subScenesOfOpenScenes.Clear();
         foreach (SubScene subScene in Object.FindObjectsByType<SubScene>(FindObjectsInactive.Exclude))
         {
+            subScenesOfOpenScenes.Add(subScene);
             if (subScene.name.StartsWith(STRATEGIC_SUBSCENE_PREFIX))
             {
                 if (subScene.AutoLoadScene && subScene.SceneGUID.IsValid) autoLoadedStrategicSubScenes.Add(subScene);

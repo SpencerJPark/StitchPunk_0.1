@@ -21,6 +21,8 @@ public static class TerrainLoadTimer
     static string groundReadyTrigger;
     static bool strategicGateLoggedThisWindow;
     static bool strategicReadyLoggedThisWindow;
+    static bool groundPreviewDrawnLoggedThisWindow;
+    static bool firstSceneViewFrameLoggedThisWindow;
     static int worldUpdatesThisWindow;
     static uint lastSeenGlobalSystemVersion;
 
@@ -71,6 +73,8 @@ public static class TerrainLoadTimer
         groundReadyTrigger = trigger;
         strategicGateLoggedThisWindow = false;
         strategicReadyLoggedThisWindow = false;
+        groundPreviewDrawnLoggedThisWindow = false;
+        firstSceneViewFrameLoggedThisWindow = false;
         worldUpdatesThisWindow = 0;
     }
 
@@ -103,6 +107,21 @@ public static class TerrainLoadTimer
         if (groundReadyStopwatch == null || strategicReadyLoggedThisWindow) return;
         strategicReadyLoggedThisWindow = true;
         Record("stand-in ready " + groundReadyTrigger, groundReadyStopwatch.Elapsed.TotalMilliseconds);
+    }
+
+    public static void RecordFirstSceneViewFrame()
+    {
+        if (groundReadyStopwatch == null || firstSceneViewFrameLoggedThisWindow) return;
+        firstSceneViewFrameLoggedThisWindow = true;
+        Record("first scene view frame " + groundReadyTrigger, groundReadyStopwatch.Elapsed.TotalMilliseconds);
+    }
+
+    // White time (SeamlessEditor SE-D1): the first camera render after a trigger that drew real ground from TerrainEditorGroundPreview.
+    public static void RecordGroundPreviewDrawn()
+    {
+        if (groundReadyStopwatch == null || groundPreviewDrawnLoggedThisWindow) return;
+        groundPreviewDrawnLoggedThisWindow = true;
+        Record("preview ground drawn " + groundReadyTrigger, groundReadyStopwatch.Elapsed.TotalMilliseconds);
     }
 
     public static void ReportGroundReadyState(bool anyWantedTileNotLoaded, int tileCount)

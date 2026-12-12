@@ -16,6 +16,7 @@
         "Unity.Splines.Editor",
         "Unity.Scenes.Editor",
         "Unity.Mathematics",
+        "Unity.Mathematics.Extensions",
         "Unity.Collections",
         "StitchPunk.Data",
         "StitchPunk.Generated",
