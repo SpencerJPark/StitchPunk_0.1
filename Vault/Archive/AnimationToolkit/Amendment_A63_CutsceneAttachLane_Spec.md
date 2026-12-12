@@ -170,7 +170,7 @@ public struct CutsceneDetachSignal : IComponentData, IEnableableComponent
 - **Full suites, once, at the end (protocol step 5).** EditMode 715 discovered / 714 passed — the
   one failure is `Conformance_A_AsmdefReferenceLists_MatchSection13Exactly`, an extra
   `Unity.RenderPipelines.Universal.Runtime` reference on the Editor asmdef that predates this
-  session (the file is unmodified in the working tree; last touched by commit `f106542c`), already
+  session (the file is unmodified in the working tree; last touched by commit `16cf2156`), already
   recorded in HANDOFF §4 under A61. PlayMode 253/253. Neither discovered total dropped.
 - **T0 verified baked, not merely authored:** both `CutsceneG1Checkpoint` minions come out of play
   mode carrying a `SocketRegistry` whose one socket is id `1287933773` at dense target index 15.

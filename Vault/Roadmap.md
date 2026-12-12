@@ -46,7 +46,7 @@ Everything below is ordered by one question: **what is the shortest path to that
 | Get paid: currency, reputation | Built with trade |
 | Invest: factory | **Parked.** `ProductionSystem` sits commented out in `Core/Unused/`. Nothing to spend coin on yet |
 | Story | Dialogue, narrative events, cutscenes built; no mission spine; the 18-scene demo guide is at 0 of 18 |
-| **Characters on screen** | **No unit animates.** The MaleCitizen actor profile was deleted in `c07dfd75`; every unit is a sliding placeholder |
+| **Characters on screen** | **No unit animates.** The MaleCitizen actor profile was deleted in `da3a2ed0`; every unit is a sliding placeholder |
 | Sound | The system is built; the library holds one sound (`AttackSwing`) |
 | Environment art | Paved road kit pieces, one building, one stool, one cooking pot, the caravan |
 
@@ -99,7 +99,7 @@ Legend: **✅ spec exists** · **◐ built, unplayed** · **📝 spec to write**
 |---|---|---|---|
 | M0-1 | Run `Spencer/Playtest_2026-11-08.md` sections 1–6 | P | Restart the Editor first (Burst cache). Write what you see next to each box |
 | M0-2 | Fix pass on what fails | C | One session, fixes against the full `verify-*.md` files |
-| M0-3 | Restore `Plans/DamageReaction_System.md` | C | The file is **empty in the working tree and at HEAD**; the full spec is in git at `da3f538b` |
+| M0-3 | Restore `Plans/DamageReaction_System.md` | C | The file is **empty in the working tree and at HEAD**; the full spec is in git at `383c7ce0` |
 | M0-4 | Retire stale docs: `Home.md` goal line, `Demo/Overview.md` status table (says dialogue, caravan, trade "needed"; all built), `Spencer/Art_Assets.md` (holds an old toolkit prompt, not an art list) | C | Point them at this file |
 | M0-5 | Close or delete the old verify files nobody will ever run (pre-toolkit animation, ragdoll2D, colour palette v1) | C+P | Standing rule: unseen checkpoints close as accepted |
 

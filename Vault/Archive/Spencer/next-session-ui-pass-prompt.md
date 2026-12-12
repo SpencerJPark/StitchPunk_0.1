@@ -1,4 +1,4 @@
-Continue the editor UI pass on the DOTS Animation Toolkit. The package is at `0.56.0`; trunk HEAD is `3184a427`
+Continue the editor UI pass on the DOTS Animation Toolkit. The package is at `0.56.0`; trunk HEAD is `868f22f3`
 and the working tree is clean.
 
 **Read first, in this order:**

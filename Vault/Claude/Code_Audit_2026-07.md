@@ -30,7 +30,7 @@ Each numbered item is a candidate for a full plan via `dots-task-creator`. Sizes
 
 The rig is the foundation everything unit-facing stacks on, and it's currently *partially landed*: code committed, design reworked once already (grid → tag ranges), Editor migration incomplete. Nothing below it should start until this closes. Red flags to fold into the finish work:
 
-- **`verify-characterrig.md` is stale against the shipped design.** It still describes `ExplicitTable` / `StrideFormula` / `colorAxis` (the shape×color grid), but commit `10bd205` replaced that with tag-driven `PartTagRange` lists + `CharacterPalette` string groups. Rewrite the checklist against the tag model *before* running it, or the verification will chase fields that no longer exist.
+- **`verify-characterrig.md` is stale against the shipped design.** It still describes `ExplicitTable` / `StrideFormula` / `colorAxis` (the shape×color grid), but commit `d66333e` replaced that with tag-driven `PartTagRange` lists + `CharacterPalette` string groups. Rewrite the checklist against the tag model *before* running it, or the verification will chase fields that no longer exist.
 - **PartLibrary bake has silent-failure gaps** (`PartLibraryBakingSystem.cs`):
   - Duplicate `PartDefinitionSO.id` in the library → last-one-wins silently. Log a bake warning.
   - `ToFixed` uses `CopyFromTruncated` → two tags longer than ~29 bytes can silently collide into the same tag. Log on truncation.

@@ -4,7 +4,7 @@ Paste this into a new session.
 
 ---
 
-Continue `Vault/Specs/WorldBuilder_System.md`. Steps 1 to 3 are built and committed on main (last commit `0ea2c6b1`,
+Continue `Vault/Specs/WorldBuilder_System.md`. Steps 1 to 3 are built and committed on main (last commit `26aae401`,
 2026-11-30). Read the spec's Log at the bottom first: it says what each step did, what was not verified, and which names drifted.
 Then read `Vault/Code/Terrain.md`, sections "World generation" and "Movable Cliffs".
 

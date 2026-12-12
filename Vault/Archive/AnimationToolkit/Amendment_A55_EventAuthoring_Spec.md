@@ -9,7 +9,7 @@ to the second vocabulary.
 2026-08-28) — Phase F waits.
 **Numbering note:** this was handed to the session as "Amendment A53"; renumbered to A55 because
 A53 (part-tag button relocation) and A54 (vocabulary constants auto-regenerate) already occupied
-those numbers in the tree, uncommitted, when this spec arrived. See commit `3cb8b6fb`.
+those numbers in the tree, uncommitted, when this spec arrived. See commit `c22e4691`.
 
 ---
 
@@ -24,7 +24,7 @@ Authoring an event should feel identical to authoring a target tag:
 3. The timeline keeps one lane per event kind, labeled with that event's name; changing a marker's
    kind moves it to that kind's lane, creating one if it's the first of its kind.
 
-## 2. Current state (verified against the tree at 8a12e8f9, plus A53/A54 landed on top at `3cb8b6fb`)
+## 2. Current state (verified against the tree at 7a0553fd, plus A53/A54 landed on top at `c22e4691`)
 
 Already done — do not rebuild it:
 
@@ -55,7 +55,7 @@ not by line, before editing.
 
 G2 is independently confirmed current as of this renumbering: `AnimEventKeyRegistryEditor.cs` still
 shows `root.Add(new PropertyField(entriesProperty));` with no hand-built rows (see the file as
-committed at `3cb8b6fb`) — A53/A54 touched this file only for the constants-auto-regen wiring, not
+committed at `c22e4691`) — A53/A54 touched this file only for the constants-auto-regen wiring, not
 the row UI.
 
 ## 4. Tasks

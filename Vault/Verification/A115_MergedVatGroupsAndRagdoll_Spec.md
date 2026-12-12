@@ -540,7 +540,7 @@ changes below).
 **Two things had to change before anything could be measured (both kept; Wave X needs them either way):**
 
 - **X1 answer: the citizen's content was restored from git, not re-authored.** `NewRig.asset`, `NewClipSet.asset`
-  and `MaleCitizen.profile.asset` (deleted in `c07dfd75`) came back from `c07dfd75^` into
+  and `MaleCitizen.profile.asset` (deleted in `da3a2ed0`) came back from `da3a2ed0^` into
   `Assets/ScriptableObjects/Animations/` with their old guids. Everything still resolves: 20 targets matching the
   prefab's 20 `RigTargetAuthoring` ids, 13 clip slots (Idle, Walk, MeleeContinuous, Blink, DeathFace and the
   east-facing copies; three slots are null), 6 profile layers, **11 ragdoll bodies**. So X3 is not needed, and X2
@@ -717,7 +717,7 @@ Open after Wave 2:
 - Two rig targets on one node get two bones; followers and parent lookups see only the first.
 
 
-### Build log, first Editor block (2026-12-06, commits c7b42688 and 507ff1cc)
+### Build log, first Editor block (2026-12-06, commits 8868947d and 06deebe2)
 
 Content and bake, on `Assets/Scenes/Sandbox/TestArea.unity` with two citizens:
 
@@ -757,7 +757,7 @@ Open after this block:
 
 ### Build log, Waves 3 and 4 and the second Editor block (2026-12-06 to 12-07)
 
-Built (merge 5f70163c, fixes 6be03022):
+Built (merge d1e499b3, fixes dc836242):
 
 - U1 `RigMergeGroupsElement` in the Rigs tab: group list (swatch, name, material, count, remove), the selected
   group's pieces, Suggest groups, Add group, Add piece popup, refusals, Draw layered toggle. Click a piece in the
@@ -808,7 +808,7 @@ Open:
 - `MergeGroupMeshBuilder` ignores a submesh's base vertex.
 - A baked death holds its last frame only as long as the Action layer stays active; not yet watched.
 
-### Build log, third Editor block and Wave 5 (2026-12-07, commits 489ee24d, 54b17911 and the close commit)
+### Build log, third Editor block and Wave 5 (2026-12-07, commits 4a7c8cb7, e103c9ce and the close commit)
 
 **Kill frame (section 4.8).** With the solver held at zero substeps, the frame before a kill and the first ragdoll
 frame differ by 1,060 of 360,000 pixels (0.3%, edge pixels). The head defect is fixed (capture and apply walk

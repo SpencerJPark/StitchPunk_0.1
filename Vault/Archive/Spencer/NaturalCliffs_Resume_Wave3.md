@@ -5,7 +5,7 @@ Paste everything below the line into a fresh Claude Code session (Opus, this rep
 ---
 
 Continue `Vault/Specs/NaturalCliffs_System.md` as the orchestrator under its section 4 protocol.
-Waves 0-2 are done and committed (last commit `72b5fc35`). Wave 3 is **coded and gated but not verified or
+Waves 0-2 are done and committed (last commit `c8bd72c1`). Wave 3 is **coded and gated but not verified or
 committed**: the previous session lost the Unity MCP bridge (server kept dropping Unity's websocket). Read the spec
 once (sections 0, 3, 4, 5, 7, 8, 9); after that only re-read sections 0, 5 and 9. Follow the protocol strictly:
 - The orchestrator writes no feature code. Its own edits are one-liners and asset fields only.

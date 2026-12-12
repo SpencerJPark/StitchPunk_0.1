@@ -8,10 +8,10 @@ You are the **orchestrator**. Build SmartHumanAI **H4: Keep Range, Heal When Hur
 3. `Vault/Verification/AIFoundations_System.md` §2 (AF-D1–D13, settled; AF-D1 "tiers are the only preemption path" is the owner's own call).
 
 ## State on 2026-10-19 (all on `main`, pushed)
-- `bac717b2` AI Foundations: `AIPriorityTier`, brain `priorityOverrides`, `BehaviorSO.minimumInterruptPriority`, derived reservations (`TargetOccupancy` + `TargetReservationSystem`), every brain has a `ThinkRate` with a 0.1 s idle re-think, module bundles, motivation `value/100`.
-- `786e23fb` Play-found freezes fixed. Reservations are action-matched (every unit prefab inherits `Interaction(Talk)` from MaleCitizen). Animation waits cannot hang (no unit has animation data). Waypoints bake `Dynamic`.
-- `3b2e57d7` + `e8308a86` Guard leash: a guard gives up only when the hostile is outside the leash AND farther than `GuardPost.keepFightingWithinMeters` (6 m) from the guard. A guard walking home turns back for an intruder inside 0.8 × leash.
-- `ce60206d` Falling through the floor fixed in `com.dotsmovementtoolkit` (`GravityStep`: a swept fall, a 0.5 m probe, and a recovery net at 20 m below the last ground).
+- `53b560f0` AI Foundations: `AIPriorityTier`, brain `priorityOverrides`, `BehaviorSO.minimumInterruptPriority`, derived reservations (`TargetOccupancy` + `TargetReservationSystem`), every brain has a `ThinkRate` with a 0.1 s idle re-think, module bundles, motivation `value/100`.
+- `68f10cf7` Play-found freezes fixed. Reservations are action-matched (every unit prefab inherits `Interaction(Talk)` from MaleCitizen). Animation waits cannot hang (no unit has animation data). Waypoints bake `Dynamic`.
+- `e069f2a6` + `5940caad` Guard leash: a guard gives up only when the hostile is outside the leash AND farther than `GuardPost.keepFightingWithinMeters` (6 m) from the guard. A guard walking home turns back for an intruder inside 0.8 × leash.
+- `9c006a39` Falling through the floor fixed in `com.dotsmovementtoolkit` (`GravityStep`: a swept fall, a 0.5 m probe, and a recovery net at 20 m below the last ground).
 - Live in CampLoop: bandits break off tasks, grab rocks, throw them, melee, and keep fighting next to you; citizens and bandits keep cycling with nobody stalled. PlayMode 71/71 plus the package EditMode tests.
 
 ## How H4 fits the foundations (decide in the spec, don't re-derive)
@@ -24,7 +24,7 @@ You are the **orchestrator**. Build SmartHumanAI **H4: Keep Range, Heal When Hur
 - **Offline gate across assemblies:** `devloop gate` compiles one assembly against the *Editor-built* DLLs of its references. A new member in Components, Data or Utils shows CS1061/CS1501 in Systems until the Editor recompiles. That is not a code error: `refresh_unity`, then re-gate.
 - **Stale Burst after revert-to-fail:** after a mutation, Burst can keep serving the *mutated* job with Burst back on, even after a byte-identical restore. Run the revert-to-fail with Burst off, then make an expression-shape change (hoist into a named local) and run the suite once with **Burst on** before committing. Memory: `feedback_burst_stale_after_revert`.
 - **Debug live, don't guess:** in Play mode, `execute_code` (CodeDom C# 6) can query `World.DefaultGameObjectInjectionWorld.EntityManager` for every `StateMachine` (action, CurrentCommandIndex, CommandTimer, targetEntity) plus `UtilityActions` and `ThinkRate`. All three freezes were found this way in minutes. Teleporting the player with many `execute_code` calls causes frame hitches. Those exposed the fall-through bug, so a hitch is a real test condition.
-- **No unit has toolkit animation data** (MaleCitizen's actor profile was deleted in c07dfd75). Anything that waits on an animation event now completes at once. Do not build H4 timing on clip events.
+- **No unit has toolkit animation data** (MaleCitizen's actor profile was deleted in da3a2ed0). Anything that waits on an animation event now completes at once. Do not build H4 timing on clip events.
 
 ## Open owner items (do not block H4 on them)
 - `DrinkAction` scores on Hunger, not Thirst. This looks like an authoring mistake; the owner hasn't decided.

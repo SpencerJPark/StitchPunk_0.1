@@ -4,7 +4,7 @@ parent: Archive/Specs/TerrainEdgeTiles_System.md (16-case dual grid, 2 m cells),
 references: Captures/References/4_dse_wendywillowforestfire_a.png, 3_dse_04_wilsongettingknockedoffcliff.png, edgesSample.png;
             Captures/EdgeTiles_2026-11-25/10_cliff_profile_labelled.png (the target profile)
 captures: Captures/CliffEdges_<date>/NN_<what_it_shows>.png
-names verified against: main at babe6b8d (2026-11-27)
+names verified against: main at d55b5848 (2026-11-27)
 ---
 
 # Terrace Cliff Edges: biome -> cliff -> biome on the edge-tile grid

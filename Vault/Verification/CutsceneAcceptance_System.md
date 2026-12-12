@@ -56,7 +56,7 @@ Front-matter (`title`, `status`, `created`, `area: code`), `## Goal`, then exact
 ## 6. Notes / build log
 
 **Phase 0 (not in the original plan) — a real blocker, closed and committed separately
-(`310d5144`).** The roadmap's own §6 note flagged that `UnitFacing`/`BodyPart` had no content
+(`7d34b932`).** The roadmap's own §6 note flagged that `UnitFacing`/`BodyPart` had no content
 anywhere (`unitFacingEntities=0`), and framed it as possibly "a component-add on MaleCitizen plus a
 rebake." Measured live before assuming that: it was not. Stacking `BodyPartAuthoring` onto
 `MaleCitizen`'s rig-target parts collided twice over — `RigTargetBaker` already bakes `PartFacing` on

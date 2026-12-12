@@ -11,7 +11,7 @@ We are building the world generator for Stitch Punk's terrain. The cliff look is
 1. `Vault/Code/Terrain.md`, section "Cliff look: drawn block formation + transition strips" and the Traps list under it.
 2. The last five entries of `Vault/Specs/WorldLook_Run_Ledger.md` (rules G-7, G-8 and what round 42 left open).
 3. `Vault/Specs/WorldLook_WorldBuilder_Run.md` sections 6 and 7 (the phases after the look gate) and `Vault/Roadmap.md` section 7.
-4. Look at these images before proposing anything: `Vault/Reference/Edges2ZoomOutline.png`, `wide-world.jpg`, and the accepted result `Vault/Captures/WorldLook_Round37/` plus the generated world `WorldLook_Round42/`. (If the round 37 folder is gone from disk, the same images are in git at commit `16b34a6e`: `git show 16b34a6e:Vault/Captures/WorldLook_Round37/Edges2_outcrop_closeup.png > <file>`.)
+4. Look at these images before proposing anything: `Vault/Reference/Edges2ZoomOutline.png`, `wide-world.jpg`, and the accepted result `Vault/Captures/WorldLook_Round37/` plus the generated world `WorldLook_Round42/`. (If the round 37 folder is gone from disk, the same images are in git at commit `80ddf86d`: `git show 80ddf86d:Vault/Captures/WorldLook_Round37/Edges2_outcrop_closeup.png > <file>`.)
 
 ## The standard (accepted, do not restyle)
 

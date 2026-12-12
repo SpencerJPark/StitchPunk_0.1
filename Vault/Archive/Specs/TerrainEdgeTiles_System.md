@@ -6,7 +6,7 @@ captures: Captures/EdgeTiles_<date>/NN_<what_it_shows>.png
 guide: Vault/Reference/Terrain/TerrainEdgeTileGuide.md (how to draw a sheet, where pieces line up, how to add a biome pair)
 templates: Vault/Reference/Terrain/EdgeTile_Template_5Pieces.png, Vault/Reference/Terrain/EdgeTile_Template_16Case.png
 extends: Verification/Terrain_System.md (tile data, compositor, palette), Verification/InkLook_System.md (R3 tile transitions experiment, replaced by this)
-names verified against: main at c4f0ba31 (2026-11-25). If a name has drifted, grep and note it in the log.
+names verified against: main at 49a6d0ce (2026-11-25). If a name has drifted, grep and note it in the log.
 ---
 
 # Terrain Edge Tiles: biome borders drawn from a tile set

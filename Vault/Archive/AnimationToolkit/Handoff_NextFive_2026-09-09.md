@@ -6,7 +6,7 @@
 
 ## 0. The audit that produced the list
 
-Facts from the tree on 2026-09-09 (head `a7b149d7`):
+Facts from the tree on 2026-09-09 (head `eae1b64f`):
 
 | Measure | Value |
 |---|---|

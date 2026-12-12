@@ -7,7 +7,7 @@ For the next session that picks this up. Read this, then ledger entry 9, then st
 - Captures and tables: `Captures/BigWorldPerf_2026-12-06/`
 - Recipes and traps: `Code/Terrain.md`, section "Big World performance run"
 - Parent spec: `Specs/BigWorldTest_System.md` (BW-Q1 camera limit and BW-Q4 ridge or island are still unanswered)
-- Last commit of the run: `0423f389` on `main`, pushed
+- Last commit of the run: `577501a1` on `main`, pushed
 
 ## 1. Where it stands
 
@@ -58,7 +58,7 @@ Re-bakes, when baked data changes:
 5. **Far wheat bake is manual.** Make it a stage of the world build, or at least a menu item that chains the play-mode step and the assign.
 6. **Cliff walls far out.** Only loaded tiles have walls; far plateaus are the coarse ground's slopes. Copying every wall mesh would cost about 0.9 M triangles in view: needs a simplified wall or a decision that slopes are fine.
 7. **Other worlds.** BiomeWorld and GrassSandbox still have every tile auto-loading (9 tiles each, so harmless) until `Stitch Punk/Terrain/Dev/Refresh Tile Index` runs on them. BiomeWorld, RandomWorld and GrassSandbox each carry two material-less `Quad` objects (magenta squares near the camp); only `_BigWorld`'s were removed. RandomWorld holds the owner's hand edits: never rebuild it.
-8. **Proof owed from the run spec:** default-zoom capture pairs in GrassSandbox and BiomeWorld against commit `05186c23`. Only reasoning and `_BigWorld`'s unchanged counts stand in for it.
+8. **Proof owed from the run spec:** default-zoom capture pairs in GrassSandbox and BiomeWorld against commit `143c4b72`. Only reasoning and `_BigWorld`'s unchanged counts stand in for it.
 
 ## 5. Owner checks (nobody has looked or driven)
 

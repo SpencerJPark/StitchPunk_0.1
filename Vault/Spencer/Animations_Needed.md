@@ -15,7 +15,7 @@ Every animation the game asks for, grouped by who performs it. This is a running
 - **Locomotion names:** `Idle`, `Walk`, plus `<Stance>Idle` / `<Stance>Walk` for the stances `Defensive` and `Running`. `RunningWalk` is the run cycle.
 - **Action names** are the `ActionType` enum names, played by `PlayActionAnimation`, so one behaviour serves every unit (a zombie's `MeleeSingle` is a claw, a citizen's is a punch).
 - **Event markers** (on the clip timeline) are what some behaviours wait for: `Attack` (the hit lands), `Damage`, `Sound`, `Dialogue`. A behaviour waiting on a missing event finishes on its timeout, so a missing marker means wrong timing, never a hang.
-- **Right now no unit plays any of this.** MaleCitizen's actor profile was deleted in c07dfd75, so every unit is unanimated, and the existing clips below aren't bound to anyone. The first job is a profile for the human rig with Idle + Walk.
+- **Right now no unit plays any of this.** MaleCitizen's actor profile was deleted in da3a2ed0, so every unit is unanimated, and the existing clips below aren't bound to anyone. The first job is a profile for the human rig with Idle + Walk.
 
 Priority: **P1** = the core loop reads wrong without it · **P2** = clearly better with it · **P3** = polish.
 Loop: **L** = loops · **1** = plays once.

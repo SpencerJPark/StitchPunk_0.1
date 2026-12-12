@@ -15,7 +15,7 @@ gap audit's *facts* (§2 lists the ones that rotted); its build-queue ordering s
 
 | Measure | Value |
 |---|---|
-| HEAD | `b680a97c` (0.53.1 tab strip), main |
+| HEAD | `68784a3e` (0.53.1 tab strip), main |
 | Package version | `0.53.0` in `package.json`; roadmap A82–A101 all ticked, Phase 2 complete |
 | Package `.cs` files (no `Samples~`) | 532 (390 on 2026-09-09) |
 | `TODO` / `FIXME` / `HACK` | 0 |

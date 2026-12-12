@@ -14,7 +14,7 @@ The necro engineer is the weakest body on the field, so the roll is how the play
 **What exists today (2026-10-23):**
 - `Roll` is bound to **Space** and **gamepad South** in `Assets/Settings/Input/PlayerControls.inputactions`.
 - `PlayerInputManager.OnRoll` enables `OnRollPlayerInput { rollTime = 0.5 }`. `PlayerRollInputSystem` counts the timer down and disables it. **Nothing else reads it**, so pressing roll does nothing.
-- The player has **no animations** (the actor profile was deleted in c07dfd75). The body is a paper doll of quads (`BodyPart` buffer on the root) under a `Visual` child that `VisualBillboardSystem` turns to face the camera. Every bit of polish in v1 is therefore code-driven. A real roll clip can be added on top later (`Spencer/Animations_Needed.md` row "Dodge roll").
+- The player has **no animations** (the actor profile was deleted in da3a2ed0). The body is a paper doll of quads (`BodyPart` buffer on the root) under a `Visual` child that `VisualBillboardSystem` turns to face the camera. Every bit of polish in v1 is therefore code-driven. A real roll clip can be added on top later (`Spencer/Animations_Needed.md` row "Dodge roll").
 - **There are no projectiles yet** (`RangedCombat_System.md` is unbuilt). All damage goes through `DamageBus` into `DamageEventSystem`, so one check there covers melee, thrown items and hazards now, and projectiles later.
 
 ## Owner calls (2026-10-23, settled; do not re-ask)

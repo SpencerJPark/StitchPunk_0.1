@@ -105,7 +105,7 @@ green.
   stale frame when `EditorApplication.isFocused` is false — check it first. If a capture fails, say so
   and record the label's `text` value instead of claiming a screenshot you do not have.
 - **A subagent that "cannot find" a member reads the file, not the spec again.** Names and line
-  numbers were verified on 2026-09-08 against a tree at `fd67f685`; if one drifted, grep, follow the
+  numbers were verified on 2026-09-08 against a tree at `4b7c4d93`; if one drifted, grep, follow the
   code, and note the drift in the spec's §8.
 
 ## When you finish

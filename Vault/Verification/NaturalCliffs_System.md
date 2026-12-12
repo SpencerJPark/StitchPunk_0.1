@@ -5,7 +5,7 @@ references: Reference/Edges1.png (tall cliff, full profile), Edges2.png (low led
 good earlier capture: Captures/Terraces_2026-11-21/r4_06_gameplay_camera.png (rounded freeform outline, striated wall: the starting point)
 bad current captures: Captures/CliffEdges_2026-11-27/09_*.png and 11_*.png (what the owner rejected)
 captures: Captures/NaturalCliffs_<date>/NN_<what_it_shows>.png
-names verified against: main at d407ad39 (2026-11-27)
+names verified against: main at f7bf8404 (2026-11-27)
 ---
 
 # Natural Cliffs: freeform plateaus, ledges and cliffs, edge-art ribbons, per-tile reroll
@@ -365,9 +365,9 @@ Guards measured on a capture by a small script, not by eye:
   Direction: back to the freeform outline of 2026-11-21, new plateau field with styles, low ledges as short cliffs,
   edge-art ribbons from the straight atlas pieces, per-tile roll with a 6 m lock band.
 - 2026-11-27 Wave 0 done. Owner's atlas/reference work committed (b9603357). Kept AlongCliff landing wall + 15-degree
-  caravan limit (7578236c); C5a ramp mask reverted, TerraceHillBankField deleted, both in
+  caravan limit (4a0d40a8); C5a ramp mask reverted, TerraceHillBankField deleted, both in
   `Claude/CliffEdges_wave4_leftovers.patch` (the one non-C5a hunk, `MajorityTiesHigher` made internal, only served
-  the hill bank). T0 `contact_sheet.py` (ce95c643). Gate fix: stale check now per assembly (2a6b298d). Baseline found a
+  the hill bank). T0 `contact_sheet.py` (fc4cd08e). Gate fix: stale check now per assembly (f486117b). Baseline found a
   double-step bug in the freeform path (level 2 beside level 0: fields crossed, 163 multi-level sub-cells, floating
   slab); `NestStackedLevelFieldsWithLedge` keeps each level >= 3 m inside the one below (fixture
   `DoubleStepNeverPutsTwoLevelsInOneSubcell`, fails at 320 without it). Bridge pins `_TerraceCliffEdgesReady` = 0.

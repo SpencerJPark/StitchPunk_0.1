@@ -9,7 +9,7 @@ Results go in `BigWorldPerformance_Run_Ledger.md` as entry 29.
 17.7 ms mean, 16.7 median, 23.1 at the 95th (ratio 1.39). About 1 ms to find. When it is met in one alternating
 set of three runs a build, the round of optimisation is closed and the owner moves to content.
 
-Build `BigWorldBench_Pass2e` (79f2c810). Capture `benchmark_2026-12-10_06-43-19_crowd_1000_mid_zoom.raw`
+Build `BigWorldBench_Pass2e` (7eca1a48). Capture `benchmark_2026-12-10_06-43-19_crowd_1000_mid_zoom.raw`
 (in `%USERPROFILE%\AppData\LocalLow\DefaultCompany\StitchPunkv0\perf`), an 18.7 ms frame:
 
 | Part of the frame | ms |

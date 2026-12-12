@@ -6,7 +6,7 @@ Written 2026-12-09 from the player build of the 4-entity citizen (ledger entry 2
 
 ## 1. Where the frame is today
 
-Build `C:\Users\spenc\StitchPunkBuilds\BigWorldBench_Body` (tree 94503355), development build, 1920x1080, vsync off, `-job-worker-count 6`, Unity closed, two runs averaged (`benchmark_2026-12-09_17-50-00`, `_17-57-42`).
+Build `C:\Users\spenc\StitchPunkBuilds\BigWorldBench_Body` (tree b4ec24ea), development build, 1920x1080, vsync off, `-job-worker-count 6`, Unity closed, two runs averaged (`benchmark_2026-12-09_17-50-00`, `_17-57-42`).
 
 | Leg | Median fps | Mean ms | 95th ms | Misses 60 fps | Main thread ms | GPU ms | Job wait ms | Fixed steps a frame |
 |---|---|---|---|---|---|---|---|---|
@@ -34,7 +34,7 @@ Goal of the pass: 1,000 citizens at mid zoom under 16.7 ms mean, and the 95th pe
 
 ## 3. Job waits branch
 
-**Measured 2026-12-09 (ledger entry 24): faster with a crowd, not yet merged.** Build `BigWorldBench_Waits` (branch `spec/main-thread-waits` at 574c98b8, which holds current main) against `BigWorldBench_Body`, runs alternated.
+**Measured 2026-12-09 (ledger entry 24): faster with a crowd, not yet merged.** Build `BigWorldBench_Waits` (branch `spec/main-thread-waits` at 099314b5, which holds current main) against `BigWorldBench_Body`, runs alternated.
 
 - Crowd legs up close 20.2 to 17.2 ms (-15%), far out 25.2 to 19.1 ms (-24%). Job wait down by a quarter to a third (1,000 up close 7.9 to 6.2 ms; 2,000 mid zoom 20.0 to 10.8 ms).
 - Mid zoom is unreadable in this set: in the last two runs of the evening (one of each build) every mid-zoom leg sat near 27 ms whatever the crowd size, on both builds. That is finding 3 (the GPU) getting worse over the session, probably heat. Task D1 must say whether it is.

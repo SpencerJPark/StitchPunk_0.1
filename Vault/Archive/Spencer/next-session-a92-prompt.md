@@ -5,7 +5,7 @@ Paste everything below the line into a fresh session. Fill in or delete the A88 
 ---
 
 You are running Amendment A92 (project-wide refactor operations) on the DOTS Animation Toolkit
-package (Packages/com.dotsanimationtoolkit, head d4b7c769, version 0.38.0 after A88).
+package (Packages/com.dotsanimationtoolkit, head dbee6049, version 0.38.0 after A88).
 Spec: Vault/Specs/AnimationPackage/A92_RefactorOperations_Spec.md. Read it in full, then the
 roadmap's section 3 protocol (Vault/Specs/AnimationPackage/AnimationPackage_Roadmap.md,
 binding), then only the files the spec's section 3 names, at the line ranges it names. Do not read
@@ -20,7 +20,7 @@ Owner's A88 T9 answer: <PASTE HERE, or delete this line if unanswered>
 
 - A88 is built (0.38.0): the Layer Events strip under the Actor Editor preview's transport. The two
   questions were: (1) does dimmed/hollow read as "will not fire"; (2) should the strip start collapsed.
-- If answered, apply it first as A88-T10, following the A87-T10 precedent (commit 071c361c):
+- If answered, apply it first as A88-T10, following the A87-T10 precedent (commit 4e3c83c8):
   - "Start collapsed" = change the default in `EditorPrefs.GetBool(ExpandedPrefKey, true)` in
     Editor/ClipEditor/ActorEditor/LayerEventStripElement.cs (:46) to false. The key is per machine, so
     anyone who already toggled it keeps their choice.
@@ -73,7 +73,7 @@ moved, take the next free minor and correct the spec's status line.
 
 ## Inherited facts (do not re-derive)
 
-- Baseline suites at d4b7c769: EditMode 838 with one pre-existing unrelated failure (Conformance_A:
+- Baseline suites at dbee6049: EditMode 838 with one pre-existing unrelated failure (Conformance_A:
   DotsAnimationToolkit.Editor has an extra Unity.RenderPipelines.Universal.Runtime), PlayMode 285.
   Totals must not drop.
 - Version pins: package.json "version", and PackagingConformanceTests.cs

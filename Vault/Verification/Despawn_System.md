@@ -166,7 +166,7 @@ Play `DOTSTestScene` and use the **Entities Hierarchy / Inspector** window:
 ## 12. Worktree build plan (2026-09-15) — spec id `despawn`
 
 Every ← DECISION above is settled here; §1–§10 stay as the design record. Names were re-verified against
-`2464e854` on 2026-09-15; drift is listed first so nobody follows the older paragraphs into a wrong folder.
+`61c7474b` on 2026-09-15; drift is listed first so nobody follows the older paragraphs into a wrong folder.
 
 ### 12.1 Drift from the tree
 
@@ -235,12 +235,12 @@ Every ← DECISION above is settled here; §1–§10 stay as the design record. 
 
 ### 12.4 Log
 
-**Phase 0 (stage, 2026-09-15).** Trunk `faebc8eb`; `doctor` clean (git 2.43.0, hooks installed, `brokerAlive` true, no
+**Phase 0 (stage, 2026-09-15).** Trunk `519b8a91`; `doctor` clean (git 2.43.0, hooks installed, `brokerAlive` true, no
 stage blockers); no worktrees. Compile gate clean. Baseline: `DotsAnimationToolkit.Tests.EditMode` 866 (865 passed,
 standing Conformance_A), `.PlayMode` 285 of 285; `StitchPunk.Tests` **65** (63 passed: `SystemPlacementConformanceTests`
 `EverySystemFileDeclaresAnUpdateGroup` and `EverySystemTypeCarriesAnExplicitGroupAttribute` failed on the owner's
 converted damage stub `Systems/CombatSystemGroup/DamageEventSystemAnimEventSystem.cs`, which had no `[UpdateInGroup]`).
-Fixed on the stage in `529e8bcc` (`[UpdateInGroup(typeof(CombatSystemGroup))]`), re-run 65 of 65.
+Fixed on the stage in `31078b5d` (`[UpdateInGroup(typeof(CombatSystemGroup))]`), re-run 65 of 65.
 `StitchPunk.Tests.PlayMode` **16** of 16. Floor for this batch: `StitchPunk.Tests` 65 (+ `AttackResolutionTests` from
 minion-orders), `StitchPunk.Tests.PlayMode` 16 (+ `DespawnSystemTests`), both with zero failures.
 
@@ -256,16 +256,16 @@ Drift found beyond 12.1 (6):
   Recorded in `Gotchas.md`. Also `SystemGroups.cs:157`'s comment omits Ragdoll (stage-owned).
 - Main pass trims existing dormant overflow first, then pools this frame's returns into what is left (same outcome as the §5 wording).
 
-**Commits.** `e996c7db` T1 (lead) · `27c5c1e1` T2+T3 (lead) + T4 (worker) + T6 (two docs workers, lead fixes) · `8709f6fd` T5 fixture (worker).
+**Commits.** `6a8537e6` T1 (lead) · `a5722dcc` T2+T3 (lead) + T4 (worker) + T6 (two docs workers, lead fixes) · `9b9b5313` T5 fixture (worker).
 
-**Gates.** Conformance pair (`SystemPlacementConformanceTests` + `SystemGroupOrderTests`): T0 baseline 9 of 9; `ec62b9b1` 9 of 9,
-compile and Burst clean. `StitchPunk.Tests.PlayMode.DespawnSystemTests` on `ec62b9b1` (stage, by hand): **3 of 3**.
+**Gates.** Conformance pair (`SystemPlacementConformanceTests` + `SystemGroupOrderTests`): T0 baseline 9 of 9; `34697dd2` 9 of 9,
+compile and Burst clean. `StitchPunk.Tests.PlayMode.DespawnSystemTests` on `34697dd2` (stage, by hand): **3 of 3**.
 
 **Revert-to-fail (batched, one mutation commit `fa61e89d`, each test failing for its own reason).** The mutation: `LifetimeSystem`
 writes `despawnEnabled` false; `DespawnSystem` drops the `Despawn` re-disable and the dormant-trim `DestroyEntity`. Conformance
 pair 9 of 9 on it (so failures are assertions, not compile). Stage verdict: **0 of 3**. Test 1 "should enable Despawn" expected True
 was False; test 2 "should re-disable Despawn" expected False was True; test 3 "trim ... to the pool cap" expected 64 was 67.
-Hard reset one commit back to `ec62b9b1`; sha256 of both system files matches the pre-mutation hashes.
+Hard reset one commit back to `34697dd2`; sha256 of both system files matches the pre-mutation hashes.
 
 **Unverified.** The rebake (units' new `Despawn` archetype) and everything in-scene: Lifetime cube vanishing, inspector pooling and
 reclaim, dormant cap under distance pooling, and whether root-only `Disabled` leaves body parts visible. The `[WithPresent]` fix is
@@ -287,9 +287,9 @@ pinned by test 1 but was not separately mutated.
   destroyed) with `Despawn` back off, and a `UnitSpawner` later reclaims it; walking far from a crowd leaves at most 64 dormant
   units per `UnitType`; watch whether pooled units' body parts still render (DS-D5 root-only choice).
 
-**Integration (stage, 2026-09-15).** Merged `despawn` first (fast-forward to `88910918`), then `minion-orders`; the three
+**Integration (stage, 2026-09-15).** Merged `despawn` first (fast-forward to `57cc60d1`), then `minion-orders`; the three
 shared vault notes auto-merged with both leads' rows intact. Compile gate clean. Suites: `StitchPunk.Tests` **68 of 68**,
 `StitchPunk.Tests.PlayMode` **19 of 19** (floor 16 + `DespawnSystemTests` 3), `DotsAnimationToolkit.Tests.EditMode` 866
 (standing Conformance_A only, before A102's merge), `.PlayMode` 285 of 285; registry sha256s unchanged. The stage's hand
-gates: `DespawnSystemTests` 3 of 3 on `ec62b9b1`, 0 of 3 on the mutation `fa61e89d`. The Editor-generated `.cs.meta` files
+gates: `DespawnSystemTests` 3 of 3 on `34697dd2`, 0 of 3 on the mutation `fa61e89d`. The Editor-generated `.cs.meta` files
 for the five new files are committed with this close. Spec moved to `Verification/` with `verify-despawn.md`.

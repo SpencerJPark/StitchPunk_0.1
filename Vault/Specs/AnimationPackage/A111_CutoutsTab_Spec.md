@@ -177,7 +177,7 @@ action top right (R12), status in the footer (R14), a designed empty state for n
 - 2026-10-03: drafted from the owner's description; D1 Cutouts, D8 fit then hand-edit, D10 flat + rounded, D12 asset +
   mesh answered in-session the same day.
 - 2026-10-03 T0: `ListAgents` — no peer editing the package (the `[Unreleased]` empty-list work is already committed in
-  e35b85ac). Gate PASS at 0.61.0. Probe: `Graphics.Blit(array, rt, layer, 0)` + `ReadPixels` on the non-readable
+  1cfd0c9d). Gate PASS at 0.61.0. Probe: `Graphics.Blit(array, rt, layer, 0)` + `ReadPixels` on the non-readable
   `RGBA_DXT5_SRGB` `EarArray` (64×64×16) returned 958 opaque / 3020 transparent px, different per layer — the tracer
   reads through it. The project has **no `FlipbookAsset` instances**, only bare arrays (Ear/Eye/Head/Mouth/Nose…), so the
   T12 drive uses a bare array, not "MaleCitizen's arm flipbook". Version: `[Unreleased]` ships as **0.62.0** and A111
@@ -190,8 +190,8 @@ action top right (R12), status in the footer (R14), a designed empty state for n
 - 2026-10-03 wave 2 (T6–T9, four parallel workers against one pinned contract) + T10/T11: gate PASS (Editor 280
   files, every new file compiled), lint PASS. The first Editor run failed `Conformance_G`: `PolygonTriangulator`,
   `CutoutAlphaTracer` and `CutoutMeshWriter` carry no role suffix — they joined the plain-noun allowlist
-  (`PngSequenceWriter` / `VatTextureBaker` precedent) rather than renaming the spec's own §4 names. Commits f454f8de
-  (wave 1), 7a14e7f4 (wave 2), 4ddcaae4 (T10–T11). Version: committed `[Unreleased]` → 0.62.0, A111 → 0.63.0.
+  (`PngSequenceWriter` / `VatTextureBaker` precedent) rather than renaming the spec's own §4 names. Commits cdf44e5e
+  (wave 1), 6a72995f (wave 2), 36023003 (T10–T11). Version: committed `[Unreleased]` → 0.62.0, A111 → 0.63.0.
 - 2026-10-03 T12 drive (Editor focused, captures in `Library/A111Captures/`): `HeadArray` (64 × 256², DXT5) loads in
   399 ms including the 64-layer alpha read. Frames cycle; **Fit to art → 8 verts, 56% of quad**, footer "Every frame
   fits". Origin (128, 10) → Save → mesh: 8 verts / 6 tris, UV-vs-position error 0 px (unstretched), every normal and

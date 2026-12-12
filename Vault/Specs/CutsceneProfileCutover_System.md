@@ -62,7 +62,7 @@ After each: compile gate → the task's fixtures → tick → commit `G6-Pn: <wh
   **Done 2026-09-08:** the argument-dropping (`NarrativeEventManager`, `CutsceneDebugTrigger`
   [never constructed the field directly — routes through `NarrativeEventManager`],
   `CutsceneStartSystem`, the three PlayMode tests) was already committed by A73's own closing
-  session (`9095bf91`) as an unplanned compile prerequisite — verified by grep, not redone. This
+  session (`3b725a1a`) as an unplanned compile prerequisite — verified by grep, not redone. This
   session's actual work: deleted `CutsceneRequest.layerIndex` (`CutsceneComponents.cs`, now
   `{ cutsceneKey; speed; }` only); deleted the `WalkDirectionSetPath`/`OldWalkDirectionSetPath`
   consts and the whole direction-set-authoring block (old lines ~443–470, including the

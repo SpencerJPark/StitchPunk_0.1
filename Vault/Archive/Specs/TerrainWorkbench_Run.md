@@ -4,7 +4,7 @@ start prompt: Spencer/Prompt_TerrainWorkbench_Run.md
 ledger: Archive/Specs/TerrainWorkbench_Run_Ledger.md (append only; resume from its last three entries)
 detail specs this run builds: Specs/GroundPlants_System.md, Specs/TerrainLook_System.md
 captures: Captures/TerrainWorkbench_<date>/NN_<what_it_shows>.png
-names verified against: main at 7ff0fb4a (2026-12-05). If a name has drifted, grep and note it in the ledger.
+names verified against: main at 79ee545b (2026-12-05). If a name has drifted, grep and note it in the ledger.
 ---
 
 # Terrain Workbench: one combined run

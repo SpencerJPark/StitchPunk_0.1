@@ -2,7 +2,7 @@
 status: BUILT in the Terrain Workbench run 2026-12-05: phases 1 to 5 and GP-D9 (45 fixtures green). Owner checks in verify-ground-plants.md. GP-Q2 to GP-Q4 stayed on their defaults.
 read first: Code/Terrain.md section "Grass and weather in a world scene"; Verification/verify-grass-weather.md ("Known open items", budget line)
 captures: Captures/GroundPlants_<date>/NN_<what_it_shows>.png
-names verified against: main at c88a9cec (2026-12-05). If a name has drifted, grep and note it in the log at the bottom.
+names verified against: main at 26ba0b8b (2026-12-05). If a name has drifted, grep and note it in the log at the bottom.
 ---
 
 # Ground Plants: one table, one atlas, one material

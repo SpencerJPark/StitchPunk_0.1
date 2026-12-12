@@ -1,5 +1,5 @@
 Build A108 on the DOTS Animation Toolkit — the chrome consistency pass I asked for after looking at the A105 work.
-The package reads `0.56.0` and trunk HEAD is `29e9ba15`; the only uncommitted files are the A108 spec and the
+The package reads `0.56.0` and trunk HEAD is `a5f486bc`; the only uncommitted files are the A108 spec and the
 roadmap line that points at it.
 
 **Read first, in this order:**

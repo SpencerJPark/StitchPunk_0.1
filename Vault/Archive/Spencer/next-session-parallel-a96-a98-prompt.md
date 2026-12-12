@@ -46,7 +46,7 @@ gates green. No review swap is needed. Delete this line to require my word per m
    - `stageBlockers` listing only the owner's uncommitted files is expected (trap 13).
 3. **Baseline:** compile gate, then full suites (`DotsAnimationToolkit.Tests.EditMode`, then `.PlayMode`).
    - Expected: the totals the A93F–A95F close recorded: EditMode 851 (standing Conformance_A only) and
-     PlayMode 285, at integration `f67b47e3`.
+     PlayMode 285, at integration `08695a8b`.
 4. **Unity-bound T0 work** (leads cannot do it); paste the results into that lead's prompt:
    - **A98 T0:** the D3 GIF timing probe (read A98 §2 D3 and §5 T0 in full; `execute_code` is CodeDom C# 6, no
      local functions). Also record whether `PreviewRenderUtility` owns the camera's target (grep `targetTexture`
@@ -143,7 +143,7 @@ A gate is real only when its passed count equals the tests named. Conformance_A 
    - Then `worktree.py remove <id>` for each.
 2. **One integration commit** "A96-A98 integration", built from the three For-integration blocks:
    - enum members 10/11/12;
-   - UXML toggles and panes at the end of the strip, after Health (the owner reordered the strip in `f51cad62`);
+   - UXML toggles and panes at the end of the strip, after Health (the owner reordered the strip in `6b26733e`);
    - fields, pane lookups, BindTab, ApplyActiveTab Show calls, Show…Tab methods, and teardown in
      `ClipEditorWindow.cs`;
    - `tabToggles` sized 13;

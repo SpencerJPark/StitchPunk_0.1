@@ -103,7 +103,7 @@ Packages/com.dotsanimationtoolkit/
 
 **Amendment A25 (C3 Gate 4, 2026-08-01 — product-owner ratified 2026-08-01; supersedes A17's platform cell).** `Tests.PlayMode`'s `includePlatforms` is `[]`, not `["Editor"]`.
 
-**A17 was self-defeating, and nothing detected it for a whole build step.** Setting `includePlatforms: ["Editor"]` does not merely narrow which players may run the suite — it makes the assembly *editor-only*, and Unity's Test Framework classifies an editor-only test assembly as an **EditMode** assembly. So A17 did not restrict the PlayMode suite; it **abolished** it. Measured at `bce381e` via the Test Runner: a project-wide PlayMode run discovered **zero** tests and reported `Passed`, while all 27 acceptance tests turned up under EditMode. A17's own text rejects "moving the suite to EditMode" as costing too much normative surgery — and then its implementation performed exactly that move, silently and without the surgery, leaving §8 M2 and §11.2 describing a PlayMode suite that no longer existed. The owner's "both tabs green" reading on 2026-07-31 is consistent with this: a tab that discovers nothing reports success.
+**A17 was self-defeating, and nothing detected it for a whole build step.** Setting `includePlatforms: ["Editor"]` does not merely narrow which players may run the suite — it makes the assembly *editor-only*, and Unity's Test Framework classifies an editor-only test assembly as an **EditMode** assembly. So A17 did not restrict the PlayMode suite; it **abolished** it. Measured at `95eb506` via the Test Runner: a project-wide PlayMode run discovered **zero** tests and reported `Passed`, while all 27 acceptance tests turned up under EditMode. A17's own text rejects "moving the suite to EditMode" as costing too much normative surgery — and then its implementation performed exactly that move, silently and without the surgery, leaving §8 M2 and §11.2 describing a PlayMode suite that no longer existed. The owner's "both tabs green" reading on 2026-07-31 is consistent with this: a tab that discovers nothing reports success.
 
 **A17's underlying concern is real but narrower than it assumed.** `BakingUtility` is editor-only, so a *player* test build genuinely cannot run these fixtures. But a test assembly carries `"defineConstraints": ["UNITY_INCLUDE_TESTS"]` and so never enters an ordinary player build; the exposure is limited to someone explicitly building a player test run, which A17 itself notes no §8 bullet requires. The honest trade is therefore: an `includePlatforms` of `[]` overstates the suite's player-side capability *only under a player test build that nothing asks for*, whereas `["Editor"]` destroys the suite's mode under the run everybody actually performs. Losing PlayMode entirely is far the worse defect, and — unlike the one A17 feared — it had already happened.
 
@@ -2119,7 +2119,7 @@ between what A51 specified and what the tree actually did.
 
 ## Amendment A53 (2026-08-28 — product-owner directive): the part tag moves from the hierarchy row to the clip inspector
 
-E6 Task 4 (commit `20ee797d`) put the part-tag button on every hierarchy
+E6 Task 4 (commit `23b7d4bd`) put the part-tag button on every hierarchy
 tree row, reasoning that tagging should be reachable while looking at the
 part rather than filed in a separate section. The owner has now reversed
 the placement, not the reasoning: *"I want the edit part tag to not show

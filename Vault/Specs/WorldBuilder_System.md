@@ -4,7 +4,7 @@ task list: Archive/Specs/TerrainWorkbench_Run.md (this file is a decision and fi
 owner answers: Spencer/Prompt_WorldGeneration_Handoff_2026-11-29.md (section "Owner answers 2026-11-30") and the chat of 2026-11-30
 read first: Code/Terrain.md section "World generation"; Archive/Specs/MovableCliffs_System.md MC-D11; Specs/WorldLook_WorldBuilder_Run.md sections 6-7
 captures: Captures/WorldBuilder_<date>/NN_<what_it_shows>.png
-names verified against: main at 5c7c54f2 (2026-11-30). If a name has drifted, grep and note it in the log at the bottom.
+names verified against: main at bbb09230 (2026-11-30). If a name has drifted, grep and note it in the log at the bottom.
 ---
 
 # World Builder
@@ -218,7 +218,7 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
 
 ## Log
 
-- [x] **Step 1 (F1, F2), 2026-11-30, commit d9e23e93.** Captures `Captures/WorldBuilder_2026-11-30/01`-`05`.
+- [x] **Step 1 (F1, F2), 2026-11-30, commit 3c9a0be8.** Captures `Captures/WorldBuilder_2026-11-30/01`-`05`.
   - F1 measured on the built world first: three dry causes. No channel for the first 38 m (water 0.5 m under uncut ground); water 0.4-0.7 m
     under the bed at 75-80 m, inside the channel, because `StampFromRiver` smoothed heights over 20 m and they fall early ahead of a steep drop;
     the road gap at 275-280 m. After the rebuild: 0 dry samples, 0.50 m of water at every sample along 448 m.
@@ -230,7 +230,7 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
   - Not verified: Play mode (captures are authoring renders); the river from a gameplay camera on the steepest 40 m, where the channel is a
     straight chute and its source end is blunt with a slightly torn edge (capture 03, top); seeds other than 20261132 by eye. The rebuilt
     RandomWorld assets are not committed (the world's files were already uncommitted before this step).
-- [x] **Step 2 (F3, F4), 2026-11-30, commit 497e9659.** Captures `Captures/WorldBuilder_2026-11-30/06`-`13`.
+- [x] **Step 2 (F3, F4), 2026-11-30, commit 8ac59aee.** Captures `Captures/WorldBuilder_2026-11-30/06`-`13`.
   - F3: no code change. Ramp sides already go through the wall path (`EmitWallPiece` runs wherever the offset jumps): block relief, drawn
     formation, rim cap, foot skirt. Owner looked at captures 09 and 10 and said the ramp looks right.
   - F4: `TerrainRampKind { Outward, AlongWall }` + `runsClockwise` on `TerrainRamp`. The path is built on the plateau's own outline points
@@ -242,14 +242,14 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
     its own plateau and off the river.
   - Not verified: a unit walking the path in Play mode, and nav over it; a pit with an inside path (code path exists, never built in a world);
     a stacked tier whose path would overhang its parent; an outline corner tight enough to cut the path short.
-- [x] **Step 3, F5 only, 2026-11-30, commit ab62fafa.** Captures 14 (pond before) and 15 (after a carve down its east half).
+- [x] **Step 3, F5 only, 2026-11-30, commit 8f9be9dc.** Captures 14 (pond before) and 15 (after a carve down its east half).
   - `IsBrushEditable` now refuses nothing. Tried live on `Pond_2`: the hollow halved, the water box shrank from x 207.5 to 200.4 and one
     Undo put all of it back, marker unlocked again. `TerrainPlateauBrushWaterTests` (carve half, carve all) fail with the old refusal restored.
   - Not built yet: the "Re-trace from river" button (the command `UnlockAndRetrace` exists; the button belongs to the H4 "Selected" section).
   - Not verified: a stroke on a river channel in the world (only the pond was tried); a raise stroke over a pond; a dig that merges with a
     pond; the owner's own mouse stroke. Capture 15 shows thin slivers of sky on the north-west rim, taken one call after the stroke (the
     known wall-draw delay), not re-checked after waiting.
-- [x] **Step 3, H1-H4, built 2026-11-30, commit bfe63aa0. Owner tried every gesture by hand and reported "all worked" (2026-12-01): checkpoint closed.**
+- [x] **Step 3, H1-H4, built 2026-11-30, commit 7571c2c4. Owner tried every gesture by hand and reported "all worked" (2026-12-01): checkpoint closed.**
   - Built: `TerrainPlateauHandles` (H1 points + ghost midpoint + Del, H2 height arrow with the number beside it, H3 slide / width / run),
     `TerrainPlateauHandleCommands`, plain click selects, and the panel's Selected / Ramps / Keys cards (H4) with "Add ramp", ramp kind,
     turn-round, delete, "Re-trace from river" on a hand-edited channel, and Delete behind a confirmation.
@@ -261,18 +261,18 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
   - Verified by code only: the commands (`TerrainPlateauHandleCommandsTests`, two of them revert-checked: ramp re-anchoring and the height
     limit). NOT verified: anything drawn in the Scene view (a session cannot capture Scene-view handles or drive the mouse), hit-testing,
     drag previews, the click-to-select rule, Del on a hovered point, the ramp run handle's distance round a bend, pits.
-- [x] **Owner feedback 2026-11-30, commit 25757f9b.** (1) "Along-wall ramps need a little flat part at the top": measured on `Mesa_0`, it is
+- [x] **Owner feedback 2026-11-30, commit beafa875.** (1) "Along-wall ramps need a little flat part at the top": measured on `Mesa_0`, it is
   already there. The last 4 m of the 17.8 m path are level with the top (5.51 m on the path and on the plateau, in the field and in the
   baked `surfaceOffsetMetres`), with no collider between them. Capture 16. Nothing changed; waiting to hear which ramp looked wrong.
   (2) "Let me turn paint mode off": Paint / Select control at the top of the Plateaus pane (`TerrainTerraceBrush.PaintEnabled`). In Select
   every click selects, handles still drag, the brush circle is hidden and the Brush card is disabled. Capture `ui_after_select_mode/`.
   Not verified: the Select mode in the Scene view by hand.
-- [x] **Pit ramps, owner 2026-11-30, commit 6a833705.** The ramp with no flat part was one added to a pit. There the path runs inside the pit
+- [x] **Pit ramps, owner 2026-11-30, commit 5d7508f9.** The ramp with no flat part was one added to a pit. There the path runs inside the pit
   and goes down, and the level stretch was at the far end (the pit floor). It is now at the start, level with the ground outside. Test
   `AlongWallRampIntoAPitStartsOnALevelLandingAtGroundLevelAndEndsOnThePitFloor` (revert-checked). The owner's own pit `Plateau (2)` was
   rebuilt: offsets along its path read 0, 0, 0, then down to -3.80. Captures 17, 18. Its path is 13.9 m, not the 15.7 m asked: the outline
   turns back on it, so it stops short (as designed, not reported in the UI). Not verified: a unit walking it in Play mode.
-- [x] **Owner play feedback 2026-11-30, commit 9dde1b16.**
+- [x] **Owner play feedback 2026-11-30, commit fac464dd.**
   - "The player cannot walk off every side of a plateau": the wall collider carried a 1.2 m fence above the rim on walls of 1.5 m or more
     (Movable Cliffs, an orchestrator decision). Removed: the collider now stops at the rim. Test
     `WallColliderStopsAtTheRimSoAUnitOnTopCanWalkOffAnyEdge`. RandomWorld's plateau tiles rebuilt.
@@ -282,12 +282,12 @@ regenerate with multi-select; world grows by adding empty tiles and tiles can be
     stand-in vertices now read within 0.03 m of the real ground plus plateau.
   - Not verified: either one in Play mode. Units below a wall are assumed still blocked (the collider still reaches the rim); AI is
     assumed not to path off cliffs (nav cells along a wall are still wall cells).
-- [x] **Before step 4, owner answers 2026-12-01, commit a89c93ab.** Handle gestures: all worked. Walk-off and far view in Play mode: not checked yet,
+- [x] **Before step 4, owner answers 2026-12-01, commit 1f443121.** Handle gestures: all worked. Walk-off and far view in Play mode: not checked yet,
   still unverified. Ramps card now says when a path is cut short ("Path stops at 13.9 of 15.7 m: the outline turns back on it."), captures
   `Captures/WorldBuilder_2026-12-01/ui_ramp_warning_wide` (420 pt) and `_narrow` (250 pt); the line wraps, nothing clips. No "before"
   capture was taken: the before state is yesterday's `ui_after/`. Far view bakes into `<world tile folder>/Strategic`; RandomWorld re-baked
   there (4 chunks, SubScenes re-pointed, no duplicates). `Assets/Terrain/Strategic` still holds RandomWorld's older bake as uncommitted changes.
-- [ ] **Step 4 (biomes): B2, B1, B3, B4, B5 built 2026-12-01 (commits 5c4b4f99, 7fc8a8ac, 798100ef). B6 was built later the same day (see B6 entry below); B7 moved to TerrainWorkbench_Run.md Track B1.**
+- [ ] **Step 4 (biomes): B2, B1, B3, B4, B5 built 2026-12-01 (commits 8a7d953f, 580901ed, 828b02d3). B6 was built later the same day (see B6 entry below); B7 moved to TerrainWorkbench_Run.md Track B1.**
   - B2 (owner: one spare slot): `Special1` is white in the mask and inverted alpha in the distance texture, so no tile needs migrating. Drawn
     by the ground shader only when the palette has art in the slot. BC7 edge error with the slot in use 0.35 m worst / 0.02 m mean (0.28 m
     worst without). Captures 19, 19b (test patch). `special2` does not exist.

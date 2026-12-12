@@ -7,7 +7,7 @@ touch `mcp__UnityMCP__*`, merge, capture, close and run the checkpoints.
 | `a105` | `Vault/Specs/AnimationPackage/A105_AssetTabsPass_Spec.md` | `0.57.0` |
 | `a106` | `Vault/Specs/AnimationPackage/A106_PreviewTabsPass_Spec.md` | `0.58.0` |
 
-Why: A104 built the shared layer (`0.56.0`, merged `dbaf12c8`, closed `77b0354c`) and its §7 S3 audit lists **nine
+Why: A104 built the shared layer (`0.56.0`, merged `039e4285`, closed `5bf673ea`) and its §7 S3 audit lists **nine
 findings the shared change could not fix**. A105 owns the asset tabs (Texture Packer, Flipbooks, Clip Sets, Rigs,
 Materials, Events) and A106 the preview tabs (Retarget, VAT Bake, Capture, Ragdoll, Stats, Health). A107 follows
 alone. The binding reference is the owner-approved style guide `Packages/com.dotsanimationtoolkit/Documentation~/EditorStyleGuide.md`.
@@ -130,7 +130,7 @@ own findings list, and these **batch additions**:
 ## Already done, 2026-09-15, in the A104 follow-up passes (do not repeat)
 
 The owner reviewed the built editor live and directed a restyle pass on top of A104
-(`a3c55acd`, `d8965d80`, `f4c726c0`). These are **done and committed** — read the code before
+(`22710fc9`, `b3fbe28f`, `dca1db74`). These are **done and committed** — read the code before
 planning, and spend A105/A106 on what is still missing rather than redoing this:
 
 - **Flat rows in six lists** — Texture Packer images, Flipbook frames, Events keys, Health
@@ -159,7 +159,7 @@ Actor Profiles' hover play (SG-D7), and the Events footer that wraps onto two li
 ### F5 (Rigs rows) — what was tried, and why it needs the detail card
 
 Three width passes were tried on 2026-09-15 and **all three were reverted or superseded**; do not
-spend a fourth on widths. The committed state (`0f5d3c6c`) is flat rows with ghost chips that show
+spend a fourth on widths. The committed state (`918ddb17`) is flat rows with ghost chips that show
 only on ticked rows, a fixed 200px name column, and chips at `minWidth` 100/90.
 
 Measured in the live panel at the owner's window size: **a target row is 330px wide.** A checkbox,

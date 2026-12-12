@@ -59,7 +59,7 @@ DOTSTestScene: attack-order a melee minion (unchanged behavior), then hand a min
 
 ## 12. Worktree build plan (2026-09-15) — spec id `minion-orders`
 
-Every ← DECISION above is settled here. Names re-verified against `2464e854` on 2026-09-15.
+Every ← DECISION above is settled here. Names re-verified against `61c7474b` on 2026-09-15.
 
 ### 12.1 Drift from the tree
 
@@ -125,12 +125,12 @@ Every ← DECISION above is settled here. Names re-verified against `2464e854` o
 
 ### 12.4 Log
 
-**Phase 0 (stage, 2026-09-15).** Trunk `faebc8eb`; `doctor` clean (git 2.43.0, hooks installed, `brokerAlive` true, no
+**Phase 0 (stage, 2026-09-15).** Trunk `519b8a91`; `doctor` clean (git 2.43.0, hooks installed, `brokerAlive` true, no
 stage blockers); no worktrees. Compile gate clean. Baseline: `DotsAnimationToolkit.Tests.EditMode` 866 (865 passed,
 standing Conformance_A), `.PlayMode` 285 of 285; `StitchPunk.Tests` **65** (63 passed: `SystemPlacementConformanceTests`
 `EverySystemFileDeclaresAnUpdateGroup` and `EverySystemTypeCarriesAnExplicitGroupAttribute` failed on the owner's
 converted damage stub `Systems/CombatSystemGroup/DamageEventSystemAnimEventSystem.cs`, which had no `[UpdateInGroup]`).
-Fixed on the stage in `529e8bcc` (`[UpdateInGroup(typeof(CombatSystemGroup))]`), re-run 65 of 65.
+Fixed on the stage in `31078b5d` (`[UpdateInGroup(typeof(CombatSystemGroup))]`), re-run 65 of 65.
 `StitchPunk.Tests.PlayMode` **16** of 16. Floor for this batch: `StitchPunk.Tests` 65 (+ `AttackResolutionTests`),
 `StitchPunk.Tests.PlayMode` 16 (+ despawn's `DespawnSystemTests`), both with zero failures.
 
@@ -185,7 +185,7 @@ X and R in the scene are unverified.
      stops there (it does not keep following).
   5. F still follows continuously.
 
-**Integration (stage, 2026-09-15).** Merged after `despawn` (`3985d330`); `Components.md` / `Contracts.md` auto-merged with
+**Integration (stage, 2026-09-15).** Merged after `despawn` (`1b774ffe`); `Components.md` / `Contracts.md` auto-merged with
 both leads' rows. Compile gate clean. Suites: `StitchPunk.Tests` **68 of 68** (floor 65 + `AttackResolutionTests` 3),
 `StitchPunk.Tests.PlayMode` 19 of 19, package EditMode 866 (standing Conformance_A only, before A102's merge), PlayMode 285.
 Stage check of the lead's "melee orders may change" note: every unit asset carries one attack, `MeleeContinuous` (17);

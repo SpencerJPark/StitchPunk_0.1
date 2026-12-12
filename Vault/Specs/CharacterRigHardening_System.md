@@ -12,7 +12,7 @@
 
 ## 1. Purpose & v1 scope
 
-Close out the partially-landed CharacterRig: stale verification doc, silent-failure gaps in the `PartLibrary` bake, a capacity ceiling that fails at runtime instead of bake, and one enum decision that's cheap now and expensive later. This is finish-work on committed code (`10bd205`), not new architecture.
+Close out the partially-landed CharacterRig: stale verification doc, silent-failure gaps in the `PartLibrary` bake, a capacity ceiling that fails at runtime instead of bake, and one enum decision that's cheap now and expensive later. This is finish-work on committed code (`d66333e`), not new architecture.
 
 ## 2. Work items (from the audit, execution order)
 

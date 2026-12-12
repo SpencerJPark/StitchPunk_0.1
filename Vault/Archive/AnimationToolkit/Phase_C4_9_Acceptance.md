@@ -1,6 +1,6 @@
 # C4.9 — the M3 acceptance list, clause by clause
 
-**Opened:** 2026-08-05, after C4.8 closed at `c25c996` (221 EditMode + 162 PlayMode, all passing).
+**Opened:** 2026-08-05, after C4.8 closed at `ec35290` (221 EditMode + 162 PlayMode, all passing).
 
 **What this file is.** §8 M3's ACCEPTANCE entry is a single prose paragraph, and §11.2 says the PlayMode
 suite is "the M3 acceptance list (§8) verbatim". C4.9's first deliverable is therefore *not* a new suite

@@ -38,7 +38,7 @@ brief in that family gets split further. Run the spec's waves:
   checkpoint, with the message the spec gives.
 
 Commit each wave with an `A80-Tn:` prefix naming every task in the message, staging paths
-explicitly, never `git add -A`. Head was `9faa224b` and the tree clean on 2026-09-09. Push when green.
+explicitly, never `git add -A`. Head was `f497ff29` and the tree clean on 2026-09-09. Push when green.
 
 ## State you are building on
 
@@ -100,7 +100,7 @@ explicitly, never `git add -A`. Head was `9faa224b` and the tree clean on 2026-0
   a monitor left of the primary — move the window to positive x first. If a capture is stale, say
   so and record `resolvedStyle` numbers instead of claiming a screenshot you do not have.
 - **A subagent that "cannot find" a member reads the file, not the spec again.** Names and line
-  ranges were verified against `9faa224b` on 2026-09-09; if one drifted, grep, follow the code,
+  ranges were verified against `f497ff29` on 2026-09-09; if one drifted, grep, follow the code,
   and note the drift in the spec's §7.
 
 ## When you finish

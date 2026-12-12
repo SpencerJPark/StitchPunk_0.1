@@ -404,7 +404,7 @@ Orchestrator on `main`; `worker` subagents of at most two files each; `python To
 
 **Owner play pass:** [`../Verification/verify-camp-loop.md`](../Verification/verify-camp-loop.md).
 
-**2026-10-14, Phase 5 code landed (e2796c79); Editor steps still owed** (the MCP bridge dropped after an Editor restart):
+**2026-10-14, Phase 5 code landed (f5be28d3); Editor steps still owed** (the MCP bridge dropped after an Editor restart):
 1. Refresh and compile; commit the generated `.meta` files for the 8 new scripts.
 2. Assets:
    - `Brains/BanditBrain.asset`: copy CitizenBrain, set unitType Bandit, add PlayerZombieBrain's attack actions, add to `_BrainLibrary`.

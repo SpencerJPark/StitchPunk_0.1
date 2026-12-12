@@ -558,7 +558,7 @@ Editor stayed in the background (owner rule), 19 job workers, safety checks on.
   "how far is this Crowd unit from the player", which is one distance per unit and no index at all.
 - T1.1 to T1.3 (enums and data, copied from section 4) and T1.8 (the zoom value into ECS, 19 lines) were
   written by the orchestrator, not by workers.
-- **The CampLoop scenes no longer exist** (the owner removed them in `817e7dac7`). The settings authoring goes
+- **The CampLoop scenes no longer exist** (the owner removed them in `4d6c660b9`). The settings authoring goes
   into `DOTSTestScene` (TestArea's subscene) only, and Wave 8 copies the TestArea pair, not CampLoop.
 - **`UnitSimulationTier` gained two fields** beyond section 4: `promotionHoldSecondsRemaining` (a promoted
   unit stays Full for 10 s whatever the zoom, else the next distance pass would drop it mid-fight) and

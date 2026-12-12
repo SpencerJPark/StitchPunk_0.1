@@ -624,7 +624,7 @@ touches MCP.
   `CutsceneBlockTimingTests`, `DataContractTests`, 21 tests by `test_names`) ran and passed cleanly
   both before and after the commit. Cause not identified - plausibly discovery cost at that test
   count, plausibly contention from another session sharing this Editor instance (this repo also
-  gained an unrelated `5c863bef` "A74 spec" commit mid-session, confirming a second session was
+  gained an unrelated `08054c29` "A74 spec" commit mid-session, confirming a second session was
   active). Recorded rather than retried further. Whoever runs the closing full-suite pass for this
   amendment should confirm the full EditMode count (baseline: EditMode 760, PlayMode 277, per A72's
   HANDOFF §4 paragraph) has not silently dropped, not just that named subsets pass.

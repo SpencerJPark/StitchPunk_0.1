@@ -86,7 +86,7 @@ BehaviourModuleSO
   - Behaviour: Approach the spot (slot around it) → PlayAnimation idle-sway loop → WaitTime 10–20 s → ModifyMotivation Fun +60 → Release.
   - Several bandits can share it (`maxUsers` 4).
 - **Need tuning:** the Bandit SO's motivations and decay rates should make these happen every 30–90 s. ← DECISION: decay so a calm camp cycles patrol → fire → food → music about every minute (recommended).
-- **Animations:** units have no animation profile right now (`MaleCitizen.profile.asset` was deleted in `c07dfd75`). Behaviours run, but sit, sway and throw won't show until a profile exists. This is the owner's art track, not a blocker.
+- **Animations:** units have no animation profile right now (`MaleCitizen.profile.asset` was deleted in `da3a2ed0`). Behaviours run, but sit, sway and throw won't show until a profile exists. This is the owner's art track, not a blocker.
 
 ## 6. H2: Think rate + alert
 
@@ -149,7 +149,7 @@ Same as CampLoop: orchestrator plus parallel Sonnet `worker`s of two files max, 
 
 ## 11. Build log
 
-**2026-10-17: H0 + H1 built** (51324624, plus the follow-up re-curve).
+**2026-10-17: H0 + H1 built** (c528dc26, plus the follow-up re-curve).
 - **H0, behaviour modules:** BehaviourModuleSO; BrainSO.baseBrain + modules + CollectActions; the bake flattens. 11 modules; HumanBaseBrain and ZombieBaseBrain. Flattened action sets were verified identical before and after, apart from the two new human modules. BrainCompositionTests go red when the base walk is skipped.
 - **H1, camp life:**
   - EatFromSupplies and ListenToMusic, as ActionType, BehaviorType, actions, behaviours and interactions.

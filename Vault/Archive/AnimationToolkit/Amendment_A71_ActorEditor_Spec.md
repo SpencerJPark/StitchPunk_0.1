@@ -248,27 +248,27 @@ them as A71 follow-ups rather than re-opening A70's data model.
 
 ## 7. Build log
 
-- **T1** (`d2d3d647`) — `ClipEditorTab.ActorEditor`, `tab-actor-editor`/`actor-editor-pane`,
+- **T1** (`4da63c3e`) — `ClipEditorTab.ActorEditor`, `tab-actor-editor`/`actor-editor-pane`,
   `ShowActorEditorTab`, `ActorEditorPanel` shell, `ActorProfileAssetOpener`; direction-sets pane
-  and context seam removed. Built on the owner's uncommitted tab-reorder diff (`eee615b3`).
-- **T2** (`0738e96f`) — `ClipPreviewController.SetClipSets`/`SampleCompositedPose`; the west-facing
+  and context seam removed. Built on the owner's uncommitted tab-reorder diff (`d3c55778`).
+- **T2** (`c0b8de5a`) — `ClipPreviewController.SetClipSets`/`SampleCompositedPose`; the west-facing
   mirror negates the same four components `TransformSampleSystem` does (`localPosition.x`,
   `rotation.y`, `rotation.z`, `scale.x`), not a uniform scale-by-minus-one.
   `ClipPreviewController` already implements the new `IActorPosePresenter` seam the composer reads
   through — one interface, not a spec deviation, added to keep the composer decoupled from the
   editor-preview concrete type.
-- **T3** (`1e59b2cc`) — `PlaybackTimeMath`/`PlaybackCommandMath` extracted into
+- **T3** (`c39d9542`) — `PlaybackTimeMath`/`PlaybackCommandMath` extracted into
   `Runtime/Sampling/`; `PlaybackTimeSystem`/`CommandApplySystem` call the same static functions the
   composer does. **Deviation:** `ActorPreviewComposerTests`/`ActorPreviewParityTests` live in
   `Tests/EditMode/`, not PlayMode, because the PlayMode asmdef may not reference the Editor
   assembly the composer lives in.
-- **T4/T6/T7** (`56c0b9a6`) — layers column, header (badge/transport/direction slider/Reset),
+- **T4/T6/T7** (`468771f5`) — layers column, header (badge/transport/direction slider/Reset),
   ragdoll mix. **Deviation:** layer reorder is Up/Down buttons (`ActorEditorLayersColumn.MoveLayer`)
   rather than drag — cheaper to make undo-safe and to keep off the drag-kill-rebuild trap than a
   `TreeView` drag handler.
-- **T5** (`adc2a964`) — inspector column: profile/layer/animation blocks, direction queue with
+- **T5** (`0cccc689`) — inspector column: profile/layer/animation blocks, direction queue with
   coverage readout, ragdoll trigger + at-event picker, validation badge.
-- **T8** (`93099555`) — cutscene cast panel "Fill from Profile" button, one write of
+- **T8** (`8abb4ae0`) — cutscene cast panel "Fill from Profile" button, one write of
   `slot.rig`/`slot.clipSets` from an `ActorProfileAsset` picker.
 - Game fixtures left red for G5: unchanged from A70 — `UnitDirectionSetContextProvider.cs` (game)
   still fails to compile, now because the seam it implements no longer exists at all rather than

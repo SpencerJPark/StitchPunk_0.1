@@ -168,8 +168,8 @@ Each frame, if `ActiveCutscene` is enabled and its request's `CutscenePlaybackSt
 
 - **Pre-existing, unrelated, and NOT introduced here:** baking logs ~100 "The referenced script is
   missing" warnings for `PlayerUnit`/`TestRotter`/`MaleCitizen`. Seven dead script GUIDs left on
-  `Assets/Prefabs/Units/*.prefab` by the legacy-animation-stack deletion (`43530db7`) and the
-  CharacterRig commit (`1e3bb164`); one of them sits on 31 body parts. Identical in the untouched
+  `Assets/Prefabs/Units/*.prefab` by the legacy-animation-stack deletion (`48217e5b`) and the
+  CharacterRig commit (`e8b19b96`); one of them sits on 31 body parts. Identical in the untouched
   `DOTSTestScene`. Worth a cleanup pass, unrelated to cutscenes.
 
 - **Session close (2026-09-04): stopping at the ⏸ owner checkpoint, per protocol.** Phases 1–4 are

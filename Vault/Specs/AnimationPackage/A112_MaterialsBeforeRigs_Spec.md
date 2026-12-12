@@ -4,7 +4,7 @@
 > check with a red-flag rig preview; the authoring in §1–§3 was built and removed. Editor recompile, fixture run and drive owed.
 > **Why:** the owner, 2026-10-04: a rig is a prefab of stacked meshes, "but you need to be able to see what those
 > meshes look like to be able to stack them, which means you need to be able to see a material on them." The tab
-> strip already reads Cutouts, Materials, Rigs, Clip Sets (1f62fdd7), but the Materials tab still needs a bound
+> strip already reads Cutouts, Materials, Rigs, Clip Sets (0d80405f), but the Materials tab still needs a bound
 > `RigAsset` before it lists anything, so it cannot be used before a rig exists. A112 makes it work from a
 > cutout or mesh alone.
 
@@ -205,10 +205,10 @@ Settled the same day (owner's answers):
   `_VatFrameA`, `_VatFrameB`, `_VatBlend`, `_VatBoneTex`, `_VatTexelParams`. Transform tracks need nothing. No clip set
   = nothing is checked, and the tab says to pick one. The preview reuses the scale-aware camera
   (`MaterialPreviewCameraRig`) with billboarding off through a property block.
-- **Built (R), cd05c362:** `PartInputCheck` (+ fixture), `MaterialPartListColumn`, `MaterialCheckPreviewElement` (red
+- **Built (R), b5eb6724:** `PartInputCheck` (+ fixture), `MaterialPartListColumn`, `MaterialCheckPreviewElement` (red
   overlay per source texture with alpha clip; array materials get a plain wash since URP Unlit cannot sample an
   array), `MaterialInspectorColumn` and `MaterialsPanel` rewritten, `VatMaterialUpgrader` writes textures only
   (fixtures updated). Deleted: MaterialFeatureResolver, MaterialAuthoringUtility, MaterialMeshAssignment,
   MaterialPrefabSaving, MaterialPreviewElement, MeshCatalogColumn, MaterialCatalogColumn and their tests;
-  ToolkitCatalogColumn, ToolkitComponents.uss and CutoutAsset reverted to 10d1a9c6. `MaterialPreviewCameraRig` kept.
+  ToolkitCatalogColumn, ToolkitComponents.uss and CutoutAsset reverted to 8bdb24db. `MaterialPreviewCameraRig` kept.
   Gate + lint only; the Unity MCP bridge was down all session.

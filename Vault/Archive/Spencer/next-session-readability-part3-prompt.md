@@ -6,7 +6,7 @@ Paste everything below the line into a fresh session.
 
 Finish the readability refactor of Stitch Punk's gameplay code. Two items are left from the audit. Both touch Burst jobs at the centre of the AI, so each one ends with a compile in the Editor and a Play check, not just the offline gate.
 
-**Context (already done, don't redo):** commits `a91c39b2` and `15019d8b` on main parked dead prototype files, trimmed comments on 63 files, split long methods into named steps (PlayerInputManager, UnitSelectionManager, AttackRequestSystem, MinionActionSelectionSystem, ItemAwarenessSystem, two menu UIs), added `EntityUtils.IsDead/IsAlive`, and added `MinionOrderWriter`. Roadmap: `Vault/Roadmap.md`.
+**Context (already done, don't redo):** commits `96d26591` and `38b9f5c5` on main parked dead prototype files, trimmed comments on 63 files, split long methods into named steps (PlayerInputManager, UnitSelectionManager, AttackRequestSystem, MinionActionSelectionSystem, ItemAwarenessSystem, two menu UIs), added `EntityUtils.IsDead/IsAlive`, and added `MinionOrderWriter`. Roadmap: `Vault/Roadmap.md`.
 
 **How to work (owner's standing instructions):**
 - Be token conscious. You are the observer and never edit code yourself. Pick the lowest model tier that can do each job:

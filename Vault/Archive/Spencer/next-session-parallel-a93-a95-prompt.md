@@ -48,7 +48,7 @@ Read, in order:
        Editor/ClipEditor/ActorEditor/LayerEventStripElement.cs.
      - Pins are drawn in `LayerEventRowElement.DrawLane`: `InactiveAlpha = 0.35f` is the dim, and the
        hollow ghost is a 0-alpha fill with a 35% outline.
-     - Gate: `LayerEventRowResolverTests` + `ActorEditorPanelTests`. Commit A88-T10 (precedent 071c361c).
+     - Gate: `LayerEventRowResolverTests` + `ActorEditorPanelTests`. Commit A88-T10 (precedent 4e3c83c8).
    - Owner's A92 T10 answer: <PASTE HERE>
      - A92 (0.39.0) is refactor operations. Its question: do the dialog wording and the four entry
        points read right?
@@ -63,7 +63,7 @@ Read, in order:
    - Stop and tell me if git fails, hooks aren't installed, or `brokerAlive` is false.
    - `stageBlockers` listing only my uncommitted files (below) is expected (trap 13).
 3. **Baseline:** compile gate, then full suites (`DotsAnimationToolkit.Tests.EditMode`, then
-   `.PlayMode`). Expected at A92's close (fbd15d45): EditMode 840 with only the standing Conformance_A
+   `.PlayMode`). Expected at A92's close (82af2dd8): EditMode 840 with only the standing Conformance_A
    failure, and PlayMode 285.
 4. **Unity-bound T0 work** (leads cannot do it). Do it here and paste the results into that lead's
    prompt:

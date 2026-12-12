@@ -482,7 +482,7 @@ you to call does not exist yet, code against the signature in the spec — it la
 
 ### T0 — Baseline (orchestrator)
 Gate per HANDOFF §3; record EditMode / PlayMode discovered totals in §7 (A78 closed at 814 / 283).
-`git status` first; head is `9faa224b`, the tree was clean on 2026-09-09. Line numbers in §3/§4 were
+`git status` first; head is `f497ff29`, the tree was clean on 2026-09-09. Line numbers in §3/§4 were
 taken against that commit — if `ClipEditorWindow.cs` has moved, re-grep the member names.
 
 ### Wave 1 — fifteen workers, all `[parallel-safe]`, gated once
@@ -695,7 +695,7 @@ End the session with this message, verbatim in spirit:
 
 ## 7. Build log
 
-- **T0 (2026-09-09):** head `df0ffeb4`, tree clean. EditMode **814/814** discovered, one failure =
+- **T0 (2026-09-09):** head `c0150209`, tree clean. EditMode **814/814** discovered, one failure =
   the standing `Conformance_A` asmdef drift (`Unity.RenderPipelines.Universal.Runtime` extra).
   PlayMode **283/283**. Window anchors re-verified against head: every §3/§4 line number holds.
 - **Wave 1 (2026-09-09):** fifteen workers in parallel, peak 79k tokens (T5e), none capped. One
@@ -704,13 +704,13 @@ End the session with this message, verbatim in spirit:
   assert the field→selection direction: a panel-less element never dispatches its `ChangeEvent`, so
   the test became `Bind_FollowsTheSharedSelection_AndLeavesTheFieldEditable` (selection→field plus
   the enabled assertion; revert-to-fail is still the `SetEnabled(false)` line). Six touched fixtures
-  **25/25**. Commit `df3334b4`.
-- **Wave 2:** T5f + T6b in parallel (61k / 63k tokens). Gate 14/14. Commit `007262e9`.
+  **25/25**. Commit `2018dbbd`.
+- **Wave 2:** T5f + T6b in parallel (61k / 63k tokens). Gate 14/14. Commit `b9f43289`.
 - **Wave 3 (orchestrator):** T7, T9 (ClipSetsPanel's folder fallback moved onto `ShowSet` as
-  `RememberFallbackFolderOf`), T10a. Six fixtures 25/25. Commit `9d31a0de`.
+  `RememberFallbackFolderOf`), T10a. Six fixtures 25/25. Commit `f0678946`.
 - **Wave 4:** T12a worker wrote the 0.27.0 changelog and bump (51k). Full EditMode **820/820**
   (only `Conformance_A`), PlayMode **283/283**. Drive: every §5 T12.2 assertion held. Layout after
   a hide/show cycle: profiles 200 · layers 220 · viewport rest · inspector 260 in a 969px window —
   the profiles column settles at its floor, the A75/A76 settle-to-floor behaviour. Captures:
   `Library/A80Captures/{clip-editor,vat-bake,actor-profiles}.png`, all taken with the Editor
-  focused and looked at. Scratch folder deleted. Commits `a7b149d7` + the docs follow-up.
+  focused and looked at. Scratch folder deleted. Commits `eae1b64f` + the docs follow-up.

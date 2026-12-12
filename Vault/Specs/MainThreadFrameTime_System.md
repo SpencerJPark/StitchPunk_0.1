@@ -252,7 +252,7 @@ phase that does not move its number is reverted, not kept.
 2. **The four named systems** (3.2). Expected: most of the 6.5 ms they hold at 1,000 units. *(Built
    2026-12-08, then reverted the same day. Two builds from the same tree, with and without it, read the
    same at 6 workers (26.2 against 27.0 ms mean at 1,000 units, job wait 12.8 against 13.1): the waits pass to
-   the next system in line. The jobs are in commit `bf4bb93c`; Phase 5 re-applies them together with the
+   the next system in line. The jobs are in commit `46f56289`; Phase 5 re-applies them together with the
    three inheritors.)*
 3. **Fixed-step cap** (3.3), if Phase 0 showed more than one step a frame.
 4. **Per-event scans** (3.5).

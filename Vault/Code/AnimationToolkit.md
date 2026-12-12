@@ -1511,7 +1511,7 @@ is the shared pick → preview → `DisplayDialog` → run flow behind all four 
 ## Parallel batch A96F–A99 (Worktree Toolkit, 2026-09-15, unattended)
 
 - Three opus leads with sonnet workers, merged a96f → a97f → a99 (two fast-forwards, one merge), no conflicts, one integration commit
-  `9271b512`, three scratch drives, registry sha256s unchanged. EditMode 863, PlayMode 285.
+  `28ec008a`, three scratch drives, registry sha256s unchanged. EditMode 863, PlayMode 285.
 - A lead that runs out of turns skips its revert-to-fail; the stage ran A99's by hand (mutate, compile, fixture, `git checkout`, sha check).
 - An exclusive grant on one window partial worked: a99 edited `ClipEditorWindow.RagdollHandles.cs` alone and the stage did the rest of the wiring.
 

@@ -187,16 +187,16 @@ So: plain grass cards may go far out (a saving), wheat cards must stand on every
 
 **Resume from here:** hitch split with a profiler or a build; the mid-zoom draw count; L4 with a crowd.
 
-**Section 6 proofs not taken:** the default-zoom capture pairs in `GrassSandbox` and `BiomeWorld`. No "before" picture of those worlds was taken at the start, so there is no pair. What stands in for it: every lever acts only above zoom mix 0 or only when a far-view mesh set is assigned (neither world has one), the `Painted/Grass` far-mode lines reduce to the old arithmetic when `_FarViewMesh` and `_StitchGrassZoomOut.z` are 0, and `_BigWorld`'s own default-zoom counts did not move (76 / 408 / 0.79 M to 72 / 378 / 0.79 M). That is reasoning plus one world's numbers, not the proof the spec asked for; a capture pair of those two worlds against commit `05186c23` would close it.
+**Section 6 proofs not taken:** the default-zoom capture pairs in `GrassSandbox` and `BiomeWorld`. No "before" picture of those worlds was taken at the start, so there is no pair. What stands in for it: every lever acts only above zoom mix 0 or only when a far-view mesh set is assigned (neither world has one), the `Painted/Grass` far-mode lines reduce to the old arithmetic when `_FarViewMesh` and `_StitchGrassZoomOut.z` are 0, and `_BigWorld`'s own default-zoom counts did not move (76 / 408 / 0.79 M to 72 / 378 / 0.79 M). That is reasoning plus one world's numbers, not the proof the spec asked for; a capture pair of those two worlds against commit `143c4b72` would close it.
 
 ## Entry 10 (2026-12-06, evening): profiler pass after the close (owner asked for 60 fps)
 
 The run measured draw counts; nobody had read the profiler. Doing so found four faults, three of them made by the run itself.
 
 **Faults found and fixed (all on `main`):**
-1. `FarViewSmallThingCullSystem` left its job running into the render step. While zoomed out, Entities Graphics' culling threw a job-safety exception every frame and leaked its TempJob memory; the Editor reached 83 GB in a nine-hour session. Fix: `CompleteDependency()` in the same `OnUpdate` (commit `0130dba6`). Check: 75 s zoomed out, 0 exceptions, flat memory.
-2. `FarViewRealGroundGateSystem` called `GetAllUniqueSharedComponentsManaged` and read every shader name every frame while zoomed out: 145 ms and 68 k allocations a frame. Fix: classify each material once, rescan only when the shared component count changes (`fadb8bda`). Now under 2 ms for the whole `PresentationSystemGroup`.
-3. Fast travel sets `Time.timeScale` to 4, which multiplied the fixed steps: physics and `TerrainStreamingSystemGroup` ran 4 to 19 times a frame (a spiral: slow frames add steps). Fix: `StrategicLodDriver` stretches `FixedStepSimulationSystemGroup.Timestep` by the time scale, so one step a frame (`fadb8bda`). Fixed group 22.7 ms to 1.8 ms. NOT play-checked: physics steps are 1/15 s at full zoom-out.
+1. `FarViewSmallThingCullSystem` left its job running into the render step. While zoomed out, Entities Graphics' culling threw a job-safety exception every frame and leaked its TempJob memory; the Editor reached 83 GB in a nine-hour session. Fix: `CompleteDependency()` in the same `OnUpdate` (commit `e9672bac`). Check: 75 s zoomed out, 0 exceptions, flat memory.
+2. `FarViewRealGroundGateSystem` called `GetAllUniqueSharedComponentsManaged` and read every shader name every frame while zoomed out: 145 ms and 68 k allocations a frame. Fix: classify each material once, rescan only when the shared component count changes (`2bd79886`). Now under 2 ms for the whole `PresentationSystemGroup`.
+3. Fast travel sets `Time.timeScale` to 4, which multiplied the fixed steps: physics and `TerrainStreamingSystemGroup` ran 4 to 19 times a frame (a spiral: slow frames add steps). Fix: `StrategicLodDriver` stretches `FixedStepSimulationSystemGroup.Timestep` by the time scale, so one step a frame (`2bd79886`). Fixed group 22.7 ms to 1.8 ms. NOT play-checked: physics steps are 1/15 s at full zoom-out.
 4. The Game view had VSync on, so every frame time the run recorded at default zoom was pinned to 16.6 ms. Turn it off before timing (it is a per-window Editor setting).
 
 **Shadow casters up close:** at default zoom 625 k of 800 k triangles were the ground casting shadows (real ground about 180 k, the invisible stand-in about 440 k), for no difference in the camp captures (`15_shadow_a_baseline.png` against `15_shadow_b_ground_does_not_cast.png`). `FarViewRealGroundGateSystem` now has three bands: up close neither ground casts; from the first step of the zoom the stand-in casts; once it covers, the real ground is not drawn. `RealGroundCastsShadowsUpClose` (static, default false) puts it back. Cost of the cut: hills no longer shadow valleys at default zoom. Cliff walls, trees, buildings and units still cast.
@@ -269,7 +269,7 @@ TestArea, 500 cloned citizens (25-wide grid, 1.5 m apart), AI and movement on, z
 
 All of it was run with Unity in the background (see root `CLAUDE.md`, "Never bring Unity to the front"): frame times from an unfocused Editor are slower and noisier than a focused one, so only counts and per-call times are claimed.
 
-**Tile-load hitch, the game's share (commit `b13b3944`).** Entry 11 blamed the ring refilling its chunks. Timing `RebuildSharedData` by itself showed the cost was somewhere else: 40.2 ms a call with 21 tiles resident, almost all of it `GrassCoverGrid.CopyPreferringBakedCellsIntoSlot` copying 80,000 cover bytes a tile one byte at a time through the blob reference. It is one `MemCpy` now: 1.05 ms a call at 9 tiles. The rebuild also keeps every chunk that sits over no changed tile (per-tile placement hash; a 2 m margin for wheat row snapping): over a 300 m crossing the old path refilled 232 to 283 chunks, the new one 0. `GrassCarpetRenderer.RefillEveryChunkWhenTilesChange` (static, default false) puts the old refill back for a comparison.
+**Tile-load hitch, the game's share (commit `3f20d641`).** Entry 11 blamed the ring refilling its chunks. Timing `RebuildSharedData` by itself showed the cost was somewhere else: 40.2 ms a call with 21 tiles resident, almost all of it `GrassCoverGrid.CopyPreferringBakedCellsIntoSlot` copying 80,000 cover bytes a tile one byte at a time through the blob reference. It is one `MemCpy` now: 1.05 ms a call at 9 tiles. The rebuild also keeps every chunk that sits over no changed tile (per-tile placement hash; a 2 m margin for wheat row snapping): over a 300 m crossing the old path refilled 232 to 283 chunks, the new one 0. `GrassCarpetRenderer.RefillEveryChunkWhenTilesChange` (static, default false) puts the old refill back for a comparison.
 - Profiler over a 180 m crossing after the fix: `GrassCarpetRenderer.Update` at most 3.8 ms in any frame (it was the third item of every hitch frame at 6 ms mean, with single calls of 40 to 50 ms). What is left in a hitch frame is `EditorLoop` (63 ms) and `UpdateHierarchySystem` (7 ms), neither of which exists in a build.
 - Look: `Captures/BigWorldPerf_2026-12-07/02_grass_after_tile_crossings.png`, three stops along the crossing; wheat, grass and flowers are all there after the tile set changed under the ring.
 
@@ -422,11 +422,11 @@ Spec: `MainThreadFrameTime_System.md`. No player build was made in this sitting,
 
 ## Entry 19: the benchmark build for Phases 0 to 2, with Simulation Tiers on main (2026-12-08, owner's go-ahead)
 
-**Two builds from the same tree** (`5ace4acb`, which holds the whole Simulation Tiers run): `BigWorldBench` with Phase 2 and `BigWorldBench_NoPhase2` with only commit `bf4bb93c` taken out. Unity was closed for every run (owner's idea); it was open for entry 17. One run each, about six and a half minutes.
+**Two builds from the same tree** (`775be203`, which holds the whole Simulation Tiers run): `BigWorldBench` with Phase 2 and `BigWorldBench_NoPhase2` with only commit `46f56289` taken out. Unity was closed for every run (owner's idea); it was open for entry 17. One run each, about six and a half minutes.
 
 **Two faults only the build showed, both from the Simulation Tiers run, both fixed first:**
-1. It did not compile: `HeroHouseholdSystem.OnCreate` is Burst-compiled and called `CreateEntity(typeof(PopulationSnapshot))`, a managed array (BC1028). `f9a20338`.
-2. It crashed in the first seconds inside `EntityManager.AddComponent`. The saved hero slots put a 4 KB `PopulationSnapshot` on the Player, which already carries the trade board (4.6 KB) and the cut-tree ledger (4.1 KB): 13,440 + 4,672 bytes against a 16,320 byte chunk. The Editor only logs an exception for it. The saved copy is on the GameData entity now (`5ace4acb`); `Gotchas.md` has the trap.
+1. It did not compile: `HeroHouseholdSystem.OnCreate` is Burst-compiled and called `CreateEntity(typeof(PopulationSnapshot))`, a managed array (BC1028). `f70607d9`.
+2. It crashed in the first seconds inside `EntityManager.AddComponent`. The saved hero slots put a 4 KB `PopulationSnapshot` on the Player, which already carries the trade board (4.6 KB) and the cut-tree ledger (4.1 KB): 13,440 + 4,672 bytes against a 16,320 byte chunk. The Editor only logs an exception for it. The saved copy is on the GameData entity now (`775be203`); `Gotchas.md` has the trap.
 
 **Mean frame, ms (job wait on the main thread in brackets):**
 
@@ -443,7 +443,7 @@ Spec: `MainThreadFrameTime_System.md`. No player build was made in this sitting,
 
 Fixed steps a frame at 6 workers: 0.5 to 0.9 with no crowd, 1.6 at 1,000 units, 2.3 at 2,000 (2.6 at mid zoom).
 
-- **Phase 2 does not move its number: reverted.** With and without it the sixteen crowd legs differ by 3% on average and swap sign from leg to leg; job wait is the same. The Editor's reading (entry 18) was right: the four waits pass to `FlowFieldFollowerSystem`, `SetupUnitMoverDefaultPositionSystem` and `ThrownItemSystem`. The job versions stay in commit `bf4bb93c` for Phase 5 to re-apply with those three.
+- **Phase 2 does not move its number: reverted.** With and without it the sixteen crowd legs differ by 3% on average and swap sign from leg to leg; job wait is the same. The Editor's reading (entry 18) was right: the four waits pass to `FlowFieldFollowerSystem`, `SetupUnitMoverDefaultPositionSystem` and `ThrownItemSystem`. The job versions stay in commit `46f56289` for Phase 5 to re-apply with those three.
 - **Phase 1 is kept.** Left to Unity (19 workers) the same build is 5 to 6 ms slower with no crowd and 7 to 9 ms slower at 1,000 units than with 5 or 6. Five (the rule) against six is inside the noise: five reads better with no crowd and at 250, six at 1,000 and 1,500.
 - **Every row is far below entry 17** (1,000 units 39.9 to 26.2 ms, 2,000 units 69.6 to 38.2, same worker count). The cause was not separated. The likeliest is Unity being closed: with it open the machine had 0.4 GB of 31.7 free. So entry 17's absolute numbers are not a baseline any more; compare against this entry, with Unity closed.
 - **Where the frame is now:** at 1,000 units the main thread spends 12.8 of 26.2 ms waiting for jobs, and at 2,000 it is 22.5 of 38.2. No crowd is inside 60 fps on every leg (8 to 14 ms); 250 units is the edge (16.3).
@@ -457,7 +457,7 @@ Fixed steps a frame at 6 workers: 0.5 to 0.9 with no crowd, 1.6 at 1,000 units, 
 
 **Read from the entry 19 capture first** (1,000 units, 6 workers, job work summed over workers 70.5 ms a frame): `AStarPathJob` 9.95, `UnitMoverJob` 7.33, `UnitGravityJob` 5.31, `ComputeHierarchyLocalToWorldJob` 4.07, `FrustumCullingJob` 2.63, then a long tail under 2 ms each. `ProfilerCaptureJobWaitReport.WorkerJobReport(rawPath, count)` prints this list for any capture.
 
-**Built (commit `c4624d55`):**
+**Built (commit `32843279`):**
 1. **Wander re-pathed every frame.** `MovementCommands.RunApproach` scattered the waypoint with a seed that included the time, so the goal moved every frame and every wandering unit ran a full path search every frame (93,259 goal changes in 120 frames, about 780 searches a frame). The seed is the unit and the waypoint now. `AStarPathJob` 9.95 to 0.47 ms.
 2. **One level of detail per unit** (`UnitBodyLodSystem`, rules in `UnitBodyLodRules`): the less detailed of distance to the focus (25 / 50 / 90 m) and strategic zoom (0.15 / 0.45 / 0.8). It writes `AnimLod.level` (animation rate), `Gravity.groundProbeEveryNthUpdate` (1, 2, 4, 8; new field in the movement package) and `Movement.usesNavGridCollisionOnly` (from level 1; the Crowd tier keeps it on). The player is never touched. `MaleCitizen` has `addDistanceLod` on. `UnitMoverJob` 7.33 to 0.62 ms, `UnitGravityJob` 5.31 to 1.68.
 3. **Fixed-step cap, MT-D3** (Phase 3 of the Main Thread spec): `World.MaximumDeltaTime` is two fixed steps, set in `StrategicLodDriver`. 2,000 units at mid zoom 2.61 to 2.0 steps a frame.
@@ -494,7 +494,7 @@ All sixteen crowd legs averaged: 30.9 to 27.7 ms (10%), job wait 15.1 to 11.6 ms
 
 **SDF status in `_BigWorld`:** the citizen head draws the SDF part sheet. The body garments draw 8 and 16 px filler sheets through `2DPaintedShader`, eyes and mouth draw `2DArrayShader`: there is no SDF art for them to swap to, so nothing was changed. Texture memory is not what this scene is short of.
 
-**Simulation Tiers on main:** yes, through `7d1ea31c`; no tiers branch is unmerged (the only unmerged branches are two terrace art branches).
+**Simulation Tiers on main:** yes, through `a306a168`; no tiers branch is unmerged (the only unmerged branches are two terrace art branches).
 
 Tables: `benchmark_2026-12-08_16-34-21` and `_17-04-35` (after), `_17-11-43` (three a chunk). Builds: `StitchPunkBuilds/BigWorldBench_Lod` matches the tree; `BigWorldBench_Density` holds the reverted experiment.
 
@@ -538,7 +538,7 @@ Tables: `benchmark_2026-12-08_18-26-19`, `_18-33-50` (this entry), `_17-53-06`, 
 
 ## Entry 22 (2026-12-09): main-thread job waits tried on a branch; eyes and mouth folded into the head
 
-**Job waits (branch `spec/main-thread-waits`, commit 390c0b64, not on main).** 13 systems changed so they stop touching transforms on the main thread. Two Editor benchmark rounds (`benchmark_2026-12-09_14-08-46`, `_14-21-15`). No job-safety errors to 2,000 units.
+**Job waits (branch `spec/main-thread-waits`, commit dedf0aa8, not on main).** 13 systems changed so they stop touching transforms on the main thread. Two Editor benchmark rounds (`benchmark_2026-12-09_14-08-46`, `_14-21-15`). No job-safety errors to 2,000 units.
 
 - The changed systems stopped waiting, but each round the wait moved to the next main-thread reader. Round 1 moved it to ThrownItemHit, WorkstationSummon, PlayerRollStart, WorkstationSummonSpawn, TerrainSpawnDespawn. Round 2 moved it to FormationOffsetSystem 2.21 ms, DoorSystem 1.08, CaravanBoardSystem 0.65, SpawnStateInitSystem 0.51, SimulationTierAssignmentSystem 0.37.
 - Total wait at 1,000 units in the Editor: 13.83 to 12.92 ms. That is inside Editor noise (legs swing 5 to 10 ms).
@@ -546,12 +546,12 @@ Tables: `benchmark_2026-12-08_18-26-19`, `_18-33-50` (this entry), `_17-53-06`, 
 - Traps found: `SystemAPI.GetBuffer<T>` registers the system as a writer (use a read-only `BufferLookup`); a job that writes an enabled bit makes every later `IsEmpty` on that bit wait, so ThrownItemSystem and PlayerAimSystem stay on the main thread with an early-out.
 - **Verdict: unproven.** Needs a player-build A/B against `StitchPunkBuilds/BigWorldBench_MainThread` (owner go-ahead per sitting). Not played on that branch: body-block, mount pin, item attach, thrown items, summon.
 
-**Entities a citizen (main, commit after 1fe6089a).** A116 slot frame tracks: eyes and mouth are slots of the head. 14 to 12 entities. No benchmark run yet; run one after the remaining cuts (empty transforms, neck into torso, bulge into trousers, body as one draw).
+**Entities a citizen (main, commit after 01abe8d0).** A116 slot frame tracks: eyes and mouth are slots of the head. 14 to 12 entities. No benchmark run yet; run one after the remaining cuts (empty transforms, neck into torso, bulge into trousers, body as one draw).
 
 
 ## Entry 23 (2026-12-09): citizen at 4 entities with a one-draw SDF body, player build A/B
 
-**What changed between the builds.** Baseline `StitchPunkBuilds/BigWorldBench_MainThread` (tree 1fe6089a, citizen 14 entities, body 4 draws plus head, eyes, mouth). New `StitchPunkBuilds/BigWorldBench_Body` (tree 94503355, citizen 4 entities: main, design, body, head; body one draw with SDF layers and twelve packed tints; no `Visual`, `MaleUnitVisual` or merged root). Nothing else of weight differs. Both development builds, 1920x1080, vsync off, `-job-worker-count 6`, Unity closed.
+**What changed between the builds.** Baseline `StitchPunkBuilds/BigWorldBench_MainThread` (tree 01abe8d0, citizen 14 entities, body 4 draws plus head, eyes, mouth). New `StitchPunkBuilds/BigWorldBench_Body` (tree b4ec24ea, citizen 4 entities: main, design, body, head; body one draw with SDF layers and twelve packed tints; no `Visual`, `MaleUnitVisual` or merged root). Nothing else of weight differs. Both development builds, 1920x1080, vsync off, `-job-worker-count 6`, Unity closed.
 
 **Runs.** Baseline `benchmark_2026-12-08_18-26-19`, `_18-33-50` (made yesterday). New `benchmark_2026-12-09_17-50-00`, `_17-57-42`. Two runs averaged each side.
 
@@ -574,9 +574,9 @@ Tables: `benchmark_2026-12-08_18-26-19`, `_18-33-50` (this entry), `_17-53-06`, 
 
 ## Entry 24 (2026-12-09): job waits branch, player build A/B
 
-**Builds.** Baseline `BigWorldBench_Body` (main, 94503355), three runs: `benchmark_2026-12-09_17-50-00`, `_17-57-42`, `_18-52-29`. New `BigWorldBench_Waits` (`spec/main-thread-waits` at 574c98b8 = main plus 18 systems moved off the main thread), two runs: `_18-44-40`, `_18-59-55`. Same settings as entry 23. Both built headless through `BenchmarkPlayerBuild.BuildFromCommandLine`.
+**Builds.** Baseline `BigWorldBench_Body` (main, b4ec24ea), three runs: `benchmark_2026-12-09_17-50-00`, `_17-57-42`, `_18-52-29`. New `BigWorldBench_Waits` (`spec/main-thread-waits` at 099314b5 = main plus 18 systems moved off the main thread), two runs: `_18-44-40`, `_18-59-55`. Same settings as entry 23. Both built headless through `BenchmarkPlayerBuild.BuildFromCommandLine`.
 
-The first build of the branch failed: Burst BC1064, a `[BurstCompile]` static helper in `SimulationTierAssignmentSystem` returned an `Entity` by value. The Editor and the offline gate do not catch this; only the player build does. Fixed with an `out` parameter (574c98b8).
+The first build of the branch failed: Burst BC1064, a `[BurstCompile]` static helper in `SimulationTierAssignmentSystem` returned an `Entity` by value. The Editor and the offline gate do not catch this; only the player build does. Fixed with an `out` parameter (099314b5).
 
 | Crowd legs, mean ms | Baseline | Job waits | Change |
 |---|---|---|---|
@@ -617,8 +617,8 @@ Spec `Plans/FrameTimePass2_Run.md`. Same machine and settings as entry 23 (1920x
 | Build | What it is | Tables (`benchmark_...`) |
 |---|---|---|
 | `BigWorldBench_Waits` | Baseline: main before this run (entry 24's branch) | `2026-12-09_21-09-56`, `_21-28-14`, `_21-46-27` |
-| `BigWorldBench_Pass2` | Round 1, main at 72c669e3 | `_21-00-31`, `_21-19-05`, `_21-37-21`, `_22-04-38`, `_23-08-24` |
-| `BigWorldBench_Pass2b` | Round 2, main at 3480b020 | `_22-58-52`, `_23-17-31`, `_23-35-41`, `2026-12-10_00-12-04` |
+| `BigWorldBench_Pass2` | Round 1, main at 091576f4 | `_21-00-31`, `_21-19-05`, `_21-37-21`, `_22-04-38`, `_23-08-24` |
+| `BigWorldBench_Pass2b` | Round 2, main at 387834dd | `_22-58-52`, `_23-17-31`, `_23-35-41`, `2026-12-10_00-12-04` |
 | `BigWorldBench_Pass2c` | Round 3: early ring hand-over | `2026-12-10_00-28-52`, `_00-47-24`, `_01-15-13`, `_01-37-59`, `_02-17-08`, `_02-35-43`, `_02-54-16` |
 | `BigWorldBench_Pass2d` | Round 4: outline passes off by mix 0.25 | `2026-12-10_01-28-41`, `_01-47-17`, `_01-56-36`, `_02-07-24`, `_02-26-24`, `_02-45-00` |
 
@@ -639,8 +639,8 @@ Switch runs: grass ring off `2026-12-09_21-55-32`; outlines off `_22-13-43` and 
 
 **What was changed, and what each change did.**
 
-- **Round 1 (f5ed6c97).** Three main-thread waits removed: `DamageResolutionSystem` completes only the damage producers and returns when the bus is empty; `HordeSystem` returns when no horde is active (the first gate, "no horde exists", never fired: `_BigWorld` has four inactive player hordes); the two player targeting scans became jobs. Crowd legs up to 1,000 improved, 1,250 and more did not. The worker timeline showed why: the targeting jobs gathered every candidate into lists each frame, 1.2 ms of worker time at 1,000 units (`GatherEntitiesJob` 0.8, `GatherComponentDataJob` 0.45), and at that size the main thread's wait is the length of the whole job chain, so added job work is added frame time.
-- **Round 2 (3480b020).** Both targeting scans are now one single-threaded `IJobEntity` each, writing through a `NativeReference`, with no gathers. Job wait at 1,000 mid zoom 7.9 to 5.3 ms, frame 20.7 to 17.3, 95th percentile 27.6 to 18.7. Kept.
+- **Round 1 (58f682e2).** Three main-thread waits removed: `DamageResolutionSystem` completes only the damage producers and returns when the bus is empty; `HordeSystem` returns when no horde is active (the first gate, "no horde exists", never fired: `_BigWorld` has four inactive player hordes); the two player targeting scans became jobs. Crowd legs up to 1,000 improved, 1,250 and more did not. The worker timeline showed why: the targeting jobs gathered every candidate into lists each frame, 1.2 ms of worker time at 1,000 units (`GatherEntitiesJob` 0.8, `GatherComponentDataJob` 0.45), and at that size the main thread's wait is the length of the whole job chain, so added job work is added frame time.
+- **Round 2 (387834dd).** Both targeting scans are now one single-threaded `IJobEntity` each, writing through a `NativeReference`, with no gathers. Job wait at 1,000 mid zoom 7.9 to 5.3 ms, frame 20.7 to 17.3, 95th percentile 27.6 to 18.7. Kept.
 - **Round 3.** Proof first, on the round 2 build: ground plants off takes the mix 0.30 view from 11.7 to 6.1 ms of GPU, and handing the close ring over early takes it to 7.2. The close ring was still drawing every card inside 120 m at mix 0.30 while the far-view wheat meshes already covered the same ground. `GrassCarpetRenderer` now defaults to `cardsGoneWhenPulledBackMetres` 130 and `ringRetiredWhenPulledBackMetres` 150 (were 250 and 450; pull-back is 133 m at mix 0.15 and 277 m at mix 0.30). Mix 0.30 frame 14.2 to 9.3 ms. The wheat reads the same in the mix 0.15 and 0.30 screenshots; what goes is the small grass sprigs between those zooms. `-benchmark-late-grass-ring-handover` restores the old distances for a check. `_BigWorld.unity` is generated and not in git, so the code default is what carries this; the local scene file was edited by hand to match.
 - **Round 3 also found the flat mid-zoom crowd cost.** Every mid-zoom crowd leg read 16 to 17 ms from 250 units up, plants on or off. The new leg `no_crowd_mid_zoom_after_travel` reads the same 16.5 ms with no crowd at all, against 9.3 ms for the same view at the start of the run. One outlines-off run reads 10.5 ms there and 11.3 at 250 units. The two outline features (`RobertsCrossRenderFeature`, `SilhouetteOutlineFeature`) each draw the scene again, and stayed on until mix 0.5; once the travel legs have loaded more tiles that redraw costs about 6 ms a frame at mix 0.30, where the outlines are 65% faded and cannot be told apart from off in the screenshots.
 - **Round 4.** `StrategicZoomProfile.outlinesGoneAtMix01` (0.25) replaces `dofStartMix01` as the mix at which the outline passes stop. Judged on six runs alternated between the round 3 and round 4 builds from 02:07 to 03:03 (the two right-hand columns; the machine ran 1 to 2 ms slower on crowd legs than earlier in the night on both builds, and the first three round 4 runs at 01:28 to 02:05 are left out of the columns because one of them was slow on every leg). No crowd at mid zoom after travel 16.7 to 11.6 ms, 250 units 17.1 to 12.6, 500 units 17.3 to 15.4, 750 units 18.0 to 17.0. From 1,000 units up the main thread is the limit and the legs do not move (medians 17.7 and 18.1 at 1,000). Kept: it is what the frame costs in a normal mid-zoom view. The look between mix 0.15 and 0.5 changes slightly (outlines fade sooner); nobody has looked at it moving.
@@ -680,7 +680,7 @@ number that decides it; the Editor cannot see the CPU side of culling 25 fewer c
 
 ## Entry 28 (2026-12-10): citizen root four a chunk, grass ring sort skipped once retired; Editor memory
 
-**Builds.** `BigWorldBench_Pass2e` (79f2c810) against `BigWorldBench_Pass2d` (round 4 of entry 26), three runs
+**Builds.** `BigWorldBench_Pass2e` (7eca1a48) against `BigWorldBench_Pass2d` (round 4 of entry 26), three runs
 each, alternating, Unity closed, 06:05 to 07:00. Tables `benchmark_2026-12-10_06-05-47`, `06-24-44`, `06-43-19`
 (new) and `06-15-26`, `06-34-02`, `06-52-36` (old). The machine was slower than overnight: the old build read
 20.0 ms at 1,000 mid zoom here against 18.6 at 02:45, so compare within this set only.
@@ -770,7 +770,7 @@ Full tables are beside the captures as `<capture>_wait_attribution.tsv`.
 | `WorldMoodSystem` | 0.15 | 2.72 | SocketFollowPartJob 0.27 |
 | `AbstractTransitionSystem` | 0.11 | 0.63 | none over 0.1 |
 
-### Phase 1: what was built (commit 213be98e, build `BigWorldBench_Pass3a`)
+### Phase 1: what was built (commit a47c622f, build `BigWorldBench_Pass3a`)
 
 Seven changes, one build:
 
@@ -818,7 +818,7 @@ Why it did not move: `WaitAttributionReport` on the new build's 1,000 mid zoom c
 
 What this says: these are not stray sync points. The main thread reaches the end of its own work before the workers finish theirs, so it waits for the job work wherever the first reader stands. Moving the reader does nothing; only less job work, or the same work started earlier in the frame, shortens the wait. The largest pieces inside the waits are `UnitGravityJob` (2.0 ms of worker time), `BehaviorExecutionJob` with the AI scoring jobs (about 1.3 ms), `SampleFollowedBonesJob` with `SocketFollowPartJob` (1.5 ms) and `ComputeHierarchyLocalToWorldJob` (0.9 ms).
 
-Reverted: all seven changes and the `PoseRowStore.dirty` comment. Kept: `ProfilerCaptureJobWaitReport.WaitAttributionReport` (22d796b8). Standing numbers are unchanged from entry 28: 1,000 mid zoom 17.3 ms mean, 16.2 median, 22.9 at the 95th percentile. The goal of 16.7 mean is still open.
+Reverted: all seven changes and the `PoseRowStore.dirty` comment. Kept: `ProfilerCaptureJobWaitReport.WaitAttributionReport` (ae24ecca). Standing numbers are unchanged from entry 28: 1,000 mid zoom 17.3 ms mean, 16.2 median, 22.9 at the 95th percentile. The goal of 16.7 mean is still open.
 
 Not watched in play before the revert: a hit dealing damage, stairs, a ragdoll death, horde movement.
 
@@ -826,7 +826,7 @@ Next, if another round is wanted: cut the job work named above (gravity first: s
 
 ### Pass 3b: less job work in gravity and the faction rebuilds, measured and reverted
 
-Built (commit e9797dab, build `BigWorldBench_Pass3b`): a grounded walker follows the stored ground slope between probes, probes halved at every detail level (every 2nd, 4th, 8th, 8th update); the two faction rebuild jobs read `Dead` per chunk instead of through a lookup. Play check before the build: 1,022 units all grounded, worst 2 mm off the ground.
+Built (commit 779f696e, build `BigWorldBench_Pass3b`): a grounded walker follows the stored ground slope between probes, probes halved at every detail level (every 2nd, 4th, 8th, 8th update); the two faction rebuild jobs read `Dead` per chunk instead of through a lookup. Play check before the build: 1,022 units all grounded, worst 2 mm off the ground.
 
 Diagnosed and not built: world mood and voice (the wait would land in the Despawn group and end at the end-of-frame command playback; also a standing fault, `VoiceSelectionSystem.cs:82` reads a transform lookup on the main thread before any sync; fixed 2026-12-10 with `CompleteDependencyBeforeRO<LocalTransform>()` ahead of the one-shot loop, the same wait the loop query below it already made); ragdoll capture (`liveMergedRagdollQuery.IsEmpty` syncs every frame; a real fix means three systems as jobs and `PoseRowTextureSystem` moved to presentation, with a pose-row leak risk).
 
@@ -842,6 +842,6 @@ Three alternating pairs, Unity closed, machine idle (mean ms, new first):
 
 The new build lost all three pairings, so by the keep rule both changes are reverted. Legs under 750 units were also not better (500 mid zoom 14.5 against 13.5, though run `pass3b_2` was disturbed from 500 to 750 units: 750 mid zoom 21.6 in that run against 14.9 and 15.7 in the other two). At 2,000 units the new build was ahead (mid zoom 21.5 against 23.7, job wait 10.6 against 11.9), which fits fewer ground probes mattering only when the workers are saturated; it was not split out with a second build.
 
-Caveats: the Pass3b build also carries the chunky far-view wheat (c0f701ba), Pass2e does not. The old build measured 16.1 ms at 1,000 mid zoom in this set against 17.3 in the entry 28 set, so the machine drifts by about a millisecond between sittings; only same-set pairs mean anything.
+Caveats: the Pass3b build also carries the chunky far-view wheat (e2a10bd5), Pass2e does not. The old build measured 16.1 ms at 1,000 mid zoom in this set against 17.3 in the entry 28 set, so the machine drifts by about a millisecond between sittings; only same-set pairs mean anything.
 
 Standing after Pass 3b: code is back to the entry 28 state. Goal of 16.7 ms mean at 1,000 mid zoom: met in this set by the old build (16.1), missed in the previous set (17.3); call it at the line, not safely under.

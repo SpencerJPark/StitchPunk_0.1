@@ -125,12 +125,12 @@ enter. No custom layout management beyond that — the owner docks windows once,
 
 1. **A58-T1 — clip-block preview** (§3.1, minus facing): registries, block timing + loop phase,
    seam crossfade, full-pose write to tagged children, sprite tracks. The shared-math fixture
-   (A58-D1). *This task alone unblocks the owner.* — **done** (`6c604153`)
-2. **A58-T2 — play transport with real holds** (§3.2). — **done** (`bd745080`)
+   (A58-D1). *This task alone unblocks the owner.* — **done** (`94aaeb3d`)
+2. **A58-T2 — play transport with real holds** (§3.2). — **done** (`6e168c3c`)
 3. **A58-T3 — cast panel + place-from-prefab** (§3.3, the `actorPrefab` field, save/reload proof
-   for the new field). — **done** (`9e09b372`)
+   for the new field). — **done** (`480d1007`)
 4. **A58-T4 — facing applied in preview** (§3.1 last bullet) + workspace ergonomics (§3.4).
-   — **done** (`79303013`)
+   — **done** (`313b491c`)
 5. **A58-T5 — docs**: `Documentation~/cutscenes.md` authoring section rewritten around the
    visual workflow; CHANGELOG. — **done**
 

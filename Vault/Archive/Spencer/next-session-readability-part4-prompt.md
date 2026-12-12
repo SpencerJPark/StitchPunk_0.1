@@ -6,7 +6,7 @@ Paste everything below the line into a fresh session.
 
 Finish the last item of the Stitch Punk readability refactor: a shared lookup bundle for the awareness systems in `Assets/_Scripts/Systems/UtilityAISystemGroup/UtilityAwarenessSystemGroup/`. Read `Vault/Code/Systems_AI.md` first.
 
-**Already done, don't redo:** part 3 shipped `BehaviorExecutionSystem`'s shared command context (merge `d2ec84de`). That pass proved in the Editor that `[ReadOnly]` and `[NativeDisableParallelForRestriction]` on fields of a struct that is itself a job field are honoured by the job safety system: a CampLoop Play run showed no safety exceptions. Don't re-verify that in PackageCache.
+**Already done, don't redo:** part 3 shipped `BehaviorExecutionSystem`'s shared command context (merge `72146330`). That pass proved in the Editor that `[ReadOnly]` and `[NativeDisableParallelForRestriction]` on fields of a struct that is itself a job field are honoured by the job safety system: a CampLoop Play run showed no safety exceptions. Don't re-verify that in PackageCache.
 
 **Facts from the part 3 inventory (re-check the counts with one Haiku grep; the code may have moved):**
 - 16 files in the folder. `ClearOptionsSystem` has no lookups. 49 `.Update(ref state)` lines across 14 files.

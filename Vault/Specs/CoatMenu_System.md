@@ -198,7 +198,7 @@ Deferred by the owner: choosing a Shepherd's Harp belongs to the tutorial, which
 
 ## 8. Build log
 
-### Phase 1 — the spike (2026-12-11, commits ccf25a7a, c0f6c79a and the prefab commit after them)
+### Phase 1 — the spike (2026-12-11, commits 1f6e509f, 03eebb2d and the prefab commit after them)
 
 Built:
 

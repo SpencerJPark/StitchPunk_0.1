@@ -10,7 +10,7 @@ public static class TerrainTestWorldBuilder
 {
     public const string TestWorldScenePath = "Assets/Scenes/Sandbox/TerrainWorld.unity";
     public const string TestWorldTileFolder = "Assets/Terrain/TestWorld";
-    // CampLoop.unity was removed (817e7dac); TerrainWorld carries the same atmosphere, lighting bridge and edge-tile setup.
+    // CampLoop.unity was removed (4d6c660b); TerrainWorld carries the same atmosphere, lighting bridge and edge-tile setup.
     const string TemplateScenePath = "Assets/Scenes/Sandbox/TerrainWorld.unity";
     const string TerrainWorldRootName = "TerrainWorld";
     const string TileObjectPrefix = "Tile_";

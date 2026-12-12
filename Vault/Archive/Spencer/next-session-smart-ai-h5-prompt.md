@@ -10,7 +10,7 @@ You are the **orchestrator** for SmartHumanAI **H5**. The spec is finished and e
 5. `Vault/Code/WorktreeToolkit.md` "Traps" 1, 3, 4, 20.
 
 ## State on 2026-10-31 (main)
-- H4 (Keep Range, Heal When Hurt, Retreat) is merged: dd205902 and 02d1bf76. PlayMode was 133/133 and EditMode 204/204 then. It isn't play-tested yet (`verify-smart-ai.md` § H4).
+- H4 (Keep Range, Heal When Hurt, Retreat) is merged: a7121f40 and 35aab486. PlayMode was 133/133 and EditMode 204/204 then. It isn't play-tested yet (`verify-smart-ai.md` § H4).
 - The terrain session has since landed AI-adjacent edits. `FactionRegistrySystem.cs` and `BehaviorExecutionSystem.cs` filter `WithNone<AbstractSimulation>`, and `UnitBakingUtil.cs` bakes the abstract components. PlayMode was 139/139 after that. **Re-read those files before editing them.**
 - `ThrowAwarenessSystem` already owns Keep Range (`TacticsCooldown.keepRangeReadyAtSeconds`, fan, leash clamp). H5 renames it `RangedAttackAwarenessSystem` and keeps the `.meta` GUID (`git mv` both files).
 

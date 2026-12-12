@@ -5,7 +5,7 @@ Paste everything below the line into a fresh Claude Code session (Opus, this rep
 ---
 
 Continue `Vault/Specs/NaturalCliffs_System.md` as the orchestrator under its section 4 protocol.
-Waves 0-4 are committed (wave 4 = `6260ce9e`, pushed). Read the spec once (sections 0, 3, 4, 5, 7, 8, 9; the
+Waves 0-4 are committed (wave 4 = `ffef3826`, pushed). Read the spec once (sections 0, 3, 4, 5, 7, 8, 9; the
 2026-11-28 wave 4 log line is the state of the world); after that re-read only sections 0, 5 and 9. Protocol:
 - The orchestrator writes no feature code. Its own edits are one-liners and asset fields only.
 - Workers are `worker` / `model: sonnet`, at most 2 named files, 40-turn cap, briefs of 60 lines or fewer with
@@ -24,7 +24,7 @@ answered": run `Tools/devloop/unity_focus.ps1` and `unity_dialogs.ps1`, retry, a
 `safety_checks:false`. Still failing: ask the owner to restart the server from Unity's MCP window. Never kill the
 MCP server process (a peer session shares it).
 
-## 1. State at `6260ce9e`
+## 1. State at `ffef3826`
 - Tile rebuild 6.5 s (G2 target 2 s not met: biome mask 3.9 s, terraces 3.2 s, both serial on purpose,
   `AnimationCurve.Evaluate` is not thread-safe; see `ForEachRowInOrder` in `TerrainProceduralGenerator.cs`).
 - Low steps are 0.70 m in the mesh (M1, `TerraceTileMeshBuilder.LevelOffsetMetresAt`).

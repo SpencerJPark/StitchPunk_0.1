@@ -9,7 +9,7 @@ the last three entries here.
 Inputs gathered while writing the spec, so Phase 0 does not repeat them (re-verify before relying on any line):
 - Carpet today: two plant kinds, one material and one card array each, up to 400 chunks x 2 `Graphics.RenderMesh` calls.
   Meadow array 24 x 24 x 2 slices, wheat array 64 x 192 x 4 slices. `maxRingChunkCount` 400 is on the renderer, not tiered.
-- Trample: one 128 m mask at 512 texels since c88a9cec (interim; Ground Plants Phase 1 replaces it with two masks).
+- Trample: one 128 m mask at 512 texels since 26ba0b8b (interim; Ground Plants Phase 1 replaces it with two masks).
 - Terrain shaders: 18 in `Assets/Shaders/Terrain/`. The only texture array is `_CardShapes`. `PaintedGround` reads five layer
   textures as separate samplers plus fringe, cliff, macro, blend noise, margin cluster, edge band slab and talus, and the
   per-tile maps. `PaintedCliffFace` reads face atlas, rim transition, three rock relief maps, margin cluster, formation atlas
@@ -82,7 +82,7 @@ Next: Phase 1, Track A (A1 contract doc written; A2, A3, A5 code in progress on 
 
 ## Entry 2 (2026-12-05): Phase 1 done, Track A (art contract) merged on trunk
 
-**Built** (`Assets/_Scripts/Editor/Terrain/Art/`, commits a66c5865 and the A4 commit after it):
+**Built** (`Assets/_Scripts/Editor/Terrain/Art/`, commits 09e6b2e9 and the A4 commit after it):
 - A1 `Vault/Reference/Terrain/ArtContract.md`: the texture-kind rule, one sheet per slot, tool-owned data, what the checker says.
 - A2 `TerrainArtTemplateWriter`: one template PNG per slot in `Assets/Textures/Terrain/_Templates/` (size, channel legend with a
   labelled ramp per channel, row bands, cell numbers and example blobs, tiling edges marked). Written by the tool, never hand-kept.
@@ -137,7 +137,7 @@ How the parallel work actually ran: no gate broker was running and the offline g
 merging each branch into main, one at a time: offline gate, Editor compile, `ShaderUtil.GetShaderMessages`, fixtures, captures.
 All three branches compiled first time. Leads take 4 to 9 minutes each.
 
-**Track G, Ground Plants phases 1 and 2** (lead `tw-g1`, merge 72f8a80d, verified 41e9131b)
+**Track G, Ground Plants phases 1 and 2** (lead `tw-g1`, merge b80a4148, verified 7ae5241d)
 - Phase 1: close trample mask 64 m / 256 texels and far mask 256 m / 256 texels, both stepped, cross-faded in `StitchTrampleAt`.
 - Phase 2: `GroundPlantSet` (cap 16) with one atlas, rows carry `sliceStart`, slice counts and `uvScale`;
   `Assets/ScriptableObjects/Terrain/GroundPlantSet_Default.asset` built by `Stitch Punk/Terrain/Grass/Build Default Ground Plant
@@ -147,7 +147,7 @@ All three branches compiled first time. Leads take 4 to 9 minutes each.
   masks (fast press decays in 2 s, slow press holds: 0.69 at 4.5 s against 0.87 before, a different read-back window, not a look
   change). Not proven by capture: the 100 m trail in the far view (owner's eyes; the capture harness does not walk a line).
 
-**Track K1, ground layer array + colour** (lead `tw-k1`, merge 79469ccb, verified a953057c)
+**Track K1, ground layer array + colour** (lead `tw-k1`, merge 78cda2c4, verified 4d463151)
 - Bake set arrays now go through the importer: a PNG sheet with `TextureImporterShape.Texture2DArray`, so arrays are
   per-platform compressed. `PaintedGround` samples ONE array `_GroundLayers` (dirt, grass, forest, stone, special 1) in place of
   five textures; `TerrainPalette.groundLayerArray`; `TerrainPaletteGroundArray` bakes one set per palette.
@@ -165,7 +165,7 @@ All three branches compiled first time. Leads take 4 to 9 minutes each.
   `TerrainBakeSetBakerTests` 7 green after the round-trip test was rewritten to read the baked sheet from disk (its GPU read-back
   of a non-readable imported array failed silently).
 
-**Track L1, Look tab phases 1 and 2** (lead `tw-l1`, merge c643750b, verified 412c1147)
+**Track L1, Look tab phases 1 and 2** (lead `tw-l1`, merge 9a18f5b2, verified 12d6da51)
 - The tab: palette picker (follows the active tile), eight rows (five ground layers, cliff, edge fringe, edge tufts), detail
   cards (Texture through the art slot field with `Save template`, Size and colour, Plant), `TerrainLookApplier` (debounced,
   open tiles applied at once, closed tiles listed as stale and updated by one button), health rows with `Fix`, palette per tile
@@ -197,14 +197,14 @@ layer textures) and `tw-e1` (six old panels) ready to merge; then G phase 4 with
 
 ## Entry 4 (2026-12-05): Phase 3 merged (G phases 3-4 with the caravan rule, K2, E1, L2) and rail R1 started early
 
-**Ground Plants Phase 3** (lead `tw-g2`, verified 8c2ceedb): one carpet material; per-plant tables of length 16 indexed by plant
+**Ground Plants Phase 3** (lead `tw-g2`, verified b22f3baa): one carpet material; per-plant tables of length 16 indexed by plant
 id (`_StitchPlantSize`, `_StitchPlantPress`, `_StitchPlantPressLie`, `_StitchPlantAtlas`, `_StitchPlantTone*`); one index range
 and one `RenderMesh` per chunk. The ground still reads the legacy length-2 tone globals (until Phase 5).
 Counted (`32_trackG2/counters.txt`, GrassSandbox, PC tier): carpet SetPass 1 at default zoom (was 1) and 2 at far zoom (was 5);
 cards and triangles equal the Phase 0 baseline; wheat-edge and default pairs read as identical. A fixture written blind
 (`FillChunk_TwoPlantsInOneChunk...`) failed in Unity: the test's split column fell outside the chunk it filled; test fixed.
 
-**Ground Plants Phase 4 + GP-D9** (lead `tw-g3`, verified 7f31d948): `StitchPlantScale.hlsl` + C# mirror `GroundPlantScale`
+**Ground Plants Phase 4 + GP-D9** (lead `tw-g3`, verified a20382a6): `StitchPlantScale.hlsl` + C# mirror `GroundPlantScale`
 (`GroundPlantScaleTests`, 14 green with the placement fixtures); `farViewKeepShare` renamed `farViewPresence`, `farViewGrowth`
 deleted; chunk cap now `TerrainPlatformProfile.maxGrassRingChunkCount` (400 / 400 / 200).
 The caravan rule, measured in play (`33_trackG3_caravan/four_cases.txt`):
@@ -222,7 +222,7 @@ The caravan rule, measured in play (`33_trackG3_caravan/four_cases.txt`):
   On foot the close view is unchanged (same 16,655 cards as the baseline). Owner's eyes: whether the caravan close view now has
   the density he wants, and the far look (wheat 2.0x, grass 2.9x by the one rule).
 
-**K2** (lead `tw-k2`, verified 2c99f6bd): `PaintedCliffFace` samples one packed relief texture (`_RockReliefPacked`) in place of
+**K2** (lead `tw-k2`, verified dcca8a83): `PaintedCliffFace` samples one packed relief texture (`_RockReliefPacked`) in place of
 three; `TerrainPalette.ApplyToMaterial` no longer writes the five old layer textures and 158 ground materials were cleared of
 them; the far-view builder and the recreation scenes read layer art from the palette. Edges2 after K1 + K2 is pixel-identical
 to the pre-array look (mean 0.001 to 0.004 of 255): the K1 difference of 0.3 was the BC7 experiment, gone with DXT1.
@@ -232,14 +232,14 @@ relief path alone; the saving is two samplers and one 2048 x 1024 texture.
 on two or three samplers; packing them saves almost nothing and risks the ground look, which is the spec's rule for dropping a K
 task. Edge tufts joining the plant atlas (K4) needs the tuft mesh to carry plant ids; parked behind Ground Plants Phase 5.
 
-**E1** (lead `tw-e1`, verified 2c99f6bd): Decals, Props, Water, Generate, Nav and World on the shared skeleton (pane header with
+**E1** (lead `tw-e1`, verified dcca8a83): Decals, Props, Water, Generate, Nav and World on the shared skeleton (pane header with
 one primary action, cards, flat lists on the list surface, segmented controls for modes, kit empty states); new
 `TerrainUiLists.cs`. Captures `40_trackE1_760/` and `41_trackE1_380/`, read by the director: no clipped text at either width
 (R01), one primary per tab (R12), lists flat (R09), empty states designed (R13). Defects kept for the polish pass: the World
 map is wider than a 380 pt dock (scrolls sideways), Water's Create and Selected cards stack full-width buttons, the Props tab is
 titled "Scatter". Window: Features rail icon made monochrome, footer keeps the full line in a tooltip.
 
-**L2** (lead `tw-l2`, verified b2d85c5a): plants as rows of the world's plant set, `New plant` (name, grass-like or wheat-like,
+**L2** (lead `tw-l2`, verified 35926c98): plants as rows of the world's plant set, `New plant` (name, grass-like or wheat-like,
 drop sprites), plant detail (sprite strips that rebuild the atlas by themselves, size and density, tones, motion with `Blow`,
 far view), a plant picker on every ground layer with a rebake status row, wind and weather presets with live preview and `Use
 in this world`. 22 fixtures green. Captures `24_look_tab_L2/` (layer, plant, wind). Defects kept for the polish pass: two
@@ -247,7 +247,7 @@ plants named the same show twice with no way to tell them apart (sandbox and wor
 shows the raw enum name `PlantKindDefault`, preset rows show asset names (`Weather_Calm`), the wind row has an empty thumbnail.
 Not yet looked at: `Blow` in the Scene view, creating a plant from sprites end to end (the designer-guide rehearsal does both).
 
-**Rail R1, started ahead of its phase because it shares no files with Phases 3 and 4** (lead `tw-r1`, verified 93b01f1c):
+**Rail R1, started ahead of its phase because it shares no files with Phases 3 and 4** (lead `tw-r1`, verified 2aa89fc4):
 `TerrainRail` (same strip tool as roads and rivers), `TerrainRailProfile`, `TerrainRailConstraints` (too steep / too tight, in
 plain words, shown on the line and in the Roads tab's Rail mode), bed carved through the road bake, `TerrainRailStation`,
 rail graph with stations as nodes and `RailGraphQuery.TryFindRoute`, viaduct span planner. 39 fixtures green.

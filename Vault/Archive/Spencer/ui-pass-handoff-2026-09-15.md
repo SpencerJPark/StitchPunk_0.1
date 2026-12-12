@@ -1,6 +1,6 @@
 # Editor UI pass — handoff, 2026-09-15
 
-**Package:** `com.dotsanimationtoolkit` at **0.56.0**. **Trunk HEAD when this was written:** `3184a427`.
+**Package:** `com.dotsanimationtoolkit` at **0.56.0**. **Trunk HEAD when this was written:** `868f22f3`.
 **Binding law for this work, in this order:**
 
 1. `Vault/Claude/StyleGuideReferenceImage.png` — the owner's own capture of the rebuilt Ragdoll
@@ -13,20 +13,20 @@ live measurement, never from a worker's report alone.
 
 ## 1. What shipped
 
-A104 (the shared style layer) was built through `/worktree-run`, merged at `dbaf12c8` and closed at `77b0354c`.
+A104 (the shared style layer) was built through `/worktree-run`, merged at `039e4285` and closed at `5bf673ea`.
 Everything after that is direct restyle work on trunk, driven by the owner reviewing captures live.
 
 | Commit | What |
 |---|---|
-| `dbaf12c8` | A104 merged: tokens sheet, components sheet, `ToolkitChrome` builders, `PreviewSurfaceMaterialResolver`, `Conformance_J` |
-| `77b0354c` | A104 closed at 0.56.0 (CHANGELOG, package.json, pin, HANDOFF §4, roadmap, vault traps, style guide §5) |
-| `a3c55acd` | Owner's S5 answers: centred tab list, icon tabs when narrow, the first two-tone column |
-| `d3f39da8` | The owner's reference capture, tracked in the repo |
-| `d8965d80` | Flat rows in six lists, two-tone columns, coloured Health count, Ragdoll badges, real buttons, five empty states |
-| `f4c726c0` | Images list matched to Flipbooks, raised middle column, Flipbooks detail-pane card |
-| `305035f9` | Rigs chips, Materials card, Events footer |
-| `0f5d3c6c` | Rigs alignment, Materials orphan label removed |
-| `0d2d6b5f`, `3184a427` | The written record: what is done, and why Rigs needs a detail card |
+| `039e4285` | A104 merged: tokens sheet, components sheet, `ToolkitChrome` builders, `PreviewSurfaceMaterialResolver`, `Conformance_J` |
+| `5bf673ea` | A104 closed at 0.56.0 (CHANGELOG, package.json, pin, HANDOFF §4, roadmap, vault traps, style guide §5) |
+| `22710fc9` | Owner's S5 answers: centred tab list, icon tabs when narrow, the first two-tone column |
+| `4b37893c` | The owner's reference capture, tracked in the repo |
+| `b3fbe28f` | Flat rows in six lists, two-tone columns, coloured Health count, Ragdoll badges, real buttons, five empty states |
+| `dca1db74` | Images list matched to Flipbooks, raised middle column, Flipbooks detail-pane card |
+| `8ce2a88f` | Rigs chips, Materials card, Events footer |
+| `918ddb17` | Rigs alignment, Materials orphan label removed |
+| `3629c025`, `868f22f3` | The written record: what is done, and why Rigs needs a detail card |
 
 **Verified at every step:** compile clean, **EditMode 876 of 876**, zero colour literals in `ToolkitComponents.uss`.
 PlayMode was last run at the A104 close (285 of 285); nothing since touches runtime code.
@@ -54,7 +54,7 @@ In `Packages/com.dotsanimationtoolkit/Editor/ClipEditor/Shared/`:
 
 ## 3. The ranked list — all seven closed 2026-09-15 (A105)
 
-Commits `eb8869e3`, `2d841291`, `e46f7926`, `A105-4`. Compile clean and EditMode 876 of 876 at every gate.
+Commits `bc1aeac4`, `975748f0`, `7f8906e7`, `A105-4`. Compile clean and EditMode 876 of 876 at every gate.
 After-captures in `Library/UIAudit/after/`; `now/` is what they replaced.
 
 1. ~~Two-tone the six flat tabs.~~ Done. The Clip Editor's panes do not inset their children, so its lists needed a

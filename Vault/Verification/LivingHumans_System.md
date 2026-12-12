@@ -1,6 +1,6 @@
 # Living Humans — Design Spec (LH)
 
-> **Status:** 🔍 BUILT 2026-10-20 in 6 subagent waves (commits 1d1d1adb..7768b5e1); play checklist `verify-living-humans.md`. Build changes from the spec: the emote cull measures from the camera's ground focus, not the camera (LH-D9); `IntoxicationSystem` lives in `IntoxicationDecaySystem.cs` (Gotchas: Unity dropped the original file from compilation); pooled bodies reroll salted by time. Tuning notes after first watch: conversation mood is a ±0.15/beat random walk, so long friendly chats can drift grumpy (only temper starts an argument); the brawl victim doesn't fight back; LH-D18 cost not yet measured (game was paused). Owner product calls are LH-D1–LH-D4. Architecture calls LH-D5–LH-D18 were made under the delegated-architecture rule. All are settled; do not re-ask.
+> **Status:** 🔍 BUILT 2026-10-20 in 6 subagent waves (commits b3dc3207..d67d95c5); play checklist `verify-living-humans.md`. Build changes from the spec: the emote cull measures from the camera's ground focus, not the camera (LH-D9); `IntoxicationSystem` lives in `IntoxicationDecaySystem.cs` (Gotchas: Unity dropped the original file from compilation); pooled bodies reroll salted by time. Tuning notes after first watch: conversation mood is a ±0.15/beat random walk, so long friendly chats can drift grumpy (only temper starts an argument); the brawl victim doesn't fight back; LH-D18 cost not yet measured (game was paused). Owner product calls are LH-D1–LH-D4. Architecture calls LH-D5–LH-D18 were made under the delegated-architecture rule. All are settled; do not re-ask.
 > **Read first:** `Code/Systems_AI.md` (whole), `Code/RULES.md`, `Code/Gotchas.md`, `Plans/SmartHumanAI_System.md` §9 (SH-D1–D9), `Verification/AIFoundations_System.md` §2 (AF-D1: tiers are the only way to preempt).
 > **Relation to SmartHumanAI:** this is flavour that sits beside H4 (tactics), not a replacement for it. It touches different files except `ItemAwarenessSystem.cs` (LH-T3.2). If H4 is in flight, run T3.2 after it.
 
@@ -290,7 +290,7 @@ The orchestrator runs only these fixtures (lean test gate). Each must be watched
 - 40+ humans on screen: fewer emotes at once, no emote further than 35 m, no frame-time change beyond LH-D18.
 
 ## 8. Known limits (not blockers)
-- **No unit has toolkit animation data** (the MaleCitizen profile was deleted in c07dfd75). Drinking, punching, sway and passing out have no pose yet; the emotes carry the meaning. When the owner's animation profile lands, add `PlayAnimation` steps to these behaviours and a lie-down pose for PassOut.
+- **No unit has toolkit animation data** (the MaleCitizen profile was deleted in da3a2ed0). Drinking, punching, sway and passing out have no pose yet; the emotes carry the meaning. When the owner's animation profile lands, add `PlayAnimation` steps to these behaviours and a lie-down pose for PassOut.
 - The emote art is a placeholder until the owner replaces `EmoteAtlas.png`, keeping the same 4×4 layout and icon order as `EmoteIcon`.
 
 ## Open decisions

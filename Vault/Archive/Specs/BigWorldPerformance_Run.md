@@ -4,7 +4,7 @@ start prompt: Spencer/Prompt_BigWorld_Performance_Run.md
 ledger: Archive/Specs/BigWorldPerformance_Run_Ledger.md (append only; resume from its last two entries)
 parent spec: Specs/BigWorldTest_System.md (decisions BW-D1 to BW-D14; its section 9 is the baseline)
 captures: Captures/BigWorldPerf_<date>/NN_<what_it_shows>.png
-names verified against: main at 7c1660c1 (2026-12-06). If a name has drifted, grep and note it in the ledger.
+names verified against: main at 9f773584 (2026-12-06). If a name has drifted, grep and note it in the ledger.
 ---
 
 # Big World performance run

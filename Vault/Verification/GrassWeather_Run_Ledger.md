@@ -4,7 +4,7 @@ Spec: `GrassWeather_System.md`. Appended by the director after every phase and l
 
 ## 2026-12-02 Run start
 
-- Director session `stitch-punk-9d`, trunk at `5c375f90`.
+- Director session `stitch-punk-9d`, trunk at `4c79a2f9`.
 - Peers: `stitch-punk-90` (wrote the spec, idle, no conflict). It warned of a biome build session on `main`; none
   was listed by `ListAgents` at start. The Editor's play state and dirty scenes are checked before every reload.
 - Trunk carries a peer's staged and unstaged files: every commit of this run is a pathspec commit.
@@ -12,7 +12,7 @@ Spec: `GrassWeather_System.md`. Appended by the director after every phase and l
 
 ## 2026-12-02 P0 Spikes: exit
 
-Trunk `5c375f90`, no production code kept. One Sonnet `round-lead`, four Tier 2 agents. Spike folder deleted.
+Trunk `4c79a2f9`, no production code kept. One Sonnet `round-lead`, four Tier 2 agents. Spike folder deleted.
 Sheet kept at `Logs/GrassWeather/P0_S3_sheet.png` (not tracked).
 
 ### S1 Root lighting. Default: (a) vertex stage at the root.
@@ -63,7 +63,7 @@ Next: P1 weather seam in a worktree through `/worktree-run`.
 
 ## 2026-12-02 P1 Weather seam: merged, exit capture NOT obtained
 
-Branch `spec/grassweather-p1` at `60dcf79c`, fast-forwarded into `main` (owner approved a merge at every phase
+Branch `spec/grassweather-p1` at `da114c53`, fast-forwarded into `main` (owner approved a merge at every phase
 exit). Sonnet `spec-lead`, offline gate only (the stage has 225 dirty tracked files, so no broker gate).
 
 | Check | Result |
@@ -106,7 +106,7 @@ Next: P2 carpet in a worktree, with the S2 cover grid, the S3 ground tone overla
 P2 was split because the P1 lead ran to 145k tokens on five tasks: P2a data/placement/cover grid and P2b shaders
 in parallel worktrees, then P2c renderer + sandbox builder on top.
 
-**P2b shaders** `84bb606d` (fast-forward). `Painted/Grass`, `StitchGrassTones.hlsl`, the ground tone overlay in
+**P2b shaders** `e313f4e6` (fast-forward). `Painted/Grass`, `StitchGrassTones.hlsl`, the ground tone overlay in
 `PaintedGround`, and C8: clouds split into `StitchClouds.hlsl` and applied to the Cel unit includes and
 `PaintedStrategic` (closes P1's partial W3).
 - Unity: all 41 shaders under `Assets/Shaders` import with no errors; `Painted/Grass` found and supported.
@@ -118,7 +118,7 @@ in parallel worktrees, then P2c renderer + sandbox builder on top.
   w ground overlay strength). Strength 0 leaves the ground as it was.
 - Open: the ground overlay skips wall-foot and rim handling; cloud pattern may shift on the strategic proxy.
 
-**P2a data** `a52327e8` (rebased, fast-forward). Shape set + builder, `GrassCoverSettings`,
+**P2a data** `4054cebb` (rebased, fast-forward). Shape set + builder, `GrassCoverSettings`,
 `TerrainPaletteLayer.grassCover`, `GrassCardPlacement` + `FillChunkJob`, platform budgets, placeholder sprites
 with `CREDITS.md` (GW-Q4 default taken: committed).
 - Cover grid host chosen by the lead: `byte[] TerrainTileData.grassCoverCells`, 200 x 200 cells of 0.5 m, two
@@ -135,7 +135,7 @@ scene additively and save only what it creates.
 
 ## 2026-12-02 P2 exit: carpet visible in the sandbox in play mode
 
-P2c `39c00f8b` (renderer, chunk ring, sandbox builder, thinning test tightened), then two fix rounds on trunk
+P2c `b020f217` (renderer, chunk ring, sandbox builder, thinning test tightened), then two fix rounds on trunk
 (one `round-lead`, one direct Sonnet `worker`) before the builder produced a usable scene.
 
 | Check | Result |
@@ -385,7 +385,7 @@ Next: P4 trample in a worktree (`spec-lead`).
 ## 2026-12-02 Owner-requested road fix + P4 trample merged (P4 exit NOT met yet)
 
 **Roads (owner: "I can't stretch it; the one in the scene doesn't show up in road edit mode; I can't drag the
-squares").** Trunk, one `round-lead`, commit `78248330`. Not tested by anyone: the owner tries the drag.
+squares").** Trunk, one `round-lead`, commit `ddc1ce96`. Not tested by anyone: the owner tries the drag.
 - Probable cause of "cannot drag" (read, not reproduced): `HandleDrag` in `Editor/Terrain/Roads/TerrainRoadTool.cs`
   returned silently when `TryGroundUnderMouse` found no loaded tile heightmap under the ray. Drag now falls back to
   a horizontal plane at the knot's height; re-bake on mouse-up; no bake mid-drag.
@@ -397,7 +397,7 @@ squares").** Trunk, one `round-lead`, commit `78248330`. Not tested by anyone: t
 - Possible other drag-stealers if it still fails: `TerrainFeatureTool` with an area or path selected, the Terraces
   panel left enabled; tile subscenes must be open for the re-bake to run.
 
-**P4 trample** `spec/grassweather-p4` rebased and fast-forwarded (`6eb7af67`), Sonnet `spec-lead`, offline gate.
+**P4 trample** `spec/grassweather-p4` rebased and fast-forwarded (`ae35f02a`), Sonnet `spec-lead`, offline gate.
 - Unity compile clean; both field shaders import without errors.
 - Baking error found on first play: duplicate `GrassTrampleStamp` on the player (`UnitAuthoring` and
   `PlayerControllerAuthoring` both added it). Fixed by a worker: exactly one baker adds it per object.
@@ -421,11 +421,11 @@ Owner input (2026-12-02), in order:
 5. Open question to the owner, unanswered: what "leap" meant in "explore other options like leap".
 
 Built (all trunk, Sonnet leads/workers, offline gate; Editor checks by the director):
-- `af3b773a` Road tool: mirrored tangent handles, Ctrl-drag to break, double-click corner/smooth, drag a segment to
+- `c31b56d4` Road tool: mirrored tangent handles, Ctrl-drag to break, double-click corner/smooth, drag a segment to
   bend it, click the line to insert without changing shape. Roads were already `Spline`/`BezierKnot`. **No gesture
   has been tried by anyone but the owner.**
 - Cover grid margins: road 0 (5-probe test, about 0.25 m precision), water 0.5 m, cliffs by rock footprint.
-- `1682ae4e` Cliff rock footprint: cells within the rim cap width on top and lean + toe relief + foot skirt at the
+- `9eb98960` Cliff rock footprint: cells within the rim cap width on top and lean + toe relief + foot skirt at the
   foot are blocked, plus 0.25 m. Re-baked tile (0,0): 1,462 cells blocked by rock, 2,736 on plateau tops, 156 on
   the ramp, card height max 2.97. The earlier 0.5 m step test left a band too thin to cover the rock (regression
   from the "closer to cliffs" change).
@@ -438,11 +438,11 @@ Built (all trunk, Sonnet leads/workers, offline gate; Editor checks by the direc
   normal `EnsureTileData` path does write it); the builder now reports `tileCoordinatesDistinct` and errors if it
   is not the tile count. The plateau-top "PASS" in P3 rounds 8 and 9 was a misread: those tops had tone bands but
   no cards.
-- `f430f8e4` Rounder roads: the 2 m stair-steps came from `PaintedGround.shader:658-696` picking one of 16 edge
+- `4807e59e` Rounder roads: the 2 m stair-steps came from `PaintedGround.shader:658-696` picking one of 16 edge
   tiles per 2 m cell. Roads are now left out of the ground SDF and drawn from their own `Tile_x_z_RoadSdf.png`
   (smooth iso-line, procedural tuft strip along it), `TerrainRoadProfile.edgeWobbleMetres` 0.2. The tuft strip is
   not the atlas edge art, so it will not match other drawn edges exactly: owner to judge.
-- P5 code merged `0db6bebe`: one draw and material per plant kind, wheat shape set with a generated placeholder
+- P5 code merged `417ce8fb`: one draw and material per plant kind, wheat shape set with a generated placeholder
   stalk, trample recovery times from the covers, `BeginWheat`, `BeginBudget`, overdraw keyword, `GrassWheatSetup`
   (would change `Palette_Farmland.asset` only; **not run**).
 
@@ -477,7 +477,7 @@ flattened card is still" is unproven.
 Not done: clean P4 trample capture on open meadow (`BeginTrample` not rerun after the aim fix), wheat circle
 readability and hold time, `BeginBudget`, `GrassWheatSetup` (not run), P6 close.
 
-## 2026-12-02 P4 and P5 exit captures (after the hold-then-spring round, `716e189a`)
+## 2026-12-02 P4 and P5 exit captures (after the hold-then-spring round, `0b315994`)
 
 Changes: visual press = smoothstep(0, knee, stored) (`_PressKnee` wheat 0.3, grass 0.6); `_PressedHeightKeep` wheat
 0.35 -> 0.15; wheat `_PressShade` 0.82 -> 0.7; pushed decay seconds = recoverySeconds / (1 - knee) (wheat 128.6,

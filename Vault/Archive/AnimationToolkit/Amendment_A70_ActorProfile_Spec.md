@@ -313,28 +313,28 @@ None inside A70 — nothing here is visible. A71 carries the checkpoint.
 
 ## 7. Build log
 
-- **T1** (`ef73e2b2`) — `DirectionSlots` extracted verbatim as speced; `DirectionSetAsset` reduced
+- **T1** (`687a4f6c`) — `DirectionSlots` extracted verbatim as speced; `DirectionSetAsset` reduced
   to `{ slots }`. No drift.
-- **T2** (`7a482e8b`) — `AnimationNameRegistry` mirrors `TargetTagRegistry` end to end (provider,
+- **T2** (`dda7e5f5`) — `AnimationNameRegistry` mirrors `TargetTagRegistry` end to end (provider,
   `PersistVocabulary` branch, third settings page, `AnimNames` generation). No drift.
-- **T3** (`b6793413`) — `ActorProfileAsset`/`ActorLayerDefinition`/`ActorAnimationDefinition` with
+- **T3** (`0ab6e721`) — `ActorProfileAsset`/`ActorLayerDefinition`/`ActorAnimationDefinition` with
   `EnsureBookends()` and P1-P7 in `ActorProfileValidation`. No drift from §3.1/§3.8.
-- **T4** (`652a3460`) — `ActorProfileBlob`, `ActorProfileBuilder` (skips P2 at build, exactly as
+- **T4** (`885f323d`) — `ActorProfileBlob`, `ActorProfileBuilder` (skips P2 at build, exactly as
   §3.8 directs — no editor vocabulary access from Authoring), `ActorProfileApi.TryResolve`; the
   game's direction fold ported as `DirectionSlotsBlob.ResolveSlot`. No drift.
-- **T5** (`d8d55bf0`) — `ActorAuthoring` reduced to `profile` plus the presentation fields
+- **T5** (`02b4e746`) — `ActorAuthoring` reduced to `profile` plus the presentation fields
   (`sampleOverride`, `addDistanceLod`, `billboardMode`, `frozenYawDegrees`), matching decision
   A70-D4; `ActorBaker` sizes/seeds `PlaybackLayer` from the profile and adds `ActorProfile`/
   `ActorFacing`/`ActorRagdollRequest`. No drift.
-- **T6** (`aa9493ca`) — `PlayAnimation`/`StopAnimation` commands, `PlaybackLayer.animationKey`;
+- **T6** (`89b24e43`) — `PlayAnimation`/`StopAnimation` commands, `PlaybackLayer.animationKey`;
   `CommandApplySystem.ApplyPlayAnimation` also writes the at-play `ActorRagdollRequest`, which is
   where §3.5 already placed that responsibility. No drift.
-- **T7** (`90d314dd`) — `ActorFacingRepickSystem` swaps a directional entry's clip in place on
+- **T7** (`7404865a`) — `ActorFacingRepickSystem` swaps a directional entry's clip in place on
   facing change, no-ops when the resolved clip is unchanged (covers the Two-coverage-on-Six case).
   No drift from §3.4.
-- **T8** (`db038c86`) — `ActorRagdollTriggerSystem` honours at-play and at-event triggers, only
+- **T8** (`c9a23d90`) — `ActorRagdollTriggerSystem` honours at-play and at-event triggers, only
   where `RagdollActor` is present; `AnimEventOutput.animationKey` added. No drift from §3.5.
-- **T9** (`df44fa38`) — `CutsceneApi.TopLayer = byte.MaxValue`, resolved per bound actor to its last
+- **T9** (`319b1fe4`) — `CutsceneApi.TopLayer = byte.MaxValue`, resolved per bound actor to its last
   `PlaybackLayer`. Landed before T4 in commit order; no functional drift, sequencing only.
 - **T10** (this task) — docs/CHANGELOG/version only, run under an explicit "never call
   `mcp__UnityMCP__*`, never run tests" constraint. Consequently: the registry golden-hash

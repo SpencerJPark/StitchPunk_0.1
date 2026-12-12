@@ -4,7 +4,7 @@ Status 2026-12-05: CLOSED with its spec. Open gates carried to Verification/veri
 
 Append only. Spec: `WorldLook_WorldBuilder_Run.md`. After a context summary read spec sections 0-4 and the last three entries here.
 
-## Entry 0 (2026-11-29, start, base commit 8ec30a0a)
+## Entry 0 (2026-11-29, start, base commit c89059e7)
 
 **Phase:** 0 (harness), not started. Peer `stitch-punk-b0` idle; working on main.
 
@@ -768,7 +768,7 @@ is on the south and east only). (B) builder: D-43. Then three verifiers.
 
 ## Entry 22 (2026-11-29, Phase 1 round 19: layer colours, margin exposure gate, join rule reverted) — to verifiers
 
-**Changed.** Builder: round 18's stacked-wall join rule REVERTED (byte-identical to before 2f3d0870). Cause of its failure, by
+**Changed.** Builder: round 18's stacked-wall join rule REVERTED (byte-identical to before 20b6d31b). Cause of its failure, by
 reading: outlines are clipped into 1 m pieces, so the tall wall's end landed on a piece BOUNDARY of the lower wall, the rule only
 matched ends inside a piece, never ran, and the end tapered to zero (the 0.914 m). Fixture renamed `StackedWallEndSeamIsKnown`
 (documents the seam; a retry must place the end at a non-integer x). `EdgeRecreationScenes.cs`: `AverageLayerTextureColour` averages
@@ -933,7 +933,7 @@ mass hash), rows 30 -> 21, column spacing 0.12-1.2 m.
 **Result (director's look, `Captures/WorldLook_Round22/geometry_closeup_ref_above_ours.png`):** worse than round 21. The
 vertical columns are gone; the wall is a few huge inflated cushions with soft shading bands across them; the shader's crevice
 lines do not show at all. Cost still 3-5x over: 375-824 ms per tile, 70k-95k wall vertices.
-**Reverted:** `TerrainSurfaceTileMeshBuilder.cs`, its tests and `PaintedCliffFace.shader` restored to commit 70599241 (round 21),
+**Reverted:** `TerrainSurfaceTileMeshBuilder.cs`, its tests and `PaintedCliffFace.shader` restored to commit df5dfda7 (round 21),
 the best state so far. Round 22's captures are kept as the record.
 
 **Why three geometry passes have not produced rock:** the shape is being specified in words to a lead, built from stacked noise
@@ -1200,7 +1200,7 @@ cameras no gap or separate sheet shows at the rim. Not rebuilt on this: Edges1, 
 
 ## Entry 36 (2026-11-29, round 38: OWNER ACCEPTS EDGES2; Edges1 and Edges3 rebuilt on the same generator)
 
-**Owner on round 37:** "this looks beautiful!!", "I would call edge2 perfectly where I want it". Edges2 at round 37 (16b34a6e) is
+**Owner on round 37:** "this looks beautiful!!", "I would call edge2 perfectly where I want it". Edges2 at round 37 (80ddf86d) is
 the cliff standard. Asked for one rebuild of the other two scenes "to see if it captures it correctly". No code change this round.
 
 **My look (`Captures/WorldLook_Round38/`, top view + low side view each):**
@@ -1249,7 +1249,7 @@ mound and the wall's foot take the face colour and the face's own lighting.
 **Owner:** `Spencer/Prompt_WorldGeneration_NextSteps.md` (archived), then "get as far as you can into building out the gen tools", "commit
 when it feels right", "feel free to remove old specs". No look change was made; the cliff standard was only checked.
 
-**Built (commits f74e2791, dd97cafe).** Landform planner, river to the world's edge with a valley, rock-bank channels that follow
+**Built (commits 38adee63, e60dcbc3).** Landform planner, river to the world's edge with a valley, rock-bank channels that follow
 the river, plateau-owned top paint, water masks in hollows, scatter clearances, outline cache, plateau brush that makes objects.
 Details and traps: `Code/Terrain.md`, "World generation".
 

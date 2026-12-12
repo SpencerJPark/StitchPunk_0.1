@@ -1,6 +1,6 @@
 # Grass Carpet + Weather Seam
 
-Status: ✅ spec ready, not built. Written 2026-12-02 at commit `fcd9aac0`.
+Status: ✅ spec ready, not built. Written 2026-12-02 at commit `83b8d47e`.
 Run prompt: `Vault/Spencer/Prompt_GrassWeather_Run.md`. Ledger (created by the run): `Verification/GrassWeather_Run_Ledger.md`.
 
 ## 0. Context

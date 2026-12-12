@@ -3,7 +3,7 @@ status: SPEC written 2026-12-06 with the owner away. Phase 0 (build the world as
 source: Raw/TenByTenWorld_ZoomTest_2026-12-06.md (the owner's words)
 builds on: Archive/Specs/TerrainWorkbench_Run_Ledger.md entry 11 (state of the terrain tools), Code/Terrain.md
 captures: Captures/BigWorldTest_<date>/NN_<what_it_shows>.png
-names verified against: main at b32a70f7 (2026-12-06). If a name has drifted, grep and note it in the log.
+names verified against: main at 99d2e0e4 (2026-12-06). If a name has drifted, grep and note it in the log.
 ---
 
 # Big World Test: a world you can zoom all the way out of and never see the edge

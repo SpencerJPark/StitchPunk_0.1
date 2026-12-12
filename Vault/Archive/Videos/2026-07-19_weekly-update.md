@@ -1,7 +1,7 @@
 ---
 tags: [video, devlog, draft]
 related: "[[Marketing/Strategy]]"
-source: commits d86b402..2827675 (2026-07-05 → 2026-07-15)
+source: commits 432468f..04b2886 (2026-07-05 → 2026-07-15)
 ---
 
 # Every citizen gets their own look — and stops costing me frames when you look away

@@ -251,7 +251,7 @@ MC-Q4 grade preset moves to the biome in Phase 4. MC-Q5 shape by rule, dressing 
 - Final report to the owner: the final sheets, every decision taken in place of an owner call (from the ledger),
   what was not verified in play, and anything that still differs from the references by the director's own harsh look.
 
-## 9. State at the start of this run (commit 0f5d6ceb)
+## 9. State at the start of this run (commit 640bfed9)
 
 - **Built in rounds 19-20:** per-tile wall field (`BakeWallFieldPixels`, `_WallFieldTex`, `SampleWallField`); formation
   scales shoulder 1, skirt 0, relief 0.25; ledge shade off; rim and foot dab spill that thins with depth; Edges1 slab

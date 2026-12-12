@@ -934,7 +934,7 @@ Any system that wants a unit dead **without** the live ragdoll must remove the q
 `DeathJob` runs on `Dead`. A test or tool must also enable `Dead`.
 
 ### Turning one main-thread sync point into a job moves the wait, it does not remove it (2026-12-08)
-The benchmark build agreed with the Editor (ledger entry 19), so the four conversions were reverted; they are in commit `bf4bb93c` for the day the whole chain is converted.
+The benchmark build agreed with the Editor (ledger entry 19), so the four conversions were reverted; they are in commit `46f56289` for the day the whole chain is converted.
 `PlayerMoveSystem`, `PlayerBodyBlockSystem`, `WorkstationMountPinSystem` and `ItemAttachSystem` became jobs and dropped out of the profile, and the frame stayed the same: the next system that touched `Movement` / `LocalTransform` on the main thread took the whole wait (`FlowFieldFollowerSystem`, `SetupUnitMoverDefaultPositionSystem`, `ThrownItemSystem`, each near zero before). Follow a chain to its end before expecting a gain, and re-measure after each link.
 - Measure: `ProfilerCaptureJobWaitReport.WriteReport(rawPath)` from `execute_code` on a profiler `.raw` (the benchmark's, or one recorded in play with `Profiler.logFile` + `enableBinaryLog`). It writes `<capture>_job_waits.tsv`, wait and total per system.
 - A `ProfilerRecorder` found by marker name can pick a dead handle: `ProfilerRecorderHandle.GetAvailable` returned 37 handles for 24 system marker names in the Editor. Record every handle with the name and add them up.

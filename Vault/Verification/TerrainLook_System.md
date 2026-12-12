@@ -2,7 +2,7 @@
 status: BUILT in the Terrain Workbench run 2026-12-05: Look tab phases L1 and L2, menu clean-up (E4), biome noise bands (B1) with a meadow test biome. Not built: Apply to biome. Owner checks in verify-terrain-look.md. TL-Q3, TL-Q5, TL-Q6 stayed on their defaults.
 read first: Packages/com.dotsanimationtoolkit/Documentation~/EditorStyleGuide.md (R01-R22); Specs/TerrainEditorRedesign_System.md (TE-D1 to TE-D10); Specs/WorldBuilder_System.md (B7); Code/Terrain.md
 captures: Captures/TerrainLook_<date>/NN_<what_it_shows>.png
-names verified against: main at c88a9cec (2026-12-05). If a name has drifted, grep and note it in the log at the bottom.
+names verified against: main at 26ba0b8b (2026-12-05). If a name has drifted, grep and note it in the log at the bottom.
 ---
 
 # Terrain Look: swap the art from inside the editor, without AI
