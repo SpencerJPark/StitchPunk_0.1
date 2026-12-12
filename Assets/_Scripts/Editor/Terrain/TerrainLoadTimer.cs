@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Diagnostics;
+using Unity.Entities;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -15,6 +16,14 @@ public static class TerrainLoadTimer
     static string sceneOpenName;
     static Stopwatch domainReloadStopwatch;
 
+    // "Ground ready" window: from a trigger until every closed tile is open or preview-loaded (the number the owner waits on).
+    static Stopwatch groundReadyStopwatch;
+    static string groundReadyTrigger;
+    static bool strategicGateLoggedThisWindow;
+    static bool strategicReadyLoggedThisWindow;
+    static int worldUpdatesThisWindow;
+    static uint lastSeenGlobalSystemVersion;
+
     public static bool Enabled
     {
         get { return EditorPrefs.GetBool(ENABLED_PREF_KEY, false); }
@@ -25,12 +34,20 @@ public static class TerrainLoadTimer
     {
         // Static constructors run right after a domain reload, so this stopwatch measures reload -> first update.
         domainReloadStopwatch = Stopwatch.StartNew();
+        BeginGroundReadyWindow("domain reload");
         EditorApplication.update += LogFirstUpdateAfterEvents;
+        EditorApplication.update += CountWorldUpdatesInGroundReadyWindow;
+        EditorApplication.playModeStateChanged += (PlayModeStateChange change) =>
+        {
+            if (change == PlayModeStateChange.EnteredEditMode) BeginGroundReadyWindow("play exit");
+            if (change == PlayModeStateChange.ExitingEditMode) groundReadyStopwatch = null;
+        };
         EditorSceneManager.sceneOpened += (Scene openedScene, OpenSceneMode openMode) =>
         {
             if (openMode != OpenSceneMode.Single) return;
             sceneOpenName = openedScene.name;
             sceneOpenStopwatch = Stopwatch.StartNew();
+            BeginGroundReadyWindow("scene open " + openedScene.name);
         };
     }
 
@@ -46,6 +63,56 @@ public static class TerrainLoadTimer
             Record("scene open " + sceneOpenName, sceneOpenStopwatch.Elapsed.TotalMilliseconds);
             sceneOpenStopwatch = null;
         }
+    }
+
+    public static void BeginGroundReadyWindow(string trigger)
+    {
+        groundReadyStopwatch = Stopwatch.StartNew();
+        groundReadyTrigger = trigger;
+        strategicGateLoggedThisWindow = false;
+        strategicReadyLoggedThisWindow = false;
+        worldUpdatesThisWindow = 0;
+    }
+
+    // Counts editor ticks in which the edit-mode world ran at least one system (its global system version moved).
+    static void CountWorldUpdatesInGroundReadyWindow()
+    {
+        if (groundReadyStopwatch == null) return;
+        World world = World.DefaultGameObjectInjectionWorld;
+        if (world == null || !world.IsCreated) return;
+        uint globalSystemVersion = world.EntityManager.GlobalSystemVersion;
+        if (globalSystemVersion == lastSeenGlobalSystemVersion) return;
+        lastSeenGlobalSystemVersion = globalSystemVersion;
+        worldUpdatesThisWindow++;
+    }
+
+    public static void RecordTileLoaded(string tileName, double requestToLoadedMilliseconds, float distanceToCameraMetres)
+    {
+        Record("tile " + tileName + " (" + distanceToCameraMetres.ToString("F0") + " m from camera)", requestToLoadedMilliseconds);
+    }
+
+    public static void RecordStrategicGateTimedOut()
+    {
+        if (groundReadyStopwatch == null || strategicGateLoggedThisWindow) return;
+        strategicGateLoggedThisWindow = true;
+        Record("stand-in gate timed out " + groundReadyTrigger, groundReadyStopwatch.Elapsed.TotalMilliseconds);
+    }
+
+    public static void RecordStrategicChunksLoaded()
+    {
+        if (groundReadyStopwatch == null || strategicReadyLoggedThisWindow) return;
+        strategicReadyLoggedThisWindow = true;
+        Record("stand-in ready " + groundReadyTrigger, groundReadyStopwatch.Elapsed.TotalMilliseconds);
+    }
+
+    public static void ReportGroundReadyState(bool anyWantedTileNotLoaded, int tileCount)
+    {
+        if (groundReadyStopwatch == null || anyWantedTileNotLoaded) return;
+        double elapsedMilliseconds = groundReadyStopwatch.Elapsed.TotalMilliseconds;
+        groundReadyStopwatch = null;
+        if (!Enabled || tileCount == 0) return;
+        UnityEngine.Debug.Log("[TerrainLoad] ground ready " + groundReadyTrigger + " " + elapsedMilliseconds.ToString("F0")
+            + " ms tiles=" + tileCount + " updates=" + worldUpdatesThisWindow);
     }
 
     public static Stopwatch Start()

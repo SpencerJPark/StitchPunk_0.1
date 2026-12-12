@@ -7,7 +7,7 @@ area: code
 
 # Terrain Editor Streaming — spec
 
-Status 2026-12-12: specced from a read-only audit, not built. Follows `TerrainLoadTime_System.md` (pass 1, 2026-11-26),
+Status 2026-12-12: ES0 T0.1, ES1 T1.1-T1.2 and ES2 T2.1-T2.4 built and measured the same day (§10). Play exit and scene open now meet A2; recompile (27.8 s) and cold (229 s) do not, so ES4 and ES6 are triggered, plus the new F10. T1.3 owner look still open. Follows `TerrainLoadTime_System.md` (pass 1, 2026-11-26),
 which cut opening a world from 5+ minutes to 360 ms *to the first editor frame*. That number never covered the wait that
 matters now: **time until the ground is actually drawn.** Editor-only work. Nothing in Play mode or the shipped game may
 change (ES-D4).
@@ -48,6 +48,8 @@ from blank each time.** Tiles the user had open are reopened by `TerrainOpenTile
 | F8 | **A stand-in for unloaded tiles already exists, but only in Play mode.** `PaintedGround`'s `_StrategicProxy` path fills any tile that `_TerrainTileResidency` marks not resident (`StrategicStandInFillsTile`, `PaintedGround.shader:290-310`). The only writer is `TerrainTileResidencyShaderSystem`, a game system that does not run in edit mode. With no texture published (`_TerrainTileResidencyGrid.z == 0`), the stand-in follows `_StrategicLayerFade` only, which is 0 in edit mode, so nothing fills the holes. The four `Strategic_*` chunk subscenes of `_BigWorld` are among its 5 auto-load subscenes, so they are already loaded in edit mode. | `TerrainTileResidencyShaderSystem.cs`; `_BigWorld.unity` (`AutoLoadScene: 1` ×5) |
 | F9 | Domain reload itself takes a median of **22.6 s** (27 reloads in the two logs, max 41 s). In one breakdown, `ProcessInitializeOnLoadAttributes` took 5.4 s and `AwakeInstancesAfterBackupRestoration` 3.3 s. Terrain owns 22 of the project's 58 `[InitializeOnLoad]` classes and 34 `[ExecuteAlways]` MonoBehaviours. Not measured per class. During a reload the Editor is frozen, which the owner may also read as "white". | `grep "Domain Reload Profiling" Logs/Editor*.log` |
 
+| F10 | **The `_BigWorld` main scene itself takes 6.7 s to load** (`EditorSceneManager.OpenScene`, measured 2026-12-12; TerrainWorld 0.38 s), and the Play-exit restore of it shows `Integration: 9619 ms` in `Editor.log`. The Scene view is white for that whole time and no edit-mode code can draw: `ExitingPlayMode` → `EnteredEditMode` took 10.4 s. The scene holds 126 `SubScene`, 129 `TerrainPlateau`, 157 `TerrainGeneratedMarker`, 55 `SplineContainer`. *Hypothesis: per-object `OnEnable` (SubScene scene-entity setup, terrain `[ExecuteAlways]` + `TerrainRebakeGate.RememberSerializedState`) dominates; not profiled.* Fold into ES6. | `Captures/TerrainEditorStreaming_2026-12-12/04`, `06`, `07` (white, inside the exit gap) vs `05` (stand-in up) |
+
 What pass 1 already fixed and must stay fixed: no rebake from loading (`TerrainRebakeGate`), the open-tile list changes
 only on user action, `[BakingVersion]` on every baker. Read `Terrain.md` "Startup rebake gate" before touching any of it.
 
@@ -64,7 +66,10 @@ only on user action, `[BakingVersion]` on every baker. Read `Terrain.md` "Startu
   more async imports. Nearest means the tile centre from the coordinate parsed from the SubScene name (`Tile_x_z` →
   `TerrainTile.CenterOfTile`), measured against the Scene camera on XZ. A tile past the timeout keeps its request, goes to
   the back of the queue, and is re-asked later. It logs once, with its `SceneSystem.GetSceneStreamingState` and whether its
-  import artifact exists yet.
+  import artifact exists yet. **Settled 2026-12-12: 4** (the recommendation). Built: the artifact check is the scene entity's
+  `ResolvedSectionEntity` count, because the artifact lookup is internal to Entities. Built addition: once every missing
+  tile has timed out 3 times, ticking drops from every update to the 0.25 s poll, so one broken tile cannot pin the Editor
+  at a repaint per update forever (it is still re-asked).
 - **ES-D4 Editor only.** No file under `Assets/_Scripts/Systems/`, `Components/`, `Authoring/` or `Assets/Shaders/`
   changes in ES0-ES3. `TerrainTileResidencyShaderSystem` keeps owning the globals in Play. Edit mode writes them only
   while `!EditorApplication.isPlayingOrWillChangePlaymode`, and clears them on `ExitingEditMode`.
@@ -77,8 +82,8 @@ only on user action, `[BakingVersion]` on every baker. Read `Terrain.md` "Startu
   goes ahead it needs the 2026-11-11 equivalence check (physics ray against `TerrainTileHeightField` at about 3,000 points,
   seams included, under 1 cm).
 - **ES-D7 Strategic first.** Tile requests wait until every auto-loaded `Strategic_*` subscene reports loaded, or 5 s
-  pass, so the stand-in is not starved by tiles competing for the one-section-per-update move ← DECISION: keep, or let
-  tiles start at once?
+  pass, so the stand-in is not starved by tiles competing for the one-section-per-update move. **Settled 2026-12-12:
+  keep** (the recommendation).
 
 ## 5. Skills Needed
 
@@ -116,7 +121,7 @@ every number is meaningless (F5).
 
 ### ES0 — Baseline (parent only, needs the Editor) ⏸ numbers recorded before ES1
 
-- [ ] T0.1 `TerrainLoadTimer`: add `BeginGroundReadyWindow(string trigger)`, called on domain reload (existing static
+- [x] T0.1 `TerrainLoadTimer`: add `BeginGroundReadyWindow(string trigger)`, called on domain reload (existing static
   ctor), `EnteredEditMode` and single-mode `sceneOpened`. Add `RecordTileLoaded(string tileName, double requestToLoadedMs)`.
   Each window closes when no wanted tile remains and logs `[TerrainLoad] ground ready <trigger> <ms> tiles=<n> updates=<world updates>`.
   Count world updates with `World.DefaultGameObjectInjectionWorld.Time.ElapsedTime` / a frame counter read each editor
@@ -131,14 +136,14 @@ every number is meaningless (F5).
 
 ### ES1 — Never white
 
-- [ ] T1.1 [parallel-safe with T2.1] `TerrainEditorTileResidency` (static, `[InitializeOnLoad]`, `#if UNITY_EDITOR`):
+- [x] T1.1 [parallel-safe with T2.1] `TerrainEditorTileResidency` (static, `[InitializeOnLoad]`, `#if UNITY_EDITOR`):
   `Publish(IReadOnlyCollection<Vector2Int> allTiles, ISet<Vector2Int> drawnTiles)` builds or resizes one
   `Texture2D(R8, linear, point, clamp, HideFlags.DontSave)` the way `TerrainTileResidencyShaderSystem.CreateResidencyTexture`
   does (cells with no tile start at 255), uploads only on change, and sets `_TerrainTileResidency` /
   `_TerrainTileResidencyGrid`. `Clear()` sets the grid to `Vector4.zero` and destroys the texture with `DestroyImmediate`.
   It is called on `ExitingEditMode`, on `beforeAssemblyReload`, and when the open scene has no `Tile_*` subscenes. It
   never writes while `isPlayingOrWillChangePlaymode`.
-- [ ] T1.2 Preview calls `Publish` every poll with every `Tile_*` coordinate, and as drawn the tiles that are open
+- [x] T1.2 Preview calls `Publish` every poll with every `Tile_*` coordinate, and as drawn the tiles that are open
   (`EditingScene.isLoaded`) or preview-loaded.
 - [ ] T1.3 ⏸ owner checkpoint. Capture the Scene view of `_BigWorld` 0.5 s, 3 s and 10 s after leaving Play
   (`ScreenCapture` / `Tools/devloop/unity_capture.ps1`, unfocused). Expected: no white hole at 3 s, coarse ground where
@@ -148,22 +153,22 @@ every number is meaningless (F5).
 
 ### ES2 — Scheduler
 
-- [ ] T2.1 [parallel-safe with T1.1] `TerrainClosedTilePreviewQueue` (pure C#, no `UnityEditor`): construct with
+- [x] T2.1 [parallel-safe with T1.1] `TerrainClosedTilePreviewQueue` (pure C#, no `UnityEditor`): construct with
   `maxInFlight`, `timeoutSeconds`. Members: `SetWanted(IEnumerable<(Hash128 guid, Vector2Int coordinate)>)`,
   `IReadOnlyList<Hash128> TakeTilesToRequest(Vector2 cameraXZ, double now)` (nearest centre first, fills free slots),
   `MarkLoaded(Hash128)`, `IReadOnlyList<Hash128> TakeTimedOut(double now)` (moves them to the back, still wanted, never
   dropped), `bool AnyWantedNotLoaded`, `static bool TryParseTileCoordinateFromName(string, out Vector2Int)`.
-- [ ] T2.2 Fixture `TerrainClosedTilePreviewQueueTests` (EditMode, `Assets/_Scripts/Tests/Terrain/`):
+- [x] T2.2 Fixture `TerrainClosedTilePreviewQueueTests` (EditMode, `Assets/_Scripts/Tests/Terrain/`):
   `NearestTileCentreIsRequestedFirst` (fails on today's origin-distance rule: build the old rule's distances and assert
   they tie), `NeverMoreThanMaxInFlight`, `TimedOutTileIsRequestedAgainAfterTheOthers` (fails on today's
   `requestedSceneGuids` rule), `ParsesNegativeCoordinates` (`Tile_-5_-3`). Revert-to-fail each per root `CLAUDE.md`; delete
   any that pass both ways.
-- [ ] T2.3 Rewire `TerrainClosedTilePreview.PollWhileEditing` onto the queue. Keep everything the current file gets right:
+- [x] T2.3 Rewire `TerrainClosedTilePreview.PollWhileEditing` onto the queue. Keep everything the current file gets right:
   re-ask an in-flight tile until `SceneSystem.IsSceneLoaded` (the post-reload trap), forget on world sequence change,
   forget a tile once it is opened for edit, keep the menu toggle `Stitch Punk/Terrain/Dev/Preview Closed Tiles`. Ticking
   per ES-D2: `QueuePlayerLoopUpdate()` + `SceneView.RepaintAll()` every update while `AnyWantedNotLoaded`, nothing once
   all have loaded. ES-D7 gate on `Strategic_*` subscenes. Timeout log per ES-D3, once per tile per window.
-- [ ] T2.4 Re-measure T0.2 (a)-(c) warm, and the cold run. Record in §10.
+- [x] T2.4 Re-measure T0.2 (a)-(c) warm, and the cold run. Record in §10.
 
 ### ES3 — Cold-cache warm-up (only if T2.4 cold > A3)
 
@@ -171,8 +176,7 @@ every number is meaningless (F5).
   `EntityScenesPaths.GetSubSceneArtifactHash(..., ImportMode.Asynchronous)` is `internal`
   (`Unity.Scenes/EntityScenesPaths.cs:67`), so either call it through reflection with a loud failure if the signature
   drifts, or rely on ES-D3's in-flight requests (each one triggers an async import) and raise `maxInFlight` while
-  artifacts are missing ← DECISION: reflection warm-up, or a bigger in-flight cap while cold? Recommend the cap: no
-  internal API.
+  artifacts are missing. **Settled 2026-12-12: the bigger cap** (no internal API), built only if T2.4 cold misses A3.
 
 ### ES4 — Cheaper tile import (only if ES-D6 says so)
 
@@ -222,10 +226,42 @@ every number is meaningless (F5).
 
 - 2026-12-12 Spec written from the audit (findings F1-F9). Unity MCP was refused this session, so there is no live
   measurement yet; ES0 is the first job. Owner answers: §1.
+- 2026-12-12 Built ES0 T0.1, ES1 T1.1-T1.2, ES2 T2.1-T2.3. Fixture 4/4, each test revert-to-fail checked (distance sort
+  removed, slot check removed, timed-out tiles never re-asked, `NumberStyles.None`: all four failed, then green again).
+  **Baseline (T0.2):** no live old-code run. The Editor compiled the new code on its first focus. The baseline is the
+  old-code log: every TerrainWorld tile timed out on every reload (F5), about 8 min serial.
+  **Two traps found while measuring, both fixed in the preview:**
+  (1) After a reload, every request made before a scene's sections resolve is lost. That includes the
+  auto-loaded `Strategic_*` chunks' own requests, so the stand-in never streamed in until something re-asked. The
+  preview now re-asks them every poll until loaded.
+  (2) An unfocused Editor ignores `QueuePlayerLoopUpdate`, so nothing streamed while the owner was tabbed away. The
+  preview now calls `World.Update()` itself when `!InternalEditorUtility.isApplicationActive`. Running 8 updates per call
+  inside a 20 ms budget made no difference (27.4 s vs 28.7 s), so it is back to one per call.
+  **Numbers (T2.4), Editor unfocused + `BackgroundEditorPump`, times after the Editor's first frame:**
+  - TerrainWorld (49 tiles), recompile, warm: stand-in 4.0 s, all tiles 7.7 s, 0 timeouts, strictly nearest first.
+  - `_BigWorld` (121), recompile, warm: stand-in 7.9 s (A1 miss), all tiles 27.8 s (A2 miss). Reload itself
+    13.5-14.2 s. Median 0.65 s per tile with 4 in flight. Every tile is deserialized from disk again after a domain
+    reload, about 0.2 s of main-thread work each; tick count is not the limit. ES4 territory.
+  - `_BigWorld`, Play exit: stand-in 0.26-0.97 s after `EnteredEditMode`, all tiles 8.4-10.8 s (A2 met). Before
+    `EnteredEditMode`, Unity spends 10.4 s restoring the scene with the Scene view white (F10), so A1 fails on Play
+    exit for a reason outside the preview.
+  - `_BigWorld`, scene reopen: stand-in 0.56 s, all tiles 11.0 s (A2 met), after a 6.7 s blocking `OpenScene` (F10).
+  - `_BigWorld` cold (today's PlayerCombat `[BakingVersion]` bumps): all tiles 229 s (A3 miss). 125 subscene imports,
+    mean 3.5 s, 443 s of worker time on **2** import workers (not the 4 F6 assumed). Entities queues every subscene's
+    import in hierarchy order as soon as the scene opens, so nearest-first cannot reorder imports: a tile 100 m away
+    waited 99 s. Every tile with an artifact loaded in about 260 ms. The import worker count is an Editor
+    Preferences setting (Asset Pipeline), so it is the owner's call; doubling it should roughly halve cold.
+  - A4 met (0 abandoned; 67 cold timeouts all arrived later). A5 met. A6: no file outside `Editor/`, `Tests/`,
+    `Vault/` changed (BigWorldCostProbe Play check not run). A7: the new fixture is green; the other Terrain fixtures
+    were not re-run (no shared code touched).
+  - Captures `Captures/TerrainEditorStreaming_2026-12-12/`: `03` = every closed tile unloaded, stand-in alone covers
+    the view (ES1 works); `05` = after a Play exit, ground up.
+  **Next, per ES-D6:** ES4 (per-tile load cost: the 43 MB `Tile_-5_-3` class of tiles), ES6 + F10 (scene load and
+  reload share). ES3 is moot: Entities already requests every import at once.
 
 ## Open decisions
 
-- [ ] ES-D3 in-flight cap: 4 (recommended) or all wanted tiles at once.
+- [x] ES-D3 in-flight cap: 4.
 - [ ] ES-D6 heightfield ground collider: only if ES4 shows the cook dominates, and then only with the equivalence check.
-- [ ] ES-D7 hold tile requests until the strategic chunks are loaded (recommended) or start at once.
-- [ ] T3.1 cold warm-up: bigger in-flight cap (recommended) or reflection into `EntityScenesPaths`.
+- [x] ES-D7 hold tile requests until the strategic chunks are loaded (or 5 s).
+- [x] T3.1 cold warm-up: bigger in-flight cap, only if needed.
