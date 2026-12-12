@@ -1,6 +1,6 @@
 ---
 title: Verify Player Combat
-status: awaiting Editor pass + play-test
+status: awaiting rebake + play-test
 created: 2026-12-12
 area: Player, Combat
 ---
@@ -9,10 +9,10 @@ area: Player, Combat
 Confirm the Player Combat build (spec: [PlayerCombat_System.md](PlayerCombat_System.md), commits `fac61e15` … `347cf7f0`) plays as designed. Unity MCP was down for the whole build: everything passed the offline `devloop.py gate game` and lint, and two read-only reviews per phase, but **nothing has been compiled by the Editor, Burst-checked, baked, tested or played yet.** Controls: [Controls_Guide.md](../Design/Controls_Guide.md).
 
 ## Setup (once, in the Editor)
-- [ ] Let the Editor recompile; `Console` shows no `error CS`/`BC####`. Commit any `.meta` files Unity generated for new scripts.
-- [ ] Run **Stitch Punk > Content > Player Combat > Create Attack And Item Assets**. Its log line reports the eight sword/gun AttackSOs, `Bread.asset` fixed, `Blunderbuss.asset` created and added to `_ItemLibrary`, player gun fields set on 3 items, and `PlayerUnit.prefab` health set to 6.
+- [x] Let the Editor recompile; `Console` shows no `error CS`/`BC####`. Commit any `.meta` files Unity generated for new scripts. (2026-12-12, `b237d080`)
+- [x] Run **Stitch Punk > Content > Player Combat > Create Attack And Item Assets**. Its log line reports the eight sword/gun AttackSOs, `Bread.asset` fixed, `Blunderbuss.asset` created and added to `_ItemLibrary`, player gun fields set on 3 items, and `PlayerUnit.prefab` health set to 6.
 - [ ] Rebake: reopen the subscenes (or enter Play). Bumped bakers: `PlayerControllerAuthoring` 5, `HealthAuthoring` 2, `AttackLibraryAuthoring` 2, `WorkstationAuthoring` 3, `ItemLibraryBakingSystem` 3.
-- [ ] Test Runner, EditMode: `PlayerCombatRulesTests` all pass.
+- [x] Test Runner, EditMode: `PlayerCombatRulesTests` all pass. (15/15, 2026-12-12)
 
 ## Scene: `Assets/Scenes/CampLoop.unity`
 
