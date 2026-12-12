@@ -39,7 +39,7 @@ Index of what the Terrain Workbench run left for the owner (run spec: [TerrainWo
 - [ ] Carpet draw cost: 1 to 2 SetPass, triangles up to about 373 k on PC at far zoom.
 
 ## Fourth sitting, 2026-12-06 (ledger entry 10; captures 90_ to 95_)
-- [ ] Biome borders: open `Assets/Scenes/BiomeWorld.unity`, play, zoom out. Forest, meadow, grassland and farmland should meet on lobed lines, not on straight tile edges (`93_biome_border_probe/world_before_left_after_right.png`). Faint straight tone steps between two green biomes may remain: say if they bother you.
+- [ ] Biome borders: open `Assets/Scenes/Sandbox/BiomeWorld.unity`, play, zoom out. Forest, meadow, grassland and farmland should meet on lobed lines, not on straight tile edges (`93_biome_border_probe/world_before_left_after_right.png`). Faint straight tone steps between two green biomes may remain: say if they bother you.
 - [ ] Known and still open: from far, the farmland's gold wheat still ends on straight tile edges although the ground under it crosses the seam (`95_biomeworld_rebuilt_sitting4/far_view_in_play.png`).
 - [ ] A tile shows at most two neighbouring biomes; a third is drawn with the first one's ground. Look at a three-biome corner.
 - [ ] Edge pairs: guide Job 9 by hand (Look tab, Edge pairs, Save template, draw, drop the sheet, Bake again). The placeholder template gives straight chamfers (`91_edge_pair_overrides/stone_patch_default_left_baked_template_right.png`); real art is yours to draw.

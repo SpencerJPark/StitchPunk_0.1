@@ -87,7 +87,7 @@ public static class TerrainRandomWorldBuilder
     // A second target for trying generation changes: a build deletes its target's folder, and RandomWorld holds the owner's hand edits.
     public static readonly TerrainTestWorldBuilder.TerrainWorldBuildTarget BiomeWorldTarget = new TerrainTestWorldBuilder.TerrainWorldBuildTarget
     {
-        scenePath = "Assets/Scenes/BiomeWorld.unity",
+        scenePath = "Assets/Scenes/Sandbox/BiomeWorld.unity",
         tileFolder = "Assets/Terrain/BiomeWorld",
         subSceneName = "BiomeWorld_Sub",
         subScenePath = "Assets/Scenes/SubScenes/BiomeWorld_Sub.unity",

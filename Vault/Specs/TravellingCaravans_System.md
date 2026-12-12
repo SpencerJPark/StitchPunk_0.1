@@ -172,7 +172,7 @@ Changes to existing systems:
 
 ## 6. File manifest
 
-New: `Components/Structures/TravellingCaravanComponents.cs`, `Data/Enums/TravellingCaravanEnums.cs`, `Authoring/Buildings/TravellingCaravanAuthoring.cs`, `Authoring/Buildings/CaravanStopZoneAuthoring.cs`, `Authoring/Buildings/TravellingCaravanSettingsAuthoring.cs`, `Utils/CaravanRoadFollowMath.cs` (pure steering and braking maths, tested), the seven systems above, `Editor/Content/CaravanRoadsTestSceneBuilder.cs`, `Tests/CaravanRoadFollowMathTests.cs`, `Tests/PlayMode/TravellingCaravanTests.cs`, `Prefabs/Vehicles/TravellerCaravanSim.prefab`, `ScriptableObjects/Vehicles/TravellerCaravan.asset`, `Scenes/CaravanRoads.unity` + `SubScenes/CaravanRoads_Sub.unity`.
+New: `Components/Structures/TravellingCaravanComponents.cs`, `Data/Enums/TravellingCaravanEnums.cs`, `Authoring/Buildings/TravellingCaravanAuthoring.cs`, `Authoring/Buildings/CaravanStopZoneAuthoring.cs`, `Authoring/Buildings/TravellingCaravanSettingsAuthoring.cs`, `Utils/Economy/CaravanRoadFollowMath.cs` (pure steering and braking maths, tested), the seven systems above, `Editor/Content/CaravanRoadsTestSceneBuilder.cs`, `Tests/CaravanRoadFollowMathTests.cs`, `Tests/PlayMode/TravellingCaravanTests.cs`, `Prefabs/Vehicles/TravellerCaravanSim.prefab`, `ScriptableObjects/Vehicles/TravellerCaravan.asset`, `Scenes/CaravanRoads.unity` + `SubScenes/CaravanRoads_Sub.unity`.
 
 Edited: `CaravanDriveSystem.cs`, `CaravanCrashSystem.cs`, `CaravanBoardSystem.cs`, `SystemGroups.cs`, `VehicleType.cs`, the citizen prefab (size tag), and whichever workstation systems need a guard.
 

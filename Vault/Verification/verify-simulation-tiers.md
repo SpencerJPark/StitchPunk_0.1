@@ -17,7 +17,7 @@ What was checked when it was built:
 
 ## Before you start
 
-- [ ] Open **`Assets/Scenes/MarketStreet.unity`** and enter Play. (After a test run the Editor sits on a temporary `InitTestScene…`; reload the scene first.) The first Play after pulling re-imports every subscene; give it a few minutes.
+- [ ] Open **`Assets/Scenes/Sandbox/MarketStreet.unity`** and enter Play. (After a test run the Editor sits on a temporary `InitTestScene…`; reload the scene first.) The first Play after pulling re-imports every subscene; give it a few minutes.
 - [ ] A day lasts 4 real minutes here. The scene is rebuilt at any time with **Stitch Punk > Content > Build Market Street Test Scene**.
 - [ ] **Stitch Punk > Diagnostics > Toggle Simulation Tier Markers** draws a post above every unit (green Full, yellow Puppet, grey Crowd) and logs the three counts once a second. The posts are debug lines: switch **Gizmos** on in the Game view to see them.
 - [ ] The stalls, doors, gates, benches and the table are placeholder cubes; nobody plays a clip at them yet.

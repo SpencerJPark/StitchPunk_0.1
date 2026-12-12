@@ -78,7 +78,7 @@ activePriority, and `pending*` mirrors (incl. pendingTargetPosition/pendingHasTa
    `BehaviorSO.minimumInterruptPriority` (AF-D5; player orders ignore it); `BehaviorInterruptSystem`
    performs the swap same-frame. **Tiers are the only preemption path** (owner, AF-D1) — a better
    same-tier option waits for the live behaviour to finish.
-5. Every StateMachine start/pending/swap/idle write goes through `Utils/StateMachineTransitions.cs`
+5. Every StateMachine start/pending/swap/idle write goes through `Utils/AI/StateMachineTransitions.cs`
    (AF-D13) — WinnerSelection, SocialResponse, BehaviorInterrupt, the Complete phase and arbitration.
    A new StateMachine field gets reset there, nowhere else.
 
@@ -87,7 +87,7 @@ activePriority, and `pending*` mirrors (incl. pendingTargetPosition/pendingHasTa
 - **Derived, never stored:** `TargetOccupancySystem` (awareness OrderFirst) rebuilds the `TargetOccupancy`
   singleton each frame — target → every unit whose StateMachine active OR pending target is it. Nothing
   releases a reservation: a unit that finishes, is interrupted, dies or retargets drops out next frame.
-- **Capacity** (`Utils/TargetReservationUtils.cs`): an `Interaction` uses its `InteractionSO.maxOccupants`
+- **Capacity** (`Utils/AI/TargetReservationUtils.cs`): an `Interaction` uses its `InteractionSO.maxOccupants`
   (0 = unlimited, for shared spots; an ActionType with no InteractionSO bakes 0) **only for units whose
   action equals the interaction's action** (Sitting on a chair). An `Item` holds 1; anything else is never
   reserved. Extend capacity rules there only (attack tokens would go here).
@@ -291,16 +291,16 @@ WaitForClipFinished(Action) → RequestPickup → StopAnimation`) → item gets 
 | `Systems/ActionSelectionSystemGroup/WinnerSelectionSystem.cs` | winner → StateMachine |
 | `Systems/ActionSelectionSystemGroup/TargetReservationSystem.cs` | exclusive-target arbitration |
 | `Systems/UtilityAISystemGroup/UtilityAwarenessSystemGroup/TargetOccupancySystem.cs` | occupancy singleton |
-| `Utils/StateMachineTransitions.cs`, `Utils/TargetReservationUtils.cs`, `Data/Enums/AIPriorityTier.cs` | transitions, capacity rules, tier ladder |
+| `Utils/AI/StateMachineTransitions.cs`, `Utils/AI/TargetReservationUtils.cs`, `Data/Enums/AIPriorityTier.cs` | transitions, capacity rules, tier ladder |
 | `Systems/StateMachineSystemGroup/ActionExecutionSystemGroup/BehaviorExecutionSystem.cs` | command interpreter |
 | `Systems/StateMachineSystemGroup/ActionExecutionSystemGroup/BehaviorInterruptSystem.cs` | teardown/preemption |
 | `Systems/MinionActionSelectionSystemGroup/MinionActionSelectionSystem.cs` | player orders |
 | `Systems/MinionActionSelectionSystemGroup/MinionSelfDefenceAwarenessSystem.cs` | minion self-defence when uncommanded |
 | `Systems/ItemSystemGroup/ItemEquipSystemGroup/ItemConsumeSystem.cs` | consumable branch |
-| `Utils/BrainBlobUtils.cs`, `Utils/BehaviorQualifiers.cs`, `Utils/AIUtils.cs` | helpers |
+| `Utils/AI/BrainBlobUtils.cs`, `Utils/AI/BehaviorQualifiers.cs`, `Utils/AI/AIUtils.cs` | helpers |
 | `Utils/BehaviorCommands/*.cs` | per-family command handlers + `BehaviorCommandContext` (2026-08-29 split) |
-| `Utils/UnitStateLookups.cs` | awareness `{LocalTransform, Dead}` bundle (2026-11-13). Use `TryGetTransformUnlessDead` (no `Dead` counts as live) or `TryGetTransformIfAlive` (strict: Flee and SelfDefence); never swap them. Interaction, Navigation, GuardPost and ThreatDecay keep raw lookups. |
-| `Utils/BehaviorCommandCatalog.cs` | `IsImplemented`/`IsBlocking` — the one source of truth both bake validation and the interpreter consult |
+| `Utils/AI/UnitStateLookups.cs` | awareness `{LocalTransform, Dead}` bundle (2026-11-13). Use `TryGetTransformUnlessDead` (no `Dead` counts as live) or `TryGetTransformIfAlive` (strict: Flee and SelfDefence); never swap them. Interaction, Navigation, GuardPost and ThreatDecay keep raw lookups. |
+| `Utils/AI/BehaviorCommandCatalog.cs` | `IsImplemented`/`IsBlocking` — the one source of truth both bake validation and the interpreter consult |
 | `Data/SOs/BehaviorSO.cs`, `Data/SOs/UtilityActionSO.cs`, `Data/SOs/BrainSO.cs` | authoring SOs |
 | `Tests/PlayMode/BehaviorExecutionSystemTests.cs` | first PlayMode World fixture over the interpreter — command-index progression |
 
@@ -350,7 +350,7 @@ Backquote debug panel → "Unit inspector" toggle (off by default). Click a unit
 
 ## Simulation tiers, population and mobs (2026-12-08)
 
-Spec and build log: `Verification/SimulationTiers_Build.md` (section 9 is the as-built record), design `SimulationTiers_System.md`, owner checks `verify-simulation-tiers.md`. Test scene `Scenes/MarketStreet.unity`.
+Spec and build log: `Verification/SimulationTiers_Build.md` (section 9 is the as-built record), design `SimulationTiers_System.md`, owner checks `verify-simulation-tiers.md`. Test scene `Scenes/Sandbox/MarketStreet.unity`.
 
 - **Three tiers on every brain unit** (`UnitSimulationTier.current`): Full (today's AI), Puppet (same brain, `ThinkRate.interval` raised to `puppetThinkIntervalSeconds`), Crowd (`UtilityBrain` off, enableable `CrowdAgent` on). `SimulationTierAssignmentSystem` (`TerrainSystemGroup`, after `AbstractArrivalSystem`) decides from distance to the focus and `SimulationViewState.strategicMix01` (written by `StrategicRigDriver`). The focus is the `TerrainNavFocus` entity, else the `Player`: only terrain worlds bake a nav focus.
 - **Full is a budget, not a count:** `maximumFullBrainCost` spent by `SimulationTierRules.BrainCostWeight` (the brain's `totalConsiderationCount` over the library's largest, baked by `BrainLibraryBakingSystem`). A citizen weighs 0.84 (21 of the Bandit's 25), so 40 buys 47 citizens.

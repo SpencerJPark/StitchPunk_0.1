@@ -12,7 +12,7 @@ namespace StitchPunk.Editor.Diagnostics
     public static class BenchmarkPlayerBuild
     {
         private const string BuildFolderArgument = "-benchmarkBuildFolder";
-        private const string BenchmarkScenePath = "Assets/Scenes/_BigWorld.unity";
+        private const string BenchmarkScenePath = "Assets/Scenes/Sandbox/_BigWorld.unity";
 
         public static void BuildFromCommandLine()
         {

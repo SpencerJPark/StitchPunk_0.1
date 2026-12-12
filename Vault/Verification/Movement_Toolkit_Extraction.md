@@ -56,7 +56,7 @@ polish pass (no Samples~, no store docs, no perf rewrite). ← DECISION
 
 - **In:** `PathRequest` (enableable) + `PathfindingAgent` on an entity, set via a static
   `MovementAPI` (today `AIUtils.BeginPathRequest` / `HaltPathing`,
-  `Assets/_Scripts/Utils/AIUtils.cs:98-118` — these two move into the package; `AIUtils`
+  `Assets/_Scripts/Utils/AI/AIUtils.cs:98-118` — these two move into the package; `AIUtils`
   keeps thin forwarding wrappers until game call sites are migrated, then the wrappers die).
   Any system may also write `Movement.targetPosition` directly (that is how
   `PlayerMoveSystem` works and it stays supported).

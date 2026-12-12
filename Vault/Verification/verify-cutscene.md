@@ -12,7 +12,7 @@ Watch the acceptance cutscene play in the Editor and confirm every host contract
 watched in this project. If any step fails, the failing spec's own §7 log gets the entry and G3 waits.
 
 **Where the content is:** `Assets/ScriptableObjects/Cutscenes/RendezvousAndDepart.asset`, staged in
-`Assets/Scenes/SubScenes/DOTSTestScene.unity` (opened through `Assets/Scenes/TestArea.unity`, the
+`Assets/Scenes/SubScenes/DOTSTestScene.unity` (opened through `Assets/Scenes/Sandbox/TestArea.unity`, the
 scene that actually has a Play button — the subscene alone has no camera/managers). The debug trigger
 lives on `Managers/CutsceneDebug` in TestArea.
 

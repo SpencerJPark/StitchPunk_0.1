@@ -229,7 +229,7 @@ bool hasLivingPersonality; float temper, temperVariance, vice, viceVariance, hum
 |---|---|---|---|
 | T1.1 | Haiku | `Data/Enums/AiEnums.cs`, `Data/Enums/EmoteEnums.cs` (new) | §4 enum appends exactly, at the end of each enum |
 | T1.2 | Sonnet | `Components/AI/UtilityAiComponents.cs`, `Components/AI/CrowdLifeComponents.cs` (new) | §4 structs exactly; field-order comments only where non-obvious |
-| T1.3 | Sonnet | `Data/SOs/UnitSO.cs`, `Utils/UnitBakingUtil.cs` | Add the §4 UnitSO fields. Delete `System.Random` and the unused wanderlust/gluttony rolls. Write six `PersonalityAttributes` entries (`baseValue`, `variance`, `value = baseValue`). When `hasLivingPersonality`, add `PersonalityRollPending` (enabled), `EmoteState`, `Conversation` (disabled) and `Intoxication` (disabled), and append a `Vice` `Motivation`. |
+| T1.3 | Sonnet | `Data/SOs/UnitSO.cs`, `Utils/Presentation/UnitBakingUtil.cs` | Add the §4 UnitSO fields. Delete `System.Random` and the unused wanderlust/gluttony rolls. Write six `PersonalityAttributes` entries (`baseValue`, `variance`, `value = baseValue`). When `hasLivingPersonality`, add `PersonalityRollPending` (enabled), `EmoteState`, `Conversation` (disabled) and `Intoxication` (disabled), and append a `Vice` `Motivation`. |
 **Gate:** orchestrator `refresh_unity`, then gate Data, Components, Utils.
 
 ### Wave 2 — core logic *(6 workers, parallel)*

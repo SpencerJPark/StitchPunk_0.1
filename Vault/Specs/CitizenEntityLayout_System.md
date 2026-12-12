@@ -28,7 +28,7 @@ No game code is written by this plan. Nothing here is built.
 
 ## 3. What a citizen is today
 
-Measured 2026-12-07 in `Assets/Scenes/TestArea.unity`, Play mode, one baked merged citizen. Entity names are
+Measured 2026-12-07 in `Assets/Scenes/Sandbox/TestArea.unity`, Play mode, one baked merged citizen. Entity names are
 blank in Play mode, so the name column is matched from components and child counts against the prefab tree; the
 two rows marked (inferred) are the least certain. Phase 0 replaces this table with a dump tool's output.
 

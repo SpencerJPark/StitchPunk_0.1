@@ -8,7 +8,7 @@ The world runs on **necromancy-based engineering** — "stitched together tech."
 
 ## Folder → context note
 
-Notes live in `Vault/Code/` and are named after the folder: `Authoring`, `Components`, `Systems`, `Data`, `Core`, `MonoBehaviours`, `Editor`, `Shaders`, plus `RULES` (hard conventions), `Contracts` (cross-feature request/event index), and `Gotchas` (silent-failure traps). Anything under `Systems/` not listed below reads `Systems.md`.
+Notes live in `Vault/Code/` and are named after the folder: `Authoring`, `Components`, `Systems`, `Data`, `Core`, `MonoBehaviours`, `Editor`, `Shaders`, `Utils`, plus `RULES` (hard conventions), `Contracts` (cross-feature request/event index), and `Gotchas` (silent-failure traps). Anything under `Systems/` not listed below reads `Systems.md`.
 
 | Area | Note |
 |---|---|

@@ -5,9 +5,12 @@ related: "[[RULES]], [[Shaders]], [[Data]], [[Systems_Animation]]"
 
 # _Scripts/Editor — Editor Tooling
 
-Everything in `Assets/_Scripts/Editor/` compiles into **`StitchPunk.Editor.asmdef`**
-(references `Unity.Entities`, `Unity.Entities.Hybrid`, `Unity.Mathematics`,
-`Unity.Collections`, `StitchPunk.Data`, `StitchPunk.Components`, `UnityEditor.UI`).
+`Assets/_Scripts/Editor/` compiles into **`StitchPunk.Editor`**, except `Editor/Terrain/`, which is its own
+**`StitchPunk.Editor.Terrain`** (split 2026-12-12: same references, no dependency either way, so terrain
+tooling edits recompile only that assembly). Keep it that way: terrain tools must not call into the rest of
+Editor, and the rest must not call terrain. `StitchPunk.Tests` references both by GUID. A new top-level
+Editor feature with as much code as Terrain gets its own asmdef the same way (and a row in
+`Tools/devloop/devloop_tools/packages.py` so the gate knows it).
 
 The asmdef does **not** restrict platforms, so **every file here must be wrapped in
 `#if UNITY_EDITOR … #endif`**. Forgetting the guard breaks player builds with

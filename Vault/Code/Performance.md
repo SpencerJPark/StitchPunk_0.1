@@ -17,7 +17,7 @@ Traps that cost time on the first run:
 
 ## 2026-12-08 — MarketStreet, an angry mob at 40, 100 and 150
 
-Setup: `Scenes/MarketStreet.unity` in Play, Editor in the background, 19 workers, safety checks on. About 50 townspeople besides the mob. The mob was formed by setting the district's outrage by hand; members are on the `MobMember` brain (3 considerations, weight 0.1) and all Full. 90 to 230 frames a row.
+Setup: `Scenes/Sandbox/MarketStreet.unity` in Play, Editor in the background, 19 workers, safety checks on. About 50 townspeople besides the mob. The mob was formed by setting the district's outrage by hand; members are on the `MobMember` brain (3 considerations, weight 0.1) and all Full. 90 to 230 frames a row.
 
 | Mob size | `PlayerLoop` | `SimulationSystemGroup` (main thread) | Thirteen AI jobs | `AStarPathJob` | `MovementSystemGroup` (main thread) |
 |---|---|---|---|---|---|
@@ -51,7 +51,7 @@ What it shows:
 
 ## 2026-12-08 — TestArea, 300 cloned citizens, normal and far view (Simulation Tiers Wave 0)
 
-Setup: `Scenes/TestArea.unity` in Play mode, Editor in the background (never focused, `BackgroundEditorPump`), 19 job workers, safety checks on. 298 `EntityManager.Instantiate` clones of one baked MaleCitizen in a 25-wide grid 1.5 m apart beside the player, 300 enabled `UtilityBrain`, 4,449 entities. Normal view is 320 frames, far view (`StrategicZoomState.Mix01` = 1) is 39 frames. Job rows are summed over worker threads; group rows are main-thread time only, which hides the jobs.
+Setup: `Scenes/Sandbox/TestArea.unity` in Play mode, Editor in the background (never focused, `BackgroundEditorPump`), 19 job workers, safety checks on. 298 `EntityManager.Instantiate` clones of one baked MaleCitizen in a 25-wide grid 1.5 m apart beside the player, 300 enabled `UtilityBrain`, 4,449 entities. Normal view is 320 frames, far view (`StrategicZoomState.Mix01` = 1) is 39 frames. Job rows are summed over worker threads; group rows are main-thread time only, which hides the jobs.
 
 | Marker (ms a frame) | Mix01 0 | Mix01 1 |
 |---|---|---|

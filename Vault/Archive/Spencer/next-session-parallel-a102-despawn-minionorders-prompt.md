@@ -15,7 +15,7 @@ Why these three: `Code_Audit_2026-09.md` §5 items 1 and 2. A102 is the only thi
 hard-coded `MeleeSingle` order breaks on the first ranged minion). Zombie Conversion is already built through phase 1
 and is not in this batch. The three touch disjoint files: `a102` edits only package tests, `Vault/Archive/AnimationToolkit/`,
 `Samples~` and `Documentation~`; `despawn` edits `Components/Spawners`, `Data/Enums`, `Authoring/`,
-`Systems/DespawnSystemGroup/`, `Tests/PlayMode/`; `minion-orders` edits `Utils/AIUtils.cs`, `Utils/UnitBakingUtil.cs`,
+`Systems/DespawnSystemGroup/`, `Tests/PlayMode/`; `minion-orders` edits `Utils/AI/AIUtils.cs`, `Utils/Presentation/UnitBakingUtil.cs`,
 `Components/Player/`, `Systems/MinionActionSelectionSystemGroup/`, `MonoBehaviours/Managers/UnitSelectionManager.cs`,
 `Tests/`. The three vault notes both game leads touch (`Systems.md`, `Components.md`, `Contracts.md`) are the one
 expected merge conflict — take both sides.

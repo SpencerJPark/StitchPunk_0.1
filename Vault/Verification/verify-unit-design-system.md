@@ -49,7 +49,7 @@ Spec: [`../Claude/Plans/UnitDesign_System.md`](../Claude/Plans/UnitDesign_System
 
 Files (all committed this round):
 - `Assets/_Scripts/Components/Units/DesignComponents.cs` — `DesignPart`, `DesignRange`, `DesignSlot`, `PersistedDesign` (`IPersist`), `ChangeDesignRequest`.
-- `Assets/_Scripts/Utils/DesignApplyUtil.cs` — `ApplySlot` + `UpsertSlot` (shared by apply + change systems).
+- `Assets/_Scripts/Utils/Presentation/DesignApplyUtil.cs` — `ApplySlot` + `UpsertSlot` (shared by apply + change systems).
 - `Assets/_Scripts/Authoring/Units/DesignAuthoring.cs` — MonoBehaviour + Baker.
 - `Assets/_Scripts/Systems/LateSimulationSystemGroup/SpawnInitSystemGroup/DesignRandomizeSystem.cs`, `DesignApplySystem.cs`.
 - `Assets/_Scripts/Systems/DesignSystemGroup/DesignChangeSystem.cs` + `DesignSystemGroup` in `Assets/_Scripts/Systems/SystemGroups.cs`.

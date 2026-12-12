@@ -199,7 +199,7 @@ zoom-out (judge the look), zoom strip (no new pop), ledger row. Stop a lever whe
   a `SessionState` key. Do not rebuild `_BigWorld` unless a lever changes baked data; re-bake only what changed
   (`TerrainStrategicBaker.RebakeStrategicLayerOfOpenWorldReport()` for the stand-in).
 - If `_BigWorld` is missing (it is git-ignored): build it from `execute_code` with a `TerrainTestWorldBuilder.TerrainWorldBuildTarget`
-  (scene `Assets/Scenes/_BigWorld.unity`, folder `Assets/Terrain/_BigWorld`, subscene `_BigWorld_Sub` at
+  (scene `Assets/Scenes/Sandbox/_BigWorld.unity`, folder `Assets/Terrain/_BigWorld`, subscene `_BigWorld_Sub` at
   `Assets/Scenes/SubScenes/_BigWorld_Sub.unity`) and `TerrainRandomWorldBuilder.BuildWorldOfBiomes(target, 11, 20261206, null)`.
 - The zoomed-out view runs at 4 x time scale; a paused game runs no fixed step, so nothing streams while paused.
 - Entities Graphics: a renderer toggled from a script does not reach subscene batches; a material property set on a shared

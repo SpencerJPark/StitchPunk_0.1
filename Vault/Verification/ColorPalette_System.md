@@ -227,7 +227,7 @@ In the existing `hasRenderer` block (next to the `BodyPartTint` add): also `AddC
 - `Assets/_Scripts/Components/Units/DesignComponents.cs` — `ChangeDesignRequest.paletteRemaps/.colorOverrides`
 - `Assets/_Scripts/Components/Animation/AnimationComponents.cs` — `BodyPartSecondaryTint`, `BodyPartTertiaryTint`
 - `Assets/_Scripts/Authoring/Units/BodyPartAuthoring.cs` — bake the two new tints
-- `Assets/_Scripts/Utils/DesignApplyUtil.cs` — resolve/upsert helpers + `ApplyDesign` colour fan-out
+- `Assets/_Scripts/Utils/Presentation/DesignApplyUtil.cs` — resolve/upsert helpers + `ApplyDesign` colour fan-out
 - `Assets/_Scripts/Systems/SpawnInitSystemGroup/DesignRandomizeSystem.cs` — colour roll
 - `Assets/_Scripts/Systems/SpawnInitSystemGroup/DesignApplySystem.cs` — lookups + blob wiring
 - `Assets/_Scripts/Systems/DesignSystemGroup/DesignChangeSystem.cs` — remap/override upserts + wiring

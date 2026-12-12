@@ -12,7 +12,7 @@ Inconclusive) and the ramp hole check (10 ramps, 0 holes) are green; the last lo
 `Captures/NaturalCliffs_2026-11-27/sheet_05_round2.png`. This list covers what only the owner's eye or Play can show.
 
 ## Setup
-- [ ] Open `Assets/Scenes/RandomWorld.unity` (3 x 3 tiles). Enter Play once so the tile subscenes rebake.
+- [ ] Open `Assets/Scenes/Sandbox/RandomWorld.unity` (3 x 3 tiles). Enter Play once so the tile subscenes rebake.
 
 ## Look (gameplay camera, then zoomed in)
 - [ ] **Cliff profile (A4):** on a tall cliff, top to bottom: ragged biome edge, light lip, bright rim line, dark cracked face,

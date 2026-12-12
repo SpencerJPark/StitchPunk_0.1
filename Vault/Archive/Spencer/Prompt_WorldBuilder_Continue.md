@@ -12,7 +12,7 @@ Read the spec's Log at the bottom first, then `Vault/Code/Terrain.md`, section "
 - Biomes exist: `TerrainBiome` assets (Forest, Grassland, Farmland) in `Assets/Terrain/Biomes/`, a fifth ground layer (`Special1`, the
   wheat, laid as straight-edged fields), `TerrainBiomeLookup.BiomeAt`, per-biome ground, landforms and scatter, a biome border drawn
   inside a tile, and a cliff tint per biome that blends across the border (B6).
-- They are tried in `Assets/Scenes/BiomeWorld.unity` (`TerrainRandomWorldBuilder.BuildBiomeWorld(3, 20261132)`, 70 to 100 s). That scene
+- They are tried in `Assets/Scenes/Sandbox/BiomeWorld.unity` (`TerrainRandomWorldBuilder.BuildBiomeWorld(3, 20261132)`, 70 to 100 s). That scene
   and `Assets/Terrain/BiomeWorld` are NOT committed, and hold a test mesa (`BorderTestMesa`) on the Forest / Farmland border.
 - My answers so far: Grassland, Forest and the border are accepted; the border stays a recolour; RandomWorld is not rebuilt (every
   world scene is throwaway, but do not commit or discard any world's assets or `Assets/Terrain/Strategic` without asking me); cliff

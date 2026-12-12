@@ -4,7 +4,7 @@ Spec: `Specs/FeaturePlacement_System.md`. FP-1 does not start until you have don
 
 ## Before you start
 - Restart the Editor once if the console shows `Burst internal compiler error ... Error while hashing`. That is the old Burst cache fault, not this change.
-- Open `Assets/Scenes/TerrainWorld.unity` and make sure the tile subscenes are open (they reopen themselves for about 10 s after a load).
+- Open `Assets/Scenes/Sandbox/TerrainWorld.unity` and make sure the tile subscenes are open (they reopen themselves for about 10 s after a load).
 - Keep the Terrain Editor docked as a tab next to the Inspector, as you normally have it.
 
 ## Steps

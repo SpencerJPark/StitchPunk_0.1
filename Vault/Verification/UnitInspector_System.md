@@ -62,7 +62,7 @@ All names final. Verify real signatures in `Library/PackageCache` and the compon
 | ID | Files | Brief | Gate | Par |
 |---|---|---|---|---|
 | UN-1 | `Components/Debug/DebugWatchedUnit.cs`, `Components/Debug/DecisionHistory.cs` | `DebugWatchedUnit : IComponentData { Entity unit; }`; `DecisionHistoryEntry : IBufferElementData { double worldSeconds; ActionType fromAction; ActionType toAction; BehaviorType toBehavior; byte priority; float winningUtility; bool wasPlayerOrdered; byte cause; }`, `[InternalBufferCapacity(0)]`; `enum DecisionCause : byte { WinnerChanged, Interrupted, Fled, Stuck, PlayerOrder, Finished }`. Use the real enum names from `UtilityAiComponents.cs` / the behaviour enums | `StitchPunk.Components` | A |
-| UN-2 | `Utils/DecisionHistoryRing.cs` + `Tests/DecisionHistoryRingTests.cs` | Pure static: `Append(ref DynamicBuffer<DecisionHistoryEntry>, entry, capacity 20)` drops the oldest at capacity. Test: 25 appends keep the last 20 in order. Prove it can fail by changing the capacity | `StitchPunk.Utils` + fixture | B |
+| UN-2 | `Utils/AI/DecisionHistoryRing.cs` + `Tests/DecisionHistoryRingTests.cs` | Pure static: `Append(ref DynamicBuffer<DecisionHistoryEntry>, entry, capacity 20)` drops the oldest at capacity. Test: 25 appends keep the last 20 in order. Prove it can fail by changing the capacity | `StitchPunk.Utils` + fixture | B |
 
 ### U2. Systems
 | ID | Files | Brief | Gate | Par |

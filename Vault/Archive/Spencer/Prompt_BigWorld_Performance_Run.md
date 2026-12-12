@@ -17,7 +17,7 @@ see from far away should not be rendered at all, and must leave by fading, not p
 - Read the run spec in full, then the ledger's last two entries, then section 9 of `Specs/BigWorldTest_System.md` (the
   baseline), then in `Code/Terrain.md` the sections "Far view", "Streaming and the abstract tier", "Traps" and
   "Terrain Workbench, fourth sitting". Read `Systems_Animation.md` and `Systems_AI.md` only when the unit lever starts.
-- If `Assets/Scenes/_BigWorld.unity` is missing, build it first as the run spec's section 7 says (about 40 minutes, seed 20261206).
+- If `Assets/Scenes/Sandbox/_BigWorld.unity` is missing, build it first as the run spec's section 7 says (about 40 minutes, seed 20261206).
 - Follow section 2 exactly: measure before every change, counts over Editor frame time, workers for code, proof by capture
   pair and by the zoom strip, other worlds unchanged.
 - Start with section 4: build the measuring harness and fill in the missing baselines. Then the levers, in the order the

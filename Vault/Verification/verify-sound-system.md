@@ -49,7 +49,7 @@ Spec: [`../Claude/Plans/Sound_System.md`](../Claude/Plans/Sound_System.md).
 Code files (committed this round):
 - `Assets/_Scripts/Data/Enums/SoundType.cs`, `SoundBus.cs`; `Data/SOs/SoundSO.cs`, `SoundLibrarySO.cs`; `Data/Structs/SoundBlobs.cs`.
 - `Assets/_Scripts/Components/Audio/SoundComponents.cs`, `SoundLibraryComponents.cs`; `Components/World/WorldStateComponents.cs`.
-- `Assets/_Scripts/Utils/SoundUtil.cs`, `WorldMoodUtil.cs`.
+- `Assets/_Scripts/Utils/Presentation/SoundUtil.cs`, `WorldMoodUtil.cs`.
 - `Assets/_Scripts/Systems/SoundSystemGroup/{VoiceSelectionSystem,WorldMoodSystem,MusicStateSystem}.cs`; `PostBakingSystemGroup/SoundLibraryBakingSystem.cs`; `AnimationSystemGroup/AnimationExecutionSystemGroup/AnimationSoundMarkerSystem.cs`.
 - `Assets/_Scripts/MonoBehaviours/Managers/AudioManager.cs`; `Authoring/EntityLibraries/SoundLibraryAuthoring.cs`, `Authoring/AmbientSoundAuthoring.cs`.
 - Edits: `SystemGroups.cs` (`SoundSystemGroup`), `AnimationClipSO.cs` + `AnimationBlobs.cs` + `AnimationLibraryBakingSystem.cs` (sound markers), `GameDataComponents.cs` + `GameDataAuthoring.cs` (volumes), `AiEnums.cs` + `BehaviorExecutionSystem.cs` (`PlaySound` command).

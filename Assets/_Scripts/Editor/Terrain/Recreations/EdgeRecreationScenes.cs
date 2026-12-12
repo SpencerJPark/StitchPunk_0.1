@@ -14,7 +14,7 @@ public static class EdgeRecreationScenes
     const float CameraFieldOfViewDegrees = 30f;
     const float CameraPitchDegrees = 52f;
     const float WorldLimitMetres = 150f;
-    const string ScenesFolder = "Assets/Scenes/EdgeRecreations";
+    const string ScenesFolder = "Assets/Scenes/Sandbox/EdgeRecreations";
     const string CliffStyleFolder = "Assets/ScriptableObjects/Terrain/CliffStyles/";
     const uint FixedDetailSeed = 1201u;
     internal static readonly Vector3 FrameCentre = new Vector3(100f, 0f, 100f);
@@ -215,7 +215,7 @@ public static class EdgeRecreationScenes
     public static string Build(int referenceNumber)
     {
         if (referenceNumber < 1 || referenceNumber > 3) return "Reference number must be 1, 2 or 3.";
-        if (!AssetDatabase.IsValidFolder("Assets/Scenes/EdgeRecreations")) AssetDatabase.CreateFolder("Assets/Scenes", "EdgeRecreations");
+        if (!AssetDatabase.IsValidFolder("Assets/Scenes/Sandbox/EdgeRecreations")) AssetDatabase.CreateFolder("Assets/Scenes/Sandbox", "EdgeRecreations");
 
         string name = "Edges" + referenceNumber;
         TerrainTestWorldBuilder.TerrainWorldBuildTarget target = new TerrainTestWorldBuilder.TerrainWorldBuildTarget

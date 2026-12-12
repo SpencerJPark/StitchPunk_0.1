@@ -194,7 +194,7 @@ One function answers "how high is the ground here". The mesh, the units and the 
   A low ledge (Edges2 left, Edges3 top right) is this edge plus a 0.3 to 0.7 m dark step and hatching.
   How this meets `TerrainEdgeTiles_System.md` (painted 16-case sets) is MC-Q5.
 - **MC-L13 Recreation scenes.** (MC-D14: every rock wall in the three scenes uses one recreation style,
-  `CliffStyle_RecreationRock`, so the outline generator is shared too; regions differ only by texture and grade.) `Assets/Scenes/EdgeRecreations/Edges1.unity`, `Edges2.unity`, `Edges3.unity`: terrain
+  `CliffStyle_RecreationRock`, so the outline generator is shared too; regions differ only by texture and grade.) `Assets/Scenes/Sandbox/EdgeRecreations/Edges1.unity`, `Edges2.unity`, `Edges3.unity`: terrain
   laid out from the outlines traced in `edge_recreations.py` (pixel coordinates at 2000 x 1125), camera matched to
   the screenshot, grade preset per scene (NightBlue, DuskOlive, RainGrey). Characters, creatures and fire are left
   out; trees, rocks and the cave arch are in, because they sell the edges. Every look round captures all three.

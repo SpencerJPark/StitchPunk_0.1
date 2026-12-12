@@ -24,7 +24,7 @@ The table has two new columns: `fixed_steps_per_frame` (expect about the frame t
 
 ## Make the build
 
-1. `File > Build Profiles`. Add `Assets/Scenes/_BigWorld.unity` to the scene list and put it first (the list holds only `Game.unity` today). Do not commit that change unless you want it kept.
+1. `File > Build Profiles`. Add `Assets/Scenes/Sandbox/_BigWorld.unity` to the scene list and put it first (the list holds only `Game.unity` today). Do not commit that change unless you want it kept.
 2. Tick **Development Build**. The recorder only exists in development builds.
 3. Optional, for two extra columns (main thread and GPU milliseconds): `Player Settings > Other Settings > Frame Timing Stats` on.
 4. Build to a folder outside the repository and run it.

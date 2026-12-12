@@ -110,7 +110,7 @@ Presentation (MonoBehaviour)
 
 **TR-A8: randomness is seeded.** The weekly roll uses `Random(hash(worldSeed, weekNumber))`, so a reload or a test sees the same week. `worldSeed` lives on `TradeBoard` and is saved.
 
-**TR-A9: difficulty and reward are pure static functions** in `Utils/TradeMath.cs` (Burst-compatible, EditMode-testable), not inline in the systems.
+**TR-A9: difficulty and reward are pure static functions** in `Utils/Economy/TradeMath.cs` (Burst-compatible, EditMode-testable), not inline in the systems.
 
 **TR-A10: save goes through snapshots**, the same way as `ResourceSaveSyncSystem`: `WorldClockSnapshot : IPersist` and `TradeBoardSnapshot : IPersist` with `FixedList512Bytes<TradeOrderSaved>` + `FixedList128Bytes<ClientRelationshipSaved>`. That gives a cap of about 16 orders and 30 clients, which is fine for v1. Log a warning if either overflows.
 
@@ -223,7 +223,7 @@ public struct DeliveredToClient : IComponentData { public int dropOffId; public 
 public struct CarrierPigeon : IComponentData { public int weekNumber; }
 ```
 
-### Difficulty and reward (`Utils/TradeMath.cs`, TR-A9)
+### Difficulty and reward (`Utils/Economy/TradeMath.cs`, TR-A9)
 
 ```
 difficulty = quantity × unitTierWeight[unitType]       // from UnitDataBlob.summonCost: corpse + scrap + electricity value
@@ -295,7 +295,7 @@ Edited: `SystemGroups.cs` (two groups), `CLAUDE.md` Sim order, `Contracts.md` (f
 - `Systems/SpawnSystemGroup/PigeonSpawnSystem.cs`
 - `Systems/DespawnSystemGroup/DeliveredUnitDespawnSystem.cs`
 - `Systems/SaveSystemGroup/TradeSaveSyncSystem.cs`, `TradeLoadSyncSystem.cs` (Phase 6)
-- `Utils/TradeMath.cs`
+- `Utils/Economy/TradeMath.cs`
 - `MonoBehaviours/Trade/PigeonPresenter.cs`, `TradeOrderMarkerPresenter.cs`
 - `UI/WorldClockHudUI.cs`, `UI/TradeLetterUI.cs` (+ `.uxml`/`.uss`), `UI/DebugTradeMenu.cs`
 - Assets: `Assets/Prefabs/Trade/CarrierPigeon.prefab`, `Assets/Data/Trade/Clients/*.asset`, `TradeTuning.asset`
@@ -351,7 +351,7 @@ All resolved 2026-10-28 (recorded in §11 as TR-D9–TR-D16).
 - **`TradeBoard` is `{ worldSeed }` only.** `orderId = weekNumber * 100 + index`, so a re-roll of the same week reproduces ids; household client ids are `-orderId`. `TradeOrder` gains `daysAllowed` (rolled at generation) next to `dueDayOfWeek` (set on acceptance); `minHealthFraction` is a `float`, not `half`.
 - **Pause:** the existing pause/settings menus set `Time.timeScale = 0`, and `WorldClockSystem` ticks off the simulation delta time, so they stop the clock with no extra code. `WorldClock.isPaused` is the hook the letter UI (Phase 2) sets.
 - **Reputation is read, not written, in Phase 1:** generation already filters templates by tier and scales offer count, order size and payout from `ClientRelationship.reputation`; the delivery/expiry systems that change it are Phases 3-4.
-- **Roll logic is `Utils/TradeOrderRoller.cs`** (a pure function over the board buffers, so F2 can call it without the system); data SOs sit in `Data/SOs/` + `Data/Structs/TradeBlobs.cs`, matching the existing layout rather than a `Data/Trade/` folder. The client library is baked onto the `TradeBoard` entity by `TradeBoardAuthoring` (no separate library authoring).
+- **Roll logic is `Utils/Economy/TradeOrderRoller.cs`** (a pure function over the board buffers, so F2 can call it without the system); data SOs sit in `Data/SOs/` + `Data/Structs/TradeBlobs.cs`, matching the existing layout rather than a `Data/Trade/` folder. The client library is baked onto the `TradeBoard` entity by `TradeBoardAuthoring` (no separate library authoring).
 - Per-tier health-condition scaling from the §5 roll description is not implemented; the template's `minHealthFraction` is used as authored.
 - **Smoke test 2026-10-28 (execute_code in Play mode):** week 1 rolled on frame one; a 7-day skip raised `WeekStarted` once (week 2 rolled, week-1 offers `Expired`); re-rolling with seed 777 twice gave identical rows. F1 + order/placement fixtures: 13/13. Test content lives in `Assets/ScriptableObjects/Trade/` (Phase 5 replaces it); the CampLoop subscene has `WorldClock`, `TradeBoard` and three drop-offs (ids 1 Military, 2 Noble, 10 Household).
 

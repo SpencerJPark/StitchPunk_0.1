@@ -125,16 +125,16 @@ Packages/playtest-copilot/Tools~/transcribe/.venv/
 /Captures/
 
 # Throwaway per-biome test world written by the Look tab biome test
-Assets/Scenes/_BiomeTest.unity
-Assets/Scenes/_BiomeTest.unity.meta
+Assets/Scenes/Sandbox/_BiomeTest.unity
+Assets/Scenes/Sandbox/_BiomeTest.unity.meta
 Assets/Scenes/SubScenes/_BiomeTest_Sub.unity
 Assets/Scenes/SubScenes/_BiomeTest_Sub.unity.meta
 Assets/Terrain/_BiomeTest/
 Assets/Terrain/_BiomeTest.meta
 
 # Big World Test: generated from its seed (about 3 GB), see Vault/Specs/BigWorldTest_System.md
-Assets/Scenes/_BigWorld.unity
-Assets/Scenes/_BigWorld.unity.meta
+Assets/Scenes/Sandbox/_BigWorld.unity
+Assets/Scenes/Sandbox/_BigWorld.unity.meta
 Assets/Scenes/SubScenes/_BigWorld_Sub.unity
 Assets/Scenes/SubScenes/_BigWorld_Sub.unity.meta
 Assets/Terrain/_BigWorld/
@@ -143,8 +143,8 @@ Assets/Terrain/_BigWorld.meta
 # Generated sandbox worlds, rebuilt by their builder tools (TerrainTestWorldBuilder,
 # TerrainRandomWorldBuilder.BuildBiomeWorld, GrassSandboxSceneBuilder). RandomWorld is NOT here:
 # it holds the owner's hand edits. TestWorldWater stays tracked because Edges2 uses it.
-Assets/Scenes/TerrainWorld.unity
-Assets/Scenes/TerrainWorld.unity.meta
+Assets/Scenes/Sandbox/TerrainWorld.unity
+Assets/Scenes/Sandbox/TerrainWorld.unity.meta
 Assets/Scenes/SubScenes/TerrainWorld_Sub.unity
 Assets/Scenes/SubScenes/TerrainWorld_Sub.unity.meta
 Assets/Terrain/TestWorld/*
@@ -152,14 +152,14 @@ Assets/Terrain/TestWorld/*
 !Assets/Terrain/TestWorld/TestWorldWater.asset.meta
 Assets/Terrain/Tiles/
 Assets/Terrain/Tiles.meta
-Assets/Scenes/BiomeWorld.unity
-Assets/Scenes/BiomeWorld.unity.meta
+Assets/Scenes/Sandbox/BiomeWorld.unity
+Assets/Scenes/Sandbox/BiomeWorld.unity.meta
 Assets/Scenes/SubScenes/BiomeWorld_Sub.unity
 Assets/Scenes/SubScenes/BiomeWorld_Sub.unity.meta
 Assets/Terrain/BiomeWorld/
 Assets/Terrain/BiomeWorld.meta
-Assets/Scenes/GrassSandbox.unity
-Assets/Scenes/GrassSandbox.unity.meta
+Assets/Scenes/Sandbox/GrassSandbox.unity
+Assets/Scenes/Sandbox/GrassSandbox.unity.meta
 Assets/Scenes/SubScenes/GrassSandbox_Sub.unity
 Assets/Scenes/SubScenes/GrassSandbox_Sub.unity.meta
 Assets/Terrain/GrassSandbox/Tiles/

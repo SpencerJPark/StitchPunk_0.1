@@ -136,7 +136,7 @@ health-from-blob", and the owner should know it happened.
 **New (game):** `Editor/DirectionSetContext/UnitDirectionSetContextProvider.cs` ·
 `Systems/SpawnInitSystemGroup/UnitHealthInitSystem.cs` · `Tests/DirectionSetBlobFoldTests.cs`
 **Edited (game):** `Data/SOs/UnitSO.cs` · `Data/Structs/UnitBlob.cs` · `Data/Structs/DirectionSetBlob.cs` ·
-`Utils/DirectionSetBakeUtil.cs` · `Utils/AIUtils.cs` ·
+`Utils/DirectionSetBakeUtil.cs` · `Utils/AI/AIUtils.cs` ·
 `Systems/AnimationSystemGroup/AnimationAssignmentSystemGroup/UnitAnimationAssignmentSystem.cs` ·
 `Systems/PostBakingSystemGroup/UnitLibraryBakingSystem.cs` · `Authoring/Units/HealthAuthoring.cs` ·
 `Tests/FacingSpaceTests.cs`

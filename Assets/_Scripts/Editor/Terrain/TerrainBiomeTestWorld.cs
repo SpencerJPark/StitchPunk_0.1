@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 // One small throwaway world per biome test; every build deletes and rewrites the _BiomeTest paths, never any other target.
 public static class TerrainBiomeTestWorld
 {
-    public const string ScenePath = "Assets/Scenes/_BiomeTest.unity";
+    public const string ScenePath = "Assets/Scenes/Sandbox/_BiomeTest.unity";
     public const string TileFolder = "Assets/Terrain/_BiomeTest";
     public const string SubScenePath = "Assets/Scenes/SubScenes/_BiomeTest_Sub.unity";
     public const string SubSceneName = "_BiomeTest_Sub";

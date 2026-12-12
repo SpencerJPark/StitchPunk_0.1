@@ -8,20 +8,20 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Builds Assets/Scenes/GrassSandbox.unity additively: a 3x3 tile world with meadow, plateau + ramp, wheat field, road,
+// Builds Assets/Scenes/Sandbox/GrassSandbox.unity additively: a 3x3 tile world with meadow, plateau + ramp, wheat field, road,
 // twenty units, camera, light and the grass carpet. Never touches any scene it did not create.
 public static class GrassSandboxSceneBuilder
 {
     const string SandboxFolder = "Assets/Terrain/GrassSandbox";
     const string TileFolder = SandboxFolder + "/Tiles";
-    const string ScenePath = "Assets/Scenes/GrassSandbox.unity";
+    const string ScenePath = "Assets/Scenes/Sandbox/GrassSandbox.unity";
     const string SourcePalettePath = "Assets/Terrain/Palettes/Palette_Grassland.asset";
     const string CliffStylePath = "Assets/ScriptableObjects/Terrain/CliffStyles/CliffStyle_Rock.asset";
     const string FollowCameraPrefabPath = "Assets/Prefabs/SetUp/FollowCamera.prefab";
     const string GrassLeafPath = "Assets/Textures/Terrain/PlantCards/grassleaf.png";
     const string MeadowFillPath = "Assets/Textures/Terrain/GroundFills/Fill_Meadow.png";
     const string AccentLeafPath = "Assets/Textures/Terrain/PlantAccents/accentleaf.png";
-    const string TemplateScenePath = "Assets/Scenes/TerrainWorld.unity";
+    const string TemplateScenePath = "Assets/Scenes/Sandbox/TerrainWorld.unity";
     const string TemplateGameplaySubSceneName = "TerrainWorld_Sub";
     const string SandboxSubScenePath = "Assets/Scenes/SubScenes/GrassSandbox_Sub.unity";
     const string SandboxSubSceneName = "GrassSandbox_Sub";

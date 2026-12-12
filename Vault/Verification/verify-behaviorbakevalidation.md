@@ -13,7 +13,7 @@ Confirm the `BehaviorCommandCatalog` pipeline: authoring an unimplemented `Behav
 
 ### Compile + tests (first Editor session)
 
-- [ ] Focus the Editor, let it recompile — console must be free of `error CS####` / `BC####` (new files: `Utils/BehaviorCommandCatalog.cs`, `Tests/BehaviorCommandCatalogTests.cs`; edited: `BehaviorLibraryBakingSystem.cs`, `BehaviorExecutionSystem.cs`).
+- [ ] Focus the Editor, let it recompile — console must be free of `error CS####` / `BC####` (new files: `Utils/AI/BehaviorCommandCatalog.cs`, `Tests/BehaviorCommandCatalogTests.cs`; edited: `BehaviorLibraryBakingSystem.cs`, `BehaviorExecutionSystem.cs`).
 - [ ] Test Runner ▸ EditMode ▸ run `BehaviorCommandCatalogTests` — all 3 green.
 - [ ] Confirm no duplicate-GUID warnings on first import (new `.cs` files had no hand-made `.meta`; Unity generates them on this import).
 

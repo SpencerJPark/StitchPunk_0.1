@@ -139,7 +139,7 @@ SystemAPI.SetComponentEnabled<ReviveRequest>(targetEntity, true);
 ```
 The system stays main-thread `SystemAPI.Query` (it already is; one player, one input). **PR-D7:** the check lives in the spender, not in `ReviveRequestSystem`, because `SpawnStateInitSystem` also enables `ReviveRequest` (spawn-as-undead) and must stay free.
 
-**`ResourceLedger`** (`Assets/_Scripts/Utils/ResourceLedger.cs`), static, Burst-friendly, no allocation:
+**`ResourceLedger`** (`Assets/_Scripts/Utils/Economy/ResourceLedger.cs`), static, Burst-friendly, no allocation:
 ```csharp
 public static int  Get(in DynamicBuffer<ResourceStack> stack, ResourceType resourceType);           // 0 if absent
 public static bool CanAfford(in DynamicBuffer<ResourceStack> stack, ResourceType resourceType, int amount);
@@ -173,7 +173,7 @@ Until the artboard exists the manager also drives an optional `TMP_Text[] fallba
 **New**
 - `Assets/_Scripts/Data/Enums/ResourceType.cs`
 - `Assets/_Scripts/Components/Player/ResourceComponents.cs`
-- `Assets/_Scripts/Utils/ResourceLedger.cs`
+- `Assets/_Scripts/Utils/Economy/ResourceLedger.cs`
 - `Assets/_Scripts/Systems/PlayerResourceSystemGroup/ResourceChangeSystem.cs`
 - `Assets/_Scripts/Systems/SaveSystemGroup/ResourceSaveSyncSystem.cs`, `ResourceLoadSyncSystem.cs`
 - `Assets/_Scripts/UI/ResourceHudManager.cs`
@@ -236,7 +236,7 @@ Recorded in `verify-player-resource.md` at integration:
 | Task | Files | Fixture |
 |---|---|---|
 | T2 `ResourceChangeSystem` | `Systems/PlayerResourceSystemGroup/ResourceChangeSystem.cs`, `Tests/PlayMode/ResourceChangeSystemTests.cs` | F1 |
-| T3 ledger helpers | `Utils/ResourceLedger.cs` (real bodies), `Code/Gotchas.md` (PR-D12 row) | — (F1/F2 cover it) |
+| T3 ledger helpers | `Utils/Economy/ResourceLedger.cs` (real bodies), `Code/Gotchas.md` (PR-D12 row) | — (F1/F2 cover it) |
 | T4 unit cost authoring | `Data/SOs/UnitSO.cs` (replace lines 57–60), `Systems/PostBakingSystemGroup/UnitLibraryBakingSystem.cs` (one copy line at 64–67) | — |
 | T5 player bake + debug menu | `Authoring/Player/PlayerControllerAuthoring.cs`, `MonoBehaviours/DebugResourceMenu.cs` | — |
 | T6 save mirrors | `Systems/SaveSystemGroup/ResourceSaveSyncSystem.cs`, `Systems/SaveSystemGroup/ResourceLoadSyncSystem.cs` | — (F3 in W2) |

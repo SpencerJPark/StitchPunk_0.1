@@ -1,6 +1,6 @@
 # Verify — Caravan Lanes
 
-Spec: [CaravanLanes_System.md](CaravanLanes_System.md). Built 2026-12-11. Scene: `Assets/Scenes/TerrainWorld.unity`. Captures: `Captures/CaravanLanes/`.
+Spec: [CaravanLanes_System.md](CaravanLanes_System.md). Built 2026-12-11. Scene: `Assets/Scenes/Sandbox/TerrainWorld.unity`. Captures: `Captures/CaravanLanes/`.
 
 Checked by a session through captures and entity state. The owner has not driven it; every box below is still his.
 

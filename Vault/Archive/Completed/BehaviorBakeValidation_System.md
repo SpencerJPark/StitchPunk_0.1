@@ -22,7 +22,7 @@
 A static catalog in `Utils/` (same precedent as `BehaviorQualifiers`):
 
 ```csharp
-// Utils/BehaviorCommandCatalog.cs
+// Utils/AI/BehaviorCommandCatalog.cs
 public static class BehaviorCommandCatalog
 {
     // The single source of truth: every command the interpreter has an arm for.
@@ -53,7 +53,7 @@ No new data. The catalog is code (a switch over `BehaviorCommandType`), delibera
 
 ## 8. Proposed file manifest
 
-**New:** `Assets/_Scripts/Utils/BehaviorCommandCatalog.cs`, `Assets/_Scripts/Tests/BehaviorCommandCatalogTests.cs`
+**New:** `Assets/_Scripts/Utils/AI/BehaviorCommandCatalog.cs`, `Assets/_Scripts/Tests/BehaviorCommandCatalogTests.cs`
 **Edited:** `BehaviorLibraryBakingSystem.cs`, `BehaviorExecutionSystem.cs` (default arm only — do not restructure the switch here; that is the BehaviorCommandSplit plan)
 
 ## 9. Build phases

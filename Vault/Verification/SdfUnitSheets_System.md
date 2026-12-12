@@ -133,7 +133,7 @@ Tiers: Sonnet `worker` for edits, `verifier` for checks, no subagent touches Uni
 
 - Nose, ears, eyebrows, facial hair on `2DArraySdfShader`. Test BC7 on each first; they were only tried uncompressed.
 - Colour-sheet mode in the tab for eyes and mouths: port `sdf_bake_color.py` (palette pick, edge-pixel labelling, code assignment), output the sheet plus an 8 x N palette texture (Point, no mips, uncompressed, NPOT none).
-- Re-export `Textures/Units/Raw/MouthArray.svg`: 44 of its 95 clip references are undefined. `Tools/sdf_spike/MouthArray_clip_patched.svg` is a workaround, not a source.
+- Re-export `Art/Source/Units/Raw/MouthArray.svg`: 44 of its 95 clip references are undefined. `Tools/sdf_spike/MouthArray_clip_patched.svg` is a workaround, not a source.
 - Body parts: not looked at yet.
 - Delete the old sheets, materials, `Assets/Shaders/Spikes/SdfPackedSpike.shader`, `Tools/sdf_spike/`, the compare scene and its materials, on the owner's word.
 

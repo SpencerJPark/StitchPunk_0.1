@@ -9,10 +9,10 @@ namespace StitchPunk.Editor.ContentAuthoring
 {
     public static class MarketStreetSceneBuilder
     {
-        public const string MainScenePath = "Assets/Scenes/MarketStreet.unity";
+        public const string MainScenePath = "Assets/Scenes/Sandbox/MarketStreet.unity";
         public const string SubScenePath = "Assets/Scenes/SubScenes/MarketStreet_Sub.unity";
 
-        const string SourceMainScenePath = "Assets/Scenes/TestArea.unity";
+        const string SourceMainScenePath = "Assets/Scenes/Sandbox/TestArea.unity";
         const string SourceSubScenePath = "Assets/Scenes/SubScenes/DOTSTestScene.unity";
         const string RoleLibraryPath = "Assets/ScriptableObjects/AI/Roles/_CitizenRoleLibrary.asset";
         const string StoryNpcPrefabPath = "Assets/Prefabs/Units/MaleCitizen.prefab";

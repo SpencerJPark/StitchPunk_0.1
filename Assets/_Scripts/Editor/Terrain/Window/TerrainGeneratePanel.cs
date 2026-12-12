@@ -169,7 +169,7 @@ public sealed class TerrainGeneratePanel : TerrainToolPanel
     {
         int tilesPerSide = RandomWorldTilesPerSide[randomWorldSizeIndex];
         if (!EditorUtility.DisplayDialog("Build random world",
-                "Seed " + randomWorldSeed + ", " + tilesPerSide + " x " + tilesPerSide + " tiles.\n\nThis replaces Assets/Terrain/RandomWorld and the RandomWorld scene (Assets/Scenes/RandomWorld.unity).",
+                "Seed " + randomWorldSeed + ", " + tilesPerSide + " x " + tilesPerSide + " tiles.\n\nThis replaces Assets/Terrain/RandomWorld and the RandomWorld scene (Assets/Scenes/Sandbox/RandomWorld.unity).",
                 "Build World", "Cancel"))
             return;
         buildStatusLabel.text = TerrainRandomWorldBuilder.BuildRandomWorld(tilesPerSide, randomWorldSeed);

@@ -3,7 +3,7 @@
 Spec: `Specs/FeaturePlacement_System.md` (FP-1). About 10 minutes. Nothing here needs code.
 
 ## Before you start
-1. Open `Assets/Scenes/TerrainWorld.unity`. Make sure the Editor window has focus (the overlay and the drawing only react when it does).
+1. Open `Assets/Scenes/Sandbox/TerrainWorld.unity`. Make sure the Editor window has focus (the overlay and the drawing only react when it does).
 2. Open the Terrain Editor (dock it beside the Inspector as usual) and click the **Features** tab (the tree icon in the left rail).
 3. Open a tile to draw on: World tab, open tile (1, 2) (a hill) or any tile you like.
 

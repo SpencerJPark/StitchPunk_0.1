@@ -42,7 +42,7 @@ Bandits use guns like they use rocks. Guns come in several kinds, each with its 
 | Change | File |
 |---|---|
 | New | `Components/AI/RangedAimComponents.cs` (`RangedAim`, `AiShootRequest`), `Components/Combat/ProjectileComponents.cs` (`Projectile`), `Components/Units/BodyPartComponents.cs` (+`BodyPartFlash`) |
-| New | `Utils/ProjectileHitUtils.cs`; `Utils/BehaviorCommands/` `WindUp` arm (+ catalog, blocking) and `RequestShoot` arm |
+| New | `Utils/Physics/ProjectileHitUtils.cs`; `Utils/BehaviorCommands/` `WindUp` arm (+ catalog, blocking) and `RequestShoot` arm |
 | New systems | `ProjectileFlightSystem` (CombatExecution, DamageBus producer: copy AttackRequestSystem's handle registration), `AiShootSystem` (ItemEquip group, beside AiThrowItemSystem), `StartingWeaponSpawnSystem` (SpawnInit), `WindUpPresentationSystem` |
 | Edited | `ThrownItemHitSystem` (shared test, no faction skip), `ThrowAwarenessSystem` → `RangedAttackAwarenessSystem`, `ItemAwarenessSystem` (weapon value), `AiThrowItemSystem` (aim point), `ItemSO`/`ItemBlob`/ItemLibrary baking, `ThinkComponents` (`rangedReadyAtSeconds`), body-part 2D shader graphs |
 | Assets | Pistol/Rifle ItemSO + AttackSO + prefabs + bullet prefab, `ShootBehaviour`, `ShootAction`, `ShootModule` (BanditBrain), `WindUpPresentationConfig`, CampLoop_Sub placements |

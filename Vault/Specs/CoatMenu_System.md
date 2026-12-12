@@ -131,7 +131,7 @@ Group placement: none. Nothing here runs as a system; the coat is paused-world p
 | `Components/Player/CoatMenuComponents.cs` | new | `CoatMenuOpen`, `CoatPockets` |
 | `Data/Enums/CoatItemId.cs` | new | the enum |
 | `Authoring/Player/PlayerControllerAuthoring.cs` | changed | bake both components |
-| `Utils/CoatMenuMath.cs` | new | time-scale ease, purse fullness, cursor parallax offset, pick-rectangle test; pure and static |
+| `Utils/Presentation/CoatMenuMath.cs` | new | time-scale ease, purse fullness, cursor parallax offset, pick-rectangle test; pure and static |
 | `MonoBehaviours/CoatMenuController.cs` | new | the open/close sequence, picking, parallax |
 | `MonoBehaviours/CoatItem.cs` | new | one item's states and press kind |
 | `MonoBehaviours/CoatCountStrip.cs` | new | vials now, ammunition later |

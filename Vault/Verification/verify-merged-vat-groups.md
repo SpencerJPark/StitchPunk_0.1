@@ -12,7 +12,7 @@ splitting up, and costs less. Compile, EditMode and PlayMode are green. The numb
 are in section 7 of the spec. This list covers what only the owner's eye or a real play session can show.
 
 ## Setup
-- [ ] Open `Assets/Scenes/TestArea.unity` and enter Play. If the scene comes up empty right after a recompile, stop
+- [ ] Open `Assets/Scenes/Sandbox/TestArea.unity` and enter Play. If the scene comes up empty right after a recompile, stop
       and enter Play again.
 
 ## Alive

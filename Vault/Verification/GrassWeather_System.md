@@ -166,7 +166,7 @@ New unless marked. Verify every existing name with grep before editing.
 | `Assets/_Scripts/Systems/WeatherSystemGroup/WeatherBlendSystem.cs` | Request to state blend |
 | `Assets/_Scripts/Systems/WeatherSystemGroup/GrassTrampleCollectSystem.cs` | Gathers stamps inside the window |
 | `Assets/_Scripts/Authoring/Weather/WeatherAuthoring.cs`, `GrassTrampleStampAuthoring.cs` | Bakers |
-| `Assets/_Scripts/Editor/Terrain/Grass/GrassSandboxSceneBuilder.cs` | Builds `Assets/Scenes/GrassSandbox.unity` |
+| `Assets/_Scripts/Editor/Terrain/Grass/GrassSandboxSceneBuilder.cs` | Builds `Assets/Scenes/Sandbox/GrassSandbox.unity` |
 | `Assets/Textures/Terrain/Grass/Placeholder/` | `grassleaf.png`, `accentleaf.png`, `CREDITS.md` |
 | `Assets/_Scripts/Tests/Terrain/GrassCardPlacementTests.cs`, `GrassTrampleWindowTests.cs`, `Tests/PlayMode/WeatherBlendSystemTests.cs` | The only fixtures |
 | existing `SystemGroups.cs`, `TerrainPalette.cs`, `TerrainPlatformProfile.cs`, `TerrainGradeApplier.cs`, `PaintedGroundCore.hlsl`, `PaintedCard.shader`, `PaintedEdgeTuft.shader`, `PaintedTreeCard.shader` | Edited in the phase that names them |

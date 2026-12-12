@@ -117,7 +117,7 @@ image. Tasks, each a worker brief:
   yellow sheet (exists); Edges1 and Edges2 traced by a worker from the references in the same smooth style (plateau
   rim and foot lines only). The runner draws the scene's detailed outline projected onto the capture so silhouette
   error is a number (mean distance in pixels) and a picture.
-- **H6 Wide-world scene.** `Assets/Scenes/EdgeRecreations/WideWorld.unity`: a generated (not traced) test world with the
+- **H6 Wide-world scene.** `Assets/Scenes/Sandbox/EdgeRecreations/WideWorld.unity`: a generated (not traced) test world with the
   ingredients of `wide-world.jpg`: two stacked tiers, a low plateau, a river with banks, a sand shelf, a pond, two
   ground regions. Built by the existing generator and plateau objects. The runner captures it as scene 4 from a
   matching camera height. It joins the gate in Phase 2, but exists from Phase 0 so regressions show early.

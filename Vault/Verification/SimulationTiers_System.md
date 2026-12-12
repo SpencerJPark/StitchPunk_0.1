@@ -402,7 +402,7 @@ New, `Assets/_Scripts/`:
 - `Systems/PostBakingSystemGroup/ScheduleLibraryBakingSystem.cs`
 - `Systems/SpawnSystemGroup/FillerPopulationSystem.cs`, `Authoring/AI/DistrictPopulationAuthoring.cs`,
   `Components/AI/PopulationComponents.cs` (`Citizen`, `DistrictRoleQuota`, `HouseholdMember`, `HouseholdGrudge`, `Immortal`), `Data/SOs/CitizenRoleSO.cs`
-- `Utils/ScheduleQuery.cs`, `Utils/SimulationTierRules.cs` (the pure rank and radius maths, tested)
+- `Utils/AI/ScheduleQuery.cs`, `Utils/World/SimulationTierRules.cs` (the pure rank and radius maths, tested)
 
 Edited: `InteractionSO.cs`, `InteractionBlobs.cs` and its baking system, `InteractionAuthoring.cs`,
 `AbstractTransitionSystem.cs` (indoors reason), `DamageEventSystem.cs`, `UnitBakingUtil.cs`, the camera

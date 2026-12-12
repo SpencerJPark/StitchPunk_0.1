@@ -31,7 +31,7 @@ No new systems. Two edits inside the existing minion-order flow (`UnitSelectionM
 ## 5. Systems
 
 - **Edited:** `MinionActionSelectionSystemGroup/MinionActionSelectionSystem.cs` — resolution + new command arms.
-- **Edited:** `Utils/AIUtils.cs` (or a new small util) — shared `ResolveAttackAction(availableAttackBuffer, distanceToTarget)` used here and by `BehaviorExecutionSystem.RequestAttack`.
+- **Edited:** `Utils/AI/AIUtils.cs` (or a new small util) — shared `ResolveAttackAction(availableAttackBuffer, distanceToTarget)` used here and by `BehaviorExecutionSystem.RequestAttack`.
 - **Edited:** `MonoBehaviours/Managers/UnitSelectionManager.cs` + `Utils/UnitBakingUtil.AddPlayerControlled` — new `OnMinion*Command` components for the decided verbs (same one-shot pattern).
 - **New test:** EditMode fixture for `ResolveAttackAction` (pure buffer+distance logic — exactly the `dots-test` EditMode class).
 
@@ -73,7 +73,7 @@ Every ← DECISION above is settled here. Names re-verified against `2464e854` o
   (the interpreter was split after this spec was written). It matches `stateMachine.action` against the buffer to
   find the `DamageSource`; it needs **no change** once the order arm writes a resolved `actionType`.
 - Command components live in `Components/Player/PlayerMinionCommandComponents.cs` (Move, Interact, Attack, Defend,
-  Follow); the baker is `UnitBakingUtil.AddPlayerControlled` (`Utils/UnitBakingUtil.cs:202-219`); the issuer is
+  Follow); the baker is `UnitBakingUtil.AddPlayerControlled` (`Utils/Presentation/UnitBakingUtil.cs:202-219`); the issuer is
   `UnitSelectionManager.HandleCommand` (`MonoBehaviours/Managers/UnitSelectionManager.cs`, the F key at ~line 274
   is the Follow precedent). `ActionInterruptRequest` is at `Components/AI/UtilityAiComponents.cs:15`.
 - Keys already bound in `MonoBehaviours/`: F, H, Tab, Home, F11, Semicolon, Backslash, Left/RightShift.

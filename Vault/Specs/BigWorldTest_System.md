@@ -57,7 +57,7 @@ fixtures), `shader-edit` (ocean and horizon), `urp-postprocessing` (distance haz
   leave a rectangle inset from the world's edge, and the inset is computed, not typed: from the rig's largest pull-back and
   field of view, the ground footprint of the view at full zoom-out must stay inside "land + sea + ridge". The player unit is
   already stopped by the beach and the ridge; the limit matters for the free camera and for the caravan near a shore.
-- **BW-D7 The test world is generated and git-ignored** (`Assets/Terrain/_BigWorld/`, `Assets/Scenes/_BigWorld.unity`), like
+- **BW-D7 The test world is generated and git-ignored** (`Assets/Terrain/_BigWorld/`, `Assets/Scenes/Sandbox/_BigWorld.unity`), like
   `_BiomeTest`. ← DECISION. 121 tiles are about 3 GB on disk and the repo is public; the seed in section 9 rebuilds it.
 
 ## 4. Decisions on cost falling with distance

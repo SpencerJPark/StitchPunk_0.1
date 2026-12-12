@@ -82,7 +82,7 @@ play on the top layer. All four suites green with no dropped counts.
 3. `Systems_Animation.md`, `Contracts.md` rows for `AnimationCommand`, `AnimEventOutput`,
    `CutsceneFacing`.
 4. The files in §2, plus `Assets/_Scripts/Data/Enums/AiEnums.cs` (`ActionType`, `StanceType`),
-   `Assets/_Scripts/Utils/UnitBakingUtil.cs`, `Assets/_Scripts/Systems/PostBakingSystemGroup/UnitLibraryBakingSystem.cs`.
+   `Assets/_Scripts/Utils/Presentation/UnitBakingUtil.cs`, `Assets/_Scripts/Systems/PostBakingSystemGroup/UnitLibraryBakingSystem.cs`.
 5. AL §2 (legacy clip facts, eye array, sprite-key semantics) and AL-T5/T6/T7 (the clip recipes)
    — those three tasks are reproduced below as P5–P7 and are the only part of AL that survives.
 

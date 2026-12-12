@@ -90,7 +90,7 @@ The owner, 2026-12-11: "Wagon crew, we don't have to worry about right now … i
 
 ### Roads and the world (CL-D5)
 
-Scope is `Assets/Scenes/TerrainWorld.unity` only, the scene the caravans were built in. `_BigWorld`, `RandomWorld` and `GrassSandbox` keep their widths.
+Scope is `Assets/Scenes/Sandbox/TerrainWorld.unity` only, the scene the caravans were built in. `_BigWorld`, `RandomWorld` and `GrassSandbox` keep their widths.
 
 ## 3. Open decisions
 
@@ -108,7 +108,7 @@ None of the `dots-*` scaffolds: no new system, group, authoring or library. `dot
 
 | File | Change |
 |---|---|
-| `Assets/_Scripts/Utils/CaravanRoadFollowMath.cs` | + `BuildLaneWaypoints`, `ClosestPointOnCurrentLeg`, `LaneWanderMetres`; `ApplyLaneOffset` deleted in Wave 2 close |
+| `Assets/_Scripts/Utils/Economy/CaravanRoadFollowMath.cs` | + `BuildLaneWaypoints`, `ClosestPointOnCurrentLeg`, `LaneWanderMetres`; `ApplyLaneOffset` deleted in Wave 2 close |
 | `Assets/_Scripts/Tests/CaravanRoadFollowMathTests.cs` | + 3 fixtures, − `TheLaneOffsetIsToTheLeftOfTravel` |
 | `Assets/_Scripts/Components/Structures/TravellingCaravanComponents.cs` | + `CaravanRouteWaypoint.isOnRoad`, `CaravanAutoSteer.laneCorrectionMetresPerSecond`, 6 settings fields |
 | `Assets/_Scripts/Authoring/Buildings/TravellingCaravanSettingsAuthoring.cs` | + 6 fields, `BakingVersion` 3 → 4 |

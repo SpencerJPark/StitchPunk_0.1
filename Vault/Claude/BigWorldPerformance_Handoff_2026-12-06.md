@@ -35,7 +35,7 @@ No Switch hardware was measured: these are Editor counts under the Switch profil
 | Size rule | `Systems/PresentationSystemGroup/FarViewSmallThingCullSystem.cs` | While zoomed out, anything under 2 px on screen is not submitted. It re-enables only what it hid. |
 | Harness | `Editor/Terrain/BigWorld/BigWorldCostProbe.cs`, `BigWorldZoomStrip.cs`, `BigWorldZoomHold.cs`, `Tools/devloop/zoom_strip_report.py`, `TerrainPlatformProfile.SetMeasurementOverride` | Per-mix cost table under any tier, zoom strip with per-region pop report. |
 
-## 3. How to measure (Editor open on `Assets/Scenes/_BigWorld.unity`)
+## 3. How to measure (Editor open on `Assets/Scenes/Sandbox/_BigWorld.unity`)
 
 1. Keep Unity focused or it stops ticking: run `Tools/devloop/unity_focus.ps1` in a loop while measuring, and stop the loop afterwards.
 2. Enter play, wait about 200 frames, then from `execute_code`:

@@ -57,7 +57,7 @@ None new beyond the request struct. Zombie palette column + non-randomizable Zom
 ## 8. Proposed file manifest
 
 **New:** `Components/Units/ZombifyRequest.cs` (or alongside `SwapBrainRequest`'s file), `Systems/HealthSystemGroup/ZombifySystem.cs`
-**Edited:** `Utils/UnitBakingUtil.cs`, `Vault/Code/Contracts.md`
+**Edited:** `Utils/Presentation/UnitBakingUtil.cs`, `Vault/Code/Contracts.md`
 **Assets:** Zombie palette column entries in part SOs; optional `ZombifyBehaviour.asset` (phase 3)
 
 ## 9. Build phases
@@ -84,7 +84,7 @@ DOTSTestScene: debug-key a citizen → same frame: skin swaps to zombie column (
 **Files**
 
 - **New:** `Components/Units/UnitComponents.cs` → `ZombifyRequest` (next to `Undead`/`ReviveRequest`, which is what it is about); `Systems/HealthSystemGroup/ZombifySystem.cs`; `MonoBehaviours/DebugZombifyMenu.cs`.
-- **Edited:** `Utils/UnitBakingUtil.cs` (bakes the request disabled on every brain unit — **archetype change, needs a rebake**), `Systems/SpawnInitSystemGroup/SpawnStateInitSystem.cs` (spawn/pool-reclaim default off — [[Gotchas]] "enableable bits are not reliably copied by ECB.Instantiate"), `Data/SOs/NarrativeEventSO.cs`, `MonoBehaviours/NarrativeEventManager.cs`, `Editor/NarrativeEditor/NarrativeEventSOEditor.cs`, `Vault/Code/{Contracts,Components,Systems}.md`.
+- **Edited:** `Utils/Presentation/UnitBakingUtil.cs` (bakes the request disabled on every brain unit — **archetype change, needs a rebake**), `Systems/SpawnInitSystemGroup/SpawnStateInitSystem.cs` (spawn/pool-reclaim default off — [[Gotchas]] "enableable bits are not reliably copied by ECB.Instantiate"), `Data/SOs/NarrativeEventSO.cs`, `MonoBehaviours/NarrativeEventManager.cs`, `Editor/NarrativeEditor/NarrativeEventSOEditor.cs`, `Vault/Code/{Contracts,Components,Systems}.md`.
 
 **Design calls made while building** (beyond the three markers above)
 

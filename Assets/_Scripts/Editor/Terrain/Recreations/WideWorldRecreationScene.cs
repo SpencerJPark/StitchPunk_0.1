@@ -13,11 +13,11 @@ using UnityEngine.Splines;
 public static class WideWorldRecreationScene
 {
     public const string SceneName = "WideWorld";
-    public const string ScenePath = "Assets/Scenes/EdgeRecreations/WideWorld.unity";
+    public const string ScenePath = "Assets/Scenes/Sandbox/EdgeRecreations/WideWorld.unity";
 
     const int ContentSeed = 20261129;
     const string TileFolder = "Assets/Terrain/EdgeRecreations/WideWorld";
-    const string SubScenePath = "Assets/Scenes/EdgeRecreations/WideWorld_Sub.unity";
+    const string SubScenePath = "Assets/Scenes/Sandbox/EdgeRecreations/WideWorld_Sub.unity";
     const string WaterRootName = "WideWorldWater";
     const string WaterProfilePath = "Assets/Terrain/EdgeRecreations/Edges3/WaterProfile_Edges3.asset";
     const string TileSubSceneNamePrefix = "Tile_";
@@ -56,7 +56,7 @@ public static class WideWorldRecreationScene
         try
         {
             if (EditorApplication.isPlaying) return "ERROR: cannot build while playing.";
-            if (!AssetDatabase.IsValidFolder("Assets/Scenes/EdgeRecreations")) AssetDatabase.CreateFolder("Assets/Scenes", "EdgeRecreations");
+            if (!AssetDatabase.IsValidFolder("Assets/Scenes/Sandbox/EdgeRecreations")) AssetDatabase.CreateFolder("Assets/Scenes/Sandbox", "EdgeRecreations");
             TerrainTestWorldBuilder.TerrainWorldBuildTarget target = new TerrainTestWorldBuilder.TerrainWorldBuildTarget
             {
                 scenePath = ScenePath,

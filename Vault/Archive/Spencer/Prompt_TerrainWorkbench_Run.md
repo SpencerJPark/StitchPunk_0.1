@@ -1,6 +1,6 @@
 # Prompt: run the Terrain Workbench
 
-Paste this into a new session with the Unity Editor open on `Assets/Scenes/GrassSandbox.unity`.
+Paste this into a new session with the Unity Editor open on `Assets/Scenes/Sandbox/GrassSandbox.unity`.
 
 ---
 

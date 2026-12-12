@@ -553,7 +553,7 @@ changes below).
   afterwards. The root still has 131 component types and **chunk capacity 1** (one unit per 16 KB chunk); that is a
   game-side cost outside this spec, passed to the session doing the performance pass.
 
-**T1 method.** `Scenes/TestArea.unity` in Play mode, 500 citizens (2 baked + 498 `EntityManager.Instantiate`) in a
+**T1 method.** `Scenes/Sandbox/TestArea.unity` in Play mode, 500 citizens (2 baked + 498 `EntityManager.Instantiate`) in a
 25-wide grid in front of the game camera, playing Idle on the Base layer, all `AnimVisible`. AI and movement groups
 disabled (with them on, `DStarLiteSystem` alone was 169 ms a frame and hid everything else). Job markers on worker
 threads cannot be read by `ProfilerRecorder`, so the cost figures were taken with `JobsUtility.JobWorkerCount = 0`:
@@ -719,7 +719,7 @@ Open after Wave 2:
 
 ### Build log, first Editor block (2026-12-06, commits c7b42688 and 507ff1cc)
 
-Content and bake, on `Assets/Scenes/TestArea.unity` with two citizens:
+Content and bake, on `Assets/Scenes/Sandbox/TestArea.unity` with two citizens:
 
 - Filler garment sheets and five merge groups written by `CitizenFillerSheets` (Jacket 5 targets + 3 other pieces,
   Trousers 5 + 1, Feet 2, Hands 2, Eyebrows 2). The bake wrote five group parts (Jacket 5 bones / 32 vertices,

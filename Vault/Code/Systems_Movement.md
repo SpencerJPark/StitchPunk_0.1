@@ -84,7 +84,7 @@ flags, so gaining the Movement gate too changed nothing observable for them).
 
 `NavGridAuthoring` is baked in `Assets/Scenes/SubScenes/DOTSTestScene.unity` (the real DOTS
 sandbox — `Game.unity` itself holds no baked content and is not wired to any subscene; it's
-loaded via `Assets/Scenes/TestArea.unity`'s `SubScene` component instead). Today's values match
+loaded via `Assets/Scenes/Sandbox/TestArea.unity`'s `SubScene` component instead). Today's values match
 the pre-extraction hardcoded constants: 100×100×1 grid, cellSize 2, layerHeight 3,
 wallLayerMask = Walls (8), heavyLayerMask = PathfindingHeavy (9), groundLayerMask = Ground (3)
 + Structures (7), wallCost 255 / heavyCost 50 / defaultCost 1.

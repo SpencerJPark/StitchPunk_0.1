@@ -149,7 +149,7 @@ P2c `39c00f8b` (renderer, chunk ring, sandbox builder, thinning test tightened),
 
 Builder faults found by running it, all fixed:
 1. Placeholder PNGs imported as Default textures, so the shape set had no sprites. The builder now sets Sprite import.
-2. Nothing loaded the ground. The sandbox is now a stripped copy of `Scenes/TerrainWorld.unity` with its own
+2. Nothing loaded the ground. The sandbox is now a stripped copy of `Scenes/Sandbox/TerrainWorld.unity` with its own
    `GrassSandbox_Sub.unity` and nine tile subscenes.
 3. Tone globals were never pushed when no chunk could fill. Now pushed on enable and on every settings rebuild.
 4. `TerrainTileCreator.ConvertToTileScene` (`TerrainTileCreator.cs:296-305`) makes its temporary scene active and

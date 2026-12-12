@@ -132,7 +132,7 @@ A new authoring component, `DollhousePieceAuthoring`, on prop prefabs: crates, g
 | `Components/Player/DollhouseViewComponents.cs` | new | the seven components above |
 | `Authoring/Structures/DollhousePieceAuthoring.cs` | new | bakes `DollhousePiece`, `DollhouseHidden` (disabled) on the root and `DollhouseRenderer` on each renderer |
 | `Authoring/Buildings/BuildingInteriorAuthoring.cs` | new (Phase 4) | bakes `BuildingInterior`; its front and roof children get `DollhousePieceAuthoring` with the owner set |
-| `Utils/DollhouseViewMath.cs` | new | capsule against bounds, point inside bounds, the fade step; pure and static |
+| `Utils/Presentation/DollhouseViewMath.cs` | new | capsule against bounds, point inside bounds, the fade step; pure and static |
 | `Systems/GameManagerSystemGroup/DollhouseDecisionSystem.cs` | new | 3.4 |
 | `Systems/GameManagerSystemGroup/DollhouseFadeSystem.cs` | new | 3.4 |
 | `Systems/GameManagerSystemGroup/DollhouseApplySystem.cs` | new | 3.4 |

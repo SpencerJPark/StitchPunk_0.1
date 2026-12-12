@@ -17,7 +17,7 @@ Confirm the 2026-12-02 grass carpet and weather seam run (spec: [GrassWeather_Sy
 - Roads as a dirt ground layer with a smooth drawn edge, plus a Bezier handle tool in road edit mode.
 
 ## Where to look
-- Scene: `Assets/Scenes/GrassSandbox.unity`, play mode.
+- Scene: `Assets/Scenes/Sandbox/GrassSandbox.unity`, play mode.
 - Menu `Stitch Punk/Terrain/Grass Sandbox/Build GrassSandbox` rebuilds the sandbox. Warning: it deletes a hand-edited road.
 - Menu `Stitch Punk/Terrain/Grass Sandbox/Refresh Wheat Assets` updates wheat in place and keeps your road.
 - Menu `Stitch Punk/Terrain/Grass/Rebake Grass Cover On Open Tiles` re-bakes the cover grid.

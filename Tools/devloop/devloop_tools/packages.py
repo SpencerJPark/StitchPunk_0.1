@@ -62,6 +62,7 @@ _PACKAGE_ASSEMBLY_ROOTS: dict[str, list[tuple[str, str]]] = {
         ("StitchPunk.MonoBehaviours", "Assets/_Scripts/MonoBehaviours"),
         ("StitchPunk.UI", "Assets/_Scripts/UI"),
         ("StitchPunk.Editor", "Assets/_Scripts/Editor"),
+        ("StitchPunk.Editor.Terrain", "Assets/_Scripts/Editor/Terrain"),
         ("StitchPunk.Tests", "Assets/_Scripts/Tests"),
         ("StitchPunk.Tests.PlayMode", "Assets/_Scripts/Tests/PlayMode"),
     ],

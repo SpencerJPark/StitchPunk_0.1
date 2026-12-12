@@ -17,7 +17,7 @@ public static class EdgeRecreationCapture
 
     static string GetScenePath(int referenceNumber)
     {
-        return "Assets/Scenes/EdgeRecreations/Edges" + referenceNumber + ".unity";
+        return "Assets/Scenes/Sandbox/EdgeRecreations/Edges" + referenceNumber + ".unity";
     }
 
     static string GetSceneName(int referenceNumber)

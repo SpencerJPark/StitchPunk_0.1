@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: DotsAnimationToolkit.Authoring::DotsAnimationToolkit.Authoring.CutsceneAsset
   stableId: 487653882943925116
   sceneGuid: ee9d36369f1c3de4da15f188fbb1bfca
-  scenePath: Assets/Scenes/TestArea.unity
+  scenePath: Assets/Scenes/Sandbox/TestArea.unity
   slots:
   - name: Prop 1
     slotId: 890669729

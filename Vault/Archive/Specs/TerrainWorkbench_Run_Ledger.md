@@ -282,7 +282,7 @@ Editor compile, shader messages, fixtures, captures):**
 - `spec/tw-b1` biome noise bands + test tile: the lead was STOPPED while waiting on its verifier. Read `git log main..spec/tw-b1`
   and its diff before merging; treat it as unreviewed and possibly incomplete.
 
-**Uncommitted on main, saved to disk but NOT verified: `Assets/Scenes/RandomWorld.unity` and
+**Uncommitted on main, saved to disk but NOT verified: `Assets/Scenes/Sandbox/RandomWorld.unity` and
 `Assets/Scenes/SubScenes/RandomWorld_Sub.unity`.** Finding (`50_farview_streamed_RandomWorld.txt`): the far view cost is not
 the carpet. (1) Every tile subscene is `AutoLoadScene` on in all four worlds, so all 25 tiles stay resident; with the tiles
 streamed the far view drops from 5.0 M to 2.2 M vertices (0.58 M with sun shadows off: the zoomed shadow pass is the next

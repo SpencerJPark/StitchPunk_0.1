@@ -8,10 +8,10 @@ using UnityEngine;
 // Stitch Punk > Terrain > Create Test World: a copy of CampLoop with its tiles swapped for a fresh N x N grid
 public static class TerrainTestWorldBuilder
 {
-    public const string TestWorldScenePath = "Assets/Scenes/TerrainWorld.unity";
+    public const string TestWorldScenePath = "Assets/Scenes/Sandbox/TerrainWorld.unity";
     public const string TestWorldTileFolder = "Assets/Terrain/TestWorld";
     // CampLoop.unity was removed (817e7dac); TerrainWorld carries the same atmosphere, lighting bridge and edge-tile setup.
-    const string TemplateScenePath = "Assets/Scenes/TerrainWorld.unity";
+    const string TemplateScenePath = "Assets/Scenes/Sandbox/TerrainWorld.unity";
     const string TerrainWorldRootName = "TerrainWorld";
     const string TileObjectPrefix = "Tile_";
     const string SharedSubSceneName = "TerrainWorld_Sub";
@@ -40,7 +40,7 @@ public static class TerrainTestWorldBuilder
 
     public static readonly TerrainWorldBuildTarget RandomWorldTarget = new TerrainWorldBuildTarget
     {
-        scenePath = "Assets/Scenes/RandomWorld.unity",
+        scenePath = "Assets/Scenes/Sandbox/RandomWorld.unity",
         tileFolder = "Assets/Terrain/RandomWorld",
         subSceneName = "RandomWorld_Sub",
         subScenePath = "Assets/Scenes/SubScenes/RandomWorld_Sub.unity",

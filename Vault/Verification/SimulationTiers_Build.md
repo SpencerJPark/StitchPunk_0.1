@@ -37,7 +37,7 @@ Names marked *(verify)* were not opened; grep before relying on them.
 | No ECS component carries zoom. `CameraView { float3 center; float viewRadius; }` singleton carries the view | `Components/Audio/SoundComponents.cs:35` |
 | Systems that need zoom today read `Shader.GetGlobalFloat(_StrategicLayerFade)` | `FarViewSmallThingCullSystem.cs:34` |
 | `UtilityBrain : IComponentData, IEnableableComponent { UnitType unitType; }`; disabled cuts every awareness and scoring system | `Components/AI/UtilityAiComponents.cs:7` |
-| `ThinkRate { float interval; float timeUntilNextThink; bool wasIdle; }`, baked from `unitSo.thinkInterval` | `ThinkComponents.cs:6`, `Utils/UnitBakingUtil.cs:19` |
+| `ThinkRate { float interval; float timeUntilNextThink; bool wasIdle; }`, baked from `unitSo.thinkInterval` | `ThinkComponents.cs:6`, `Utils/Presentation/UnitBakingUtil.cs:19` |
 | `ThinkScheduleJob` is `[WithAll(UtilityBrain)]` and raises `ActionRequest` when the timer is due | `ThinkScheduleSystem.cs:29` |
 | The system that sees victim and attacker on every hit is `DamageEventSystem` (not `DamageResolutionSystem`); it enables `Dead` at :150 and checks `DodgeInvulnerable` at :89 | `Systems/CombatSystemGroup/CombatReactionSystemGroup/DamageEventSystem.cs` |
 | `Health` stores no killer entity; after `DamageEventSystem` the attacker is gone | `Components/Units/UnitComponents.cs:22` |
@@ -228,7 +228,7 @@ public struct HeroSlotRecord
 `SpatialScheduleKey { int2 cell; ScheduleBlock block; }` (Wave 5).
 
 ```csharp
-// Assets/_Scripts/Utils/SimulationTierRules.cs  (pure, Burst-safe, no lookups)
+// Assets/_Scripts/Utils/World/SimulationTierRules.cs  (pure, Burst-safe, no lookups)
 public static class SimulationTierRules
 {
     public static float RadiusScaleForStrategicMix(float strategicMix01, float mixAtWhichRadiiReachZero);
@@ -245,13 +245,13 @@ public static class SimulationTierRules
 public struct BrainBlob        { /* existing */ public int totalConsiderationCount; }  // summed over its action defs
 public struct BrainLibraryBlob { /* existing */ public int largestTotalConsiderationCount; }
 
-// Assets/_Scripts/Utils/ScheduleQuery.cs
+// Assets/_Scripts/Utils/AI/ScheduleQuery.cs
 public static class ScheduleQuery
 {
     public static ScheduleBlock CurrentBlock(ref CitizenRoleLibraryBlob library, byte roleIndex, float timeOfDay01);
 }
 
-// Assets/_Scripts/Utils/HouseholdRules.cs
+// Assets/_Scripts/Utils/CrowdLife/HouseholdRules.cs
 public static class HouseholdRules
 {
     public static float RefillWorldDay(float vacantSinceWorldDay, float delayDays, float randomExtraDays, uint seed);
@@ -324,7 +324,7 @@ then commit with explicit paths.
 
 ### Wave 0. Measure (orchestrator, Editor)
 
-- **M1.** In `Assets/Scenes/TestArea.unity`, Play mode, clone citizens to 300 through `execute_code` (the
+- **M1.** In `Assets/Scenes/Sandbox/TestArea.unity`, Play mode, clone citizens to 300 through `execute_code` (the
   crowd recipe in `Terrain.md`, "Big World performance run"). Record at `StrategicZoomState.Mix01` 0 and 1:
   `UtilityAISystemGroup`, `ActionSelectionSystemGroup`, `StateMachineSystemGroup`, every awareness system,
   `MovementSystemGroup`, `UnitMoverJob (Burst)`, `UnitGravityJob (Burst)`, `PhysicsSystemGroup`,
@@ -347,9 +347,9 @@ then commit with explicit paths.
 | T1.2 | new `Components/AI/SimulationTierComponents.cs` | none (data) |
 | T1.3 | new `Components/AI/PopulationComponents.cs` | none (data) |
 | T1.4 | new `Data/SOs/SimulationTierSettingsSO.cs`, new `Authoring/AI/SimulationTierSettingsAuthoring.cs` (skill `dots-authoring-baker`) | none |
-| T1.5 | new `Utils/SimulationTierRules.cs`, new `Tests/SimulationTierRulesTests.cs` | zoom scale reaches 0 at the setting; a unit between enter and drop radius keeps its tier; rank order pinned < targeting < fight < distance; `BrainCostWeight` is 1 for the largest brain, 0.25 for a quarter of it, and never below the minimum |
-| T1.6 | new `Utils/HouseholdRules.cs`, new `Tests/HouseholdRulesTests.cs` | refill day is at least `delayDays` later; every survivor's move-out day is distinct and before the refill day; family size inside the range |
-| T1.7 | edit `Utils/UnitBakingUtil.cs` | none. Bakes on every brain unit, next to the abstract components (:132): `UnitSimulationTier` (with `bakedThinkIntervalSeconds`), `CrowdAgent` disabled, `TierPromotionRequest` disabled, `Citizen`, `Resident`, `HouseholdMember`, `HouseholdGrudge` disabled, `Indoors` disabled, `SpawnedForPopulationSlot` |
+| T1.5 | new `Utils/World/SimulationTierRules.cs`, new `Tests/SimulationTierRulesTests.cs` | zoom scale reaches 0 at the setting; a unit between enter and drop radius keeps its tier; rank order pinned < targeting < fight < distance; `BrainCostWeight` is 1 for the largest brain, 0.25 for a quarter of it, and never below the minimum |
+| T1.6 | new `Utils/CrowdLife/HouseholdRules.cs`, new `Tests/HouseholdRulesTests.cs` | refill day is at least `delayDays` later; every survivor's move-out day is distinct and before the refill day; family size inside the range |
+| T1.7 | edit `Utils/Presentation/UnitBakingUtil.cs` | none. Bakes on every brain unit, next to the abstract components (:132): `UnitSimulationTier` (with `bakedThinkIntervalSeconds`), `CrowdAgent` disabled, `TierPromotionRequest` disabled, `Citizen`, `Resident`, `HouseholdMember`, `HouseholdGrudge` disabled, `Indoors` disabled, `SpawnedForPopulationSlot` |
 | T1.8 | edit `MonoBehaviours/StrategicRigDriver.cs` | none. Each frame writes `SimulationViewState.strategicMix01 = StrategicZoomState.Mix01` into the default world, creating the singleton once (copy how `AudioManager` writes `CameraView`) |
 | T1.9 | edit `Components/Spawners/SpawnerComponents.cs`, edit `Systems/SpawnSystemGroup/UnitSpawnerSystem.cs` | PlayMode: a unit spawned from a spawner with `populationSlotKey = 7` carries `SpawnedForPopulationSlot.slotKey == 7`. Mirror how `SpawnedByMarker` is stamped (grep it) |
 | T1.10 | edit `Data/Structs/AIConfigBlobs.cs`, edit `Systems/PostBakingSystemGroup/BrainLibraryBakingSystem.cs` | none (bake data; T2.1 reads it). Where the baker allocates `actionDefIndices` (:150) it also writes `totalConsiderationCount`, the sum of `considerations.Length` over that brain's action defs, and after the loop `largestTotalConsiderationCount`. A blob layout change: recompile and re-run before trusting the first EditMode run |
@@ -407,7 +407,7 @@ When true `UnitMoverJob` skips `CastCollider` and the turn check, and refuses a 
 | T5.2 | edit `Systems/PostBakingSystemGroup/InteractionLibraryBakingSystem.cs` | none; after T5.1. Copies the four fields |
 | T5.3 `[P]` | edit `Authoring/AI/InteractionAuthoring.cs`, new `Systems/GameManagerSystemGroup/InteractionSpotRegistrySystem.cs` | PlayMode: two baked spots register under distinct `spotId`s and resolve back to their entities; a destroyed spot stops resolving. The baker adds `InteractionSpot` with the id |
 | T5.4 `[P]` | role library through skill `dots-blob-library` (five files; split across two workers): `Data/SOs/CitizenRoleSO.cs`, `Data/Structs/CitizenRoleBlobs.cs`, `Components/EntityLibraries.cs` pair, `Authoring/EntityLibraries/CitizenRoleLibraryAuthoring.cs`, `Systems/PostBakingSystemGroup/CitizenRoleLibraryBakingSystem.cs` | covered by T5.5 |
-| T5.5 `[P]` | new `Utils/ScheduleQuery.cs`, new `Tests/ScheduleQueryTests.cs` | a three-entry schedule returns the right block at each boundary, wraps past midnight, and returns `None` for an empty role |
+| T5.5 `[P]` | new `Utils/AI/ScheduleQuery.cs`, new `Tests/ScheduleQueryTests.cs` | a three-entry schedule returns the right block at each boundary, wraps past midnight, and returns `None` for an empty role |
 | T5.6 `[P]` | edit `Data/Enums/AiEnums.cs` | none. Appends to `ActionType`, in this order: `WorkAtPost, GoHome, EatAtTable, Loiter, PassThroughGate, Fish, RestAtCampfire` |
 | T5.7 | edit `SpatialHashRegistry.cs`, edit `InteractionSpatialHashSystem.cs` | PlayMode: a spot with `scheduleBlock = Work` is found under `(cell, Work)` |
 | T5.8 | new `Systems/UtilityAISystemGroup/UtilityAwarenessSystemGroup/ScheduleAwarenessSystem.cs`, new `Tests/PlayMode/ScheduleAwarenessTests.cs` | a hero in the Work block gets one `UtilityActions` entry targeting its work spot at `AIPriorityTier.Ambient` with a valid `actionDefIndex`; outside the block it gets none; a hero whose brain lacks the action gets none |
@@ -453,7 +453,7 @@ Pinned for this wave (paste into every brief):
 public struct DistrictOutrage : IComponentData { public float outrage; public float3 lastIncidentPosition; public Entity mobHordeEntity; public int largestMemberCount; public float secondsPlayerHasBeenOutside; }
 public struct MobMember : IComponentData, IEnableableComponent { public Entity districtEntity; public UnitType unitTypeBeforeMob; public bool wasGivenWeapon; }
 public struct MobJoinRequest : IComponentData, IEnableableComponent { public Entity districtEntity; }  // the one way into a mob, for recruits and for spawned reinforcements
-// Utils/MobRules.cs  (pure)
+// Utils/AI/MobRules.cs  (pure)
 public static class MobRules
 {
     public static float OutrageAfterIncident(float outrage, bool wasLethal, float outragePerKill, float outragePerHit);
@@ -476,8 +476,8 @@ possible"), `mobFullSizeCeiling` 100 (no district's mob grows past this; the Wav
 |---|---|---|
 | T7b.0 | `verifier`, no edits | Reports with file:line, for section 2: what `SwapBrainSystem` changes besides `UtilityBrain.unitType` and whether swapping back is lossless; how a unit is handed and equipped with an item at run time (grep how `Bandit` gets its weapon; `ItemAttachSystem`), and if no run-time path exists, the smallest one to add; how T6.8 added and can remove an `AttackFaction` entry; whether `HordeUtils.LeaveHorde` restores solo pathing. A finding that blocks a task below is logged and that task is re-scoped, not guessed |
 | T7b.1 `[P]` | edit `Data/Enums/UnitType.cs`, edit `Components/AI/PopulationComponents.cs` | none (data). `MobMember` and `MobJoinRequest` are baked disabled by T7b.3 |
-| T7b.2 `[P]` | new `Utils/MobRules.cs`, new `Tests/MobRulesTests.cs` | a kill adds `outragePerKill`, a hit `outragePerHit`; decay never goes below 0; `ReinforcementsToSpawn` is 0 at `mobFullSize` counting pending spawns and never negative; `ShouldBreak` is true at exactly half dead with 0.5 |
-| T7b.3 | edit `Data/SOs/SimulationTierSettingsSO.cs` (+ its authoring blob fields), edit `Utils/UnitBakingUtil.cs` | none. Bakes `MobMember` and `MobJoinRequest` disabled beside `HouseholdGrudge`; `DistrictOutrage` is added in `DistrictAuthoring`'s baker by the orchestrator |
+| T7b.2 `[P]` | new `Utils/AI/MobRules.cs`, new `Tests/MobRulesTests.cs` | a kill adds `outragePerKill`, a hit `outragePerHit`; decay never goes below 0; `ReinforcementsToSpawn` is 0 at `mobFullSize` counting pending spawns and never negative; `ShouldBreak` is true at exactly half dead with 0.5 |
+| T7b.3 | edit `Data/SOs/SimulationTierSettingsSO.cs` (+ its authoring blob fields), edit `Utils/Presentation/UnitBakingUtil.cs` | none. Bakes `MobMember` and `MobJoinRequest` disabled beside `HouseholdGrudge`; `DistrictOutrage` is added in `DistrictAuthoring`'s baker by the orchestrator |
 | T7b.4 | new `Systems/CombatSystemGroup/CombatReactionSystemGroup/MobFormationSystem.cs`, new `Tests/PlayMode/MobFormationTests.cs` | `[UpdateAfter(typeof(HouseholdWitnessSystem))]`. Reads `WitnessEvents` whose attacker is the player or has `PlayerUnitBrain` enabled and whose position is inside a `District`. Fixture: two kills leave no mob, a third forms one and enables `MobJoinRequest` on the recruits; the same system then joins every unit with `MobJoinRequest` enabled (a recruit or a spawned reinforcement) and disables the request; a request for a district with no mob is dropped; recruits are only units of a `mobJoinFactions` faction inside the radius, never `Immortal`, `Dead`, enabled `PlayerUnitBrain`, or already `MobMember`; never more than `maximumMobSize`; each member has `MobMember` enabled, `SwapBrainRequest { MobMember }`, an `AttackFaction { Player }` entry, `TierPromotionRequest { HostileNearPlayer }`, and is in one `Horde` made with `HordeUtils.CreateHorde` and `JoinHorde` (these take an `EntityManager`: do the structural part on the main thread after the job, as Wave 7's T7.1 does) |
 | T7b.5 `[P]` | new `Systems/CrowdLifeSystemGroup/MobSteeringSystem.cs`, new `Tests/PlayMode/MobSteeringTests.cs` | every `mobTargetRefreshSeconds` writes the `TerrainNavFocus` position to the mob's `Horde.targetPosition` with `needsPathUpdate`; no member has a `PathRequest` of its own enabled by this system; outrage decays only while the district has no mob |
 | T7b.6 `[P]` | new `Systems/CrowdLifeSystemGroup/MobDisbandSystem.cs`, new `Tests/PlayMode/MobDisbandTests.cs` | player outside `District.radiusMetres` for the setting disbands; half the members `Dead` disbands; on disband every living member has `MobMember` disabled, `SwapBrainRequest { unitTypeBeforeMob }`, the `AttackFaction { Player }` entry removed unless `HouseholdGrudge` is enabled, has left the horde, and the district's `outrage` is 0 and `mobHordeEntity` is `Entity.Null` |
@@ -495,7 +495,7 @@ owner wants 100 or more for a city if possible) and log the number.
 
 ### Wave 8. Market street, verify, retire (orchestrator)
 
-1. Scene: copy the `CampLoop` scene pair to `Assets/Scenes/MarketStreet.unity` + subscene. One street with
+1. Scene: copy the `CampLoop` scene pair to `Assets/Scenes/Sandbox/MarketStreet.unity` + subscene. One street with
    walls, 6 hero posts with home doors, 2 gates, benches, a tavern table, one story NPC (`Immortal`,
    `PinnedActive`), one district wanting about 60 fillers across four roles. `WorldClock.secondsPerDay = 240`.
 2. Counted checks from the design doc section 8, numbers into section 9 here.
@@ -724,7 +724,7 @@ are never recycled. Live: 5 of 6 members read `FollowShepherd` from the far view
 
 ### Wave 8: market street, live checks, suites (2026-12-08)
 
-Scene: `Assets/Scenes/MarketStreet.unity` + `SubScenes/MarketStreet_Sub.unity`, built by the menu
+Scene: `Assets/Scenes/Sandbox/MarketStreet.unity` + `SubScenes/MarketStreet_Sub.unity`, built by the menu
 `Stitch Punk/Content/Build Market Street Test Scene` (`MarketStreetSceneBuilder`, safe to re-run): a copy of
 the TestArea pair plus one district (60 fillers over four roles), six stalls with a house door each, two
 gates, four benches, a tavern table, one story NPC, one shepherd group of six, two walls, a `WorldClock` at
