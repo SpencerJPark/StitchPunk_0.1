@@ -130,7 +130,8 @@ public class RifleAimLinesPresenter : MonoBehaviour
         {
             queryWorld = world;
             playerQuery = new EntityQueryBuilder(Unity.Collections.Allocator.Temp)
-                .WithAll<Player, PlayerArsenal, AimDirection, LocalTransform, PlayerRifleCharge>()
+                // No enableable types here: GetSingletonEntity throws on a query that contains one.
+                .WithAll<Player, PlayerArsenal, AimDirection, LocalTransform>()
                 .WithOptions(EntityQueryOptions.IncludeDisabledEntities)
                 .Build(world.EntityManager);
             libraryQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<ItemLibrary>());
@@ -144,7 +145,8 @@ public class RifleAimLinesPresenter : MonoBehaviour
 
         EntityManager entityManager = world.EntityManager;
         Entity playerEntity = playerQuery.GetSingletonEntity();
-        bool isChargingRifle = entityManager.IsComponentEnabled<PlayerRifleCharge>(playerEntity)
+        bool isChargingRifle = entityManager.HasComponent<PlayerRifleCharge>(playerEntity)
+            && entityManager.IsComponentEnabled<PlayerRifleCharge>(playerEntity)
             && entityManager.GetComponentData<PlayerArsenal>(playerEntity).equippedGun == ItemType.Rifle;
         if (!isChargingRifle)
         {

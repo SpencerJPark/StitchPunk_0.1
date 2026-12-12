@@ -110,7 +110,8 @@ public class ScopeReticleUI : MonoBehaviour
         {
             queryWorld = world;
             playerQuery = new EntityQueryBuilder(Unity.Collections.Allocator.Temp)
-                .WithAll<Player, PlayerArsenal, PlayerAimPoint, ScopePlayerInput>()
+                // No enableable types here: GetSingletonEntity throws on a query that contains one.
+                .WithAll<Player, PlayerArsenal, PlayerAimPoint>()
                 .WithOptions(EntityQueryOptions.IncludeDisabledEntities)
                 .Build(world.EntityManager);
         }
@@ -124,7 +125,8 @@ public class ScopeReticleUI : MonoBehaviour
 
         EntityManager entityManager = world.EntityManager;
         Entity playerEntity = playerQuery.GetSingletonEntity();
-        bool isScopingRifle = entityManager.IsComponentEnabled<ScopePlayerInput>(playerEntity)
+        bool isScopingRifle = entityManager.HasComponent<ScopePlayerInput>(playerEntity)
+            && entityManager.IsComponentEnabled<ScopePlayerInput>(playerEntity)
             && entityManager.GetComponentData<PlayerArsenal>(playerEntity).equippedGun == ItemType.Rifle;
         if (!isScopingRifle)
         {
