@@ -1,7 +1,7 @@
 using Unity.Entities;
 using Unity.Mathematics;
 
-// Written by UnitSelectionManager, consumed by MinionCommandSystem.
+// Written by UnitSelectionManager, consumed by MinionActionSelectionSystem (MinionCommandSystem is parked in Core/Unused).
 public struct OnMinionMoveCommand : IComponentData, IEnableableComponent
 {
     public float3 destination;

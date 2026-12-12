@@ -427,16 +427,18 @@ Real logic gets EditMode tests, and only that (`PlayerCombatRulesTests`, revert-
 ## 8. Open decisions (defaults in force unless the owner says otherwise)
 
 - [x] **PC-Q1** Settled 2026-12-12 → PC-D4: 0 hearts is always death; a broken caravan is not death or a loss.
-- [ ] **PC-Q2** Ammo per gun (three resources) or one shared pool? **Default:** per gun, matching the Coat Menu's "rounds per gun". ← DECISION
-- [ ] **PC-Q3** Where ammo comes from in v1. **Default:** crafted at the workstation from scrap (1 scrap → 6 pistol / 2 blunderbuss / 2 rifle) plus the debug grant; bandit drops later. ← DECISION
-- [ ] **PC-Q4** A new game starts with no guns and no ammo (CM-D8: guns arrive later); the debug toggle grants them. ← DECISION
-- [ ] **PC-Q5** Scoped rifle shots: perfectly accurate, normal `RifleShot` damage. The power shot belongs to the quick-shot lines only, so Bastion's mechanic stays the skill reward. ← DECISION
-- [ ] **PC-Q6** Rest at the caravan heals to full. Does it cost time? **Default:** advances the world clock 1 hour if `WorldTime` exposes a simple advance, otherwise heals only. ← DECISION
-- [ ] **PC-Q7** Hit-stop and shake only on hits involving the player plus parries; army-versus-army gets the flash and push only. ← DECISION
-- [ ] **PC-Q8** Bandage and food each heal one heart. ← DECISION
-- [ ] **PC-Q9** 1.0 s of i-frames after the player is hit. ← DECISION
-- [ ] **PC-Q10** No gun model on the player until art exists (muzzle flash and sound only), unless the player's rig already has an equip socket the AI's pistol model can attach to. ← DECISION
-- [ ] **PC-Q11** All §3 numbers are first guesses for the T5.1 tuning session. ← DECISION
+All settled by the owner 2026-12-12 at build start: every default below accepted as written.
+
+- [x] **PC-Q2** Ammo per gun (three resources), matching the Coat Menu's "rounds per gun".
+- [x] **PC-Q3** Ammo in v1 is crafted at the workstation from scrap (1 scrap → 6 pistol / 2 blunderbuss / 2 rifle) plus the debug grant; bandit drops later.
+- [x] **PC-Q4** A new game starts with no guns and no ammo (CM-D8: guns arrive later); the debug toggle grants them.
+- [x] **PC-Q5** Scoped rifle shots: perfectly accurate, normal `RifleShot` damage. The power shot belongs to the quick-shot lines only.
+- [x] **PC-Q6** Rest at the caravan heals to full and advances the world clock 1 hour if `WorldTime` exposes a simple advance, otherwise heals only (log which in §9).
+- [x] **PC-Q7** Hit-stop and shake only on hits involving the player plus parries; army-versus-army gets the flash and push only.
+- [x] **PC-Q8** Bandage and food each heal one heart.
+- [x] **PC-Q9** 1.0 s of i-frames after the player is hit.
+- [x] **PC-Q10** No gun model on the player until art exists (muzzle flash and sound only), unless the player's rig already has an equip socket the AI's pistol model can attach to.
+- [x] **PC-Q11** All §3 numbers are first guesses for the T5.1 tuning session.
 
 ## 9. Log
 

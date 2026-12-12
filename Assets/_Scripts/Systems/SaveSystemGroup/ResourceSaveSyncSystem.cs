@@ -14,6 +14,10 @@ public static class ResourceSnapshotMapping
             case ResourceType.Electricity: return snapshot.electricity;
             case ResourceType.Currency: return snapshot.currency;
             case ResourceType.RevivalRound: return snapshot.revivalRound;
+            case ResourceType.PistolRounds: return snapshot.pistolRounds;
+            case ResourceType.BlunderbussShot: return snapshot.blunderbussShot;
+            case ResourceType.RifleRounds: return snapshot.rifleRounds;
+            case ResourceType.Bandage: return snapshot.bandage;
             default: return 0;
         }
     }
@@ -28,6 +32,10 @@ public static class ResourceSnapshotMapping
             case ResourceType.Electricity: snapshot.electricity = amount; break;
             case ResourceType.Currency: snapshot.currency = amount; break;
             case ResourceType.RevivalRound: snapshot.revivalRound = amount; break;
+            case ResourceType.PistolRounds: snapshot.pistolRounds = amount; break;
+            case ResourceType.BlunderbussShot: snapshot.blunderbussShot = amount; break;
+            case ResourceType.RifleRounds: snapshot.rifleRounds = amount; break;
+            case ResourceType.Bandage: snapshot.bandage = amount; break;
         }
     }
 }

@@ -137,8 +137,11 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
     private void HandleNumberKey(int squadNumber)
     {
         int unlocked = UnlockedSquadCount;
-        bool controlHeld = Keyboard.current != null
-            && (Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.rightCtrlKey.isPressed);
+        // Unresolved action (asset not updated, no PlayerInput yet) reads as not held.
+        InputAction assignSquadModifier = PlayerInput.all.Count == 0
+            ? null
+            : PlayerInput.all[0].actions.FindAction("ControlUnits/AssignSquadModifier");
+        bool controlHeld = assignSquadModifier != null && assignSquadModifier.IsPressed();
         bool hasSelection = !selectedMinionQuery.IsEmpty;
 
         SquadKeyAction action = SquadRules.ResolveNumberKey(squadNumber, unlocked, hasSelection, controlHeld);

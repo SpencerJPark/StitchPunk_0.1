@@ -160,6 +160,14 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
         return cycleFormationAction;
     }
 
+    // Unresolved action (asset not updated, no PlayerInput yet) reads as not held.
+    private bool IsControlUnitsActionHeld(string actionName)
+    {
+        if (PlayerInput.all.Count == 0) return false;
+        InputAction action = PlayerInput.all[0].actions.FindAction("ControlUnits/" + actionName);
+        return action != null && action.IsPressed();
+    }
+
     #endregion
 
     #region Selection
@@ -211,11 +219,11 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
         NativeArray<Entity>         entities   = query.ToEntityArray(Allocator.Temp);
         NativeArray<LocalTransform> transforms = query.ToComponentDataArray<LocalTransform>(Allocator.Temp);
 
-        for (int i = 0; i < entities.Length; i++)
+        for (int entityIndex = 0; entityIndex < entities.Length; entityIndex++)
         {
-            Vector2 screenPos = Camera.main.WorldToScreenPoint(transforms[i].Position);
+            Vector2 screenPos = Camera.main.WorldToScreenPoint(transforms[entityIndex].Position);
             if (rect.Contains(screenPos))
-                SetSelected(entities[i], true);
+                SetSelected(entities[entityIndex], true);
         }
 
         entities.Dispose();
@@ -259,9 +267,9 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
         NativeArray<HordeMembership> memberships = selectedQuery.ToComponentDataArray<HordeMembership>(Allocator.Temp);
         NativeHashSet<Entity> visited = new NativeHashSet<Entity>(4, Allocator.Temp);
 
-        for (int i = 0; i < memberships.Length; i++)
+        for (int membershipIndex = 0; membershipIndex < memberships.Length; membershipIndex++)
         {
-            Entity hordeEntity = memberships[i].hordeEntity;
+            Entity hordeEntity = memberships[membershipIndex].hordeEntity;
             if (hordeEntity == Entity.Null || !visited.Add(hordeEntity)) continue;
             if (!entityManager.HasComponent<Horde>(hordeEntity)) continue;
 
@@ -297,19 +305,19 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
 
     private void DispatchCommand(NativeArray<Entity> minions)
     {
-        if (Keyboard.current[Key.F].isPressed)
+        if (IsControlUnitsActionHeld("FollowModifier"))
         {
             IssueFollowCommand(minions);
             return;
         }
 
-        if (Keyboard.current[Key.X].isPressed)
+        if (IsControlUnitsActionHeld("StopModifier"))
         {
             IssueStopCommand(minions);
             return;
         }
 
-        if (Keyboard.current[Key.R].isPressed)
+        if (IsControlUnitsActionHeld("ReturnModifier"))
         {
             IssueReturnCommand(minions);
             return;
@@ -321,7 +329,7 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
 
         Vector3 worldPos = CursorToWorldPosition(GetCursorScreenPosition());
 
-        if (Keyboard.current[Key.LeftShift].isPressed || Keyboard.current[Key.RightShift].isPressed)
+        if (IsControlUnitsActionHeld("HoldModifier"))
         {
             IssueHoldPositionCommand(minions, worldPos);
             return;
@@ -335,12 +343,12 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
     {
         // Slot 0 stays the player's own spot, so followers start at slot 1.
         int followOrdinal = 0;
-        for (int i = 0; i < minions.Length; i++)
+        for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
         {
-            if (!MinionOrderWriter.TryGiveFollowOrder(entityManager, minions[i], followOrdinal + 1)) continue;
+            if (!MinionOrderWriter.TryGiveFollowOrder(entityManager, minions[minionIndex], followOrdinal + 1)) continue;
             followOrdinal++;
-            if (entityManager.HasComponent<PlayerUnitBrain>(minions[i]))
-                entityManager.SetComponentEnabled<PlayerUnitBrain>(minions[i], true);
+            if (entityManager.HasComponent<PlayerUnitBrain>(minions[minionIndex]))
+                entityManager.SetComponentEnabled<PlayerUnitBrain>(minions[minionIndex], true);
         }
     }
 
@@ -396,8 +404,8 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
             }
             else
             {
-                for (int i = 0; i < minions.Length; i++)
-                    SquadCommandManager.StartGather(entityManager, minions[i], playerEntity, target);
+                for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
+                    SquadCommandManager.StartGather(entityManager, minions[minionIndex], playerEntity, target);
             }
             return true;
         }
@@ -426,21 +434,21 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
     // Right-click hostile → attack command (minion retains control even if hit).
     private void IssueAttackCommand(NativeArray<Entity> minions, Entity target)
     {
-        for (int i = 0; i < minions.Length; i++)
+        for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
         {
-            if (!MinionOrderWriter.TryGiveAttackOrder(entityManager, minions[i], target)) continue;
-            entityManager.SetComponentEnabled<PlayerUnitBrain>(minions[i], true);
+            if (!MinionOrderWriter.TryGiveAttackOrder(entityManager, minions[minionIndex], target)) continue;
+            entityManager.SetComponentEnabled<PlayerUnitBrain>(minions[minionIndex], true);
         }
     }
 
     private void IssueInteractCommand(NativeArray<Entity> minions, Entity target)
     {
-        for (int i = 0; i < minions.Length; i++)
+        for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
         {
-            if (!entityManager.HasComponent<OnMinionInteractCommand>(minions[i])) continue;
-            entityManager.SetComponentData(minions[i], new OnMinionInteractCommand { targetEntity = target });
-            entityManager.SetComponentEnabled<OnMinionInteractCommand>(minions[i], true);
-            entityManager.SetComponentEnabled<PlayerUnitBrain>(minions[i], true);
+            if (!entityManager.HasComponent<OnMinionInteractCommand>(minions[minionIndex])) continue;
+            entityManager.SetComponentData(minions[minionIndex], new OnMinionInteractCommand { targetEntity = target });
+            entityManager.SetComponentEnabled<OnMinionInteractCommand>(minions[minionIndex], true);
+            entityManager.SetComponentEnabled<PlayerUnitBrain>(minions[minionIndex], true);
         }
     }
 
@@ -449,13 +457,13 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
     {
         // Each unit holds its own slot around the click so a group holds a spread, not one point.
         int holdOrdinal = 0;
-        for (int i = 0; i < minions.Length; i++)
+        for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
         {
-            if (!entityManager.HasComponent<MinionStandingOrder>(minions[i])) continue;
+            if (!entityManager.HasComponent<MinionStandingOrder>(minions[minionIndex])) continue;
             float3 holdAnchor = (float3)worldPos + FormationSlots.RoundedSlotOffset(holdOrdinal, FormationSlots.DefaultSpacing);
             holdOrdinal++;
-            SquadCommandManager.EndGather(entityManager, minions[i]);
-            entityManager.SetComponentData(minions[i], new MinionStandingOrder
+            SquadCommandManager.EndGather(entityManager, minions[minionIndex]);
+            entityManager.SetComponentData(minions[minionIndex], new MinionStandingOrder
             {
                 type = StandingOrderType.HoldPosition,
                 anchorPosition = holdAnchor,
@@ -463,8 +471,8 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
                 lastIssuedDestination = new float3(float.MaxValue),
                 lastIssuedTime = -1000,
             });
-            if (entityManager.HasComponent<PlayerUnitBrain>(minions[i]))
-                entityManager.SetComponentEnabled<PlayerUnitBrain>(minions[i], true);
+            if (entityManager.HasComponent<PlayerUnitBrain>(minions[minionIndex]))
+                entityManager.SetComponentEnabled<PlayerUnitBrain>(minions[minionIndex], true);
         }
     }
 

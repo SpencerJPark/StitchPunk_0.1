@@ -47,4 +47,8 @@ public struct PlayerResourcesSnapshot : IComponentData, IPersist
     public int electricity;
     public int currency;
     public int revivalRound;
+    public int pistolRounds;
+    public int blunderbussShot;
+    public int rifleRounds;
+    public int bandage;
 }

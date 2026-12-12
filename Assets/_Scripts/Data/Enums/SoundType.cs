@@ -17,4 +17,12 @@ public enum SoundType
     AmbientCrowd,
     RollWhoosh,
     RollLand,
+    GunshotPistol,
+    GunshotBlunderbuss,
+    GunshotRifle,
+    PowerShot,
+    Reload,
+    DryFire,
+    ParryClang,
+    OrderAcknowledge,
 }

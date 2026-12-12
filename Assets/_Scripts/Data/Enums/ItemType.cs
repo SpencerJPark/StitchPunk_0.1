@@ -16,6 +16,8 @@ public enum ItemType
     Rifle,
     Torch,     // Simulation Tiers: improvised mob weapons, held while the unit uses its own melee attack. Appended.
     Pitchfork,
+    Blunderbuss,   // PlayerCombat_System.md: appended
+    Bread,
 }
 
 // How the AI fires a held item (SmartHumanAI H5-D7). Throw = it leaves the hand (rock); Shoot = it spawns a projectile.

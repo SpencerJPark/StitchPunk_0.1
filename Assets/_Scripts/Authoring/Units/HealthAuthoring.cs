@@ -17,7 +17,7 @@ public class HealthAuthoring : MonoBehaviour {
     [Tooltip("Fallback only — see Health Amount.")]
     public int healthAmountMax;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<HealthAuthoring> {
         public override void Bake(HealthAuthoring authoring) {
             Entity entity = GetEntity(TransformUsageFlags.Dynamic);
@@ -35,6 +35,18 @@ public class HealthAuthoring : MonoBehaviour {
             BakeDeathClipKeys(deathClipKeys);
             AddComponent<HealRequest>(entity);
             SetComponentEnabled<HealRequest>(entity, false);
+            AddComponent<HitFlash>(entity);
+            SetComponentEnabled<HitFlash>(entity, false);
+            AddComponent<HitPush>(entity);
+            SetComponentEnabled<HitPush>(entity, false);
+            AddComponent<HitStop>(entity);
+            SetComponentEnabled<HitStop>(entity, false);
+            AddComponent<MeleeWindUp>(entity);
+            SetComponentEnabled<MeleeWindUp>(entity, false);
+            AddComponent<Staggered>(entity);
+            SetComponentEnabled<Staggered>(entity, false);
+            AddComponent<ParryMarked>(entity);
+            SetComponentEnabled<ParryMarked>(entity, false);
         }
 
         // Resolve returns 0 for unregistered names, so all 24 clips must be in the profile or the buffer stays empty and the game falls back.

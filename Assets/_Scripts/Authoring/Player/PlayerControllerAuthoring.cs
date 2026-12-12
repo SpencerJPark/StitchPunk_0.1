@@ -47,6 +47,31 @@ public class PlayerControllerAuthoring : MonoBehaviour
     [SearchableEnum] public ItemType debugSlot3 = ItemType.None;
     [SearchableEnum] public ItemType debugSlot4 = ItemType.None;
 
+    [Header("Player Combat")]
+    public float comboChainWindowSeconds = 0.45f;
+    public float heavyChargeStartSeconds = 0.25f;
+    public float heavyChargeFullSeconds = 0.8f;
+    public float swordAssistRange = 5f;
+    public float swordAssistHalfAngleDegrees = 60f;
+    public float swordArcHalfAngleDegrees = 70f;
+    public float lungeDistance = 0.35f;
+    public float heavyLungeDistance = 0.6f;
+    public float lungeSeconds = 0.1f;
+    public float parryWindowSeconds = 0.18f;
+    public float parryRecoverySeconds = 0.4f;
+    public float parryFrontHalfAngleDegrees = 100f;
+    public float staggerSeconds = 0.9f;
+    public float parryMarkSeconds = 4f;
+    public float bulletDeflectSpeedMultiplier = 1.2f;
+    public int halfHeartsPerHit = 2;
+    public int halfHeartsPerHeal = 2;
+    public float hurtInvulnerableSeconds = 1f;
+    public float bandageChannelSeconds = 1f;
+    public float deathToGameOverSeconds = 1.5f;
+    public float gunAssistHalfAngleDegrees = 12f;
+    public float scopedMoveSpeedMultiplier = 0.35f;
+    public float onFootOrderRange = 15f;
+
     [Header("Minion Groups")]
     [Tooltip("Number of group slots available at start (1–4). Upgrade system will write this at runtime.")]
     [Range(1, 4)] public int startingGroupCount = 2;
@@ -69,7 +94,7 @@ public class PlayerControllerAuthoring : MonoBehaviour
     [Tooltip("Prefab with WorkstationAuthoring, instantiated when the player deploys (CampLoop_System.md §5).")]
     public GameObject workstationPrefab;
 
-    [BakingVersion("stitchpunk", 3)]
+    [BakingVersion("stitchpunk", 4)]
     public class Baker : Baker<PlayerControllerAuthoring> {
 
         public override void Bake(PlayerControllerAuthoring controllerAuthoring) {
@@ -158,11 +183,89 @@ public class PlayerControllerAuthoring : MonoBehaviour
             SetComponentEnabled<OnEquipmentSlotPlayerInput>(entity, false);
             AddComponent(entity, new PlayerEquipmentSlots
             {
-                itemSlot1 = controllerAuthoring.debugSlot1,
-                itemSlot2 = controllerAuthoring.debugSlot2,
-                itemSlot3 = controllerAuthoring.debugSlot3,
-                itemSlot4 = controllerAuthoring.debugSlot4,
+                itemSlot1 = ItemType.Pistol,
+                itemSlot2 = ItemType.Blunderbuss,
+                itemSlot3 = ItemType.Rifle,
+                itemSlot4 = ItemType.Reviver,
             });
+
+            AddComponent(entity, new PlayerCombatSettings
+            {
+                comboChainWindowSeconds = controllerAuthoring.comboChainWindowSeconds,
+                heavyChargeStartSeconds = controllerAuthoring.heavyChargeStartSeconds,
+                heavyChargeFullSeconds = controllerAuthoring.heavyChargeFullSeconds,
+                swordAssistRange = controllerAuthoring.swordAssistRange,
+                swordAssistHalfAngleDegrees = controllerAuthoring.swordAssistHalfAngleDegrees,
+                swordArcHalfAngleDegrees = controllerAuthoring.swordArcHalfAngleDegrees,
+                lungeDistance = controllerAuthoring.lungeDistance,
+                heavyLungeDistance = controllerAuthoring.heavyLungeDistance,
+                lungeSeconds = controllerAuthoring.lungeSeconds,
+                parryWindowSeconds = controllerAuthoring.parryWindowSeconds,
+                parryRecoverySeconds = controllerAuthoring.parryRecoverySeconds,
+                parryFrontHalfAngleDegrees = controllerAuthoring.parryFrontHalfAngleDegrees,
+                staggerSeconds = controllerAuthoring.staggerSeconds,
+                parryMarkSeconds = controllerAuthoring.parryMarkSeconds,
+                bulletDeflectSpeedMultiplier = controllerAuthoring.bulletDeflectSpeedMultiplier,
+                halfHeartsPerHit = controllerAuthoring.halfHeartsPerHit,
+                halfHeartsPerHeal = controllerAuthoring.halfHeartsPerHeal,
+                hurtInvulnerableSeconds = controllerAuthoring.hurtInvulnerableSeconds,
+                bandageChannelSeconds = controllerAuthoring.bandageChannelSeconds,
+                deathToGameOverSeconds = controllerAuthoring.deathToGameOverSeconds,
+                gunAssistHalfAngleDegrees = controllerAuthoring.gunAssistHalfAngleDegrees,
+                scopedMoveSpeedMultiplier = controllerAuthoring.scopedMoveSpeedMultiplier,
+                onFootOrderRange = controllerAuthoring.onFootOrderRange,
+            });
+
+            AddComponent(entity, new PlayerAimPoint());
+            AddComponent(entity, new PlayerMeleeCombo());
+            AddComponent(entity, new PlayerArsenal { equippedGun = ItemType.None });
+            AddComponent(entity, new PlayerGunMagazines());
+
+            AddComponent(entity, new AttackHeldPlayerInput());
+            SetComponentEnabled<AttackHeldPlayerInput>(entity, false);
+            AddComponent(entity, new OnAttackReleasedPlayerInput());
+            SetComponentEnabled<OnAttackReleasedPlayerInput>(entity, false);
+            AddComponent(entity, new FireHeldPlayerInput());
+            SetComponentEnabled<FireHeldPlayerInput>(entity, false);
+            AddComponent(entity, new OnFireReleasedPlayerInput());
+            SetComponentEnabled<OnFireReleasedPlayerInput>(entity, false);
+            AddComponent(entity, new OnFirePressedPlayerInput());
+            SetComponentEnabled<OnFirePressedPlayerInput>(entity, false);
+            AddComponent(entity, new ScopePlayerInput());
+            SetComponentEnabled<ScopePlayerInput>(entity, false);
+            AddComponent(entity, new OnParryPlayerInput());
+            SetComponentEnabled<OnParryPlayerInput>(entity, false);
+            AddComponent(entity, new OnReloadPlayerInput());
+            SetComponentEnabled<OnReloadPlayerInput>(entity, false);
+            AddComponent(entity, new BandageHeldPlayerInput());
+            SetComponentEnabled<BandageHeldPlayerInput>(entity, false);
+            AddComponent(entity, new CommandLayerPlayerInput());
+            SetComponentEnabled<CommandLayerPlayerInput>(entity, false);
+            AddComponent(entity, new OnOrderPlayerInput());
+            SetComponentEnabled<OnOrderPlayerInput>(entity, false);
+            AddComponent(entity, new OnSquadSelectPlayerInput());
+            SetComponentEnabled<OnSquadSelectPlayerInput>(entity, false);
+
+            AddComponent(entity, new PlayerMeleeArcSwing());
+            SetComponentEnabled<PlayerMeleeArcSwing>(entity, false);
+            AddComponent(entity, new PlayerLunge());
+            SetComponentEnabled<PlayerLunge>(entity, false);
+            AddComponent(entity, new PlayerParry());
+            SetComponentEnabled<PlayerParry>(entity, false);
+            AddComponent(entity, new ParryLanded());
+            SetComponentEnabled<ParryLanded>(entity, false);
+            AddComponent(entity, new HurtInvulnerable());
+            SetComponentEnabled<HurtInvulnerable>(entity, false);
+            AddComponent(entity, new PlayerDeath());
+            SetComponentEnabled<PlayerDeath>(entity, false);
+            AddComponent(entity, new PlayerBandageChannel());
+            SetComponentEnabled<PlayerBandageChannel>(entity, false);
+            AddComponent(entity, new PlayerReload());
+            SetComponentEnabled<PlayerReload>(entity, false);
+            AddComponent(entity, new PlayerGunCooldown());
+            SetComponentEnabled<PlayerGunCooldown>(entity, false);
+            AddComponent(entity, new PlayerRifleCharge());
+            SetComponentEnabled<PlayerRifleCharge>(entity, false);
 
             AddComponent(entity, new OnDropPlayerInput());
             SetComponentEnabled<OnDropPlayerInput>(entity, false);
@@ -263,6 +366,10 @@ public class PlayerControllerAuthoring : MonoBehaviour
             resourceStacks.Add(new ResourceStack { resourceType = ResourceType.Electricity, amount = controllerAuthoring.startingElectricity });
             resourceStacks.Add(new ResourceStack { resourceType = ResourceType.Currency, amount = controllerAuthoring.startingCurrency });
             resourceStacks.Add(new ResourceStack { resourceType = ResourceType.RevivalRound, amount = controllerAuthoring.startingRevivalRounds });
+            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.PistolRounds, amount = 0 });   // PC-Q4: a new game has no ammo
+            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.BlunderbussShot, amount = 0 });
+            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.RifleRounds, amount = 0 });
+            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.Bandage, amount = 0 });
             AddBuffer<StorageCapacity>(entity);
             AddBuffer<ResourceChangeRequest>(entity);
             AddComponent(entity, new ResourceShortfall());

@@ -252,9 +252,9 @@ public partial struct DamageEventSystem : ISystem
 
         FactionType sourceFaction = factionLookup[source].factionType;
         DynamicBuffer<AttackFaction> attackFactions = attackFactionLookup[target];
-        for (int i = 0; i < attackFactions.Length; i++)
+        for (int factionIndex = 0; factionIndex < attackFactions.Length; factionIndex++)
         {
-            if (attackFactions[i].faction == sourceFaction)
+            if (attackFactions[factionIndex].faction == sourceFaction)
                 return true;
         }
         return false;
