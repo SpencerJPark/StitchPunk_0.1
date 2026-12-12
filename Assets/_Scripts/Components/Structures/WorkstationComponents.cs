@@ -25,6 +25,10 @@ public struct WorkstationRecipes : IComponentData
     public int revivalRoundElectricityCost;
     public int repairWoodCost;
     public int repairHealthAmount;
+    public int scrapPerAmmoBatch;
+    public int pistolRoundsPerBatch;
+    public int blunderbussShotPerBatch;
+    public int rifleRoundsPerBatch;
 }
 
 // Which unit types this station offers, baked from WorkstationAuthoring.
@@ -63,7 +67,13 @@ public struct CraftRevivalRoundRequest : IComponentData, IEnableableComponent
     public int count;
 }
 
-public struct WorkstationRepairRequest : IComponentData, IEnableableComponent { }
+public struct CraftAmmoRequest : IComponentData, IEnableableComponent
+{
+    public ResourceType ammo;
+    public int batches;
+}
+
+public struct WorkstationRepairRequest: IComponentData, IEnableableComponent { }
 
 public struct WorkstationPackUpRequest : IComponentData, IEnableableComponent { }
 

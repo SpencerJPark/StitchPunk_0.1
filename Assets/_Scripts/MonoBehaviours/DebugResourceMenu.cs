@@ -7,7 +7,7 @@ public class DebugResourceMenu : MonoBehaviour
     private const int CapValue = 20;
     private const int DeltaAmount = 10;
 
-    private static readonly Rect MenuAreaRect = new Rect(390f, 10f, 380f, 280f);
+    private static readonly Rect MenuAreaRect = new Rect(390f, 10f, 380f, 400f);
 
     private static readonly ResourceType[] DisplayedResourceTypes =
     {
@@ -17,7 +17,14 @@ public class DebugResourceMenu : MonoBehaviour
         ResourceType.Electricity,
         ResourceType.Currency,
         ResourceType.RevivalRound,
+        ResourceType.PistolRounds,
+        ResourceType.BlunderbussShot,
+        ResourceType.RifleRounds,
+        ResourceType.Bandage,
     };
+
+    private const int GrantedAmmoAmount = 30;
+    private const int GrantedBandageAmount = 3;
 
     private EntityManager entityManager;
     private EntityQuery playerQuery;
@@ -81,7 +88,29 @@ public class DebugResourceMenu : MonoBehaviour
         if (virtualCursorInput.Button("Clear caps"))
             entityManager.GetBuffer<StorageCapacity>(ledgerHolder).Clear();
 
+        if (virtualCursorInput.Button("Grant arsenal + 30 of each ammo"))
+            GrantArsenalAndAmmo(playerEntity, ledgerHolder);
+
         GUILayout.EndArea();
+    }
+
+    private void GrantArsenalAndAmmo(Entity playerEntity, Entity ledgerHolder)
+    {
+        PlayerArsenal arsenal = entityManager.HasComponent<PlayerArsenal>(playerEntity)
+            ? entityManager.GetComponentData<PlayerArsenal>(playerEntity)
+            : default;
+        arsenal.hasPistol = true;
+        arsenal.hasBlunderbuss = true;
+        arsenal.hasRifle = true;
+        if (entityManager.HasComponent<PlayerArsenal>(playerEntity))
+            entityManager.SetComponentData(playerEntity, arsenal);
+        else
+            entityManager.AddComponentData(playerEntity, arsenal);
+
+        QueueChange(ledgerHolder, ResourceType.PistolRounds, GrantedAmmoAmount);
+        QueueChange(ledgerHolder, ResourceType.BlunderbussShot, GrantedAmmoAmount);
+        QueueChange(ledgerHolder, ResourceType.RifleRounds, GrantedAmmoAmount);
+        QueueChange(ledgerHolder, ResourceType.Bandage, GrantedBandageAmount);
     }
 
     private void QueueChange(Entity ledgerHolder, ResourceType resourceType, int amount)

@@ -18,8 +18,57 @@ public partial struct WorkstationCraftSystem : ISystem
         resourceShortfallLookup = state.GetComponentLookup<ResourceShortfall>();
     }
 
+    private void CraftRequestedAmmo(ref SystemState state)
+    {
+        NativeList<Entity> ammoWorkstations = new NativeList<Entity>(Allocator.Temp);
+        foreach ((RefRO<CraftAmmoRequest> _, Entity workstationEntity)
+                 in SystemAPI.Query<RefRO<CraftAmmoRequest>>().WithEntityAccess())
+        {
+            ammoWorkstations.Add(workstationEntity);
+        }
+        if (ammoWorkstations.Length == 0) return;
+
+        resourceStackLookup.Update(ref state);
+        resourceChangeRequestLookup.Update(ref state);
+        resourceLedgerLinkLookup.Update(ref state);
+
+        for (int workstationIndex = 0; workstationIndex < ammoWorkstations.Length; workstationIndex++)
+        {
+            Entity workstationEntity = ammoWorkstations[workstationIndex];
+            CraftAmmoRequest ammoRequest = SystemAPI.GetComponent<CraftAmmoRequest>(workstationEntity);
+            SystemAPI.SetComponentEnabled<CraftAmmoRequest>(workstationEntity, false);
+
+            Entity ownerPlayer = SystemAPI.GetComponent<Workstation>(workstationEntity).ownerPlayer;
+            if (ownerPlayer == Entity.Null) continue;
+            Entity owner = ResourceLedger.HolderOf(ownerPlayer, in resourceLedgerLinkLookup);
+            if (!resourceStackLookup.TryGetBuffer(owner, out DynamicBuffer<ResourceStack> resourceStack)) continue;
+            if (!resourceChangeRequestLookup.TryGetBuffer(owner, out DynamicBuffer<ResourceChangeRequest> resourceChangeRequests)) continue;
+
+            WorkstationRecipes recipes = SystemAPI.GetComponent<WorkstationRecipes>(workstationEntity);
+            int roundsPerBatch;
+            switch (ammoRequest.ammo)
+            {
+                case ResourceType.PistolRounds: roundsPerBatch = recipes.pistolRoundsPerBatch; break;
+                case ResourceType.BlunderbussShot: roundsPerBatch = recipes.blunderbussShotPerBatch; break;
+                case ResourceType.RifleRounds: roundsPerBatch = recipes.rifleRoundsPerBatch; break;
+                default: continue;
+            }
+
+            int scrapPerBatch = recipes.scrapPerAmmoBatch;
+            int affordableBatches = math.max(1, ammoRequest.batches);
+            if (scrapPerBatch > 0)
+                affordableBatches = math.min(affordableBatches, ResourceLedger.Get(in resourceStack, ResourceType.ScrapMetal) / scrapPerBatch);
+            if (affordableBatches <= 0) continue;
+
+            ResourceLedger.QueueAdd(ref resourceChangeRequests, ResourceType.ScrapMetal, -scrapPerBatch * affordableBatches);
+            ResourceLedger.QueueAdd(ref resourceChangeRequests, ammoRequest.ammo, roundsPerBatch * affordableBatches);
+        }
+    }
+
     public void OnUpdate(ref SystemState state)
     {
+        CraftRequestedAmmo(ref state);
+
         NativeList<Entity> requestingWorkstations = new NativeList<Entity>(Allocator.Temp);
         foreach ((RefRO<CraftRevivalRoundRequest> _, Entity workstationEntity)
                  in SystemAPI.Query<RefRO<CraftRevivalRoundRequest>>().WithEntityAccess())

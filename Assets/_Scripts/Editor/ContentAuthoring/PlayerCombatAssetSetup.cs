@@ -85,9 +85,120 @@ namespace StitchPunk.Editor.ContentAuthoring
 
             string breadReport = UpdateBread();
             string playerHealthReport = SetPlayerMaxHealthToThreeHearts();
+            string gunReport = SetUpPlayerGuns();
             AssetDatabase.SaveAssets();
             return "attacks created " + created + ", updated " + updated + ", added to library " + addedToLibrary + "; " + breadReport
-                + "; " + playerHealthReport;
+                + "; " + playerHealthReport + "; " + gunReport;
+        }
+
+        const string ItemFolder = "Assets/ScriptableObjects/Items";
+        const string PistolPath = ItemFolder + "/Pistol.asset";
+        const string BlunderbussPath = ItemFolder + "/Blunderbuss.asset";
+        const string RiflePath = ItemFolder + "/Rifle.asset";
+
+        struct PlayerGunSpec
+        {
+            public int magazineSize;
+            public float reloadSeconds;
+            public float playerFireCooldownSeconds;
+            public int pelletCount;
+            public float spreadHalfAngleDegrees;
+            public ResourceType ammoResource;
+            public DamageSource playerAttack;
+            public float aimLinesStartHalfAngleDegrees;
+            public float aimLinesCloseSeconds;
+            public DamageSource powerShotAttack;
+            public float powerShotMaxHalfAngleDegrees;
+            public float playerProjectileRange;
+        }
+
+        static string SetUpPlayerGuns()
+        {
+            ItemSO pistol = AssetDatabase.LoadAssetAtPath<ItemSO>(PistolPath);
+            if (pistol == null) return "Pistol.asset missing, guns skipped";
+
+            bool blunderbussCreated = false;
+            ItemSO blunderbuss = AssetDatabase.LoadAssetAtPath<ItemSO>(BlunderbussPath);
+            if (blunderbuss == null)
+            {
+                if (!AssetDatabase.CopyAsset(PistolPath, BlunderbussPath)) return "Could not copy Pistol.asset to Blunderbuss.asset";
+                blunderbuss = AssetDatabase.LoadAssetAtPath<ItemSO>(BlunderbussPath);
+                blunderbussCreated = true;
+            }
+            if (blunderbuss.itemType != ItemType.Blunderbuss)
+            {
+                blunderbuss.itemType = ItemType.Blunderbuss;
+                EditorUtility.SetDirty(blunderbuss);
+            }
+
+            bool addedToLibrary = false;
+            ItemLibrarySO itemLibrary = AssetDatabase.LoadAssetAtPath<ItemLibrarySO>(ItemLibraryPath);
+            if (itemLibrary != null && !itemLibrary.items.Contains(blunderbuss))
+            {
+                itemLibrary.items.Add(blunderbuss);
+                EditorUtility.SetDirty(itemLibrary);
+                addedToLibrary = true;
+            }
+
+            PlayerGunSpec pistolSpec = new PlayerGunSpec
+            {
+                magazineSize = 6, reloadSeconds = 0.9f, playerFireCooldownSeconds = 0.22f, pelletCount = 1,
+                spreadHalfAngleDegrees = 0f, ammoResource = ResourceType.PistolRounds, playerAttack = DamageSource.PistolShot,
+                playerProjectileRange = 25f,
+            };
+            PlayerGunSpec blunderbussSpec = new PlayerGunSpec
+            {
+                magazineSize = 1, reloadSeconds = 1.4f, playerFireCooldownSeconds = 0.5f, pelletCount = 7,
+                spreadHalfAngleDegrees = 18f, ammoResource = ResourceType.BlunderbussShot, playerAttack = DamageSource.BlunderbussPellet,
+                playerProjectileRange = 7f,
+            };
+            PlayerGunSpec rifleSpec = new PlayerGunSpec
+            {
+                magazineSize = 1, reloadSeconds = 1.6f, playerFireCooldownSeconds = 0.4f, pelletCount = 1,
+                spreadHalfAngleDegrees = 0f, ammoResource = ResourceType.RifleRounds, playerAttack = DamageSource.RifleShot,
+                aimLinesStartHalfAngleDegrees = 25f, aimLinesCloseSeconds = 0.9f, powerShotAttack = DamageSource.RiflePowerShot,
+                powerShotMaxHalfAngleDegrees = 2f, playerProjectileRange = 25f,
+            };
+
+            int gunsChanged = 0;
+            if (ApplyPlayerGunSpec(pistol, pistolSpec)) gunsChanged++;
+            if (ApplyPlayerGunSpec(blunderbuss, blunderbussSpec)) gunsChanged++;
+            ItemSO rifle = AssetDatabase.LoadAssetAtPath<ItemSO>(RiflePath);
+            if (rifle != null && ApplyPlayerGunSpec(rifle, rifleSpec)) gunsChanged++;
+
+            return "Blunderbuss " + (blunderbussCreated ? "created" : "existed") + (addedToLibrary ? ", added to item library" : "")
+                + ", player gun fields changed on " + gunsChanged + " item(s)" + (rifle == null ? " (Rifle.asset missing)" : "");
+        }
+
+        static bool ApplyPlayerGunSpec(ItemSO item, PlayerGunSpec spec)
+        {
+            bool changed = item.magazineSize != spec.magazineSize
+                || !Mathf.Approximately(item.reloadSeconds, spec.reloadSeconds)
+                || !Mathf.Approximately(item.playerFireCooldownSeconds, spec.playerFireCooldownSeconds)
+                || item.pelletCount != spec.pelletCount
+                || !Mathf.Approximately(item.spreadHalfAngleDegrees, spec.spreadHalfAngleDegrees)
+                || item.ammoResource != spec.ammoResource
+                || item.playerAttack != spec.playerAttack
+                || !Mathf.Approximately(item.aimLinesStartHalfAngleDegrees, spec.aimLinesStartHalfAngleDegrees)
+                || !Mathf.Approximately(item.aimLinesCloseSeconds, spec.aimLinesCloseSeconds)
+                || item.powerShotAttack != spec.powerShotAttack
+                || !Mathf.Approximately(item.powerShotMaxHalfAngleDegrees, spec.powerShotMaxHalfAngleDegrees)
+                || !Mathf.Approximately(item.playerProjectileRange, spec.playerProjectileRange);
+            if (!changed) return false;
+            item.magazineSize = spec.magazineSize;
+            item.reloadSeconds = spec.reloadSeconds;
+            item.playerFireCooldownSeconds = spec.playerFireCooldownSeconds;
+            item.pelletCount = spec.pelletCount;
+            item.spreadHalfAngleDegrees = spec.spreadHalfAngleDegrees;
+            item.ammoResource = spec.ammoResource;
+            item.playerAttack = spec.playerAttack;
+            item.aimLinesStartHalfAngleDegrees = spec.aimLinesStartHalfAngleDegrees;
+            item.aimLinesCloseSeconds = spec.aimLinesCloseSeconds;
+            item.powerShotAttack = spec.powerShotAttack;
+            item.powerShotMaxHalfAngleDegrees = spec.powerShotMaxHalfAngleDegrees;
+            item.playerProjectileRange = spec.playerProjectileRange;
+            EditorUtility.SetDirty(item);
+            return true;
         }
 
         const string PlayerUnitPrefabPath = "Assets/Prefabs/Units/PlayerUnit.prefab";

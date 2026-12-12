@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Entities;
 
-[BakingVersion("stitchpunk", 2)]
+[BakingVersion("stitchpunk", 3)]
 [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
 [UpdateInGroup(typeof(PostBakingSystemGroup))]
 public partial struct ItemLibraryBakingSystem : ISystem
@@ -97,5 +97,17 @@ public partial struct ItemLibraryBakingSystem : ISystem
         rangedCooldownSeconds = so.rangedCooldownSeconds,
         aiWeaponValue     = so.aiWeaponValue,
         aiWindUpSeconds   = so.aiWindUpSeconds,
+        magazineSize      = so.magazineSize,
+        reloadSeconds     = so.reloadSeconds,
+        playerFireCooldownSeconds = so.playerFireCooldownSeconds,
+        pelletCount       = so.pelletCount,
+        spreadHalfAngleDegrees = so.spreadHalfAngleDegrees,
+        ammoResource      = so.ammoResource,
+        playerAttack      = so.playerAttack,
+        aimLinesStartHalfAngleDegrees = so.aimLinesStartHalfAngleDegrees,
+        aimLinesCloseSeconds = so.aimLinesCloseSeconds,
+        powerShotAttack   = so.powerShotAttack,
+        powerShotMaxHalfAngleDegrees = so.powerShotMaxHalfAngleDegrees,
+        playerProjectileRange = so.playerProjectileRange,
     };
 }

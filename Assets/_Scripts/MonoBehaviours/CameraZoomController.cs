@@ -1,5 +1,7 @@
 using Unity.Entities;
 using Unity.Cinemachine;
+using Unity.Mathematics;
+using Unity.Transforms;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -15,6 +17,13 @@ public class CameraZoomController : MonoBehaviour, IUpdateObserver
     [SerializeField] private float farthestOffset = -50f;
     [SerializeField] private float zoomStep = 6f;
     [SerializeField] private float smoothTime = 0.15f;
+
+    [Header("Rifle Scope")]
+    [SerializeField] private float scopeOffsetMetres = 6f;
+    [SerializeField] private float scopeSmoothTime = 0.15f;
+
+    private Vector2 currentScopeOffset;
+    private Vector2 scopeOffsetVelocity;
 
     private EntityManager entityManager;
     private EntityQuery playerQuery;
@@ -74,7 +83,32 @@ public class CameraZoomController : MonoBehaviour, IUpdateObserver
         CalculateOffset(rawZoom);
 
         currentOffset = Mathf.SmoothDamp(currentOffset, targetOffset, ref offsetVelocity, smoothTime);
+
+        Vector2 scopeTarget = ComputeScopeOffsetTarget();
+        currentScopeOffset = Vector2.SmoothDamp(currentScopeOffset, scopeTarget, ref scopeOffsetVelocity, scopeSmoothTime, Mathf.Infinity, Time.unscaledDeltaTime);
         ApplyOffsetToCamera(currentOffset);
+    }
+
+    // Camera-local x/y toward the aim point; z stays the zoom. CameraShakeDriver adds on top of whatever absolute value is written here.
+    private Vector2 ComputeScopeOffsetTarget()
+    {
+        if (!entityManager.HasComponent<PlayerArsenal>(playerEntity)
+            || !entityManager.HasComponent<PlayerAimPoint>(playerEntity)
+            || !entityManager.HasComponent<LocalTransform>(playerEntity)) return Vector2.zero;
+        if (!entityManager.IsComponentEnabled<ScopePlayerInput>(playerEntity)) return Vector2.zero;
+        if (entityManager.GetComponentData<PlayerArsenal>(playerEntity).equippedGun != ItemType.Rifle) return Vector2.zero;
+
+        PlayerAimPoint aimPoint = entityManager.GetComponentData<PlayerAimPoint>(playerEntity);
+        Camera mainCamera = Camera.main;
+        if (mainCamera == null) return Vector2.zero;
+
+        float3 playerPosition = entityManager.GetComponentData<LocalTransform>(playerEntity).Position;
+        Vector3 toAim = (Vector3)(aimPoint.worldPoint - playerPosition);
+        toAim.y = 0f;
+        toAim = Vector3.ClampMagnitude(toAim, scopeOffsetMetres);
+
+        Transform cameraTransform = mainCamera.transform;
+        return new Vector2(Vector3.Dot(toAim, cameraTransform.right), Vector3.Dot(toAim, cameraTransform.up));
     }
 
     private void CalculateOffset(float rawZoom)
@@ -110,7 +144,7 @@ public class CameraZoomController : MonoBehaviour, IUpdateObserver
 
     private void ApplyOffsetToCamera(float offset)
     {
-        cameraOffset.Offset = new Vector3(0, 0, offset);
+        cameraOffset.Offset = new Vector3(currentScopeOffset.x, currentScopeOffset.y, offset);
     }
 
     public void ResetOffset()

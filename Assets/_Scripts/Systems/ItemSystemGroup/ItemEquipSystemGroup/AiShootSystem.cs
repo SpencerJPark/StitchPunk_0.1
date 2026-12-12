@@ -99,26 +99,10 @@ public partial struct AiShootSystem : ISystem
             float3 flightDirection = new float3(planarDirection.x, 0f, planarDirection.y);
             float  projectileSpeed = gunBlob.projectileSpeed > 0f ? gunBlob.projectileSpeed : FALLBACK_PROJECTILE_SPEED;
 
-            Entity projectileEntity = entityManager.Instantiate(projectilePrefab);
-            entityManager.SetComponentData(projectileEntity,
-                LocalTransform.FromPositionRotation(muzzlePosition, quaternion.LookRotationSafe(flightDirection, math.up())));
-
-            Projectile projectile = entityManager.GetComponentData<Projectile>(projectileEntity);
-            projectile.velocity     = flightDirection * projectileSpeed;
-            projectile.shooter      = unitEntity;
-            projectile.origin       = muzzlePosition;
-            projectile.damageSource = gunBlob.weaponAttack;
-            entityManager.SetComponentData(projectileEntity, projectile);
-
-            if (entityManager.HasComponent<Lifetime>(projectileEntity))
-            {
-                float maximumRange = math.max(gunBlob.aiRangedMaxRange, 1f);
-                entityManager.SetComponentData(projectileEntity, new Lifetime
-                {
-                    secondsRemaining = PROJECTILE_LIFETIME_RANGE_MULTIPLIER * maximumRange / projectileSpeed,
-                });
-                entityManager.SetComponentEnabled<Lifetime>(projectileEntity, true);
-            }
+            float maximumRange = math.max(gunBlob.aiRangedMaxRange, 1f);
+            float lifetimeSeconds = PROJECTILE_LIFETIME_RANGE_MULTIPLIER * maximumRange / projectileSpeed;
+            ProjectileSpawnUtil.SpawnProjectile(entityManager, projectilePrefab, muzzlePosition, flightDirection,
+                projectileSpeed, unitEntity, gunBlob.weaponAttack, lifetimeSeconds);
 
             if (entityManager.HasComponent<TacticsCooldown>(unitEntity))
             {

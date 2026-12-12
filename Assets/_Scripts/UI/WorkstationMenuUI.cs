@@ -22,6 +22,9 @@ public class WorkstationMenuUI : MonoBehaviour
     private Button packUpButton;
     private Button dismountButton;
     private Button restButton;
+    private Button pistolAmmoButton;
+    private Button blunderbussAmmoButton;
+    private Button rifleAmmoButton;
 
     private EntityQuery playerQuery;
     private EntityQuery unitLibraryQuery;
@@ -70,6 +73,10 @@ public class WorkstationMenuUI : MonoBehaviour
             dismountButton.parent.Insert(dismountButton.parent.IndexOf(dismountButton), restButton);
         }
 
+        pistolAmmoButton = BuildAmmoButton("pistol-ammo-button", "Pistol rounds ×6", dismountButton);
+        blunderbussAmmoButton = BuildAmmoButton("blunderbuss-ammo-button", "Blunderbuss shot ×2", dismountButton);
+        rifleAmmoButton = BuildAmmoButton("rifle-ammo-button", "Rifle rounds ×2", dismountButton);
+
         ActiveInstance = this;
         VirtualCursorUiRouter.Register(IsScreenPositionOverMenu, TryClickAtScreenPosition);
         buttonActions.Clear();
@@ -81,6 +88,9 @@ public class WorkstationMenuUI : MonoBehaviour
         RegisterClick(packUpButton, OnPackUpClicked, true);
         RegisterClick(dismountButton, OnDismountClicked, true);
         RegisterClick(restButton, OnRestClicked, true);
+        RegisterClick(pistolAmmoButton, OnPistolAmmoClicked, true);
+        RegisterClick(blunderbussAmmoButton, OnBlunderbussAmmoClicked, true);
+        RegisterClick(rifleAmmoButton, OnRifleAmmoClicked, true);
 
         builtSummonOptionCount = -1;
         ResetCachedText();
@@ -100,6 +110,12 @@ public class WorkstationMenuUI : MonoBehaviour
         UnregisterClick(dismountButton, OnDismountClicked);
         UnregisterClick(restButton, OnRestClicked);
         restButton?.RemoveFromHierarchy();
+        UnregisterClick(pistolAmmoButton, OnPistolAmmoClicked);
+        UnregisterClick(blunderbussAmmoButton, OnBlunderbussAmmoClicked);
+        UnregisterClick(rifleAmmoButton, OnRifleAmmoClicked);
+        pistolAmmoButton?.RemoveFromHierarchy();
+        blunderbussAmmoButton?.RemoveFromHierarchy();
+        rifleAmmoButton?.RemoveFromHierarchy();
     }
 
     private static void RegisterClick(Button button, System.Action handler)
@@ -404,6 +420,15 @@ public class WorkstationMenuUI : MonoBehaviour
                 "Repair +" + recipes.repairHealthAmount + " (" + recipes.repairWoodCost + " wood)");
         }
 
+        if (entityManager.HasComponent<WorkstationRecipes>(currentWorkstation))
+        {
+            WorkstationRecipes ammoRecipes = entityManager.GetComponentData<WorkstationRecipes>(currentWorkstation);
+            string scrapSuffix = " (" + ammoRecipes.scrapPerAmmoBatch + " scrap)";
+            pistolAmmoButton.text = "Pistol rounds ×" + ammoRecipes.pistolRoundsPerBatch + scrapSuffix;
+            blunderbussAmmoButton.text = "Blunderbuss shot ×" + ammoRecipes.blunderbussShotPerBatch + scrapSuffix;
+            rifleAmmoButton.text = "Rifle rounds ×" + ammoRecipes.rifleRoundsPerBatch + scrapSuffix;
+        }
+
         if (entityManager.HasComponent<WorkstationFurnace>(currentWorkstation))
         {
             WorkstationFurnace furnace = entityManager.GetComponentData<WorkstationFurnace>(currentWorkstation);
@@ -454,6 +479,36 @@ public class WorkstationMenuUI : MonoBehaviour
             return;
         entityManager.SetComponentData(currentWorkstation, new CraftRevivalRoundRequest { count = 1 });
         entityManager.SetComponentEnabled<CraftRevivalRoundRequest>(currentWorkstation, true);
+    }
+
+    private void RaiseCraftAmmoRequest(ResourceType ammo)
+    {
+        if (!TryGetEntityManager(out EntityManager entityManager)
+            || !entityManager.HasComponent<CraftAmmoRequest>(currentWorkstation))
+            return;
+        entityManager.SetComponentData(currentWorkstation, new CraftAmmoRequest { ammo = ammo, batches = 1 });
+        entityManager.SetComponentEnabled<CraftAmmoRequest>(currentWorkstation, true);
+    }
+
+    private void OnPistolAmmoClicked() { RaiseCraftAmmoRequest(ResourceType.PistolRounds); }
+
+    private void OnBlunderbussAmmoClicked() { RaiseCraftAmmoRequest(ResourceType.BlunderbussShot); }
+
+    private void OnRifleAmmoClicked() { RaiseCraftAmmoRequest(ResourceType.RifleRounds); }
+
+    private Button BuildAmmoButton(string buttonName, string text, Button siblingAnchor)
+    {
+        Button ammoButton = new Button();
+        ammoButton.name = buttonName;
+        ammoButton.text = text;
+        if (siblingAnchor != null && siblingAnchor.parent != null)
+        {
+            ammoButton.style.minHeight = 32;
+            ammoButton.style.fontSize = 14;
+            ammoButton.style.marginBottom = 4;
+            siblingAnchor.parent.Insert(siblingAnchor.parent.IndexOf(siblingAnchor), ammoButton);
+        }
+        return ammoButton;
     }
 
     private void OnRestClicked()

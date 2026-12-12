@@ -69,4 +69,30 @@ public class ItemSO : ScriptableObject
     public GameObject projectilePrefab;
     [Tooltip("Seconds the unit visibly winds up (swell + flash) before releasing. 0 = the WindUp command's FloatParam.")]
     public float aiWindUpSeconds = 0f;
+
+    [Header("Player gun")]
+    [Tooltip("Rounds per magazine for the player. Pistol 6, blunderbuss 1, rifle 1.")]
+    public int magazineSize;
+    [Tooltip("Seconds the player's reload takes. Pistol 0.9, blunderbuss 1.4, rifle 1.6.")]
+    public float reloadSeconds;
+    [Tooltip("Seconds between the player's shots. Separate from the AI's rangedCooldownSeconds.")]
+    public float playerFireCooldownSeconds;
+    [Tooltip("Projectiles per shot. Blunderbuss 7; 1 otherwise.")]
+    public int pelletCount;
+    [Tooltip("Half of the pellet spread cone in degrees. Blunderbuss 18.")]
+    public float spreadHalfAngleDegrees;
+    [Tooltip("Resource the player spends as ammo.")]
+    public ResourceType ammoResource;
+    [Tooltip("Damage source of the player's normal shot.")]
+    public DamageSource playerAttack;
+    [Tooltip("Rifle aim lines start this wide (half angle, degrees).")]
+    public float aimLinesStartHalfAngleDegrees;
+    [Tooltip("Seconds the rifle aim lines take to close to the power-shot angle.")]
+    public float aimLinesCloseSeconds;
+    [Tooltip("Damage source of the rifle's power shot.")]
+    public DamageSource powerShotAttack;
+    [Tooltip("Aim lines at or below this half angle (degrees) count as a power shot.")]
+    public float powerShotMaxHalfAngleDegrees;
+    [Tooltip("How far the player's projectile travels. Blunderbuss 7; pistol and rifle about 25.")]
+    public float playerProjectileRange;
 }

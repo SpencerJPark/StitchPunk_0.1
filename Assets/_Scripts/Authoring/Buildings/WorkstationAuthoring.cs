@@ -25,6 +25,10 @@ public class WorkstationAuthoring : MonoBehaviour
     public int revivalRoundElectricityCost = 1;
     public int repairWoodCost = 2;
     public int repairHealthAmount = 25;
+    public int scrapPerAmmoBatch = 1;
+    public int pistolRoundsPerBatch = 6;
+    public int blunderbussShotPerBatch = 2;
+    public int rifleRoundsPerBatch = 2;
 
     [Header("Summoning")]
     public SummonOptionAuthoring[] summonOptions = new SummonOptionAuthoring[]
@@ -41,7 +45,7 @@ public class WorkstationAuthoring : MonoBehaviour
         public float buildSeconds;
     }
 
-    [BakingVersion("stitchpunk", 2)]
+    [BakingVersion("stitchpunk", 3)]
     public class Baker : Baker<WorkstationAuthoring>
     {
         public override void Bake(WorkstationAuthoring authoring)
@@ -78,6 +82,10 @@ public class WorkstationAuthoring : MonoBehaviour
                 revivalRoundElectricityCost = authoring.revivalRoundElectricityCost,
                 repairWoodCost = authoring.repairWoodCost,
                 repairHealthAmount = authoring.repairHealthAmount,
+                scrapPerAmmoBatch = authoring.scrapPerAmmoBatch,
+                pistolRoundsPerBatch = authoring.pistolRoundsPerBatch,
+                blunderbussShotPerBatch = authoring.blunderbussShotPerBatch,
+                rifleRoundsPerBatch = authoring.rifleRoundsPerBatch,
             });
 
             DynamicBuffer<WorkstationSummonOption> optionBuffer = AddBuffer<WorkstationSummonOption>(entity);
@@ -99,6 +107,8 @@ public class WorkstationAuthoring : MonoBehaviour
 
             AddComponent<CraftRevivalRoundRequest>(entity);
             SetComponentEnabled<CraftRevivalRoundRequest>(entity, false);
+            AddComponent<CraftAmmoRequest>(entity);
+            SetComponentEnabled<CraftAmmoRequest>(entity, false);
             AddComponent<WorkstationRepairRequest>(entity);
             SetComponentEnabled<WorkstationRepairRequest>(entity, false);
             AddComponent<RestRequest>(entity);
