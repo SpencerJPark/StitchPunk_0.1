@@ -7,7 +7,7 @@ area: design
 
 # Controls Guide
 
-The owner handed the control scheme to Claude on 2026-12-12 ("I trust you fully with the controls, just give me a guide"). This is the target layout. [`Specs/PlayerCombat_System.md`](../Specs/PlayerCombat_System.md) Phase 0 rebinds `Assets/Settings/Input/PlayerControls.inputactions` to match it. Everything stays rebindable in Settings → Controls.
+The owner handed the control scheme to Claude on 2026-12-12 ("I trust you fully with the controls, just give me a guide"). This is the target layout. [`Verification/PlayerCombat_System.md`](../Verification/PlayerCombat_System.md) Phase 0 rebinds `Assets/Settings/Input/PlayerControls.inputactions` to match it. Everything stays rebindable in Settings → Controls.
 
 **Principles:** the sword, roll and parry are always one press away, even with a gun out. Guns sit on the D-pad / number keys. Commands are a *layer*: hold one button and the face buttons become orders, so you never stop fighting to open a menu. The full RTS command set only exists at the caravan (unchanged).
 

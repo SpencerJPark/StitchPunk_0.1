@@ -107,7 +107,7 @@ Setup: the owner's Profiler window capture of a fight, 1,301 frames read through
 | `DebugResourceMenu.OnGUI` (game debug IMGUI) | 0.85 | 6.0 | 10 |
 | UtilityAISystemGroup | 0.39 | 2.0 | |
 | ItemAttachSystem | 0.23 | 2.4 | 1 |
-| PlayerKnockoutSystem | 0.16 | 2.4 | 2 |
+| PlayerKnockoutSystem (since replaced by PlayerDeathSystem) | 0.16 | 2.4 | 2 |
 | NavGridDebugRenderSystem | 0.075 | **12.0** | 6 |
 | NavGridSystem | 0.03 | **15.0** (waiting on jobs) | 2 |
 

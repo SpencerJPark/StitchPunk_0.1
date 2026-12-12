@@ -444,3 +444,17 @@ All settled by the owner 2026-12-12 at build start: every default below accepted
 
 - 2026-12-12: owner confirmed PC-Q1 (0 hearts always death; a broken caravan is not), folded into PC-D4.
 - 2026-12-12: spec written from the owner Q&A plus four read-only inventories (input, health/healing, guns/ammo, feedback hooks). The vault was mid-move to `Vault/` by a peer session at the time; paths here use the new layout.
+- 2026-12-12 build, Phases 0–3 (`fac61e15` … `585d58ea`), all on the offline gate; Unity MCP was down for the whole build, so no Editor compile, Burst check, rebake, test run or play yet. Drift from the spec:
+  - The gate command is `devloop.py gate game` (chains all 12 assemblies); a single-assembly gate compiles against Unity's stale build. The gate also missed source-generator errors (`SGSG####`) until `856ecc48`.
+  - Input: `SquadNext` lost its Tab binding (SwitchControls already cycles squads on Tab); ItemSlot3/4 moved to D-pad left / D-pad down (Tap); Interact, Drop, Deploy and OpenCoat trigger on press. `ExpireLastFrameCombatPresses` clears one-frame combat presses at the top of each poll (stuck presses fired the next rock/gun).
+  - `HitPush` owns its own timer (not the tick system) and pauses during hit-stop. Hit-stop = `PlaybackApi.SetSpeed(0)` with a saved-speed map restored after at most 3 frames, plus `HitStopMovementFreezeSystem` snapping roots back to `LocalToWorld`.
+  - The UnitSO sword mapping was skipped; `PlayerMeleeArcHitSystem` falls back to the unit's first attack clip. `Bread.asset` had itemType Wood; the asset menu fixes it.
+  - Player max health 6 is set on `PlayerUnit.prefab`'s `HealthAuthoring` by the asset menu (the player is placed in subscenes, never spawned, so `UnitSO.maxHealth` never applies).
+  - PC-Q6: Rest heals only. `WorldClock` has no clean one-hour advance (only the per-frame tick and whole-day `WorldClockSkipRequest`).
+  - `MeleeWindUp` is enabled by `RequestCommands` with `expectedSeconds`/`unparryable` zero; `AttackRequestSystem` fills them from the attack blob every frame (the command context has no blob).
+  - The melee parry only accepts hits whose `sourcePosition` is within 0.75 m of the attacker (projectile/thrown hits carry the impact point), so a bullet is parried only through the deflect in `ProjectileFlightSystem`.
+  - Bandage, scope and charge slows all multiply and divide back, never store an absolute speed, so they compose in any order.
+  - `PlayerGunEquipReloadSystem` runs in `PlayerInputSystemGroup` (before `PlayerEquipmentInputSystem`, which clears the slot press). Pressing the equipped gun's slot holsters it.
+  - `ProjectileSpawnUtil` has an `EntityManager` overload (the AI path; behaviour-identical, verified) and the ECB overload with an explicit `radius`.
+  - Horde destination markers had no writer since `MinionCommandSystem` was parked; `UnitSelectionManager.IssueMoveCommand` shows them again (T4.5).
+- 2026-12-12: Phase 4 built (`347cf7f0`); Phase 3 review fixes (`78626110`). T5.2 docs done. Retired to `Vault/Verification/` with [verify-player-combat.md](verify-player-combat.md). Still owed: the Editor pass (compile, Burst, the asset menu, rebake, `PlayerCombatRulesTests`), the four owner checkpoints, and the T5.1 tuning session.
