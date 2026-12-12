@@ -550,6 +550,14 @@ What changed against `2DShader`, and why each one is load-bearing:
   dropped. Only the plain Texture2D variant was built; the array / packed-array variants
   are the same swap if the look lands.
 
+## One ink width in the world (2026-12-11)
+Owner goal: every outline reads as one thickness that exists in the world; zooming in only looks closer at it. Captures: `Tasks/Captures/UnifiedInk_2026-12-11/`.
+- **Measured before the change:** unit head sheet ink 1.85 texels = 12.3 mm (0.85 m quad, 128 texels); wheat `outlineWidthMetres` 11 mm; hair sheet ink 0.75 texels = 5 mm (the outlier, not fixed); the 3D ink pass was 1 screen pixel = 7.5 mm at the default 31 m camera at 1080p and half that at 4K.
+- **`RobertsCrossEdgeDetection.shader` now sizes its line in metres** (`_InkWidthMetres` 0.012 on the shader default, `RobertsCross.mat` stores no override). Width in pixels comes from the pixel's eye depth and `unity_CameraProjection._m11`, clamped by `_InkThinnestPixels` (1) and `_InkWidestPixels` (16). 0 metres falls back to `_OutlineThickness` pixels.
+- **Shape of the pass:** the line is centred on the edge. A ring of eight taps at `floor(half width)` is solid, the ring one pixel further out carries the fractional rest, so width changes smoothly with zoom. From 3 px of half width a third ring at half radius fills the hole a wide ring leaves around thin parts. Cost is 14 texture reads at the default zoom (13 before) and up to 38 in close-ups; frame time not measured.
+- **No C# changed.** `RobertsCrossRenderFeature` still pushes `_OutlineThickness`; the thresholds mean what they did (normal change across one tap, times root two).
+- **Not done:** hair ink needs a per-slot `_OutlineGrow` (the material value moves head and hair together); a shared global so wheat, part sheets and this pass read one number; tree cards on the ink layers get a rectangle of ink round the whole quad because the normal capture overrides their material and skips the alpha clip (older fault, more visible with wider ink).
+
 ## Vertex-flattened meshes tried and rejected (2026-11-17)
 Experiment: flatten a 3D prop onto a plane in the vertex shader (world Z, camera forward, object Z) so it reads as a 2.5D cut-out at any rotation. Owner verdict: plain 3D looked best; the code was deleted, and the kept cross gravestones (`Models/Props/CrossGravestone.asset`, `Materials/Objects/GravestoneStone.mat` on 3DShader) sit in `TerrainWorld_Sub` east of the caravan. If it is ever revisited:
 - `RobertsCrossRenderFeature`'s normal capture uses `overrideMaterial`, which replaces the vertex shader, so it outlines the UNFLATTENED mesh. The fix that worked: give flattened renderers an exclusive rendering-layer bit, filter it out of the override list, and draw a second list of the shader's own normals pass. `SilhouetteOutlineFeature` draws the object's own passes, so it needs nothing.

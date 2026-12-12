@@ -4,7 +4,10 @@ Shader "Custom/RobertsCrossOutline"
     {
         _MainTex ("Main Texture", 2D) = "white" {}
         _OutlineColor ("Outline Color", Color) = (0, 0, 0, 1)
-        _OutlineThickness ("Outline Thickness", Range(0.1, 10)) = 1.0
+        _OutlineThickness ("Outline Thickness in pixels (only when the world width is 0)", Range(0.1, 10)) = 1.0
+        _InkWidthMetres ("Ink width in the world (metres, 0 = fixed pixels)", Range(0, 0.1)) = 0.012
+        _InkThinnestPixels ("Ink never thinner than (pixels)", Range(0, 2)) = 1
+        _InkWidestPixels ("Ink never wider than (pixels)", Range(2, 32)) = 16
         _RobertsCrossMultiplier ("Edge Sensitivity", Range(0.1, 10)) = 1.0
         _DepthThreshold ("Depth Threshold", Range(0, 1)) = 0.1
         _NormalThreshold ("Normal Threshold", Range(0, 1)) = 0.3
@@ -33,12 +36,14 @@ Shader "Custom/RobertsCrossOutline"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
             
             TEXTURE2D(_NormalsTexture);
-            SAMPLER(sampler_NormalsTexture);
             
             CBUFFER_START(UnityPerMaterial)
                 float4 _MainTex_TexelSize;
                 float4 _OutlineColor;
                 float _OutlineThickness;
+                float _InkWidthMetres;
+                float _InkThinnestPixels;
+                float _InkWidestPixels;
                 float _RobertsCrossMultiplier;
                 float _DepthThreshold;
                 float _NormalThreshold;
@@ -47,104 +52,102 @@ Shader "Custom/RobertsCrossOutline"
             // Global from StrategicRigDriver: 0 = full outline, 1 = gone (zoomed out). Fading instead of toggling the feature avoids a pop.
             float _ZoomOutlineSuppression;
             
-            // Roberts Cross kernels
-            // Kernel X:  | 1  0 |    Kernel Y:  | 0  1 |
-            //            | 0 -1 |               |-1  0 |
-            
-            float SampleDepth(float2 uv)
+            // One ink width for the whole world (metres). The 2D art carries the same width: unit head sheets bake about 12 mm, wheat cards 11 mm.
+            // 0 falls back to the old fixed line of _OutlineThickness pixels.
+            static const float DiagonalStep = 0.70710678;
+            static const float2 RingDirections[8] =
             {
-                return SampleSceneDepth(uv);
-            }
-            
-            float3 SampleNormal(float2 uv)
+                float2(1.0, 0.0), float2(-1.0, 0.0), float2(0.0, 1.0), float2(0.0, -1.0),
+                float2(DiagonalStep, DiagonalStep), float2(-DiagonalStep, -DiagonalStep),
+                float2(DiagonalStep, -DiagonalStep), float2(-DiagonalStep, DiagonalStep)
+            };
+
+            float4 SampleNormalAndInkMask(float2 uv)
             {
-                float4 normalSample = SAMPLE_TEXTURE2D(_NormalsTexture, sampler_NormalsTexture, uv);
-                // Decode from 0-1 range back to -1 to 1
-                return normalSample.rgb * 2.0 - 1.0;
+                return SAMPLE_TEXTURE2D_LOD(_NormalsTexture, sampler_PointClamp, uv, 0);
             }
-            
-            float GetNormalMask(float2 uv)
+
+            float InkWidthInPixels(float rawDepth, float screenHeightPixels)
             {
-                // Returns 1 if there's valid geometry at this pixel, 0 otherwise
-                return SAMPLE_TEXTURE2D(_NormalsTexture, sampler_NormalsTexture, uv).a;
+                if (_InkWidthMetres <= 0.0)
+                    return _OutlineThickness;
+
+                // unity_CameraProjection._m11 is cot(half the vertical field of view); orthographic height comes from unity_OrthoParams.
+                float eyeDepth = LinearEyeDepth(rawDepth, _ZBufferParams);
+                float viewHeightMetres = unity_OrthoParams.w > 0.5
+                    ? 2.0 * unity_OrthoParams.y
+                    : 2.0 * eyeDepth / abs(unity_CameraProjection._m11);
+                // The floor keeps far-away ink readable, the way a wheat card's line never drops under a pixel.
+                return clamp(_InkWidthMetres * screenHeightPixels / max(viewHeightMetres, 0.0001), _InkThinnestPixels, _InkWidestPixels);
             }
-            
-            float RobertsCrossDepth(float2 uv, float2 texelSize)
+
+            // x = edge strength of a ring of eight taps around the pixel (an edge closer than the radius crosses a tap), y = strongest ink mask on the ring.
+            float2 RingEdgeAndInkMask(float2 uv, float2 texelSize, float radiusPixels, float3 centreNormal, float centreLinearDepth)
             {
-                float2 offset = texelSize * _OutlineThickness;
-                
-                // Sample depths at 2x2 kernel positions
-                float d00 = SampleDepth(uv);
-                float d11 = SampleDepth(uv + offset);
-                float d01 = SampleDepth(uv + float2(0, offset.y));
-                float d10 = SampleDepth(uv + float2(offset.x, 0));
-                
-                // Convert to linear depth for better edge detection
-                float ld00 = Linear01Depth(d00, _ZBufferParams);
-                float ld11 = Linear01Depth(d11, _ZBufferParams);
-                float ld01 = Linear01Depth(d01, _ZBufferParams);
-                float ld10 = Linear01Depth(d10, _ZBufferParams);
-                
-                // Roberts Cross operators
-                float gx = ld00 - ld11;
-                float gy = ld01 - ld10;
-                
-                return sqrt(gx * gx + gy * gy);
+                float strongestNormalChange = 0.0;
+                float strongestDepthChange = 0.0;
+                float strongestInkMask = 0.0;
+                for (int tap = 0; tap < 8; tap++)
+                {
+                    float2 tapUv = uv + RingDirections[tap] * radiusPixels * texelSize;
+                    float4 tapNormalAndMask = SampleNormalAndInkMask(tapUv);
+                    float3 normalChange = (tapNormalAndMask.rgb * 2.0 - 1.0) - centreNormal;
+                    strongestNormalChange = max(strongestNormalChange, dot(normalChange, normalChange));
+                    strongestInkMask = max(strongestInkMask, tapNormalAndMask.a);
+                    // Depth edges only ever fire across a gap of a tenth of the far plane, so the four axis taps are enough.
+                    if (tap < 4)
+                        strongestDepthChange = max(strongestDepthChange, abs(Linear01Depth(SampleSceneDepth(tapUv), _ZBufferParams) - centreLinearDepth));
+                }
+
+                // The old 2 x 2 Roberts Cross read a straight edge on both diagonals, so its response was root two times one difference.
+                float normalEdge = smoothstep(_NormalThreshold, _NormalThreshold + 0.1, sqrt(2.0 * strongestNormalChange));
+                float depthEdge = smoothstep(_DepthThreshold, _DepthThreshold + 0.01, sqrt(2.0) * strongestDepthChange);
+                return float2(saturate((depthEdge + normalEdge) * _RobertsCrossMultiplier), strongestInkMask);
             }
-            
-            float RobertsCrossNormal(float2 uv, float2 texelSize)
-            {
-                float2 offset = texelSize * _OutlineThickness;
-                
-                // Sample normals at 2x2 kernel positions
-                float3 n00 = SampleNormal(uv);
-                float3 n11 = SampleNormal(uv + offset);
-                float3 n01 = SampleNormal(uv + float2(0, offset.y));
-                float3 n10 = SampleNormal(uv + float2(offset.x, 0));
-                
-                // Roberts Cross on normals (use dot product difference)
-                float3 gx = n00 - n11;
-                float3 gy = n01 - n10;
-                
-                return sqrt(dot(gx, gx) + dot(gy, gy));
-            }
-            
+
             float4 Frag(Varyings input) : SV_Target
             {
                 float2 uv = input.texcoord;
                 float2 texelSize = _MainTex_TexelSize.xy;
-                
-                // Sample original scene color
+
                 float4 sceneColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, uv);
-                
-                // Check if we have valid geometry from our normal pass
-                float mask = GetNormalMask(uv);
-                
-                // Also check neighboring pixels for edge detection at geometry boundaries
-                float2 offset = texelSize * _OutlineThickness;
-                float maskNeighbor = max(
-                    max(GetNormalMask(uv + float2(offset.x, 0)), GetNormalMask(uv + float2(-offset.x, 0))),
-                    max(GetNormalMask(uv + float2(0, offset.y)), GetNormalMask(uv + float2(0, -offset.y)))
-                );
-                
-                // Compute Roberts Cross edge detection
-                float depthEdge = RobertsCrossDepth(uv, texelSize);
-                float normalEdge = RobertsCrossNormal(uv, texelSize);
-                
-                // Apply thresholds
-                depthEdge = smoothstep(_DepthThreshold, _DepthThreshold + 0.01, depthEdge);
-                normalEdge = smoothstep(_NormalThreshold, _NormalThreshold + 0.1, normalEdge);
-                
-                // Combine edges
-                float edge = saturate((depthEdge + normalEdge) * _RobertsCrossMultiplier);
-                
-                // Only show outlines where we have geometry (or adjacent to geometry)
-                edge *= max(mask, maskNeighbor);
-                
-                // Blend outline color with scene
-                float4 finalColor = lerp(sceneColor, _OutlineColor, edge * _OutlineColor.a * (1.0 - _ZoomOutlineSuppression));
-                
-                return finalColor;
+
+                float rawDepth = SampleSceneDepth(uv);
+                float centreLinearDepth = Linear01Depth(rawDepth, _ZBufferParams);
+                float4 centreNormalAndMask = SampleNormalAndInkMask(uv);
+                float3 centreNormal = centreNormalAndMask.rgb * 2.0 - 1.0;
+
+                // The line is centred on the edge, half its width either side. Whole pixels inside the half width are solid;
+                // the next pixel out takes the fractional rest, so the line widens smoothly as the camera closes in and fades as it pulls away.
+                float halfWidthPixels = 0.5 * InkWidthInPixels(rawDepth, _MainTex_TexelSize.w);
+                float solidRadiusPixels = floor(halfWidthPixels);
+                float fringeCoverage = halfWidthPixels - solidRadiusPixels;
+
+                float2 fringe = RingEdgeAndInkMask(uv, texelSize, solidRadiusPixels + 1.0, centreNormal, centreLinearDepth);
+                float edge = fringe.x * fringeCoverage;
+                float inkMask = max(centreNormalAndMask.a, fringe.y);
+
+                UNITY_BRANCH
+                if (solidRadiusPixels >= 1.0)
+                {
+                    float2 solid = RingEdgeAndInkMask(uv, texelSize, solidRadiusPixels, centreNormal, centreLinearDepth);
+                    edge = max(edge, solid.x);
+                    inkMask = max(inkMask, solid.y);
+
+                    // A wide ring steps over anything thinner than its radius (spokes, planks), so a half-radius ring fills the hole it would leave.
+                    UNITY_BRANCH
+                    if (solidRadiusPixels >= 3.0)
+                    {
+                        float2 inner = RingEdgeAndInkMask(uv, texelSize, floor(solidRadiusPixels * 0.5), centreNormal, centreLinearDepth);
+                        edge = max(edge, inner.x);
+                        inkMask = max(inkMask, inner.y);
+                    }
+                }
+
+                // Only ink where there is outlined geometry (or next to it).
+                edge *= inkMask;
+
+                return lerp(sceneColor, _OutlineColor, edge * _OutlineColor.a * (1.0 - _ZoomOutlineSuppression));
             }
             ENDHLSL
         }
