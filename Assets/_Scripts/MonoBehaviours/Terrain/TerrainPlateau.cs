@@ -9,6 +9,8 @@ public class TerrainPlateau : MonoBehaviour
     // Tile (0,0) is centred on the origin, so tile edges sit at -50 + n * TileSizeMetres (see TerrainTileData.WorldMinCorner).
     private const float TileOriginOffsetMetres = 50f;
     private const float TileMarginMetres = 4f;
+    // Measured 2026-12-12: the detail stages reach 0.16 m past the smoothed control polygon at worst; TerrainOutlineDetailTests pins it.
+    public const float DetailedOutlineMaxReachBeyondSmoothedControlMetres = 1.5f;
 
     public List<Vector2> controlPointsLocal = new List<Vector2>();
     public float heightMetres = 6f;
@@ -125,6 +127,24 @@ public class TerrainPlateau : MonoBehaviour
         }
     }
 
+    private List<float2> BuildSmoothedControlPolygonWorld()
+    {
+        TerrainOutlineDetailSettings settings = TerrainOutlineDetailSettings.Shared;
+        List<float2> controlPoints = ControlOutlineLocalCounterClockwise();
+        if (controlPoints.Count < 3)
+        {
+            return new List<float2>();
+        }
+
+        List<float2> smoothed = TerrainOutlineDetail.BuildSmoothedControlPolygon(controlPoints, in settings);
+        for (int pointIndex = 0; pointIndex < smoothed.Count; pointIndex++)
+        {
+            smoothed[pointIndex] = LocalToWorldXZ(smoothed[pointIndex]);
+        }
+
+        return smoothed;
+    }
+
     private List<float2> BuildDetailedOutlineWorldUncached()
     {
         TerrainOutlineDetailSettings settings = TerrainOutlineDetailSettings.Shared;
@@ -183,7 +203,14 @@ public class TerrainPlateau : MonoBehaviour
 
     public void CollectOverlappedTiles(HashSet<Vector2Int> tiles)
     {
-        List<float2> outline = BuildDetailedOutlineWorld();
+        CollectOverlappedTiles(tiles, false);
+    }
+
+    // Conservative: bound the smoothed control polygon plus the detail's reach instead of building the detailed outline.
+    // Never misses a tile the exact answer has; may add a neighbour whose edge sits within the extra metre and a half.
+    public void CollectOverlappedTiles(HashSet<Vector2Int> tiles, bool fromControlPointBoundsWithoutDetail)
+    {
+        List<float2> outline = fromControlPointBoundsWithoutDetail ? BuildSmoothedControlPolygonWorld() : BuildDetailedOutlineWorld();
         if (outline.Count == 0)
         {
             return;
@@ -195,6 +222,12 @@ public class TerrainPlateau : MonoBehaviour
         {
             minimum = math.min(minimum, outline[pointIndex]);
             maximum = math.max(maximum, outline[pointIndex]);
+        }
+
+        if (fromControlPointBoundsWithoutDetail)
+        {
+            minimum -= DetailedOutlineMaxReachBeyondSmoothedControlMetres;
+            maximum += DetailedOutlineMaxReachBeyondSmoothedControlMetres;
         }
 
         TerrainRamp[] ramps = GetComponentsInChildren<TerrainRamp>();
@@ -232,15 +265,15 @@ public class TerrainPlateau : MonoBehaviour
     }
 
     // Stacked children sit on this plateau's top, so they change when it moves.
-    private void CollectTilesIncludingStackedChildren(HashSet<Vector2Int> tiles)
+    private void CollectTilesIncludingStackedChildren(HashSet<Vector2Int> tiles, bool fromControlPointBoundsWithoutDetail = false)
     {
-        CollectOverlappedTiles(tiles);
+        CollectOverlappedTiles(tiles, fromControlPointBoundsWithoutDetail);
         TerrainPlateau[] allPlateaus = FindObjectsByType<TerrainPlateau>(FindObjectsSortMode.None);
         for (int plateauIndex = 0; plateauIndex < allPlateaus.Length; plateauIndex++)
         {
             if (allPlateaus[plateauIndex] != this && allPlateaus[plateauIndex].parent == this)
             {
-                allPlateaus[plateauIndex].CollectOverlappedTiles(tiles);
+                allPlateaus[plateauIndex].CollectOverlappedTiles(tiles, fromControlPointBoundsWithoutDetail);
             }
         }
     }
@@ -253,12 +286,12 @@ public class TerrainPlateau : MonoBehaviour
         }
     }
 
-    private void RememberPoseAndTiles()
+    private void RememberPoseAndTiles(bool fromControlPointBoundsWithoutDetail = false)
     {
         lastPosition = transform.position;
         lastRotation = transform.rotation;
         lastTiles.Clear();
-        CollectTilesIncludingStackedChildren(lastTiles);
+        CollectTilesIncludingStackedChildren(lastTiles, fromControlPointBoundsWithoutDetail);
     }
 
     private void RaiseForOldAndNewTiles()
@@ -282,7 +315,9 @@ public class TerrainPlateau : MonoBehaviour
     private void OnEnable()
     {
         TerrainRebakeGate.RememberSerializedState(this);
-        RememberPoseAndTiles();
+        // Every scene open, domain reload and Play exit enables every plateau, and the detailed outline costs ~21 ms each
+        // (5.8 s of a 7.8 s _BigWorld open, SeamlessEditor SE0 P1). Edits re-remember from the exact outline.
+        RememberPoseAndTiles(true);
     }
 
     private void OnDisable()

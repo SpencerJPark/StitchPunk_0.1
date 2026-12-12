@@ -225,6 +225,51 @@ namespace StitchPunk.Tests
             Assert.GreaterOrEqual(turns.Count(turn => turn > 25f), 20, "sharp turns");
         }
 
+        // TerrainPlateau.OnEnable bounds its tiles by the smoothed control polygon plus this reach instead of building the outline;
+        // an outline that reached further would leave a tile out of the plateau's first rebake after a load.
+        [Test]
+        public void DetailedOutlineStaysWithinThePlateauTileBoundReach()
+        {
+            List<float2> irregular = new List<float2>
+            {
+                new float2(0f, 0f), new float2(18f, -4f), new float2(34f, 3f), new float2(40f, 17f),
+                new float2(30f, 24f), new float2(21f, 38f), new float2(8f, 30f), new float2(-3f, 14f),
+            };
+            List<List<float2>> controlPolygons = new List<List<float2>>
+            {
+                new List<float2> { new float2(0f, 0f), new float2(40f, 0f), new float2(40f, 30f), new float2(0f, 30f) },
+                new List<float2> { new float2(0f, 0f), new float2(100f, 0f), new float2(100f, 8f), new float2(0f, 8f) },
+                new List<float2> { new float2(0f, 0f), new float2(6f, 0f), new float2(3f, 5f) },
+                BuildCounterClockwiseControlPolygon(),
+                irregular,
+            };
+
+            float furthestReachMetres = 0f;
+            foreach (List<float2> control in controlPolygons)
+            {
+                List<float2> smoothedControl = TerrainOutlineDetail.BuildSmoothedControlPolygon(control, TerrainOutlineDetailSettings.Shared);
+                float2 smoothedMinimum = smoothedControl[0];
+                float2 smoothedMaximum = smoothedControl[0];
+                foreach (float2 smoothedPoint in smoothedControl)
+                {
+                    smoothedMinimum = math.min(smoothedMinimum, smoothedPoint);
+                    smoothedMaximum = math.max(smoothedMaximum, smoothedPoint);
+                }
+
+                for (uint seed = 1u; seed <= 100u; seed++)
+                {
+                    foreach (float2 outlinePoint in TerrainOutlineDetail.BuildDetailedOutline(control, TerrainOutlineDetailSettings.Shared, seed))
+                    {
+                        float2 beyondMinimum = smoothedMinimum - outlinePoint;
+                        float2 beyondMaximum = outlinePoint - smoothedMaximum;
+                        furthestReachMetres = math.max(furthestReachMetres, math.cmax(math.max(beyondMinimum, beyondMaximum)));
+                    }
+                }
+            }
+
+            Assert.LessOrEqual(furthestReachMetres, TerrainPlateau.DetailedOutlineMaxReachBeyondSmoothedControlMetres);
+        }
+
         [Test]
         public void DetailedOutlineHasNoHairpinSpikes()
         {

@@ -88,7 +88,9 @@ public static class TerrainOutlineDetail
         public List<NotchFeature> notches = new List<NotchFeature>();
     }
 
-    public static List<float2> BuildDetailedOutline(IReadOnlyList<float2> controlPointsLocal, in TerrainOutlineDetailSettings settings, uint seed)
+    // The cheap first stage of BuildDetailedOutline (~0.1 ms against ~20 ms for the whole outline). Catmull-Rom overshoots long
+    // straight edges by metres, but the detail stages after it stay within centimetres of this polygon.
+    public static List<float2> BuildSmoothedControlPolygon(IReadOnlyList<float2> controlPointsLocal, in TerrainOutlineDetailSettings settings)
     {
         List<float2> control = NormaliseToCounterClockwise(controlPointsLocal);
         if (control.Count < 3)
@@ -96,7 +98,16 @@ public static class TerrainOutlineDetail
             return control;
         }
 
-        control = SmoothControlPolygonWithCatmullRom(control, settings.curveSmoothing01);
+        return SmoothControlPolygonWithCatmullRom(control, settings.curveSmoothing01);
+    }
+
+    public static List<float2> BuildDetailedOutline(IReadOnlyList<float2> controlPointsLocal, in TerrainOutlineDetailSettings settings, uint seed)
+    {
+        List<float2> control = BuildSmoothedControlPolygon(controlPointsLocal, settings);
+        if (control.Count < 3)
+        {
+            return control;
+        }
 
         // The whole pipeline runs relative to the first control point so float rounding does not depend on world position.
         float2 pipelineOrigin = control[0];
