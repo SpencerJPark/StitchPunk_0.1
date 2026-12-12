@@ -1037,3 +1037,5 @@ The limit is 3,200 bytes and plain citizens already reach it at runtime. A seate
 
 ### An asmdef edit makes the offline gate stale until the Editor compiles (2026-12-11)
 Adding a reference to an `.asmdef` gives `GATE STALE` (exit 2) for that assembly. Refresh the Editor through Unity MCP, then gate again.
+
+- `Graphics.RenderMesh` from `EditorApplication.update` piles up when no camera renders (Editor unfocused, screen off or locked): the queued draws are only released by a render. `GrassCarpetRenderer` grew the Editor to 109 GB this way and crashed it (2026-12-11; crash stack `MemoryPool::AllocNewBubble` under `GraphicsScripting::RenderMesh`, `ALLOC_DEFAULT` 96 GB, loaded object count flat). Any update-driven draw in edit mode must queue at most one batch per camera render (`editModeDrawsAwaitACameraRender`, cleared in `RenderPipelineManager.endCameraRendering`). Play mode and builds render every frame, so they are not exposed. Not yet reproduced live after the fix.

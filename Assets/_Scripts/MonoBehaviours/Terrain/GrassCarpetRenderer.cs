@@ -216,6 +216,8 @@ public class GrassCarpetRenderer : MonoBehaviour
         PushToneGlobals(forceOff);
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.update += EditModeUpdate;
+        editModeDrawsAwaitACameraRender = false;
+        RenderPipelineManager.endCameraRendering += MarkEditModeDrawsRendered;
 #endif
     }
 
@@ -223,6 +225,7 @@ public class GrassCarpetRenderer : MonoBehaviour
     {
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.update -= EditModeUpdate;
+        RenderPipelineManager.endCameraRendering -= MarkEditModeDrawsRendered;
 #endif
         TearDown();
     }
@@ -243,7 +246,28 @@ public class GrassCarpetRenderer : MonoBehaviour
         if (Application.isPlaying || this == null) return;
         Tick();
     }
+
+    // Edit-mode draws wait in Unity's queue until a camera renders. Unfocused or with the screen off nothing renders,
+    // and queueing a ring every tick grew the Editor to 109 GB and crashed it (2026-12-11): one queued ring at a time.
+    bool editModeDrawsAwaitACameraRender;
+
+    void MarkEditModeDrawsRendered(ScriptableRenderContext renderContext, Camera renderedCamera)
+    {
+        if (renderedCamera.cameraType == CameraType.SceneView || renderedCamera.cameraType == CameraType.Game) editModeDrawsAwaitACameraRender = false;
+    }
 #endif
+
+    bool ShouldQueueDrawsThisTick()
+    {
+#if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            if (editModeDrawsAwaitACameraRender) return false;
+            editModeDrawsAwaitACameraRender = true;
+        }
+#endif
+        return true;
+    }
 
     public void RefreshSettingsNow()
     {
@@ -302,7 +326,8 @@ public class GrassCarpetRenderer : MonoBehaviour
         Shader.SetGlobalVector(CloseViewCameraId, zoomOutInProgress
             ? new Vector4(zoomOutCloseViewCameraPosition.x, zoomOutCloseViewCameraPosition.y, zoomOutCloseViewCameraPosition.z, 1f)
             : Vector4.zero);
-        DrawFarViewMeshes();
+        bool queueDrawsThisTick = ShouldQueueDrawsThisTick();
+        if (queueDrawsThisTick) DrawFarViewMeshes();
         // Benchmark proof switch (-benchmark-off-grass-ring): no close ring pooled, scheduled or drawn.
         if (BenchmarkFeatureSwitches.CloseGrassRingIsOff) return;
         // Retired ring: keep its chunks built (zooming back in finds them) but neither pool, schedule nor draw.
@@ -311,7 +336,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         if (zoomOutThinned >= 1f && !AnyCoverKeepsCardsInFarView()) return;
         ReleaseChunksOutsideRing();
         ScheduleChunkJobs();
-        DrawChunks();
+        if (queueDrawsThisTick) DrawChunks();
     }
 
     // With far-view wheat meshes present the ring cross-fades into them and stops drawing (about 180 draws on the Switch tier for a patch of the far view).
