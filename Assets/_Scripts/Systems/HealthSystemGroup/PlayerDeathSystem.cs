@@ -27,6 +27,13 @@ public partial struct PlayerDeathSystem : ISystem
 
         if (entityManager.IsComponentEnabled<PlayerDeath>(player))
         {
+            // Heals (food, HealRequest) don't check for death; pin the hearts at zero so the HUD can't show life.
+            Health deadHealth = entityManager.GetComponentData<Health>(player);
+            if (deadHealth.healthAmount != 0)
+            {
+                deadHealth.healthAmount = 0;
+                entityManager.SetComponentData(player, deadHealth);
+            }
             TickDeathTowardsGameOver(ref state, player);
             return;
         }

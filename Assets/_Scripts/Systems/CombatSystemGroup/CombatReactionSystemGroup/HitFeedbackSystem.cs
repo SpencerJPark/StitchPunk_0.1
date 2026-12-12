@@ -1,3 +1,4 @@
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Transforms;
@@ -51,13 +52,6 @@ public partial struct HitFeedbackSystem : ISystem
 
     public void OnUpdate(ref SystemState state)
     {
-        // DamageEventSystem fills the list on the main thread earlier in this group, so no job dependency is pending.
-        WitnessEvents witnessEvents = SystemAPI.GetSingleton<WitnessEvents>();
-        if (!witnessEvents.events.IsCreated || witnessEvents.events.Length == 0)
-        {
-            return;
-        }
-
         playerLookup.Update(ref state);
         hitFlashLookup.Update(ref state);
         hitPushLookup.Update(ref state);
@@ -65,12 +59,22 @@ public partial struct HitFeedbackSystem : ISystem
         localTransformLookup.Update(ref state);
 
         HitFeedbackConfig config = SystemAPI.GetSingleton<HitFeedbackConfig>();
-        BlobAssetReference<AttackLibraryBlob> attackLibrary = SystemAPI.GetSingleton<AttackLibrary>().library;
         Entity cameraShakeEntity = SystemAPI.GetSingletonEntity<CameraShake>();
-        float cameraTrauma = state.EntityManager.GetComponentData<CameraShake>(cameraShakeEntity).trauma;
-
         EntityCommandBuffer entityCommandBuffer = SystemAPI.GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>()
             .CreateCommandBuffer(state.WorldUnmanaged);
+
+        // A parry produces no damage event, so it is handled before the empty-witness early return.
+        HandleParryLanded(ref state, config, cameraShakeEntity, ref entityCommandBuffer);
+
+        // DamageEventSystem fills the list on the main thread earlier in this group, so no job dependency is pending.
+        WitnessEvents witnessEvents = SystemAPI.GetSingleton<WitnessEvents>();
+        if (!witnessEvents.events.IsCreated || witnessEvents.events.Length == 0)
+        {
+            return;
+        }
+
+        BlobAssetReference<AttackLibraryBlob> attackLibrary = SystemAPI.GetSingleton<AttackLibrary>().library;
+        float cameraTrauma = state.EntityManager.GetComponentData<CameraShake>(cameraShakeEntity).trauma;
 
         for (int eventIndex = 0; eventIndex < witnessEvents.events.Length; eventIndex++)
         {
@@ -124,16 +128,45 @@ public partial struct HitFeedbackSystem : ISystem
             {
                 SoundUtil.PlayOn(ref entityCommandBuffer, SoundType.Hurt, victim);
             }
-
-            HandleParryLanded(ref state, witnessEvent);
         }
 
         state.EntityManager.SetComponentData(cameraShakeEntity, new CameraShake { trauma = cameraTrauma });
     }
 
-    // Later task: ParryLanded handling (parry hit-stop, trauma, ParryMarked) goes here.
-    private void HandleParryLanded(ref SystemState state, WitnessEvent witnessEvent)
+    private void HandleParryLanded(ref SystemState state, HitFeedbackConfig config, Entity cameraShakeEntity, ref EntityCommandBuffer entityCommandBuffer)
     {
+        EntityQuery parryQuery = SystemAPI.QueryBuilder().WithAll<Player, ParryLanded>().Build();
+        if (parryQuery.IsEmpty)
+        {
+            return;
+        }
+
+        NativeArray<Entity> parryingPlayers = parryQuery.ToEntityArray(Allocator.Temp);
+        float cameraTrauma = state.EntityManager.GetComponentData<CameraShake>(cameraShakeEntity).trauma;
+        for (int playerIndex = 0; playerIndex < parryingPlayers.Length; playerIndex++)
+        {
+            Entity player = parryingPlayers[playerIndex];
+            Entity attacker = state.EntityManager.GetComponentData<ParryLanded>(player).attacker;
+            bool attackerExists = attacker != Entity.Null && state.EntityManager.Exists(attacker);
+
+            if (attackerExists && hitFlashLookup.HasComponent(attacker))
+            {
+                hitFlashLookup[attacker] = new HitFlash { remaining = config.flashSeconds * 2.5f, color = new float4(1f, 1f, 1f, 1f) };
+                hitFlashLookup.SetComponentEnabled(attacker, true);
+            }
+
+            ApplyHitStop(player, config.hitStopParrySeconds);
+            if (attackerExists)
+            {
+                ApplyHitStop(attacker, config.hitStopParrySeconds);
+            }
+
+            cameraTrauma = math.min(1f, cameraTrauma + config.traumaParry);
+            SoundUtil.PlayOn(ref entityCommandBuffer, SoundType.ParryClang, player);
+            state.EntityManager.SetComponentEnabled<ParryLanded>(player, false);
+        }
+        state.EntityManager.SetComponentData(cameraShakeEntity, new CameraShake { trauma = cameraTrauma });
+        parryingPlayers.Dispose();
     }
 
     private static bool IsHeavyDamageSource(DamageSource damageSource)

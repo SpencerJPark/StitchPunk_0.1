@@ -7,7 +7,6 @@ public partial struct PlayerBandageSystem : ISystem
 {
     private const float ChannelMoveSpeedMultiplier = 0.4f;
 
-    private float _unslowedMoveSpeed;
     private bool _mustReleaseBeforeNextChannel;
 
     public void OnCreate(ref SystemState state)
@@ -44,6 +43,9 @@ public partial struct PlayerBandageSystem : ISystem
             {
                 if (!inputHeld || _mustReleaseBeforeNextChannel || rolling) continue;
                 if (SystemAPI.IsComponentEnabled<PlayerDeath>(playerEntity)) continue;
+                // Starting mid-swing, mid-charge or during i-frames would cancel next frame and churn the slow.
+                if (IsBusyWithCombat(ref state, playerEntity)) continue;
+                if (SystemAPI.HasComponent<WorkstationMounted>(playerEntity) && SystemAPI.IsComponentEnabled<WorkstationMounted>(playerEntity)) continue;
                 if (!SystemAPI.HasBuffer<ResourceStack>(ledgerHolder)) continue;
 
                 Health health = SystemAPI.GetComponent<Health>(playerEntity);
@@ -52,9 +54,7 @@ public partial struct PlayerBandageSystem : ISystem
                 DynamicBuffer<ResourceStack> resourceStack = SystemAPI.GetBuffer<ResourceStack>(ledgerHolder);
                 if (ResourceLedger.Get(in resourceStack, ResourceType.Bandage) < 1) continue;
 
-                RefRW<Movement> movement = SystemAPI.GetComponentRW<Movement>(playerEntity);
-                _unslowedMoveSpeed = movement.ValueRO.moveSpeed;
-                movement.ValueRW.moveSpeed = _unslowedMoveSpeed * ChannelMoveSpeedMultiplier;
+                ScaleCurrentOrRestoreMoveSpeed(ref state, playerEntity, ChannelMoveSpeedMultiplier);
                 playerBandageChannel.ValueRW.elapsed = 0f;
                 playerBandageChannelEnabled.ValueRW = true;
                 continue;
@@ -62,12 +62,11 @@ public partial struct PlayerBandageSystem : ISystem
 
             bool cancelled = !inputHeld
                 || rolling
-                || SystemAPI.IsComponentEnabled<HurtInvulnerable>(playerEntity)
-                || SystemAPI.IsComponentEnabled<PlayerMeleeArcSwing>(playerEntity)
+                || IsBusyWithCombat(ref state, playerEntity)
                 || SystemAPI.IsComponentEnabled<PlayerDeath>(playerEntity);
             if (cancelled)
             {
-                RestoreUnslowedMoveSpeed(ref state, playerEntity);
+                ScaleCurrentOrRestoreMoveSpeed(ref state, playerEntity, 1f / ChannelMoveSpeedMultiplier);
                 playerBandageChannelEnabled.ValueRW = false;
                 continue;
             }
@@ -75,7 +74,7 @@ public partial struct PlayerBandageSystem : ISystem
             playerBandageChannel.ValueRW.elapsed += deltaTime;
             if (playerBandageChannel.ValueRO.elapsed < combatSettings.ValueRO.bandageChannelSeconds) continue;
 
-            RestoreUnslowedMoveSpeed(ref state, playerEntity);
+            ScaleCurrentOrRestoreMoveSpeed(ref state, playerEntity, 1f / ChannelMoveSpeedMultiplier);
             playerBandageChannelEnabled.ValueRW = false;
             _mustReleaseBeforeNextChannel = true;
 
@@ -95,25 +94,32 @@ public partial struct PlayerBandageSystem : ISystem
         }
     }
 
-    // A roll or lunge captured the slowed speed as its restore value, so the fix goes on them, not on Movement.
-    private void RestoreUnslowedMoveSpeed(ref SystemState state, Entity playerEntity)
+    private bool IsBusyWithCombat(ref SystemState state, Entity playerEntity)
     {
-        bool patchedARestoreOwner = false;
+        if (SystemAPI.IsComponentEnabled<HurtInvulnerable>(playerEntity)) return true;
+        if (SystemAPI.IsComponentEnabled<PlayerMeleeArcSwing>(playerEntity)) return true;
+        if (SystemAPI.IsComponentEnabled<PlayerLunge>(playerEntity)) return true;
+        return SystemAPI.HasComponent<PlayerMeleeCombo>(playerEntity) && SystemAPI.GetComponent<PlayerMeleeCombo>(playerEntity).charging;
+    }
+
+    // Multiply on start, divide on end (never store an absolute speed) so the bandage slow composes with the scope slow
+    // in either order. A roll or lunge owns Movement.moveSpeed while it runs, so the scale goes on its restore value.
+    private void ScaleCurrentOrRestoreMoveSpeed(ref SystemState state, Entity playerEntity, float factor)
+    {
+        bool scaledARestoreOwner = false;
 
         if (SystemAPI.IsComponentEnabled<PlayerRoll>(playerEntity))
         {
-            RefRW<PlayerRoll> playerRoll = SystemAPI.GetComponentRW<PlayerRoll>(playerEntity);
-            playerRoll.ValueRW.restoreMoveSpeed = _unslowedMoveSpeed;
-            patchedARestoreOwner = true;
+            SystemAPI.GetComponentRW<PlayerRoll>(playerEntity).ValueRW.restoreMoveSpeed *= factor;
+            scaledARestoreOwner = true;
         }
         if (SystemAPI.IsComponentEnabled<PlayerLunge>(playerEntity))
         {
-            RefRW<PlayerLunge> playerLunge = SystemAPI.GetComponentRW<PlayerLunge>(playerEntity);
-            playerLunge.ValueRW.restoreMoveSpeed = _unslowedMoveSpeed;
-            patchedARestoreOwner = true;
+            SystemAPI.GetComponentRW<PlayerLunge>(playerEntity).ValueRW.restoreMoveSpeed *= factor;
+            scaledARestoreOwner = true;
         }
 
-        if (patchedARestoreOwner) return;
-        SystemAPI.GetComponentRW<Movement>(playerEntity).ValueRW.moveSpeed = _unslowedMoveSpeed;
+        if (scaledARestoreOwner) return;
+        SystemAPI.GetComponentRW<Movement>(playerEntity).ValueRW.moveSpeed *= factor;
     }
 }
