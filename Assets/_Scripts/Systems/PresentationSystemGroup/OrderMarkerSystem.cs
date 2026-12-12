@@ -7,7 +7,7 @@ using Unity.Transforms;
 // An order is considered complete when no member of the horde still has PlayerControlled enabled —
 // meaning every minion has either arrived and released control, or was interrupted.
 //
-// MinionCommandSystem is responsible for showing and repositioning the marker when a new order
+// UnitSelectionManager.IssueMoveCommand shows and repositions the marker when a new order
 // is issued. This system only handles the hide side.
 [BurstCompile]
 [UpdateInGroup(typeof(LateSimulationSystemGroup))]

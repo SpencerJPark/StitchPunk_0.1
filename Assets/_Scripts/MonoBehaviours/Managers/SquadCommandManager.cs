@@ -12,6 +12,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
 
     private const float DefaultOnFootCommandRadius = 15f;
     private const float HoldDefendRadius = 5f;
+    private const float OrderTargetHalfAngleDegrees = 35f;
     private const float GatherSearchRadius = 20f;
 
     private EntityManager entityManager;
@@ -132,6 +133,23 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
             entityManager.SetComponentEnabled<OnCycleGroupInput>(playerEntity, false);
             HandleCycle(delta);
         }
+
+        if (entityManager.HasComponent<OnOrderPlayerInput>(playerEntity)
+            && entityManager.IsComponentEnabled<OnOrderPlayerInput>(playerEntity))
+        {
+            QuickCommandType orderedCommand = entityManager.GetComponentData<OnOrderPlayerInput>(playerEntity).command;
+            entityManager.SetComponentEnabled<OnOrderPlayerInput>(playerEntity, false);
+            IssueQuickCommand(orderedCommand);
+        }
+
+        if (entityManager.HasComponent<OnSquadSelectPlayerInput>(playerEntity)
+            && entityManager.IsComponentEnabled<OnSquadSelectPlayerInput>(playerEntity))
+        {
+            OnSquadSelectPlayerInput squadSelect = entityManager.GetComponentData<OnSquadSelectPlayerInput>(playerEntity);
+            entityManager.SetComponentEnabled<OnSquadSelectPlayerInput>(playerEntity, false);
+            if (squadSelect.squadIndex > 0) HandleNumberKey(squadSelect.squadIndex);
+            else HandleCycle(squadSelect.cycleDelta);
+        }
     }
 
     private void HandleNumberKey(int squadNumber)
@@ -147,7 +165,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         SquadKeyAction action = SquadRules.ResolveNumberKey(squadNumber, unlocked, hasSelection, controlHeld);
         if (action == SquadKeyAction.SwitchToSquad) SwitchToSquad(squadNumber);
         else if (action == SquadKeyAction.AssignSelectionToSquad) AssignSelectionToSquad(squadNumber);
-        else Debug.Log("[Squad] Squad " + squadNumber + " is locked");
+        else CommandFeedback.Post("Squad " + squadNumber + " is locked");
     }
 
     private void HandleCycle(int delta)
@@ -216,12 +234,21 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         int activeSquad = ActiveSquadIndex;
         if (activeSquad == 0)
         {
-            Debug.Log("[Squad] No active squad to command");
+            CommandFeedback.Post("No active squad to command");
             return;
         }
 
         Entity targetEntity = Entity.Null;
-        if (command == QuickCommandType.AttackTarget)
+        if (command == QuickCommandType.AttackTarget && !IsCommanderMounted)
+        {
+            targetEntity = FindAimedAttackTarget(playerEntity);
+            if (targetEntity == Entity.Null)
+            {
+                CommandFeedback.Post("No target in range");
+                return;
+            }
+        }
+        else if (command == QuickCommandType.AttackTarget)
         {
             bool hasTarget = entityManager.HasComponent<CombatTarget>(playerEntity)
                 && entityManager.IsComponentEnabled<CombatTarget>(playerEntity);
@@ -232,7 +259,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
             }
             if (targetEntity == Entity.Null)
             {
-                Debug.Log("[Squad] No target in range");
+                CommandFeedback.Post("No target in range");
                 return;
             }
         }
@@ -242,12 +269,12 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
             targetEntity = FindNearestGatherTarget(playerEntity);
             if (targetEntity == Entity.Null)
             {
-                Debug.Log("No resource within reach.");
+                CommandFeedback.Post("No resource within reach");
                 return;
             }
             if (!PlayerHasDeployedWorkstation(entityManager, playerEntity))
             {
-                Debug.Log("Deploy your workstation first \u2014 gatherers need somewhere to deliver.");
+                CommandFeedback.Post("Deploy your workstation first \u2014 gatherers need somewhere to deliver");
                 return;
             }
         }
@@ -261,6 +288,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         NativeArray<LocalTransform> transforms = squadMinionQuery.ToComponentDataArray<LocalTransform>(Allocator.Temp);
 
         int commandedCount = 0;
+        Entity firstCommandedMinion = Entity.Null;
         for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
         {
             if (members[minionIndex].squadIndex != activeSquad) continue;
@@ -268,6 +296,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
             if (!SquadRules.HearsCommand(commanderMounted, commanderPosition, memberPosition, onFootRadius)) continue;
 
             ApplyCommand(minions[minionIndex], command, memberPosition, targetEntity, commandedCount);
+            if (commandedCount == 0) firstCommandedMinion = minions[minionIndex];
             commandedCount++;
         }
 
@@ -277,10 +306,82 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
 
         if (commandedCount == 0)
         {
-            Debug.Log("[Squad] No members of squad " + activeSquad + " in range");
+            CommandFeedback.Post("No one in squad " + activeSquad + " is in range");
             return;
         }
         Debug.Log("[Squad] " + command + " -> " + commandedCount + " members of squad " + activeSquad);
+
+        if (command == QuickCommandType.AttackTarget && targetEntity != Entity.Null)
+            CommandFeedback.MarkOrderedAttackTarget(targetEntity, Time.realtimeSinceStartup);
+        PlayOrderAcknowledge(firstCommandedMinion != Entity.Null ? firstCommandedMinion : playerEntity);
+    }
+
+    private void PlayOrderAcknowledge(Entity source)
+    {
+        Entity soundEntity = entityManager.CreateEntity();
+        entityManager.AddComponentData(soundEntity, new PlaySound
+        {
+            type = SoundType.OrderAcknowledge,
+            source = source,
+            followSource = true,
+            volumeMul = 1f,
+            pitchMul = 1f,
+        });
+    }
+
+    // Best hostile along the aim (cursor point when present, else AimDirection), same filter as PlayerGunFireSystem's assist.
+    private Entity FindAimedAttackTarget(Entity playerEntity)
+    {
+        float orderRange = DefaultOnFootCommandRadius;
+        if (entityManager.HasComponent<PlayerCombatSettings>(playerEntity))
+        {
+            float configuredRange = entityManager.GetComponentData<PlayerCombatSettings>(playerEntity).onFootOrderRange;
+            if (configuredRange > 0f) orderRange = configuredRange;
+        }
+
+        float3 playerPosition = entityManager.GetComponentData<LocalTransform>(playerEntity).Position;
+        float3 aimDirection = float3.zero;
+        if (entityManager.HasComponent<AimDirection>(playerEntity))
+            aimDirection = entityManager.GetComponentData<AimDirection>(playerEntity).direction;
+        if (entityManager.HasComponent<PlayerAimPoint>(playerEntity))
+        {
+            PlayerAimPoint aimPoint = entityManager.GetComponentData<PlayerAimPoint>(playerEntity);
+            if (aimPoint.hasCursorPoint) aimDirection = aimPoint.worldPoint - playerPosition;
+        }
+        aimDirection.y = 0f;
+        aimDirection = math.normalizesafe(aimDirection);
+
+        bool playerHasFaction = entityManager.HasComponent<Faction>(playerEntity);
+        FactionType playerFactionType = playerHasFaction ? entityManager.GetComponentData<Faction>(playerEntity).factionType : default;
+
+        EntityQuery candidateQuery = new EntityQueryBuilder(Allocator.Temp)
+            .WithAll<Health, LocalTransform>()
+            .WithNone<Player, PlayerImmune, Dead>()
+            .WithNone<Minion, Workstation, Caravan>()
+            .Build(entityManager);
+        NativeArray<Entity> candidateEntities = candidateQuery.ToEntityArray(Allocator.Temp);
+        NativeArray<LocalTransform> candidateTransforms = candidateQuery.ToComponentDataArray<LocalTransform>(Allocator.Temp);
+
+        Entity bestTarget = Entity.Null;
+        float bestScore = float.MaxValue;
+        for (int candidateIndex = 0; candidateIndex < candidateEntities.Length; candidateIndex++)
+        {
+            Entity candidateEntity = candidateEntities[candidateIndex];
+            if (playerHasFaction && entityManager.HasComponent<Faction>(candidateEntity)
+                && entityManager.GetComponentData<Faction>(candidateEntity).factionType == playerFactionType) continue;
+
+            float score = PlayerCombatRules.ScoreAssistTarget(playerPosition, aimDirection,
+                candidateTransforms[candidateIndex].Position, orderRange, OrderTargetHalfAngleDegrees);
+            if (score < bestScore)
+            {
+                bestScore = score;
+                bestTarget = candidateEntity;
+            }
+        }
+        candidateEntities.Dispose();
+        candidateTransforms.Dispose();
+        candidateQuery.Dispose();
+        return bestTarget;
     }
 
     private void ApplyCommand(Entity member, QuickCommandType command, float3 memberPosition, Entity targetEntity, int memberOrdinal)

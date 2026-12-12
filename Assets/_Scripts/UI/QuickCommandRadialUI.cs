@@ -15,7 +15,8 @@ public class QuickCommandRadialUI : MonoBehaviour
     private const float LabelOffsetPixels = 72f;
     private const float SelectionMaxLengthPixels = 80f;
     private const float SelectionDeadzonePixels = 25f;
-    private const float StickDeadzone = 0.4f;
+    private const float StickDeadzone = 0.5f;
+    private const float OrderFlashSeconds = 0.25f;
 
     private static readonly Color CreamLabelColor = new Color(0.96f, 0.92f, 0.8f, 1f);
     private static readonly Color HoveredLabelColor = new Color(0.35f, 0.9f, 0.9f, 1f);
@@ -47,10 +48,13 @@ public class QuickCommandRadialUI : MonoBehaviour
     private InputAction activeHoldAction;
     private Vector2 selectionVector;
     private QuickCommandType hoveredCommand;
+    private QuickCommandType flashedCommand;
+    private float flashEndTime;
 
     private void Update()
     {
         InputAction holdAction = ResolveHoldActionForCurrentMap();
+        bool commandLayerHeld = holdAction != null && holdAction == onFootHoldAction && IsCommandLayerComponentEnabled();
 
         if (IsOpen)
         {
@@ -60,7 +64,8 @@ public class QuickCommandRadialUI : MonoBehaviour
                 return;
             }
             AccumulateSelection();
-            if (holdAction.WasReleasedThisFrame() || !holdAction.IsPressed())
+            CaptureIssuedOrderFlash();
+            if (!commandLayerHeld && (holdAction.WasReleasedThisFrame() || !holdAction.IsPressed()))
             {
                 QuickCommandType command = hoveredCommand;
                 Close();
@@ -72,8 +77,25 @@ public class QuickCommandRadialUI : MonoBehaviour
             return;
         }
 
-        if (holdAction != null && holdAction.WasPressedThisFrame())
+        if (holdAction != null && (holdAction.WasPressedThisFrame() || commandLayerHeld))
             Open(holdAction);
+    }
+
+    private bool IsCommandLayerComponentEnabled()
+    {
+        if (!TryReadPlayerEntity(out Entity playerEntity, out EntityManager entityManager)) return false;
+        if (!entityManager.HasComponent<CommandLayerPlayerInput>(playerEntity)) return false;
+        return entityManager.IsComponentEnabled<CommandLayerPlayerInput>(playerEntity);
+    }
+
+    // Reads the order raised this frame without consuming it; SquadCommandManager still owns it.
+    private void CaptureIssuedOrderFlash()
+    {
+        if (!TryReadPlayerEntity(out Entity playerEntity, out EntityManager entityManager)) return;
+        if (!entityManager.HasComponent<OnOrderPlayerInput>(playerEntity)) return;
+        if (!entityManager.IsComponentEnabled<OnOrderPlayerInput>(playerEntity)) return;
+        flashedCommand = entityManager.GetComponentData<OnOrderPlayerInput>(playerEntity).command;
+        flashEndTime = Time.unscaledTime + OrderFlashSeconds;
     }
 
     private void OnDisable()
@@ -135,6 +157,8 @@ public class QuickCommandRadialUI : MonoBehaviour
         activeHoldAction = holdAction;
         selectionVector = Vector2.zero;
         hoveredCommand = QuickCommandType.None;
+        flashedCommand = QuickCommandType.None;
+        flashEndTime = 0f;
         IsOpen = true;
         VirtualCursorUiRouter.isRadialOpen = true;
         IsOpenOnFoot = onFoot;
@@ -209,7 +233,8 @@ public class QuickCommandRadialUI : MonoBehaviour
     {
         for (int wedgeIndex = 0; wedgeIndex < wedgeLabels.Length; wedgeIndex++)
         {
-            bool isHovered = WedgeCommands[wedgeIndex] == hoveredCommand;
+            bool isFlashing = Time.unscaledTime < flashEndTime && WedgeCommands[wedgeIndex] == flashedCommand;
+            bool isHovered = isFlashing || WedgeCommands[wedgeIndex] == hoveredCommand;
             wedgeLabels[wedgeIndex].style.color = isHovered ? HoveredLabelColor : CreamLabelColor;
             wedgeLabels[wedgeIndex].style.backgroundColor = isHovered
                 ? new Color(0.2f, 0.6f, 0.6f, 0.45f)

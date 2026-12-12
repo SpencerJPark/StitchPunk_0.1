@@ -512,7 +512,44 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
         unitPositions.Dispose();
         unitSpeeds.Dispose();
         slotDestinations.Dispose();
+
+        ShowHordeDestinationMarkers(movableMinions, (float3)worldPos);
         movableMinions.Dispose();
+    }
+
+    // OrderMarkerSystem only hides markers; the order issuer is what shows and places them.
+    private void ShowHordeDestinationMarkers(NativeList<Entity> commandedMinions, float3 destination)
+    {
+        const float shownMarkerScale = 1f;
+        EntityQuery hordeMarkerQuery = entityManager.CreateEntityQuery(
+            ComponentType.ReadOnly<Horde>(), ComponentType.ReadOnly<HordeOrderMarker>());
+        NativeArray<Horde> hordes = hordeMarkerQuery.ToComponentDataArray<Horde>(Allocator.Temp);
+        NativeArray<HordeOrderMarker> hordeMarkers = hordeMarkerQuery.ToComponentDataArray<HordeOrderMarker>(Allocator.Temp);
+
+        for (int hordeIndex = 0; hordeIndex < hordes.Length; hordeIndex++)
+        {
+            bool hordeWasCommanded = false;
+            for (int minionIndex = 0; minionIndex < commandedMinions.Length; minionIndex++)
+            {
+                Entity commandedMinion = commandedMinions[minionIndex];
+                if (!entityManager.HasComponent<HordeMembership>(commandedMinion)) continue;
+                if (entityManager.GetComponentData<HordeMembership>(commandedMinion).hordeId != hordes[hordeIndex].hordeId) continue;
+                hordeWasCommanded = true;
+                break;
+            }
+            if (!hordeWasCommanded) continue;
+
+            Entity markerEntity = hordeMarkers[hordeIndex].markerEntity;
+            if (markerEntity == Entity.Null || !entityManager.HasComponent<LocalTransform>(markerEntity)) continue;
+            LocalTransform markerTransform = entityManager.GetComponentData<LocalTransform>(markerEntity);
+            markerTransform.Position = destination;
+            markerTransform.Scale = shownMarkerScale;
+            entityManager.SetComponentData(markerEntity, markerTransform);
+        }
+
+        hordes.Dispose();
+        hordeMarkers.Dispose();
+        hordeMarkerQuery.Dispose();
     }
 
     #endregion
