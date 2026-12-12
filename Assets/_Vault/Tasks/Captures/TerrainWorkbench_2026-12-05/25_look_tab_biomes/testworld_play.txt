@@ -1,6 +1,0 @@
-carpet=True
-spot 0: cards 19551
-spot 1: cards 29245
-spot 2: cards 28997
-spot 3: cards 59959
-spot 4: cards 57346

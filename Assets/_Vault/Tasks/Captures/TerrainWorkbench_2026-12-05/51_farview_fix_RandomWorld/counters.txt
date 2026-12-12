@@ -1,5 +1,0 @@
-RandomWorld after the fix (tiles streamed, legacy decals baked through the gameplay subscene), PC tier, Editor play, mean of 30 frames.
-config | SetPass | Vertices | GameObject renderers
-default | 77 | 334992 | 854
-far | 87 | 2173359 | 854
-far_carpet_off | 84 | 2173348 | 854
