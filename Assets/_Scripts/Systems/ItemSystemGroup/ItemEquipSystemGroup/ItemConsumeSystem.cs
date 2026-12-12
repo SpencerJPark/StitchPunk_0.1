@@ -18,7 +18,6 @@ public partial struct ItemConsumeSystem : ISystem
     private ComponentLookup<Player> _playerLookup;
     private ComponentLookup<PlayerCombatSettings> _combatSettingsLookup;
     private ComponentLookup<ResourceLedgerLink> _resourceLedgerLinkLookup;
-    private BufferLookup<ResourceChangeRequest> _resourceChangeRequestLookup;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -31,7 +30,6 @@ public partial struct ItemConsumeSystem : ISystem
         _playerLookup = state.GetComponentLookup<Player>(true);
         _combatSettingsLookup = state.GetComponentLookup<PlayerCombatSettings>(true);
         _resourceLedgerLinkLookup = state.GetComponentLookup<ResourceLedgerLink>(true);
-        _resourceChangeRequestLookup = state.GetBufferLookup<ResourceChangeRequest>(false);
     }
 
     [BurstCompile]
@@ -41,7 +39,6 @@ public partial struct ItemConsumeSystem : ISystem
         _playerLookup.Update(ref state);
         _combatSettingsLookup.Update(ref state);
         _resourceLedgerLinkLookup.Update(ref state);
-        _resourceChangeRequestLookup.Update(ref state);
 
         BlobAssetReference<ItemLibraryBlob> itemLibrary =
             SystemAPI.GetSingleton<ItemLibrary>().library;
@@ -61,7 +58,6 @@ public partial struct ItemConsumeSystem : ISystem
             playerLookup                = _playerLookup,
             combatSettingsLookup        = _combatSettingsLookup,
             resourceLedgerLinkLookup    = _resourceLedgerLinkLookup,
-            resourceChangeRequestLookup = _resourceChangeRequestLookup,
             ecb              = ecb,
         }.Schedule(state.Dependency);
     }
@@ -77,7 +73,6 @@ public partial struct ItemConsumeJob : IJobEntity
     [ReadOnly] public ComponentLookup<Player>               playerLookup;
     [ReadOnly] public ComponentLookup<PlayerCombatSettings> combatSettingsLookup;
     [ReadOnly] public ComponentLookup<ResourceLedgerLink>   resourceLedgerLinkLookup;
-    public BufferLookup<ResourceChangeRequest>              resourceChangeRequestLookup;
     public EntityCommandBuffer          ecb;
 
     public void Execute(
@@ -101,13 +96,16 @@ public partial struct ItemConsumeJob : IJobEntity
         if (ownerIsPlayer && item.itemType == ItemType.MedKit)
         {
             // The player banks a med kit as a bandage; the bandage channel does the healing.
+            // Through the ECB, not a BufferLookup: Buildings systems index that buffer on the main thread
+            // later this frame without completing, and a job writing it trips the safety system.
             Entity ledgerHolder = ResourceLedger.HolderOf(owner, in resourceLedgerLinkLookup);
-            if (resourceChangeRequestLookup.HasBuffer(ledgerHolder))
+            ecb.AppendToBuffer(ledgerHolder, new ResourceChangeRequest
             {
-                DynamicBuffer<ResourceChangeRequest> requests = resourceChangeRequestLookup[ledgerHolder];
-                ResourceLedger.QueueAdd(ref requests, ResourceType.Bandage, 1);
-                medKitBecameBandage = true;
-            }
+                resourceType = ResourceType.Bandage,
+                changeType = ResourceChangeType.Add,
+                value = 1,
+            });
+            medKitBecameBandage = true;
         }
 
         int effectIndex = (int)blob.consumeEffect;

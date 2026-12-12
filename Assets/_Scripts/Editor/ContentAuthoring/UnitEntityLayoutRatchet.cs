@@ -13,7 +13,8 @@ namespace StitchPunk.Editor.ContentAuthoring
     {
         // Measured 2026-12-10 after trimming eleven inline buffers: citizen root 3,156 to 3,164 bytes, chunk capacity 4
         // (4,340 and 2 before; 7,704 and 1 on 2026-12-07). Capacity 4 is lost somewhere under 3,784 bytes.
-        public const int MaxRootBytes = 3200;
+        // 2026-12-12: Player Combat's six enableable hit-feedback components took the root to 3,272 (still 4 a chunk).
+        public const int MaxRootBytes = 3300;
         public const int MinRootChunkCapacity = 4;
         private const double GiveUpAfterSeconds = 10.0;
 

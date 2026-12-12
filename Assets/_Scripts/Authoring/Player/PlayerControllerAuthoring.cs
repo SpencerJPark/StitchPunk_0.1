@@ -90,11 +90,18 @@ public class PlayerControllerAuthoring : MonoBehaviour
     public int startingCurrency = 0;
     public int startingRevivalRounds = 3;
 
+    [Header("Debug — Start Kit (test scenes only; a new game starts with none, PC-Q4)")]
+    public bool debugStartWithAllGuns;
+    public int debugStartingPistolRounds;
+    public int debugStartingBlunderbussShot;
+    public int debugStartingRifleRounds;
+    public int debugStartingBandages;
+
     [Header("Workstation")]
     [Tooltip("Prefab with WorkstationAuthoring, instantiated when the player deploys (CampLoop_System.md §5).")]
     public GameObject workstationPrefab;
 
-    [BakingVersion("stitchpunk", 5)]
+    [BakingVersion("stitchpunk", 6)]
     public class Baker : Baker<PlayerControllerAuthoring> {
 
         public override void Bake(PlayerControllerAuthoring controllerAuthoring) {
@@ -218,7 +225,14 @@ public class PlayerControllerAuthoring : MonoBehaviour
 
             AddComponent(entity, new PlayerAimPoint());
             AddComponent(entity, new PlayerMeleeCombo());
-            AddComponent(entity, new PlayerArsenal { equippedGun = ItemType.None });
+            bool startWithAllGuns = controllerAuthoring.debugStartWithAllGuns;
+            AddComponent(entity, new PlayerArsenal
+            {
+                hasPistol = startWithAllGuns,
+                hasBlunderbuss = startWithAllGuns,
+                hasRifle = startWithAllGuns,
+                equippedGun = ItemType.None,
+            });
             AddComponent(entity, new PlayerGunMagazines());
 
             AddComponent(entity, new AttackHeldPlayerInput());
@@ -366,10 +380,10 @@ public class PlayerControllerAuthoring : MonoBehaviour
             resourceStacks.Add(new ResourceStack { resourceType = ResourceType.Electricity, amount = controllerAuthoring.startingElectricity });
             resourceStacks.Add(new ResourceStack { resourceType = ResourceType.Currency, amount = controllerAuthoring.startingCurrency });
             resourceStacks.Add(new ResourceStack { resourceType = ResourceType.RevivalRound, amount = controllerAuthoring.startingRevivalRounds });
-            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.PistolRounds, amount = 0 });   // PC-Q4: a new game has no ammo
-            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.BlunderbussShot, amount = 0 });
-            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.RifleRounds, amount = 0 });
-            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.Bandage, amount = 0 });
+            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.PistolRounds, amount = controllerAuthoring.debugStartingPistolRounds });
+            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.BlunderbussShot, amount = controllerAuthoring.debugStartingBlunderbussShot });
+            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.RifleRounds, amount = controllerAuthoring.debugStartingRifleRounds });
+            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.Bandage, amount = controllerAuthoring.debugStartingBandages });
             AddBuffer<StorageCapacity>(entity);
             AddBuffer<ResourceChangeRequest>(entity);
             AddComponent(entity, new ResourceShortfall());

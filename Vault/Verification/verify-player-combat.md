@@ -14,8 +14,10 @@ Confirm the Player Combat build (spec: [PlayerCombat_System.md](PlayerCombat_Sys
 - [x] Rebake: reopen the subscenes (or enter Play). (2026-12-12: forced reimport of every subscene in `TerrainWorld`, no baker errors. Other scenes rebake by themselves on first open, because the baker versions were bumped.) Bumped bakers: `PlayerControllerAuthoring` 5, `HealthAuthoring` 2, `AttackLibraryAuthoring` 2, `WorkstationAuthoring` 3, `ItemLibraryBakingSystem` 3.
 - [x] Test Runner, EditMode: `PlayerCombatRulesTests` all pass. (15/15, 2026-12-12)
 
-## Scene: any scene with bandits, a caravan and squads
-`Scenes/CampLoop.unity` no longer exists. The player is placed in the subscenes of `TerrainWorld`, `_BigWorld`, `TestArea`, `MarketStreet`, `RandomWorld`, `BiomeWorld` and `GrassSandbox`.
+## Scene: `Scenes/Sandbox/_BigWorld.unity` (combat arena on the spawn tile)
+Built 2026-12-12 (the scene files are git-ignored, local only). The player and caravan spawn at x = -25. The bandit camp is at x = +25: five bandits, one with a pistol and one with a rifle. 46 of the 62 trees on Tile_0_0 were removed from the middle. The PlayerUnit instance turns on the debug start kit: all three guns, 30 of each ammo, 3 bandages, 20 corpses, 30 scrap and 30 electricity, held in the caravan ledger. Backups of the three scene files from before the edit: the session scratchpad `bigworld_backup_*`.
+
+Other scenes with the player: `Scenes/CampLoop.unity` no longer exists. The player is placed in the subscenes of `TerrainWorld`, `_BigWorld`, `TestArea`, `MarketStreet`, `RandomWorld`, `BiomeWorld` and `GrassSandbox`.
 
 ### Checkpoint 1: hit feel and the sword
 - [ ] Hit a bandit with the sword (X / left click): white flash, tiny freeze, small push, light shake.
