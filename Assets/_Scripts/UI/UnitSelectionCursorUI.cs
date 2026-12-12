@@ -25,6 +25,7 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
     public Vector2 ScreenPosition => cursorScreenPosition;
 
     private Vector2 cursorScreenPosition;
+    private readonly System.Collections.Generic.List<Canvas> canvasesAbovePointer = new System.Collections.Generic.List<Canvas>();
 
     private EntityManager entityManager;
     private EntityQuery playerQuery;
@@ -89,7 +90,8 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
         if (!IsActive) return;
 
         // Re-asserted every frame: closing a menu or the game-over screen turns the OS cursor back on.
-        Cursor.visible = false;
+        // Never hide the OS cursor unless the game pointer can really draw (a scene saved with its HUD canvas off).
+        Cursor.visible = !GamePointerCanDraw();
         UpdatePosition(activeActionMap);
         ApplyPositionToUI();
     }
@@ -117,7 +119,18 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
         cursorScreenPosition = Mouse.current != null
             ? Mouse.current.position.ReadValue()
             : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-        Cursor.visible = false;
+        Cursor.visible = !GamePointerCanDraw();
+    }
+
+    private bool GamePointerCanDraw()
+    {
+        if (cursorImageRectTransform == null || !cursorImageRectTransform.gameObject.activeInHierarchy) return false;
+
+        // A nested canvas draws nothing while any canvas above it is disabled.
+        cursorImageRectTransform.GetComponentsInParent(true, canvasesAbovePointer);
+        foreach (Canvas canvas in canvasesAbovePointer)
+            if (!canvas.enabled) return false;
+        return true;
     }
 
     public void Deactivate()
