@@ -34,7 +34,7 @@ Shader work also happens in `Packages/com.dotsanimationtoolkit/Shaders/`.
 
 **Never trust a written inventory of what exists** — list the folders before asking
 "does this node already exist?", since a stale list causes duplicates. The living context
-doc is `Assets/_Vault/Memories/Code/Shaders.md`; update it whenever you add a node,
+doc is `Vault/Code/Shaders.md`; update it whenever you add a node,
 change a graph, or move files.
 
 ## Hard rules (each one broke something once)

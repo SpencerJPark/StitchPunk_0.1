@@ -10,7 +10,7 @@ sys.path.insert(0, HERE)
 from recreation_compare import load_font  # noqa: E402
 
 REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-REFERENCE_DIR = os.path.join(REPO_ROOT, "Assets", "_Vault", "Tasks", "References")
+REFERENCE_DIR = os.path.join(REPO_ROOT, "Vault", "Reference")
 PREVIEW_DIR = os.path.join(HERE, "previews")
 FRAME_SIZE = (2000, 1125)
 LINE_WIDTH = 3

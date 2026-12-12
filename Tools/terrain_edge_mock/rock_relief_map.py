@@ -486,7 +486,7 @@ def main():
     render(Hl, H, cav, 9.0, 50.0, L, "mesh").save(os.path.join(OUT_PREV, "rock_relief_mesh_only.png"))
     render(Hl, H, cav, 4.0, 50.0, L, "full").save(os.path.join(OUT_PREV, "rock_relief_preview_h4m.png"))
     render(Hl, H, cav, 0.6, 100.0, L, "full").save(os.path.join(OUT_PREV, "rock_relief_preview_h0p6m.png"))
-    ref_path = os.path.join(REPO, "Assets", "_Vault", "Tasks", "References", "Edges1.png")
+    ref_path = os.path.join(REPO, "Vault", "Reference", "Edges1.png")
     ref = Image.open(ref_path).convert("RGB").resize((2000, 1125), Image.LANCZOS).crop((880, 260, 1680, 900))
     sbs = Image.new("RGB", (800, 640 + prev.height + 8), (20, 20, 20))
     sbs.paste(ref, (0, 0))

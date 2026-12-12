@@ -20,7 +20,7 @@ namespace DotsAnimationToolkit.Tests.PlayMode
     /// section 8 M3 is covered, clause by clause, by the fixtures that shipped with the system each
     /// clause describes; re-asserting those here would add rows to a test count without adding
     /// coverage, and would put two fixtures in the position of failing together for one defect. The
-    /// clause-to-fixture map lives in <c>Docs/AnimationToolkit/Phase_C4_9_Acceptance.md</c>, and
+    /// clause-to-fixture map lives in <c>Vault/Archive/AnimationToolkit/Phase_C4_9_Acceptance.md</c>, and
     /// every fixture below is one of the rows that map records as uncovered.
     /// </para>
     /// <para>

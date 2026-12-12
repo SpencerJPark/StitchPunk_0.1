@@ -7,7 +7,7 @@ using Object = UnityEngine.Object;
 
 public static class TerrainEdgePairSetTemplateWriter
 {
-    const string TemplateSourcePath = "Docs/Terrain/EdgeTile_Template_16Case.png";
+    const string TemplateSourcePath = "Vault/Reference/Terrain/EdgeTile_Template_16Case.png";
     const string GuideFileName = "T_EdgeGuide_16Case.png";
     const int TemplateSheetSize = 1024;
     const string PairSetRootFolder = "Assets/Textures/Terrain/EdgeTiles";

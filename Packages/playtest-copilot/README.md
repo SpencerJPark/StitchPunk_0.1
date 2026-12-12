@@ -9,7 +9,7 @@ This is the capture half, built first on purpose: it is useful on its own, and t
 after it are worthless without it. A bad note produces a bad spec no matter how good the model
 reading it is.
 
-Spec, decision records and roadmap: `Assets/_Vault/playtest-copilot/`.
+Spec, decision records and roadmap: `Vault/playtest-copilot/`.
 
 ## What works today
 

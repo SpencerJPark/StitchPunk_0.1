@@ -7,7 +7,7 @@ using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-// The Look tab: swap ground, cliff, plant and weather art from inside the editor (Tasks/Plans/TerrainLook_System.md).
+// The Look tab: swap ground, cliff, plant and weather art from inside the editor (Specs/TerrainLook_System.md).
 public sealed class TerrainLookPanel : TerrainToolPanel
 {
     delegate void LayerMutation(ref TerrainPaletteLayer layer);

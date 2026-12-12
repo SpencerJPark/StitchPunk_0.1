@@ -1,6 +1,6 @@
 ---
 name: dots-feature-group
-description: Scaffold a complete new top-level feature system group for Stitch Punk — the GameSceneSystemGroup-derived group declaration in SystemGroups.cs (with explicit UpdateBefore/UpdateAfter pipeline edges), the matching Systems/<Name>SystemGroup/ folder, optional feature plug tag + FeatureConfigAuthoring checkbox, a contract row in _Vault/Memories/Code/Contracts.md, and the test registrations in SystemGroupOrderTests. Use this whenever the user says "add a new feature group", "create a WeatherSystemGroup", "new system group for X", "make X a pluggable feature", or a new domain needs its own top-level slot in the frame pipeline. Do NOT use for: adding a single system to an existing group (dots-system-scaffold), nested child groups inside an existing feature (edit SystemGroups.cs directly), or non-ECS features.
+description: Scaffold a complete new top-level feature system group for Stitch Punk — the GameSceneSystemGroup-derived group declaration in SystemGroups.cs (with explicit UpdateBefore/UpdateAfter pipeline edges), the matching Systems/<Name>SystemGroup/ folder, optional feature plug tag + FeatureConfigAuthoring checkbox, a contract row in Vault/Code/Contracts.md, and the test registrations in SystemGroupOrderTests. Use this whenever the user says "add a new feature group", "create a WeatherSystemGroup", "new system group for X", "make X a pluggable feature", or a new domain needs its own top-level slot in the frame pipeline. Do NOT use for: adding a single system to an existing group (dots-system-scaffold), nested child groups inside an existing feature (edit SystemGroups.cs directly), or non-ECS features.
 ---
 
 # dots-feature-group
@@ -12,9 +12,9 @@ Creates a **feature** — not just a group. In Stitch Punk a feature is: a `Comp
 ## Read first
 
 1. `Assets/_Scripts/Systems/SystemGroups.cs` — the manifest and its header rules.
-2. `Assets/_Vault/Memories/Code/Systems.md` — the pipeline diagram + "Structural conformance" section.
-3. `Assets/_Vault/Memories/Code/Contracts.md` — how features talk to each other.
-4. `Assets/_Vault/Memories/Code/RULES.md` — "System placement & structure" section.
+2. `Vault/Code/Systems.md` — the pipeline diagram + "Structural conformance" section.
+3. `Vault/Code/Contracts.md` — how features talk to each other.
+4. `Vault/Code/RULES.md` — "System placement & structure" section.
 
 ## Checklist — every step is mandatory
 
@@ -49,8 +49,8 @@ public partial class WeatherSystemGroup : GameSceneSystemGroup { }
 
 ### 5. Document the contract
 
-- Add the feature's request/event components to `_Vault/Memories/Code/Contracts.md` (producers + consumer). Interaction with other features goes through these — never by writing another feature's internal state.
-- Add the feature to the pipeline diagram in `_Vault/Memories/Code/Systems.md` and the folder map in `Assets/CLAUDE.md`.
+- Add the feature's request/event components to `Vault/Code/Contracts.md` (producers + consumer). Interaction with other features goes through these — never by writing another feature's internal state.
+- Add the feature to the pipeline diagram in `Vault/Code/Systems.md` and the folder map in `Assets/CLAUDE.md`.
 
 ### 6. Fill it
 

@@ -6,7 +6,7 @@ using UnityEditor;
 using UnityEngine;
 
 // Dev tool for the style guide's R22 (captures before/after every visual change): photographs each Terrain Editor tab
-// through the window's GUIView, the recipe in Memories/Code/AnimationToolkit.md. Repaints ~35 times per tab first, so it also works
+// through the window's GUIView, the recipe in Code/AnimationToolkit.md. Repaints ~35 times per tab first, so it also works
 // while the Editor is unfocused.
 public static class TerrainEditorCapture
 {

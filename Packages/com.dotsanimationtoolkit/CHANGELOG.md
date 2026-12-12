@@ -483,7 +483,7 @@ Texture Packer, Flipbooks, Clip Sets, Rigs, Materials and Events, to the approve
 ## [0.56.0] — Style foundation
 
 The shared layer every Clip Editor tab draws from, built to the owner-approved editor style guide
-(`Docs/AnimationToolkit/EditorStyleGuide.md`).
+(`Packages/com.dotsanimationtoolkit/Documentation~/EditorStyleGuide.md`).
 
 ### Added
 - `Editor/ClipEditor/Shared/ToolkitTokens.uss` and `Editor/ClipEditor/Shared/ToolkitComponents.uss`, loaded after the
@@ -1657,7 +1657,7 @@ than a frozen one — see the panel's own remarks and `HANDOFF.md` for what that
 `CutsceneAsset` (new file in `Authoring/Assets`): named actor/prop slots, clip blocks, root
 motion and facing-override keys, tag-addressed per-part keyed tracks, a camera lane, an event
 lane, hold markers, and per-scene GameObject bindings. Data model only — no editor UI, no bake, no
-runtime player yet; those are Phase G's later steps (`Docs/AnimationToolkit/Phase_G_Cutscene_Spec.md`).
+runtime player yet; those are Phase G's later steps (`Vault/Archive/AnimationToolkit/Phase_G_Cutscene_Spec.md`).
 
 ### Fixed — Ctrl+Z undoes what you just did, in three places it did not
 
@@ -3596,7 +3596,7 @@ renders it lands in later phases; this is what it renders.
   `VatTextureSetAsset.runtimeMesh` was a field nothing in the package ever
   wrote, so a bake produced textures and no usable mesh. A mesh without bone
   influences in `UV1` does not error — it renders as a motionless clump.
-- **`Docs/AnimationToolkit/shader-contract.md`** — the integration contract for
+- **`Vault/Archive/AnimationToolkit/shader-contract.md`** — the integration contract for
   the four standalone HLSL includes, so they are usable by someone other than
   their author.
 - **Quick Start sample**, as a generator rather than shipped assets: committed
@@ -3630,7 +3630,7 @@ previously headed "Unreleased", which had stopped being true the moment 0.8.0
 went out above it.
 
 Phase C build steps C4 through C7 (core), reconstructed from
-`Docs/AnimationToolkit/` and the package's own shipped tree rather than from
+`Vault/Archive/AnimationToolkit/` and the package's own shipped tree rather than from
 dated releases — see the note at the end of this section for what is and is
 not verified.
 
@@ -3666,7 +3666,7 @@ not verified.
 - `Shaders/Includes/`: `ToolkitBillboard.hlsl`, `ToolkitFlipbook.hlsl`,
   `ToolkitVat.hlsl`, `ToolkitInstancing.hlsl` — standalone HLSL with no
   `#include`s of their own, each usable independently in a host's own shader.
-  Full contract in `Docs/AnimationToolkit/shader-contract.md`, mirrored into
+  Full contract in `Vault/Archive/AnimationToolkit/shader-contract.md`, mirrored into
   the package as `Documentation~/shader-contract.md` this cycle.
 - Reference shaders: `ToolkitSpriteUnlit.shader`, `ToolkitVatCrowdUnlit.shader`,
   `ToolkitCompositeExample.shader` (billboard + flipbook composed in one

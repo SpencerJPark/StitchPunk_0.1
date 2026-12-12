@@ -196,7 +196,7 @@ public static class LookRoundRunner
 
     static string RoundFolder()
     {
-        return "Assets/_Vault/Tasks/Captures/WorldLook_Round" + RoundNumber.ToString("D2", CultureInfo.InvariantCulture);
+        return "Vault/Captures/WorldLook_Round" + RoundNumber.ToString("D2", CultureInfo.InvariantCulture);
     }
 
     static string FinalCapturePath(string sceneName)

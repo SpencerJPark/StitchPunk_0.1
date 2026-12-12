@@ -18,7 +18,7 @@ PREVIEW_FOLDER = fills.DEFAULT_PREVIEW_FOLDER
 MEADOW_BASE_COLOUR = (104, 128, 66)
 MEADOW_LIGHT_BLADE_COLOUR = (136, 156, 84)
 MEADOW_DARK_BLADE_COLOUR = (78, 100, 54)
-# Farmland follows Tasks/References/Farm.png: muted ochre wheat and brown turned earth. Rows are on the wheat only (owner).
+# Farmland follows Reference/Farm.png: muted ochre wheat and brown turned earth. Rows are on the wheat only (owner).
 WHEAT_BASE_COLOUR = (172, 146, 74)
 WHEAT_LIGHT_STALK_COLOUR = (196, 172, 96)
 WHEAT_FURROW_COLOUR = (128, 104, 52)

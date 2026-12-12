@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-Before editing a folder, read its context note in `Assets/_Vault/Memories/Code/` (named after the folder). `RULES.md` = hard conventions, `Contracts.md` = cross-feature request/event index, `Gotchas.md` = silent-failure traps. Game overview and status: [`Assets/CLAUDE.md`](Assets/CLAUDE.md). Prefer the repo's `dots-*` scaffolding skills over hand-written boilerplate.
+Before editing a folder, read its context note in `Vault/Code/` (named after the folder). `RULES.md` = hard conventions, `Contracts.md` = cross-feature request/event index, `Gotchas.md` = silent-failure traps. Game overview and status: [`Assets/CLAUDE.md`](Assets/CLAUDE.md). Prefer the repo's `dots-*` scaffolding skills over hand-written boilerplate.
 
-Ask follow-up questions until you are ~95% confident before making changes. After solving a non-obvious problem or adding a system/folder, update the matching `_Vault/Memories/Code/*.md` so the next session skips the rediscovery.
+Ask follow-up questions until you are ~95% confident before making changes. After solving a non-obvious problem or adding a system/folder, update the matching `Vault/Code/*.md` so the next session skips the rediscovery.
 
 ## Environment
 
@@ -31,7 +31,7 @@ Editor-driven; there is no CLI build for the game.
 
 ## Editor UI (hard rule)
 
-Any editor window, panel, overlay or Scene-view tool, in a package or in `StitchPunk.Editor`, is built to `Docs/AnimationToolkit/EditorStyleGuide.md` (rules R01–R22, shadcn/ui + Blender, approved by the owner; do not re-litigate its look). A brief for UI work must (1) name the guide and the rule ids to audit, (2) require a before/after capture of every affected tab (recipe: `Memories/Code/AnimationToolkit.md`, "A session CAN see the editor UI"; repaint ~20 times before `GrabPixels`), and (3) be judged by the orchestrator reading those captures, never by a green gate. The owner should be able to do the task by pointing at the world: direct manipulation in the Scene view first, panels second, no tab that is only a form. If a task has no capture, it is not done.
+Any editor window, panel, overlay or Scene-view tool, in a package or in `StitchPunk.Editor`, is built to `Packages/com.dotsanimationtoolkit/Documentation~/EditorStyleGuide.md` (rules R01–R22, shadcn/ui + Blender, approved by the owner; do not re-litigate its look). A brief for UI work must (1) name the guide and the rule ids to audit, (2) require a before/after capture of every affected tab (recipe: `Vault/Code/AnimationToolkit.md`, "A session CAN see the editor UI"; repaint ~20 times before `GrabPixels`), and (3) be judged by the orchestrator reading those captures, never by a green gate. The owner should be able to do the task by pointing at the world: direct manipulation in the Scene view first, panels second, no tab that is only a form. If a task has no capture, it is not done.
 
 ## Architecture
 

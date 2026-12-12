@@ -10,7 +10,7 @@ using UnityEngine;
 namespace StitchPunk.Tests
 {
     // Structural conformance gate for Assets/_Scripts/Systems/ (see SystemGroups.cs header and
-    // _Vault/Tasks/Claude/Structural_Review_2026-07.md):
+    // Vault/Claude/Structural_Review_2026-07.md):
     //   1. Every system file declares [UpdateInGroup] — a forgotten attribute silently
     //      auto-creates the system at an arbitrary point in SimulationSystemGroup.
     //   2. A system file lives in the folder named after the group it updates in, so the

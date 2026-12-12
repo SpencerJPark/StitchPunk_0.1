@@ -1,5 +1,5 @@
 """Usage: python Tools/terrain_edge_mock/export_transition_atlas.py [SetName ...] [--preview-dir PATH]
-Default sets: GrassOverDirt ForestOverGrass StoneOverDirt. Reads Docs/Terrain/EdgeTileExamples/T_Edge_<Set>_v0/_v1.png,
+Default sets: GrassOverDirt ForestOverGrass StoneOverDirt. Reads Vault/Reference/Terrain/EdgeTileExamples/T_Edge_<Set>_v0/_v1.png,
 writes Assets/Textures/Terrain/EdgeTiles/T_EdgeAtlas_<Set>.png (and a .png.meta cloned from the GrassOverDirt one when missing).
 
 Export an edge set (two 1280x256 variant strips) to the 8x4 x 128 px transition atlas the ground shader reads.

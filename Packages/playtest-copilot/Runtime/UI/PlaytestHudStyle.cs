@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace PlaytestCopilot
 {
-    /// The on-screen surfaces follow Docs/AnimationToolkit/EditorStyleGuide.md: shadcn-leaning,
+    /// The on-screen surfaces follow Packages/com.dotsanimationtoolkit/Documentation~/EditorStyleGuide.md: shadcn-leaning,
     /// Unity's own neutrals, colour only for status or selection.
     ///
     /// The guide's R15 says neutrals come from `var(--unity-colors-*)` and never from literal greys.

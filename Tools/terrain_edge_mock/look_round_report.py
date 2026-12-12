@@ -1,7 +1,7 @@
 """Judge one World Look round: contact sheet, zone crops, thumbnails and metrics against the references.
 
 Run: python Tools/terrain_edge_mock/look_round_report.py <roundNumber> [--folder <path>]
-Round folder default: Assets/_Vault/Tasks/Captures/WorldLook_Round<NN>/ (Edges1..3_round<NN>.png, WideWorld_round<NN>.png,
+Round folder default: Vault/Captures/WorldLook_Round<NN>/ (Edges1..3_round<NN>.png, WideWorld_round<NN>.png,
 optional outlines_round<NN>.json). Writes contact.png (panels only), crops.png (zone pairs), crops/, thumb_<scene>.png and metrics.json into that folder.
 """
 import colorsys  # noqa: F401  (kept out of use; hue comes from PIL HSV)
@@ -256,7 +256,7 @@ def main():
     if round_number < 0:
         fail("bad round number: " + arguments[0])
     if round_folder is None:
-        round_folder = os.path.join(REPO_ROOT, "Assets", "_Vault", "Tasks", "Captures", "WorldLook_Round%02d" % round_number)
+        round_folder = os.path.join(REPO_ROOT, "Vault", "Captures", "WorldLook_Round%02d" % round_number)
     if not os.path.isdir(round_folder):
         fail("round folder missing: " + round_folder)
 

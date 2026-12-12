@@ -1,6 +1,6 @@
-"""Offline mock-up of the Terrain Edge Tiles spec (Assets/_Vault/Tasks/Plans/TerrainEdgeTiles_System.md).
+"""Offline mock-up of the Terrain Edge Tiles spec (Vault/Archive/Specs/TerrainEdgeTiles_System.md).
 
-Generates example 5-piece edge sets that follow Docs/Terrain/TerrainEdgeTileGuide.md, runs them through the
+Generates example 5-piece edge sets that follow Vault/Reference/Terrain/TerrainEdgeTileGuide.md, runs them through the
 packer split + validation the spec describes, and renders:
   - a contact sheet per set (5 pieces x variants, plus the auto-rotated 16-case sheet),
   - a top-down biome map composited exactly as the shader would (corner grid -> case -> rotated piece -> layers),

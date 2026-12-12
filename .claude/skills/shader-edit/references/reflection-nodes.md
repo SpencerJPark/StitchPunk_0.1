@@ -123,7 +123,7 @@ ShaderIncludeImporter:
 **List the folders first** — the node may already exist:
 `ls Assets/Shaders/Nodes/*/ Packages/com.dotsanimationtoolkit/Shaders/Nodes/`.
 A written inventory here would rot and cause duplicates; the filesystem never does.
-`Assets/_Vault/Memories/Code/Shaders.md` carries the current per-node notes.
+`Vault/Code/Shaders.md` carries the current per-node notes.
 
 Two deliberate quirks not to "fix":
 - `CelShadedLighting` reads `_AdditionalLightsCount` directly **on purpose** — do not

@@ -1,4 +1,4 @@
-"""The art contract (Docs/Terrain/ArtContract.md) wants 1024 fills: the four shipped files were upscaled 2x once (2026-12-05); a re-export at SIZE 512 must be upscaled again.
+"""The art contract (Vault/Reference/Terrain/ArtContract.md) wants 1024 fills: the four shipped files were upscaled 2x once (2026-12-05); a re-export at SIZE 512 must be upscaled again.
 Export seamlessly tileable 512x512 ground fills (periodic versions of edge_tile_mock.make_fill)."""
 import math
 import os

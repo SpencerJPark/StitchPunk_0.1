@@ -4,7 +4,7 @@ Every file in the package is built against the surfaces on this page. They are a
 and compiling — do not change them, and do not add members to them. If your file needs something
 this page does not offer, write it inside your own file and say so in your report.
 
-Source of truth for behaviour is `Assets/_Vault/playtest-copilot/docs/SPEC.md` in the main
+Source of truth for behaviour is `Vault/playtest-copilot/docs/SPEC.md` in the main
 checkout. This page is only the *shape* everything plugs into.
 
 ## House rules

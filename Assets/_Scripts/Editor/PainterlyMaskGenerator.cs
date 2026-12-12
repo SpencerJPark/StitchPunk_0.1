@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>
 /// Generates the placeholder painterly RGB mask texture: three independent
 /// grayscale brush-stroke layers packed into the R, G and B channels
-/// (the single-texture setup described in _Vault/Tasks/Materials/Transcript.md).
+/// (the single-texture setup described in Vault/Tasks/Materials/Transcript.md).
 /// Strokes wrap at the edges so the mask tiles. Replace with a hand-painted
 /// Affinity texture later — the shader nodes don't care where it came from.
 /// </summary>

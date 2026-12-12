@@ -31,7 +31,7 @@ public static partial class GrassLookCapture
     const float ZoomedInDistanceMetres = 7f;
     const float ZoomedInPitchDegrees = 15f;
 
-    const string ReferenceImagePath = "Assets/_Vault/Tasks/References/GrassFeature/Screenshot 2026-12-02 163254.png";
+    const string ReferenceImagePath = "Vault/Reference/GrassFeature/Screenshot 2026-12-02 163254.png";
 
     // Hand-posed sandbox views. Targets come from GrassSandboxSceneBuilder: road polyline z = -3 + 4 sin(0.08 x), road width 4 m
     // (TerrainRoadProfile.widthMetres) so the +z edge at x=0 is z=-1 (builder line 619); plateau corners x -34..-8, z 15..38, height 3 m, ramp

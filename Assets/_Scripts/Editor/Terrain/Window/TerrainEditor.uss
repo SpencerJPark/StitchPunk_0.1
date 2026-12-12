@@ -1,4 +1,4 @@
-﻿/* Terrain Editor. Tokens and shared chrome come from the toolkit sheets (Docs/AnimationToolkit/EditorStyleGuide.md). */
+﻿/* Terrain Editor. Tokens and shared chrome come from the toolkit sheets (Packages/com.dotsanimationtoolkit/Documentation~/EditorStyleGuide.md). */
 
 .terrain-window {
     flex-grow: 1;

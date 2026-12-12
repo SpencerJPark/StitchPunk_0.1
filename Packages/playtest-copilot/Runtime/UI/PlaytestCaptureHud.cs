@@ -5,7 +5,7 @@ namespace PlaytestCopilot
     /// The capture block: a draggable card over the game view carrying the recording status, the
     /// live microphone level, and the three actions a session needs.
     ///
-    /// Styled to Docs/AnimationToolkit/EditorStyleGuide.md through PlaytestHudStyle — one surface,
+    /// Styled to Packages/com.dotsanimationtoolkit/Documentation~/EditorStyleGuide.md through PlaytestHudStyle — one surface,
     /// Unity's neutrals, one primary action, and colour only where it means status. The full-width
     /// red banner this replaced broke that last rule, which is why it is now a tone dot and a line.
     public sealed class PlaytestCaptureHud : MonoBehaviour

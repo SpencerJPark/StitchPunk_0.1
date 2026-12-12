@@ -1,4 +1,4 @@
-"""Offline recreation attempts of Tasks/References/Edges1-3.png (terrain only: no characters, props, trees, fire).
+"""Offline recreation attempts of Reference/Edges1-3.png (terrain only: no characters, props, trees, fire).
 
 Outlines are traced from each reference at 2000 x 1125 and colours are medians sampled from it. Everything else
 is procedural, so each routine is a candidate rule for the game. The one that matters is `ragged`: every edge in

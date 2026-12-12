@@ -55,7 +55,7 @@ Most Unity games are built on `MonoBehaviour`s and the classic object-oriented c
 - Manage the hard parts of ECS that tutorials skip: manual job-dependency wiring across systems, blob-asset baking pipelines, enableable-component state machines, entity remapping on spawn, and camera-visibility gating of presentation work
 - Keep a large codebase (~**425 C# files / ~38,000 lines** across **10 assemblies**) navigable and consistent over a long solo build
 
-The `Assets/_Vault/` directory is an [Obsidian](https://obsidian.md) knowledge base documenting the architecture, gotchas, and per-folder conventions — treated as a first-class part of the project, not an afterthought.
+The `Vault/` directory is an [Obsidian](https://obsidian.md) knowledge base documenting the architecture, gotchas, and per-folder conventions — treated as a first-class part of the project, not an afterthought.
 
 ---
 
@@ -137,7 +137,7 @@ Because behaviors are unit-agnostic data, the same `Attack` behavior resolves th
 
 Player-controlled minions reuse the exact same execution pipeline: player orders are injected as top-priority options that outrank AI decisions, with self-defense still firing when a minion is otherwise uncommanded.
 
-> Full detail: [`Systems_AI.md`](Assets/_Vault/Memories/Code/Systems_AI.md)
+> Full detail: [`Systems_AI.md`](Vault/Code/Systems_AI.md)
 
 ### Movement & Pathfinding
 
@@ -148,7 +148,7 @@ Movement is split into four ordered sub-groups (routing → coordination → fol
 
 Units belong to a `Horde` entity that holds the shared destination; each member carries a formation offset so the crowd spreads into a formation rather than stacking. A `FloatingWorldOriginSystem` recenters the world to avoid floating-point precision loss over large play areas.
 
-> Full detail: [`Systems_Movement.md`](Assets/_Vault/Memories/Code/Systems_Movement.md)
+> Full detail: [`Systems_Movement.md`](Vault/Code/Systems_Movement.md)
 
 ### The Custom Animation Pipeline
 
@@ -162,7 +162,7 @@ Units belong to a `Horde` entity that holds the shared destination; each member 
 
 **Presentation work is camera-visibility gated:** off-screen rigs skip sampling, pose-apply, and image-index pushes — but their *timers keep advancing*, so a unit re-entering view is already at the correct pose with no snap. Critically, **simulation never gates on visibility** — the world keeps running off-screen so behavior and saves stay deterministic.
 
-> Full detail: [`Systems_Animation.md`](Assets/_Vault/Memories/Code/Systems_Animation.md)
+> Full detail: [`Systems_Animation.md`](Vault/Code/Systems_Animation.md)
 
 ### Character Design & Appearance
 
@@ -202,7 +202,7 @@ The 2.5D look is a custom **cel-shaded + painterly** pipeline built on URP and S
 - **Packed-channel recolor nodes** — composite a channel-packed mask into a recolorable sprite (R/G/B = independent tintable layers, alpha = blend strength), so a single texture drives multi-zone recoloring while keeping outlines intact.
 - **Custom renderer features** — a view-space normals capture pass and a Roberts-cross edge-detection pass drive silhouette outlines. (Documented tradeoff: these are incompatible with MSAA, so the project uses post-process SMAA instead — a real rendering-pipeline constraint worked through and written up.)
 
-> Full detail: [`Shaders.md`](Assets/_Vault/Memories/Code/Shaders.md)
+> Full detail: [`Shaders.md`](Vault/Code/Shaders.md)
 
 ## Custom Editor Tooling
 
@@ -214,11 +214,11 @@ A meaningful share of the codebase is **bespoke Unity editor tooling** built to 
 - **Texture Array Builder** — builds Texture2DArrays with *hand-authored* mip levels (painterly control instead of Unity's box-filter blur).
 - **Painterly mask & gradient-LUT generators** — bake stroke masks and palette atlases from ScriptableObject definitions.
 
-> Full detail: [`Editor.md`](Assets/_Vault/Memories/Code/Editor.md)
+> Full detail: [`Editor.md`](Vault/Code/Editor.md)
 
 ## Engineering Discipline
 
-The project holds itself to a strict, documented set of rules (`_Vault/Memories/Code/RULES.md`) — partly to keep DOTS code safe and Burst-friendly, partly as an exercise in a maintainable large solo codebase:
+The project holds itself to a strict, documented set of rules (`Vault/Code/RULES.md`) — partly to keep DOTS code safe and Burst-friendly, partly as an exercise in a maintainable large solo codebase:
 
 - **Readability over brevity** — never `var`, never single-character names. Explicit types everywhere; names read like documentation.
 - **Never `.Run()` a job** — always `.Schedule()` or `.ScheduleParallel()`, assigned to the dependency chain. No blocking the main thread.
@@ -255,11 +255,11 @@ Assets/
 │   ├── Graphs/                   # Production shader graphs (cel-shaded / painterly)
 │   ├── Nodes/                    # Reflection-API HLSL node library
 │   └── RenderFeatures/           # Outline / edge-detection passes
-├── _Vault/                       # Obsidian knowledge base (architecture docs)
+├── Vault/                       # Obsidian knowledge base (architecture docs)
 └── Scenes/                       # Game.unity + DOTS sandbox scenes
 ```
 
-> **`Assets/_Vault/`** is the project's living documentation — open it in [Obsidian](https://obsidian.md) for graph view, backlinks, and full-text search. Per-folder context files under `_Vault/Memories/Code/` document conventions and hard-won gotchas for each subsystem.
+> **`Vault/`** is the project's living documentation — open it in [Obsidian](https://obsidian.md) for graph view, backlinks, and full-text search. Per-folder context files under `Vault/Code/` document conventions and hard-won gotchas for each subsystem.
 
 ## Building & Running
 
@@ -282,4 +282,4 @@ Stitch Punk is **actively in development** — the engineering foundation is mat
 
 ---
 
-<sub>Solo project by Spencer Park — a study in data-oriented game architecture with Unity DOTS. The `_Vault/` directory documents the full architecture and the reasoning behind each design decision.</sub>
+<sub>Solo project by Spencer Park — a study in data-oriented game architecture with Unity DOTS. The `Vault/` directory documents the full architecture and the reasoning behind each design decision.</sub>

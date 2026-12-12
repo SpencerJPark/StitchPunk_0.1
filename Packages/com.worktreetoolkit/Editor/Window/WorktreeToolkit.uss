@@ -1,5 +1,5 @@
 /* Worktree Toolkit node window — style reference: Cult of the Lamb tech-tree screen
-   (Assets/_Vault/Tasks/Claude/Cult-of-the-Lamb10312022-092045-91069.jpg).
+   (Vault/Claude/Cult-of-the-Lamb10312022-092045-91069.jpg).
    Black bars, charcoal ground, teal/crimson lit tiles, cream text and key badges. */
 
 :root {

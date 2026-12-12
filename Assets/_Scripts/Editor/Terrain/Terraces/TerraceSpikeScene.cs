@@ -10,7 +10,7 @@ public static class TerraceSpikeScene
 {
     const string SpikeFolder = "Assets/Terrain/Spikes";
     const string ScenePath = SpikeFolder + "/TerraceSpike.unity";
-    const string CaptureFolder = "Assets/_Vault/Tasks/Captures/Terraces_2026-11-21";
+    const string CaptureFolder = "Vault/Captures/Terraces_2026-11-21";
     const float LevelHeightMetres = 3f;
     const float CameraPitchDegrees = 50f;
 

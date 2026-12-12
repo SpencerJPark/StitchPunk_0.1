@@ -8,7 +8,7 @@ using Unity.Entities;
 //
 // NOTE: the group-side RequireForUpdate calls are NOT wired yet — wiring them before every
 // playable subscene contains a FeatureConfigAuthoring would silently disable the feature.
-// See _Vault/Tasks/Plans/ FeatureToggle plan for the rollout steps.
+// See Vault/Specs/ FeatureToggle plan for the rollout steps.
 
 public struct CombatFeature : IComponentData { }
 

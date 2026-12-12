@@ -266,7 +266,7 @@ def build_snow_slab(rng: numpy.random.Generator) -> numpy.ndarray:
     return normalise_mean(image)
 
 
-COMPARE_FOLDER = os.path.join("Assets", "_Vault", "Tasks", "Captures", "MovableCliffs_LookRound18_2026-11-29", "targets")
+COMPARE_FOLDER = os.path.join("Vault", "Captures", "MovableCliffs_LookRound18_2026-11-29", "targets")
 
 
 def save_comparison(image: numpy.ndarray, target_file_name: str, compare_name: str) -> None:

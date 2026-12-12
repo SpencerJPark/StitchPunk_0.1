@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 FRAME_WIDTH = 2000
 FRAME_HEIGHT = 1125
-REFERENCE_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "_Vault", "Tasks", "References")
+REFERENCE_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Vault", "Reference")
 
 # Lines traced by eye from Edges1-3.png on a 100 px grid (2000 x 1125 frame).
 REFERENCE_LINES = {

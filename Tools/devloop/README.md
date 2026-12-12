@@ -69,4 +69,4 @@ override the Unity install path (default: `C:/Program Files/Unity/Hub/Editor/600
 | `devloop_tools/lint.py` | the five mechanical rules, diff-scoped |
 | `tests/` | `unittest` fixtures (no pytest on this machine) |
 
-Design decisions and the reasoning behind them: `Assets/_Vault/Tasks/NewPlans/DevLoopCli_Spec.md`.
+Design decisions and the reasoning behind them: `Vault/Specs/DevLoopCli_Spec.md`.

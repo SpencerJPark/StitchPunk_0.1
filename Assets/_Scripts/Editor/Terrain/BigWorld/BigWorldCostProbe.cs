@@ -67,7 +67,7 @@ public static class BigWorldCostProbe
 
             label = runLabel;
             tierName = runTierName;
-            outputFolder = "Assets/_Vault/Tasks/Captures/BigWorldPerf_" + DateTime.Now.ToString("yyyy-MM-dd");
+            outputFolder = "Vault/Captures/BigWorldPerf_" + DateTime.Now.ToString("yyyy-MM-dd");
             Directory.CreateDirectory(outputFolder);
             tsvPath = outputFolder + "/" + label + "_" + tierName + ".tsv";
             sunLight = FindSun();

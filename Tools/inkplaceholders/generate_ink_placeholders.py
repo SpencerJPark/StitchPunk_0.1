@@ -1,4 +1,4 @@
-"""Procedural placeholder art for the hand-drawn ink look (spec: Tasks/Plans/InkLook_System.md).
+"""Procedural placeholder art for the hand-drawn ink look (spec: Specs/InkLook_System.md).
 
 Every texture tiles seamlessly. Run: python Tools/inkplaceholders/generate_ink_placeholders.py
 Output: Assets/Textures/Terrain/Ink/ (+ a preview sheet in the scratch dir passed as argv[1], optional).

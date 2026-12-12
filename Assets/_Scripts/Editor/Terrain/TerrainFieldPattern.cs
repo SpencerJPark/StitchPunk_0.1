@@ -13,7 +13,7 @@ public struct FieldParcelSample
     public float distanceToBoundaryMetres;
 }
 
-// Farmland as a patchwork of irregular parcels (Tasks/References/Farm.png): jittered sites, each parcel turned its own way and ploughed
+// Farmland as a patchwork of irregular parcels (Reference/Farm.png): jittered sites, each parcel turned its own way and ploughed
 // into strips along that way, every strip one crop. A pure function of world XZ, seed and strip width, so tiles agree across seams
 // and worker threads may call it per texel.
 public static class TerrainFieldPattern

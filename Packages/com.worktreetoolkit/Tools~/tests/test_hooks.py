@@ -39,7 +39,7 @@ class HooksTests(unittest.TestCase):
         claimed_entry_dictionary = hooks.claim_worktree(
             created_path,
             spec_id="spec-1",
-            spec_path="Assets/_Vault/Tasks/Plans/Spec1_System.md",
+            spec_path="Vault/Specs/Spec1_System.md",
             lead_model="claude-opus",
             worker_model="claude-sonnet",
         )

@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Spencer Park. All rights reserved. */
 
 /*
- * Design tokens only, no component rules. Values and roles: Docs/AnimationToolkit/EditorStyleGuide.md, section 2.
+ * Design tokens only, no component rules. Values and roles: Packages/com.dotsanimationtoolkit/Documentation~/EditorStyleGuide.md, section 2.
  * Neutrals alias Unity's theme variables so the light skin follows; a var() inside a custom property
  * resolves in an editor panel (probed 2026-09-15), but a detached element outside a panel has no theme.
  */

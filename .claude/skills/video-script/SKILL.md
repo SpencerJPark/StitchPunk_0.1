@@ -9,8 +9,8 @@ description: Write a devlog video script + shot list for Stitch Punk, sourced fr
 vs both (long-form plus a shorts-cut list). Recommend a default: one small feature → short-form;
 a week of work or a whole system → long-form. Confirm the time window if the request was vague.
 
-**Ground it in reality** — read the git log for the window, the relevant `_Vault/Memories/Code/*.md`, and
-`_Vault/Memories/Marketing/Strategy.md` for tone. Planned entries live in `Spencer/Content_Recording.md`.
+**Ground it in reality** — read the git log for the window, the relevant `Vault/Code/*.md`, and
+`Vault/Marketing/Strategy.md` for tone. Planned entries live in `Spencer/Content_Recording.md`.
 
 ## Rules that matter
 
@@ -33,8 +33,8 @@ a week of work or a whole system → long-form. Confirm the time window if the r
 
 ## Output
 
-`Assets/_Vault/Videos/YYYY-MM-DD_<slug>.md` (a batch of shorts = one file, one section per clip).
-Frontmatter: `tags: [video, devlog|short, draft]`, `related: "[[Memories/Marketing/Strategy]]"`, and the
+`Vault/Videos/YYYY-MM-DD_<slug>.md` (a batch of shorts = one file, one section per clip).
+Frontmatter: `tags: [video, devlog|short, draft]`, `related: "[[Marketing/Strategy]]"`, and the
 source commit range or system name. If it fulfils a planned entry in `Content_Recording.md`, update that
 entry's `Script:` line to point at the new file. Close by giving the recording order:
 shot list first (raw, long takes), then VO against the script, facecam last.

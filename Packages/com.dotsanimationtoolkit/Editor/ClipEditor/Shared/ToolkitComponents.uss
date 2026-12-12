@@ -2,7 +2,7 @@
 
 /*
  * Component classes only, tokens live in ToolkitTokens.uss.
- * Style guide: Docs/AnimationToolkit/EditorStyleGuide.md.
+ * Style guide: Packages/com.dotsanimationtoolkit/Documentation~/EditorStyleGuide.md.
  */
 
 /* A. Tab list */

@@ -19,8 +19,8 @@ so at turn 50 stop editing and write your report.
 3. Structure before values: never tune a parameter the brief lists as frozen; never add wall
    shape parameters. Raggedness belongs in the ground shader's wall-field bands and the face
    atlas, not in mesh.
-4. References (`Assets/_Vault/Tasks/References/`) are a structure target only (ledger decision
-   D-1 in `Assets/_Vault/Tasks/Plans/WorldLook_Run_Ledger.md`): never copy, trace or sample
+4. References (`Vault/Reference/`) are a structure target only (ledger decision
+   D-1 in `Vault/Specs/WorldLook_Run_Ledger.md`): never copy, trace or sample
    reference pixels into a texture. Colours come from the project's TerrainPalette.
 5. After the workers, run `python Tools/devloop/devloop.py gate <assembly>` for every touched
    assembly (exit 2 is not a pass) and `python Tools/devloop/devloop.py lint`. Fix failures

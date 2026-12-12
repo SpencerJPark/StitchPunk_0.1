@@ -30,4 +30,4 @@ It also stays correct. Shipped assets are a snapshot of one schema version and g
 
 - Add a sprite track and a texture array to drive flipbook frames through `_ImageIndex`.
 - Add a second layer and crossfade between clips.
-- See `Documentation~/getting-started.md` for the full walkthrough, and `Docs/AnimationToolkit/shader-contract.md` if you want these components in a shader you already own.
+- See `Documentation~/getting-started.md` for the full walkthrough, and `Vault/Archive/AnimationToolkit/shader-contract.md` if you want these components in a shader you already own.

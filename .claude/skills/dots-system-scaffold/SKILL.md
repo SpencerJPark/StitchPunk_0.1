@@ -6,7 +6,7 @@ description: Conventions for a new ISystem + IJobEntity under Assets/_Scripts/Sy
 # New system
 
 General DOTS style (explicit types, no `var`, `[ReadOnly]` from `Unity.Collections`, `ScheduleParallel`
-into `state.Dependency`, no managed allocation in a job) is in `_Vault/Memories/Code/RULES.md` — not repeated here.
+into `state.Dependency`, no managed allocation in a job) is in `Vault/Code/RULES.md` — not repeated here.
 Copy the shape of any current file in the target group folder.
 
 ## Placement
@@ -24,7 +24,7 @@ Copy the shape of any current file in the target group folder.
 2. **`[BurstCompile]` is all-or-nothing.** If the system touches managed I/O (logging, `ScriptableObject`,
    `Debug.Log`), omit the attribute from the struct entirely rather than sprinkling it per-method.
 3. **No empty `OnCreate` / `OnDestroy`.** Leave them out if there is nothing to do.
-4. **Add the system's row to `_Vault/Memories/Code/Systems.md`** when you are done.
+4. **Add the system's row to `Vault/Code/Systems.md`** when you are done.
 
 Burst log strings: only `G/g/D/d/X/x` format specifiers, no `+` concatenation, enums via
 `EnumLogNames.Name()`, bools via `? 1 : 0`.

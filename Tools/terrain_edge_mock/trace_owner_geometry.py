@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SHEET = os.path.join(HERE, "..", "..", "Assets", "_Vault", "Tasks", "References", "sheet_edges3_groundGeometry.png")
+SHEET = os.path.join(HERE, "..", "..", "Vault", "Reference", "sheet_edges3_groundGeometry.png")
 OUT = os.path.join(HERE, "previews", "owner_geometry_trace.png")
 PANEL_X0, PANEL_X1, PANEL_Y0, PANEL_Y1 = 8, 996, 38, 593
 REF_W, REF_H = 2000, 1125

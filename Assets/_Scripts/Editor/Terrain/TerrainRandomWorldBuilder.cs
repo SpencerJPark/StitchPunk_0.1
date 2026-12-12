@@ -248,7 +248,7 @@ public static class TerrainRandomWorldBuilder
     const int FarmWallKindStone = 0;
     const int FarmWallKindHedge = 1;
 
-    // A drystone wall along about a third of the shared edges between farm parcels (Tasks/References/Farm.png), with one gateway gap per edge.
+    // A drystone wall along about a third of the shared edges between farm parcels (Reference/Farm.png), with one gateway gap per edge.
     // Edge kind 1 (hedge) is the hook for a hedge recipe: it is counted and logged, nothing is drawn yet.
     static void CreateFarmFieldWalls(TerrainGenerationProfile profile, Scene worldScene, int tilesPerSide)
     {

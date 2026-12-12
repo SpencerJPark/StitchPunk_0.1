@@ -2,7 +2,7 @@ using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Rendering;
 
-// Dollhouse View (Tasks/Plans/DollhouseView_System.md): pieces between a view and the player fade out and switch off.
+// Dollhouse View (Specs/DollhouseView_System.md): pieces between a view and the player fade out and switch off.
 
 // On the player. Enabled while a view wants a clear line to the player. CoatMenuController writes it.
 public struct PlayerViewCorridor : IComponentData, IEnableableComponent
