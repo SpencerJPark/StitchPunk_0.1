@@ -12,11 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2127f06a3585fc143ab2ee1cff04d7b7, type: 3}
   m_Name: Bread
   m_EditorClassIdentifier: StitchPunk.Data::ItemSO
-  itemType: 8
+  itemType: 17
   category: 2
   weaponAttack: 0
+  meleeUsesWeaponAttack: 0
   onHitEffect: 0
-  consumeEffect: 14
+  consumeEffect: 5
   pickupRange: 1.5
   consumeDuration: 1
   baseUtility: 1
@@ -26,3 +27,23 @@ MonoBehaviour:
   throwRagdollForce: 1
   throwLaunchForceY: 0
   throwLaunchForceX: 0
+  aiRangedMinRange: 0
+  aiRangedMaxRange: 0
+  rangedKind: 0
+  projectileSpeed: 0
+  rangedCooldownSeconds: 0
+  aiWeaponValue: 0
+  projectilePrefab: {fileID: 0}
+  aiWindUpSeconds: 0
+  magazineSize: 0
+  reloadSeconds: 0
+  playerFireCooldownSeconds: 0
+  pelletCount: 0
+  spreadHalfAngleDegrees: 0
+  ammoResource: 0
+  playerAttack: 0
+  aimLinesStartHalfAngleDegrees: 0
+  aimLinesCloseSeconds: 0
+  powerShotAttack: 0
+  powerShotMaxHalfAngleDegrees: 0
+  playerProjectileRange: 0

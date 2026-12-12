@@ -212,6 +212,14 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 12
       objectReference: {fileID: 0}
+    - target: {fileID: 6575585675197493464, guid: cb67cdde893742a49b6cdba4aa16db10, type: 3}
+      propertyPath: healthAmount
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 6575585675197493464, guid: cb67cdde893742a49b6cdba4aa16db10, type: 3}
+      propertyPath: healthAmountMax
+      value: 6
+      objectReference: {fileID: 0}
     - target: {fileID: 7273244649239706813, guid: cb67cdde893742a49b6cdba4aa16db10, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -402,6 +410,29 @@ MonoBehaviour:
   debugSlot2: 0
   debugSlot3: 0
   debugSlot4: 0
+  comboChainWindowSeconds: 0.45
+  heavyChargeStartSeconds: 0.25
+  heavyChargeFullSeconds: 0.8
+  swordAssistRange: 5
+  swordAssistHalfAngleDegrees: 60
+  swordArcHalfAngleDegrees: 70
+  lungeDistance: 0.35
+  heavyLungeDistance: 0.6
+  lungeSeconds: 0.1
+  parryWindowSeconds: 0.18
+  parryRecoverySeconds: 0.4
+  parryFrontHalfAngleDegrees: 100
+  staggerSeconds: 0.9
+  parryMarkSeconds: 4
+  bulletDeflectSpeedMultiplier: 1.2
+  halfHeartsPerHit: 2
+  halfHeartsPerHeal: 2
+  hurtInvulnerableSeconds: 1
+  bandageChannelSeconds: 1
+  deathToGameOverSeconds: 1.5
+  gunAssistHalfAngleDegrees: 12
+  scopedMoveSpeedMultiplier: 0.35
+  onFootOrderRange: 15
   startingGroupCount: 2
   onFootCommandRadius: 15
   groupOrderMarkers:

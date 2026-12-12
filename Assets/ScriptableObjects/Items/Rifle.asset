@@ -15,6 +15,7 @@ MonoBehaviour:
   itemType: 13
   category: 1
   weaponAttack: 10
+  meleeUsesWeaponAttack: 0
   onHitEffect: 0
   consumeEffect: 0
   pickupRange: 1.5
@@ -34,3 +35,15 @@ MonoBehaviour:
   aiWeaponValue: 4
   projectilePrefab: {fileID: 1637852350750643074, guid: f5498f5d9d9c7bd459fc8c6f120395a4, type: 3}
   aiWindUpSeconds: 0.6
+  magazineSize: 1
+  reloadSeconds: 1.6
+  playerFireCooldownSeconds: 0.4
+  pelletCount: 1
+  spreadHalfAngleDegrees: 0
+  ammoResource: 9
+  playerAttack: 23
+  aimLinesStartHalfAngleDegrees: 25
+  aimLinesCloseSeconds: 0.9
+  powerShotAttack: 24
+  powerShotMaxHalfAngleDegrees: 2
+  playerProjectileRange: 25
