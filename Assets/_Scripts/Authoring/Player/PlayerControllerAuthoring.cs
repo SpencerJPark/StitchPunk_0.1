@@ -94,7 +94,7 @@ public class PlayerControllerAuthoring : MonoBehaviour
     [Tooltip("Prefab with WorkstationAuthoring, instantiated when the player deploys (CampLoop_System.md §5).")]
     public GameObject workstationPrefab;
 
-    [BakingVersion("stitchpunk", 4)]
+    [BakingVersion("stitchpunk", 5)]
     public class Baker : Baker<PlayerControllerAuthoring> {
 
         public override void Bake(PlayerControllerAuthoring controllerAuthoring) {
@@ -406,15 +406,12 @@ public class PlayerControllerAuthoring : MonoBehaviour
             SetComponentEnabled<OnExitVehicleInput>(entity, false);
 
             // Health and Dead come from HealthAuthoring on the BaseUnit parent prefab (100 HP there);
-            // adding them here is a duplicate-component bake error. PlayerKnockoutSystem clears Dead.
+            // adding them here is a duplicate-component bake error. PlayerDeathSystem clears Dead.
             // Threat bookkeeping only registers sources whose faction is in the victim's AttackFaction list.
             AddBuffer<ThreatEntry>(entity);
             DynamicBuffer<AttackFaction> attackFactions = AddBuffer<AttackFaction>(entity);
             attackFactions.Add(new AttackFaction { faction = FactionType.Bandits });
             attackFactions.Add(new AttackFaction { faction = FactionType.Rottens });
-
-            AddComponent(entity, new PlayerKnockedOut());
-            SetComponentEnabled<PlayerKnockedOut>(entity, false);
 
             AddComponent(entity, new CutsceneActor());
             SetComponentEnabled<CutsceneActor>(entity, false);

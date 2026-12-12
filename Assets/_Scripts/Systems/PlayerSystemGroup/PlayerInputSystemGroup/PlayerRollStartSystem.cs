@@ -52,6 +52,7 @@ public partial struct PlayerRollStartSystem : ISystem
             bool rollAllowedNow = !playerRollEnabled.ValueRO
                 && !rollCoolingDown
                 && !cutsceneActive
+                && !SystemAPI.IsComponentEnabled<PlayerParry>(playerEntity)
                 && PlayerCanStartRoll(ref state, playerEntity);
 
             if (!rollAllowedNow)
@@ -106,8 +107,8 @@ public partial struct PlayerRollStartSystem : ISystem
             return false;
         if (SystemAPI.HasComponent<Dead>(playerEntity) && SystemAPI.IsComponentEnabled<Dead>(playerEntity))
             return false;
-        if (SystemAPI.HasComponent<PlayerKnockedOut>(playerEntity)
-            && SystemAPI.IsComponentEnabled<PlayerKnockedOut>(playerEntity))
+        if (SystemAPI.HasComponent<PlayerDeath>(playerEntity)
+            && SystemAPI.IsComponentEnabled<PlayerDeath>(playerEntity))
             return false;
         if (SystemAPI.HasComponent<WorkstationMounted>(playerEntity)
             && SystemAPI.IsComponentEnabled<WorkstationMounted>(playerEntity))

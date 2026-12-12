@@ -36,6 +36,11 @@ public partial struct WorkstationDestroyedSystem : ISystem
                 continue;
             }
 
+            if (SystemAPI.IsComponentEnabled<CampLoopGameOver>(gameOverEntity))
+            {
+                return;
+            }
+            SystemAPI.SetComponent(gameOverEntity, new CampLoopGameOver { reason = GameOverReason.WorkstationDestroyed });
             SystemAPI.SetComponentEnabled<CampLoopGameOver>(gameOverEntity, true);
             return;
         }

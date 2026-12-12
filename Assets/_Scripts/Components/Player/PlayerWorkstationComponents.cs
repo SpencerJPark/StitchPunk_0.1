@@ -48,5 +48,8 @@ public struct CaravanDriveInput : IComponentData
 // ExitVehicle pressed this frame (E while driving): park and step out.
 public struct OnExitVehicleInput : IComponentData, IEnableableComponent { }
 
-// Singleton baked disabled by CampLoopRulesAuthoring; enabled when the player's station is destroyed.
-public struct CampLoopGameOver : IComponentData, IEnableableComponent { }
+// Singleton baked disabled by CampLoopRulesAuthoring; enabled when the stationary hut is destroyed or the player dies.
+public struct CampLoopGameOver : IComponentData, IEnableableComponent
+{
+    public GameOverReason reason;
+}

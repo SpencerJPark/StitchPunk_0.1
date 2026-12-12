@@ -24,9 +24,3 @@ public struct CampLootLocked : IComponentData
 {
     public Entity camp;
 }
-
-// On the player. Enabled = knocked out; at zero the player wakes at the workstation with full health.
-public struct PlayerKnockedOut : IComponentData, IEnableableComponent
-{
-    public float remainingSeconds;
-}

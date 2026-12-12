@@ -135,8 +135,8 @@ public partial struct PlayerRollMoveSystem : ISystem
     {
         if (SystemAPI.HasComponent<Dead>(playerEntity) && SystemAPI.IsComponentEnabled<Dead>(playerEntity))
             return true;
-        return SystemAPI.HasComponent<PlayerKnockedOut>(playerEntity)
-            && SystemAPI.IsComponentEnabled<PlayerKnockedOut>(playerEntity);
+        return SystemAPI.HasComponent<PlayerDeath>(playerEntity)
+            && SystemAPI.IsComponentEnabled<PlayerDeath>(playerEntity);
     }
 
     private void EndRoll(ref SystemState state, Entity playerEntity, RefRW<PlayerRoll> playerRoll,

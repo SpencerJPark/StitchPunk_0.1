@@ -41,7 +41,7 @@ public class WorkstationAuthoring : MonoBehaviour
         public float buildSeconds;
     }
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<WorkstationAuthoring>
     {
         public override void Bake(WorkstationAuthoring authoring)
@@ -101,6 +101,8 @@ public class WorkstationAuthoring : MonoBehaviour
             SetComponentEnabled<CraftRevivalRoundRequest>(entity, false);
             AddComponent<WorkstationRepairRequest>(entity);
             SetComponentEnabled<WorkstationRepairRequest>(entity, false);
+            AddComponent<RestRequest>(entity);
+            SetComponentEnabled<RestRequest>(entity, false);
             AddComponent<WorkstationPackUpRequest>(entity);
             SetComponentEnabled<WorkstationPackUpRequest>(entity, false);
             AddComponent<WorkstationFurnaceToggleRequest>(entity);

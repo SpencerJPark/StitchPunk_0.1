@@ -15,6 +15,10 @@ using Unity.Entities;
 public partial struct ItemConsumeSystem : ISystem
 {
     private ComponentLookup<HealRequest> _healRequestLookup;
+    private ComponentLookup<Player> _playerLookup;
+    private ComponentLookup<PlayerCombatSettings> _combatSettingsLookup;
+    private ComponentLookup<ResourceLedgerLink> _resourceLedgerLinkLookup;
+    private BufferLookup<ResourceChangeRequest> _resourceChangeRequestLookup;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -24,12 +28,20 @@ public partial struct ItemConsumeSystem : ISystem
         state.RequireForUpdate<EffectLibrary>();
 
         _healRequestLookup = state.GetComponentLookup<HealRequest>(false);
+        _playerLookup = state.GetComponentLookup<Player>(true);
+        _combatSettingsLookup = state.GetComponentLookup<PlayerCombatSettings>(true);
+        _resourceLedgerLinkLookup = state.GetComponentLookup<ResourceLedgerLink>(true);
+        _resourceChangeRequestLookup = state.GetBufferLookup<ResourceChangeRequest>(false);
     }
 
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
         _healRequestLookup.Update(ref state);
+        _playerLookup.Update(ref state);
+        _combatSettingsLookup.Update(ref state);
+        _resourceLedgerLinkLookup.Update(ref state);
+        _resourceChangeRequestLookup.Update(ref state);
 
         BlobAssetReference<ItemLibraryBlob> itemLibrary =
             SystemAPI.GetSingleton<ItemLibrary>().library;
@@ -46,7 +58,11 @@ public partial struct ItemConsumeSystem : ISystem
             itemLibrary       = itemLibrary,
             effectLibrary     = effectLibrary,
             healRequestLookup = _healRequestLookup,
-            ecb               = ecb,
+            playerLookup                = _playerLookup,
+            combatSettingsLookup        = _combatSettingsLookup,
+            resourceLedgerLinkLookup    = _resourceLedgerLinkLookup,
+            resourceChangeRequestLookup = _resourceChangeRequestLookup,
+            ecb              = ecb,
         }.Schedule(state.Dependency);
     }
 }
@@ -58,6 +74,10 @@ public partial struct ItemConsumeJob : IJobEntity
     [ReadOnly] public BlobAssetReference<ItemLibraryBlob>   itemLibrary;
     [ReadOnly] public BlobAssetReference<EffectLibraryBlob> effectLibrary;
     public ComponentLookup<HealRequest> healRequestLookup;
+    [ReadOnly] public ComponentLookup<Player>               playerLookup;
+    [ReadOnly] public ComponentLookup<PlayerCombatSettings> combatSettingsLookup;
+    [ReadOnly] public ComponentLookup<ResourceLedgerLink>   resourceLedgerLinkLookup;
+    public BufferLookup<ResourceChangeRequest>              resourceChangeRequestLookup;
     public EntityCommandBuffer          ecb;
 
     public void Execute(
@@ -76,8 +96,22 @@ public partial struct ItemConsumeJob : IJobEntity
         Entity owner = equipBy.owner;
         if (owner == Entity.Null) return;
 
+        bool ownerIsPlayer = playerLookup.HasComponent(owner);
+        bool medKitBecameBandage = false;
+        if (ownerIsPlayer && item.itemType == ItemType.MedKit)
+        {
+            // The player banks a med kit as a bandage; the bandage channel does the healing.
+            Entity ledgerHolder = ResourceLedger.HolderOf(owner, in resourceLedgerLinkLookup);
+            if (resourceChangeRequestLookup.HasBuffer(ledgerHolder))
+            {
+                DynamicBuffer<ResourceChangeRequest> requests = resourceChangeRequestLookup[ledgerHolder];
+                ResourceLedger.QueueAdd(ref requests, ResourceType.Bandage, 1);
+                medKitBecameBandage = true;
+            }
+        }
+
         int effectIndex = (int)blob.consumeEffect;
-        if (effectIndex >= 0 && effectIndex < effectLibrary.Value.effects.Length)
+        if (!medKitBecameBandage && effectIndex >= 0 && effectIndex < effectLibrary.Value.effects.Length)
         {
             ref EffectBlob effectBlob = ref effectLibrary.Value.effects[effectIndex];
 
@@ -85,7 +119,10 @@ public partial struct ItemConsumeJob : IJobEntity
             {
                 if (healRequestLookup.HasComponent(owner))
                 {
-                    healRequestLookup[owner] = new HealRequest { healAmount = (int)effectBlob.value };
+                    int healAmount = (int)effectBlob.value;
+                    if (ownerIsPlayer && combatSettingsLookup.TryGetComponent(owner, out PlayerCombatSettings combatSettings))
+                        healAmount = combatSettings.halfHeartsPerHeal;
+                    healRequestLookup[owner] = new HealRequest { healAmount = healAmount };
                     healRequestLookup.SetComponentEnabled(owner, true);
                 }
             }

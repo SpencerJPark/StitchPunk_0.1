@@ -84,8 +84,68 @@ namespace StitchPunk.Editor.ContentAuthoring
             if (addedToLibrary > 0) EditorUtility.SetDirty(attackLibrary);
 
             string breadReport = UpdateBread();
+            string playerHealthReport = SetPlayerMaxHealthToThreeHearts();
             AssetDatabase.SaveAssets();
-            return "attacks created " + created + ", updated " + updated + ", added to library " + addedToLibrary + "; " + breadReport;
+            return "attacks created " + created + ", updated " + updated + ", added to library " + addedToLibrary + "; " + breadReport
+                + "; " + playerHealthReport;
+        }
+
+        const string PlayerUnitPrefabPath = "Assets/Prefabs/Units/PlayerUnit.prefab";
+        const int PlayerMaxHalfHearts = 6;
+
+        // The player is placed in subscenes (never spawned), so the prefab's HealthAuthoring is what bakes;
+        // the Player UnitSO is set too so any spawn-init or restore path stamps the same figure.
+        static string SetPlayerMaxHealthToThreeHearts()
+        {
+            string prefabReport = SetPlayerPrefabHealthAuthoring();
+            string unitSoReport = SetPlayerUnitSoMaxHealth();
+            return prefabReport + ", " + unitSoReport;
+        }
+
+        static string SetPlayerPrefabHealthAuthoring()
+        {
+            GameObject prefabContents = PrefabUtility.LoadPrefabContents(PlayerUnitPrefabPath);
+            if (prefabContents == null) return PlayerUnitPrefabPath + " missing";
+            try
+            {
+                HealthAuthoring healthAuthoring = prefabContents.GetComponentInChildren<HealthAuthoring>(true);
+                if (healthAuthoring == null) return "PlayerUnit has no HealthAuthoring";
+                SerializedObject serializedHealth = new SerializedObject(healthAuthoring);
+                SerializedProperty currentHealthProperty = serializedHealth.FindProperty(nameof(HealthAuthoring.healthAmount));
+                SerializedProperty maxHealthProperty = serializedHealth.FindProperty(nameof(HealthAuthoring.healthAmountMax));
+                bool alreadySet = currentHealthProperty.intValue == PlayerMaxHalfHearts
+                    && maxHealthProperty.intValue == PlayerMaxHalfHearts;
+                if (alreadySet) return "PlayerUnit health unchanged (" + PlayerMaxHalfHearts + ")";
+                currentHealthProperty.intValue = PlayerMaxHalfHearts;
+                maxHealthProperty.intValue = PlayerMaxHalfHearts;
+                serializedHealth.ApplyModifiedPropertiesWithoutUndo();
+                PrefabUtility.SaveAsPrefabAsset(prefabContents, PlayerUnitPrefabPath);
+                return "PlayerUnit health set to " + PlayerMaxHalfHearts;
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(prefabContents);
+            }
+        }
+
+        static string SetPlayerUnitSoMaxHealth()
+        {
+            string[] unitSoGuids = AssetDatabase.FindAssets("t:UnitSO");
+            int updatedCount = 0;
+            int playerUnitSoCount = 0;
+            foreach (string unitSoGuid in unitSoGuids)
+            {
+                UnitSO unitSo = AssetDatabase.LoadAssetAtPath<UnitSO>(AssetDatabase.GUIDToAssetPath(unitSoGuid));
+                if (unitSo == null || unitSo.unitType != UnitType.Player) continue;
+                playerUnitSoCount++;
+                if (unitSo.maxHealth == PlayerMaxHalfHearts) continue;
+                SerializedObject serializedUnitSo = new SerializedObject(unitSo);
+                serializedUnitSo.FindProperty(nameof(UnitSO.maxHealth)).intValue = PlayerMaxHalfHearts;
+                serializedUnitSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(unitSo);
+                updatedCount++;
+            }
+            return "Player UnitSO found " + playerUnitSoCount + ", maxHealth updated " + updatedCount;
         }
 
         static string UpdateBread()

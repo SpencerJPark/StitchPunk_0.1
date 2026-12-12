@@ -10,6 +10,7 @@ public class CampLoopGameOverUI : MonoBehaviour
     [SerializeField] private UIDocument gameOverDocument;
 
     private VisualElement panel;
+    private Label titleLabel;
     private EntityQuery gameOverQuery;
     private World queryWorld;
 
@@ -30,7 +31,7 @@ public class CampLoopGameOverUI : MonoBehaviour
         panel.style.justifyContent = Justify.Center;
         panel.style.display = DisplayStyle.None;
 
-        Label titleLabel = new Label("Your workstation was destroyed");
+        titleLabel = new Label("Your workstation was destroyed");
         titleLabel.style.fontSize = 48f;
         titleLabel.style.color = CreamColor;
         titleLabel.style.marginBottom = 24f;
@@ -82,6 +83,10 @@ public class CampLoopGameOverUI : MonoBehaviour
         if (!entityManager.IsComponentEnabled<CampLoopGameOver>(gameOverEntity))
             return;
 
+        CampLoopGameOver gameOver = entityManager.GetComponentData<CampLoopGameOver>(gameOverEntity);
+        titleLabel.text = gameOver.reason == GameOverReason.PlayerDied
+            ? "You died"
+            : "Your workstation was destroyed";
         panel.style.display = DisplayStyle.Flex;
         UnityEngine.Cursor.visible = true;
         UnityEngine.Cursor.lockState = CursorLockMode.None;

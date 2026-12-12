@@ -21,6 +21,7 @@ public class WorkstationMenuUI : MonoBehaviour
     private Button furnaceButton;
     private Button packUpButton;
     private Button dismountButton;
+    private Button restButton;
 
     private EntityQuery playerQuery;
     private EntityQuery unitLibraryQuery;
@@ -58,6 +59,16 @@ public class WorkstationMenuUI : MonoBehaviour
         furnaceButton = root.Q<Button>("furnace-button");
         packUpButton = root.Q<Button>("pack-up-button");
         dismountButton = root.Q<Button>("dismount-button");
+        restButton = new Button();
+        restButton.name = "rest-button";
+        restButton.text = "Rest";
+        if (dismountButton != null && dismountButton.parent != null)
+        {
+            restButton.style.minHeight = 32;
+            restButton.style.fontSize = 14;
+            restButton.style.marginBottom = 4;
+            dismountButton.parent.Insert(dismountButton.parent.IndexOf(dismountButton), restButton);
+        }
 
         ActiveInstance = this;
         VirtualCursorUiRouter.Register(IsScreenPositionOverMenu, TryClickAtScreenPosition);
@@ -69,6 +80,7 @@ public class WorkstationMenuUI : MonoBehaviour
         RegisterClick(furnaceButton, OnFurnaceClicked, true);
         RegisterClick(packUpButton, OnPackUpClicked, true);
         RegisterClick(dismountButton, OnDismountClicked, true);
+        RegisterClick(restButton, OnRestClicked, true);
 
         builtSummonOptionCount = -1;
         ResetCachedText();
@@ -86,6 +98,8 @@ public class WorkstationMenuUI : MonoBehaviour
         UnregisterClick(furnaceButton, OnFurnaceClicked);
         UnregisterClick(packUpButton, OnPackUpClicked);
         UnregisterClick(dismountButton, OnDismountClicked);
+        UnregisterClick(restButton, OnRestClicked);
+        restButton?.RemoveFromHierarchy();
     }
 
     private static void RegisterClick(Button button, System.Action handler)
@@ -172,6 +186,17 @@ public class WorkstationMenuUI : MonoBehaviour
         RefreshHealth(entityManager);
         RefreshQueue(entityManager);
         RefreshRecipeButtons(entityManager);
+        RefreshRestButton(entityManager);
+    }
+
+    private void RefreshRestButton(EntityManager entityManager)
+    {
+        if (restButton == null)
+            return;
+        bool playerHurt = currentPlayer != Entity.Null && entityManager.HasComponent<Health>(currentPlayer)
+            && entityManager.GetComponentData<Health>(currentPlayer).healthAmount
+               < entityManager.GetComponentData<Health>(currentPlayer).healthAmountMax;
+        restButton.SetEnabled(playerHurt);
     }
 
     private bool TryGetMountedWorkstation(EntityManager entityManager, out Entity playerEntity, out Entity workstationEntity)
@@ -429,6 +454,11 @@ public class WorkstationMenuUI : MonoBehaviour
             return;
         entityManager.SetComponentData(currentWorkstation, new CraftRevivalRoundRequest { count = 1 });
         entityManager.SetComponentEnabled<CraftRevivalRoundRequest>(currentWorkstation, true);
+    }
+
+    private void OnRestClicked()
+    {
+        EnableWorkstationRequest<RestRequest>();
     }
 
     private void OnRepairClicked()

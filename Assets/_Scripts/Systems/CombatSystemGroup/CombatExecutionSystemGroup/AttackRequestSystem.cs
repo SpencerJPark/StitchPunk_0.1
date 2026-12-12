@@ -14,9 +14,11 @@ public partial struct AttackRequestSystem : ISystem
     private BufferLookup<AnimEventOutput>      animEventOutputLookup;
     private ComponentLookup<AnimEventsPending> animEventsPendingLookup;
     private ComponentLookup<UnitData>          unitDataLookup;
+    private ComponentLookup<MeleeWindUp>       meleeWindUpLookup;
 
     public void OnCreate(ref SystemState state)
     {
+        meleeWindUpLookup = state.GetComponentLookup<MeleeWindUp>(false);
         state.RequireForUpdate<GameSceneTag>();
         state.RequireForUpdate<AttackLibrary>();
         state.RequireForUpdate<DamageBus>();
@@ -54,8 +56,11 @@ public partial struct AttackRequestSystem : ISystem
                 .AsParallelWriter()
             : default;
 
+        meleeWindUpLookup.Update(ref state);
+
         state.Dependency = new AttackRequestJob
         {
+            meleeWindUpLookup = meleeWindUpLookup,
             transformLookup = transformLookup,
             deadLookup      = deadLookup,
             attackLibrary   = attackLibrary,
@@ -70,9 +75,23 @@ public partial struct AttackRequestSystem : ISystem
             unitDataLookup          = unitDataLookup,
         }.ScheduleParallel(state.Dependency);
 
+        // Safety net: an interrupt that cancelled the swing elsewhere must not leave the flash stuck on.
+        state.Dependency = new ClearOrphanedMeleeWindUpJob().ScheduleParallel(state.Dependency);
+
         // A NativeQueue behind a singleton bypasses ECS dependency tracking, so hand the handle to the bus owner.
         state.World.GetExistingSystemManaged<DamageBusSystem>()
             .AddJobHandleForProducer(state.Dependency);
+    }
+}
+
+[BurstCompile]
+[WithAll(typeof(MeleeWindUp))]
+[WithDisabled(typeof(AttackRequest))]
+public partial struct ClearOrphanedMeleeWindUpJob : IJobEntity
+{
+    public void Execute(EnabledRefRW<MeleeWindUp> meleeWindUpEnabled)
+    {
+        meleeWindUpEnabled.ValueRW = false;
     }
 }
 
@@ -84,6 +103,7 @@ public partial struct AttackRequestJob : IJobEntity
 
     [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
     [ReadOnly] public ComponentLookup<Dead>           deadLookup;
+    [NativeDisableParallelForRestriction] public ComponentLookup<MeleeWindUp> meleeWindUpLookup;
     [ReadOnly] public BufferLookup<AnimEventOutput>      animEventOutputLookup;
     [ReadOnly] public ComponentLookup<AnimEventsPending> animEventsPendingLookup;
     [ReadOnly] public ComponentLookup<UnitData>          unitDataLookup;
@@ -107,12 +127,25 @@ public partial struct AttackRequestJob : IJobEntity
 
         int attackIndex = (int)attackRequest.damageSource;
         if (attackIndex <= 0 || attackIndex >= attackLibrary.Value.attacks.Length)
+        {
+            DisableMeleeWindUp(attackerEntity);
             return;
+        }
         ref AttackBlob attackBlob = ref attackLibrary.Value.attacks[attackIndex];
 
         // The clip's AnimEvents.Attack event decides hit timing; hitTime is only the timeout fallback,
         // so keep it above the authored event time. elapsed is reset at swing start (FireAction / PlayerAttackSystem).
         attackRequest.elapsed += deltaTime;
+
+        if (meleeWindUpLookup.HasComponent(attackerEntity) && meleeWindUpLookup.IsComponentEnabled(attackerEntity))
+        {
+            meleeWindUpLookup[attackerEntity] = new MeleeWindUp
+            {
+                elapsed         = attackRequest.elapsed,
+                expectedSeconds = attackBlob.hitTime,
+                unparryable     = attackBlob.unparryable,
+            };
+        }
 
         uint attackAnimationKey = ResolveAttackAnimationKey(attackerEntity, attackRequest.damageSource);
         bool attackEventFired = HasAttackAnimationEventFired(attackerEntity, attackAnimationKey);
@@ -133,6 +166,13 @@ public partial struct AttackRequestJob : IJobEntity
         // Mark fired even on a whiff so a target stepping out of range is not retried.
         attackRequest.hitFired       = true;
         attackRequestEnabled.ValueRW = false;
+        DisableMeleeWindUp(attackerEntity);
+    }
+
+    private void DisableMeleeWindUp(Entity attackerEntity)
+    {
+        if (meleeWindUpLookup.HasComponent(attackerEntity))
+            meleeWindUpLookup.SetComponentEnabled(attackerEntity, false);
     }
 
     // Match by playing animation key, not a fixed layer, so an attack on any layer still lands.

@@ -198,7 +198,7 @@ public class CoatMenuController : MonoBehaviour
 
     private bool IsPlayerBlockingTheCoat(Entity playerEntity)
     {
-        return IsEnabledIfPresent<PlayerKnockedOut>(playerEntity) || IsEnabledIfPresent<CutsceneActor>(playerEntity);
+        return IsEnabledIfPresent<PlayerDeath>(playerEntity) || IsEnabledIfPresent<CutsceneActor>(playerEntity);
     }
 
     private bool IsEnabledIfPresent<TComponent>(Entity entity) where TComponent : unmanaged, IComponentData, IEnableableComponent

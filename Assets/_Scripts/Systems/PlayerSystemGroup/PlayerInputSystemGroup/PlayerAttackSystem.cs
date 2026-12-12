@@ -104,6 +104,8 @@ public partial struct PlayerAttackSystem : ISystem
 
             if (!swingRequested) continue;
             if (SystemAPI.IsComponentEnabled<AttackCooldown>(selfEntity)) continue;
+            if (SystemAPI.IsComponentEnabled<PlayerParry>(selfEntity)) continue;
+            if (SystemAPI.HasComponent<PlayerDeath>(selfEntity) && SystemAPI.IsComponentEnabled<PlayerDeath>(selfEntity)) continue;
 
             StartSwing(ref state, selfEntity, ref meleeCombo.ValueRW, in settings, heavyRequested,
                 attackLibrary, unitLibrary, ref animationCommandPendingLookup);

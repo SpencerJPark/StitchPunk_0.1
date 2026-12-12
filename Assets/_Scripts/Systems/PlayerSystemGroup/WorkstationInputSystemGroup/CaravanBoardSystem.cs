@@ -60,10 +60,10 @@ public partial struct CaravanBoardSystem : ISystem
                 // A wrecked caravan throws the driver out and stays broken until repaired (CV-D13).
                 bool caravanWrecked = SystemAPI.HasComponent<Health>(drivenCaravan)
                     && SystemAPI.GetComponent<Health>(drivenCaravan).healthAmount <= 0;
-                // Knocked out at the reins: off the seat, or the drive system would keep re-seating the body.
-                bool driverKnockedOut = SystemAPI.HasComponent<PlayerKnockedOut>(playerEntity)
-                    && SystemAPI.IsComponentEnabled<PlayerKnockedOut>(playerEntity);
-                caravanWrecked = caravanWrecked || driverKnockedOut;
+                // Died at the reins: off the seat, or the drive system would keep re-seating the body.
+                bool driverDied = SystemAPI.HasComponent<PlayerDeath>(playerEntity)
+                    && SystemAPI.IsComponentEnabled<PlayerDeath>(playerEntity);
+                caravanWrecked = caravanWrecked || driverDied;
                 if (!exitVehiclePressed && !caravanWrecked) continue;
 
                 float forwardSpeed = SystemAPI.GetComponent<CaravanDriveState>(drivenCaravan).forwardSpeed;

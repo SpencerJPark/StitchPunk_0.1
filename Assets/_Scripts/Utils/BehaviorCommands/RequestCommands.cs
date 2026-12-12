@@ -44,6 +44,19 @@ public static class RequestCommands
                 elapsed      = 0f,
             };
             context.attackRequestLookup.SetComponentEnabled(unit, true);
+
+            // Via ECB: the context has no MeleeWindUp lookup or attack blob. AttackRequestSystem fills
+            // expectedSeconds/unparryable from the blob on its first mirrored frame. Every unit with Health bakes MeleeWindUp.
+            if (isMeleeAction)
+            {
+                context.ecb.SetComponent(context.entityIndex, unit, new MeleeWindUp
+                {
+                    elapsed         = 0f,
+                    expectedSeconds = 0f,
+                    unparryable     = false,
+                });
+                context.ecb.SetComponentEnabled<MeleeWindUp>(context.entityIndex, unit, true);
+            }
         }
         else if (context.loggingEnabled)
         {

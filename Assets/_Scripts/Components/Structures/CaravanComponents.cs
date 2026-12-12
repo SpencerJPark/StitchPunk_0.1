@@ -92,8 +92,8 @@ public struct CaravanExitSequence : IComponentData, IEnableableComponent
 
 public struct CaravanChimneySmoking : IComponentData, IEnableableComponent { }
 
-// Enabled while Health is 0 (CV-D13): no driving or summoning until wood repairs it. Losing the caravan is not
-// losing the game; going down yourself while it is broken is (CV-D14, PlayerKnockoutSystem).
+// Enabled while Health is 0 (CV-D13): no driving or summoning until wood repairs it. A broken caravan is never death
+// or a loss (PlayerCombat PC-D4); only the player reaching 0 hearts is (PlayerDeathSystem).
 public struct CaravanBroken : IComponentData, IEnableableComponent { }
 
 // On a summoned unit (or the player leaving the workstation) while it walks out of the back and hops down. Added at

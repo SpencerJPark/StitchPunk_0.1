@@ -13,6 +13,9 @@ public partial struct ProjectileFlightSystem : ISystem
 {
     private ComponentLookup<Dead> deadLookup;
     private ComponentLookup<DodgeInvulnerable> dodgeInvulnerableLookup;
+    private ComponentLookup<HurtInvulnerable> hurtInvulnerableLookup;
+
+    private const float PlanarDirectionEpsilonSquared = 1e-6f;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -23,6 +26,7 @@ public partial struct ProjectileFlightSystem : ISystem
         state.RequireForUpdate<Projectile>();
         deadLookup = state.GetComponentLookup<Dead>(true);
         dodgeInvulnerableLookup = state.GetComponentLookup<DodgeInvulnerable>(true);
+        hurtInvulnerableLookup = state.GetComponentLookup<HurtInvulnerable>(true);
     }
 
     [BurstCompile]
@@ -30,6 +34,7 @@ public partial struct ProjectileFlightSystem : ISystem
     {
         deadLookup.Update(ref state);
         dodgeInvulnerableLookup.Update(ref state);
+        hurtInvulnerableLookup.Update(ref state);
 
         float deltaTime = SystemAPI.Time.DeltaTime;
         BlobAssetReference<AttackLibraryBlob> attackLibrary = SystemAPI.GetSingleton<AttackLibrary>().library;
@@ -43,14 +48,15 @@ public partial struct ProjectileFlightSystem : ISystem
         {
             if (EntityUtils.IsDead(in deadLookup, entity)) continue;
             if (dodgeInvulnerableLookup.HasComponent(entity) && dodgeInvulnerableLookup.IsComponentEnabled(entity)) continue;
+            if (hurtInvulnerableLookup.HasComponent(entity) && hurtInvulnerableLookup.IsComponentEnabled(entity)) continue;
             candidates.Add(new ProjectileHitCandidate { entity = entity, position = transform.ValueRO.Position });
         }
         NativeArray<ProjectileHitCandidate> candidateArray = candidates.AsArray();
 
         foreach ((RefRW<LocalTransform> transform,
-                  RefRO<Projectile> projectile,
+                  RefRW<Projectile> projectile,
                   EnabledRefRW<Despawn> despawnEnabled) in
-            SystemAPI.Query<RefRW<LocalTransform>, RefRO<Projectile>, EnabledRefRW<Despawn>>()
+            SystemAPI.Query<RefRW<LocalTransform>, RefRW<Projectile>, EnabledRefRW<Despawn>>()
                 .WithPresent<Despawn>())
         {
             if (despawnEnabled.ValueRO) continue;
@@ -65,14 +71,21 @@ public partial struct ProjectileFlightSystem : ISystem
                     candidateArray, out int hitCandidateIndex, out float hitFraction))
                 continue;
 
+            ProjectileHitCandidate victim = candidateArray[hitCandidateIndex];
+            float3 hitPoint = math.lerp(previousPosition, currentPosition, hitFraction);
+
+            if (TryDeflectOffParryingPlayer(ref state, in victim, in hitPoint, ref projectile.ValueRW))
+            {
+                transform.ValueRW.Position = hitPoint;
+                continue;
+            }
+
             despawnEnabled.ValueRW = true;
 
             int attackIndex = (int)projectile.ValueRO.damageSource;
             if (attackIndex <= 0 || attackIndex >= attackLibrary.Value.attacks.Length) continue;
             ref AttackBlob attackBlob = ref attackLibrary.Value.attacks[attackIndex];
 
-            ProjectileHitCandidate victim = candidateArray[hitCandidateIndex];
-            float3 hitPoint = math.lerp(previousPosition, currentPosition, hitFraction);
             damageQueue.Enqueue(new DamageEvent
             {
                 targetEntity    = victim.entity,
@@ -91,5 +104,67 @@ public partial struct ProjectileFlightSystem : ISystem
                 range           = 0f,
             });
         }
+    }
+
+    // Bullet deflect (PlayerCombat_System.md §3.4): a frontal hit inside the parry window sends the bullet back at its
+    // shooter's current position, owned by the player, so friendly fire applies to whoever is in its new path.
+    private bool TryDeflectOffParryingPlayer(ref SystemState state, in ProjectileHitCandidate victim, in float3 hitPoint,
+        ref Projectile projectile)
+    {
+        Entity player = victim.entity;
+        if (!SystemAPI.HasComponent<Player>(player) || !SystemAPI.HasComponent<PlayerCombatSettings>(player)) return false;
+        if (!SystemAPI.HasComponent<PlayerParry>(player) || !SystemAPI.IsComponentEnabled<PlayerParry>(player)) return false;
+
+        PlayerCombatSettings settings = SystemAPI.GetComponent<PlayerCombatSettings>(player);
+        if (!PlayerCombatRules.IsParryActive(SystemAPI.GetComponent<PlayerParry>(player).elapsed, settings.parryWindowSeconds))
+            return false;
+
+        float3 incomingVelocity = projectile.velocity;
+        float2 incomingPlanar = incomingVelocity.xz;
+        if (math.lengthsq(incomingPlanar) < PlanarDirectionEpsilonSquared) return false;
+        float2 incomingDirection = math.normalize(incomingPlanar);
+
+        float3 playerPosition = victim.position;
+        float3 playerForward = ResolvePlayerForward(ref state, player);
+        float3 pointTheBulletCameFrom = playerPosition - new float3(incomingDirection.x, 0f, incomingDirection.y);
+        if (!PlayerCombatRules.IsInFrontArc(playerPosition, playerForward, pointTheBulletCameFrom,
+                settings.parryFrontHalfAngleDegrees))
+            return false;
+
+        Entity oldShooter = projectile.shooter;
+        float deflectedSpeed = math.length(incomingVelocity) * settings.bulletDeflectSpeedMultiplier;
+        float3 deflectedVelocity = -incomingVelocity * settings.bulletDeflectSpeedMultiplier;
+        if (oldShooter != Entity.Null && SystemAPI.HasComponent<LocalTransform>(oldShooter))
+        {
+            float2 toShooter = SystemAPI.GetComponent<LocalTransform>(oldShooter).Position.xz - hitPoint.xz;
+            if (math.lengthsq(toShooter) > PlanarDirectionEpsilonSquared)
+            {
+                float2 toShooterDirection = math.normalize(toShooter);
+                deflectedVelocity = new float3(toShooterDirection.x, 0f, toShooterDirection.y) * deflectedSpeed;
+            }
+        }
+
+        projectile.velocity = deflectedVelocity;
+        projectile.shooter  = player;
+        projectile.origin   = hitPoint;
+
+        if (SystemAPI.HasComponent<ParryLanded>(player))
+        {
+            SystemAPI.SetComponent(player, new ParryLanded { attacker = oldShooter });
+            SystemAPI.SetComponentEnabled<ParryLanded>(player, true);
+        }
+        return true;
+    }
+
+    private float3 ResolvePlayerForward(ref SystemState state, Entity player)
+    {
+        if (SystemAPI.HasComponent<AimDirection>(player))
+        {
+            float3 aim = SystemAPI.GetComponent<AimDirection>(player).direction;
+            if (math.lengthsq(aim.xz) > PlanarDirectionEpsilonSquared) return aim;
+        }
+        return SystemAPI.HasComponent<LocalTransform>(player)
+            ? SystemAPI.GetComponent<LocalTransform>(player).Forward()
+            : new float3(0f, 0f, 1f);
     }
 }

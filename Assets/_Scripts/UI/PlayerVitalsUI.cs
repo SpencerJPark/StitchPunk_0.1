@@ -1,35 +1,34 @@
+using System.Collections.Generic;
 using Unity.Entities;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-// Placeholder until the Rive HUD exists; health bar and knockout overlay built in code.
+// Placeholder until the Rive HUD exists; heart row built in code. Health is stored in half-hearts.
 public class PlayerVitalsUI : MonoBehaviour
 {
-    private const float HealthBarWidthPixels = 220f;
-    private const float HealthBarHeightPixels = 16f;
+    private const float HeartSizePixels = 32f;
+    private const float HeartGapPixels = 6f;
     private const float HudEdgePixels = 16f;
+    private const int HalfHeartsPerHeart = 2;
+    private const float HurtBlinkHertz = 8f;
+    private const float HurtBlinkLowOpacity = 0.25f;
 
-    private static readonly Color CreamColor = new Color(0.94f, 0.9f, 0.78f);
-    private static readonly Color HealthTrackColor = new Color(0.12f, 0.1f, 0.1f, 0.9f);
-    private static readonly Color HealthFillColor = new Color(0.78f, 0.18f, 0.16f);
-    private static readonly Color KnockoutOverlayColor = new Color(0f, 0f, 0f, 0.6f);
+    private static readonly Color HeartFullColor = new Color(0.78f, 0.18f, 0.16f);
+    private static readonly Color HeartEmptyColor = new Color(0.12f, 0.1f, 0.1f, 0.9f);
 
     [SerializeField] private UIDocument vitalsDocument;
 
-    private VisualElement healthBarRoot;
-    private VisualElement healthFillElement;
-    private Label healthLabel;
-    private VisualElement knockoutOverlay;
-    private Label knockoutLabel;
+    private VisualElement heartRowRoot;
+    private readonly List<VisualElement> heartElements = new List<VisualElement>();
+    private readonly List<VisualElement> heartHalfFillElements = new List<VisualElement>();
     private bool elementsBuilt;
 
     private EntityQuery playerQuery;
     private World queryWorld;
     private int lastHealthAmount = int.MinValue;
-    private int lastHealthMax = int.MinValue;
-    private int lastKnockoutSecondsShown = -1;
+    private int builtHeartCount = -1;
     private bool lastHealthBarVisible;
-    private bool lastKnockoutVisible;
+    private bool lastBlinkLow;
 
     private void OnEnable()
     {
@@ -38,22 +37,17 @@ public class PlayerVitalsUI : MonoBehaviour
 
     private void OnDisable()
     {
-        if (healthBarRoot != null && healthBarRoot.parent != null)
-            healthBarRoot.RemoveFromHierarchy();
-        if (knockoutOverlay != null && knockoutOverlay.parent != null)
-            knockoutOverlay.RemoveFromHierarchy();
+        if (heartRowRoot != null && heartRowRoot.parent != null)
+            heartRowRoot.RemoveFromHierarchy();
 
-        healthBarRoot = null;
-        healthFillElement = null;
-        healthLabel = null;
-        knockoutOverlay = null;
-        knockoutLabel = null;
+        heartRowRoot = null;
+        heartElements.Clear();
+        heartHalfFillElements.Clear();
         elementsBuilt = false;
         lastHealthAmount = int.MinValue;
-        lastHealthMax = int.MinValue;
-        lastKnockoutSecondsShown = -1;
+        builtHeartCount = -1;
         lastHealthBarVisible = false;
-        lastKnockoutVisible = false;
+        lastBlinkLow = false;
     }
 
     private void LateUpdate()
@@ -76,8 +70,8 @@ public class PlayerVitalsUI : MonoBehaviour
 
         EntityManager entityManager = world.EntityManager;
         Entity playerEntity = playerQuery.GetSingletonEntity();
-        UpdateHealthBar(entityManager, playerEntity);
-        UpdateKnockoutOverlay(entityManager, playerEntity);
+        UpdateHearts(entityManager, playerEntity);
+        UpdateHurtBlink(entityManager, playerEntity);
     }
 
     private bool TryBuildElements()
@@ -89,121 +83,96 @@ public class PlayerVitalsUI : MonoBehaviour
         if (root == null)
             return false;
 
-        healthBarRoot = BuildHealthBar();
-        knockoutOverlay = BuildKnockoutOverlay();
-        root.Add(healthBarRoot);
-        root.Add(knockoutOverlay);
+        heartRowRoot = new VisualElement();
+        heartRowRoot.pickingMode = PickingMode.Ignore;
+        heartRowRoot.style.position = Position.Absolute;
+        heartRowRoot.style.left = HudEdgePixels;
+        heartRowRoot.style.top = HudEdgePixels;
+        heartRowRoot.style.flexDirection = FlexDirection.Row;
+        heartRowRoot.style.alignItems = Align.Center;
+        heartRowRoot.style.display = DisplayStyle.None;
+        root.Add(heartRowRoot);
         elementsBuilt = true;
         return true;
     }
 
-    private VisualElement BuildHealthBar()
+    private void RebuildHeartElements(int heartCount)
     {
-        VisualElement container = new VisualElement();
-        container.pickingMode = PickingMode.Ignore;
-        container.style.position = Position.Absolute;
-        container.style.left = HudEdgePixels;
-        container.style.bottom = HudEdgePixels;
-        container.style.flexDirection = FlexDirection.Row;
-        container.style.alignItems = Align.Center;
-        container.style.display = DisplayStyle.None;
+        heartRowRoot.Clear();
+        heartElements.Clear();
+        heartHalfFillElements.Clear();
 
-        VisualElement track = new VisualElement();
-        track.pickingMode = PickingMode.Ignore;
-        track.style.width = HealthBarWidthPixels;
-        track.style.height = HealthBarHeightPixels;
-        track.style.backgroundColor = HealthTrackColor;
-        container.Add(track);
+        for (int heartIndex = 0; heartIndex < heartCount; heartIndex++)
+        {
+            VisualElement heart = new VisualElement();
+            heart.pickingMode = PickingMode.Ignore;
+            heart.style.width = HeartSizePixels;
+            heart.style.height = HeartSizePixels;
+            heart.style.marginRight = HeartGapPixels;
+            heart.style.borderTopLeftRadius = HeartSizePixels * 0.5f;
+            heart.style.borderTopRightRadius = HeartSizePixels * 0.5f;
+            heart.style.borderBottomLeftRadius = HeartSizePixels * 0.25f;
+            heart.style.borderBottomRightRadius = HeartSizePixels * 0.25f;
+            heart.style.backgroundColor = HeartEmptyColor;
+            heart.style.overflow = Overflow.Hidden;
 
-        healthFillElement = new VisualElement();
-        healthFillElement.pickingMode = PickingMode.Ignore;
-        healthFillElement.style.position = Position.Absolute;
-        healthFillElement.style.left = 0f;
-        healthFillElement.style.top = 0f;
-        healthFillElement.style.bottom = 0f;
-        healthFillElement.style.width = new Length(0f, LengthUnit.Percent);
-        healthFillElement.style.backgroundColor = HealthFillColor;
-        track.Add(healthFillElement);
+            VisualElement halfFill = new VisualElement();
+            halfFill.pickingMode = PickingMode.Ignore;
+            halfFill.style.position = Position.Absolute;
+            halfFill.style.left = 0f;
+            halfFill.style.top = 0f;
+            halfFill.style.bottom = 0f;
+            halfFill.style.width = new Length(0f, LengthUnit.Percent);
+            halfFill.style.backgroundColor = HeartFullColor;
+            heart.Add(halfFill);
 
-        healthLabel = new Label();
-        healthLabel.pickingMode = PickingMode.Ignore;
-        healthLabel.style.color = CreamColor;
-        healthLabel.style.marginLeft = 8f;
-        container.Add(healthLabel);
+            heartRowRoot.Add(heart);
+            heartElements.Add(heart);
+            heartHalfFillElements.Add(halfFill);
+        }
 
-        return container;
+        builtHeartCount = heartCount;
+        lastHealthAmount = int.MinValue;
     }
 
-    private VisualElement BuildKnockoutOverlay()
-    {
-        VisualElement overlay = new VisualElement();
-        overlay.pickingMode = PickingMode.Ignore;
-        overlay.style.position = Position.Absolute;
-        overlay.style.left = 0f;
-        overlay.style.right = 0f;
-        overlay.style.top = 0f;
-        overlay.style.bottom = 0f;
-        overlay.style.backgroundColor = KnockoutOverlayColor;
-        overlay.style.flexDirection = FlexDirection.Column;
-        overlay.style.alignItems = Align.Center;
-        overlay.style.justifyContent = Justify.Center;
-        overlay.style.display = DisplayStyle.None;
-
-        knockoutLabel = new Label();
-        knockoutLabel.pickingMode = PickingMode.Ignore;
-        knockoutLabel.style.color = CreamColor;
-        knockoutLabel.style.fontSize = 32f;
-        knockoutLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
-        overlay.Add(knockoutLabel);
-
-        return overlay;
-    }
-
-    private void UpdateHealthBar(EntityManager entityManager, Entity playerEntity)
+    private void UpdateHearts(EntityManager entityManager, Entity playerEntity)
     {
         bool hasHealth = entityManager.HasComponent<Health>(playerEntity);
         if (hasHealth != lastHealthBarVisible)
         {
             lastHealthBarVisible = hasHealth;
-            healthBarRoot.style.display = hasHealth ? DisplayStyle.Flex : DisplayStyle.None;
+            heartRowRoot.style.display = hasHealth ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         if (!hasHealth)
             return;
 
         Health health = entityManager.GetComponentData<Health>(playerEntity);
-        if (health.healthAmount == lastHealthAmount && health.healthAmountMax == lastHealthMax)
+        int heartCount = Mathf.Max(0, (health.healthAmountMax + HalfHeartsPerHeart - 1) / HalfHeartsPerHeart);
+        if (heartCount != builtHeartCount)
+            RebuildHeartElements(heartCount);
+
+        if (health.healthAmount == lastHealthAmount)
             return;
         lastHealthAmount = health.healthAmount;
-        lastHealthMax = health.healthAmountMax;
 
-        float fillPercent = health.healthAmountMax > 0
-            ? Mathf.Clamp01((float)health.healthAmount / health.healthAmountMax) * 100f
-            : 0f;
-        healthFillElement.style.width = new Length(fillPercent, LengthUnit.Percent);
-        healthLabel.text = "HP " + health.healthAmount + "/" + health.healthAmountMax;
+        for (int heartIndex = 0; heartIndex < heartCount; heartIndex++)
+        {
+            int halfHeartsInThisHeart = Mathf.Clamp(health.healthAmount - heartIndex * HalfHeartsPerHeart, 0, HalfHeartsPerHeart);
+            float fillPercent = halfHeartsInThisHeart * 100f / HalfHeartsPerHeart;
+            heartHalfFillElements[heartIndex].style.width = new Length(fillPercent, LengthUnit.Percent);
+        }
     }
 
-    private void UpdateKnockoutOverlay(EntityManager entityManager, Entity playerEntity)
+    private void UpdateHurtBlink(EntityManager entityManager, Entity playerEntity)
     {
-        bool isKnockedOut = entityManager.HasComponent<PlayerKnockedOut>(playerEntity)
-            && entityManager.IsComponentEnabled<PlayerKnockedOut>(playerEntity);
-        if (isKnockedOut != lastKnockoutVisible)
-        {
-            lastKnockoutVisible = isKnockedOut;
-            knockoutOverlay.style.display = isKnockedOut ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!isKnockedOut)
-                lastKnockoutSecondsShown = -1;
-        }
-
-        if (!isKnockedOut)
+        bool isHurtInvulnerable = entityManager.HasComponent<HurtInvulnerable>(playerEntity)
+            && entityManager.IsComponentEnabled<HurtInvulnerable>(playerEntity);
+        bool blinkLow = isHurtInvulnerable
+            && Mathf.FloorToInt(Time.unscaledTime * HurtBlinkHertz * 2f) % 2 == 1;
+        if (blinkLow == lastBlinkLow)
             return;
-
-        PlayerKnockedOut knockout = entityManager.GetComponentData<PlayerKnockedOut>(playerEntity);
-        int secondsRemaining = Mathf.CeilToInt(knockout.remainingSeconds);
-        if (secondsRemaining == lastKnockoutSecondsShown)
-            return;
-        lastKnockoutSecondsShown = secondsRemaining;
-        knockoutLabel.text = "Knocked out — waking at the workstation… " + secondsRemaining;
+        lastBlinkLow = blinkLow;
+        heartRowRoot.style.opacity = blinkLow ? HurtBlinkLowOpacity : 1f;
     }
 }

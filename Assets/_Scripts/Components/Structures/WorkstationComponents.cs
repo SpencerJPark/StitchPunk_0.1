@@ -67,6 +67,9 @@ public struct WorkstationRepairRequest : IComponentData, IEnableableComponent { 
 
 public struct WorkstationPackUpRequest : IComponentData, IEnableableComponent { }
 
+// Raised on the workstation entity; PlayerRestSystem heals the owner player to full.
+public struct RestRequest : IComponentData, IEnableableComponent { }
+
 public struct WorkstationFurnaceToggleRequest : IComponentData, IEnableableComponent { }
 
 // Rally slots handed out recently; a slot stays claimed for a few seconds so a unit still walking
