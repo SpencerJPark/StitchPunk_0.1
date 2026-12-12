@@ -117,8 +117,12 @@ Packages/playtest-copilot/Tools~/transcribe/.venv/
 /[Aa]ssets/SceneDependencyCache.meta
 /UIElementsSchema/
 
-# Look-round preview images written by Tools/terrain_edge_mock scripts
-Tools/terrain_edge_mock/previews/
+# Per-user Claude Code settings (personal paths and permissions)
+.claude/settings.local.json
+
+# Unity Test Runner leftovers and ad-hoc screenshots at the repo root
+/Assets/InitTestScene*
+/Captures/
 
 # Throwaway per-biome test world written by the Look tab biome test
 Assets/Scenes/_BiomeTest.unity
@@ -135,3 +139,28 @@ Assets/Scenes/SubScenes/_BigWorld_Sub.unity
 Assets/Scenes/SubScenes/_BigWorld_Sub.unity.meta
 Assets/Terrain/_BigWorld/
 Assets/Terrain/_BigWorld.meta
+
+# Generated sandbox worlds, rebuilt by their builder tools (TerrainTestWorldBuilder,
+# TerrainRandomWorldBuilder.BuildBiomeWorld, GrassSandboxSceneBuilder). RandomWorld is NOT here:
+# it holds the owner's hand edits. TestWorldWater stays tracked because Edges2 uses it.
+Assets/Scenes/TerrainWorld.unity
+Assets/Scenes/TerrainWorld.unity.meta
+Assets/Scenes/SubScenes/TerrainWorld_Sub.unity
+Assets/Scenes/SubScenes/TerrainWorld_Sub.unity.meta
+Assets/Terrain/TestWorld/*
+!Assets/Terrain/TestWorld/TestWorldWater.asset
+!Assets/Terrain/TestWorld/TestWorldWater.asset.meta
+Assets/Terrain/Tiles/
+Assets/Terrain/Tiles.meta
+Assets/Scenes/BiomeWorld.unity
+Assets/Scenes/BiomeWorld.unity.meta
+Assets/Scenes/SubScenes/BiomeWorld_Sub.unity
+Assets/Scenes/SubScenes/BiomeWorld_Sub.unity.meta
+Assets/Terrain/BiomeWorld/
+Assets/Terrain/BiomeWorld.meta
+Assets/Scenes/GrassSandbox.unity
+Assets/Scenes/GrassSandbox.unity.meta
+Assets/Scenes/SubScenes/GrassSandbox_Sub.unity
+Assets/Scenes/SubScenes/GrassSandbox_Sub.unity.meta
+Assets/Terrain/GrassSandbox/Tiles/
+Assets/Terrain/GrassSandbox/Tiles.meta

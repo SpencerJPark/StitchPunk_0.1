@@ -22,7 +22,6 @@ public struct Item : IComponentData
     public ItemType itemType; // will remove
 }
 
-public struct ItemTag : IComponentData { }
 public struct ItemAvailable: IComponentData, IEnableableComponent { }
 
 public struct Weapon : IComponentData

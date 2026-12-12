@@ -64,12 +64,4 @@ public struct RandomTagOption : IBufferElementData
 [BakingType]
 public struct DesignReloadOnBake : IComponentData { }
 
-public struct NeckLength : IComponentData
-{
-    public float3 headPosition;
-}
 
-public struct UnitHeight : IComponentData
-{
-    public float scale;
-}

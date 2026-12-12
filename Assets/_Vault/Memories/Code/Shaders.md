@@ -6,11 +6,13 @@ custom-function files are gone):
 
 | Folder | Holds |
 |---|---|
-| `Graphs/` | Production shader graphs: `2DShader`, `2DTextureArrayShader` (unit parts), `2DPackedRecolorShader` (channel-packed recolorable unit parts — see below), `3DShader` (environment/props), `PainterlyShader` (painterly single-texture environment look), `PainterlyPaletteShader` (UV-palette variant of PainterlyShader — see below) — all use the **Cel Shaded Lighting** reflection node |
+| `Graphs/` | Production shader graphs (2D, 2D array/packed/SDF/view-switching variants, `2DPaintedShader`, `3DShader`, `PainterlyShader`) — all on painted lighting, see the 2026-11-11 section. `PainterlyPaletteShader`, `PainterlyZoneGradientShader`, `2DArraySdf*`, `2DPaintedArrayShader` and `MaleNPC` were unreferenced and deleted in the 2026-12-12 cleanup; the sections below that describe them are history |
 | `RenderFeatures/` | Hand-written `.shader` passes driven by the renderer features: `ViewSpaceNormalsCapture`, `RobertsCrossEdgeDetection`, `SilhouetteOutline`. **This is the live outline pipeline** (`RobertsCrossRenderFeature` + `SilhouetteOutlineFeature` in `Game_Renderer.asset`) |
 | `SubGraphs/` | Only `WorldSpaceSurfaceData` — bundles Position/Normal/View geometry-context nodes for the lighting inputs; correctly a subgraph (HLSL functions can't access geometry implicitly), used by all production graphs |
 | `Nodes/` | **Reflection-API node library** — one Shader Graph node per `.hlsl` file (see below) |
-| `Legacy/` | Parked graph experiments only (old outline/2D iterations, `TextureArray.shadersubgraph`). Nothing in production references anything here, and nothing here references deleted assets (verified — `OutlineShader.shadergraph` had to be deleted with its subgraphs because the ShaderGraph importer NREs on missing subgraph dependencies rather than failing gracefully). Delete the rest at will; git history keeps them |
+
+
+**Deleted 2026-12-12 (unreferenced, recover from git history):** `Legacy/`, `Spikes/`, `ColorRampShader.shader`, the whole `Nodes/Lighting/` (cel-shaded nodes, superseded by painted lighting) and `Nodes/Screen/` folders, and the nodes `ColorRamp4`, `PainterlyColor`, `SdfPaletteRecolor`, `SpriteTint`, `SpriteTintMasked`, `IfAnyNonZero`. Shader Graph stores subgraph and texture GUIDs as escaped JSON (`\"guid\":\"…\"`), so a YAML-style `guid: X` grep misses them: check graph references with a plain GUID search.
 
 ## One lighting model everywhere — painted lighting (2026-11-11)
 
@@ -82,26 +84,8 @@ in-Editor 2026-07-04** (production graphs run on these nodes).
 
 ProviderKeys are `StitchPunk.<Name>`; search the Create Node menu for "StitchPunk".
 
-- **`Nodes/Lighting/`** — `CelShadedCommon.hlsl` (core: banded diffuse, toon
-  specular, rim; main light + up to 8 per-object additional lights reading
-  `_AdditionalLightsCount` directly — deliberately NOT the keyword-gated call,
-  don't "simplify" it back; also holds the frozen `kUniform*` edge constants and
-  `CelShadedUniformCore`), **`CelShadedUniform`** (4 artist dials + shadow lift —
-  **prefer this for new graphs**, see the 2026-07-28 section), `CelShadedLighting`
-  (9 per-material dials, still used by the other 7 production graphs — pending
-  rollout), `CelShadedLightingDebug` (keyword-gated light path + separate
-  Light Count Color output for comparison debugging).
-- **`Nodes/Screen/`** — `ScreenSpaceCommon.hlsl` (depth → view position/normal
-  reconstruction), `ReconstructViewPosition`, `ScreenSpaceNormal`,
-  `EncodeViewSpaceNormal` (world- or object-space input via toggle),
-  `CrossSampleUVs`, `CrossSampleScreenUVs` (screen texel computed internally),
-  `RobertsCrossDepth` (Linear01 depth, multiplier after sqrt),
-  `RobertsCrossNormals` (Texture2D + Sampler ports), `NdotVTransform`
-  (`smoothstep(threshold, upperEdge=2, NdotV) * multiplier + 1`). Currently
-  **unreferenced by production** — they're the ready-made library for any future
-  shader-graph outline rebuild (the old shader-graph outline chain was dead and
-  was deleted).
-- **`Nodes/Utility/`** — `IfAnyNonZero`.
+- `Nodes/Lighting/`, `Nodes/Screen/` and `Nodes/Utility/IfAnyNonZero` were deleted 2026-12-12
+  (no graph used them; the outline pipeline is the hand-written `RenderFeatures/` passes).
 - **Reflection nodes work from `Packages/`, not just `Assets/` (verified
   2026-08-19).** Shader Graph's function-reflection scanner picks up any `.hlsl`
   in the project, including inside a UPM package. This matters more than it
@@ -588,7 +572,7 @@ Question: can the packed unit mask sheets (`Textures/Units/Arrays/`) be stored a
 - **Needs Bilinear + mips** (the shipped arrays are Point). Texture arrays do not bleed between slices, so no cell padding is needed beyond the art's own margin.
 - **Edge shift gives a free outline-width control**: raise the zone thresholds and lower the alpha threshold by the same amount (`_EdgeShift` in the spike shader).
 - **Bake input is the artist's existing PNG export**: `python Tools/sdf_spike/sdf_bake.py <sheet.png> <grid> <cell> <out.png>` supersamples 4x, thresholds, runs an exact distance transform per cell per channel. A larger export gives a cleaner field (nose from the 64 px sheet scored 0.47 error, from the SVG 0.10).
-- Spike files: `Shaders/Spikes/SdfPackedSpike.shader`, `Textures/Units/Sdf/`, `Tools/sdf_spike/`. Delete them when the real pipeline lands or the idea is dropped.
+- Spike files `Shaders/Spikes/SdfPackedSpike.shader` and `Tools/sdf_spike/` were deleted 2026-12-12 (the Texture Packer's Distance field option replaced them); `Textures/Units/Sdf/` remains.
 
 ### SDF unit sheets — lit comparison scene and full-colour parts (2026-12-05, branch `spec/sdf-unit-sheets`)
 

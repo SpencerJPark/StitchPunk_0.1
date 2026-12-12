@@ -27,8 +27,8 @@ silently break a graph, treat it with care.
 
 Graphs in `Assets/Shaders/Graphs/`, the reflection-node library in
 `Assets/Shaders/Nodes/<Category>/` (one exported function per `.hlsl`, plus non-exported
-`*Common.hlsl` shared math), hand-written outline passes in `RenderFeatures/`, parked
-experiments in `Legacy/`. `SubGraphs/WorldSpaceSurfaceData` stays a subgraph — HLSL
+`*Common.hlsl` shared math), hand-written outline passes in `RenderFeatures/`.
+`SubGraphs/WorldSpaceSurfaceData` stays a subgraph — HLSL
 functions cannot access geometry context implicitly, so do not convert it to a node.
 Shader work also happens in `Packages/com.dotsanimationtoolkit/Shaders/`.
 

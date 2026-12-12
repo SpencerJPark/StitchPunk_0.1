@@ -58,12 +58,6 @@ public struct HealthBarFill : IComponentData
     public float Value; // 0..1
 }
 
-[MaterialProperty("_SelectionColor")]
-public struct HitVisual : IComponentData
-{
-    public float Value;
-}
-
 // Player attacks cannot target this entity (friendly vehicles, allied units).
 public struct PlayerImmune : IComponentData, IEnableableComponent { }
 
@@ -109,10 +103,7 @@ public struct SelectionRing : IComponentData
 // State durations are seconds (-1 = permanent); UnitStateExpirySystem disables the component at 0.
 // CombatAwarenessSystem refreshes AggressiveState.duration each frame a hostile is in range.
 public struct AggressiveState : IComponentData, IEnableableComponent { public float duration; }
-public struct DrunkState      : IComponentData, IEnableableComponent { public float duration; }
 public struct StunnedState    : IComponentData, IEnableableComponent { public float duration; }
 // Short slide (e.g. shoved by the caravan). Applied by StunAndShoveSystem; added on first use.
 public struct ShoveMotion     : IComponentData, IEnableableComponent { public float3 velocity; public float remainingSeconds; }
-public struct PanickedState   : IComponentData, IEnableableComponent { public float duration; }
-public struct BerserkState    : IComponentData, IEnableableComponent { public float duration; }
 

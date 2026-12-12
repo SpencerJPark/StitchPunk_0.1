@@ -8,18 +8,18 @@ using DotsAnimationToolkit;
 [BurstCompile]
 [UpdateInGroup(typeof(CombatSystemGroup))]
 // Place after EventEmissionSystem
-public partial struct DamageEventSystemAnimEventSystem : ISystem
+public partial struct DamageAnimEventSystem : ISystem
 {
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        state.Dependency = new DamageEventSystemJob().ScheduleParallel(state.Dependency);
+        state.Dependency = new DamageAnimEventJob().ScheduleParallel(state.Dependency);
     }
 }
 
 [BurstCompile]
 [WithAll(typeof(AnimEventsPending))]
-public partial struct DamageEventSystemJob : IJobEntity
+public partial struct DamageAnimEventJob : IJobEntity
 {
     public void Execute(in DynamicBuffer<AnimEventOutput> events)
     {

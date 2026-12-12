@@ -7,9 +7,6 @@ public struct RandomizeDesign : IComponentData, IEnableableComponent {}
 // UnitSkinColor / UnitHairColor / UnitHeadShape / UnitNoseShape were removed — CharacterPalette
 // (BodyPartComponents.cs) is their semantic successor (skin/hair colour indices per character).
 
-// Design Tags live on the parts
-public struct UnitHairDesign : IComponentData { }
-public struct UnitMustacheDesign : IComponentData { }
 
 
 
