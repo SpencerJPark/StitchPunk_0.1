@@ -46,7 +46,7 @@ The owner, 2026-12-11/12: the player is a **weak commander**. Corpses do the hea
 | PC-D1 | The player is weak but skilful: sword, three guns, roll and parry. Commanding minions is the main power. |
 | PC-D2 | Feel reference: Cult of the Lamb (a white flash on hit, readable enemy wind-ups, roll-centric), plus Bastion (rifle power shot, parry-like counter). |
 | PC-D3 | **Zelda-style hearts.** The player starts with **3 hearts**. **Every hit costs a whole heart**, whatever its damage. A later upgrade may make hits cost half a heart, so health is stored in half-hearts. |
-| PC-D4 | **0 hearts = the player dies and the lose screen plays.** (See PC-Q1 for the caravan wording.) |
+| PC-D4 | **0 hearts always = the player dies and the lose screen plays.** A broken caravan is never death or a loss; it only needs repairing. The 5 s player knockout is removed. (Owner confirmed 2026-12-12; was PC-Q1.) |
 | PC-D5 | Healing: **bandages, rest and food**. |
 | PC-D6 | **Ammo exists** (finite), with magazines: **pistol 6, blunderbuss 1, rifle 1**, and reloads. |
 | PC-D7 | **Sword: 3-hit combo plus a charged heavy attack**, Cult of the Lamb style. |
@@ -366,7 +366,7 @@ Gate, then **⏸ Owner checkpoint 1** (`Scenes/CampLoop.unity`): hit a bandit wi
 
 **Wave 2.A** (all [ps])
 - [ ] **T2.1 [opus]** New `PlayerDamageRulesSystem.cs` (§3.3 + §3.4 melee parry) and `ProjectileFlightSystem.cs`: `HurtInvulnerable` excluded from candidates **and** the bullet deflect (§3.4). Uses `PlayerCombatRules.IsParryActive` and `IsInFrontArc`.
-- [ ] **T2.2 [opus]** New `PlayerDeathSystem.cs`; delete `PlayerKnockoutSystem.cs` and `PlayerKnockedOut` usage (§3.3, pending PC-Q1). Player authoring `Health` max = 6 (one line in `PlayerControllerAuthoring.cs`, allowed).
+- [ ] **T2.2 [opus]** New `PlayerDeathSystem.cs`; delete `PlayerKnockoutSystem.cs` and `PlayerKnockedOut` usage (§3.3, PC-D4). `CaravanBroken` no longer triggers `CampLoopGameOver`; check `WorkstationDestroyedSystem` and `CampLoopRulesAuthoring` for other game-over triggers and keep only the ones that are not a broken caravan. Player authoring `Health` max = 6 (one line in `PlayerControllerAuthoring.cs`, allowed).
 - [ ] **T2.3 [sonnet]** `UI/PlayerVitalsUI.cs`: a heart row (full/half/empty, placeholder shapes), blinking while `HurtInvulnerable`; remove the knockout overlay. `UI/CampLoopGameOverUI.cs`: text per `GameOverReason`. Skill `ui-uitk`.
 - [ ] **T2.4 [sonnet]** `ItemConsumeSystem.cs`: a MedKit consumed by the player adds 1 `Bandage` via `ResourceLedger.QueueAdd`; a Healing consumable for the player heals `halfHeartsPerHeal`. New `PlayerBandageSystem.cs` (§3.3).
 - [ ] **T2.5 [sonnet]** `Utils/BehaviorCommands/RequestCommands.cs` (swing start, around line 39) enables `MeleeWindUp`; `AttackRequestSystem.cs` disables it when the hit fires or whiffs. (Telegraph producer.)
@@ -426,7 +426,7 @@ Real logic gets EditMode tests, and only that (`PlayerCombatRulesTests`, revert-
 
 ## 8. Open decisions (defaults in force unless the owner says otherwise)
 
-- [ ] **PC-Q1** The owner said "at 0 hearts the player dies and the lose screen plays", then "if the caravan is broken, you get knocked out, that's not you dying". **Default reading:** 0 hearts always = death + lose screen; a broken caravan is the caravan's own knockout (broken, repairable) and is no longer a loss by itself; the player knockout is removed. ← DECISION
+- [x] **PC-Q1** Settled 2026-12-12 → PC-D4: 0 hearts is always death; a broken caravan is not death or a loss.
 - [ ] **PC-Q2** Ammo per gun (three resources) or one shared pool? **Default:** per gun, matching the Coat Menu's "rounds per gun". ← DECISION
 - [ ] **PC-Q3** Where ammo comes from in v1. **Default:** crafted at the workstation from scrap (1 scrap → 6 pistol / 2 blunderbuss / 2 rifle) plus the debug grant; bandit drops later. ← DECISION
 - [ ] **PC-Q4** A new game starts with no guns and no ammo (CM-D8: guns arrive later); the debug toggle grants them. ← DECISION
@@ -440,4 +440,5 @@ Real logic gets EditMode tests, and only that (`PlayerCombatRulesTests`, revert-
 
 ## 9. Log
 
+- 2026-12-12: owner confirmed PC-Q1 (0 hearts always death; a broken caravan is not), folded into PC-D4.
 - 2026-12-12: spec written from the owner Q&A plus four read-only inventories (input, health/healing, guns/ammo, feedback hooks). The vault was mid-move to `Vault/` by a peer session at the time; paths here use the new layout.
