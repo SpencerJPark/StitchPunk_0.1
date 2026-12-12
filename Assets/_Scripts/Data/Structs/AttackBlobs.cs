@@ -16,6 +16,8 @@ public struct AttackBlob
     public float restitution;
     public float hitTime;
     public float cooldown;
+    public float hitPushDistance;
+    public bool unparryable;
 }
 
 public struct AttackLibraryBlob

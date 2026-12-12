@@ -38,6 +38,9 @@ public class CameraManager : Singleton<CameraManager>
 
     private void Start()
     {
+        if (GetComponent<CameraShakeDriver>() == null)
+            gameObject.AddComponent<CameraShakeDriver>();
+
         // Before the map is built: the rig wraps the on-foot and vehicle cameras in zoom mixes, and the mixes are what those slots must switch to.
         StrategicRigRuntime.EnsureRig(strategicRigSettings, ref playerCam, ref vehicleCam);
 

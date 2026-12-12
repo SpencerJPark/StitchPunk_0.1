@@ -208,6 +208,8 @@ public partial struct DamageEventSystem : ISystem
                     : damageEvent.sourcePosition,
                 damageAmount = appliedDamage,
                 wasLethal    = health.healthAmount <= 0,
+                damageSource   = damageEvent.damageSource,
+                sourcePosition = damageEvent.sourcePosition,
             });
         }
 

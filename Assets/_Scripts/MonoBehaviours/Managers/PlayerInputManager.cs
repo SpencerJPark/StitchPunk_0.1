@@ -338,6 +338,8 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
 
     private void PollCombatAndCommandLayer()
     {
+        ExpireLastFrameCombatPresses();
+
         // ApplyActionMapSwitch already cleared every combat input when the Player map was left.
         if (!IsPlayerMapActive()) return;
 
@@ -472,6 +474,18 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         SetPlayerComponentEnabledIfPresent<FireHeldPlayerInput>(false);
         SetPlayerComponentEnabledIfPresent<BandageHeldPlayerInput>(false);
         SetPlayerComponentEnabledIfPresent<ScopePlayerInput>(false);
+    }
+
+    // MonoBehaviour Update runs before the ECS simulation each frame, so last frame's press has had its one chance to be
+    // consumed; an unconsumed one (Fire with nothing to fire) would otherwise fire the next gun or rock the moment it appears.
+    // Orders and squad select are left alone: SquadCommandManager, a MonoBehaviour, consumes those itself.
+    private void ExpireLastFrameCombatPresses()
+    {
+        SetPlayerComponentEnabledIfPresent<OnFirePressedPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<OnFireReleasedPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<OnAttackReleasedPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<OnParryPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<OnReloadPlayerInput>(false);
     }
 
     private void ClearCombatAndCommandLayerInputs()

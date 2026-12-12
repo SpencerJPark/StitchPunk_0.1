@@ -20,6 +20,7 @@ public partial struct WindUpPresentationSystem : ISystem
     private ComponentLookup<RangedAim> rangedAimLookup;
     private BufferLookup<MergedGroupRef> mergedGroupRefLookup;
     private ComponentLookup<CameraVisible> cameraVisibleLookup;
+    private ComponentLookup<HitFlash> hitFlashLookup;
 
     public static float WindUpEasedProgress(in RangedAim rangedAim)
     {
@@ -38,6 +39,7 @@ public partial struct WindUpPresentationSystem : ISystem
         rangedAimLookup = state.GetComponentLookup<RangedAim>(true);
         mergedGroupRefLookup = state.GetBufferLookup<MergedGroupRef>(true);
         cameraVisibleLookup = state.GetComponentLookup<CameraVisible>(true);
+        hitFlashLookup = state.GetComponentLookup<HitFlash>(true);
     }
 
     [BurstCompile]
@@ -59,6 +61,7 @@ public partial struct WindUpPresentationSystem : ISystem
         rangedAimLookup.Update(ref state);
         mergedGroupRefLookup.Update(ref state);
         cameraVisibleLookup.Update(ref state);
+        hitFlashLookup.Update(ref state);
 
         WindUpFlashJob flashJob = new WindUpFlashJob
         {
@@ -66,7 +69,9 @@ public partial struct WindUpPresentationSystem : ISystem
             flashMaximum = flashMaximum,
             bodyPartFlashLookup = bodyPartFlashLookup,
             mergedGroupRefLookup = mergedGroupRefLookup,
-            cameraVisibleLookup = cameraVisibleLookup
+            cameraVisibleLookup = cameraVisibleLookup,
+            rangedAimLookup = rangedAimLookup,
+            hitFlashLookup = hitFlashLookup
         };
         state.Dependency = flashJob.ScheduleParallel(state.Dependency);
 
@@ -83,11 +88,13 @@ public partial struct WindUpPresentationSystem : ISystem
 }
 
 [BurstCompile]
-[WithPresent(typeof(RangedAim))]
 public partial struct WindUpFlashJob : IJobEntity
 {
     public float4 flashColor;
     public float flashMaximum;
+
+    [ReadOnly] public ComponentLookup<RangedAim> rangedAimLookup;
+    [ReadOnly] public ComponentLookup<HitFlash> hitFlashLookup;
 
     // Each unit root only writes its own body-part children.
     [NativeDisableParallelForRestriction] public ComponentLookup<BodyPartFlash> bodyPartFlashLookup;
@@ -96,7 +103,22 @@ public partial struct WindUpFlashJob : IJobEntity
     [ReadOnly] public BufferLookup<MergedGroupRef> mergedGroupRefLookup;
     [ReadOnly] public ComponentLookup<CameraVisible> cameraVisibleLookup;
 
-    private void Execute(Entity unitEntity, in DynamicBuffer<BodyPart> bodyParts, in RangedAim rangedAim, EnabledRefRO<RangedAim> rangedAimEnabled)
+    // Single place that picks a unit's flash colour; priority is hit flash, then wind-up, else clear (alpha 0).
+    private float4 ResolveFlashColor(Entity unitEntity)
+    {
+        if (hitFlashLookup.HasComponent(unitEntity) && hitFlashLookup.IsComponentEnabled(unitEntity))
+        {
+            return hitFlashLookup[unitEntity].color;
+        }
+        if (rangedAimLookup.HasComponent(unitEntity) && rangedAimLookup.IsComponentEnabled(unitEntity))
+        {
+            RangedAim rangedAim = rangedAimLookup[unitEntity];
+            return new float4(flashColor.xyz, WindUpPresentationSystem.WindUpEasedProgress(in rangedAim) * flashMaximum);
+        }
+        return float4.zero;
+    }
+
+    private void Execute(Entity unitEntity, in DynamicBuffer<BodyPart> bodyParts)
     {
         // Off screen: the flash is brought up to date on the frame the unit comes back into view.
         if (cameraVisibleLookup.HasComponent(unitEntity) && !cameraVisibleLookup.IsComponentEnabled(unitEntity))
@@ -104,10 +126,8 @@ public partial struct WindUpFlashJob : IJobEntity
             return;
         }
 
-        float alpha = rangedAimEnabled.ValueRO
-            ? WindUpPresentationSystem.WindUpEasedProgress(in rangedAim) * flashMaximum
-            : 0f;
-        float4 target = new float4(flashColor.xyz, alpha);
+        float4 target = ResolveFlashColor(unitEntity);
+        bool targetIsClear = target.w <= 0f;
 
         for (int partIndex = 0; partIndex < bodyParts.Length; partIndex++)
         {
@@ -118,9 +138,9 @@ public partial struct WindUpFlashJob : IJobEntity
             }
             if (math.all(bodyPartFlashLookup[partEntity].Value == target))
             {
-                // Only this job writes the flash and it writes every part alike, so a unit that is not aiming and
+                // Only this job writes the flash and it writes every part alike, so a unit with nothing to show and
                 // whose first part is already clear has nothing to do: one lookup a unit instead of sixteen.
-                if (!rangedAimEnabled.ValueRO)
+                if (targetIsClear)
                 {
                     return;
                 }

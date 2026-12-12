@@ -6,22 +6,20 @@ using Unity.Mathematics;
 using Unity.Transforms;
 
 /// <summary>
-/// Finds the nearest damageable entity within range of the player each frame and maintains
-/// CombatTarget on the player — enabled when a valid target is in range, disabled otherwise.
-/// Combat targeting is deliberately kept separate from the interaction Target maintained by
-/// PlayerTargetingSystem (attack button vs interact button).
+/// Picks the sword-assist target: the best-scored hostile in front of the player's aim, and maintains
+/// CombatTarget on the player — enabled when one is found, disabled otherwise.
+/// Separate from the interaction Target maintained by PlayerTargetingSystem (attack vs interact button).
 ///
-/// "Damageable" = has Health, is alive (Dead present-but-disabled), is not the player itself,
-/// and is not PlayerImmune (enabled). WithNone respects enableable state, so Dead/PlayerImmune
-/// only exclude when enabled. Faction is not filtered — the player can hit anything with Health.
+/// Candidates = Health, alive (Dead present-but-disabled), not the player. WithNone respects enableable
+/// state, so Dead/PlayerImmune/Minion only exclude when enabled. Own-faction, Workstation and Caravan are excluded too.
 /// </summary>
 [BurstCompile]
 [UpdateInGroup(typeof(PlayerInputSystemGroup))]
+[UpdateAfter(typeof(PlayerAimSystem))]
 public partial struct PlayerCombatTargetingSystem : ISystem
 {
-    // Acquisition range — intentionally wider than a given AttackBlob.range so the player
-    // locks on then steps into swing distance. Matches PlayerTargetingSystem.TARGET_RANGE.
-    private const float COMBAT_TARGET_RANGE = 5f;
+    private const float FALLBACK_ASSIST_RANGE = 5f;
+    private const float FALLBACK_ASSIST_HALF_ANGLE_DEGREES = 60f;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -41,15 +39,38 @@ public partial struct PlayerCombatTargetingSystem : ISystem
         Entity playerEntity = playerQuery.GetSingletonEntity();
 
         // Single-threaded so chunks are visited in query order and ties resolve as the old main-thread loop did.
+        float assistRange = FALLBACK_ASSIST_RANGE;
+        float assistHalfAngleDegrees = FALLBACK_ASSIST_HALF_ANGLE_DEGREES;
+        if (SystemAPI.HasComponent<PlayerCombatSettings>(playerEntity))
+        {
+            PlayerCombatSettings combatSettings = SystemAPI.GetComponent<PlayerCombatSettings>(playerEntity);
+            assistRange = combatSettings.swordAssistRange;
+            assistHalfAngleDegrees = combatSettings.swordAssistHalfAngleDegrees;
+        }
+
+        float3 aimDirection = new float3(0f, 0f, 1f);
+        if (SystemAPI.HasComponent<AimDirection>(playerEntity))
+        {
+            aimDirection = SystemAPI.GetComponent<AimDirection>(playerEntity).direction;
+        }
+
+        bool playerHasFaction = SystemAPI.HasComponent<Faction>(playerEntity);
+        FactionType playerFactionType = playerHasFaction ? SystemAPI.GetComponent<Faction>(playerEntity).factionType : default;
+
         NativeReference<NearestCandidate> nearestCandidate = new NativeReference<NearestCandidate>(state.WorldUpdateAllocator);
-        nearestCandidate.Value = new NearestCandidate { entity = Entity.Null, distanceSquared = float.MaxValue };
+        nearestCandidate.Value = new NearestCandidate { entity = Entity.Null, score = float.MaxValue };
 
         JobHandle scanHandle = new ScanForNearestCombatTargetJob
         {
             playerEntity = playerEntity,
             transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
+            factionLookup = SystemAPI.GetComponentLookup<Faction>(true),
             nearestCandidate = nearestCandidate,
-            rangeSq = COMBAT_TARGET_RANGE * COMBAT_TARGET_RANGE,
+            aimDirection = aimDirection,
+            assistRange = assistRange,
+            assistHalfAngleDegrees = assistHalfAngleDegrees,
+            playerHasFaction = playerHasFaction,
+            playerFactionType = playerFactionType,
         }.Schedule(state.Dependency);
 
         state.Dependency = new WriteCombatTargetJob
@@ -66,29 +87,36 @@ public partial struct PlayerCombatTargetingSystem : ISystem
     private struct NearestCandidate
     {
         public Entity entity;
-        public float distanceSquared;
+        public float score;
     }
 
     [BurstCompile]
     [WithAll(typeof(Health))]
-    [WithNone(typeof(Player), typeof(PlayerImmune), typeof(Dead))]
+    [WithNone(typeof(Player), typeof(PlayerImmune), typeof(Dead), typeof(Minion), typeof(Workstation), typeof(Caravan))]
     private partial struct ScanForNearestCombatTargetJob : IJobEntity
     {
         public Entity playerEntity;
         [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
+        [ReadOnly] public ComponentLookup<Faction> factionLookup;
         public NativeReference<NearestCandidate> nearestCandidate;
-        public float rangeSq;
+        public float3 aimDirection;
+        public float assistRange;
+        public float assistHalfAngleDegrees;
+        public bool playerHasFaction;
+        public FactionType playerFactionType;
 
         public void Execute(Entity candidateEntity, in LocalTransform candidateTransform)
         {
-            float3 toCandidate = candidateTransform.Position - transformLookup[playerEntity].Position;
-            toCandidate.y = 0f;
-            float distSq = math.lengthsq(toCandidate);
+            if (playerHasFaction && factionLookup.HasComponent(candidateEntity)
+                && factionLookup[candidateEntity].factionType == playerFactionType) return;
 
-            if (distSq > rangeSq) return;
-            if (distSq < nearestCandidate.Value.distanceSquared)
+            float score = PlayerCombatRules.ScoreAssistTarget(
+                transformLookup[playerEntity].Position, aimDirection, candidateTransform.Position,
+                assistRange, assistHalfAngleDegrees);
+
+            if (score < nearestCandidate.Value.score)
             {
-                nearestCandidate.Value = new NearestCandidate { entity = candidateEntity, distanceSquared = distSq };
+                nearestCandidate.Value = new NearestCandidate { entity = candidateEntity, score = score };
             }
         }
     }

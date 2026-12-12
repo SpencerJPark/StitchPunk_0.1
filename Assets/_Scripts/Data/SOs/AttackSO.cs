@@ -43,4 +43,11 @@ public class AttackSO : ScriptableObject
     [Header("Attack Rate")]
     [Tooltip("Seconds between swings. Game feel, not clip sync — no longer required to be >= hitTime.")]
     public float cooldown = 1f;
+
+    [Header("Player Combat")]
+    [Tooltip("Metres a non-lethal hit shoves the victim (PlayerCombat §3.1). 0 = none.")]
+    public float hitPushDistance = 0.25f;
+
+    [Tooltip("Parry cannot stop this attack; its wind-up flashes red (PlayerCombat §3.4).")]
+    public bool unparryable = false;
 }

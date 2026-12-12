@@ -104,6 +104,8 @@ public struct WitnessEvent
     public float3 position;
     public int damageAmount;
     public bool wasLethal;
+    public DamageSource damageSource;   // PlayerCombat: HitFeedbackSystem picks push/hit-stop per attack
+    public float3 sourcePosition;       // push direction source; valid even when attacker is Null (thrown items, hazards)
 }
 
 // Singleton, saved. 4096 bytes holds about 120 hero slots.

@@ -5,7 +5,7 @@ public class AttackLibraryAuthoring : MonoBehaviour
 {
     public AttackLibrarySO library;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<AttackLibraryAuthoring>
     {
         public override void Bake(AttackLibraryAuthoring authoring)

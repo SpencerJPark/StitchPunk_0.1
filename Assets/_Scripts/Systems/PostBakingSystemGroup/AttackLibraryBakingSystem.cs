@@ -71,6 +71,8 @@ public partial struct AttackLibraryBakingSystem : ISystem
         restitution     = 0f,
         hitTime         = 0.3f,
         cooldown        = 1f,
+        hitPushDistance = 0f,
+        unparryable     = false,
     };
 
     // A RagdollProfileSO flattens over the inline AttackSO fields; no profile = inline values with
@@ -92,6 +94,8 @@ public partial struct AttackLibraryBakingSystem : ISystem
             restitution     = hasProfile ? so.ragdollProfile.restitution    : 0f,
             hitTime         = so.hitTime,
             cooldown        = so.cooldown,
+            hitPushDistance = so.hitPushDistance,
+            unparryable     = so.unparryable,
         };
     }
 }
