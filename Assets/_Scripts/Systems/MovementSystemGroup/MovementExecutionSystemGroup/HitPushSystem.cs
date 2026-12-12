@@ -86,6 +86,9 @@ public partial struct HitPushJob : IJobEntity
                 unitTransform.Position += step;
         }
 
+        // A hit-stop (0.05–0.12 s) is about as long as the push itself; ticking through it would swallow the push.
+        if (ComponentIsEnabled(in hitStopLookup, unitEntity)) return;
+
         hitPush.remaining -= deltaTime;
         if (hitPush.remaining <= 0f)
             hitPushEnabled.ValueRW = false;

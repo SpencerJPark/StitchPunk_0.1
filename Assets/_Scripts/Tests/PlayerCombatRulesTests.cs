@@ -100,7 +100,8 @@ namespace StitchPunk.Tests
         [Test]
         public void IsInFrontArc_IgnoresHeightDifference()
         {
-            Assert.IsFalse(PlayerCombatRules.IsInFrontArc(Origin, AimForward, new float3(0f, 50f, -3f), 60f));
+            // In front but far above: a 3D angle would be ~87° and reject it; the planar rule accepts it.
+            Assert.IsTrue(PlayerCombatRules.IsInFrontArc(Origin, AimForward, new float3(0f, 50f, 3f), 60f));
         }
 
         [Test]

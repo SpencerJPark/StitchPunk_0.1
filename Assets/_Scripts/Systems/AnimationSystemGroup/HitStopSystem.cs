@@ -72,11 +72,14 @@ public struct HitStopLayerRestore
 public struct HitStopLayerRestoreList
 {
     public FixedList128Bytes<HitStopLayerRestore> layers; // index = PlaybackLayer buffer index
+    public byte framesWaitedForQuietCommandBuffer;
 }
 
 [BurstCompile]
 public struct HitStopFreezeAndRestoreJob : IJob
 {
+    private const byte MaxFramesToWaitForQuietCommandBuffer = 3;
+
     [ReadOnly] public NativeList<Entity> frozenEntities;
     public NativeHashMap<Entity, HitStopLayerRestoreList> restoreSpeedsByFrozenEntity;
     [ReadOnly] public ComponentLookup<HitStop> hitStopLookup;
@@ -150,13 +153,17 @@ public struct HitStopFreezeAndRestoreJob : IJob
                 continue;
 
             DynamicBuffer<AnimationCommand> commands = animationCommandLookup[actorEntity];
+            HitStopLayerRestoreList restoreList = restoreSpeedsByFrozenEntity[actorEntity];
             // A command queued this frame may replace a frozen clip; restoring after it would overwrite the new
-            // clip's speed. Wait a frame and restore only layers that still hold the clip that was frozen.
-            if (commands.Length > 0)
+            // clip's speed. Wait for a quiet frame, but only a few: an actor commanded every frame would stay frozen forever.
+            if (commands.Length > 0 && restoreList.framesWaitedForQuietCommandBuffer < MaxFramesToWaitForQuietCommandBuffer)
+            {
+                restoreList.framesWaitedForQuietCommandBuffer++;
+                restoreSpeedsByFrozenEntity[actorEntity] = restoreList;
                 continue;
+            }
 
             DynamicBuffer<PlaybackLayer> layers = playbackLayerLookup[actorEntity];
-            HitStopLayerRestoreList restoreList = restoreSpeedsByFrozenEntity[actorEntity];
             for (int layerIndex = 0; layerIndex < restoreList.layers.Length && layerIndex < layers.Length; layerIndex++)
             {
                 HitStopLayerRestore layerRestore = restoreList.layers[layerIndex];

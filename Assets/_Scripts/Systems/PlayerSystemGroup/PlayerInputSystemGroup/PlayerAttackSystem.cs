@@ -115,6 +115,8 @@ public partial struct PlayerAttackSystem : ISystem
         BlobAssetReference<UnitLibraryBlob> unitLibrary,
         ref ComponentLookup<AnimationCommandPending> animationCommandPendingLookup)
     {
+        // A cooldown shorter than hitTime would overwrite a swing before it lands and lose its hit.
+        if (SystemAPI.IsComponentEnabled<PlayerMeleeArcSwing>(selfEntity)) return;
         if (!SystemAPI.HasComponent<UnitData>(selfEntity)) return;
         UnitData unitData = SystemAPI.GetComponent<UnitData>(selfEntity);
         int unitIndex = unitLibrary.Value.FindByUnitType(unitData.unitType);

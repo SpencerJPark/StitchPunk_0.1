@@ -168,7 +168,11 @@ public partial struct PlayerMeleeArcHitSystem : ISystem
             return 0;
 
         ref UnitDataBlob unitBlob = ref unitLibrary.Value.units[unitIndex];
-        ActionType actionType = AIUtils.GetActionByAttack(ref unitBlob, damageSource);
+        // The sword sources are not in the player's UnitSO attack map; PlayerAttackSystem plays the first attack's clip for every step.
+        DamageSource clipSource = damageSource;
+        if (AIUtils.GetActionByAttack(ref unitBlob, damageSource) == ActionType.Idle && unitBlob.attacks.Length > 0)   // Idle = not in the map
+            clipSource = unitBlob.attacks[0].attack;
+        ActionType actionType = AIUtils.GetActionByAttack(ref unitBlob, clipSource);
         return AIUtils.GetAnimationKeyByAction(ref unitBlob, actionType);
     }
 
