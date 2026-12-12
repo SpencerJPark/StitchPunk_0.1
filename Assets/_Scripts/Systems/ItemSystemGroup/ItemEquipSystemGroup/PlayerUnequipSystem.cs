@@ -5,9 +5,7 @@ using Unity.Mathematics;
 using Unity.Transforms;
 
 /// <summary>
-/// Handles both drop (LB) and throw (RT held + Attack).
-/// Unparents the equipped item, restores its world position, and for throws
-/// applies a forward + arc velocity so ThrownItemSystem can move it.
+/// Drops the held item (LB), or throws it along AimDirection on Fire when it is a rock (rangedKind Throw).
 /// </summary>
 [UpdateInGroup(typeof(ItemEquipSystemGroup))]
 [UpdateBefore(typeof(ItemEquipSystem))]
@@ -26,24 +24,27 @@ public partial struct PlayerUnequipSystem : ISystem
         Entity playerEntity = SystemAPI.GetSingletonEntity<Player>();
 
         bool isDrop    = state.EntityManager.IsComponentEnabled<OnDropPlayerInput>(playerEntity);
-        bool isAiming  = state.EntityManager.IsComponentEnabled<AimPlayerInput>(playerEntity);
-        bool isAttack  = state.EntityManager.IsComponentEnabled<OnAttackPlayerInput>(playerEntity);
-        bool isThrow   = isAiming && isAttack;
-
-        if (!isDrop && !isThrow) return;
-
-        if (isDrop)  state.EntityManager.SetComponentEnabled<OnDropPlayerInput>(playerEntity, false);
+        bool isFire    = state.EntityManager.IsComponentEnabled<OnFirePressedPlayerInput>(playerEntity);
 
         UnitEquip unitEquip = state.EntityManager.GetComponentData<UnitEquip>(playerEntity);
         Entity itemEntity     = unitEquip.equipItemEntity;
         Entity socketEntity   = unitEquip.socketEntity;
 
-        if (itemEntity == Entity.Null)
+        // Fire only throws a held rock; otherwise it is left for the gun system.
+        bool isThrow = false;
+        if (isFire && itemEntity != Entity.Null)
         {
-            // Nothing equipped — still consume inputs so other systems don't misfire
-            if (isThrow) state.EntityManager.SetComponentEnabled<OnAttackPlayerInput>(playerEntity, false);
-            return;
+            BlobAssetReference<ItemLibraryBlob> heldLibrary = SystemAPI.GetSingleton<ItemLibrary>().library;
+            Item heldItem = state.EntityManager.GetComponentData<Item>(itemEntity);
+            isThrow = heldLibrary.Value.items[(int)heldItem.itemType].rangedKind == RangedKind.Throw;
         }
+
+        if (!isDrop && !isThrow) return;
+
+        if (isDrop)  state.EntityManager.SetComponentEnabled<OnDropPlayerInput>(playerEntity, false);
+        if (isThrow) state.EntityManager.SetComponentEnabled<OnFirePressedPlayerInput>(playerEntity, false);
+
+        if (itemEntity == Entity.Null) return;
 
         // ── Unequip ──────────────────────────────────────────────────────────
         // Capture socket world position before removing the parent relationship
@@ -81,10 +82,15 @@ public partial struct PlayerUnequipSystem : ISystem
         // ── Throw ─────────────────────────────────────────────────────────────
         if (isThrow)
         {
-            state.EntityManager.SetComponentEnabled<OnAttackPlayerInput>(playerEntity, false);
-
             LocalTransform playerTransform = state.EntityManager.GetComponentData<LocalTransform>(playerEntity);
             float3 forward = playerTransform.Forward();
+            if (state.EntityManager.HasComponent<AimDirection>(playerEntity))
+            {
+                float3 aimDirection = state.EntityManager.GetComponentData<AimDirection>(playerEntity).direction;
+                aimDirection.y = 0f;
+                if (math.lengthsq(aimDirection) > 0.001f)
+                    forward = math.normalize(aimDirection);
+            }
 
             BlobAssetReference<ItemLibraryBlob> itemLibrary = SystemAPI.GetSingleton<ItemLibrary>().library;
             Item itemComp = state.EntityManager.GetComponentData<Item>(itemEntity);

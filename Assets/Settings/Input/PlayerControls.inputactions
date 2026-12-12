@@ -979,17 +979,6 @@
                     "isPartOfComposite": false
                 },
                 {
-                    "name": "",
-                    "id": "a5551736-f43f-479f-9c68-5fa4c3359b54",
-                    "path": "<Keyboard>/tab",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "SquadNext",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
                     "name": "ButtonWithOneModifier",
                     "id": "ff226d3d-7203-4e8c-8294-cdd18ce5f5ba",
                     "path": "ButtonWithOneModifier",

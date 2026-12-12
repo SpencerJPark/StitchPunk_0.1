@@ -107,7 +107,7 @@ public class QuickCommandRadialUI : MonoBehaviour
         InputActionAsset actions = PlayerInput.all[0].actions;
         if (activeMap == ActionMaps.Player)
         {
-            if (onFootHoldAction == null) onFootHoldAction = actions.FindAction("Player/QuickCommand");
+            if (onFootHoldAction == null) onFootHoldAction = actions.FindAction("Player/CommandLayer");
             return onFootHoldAction;
         }
         if (activeMap == ActionMaps.ControlUnits)

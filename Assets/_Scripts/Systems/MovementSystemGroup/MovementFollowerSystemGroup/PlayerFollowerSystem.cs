@@ -34,15 +34,13 @@ partial struct PlayerMoveJob : IJobEntity
     public bool cutsceneActive;
 
     public void Execute(in LocalTransform transform, ref Movement unitMover, in MovePlayerInput moveInput,
-        EnabledRefRO<MovePlayerInput> movePlayerInputEnabled, in PlayerActionMap actionMap,
-        EnabledRefRO<AimPlayerInput> aimPlayerInputEnabled)
+        EnabledRefRO<MovePlayerInput> movePlayerInputEnabled, in PlayerActionMap actionMap)
     {
         float3 currentPosition = transform.Position;
 
-        // Movement is locked outside the player action map, during a cutscene, and while aiming.
+        // Movement is locked outside the player action map and during a cutscene. Aiming no longer locks it (PlayerCombat_System.md: guns fire on the move).
         bool movementLocked = actionMap.activeActionMap != ActionMaps.Player
             || cutsceneActive
-            || aimPlayerInputEnabled.ValueRO
             || !movePlayerInputEnabled.ValueRO;
         if (movementLocked)
         {

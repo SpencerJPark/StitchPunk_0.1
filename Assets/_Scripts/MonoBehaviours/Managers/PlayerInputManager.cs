@@ -59,6 +59,29 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     // Polled (like DeployWorkstation) so opening the menu needs no PlayerInput event wiring in the scene.
     private InputAction[] toggleMenuActions;
 
+    // Combat and command-layer actions are polled too (PlayerCombat_System.md §3.6): they have no scene event wiring.
+    private InputAction attackAction;
+    private InputAction fireAction;
+    private InputAction scopeAction;
+    private InputAction parryAction;
+    private InputAction reloadAction;
+    private InputAction bandageAction;
+    private InputAction commandLayerAction;
+    private InputAction orderAttackAction;
+    private InputAction orderRegroupAction;
+    private InputAction orderHoldAction;
+    private InputAction squadPreviousAction;
+    private InputAction squadNextAction;
+    private InputAction[] squadPickActions;
+
+    private bool attackHoldActive;
+    private float attackHeldSeconds;
+    private bool fireHoldActive;
+    private float fireHeldSeconds;
+    private bool bandageHoldActive;
+    private float bandageHeldSeconds;
+    private bool commandLayerWasHeld;
+
     private const string PLAYER_ACTION_MAP_NAME = "Player";
     private const string CONTROL_UNITS_ACTION_MAP_NAME = "ControlUnits";
     private const string UI_ACTION_MAP_NAME = "UI";
@@ -93,6 +116,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         openCoatOnFootAction = playerInput.actions.FindAction(PLAYER_ACTION_MAP_NAME + "/OpenCoat");
         openCoatInControlUnitsAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/OpenCoat");
         closeCoatAction = playerInput.actions.FindAction(UI_ACTION_MAP_NAME + "/CloseCoat");
+        CachePlayerCombatActions();
         playerInput.actions.Disable();
         playerInput.SwitchCurrentActionMap(PLAYER_ACTION_MAP_NAME);
 
@@ -103,6 +127,32 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         playerEntityResolved = false;
         menuOpen = false;
     }
+
+    private void CachePlayerCombatActions()
+    {
+        attackAction = FindPlayerMapAction("Attack");
+        fireAction = FindPlayerMapAction("Fire");
+        scopeAction = FindPlayerMapAction("Scope");
+        parryAction = FindPlayerMapAction("Parry");
+        reloadAction = FindPlayerMapAction("Reload");
+        bandageAction = FindPlayerMapAction("Bandage");
+        commandLayerAction = FindPlayerMapAction("CommandLayer");
+        orderAttackAction = FindPlayerMapAction("OrderAttack");
+        orderRegroupAction = FindPlayerMapAction("OrderRegroup");
+        orderHoldAction = FindPlayerMapAction("OrderHold");
+        squadPreviousAction = FindPlayerMapAction("SquadPrevious");
+        squadNextAction = FindPlayerMapAction("SquadNext");
+        squadPickActions = new InputAction[]
+        {
+            FindPlayerMapAction("SquadPick1"),
+            FindPlayerMapAction("SquadPick2"),
+            FindPlayerMapAction("SquadPick3"),
+            FindPlayerMapAction("SquadPick4"),
+        };
+    }
+
+    private InputAction FindPlayerMapAction(string actionName)
+        => playerInput.actions.FindAction(PLAYER_ACTION_MAP_NAME + "/" + actionName);
 
     private void OnEnable()  => UpdateManager.RegisterObserver(this);
     private void OnDisable() => UpdateManager.UnregisterObserver(this);
@@ -172,9 +222,10 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
             WatchCaravanDriving();
             PollDeployWorkstationKey();
             PollVehicleControls();
+            PollCombatAndCommandLayer();
         }
 
-        UpdateMouseAimDirection();
+        UpdatePlayerAimPoint();
         PollToggleMenuKeys();
     }
 
@@ -239,9 +290,10 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     }
 
     // Polled because the scene's PlayerInput uses Unity Events and a new action would need scene wiring.
+    // WasPerformedThisFrame, not WasPressed: Pressed ignores interactions, so a Select tap (Coat) would also deploy.
     private void PollDeployWorkstationKey()
     {
-        if (deployWorkstationAction == null || !deployWorkstationAction.WasPressedThisFrame()) return;
+        if (deployWorkstationAction == null || !deployWorkstationAction.WasPerformedThisFrame()) return;
         if (!entityManager.HasComponent<PlayerActionMap>(playerEntity)) return;
         if (entityManager.GetComponentData<PlayerActionMap>(playerEntity).activeActionMap != ActionMaps.Player) return;
         if (!entityManager.HasComponent<OnDeployWorkstationInput>(playerEntity)) return;
@@ -249,28 +301,211 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         entityManager.SetComponentEnabled<OnDeployWorkstationInput>(playerEntity, true);
     }
 
-    // Writes the player-to-cursor direction into LookPlayerInput so PlayerAimSystem treats it like the right stick.
-    private void UpdateMouseAimDirection()
+    // PlayerAimSystem decides the aim mode (gun / held rock); this only reports where the mouse cursor meets the ground.
+    private void UpdatePlayerAimPoint()
     {
         if (!TryResolvePlayerEntity()) return;
-        if (!entityManager.IsComponentEnabled<AimPlayerInput>(playerEntity)) return;
-        if (playerInput.currentControlScheme != "Keyboard&Mouse") return;
-        if (MouseWorldPosition.Instance == null) return;
+        if (!entityManager.HasComponent<PlayerAimPoint>(playerEntity)) return;
 
-        LocalTransform playerTransform = entityManager.GetComponentData<LocalTransform>(playerEntity);
-        Vector3 mouseWorld = MouseWorldPosition.Instance.GetPosition();
+        bool cursorAimAvailable = IsPlayerMapActive()
+            && playerInput != null
+            && playerInput.currentControlScheme == "Keyboard&Mouse"
+            && MouseWorldPosition.Instance != null;
 
-        float dx = mouseWorld.x - playerTransform.Position.x;
-        float dz = mouseWorld.z - playerTransform.Position.z;
-        float2 dir = new float2(dx, dz);
-
-        if (math.lengthsq(dir) > 0.01f)
+        PlayerAimPoint aimPoint = entityManager.GetComponentData<PlayerAimPoint>(playerEntity);
+        aimPoint.hasCursorPoint = cursorAimAvailable;
+        if (cursorAimAvailable)
         {
-            dir = math.normalize(dir);
-            entityManager.SetComponentData(playerEntity, new LookPlayerInput { lookInput = dir });
-            entityManager.SetComponentEnabled<LookPlayerInput>(playerEntity, true);
+            Vector3 mouseGroundPoint = MouseWorldPosition.Instance.GetPosition();
+            aimPoint.worldPoint = new float3(mouseGroundPoint.x, mouseGroundPoint.y, mouseGroundPoint.z);
+        }
+        entityManager.SetComponentData(playerEntity, aimPoint);
+    }
+
+    private bool IsPlayerMapActive()
+    {
+        return entityManager.HasComponent<PlayerActionMap>(playerEntity)
+            && entityManager.GetComponentData<PlayerActionMap>(playerEntity).activeActionMap == ActionMaps.Player;
+    }
+
+    #region Combat and Command Layer Polling
+
+    private bool IsCommandLayerHeld()
+    {
+        return commandLayerAction != null && commandLayerAction.IsPressed()
+            && TryResolvePlayerEntity() && IsPlayerMapActive();
+    }
+
+    private void PollCombatAndCommandLayer()
+    {
+        // ApplyActionMapSwitch already cleared every combat input when the Player map was left.
+        if (!IsPlayerMapActive()) return;
+
+        bool commandLayerHeld = IsCommandLayerHeld();
+        if (commandLayerHeld && !commandLayerWasHeld)
+            CancelHeldCombatInputsWithoutRelease();
+        commandLayerWasHeld = commandLayerHeld;
+        SetPlayerComponentEnabledIfPresent<CommandLayerPlayerInput>(commandLayerHeld);
+
+        if (commandLayerHeld)
+        {
+            PollOrderActions(allowGamepadPresses: true);
+            PollSquadSelectActions();
+            return;
+        }
+
+        // Outside the layer the gamepad face buttons are sword / interact / parry, so only keyboard Z/X/C give orders.
+        PollOrderActions(allowGamepadPresses: false);
+        PollAttackHold();
+        PollFire();
+        SetPlayerComponentEnabledIfPresent<ScopePlayerInput>(scopeAction != null && scopeAction.IsPressed());
+        if (parryAction != null && parryAction.WasPressedThisFrame())
+            SetPlayerComponentEnabledIfPresent<OnParryPlayerInput>(true);
+        if (reloadAction != null && reloadAction.WasPressedThisFrame())
+            SetPlayerComponentEnabledIfPresent<OnReloadPlayerInput>(true);
+        PollBandageHold();
+    }
+
+    // Returns true on the release frame; a hold only starts on a press seen here, so a button still down when the layer closes stays inert.
+    private static bool AdvanceHoldTimer(InputAction action, ref bool holdActive, ref float heldSeconds)
+    {
+        if (action == null) return false;
+
+        if (action.WasPressedThisFrame())
+        {
+            holdActive = true;
+            heldSeconds = 0f;
+        }
+        else if (holdActive && action.IsPressed())
+            heldSeconds += Time.deltaTime;
+
+        if (!holdActive || action.IsPressed()) return false;
+        holdActive = false;
+        return true;
+    }
+
+    private void PollAttackHold()
+    {
+        bool released = AdvanceHoldTimer(attackAction, ref attackHoldActive, ref attackHeldSeconds);
+        if (attackHoldActive)
+            RaisePlayerComponentIfPresent(new AttackHeldPlayerInput { heldSeconds = attackHeldSeconds });
+        else if (released)
+        {
+            SetPlayerComponentEnabledIfPresent<AttackHeldPlayerInput>(false);
+            RaisePlayerComponentIfPresent(new OnAttackReleasedPlayerInput { heldSeconds = attackHeldSeconds });
         }
     }
+
+    private void PollFire()
+    {
+        if (fireAction != null && fireAction.WasPressedThisFrame())
+            SetPlayerComponentEnabledIfPresent<OnFirePressedPlayerInput>(true);
+
+        bool released = AdvanceHoldTimer(fireAction, ref fireHoldActive, ref fireHeldSeconds);
+        if (fireHoldActive)
+            RaisePlayerComponentIfPresent(new FireHeldPlayerInput { heldSeconds = fireHeldSeconds });
+        else if (released)
+        {
+            SetPlayerComponentEnabledIfPresent<FireHeldPlayerInput>(false);
+            RaisePlayerComponentIfPresent(new OnFireReleasedPlayerInput { heldSeconds = fireHeldSeconds });
+        }
+    }
+
+    // Phase, not IsPressed: IsPressed ignores interactions, so a D-pad-down tap (an item slot) would start a bandage.
+    // Both the gamepad Hold(0.3) and the plain H binding stay Performed until release; gamepad heldSeconds counts from the 0.3 s mark.
+    private void PollBandageHold()
+    {
+        bool bandageHeld = bandageAction != null && bandageAction.phase == InputActionPhase.Performed;
+        if (bandageHeld)
+        {
+            bandageHeldSeconds = bandageHoldActive ? bandageHeldSeconds + Time.deltaTime : 0f;
+            bandageHoldActive = true;
+            RaisePlayerComponentIfPresent(new BandageHeldPlayerInput { heldSeconds = bandageHeldSeconds });
+        }
+        else if (bandageHoldActive)
+        {
+            bandageHoldActive = false;
+            bandageHeldSeconds = 0f;
+            SetPlayerComponentEnabledIfPresent<BandageHeldPlayerInput>(false);
+        }
+    }
+
+    private void PollOrderActions(bool allowGamepadPresses)
+    {
+        RaiseOrderIfPressed(orderAttackAction, QuickCommandType.AttackTarget, allowGamepadPresses);
+        RaiseOrderIfPressed(orderRegroupAction, QuickCommandType.Follow, allowGamepadPresses);
+        RaiseOrderIfPressed(orderHoldAction, QuickCommandType.Hold, allowGamepadPresses);
+    }
+
+    private void RaiseOrderIfPressed(InputAction orderAction, QuickCommandType command, bool allowGamepadPresses)
+    {
+        if (orderAction == null || !orderAction.WasPressedThisFrame()) return;
+        if (!allowGamepadPresses && orderAction.activeControl?.device is Gamepad) return;
+        RaisePlayerComponentIfPresent(new OnOrderPlayerInput { command = command });
+    }
+
+    private void PollSquadSelectActions()
+    {
+        if (squadPreviousAction != null && squadPreviousAction.WasPressedThisFrame())
+            RaisePlayerComponentIfPresent(new OnSquadSelectPlayerInput { squadIndex = 0, cycleDelta = -1 });
+        if (squadNextAction != null && squadNextAction.WasPressedThisFrame())
+            RaisePlayerComponentIfPresent(new OnSquadSelectPlayerInput { squadIndex = 0, cycleDelta = 1 });
+
+        for (int pickIndex = 0; pickIndex < squadPickActions.Length; pickIndex++)
+        {
+            InputAction squadPickAction = squadPickActions[pickIndex];
+            if (squadPickAction != null && squadPickAction.WasPressedThisFrame())
+                RaisePlayerComponentIfPresent(new OnSquadSelectPlayerInput { squadIndex = pickIndex + 1, cycleDelta = 0 });
+        }
+    }
+
+    // Opening the command layer mid-swing drops the hold without a release event, so the X that opened an order never fires an attack.
+    private void CancelHeldCombatInputsWithoutRelease()
+    {
+        attackHoldActive = false;
+        attackHeldSeconds = 0f;
+        fireHoldActive = false;
+        fireHeldSeconds = 0f;
+        bandageHoldActive = false;
+        bandageHeldSeconds = 0f;
+        SetPlayerComponentEnabledIfPresent<AttackHeldPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<FireHeldPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<BandageHeldPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<ScopePlayerInput>(false);
+    }
+
+    private void ClearCombatAndCommandLayerInputs()
+    {
+        CancelHeldCombatInputsWithoutRelease();
+        commandLayerWasHeld = false;
+        SetPlayerComponentEnabledIfPresent<CommandLayerPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<OnAttackReleasedPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<OnFireReleasedPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<OnFirePressedPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<OnParryPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<OnReloadPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<OnOrderPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<OnSquadSelectPlayerInput>(false);
+    }
+
+    // A player baked before PlayerCombat_System.md landed lacks these components until a rebake; skip rather than throw.
+    private void SetPlayerComponentEnabledIfPresent<TComponent>(bool enabled)
+        where TComponent : unmanaged, IComponentData, IEnableableComponent
+    {
+        if (!entityManager.HasComponent<TComponent>(playerEntity)) return;
+        entityManager.SetComponentEnabled<TComponent>(playerEntity, enabled);
+    }
+
+    // Only for components with fields: SetComponentData rejects zero-sized tags, which go through SetPlayerComponentEnabledIfPresent.
+    private void RaisePlayerComponentIfPresent<TComponent>(TComponent value)
+        where TComponent : unmanaged, IComponentData, IEnableableComponent
+    {
+        if (!entityManager.HasComponent<TComponent>(playerEntity)) return;
+        entityManager.SetComponentData(playerEntity, value);
+        entityManager.SetComponentEnabled<TComponent>(playerEntity, true);
+    }
+
+    #endregion
 
     private void ApplyActionMapSwitch(ActionMaps newMap)
     {
@@ -284,6 +519,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         entityManager.SetComponentEnabled<OnSelectPlayerInput>(playerEntity, false);
         entityManager.SetComponentEnabled<OnCommandPlayerInput>(playerEntity, false);
         entityManager.SetComponentEnabled<OnSnapCameraBackInput>(playerEntity, false);
+        ClearCombatAndCommandLayerInputs();
 
         PlayerActionMap actionMap = entityManager.GetComponentData<PlayerActionMap>(playerEntity);
         actionMap.activeActionMap = newMap;
@@ -370,10 +606,11 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
 
     public bool IsPauseMenuOpen => menuOpen;
 
+    // Performed, not pressed: gamepad Select is Tap (Coat) and Hold (Deploy), and WasPressedThisFrame ignores interactions.
     public bool OpenCoatPressedThisFrame()
     {
-        return (openCoatOnFootAction != null && openCoatOnFootAction.WasPressedThisFrame())
-            || (openCoatInControlUnitsAction != null && openCoatInControlUnitsAction.WasPressedThisFrame());
+        return (openCoatOnFootAction != null && openCoatOnFootAction.WasPerformedThisFrame())
+            || (openCoatInControlUnitsAction != null && openCoatInControlUnitsAction.WasPerformedThisFrame());
     }
 
     public bool CloseCoatPressedThisFrame() => closeCoatAction != null && closeCoatAction.WasPressedThisFrame();
@@ -482,13 +719,6 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         entityManager.SetComponentEnabled<TComponent>(playerEntity, true);
     }
 
-    private void EnablePlayerComponentWhenStarted<TComponent>(InputAction.CallbackContext context)
-        where TComponent : unmanaged, IComponentData, IEnableableComponent
-    {
-        if (!context.started || !TryResolvePlayerEntity()) return;
-        entityManager.SetComponentEnabled<TComponent>(playerEntity, true);
-    }
-
     private static float2 ReadVector2OrZero(InputAction.CallbackContext context)
     {
         if (!(context.performed || context.canceled)) return float2.zero;
@@ -505,8 +735,10 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         entityManager.SetComponentEnabled<MovePlayerInput>(playerEntity, math.lengthsq(value) > 0f);
     }
 
+    // Right stick only: the Look action also binds <Pointer>/delta, and the mouse aims through PlayerAimPoint instead.
     public void OnLook(InputAction.CallbackContext context)
     {
+        if (!(context.control?.device is Gamepad)) return;
         if (!TryResolvePlayerEntity()) return;
 
         float2 value = ReadVector2OrZero(context);
@@ -514,15 +746,23 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         entityManager.SetComponentEnabled<LookPlayerInput>(playerEntity, math.lengthsq(value) > 0f);
     }
 
-
+    // While the command layer is held, the face buttons, D-pad and number keys give orders, not combat or item input.
     public void OnAttack(InputAction.CallbackContext context)
-        => EnablePlayerComponentWhenPerformed<OnAttackPlayerInput>(context);
+    {
+        if (IsCommandLayerHeld()) return;
+        EnablePlayerComponentWhenPerformed<OnAttackPlayerInput>(context);
+    }
 
+    // Performed, not started: gamepad Y carries Tap (Interact) and Hold (Drop), and started fires on every press.
     public void OnInteract(InputAction.CallbackContext context)
-        => EnablePlayerComponentWhenStarted<OnInteractPlayerInput>(context);
+    {
+        if (IsCommandLayerHeld()) return;
+        EnablePlayerComponentWhenPerformed<OnInteractPlayerInput>(context);
+    }
 
     public void OnRoll(InputAction.CallbackContext context)
     {
+        if (IsCommandLayerHeld()) return;
         if (!context.performed || !TryResolvePlayerEntity()) return;
         if (!entityManager.HasComponent<PlayerRollSettings>(playerEntity)) return;
         float inputBufferWindow = entityManager.GetComponentData<PlayerRollSettings>(playerEntity).inputBufferWindow;
@@ -533,15 +773,11 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     public void OnSneak(InputAction.CallbackContext context)
         => EnablePlayerComponentWhenPerformed<OnSneakPlayerInput>(context);
 
+    // Performed, not started: the gamepad Y binding is Hold, so started would drop on every tap meant for Interact.
     public void OnDrop(InputAction.CallbackContext context)
-        => EnablePlayerComponentWhenStarted<OnDropPlayerInput>(context);
-
-    public void OnAim(InputAction.CallbackContext context)
     {
-        if (!TryResolvePlayerEntity()) return;
-        float value = context.ReadValue<float>();
-        entityManager.SetComponentData(playerEntity, new AimPlayerInput { aimValue = value });
-        entityManager.SetComponentEnabled<AimPlayerInput>(playerEntity, value > 0.1f);
+        if (IsCommandLayerHeld()) return;
+        EnablePlayerComponentWhenPerformed<OnDropPlayerInput>(context);
     }
 
     public void OnSwitchControls(InputAction.CallbackContext context)
@@ -581,8 +817,10 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
 
     public void OnItemSlot4(InputAction.CallbackContext context) => EnableEquipmentSlot(context, 4);
 
+    // The layer guard also covers Q+1..4: the plain 1..4 binding fires alongside the SquadPick composite.
     private void EnableEquipmentSlot(InputAction.CallbackContext context, int slotIndex)
     {
+        if (IsCommandLayerHeld()) return;
         if (!context.performed || !TryResolvePlayerEntity()) return;
 
         entityManager.SetComponentData(playerEntity, new OnEquipmentSlotPlayerInput { slot = slotIndex });
