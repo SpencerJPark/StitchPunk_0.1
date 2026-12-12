@@ -161,3 +161,7 @@ assembly name minus `_SheetAssembly`). Sheet kind is kept from the existing set 
 ("HairSdf" switch, "Sdf" recolour, else colour). The preview object must not sit on layer 31: this project's
 URP renderer draws nothing there. Once a head has an assembly, build it from the Assemblies tab, not from
 `PartSheetBuilder.BuildMaleHead`, which re-reads the old one-view prefab.
+
+## Pattern: keeping assets loaded across a domain reload (2026-12-12)
+
+Hold the references from a `ScriptableObject` created with `HideFlags.HideAndDontSave`, and find it again after the reload with `Resources.FindObjectsOfTypeAll<T>()`. It survives the reload with its serialized fields intact, and those references keep the assets out of the post-reload unused-asset sweep. `TerrainEditorGroundKeepAlive` holds the terrain ground this way (see `Terrain.md`, Seamless Editor). Draw such held meshes in the Scene view with `Graphics.RenderMesh` from `RenderPipelineManager.beginCameraRendering`, not from `Handles` or `OnGUI`.

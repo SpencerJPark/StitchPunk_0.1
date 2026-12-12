@@ -1048,3 +1048,15 @@ Adding a reference to an `.asmdef` gives `GATE STALE` (exit 2) for that assembly
 - **Move-speed modifiers (bandage, scope, charge) multiply and divide back** and patch `PlayerRoll`/`PlayerLunge.restoreMoveSpeed` while those run. Never store an absolute speed.
 - **`devloop gate` surfaces source-generator errors (`SGSG####`) since `856ecc48`.** Before that they showed as "no output assembly". Gate with `devloop.py gate game` (all assemblies); a single-assembly gate compiles against Unity's stale build.
 - **One-frame player inputs are expired at the top of `PlayerInputManager`'s poll** (`ExpireLastFrameCombatPresses`). A consumer that runs only some frames can miss them.
+
+### Editor-loaded subscene entities draw the source assets, so a domain reload re-reads every tile (2026-12-12)
+In edit mode a loaded SubScene's `RenderMeshArray` resolves to the real `Mesh`/`Material` assets (here each tile's `_Data.asset` sub-assets, up to 41 MB of YAML). After a domain reload the unused-asset sweep unloads them (`Unloading 695 unused Assets / (130 MB)` on `_BigWorld`) and every tile re-reads its YAML. To keep them, hold references from a `HideAndDontSave` ScriptableObject (it survives the reload, and its serialized references count as uses). Do not set `DontUnloadUnusedAsset` on a persistent asset: the flag can be written into its file. Seen in `TerrainEditorGroundKeepAlive`.
+
+### The profiler shows scene-open time as one `Integrate` block with nothing inside it (2026-12-12)
+`Application.LoadLevelAsync Integrate` held 10 s of a `_BigWorld` open with no child markers, and every lifecycle hook timed on already-loaded objects came out cheap. The cause only showed up when the scene was bisected: save probe copies with groups of roots deleted, time `EditorSceneManager.OpenScene` on each, then put a stopwatch in the suspect `OnEnable`. The cause was `TerrainPlateau.OnEnable` building detailed outlines (see `Terrain.md`, Seamless Editor).
+
+### Catmull-Rom smoothing overshoots a polygon's own bounds by metres (2026-12-12)
+`SmoothControlPolygonWithCatmullRom` (centripetal) pushes a 40×30 m rectangle 4.6 m past its corners. A bound taken from the raw control points is therefore too small. Bound from the smoothed polygon instead (`TerrainOutlineDetail.BuildSmoothedControlPolygon`).
+
+### With scene reload off, `ExecuteAlways` scripts do not re-`Awake` on Play enter (2026-12-12)
+`m_EnterPlayModeOptions: 3` keeps the edit-mode scene objects alive into Play. State built in `Awake`/`OnEnable` in edit mode carries into Play, and Play-only setup that relied on a fresh scene load does not run again. The Play exit still reloads `Temp/__Backupscenes/0.backup`. If a hybrid MonoBehaviour misbehaves only in Play, check this first.

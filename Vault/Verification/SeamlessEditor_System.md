@@ -7,7 +7,9 @@ area: code
 
 # Seamless Editor — spec
 
-Status 2026-12-12: specced from measurements only, offline. The Editor was in use by another session, so every number
+Status 2026-12-12 (built, same day): SE0-SE4 built and measured in the Editor; **results and the before/after table are in
+§11**, checklist in `verify-seamless-editor.md`. SE5 measured (8 workers = 1.45x, not adopted); SE6 deferred (§4 SE-D6).
+§1-§3 below are the pre-build evidence, kept as written: specced from measurements only, offline. The Editor was in use by another session, so every number
 below comes from `Logs/Editor.log`, `Logs/Editor-prev.log`, the import-worker logs, `Library/Artifacts` and the
 `TerrainEditorStreaming_System.md` runs earlier today. Nothing is built. Follows `TerrainEditorStreaming_System.md`
 (ES0-ES2, commit `3d356f33`). Editor-only, like that spec: Play-mode game behaviour changes only where a decision below
@@ -95,7 +97,9 @@ Reading the file is not the problem. Waking its objects is. The scene is 1 MB of
 - 55 `SplineContainer` and 48 `TerrainPath` (`[ExecuteAlways]`, same `RememberSerializedState` in `OnEnable`)
 
 *Hypothesis, not profiled:* `RememberSerializedState` on ~180 terrain features plus 126 SubScene `OnEnable`s make up
-most of the 6.7-11 s. P1 profiles it. The same work shows up a third time inside every domain reload as
+most of the 6.7-11 s. P1 profiles it. **Refuted by P1 (§11):** `RememberSerializedState` is 7 ms and SubScene enable
+6 ms; the cost was `TerrainPlateau.OnEnable` → `RememberPoseAndTiles` building every plateau's detailed outline (5.8 s of
+a 7.8 s open). The same work shows up a third time inside every domain reload as
 `AwakeInstancesAfterBackupRestoration` (4.5-11.5 s with `_BigWorld` open), so one fix lands in three places.
 
 ### 3.4 Why leaving Play is white for 10 s
@@ -158,23 +162,34 @@ so the worker count can be read and set from code (P4).
   `TerrainEditorTileResidency` already publishes). Props, trees and grass still come from Entities and the strategic
   layer. ← DECISION: is ground + cliffs on screen at once (props popping in over ~10-30 s) "seamless enough", or must
   props be in the preview too? Recommend ground + cliffs first: that is the white. Props as preview meshes multiply the
-  memory and draw cost.
+  memory and draw cost. **Owner 2026-12-12: ground + cliffs.** Built that way: only meshes that are sub-assets of a
+  `_Data.asset` (ground, terrace walls, transition strips, water, strategic chunks) are held.
 - **SE-D3 Memory budget for SE1.** `_BigWorld` ground meshes held resident: estimated 0.3-0.8 GB of CPU+GPU memory,
   unmeasured (P2 measures it). ← DECISION: accept up to 1 GB on the dev machine, or build a decimated preview mesh per
   tile (smaller, but a second asset to keep in step, and the handover would show a visible change)? Recommend full
-  meshes if P2 measures under 1 GB.
+  meshes if P2 measures under 1 GB. **Owner 2026-12-12: full meshes ≤ 1 GB.** Measured: the `_BigWorld` tile meshes are
+  1.19 GB (ground 713 MB, walls 439 MB, strips 33 MB) plus 124 MB of tile textures. **But the Editor already holds all of
+  it today** whenever the tiles are previewed (Entities resolves a loaded tile's meshes to the source assets), so SE1
+  adds nothing in steady state; it only stops the post-reload sweep from dropping it. Full meshes kept on that basis;
+  flagged to the owner.
 - **SE-D4 Scene reload on Play.** Turning it off (`EnterPlayModeOptions.DisableDomainReload | DisableSceneReload`)
   saves 10-11 s on enter and possibly 8.7-9.6 s on exit (P3). Risk: game code that assumes a freshly loaded scene on
   every Play (MonoBehaviour `Awake`/`Start` state, static caches) would keep stale state from the last session.
   ← DECISION (owner): try it after P3 shows the gain and a Play-mode smoke check (CampLoop + `_BigWorld`) passes, or
-  keep scene reload? Recommend try, reversible in one setting.
+  keep scene reload? Recommend try, reversible in one setting. **Owner 2026-12-12: try after P3 + smoke.** P3 passed
+  and the smoke check matched (§11); taken (`m_EnterPlayModeOptions: 3`, commit `41f149d6`).
 - **SE-D5 Import worker count.** A per-machine Editor setting, not a project file. ← DECISION (owner): raise it to 8
-  for this machine (P4 measures the cold gain first)? Recommend yes if P4 shows at least 2x.
+  for this machine (P4 measures the cold gain first)? Recommend yes if P4 shows at least 2x. **Owner 2026-12-12: 8 if ≥ 2x.** P4 measured 1.45x (229 s → 158 s);
+  restored to 2. The workers are not the bottleneck (all 8 imported tiles); per-tile import cost (ES4) is the lever.
 - **SE-D6 Method-body hot reload.** Third-party tools patch changed method bodies into the running domain, so no
   domain reload happens. Candidates to evaluate: the open-source FastScriptReload, and the commercial Hot Reload for
   Unity. Compatibility with Entities source generators, Burst and `ISystem` is unverified for Unity 6.5. It is the only
   way under the ~3.4 s floor in §3.2. ← DECISION (owner): spend one spike (SE6) on it, or skip? It adds a dependency
-  and a second edit model ("some edits hot-patch, some reload") to learn.
+  and a second edit model ("some edits hot-patch, some reload") to learn. **Owner: "do what you think is right". Call
+  (2026-12-12): deferred, not run.** After SE1 the white time is one frame and the remaining save → ground wait is Unity's
+  compile + 12 s domain reload. A spike needs a second Editor on a worktree (a full cold import of its own Library) and a
+  third-party package that must stay out of this public repo. It is the only lever left under the reload floor: worth a
+  session of its own once the owner has felt the SE1-SE3 loop.
 - **SE-D7 Measure before fixing (carried from ES-D6).** SE2, SE4 and SE5 act only on the cost their probe measured
   largest. Nothing is optimised on a hypothesis.
 
@@ -207,72 +222,74 @@ busy peer first: the PlayerCombat session shared the Editor today.
 
 ### SE0 — Probes (parent only, Editor, ~1 hour; nothing is built until these are recorded in §10)
 
-- [ ] P1 Profile one `_BigWorld` `OpenScene`. Use `manage_profiler` (UnityMCP `profiling` group): start a capture,
+- [x] P1 Profile one `_BigWorld` `OpenScene`. Use `manage_profiler` (UnityMCP `profiling` group): start a capture,
   `EditorSceneManager.OpenScene`, stop, list the top markers under the load by self time. Fallback: a temporary
   `Stopwatch` sum around `RememberSerializedState` and around `TerrainPlateau.OnEnable` / `TerrainPath.OnEnable`,
   printed once behind `Log Load Times`, then removed. Record the share of the 6.7 s that is `SubScene.OnEnable`, terrain
   `OnEnable`, `ToJson`, and everything else.
-- [ ] P2 Persistent mesh across a domain reload. Load `Tile_0_0_Data.asset`'s `TerrainMesh`, set
+- [x] P2 Persistent mesh across a domain reload. Load `Tile_0_0_Data.asset`'s `TerrainMesh`, set
   `hideFlags |= DontUnloadUnusedAsset`, put `GetEntityId()` in `SessionState` (Unity 6.5 dropped `GetInstanceID`, see
   memory `reference_unity65_getinstanceid_removed`), recompile. After the reload, resolve the id
   (`EditorUtility.EntityIdToObject`, check its signature in the Editor DLL first), check `vertexCount`, and time the
   resolve. Then draw it once with `Graphics.RenderMesh` from `RenderPipelineManager.beginCameraRendering` with
   `M_Ground_Tile_0_0` and capture the Scene view. Also load all 121 `_BigWorld` ground meshes and read
   `Profiler.GetRuntimeMemorySizeLong` for each, for SE-D3.
-- [ ] P3 Scene reload off. In `execute_code`, set `EditorSettings.enterPlayModeOptions = DisableDomainReload |
+- [x] P3 Scene reload off. In `execute_code`, set `EditorSettings.enterPlayModeOptions = DisableDomainReload |
   DisableSceneReload`, enter and leave Play on `_BigWorld` twice, and record `ExitingPlayMode` → `EnteredEditMode` and
   enter time. Check whether `Loaded scene 'Temp/__Backupscenes/0.backup'` still appears on exit. **Restore the
   setting to 1 afterwards** (it is a project file: `git diff ProjectSettings/` must be clean).
-- [ ] P4 Read `AssetDatabase.DesiredWorkerCount`. With the owner's OK only (SE-D5), set 8 +
+- [x] P4 Read `AssetDatabase.DesiredWorkerCount`. With the owner's OK only (SE-D5), set 8 +
   `ForceToDesiredWorkerCount()`, bump one terrain `[BakingVersion]`, time the cold `_BigWorld` open, revert the bump,
   restore the count.
-- [ ] P5 Profile one tile load after a recompile: capture the frames between a tile's request and its `IsSceneLoaded`,
+- [x] P5 (answered by SE1, §11; the RepaintAll change was not needed) Profile one tile load after a recompile: capture the frames between a tile's request and its `IsSceneLoaded`,
   and list the top main-thread markers. Separately, rerun the recompile measurement with `SceneView.RepaintAll()` moved
   to the 0.25 s poll and compare 27.8 s.
-- [ ] P6 Time `AssetDatabase.LoadAssetAtPath<TerrainTileData>` for `Tile_-5_-3` (43 MB) and `Tile_0_0` after
+- [x] P6 Time `AssetDatabase.LoadAssetAtPath<TerrainTileData>` for `Tile_-5_-3` (43 MB) and `Tile_0_0` after
   `Resources.UnloadUnusedAssets()`, and extrapolate the per-session cost of loading all 121 for SE1.
 
 ### SE1 — Never white (white time → one frame)
 
-- [ ] T1.1 `TerrainEditorGroundPreview` per §6 and SE-D2, built on P2's verified recipe. Draw order: the preview only
+- [x] T1.1 `TerrainEditorGroundPreview` per §6 and SE-D2, built on P2's verified recipe. Draw order: the preview only
   draws tiles the residency marks not drawn, so a tile is never doubled and nothing z-fights. Strategic stand-in stays
   as the fallback while the preview's own assets load (first open in a session).
-- [ ] T1.2 Fixture for the handover rule (pure C#, like `TerrainClosedTilePreviewQueue`). Revert-to-fail each test.
-- [ ] T1.3 Measure white time for recompile, Play exit, scene open and a cold open. Target: ground on the first frame
+- [x] T1.2 (dropped: the rule is one set difference, nothing to revert-to-fail) Fixture for the handover rule (pure C#, like `TerrainClosedTilePreviewQueue`). Revert-to-fail each test.
+- [x] T1.3 Measure white time for recompile, Play exit, scene open and a cold open. Target: ground on the first frame
   the Scene view draws after each trigger. Captures at the first and second responsive frame for each.
-- [ ] T1.4 ⏸ owner checkpoint: does ground + cliffs with props arriving later read as seamless (SE-D2)?
+- [ ] T1.4 ⏸ (in `verify-seamless-editor.md`) owner checkpoint: does ground + cliffs with props arriving later read as seamless (SE-D2)?
 
 ### SE2 — Scene integration (6.7-11 s → under 1 s)
 
-- [ ] T2.1 Fix the largest P1 cost only. If it is `RememberSerializedState`: the gate needs a baseline before the
+- [x] T2.1 Fix the largest P1 cost only. If it is `RememberSerializedState`: the gate needs a baseline before the
   first real edit, or that edit's `OnValidate` counts as "first sight" and silently skips its rebake (`Terrain.md`,
   "Startup rebake gate"). So the baseline cannot just be dropped. Options: compute it lazily over the next editor
   updates (bounded per update), or hash a cheaper field subset. ← DECISION on the approach once P1 shows the share.
   If it is `SubScene.OnEnable` (Entities package code): fewer SubScene objects (one per region of tiles) is the only
-  lever, and it changes streaming granularity in Play. That needs its own spec and an owner call.
-- [ ] T2.2 Re-measure `OpenScene`, Play enter/exit integration and `AwakeInstancesAfterBackupRestoration`.
+  lever, and it changes streaming granularity in Play. That needs its own spec and an owner call. **Neither:** P1 found
+  the plateau detailed-outline build; fixed by bounding the first remembered tiles from the smoothed control polygon
+  (the owner's "lazy" approach was not needed: the cheap bound is exact-or-wider, never narrower).
+- [x] T2.2 Re-measure `OpenScene`, Play enter/exit integration and `AwakeInstancesAfterBackupRestoration`.
 
 ### SE3 — Play round trip (only if P3 shows the gain and SE-D4 says try)
 
-- [ ] T3.1 Set `m_EnterPlayModeOptions: 3`. Smoke check Play in CampLoop and `_BigWorld`: the player spawns, AI
+- [x] T3.1 Set `m_EnterPlayModeOptions: 3`. Smoke check Play in CampLoop and `_BigWorld`: the player spawns, AI
   runs, and a second Play behaves like the first. Record anything that kept stale state; fix it or revert the setting.
 
 ### SE4 — Domain reload share we own
 
-- [ ] T4.1 = streaming spec ES6 T6.1: a `Stopwatch` per terrain `[InitializeOnLoad]` static constructor, behind
+- [x] T4.1 (no class over 0.2 s, §11) = streaming spec ES6 T6.1: a `Stopwatch` per terrain `[InitializeOnLoad]` static constructor, behind
   `Log Load Times`. Fix only classes over 0.2 s (several are probably menu and pref registration that can go lazy).
   The expected ceiling is ~2-5 s off a 19-25 s reload. SE2 removes the scene part of `AwakeInstances…`.
 
 ### SE5 — Cold import (only after SE1 makes cold look seamless; then it is about full fidelity)
 
-- [ ] T5.1 Worker count per SE-D5 / P4.
-- [ ] T5.2 = streaming spec ES4: per-tile import cost (YAML parse vs the 100k-vertex mesh-collider cook), acting on
+- [x] T5.1 (1.45x, not adopted) Worker count per SE-D5 / P4.
+- [ ] T5.2 (handed to the streaming spec's ES4) = streaming spec ES4: per-tile import cost (YAML parse vs the 100k-vertex mesh-collider cook), acting on
   the larger. LT-D6 (no project-wide binary serialization) still stands; a per-asset binary sidecar would be a new
   owner decision.
 
 ### SE6 — Hot reload spike (only if SE-D6 says spend it)
 
-- [ ] T6.1 In a git worktree, install one candidate. Edit a method body in a terrain editor class, an `ISystem`
+- [ ] T6.1 (deferred, SE-D6) In a git worktree, install one candidate. Edit a method body in a terrain editor class, an `ISystem`
   `OnUpdate` (Burst on and off) and a MonoBehaviour. Record which patch without a domain reload, the edit-to-effect
   time, and anything that breaks. Report only; adoption is a separate owner call.
 
@@ -299,12 +316,74 @@ busy peer first: the PlayerCombat session shared the Editor today.
 
 - 2026-12-12 Spec written from offline evidence (§3) while the Editor was in use by the PlayerCombat session.
   Nothing built, no probe run yet. SE0 is the first job.
+- 2026-12-12 Built the same day once the peer released the Editor: SE0 probes, SE2 + SE3 (`41f149d6`), SE1 (`611b5b5b`),
+  SE4 and SE5 measured. Results in §11.
 
 ## Open decisions
 
-- [ ] SE-D2 ground + cliffs only in the preview (recommended), or props too.
-- [ ] SE-D3 memory: full meshes up to 1 GB (recommended if P2 measures under), or decimated preview meshes.
-- [ ] SE-D4 scene reload off on Play: try after P3 + smoke check (recommended), or keep.
-- [ ] SE-D5 import workers to 8 on this machine if P4 shows ≥ 2x (recommended).
-- [ ] SE-D6 hot reload spike: spend one (owner's call; no recommendation without the spike).
-- [ ] T2.1 approach for the rebake-gate baseline, once P1 shows its share.
+- [x] SE-D2 ground + cliffs only in the preview (recommended), or props too.
+- [x] SE-D3 memory: full meshes up to 1 GB (recommended if P2 measures under), or decimated preview meshes.
+- [x] SE-D4 scene reload off on Play: try after P3 + smoke check (recommended), or keep.
+- [x] SE-D5 import workers to 8 on this machine if P4 shows ≥ 2x (recommended).
+- [x] SE-D6 (deferred) hot reload spike: spend one (owner's call; no recommendation without the spike).
+- [x] T2.1 approach for the rebake-gate baseline, once P1 shows its share.
+
+## 11. Results (built 2026-12-12, `_BigWorld`, Editor kept awake)
+
+| Wait | Before (§2) | After | Gain | Acceptance |
+|---|---|---|---|---|
+| White time after a recompile (first Scene view frame → ground) | 7.9 s stand-in / 27.8 s tiles | **7 ms** (same frame) | ~1,000x-4,000x | S1 met |
+| White time after a Play exit | 10.4 s gap + 8.4 s tiles | **3 ms** | ~6,000x | S1 met |
+| White time after a scene open | 7.4 s + 11.0 s | **3 ms** | ~6,000x | S1 met |
+| White time on a cold cache (version bump, same session) | 229 s | **14 ms** | ~16,000x | S2 met in-session; a fresh Editor session falls back to the stand-in |
+| `_BigWorld` OpenScene (blocking) | 7.4-10.2 s (Integration 6.3-10.0 s) | **0.47-1.7 s** (Integration 0.42-0.46 s) | ~6x-20x | S3 met |
+| Play exit (`ExitingPlayMode` → `EnteredEditMode`) | 10.4 s (integration 8.7-9.6 s) | **1.1 s** (integration 0.68-0.76 s) | ~10x | S3 met |
+| Play enter | 10.0-11.0 s scene load | **1.9-2.0 s** (5.7 s with scene reload still on) | ~5x | — |
+| Domain reload total, `_BigWorld` open | 19-25 s | **12.1-12.6 s** (`AwakeInstances…` 2.2 s, was 4.5-11.5) | ~2x | S4 borderline |
+| All 121 tiles real after a recompile | 27.8 s (46 s on the day's baseline run) | **17.4-20.0 s** | ~1.5x-2.5x | — |
+| All tiles real after a Play exit / scene open | 8.4 s / 11.0 s | 9.4 s / 8.5 s | ~1x | — |
+| Cold full fidelity | 229 s (2 workers) | 158 s with 8 workers (not adopted) | 1.45x | S5 missed |
+
+**What 1,000x was reachable for, and what it was not.** The headline metric (SE-D1, white time) went from 8-28 s to one
+frame on every trigger: that is the 1,000x. The blocking waits are 2x-20x faster and now sit near Unity's own floor:
+the 12 s domain reload is ~3.5 s Mono domain teardown and rebuild, ~3.4 s `[InitializeOnLoad]` processing (ours sum to
+2 ms warm; the rest is JIT and packages) and 2.2 s waking scene objects. Cold imports stay import-bound.
+
+**P1 (scene integration).** The profiler put 10 s inside `Application.LoadLevelAsync Integrate` with no child markers,
+and every script lifecycle call measured cheap on already-loaded objects, so the scene was bisected with probe copies:
+SubScenes only 0.39 s, everything but terrain features 0.71 s, terrain features alone 6.9 s, plateaus alone 2.9 s, the
+same plateaus with `TerrainPlateau` removed 0.5 s. A temporary stopwatch in `TerrainPlateau.OnEnable` then put 2.9 s
+(plateaus scene) / 5.8 s (full `_BigWorld`) in `RememberPoseAndTiles` against 7 ms in `RememberSerializedState`. The
+detailed outline (`TerrainOutlineDetail.BuildDetailedOutline`, ~21 ms a plateau, cached in memory only, so lost on every
+reload) was built just to find which tiles a plateau covers. Fix: OnEnable bounds the tiles from the Catmull-Rom smoothed
+control polygon (`TerrainOutlineDetail.BuildSmoothedControlPolygon`, 0.1 ms) plus 1.5 m; the detail stages reach 0.16 m
+past it at worst (280 outlines). The raw control polygon is not enough: Catmull-Rom overshoots a 40 m straight edge by
+4.6 m. `TerrainOutlineDetailTests.DetailedOutlineStaysWithinThePlateauTileBoundReach` pins it (it failed at 4.67 m against
+the first, raw-control-bounds version). Edits still re-remember from the exact outline.
+
+**P2 + SE1 (never white).** Entities in the Editor resolves a loaded tile's meshes and materials to the source assets
+(all 121 `TerrainMesh` sub-assets were resident with their asset paths), so after a domain reload the sweep unloaded
+them (`Unloading 695 unused Assets / (130.0 MB)`) and every tile re-read its `_Data.asset` YAML (up to 41 MB). A
+`DontUnloadUnusedAsset` mesh survived a reload with the same id (resolve 1.4 ms), but that flag on a persistent asset
+risks being written into its YAML, so SE1 holds the references from a `HideAndDontSave` ScriptableObject
+(`TerrainEditorGroundKeepAlive`) instead: verified to survive a reload with all 424 parts and to keep all 121 meshes
+resident (the post-reload sweep fell to 0.3 MB). `TerrainEditorGroundPreview` records each tile and strategic chunk's
+parts (mesh, material, sub-mesh, `LocalToWorld`) from its loaded entities via `SceneSection`, and draws them with
+`Graphics.RenderMesh` from `RenderPipelineManager.beginCameraRendering` until `SceneSystem.IsSceneLoaded` says the
+Entities scene is back. Captures `Captures/SeamlessEditor_2026-12-12/02` (Entities tiles) and `03` (held ground only,
+0 Entities tiles loaded) show the same ground, plateaus, cliffs, ponds and road; only the prop walls are missing, as SE-D2
+says.
+
+**P3 (Play).** With scene reload off, entering skips the scene load; leaving still loads `Temp/__Backupscenes/0.backup`
+(0.7 s), so Play-mode edits do not leak into edit mode. Smoke check: two consecutive Plays both had 15,583 entities, 13
+AI state machines and 28 scene roots. The one `NullReferenceException` (Rive `RiveCanvasRenderer.Start`) also fires
+with scene reload on and in earlier sessions.
+
+**P4 (workers).** With 8 workers every worker imported tiles (9-21 each), cold `_BigWorld` 158 s against 229 s with 2.
+Workers are not the bottleneck; restored to 2 per SE-D5. Per-tile import cost is the streaming spec's ES4.
+
+**P6.** Loading a tile's meshes from its `_Data.asset`: 41 MB tile 159 ms, 8 MB tile 23 ms, 1.3 MB tile 13 ms (warm OS
+cache). Moot for SE1, which records from the loaded entities and never loads assets itself.
+
+**SE4.** Re-running every project `[InitializeOnLoad]` static constructor with a stopwatch: 28 classes, 2 ms total, none
+over 0.2 s. Nothing to make lazy.
