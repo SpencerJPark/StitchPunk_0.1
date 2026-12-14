@@ -1,5 +1,5 @@
 ---
-title: Verify — Camp Loop Phases 1–6
+title: Verify — Camp Loop Phases 1–7
 status: active
 created: 2026-10-13
 updated: 2026-12-14
@@ -100,6 +100,16 @@ Every on-screen item below is unverified. The old ticks were for the deleted `Ca
 - [ ] Dead raiders can be field-revived or hauled for Bodies, like camp bandits.
 - [ ] Not saved: after a load the raid countdown restarts from `firstRaidDelaySeconds`.
 
+**Rival engineer (Phase 7)** (code proven by fixtures, see the spec's §13; the checks below are unplayed. Owner first: the rival station, its zombie type and an engineer unit must be placed, and two of them need assets that do not exist yet.)
+- [ ] **Needs placing:** in the subscene that holds the caravan, add a GameObject with `RivalWorkstationAuthoring`, a placeholder mesh and a physics collider (the right-click order ray must hit it), about 60 m or more from where you post up. Its `zombieUnitType` (default `MaleRotter`) must be in `_UnitLibrary` with a brain that has an attack. For a quick test set `firstWaveDelaySeconds` to 10, `secondsBetweenWaves` to 30 and `startingBudget` to 6.
+- [ ] **Needs an engineer unit (asset not made):** no human Rottens unit exists. Make one (for example a `RivalEngineer` UnitSO on the citizen body, faction Rottens so its zombies leave it alone, a brain with Flee and one attack), place an instance next to the rival station, and give it `RivalEngineerAuthoring` (Rival Station = the station) and `GuardPostAuthoring` (Camp = the station) so it stays home. Bravery decides its choice when the station falls: under 0.65 it flees, 0.65 or more it fights. Make two copies, one each way, to see both.
+- [ ] With the caravan posted up, after `firstWaveDelaySeconds` the console logs `[Raid] 3 raiders spawned.` and three zombies appear in a row at the rival station (its `summonSpawnPoint`, default 2 m in front). They walk to the caravan and swing at it; its `Health.healthAmount` goes down. They ignore you and your minions unless you come within 4 m (`zombieDefendWithinMetres`).
+- [ ] The budget limits waves: in the Entities window, the rival station's `RivalWorkstation.budget` drops by `zombieCost` per zombie and climbs back at `budgetPerSecond` up to `budgetCap`. With the budget short, a wave sends fewer zombies; with nothing left, the wave waits (`secondsUntilNextWave` sits at 0) and goes out as soon as one zombie is affordable.
+- [ ] While the caravan is broken, or no station exists, no rival wave comes (the budget still refills).
+- [ ] Select minions, right-click the rival station: they attack it (console `[MinionOrder] Unit … -> Attack …`) and its `Health.healthAmount` goes down. Right-clicking your own caravan does not order an attack.
+- [ ] At 0 HP the rival station sends no more waves, and nothing else happens to it (no ruin visual, no lose screen, no reward; see Known gaps). With AI logging on, the engineer logs `[RivalEngineer] Entity … lost its station: flee 1` or `flee 0`. A coward runs from you; a brave one walks to you and attacks. Either can be killed. Neither walks back to the ruin.
+- [ ] Not saved: after a load the rival's budget, countdown and the engineer's choice reset to their baked values.
+
 ## Feel questions (your call)
 
 - [ ] Do the starting numbers feel right (5 summons' worth of scrap, 3 rounds)?
@@ -108,7 +118,8 @@ Every on-screen item below is unverified. The old ticks were for the deleted `Ca
 
 ## Known gaps (by design or deferred)
 
-- Raids are Phase 6. They are not built, and wait on an owner build-or-drop call. Nothing damages the caravan except bandits, so use the inspector to test losing it.
+- Raids (Phase 6) and the rival engineer (Phase 7) are built in code but not placed in any scene.
+- Destroying the rival station gives no reward, leaves no ruin, and the engineer cannot be recruited: the specs do not say, so nothing was built (owner question).
 - Player knockout is gone, replaced by hearts and death (PC-D4, commit 37f8f4b9).
 - No TerrainWorld camp, scrap pile or caravan placed yet (see Before you start).
 - Workstation state save: no `IPersist` component on any workstation type was found in `Assets/_Scripts` (the `IPersist` types live in Player, Population, Resource and Save components). The old "workstation not saved" line is treated as unconfirmed, so check by saving and loading.
