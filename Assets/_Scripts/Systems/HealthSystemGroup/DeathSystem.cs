@@ -134,7 +134,7 @@ public partial struct DeathJob : IJobEntity
         if (aStarFollowerLookup.HasComponent(entity))
             aStarFollowerLookup.SetComponentEnabled(entity, false);
         hordeMembershipEnabled.ValueRW = false;
-        // Ragdoll2DSystem drives the corpse from here.
+        // The toolkit ragdoll (RagdollLaunchInitSystem enables RagdollActor) drives the corpse from here.
         movementEnabled.ValueRW        = false;
         gravityEnabled.ValueRW         = false;
 

@@ -32,7 +32,7 @@ public enum UnitPartId : short
 
 // Role flags carried per BodyPart entry so the root buffer describes each part's capabilities
 // without a separate lookup. HasQuad = renders (has ImageIndex/pose); DesignSlot = randomizable
-// shape; RagdollJoint = a bend pivot that gets Ragdoll2DJoint; ItemSocket = an equip attach point.
+// shape; ItemSocket = an equip attach point. (Bit 2 was RagdollJoint, dropped with Ragdoll2D; ragdoll bodies live on the rig now.)
 [Flags]
 public enum BodyPartFlags : byte
 {

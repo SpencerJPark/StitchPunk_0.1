@@ -8,7 +8,7 @@ using Unity.Mathematics;
 // (CharacterPalette) through the PartLibrary blob grid, and fans the results to the child quads on
 // spawn. Runs after MinionRestoreApplySystem (so a restored minion's saved shapes/palette win over
 // the fresh roll) and before SpawnInitCleanupSystem (which disables NewlySpawned). Writes child
-// entities via ComponentLookup on the main thread — mirrors Ragdoll2DSpawnInitSystem. Never .Run().
+// entities via ComponentLookup on the main thread — same main-thread lookup pattern as the other spawn-init systems. Never .Run().
 [BurstCompile]
 [UpdateInGroup(typeof(SpawnInitSystemGroup))]
 [UpdateAfter(typeof(MinionRestoreApplySystem))]

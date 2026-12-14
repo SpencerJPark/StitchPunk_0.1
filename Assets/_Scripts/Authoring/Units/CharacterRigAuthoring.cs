@@ -4,8 +4,8 @@ using Unity.Collections;
 using Unity.Entities;
 using UnityEngine;
 
-// Root of a character rig. Replaces AnimatorAuthoring + Ragdoll2DAuthoring (root config) +
-// DesignAuthoring in a single component on the body root:
+// Root of a character rig. Replaced the old AnimatorAuthoring + DesignAuthoring pair (ragdoll root config is the toolkit's now) in
+// a single component on the body root:
 //   • design state on a linked design entity (PersistedDesign, CharacterPalette, payload, RandomTagOption); root keeps
 //     RandomizeDesign + ChangeDesignRequest flag + UnitDesignRef,
 //   • an empty BodyPart buffer that CharacterRigBakingSystem / BodyPartInitSystem fill from descendants.

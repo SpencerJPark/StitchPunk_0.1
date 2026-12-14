@@ -1,7 +1,7 @@
 using Unity.Collections;
 using Unity.Entities;
 
-// Design-only per-part config, baked by PartLibraryBakingSystem; ragdoll config lives elsewhere (RagdollJointAuthoring).
+// Design-only per-part config, baked by PartLibraryBakingSystem; ragdoll config lives on the toolkit rig's ragdoll bodies.
 // The character rolls one tag per group (CharacterPalette.groups); a part uses the designs matching that tag plus empty-tag designs.
 // Entities carry only a UnitPartId index into `parts`.
 

@@ -12,8 +12,9 @@ public struct CorpseCells : IComponentData
     public NativeParallelMultiHashMap<int2, float> map;
 }
 
-// Rebuilt every frame from settled corpses (Sleeping flag), so revive/despawn needs no bookkeeping.
-// Position registry only: no landing-height hack, real ragdoll colliders should stack corpses.
+// Rebuilt every frame from settled corpses (Sleeping or RagdollFrozen), so revive/despawn needs no bookkeeping.
+// Position registry only. The toolkit ragdoll has no cross-actor collision, so corpses pass through
+// each other; any stacking needs a future reader of this map (none exists yet).
 // Main-thread rebuild is fine, settled corpses cap out in the low hundreds.
 [UpdateInGroup(typeof(GameManagerSystemGroup))]
 public partial class CorpseCellSystem : SystemBase

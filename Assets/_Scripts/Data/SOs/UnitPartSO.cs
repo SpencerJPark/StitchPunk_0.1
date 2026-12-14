@@ -6,7 +6,7 @@ using UnityEngine;
 // Static DESIGN config for one interchangeable part KIND (e.g. HumanHead, HumanArmLower). Baked into
 // the enum-indexed PartLibrary blob by PartLibraryBakingSystem; entities never read the SO at
 // runtime. One asset per UnitPartId. Purely descriptive and design-only: ragdoll/physics lives on
-// the joint empties (RagdollJointAuthoring + RagdollJointSO), and WHAT a random spawn may roll is
+// the toolkit rig's ragdoll bodies (the old RagdollJointAuthoring is gone), and WHAT a random spawn may roll is
 // decided by authoring (CharacterRigAuthoring.randomTags), not here.
 //
 // The part belongs to a shape-tag `group` (free text — e.g. "Skin", "Hair", or empty for none) and
