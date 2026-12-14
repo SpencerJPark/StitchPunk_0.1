@@ -114,7 +114,7 @@ Material:
     - _ADDITIONAL_LIGHT_SHADOWS: 0
     - _AddPrecomputedVelocity: 0
     - _AlphaClip: 1
-    - _AlphaToMask: 0
+    - _AlphaToMask: 1
     - _AngleSwitch: 0
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
