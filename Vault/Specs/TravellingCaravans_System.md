@@ -203,9 +203,9 @@ Each phase ends with the compile gate, its fixtures, and a watched run in `Carav
 
 ## 9. Open decisions
 
-- [ ] **NC-Q1** Is NC-D7's reading of "run off the road" right (forced only), or should the player be able to shove a wagon off the road by ramming it? The drive model is kinematic, so a shove would be new work. ← DECISION
-- [ ] **NC-Q2** Cargo: should a wagon carry loot, and how is it taken (walk-up prompt, or it joins your ledger when you take the wagon)? Not in v1. ← DECISION
+- [x] **NC-Q1** Is NC-D7's reading of "run off the road" right (forced only), or should the player be able to shove a wagon off the road by ramming it? The drive model is kinematic, so a shove would be new work. **Answered (section 0, answer 2): forced only.** No shove.
+- [x] **NC-Q2** Cargo: should a wagon carry loot, and how is it taken (walk-up prompt, or it joins your ledger when you take the wagon)? Not in v1. **Answered (section 0, answer 5): yes, `CaravanCargo` on every wagon; *Steal the cargo* in the panel, or E on a wagon its crew have left, moves it to the player's ledger. Drive only, no workstation.** Restocks at town and city stops (`CaravanCargoRestockSystem`, 2026-12-14).
 - [ ] **NC-Q3** May the player throw a living driver off the seat, or only take an empty wagon (NC-D10)? ← DECISION
-- [ ] **NC-Q4** Who else rides: bandit wagons, guard patrols, traders tied into Trade orders? v1 is neutral travellers only. ← DECISION
+- [x] **NC-Q4** Who else rides: bandit wagons, guard patrols, traders tied into Trade orders? v1 is neutral travellers only. **Answered (section 0, answer 1): a mix of traders, travellers and bandits (`CaravanCrewKind`).** Guard patrols and Trade-order traders were not asked for.
 - [ ] **NC-Q5** Frame cost. If the measured sync points in Phase 1 cost more than 0.1 ms with six wagons, the options are a job-based drive for NPC wagons or fewer wagons near the player. Owner's call once there is a number. ← DECISION
 - [ ] **NC-Q6** The look of the stop-zone tool (Phase 6) and whether camp zones should also serve the player. ← DECISION
