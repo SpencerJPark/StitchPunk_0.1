@@ -1,6 +1,6 @@
 # Zombie Conversion System — Design Spec
 
-> **Status:** 🔨 **phase 1 built 2026-09-04** — `ZombifyRequest` + `ZombifySystem` + both v1 triggers (debug menu, narrative `ZombifyAction`) landed. **C# compiles green** — the Editor (busy on another session) recompiled all six touched assemblies at 17:44 on 2026-09-04 with no `error CS` from these files, read out of `Logs/Editor.log`. One Burst error was found and fixed there (`BC1016`, string → `FixedString` inside the job — see [[Gotchas]]), and the next recompile came back clean. ⚠ **NOT rebaked, NOT play-tested.** The gate + play pass is the checklist at [`../Verification/verify-zombieconversion.md`](../Verification/verify-zombieconversion.md). Phase 2 (zombie palette/tag assets) is an owner art task; phases 3–4 deferred, see §11.
+> **Status:** 🔨 checked 2026-12-14: Phase 1 built (`ZombifyRequest`, `ZombifySystem`, debug and narrative triggers), not play-tested (`Verification/verify-zombieconversion.md`, 0 of 19). Phase 2 (zombie skin assets) is an owner art task, unconfirmed. Phase 3 is optional and not built. Phase 4 (bite conversion) not built; waits on the owner's call in §9.4.
 > Both halves it composes already existed: `SwapBrainRequest` (`SwapBrainSystem`, from Brain Control Split) and `ChangeDesignRequest` (from the CharacterRig/ColorPalette work — `CharacterRigAuthoring.cs:114`).
 > **Raw source:** [`../Claude/Code_Audit_2026-07.md`](../Claude/Code_Audit_2026-07.md) item #5 — "the vertical-slice payoff of everything just built, and it's nearly free now"
 

@@ -1,0 +1,123 @@
+---
+title: Partly built cleanup (run spec)
+created: 2026-12-14
+area: run
+status: written 2026-12-14 with the owner away, not started. Wave 1 can start once the preflight in section 2 is clean. Wave 2 tracks wait for the owner answers in section 5.
+---
+
+# Partly built cleanup (run spec)
+
+One run that finishes the leftover work of every spec that was found partly built on 2026-12-14. The triage that produced this
+list checked each spec's status line against the code; those corrected status lines are the starting state, so read them, not
+older notes.
+
+Source specs (each keeps its own detail; this file only cuts and orders the work):
+
+| Source spec | State on 2026-12-14 |
+|---|---|
+| `Specs/TravellingCaravans_System.md` | Phases 0–4 and 6 built, Phase 5 half built, Phase 7 not built |
+| `Specs/CampLoop_System.md` | Phases 0–5 built, verify file stale, Phases 6–7 not built |
+| `Specs/ZombieConversion_System.md` | Phase 1 built, Phase 4 waits on §9.4 |
+| `Specs/RagdollTuning_System.md` | T0–T3 built, T8 docs and T9 suites outstanding |
+| `Specs/CharacterRigHardening_System.md` | Items 2, 3, 5, 6 built; item 1 not done; item 4 undecided |
+| `Verification/AnimationToolkitMigration_System.md` | Code complete; stale comments and a verify file left |
+| `Specs/BigWorldTest_System.md` | Phase 0 done; Phases 1, 2, 5, 6 wait on BW-Q1 and BW-Q4 |
+| `Specs/MainThreadFrameTime_System.md` | Phases 0, 1, 3 kept; Phases 4 and 6 wait on a worth-it call |
+
+## 1. How the run works
+
+- Run it with **`/worktree-run`**. Each track in section 3 or 5 is one spec-lead in its own git worktree. The spec id is the
+  track id (`pbc-tc`, `pbc-cl` and so on) and the spec path is this file; the lead reads only its own track row and the source
+  spec sections that row names.
+- **Models are already chosen**, so the skill's model questions are answered by the table: the lead model is in the Lead column,
+  and workers are always `sonnet`. Opus leads the tracks that add systems or need design judgment; Sonnet leads the tracks that
+  are fixtures and docs. `Explore` with `model: haiku` is fine for greps and inventories.
+- Leads follow `.claude/agents/spec-lead.md`, CLAUDE.md's brief checklist and `Vault/Code/RULES.md`. On top of that, for this run:
+  - Before editing a folder, read its `Vault/Code/` note. After adding a system or solving a non-obvious problem, update it.
+  - Every `.cs` change passes `python Tools/devloop/devloop.py gate <assembly>` and `devloop.py lint` before the lead asks for a gate.
+  - Fixtures are PlayMode with a manual `World`, and each one must fail when the fix is reverted, or it is deleted (CLAUDE.md, Tests).
+  - New systems go in `SystemGroups.cs` order with `[UpdateInGroup]`; no per-system scene gating.
+  - When a track finishes, the lead rewrites the source spec's status line and appends to its build log.
+  - A lead **stops** at anything that needs the owner's eyes or an owner decision and reports it; it does not pick a default
+    that this file does not already give.
+- Editor gates go through the Worktree Toolkit broker, one at a time, since there is one Editor. No agent calls Unity MCP.
+- Nothing merges without the owner's word (`worktree-run`, Never).
+
+## 2. Preflight (director, before spawning)
+
+1. `python Packages/com.worktreetoolkit/Tools~/worktree.py doctor --json` must show no stage blockers. On 2026-12-14 it showed:
+   - The 2026-12-14 triage edits in `Vault/` (uncommitted). Commit them first, Vault paths only.
+   - The owner's own work: `Assets/Lucas/` (staged) and six materials under `Assets/Materials/Objects/` (modified). **Ask the owner**
+     whether to commit, stash or leave these. Do not commit or discard them unasked.
+2. Broker alive and hooks installed (both true on 2026-12-14).
+3. The Editor is open on the stage with a clean console.
+
+## 3. Wave 1: tracks that need no owner input (run in parallel)
+
+| Track | Lead | Work | Source sections | Done when |
+|---|---|---|---|---|
+| **pbc-tc** Caravans far world | opus | **TC-1** Save and load: `TravellingCaravanSnapshot` as a fixed list (IPersist holds no buffers or entities), registered with the save layer, restored on load. **TC-2** Population upkeep: keep the far-wagon count in the owner's 5–10 band (§0 answer 6) by spawning and retiring off-screen wagons. **TC-3** Cargo restock at town stops (§0 answer 5). **TC-4** Tick NC-Q1, Q2 and Q4 in §9 against the §0 answers (docs). | TravellingCaravans §0, §4, §5, §7 Phase 5, §9; `Verification/SaveAndTitle_System.md` §10 for how the progress layer saves | Fixtures: a snapshot round-trips N caravans with their cargo and itinerary position; upkeep holds the band when wagons are destroyed; restock refills an emptied wagon at a town stop. Gate green. |
+| **pbc-cl** Camp Loop truth | opus | **CL-1** The two missing Phase 5 fixtures: clearing a camp, and the player knockout. **CL-2** Rewrite `Verification/verify-camp-loop.md` for the station inside the caravan and `TerrainWorld.unity` (the CampLoop scenes were deleted in `4d6c660b`); add checks for Phases 3–5, which have none. **CL-3** Mark the two Phase 3 ← DECISION items in §8 as settled by `5812fc85` (record what that commit chose: its message says number-key assignment and a Space/Tab squad swap). | CampLoop §8, §10, §13; `BanditCampSystem.cs`, `BanditCampSystemTests.cs` | Both fixtures fail on revert. The verify file names only scenes and keys that exist. |
+| **pbc-zc** Zombie fixture | sonnet | **ZC-1** A PlayMode fixture for `ZombifySystem`: target resolution and the in-flight design-swap defer. | ZombieConversion §5, §10, §11 | Fails on revert. Gate green. |
+| **pbc-docs** Animation and rig truth pass | sonnet | **AM-1** Fix the stale `Ragdoll2D` comments in `DeathSystem.cs`, `CharacterRigAuthoring.cs`, `PartEnums.cs` (also the dropped `RagdollJoint` flag note), `DesignApplySystem.cs`. **AM-2** Check `DOTSTestScene.unity` for a leftover `AnimationLibraryAuthoring` (report it; do not edit the scene). **AM-3** Write `Verification/verify-animationtoolkitmigration.md` from AnimationToolkitMigration §10. **RT-1** Ragdoll T8 docs truth pass (`CorpseCellSystem.cs` header, mark `verify-ragdoll2d.md` superseded, the ragdoll lines in `Gotchas.md` and `Systems_Animation.md`). **RH-1** Rig Hardening item 1: rewrite `Verification/verify-characterrig.md` for the tag-driven `PartTagRange` / `CharacterPalette` model, and confirm items 2, 3, 5, 6 exist in code. | AnimationToolkitMigration §10; RagdollTuning §5 T8; CharacterRigHardening §2 | Comments only in `.cs` files (gate still run). Every check in the new or rewritten verify files names a scene, key or field that exists. |
+
+**After Wave 1 merges, the director** runs the Ragdoll T9 full suites (EditMode and PlayMode through Unity MCP) and records the
+counts in RagdollTuning §7. T5 re-sample (does a corpse reach `Sleeping` now that the toolkit has `maxAwakeSeconds`?) is a Play-mode
+read the director can do through Unity MCP with the Editor unfocused (CLAUDE.md, Environment); record the result in RagdollTuning §7.
+
+### Where tracks can collide
+
+- `SystemGroups.cs`: pbc-tc adds systems. If another track also touches it, merge pbc-tc first and rebase the other.
+- The save layer (`Systems/SaveSystemGroup/`, `PersistRegistry.cs`): pbc-tc only.
+- `Vault/Code/Gotchas.md` and `Systems_Animation.md`: pbc-docs only. Other tracks add their notes to their own folder's note.
+- Merge order: pbc-docs, pbc-zc, pbc-cl, pbc-tc (smallest first, so the big one rebases once).
+
+## 4. Wave 2: tracks that start only after the owner answers section 5
+
+| Track | Lead | Work | Blocked on |
+|---|---|---|---|
+| **pbc-cl67** Raid and rival engineer | opus | CampLoop Phase 6 (timed raid on the caravan's station; the station takes damage) and Phase 7 (enemy workstation with an AI summon loop; destroying it sends its engineer into Flee or Fight). Sketch in CampLoop §8. Needs a verify section and fixtures per phase. | Q-CL |
+| **pbc-zc4** Bite conversion | opus | ZombieConversion Phase 4 per the owner's §9.4 answer, without breaking the corpse-revive path. | Q-ZC |
+| **pbc-bw** World edge | opus | BigWorldTest Phases 1 and 2: world shape, `TerrainWorldBounds`, sea, backdrop or island coast, camera limit, `BigWorldEdgeProbe` and proof 5.1. | Q-BW1, Q-BW4 |
+| **pbc-tc7** Caravans in a real world | opus | TravellingCaravans Phase 7, plus a reader for `CaravanItineraryOverride` or its removal. | Q-TC |
+| **pbc-rh4** Part id variants | sonnet | CharacterRigHardening item 4. | Q-RH |
+| **pbc-mt** Frame time leftovers | sonnet | MainThreadFrameTime Phase 4, then Phase 6 in batches of about 16 systems. Phase 6 touches almost every system file, so it runs **alone, after every other track has merged**. Each phase is kept only if the owner's benchmark moves. | Q-MT |
+
+## 5. Owner questions (answer inline; a track starts when its box is ticked)
+
+- [ ] **Q-CL** Camp Loop Phases 6–7 (raid on your station, rival engineer): build them, or drop them now that caravans, trade
+      and bandit caravans exist? *If built, Phase 6 first.*
+- [ ] **Q-ZC** (ZombieConversion §9.4) Does a zombie's killing blow convert the victim on the spot, or do kills stay on the
+      corpse-revive path? ZombieConversion §11 explains how the two paths collide.
+- [ ] **Q-BW1** (BW-Q1) How far may the camera pull out and tilt at the extreme? *Default: today's rig, as measured in BigWorldTest §9.*
+- [ ] **Q-BW4** (BW-Q4) Horizon as a ridge with a painted backdrop (BW-D5), or an island with sea all round?
+- [ ] **Q-TC** Caravans Phase 7: put them in `RandomWorld` or in the big world? And should `CaravanItineraryOverride` get a
+      reader (scripted routes) or be removed?
+- [ ] **Q-RH** (CharacterRigHardening item 4) What happens to the gendered `UnitPartId` values (`MaleHead` and the rest)? Decide
+      together with Direction_System §2.
+- [ ] **Q-MT** Frame time Phases 4 and 6: worth doing? The ledger says the remaining frame cost is per-unit job work, which
+      neither phase targets. *If no: mark Phases 2, 4, 5, 6 dead and archive the spec.*
+
+## 6. Wave 3: the owner's play pass
+
+Not agent work. When Waves 1 and 2 have merged, these verify files hold everything that needs the owner's eyes, in a suggested order:
+
+1. `verify-save-and-title.md` (0 of 18)
+2. `verify-camp-loop.md` (rewritten by pbc-cl)
+3. `verify-zombieconversion.md` (0 of 19)
+4. `verify-animationtoolkitmigration.md` (written by pbc-docs)
+5. `verify-directionsetspanel.md` (plus DirectionFacing's six-direction art proof)
+6. RagdollTuning T4, T6, T7, T10 (tuning and sign-off; check the target rig first, since the MaleCitizen profile was removed in `da3a2ed0`)
+7. TravellingCaravans §8 (becomes `verify-travelling-caravans.md`) and NC-Q5, the frame cost with six wagons driving
+
+## 7. Done when
+
+- Every Wave 1 track has merged with its gate green and its source spec's status line rewritten.
+- Every section 5 question is answered, and each Wave 2 track has merged or been dropped by that answer.
+- Each source spec has moved to `Verification/` (only play-test left) or `Archive/Specs/` (nothing left), per `Specs/README.md`.
+- This file moves to `Archive/Specs/` with a one-line result in its status.
+
+## 8. Log
+
+- 2026-12-14: written from the triage of ten partly built specs (eight read-only audits). Save, DirectionFacing and
+  AnimationToolkitMigration moved to `Verification/`; FrameTimePass2 and FrameTimePass3 archived.

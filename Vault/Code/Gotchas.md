@@ -234,7 +234,7 @@ Ragdoll is now `com.dotsanimationtoolkit`'s own real-physics ragdoll (`RagdollAc
 (`HealthSystemGroup`). The 2026-07 Ragdoll2D system (procedural pendulum flail, per-joint landing
 zones, a scripted Z-tilt) is deleted — its `ApplyPoseJob`-stomp ordering gotcha and the visual-child-Y
 open bug went with it; the toolkit is real Unity Physics box colliders with authored hinge limits, a
-different mechanism entirely. See `Vault/Specs/AnimationToolkitMigration_System.md`
+different mechanism entirely. See `Vault/Verification/AnimationToolkitMigration_System.md`
 §5 and `Packages/com.dotsanimationtoolkit/Documentation~/ragdoll.md` for how it actually works now.
 
 ### The CorpseCells map bypasses ECS dependency tracking

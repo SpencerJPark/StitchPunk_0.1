@@ -1,7 +1,7 @@
 # Save and Title: exact-moment saves, title menu, instant Continue
 
 > **Status:** ◐ built 2026-11-17 (Phases 1–5), awaiting the owner's play-test: [verify-save-and-title.md](verify-save-and-title.md). Phase 6 (Rive + backdrop) is unscheduled and becomes its own spec.
-> **Supersedes:** [`Save_System.md`](../Specs/Save_System.md) phases 4 to 6 (roadmap M2-6), and covers roadmap M7-7 (menus). Phases 1 to 3 of that spec stay as they are: they become the progress layer below.
+> **Supersedes:** [`Save_System.md`](Save_System.md) phases 4 to 6 (roadmap M2-6), and covers roadmap M7-7 (menus). Phases 1 to 3 of that spec stay as they are: they become the progress layer below.
 > **Execution:** the orchestrator (Opus) briefs, gates and observes. **Sonnet** workers and verifiers do the editing and reviewing, and **Haiku** does the greps and inventories. Section 3 says who does what.
 
 ## 0. What the owner asked for

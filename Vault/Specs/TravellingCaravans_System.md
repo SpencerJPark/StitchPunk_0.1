@@ -1,6 +1,6 @@
 # Travelling Caravans — NPC-driven caravans on the roads
 
-> Status: 🔨 Phases 0–4 and 6 built 2026-12-10, plus the owner's answers below (wagon kinds, cargo, trade, theft, abandon chance, town and camp on the loop). Checked in play in `TerrainWorld.unity` by entity state and captures; the owner has not driven it. Off-screen travel from Phase 5 is built too. **Not built:** the rest of Phase 5 (population upkeep, cargo restock, save), Phase 7 (the real world). Decision ids are `NC-D` (settled) and `NC-Q` (open).
+> Status: 🔨 checked against the code 2026-12-14: Phases 0–4 and 6 built, plus Phase 5's off-screen travel (2026-12-10); section-0 owner answers built except cargo restock; play-checked by entity state in `TerrainWorld.unity`, not driven by the owner. Not built: Phase 5 population upkeep, cargo restock and save (`TravellingCaravanSnapshot`), Phase 7 (real world). `CaravanItineraryOverride` is baked but unread. NC-Q5 unmeasured; NC-Q1, Q2 and Q4 are answered by section 0 but still open in section 9.
 >
 > Differences from the plan as built: no `Yielding` or `Abstract` phase (yielding is `CaravanYieldSystem` shortening the steer; off-screen is the `isOnUnloadedTile` flag); the seated driver is scaled through `LocalTransform.Scale`, not `StrategicSizeTag`; crew carry no `PoolOwner`; one traveller tint, not four; `CaravanItineraryOverride` is baked but nothing reads it yet. NC-Q5 (frame cost of the drive sync points with wagons driving) is not measured.
 

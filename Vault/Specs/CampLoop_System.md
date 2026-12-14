@@ -1,6 +1,6 @@
 # Camp Loop — Workstation, Summoning, Revival Rounds, Squads, Gathering, Enemies
 
-> **Status:** 🔨 Phases 0–2 built 2026-10-13 (play pass owed: `Verification/verify-camp-loop.md`); Phases 3–7 not started. Spec written 2026-10-13. Owner answered 15 questions in one session (CL-D1–CL-D15, §11); architecture calls made under the standing delegation (CL-A1–CL-A12). **Phases 1–2 authorized to build unattended**, no Play mode; phases 3–7 wait for the owner's play pass on 1–2.
+> **Status:** 🔨 checked against the code 2026-12-14: Phases 0–5 built in code (0–2 on 2026-10-13, 3 in `5812fc85`, 4 in `2e67a0e3`, 5 in `f5be28d3`). The CampLoop scenes were deleted (`4d6c660b`) and the workstation now lives in the caravan (`43ffc346`), so `Verification/verify-camp-loop.md` (2 of 64 ticked, Phases 1–2 only) is stale and needs a rewrite for `TerrainWorld.unity`. Play pass owed for 1–5. Phase 5 still lacks the camp-clear and knockout fixtures. Phases 6 (raid) and 7 (rival engineer) not started; owner to decide build or drop.
 > **Supersedes in part:** [`PlayerResource_System.md`](PlayerResource_System.md) becomes Phase 1 of this spec, with the amendments in §3. Read that spec for the ledger detail; this one only records what changed.
 > **Design source:** owner brief 2026-10-13 (below) + `Spencer/Design_Decisions.md` → RTS Mode, Caravan.
 

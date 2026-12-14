@@ -1,5 +1,5 @@
 ---
-status: SPEC written 2026-12-06 with the owner away. Phase 0 (build the world as the tools stand, measure) is DONE; its numbers are in section 9. Nothing else is built. Every `← DECISION` below was taken in place of an owner call and is listed again in section 10.
+status: checked 2026-12-14. Phase 0 DONE (section 9). The performance runs (`Archive/Specs/BigWorldPerformance_Run.md`, `FrameTimePass2_Run.md`) built the BW-D14 shadow cap, the BW-D8 unit fade (as `UnitBodyLodSystem`, not `UnitDetailTier`) and BW-D11 far props; BW-D12 mips dropped. NOT BUILT: world shape (Phase 1); sea, backdrop, bounds, camera limit and `BigWorldEdgeProbe` (Phase 2); the route-based and look proofs (Phase 5); the zoom-in pass (Phase 6). Blocked on BW-Q1 and BW-Q4.
 source: Raw/TenByTenWorld_ZoomTest_2026-12-06.md (the owner's words)
 builds on: Archive/Specs/TerrainWorkbench_Run_Ledger.md entry 11 (state of the terrain tools), Code/Terrain.md
 captures: Captures/BigWorldTest_<date>/NN_<what_it_shows>.png

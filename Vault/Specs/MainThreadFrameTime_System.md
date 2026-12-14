@@ -1,6 +1,6 @@
 ---
 title: Main Thread Frame Time
-status: Phases 0 and 1 built and kept; Phase 2 built, benchmarked and reverted 2026-12-08 (ledger entries 18 and 19); Phase 3 (fixed-step cap) built and kept with the body level of detail pass (ledger entry 20); Phases 4 to 6 not started
+status: checked against the code 2026-12-14. Phases 0, 1 and 3 built and kept; Phase 2 built then reverted 2026-12-08 (ledger entries 18 and 19); Phase 5 superseded (Frame Time Pass 3 built and reverted all seven wait fixes, ledger entry 29). Phases 4 (per-event scans) and 6 (idle-system attribute, zero applied) not started, and need an owner call on whether they are worth doing, since the ledger says the remaining cost is per-unit job work.
 created: 2026-12-08
 area: Performance, Movement, Physics, Systems
 ---

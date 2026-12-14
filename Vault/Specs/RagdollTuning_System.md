@@ -1,6 +1,6 @@
 # Ragdoll Bodies + Death Tuning — Design Spec (RG)
 
-> **Status:** 🔨 T0–T3 built 2026-09-07 (eleven bodies authored on `NewRig.asset`, `RagdollLaunch` baked on every unit, torque/mass fixes with a fixture); T5 machine-sampled — see §7. **⏸ T4 (preview limits), T7 (launch feel) and T10 are the owner's.** Delegated decisions in §6.
+> **Status:** 🔨 checked 2026-12-14: T0–T3 built (bodies, `RagdollLaunch` bake, torque/mass fixes). T8 docs pass and T9 suites outstanding (agent work). T4, T5 re-sample, T6, T7 and T10 are owner play-test and tuning. The 2026-09-07 never-sleeps finding is likely fixed by the toolkit's `maxAwakeSeconds` / `RagdollFreezeRule`, unconfirmed. Re-check the target rig before play-testing, since the MaleCitizen profile was removed in `da3a2ed0`.
 > **Executor:** one fresh Claude Sonnet session with no prior context. `Cutscene_Roadmap.md` §4 is
 > the execution protocol (read it first; substitute `RG-Tn:` for the commit prefix). Subagents may
 > take only tasks marked **[parallel-safe]** and never touch `mcp__UnityMCP__*`.

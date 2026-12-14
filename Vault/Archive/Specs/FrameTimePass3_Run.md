@@ -1,5 +1,7 @@
 # Frame Time Pass 3 (run spec)
 
+status: done 2026-12-10 (ledger entry 29 and the Pass 3b addendum); every change was measured and reverted; archived 2026-12-14.
+
 Written 2026-12-10 after ledger entry 28. One session directs; smaller agents do the reading and the edits.
 Results go in `BigWorldPerformance_Run_Ledger.md` as entry 29.
 

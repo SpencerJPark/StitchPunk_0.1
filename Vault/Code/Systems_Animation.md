@@ -11,7 +11,7 @@ hands to the package, and where the two meet in the frame. Full toolkit behavior
 package's own `Documentation~/` (start at `Packages/com.dotsanimationtoolkit/Documentation~/index.md`,
 and `Documentation~/actor-profiles.md` for the profile model this note builds on).
 
-See `Vault/Specs/AnimationToolkitMigration_System.md` for the migration history and
+See `Vault/Verification/AnimationToolkitMigration_System.md` for the migration history and
 `Vault/Specs/ActorProfileCutover_System.md` (G5) for the cutover onto
 `ActorProfileAsset` (locked 2026-09-07) — everything below is G5's outcome. Content lives in
 `MaleCitizen.profile.asset`, authored by

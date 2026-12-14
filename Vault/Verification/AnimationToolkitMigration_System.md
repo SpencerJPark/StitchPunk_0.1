@@ -1,6 +1,6 @@
 # Animation Toolkit Game Migration — Design Spec
 
-> **Status:** 🔨 building (2026-08-29) — phases 3–6 landed (vocabulary, command-seam cutover, seams + ragdoll adoption, legacy deletion + docs truth pass). C# compiles clean; Burst's in-process compiler cache is corrupted this session (survives disk-cache clears — needs an Editor restart) but the two flagged call sites were hand-verified against their declarations and are correct. Remaining: phase 2 (clip/rig authoring, owner) and phase 7 (verify, once phase 2 lands and a restarted Editor confirms Burst is clean). Two scene cleanup items need a human in the Editor — see the retire-time note below.
+> **Status:** ✓ checked 2026-12-14: code complete. Phases 3–6 landed 2026-08-29; the Phase 1 pilot was superseded by `ActorProfileCutover_System.md` (P1–P9); Phase 2 clip/rig authoring was done through the profile work; Phase 0 was waived. Remaining: stale `Ragdoll2D` comments (`DeathSystem.cs`, `CharacterRigAuthoring.cs`, `PartEnums.cs`, `DesignApplySystem.cs`), a `DOTSTestScene` leftover check, and the §10 owner play-test (Phase 7).
 > **Raw source:** [`../Claude/Systems_Gap_Audit_2026-08.md`](../Claude/Systems_Gap_Audit_2026-08.md) area 1
 > **Prerequisites:** the toolkit's own queue remainder (`Vault/Archive/AnimationToolkit/HANDOFF.md` §4 — Clip Editor run, Samples~ compile check, visual passes) and ideally the verification-baseline play session (audit area 7), since three open checklists cover exactly the systems this plan deletes.
 
