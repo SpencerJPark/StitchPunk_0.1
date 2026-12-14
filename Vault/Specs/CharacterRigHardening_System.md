@@ -1,6 +1,6 @@
 # CharacterRig Finish + Hardening — Design Spec
 
-> **Status:** ◐ checked 2026-12-14: items 1, 2, 3, 5 done. Item 1: `verify-characterrig.md` rewritten for the tag model (not yet run in the Editor, which is the close-out). Items 2, 3, 5 confirmed in code (`PartLibraryBakingSystem` warnings, `DesignApplyUtil.SetTag` guard, `DesignApplyUtilTests` with 11 tests). Item 6 is moot: `SortLayers` no longer exists. Item 4 (the `UnitPartId` Male* variant decision) still open, to be decided with Direction_System §2.
+> **Status:** ◐ checked 2026-12-14: items 1, 2, 3, 5 done. Item 1: `verify-characterrig.md` rewritten for the tag model (not yet run in the Editor, which is the close-out). Items 2, 3, 5 confirmed in code (`PartLibraryBakingSystem` warnings, `DesignApplyUtil.SetTag` guard, `DesignApplyUtilTests` with 11 tests). Item 6 is moot: `SortLayers` no longer exists. Item 4 built 2026-12-14 (pbc-rh4, option (b)): gate PASS, `PartIdentityTests` 2/2 and both revert mutants fail as expected. Needs rebake (`PartLibraryBakingSystem` BakingVersion 2).
 > **Raw source:** [`../Claude/Code_Audit_2026-07.md`](../Claude/Code_Audit_2026-07.md) item #1 — [in-flight]; "nothing below it should start until this closes."
 
 ---
@@ -42,3 +42,4 @@ Item 2: author a deliberate duplicate-id SO pair → bake warns; delete → clea
 ## Build log
 
 - **2026-12-14 (pbc-docs):** rewrote `Verification/verify-characterrig.md`; every field it names was grepped. Items 2, 3, 5 present in code; item 6's `SortLayers` method is gone.
+- **2026-12-14 (pbc-rh4):** item 4 built and proven: `UnitPartId` members renamed in place to body slots (ints unchanged), `UnitPartSO.variant` (`PartVariant`, default `Male`) baked to `PartDef.variant`. Editor compile clean, `PartIdentityTests` 2/2 pass, mutant ac5b6667 fails both tests. Needs rebake: `PartLibraryBakingSystem` `[BakingVersion]` 2. Follow-up: nothing reads `variant` yet and the blob is still keyed by `UnitPartId` alone, so a second variant SO for the same slot collides (duplicate warning, last-one-wins) until a (slot, variant) lookup is specced.
