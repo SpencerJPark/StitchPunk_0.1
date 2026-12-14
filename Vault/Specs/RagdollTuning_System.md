@@ -1,6 +1,6 @@
 # Ragdoll Bodies + Death Tuning — Design Spec (RG)
 
-> **Status:** 🔨 checked 2026-12-14: T0–T3 built (bodies, `RagdollLaunch` bake, torque/mass fixes). T8 docs pass and T9 suites outstanding (agent work). T4, T5 re-sample, T6, T7 and T10 are owner play-test and tuning. The 2026-09-07 never-sleeps finding is likely fixed by the toolkit's `maxAwakeSeconds` / `RagdollFreezeRule`, unconfirmed. Re-check the target rig before play-testing, since the MaleCitizen profile was removed in `da3a2ed0`.
+> **Status:** 🔨 checked 2026-12-14: T0–T3 built (bodies, `RagdollLaunch` bake, torque/mass fixes). T8 docs pass done 2026-12-14 (pbc-docs). T9 suites outstanding (director). T4, T5 re-sample, T6, T7 and T10 are owner play-test and tuning. The 2026-09-07 never-sleeps finding is likely fixed by the toolkit's `maxAwakeSeconds` / `RagdollFreezeRule`, unconfirmed. Re-check the target rig before play-testing, since the MaleCitizen profile was removed in `da3a2ed0`.
 > **Executor:** one fresh Claude Sonnet session with no prior context. `Cutscene_Roadmap.md` §4 is
 > the execution protocol (read it first; substitute `RG-Tn:` for the commit prefix). Subagents may
 > take only tasks marked **[parallel-safe]** and never touch `mcp__UnityMCP__*`.
@@ -211,7 +211,7 @@ box → commit that task alone (`RG-Tn: <what>`, stage paths explicitly, never `
   Watch each kind once. Record what each value looked like; leave the best guess in the assets for
   the owner's checkpoint.
 
-- [ ] **T8 — Truth pass on docs.** [parallel-safe] Rewrite `CorpseCellSystem`'s header: the
+- [x] **T8 — Truth pass on docs.** (done 2026-12-14) [parallel-safe] Rewrite `CorpseCellSystem`'s header: the
   registry is a position map; the toolkit ragdoll has no cross-actor collision and corpses pass
   through each other, so any stacking needs a future reader of this map. Same correction to
   `Gotchas.md` §"Corpse-stacking landing-height hack was dropped" and to `Systems_Animation.md`'s
@@ -288,3 +288,4 @@ box → commit that task alone (`RG-Tn: <what>`, stage paths explicitly, never `
   toolkit question to raise at T10, not a game bug. Base layer went back to Idle under the ragdoll as
   designed. Revive (T6) not exercised by machine: `ReviveRequestSystem` only revives a corpse whose
   `becomesUnitType` prefab exists and the death/revive animation seam landed after this sample.
+- **(T8, 2026-12-14, pbc-docs)** `CorpseCellSystem.cs` header now says the registry is a position map with no reader and corpses pass through each other (also counts `RagdollFrozen` as settled). `Gotchas.md`: the corpse-stacking entry replaced by "Corpses pass through each other", CorpseCells entry trimmed. `Systems_Animation.md` Ragdoll bullet corrected (bodies exist per the T0–T2 log). `verify-ragdoll2d.md` marked superseded. HANDOFF §7/§8 left alone as the spec says.

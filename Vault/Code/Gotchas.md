@@ -215,7 +215,7 @@ InvalidOperationException: Entity doesn't belong to the current authoring compon
 
 **Fix:** Write only config + entity refs to the root entity in the Baker. Use a `[WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]` system in `PostBakingSystemGroup` to distribute components to child entities after bake. See [[Authoring]] for the cross-entity baking pattern.
 
-See `RagdollJointAuthoring` + `CharacterRigBakingSystem` as the reference implementation.
+See `CharacterRigBakingSystem` as the reference implementation.
 
 ### Structural changes are not allowed during SystemAPI.Query iteration
 Calling `em.AddComponentData` or `em.AddComponent` inside a `foreach (... in SystemAPI.Query<>())` loop throws:
@@ -241,16 +241,14 @@ different mechanism entirely. See `Vault/Verification/AnimationToolkitMigration_
 `CorpseCells` hands a `NativeParallelMultiHashMap` through a singleton. `CorpseCellSystem` clears
 it each frame on the main thread — any job reading it MUST register via
 `CorpseCellSystem.AddJobHandleForReader`, or the clear races the read. Same pattern and reason as
-`DamageBusSystem.AddJobHandleForProducer`. (No current reader registers — the artificial corpse-stack
-landing-height hack that used to read it was dropped with Ragdoll2D; this stays live for whatever
-reads `CorpseCells` next.)
+`DamageBusSystem.AddJobHandleForProducer`. (No current reader registers; the registry is a position
+map only, rebuilt each frame from `Sleeping` or `RagdollFrozen` corpses.)
 
-### Corpse-stacking landing-height hack was dropped, not ported — verify stacking in play-test
-The old system needed an artificial per-cell landing-height raise because it wasn't real physics. The
-toolkit's ragdoll is real Unity Physics box colliders, which *should* stack corpses correctly through
-actual body-vs-body collision once self-collision groups are authored on the rig — but this is
-unverified (no rig exists yet). If corpses visibly clip into each other in play-test, that's the first
-place to look, not a regression to chase in the command seam.
+### Corpses pass through each other: the toolkit ragdoll has no cross-actor collision
+The landing-height hack was dropped with Ragdoll2D, and nothing replaces it: the toolkit's ragdoll bodies
+collide with the ground but not with other actors' bodies (RagdollTuning §2/T8), so piled corpses overlap.
+Any stacking needs a future reader of `CorpseCells`. Do not hunt for it in the command seam or the rig's
+self-collision settings; those are per actor.
 
 ### An animation name that isn't in the registry bakes to key 0 and the unit silently never plays it
 `UnitLibraryBakingSystem.ResolveAnimationKey` returns `0` for any `AnimationNameConvention` string

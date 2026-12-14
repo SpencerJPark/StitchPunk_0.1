@@ -1,6 +1,6 @@
 # Animation Toolkit Game Migration — Design Spec
 
-> **Status:** ✓ checked 2026-12-14: code complete. Phases 3–6 landed 2026-08-29; the Phase 1 pilot was superseded by `ActorProfileCutover_System.md` (P1–P9); Phase 2 clip/rig authoring was done through the profile work; Phase 0 was waived. Remaining: stale `Ragdoll2D` comments (`DeathSystem.cs`, `CharacterRigAuthoring.cs`, `PartEnums.cs`, `DesignApplySystem.cs`), a `DOTSTestScene` leftover check, and the §10 owner play-test (Phase 7).
+> **Status:** ✓ checked 2026-12-14: code complete, docs truth pass done (pbc-docs). Stale `Ragdoll2D` comments fixed in `DeathSystem.cs`, `CharacterRigAuthoring.cs`, `PartEnums.cs`, `DesignApplySystem.cs`; `DOTSTestScene.unity` holds no `AnimationLibraryAuthoring` (grepped by script GUID, 0 hits). Remaining: the §10 owner play-test, now written up as [`verify-animationtoolkitmigration.md`](verify-animationtoolkitmigration.md) (Phase 7).
 > **Raw source:** [`../Claude/Systems_Gap_Audit_2026-08.md`](../Claude/Systems_Gap_Audit_2026-08.md) area 1
 > **Prerequisites:** the toolkit's own queue remainder (`Vault/Archive/AnimationToolkit/HANDOFF.md` §4 — Clip Editor run, Samples~ compile check, visual passes) and ideally the verification-baseline play session (audit area 7), since three open checklists cover exactly the systems this plan deletes.
 
@@ -170,3 +170,7 @@ All in `DOTSTestScene` + `Game.unity`, owner's eyes required:
 - [x] §7 — Billboard: Y-axis upright (mode 2); no camera-forward writer needed this pass.
 - [x] §9 — Branch: `animation-toolkit-cutover` for phases 4–6, squashed on merge.
 - Not a decision, self-resolving: §9 phase-2 clip converter is built only if hand re-authoring the ~21 clips proves too slow in practice.
+
+## Build log
+
+- **2026-12-14 (pbc-docs):** AM-1 comment fixes (also `UnitPartSO.cs`, `PartLibraryBlob.cs` pointed at the deleted `RagdollJointAuthoring`; `PartLibraryBakingSystem.cs`'s copy left alone because `devloop lint` flags any baker edit without a `BakingVersion` bump). AM-2: no `AnimationLibraryAuthoring` GUID (`91f157b44dded1445bd5f51fe84445dd`) in `DOTSTestScene.unity` or any scene, prefab or asset, and no `AnimationLibrary.prefab` is tracked, so the §9 Phase 6 warning is stale. AM-3: wrote `verify-animationtoolkitmigration.md` from §10.

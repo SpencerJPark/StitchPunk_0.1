@@ -101,8 +101,11 @@ See `Vault/Verification/AnimationToolkitMigration_System.md` for the migration h
   bodies (`RagdollActor` present) — `RagdollReviveSystem` disabling `RagdollActor` on revive is the
   toolkit's own job (it restores the pose captured on enable exactly).
   `CorpseCellSystem` (`GameManagerSystemGroup`) rebuilds its spatial hash from `RagdollActor` +
-  `RagdollState.flags & RagdollStateFlags.Sleeping` — position registry only; verify actual
-  body-vs-body stacking in play-test before reintroducing any artificial landing-height hack.
+  `RagdollState.flags & RagdollStateFlags.Sleeping` (or `RagdollFrozen`) — a position registry only,
+  with no reader. The toolkit ragdoll has no cross-actor collision (bodies are XPBD, self-collision is
+  per actor), so corpses pass through each other; stacking needs a future reader of this map.
+  `NewRigRagdollAuthoring.AuthorBodies()` authored 11 ragdoll bodies on `NewRig.asset` (RagdollTuning §7,
+  2026-09-07; re-check the rig, not re-verified), so `ActorBaker` adds `RagdollActor` for rigs that use it; owner tuning is still open (T10).
 
 ## What left
 

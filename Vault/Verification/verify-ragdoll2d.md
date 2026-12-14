@@ -1,9 +1,11 @@
 ---
 title: Verify — Ragdoll2D Rework (3D flight + plane-space flail)
-status: active
+status: superseded
 created: 2026-07-09
 area: code
 ---
+
+> **SUPERSEDED (2026-12-14).** Ragdoll2D was deleted on 2026-08-29 (Animation Toolkit migration §5). Ragdoll is now the toolkit's `RagdollActor`/`RagdollLaunch`; verification lives in `Vault/Specs/RagdollTuning_System.md` (T10 owner checkpoint) and `Vault/Verification/verify-animationtoolkitmigration.md`. The steps below describe code that no longer exists; do not run them.
 
 ## Goal
 

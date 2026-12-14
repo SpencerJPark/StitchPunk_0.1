@@ -1,6 +1,6 @@
 # CharacterRig Finish + Hardening — Design Spec
 
-> **Status:** ◐ checked 2026-12-14: items 2, 3, 5 and 6 built (2026-07-03, not re-verified); item 1 (rewrite `verify-characterrig.md`, which still describes `ExplicitTable`/`StrideFormula`/`colorAxis`) not done; item 4 (the `UnitPartId` Male* variant decision) still open, to be decided with Direction_System §2.
+> **Status:** ◐ checked 2026-12-14: items 1, 2, 3, 5 done. Item 1: `verify-characterrig.md` rewritten for the tag model (not yet run in the Editor, which is the close-out). Items 2, 3, 5 confirmed in code (`PartLibraryBakingSystem` warnings, `DesignApplyUtil.SetTag` guard, `DesignApplyUtilTests` with 11 tests). Item 6 is moot: `SortLayers` no longer exists. Item 4 (the `UnitPartId` Male* variant decision) still open, to be decided with Direction_System §2.
 > **Raw source:** [`../Claude/Code_Audit_2026-07.md`](../Claude/Code_Audit_2026-07.md) item #1 — [in-flight]; "nothing below it should start until this closes."
 
 ---
@@ -16,7 +16,7 @@ Close out the partially-landed CharacterRig: stale verification doc, silent-fail
 
 ## 2. Work items (from the audit, execution order)
 
-1. **Rewrite `verify-characterrig.md` against the shipped tag model** — it still describes `ExplicitTable`/`StrideFormula`/`colorAxis` (the abandoned shape×color grid); the shipped design is tag-driven `PartTagRange` lists + `CharacterPalette` string groups. Rewrite the checklist **before** running verification or it chases fields that no longer exist.
+1. ✅ *(rewritten 2026-12-14; the shipped model is `UnitPartSO.group` + `PartDesign` tags baked to `PartDef`/`PartDesignDef`, `PartTagRange` is no longer a type)* **Rewrite `verify-characterrig.md` against the shipped tag model** — it still describes `ExplicitTable`/`StrideFormula`/`colorAxis` (the abandoned shape×color grid); the shipped design is tag-driven `PartTagRange` lists + `CharacterPalette` string groups. Rewrite the checklist **before** running verification or it chases fields that no longer exist.
 2. ✅ *(built 2026-07-03)* **Bake warnings in `PartLibraryBakingSystem.cs`:**
    - Duplicate `PartDefinitionSO.id` → currently last-one-wins silently → `Debug.LogWarning` naming both SOs.
    - `ToFixed` / `CopyFromTruncated` → tags > ~29 bytes can silently collide → log on truncation with the offending tag.
@@ -38,3 +38,7 @@ Item 2: author a deliberate duplicate-id SO pair → bake warns; delete → clea
 
 - [ ] §2.4 — PartDefId variant strategy (decide alongside Direction_System §2).
 - [ ] §2.2 — warn vs hard-fail on duplicate part ids (recommend warn, consistent with BehaviorBakeValidation's recommendation).
+
+## Build log
+
+- **2026-12-14 (pbc-docs):** rewrote `Verification/verify-characterrig.md`; every field it names was grepped. Items 2, 3, 5 present in code; item 6's `SortLayers` method is gone.
