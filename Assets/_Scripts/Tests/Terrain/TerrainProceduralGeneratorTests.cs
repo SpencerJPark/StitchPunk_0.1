@@ -196,6 +196,193 @@ namespace StitchPunk.Tests
             Assert.DoesNotThrow(() => HeightAt(12f, 34f));
         }
 
+        private const float BigWorldHalfExtentMetres = 550f;
+        private const float RidgeDepthMetres = 200f;
+
+        private static TerrainGenerationProfile CreateBigWorldEdgeProfile()
+        {
+            TerrainGenerationProfile bigWorldProfile = ScriptableObject.CreateInstance<TerrainGenerationProfile>();
+            bigWorldProfile.seed = 20261206;
+            bigWorldProfile.heightLayers.Clear();
+            bigWorldProfile.heightLayers.Add(new TerrainHeightLayer { frequencyPerMetre = 0.006f, amplitudeMetres = 7f, octaves = 3, lacunarity = 2f, gain = 0.45f });
+            bigWorldProfile.heightLayers.Add(new TerrainHeightLayer { frequencyPerMetre = 0.02f, amplitudeMetres = 1.2f, octaves = 2, lacunarity = 2f, gain = 0.5f });
+            bigWorldProfile.mountains = new System.Collections.Generic.List<TerrainMountainFeature>
+            {
+                new TerrainMountainFeature { startWorld = new Vector2(300f, -500f), endWorld = new Vector2(500f, -300f), radiusMetres = 150f, heightMetres = 40f }
+            };
+            bigWorldProfile.landMinWorld = new Vector2(-BigWorldHalfExtentMetres, -BigWorldHalfExtentMetres);
+            bigWorldProfile.landMaxWorld = new Vector2(BigWorldHalfExtentMetres, BigWorldHalfExtentMetres);
+            bigWorldProfile.coastFalloff = new TerrainCoastFalloff
+            {
+                enabled = true,
+                seaLevelMetres = -16f,
+                falloffWidthMetres = 150f,
+                seaFloorDepthMetres = 8f,
+                beachHalfHeightMetres = 1.5f,
+                seaOnSouthEdge = true,
+                seaOnEastEdge = true,
+                seaOnWestEdge = true,
+                seaOnNorthEdge = false
+            };
+            bigWorldProfile.horizonRidge = new TerrainHorizonRidge
+            {
+                enabled = true,
+                edge = TerrainWorldEdgeSide.North,
+                heightMetres = 70f,
+                depthTiles = 2,
+                wallWidthMetres = 40f
+            };
+            return bigWorldProfile;
+        }
+
+        [Test]
+        public void CoastFalloff_GroundAlongTheSouthEastAndWestEdgesIsUnderTheSeaAtEverySample()
+        {
+            TerrainGenerationProfile bigWorldProfile = CreateBigWorldEdgeProfile();
+            try
+            {
+                float seaLevel = bigWorldProfile.coastFalloff.seaLevelMetres;
+                float[] insetsMetres = { 0f, 20f };
+                for (int insetIndex = 0; insetIndex < insetsMetres.Length; insetIndex++)
+                {
+                    float inset = insetsMetres[insetIndex];
+                    for (float along = -BigWorldHalfExtentMetres; along <= BigWorldHalfExtentMetres; along += 10f)
+                    {
+                        AssertUnderTheSea(bigWorldProfile, along, -BigWorldHalfExtentMetres + inset, seaLevel);
+                    }
+                    for (float along = -BigWorldHalfExtentMetres; along <= 350f; along += 10f)
+                    {
+                        AssertUnderTheSea(bigWorldProfile, BigWorldHalfExtentMetres - inset, along, seaLevel);
+                        AssertUnderTheSea(bigWorldProfile, -BigWorldHalfExtentMetres + inset, along, seaLevel);
+                    }
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(bigWorldProfile);
+            }
+        }
+
+        private static void AssertUnderTheSea(TerrainGenerationProfile bigWorldProfile, float worldX, float worldZ, float seaLevel)
+        {
+            float height = TerrainProceduralGenerator.AnalyticHeightAt(bigWorldProfile, worldX, worldZ);
+            Assert.Less(height, seaLevel, "Ground at (" + worldX + ", " + worldZ + ") is " + height + " m, not under the sea at " + seaLevel + " m");
+        }
+
+        [Test]
+        public void CoastFalloff_LeavesTheLandInteriorUntouched()
+        {
+            TerrainGenerationProfile bigWorldProfile = CreateBigWorldEdgeProfile();
+            TerrainGenerationProfile plainProfile = CreateBigWorldEdgeProfile();
+            try
+            {
+                plainProfile.coastFalloff.enabled = false;
+                plainProfile.horizonRidge.enabled = false;
+                for (float worldX = -350f; worldX <= 350f; worldX += 175f)
+                {
+                    for (float worldZ = -350f; worldZ <= 300f; worldZ += 162.5f)
+                    {
+                        float expected = TerrainProceduralGenerator.AnalyticHeightAt(plainProfile, worldX, worldZ);
+                        float actual = TerrainProceduralGenerator.AnalyticHeightAt(bigWorldProfile, worldX, worldZ);
+                        Assert.AreEqual(expected, actual, 1e-4f, "Interior height changed at (" + worldX + ", " + worldZ + ")");
+                    }
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(bigWorldProfile);
+                UnityEngine.Object.DestroyImmediate(plainProfile);
+            }
+        }
+
+        [Test]
+        public void HorizonRidge_InnerFaceIsSteeperThanTheNavSlopeLimitAtEverySample()
+        {
+            TerrainGenerationProfile bigWorldProfile = CreateBigWorldEdgeProfile();
+            try
+            {
+                float navSlopeLimit = Mathf.Tan(45f * Mathf.Deg2Rad);
+                for (float worldX = -525f; worldX <= 525f; worldX += 25f)
+                {
+                    float largestSlope = 0f;
+                    for (float worldZ = BigWorldHalfExtentMetres - RidgeDepthMetres - 10f; worldZ <= BigWorldHalfExtentMetres; worldZ += 1f)
+                    {
+                        float heightNorth = TerrainProceduralGenerator.AnalyticHeightAt(bigWorldProfile, worldX, worldZ + 1f);
+                        float heightSouth = TerrainProceduralGenerator.AnalyticHeightAt(bigWorldProfile, worldX, worldZ - 1f);
+                        largestSlope = Mathf.Max(largestSlope, (heightNorth - heightSouth) / 2f);
+                    }
+                    Assert.Greater(largestSlope, navSlopeLimit, "Ridge face at x = " + worldX + " only reaches slope " + largestSlope);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(bigWorldProfile);
+            }
+        }
+
+        [Test]
+        public void HorizonRidge_CrestStandsWellAboveTheLand()
+        {
+            TerrainGenerationProfile bigWorldProfile = CreateBigWorldEdgeProfile();
+            TerrainGenerationProfile plainProfile = CreateBigWorldEdgeProfile();
+            try
+            {
+                plainProfile.horizonRidge.enabled = false;
+                float crestZ = BigWorldHalfExtentMetres - 60f;
+                float minimumRise = 0.85f * bigWorldProfile.horizonRidge.heightMetres - 0.01f;
+                for (float worldX = -525f; worldX <= 525f; worldX += 25f)
+                {
+                    float rise = TerrainProceduralGenerator.AnalyticHeightAt(bigWorldProfile, worldX, crestZ)
+                        - TerrainProceduralGenerator.AnalyticHeightAt(plainProfile, worldX, crestZ);
+                    Assert.GreaterOrEqual(rise, minimumRise, "Crest at x = " + worldX + " only stands " + rise + " m above the land");
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(bigWorldProfile);
+                UnityEngine.Object.DestroyImmediate(plainProfile);
+            }
+        }
+
+        [Test]
+        public void WorldEdge_AdjacentTilesStillShareTheirEdgeExactly()
+        {
+            TerrainGenerationProfile bigWorldProfile = CreateBigWorldEdgeProfile();
+            try
+            {
+                float[] ridgeSouthTile = GenerateTile(bigWorldProfile, new Vector2Int(5, 4));
+                float[] ridgeNorthTile = GenerateTile(bigWorldProfile, new Vector2Int(5, 5));
+                float[] coastWestTile = GenerateTile(bigWorldProfile, new Vector2Int(-5, -5));
+                float[] coastEastTile = GenerateTile(bigWorldProfile, new Vector2Int(-4, -5));
+
+                for (int sampleIndex = 0; sampleIndex < SamplesPerSide; sampleIndex++)
+                {
+                    Assert.AreEqual(ridgeSouthTile[100 * SamplesPerSide + sampleIndex], ridgeNorthTile[0 * SamplesPerSide + sampleIndex]);
+                    Assert.AreEqual(coastWestTile[sampleIndex * SamplesPerSide + 100], coastEastTile[sampleIndex * SamplesPerSide + 0]);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(bigWorldProfile);
+            }
+        }
+
+        [Test]
+        public void WorldEdge_DisabledByDefault_ProfileOutputIsUnchanged()
+        {
+            Assert.IsFalse(profile.coastFalloff.enabled);
+            Assert.IsFalse(profile.horizonRidge.enabled);
+            Assert.AreEqual(3.25f, TerrainProceduralGenerator.ApplyCoastFalloff(profile, 540f, -540f, 3.25f));
+            Assert.AreEqual(3.25f, TerrainProceduralGenerator.ApplyHorizonRidge(profile, 540f, -540f, 3.25f));
+        }
+
+        private static float[] GenerateTile(TerrainGenerationProfile tileProfile, Vector2Int tileCoordinate)
+        {
+            float[] heights = new float[TerrainTileData.HeightSampleCount];
+            TerrainProceduralGenerator.GenerateHeights(tileProfile, tileCoordinate, heights);
+            return heights;
+        }
+
         private float[] GenerateTile(Vector2Int tileCoordinate)
         {
             float[] heights = new float[TerrainTileData.HeightSampleCount];

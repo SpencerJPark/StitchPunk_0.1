@@ -1,5 +1,6 @@
 using Unity.Cinemachine;
 using Unity.Entities;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -28,6 +29,11 @@ public class StrategicRigDriver : MonoBehaviour
     // Built at runtime by StrategicRigRuntime; the first entry is the fallback for camera types that have no mix of their own.
     private StrategicZoomMix[] zoomMixes = new StrategicZoomMix[0];
     private Transform focusTarget;
+    private Transform[] zoomedOutFocusProxies = new Transform[0];
+    private CinemachineFollow[] zoomedOutFollows = new CinemachineFollow[0];
+    private bool hasFocusLimit;
+    private float2 focusLimitMinMetres;
+    private float2 focusLimitMaxMetres;
     [SerializeField] private StrategicZoomProfile zoomProfile;
     [SerializeField] private ScriptableRendererFeature tiltShiftFeature;
     [Tooltip("Edge-detect outline passes: fine at ground level, thick black borders from the miniature camera.")]
@@ -59,6 +65,61 @@ public class StrategicRigDriver : MonoBehaviour
         zoomProfile = profile;
         tiltShiftFeature = tiltShift;
         outlineFeaturesOffWhileZoomed = outlineFeatures;
+
+        zoomedOutFocusProxies = new Transform[zoomMixes.Length];
+        zoomedOutFollows = new CinemachineFollow[zoomMixes.Length];
+        for (int mixIndex = 0; mixIndex < zoomMixes.Length; mixIndex++)
+        {
+            GameObject proxyObject = new GameObject("StrategicFocusProxy_" + mixIndex);
+            proxyObject.hideFlags = HideFlags.DontSave;
+            proxyObject.transform.SetParent(transform, false);
+            zoomedOutFocusProxies[mixIndex] = proxyObject.transform;
+            if (zoomMixes[mixIndex].zoomedOutCamera != null)
+                zoomedOutFollows[mixIndex] = zoomMixes[mixIndex].zoomedOutCamera.GetComponent<CinemachineFollow>();
+        }
+    }
+
+    private void OnDestroy()
+    {
+        foreach (Transform proxy in zoomedOutFocusProxies)
+        {
+            if (proxy != null)
+                Destroy(proxy.gameObject);
+        }
+    }
+
+    public bool TryGetFocusLimit(out Vector2 focusMinMetres, out Vector2 focusMaxMetres)
+    {
+        focusMinMetres = new Vector2(focusLimitMinMetres.x, focusLimitMinMetres.y);
+        focusMaxMetres = new Vector2(focusLimitMaxMetres.x, focusLimitMaxMetres.y);
+        return hasFocusLimit;
+    }
+
+    // BigWorldTest BW-D6, computed from the live rig, no authored inset.
+    private void UpdateFocusLimit()
+    {
+        hasFocusLimit = false;
+        if (!TerrainWorldBoundsLookup.TryGetWorldBounds(out TerrainWorldBounds worldBounds))
+            return;
+
+        for (int mixIndex = 0; mixIndex < zoomMixes.Length; mixIndex++)
+        {
+            CinemachineFollow follow = zoomedOutFollows[mixIndex];
+            if (zoomMixes[mixIndex].zoomedOutCamera == null || follow == null)
+                continue;
+
+            float3 offset = (float3)follow.FollowOffset;
+            float verticalFieldOfView = zoomMixes[mixIndex].zoomedOutCamera.Lens.FieldOfView;
+            float farClip = zoomMixes[mixIndex].zoomedOutCamera.Lens.FarClipPlane;
+            float aspect = Camera.main != null ? Camera.main.aspect : 16f / 9f;
+            float4 footprint = StrategicFocusLimit.ComputeGroundFootprintExtents(offset, verticalFieldOfView, aspect, farClip);
+            // The sea sheet covers the far clip all round the camera.
+            float4 reach = StrategicFocusLimit.ComputeDrawnReachBeyondLand(worldBounds, farClip);
+            StrategicFocusLimit.TryComputeFocusRectangle(worldBounds.landMinMetres, worldBounds.landMaxMetres, reach, footprint,
+                out focusLimitMinMetres, out focusLimitMaxMetres);
+            hasFocusLimit = true;
+            return;
+        }
     }
 
     private void OnDisable()
@@ -81,6 +142,7 @@ public class StrategicRigDriver : MonoBehaviour
         float mix = StrategicZoomState.Mix01;
         int liveMixIndex = ResolveLiveMixIndex(out bool currentCameraHasItsOwnMix);
         UpdateTakeover(mix > 0.001f && !currentCameraHasItsOwnMix, liveMixIndex);
+        UpdateFocusLimit();
         ApplyMixingWeights(mix);
         if (liveMixIndex >= 0 && zoomMixes[liveMixIndex].closeCamera != null)
             focusTarget = zoomMixes[liveMixIndex].closeCamera.Follow;
@@ -208,8 +270,21 @@ public class StrategicRigDriver : MonoBehaviour
                 continue;
 
             // The close camera's target can be assigned after the rig is built (player spawn, boarding the caravan).
-            if (zoomMix.zoomedOutCamera.Follow != zoomMix.closeCamera.Follow)
-                zoomMix.zoomedOutCamera.Follow = zoomMix.closeCamera.Follow;
+            Transform realFocus = zoomMix.closeCamera.Follow;
+            Transform proxy = mixIndex < zoomedOutFocusProxies.Length ? zoomedOutFocusProxies[mixIndex] : null;
+            // Without world bounds the camera follows the real target directly, exactly as before the limit existed.
+            if (realFocus == null || proxy == null || !hasFocusLimit)
+            {
+                if (zoomMix.zoomedOutCamera.Follow != realFocus)
+                    zoomMix.zoomedOutCamera.Follow = realFocus;
+            }
+            else
+            {
+                Vector3 limitedPosition = StrategicFocusLimit.ClampFocus(realFocus.position, focusLimitMinMetres, focusLimitMaxMetres);
+                proxy.SetPositionAndRotation(limitedPosition, realFocus.rotation);
+                if (zoomMix.zoomedOutCamera.Follow != proxy)
+                    zoomMix.zoomedOutCamera.Follow = proxy;
+            }
 
             // Weight index is hierarchy order inside the mixing camera, not field order.
             int closeIndex = zoomMix.mixingCamera.ChildCameras.IndexOf(zoomMix.closeCamera);

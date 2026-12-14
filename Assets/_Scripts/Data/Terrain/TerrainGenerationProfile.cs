@@ -64,6 +64,37 @@ public struct TerrainRiverValley
     public Vector2 boundsMaxWorld;
 }
 
+public enum TerrainWorldEdgeSide { North, South, East, West }
+
+[System.Serializable]
+public struct TerrainCoastFalloff
+{
+    public bool enabled;
+    public float seaLevelMetres;
+    [Tooltip("Ground is pulled under the sea over this distance in from each sea edge.")]
+    public float falloffWidthMetres;
+    [Tooltip("Depth of the sea floor below sea level at the land's outer edge.")]
+    public float seaFloorDepthMetres;
+    [Tooltip("Height band either side of sea level that is flattened into a beach.")]
+    public float beachHalfHeightMetres;
+    public bool seaOnSouthEdge;
+    public bool seaOnEastEdge;
+    public bool seaOnWestEdge;
+    public bool seaOnNorthEdge;
+}
+
+[System.Serializable]
+public struct TerrainHorizonRidge
+{
+    public bool enabled;
+    public TerrainWorldEdgeSide edge;
+    [Tooltip("Added to the ground at the crest.")]
+    public float heightMetres;
+    public int depthTiles;
+    [Tooltip("The inner face rises over this distance; keep it under heightMetres so the face is a nav wall (over 45 degrees).")]
+    public float wallWidthMetres;
+}
+
 [CreateAssetMenu(menuName = "Stitch Punk/Terrain/Generation Profile", fileName = "TerrainGenerationProfile")]
 public class TerrainGenerationProfile : ScriptableObject
 {
@@ -107,6 +138,13 @@ public class TerrainGenerationProfile : ScriptableObject
 
     [Tooltip("Valleys cut for rivers, applied last. Lowers the ground to the bed; only a dip under the bed, on the valley floor, is filled.")]
     public List<TerrainRiverValley> riverValleys = new List<TerrainRiverValley>();
+
+    [Header("World edge (BigWorldTest; disabled = today's output)")]
+    [Tooltip("World XZ of the land's outer corners, set by the world builder.")]
+    public Vector2 landMinWorld;
+    public Vector2 landMaxWorld;
+    public TerrainCoastFalloff coastFalloff;
+    public TerrainHorizonRidge horizonRidge;
 
     [Header("Biomes")]
     [Tooltip("Empty = one biome everywhere, placed by the biome rules below (the old behaviour). Filled, the seed picks one per 100 m cell and each biome places its own ground.")]

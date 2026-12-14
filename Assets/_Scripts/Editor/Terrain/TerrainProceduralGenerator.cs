@@ -154,6 +154,10 @@ public static class TerrainProceduralGenerator
             }
         }
 
+        // After the flat areas so the coast wins over a flat area near the edge; before the valleys so a river still cuts its bed down to the sea.
+        height = ApplyCoastFalloff(profile, worldX, worldZ, height);
+        height = ApplyHorizonRidge(profile, worldX, worldZ, height);
+
         // After the flat areas: a valley's bed was measured on the finished ground, and a flat area's blend applied over it would tilt the bed uphill.
         if (profile.riverValleys != null)
         {
@@ -162,6 +166,61 @@ public static class TerrainProceduralGenerator
         }
 
         return height;
+    }
+
+    // Not clamped: negative means the point is outside the land on that edge.
+    public static float DistanceInFromEdge(TerrainGenerationProfile profile, TerrainWorldEdgeSide edge, float worldX, float worldZ)
+    {
+        switch (edge)
+        {
+            case TerrainWorldEdgeSide.South: return worldZ - profile.landMinWorld.y;
+            case TerrainWorldEdgeSide.North: return profile.landMaxWorld.y - worldZ;
+            case TerrainWorldEdgeSide.West: return worldX - profile.landMinWorld.x;
+            default: return profile.landMaxWorld.x - worldX;
+        }
+    }
+
+    public static float ApplyCoastFalloff(TerrainGenerationProfile profile, float worldX, float worldZ, float height)
+    {
+        TerrainCoastFalloff coast = profile.coastFalloff;
+        if (!coast.enabled || coast.falloffWidthMetres <= 0f) return height;
+        if (!coast.seaOnSouthEdge && !coast.seaOnEastEdge && !coast.seaOnWestEdge && !coast.seaOnNorthEdge) return height;
+
+        float distanceFromSea = float.MaxValue;
+        if (coast.seaOnSouthEdge) distanceFromSea = Mathf.Min(distanceFromSea, DistanceInFromEdge(profile, TerrainWorldEdgeSide.South, worldX, worldZ));
+        if (coast.seaOnEastEdge) distanceFromSea = Mathf.Min(distanceFromSea, DistanceInFromEdge(profile, TerrainWorldEdgeSide.East, worldX, worldZ));
+        if (coast.seaOnWestEdge) distanceFromSea = Mathf.Min(distanceFromSea, DistanceInFromEdge(profile, TerrainWorldEdgeSide.West, worldX, worldZ));
+        if (coast.seaOnNorthEdge) distanceFromSea = Mathf.Min(distanceFromSea, DistanceInFromEdge(profile, TerrainWorldEdgeSide.North, worldX, worldZ));
+        distanceFromSea = Mathf.Max(distanceFromSea, 0f);
+
+        float weight = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(distanceFromSea / coast.falloffWidthMetres));
+        float seaFloor = coast.seaLevelMetres - coast.seaFloorDepthMetres;
+        // Min so a valley already under the sea floor is never raised.
+        float lowered = Mathf.Min(height, Mathf.Lerp(seaFloor, height, weight));
+
+        float offsetFromSeaLevel = lowered - coast.seaLevelMetres;
+        if (coast.beachHalfHeightMetres > 0f && Mathf.Abs(offsetFromSeaLevel) < coast.beachHalfHeightMetres)
+        {
+            float ratio = Mathf.Abs(offsetFromSeaLevel) / coast.beachHalfHeightMetres;
+            lowered = coast.seaLevelMetres + offsetFromSeaLevel * (0.35f + 0.65f * ratio * ratio);
+        }
+        return lowered;
+    }
+
+    public static float ApplyHorizonRidge(TerrainGenerationProfile profile, float worldX, float worldZ, float height)
+    {
+        TerrainHorizonRidge ridge = profile.horizonRidge;
+        if (!ridge.enabled || ridge.depthTiles <= 0 || ridge.heightMetres <= 0f || ridge.wallWidthMetres <= 0f) return height;
+
+        float depthMetres = ridge.depthTiles * TileSizeMetres;
+        float inward = DistanceInFromEdge(profile, ridge.edge, worldX, worldZ);
+        float rise = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((depthMetres - inward) / ridge.wallWidthMetres));
+
+        bool edgeRunsAlongX = ridge.edge == TerrainWorldEdgeSide.North || ridge.edge == TerrainWorldEdgeSide.South;
+        float alongEdge = edgeRunsAlongX ? worldX : worldZ;
+        // Kept within 0.85..1 so the face stays steeper than the 45 degree nav wall limit.
+        float crestVariation = 0.85f + 0.15f * (0.5f + 0.5f * noise.snoise(new float2(alongEdge * 0.008f, 17.3f) + CreateSeedOffset(profile.seed)));
+        return height + ridge.heightMetres * crestVariation * rise;
     }
 
     private const float RiverValleyDipFillBlendMetres = 6f;
