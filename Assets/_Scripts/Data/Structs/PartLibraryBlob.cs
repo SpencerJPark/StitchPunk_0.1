@@ -30,6 +30,7 @@ public struct PartDesignDef
 public struct PartDef
 {
     public UnitPartId id;
+    public PartVariant variant;             // body type of this entry's art; no runtime reader selects on it yet
     public FixedString32Bytes group;        // shared shape-tag group this part follows ("Skin"/"Hair"/empty)
     public BlobArray<PartDesignDef> designs;
 

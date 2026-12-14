@@ -1,29 +1,41 @@
 using System;
 
 // Character-rig part identity + config enums. Feeds the PartLibrary blob (Data-Blob-Pointer pattern,
-// same shape as ItemType → ItemLibraryBlob). One PartDefId value per interchangeable part KIND — the
-// L/R instances of a limb share a kind (LowerLeftArm and LowerRightArm both point at MaleArmLower).
+// same shape as ItemType → ItemLibraryBlob). One UnitPartId value per interchangeable body SLOT — the
+// L/R instances of a limb share a slot (LowerLeftArm and LowerRightArm both point at ArmLower). The
+// body type (Male, Female, ...) is the separate PartVariant dimension. Unity serializes this enum as an
+// int: members are renamed in place, never inserted, removed or reordered.
 
 public enum UnitPartId : short
 {
     None,
-    MaleHead,
-    MaleTorso,
-    MaleArmUpper,
-    MaleArmLower,
-    MaleHand,
-    MaleLegUpper,
-    MaleLegLower,
-    MaleFoot,
-    MaleHair,
-    MaleMustache,
-    MaleRightEye,
-    MaleLeftEye,
-    MaleRightEyebrow,
-    MaleLeftEyebrow,
-    MaleMouth,
-    MaleNose,
-    MaleEar,
+    Head,
+    Torso,
+    ArmUpper,
+    ArmLower,
+    Hand,
+    LegUpper,
+    LegLower,
+    Foot,
+    Hair,
+    Mustache,
+    RightEye,
+    LeftEye,
+    RightEyebrow,
+    LeftEyebrow,
+    Mouth,
+    Nose,
+    Ear,
+}
+
+// Which body type a part's art belongs to. Authored on UnitPartSO.variant and baked onto PartDef.variant.
+// Male is the first value so every existing part asset keeps its meaning with no edit. Append-only.
+public enum PartVariant : byte
+{
+    Male,
+    Female,
+    Child,
+    Rotter,
 }
 
 // Palette groups are now free-text string tags (authored on PartDefinitionSO.group and stored per

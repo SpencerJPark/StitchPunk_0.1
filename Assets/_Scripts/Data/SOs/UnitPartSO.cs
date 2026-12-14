@@ -21,6 +21,10 @@ public class UnitPartSO : ScriptableObject
 {
     [SearchableEnum] public UnitPartId id;
 
+    [Tooltip("Body type this part's art belongs to. Male is the default, so parts authored before " +
+             "variants existed keep their meaning. Baked onto PartDef.variant; nothing selects on it yet.")]
+    public PartVariant variant = PartVariant.Male;
+
     [Header("Design")]
     [Tooltip("Shared palette group this part follows — free text, e.g. \"Skin\" or \"Hair\". " +
              "Every part with the same group name shares the character's rolled tag for that group. " +

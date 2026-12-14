@@ -3,7 +3,7 @@ using Unity.Entities;
 
 // Every UnitPartId slot gets a safe default so a missing SO never indexes out of range at runtime.
 // Design data only: ragdoll config bakes through RagdollJointAuthoring, never this blob.
-[BakingVersion("stitchpunk", 1)]
+[BakingVersion("stitchpunk", 2)]
 [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
 [UpdateInGroup(typeof(PostBakingSystemGroup))]
 public partial struct PartLibraryBakingSystem : ISystem
@@ -54,6 +54,7 @@ public partial struct PartLibraryBakingSystem : ISystem
 
             ref PartDef def = ref partsBuilder[slot];
             def.id    = partSO.id;
+            def.variant = partSO.variant;
             def.group = ToFixed(partSO.group, partSO.name, "group");
             def.viewOffsetSouthEast = partSO.viewOffsetSouthEast;
             def.viewOffsetNorthEast = partSO.viewOffsetNorthEast;

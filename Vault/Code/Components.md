@@ -176,7 +176,7 @@ are kept). Null prefab = no bar / no ring. `HitVisual` (float) and `SelectionCol
 
 ## CharacterRig registry (`Components/Units/BodyPartComponents.cs`)
 
-The unified per-part registry (CharacterRig refactor) — replaces `AnimatorTarget`, `DesignPart`/`DesignRange`, `Ragdoll2DJointRef`/`Zone`, and the equip-socket registry. Assembled at bake by `CharacterRigBakingSystem` and at spawn by `BodyPartInitSystem` (both from `BodyPartInfo` + `BaseParent`). Static per-part config lives in the `PartLibrary` blob; entities carry only a `PartDefId` index.
+The unified per-part registry (CharacterRig refactor) — replaces `AnimatorTarget`, `DesignPart`/`DesignRange`, `Ragdoll2DJointRef`/`Zone`, and the equip-socket registry. Assembled at bake by `CharacterRigBakingSystem` and at spawn by `BodyPartInitSystem` (both from `BodyPartInfo` + `BaseParent`). Static per-part config lives in the `PartLibrary` blob; entities carry only a `UnitPartId` index.
 
 ```
 BodyPart (buffer, capacity 32, on the root)   -- replaces AnimatorTarget
@@ -210,7 +210,7 @@ CharacterRigConfig      [BakingType] marker on the root (added by CharacterRigAu
 RagdollJointBakeData    [BakingType] per-joint override carrier (settleSpeedOverride, groundBufferOverride)
 ```
 
-Enums: `UnitPartId : short` (`Data/Enums/PartEnums.cs`, one per interchangeable part KIND, L/R share a kind), `[Flags] BodyPartFlags : byte` (same file), `ColorPaletteType : byte` (`Data/Enums/ColorEnums.cs`, palette identity = colour sharing group). ⚠ shape groups are free-text strings now (no `PaletteGroup` enum); the old `GridMode` design grid is gone (tag ranges).
+Enums: `UnitPartId : short` (`Data/Enums/PartEnums.cs`, one per body SLOT — `Head`, `Torso`, `ArmUpper`, … `Ear`, formerly `Male*`; values are serialized ints, never reorder; L/R share a slot) plus `PartVariant : byte` (`Male` default, `Female`, `Child`, `Rotter`; authored on `UnitPartSO.variant`, baked to `PartDef.variant`, no runtime reader yet), `[Flags] BodyPartFlags : byte` (same file), `ColorPaletteType : byte` (`Data/Enums/ColorEnums.cs`, palette identity = colour sharing group). ⚠ shape groups are free-text strings now (no `PaletteGroup` enum); the old `GridMode` design grid is gone (tag ranges).
 
 ---
 
@@ -436,7 +436,7 @@ CorpseCells (singleton, owned by CorpseCellSystem)
 - `Ragdoll2DConfig` + `Ragdoll2DLaunch` → **root body entity** (baked by `CharacterRigAuthoring`)
 - `Ragdoll2D` → **visual root child** (added disabled by `CharacterRigBakingSystem`)
 - `Ragdoll2DJoint` → **each joint pivot entity** (added disabled by `CharacterRigBakingSystem`; `settleSpeed` from override-or-blob, `segmentLength`/`weight` from the `PartDef`)
-- Joints are discovered at death/revive by walking the root's **`BodyPart` buffer** for `RagdollJoint`-flagged entries; **landing zones** come from the `PartLibrary` blob via each joint's `PartDefId` (no per-root zone buffer anymore). `Ragdoll2DJointRef`/`Ragdoll2DJointZone` are gone.
+- Joints are discovered at death/revive by walking the root's **`BodyPart` buffer** for `RagdollJoint`-flagged entries; **landing zones** come from the `PartLibrary` blob via each joint's `UnitPartId` (no per-root zone buffer anymore). `Ragdoll2DJointRef`/`Ragdoll2DJointZone` are gone.
 
 ## Dollhouse View (2026-12-11, `Components/Player/DollhouseViewComponents.cs`)
 Spec and build log: `Verification/DollhouseView_System.md`.

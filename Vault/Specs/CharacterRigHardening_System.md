@@ -22,7 +22,7 @@ Close out the partially-landed CharacterRig: stale verification doc, silent-fail
    - `ToFixed` / `CopyFromTruncated` → tags > ~29 bytes can silently collide → log on truncation with the offending tag.
    (Same medicine as the BehaviorBakeValidation plan — silent-last-one-wins is the codebase's recurring bake hazard; consider a tiny shared `BakeWarn` util if a third case appears.)
 3. ✅ *(built 2026-07-03 — guard lives in `DesignApplyUtil.SetTag`: warns + drops instead of throwing; ceiling comment added to the component)* **`CharacterPalette.groups` capacity guard** — `FixedList512Bytes` ÷ 64-byte `PaletteEntry` ≈ 7 entries; groups are free-text and designed to grow, so the 8th fails at **runtime**. Add a bake/apply-time guard logging at ≥ 6 distinct groups. Note the ceiling in the component comment (the audit watch-list item about FixedList payloads on save-path components applies here).
-4. **← DECISION: `PartDefId` gender prefixing** (`Male*`, 17 values today) — (a) append-only enum doubling per variant (Female*/Child*/Rotter*) vs (b) `PartDefinitionSO` grows a variant dimension and the enum stays body-slot-shaped. *Recommendation: decide with the Direction_System decision in the same sitting — both reshape part authoring, and B-style variant dimensions compound (gender × direction) if both go dimensional.*
+4. ✅ *(decided 2026-12-14, owner Q-RH: option (b); built by pbc-rh4 — the enum is `UnitPartId`, not `PartDefId`. The 17 `Male*` members were renamed in place to body-slot names (`Head`, `Torso`, …) with every integer value unchanged, and `UnitPartSO.variant` (`PartVariant`: `Male` default, `Female`, `Child`, `Rotter`) is baked onto `PartDef.variant`. Nothing selects on the variant yet. Direction stays on texture-array slices, so variant is the only new dimension. `PartLibraryBakingSystem` `[BakingVersion]` 1→2: needs rebake.)* **`PartDefId` gender prefixing** (`Male*`, 17 values today) — (a) append-only enum doubling per variant (Female*/Child*/Rotter*) vs (b) `PartDefinitionSO` grows a variant dimension and the enum stays body-slot-shaped. *Recommendation: decide with the Direction_System decision in the same sitting — both reshape part authoring, and B-style variant dimensions compound (gender × direction) if both go dimensional.*
 5. ✅ *(built 2026-07-03 — 11 tests in `Tests/DesignApplyUtilTests.cs`, including the capacity-guard drop)* **`DesignApplyUtilTests` EditMode fixture** — `SliceAtOffset` / `TagPoolSize` stride-and-offset math: documented edge cases (empty-tag double-count avoidance, clamp-to-fallback) become characterization tests via `dots-test`. The whole design pipeline is about to lean on this math.
 6. ✅ *(built 2026-07-03 — `sortPass`/`compareIndex`/`swapTemp`)* **Trivial:** `CharacterRigAuthoring.Baker.SortLayers` used `i`/`j` loop names — RULES.md violation, renamed.
 
@@ -36,7 +36,7 @@ Item 2: author a deliberate duplicate-id SO pair → bake warns; delete → clea
 
 ## Open decisions (collected)
 
-- [ ] §2.4 — PartDefId variant strategy (decide alongside Direction_System §2).
+- [x] §2.4 — PartDefId variant strategy: option (b), decided 2026-12-14.
 - [ ] §2.2 — warn vs hard-fail on duplicate part ids (recommend warn, consistent with BehaviorBakeValidation's recommendation).
 
 ## Build log
