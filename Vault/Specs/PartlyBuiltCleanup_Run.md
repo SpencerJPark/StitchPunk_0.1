@@ -2,7 +2,7 @@
 title: Partly built cleanup (run spec)
 created: 2026-12-14
 area: run
-status: Wave 1 merged 2026-12-14 (pbc-docs, pbc-zc, pbc-cl, pbc-tc; trunk `4771ec26`), T9 suites recorded. Wave 2 tracks wait for the owner answers in section 5.
+status: Wave 1 merged 2026-12-14 (pbc-docs, pbc-zc, pbc-cl, pbc-tc; trunk `4771ec26`), T9 suites recorded. Section 5 answered 2026-12-14; Wave 2 is ready to start (pbc-zc4 dropped).
 ---
 
 # Partly built cleanup (run spec)
@@ -85,18 +85,29 @@ read the director can do through Unity MCP with the Editor unfocused (CLAUDE.md,
 
 ## 5. Owner questions (answer inline; a track starts when its box is ticked)
 
-- [ ] **Q-CL** Camp Loop Phases 6–7 (raid on your station, rival engineer): build them, or drop them now that caravans, trade
-      and bandit caravans exist? *If built, Phase 6 first.*
-- [ ] **Q-ZC** (ZombieConversion §9.4) Does a zombie's killing blow convert the victim on the spot, or do kills stay on the
-      corpse-revive path? ZombieConversion §11 explains how the two paths collide.
-- [ ] **Q-BW1** (BW-Q1) How far may the camera pull out and tilt at the extreme? *Default: today's rig, as measured in BigWorldTest §9.*
-- [ ] **Q-BW4** (BW-Q4) Horizon as a ridge with a painted backdrop (BW-D5), or an island with sea all round?
-- [ ] **Q-TC** Caravans Phase 7: put them in `RandomWorld` or in the big world? And should `CaravanItineraryOverride` get a
-      reader (scripted routes) or be removed?
-- [ ] **Q-RH** (CharacterRigHardening item 4) What happens to the gendered `UnitPartId` values (`MaleHead` and the rest)? Decide
-      together with Direction_System §2.
-- [ ] **Q-MT** Frame time Phases 4 and 6: worth doing? The ledger says the remaining frame cost is per-unit job work, which
-      neither phase targets. *If no: mark Phases 2, 4, 5, 6 dead and archive the spec.*
+- [x] **Q-CL** Camp Loop Phases 6–7 (raid on your station, rival engineer): build them, or drop them now that caravans, trade
+      and bandit caravans exist? *If built, Phase 6 first.* **Owner, 2026-12-14: build both, Phase 6 then Phase 7.**
+- [x] **Q-ZC** (ZombieConversion §9.4) Does a zombie's killing blow convert the victim on the spot, or do kills stay on the
+      corpse-revive path? ZombieConversion §11 explains how the two paths collide. **Owner, 2026-12-14: keep corpse revive.
+      Bite conversion is dropped, so pbc-zc4 does not run.**
+- [x] **Q-BW1** (BW-Q1) How far may the camera pull out and tilt at the extreme? *Default: today's rig, as measured in BigWorldTest §9.*
+      **Owner, 2026-12-14: today's rig.**
+- [x] **Q-BW4** (BW-Q4) Horizon as a ridge with a painted backdrop (BW-D5), or an island with sea all round?
+      **Owner, 2026-12-14: ridge plus backdrop (BW-D5).**
+- [x] **Q-TC** Caravans Phase 7: put them in `RandomWorld` or in the big world? And should `CaravanItineraryOverride` get a
+      reader (scripted routes) or be removed? **Owner, 2026-12-14: the big world, so pbc-tc7 starts after pbc-bw merges.
+      On the override, the owner asked the director to find out what it is for first.** Director's finding: NC-D14 made it the
+      one entry point through which other features steer a wagon ("enable on a wagon to send it somewhere"). The future user
+      is the mission system (Roadmap M2-1, "escort this cart"), which has no spec yet. It is already baked onto every wagon,
+      so removing it changes the archetype now and adding it back later changes it again. Director's call (owner may
+      reverse): **keep it, and pbc-tc7 adds the small reader `CaravanItinerarySystem` was specced with** (an enabled
+      override replaces the next-zone pick, then disables itself), plus a fixture.
+- [x] **Q-RH** (CharacterRigHardening item 4) What happens to the gendered `UnitPartId` values (`MaleHead` and the rest)? Decide
+      together with Direction_System §2. **Owner, 2026-12-14: option (b). The enum becomes body-slot shaped (`Head`,
+      `Torso`, …) and `PartDefinitionSO` gets a variant field.**
+- [x] **Q-MT** Frame time Phases 4 and 6: worth doing? The ledger says the remaining frame cost is per-unit job work, which
+      neither phase targets. *If no: mark Phases 2, 4, 5, 6 dead and archive the spec.* **Owner, 2026-12-14: yes, run them.
+      Each phase is kept only if the benchmark moves; Phase 6 still runs alone, last.**
 
 ## 6. Wave 3: the owner's play pass
 
@@ -122,3 +133,4 @@ Not agent work. When Waves 1 and 2 have merged, these verify files hold everythi
 - 2026-12-14: written from the triage of ten partly built specs (eight read-only audits). Save, DirectionFacing and
   AnimationToolkitMigration moved to `Verification/`; FrameTimePass2 and FrameTimePass3 archived.
 - 2026-12-14: Wave 1 run from a session outside the repo, so leads were stand-in agents in worktrees made with `hook-create` (Library junctioned per WorktreeToolkit trap 28). The broker refuses PlayMode, so the director hand-gated every fixture and its revert-to-fail with Burst off. Merged in order: pbc-docs, pbc-zc (5 tests), pbc-cl (5 new + 4 existing), pbc-tc (9). Owner: the PlayerDeathSystem fixture stands in for the removed knockout; TerrainWorld placement deferred. Left open: pbc-docs baking-version lint false positive (`[BakingVersion]` not bumped, comments only); pbc-tc asks whether restock should cover city parking too (built: town and city). T9: EditMode 1660/1663, PlayMode 605/611, all failures predate the run. T5 re-sample not done.
+- 2026-12-14: owner answered section 5. Wave 2 plan: pbc-cl67, pbc-bw, pbc-rh4 and pbc-mt Phase 4 in parallel; pbc-tc7 after pbc-bw merges; pbc-mt Phase 6 alone, last. pbc-zc4 dropped (corpse revive stays). `CaravanItineraryOverride` kept and gets a reader (director's call after the owner asked what it is for).
