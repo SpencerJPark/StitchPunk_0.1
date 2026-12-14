@@ -27,6 +27,7 @@ public partial struct BehaviorExecutionSystem : ISystem
     private ComponentLookup<UnitEquip>          _unitEquipLookup;
     private ComponentLookup<NavigationWaypoint> _waypointLookup;
     private ComponentLookup<Dead>               _deadLookup;
+    private ComponentLookup<StructureHitRadius> _structureHitRadiusLookup;
     private ComponentLookup<AnimationCommandPending> _animationCommandPendingLookup;
     private BufferLookup<AnimationCommand>      _animationCommandLookup;
     private BufferLookup<Motivation>            _motivationLookup;
@@ -58,6 +59,7 @@ public partial struct BehaviorExecutionSystem : ISystem
         _unitEquipLookup         = state.GetComponentLookup<UnitEquip>(true);
         _waypointLookup          = state.GetComponentLookup<NavigationWaypoint>(true);
         _deadLookup              = state.GetComponentLookup<Dead>(true);
+        _structureHitRadiusLookup = state.GetComponentLookup<StructureHitRadius>(true);
         _animationCommandPendingLookup = state.GetComponentLookup<AnimationCommandPending>(false);
         _animationCommandLookup  = state.GetBufferLookup<AnimationCommand>(false);
         _motivationLookup        = state.GetBufferLookup<Motivation>(true);
@@ -87,6 +89,7 @@ public partial struct BehaviorExecutionSystem : ISystem
         _unitEquipLookup.Update(ref state);
         _waypointLookup.Update(ref state);
         _deadLookup.Update(ref state);
+        _structureHitRadiusLookup.Update(ref state);
         _animationCommandPendingLookup.Update(ref state);
         _animationCommandLookup.Update(ref state);
         _motivationLookup.Update(ref state);
@@ -118,6 +121,7 @@ public partial struct BehaviorExecutionSystem : ISystem
             unitEquipLookup               = _unitEquipLookup,
             waypointLookup                = _waypointLookup,
             deadLookup                    = _deadLookup,
+            structureHitRadiusLookup      = _structureHitRadiusLookup,
             motivationLookup              = _motivationLookup,
             socialInviteLookup            = _socialInviteLookup,
             stateMachineLookup            = _stateMachineLookup,

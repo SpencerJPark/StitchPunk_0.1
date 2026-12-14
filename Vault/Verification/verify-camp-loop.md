@@ -1,5 +1,5 @@
 ---
-title: Verify — Camp Loop Phases 1–5
+title: Verify — Camp Loop Phases 1–6
 status: active
 created: 2026-10-13
 updated: 2026-12-14
@@ -89,6 +89,16 @@ Every on-screen item below is unverified. The old ticks were for the deleted `Ca
 - [ ] **Player hearts:** you have hearts (max 6 half-hearts). Every hit costs one heart. Hearts, parry and bandage are in [verify-player-combat.md](verify-player-combat.md).
 - [ ] **Player death:** at 0 hearts the death clip plays and input turns off. After 1.5 s the lose screen appears with "You died" and Restart. (`CampLoopGameOver { PlayerDied }`.) Restart reloads.
 - [ ] **A broken caravan is never a loss.** Set the caravan's `Health.healthAmount` to 0 in the Entities inspector. The game continues and no lose screen appears. (`CampLoopGameOverUI` still has a "Your workstation was destroyed" text for the `WorkstationDestroyed` reason. If you ever see it, report it.)
+
+**Raid on the station (Phase 6)**
+- [ ] **Needs placing:** add an empty GameObject with `RaidScheduleAuthoring` to the subscene that holds the caravan (it uses the Phase 5 `Prefabs/Units/Bandit.prefab`, which must be in `_UnitLibrary`). For a quick test set `firstRaidDelaySeconds` to 10 and `secondsBetweenRaids` to 30. **Rebake:** `WorkstationAuthoring`'s baker version went up (new `StructureHitRadius`), so reopen the caravan's subscene or enter Play.
+- [ ] With the caravan posted up, after `firstRaidDelaySeconds` the console logs `[Raid] 4 raiders spawned.` and four Bandits appear together about 40 m from the caravan (`spawnDistanceMetres`). The next wave comes from a different side.
+- [ ] The raiders walk to the caravan, stop at its side (not stuck pushing into its body; tune `WorkstationAuthoring.meleeHitRadiusMetres`, default 3.5, if they stop short or push), and swing at it. In the Entities window the caravan's `Health.healthAmount` goes down per hit.
+- [ ] Raiders ignore you and your minions unless you come within 4 m of one (`raiderDefendWithinMetres`); then that raider fights back.
+- [ ] At 0 HP the caravan breaks (`CaravanBroken` on, slumped body, broken smoke) and **no lose screen appears** (CV-D13, PC-D4). `Health.healthAmount` stays at 0, never negative. The raiders then attack you and your minions like any bandit.
+- [ ] While the caravan is broken, or while no station exists (driving off does not count: the caravan is still your station), no new raid comes. Repair it with wood and the countdown resumes.
+- [ ] Dead raiders can be field-revived or hauled for Bodies, like camp bandits.
+- [ ] Not saved: after a load the raid countdown restarts from `firstRaidDelaySeconds`.
 
 ## Feel questions (your call)
 

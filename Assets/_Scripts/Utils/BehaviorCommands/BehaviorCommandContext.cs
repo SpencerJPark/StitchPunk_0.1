@@ -16,6 +16,7 @@ public struct BehaviorCommandContext
     [ReadOnly] public ComponentLookup<UnitEquip>               unitEquipLookup;
     [ReadOnly] public ComponentLookup<NavigationWaypoint>      waypointLookup;
     [ReadOnly] public ComponentLookup<Dead>                    deadLookup;
+    [ReadOnly] public ComponentLookup<StructureHitRadius>      structureHitRadiusLookup;
     [ReadOnly] public BufferLookup<Motivation>                 motivationLookup;
     [ReadOnly] public ComponentLookup<SocialInvite>            socialInviteLookup;
     // Aliases the StateMachine the job writes by ref. Safe: qualifier checks only read OTHER units' StateMachine, and each unit writes only its own.

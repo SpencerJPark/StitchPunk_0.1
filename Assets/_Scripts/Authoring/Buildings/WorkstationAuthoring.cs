@@ -14,6 +14,8 @@ public class WorkstationAuthoring : MonoBehaviour
 
     [Header("Health")]
     public int maxHealth = 200;
+    [Tooltip("Melee attackers (raiders) count their reach from this far out from the station's centre, because they cannot walk into its body.")]
+    public float meleeHitRadiusMetres = 3.5f;
 
     [Header("Furnace")]
     public bool furnaceStartsBurning = true;
@@ -45,7 +47,7 @@ public class WorkstationAuthoring : MonoBehaviour
         public float buildSeconds;
     }
 
-    [BakingVersion("stitchpunk", 3)]
+    [BakingVersion("stitchpunk", 4)]
     public class Baker : Baker<WorkstationAuthoring>
     {
         public override void Bake(WorkstationAuthoring authoring)
@@ -123,6 +125,7 @@ public class WorkstationAuthoring : MonoBehaviour
                 healthAmount = authoring.maxHealth,
                 healthAmountMax = authoring.maxHealth,
             });
+            AddComponent(entity, new StructureHitRadius { metres = math.max(0f, authoring.meleeHitRadiusMetres) });
             AddComponent(entity, new Faction { factionType = FactionType.Player });
             AddComponent<PlayerInteractable>(entity);
         }

@@ -11,6 +11,7 @@ public partial struct AttackRequestSystem : ISystem
 {
     private ComponentLookup<LocalTransform> transformLookup;
     private ComponentLookup<Dead>          deadLookup;
+    private ComponentLookup<StructureHitRadius> structureHitRadiusLookup;
     private BufferLookup<AnimEventOutput>      animEventOutputLookup;
     private ComponentLookup<AnimEventsPending> animEventsPendingLookup;
     private ComponentLookup<UnitData>          unitDataLookup;
@@ -26,6 +27,7 @@ public partial struct AttackRequestSystem : ISystem
 
         transformLookup = state.GetComponentLookup<LocalTransform>(true);
         deadLookup      = state.GetComponentLookup<Dead>(true);
+        structureHitRadiusLookup = state.GetComponentLookup<StructureHitRadius>(true);
         animEventOutputLookup   = state.GetBufferLookup<AnimEventOutput>(true);
         animEventsPendingLookup = state.GetComponentLookup<AnimEventsPending>(true);
         unitDataLookup          = state.GetComponentLookup<UnitData>(true);
@@ -35,6 +37,7 @@ public partial struct AttackRequestSystem : ISystem
     {
         transformLookup.Update(ref state);
         deadLookup.Update(ref state);
+        structureHitRadiusLookup.Update(ref state);
         animEventOutputLookup.Update(ref state);
         animEventsPendingLookup.Update(ref state);
         unitDataLookup.Update(ref state);
@@ -63,6 +66,7 @@ public partial struct AttackRequestSystem : ISystem
             meleeWindUpLookup = meleeWindUpLookup,
             transformLookup = transformLookup,
             deadLookup      = deadLookup,
+            structureHitRadiusLookup = structureHitRadiusLookup,
             attackLibrary   = attackLibrary,
             unitLibrary     = unitLibrary,
             deltaTime       = SystemAPI.Time.DeltaTime,
@@ -103,6 +107,7 @@ public partial struct AttackRequestJob : IJobEntity
 
     [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
     [ReadOnly] public ComponentLookup<Dead>           deadLookup;
+    [ReadOnly] public ComponentLookup<StructureHitRadius> structureHitRadiusLookup;
     [NativeDisableParallelForRestriction] public ComponentLookup<MeleeWindUp> meleeWindUpLookup;
     [ReadOnly] public BufferLookup<AnimEventOutput>      animEventOutputLookup;
     [ReadOnly] public ComponentLookup<AnimEventsPending> animEventsPendingLookup;
@@ -212,8 +217,10 @@ public partial struct AttackRequestJob : IJobEntity
         int sortKey, Entity attackerEntity, in LocalTransform attackerTransform,
         Entity victim, in AttackBlob attackBlob)
     {
+        // Structures carry no Dead; their reach is measured from their edge, not their centre.
+        bool victimIsStructure = structureHitRadiusLookup.TryGetComponent(victim, out StructureHitRadius victimStructure);
         // Alive means Dead is present but disabled.
-        bool victimAlive = EntityUtils.IsAlive(in deadLookup, victim);
+        bool victimAlive = victimIsStructure || EntityUtils.IsAlive(in deadLookup, victim);
 
         if (!victimAlive ||
             !transformLookup.TryGetComponent(victim, out LocalTransform victimTransform))
@@ -226,7 +233,7 @@ public partial struct AttackRequestJob : IJobEntity
         }
 
         float distanceSq = math.distancesq(attackerTransform.Position, victimTransform.Position);
-        float hitRange   = attackBlob.range * HIT_RANGE_MULT;
+        float hitRange   = attackBlob.range * HIT_RANGE_MULT + (victimIsStructure ? victimStructure.metres : 0f);
 
         if (!(distanceSq <= hitRange * hitRange))
         {

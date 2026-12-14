@@ -419,6 +419,8 @@ Design and phase status: [[CampLoop_System]].
 - `PlayerReviverSystem` charges 1 `RevivalRound` and only revives corpses whose `becomesUnitType` is a different unit (humans).
 - `PlayerInputManager` watches `WorkstationMounted` to switch the ControlUnits map and camera. `requireWorkstationForUnitControl` (default on) blocks the old Tab-anywhere toggle.
 
+- **Raid (Phase 6, 2026-12-14):** `RaidWaveSystem` (Buildings) counts `RaidSchedule` down while the player has a standing station and queues `PendingRaiderSpawn`; `RaidSpawnSystem` (Spawn) instantiates them with `RaidAttacker`; `RaidTargetAwarenessSystem` (UtilityAwareness, after EnemyAwareness/SelfDefence) aims raiders at the station. ⚠ Structures take melee through `StructureHitRadius` (on the workstation), never by baking `Dead`: `AttackRequestSystem` treats it as alive and adds the radius to the hit range, `DamageEventSystem` clamps a Dead-less target at 0 HP, `MovementCommands.RunApproach` stops the radius further out.
+
 ### Caravan (the mobile workstation)
 Design and as-built notes: [[Caravan_System]] (§12). The caravan **is** a workstation entity (`CaravanSim.prefab` in the subscene, which has both `WorkstationAuthoring` and `CaravanAuthoring`); the art is baked with it under `CaravanSim/Art` (CV-D21; the hybrid `CaravanPresenter` is gone).
 - `WorkstationInputSystemGroup`: `CaravanLinkSystem` (OrderFirst; first frame: owner, parked, **moves the ledger onto the caravan**), then `CaravanBoardSystem` (before `WorkstationMountSystem`): E nearer the driver-side board point than the back mount point boards; `OnExitVehicleInput` below `parkMaxSpeed` parks.

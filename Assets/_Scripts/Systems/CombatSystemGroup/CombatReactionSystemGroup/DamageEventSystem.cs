@@ -173,6 +173,11 @@ public partial struct DamageEventSystem : ISystem
             int appliedDamage = ClampBrawlDamageToFloor(damageEvent.sourceEntity, target, health, damageEvent.damageAmount);
             health.healthAmount -= appliedDamage;
 
+            // A structure (the workstation) has no Dead: it bottoms out at 0 HP and CaravanBrokenSystem / WorkstationDestroyedSystem take it from there.
+            bool targetCanDie = deadLookup.HasComponent(target);
+            if (!targetCanDie)
+                health.healthAmount = math.max(0, health.healthAmount);
+
             if (healthLogging)
                 LogUtil.Log(ref ecb,
                     $"[Damage] Entity {target.Index} took {damageEvent.damageAmount} dmg. HP: {healthBefore}->{health.healthAmount}",
@@ -189,9 +194,10 @@ public partial struct DamageEventSystem : ISystem
                 health.killSpin           = damageEvent.spin;
                 health.killRestitution    = damageEvent.restitution;
                 health.killDamageSource   = damageEvent.damageSource;
-                deadLookup.SetComponentEnabled(target, true);
+                if (targetCanDie)
+                    deadLookup.SetComponentEnabled(target, true);
 
-                if (healthLogging)
+                if (healthLogging && targetCanDie)
                     LogUtil.Log(ref ecb,
                         $"[Damage] Entity {target.Index} killed.",
                         LogLevel.Warning, timestamp, category: LogCategory.Health);

@@ -30,6 +30,13 @@ public static class MovementCommands
         float                      stoppingDist,
         int                        stanceIntParam)
     {
+        float structureRadius = 0f;
+        if (stateMachine.targetEntity != Entity.Null
+            && context.structureHitRadiusLookup.TryGetComponent(stateMachine.targetEntity, out StructureHitRadius targetStructure))
+            structureRadius = targetStructure.metres;
+        // A structure's body blocks its centre, so stop at its edge plus the normal stopping distance.
+        float effectiveStoppingDistance = stoppingDist + structureRadius;
+
         float3 approachPoint = stateMachine.targetPosition;
         if (stateMachine.targetEntity != Entity.Null
             && context.transformLookup.TryGetComponent(stateMachine.targetEntity, out LocalTransform approachTargetTransform))
@@ -85,7 +92,7 @@ public static class MovementCommands
 
             stateMachine.currentStance = (StanceType)stanceIntParam;
             if (!hordeCarriesThisUnit)
-                MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled, targetPos, stoppingDist);
+                MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled, targetPos, effectiveStoppingDistance);
         }
 
         // Arrival is measured against the live target, not the pathed point: the stale point can sit just
@@ -100,11 +107,11 @@ public static class MovementCommands
             if (pathRequestEnabled.ValueRO && !hordeCarriesThisUnit
                 && math.distancesq(livePos.Position, pathRequest.targetPosition) > REPATH_THRESHOLD_SQ)
             {
-                MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled, livePos.Position, stoppingDist);
+                MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled, livePos.Position, effectiveStoppingDistance);
             }
         }
 
-        float arrivalSq = stoppingDist * stoppingDist;
+        float arrivalSq = effectiveStoppingDistance * effectiveStoppingDistance;
         if (math.distancesq(transform.Position, arrivalPoint) <= arrivalSq)
         {
             MovementAPI.HaltPathing(ref pathRequest, pathRequestEnabled);
