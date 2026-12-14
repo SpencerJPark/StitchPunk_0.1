@@ -1,5 +1,5 @@
 ---
-status: checked 2026-12-14. Phase 0 DONE (section 9). The performance runs (`Archive/Specs/BigWorldPerformance_Run.md`, `FrameTimePass2_Run.md`) built the BW-D14 shadow cap, the BW-D8 unit fade (as `UnitBodyLodSystem`, not `UnitDetailTier`) and BW-D11 far props; BW-D12 mips dropped. NOT BUILT: world shape (Phase 1); sea, backdrop, bounds, camera limit and `BigWorldEdgeProbe` (Phase 2); the route-based and look proofs (Phase 5); the zoom-in pass (Phase 6). Blocked on BW-Q1 and BW-Q4.
+status: checked 2026-12-14. Phase 0 DONE (section 9). The performance runs (`Archive/Specs/BigWorldPerformance_Run.md`, `FrameTimePass2_Run.md`) built the BW-D14 shadow cap, the BW-D8 unit fade (as `UnitBodyLodSystem`, not `UnitDetailTier`) and BW-D11 far props; BW-D12 mips dropped. Phases 1 and 2 BUILT 2026-12-14 on branch `spec/pbc-bw` (BW-Q1 today's rig, BW-Q4 ridge plus backdrop), offline gate only: EditMode fixtures and proof 5.1 (`BigWorldEdgeProbe`) wait on the Editor and a rebuilt `_BigWorld`; sea and backdrop are placeholder looks. NOT BUILT: the route-based and look proofs (Phase 5); the zoom-in pass (Phase 6).
 source: Raw/TenByTenWorld_ZoomTest_2026-12-06.md (the owner's words)
 builds on: Archive/Specs/TerrainWorkbench_Run_Ledger.md entry 11 (state of the terrain tools), Code/Terrain.md
 captures: Captures/BigWorldTest_<date>/NN_<what_it_shows>.png
@@ -208,11 +208,14 @@ shadow cap**, 3 unit detail tier, 4 far props, 5 the proper test, 6 zoom-in pass
 
 ## 10. Open decisions (defaults above apply until answered)
 
-- [ ] **BW-Q1** How far may the camera pull out and tilt at the extreme? Today's rig is measured in section 9; if you want
-      further, the sea and ridge margins grow with it.
+- [x] **BW-Q1** How far may the camera pull out and tilt at the extreme? Today's rig is measured in section 9; if you want
+      further, the sea and ridge margins grow with it. **Answered 2026-12-14 (PartlyBuiltCleanup run, Q-BW1): today's rig.**
+      Note: today's rig pulls out 510 m (`StrategicRigSettings.minimumDistanceMetres`, since 2026-12-10), not the 887 m measured
+      in section 9, so its footprint is about 144 m toward the camera, 287 m beyond the focus and 239 m to each side. The focus
+      limit computes it from the live rig, so a later change to the rig needs no new numbers.
 - [x] **BW-Q2** Answered 2026-12-06: "For now let's fade units when they get too far." BW-D8 stands; marks can come later.
 - [x] **BW-Q3** Answered 2026-12-06: "The goal is still switch." The Switch tier is the pass mark. The owner added that the zoomed-out view "will be one of the main ways the player will move through the world", must look nice and be performant, and that anything too small to see from far away need not be rendered.
-- [ ] **BW-Q4** Horizon as a ridge with a backdrop (BW-D5), or an island with sea all round?
+- [x] **BW-Q4** Horizon as a ridge with a backdrop (BW-D5), or an island with sea all round? **Answered 2026-12-14 (Q-BW4): ridge plus backdrop (BW-D5).**
 - [x] **BW-Q5** Answered 2026-12-06: "11 by 11 feels right I think."
 - [x] **BW-Q7** Answered 2026-12-06: cap shadows (BW-D14).
 - [x] **BW-Q6** Answered 2026-12-06: the big world does not live in git; it is a test run (BW-D7 stands).
@@ -234,3 +237,4 @@ tier the view radius is 1, so the zoomed-out picture there is mostly the stand-i
 
 - 2026-12-06: owner answered BW-Q2, Q5, Q6, Q7 and asked for a performance-only run in a new session (section 10b).
 - 2026-12-06: spec written; Phase 0 run the same day (section 9). The builder makes the world in 39.6 min; close-up cost equals a small world; zoomed out 12 to 15 M triangles, four fifths of it sun shadows; the corner shows 56% void. BW-D14 added.
+- 2026-12-14: Phases 1 and 2 built (PartlyBuiltCleanup run, track pbc-bw). Generator: `TerrainCoastFalloff` and `TerrainHorizonRidge` on the profile, with `landMinWorld`/`landMaxWorld`, applied in `AnalyticHeightAt` after flat areas, before valleys. `TerrainWorldAuthoring.bakesWorldEdge` bakes `TerrainWorldBounds` (BakingVersion 2). `TerrainSeaSurface` (one quad, camera-centred, far clip + 600 m) and `TerrainHorizonBackdrop` (two jagged rows, 300 m and 550 m beyond the north edge) are placeholder looks. `StrategicRigDriver` limits the zoomed-out camera's focus through a proxy, rectangle from `StrategicFocusLimit` (pure, fixture-tested); with the sea covering the far clip the rectangle is the land itself, pulled in on the north only if the backdrop stands closer than the 287 m the view reaches beyond the focus. `BigWorldBuilder.BuildBigWorld(seed)` builds `_BigWorld` with the edge on (sea level = lowest inland ground minus 3 m). `BigWorldEdgeProbe` is proof 5.1. Not built: the sea floor is not a nav wall (deep water comes from the painted surface overlay, which the sea does not write).

@@ -99,6 +99,9 @@ public static class TerrainRandomWorldBuilder
         return BuildGeneratedWorldWithGrass(BiomeWorldTarget, tilesPerSide, seed, null);
     }
 
+    // Set by a caller for one build (the big world's coast and ridge); applied before the recipe so roads and the river see the final shape.
+    public static System.Action<TerrainGenerationProfile, int> ShapeProfileBeforeRecipe;
+
     // Same generator and steps as a real world, but into another target and with only the given biomes (the Look tab's biome test).
     public static string BuildWorldOfBiomes(TerrainTestWorldBuilder.TerrainWorldBuildTarget target, int tilesPerSide, int seed, List<TerrainBiome> biomes)
     {
@@ -132,6 +135,7 @@ public static class TerrainRandomWorldBuilder
             profile.biomeNoiseRotationDegrees = 27f;
             // Before the recipe: the landform planner reads each biome's share of plateaus and ponds. No biome assets = one biome everywhere, as before.
             profile.biomes = biomesOverride != null ? new List<TerrainBiome>(biomesOverride) : TerrainBiomeAssets.LoadAllBiomes();
+            if (ShapeProfileBeforeRecipe != null) ShapeProfileBeforeRecipe(profile, tilesPerSide);
             TerrainWorldRecipe recipe = TerrainWorldRecipeBuilder.Build(seed, tilesPerSide, profile);
             profile = TerrainTestWorldContent.CreateAssetInTestFolder(profile, GenerationProfileName);
             if (profile == null) return;
