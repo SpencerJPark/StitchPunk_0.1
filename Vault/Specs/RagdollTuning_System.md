@@ -1,6 +1,6 @@
 # Ragdoll Bodies + Death Tuning — Design Spec (RG)
 
-> **Status:** 🔨 checked 2026-12-14: T0–T3 built (bodies, `RagdollLaunch` bake, torque/mass fixes). T8 docs pass done 2026-12-14 (pbc-docs). T9 suites outstanding (director). T4, T5 re-sample, T6, T7 and T10 are owner play-test and tuning. The 2026-09-07 never-sleeps finding is likely fixed by the toolkit's `maxAwakeSeconds` / `RagdollFreezeRule`, unconfirmed. Re-check the target rig before play-testing, since the MaleCitizen profile was removed in `da3a2ed0`.
+> **Status:** 🔨 checked 2026-12-14: T0–T3 built (bodies, `RagdollLaunch` bake, torque/mass fixes). T8 docs pass done 2026-12-14 (pbc-docs). T9 suites run 2026-12-14 (§7): EditMode 1660 of 1663, PlayMode 605 of 611, every failure outside ragdoll code and older than the run. T4, T5 re-sample, T6, T7 and T10 are owner play-test and tuning. The 2026-09-07 never-sleeps finding is likely fixed by the toolkit's `maxAwakeSeconds` / `RagdollFreezeRule`, unconfirmed. Re-check the target rig before play-testing, since the MaleCitizen profile was removed in `da3a2ed0`.
 > **Executor:** one fresh Claude Sonnet session with no prior context. `Cutscene_Roadmap.md` §4 is
 > the execution protocol (read it first; substitute `RG-Tn:` for the commit prefix). Subagents may
 > take only tasks marked **[parallel-safe]** and never touch `mcp__UnityMCP__*`.
@@ -219,7 +219,7 @@ box → commit that task alone (`RG-Tn: <what>`, stage paths explicitly, never `
   `Verification/verify-ragdoll2d.md` superseded by this spec at its top. Leave HANDOFF §7/§8's
   "never judged by eye" lines for the session that closes T9 — they are true until then.
 
-- [ ] **T9 — Full suites**, once: `StitchPunk.Tests`, `StitchPunk.Tests.PlayMode`,
+- [x] **T9 — Full suites**, once: `StitchPunk.Tests`, `StitchPunk.Tests.PlayMode`,
   `DotsAnimationToolkit.Tests.EditMode`, `.PlayMode`. Discovered totals must not drop.
 
 - [ ] **⏸ T10 — Owner checkpoint.** Stop and hand over. The owner opens `TestArea.unity`, presses
@@ -289,3 +289,4 @@ box → commit that task alone (`RG-Tn: <what>`, stage paths explicitly, never `
   designed. Revive (T6) not exercised by machine: `ReviveRequestSystem` only revives a corpse whose
   `becomesUnitType` prefab exists and the death/revive animation seam landed after this sample.
 - **(T8, 2026-12-14, pbc-docs)** `CorpseCellSystem.cs` header now says the registry is a position map with no reader and corpses pass through each other (also counts `RagdollFrozen` as settled). `Gotchas.md`: the corpse-stacking entry replaced by "Corpses pass through each other", CorpseCells entry trimmed. `Systems_Animation.md` Ragdoll bullet corrected (bodies exist per the T0–T2 log). `verify-ragdoll2d.md` marked superseded. HANDOFF §7/§8 left alone as the spec says.
+- **(T9, 2026-12-14, director, after Partly Built Cleanup Wave 1 merged at `4771ec26`)** Full suites through Unity MCP, Burst on. **EditMode 1663 discovered, 1660 pass, 3 fail:** `DotsAnimationToolkit…PackagingConformanceTests.Supplementary_PackageManifest_MatchesSection11Identity` (manifest says 0.77.1, test expects 0.77.0), `DotsAnimationToolkit…RuntimeContractTests.BufferElements_DeclareTheSection52InternalCapacities` (expected 8, was 6), `StitchPunk.Tests.GroundPlantSetTests.TryGetRowFindsTheRowOfTheMatchingCoverOnly`. **PlayMode 611 discovered, 605 pass, 6 fail:** `DotsAnimationToolkit…ActorBakingAcceptanceTests.BakingAnActor_ProducesTheSection52RootArchetype` (an extra `RigSlotRef` on the root), and all five `PlayerRollTests` (the fixture's player has no `PlayerParry`, which `PlayerRollStartSystem` reads since Player Combat `37f8f4b9`). None touches ragdoll code and Wave 1 changed none of those files. No earlier full-suite totals are recorded here to compare against. T5 re-sample not done in this session.

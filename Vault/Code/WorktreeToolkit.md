@@ -153,3 +153,10 @@ Run the fixtures (temp repos only, never the real project):
     `(cd <worktree> && python Tools/devloop/devloop.py gate game)` compiles all 11 game assemblies from the worktree in
     ~15 s, so workers gate before any merge. **Remove the junction first** (`cmd /c rmdir <worktree>\Library` — rmdir on a
     junction removes only the link) before `worktree.py remove`, or trap 1 applies to main's whole Library.
+29. **Re-enable Burst only after `restore-trunk`, or Burst keeps serving the mutant** (Partly Built Cleanup, 2026-12-14). A hand
+    revert-to-fail ran with Burst off; Burst was switched back on while the stage was still detached at the mutant commit, so Burst
+    compiled the mutant. After `restore-trunk` and a forced script recompile, PlayMode still ran the mutant (the restock guards stayed
+    bypassed) while Burst-off runs of the same tests passed. A forced refresh and `BurstCompiler.TriggerRecompilation` did not clear
+    it; setting `BurstCompiler.Options.EnableBurstDebug` true, `TriggerRecompilation`, then false and `TriggerRecompilation` again did.
+    It also means a green gate taken right after a Burst toggle can be the managed fallback while Burst is still compiling: run the
+    full suite once more after the toggle settles.
