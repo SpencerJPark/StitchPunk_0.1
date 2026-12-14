@@ -2,7 +2,7 @@
 title: Partly built cleanup (run spec)
 created: 2026-12-14
 area: run
-status: written 2026-12-14 with the owner away, not started. Wave 1 can start once the preflight in section 2 is clean. Wave 2 tracks wait for the owner answers in section 5.
+status: Wave 1 merged 2026-12-14 (pbc-docs, pbc-zc, pbc-cl, pbc-tc; trunk `4771ec26`), T9 suites recorded. Wave 2 tracks wait for the owner answers in section 5.
 ---
 
 # Partly built cleanup (run spec)
@@ -121,3 +121,4 @@ Not agent work. When Waves 1 and 2 have merged, these verify files hold everythi
 
 - 2026-12-14: written from the triage of ten partly built specs (eight read-only audits). Save, DirectionFacing and
   AnimationToolkitMigration moved to `Verification/`; FrameTimePass2 and FrameTimePass3 archived.
+- 2026-12-14: Wave 1 run from a session outside the repo, so leads were stand-in agents in worktrees made with `hook-create` (Library junctioned per WorktreeToolkit trap 28). The broker refuses PlayMode, so the director hand-gated every fixture and its revert-to-fail with Burst off. Merged in order: pbc-docs, pbc-zc (5 tests), pbc-cl (5 new + 4 existing), pbc-tc (9). Owner: the PlayerDeathSystem fixture stands in for the removed knockout; TerrainWorld placement deferred. Left open: pbc-docs baking-version lint false positive (`[BakingVersion]` not bumped, comments only); pbc-tc asks whether restock should cover city parking too (built: town and city). T9: EditMode 1660/1663, PlayMode 605/611, all failures predate the run. T5 re-sample not done.
