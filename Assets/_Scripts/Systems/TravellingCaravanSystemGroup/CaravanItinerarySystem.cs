@@ -23,7 +23,7 @@ public partial struct CaravanItinerarySystem : ISystem
     private const float StartsInBayWithinMetres = 4f;
     private const float FirstDepartureStaggerSeconds = 20f;
 
-    private struct StopZoneRow
+    internal struct StopZoneRow
     {
         public Entity zone;
         public CaravanStopZone settings;
@@ -306,7 +306,7 @@ public partial struct CaravanItinerarySystem : ISystem
     }
 
     // Reserves a bay in the zone and fills routePoints with the way there. On failure nothing is reserved.
-    private static bool TryPlanLeg(StopZoneRow destination, ref BufferLookup<CaravanStopBay> bayLookup, ref TravellingCaravan wagon,
+    internal static bool TryPlanLeg(StopZoneRow destination, ref BufferLookup<CaravanStopBay> bayLookup, ref TravellingCaravan wagon,
         Entity caravanEntity, float3 caravanPosition, bool hasRoadGraph, RoadGraphSingleton roadGraphSingleton,
         ref NativeList<float3> routePoints, out int roadPointCount)
     {
@@ -347,7 +347,7 @@ public partial struct CaravanItinerarySystem : ISystem
         return true;
     }
 
-    private static void WriteRoute(DynamicBuffer<CaravanRouteWaypoint> routeWaypoints, in NativeList<float3> routePoints, int roadPointCount)
+    internal static void WriteRoute(DynamicBuffer<CaravanRouteWaypoint> routeWaypoints, in NativeList<float3> routePoints, int roadPointCount)
     {
         routeWaypoints.Clear();
         for (int pointIndex = 0; pointIndex < routePoints.Length; pointIndex++)
