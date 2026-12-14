@@ -1,3 +1,4 @@
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -27,6 +28,8 @@ public struct TravellingCaravan : IComponentData
     // CaravanThreatSystem: the wagon's health when last looked at, and when it or its crew were last hurt.
     public int lastSeenHealthAmount;
     public double lastHurtWorldSeconds;
+    // The phaseStartedWorldSeconds of the town stop it last restocked at, so a robbed wagon does not refill in the same stop.
+    public double cargoRestockedForStopStartedWorldSeconds;
     public Random random;
 }
 
@@ -81,6 +84,16 @@ public struct CaravanCrewMember : IComponentData, IEnableableComponent
 // A price of 0 means that side of the trade is not offered.
 [InternalBufferCapacity(4)]
 public struct CaravanCargo : IBufferElementData
+{
+    public ResourceType resourceType;
+    public int amount;
+    public int priceToBuyOne;
+    public int pricePaidForOne;
+}
+
+// What the wagon set out with. CaravanCargoRestockSystem tops each cargo row back up to this at a town or city stop.
+[InternalBufferCapacity(4)]
+public struct CaravanCargoStock : IBufferElementData
 {
     public ResourceType resourceType;
     public int amount;
@@ -150,4 +163,55 @@ public struct TravellingCaravanSettings : IComponentData
     public float banditSpotsPlayerMetres;
     public float banditDismountMetres;
     public float banditGivesUpMetres;
+    // CaravanPopulationSystem keeps the wagons that still have a crew inside this band (owner, section 0 answer 6: 5 to 10).
+    public int minimumWagonCount;
+    public int maximumWagonCount;
+}
+
+// One pristine copy of a wagon per crew kind, made a Prefab by CaravanPopulationSystem on the first frame wagons exist,
+// so upkeep and a save load can spawn more without a prefab reference in the scene.
+[InternalBufferCapacity(3)]
+public struct CaravanWagonTemplate : IBufferElementData
+{
+    public Entity wagonPrefab;
+    public CaravanCrewKind crewKind;
+    public int startingCount;   // pristine wagons of this kind seen when the templates were taken: the mix upkeep refills towards
+}
+
+// On the entity CaravanPopulationSystem creates for itself, beside the CaravanWagonTemplate buffer.
+public struct CaravanPopulationState : IComponentData
+{
+    public byte templatesTaken;
+    public float secondsUntilNextCheck;
+    public Random random;
+}
+
+// One wagon in the save. Zones are scene entities, so they are found again by position; no bool fields, because the
+// save layer copies raw bytes.
+public struct TravellingCaravanSnapshotEntry
+{
+    public float3 position;
+    public quaternion rotation;
+    public TravellingCaravanPhase phase;
+    public CaravanCrewKind crewKind;
+    public byte livingCrewCount;
+    public byte hasOccupiedZone;
+    public byte hasDestinationZone;
+    public byte occupiedBayIndex;
+    public byte destinationBayIndex;
+    public UnitType crewUnitType;
+    public float laneOffsetMetres;
+    public int healthAmount;
+    public float3 occupiedZonePosition;
+    public float3 destinationZonePosition;
+    public float staySecondsLeft;
+    public uint randomState;
+    public FixedList128Bytes<CaravanCargo> cargo;   // seven rows
+}
+
+// On the Player, like TradeBoardSnapshot: IPersist holds no buffers or entities, so the wagons are copied into a fixed list.
+public struct TravellingCaravanSnapshot : IComponentData, IPersist
+{
+    public byte hasData;
+    public FixedList4096Bytes<TravellingCaravanSnapshotEntry> wagons;   // about seventeen wagons; the band tops out at ten
 }

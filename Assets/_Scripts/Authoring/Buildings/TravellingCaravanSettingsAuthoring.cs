@@ -70,7 +70,13 @@ public class TravellingCaravanSettingsAuthoring : MonoBehaviour
     [Tooltip("Game seconds every wagon waits after the world starts before its first trip.")]
     public float firstDepartureDelaySeconds = 5f;
 
-    [BakingVersion("stitchpunk", 4)]
+    [Header("Population")]
+    [Tooltip("Fewer wagons with a crew than this and more are spawned in free bays away from the player (owner: 5 to 10).")]
+    public int minimumWagonCount = 5;
+    [Tooltip("More wagons than this and an unseen parked one away from the player is retired.")]
+    public int maximumWagonCount = 10;
+
+    [BakingVersion("stitchpunk", 5)]
     public class Baker : Baker<TravellingCaravanSettingsAuthoring>
     {
         public override void Bake(TravellingCaravanSettingsAuthoring authoring)
@@ -98,6 +104,8 @@ public class TravellingCaravanSettingsAuthoring : MonoBehaviour
                 fleeOffRoadSeconds = authoring.fleeOffRoadSeconds,
                 braveryToStandAndFight = authoring.braveryToStandAndFight,
                 firstDepartureDelaySeconds = authoring.firstDepartureDelaySeconds,
+                minimumWagonCount = authoring.minimumWagonCount,
+                maximumWagonCount = authoring.maximumWagonCount,
                 abandonChanceWhenFrightened = authoring.abandonChanceWhenFrightened,
                 banditSpotsPlayerMetres = authoring.banditSpotsPlayerMetres,
                 banditDismountMetres = authoring.banditDismountMetres,

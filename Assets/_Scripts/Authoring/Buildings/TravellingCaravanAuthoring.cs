@@ -41,7 +41,7 @@ public class TravellingCaravanAuthoring : MonoBehaviour
     [Tooltip("Whose wagon it is. Anyone who attacks this faction attacks the wagon too.")]
     public FactionType faction = FactionType.Citizens;
 
-    [BakingVersion("stitchpunk", 4)]
+    [BakingVersion("stitchpunk", 5)]
     public class Baker : Baker<TravellingCaravanAuthoring>
     {
         public override void Bake(TravellingCaravanAuthoring authoring)
@@ -75,6 +75,18 @@ public class TravellingCaravanAuthoring : MonoBehaviour
             {
                 if (row.resourceType == ResourceType.None || row.amount <= 0) continue;
                 cargoRows.Add(new CaravanCargo
+                {
+                    resourceType = row.resourceType,
+                    amount = row.amount,
+                    priceToBuyOne = row.priceToBuyOne,
+                    pricePaidForOne = row.pricePaidForOne,
+                });
+            }
+            DynamicBuffer<CaravanCargoStock> stockRows = AddBuffer<CaravanCargoStock>(entity);
+            foreach (CargoRow row in authoring.cargo)
+            {
+                if (row.resourceType == ResourceType.None || row.amount <= 0) continue;
+                stockRows.Add(new CaravanCargoStock
                 {
                     resourceType = row.resourceType,
                     amount = row.amount,
