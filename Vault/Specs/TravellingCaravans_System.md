@@ -1,6 +1,6 @@
 # Travelling Caravans — NPC-driven caravans on the roads
 
-> Status: 🔨 checked against the code 2026-12-14: Phases 0–4 and 6 built, plus Phase 5's off-screen travel (2026-12-10); section-0 owner answers built except cargo restock; play-checked by entity state in `TerrainWorld.unity`, not driven by the owner. Not built: Phase 5 population upkeep, cargo restock and save (`TravellingCaravanSnapshot`), Phase 7 (real world). `CaravanItineraryOverride` is baked but unread. NC-Q5 unmeasured; NC-Q1, Q2 and Q4 are answered by section 0 but still open in section 9.
+> Status: 🔨 2026-12-14 (pbc-tc): Phases 0–6 built. Phase 5 is now whole: off-screen travel, population upkeep in the owner's 5–10 band (`CaravanPopulationSystem`), save and load (`TravellingCaravanSnapshot`), and cargo restock at town and city stops (`CaravanCargoRestockSystem`); their PlayMode fixtures compile but have not been run in the Editor yet. Not built: Phase 7 (real world, waits on Q-TC). `CaravanItineraryOverride` is baked but unread. NC-Q5 unmeasured; NC-Q3 and Q6 still open.
 >
 > Differences from the plan as built: no `Yielding` or `Abstract` phase (yielding is `CaravanYieldSystem` shortening the steer; off-screen is the `isOnUnloadedTile` flag); the seated driver is scaled through `LocalTransform.Scale`, not `StrategicSizeTag`; crew carry no `PoolOwner`; one traveller tint, not four; `CaravanItineraryOverride` is baked but nothing reads it yet. NC-Q5 (frame cost of the drive sync points with wagons driving) is not measured.
 
@@ -209,3 +209,7 @@ Each phase ends with the compile gate, its fixtures, and a watched run in `Carav
 - [x] **NC-Q4** Who else rides: bandit wagons, guard patrols, traders tied into Trade orders? v1 is neutral travellers only. **Answered (section 0, answer 1): a mix of traders, travellers and bandits (`CaravanCrewKind`).** Guard patrols and Trade-order traders were not asked for.
 - [ ] **NC-Q5** Frame cost. If the measured sync points in Phase 1 cost more than 0.1 ms with six wagons, the options are a job-based drive for NPC wagons or fewer wagons near the player. Owner's call once there is a number. ← DECISION
 - [ ] **NC-Q6** The look of the stop-zone tool (Phase 6) and whether camp zones should also serve the player. ← DECISION
+
+## 10. Build log
+
+- 2026-12-14 (pbc-tc, Partly Built Cleanup run): TC-1 save and load (`TravellingCaravanSnapshot` on the Player, `TravellingCaravanSaveSyncSystem` / `TravellingCaravanLoadSyncSystem`), TC-2 population upkeep (`CaravanPopulationSystem`, `CaravanPopulation`, settings `minimumWagonCount` 5 / `maximumWagonCount` 10), TC-3 cargo restock (`CaravanCargoRestockSystem`, baked `CaravanCargoStock`), TC-4 NC-Q1, Q2, Q4 ticked. Fixtures: `CaravanCargoRestockSystemTests`, `CaravanPopulationSystemTests`, `TravellingCaravanSaveRoundTripTests`. Restock reads "town stops" as town and city parking. Baking versions bumped: a rebake is needed before play.
