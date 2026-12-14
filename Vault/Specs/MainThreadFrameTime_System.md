@@ -1,6 +1,6 @@
 ---
 title: Main Thread Frame Time
-status: checked against the code 2026-12-14. Phases 0, 1 and 3 built and kept; Phase 2 built then reverted 2026-12-08 (ledger entries 18 and 19); Phase 5 superseded (Frame Time Pass 3 built and reverted all seven wait fixes, ledger entry 29). Phases 4 (per-event scans) and 6 (idle-system attribute, zero applied) not started, and need an owner call on whether they are worth doing, since the ledger says the remaining cost is per-unit job work.
+status: checked against the code 2026-12-14. Phases 0, 1 and 3 built and kept; Phase 2 built then reverted 2026-12-08 (ledger entries 18 and 19); Phase 5 superseded (Frame Time Pass 3 built and reverted all seven wait fixes, ledger entry 29). Phase 4 done by commit dedf0aa8 (the TerrainSpawnSystem early-out, live on main; benchmark confirmation still owed); the GameManagerSystemGroup rebuild-on-change half was dropped by the owner 2026-12-14. Phase 6 (idle-system attribute, zero applied) is still owed and runs alone, after the other Wave 2 tracks of the Partly built cleanup run have merged.
 created: 2026-12-08
 area: Performance, Movement, Physics, Systems
 ---
@@ -294,3 +294,9 @@ bar.
 
 Decided by the benchmark build (ledger entry 19): Phase 2 is reverted until its three inheritors are converted
 with it, and the worker rule stays at five on the benchmark laptop (five and six read the same).
+
+## 9. Build log
+
+- **2026-12-14, Phase 4 (pbc-mt):** `TerrainSpawnSystem` already has its early-out (`markersNotYetHandledQuery.IsEmpty` returns before the living-unit array and the `LocalTransform` loop), built in `dedf0aa8`. `TerrainSpawnTests` pins spawn and despawn behaviour; flipping the `IsEmpty` check makes every spawn test fail. No code changed in this run.
+- **2026-12-14, GameManagerSystemGroup half dropped (owner):** the Phase 0 audit measured `InteractionSpatialHashSystem` at 0.13 ms and `WaypointRegistrationSystem` at 0.02 ms and filed both as keep. A change filter misses destroyed entities (destroying the last entity of a chunk bumps no version on any surviving chunk). Dropping the `.Complete()` calls means hand-publishing job handles to every reader of the singleton `NativeParallelMultiHashMap`s, which nothing tracks automatically. Not worth the risk for under 0.2 ms.
+- **Confirming `dedf0aa8` later (owner step):** run the benchmark build (`-benchmark`, 6 job workers), leg `crowd_1000_up_close`. Baseline `benchmark_2026-12-08_05-51-48_crowd_1000_up_close.raw`: `TerrainSpawnSystem` job wait 1.44 ms, total job wait 17.65 ms, frame 38.1 ms. Run `ProfilerCaptureJobWaitReport.WriteReport(rawPath)` from `execute_code` on the new capture and compare `TerrainSpawnSystem` and the system after it in the `_job_waits.tsv`. A converted system hands its wait to the next main-thread reader, so total frame time may not move even if this row drops to zero; keep or revert on that reading.
