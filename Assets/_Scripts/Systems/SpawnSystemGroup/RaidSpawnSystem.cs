@@ -2,14 +2,15 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Transforms;
 
-// CampLoop Phase 6. Spawns raiders where RaidWaveSystem put them; the summon spawner is minion-only, and UnitSpawner places units out of view at random.
+// CampLoop Phases 6-7. Spawns raiders where RaidWaveSystem or RivalSummonSystem put them; the summon spawner is minion-only, and UnitSpawner places units out of view at random.
 [UpdateInGroup(typeof(SpawnSystemGroup))]
 public partial struct RaidSpawnSystem : ISystem
 {
     public void OnCreate(ref SystemState state)
     {
         state.RequireForUpdate<UnitDataLibrary>();
-        state.RequireForUpdate<RaidSchedule>();
+        // Any PendingRaiderSpawn buffer, so a rival station runs without a RaidSchedule in the scene.
+        state.RequireForUpdate<PendingRaiderSpawn>();
     }
 
     public void OnUpdate(ref SystemState state)

@@ -414,6 +414,8 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
                         && !entityManager.HasComponent<PlayerImmune>(target)
                         && (!entityManager.HasComponent<Minion>(target)
                             || !entityManager.IsComponentEnabled<Minion>(target));
+        // A structure has no Dead (CL-A16), so the rival station needs its own check (CampLoop Phase 7).
+        isHostile = isHostile || IsStandingHostileStructure(entityManager, target);
 
         if (isHostile)
         {
@@ -429,6 +431,16 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
         }
 
         return false;
+    }
+
+    public static bool IsStandingHostileStructure(EntityManager entityManager, Entity target)
+    {
+        if (!entityManager.HasComponent<StructureHitRadius>(target) || !entityManager.HasComponent<Health>(target))
+            return false;
+        if (entityManager.GetComponentData<Health>(target).healthAmount <= 0)
+            return false;
+        return !entityManager.HasComponent<Faction>(target)
+            || entityManager.GetComponentData<Faction>(target).factionType != FactionType.Player;
     }
 
     // Right-click hostile → attack command (minion retains control even if hit).

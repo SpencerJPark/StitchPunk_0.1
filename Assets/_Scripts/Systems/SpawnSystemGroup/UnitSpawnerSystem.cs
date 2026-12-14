@@ -122,6 +122,8 @@ public partial struct UnitSpawnerSystem : ISystem
                 ecb.SetComponentEnabled<NewlySpawned>(pooledEntities[i], true);
                 // A reclaimed body may still carry the stamp of its previous life.
                 ecb.RemoveComponent<SpawnedByMarker>(pooledEntities[i]);
+                // A pooled raider or rival zombie must not march on a station in its next life (CampLoop Phase 7).
+                ecb.RemoveComponent<RaidAttacker>(pooledEntities[i]);
                 if (fromMarker)
                     ecb.AddComponent(pooledEntities[i], markerStamp);
                 // Written on every spawn, zeros included, because the body keeps its previous life's stamp.
