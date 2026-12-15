@@ -682,7 +682,7 @@ public static class ConstGameData
         public const int ZONE_EDGE_SEGMENT_COUNT = 96;
         public const float ZONE_EDGE_LINE_WIDTH_METRES = 0.15f;
         public const float OVERLAY_HEIGHT_OFFSET_METRES = 0.05f;
-        public const bool CAMERA_PULL_UP_ON_ENTER = true;
+        public const bool CAMERA_PULL_UP_ON_ENTER = false; // off 2026-12-15: the only pull-up is the full strategic zoom, too high to place by; a build camera is Phase 1b work
     }
 
     public static class CaravanDriving

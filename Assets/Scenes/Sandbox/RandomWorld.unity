@@ -2252,6 +2252,13 @@ MonoBehaviour:
     lightningMaxSeconds: 11
   autoWeather: 1
   autoWeatherMinutesRange: {x: 5, y: 12}
+  lightningStrikeRadiusMetres: 50
+  lightningCloudHeightMetres: 80
+  lightningCoreWidthMetres: 0.2
+  lightningHoldSteppedFrames: {x: 2, y: 3}
+  weatherAudio: {fileID: 0}
+  thunderFullVolumeWithinMetres: 40
+  thunderSilentBeyondMetres: 1200
   useManualTimeOfDay: 0
   manualTimeOfDay01: 0.7
 --- !u!4 &536606668
@@ -3487,7 +3494,7 @@ Canvas:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 843865704}
-  m_Enabled: 0
+  m_Enabled: 1
   serializedVersion: 3
   m_RenderMode: 0
   m_Camera: {fileID: 833873172}
@@ -9941,6 +9948,9 @@ MonoBehaviour:
   windNoiseMetresPerCell: 12
   windNoiseScrollMetresPerSecond: 3
   windFramesPerSecond: 3
+  wetGroundDarkening: 0.25
+  wetRoadDarkening: 0.35
+  wetDesaturation: 0.15
   defaultWindDirectionDegrees: 20
   defaultWindStrength: 0.35
   defaultGustiness: 0.5

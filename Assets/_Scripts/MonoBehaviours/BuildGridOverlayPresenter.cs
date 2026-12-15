@@ -222,6 +222,12 @@ public class BuildGridOverlayPresenter : MonoBehaviour
         Material material = new Material(shader);
         material.SetFloat("_Surface", 1f);
         material.SetFloat("_Blend", 0f);
+        // Setting _Surface alone leaves the opaque blend state: the cells drew solid white (2026-12-15 play check).
+        material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+        material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+        material.SetFloat("_ZWrite", 0f);
         material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         material.renderQueue = (int)RenderQueue.Transparent;
         return material;

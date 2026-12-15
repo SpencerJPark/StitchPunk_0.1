@@ -46,12 +46,14 @@ public class BuildModeHudPresenter : MonoBehaviour
             if (world != cachedWorld)
             {
                 cachedWorld = world;
-                playerQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Player>(), ComponentType.ReadOnly<PlayerBuildMode>());
+                // Player only: a singleton lookup on a query holding the enableable PlayerBuildMode throws every frame.
+                playerQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Player>());
                 libraryQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<BuildingLibrary>());
             }
 
             EntityManager entityManager = world.EntityManager;
             if (playerQuery.TryGetSingletonEntity<Player>(out Entity playerEntity)
+                && entityManager.HasComponent<PlayerBuildMode>(playerEntity)
                 && entityManager.IsComponentEnabled<PlayerBuildMode>(playerEntity))
             {
                 isBuildModeOpen = true;
