@@ -49,7 +49,7 @@ an army big enough to take on the rival's. Decided (owner, 2026-12-15):
 - **OS-D3 Bodies from graves.** Gravestones in the world can be dug up for corpses (plus hauling the fallen, as now).
 - **OS-D4 Buildings stay where built.** A camp's buildings remain when the caravan drives off. Any building can be
   **broken down for resources, less than it cost**. Left behind, they may eventually be broken down
-  (by decay or raiders; see OS-Q4).
+  (by distance and time, raided or robbed; see OS-D16).
 - **OS-D5 Buildings planned:** smelter (ore + wood → scrap), **batteries** (electricity storage), storage for wood
   and other stock (the caravan only holds so much; storage extends it locally), and later defence towers.
 - **OS-D6 Unit bar.** A horizontal bar along the bottom of the screen listing every unit type you can raise,
@@ -91,31 +91,59 @@ an army big enough to take on the rival's. Decided (owner, 2026-12-15):
 - The committed slice scene (OS-D10) is made here, so the new nodes have a home. Leads build prefabs and code;
   the director places them in the scene (leads never edit `.unity` files).
 
+**Phase 1b. Make Phase 1 readable, plus the seat controls** (owner 2026-12-15, after the first slice play found
+harvesting and build mode invisible). An E prompt and progress on nodes, nodes visibly emptying, the smelter showing its
+hopper and output, a real build camera; OS-D17 seat controls, OS-D20 squad unlocks, OS-D22 number keys. Run spec:
+`OpenWorldSlice_P1b_Run.md`.
+
 **Phase 2. Unit bar (OS-D6).** Bottom bar, hold Space + wheel, remembered position, queue shown, the three existing
 zombie types (Zombie, Runner, Brute) with their costs; greyed out when unaffordable, the missing resource named.
 
-**Phase 3. Buildings that scale the camp.** Batteries, wood store, scrap/ore store raising the ledger caps
-(OS-Q2); break-down for a partial refund; what happens to buildings left behind (OS-Q4); a building menu to choose
+**Phase 3. Buildings that scale the camp.** Batteries, wood store, scrap/ore store raising the caps while you are at that camp
+(OS-D15); break-down for a partial refund; what happens to buildings left behind (OS-D16); a building menu to choose
 what to place.
 
-**Phase 4. Goal and pressure.** Objective line + victory screen when the rival station falls (S-Q1); raids that
+**Phase 4. Goal and pressure.** In-world threat arrows and order markers (OS-D18); the rival station falls and drops loot (OS-D19); raids that
 grow per wave; the rival station with real HP and a garrison sized so ~20 dead can take it and ~8 cannot.
 
 **Phase 5. Feel pass** from the next playtest, plus one performance capture of the final assault (packed melee is
 the expensive case in ledger entry 31).
 
-## 4. Open decisions
+## 4. Decisions from the owner's answers (2026-12-15, second round)
 
-- **OS-Q2 Storage model:** do storage buildings raise the caps globally (anywhere you are), or only while you're
-  posted up near them? Recommendation: caps count every storage building you own, wherever it is; stock is one
-  ledger (simple, no logistics).
-- **OS-Q4 Buildings left behind:** decay slowly over game days, get targeted by raids, or both?
-  Recommendation: raids can target them; no passive decay in the slice.
-- **OS-Q5 Space while mounted:** in the `ControlUnits` map Space is `CycleGroupUp` (cycle squads). Number keys 1–4
-  already pick squads, so the proposal is to move `CycleGroupUp` to another key (or drop it). Owner to confirm.
-- **S-Q1 Objective display:** persistent one-line objective + short hint toasts (recommended).
-- **S-Q4 After victory:** end screen and restart, or keep playing in the same world.
-- **S-Q5 Squads:** unlock squads 3 and 4 as the warband grows, or start with all four.
+The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered below.
+
+- **OS-D15 Storage is local (was OS-Q2).** A storage building raises your caps and lets you spend what it holds
+  **only while you are at that camp**, inside the camp radius. That radius is also the build radius (OS-D13), so
+  "at camp" means one thing. Each camp's storage keeps its own stock. You can drive off, come back later, and take
+  it out or spend it. Storage is for exactly that and nothing else: no global ledger across camps.
+- **OS-D16 Buildings left behind (was OS-Q4).** Once you are far enough away, buildings you leave are cleared out
+  over time: after about a couple of game days, or sooner the farther away you are. Each gets an in-world reason
+  you find when you come back: raided, robbed, burnt. Non-storage buildings are always raided or destroyed.
+  Storage buildings may last longer, so a stash of resources left around the world can be worth coming back for.
+- **OS-D17 Seat controls (was OS-Q5; owner 2026-12-15).** While mounted: **hold Space** pops up the unit bar (wheel
+  cycles it), **Tab** cycles squads (as on foot), **E** leaves the seat (E gets you on and off). New units join the
+  active squad, and B opens build mode from the seat too. This supersedes OS-D6's "Tab stays SwitchControls". The full
+  scheme is in `Design/Controls_OpenWorld_Proposal.md`.
+- **OS-D18 Show orders in the world, not as a quest line (was S-Q1).** A right-click order leaves a marker where you
+  clicked, plus an icon for the action the units will do there (move, attack, gather, carry, hold). The marker
+  stays until they arrive. Threats and goals use in-world arrows rather than an objective text line. Owner open to
+  more ideas; see the proposal doc.
+- **OS-D19 Victory is small (was S-Q4).** The world is open, and at any moment it can turn into an RTS fight where
+  you pool what is around you to defend yourself. Beating the rival or a bandit force has no end screen. You get its
+  loot (salvage, maybe something valuable), and whatever it was doing stops. Example: bandits blocking a route that
+  was costing you trade. Phase 4's "victory screen" becomes "the station falls, drops loot, and the pressure it
+  caused ends."
+- **OS-D20 Squads unlock (was S-Q5).** You start with 1 squad, then unlock a 2nd. Squads 3 and 4 come only from later
+  upgrades. `SquadRules` already takes an `unlockedSquadCount`.
+- **OS-D21 Building art: quads, one draw call (owner design rule).** Every placeable building is mostly quads (cards
+  and boards), so that **all buildings can draw in a single draw call**. Building parts live in a **texture array
+  of atlases**, and each building mesh has the **same vertex count**: one shared template mesh. Per building, the
+  data says which array slice and which atlas rects each quad shows and where each quad sits; quads a building does
+  not use collapse to zero area. Placeholder art follows the same rule now, so real art is a data swap later.
+  Technical design: `Specs/ArrayShapes_System.md` (Cards shape sets; AS6 puts every camp building in one draw).
+- **OS-D22 Number keys flipped (owner 2026-12-15; controls proposal §5 item 4).** N switches to squad N, Ctrl+N assigns
+  the selection to squad N, as in every RTS and `Design/Controls_Guide.md`.
 
 ## 5. Owner playtest notes (2026-12-15)
 
