@@ -112,6 +112,7 @@ Gotchas:
 - **`OutlineAuthoring` bakes `UNIT_SPRITE_OUTLINE_WIDTH` and `UNIT_SPRITE_OUTLINE_COLOUR` for every unit** (they were per-prefab fields; only MaleCitizen used them, at the same values: 2, white). Baker version bumped to 2.
 - **Frame-rate lock:** `UserSettings.ApplyVideo` applies `Display.TARGET_FRAME_RATE` at startup until the player saves video settings; after that their Settings choice wins.
 - The terrain tile size is format data, not tuning: copies point at `TerrainTileData.TileSizeMetres`.
+- **`Squads` is the one squad palette (OS-D25, 2026-12-15):** `GetSquadColour(int squadIndex)` returns sRGB `float4`s (1 red, 2 blue, 3 green, 4 yellow; 0 or out of range = `NEUTRAL_COLOUR`), a `switch` rather than a static array so Burst jobs call it. `SquadHudUI`, `SelectedVisualSystem` (converts to linear, it writes a `[MaterialProperty]`) and `UnitSelectionCursorUI` read it. The Rive selection box keeps its own `SelectionColor` enum (Red/Blue/Green/Yellow, no neutral) in `UnitSelectionBoxUI`.
 
 Designer-tweakable values (e.g. `animationFrameRate`) are **not** here — they live in `GameSettings` on the GameData entity (see [[Components]]) and are saved/loaded per slot.
 

@@ -852,6 +852,29 @@ public static class ConstGameData
         public const float SQUAD_DOUBLE_TAP_WINDOW_SECONDS = 0.35f;
     }
 
+    // The one squad palette (OpenWorldSlice OS-D25), read by the squad HUD, the selection rings and the cursor.
+    // sRGB values, as a designer picks them; a [MaterialProperty] writer must convert to linear (see Gotchas).
+    // A switch rather than a static array so Burst jobs can call it.
+    public static class Squads
+    {
+        public const int SQUAD_COUNT = 4;
+
+        public static readonly Unity.Mathematics.float4 NEUTRAL_COLOUR = new Unity.Mathematics.float4(0.9f, 0.9f, 0.9f, 1f);
+
+        // 0 = no squad, 1..SQUAD_COUNT = PlayerMinionGroupsData slots; anything else reads as no squad.
+        public static Unity.Mathematics.float4 GetSquadColour(int squadIndex)
+        {
+            switch (squadIndex)
+            {
+                case 1: return new Unity.Mathematics.float4(0.85f, 0.25f, 0.25f, 1f); // red
+                case 2: return new Unity.Mathematics.float4(0.3f, 0.5f, 0.95f, 1f);   // blue
+                case 3: return new Unity.Mathematics.float4(0.3f, 0.8f, 0.4f, 1f);    // green
+                case 4: return new Unity.Mathematics.float4(0.95f, 0.85f, 0.3f, 1f);  // yellow
+                default: return new Unity.Mathematics.float4(0.9f, 0.9f, 0.9f, 1f);   // neutral, same as NEUTRAL_COLOUR
+            }
+        }
+    }
+
     // The lever-booth raise bar at the caravan seat (OpenWorldSlice OS-D23, P2 run §3a).
     public static class RaiseBar
     {
