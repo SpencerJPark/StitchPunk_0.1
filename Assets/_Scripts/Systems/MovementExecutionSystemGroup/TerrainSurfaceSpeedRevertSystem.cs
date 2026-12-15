@@ -6,6 +6,7 @@ using Unity.Entities;
 [BurstCompile]
 [UpdateInGroup(typeof(MovementExecutionSystemGroup))]
 [UpdateAfter(typeof(UnitMoverSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct TerrainSurfaceSpeedRevertSystem : ISystem
 {
     [BurstCompile]
