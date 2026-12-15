@@ -25,6 +25,13 @@ namespace DotsAnimationToolkit.Editor
         private readonly Label recipeLabel;
         private readonly Label unsavedChangesBadge;
         private readonly TexturePackBaker baker = new TexturePackBaker();
+        private readonly TextureArrayEditingSession arraySession;
+        private readonly TexturePackRecipeAsset singleRecipeGraphSnapshot;
+        private Button bakeButton;
+        private Button bakeAsButton;
+        private Button saveButton;
+        private Button clearButton;
+        private bool isArrayDocumentActive;
 
         private string outputAssetPath = string.Empty;
         private bool resolutionAssigned;
@@ -53,6 +60,12 @@ namespace DotsAnimationToolkit.Editor
             Sidebar.Recipes.SaveRequested += SaveRecipe;
             Sidebar.Recipes.RecipeRenameRequested += OnRecipeRenameRequested;
             Sidebar.Recipes.RecipeDeleteRequested += OnRecipeDeleteRequested;
+            Sidebar.ModeChanged += OnSidebarModeChanged;
+            Sidebar.Arrays.ArrayRecipeSelected += OnArrayRecipeSelected;
+            Sidebar.Arrays.NewRequested += OnArrayNewRequested;
+            Sidebar.Arrays.SaveRequested += SaveArray;
+            Sidebar.Arrays.ArrayRecipeRenameRequested += OnArrayRecipeRenameRequested;
+            Sidebar.Arrays.ArrayRecipeDeleteRequested += OnArrayRecipeDeleteRequested;
 
             Graph = new TexturePackerGraphView();
             Graph.style.flexGrow = 1f;
@@ -60,6 +73,11 @@ namespace DotsAnimationToolkit.Editor
             Graph.OutputNode.SettingsChanged += OnOutputSettingsChanged;
             Graph.OutputNode.MatchLargestSourceRequested += OnMatchLargestSourceRequested;
             Graph.SourceChannelViewChanged += OnSourceChannelViewChanged;
+
+            arraySession = new TextureArrayEditingSession(Graph);
+            arraySession.StateChanged += RefreshRecipeLabel;
+            singleRecipeGraphSnapshot = ScriptableObject.CreateInstance<TexturePackRecipeAsset>();
+            singleRecipeGraphSnapshot.hideFlags = HideFlags.HideAndDontSave;
 
             graphHost = new VisualElement();
             graphHost.name = "texture-packer-graph-host";
@@ -82,7 +100,14 @@ namespace DotsAnimationToolkit.Editor
             graphColumn.style.flexGrow = 1f;
             graphColumn.style.minWidth = 480f;
             graphColumn.Add(BuildHeader());
-            graphColumn.Add(graphHost);
+            VisualElement workRow = new VisualElement();
+            workRow.name = "texture-packer-work-row";
+            workRow.style.flexDirection = FlexDirection.Row;
+            workRow.style.flexGrow = 1f;
+            arraySession.SidePane.style.display = DisplayStyle.None;
+            workRow.Add(arraySession.SidePane);
+            workRow.Add(graphHost);
+            graphColumn.Add(workRow);
 
             CoverPaneSplitView splitView = new CoverPaneSplitView("TexturePacker.Sidebar", 0, 280f, TwoPaneSplitViewOrientation.Horizontal);
             splitView.style.flexGrow = 1f;
@@ -114,25 +139,25 @@ namespace DotsAnimationToolkit.Editor
             actions.AddToClassList("toolkit-pane-actions");
             actions.AddToClassList("toolkit-action-run");
 
-            Button bakeButton = ToolkitChrome.MakePrimaryAction(
-                Bake, "d_PreTextureRGB", "Write the packed PNG to disk, overwriting the output asset in place.", "Bake");
+            bakeButton = ToolkitChrome.MakePrimaryAction(
+                OnBakeClicked, "d_PreTextureRGB", "Write the packed PNG to disk, overwriting the output asset in place.", "Bake");
             ToolkitIcons.SetButtonGlyph(bakeButton, ToolkitGlyphId.VatBake);
             bakeButton.name = "texture-packer-bake-button";
             actions.Add(bakeButton);
 
-            Button bakeAsButton = ToolkitIcons.MakeIconTextButton(
-                BakeAs, "d_PreTextureRGB", "Choose a new output path, then bake.", "Bake As…");
+            bakeAsButton = ToolkitIcons.MakeIconTextButton(
+                OnBakeAsClicked, "d_PreTextureRGB", "Choose a new output path, then bake.", "Bake As…");
             ToolkitIcons.SetButtonGlyph(bakeAsButton, ToolkitGlyphId.VatBake);
             bakeAsButton.name = "texture-packer-bake-as-button";
             actions.Add(bakeAsButton);
 
-            Button saveAsRecipeButton = ToolkitIcons.MakeIconTextButton(
-                SaveRecipe, "d_SaveAs", "Save this node setup as a reusable recipe asset. Baking does not need one.", "Save as recipe");
-            saveAsRecipeButton.name = "texture-packer-save-as-recipe-button";
-            ToolkitChrome.StyleButton(saveAsRecipeButton, ToolkitButtonVariant.Secondary);
-            actions.Add(saveAsRecipeButton);
+            saveButton = ToolkitIcons.MakeIconTextButton(
+                OnSaveClicked, "d_SaveAs", "Save this node setup as a reusable recipe asset. Baking does not need one.", "Save as recipe");
+            saveButton.name = "texture-packer-save-as-recipe-button";
+            ToolkitChrome.StyleButton(saveButton, ToolkitButtonVariant.Secondary);
+            actions.Add(saveButton);
 
-            Button clearButton = ToolkitIcons.MakeIconTextButton(
+            clearButton = ToolkitIcons.MakeIconTextButton(
                 OnClearButtonClicked, ToolkitIcons.Trash, "Remove every source node and wire. The output node stays.", "Clear");
             clearButton.name = "texture-packer-clear-button";
             ToolkitChrome.StyleButton(clearButton, ToolkitButtonVariant.Destructive);
@@ -150,6 +175,8 @@ namespace DotsAnimationToolkit.Editor
 
         public void LoadRecipe(TexturePackRecipeAsset recipe)
         {
+            // First: the Recipes mode change at the end would otherwise restore the snapshot over this recipe.
+            ExitArrayDocument();
             isRestoringGraph = true;
             // Before the load: the load raises GraphChanged, and an unassigned size would be replaced by the largest source's.
             resolutionAssigned = recipe.HasAnySource;
@@ -168,8 +195,21 @@ namespace DotsAnimationToolkit.Editor
             SchedulePreviewRefresh();
         }
 
+        public void LoadArrayRecipe(TextureArrayRecipeAsset recipe)
+        {
+            Sidebar.SetMode(TexturePackerSidebar.SidebarMode.Arrays);
+            arraySession.LoadRecipe(recipe);
+            Sidebar.Arrays.SetSelectedArrayRecipe(recipe);
+            TextureArrayRecipeAssetEditing.RememberArrayRecipeFolder(DirectoryOfOrAssets(AssetDatabase.GetAssetPath(recipe)));
+        }
+
         public void Dispose()
         {
+            arraySession.Dispose();
+            if (singleRecipeGraphSnapshot != null)
+            {
+                UnityEngine.Object.DestroyImmediate(singleRecipeGraphSnapshot);
+            }
             Graph.OutputNode.DisposePreviewTexture();
             foreach (SourceImageNodeView sourceNode in Graph.EnumerateSourceNodes())
             {
@@ -177,6 +217,173 @@ namespace DotsAnimationToolkit.Editor
             }
             baker.ClearSourceCache();
             scheduledPreview?.Pause();
+        }
+
+        private void OnSidebarModeChanged(string modeName)
+        {
+            switch (Sidebar.ActiveMode)
+            {
+                case TexturePackerSidebar.SidebarMode.Arrays:
+                    EnterArrayDocument();
+                    break;
+                case TexturePackerSidebar.SidebarMode.Recipes:
+                    ExitArrayDocument();
+                    break;
+            }
+        }
+
+        private void EnterArrayDocument()
+        {
+            if (isArrayDocumentActive)
+            {
+                return;
+            }
+
+            Graph.WriteToRecipe(singleRecipeGraphSnapshot);
+            singleRecipeGraphSnapshot.outputAssetPath = outputAssetPath;
+            isArrayDocumentActive = true;
+            isRestoringGraph = true;
+            arraySession.Activate();
+            isRestoringGraph = false;
+            arraySession.SidePane.style.display = DisplayStyle.Flex;
+            ApplyDocumentModeToHeader();
+            RefreshRecipeLabel();
+            RefreshEmptyGraphHint();
+            SchedulePreviewRefresh();
+        }
+
+        private void ExitArrayDocument()
+        {
+            if (!isArrayDocumentActive)
+            {
+                return;
+            }
+
+            arraySession.Deactivate();
+            isArrayDocumentActive = false;
+            // isRestoringGraph keeps this restore from marking the single recipe unsaved; its flag survives the trip.
+            isRestoringGraph = true;
+            resolutionAssigned = singleRecipeGraphSnapshot.HasAnySource;
+            Graph.LoadFromRecipe(singleRecipeGraphSnapshot);
+            isRestoringGraph = false;
+            Graph.OutputNode.SetOutputPathLabel(outputAssetPath);
+            arraySession.SidePane.style.display = DisplayStyle.None;
+            ApplyDocumentModeToHeader();
+            RefreshRecipeLabel();
+            Sidebar.Images.SetOnCanvasGuids(Graph.CollectSourceGuids());
+            RefreshEmptyGraphHint();
+            SchedulePreviewRefresh();
+        }
+
+        private void ApplyDocumentModeToHeader()
+        {
+            if (isArrayDocumentActive)
+            {
+                bakeButton.tooltip = "Bake every slice into the array PNG (rewritten in place) and refresh its flipbook.";
+                bakeAsButton.tooltip = "Choose a new array PNG path, then bake.";
+                saveButton.tooltip = "Write the array recipe to its asset. Baking does not save it.";
+                ToolkitIcons.SetButtonIconAndText(saveButton, "d_SaveAs", "Save array");
+                clearButton.tooltip = "Remove every image and wire from the selected slice.";
+                return;
+            }
+
+            bakeButton.tooltip = "Write the packed PNG to disk, overwriting the output asset in place.";
+            bakeAsButton.tooltip = "Choose a new output path, then bake.";
+            saveButton.tooltip = "Save this node setup as a reusable recipe asset. Baking does not need one.";
+            ToolkitIcons.SetButtonIconAndText(saveButton, "d_SaveAs", "Save as recipe");
+            clearButton.tooltip = "Remove every source node and wire. The output node stays.";
+        }
+
+        private void OnBakeClicked()
+        {
+            if (isArrayDocumentActive)
+            {
+                arraySession.Bake();
+                return;
+            }
+            Bake();
+        }
+
+        private void OnBakeAsClicked()
+        {
+            if (isArrayDocumentActive)
+            {
+                arraySession.BakeAs();
+                return;
+            }
+            BakeAs();
+        }
+
+        private void OnSaveClicked()
+        {
+            if (isArrayDocumentActive)
+            {
+                SaveArray();
+                return;
+            }
+            SaveRecipe();
+        }
+
+        private void SaveArray()
+        {
+            arraySession.Save();
+            Sidebar.Arrays.RescanProject();
+            Sidebar.Arrays.SetSelectedArrayRecipe(arraySession.LoadedRecipe);
+        }
+
+        private void OnArrayRecipeSelected(TextureArrayRecipeAsset recipe)
+        {
+            if (!arraySession.ConfirmDiscardIfUnsaved())
+            {
+                Sidebar.Arrays.SetSelectedArrayRecipe(arraySession.LoadedRecipe);
+                return;
+            }
+
+            arraySession.LoadRecipe(recipe);
+            TextureArrayRecipeAssetEditing.RememberArrayRecipeFolder(DirectoryOfOrAssets(AssetDatabase.GetAssetPath(recipe)));
+        }
+
+        private void OnArrayNewRequested()
+        {
+            if (!arraySession.ConfirmDiscardIfUnsaved())
+            {
+                return;
+            }
+
+            TextureArrayRecipeAsset newRecipe = TextureArrayRecipeAssetEditing.CreateArrayRecipeWithPrompt();
+            if (newRecipe == null)
+            {
+                return;
+            }
+
+            Sidebar.Arrays.RescanProject();
+            LoadArrayRecipe(newRecipe);
+            EditorGUIUtility.PingObject(newRecipe);
+        }
+
+        private void OnArrayRecipeRenameRequested(TextureArrayRecipeAsset recipe, string newName)
+        {
+            TextureArrayRecipeAssetEditing.RenameArrayRecipe(recipe, newName);
+            Sidebar.Arrays.RescanProject();
+            Sidebar.Arrays.SetSelectedArrayRecipe(arraySession.LoadedRecipe);
+            arraySession.HandleRecipeRenamed();
+        }
+
+        private void OnArrayRecipeDeleteRequested(TextureArrayRecipeAsset recipe)
+        {
+            bool confirmedDelete = EditorUtility.DisplayDialog(
+                "Delete Array Recipe",
+                "Delete '" + recipe.name + "'? The array texture and its flipbook are not touched.",
+                "Delete", "Cancel");
+
+            if (!confirmedDelete)
+            {
+                return;
+            }
+
+            TextureArrayRecipeAssetEditing.TrashArrayRecipe(recipe);
+            arraySession.HandleRecipeTrashed(recipe);
+            Sidebar.Arrays.RescanProject();
         }
 
         private void Bake()
@@ -242,6 +449,18 @@ namespace DotsAnimationToolkit.Editor
 
         private void OnGraphChanged()
         {
+            if (isArrayDocumentActive)
+            {
+                Sidebar.Images.SetOnCanvasGuids(Graph.CollectSourceGuids());
+                RefreshEmptyGraphHint();
+                if (!isRestoringGraph && !arraySession.IsLoadingSliceIntoGraph)
+                {
+                    arraySession.HandleGraphChanged();
+                }
+                SchedulePreviewRefresh();
+                return;
+            }
+
             AutoAssignResolution();
             Sidebar.Images.SetOnCanvasGuids(Graph.CollectSourceGuids());
             RefreshEmptyGraphHint();
@@ -251,6 +470,16 @@ namespace DotsAnimationToolkit.Editor
 
         private void OnOutputSettingsChanged()
         {
+            if (isArrayDocumentActive)
+            {
+                if (!isRestoringGraph && !arraySession.IsLoadingSliceIntoGraph)
+                {
+                    arraySession.HandleOutputSettingsChanged();
+                }
+                SchedulePreviewRefresh();
+                return;
+            }
+
             MarkUnsaved();
             SchedulePreviewRefresh();
         }
@@ -261,6 +490,10 @@ namespace DotsAnimationToolkit.Editor
             AutoAssignResolution();
             SchedulePreviewRefresh();
             MarkUnsaved();
+            if (isArrayDocumentActive)
+            {
+                arraySession.HandleOutputSettingsChanged();
+            }
         }
 
         private void OnSourceChannelViewChanged(SourceImageNodeView node, int channelIndex)
@@ -346,6 +579,12 @@ namespace DotsAnimationToolkit.Editor
 
         private void OnClearButtonClicked()
         {
+            if (isArrayDocumentActive)
+            {
+                arraySession.ClearSelectedSlice();
+                return;
+            }
+
             if (!ConfirmDiscardIfUnsaved())
             {
                 return;
@@ -497,6 +736,13 @@ namespace DotsAnimationToolkit.Editor
 
         private void RefreshRecipeLabel()
         {
+            if (isArrayDocumentActive)
+            {
+                recipeLabel.text = arraySession.HeaderTitle;
+                unsavedChangesBadge.style.display = arraySession.HasUnsavedChanges ? DisplayStyle.Flex : DisplayStyle.None;
+                return;
+            }
+
             recipeLabel.text = LoadedRecipe != null ? "Recipe: " + LoadedRecipe.name : "Unsaved setup";
             unsavedChangesBadge.style.display = hasUnsavedChanges ? DisplayStyle.Flex : DisplayStyle.None;
         }
