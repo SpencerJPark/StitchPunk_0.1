@@ -461,6 +461,13 @@ Design and as-built notes: [[Caravan_System]] (§12). The caravan **is** a works
 - **Ledger rows:** a ResourceType with no `ResourceStack` row is silently ignored by `ResourceChangeSystem` — a new type needs a
   row in `PlayerControllerAuthoring` (the caravan copies the player's rows on link).
 
+## Camp build mode (OpenWorldSlice OS-D13/OS-D14, 2026-12-15)
+
+- Entry: B on foot with a linked **caravan** — `WorkstationPlacementSystem` raises `OnBuildModeEntryRequest` where it used to log "already deployed" (a plain workstation link keeps the old log). `BuildModeControlSystem` opens `PlayerBuildMode` only if the caravan is `CaravanParked` and the player is within `ConstGameData.Building.CAMP_ZONE_RADIUS_METRES`; otherwise a `CommandFeedback` toast. It also handles Exit/Rotate/Cycle bits and auto-closes when the caravan unparks.
+- `BuildPreviewSystem` (Burst) turns `BuildCursorInput` (camera ray from `PlayerInputManager`) into `BuildPreview`, `BuildPreviewFootprintCell` and the `BuildOverlayCell` window. `BuildPlacementSystem` revalidates, charges every cost line through `ResourceLedger.QueueAdd(-amount)` (or toasts the shortfall and charges nothing), instantiates the prefab and adds `PlacedBuilding`. Order in `WorkstationInputSystemGroup`: Placement → Control → Preview → Placement(Build).
+- Cell rules live in `Utils/Building/` (`BuildGridMath` pure, `BuildCellValidation` physics): world-aligned 1 m cells centred on whole metres; blocked = outside zone, occupied by a `PlacedBuilding` footprint, no ground / slope below `MAXIMUM_SLOPE_NORMAL_Y` (ground ray on `NavGridSettings.groundLayerMask`, else layer `GROUND_LAYER`), or any non-ground collider in the cell's box. **Test seam:** with no `PhysicsWorldSingleton` the terrain checks are skipped (zone + occupancy only), which is what the PlayMode fixtures rely on.
+- The catalog is data: `BuildingLibrarySO` → `BuildingLibraryBakingSystem` (list-indexed by `definitionIndex`, unlike the enum-indexed libraries) + `BuildingPrefabEntry` buffer. A new building is a `BuildingDefinitionSO` asset added to `_BuildingLibrary`, no code.
+
 ## Travelling Caravans (NPC wagons)
 
 Spec: `Specs/TravellingCaravans_System.md`; lanes: `Verification/CaravanLanes_System.md`. `TravellingCaravanSystemGroup` runs after CrowdLife and before Item, in this order: `CaravanCrewSystem` (main thread, first) → `CaravanGroundingSystem` → `CaravanItinerarySystem` → `CaravanThreatSystem` → `CaravanOffScreenTravelSystem` → `CaravanRoadFollowSystem` → `CaravanYieldSystem`. They only decide; the wagon moves in the existing `CaravanDriveSystem`, which reads `CaravanAutoSteer` when the driver has no `CaravanDriveInput`.

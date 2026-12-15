@@ -35,6 +35,13 @@ No scene carries the rig. `CameraManager.Start` calls `StrategicRigRuntime.Ensur
 
 ---
 
+## Camp build mode presenters (2026-12-15)
+
+- `BuildGhostPresenter` (scene object, wire `_BuildingLibrary.asset`): one cached ghost per definition at `BuildPreview`, tinted valid/invalid with a MaterialPropertyBlock; a sibling of `WorkstationGhostPresenter`, which is unchanged.
+- `BuildGridOverlayPresenter` (scene object with MeshFilter+MeshRenderer, transform forced to identity): one world-space procedural mesh of cell quads with vertex colours plus the flat camp-zone ring; falls back to a runtime URP Particles/Unlit material.
+- `BuildModeHudPresenter` self-bootstraps like `CommandFeedbackToastUI` (name + cost label) and drives `StrategicZoomState.SetStrategicTarget(true)` while build mode is open, restoring the previous target on exit.
+- `PlayerInputManager` switches to the `Build` action map while `PlayerBuildMode` is enabled and writes the mouse camera ray into `BuildCursorInput`.
+
 ## Bridging ECS and MonoBehaviour
 
 Use `SystemAPI.GetSingleton<T>()` / `SystemAPI.SetSingleton<T>()` from inside a [[Systems]] system to read/write shared state that MonoBehaviours also need. For the other direction (MonoBehaviour → ECS), write to a singleton component through the `World.DefaultGameObjectInjectionWorld.EntityManager`.
