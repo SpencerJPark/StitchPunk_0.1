@@ -30,7 +30,7 @@ public class WorldAtmosphereDriver : MonoBehaviour
     private const float WeatherEasePerSecond = 0.4f;
     private const float RainBoxMetresAtGround = 70f;
     private const float RainBoxMetresZoomedOut = 900f;
-    private const float BoltWidthReferenceCameraHeightMetres = 80f;
+    private const float BoltReferenceCameraHeightMetres = 80f;
     private const float RainFallMetresPerSecond = 45f;
     private const float RainLifetimeSeconds = 0.7f;
     private const float RainMaximumPerSecond = 9000f;
@@ -63,8 +63,8 @@ public class WorldAtmosphereDriver : MonoBehaviour
     public Vector2 autoWeatherMinutesRange = new Vector2(5f, 12f);
 
     [Header("Lightning bolt")]
-    [Tooltip("Strike distance from the focus at ground zoom; scaled with the zoom like the rain box.")]
-    public float lightningStrikeRadiusMetres = 60f;
+    [Tooltip("Strike distance from the focus when the camera is 80 m up; scales with camera height so strikes land in view at every zoom.")]
+    public float lightningStrikeRadiusMetres = 50f;
     [Tooltip("Lowest cloud height; the bolt starts at least as high as the camera so its top leaves the top of the screen.")]
     public float lightningCloudHeightMetres = 80f;
     [Tooltip("Core width at the ground when the camera is 80 m above the strike; scales with camera height so the line keeps its screen width at every zoom. Narrows to 0.7 of this at the cloud.")]
@@ -307,27 +307,26 @@ public class WorldAtmosphereDriver : MonoBehaviour
     // Called on the first flash of each strike so the drawn bolt and the flash always coincide.
     private void StrikeBoltAndQueueThunder()
     {
-        float zoomScale = RainZoomScale();
+        // Sized from the camera, not the rain box: the rain-box scale put strikes ~270 m out and the cloud ~4x above the camera at
+        // mid zoom, so bolts landed off-screen or showed as a few perspective-stretched segments.
+        if (cachedCamera == null)
+        {
+            cachedCamera = Camera.main;
+        }
         Vector3 focusPosition = ReadFocusPosition();
-        Vector3 strikePoint = LightningStrikeMath.StrikePointAroundFocus(focusPosition, lightningStrikeRadiusMetres * zoomScale,
+        float cameraHeightAboveFocus = cachedCamera != null
+            ? Mathf.Max(1f, cachedCamera.transform.position.y - focusPosition.y)
+            : BoltReferenceCameraHeightMetres * RainZoomScale();
+        float cameraScale = cameraHeightAboveFocus / BoltReferenceCameraHeightMetres;
+        Vector3 strikePoint = LightningStrikeMath.StrikePointAroundFocus(focusPosition, lightningStrikeRadiusMetres * cameraScale,
             UnityEngine.Random.value, UnityEngine.Random.value);
 
         if (lightningBolt != null)
         {
             int holdFrames = UnityEngine.Random.Range(lightningHoldSteppedFrames.x, lightningHoldSteppedFrames.y + 1);
             float holdSeconds = Mathf.Max(1, holdFrames) / ReadWindFramesPerSecond();
-            // Sized from the camera, not the rain box: the rain-box scale put the cloud ~4x above the camera at mid zoom, so only a few
-            // perspective-stretched segments showed, and the width grew far faster than the view.
-            if (cachedCamera == null)
-            {
-                cachedCamera = Camera.main;
-            }
-            float cameraHeightAboveStrike = cachedCamera != null
-                ? Mathf.Max(1f, cachedCamera.transform.position.y - strikePoint.y)
-                : BoltWidthReferenceCameraHeightMetres * zoomScale;
-            float cloudHeightMetres = Mathf.Max(lightningCloudHeightMetres, cameraHeightAboveStrike);
-            float coreWidthMetres = lightningCoreWidthMetres * cameraHeightAboveStrike / BoltWidthReferenceCameraHeightMetres;
-            lightningBolt.Strike(strikePoint, cloudHeightMetres, coreWidthMetres, holdSeconds);
+            float cloudHeightMetres = Mathf.Max(lightningCloudHeightMetres, cameraHeightAboveFocus);
+            lightningBolt.Strike(strikePoint, cloudHeightMetres, lightningCoreWidthMetres * cameraScale, holdSeconds);
         }
         QueueThunder(Vector3.Distance(focusPosition, strikePoint));
     }
