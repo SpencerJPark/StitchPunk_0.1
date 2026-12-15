@@ -1,6 +1,6 @@
 ---
 title: Weather (one weather, rain and lightning look, thunderstorm harvest)
-status: drafted 2026-12-14 overnight by the director at the owner's request ("find cool things to work on like weather with wind, rain, and or lightning"). Phase 1 is being built on a branch with the recommended answers below; nothing merges until the owner resolves the ← DECISION markers.
+status: Phase 1 built and gated 2026-12-14 on branch spec/wx1, NOT merged; waiting for the owner to resolve the ← DECISION markers (Phase 1 used the Recommended answers to 1–3). Gate: PlayMode 653/659 and EditMode 1690/1692 with the known failures only; 11 weather fixtures pass and six mutants each failed exactly their tests. Play check in TerrainWorld: a forced Storm blends in over 5 s (wind 0.9, rain slants with the wind, light at 0.7 and saturation 0.55, lightning timer running, wetness rising); Calm clears it and the ground dries. Captures in Vault/Captures/Weather_2026-12-14/. Not yet verified: the save round trip, and a capture of a lightning flash.
 created: 2026-12-14
 area: Weather, Terrain, Shaders, Audio, Gameplay (M5-2)
 ---
