@@ -19,7 +19,8 @@ public partial struct WorkstationPlacementSystem : ISystem
             RefRW<PlayerWorkstationPlacement> placement,
             EnabledRefRW<PlayerWorkstationPlacement> playerWorkstationPlacementEnabled,
             EnabledRefRW<OnDeployWorkstationInput> onDeployWorkstationInputEnabled,
-            EnabledRefRO<WorkstationMounted> workstationMountedEnabled)
+            EnabledRefRO<WorkstationMounted> workstationMountedEnabled,
+            Entity playerEntity)
             in SystemAPI.Query<
                 RefRO<LocalTransform>,
                 RefRO<PlayerWorkstationLink>,
@@ -28,7 +29,8 @@ public partial struct WorkstationPlacementSystem : ISystem
                 EnabledRefRW<OnDeployWorkstationInput>,
                 EnabledRefRO<WorkstationMounted>>()
                 .WithAll<Player>()
-                .WithOptions(EntityQueryOptions.IgnoreComponentEnabledState))
+                .WithOptions(EntityQueryOptions.IgnoreComponentEnabledState)
+                .WithEntityAccess())
         {
             if (onDeployWorkstationInputEnabled.ValueRO)
             {
@@ -44,7 +46,16 @@ public partial struct WorkstationPlacementSystem : ISystem
                     bool alreadyHasWorkstation = linkedWorkstation != Entity.Null && state.EntityManager.Exists(linkedWorkstation);
                     if (alreadyHasWorkstation)
                     {
-                        Debug.Log("Workstation already deployed; pack it up before deploying another.");
+                        // A linked caravan means camp: B opens build mode (OpenWorldSlice OS-D14).
+                        if (SystemAPI.HasComponent<Caravan>(linkedWorkstation)
+                            && SystemAPI.HasComponent<OnBuildModeEntryRequest>(playerEntity))
+                        {
+                            SystemAPI.SetComponentEnabled<OnBuildModeEntryRequest>(playerEntity, true);
+                        }
+                        else
+                        {
+                            Debug.Log("Workstation already deployed; pack it up before deploying another.");
+                        }
                     }
                     else if (workstationMountedEnabled.ValueRO)
                     {

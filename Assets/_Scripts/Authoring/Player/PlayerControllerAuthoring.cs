@@ -424,6 +424,24 @@ public class PlayerControllerAuthoring : MonoBehaviour
             AddComponent(entity, new OnExitVehicleInput());
             SetComponentEnabled<OnExitVehicleInput>(entity, false);
 
+            // Camp build mode (OpenWorldSlice OS-D13/OS-D14).
+            AddComponent(entity, new PlayerBuildMode());
+            SetComponentEnabled<PlayerBuildMode>(entity, false);
+            AddComponent(entity, new OnBuildModeEntryRequest());
+            SetComponentEnabled<OnBuildModeEntryRequest>(entity, false);
+            AddComponent(entity, new BuildCursorInput());
+            AddComponent(entity, new OnBuildPlaceInput());
+            SetComponentEnabled<OnBuildPlaceInput>(entity, false);
+            AddComponent(entity, new OnBuildRotateInput());
+            SetComponentEnabled<OnBuildRotateInput>(entity, false);
+            AddComponent(entity, new OnBuildCycleInput());
+            SetComponentEnabled<OnBuildCycleInput>(entity, false);
+            AddComponent(entity, new OnBuildExitInput());
+            SetComponentEnabled<OnBuildExitInput>(entity, false);
+            AddComponent(entity, new BuildPreview());
+            AddBuffer<BuildPreviewFootprintCell>(entity);
+            AddBuffer<BuildOverlayCell>(entity);
+
             // Health and Dead come from HealthAuthoring on the BaseUnit parent prefab (100 HP there);
             // adding them here is a duplicate-component bake error. PlayerDeathSystem clears Dead.
             // Threat bookkeeping only registers sources whose faction is in the victim's AttackFaction list.

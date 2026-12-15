@@ -31,6 +31,14 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     private InputAction vehicleSteerAction;
     private InputAction exitVehicleAction;
 
+    // Build map actions are polled the same way: PlayerBuildMode (ECS) decides when it is open, this follows.
+    private bool lastKnownBuildModeState;
+    private InputAction buildPointAction;
+    private InputAction buildPlaceAction;
+    private InputAction buildRotateAction;
+    private InputAction buildCycleAction;
+    private InputAction buildExitAction;
+
     // Trade letter open (Player map) and close (UI map) are polled by TradeLetterUI / TradeOrdersHudUI as rebindable actions.
     private InputAction openLetterAction;
     private InputAction closeLetterAction;
@@ -89,6 +97,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     private const string CONTROL_UNITS_ACTION_MAP_NAME = "ControlUnits";
     private const string UI_ACTION_MAP_NAME = "UI";
     private const string VEHICLE_ACTION_MAP_NAME = "Vehicle";
+    private const string BUILD_ACTION_MAP_NAME = "Build";
     #endregion
 
     #region Initialization
@@ -114,6 +123,11 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         ConfigureUiInputModule();
         vehicleSteerAction = playerInput.actions.FindAction(VEHICLE_ACTION_MAP_NAME + "/Steer");
         exitVehicleAction = playerInput.actions.FindAction(VEHICLE_ACTION_MAP_NAME + "/ExitVehicle");
+        buildPointAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Point");
+        buildPlaceAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Place");
+        buildRotateAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Rotate");
+        buildCycleAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Cycle");
+        buildExitAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Exit");
         openLetterAction = playerInput.actions.FindAction(PLAYER_ACTION_MAP_NAME + "/OpenLetter");
         closeLetterAction = playerInput.actions.FindAction(UI_ACTION_MAP_NAME + "/CloseLetter");
         openCoatOnFootAction = playerInput.actions.FindAction(PLAYER_ACTION_MAP_NAME + "/OpenCoat");
@@ -224,8 +238,10 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         {
             WatchWorkstationMount();
             WatchCaravanDriving();
+            WatchBuildMode();
             PollDeployWorkstationKey();
             PollVehicleControls();
+            PollBuildControls();
             PollCombatAndCommandLayer();
         }
 
@@ -270,6 +286,18 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         RouteActionMapChange(driving ? ActionMaps.Vehicle : ActionMaps.Player);
     }
 
+    // Mirrors WatchCaravanDriving: ECS opens and closes camp build mode, this follows.
+    private void WatchBuildMode()
+    {
+        if (!entityManager.HasComponent<PlayerBuildMode>(playerEntity)) return;
+
+        bool buildOpen = entityManager.IsComponentEnabled<PlayerBuildMode>(playerEntity);
+        if (buildOpen == lastKnownBuildModeState) return;
+        lastKnownBuildModeState = buildOpen;
+
+        RouteActionMapChange(buildOpen ? ActionMaps.Build : ActionMaps.Player);
+    }
+
     private void RouteActionMapChange(ActionMaps newMap)
     {
         if (modalUiOpen)
@@ -291,6 +319,46 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         if (exitVehicleAction != null && exitVehicleAction.WasPressedThisFrame()
             && entityManager.HasComponent<OnExitVehicleInput>(playerEntity))
             entityManager.SetComponentEnabled<OnExitVehicleInput>(playerEntity, true);
+    }
+
+    private void PollBuildControls()
+    {
+        if (!entityManager.HasComponent<BuildCursorInput>(playerEntity)) return;
+        if (entityManager.GetComponentData<PlayerActionMap>(playerEntity).activeActionMap != ActionMaps.Build) return;
+
+        if (buildPointAction != null && Camera.main != null)
+        {
+            Vector2 screenPosition = buildPointAction.ReadValue<Vector2>();
+            Ray cursorRay = Camera.main.ScreenPointToRay(new Vector3(screenPosition.x, screenPosition.y, 0f));
+            entityManager.SetComponentData(playerEntity, new BuildCursorInput
+            {
+                rayOrigin = cursorRay.origin,
+                rayDirection = cursorRay.direction,
+                hasRay = true
+            });
+        }
+
+        if (buildPlaceAction != null && buildPlaceAction.WasPressedThisFrame()
+            && entityManager.HasComponent<OnBuildPlaceInput>(playerEntity))
+            entityManager.SetComponentEnabled<OnBuildPlaceInput>(playerEntity, true);
+
+        if (buildRotateAction != null && buildRotateAction.WasPressedThisFrame()
+            && entityManager.HasComponent<OnBuildRotateInput>(playerEntity))
+            entityManager.SetComponentEnabled<OnBuildRotateInput>(playerEntity, true);
+
+        if (buildExitAction != null && buildExitAction.WasPressedThisFrame()
+            && entityManager.HasComponent<OnBuildExitInput>(playerEntity))
+            entityManager.SetComponentEnabled<OnBuildExitInput>(playerEntity, true);
+
+        if (buildCycleAction != null && entityManager.HasComponent<OnBuildCycleInput>(playerEntity))
+        {
+            float scroll = buildCycleAction.ReadValue<float>();
+            if (scroll != 0f && (buildCycleAction.WasPerformedThisFrame() || math.abs(scroll) > 0.01f))
+            {
+                entityManager.SetComponentData(playerEntity, new OnBuildCycleInput { direction = scroll > 0f ? 1 : -1 });
+                entityManager.SetComponentEnabled<OnBuildCycleInput>(playerEntity, true);
+            }
+        }
     }
 
     // Polled because the scene's PlayerInput uses Unity Events and a new action would need scene wiring.
@@ -561,6 +629,8 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         entityManager.SetComponentEnabled<OnCommandPlayerInput>(playerEntity, false);
         entityManager.SetComponentEnabled<OnSnapCameraBackInput>(playerEntity, false);
         ClearCombatAndCommandLayerInputs();
+        if (newMap != ActionMaps.Build && entityManager.HasComponent<BuildCursorInput>(playerEntity))
+            entityManager.SetComponentData(playerEntity, new BuildCursorInput());
 
         PlayerActionMap actionMap = entityManager.GetComponentData<PlayerActionMap>(playerEntity);
         actionMap.activeActionMap = newMap;
@@ -584,6 +654,11 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
             CameraManager.Instance.SwitchCamera(CameraManager.Instance.HasCamera(CinemachineCameraType.Vehicle)
                 ? CinemachineCameraType.Vehicle
                 : CinemachineCameraType.Player);
+        }
+        else if (newMap == ActionMaps.Build)
+        {
+            // Camera stays on the player; BuildModeHudPresenter pulls the zoom up.
+            playerInput?.SwitchCurrentActionMap(BUILD_ACTION_MAP_NAME);
         }
         else if (newMap == ActionMaps.Menu)
         {
