@@ -1,0 +1,144 @@
+.raise-bar {
+    background-color: rgba(30, 22, 16, 0.92);
+    border-top-width: 2px;
+    border-top-color: #C9A45C;
+    padding: 8px;
+}
+
+.raise-bar__row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.raise-bar__scroll {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.raise-bar__arrow {
+    width: 40px;
+    height: 80px;
+    margin: 0 6px;
+    background-color: rgba(30, 22, 16, 0.92);
+    color: #EDE3C8;
+    -unity-font-style: bold;
+    font-size: 24px;
+    border-width: 2px;
+    border-color: #C9A45C;
+    border-radius: 6px;
+}
+
+.booth {
+    flex-direction: column;
+    align-items: center;
+    margin: 0 4px;
+    padding: 6px;
+    background-color: rgba(30, 22, 16, 0.92);
+    border-width: 2px;
+    border-color: #C9A45C;
+    border-radius: 8px;
+    color: #EDE3C8;
+}
+
+.booth--unaffordable {
+    opacity: 0.45;
+    background-color: rgba(70, 70, 70, 0.92);
+}
+
+.booth--empty {
+    opacity: 0.3;
+    justify-content: center;
+}
+
+.booth--highlighted {
+    border-color: #F2D27A;
+    border-width: 3px;
+}
+
+.booth__lever {
+    width: 8px;
+    height: 36px;
+    margin-bottom: 4px;
+    background-color: #8A6A32;
+    border-radius: 4px;
+}
+
+.booth__lever-knob {
+    position: absolute;
+    top: -6px;
+    left: -4px;
+    width: 16px;
+    height: 16px;
+    background-color: #C9A45C;
+    border-radius: 8px;
+}
+
+.booth__name {
+    font-size: 16px;
+    color: #EDE3C8;
+    -unity-font-style: bold;
+    margin-bottom: 4px;
+}
+
+.booth__window {
+    width: 100%;
+    flex-grow: 1;
+    align-items: center;
+    justify-content: flex-end;
+    background-color: rgba(10, 8, 6, 0.85);
+    border-width: 1px;
+    border-color: #8A6A32;
+    border-radius: 4px;
+    padding-bottom: 4px;
+}
+
+.booth__head {
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+}
+
+.booth__body {
+    width: 52px;
+    height: 70px;
+    margin-top: 2px;
+    border-radius: 10px;
+}
+
+.booth__cost-row {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 3px;
+}
+
+.booth__chip {
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border-radius: 5px;
+}
+
+.booth__chip--corpse {
+    background-color: #8FA67A;
+}
+
+.booth__chip--scrap {
+    background-color: #A8A8B0;
+}
+
+.booth__chip--electricity {
+    background-color: #F2D27A;
+}
+
+.booth__cost-text {
+    font-size: 13px;
+    color: #EDE3C8;
+}
+
+.booth__need {
+    margin-top: 3px;
+    font-size: 12px;
+    color: #E5675B;
+    white-space: normal;
+    -unity-text-align: middle-center;
+}

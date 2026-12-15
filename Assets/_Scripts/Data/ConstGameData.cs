@@ -847,6 +847,21 @@ public static class ConstGameData
         public const float SQUAD_DOUBLE_TAP_WINDOW_SECONDS = 0.35f;
     }
 
+    // The lever-booth raise bar at the caravan seat (OpenWorldSlice OS-D23, P2 run §3a).
+    public static class RaiseBar
+    {
+        // Empty booths pad the row up to at least this many, so it reads as "more to find".
+        public const int MINIMUM_BOOTH_COUNT = 8;
+        public const float SLIDE_SECONDS = 0.15f;
+        public const float LEVER_PULL_SECONDS = 0.25f;
+        public const float LEVER_PULL_DEGREES = 70f;
+        public const float BOOTH_SHAKE_PIXELS = 4f;
+        // Shift+click raises this many (fewer if the ledger cannot pay for them all).
+        public const int MULTI_RAISE_COUNT = 5;
+        public const float BOOTH_WIDTH_PIXELS = 132f;
+        public const float BOOTH_HEIGHT_PIXELS = 236f;
+    }
+
     public static class Markers
     {
         // CommandTargetMarkerPresenter

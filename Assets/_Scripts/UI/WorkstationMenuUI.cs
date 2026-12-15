@@ -12,7 +12,6 @@ public class WorkstationMenuUI : MonoBehaviour
     [SerializeField] private UIDocument menuDocument;
 
     private VisualElement menuRoot;
-    private VisualElement summonList;
     private VisualElement queueProgressFill;
     private Label healthLabel;
     private Label queueLabel;
@@ -28,14 +27,11 @@ public class WorkstationMenuUI : MonoBehaviour
     private Button lightningRodButton;
 
     private EntityQuery playerQuery;
-    private EntityQuery unitLibraryQuery;
     private EntityQuery weatherLibraryQuery;
     private World queryWorld;
 
     private Entity currentPlayer = Entity.Null;
     private Entity currentWorkstation = Entity.Null;
-    private int builtSummonOptionCount = -1;
-    private Entity builtForWorkstation = Entity.Null;
     private bool wasVisible;
 
     private readonly Dictionary<Button, System.Action> buttonActions = new Dictionary<Button, System.Action>();
@@ -58,7 +54,6 @@ public class WorkstationMenuUI : MonoBehaviour
         // The UXML root is visible by default and Update only restyles on a change, so on foot it would never hide.
         if (menuRoot != null)
             menuRoot.style.display = DisplayStyle.None;
-        summonList = root.Q<VisualElement>("summon-list");
         queueProgressFill = root.Q<VisualElement>("queue-progress-fill");
         healthLabel = root.Q<Label>("health-label");
         queueLabel = root.Q<Label>("queue-label");
@@ -99,7 +94,6 @@ public class WorkstationMenuUI : MonoBehaviour
         RegisterClick(rifleAmmoButton, OnRifleAmmoClicked, true);
         RegisterClick(lightningRodButton, OnLightningRodClicked, true);
 
-        builtSummonOptionCount = -1;
         ResetCachedText();
     }
 
@@ -169,7 +163,6 @@ public class WorkstationMenuUI : MonoBehaviour
         {
             queryWorld = world;
             playerQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Player>());
-            unitLibraryQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<UnitDataLibrary>());
             weatherLibraryQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<WeatherLibrary>());
         }
 
@@ -196,7 +189,6 @@ public class WorkstationMenuUI : MonoBehaviour
             menuRoot.style.display = shouldShow ? DisplayStyle.Flex : DisplayStyle.None;
             if (shouldShow)
             {
-                builtSummonOptionCount = -1;
                 ResetCachedText();
             }
         }
@@ -207,7 +199,6 @@ public class WorkstationMenuUI : MonoBehaviour
             return;
         }
 
-        RebuildSummonListIfNeeded(entityManager);
         RefreshVirtualCursorHover(entityManager);
         RefreshHealth(entityManager);
         RefreshQueue(entityManager);
@@ -320,62 +311,6 @@ public class WorkstationMenuUI : MonoBehaviour
             hoveredButton.style.backgroundColor = new Color(0.45f, 0.45f, 0.5f, 1f);
     }
 
-    private void RebuildSummonListIfNeeded(EntityManager entityManager)
-    {
-        if (summonList == null || !entityManager.HasBuffer<WorkstationSummonOption>(currentWorkstation))
-            return;
-
-        // A save load replaces the workstation with a new handle; a dead cached handle forces the rebuild.
-        if (builtForWorkstation != Entity.Null
-            && (!entityManager.Exists(builtForWorkstation) || !entityManager.HasBuffer<WorkstationSummonOption>(builtForWorkstation)))
-            builtForWorkstation = Entity.Null;
-
-        DynamicBuffer<WorkstationSummonOption> options = entityManager.GetBuffer<WorkstationSummonOption>(currentWorkstation, true);
-        if (options.Length == builtSummonOptionCount && builtForWorkstation == currentWorkstation)
-            return;
-
-        builtSummonOptionCount = options.Length;
-        builtForWorkstation = currentWorkstation;
-        hoveredButton = null;
-        foreach (VisualElement staleChild in summonList.Children())
-        {
-            if (staleChild is Button staleButton)
-                buttonActions.Remove(staleButton);
-        }
-        summonList.Clear();
-
-        bool hasLibrary = !unitLibraryQuery.IsEmptyIgnoreFilter;
-        BlobAssetReference<UnitLibraryBlob> library = default;
-        if (hasLibrary)
-            library = unitLibraryQuery.GetSingleton<UnitDataLibrary>().library;
-
-        for (int index = 0; index < options.Length; index++)
-        {
-            UnitType unitType = options[index].unitType;
-            float buildSeconds = options[index].buildSeconds;
-            string costText = "?";
-            if (hasLibrary && library.IsCreated)
-            {
-                int unitIndex = library.Value.FindByUnitType(unitType);
-                if (unitIndex >= 0)
-                {
-                    SummonCostBlob cost = library.Value.units[unitIndex].summonCost;
-                    costText = cost.corpses + "/" + cost.scrapMetal + "/" + cost.electricity;
-                }
-            }
-
-            Button summonButton = new Button();
-            summonButton.text = unitType + " — " + costText + " (" + buildSeconds + "s)";
-            summonButton.style.minHeight = 32;
-            summonButton.style.fontSize = 14;
-            summonButton.style.marginBottom = 4;
-            UnitType capturedUnitType = unitType;
-            System.Action summonAction = () => OnSummonClicked(capturedUnitType);
-            summonButton.clicked += summonAction;
-            buttonActions[summonButton] = summonAction;
-            summonList.Add(summonButton);
-        }
-    }
 
     private void RefreshHealth(EntityManager entityManager)
     {
@@ -474,14 +409,6 @@ public class WorkstationMenuUI : MonoBehaviour
             return false;
         entityManager = world.EntityManager;
         return entityManager.Exists(currentWorkstation);
-    }
-
-    private void OnSummonClicked(UnitType unitType)
-    {
-        if (!TryGetEntityManager(out EntityManager entityManager)
-            || !entityManager.HasBuffer<WorkstationSummonRequest>(currentWorkstation))
-            return;
-        entityManager.GetBuffer<WorkstationSummonRequest>(currentWorkstation).Add(new WorkstationSummonRequest { unitType = unitType });
     }
 
     private void OnCraftRoundClicked()

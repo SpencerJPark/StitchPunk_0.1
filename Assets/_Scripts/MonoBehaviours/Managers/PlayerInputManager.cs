@@ -30,6 +30,10 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     private bool seatLeaveKeyArmed;
     private InputAction seatLeaveAction;
     private InputAction seatBuildAction;
+    // Lever-booth raise bar: hold Space; Shift = multi-raise modifier; Ctrl lets the wheel zoom instead of notching.
+    private InputAction raiseBarAction;
+    private InputAction raiseBarMultiRaiseModifierAction;
+    private InputAction raiseBarZoomOverrideModifierAction;
 
     // The Vehicle map's actions are polled, like DeployWorkstation, so driving needs no scene event wiring.
     private bool lastKnownDrivingState;
@@ -139,6 +143,9 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         buildDropGhostAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/DropGhost");
         seatLeaveAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/SwitchControls");
         seatBuildAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/Build");
+        raiseBarAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/RaiseBar");
+        raiseBarMultiRaiseModifierAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/HoldModifier");
+        raiseBarZoomOverrideModifierAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/AssignSquadModifier");
         openLetterAction = playerInput.actions.FindAction(PLAYER_ACTION_MAP_NAME + "/OpenLetter");
         closeLetterAction = playerInput.actions.FindAction(UI_ACTION_MAP_NAME + "/CloseLetter");
         openCoatOnFootAction = playerInput.actions.FindAction(PLAYER_ACTION_MAP_NAME + "/OpenCoat");
@@ -258,6 +265,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
             PollCombatAndCommandLayer();
         }
 
+        PollRaiseBarHold();
         UpdatePlayerAimPoint();
         PollToggleMenuKeys();
     }
@@ -394,6 +402,24 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         if (!entityManager.HasComponent<OnBuildModeEntryRequest>(playerEntity)) return;
 
         entityManager.SetComponentEnabled<OnBuildModeEntryRequest>(playerEntity, true);
+    }
+
+    // Publishes the raise-bar hold state each frame; reads lowered whenever the player is not seated in a lever booth.
+    private void PollRaiseBarHold()
+    {
+        bool held = false;
+        bool multiRaise = false;
+        if (raiseBarAction != null && raiseBarAction.IsPressed()
+            && lastKnownMountedState && !menuOpen && !modalUiOpen && !coatMenuOpen
+            && TryResolvePlayerEntity()
+            && entityManager.HasComponent<PlayerActionMap>(playerEntity)
+            && entityManager.GetComponentData<PlayerActionMap>(playerEntity).activeActionMap == ActionMaps.ControlUnits)
+        {
+            held = true;
+            multiRaise = raiseBarMultiRaiseModifierAction != null && raiseBarMultiRaiseModifierAction.IsPressed();
+        }
+
+        RaiseBarInputState.SetHeld(held, multiRaise);
     }
 
     private void UpdateSeatLeaveKeyArmed()
@@ -1014,6 +1040,17 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         float value = 0f;
         if (context.performed || context.canceled)
             value = context.ReadValue<float>();
+
+        bool zoomOverrideHeld = raiseBarZoomOverrideModifierAction != null && raiseBarZoomOverrideModifierAction.IsPressed();
+        if (RaiseBarInputState.IsBarHeld && !zoomOverrideHeld)
+        {
+            // Wheel notches the raised bar; the camera must not zoom.
+            if (context.performed)
+                RaiseBarInputState.AddScrollNotch(value);
+            entityManager.SetComponentData(playerEntity, new ZoomPlayerInput { zoomInput = 0f });
+            entityManager.SetComponentEnabled<ZoomPlayerInput>(playerEntity, false);
+            return;
+        }
 
         entityManager.SetComponentData(playerEntity, new ZoomPlayerInput { zoomInput = value });
         entityManager.SetComponentEnabled<ZoomPlayerInput>(playerEntity, value != 0f);
