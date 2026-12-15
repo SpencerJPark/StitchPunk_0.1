@@ -100,6 +100,9 @@ hopper and output, a real build camera; OS-D17 seat controls, OS-D20 squad unloc
 the three existing zombie types (Zombie, Runner, Brute) with their costs, empty booths for what is not unlocked; instant
 raises; quicker walk-outs for the player and units. Run spec: `OpenWorldSlice_P2_Run.md`. Order markers (OS-D18) follow.
 
+**Phase 2b. Orders that work, and squad colour (OS-D25).** Fix gathering by right-click (zombies take the order but
+never move), make graves clickable, colour rings and cursor by squad. Run spec: `OpenWorldSlice_P2b_Run.md`.
+
 **Phase 3. Buildings that scale the camp.** Batteries, wood store, scrap/ore store raising the caps while you are at that camp
 (OS-D15); break-down for a partial refund; what happens to buildings left behind (OS-D16); a building menu to choose
 what to place.
@@ -164,6 +167,14 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   - **Units:** on the ground within about 0.8 s of the lever pull. Units raised in a row leave **back to back** (one
     every ~0.3 s), not one whole exit sequence at a time. The smoke-burst style keeps its look but stops blocking the next
     unit.
+- **OS-D25 Squad colour everywhere (owner 2026-12-15).** Each squad has one colour (today's HUD palette: 1 red,
+  2 blue, 3 green, 4 yellow), used the same way everywhere so you always know which group is which:
+  - **The ring under a selected unit** is its **squad's** colour (today it is the colour of its last order, so
+    "Interact" showed blue). A unit in no squad gets a neutral ring.
+  - **The cursor** is tinted the **active squad's** colour; it is the player's main cue for which squad an order
+    will go to. Switching squad (number keys, Tab) changes it at once.
+  - One palette, defined once and read by the HUD, the rings and the cursor.
+  - **Later:** a different cursor **shape** per squad too, for colour-blind players. Colour only for now.
 
 ## 5. Owner playtest notes (2026-12-15)
 
