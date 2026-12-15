@@ -21,6 +21,7 @@ PlayerSystemGroup            — all player-driven logic
   ├── PlayerInputSystemGroup (OrderFirst)  — input events → ECS components, targeting, attacks, aim, equipment dispatch
   ├── WorkstationInputSystemGroup — placement/deploy/mount on E, before NarrativeSystemGroup (see Camp Loop)
   ├── TradeInputSystemGroup  — Trade's E-press consumer (DropOffInteractSystem), after WorkstationInput, before Narrative
+  ├── GatherInputSystemGroup — PlayerHarvestSystem: hold E harvests a ResourceNode / tends a Smelter (OS-D7, OS-D11), after TradeInput, before Narrative
   ├── NarrativeSystemGroup   — proximity trigger detection and dialogue→narrative bridge (before DialogueSystemGroup)
   ├── DialogueSystemGroup    — dialogue start detection and event relay (after NarrativeSystemGroup)
   └── PlayerEquipmentSystemGroup (OrderLast) — equipment actions (reviver)
@@ -443,6 +444,22 @@ Design and as-built notes: [[Caravan_System]] (§12). The caravan **is** a works
 - **Fake ragdoll** (any unit with `FakeRagdollAuthoring`, i.e. every `MaleCitizen` variant): `FakeRagdollMotionSystem` (MovementExecution, after gravity) + `FakeRagdollPoseSystem` (Animation, after `VisualBillboardSystem`). Knock-downs come from the caravan, and deaths come from `FakeRagdollDeathSystem` (Health, after `DeathSystem`). See [[Contracts]].
 
 ---
+
+## Gathering + smelter (2026-12-15, `Specs/OpenWorldSlice_P1_Run.md` §3)
+
+- **Player harvest:** `PlayerHarvestSystem` (main thread, no Burst: posts `CommandFeedback` toasts) consumes the E press only when
+  `Target` has a `ResourceNode` (not `CampLootLocked`, `remaining > 0` unless it is a smelter), then runs while
+  `InteractHeldPlayerInput` (polled in `PlayerInputManager.PollInteractHold`) stays on and the node stays the target: 1 unit per
+  `Gathering.PLAYER_HARVEST_SECONDS` straight to the ledger. Gamepad Y is Tap=Interact, so hold-to-harvest is keyboard E only.
+- **Emptied nodes:** destroyed unless `HarvestableNodeKey` (terrain stump) or `KeepWhenEmptied` (smelter) — same rule in
+  `MinionGatherSystem`. A minion job is a body haul only when the node has **no** `ResourceNode`; graves are `ResourceNode` Corpse.
+- **Smelter:** `Smelter` hopper + the same entity's `ResourceNode` ScrapMetal as the output pile. `SmelterSystem`
+  (BuildingsSystemGroup) converts 1 ore + 1 wood → 1 scrap per cycle and never touches the ledger; tending (E held) collects
+  first, then loads from the ledger. Prefab pairs `ResourceNodeAuthoring` (amount 0) + `SmelterAuthoring` on one object.
+- **Salvage:** `SalvageDropSystem` (HealthSystemGroup) spawns `GatheringPrefabs.salvagePilePrefab` at each dead `RaidAttacker`
+  once (`SalvageDropped`); no `GatheringPrefabsAuthoring` in the scene = no drops.
+- **Ledger rows:** a ResourceType with no `ResourceStack` row is silently ignored by `ResourceChangeSystem` — a new type needs a
+  row in `PlayerControllerAuthoring` (the caravan copies the player's rows on link).
 
 ## Travelling Caravans (NPC wagons)
 

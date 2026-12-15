@@ -103,11 +103,70 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(0, testWorld.EntityManager.GetBuffer<UtilityActions>(minion).Length);
         }
 
+        [Test]
+        public void GraveNode_Harvesting_TakesTheCorpseAndDestroysTheMound()
+        {
+            Entity player = CreatePlayer();
+            Entity station = CreateStation(player, float3.zero);
+            Entity grave = CreateNode(ResourceType.Corpse, new float3(20f, 0f, 0f), 1);
+            SetHarvestSeconds(grave, 1f);
+            Entity minion = CreateMinion(new float3(20.5f, 0f, 0f), station, grave, GatherPhase.Harvesting);
+            SetOrderResourceType(minion, ResourceType.Corpse);
+
+            RunGatherSystem();
+            PlayBackEndSimulationCommandBuffers();
+
+            MinionGatherOrder order = testWorld.EntityManager.GetComponentData<MinionGatherOrder>(minion);
+            Assert.AreEqual(1, order.carriedAmount);
+            Assert.AreEqual(GatherPhase.ToStation, order.phase);
+            Assert.IsFalse(testWorld.EntityManager.Exists(grave));
+        }
+
+        [Test]
+        public void KeepWhenEmptiedNode_Emptied_IsNotDestroyed()
+        {
+            Entity player = CreatePlayer();
+            Entity station = CreateStation(player, float3.zero);
+            Entity smelter = CreateNode(ResourceType.ScrapMetal, new float3(20f, 0f, 0f), 1);
+            testWorld.EntityManager.AddComponent<KeepWhenEmptied>(smelter);
+            SetHarvestSeconds(smelter, 1f);
+            Entity minion = CreateMinion(new float3(20.5f, 0f, 0f), station, smelter, GatherPhase.Harvesting);
+            SetOrderResourceType(minion, ResourceType.ScrapMetal);
+
+            RunGatherSystem();
+            PlayBackEndSimulationCommandBuffers();
+
+            MinionGatherOrder order = testWorld.EntityManager.GetComponentData<MinionGatherOrder>(minion);
+            Assert.AreEqual(1, order.carriedAmount);
+            Assert.IsTrue(testWorld.EntityManager.Exists(smelter));
+            Assert.AreEqual(0, testWorld.EntityManager.GetComponentData<ResourceNode>(smelter).remaining);
+        }
+
+        private void SetHarvestSeconds(Entity node, float harvestSeconds)
+        {
+            ResourceNode resourceNode = testWorld.EntityManager.GetComponentData<ResourceNode>(node);
+            resourceNode.harvestSeconds = harvestSeconds;
+            testWorld.EntityManager.SetComponentData(node, resourceNode);
+        }
+
+        private void SetOrderResourceType(Entity minion, ResourceType resourceType)
+        {
+            MinionGatherOrder order = testWorld.EntityManager.GetComponentData<MinionGatherOrder>(minion);
+            order.resourceType = resourceType;
+            testWorld.EntityManager.SetComponentData(minion, order);
+        }
+
         private void RunGatherSystem()
         {
             SystemHandle gatherHandle = testWorld.GetOrCreateSystem<MinionGatherSystem>();
             gatherHandle.Update(testWorld.Unmanaged);
             testWorld.EntityManager.CompleteAllTrackedJobs();
+        }
+
+        // The job destroys emptied nodes through the EndSimulation ECB; play it back to observe the destroy.
+        private void PlayBackEndSimulationCommandBuffers()
+        {
+            testWorld.GetExistingSystemManaged<EndSimulationEntityCommandBufferSystem>().Update();
         }
 
         private Entity CreatePlayer()
