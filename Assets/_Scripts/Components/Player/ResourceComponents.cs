@@ -51,4 +51,5 @@ public struct PlayerResourcesSnapshot : IComponentData, IPersist
     public int blunderbussShot;
     public int rifleRounds;
     public int bandage;
+    public int ore;
 }

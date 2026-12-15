@@ -5,28 +5,28 @@ using UnityEngine.UIElements;
 // Placeholder until the Rive artboard exists (CampLoop_System.md CL-P4).
 public class ResourceHudUI : MonoBehaviour
 {
-    private const int LabelCount = 6;
+    private const int LabelCount = 7;
 
     private static readonly ResourceType[] LabelResourceTypes = new ResourceType[LabelCount]
     {
         ResourceType.Corpse, ResourceType.Wood, ResourceType.ScrapMetal,
-        ResourceType.Electricity, ResourceType.RevivalRound, ResourceType.Currency,
+        ResourceType.Electricity, ResourceType.RevivalRound, ResourceType.Currency, ResourceType.Ore,
     };
 
     private static readonly string[] LabelNames = new string[LabelCount]
     {
-        "bodies-label", "wood-label", "scrap-label", "electricity-label", "rounds-label", "currency-label",
+        "bodies-label", "wood-label", "scrap-label", "electricity-label", "rounds-label", "currency-label", "ore-label",
     };
 
     private static readonly string[] LabelPrefixes = new string[LabelCount]
     {
-        "Bodies ", "Wood ", "Scrap ", "Electricity ", "Rounds ", "Currency ",
+        "Bodies ", "Wood ", "Scrap ", "Electricity ", "Rounds ", "Currency ", "Ore ",
     };
 
     [SerializeField] private UIDocument hudDocument;
 
     private readonly Label[] labels = new Label[LabelCount];
-    private readonly int[] lastValues = new int[LabelCount] { -1, -1, -1, -1, -1, -1 };
+    private readonly int[] lastValues = new int[LabelCount] { -1, -1, -1, -1, -1, -1, -1 };
     private static readonly Color CreamColor = new Color(0.94f, 0.9f, 0.78f);
 
     private EntityQuery playerQuery;

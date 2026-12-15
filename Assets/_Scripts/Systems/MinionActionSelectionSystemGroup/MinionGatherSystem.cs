@@ -18,6 +18,7 @@ public partial struct MinionGatherSystem : ISystem
     private ComponentLookup<Despawn>                 _despawnLookup;
     private ComponentLookup<Faction>                 _factionLookup;
     private ComponentLookup<HarvestableNodeKey>      _harvestableNodeKeyLookup;
+    private ComponentLookup<KeepWhenEmptied>         _keepWhenEmptiedLookup;
     private ComponentLookup<LocalTransform>          _transformLookup;
     private ComponentLookup<ResourceNode>            _resourceNodeLookup;
     private ComponentLookup<Workstation>             _workstationLookup;
@@ -35,6 +36,7 @@ public partial struct MinionGatherSystem : ISystem
         _despawnLookup      = state.GetComponentLookup<Despawn>(false);
         _factionLookup      = state.GetComponentLookup<Faction>(true);
         _harvestableNodeKeyLookup = state.GetComponentLookup<HarvestableNodeKey>(true);
+        _keepWhenEmptiedLookup = state.GetComponentLookup<KeepWhenEmptied>(true);
         _transformLookup    = state.GetComponentLookup<LocalTransform>(true);
         _resourceNodeLookup = state.GetComponentLookup<ResourceNode>(false);
         _workstationLookup  = state.GetComponentLookup<Workstation>(true);
@@ -52,6 +54,7 @@ public partial struct MinionGatherSystem : ISystem
         _despawnLookup.Update(ref state);
         _factionLookup.Update(ref state);
         _harvestableNodeKeyLookup.Update(ref state);
+        _keepWhenEmptiedLookup.Update(ref state);
         _transformLookup.Update(ref state);
         _resourceNodeLookup.Update(ref state);
         _workstationLookup.Update(ref state);
@@ -74,6 +77,7 @@ public partial struct MinionGatherSystem : ISystem
             despawnLookup       = _despawnLookup,
             factionLookup       = _factionLookup,
             harvestableNodeKeyLookup = _harvestableNodeKeyLookup,
+            keepWhenEmptiedLookup = _keepWhenEmptiedLookup,
             transformLookup     = _transformLookup,
             resourceNodeLookup  = _resourceNodeLookup,
             workstationLookup   = _workstationLookup,
@@ -112,6 +116,7 @@ public partial struct MinionGatherJob : IJobEntity
     [ReadOnly] public ComponentLookup<Dead>                 deadLookup;
     [ReadOnly] public ComponentLookup<Faction>              factionLookup;
     [ReadOnly] public ComponentLookup<HarvestableNodeKey>   harvestableNodeKeyLookup;
+    [ReadOnly] public ComponentLookup<KeepWhenEmptied>      keepWhenEmptiedLookup;
     [ReadOnly] public ComponentLookup<LocalTransform>       transformLookup;
     [ReadOnly] public ComponentLookup<Workstation>          workstationLookup;
     [ReadOnly] public NativeArray<Entity>                   nodeEntities;
@@ -147,7 +152,8 @@ public partial struct MinionGatherJob : IJobEntity
             return;
         }
         float3 dropPoint = stationTransform.Position + math.rotate(stationTransform.Rotation, workstation.summonSpawnLocalOffset);
-        bool   isCorpseJob = gatherOrder.resourceType == ResourceType.Corpse;
+        // A dead body has no ResourceNode; a grave mound or any other node does, whatever its resource type.
+        bool   isBodyHaul = !resourceNodeLookup.HasComponent(gatherOrder.node);
 
         if (gatherOrder.phase == GatherPhase.ToStation)
         {
@@ -170,7 +176,7 @@ public partial struct MinionGatherJob : IJobEntity
         }
 
         float3 nodePosition;
-        bool   nodeIsValid = TryGetNodePosition(gatherOrder.node, isCorpseJob, out nodePosition);
+        bool   nodeIsValid = TryGetNodePosition(gatherOrder.node, isBodyHaul, out nodePosition);
 
         if (gatherOrder.phase == GatherPhase.Harvesting && !nodeIsValid)
         {
@@ -187,7 +193,8 @@ public partial struct MinionGatherJob : IJobEntity
             if (replacement != Entity.Null)
             {
                 gatherOrder.node = replacement;
-                TryGetNodePosition(replacement, isCorpseJob, out nodePosition);
+                isBodyHaul       = !resourceNodeLookup.HasComponent(replacement);
+                TryGetNodePosition(replacement, isBodyHaul, out nodePosition);
             }
             else if (gatherOrder.carriedAmount > 0)
             {
@@ -219,7 +226,7 @@ public partial struct MinionGatherJob : IJobEntity
         gatherOrder.harvestTimer += deltaTime;
         float harvestSeconds = ConstGameData.Minions.GATHER_CORPSE_HARVEST_SECONDS;
         ResourceNode resourceNode = default;
-        if (!isCorpseJob)
+        if (!isBodyHaul)
         {
             resourceNodeLookup.TryGetComponent(gatherOrder.node, out resourceNode);
             harvestSeconds = resourceNode.harvestSeconds;
@@ -229,7 +236,7 @@ public partial struct MinionGatherJob : IJobEntity
         Entity harvestedNode = gatherOrder.node;
         bool   nodeEmptied   = true;
         int    taken;
-        if (isCorpseJob)
+        if (isBodyHaul)
         {
             taken = 1;
             if (despawnLookup.HasComponent(harvestedNode))
@@ -243,8 +250,8 @@ public partial struct MinionGatherJob : IJobEntity
             resourceNode.remaining -= taken;
             resourceNodeLookup[harvestedNode] = resourceNode;
             nodeEmptied = resourceNode.remaining <= 0;
-            // A keyed node (a terrain tree) stays as a stump; the harvested-node ledger regrows it.
-            if (nodeEmptied && !harvestableNodeKeyLookup.HasComponent(harvestedNode)) commandBuffer.DestroyEntity(harvestedNode);
+            // A keyed node (a terrain tree) stays as a stump; the harvested-node ledger regrows it. A KeepWhenEmptied node (the smelter) stays too.
+            if (nodeEmptied && !harvestableNodeKeyLookup.HasComponent(harvestedNode) && !keepWhenEmptiedLookup.HasComponent(harvestedNode)) commandBuffer.DestroyEntity(harvestedNode);
         }
 
         // Pick the follow-up now: after the node is gone its position is no longer known.
@@ -256,12 +263,12 @@ public partial struct MinionGatherJob : IJobEntity
         gatherOrder.phase         = GatherPhase.ToStation;
     }
 
-    private bool TryGetNodePosition(Entity node, bool isCorpseJob, out float3 position)
+    private bool TryGetNodePosition(Entity node, bool isBodyHaul, out float3 position)
     {
         position = default;
         if (node == Entity.Null || !transformLookup.TryGetComponent(node, out LocalTransform nodeTransform)) return false;
 
-        if (isCorpseJob)
+        if (isBodyHaul)
         {
             if (!IsHaulableCorpse(node)) return false;
         }
@@ -288,6 +295,7 @@ public partial struct MinionGatherJob : IJobEntity
         Entity nearest         = Entity.Null;
         float  nearestDistance = ConstGameData.Minions.GATHER_NEXT_NODE_SEARCH_RADIUS_METRES;
 
+        // Corpse work covers both loose bodies and grave-mound nodes; the node loop below picks up the graves.
         if (resourceType == ResourceType.Corpse)
         {
             for (int corpseIndex = 0; corpseIndex < corpseEntities.Length; corpseIndex++)
@@ -299,7 +307,6 @@ public partial struct MinionGatherJob : IJobEntity
                 nearestDistance = distance;
                 nearest         = candidate;
             }
-            return nearest;
         }
 
         for (int nodeIndex = 0; nodeIndex < nodeEntities.Length; nodeIndex++)

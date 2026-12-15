@@ -101,7 +101,7 @@ public class PlayerControllerAuthoring : MonoBehaviour
     [Tooltip("Prefab with WorkstationAuthoring, instantiated when the player deploys (CampLoop_System.md §5).")]
     public GameObject workstationPrefab;
 
-    [BakingVersion("stitchpunk", 6)]
+    [BakingVersion("stitchpunk", 7)]
     public class Baker : Baker<PlayerControllerAuthoring> {
 
         public override void Bake(PlayerControllerAuthoring controllerAuthoring) {
@@ -253,6 +253,10 @@ public class PlayerControllerAuthoring : MonoBehaviour
             SetComponentEnabled<OnReloadPlayerInput>(entity, false);
             AddComponent(entity, new BandageHeldPlayerInput());
             SetComponentEnabled<BandageHeldPlayerInput>(entity, false);
+            AddComponent(entity, new InteractHeldPlayerInput());
+            SetComponentEnabled<InteractHeldPlayerInput>(entity, false);
+            AddComponent(entity, new PlayerHarvest());
+            SetComponentEnabled<PlayerHarvest>(entity, false);
             AddComponent(entity, new CommandLayerPlayerInput());
             SetComponentEnabled<CommandLayerPlayerInput>(entity, false);
             AddComponent(entity, new OnOrderPlayerInput());
@@ -384,6 +388,7 @@ public class PlayerControllerAuthoring : MonoBehaviour
             resourceStacks.Add(new ResourceStack { resourceType = ResourceType.BlunderbussShot, amount = controllerAuthoring.debugStartingBlunderbussShot });
             resourceStacks.Add(new ResourceStack { resourceType = ResourceType.RifleRounds, amount = controllerAuthoring.debugStartingRifleRounds });
             resourceStacks.Add(new ResourceStack { resourceType = ResourceType.Bandage, amount = controllerAuthoring.debugStartingBandages });
+            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.Ore, amount = 0 });
             AddBuffer<StorageCapacity>(entity);
             AddBuffer<ResourceChangeRequest>(entity);
             AddComponent(entity, new ResourceShortfall());

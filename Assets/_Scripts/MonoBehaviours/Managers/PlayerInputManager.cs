@@ -66,6 +66,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     private InputAction parryAction;
     private InputAction reloadAction;
     private InputAction bandageAction;
+    private InputAction interactAction;
     private InputAction commandLayerAction;
     private InputAction orderAttackAction;
     private InputAction orderRegroupAction;
@@ -80,6 +81,8 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     private float fireHeldSeconds;
     private bool bandageHoldActive;
     private float bandageHeldSeconds;
+    private bool interactHoldActive;
+    private float interactHeldSeconds;
     private bool commandLayerWasHeld;
 
     private const string PLAYER_ACTION_MAP_NAME = "Player";
@@ -136,6 +139,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         parryAction = FindPlayerMapAction("Parry");
         reloadAction = FindPlayerMapAction("Reload");
         bandageAction = FindPlayerMapAction("Bandage");
+        interactAction = FindPlayerMapAction("Interact");
         commandLayerAction = FindPlayerMapAction("CommandLayer");
         orderAttackAction = FindPlayerMapAction("OrderAttack");
         orderRegroupAction = FindPlayerMapAction("OrderRegroup");
@@ -366,6 +370,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         if (reloadAction != null && reloadAction.WasPressedThisFrame())
             SetPlayerComponentEnabledIfPresent<OnReloadPlayerInput>(true);
         PollBandageHold();
+        PollInteractHold();
     }
 
     // Returns true on the release frame; a hold only starts on a press seen here, so a button still down when the layer closes stays inert.
@@ -432,6 +437,25 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         }
     }
 
+    // Phase, not IsPressed: keyboard E has no interaction so it stays Performed while held; gamepad Y is Tap, which only
+    // reaches Performed on release (back to Waiting the same event), so a Y tap never raises the hold.
+    private void PollInteractHold()
+    {
+        bool interactHeld = interactAction != null && interactAction.phase == InputActionPhase.Performed;
+        if (interactHeld)
+        {
+            interactHeldSeconds = interactHoldActive ? interactHeldSeconds + Time.deltaTime : 0f;
+            interactHoldActive = true;
+            RaisePlayerComponentIfPresent(new InteractHeldPlayerInput { heldSeconds = interactHeldSeconds });
+        }
+        else if (interactHoldActive)
+        {
+            interactHoldActive = false;
+            interactHeldSeconds = 0f;
+            SetPlayerComponentEnabledIfPresent<InteractHeldPlayerInput>(false);
+        }
+    }
+
     private void PollOrderActions(bool allowGamepadPresses)
     {
         RaiseOrderIfPressed(orderAttackAction, QuickCommandType.AttackTarget, allowGamepadPresses);
@@ -470,9 +494,12 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         fireHeldSeconds = 0f;
         bandageHoldActive = false;
         bandageHeldSeconds = 0f;
+        interactHoldActive = false;
+        interactHeldSeconds = 0f;
         SetPlayerComponentEnabledIfPresent<AttackHeldPlayerInput>(false);
         SetPlayerComponentEnabledIfPresent<FireHeldPlayerInput>(false);
         SetPlayerComponentEnabledIfPresent<BandageHeldPlayerInput>(false);
+        SetPlayerComponentEnabledIfPresent<InteractHeldPlayerInput>(false);
         SetPlayerComponentEnabledIfPresent<ScopePlayerInput>(false);
     }
 

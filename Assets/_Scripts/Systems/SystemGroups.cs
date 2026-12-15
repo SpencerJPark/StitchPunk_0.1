@@ -102,6 +102,12 @@ public partial class PlayerSystemGroup : GameSceneSystemGroup { }
         [UpdateBefore(typeof(NarrativeSystemGroup))]
         public partial class TradeInputSystemGroup : ComponentSystemGroup { }
 
+        // On-foot harvest / smelter tending: E-press readers must run before ItemSystemGroup because PlayerPickupJob clears the press there (Gotchas.md).
+        [UpdateInGroup(typeof(PlayerSystemGroup))]
+        [UpdateAfter(typeof(TradeInputSystemGroup))]
+        [UpdateBefore(typeof(NarrativeSystemGroup))]
+        public partial class GatherInputSystemGroup : ComponentSystemGroup { }
+
         [UpdateInGroup(typeof(PlayerSystemGroup))]
         [UpdateAfter(typeof(PlayerInputSystemGroup))]
         [UpdateBefore(typeof(DialogueSystemGroup))]

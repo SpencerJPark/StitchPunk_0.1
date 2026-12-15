@@ -13,6 +13,7 @@ public class DebugResourceMenu : MonoBehaviour
     {
         ResourceType.Wood,
         ResourceType.ScrapMetal,
+        ResourceType.Ore,
         ResourceType.Corpse,
         ResourceType.Electricity,
         ResourceType.Currency,
