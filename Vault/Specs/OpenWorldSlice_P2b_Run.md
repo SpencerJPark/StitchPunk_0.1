@@ -83,3 +83,19 @@ Fixtures: palette lookup by squad index (0 → neutral, 1–4, out of range). Ri
 In `OpenWorldSlice`: raise three zombies, select them, right-click a tree: they walk, chop and carry wood to the
 caravan (Wood rises). Same on a grave and a rock. Follow and Hold work. Rings under squad 1 are red; Ctrl+2 turns them
 blue; the cursor is red with squad 1 active and blue after pressing 2. Captures in `Vault/Captures/OWS2b/`.
+
+## Director play check (2026-12-15, main c2d94b29)
+
+- Tests: PlayMode 62/62 (adds SpawnBrainBitsTests, PlayerMinionBrainRuleTests), EditMode 60/60 (adds SquadPaletteTests).
+  The two self-defence fixtures ran nothing until they created `GameSceneTag` (the system requires it); fixed, both now pass for real.
+- Raised zombies: `UtilityBrain` off, no `SpawnAsPlayerMinion` left, squad 1; no `PopulationSpawnResetJob` exception.
+- Right-click (the real `UnitSelectionManager.DispatchCommand` raycast, cursor set via `CursorScreenPosition`):
+  tree, grave and ore rock all start a gather. A tree was cut 10 to 0 and every log reached the caravan ledger
+  (the furnace burns it to electricity at 2 per wood, so the Wood count alone looks flat); the zombies then moved on to the next tree.
+  Ore and Bodies were delivered too.
+- Follow: both zombies came to the player.
+- Rings: they were still blue in Play. `SelectionColor` pointed at `_SelectionColor`, which the URP/Lit ring material lacks;
+  now `_BaseColor`. Squad 1 red, squad 2 blue (`Vault/Captures/OWS2b/02_rings_red_and_blue.png`).
+- Cursor: the `CanvasRenderer` colour is red with squad 1 and blue a frame after switching to squad 2 (`03_cursor_blue_squad2.png`).
+  The note draws small; the owner may want it bigger.
+- Not played: hold, self-defence in a real fight, the refusal toasts.
