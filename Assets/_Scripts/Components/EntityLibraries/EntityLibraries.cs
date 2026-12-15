@@ -126,3 +126,19 @@ public struct WeatherLibraryReference : IComponentData
 {
     public UnityObjectRef<WeatherLibrarySO> library;
 }
+
+public struct BuildingLibrary : IComponentData
+{
+    public BlobAssetReference<BuildingLibraryBlob> library;
+}
+
+public struct BuildingLibraryReference : IComponentData
+{
+    public UnityObjectRef<BuildingLibrarySO> library;
+}
+
+// Index-aligned with BuildingLibrarySO.definitions; Entity.Null for an empty slot.
+public struct BuildingPrefabEntry : IBufferElementData
+{
+    public Entity prefab;
+}

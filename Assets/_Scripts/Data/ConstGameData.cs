@@ -660,6 +660,31 @@ public static class ConstGameData
         public const float ROBBED_THREAT_SECONDS = 25f;
     }
 
+    public static class Building
+    {
+        // BuildGridMath
+        public const float CELL_SIZE_METRES = 1f;
+        public const float CAMP_ZONE_RADIUS_METRES = 20f;
+
+        // BuildCellValidation
+        public const float MAXIMUM_SLOPE_NORMAL_Y = Player.WORKSTATION_MINIMUM_SURFACE_NORMAL_Y;
+        public const float GROUND_PROBE_HALF_HEIGHT_METRES = 30f;
+        public const float OBSTRUCTION_GROUND_CLEARANCE_METRES = 0.3f;
+        public const float OBSTRUCTION_HEIGHT_METRES = 2f;
+        public const float OBSTRUCTION_CELL_INSET_METRES = 0.05f;
+
+        // BuildPreviewSystem
+        // Odd, so the window is centred on the hovered origin cell.
+        public const int OVERLAY_WINDOW_CELLS = 15;
+        public const float CURSOR_RAY_LENGTH_METRES = 500f;
+
+        // Build mode presentation
+        public const int ZONE_EDGE_SEGMENT_COUNT = 96;
+        public const float ZONE_EDGE_LINE_WIDTH_METRES = 0.15f;
+        public const float OVERLAY_HEIGHT_OFFSET_METRES = 0.05f;
+        public const bool CAMERA_PULL_UP_ON_ENTER = true;
+    }
+
     public static class CaravanDriving
     {
         // Shared by CaravanDriveSystem and CaravanYieldSystem: anything flatter than this is ground, not a wall or obstacle in the way.

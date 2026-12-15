@@ -1,0 +1,23 @@
+using System;
+using UnityEngine;
+
+[Serializable]
+public struct BuildingCostLine
+{
+    public ResourceType resourceType;
+    public int amount;
+}
+
+[CreateAssetMenu(menuName = "Stitch Punk/Buildings/Building Definition")]
+public class BuildingDefinitionSO : ScriptableObject
+{
+    public string buildingId;
+    public string displayName;
+    [Tooltip("Cells along world X and Z before rotation")]
+    public Vector2Int footprintCells = new Vector2Int(1, 1);
+    public BuildingCostLine[] cost;
+    [Tooltip("Baked to an entity prefab; needs a collider so it obstructs cells")]
+    public GameObject prefab;
+    [Tooltip("Instantiated by BuildGhostPresenter as a plain GameObject")]
+    public GameObject ghost;
+}
