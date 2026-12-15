@@ -5,6 +5,7 @@ using UnityEngine;
 public class OnFootCommandRing : MonoBehaviour
 {
     [SerializeField] private Material ringMaterial;
+    // Only the alpha is used: the ring takes the active squad's colour (OS-D28).
     [SerializeField] private Color ringColor = new Color(0.45f, 0.9f, 1f, 0.6f);
 
     private const int SegmentCount = 64;
@@ -30,6 +31,11 @@ public class OnFootCommandRing : MonoBehaviour
         bool shouldShow = QuickCommandRadialUI.IsOpenOnFoot && SquadCommandManager.Instance != null;
         if (lineRenderer.enabled != shouldShow) lineRenderer.enabled = shouldShow;
         if (!shouldShow) return;
+
+        Color activeSquadColour = QuickCommandRadialUI.ActiveSquadColour();
+        activeSquadColour.a = ringColor.a;
+        lineRenderer.startColor = activeSquadColour;
+        lineRenderer.endColor = activeSquadColour;
 
         Vector3 centre = SquadCommandManager.Instance.CommanderPosition;
         float radius = SquadCommandManager.Instance.OnFootCommandRadius;

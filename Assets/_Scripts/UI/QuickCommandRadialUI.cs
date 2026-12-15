@@ -1,4 +1,4 @@
-﻿using Unity.Entities;
+using Unity.Entities;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -13,7 +13,9 @@ public class QuickCommandRadialUI : MonoBehaviour
 
 
     private static readonly Color CreamLabelColor = new Color(0.96f, 0.92f, 0.8f, 1f);
-    private static readonly Color HoveredLabelColor = new Color(0.35f, 0.9f, 0.9f, 1f);
+    // The hovered wedge takes the active squad's colour (OS-D28): text lifted toward white so it reads on the dark disc.
+    private const float HOVERED_LABEL_WHITE_MIX = 0.45f;
+    private const float HOVERED_WEDGE_BACKGROUND_ALPHA = 0.45f;
 
     // Wedge order: clockwise from the top, evenly spaced.
     private static readonly QuickCommandType[] WedgeCommands =
@@ -225,15 +227,23 @@ public class QuickCommandRadialUI : MonoBehaviour
 
     private void RefreshHoverVisuals()
     {
+        Color activeSquadColour = ActiveSquadColour();
+        Color hoveredLabelColour = Color.Lerp(activeSquadColour, Color.white, HOVERED_LABEL_WHITE_MIX);
+        Color hoveredWedgeBackground = new Color(activeSquadColour.r, activeSquadColour.g, activeSquadColour.b, HOVERED_WEDGE_BACKGROUND_ALPHA);
         for (int wedgeIndex = 0; wedgeIndex < wedgeLabels.Length; wedgeIndex++)
         {
             bool isFlashing = Time.unscaledTime < flashEndTime && WedgeCommands[wedgeIndex] == flashedCommand;
             bool isHovered = isFlashing || WedgeCommands[wedgeIndex] == hoveredCommand;
-            wedgeLabels[wedgeIndex].style.color = isHovered ? HoveredLabelColor : CreamLabelColor;
-            wedgeLabels[wedgeIndex].style.backgroundColor = isHovered
-                ? new Color(0.2f, 0.6f, 0.6f, 0.45f)
-                : new Color(0f, 0f, 0f, 0f);
+            wedgeLabels[wedgeIndex].style.color = isHovered ? hoveredLabelColour : CreamLabelColor;
+            wedgeLabels[wedgeIndex].style.backgroundColor = isHovered ? hoveredWedgeBackground : new Color(0f, 0f, 0f, 0f);
         }
+    }
+
+    public static Color ActiveSquadColour()
+    {
+        int activeSquadIndex = SquadCommandManager.Instance != null ? SquadCommandManager.Instance.ActiveSquadIndex : 0;
+        Unity.Mathematics.float4 squadColour = ConstGameData.Squads.GetSquadColour(activeSquadIndex);
+        return new Color(squadColour.x, squadColour.y, squadColour.z, squadColour.w);
     }
 
     private void BuildElementsIfNeeded()
