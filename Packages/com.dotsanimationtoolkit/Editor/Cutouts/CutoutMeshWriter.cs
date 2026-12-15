@@ -160,6 +160,123 @@ namespace DotsAnimationToolkit.Editor
             return true;
         }
 
+        public static string DefaultCutMeshPathFor(CutoutAsset owner, CutoutCut cut)
+        {
+            string ownerOutputPath = owner.outputPath;
+            bool hasProjectPath = !string.IsNullOrEmpty(ownerOutputPath)
+                && ownerOutputPath.StartsWith("Assets/", System.StringComparison.Ordinal);
+            string folder = hasProjectPath
+                ? Path.GetDirectoryName(ownerOutputPath).Replace('\\', '/')
+                : RecallMeshFolder();
+
+            string baseName = string.IsNullOrEmpty(ownerOutputPath) ? string.Empty : Path.GetFileNameWithoutExtension(ownerOutputPath);
+            if (string.IsNullOrWhiteSpace(baseName))
+            {
+                baseName = owner.flipbook != null && !string.IsNullOrWhiteSpace(owner.flipbook.name) ? owner.flipbook.name : "Cutout";
+            }
+
+            return folder + "/" + baseName + "_" + SanitizedForFileName(cut.sliceName) + "_" + SanitizedForFileName(cut.name) + ".asset";
+        }
+
+        public static bool TrySaveCutMesh(CutoutAsset owner, CutoutCut cut, out string failureReason)
+        {
+            if (owner == null || cut == null)
+            {
+                failureReason = "Nothing is loaded.";
+                return false;
+            }
+
+            if (!owner.HasSource)
+            {
+                failureReason = "Pick a flipbook or an image first.";
+                return false;
+            }
+
+            if (cut.outlinePixels == null || cut.outlinePixels.Count < 3)
+            {
+                failureReason = "The outline needs at least three points.";
+                return false;
+            }
+
+            if (PolygonTriangulator.IsSelfIntersecting(cut.outlinePixels))
+            {
+                failureReason = "The outline crosses itself.";
+                return false;
+            }
+
+            string desiredPath = DefaultCutMeshPathFor(owner, cut);
+            if (cut.outputMesh != null)
+            {
+                string previousMeshPath = AssetDatabase.GetAssetPath(cut.outputMesh);
+                if (!string.IsNullOrEmpty(previousMeshPath) && previousMeshPath != desiredPath)
+                {
+                    if (AssetDatabase.LoadMainAssetAtPath(desiredPath) != null)
+                    {
+                        failureReason = "Another asset already uses that name.";
+                        return false;
+                    }
+
+                    EnsureFolderExists(Path.GetDirectoryName(desiredPath).Replace('\\', '/'));
+                    string moveError = AssetDatabase.MoveAsset(previousMeshPath, desiredPath);
+                    if (!string.IsNullOrEmpty(moveError))
+                    {
+                        failureReason = moveError;
+                        return false;
+                    }
+                }
+            }
+
+            Mesh existingMesh = AssetDatabase.LoadAssetAtPath<Mesh>(desiredPath);
+            Mesh targetMesh = existingMesh != null ? existingMesh : new Mesh();
+            bool built = CutoutMeshBuilder.TryBuild(
+                cut.outlinePixels, owner.FrameSize, cut.pivotPixels, owner.pixelsPerUnit, owner.facing,
+                owner.normalMode, owner.roundness, cut.innerEdges, targetMesh, out failureReason);
+            if (!built)
+            {
+                if (string.IsNullOrEmpty(failureReason))
+                {
+                    failureReason = "The mesh could not be built.";
+                }
+
+                if (existingMesh == null)
+                {
+                    UnityEngine.Object.DestroyImmediate(targetMesh);
+                }
+
+                return false;
+            }
+
+            if (existingMesh == null)
+            {
+                targetMesh.name = Path.GetFileNameWithoutExtension(desiredPath);
+                EnsureFolderExists(Path.GetDirectoryName(desiredPath).Replace('\\', '/'));
+                AssetDatabase.CreateAsset(targetMesh, desiredPath);
+            }
+            else
+            {
+                // Same asset, same GUID: every MeshFilter using it updates.
+                EditorUtility.SetDirty(existingMesh);
+            }
+
+            AssetDatabase.SaveAssetIfDirty(targetMesh);
+            cut.outputMesh = targetMesh;
+            cut.outputPath = desiredPath;
+            failureReason = string.Empty;
+            return true;
+        }
+
+        private static string SanitizedForFileName(string text)
+        {
+            string sanitized = text ?? string.Empty;
+            char[] invalidFileNameCharacters = Path.GetInvalidFileNameChars();
+            for (int characterIndex = 0; characterIndex < invalidFileNameCharacters.Length; characterIndex++)
+            {
+                sanitized = sanitized.Replace(invalidFileNameCharacters[characterIndex], '_');
+            }
+
+            return sanitized.Replace('/', '_');
+        }
+
         private static void RenameCutoutAssetToMatchMesh(CutoutAsset savedCutout, string meshFileName)
         {
             string cutoutPath = AssetDatabase.GetAssetPath(savedCutout);
