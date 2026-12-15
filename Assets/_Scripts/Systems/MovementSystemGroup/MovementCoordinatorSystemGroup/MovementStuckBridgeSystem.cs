@@ -9,6 +9,7 @@ using Unity.Entities;
 [BurstCompile]
 [UpdateInGroup(typeof(MovementCoordinatorSystemGroup))]
 [UpdateAfter(typeof(PathStuckCheckSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct MovementStuckBridgeSystem : ISystem
 {
     [BurstCompile]

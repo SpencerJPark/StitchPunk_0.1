@@ -9,6 +9,7 @@ using Unity.Transforms;
 [BurstCompile]
 [UpdateInGroup(typeof(MovementExecutionSystemGroup))]
 [UpdateBefore(typeof(UnitMoverSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct StunAndShoveSystem : ISystem
 {
     [BurstCompile]

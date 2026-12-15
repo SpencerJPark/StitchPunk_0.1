@@ -8,6 +8,7 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(MovementSystemGroup))]
 [UpdateAfter(typeof(MovementSteeringSystemGroup))]
 [UpdateBefore(typeof(MovementExecutionSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct DrunkStumbleSystem : ISystem
 {
     [BurstCompile]

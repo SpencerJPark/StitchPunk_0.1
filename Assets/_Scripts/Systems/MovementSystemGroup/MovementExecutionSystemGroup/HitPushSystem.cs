@@ -11,6 +11,7 @@ using Unity.Transforms;
 [BurstCompile]
 [UpdateInGroup(typeof(MovementExecutionSystemGroup))]
 [UpdateAfter(typeof(UnitMoverSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct HitPushSystem : ISystem
 {
     private const float DEFAULT_PUSH_SECONDS = 0.12f;

@@ -12,6 +12,7 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(MovementExecutionSystemGroup))]
 [UpdateAfter(typeof(UnitMoverSystem))]
 [UpdateBefore(typeof(HitPushSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct HitStopMovementFreezeSystem : ISystem
 {
     [BurstCompile]

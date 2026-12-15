@@ -9,6 +9,7 @@ using Unity.Mathematics;
 [UpdateInGroup(typeof(MovementSystemGroup))]
 [UpdateAfter(typeof(DrunkStumbleSystem))]
 [UpdateBefore(typeof(MovementExecutionSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct TerrainSurfaceSpeedApplySystem : ISystem
 {
     ComponentLookup<PlayerRoll> playerRollLookup;
