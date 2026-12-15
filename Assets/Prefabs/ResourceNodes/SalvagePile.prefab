@@ -52,6 +52,8 @@ MonoBehaviour:
   amount: 2
   harvestSeconds: 3
   loadPerTrip: 1
+  nodeName: Salvage pile
+  interactVerb: 
 --- !u!65 &5372532559276210430
 BoxCollider:
   m_ObjectHideFlags: 0

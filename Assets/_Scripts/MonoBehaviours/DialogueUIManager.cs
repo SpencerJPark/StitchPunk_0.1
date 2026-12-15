@@ -249,7 +249,7 @@ public class DialogueUIManager : MonoBehaviour
         if (unresolvedSeconds < ConstGameData.Menus.UNRESOLVED_MANAGER_GRACE_SECONDS) return;
 
         hasReportedUnresolvedEntities = true;
-        Debug.LogError(
+        Debug.LogWarning(
             "DialogueUIManager: still no DialogueManagerAuthoring / Player / GameDataTag entity after "
             + ConstGameData.Menus.UNRESOLVED_MANAGER_GRACE_SECONDS + "s. Dialogue will not display in this scene.");
     }

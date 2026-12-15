@@ -520,6 +520,24 @@ public static class ConstGameData
         public const int SALVAGE_SCRAP_PER_RAIDER = 2;
     }
 
+    // Phase 1b readability (OpenWorldSlice_P1b_Run.md §3a): what the screen shows about nodes, harvesting and the smelter.
+    public static class Feedback
+    {
+        // InteractPromptPresenter / SmelterStatusPresenter: label anchor above the node's origin
+        public const float PROMPT_HEIGHT_METRES = 2.2f;
+        public const float SMELTER_PANEL_HEIGHT_METRES = 3.2f;
+        // SmelterStatusPresenter: panels show for smelters this close to the player
+        public const float SMELTER_PANEL_RANGE_METRES = 25f;
+
+        // InteractPromptPresenter: the "+1 Wood" pop rises this far (screen pixels) and fades over this long
+        public const float YIELD_POP_SECONDS = 1.1f;
+        public const float YIELD_POP_RISE_PIXELS = 60f;
+
+        // ResourceNodeAuthoring defaults: a node's visual scale when full and when empty (ResourceNodeVisualStepMath.Scale)
+        public const float NODE_DEFAULT_FULL_SCALE = 1f;
+        public const float NODE_DEFAULT_EMPTY_SCALE = 0.5f;
+    }
+
     public static class CrowdLife
     {
         // CameraAttentionSystem
@@ -682,7 +700,15 @@ public static class ConstGameData
         public const int ZONE_EDGE_SEGMENT_COUNT = 96;
         public const float ZONE_EDGE_LINE_WIDTH_METRES = 0.15f;
         public const float OVERLAY_HEIGHT_OFFSET_METRES = 0.05f;
-        public const bool CAMERA_PULL_UP_ON_ENTER = false; // off 2026-12-15: the only pull-up is the full strategic zoom, too high to place by; a build camera is Phase 1b work
+        // Build camera (P1b §3a item 4): build mode holds the strategic rig at this partial mix, a moderate height where the camp
+        // fills the screen; 1 = the full strategic zoom. Placeholder, tune in Play.
+        public const bool CAMERA_PULL_UP_ON_ENTER = true;
+        public const float BUILD_CAMERA_MIX01 = 0.3f;
+
+        // BuildGridOverlayPresenter: alpha floors over the serialized colours so footprint and blocked cells read at the build camera
+        public const float OVERLAY_FOOTPRINT_MINIMUM_ALPHA = 0.85f;
+        public const float OVERLAY_BLOCKED_MINIMUM_ALPHA = 0.55f;
+        public const float OVERLAY_FREE_MINIMUM_ALPHA = 0.18f;
     }
 
     public static class CaravanDriving

@@ -10,6 +10,16 @@ public static class StrategicZoomState
 
     public static bool IsStrategicTarget => isStrategicTarget;
 
+    // Build mode holds the rig part-way up (OpenWorldSlice P1b item 4); 0 = no hold. The full strategic target still wins.
+    private static float heldPartialMix01;
+
+    public static float TargetMix01 => isStrategicTarget ? 1f : heldPartialMix01;
+
+    public static void SetHeldPartialMix(float partialMix01)
+    {
+        heldPartialMix01 = UnityEngine.Mathf.Clamp01(partialMix01);
+    }
+
     public static event Action<bool> StrategicTargetChanged;
 
     public static void SetStrategicTarget(bool strategic)

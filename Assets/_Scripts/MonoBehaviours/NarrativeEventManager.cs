@@ -64,7 +64,7 @@ public class NarrativeEventManager : MonoBehaviour
         if (_unresolvedSeconds < ConstGameData.Menus.UNRESOLVED_MANAGER_GRACE_SECONDS) return;
 
         _hasReportedUnresolvedEntities = true;
-        Debug.LogError(
+        Debug.LogWarning(
             "NarrativeEventManager: still no NarrativeEventTag / DialogueManagerTag entity after "
             + ConstGameData.Menus.UNRESOLVED_MANAGER_GRACE_SECONDS + "s. Narrative events will not run in this scene.");
     }

@@ -55,6 +55,9 @@ public class WorkstationMenuUI : MonoBehaviour
 
         VisualElement root = menuDocument.rootVisualElement;
         menuRoot = root.Q<VisualElement>("workstation-menu-root");
+        // The UXML root is visible by default and Update only restyles on a change, so on foot it would never hide.
+        if (menuRoot != null)
+            menuRoot.style.display = DisplayStyle.None;
         summonList = root.Q<VisualElement>("summon-list");
         queueProgressFill = root.Q<VisualElement>("queue-progress-fill");
         healthLabel = root.Q<Label>("health-label");

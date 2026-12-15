@@ -40,7 +40,7 @@ public class StrategicViewToggle : MonoBehaviour
         if (PlayerInputManager.Instance != null && PlayerInputManager.Instance.IsModalUiOpen)
             StrategicZoomState.ForceToClose();
 
-        float targetMix = StrategicZoomState.IsStrategicTarget ? 1f : 0f;
+        float targetMix = StrategicZoomState.TargetMix01;
         // Unscaled: the strategic view may speed the game up, which must not speed the camera blend.
         StrategicZoomState.Mix01 = StrategicZoomState.StepMix(
             StrategicZoomState.Mix01, targetMix, Time.unscaledDeltaTime, zoomProfile.transitionSeconds);

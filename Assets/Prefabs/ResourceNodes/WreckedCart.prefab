@@ -52,6 +52,8 @@ MonoBehaviour:
   amount: 12
   harvestSeconds: 3
   loadPerTrip: 1
+  nodeName: Wrecked cart
+  interactVerb: 
 --- !u!65 &6213573956549311560
 BoxCollider:
   m_ObjectHideFlags: 0

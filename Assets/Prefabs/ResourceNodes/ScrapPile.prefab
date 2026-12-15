@@ -52,6 +52,8 @@ MonoBehaviour:
   amount: 8
   harvestSeconds: 3
   loadPerTrip: 1
+  nodeName: Trash heap
+  interactVerb: Pick through
 --- !u!65 &2214644607880101598
 BoxCollider:
   m_ObjectHideFlags: 0
