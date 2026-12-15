@@ -71,7 +71,18 @@ namespace DotsAnimationToolkit.Editor
         [Tooltip("Joints of a bendable piece (an arm, a leg) in frame pixels, from the root down the limb. Fewer than two means it does not bend.")]
         public List<Vector2> jointPixels = new List<Vector2>();
 
+        [Tooltip("Over an array: Union is one shape over every layer; Cuts is many named cuts per slice. Old assets load as Union.")]
+        public CutoutArrayMode arrayMode = CutoutArrayMode.Union;
+
+        [Tooltip("The named cuts of every slice, addressed as slice/cut. Only used in Cuts mode.")]
+        public List<CutoutCut> cuts = new List<CutoutCut>();
+
+        [Tooltip("Slice names written once for a bare Texture2DArray, which has none of its own, so cut addresses stay stable.")]
+        public List<string> generatedSliceNames = new List<string>();
+
         public bool IsSheetFlipbook => sheetFrameCells != null && sheetFrameCells.Count > 1;
+
+        public bool IsCutsMode => arrayMode == CutoutArrayMode.Cuts && ResolveArray() != null;
 
         public RectInt ResolveSourceRectPixels()
         {
