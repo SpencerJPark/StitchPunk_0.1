@@ -5,6 +5,7 @@ using Unity.Entities;
 // come back as a dead shopkeeper. SpawnedForPopulationSlot is deliberately untouched (the spawner just stamped it).
 [UpdateInGroup(typeof(SpawnInitSystemGroup))]
 [UpdateAfter(typeof(SpawnStateInitSystem))]
+[RequireMatchingQueriesForUpdate]
 [BurstCompile]
 public partial struct PopulationSpawnResetSystem : ISystem
 {
