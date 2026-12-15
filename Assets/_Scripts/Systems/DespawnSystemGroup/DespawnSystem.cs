@@ -4,6 +4,7 @@ using Unity.Entities;
 
 [UpdateInGroup(typeof(DespawnSystemGroup))]
 [UpdateAfter(typeof(UnitPoolReturnSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct DespawnSystem : ISystem
 {
     // A per-UnitType blob replaces this when two unit types need different caps.

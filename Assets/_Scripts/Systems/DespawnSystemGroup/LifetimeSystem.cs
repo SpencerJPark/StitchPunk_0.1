@@ -3,6 +3,7 @@ using Unity.Entities;
 
 [BurstCompile]
 [UpdateInGroup(typeof(DespawnSystemGroup), OrderFirst = true)]
+[RequireMatchingQueriesForUpdate]
 public partial struct LifetimeSystem : ISystem
 {
     [BurstCompile]
