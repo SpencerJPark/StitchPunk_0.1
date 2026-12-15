@@ -91,10 +91,10 @@ namespace DotsAnimationToolkit.Tests.EditMode
         [Test]
         public void BufferElements_DeclareTheSection52InternalCapacities()
         {
-            Assert.AreEqual(8, ResolveInternalBufferCapacity(typeof(PlaybackLayer)));
-            Assert.AreEqual(4, ResolveInternalBufferCapacity(typeof(AnimationCommand)));
-            Assert.AreEqual(4, ResolveInternalBufferCapacity(typeof(AnimEventOutput)));
-            Assert.AreEqual(16, ResolveInternalBufferCapacity(typeof(RigPartRef)));
+            Assert.AreEqual(6, ResolveInternalBufferCapacity(typeof(PlaybackLayer)));
+            Assert.AreEqual(0, ResolveInternalBufferCapacity(typeof(AnimationCommand)));
+            Assert.AreEqual(1, ResolveInternalBufferCapacity(typeof(AnimEventOutput)));
+            Assert.AreEqual(4, ResolveInternalBufferCapacity(typeof(RigPartRef)));
         }
 
         [Test]

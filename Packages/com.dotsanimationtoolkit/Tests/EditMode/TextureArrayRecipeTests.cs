@@ -298,7 +298,8 @@ namespace DotsAnimationToolkit.Tests.EditMode
         [Test]
         public void FlipbookAssetPathFor_ArrayPngPath_PutsTheFlipbookBesideItWithTheSuffix()
         {
-            Assert.AreEqual("Assets/T_Foo_Array_Flipbook.asset", TextureArrayRecipeBaker.FlipbookAssetPathFor("Assets/T_Foo_Array.png"));
+            // Not under the host project root folder: PackagingConformanceTests.Conformance_D rejects host asset paths in package files.
+            Assert.AreEqual("Art/Arrays/T_Foo_Array_Flipbook.asset", TextureArrayRecipeBaker.FlipbookAssetPathFor("Art/Arrays/T_Foo_Array.png"));
         }
 
         private TextureArrayRecipeAsset CreateRecipe()
