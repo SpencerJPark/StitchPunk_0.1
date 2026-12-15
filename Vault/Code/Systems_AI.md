@@ -230,10 +230,18 @@ present-but-disabled, keeps `in/ref UtilityBrain` readable): `BehaviorExecutionS
   re-enables `UtilityBrain`** — a minion is driven by player commands, not utility AI. A corpse
   whose `becomesUnitType == None` is **not revivable** (request consumed, stays dead).
 - **`MinionActionSelectionSystem`** now gates `[WithAll(PlayerUnitBrain)]` + `WithPresent(UtilityBrain)`.
-- **`MinionSelfDefenceAwarenessSystem`** (`MinionActionSelectionSystemGroup`, gated
-  `[WithAll(PlayerUnitBrain)][WithDisabled(UtilityBrain)]`) emits self-defence at priority 3.
-  Player orders run at `activePriority = int.MaxValue`, so self-defence only fires when the minion is
-  uncommanded — "self-defend unless ordered" with no extra state.
+- **Player minions have no utility brain (OS-D26, 2026-12-15).** `PlayerUnitBrain` enabled = player minion;
+  `PlayerMinionBrainRuleSystem` (`UtilityAISystemGroup`, OrderFirst) is the one owner of "player minion ⇒
+  `UtilityBrain` off": whatever turned it back on (spawn reset, save record, tier/cutscene hand-back) is undone
+  before any scoring. Every path that makes a minion (summon via `SpawnAsPlayerMinion`, revive, save load via
+  `SpawnAsPlayerMinion`) enables `PlayerUnitBrain`; `SpawnStateInitSystem` resets it off on every spawn so a pooled
+  ex-minion returns as a citizen. Minion order systems (gather, standing orders, self-defence, action selection)
+  gate on `PlayerUnitBrain` only, never on the `UtilityBrain` bit.
+- **`MinionSelfDefenceAwarenessSystem`** (`MinionActionSelectionSystemGroup`, gated `[WithAll(PlayerUnitBrain)]`)
+  emits self-defence at priority 3. **Rule (OS-D26):** a gather order, and a move order until it arrives, hold the
+  zombie to its task while it is hit; with no order, or on Follow/Hold, it turns and fights its attacker (Follow/Hold
+  then leash it back to the anchor). Move orders hold through `activePriority = int.MaxValue`; gather holds through an
+  explicit `MinionGatherOrder.phase != None` skip, because between gather steps no order option is live.
 - *Limitation:* `MotivationChangeRequest` is not drained for minions (system stays UtilityBrain-gated);
   benign for zero-decay zombies, cleared on death.
 - **Cutscene = a third gate, `CutsceneActor`** (`CutsceneSystemGroup`, [[Contracts]]): while it is
