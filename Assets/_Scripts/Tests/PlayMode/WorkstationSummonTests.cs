@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using Unity.Collections;
 using Unity.Core;
 using Unity.Entities;
@@ -103,6 +103,92 @@ namespace StitchPunk.Tests.PlayMode
 
             Assert.AreEqual(0, entityManager.GetBuffer<WorkstationSummonQueueEntry>(station).Length);
             Assert.AreEqual(0, entityManager.GetBuffer<ResourceChangeRequest>(player).Length);
+        }
+
+        [Test]
+        public void RaisedUnit_WithNoActiveSquad_JoinsSquadOne()
+        {
+            CreateRaiseScenario(1, 0, false, float3.zero);
+
+            RunSpawnSystem();
+
+            Entity newBody = FindSpawnedBody();
+            Assert.AreEqual(1, testWorld.EntityManager.GetComponentData<SquadMember>(newBody).squadIndex);
+        }
+
+        [Test]
+        public void RaisedUnit_WithSquadOrderPoint_WalksToIt()
+        {
+            float3 orderPoint = new float3(40f, 0f, -25f);
+            CreateRaiseScenario(2, 1, true, orderPoint);
+
+            RunSpawnSystem();
+
+            Entity newBody = FindSpawnedBody();
+            EntityManager entityManager = testWorld.EntityManager;
+            Assert.AreEqual(1, entityManager.GetComponentData<SquadMember>(newBody).squadIndex);
+            float3 destination = entityManager.GetComponentData<OnMinionMoveCommand>(newBody).destination;
+            Assert.Less(math.distance(destination, orderPoint), 3f);
+        }
+
+        [Test]
+        public void RaisedUnit_WithoutOrderPoint_GoesToCaravanRally()
+        {
+            Entity station = CreateRaiseScenario(2, 1, false, float3.zero);
+
+            RunSpawnSystem();
+
+            Entity newBody = FindSpawnedBody();
+            EntityManager entityManager = testWorld.EntityManager;
+            Workstation workstation = entityManager.GetComponentData<Workstation>(station);
+            float3 rallyCenter = workstation.rallyLocalOffset;
+            float3 destination = entityManager.GetComponentData<OnMinionMoveCommand>(newBody).destination;
+            Assert.Less(math.distance(destination, rallyCenter), 3f);
+        }
+
+        private void RunSpawnSystem()
+        {
+            SystemHandle spawnHandle = testWorld.GetOrCreateSystem<WorkstationSummonSpawnSystem>();
+            spawnHandle.Update(testWorld.Unmanaged);
+            testWorld.EntityManager.CompleteAllTrackedJobs();
+        }
+
+        // A station (identity transform, rally centre 10 m ahead) with one finished summon waiting at the rally centre.
+        private Entity CreateRaiseScenario(int unlockedGroupCount, int assignmentGroupIndex, bool setOrderPoint, float3 orderPoint)
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            Entity player = CreatePlayer(0, 0, 0);
+            PlayerMinionGroupsData groups = default;
+            groups.unlockedGroupCount = unlockedGroupCount;
+            groups.assignmentGroupIndex = assignmentGroupIndex;
+            if (setOrderPoint)
+                SquadRules.SetSquadOrderPoint(ref groups, 1, orderPoint);
+            entityManager.AddComponentData(player, groups);
+
+            Entity station = CreateStation(player);
+            float3 rallyCenter = new float3(0f, 0f, 10f);
+            Workstation workstation = entityManager.GetComponentData<Workstation>(station);
+            workstation.rallyLocalOffset = rallyCenter;
+            entityManager.SetComponentData(station, workstation);
+            entityManager.AddBuffer<WorkstationRallyClaim>(station);
+            entityManager.GetBuffer<PendingMinionSpawn>(station).Add(
+                new PendingMinionSpawn { unitType = UnitType.PlayerZombie, position = rallyCenter });
+
+            Entity bodyPrefab = entityManager.CreateEntity(
+                typeof(LocalTransform), typeof(SquadMember), typeof(OnMinionMoveCommand), typeof(NewlySpawned), typeof(ActionRequest));
+            entityManager.SetComponentEnabled<OnMinionMoveCommand>(bodyPrefab, false);
+            Entity libraryEntity = entityManager.CreateEntityQuery(typeof(UnitDataLibrary)).GetSingletonEntity();
+            DynamicBuffer<UnitPrefabEntry> prefabs = entityManager.AddBuffer<UnitPrefabEntry>(libraryEntity);
+            prefabs.Add(new UnitPrefabEntry { unitType = UnitType.PlayerZombie, bodyPrefab = bodyPrefab });
+            return station;
+        }
+
+        // The instantiated body is the only entity carrying SpawnAsPlayerMinion.
+        private Entity FindSpawnedBody()
+        {
+            using EntityQuery bodyQuery = testWorld.EntityManager.CreateEntityQuery(typeof(SpawnAsPlayerMinion));
+            Assert.AreEqual(1, bodyQuery.CalculateEntityCount());
+            return bodyQuery.GetSingletonEntity();
         }
 
         private void RunSummonSystem()

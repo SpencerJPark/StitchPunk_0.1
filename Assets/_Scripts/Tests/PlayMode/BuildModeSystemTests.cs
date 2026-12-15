@@ -67,13 +67,14 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         [Test]
-        public void Placing_ChargesCostOnce_AndAddsPlacedBuilding()
+        public void ShiftPlacing_ChargesCostOnce_AddsPlacedBuilding_AndKeepsBuildModeOpen()
         {
             Entity caravan = CreateCaravan(true);
             Entity player = CreatePlayer(caravan, 5);
             OpenBuildMode(player, caravan, new int2(2, 3));
 
             RunSystem<BuildPreviewSystem>();
+            testWorld.EntityManager.SetComponentData(player, new OnBuildPlaceInput { keepPlacing = true });
             testWorld.EntityManager.SetComponentEnabled<OnBuildPlaceInput>(player, true);
             RunSystem<BuildPlacementSystem>();
 
@@ -94,6 +95,23 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         [Test]
+        public void PlainPlace_ClosesBuildMode()
+        {
+            Entity caravan = CreateCaravan(true);
+            Entity player = CreatePlayer(caravan, 5);
+            OpenBuildMode(player, caravan, new int2(2, 3));
+
+            RunSystem<BuildPreviewSystem>();
+            testWorld.EntityManager.SetComponentData(player, new OnBuildPlaceInput { keepPlacing = false });
+            testWorld.EntityManager.SetComponentEnabled<OnBuildPlaceInput>(player, true);
+            RunSystem<BuildPlacementSystem>();
+
+            EntityQuery placedQuery = testWorld.EntityManager.CreateEntityQuery(typeof(PlacedBuilding));
+            Assert.AreEqual(1, placedQuery.CalculateEntityCount());
+            Assert.IsFalse(testWorld.EntityManager.IsComponentEnabled<PlayerBuildMode>(player));
+        }
+
+        [Test]
         public void PlacingWithoutEnoughWood_IsRefused_AndChargesNothing()
         {
             Entity caravan = CreateCaravan(true);
@@ -107,6 +125,7 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(0, testWorld.EntityManager.GetBuffer<ResourceChangeRequest>(player).Length);
             EntityQuery placedQuery = testWorld.EntityManager.CreateEntityQuery(typeof(PlacedBuilding));
             Assert.AreEqual(0, placedQuery.CalculateEntityCount());
+            Assert.IsTrue(testWorld.EntityManager.IsComponentEnabled<PlayerBuildMode>(player), "A refused place must not close build mode");
         }
 
         [Test]
@@ -134,6 +153,63 @@ namespace StitchPunk.Tests.PlayMode
             PlayerBuildMode buildMode = testWorld.EntityManager.GetComponentData<PlayerBuildMode>(player);
             Assert.AreEqual(caravan, buildMode.campCaravan);
             Assert.AreEqual(testWorld.EntityManager.GetComponentData<LocalTransform>(caravan).Position, buildMode.campCentre);
+        }
+
+        [Test]
+        public void EntryFromSeat_RecordsSeat_AndExitLeavesPlayerMounted()
+        {
+            Entity caravan = CreateCaravan(true);
+            Entity player = CreatePlayer(caravan, 5);
+            MountPlayer(player, caravan);
+            testWorld.EntityManager.SetComponentEnabled<OnBuildModeEntryRequest>(player, true);
+
+            RunSystem<BuildModeControlSystem>();
+
+            Assert.IsTrue(testWorld.EntityManager.IsComponentEnabled<PlayerBuildMode>(player));
+            Assert.AreEqual(caravan, testWorld.EntityManager.GetComponentData<PlayerBuildMode>(player).enteredFromSeat);
+            Assert.IsTrue(testWorld.EntityManager.IsComponentEnabled<WorkstationMounted>(player), "Opening build mode must not dismount");
+
+            testWorld.EntityManager.SetComponentEnabled<OnBuildExitInput>(player, true);
+            RunSystem<BuildModeControlSystem>();
+
+            Assert.IsFalse(testWorld.EntityManager.IsComponentEnabled<PlayerBuildMode>(player));
+            Assert.IsTrue(testWorld.EntityManager.IsComponentEnabled<WorkstationMounted>(player));
+        }
+
+        [Test]
+        public void EntryOnFoot_RecordsNoSeat()
+        {
+            Entity caravan = CreateCaravan(true);
+            Entity player = CreatePlayer(caravan, 5);
+            testWorld.EntityManager.SetComponentEnabled<OnBuildModeEntryRequest>(player, true);
+
+            RunSystem<BuildModeControlSystem>();
+
+            Assert.IsTrue(testWorld.EntityManager.IsComponentEnabled<PlayerBuildMode>(player));
+            Assert.AreEqual(Entity.Null, testWorld.EntityManager.GetComponentData<PlayerBuildMode>(player).enteredFromSeat);
+        }
+
+        [Test]
+        public void LosingTheSeat_ClosesBuildMode()
+        {
+            Entity caravan = CreateCaravan(true);
+            Entity player = CreatePlayer(caravan, 5);
+            MountPlayer(player, caravan);
+            testWorld.EntityManager.SetComponentEnabled<OnBuildModeEntryRequest>(player, true);
+            RunSystem<BuildModeControlSystem>();
+            Assert.IsTrue(testWorld.EntityManager.IsComponentEnabled<PlayerBuildMode>(player));
+
+            testWorld.EntityManager.SetComponentEnabled<WorkstationMounted>(player, false);
+            RunSystem<BuildModeControlSystem>();
+
+            Assert.IsFalse(testWorld.EntityManager.IsComponentEnabled<PlayerBuildMode>(player));
+        }
+
+        private void MountPlayer(Entity player, Entity workstation)
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            entityManager.AddComponentData(player, new WorkstationMounted { workstation = workstation, healthWhenMounted = 10 });
+            entityManager.SetComponentEnabled<WorkstationMounted>(player, true);
         }
 
         private void RunSystem<TSystem>() where TSystem : unmanaged, ISystem
