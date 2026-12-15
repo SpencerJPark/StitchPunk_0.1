@@ -67,7 +67,8 @@ public struct LocomotionStance : IComponentData
 }
 
 public struct Undead : IComponentData, IEnableableComponent { }
-public struct ReviveRequest : IComponentData, IEnableableComponent { }
+// risesFeral: a lightning-struck corpse (Weather_System.md 3.3) rises AI-driven like a zombified living unit, not as the player's minion.
+public struct ReviveRequest : IComponentData, IEnableableComponent { public bool risesFeral; }
 
 // Converts a LIVING unit to its zombie form, consumed by ZombifySystem. Corpses use ReviveRequest instead.
 // targetUnitType None = use the authored UnitSO.becomesUnitType.
