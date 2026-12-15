@@ -1822,3 +1822,16 @@ User page: `Documentation~/texture-packer.md` "Arrays". Code: `Editor/TexturePac
 - Cut meshes: `CutoutMeshWriter.TrySaveCutMesh`, `SaveAssetIfDirty` only, never `SaveAssets`.
 - Files: `CutoutCut`, `CutoutSliceNameResolver`, `CutoutCutLookupApi`, `CutoutCutValidation`, `CutoutSliceIslandBuilder`, `CutoutCutEditing`, `CutoutSliceStripElement`, `CutoutCutsOverlay`, `CutoutCutsToolbar`, `CutoutCutsCard`, `CutoutSliceCutsController`(`.Actions`); tests `CutoutSliceCuts*Tests`.
 - Captures not yet taken (no Unity in this run): code-complete, not done.
+
+## Assemblies in 3D (AS3, 2026-12-15) — traps only
+
+- Code: `Editor/SheetAssemblies/ThreeD/` (`SheetAssembly3DViewportElement`, `SheetAssemblyPieceRenderer`, `SheetAssembly3DMath`, `SheetAssembly3DPoseDrag`, `SheetAssembly3DSceneFurniture`, `SheetAssemblyViewModeState`) plus `SheetAssemblyCutPartPicker` beside the inspector.
+- The host panel in Editor/Cutouts was read-only for this track, so the 2D | 3D control is on the canvas, not the pane header. The mode bar and the 3D viewport are children of `SheetAssemblyCanvasElement`, and both modes share the canvas's Dispose.
+- Handles are world-axis aligned. A ring turn is applied as a quaternion about an assembly axis, then decomposed back to pitch/yaw/roll (Euler roll, pitch, yaw) and rounded to 0.001 degrees so 15 degree snaps stay exact. Moves snap to 0.05, Ctrl is free.
+- The viewport frames with its own pose, not `PreviewOrbitCameraRig.Frame`, which lifts the focus to chest height for standing rigs.
+- The viewport's update tick is removed FIRST in Dispose, or it can rebuild a render utility nobody owns.
+- Nothing in the viewport touches `GUIUtility.hotControl`.
+- `SheetAssemblyPieceRenderer` owns one `PreviewRenderUtility` and one mesh + material per piece (`SheetAssemblyPieceGeometry.BuildPosedPieces`); slice textures come from `FlipbookLayerThumbnailCache`; URP Unlit, alpha clip, both faces. Picking is screen-space nearest piece.
+- A cut part that no longer resolves is a part problem (blocks Build via `FindFirstProblem`), never drawn as slice 0. A cut with no flipbook warns in the footer.
+- `SheetAssemblyFuseHook.FuseRequested(assembly, facingIndex)` has no subscriber until the shape set tools (AS4); the header button is hidden while it is unregistered. Mirrored facings have no handles.
+- Captures not yet taken (no Unity in this run): code-complete, not done.

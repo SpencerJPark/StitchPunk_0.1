@@ -454,6 +454,21 @@ namespace DotsAnimationToolkit.Editor
                 {
                     return "Part '" + parts[partIndex].name + "' has no sheet.";
                 }
+
+                // A cut that no longer resolves is named here, never drawn as slice 0.
+                SheetAssemblyPart part = parts[partIndex];
+                if (!string.IsNullOrEmpty(part.cutAddress))
+                {
+                    if (part.cutout == null)
+                    {
+                        return "Part '" + part.name + "' uses cut '" + part.cutAddress + "' but its cutout is missing.";
+                    }
+
+                    if (!CutoutCutLookupApi.TryResolve(part.cutout, part.cutAddress, out CutoutCutResolution _, out string failureReason))
+                    {
+                        return "Part '" + part.name + "': " + failureReason;
+                    }
+                }
             }
 
             for (int facingIndex = 0; facingIndex < FacingCount; facingIndex++)

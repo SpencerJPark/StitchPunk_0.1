@@ -214,7 +214,7 @@ It rebuilds the asset in place, so its GUID survives. Renaming the cut moves
 the mesh and keeps the GUID. It then saves the cutout. Deleting a cut leaves
 its mesh asset on disk.
 
-Cuts are what the Assemblies tab will pick as parts, in a later phase.
+Cuts are what the Assemblies tab picks as parts now: **Add part → Cut**.
 
 ## Sheets
 
@@ -284,6 +284,44 @@ output:
   in a Layered set.
 
 **Material** is picked, not made: the build assigns it to every renderer.
+
+### Cuts as parts, and posing in 3D
+
+A part can be a cut. In the inspector's **+** menu, the **Cut** submenu lists
+every cutout in Cuts mode, grouped cutout, then slice, then cut. Picking one
+sets the part's cutout, its cut (`slice/cut`) and its flipbook: the cutout's
+flipbook, or one found over its bare array. If there is none, the footer warns
+you; make one on the Textures tab.
+
+The **Cut** row under **Shape** switches to another cut, or goes back to the
+union outline. If a cut no longer exists, the part shows a problem under the
+Cut row and Build stops. It is never quietly drawn as slice 0.
+
+A **2D | 3D** control sits on the canvas, bottom right beside the rail. 2D is
+unchanged. 3D shows the same view (the selected facing) in an orbit viewport,
+and the inspector adds **Forward**, **Pitch** and **Yaw** fields. **Turn** (roll)
+and **Lift** (draw order) stay. The choice is remembered, and the inspector
+follows it.
+
+| Gesture | Does |
+| --- | --- |
+| Left-drag | Orbit |
+| Middle-drag | Pan |
+| Right-drag, then W A S D / Q E | Fly |
+| Alt + right-drag | Dolly |
+| Wheel | Zoom |
+| F or double-click | Frame the assembly |
+| Click a piece | Select it |
+| W / E, or the Move / Rotate control | Switch handles |
+
+Move arrows sit on x, y and z (z edits Forward); rotate rings turn about x, y
+and z. Moves snap to 0.05 units and turns to 15°; hold Ctrl for free. Every
+handle drag is one undo step. Mirrored facings are view-only, with no handles.
+A floor grid of 1-unit squares and a 1-unit wire cube beside the assembly show
+scale.
+
+**Fuse into shape set...** in the inspector header hands the facing to the
+shape set tools. It stays hidden until those tools are installed.
 
 ## What this tab does not do
 

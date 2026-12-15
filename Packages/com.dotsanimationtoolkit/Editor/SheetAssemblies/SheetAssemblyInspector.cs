@@ -30,6 +30,7 @@ namespace DotsAnimationToolkit.Editor
 
         private readonly FlipbookLayerThumbnailCache thumbnailCache = new FlipbookLayerThumbnailCache();
         private readonly Button buildButton;
+        private readonly Button fuseButton;
         private readonly Label emptyHint;
         private readonly ScrollView partScroll;
         private readonly VisualElement partListContainer;
@@ -39,6 +40,13 @@ namespace DotsAnimationToolkit.Editor
         private readonly VisualElement drawingStrip;
         private readonly VisualElement drawingRow;
         private readonly VisualElement flipTurnRow;
+        private readonly VisualElement threeDimensionalPoseRow;
+        private readonly FloatField forwardField;
+        private readonly FloatField pitchField;
+        private readonly FloatField yawField;
+        private readonly Button cutChoiceButton;
+        private readonly VisualElement cutChoiceRow;
+        private readonly Label cutProblemHint;
         private readonly VisualElement stateRow;
         private readonly Label stateHeading;
         private readonly ScrollView stateStrip;
@@ -70,6 +78,9 @@ namespace DotsAnimationToolkit.Editor
             buildButton = ToolkitChrome.MakePrimaryAction(BuildAssembly, "d_Prefab Icon", "Build the assembly", "Build");
             buildButton.name = "sheet-assembly-build";
             headerActions.Add(buildButton);
+            fuseButton = ToolkitChrome.MakeSecondaryAction(FuseCurrentView, "d_Linked", "Fuse this view into a shape set: the whole view becomes one mesh", "Fuse into shape set…");
+            fuseButton.name = "sheet-assembly-fuse";
+            headerActions.Add(fuseButton);
             Add(headerRow);
 
             facingCountHost = new VisualElement { name = "sheet-assembly-facing-count-host" };
@@ -128,6 +139,16 @@ namespace DotsAnimationToolkit.Editor
             flipTurnRow.Add(liftField);
             detailArea.Add(flipTurnRow);
 
+            threeDimensionalPoseRow = new VisualElement { name = "sheet-assembly-3d-pose-row" };
+            threeDimensionalPoseRow.AddToClassList("sheet-assembly-flip-turn-row");
+            forwardField = MakePoseField("Forward", "How far toward the viewer this part sits, in units, on top of its lift. 3D only.", ChangeForward);
+            pitchField = MakePoseField("Pitch", "Tilt about the part's own x axis, in degrees, after the turn.", ChangePitch);
+            yawField = MakePoseField("Yaw", "Turn about the vertical axis, in degrees, after the turn and the pitch.", ChangeYaw);
+            threeDimensionalPoseRow.Add(forwardField);
+            threeDimensionalPoseRow.Add(pitchField);
+            threeDimensionalPoseRow.Add(yawField);
+            detailArea.Add(threeDimensionalPoseRow);
+
             VisualElement lookStepper = new VisualElement();
             lookStepper.AddToClassList("sheet-assembly-look-stepper");
             lookStepper.Add(ToolkitChrome.MakeIconSquare(() => StepLook(-1), ToolkitIcons.StepBack, "Previous look"));
@@ -141,6 +162,14 @@ namespace DotsAnimationToolkit.Editor
             cutoutField.name = "sheet-assembly-part-cutout";
             cutoutField.RegisterValueChangedCallback((ChangeEvent<UnityEngine.Object> changeEvent) => ChangeCutout(changeEvent.newValue as CutoutAsset));
             detailArea.Add(ToolkitChrome.MakePropertyRow("Shape", cutoutField, "The cutout whose outline trims this part, so its empty corners are not drawn. Drag one from the Cutouts list. None draws the whole square."));
+
+            cutChoiceButton = new Button(OpenCutChoiceMenu) { name = "sheet-assembly-part-cut" };
+            cutChoiceButton.AddToClassList("toolkit-button");
+            cutChoiceRow = ToolkitChrome.MakePropertyRow("Cut", cutChoiceButton, "Which named cut of the cutout this part is. Union outline uses the whole cutout outline.");
+            detailArea.Add(cutChoiceRow);
+            cutProblemHint = ToolkitChrome.MakeHint(string.Empty);
+            cutProblemHint.name = "sheet-assembly-part-cut-problem";
+            detailArea.Add(cutProblemHint);
 
             colourField = new PopupField<string>(new List<string>(DefaultColourChannelNames), 0);
             colourField.RegisterValueChangedCallback((ChangeEvent<string> changeEvent) => ChangeColourChannel(colourField.index));
@@ -165,6 +194,7 @@ namespace DotsAnimationToolkit.Editor
             lookSourceControl = ToolkitChrome.MakeSegmentedControl("sheet-assembly-look-source", LookSourceLabels, 0, ChangeLookSource);
             detailArea.Add(ToolkitChrome.MakePropertyRow("Look set by", lookSourceControl, "Random picks a look per character; Game lets the game choose"));
 
+            SheetAssemblyViewModeState.Changed += RefreshAll;
             RefreshAll();
         }
 
@@ -204,6 +234,7 @@ namespace DotsAnimationToolkit.Editor
 
         public void Dispose()
         {
+            SheetAssemblyViewModeState.Changed -= RefreshAll;
             thumbnailCache.Dispose();
         }
 
@@ -214,6 +245,13 @@ namespace DotsAnimationToolkit.Editor
             partScroll.style.display = hasAssembly ? DisplayStyle.Flex : DisplayStyle.None;
             viewStateContainer.style.display = hasAssembly ? DisplayStyle.Flex : DisplayStyle.None;
             buildButton.style.display = hasAssembly ? DisplayStyle.Flex : DisplayStyle.None;
+            bool fuseAvailable = hasAssembly && SheetAssemblyFuseHook.FuseRequested != null;
+            fuseButton.style.display = fuseAvailable ? DisplayStyle.Flex : DisplayStyle.None;
+            if (fuseAvailable)
+            {
+                fuseButton.SetEnabled(assembly.ViewForFacing(facingIndex) != null);
+            }
+
             if (!hasAssembly)
             {
                 detailArea.style.display = DisplayStyle.None;
@@ -224,6 +262,37 @@ namespace DotsAnimationToolkit.Editor
             RebuildPartList();
             RebuildViewState();
             RefreshDetail();
+        }
+
+        private FloatField MakePoseField(string label, string tooltipText, Action<float> onChanged)
+        {
+            FloatField field = new FloatField(label);
+            field.tooltip = tooltipText;
+            field.AddToClassList("sheet-assembly-turn-field");
+            field.isDelayed = true;
+            field.RegisterValueChangedCallback((ChangeEvent<float> changeEvent) => onChanged(changeEvent.newValue));
+            return field;
+        }
+
+        private void FuseCurrentView()
+        {
+            if (assembly != null)
+            {
+                SheetAssemblyFuseHook.FuseRequested?.Invoke(assembly, facingIndex);
+            }
+        }
+
+        private void OpenCutChoiceMenu()
+        {
+            SheetAssemblyPart part = SelectedPart();
+            if (part == null || part.cutout == null)
+            {
+                return;
+            }
+
+            GenericMenu menu = new GenericMenu();
+            SheetAssemblyCutPartPicker.AddCutChoiceItems(menu, part.cutout, part.cutAddress, (string address) => Edit("Change Part Cut", () => part.cutAddress = address));
+            menu.DropDown(cutChoiceButton.worldBound);
         }
 
         private SheetAssemblyView CurrentView()
@@ -323,6 +392,8 @@ namespace DotsAnimationToolkit.Editor
                 menu.AddDisabledItem(new GUIContent("No sheets in the project"));
             }
 
+            menu.AddSeparator(string.Empty);
+            SheetAssemblyCutPartPicker.AddCutItems(menu, "Cut", AddPartFromCut);
             menu.DropDown(buildButton.parent.worldBound);
         }
 
@@ -334,7 +405,14 @@ namespace DotsAnimationToolkit.Editor
                 return;
             }
 
-            Edit("Change Part Shape", () => part.cutout = newCutout);
+            Edit("Change Part Shape", () =>
+            {
+                part.cutout = newCutout;
+                if (newCutout == null || !CutoutCutLookupApi.ListAddresses(newCutout).Contains(part.cutAddress))
+                {
+                    part.cutAddress = string.Empty;
+                }
+            });
             if (newCutout != null && !part.TryBuildTrimmedShape(new List<Vector2>(), new List<int>()))
             {
                 ReportStatus("That cutout cannot trim a sheet part (it is a piece of an atlas, or turned). The whole square is drawn.", ToolkitStatusTone.Warning);
@@ -345,6 +423,27 @@ namespace DotsAnimationToolkit.Editor
         {
             string partName = MakeUniquePartName(TrimSheetSuffix(flipbook.texture.name));
             Edit("Add Sheet Assembly Part", () => assembly.AddPart(flipbook, partName));
+            selectedPartIndex = assembly.parts.Count - 1;
+            RefreshAll();
+            PartSelected?.Invoke(selectedPartIndex);
+        }
+
+        private void AddPartFromCut(CutoutAsset cutout, string address)
+        {
+            FlipbookAsset flipbook = SheetAssemblyCutPartPicker.ResolveFlipbookForCutout(cutout);
+            if (flipbook == null)
+            {
+                ReportStatus(cutout.name + " has no flipbook over its array. Make one on the Textures tab first.", ToolkitStatusTone.Warning);
+                return;
+            }
+
+            CutoutCutLookupApi.TrySplitAddress(address, out string sliceName, out string cutName);
+            string partName = MakeUniquePartName(string.IsNullOrEmpty(cutName) ? cutout.name : cutName);
+            Edit("Add Sheet Assembly Part", () =>
+            {
+                assembly.AddPart(flipbook, partName, cutout);
+                assembly.parts[assembly.parts.Count - 1].cutAddress = address;
+            });
             selectedPartIndex = assembly.parts.Count - 1;
             RefreshAll();
             PartSelected?.Invoke(selectedPartIndex);
@@ -762,12 +861,16 @@ namespace DotsAnimationToolkit.Editor
             bool owns = assembly.FacingOwnsItsView(facingIndex) && pose != null;
             drawingRow.style.display = owns ? DisplayStyle.Flex : DisplayStyle.None;
             flipTurnRow.style.display = owns ? DisplayStyle.Flex : DisplayStyle.None;
+            threeDimensionalPoseRow.style.display = owns && SheetAssemblyViewModeState.IsThreeDimensional ? DisplayStyle.Flex : DisplayStyle.None;
             if (owns)
             {
                 RebuildDrawingStrip(part, pose);
                 flipButton.EnableInClassList("sheet-assembly-flip--on", pose.flipped);
                 turnField.SetValueWithoutNotify(Mathf.Round(pose.rotationDegrees * 10f) / 10f);
                 liftField.SetValueWithoutNotify(Mathf.Round(-pose.depth * LiftUnitsPerPosedUnit * 100f) / 100f);
+                forwardField.SetValueWithoutNotify(Mathf.Round(pose.forward * 1000f) / 1000f);
+                pitchField.SetValueWithoutNotify(Mathf.Round(pose.pitchDegrees * 10f) / 10f);
+                yawField.SetValueWithoutNotify(Mathf.Round(pose.yawDegrees * 10f) / 10f);
             }
 
             int lookCount = Mathf.Max(1, part.flipbook.texture.depth / part.flipbook.LayersPerLook);
@@ -775,6 +878,13 @@ namespace DotsAnimationToolkit.Editor
             RebuildStateStrip(part, pose);
             lookLabel.text = (part.previewLook + 1) + " of " + lookCount;
             cutoutField.SetValueWithoutNotify(part.cutout);
+            bool cutsAvailable = part.cutout != null && part.cutout.IsCutsMode;
+            cutChoiceRow.style.display = cutsAvailable ? DisplayStyle.Flex : DisplayStyle.None;
+            cutChoiceButton.text = string.IsNullOrEmpty(part.cutAddress) ? "Union outline" : part.cutAddress;
+            string cutFailureReason = string.Empty;
+            bool cutProblem = cutsAvailable && part.UsesCut && !CutoutCutLookupApi.TryResolve(part.cutout, part.cutAddress, out CutoutCutResolution unusedResolution, out cutFailureReason);
+            cutProblemHint.text = cutProblem ? cutFailureReason : string.Empty;
+            cutProblemHint.style.display = cutProblem ? DisplayStyle.Flex : DisplayStyle.None;
 
             IReadOnlyList<string> channelNames = SheetAssemblyHostApi.Current != null ? SheetAssemblyHostApi.Current.ColourChannelNames : DefaultColourChannelNames;
             List<string> channelChoices = new List<string>(channelNames);
@@ -896,6 +1006,39 @@ namespace DotsAnimationToolkit.Editor
             }
 
             Edit("Turn Part", () => pose.rotationDegrees = degrees);
+        }
+
+        private void ChangeForward(float forward)
+        {
+            SheetAssemblyPose pose = PoseFor(selectedPartIndex);
+            if (pose == null)
+            {
+                return;
+            }
+
+            Edit("Move Part Forward", () => pose.forward = forward);
+        }
+
+        private void ChangePitch(float degrees)
+        {
+            SheetAssemblyPose pose = PoseFor(selectedPartIndex);
+            if (pose == null)
+            {
+                return;
+            }
+
+            Edit("Pitch Part", () => pose.pitchDegrees = degrees);
+        }
+
+        private void ChangeYaw(float degrees)
+        {
+            SheetAssemblyPose pose = PoseFor(selectedPartIndex);
+            if (pose == null)
+            {
+                return;
+            }
+
+            Edit("Yaw Part", () => pose.yawDegrees = degrees);
         }
 
         private void ChangeLift(float lift)
