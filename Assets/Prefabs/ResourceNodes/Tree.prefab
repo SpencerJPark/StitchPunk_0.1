@@ -117,6 +117,7 @@ GameObject:
   - component: {fileID: 7878427507456142528}
   - component: {fileID: 3382452413607933493}
   - component: {fileID: 4459462986601332439}
+  - component: {fileID: 5830172946603318427}
   m_Layer: 6
   m_Name: Tree
   m_TagString: Untagged
@@ -206,6 +207,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ef49a3a53ccb40747a1bc7a4626b28bc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.Authoring::VisualBillboardAuthoring
+--- !u!114 &5830172946603318427
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6668611670620172075}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: abdb020ea5664c5da768e2f80dc252bb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.Authoring::TreeFellingAuthoring
+  logPrefab: {fileID: 3110453655445906058, guid: bbf8e59ae7c947d6bfa2b7bd6c9e6338, type: 3}
+  fallenTrunkLengthMetres: 5
 --- !u!1001 &6485742878488299185
 PrefabInstance:
   m_ObjectHideFlags: 0

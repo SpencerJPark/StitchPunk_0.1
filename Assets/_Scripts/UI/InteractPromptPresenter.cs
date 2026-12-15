@@ -169,8 +169,16 @@ public class InteractPromptPresenter : MonoBehaviour
         bool showProgress = harvesting && harvest.node == targetEntity;
         if (showProgress)
         {
-            float duration = isSmelter ? ConstGameData.Gathering.SMELTER_TEND_TICK_SECONDS : ConstGameData.Gathering.PLAYER_HARVEST_SECONDS;
-            fraction = Mathf.Clamp01(harvest.timer / duration);
+            if (!isSmelter && entityManager.HasComponent<TreeFelling>(targetEntity))
+            {
+                // A tree fills one bar over the whole chop rather than one per wood (OS-D30).
+                fraction = TreeFellingRules.ChopFraction(entityManager.GetComponentData<TreeFelling>(targetEntity), node.remaining);
+            }
+            else
+            {
+                float duration = isSmelter ? ConstGameData.Gathering.SMELTER_TEND_TICK_SECONDS : ConstGameData.Gathering.PLAYER_HARVEST_SECONDS;
+                fraction = Mathf.Clamp01(harvest.timer / duration);
+            }
         }
         progressTrack.style.display = showProgress ? DisplayStyle.Flex : DisplayStyle.None;
         progressFill.style.width = Length.Percent(fraction * 100f);
@@ -219,7 +227,8 @@ public class InteractPromptPresenter : MonoBehaviour
             harvestedType = current.resourceType;
             CacheHarvestedPosition(entityManager, node);
             int dropped = harvestedLastRemaining - current.remaining;
-            if (dropped > 0)
+            // A felled tree's wood went into its logs, not the ledger; the log pickup posts its own toast.
+            if (dropped > 0 && !entityManager.HasComponent<TreeFelling>(node))
                 SpawnPop(dropped, harvestedType, HarvestedAnchor());
             harvestedLastRemaining = current.remaining;
         }

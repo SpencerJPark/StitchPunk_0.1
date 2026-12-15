@@ -45,4 +45,6 @@ public struct MinionGatherOrder : IComponentData
     public int carriedAmount;
     public float3 lastIssuedDestination;
     public double lastIssuedTime;
+    // The log held while carrying a share of a felled tree (OS-D30); LogCarrySystem drops it if the order ends early.
+    public Entity carriedLog;
 }

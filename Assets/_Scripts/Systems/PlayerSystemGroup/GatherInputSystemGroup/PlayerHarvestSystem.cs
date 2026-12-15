@@ -1,7 +1,11 @@
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
+using Unity.Transforms;
 
 // Holding E on a resource node harvests it; on the smelter it tends the hopper (OS-D7, OS-D11).
+// On a tree (TreeFelling) it chops toward a topple instead, at the same 1 wood per PLAYER_HARVEST_SECONDS pace; on a log it
+// takes the whole log straight into the ledger the moment E goes down (OS-D30, no carrying for the player yet).
 // Main-thread, no [BurstCompile]: it posts toasts through the managed CommandFeedback queue.
 [UpdateInGroup(typeof(GatherInputSystemGroup))]
 public partial struct PlayerHarvestSystem : ISystem
@@ -92,6 +96,27 @@ public partial struct PlayerHarvestSystem : ISystem
                     }
                 }
             }
+            else if (SystemAPI.HasComponent<LogPiece>(nodeEntity))
+            {
+                ResourceLedger.QueueAdd(ref requests, node.resourceType, node.remaining);
+                CommandFeedback.Post("+" + node.remaining + " " + DisplayName(node.resourceType));
+                node.remaining = 0;
+                SystemAPI.SetComponent(nodeEntity, node);
+                nodesToDestroy.Add(nodeEntity);
+                playerHarvestEnabled.ValueRW = false;
+            }
+            else if (SystemAPI.HasComponent<TreeFelling>(nodeEntity))
+            {
+                TreeFelling treeFelling = SystemAPI.GetComponent<TreeFelling>(nodeEntity);
+                bool choppedThrough = TreeFellingRules.AddChopAndStartToppleWhenChoppedThrough(ref treeFelling, ref node,
+                    deltaTime / ConstGameData.Gathering.PLAYER_HARVEST_SECONDS, PositionOf(ref state, nodeEntity), PositionOf(ref state, playerEntity));
+                SystemAPI.SetComponent(nodeEntity, treeFelling);
+                if (choppedThrough)
+                {
+                    SystemAPI.SetComponent(nodeEntity, node);
+                    playerHarvestEnabled.ValueRW = false;
+                }
+            }
             else if (timer >= ConstGameData.Gathering.PLAYER_HARVEST_SECONDS)
             {
                 timer -= ConstGameData.Gathering.PLAYER_HARVEST_SECONDS;
@@ -121,6 +146,16 @@ public partial struct PlayerHarvestSystem : ISystem
         if (!SystemAPI.Exists(nodeEntity) || SystemAPI.HasComponent<CampLootLocked>(nodeEntity)) return false;
         if (!SystemAPI.HasComponent<ResourceNode>(nodeEntity)) return false;
         return SystemAPI.HasComponent<Smelter>(nodeEntity) || SystemAPI.GetComponent<ResourceNode>(nodeEntity).remaining > 0;
+    }
+
+    // Terrain-tile trees bake static (LocalToWorld only); everything else has a LocalTransform.
+    private float3 PositionOf(ref SystemState state, Entity entity)
+    {
+        if (SystemAPI.HasComponent<LocalToWorld>(entity))
+            return SystemAPI.GetComponent<LocalToWorld>(entity).Position;
+        if (SystemAPI.HasComponent<LocalTransform>(entity))
+            return SystemAPI.GetComponent<LocalTransform>(entity).Position;
+        return float3.zero;
     }
 
     private static string DisplayName(ResourceType resourceType)

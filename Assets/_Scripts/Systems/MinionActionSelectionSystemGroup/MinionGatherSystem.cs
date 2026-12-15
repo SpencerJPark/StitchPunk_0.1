@@ -8,6 +8,8 @@ using Unity.Transforms;
 // Drives the harvest -> carry one load -> deposit loop for player minions by emitting Wander options,
 // exactly like MinionStandingOrderSystem. Single-threaded on purpose: nodes, corpses and the player
 // ledger are shared across minions, so parallel writes would race.
+// Trees (TreeFelling) are chopped through instead of harvested per trip; once they topple into logs, each trip picks up
+// one whole log, carries it (LogCarrySystem keeps it in the zombie's arms) and delivers its wood (OS-D30).
 [BurstCompile]
 [UpdateInGroup(typeof(MinionActionSelectionSystemGroup))]
 [UpdateAfter(typeof(MinionStandingOrderSystem))]
@@ -19,6 +21,8 @@ public partial struct MinionGatherSystem : ISystem
     private ComponentLookup<Faction>                 _factionLookup;
     private ComponentLookup<HarvestableNodeKey>      _harvestableNodeKeyLookup;
     private ComponentLookup<KeepWhenEmptied>         _keepWhenEmptiedLookup;
+    private ComponentLookup<LogPiece>                _logPieceLookup;
+    private ComponentLookup<TreeFelling>             _treeFellingLookup;
     private ComponentLookup<LocalTransform>          _transformLookup;
     private ComponentLookup<ResourceNode>            _resourceNodeLookup;
     private ComponentLookup<Workstation>             _workstationLookup;
@@ -37,6 +41,8 @@ public partial struct MinionGatherSystem : ISystem
         _factionLookup      = state.GetComponentLookup<Faction>(true);
         _harvestableNodeKeyLookup = state.GetComponentLookup<HarvestableNodeKey>(true);
         _keepWhenEmptiedLookup = state.GetComponentLookup<KeepWhenEmptied>(true);
+        _logPieceLookup     = state.GetComponentLookup<LogPiece>(false);
+        _treeFellingLookup  = state.GetComponentLookup<TreeFelling>(false);
         _transformLookup    = state.GetComponentLookup<LocalTransform>(true);
         _resourceNodeLookup = state.GetComponentLookup<ResourceNode>(false);
         _workstationLookup  = state.GetComponentLookup<Workstation>(true);
@@ -55,6 +61,8 @@ public partial struct MinionGatherSystem : ISystem
         _factionLookup.Update(ref state);
         _harvestableNodeKeyLookup.Update(ref state);
         _keepWhenEmptiedLookup.Update(ref state);
+        _logPieceLookup.Update(ref state);
+        _treeFellingLookup.Update(ref state);
         _transformLookup.Update(ref state);
         _resourceNodeLookup.Update(ref state);
         _workstationLookup.Update(ref state);
@@ -78,6 +86,8 @@ public partial struct MinionGatherSystem : ISystem
             factionLookup       = _factionLookup,
             harvestableNodeKeyLookup = _harvestableNodeKeyLookup,
             keepWhenEmptiedLookup = _keepWhenEmptiedLookup,
+            logPieceLookup      = _logPieceLookup,
+            treeFellingLookup   = _treeFellingLookup,
             transformLookup     = _transformLookup,
             resourceNodeLookup  = _resourceNodeLookup,
             workstationLookup   = _workstationLookup,
@@ -109,6 +119,8 @@ public partial struct MinionGatherJob : IJobEntity
 
     public ComponentLookup<Despawn>                         despawnLookup;
     public ComponentLookup<ResourceNode>                    resourceNodeLookup;
+    public ComponentLookup<LogPiece>                        logPieceLookup;
+    public ComponentLookup<TreeFelling>                     treeFellingLookup;
     public BufferLookup<ResourceChangeRequest>              requestLookup;
     [ReadOnly] public ComponentLookup<ResourceLedgerLink>   resourceLedgerLinkLookup;
     [ReadOnly] public ComponentLookup<CampLootLocked>       campLootLockedLookup;
@@ -128,6 +140,7 @@ public partial struct MinionGatherJob : IJobEntity
     public float  deltaTime;
 
     public void Execute(
+        Entity                            minionEntity,
         ref MinionGatherOrder             gatherOrder,
         EnabledRefRO<Dead>                deadEnabled,
         in LocalTransform                 transform,
@@ -165,12 +178,23 @@ public partial struct MinionGatherJob : IJobEntity
                         return; // keep carrying until the ledger exists
                     ResourceLedger.QueueAdd(ref playerRequests, gatherOrder.resourceType, gatherOrder.carriedAmount);
                     gatherOrder.carriedAmount = 0;
+                    DeliverCarriedLog(ref gatherOrder);
                 }
                 // A null node here means the last one emptied with nothing nearby: the work is finished.
                 gatherOrder.phase = gatherOrder.node == Entity.Null ? GatherPhase.None : GatherPhase.ToNode;
                 return;
             }
             IssueMove(ref gatherOrder, ref actions, unitData, dropPoint);
+            return;
+        }
+
+        // A toppling tree has no wood left on it yet no logs either: wait by it for the logs rather than wander to the next tree.
+        if (treeFellingLookup.TryGetComponent(gatherOrder.node, out TreeFelling topplingTree) && topplingTree.phase == TreeFellingPhase.Toppling
+            && transformLookup.TryGetComponent(gatherOrder.node, out LocalTransform topplingTreeTransform))
+        {
+            if (gatherOrder.phase == GatherPhase.ToNode
+                && PlanarDistance(transform.Position, topplingTreeTransform.Position) > ConstGameData.Minions.GATHER_NODE_REACH_METRES)
+                IssueMove(ref gatherOrder, ref actions, unitData, topplingTreeTransform.Position);
             return;
         }
 
@@ -222,6 +246,12 @@ public partial struct MinionGatherJob : IJobEntity
         }
 
         // Harvesting
+        if (!isBodyHaul && treeFellingLookup.HasComponent(gatherOrder.node))
+        {
+            ChopTree(gatherOrder.node, nodePosition, transform.Position);
+            return;
+        }
+
         gatherOrder.harvestTimer += deltaTime;
         float harvestSeconds = ConstGameData.Minions.GATHER_CORPSE_HARVEST_SECONDS;
         ResourceNode resourceNode = default;
@@ -243,6 +273,16 @@ public partial struct MinionGatherJob : IJobEntity
             else
                 commandBuffer.DestroyEntity(harvestedNode);
         }
+        else if (logPieceLookup.TryGetComponent(harvestedNode, out LogPiece logPiece))
+        {
+            // A log goes whole into the zombie's arms; remaining 0 keeps everyone else off it while it is carried.
+            taken = resourceNode.remaining;
+            resourceNode.remaining = 0;
+            resourceNodeLookup[harvestedNode] = resourceNode;
+            logPiece.carrier = minionEntity;
+            logPieceLookup[harvestedNode] = logPiece;
+            gatherOrder.carriedLog = harvestedNode;
+        }
         else
         {
             taken = math.min(math.max(resourceNode.loadPerTrip, 1), resourceNode.remaining);
@@ -260,6 +300,34 @@ public partial struct MinionGatherJob : IJobEntity
         gatherOrder.carriedAmount = taken;
         gatherOrder.harvestTimer  = 0f;
         gatherOrder.phase         = GatherPhase.ToStation;
+    }
+
+    // Chop progress is in wood units at the node's old harvest rate, so one zombie fells a tree in the time it used to strip it.
+    private void ChopTree(Entity tree, float3 treePosition, float3 chopperPosition)
+    {
+        TreeFelling treeFelling = treeFellingLookup[tree];
+        ResourceNode treeNode = resourceNodeLookup[tree];
+        float chopWoodPerSecond = math.max(treeNode.loadPerTrip, 1) / math.max(treeNode.harvestSeconds, 0.01f);
+        if (!TreeFellingRules.AddChopAndStartToppleWhenChoppedThrough(
+                ref treeFelling, ref treeNode, chopWoodPerSecond * deltaTime, treePosition, chopperPosition))
+        {
+            treeFellingLookup[tree] = treeFelling;
+            return;
+        }
+        treeFellingLookup[tree] = treeFelling;
+        resourceNodeLookup[tree] = treeNode;
+    }
+
+    private void DeliverCarriedLog(ref MinionGatherOrder gatherOrder)
+    {
+        Entity carriedLog = gatherOrder.carriedLog;
+        gatherOrder.carriedLog = Entity.Null;
+        if (carriedLog == Entity.Null || !logPieceLookup.TryGetComponent(carriedLog, out LogPiece logPiece)) return;
+        // Cleared first so LogCarrySystem never mistakes the delivered log for a dropped one before the destroy plays back.
+        logPiece.carrier = Entity.Null;
+        logPiece.woodAmount = 0;
+        logPieceLookup[carriedLog] = logPiece;
+        commandBuffer.DestroyEntity(carriedLog);
     }
 
     private bool TryGetNodePosition(Entity node, bool isBodyHaul, out float3 position)
@@ -308,6 +376,9 @@ public partial struct MinionGatherJob : IJobEntity
             }
         }
 
+        // Logs on the ground first: a felled tree is cleared before the gatherers start on the next one.
+        Entity nearestLog         = Entity.Null;
+        float  nearestLogDistance = ConstGameData.Minions.GATHER_NEXT_NODE_SEARCH_RADIUS_METRES;
         for (int nodeIndex = 0; nodeIndex < nodeEntities.Length; nodeIndex++)
         {
             Entity candidate = nodeEntities[nodeIndex];
@@ -315,11 +386,18 @@ public partial struct MinionGatherJob : IJobEntity
             if (!resourceNodeLookup.TryGetComponent(candidate, out ResourceNode candidateNode)) continue;
             if (candidateNode.resourceType != resourceType || candidateNode.remaining <= 0) continue;
             float distance = PlanarDistance(nodeTransforms[nodeIndex].Position, center);
+            if (logPieceLookup.HasComponent(candidate))
+            {
+                if (distance > nearestLogDistance) continue;
+                nearestLogDistance = distance;
+                nearestLog         = candidate;
+                continue;
+            }
             if (distance > nearestDistance) continue;
             nearestDistance = distance;
             nearest         = candidate;
         }
-        return nearest;
+        return nearestLog != Entity.Null ? nearestLog : nearest;
     }
 
     // Re-adding every frame would restart the behaviour, so only re-issue on a moved goal or a stale order.

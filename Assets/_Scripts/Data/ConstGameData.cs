@@ -518,6 +518,17 @@ public static class ConstGameData
 
         // SalvageDropSystem (OS-D2)
         public const int SALVAGE_SCRAP_PER_RAIDER = 2;
+
+        // TreeFellingSystem (OS-D30): the top card swings to the ground over this long, then breaks into logs
+        public const float TREE_TOPPLE_SECONDS = 0.6f;
+        public const int TREE_MINIMUM_LOG_COUNT = 2;
+        public const int TREE_MAXIMUM_LOG_COUNT = 3;
+        // TreeFellingAuthoring default: how far from the stump the fallen trunk reaches; logs spread along it
+        public const float TREE_FALLEN_TRUNK_LENGTH_METRES = 5f;
+        // Each log turns up to this far off the trunk line, so a row of logs does not look stamped
+        public const float LOG_YAW_JITTER_DEGREES = 20f;
+        // LogCarrySystem: a carried log rides this high above its carrier's feet
+        public const float LOG_CARRY_HEIGHT_METRES = 1.3f;
     }
 
     // Phase 1b readability (OpenWorldSlice_P1b_Run.md §3a): what the screen shows about nodes, harvesting and the smelter.
