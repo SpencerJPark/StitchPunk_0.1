@@ -198,6 +198,11 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   caravan. When the smelter's scrap pile runs up (past a threshold below its cap), the next zombie that delivers to the smelter
   takes a load of scrap away, then goes back to its gather loop: to **storage if a storage building exists** (Phase 3, OS-Q6),
   otherwise to the caravan. Fixed sequences only (OS-D26). The player's hold-E loading stays as it is.
+- **OS-D32 Build mode shows a ground-hugging grid and highlights only the footprint (owner 2026-12-15).** The camp zone is a
+  square grid of 1 m cells around the caravan instead of a circle. The grid draws as faint lines draped over the ground (each
+  cell corner follows the terrain height, so small rises bend the grid rather than step it). Only the cells the building
+  will occupy are highlighted: valid or blocked. The 15x15 window of tinted free/blocked cells goes. Too-steep cells (the
+  existing slope limit) make the footprint blocked; most camp ground is near flat.
 - **OS-Q6 Where gathered resources go, and how they move (open; owner 2026-12-15, needs its own design pass).**
   Gatherers deliver to the caravan today. Once a storage area is built it should probably take priority, the player may
   pick the destination, and loading between storage and the caravan needs a system ("how things transfer from one to
