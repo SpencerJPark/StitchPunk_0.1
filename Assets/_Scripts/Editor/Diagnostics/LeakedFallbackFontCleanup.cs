@@ -6,32 +6,36 @@ using UnityEngine;
 using UnityEngine.Profiling;
 using UnityEngine.TextCore.Text;
 
-// Unity 6.5 leaks its OS fallback font assets on every domain reload. TextSettings keeps them in a list that is not
-// serialized (m_FallbackOSFontAssets), so after a reload it builds a fresh set and the old copies (hidden, never saved)
-// stay alive in native memory with nothing pointing at them: 16 a reload here (8 OS fonts x 2 text settings), 1,072
-// after a nine-hour session on 2026-12-14. See Vault/Code/Gotchas.md, "Unity leaks its OS fallback fonts on every reload".
+// Unity 6.5 leaks its OS fallback fonts on every domain reload. The text system builds them lazily (a hidden
+// "Arial - Regular SDF" whose fallback table lists the other OS fonts) and keeps them only in non-serialized fields,
+// so each reload builds a fresh set and the old copies stay alive in native memory with nothing pointing at them:
+// 16 a reload here, 1,616 (144 MB, mostly atlases) after one session on 2026-12-14. Gotchas.md has the entry.
 //
-// A few seconds after each reload this destroys a hidden runtime FontAsset only when both hold:
-//   - nothing reachable from any TextSettings (default, fallback lists, OS fallback list, each font's own fallback
-//     table) or from a static field in the TextCore assembly holds it, and
-//   - a reachable font with the same name exists, so it is a stale copy of a font that has already been rebuilt.
-// Its atlas textures and material go with it when they are hidden too and no live font shares them.
-// Stitch Punk > Dev > Free Leaked Fallback Fonts turns it off; "... Now" runs it once and reports.
+// A font is freed only when all three hold:
+//   - it already existed when this domain loaded, so an earlier domain made it and no code here was handed it,
+//   - its name is one of the OS fallback set, read from a root's fallback table (Inter, Roboto Mono and Verdana are
+//     hidden runtime fonts too, but Unity reuses one copy of each across reloads, so they are never touched), and
+//   - nothing reachable from a TextSettings or a text-system static holds it.
 [InitializeOnLoad]
 public static class LeakedFallbackFontCleanup
 {
     private const string EnabledMenuPath = "Stitch Punk/Dev/Free Leaked Fallback Fonts";
     private const string RunNowMenuPath = "Stitch Punk/Dev/Free Leaked Fallback Fonts Now";
     private const string EnabledPrefKey = "StitchPunk.FreeLeakedFallbackFonts";
-    // Fallback fonts are built lazily on the first text draw after a reload, so the sweep waits until they exist.
+    // SessionState outlives a domain reload, so names learned in one domain cover a domain that has not built its set yet.
+    private const string LearnedNamesSessionKey = "StitchPunk.OSFallbackFontNames";
     private const double SecondsAfterReload = 10.0;
 
+    private static readonly HashSet<FontAsset> fontsFromEarlierDomains = new HashSet<FontAsset>();
     private static double sweepAtTime;
 
     static LeakedFallbackFontCleanup()
     {
         if (Application.isBatchMode || !EditorPrefs.GetBool(EnabledPrefKey, true))
             return;
+        foreach (FontAsset font in Resources.FindObjectsOfTypeAll<FontAsset>())
+            if (IsHiddenOperatingSystemFont(font))
+                fontsFromEarlierDomains.Add(font);
         sweepAtTime = EditorApplication.timeSinceStartup + SecondsAfterReload;
         EditorApplication.update += SweepOnceAfterReload;
     }
@@ -40,22 +44,21 @@ public static class LeakedFallbackFontCleanup
     {
         if (EditorApplication.timeSinceStartup < sweepAtTime)
             return;
-        // Play mode entry is itself a reload; waiting keeps the sweep out of the frames that start the game.
         if (EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isPlaying)
             return;
         EditorApplication.update -= SweepOnceAfterReload;
 
         SweepResult result = FreeStaleFallbackFonts();
         if (result.freedFonts > 0)
-            Debug.Log($"[FontLeak] Freed {result.freedFonts} stale OS fallback font assets left by earlier reloads ({result.freedBytes / (1024f * 1024f):F1} MB).");
+            Debug.Log($"[FontLeak] Freed {result.freedFonts} OS fallback font copies left by earlier reloads ({result.freedBytes / (1024f * 1024f):F1} MB).");
     }
 
     [MenuItem(RunNowMenuPath, false, 2101)]
     private static void RunNow()
     {
         SweepResult result = FreeStaleFallbackFonts();
-        Debug.Log($"[FontLeak] Freed {result.freedFonts} stale font assets ({result.freedBytes / (1024f * 1024f):F1} MB); "
-            + $"kept {result.liveFonts} reachable, skipped {result.unmatchedHidden} hidden ones with no live namesake.");
+        Debug.Log($"[FontLeak] Freed {result.freedFonts} OS fallback font copies ({result.freedBytes / (1024f * 1024f):F1} MB); "
+            + $"{result.learnedNames} OS fallback names known, {result.liveFonts} fonts reachable.");
     }
 
     [MenuItem(EnabledMenuPath, false, 2100)]
@@ -76,84 +79,118 @@ public static class LeakedFallbackFontCleanup
         public int freedFonts;
         public long freedBytes;
         public int liveFonts;
-        public int unmatchedHidden;
+        public int learnedNames;
     }
 
     public static SweepResult FreeStaleFallbackFonts()
     {
         SweepResult result = default;
+        HashSet<string> fallbackSetNames = LearnOperatingSystemFallbackNames();
+        result.learnedNames = fallbackSetNames.Count;
+        if (fallbackSetNames.Count == 0)
+            return result;
+
         HashSet<FontAsset> liveFonts = CollectReachableFonts();
         result.liveFonts = liveFonts.Count;
-
-        HashSet<string> liveNames = new HashSet<string>();
-        HashSet<Object> liveOwnedObjects = new HashSet<Object>();
+        HashSet<Object> objectsLiveFontsOwn = new HashSet<Object>();
         foreach (FontAsset liveFont in liveFonts)
         {
-            liveNames.Add(liveFont.name);
             if (liveFont.material != null)
-                liveOwnedObjects.Add(liveFont.material);
+                objectsLiveFontsOwn.Add(liveFont.material);
             if (liveFont.atlasTextures != null)
                 foreach (Texture2D atlas in liveFont.atlasTextures)
                     if (atlas != null)
-                        liveOwnedObjects.Add(atlas);
+                        objectsLiveFontsOwn.Add(atlas);
         }
 
-        foreach (FontAsset font in Resources.FindObjectsOfTypeAll<FontAsset>())
+        foreach (FontAsset font in fontsFromEarlierDomains)
         {
-            if (font == null || EditorUtility.IsPersistent(font) || liveFonts.Contains(font))
+            if (font == null || liveFonts.Contains(font) || !fallbackSetNames.Contains(font.name))
                 continue;
-            if ((font.hideFlags & HideFlags.DontSave) == 0)
-                continue;
-            if (!liveNames.Contains(font.name))
-            {
-                result.unmatchedHidden++;
-                continue;
-            }
-
-            result.freedBytes += Profiler.GetRuntimeMemorySizeLong(font);
-            if (font.atlasTextures != null)
-            {
-                foreach (Texture2D atlas in font.atlasTextures)
-                {
-                    if (atlas == null || EditorUtility.IsPersistent(atlas) || liveOwnedObjects.Contains(atlas))
-                        continue;
-                    result.freedBytes += Profiler.GetRuntimeMemorySizeLong(atlas);
-                    Object.DestroyImmediate(atlas);
-                }
-            }
-            Material material = font.material;
-            if (material != null && !EditorUtility.IsPersistent(material) && !liveOwnedObjects.Contains(material))
-            {
-                result.freedBytes += Profiler.GetRuntimeMemorySizeLong(material);
-                Object.DestroyImmediate(material);
-            }
-            Object.DestroyImmediate(font);
+            result.freedBytes += DestroyFontAndWhatOnlyItOwns(font, objectsLiveFontsOwn);
             result.freedFonts++;
         }
+        fontsFromEarlierDomains.Clear();
         return result;
     }
 
-    // Every font the current domain can still reach. Anything outside this set is held by no managed code.
-    private static HashSet<FontAsset> CollectReachableFonts()
+    private static bool IsHiddenOperatingSystemFont(FontAsset font)
     {
-        HashSet<FontAsset> reachable = new HashSet<FontAsset>();
-        Stack<FontAsset> pending = new Stack<FontAsset>();
-        FieldInfo osFallbackField = typeof(TextSettings).GetField("m_FallbackOSFontAssets", BindingFlags.Instance | BindingFlags.NonPublic);
+        return font != null
+            && !EditorUtility.IsPersistent(font)
+            && (font.hideFlags & HideFlags.DontSave) != 0
+            && font.atlasPopulationMode == AtlasPopulationMode.DynamicOS;
+    }
 
-        foreach (TextSettings settings in Resources.FindObjectsOfTypeAll<TextSettings>())
+    // A hidden OS root whose fallback table is all hidden OS fonts names the whole set, itself included.
+    private static HashSet<string> LearnOperatingSystemFallbackNames()
+    {
+        HashSet<string> names = new HashSet<string>();
+        foreach (string savedName in SessionState.GetString(LearnedNamesSessionKey, "").Split('\n'))
+            if (savedName.Length > 0)
+                names.Add(savedName);
+
+        foreach (FontAsset font in Resources.FindObjectsOfTypeAll<FontAsset>())
         {
-            if (settings == null)
+            if (!IsHiddenOperatingSystemFont(font) || font.fallbackFontAssetTable == null || font.fallbackFontAssetTable.Count == 0)
                 continue;
-            Push(pending, settings.defaultFontAsset);
-            PushAll(pending, settings.fallbackFontAssets);
-            if (osFallbackField != null)
-                PushAll(pending, osFallbackField.GetValue(settings) as IEnumerable);
+            bool tableIsAllOperatingSystemFonts = true;
+            foreach (FontAsset fallback in font.fallbackFontAssetTable)
+                tableIsAllOperatingSystemFonts &= IsHiddenOperatingSystemFont(fallback);
+            if (!tableIsAllOperatingSystemFonts)
+                continue;
+            names.Add(font.name);
+            foreach (FontAsset fallback in font.fallbackFontAssetTable)
+                names.Add(fallback.name);
         }
 
-        // The TextCore font caches (s_FontAssetCache and friends) are statics; whatever they hold is in use.
-        foreach (System.Type type in typeof(FontAsset).Assembly.GetTypes())
+        SessionState.SetString(LearnedNamesSessionKey, string.Join("\n", names));
+        return names;
+    }
+
+    private static long DestroyFontAndWhatOnlyItOwns(FontAsset font, HashSet<Object> objectsLiveFontsOwn)
+    {
+        long bytes = Profiler.GetRuntimeMemorySizeLong(font);
+        if (font.atlasTextures != null)
         {
-            if (type.ContainsGenericParameters)
+            foreach (Texture2D atlas in font.atlasTextures)
+            {
+                if (atlas == null || EditorUtility.IsPersistent(atlas) || objectsLiveFontsOwn.Contains(atlas))
+                    continue;
+                bytes += Profiler.GetRuntimeMemorySizeLong(atlas);
+                Object.DestroyImmediate(atlas);
+            }
+        }
+        Material material = font.material;
+        if (material != null && !EditorUtility.IsPersistent(material) && !objectsLiveFontsOwn.Contains(material))
+        {
+            bytes += Profiler.GetRuntimeMemorySizeLong(material);
+            Object.DestroyImmediate(material);
+        }
+        Object.DestroyImmediate(font);
+        return bytes;
+    }
+
+    // Every font the current domain can still reach. The text system's holders are internal, so they are named here.
+    private static HashSet<FontAsset> CollectReachableFonts()
+    {
+        Stack<FontAsset> pending = new Stack<FontAsset>();
+        FieldInfo osFallbackListField = typeof(TextSettings).GetField("m_FallbackOSFontAssets", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        foreach (TextSettings settings in Resources.FindObjectsOfTypeAll<TextSettings>())
+            PushFontsOfSettings(pending, settings, osFallbackListField);
+
+        System.Type[] typesHoldingFontStatics =
+        {
+            typeof(FontAsset),
+            typeof(FontAsset).Assembly.GetType("UnityEngine.TextCore.Text.TextResourceManager"),
+            typeof(UnityEngine.UIElements.VisualElement).Assembly.GetType("UnityEngine.UIElements.TextUtilities"),
+            typeof(Editor).Assembly.GetType("UnityEditor.EditorTextSettings"),
+            typeof(GUIStyle).Assembly.GetType("UnityEngine.IMGUITextHandle"),
+        };
+        foreach (System.Type type in typesHoldingFontStatics)
+        {
+            if (type == null)
                 continue;
             foreach (FieldInfo field in type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
             {
@@ -162,43 +199,53 @@ public static class LeakedFallbackFontCleanup
                 object value;
                 try { value = field.GetValue(null); }
                 catch { continue; }
-                if (value is FontAsset font)
-                    Push(pending, font);
-                else if (value is IDictionary dictionary)
-                    PushAll(pending, dictionary.Values);
-                else if (value is IEnumerable sequence && !(value is string))
-                    PushAll(pending, sequence);
+                if (value is TextSettings settings)
+                    PushFontsOfSettings(pending, settings, osFallbackListField);
+                else
+                    PushAnyFonts(pending, value);
             }
         }
 
+        HashSet<FontAsset> reachable = new HashSet<FontAsset>();
         while (pending.Count > 0)
         {
             FontAsset font = pending.Pop();
-            if (!reachable.Add(font))
-                continue;
-            PushAll(pending, font.fallbackFontAssetTable);
+            if (reachable.Add(font))
+                PushAnyFonts(pending, font.fallbackFontAssetTable);
         }
         return reachable;
     }
 
-    private static void Push(Stack<FontAsset> pending, FontAsset font)
+    private static void PushFontsOfSettings(Stack<FontAsset> pending, TextSettings settings, FieldInfo osFallbackListField)
     {
-        if (font != null)
-            pending.Push(font);
+        if (settings == null)
+            return;
+        PushAnyFonts(pending, settings.defaultFontAsset);
+        PushAnyFonts(pending, settings.fallbackFontAssets);
+        if (osFallbackListField != null)
+            PushAnyFonts(pending, osFallbackListField.GetValue(settings));
     }
 
-    private static void PushAll(Stack<FontAsset> pending, IEnumerable fonts)
+    private static void PushAnyFonts(Stack<FontAsset> pending, object value)
     {
-        if (fonts == null)
-            return;
-        foreach (object item in fonts)
+        switch (value)
         {
-            if (item is FontAsset font)
-                Push(pending, font);
-            else if (item is IEnumerable nested && !(item is string))
-                foreach (object inner in nested)
-                    if (inner is FontAsset innerFont)
-                        Push(pending, innerFont);
+            case null:
+            case string _:
+                return;
+            case FontAsset font:
+                if (font != null)
+                    pending.Push(font);
+                return;
+            case IDictionary dictionary:
+                foreach (object entry in dictionary.Values)
+                    PushAnyFonts(pending, entry);
+                return;
+            case IEnumerable sequence:
+                foreach (object item in sequence)
+                    if (item is FontAsset || (item is IEnumerable && !(item is string)))
+                        PushAnyFonts(pending, item);
+                return;
         }
     }
 }
