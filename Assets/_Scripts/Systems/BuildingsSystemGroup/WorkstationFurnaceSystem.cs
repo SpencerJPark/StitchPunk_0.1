@@ -3,6 +3,7 @@ using Unity.Entities;
 
 [BurstCompile]
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct WorkstationFurnaceSystem : ISystem
 {
     private BufferLookup<ResourceStack> resourceStackLookup;

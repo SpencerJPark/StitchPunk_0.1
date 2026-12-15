@@ -3,6 +3,7 @@ using Unity.Entities;
 using Unity.Mathematics;
 
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct WorkstationCraftSystem : ISystem
 {
     private BufferLookup<ResourceStack> resourceStackLookup;

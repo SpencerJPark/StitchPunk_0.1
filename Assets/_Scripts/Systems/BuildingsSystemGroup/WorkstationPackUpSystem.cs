@@ -5,6 +5,7 @@ using UnityEngine;
 
 [BurstCompile]
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct WorkstationPackUpSystem : ISystem
 {
     [BurstCompile]

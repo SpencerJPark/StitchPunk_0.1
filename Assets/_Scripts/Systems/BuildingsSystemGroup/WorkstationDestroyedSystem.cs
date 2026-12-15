@@ -4,6 +4,7 @@ using Unity.Entities;
 
 [BurstCompile]
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct WorkstationDestroyedSystem : ISystem
 {
     // Ignores the enabled bit: CampLoopGameOver is baked disabled, so a normal query would never find it.

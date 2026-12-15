@@ -5,6 +5,7 @@ using Unity.Entities;
 [BurstCompile]
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
 [UpdateAfter(typeof(WorkstationFurnaceSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct CaravanChimneySystem : ISystem
 {
     [BurstCompile]

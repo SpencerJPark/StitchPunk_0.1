@@ -4,6 +4,7 @@ using Unity.Mathematics;
 
 [BurstCompile]
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct WorkstationRepairSystem : ISystem
 {
     [BurstCompile]

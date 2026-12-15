@@ -5,6 +5,7 @@ using Unity.Entities;
 [BurstCompile]
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
 [UpdateAfter(typeof(CaravanExitSequenceSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct CaravanShakeSystem : ISystem
 {
     [BurstCompile]

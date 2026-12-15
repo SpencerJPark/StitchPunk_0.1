@@ -8,6 +8,7 @@ using UnityEngine;
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
 [UpdateAfter(typeof(WorkstationRepairSystem))]
 [UpdateBefore(typeof(WorkstationSummonSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct CaravanBrokenSystem : ISystem
 {
     [BurstCompile]

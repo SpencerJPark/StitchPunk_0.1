@@ -10,6 +10,7 @@ using Unity.Transforms;
 [BurstCompile]
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
 [UpdateAfter(typeof(WorkstationSummonSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct CaravanExitSequenceSystem : ISystem
 {
     // Beat after a walk-out unit lands before the next summon may start.

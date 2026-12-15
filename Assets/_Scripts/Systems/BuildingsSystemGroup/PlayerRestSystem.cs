@@ -3,6 +3,7 @@ using Unity.Entities;
 
 // PC-Q6 heal only: WorldClock has no hour advance (only a whole-day skip with day/week signals), so the clock is untouched.
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct PlayerRestSystem : ISystem
 {
     public void OnUpdate(ref SystemState state)
