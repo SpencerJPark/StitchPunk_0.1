@@ -861,3 +861,24 @@ Builds `PBC_Mt6_Main` (main `035e820a`) and `PBC_Mt6_Combo` (`spec/pbc-mt6-combo
 Phase 6 did not win all three pairings, so by the keep rule it is reverted (never merged; the branch stays as the record). Mean over all crowd legs: 22.8 against 23.8 ms, but the runs overlap (Phase 6 23.4, 23.2, 21.9 against main 24.3, 23.2, 24.1). The largest leads were 1,250 to 2,000 up close (1.6 to 3.9 ms), and those are also the noisiest legs: main's 1,500 up close spread from 23.8 to 31.9. Zoom held 0 to 0.6 read about 1 ms worse in all three Phase 6 runs (5.6 to 7.0 against 4.5 to 4.8 at zoom 0), and zoom 1.0 2.3 ms better. Neither direction has a mechanism, since a skipped system can only cost less, so both are read as the first-in-pair position. In a live camp scene 31 of the 37 attributed systems kept running (Editor play check), which fits there being no clear gain.
 
 **New baseline, much worse than entry 29.** Both builds read about 22.5 ms at 1,000 mid zoom, against 16.1 to 17.3 in entries 28 and 29. This sitting's world is a fresh rebuild with caravans, and 136 commits landed since entry 29, so the cause is not known. Next step: bisect one build of the entry 29 tree against the same rebuilt world (separates world content from code), before any further frame-time work.
+
+## Entry 31 (2026-12-15): the "22.5 ms" baseline was the machine and a guard pile-up, not a code regression
+
+One sitting, Unity closed, PC idle, three alternating runs each of: `BigWorldBench_Pass2e` (Dec 10 code, Dec 10 world), `PBC_Mt6_Main` (Dec 14 code `035e820a`, rebuilt world) and `BigWorldBench_Dec10Code` (Dec 10 code `7eca1a48` built against today's rebuilt world; the build needed the scene path moved to `Assets/Scenes/Sandbox/_BigWorld.unity`, not committed). Plan `StitchPunkBuilds/plan_regress.txt`, results `progress_regress.tsv`.
+
+| mean ms | Dec 10 build | Dec 14 build | Dec 10 code, new world |
+|---|---|---|---|
+| 1,000 up close | 13.8 | 15.0 | 12.3 |
+| 1,000 mid zoom | 16.0 | 17.9 | 16.4 (GPU-bound, 12.7 GPU) |
+| 2,000 up close | 19.8 | 23.7 | 18.7 |
+| job wait, 1,000 mid zoom | 5.4 | 8.3 | 4.2 |
+
+**Machine drift, about 4.6 ms.** The Dec 14 build read 22.5 ms at 1,000 mid zoom in entry 30's sitting and 17.9 in this one. Only same-sitting pairs mean anything (entry 29 already saw 1 ms; this was 4.6).
+
+**The benchmark crowd changed.** `CrowdStressSpawner` clones the first living non-player unit. In the rebuilt world that is a bandit-camp guard (`GuardPost`, leash 25 m), so the "crowd" became 1,000 guards packed around one post: in an Editor reproduction 1,005 of 1,031 units were guard clones, 187 in one 2 m cell. Every unit carries a static capsule (layer 64), so each ground ray from `UnitGravityJob` walked about 37 capsules in the broadphase before the ground filter rejected them: a world ray cost 9x a ray straight at the terrain tile. Worker time at 1,000 up close (Dec 10 build / Dec 14 build): `UnitGravityJob` 1.9-2.2 / 7.0, `SocialAwarenessJob` 0.2 / 1.2, `ComputeHierarchyLocalToWorldJob` 1.0 / 1.8, `PrepareStaticBodyDataJob` under 0.15 / 0.65; `UnitMoverJob` fell 0.7-0.9 / 0.3 (the pile does not walk). Gravity code, `UnitBodyLodRules` and collider baking are unchanged across the range.
+
+**Fixed:** the spawner now copies a `Citizen` without `GuardPost` (Editor check: 250 clones, guard count stayed at the camp's 5).
+
+**Not measured:** the code-only difference with like-for-like crowds. Likely 1 ms or less; owner chose (2026-12-15) to fold it into the next perf pass rather than spend another idle sitting now. Next pass: rebuild main with the fixed spawner and pair it against `BigWorldBench_Pass2e`; bisect the 81 code commits only if it loses by more than about 1 ms.
+
+**Standing lesson:** densely packed units are expensive mainly through ground rays crossing each other's capsules (and social awareness). If raids or sieges pack dozens of units, consider giving the gravity ray a broadphase that skips unit capsules (units in their own physics world or layer-split tree) before tuning anything else.

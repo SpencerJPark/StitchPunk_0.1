@@ -109,10 +109,12 @@ public class CrowdStressSpawner : MonoBehaviour
 
         EntityManager entityManager = world.EntityManager;
         using EntityQuery playerQuery = entityManager.CreateEntityQuery(ComponentType.ReadOnly<Player>(), ComponentType.ReadOnly<LocalTransform>());
+        // Guards are excluded: copies of a bandit-camp guard all pile onto one post, and every ground ray then wades through
+        // dozens of unit capsules. That made the 1,000-unit benchmark read ~2 ms slow in December 2026 (ledger entry 31).
         using EntityQuery citizenQuery = entityManager.CreateEntityQuery(new EntityQueryDesc
         {
-            All = new[] { ComponentType.ReadOnly<Unit>(), ComponentType.ReadOnly<LocalTransform>() },
-            None = new[] { ComponentType.ReadOnly<Player>() },
+            All = new[] { ComponentType.ReadOnly<Unit>(), ComponentType.ReadOnly<Citizen>(), ComponentType.ReadOnly<LocalTransform>() },
+            None = new[] { ComponentType.ReadOnly<Player>(), ComponentType.ReadOnly<GuardPost>() },
         });
         using EntityQuery heightFieldQuery = entityManager.CreateEntityQuery(ComponentType.ReadOnly<TerrainTileHeightField>());
 
