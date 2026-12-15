@@ -1092,3 +1092,8 @@ Error Pause is on in the owner's Editor, so any `Debug.LogError` pauses Play. Us
 
 ### `StitchPunk.UI` has no UGUI reference: tint a UGUI `Image` through its `CanvasRenderer` (2026-12-15)
 `UnitSelectionCursorUI` cannot name `UnityEngine.UI.Image` (the asmdef does not reference `UnityEngine.UI`), so the squad tint goes through `CanvasRenderer.SetColor`, which multiplies the Graphic's own colour. It only reads as the squad colour on a white sprite: the cursor sprite is `Textures/UI/MusicNotes/CursorNoteTintable.png` (white note, dark baked outline for light ground), not the light-blue `FollowNote1`. Swap it back and yellow multiplies into olive.
+
+- **A `[MaterialProperty("_Name")]` the material's shader does not declare is dropped silently** (2026-12-15). The selection ring's
+  `SelectionColor` pointed at `_SelectionColor` while its `Selected` material is URP/Lit, so every ring colour ever written (by order
+  type, then by squad) drew as the material's blue. URP/Lit's per-instance colour is `_BaseColor`. Check the live material
+  (`RenderMeshArray.GetMaterial(MaterialMeshInfo)` then `HasProperty`) before trusting a colour that is "set" in the component.
