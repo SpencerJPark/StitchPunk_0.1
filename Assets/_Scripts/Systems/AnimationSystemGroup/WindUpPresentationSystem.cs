@@ -8,6 +8,7 @@ using Unity.Transforms;
 // Swell + white flash while a unit winds up a ranged shot. Writes only the Visual child's Scale (billboard owns its Rotation) and BodyPartFlash.
 [UpdateInGroup(typeof(AnimationSystemGroup))]
 [UpdateAfter(typeof(VisualBillboardSystem))]
+[RequireMatchingQueriesForUpdate]
 [BurstCompile]
 public partial struct WindUpPresentationSystem : ISystem
 {

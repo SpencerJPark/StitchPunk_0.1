@@ -8,6 +8,7 @@ using Unity.Entities;
 // clip: DoorSystem / VehiclePoseSystem do it in code instead.
 [BurstCompile]
 [UpdateInGroup(typeof(AnimationSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct VehicleAnimationSystem : ISystem
 {
     private BufferLookup<AnimationCommand> animationCommandLookup;
