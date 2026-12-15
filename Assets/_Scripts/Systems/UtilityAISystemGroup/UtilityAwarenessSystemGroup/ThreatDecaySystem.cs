@@ -10,6 +10,7 @@ using Unity.Mathematics;
 // attacking enemy never expires, while a disengaged one is forgotten once its timer runs out.
 [BurstCompile]
 [UpdateInGroup(typeof(UtilityAwarenessSystemGroup), OrderFirst = true)]
+[RequireMatchingQueriesForUpdate]
 public partial struct ThreatDecaySystem : ISystem
 {
     private ComponentLookup<Dead> deadLookup;

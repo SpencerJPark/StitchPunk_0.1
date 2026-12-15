@@ -6,6 +6,7 @@ using Unity.Mathematics;
 // on the frame they become idle and then every IDLE_THINK_INTERVAL. interval <= 0 thinks every frame.
 [BurstCompile]
 [UpdateInGroup(typeof(UtilityMotivationSystemGroup), OrderFirst = true)]
+[RequireMatchingQueriesForUpdate]
 public partial struct ThinkScheduleSystem : ISystem
 {
     [BurstCompile]
