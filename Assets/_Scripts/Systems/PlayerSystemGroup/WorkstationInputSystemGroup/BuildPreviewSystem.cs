@@ -110,7 +110,7 @@ public partial struct BuildPreviewSystem : ISystem
         occupiedCells.Dispose();
     }
 
-    [BurstCompile]
+    // No [BurstCompile] here: as a direct-call entry point Burst rejects BuildCursorInput's bool (BC1063); it inlines into OnUpdate instead.
     private static bool TryGetGroundPoint(in BuildCursorInput cursorInput, in float3 campCentre, bool hasPhysicsWorld,
         in CollisionWorld collisionWorld, in CollisionFilter groundFilter, out float3 groundPoint)
     {
