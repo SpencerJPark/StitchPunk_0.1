@@ -35,7 +35,7 @@ track ends with the director's play check (§5), not a green gate.
 
 | Shared file | ows1b-read | ows1b-seat |
 |---|---|---|
-| `ConstGameData.cs` | new `Feedback` class after `Gathering`; may edit `Building` camera values | new `Seat` class placed directly after `Hud` (squad unlock, E guard, double-tap timing) |
+| `ConstGameData.cs` | new `Feedback` class after `Gathering`; may edit `Building` camera values | new `Seat` class placed directly after `Hud` (E guard, double-tap timing) |
 | `PlayerControls.inputactions` | **never** | owns every input change (ControlUnits and Build maps) |
 | `PlayerInputManager.cs` | never | owns it |
 | `BuildPlacementSystem` / `BuildModeControlSystem` | camera only, through the HUD presenter | entry from the seat, Shift-repeat place, right-mouse drop ghost |
@@ -79,10 +79,11 @@ From `Design/Controls_OpenWorld_Proposal.md` §3.2, §3.3, §3.5 and §6:
    Space is left free for the Phase 2 raise bar (do not build the bar).
 2. **Number keys (OS-D22):** `SquadRules.ResolveNumberKey` (`Utils/AI/SquadRules.cs`): N switches, Ctrl+N assigns. Update
    `Tests/SquadRulesTests.cs`. Double-tap N jumps the camera to that squad (mounted).
-3. **Squad unlocks (OS-D20):** start with 1 squad; squad 2 unlocks when the warband (living raised player units) first
-   reaches `ConstGameData` `SQUAD_TWO_UNLOCK_WARBAND_SIZE = 8` (director's placeholder; the owner left the trigger open).
-   Keys and Tab skip locked squads. A toast on unlock. The unlocked count lives where `SquadRules` already reads it
-   (`unlockedSquadCount`, `SquadCommandManager.cs` ~line 161).
+3. **Squad unlocks (OS-D20):** start with 1 squad. Squads unlock **through gameplay events that do not exist yet**
+   (owner 2026-12-15: not a tuning threshold). Build only the hook: an unlock request any future gameplay system can raise
+   (one squad at a time, capped at 4), a toast on unlock, and a "Unlock squad" button in `DebugResourceMenu` so squad 2
+   can be tested now. **No automatic trigger, no warband-size threshold.** Keys and Tab skip locked squads. The unlocked
+   count lives where `SquadRules` already reads it (`unlockedSquadCount`, `SquadCommandManager.cs` ~line 161).
 4. **Raised units join the active squad** and walk to that squad's current order point, or stay at the caravan if it has
    none (`WorkstationSummonSystem`, `SquadMember`).
 5. **B from the seat:** B in the ControlUnits map opens build mode; leaving build mode returns to the seat it was entered

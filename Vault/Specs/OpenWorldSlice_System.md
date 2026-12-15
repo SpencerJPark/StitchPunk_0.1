@@ -134,7 +134,7 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   loot (salvage, maybe something valuable), and whatever it was doing stops. Example: bandits blocking a route that
   was costing you trade. Phase 4's "victory screen" becomes "the station falls, drops loot, and the pressure it
   caused ends."
-- **OS-D20 Squads unlock (was S-Q5).** You start with 1 squad, then unlock a 2nd. Squads 3 and 4 come only from later
+- **OS-D20 Squads unlock (was S-Q5).** You start with 1 squad, then unlock a 2nd **through gameplay (owner 2026-12-15: no tuning threshold; the trigger events come later)**. Squads 3 and 4 come only from later
   upgrades. `SquadRules` already takes an `unlockedSquadCount`.
 - **OS-D21 Building art: quads, one draw call (owner design rule).** Every placeable building is mostly quads (cards
   and boards), so that **all buildings can draw in a single draw call**. Building parts live in a **texture array
