@@ -18,6 +18,7 @@ public static class LightningStrikeMath
     public const float ChannelRoughness = 0.35f;
     // Kinks, lean and forks go mostly along the camera's sideways axis: an offset toward or away from the camera is invisible on screen.
     public const float DepthOffsetFraction = 0.25f;
+    public const float SidewaysLeanFraction = 0.3f;
     public const float MaxLeanFractionOfCloudHeight = 0.25f;
     // Forks start low on the main channel so a camera framing the strike point sees them (owner look note 2026-12-15).
     public const float ForkRootsWithinLowestFraction = 0.4f;
@@ -63,7 +64,10 @@ public static class LightningStrikeMath
     {
         Vector3 sidewaysAxis = HorizontalUnitOrRight(screenSidewaysAxis);
         float leanMetres = MaxLeanFractionOfCloudHeight * cloudHeightMetres * Mathf.Sqrt(random.NextFloat());
-        Vector3 cloudPoint = groundPoint + Vector3.up * cloudHeightMetres + ScreenFacingOffset(sidewaysAxis, leanMetres, ref random);
+        // Lean toward or away from the camera: a sideways lean tilts the channel across the screen, and sideways kinks then slide along it unseen.
+        Vector3 depthAxis = Vector3.Cross(sidewaysAxis, Vector3.up);
+        Vector3 leanOffset = depthAxis * ((random.NextBool() ? 1f : -1f) * leanMetres) + sidewaysAxis * (random.NextFloat(-1f, 1f) * SidewaysLeanFraction * leanMetres);
+        Vector3 cloudPoint = groundPoint + Vector3.up * cloudHeightMetres + leanOffset;
         FillJaggedPolyline(points, 0, MainChannelSubdivisionLevels, cloudPoint, groundPoint, ChannelRoughness, sidewaysAxis, ref random);
         polylineFirstPoint[0] = 0;
         polylinePointCount[0] = MainChannelPointCount;
