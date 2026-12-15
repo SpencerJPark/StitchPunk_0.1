@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace StitchPunk.Tests
 {
@@ -11,6 +13,100 @@ namespace StitchPunk.Tests
             input.groundCost = groundCost;
             input.roadCost = TerrainNavCellRules.LeaveGroundCost;
             return input;
+        }
+
+        private static void BakeFlatTileNav(float heightSampleMetres, float? seaLevelMetres, bool useLegacyOverload, out byte[] costs, out byte[] surface)
+        {
+            GameObject tileObject = new GameObject("NavSeaTestTile");
+            TerrainTileData tileData = ScriptableObject.CreateInstance<TerrainTileData>();
+            try
+            {
+                Vector2Int farCoordinate = new Vector2Int(-900, -900);
+                tileData.coordinate = farCoordinate;
+                tileData.EnsureHeightArrays();
+                for (int index = 0; index < tileData.baseHeights.Length; index++)
+                {
+                    tileData.baseHeights[index] = heightSampleMetres;
+                }
+                TerrainTile tile = tileObject.AddComponent<TerrainTile>();
+                tile.tileCoordinate = farCoordinate;
+                tile.tileData = tileData;
+
+                int cellCount = TerrainNavBaker.CellsPerSide * TerrainNavBaker.CellsPerSide;
+                costs = new byte[cellCount];
+                surface = new byte[cellCount];
+                List<TerrainCrossing> crossings = new List<TerrainCrossing>();
+                if (useLegacyOverload)
+                {
+                    TerrainNavBaker.ComputeTileNav(tile, crossings, 0, costs, surface);
+                }
+                else
+                {
+                    TerrainNavBaker.ComputeTileNav(tile, crossings, 0, costs, surface, seaLevelMetres);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(tileObject);
+                UnityEngine.Object.DestroyImmediate(tileData);
+            }
+        }
+
+        private static int CountCellsWith(byte[] costs, byte[] surface, byte expectedCost, TerrainSurface expectedSurface)
+        {
+            int matching = 0;
+            for (int index = 0; index < costs.Length; index++)
+            {
+                if (costs[index] == expectedCost && surface[index] == (byte)expectedSurface)
+                {
+                    matching++;
+                }
+            }
+            return matching;
+        }
+
+        [Test]
+        public void IsUnderSea_GroundBelowSeaLevelIsSea_AboveIsNot_AndNoSeaLevelNeverIs()
+        {
+            Assert.IsTrue(TerrainNavCellRules.IsUnderSea(-12f, -10f));
+            Assert.IsFalse(TerrainNavCellRules.IsUnderSea(-8f, -10f));
+            Assert.IsFalse(TerrainNavCellRules.IsUnderSea(-12f, null));
+            Assert.IsFalse(TerrainNavCellRules.IsUnderSea(-500f, null));
+        }
+
+        [Test]
+        public void NavBake_CellsBelowSeaLevelBakeAsDeepWaterWalls()
+        {
+            byte[] costs;
+            byte[] surface;
+            BakeFlatTileNav(-12f, -10f, false, out costs, out surface);
+            int cellCount = TerrainNavBaker.CellsPerSide * TerrainNavBaker.CellsPerSide;
+            Assert.AreEqual(cellCount, CountCellsWith(costs, surface, TerrainNavCellRules.WallCost, TerrainSurface.Deep));
+        }
+
+        [Test]
+        public void NavBake_CellsAboveSeaLevelAreUntouched()
+        {
+            byte[] costs;
+            byte[] surface;
+            BakeFlatTileNav(-8f, -10f, false, out costs, out surface);
+            int cellCount = TerrainNavBaker.CellsPerSide * TerrainNavBaker.CellsPerSide;
+            Assert.AreEqual(cellCount, CountCellsWith(costs, surface, 1, TerrainSurface.Normal));
+        }
+
+        [Test]
+        public void NavBake_WithoutSeaLevelBakesExactlyAsBefore()
+        {
+            byte[] costs;
+            byte[] surface;
+            byte[] legacyCosts;
+            byte[] legacySurface;
+            BakeFlatTileNav(-12f, null, false, out costs, out surface);
+            BakeFlatTileNav(-12f, null, true, out legacyCosts, out legacySurface);
+            int cellCount = TerrainNavBaker.CellsPerSide * TerrainNavBaker.CellsPerSide;
+            Assert.AreEqual(cellCount, CountCellsWith(costs, surface, 1, TerrainSurface.Normal));
+            CollectionAssert.AreEqual(legacyCosts, costs);
+            CollectionAssert.AreEqual(legacySurface, surface);
         }
 
         [Test]

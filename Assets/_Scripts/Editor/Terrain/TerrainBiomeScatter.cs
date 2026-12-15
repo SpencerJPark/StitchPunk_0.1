@@ -97,7 +97,23 @@ public static class TerrainBiomeScatter
         int passSeed)
     {
         TerrainBiomeRestrictedSampler restricted = new TerrainBiomeRestrictedSampler(tileSampler, profile.biomes, profile.seed, biome, reportSpecial1AsGrass);
-        return TerrainScatterGenerator.GenerateWithSampler(scatterParent, set, restricted, rect, passSeed);
+        return TerrainScatterGenerator.GenerateWithSampler(scatterParent, set, WithSeaFilter(restricted, profile), rect, passSeed);
+    }
+
+    // Only the big world turns the coast on; its sea level is the one TerrainWorldAuthoring later bakes into TerrainWorldBounds.
+    public static float? SeaLevelMetresOf(TerrainGenerationProfile profile)
+    {
+        if (profile == null || !profile.coastFalloff.enabled)
+        {
+            return null;
+        }
+        return profile.coastFalloff.seaLevelMetres;
+    }
+
+    public static ITerrainScatterSampler WithSeaFilter(ITerrainScatterSampler inner, TerrainGenerationProfile profile)
+    {
+        float? seaLevelMetres = SeaLevelMetresOf(profile);
+        return seaLevelMetres.HasValue ? new TerrainAboveSeaLevelSampler(inner, seaLevelMetres.Value) : inner;
     }
 
     // special1Only = the Special1 pass: only spawnables listing Special1, standing on grass-as-Special1 only.
@@ -241,6 +257,42 @@ public sealed class TerrainBiomeRestrictedSampler : ITerrainScatterSampler
             forest = 0f;
             stone = 0f;
             return inside;
+        }
+        return inner.TryGetBiome(worldX, worldZ, out dirt, out grass, out forest, out stone);
+    }
+}
+
+// Blocks every point whose ground lies under the sea sheet, so nothing is planted in the shallow sea (Q-TREE).
+public sealed class TerrainAboveSeaLevelSampler : ITerrainScatterSampler
+{
+    private readonly ITerrainScatterSampler inner;
+    private readonly float seaLevelMetres;
+
+    public TerrainAboveSeaLevelSampler(ITerrainScatterSampler inner, float seaLevelMetres)
+    {
+        this.inner = inner;
+        this.seaLevelMetres = seaLevelMetres;
+    }
+
+    public float HeightAt(float worldX, float worldZ)
+    {
+        return inner.HeightAt(worldX, worldZ);
+    }
+
+    public Vector3 NormalAt(float worldX, float worldZ)
+    {
+        return inner.NormalAt(worldX, worldZ);
+    }
+
+    public bool TryGetBiome(float worldX, float worldZ, out float dirt, out float grass, out float forest, out float stone)
+    {
+        if (TerrainNavCellRules.IsUnderSea(inner.HeightAt(worldX, worldZ) + TerrainTileData.GroundTopHeightMetres, seaLevelMetres))
+        {
+            dirt = 0f;
+            grass = 0f;
+            forest = 0f;
+            stone = 0f;
+            return false;
         }
         return inner.TryGetBiome(worldX, worldZ, out dirt, out grass, out forest, out stone);
     }

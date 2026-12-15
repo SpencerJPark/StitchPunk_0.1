@@ -203,7 +203,9 @@ public static class TerrainRandomWorldBuilder
                 TerrainTestWorldContent.PlaceOneMarker(new Vector3(location.x, 0f, location.y), index < PersistentMarkerCount, index);
             }
             ReportStep("Baking nav", 0.88f);
-            TerrainNavBaker.BakeAllOpenTiles();
+            // The edge is added to the world's TerrainWorldAuthoring only after this build, so the nav bake takes the sea level from the profile.
+            float? seaLevelMetres = TerrainBiomeScatter.SeaLevelMetresOf(profile);
+            TerrainNavBaker.BakeAllOpenTiles(seaLevelMetres.HasValue ? seaLevelMetres : TerrainNavBaker.ResolveWorldSeaLevelMetres());
 
             ReportStep("Saving", 0.94f);
             EditorSceneManager.MarkSceneDirty(worldScene);

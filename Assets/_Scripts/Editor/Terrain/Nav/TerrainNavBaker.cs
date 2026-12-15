@@ -26,12 +26,39 @@ public static class TerrainNavBaker
 
     public static int BakeAllOpenTiles()
     {
+        return BakeAllOpenTiles(ResolveWorldSeaLevelMetres());
+    }
+
+    public static int BakeAllOpenTiles(float? seaLevelMetres)
+    {
         TerrainTile[] tiles = Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Include);
         for (int tileIndex = 0; tileIndex < tiles.Length; tileIndex++)
         {
-            BakeTile(tiles[tileIndex]);
+            BakeTile(tiles[tileIndex], seaLevelMetres);
         }
         return tiles.Length;
+    }
+
+    // The tile scenes cannot see the world subscene's settings, so the open TerrainWorldAuthoring wins, then the baked bounds in the editor world.
+    public static float? ResolveWorldSeaLevelMetres()
+    {
+        TerrainWorldAuthoring[] worldAuthorings = Object.FindObjectsByType<TerrainWorldAuthoring>(FindObjectsInactive.Include);
+        for (int worldIndex = 0; worldIndex < worldAuthorings.Length; worldIndex++)
+        {
+            if (worldAuthorings[worldIndex].bakesWorldEdge)
+            {
+                return worldAuthorings[worldIndex].seaLevelMetres;
+            }
+        }
+        if (worldAuthorings.Length > 0)
+        {
+            return null;
+        }
+        if (TerrainWorldBoundsLookup.TryGetWorldBounds(out TerrainWorldBounds worldBounds))
+        {
+            return worldBounds.seaLevelMetres;
+        }
+        return null;
     }
 
     [MenuItem("Stitch Punk/Terrain/Dev/Bake Nav (Stale Open Tiles)")]
@@ -44,6 +71,7 @@ public static class TerrainNavBaker
     public static int BakeStaleOpenTiles(bool saveScenes)
     {
         TerrainTile[] tiles = Object.FindObjectsByType<TerrainTile>(FindObjectsInactive.Include);
+        float? seaLevelMetres = ResolveWorldSeaLevelMetres();
         int bakedTileCount = 0;
         for (int tileIndex = 0; tileIndex < tiles.Length; tileIndex++)
         {
@@ -53,11 +81,11 @@ public static class TerrainNavBaker
             }
             if (saveScenes)
             {
-                BakeTile(tiles[tileIndex]);
+                BakeTile(tiles[tileIndex], seaLevelMetres);
             }
             else
             {
-                BakeTileWithoutSaving(tiles[tileIndex]);
+                BakeTileWithoutSaving(tiles[tileIndex], seaLevelMetres);
             }
             bakedTileCount++;
         }
@@ -117,11 +145,21 @@ public static class TerrainNavBaker
 
     public static void BakeTile(TerrainTile tile)
     {
-        BakeTileWithoutSaving(tile);
+        BakeTile(tile, ResolveWorldSeaLevelMetres());
+    }
+
+    public static void BakeTile(TerrainTile tile, float? seaLevelMetres)
+    {
+        BakeTileWithoutSaving(tile, seaLevelMetres);
         EditorSceneManager.SaveScene(tile.gameObject.scene);
     }
 
     public static void BakeTileWithoutSaving(TerrainTile tile)
+    {
+        BakeTileWithoutSaving(tile, ResolveWorldSeaLevelMetres());
+    }
+
+    public static void BakeTileWithoutSaving(TerrainTile tile, float? seaLevelMetres)
     {
         int wallLayer = LayerMask.NameToLayer(WallLayerName);
         int wallLayerMask = wallLayer >= 0 ? 1 << wallLayer : 0;
@@ -129,7 +167,7 @@ public static class TerrainNavBaker
 
         byte[] costs = new byte[CellsPerSide * CellsPerSide];
         byte[] surface = new byte[CellsPerSide * CellsPerSide];
-        ComputeTileNav(tile, crossings, wallLayerMask, costs, surface);
+        ComputeTileNav(tile, crossings, wallLayerMask, costs, surface, seaLevelMetres);
 
         TerrainTileNavAuthoring authoring = tile.GetComponent<TerrainTileNavAuthoring>();
         if (authoring == null)
@@ -157,10 +195,15 @@ public static class TerrainNavBaker
             if (surface[cellIndex] == (byte)TerrainSurface.Shallow) shallowCount++;
             else if (surface[cellIndex] == (byte)TerrainSurface.Road) roadCount++;
         }
-        Debug.Log("TerrainNavBaker: tile " + tile.tileCoordinate + " blocked=" + blockedCount + " heavy=" + heavyCount + " shallow=" + shallowCount + " road=" + roadCount);
+        Debug.Log("TerrainNavBaker: tile " + tile.tileCoordinate + " blocked=" + blockedCount + " heavy=" + heavyCount + " shallow=" + shallowCount + " road=" + roadCount + " sea=" + (seaLevelMetres.HasValue ? seaLevelMetres.Value.ToString("F2") : "none"));
     }
 
     public static void ComputeTileNav(TerrainTile tile, IReadOnlyList<TerrainCrossing> crossings, int wallLayerMask, byte[] costsOut, byte[] surfaceOut)
+    {
+        ComputeTileNav(tile, crossings, wallLayerMask, costsOut, surfaceOut, null);
+    }
+
+    public static void ComputeTileNav(TerrainTile tile, IReadOnlyList<TerrainCrossing> crossings, int wallLayerMask, byte[] costsOut, byte[] surfaceOut, float? seaLevelMetres)
     {
         Vector2Int coordinate = tile.tileCoordinate;
         float minCornerX = coordinate.x * TerrainTile.TileSizeMetres - 50f;
@@ -223,6 +266,12 @@ public static class TerrainNavBaker
                     // Special1 is white, so it must be tested before the single-channel layers.
                     int layerIndex = TerrainSplatCodec.IsSpecial1Texel(composite) ? 4 : composite.r > ChannelThreshold ? 1 : composite.g > ChannelThreshold ? 2 : composite.b > ChannelThreshold ? 3 : 0;
                     input.groundCost = GroundCostForLayer(tile, layerIndex);
+                }
+
+                // The sea writes no surface overlay, so the sea floor is deep water by height (Q-SEA).
+                if (TerrainNavCellRules.IsUnderSea(tile.tileData.SampleBilinear(worldX, worldZ) + TerrainTileData.GroundTopHeightMetres, seaLevelMetres))
+                {
+                    input.deepWater = true;
                 }
 
                 TerrainNavCell cell = TerrainNavCellRules.Classify(input);

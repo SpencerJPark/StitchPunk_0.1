@@ -29,6 +29,12 @@ public static class TerrainNavCellRules
     public const byte HeavyCost = 50;
     public const byte LeaveGroundCost = 255;
 
+    // The sea sheet sits at seaLevelMetres (world Y); ground under it is sea floor. No sea level = no sea.
+    public static bool IsUnderSea(float groundWorldHeightMetres, float? seaLevelMetres)
+    {
+        return seaLevelMetres.HasValue && groundWorldHeightMetres < seaLevelMetres.Value;
+    }
+
     public static TerrainNavCell Classify(in TerrainNavCellInput input)
     {
         TerrainNavCell cell = new TerrainNavCell();
