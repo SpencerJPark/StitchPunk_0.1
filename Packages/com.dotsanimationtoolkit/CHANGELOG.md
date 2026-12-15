@@ -8,6 +8,26 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.78.0] — Array recipes in the Texture Packer, many cuts per slice (Array Shapes AS1, AS2)
+
+### Added
+- **Texture Packer: Arrays mode** (`Images | Recipes | Arrays`). A `TextureArrayRecipeAsset` holds the array's
+  settings and an ordered list of slices; each slice has its own four channels, edited in the existing graph. The
+  slice list reorders, renames, duplicates and deletes in place, and dropping images makes one slice each. Bake
+  composes every slice, rewrites the grid PNG in place (GUID kept), writes the importer's array settings on every
+  bake, and writes `<Array>_Flipbook.asset` beside it with the slice names. Names are unique and may not contain `/`.
+- `FlipbookReadMode.Data`: linear, uncompressed data layers, previewed raw.
+- **Cutouts: cuts per slice.** A cutout over an array has a slice strip and a **Union | Cuts** mode. In Cuts mode
+  each slice holds named cuts: Find islands (one traced Outline per alpha island), drawn polygons and rectangles,
+  rename, split, merge, Outline or Hull, and Save mesh per cut. Merging pieces that do not touch makes one cut with
+  several shapes; nothing between them is filled. A cut whose slice is gone can be moved to another slice.
+  `CutoutCutLookupApi` resolves `slice/cut` for the Assemblies tab.
+- The asset bar shows vertices, triangles and % of quad for the union shape, the selected cut, or the slice total.
+
+### Unchanged
+- Union mode and every existing cutout asset behave as before (old assets gain the new fields at their defaults on
+  their next save).
+
 ## [0.77.2] — A merged actor's stripped billboard node leaves the billboard list
 
 ### Fixed
