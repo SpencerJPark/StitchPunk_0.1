@@ -11,6 +11,10 @@ public class OnFootCommandRing : MonoBehaviour
     private const int SegmentCount = 64;
 
     private LineRenderer lineRenderer;
+    // The ring material is URP Unlit, which ignores line vertex colours, so the squad colour goes in as _BaseColor.
+    private static readonly int BaseColourPropertyId = Shader.PropertyToID("_BaseColor");
+    private MaterialPropertyBlock ringColourPropertyBlock;
+    private Color lastAppliedRingColour = Color.clear;
 
     private void Awake()
     {
@@ -34,8 +38,16 @@ public class OnFootCommandRing : MonoBehaviour
 
         Color activeSquadColour = QuickCommandRadialUI.ActiveSquadColour();
         activeSquadColour.a = ringColor.a;
-        lineRenderer.startColor = activeSquadColour;
-        lineRenderer.endColor = activeSquadColour;
+        if (activeSquadColour != lastAppliedRingColour)
+        {
+            if (ringColourPropertyBlock == null) ringColourPropertyBlock = new MaterialPropertyBlock();
+            lineRenderer.GetPropertyBlock(ringColourPropertyBlock);
+            ringColourPropertyBlock.SetColor(BaseColourPropertyId, activeSquadColour);
+            lineRenderer.SetPropertyBlock(ringColourPropertyBlock);
+            lineRenderer.startColor = activeSquadColour;
+            lineRenderer.endColor = activeSquadColour;
+            lastAppliedRingColour = activeSquadColour;
+        }
 
         Vector3 centre = SquadCommandManager.Instance.CommanderPosition;
         float radius = SquadCommandManager.Instance.OnFootCommandRadius;
