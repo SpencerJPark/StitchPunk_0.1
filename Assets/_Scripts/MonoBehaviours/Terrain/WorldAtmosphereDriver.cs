@@ -30,6 +30,7 @@ public class WorldAtmosphereDriver : MonoBehaviour
     private const float WeatherEasePerSecond = 0.4f;
     private const float RainBoxMetresAtGround = 70f;
     private const float RainBoxMetresZoomedOut = 900f;
+    private const float BoltWidthReferenceCameraHeightMetres = 80f;
     private const float RainFallMetresPerSecond = 45f;
     private const float RainLifetimeSeconds = 0.7f;
     private const float RainMaximumPerSecond = 9000f;
@@ -61,10 +62,12 @@ public class WorldAtmosphereDriver : MonoBehaviour
     public bool autoWeather = true;
     public Vector2 autoWeatherMinutesRange = new Vector2(5f, 12f);
 
-    [Header("Lightning bolt (sizes at ground zoom; scaled with the zoom like the rain box)")]
+    [Header("Lightning bolt")]
+    [Tooltip("Strike distance from the focus at ground zoom; scaled with the zoom like the rain box.")]
     public float lightningStrikeRadiusMetres = 60f;
+    [Tooltip("Lowest cloud height; the bolt starts at least as high as the camera so its top leaves the top of the screen.")]
     public float lightningCloudHeightMetres = 80f;
-    [Tooltip("Core width where the bolt meets the ground; it narrows to 0.7 of this at the cloud.")]
+    [Tooltip("Core width at the ground when the camera is 80 m above the strike; scales with camera height so the line keeps its screen width at every zoom. Narrows to 0.7 of this at the cloud.")]
     public float lightningCoreWidthMetres = 0.2f;
     [Tooltip("The bolt stays drawn for this many of the wind's stepped frames (random between x and y, inclusive).")]
     public Vector2Int lightningHoldSteppedFrames = new Vector2Int(2, 3);
@@ -313,7 +316,18 @@ public class WorldAtmosphereDriver : MonoBehaviour
         {
             int holdFrames = UnityEngine.Random.Range(lightningHoldSteppedFrames.x, lightningHoldSteppedFrames.y + 1);
             float holdSeconds = Mathf.Max(1, holdFrames) / ReadWindFramesPerSecond();
-            lightningBolt.Strike(strikePoint, lightningCloudHeightMetres * zoomScale, lightningCoreWidthMetres * zoomScale, holdSeconds);
+            // Sized from the camera, not the rain box: the rain-box scale put the cloud ~4x above the camera at mid zoom, so only a few
+            // perspective-stretched segments showed, and the width grew far faster than the view.
+            if (cachedCamera == null)
+            {
+                cachedCamera = Camera.main;
+            }
+            float cameraHeightAboveStrike = cachedCamera != null
+                ? Mathf.Max(1f, cachedCamera.transform.position.y - strikePoint.y)
+                : BoltWidthReferenceCameraHeightMetres * zoomScale;
+            float cloudHeightMetres = Mathf.Max(lightningCloudHeightMetres, cameraHeightAboveStrike);
+            float coreWidthMetres = lightningCoreWidthMetres * cameraHeightAboveStrike / BoltWidthReferenceCameraHeightMetres;
+            lightningBolt.Strike(strikePoint, cloudHeightMetres, coreWidthMetres, holdSeconds);
         }
         QueueThunder(Vector3.Distance(focusPosition, strikePoint));
     }
