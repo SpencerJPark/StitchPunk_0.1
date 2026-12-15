@@ -43,6 +43,11 @@ namespace DotsAnimationToolkit.Editor
         private readonly VisualElement fallbackLayer;
         private readonly Image renderImage;
         private readonly VisualElement overlayLayer;
+        private readonly SheetAssembly3DViewportElement threeDimensionalViewport;
+        private readonly VisualElement modeBar;
+        private readonly VisualElement dimensionSegmented;
+        private readonly VisualElement gizmoSegmented;
+        private bool isThreeDimensionalMode;
         private readonly List<Image> fallbackImagesByPartIndex = new List<Image>();
         private readonly FlipbookLayerThumbnailCache thumbnailCache = new FlipbookLayerThumbnailCache();
         private readonly List<int> partsUnderPointer = new List<int>();
@@ -58,8 +63,10 @@ namespace DotsAnimationToolkit.Editor
         private float pixelsPerUnit = DefaultPixelsPerUnit;
         private bool needsFrameAllOnLayout;
         private RenderTexture renderTexture;
+        private SheetAssemblyPieceRenderer cutPartRenderer;
         private IVisualElementScheduledItem scheduledRefresh;
         private bool disposed;
+        private readonly SheetAssemblyPosedPiece pickPiece = new SheetAssemblyPosedPiece();
 
         private DragKind dragKind;
         private int dragPointerId;
@@ -96,6 +103,37 @@ namespace DotsAnimationToolkit.Editor
             overlayLayer.generateVisualContent += OnGenerateOverlay;
             Add(overlayLayer);
 
+            threeDimensionalViewport = new SheetAssembly3DViewportElement();
+            threeDimensionalViewport.style.display = DisplayStyle.None;
+            Add(threeDimensionalViewport);
+            threeDimensionalViewport.PartSelected += index =>
+            {
+                selectedPartIndex = index;
+                RequestRefresh();
+                PartSelected?.Invoke(index);
+            };
+            threeDimensionalViewport.AssemblyEdited += () => AssemblyEdited?.Invoke();
+            threeDimensionalViewport.GizmoModeChanged += mode => ToolkitChrome.SetSegmentedSelection(gizmoSegmented, (int)mode);
+
+            modeBar = new VisualElement();
+            modeBar.name = "sheet-assembly-mode-bar";
+            modeBar.AddToClassList("sheet-assembly-mode-bar");
+            dimensionSegmented = ToolkitChrome.MakeSegmentedControl(
+                "sheet-assembly-dimension-mode",
+                new List<string> { "2D", "3D" },
+                0,
+                index => SheetAssemblyViewModeState.SetThreeDimensional(index == 1));
+            dimensionSegmented.tooltip = "2D poses the front view; 3D shows the same view in an orbit viewport with move and rotate handles";
+            gizmoSegmented = ToolkitChrome.MakeSegmentedControl(
+                "sheet-assembly-gizmo-mode",
+                new List<string> { "Move", "Rotate" },
+                0,
+                index => threeDimensionalViewport.SetGizmoMode(index == 0 ? GizmoMode.Move : GizmoMode.Rotate));
+            gizmoSegmented.tooltip = "Handles on the selected piece (W / E). Moves snap to 0.05 units and turns to 15°; hold Ctrl for free";
+            modeBar.Add(dimensionSegmented);
+            modeBar.Add(gizmoSegmented);
+            Add(modeBar);
+
             RegisterCallback<GeometryChangedEvent>(OnGeometryChanged);
             RegisterCallback<AttachToPanelEvent>(OnAttachToPanel);
             RegisterCallback<WheelEvent>(OnWheel);
@@ -105,25 +143,49 @@ namespace DotsAnimationToolkit.Editor
             RegisterCallback<PointerCaptureOutEvent>(OnPointerCaptureOut);
             RegisterCallback<KeyDownEvent>(OnKeyDown);
             Undo.undoRedoPerformed += RefreshPreview;
+            SheetAssemblyViewModeState.Changed += ApplyViewMode;
+            ApplyViewMode();
         }
 
         public void SetAssembly(SheetAssemblyAsset newAssembly)
         {
             assembly = newAssembly;
             selectedPartIndex = -1;
+            threeDimensionalViewport.SetAssembly(newAssembly);
             FrameAll();
+            RequestRefresh();
+        }
+
+        private void ApplyViewMode()
+        {
+            isThreeDimensionalMode = SheetAssemblyViewModeState.IsThreeDimensional;
+            ToolkitChrome.SetSegmentedSelection(dimensionSegmented, isThreeDimensionalMode ? 1 : 0);
+            gizmoSegmented.style.display = isThreeDimensionalMode ? DisplayStyle.Flex : DisplayStyle.None;
+            threeDimensionalViewport.style.display = isThreeDimensionalMode ? DisplayStyle.Flex : DisplayStyle.None;
+            overlayLayer.style.display = isThreeDimensionalMode ? DisplayStyle.None : DisplayStyle.Flex;
+            if (isThreeDimensionalMode)
+            {
+                fallbackLayer.style.display = DisplayStyle.None;
+                renderImage.style.display = DisplayStyle.None;
+                threeDimensionalViewport.Refresh();
+                threeDimensionalViewport.FrameAll();
+                return;
+            }
+
             RequestRefresh();
         }
 
         public void SetFacing(int newFacingIndex)
         {
             facingIndex = newFacingIndex;
+            threeDimensionalViewport.SetFacing(newFacingIndex);
             RequestRefresh();
         }
 
         public void SetSelectedPart(int partIndex)
         {
             selectedPartIndex = partIndex;
+            threeDimensionalViewport.SetSelectedPart(partIndex);
             RequestRefresh();
         }
 
@@ -134,6 +196,12 @@ namespace DotsAnimationToolkit.Editor
 
         public void FrameAll()
         {
+            if (isThreeDimensionalMode)
+            {
+                threeDimensionalViewport.FrameAll();
+                return;
+            }
+
             if (layout.width < 1f || layout.height < 1f)
             {
                 needsFrameAllOnLayout = true;
@@ -184,7 +252,15 @@ namespace DotsAnimationToolkit.Editor
 
             disposed = true;
             Undo.undoRedoPerformed -= RefreshPreview;
+            SheetAssemblyViewModeState.Changed -= ApplyViewMode;
+            threeDimensionalViewport.Dispose();
             ReleaseRenderTexture();
+            if (cutPartRenderer != null)
+            {
+                cutPartRenderer.Dispose();
+                cutPartRenderer = null;
+            }
+
             thumbnailCache.Dispose();
             alphaMaskCache.Dispose();
         }
@@ -265,21 +341,104 @@ namespace DotsAnimationToolkit.Editor
             Vector2 centre = DisplayedCentre(pose);
             float rotation = DisplayedRotationDegrees(pose);
             Vector2 halfSize = pose.size * 0.5f;
-            corners[0] = centre + RotateVector(new Vector2(-halfSize.x, -halfSize.y), rotation);
-            corners[1] = centre + RotateVector(new Vector2(halfSize.x, -halfSize.y), rotation);
-            corners[2] = centre + RotateVector(new Vector2(halfSize.x, halfSize.y), rotation);
-            corners[3] = centre + RotateVector(new Vector2(-halfSize.x, halfSize.y), rotation);
+            Vector2 squareOffset = SquareCentreOffsetLocal(pose);
+            corners[0] = centre + RotateVector(squareOffset + new Vector2(-halfSize.x, -halfSize.y), rotation);
+            corners[1] = centre + RotateVector(squareOffset + new Vector2(halfSize.x, -halfSize.y), rotation);
+            corners[2] = centre + RotateVector(squareOffset + new Vector2(halfSize.x, halfSize.y), rotation);
+            corners[3] = centre + RotateVector(squareOffset + new Vector2(-halfSize.x, halfSize.y), rotation);
+        }
+
+        // A cut part's pose.centre is the cut's pivot, so its slice square sits off-centre from it.
+        private Vector2 SquareCentreOffsetLocal(SheetAssemblyPose pose)
+        {
+            SheetAssemblyView view = CurrentView();
+            if (view == null || assembly == null)
+            {
+                return Vector2.zero;
+            }
+
+            int partIndex = view.poses.IndexOf(pose);
+            if (partIndex < 0 || partIndex >= assembly.parts.Count)
+            {
+                return Vector2.zero;
+            }
+
+            SheetAssemblyPart part = assembly.parts[partIndex];
+            if (!part.UsesCut || !CutoutCutLookupApi.TryResolve(part.cutout, part.cutAddress, out CutoutCutResolution resolution, out string failureReason)
+                || resolution.frameSize.x <= 0 || resolution.frameSize.y <= 0)
+            {
+                return Vector2.zero;
+            }
+
+            float offsetX = (0.5f - resolution.pivotPixels.x / resolution.frameSize.x) * pose.size.x;
+            float offsetY = (0.5f - resolution.pivotPixels.y / resolution.frameSize.y) * pose.size.y;
+            if (pose.flipped != CurrentFacingIsMirrored())
+            {
+                offsetX = -offsetX;
+            }
+
+            return new Vector2(offsetX, offsetY);
+        }
+
+        private bool ViewHasCutPart(SheetAssemblyView view)
+        {
+            int usablePartCount = UsablePartCount(view);
+            for (int partIndex = 0; partIndex < usablePartCount; partIndex++)
+            {
+                if (assembly.parts[partIndex].UsesCut)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool CutPartArtIsUnderPosedPoint(SheetAssemblyPart part, SheetAssemblyPose pose, Vector2 posedPoint)
+        {
+            if (!SheetAssemblyPieceGeometry.TryBuildPiece(part, pose, CurrentFacingIsMirrored(), pickPiece, out string problem))
+            {
+                return false;
+            }
+
+            for (int triangleStart = 0; triangleStart + 2 < pickPiece.triangles.Count; triangleStart += 3)
+            {
+                Vector2 cornerA = pickPiece.AssemblyPosition(pickPiece.triangles[triangleStart]);
+                Vector2 cornerB = pickPiece.AssemblyPosition(pickPiece.triangles[triangleStart + 1]);
+                Vector2 cornerC = pickPiece.AssemblyPosition(pickPiece.triangles[triangleStart + 2]);
+                float sideAB = Cross2D(cornerB - cornerA, posedPoint - cornerA);
+                float sideBC = Cross2D(cornerC - cornerB, posedPoint - cornerB);
+                float sideCA = Cross2D(cornerA - cornerC, posedPoint - cornerC);
+                bool anyNegative = sideAB < 0f || sideBC < 0f || sideCA < 0f;
+                bool anyPositive = sideAB > 0f || sideBC > 0f || sideCA > 0f;
+                if (!(anyNegative && anyPositive))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static float Cross2D(Vector2 edge, Vector2 toPoint)
+        {
+            return edge.x * toPoint.y - edge.y * toPoint.x;
         }
 
         private bool PartContainsPosedPoint(SheetAssemblyPose pose, Vector2 posedPoint)
         {
-            Vector2 local = RotateVector(posedPoint - DisplayedCentre(pose), -DisplayedRotationDegrees(pose));
+            Vector2 local = RotateVector(posedPoint - DisplayedCentre(pose), -DisplayedRotationDegrees(pose)) - SquareCentreOffsetLocal(pose);
             return Mathf.Abs(local.x) <= pose.size.x * 0.5f && Mathf.Abs(local.y) <= pose.size.y * 0.5f;
         }
 
         // True where the part's drawing is solid, not anywhere in its square.
         private bool PartArtIsUnderPosedPoint(SheetAssemblyPart part, SheetAssemblyPose pose, Vector2 posedPoint)
         {
+            if (part.UsesCut)
+            {
+                return CutPartArtIsUnderPosedPoint(part, pose, posedPoint);
+            }
+
             if (!PartContainsPosedPoint(pose, posedPoint) || part.flipbook == null || part.flipbook.texture == null
                 || pose.size.x <= 0f || pose.size.y <= 0f)
             {
@@ -300,13 +459,13 @@ namespace DotsAnimationToolkit.Editor
 
         private Vector2 CornerElementPoint(SheetAssemblyPose pose, int signX, int signY)
         {
-            Vector2 local = new Vector2(signX * pose.size.x * 0.5f, signY * pose.size.y * 0.5f);
+            Vector2 local = SquareCentreOffsetLocal(pose) + new Vector2(signX * pose.size.x * 0.5f, signY * pose.size.y * 0.5f);
             return PosedToElement(DisplayedCentre(pose) + RotateVector(local, DisplayedRotationDegrees(pose)));
         }
 
         private Vector2 TurnKnobElementPoint(SheetAssemblyPose pose)
         {
-            Vector2 topCentreElement = PosedToElement(DisplayedCentre(pose) + RotateVector(new Vector2(0f, pose.size.y * 0.5f), DisplayedRotationDegrees(pose)));
+            Vector2 topCentreElement = PosedToElement(DisplayedCentre(pose) + RotateVector(SquareCentreOffsetLocal(pose) + new Vector2(0f, pose.size.y * 0.5f), DisplayedRotationDegrees(pose)));
             float radians = DisplayedRotationDegrees(pose) * Mathf.Deg2Rad;
             Vector2 upDirectionElement = new Vector2(-Mathf.Sin(radians), -Mathf.Cos(radians));
             return topCentreElement + upDirectionElement * TurnKnobDistancePixels;
@@ -331,6 +490,14 @@ namespace DotsAnimationToolkit.Editor
                 return;
             }
 
+            if (isThreeDimensionalMode)
+            {
+                renderImage.style.display = DisplayStyle.None;
+                fallbackLayer.style.display = DisplayStyle.None;
+                threeDimensionalViewport.Refresh();
+                return;
+            }
+
             SheetAssemblyView view = CurrentView();
             if (assembly != null && selectedPartIndex >= assembly.parts.Count)
             {
@@ -345,7 +512,7 @@ namespace DotsAnimationToolkit.Editor
                 return;
             }
 
-            bool renderedByHost = TryRenderWithHost(view);
+            bool renderedByHost = ViewHasCutPart(view) ? TryRenderWithPieceRenderer() : TryRenderWithHost(view);
             renderImage.style.display = renderedByHost ? DisplayStyle.Flex : DisplayStyle.None;
             fallbackLayer.style.display = renderedByHost ? DisplayStyle.None : DisplayStyle.Flex;
             if (!renderedByHost)
@@ -373,13 +540,36 @@ namespace DotsAnimationToolkit.Editor
                 // Without a depth buffer the parts draw in part order, not by their depth.
                 renderTexture = new RenderTexture(textureWidth, textureHeight, 24, RenderTextureFormat.ARGB32);
                 renderTexture.hideFlags = HideFlags.DontSave;
-                renderImage.image = renderTexture;
             }
 
+            renderImage.image = renderTexture;
             float visibleWidth = layout.width / pixelsPerUnit;
             float visibleHeight = layout.height / pixelsPerUnit;
             Rect visibleRect = new Rect(panPosedUnits.x - visibleWidth * 0.5f, panPosedUnits.y - visibleHeight * 0.5f, visibleWidth, visibleHeight);
             return host.RenderPreview(assembly, assembly.facings[facingIndex].viewIndex, CurrentFacingIsMirrored(), visibleRect, renderTexture);
+        }
+
+        private bool TryRenderWithPieceRenderer()
+        {
+            if (cutPartRenderer == null)
+            {
+                cutPartRenderer = new SheetAssemblyPieceRenderer();
+            }
+
+            cutPartRenderer.Rebuild(assembly, facingIndex);
+            Camera camera = cutPartRenderer.Camera;
+            camera.orthographic = true;
+            camera.orthographicSize = layout.height / pixelsPerUnit * 0.5f;
+            camera.transform.position = new Vector3(panPosedUnits.x, panPosedUnits.y, -50f);
+            camera.transform.rotation = Quaternion.identity;
+            camera.nearClipPlane = 0.01f;
+            camera.farClipPlane = 100f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.clear;
+            camera.aspect = layout.width / layout.height;
+            Texture texture = cutPartRenderer.Render(new Rect(0f, 0f, layout.width, layout.height));
+            renderImage.image = texture;
+            return texture != null;
         }
 
         private void ReleaseRenderTexture()
@@ -467,6 +657,11 @@ namespace DotsAnimationToolkit.Editor
 
         private void OnWheel(WheelEvent wheelEvent)
         {
+            if (isThreeDimensionalMode)
+            {
+                return;
+            }
+
             float clampedDelta = Mathf.Clamp(wheelEvent.delta.y, -3f, 3f);
             Vector2 cursorElement = wheelEvent.localMousePosition;
             Vector2 posedUnderCursor = ElementToPosed(cursorElement);
@@ -544,6 +739,11 @@ namespace DotsAnimationToolkit.Editor
 
         private void OnPointerDown(PointerDownEvent pointerDownEvent)
         {
+            if (isThreeDimensionalMode)
+            {
+                return;
+            }
+
             Focus();
             bool isMiddleButton = pointerDownEvent.button == 2;
             bool isAltLeftButton = pointerDownEvent.button == 0 && pointerDownEvent.altKey;
@@ -615,6 +815,11 @@ namespace DotsAnimationToolkit.Editor
 
         private void OnPointerMove(PointerMoveEvent pointerMoveEvent)
         {
+            if (isThreeDimensionalMode)
+            {
+                return;
+            }
+
             if (dragKind == DragKind.None || pointerMoveEvent.pointerId != dragPointerId)
             {
                 return;
@@ -670,7 +875,7 @@ namespace DotsAnimationToolkit.Editor
 
         private Vector2 ComputeScaledSize(SheetAssemblyPose pose, Vector2 posedPoint, bool freeScale)
         {
-            Vector2 localPointer = RotateVector(posedPoint - pose.centre, -pose.rotationDegrees);
+            Vector2 localPointer = RotateVector(posedPoint - pose.centre, -pose.rotationDegrees) - SquareCentreOffsetLocal(pose);
             if (freeScale)
             {
                 return new Vector2(Mathf.Max(Mathf.Abs(localPointer.x) * 2f, MinimumPartSize), Mathf.Max(Mathf.Abs(localPointer.y) * 2f, MinimumPartSize));
@@ -685,6 +890,11 @@ namespace DotsAnimationToolkit.Editor
 
         private void OnPointerUp(PointerUpEvent pointerUpEvent)
         {
+            if (isThreeDimensionalMode)
+            {
+                return;
+            }
+
             if (dragKind == DragKind.None || pointerUpEvent.pointerId != dragPointerId)
             {
                 return;
@@ -740,6 +950,11 @@ namespace DotsAnimationToolkit.Editor
                 }
 
                 keyDownEvent.StopPropagation();
+                return;
+            }
+
+            if (isThreeDimensionalMode)
+            {
                 return;
             }
 
@@ -904,7 +1119,7 @@ namespace DotsAnimationToolkit.Editor
             }
 
             Vector2 knobElement = TurnKnobElementPoint(pose);
-            Vector2 topCentreElement = PosedToElement(DisplayedCentre(pose) + RotateVector(new Vector2(0f, pose.size.y * 0.5f), DisplayedRotationDegrees(pose)));
+            Vector2 topCentreElement = PosedToElement(DisplayedCentre(pose) + RotateVector(SquareCentreOffsetLocal(pose) + new Vector2(0f, pose.size.y * 0.5f), DisplayedRotationDegrees(pose)));
             painter.strokeColor = ToolkitPalette.Selected;
             painter.lineWidth = 1f;
             painter.BeginPath();
