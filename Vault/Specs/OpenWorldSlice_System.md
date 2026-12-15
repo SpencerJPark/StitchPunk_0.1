@@ -1,6 +1,6 @@
 ---
 title: Open-world slice — post up, raise a warband, burn the rival
-status: "✅ Phase 1 ready 2026-12-15 (OS-D1 to OS-D10 decided by the owner). Phases 2-4 still have open questions in §4."
+status: "✅ Phase 1 ready 2026-12-15 (OS-D1 to OS-D14 decided by the owner); running as two tracks, see `OpenWorldSlice_P1_Run.md`. Phases 2-4 still have open questions in §4."
 created: 2026-12-15
 area: design
 ---
@@ -66,6 +66,16 @@ an army big enough to take on the rival's. Decided (owner, 2026-12-15):
 - **OS-D9 Smelter rate:** 1 ore + 1 wood → 1 scrap (cycle time a `ConstGameData` placeholder, about 6 s).
 - **OS-D10 Slice scene:** a new, small, hand-placed scene **committed to git** (caravan start, trees, a graveyard,
   rocks, trash heaps, bandit camp, rival station). The local `TerrainWorld` and `_BigWorld` stay as they are.
+- **OS-D11 Smelter feeding (owner 2026-12-15, Cult of the Lamb feel):** the smelter has its own hopper. Hold E at it to load
+  1 ore + 1 wood at a time from your stock (cap about 10 each); it smelts from the hopper on its own. This replaces "draws from
+  the ledger" in OS-D9. Later, minions carry resources into hoppers and the camp becomes a small factory.
+- **OS-D12 Smelter output piles up at the smelter:** finished scrap waits on the smelter. Hold E collects it (collect first, then
+  load), and minions sent with the ordinary gather order collect it too. This is the first carry chain.
+- **OS-D13 Build area = your camp:** parking the caravan *makes camp*; a world-aligned grid of about 20 m around the parked
+  caravan is where you build, and the camp grows from there. Cells are blocked by nodes, units, steep slopes and other buildings.
+- **OS-D14 Build mode:** on foot, B enters a build mode: the camera pulls up, a grid shows on the ground, the ghost follows the
+  mouse snapped to 1 m cells and tinted per cell, R rotates 90°, click places, B or Esc leaves. It is built as the general
+  building system (data-driven catalog) that factory customization will use later. Smelter cost 10 wood + 3 scrap.
 
 ## 3. Build phases (proposed order; owner may reorder)
 
@@ -75,8 +85,8 @@ an army big enough to take on the rival's. Decided (owner, 2026-12-15):
   gather orders work on every new node type too.
 - New resource `Ore` (append to `ResourceType`); rock nodes give ore; grave nodes give corpses; trash heaps give
   scrap (the existing `ScrapPile`, made player-harvestable). Salvage drops on wrecks and on killed raiders.
-- The **smelter** as the first placeable building (ore + wood → scrap over time), reusing the caravan's placement
-  ghost (`WorkstationPlacementSystem`, `PlayerWorkstationPlacement`). Without it, ore just piles up.
+- The **smelter** as the first placeable building (ore + wood → scrap over time, fed through its hopper, OS-D11/12), placed
+  through the new camp **build mode** (OS-D13/14), which grows out of the workstation placement ghost. Without it, ore just piles up.
 - Placeholder art: cubes and capsules are fine; real models are owner art.
 - The committed slice scene (OS-D10) is made here, so the new nodes have a home. Leads build prefabs and code;
   the director places them in the scene (leads never edit `.unity` files).
@@ -112,3 +122,8 @@ the expensive case in ledger entry 31).
 - Alone, there is not enough way to gather; the player needs to chop, dig and mine personally.
 - Spawning worked; the summon UI should become the unit bar (OS-D6) because the arsenal of unit types will grow.
 - To take on the rival's army, the camp must scale: buildings for processing and storage, as in normal RTS games.
+
+## 6. Build log
+
+- 2026-12-15: Phase 1 cut into two parallel tracks in `Specs/OpenWorldSlice_P1_Run.md` (ows1-res: resources + smelter;
+  ows1-build: camp build mode). OS-D11 to OS-D14 added from the owner's answers.
