@@ -2,7 +2,7 @@
 title: Open-world slice Phase 1 — resources in the world + camp build mode (run spec)
 created: 2026-12-15
 area: run
-status: "Ready to run 2026-12-15. Two tracks in parallel: ows1-res and ows1-build."
+status: "Built and merged to main 2026-12-15 on the owner's word (ows1-res, ows1-build; trunk e97a19f2). PlayMode: ows1-res 22/22, ows1-build 6/6 (run by the director; the broker has no PlayMode). Slice scene Assets/Scenes/OpenWorldSlice.unity committed and baked; awaiting the owner's play."
 ---
 
 # Open-world slice Phase 1 (run spec)

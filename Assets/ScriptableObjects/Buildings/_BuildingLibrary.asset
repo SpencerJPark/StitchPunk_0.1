@@ -13,4 +13,5 @@ MonoBehaviour:
   m_Name: _BuildingLibrary
   m_EditorClassIdentifier: 
   definitions:
+  - {fileID: 11400000, guid: c256d7aa7b208cd42baecc490bb5a6d3, type: 2}
   - {fileID: 11400000, guid: 28f3bc83bba4455db49359ab84a1f625, type: 2}

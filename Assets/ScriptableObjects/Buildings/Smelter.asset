@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09795ff1f6d04516b39f404813162760, type: 3}
+  m_Name: Smelter
+  m_EditorClassIdentifier: 
+  buildingId: smelter
+  displayName: Smelter
+  footprintCells: {x: 2, y: 2}
+  cost:
+  - resourceType: 1
+    amount: 10
+  - resourceType: 2
+    amount: 3
+  prefab: {fileID: 4429019327503819747, guid: 21063fcc1db343b191bc62c06e0c2fba, type: 3}
+  ghost: {fileID: 2818938012016855720, guid: 439954f5022c7014fa15f1290512911a, type: 3}

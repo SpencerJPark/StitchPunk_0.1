@@ -132,3 +132,12 @@ the expensive case in ledger entry 31).
   SmelterSystem with hopper tending; graves gatherable by minions. EditMode gate pass; PlayMode fixtures written, not yet run
   (broker refuses PlayMode). Director wires GatheringPrefabsAuthoring and the Smelter catalog entry.
 - 2026-12-15: ows1-build ready on `spec/ows1-build`: data-driven building catalog (`BuildingLibrarySO` -> blob + prefab buffer, placeholder `CampCrate` 1x1 / 1 wood), world-aligned 1 m camp grid with zone/occupancy/slope/obstruction validation, B-in-camp build mode (Build action map, preview, place + charge, R/wheel/B/Esc), ghost, grid overlay and HUD/zoom presenters. PlayMode fixtures written but not gated (broker has no PlayMode support yet); scene wiring left to the director.
+- 2026-12-15: both tracks merged to main on the owner's word (ows1-res then ows1-build, Systems.md and this log rebased by
+  hand; trunk e97a19f2). Director fixes: Burst BC1063 in `BuildPreviewSystem.TryGetGroundPoint` (the offline gate cannot see
+  Burst); `Grave.prefab` restructured so the root carries the Corpse node (a child node baked with a `Parent` and a local
+  position) and the headstone is its own `GraveHeadstone.prefab` that stays after digging. `Smelter` definition added
+  (2x2, 10 wood + 3 scrap, `Smelter_Ghost.prefab`), first in `_BuildingLibrary`. Slice scene `Assets/Scenes/OpenWorldSlice.unity`
+  + `SubScenes/OpenWorldSlice_Sub.unity`: built from TerrainWorld's managers with the generated terrain, trade-route caravans,
+  cutscene stages and ground decals removed; flat 180 m ground on layer 3, nav grid 180x180 with external cost regions off;
+  8 trees, a graveyard of 8 graves, 5 ore rocks, 3 trash heaps, a wrecked cart, the bandit camp and the rival station.
+  Baked check in Play: 27 nodes at world positions, Ore ledger row present, caravan linked and parked.
