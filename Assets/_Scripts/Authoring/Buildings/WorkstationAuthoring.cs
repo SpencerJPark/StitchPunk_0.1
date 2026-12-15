@@ -47,7 +47,7 @@ public class WorkstationAuthoring : MonoBehaviour
         public float buildSeconds;
     }
 
-    [BakingVersion("stitchpunk", 4)]
+    [BakingVersion("stitchpunk", 5)]
     public class Baker : Baker<WorkstationAuthoring>
     {
         public override void Bake(WorkstationAuthoring authoring)
@@ -119,6 +119,10 @@ public class WorkstationAuthoring : MonoBehaviour
             SetComponentEnabled<WorkstationPackUpRequest>(entity, false);
             AddComponent<WorkstationFurnaceToggleRequest>(entity);
             SetComponentEnabled<WorkstationFurnaceToggleRequest>(entity, false);
+            AddComponent<LightningRod>(entity);
+            SetComponentEnabled<LightningRod>(entity, false);
+            AddComponent<InstallLightningRodRequest>(entity);
+            SetComponentEnabled<InstallLightningRodRequest>(entity, false);
 
             AddComponent(entity, new Health
             {
