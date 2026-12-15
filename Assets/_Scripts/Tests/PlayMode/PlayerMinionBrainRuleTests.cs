@@ -211,6 +211,8 @@ namespace StitchPunk.Tests.PlayMode
             SystemHandle selfDefenceHandle = testWorld.GetOrCreateSystem<MinionSelfDefenceAwarenessSystem>();
             selfDefenceHandle.Update(testWorld.Unmanaged);
             testWorld.EntityManager.CompleteAllTrackedJobs();
+            // The system writes its fight-back option through the end-of-simulation ECB; play it back or nothing lands.
+            testWorld.GetExistingSystemManaged<EndSimulationEntityCommandBufferSystem>().Update();
         }
 
         private static Entity CreateMinion(EntityManager entityManager, float3 position)
