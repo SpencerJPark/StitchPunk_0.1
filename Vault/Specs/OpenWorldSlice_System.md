@@ -96,8 +96,9 @@ harvesting and build mode invisible). An E prompt and progress on nodes, nodes v
 hopper and output, a real build camera; OS-D17 seat controls, OS-D20 squad unlocks, OS-D22 number keys. Run spec:
 `OpenWorldSlice_P1b_Run.md`.
 
-**Phase 2. Unit bar (OS-D6).** Bottom bar, hold Space + wheel, remembered position, queue shown, the three existing
-zombie types (Zombie, Runner, Brute) with their costs; greyed out when unaffordable, the missing resource named.
+**Phase 2. Raise bar (OS-D23) and faster caravan exits (OS-D24).** The lever-booth bar on hold Space at the seat,
+the three existing zombie types (Zombie, Runner, Brute) with their costs, empty booths for what is not unlocked; instant
+raises; quicker walk-outs for the player and units. Run spec: `OpenWorldSlice_P2_Run.md`. Order markers (OS-D18) follow.
 
 **Phase 3. Buildings that scale the camp.** Batteries, wood store, scrap/ore store raising the caps while you are at that camp
 (OS-D15); break-down for a partial refund; what happens to buildings left behind (OS-D16); a building menu to choose
@@ -144,6 +145,25 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   Technical design: `Specs/ArrayShapes_System.md` (Cards shape sets; AS6 puts every camp building in one draw).
 - **OS-D22 Number keys flipped (owner 2026-12-15; controls proposal §5 item 4).** N switches to squad N, Ctrl+N assigns
   the selection to squad N, as in every RTS and `Design/Controls_Guide.md`.
+- **OS-D23 Raise bar = Corpse Craft lever booths (owner 2026-12-15; supersedes OS-D6's look and its queue).**
+  Reference: `Assets/_Vault/Tasks/References/350px-Game-Corpse_Craft-instructions.png`, top right panel.
+  - **Where and when:** only while mounted at a workstation (the caravan seat). **Space held** raises the bar from the
+    bottom edge of the screen; **releasing Space lowers it**. It slides, never pops.
+  - **The row:** one **booth** per unit type, side by side along the bottom. Each booth shows the unit standing in it,
+    its cost as resource bars or icons, and a **lever** on top. More booths than fit: the row **scrolls** (wheel while
+    open, plus arrow ends you can click). A slot with no unit yet is an **empty booth** (dim, no lever), so the row
+    reads as "more to find". The row always shows at least a screen's width of booths.
+  - **Raising:** click a booth: the **lever pulls** and the unit **leaves the caravan straight away**. No build timer and
+    no queue: the cost is paid on the click. Shift+click raises 5 if affordable. The new unit joins the active squad
+    (OS-D17).
+  - **Can't afford:** booth greyed, lever locked, the missing resource named under it ("Need 2 scrap").
+  - It **replaces the workstation menu's summon buttons**. The look starts in UI Toolkit with placeholder art; the lever
+    and booths may move to Rive later, without changing the data.
+- **OS-D24 Faster caravan exits (owner 2026-12-15).** Leaving the caravan must feel snappy, for the player and units:
+  - **Player:** on the ground within about 0.6 s of pressing E (today a 1.2 s walk + 0.45 s hop).
+  - **Units:** on the ground within about 0.8 s of the lever pull. Units raised in a row leave **back to back** (one
+    every ~0.3 s), not one whole exit sequence at a time. The smoke-burst style keeps its look but stops blocking the next
+    unit.
 
 ## 5. Owner playtest notes (2026-12-15)
 
