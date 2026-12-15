@@ -45,6 +45,11 @@ public partial struct WeatherBlendSystem : ISystem
                 gustiness = preset.gustiness,
                 cloudCover = preset.cloudCover,
                 cloudSpeed = preset.cloudSpeed,
+                rain01 = preset.rain01,
+                lightningMinSeconds = preset.lightningMinSeconds,
+                lightningMaxSeconds = preset.lightningMaxSeconds,
+                ambientScale = preset.ambientScale,
+                saturation = preset.saturation,
             };
 
             RefRW<WeatherBlend> startedBlend = SystemAPI.GetComponentRW<WeatherBlend>(weatherEntity);
@@ -53,21 +58,30 @@ public partial struct WeatherBlendSystem : ISystem
             startedBlend.ValueRW.elapsedSeconds = 0f;
             startedBlend.ValueRW.durationSeconds = math.max(request.ValueRO.blendSeconds, 0f);
             blendJustStarted = true;
+
+            if (SystemAPI.HasComponent<WeatherSchedule>(weatherEntity))
+                SystemAPI.GetComponentRW<WeatherSchedule>(weatherEntity).ValueRW.currentPreset = request.ValueRO.preset;
         }
 
         RefRW<WeatherBlend> blend = SystemAPI.GetComponentRW<WeatherBlend>(weatherEntity);
         RefRW<WeatherState> weatherState = SystemAPI.GetComponentRW<WeatherState>(weatherEntity);
 
+        float liveWetness01 = weatherState.ValueRO.wetness01;
+
         if (blend.ValueRO.durationSeconds <= 0f)
         {
             if (blendJustStarted)
+            {
                 weatherState.ValueRW = blend.ValueRO.target;
+                weatherState.ValueRW.wetness01 = liveWetness01;
+            }
             return;
         }
 
         blend.ValueRW.elapsedSeconds += SystemAPI.Time.DeltaTime;
         float blendFraction = math.saturate(blend.ValueRO.elapsedSeconds / blend.ValueRO.durationSeconds);
         weatherState.ValueRW = LerpWeather(blend.ValueRO.from, blend.ValueRO.target, blendFraction);
+        weatherState.ValueRW.wetness01 = liveWetness01;
 
         if (blendFraction >= 1f)
             blend.ValueRW.durationSeconds = 0f;
@@ -88,6 +102,12 @@ public partial struct WeatherBlendSystem : ISystem
             gustiness = math.lerp(from.gustiness, target.gustiness, blendFraction),
             cloudCover = math.lerp(from.cloudCover, target.cloudCover, blendFraction),
             cloudSpeed = math.lerp(from.cloudSpeed, target.cloudSpeed, blendFraction),
+            rain01 = math.lerp(from.rain01, target.rain01, blendFraction),
+            // A half-blended lightning interval means nothing, so it snaps to the target.
+            lightningMinSeconds = target.lightningMinSeconds,
+            lightningMaxSeconds = target.lightningMaxSeconds,
+            ambientScale = math.lerp(from.ambientScale, target.ambientScale, blendFraction),
+            saturation = math.lerp(from.saturation, target.saturation, blendFraction),
         };
     }
 }

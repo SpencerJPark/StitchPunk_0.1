@@ -9,6 +9,7 @@ public class WeatherShaderBridge : MonoBehaviour
 {
     static readonly int WindPropertyId = Shader.PropertyToID("_StitchWind");
     static readonly int WindNoisePropertyId = Shader.PropertyToID("_StitchWindNoise");
+    static readonly int WetnessPropertyId = Shader.PropertyToID("_StitchWetness");
 
     [Header("Wind noise (always from here)")]
     public float windNoiseMetresPerCell = 12f;
@@ -40,6 +41,7 @@ public class WeatherShaderBridge : MonoBehaviour
     {
         Shader.SetGlobalVector(WindPropertyId, Vector4.zero);
         Shader.SetGlobalVector(WindNoisePropertyId, Vector4.zero);
+        Shader.SetGlobalVector(WetnessPropertyId, Vector4.zero);
         TerrainGradeApplier.WeatherCloudScale = Vector2.one;
         queriedWorld = null;
     }
@@ -50,9 +52,11 @@ public class WeatherShaderBridge : MonoBehaviour
         float windStrength;
         float gustiness;
         float2 cloudScale = new float2(1f, 1f);
+        float wetness01 = 0f;
 
         if (TryReadWeatherState(out WeatherState weatherState))
         {
+            wetness01 = weatherState.wetness01;
             windDirection = weatherState.windDirection;
             windStrength = weatherState.windStrength;
             gustiness = weatherState.gustiness;
@@ -80,6 +84,7 @@ public class WeatherShaderBridge : MonoBehaviour
 
         Shader.SetGlobalVector(WindPropertyId, new Vector4(normalisedDirection.x, normalisedDirection.y, windStrength, gustiness));
         Shader.SetGlobalVector(WindNoisePropertyId, new Vector4(windNoiseMetresPerCell, windNoiseScrollMetresPerSecond, windFramesPerSecond, 0f));
+        Shader.SetGlobalVector(WetnessPropertyId, new Vector4(wetness01, 0f, 0f, 0f));
         TerrainGradeApplier.WeatherCloudScale = new Vector2(cloudScale.x, cloudScale.y);
     }
 

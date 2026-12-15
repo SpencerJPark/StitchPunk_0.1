@@ -402,7 +402,7 @@ public static class GrassWorldSetup
     static WeatherLibrarySO EnsureWeatherLibrary(StringBuilder report)
     {
         WeatherLibrarySO library = AssetDatabase.LoadAssetAtPath<WeatherLibrarySO>(WeatherLibraryPath);
-        if (library != null && library.presets != null && library.presets.Length == 4) return library;
+        if (library != null && library.presets != null && library.presets.Length >= System.Enum.GetValues(typeof(WeatherPresetType)).Length) return library;
 
         GrassSandboxSceneBuilder.EnsureFolder(WeatherFolder);
         WeatherPresetSO[] presets =
@@ -411,6 +411,7 @@ public static class GrassWorldSetup
             EnsureWeatherPreset(WeatherPresetType.Breezy, 20f, 0.35f, 0.5f, 1f, 1f),
             EnsureWeatherPreset(WeatherPresetType.Overcast, 35f, 0.3f, 0.4f, 1.8f, 1.2f),
             EnsureWeatherPreset(WeatherPresetType.Storm, 60f, 0.9f, 0.9f, 2.5f, 3f),
+            EnsureWeatherPreset(WeatherPresetType.Rain, 45f, 0.45f, 0.4f, 1.6f, 1.2f),
         };
         if (library == null)
         {
@@ -424,7 +425,7 @@ public static class GrassWorldSetup
             EditorUtility.SetDirty(library);
         }
         AssetDatabase.SaveAssets();
-        report.AppendLine("created weather library with Calm, Breezy, Overcast and Storm (starting values, tune them in " + WeatherFolder + ")");
+        report.AppendLine("created weather library with Calm, Breezy, Overcast, Storm and Rain (starting values, tune them in " + WeatherFolder + ")");
         return library;
     }
 
@@ -441,8 +442,24 @@ public static class GrassWorldSetup
         preset.gustiness = gustiness;
         preset.cloudCover = cloudCover;
         preset.cloudSpeed = cloudSpeed;
+        ApplyStartingLook(preset);
         AssetDatabase.CreateAsset(preset, presetPath);
         return preset;
+    }
+
+    // Weather_System.md 3.1 table: the old WorldAtmosphereDriver looks, now preset values. Only applied when the menu creates an asset.
+    static void ApplyStartingLook(WeatherPresetSO preset)
+    {
+        switch (preset.type)
+        {
+            case WeatherPresetType.Breezy: preset.saturation = 0.95f; break;
+            case WeatherPresetType.Overcast: preset.ambientScale = 1.15f; preset.saturation = 0.75f; break;
+            case WeatherPresetType.Rain: preset.rain01 = 0.55f; preset.ambientScale = 0.85f; preset.saturation = 0.65f; break;
+            case WeatherPresetType.Storm:
+                preset.rain01 = 1f; preset.lightningMinSeconds = 4f; preset.lightningMaxSeconds = 11f;
+                preset.ambientScale = 0.7f; preset.saturation = 0.55f;
+                break;
+        }
     }
 
     static List<Vector2Int> TileCoordinatesOfWorld(Scene worldScene)
