@@ -6,7 +6,7 @@ using Unity.Transforms;
 
 // Decides where each NPC caravan goes next and when it leaves (TravellingCaravans_System.md): a parked wagon whose
 // stay is over reserves a bay in another stop zone and routes to it over the road graph; a wagon that has reached
-// its bay parks. At dusk a wagon on the road turns for the nearest camp.
+// its bay parks. An enabled CaravanItineraryOverride replaces the next-zone pick once. At dusk a wagon on the road turns for the nearest camp.
 [BurstCompile]
 [UpdateInGroup(typeof(TravellingCaravanSystemGroup))]
 [UpdateAfter(typeof(CaravanCrewSystem))]
@@ -66,6 +66,7 @@ public partial struct CaravanItinerarySystem : ISystem
 
         // Only this system writes bays, so the lookup waits for no job.
         BufferLookup<CaravanStopBay> bayLookup = SystemAPI.GetBufferLookup<CaravanStopBay>(false);
+        ComponentLookup<CaravanItineraryOverride> itineraryOverrideLookup = SystemAPI.GetComponentLookup<CaravanItineraryOverride>(false);
         NativeList<DrivingChange> drivingChanges = new NativeList<DrivingChange>(4, Allocator.Temp);
         NativeList<float3> routePoints = new NativeList<float3>(256, Allocator.Temp);
 
@@ -99,7 +100,17 @@ public partial struct CaravanItinerarySystem : ISystem
                         break;
                     }
 
-                    int zoneRowIndex = PickNextZone(in stopZones, ref bayLookup, ref wagon, caravanPosition, isNight);
+                    int zoneRowIndex = -1;
+                    bool isOverridden = false;
+                    if (itineraryOverrideLookup.HasComponent(caravanEntity) && itineraryOverrideLookup.IsComponentEnabled(caravanEntity))
+                    {
+                        zoneRowIndex = RowIndexOfZone(in stopZones, itineraryOverrideLookup[caravanEntity].destinationZone);
+                        if (zoneRowIndex >= 0 && stopZones[zoneRowIndex].zone == wagon.occupiedZone) zoneRowIndex = -1;
+                        // A zone it cannot use is dropped; a stop zone that is merely full or unreachable is waited for.
+                        if (zoneRowIndex >= 0) isOverridden = true;
+                        else itineraryOverrideLookup.SetComponentEnabled(caravanEntity, false);
+                    }
+                    if (!isOverridden) zoneRowIndex = PickNextZone(in stopZones, ref bayLookup, ref wagon, caravanPosition, isNight);
                     if (zoneRowIndex < 0 || !TryPlanLeg(stopZones[zoneRowIndex], ref bayLookup, ref wagon, caravanEntity,
                             caravanPosition, hasRoadGraph, roadGraphSingleton, ref routePoints, out int roadPointCount))
                     {
@@ -107,6 +118,7 @@ public partial struct CaravanItinerarySystem : ISystem
                         break;
                     }
 
+                    if (isOverridden) itineraryOverrideLookup.SetComponentEnabled(caravanEntity, false);
                     WriteRoute(routeWaypoints, in routePoints, roadPointCount);
                     routeProgress.ValueRW = default;
                     ReleaseBay(ref bayLookup, wagon.occupiedZone, wagon.occupiedBayIndex, caravanEntity);
@@ -354,6 +366,15 @@ public partial struct CaravanItinerarySystem : ISystem
         {
             routeWaypoints.Add(new CaravanRouteWaypoint { position = routePoints[pointIndex], isOnRoad = pointIndex < roadPointCount });
         }
+    }
+
+    private static int RowIndexOfZone(in NativeList<StopZoneRow> stopZones, Entity zone)
+    {
+        for (int rowIndex = 0; rowIndex < stopZones.Length; rowIndex++)
+        {
+            if (stopZones[rowIndex].zone == zone) return rowIndex;
+        }
+        return -1;
     }
 
     private static CaravanStopZoneKind KindOf(in NativeList<StopZoneRow> stopZones, Entity zone)

@@ -5,7 +5,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Builds the git-ignored 11 x 11 big world with a coast falloff on three sides and a horizon ridge on the fourth, then adds the sea and backdrop objects.
+// Builds the git-ignored 11 x 11 big world with a coast falloff on three sides and a horizon ridge on the fourth, then adds the sea and backdrop objects, then the travelling caravans.
 public static class BigWorldBuilder
 {
     public const int TilesPerSide = 11;
@@ -19,6 +19,8 @@ public static class BigWorldBuilder
     public const float RidgeWallWidthMetres = 40f;
     public const float BackdropDistanceMetres = 300f;
     public const string WorldEdgeObjectName = "WorldEdge";
+    // This assembly cannot reference the caravan setup, so it is run through its menu item.
+    public const string TravellingCaravansMenuPath = "Stitch Punk/Content/Add Travelling Caravans To Open World";
 
     const float TileSizeMetres = 100f;
     const float SeaLevelSampleSpacingMetres = 10f;
@@ -66,7 +68,17 @@ public static class BigWorldBuilder
         {
             TerrainRandomWorldBuilder.ShapeProfileBeforeRecipe = null;
         }
-        if (report != null && report.StartsWith("World built")) report += " | " + AddWorldEdgeToOpenBigWorld();
+        if (report != null && report.StartsWith("World built"))
+        {
+            string edgeReport = AddWorldEdgeToOpenBigWorld();
+            report += " | " + edgeReport;
+            if (edgeReport.StartsWith("World edge added"))
+            {
+                bool ranCaravanSetup = EditorApplication.ExecuteMenuItem(TravellingCaravansMenuPath);
+                report += ranCaravanSetup ? " | travelling caravans: see the [TravellingCaravans] log line"
+                    : " | travelling caravans NOT added: menu " + TravellingCaravansMenuPath + " not found";
+            }
+        }
         return report;
     }
 

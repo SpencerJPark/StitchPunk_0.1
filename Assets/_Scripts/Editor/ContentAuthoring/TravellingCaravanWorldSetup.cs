@@ -31,6 +31,8 @@ namespace StitchPunk.Editor.ContentAuthoring
         const float BuildingClearOfRoadsMetres = 16f;
 
         static readonly List<Vector3> roadPointsToKeepClearOf = new List<Vector3>();
+        static bool zoneGuardActive;
+        static CaravanSafeLandRect zoneGuardRect;
         const float BuildingClearOfPlayerCaravanMetres = 30f;
         static readonly List<Vector3> playerCaravanPointsToKeepClearOf = new List<Vector3>();
 
@@ -75,13 +77,23 @@ namespace StitchPunk.Editor.ContentAuthoring
             if (caravanPrefab == null) return "Refused: " + TravellerCaravanPrefabPath + " is missing.";
 
             SampleRoadPoints(roads);
-            List<ZoneSite> zoneSites = PickZoneSites(roads);
-            if (zoneSites.Count < 2) return "Refused: the roads are too short for two stop zones " + MinimumZoneSeparationMetres + " m apart.";
 
             // Made before the subscene opens: a wagon instantiated in the same step that first saves its prefab lands at the origin.
             foreach (CaravanCrewKind crewKind in CrewKindsInBayOrder) EnsureCaravanPrefabOfKind(crewKind, caravanPrefab);
 
             Scene subScene = EditorSceneManager.OpenScene(subScenePath, OpenSceneMode.Additive);
+            bool keepOnLand = TryReadSafeLand(subScene, out CaravanSafeLandRect safeLand);
+            zoneGuardActive = keepOnLand;
+            zoneGuardRect = safeLand;
+            List<ZoneSite> zoneSites = PickZoneSites(roads);
+            zoneGuardActive = false;
+            if (zoneSites.Count < 2)
+            {
+                EditorSceneManager.CloseScene(subScene, true);
+                return "Refused: the roads are too short for two stop zones " + MinimumZoneSeparationMetres + " m apart"
+                    + (keepOnLand ? " on land inside the world edge" : "") + ".";
+            }
+
             foreach (GameObject rootObject in subScene.GetRootGameObjects())
             {
                 if (rootObject.name == RootName) Object.DestroyImmediate(rootObject);
@@ -100,6 +112,22 @@ namespace StitchPunk.Editor.ContentAuthoring
             TerrainRoadGraphAuthoring roadGraph = FindInScene<TerrainRoadGraphAuthoring>(subScene);
             if (roadGraph == null) roadGraph = CreateChild(root, "RoadGraph", Vector3.zero).AddComponent<TerrainRoadGraphAuthoring>();
             int capturedRoadCount = roadGraph.CaptureRoadsFromLoadedScenes();
+            int keptStretchCount = 0;
+            if (keepOnLand)
+            {
+                // An empty list would make the baker read every road at bake time, sea included.
+                List<Vector3[]> runsInside = new List<Vector3[]>();
+                foreach (CapturedRoadPolyline captured in roadGraph.capturedRoadPolylines)
+                    CaravanWorldEdgeGuard.AppendRunsInside(captured.points, safeLand, runsInside);
+                if (runsInside.Count == 0)
+                {
+                    EditorSceneManager.CloseScene(subScene, true);
+                    return "Refused: no road stretch lies on land inside the world edge.";
+                }
+                roadGraph.capturedRoadPolylines.Clear();
+                foreach (Vector3[] run in runsInside) roadGraph.capturedRoadPolylines.Add(new CapturedRoadPolyline { points = run });
+                keptStretchCount = runsInside.Count;
+            }
             EditorUtility.SetDirty(roadGraph);
 
             CreateChild(root, "Settings", Vector3.zero).AddComponent<TravellingCaravanSettingsAuthoring>();
@@ -140,7 +168,8 @@ namespace StitchPunk.Editor.ContentAuthoring
             bool addedShopPanel = AddShopPanelToMainScene(mainScene);
 
             return "Added to " + subScenePath + ": road graph from " + capturedRoadCount + " roads, " + zoneSites.Count + " stop zones ("
-                + campCount + " camps), " + placedCaravans + " caravans" + (addedClock ? ", and a world clock (there was none)" : "")
+                + campCount + " camps), " + placedCaravans + " caravans"
+                + (keepOnLand ? ", kept on land inside the world edge (" + keptStretchCount + " road stretches)" : "") + (addedClock ? ", and a world clock (there was none)" : "")
                 + (addedShopPanel ? ", and the wagon panel in " + mainScene.path : "") + ".";
         }
 
@@ -208,10 +237,48 @@ namespace StitchPunk.Editor.ContentAuthoring
             return chosen;
         }
 
+        // Mirrors the baker's world bounds. The coast and ridge widths are the big world builder's, the only world with an edge.
+        static bool TryReadSafeLand(Scene subScene, out CaravanSafeLandRect safeLand)
+        {
+            safeLand = default;
+            TerrainWorldAuthoring worldAuthoring = FindInScene<TerrainWorldAuthoring>(subScene);
+            if (worldAuthoring == null || !worldAuthoring.bakesWorldEdge) return false;
+
+            HashSet<Vector2Int> seenCoordinates = new HashSet<Vector2Int>();
+            Vector2Int minCoordinate = new Vector2Int(int.MaxValue, int.MaxValue);
+            Vector2Int maxCoordinate = new Vector2Int(int.MinValue, int.MinValue);
+            foreach (TerrainTileSceneRef tile in worldAuthoring.tiles)
+            {
+                if (!new Unity.Entities.Hash128(tile.sceneGuid ?? string.Empty).IsValid) continue;
+                if (!seenCoordinates.Add(tile.coordinate)) continue;
+                minCoordinate = Vector2Int.Min(minCoordinate, tile.coordinate);
+                maxCoordinate = Vector2Int.Max(maxCoordinate, tile.coordinate);
+            }
+            if (seenCoordinates.Count == 0) return false;
+
+            const float TileSizeMetres = 100f;
+            Unity.Mathematics.float2 landMin = new Unity.Mathematics.float2(minCoordinate.x * TileSizeMetres - TileSizeMetres * 0.5f, minCoordinate.y * TileSizeMetres - TileSizeMetres * 0.5f);
+            Unity.Mathematics.float2 landMax = new Unity.Mathematics.float2(maxCoordinate.x * TileSizeMetres + TileSizeMetres * 0.5f, maxCoordinate.y * TileSizeMetres + TileSizeMetres * 0.5f);
+            byte seaEdges = 0;
+            if (worldAuthoring.seaOnSouthEdge) seaEdges |= TerrainWorldEdges.South;
+            if (worldAuthoring.seaOnEastEdge) seaEdges |= TerrainWorldEdges.East;
+            if (worldAuthoring.seaOnWestEdge) seaEdges |= TerrainWorldEdges.West;
+            if (worldAuthoring.seaOnNorthEdge) seaEdges |= TerrainWorldEdges.North;
+            byte horizonEdge = worldAuthoring.horizonOnNorthEdge ? TerrainWorldEdges.North : (byte)0;
+            safeLand = CaravanWorldEdgeGuard.SafeLandRect(landMin, landMax, seaEdges, horizonEdge,
+                CaravanWorldEdgeGuard.BigWorldCoastWidthMetres, CaravanWorldEdgeGuard.BigWorldRidgeDepthMetres, CaravanWorldEdgeGuard.ZoneClearOfEdgeMetres);
+            return true;
+        }
+
         static bool TrySiteOnRoad(TerrainRoad road, float fraction, CaravanStopZoneKind kind, out ZoneSite site)
         {
             // SplineContainer.EvaluatePosition is already world space (Terrain.md).
             Vector3 roadPoint = (Vector3)road.Container.EvaluatePosition(0, fraction);
+            if (zoneGuardActive && !zoneGuardRect.Contains(roadPoint))
+            {
+                site = default;
+                return false;
+            }
             Vector3 roadTangent = (Vector3)road.Container.EvaluateTangent(0, fraction);
             roadTangent.y = 0f;
             site = new ZoneSite { roadPoint = roadPoint, roadDirection = roadTangent.normalized, kind = kind };
