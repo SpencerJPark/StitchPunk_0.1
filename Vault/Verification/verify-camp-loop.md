@@ -98,7 +98,7 @@ Every on-screen item below is unverified. The old ticks were for the deleted `Ca
 - [ ] At 0 HP the caravan breaks (`CaravanBroken` on, slumped body, broken smoke) and **no lose screen appears** (CV-D13, PC-D4). `Health.healthAmount` stays at 0, never negative. The raiders then attack you and your minions like any bandit.
 - [ ] While the caravan is broken, or while no station exists (driving off does not count: the caravan is still your station), no new raid comes. Repair it with wood and the countdown resumes.
 - [ ] Dead raiders can be field-revived or hauled for Bodies, like camp bandits.
-- [ ] Not saved: after a load the raid countdown restarts from `firstRaidDelaySeconds`.
+- [ ] Saved (pbc-cl8): see "Rival payoff, ruin and saved raids" below.
 
 **Rival engineer (Phase 7)** (code proven by fixtures, see the spec's §13; the checks below are unplayed. Owner first: the rival station, its zombie type and an engineer unit must be placed, and two of them need assets that do not exist yet.)
 - [ ] **Needs placing:** in the subscene that holds the caravan, add a GameObject with `RivalWorkstationAuthoring`, a placeholder mesh and a physics collider (the right-click order ray must hit it), about 60 m or more from where you post up. Its `zombieUnitType` (default `MaleRotter`) must be in `_UnitLibrary` with a brain that has an attack. For a quick test set `firstWaveDelaySeconds` to 10, `secondsBetweenWaves` to 30 and `startingBudget` to 6.
@@ -107,8 +107,16 @@ Every on-screen item below is unverified. The old ticks were for the deleted `Ca
 - [ ] The budget limits waves: in the Entities window, the rival station's `RivalWorkstation.budget` drops by `zombieCost` per zombie and climbs back at `budgetPerSecond` up to `budgetCap`. With the budget short, a wave sends fewer zombies; with nothing left, the wave waits (`secondsUntilNextWave` sits at 0) and goes out as soon as one zombie is affordable.
 - [ ] While the caravan is broken, or no station exists, no rival wave comes (the budget still refills).
 - [ ] Select minions, right-click the rival station: they attack it (console `[MinionOrder] Unit … -> Attack …`) and its `Health.healthAmount` goes down. Right-clicking your own caravan does not order an attack.
-- [ ] At 0 HP the rival station sends no more waves, and nothing else happens to it (no ruin visual, no lose screen, no reward; see Known gaps). With AI logging on, the engineer logs `[RivalEngineer] Entity … lost its station: flee 1` or `flee 0`. A coward runs from you; a brave one walks to you and attacks. Either can be killed. Neither walks back to the ruin.
-- [ ] Not saved: after a load the rival's budget, countdown and the engineer's choice reset to their baked values.
+- [ ] At 0 HP the rival station sends no more waves (the reward and ruin are checked in the next section; no lose screen). With AI logging on, the engineer logs `[RivalEngineer] Entity … lost its station: flee 1` or `flee 0`. A coward runs from you; a brave one walks to you and attacks. Either can be killed. Neither walks back to the ruin.
+- [ ] Saved (pbc-cl8): see the next section.
+
+**Rival payoff, ruin and saved raids (pbc-cl8)** (code proven by fixtures `RivalStationPayoffSystemTests` and `RaidAndRivalSaveRoundTripTests`, see the spec's §13; unplayed. Owner first: **rebake**, since `RivalWorkstationAuthoring` went to baker version 2; the director sets a placeholder prefab in the station's new `ruinPrefab` field.)
+- [ ] **Reward:** note your ledger (HUD, or the ledger holder's `ResourceStack` in the Entities window: the caravan once linked, else the Player). Read the rival station's `RivalWorkstation.budget` just before its last hit. When it reaches 0 HP, ScrapMetal goes up by that budget rounded down and Corpse by `corpseReward` (default 2), once. `RivalStationPayoff.rewardPaid` turns 1. Keep hitting the station or wait a minute: nothing more is paid.
+- [ ] **Ruin:** at the same moment one copy of `ruinPrefab` appears at the station's position and facing (`RivalStationPayoff.ruinSpawned` 1, `spawnedRuin` set). Only one, however long you wait. The station's own mesh stays (see Known gaps). With `ruinPrefab` empty nothing appears and the reward is still paid.
+- [ ] **Raid saved:** with a `RaidScheduleAuthoring` placed and the caravan posted up, wait until the raid countdown is partway (Entities window, `RaidSchedule.secondsUntilNextRaid`, say 40 left), press **F5** (quicksave), wait 20 s, press **F9** (quickload): the countdown is back near 40 and `wavesLaunched` is what it was, and the next wave comes from the side it would have (the side steps with `wavesLaunched`). Raiders already walking are not saved.
+- [ ] **Rival saved:** with the rival standing, note `RivalWorkstation.budget`, `secondsUntilNextWave`, `wavesLaunched` and its `Health.healthAmount` after some damage; F5, wait, F9: all four come back.
+- [ ] **Fallen rival saved:** destroy the rival, note the ledger and the engineer's choice (the AI log line `flee 1` / `flee 0`), F5. Quit to title, Continue: the station is at 0 HP, sends no waves, the ruin is there again (one), the ledger is not paid a second time, and the engineer keeps its choice (flees or fights, does not walk home).
+- [ ] **Load back to before the fall:** F5 with the rival standing, destroy it (ruin appears, reward paid), F9: the station is standing with its saved HP, the ruin is gone, the ledger is back to the saved amounts, and destroying it again pays and lays the ruin again.
 
 ## Feel questions (your call)
 
@@ -119,7 +127,8 @@ Every on-screen item below is unverified. The old ticks were for the deleted `Ca
 ## Known gaps (by design or deferred)
 
 - Raids (Phase 6) and the rival engineer (Phase 7) are built in code but not placed in any scene.
-- Destroying the rival station gives no reward, leaves no ruin, and the engineer cannot be recruited: the specs do not say, so nothing was built (owner question).
+- Destroying the rival station pays ScrapMetal and Corpse and leaves a ruin (Q-RW, pbc-cl8); the engineer cannot be recruited (owner: no recruit). The station's own mesh is not hidden when the ruin appears; the ruin sits on top of it until art decides otherwise.
+- Saved raid and rival state (pbc-cl8) covers the countdowns, budget, station HP, reward-paid flag and the engineer's choice. Raiders and rival zombies already walking are not saved, the engineer's own death is not saved (a killed engineer is back after quitting to title), and an engineer that broke off does not get its `GuardPost` leash back after a quickload to before the fall.
 - Player knockout is gone, replaced by hearts and death (PC-D4, commit 37f8f4b9).
 - No TerrainWorld camp, scrap pile or caravan placed yet (see Before you start).
 - Workstation state save: no `IPersist` component on any workstation type was found in `Assets/_Scripts` (the `IPersist` types live in Player, Population, Resource and Save components). The old "workstation not saved" line is treated as unconfirmed, so check by saving and loading.
