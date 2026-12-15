@@ -17,6 +17,8 @@ public static class WorldMoodUtil
 
     // Convenience: fetch the WorldMood singleton from the system's world and apply idempotently.
     // Returns true if the value changed (no structural change; no write when unchanged).
+    // Not from a system's OnUpdate: GetEntityQuery there builds a query every call and Entities warns. A system
+    // reads the singleton through SystemAPI and calls the overload above.
     public static bool Set(ref SystemState state, WorldMoodState desired)
     {
         EntityQuery query = state.GetEntityQuery(ComponentType.ReadWrite<WorldMood>());

@@ -58,6 +58,11 @@ public partial struct WorldMoodSystem : ISystem
             ? WorldMoodState.Combat
             : tension ? WorldMoodState.Tension : WorldMoodState.Explore;
 
-        WorldMoodUtil.Set(ref state, desired);
+        // Through SystemAPI, whose query is built at OnCreate; WorldMoodUtil.Set(ref state, ...) built one every
+        // frame and Entities warned "creates a query during OnUpdate".
+        if (!SystemAPI.TryGetSingleton(out WorldMood mood))
+            return;
+        if (WorldMoodUtil.Set(ref mood, desired))
+            SystemAPI.SetSingleton(mood);
     }
 }

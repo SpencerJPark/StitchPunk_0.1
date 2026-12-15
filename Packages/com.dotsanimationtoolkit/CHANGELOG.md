@@ -8,6 +8,15 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.77.2] — A merged actor's stripped billboard node leaves the billboard list
+
+### Fixed
+- When a merged body hangs straight from its actor, the objects between them are stripped, and a billboard root
+  on one of them pointed at an entity the game never gets. It did nothing at runtime, but live baking logged
+  `PatchEntities ... guid-to-patch-to does not exist` for it on every bake pass. `MergedPieceStripBakingSystem`
+  now drops those roots from the actor's `BillboardRootElement` buffer. Parts that named the root get the same
+  fallback as before (`BillboardApi.TryGetFrame` returns false and the identity frame).
+
 ## [0.77.1] — A head no longer drops to the feet between sample ticks
 
 ### Fixed

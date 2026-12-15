@@ -20,6 +20,11 @@ namespace DotsAnimationToolkit.Authoring
     // pass to survive that system rewriting Parent from the stripped prefab parent.
     // Direct EntityManager calls are fine here: baking systems run on the main thread and the lists below are
     // copied out first so no buffer handle is held across a structural change.
+    // A billboard root whose node is stripped is dropped from the actor's buffer. The node never reaches the output
+    // world, so the entry did nothing (BillboardResolveSystem skips a node with no transform), and live baking warned
+    // "PatchEntities ... guid-to-patch-to does not exist" for it on every pass. Filtering in place is safe: the same
+    // ActorBaker writes both the strip list and the billboard buffer, so whenever the strip list changes the buffer
+    // has just been rewritten in full.
     [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
     [UpdateInGroup(typeof(BakingSystemGroup))]
     public partial class MergedPieceStripBakingSystem : SystemBase
@@ -82,6 +87,11 @@ namespace DotsAnimationToolkit.Authoring
                 EntityManager.AddComponent<MergedPieceStripTagged>(piece);
             }
 
+            for (int actorIndex = 0; actorIndex < stripActors.Length; actorIndex++)
+            {
+                DropBillboardRootsOnStrippedNodes(stripActors[actorIndex]);
+            }
+
             // Re-walk the actors so each link knows its actor; the buffers are re-read, not cached across the edits above.
             for (int actorIndex = 0; actorIndex < followerActors.Length; actorIndex++)
             {
@@ -135,6 +145,26 @@ namespace DotsAnimationToolkit.Authoring
                 for (int linkIndex = 0; linkIndex < actorLinks.Length; linkIndex++)
                 {
                     ReparentFollowerUnderMergedRoot(actor, actorLinks[linkIndex], followedBoneSlots[linkIndex]);
+                }
+            }
+        }
+
+        // Read after the tagging above, so a piece another system already marked BakingOnlyEntity counts too.
+        private void DropBillboardRootsOnStrippedNodes(Entity actor)
+        {
+            if (!EntityManager.HasBuffer<BillboardRootElement>(actor))
+            {
+                return;
+            }
+
+            DynamicBuffer<BillboardRootElement> rootElements = EntityManager.GetBuffer<BillboardRootElement>(actor);
+            // Backwards, so RemoveAt keeps the shallowest-first order BillboardResolveSystem relies on.
+            for (int rootIndex = rootElements.Length - 1; rootIndex >= 0; rootIndex--)
+            {
+                Entity node = rootElements[rootIndex].node;
+                if (EntityManager.Exists(node) && EntityManager.HasComponent<BakingOnlyEntity>(node))
+                {
+                    rootElements.RemoveAt(rootIndex);
                 }
             }
         }
