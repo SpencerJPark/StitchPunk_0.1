@@ -190,6 +190,8 @@ namespace StitchPunk.Tests.PlayMode
             BuildLibraries();
             entityManager.AddComponentData(entityManager.CreateEntity(), new BrainLibrary { blob = brainLibraryBlob });
             entityManager.AddComponentData(entityManager.CreateEntity(), new UnitDataLibrary { library = unitLibraryBlob });
+            // MinionSelfDefenceAwarenessSystem requires GameSceneTag; without it the system never runs and both tests pass or fail vacuously.
+            entityManager.CreateEntity(typeof(GameSceneTag));
             testWorld.GetOrCreateSystemManaged<EndSimulationEntityCommandBufferSystem>();
 
             attacker = entityManager.CreateEntity(typeof(LocalTransform), typeof(Dead));
@@ -211,7 +213,7 @@ namespace StitchPunk.Tests.PlayMode
             SystemHandle selfDefenceHandle = testWorld.GetOrCreateSystem<MinionSelfDefenceAwarenessSystem>();
             selfDefenceHandle.Update(testWorld.Unmanaged);
             testWorld.EntityManager.CompleteAllTrackedJobs();
-            // The system writes its fight-back option through the end-of-simulation ECB; play it back or nothing lands.
+            // Plays back the system's log commands; the fight-back option itself is written straight to the buffer.
             testWorld.GetExistingSystemManaged<EndSimulationEntityCommandBufferSystem>().Update();
         }
 
