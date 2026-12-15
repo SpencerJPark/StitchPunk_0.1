@@ -185,6 +185,13 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   switch and a separate burn rate: Low / Medium / High = 1 wood per 20 / 10 / 5 s, each 2 electricity. It starts ON at Low
   (a quarter of the old 5 s burn), so gathered wood visibly piles up. Turning it off keeps the chosen rate. Both are
   buttons in the station menu at the seat; the per-rate seconds are tuning on `WorkstationAuthoring`.
+- **OS-D28 Command highlights use the active squad's colour (owner 2026-12-15).** The quick-command wheel's hovered wedge and the
+  on-foot command ring take the active squad's colour, like the cursor and the drag circle (OS-D25), instead of a fixed teal/cyan.
+- **OS-D29 The cursor is the original note art, whitened (owner 2026-12-15).** The tintable cursor keeps the exact shape and
+  shading of `FollowNote1.png`, converted to white/grey so the squad tint reads true; the Phase 2b redraw changed the shape.
+- **OS-D30 Trees topple, then break into logs that zombies carry (owner 2026-12-15).** Chopping no longer shrinks a tree.
+  When a tree is chopped through, its top topples over and the stump stays; the fallen top then breaks into 2-3 logs (flat 2D
+  cards on the ground). Zombies (and the player) pick up a log and carry it to the caravan; each log is a share of the tree's wood.
 - **OS-Q6 Where gathered resources go, and how they move (open; owner 2026-12-15, needs its own design pass).**
   Gatherers deliver to the caravan today. Once a storage area is built it should probably take priority, the player may
   pick the destination, and loading between storage and the caravan needs a system ("how things transfer from one to
