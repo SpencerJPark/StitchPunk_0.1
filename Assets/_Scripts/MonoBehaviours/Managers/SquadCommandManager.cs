@@ -473,6 +473,24 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
 
     #region Gather
 
+    // Why a right-click on a resource node was refused; false when the node is gatherable or not a node.
+    public static bool TryGetGatherRefusal(EntityManager entityManager, Entity target, out string refusal)
+    {
+        refusal = null;
+        if (!entityManager.Exists(target) || !entityManager.HasComponent<ResourceNode>(target)) return false;
+        if (entityManager.HasComponent<CampLootLocked>(target))
+        {
+            refusal = "Locked until the camp is cleared";
+            return true;
+        }
+        if (entityManager.GetComponentData<ResourceNode>(target).remaining <= 0)
+        {
+            refusal = "Nothing left to gather here";
+            return true;
+        }
+        return false;
+    }
+
     public static bool IsGatherTarget(EntityManager entityManager, Entity target)
     {
         if (!entityManager.Exists(target)) return false;
