@@ -29,6 +29,11 @@ A row reads its frame count and layer size, plus a status:
 Right-click a row for **Rename** and **Delete**. Both act on the array asset
 itself.
 
+A flipbook also has a read mode, which says how its array is previewed:
+**Colour**, **Distance Field Layers**, **Distance Field Two Shapes** or
+**Data**. **Data** is for packed data such as
+masks or ids. It is linear and uncompressed, and it is previewed as stored.
+
 ## Opening an array: the contact sheet
 
 Opening a row shows its layers as a contact sheet, one thumbnail per frame,
@@ -106,6 +111,12 @@ Re-baking rewrites the same PNG in place, so its GUID and every reference to
 it stay put. The flipbook asset itself is written only by **Save** — a **●**
 marks unsaved changes, and switching flipbooks while it shows asks before
 discarding.
+
+### Arrays made by the Texture Packer
+
+An array made by a Texture Packer array recipe gets its flipbook asset from the
+packer, which writes it on every bake. Its frames are names only. To rename,
+reorder or re-bake, use the packer's **Arrays** mode, not this tab.
 
 ### Matching import settings
 

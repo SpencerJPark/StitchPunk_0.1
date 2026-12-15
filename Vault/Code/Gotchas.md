@@ -1089,3 +1089,9 @@ Error Pause is on in the owner's Editor, so any `Debug.LogError` pauses Play. Us
 
 ### The offline gate in a source-only worktree: junction the stage's `Library`, age the asmdefs, gate `game` (2026-12-15)
 `devloop gate` prints GATE UNAVAILABLE in a worktree with no `Library`. `mklink /J <worktree>\Library <stage>\Library` fixes that, but every checked-out `.asmdef` is newer than the harvested rsp, so it then says GATE STALE: `touch -d 2020-01-01` the worktree's asmdefs (content unchanged, git ignores mtime). A single-assembly gate compiles against the stage's prebuilt upstream DLLs, so a new field in Components reads as missing in Systems; run `gate game`, which chains fresh ref DLLs in dependency order. Remove the junction with `cmd /c rmdir`, never a recursive delete.
+
+### `worktree.py claim` refuses when the director already named the branch `spec/<id>` (2026-12-15)
+`claim` renames the current branch to `spec/<id>` and refuses if that branch exists, even when it is the branch you
+are on (the director created the worktree with its final name). Move to a temporary name first —
+`git branch -m spec/<id>-preclaim` — then claim; claim renames it back and binds the lead. Git Bash also mangles
+`mklink /J` (the `/J` becomes a path): create the `Library` junction from PowerShell.

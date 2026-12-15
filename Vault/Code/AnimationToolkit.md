@@ -1788,3 +1788,27 @@ Spec and numbers: `Verification/A115_MergedVatGroupsAndRagdoll_Spec.md` section 
 - Anything a host authored against a stripped object must be repointed in a baking system (the game does it for `VisualBillboard` and `FakeRagdollRig.visual`). Check the prefab for references to the object's file ids before ticking the box.
 - An off-screen actor (`AnimVisible` off) does not sample followed bones, but a VAT body keeps playing on the GPU. A second camera therefore shows a frozen head on a moving body. That is not a follower fault.
 - **0.77.0, same day:** a region is one texture with `tintMode`. Tinted Layers = three SDF layers (R, G, B, A outline) each with a per-instance tint, packed 8 bits a channel into one float (`PackedTintMath`, must match the unpack in `ToolkitRegionLayers.hlsl`; the graph properties and node are forced to single precision because half would lose the packing). Layered sheets import with sRGB off and uncompressed; mixing both modes in one sheet would draw the Texture Colours regions with the wrong gamma. Fill the padding between packed cells with solid first layer or small mips thin every piece at a distance.
+
+## Array recipes in the Texture Packer (Array Shapes AS1, 2026-12-15) — traps only
+
+User page: `Documentation~/texture-packer.md` "Arrays". Code: `Editor/TexturePacker/Arrays/`.
+
+- **Three sidebar modes, two documents.** `Images | Recipes | Arrays`, but Images is only the source browser: picking
+  Recipes or Arrays chooses what the canvas edits, Images keeps whichever was open. Entering Arrays snapshots the
+  single-recipe graph into a hidden `TexturePackRecipeAsset`; leaving restores it under `isRestoringGraph`, so unsaved
+  single-recipe work survives a trip to Arrays. `LoadRecipe` (the opener path) exits the array document first, or the
+  `SetMode(Recipes)` it ends with would restore the snapshot over the recipe it just loaded.
+- **The graph edits one slice through a scratch recipe.** `TextureArrayEditingSession` copies the selected slice into a
+  hidden `TexturePackRecipeAsset` and calls `LoadFromRecipe`; `IsLoadingSliceIntoGraph` is up while it does, and the
+  panel ignores `GraphChanged` then. The selected slice is tracked by `stableId`, never by list position, because the
+  `ListView` reorder mutates the list before `itemIndexChanged` fires.
+- **The profile owns the distance-field flag and the cell count** (1×1: each slice is its own field). Pack Output's
+  toggle is forced back after an edit in Arrays mode. Resolution on Pack Output is the array's.
+- **Importer settings are written on every array bake** (`TextureArrayRecipeBaker.ApplyImportPlan`), unlike the single
+  packer, which stamps them only on first bake: rows and columns change with the slice count. `maxTextureSize` is the
+  power of two covering the whole grid image, because the importer downsizes the grid before splitting it.
+- **The flipbook beside the array is names only** (`source = null` on every frame), so `FlipbookAsset.IsImportedArray`
+  is true and the Textures tab will not rebake or reorder it. The packer rewrites it on every bake.
+- **Slice names cannot contain `/`** (cuts are `slice/cut`) and are unique case-insensitively; a bad name blocks the
+  bake with a dialog and a footer message, never a default. `FlipbookReadMode.Data` (3) previews raw in
+  `FlipbookLayerThumbnailCache`, not as a distance field.

@@ -12,8 +12,8 @@ in place.
 
 ## What the tab gives you
 
-- **The sidebar has two modes, Images and Recipes,** switched by a pair of
-  toggles where a pane title would sit. **Images** lists every `Texture2D`
+- **The sidebar has three modes, Images, Recipes and Arrays,** switched by a
+  row of toggles where a pane title would sit. **Images** lists every `Texture2D`
   found under your project's Assets folder — nothing under a package is
   offered — each row a flat thumbnail, the texture's name, and its
   dimensions and folder as muted meta beside it, and a search field above the
@@ -96,5 +96,71 @@ in place.
   size at half the source cell or more. Sample the result with bilinear
   filtering and sharpen it in the shader around 0.5; a first bake sets the
   import settings for that (linear, Bilinear, mips, high-quality compression).
+
+---
+
+## Arrays: many packed slices in one texture array
+
+Pick **Arrays** in the sidebar to build a texture array where every slice is
+packed like a single recipe. **Images** stays available beside it, so you can
+still drag sources in. The sidebar lists your array recipes, with New, Save and
+Refresh in the header. Rename and delete work in place, as they do for Recipes;
+delete moves the asset to the OS trash. New asks for a name and a folder, and
+the output PNG defaults to `T_<name>_Array.png` beside the recipe. You can also
+make one from **Create ▸ DOTS Animation Toolkit ▸ Texture Array Recipe**.
+
+### The slice list
+
+Between the sidebar and the canvas, each slice is a row with a thumbnail, its
+name, and its layer index (#0, #1 …) — the number a shader reads.
+
+- Drag a row to reorder. Double-click the name, press F2, or right-click ▸
+  Rename to rename.
+- Right-click or use the header buttons to duplicate or delete. **+** adds an
+  empty slice.
+- Drop several images on the list and each becomes a slice, with R, G, B and A
+  wired straight through. If the array has no images yet, the first one you
+  drop sets the array's size.
+
+The canvas edits the selected slice's four channels, the same as a single
+recipe. Resolution on Pack Output is the array's, and every slice shares it.
+**Clear** empties the selected slice only.
+
+### The Array card
+
+Under the slice list: Profile, Colour space, Compression, Mipmaps, Filter,
+Wrap, Edge detail and Output (the PNG path, with a folder button). Edge detail
+(1×, 2×, 4×) only appears for the distance-field profiles.
+
+- **Colour** is sRGB and compressed.
+- **Distance field layers**, **Distance field two shapes** and **Data** are
+  linear and uncompressed, because block compression breaks packed channels.
+- You can change any default after picking a profile.
+- A distance-field profile bakes each slice as its own field. It never crosses
+  into another slice.
+
+### Names
+
+Every slice needs a name that is unique in the array, ignoring case, and has
+no "/". Cuts are addressed as slice/cut. An empty or duplicate name shows a red
+**name** badge on the row and a message under the list. Bake refuses until you
+fix it. It never picks a name for you.
+
+### Save and Bake
+
+**Save writes the recipe. Bake writes the texture.** Bake stacks every slice
+into one grid PNG and rewrites it in place, so the GUID stays and materials keep
+their reference. **Bake As** picks a new output path first.
+
+Every bake also writes the importer's array settings: rows and columns, colour
+space, compression, mips, filter, wrap and max size. Rows and columns change
+with the slice count. Hand edits to that importer are overwritten, so change the
+recipe instead.
+
+Bake also writes or refreshes `<ArrayFileName>_Flipbook.asset` beside the PNG.
+It holds the slice names in order and the profile as its read mode, so every
+picker that lists flipbook frames shows your slice names. If you reorder and
+re-bake, the layers renumber, and anything that refers to a slice by name
+follows it.
 
 ---
