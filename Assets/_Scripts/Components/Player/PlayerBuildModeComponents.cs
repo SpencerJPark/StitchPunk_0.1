@@ -18,6 +18,8 @@ public struct PlayerBuildMode : IComponentData, IEnableableComponent
     public int rotationQuarterTurns;
     public Entity campCaravan;
     public float3 campCentre;
+    // The seat build mode was opened from (Entity.Null = on foot). Leaving build mode returns to it (OS-D17).
+    public Entity enteredFromSeat;
 }
 
 // B pressed with a linked caravan: BuildModeControlSystem decides whether build mode opens.
@@ -31,7 +33,10 @@ public struct BuildCursorInput : IComponentData
     public bool hasRay;
 }
 
-public struct OnBuildPlaceInput : IComponentData, IEnableableComponent { }
+public struct OnBuildPlaceInput : IComponentData, IEnableableComponent
+{
+    public bool keepPlacing; // Shift held: stay in build mode with the same building
+}
 
 public struct OnBuildRotateInput : IComponentData, IEnableableComponent { }
 

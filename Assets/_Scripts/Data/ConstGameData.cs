@@ -841,6 +841,12 @@ public static class ConstGameData
         public const float TRADE_ORDERS_TOAST_SECONDS = 4f;
     }
 
+    public static class Seat
+    {
+        // Two presses of the same squad number inside this window jump the camera to that squad (mounted).
+        public const float SQUAD_DOUBLE_TAP_WINDOW_SECONDS = 0.35f;
+    }
+
     public static class Markers
     {
         // CommandTargetMarkerPresenter

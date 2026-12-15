@@ -9,6 +9,10 @@ public struct SquadMember : IComponentData
     public int squadIndex;
 }
 
+// Request entity: any gameplay system creates one to unlock one more squad (OS-D20, capped at 4).
+// SquadUnlockSystem consumes it. No trigger raises it yet; the debug resource menu does for testing.
+public struct SquadUnlockRequest : IComponentData { }
+
 // On the player.
 public struct PlayerSquadSettings : IComponentData
 {

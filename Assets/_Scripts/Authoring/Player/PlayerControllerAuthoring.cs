@@ -74,7 +74,7 @@ public class PlayerControllerAuthoring : MonoBehaviour
 
     [Header("Minion Groups")]
     [Tooltip("Number of group slots available at start (1–4). Upgrade system will write this at runtime.")]
-    [Range(1, 4)] public int startingGroupCount = 2;
+    [Range(1, 4)] public int startingGroupCount = 1; // OS-D20: one squad; SquadUnlockRequest adds more
 
     [Tooltip("On foot, quick commands only reach squad members within this distance (CampLoop CL-D7).")]
     public float onFootCommandRadius = 15f;

@@ -123,6 +123,13 @@ public struct PlayerMinionGroupsData : IComponentData
 {
     public int unlockedGroupCount;    // 1–4; future upgrade system writes this
     public int assignmentGroupIndex; // 0 = normal selection, 1–4 = assigning to this group
+    // Where each squad was last sent (move or hold at a point); a raised unit walks there (OS-D17).
+    // Bit (squadIndex - 1) of squadsWithOrderPointMask says the point is set. Read and write via SquadRules.
+    public float3 squadOneOrderPoint;
+    public float3 squadTwoOrderPoint;
+    public float3 squadThreeOrderPoint;
+    public float3 squadFourOrderPoint;
+    public int squadsWithOrderPointMask;
 }
 
 // One slot per unlocked group. Buffer index 0 = group 1, index 1 = group 2, etc.

@@ -433,7 +433,7 @@ MonoBehaviour:
   gunAssistHalfAngleDegrees: 12
   scopedMoveSpeedMultiplier: 0.35
   onFootOrderRange: 15
-  startingGroupCount: 2
+  startingGroupCount: 1
   onFootCommandRadius: 15
   groupOrderMarkers:
   - {fileID: 0}
