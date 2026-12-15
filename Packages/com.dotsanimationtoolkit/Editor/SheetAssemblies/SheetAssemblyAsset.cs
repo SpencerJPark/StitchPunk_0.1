@@ -24,6 +24,11 @@ namespace DotsAnimationToolkit.Editor
         [Tooltip("The cutout whose outline trims this part, so empty corners are not drawn. None draws the whole square.")]
         public CutoutAsset cutout;
 
+        [Tooltip("A named cut of the cutout, as slice/cut (Cuts mode). Empty uses the cutout's union outline, or the whole square.")]
+        public string cutAddress = string.Empty;
+
+        public bool UsesCut => cutout != null && !string.IsNullOrEmpty(cutAddress);
+
         // The cutout's outline as points inside the part's unit square (0..1, v up), with triangles. False draws the whole square.
         public bool TryBuildTrimmedShape(List<Vector2> unitSquarePoints, List<int> triangles)
         {
@@ -109,6 +114,30 @@ namespace DotsAnimationToolkit.Editor
 
         [Tooltip("Which drawing of the look this view shows.")]
         public int drawing;
+
+        [Tooltip("Real distance toward the viewer, in posed units, on top of the draw-order depth. 0 on a flat 2D pose.")]
+        public float forward;
+
+        [Tooltip("Tilt about the piece's x axis, applied after the roll.")]
+        public float pitchDegrees;
+
+        [Tooltip("Turn about the piece's y axis, applied after the roll and the pitch.")]
+        public float yawDegrees;
+
+        public bool HasThreeDimensionalPose => forward != 0f || pitchDegrees != 0f || yawDegrees != 0f;
+
+        // Piece space -> assembly space. Piece space: x right, y up, the piece in the z = 0 plane facing -z (toward the
+        // front camera), its pivot at the origin, one unit = the whole slice. Assembly space: posed units, y up, -z toward
+        // the viewer, so draw-order depth (lower = nearer) and forward (higher = nearer) share the z axis.
+        // Unity's Euler order is z, then x, then y: roll, then pitch, then yaw. A mirrored facing mirrors the result in x.
+        public Matrix4x4 PieceToAssemblyMatrix(bool mirroredFacing)
+        {
+            Vector3 position = new Vector3(centre.x, centre.y, depth - forward);
+            Quaternion rotation = Quaternion.Euler(pitchDegrees, yawDegrees, rotationDegrees);
+            Vector3 scale = new Vector3(flipped ? -size.x : size.x, size.y, 1f);
+            Matrix4x4 pieceToAssembly = Matrix4x4.TRS(position, rotation, scale);
+            return mirroredFacing ? Matrix4x4.Scale(new Vector3(-1f, 1f, 1f)) * pieceToAssembly : pieceToAssembly;
+        }
 
         public SheetAssemblyPose Clone()
         {
