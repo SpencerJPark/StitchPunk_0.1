@@ -6,6 +6,7 @@ using Unity.Mathematics;
 // The game's own pointer: it replaces the OS cursor in every gameplay mode and sits exactly where the OS cursor would
 // be, at the same speed. A gamepad stick (ControlUnits) steers it instead until the mouse moves again. Menus (Menu /
 // MapUI maps) hand back the OS cursor, because a UI Toolkit panel can draw over this overlay canvas.
+// It is tinted the active squad's colour (OS-D25).
 public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
 {
     // Above every other overlay canvas in the HUD.
@@ -32,6 +33,9 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
     private Entity playerEntity;
     private bool hasPlayer;
 
+    private CanvasRenderer cursorImageCanvasRenderer;
+    private int lastTintedSquadIndex = -1;
+
     private void Awake()
     {
         if (cursorImageRectTransform == null)
@@ -49,6 +53,7 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
             if (cursorCanvas == null) cursorCanvas = cursorImageRectTransform.gameObject.AddComponent<Canvas>();
             cursorCanvas.overrideSorting = true;
             cursorCanvas.sortingOrder = CURSOR_CANVAS_SORTING_ORDER;
+            cursorImageCanvasRenderer = cursorImageRectTransform.GetComponent<CanvasRenderer>();
         }
 
         entityManager = World.DefaultGameObjectInjectionWorld.EntityManager;
@@ -96,6 +101,28 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
         ApplyPositionToUI();
     }
 
+    // After every Update and observer, so a squad switch made this frame tints the cursor the same frame.
+    private void LateUpdate()
+    {
+        if (!IsActive || !hasPlayer || !entityManager.Exists(playerEntity)
+            || !entityManager.HasComponent<PlayerMinionGroupsData>(playerEntity)) return;
+
+        int squadIndex = entityManager.GetComponentData<PlayerMinionGroupsData>(playerEntity).assignmentGroupIndex;
+        if (squadIndex == lastTintedSquadIndex) return;
+
+        ApplyActiveSquadCursorLook(squadIndex);
+        lastTintedSquadIndex = squadIndex;
+    }
+
+    private void ApplyActiveSquadCursorLook(int squadIndex)
+    {
+        // A per-squad cursor shape (sprite per squad, for colour-blind players, OS-D25) would be swapped here too; colour only for now.
+        if (cursorImageCanvasRenderer == null) return;
+
+        float4 squadColour = ConstGameData.Squads.GetSquadColour(squadIndex);
+        cursorImageCanvasRenderer.SetColor(new Color(squadColour.x, squadColour.y, squadColour.z, squadColour.w));
+    }
+
     private bool EnsurePlayerEntity()
     {
         if (hasPlayer)
@@ -115,6 +142,7 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
     private void Activate()
     {
         IsActive = true;
+        lastTintedSquadIndex = -1;
         SetVisible(true);
         cursorScreenPosition = Mouse.current != null
             ? Mouse.current.position.ReadValue()

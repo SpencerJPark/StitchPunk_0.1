@@ -43,6 +43,7 @@ public partial struct SelectedVisualSystem : ISystem
             transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(false),
             localToWorldLookup = SystemAPI.GetComponentLookup<LocalToWorld>(false),
             colorLookup = SystemAPI.GetComponentLookup<SelectionColor>(false),
+            squadMemberLookup = SystemAPI.GetComponentLookup<SquadMember>(true),
         }.Schedule(JobHandle.CombineDependencies(ringListHandle, selectedUnitListHandle, state.Dependency));
     }
 }
@@ -58,6 +59,7 @@ public struct SelectedVisualJob : IJob
     public ComponentLookup<LocalTransform> transformLookup;
     public ComponentLookup<LocalToWorld> localToWorldLookup;
     public ComponentLookup<SelectionColor> colorLookup;
+    [ReadOnly] public ComponentLookup<SquadMember> squadMemberLookup;
 
     public void Execute()
     {
@@ -131,7 +133,7 @@ public struct SelectedVisualJob : IJob
                         Value = float4x4.TRS(newRingPosition, prefabTransform.Rotation, new float3(newRingScale)),
                     });
                     if (colorLookup.HasComponent(selected.ringPrefab))
-                        endOfSimulationCommands.SetComponent(newRing, new SelectionColor { Value = CommandTypeToColor(selected.commandType) });
+                        endOfSimulationCommands.SetComponent(newRing, new SelectionColor { Value = RingColourForUnit(unitEntity) });
                 }
             }
         }
@@ -160,20 +162,21 @@ public struct SelectedVisualJob : IJob
                     Value = float4x4.TRS(ringPosition, ringRotation, new float3(selected.showScale)),
                 };
             if (colorLookup.HasComponent(ringEntity))
-                colorLookup[ringEntity] = new SelectionColor { Value = CommandTypeToColor(selected.commandType) };
+                colorLookup[ringEntity] = new SelectionColor { Value = RingColourForUnit(unitEntity) };
         }
     }
 
-    // Color map per command type. Alpha is always 1.
-    private static float4 CommandTypeToColor(CommandType commandType)
+    private float4 RingColourForUnit(Entity unitEntity)
     {
-        return commandType switch
-        {
-            CommandType.Attack  => new float4(1f,   0.2f, 0.2f, 1f), // red
-            CommandType.Defend  => new float4(1f,   0.9f, 0.1f, 1f), // yellow
-            CommandType.Interact => new float4(0.2f, 0.5f, 1f,  1f), // blue
-            CommandType.Follow  => new float4(0.2f, 1f,   0.3f, 1f), // green
-            _                   => new float4(1f,   1f,   1f,   1f), // white (Move / no order)
-        };
+        int squadIndex = squadMemberLookup.HasComponent(unitEntity) ? squadMemberLookup[unitEntity].squadIndex : 0;
+        return SrgbToLinear(ConstGameData.Squads.GetSquadColour(squadIndex));
+    }
+
+    // SelectionColor is uploaded raw to the material, and the project is in Linear colour space.
+    private static float4 SrgbToLinear(float4 srgbColour)
+    {
+        float3 channels = srgbColour.xyz;
+        float3 linearChannels = math.select(math.pow((channels + 0.055f) / 1.055f, 2.4f), channels / 12.92f, channels <= 0.04045f);
+        return new float4(linearChannels, srgbColour.w);
     }
 }

@@ -6,17 +6,9 @@ using UnityEngine.UIElements;
 // Placeholder until the Rive squad HUD (MinionGroupHUD reads hordes and no longer matches squads — CampLoop CL-A13).
 public class SquadHudUI : MonoBehaviour
 {
-    private const int SquadCount = 4;
+    private const int SquadCount = ConstGameData.Squads.SQUAD_COUNT;
 
     private static readonly string[] SquadNames = new string[SquadCount] { "Red", "Blue", "Green", "Yellow" };
-
-    private static readonly Color[] SquadColors = new Color[SquadCount]
-    {
-        new Color(0.85f, 0.25f, 0.25f),
-        new Color(0.3f, 0.5f, 0.95f),
-        new Color(0.3f, 0.8f, 0.4f),
-        new Color(0.95f, 0.85f, 0.3f),
-    };
 
     private static readonly Color CreamColor = new Color(0.94f, 0.9f, 0.78f);
 
@@ -122,8 +114,9 @@ public class SquadHudUI : MonoBehaviour
 
     private static void ApplyActiveStyle(VisualElement chip, int squadArrayIndex, bool isActive)
     {
-        Color squadColor = SquadColors[squadArrayIndex];
-        squadColor.a = isActive ? 1f : ConstGameData.Hud.SQUAD_HUD_INACTIVE_ALPHA;
+        Unity.Mathematics.float4 colour = ConstGameData.Squads.GetSquadColour(squadArrayIndex + 1);
+        float alpha = isActive ? 1f : ConstGameData.Hud.SQUAD_HUD_INACTIVE_ALPHA;
+        Color squadColor = new Color(colour.x, colour.y, colour.z, alpha);
         chip.style.backgroundColor = squadColor;
 
         float borderWidth = isActive ? ConstGameData.Hud.SQUAD_HUD_ACTIVE_BORDER_WIDTH_PIXELS : 0f;
