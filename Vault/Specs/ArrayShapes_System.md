@@ -272,3 +272,8 @@ are settled. Revisit any of them after AS0 or the first fused building if the re
   fixtures `TextureArrayRecipeTests`, `CutoutSliceCuts{,Lookup}Tests`, conformance suite, and the capture lists in the
   leads' reports. Each branch merges cleanly into main; together they conflict only on the two appended sections at
   the end of `Vault/Code/AnimationToolkit.md` (keep both).
+- 2026-12-15: owner follow-ups on AS2 landed (several shapes per cut, Move to this slice, verts/tris badges). AS1 and
+  AS2 merged as toolkit 0.78.0 (integration 26c6e05a), test fixes merged at 34f969ea, pushed with origin/main
+  e3c517e2. Director ran DotsAnimationToolkit.Tests.EditMode: 995/995 pass, clean compile. Still open: UI captures of
+  the Texture Packer Arrays mode and the Cutouts slice strip / Cuts mode, AS0, and three AS1 owner questions
+  (double-click opens Arrays mode, hide Pack Output's distance-field toggle in Arrays mode, confirm on slice delete).
