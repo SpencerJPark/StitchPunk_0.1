@@ -1812,3 +1812,13 @@ User page: `Documentation~/texture-packer.md` "Arrays". Code: `Editor/TexturePac
 - **Slice names cannot contain `/`** (cuts are `slice/cut`) and are unique case-insensitively; a bad name blocks the
   bake with a dialog and a footer message, never a default. `FlipbookReadMode.Data` (3) previews raw in
   `FlipbookLayerThumbnailCache`, not as a distance field.
+
+## Cuts per slice on the Cutouts tab (AS2, 2026-12-15) — traps only
+
+- Data: `CutoutAsset.arrayMode` (Union default), `cuts` (`List<CutoutCut>`), `generatedSliceNames`. The Union path is untouched.
+- The canvas edits the list it is given IN PLACE (`CutoutCanvasElement.SetCutout` keeps the reference), so in Cuts mode the controller hands it the selected cut's `outlinePixels`/`innerEdges`. An undo deserialises new lists, so `CutoutSliceCutsController.OnUndoRedo` re-resolves the selection by `stableId` and re-pushes.
+- Slice names: `FlipbookAsset` frames by index; a bare array gets `generatedSliceNames`, written once. `FindSliceIndex` returns -1 for missing AND for ambiguous names, never 0.
+- Island masks for Find islands are read at alpha 0.5 (sheet batch), separate from the panel's 0.1 ghost/overhang masks.
+- Cut meshes: `CutoutMeshWriter.TrySaveCutMesh`, `SaveAssetIfDirty` only, never `SaveAssets`.
+- Files: `CutoutCut`, `CutoutSliceNameResolver`, `CutoutCutLookupApi`, `CutoutCutValidation`, `CutoutSliceIslandBuilder`, `CutoutCutEditing`, `CutoutSliceStripElement`, `CutoutCutsOverlay`, `CutoutCutsToolbar`, `CutoutCutsCard`, `CutoutSliceCutsController`(`.Actions`); tests `CutoutSliceCuts*Tests`.
+- Captures not yet taken (no Unity in this run): code-complete, not done.

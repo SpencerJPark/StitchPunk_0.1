@@ -27,8 +27,10 @@ Three modes:
 - **Images** — any texture: a single image, or a whole atlas sheet. An image is
   a one-frame source, so the frame stepper and All frames are hidden.
 
-There is one shape per flipbook, because every layer of an array is the same
-size. An image opened from the sidebar is a whole-image cutout (UVs 0–1). To
+One shape over every layer of an array is **Union** mode, the default: every
+layer of an array is the same size, so one outline serves them all. To cut a
+slice into several named pieces, switch to **Cuts** (see **Cuts per slice**
+below). An image opened from the sidebar is a whole-image cutout (UVs 0–1). To
 cut many pieces from one atlas, use the Sheet card (see **Sheets** below);
 those pieces each keep their own rect of the sheet and share its one material.
 
@@ -138,6 +140,65 @@ restores the session.
 Saving again rewrites the same mesh asset and keeps its GUID, so every
 `MeshFilter` using it updates. Renaming a saved cutout moves the mesh asset on
 the next Save and keeps the GUID, so those MeshFilters keep working.
+
+## Cuts per slice
+
+A cutout over an array (a flipbook, or a bare `Texture2DArray`) has a mode in
+the canvas header: **Union | Cuts**. Union is the original: one shape over
+every layer. Old cutouts open in Union and behave exactly as before.
+
+A strip of thumbnails under the canvas header picks the slice the canvas shows,
+in both modes. A badge shows how many cuts a slice has. A red **!** marks a
+slice with a problem.
+
+In Cuts mode each slice holds any number of named cuts, addressed
+`slice/cut`, for example `Arm/Hand`. Cuts key by slice **name**, so reordering
+the array keeps every cut on its art. If a cut's slice name is gone, the Cuts
+card and the footer list it as an error. It is never quietly moved to the first
+slice. Rename the slice back, or delete the cut, to clear it.
+
+Slice names come from the flipbook's frame names. A bare array has none, so the
+cutout writes `Layer_00`, `Layer_01` and so on, once, and stores them on the
+cutout so they stay put.
+
+**Find islands** (the canvas header icon, or the Cuts card: this slice / All
+slices) makes one cut per island of art, traced Outline, named `<slice>_1`,
+`<slice>_2` and so on in reading order. It uses the sheet batch's alpha
+threshold (0.5) and join distance (3 px), drops islands under 16 opaque pixels,
+and uses 24 points. Running it again replaces only the cuts it made before on
+that slice. Drawn cuts are never replaced.
+
+**Draw** on the canvas:
+
+- **Polygon:** click points. Click the first point, double-click or press
+  Enter to close. Backspace removes the last point.
+- **Rectangle:** drag a box. It is a 4-point cut.
+- **Split:** drag a line across the selected cut to split it in two. A line
+  that crosses the shape more than twice is refused.
+
+Escape or right click cancels. Click a cut to select it. A selected cut is
+edited like the shape in Union mode: Edit mesh, vertices, edges, and dragging
+the origin to set the cut's pivot.
+
+The **Cuts card** lists the slice's cuts.
+
+- Double-click a name to rename it. Names are unique within the slice and
+  cannot contain `/`.
+- Ctrl or Shift-click two cuts, then **Merge**. Cuts that do not touch merge
+  into their convex hull.
+- **Split by islands** makes one cut per separate piece of art inside the cut.
+- **Vertices** re-traces the cut from the art inside it.
+- **Kind** is Outline or Hull. **Pivot** sets the origin. **Delete** removes
+  the cut.
+- **Save mesh** and **Save all meshes** write the meshes.
+
+Save mesh writes the cut's own `Mesh` to
+`<Folder>/<Name>_<slice>_<cut>.asset`, using the Output card's Folder and Name.
+It rebuilds the asset in place, so its GUID survives. Renaming the cut moves
+the mesh and keeps the GUID. It then saves the cutout. Deleting a cut leaves
+its mesh asset on disk.
+
+Cuts are what the Assemblies tab will pick as parts, in a later phase.
 
 ## Sheets
 
