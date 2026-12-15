@@ -8,6 +8,22 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.79.0] — 3D assemblies and shape sets (Array Shapes AS3, AS4)
+
+### Added
+- **Assemblies in 3D.** A **2D | 3D** switch on the Assemblies canvas. 3D mode shows the same view in an orbit
+  viewport with move (W) and rotate (E) handles, snapping to 0.05 units and 15° (Ctrl for free), and click to pick a
+  piece. Poses gain `forward`, `pitchDegrees` and `yawDegrees`; old assemblies open unchanged in 2D.
+- **Parts from cuts.** A part can be a named cut (`slice/cut`) of a cutout in Cuts mode; a cut that no longer
+  resolves is a part problem, never slice 0.
+- `SheetAssemblyPieceGeometry`: the one place a view's parts become 3D pieces; the viewport draws them and Fuse
+  writes them, so what is posed is what is fused.
+- **Shape sets.** `ShapeSetAsset` holds fused shapes that share one array and one triangle budget T. "Fuse into shape
+  set…" on the Assemblies inspector and "Add to shape set…" on the Cutouts tab add shapes. Bake pads every shape to T
+  with zero-area triangles and writes a template mesh (3T unshared vertices, corner index in UV1.x, union bounds) and
+  a shape table (RGBAFloat, three texels per corner, VAT layout with shape = frame), both rewritten in place. The set's
+  inspector lists each shape's triangles against T and previews a blend between any two shapes.
+
 ## [0.78.1] — Array recipes start as distance fields
 
 ### Changed

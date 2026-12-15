@@ -277,3 +277,9 @@ are settled. Revisit any of them after AS0 or the first fused building if the re
   e3c517e2. Director ran DotsAnimationToolkit.Tests.EditMode: 995/995 pass, clean compile. Still open: UI captures of
   the Texture Packer Arrays mode and the Cutouts slice strip / Cuts mode, AS0, and three AS1 owner questions
   (double-click opens Arrays mode, hide Pack Output's distance-field toggle in Arrays mode, confirm on slice delete).
+- 2026-12-15: owner answered the AS1 questions (double-click opens Arrays mode; arrays default to distance fields and
+  Pack Output's toggle picks the profile; slice delete keeps its confirmation): toolkit 0.78.1.
+- 2026-12-15: AS3 and AS4 code-complete in parallel (run spec `ArrayShapes_P2_Run.md`) on a contract the parent
+  session wrote first: 3D pose fields, `cutAddress`, `SheetAssemblyPieceGeometry`, `SheetAssemblyFuseHook`. Offline
+  gate and lint green combined; toolkit 0.79.0. Not yet run in Unity: EditMode fixtures `SheetAssemblyPieceGeometry`,
+  `SheetAssembly3DMath`, `SheetAssembly3DPose`, `ShapeSetFuse`, `ShapeSetTable`, `ShapeSetBake`, and every capture.
