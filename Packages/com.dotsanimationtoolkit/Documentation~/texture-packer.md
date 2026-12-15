@@ -136,6 +136,11 @@ Wrap, Edge detail and Output (the PNG path, with a folder button). Edge detail
 - **Distance field layers**, **Distance field two shapes** and **Data** are
   linear and uncompressed, because block compression breaks packed channels.
 - You can change any default after picking a profile.
+- A new array starts as **Distance field layers**. The distance-field toggle on
+  Pack Output switches the profile too: on is Distance field layers, off is
+  Colour.
+- Double-clicking an array recipe in the Project window opens this tab in
+  Arrays mode with it loaded. Deleting a slice asks first.
 - A distance-field profile bakes each slice as its own field. It never crosses
   into another slice.
 

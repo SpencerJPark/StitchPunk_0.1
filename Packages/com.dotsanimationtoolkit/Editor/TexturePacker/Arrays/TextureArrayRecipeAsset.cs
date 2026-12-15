@@ -92,12 +92,13 @@ namespace DotsAnimationToolkit.Editor
         public Vector2Int resolution = new Vector2Int(512, 512);
 
         [Tooltip("What the channels mean. Written to the flipbook's read mode; also picks the colour space and compression defaults.")]
-        public FlipbookReadMode profile = FlipbookReadMode.Colour;
+        // Arrays are distance fields by default (owner 2026-12-15); the field defaults below match this profile.
+        public FlipbookReadMode profile = FlipbookReadMode.DistanceFieldLayers;
 
         [Tooltip("Off = sRGB colour art. On = linear data, which distance fields and packed data need.")]
-        public bool linear;
+        public bool linear = true;
 
-        public TextureImporterCompression compression = TextureImporterCompression.Compressed;
+        public TextureImporterCompression compression = TextureImporterCompression.Uncompressed;
 
         public bool generateMips = true;
 

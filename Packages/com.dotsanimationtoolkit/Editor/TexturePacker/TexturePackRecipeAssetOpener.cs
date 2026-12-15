@@ -6,21 +6,27 @@ using UnityEngine;
 
 namespace DotsAnimationToolkit.Editor
 {
-    /// <summary>Makes double-clicking a <see cref="TexturePackRecipeAsset"/> open the Clip Editor on its Texture Packer tab with that recipe loaded.</summary>
+    /// <summary>Makes double-clicking a <see cref="TexturePackRecipeAsset"/> or <see cref="TextureArrayRecipeAsset"/> open the Clip Editor on its Texture Packer tab with that recipe loaded (array recipes in Arrays mode).</summary>
     // Mirrors CutsceneAssetOpener — one entry path per asset kind, never a second that can disagree about which one is open.
     internal static class TexturePackRecipeAssetOpener
     {
         [OnOpenAsset]
         private static bool OnOpenTexturePackRecipeAsset(EntityId entityId, int line)
         {
-            TexturePackRecipeAsset openedRecipe = EditorUtility.EntityIdToObject(entityId) as TexturePackRecipeAsset;
-            if (openedRecipe == null)
+            UnityEngine.Object openedObject = EditorUtility.EntityIdToObject(entityId);
+            if (openedObject is TexturePackRecipeAsset openedRecipe)
             {
-                return false;
+                ClipEditorWindow.FocusTexturePackerTab(openedRecipe);
+                return true;
             }
 
-            ClipEditorWindow.FocusTexturePackerTab(openedRecipe);
-            return true;
+            if (openedObject is TextureArrayRecipeAsset openedArrayRecipe)
+            {
+                ClipEditorWindow.FocusTexturePackerTab(openedArrayRecipe);
+                return true;
+            }
+
+            return false;
         }
     }
 }

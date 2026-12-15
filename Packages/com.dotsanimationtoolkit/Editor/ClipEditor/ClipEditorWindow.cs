@@ -503,6 +503,16 @@ namespace DotsAnimationToolkit.Editor
             }
         }
 
+        /// <summary>Brings the Clip Editor forward on its Texture Packer tab in Arrays mode, with <paramref name="recipe"/> loaded.</summary>
+        public static void FocusTexturePackerTab(TextureArrayRecipeAsset recipe)
+        {
+            ClipEditorWindow window = FocusTab(ClipEditorTab.TexturePacker);
+            if (window != null && window.texturePackerPanel != null && recipe != null)
+            {
+                window.texturePackerPanel.LoadArrayRecipe(recipe);
+            }
+        }
+
         /// <summary>Brings the Clip Editor forward on its Clip Editor tab, opening it if it is closed.</summary>
         public static void FocusClipEditing()
         {

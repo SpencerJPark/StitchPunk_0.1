@@ -8,6 +8,16 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.78.1] — Array recipes start as distance fields
+
+### Changed
+- A new array recipe starts on the **Distance field layers** profile (linear, uncompressed).
+- In Arrays mode, Pack Output's distance-field toggle now switches the array's profile (on = Distance field
+  layers, off = Colour) instead of being forced back.
+
+### Added
+- Double-clicking a `TextureArrayRecipeAsset` opens the Texture Packer tab in Arrays mode with it loaded.
+
 ## [0.78.0] — Array recipes in the Texture Packer, many cuts per slice (Array Shapes AS1, AS2)
 
 ### Added

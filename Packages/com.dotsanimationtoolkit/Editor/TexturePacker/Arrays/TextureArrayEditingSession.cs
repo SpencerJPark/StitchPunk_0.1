@@ -87,6 +87,7 @@ namespace DotsAnimationToolkit.Editor
         public void Activate()
         {
             LoadSelectedSliceIntoGraph();
+            MirrorProfileOntoOutputNode();
         }
 
         public void Deactivate()
@@ -172,10 +173,16 @@ namespace DotsAnimationToolkit.Editor
 
             WriteSelectedSliceFromGraph();
 
-            // The profile owns these; the graph's own toggles only mirror them.
+            // Pack Output's distance-field toggle picks the array's profile: on = distance field layers, off = colour.
             if (graph.OutputNode.OutputAsSignedDistanceField != WorkingCopy.BakesDistanceField)
             {
-                graph.OutputNode.OutputAsSignedDistanceField = WorkingCopy.BakesDistanceField;
+                WorkingCopy.profile = graph.OutputNode.OutputAsSignedDistanceField
+                    ? FlipbookReadMode.DistanceFieldLayers
+                    : FlipbookReadMode.Colour;
+                WorkingCopy.ApplyProfileDefaults();
+                SettingsCard.RefreshFromRecipe();
+                InvalidateAllThumbnails();
+                SliceList.RefreshRows();
             }
 
             if (graph.OutputNode.SourcePixelsPerOutputPixel != WorkingCopy.sourcePixelsPerOutputPixel)
@@ -382,7 +389,17 @@ namespace DotsAnimationToolkit.Editor
             SliceList.SetSlices(WorkingCopy != null ? WorkingCopy.slices : null);
             SliceList.SelectSliceWithoutNotify(WorkingCopy != null ? WorkingCopy.IndexOfSlice(selectedStableId) : -1);
             SettingsCard.Bind(WorkingCopy);
+            MirrorProfileOntoOutputNode();
             RefreshValidation();
+        }
+
+        // Keeps Pack Output's toggle equal to the profile, so a differing toggle in HandleOutputSettingsChanged is always the owner's click.
+        private void MirrorProfileOntoOutputNode()
+        {
+            if (WorkingCopy != null && graph.OutputNode.OutputAsSignedDistanceField != WorkingCopy.BakesDistanceField)
+            {
+                graph.OutputNode.OutputAsSignedDistanceField = WorkingCopy.BakesDistanceField;
+            }
         }
 
         private void RefreshValidation()
@@ -674,6 +691,7 @@ namespace DotsAnimationToolkit.Editor
 
             WriteSelectedSliceFromGraph();
             LoadSelectedSliceIntoGraph();
+            MirrorProfileOntoOutputNode();
             InvalidateAllThumbnails();
             SliceList.RefreshRows();
             MarkUnsaved();
