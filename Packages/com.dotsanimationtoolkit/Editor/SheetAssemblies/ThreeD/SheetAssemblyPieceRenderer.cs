@@ -53,7 +53,7 @@ namespace DotsAnimationToolkit.Editor
             problems.Clear();
             if (assembly != null)
             {
-                SheetAssemblyPieceGeometry.BuildPosedPieces(assembly, facingIndex, pieces, problems);
+                SheetAssemblyPieceBuilder.BuildPosedPieces(assembly, facingIndex, pieces, problems);
             }
 
             EnsureRenderUtility();

@@ -315,7 +315,7 @@ namespace DotsAnimationToolkit.Editor
             }
 
             string problem;
-            if (ShapeSetBaker.TryBake(set, out problem))
+            if (ShapeSetBakeBuilder.TryBake(set, out problem))
             {
                 lastMessage = string.Empty;
             }
@@ -337,7 +337,7 @@ namespace DotsAnimationToolkit.Editor
             {
                 ToolkitChrome.SetStatus(statusLabel, lastMessage, lastMessageTone);
             }
-            else if (ShapeSetBaker.IsBakeStale(set))
+            else if (ShapeSetBakeBuilder.IsBakeStale(set))
             {
                 ToolkitChrome.SetStatus(statusLabel, "Out of date: bake to update the template mesh and shape table.", ToolkitStatusTone.Warning);
             }

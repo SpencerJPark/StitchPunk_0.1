@@ -6,7 +6,7 @@ namespace DotsAnimationToolkit.Editor
 {
     // The Assemblies inspector's "Fuse into shape set..." button raises this; the shape set tools register for it from an
     // [InitializeOnLoad] constructor. Keeps the Assemblies tab free of any shape set type.
-    public static class SheetAssemblyFuseHook
+    public static class SheetAssemblyFuseApi
     {
         // The assembly and the facing whose view is fused. Null hides the button.
         public static Action<SheetAssemblyAsset, int> FuseRequested { get; set; }

@@ -1825,22 +1825,22 @@ User page: `Documentation~/texture-packer.md` "Arrays". Code: `Editor/TexturePac
 
 ## Assemblies in 3D (AS3, 2026-12-15) — traps only
 
-- Code: `Editor/SheetAssemblies/ThreeD/` (`SheetAssembly3DViewportElement`, `SheetAssemblyPieceRenderer`, `SheetAssembly3DMath`, `SheetAssembly3DPoseDrag`, `SheetAssembly3DSceneFurniture`, `SheetAssemblyViewModeState`) plus `SheetAssemblyCutPartPicker` beside the inspector.
+- Code: `Editor/SheetAssemblies/ThreeD/` (`SheetAssembly3DViewportElement`, `SheetAssemblyPieceRenderer`, `SheetAssembly3DMath`, `SheetAssembly3DPoseDrag`, `SheetAssembly3DSceneFurniture`, `SheetAssemblyViewModeApi`) plus `SheetAssemblyCutPartEditing` beside the inspector.
 - The host panel in Editor/Cutouts was read-only for this track, so the 2D | 3D control is on the canvas, not the pane header. The mode bar and the 3D viewport are children of `SheetAssemblyCanvasElement`, and both modes share the canvas's Dispose.
 - Handles are world-axis aligned. A ring turn is applied as a quaternion about an assembly axis, then decomposed back to pitch/yaw/roll (Euler roll, pitch, yaw) and rounded to 0.001 degrees so 15 degree snaps stay exact. Moves snap to 0.05, Ctrl is free.
 - The viewport frames with its own pose, not `PreviewOrbitCameraRig.Frame`, which lifts the focus to chest height for standing rigs.
 - The viewport's update tick is removed FIRST in Dispose, or it can rebuild a render utility nobody owns.
 - Nothing in the viewport touches `GUIUtility.hotControl`.
-- `SheetAssemblyPieceRenderer` owns one `PreviewRenderUtility` and one mesh + material per piece (`SheetAssemblyPieceGeometry.BuildPosedPieces`); slice textures come from `FlipbookLayerThumbnailCache`; URP Unlit, alpha clip, both faces. Picking is screen-space nearest piece.
+- `SheetAssemblyPieceRenderer` owns one `PreviewRenderUtility` and one mesh + material per piece (`SheetAssemblyPieceBuilder.BuildPosedPieces`); slice textures come from `FlipbookLayerThumbnailCache`; URP Unlit, alpha clip, both faces. Picking is screen-space nearest piece.
 - A cut part that no longer resolves is a part problem (blocks Build via `FindFirstProblem`), never drawn as slice 0. A cut with no flipbook warns in the footer.
-- `SheetAssemblyFuseHook.FuseRequested(assembly, facingIndex)` has no subscriber until the shape set tools (AS4); the header button is hidden while it is unregistered. Mirrored facings have no handles.
+- `SheetAssemblyFuseApi.FuseRequested(assembly, facingIndex)` has no subscriber until the shape set tools (AS4); the header button is hidden while it is unregistered. Mirrored facings have no handles.
 - Captures not yet taken (no Unity in this run): code-complete, not done.
 
 ## Shape sets: fuse, pad, shape table (AS4, 2026-12-15)
 
 User page: `Documentation~/shape-sets.md`. Code: `Editor/ShapeSets/`, asset `Authoring/Assets/ShapeSetAsset.cs`.
 
-- **Files.** `ShapeSetFuse` (posed pieces to one shape; uses `SheetAssemblyPieceGeometry.BuildPosedPieces`), `ShapeSetTable` (table layout), `ShapeSetBaker` (writes the two assets), `ShapeSetEditing` (add, refuse, undo), `ShapeSetPreviewElement` + `ShapeSetPreview.shader`, `ShapeSetAssetEditor`, `ShapeSetFusePopup` + `[InitializeOnLoad] ShapeSetFuseHookRegistration` (hooks `SheetAssemblyFuseHook`).
+- **Files.** `ShapeSetFuseBuilder` (posed pieces to one shape; uses `SheetAssemblyPieceBuilder.BuildPosedPieces`), `ShapeSetTableMath` (table layout), `ShapeSetBakeBuilder` (writes the two assets), `ShapeSetEditing` (add, refuse, undo), `ShapeSetPreviewElement` + `ShapeSetPreview.shader`, `ShapeSetAssetEditor`, `ShapeSetFusePopup` + `[InitializeOnLoad] ShapeSetFuseHookRegistration` (hooks `SheetAssemblyFuseApi`).
 - **Table layout.** RGBAFloat, linear, point, no mips. Texel k of corner c of shape s is VAT element `c*3+k` of frame s, column `e % width`, row `s*rowsPerShape + e/width` (exactly `ToolkitVatTexelUV`). Texel 0 = position + part id, 1 = uv + slice, 2 = normal. width = min(1024, nextPow2(T*9)), rowsPerShape = ceil(T*9/width). `TableTexelParams` = (width, height, rowsPerShape, T*9) is what the AS5 runtime fetch passes as `vatTexelParams`.
 - **Padding.** Every shape is padded to T with zero-area triangles whose three corners sit on the shape's bounds centre. A blend into padding collapses toward the middle of the shape.
 - **Bake rewrites in place** (`EditorUtility.CopySerialized` into the existing asset) so GUIDs and references survive. Stale bake = hash of shapes and T. A hand T under the largest shape refuses the bake.

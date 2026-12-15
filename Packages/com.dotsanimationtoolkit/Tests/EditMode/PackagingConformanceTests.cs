@@ -401,7 +401,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
             "AnimEventMaskKeys", "ConstantsGenerator",
             "CutsceneBlockTiming", "AuthoringPathHash", "AuthoringPathText",
             "CutsceneDerivedHolds", "CutsceneDirectionVariants", "CutsceneKeySampler", "CutsceneMarkMerge",
-            "CutsceneAssetOpener", "ActorProfileAssetOpener", "TimelineRangeShading", "VocabularySettingsProvider",
+            "CutsceneAssetOpener", "ActorProfileAssetOpener", "ShapeSetFuseHookRegistration", "TimelineRangeShading", "VocabularySettingsProvider",
             "RagdollPreviewSceneryProvider", "VocabularyRegistryProvider", "CutsceneEventInspectorProviders",
             "BindingReconciler", "ClipEditorDocking", "PrefabAuthoringBridge", "RigStructureEditor",
             "ClipComponentModel", "GizmoDragRouting", "EventLaneAddressing", "PreviewLineMaterial",

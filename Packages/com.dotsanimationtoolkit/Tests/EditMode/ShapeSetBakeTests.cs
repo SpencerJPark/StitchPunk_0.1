@@ -110,7 +110,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
             Assert.AreSame(array, set.array);
             Assert.AreEqual(6, set.TriangleBudget);
 
-            bool built = ShapeSetBaker.TryBuildBakeOutputs(set, out Mesh templateMesh, out Texture2D shapeTable,
+            bool built = ShapeSetBakeBuilder.TryBuildBakeOutputs(set, out Mesh templateMesh, out Texture2D shapeTable,
                 out ShapeSetTableLayout layout, out Bounds unionBounds, out string problem);
             Assert.IsTrue(built, problem);
             createdObjects.Add(templateMesh);
@@ -132,16 +132,16 @@ namespace DotsAnimationToolkit.Tests.EditMode
             Assert.AreEqual(12, shapeACorners.Count);
             for (int cornerIndex = 0; cornerIndex < 12; cornerIndex++)
             {
-                ShapeSetCorner readBack = ShapeSetTable.ReadCorner(tablePixels, layout, 0, cornerIndex);
+                ShapeSetCorner readBack = ShapeSetTableMath.ReadCorner(tablePixels, layout, 0, cornerIndex);
                 AssertVectorsClose(shapeACorners[cornerIndex].position, readBack.position);
                 Assert.AreEqual(shapeACorners[cornerIndex].sliceIndex, readBack.sliceIndex);
                 Assert.AreEqual(shapeACorners[cornerIndex].partId, readBack.partId);
             }
 
-            ShapeSetCorner paddingCorner = ShapeSetTable.ReadCorner(tablePixels, layout, 0, 12);
+            ShapeSetCorner paddingCorner = ShapeSetTableMath.ReadCorner(tablePixels, layout, 0, 12);
             for (int cornerIndex = 13; cornerIndex < 18; cornerIndex++)
             {
-                AssertVectorsClose(paddingCorner.position, ShapeSetTable.ReadCorner(tablePixels, layout, 0, cornerIndex).position);
+                AssertVectorsClose(paddingCorner.position, ShapeSetTableMath.ReadCorner(tablePixels, layout, 0, cornerIndex).position);
             }
         }
 
@@ -157,7 +157,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
             AddShape(set, assemblyA, "ShapeA");
             AddShape(set, assemblyB, "ShapeB");
 
-            bool built = ShapeSetBaker.TryBuildBakeOutputs(set, out Mesh templateMesh, out Texture2D shapeTable,
+            bool built = ShapeSetBakeBuilder.TryBuildBakeOutputs(set, out Mesh templateMesh, out Texture2D shapeTable,
                 out ShapeSetTableLayout layout, out Bounds unionBounds, out string problem);
             Assert.IsTrue(built, problem);
             createdObjects.Add(templateMesh);
@@ -165,7 +165,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
 
             foreach (ShapeSetShape shape in set.shapes)
             {
-                Bounds shapeBounds = ShapeSetFuse.MeasureBounds(shape.corners);
+                Bounds shapeBounds = ShapeSetFuseBuilder.MeasureBounds(shape.corners);
                 Bounds paddedUnion = unionBounds;
                 paddedUnion.Expand(PositionTolerance);
                 Assert.IsTrue(paddedUnion.Contains(shapeBounds.min), shape.name + " min");
@@ -221,14 +221,14 @@ namespace DotsAnimationToolkit.Tests.EditMode
             AddShape(set, MakeAssembly(array, 3), "SixTriangles");
 
             ShapeSetEditing.SetTriangleBudget(set, true, 3);
-            bool builtUnderBudget = ShapeSetBaker.TryBuildBakeOutputs(set, out Mesh refusedMesh,
+            bool builtUnderBudget = ShapeSetBakeBuilder.TryBuildBakeOutputs(set, out Mesh refusedMesh,
                 out Texture2D refusedTable, out ShapeSetTableLayout refusedLayout, out Bounds refusedBounds,
                 out string problem);
             Assert.IsFalse(builtUnderBudget);
             StringAssert.Contains("SixTriangles", problem);
 
             ShapeSetEditing.SetTriangleBudget(set, true, 10);
-            bool builtWithRoom = ShapeSetBaker.TryBuildBakeOutputs(set, out Mesh templateMesh, out Texture2D shapeTable,
+            bool builtWithRoom = ShapeSetBakeBuilder.TryBuildBakeOutputs(set, out Mesh templateMesh, out Texture2D shapeTable,
                 out ShapeSetTableLayout layout, out Bounds unionBounds, out problem);
             Assert.IsTrue(builtWithRoom, problem);
             createdObjects.Add(templateMesh);
@@ -244,18 +244,18 @@ namespace DotsAnimationToolkit.Tests.EditMode
             ShapeSetAsset set = MakeSet();
             AddShape(set, assembly, "Shape");
 
-            bool baked = ShapeSetBaker.TryBake(set, out string problem);
+            bool baked = ShapeSetBakeBuilder.TryBake(set, out string problem);
             Assert.IsTrue(baked, problem);
             createdObjects.Add(set.templateMesh);
             createdObjects.Add(set.shapeTable);
 
-            Assert.IsFalse(ShapeSetBaker.IsBakeStale(set));
+            Assert.IsFalse(ShapeSetBakeBuilder.IsBakeStale(set));
             Assert.Greater(set.tableWidth, 0);
 
             assembly.ViewForFacing(0).poses[1].centre = new Vector2(9f, 9f);
             AddShape(set, assembly, "Shape");
 
-            Assert.IsTrue(ShapeSetBaker.IsBakeStale(set));
+            Assert.IsTrue(ShapeSetBakeBuilder.IsBakeStale(set));
         }
 
         [Test]

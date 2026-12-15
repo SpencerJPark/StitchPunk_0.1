@@ -110,7 +110,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
         {
             List<SheetAssemblyPosedPiece> pieces = new List<SheetAssemblyPosedPiece>();
             problems = new List<string>();
-            SheetAssemblyPieceGeometry.BuildPosedPieces(assembly, 0, pieces, problems);
+            SheetAssemblyPieceBuilder.BuildPosedPieces(assembly, 0, pieces, problems);
             return pieces;
         }
 
@@ -121,7 +121,9 @@ namespace DotsAnimationToolkit.Tests.EditMode
             SheetAssemblyAsset loaded = ScriptableObject.CreateInstance<SheetAssemblyAsset>();
             createdObjects.Add(loaded);
 
-            EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(original), loaded);
+            // CopySerialized goes through the serialized form and keeps object references; JSON drops references to
+            // objects that were never saved as assets, which every object in this fixture is.
+            EditorUtility.CopySerialized(original, loaded);
 
             Assert.AreEqual(SliceCount, loaded.parts.Count);
             SheetAssemblyView originalView = original.ViewForFacing(0);
@@ -197,6 +199,8 @@ namespace DotsAnimationToolkit.Tests.EditMode
             SheetAssemblyAsset loaded = ScriptableObject.CreateInstance<SheetAssemblyAsset>();
             createdObjects.Add(loaded);
             EditorJsonUtility.FromJsonOverwrite(oldJson, loaded);
+            // JSON drops references to objects never saved as assets; put the sheet back so only the 3D fields are under test.
+            loaded.parts[0].flipbook = flipbook;
 
             SheetAssemblyPose loadedPose = loaded.ViewForFacing(0).poses[0];
             Assert.AreEqual(0f, loadedPose.forward);

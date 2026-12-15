@@ -122,7 +122,7 @@ namespace DotsAnimationToolkit.Editor
                 "sheet-assembly-dimension-mode",
                 new List<string> { "2D", "3D" },
                 0,
-                index => SheetAssemblyViewModeState.SetThreeDimensional(index == 1));
+                index => SheetAssemblyViewModeApi.SetThreeDimensional(index == 1));
             dimensionSegmented.tooltip = "2D poses the front view; 3D shows the same view in an orbit viewport with move and rotate handles";
             gizmoSegmented = ToolkitChrome.MakeSegmentedControl(
                 "sheet-assembly-gizmo-mode",
@@ -143,7 +143,7 @@ namespace DotsAnimationToolkit.Editor
             RegisterCallback<PointerCaptureOutEvent>(OnPointerCaptureOut);
             RegisterCallback<KeyDownEvent>(OnKeyDown);
             Undo.undoRedoPerformed += RefreshPreview;
-            SheetAssemblyViewModeState.Changed += ApplyViewMode;
+            SheetAssemblyViewModeApi.Changed += ApplyViewMode;
             ApplyViewMode();
         }
 
@@ -158,7 +158,7 @@ namespace DotsAnimationToolkit.Editor
 
         private void ApplyViewMode()
         {
-            isThreeDimensionalMode = SheetAssemblyViewModeState.IsThreeDimensional;
+            isThreeDimensionalMode = SheetAssemblyViewModeApi.IsThreeDimensional;
             ToolkitChrome.SetSegmentedSelection(dimensionSegmented, isThreeDimensionalMode ? 1 : 0);
             gizmoSegmented.style.display = isThreeDimensionalMode ? DisplayStyle.Flex : DisplayStyle.None;
             threeDimensionalViewport.style.display = isThreeDimensionalMode ? DisplayStyle.Flex : DisplayStyle.None;
@@ -252,7 +252,7 @@ namespace DotsAnimationToolkit.Editor
 
             disposed = true;
             Undo.undoRedoPerformed -= RefreshPreview;
-            SheetAssemblyViewModeState.Changed -= ApplyViewMode;
+            SheetAssemblyViewModeApi.Changed -= ApplyViewMode;
             threeDimensionalViewport.Dispose();
             ReleaseRenderTexture();
             if (cutPartRenderer != null)
@@ -396,7 +396,7 @@ namespace DotsAnimationToolkit.Editor
 
         private bool CutPartArtIsUnderPosedPoint(SheetAssemblyPart part, SheetAssemblyPose pose, Vector2 posedPoint)
         {
-            if (!SheetAssemblyPieceGeometry.TryBuildPiece(part, pose, CurrentFacingIsMirrored(), pickPiece, out string problem))
+            if (!SheetAssemblyPieceBuilder.TryBuildPiece(part, pose, CurrentFacingIsMirrored(), pickPiece, out string problem))
             {
                 return false;
             }

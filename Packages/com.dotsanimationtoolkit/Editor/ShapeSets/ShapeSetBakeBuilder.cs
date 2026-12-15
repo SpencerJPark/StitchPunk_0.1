@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace DotsAnimationToolkit.Editor
 {
-    public static class ShapeSetBaker
+    public static class ShapeSetBakeBuilder
     {
         public static bool TryBuildBakeOutputs(ShapeSetAsset set, out Mesh templateMesh, out Texture2D shapeTable,
             out ShapeSetTableLayout layout, out Bounds unionBounds, out string problem)
@@ -57,28 +57,28 @@ namespace DotsAnimationToolkit.Editor
             }
 
             List<IReadOnlyList<ShapeSetCorner>> paddedShapes = new List<IReadOnlyList<ShapeSetCorner>>(set.shapes.Count);
-            Bounds measuredUnion = ShapeSetFuse.MeasureBounds(set.shapes[0].corners);
+            Bounds measuredUnion = ShapeSetFuseBuilder.MeasureBounds(set.shapes[0].corners);
             for (int shapeIndex = 0; shapeIndex < set.shapes.Count; shapeIndex++)
             {
                 ShapeSetShape shape = set.shapes[shapeIndex];
                 List<ShapeSetCorner> paddedCorners = new List<ShapeSetCorner>(triangleBudget * 3);
-                ShapeSetTable.PadToBudget(shape.corners, triangleBudget, paddedCorners);
+                ShapeSetTableMath.PadToBudget(shape.corners, triangleBudget, paddedCorners);
                 paddedShapes.Add(paddedCorners);
-                measuredUnion.Encapsulate(ShapeSetFuse.MeasureBounds(shape.corners));
+                measuredUnion.Encapsulate(ShapeSetFuseBuilder.MeasureBounds(shape.corners));
             }
 
-            layout = ShapeSetTable.LayoutFor(triangleBudget, set.shapes.Count);
+            layout = ShapeSetTableMath.LayoutFor(triangleBudget, set.shapes.Count);
             Texture2D builtTable = new Texture2D(layout.width, layout.height, TextureFormat.RGBAFloat, false, true);
             builtTable.name = set.name + "_ShapeTable";
             builtTable.filterMode = FilterMode.Point;
             builtTable.wrapMode = TextureWrapMode.Clamp;
             builtTable.anisoLevel = 0;
-            builtTable.SetPixels(ShapeSetTable.WriteTablePixels(paddedShapes, layout));
+            builtTable.SetPixels(ShapeSetTableMath.WriteTablePixels(paddedShapes, layout));
             builtTable.Apply(false, false);
 
             Mesh builtMesh = new Mesh();
             builtMesh.name = set.name + "_TemplateMesh";
-            ShapeSetTable.FillTemplateMesh(builtMesh, paddedShapes[0], measuredUnion);
+            ShapeSetTableMath.FillTemplateMesh(builtMesh, paddedShapes[0], measuredUnion);
 
             templateMesh = builtMesh;
             shapeTable = builtTable;
@@ -121,7 +121,7 @@ namespace DotsAnimationToolkit.Editor
             set.tableHeight = layout.height;
             set.tableRowsPerShape = layout.rowsPerShape;
             set.tableTexelsPerCorner = layout.texelsPerCorner;
-            set.bakedSourceHash = ShapeSetTable.HashShapes(set.shapes, triangleBudget);
+            set.bakedSourceHash = ShapeSetTableMath.HashShapes(set.shapes, triangleBudget);
             EditorUtility.SetDirty(set);
 
             if (setIsPersistent)
@@ -141,7 +141,7 @@ namespace DotsAnimationToolkit.Editor
                 return true;
             }
 
-            return set.bakedSourceHash != ShapeSetTable.HashShapes(set.shapes, set.TriangleBudget);
+            return set.bakedSourceHash != ShapeSetTableMath.HashShapes(set.shapes, set.TriangleBudget);
         }
 
         private static void DestroyIfTransient(Object previousOutput)

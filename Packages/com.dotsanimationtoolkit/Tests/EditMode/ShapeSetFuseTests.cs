@@ -66,7 +66,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
             SheetAssemblyAsset assembly = MakeAssembly(flipbook, flipbook, flipbook);
 
             List<ShapeSetCorner> corners = new List<ShapeSetCorner>();
-            bool fused = ShapeSetFuse.TryFuseAssemblyView(assembly, 0, null, corners, out Texture2DArray usedArray, out string refusal);
+            bool fused = ShapeSetFuseBuilder.TryFuseAssemblyView(assembly, 0, null, corners, out Texture2DArray usedArray, out string refusal);
 
             Assert.IsTrue(fused, refusal);
             Assert.AreSame(array, usedArray);
@@ -89,7 +89,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
             SheetAssemblyAsset mixedAssembly = MakeAssembly(MakeFlipbook(wallArray), MakeFlipbook(roofArray));
 
             List<ShapeSetCorner> corners = new List<ShapeSetCorner>();
-            bool fused = ShapeSetFuse.TryFuseAssemblyView(mixedAssembly, 0, null, corners, out Texture2DArray usedArray, out string refusal);
+            bool fused = ShapeSetFuseBuilder.TryFuseAssemblyView(mixedAssembly, 0, null, corners, out Texture2DArray usedArray, out string refusal);
 
             Assert.IsFalse(fused);
             Assert.IsEmpty(corners);
@@ -97,7 +97,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
             StringAssert.Contains("Part1", refusal);
 
             SheetAssemblyAsset wallAssembly = MakeAssembly(MakeFlipbook(wallArray));
-            bool fusedAgainstThird = ShapeSetFuse.TryFuseAssemblyView(wallAssembly, 0, thirdArray, corners, out usedArray, out refusal);
+            bool fusedAgainstThird = ShapeSetFuseBuilder.TryFuseAssemblyView(wallAssembly, 0, thirdArray, corners, out usedArray, out refusal);
 
             Assert.IsFalse(fusedAgainstThird);
             Assert.IsEmpty(corners);
@@ -114,8 +114,8 @@ namespace DotsAnimationToolkit.Tests.EditMode
 
             List<ShapeSetCorner> smallCorners = new List<ShapeSetCorner>();
             List<ShapeSetCorner> largeCorners = new List<ShapeSetCorner>();
-            Assert.IsTrue(ShapeSetFuse.TryFuseAssemblyView(smallAssembly, 0, array, smallCorners, out Texture2DArray _, out string refusal), refusal);
-            Assert.IsTrue(ShapeSetFuse.TryFuseAssemblyView(largeAssembly, 0, array, largeCorners, out Texture2DArray _, out refusal), refusal);
+            Assert.IsTrue(ShapeSetFuseBuilder.TryFuseAssemblyView(smallAssembly, 0, array, smallCorners, out Texture2DArray _, out string refusal), refusal);
+            Assert.IsTrue(ShapeSetFuseBuilder.TryFuseAssemblyView(largeAssembly, 0, array, largeCorners, out Texture2DArray _, out refusal), refusal);
 
             Assert.AreEqual(12, smallCorners.Count);
             Assert.AreEqual(18, largeCorners.Count);
@@ -128,10 +128,10 @@ namespace DotsAnimationToolkit.Tests.EditMode
             FlipbookAsset flipbook = MakeFlipbook(array);
             SheetAssemblyAsset assembly = MakeAssembly(flipbook, flipbook);
             List<SheetAssemblyPosedPiece> pieces = new List<SheetAssemblyPosedPiece>();
-            SheetAssemblyPieceGeometry.BuildPosedPieces(assembly, 0, pieces, new List<string>());
+            SheetAssemblyPieceBuilder.BuildPosedPieces(assembly, 0, pieces, new List<string>());
 
             List<ShapeSetCorner> corners = new List<ShapeSetCorner>();
-            Assert.IsTrue(ShapeSetFuse.TryFusePieces(pieces, null, corners, out string refusal), refusal);
+            Assert.IsTrue(ShapeSetFuseBuilder.TryFusePieces(pieces, null, corners, out string refusal), refusal);
 
             int cornerIndex = 0;
             for (int pieceIndex = 0; pieceIndex < pieces.Count; pieceIndex++)
@@ -156,16 +156,16 @@ namespace DotsAnimationToolkit.Tests.EditMode
             FlipbookAsset flipbook = MakeFlipbook(array);
             SheetAssemblyAsset assembly = MakeAssembly(flipbook, flipbook);
             List<ShapeSetCorner> corners = new List<ShapeSetCorner>();
-            Assert.IsTrue(ShapeSetFuse.TryFuseAssemblyView(assembly, 0, null, corners, out Texture2DArray _, out string refusal), refusal);
+            Assert.IsTrue(ShapeSetFuseBuilder.TryFuseAssemblyView(assembly, 0, null, corners, out Texture2DArray _, out string refusal), refusal);
 
-            Bounds bounds = ShapeSetFuse.MeasureBounds(corners);
+            Bounds bounds = ShapeSetFuseBuilder.MeasureBounds(corners);
 
             for (int cornerIndex = 0; cornerIndex < corners.Count; cornerIndex++)
             {
                 Assert.IsTrue(bounds.Contains(corners[cornerIndex].position), "Corner " + cornerIndex + " is outside the bounds.");
             }
 
-            Assert.AreEqual(default(Bounds), ShapeSetFuse.MeasureBounds(new List<ShapeSetCorner>()));
+            Assert.AreEqual(default(Bounds), ShapeSetFuseBuilder.MeasureBounds(new List<ShapeSetCorner>()));
         }
     }
 }

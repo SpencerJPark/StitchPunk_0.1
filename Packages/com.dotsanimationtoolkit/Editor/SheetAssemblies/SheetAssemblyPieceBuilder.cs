@@ -46,7 +46,7 @@ namespace DotsAnimationToolkit.Editor
 
     // The one place a view's parts become geometry. The Assemblies 3D viewport draws these and Fuse writes them into a
     // shape set, so what is posed is what is fused.
-    public static class SheetAssemblyPieceGeometry
+    public static class SheetAssemblyPieceBuilder
     {
         // Pieces in part order. A part that cannot be built (no sheet, a cut that does not resolve) is skipped and named
         // in problems, never drawn at slice 0.

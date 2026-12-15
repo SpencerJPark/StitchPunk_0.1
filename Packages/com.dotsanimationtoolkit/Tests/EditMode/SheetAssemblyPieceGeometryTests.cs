@@ -45,7 +45,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
         {
             List<SheetAssemblyPosedPiece> pieces = new List<SheetAssemblyPosedPiece>();
             List<string> problems = new List<string>();
-            SheetAssemblyPieceGeometry.BuildPosedPieces(assembly, facingIndex, pieces, problems);
+            SheetAssemblyPieceBuilder.BuildPosedPieces(assembly, facingIndex, pieces, problems);
             Assert.IsEmpty(problems);
             Assert.AreEqual(1, pieces.Count);
             return pieces;

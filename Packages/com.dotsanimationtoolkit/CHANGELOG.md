@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   piece. Poses gain `forward`, `pitchDegrees` and `yawDegrees`; old assemblies open unchanged in 2D.
 - **Parts from cuts.** A part can be a named cut (`slice/cut`) of a cutout in Cuts mode; a cut that no longer
   resolves is a part problem, never slice 0.
-- `SheetAssemblyPieceGeometry`: the one place a view's parts become 3D pieces; the viewport draws them and Fuse
+- `SheetAssemblyPieceBuilder`: the one place a view's parts become 3D pieces; the viewport draws them and Fuse
   writes them, so what is posed is what is fused.
 - **Shape sets.** `ShapeSetAsset` holds fused shapes that share one array and one triangle budget T. "Fuse into shape
   set…" on the Assemblies inspector and "Add to shape set…" on the Cutouts tab add shapes. Bake pads every shape to T

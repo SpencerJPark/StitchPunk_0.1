@@ -19,7 +19,7 @@ namespace DotsAnimationToolkit.Editor
         public Vector4 TexelParams => new Vector4(width, height, rowsPerShape, elementsPerShape);
     }
 
-    public static class ShapeSetTable
+    public static class ShapeSetTableMath
     {
         public const int MaximumTableWidth = 1024;
 

@@ -7,7 +7,7 @@ namespace DotsAnimationToolkit.Editor
 {
     // Whether the Assemblies tab poses in 2D or 3D. Shared state rather than a panel field, so the canvas header toggle
     // and the inspector's pose fields agree without the panel wiring them together.
-    public static class SheetAssemblyViewModeState
+    public static class SheetAssemblyViewModeApi
     {
         private const string ThreeDimensionalPrefsKey = "DotsAnimationToolkit.Assemblies.ThreeDimensional";
 

@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace DotsAnimationToolkit.Editor
 {
-    public static class SheetAssemblyCutPartPicker
+    public static class SheetAssemblyCutPartEditing
     {
         private const string UnionOutlineLabel = "Union outline (no cut)";
 

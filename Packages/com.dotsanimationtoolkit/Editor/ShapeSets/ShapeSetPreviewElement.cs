@@ -163,8 +163,8 @@ namespace DotsAnimationToolkit.Editor
             List<ShapeSetCorner> blendedCorners)
         {
             int triangleBudget = Mathf.Max(shapeA.Count, shapeB.Count) / 3;
-            ShapeSetTable.PadToBudget(shapeA, triangleBudget, paddedA);
-            ShapeSetTable.PadToBudget(shapeB, triangleBudget, paddedB);
+            ShapeSetTableMath.PadToBudget(shapeA, triangleBudget, paddedA);
+            ShapeSetTableMath.PadToBudget(shapeB, triangleBudget, paddedB);
 
             // AS-Q2: the texture switches at halfway.
             bool useShapeBTexture = blend >= 0.5f;
@@ -273,10 +273,10 @@ namespace DotsAnimationToolkit.Editor
             EnsureMaterial();
             EnsureRenderUtility();
 
-            Bounds unionBounds = ShapeSetFuse.MeasureBounds(shapeA.corners);
+            Bounds unionBounds = ShapeSetFuseBuilder.MeasureBounds(shapeA.corners);
             if (shapeB.corners.Count > 0)
             {
-                Bounds boundsB = ShapeSetFuse.MeasureBounds(shapeB.corners);
+                Bounds boundsB = ShapeSetFuseBuilder.MeasureBounds(shapeB.corners);
                 unionBounds = shapeA.corners.Count > 0 ? Encapsulated(unionBounds, boundsB) : boundsB;
             }
 

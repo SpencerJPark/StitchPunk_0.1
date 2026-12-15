@@ -7,7 +7,7 @@ using UnityEngine;
 namespace DotsAnimationToolkit.Editor
 {
     // Fuses posed pieces into one triangle list so a shape set draws an assembly view as a single mesh.
-    public static class ShapeSetFuse
+    public static class ShapeSetFuseBuilder
     {
         public static bool TryFusePieces(IReadOnlyList<SheetAssemblyPosedPiece> pieces, Texture2DArray requiredArray,
             List<ShapeSetCorner> fusedCorners, out string refusal)
@@ -93,7 +93,7 @@ namespace DotsAnimationToolkit.Editor
 
             List<SheetAssemblyPosedPiece> pieces = new List<SheetAssemblyPosedPiece>();
             List<string> problems = new List<string>();
-            SheetAssemblyPieceGeometry.BuildPosedPieces(assembly, facingIndex, pieces, problems);
+            SheetAssemblyPieceBuilder.BuildPosedPieces(assembly, facingIndex, pieces, problems);
             if (problems.Count > 0)
             {
                 refusal = "Cannot fuse " + assembly.FacingName(facingIndex) + ": " + string.Join(" ", problems);
@@ -131,7 +131,7 @@ namespace DotsAnimationToolkit.Editor
             // One unit is the slice height, so the cut keeps its aspect.
             SheetAssemblyPose pose = new SheetAssemblyPose { size = new Vector2((float)frameSize.x / frameSize.y, 1f) };
             SheetAssemblyPosedPiece piece = new SheetAssemblyPosedPiece();
-            if (!SheetAssemblyPieceGeometry.TryBuildPiece(part, pose, false, piece, out string problem))
+            if (!SheetAssemblyPieceBuilder.TryBuildPiece(part, pose, false, piece, out string problem))
             {
                 refusal = "Cannot fuse '" + cutAddress + "': " + problem;
                 return false;

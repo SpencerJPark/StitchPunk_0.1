@@ -301,7 +301,7 @@ namespace DotsAnimationToolkit.Editor
     {
         static ShapeSetFuseHookRegistration()
         {
-            SheetAssemblyFuseHook.FuseRequested = ShapeSetFusePopup.ShowForAssemblyView;
+            SheetAssemblyFuseApi.FuseRequested = ShapeSetFusePopup.ShowForAssemblyView;
         }
     }
 }

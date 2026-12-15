@@ -15,7 +15,7 @@ namespace DotsAnimationToolkit.Editor
         {
             shapeIndex = -1;
             List<ShapeSetCorner> fusedCorners = new List<ShapeSetCorner>();
-            if (!ShapeSetFuse.TryFuseAssemblyView(assembly, facingIndex, set.array, fusedCorners,
+            if (!ShapeSetFuseBuilder.TryFuseAssemblyView(assembly, facingIndex, set.array, fusedCorners,
                 out Texture2DArray usedArray, out refusal))
             {
                 return false;
@@ -33,7 +33,7 @@ namespace DotsAnimationToolkit.Editor
         {
             shapeIndex = -1;
             List<ShapeSetCorner> fusedCorners = new List<ShapeSetCorner>();
-            if (!ShapeSetFuse.TryFuseStandaloneCut(cutout, cutAddress, set.array, fusedCorners,
+            if (!ShapeSetFuseBuilder.TryFuseStandaloneCut(cutout, cutAddress, set.array, fusedCorners,
                 out Texture2DArray usedArray, out refusal))
             {
                 return false;
@@ -172,7 +172,7 @@ namespace DotsAnimationToolkit.Editor
             {
                 ShapeSetShape existingShape = set.shapes[existingIndex];
                 existingShape.corners = fusedCorners;
-                existingShape.bounds = ShapeSetFuse.MeasureBounds(fusedCorners);
+                existingShape.bounds = ShapeSetFuseBuilder.MeasureBounds(fusedCorners);
             }
             else
             {
@@ -184,7 +184,7 @@ namespace DotsAnimationToolkit.Editor
                 addedShape.facingIndex = facingIndex;
                 addedShape.cutAddress = cutAddress;
                 addedShape.corners = fusedCorners;
-                addedShape.bounds = ShapeSetFuse.MeasureBounds(fusedCorners);
+                addedShape.bounds = ShapeSetFuseBuilder.MeasureBounds(fusedCorners);
                 set.shapes.Add(addedShape);
                 shapeIndex = set.shapes.Count - 1;
             }

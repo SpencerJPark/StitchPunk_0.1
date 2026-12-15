@@ -79,7 +79,8 @@ namespace DotsAnimationToolkit.Tests.EditMode
 
             Assert.IsTrue(SheetAssembly3DMath.TryProjectToViewport(worldToClip, viewportSize, new Vector3(0.85f, 0f, 0f),
                 out Vector2 onlyFarCovers, out float unusedDepth));
-            Assert.AreEqual(1, SheetAssembly3DMath.PickNearestPiece(farFirst, worldToClip, viewportSize, onlyFarCovers));
+            Assert.AreEqual(1, SheetAssembly3DMath.PickNearestPiece(nearFirst, worldToClip, viewportSize, onlyFarCovers));
+            Assert.AreEqual(0, SheetAssembly3DMath.PickNearestPiece(farFirst, worldToClip, viewportSize, onlyFarCovers));
         }
 
         private static SheetAssemblyPosedPiece BuildUnitSquarePiece(Matrix4x4 pieceToAssembly)

@@ -11,59 +11,63 @@ Shader "Hidden/DotsAnimationToolkit/ShapeSetPreview"
 
     SubShader
     {
-        Tags { "RenderType" = "TransparentCutout" "Queue" = "AlphaTest" }
+        Tags { "RenderType" = "TransparentCutout" "Queue" = "AlphaTest" "RenderPipeline" = "UniversalPipeline" }
 
         Pass
         {
             Cull Off
             ZWrite On
 
-            CGPROGRAM
+            HLSLPROGRAM
             #pragma vertex Vertex
             #pragma fragment Fragment
             #pragma require 2darray
-            #include "UnityCG.cginc"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-            UNITY_DECLARE_TEX2DARRAY(_MainTexArray);
-            float _Cutoff;
+            TEXTURE2D_ARRAY(_MainTexArray);
+            SAMPLER(sampler_MainTexArray);
 
-            struct VertexInput
+            CBUFFER_START(UnityPerMaterial)
+                float _Cutoff;
+            CBUFFER_END
+
+            struct Attributes
             {
-                float4 position : POSITION;
-                float3 normal : NORMAL;
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
                 float4 sliceData : TEXCOORD2;
             };
 
-            struct VertexOutput
+            struct Varyings
             {
-                float4 clipPosition : SV_POSITION;
+                float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float slice : TEXCOORD1;
-                float3 worldNormal : TEXCOORD2;
+                float3 normalWS : TEXCOORD2;
             };
 
-            VertexOutput Vertex(VertexInput input)
+            Varyings Vertex(Attributes input)
             {
-                VertexOutput output;
-                output.clipPosition = UnityObjectToClipPos(input.position);
+                Varyings output;
+                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 output.uv = input.uv;
                 output.slice = input.sliceData.x;
-                output.worldNormal = UnityObjectToWorldNormal(input.normal);
+                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 return output;
             }
 
-            fixed4 Fragment(VertexOutput input) : SV_Target
+            half4 Fragment(Varyings input) : SV_Target
             {
-                fixed4 texel = UNITY_SAMPLE_TEX2DARRAY(_MainTexArray, float3(input.uv, round(input.slice)));
+                half4 texel = SAMPLE_TEXTURE2D_ARRAY(_MainTexArray, sampler_MainTexArray, input.uv, round(input.slice));
                 clip(texel.a - _Cutoff);
 
                 // abs() lights back faces the same as front faces, since the preview is double-sided.
-                float lambert = abs(dot(normalize(input.worldNormal), normalize(float3(0.3, 0.6, -0.7))));
+                float lambert = abs(dot(normalize(input.normalWS), normalize(float3(0.3, 0.6, -0.7))));
                 float light = 0.55 + 0.45 * saturate(lambert);
-                return fixed4(texel.rgb * light, 1);
+                return half4(texel.rgb * light, 1);
             }
-            ENDCG
+            ENDHLSL
         }
     }
 }

@@ -45,10 +45,10 @@ namespace DotsAnimationToolkit.Tests.EditMode
             List<ShapeSetCorner> corners = MakeShape(2, 3);
             List<ShapeSetCorner> paddedCorners = new List<ShapeSetCorner>();
 
-            ShapeSetTable.PadToBudget(corners, 5, paddedCorners);
+            ShapeSetTableMath.PadToBudget(corners, 5, paddedCorners);
 
             Assert.AreEqual(15, paddedCorners.Count);
-            Vector3 paddingPoint = ShapeSetTable.PaddingPointFor(corners);
+            Vector3 paddingPoint = ShapeSetTableMath.PaddingPointFor(corners);
             for (int cornerIndex = 0; cornerIndex < 6; cornerIndex++)
             {
                 AssertCornersEqual(corners[cornerIndex], paddedCorners[cornerIndex]);
@@ -72,18 +72,18 @@ namespace DotsAnimationToolkit.Tests.EditMode
             const int triangleBudget = 6;
             List<ShapeSetCorner> paddedFirst = new List<ShapeSetCorner>();
             List<ShapeSetCorner> paddedSecond = new List<ShapeSetCorner>();
-            ShapeSetTable.PadToBudget(MakeShape(4, 1), triangleBudget, paddedFirst);
-            ShapeSetTable.PadToBudget(MakeShape(6, 2), triangleBudget, paddedSecond);
+            ShapeSetTableMath.PadToBudget(MakeShape(4, 1), triangleBudget, paddedFirst);
+            ShapeSetTableMath.PadToBudget(MakeShape(6, 2), triangleBudget, paddedSecond);
             List<IReadOnlyList<ShapeSetCorner>> paddedShapes = new List<IReadOnlyList<ShapeSetCorner>> { paddedFirst, paddedSecond };
-            ShapeSetTableLayout layout = ShapeSetTable.LayoutFor(triangleBudget, paddedShapes.Count);
+            ShapeSetTableLayout layout = ShapeSetTableMath.LayoutFor(triangleBudget, paddedShapes.Count);
 
-            Color[] tablePixels = ShapeSetTable.WriteTablePixels(paddedShapes, layout);
+            Color[] tablePixels = ShapeSetTableMath.WriteTablePixels(paddedShapes, layout);
 
             for (int shapeIndex = 0; shapeIndex < paddedShapes.Count; shapeIndex++)
             {
                 for (int cornerIndex = 0; cornerIndex < paddedShapes[shapeIndex].Count; cornerIndex++)
                 {
-                    ShapeSetCorner readBack = ShapeSetTable.ReadCorner(tablePixels, layout, shapeIndex, cornerIndex);
+                    ShapeSetCorner readBack = ShapeSetTableMath.ReadCorner(tablePixels, layout, shapeIndex, cornerIndex);
                     AssertCornersEqual(paddedShapes[shapeIndex][cornerIndex], readBack);
                 }
             }
@@ -92,13 +92,13 @@ namespace DotsAnimationToolkit.Tests.EditMode
         [Test]
         public void LayoutMatchesToolkitVatTexelUV()
         {
-            ShapeSetTableLayout layout = ShapeSetTable.LayoutFor(200, 3);
+            ShapeSetTableLayout layout = ShapeSetTableMath.LayoutFor(200, 3);
             Assert.AreEqual(1800, layout.elementsPerShape);
             Assert.AreEqual(1024, layout.width);
             Assert.AreEqual(2, layout.rowsPerShape);
-            Assert.AreEqual(new Vector2Int(177, 5), ShapeSetTable.TexelFor(layout, 2, 400, 1));
+            Assert.AreEqual(new Vector2Int(177, 5), ShapeSetTableMath.TexelFor(layout, 2, 400, 1));
 
-            ShapeSetTableLayout smallLayout = ShapeSetTable.LayoutFor(3, 4);
+            ShapeSetTableLayout smallLayout = ShapeSetTableMath.LayoutFor(3, 4);
             for (int shapeIndex = 0; shapeIndex < 4; shapeIndex++)
             {
                 for (int elementIndex = 0; elementIndex < smallLayout.elementsPerShape; elementIndex++)
@@ -109,11 +109,11 @@ namespace DotsAnimationToolkit.Tests.EditMode
                     int expectedRow = shapeIndex * smallLayout.rowsPerShape + elementIndex / smallLayout.width;
                     Assert.AreEqual(
                         new Vector2Int(expectedColumn, expectedRow),
-                        ShapeSetTable.TexelFor(smallLayout, shapeIndex, cornerIndex, texelInCorner));
+                        ShapeSetTableMath.TexelFor(smallLayout, shapeIndex, cornerIndex, texelInCorner));
                 }
             }
 
-            ShapeSetTableLayout largeLayout = ShapeSetTable.LayoutFor(400, 3);
+            ShapeSetTableLayout largeLayout = ShapeSetTableMath.LayoutFor(400, 3);
             HashSet<Vector2Int> usedTexels = new HashSet<Vector2Int>();
             for (int shapeIndex = 0; shapeIndex < 3; shapeIndex++)
             {
@@ -121,7 +121,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
                 {
                     for (int texelInCorner = 0; texelInCorner < largeLayout.texelsPerCorner; texelInCorner++)
                     {
-                        Assert.IsTrue(usedTexels.Add(ShapeSetTable.TexelFor(largeLayout, shapeIndex, cornerIndex, texelInCorner)));
+                        Assert.IsTrue(usedTexels.Add(ShapeSetTableMath.TexelFor(largeLayout, shapeIndex, cornerIndex, texelInCorner)));
                     }
                 }
             }
@@ -131,12 +131,12 @@ namespace DotsAnimationToolkit.Tests.EditMode
         public void TemplateMeshCarriesCornerIndexInUv1()
         {
             List<ShapeSetCorner> paddedShape = new List<ShapeSetCorner>();
-            ShapeSetTable.PadToBudget(MakeShape(3, 5), 4, paddedShape);
+            ShapeSetTableMath.PadToBudget(MakeShape(3, 5), 4, paddedShape);
             Bounds unionBounds = new Bounds(new Vector3(1f, 2f, 3f), new Vector3(10f, 20f, 30f));
             Mesh mesh = new Mesh();
             try
             {
-                ShapeSetTable.FillTemplateMesh(mesh, paddedShape, unionBounds);
+                ShapeSetTableMath.FillTemplateMesh(mesh, paddedShape, unionBounds);
 
                 List<Vector2> cornerIndexUvs = new List<Vector2>();
                 mesh.GetUVs(1, cornerIndexUvs);
@@ -161,7 +161,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
         public void PadToBudgetRefusesAShapeOverBudget()
         {
             List<ShapeSetCorner> paddedCorners = new List<ShapeSetCorner>();
-            Assert.Throws<ArgumentException>(() => ShapeSetTable.PadToBudget(MakeShape(3, 1), 2, paddedCorners));
+            Assert.Throws<ArgumentException>(() => ShapeSetTableMath.PadToBudget(MakeShape(3, 1), 2, paddedCorners));
         }
     }
 }

@@ -194,7 +194,7 @@ namespace DotsAnimationToolkit.Editor
             lookSourceControl = ToolkitChrome.MakeSegmentedControl("sheet-assembly-look-source", LookSourceLabels, 0, ChangeLookSource);
             detailArea.Add(ToolkitChrome.MakePropertyRow("Look set by", lookSourceControl, "Random picks a look per character; Game lets the game choose"));
 
-            SheetAssemblyViewModeState.Changed += RefreshAll;
+            SheetAssemblyViewModeApi.Changed += RefreshAll;
             RefreshAll();
         }
 
@@ -234,7 +234,7 @@ namespace DotsAnimationToolkit.Editor
 
         public void Dispose()
         {
-            SheetAssemblyViewModeState.Changed -= RefreshAll;
+            SheetAssemblyViewModeApi.Changed -= RefreshAll;
             thumbnailCache.Dispose();
         }
 
@@ -245,7 +245,7 @@ namespace DotsAnimationToolkit.Editor
             partScroll.style.display = hasAssembly ? DisplayStyle.Flex : DisplayStyle.None;
             viewStateContainer.style.display = hasAssembly ? DisplayStyle.Flex : DisplayStyle.None;
             buildButton.style.display = hasAssembly ? DisplayStyle.Flex : DisplayStyle.None;
-            bool fuseAvailable = hasAssembly && SheetAssemblyFuseHook.FuseRequested != null;
+            bool fuseAvailable = hasAssembly && SheetAssemblyFuseApi.FuseRequested != null;
             fuseButton.style.display = fuseAvailable ? DisplayStyle.Flex : DisplayStyle.None;
             if (fuseAvailable)
             {
@@ -278,7 +278,7 @@ namespace DotsAnimationToolkit.Editor
         {
             if (assembly != null)
             {
-                SheetAssemblyFuseHook.FuseRequested?.Invoke(assembly, facingIndex);
+                SheetAssemblyFuseApi.FuseRequested?.Invoke(assembly, facingIndex);
             }
         }
 
@@ -291,7 +291,7 @@ namespace DotsAnimationToolkit.Editor
             }
 
             GenericMenu menu = new GenericMenu();
-            SheetAssemblyCutPartPicker.AddCutChoiceItems(menu, part.cutout, part.cutAddress, (string address) => Edit("Change Part Cut", () => part.cutAddress = address));
+            SheetAssemblyCutPartEditing.AddCutChoiceItems(menu, part.cutout, part.cutAddress, (string address) => Edit("Change Part Cut", () => part.cutAddress = address));
             menu.DropDown(cutChoiceButton.worldBound);
         }
 
@@ -393,7 +393,7 @@ namespace DotsAnimationToolkit.Editor
             }
 
             menu.AddSeparator(string.Empty);
-            SheetAssemblyCutPartPicker.AddCutItems(menu, "Cut", AddPartFromCut);
+            SheetAssemblyCutPartEditing.AddCutItems(menu, "Cut", AddPartFromCut);
             menu.DropDown(buildButton.parent.worldBound);
         }
 
@@ -430,7 +430,7 @@ namespace DotsAnimationToolkit.Editor
 
         private void AddPartFromCut(CutoutAsset cutout, string address)
         {
-            FlipbookAsset flipbook = SheetAssemblyCutPartPicker.ResolveFlipbookForCutout(cutout);
+            FlipbookAsset flipbook = SheetAssemblyCutPartEditing.ResolveFlipbookForCutout(cutout);
             if (flipbook == null)
             {
                 ReportStatus(cutout.name + " has no flipbook over its array. Make one on the Textures tab first.", ToolkitStatusTone.Warning);
@@ -861,7 +861,7 @@ namespace DotsAnimationToolkit.Editor
             bool owns = assembly.FacingOwnsItsView(facingIndex) && pose != null;
             drawingRow.style.display = owns ? DisplayStyle.Flex : DisplayStyle.None;
             flipTurnRow.style.display = owns ? DisplayStyle.Flex : DisplayStyle.None;
-            threeDimensionalPoseRow.style.display = owns && SheetAssemblyViewModeState.IsThreeDimensional ? DisplayStyle.Flex : DisplayStyle.None;
+            threeDimensionalPoseRow.style.display = owns && SheetAssemblyViewModeApi.IsThreeDimensional ? DisplayStyle.Flex : DisplayStyle.None;
             if (owns)
             {
                 RebuildDrawingStrip(part, pose);
