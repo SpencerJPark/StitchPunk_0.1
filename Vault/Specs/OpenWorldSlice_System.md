@@ -127,3 +127,7 @@ the expensive case in ledger entry 31).
 
 - 2026-12-15: Phase 1 cut into two parallel tracks in `Specs/OpenWorldSlice_P1_Run.md` (ows1-res: resources + smelter;
   ows1-build: camp build mode). OS-D11 to OS-D14 added from the owner's answers.
+- 2026-12-15: ows1-res ready (branch spec/ows1-res): Ore; hold-E harvesting (PlayerHarvestSystem, new GatherInputSystemGroup); Rock,
+  WreckedCart, Grave (headstone + mound), SalvagePile prefabs; raider salvage drops (GatheringPrefabsAuthoring); Smelter.prefab +
+  SmelterSystem with hopper tending; graves gatherable by minions. EditMode gate pass; PlayMode fixtures written, not yet run
+  (broker refuses PlayMode). Director wires GatheringPrefabsAuthoring and the Smelter catalog entry.
