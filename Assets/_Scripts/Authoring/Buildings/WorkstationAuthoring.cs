@@ -19,7 +19,11 @@ public class WorkstationAuthoring : MonoBehaviour
 
     [Header("Furnace")]
     public bool furnaceStartsBurning = true;
-    public float burnIntervalSeconds = 5f;
+    [Tooltip("The rate a new furnace starts at; the player steps it Low → Medium → High from the station menu (OS-D27).")]
+    public FurnaceBurnRate furnaceStartingRate = FurnaceBurnRate.Low;
+    public float lowRateSecondsPerWood = 20f;
+    public float mediumRateSecondsPerWood = 10f;
+    public float highRateSecondsPerWood = 5f;
     public int electricityPerWood = 2;
 
     [Header("Recipes")]
@@ -47,7 +51,7 @@ public class WorkstationAuthoring : MonoBehaviour
         public float buildSeconds;
     }
 
-    [BakingVersion("stitchpunk", 5)]
+    [BakingVersion("stitchpunk", 6)]
     public class Baker : Baker<WorkstationAuthoring>
     {
         public override void Bake(WorkstationAuthoring authoring)
@@ -74,7 +78,10 @@ public class WorkstationAuthoring : MonoBehaviour
             AddComponent(entity, new WorkstationFurnace
             {
                 isBurning = authoring.furnaceStartsBurning,
-                burnIntervalSeconds = authoring.burnIntervalSeconds,
+                burnRate = authoring.furnaceStartingRate,
+                lowRateSecondsPerWood = authoring.lowRateSecondsPerWood,
+                mediumRateSecondsPerWood = authoring.mediumRateSecondsPerWood,
+                highRateSecondsPerWood = authoring.highRateSecondsPerWood,
                 electricityPerWood = authoring.electricityPerWood,
                 burnTimer = 0f,
             });
@@ -119,6 +126,8 @@ public class WorkstationAuthoring : MonoBehaviour
             SetComponentEnabled<WorkstationPackUpRequest>(entity, false);
             AddComponent<WorkstationFurnaceToggleRequest>(entity);
             SetComponentEnabled<WorkstationFurnaceToggleRequest>(entity, false);
+            AddComponent<WorkstationFurnaceRateStepRequest>(entity);
+            SetComponentEnabled<WorkstationFurnaceRateStepRequest>(entity, false);
             AddComponent<LightningRod>(entity);
             SetComponentEnabled<LightningRod>(entity, false);
             AddComponent<InstallLightningRodRequest>(entity);

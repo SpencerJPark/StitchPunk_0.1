@@ -1,4 +1,4 @@
-﻿using Unity.Entities;
+using Unity.Entities;
 using Unity.Mathematics;
 
 // The camp workstation (CampLoop_System.md §4). Faction-agnostic so a rival engineer's station
@@ -11,10 +11,16 @@ public struct Workstation : IComponentData
     public float3 rallyLocalOffset;       // centre of the formation new summons walk to
 }
 
+public enum FurnaceBurnRate : byte { Low, Medium, High }
+
+// On/off and the burn rate are separate player controls (OS-D27): off keeps the chosen rate for when it is lit again.
 public struct WorkstationFurnace : IComponentData
 {
     public bool isBurning;
-    public float burnIntervalSeconds;
+    public FurnaceBurnRate burnRate;
+    public float lowRateSecondsPerWood;
+    public float mediumRateSecondsPerWood;
+    public float highRateSecondsPerWood;
     public int electricityPerWood;
     public float burnTimer;
 }
@@ -81,6 +87,9 @@ public struct WorkstationPackUpRequest : IComponentData, IEnableableComponent { 
 public struct RestRequest : IComponentData, IEnableableComponent { }
 
 public struct WorkstationFurnaceToggleRequest : IComponentData, IEnableableComponent { }
+
+// Raised by the station menu: steps the furnace's burn rate Low → Medium → High → Low.
+public struct WorkstationFurnaceRateStepRequest : IComponentData, IEnableableComponent { }
 
 // The caravan's lightning rod (Weather_System.md 3.3, DECISION 7: caravan only). Baked disabled; enabled = installed. Its numbers
 // (catch radius, chance, electricity per strike, scrap cost) live on WeatherLibrarySO.

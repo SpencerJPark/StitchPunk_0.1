@@ -9,6 +9,7 @@
         <ui:Button name="craft-round-button" text="Craft revival round" style="min-height: 32px; font-size: 14px; margin-bottom: 4px;" />
         <ui:Button name="repair-button" text="Repair" style="min-height: 32px; font-size: 14px; margin-bottom: 4px;" />
         <ui:Button name="furnace-button" text="Furnace" style="min-height: 32px; font-size: 14px; margin-bottom: 4px;" />
+        <ui:Button name="furnace-rate-button" text="Burn rate" style="min-height: 32px; font-size: 14px; margin-bottom: 4px;" />
         <ui:Button name="pack-up-button" text="Pack up" style="min-height: 32px; font-size: 14px; margin-bottom: 4px;" />
         <ui:Button name="dismount-button" text="Dismount" style="min-height: 32px; font-size: 14px;" />
     </ui:VisualElement>

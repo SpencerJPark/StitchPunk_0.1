@@ -36,6 +36,33 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         [Test]
+        public void LowRateFurnace_AfterFiveSeconds_HasNotBurnedYet()
+        {
+            Entity player = CreatePlayer(wood: 3, scrapMetal: 0, electricity: 0);
+            Entity station = CreateStation(player);
+            WorkstationFurnace furnace = testWorld.EntityManager.GetComponentData<WorkstationFurnace>(station);
+            furnace.burnRate = FurnaceBurnRate.Low;
+            testWorld.EntityManager.SetComponentData(station, furnace);
+
+            RunSystem<WorkstationFurnaceSystem>();
+
+            Assert.AreEqual(0, testWorld.EntityManager.GetBuffer<ResourceChangeRequest>(player).Length);
+        }
+
+        [Test]
+        public void RateStepRequest_StepsHighBackToLow_AndClearsItself()
+        {
+            Entity player = CreatePlayer(wood: 0, scrapMetal: 0, electricity: 0);
+            Entity station = CreateStation(player);
+            testWorld.EntityManager.SetComponentEnabled<WorkstationFurnaceRateStepRequest>(station, true);
+
+            RunSystem<WorkstationFurnaceSystem>();
+
+            Assert.AreEqual(FurnaceBurnRate.Low, testWorld.EntityManager.GetComponentData<WorkstationFurnace>(station).burnRate);
+            Assert.IsFalse(testWorld.EntityManager.IsComponentEnabled<WorkstationFurnaceRateStepRequest>(station));
+        }
+
+        [Test]
         public void BurningFurnace_WithoutWood_QueuesNothing()
         {
             Entity player = CreatePlayer(wood: 0, scrapMetal: 0, electricity: 0);
@@ -103,13 +130,16 @@ namespace StitchPunk.Tests.PlayMode
         {
             EntityManager entityManager = testWorld.EntityManager;
             Entity station = entityManager.CreateEntity(
-                typeof(Workstation), typeof(WorkstationFurnace), typeof(WorkstationFurnaceToggleRequest),
+                typeof(Workstation), typeof(WorkstationFurnace), typeof(WorkstationFurnaceToggleRequest), typeof(WorkstationFurnaceRateStepRequest),
                 typeof(WorkstationRecipes), typeof(CraftRevivalRoundRequest));
             entityManager.SetComponentData(station, new Workstation { ownerPlayer = ownerPlayer });
             entityManager.SetComponentData(station, new WorkstationFurnace
             {
                 isBurning = true,
-                burnIntervalSeconds = 5f,
+                burnRate = FurnaceBurnRate.High,
+                lowRateSecondsPerWood = 20f,
+                mediumRateSecondsPerWood = 10f,
+                highRateSecondsPerWood = 5f,
                 electricityPerWood = 2,
             });
             entityManager.SetComponentData(station, new WorkstationRecipes
@@ -120,6 +150,7 @@ namespace StitchPunk.Tests.PlayMode
                 repairHealthAmount = 25,
             });
             entityManager.SetComponentEnabled<WorkstationFurnaceToggleRequest>(station, false);
+            entityManager.SetComponentEnabled<WorkstationFurnaceRateStepRequest>(station, false);
             entityManager.SetComponentEnabled<CraftRevivalRoundRequest>(station, false);
             return station;
         }

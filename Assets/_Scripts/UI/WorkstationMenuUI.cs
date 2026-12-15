@@ -18,6 +18,7 @@ public class WorkstationMenuUI : MonoBehaviour
     private Button craftRoundButton;
     private Button repairButton;
     private Button furnaceButton;
+    private Button furnaceRateButton;
     private Button packUpButton;
     private Button dismountButton;
     private Button restButton;
@@ -42,6 +43,7 @@ public class WorkstationMenuUI : MonoBehaviour
     private string lastCraftText;
     private string lastRepairText;
     private string lastFurnaceText;
+    private string lastFurnaceRateText;
     private float lastFillPercent = -1f;
 
     private void OnEnable()
@@ -60,6 +62,7 @@ public class WorkstationMenuUI : MonoBehaviour
         craftRoundButton = root.Q<Button>("craft-round-button");
         repairButton = root.Q<Button>("repair-button");
         furnaceButton = root.Q<Button>("furnace-button");
+        furnaceRateButton = root.Q<Button>("furnace-rate-button");
         packUpButton = root.Q<Button>("pack-up-button");
         dismountButton = root.Q<Button>("dismount-button");
         restButton = new Button();
@@ -86,6 +89,7 @@ public class WorkstationMenuUI : MonoBehaviour
         RegisterClick(craftRoundButton, OnCraftRoundClicked, true);
         RegisterClick(repairButton, OnRepairClicked, true);
         RegisterClick(furnaceButton, OnFurnaceClicked, true);
+        RegisterClick(furnaceRateButton, OnFurnaceRateClicked, true);
         RegisterClick(packUpButton, OnPackUpClicked, true);
         RegisterClick(dismountButton, OnDismountClicked, true);
         RegisterClick(restButton, OnRestClicked, true);
@@ -107,6 +111,7 @@ public class WorkstationMenuUI : MonoBehaviour
         UnregisterClick(craftRoundButton, OnCraftRoundClicked);
         UnregisterClick(repairButton, OnRepairClicked);
         UnregisterClick(furnaceButton, OnFurnaceClicked);
+        UnregisterClick(furnaceRateButton, OnFurnaceRateClicked);
         UnregisterClick(packUpButton, OnPackUpClicked);
         UnregisterClick(dismountButton, OnDismountClicked);
         UnregisterClick(restButton, OnRestClicked);
@@ -147,6 +152,7 @@ public class WorkstationMenuUI : MonoBehaviour
         lastCraftText = null;
         lastRepairText = null;
         lastFurnaceText = null;
+        lastFurnaceRateText = null;
         lastFillPercent = -1f;
     }
 
@@ -380,8 +386,9 @@ public class WorkstationMenuUI : MonoBehaviour
         {
             WorkstationFurnace furnace = entityManager.GetComponentData<WorkstationFurnace>(currentWorkstation);
             SetButtonText(furnaceButton, ref lastFurnaceText,
-                "Furnace: " + (furnace.isBurning ? "ON" : "OFF")
-                + " (1 wood → " + furnace.electricityPerWood + " elec / " + furnace.burnIntervalSeconds + "s)");
+                "Furnace: " + (furnace.isBurning ? "ON" : "OFF") + " (1 wood → " + furnace.electricityPerWood + " elec)");
+            SetButtonText(furnaceRateButton, ref lastFurnaceRateText,
+                "Burn rate: " + furnace.burnRate + " (1 wood / " + FurnaceRules.SecondsPerWood(in furnace) + "s)");
         }
     }
 
@@ -496,6 +503,11 @@ public class WorkstationMenuUI : MonoBehaviour
     private void OnFurnaceClicked()
     {
         EnableWorkstationRequest<WorkstationFurnaceToggleRequest>();
+    }
+
+    private void OnFurnaceRateClicked()
+    {
+        EnableWorkstationRequest<WorkstationFurnaceRateStepRequest>();
     }
 
     private void OnPackUpClicked()

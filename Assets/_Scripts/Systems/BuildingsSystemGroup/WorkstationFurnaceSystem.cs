@@ -1,4 +1,4 @@
-﻿using Unity.Burst;
+using Unity.Burst;
 using Unity.Entities;
 
 [BurstCompile]
@@ -24,15 +24,24 @@ public partial struct WorkstationFurnaceSystem : ISystem
         resourceLedgerLinkLookup.Update(ref state);
         float deltaTime = SystemAPI.Time.DeltaTime;
 
-        // The toggle request is usually disabled, so the query must ignore enabled state; the bit is checked by hand.
-        foreach ((RefRW<WorkstationFurnace> furnace, RefRO<Workstation> workstation, EnabledRefRW<WorkstationFurnaceToggleRequest> workstationFurnaceToggleRequestEnabled)
-                 in SystemAPI.Query<RefRW<WorkstationFurnace>, RefRO<Workstation>, EnabledRefRW<WorkstationFurnaceToggleRequest>>()
+        // The requests are usually disabled, so the query must ignore enabled state; the bits are checked by hand.
+        foreach ((RefRW<WorkstationFurnace> furnace, RefRO<Workstation> workstation,
+                  EnabledRefRW<WorkstationFurnaceToggleRequest> workstationFurnaceToggleRequestEnabled,
+                  EnabledRefRW<WorkstationFurnaceRateStepRequest> workstationFurnaceRateStepRequestEnabled)
+                 in SystemAPI.Query<RefRW<WorkstationFurnace>, RefRO<Workstation>,
+                         EnabledRefRW<WorkstationFurnaceToggleRequest>, EnabledRefRW<WorkstationFurnaceRateStepRequest>>()
                      .WithOptions(EntityQueryOptions.IgnoreComponentEnabledState))
         {
             if (workstationFurnaceToggleRequestEnabled.ValueRO)
             {
                 furnace.ValueRW.isBurning = !furnace.ValueRO.isBurning;
                 workstationFurnaceToggleRequestEnabled.ValueRW = false;
+            }
+
+            if (workstationFurnaceRateStepRequestEnabled.ValueRO)
+            {
+                furnace.ValueRW.burnRate = FurnaceRules.NextBurnRate(furnace.ValueRO.burnRate);
+                workstationFurnaceRateStepRequestEnabled.ValueRW = false;
             }
 
             Entity owner = workstation.ValueRO.ownerPlayer;
@@ -51,10 +60,11 @@ public partial struct WorkstationFurnaceSystem : ISystem
                 continue;
             }
 
+            float secondsPerWood = FurnaceRules.SecondsPerWood(in furnace.ValueRO);
             furnace.ValueRW.burnTimer += deltaTime;
-            if (furnace.ValueRO.burnTimer < furnace.ValueRO.burnIntervalSeconds) continue;
+            if (furnace.ValueRO.burnTimer < secondsPerWood) continue;
 
-            furnace.ValueRW.burnTimer -= furnace.ValueRO.burnIntervalSeconds;
+            furnace.ValueRW.burnTimer -= secondsPerWood;
             if (resourceChangeRequestLookup.TryGetBuffer(ledgerHolder, out DynamicBuffer<ResourceChangeRequest> resourceChangeRequests))
             {
                 ResourceLedger.QueueAdd(ref resourceChangeRequests, ResourceType.Wood, -1);
