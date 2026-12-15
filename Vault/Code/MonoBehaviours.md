@@ -39,7 +39,8 @@ No scene carries the rig. `CameraManager.Start` calls `StrategicRigRuntime.Ensur
 
 - `BuildGhostPresenter` (scene object, wire `_BuildingLibrary.asset`): one cached ghost per definition at `BuildPreview`, tinted valid/invalid with a MaterialPropertyBlock; a sibling of `WorkstationGhostPresenter`, which is unchanged.
 - `BuildGridOverlayPresenter` (scene object with MeshFilter+MeshRenderer, transform forced to identity): one world-space procedural mesh of cell quads with vertex colours plus the flat camp-zone ring; falls back to a runtime URP Particles/Unlit material.
-- `BuildModeHudPresenter` self-bootstraps like `CommandFeedbackToastUI` (name + cost label) and drives `StrategicZoomState.SetStrategicTarget(true)` while build mode is open, restoring the previous target on exit.
+- `BuildModeHudPresenter` self-bootstraps like `CommandFeedbackToastUI` (name + cost label, plus a red "Need 6 more wood" line when unaffordable) and holds the strategic rig at a partial mix (`StrategicZoomState.SetHeldPartialMix(Building.BUILD_CAMERA_MIX01)`; `StrategicViewToggle` steps toward `TargetMix01`) while build mode is open, restoring the previous target on exit. The partial mix also drives the profile's HUD fade, size scales and tilt-shift at that mix: tune `BUILD_CAMERA_MIX01` against those.
+- OWS1b world-anchored presenters (UI Toolkit, self-bootstrapping, no scene wiring): `InteractPromptPresenter` (`[E] Chop` / `Tree · 8 wood`, harvest progress, `+1 Wood` pops; on foot only) and `SmelterStatusPresenter` (hopper, scrap waiting, cycle fill, state word from `ResourceNodeFeedbackRules`). `StitchPunk.UI` has no `Unity.Transforms` reference, so they read positions through `EntityWorldPosition.TryGet` (MonoBehaviours).
 - `PlayerInputManager` switches to the `Build` action map while `PlayerBuildMode` is enabled and writes the mouse camera ray into `BuildCursorInput`.
 
 ## Bridging ECS and MonoBehaviour

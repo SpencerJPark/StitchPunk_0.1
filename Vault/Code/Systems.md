@@ -447,6 +447,7 @@ Design and as-built notes: [[Caravan_System]] (§12). The caravan **is** a works
 
 ## Gathering + smelter (2026-12-15, `Specs/OpenWorldSlice_P1_Run.md` §3)
 
+- **Nodes visibly empty (OWS1b):** `ResourceNodeAuthoring` bakes `ResourceNodePresentation` (prompt name/verb, full/empty scale, `scalesRoot`) and optionally `KeepWhenEmptied`. Nodes with `HarvestedNodeVisualPartAuthoring` children (Tree, Grave: Mound/Hole) swap parts in `HarvestedNodeStumpPresentationSystem` (empty = stump bit, else `remaining <= 0`) and their whole parts step down by `ResourceNodeVisualStepMath.Scale`; part-less nodes scale their own `LocalTransform` in `ResourceNodeVisualStepSystem` (TerrainSystemGroup), which also turns `PlayerInteractable` off on an emptied node so a stump or dug grave stops taking the target.
 - **Player harvest:** `PlayerHarvestSystem` (main thread, no Burst: posts `CommandFeedback` toasts) consumes the E press only when
   `Target` has a `ResourceNode` (not `CampLootLocked`, `remaining > 0` unless it is a smelter), then runs while
   `InteractHeldPlayerInput` (polled in `PlayerInputManager.PollInteractHold`) stays on and the node stays the target: 1 unit per

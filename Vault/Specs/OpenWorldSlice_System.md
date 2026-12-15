@@ -169,3 +169,8 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   cutscene stages and ground decals removed; flat 180 m ground on layer 3, nav grid 180x180 with external cost regions off;
   8 trees, a graveyard of 8 graves, 5 ore rocks, 3 trash heaps, a wrecked cart, the bandit camp and the rival station.
   Baked check in Play: 27 nodes at world positions, Ore ledger row present, caravan linked and parked.
+- 2026-12-15: ows1b-read ready on `spec/ows1b-read`: interact prompt + harvest progress + yield pops (`InteractPromptPresenter`), smelter
+  status panel (`SmelterStatusPresenter`), nodes step down as they empty (part-less nodes by root scale; Tree/Grave by visual parts;
+  dug graves keep an open hole, unkeyed trees keep a stump, emptied nodes stop being targetable), build camera = strategic rig held at
+  `Building.BUILD_CAMERA_MIX01` 0.3, build HUD names the shortfall, overlay alpha floors. Workstation menu hidden on foot (was a
+  UXML-default bug); dialogue/narrative 5 s timeouts are warnings. Offline `gate game` pass; broker EditMode gate refused (stage Unity compiling).
