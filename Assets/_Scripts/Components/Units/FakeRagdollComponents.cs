@@ -29,6 +29,17 @@ public struct FakeRagdollRig : IComponentData
     public float4x4 visualRestMatrix;
 }
 
+// Every authored limb, baking only. CharacterRigBakingSystem rebuilds FakeRagdollLimb from it each bake pass without the
+// limbs a merged rig strips (BakingOnlyEntity), so no entry points at an entity the output world never gets.
+[BakingType]
+[InternalBufferCapacity(0)]
+public struct FakeRagdollLimbBakingSource : IBufferElementData
+{
+    public Entity limb;
+    public float flailDegrees;
+    public float flailPhase;
+}
+
 // Live length 9 already spilled to the heap; 0 drops the dead inline bytes from the root chunk.
 [InternalBufferCapacity(0)]
 public struct FakeRagdollLimb : IBufferElementData

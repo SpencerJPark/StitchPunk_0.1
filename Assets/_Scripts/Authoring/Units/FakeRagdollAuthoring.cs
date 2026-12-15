@@ -29,12 +29,14 @@ public class FakeRagdollAuthoring : MonoBehaviour
             AddComponent(entity, new FakeRagdoll());
             SetComponentEnabled<FakeRagdoll>(entity, false);
 
-            DynamicBuffer<FakeRagdollLimb> limbBuffer = AddBuffer<FakeRagdollLimb>(entity);
+            // CharacterRigBakingSystem fills FakeRagdollLimb from this list, minus the limbs a merged rig strips.
+            AddBuffer<FakeRagdollLimb>(entity);
+            DynamicBuffer<FakeRagdollLimbBakingSource> limbSources = AddBuffer<FakeRagdollLimbBakingSource>(entity);
             if (authoring.limbs == null) return;
             for (int limbIndex = 0; limbIndex < authoring.limbs.Length; limbIndex++)
             {
                 if (authoring.limbs[limbIndex].limb == null) continue;
-                limbBuffer.Add(new FakeRagdollLimb
+                limbSources.Add(new FakeRagdollLimbBakingSource
                 {
                     limb = GetEntity(authoring.limbs[limbIndex].limb, TransformUsageFlags.Dynamic),
                     flailDegrees = authoring.limbs[limbIndex].flailDegrees,

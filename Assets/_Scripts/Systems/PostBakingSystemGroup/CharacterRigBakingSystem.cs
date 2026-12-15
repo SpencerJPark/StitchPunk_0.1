@@ -7,7 +7,9 @@ using Unity.Transforms;
 // Cross-entity baking for the character rig. Assembles the BodyPart buffer (subscene / non-prefab):
 // clear every BodyPart buffer, then for each BodyPartInfo child map it to its root via BaseParent
 // and append a BodyPart entry. Prefab-instantiated units rebuild their buffer at runtime in
-// BodyPartInitSystem (entity refs aren't reliably remapped).
+// BodyPartInitSystem (entity refs aren't reliably remapped). Pieces a merged rig strips (BakingOnlyEntity)
+// are left out, as the spawn-time scan leaves them out: an entry for one points at an entity the output world
+// never gets, and live baking warned "PatchEntities<BodyPart> ... guid-to-patch-to does not exist" for each.
 //
 // Ragdoll component stamping (formerly section 2 here, Ragdoll2D/Ragdoll2DJoint) is gone — the
 // toolkit's own ActorBaker stamps RagdollActor/RagdollLaunch/RagdollBody from the rig's authored
@@ -47,7 +49,7 @@ public partial struct CharacterRigBakingSystem : ISystem
             buffer.Clear();
 
         foreach ((RefRO<BodyPartInfo> info, RefRO<BaseParent> baseParent, Entity partEntity) in
-            SystemAPI.Query<RefRO<BodyPartInfo>, RefRO<BaseParent>>().WithEntityAccess())
+            SystemAPI.Query<RefRO<BodyPartInfo>, RefRO<BaseParent>>().WithNone<BakingOnlyEntity>().WithEntityAccess())
         {
             Entity rootEntity = baseParent.ValueRO.baseParentEntity;
             if (!SystemAPI.HasBuffer<BodyPart>(rootEntity)) continue;
@@ -81,9 +83,33 @@ public partial struct CharacterRigBakingSystem : ISystem
             state.EntityManager.AddComponentData(groupEntity, new BaseParent { baseParentEntity = groupData[groupIndex].actor });
         }
 
+        CopyFakeRagdollLimbsThatSurviveStripping(ref state);
         StampDesignSlotOnMergedGroups(ref state, groupsWithoutSlotQuery);
         StampRegionDesignSlotsOnMergedGroups(ref state, groupsWithoutRegionSlotsQuery);
         BillboardMergedBodiesThatHangFromTheirActor(ref state, actorsWithMergedRigQuery);
+    }
+
+    // Rebuilt every pass from the baker's full list, so a limb comes back when a piece leaves the strip list.
+    private void CopyFakeRagdollLimbsThatSurviveStripping(ref SystemState state)
+    {
+        foreach ((DynamicBuffer<FakeRagdollLimbBakingSource> limbSources, DynamicBuffer<FakeRagdollLimb> limbs) in
+            SystemAPI.Query<DynamicBuffer<FakeRagdollLimbBakingSource>, DynamicBuffer<FakeRagdollLimb>>()
+                .WithOptions(EntityQueryOptions.IncludePrefab | EntityQueryOptions.IncludeDisabledEntities))
+        {
+            limbs.Clear();
+            for (int sourceIndex = 0; sourceIndex < limbSources.Length; sourceIndex++)
+            {
+                FakeRagdollLimbBakingSource limbSource = limbSources[sourceIndex];
+                if (SystemAPI.HasComponent<BakingOnlyEntity>(limbSource.limb))
+                    continue;
+                limbs.Add(new FakeRagdollLimb
+                {
+                    limb = limbSource.limb,
+                    flailDegrees = limbSource.flailDegrees,
+                    flailPhase = limbSource.flailPhase,
+                });
+            }
+        }
     }
 
     // A body that hangs straight from its actor has no Visual object above it any more, so it faces the camera itself.

@@ -14,9 +14,13 @@ public partial struct TravellingCaravanLoadSyncSystem : ISystem
     private const float MatchDistanceSquared = 0.05f * 0.05f;
     private const float ZoneMatchDistanceSquared = 1f;
 
+    // Built here, not where it is used: Entities warns when a lookup is created during OnUpdate.
+    private BufferLookup<CaravanStopBay> stopBayLookup;
+
     public void OnCreate(ref SystemState state)
     {
         state.RequireForUpdate<Player>();
+        stopBayLookup = state.GetBufferLookup<CaravanStopBay>(false);
     }
 
     public void OnUpdate(ref SystemState state)
@@ -78,13 +82,13 @@ public partial struct TravellingCaravanLoadSyncSystem : ISystem
 
         // Skipped entries (no template) leave the wagon list shorter than the snapshot, so it bounds the loop.
         for (int wagonIndex = 0; wagonIndex < wagons.Length; wagonIndex++)
-            OverwriteWagon(ref state, entityManager, wagons[wagonIndex], snapshot.wagons[wagonIndex], zoneRows, now, hasRoadGraph, roadGraphSingleton, ref routePoints);
+            OverwriteWagon(ref state, entityManager, wagons[wagonIndex], snapshot.wagons[wagonIndex], zoneRows, now, hasRoadGraph, roadGraphSingleton, ref routePoints, ref stopBayLookup);
     }
 
     private static void OverwriteWagon(
         ref SystemState state, EntityManager entityManager, Entity wagonEntity, in TravellingCaravanSnapshotEntry entry,
         NativeList<CaravanItinerarySystem.StopZoneRow> zoneRows, double now, bool hasRoadGraph, RoadGraphSingleton roadGraphSingleton,
-        ref NativeList<float3> routePoints)
+        ref NativeList<float3> routePoints, ref BufferLookup<CaravanStopBay> stopBayLookup)
     {
         TravellingCaravan wagon = entityManager.GetComponentData<TravellingCaravan>(wagonEntity);
         FreeBay(entityManager, wagonEntity, wagon.occupiedZone, wagon.occupiedBayIndex);
@@ -190,9 +194,10 @@ public partial struct TravellingCaravanLoadSyncSystem : ISystem
             bool planned = false;
             if (entry.hasDestinationZone != 0 && TryResolveZone(zoneRows, entry.destinationZonePosition, out CaravanItinerarySystem.StopZoneRow destinationRow))
             {
-                BufferLookup<CaravanStopBay> bayLookup = state.GetBufferLookup<CaravanStopBay>(false);
+                // Updated here, not once per frame: this loop destroys old crew bodies, which invalidates the lookup.
+                stopBayLookup.Update(ref state);
                 routePoints.Clear();
-                planned = CaravanItinerarySystem.TryPlanLeg(destinationRow, ref bayLookup, ref wagon, wagonEntity, entry.position, hasRoadGraph,
+                planned = CaravanItinerarySystem.TryPlanLeg(destinationRow, ref stopBayLookup, ref wagon, wagonEntity, entry.position, hasRoadGraph,
                     roadGraphSingleton, ref routePoints, out int roadPointCount);
                 if (planned && hasRoute)
                     CaravanItinerarySystem.WriteRoute(entityManager.GetBuffer<CaravanRouteWaypoint>(wagonEntity), routePoints, roadPointCount);
