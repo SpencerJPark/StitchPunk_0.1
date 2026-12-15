@@ -25,9 +25,11 @@ public class WorkstationMenuUI : MonoBehaviour
     private Button pistolAmmoButton;
     private Button blunderbussAmmoButton;
     private Button rifleAmmoButton;
+    private Button lightningRodButton;
 
     private EntityQuery playerQuery;
     private EntityQuery unitLibraryQuery;
+    private EntityQuery weatherLibraryQuery;
     private World queryWorld;
 
     private Entity currentPlayer = Entity.Null;
@@ -76,6 +78,7 @@ public class WorkstationMenuUI : MonoBehaviour
         pistolAmmoButton = BuildAmmoButton("pistol-ammo-button", "Pistol rounds ×6", dismountButton);
         blunderbussAmmoButton = BuildAmmoButton("blunderbuss-ammo-button", "Blunderbuss shot ×2", dismountButton);
         rifleAmmoButton = BuildAmmoButton("rifle-ammo-button", "Rifle rounds ×2", dismountButton);
+        lightningRodButton = BuildAmmoButton("lightning-rod-button", "Lightning rod", dismountButton);
 
         ActiveInstance = this;
         VirtualCursorUiRouter.Register(IsScreenPositionOverMenu, TryClickAtScreenPosition);
@@ -91,6 +94,7 @@ public class WorkstationMenuUI : MonoBehaviour
         RegisterClick(pistolAmmoButton, OnPistolAmmoClicked, true);
         RegisterClick(blunderbussAmmoButton, OnBlunderbussAmmoClicked, true);
         RegisterClick(rifleAmmoButton, OnRifleAmmoClicked, true);
+        RegisterClick(lightningRodButton, OnLightningRodClicked, true);
 
         builtSummonOptionCount = -1;
         ResetCachedText();
@@ -113,6 +117,8 @@ public class WorkstationMenuUI : MonoBehaviour
         UnregisterClick(pistolAmmoButton, OnPistolAmmoClicked);
         UnregisterClick(blunderbussAmmoButton, OnBlunderbussAmmoClicked);
         UnregisterClick(rifleAmmoButton, OnRifleAmmoClicked);
+        UnregisterClick(lightningRodButton, OnLightningRodClicked);
+        lightningRodButton?.RemoveFromHierarchy();
         pistolAmmoButton?.RemoveFromHierarchy();
         blunderbussAmmoButton?.RemoveFromHierarchy();
         rifleAmmoButton?.RemoveFromHierarchy();
@@ -161,6 +167,7 @@ public class WorkstationMenuUI : MonoBehaviour
             queryWorld = world;
             playerQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Player>());
             unitLibraryQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<UnitDataLibrary>());
+            weatherLibraryQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<WeatherLibrary>());
         }
 
         EntityManager entityManager = world.EntityManager;
@@ -429,6 +436,8 @@ public class WorkstationMenuUI : MonoBehaviour
             rifleAmmoButton.text = "Rifle rounds ×" + ammoRecipes.rifleRoundsPerBatch + scrapSuffix;
         }
 
+        RefreshLightningRodButton(entityManager);
+
         if (entityManager.HasComponent<WorkstationFurnace>(currentWorkstation))
         {
             WorkstationFurnace furnace = entityManager.GetComponentData<WorkstationFurnace>(currentWorkstation);
@@ -495,6 +504,39 @@ public class WorkstationMenuUI : MonoBehaviour
     private void OnBlunderbussAmmoClicked() { RaiseCraftAmmoRequest(ResourceType.BlunderbussShot); }
 
     private void OnRifleAmmoClicked() { RaiseCraftAmmoRequest(ResourceType.RifleRounds); }
+
+    private void OnLightningRodClicked() { EnableWorkstationRequest<InstallLightningRodRequest>(); }
+
+    private void RefreshLightningRodButton(EntityManager entityManager)
+    {
+        if (lightningRodButton == null)
+            return;
+        if (!entityManager.HasComponent<LightningRod>(currentWorkstation))
+        {
+            lightningRodButton.style.display = DisplayStyle.None;
+            return;
+        }
+
+        lightningRodButton.style.display = DisplayStyle.Flex;
+        if (entityManager.IsComponentEnabled<LightningRod>(currentWorkstation))
+        {
+            lightningRodButton.text = "Lightning rod installed";
+            lightningRodButton.SetEnabled(false);
+            return;
+        }
+
+        lightningRodButton.SetEnabled(true);
+        if (!weatherLibraryQuery.IsEmptyIgnoreFilter)
+        {
+            BlobAssetReference<WeatherLibraryBlob> weatherBlob = weatherLibraryQuery.GetSingleton<WeatherLibrary>().library;
+            if (weatherBlob.IsCreated)
+            {
+                lightningRodButton.text = "Lightning rod (" + weatherBlob.Value.lightningRodScrapCost + " scrap)";
+                return;
+            }
+        }
+        lightningRodButton.text = "Lightning rod";
+    }
 
     private Button BuildAmmoButton(string buttonName, string text, Button siblingAnchor)
     {

@@ -22,6 +22,10 @@ public class CaravanAuthoring : MonoBehaviour
     [Tooltip("The doors a summon leaves through: held shut for a smoke burst, then slammed open, or held open for a walk-out.")]
     public DoorAuthoring[] summonExitDoors;
 
+    [Header("Storage")]
+    [Tooltip("Electricity the caravan can hold (Weather_System.md 3.3, owner 2026-12-15): a lightning rod catch fills to this.")]
+    public int electricityStorageCap = 100;
+
     [Header("Summon exits")]
     public float walkOutSeconds = 1.2f;
     public float hopSeconds = 0.45f;
@@ -33,7 +37,7 @@ public class CaravanAuthoring : MonoBehaviour
     public float smokeCoverDelaySeconds = 0.35f;
     public float smokeLingerSeconds = 1.5f;
 
-    [BakingVersion("stitchpunk", 4)]
+    [BakingVersion("stitchpunk", 5)]
     public class Baker : Baker<CaravanAuthoring>
     {
         public override void Bake(CaravanAuthoring authoring)
@@ -111,7 +115,8 @@ public class CaravanAuthoring : MonoBehaviour
 
             // The caravan holds the ledger (CV-D5). Rows start empty; CaravanLinkSystem moves the player's stock in.
             AddBuffer<ResourceStack>(entity);
-            AddBuffer<StorageCapacity>(entity);
+            DynamicBuffer<StorageCapacity> storageCapacities = AddBuffer<StorageCapacity>(entity);
+            storageCapacities.Add(new StorageCapacity { resourceType = ResourceType.Electricity, cap = math.max(authoring.electricityStorageCap, 0) });
             AddBuffer<ResourceChangeRequest>(entity);
             AddComponent(entity, new ResourceShortfall());
             SetComponentEnabled<ResourceShortfall>(entity, false);

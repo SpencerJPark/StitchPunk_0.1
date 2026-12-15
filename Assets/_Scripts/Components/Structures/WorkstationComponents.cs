@@ -82,6 +82,20 @@ public struct RestRequest : IComponentData, IEnableableComponent { }
 
 public struct WorkstationFurnaceToggleRequest : IComponentData, IEnableableComponent { }
 
+// The caravan's lightning rod (Weather_System.md 3.3, DECISION 7: caravan only). Baked disabled; enabled = installed. Its numbers
+// (catch radius, chance, electricity per strike, scrap cost) live on WeatherLibrarySO.
+public struct LightningRod : IComponentData, IEnableableComponent { }
+
+// Raised by the station menu; LightningRodSystem pays the scrap and enables LightningRod once.
+public struct InstallLightningRodRequest : IComponentData, IEnableableComponent { }
+
+// On GameData (only GameData and minions are saved): whether the player's caravan carries a rod.
+public struct CaravanUpgradeSnapshot : IComponentData, IPersist
+{
+    public byte hasData;
+    public byte hasLightningRod;
+}
+
 // Rally slots handed out recently; a slot stays claimed for a few seconds so a unit still walking
 // to it is not double-booked before it arrives.
 public struct WorkstationRallyClaim : IBufferElementData
