@@ -27,6 +27,9 @@ namespace DotsAnimationToolkit.Authoring
 
         // Distance field holding two shapes to switch between: R with A, G with B.
         DistanceFieldTwoShapes = 2,
+
+        // Packed data (masks, ids, weights): linear, uncompressed, previewed as stored.
+        Data = 3,
     }
 
     /// <summary>A named stack of same-size frames baked into one Texture2DArray; authoring-only, never baked into a clip blob.</summary>

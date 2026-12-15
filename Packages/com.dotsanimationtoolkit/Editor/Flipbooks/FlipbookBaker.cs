@@ -36,6 +36,55 @@ namespace DotsAnimationToolkit.Editor
             return folder + "/" + OutputFilePrefix + Path.GetFileNameWithoutExtension(flipbookAssetPath) + OutputFileSuffix;
         }
 
+        // x = columns, y = rows: the squarest grid that holds every layer, filled row by row from the top.
+        public static Vector2Int GridColumnsAndRows(int layerCount)
+        {
+            int safeLayerCount = Mathf.Max(1, layerCount);
+            int columns = Mathf.CeilToInt(Mathf.Sqrt(safeLayerCount));
+            int rows = Mathf.CeilToInt(safeLayerCount / (float)columns);
+            return new Vector2Int(columns, rows);
+        }
+
+        // Bottom-up grid pixels (Texture2D order) with layer i in cell i, counted left to right from the top row.
+        public static Color32[] PlaceLayersInGrid(IReadOnlyList<Color32[]> layerPixels, Vector2Int layerSize)
+        {
+            Vector2Int columnsAndRows = GridColumnsAndRows(layerPixels.Count);
+            int columns = columnsAndRows.x;
+            int rows = columnsAndRows.y;
+            int gridWidth = columns * layerSize.x;
+            Color32[] gridPixels = new Color32[gridWidth * rows * layerSize.y];
+
+            for (int layerIndex = 0; layerIndex < layerPixels.Count; layerIndex++)
+            {
+                int column = layerIndex % columns;
+                int row = layerIndex / columns;
+                // Texture2D rows count from the bottom, so row r sits at y = (rows - 1 - r) * height.
+                int cellOriginX = column * layerSize.x;
+                int cellOriginY = (rows - 1 - row) * layerSize.y;
+                Color32[] singleLayerPixels = layerPixels[layerIndex];
+                for (int layerY = 0; layerY < layerSize.y; layerY++)
+                {
+                    System.Array.Copy(
+                        singleLayerPixels, layerY * layerSize.x,
+                        gridPixels, (cellOriginY + layerY) * gridWidth + cellOriginX,
+                        layerSize.x);
+                }
+            }
+
+            return gridPixels;
+        }
+
+        public static byte[] EncodeLayerGridPng(IReadOnlyList<Color32[]> layerPixels, Vector2Int layerSize)
+        {
+            Vector2Int columnsAndRows = GridColumnsAndRows(layerPixels.Count);
+            Texture2D gridTexture = new Texture2D(
+                columnsAndRows.x * layerSize.x, columnsAndRows.y * layerSize.y, TextureFormat.RGBA32, false, true);
+            gridTexture.SetPixels32(PlaceLayersInGrid(layerPixels, layerSize));
+            byte[] pngBytes = gridTexture.EncodeToPNG();
+            Object.DestroyImmediate(gridTexture);
+            return pngBytes;
+        }
+
         public void ClearSourceCache()
         {
             sourceCache.Clear();
@@ -113,25 +162,10 @@ namespace DotsAnimationToolkit.Editor
                 frameLayerPixels[frameIndex] = framePixels;
             }
 
-            int frameCount = flipbook.frames.Count;
-            int columns = Mathf.CeilToInt(Mathf.Sqrt(frameCount));
-            int rows = Mathf.CeilToInt(frameCount / (float)columns);
-
-            Texture2D gridTexture = new Texture2D(columns * expectedSize.x, rows * expectedSize.y, TextureFormat.RGBA32, false, true);
-            Color32[] transparentPixels = new Color32[gridTexture.width * gridTexture.height];
-            gridTexture.SetPixels32(transparentPixels);
-
-            for (int frameIndex = 0; frameIndex < frameCount; frameIndex++)
-            {
-                int column = frameIndex % columns;
-                int row = frameIndex / columns;
-                // Texture2D rows count from the bottom, so row r sits at y = (rows - 1 - r) * height.
-                gridTexture.SetPixels32(
-                    column * expectedSize.x, (rows - 1 - row) * expectedSize.y, expectedSize.x, expectedSize.y, frameLayerPixels[frameIndex]);
-            }
-
-            byte[] pngBytes = gridTexture.EncodeToPNG();
-            Object.DestroyImmediate(gridTexture);
+            Vector2Int columnsAndRows = GridColumnsAndRows(flipbook.frames.Count);
+            int columns = columnsAndRows.x;
+            int rows = columnsAndRows.y;
+            byte[] pngBytes = EncodeLayerGridPng(frameLayerPixels, expectedSize);
 
             Object existingMainAsset = AssetDatabase.LoadMainAssetAtPath(outputPath);
             if (existingMainAsset != null && !(AssetImporter.GetAtPath(outputPath) is TextureImporter))

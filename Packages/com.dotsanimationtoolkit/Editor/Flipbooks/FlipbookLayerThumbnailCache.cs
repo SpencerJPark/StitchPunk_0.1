@@ -25,7 +25,7 @@ namespace DotsAnimationToolkit.Editor
         public Texture2D GetLayerThumbnail(Texture2DArray array, int layerIndex, FlipbookReadMode readMode)
         {
             Texture2D rawThumbnail = GetLayerThumbnail(array, layerIndex);
-            if (rawThumbnail == null || readMode == FlipbookReadMode.Colour)
+            if (rawThumbnail == null || readMode == FlipbookReadMode.Colour || readMode == FlipbookReadMode.Data)
             {
                 return rawThumbnail;
             }

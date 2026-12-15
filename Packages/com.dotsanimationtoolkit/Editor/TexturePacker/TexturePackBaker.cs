@@ -30,27 +30,7 @@ namespace DotsAnimationToolkit.Editor
             int width = request.resolution.x;
             int height = request.resolution.y;
 
-            if (!ResolveWiredSources(request, out Dictionary<string, PackSourcePixels> sourcesByPath))
-            {
-                return false;
-            }
-
-            Color32[] packedPixels;
-            if (request.outputAsSignedDistanceField)
-            {
-                int sourcePixelsPerOutputPixel = SanitisedSourcePixelsPerOutputPixel(request);
-                int composedWidth = width * sourcePixelsPerOutputPixel;
-                int composedHeight = height * sourcePixelsPerOutputPixel;
-                if (!TexturePackMath.ComposePixels(request, sourcesByPath, composedWidth, composedHeight, out Color32[] composedPixels))
-                {
-                    return false;
-                }
-
-                packedPixels = ConvertWiredChannelsToDistanceFields(
-                    request, composedPixels, composedWidth, composedHeight, width, height,
-                    SanitisedFlipbookCellCount(request), sourcePixelsPerOutputPixel);
-            }
-            else if (!TexturePackMath.ComposePixels(request, sourcesByPath, width, height, out packedPixels))
+            if (!ComposeOutputPixels(request, out Color32[] packedPixels))
             {
                 return false;
             }
@@ -116,6 +96,44 @@ namespace DotsAnimationToolkit.Editor
                       (request.outputAsSignedDistanceField ? " distance field" : string.Empty) +
                       " -> " + request.outputAssetPath + (isNewAsset ? " (new asset)" : " (overwritten in place)"));
             return true;
+        }
+
+        // The full-resolution packed pixels (bottom-up) Bake would write, distance field included, with no file touched.
+        // The array baker composes each slice through this; the output path is not read.
+        public bool ComposeOutputPixels(PackRequest request, out Color32[] packedPixels)
+        {
+            packedPixels = null;
+            if (request.channels == null || request.channels.Length != PackChannelIndex.Count ||
+                request.resolution.x < 1 || request.resolution.y < 1)
+            {
+                return false;
+            }
+
+            int width = request.resolution.x;
+            int height = request.resolution.y;
+
+            if (!ResolveWiredSources(request, out Dictionary<string, PackSourcePixels> sourcesByPath))
+            {
+                return false;
+            }
+
+            if (request.outputAsSignedDistanceField)
+            {
+                int sourcePixelsPerOutputPixel = SanitisedSourcePixelsPerOutputPixel(request);
+                int composedWidth = width * sourcePixelsPerOutputPixel;
+                int composedHeight = height * sourcePixelsPerOutputPixel;
+                if (!TexturePackMath.ComposePixels(request, sourcesByPath, composedWidth, composedHeight, out Color32[] composedPixels))
+                {
+                    return false;
+                }
+
+                packedPixels = ConvertWiredChannelsToDistanceFields(
+                    request, composedPixels, composedWidth, composedHeight, width, height,
+                    SanitisedFlipbookCellCount(request), sourcePixelsPerOutputPixel);
+                return true;
+            }
+
+            return TexturePackMath.ComposePixels(request, sourcesByPath, width, height, out packedPixels);
         }
 
         public Texture2D BakePreview(PackRequest request, int maxDimension, PackPreviewChannel previewChannel)
