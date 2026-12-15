@@ -12,7 +12,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
 
     #region Fields
     [SerializeField] private PlayerInput playerInput;
-    [Tooltip("Off = Tab toggles Control Units anywhere (debug). On = mount a workstation to command units (CampLoop_System.md CL-A4); Tab on foot cycles the active squad.")]
+    [Tooltip("Off = E toggles Control Units anywhere (debug). On = mount a workstation to command units (CampLoop_System.md CL-A4); E leaves the seat once it has been released after mounting.")]
     [SerializeField] private bool requireWorkstationForUnitControl = true;
 
     private EntityManager entityManager;
@@ -26,6 +26,11 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     private bool lastKnownMountedState;
     private InputAction deployWorkstationAction;
 
+    // E mounts the seat (Player/Interact) and leaves it (ControlUnits/SwitchControls): ignore E until it has been released once after mounting.
+    private bool seatLeaveKeyArmed;
+    private InputAction seatLeaveAction;
+    private InputAction seatBuildAction;
+
     // The Vehicle map's actions are polled, like DeployWorkstation, so driving needs no scene event wiring.
     private bool lastKnownDrivingState;
     private InputAction vehicleSteerAction;
@@ -38,6 +43,8 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     private InputAction buildRotateAction;
     private InputAction buildCycleAction;
     private InputAction buildExitAction;
+    private InputAction buildKeepPlacingAction;
+    private InputAction buildDropGhostAction;
 
     // Trade letter open (Player map) and close (UI map) are polled by TradeLetterUI / TradeOrdersHudUI as rebindable actions.
     private InputAction openLetterAction;
@@ -128,6 +135,10 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         buildRotateAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Rotate");
         buildCycleAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Cycle");
         buildExitAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Exit");
+        buildKeepPlacingAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/KeepPlacingModifier");
+        buildDropGhostAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/DropGhost");
+        seatLeaveAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/SwitchControls");
+        seatBuildAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/Build");
         openLetterAction = playerInput.actions.FindAction(PLAYER_ACTION_MAP_NAME + "/OpenLetter");
         closeLetterAction = playerInput.actions.FindAction(UI_ACTION_MAP_NAME + "/CloseLetter");
         openCoatOnFootAction = playerInput.actions.FindAction(PLAYER_ACTION_MAP_NAME + "/OpenCoat");
@@ -241,7 +252,9 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
             WatchBuildMode();
             PollDeployWorkstationKey();
             PollVehicleControls();
+            UpdateSeatLeaveKeyArmed();
             PollBuildControls();
+            PollSeatBuildKey();
             PollCombatAndCommandLayer();
         }
 
@@ -270,6 +283,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         bool mounted = entityManager.IsComponentEnabled<WorkstationMounted>(playerEntity);
         if (mounted == lastKnownMountedState) return;
         lastKnownMountedState = mounted;
+        if (mounted) seatLeaveKeyArmed = false;
 
         RouteActionMapChange(mounted ? ActionMaps.ControlUnits : ActionMaps.Player);
     }
@@ -295,7 +309,11 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         if (buildOpen == lastKnownBuildModeState) return;
         lastKnownBuildModeState = buildOpen;
 
-        RouteActionMapChange(buildOpen ? ActionMaps.Build : ActionMaps.Player);
+        // Build mode opened from the seat leaves the player mounted, so closing it returns to the seat.
+        bool stillMounted = entityManager.HasComponent<WorkstationMounted>(playerEntity)
+            && entityManager.IsComponentEnabled<WorkstationMounted>(playerEntity);
+        ActionMaps closedMap = stillMounted ? ActionMaps.ControlUnits : ActionMaps.Player;
+        RouteActionMapChange(buildOpen ? ActionMaps.Build : closedMap);
     }
 
     private void RouteActionMapChange(ActionMaps newMap)
@@ -340,14 +358,20 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
 
         if (buildPlaceAction != null && buildPlaceAction.WasPressedThisFrame()
             && entityManager.HasComponent<OnBuildPlaceInput>(playerEntity))
+        {
+            bool keepPlacing = buildKeepPlacingAction != null && buildKeepPlacingAction.IsPressed();
+            entityManager.SetComponentData(playerEntity, new OnBuildPlaceInput { keepPlacing = keepPlacing });
             entityManager.SetComponentEnabled<OnBuildPlaceInput>(playerEntity, true);
+        }
 
         if (buildRotateAction != null && buildRotateAction.WasPressedThisFrame()
             && entityManager.HasComponent<OnBuildRotateInput>(playerEntity))
             entityManager.SetComponentEnabled<OnBuildRotateInput>(playerEntity, true);
 
-        if (buildExitAction != null && buildExitAction.WasPressedThisFrame()
-            && entityManager.HasComponent<OnBuildExitInput>(playerEntity))
+        // DropGhost closes build mode like Exit until the Phase 2 bar exists.
+        bool exitPressed = buildExitAction != null && buildExitAction.WasPressedThisFrame();
+        bool dropGhostPressed = buildDropGhostAction != null && buildDropGhostAction.WasPressedThisFrame();
+        if ((exitPressed || dropGhostPressed) && entityManager.HasComponent<OnBuildExitInput>(playerEntity))
             entityManager.SetComponentEnabled<OnBuildExitInput>(playerEntity, true);
 
         if (buildCycleAction != null && entityManager.HasComponent<OnBuildCycleInput>(playerEntity))
@@ -359,6 +383,32 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
                 entityManager.SetComponentEnabled<OnBuildCycleInput>(playerEntity, true);
             }
         }
+    }
+
+    // B from the seat asks for build mode; BuildModeControlSystem decides whether it opens (and toasts if not).
+    private void PollSeatBuildKey()
+    {
+        if (seatBuildAction == null || !seatBuildAction.WasPerformedThisFrame()) return;
+        if (!entityManager.HasComponent<PlayerActionMap>(playerEntity)) return;
+        if (entityManager.GetComponentData<PlayerActionMap>(playerEntity).activeActionMap != ActionMaps.ControlUnits) return;
+        if (!entityManager.HasComponent<OnBuildModeEntryRequest>(playerEntity)) return;
+
+        entityManager.SetComponentEnabled<OnBuildModeEntryRequest>(playerEntity, true);
+    }
+
+    private void UpdateSeatLeaveKeyArmed()
+    {
+        if (!lastKnownMountedState) return;
+        seatLeaveKeyArmed = PlayerSeatRules.IsLeaveKeyArmed(seatLeaveKeyArmed, IsSeatLeaveKeyPhysicallyHeld());
+    }
+
+    // Reads the device controls: an action enabled while its key is already down does not report that key as pressed.
+    private bool IsSeatLeaveKeyPhysicallyHeld()
+    {
+        if (seatLeaveAction == null) return false;
+        foreach (InputControl boundControl in seatLeaveAction.controls)
+            if (boundControl.IsPressed()) return true;
+        return false;
     }
 
     // Polled because the scene's PlayerInput uses Unity Events and a new action would need scene wiring.
@@ -913,6 +963,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
                 }
             }
             else if (actionMap.activeActionMap == ActionMaps.ControlUnits
+                && PlayerSeatRules.ShouldLeaveSeat(seatLeaveKeyArmed, true)
                 && entityManager.HasComponent<WorkstationDismountRequest>(playerEntity))
                 entityManager.SetComponentEnabled<WorkstationDismountRequest>(playerEntity, true);
             return;

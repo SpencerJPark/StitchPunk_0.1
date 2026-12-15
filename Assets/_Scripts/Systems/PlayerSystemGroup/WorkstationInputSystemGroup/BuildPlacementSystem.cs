@@ -17,26 +17,31 @@ public partial struct BuildPlacementSystem : ISystem
         bool hasLibrary = SystemAPI.TryGetSingleton<BuildingLibrary>(out BuildingLibrary buildingLibrary);
         Entity libraryEntity = hasLibrary ? SystemAPI.GetSingletonEntity<BuildingLibrary>() : Entity.Null;
 
-        foreach ((EnabledRefRW<OnBuildPlaceInput> onBuildPlaceInputEnabled, EnabledRefRO<PlayerBuildMode> playerBuildModeEnabled, RefRO<BuildPreview> preview, Entity playerEntity)
-            in SystemAPI.Query<EnabledRefRW<OnBuildPlaceInput>, EnabledRefRO<PlayerBuildMode>, RefRO<BuildPreview>>()
+        foreach ((EnabledRefRW<OnBuildPlaceInput> onBuildPlaceInputEnabled, EnabledRefRW<PlayerBuildMode> playerBuildModeEnabled, RefRO<BuildPreview> preview, Entity playerEntity)
+            in SystemAPI.Query<EnabledRefRW<OnBuildPlaceInput>, EnabledRefRW<PlayerBuildMode>, RefRO<BuildPreview>>()
                 .WithAll<Player>()
                 .WithOptions(EntityQueryOptions.IgnoreComponentEnabledState)
                 .WithEntityAccess())
         {
             if (!onBuildPlaceInputEnabled.ValueRO) continue;
+            bool keepPlacing = SystemAPI.GetComponent<OnBuildPlaceInput>(playerEntity).keepPlacing;
             onBuildPlaceInputEnabled.ValueRW = false;
 
             if (!playerBuildModeEnabled.ValueRO || !preview.ValueRO.hasPreview || !hasLibrary) continue;
 
             DynamicBuffer<BuildingPrefabEntry> prefabEntries = SystemAPI.GetBuffer<BuildingPrefabEntry>(libraryEntity);
-            TryPlace(ref state, playerEntity, preview.ValueRO, ref buildingLibrary.library.Value, prefabEntries, commandBuffer);
+            bool placed = TryPlace(ref state, playerEntity, preview.ValueRO, ref buildingLibrary.library.Value, prefabEntries, commandBuffer);
+            if (placed && !keepPlacing)
+            {
+                playerBuildModeEnabled.ValueRW = false;
+            }
         }
 
         commandBuffer.Playback(state.EntityManager);
         commandBuffer.Dispose();
     }
 
-    private void TryPlace(
+    private bool TryPlace(
         ref SystemState state,
         Entity playerEntity,
         in BuildPreview preview,
@@ -45,7 +50,7 @@ public partial struct BuildPlacementSystem : ISystem
         EntityCommandBuffer commandBuffer)
     {
         int definitionIndex = preview.definitionIndex;
-        if (definitionIndex < 0 || definitionIndex >= library.definitions.Length || definitionIndex >= prefabEntries.Length) return;
+        if (definitionIndex < 0 || definitionIndex >= library.definitions.Length || definitionIndex >= prefabEntries.Length) return false;
 
         ref BuildingDefinitionBlob definition = ref library.definitions[definitionIndex];
         string displayName = definition.displayName.ToString();
@@ -53,18 +58,18 @@ public partial struct BuildPlacementSystem : ISystem
         if (!IsFootprintFree(ref state, playerEntity, preview, ref library, ref definition))
         {
             CommandFeedback.Post("Can't build there");
-            return;
+            return false;
         }
 
         Entity prefab = prefabEntries[definitionIndex].prefab;
         if (prefab == Entity.Null)
         {
             CommandFeedback.Post($"No prefab for {displayName}");
-            return;
+            return false;
         }
 
         Entity holder = ResourceLedger.HolderOf(state.EntityManager, playerEntity);
-        if (holder == Entity.Null || !TryChargeCost(ref state, holder, ref definition)) return;
+        if (holder == Entity.Null || !TryChargeCost(ref state, holder, ref definition)) return false;
 
         Entity building = commandBuffer.Instantiate(prefab);
         commandBuffer.SetComponent(building, new LocalTransform
@@ -79,6 +84,7 @@ public partial struct BuildPlacementSystem : ISystem
             originCell = preview.originCell,
             rotationQuarterTurns = preview.rotationQuarterTurns
         });
+        return true;
     }
 
     private bool IsFootprintFree(

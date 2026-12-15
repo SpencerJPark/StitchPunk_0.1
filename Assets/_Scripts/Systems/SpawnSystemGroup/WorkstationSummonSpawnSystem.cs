@@ -53,10 +53,17 @@ public partial struct WorkstationSummonSpawnSystem : ISystem
             if (pendingSpawns.IsEmpty)
                 continue;
 
+            PlayerMinionGroupsData ownerGroups = default;
+            int unlockedSquadCount = 0;
             int activeSquadIndex = 0;
             Entity ownerPlayer = workstation.ValueRO.ownerPlayer;
             if (ownerPlayer != Entity.Null && SystemAPI.HasComponent<PlayerMinionGroupsData>(ownerPlayer))
-                activeSquadIndex = SystemAPI.GetComponent<PlayerMinionGroupsData>(ownerPlayer).assignmentGroupIndex;
+            {
+                ownerGroups = SystemAPI.GetComponent<PlayerMinionGroupsData>(ownerPlayer);
+                unlockedSquadCount = ownerGroups.unlockedGroupCount;
+                activeSquadIndex = ownerGroups.assignmentGroupIndex;
+            }
+            int raisedSquadIndex = SquadRules.SquadForRaisedUnit(activeSquadIndex, unlockedSquadCount);
 
             float3 rallyCenter = stationTransform.ValueRO.Position
                 + math.rotate(stationTransform.ValueRO.Rotation, workstation.ValueRO.rallyLocalOffset);
@@ -83,15 +90,20 @@ public partial struct WorkstationSummonSpawnSystem : ISystem
                 float3 slotPosition = rallyCenter + FormationSlots.RoundedSlotOffset(slotIndex, ConstGameData.Minions.FORMATION_DEFAULT_SPACING_METRES);
                 claims.Add(new WorkstationRallyClaim { slotIndex = slotIndex, claimedTime = now });
 
+                // The squad's order point wins over the caravan rally; the slot index spreads several new units around it.
+                float3 destination = slotPosition;
+                if (SquadRules.TryGetSquadOrderPoint(ownerGroups, raisedSquadIndex, out float3 squadOrderPoint))
+                    destination = squadOrderPoint + FormationSlots.RoundedSlotOffset(slotIndex, ConstGameData.Minions.FORMATION_DEFAULT_SPACING_METRES);
+
                 Entity newBody = ecb.Instantiate(bodyPrefab);
                 ecb.SetComponent(newBody, LocalTransform.FromPosition(pendingSpawn.position));
                 ecb.AddComponent(newBody, new PoolOwner { unitType = pendingSpawn.unitType });
                 ecb.SetComponentEnabled<NewlySpawned>(newBody, true);
                 ecb.SetComponentEnabled<ActionRequest>(newBody, true);
                 ecb.AddComponent<SpawnAsPlayerMinion>(newBody);
-                // New summons join the owner's active squad.
-                ecb.SetComponent(newBody, new SquadMember { squadIndex = activeSquadIndex });
-                ecb.SetComponent(newBody, new OnMinionMoveCommand { destination = slotPosition });
+                // New summons join the active squad (squad 1 when none is active) and walk to its order point, or stay at the caravan when it has none.
+                ecb.SetComponent(newBody, new SquadMember { squadIndex = raisedSquadIndex });
+                ecb.SetComponent(newBody, new OnMinionMoveCommand { destination = destination });
                 // A walk-out summon takes its rally order only once CaravanExitWalkSystem lands it.
                 if (pendingSpawn.walksOutOfCaravan)
                     ecb.AddComponent(newBody, pendingSpawn.caravanExitWalker);

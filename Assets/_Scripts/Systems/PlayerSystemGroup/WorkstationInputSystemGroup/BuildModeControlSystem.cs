@@ -47,7 +47,7 @@ public partial struct BuildModeControlSystem : ISystem
 
             if (entryRequested && !playerBuildModeEnabled.ValueRO)
             {
-                TryOpenBuildMode(ref state, SystemAPI.GetComponent<LocalTransform>(playerEntity).Position, SystemAPI.GetComponent<PlayerWorkstationLink>(playerEntity).workstation, libraryDefinitionCount, buildMode, playerBuildModeEnabled);
+                TryOpenBuildMode(ref state, SystemAPI.GetComponent<LocalTransform>(playerEntity).Position, SystemAPI.GetComponent<PlayerWorkstationLink>(playerEntity).workstation, libraryDefinitionCount, buildMode, playerBuildModeEnabled, playerEntity);
             }
 
             if (!playerBuildModeEnabled.ValueRO)
@@ -55,7 +55,9 @@ public partial struct BuildModeControlSystem : ISystem
                 continue;
             }
 
-            if (!IsCaravanParked(ref state, buildMode.ValueRO.campCaravan) || exitRequested)
+            Entity enteredFromSeat = buildMode.ValueRO.enteredFromSeat;
+            bool thrownFromSeat = enteredFromSeat != Entity.Null && GetMountedWorkstation(ref state, playerEntity) == Entity.Null;
+            if (!IsCaravanParked(ref state, buildMode.ValueRO.campCaravan) || exitRequested || thrownFromSeat)
             {
                 playerBuildModeEnabled.ValueRW = false;
                 continue;
@@ -74,6 +76,15 @@ public partial struct BuildModeControlSystem : ISystem
         }
     }
 
+    private Entity GetMountedWorkstation(ref SystemState state, Entity playerEntity)
+    {
+        if (!SystemAPI.HasComponent<WorkstationMounted>(playerEntity) || !SystemAPI.IsComponentEnabled<WorkstationMounted>(playerEntity))
+        {
+            return Entity.Null;
+        }
+        return SystemAPI.GetComponent<WorkstationMounted>(playerEntity).workstation;
+    }
+
     private bool IsCaravanParked(ref SystemState state, Entity caravan)
     {
         return caravan != Entity.Null
@@ -88,7 +99,8 @@ public partial struct BuildModeControlSystem : ISystem
         Entity caravan,
         int libraryDefinitionCount,
         RefRW<PlayerBuildMode> buildMode,
-        EnabledRefRW<PlayerBuildMode> playerBuildModeEnabled)
+        EnabledRefRW<PlayerBuildMode> playerBuildModeEnabled,
+        Entity playerEntity)
     {
         if (!IsCaravanParked(ref state, caravan))
         {
@@ -108,6 +120,7 @@ public partial struct BuildModeControlSystem : ISystem
         buildMode.ValueRW.campCentre = caravanPosition;
         buildMode.ValueRW.rotationQuarterTurns = 0;
         buildMode.ValueRW.selectedDefinitionIndex = BuildGridMath.WrapDefinitionIndex(buildMode.ValueRO.selectedDefinitionIndex, libraryDefinitionCount);
+        buildMode.ValueRW.enteredFromSeat = GetMountedWorkstation(ref state, playerEntity);
         playerBuildModeEnabled.ValueRW = true;
     }
 }

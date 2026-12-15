@@ -92,6 +92,13 @@ public class DebugResourceMenu : MonoBehaviour
         if (virtualCursorInput.Button("Grant arsenal + 30 of each ammo"))
             GrantArsenalAndAmmo(playerEntity, ledgerHolder);
 
+        int unlockedSquadCount = entityManager.HasComponent<PlayerMinionGroupsData>(playerEntity)
+            ? entityManager.GetComponentData<PlayerMinionGroupsData>(playerEntity).unlockedGroupCount
+            : 0;
+        GUILayout.Label($"Squads unlocked: {unlockedSquadCount}/4");
+        if (virtualCursorInput.Button("Unlock squad"))
+            entityManager.CreateEntity(typeof(SquadUnlockRequest));
+
         GUILayout.EndArea();
     }
 

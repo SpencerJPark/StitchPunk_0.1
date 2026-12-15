@@ -1,10 +1,12 @@
-using Unity.Entities;
+﻿using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Transforms;
 using UnityEngine;
 
 public class CameraTargetController : MonoBehaviour, IUpdateObserver
 {
+    public static CameraTargetController Instance { get; private set; }
+
     private EntityManager _entityManager;
     private EntityQuery _playerQuery;
     private Entity _playerEntity;
@@ -12,12 +14,24 @@ public class CameraTargetController : MonoBehaviour, IUpdateObserver
 
     private void Awake()
     {
+        Instance = this;
         _entityManager = World.DefaultGameObjectInjectionWorld.EntityManager;
 
         _playerQuery = _entityManager.CreateEntityQuery(
             ComponentType.ReadOnly<Player>(),
             ComponentType.ReadOnly<LocalTransform>(),
             ComponentType.ReadOnly<PlayerActionMap>());
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    // Only meaningful in ControlUnits, where the target moves freely; other maps re-snap it to the player next frame.
+    public void JumpTo(Vector3 worldPosition)
+    {
+        transform.position = worldPosition;
     }
 
     private void OnEnable()  => UpdateManager.RegisterObserver(this);

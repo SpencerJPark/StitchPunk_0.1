@@ -5,7 +5,7 @@ using Unity.Transforms;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Owns squad switching, number-key assignment and the radial's quick commands (CampLoop Phase 3).
+// Owns squad switching (N switches, double-tap N jumps the camera, Ctrl+N assigns) and the radial's quick commands (CampLoop Phase 3).
 public class SquadCommandManager : MonoBehaviour, IUpdateObserver
 {
     public static SquadCommandManager Instance { get; private set; }
@@ -15,6 +15,8 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
     private EntityQuery playerQuery;
     private EntityQuery squadMinionQuery;
     private EntityQuery selectedMinionQuery;
+    private int lastSquadTapNumber;
+    private double lastSquadTapTime = double.NegativeInfinity;
 
     #region Unity Lifecycle
 
@@ -159,9 +161,43 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         bool hasSelection = !selectedMinionQuery.IsEmpty;
 
         SquadKeyAction action = SquadRules.ResolveNumberKey(squadNumber, unlocked, hasSelection, controlHeld);
-        if (action == SquadKeyAction.SwitchToSquad) SwitchToSquad(squadNumber);
+        double tapTime = Time.unscaledTimeAsDouble;
+        bool isDoubleTap = SquadRules.IsDoubleTap(lastSquadTapNumber, lastSquadTapTime, squadNumber, tapTime,
+            ConstGameData.Seat.SQUAD_DOUBLE_TAP_WINDOW_SECONDS);
+        if (action == SquadKeyAction.SwitchToSquad)
+        {
+            SwitchToSquad(squadNumber);
+            if (isDoubleTap && IsCommanderMounted) JumpCameraToSquad(squadNumber);
+        }
         else if (action == SquadKeyAction.AssignSelectionToSquad) AssignSelectionToSquad(squadNumber);
         else CommandFeedback.Post("Squad " + squadNumber + " is locked");
+
+        lastSquadTapNumber = squadNumber;
+        lastSquadTapTime = tapTime;
+    }
+
+    private void JumpCameraToSquad(int squadNumber)
+    {
+        NativeArray<SquadMember> members = squadMinionQuery.ToComponentDataArray<SquadMember>(Allocator.Temp);
+        NativeArray<LocalTransform> transforms = squadMinionQuery.ToComponentDataArray<LocalTransform>(Allocator.Temp);
+        float3 positionSum = float3.zero;
+        int memberCount = 0;
+        for (int minionIndex = 0; minionIndex < members.Length; minionIndex++)
+        {
+            if (members[minionIndex].squadIndex != squadNumber) continue;
+            positionSum += transforms[minionIndex].Position;
+            memberCount++;
+        }
+        members.Dispose();
+        transforms.Dispose();
+
+        if (memberCount == 0)
+        {
+            CommandFeedback.Post("Squad " + squadNumber + " has no one to look at");
+            return;
+        }
+        if (CameraTargetController.Instance != null)
+            CameraTargetController.Instance.JumpTo(positionSum / memberCount);
     }
 
     private void HandleCycle(int delta)
@@ -284,6 +320,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         NativeArray<LocalTransform> transforms = squadMinionQuery.ToComponentDataArray<LocalTransform>(Allocator.Temp);
 
         int commandedCount = 0;
+        float3 commandedPositionSum = float3.zero;
         Entity firstCommandedMinion = Entity.Null;
         for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
         {
@@ -293,6 +330,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
 
             ApplyCommand(minions[minionIndex], command, memberPosition, targetEntity, commandedCount);
             if (commandedCount == 0) firstCommandedMinion = minions[minionIndex];
+            commandedPositionSum += memberPosition;
             commandedCount++;
         }
 
@@ -305,11 +343,25 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
             CommandFeedback.Post("No one in squad " + activeSquad + " is in range");
             return;
         }
+        UpdateSquadOrderPoint(playerEntity, command, activeSquad, commandedPositionSum / commandedCount);
         Debug.Log("[Squad] " + command + " -> " + commandedCount + " members of squad " + activeSquad);
 
         if (command == QuickCommandType.AttackTarget && targetEntity != Entity.Null)
             CommandFeedback.MarkOrderedAttackTarget(targetEntity, Time.realtimeSinceStartup);
         PlayOrderAcknowledge(firstCommandedMinion != Entity.Null ? firstCommandedMinion : playerEntity);
+    }
+
+    // Raised units walk to their squad's order point (OS-D17): Hold plants it, every other order clears it.
+    private void UpdateSquadOrderPoint(Entity playerEntity, QuickCommandType command, int squadIndex, float3 commandedCentroid)
+    {
+        if (!entityManager.HasComponent<PlayerMinionGroupsData>(playerEntity)) return;
+        PlayerMinionGroupsData groups = entityManager.GetComponentData<PlayerMinionGroupsData>(playerEntity);
+        if (command == QuickCommandType.Hold) SquadRules.SetSquadOrderPoint(ref groups, squadIndex, commandedCentroid);
+        else if (command == QuickCommandType.Follow || command == QuickCommandType.Return
+            || command == QuickCommandType.AttackTarget || command == QuickCommandType.Gather)
+            SquadRules.ClearSquadOrderPoint(ref groups, squadIndex);
+        else return;
+        entityManager.SetComponentData(playerEntity, groups);
     }
 
     private void PlayOrderAcknowledge(Entity source)
