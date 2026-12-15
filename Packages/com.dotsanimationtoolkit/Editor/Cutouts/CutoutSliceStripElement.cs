@@ -106,7 +106,6 @@ namespace DotsAnimationToolkit.Editor
             caption.tooltip = sliceName;
             caption.style.height = CaptionHeightPoints;
             caption.style.marginLeft = 0f;
-            caption.style.unityTextAlign = TextAnchor.MiddleCenter;
             caption.AddToClassList("toolkit-list-row__meta"); // meta text size from the shared layer
             caption.style.whiteSpace = WhiteSpace.NoWrap;
             caption.style.overflow = Overflow.Hidden;
