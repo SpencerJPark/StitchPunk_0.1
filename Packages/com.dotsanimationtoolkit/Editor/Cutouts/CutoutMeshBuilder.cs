@@ -127,6 +127,63 @@ namespace DotsAnimationToolkit.Editor
             return true;
         }
 
+        // Several shapes become separate islands of one mesh: vertices of shape 0 first, then shape 1, and so on.
+        public static bool TryBuildShapes(IReadOnlyList<IReadOnlyList<Vector2>> outlinesPixels,
+            IReadOnlyList<IReadOnlyList<Vector2Int>> innerEdgesPerShape, Vector2Int frameSize, Vector2 originPixels,
+            float pixelsPerUnit, CutoutFacing facing, CutoutNormalMode normalMode, float roundness, Mesh target, out string failureReason)
+        {
+            failureReason = string.Empty;
+            if (outlinesPixels == null || outlinesPixels.Count == 0)
+            {
+                failureReason = "The cut has no shapes.";
+                return false;
+            }
+
+            IReadOnlyList<Vector2Int> firstShapeInnerEdges = GetInnerEdgesOfShape(innerEdgesPerShape, 0);
+            if (outlinesPixels.Count == 1)
+            {
+                return TryBuild(outlinesPixels[0], frameSize, originPixels, pixelsPerUnit, facing, normalMode, roundness,
+                    firstShapeInnerEdges, target, out failureReason);
+            }
+
+            List<Mesh> shapeMeshes = new List<Mesh>(outlinesPixels.Count);
+            try
+            {
+                CombineInstance[] combineInstances = new CombineInstance[outlinesPixels.Count];
+                for (int shapeIndex = 0; shapeIndex < outlinesPixels.Count; shapeIndex++)
+                {
+                    Mesh shapeMesh = new Mesh();
+                    shapeMeshes.Add(shapeMesh);
+                    string shapeFailureReason;
+                    if (!TryBuild(outlinesPixels[shapeIndex], frameSize, originPixels, pixelsPerUnit, facing, normalMode, roundness,
+                        GetInnerEdgesOfShape(innerEdgesPerShape, shapeIndex), shapeMesh, out shapeFailureReason))
+                    {
+                        failureReason = "Shape " + shapeIndex + ": " + shapeFailureReason;
+                        return false;
+                    }
+                    combineInstances[shapeIndex].mesh = shapeMesh;
+                    combineInstances[shapeIndex].subMeshIndex = 0;
+                }
+
+                target.Clear();
+                target.CombineMeshes(combineInstances, true, false);
+                target.RecalculateBounds();
+                return true;
+            }
+            finally
+            {
+                for (int meshIndex = 0; meshIndex < shapeMeshes.Count; meshIndex++)
+                {
+                    Object.DestroyImmediate(shapeMeshes[meshIndex]);
+                }
+            }
+        }
+
+        private static IReadOnlyList<Vector2Int> GetInnerEdgesOfShape(IReadOnlyList<IReadOnlyList<Vector2Int>> innerEdgesPerShape, int shapeIndex)
+        {
+            return innerEdgesPerShape != null && shapeIndex < innerEdgesPerShape.Count ? innerEdgesPerShape[shapeIndex] : null;
+        }
+
         private static Vector3 RotateInXY(Vector3 value, float cosine, float sine)
         {
             return new Vector3(value.x * cosine - value.y * sine, value.x * sine + value.y * cosine, value.z);

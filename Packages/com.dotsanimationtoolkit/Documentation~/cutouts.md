@@ -188,10 +188,13 @@ The **Cuts card** lists the slice's cuts.
 
 - Double-click a name to rename it. Names are unique within the slice and
   cannot contain `/`.
-- Ctrl or Shift-click two cuts, then **Merge**. Only cuts that touch or overlap
-  merge, into the traced outline of both. Cuts that do not touch are refused:
-  merging would fill the gap with empty alpha. Keep them as two cuts and group
-  them in an assembly.
+- Ctrl or Shift-click two cuts, then **Merge**. Cuts that touch or overlap
+  merge into the traced outline of both. Separate pieces merge into one cut with
+  several shapes (both eyes as one `Eyes` cut): one name, one mesh with separate
+  islands, nothing filled between them, so no empty alpha is meshed. **Split by
+  islands** on such a cut gives its shapes back as separate cuts. Point editing
+  on the canvas edits the first shape; a re-trace (Vertices, Kind) re-traces
+  every shape.
 - **Split by islands** makes one cut per separate piece of art inside the cut.
 - **Vertices** re-traces the cut from the art inside it.
 - **Kind** is Outline or Hull. **Pivot** sets the origin. **Delete** removes
@@ -202,7 +205,8 @@ The badges in the asset bar show vertices, triangles and the share of the
 quad the shape covers. In Union mode they count the union shape. In Cuts mode
 they count the selected cut, or, with none or several selected, the total over
 the shown slice's cuts (`5 cuts · 96 verts`). A simple outline of n points
-makes n − 2 triangles; inner edges change which triangles, not how many.
+makes n − 2 triangles; inner edges change which triangles, not how many. A cut
+with several shapes counts the sum over its shapes.
 
 Save mesh writes the cut's own `Mesh` to
 `<Folder>/<Name>_<slice>_<cut>.asset`, using the Output card's Folder and Name.

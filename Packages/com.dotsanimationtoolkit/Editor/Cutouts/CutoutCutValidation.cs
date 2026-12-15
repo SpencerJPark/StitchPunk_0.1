@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Spencer Park. All rights reserved.
 
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace DotsAnimationToolkit.Editor
 {
@@ -80,13 +81,21 @@ namespace DotsAnimationToolkit.Editor
                     }
                 }
 
-                if (cut.outlinePixels == null || cut.outlinePixels.Count < MinimumOutlinePointCount)
+                int shapeCount = cut.ShapeCount;
+                for (int shapeIndex = 0; shapeIndex < shapeCount; shapeIndex++)
                 {
-                    AddProblem(problems, cut, "Cut '" + cut.Address + "' has fewer than 3 points.");
-                }
-                else if (PolygonTriangulator.IsSelfIntersecting(cut.outlinePixels))
-                {
-                    AddProblem(problems, cut, "Cut '" + cut.Address + "' crosses itself.");
+                    List<Vector2> shapeOutline = cut.OutlineOfShape(shapeIndex);
+                    string shapeSubject = shapeIndex == 0
+                        ? "Cut '" + cut.Address + "'"
+                        : "Cut '" + cut.Address + "' shape " + (shapeIndex + 1);
+                    if (shapeOutline == null || shapeOutline.Count < MinimumOutlinePointCount)
+                    {
+                        AddProblem(problems, cut, shapeSubject + " has fewer than 3 points.");
+                    }
+                    else if (PolygonTriangulator.IsSelfIntersecting(shapeOutline))
+                    {
+                        AddProblem(problems, cut, shapeSubject + " crosses itself.");
+                    }
                 }
             }
 

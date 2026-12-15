@@ -11,6 +11,8 @@ namespace DotsAnimationToolkit.Editor
         public CutoutCut cut;
         public int sliceIndex;
         public IReadOnlyList<Vector2> outlinePixels;
+        // Every shape, shape 0 first; the part picker needs all of them, outlinePixels stays shape 0 for older callers.
+        public IReadOnlyList<IReadOnlyList<Vector2>> shapeOutlinesPixels;
         public Vector2 pivotPixels;
         public Vector2Int frameSize;
     }
@@ -92,11 +94,18 @@ namespace DotsAnimationToolkit.Editor
                 return Fail("Slice '" + sliceName + "' has two cuts named '" + cutName + "'.", out resolution, out failureReason);
             }
 
+            List<IReadOnlyList<Vector2>> shapeOutlines = new List<IReadOnlyList<Vector2>>();
+            for (int shapeIndex = 0; shapeIndex < foundCut.ShapeCount; shapeIndex++)
+            {
+                shapeOutlines.Add(foundCut.OutlineOfShape(shapeIndex));
+            }
+
             resolution = new CutoutCutResolution
             {
                 cut = foundCut,
                 sliceIndex = CutoutSliceNameResolver.FindSliceIndex(sliceNames, sliceName),
                 outlinePixels = foundCut.outlinePixels,
+                shapeOutlinesPixels = shapeOutlines,
                 pivotPixels = foundCut.pivotPixels,
                 frameSize = cutout.FrameSize
             };

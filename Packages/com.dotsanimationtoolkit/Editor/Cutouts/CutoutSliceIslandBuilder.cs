@@ -71,20 +71,39 @@ namespace DotsAnimationToolkit.Editor
 
         public static bool TryRetraceCut(CutoutCut cut, bool[] sliceMask, Vector2Int frameSize, float paddingPixels, out string failureReason)
         {
-            bool[] restrictedMask = RestrictMaskToPolygon(sliceMask, frameSize, cut.outlinePixels, out RectInt artBounds);
-            if (artBounds.width <= 0)
+            int shapeCount = cut.ShapeCount;
+            List<List<Vector2>> retracedOutlines = new List<List<Vector2>>();
+            for (int shapeIndex = 0; shapeIndex < shapeCount; shapeIndex++)
             {
-                failureReason = "There is no art inside this cut.";
-                return false;
+                string shapeLabel = shapeCount == 1 ? "this cut" : "Shape " + (shapeIndex + 1);
+                bool[] restrictedMask = RestrictMaskToPolygon(sliceMask, frameSize, cut.OutlineOfShape(shapeIndex), out RectInt artBounds);
+                if (artBounds.width <= 0)
+                {
+                    failureReason = shapeCount == 1 ? "There is no art inside this cut." : shapeLabel + " has no art inside it.";
+                    return false;
+                }
+                List<Vector2> outline = TraceOutline(restrictedMask, frameSize, artBounds, cut.kind, Mathf.Max(3, cut.vertexBudget), paddingPixels);
+                if (!CutoutCutEditing.HasValidPointOrder(outline))
+                {
+                    failureReason = shapeCount == 1
+                        ? "The art inside this cut did not trace to a valid outline."
+                        : "The art inside " + shapeLabel + " did not trace to a valid outline.";
+                    return false;
+                }
+                retracedOutlines.Add(outline);
             }
-            List<Vector2> outline = TraceOutline(restrictedMask, frameSize, artBounds, cut.kind, Mathf.Max(3, cut.vertexBudget), paddingPixels);
-            if (!CutoutCutEditing.HasValidPointOrder(outline))
+            for (int shapeIndex = 0; shapeIndex < shapeCount; shapeIndex++)
             {
-                failureReason = "The art inside this cut did not trace to a valid outline.";
-                return false;
+                if (shapeIndex == 0)
+                {
+                    cut.outlinePixels = retracedOutlines[0];
+                }
+                else
+                {
+                    cut.extraShapes[shapeIndex - 1].outlinePixels = retracedOutlines[shapeIndex];
+                }
+                cut.InnerEdgesOfShape(shapeIndex).Clear();
             }
-            cut.outlinePixels = outline;
-            cut.innerEdges.Clear();
             failureReason = string.Empty;
             return true;
         }

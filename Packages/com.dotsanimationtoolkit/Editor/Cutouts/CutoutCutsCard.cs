@@ -211,8 +211,8 @@ namespace DotsAnimationToolkit.Editor
             titleLabel.tooltip = cut.name;
             row.Add(titleLabel);
 
-            int vertexCount = cut.outlinePixels == null ? 0 : cut.outlinePixels.Count;
-            Label metaLabel = new Label(vertexCount.ToString() + " verts · was " + cut.sliceName);
+            string countText = DescribeCutCounts(cut);
+            Label metaLabel = new Label(countText + " · was " + cut.sliceName);
             metaLabel.AddToClassList("toolkit-list-row__meta");
             row.Add(metaLabel);
 
@@ -255,6 +255,12 @@ namespace DotsAnimationToolkit.Editor
             }
         }
 
+        private static string DescribeCutCounts(CutoutCut cut)
+        {
+            string vertexText = cut.TotalPointCount.ToString() + " verts";
+            return cut.ShapeCount > 1 ? cut.ShapeCount.ToString() + " shapes · " + vertexText : vertexText;
+        }
+
         private bool IsSelectedIndex(int cutIndex)
         {
             for (int selectionPosition = 0; selectionPosition < shownSelection.Count; selectionPosition++)
@@ -280,8 +286,8 @@ namespace DotsAnimationToolkit.Editor
             titleLabel.tooltip = cut.name + " (double-click to rename)";
             row.Add(titleLabel);
 
-            int vertexCount = cut.outlinePixels == null ? 0 : cut.outlinePixels.Count;
-            Label metaLabel = new Label(vertexCount.ToString() + " verts · " + cut.kind.ToString() + " · " + (cut.isFoundByIslandFinder ? "found" : "drawn"));
+            string countText = DescribeCutCounts(cut);
+            Label metaLabel = new Label(countText + " · " + cut.kind.ToString() + " · " + (cut.isFoundByIslandFinder ? "found" : "drawn"));
             metaLabel.AddToClassList("toolkit-list-row__meta");
             row.Add(metaLabel);
 

@@ -26,7 +26,7 @@ namespace DotsAnimationToolkit.Editor
             ToolkitPalette.MarkerCut,
         };
 
-        private readonly List<IReadOnlyList<Vector2>> outlines = new List<IReadOnlyList<Vector2>>();
+        private readonly List<IReadOnlyList<IReadOnlyList<Vector2>>> shapesByCut = new List<IReadOnlyList<IReadOnlyList<Vector2>>>();
         private readonly List<bool> problems = new List<bool>();
         private readonly List<Vector2> polygonPointsPixels = new List<Vector2>();
 
@@ -84,12 +84,24 @@ namespace DotsAnimationToolkit.Editor
 
         public void SetCuts(IReadOnlyList<IReadOnlyList<Vector2>> outlinesPixels, int newSelectedIndex, IReadOnlyList<bool> cutHasProblem)
         {
-            outlines.Clear();
+            List<IReadOnlyList<IReadOnlyList<Vector2>>> oneShapePerCut = new List<IReadOnlyList<IReadOnlyList<Vector2>>>();
+            int outlineCount = outlinesPixels != null ? outlinesPixels.Count : 0;
+            for (int outlineIndex = 0; outlineIndex < outlineCount; outlineIndex++)
+            {
+                oneShapePerCut.Add(new IReadOnlyList<Vector2>[] { outlinesPixels[outlineIndex] });
+            }
+
+            SetCutShapes(oneShapePerCut, newSelectedIndex, cutHasProblem);
+        }
+
+        public void SetCutShapes(IReadOnlyList<IReadOnlyList<IReadOnlyList<Vector2>>> shapesPerCut, int newSelectedIndex, IReadOnlyList<bool> cutHasProblem)
+        {
+            shapesByCut.Clear();
             problems.Clear();
-            int cutCount = outlinesPixels != null ? outlinesPixels.Count : 0;
+            int cutCount = shapesPerCut != null ? shapesPerCut.Count : 0;
             for (int cutIndex = 0; cutIndex < cutCount; cutIndex++)
             {
-                outlines.Add(outlinesPixels[cutIndex]);
+                shapesByCut.Add(shapesPerCut[cutIndex]);
                 problems.Add(cutHasProblem != null && cutIndex < cutHasProblem.Count && cutHasProblem[cutIndex]);
             }
 
@@ -188,22 +200,35 @@ namespace DotsAnimationToolkit.Editor
         private void TryClickCut(PointerDownEvent pointerEvent)
         {
             Vector2 pixel = ElementToPixel(pointerEvent.localPosition);
-            bool insideSelected = selectedIndex >= 0 && selectedIndex < outlines.Count
-                && CutoutAlphaTracer.ContainsPoint(outlines[selectedIndex], pixel);
+            bool insideSelected = selectedIndex >= 0 && selectedIndex < shapesByCut.Count
+                && IsPixelInsideAnyShape(shapesByCut[selectedIndex], pixel);
             if (insideSelected)
             {
                 return;
             }
 
-            for (int cutIndex = outlines.Count - 1; cutIndex >= 0; cutIndex--)
+            for (int cutIndex = shapesByCut.Count - 1; cutIndex >= 0; cutIndex--)
             {
-                if (cutIndex != selectedIndex && CutoutAlphaTracer.ContainsPoint(outlines[cutIndex], pixel))
+                if (cutIndex != selectedIndex && IsPixelInsideAnyShape(shapesByCut[cutIndex], pixel))
                 {
                     CutClicked?.Invoke(cutIndex);
                     pointerEvent.StopPropagation();
                     return;
                 }
             }
+        }
+
+        private static bool IsPixelInsideAnyShape(IReadOnlyList<IReadOnlyList<Vector2>> shapes, Vector2 pixel)
+        {
+            for (int shapeIndex = 0; shapeIndex < shapes.Count; shapeIndex++)
+            {
+                if (CutoutAlphaTracer.ContainsPoint(shapes[shapeIndex], pixel))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void HandlePolygonClick(PointerDownEvent pointerEvent, Vector2 pixel)
@@ -343,16 +368,19 @@ namespace DotsAnimationToolkit.Editor
             }
 
             Painter2D painter = context.painter2D;
-            for (int cutIndex = 0; cutIndex < outlines.Count; cutIndex++)
+            for (int cutIndex = 0; cutIndex < shapesByCut.Count; cutIndex++)
             {
-                if (cutIndex == selectedIndex)
-                {
-                    continue;
-                }
-
+                bool isSelectedCut = cutIndex == selectedIndex;
                 bool hasProblem = problems[cutIndex];
-                Color color = hasProblem ? ToolkitPalette.Error : CutColors[cutIndex % CutColors.Length];
-                StrokePolyline(painter, outlines[cutIndex], true, color, hasProblem ? ProblemOutlineWidthPoints : OutlineWidthPoints);
+                Color color = isSelectedCut ? ToolkitPalette.Selected
+                    : hasProblem ? ToolkitPalette.Error : CutColors[cutIndex % CutColors.Length];
+                IReadOnlyList<IReadOnlyList<Vector2>> shapes = shapesByCut[cutIndex];
+                // The canvas draws and edits the selected cut's first shape; only its other shapes are drawn here.
+                int firstShapeToDraw = isSelectedCut ? 1 : 0;
+                for (int shapeIndex = firstShapeToDraw; shapeIndex < shapes.Count; shapeIndex++)
+                {
+                    StrokePolyline(painter, shapes[shapeIndex], true, color, hasProblem ? ProblemOutlineWidthPoints : OutlineWidthPoints);
+                }
             }
 
             PaintDrawState(painter);

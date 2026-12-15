@@ -156,29 +156,71 @@ namespace DotsAnimationToolkit.Tests.EditMode
             Assert.IsTrue(CutoutAlphaTracer.ContainsPoint(left.outlinePixels, new Vector2(20f, 10f)));
         }
 
+        static CutoutCut MakeTwoShapeCut(Vector2Int frameSize)
+        {
+            CutoutCut left = MakeSquareCut("Arm", "Left", new Rect(5f, 5f, 10f, 10f), frameSize);
+            CutoutCut right = MakeSquareCut("Arm", "Right", new Rect(25f, 5f, 10f, 10f), frameSize);
+            bool didMerge = CutoutCutEditing.TryMerge(left, right, frameSize, 0f, out string failureReason);
+            Assert.IsTrue(didMerge, failureReason);
+            return left;
+        }
+
         [Test]
-        public void Merge_OfTwoSeparatedSquares_IsRefusedAndLeavesBothCutsUnchanged()
+        public void Merge_OfTwoSeparatedSquares_MakesOneCutWithTwoShapesAndFillsNothing()
         {
             Vector2Int frameSize = new Vector2Int(40, 20);
             CutoutCut left = MakeSquareCut("Arm", "Left", new Rect(5f, 5f, 10f, 10f), frameSize);
             CutoutCut right = MakeSquareCut("Arm", "Right", new Rect(25f, 5f, 10f, 10f), frameSize);
-            List<Vector2> leftOutlineBefore = new List<Vector2>(left.outlinePixels);
-            List<Vector2> rightOutlineBefore = new List<Vector2>(right.outlinePixels);
-            CutoutCutKind leftKindBefore = left.kind;
-            CutoutCutKind rightKindBefore = right.kind;
-            string leftNameBefore = left.name;
-            string rightNameBefore = right.name;
+            float areaBefore = CutoutMeshBuilder.AreaFractionOfQuad(left.outlinePixels, frameSize)
+                + CutoutMeshBuilder.AreaFractionOfQuad(right.outlinePixels, frameSize);
 
             bool didMerge = CutoutCutEditing.TryMerge(left, right, frameSize, 0f, out string failureReason);
 
-            Assert.IsFalse(didMerge);
+            Assert.IsTrue(didMerge, failureReason);
+            Assert.AreEqual(2, left.ShapeCount);
+            float areaAfter = 0f;
+            for (int shapeIndex = 0; shapeIndex < left.ShapeCount; shapeIndex++)
+            {
+                Assert.IsTrue(CutoutCutEditing.HasValidPointOrder(left.OutlineOfShape(shapeIndex)));
+                areaAfter += CutoutMeshBuilder.AreaFractionOfQuad(left.OutlineOfShape(shapeIndex), frameSize);
+                Assert.IsFalse(CutoutAlphaTracer.ContainsPoint(left.OutlineOfShape(shapeIndex), new Vector2(20f, 10f)));
+            }
+            Assert.AreEqual(areaBefore, areaAfter, 1e-4f);
+        }
+
+        [Test]
+        public void SplitByIslands_OfATwoShapeCut_GivesTwoCutsBack()
+        {
+            Vector2Int frameSize = new Vector2Int(40, 20);
+            CutoutCut left = MakeTwoShapeCut(frameSize);
+            bool[] mask = new bool[frameSize.x * frameSize.y];
+            FillBlock(mask, frameSize, new RectInt(5, 5, 10, 10));
+            FillBlock(mask, frameSize, new RectInt(25, 5, 10, 10));
+            List<CutoutCut> allCuts = new List<CutoutCut> { left };
+
+            bool didSplit = CutoutCutEditing.TrySplitByIslands(allCuts, left, mask, frameSize,
+                CutoutIslandFinder.DefaultJoinDistancePixels, 0f, out List<CutoutCut> extraParts, out string failureReason);
+
+            Assert.IsTrue(didSplit, failureReason);
+            Assert.AreEqual(1, left.ShapeCount);
+            Assert.AreEqual(1, extraParts.Count);
+            Assert.AreEqual(1, extraParts[0].ShapeCount);
+            Assert.AreNotEqual(left.name, extraParts[0].name);
+        }
+
+        [Test]
+        public void SplitByLine_OfATwoShapeCut_IsRefused()
+        {
+            Vector2Int frameSize = new Vector2Int(40, 20);
+            CutoutCut left = MakeTwoShapeCut(frameSize);
+
+            bool didSplit = CutoutCutEditing.TrySplitByLine(new List<CutoutCut> { left }, left, new Vector2(10f, 0f), new Vector2(10f, 20f),
+                out CutoutCut secondPart, out string failureReason);
+
+            Assert.IsFalse(didSplit);
+            Assert.IsNull(secondPart);
             Assert.IsNotEmpty(failureReason);
-            CollectionAssert.AreEqual(leftOutlineBefore, left.outlinePixels);
-            CollectionAssert.AreEqual(rightOutlineBefore, right.outlinePixels);
-            Assert.AreEqual(leftKindBefore, left.kind);
-            Assert.AreEqual(rightKindBefore, right.kind);
-            Assert.AreEqual(leftNameBefore, left.name);
-            Assert.AreEqual(rightNameBefore, right.name);
+            Assert.AreEqual(2, left.ShapeCount);
         }
 
         [Test]

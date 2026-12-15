@@ -159,6 +159,11 @@ namespace DotsAnimationToolkit.Editor
             out CutoutCut secondPart, out string failureReason)
         {
             secondPart = null;
+            if (cut.ShapeCount > 1)
+            {
+                failureReason = "This cut has several shapes. Split by islands first to separate them.";
+                return false;
+            }
             Vector2 direction = lineEndPixels - lineStartPixels;
             if (direction.magnitude < 1f)
             {
@@ -207,6 +212,32 @@ namespace DotsAnimationToolkit.Editor
             int joinDistancePixels, float paddingPixels, out List<CutoutCut> extraParts, out string failureReason)
         {
             extraParts = new List<CutoutCut>();
+            if (cut.ShapeCount > 1)
+            {
+                List<CutoutCut> shapeNamesSoFar = new List<CutoutCut>(allCuts);
+                for (int shapeIndex = 1; shapeIndex < cut.ShapeCount; shapeIndex++)
+                {
+                    List<Vector2> shapeOutline = cut.OutlineOfShape(shapeIndex);
+                    CutoutCut shapePart = new CutoutCut
+                    {
+                        stableId = CutoutCut.NewStableId(),
+                        name = MakeUniqueCutName(shapeNamesSoFar, cut.sliceName, cut.name + "_" + (shapeIndex + 1), null),
+                        sliceName = cut.sliceName,
+                        kind = cut.kind,
+                        outlinePixels = new List<Vector2>(shapeOutline),
+                        innerEdges = new List<Vector2Int>(cut.InnerEdgesOfShape(shapeIndex)),
+                        pivotPixels = BottomCentreOf(shapeOutline),
+                        vertexBudget = cut.vertexBudget,
+                        isFoundByIslandFinder = false
+                    };
+                    shapeNamesSoFar.Add(shapePart);
+                    extraParts.Add(shapePart);
+                }
+                cut.extraShapes.Clear();
+                failureReason = string.Empty;
+                return true;
+            }
+
             bool[] restrictedMask = CutoutSliceIslandBuilder.RestrictMaskToPolygon(sliceMask, frameSize, cut.outlinePixels, out RectInt artBounds);
             List<CutoutIsland> islands = artBounds.width <= 0
                 ? new List<CutoutIsland>()
@@ -270,11 +301,14 @@ namespace DotsAnimationToolkit.Editor
 
             bool[] unionMask = new bool[frameSize.x * frameSize.y];
             Rect jointRect = BoundsOfPoints(first.outlinePixels);
-            Rect secondRect = BoundsOfPoints(second.outlinePixels);
-            jointRect.xMin = Mathf.Min(jointRect.xMin, secondRect.xMin);
-            jointRect.yMin = Mathf.Min(jointRect.yMin, secondRect.yMin);
-            jointRect.xMax = Mathf.Max(jointRect.xMax, secondRect.xMax);
-            jointRect.yMax = Mathf.Max(jointRect.yMax, secondRect.yMax);
+            for (int shapeIndex = 0; shapeIndex < first.ShapeCount; shapeIndex++)
+            {
+                jointRect = UnionOfRects(jointRect, BoundsOfPoints(first.OutlineOfShape(shapeIndex)));
+            }
+            for (int shapeIndex = 0; shapeIndex < second.ShapeCount; shapeIndex++)
+            {
+                jointRect = UnionOfRects(jointRect, BoundsOfPoints(second.OutlineOfShape(shapeIndex)));
+            }
             int startX = Mathf.Max(0, Mathf.FloorToInt(jointRect.xMin));
             int startY = Mathf.Max(0, Mathf.FloorToInt(jointRect.yMin));
             int endX = Mathf.Min(frameSize.x - 1, Mathf.CeilToInt(jointRect.xMax));
@@ -288,8 +322,7 @@ namespace DotsAnimationToolkit.Editor
                 for (int pixelX = startX; pixelX <= endX; pixelX++)
                 {
                     Vector2 pixelCentre = new Vector2(pixelX + 0.5f, pixelY + 0.5f);
-                    if (!CutoutAlphaTracer.ContainsPoint(first.outlinePixels, pixelCentre)
-                        && !CutoutAlphaTracer.ContainsPoint(second.outlinePixels, pixelCentre))
+                    if (!AnyShapeContainsPoint(first, pixelCentre) && !AnyShapeContainsPoint(second, pixelCentre))
                     {
                         continue;
                     }
@@ -306,18 +339,28 @@ namespace DotsAnimationToolkit.Editor
                 return false;
             }
 
-            // Join distance 0: a hull or a bridged trace over a gap would mesh empty alpha, which cuts exist to trim.
+            int mergedBudget = Mathf.Max(first.vertexBudget, second.vertexBudget);
+            // Join distance 0: tracing or hulling over a gap would mesh empty alpha, which cuts exist to trim,
+            // so cuts that do not touch stay separate shapes of one cut.
             bool isOnePiece = CutoutIslandFinder.FindIslands(unionMask, frameSize, 0, 1).Count <= 1;
             if (!isOnePiece)
             {
-                failureReason = "These cuts don't touch, so merging would fill the gap with empty space. "
-                    + "Keep them as two cuts and group them in an assembly.";
-                return false;
+                first.extraShapes.Add(new CutoutCutShape
+                {
+                    outlinePixels = new List<Vector2>(second.outlinePixels),
+                    innerEdges = new List<Vector2Int>(second.innerEdges)
+                });
+                for (int shapeIndex = 0; shapeIndex < second.extraShapes.Count; shapeIndex++)
+                {
+                    first.extraShapes.Add(second.extraShapes[shapeIndex].Clone());
+                }
+                first.vertexBudget = mergedBudget;
+                failureReason = string.Empty;
+                return true;
             }
 
             RectInt unionBounds = new RectInt(minX, minY, maxX - minX + 1, maxY - minY + 1);
             CutoutCutKind mergedKind = first.kind;
-            int mergedBudget = Mathf.Max(first.vertexBudget, second.vertexBudget);
             List<Vector2> outline = CutoutSliceIslandBuilder.TraceOutline(unionMask, frameSize, unionBounds, mergedKind, mergedBudget, paddingPixels);
             if (!HasValidPointOrder(outline))
             {
@@ -328,8 +371,30 @@ namespace DotsAnimationToolkit.Editor
             first.kind = mergedKind;
             first.vertexBudget = mergedBudget;
             first.innerEdges.Clear();
+            first.extraShapes.Clear();
             failureReason = string.Empty;
             return true;
+        }
+
+        static bool AnyShapeContainsPoint(CutoutCut cut, Vector2 point)
+        {
+            for (int shapeIndex = 0; shapeIndex < cut.ShapeCount; shapeIndex++)
+            {
+                if (CutoutAlphaTracer.ContainsPoint(cut.OutlineOfShape(shapeIndex), point))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static Rect UnionOfRects(Rect firstRect, Rect secondRect)
+        {
+            return Rect.MinMaxRect(
+                Mathf.Min(firstRect.xMin, secondRect.xMin),
+                Mathf.Min(firstRect.yMin, secondRect.yMin),
+                Mathf.Max(firstRect.xMax, secondRect.xMax),
+                Mathf.Max(firstRect.yMax, secondRect.yMax));
         }
 
         public static bool HasValidPointOrder(IReadOnlyList<Vector2> outlinePixels)

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Spencer Park. All rights reserved.
 
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -192,16 +193,26 @@ namespace DotsAnimationToolkit.Editor
                 return false;
             }
 
-            if (cut.outlinePixels == null || cut.outlinePixels.Count < 3)
+            List<IReadOnlyList<Vector2>> shapeOutlines = new List<IReadOnlyList<Vector2>>();
+            List<IReadOnlyList<Vector2Int>> shapeInnerEdges = new List<IReadOnlyList<Vector2Int>>();
+            for (int shapeIndex = 0; shapeIndex < cut.ShapeCount; shapeIndex++)
             {
-                failureReason = "The outline needs at least three points.";
-                return false;
-            }
+                List<Vector2> shapeOutline = cut.OutlineOfShape(shapeIndex);
+                string shapeLabel = cut.ShapeCount > 1 ? "Shape " + shapeIndex + ": " : string.Empty;
+                if (shapeOutline == null || shapeOutline.Count < 3)
+                {
+                    failureReason = shapeLabel + "The outline needs at least three points.";
+                    return false;
+                }
 
-            if (PolygonTriangulator.IsSelfIntersecting(cut.outlinePixels))
-            {
-                failureReason = "The outline crosses itself.";
-                return false;
+                if (PolygonTriangulator.IsSelfIntersecting(shapeOutline))
+                {
+                    failureReason = shapeLabel + "The outline crosses itself.";
+                    return false;
+                }
+
+                shapeOutlines.Add(shapeOutline);
+                shapeInnerEdges.Add(cut.InnerEdgesOfShape(shapeIndex));
             }
 
             string desiredPath = DefaultCutMeshPathFor(owner, cut);
@@ -228,9 +239,9 @@ namespace DotsAnimationToolkit.Editor
 
             Mesh existingMesh = AssetDatabase.LoadAssetAtPath<Mesh>(desiredPath);
             Mesh targetMesh = existingMesh != null ? existingMesh : new Mesh();
-            bool built = CutoutMeshBuilder.TryBuild(
-                cut.outlinePixels, owner.FrameSize, cut.pivotPixels, owner.pixelsPerUnit, owner.facing,
-                owner.normalMode, owner.roundness, cut.innerEdges, targetMesh, out failureReason);
+            bool built = CutoutMeshBuilder.TryBuildShapes(
+                shapeOutlines, shapeInnerEdges, owner.FrameSize, cut.pivotPixels, owner.pixelsPerUnit, owner.facing,
+                owner.normalMode, owner.roundness, targetMesh, out failureReason);
             if (!built)
             {
                 if (string.IsNullOrEmpty(failureReason))
