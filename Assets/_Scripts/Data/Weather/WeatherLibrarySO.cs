@@ -14,16 +14,16 @@ public class WeatherLibrarySO : ScriptableObject
 
     public WeatherPresetSO[] presets;
 
-    // Weather_System.md DECISION 2 (recommended answer, owner not yet asked): these defaults are the one place the schedule numbers live.
+    // Weather_System.md DECISION 2 (owner 2026-12-15: "Stormier", every preset equally likely): these defaults are the one place the schedule numbers live.
     [Header("Schedule (WeatherScheduleSystem)")]
     [Tooltip("Relative chance of each preset at a change. A preset with no asset in Presets is skipped whatever its weight.")]
     public WeatherPresetWeight[] presetWeights =
     {
-        new WeatherPresetWeight { preset = WeatherPresetType.Calm, weight = 30f },
-        new WeatherPresetWeight { preset = WeatherPresetType.Breezy, weight = 25f },
+        new WeatherPresetWeight { preset = WeatherPresetType.Calm, weight = 20f },
+        new WeatherPresetWeight { preset = WeatherPresetType.Breezy, weight = 20f },
         new WeatherPresetWeight { preset = WeatherPresetType.Overcast, weight = 20f },
-        new WeatherPresetWeight { preset = WeatherPresetType.Rain, weight = 15f },
-        new WeatherPresetWeight { preset = WeatherPresetType.Storm, weight = 10f },
+        new WeatherPresetWeight { preset = WeatherPresetType.Rain, weight = 20f },
+        new WeatherPresetWeight { preset = WeatherPresetType.Storm, weight = 20f },
     };
 
     [Tooltip("Game minutes (pauses with the clock) between weather changes: x = shortest, y = longest.")]

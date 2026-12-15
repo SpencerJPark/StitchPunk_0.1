@@ -20,15 +20,15 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 8936566c9df40aa458503d1f27deb5c2, type: 2}
   presetWeights:
   - preset: 0
-    weight: 30
+    weight: 20
   - preset: 1
-    weight: 25
+    weight: 20
   - preset: 2
     weight: 20
   - preset: 4
-    weight: 15
+    weight: 20
   - preset: 3
-    weight: 10
+    weight: 20
   minutesBetweenChanges: {x: 4, y: 10}
   blendSeconds: 40
   secondsToSoakInFullRain: 90
