@@ -1,5 +1,6 @@
 using System.Text;
 using Unity.Entities;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -13,6 +14,7 @@ public class BuildModeHudPresenter : MonoBehaviour
     private UIDocument hudDocument;
     private VisualElement panel;
     private Label titleLabel;
+    private Label needLabel;
 
     private World cachedWorld;
     private EntityQuery playerQuery;
@@ -21,6 +23,8 @@ public class BuildModeHudPresenter : MonoBehaviour
     private bool wasBuildModeOpen;
     private bool rememberedStrategicTarget;
     private int lastDefinitionIndex = -1;
+    private int lastShortfallSignature = int.MinValue;
+    private string cachedShortfallText = string.Empty;
     private readonly StringBuilder textBuilder = new StringBuilder(64);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -39,6 +43,7 @@ public class BuildModeHudPresenter : MonoBehaviour
         bool isBuildModeOpen = false;
         int definitionIndex = 0;
         BlobAssetReference<BuildingLibraryBlob> library = default;
+        string shortfallText = string.Empty;
 
         World world = World.DefaultGameObjectInjectionWorld;
         if (world != null && world.IsCreated)
@@ -66,6 +71,7 @@ public class BuildModeHudPresenter : MonoBehaviour
                 }
                 if (libraryQuery.TryGetSingleton(out BuildingLibrary buildingLibrary))
                     library = buildingLibrary.library;
+                shortfallText = ShortfallText(entityManager, playerEntity, library, definitionIndex);
             }
         }
 
@@ -87,22 +93,75 @@ public class BuildModeHudPresenter : MonoBehaviour
         else if (!isBuildModeOpen)
         {
             lastDefinitionIndex = -1;
+            lastShortfallSignature = int.MinValue;
         }
+
+        bool hasShortfall = isBuildModeOpen && shortfallText.Length > 0;
+        needLabel.style.display = hasShortfall ? DisplayStyle.Flex : DisplayStyle.None;
+        if (hasShortfall && needLabel.text != shortfallText)
+            needLabel.text = shortfallText;
     }
 
-    // Drives the existing strategic zoom rather than adding a camera (OS-D14).
+    // Drives the existing strategic zoom rather than adding a camera (OS-D14): holds the strategic rig at a partial mix, so the camp fills the screen.
     private void ApplyCamera(bool opening)
     {
         if (opening)
         {
             rememberedStrategicTarget = StrategicZoomState.IsStrategicTarget;
             if (ConstGameData.Building.CAMERA_PULL_UP_ON_ENTER)
-                StrategicZoomState.SetStrategicTarget(true);
+                StrategicZoomState.SetHeldPartialMix(ConstGameData.Building.BUILD_CAMERA_MIX01);
         }
         else
         {
+            StrategicZoomState.SetHeldPartialMix(0f);
             StrategicZoomState.SetStrategicTarget(rememberedStrategicTarget);
         }
+    }
+
+    // "Need 6 more wood, 2 more scrap" while unaffordable, else empty. The string is rebuilt only when the shortfalls change.
+    private string ShortfallText(EntityManager entityManager, Entity playerEntity, BlobAssetReference<BuildingLibraryBlob> library, int definitionIndex)
+    {
+        if (!library.IsCreated || definitionIndex < 0 || definitionIndex >= library.Value.definitions.Length)
+            return string.Empty;
+
+        Entity holder = ResourceLedger.HolderOf(entityManager, playerEntity);
+        bool hasStack = holder != Entity.Null && entityManager.HasBuffer<ResourceStack>(holder);
+        ref BuildingDefinitionBlob definition = ref library.Value.definitions[definitionIndex];
+
+        int signature = definitionIndex;
+        for (int costIndex = 0; costIndex < definition.cost.Length; costIndex++)
+        {
+            int have = 0;
+            if (hasStack)
+            {
+                DynamicBuffer<ResourceStack> stack = entityManager.GetBuffer<ResourceStack>(holder, true);
+                have = ResourceLedger.Get(in stack, definition.cost[costIndex].resourceType);
+            }
+            int missing = math.max(0, definition.cost[costIndex].amount - have);
+            signature = signature * 31 + missing;
+        }
+
+        if (signature == lastShortfallSignature)
+            return cachedShortfallText;
+
+        lastShortfallSignature = signature;
+        textBuilder.Clear();
+        for (int costIndex = 0; costIndex < definition.cost.Length; costIndex++)
+        {
+            int have = 0;
+            if (hasStack)
+            {
+                DynamicBuffer<ResourceStack> stack = entityManager.GetBuffer<ResourceStack>(holder, true);
+                have = ResourceLedger.Get(in stack, definition.cost[costIndex].resourceType);
+            }
+            int missing = definition.cost[costIndex].amount - have;
+            if (missing <= 0)
+                continue;
+            textBuilder.Append(textBuilder.Length == 0 ? "Need " : ", ");
+            textBuilder.Append(missing).Append(" more ").Append(ResourceNodeFeedbackRules.ResourceUnitName(definition.cost[costIndex].resourceType));
+        }
+        cachedShortfallText = textBuilder.ToString();
+        return cachedShortfallText;
     }
 
     private string BuildTitle(BlobAssetReference<BuildingLibraryBlob> library, int definitionIndex)
@@ -180,6 +239,13 @@ public class BuildModeHudPresenter : MonoBehaviour
         titleLabel.style.color = Color.white;
         box.Add(titleLabel);
 
+        needLabel = new Label();
+        needLabel.pickingMode = PickingMode.Ignore;
+        needLabel.style.fontSize = 15f;
+        needLabel.style.color = new Color(1f, 0.45f, 0.4f, 1f);
+        needLabel.style.display = DisplayStyle.None;
+        box.Add(needLabel);
+
         Label hintLabel = new Label(HintText);
         hintLabel.pickingMode = PickingMode.Ignore;
         hintLabel.style.fontSize = 13f;
@@ -194,7 +260,10 @@ public class BuildModeHudPresenter : MonoBehaviour
     private void OnDestroy()
     {
         if (wasBuildModeOpen)
+        {
+            StrategicZoomState.SetHeldPartialMix(0f);
             StrategicZoomState.SetStrategicTarget(rememberedStrategicTarget);
+        }
         if (hudDocument != null)
             Destroy(hudDocument);
     }

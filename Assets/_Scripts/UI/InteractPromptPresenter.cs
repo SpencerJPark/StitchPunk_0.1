@@ -1,0 +1,397 @@
+using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+// World-anchored "[E] verb" prompt for the on-foot player's target node, a harvest progress bar and "+1 Wood" pops.
+// Comes up on its own after scene load and borrows the scene's shared PanelSettings (same bootstrap as BuildModeHudPresenter).
+public class InteractPromptPresenter : MonoBehaviour
+{
+    private const float SortingOrderBelowBuildHud = 45f;
+    private const float ProgressBarHeight = 4f;
+    private const int PopPoolSize = 6;
+
+    private sealed class Pop
+    {
+        public Label label;
+        public float age;
+        public bool active;
+        public Vector3 anchor;
+    }
+
+    private UIDocument promptDocument;
+    private VisualElement root;
+    private VisualElement box;
+    private Label verbLabel;
+    private Label detailLabel;
+    private VisualElement progressTrack;
+    private VisualElement progressFill;
+    private readonly List<Pop> pops = new List<Pop>(PopPoolSize);
+
+    private World cachedWorld;
+    private EntityQuery playerQuery;
+
+    private Entity lastTargetEntity;
+    private string lastVerb;
+    private string lastName;
+    private int lastRemaining = int.MinValue;
+    private bool lastSmelter;
+
+    private Entity harvestedNode;
+    private int harvestedLastRemaining;
+    private Vector3 harvestedLastPosition;
+    private ResourceType harvestedType;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Bootstrap()
+    {
+        if (FindFirstObjectByType<InteractPromptPresenter>() != null)
+            return;
+
+        GameObject presenterObject = new GameObject("InteractPromptPresenter");
+        presenterObject.AddComponent<InteractPromptPresenter>();
+        DontDestroyOnLoad(presenterObject);
+    }
+
+    private void LateUpdate()
+    {
+        if (!EnsurePanel())
+            return;
+
+        UpdatePops(Time.deltaTime);
+
+        bool showPrompt = false;
+        World world = World.DefaultGameObjectInjectionWorld;
+        if (world != null && world.IsCreated)
+        {
+            if (world != cachedWorld)
+            {
+                cachedWorld = world;
+                // Player only: a singleton lookup on a query holding an enableable throws every frame.
+                playerQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Player>());
+                harvestedNode = Entity.Null;
+            }
+            showPrompt = TickWorld(world.EntityManager);
+        }
+        else
+        {
+            harvestedNode = Entity.Null;
+        }
+
+        if (!showPrompt)
+            box.style.display = DisplayStyle.None;
+    }
+
+    private bool TickWorld(EntityManager entityManager)
+    {
+        if (!playerQuery.TryGetSingletonEntity<Player>(out Entity playerEntity))
+            return false;
+
+        bool harvesting = entityManager.HasComponent<PlayerHarvest>(playerEntity)
+            && entityManager.IsComponentEnabled<PlayerHarvest>(playerEntity);
+        PlayerHarvest harvest = default;
+        if (harvesting)
+            harvest = entityManager.GetComponentData<PlayerHarvest>(playerEntity);
+        TrackYield(entityManager, harvesting, harvest);
+
+        if (!entityManager.HasComponent<PlayerActionMap>(playerEntity)
+            || entityManager.GetComponentData<PlayerActionMap>(playerEntity).activeActionMap != ActionMaps.Player)
+            return false;
+        if (entityManager.HasComponent<PlayerBuildMode>(playerEntity) && entityManager.IsComponentEnabled<PlayerBuildMode>(playerEntity))
+            return false;
+        if (!entityManager.HasComponent<Target>(playerEntity) || !entityManager.IsComponentEnabled<Target>(playerEntity))
+            return false;
+
+        Entity targetEntity = entityManager.GetComponentData<Target>(playerEntity).entity;
+        if (targetEntity == Entity.Null || !EntityWorldPosition.TryGet(entityManager, targetEntity, out float3 position))
+            return false;
+        if (entityManager.HasComponent<CampLootLocked>(targetEntity))
+            return false;
+
+        bool isSmelter = entityManager.HasComponent<Smelter>(targetEntity);
+        bool isNode = entityManager.HasComponent<ResourceNode>(targetEntity);
+        if (!isSmelter && !isNode)
+            return false;
+
+        ResourceNode node = default;
+        if (isNode)
+        {
+            node = entityManager.GetComponentData<ResourceNode>(targetEntity);
+            if (!isSmelter && node.remaining <= 0)
+                return false;
+        }
+
+        string verb;
+        string nodeName = null;
+        int remaining = 0;
+        if (isSmelter)
+        {
+            verb = "Tend smelter";
+        }
+        else
+        {
+            FixedString32Bytes presentationVerb = default;
+            FixedString32Bytes presentationName = default;
+            if (entityManager.HasComponent<ResourceNodePresentation>(targetEntity))
+            {
+                ResourceNodePresentation presentation = entityManager.GetComponentData<ResourceNodePresentation>(targetEntity);
+                presentationVerb = presentation.interactVerb;
+                presentationName = presentation.nodeName;
+            }
+            verb = presentationVerb.Length > 0 ? presentationVerb.ToString() : ResourceNodeFeedbackRules.DefaultInteractVerb(node.resourceType);
+            nodeName = presentationName.Length > 0 ? presentationName.ToString() : ResourceNodeFeedbackRules.DefaultNodeName(node.resourceType);
+            remaining = node.remaining;
+        }
+
+        // Rebuild strings only on change, to avoid per-frame garbage.
+        if (targetEntity != lastTargetEntity || isSmelter != lastSmelter || verb != lastVerb || nodeName != lastName || remaining != lastRemaining)
+        {
+            lastTargetEntity = targetEntity;
+            lastSmelter = isSmelter;
+            lastVerb = verb;
+            lastName = nodeName;
+            lastRemaining = remaining;
+            verbLabel.text = "[E] " + verb;
+            if (isSmelter)
+            {
+                detailLabel.style.display = DisplayStyle.None;
+            }
+            else
+            {
+                detailLabel.style.display = DisplayStyle.Flex;
+                detailLabel.text = nodeName + " · " + remaining + " " + ResourceNodeFeedbackRules.ResourceUnitName(node.resourceType);
+            }
+        }
+
+        float fraction = 0f;
+        bool showProgress = harvesting && harvest.node == targetEntity;
+        if (showProgress)
+        {
+            float duration = isSmelter ? ConstGameData.Gathering.SMELTER_TEND_TICK_SECONDS : ConstGameData.Gathering.PLAYER_HARVEST_SECONDS;
+            fraction = Mathf.Clamp01(harvest.timer / duration);
+        }
+        progressTrack.style.display = showProgress ? DisplayStyle.Flex : DisplayStyle.None;
+        progressFill.style.width = Length.Percent(fraction * 100f);
+
+        Camera mainCamera = Camera.main;
+        if (mainCamera == null)
+            return false;
+        Vector3 anchor = new Vector3(position.x, position.y + ConstGameData.Feedback.PROMPT_HEIGHT_METRES, position.z);
+        if (mainCamera.WorldToViewportPoint(anchor).z <= 0f)
+            return false;
+
+        Vector2 panelPosition = RuntimePanelUtils.CameraTransformWorldToPanel(root.panel, anchor, mainCamera);
+        box.style.display = DisplayStyle.Flex;
+        float boxWidth = float.IsNaN(box.resolvedStyle.width) ? 0f : box.resolvedStyle.width;
+        float boxHeight = float.IsNaN(box.resolvedStyle.height) ? 0f : box.resolvedStyle.height;
+        box.style.left = panelPosition.x - boxWidth * 0.5f;
+        box.style.top = panelPosition.y - boxHeight;
+        return true;
+    }
+
+    private void TrackYield(EntityManager entityManager, bool harvesting, PlayerHarvest harvest)
+    {
+        if (!harvesting)
+        {
+            harvestedNode = Entity.Null;
+            return;
+        }
+
+        Entity node = harvest.node;
+        bool exists = node != Entity.Null && entityManager.Exists(node) && entityManager.HasComponent<ResourceNode>(node);
+        if (node != harvestedNode)
+        {
+            harvestedNode = node;
+            harvestedLastRemaining = exists ? entityManager.GetComponentData<ResourceNode>(node).remaining : 0;
+            if (exists)
+            {
+                harvestedType = entityManager.GetComponentData<ResourceNode>(node).resourceType;
+                CacheHarvestedPosition(entityManager, node);
+            }
+            return;
+        }
+
+        if (exists)
+        {
+            ResourceNode current = entityManager.GetComponentData<ResourceNode>(node);
+            harvestedType = current.resourceType;
+            CacheHarvestedPosition(entityManager, node);
+            int dropped = harvestedLastRemaining - current.remaining;
+            if (dropped > 0)
+                SpawnPop(dropped, harvestedType, HarvestedAnchor());
+            harvestedLastRemaining = current.remaining;
+        }
+        else if (harvestedLastRemaining == 1)
+        {
+            // Unkeyed nodes are destroyed when emptied, so the last yield is seen as the node vanishing.
+            SpawnPop(1, harvestedType, HarvestedAnchor());
+            harvestedLastRemaining = 0;
+        }
+    }
+
+    private void CacheHarvestedPosition(EntityManager entityManager, Entity node)
+    {
+        if (EntityWorldPosition.TryGet(entityManager, node, out float3 position))
+        {
+            harvestedLastPosition = new Vector3(position.x, position.y, position.z);
+        }
+    }
+
+    private Vector3 HarvestedAnchor()
+    {
+        return harvestedLastPosition + Vector3.up * ConstGameData.Feedback.PROMPT_HEIGHT_METRES;
+    }
+
+    private void SpawnPop(int amount, ResourceType resourceType, Vector3 anchor)
+    {
+        Pop pop = null;
+        foreach (Pop candidate in pops)
+        {
+            if (!candidate.active)
+            {
+                pop = candidate;
+                break;
+            }
+        }
+        if (pop == null)
+            return;
+
+        pop.active = true;
+        pop.age = 0f;
+        pop.anchor = anchor;
+        pop.label.text = "+" + amount + " " + ResourceNodeFeedbackRules.ResourceDisplayName(resourceType);
+        pop.label.style.display = DisplayStyle.Flex;
+    }
+
+    private void UpdatePops(float deltaTime)
+    {
+        Camera mainCamera = Camera.main;
+        foreach (Pop pop in pops)
+        {
+            if (!pop.active)
+                continue;
+
+            pop.age += deltaTime;
+            float normalized = pop.age / ConstGameData.Feedback.YIELD_POP_SECONDS;
+            if (normalized >= 1f || mainCamera == null)
+            {
+                pop.active = false;
+                pop.label.style.display = DisplayStyle.None;
+                continue;
+            }
+
+            if (mainCamera.WorldToViewportPoint(pop.anchor).z <= 0f)
+            {
+                pop.label.style.display = DisplayStyle.None;
+                continue;
+            }
+
+            Vector2 panelPosition = RuntimePanelUtils.CameraTransformWorldToPanel(root.panel, pop.anchor, mainCamera);
+            float labelWidth = float.IsNaN(pop.label.resolvedStyle.width) ? 0f : pop.label.resolvedStyle.width;
+            pop.label.style.display = DisplayStyle.Flex;
+            pop.label.style.left = panelPosition.x - labelWidth * 0.5f;
+            pop.label.style.top = panelPosition.y - normalized * ConstGameData.Feedback.YIELD_POP_RISE_PIXELS;
+            pop.label.style.opacity = 1f - normalized;
+        }
+    }
+
+    private bool EnsurePanel()
+    {
+        if (root != null)
+            return true;
+
+        PanelSettings sharedPanelSettings = null;
+        foreach (UIDocument candidateDocument in FindObjectsByType<UIDocument>(FindObjectsInactive.Include))
+        {
+            if (candidateDocument != promptDocument && candidateDocument.panelSettings != null)
+            {
+                sharedPanelSettings = candidateDocument.panelSettings;
+                break;
+            }
+        }
+        if (sharedPanelSettings == null)
+            return false;
+
+        if (promptDocument == null)
+        {
+            promptDocument = gameObject.AddComponent<UIDocument>();
+            promptDocument.panelSettings = sharedPanelSettings;
+            promptDocument.sortingOrder = SortingOrderBelowBuildHud;
+        }
+
+        VisualElement documentRoot = promptDocument.rootVisualElement;
+        if (documentRoot == null)
+            return false;
+
+        box = new VisualElement();
+        box.pickingMode = PickingMode.Ignore;
+        box.style.position = Position.Absolute;
+        box.style.display = DisplayStyle.None;
+        box.style.backgroundColor = new Color(0.05f, 0.05f, 0.07f, 0.8f);
+        box.style.paddingLeft = 8f;
+        box.style.paddingRight = 8f;
+        box.style.paddingTop = 4f;
+        box.style.paddingBottom = 4f;
+        box.style.borderTopLeftRadius = 6f;
+        box.style.borderTopRightRadius = 6f;
+        box.style.borderBottomLeftRadius = 6f;
+        box.style.borderBottomRightRadius = 6f;
+        box.style.alignItems = Align.Center;
+
+        verbLabel = new Label();
+        verbLabel.pickingMode = PickingMode.Ignore;
+        verbLabel.style.fontSize = 16f;
+        verbLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+        verbLabel.style.color = Color.white;
+        box.Add(verbLabel);
+
+        detailLabel = new Label();
+        detailLabel.pickingMode = PickingMode.Ignore;
+        detailLabel.style.fontSize = 13f;
+        detailLabel.style.color = new Color(1f, 1f, 1f, 0.75f);
+        box.Add(detailLabel);
+
+        progressTrack = new VisualElement();
+        progressTrack.pickingMode = PickingMode.Ignore;
+        progressTrack.style.alignSelf = Align.Stretch;
+        progressTrack.style.height = ProgressBarHeight;
+        progressTrack.style.marginTop = 4f;
+        progressTrack.style.backgroundColor = new Color(1f, 1f, 1f, 0.15f);
+        progressTrack.style.display = DisplayStyle.None;
+
+        progressFill = new VisualElement();
+        progressFill.pickingMode = PickingMode.Ignore;
+        progressFill.style.height = ProgressBarHeight;
+        progressFill.style.width = Length.Percent(0f);
+        progressFill.style.backgroundColor = new Color(1f, 0.78f, 0.3f, 1f);
+        progressTrack.Add(progressFill);
+        box.Add(progressTrack);
+        documentRoot.Add(box);
+
+        for (int popIndex = 0; popIndex < PopPoolSize; popIndex++)
+        {
+            Label popLabel = new Label();
+            popLabel.pickingMode = PickingMode.Ignore;
+            popLabel.style.position = Position.Absolute;
+            popLabel.style.display = DisplayStyle.None;
+            popLabel.style.fontSize = 18f;
+            popLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+            popLabel.style.color = new Color(1f, 0.78f, 0.3f, 1f);
+            popLabel.style.unityTextOutlineColor = new Color(0.05f, 0.05f, 0.07f, 1f);
+            popLabel.style.unityTextOutlineWidth = 1f;
+            documentRoot.Add(popLabel);
+            pops.Add(new Pop { label = popLabel });
+        }
+
+        root = documentRoot;
+        return true;
+    }
+
+    private void OnDestroy()
+    {
+        if (promptDocument != null)
+            Destroy(promptDocument);
+    }
+}

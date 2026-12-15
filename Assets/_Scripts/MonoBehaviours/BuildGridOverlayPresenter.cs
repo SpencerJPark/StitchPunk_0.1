@@ -11,11 +11,11 @@ public class BuildGridOverlayPresenter : MonoBehaviour
     private const int VERTICES_PER_QUAD = 4;
 
     [SerializeField] private Material overlayMaterial;
-    [SerializeField] private Color freeColor = new Color(1f, 1f, 1f, 0.12f);
-    [SerializeField] private Color blockedColor = new Color(1f, 0f, 0f, 0.35f);
+    [SerializeField] private Color freeColor = new Color(1f, 1f, 1f, 0.18f);
+    [SerializeField] private Color blockedColor = new Color(1f, 0.2f, 0.1f, 0.55f);
     [SerializeField] private Color outsideZoneColor = new Color(0f, 0f, 0f, 0.15f);
-    [SerializeField] private Color footprintValidColor = new Color(0f, 1f, 0f, 0.6f);
-    [SerializeField] private Color footprintBlockedColor = new Color(1f, 0f, 0f, 0.7f);
+    [SerializeField] private Color footprintValidColor = new Color(0.2f, 1f, 0.3f, 0.85f);
+    [SerializeField] private Color footprintBlockedColor = new Color(1f, 0.15f, 0.1f, 0.85f);
     [SerializeField] private Color zoneEdgeColor = new Color(1f, 0.75f, 0f, 0.8f);
 
     private readonly List<Vector3> vertices = new List<Vector3>();
@@ -196,20 +196,27 @@ public class BuildGridOverlayPresenter : MonoBehaviour
         overlayMesh.RecalculateBounds();
     }
 
+    // Alpha floors: the scene instance carries its own serialized colours, so code defaults alone would not make the footprint read.
+    private static Color WithMinimumAlpha(Color colour, float minimumAlpha)
+    {
+        colour.a = Mathf.Max(colour.a, minimumAlpha);
+        return colour;
+    }
+
     private Color32 ColourForState(BuildCellState state)
     {
         switch (state)
         {
             case BuildCellState.Blocked:
-                return blockedColor;
+                return WithMinimumAlpha(blockedColor, ConstGameData.Building.OVERLAY_BLOCKED_MINIMUM_ALPHA);
             case BuildCellState.OutsideZone:
                 return outsideZoneColor;
             case BuildCellState.FootprintValid:
-                return footprintValidColor;
+                return WithMinimumAlpha(footprintValidColor, ConstGameData.Building.OVERLAY_FOOTPRINT_MINIMUM_ALPHA);
             case BuildCellState.FootprintBlocked:
-                return footprintBlockedColor;
+                return WithMinimumAlpha(footprintBlockedColor, ConstGameData.Building.OVERLAY_FOOTPRINT_MINIMUM_ALPHA);
             default:
-                return freeColor;
+                return WithMinimumAlpha(freeColor, ConstGameData.Building.OVERLAY_FREE_MINIMUM_ALPHA);
         }
     }
 
