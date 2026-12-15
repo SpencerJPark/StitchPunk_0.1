@@ -12,9 +12,6 @@ public struct ProjectileHitCandidate
 [BurstCompile]
 public static class ProjectileHitUtils
 {
-    public const float UNIT_HIT_RADIUS = 0.4f;
-    public const float CLEAR_ORIGIN_DISTANCE = 1.2f;
-
     private const float DEGENERATE_SEGMENT_LENGTH_SQUARED = 1e-10f;
 
     // Swept XZ test (Y ignored, 2.5D): the candidate touched first along previous -> current, not the nearest to current.
@@ -34,7 +31,7 @@ public static class ProjectileHitUtils
         if (!TryFindFractionWhereSegmentLeavesClearOrigin(segmentStart, segmentDelta, clearOrigin.xz, out clearFraction))
             return false;
 
-        float combinedRadius = UNIT_HIT_RADIUS + projectileRadius;
+        float combinedRadius = ConstGameData.Combat.PROJECTILE_UNIT_HIT_RADIUS_METRES + projectileRadius;
         float bestFraction = float.MaxValue;
 
         for (int candidateIndex = 0; candidateIndex < candidates.Length; candidateIndex++)
@@ -97,7 +94,7 @@ public static class ProjectileHitUtils
 
         float2 originToStart = segmentStart - clearOrigin;
         float startDistanceSquaredMinusClearSquared =
-            math.dot(originToStart, originToStart) - CLEAR_ORIGIN_DISTANCE * CLEAR_ORIGIN_DISTANCE;
+            math.dot(originToStart, originToStart) - ConstGameData.Combat.PROJECTILE_CLEAR_ORIGIN_DISTANCE_METRES * ConstGameData.Combat.PROJECTILE_CLEAR_ORIGIN_DISTANCE_METRES;
         if (startDistanceSquaredMinusClearSquared >= 0f)
             return true;
 

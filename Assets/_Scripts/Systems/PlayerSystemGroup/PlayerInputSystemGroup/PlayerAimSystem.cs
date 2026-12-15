@@ -9,8 +9,6 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(PlayerInputSystemGroup))]
 public partial struct PlayerAimSystem : ISystem
 {
-    private const float MinimumAimInputLengthSquared = 0.01f;
-    private const float MinimumCursorDistanceSquared = 0.01f;
 
     // Touching LocalTransform on the main thread stops the frame for every job that reads or writes it, so a
     // frame with no aim and no change to the indicator must not touch it. One player, so one remembered state.
@@ -71,7 +69,7 @@ public partial struct PlayerAimSystem : ISystem
             {
                 float3 toCursor = aimPoint.worldPoint - playerPosition;
                 toCursor.y = 0f;
-                if (math.lengthsq(toCursor) > MinimumCursorDistanceSquared)
+                if (math.lengthsq(toCursor) > ConstGameData.Player.AIM_MINIMUM_CURSOR_DISTANCE_SQUARED)
                 {
                     aimDirection.direction = math.normalize(toCursor);
                     return;
@@ -83,7 +81,7 @@ public partial struct PlayerAimSystem : ISystem
             SystemAPI.IsComponentEnabled<LookPlayerInput>(playerEntity))
         {
             float2 look = SystemAPI.GetComponent<LookPlayerInput>(playerEntity).lookInput;
-            if (math.lengthsq(look) > MinimumAimInputLengthSquared)
+            if (math.lengthsq(look) > ConstGameData.Player.AIM_MINIMUM_INPUT_LENGTH_SQUARED)
             {
                 aimDirection.direction = math.normalize(new float3(look.x, 0f, look.y));
                 return;
@@ -94,7 +92,7 @@ public partial struct PlayerAimSystem : ISystem
             SystemAPI.IsComponentEnabled<MovePlayerInput>(playerEntity))
         {
             float2 move = SystemAPI.GetComponent<MovePlayerInput>(playerEntity).moveInput;
-            if (math.lengthsq(move) > MinimumAimInputLengthSquared)
+            if (math.lengthsq(move) > ConstGameData.Player.AIM_MINIMUM_INPUT_LENGTH_SQUARED)
                 aimDirection.direction = math.normalize(new float3(move.x, 0f, move.y));
         }
     }

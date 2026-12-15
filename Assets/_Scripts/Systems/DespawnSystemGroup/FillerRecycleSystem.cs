@@ -58,7 +58,6 @@ public partial struct FillerRecycleSystem : ISystem
     private partial struct FillerRecycleJob : IJobEntity
     {
         // A thinking filler counts as "through the door" this close to the door its behaviour is aimed at (UseSpot stops at 1.35 m).
-        private const float DoorReachMetres = 1.75f;
 
         [ReadOnly] public ComponentLookup<InteractionSpot> interactionSpotLookup;
         [ReadOnly] public ComponentLookup<StateMachine> stateMachineLookup;
@@ -101,7 +100,7 @@ public partial struct FillerRecycleSystem : ISystem
                     && spotLocalToWorldLookup.HasComponent(targetSpot))
                 {
                     float metresFromDoor = math.distance(localTransform.Position.xz, spotLocalToWorldLookup[targetSpot].Position.xz);
-                    walkedIntoDoor = metresFromDoor <= DoorReachMetres;
+                    walkedIntoDoor = metresFromDoor <= ConstGameData.Population.FILLER_RECYCLE_DOOR_REACH_METRES;
                 }
             }
 

@@ -10,9 +10,7 @@ using UnityEngine;
 [UpdateAfter(typeof(AbstractArrivalSystem))]
 public partial struct TerrainSpawnSystem : ISystem
 {
-    private const float TileSizeMetres = 100f;
     // TT-D28: wilderness tiles stay cheap, so one tile never hosts more than this many marker units.
-    private const int MaxMarkerUnitsPerTile = 64;
 
     private Entity ledgerEntity;
     private EntityQuery markersNotYetHandledQuery;
@@ -55,7 +53,7 @@ public partial struct TerrainSpawnSystem : ISystem
             if (terrainSpawnMarkerHandledEnabled.ValueRO)
                 continue;
 
-            int2 tile = TerrainNavWindowMath.TileCoordinateOf(transform.ValueRO.Position, TileSizeMetres);
+            int2 tile = TerrainNavWindowMath.TileCoordinateOf(transform.ValueRO.Position, TerrainTileData.TileSizeMetres);
             if (!IsTileLoaded(tileEntries, tile))
                 continue;
 
@@ -65,10 +63,10 @@ public partial struct TerrainSpawnSystem : ISystem
             if (ledgerIndex >= 0 && !RespawnIsDue(ledger[ledgerIndex], data, clock))
                 continue;
 
-            int budget = MaxMarkerUnitsPerTile - CountForTile(livingMarkerUnits, requestedTiles, requestedCounts, tile);
+            int budget = ConstGameData.World.MAX_MARKER_UNITS_PER_TILE - CountForTile(livingMarkerUnits, requestedTiles, requestedCounts, tile);
             int spawnCount = math.min(data.count, budget);
             if (spawnCount < data.count)
-                Debug.LogWarning($"[TerrainSpawn] Tile {tile.x},{tile.y} is at its {MaxMarkerUnitsPerTile}-unit marker budget; a marker asked for {data.count} and got {math.max(spawnCount, 0)}.");
+                Debug.LogWarning($"[TerrainSpawn] Tile {tile.x},{tile.y} is at its {ConstGameData.World.MAX_MARKER_UNITS_PER_TILE}-unit marker budget; a marker asked for {data.count} and got {math.max(spawnCount, 0)}.");
             if (spawnCount <= 0)
                 continue;
 

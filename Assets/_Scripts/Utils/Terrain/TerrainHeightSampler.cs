@@ -5,7 +5,7 @@ using Unity.Mathematics;
 // that TerrainMeshBuilder emits, so the result matches the rendered and collided ground.
 public static class TerrainHeightSampler
 {
-    private const float TileSizeMetres = 100f;
+    private const float TileSizeMetres = TerrainTileData.TileSizeMetres;
 
     // False when no loaded tile covers the position (the tile has not streamed in, or there is no tile there).
     public static bool TrySampleGroundHeight(in NativeArray<TerrainTileHeightField> loadedTiles, float3 worldPosition, out float groundHeight)

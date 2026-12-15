@@ -15,7 +15,7 @@ public class UnitAuthoring : MonoBehaviour {
             PlayerControllerAuthoring playerController = GetComponent<PlayerControllerAuthoring>(authoring);
             float stampRadiusMetres = playerController != null
                 ? playerController.bodyBlockRadius
-                : GrassTrampleStampBaking.DefaultRadiusMetres * Mathf.Max(authoring.transform.lossyScale.x, authoring.transform.lossyScale.z);
+                : ConstGameData.Grass.TRAMPLE_STAMP_DEFAULT_RADIUS_METRES * Mathf.Max(authoring.transform.lossyScale.x, authoring.transform.lossyScale.z);
             GrassTrampleStampBaking.AddDefaultStamp(this, entity, authoring, stampRadiusMetres);
             AddComponent(entity, new UnitData { unitType = authoring.unitType });
             AddComponent(entity, new UnitAction());

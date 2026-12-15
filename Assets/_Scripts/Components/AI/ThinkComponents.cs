@@ -5,7 +5,6 @@ using Unity.Mathematics;
 // plus every frame they are between behaviours. Units without it keep ActionRequest as baked (always on).
 public struct ThinkRate : IComponentData
 {
-    public const float IDLE_THINK_INTERVAL = 0.1f; // idle units re-think this often instead of every frame (AF-D8)
 
     public float interval;
     public float timeUntilNextThink;

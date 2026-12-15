@@ -12,7 +12,6 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(PlayerInputSystemGroup))]
 public partial struct PlayerTargetingSystem : ISystem
 {
-    private const float TARGET_RANGE = 5f;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -40,7 +39,7 @@ public partial struct PlayerTargetingSystem : ISystem
             transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
             reachLookup = SystemAPI.GetComponentLookup<PlayerInteractableReach>(true),
             nearestCandidate = nearestCandidate,
-            rangeSq = TARGET_RANGE * TARGET_RANGE,
+            rangeSq = ConstGameData.Player.PLAYER_TARGETING_RANGE_METRES * ConstGameData.Player.PLAYER_TARGETING_RANGE_METRES,
         }.Schedule(state.Dependency);
 
         state.Dependency = new WriteTargetJob

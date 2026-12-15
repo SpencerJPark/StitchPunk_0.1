@@ -80,9 +80,8 @@ public static class DoorControl
 
     private static float EaseOutBack(float progress)
     {
-        const float Overshoot = 2.2f;
         float shiftedProgress = math.saturate(progress) - 1f;
-        return 1f + (Overshoot + 1f) * shiftedProgress * shiftedProgress * shiftedProgress
-                  + Overshoot * shiftedProgress * shiftedProgress;
+        return 1f + (ConstGameData.World.DOOR_EASE_OVERSHOOT + 1f) * shiftedProgress * shiftedProgress * shiftedProgress
+                  + ConstGameData.World.DOOR_EASE_OVERSHOOT * shiftedProgress * shiftedProgress;
     }
 }

@@ -9,7 +9,6 @@ using Unity.Transforms;
 public partial struct RaidWaveSystem : ISystem
 {
     private const float GOLDEN_ANGLE_RADIANS = 2.399963f; // each wave comes from a different side
-    private const float RAIDER_SPREAD_RADIANS = 0.15f;
 
     public void OnCreate(ref SystemState state)
     {
@@ -68,7 +67,7 @@ public partial struct RaidWaveSystem : ISystem
     public static float3 RaiderSpawnPosition(float3 stationPosition, int waveIndex, int raiderIndex, int raidersPerWave, float spawnDistanceMetres)
     {
         float baseAngle = waveIndex * GOLDEN_ANGLE_RADIANS;
-        float angle = baseAngle + (raiderIndex - (raidersPerWave - 1) * 0.5f) * RAIDER_SPREAD_RADIANS;
+        float angle = baseAngle + (raiderIndex - (raidersPerWave - 1) * 0.5f) * ConstGameData.World.RAIDER_SPREAD_RADIANS;
         return stationPosition + new float3(math.cos(angle), 0f, math.sin(angle)) * spawnDistanceMetres;
     }
 }

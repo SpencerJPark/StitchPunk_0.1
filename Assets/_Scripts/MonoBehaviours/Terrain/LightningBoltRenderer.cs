@@ -4,10 +4,6 @@ public class LightningBoltRenderer : MonoBehaviour
 {
     const int MaxPolylineCount = LightningStrikeMath.MaxPolylineCount;
     const int MaxPointCount = LightningStrikeMath.MaxPointCount;
-    const float MainChannelCloudWidthFactor = 0.7f;
-    const float MainChannelGroundWidthFactor = 1f;
-    const float ForkRootWidthFactor = 0.6f;
-    const float ForkTipWidthFactor = 0.25f;
     const int MaxVertexCount = MaxPointCount * 2 * 2;
     const int MaxIndexCount = (MaxPointCount - MaxPolylineCount) * 6 * 2;
 
@@ -112,12 +108,12 @@ public class LightningBoltRenderer : MonoBehaviour
         Vector3 screenSidewaysAxis = boltCamera != null ? boltCamera.transform.right : Vector3.right;
         int polylineCount = LightningStrikeMath.BuildBoltPolylines(groundPoint, cloudHeightMetres, screenSidewaysAxis, ref boltRandom,
             polylinePoints, polylineFirstPoint, polylinePointCount);
-        polylineStartWidthFactor[0] = MainChannelCloudWidthFactor;
-        polylineEndWidthFactor[0] = MainChannelGroundWidthFactor;
+        polylineStartWidthFactor[0] = ConstGameData.Weather.LIGHTNING_MAIN_CHANNEL_CLOUD_WIDTH_FACTOR;
+        polylineEndWidthFactor[0] = ConstGameData.Weather.LIGHTNING_MAIN_CHANNEL_GROUND_WIDTH_FACTOR;
         for (int polylineIndex = 1; polylineIndex < polylineCount; polylineIndex++)
         {
-            polylineStartWidthFactor[polylineIndex] = ForkRootWidthFactor;
-            polylineEndWidthFactor[polylineIndex] = ForkTipWidthFactor;
+            polylineStartWidthFactor[polylineIndex] = ConstGameData.Weather.LIGHTNING_FORK_ROOT_WIDTH_FACTOR;
+            polylineEndWidthFactor[polylineIndex] = ConstGameData.Weather.LIGHTNING_FORK_TIP_WIDTH_FACTOR;
         }
 
         Camera mainCamera = Camera.main;

@@ -79,7 +79,6 @@ public partial struct CarryDriverOfSlidingWagonJob : IJobEntity
 [WithPresent(typeof(CameraVisible), typeof(CaravanSlidingUnseen))]
 public partial struct CaravanOffScreenTravelJob : IJobEntity
 {
-    private const float TileSizeMetres = 100f;
 
     [ReadOnly] public NativeArray<TerrainTileEntry> tileEntries;
     [ReadOnly] public NativeArray<TerrainTileHeightField> loadedTileHeightFields;
@@ -178,7 +177,7 @@ public partial struct CaravanOffScreenTravelJob : IJobEntity
     // A tile with no entry is not a streamed tile at all (a scene without terrain tiles): the wagon drives normally there.
     private bool IsOnUnloadedTile(float3 position)
     {
-        int2 tileCoordinate = TerrainNavWindowMath.TileCoordinateOf(position, TileSizeMetres);
+        int2 tileCoordinate = TerrainNavWindowMath.TileCoordinateOf(position, TerrainTileData.TileSizeMetres);
         for (int tileIndex = 0; tileIndex < tileEntries.Length; tileIndex++)
         {
             if (!tileEntries[tileIndex].coordinate.Equals(tileCoordinate)) continue;

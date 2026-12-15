@@ -10,10 +10,6 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
 {
     public static SquadCommandManager Instance { get; private set; }
 
-    private const float DefaultOnFootCommandRadius = 15f;
-    private const float HoldDefendRadius = 5f;
-    private const float OrderTargetHalfAngleDegrees = 35f;
-    private const float GatherSearchRadius = 20f;
 
     private EntityManager entityManager;
     private EntityQuery playerQuery;
@@ -90,8 +86,8 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
     {
         get
         {
-            if (!TryGetPlayer(out Entity playerEntity)) return DefaultOnFootCommandRadius;
-            if (!entityManager.HasComponent<PlayerSquadSettings>(playerEntity)) return DefaultOnFootCommandRadius;
+            if (!TryGetPlayer(out Entity playerEntity)) return ConstGameData.Minions.SQUAD_DEFAULT_ON_FOOT_COMMAND_RADIUS_METRES;
+            if (!entityManager.HasComponent<PlayerSquadSettings>(playerEntity)) return ConstGameData.Minions.SQUAD_DEFAULT_ON_FOOT_COMMAND_RADIUS_METRES;
             return entityManager.GetComponentData<PlayerSquadSettings>(playerEntity).onFootCommandRadius;
         }
     }
@@ -332,7 +328,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
     // Best hostile along the aim (cursor point when present, else AimDirection), same filter as PlayerGunFireSystem's assist.
     private Entity FindAimedAttackTarget(Entity playerEntity)
     {
-        float orderRange = DefaultOnFootCommandRadius;
+        float orderRange = ConstGameData.Minions.SQUAD_DEFAULT_ON_FOOT_COMMAND_RADIUS_METRES;
         if (entityManager.HasComponent<PlayerCombatSettings>(playerEntity))
         {
             float configuredRange = entityManager.GetComponentData<PlayerCombatSettings>(playerEntity).onFootOrderRange;
@@ -371,7 +367,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
                 && entityManager.GetComponentData<Faction>(candidateEntity).factionType == playerFactionType) continue;
 
             float score = PlayerCombatRules.ScoreAssistTarget(playerPosition, aimDirection,
-                candidateTransforms[candidateIndex].Position, orderRange, OrderTargetHalfAngleDegrees);
+                candidateTransforms[candidateIndex].Position, orderRange, ConstGameData.Minions.SQUAD_ORDER_TARGET_HALF_ANGLE_DEGREES);
             if (score < bestScore)
             {
                 bestScore = score;
@@ -398,7 +394,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
                 {
                     type = StandingOrderType.HoldPosition,
                     anchorPosition = memberPosition,
-                    engageRadius = HoldDefendRadius,
+                    engageRadius = ConstGameData.Minions.SQUAD_HOLD_DEFEND_RADIUS_METRES,
                     lastIssuedDestination = memberPosition,
                     lastIssuedTime = -1000,
                 });
@@ -510,7 +506,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         }
 
         Entity nearest = Entity.Null;
-        float nearestDistanceSquared = GatherSearchRadius * GatherSearchRadius;
+        float nearestDistanceSquared = ConstGameData.Minions.SQUAD_GATHER_SEARCH_RADIUS_METRES * ConstGameData.Minions.SQUAD_GATHER_SEARCH_RADIUS_METRES;
 
         EntityQuery nodeQuery = new EntityQueryBuilder(Allocator.Temp)
             .WithAll<ResourceNode, LocalTransform>().Build(entityManager);

@@ -12,8 +12,6 @@ public enum SaveListMode
 // Shared save list for title Load, pause Save and pause Load. The host owns the delete confirm screen.
 public sealed class SaveListView
 {
-    private const float ThumbnailWidth = 96f;
-    private const float ThumbnailHeight = 54f;
 
     private readonly VisualElement container;
     private readonly Dictionary<string, Texture2D> thumbnailTexturesBySaveId = new Dictionary<string, Texture2D>();
@@ -85,8 +83,8 @@ public sealed class SaveListView
 
         VisualElement thumbnail = new VisualElement();
         thumbnail.AddToClassList("save-row-thumbnail");
-        thumbnail.style.width = ThumbnailWidth;
-        thumbnail.style.height = ThumbnailHeight;
+        thumbnail.style.width = ConstGameData.Hud.SAVE_LIST_THUMBNAIL_WIDTH_PIXELS;
+        thumbnail.style.height = ConstGameData.Hud.SAVE_LIST_THUMBNAIL_HEIGHT_PIXELS;
         thumbnail.style.flexShrink = 0f;
         ApplyThumbnail(thumbnail, saveId);
         chooseButton.Add(thumbnail);

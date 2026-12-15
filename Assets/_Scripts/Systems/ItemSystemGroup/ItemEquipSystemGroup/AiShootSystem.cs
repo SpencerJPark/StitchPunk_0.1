@@ -9,9 +9,6 @@ using Unity.Transforms;
 [UpdateBefore(typeof(ItemEquipSystem))]
 public partial struct AiShootSystem : ISystem
 {
-    public const float PROJECTILE_LIFETIME_RANGE_MULTIPLIER = 1.5f;
-    public const float FALLBACK_PROJECTILE_SPEED = 25f;
-
     private struct PendingShot
     {
         public Entity shooter;
@@ -97,10 +94,10 @@ public partial struct AiShootSystem : ISystem
 
             float2 planarDirection = math.normalizesafe((aimPosition - muzzlePosition).xz, unitTransform.Forward().xz);
             float3 flightDirection = new float3(planarDirection.x, 0f, planarDirection.y);
-            float  projectileSpeed = gunBlob.projectileSpeed > 0f ? gunBlob.projectileSpeed : FALLBACK_PROJECTILE_SPEED;
+            float  projectileSpeed = gunBlob.projectileSpeed > 0f ? gunBlob.projectileSpeed : ConstGameData.Combat.FALLBACK_PROJECTILE_SPEED;
 
             float maximumRange = math.max(gunBlob.aiRangedMaxRange, 1f);
-            float lifetimeSeconds = PROJECTILE_LIFETIME_RANGE_MULTIPLIER * maximumRange / projectileSpeed;
+            float lifetimeSeconds = ConstGameData.Combat.PROJECTILE_LIFETIME_RANGE_MULTIPLIER * maximumRange / projectileSpeed;
             ProjectileSpawnUtil.SpawnProjectile(entityManager, projectilePrefab, muzzlePosition, flightDirection,
                 projectileSpeed, unitEntity, gunBlob.weaponAttack, lifetimeSeconds);
 

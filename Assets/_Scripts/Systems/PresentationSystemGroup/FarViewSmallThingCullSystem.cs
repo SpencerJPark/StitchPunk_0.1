@@ -10,8 +10,6 @@ using UnityEngine;
 [UpdateInGroup(typeof(PresentationSystemGroup))]
 public partial class FarViewSmallThingCullSystem : SystemBase
 {
-    public const float SmallestDrawnSizePixels = 2f;
-
     private static readonly int StrategicLayerFadeId = Shader.PropertyToID("_StrategicLayerFade");
 
     // A destroyed entity left in the set is harmless: it is never matched again.
@@ -45,7 +43,7 @@ public partial class FarViewSmallThingCullSystem : SystemBase
         {
             cameraPosition = camera.transform.position,
             pixelsPerMetreAtOneMetre = pixelsPerMetreAtOneMetre,
-            smallestDrawnSizePixels = SmallestDrawnSizePixels,
+            smallestDrawnSizePixels = ConstGameData.CameraView.FAR_VIEW_SMALLEST_DRAWN_SIZE_PIXELS,
             zoomedOut = zoomedOut,
             entitiesThisSystemHid = entitiesThisSystemHid,
         };

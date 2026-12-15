@@ -35,9 +35,6 @@ public class GroundPlantSet : ScriptableObject
     // Distance-field copy of builtAtlas (same slices, field in the red channel). Null unless a cover asks for an outline.
     public Texture2DArray builtDistanceAtlas;
 
-    // The distance atlas holds 4 texels of spread; past this the outline runs off the end of the field.
-    public const float WidestOutlineInAtlasTexels = 3.5f;
-
     public bool AnyCoverWantsOutline()
     {
         if (covers == null) return false;
@@ -52,7 +49,7 @@ public class GroundPlantSet : ScriptableObject
     {
         if (builtDistanceAtlas == null || cover == null || cover.outlineWidthMetres <= 0f || cover.cardHeightMetres <= 0f) return 0f;
         float texelsOverCardHeight = sliceHeight * row.uvScale.y;
-        return Mathf.Min(cover.outlineWidthMetres / cover.cardHeightMetres * texelsOverCardHeight, WidestOutlineInAtlasTexels);
+        return Mathf.Min(cover.outlineWidthMetres / cover.cardHeightMetres * texelsOverCardHeight, ConstGameData.Outlines.GROUND_PLANT_WIDEST_OUTLINE_IN_ATLAS_TEXELS);
     }
 
     // Pure so it can be tested: one slice size for the whole set, plants laid out one after another.

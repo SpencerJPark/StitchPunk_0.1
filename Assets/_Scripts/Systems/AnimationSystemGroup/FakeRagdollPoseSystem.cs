@@ -14,10 +14,6 @@ using Unity.Transforms;
 [UpdateAfter(typeof(VisualBillboardSystem))]
 public partial struct FakeRagdollPoseSystem : ISystem
 {
-    private const float FLAIL_RADIANS_PER_SECOND = 11f;
-    private const float LYING_FLAIL_STRENGTH = 0.35f;
-    private const float LYING_FLAIL_FADE_SECONDS = 0.5f;
-
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
@@ -76,7 +72,7 @@ public partial struct FakeRagdollPoseSystem : ISystem
             if (fakeRagdoll.ValueRO.phase == FakeRagdollPhase.Airborne)
                 flailStrength = 1f;
             else if (fakeRagdoll.ValueRO.phase == FakeRagdollPhase.Lying)
-                flailStrength = LYING_FLAIL_STRENGTH * math.saturate(1f - fakeRagdoll.ValueRO.phaseSeconds / LYING_FLAIL_FADE_SECONDS);
+                flailStrength = ConstGameData.Combat.FAKE_RAGDOLL_LYING_FLAIL_STRENGTH * math.saturate(1f - fakeRagdoll.ValueRO.phaseSeconds / ConstGameData.Combat.FAKE_RAGDOLL_LYING_FLAIL_FADE_SECONDS);
 
             ApplyPose(ref state, ref commandBuffer, visualEntity, toppledMatrix, limbs, flailStrength, elapsedSeconds, isMergedUnit);
         }
@@ -116,7 +112,7 @@ public partial struct FakeRagdollPoseSystem : ISystem
             FakeRagdollLimb limb = limbs[limbIndex];
             if (!SystemAPI.HasComponent<LocalTransform>(limb.limb)) continue;
             float swingDegrees = limb.flailDegrees * flailStrength
-                * math.sin(elapsedSeconds * FLAIL_RADIANS_PER_SECOND + limb.flailPhase);
+                * math.sin(elapsedSeconds * ConstGameData.Combat.FAKE_RAGDOLL_FLAIL_RADIANS_PER_SECOND + limb.flailPhase);
             LocalTransform limbTransform = SystemAPI.GetComponent<LocalTransform>(limb.limb);
             limbTransform.Rotation = math.mul(limb.restRotation, quaternion.RotateZ(math.radians(swingDegrees)));
             SystemAPI.SetComponent(limb.limb, limbTransform);

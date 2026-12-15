@@ -21,7 +21,6 @@ public static class InputRebinding
 
     private const string UiMapName = "UI";
     private const string DebugMapName = "Debug";
-    private const float RebindTimeoutSeconds = 15f;
 
     private static InputActionAsset asset;
     private static InputActionRebindingExtensions.RebindingOperation activeOperation;
@@ -104,7 +103,7 @@ public static class InputRebinding
         bool isGamepad = bindingGroup == GamepadGroup;
         InputActionRebindingExtensions.RebindingOperation operation = entry.action.PerformInteractiveRebinding(entry.bindingIndex)
             .WithCancelingThrough(isGamepad ? "<Gamepad>/start" : "<Keyboard>/escape")
-            .WithTimeout(RebindTimeoutSeconds)
+            .WithTimeout(ConstGameData.Menus.REBIND_TIMEOUT_SECONDS)
             .OnMatchWaitForAnother(0.1f);
 
         if (isGamepad)

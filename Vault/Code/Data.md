@@ -92,24 +92,26 @@ The blob holder [[Components]] (e.g. `AnimationLibrary`, `UnitDataLibrary`) are 
 
 ---
 
-## Global Constants (`Data/GlobalGameData.cs`)
+## Tuning constants (`Data/ConstGameData.cs`)
 
-`GlobalGameData` is a **plain `static class`** — no MonoBehaviour, no scene instance. All values are `const` and are inlined by the compiler, making them safe in Burst jobs.
+`ConstGameData` is the game's **main tuning file** (owner, 2026-12-15): every hard-coded feel, look, balance and budget number lives here instead of at the top of its system. Plain `static class`, all `const`, so Burst inlines the values; edit a number and recompile. Every game assembly references `StitchPunk.Data`, `StitchPunk.Core` included since 2026-12-15, so render features and Core helpers read it too.
+
+Layout: physics layers, pathfinding costs and `SCORING_CURVE_RESOLUTION` at the top, then one nested class per feature: `Display` (frame-rate lock), `Outlines`, `Shadows`, `Grass`, `Weather`, `Performance`, `CameraView`, `World`, `Player`, `Combat`, `AI`, `Minions`, `CrowdLife`, `Population`, `Caravan`, `CaravanDriving`, `Hud`, `Markers`, `Menus`. Each block opens with a `// SourceType` comment naming the code that reads it.
 
 ```csharp
-// Physics layers
-GlobalGameData.GROUND_LAYER             // 3
-GlobalGameData.UNITS_LAYER              // 6
-GlobalGameData.WALLS_LAYER              // 8
-// ... (see file for full list)
-
-// Pathfinding costs
-GlobalGameData.WALL_COST                // byte.MaxValue
-GlobalGameData.DEFAULT_COST             // 1
-
-// AI
-GlobalGameData.SCORING_CURVE_RESOLUTION // 32
+ConstGameData.UNITS_LAYER                                   // 6
+ConstGameData.Display.TARGET_FRAME_RATE                     // -1 = uncapped; ignored while VSync is on
+ConstGameData.Outlines.SILHOUETTE_OUTLINE_THICKNESS          // unit silhouette outline
+ConstGameData.Outlines.WORLD_EDGE_OUTLINE_THICKNESS          // RobertsCross edge outline
 ```
+
+**What goes in:** durations, cooldowns, speeds, distances, radii, angles, thresholds, chances, multipliers, per-frame budgets, pool caps, HUD pixel sizes. **What stays local:** string ids, shader names and keywords, bit masks, enum-like indices, memory capacities, hash salts, epsilons, format versions, sentinels, aliases of `AIPriorityTier`, and anything that must match baked or saved data. Editor tooling (`Editor/`), debug tools (`MonoBehaviours/Debug/`) and terrain bake geometry (`Utils/Terrain/`) keep their own constants.
+
+Gotchas:
+- **The outline render features no longer serialize colour, thickness, thresholds, inner line or glow.** `Game_Renderer.asset` still carries the old YAML values (`outlineColor`, `outlineThickness: 1` / `10` and friends); they are ignored. Layer mask, materials and pass event are still on the asset. Colours are `static readonly Color` (C# has no const Color).
+- **`OutlineAuthoring` bakes `UNIT_SPRITE_OUTLINE_WIDTH` and `UNIT_SPRITE_OUTLINE_COLOUR` for every unit** (they were per-prefab fields; only MaleCitizen used them, at the same values: 2, white). Baker version bumped to 2.
+- **Frame-rate lock:** `UserSettings.ApplyVideo` applies `Display.TARGET_FRAME_RATE` at startup until the player saves video settings; after that their Settings choice wins.
+- The terrain tile size is format data, not tuning: copies point at `TerrainTileData.TileSizeMetres`.
 
 Designer-tweakable values (e.g. `animationFrameRate`) are **not** here — they live in `GameSettings` on the GameData entity (see [[Components]]) and are saved/loaded per slot.
 

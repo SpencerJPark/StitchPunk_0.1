@@ -18,14 +18,11 @@ using Unity.Transforms;
 public partial struct FleeAwarenessSystem : ISystem
 {
     public const int   FLEE_CRITICAL_PRIORITY = AIPriorityTier.Critical;
-    public const float CRITICAL_HEALTH        = 0.3f;  // break-off considered below this ratio
-    public const float BREAK_OFF_THRESHOLD    = 0.35f; // (1 − health) × (1 − bravery) must exceed
-    public const float LOW_HEALTH_THRESHOLD   = 0.6f;  // flee is never offered above this ratio (legacy low bracket)
 
     // The one break-off rule; RetreatAwarenessSystem skips any unit this holds for, so cowards flee and brave units retreat (H4-D8).
     public static bool WouldBreakOffToFlee(float healthRatio, float bravery)
     {
-        return healthRatio < CRITICAL_HEALTH && (1f - healthRatio) * (1f - bravery) > BREAK_OFF_THRESHOLD;
+        return healthRatio < ConstGameData.AI.FLEE_CRITICAL_HEALTH_RATIO && (1f - healthRatio) * (1f - bravery) > ConstGameData.AI.FLEE_BREAK_OFF_THRESHOLD;
     }
 
     // A relative come back as a zombie: panic, whatever the health and bravery.
@@ -137,7 +134,7 @@ public partial struct FleeAwarenessJob : IJobEntity
         float  rangeSq      = awareness.range * awareness.range;
         int ownHouseholdId = householdMemberLookup.HasComponent(self) ? householdMemberLookup[self].householdId : 0;
         Entity zombifiedRelative = FindZombifiedRelativeAmongThreats(in threats, ownHouseholdId, transform.Position, rangeSq);
-        if (healthRatio >= FleeAwarenessSystem.LOW_HEALTH_THRESHOLD && zombifiedRelative == Entity.Null) return;
+        if (healthRatio >= ConstGameData.AI.FLEE_LOW_HEALTH_RATIO && zombifiedRelative == Entity.Null) return;
 
         // Same candidate rules as SelfDefence: past the flinch delay (SelfDefence owns ticking it
         // and runs first this frame), still alive, within awareness range. Highest threat wins.

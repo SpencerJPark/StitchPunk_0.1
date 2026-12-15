@@ -23,8 +23,6 @@ public static class CaravanWorldEdgeGuard
     // inland of the coast band the builder puts sea level below the lowest ground, so this rectangle is also above the sea.
     public const float BigWorldCoastWidthMetres = 150f;
     public const float BigWorldRidgeDepthMetres = 200f;
-    // Room for a zone's bays (14 m off the road) and its houses and benches (up to about 25 m off the road).
-    public const float ZoneClearOfEdgeMetres = 30f;
 
     // seaEdges and horizonEdge are TerrainWorldEdges flags; an edge with neither keeps only the margin.
     public static CaravanSafeLandRect SafeLandRect(float2 landMinMetres, float2 landMaxMetres, byte seaEdges, byte horizonEdge,

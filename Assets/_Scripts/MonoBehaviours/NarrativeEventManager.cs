@@ -52,7 +52,6 @@ public class NarrativeEventManager : MonoBehaviour
         return true;
     }
 
-    private const float UnresolvedGraceSeconds = 5f;
     private float _unresolvedSeconds;
     private bool _hasReportedUnresolvedEntities;
 
@@ -62,12 +61,12 @@ public class NarrativeEventManager : MonoBehaviour
         if (_hasReportedUnresolvedEntities) return;
 
         _unresolvedSeconds += Time.unscaledDeltaTime;
-        if (_unresolvedSeconds < UnresolvedGraceSeconds) return;
+        if (_unresolvedSeconds < ConstGameData.Menus.UNRESOLVED_MANAGER_GRACE_SECONDS) return;
 
         _hasReportedUnresolvedEntities = true;
         Debug.LogError(
             "NarrativeEventManager: still no NarrativeEventTag / DialogueManagerTag entity after "
-            + UnresolvedGraceSeconds + "s. Narrative events will not run in this scene.");
+            + ConstGameData.Menus.UNRESOLVED_MANAGER_GRACE_SECONDS + "s. Narrative events will not run in this scene.");
     }
 
     private void Update()

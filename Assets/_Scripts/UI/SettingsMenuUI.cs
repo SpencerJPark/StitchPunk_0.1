@@ -21,7 +21,6 @@ public class SettingsMenuUI : MonoBehaviour
     private static readonly Color CreamColor = new Color(0.94f, 0.9f, 0.78f);
     private static readonly Color MutedColor = new Color(0.62f, 0.6f, 0.54f);
 
-    private const long ConfirmWindowMilliseconds = 3000;
 
     [SerializeField] private UIDocument menuDocument;
     [Tooltip("Main menu only: the game scene registers its own copy, so rebinding there needs this asset.")]
@@ -596,7 +595,7 @@ public class SettingsMenuUI : MonoBehaviour
                 armed = false;
                 button.text = text;
                 button.style.backgroundColor = TileColor;
-            }).StartingIn(ConfirmWindowMilliseconds);
+            }).StartingIn(ConstGameData.Hud.SETTINGS_CONFIRM_WINDOW_MILLISECONDS);
         };
         return button;
     }

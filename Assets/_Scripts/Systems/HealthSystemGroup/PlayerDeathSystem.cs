@@ -11,7 +11,6 @@ using UnityEngine;
 [UpdateBefore(typeof(DeathSystem))]
 public partial struct PlayerDeathSystem : ISystem
 {
-    private const float FallbackDeathToGameOverSeconds = 1.5f;
 
     public void OnUpdate(ref SystemState state)
     {
@@ -122,7 +121,7 @@ public partial struct PlayerDeathSystem : ISystem
         if (entityManager.HasComponent<MovePlayerInput>(player) && entityManager.IsComponentEnabled<MovePlayerInput>(player))
             entityManager.SetComponentEnabled<MovePlayerInput>(player, false);
 
-        float deathToGameOverSeconds = FallbackDeathToGameOverSeconds;
+        float deathToGameOverSeconds = ConstGameData.Player.FALLBACK_DEATH_TO_GAME_OVER_SECONDS;
         if (entityManager.HasComponent<PlayerCombatSettings>(player))
         {
             float authoredSeconds = entityManager.GetComponentData<PlayerCombatSettings>(player).deathToGameOverSeconds;

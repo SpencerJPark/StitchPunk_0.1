@@ -9,7 +9,6 @@ using Unity.Transforms;
 public partial struct CrowdPromotionScanSystem : ISystem
 {
     // A talk approach walks for as long as the promotion hold lasts; the offer job is only scheduled inside that time.
-    private const float TalkApproachWalkSeconds = 10f;
 
     private float secondsSinceLastScan;
     private uint scanCount;
@@ -69,7 +68,7 @@ public partial struct CrowdPromotionScanSystem : ISystem
             if (startsATalkApproach)
             {
                 secondsUntilTalkApproachIsAllowed = settings.talkApproachCooldownSeconds;
-                secondsATalkApproachMayStillBeWalking = TalkApproachWalkSeconds;
+                secondsATalkApproachMayStillBeWalking = ConstGameData.CrowdLife.CROWD_TALK_APPROACH_WALK_SECONDS;
             }
 
             state.Dependency = new CrowdPromotionScanJob

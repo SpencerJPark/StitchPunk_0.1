@@ -12,16 +12,7 @@ using Unity.Transforms;
 [UpdateBefore(typeof(AiShootSystem))]
 public partial struct PlayerGunFireSystem : ISystem
 {
-    private const float FALLBACK_PROJECTILE_SPEED = 25f;
-    private const float FALLBACK_PLAYER_PROJECTILE_RANGE = 20f;
-    private const float FALLBACK_GUN_ASSIST_HALF_ANGLE_DEGREES = 12f;
-    private const float FALLBACK_MUZZLE_HEIGHT = 1f;
-    private const float FALLBACK_MUZZLE_FORWARD_OFFSET = 0.5f;
 
-    private const float TRAUMA_PISTOL = 0.1f;
-    private const float TRAUMA_RIFLE = 0.15f;
-    private const float TRAUMA_BLUNDERBUSS = 0.3f;
-    private const float TRAUMA_POWER_SHOT = 0.35f;
 
     private Random spreadRandom;
 
@@ -132,12 +123,12 @@ public partial struct PlayerGunFireSystem : ISystem
         float3 aimDirection = ReadPlanarAimDirection(entityManager, playerEntity, playerTransform);
         float3 muzzlePosition = ResolveMuzzlePosition(entityManager, playerEntity, playerTransform, aimDirection);
 
-        float projectileSpeed = gunBlob.projectileSpeed > 0f ? gunBlob.projectileSpeed : FALLBACK_PROJECTILE_SPEED;
-        float projectileRange = gunBlob.playerProjectileRange > 0f ? gunBlob.playerProjectileRange : FALLBACK_PLAYER_PROJECTILE_RANGE;
+        float projectileSpeed = gunBlob.projectileSpeed > 0f ? gunBlob.projectileSpeed : ConstGameData.Combat.FALLBACK_PROJECTILE_SPEED;
+        float projectileRange = gunBlob.playerProjectileRange > 0f ? gunBlob.playerProjectileRange : ConstGameData.Player.FALLBACK_PLAYER_PROJECTILE_RANGE_METRES;
         float lifetimeSeconds = projectileRange / projectileSpeed;
 
         SoundType gunshotSound = SoundType.GunshotPistol;
-        float traumaAmount = TRAUMA_PISTOL;
+        float traumaAmount = ConstGameData.Player.GUN_TRAUMA_PISTOL;
 
         if (gunType == ItemType.Blunderbuss)
         {
@@ -154,7 +145,7 @@ public partial struct PlayerGunFireSystem : ISystem
                     RotatePlanar(sprayCenter, pelletAngle), projectileSpeed, playerEntity, gunBlob.playerAttack, lifetimeSeconds);
             }
             gunshotSound = SoundType.GunshotBlunderbuss;
-            traumaAmount = TRAUMA_BLUNDERBUSS;
+            traumaAmount = ConstGameData.Player.GUN_TRAUMA_BLUNDERBUSS;
         }
         else if (gunType == ItemType.Rifle && scoped)
         {
@@ -172,7 +163,7 @@ public partial struct PlayerGunFireSystem : ISystem
             ProjectileSpawnUtil.SpawnProjectile(entityManager, projectilePrefab, muzzlePosition, flightDirection,
                 projectileSpeed, playerEntity, gunBlob.playerAttack, lifetimeSeconds);
             gunshotSound = SoundType.GunshotRifle;
-            traumaAmount = TRAUMA_RIFLE;
+            traumaAmount = ConstGameData.Player.GUN_TRAUMA_RIFLE;
         }
         else if (gunType == ItemType.Rifle)
         {
@@ -192,7 +183,7 @@ public partial struct PlayerGunFireSystem : ISystem
                 flightDirection = assistedDirection;
                 damageSource = gunBlob.powerShotAttack;
                 gunshotSound = SoundType.PowerShot;
-                traumaAmount = TRAUMA_POWER_SHOT;
+                traumaAmount = ConstGameData.Player.GUN_TRAUMA_POWER_SHOT;
             }
             else
             {
@@ -200,7 +191,7 @@ public partial struct PlayerGunFireSystem : ISystem
                 flightDirection = RotatePlanar(assistedDirection, deviationDegrees);
                 damageSource = gunBlob.playerAttack;
                 gunshotSound = SoundType.GunshotRifle;
-                traumaAmount = TRAUMA_RIFLE;
+                traumaAmount = ConstGameData.Player.GUN_TRAUMA_RIFLE;
             }
             ProjectileSpawnUtil.SpawnProjectile(entityManager, projectilePrefab, muzzlePosition, flightDirection,
                 projectileSpeed, playerEntity, damageSource, lifetimeSeconds);
@@ -243,7 +234,7 @@ public partial struct PlayerGunFireSystem : ISystem
         assistTarget = Entity.Null;
         angleToTargetDegrees = float.MaxValue;
 
-        float assistHalfAngleDegrees = FALLBACK_GUN_ASSIST_HALF_ANGLE_DEGREES;
+        float assistHalfAngleDegrees = ConstGameData.Player.GUN_FALLBACK_ASSIST_HALF_ANGLE_DEGREES;
         if (entityManager.HasComponent<PlayerCombatSettings>(playerEntity))
             assistHalfAngleDegrees = entityManager.GetComponentData<PlayerCombatSettings>(playerEntity).gunAssistHalfAngleDegrees;
         if (assistHalfAngleDegrees <= 0f) return aimDirection;
@@ -324,7 +315,7 @@ public partial struct PlayerGunFireSystem : ISystem
             if (socketEntity != Entity.Null && entityManager.Exists(socketEntity) && entityManager.HasComponent<LocalToWorld>(socketEntity))
                 return entityManager.GetComponentData<LocalToWorld>(socketEntity).Position;
         }
-        return playerTransform.Position + new float3(0f, FALLBACK_MUZZLE_HEIGHT, 0f) + aimDirection * FALLBACK_MUZZLE_FORWARD_OFFSET;
+        return playerTransform.Position + new float3(0f, ConstGameData.Player.FALLBACK_MUZZLE_HEIGHT_METRES, 0f) + aimDirection * ConstGameData.Player.FALLBACK_MUZZLE_FORWARD_OFFSET_METRES;
     }
 
     private static float3 RotatePlanar(in float3 planarDirection, float angleDegrees)

@@ -3,7 +3,7 @@ using Unity.Entities;
 using Unity.Mathematics;
 
 // Awareness systems gate on ActionRequest, so this throttles ThinkRate units: busy units think every interval, idle units
-// on the frame they become idle and then every IDLE_THINK_INTERVAL. interval <= 0 thinks every frame.
+// on the frame they become idle and then every IDLE_THINK_INTERVAL_SECONDS. interval <= 0 thinks every frame.
 [BurstCompile]
 [UpdateInGroup(typeof(UtilityMotivationSystemGroup), OrderFirst = true)]
 public partial struct ThinkScheduleSystem : ISystem
@@ -50,7 +50,7 @@ public partial struct ThinkScheduleJob : IJobEntity
 
         bool becameIdle = idle && !thinkRate.wasIdle;
         thinkRate.wasIdle = idle;
-        float effectiveInterval = idle ? math.min(thinkRate.interval, ThinkRate.IDLE_THINK_INTERVAL) : thinkRate.interval;
+        float effectiveInterval = idle ? math.min(thinkRate.interval, ConstGameData.Minions.IDLE_THINK_INTERVAL_SECONDS) : thinkRate.interval;
         bool timerDue = thinkRate.timeUntilNextThink <= 0f;
 
         if (timerDue)

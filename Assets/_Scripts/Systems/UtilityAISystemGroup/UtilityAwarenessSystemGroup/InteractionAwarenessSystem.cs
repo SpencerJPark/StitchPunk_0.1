@@ -71,7 +71,7 @@ public partial struct InteractionAwarenessJob : IJobEntity
     {
         float3 npcPos     = transform.Position;
         int2   centerCell = InteractionSpatialHashSystem.GetCell(npcPos);
-        int    cellRange  = (int)math.ceil(awareness.range / InteractionSpatialHashSystem.CELL_SIZE);
+        int    cellRange  = (int)math.ceil(awareness.range / ConstGameData.World.INTERACTION_HASH_CELL_SIZE_METRES);
 
         for (int m = 0; m < motivations.Length; m++)
         {

@@ -9,8 +9,6 @@ public partial struct FloatingWorldOriginSystem : ISystem
 {
     private double nextCheckTime;
 
-    private const double CHECK_INTERVAL = 10.0; // seconds
-    private const float MAX_DISTANCE_FROM_ORIGIN = 500f;  // world units
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -28,7 +26,7 @@ public partial struct FloatingWorldOriginSystem : ISystem
             return;
         }
 
-        nextCheckTime = time + CHECK_INTERVAL;
+        nextCheckTime = time + ConstGameData.World.FLOATING_ORIGIN_CHECK_INTERVAL_SECONDS;
 
         Entity playerEntity = SystemAPI.GetSingletonEntity<Player>();
 
@@ -36,7 +34,7 @@ public partial struct FloatingWorldOriginSystem : ISystem
         float3 playerPosition = playerTransform.Position;
 
         float distanceSquared = math.lengthsq(playerPosition);
-        float maxDistanceSquared = MAX_DISTANCE_FROM_ORIGIN * MAX_DISTANCE_FROM_ORIGIN;
+        float maxDistanceSquared = ConstGameData.World.FLOATING_ORIGIN_MAX_DISTANCE_METRES * ConstGameData.World.FLOATING_ORIGIN_MAX_DISTANCE_METRES;
 
         if (distanceSquared < maxDistanceSquared)
         {

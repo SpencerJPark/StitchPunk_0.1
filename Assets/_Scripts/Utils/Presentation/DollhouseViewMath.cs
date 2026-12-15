@@ -3,8 +3,6 @@ using Unity.Mathematics;
 // Pure maths of the Dollhouse View (DollhouseView_System.md), kept free of Unity objects so it tests without a World.
 public static class DollhouseViewMath
 {
-    public const float FadeSeconds = 0.25f;
-
     private const float ParallelAxisEpsilon = 1e-8f;
 
     public static bool CapsuleTouchesBounds(float3 capsuleStart, float3 capsuleEnd, float radiusMetres, Unity.Mathematics.AABB bounds)
@@ -48,7 +46,7 @@ public static class DollhouseViewMath
         return math.all(point >= bounds.Min) && math.all(point <= bounds.Max);
     }
 
-    // Moves shown01 towards 0 (shouldBeHidden) or 1 by unscaledDeltaSeconds / FadeSeconds; lands exactly on 0 or 1, never past.
+    // Moves shown01 towards 0 (shouldBeHidden) or 1 by unscaledDeltaSeconds / ConstGameData.CameraView.DOLLHOUSE_FADE_SECONDS; lands exactly on 0 or 1, never past.
     public static float StepFadeTowardsTarget(float shown01, bool shouldBeHidden, float unscaledDeltaSeconds)
     {
         float clampedShown01 = math.min(1f, math.max(0f, shown01));
@@ -56,7 +54,7 @@ public static class DollhouseViewMath
         {
             return clampedShown01;
         }
-        float stepSize = unscaledDeltaSeconds / FadeSeconds;
+        float stepSize = unscaledDeltaSeconds / ConstGameData.CameraView.DOLLHOUSE_FADE_SECONDS;
         if (shouldBeHidden)
         {
             return math.max(0f, clampedShown01 - stepSize);

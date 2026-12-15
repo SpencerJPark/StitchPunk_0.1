@@ -10,7 +10,6 @@ using Unity.Transforms;
 [BurstCompile]
 public static class BehaviorQualifiers
 {
-    public const float  DEFAULT_LOOP_TIMEOUT = 60f;
     public const ushort MAX_LOOP_ITERATIONS  = 4096;
 
     public static bool Evaluate(
@@ -51,7 +50,7 @@ public static class BehaviorQualifiers
 
         if ((qualifier & LoopQualifier.TimerExpired) != 0)
         {
-            float timeout = command.Duration > 0f ? command.Duration : DEFAULT_LOOP_TIMEOUT;
+            float timeout = command.Duration > 0f ? command.Duration : ConstGameData.Minions.DEFAULT_LOOP_TIMEOUT_SECONDS;
             if (stateMachine.LoopTimer >= timeout) return true;
         }
 

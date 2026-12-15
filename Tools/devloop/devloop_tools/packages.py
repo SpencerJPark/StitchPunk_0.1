@@ -53,8 +53,8 @@ _PACKAGE_ASSEMBLY_ROOTS: dict[str, list[tuple[str, str]]] = {
     # real topological sort of the asmdef references (which are GUID-form, not names) - it has to be,
     # because an assembly compiled before its dependency would link the stale Bee copy instead.
     "game": [
-        ("StitchPunk.Core", "Assets/_Scripts/Core"),
         ("StitchPunk.Data", "Assets/_Scripts/Data"),
+        ("StitchPunk.Core", "Assets/_Scripts/Core"),
         ("StitchPunk.Components", "Assets/_Scripts/Components"),
         ("StitchPunk.Utils", "Assets/_Scripts/Utils"),
         ("StitchPunk.Authoring", "Assets/_Scripts/Authoring"),

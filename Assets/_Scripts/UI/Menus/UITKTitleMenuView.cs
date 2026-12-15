@@ -6,7 +6,6 @@ using UnityEngine.UIElements;
 public sealed class UITKTitleMenuView : MonoBehaviour, ITitleMenuView
 {
     private const string SplashPulseDimClass = "splash-pulse-dim";
-    private const long SplashPulseIntervalMilliseconds = 800;
 
     [SerializeField] private UIDocument document;
 
@@ -98,7 +97,7 @@ public sealed class UITKTitleMenuView : MonoBehaviour, ITitleMenuView
         if (splashLabel != null)
         {
             splashPulseItem = splashLabel.schedule.Execute(() => splashLabel.ToggleInClassList(SplashPulseDimClass))
-                .Every(SplashPulseIntervalMilliseconds);
+                .Every(ConstGameData.Hud.TITLE_SPLASH_PULSE_INTERVAL_MILLISECONDS);
         }
     }
 

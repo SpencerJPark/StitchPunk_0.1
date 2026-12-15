@@ -9,8 +9,6 @@ using Unity.Transforms;
 [BurstCompile]
 public partial struct FillerPopulationSystem : ISystem
 {
-    private const float PassIntervalSeconds = 1f;
-    private const int MaximumBodiesPerDoorPerPass = 3;
 
     private float secondsSinceLastPass;
 
@@ -25,7 +23,7 @@ public partial struct FillerPopulationSystem : ISystem
     public void OnUpdate(ref SystemState state)
     {
         secondsSinceLastPass += SystemAPI.Time.DeltaTime;
-        if (secondsSinceLastPass < PassIntervalSeconds)
+        if (secondsSinceLastPass < ConstGameData.Population.FILLER_POPULATION_PASS_INTERVAL_SECONDS)
         {
             return;
         }
@@ -174,7 +172,7 @@ public partial struct FillerPopulationSystem : ISystem
 
             Entity chosenDoor = doorEntities[chosenDoorIndex];
             UnitSpawner spawner = SystemAPI.GetComponent<UnitSpawner>(chosenDoor);
-            spawner.spawnCount = math.min(largestShortfall, MaximumBodiesPerDoorPerPass);
+            spawner.spawnCount = math.min(largestShortfall, ConstGameData.Population.FILLER_POPULATION_MAXIMUM_BODIES_PER_DOOR_PER_PASS);
             spawner.populationSlotKey = 0;
             spawner.districtId = districtId;
             SystemAPI.SetComponent(chosenDoor, spawner);

@@ -80,10 +80,10 @@ namespace StitchPunk.Tests
                     Vector3 tipPoint = points[polylineFirstPoint[forkIndex] + polylinePointCount[forkIndex] - 1];
                     Assert.IsTrue(MainChannelContains(points, polylinePointCount[0], rootPoint), $"seed {seed}: fork {forkIndex} does not start on the main channel");
                     float rootHeightAboveGround = rootPoint.y - groundPoint.y;
-                    Assert.LessOrEqual(rootHeightAboveGround, LightningStrikeMath.ForkRootsWithinLowestFraction * MidZoomCloudHeightMetres + Tolerance, $"seed {seed}");
+                    Assert.LessOrEqual(rootHeightAboveGround, ConstGameData.Weather.LIGHTNING_FORK_ROOTS_WITHIN_LOWEST_FRACTION * MidZoomCloudHeightMetres + Tolerance, $"seed {seed}");
                     Assert.Less(tipPoint.y, rootPoint.y, $"seed {seed}: fork {forkIndex} does not angle down");
                     Assert.GreaterOrEqual(tipPoint.y, groundPoint.y - Tolerance, $"seed {seed}");
-                    Assert.LessOrEqual(Vector3.Distance(rootPoint, tipPoint), LightningStrikeMath.ForkMaxLengthFractionOfCloudHeight * MidZoomCloudHeightMetres + Tolerance, $"seed {seed}");
+                    Assert.LessOrEqual(Vector3.Distance(rootPoint, tipPoint), ConstGameData.Weather.LIGHTNING_FORK_MAX_LENGTH_FRACTION_OF_CLOUD_HEIGHT * MidZoomCloudHeightMetres + Tolerance, $"seed {seed}");
                     lowestRootHeightAboveGround = Mathf.Min(lowestRootHeightAboveGround, rootHeightAboveGround);
                 }
                 Assert.LessOrEqual(lowestRootHeightAboveGround, 100f, $"seed {seed}: no fork starts in the lowest 100 m");

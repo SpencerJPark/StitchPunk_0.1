@@ -7,13 +7,6 @@ using UnityEngine;
 // load, no scene object needed.
 public class CommandTargetMarkerPresenter : MonoBehaviour
 {
-    private const float MarkerVisibleSeconds = 6f;
-    private const float RingRadiusMeters = 0.8f;
-    private const int RingSegments = 32;
-    private const float GroundLiftMeters = 0.08f;
-    private const float BaseWidthMeters = 0.12f;
-    private const float PulseWidthMeters = 0.04f;
-    private const float PulseSpeed = 5f;
 
     private static readonly Color RingColor = new Color(1f, 0.15f, 0.12f, 0.9f);
 
@@ -40,7 +33,7 @@ public class CommandTargetMarkerPresenter : MonoBehaviour
         ringLine = lineObject.AddComponent<LineRenderer>();
         ringLine.useWorldSpace = true;
         ringLine.loop = true;
-        ringLine.positionCount = RingSegments;
+        ringLine.positionCount = ConstGameData.Markers.COMMAND_TARGET_RING_SEGMENTS;
         ringLine.alignment = LineAlignment.TransformZ;
         ringLine.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
         ringLine.sharedMaterial = ringMaterial;
@@ -66,7 +59,7 @@ public class CommandTargetMarkerPresenter : MonoBehaviour
         Entity target = CommandFeedback.LastOrderedAttackTarget;
         World world = World.DefaultGameObjectInjectionWorld;
         if (target == Entity.Null || world == null || !world.IsCreated
-            || Time.realtimeSinceStartup - CommandFeedback.LastOrderedAttackTargetTime >= MarkerVisibleSeconds)
+            || Time.realtimeSinceStartup - CommandFeedback.LastOrderedAttackTargetTime >= ConstGameData.Markers.COMMAND_TARGET_MARKER_VISIBLE_SECONDS)
         {
             SetRingVisible(false);
             return;
@@ -91,17 +84,17 @@ public class CommandTargetMarkerPresenter : MonoBehaviour
         }
 
         float3 targetPosition = entityManager.GetComponentData<LocalTransform>(target).Position;
-        float ringY = targetPosition.y + GroundLiftMeters;
-        for (int segmentIndex = 0; segmentIndex < RingSegments; segmentIndex++)
+        float ringY = targetPosition.y + ConstGameData.Markers.COMMAND_TARGET_RING_GROUND_LIFT_METRES;
+        for (int segmentIndex = 0; segmentIndex < ConstGameData.Markers.COMMAND_TARGET_RING_SEGMENTS; segmentIndex++)
         {
-            float angleRadians = segmentIndex * (2f * Mathf.PI / RingSegments);
+            float angleRadians = segmentIndex * (2f * Mathf.PI / ConstGameData.Markers.COMMAND_TARGET_RING_SEGMENTS);
             ringLine.SetPosition(segmentIndex, new Vector3(
-                targetPosition.x + Mathf.Cos(angleRadians) * RingRadiusMeters,
+                targetPosition.x + Mathf.Cos(angleRadians) * ConstGameData.Markers.COMMAND_TARGET_RING_RADIUS_METRES,
                 ringY,
-                targetPosition.z + Mathf.Sin(angleRadians) * RingRadiusMeters));
+                targetPosition.z + Mathf.Sin(angleRadians) * ConstGameData.Markers.COMMAND_TARGET_RING_RADIUS_METRES));
         }
 
-        ringLine.widthMultiplier = BaseWidthMeters + Mathf.Sin(Time.realtimeSinceStartup * PulseSpeed) * PulseWidthMeters;
+        ringLine.widthMultiplier = ConstGameData.Markers.COMMAND_TARGET_RING_BASE_WIDTH_METRES + Mathf.Sin(Time.realtimeSinceStartup * ConstGameData.Markers.COMMAND_TARGET_RING_PULSE_SPEED) * ConstGameData.Markers.COMMAND_TARGET_RING_PULSE_WIDTH_METRES;
         SetRingVisible(true);
     }
 }

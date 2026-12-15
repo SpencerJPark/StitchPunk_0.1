@@ -5,7 +5,7 @@ using UnityEngine;
 // Explicit per-prefab override of the trampling radius; other bakers use GrassTrampleStampBaking.AddDefaultStamp.
 public class GrassTrampleStampAuthoring : MonoBehaviour
 {
-    public float radiusMetres = GrassTrampleStampBaking.DefaultRadiusMetres;
+    public float radiusMetres = ConstGameData.Grass.TRAMPLE_STAMP_DEFAULT_RADIUS_METRES;
 
     [BakingVersion("stitchpunk", 1)]
     public class Baker : Baker<GrassTrampleStampAuthoring>
@@ -23,8 +23,6 @@ public class GrassTrampleStampAuthoring : MonoBehaviour
 
 public static class GrassTrampleStampBaking
 {
-    public const float DefaultRadiusMetres = 0.6f;
-
     public static float ClampRadius(float radiusMetres)
     {
         return math.clamp(radiusMetres, 0.05f, 8f);

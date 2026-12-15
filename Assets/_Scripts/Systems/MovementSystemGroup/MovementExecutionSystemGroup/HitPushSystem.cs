@@ -13,15 +13,13 @@ using Unity.Transforms;
 [UpdateAfter(typeof(UnitMoverSystem))]
 public partial struct HitPushSystem : ISystem
 {
-    private const float DEFAULT_PUSH_SECONDS = 0.12f;
-
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
         float deltaTime = SystemAPI.Time.DeltaTime;
         if (deltaTime <= 0f) return;
 
-        float pushSeconds = DEFAULT_PUSH_SECONDS;
+        float pushSeconds = ConstGameData.Combat.HIT_PUSH_DEFAULT_SECONDS;
         if (SystemAPI.TryGetSingleton(out HitFeedbackConfig hitFeedbackConfig) && hitFeedbackConfig.pushSeconds > 0f)
             pushSeconds = hitFeedbackConfig.pushSeconds;
 

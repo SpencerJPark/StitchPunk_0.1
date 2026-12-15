@@ -11,10 +11,6 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(CombatReactionSystemGroup))]
 public partial struct DamageEventSystem : ISystem
 {
-    private const float REACTION_TIME = 0.3f;
-    private const float THREAT_TTL    = 4f;
-    private const float BRAWL_HEALTH_FLOOR_FRACTION = 0.35f;
-
     private ComponentLookup<Health>       healthLookup;
     private BufferLookup<ThreatEntry>     threatLookup;
     private ComponentLookup<Dead>         deadLookup;
@@ -144,7 +140,7 @@ public partial struct DamageEventSystem : ISystem
                     {
                         ThreatEntry entry = threatBuffer[threatIndex];
                         entry.threatScore += damageEvent.damageAmount;
-                        entry.staleTimer   = THREAT_TTL;
+                        entry.staleTimer   = ConstGameData.Combat.THREAT_TTL_SECONDS;
                         threatBuffer[threatIndex] = entry;
                         found = true;
                         break;
@@ -157,8 +153,8 @@ public partial struct DamageEventSystem : ISystem
                     {
                         attackerEntity = damageEvent.sourceEntity,
                         threatScore    = damageEvent.damageAmount,
-                        reactionDelay  = REACTION_TIME,
-                        staleTimer     = THREAT_TTL,
+                        reactionDelay  = ConstGameData.Combat.DAMAGE_REACTION_TIME_SECONDS,
+                        staleTimer     = ConstGameData.Combat.THREAT_TTL_SECONDS,
                     });
 
                     if (combatLogging)
@@ -243,7 +239,7 @@ public partial struct DamageEventSystem : ISystem
         if (!stateMachineLookup.HasComponent(source) || stateMachineLookup[source].action != ActionType.Brawl)
             return damageAmount;
 
-        int brawlFloor = (int)math.ceil(BRAWL_HEALTH_FLOOR_FRACTION * health.healthAmountMax);
+        int brawlFloor = (int)math.ceil(ConstGameData.Combat.BRAWL_HEALTH_FLOOR_FRACTION * health.healthAmountMax);
         int allowedDamage = health.healthAmount - brawlFloor;
         return math.clamp(damageAmount, 0, math.max(allowedDamage, 0));
     }

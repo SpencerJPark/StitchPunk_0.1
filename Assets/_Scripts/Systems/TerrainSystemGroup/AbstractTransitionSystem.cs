@@ -12,7 +12,6 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(TerrainSystemGroup))]
 public partial struct AbstractTransitionSystem : ISystem
 {
-    private const float TileSizeMetres = 100f;
 
     private uint frameCounter;
 
@@ -63,7 +62,7 @@ public partial struct AbstractTransitionSystem : ISystem
         AbstractTransitionJob transitionJob = new AbstractTransitionJob
         {
             tileEntries = tileEntries,
-            focusTile = TerrainNavWindowMath.TileCoordinateOf(focusPosition, TileSizeMetres),
+            focusTile = TerrainNavWindowMath.TileCoordinateOf(focusPosition, TerrainTileData.TileSizeMetres),
             materializeRadiusTiles = SystemAPI.GetSingleton<TerrainStreamingSettings>().loadRadiusTiles,
             nowWorldSeconds = SystemAPI.GetSingleton<WorldClock>().totalWorldSeconds,
             frameCounter = frameCounter,
@@ -91,12 +90,6 @@ public partial struct AbstractTransitionSystem : ISystem
 [WithNone(typeof(PinnedActive), typeof(PlayerUnitBrain), typeof(TerrainNavFocus), typeof(Dead), typeof(CutsceneActor), typeof(Parent))]
 public partial struct AbstractTransitionJob : IJobEntity
 {
-    private const float TileSizeMetres = 100f;
-    private const uint FramesBetweenUnitChecks = 10;
-    private const float GroundProbeHeightMetres = 50f;
-    private const float GroundProbeDepthMetres = 300f;
-    private const float FallbackSpeedMetresPerSecond = 1f;
-    private const float ArrivalStoppingDistanceMetres = 0.5f;
 
     [ReadOnly] public NativeArray<TerrainTileEntry> tileEntries;
     public int2 focusTile;
@@ -134,7 +127,7 @@ public partial struct AbstractTransitionJob : IJobEntity
         EnabledRefRW<FlowFieldFollower> flowFieldFollowerEnabled,
         EnabledRefRW<UtilityBrain> utilityBrainEnabled)
     {
-        if ((uint)entity.Index % FramesBetweenUnitChecks != frameCounter % FramesBetweenUnitChecks)
+        if ((uint)entity.Index % ConstGameData.World.UNIT_CHECK_FRAME_INTERVAL != frameCounter % ConstGameData.World.UNIT_CHECK_FRAME_INTERVAL)
             return;
 
         // A route handed to a live unit (AbstractTravel.BeginRoute) leaves its simulation running; park it like a normal transition.
@@ -185,7 +178,7 @@ public partial struct AbstractTransitionJob : IJobEntity
         EnabledRefRW<FlowFieldFollower> flowFieldFollowerEnabled,
         EnabledRefRW<UtilityBrain> utilityBrainEnabled)
     {
-        int tileIndex = FindTileIndex(TerrainNavWindowMath.TileCoordinateOf(transform.Position, TileSizeMetres));
+        int tileIndex = FindTileIndex(TerrainNavWindowMath.TileCoordinateOf(transform.Position, TerrainTileData.TileSizeMetres));
         // A unit outside every known tile (no streaming data for it) is left alone rather than frozen.
         if (tileIndex < 0 || tileEntries[tileIndex].state == TerrainTileState.Loaded)
             return;
@@ -202,7 +195,7 @@ public partial struct AbstractTransitionJob : IJobEntity
         route = new AbstractRoute
         {
             departureWorldSeconds = nowWorldSeconds,
-            speedMetresPerSecond = movement.moveSpeed > 0f ? movement.moveSpeed : FallbackSpeedMetresPerSecond,
+            speedMetresPerSecond = movement.moveSpeed > 0f ? movement.moveSpeed : ConstGameData.World.ABSTRACT_FALLBACK_SPEED_METRES_PER_SECOND,
             totalLengthMetres = 0f,
             endBehaviour = AbstractRouteEnd.Stop
         };
@@ -264,7 +257,7 @@ public partial struct AbstractTransitionJob : IJobEntity
         if (hasRoute)
             AbstractTravel.PointAlongRoute(in waypoints, in route, nowWorldSeconds, out abstractPosition, out float3 _, out routeFinished);
 
-        int2 tileCoordinate = TerrainNavWindowMath.TileCoordinateOf(abstractPosition, TileSizeMetres);
+        int2 tileCoordinate = TerrainNavWindowMath.TileCoordinateOf(abstractPosition, TerrainTileData.TileSizeMetres);
         int tileIndex = FindTileIndex(tileCoordinate);
         if (tileIndex < 0 || tileEntries[tileIndex].state != TerrainTileState.Loaded)
             return;
@@ -275,8 +268,8 @@ public partial struct AbstractTransitionJob : IJobEntity
         // The tile can report Loaded a frame before its collider is in the physics world; no hit means try again next cycle.
         RaycastInput groundProbe = new RaycastInput
         {
-            Start = abstractPosition + new float3(0f, GroundProbeHeightMetres, 0f),
-            End = abstractPosition - new float3(0f, GroundProbeDepthMetres, 0f),
+            Start = abstractPosition + new float3(0f, ConstGameData.World.ABSTRACT_GROUND_PROBE_HEIGHT_METRES, 0f),
+            End = abstractPosition - new float3(0f, ConstGameData.World.ABSTRACT_GROUND_PROBE_DEPTH_METRES, 0f),
             Filter = groundFilter
         };
         if (!collisionWorld.CastRay(groundProbe, out Unity.Physics.RaycastHit groundHit))
@@ -304,7 +297,7 @@ public partial struct AbstractTransitionJob : IJobEntity
             {
                 targetPosition = waypoints[waypoints.Length - 1].position,
                 requestedMode = PathfindingMode.AStar,
-                stoppingDistance = ArrivalStoppingDistanceMetres
+                stoppingDistance = ConstGameData.World.ABSTRACT_ARRIVAL_STOPPING_DISTANCE_METRES
             };
             pathRequestEnabled.ValueRW = true;
         }

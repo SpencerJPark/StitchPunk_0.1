@@ -131,7 +131,7 @@ namespace StitchPunk.Tests.PlayMode
 
             float flashAlpha = entityManager.GetComponentData<BodyPartFlash>(part).Value.w;
             Assert.Greater(flashAlpha, 0f);
-            Assert.LessOrEqual(flashAlpha, WindUpPresentationSystem.WIND_UP_FLASH_MAX);
+            Assert.LessOrEqual(flashAlpha, ConstGameData.Combat.WIND_UP_FLASH_MAX);
             Assert.Greater(entityManager.GetComponentData<LocalTransform>(visual).Scale, 1f);
 
             entityManager.SetComponentEnabled<RangedAim>(unit, false);

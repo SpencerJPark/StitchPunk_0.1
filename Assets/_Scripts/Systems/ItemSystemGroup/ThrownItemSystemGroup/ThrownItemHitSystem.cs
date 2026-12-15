@@ -19,8 +19,6 @@ using Unity.Collections;
 [UpdateAfter(typeof(ThrownItemSystem))]
 public partial struct ThrownItemHitSystem : ISystem
 {
-    private const float THROWN_ITEM_RADIUS = 0.2f;
-
     private ComponentLookup<LocalTransform> transformLookup;
     private ComponentLookup<Dead> deadLookup;
     private ComponentLookup<DodgeInvulnerable> dodgeInvulnerableLookup;
@@ -102,7 +100,7 @@ public partial struct ThrownItemHitSystem : ISystem
             int hitIndex;
             float hitFraction;
             if (!ProjectileHitUtils.FindFirstHitAlongSegment(
-                    in previousPos, in itemPos, THROWN_ITEM_RADIUS, thrower, in throwOrigin,
+                    in previousPos, in itemPos, ConstGameData.Combat.THROWN_ITEM_HIT_RADIUS_METRES, thrower, in throwOrigin,
                     in targetArray, out hitIndex, out hitFraction))
                 continue;
 

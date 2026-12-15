@@ -1,6 +1,5 @@
 public sealed class PauseMenuController
 {
-    public const double UnsavedProgressWarningSeconds = 60.0;
 
     private readonly IPauseMenuView view;
     private readonly IPauseMenuActions actions;
@@ -148,7 +147,7 @@ public sealed class PauseMenuController
                 GoTo(PauseScreen.Options);
                 break;
             case PauseCommandKind.ReturnToTitle:
-                if (Model.SecondsSinceLastSave > UnsavedProgressWarningSeconds)
+                if (Model.SecondsSinceLastSave > ConstGameData.Menus.UNSAVED_PROGRESS_WARNING_SECONDS)
                 {
                     GoTo(PauseScreen.ConfirmReturnToTitle);
                 }

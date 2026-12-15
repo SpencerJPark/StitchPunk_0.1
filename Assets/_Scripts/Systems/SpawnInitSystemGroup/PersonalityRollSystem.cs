@@ -10,7 +10,6 @@ using Unity.Mathematics;
 [UpdateBefore(typeof(SpawnInitCleanupSystem))]
 public partial struct PersonalityRollSystem : ISystem
 {
-    const float ViceDecayAtFullVice = 0.6f;
 
     public void OnCreate(ref SystemState state)
     {
@@ -33,7 +32,7 @@ public partial struct PersonalityRollSystem : ISystem
             seed = seed.value,
             // Pool reuse keeps Index/Version, so salt by time or a recycled body would roll the same person again.
             rollSalt = (uint)(SystemAPI.Time.ElapsedTime * 1000.0),
-            viceDecayAtFullVice = ViceDecayAtFullVice,
+            viceDecayAtFullVice = ConstGameData.CrowdLife.PERSONALITY_VICE_DECAY_AT_FULL_VICE,
             newlySpawnedLookup = SystemAPI.GetComponentLookup<NewlySpawned>(true),
             motivationLookup = SystemAPI.GetBufferLookup<Motivation>(),
             intoxicationLookup = SystemAPI.GetComponentLookup<Intoxication>(),

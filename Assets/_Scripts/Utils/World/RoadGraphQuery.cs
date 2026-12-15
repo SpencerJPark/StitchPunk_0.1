@@ -4,7 +4,6 @@ using Unity.Mathematics;
 
 public static class RoadGraphQuery
 {
-    public const float MaxSnapDistanceMetres = 30f;
     private const float DuplicatePointMetres = 0.01f;
 
     private struct RoadSnap
@@ -27,8 +26,8 @@ public static class RoadGraphQuery
         RoadSnap startSnap = FindNearestSnap(ref graph, fromWorld);
         RoadSnap goalSnap = FindNearestSnap(ref graph, toWorld);
         if (startSnap.edgeIndex < 0 || goalSnap.edgeIndex < 0
-            || startSnap.distanceToRoadXZ > MaxSnapDistanceMetres
-            || goalSnap.distanceToRoadXZ > MaxSnapDistanceMetres)
+            || startSnap.distanceToRoadXZ > ConstGameData.World.ROAD_MAX_SNAP_DISTANCE_METRES
+            || goalSnap.distanceToRoadXZ > ConstGameData.World.ROAD_MAX_SNAP_DISTANCE_METRES)
         {
             return false;
         }

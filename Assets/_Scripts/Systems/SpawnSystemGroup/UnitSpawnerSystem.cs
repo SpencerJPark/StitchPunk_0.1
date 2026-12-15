@@ -10,9 +10,6 @@ public partial struct UnitSpawnerSystem : ISystem
 {
     // Spawn points must land at least this far beyond the camera view radius so the player never
     // sees a unit pop in. Larger than CameraVisibilitySystem's paddings on purpose.
-    private const float SPAWN_VIEW_PADDING = 10f;
-    private const int SPAWN_POSITION_ATTEMPTS = 8;
-    private const float TERRAIN_TILE_SIZE_METRES = 100f;
 
     private EntityQuery _poolQuery;
     private Random _random;
@@ -66,7 +63,7 @@ public partial struct UnitSpawnerSystem : ISystem
         // Spawn out of the player's view when the CameraView singleton is available (written by
         // AudioManager from the active camera). Optional on purpose — scenes without it spawn anywhere.
         bool avoidCameraView = SystemAPI.TryGetSingleton(out CameraView cameraView);
-        float noSpawnRadius = avoidCameraView ? cameraView.viewRadius + SPAWN_VIEW_PADDING : 0f;
+        float noSpawnRadius = avoidCameraView ? cameraView.viewRadius + ConstGameData.Population.SPAWN_VIEW_PADDING_METRES : 0f;
         float noSpawnRadiusSq = noSpawnRadius * noSpawnRadius;
 
         ComponentLookup<TerrainSpawnMarkerData> markerLookup = SystemAPI.GetComponentLookup<TerrainSpawnMarkerData>(true);
@@ -98,7 +95,7 @@ public partial struct UnitSpawnerSystem : ISystem
                 markerStamp = new SpawnedByMarker
                 {
                     markerKey = marker.markerKey,
-                    homeTile = TerrainNavWindowMath.TileCoordinateOf(center, TERRAIN_TILE_SIZE_METRES),
+                    homeTile = TerrainNavWindowMath.TileCoordinateOf(center, TerrainTileData.TileSizeMetres),
                     despawnWithTile = !marker.persistent
                 };
             }
@@ -189,7 +186,7 @@ public partial struct UnitSpawnerSystem : ISystem
         if (!avoidCameraView)
             return candidate;
 
-        for (int attempt = 0; attempt < SPAWN_POSITION_ATTEMPTS; attempt++)
+        for (int attempt = 0; attempt < ConstGameData.Population.SPAWN_POSITION_ATTEMPTS; attempt++)
         {
             float2 offsetFromCamera = candidate.xz - viewCenter.xz;
             if (math.lengthsq(offsetFromCamera) > noSpawnRadiusSq)

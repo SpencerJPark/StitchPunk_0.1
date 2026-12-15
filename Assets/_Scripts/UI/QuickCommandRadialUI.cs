@@ -11,12 +11,6 @@ public class QuickCommandRadialUI : MonoBehaviour
 
     [SerializeField] private UIDocument radialDocument;
 
-    private const float CircleDiameterPixels = 220f;
-    private const float LabelOffsetPixels = 72f;
-    private const float SelectionMaxLengthPixels = 80f;
-    private const float SelectionDeadzonePixels = 25f;
-    private const float StickDeadzone = 0.5f;
-    private const float OrderFlashSeconds = 0.25f;
 
     private static readonly Color CreamLabelColor = new Color(0.96f, 0.92f, 0.8f, 1f);
     private static readonly Color HoveredLabelColor = new Color(0.35f, 0.9f, 0.9f, 1f);
@@ -95,7 +89,7 @@ public class QuickCommandRadialUI : MonoBehaviour
         if (!entityManager.HasComponent<OnOrderPlayerInput>(playerEntity)) return;
         if (!entityManager.IsComponentEnabled<OnOrderPlayerInput>(playerEntity)) return;
         flashedCommand = entityManager.GetComponentData<OnOrderPlayerInput>(playerEntity).command;
-        flashEndTime = Time.unscaledTime + OrderFlashSeconds;
+        flashEndTime = Time.unscaledTime + ConstGameData.Hud.RADIAL_ORDER_FLASH_SECONDS;
     }
 
     private void OnDisable()
@@ -150,8 +144,8 @@ public class QuickCommandRadialUI : MonoBehaviour
         if (!onFoot) screenCentre = ReadCursorScreenPosition(screenCentre);
         Vector2 panelCentre = RuntimePanelUtils.ScreenToPanel(
             radialDocument.rootVisualElement.panel, new Vector2(screenCentre.x, Screen.height - screenCentre.y));
-        circleElement.style.left = panelCentre.x - CircleDiameterPixels * 0.5f;
-        circleElement.style.top = panelCentre.y - CircleDiameterPixels * 0.5f;
+        circleElement.style.left = panelCentre.x - ConstGameData.Hud.RADIAL_CIRCLE_DIAMETER_PIXELS * 0.5f;
+        circleElement.style.top = panelCentre.y - ConstGameData.Hud.RADIAL_CIRCLE_DIAMETER_PIXELS * 0.5f;
         circleElement.style.display = DisplayStyle.Flex;
 
         activeHoldAction = holdAction;
@@ -208,14 +202,14 @@ public class QuickCommandRadialUI : MonoBehaviour
     private void AccumulateSelection()
     {
         if (Mouse.current != null) selectionVector += Mouse.current.delta.ReadValue();
-        if (selectionVector.magnitude > SelectionMaxLengthPixels)
-            selectionVector = selectionVector.normalized * SelectionMaxLengthPixels;
+        if (selectionVector.magnitude > ConstGameData.Hud.RADIAL_SELECTION_MAX_LENGTH_PIXELS)
+            selectionVector = selectionVector.normalized * ConstGameData.Hud.RADIAL_SELECTION_MAX_LENGTH_PIXELS;
 
         Vector2 stick = Gamepad.current != null ? Gamepad.current.rightStick.ReadValue() : Vector2.zero;
-        if (stick.magnitude > StickDeadzone) selectionVector = stick.normalized * SelectionMaxLengthPixels;
+        if (stick.magnitude > ConstGameData.Hud.RADIAL_STICK_DEADZONE) selectionVector = stick.normalized * ConstGameData.Hud.RADIAL_SELECTION_MAX_LENGTH_PIXELS;
 
         hoveredCommand = QuickCommandType.None;
-        if (selectionVector.magnitude < SelectionDeadzonePixels) return;
+        if (selectionVector.magnitude < ConstGameData.Hud.RADIAL_SELECTION_DEADZONE_PIXELS) return;
         int bestWedge = 0;
         float bestDot = float.MinValue;
         Vector2 direction = selectionVector.normalized;
@@ -248,24 +242,22 @@ public class QuickCommandRadialUI : MonoBehaviour
 
         circleElement = new VisualElement { name = "QuickCommandRadial", pickingMode = PickingMode.Ignore };
         circleElement.style.position = Position.Absolute;
-        circleElement.style.width = CircleDiameterPixels;
-        circleElement.style.height = CircleDiameterPixels;
+        circleElement.style.width = ConstGameData.Hud.RADIAL_CIRCLE_DIAMETER_PIXELS;
+        circleElement.style.height = ConstGameData.Hud.RADIAL_CIRCLE_DIAMETER_PIXELS;
         circleElement.style.backgroundColor = new Color(0.05f, 0.06f, 0.08f, 0.72f);
-        circleElement.style.borderTopLeftRadius = CircleDiameterPixels * 0.5f;
-        circleElement.style.borderTopRightRadius = CircleDiameterPixels * 0.5f;
-        circleElement.style.borderBottomLeftRadius = CircleDiameterPixels * 0.5f;
-        circleElement.style.borderBottomRightRadius = CircleDiameterPixels * 0.5f;
+        circleElement.style.borderTopLeftRadius = ConstGameData.Hud.RADIAL_CIRCLE_DIAMETER_PIXELS * 0.5f;
+        circleElement.style.borderTopRightRadius = ConstGameData.Hud.RADIAL_CIRCLE_DIAMETER_PIXELS * 0.5f;
+        circleElement.style.borderBottomLeftRadius = ConstGameData.Hud.RADIAL_CIRCLE_DIAMETER_PIXELS * 0.5f;
+        circleElement.style.borderBottomRightRadius = ConstGameData.Hud.RADIAL_CIRCLE_DIAMETER_PIXELS * 0.5f;
         circleElement.style.display = DisplayStyle.None;
 
-        const float labelWidth = 96f;
-        const float labelHeight = 26f;
-        float halfCircle = CircleDiameterPixels * 0.5f;
+        float halfCircle = ConstGameData.Hud.RADIAL_CIRCLE_DIAMETER_PIXELS * 0.5f;
         for (int wedgeIndex = 0; wedgeIndex < WedgeNames.Length; wedgeIndex++)
         {
             Label label = new Label(WedgeNames[wedgeIndex]) { pickingMode = PickingMode.Ignore };
             label.style.position = Position.Absolute;
-            label.style.width = labelWidth;
-            label.style.height = labelHeight;
+            label.style.width = ConstGameData.Hud.RADIAL_LABEL_WIDTH_PIXELS;
+            label.style.height = ConstGameData.Hud.RADIAL_LABEL_HEIGHT_PIXELS;
             label.style.unityTextAlign = TextAnchor.MiddleCenter;
             label.style.fontSize = 15;
             label.style.unityFontStyleAndWeight = FontStyle.Bold;
@@ -273,8 +265,8 @@ public class QuickCommandRadialUI : MonoBehaviour
             label.style.borderTopRightRadius = 6;
             label.style.borderBottomLeftRadius = 6;
             label.style.borderBottomRightRadius = 6;
-            label.style.left = halfCircle + WedgeDirection(wedgeIndex).x * LabelOffsetPixels - labelWidth * 0.5f;
-            label.style.top = halfCircle - WedgeDirection(wedgeIndex).y * LabelOffsetPixels - labelHeight * 0.5f;
+            label.style.left = halfCircle + WedgeDirection(wedgeIndex).x * ConstGameData.Hud.RADIAL_LABEL_OFFSET_PIXELS - ConstGameData.Hud.RADIAL_LABEL_WIDTH_PIXELS * 0.5f;
+            label.style.top = halfCircle - WedgeDirection(wedgeIndex).y * ConstGameData.Hud.RADIAL_LABEL_OFFSET_PIXELS - ConstGameData.Hud.RADIAL_LABEL_HEIGHT_PIXELS * 0.5f;
             wedgeLabels[wedgeIndex] = label;
             circleElement.Add(label);
         }

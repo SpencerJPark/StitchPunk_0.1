@@ -56,7 +56,7 @@ namespace StitchPunk.Tests.PlayMode
             RunSystem<ThinkScheduleSystem>();
             Assert.IsFalse(testWorld.EntityManager.IsComponentEnabled<ActionRequest>(unit));
 
-            testWorld.SetTime(new TimeData(10.5, ThinkRate.IDLE_THINK_INTERVAL + 0.05f));
+            testWorld.SetTime(new TimeData(10.5, ConstGameData.Minions.IDLE_THINK_INTERVAL_SECONDS + 0.05f));
             RunSystem<ThinkScheduleSystem>();
             Assert.IsTrue(testWorld.EntityManager.IsComponentEnabled<ActionRequest>(unit));
         }

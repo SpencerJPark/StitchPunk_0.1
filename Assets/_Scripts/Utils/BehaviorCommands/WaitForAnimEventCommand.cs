@@ -6,7 +6,7 @@ using Unity.Entities;
 // carries key IntParam (cast to uint) on layer LayerIndex. Gated on AnimEventsPending so
 // event-less frames never pay for the buffer scan. Two rails stop a hang: a unit with no
 // AnimEventOutput buffer is skipped (it can never receive the event), and an unauthored Duration
-// falls back to WaitForClipFinishedCommand.DEFAULT_TIMEOUT_SECONDS.
+// falls back to ConstGameData.Minions.WAIT_FOR_CLIP_DEFAULT_TIMEOUT_SECONDS.
 [BurstCompile]
 public static class WaitForAnimEventCommand
 {
@@ -43,7 +43,7 @@ public static class WaitForAnimEventCommand
             }
         }
 
-        float timeout = cmd.Duration > 0f ? cmd.Duration : WaitForClipFinishedCommand.DEFAULT_TIMEOUT_SECONDS;
+        float timeout = cmd.Duration > 0f ? cmd.Duration : ConstGameData.Minions.WAIT_FOR_CLIP_DEFAULT_TIMEOUT_SECONDS;
         bool timedOut = stateMachine.CommandTimer >= timeout;
 
         if (timedOut && !eventFired && context.loggingEnabled)

@@ -13,13 +13,6 @@ using Unity.Transforms;
 [UpdateBefore(typeof(AttackRequestSystem))]
 public partial struct CaravanCrashSystem : ISystem
 {
-    // TagManager layer "Units".
-    private const int UNITS_PHYSICS_LAYER = 6;
-    // Roughly a unit capsule's mid-height, so the crash box meets the capsule, not the floor.
-    private const float CRASH_BOX_HEIGHT = 0.9f;
-    // Below this the caravan is creeping, not ramming: nothing is hit at all.
-    private const float CREEPING_SPEED = 0.5f;
-
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
@@ -45,7 +38,7 @@ public partial struct CaravanCrashSystem : ISystem
         CollisionFilter unitsOnlyFilter = new CollisionFilter
         {
             BelongsTo = ~0u,
-            CollidesWith = 1u << UNITS_PHYSICS_LAYER,
+            CollidesWith = 1u << ConstGameData.UNITS_LAYER,
         };
         NativeQueue<DamageEvent> damageQueue = SystemAPI.GetSingleton<DamageBus>().raw;
         NativeList<DistanceHit> unitHits = new NativeList<DistanceHit>(32, Allocator.Temp);
@@ -72,14 +65,14 @@ public partial struct CaravanCrashSystem : ISystem
 
             float forwardSpeed = driveState.ValueRO.forwardSpeed;
             float impactSpeed = math.abs(forwardSpeed);
-            if (impactSpeed < CREEPING_SPEED) continue;
+            if (impactSpeed < ConstGameData.CaravanDriving.CRASH_CREEPING_SPEED_METRES_PER_SECOND) continue;
 
             LocalTransform caravanPose = caravanTransform.ValueRO;
             // Flattened: the body tilts on a slope but units are shoved along the ground.
             float3 forward = math.normalizesafe(math.rotate(caravanPose.Rotation, new float3(0f, 0f, 1f)) * new float3(1f, 0f, 1f));
             float3 right = math.normalizesafe(math.rotate(caravanPose.Rotation, new float3(1f, 0f, 0f)) * new float3(1f, 0f, 1f));
-            float3 crashBoxRear = caravanPose.TransformPoint(new float3(0f, CRASH_BOX_HEIGHT, profile.rearBumperLocalZ + profile.halfWidth));
-            float3 crashBoxFront = caravanPose.TransformPoint(new float3(0f, CRASH_BOX_HEIGHT, profile.frontBumperLocalZ - profile.halfWidth));
+            float3 crashBoxRear = caravanPose.TransformPoint(new float3(0f, ConstGameData.CaravanDriving.CRASH_BOX_HEIGHT_METRES, profile.rearBumperLocalZ + profile.halfWidth));
+            float3 crashBoxFront = caravanPose.TransformPoint(new float3(0f, ConstGameData.CaravanDriving.CRASH_BOX_HEIGHT_METRES, profile.frontBumperLocalZ - profile.halfWidth));
 
             unitHits.Clear();
             collisionWorld.OverlapCapsule(crashBoxRear, crashBoxFront, profile.halfWidth, ref unitHits, unitsOnlyFilter,

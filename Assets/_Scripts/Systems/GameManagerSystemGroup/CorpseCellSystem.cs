@@ -19,7 +19,6 @@ public struct CorpseCells : IComponentData
 [UpdateInGroup(typeof(GameManagerSystemGroup))]
 public partial class CorpseCellSystem : SystemBase
 {
-    private const float CELL_SIZE = 2f;
 
     private NativeParallelMultiHashMap<int2, float> cells;
     private JobHandle                               readerHandle;
@@ -61,8 +60,8 @@ public partial class CorpseCellSystem : SystemBase
 
             float3 position = transform.ValueRO.Position;
             int2 cell = new int2(
-                (int)math.floor(position.x / CELL_SIZE),
-                (int)math.floor(position.z / CELL_SIZE));
+                (int)math.floor(position.x / ConstGameData.World.CORPSE_CELL_SIZE_METRES),
+                (int)math.floor(position.z / ConstGameData.World.CORPSE_CELL_SIZE_METRES));
             cells.Add(cell, position.y);
         }
     }

@@ -51,7 +51,7 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(ActionType.Wander, actions[0].actionType);
             Assert.IsTrue(actions[0].hasTargetPosition);
             Assert.IsTrue(actions[0].isPlayerOrdered);
-            float3 expected = playerPosition + FormationSlots.RoundedSlotOffset(FormationSlot, FormationSlots.DefaultSpacing);
+            float3 expected = playerPosition + FormationSlots.RoundedSlotOffset(FormationSlot, ConstGameData.Minions.FORMATION_DEFAULT_SPACING_METRES);
             Assert.Less(math.distance(expected, actions[0].targetPosition), 0.001f);
         }
 

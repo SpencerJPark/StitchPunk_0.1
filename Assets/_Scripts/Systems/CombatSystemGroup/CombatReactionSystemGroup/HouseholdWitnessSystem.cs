@@ -31,14 +31,13 @@ public partial struct HouseholdWitnessSystem : ISystem
         attackFactionLookup = state.GetBufferLookup<AttackFaction>();
     }
 
-    private const float GrudgeHostilityCheckIntervalSeconds = 1f;
     private float secondsSinceGrudgeHostilityCheck;
 
     // A brain swap (zombify, a mob forming or disbanding) rebuilds AttackFaction from the unit library; a grudge outlives it.
     private void KeepGrudgeHoldersHostile(ref SystemState state)
     {
         secondsSinceGrudgeHostilityCheck += SystemAPI.Time.DeltaTime;
-        if (secondsSinceGrudgeHostilityCheck < GrudgeHostilityCheckIntervalSeconds)
+        if (secondsSinceGrudgeHostilityCheck < ConstGameData.Combat.GRUDGE_HOSTILITY_CHECK_INTERVAL_SECONDS)
         {
             return;
         }

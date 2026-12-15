@@ -5,7 +5,6 @@ public static class GrassTrampleWindow
 {
     // 128 m at 0.25 m a texel: wide enough that a trail walked in the far view is still there well behind the walker.
     public const int DefaultTexelsPerSide = 512;
-    public const float DefaultWindowSizeMetres = 128f;
 
     public static float TexelSizeMetres(float windowSizeMetres, int texelsPerSide)
     {

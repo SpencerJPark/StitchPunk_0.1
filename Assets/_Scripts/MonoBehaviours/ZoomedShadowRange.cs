@@ -7,13 +7,7 @@ using UnityEngine.Rendering.Universal;
 // The pipeline asset is shared (and saved in the Editor), so the original values are always written back by Restore.
 public class ZoomedShadowRange
 {
-    // The zoomed camera looks across the ground; the top of the screen is about this many focus-distances away.
-    private const float ShadowReachPerFocusDistance = 2.4f;
-    // Fraction of the focus distance that is still air above the nearest visible ground.
-    private const float EmptyAirFractionOfFocusDistance = 0.5f;
 
-    private const float TwoCascadesFromDistanceMultiple = 2f;
-    private const float OneCascadeFromDistanceMultiple = 5f;
 
     private UniversalRenderPipelineAsset capturedAsset;
     private int originalCascadeCount;
@@ -33,11 +27,11 @@ public class ZoomedShadowRange
             Capture(pipelineAsset);
         }
 
-        float wantedDistance = Mathf.Max(originalShadowDistance, cameraToFocusMetres * ShadowReachPerFocusDistance);
+        float wantedDistance = Mathf.Max(originalShadowDistance, cameraToFocusMetres * ConstGameData.Shadows.SHADOW_REACH_PER_FOCUS_DISTANCE);
         float shadowDistance = Mathf.Min(wantedDistance, Mathf.Max(originalShadowDistance, maximumShadowDistanceMetres));
         // Ramps in from zero as the distance grows past the original, so ground level keeps the authored cascades exactly.
         float pullBackAmount = Mathf.Clamp01((shadowDistance - originalShadowDistance) / originalShadowDistance);
-        float emptyAirFraction = Mathf.Clamp01(cameraToFocusMetres * EmptyAirFractionOfFocusDistance / shadowDistance) * pullBackAmount;
+        float emptyAirFraction = Mathf.Clamp01(cameraToFocusMetres * ConstGameData.Shadows.EMPTY_AIR_FRACTION_OF_FOCUS_DISTANCE / shadowDistance) * pullBackAmount;
 
         int wantedCascadeCount = CascadeCountForShadowDistance(originalCascadeCount, originalShadowDistance, shadowDistance);
         if (pipelineAsset.shadowCascadeCount != wantedCascadeCount)
@@ -80,9 +74,9 @@ public class ZoomedShadowRange
     {
         if (originalShadowDistance <= 0f)
             return originalCascadeCount;
-        if (shadowDistance < originalShadowDistance * TwoCascadesFromDistanceMultiple)
+        if (shadowDistance < originalShadowDistance * ConstGameData.Shadows.TWO_CASCADES_FROM_DISTANCE_MULTIPLE)
             return originalCascadeCount;
-        if (shadowDistance < originalShadowDistance * OneCascadeFromDistanceMultiple)
+        if (shadowDistance < originalShadowDistance * ConstGameData.Shadows.ONE_CASCADE_FROM_DISTANCE_MULTIPLE)
             return Mathf.Min(originalCascadeCount, 2);
         return 1;
     }

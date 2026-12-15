@@ -35,7 +35,7 @@ namespace StitchPunk.Tests
         [TestCase(CaravanCloseViewDistance)]
         public void CloseViewAtFocusKeepsEveryCardAtNaturalSize(float closeViewDistance)
         {
-            float reference = GroundPlantScale.ReferenceDistance(closeViewDistance, GroundPlantScale.MinimumReferenceDistanceMetres);
+            float reference = GroundPlantScale.ReferenceDistance(closeViewDistance, ConstGameData.Grass.GROUND_PLANT_MINIMUM_REFERENCE_DISTANCE_METRES);
             float distanceScale = GroundPlantScale.DistanceScale(closeViewDistance, reference, MaxScale);
             float zoomShare = GroundPlantScale.ZoomShare(0.12f, 0f);
             Assert.AreEqual(1f, GroundPlantScale.ShareKept(0.12f, 0f, distanceScale), Tolerance);

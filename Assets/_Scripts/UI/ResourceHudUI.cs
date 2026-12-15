@@ -6,7 +6,6 @@ using UnityEngine.UIElements;
 public class ResourceHudUI : MonoBehaviour
 {
     private const int LabelCount = 6;
-    private const float ShortfallTintSeconds = 1f;
 
     private static readonly ResourceType[] LabelResourceTypes = new ResourceType[LabelCount]
     {
@@ -110,7 +109,7 @@ public class ResourceHudUI : MonoBehaviour
             labels[tintedLabelIndex].style.color = CreamColor;
 
         tintedLabelIndex = shortfallIndex;
-        tintEndUnscaledTime = Time.unscaledTime + ShortfallTintSeconds;
+        tintEndUnscaledTime = Time.unscaledTime + ConstGameData.Hud.RESOURCE_SHORTFALL_TINT_SECONDS;
         labels[shortfallIndex].style.color = Color.red;
     }
 }

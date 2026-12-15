@@ -11,8 +11,6 @@ using Unity.Transforms;
 [UpdateBefore(typeof(CaravanCrewSystem))]
 public partial struct CaravanPopulationSystem : ISystem
 {
-    const float CheckIntervalSeconds = 2f;
-    const float WreckDays = 2f;
     const int CrewKindCount = 3;
 
     [BurstCompile]
@@ -46,7 +44,7 @@ public partial struct CaravanPopulationSystem : ISystem
             entityManager.SetComponentData(stateEntity, population);
             return;
         }
-        population.secondsUntilNextCheck = CheckIntervalSeconds;
+        population.secondsUntilNextCheck = ConstGameData.Caravan.POPULATION_CHECK_INTERVAL_SECONDS;
 
         TravellingCaravanSettings settings = SystemAPI.GetSingleton<TravellingCaravanSettings>();
         WorldClock worldClock = SystemAPI.GetSingleton<WorldClock>();
@@ -184,7 +182,7 @@ public partial struct CaravanPopulationSystem : ISystem
         if (!hasPlayer)
             return true;
         distance = math.distance(entityManager.GetComponentData<LocalTransform>(wagon).Position.xz, playerPosition.xz);
-        return distance >= CaravanPopulation.AwayFromPlayerMetres;
+        return distance >= ConstGameData.Caravan.POPULATION_AWAY_FROM_PLAYER_METRES;
     }
 
     static NativeArray<Entity> GatherWagons(EntityManager entityManager)
@@ -205,7 +203,7 @@ public partial struct CaravanPopulationSystem : ISystem
             TravellingCaravan caravan = entityManager.GetComponentData<TravellingCaravan>(wagon);
             if (caravan.phase != TravellingCaravanPhase.Abandoned)
                 continue;
-            if (caravan.phaseStartedWorldSeconds + WreckDays * worldClock.secondsPerDay >= worldClock.totalWorldSeconds)
+            if (caravan.phaseStartedWorldSeconds + ConstGameData.Caravan.POPULATION_WRECK_DAYS * worldClock.secondsPerDay >= worldClock.totalWorldSeconds)
                 continue;
             if (!IsUnseen(entityManager, wagon) || !IsAwayFromPlayer(entityManager, wagon, hasPlayer, playerPosition, out float distance))
                 continue;
@@ -253,7 +251,7 @@ public partial struct CaravanPopulationSystem : ISystem
             {
                 if (bays[bayIndex].occupant != Entity.Null)
                     continue;
-                if (hasPlayer && math.distance(bays[bayIndex].position.xz, playerPosition.xz) < CaravanPopulation.AwayFromPlayerMetres)
+                if (hasPlayer && math.distance(bays[bayIndex].position.xz, playerPosition.xz) < ConstGameData.Caravan.POPULATION_AWAY_FROM_PLAYER_METRES)
                     continue;
                 candidateZones.Add(zones[zoneIndex]);
                 candidateBays.Add(bayIndex);

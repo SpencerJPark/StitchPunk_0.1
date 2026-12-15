@@ -25,9 +25,6 @@ public partial struct IntoxicationSystem : ISystem
 [BurstCompile]
 public partial struct IntoxicationDecayJob : IJobEntity
 {
-    const float DecayPerSecond = 0.015f;
-    const float TipsyThreshold = 0.3f;
-    const float BrawlCooldownSeconds = 60f;
 
     public float deltaTime;
     public float elapsedTime;
@@ -42,11 +39,11 @@ public partial struct IntoxicationDecayJob : IJobEntity
         EnabledRefRW<Intoxication> intoxicationEnabled,
         ref EmoteState emoteState)
     {
-        intoxication.level = math.max(0f, intoxication.level - DecayPerSecond * deltaTime);
+        intoxication.level = math.max(0f, intoxication.level - ConstGameData.CrowdLife.INTOXICATION_DECAY_PER_SECOND * deltaTime);
 
         // The cooldown holds at full while brawling and counts down only after, so DrunkAwareness can't chain brawls (LH-D13).
         bool isBrawling = stateMachineLookup.TryGetComponent(entity, out StateMachine stateMachine) && stateMachine.action == ActionType.Brawl;
-        intoxication.brawlCooldown = isBrawling ? BrawlCooldownSeconds : math.max(0f, intoxication.brawlCooldown - deltaTime);
+        intoxication.brawlCooldown = isBrawling ? ConstGameData.CrowdLife.INTOXICATION_BRAWL_COOLDOWN_SECONDS : math.max(0f, intoxication.brawlCooldown - deltaTime);
 
         if (intoxication.level <= 0f)
         {
@@ -63,7 +60,7 @@ public partial struct IntoxicationDecayJob : IJobEntity
             return;
         }
 
-        if (intoxication.level > TipsyThreshold)
+        if (intoxication.level > ConstGameData.CrowdLife.TIPSY_INTOXICATION_THRESHOLD)
         {
             intoxication.nextDrunkEmoteIn -= deltaTime;
             if (intoxication.nextDrunkEmoteIn <= 0f)

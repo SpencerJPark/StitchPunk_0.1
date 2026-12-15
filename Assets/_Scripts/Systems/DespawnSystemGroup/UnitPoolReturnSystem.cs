@@ -13,7 +13,6 @@ public partial struct UnitPoolReturnSystem : ISystem
     // Units farther than this (world units) from the player are pooled.
     // Two chunks (~200 units) keeps nearby battles intact while trimming distant stragglers.
     // Tune upward if large battles at range are common.
-    private const float PoolReturnDistance = 200f;
 
     private ComponentLookup<SpawnedByMarker> spawnedByMarkerLookup;
     private ComponentLookup<Despawn> despawnLookup;
@@ -36,7 +35,7 @@ public partial struct UnitPoolReturnSystem : ISystem
             SystemAPI.GetSingletonEntity<Player>()).Position;
 
         EntityCommandBuffer ecb = new EntityCommandBuffer(Unity.Collections.Allocator.Temp);
-        float thresholdSq = PoolReturnDistance * PoolReturnDistance;
+        float thresholdSq = ConstGameData.Population.POOL_RETURN_DISTANCE_METRES * ConstGameData.Population.POOL_RETURN_DISTANCE_METRES;
 
         foreach ((RefRO<LocalTransform> transform, Entity entity) in
             SystemAPI.Query<RefRO<LocalTransform>>()

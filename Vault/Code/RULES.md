@@ -16,6 +16,7 @@ These rules apply to **every file** in `_Scripts/`. No exceptions.
   - Bad: `foreach (var e in query)` / `in Health c`
   - Good: `foreach (Entity unitEntity in query)` / `in Health unitHealth`
 - Names should read like documentation. If you have to add a comment to explain a variable, the variable name is wrong.
+- **Tuning numbers go in `ConstGameData`** (`Data/ConstGameData.cs`), under the nested class for their feature, never as a `const` at the top of a system. Structural constants (ids, masks, capacities, epsilons) stay local. See [[Data]].
 
 ## DOTS / ECS Patterns
 

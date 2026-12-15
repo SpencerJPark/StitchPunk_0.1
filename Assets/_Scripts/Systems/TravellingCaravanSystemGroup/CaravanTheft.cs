@@ -5,10 +5,6 @@ using Unity.Entities;
 // crew's answer to being robbed (TravellingCaravans_System.md, owner answers 1, 3 and 5).
 public static class CaravanTheft
 {
-    private const float RobbedThreatScore = 40f;
-    private const float RobbedReactionDelaySeconds = 0.3f;
-    // Far longer than a hit's 4 s: a robbed crew does not forget while the thief is still in sight.
-    private const float RobbedThreatSeconds = 25f;
 
     public static bool HasCargo(EntityManager entityManager, Entity caravanEntity)
     {
@@ -60,7 +56,7 @@ public static class CaravanTheft
             {
                 if (threats[threatIndex].attackerEntity != playerEntity) continue;
                 ThreatEntry known = threats[threatIndex];
-                known.staleTimer = RobbedThreatSeconds;
+                known.staleTimer = ConstGameData.Caravan.ROBBED_THREAT_SECONDS;
                 threats[threatIndex] = known;
                 alreadyKnowsThePlayer = true;
             }
@@ -68,9 +64,9 @@ public static class CaravanTheft
             threats.Add(new ThreatEntry
             {
                 attackerEntity = playerEntity,
-                threatScore = RobbedThreatScore,
-                reactionDelay = RobbedReactionDelaySeconds,
-                staleTimer = RobbedThreatSeconds,
+                threatScore = ConstGameData.Caravan.ROBBED_THREAT_SCORE,
+                reactionDelay = ConstGameData.Caravan.ROBBED_REACTION_DELAY_SECONDS,
+                staleTimer = ConstGameData.Caravan.ROBBED_THREAT_SECONDS,
             });
         }
         crewSlots.Dispose();

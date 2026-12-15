@@ -11,11 +11,6 @@ using Unity.Transforms;
 [BurstCompile]
 public partial struct WindUpPresentationSystem : ISystem
 {
-    public const float WIND_UP_FLASH_MAX = 0.55f;
-    public const float WIND_UP_SCALE_MAX = 1.10f;
-    public const float HURT_BLINK_HERTZ = 10f;
-    public const float HURT_BLINK_ALPHA = 0.55f;
-
     private ComponentLookup<BodyPartFlash> bodyPartFlashLookup;
     private ComponentLookup<LocalTransform> localTransformLookup;
     private ComponentLookup<Parent> parentLookup;
@@ -56,8 +51,8 @@ public partial struct WindUpPresentationSystem : ISystem
     public void OnUpdate(ref SystemState state)
     {
         float4 flashColor = new float4(1f, 1f, 1f, 1f);
-        float flashMaximum = WIND_UP_FLASH_MAX;
-        float scaleMaximum = WIND_UP_SCALE_MAX;
+        float flashMaximum = ConstGameData.Combat.WIND_UP_FLASH_MAX;
+        float scaleMaximum = ConstGameData.Combat.WIND_UP_SCALE_MAX;
         if (SystemAPI.TryGetSingleton<WindUpPresentationConfig>(out WindUpPresentationConfig config))
         {
             flashColor = config.flashColor;
@@ -136,8 +131,8 @@ public partial struct WindUpFlashJob : IJobEntity
         }
         if (hurtInvulnerableLookup.HasComponent(unitEntity) && hurtInvulnerableLookup.IsComponentEnabled(unitEntity))
         {
-            bool blinkOn = ((int)math.floor(elapsedTime * WindUpPresentationSystem.HURT_BLINK_HERTZ * 2.0)) % 2 == 0;
-            return blinkOn ? new float4(1f, 1f, 1f, WindUpPresentationSystem.HURT_BLINK_ALPHA) : float4.zero;
+            bool blinkOn = ((int)math.floor(elapsedTime * ConstGameData.Combat.HURT_BLINK_HERTZ * 2.0)) % 2 == 0;
+            return blinkOn ? new float4(1f, 1f, 1f, ConstGameData.Combat.HURT_BLINK_ALPHA) : float4.zero;
         }
 
         float4 windUpColor = float4.zero;

@@ -9,15 +9,11 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(TerrainStreamingSystemGroup))]
 public partial struct TerrainStreamingSystem : ISystem
 {
-    private const float TileSizeMetres = 100f;
 
     // The first pass loads the whole ring synchronously: units simulate from frame one and would fall through ground that is still streaming in.
     private bool initialLoadDone;
 
     // A caravan at 4x zoomed-out time scale outruns one async load per frame around its own tile, so tiles ahead of the focus load too.
-    private const float LOAD_AHEAD_SECONDS = 4f;
-    private const float MAX_LOAD_AHEAD_METRES = 150f;
-    private const float TELEPORT_METRES = 50f;
 
     private float3 previousFocusPosition;
     private bool hasPreviousFocusPosition;
@@ -54,20 +50,20 @@ public partial struct TerrainStreamingSystem : ISystem
         {
             float3 stepDelta = focusPosition - previousFocusPosition;
             stepDelta.y = 0f;
-            if (math.length(stepDelta) <= TELEPORT_METRES)
+            if (math.length(stepDelta) <= ConstGameData.World.STREAMING_TELEPORT_METRES)
                 focusVelocity = stepDelta / deltaTime;
         }
         previousFocusPosition = focusPosition;
         hasPreviousFocusPosition = true;
 
-        float3 leadOffset = focusVelocity * LOAD_AHEAD_SECONDS;
+        float3 leadOffset = focusVelocity * ConstGameData.World.STREAMING_LOAD_AHEAD_SECONDS;
         float leadDistance = math.length(leadOffset);
-        if (leadDistance > MAX_LOAD_AHEAD_METRES)
-            leadOffset *= MAX_LOAD_AHEAD_METRES / leadDistance;
+        if (leadDistance > ConstGameData.World.STREAMING_MAX_LOAD_AHEAD_METRES)
+            leadOffset *= ConstGameData.World.STREAMING_MAX_LOAD_AHEAD_METRES / leadDistance;
         float3 aheadPosition = focusPosition + leadOffset;
 
-        int2 focusTile = TerrainNavWindowMath.TileCoordinateOf(focusPosition, TileSizeMetres);
-        int2 aheadTile = TerrainNavWindowMath.TileCoordinateOf(aheadPosition, TileSizeMetres);
+        int2 focusTile = TerrainNavWindowMath.TileCoordinateOf(focusPosition, TerrainTileData.TileSizeMetres);
+        int2 aheadTile = TerrainNavWindowMath.TileCoordinateOf(aheadPosition, TerrainTileData.TileSizeMetres);
         TerrainStreamingSettings settings = SystemAPI.GetSingleton<TerrainStreamingSettings>();
         Entity settingsEntity = SystemAPI.GetSingletonEntity<TerrainStreamingSettings>();
         DynamicBuffer<TerrainTileEntry> entries = SystemAPI.GetBuffer<TerrainTileEntry>(settingsEntity);

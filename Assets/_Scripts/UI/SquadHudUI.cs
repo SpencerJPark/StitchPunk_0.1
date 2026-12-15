@@ -19,8 +19,6 @@ public class SquadHudUI : MonoBehaviour
     };
 
     private static readonly Color CreamColor = new Color(0.94f, 0.9f, 0.78f);
-    private const float InactiveAlpha = 0.35f;
-    private const float ActiveBorderWidth = 2f;
 
     [SerializeField] private UIDocument hudDocument;
 
@@ -125,10 +123,10 @@ public class SquadHudUI : MonoBehaviour
     private static void ApplyActiveStyle(VisualElement chip, int squadArrayIndex, bool isActive)
     {
         Color squadColor = SquadColors[squadArrayIndex];
-        squadColor.a = isActive ? 1f : InactiveAlpha;
+        squadColor.a = isActive ? 1f : ConstGameData.Hud.SQUAD_HUD_INACTIVE_ALPHA;
         chip.style.backgroundColor = squadColor;
 
-        float borderWidth = isActive ? ActiveBorderWidth : 0f;
+        float borderWidth = isActive ? ConstGameData.Hud.SQUAD_HUD_ACTIVE_BORDER_WIDTH_PIXELS : 0f;
         chip.style.borderTopWidth = borderWidth;
         chip.style.borderBottomWidth = borderWidth;
         chip.style.borderLeftWidth = borderWidth;

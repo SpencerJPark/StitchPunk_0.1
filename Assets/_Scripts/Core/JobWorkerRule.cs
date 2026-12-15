@@ -8,8 +8,6 @@ using UnityEngine;
 // A new platform or CPU kind is one more detector inside FastCoreCount, not a change to the rule.
 public static class JobWorkerRule
 {
-    public const int FewestWorkers = 2;
-    public const int MostWorkers = 8;
     private const string UnityWorkerCountSwitch = "-job-worker-count";
 
     public static string HowTheCountWasFound { get; private set; } = "not applied";
@@ -52,12 +50,12 @@ public static class JobWorkerRule
     public static int WorkerCountForFastCores(int fastCoreCount)
     {
         int coresLeftForWorkers = fastCoreCount > 2 ? fastCoreCount - 1 : fastCoreCount;
-        return Mathf.Clamp(coresLeftForWorkers, FewestWorkers, MostWorkers);
+        return Mathf.Clamp(coresLeftForWorkers, ConstGameData.Performance.JOB_FEWEST_WORKERS, ConstGameData.Performance.JOB_MOST_WORKERS);
     }
 
     public static int WorkerCountWhenDetectionFails(int logicalProcessorCount)
     {
-        return Mathf.Clamp(logicalProcessorCount - 1, FewestWorkers, MostWorkers);
+        return Mathf.Clamp(logicalProcessorCount - 1, ConstGameData.Performance.JOB_FEWEST_WORKERS, ConstGameData.Performance.JOB_MOST_WORKERS);
     }
 
     public static bool FastCoreCount(out int fastCoreCount, out string detectedBy)

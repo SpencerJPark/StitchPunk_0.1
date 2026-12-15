@@ -6,7 +6,7 @@ namespace StitchPunk.Tests
     [TestFixture]
     public sealed class GrassTrampleWindowTests
     {
-        private const float WindowSizeMetres = GrassTrampleWindow.DefaultWindowSizeMetres;
+        private const float WindowSizeMetres = ConstGameData.Grass.DEFAULT_WINDOW_SIZE_METRES;
         private const int TexelsPerSide = GrassTrampleWindow.DefaultTexelsPerSide;
         // 64 / 256 = 0.25 is a power of two, so every multiple of it is exact in float.
         private const float TexelSizeMetres = 0.25f;
@@ -39,19 +39,19 @@ namespace StitchPunk.Tests
             };
             foreach (float2 focus in foci)
             {
-                float2 farOrigin = GrassTrampleWindow.SnapOriginForFocus(focus, GrassTrampleLayers.FarWindowSizeMetres, GrassTrampleLayers.FarTexelsPerSide);
-                float2 closeOrigin = GrassTrampleWindow.SnapOriginForFocus(focus, GrassTrampleLayers.CloseWindowSizeMetres, GrassTrampleLayers.CloseTexelsPerSide);
+                float2 farOrigin = GrassTrampleWindow.SnapOriginForFocus(focus, ConstGameData.Grass.FAR_WINDOW_SIZE_METRES, GrassTrampleLayers.FarTexelsPerSide);
+                float2 closeOrigin = GrassTrampleWindow.SnapOriginForFocus(focus, ConstGameData.Grass.CLOSE_WINDOW_SIZE_METRES, GrassTrampleLayers.CloseTexelsPerSide);
 
                 Assert.AreEqual(math.round(farOrigin.x), farOrigin.x, 0f, "far x off 1 m grid for " + focus);
                 Assert.AreEqual(math.round(farOrigin.y), farOrigin.y, 0f, "far z off 1 m grid for " + focus);
-                Assert.IsTrue(GrassTrampleWindow.ContainsWorld(focus, farOrigin, GrassTrampleLayers.FarWindowSizeMetres), "far window lost focus " + focus);
+                Assert.IsTrue(GrassTrampleWindow.ContainsWorld(focus, farOrigin, ConstGameData.Grass.FAR_WINDOW_SIZE_METRES), "far window lost focus " + focus);
 
                 float2 closeOriginInTexels = closeOrigin / 0.25f;
                 Assert.AreEqual(math.round(closeOriginInTexels.x), closeOriginInTexels.x, 0f, "close x off 0.25 m grid for " + focus);
                 Assert.AreEqual(math.round(closeOriginInTexels.y), closeOriginInTexels.y, 0f, "close z off 0.25 m grid for " + focus);
 
-                float2 closeMax = closeOrigin + GrassTrampleLayers.CloseWindowSizeMetres;
-                float2 farMax = farOrigin + GrassTrampleLayers.FarWindowSizeMetres;
+                float2 closeMax = closeOrigin + ConstGameData.Grass.CLOSE_WINDOW_SIZE_METRES;
+                float2 farMax = farOrigin + ConstGameData.Grass.FAR_WINDOW_SIZE_METRES;
                 Assert.IsTrue(math.all(closeOrigin >= farOrigin), "close min outside far for " + focus);
                 Assert.IsTrue(math.all(closeMax <= farMax), "close max outside far for " + focus);
             }
@@ -60,10 +60,10 @@ namespace StitchPunk.Tests
         [Test]
         public void CloseMaskWeightFadesFromZeroOnTheEdgeToOneInsideTheBand()
         {
-            float closeSize = GrassTrampleLayers.CloseWindowSizeMetres;
+            float closeSize = ConstGameData.Grass.CLOSE_WINDOW_SIZE_METRES;
             float2 origin = new float2(100f, -50f);
             float2 centre = origin + closeSize * 0.5f;
-            float halfBandMetres = GrassTrampleLayers.CloseEdgeBandShare * 0.5f * closeSize;
+            float halfBandMetres = ConstGameData.Grass.CLOSE_EDGE_BAND_SHARE * 0.5f * closeSize;
 
             Assert.AreEqual(1f, GrassTrampleLayers.CloseMaskWeight(centre, origin, closeSize), 1e-6f);
             Assert.AreEqual(0f, GrassTrampleLayers.CloseMaskWeight(new float2(origin.x, centre.y), origin, closeSize), 1e-6f);
@@ -89,8 +89,8 @@ namespace StitchPunk.Tests
         [Test]
         public void MinimumStampRadiusIsOneAndAHalfTexels()
         {
-            Assert.AreEqual(1.5f, GrassTrampleLayers.MinimumStampRadiusMetres(GrassTrampleLayers.FarWindowSizeMetres, GrassTrampleLayers.FarTexelsPerSide), 1e-6f);
-            Assert.AreEqual(0.375f, GrassTrampleLayers.MinimumStampRadiusMetres(GrassTrampleLayers.CloseWindowSizeMetres, GrassTrampleLayers.CloseTexelsPerSide), 1e-6f);
+            Assert.AreEqual(1.5f, GrassTrampleLayers.MinimumStampRadiusMetres(ConstGameData.Grass.FAR_WINDOW_SIZE_METRES, GrassTrampleLayers.FarTexelsPerSide), 1e-6f);
+            Assert.AreEqual(0.375f, GrassTrampleLayers.MinimumStampRadiusMetres(ConstGameData.Grass.CLOSE_WINDOW_SIZE_METRES, GrassTrampleLayers.CloseTexelsPerSide), 1e-6f);
         }
 
         [Test]

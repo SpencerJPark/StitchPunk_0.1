@@ -12,12 +12,6 @@ using UnityEngine;
 [UpdateAfter(typeof(CaravanLinkSystem))]
 public partial struct CaravanTakeoverSystem : ISystem
 {
-    // The player's Target only says "this is the nearest thing": the reins are within this reach of the wagon's side.
-    private const float TakeoverReachMetres = 6f;
-    // A wagon left to the player this close wins the press over whatever else is nearest: a robbed crew crowd the thief,
-    // and the press would otherwise land on one of them.
-    private const float AbandonedWagonWinsThePressMetres = 4.5f;
-
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
@@ -54,7 +48,7 @@ public partial struct CaravanTakeoverSystem : ISystem
             if (targetEntity == Entity.Null) continue;
 
             LocalTransform caravanTransform = SystemAPI.GetComponent<LocalTransform>(targetEntity);
-            if (math.distance(playerPosition.xz, caravanTransform.Position.xz) > TakeoverReachMetres) continue;
+            if (math.distance(playerPosition.xz, caravanTransform.Position.xz) > ConstGameData.CaravanDriving.TAKEOVER_REACH_METRES) continue;
 
             // Consumed even when refused, so the press does nothing else this frame.
             onInteractPlayerInputEnabled.ValueRW = false;
@@ -100,7 +94,7 @@ public partial struct CaravanTakeoverSystem : ISystem
     private Entity NearestAbandonedWagonInReach(ref SystemState state, float3 playerPosition)
     {
         Entity nearestWagon = Entity.Null;
-        float nearestMetres = AbandonedWagonWinsThePressMetres;
+        float nearestMetres = ConstGameData.CaravanDriving.TAKEOVER_ABANDONED_WAGON_WINS_PRESS_METRES;
         foreach ((RefRO<TravellingCaravan> travellingCaravan, RefRO<LocalTransform> wagonTransform, Entity wagonEntity)
                  in SystemAPI.Query<RefRO<TravellingCaravan>, RefRO<LocalTransform>>().WithEntityAccess())
         {

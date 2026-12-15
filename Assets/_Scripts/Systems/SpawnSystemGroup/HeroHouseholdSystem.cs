@@ -9,7 +9,6 @@ using Unity.Mathematics;
 [BurstCompile]
 public partial struct HeroHouseholdSystem : ISystem
 {
-    private const float PassIntervalSeconds = 1f;
     // Written to vacantSinceWorldDay while Occupied: the household has not yet had a full pass to arrive.
     private const float JustMovedInMarker = -1f;
 
@@ -60,7 +59,7 @@ public partial struct HeroHouseholdSystem : ISystem
     public void OnUpdate(ref SystemState state)
     {
         secondsSinceLastPass += SystemAPI.Time.DeltaTime;
-        if (secondsSinceLastPass < PassIntervalSeconds)
+        if (secondsSinceLastPass < ConstGameData.Population.HERO_HOUSEHOLD_PASS_INTERVAL_SECONDS)
         {
             return;
         }

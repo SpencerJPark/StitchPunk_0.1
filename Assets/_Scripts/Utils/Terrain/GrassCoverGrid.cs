@@ -5,7 +5,7 @@ using Unity.Mathematics;
 
 public static class GrassCoverGrid
 {
-    private const float TileSizeMetres = 100f;
+    private const float TileSizeMetres = TerrainTileData.TileSizeMetres;
 
     // Tile slot i owns bytes [i * GrassCoverByteCount, (i + 1) * GrassCoverByteCount) of coverCells.
     public static byte LayerOf(byte layerByte)

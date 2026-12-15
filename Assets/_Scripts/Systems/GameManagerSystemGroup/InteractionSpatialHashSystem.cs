@@ -9,7 +9,6 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(GameManagerSystemGroup))]
 public partial struct InteractionSpatialHashSystem : ISystem
 {
-    public const float CELL_SIZE = 20f;
 
     public void OnCreate(ref SystemState state)
     {
@@ -66,8 +65,8 @@ public partial struct InteractionSpatialHashSystem : ISystem
     }
 
     public static int2 GetCell(float3 position) => new int2(
-        (int)math.floor(position.x / CELL_SIZE),
-        (int)math.floor(position.z / CELL_SIZE));
+        (int)math.floor(position.x / ConstGameData.World.INTERACTION_HASH_CELL_SIZE_METRES),
+        (int)math.floor(position.z / ConstGameData.World.INTERACTION_HASH_CELL_SIZE_METRES));
 }
 
 [BurstCompile]

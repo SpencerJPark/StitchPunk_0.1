@@ -13,8 +13,6 @@ using Unity.Transforms;
 [UpdateAfter(typeof(DeathSystem))]
 public partial struct FakeRagdollDeathSystem : ISystem
 {
-    private const float CORPSE_LIE_SECONDS = 1.5f;
-
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
@@ -53,7 +51,7 @@ public partial struct FakeRagdollDeathSystem : ISystem
                 launchDirection.z * health.killLaunchForceX) * ragdollForce;
 
             FakeRagdoll fakeRagdoll = SystemAPI.GetComponent<FakeRagdoll>(unitEntity);
-            FakeRagdollControl.Knock(ref fakeRagdoll, unitPosition, launchVelocity, CORPSE_LIE_SECONDS, false);
+            FakeRagdollControl.Knock(ref fakeRagdoll, unitPosition, launchVelocity, ConstGameData.Combat.CORPSE_LIE_SECONDS, false);
             // A killing blow with no launch at all still tips over the way it was hit.
             if (math.lengthsq(launchVelocity.xz) < 0.0001f) fakeRagdoll.fallDirection = launchDirection;
             SystemAPI.SetComponent(unitEntity, fakeRagdoll);

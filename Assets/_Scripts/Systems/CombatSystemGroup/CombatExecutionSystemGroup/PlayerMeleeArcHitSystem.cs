@@ -14,7 +14,6 @@ using Unity.Transforms;
 [UpdateBefore(typeof(AttackRequestSystem))]
 public partial struct PlayerMeleeArcHitSystem : ISystem
 {
-    private const float DEFAULT_ARC_HALF_ANGLE_DEGREES = 70f;
 
     private EntityQuery arcCandidateQuery;
     private ComponentLookup<Dead>              deadLookup;
@@ -83,7 +82,7 @@ public partial struct PlayerMeleeArcHitSystem : ISystem
                 continue;
             }
 
-            float halfAngleDegrees = DEFAULT_ARC_HALF_ANGLE_DEGREES;
+            float halfAngleDegrees = ConstGameData.Player.MELEE_DEFAULT_ARC_HALF_ANGLE_DEGREES;
             if (combatSettingsLookup.TryGetComponent(playerEntity, out PlayerCombatSettings combatSettings)
                 && combatSettings.swordArcHalfAngleDegrees > 0f)
                 halfAngleDegrees = combatSettings.swordArcHalfAngleDegrees;

@@ -8,8 +8,6 @@ public class TradeOrdersHudUI : MonoBehaviour
 {
     private static readonly Color CreamColor = new Color(0.94f, 0.9f, 0.78f);
     private static readonly Color DueTodayColor = new Color(1f, 0.35f, 0.3f);
-    private const float BlinkSeconds = 0.5f;
-    private const float ToastSeconds = 4f;
 
     [SerializeField] private UIDocument hudDocument;
     [SerializeField] private ClientLibrarySO library;
@@ -120,7 +118,7 @@ public class TradeOrdersHudUI : MonoBehaviour
         bool unreadLetterWaiting = PerchedPigeonExists(entityManager);
         bool needsAttention = mailWaiting || unreadLetterWaiting;
         letterButton.text = mailWaiting ? "Mail (new)" : unreadLetterWaiting ? "Letter (new)" : "Letter";
-        letterButton.style.color = needsAttention && Mathf.FloorToInt(Time.unscaledTime / BlinkSeconds) % 2 == 0
+        letterButton.style.color = needsAttention && Mathf.FloorToInt(Time.unscaledTime / ConstGameData.Hud.TRADE_ORDERS_BLINK_SECONDS) % 2 == 0
             ? DueTodayColor
             : new StyleColor(StyleKeyword.Null);
 
@@ -159,7 +157,7 @@ public class TradeOrdersHudUI : MonoBehaviour
             {
                 toastLabel.text = text;
                 toastLabel.style.display = DisplayStyle.Flex;
-                toastHideUnscaledTime = Time.unscaledTime + ToastSeconds;
+                toastHideUnscaledTime = Time.unscaledTime + ConstGameData.Hud.TRADE_ORDERS_TOAST_SECONDS;
             }
         }
 

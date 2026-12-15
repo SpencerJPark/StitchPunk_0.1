@@ -3,8 +3,6 @@ using Unity.Mathematics;
 // Pure maths of the coat menu (CoatMenu_System.md), kept free of Unity objects so it tests without a World.
 public static class CoatMenuMath
 {
-    public const int CurrencyAtWhichThePurseIsFull = 500;
-
     public static float TimeScaleForOpenProgress(float openProgress01)
     {
         if (openProgress01 <= 0f)
@@ -24,11 +22,11 @@ public static class CoatMenuMath
         {
             return 0f;
         }
-        if (currency >= CurrencyAtWhichThePurseIsFull)
+        if (currency >= ConstGameData.CameraView.COAT_MENU_CURRENCY_AT_WHICH_PURSE_IS_FULL)
         {
             return 1f;
         }
-        float linearFullness01 = (float)currency / CurrencyAtWhichThePurseIsFull;
+        float linearFullness01 = (float)currency / ConstGameData.CameraView.COAT_MENU_CURRENCY_AT_WHICH_PURSE_IS_FULL;
         return math.smoothstep(0f, 1f, linearFullness01);
     }
 

@@ -185,9 +185,6 @@ public struct BudgetAndSortJob : IJob
 [BurstCompile]
 public partial struct PresentEmoteSlotsJob : IJobEntity
 {
-    const float WorldSize = 0.6f;
-    const float PopInSeconds = 0.15f;
-    const float FadeOutSeconds = 0.3f;
 
     [ReadOnly] public NativeArray<EmoteCandidate> candidates;
     [ReadOnly] public NativeReference<int> emoteBudget;
@@ -221,8 +218,8 @@ public partial struct PresentEmoteSlotsJob : IJobEntity
 
         localTransform.Position = candidate.headPosition;
         localTransform.Rotation = facingRotation;
-        localTransform.Scale = WorldSize * math.smoothstep(0f, PopInSeconds, slot.shownFor);
+        localTransform.Scale = ConstGameData.CrowdLife.EMOTE_WORLD_SIZE_METRES * math.smoothstep(0f, ConstGameData.CrowdLife.EMOTE_POP_IN_SECONDS, slot.shownFor);
         materialMeshInfo.Material = MaterialMeshInfo.ArrayIndexToStaticIndex((int)candidate.icon - 1 + firstIconMaterialIndex);
-        baseColor.Value = new float4(1f, 1f, 1f, math.saturate(candidate.remaining / FadeOutSeconds));
+        baseColor.Value = new float4(1f, 1f, 1f, math.saturate(candidate.remaining / ConstGameData.CrowdLife.EMOTE_FADE_OUT_SECONDS));
     }
 }

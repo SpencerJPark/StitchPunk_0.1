@@ -266,7 +266,7 @@ namespace StitchPunk.Editor.ContentAuthoring
             if (worldAuthoring.seaOnNorthEdge) seaEdges |= TerrainWorldEdges.North;
             byte horizonEdge = worldAuthoring.horizonOnNorthEdge ? TerrainWorldEdges.North : (byte)0;
             safeLand = CaravanWorldEdgeGuard.SafeLandRect(landMin, landMax, seaEdges, horizonEdge,
-                CaravanWorldEdgeGuard.BigWorldCoastWidthMetres, CaravanWorldEdgeGuard.BigWorldRidgeDepthMetres, CaravanWorldEdgeGuard.ZoneClearOfEdgeMetres);
+                CaravanWorldEdgeGuard.BigWorldCoastWidthMetres, CaravanWorldEdgeGuard.BigWorldRidgeDepthMetres, ConstGameData.CaravanDriving.ZONE_CLEAR_OF_EDGE_METRES);
             return true;
         }
 

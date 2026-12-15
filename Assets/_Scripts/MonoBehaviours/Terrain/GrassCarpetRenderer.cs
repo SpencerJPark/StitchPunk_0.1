@@ -11,10 +11,6 @@ using UnityEngine.Rendering;
 [ExecuteAlways]
 public class GrassCarpetRenderer : MonoBehaviour
 {
-    const float InputCheckIntervalSeconds = 0.5f;
-    const int MaxJobsStartedPerFrame = 2;
-    // The ring grows several times over while the camera pulls back; at the normal rate it took five seconds to fill.
-    const int MaxJobsStartedPerFrameWhileZoomingOut = 10;
     const int MaxVerticesPerMesh = 65535;
     const string GrassShaderName = "Painted/Grass";
 
@@ -41,7 +37,6 @@ public class GrassCarpetRenderer : MonoBehaviour
     static readonly int ToneFarPatchScaleId = Shader.PropertyToID("_StitchGrassToneFarPatchScale");
     static readonly int FarViewMeshId = Shader.PropertyToID("_FarViewMesh");
     static readonly int FarViewShareOfPresenceId = Shader.PropertyToID("_FarViewShareOfPresence");
-    const float FarViewTileSizeMetres = 100f;
     static readonly int DollhouseViewerPositionId = Shader.PropertyToID("_DollhouseViewerPosition");
     static readonly int DollhousePlayerPositionId = Shader.PropertyToID("_DollhousePlayerPosition");
     static readonly int DollhouseRadiusId = Shader.PropertyToID("_DollhouseRadius");
@@ -56,7 +51,7 @@ public class GrassCarpetRenderer : MonoBehaviour
     [Tooltip("Far view cover: 1 = the plants cover the same ground zoomed out as close up; the cards left grow to hold it.")]
     [Range(0.25f, 2f)] public float farViewCoverage = 1f;
     [Tooltip("Smallest distance the distance rule measures against. On foot the camera is nearer than this, so nothing changes there; a wider close view (the caravan) uses its own distance.")]
-    [Min(1f)] public float minimumReferenceDistanceMetres = GroundPlantScale.MinimumReferenceDistanceMetres;
+    [Min(1f)] public float minimumReferenceDistanceMetres = ConstGameData.Grass.GROUND_PLANT_MINIMUM_REFERENCE_DISTANCE_METRES;
     [Min(1f)] public float maxDistanceScale = 3f;
     [Tooltip("Ground height the view rays are intersected with to find the camera's focus and footprint.")]
     public float groundPlaneHeightMetres = 0f;
@@ -90,8 +85,6 @@ public class GrassCarpetRenderer : MonoBehaviour
     Vector3 zoomOutCloseViewCameraPosition;
     bool zoomOutInProgress;
     float zoomOutMixReachedZeroTime;
-    const float ZoomOutReturnTimeoutSeconds = 3f;
-    const float ZoomOutReturnedDistanceTolerance = 1.15f;
 
     class GrassChunk
     {
@@ -191,8 +184,6 @@ public class GrassCarpetRenderer : MonoBehaviour
     bool hasBuiltPlacementGrid;
     float builtGridCardsPerSquareMetre;
     int builtPlacementSeed;
-    // Wheat cards snap onto rows, so a card can sit a little outside its chunk's square.
-    const float ChunkTileDependencyMarginMetres = 2f;
     // Measurement switch: true restores the old behaviour (every chunk refills whenever a tile loads or unloads).
     public static bool RefillEveryChunkWhenTilesChange;
     public static int ChunksKeptAtLastRebuild { get; private set; }
@@ -299,7 +290,7 @@ public class GrassCarpetRenderer : MonoBehaviour
         float now = Time.realtimeSinceStartup;
         if (now >= nextInputCheckTime)
         {
-            nextInputCheckTime = now + InputCheckIntervalSeconds;
+            nextInputCheckTime = now + ConstGameData.Grass.INPUT_CHECK_INTERVAL_SECONDS;
             RefreshIfInputsChanged();
         }
 
@@ -391,7 +382,7 @@ public class GrassCarpetRenderer : MonoBehaviour
     void ScheduleChunkJobs()
     {
         int startedThisFrame = 0;
-        int maxJobsStartedThisFrame = zoomOutInProgress ? MaxJobsStartedPerFrameWhileZoomingOut : MaxJobsStartedPerFrame;
+        int maxJobsStartedThisFrame = zoomOutInProgress ? ConstGameData.Grass.MAX_JOBS_STARTED_PER_FRAME_WHILE_ZOOMING_OUT : ConstGameData.Grass.MAX_JOBS_STARTED_PER_FRAME;
         for (int index = 0; index < wantedChunks.Count && startedThisFrame < maxJobsStartedThisFrame; index++)
         {
             int2 coordinate = wantedChunks[index].chunk;
@@ -534,8 +525,8 @@ public class GrassCarpetRenderer : MonoBehaviour
             plantRollLimit[plantId] = cover.EffectiveFarViewPresence * farViewMeshShareOfPresence;
         }
 
-        float2 tileMin = new float2(tileCoordinate.x, tileCoordinate.y) * FarViewTileSizeMetres - FarViewTileSizeMetres * 0.5f;
-        float2 tileMax = tileMin + FarViewTileSizeMetres;
+        float2 tileMin = new float2(tileCoordinate.x, tileCoordinate.y) * TerrainTileData.TileSizeMetres - TerrainTileData.TileSizeMetres * 0.5f;
+        float2 tileMax = tileMin + TerrainTileData.TileSizeMetres;
         int2 firstChunk = GrassCardPlacement.ChunkCoordinateOf(tileMin);
         int2 lastChunk = GrassCardPlacement.ChunkCoordinateOf(tileMax - 0.001f);
 
@@ -665,8 +656,8 @@ public class GrassCarpetRenderer : MonoBehaviour
             return;
         }
         if (!zoomOutInProgress) return;
-        bool cameraIsHome = zoomOutExtraDistanceMetres <= closeViewCameraOffsetFromFocus.magnitude * (ZoomOutReturnedDistanceTolerance - 1f);
-        bool timedOut = Time.unscaledTime - zoomOutMixReachedZeroTime > ZoomOutReturnTimeoutSeconds;
+        bool cameraIsHome = zoomOutExtraDistanceMetres <= closeViewCameraOffsetFromFocus.magnitude * (ConstGameData.Grass.ZOOM_OUT_RETURNED_DISTANCE_TOLERANCE - 1f);
+        bool timedOut = Time.unscaledTime - zoomOutMixReachedZeroTime > ConstGameData.Grass.ZOOM_OUT_RETURN_TIMEOUT_SECONDS;
         if (cameraIsHome || timedOut) zoomOutInProgress = false;
     }
 
@@ -1172,8 +1163,8 @@ public class GrassCarpetRenderer : MonoBehaviour
 
     bool ChunkTouchesChangedTile(int2 chunkCoordinate)
     {
-        float2 chunkMin = (float2)chunkCoordinate * GrassCardPlacement.ChunkSizeMetres - ChunkTileDependencyMarginMetres;
-        float2 chunkMax = chunkMin + GrassCardPlacement.ChunkSizeMetres + 2f * ChunkTileDependencyMarginMetres;
+        float2 chunkMin = (float2)chunkCoordinate * GrassCardPlacement.ChunkSizeMetres - ConstGameData.Grass.CHUNK_TILE_DEPENDENCY_MARGIN_METRES;
+        float2 chunkMax = chunkMin + GrassCardPlacement.ChunkSizeMetres + 2f * ConstGameData.Grass.CHUNK_TILE_DEPENDENCY_MARGIN_METRES;
         int2 firstTile = TerrainNavWindowMath.TileCoordinateOf(new float3(chunkMin.x, 0f, chunkMin.y), TerrainTileData.TileSizeMetres);
         int2 lastTile = TerrainNavWindowMath.TileCoordinateOf(new float3(chunkMax.x, 0f, chunkMax.y), TerrainTileData.TileSizeMetres);
         for (int tileY = firstTile.y; tileY <= lastTile.y; tileY++)
@@ -1389,7 +1380,7 @@ public class GrassCarpetRenderer : MonoBehaviour
     void TearDown()
     {
         Shader.SetGlobalVector(ZoomOutId, Vector4.zero);
-        Shader.SetGlobalVector(DistanceRuleId, new Vector4(GroundPlantScale.MinimumReferenceDistanceMetres, 120f, 1f, 3f));
+        Shader.SetGlobalVector(DistanceRuleId, new Vector4(ConstGameData.Grass.GROUND_PLANT_MINIMUM_REFERENCE_DISTANCE_METRES, 120f, 1f, 3f));
         Shader.SetGlobalVector(CloseViewCameraId, Vector4.zero);
         Shader.SetGlobalFloat(DollhouseRadiusId, 0f);
         dollhouseGrassShown01 = 1f;

@@ -71,7 +71,6 @@ public partial struct MobSteeringSystem : ISystem
     }
 
     // Same distance at which MovementCommands.RunApproach lets a mob member path on its own again.
-    private const float MembersCloseInAloneWithinMetres = 8f;
 
     // A horde's flow field only moves the members that ask to follow it, so every far member asks, for the same target (one shared field).
     private void SendFarMembersAlongTheSharedField(ref SystemState state, Entity districtEntity, float3 playerPosition)
@@ -83,7 +82,7 @@ public partial struct MobSteeringSystem : ISystem
         {
             if (mobMember.ValueRO.districtEntity != districtEntity)
                 continue;
-            if (math.distance(memberTransform.ValueRO.Position.xz, playerPosition.xz) <= MembersCloseInAloneWithinMetres)
+            if (math.distance(memberTransform.ValueRO.Position.xz, playerPosition.xz) <= ConstGameData.CrowdLife.MOB_MEMBERS_CLOSE_IN_ALONE_WITHIN_METRES)
                 continue;
             farMembers.Add(memberEntity);
         }

@@ -190,8 +190,6 @@ public partial struct CrowdReleaseJob : IJobEntity
 [WithNone(typeof(PinnedActive), typeof(PlayerUnitBrain), typeof(TerrainNavFocus), typeof(Dead), typeof(CutsceneActor), typeof(AbstractSimulation), typeof(Indoors), typeof(Parent))]
 public partial struct SimulationTierScanJob : IJobEntity
 {
-    private const float PromotionHoldSeconds = 10f;
-    private const uint FramesBetweenUnitChecks = 10;
 
     public Entity focusEntity;
     [ReadOnly] public ComponentLookup<LocalTransform> localTransformLookup;
@@ -219,7 +217,7 @@ public partial struct SimulationTierScanJob : IJobEntity
         {
             tierPromotionRequestEnabled.ValueRW = false;
             unitSimulationTier.lastPromotionReason = tierPromotionRequest.reason;
-            unitSimulationTier.promotionHoldSecondsRemaining = PromotionHoldSeconds;
+            unitSimulationTier.promotionHoldSecondsRemaining = ConstGameData.World.TIER_PROMOTION_HOLD_SECONDS;
         }
 
         float3 focusPosition = localTransformLookup[focusEntity].Position;
@@ -236,7 +234,7 @@ public partial struct SimulationTierScanJob : IJobEntity
             unitSimulationTier.wanted = SimulationTier.Full;
             unitSimulationTier.secondsWantedTierHasHeld = tierChangeDelaySeconds;
         }
-        else if ((uint)entity.Index % FramesBetweenUnitChecks == frameCounter % FramesBetweenUnitChecks)
+        else if ((uint)entity.Index % ConstGameData.World.UNIT_CHECK_FRAME_INTERVAL == frameCounter % ConstGameData.World.UNIT_CHECK_FRAME_INTERVAL)
         {
             SimulationTier wantedNow = SimulationTierRules.WantedTier(distanceMetres, unitSimulationTier.current,
                 scaledFullRadiusMetres, scaledPuppetRadiusMetres, dropRadiusMultiplier);
@@ -247,7 +245,7 @@ public partial struct SimulationTierScanJob : IJobEntity
             }
             else
             {
-                unitSimulationTier.secondsWantedTierHasHeld += deltaTime * FramesBetweenUnitChecks;
+                unitSimulationTier.secondsWantedTierHasHeld += deltaTime * ConstGameData.World.UNIT_CHECK_FRAME_INTERVAL;
             }
         }
 

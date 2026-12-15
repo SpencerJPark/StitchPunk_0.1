@@ -46,7 +46,7 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(AIPriorityTier.Critical, keepRange.priority);
             Assert.IsTrue(keepRange.hasTargetPosition);
             float3 targetPosition = testWorld.EntityManager.GetComponentData<LocalTransform>(target).Position;
-            float expectedRange = math.lerp(3f, 12f, RangedAttackAwarenessSystem.KEEP_RANGE_PREFERRED_FRACTION);
+            float expectedRange = math.lerp(3f, 12f, ConstGameData.AI.KEEP_RANGE_PREFERRED_FRACTION);
             Assert.AreEqual(expectedRange, math.distance(keepRange.targetPosition, targetPosition), 0.05f);
             Assert.Less(keepRange.targetPosition.x, targetPosition.x);
         }

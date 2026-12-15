@@ -77,17 +77,7 @@ public partial struct CrowdActivitySystem : ISystem
 [WithNone(typeof(AbstractSimulation), typeof(Dead))]
 public partial struct CrowdActivityJob : IJobEntity
 {
-    private const float MinimumLegMetres         = 3f;
-    private const float LegTimeoutSeconds        = 60f;
-    private const float ArrivalDistanceMetres    = 1f;
-    private const float ArrivalSlackMetres       = 0.5f;
-    private const float RestScaleMinimum         = 0.5f;
-    private const float RestScaleMaximum         = 1.5f;
-    private const int   WaypointCellRange        = 2;
     private const uint  EntityIndexSeedMultiplier = 747796405u;
-    private const float SpotStaySeconds          = 20f;
-    private const int   ScheduleSpotCellRange    = 2;
-    private const int   MaximumSpotCandidates    = 16;
 
     public float deltaTime;
     public uint  perFrameSeed;
@@ -156,7 +146,7 @@ public partial struct CrowdActivityJob : IJobEntity
                 }
 
                 float2 offsetToDestination = crowdAgent.destination.xz - localTransform.Position.xz;
-                bool   hasArrived          = math.length(offsetToDestination) <= ArrivalDistanceMetres + ArrivalSlackMetres;
+                bool   hasArrived          = math.length(offsetToDestination) <= ConstGameData.CrowdLife.ACTIVITY_ARRIVAL_DISTANCE_METRES + ConstGameData.CrowdLife.ACTIVITY_ARRIVAL_SLACK_METRES;
                 bool   legTimedOut         = crowdAgent.secondsUntilNextDecision <= 0f;
                 if (hasArrived && crowdAgent.spotId != 0)
                 {
@@ -167,7 +157,7 @@ public partial struct CrowdActivityJob : IJobEntity
                     crowdAgent.spotEntity               = Entity.Null;
                     crowdAgent.spotId                   = 0;
                     crowdAgent.activity                 = CrowdActivity.StandStill;
-                    crowdAgent.secondsUntilNextDecision = crowdDecisionIntervalSeconds * random.NextFloat(RestScaleMinimum, RestScaleMaximum);
+                    crowdAgent.secondsUntilNextDecision = crowdDecisionIntervalSeconds * random.NextFloat(ConstGameData.CrowdLife.ACTIVITY_REST_SCALE_MINIMUM, ConstGameData.CrowdLife.ACTIVITY_REST_SCALE_MAXIMUM);
                 }
                 break;
 
@@ -183,7 +173,7 @@ public partial struct CrowdActivityJob : IJobEntity
     {
         if (shepherdHordeEntity == Entity.Null)
         {
-            MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled, destination, ArrivalDistanceMetres);
+            MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled, destination, ConstGameData.CrowdLife.ACTIVITY_ARRIVAL_DISTANCE_METRES);
             return;
         }
 
@@ -206,7 +196,7 @@ public partial struct CrowdActivityJob : IJobEntity
                 crowdAgent.destination = spotPosition;
 
                 float2 offsetToSpot = spotPosition.xz - unitPosition.xz;
-                if (math.length(offsetToSpot) <= ArrivalDistanceMetres + ArrivalSlackMetres)
+                if (math.length(offsetToSpot) <= ConstGameData.CrowdLife.ACTIVITY_ARRIVAL_DISTANCE_METRES + ConstGameData.CrowdLife.ACTIVITY_ARRIVAL_SLACK_METRES)
                 {
                     BeginStandingAtSpot(ref crowdAgent);
                     return;
@@ -214,7 +204,7 @@ public partial struct CrowdActivityJob : IJobEntity
 
                 crowdAgent.activity                 = CrowdActivity.WalkToDestination;
                 crowdAgent.hasIssuedPathForThisLeg  = false;
-                crowdAgent.secondsUntilNextDecision = LegTimeoutSeconds;
+                crowdAgent.secondsUntilNextDecision = ConstGameData.CrowdLife.ACTIVITY_LEG_TIMEOUT_SECONDS;
                 return;
             }
         }
@@ -227,7 +217,7 @@ public partial struct CrowdActivityJob : IJobEntity
             crowdAgent.activity                 = CrowdActivity.WalkToDestination;
             crowdAgent.destination              = waypointPosition;
             crowdAgent.hasIssuedPathForThisLeg  = false;
-            crowdAgent.secondsUntilNextDecision = LegTimeoutSeconds;
+            crowdAgent.secondsUntilNextDecision = ConstGameData.CrowdLife.ACTIVITY_LEG_TIMEOUT_SECONDS;
         }
         else
         {
@@ -277,9 +267,9 @@ public partial struct CrowdActivityJob : IJobEntity
         FixedList128Bytes<Entity> candidates = default;
         int2 centerCell = InteractionSpatialHashSystem.GetCell(unitPosition);
 
-        for (int cellOffsetX = -ScheduleSpotCellRange; cellOffsetX <= ScheduleSpotCellRange; cellOffsetX++)
+        for (int cellOffsetX = -ConstGameData.CrowdLife.ACTIVITY_SCHEDULE_SPOT_CELL_RANGE; cellOffsetX <= ConstGameData.CrowdLife.ACTIVITY_SCHEDULE_SPOT_CELL_RANGE; cellOffsetX++)
         {
-            for (int cellOffsetZ = -ScheduleSpotCellRange; cellOffsetZ <= ScheduleSpotCellRange; cellOffsetZ++)
+            for (int cellOffsetZ = -ConstGameData.CrowdLife.ACTIVITY_SCHEDULE_SPOT_CELL_RANGE; cellOffsetZ <= ConstGameData.CrowdLife.ACTIVITY_SCHEDULE_SPOT_CELL_RANGE; cellOffsetZ++)
             {
                 SpatialScheduleKey key = new SpatialScheduleKey(centerCell + new int2(cellOffsetX, cellOffsetZ), block);
                 if (!scheduleSpotCells.TryGetFirstValue(key, out Entity candidate, out NativeParallelMultiHashMapIterator<SpatialScheduleKey> iterator))
@@ -287,7 +277,7 @@ public partial struct CrowdActivityJob : IJobEntity
 
                 do
                 {
-                    if (candidates.Length >= MaximumSpotCandidates) break;
+                    if (candidates.Length >= ConstGameData.CrowdLife.ACTIVITY_MAXIMUM_SPOT_CANDIDATES) break;
                     candidates.Add(candidate);
                 }
                 while (scheduleSpotCells.TryGetNextValue(out candidate, ref iterator));
@@ -314,7 +304,7 @@ public partial struct CrowdActivityJob : IJobEntity
     {
         bool isLongStay = interactionSpotLookup.TryGetComponent(crowdAgent.spotEntity, out InteractionSpot spot) && spot.isLongStay;
         crowdAgent.activity                 = CrowdActivity.StandAtSpot;
-        crowdAgent.secondsUntilNextDecision = isLongStay ? crowdDecisionIntervalSeconds : SpotStaySeconds;
+        crowdAgent.secondsUntilNextDecision = isLongStay ? crowdDecisionIntervalSeconds : ConstGameData.CrowdLife.ACTIVITY_SPOT_STAY_SECONDS;
     }
 
     private void StayAtSpotOrLeave(ref CrowdAgent crowdAgent, in Citizen citizen)
@@ -337,9 +327,9 @@ public partial struct CrowdActivityJob : IJobEntity
         FixedList512Bytes<float3> candidates = default;
         int2 centerCell = InteractionSpatialHashSystem.GetCell(unitPosition);
 
-        for (int cellOffsetX = -WaypointCellRange; cellOffsetX <= WaypointCellRange; cellOffsetX++)
+        for (int cellOffsetX = -ConstGameData.CrowdLife.ACTIVITY_WAYPOINT_CELL_RANGE; cellOffsetX <= ConstGameData.CrowdLife.ACTIVITY_WAYPOINT_CELL_RANGE; cellOffsetX++)
         {
-            for (int cellOffsetZ = -WaypointCellRange; cellOffsetZ <= WaypointCellRange; cellOffsetZ++)
+            for (int cellOffsetZ = -ConstGameData.CrowdLife.ACTIVITY_WAYPOINT_CELL_RANGE; cellOffsetZ <= ConstGameData.CrowdLife.ACTIVITY_WAYPOINT_CELL_RANGE; cellOffsetZ++)
             {
                 int2 targetCell = centerCell + new int2(cellOffsetX, cellOffsetZ);
                 if (!waypointCells.TryGetFirstValue(targetCell, out Entity waypoint, out NativeParallelMultiHashMapIterator<int2> iterator))
@@ -349,7 +339,7 @@ public partial struct CrowdActivityJob : IJobEntity
                 {
                     if (candidates.Length >= 16) break;
                     if (!transformLookup.TryGetComponent(waypoint, out LocalTransform waypointTransform)) continue;
-                    if (math.distance(unitPosition, waypointTransform.Position) <= MinimumLegMetres) continue;
+                    if (math.distance(unitPosition, waypointTransform.Position) <= ConstGameData.CrowdLife.ACTIVITY_MINIMUM_LEG_METRES) continue;
                     candidates.Add(waypointTransform.Position);
                 }
                 while (waypointCells.TryGetNextValue(out waypoint, ref iterator));

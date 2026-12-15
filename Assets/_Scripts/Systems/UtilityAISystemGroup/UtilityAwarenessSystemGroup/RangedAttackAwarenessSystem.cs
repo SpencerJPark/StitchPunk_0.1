@@ -17,16 +17,7 @@ public partial struct RangedAttackAwarenessSystem : ISystem
     public const int RANGED_ATTACK_PRIORITY = AIPriorityTier.Critical;
 
     public const int    KEEP_RANGE_PRIORITY               = AIPriorityTier.Critical;
-    public const float  KEEP_RANGE_PREFERRED_FRACTION     = 0.3f;
-    public const double KEEP_RANGE_COOLDOWN_SECONDS       = 4.0;
-    public const float  KEEP_RANGE_FAN_STEP_DEGREES       = 20f;
 
-    public const float LINE_OF_FIRE_CLEARANCE_METERS        = 0.3f;
-    public const float LINE_OF_FIRE_DISCIPLINE_THRESHOLD    = 0.35f;
-    public const float INTOXICATED_LEVEL_FOR_CARELESSNESS   = 0.5f;
-    public const float INTOXICATED_DISCIPLINE_PENALTY       = 0.5f;
-    public const float SIDE_STEP_METERS                     = 2.5f;
-    public const float SIDE_STEP_ALLY_COUNT_RADIUS_METERS   = 10f;
 
     private ComponentLookup<Item>            itemLookup;
     private UnitStateLookups unitStateLookups;
@@ -86,8 +77,8 @@ public partial struct RangedAttackAwarenessSystem : ISystem
     // Resourceful is the unit's fire discipline; a drunk is careless (H5-D11). Deterministic so the player can learn who shoots friends.
     public static float LineOfFireDiscipline(float resourcefulness, float intoxicationLevel)
     {
-        return intoxicationLevel > INTOXICATED_LEVEL_FOR_CARELESSNESS
-            ? resourcefulness - INTOXICATED_DISCIPLINE_PENALTY
+        return intoxicationLevel > ConstGameData.AI.RANGED_INTOXICATED_LEVEL_FOR_CARELESSNESS
+            ? resourcefulness - ConstGameData.AI.RANGED_INTOXICATED_DISCIPLINE_PENALTY
             : resourcefulness;
     }
 
@@ -102,7 +93,7 @@ public partial struct RangedAttackAwarenessSystem : ISystem
         if (alongShot <= 0f || alongShot >= 1f) return false;
 
         float2 closestPointOnShot = shotStart + shotDelta * alongShot;
-        float  clearance = ProjectileHitUtils.UNIT_HIT_RADIUS + LINE_OF_FIRE_CLEARANCE_METERS;
+        float  clearance = ConstGameData.Combat.PROJECTILE_UNIT_HIT_RADIUS_METRES + ConstGameData.AI.LINE_OF_FIRE_CLEARANCE_METRES;
         return math.distancesq(closestPointOnShot, point.xz) <= clearance * clearance;
     }
 }
@@ -175,7 +166,7 @@ public partial struct RangedAttackAwarenessJob : IJobEntity
             return;
 
         if (IsAllyInLineOfFire(self, transform.Position, targetTransform.Position, target)
-            && LineOfFireDisciplineOf(self) >= RangedAttackAwarenessSystem.LINE_OF_FIRE_DISCIPLINE_THRESHOLD)
+            && LineOfFireDisciplineOf(self) >= ConstGameData.AI.LINE_OF_FIRE_DISCIPLINE_THRESHOLD)
         {
             EmitSideStep(self, brain, transform, stateMachine, targetTransform, ref actions);
             return;
@@ -251,7 +242,7 @@ public partial struct RangedAttackAwarenessJob : IJobEntity
         float2 leftSide     = new float2(-towardTarget.y, towardTarget.x);
         float  sideSign     = CountAlliesOnSide(self, transform.Position, leftSide) <= CountAlliesOnSide(self, transform.Position, -leftSide) ? 1f : -1f;
 
-        float2 sideStepXZ  = transform.Position.xz + leftSide * sideSign * RangedAttackAwarenessSystem.SIDE_STEP_METERS;
+        float2 sideStepXZ  = transform.Position.xz + leftSide * sideSign * ConstGameData.AI.RANGED_SIDE_STEP_METRES;
         float3 destination = ClampToGuardLeash(self, new float3(sideStepXZ.x, transform.Position.y, sideStepXZ.y));
 
         actions.Add(new UtilityActions
@@ -263,7 +254,7 @@ public partial struct RangedAttackAwarenessJob : IJobEntity
             hasTargetPosition = true,
         });
 
-        cooldown.keepRangeReadyAtSeconds = elapsedTime + RangedAttackAwarenessSystem.KEEP_RANGE_COOLDOWN_SECONDS;
+        cooldown.keepRangeReadyAtSeconds = elapsedTime + ConstGameData.AI.KEEP_RANGE_COOLDOWN_SECONDS;
         tacticsCooldownLookup[self]      = cooldown;
     }
 
@@ -274,7 +265,7 @@ public partial struct RangedAttackAwarenessJob : IJobEntity
                 out NativeParallelMultiHashMapIterator<byte> allyIterator))
             return 0;
 
-        float radiusSquared = RangedAttackAwarenessSystem.SIDE_STEP_ALLY_COUNT_RADIUS_METERS * RangedAttackAwarenessSystem.SIDE_STEP_ALLY_COUNT_RADIUS_METERS;
+        float radiusSquared = ConstGameData.AI.RANGED_SIDE_STEP_ALLY_COUNT_RADIUS_METRES * ConstGameData.AI.RANGED_SIDE_STEP_ALLY_COUNT_RADIUS_METRES;
         int   allyCount = 0;
         do
         {
@@ -311,10 +302,10 @@ public partial struct RangedAttackAwarenessJob : IJobEntity
         away = awayLengthSq < 0.0001f ? new float3(0f, 0f, 1f) : away / math.sqrt(awayLengthSq);
 
         int    fanStep     = (int)(((uint)self.Index * 2654435761u) % 5u) - 2;
-        float  fanRadians  = math.radians(fanStep * RangedAttackAwarenessSystem.KEEP_RANGE_FAN_STEP_DEGREES);
+        float  fanRadians  = math.radians(fanStep * ConstGameData.AI.KEEP_RANGE_FAN_STEP_DEGREES);
         float3 rotatedAway = math.mul(quaternion.RotateY(fanRadians), away);
 
-        float  preferredRange = math.lerp(blob.aiRangedMinRange, blob.aiRangedMaxRange, RangedAttackAwarenessSystem.KEEP_RANGE_PREFERRED_FRACTION);
+        float  preferredRange = math.lerp(blob.aiRangedMinRange, blob.aiRangedMaxRange, ConstGameData.AI.KEEP_RANGE_PREFERRED_FRACTION);
         float3 destination    = targetTransform.Position + rotatedAway * preferredRange;
         destination.y         = transform.Position.y;
         destination           = ClampToGuardLeash(self, destination);
@@ -328,7 +319,7 @@ public partial struct RangedAttackAwarenessJob : IJobEntity
             hasTargetPosition = true,
         });
 
-        cooldown.keepRangeReadyAtSeconds = elapsedTime + RangedAttackAwarenessSystem.KEEP_RANGE_COOLDOWN_SECONDS;
+        cooldown.keepRangeReadyAtSeconds = elapsedTime + ConstGameData.AI.KEEP_RANGE_COOLDOWN_SECONDS;
         tacticsCooldownLookup[self]      = cooldown;
     }
 
@@ -340,7 +331,7 @@ public partial struct RangedAttackAwarenessJob : IJobEntity
         float3 anchorOffset = destination - guardPost.anchorPosition;
         anchorOffset.y      = 0f;
         float  anchorDistance = math.length(anchorOffset);
-        float  maxDistance    = guardPost.leashRadius * GuardPostAwarenessSystem.REENGAGE_LEASH_FRACTION;
+        float  maxDistance    = guardPost.leashRadius * ConstGameData.AI.GUARD_POST_REENGAGE_LEASH_FRACTION;
         if (anchorDistance <= maxDistance) return destination;
 
         float3 clamped = guardPost.anchorPosition + anchorOffset / anchorDistance * maxDistance;

@@ -24,10 +24,6 @@ public partial struct DrunkStumbleSystem : ISystem
 [BurstCompile]
 public partial struct DrunkStumbleJob : IJobEntity
 {
-    const float TipsyThreshold = 0.3f;
-    const float WobbleHertz = 0.7f;
-    const float WobbleAmplitudePerLevel = 0.6f;
-    const float SlowdownPerLevel = 0.35f;
 
     public float elapsedTime;
 
@@ -41,7 +37,7 @@ public partial struct DrunkStumbleJob : IJobEntity
         movement.targetPosition -= intoxication.appliedWobble;
         intoxication.appliedWobble = float3.zero;
 
-        if (intoxication.level <= TipsyThreshold)
+        if (intoxication.level <= ConstGameData.CrowdLife.TIPSY_INTOXICATION_THRESHOLD)
         {
             if (intoxication.baseMoveSpeed > 0f)
                 movement.moveSpeed = intoxication.baseMoveSpeed;
@@ -49,7 +45,7 @@ public partial struct DrunkStumbleJob : IJobEntity
         }
 
         if (intoxication.baseMoveSpeed > 0f)
-            movement.moveSpeed = intoxication.baseMoveSpeed * (1f - SlowdownPerLevel * intoxication.level);
+            movement.moveSpeed = intoxication.baseMoveSpeed * (1f - ConstGameData.CrowdLife.DRUNK_SLOWDOWN_PER_LEVEL * intoxication.level);
 
         if (!movement.isMoving)
             return;
@@ -61,8 +57,8 @@ public partial struct DrunkStumbleJob : IJobEntity
 
         float3 direction = math.normalize(toTarget);
         float3 perpendicular = new float3(-direction.z, 0f, direction.x);
-        float phase = elapsedTime * math.PI * 2f * WobbleHertz + entity.Index * 1.7f;
-        float3 wobble = perpendicular * (math.sin(phase) * WobbleAmplitudePerLevel * intoxication.level);
+        float phase = elapsedTime * math.PI * 2f * ConstGameData.CrowdLife.DRUNK_WOBBLE_HERTZ + entity.Index * 1.7f;
+        float3 wobble = perpendicular * (math.sin(phase) * ConstGameData.CrowdLife.DRUNK_WOBBLE_AMPLITUDE_PER_LEVEL * intoxication.level);
 
         movement.targetPosition += wobble;
         intoxication.appliedWobble = wobble;

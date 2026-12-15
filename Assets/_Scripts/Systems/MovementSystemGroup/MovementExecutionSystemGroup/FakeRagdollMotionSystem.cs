@@ -42,16 +42,6 @@ public partial struct FakeRagdollMotionSystem : ISystem
 [BurstCompile]
 public partial struct FakeRagdollMotionJob : IJobEntity
 {
-    private const float FALL_GRAVITY = 14f;
-    // Airborne topple rate; a short fling still lands flat because Lying finishes the turn.
-    private const float AIRBORNE_TOPPLE_DEGREES_PER_SECOND = 420f;
-    private const float LYING_SETTLE_DEGREES_PER_SECOND = 360f;
-    private const float STAND_UP_SECONDS = 0.45f;
-    // A flight that never lands (thrown off a ledge, no ground under it) still ends.
-    private const float MAXIMUM_FLIGHT_SECONDS = 3f;
-    // Toolkit ragdolls have no arc to land: give the solver this long before the lie timer starts.
-    private const float TOOLKIT_FLIGHT_SECONDS = 1.2f;
-
     public float deltaTime;
     [ReadOnly] public ComponentLookup<Dead> deadLookup;
     // Each unit only ever writes its own components through these.
@@ -70,14 +60,14 @@ public partial struct FakeRagdollMotionJob : IJobEntity
             case FakeRagdollPhase.Airborne:
                 if (fakeRagdoll.drivesToolkitRagdoll)
                 {
-                    if (fakeRagdoll.phaseSeconds >= TOOLKIT_FLIGHT_SECONDS) EnterPhase(ref fakeRagdoll, FakeRagdollPhase.Lying);
+                    if (fakeRagdoll.phaseSeconds >= ConstGameData.Combat.FAKE_RAGDOLL_TOOLKIT_FLIGHT_SECONDS) EnterPhase(ref fakeRagdoll, FakeRagdollPhase.Lying);
                     break;
                 }
-                fakeRagdoll.velocity.y -= FALL_GRAVITY * deltaTime;
+                fakeRagdoll.velocity.y -= ConstGameData.Combat.FAKE_RAGDOLL_FALL_GRAVITY_METRES_PER_SECOND_SQUARED * deltaTime;
                 fakeRagdoll.position += fakeRagdoll.velocity * deltaTime;
-                fakeRagdoll.toppleDegrees = math.min(90f, fakeRagdoll.toppleDegrees + AIRBORNE_TOPPLE_DEGREES_PER_SECOND * deltaTime);
+                fakeRagdoll.toppleDegrees = math.min(90f, fakeRagdoll.toppleDegrees + ConstGameData.Combat.FAKE_RAGDOLL_AIRBORNE_TOPPLE_DEGREES_PER_SECOND * deltaTime);
                 bool landed = fakeRagdoll.position.y <= fakeRagdoll.groundHeight && fakeRagdoll.velocity.y <= 0f;
-                if (landed || fakeRagdoll.phaseSeconds >= MAXIMUM_FLIGHT_SECONDS)
+                if (landed || fakeRagdoll.phaseSeconds >= ConstGameData.Combat.FAKE_RAGDOLL_MAXIMUM_FLIGHT_SECONDS)
                 {
                     fakeRagdoll.position.y = fakeRagdoll.groundHeight;
                     fakeRagdoll.velocity = float3.zero;
@@ -86,7 +76,7 @@ public partial struct FakeRagdollMotionJob : IJobEntity
                 break;
 
             case FakeRagdollPhase.Lying:
-                fakeRagdoll.toppleDegrees = math.min(90f, fakeRagdoll.toppleDegrees + LYING_SETTLE_DEGREES_PER_SECOND * deltaTime);
+                fakeRagdoll.toppleDegrees = math.min(90f, fakeRagdoll.toppleDegrees + ConstGameData.Combat.FAKE_RAGDOLL_LYING_SETTLE_DEGREES_PER_SECOND * deltaTime);
                 if (!isDead && fakeRagdoll.phaseSeconds >= fakeRagdoll.lieSeconds)
                 {
                     EnterPhase(ref fakeRagdoll, FakeRagdollPhase.StandingUp);
@@ -96,7 +86,7 @@ public partial struct FakeRagdollMotionJob : IJobEntity
                 break;
 
             case FakeRagdollPhase.StandingUp:
-                float standProgress = math.saturate(fakeRagdoll.phaseSeconds / STAND_UP_SECONDS);
+                float standProgress = math.saturate(fakeRagdoll.phaseSeconds / ConstGameData.Combat.FAKE_RAGDOLL_STAND_UP_SECONDS);
                 fakeRagdoll.toppleDegrees = 90f * (1f - standProgress * standProgress * (3f - 2f * standProgress));
                 if (standProgress >= 1f)
                 {

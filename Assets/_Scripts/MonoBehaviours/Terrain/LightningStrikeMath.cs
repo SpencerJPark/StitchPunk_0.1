@@ -14,19 +14,6 @@ public static class LightningStrikeMath
     public const int MaxForkCount = 3;
     public const int MaxPolylineCount = 1 + MaxForkCount;
     public const int MaxPointCount = MainChannelPointCount + MaxForkCount * ForkPointCount;
-    // Sideways kink as a fraction of the segment being split; the same at every level, so the channel is jagged at every zoom.
-    public const float ChannelRoughness = 0.35f;
-    // Kinks, lean and forks go mostly along the camera's sideways axis: an offset toward or away from the camera is invisible on screen.
-    public const float DepthOffsetFraction = 0.25f;
-    public const float SidewaysLeanFraction = 0.3f;
-    public const float MaxLeanFractionOfCloudHeight = 0.25f;
-    // Forks start low on the main channel so a camera framing the strike point sees them (owner look note 2026-12-15).
-    public const float ForkRootsWithinLowestFraction = 0.4f;
-    public const float FirstForkRootWithinLowestFraction = 0.25f;
-    public const float ForkMinLengthFractionOfCloudHeight = 0.04f;
-    public const float ForkMaxLengthFractionOfCloudHeight = 0.14f;
-    public const float ForkMinDownAngleDegrees = 25f;
-    public const float ForkMaxDownAngleDegrees = 60f;
 
     public static Vector3 StrikePointAroundFocus(Vector3 focusPosition, float radiusMetres, float angleRandom01, float distanceRandom01)
     {
@@ -63,12 +50,12 @@ public static class LightningStrikeMath
         Vector3[] points, int[] polylineFirstPoint, int[] polylinePointCount)
     {
         Vector3 sidewaysAxis = HorizontalUnitOrRight(screenSidewaysAxis);
-        float leanMetres = MaxLeanFractionOfCloudHeight * cloudHeightMetres * Mathf.Sqrt(random.NextFloat());
+        float leanMetres = ConstGameData.Weather.LIGHTNING_MAX_LEAN_FRACTION_OF_CLOUD_HEIGHT * cloudHeightMetres * Mathf.Sqrt(random.NextFloat());
         // Lean toward or away from the camera: a sideways lean tilts the channel across the screen, and sideways kinks then slide along it unseen.
         Vector3 depthAxis = Vector3.Cross(sidewaysAxis, Vector3.up);
-        Vector3 leanOffset = depthAxis * ((random.NextBool() ? 1f : -1f) * leanMetres) + sidewaysAxis * (random.NextFloat(-1f, 1f) * SidewaysLeanFraction * leanMetres);
+        Vector3 leanOffset = depthAxis * ((random.NextBool() ? 1f : -1f) * leanMetres) + sidewaysAxis * (random.NextFloat(-1f, 1f) * ConstGameData.Weather.LIGHTNING_SIDEWAYS_LEAN_FRACTION * leanMetres);
         Vector3 cloudPoint = groundPoint + Vector3.up * cloudHeightMetres + leanOffset;
-        FillJaggedPolyline(points, 0, MainChannelSubdivisionLevels, cloudPoint, groundPoint, ChannelRoughness, sidewaysAxis, ref random);
+        FillJaggedPolyline(points, 0, MainChannelSubdivisionLevels, cloudPoint, groundPoint, ConstGameData.Weather.LIGHTNING_CHANNEL_ROUGHNESS, sidewaysAxis, ref random);
         polylineFirstPoint[0] = 0;
         polylinePointCount[0] = MainChannelPointCount;
 
@@ -76,12 +63,12 @@ public static class LightningStrikeMath
         int nextFreePoint = MainChannelPointCount;
         for (int forkIndex = 0; forkIndex < forkCount; forkIndex++)
         {
-            float rootWithinLowestFraction = forkIndex == 0 ? FirstForkRootWithinLowestFraction : ForkRootsWithinLowestFraction;
+            float rootWithinLowestFraction = forkIndex == 0 ? ConstGameData.Weather.LIGHTNING_FIRST_FORK_ROOT_WITHIN_LOWEST_FRACTION : ConstGameData.Weather.LIGHTNING_FORK_ROOTS_WITHIN_LOWEST_FRACTION;
             int rootPointIndex = ForkRootPointIndex(MainChannelPointCount, rootWithinLowestFraction, random.NextFloat());
             Vector3 rootPoint = points[rootPointIndex];
-            float forkLengthMetres = random.NextFloat(ForkMinLengthFractionOfCloudHeight, ForkMaxLengthFractionOfCloudHeight) * cloudHeightMetres;
+            float forkLengthMetres = random.NextFloat(ConstGameData.Weather.LIGHTNING_FORK_MIN_LENGTH_FRACTION_OF_CLOUD_HEIGHT, ConstGameData.Weather.LIGHTNING_FORK_MAX_LENGTH_FRACTION_OF_CLOUD_HEIGHT) * cloudHeightMetres;
             Vector3 forkEndPoint = ForkEndPoint(rootPoint, groundPoint.y, forkLengthMetres, sidewaysAxis, random.NextFloat(), random.NextFloat());
-            FillJaggedPolyline(points, nextFreePoint, ForkSubdivisionLevels, rootPoint, forkEndPoint, ChannelRoughness, sidewaysAxis, ref random);
+            FillJaggedPolyline(points, nextFreePoint, ForkSubdivisionLevels, rootPoint, forkEndPoint, ConstGameData.Weather.LIGHTNING_CHANNEL_ROUGHNESS, sidewaysAxis, ref random);
             polylineFirstPoint[1 + forkIndex] = nextFreePoint;
             polylinePointCount[1 + forkIndex] = ForkPointCount;
             nextFreePoint += ForkPointCount;
@@ -128,9 +115,9 @@ public static class LightningStrikeMath
         Vector3 safeSidewaysAxis = HorizontalUnitOrRight(sidewaysAxis);
         Vector3 depthAxis = Vector3.Cross(safeSidewaysAxis, Vector3.up);
         float side = sideRandom01 < 0.5f ? -1f : 1f;
-        float depthLean = (Mathf.Abs(sideRandom01 - 0.5f) * 4f - 1f) * DepthOffsetFraction;
+        float depthLean = (Mathf.Abs(sideRandom01 - 0.5f) * 4f - 1f) * ConstGameData.Weather.LIGHTNING_DEPTH_OFFSET_FRACTION;
         Vector3 forkDirection = (safeSidewaysAxis * side + depthAxis * depthLean).normalized;
-        float downAngleRadians = Mathf.Lerp(ForkMinDownAngleDegrees, ForkMaxDownAngleDegrees, Mathf.Clamp01(downAngleRandom01)) * Mathf.Deg2Rad;
+        float downAngleRadians = Mathf.Lerp(ConstGameData.Weather.LIGHTNING_FORK_MIN_DOWN_ANGLE_DEGREES, ConstGameData.Weather.LIGHTNING_FORK_MAX_DOWN_ANGLE_DEGREES, Mathf.Clamp01(downAngleRandom01)) * Mathf.Deg2Rad;
         float horizontalMetres = Mathf.Cos(downAngleRadians) * lengthMetres;
         Vector3 endPoint = rootPoint + forkDirection * horizontalMetres + Vector3.down * (Mathf.Sin(downAngleRadians) * lengthMetres);
         endPoint.y = Mathf.Max(endPoint.y, groundHeight);
@@ -141,7 +128,7 @@ public static class LightningStrikeMath
     {
         Vector3 depthAxis = Vector3.Cross(sidewaysAxis, Vector3.up);
         float side = random.NextBool() ? 1f : -1f;
-        return sidewaysAxis * (side * offsetMetres) + depthAxis * (random.NextFloat(-1f, 1f) * DepthOffsetFraction * offsetMetres);
+        return sidewaysAxis * (side * offsetMetres) + depthAxis * (random.NextFloat(-1f, 1f) * ConstGameData.Weather.LIGHTNING_DEPTH_OFFSET_FRACTION * offsetMetres);
     }
 
     static Vector3 HorizontalUnitOrRight(Vector3 axis)

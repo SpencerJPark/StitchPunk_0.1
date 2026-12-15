@@ -6,11 +6,6 @@ using UnityEngine.UIElements;
 // shared PanelSettings from the first UIDocument it finds (retries each frame until one exists).
 public class CommandFeedbackToastUI : MonoBehaviour
 {
-    private const float ToastLifetimeSeconds = 2f;
-    private const float ToastFadeSeconds = 0.3f;
-    private const int MaxVisibleToasts = 3;
-    private const float FontSizePixels = 18f;
-    private const float BottomMarginPixels = 90f;
     private const float SortingOrderAboveHud = 51f;
 
     private class ActiveToast
@@ -65,7 +60,7 @@ public class CommandFeedbackToastUI : MonoBehaviour
         toastColumn.style.position = Position.Absolute;
         toastColumn.style.left = 0f;
         toastColumn.style.right = 0f;
-        toastColumn.style.bottom = BottomMarginPixels;
+        toastColumn.style.bottom = ConstGameData.Hud.TOAST_BOTTOM_MARGIN_PIXELS;
         toastColumn.style.flexDirection = FlexDirection.Column;
         toastColumn.style.alignItems = Align.Center;
         root.Add(toastColumn);
@@ -82,7 +77,7 @@ public class CommandFeedbackToastUI : MonoBehaviour
     {
         Label toastLabel = new Label(message);
         toastLabel.pickingMode = PickingMode.Ignore;
-        toastLabel.style.fontSize = FontSizePixels;
+        toastLabel.style.fontSize = ConstGameData.Hud.TOAST_FONT_SIZE_PIXELS;
         toastLabel.style.color = Color.white;
         toastLabel.style.backgroundColor = new Color(0.05f, 0.05f, 0.07f, 0.8f);
         toastLabel.style.paddingLeft = 16f;
@@ -111,13 +106,13 @@ public class CommandFeedbackToastUI : MonoBehaviour
             ActiveToast toast = new ActiveToast
             {
                 element = BuildToastElement(message),
-                expireTime = now + ToastLifetimeSeconds
+                expireTime = now + ConstGameData.Hud.TOAST_LIFETIME_SECONDS
             };
             activeToasts.Add(toast);
             // Column layout: first child on top, so appending keeps the newest at the bottom.
             toastColumn.Add(toast.element);
 
-            while (activeToasts.Count > MaxVisibleToasts)
+            while (activeToasts.Count > ConstGameData.Hud.TOAST_MAX_VISIBLE_COUNT)
                 RemoveToast(0);
         }
 
@@ -130,7 +125,7 @@ public class CommandFeedbackToastUI : MonoBehaviour
                 RemoveToast(toastIndex);
                 continue;
             }
-            toast.element.style.opacity = Mathf.Clamp01(remaining / ToastFadeSeconds);
+            toast.element.style.opacity = Mathf.Clamp01(remaining / ConstGameData.Hud.TOAST_FADE_SECONDS);
         }
     }
 

@@ -45,7 +45,7 @@ public static class WaitLoopCommands
             in context.motivationLookup, in context.stateMachineLookup);
 
         // Safety guards — always armed, regardless of ticked qualifiers.
-        float timeout    = cmd.Duration > 0f ? cmd.Duration : BehaviorQualifiers.DEFAULT_LOOP_TIMEOUT;
+        float timeout    = cmd.Duration > 0f ? cmd.Duration : ConstGameData.Minions.DEFAULT_LOOP_TIMEOUT_SECONDS;
         bool  timedOut   = stateMachine.LoopTimer >= timeout;
         bool  capReached = stateMachine.LoopIterations >= BehaviorQualifiers.MAX_LOOP_ITERATIONS;
 

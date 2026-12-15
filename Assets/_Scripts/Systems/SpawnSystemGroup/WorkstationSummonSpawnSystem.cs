@@ -7,8 +7,6 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(SpawnSystemGroup))]
 public partial struct WorkstationSummonSpawnSystem : ISystem
 {
-    private const double ClaimLifetimeSeconds = 6.0;
-    private const int MaxSlotSearch = 200;
 
     public void OnCreate(ref SystemState state)
     {
@@ -43,7 +41,7 @@ public partial struct WorkstationSummonSpawnSystem : ISystem
             minionPositions.Add(minionTransform.ValueRO.Position);
         }
 
-        float occupiedRadius = FormationSlots.DefaultSpacing * 0.5f;
+        float occupiedRadius = ConstGameData.Minions.FORMATION_DEFAULT_SPACING_METRES * 0.5f;
 
         foreach ((RefRO<Workstation> workstation,
                   RefRO<LocalTransform> stationTransform,
@@ -65,7 +63,7 @@ public partial struct WorkstationSummonSpawnSystem : ISystem
 
             for (int claimIndex = claims.Length - 1; claimIndex >= 0; claimIndex--)
             {
-                if (now - claims[claimIndex].claimedTime > ClaimLifetimeSeconds)
+                if (now - claims[claimIndex].claimedTime > ConstGameData.Population.WORKSTATION_SUMMON_CLAIM_LIFETIME_SECONDS)
                     claims.RemoveAt(claimIndex);
             }
 
@@ -82,7 +80,7 @@ public partial struct WorkstationSummonSpawnSystem : ISystem
 
                 // Claims exist because a unit still walking to its slot isn't there yet, so position alone would double-book it.
                 int slotIndex = FindFreeSlot(rallyCenter, pendingSpawn.position, claims, minionPositions, occupiedRadius);
-                float3 slotPosition = rallyCenter + FormationSlots.RoundedSlotOffset(slotIndex, FormationSlots.DefaultSpacing);
+                float3 slotPosition = rallyCenter + FormationSlots.RoundedSlotOffset(slotIndex, ConstGameData.Minions.FORMATION_DEFAULT_SPACING_METRES);
                 claims.Add(new WorkstationRallyClaim { slotIndex = slotIndex, claimedTime = now });
 
                 Entity newBody = ecb.Instantiate(bodyPrefab);
@@ -120,12 +118,12 @@ public partial struct WorkstationSummonSpawnSystem : ISystem
     {
         int nearestSlot = -1;
         float nearestDistanceSquared = float.MaxValue;
-        for (int slotIndex = 0; slotIndex < FormationSlots.RallyFormationCapacity; slotIndex++)
+        for (int slotIndex = 0; slotIndex < ConstGameData.Minions.RALLY_FORMATION_CAPACITY; slotIndex++)
         {
             if (!IsSlotFree(rallyCenter, slotIndex, claims, minionPositions, occupiedRadius))
                 continue;
 
-            float3 slotPosition = rallyCenter + FormationSlots.RoundedSlotOffset(slotIndex, FormationSlots.DefaultSpacing);
+            float3 slotPosition = rallyCenter + FormationSlots.RoundedSlotOffset(slotIndex, ConstGameData.Minions.FORMATION_DEFAULT_SPACING_METRES);
             float distanceSquared = math.lengthsq(slotPosition.xz - spawnPosition.xz);
             if (distanceSquared >= nearestDistanceSquared)
                 continue;
@@ -136,12 +134,12 @@ public partial struct WorkstationSummonSpawnSystem : ISystem
             return nearestSlot;
 
         // The formation is full: grow it outward.
-        for (int slotIndex = FormationSlots.RallyFormationCapacity; slotIndex < MaxSlotSearch; slotIndex++)
+        for (int slotIndex = ConstGameData.Minions.RALLY_FORMATION_CAPACITY; slotIndex < ConstGameData.Population.WORKSTATION_SUMMON_MAXIMUM_SLOT_SEARCH; slotIndex++)
         {
             if (IsSlotFree(rallyCenter, slotIndex, claims, minionPositions, occupiedRadius))
                 return slotIndex;
         }
-        return MaxSlotSearch;
+        return ConstGameData.Population.WORKSTATION_SUMMON_MAXIMUM_SLOT_SEARCH;
     }
 
     private static bool IsSlotFree(
@@ -153,7 +151,7 @@ public partial struct WorkstationSummonSpawnSystem : ISystem
     {
         if (IsClaimed(claims, slotIndex))
             return false;
-        float3 slotPosition = rallyCenter + FormationSlots.RoundedSlotOffset(slotIndex, FormationSlots.DefaultSpacing);
+        float3 slotPosition = rallyCenter + FormationSlots.RoundedSlotOffset(slotIndex, ConstGameData.Minions.FORMATION_DEFAULT_SPACING_METRES);
         return !IsOccupiedByMinion(minionPositions, slotPosition, occupiedRadius);
     }
 

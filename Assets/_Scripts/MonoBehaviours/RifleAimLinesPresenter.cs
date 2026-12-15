@@ -7,13 +7,6 @@ using UnityEngine;
 // Comes up on its own after scene load, no scene object needed.
 public class RifleAimLinesPresenter : MonoBehaviour
 {
-    private const float FallbackStartHalfAngleDegrees = 25f;
-    private const float FallbackCloseSeconds = 0.9f;
-    private const float FallbackPowerMaxHalfAngleDegrees = 2f;
-    private const float FallbackRangeMeters = 20f;
-    private const float ChestHeightMeters = 1f;
-    private const float LineWidthMeters = 0.07f;
-    private const float DashLengthMeters = 0.4f;
     private const int DashTexturePixels = 16;
 
     private static readonly Color DottedColor = new Color(1f, 0.95f, 0.7f, 0.55f);
@@ -88,10 +81,10 @@ public class RifleAimLinesPresenter : MonoBehaviour
         LineRenderer line = lineObject.AddComponent<LineRenderer>();
         line.useWorldSpace = true;
         line.positionCount = 2;
-        line.widthMultiplier = LineWidthMeters;
+        line.widthMultiplier = ConstGameData.Markers.AIM_LINES_WIDTH_METRES;
         line.textureMode = LineTextureMode.Tile;
         line.alignment = LineAlignment.View;
-        line.textureScale = new Vector2(1f / (DashLengthMeters * 2f), 1f);
+        line.textureScale = new Vector2(1f / (ConstGameData.Markers.AIM_LINES_DASH_LENGTH_METRES * 2f), 1f);
         line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         line.receiveShadows = false;
         return line;
@@ -169,7 +162,7 @@ public class RifleAimLinesPresenter : MonoBehaviour
         aimDirection = math.normalize(aimDirection);
 
         float3 playerPosition = entityManager.GetComponentData<LocalTransform>(playerEntity).Position;
-        Vector3 origin = new Vector3(playerPosition.x, playerPosition.y + ChestHeightMeters, playerPosition.z);
+        Vector3 origin = new Vector3(playerPosition.x, playerPosition.y + ConstGameData.Markers.AIM_LINES_CHEST_HEIGHT_METRES, playerPosition.z);
 
         DrawLine(leftLine, origin, aimDirection, halfAngleDegrees, rangeMeters);
         DrawLine(rightLine, origin, aimDirection, -halfAngleDegrees, rangeMeters);
@@ -191,10 +184,10 @@ public class RifleAimLinesPresenter : MonoBehaviour
     private static void ReadRifleTuning(EntityQuery libraryQuery, out float startHalfAngle, out float closeSeconds,
         out float powerMaxHalfAngle, out float rangeMeters)
     {
-        startHalfAngle = FallbackStartHalfAngleDegrees;
-        closeSeconds = FallbackCloseSeconds;
-        powerMaxHalfAngle = FallbackPowerMaxHalfAngleDegrees;
-        rangeMeters = FallbackRangeMeters;
+        startHalfAngle = ConstGameData.Markers.AIM_LINES_FALLBACK_START_HALF_ANGLE_DEGREES;
+        closeSeconds = ConstGameData.Markers.AIM_LINES_FALLBACK_CLOSE_SECONDS;
+        powerMaxHalfAngle = ConstGameData.Markers.AIM_LINES_FALLBACK_POWER_MAX_HALF_ANGLE_DEGREES;
+        rangeMeters = ConstGameData.Markers.AIM_LINES_FALLBACK_RANGE_METRES;
 
         if (libraryQuery.IsEmptyIgnoreFilter)
             return;

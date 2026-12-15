@@ -45,10 +45,6 @@ public partial struct PlayerBodyBlockSystem : ISystem
 [WithDisabled(typeof(PlayerRoll))]
 public partial struct PlayerBodyBlockJob : IJobEntity
 {
-    // TagManager layer "Units", the layer every unit root's capsule is baked on.
-    private const int UNITS_PHYSICS_LAYER = 6;
-    // Roughly a unit capsule's mid-height, so the overlap sphere meets the capsule, not the floor.
-    private const float OVERLAP_HEIGHT = 0.9f;
 
     public float deltaTime;
     [ReadOnly] public CollisionWorld collisionWorld;
@@ -66,11 +62,11 @@ public partial struct PlayerBodyBlockJob : IJobEntity
         CollisionFilter unitsOnlyFilter = new CollisionFilter
         {
             BelongsTo = ~0u,
-            CollidesWith = 1u << UNITS_PHYSICS_LAYER,
+            CollidesWith = 1u << ConstGameData.UNITS_LAYER,
         };
         float3 playerPosition = playerTransform.Position;
         NativeList<DistanceHit> nearbyUnitHits = new NativeList<DistanceHit>(16, Allocator.Temp);
-        collisionWorld.OverlapSphere(playerPosition + new float3(0f, OVERLAP_HEIGHT, 0f), blockRadius,
+        collisionWorld.OverlapSphere(playerPosition + new float3(0f, ConstGameData.Player.BODY_BLOCK_OVERLAP_HEIGHT_METRES, 0f), blockRadius,
             ref nearbyUnitHits, unitsOnlyFilter);
 
         float3 totalPushOut = float3.zero;

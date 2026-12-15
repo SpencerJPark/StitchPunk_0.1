@@ -9,7 +9,6 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
 public partial struct RivalSummonSystem : ISystem
 {
-    private const float ZOMBIE_SPACING_METRES = 1.2f; // a row across the spawn point so they do not stack
 
     public void OnCreate(ref SystemState state)
     {
@@ -88,7 +87,7 @@ public partial struct RivalSummonSystem : ISystem
 
     public static float3 ZombieSpawnPosition(float3 stationPosition, quaternion stationRotation, float3 summonSpawnLocalOffset, int zombieIndex, int zombieCount)
     {
-        float3 rowOffset = new float3((zombieIndex - (zombieCount - 1) * 0.5f) * ZOMBIE_SPACING_METRES, 0f, 0f);
+        float3 rowOffset = new float3((zombieIndex - (zombieCount - 1) * 0.5f) * ConstGameData.World.RIVAL_ZOMBIE_SPACING_METRES, 0f, 0f);
         return stationPosition + math.rotate(stationRotation, summonSpawnLocalOffset + rowOffset);
     }
 }

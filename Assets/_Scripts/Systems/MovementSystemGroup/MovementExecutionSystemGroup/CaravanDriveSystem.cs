@@ -17,28 +17,6 @@ using Unity.Transforms;
 [UpdateAfter(typeof(PlayerBodyBlockSystem))]
 public partial struct CaravanDriveSystem : ISystem
 {
-    // TagManager layer "Units".
-    private const int UNITS_PHYSICS_LAYER = 6;
-    // Anything flatter than this is ground to roll over, not a wall to stop at.
-    private const float WALL_NORMAL_MAX_Y = 0.6f;
-    private const float WALL_STOP_GAP = 0.05f;
-    // Far enough ahead that a 15 degree limit is a measurable rise (0.4 m), short enough to see only the next bit of hill.
-    private const float SLOPE_LOOKAHEAD_METRES = 1.5f;
-    // Long enough that the front probe of a pitched body still finds the ground on a steep descent.
-    private const float GROUND_PROBE_ABOVE = 8f;
-    private const float GROUND_PROBE_BELOW = 14f;
-    // Fallback only when neither the short ray nor the tile height field found ground (scenes without terrain tiles):
-    // a ray can miss a tile seam or start under a steep slope, the height data cannot.
-    private const float REGROUND_PROBE_METRES = 1000f;
-    // The body only swings round after the heading while it is actually rolling.
-    private const float ROLLING_SPEED = 0.03f;
-    // Heading this far ahead of the body puts the front axle at full lock.
-    private const float FULL_LOCK_DEGREES = 30f;
-    private const float SeatedSizeHoldSeconds = 0.25f;
-    private const float MAX_PITCH_RADIANS = 0.61f;
-    private const float MAX_ROLL_RADIANS = 0.45f;
-    // Per second; keeps the nose from snapping over triangle edges of the ground mesh.
-    private const float PITCH_FOLLOW_RATE = 10f;
     private const int WHEEL_FRONT_LEFT = 0;
     private const int WHEEL_FRONT_RIGHT = 1;
     private const int WHEEL_REAR_LEFT = 2;
@@ -81,7 +59,7 @@ public partial struct CaravanDriveSystem : ISystem
         CollisionFilter wallFilter = new CollisionFilter
         {
             BelongsTo = ~0u,
-            CollidesWith = ~(1u << UNITS_PHYSICS_LAYER),
+            CollidesWith = ~(1u << ConstGameData.UNITS_LAYER),
         };
         CollisionFilter groundFilter = new CollisionFilter
         {
@@ -144,9 +122,9 @@ public partial struct CaravanDriveSystem : ISystem
             // A held stick still swings the body at the idle rate, or a caravan stopped dead by an obstacle (speed
             // reset to ~0 every frame) could never turn away from it.
             bool stickHeld = math.lengthsq(stick) > 0.0001f;
-            if (forwardSpeed > ROLLING_SPEED || stickHeld)
+            if (forwardSpeed > ConstGameData.CaravanDriving.DRIVE_ROLLING_SPEED_METRES_PER_SECOND || stickHeld)
             {
-                float turnRateFactor = forwardSpeed > ROLLING_SPEED ? 1f : profile.idleTurnSpeedFactor;
+                float turnRateFactor = forwardSpeed > ConstGameData.CaravanDriving.DRIVE_ROLLING_SPEED_METRES_PER_SECOND ? 1f : profile.idleTurnSpeedFactor;
                 float maximumBodyTurn = profile.turnSpeed * turnRateFactor * deltaTime;
                 newBodyYawDegrees += math.clamp(CaravanDriveMath.DeltaAngle(bodyYawDegrees, headingDegrees),
                     -maximumBodyTurn, maximumBodyTurn);
@@ -169,7 +147,7 @@ public partial struct CaravanDriveSystem : ISystem
                 if (allowedFraction < 1f)
                 {
                     // Walls stop a cart dead; there is no slide along them.
-                    stepLength *= math.max(0f, allowedFraction - WALL_STOP_GAP / stepLength);
+                    stepLength *= math.max(0f, allowedFraction - ConstGameData.CaravanDriving.DRIVE_WALL_STOP_GAP_METRES / stepLength);
                     forwardSpeed = 0f;
                 }
                 if (stepLength > 0f)
@@ -177,9 +155,9 @@ public partial struct CaravanDriveSystem : ISystem
                     bool foundGroundHere = TryGroundHeightUnder(collisionWorld, groundFilter, ref groundHits, in loadedTileHeightFields,
                         position, caravanEntity, driverEntity, out float groundHeightHere);
                     bool foundGroundAhead = TryGroundHeightUnder(collisionWorld, groundFilter, ref groundHits, in loadedTileHeightFields,
-                        position + travelDirection * SLOPE_LOOKAHEAD_METRES, caravanEntity, driverEntity, out float groundHeightAhead);
+                        position + travelDirection * ConstGameData.CaravanDriving.DRIVE_SLOPE_LOOKAHEAD_METRES, caravanEntity, driverEntity, out float groundHeightAhead);
                     if (foundGroundHere && foundGroundAhead && CaravanDriveMath.IsClimbTooSteep(groundHeightHere, groundHeightAhead,
-                            SLOPE_LOOKAHEAD_METRES, CaravanDriveMath.CaravanMaxSlopeDegrees))
+                            ConstGameData.CaravanDriving.DRIVE_SLOPE_LOOKAHEAD_METRES, ConstGameData.CaravanDriving.CARAVAN_MAX_SLOPE_DEGREES))
                     {
                         // Stops as at a wall: no slide, steering still turns the body.
                         stepLength = 0f;
@@ -190,7 +168,7 @@ public partial struct CaravanDriveSystem : ISystem
             }
 
             // Lane pull is a sideways nudge, capped at half the forward step so it never outruns the drive; a wall stop zeroes forwardSpeed and skips it.
-            if (forwardSpeed > ROLLING_SPEED)
+            if (forwardSpeed > ConstGameData.CaravanDriving.DRIVE_ROLLING_SPEED_METRES_PER_SECOND)
             {
                 float2 laneCorrectionStep = laneCorrectionMetresPerSecond * deltaTime;
                 float laneCorrectionStepLimit = forwardSpeed * deltaTime * 0.5f;
@@ -230,7 +208,7 @@ public partial struct CaravanDriveSystem : ISystem
 
             float pitchRadians = driveState.ValueRO.pitchRadians;
             float rollRadians = driveState.ValueRO.rollRadians;
-            float followBlend = 1f - math.exp(-PITCH_FOLLOW_RATE * deltaTime);
+            float followBlend = 1f - math.exp(-ConstGameData.CaravanDriving.DRIVE_PITCH_FOLLOW_RATE_PER_SECOND * deltaTime);
             if (math.all(wheelGroundFound))
             {
                 float axleSpacingMetres = math.max(profile.wheelFrontAxleLocalZ - profile.wheelRearAxleLocalZ, 0.01f);
@@ -240,9 +218,9 @@ public partial struct CaravanDriveSystem : ISystem
                 float leftSideGroundHeight = 0.5f * (wheelGroundHeights[WHEEL_FRONT_LEFT] + wheelGroundHeights[WHEEL_REAR_LEFT]);
                 float rightSideGroundHeight = 0.5f * (wheelGroundHeights[WHEEL_FRONT_RIGHT] + wheelGroundHeights[WHEEL_REAR_RIGHT]);
                 float slopeRadians = math.clamp(math.atan2(frontAxleGroundHeight - rearAxleGroundHeight, axleSpacingMetres),
-                    -MAX_PITCH_RADIANS, MAX_PITCH_RADIANS);
+                    -ConstGameData.CaravanDriving.DRIVE_MAX_PITCH_RADIANS, ConstGameData.CaravanDriving.DRIVE_MAX_PITCH_RADIANS);
                 float camberRadians = math.clamp(math.atan2(rightSideGroundHeight - leftSideGroundHeight, trackMetres),
-                    -MAX_ROLL_RADIANS, MAX_ROLL_RADIANS);
+                    -ConstGameData.CaravanDriving.DRIVE_MAX_ROLL_RADIANS, ConstGameData.CaravanDriving.DRIVE_MAX_ROLL_RADIANS);
                 pitchRadians = math.lerp(pitchRadians, slopeRadians, followBlend);
                 rollRadians = math.lerp(rollRadians, camberRadians, followBlend);
             }
@@ -272,7 +250,7 @@ public partial struct CaravanDriveSystem : ISystem
             driveState.ValueRW.headingTurnVelocity = headingTurnVelocity;
             driveState.ValueRW.yawRateDegrees = CaravanDriveMath.DeltaAngle(bodyYawDegrees, newBodyYawDegrees) / deltaTime;
             // The front axle points where the caravan is heading, ahead of where the body faces.
-            driveState.ValueRW.steerInput = math.clamp(CaravanDriveMath.DeltaAngle(newBodyYawDegrees, headingDegrees) / FULL_LOCK_DEGREES, -1f, 1f);
+            driveState.ValueRW.steerInput = math.clamp(CaravanDriveMath.DeltaAngle(newBodyYawDegrees, headingDegrees) / ConstGameData.CaravanDriving.DRIVE_FULL_LOCK_DEGREES, -1f, 1f);
             driveState.ValueRW.facing = facing;
             driveState.ValueRW.pitchRadians = pitchRadians;
             driveState.ValueRW.rollRadians = rollRadians;
@@ -309,7 +287,7 @@ public partial struct CaravanDriveSystem : ISystem
             if (SystemAPI.HasComponent<StrategicSizeTag>(seatedDriver))
             {
                 RefRW<StrategicSizeTag> driverSizeTag = SystemAPI.GetComponentRW<StrategicSizeTag>(seatedDriver);
-                driverSizeTag.ValueRW.seatedUntilSeconds = SystemAPI.Time.ElapsedTime + SeatedSizeHoldSeconds;
+                driverSizeTag.ValueRW.seatedUntilSeconds = SystemAPI.Time.ElapsedTime + ConstGameData.CaravanDriving.DRIVE_SEATED_SIZE_HOLD_SECONDS;
             }
             if (SystemAPI.HasComponent<Movement>(seatedDriver))
                 SystemAPI.GetComponentRW<Movement>(seatedDriver).ValueRW.targetPosition = seatPosition;
@@ -352,7 +330,7 @@ public partial struct CaravanDriveSystem : ISystem
             ColliderCastHit wallHit = wallHits[hitIndex];
             if (wallHit.Entity == caravanEntity || wallHit.Entity == driverEntity) continue;
             if (itemLookup.HasComponent(wallHit.Entity)) continue;
-            if (wallHit.SurfaceNormal.y > WALL_NORMAL_MAX_Y) continue;
+            if (wallHit.SurfaceNormal.y > ConstGameData.CaravanDriving.WALL_NORMAL_MAX_Y) continue;
             // Already touching and moving away from it: not a block.
             if (math.dot(wallHit.SurfaceNormal, travelDirection) > 0f) continue;
             allowedFraction = math.min(allowedFraction, wallHit.Fraction);
@@ -398,8 +376,8 @@ public partial struct CaravanDriveSystem : ISystem
         float3 up = new float3(0f, 1f, 0f);
         RaycastInput groundRay = new RaycastInput
         {
-            Start = position + up * GROUND_PROBE_ABOVE,
-            End = position - up * GROUND_PROBE_BELOW,
+            Start = position + up * ConstGameData.CaravanDriving.DRIVE_GROUND_PROBE_ABOVE_METRES,
+            End = position - up * ConstGameData.CaravanDriving.DRIVE_GROUND_PROBE_BELOW_METRES,
             Filter = groundFilter,
         };
 
@@ -407,8 +385,8 @@ public partial struct CaravanDriveSystem : ISystem
         collisionWorld.CastRay(groundRay, ref groundHits);
         if (!fieldSampled && !HasGroundHit(ref groundHits, caravanEntity, driverEntity))
         {
-            groundRay.Start = position + up * REGROUND_PROBE_METRES;
-            groundRay.End = position - up * REGROUND_PROBE_METRES;
+            groundRay.Start = position + up * ConstGameData.CaravanDriving.DRIVE_REGROUND_PROBE_METRES;
+            groundRay.End = position - up * ConstGameData.CaravanDriving.DRIVE_REGROUND_PROBE_METRES;
             groundHits.Clear();
             collisionWorld.CastRay(groundRay, ref groundHits);
         }

@@ -53,9 +53,6 @@ public partial struct MinionStandingOrderSystem : ISystem
 [WithDisabled(typeof(Dead))]
 public partial struct MinionStandingOrderJob : IJobEntity
 {
-    private const float ArrivedDistance          = 1.0f;
-    private const double ReissueIntervalSeconds  = 2.0;
-    private const float KeepFightingRadiusFactor = 1.6f;
 
     [ReadOnly] public ComponentLookup<Dead>                         deadLookup;
     [ReadOnly] public ComponentLookup<LocalTransform>               transformLookup;
@@ -82,7 +79,7 @@ public partial struct MinionStandingOrderJob : IJobEntity
         if (stateMachine.action.IsCombatAction()
             && IsAlive(stateMachine.targetEntity)
             && transformLookup.TryGetComponent(stateMachine.targetEntity, out LocalTransform currentTargetTransform)
-            && math.distance(currentTargetTransform.Position, anchor) <= standingOrder.engageRadius * KeepFightingRadiusFactor)
+            && math.distance(currentTargetTransform.Position, anchor) <= standingOrder.engageRadius * ConstGameData.Minions.STANDING_ORDER_KEEP_FIGHTING_RADIUS_FACTOR)
             return;
 
         Entity nearestHostile = FindNearestAliveHostile(anchor, standingOrder.engageRadius, attackFactions);
@@ -103,14 +100,14 @@ public partial struct MinionStandingOrderJob : IJobEntity
         }
 
         float3 desired = anchor + (isFollowing
-            ? FormationSlots.RoundedSlotOffset(standingOrder.formationSlotIndex, FormationSlots.DefaultSpacing)
+            ? FormationSlots.RoundedSlotOffset(standingOrder.formationSlotIndex, ConstGameData.Minions.FORMATION_DEFAULT_SPACING_METRES)
             : float3.zero);
 
-        if (PlanarDistance(transform.Position, desired) <= ArrivedDistance) return;
+        if (PlanarDistance(transform.Position, desired) <= ConstGameData.Minions.STANDING_ORDER_ARRIVED_METRES) return;
 
         // Re-adding every frame would restart the behaviour, so only re-issue on a moved goal or a stale order.
-        bool goalMoved  = PlanarDistance(standingOrder.lastIssuedDestination, desired) > ArrivedDistance;
-        bool orderStale = elapsedTime - standingOrder.lastIssuedTime > ReissueIntervalSeconds;
+        bool goalMoved  = PlanarDistance(standingOrder.lastIssuedDestination, desired) > ConstGameData.Minions.STANDING_ORDER_ARRIVED_METRES;
+        bool orderStale = elapsedTime - standingOrder.lastIssuedTime > ConstGameData.Minions.ORDER_REISSUE_INTERVAL_SECONDS;
         if (!goalMoved && !orderStale) return;
 
         int wanderDefIndex = BrainBlobUtils.GetActionDefIndex(ref aiConfig.Value, unitData.unitType, ActionType.Wander);

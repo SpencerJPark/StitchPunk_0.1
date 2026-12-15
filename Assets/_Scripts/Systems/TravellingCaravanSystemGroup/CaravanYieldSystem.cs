@@ -55,23 +55,8 @@ public partial struct CaravanYieldSystem : ISystem
 public partial struct CaravanYieldJob : IJobEntity
 {
     // TagManager layers "Units" and "Structures": people, and vehicles and buildings.
-    private const uint UnitsLayerMask = 1u << 6;
-    private const uint StructuresLayerMask = 1u << 7;
-    // Stops with this much road between its bumper and whatever it stopped for.
-    private const float StopGapMetres = 2.5f;
-    private const float MinimumLookaheadMetres = 5f;
-    private const float StandingSpeed = 0.2f;
-    private const float PivotCrawlSpeedFraction = 0.03f;
-    // Anything flatter than this is ground under the cast, not something in the way.
-    private const float ObstacleNormalMaxY = 0.6f;
-    private const float GoRoundProbeDegrees = 35f;
-    private const float GoRoundProbeMetres = 12f;
-    private const float GoRoundSeconds = 7f;
-    private const float GoRoundClearanceMetres = 3f;
-    // A cart stopped against something can only pivot, slowly: it keeps to the side it chose this many times longer
-    // than it waited before trying the other, or it swings back and forth and never gets clear.
-    private const float SwitchSidesAfterWaits = 3f;
-    private const float OncomingDotMax = -0.5f;
+    private const uint UnitsLayerMask = 1u << ConstGameData.UNITS_LAYER;
+    private const uint StructuresLayerMask = 1u << ConstGameData.STRUCTURES_LAYER;
 
     [ReadOnly] public CollisionWorld collisionWorld;
     public TravellingCaravanSettings settings;
@@ -108,26 +93,26 @@ public partial struct CaravanYieldJob : IJobEntity
         ref VehicleProfileBlob profile = ref vehicleLibrary.Value.vehicles[vehicleIndex];
 
         float2 steerDirection = autoSteer.steer / wantedSpeedFraction;
-        float lookaheadMetres = math.max(MinimumLookaheadMetres,
-            CaravanRoadFollowMath.StoppingDistanceMetres(driveState.forwardSpeed, profile.forwardDeceleration) + StopGapMetres
+        float lookaheadMetres = math.max(ConstGameData.CaravanDriving.YIELD_MINIMUM_LOOKAHEAD_METRES,
+            CaravanRoadFollowMath.StoppingDistanceMetres(driveState.forwardSpeed, profile.forwardDeceleration) + ConstGameData.CaravanDriving.YIELD_STOP_GAP_METRES
             + driveState.forwardSpeed * settings.brakeLookaheadSeconds * 0.5f);
 
         NativeList<ColliderCastHit> castHits = new NativeList<ColliderCastHit>(16, Allocator.Temp);
         float clearMetres = ClearMetresAhead(ref castHits, caravanEntity, caravanDriving.driver, in caravanTransform, ref profile,
             steerDirection, lookaheadMetres);
 
-        float allowedSpeed = math.sqrt(2f * math.max(profile.forwardDeceleration, 0.01f) * math.max(0f, clearMetres - StopGapMetres));
+        float allowedSpeed = math.sqrt(2f * math.max(profile.forwardDeceleration, 0.01f) * math.max(0f, clearMetres - ConstGameData.CaravanDriving.YIELD_STOP_GAP_METRES));
         float allowedSpeedFraction = profile.moveSpeed > 0f ? allowedSpeed / profile.moveSpeed : 0f;
         bool stoppedForSomething = clearMetres < lookaheadMetres && allowedSpeedFraction < 0.05f;
         if (clearMetres < lookaheadMetres && allowedSpeedFraction < wantedSpeedFraction)
         {
             // Going round: a stopped cart still needs the stick held to pivot, so it keeps the direction at a crawl.
-            float slowestFraction = routeProgress.avoidOffsetMetres != 0f ? PivotCrawlSpeedFraction : 0f;
+            float slowestFraction = routeProgress.avoidOffsetMetres != 0f ? ConstGameData.CaravanDriving.YIELD_PIVOT_CRAWL_SPEED_FRACTION : 0f;
             autoSteer.steer = steerDirection * math.max(slowestFraction, stoppedForSomething ? 0f : allowedSpeedFraction);
         }
 
         // Stopped by the yield above, or stopped dead by a wall in CaravanDriveSystem while still wanting to go.
-        bool isBlocked = stoppedForSomething || math.abs(driveState.forwardSpeed) < StandingSpeed;
+        bool isBlocked = stoppedForSomething || math.abs(driveState.forwardSpeed) < ConstGameData.CaravanDriving.YIELD_STANDING_SPEED_METRES_PER_SECOND;
         routeProgress.blockedSeconds = isBlocked ? routeProgress.blockedSeconds + deltaTime : math.max(0f, routeProgress.blockedSeconds - deltaTime * 2f);
 
         if (routeProgress.avoidOffsetMetres != 0f && !isBlocked)
@@ -137,13 +122,13 @@ public partial struct CaravanYieldJob : IJobEntity
         }
 
         bool isAlreadyGoingRound = routeProgress.avoidOffsetMetres != 0f;
-        float waitSeconds = settings.blockedSecondsBeforeGoingRound * (isAlreadyGoingRound ? SwitchSidesAfterWaits : 1f);
+        float waitSeconds = settings.blockedSecondsBeforeGoingRound * (isAlreadyGoingRound ? ConstGameData.CaravanDriving.YIELD_SWITCH_SIDES_AFTER_WAITS : 1f);
         if (routeProgress.blockedSeconds >= waitSeconds)
         {
             // Out to the right first: it drives on the left, so the right is the middle of the road. Blocked again
             // while already going round means that side was no good either: try the other.
             // Capped at the other lane: going round never means the verge.
-            float goRoundMetres = math.min(profile.halfWidth * 2f + GoRoundClearanceMetres,
+            float goRoundMetres = math.min(profile.halfWidth * 2f + ConstGameData.CaravanDriving.YIELD_GO_ROUND_CLEARANCE_METRES,
                 2f * travellingCaravan.laneOffsetMetres * vehicleScale);
             float sideSign = 1f;
             if (isAlreadyGoingRound)
@@ -153,13 +138,13 @@ public partial struct CaravanYieldJob : IJobEntity
             else
             {
                 float clearToTheRight = ClearMetresAhead(ref castHits, caravanEntity, caravanDriving.driver, in caravanTransform, ref profile,
-                    Rotated(steerDirection, -GoRoundProbeDegrees), GoRoundProbeMetres);
+                    Rotated(steerDirection, -ConstGameData.CaravanDriving.YIELD_GO_ROUND_PROBE_DEGREES), ConstGameData.CaravanDriving.YIELD_GO_ROUND_PROBE_METRES);
                 float clearToTheLeft = ClearMetresAhead(ref castHits, caravanEntity, caravanDriving.driver, in caravanTransform, ref profile,
-                    Rotated(steerDirection, GoRoundProbeDegrees), GoRoundProbeMetres);
+                    Rotated(steerDirection, ConstGameData.CaravanDriving.YIELD_GO_ROUND_PROBE_DEGREES), ConstGameData.CaravanDriving.YIELD_GO_ROUND_PROBE_METRES);
                 if (clearToTheLeft > clearToTheRight) sideSign = -1f;
             }
             routeProgress.avoidOffsetMetres = sideSign * goRoundMetres;
-            routeProgress.avoidSecondsLeft = GoRoundSeconds;
+            routeProgress.avoidSecondsLeft = ConstGameData.CaravanDriving.YIELD_GO_ROUND_SECONDS;
             routeProgress.blockedSeconds = 0f;
         }
         castHits.Dispose();
@@ -196,14 +181,14 @@ public partial struct CaravanYieldJob : IJobEntity
             ColliderCastHit castHit = castHits[hitIndex];
             Entity hitEntity = castHit.Entity;
             if (hitEntity == caravanEntity || hitEntity == driverEntity) continue;
-            if (castHit.SurfaceNormal.y > ObstacleNormalMaxY) continue;
+            if (castHit.SurfaceNormal.y > ConstGameData.CaravanDriving.WALL_NORMAL_MAX_Y) continue;
             if (itemLookup.HasComponent(hitEntity)) continue;
             if (crewMemberLookup.HasComponent(hitEntity) && crewMemberLookup[hitEntity].caravan == caravanEntity) continue;
             if (deadLookup.HasComponent(hitEntity) && deadLookup.IsComponentEnabled(hitEntity)) continue;
             if (DriverIsHostileTo(driverEntity, hitEntity)) continue;
             // On a bend the straight cast clips the oncoming lane; that wagon passes cleanly, so do not brake for it.
             if (travellingCaravanLookup.HasComponent(hitEntity) && localTransformLookup.HasComponent(hitEntity)
-                && math.dot(math.forward(localTransformLookup[hitEntity].Rotation), ownForward) < OncomingDotMax) continue;
+                && math.dot(math.forward(localTransformLookup[hitEntity].Rotation), ownForward) < ConstGameData.CaravanDriving.YIELD_ONCOMING_DOT_MAX) continue;
             clearMetres = math.min(clearMetres, castHit.Fraction * lookaheadMetres);
         }
         return clearMetres;

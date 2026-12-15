@@ -14,7 +14,6 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(SoundSystemGroup))]
 public partial struct VoiceSelectionSystem : ISystem
 {
-    private const int VoicePool = 32;
 
     private ComponentLookup<LocalTransform> _transformLookup;
     private EntityQuery _playSoundQuery;
@@ -148,7 +147,7 @@ public partial struct VoiceSelectionSystem : ISystem
         NativeArray<int> perTypeCount = new NativeArray<int>(lib.sounds.Length, Allocator.Temp);
         for (int i = 0; i < candidates.Length; i++)
         {
-            if (resolved.voices.Length >= VoicePool) break;
+            if (resolved.voices.Length >= ConstGameData.Population.VOICE_POOL_SIZE) break;
 
             Candidate candidate = candidates[i];
             int typeIndex = (int)candidate.voice.type;

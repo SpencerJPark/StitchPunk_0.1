@@ -28,15 +28,6 @@ public class WorldAtmosphereDriver : MonoBehaviour
     private static readonly int TerrainFocusPositionId = Shader.PropertyToID("_TerrainFocusPosition");
     private static readonly int WindNoisePropertyId = Shader.PropertyToID("_StitchWindNoise");
     private const string DebugToggleName = "Atmosphere";
-    private const float WeatherEasePerSecond = 0.4f;
-    private const float RainBoxMetresAtGround = 70f;
-    private const float RainBoxMetresZoomedOut = 900f;
-    private const float BoltReferenceCameraHeightMetres = 80f;
-    private const float RainFallMetresPerSecond = 45f;
-    private const float RainLifetimeSeconds = 0.7f;
-    private const float RainMaximumPerSecond = 9000f;
-    private const float RainParticlesPerSecondAtFullRain = 6500f;
-    private const float RainWindMetresPerSecond = 12f;
     private const float DebugForcedBlendSeconds = 5f;
     // Same fallback as StitchSteppedTime in StitchWeather.hlsl when no WeatherShaderBridge pushes _StitchWindNoise.
     private const float FallbackWindFramesPerSecond = 3f;
@@ -135,15 +126,15 @@ public class WorldAtmosphereDriver : MonoBehaviour
             targetLook = LookFromWeatherState(weatherState);
             // WeatherBlendSystem already blends the state, so no second ease here.
             blendedLook = targetLook;
-            rainWindVelocityAtGround = new Vector3(weatherState.windDirection.x, 0f, weatherState.windDirection.y) * (weatherState.windStrength * RainWindMetresPerSecond);
+            rainWindVelocityAtGround = new Vector3(weatherState.windDirection.x, 0f, weatherState.windDirection.y) * (weatherState.windStrength * ConstGameData.Weather.RAIN_WIND_METRES_PER_SECOND);
         }
         else
         {
             targetLook = LookFor(weather);
-            blendedLook = Lerp(blendedLook, targetLook, 1f - Mathf.Exp(-WeatherEasePerSecond * Time.unscaledDeltaTime * 4f));
+            blendedLook = Lerp(blendedLook, targetLook, 1f - Mathf.Exp(-ConstGameData.Weather.WEATHER_EASE_PER_SECOND * Time.unscaledDeltaTime * 4f));
             TickAutoWeather();
             rainWindVelocityAtGround = Vector3.zero;
-            ambienceRain01 = Mathf.Clamp01(blendedLook.rainParticlesPerSecond / RainParticlesPerSecondAtFullRain);
+            ambienceRain01 = Mathf.Clamp01(blendedLook.rainParticlesPerSecond / ConstGameData.Weather.RAIN_PARTICLES_PER_SECOND_AT_FULL_RAIN);
             ambienceWindStrength = 0f;
         }
 
@@ -225,7 +216,7 @@ public class WorldAtmosphereDriver : MonoBehaviour
         {
             ambientScale = weatherState.ambientScale,
             saturation = weatherState.saturation,
-            rainParticlesPerSecond = weatherState.rain01 * RainParticlesPerSecondAtFullRain,
+            rainParticlesPerSecond = weatherState.rain01 * ConstGameData.Weather.RAIN_PARTICLES_PER_SECOND_AT_FULL_RAIN,
             lightningMinSeconds = weatherState.lightningMinSeconds,
             lightningMaxSeconds = weatherState.lightningMaxSeconds,
         };
@@ -334,7 +325,7 @@ public class WorldAtmosphereDriver : MonoBehaviour
     private Vector3 PickFallbackStrikePoint()
     {
         Vector3 focusPosition = ReadFocusPosition();
-        float cameraScale = ReadCameraHeightAboveFocus(focusPosition) / BoltReferenceCameraHeightMetres;
+        float cameraScale = ReadCameraHeightAboveFocus(focusPosition) / ConstGameData.Weather.LIGHTNING_BOLT_REFERENCE_CAMERA_HEIGHT_METRES;
         return LightningStrikeMath.StrikePointAroundFocus(focusPosition, lightningStrikeRadiusMetres * cameraScale,
             UnityEngine.Random.value, UnityEngine.Random.value);
     }
@@ -347,7 +338,7 @@ public class WorldAtmosphereDriver : MonoBehaviour
         }
         return cachedCamera != null
             ? Mathf.Max(1f, cachedCamera.transform.position.y - focusPosition.y)
-            : BoltReferenceCameraHeightMetres * RainZoomScale();
+            : ConstGameData.Weather.LIGHTNING_BOLT_REFERENCE_CAMERA_HEIGHT_METRES * RainZoomScale();
     }
 
     private void CreateLightningBolt()
@@ -364,7 +355,7 @@ public class WorldAtmosphereDriver : MonoBehaviour
         // mid zoom, so bolts landed off-screen or showed as a few perspective-stretched segments.
         Vector3 focusPosition = ReadFocusPosition();
         float cameraHeightAboveFocus = ReadCameraHeightAboveFocus(focusPosition);
-        float cameraScale = cameraHeightAboveFocus / BoltReferenceCameraHeightMetres;
+        float cameraScale = cameraHeightAboveFocus / ConstGameData.Weather.LIGHTNING_BOLT_REFERENCE_CAMERA_HEIGHT_METRES;
 
         if (lightningBolt != null)
         {
@@ -495,7 +486,7 @@ public class WorldAtmosphereDriver : MonoBehaviour
 
     private static float RainZoomScale()
     {
-        return Mathf.Lerp(RainBoxMetresAtGround, RainBoxMetresZoomedOut, StrategicZoomState.Mix01) / RainBoxMetresAtGround;
+        return Mathf.Lerp(ConstGameData.Weather.RAIN_BOX_METRES_AT_GROUND, ConstGameData.Weather.RAIN_BOX_METRES_ZOOMED_OUT, StrategicZoomState.Mix01) / ConstGameData.Weather.RAIN_BOX_METRES_AT_GROUND;
     }
 
     private Vector3 ReadFocusPosition()
@@ -519,7 +510,7 @@ public class WorldAtmosphereDriver : MonoBehaviour
         main.loop = true;
         main.playOnAwake = false;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.startLifetime = RainLifetimeSeconds;
+        main.startLifetime = ConstGameData.Weather.RAIN_LIFETIME_SECONDS;
         main.startSpeed = 0f;
         main.maxParticles = 12000;
 
@@ -547,14 +538,14 @@ public class WorldAtmosphereDriver : MonoBehaviour
         }
         float zoom = StrategicZoomState.Mix01;
         float scale = RainZoomScale();
-        float boxMetres = RainBoxMetresAtGround * scale;
-        float rate = Mathf.Min(blendedLook.rainParticlesPerSecond * Mathf.Sqrt(scale), RainMaximumPerSecond);
+        float boxMetres = ConstGameData.Weather.RAIN_BOX_METRES_AT_GROUND * scale;
+        float rate = Mathf.Min(blendedLook.rainParticlesPerSecond * Mathf.Sqrt(scale), ConstGameData.Weather.RAIN_MAXIMUM_PER_SECOND);
 
         Vector3 focusPosition = ReadFocusPosition();
-        float fallMetres = RainFallMetresPerSecond * scale * 0.5f;
+        float fallMetres = ConstGameData.Weather.RAIN_FALL_METRES_PER_SECOND * scale * 0.5f;
         Vector3 horizontalVelocity = windVelocityAtGround * scale;
         // Start the drops upwind so the slanted streaks land centred on the focus.
-        rain.transform.position = focusPosition + Vector3.up * (fallMetres * RainLifetimeSeconds) - horizontalVelocity * RainLifetimeSeconds;
+        rain.transform.position = focusPosition + Vector3.up * (fallMetres * ConstGameData.Weather.RAIN_LIFETIME_SECONDS) - horizontalVelocity * ConstGameData.Weather.RAIN_LIFETIME_SECONDS;
 
         ParticleSystem.ShapeModule shape = rain.shape;
         shape.scale = new Vector3(boxMetres, 0.1f, boxMetres);
@@ -594,7 +585,7 @@ public class WorldAtmosphereDriver : MonoBehaviour
             rain.Play(true);
         }
         // After a hitch nothing older than one lifetime would still be alive, so a longer step only costs time.
-        rain.Simulate(Mathf.Min(stepSeconds, RainLifetimeSeconds), true, false, false);
+        rain.Simulate(Mathf.Min(stepSeconds, ConstGameData.Weather.RAIN_LIFETIME_SECONDS), true, false, false);
     }
 
     private void OnGUI()

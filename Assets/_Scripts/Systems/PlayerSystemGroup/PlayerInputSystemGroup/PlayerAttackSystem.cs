@@ -12,14 +12,6 @@ using Unity.Transforms;
 [UpdateAfter(typeof(PlayerCombatTargetingSystem))]
 public partial struct PlayerAttackSystem : ISystem
 {
-    private const float ChargeMoveSpeedMultiplier = 0.5f;
-    // A target nearer than this fraction of the attack range shortens the lunge so it stops this fraction short of it.
-    private const float LungeShortenWithinFractionOfRange = 0.6f;
-    private const float LungeKeepGapFractionOfRange = 0.3f;
-    private const float ComboStepOneAnimationSpeed = 1.15f;
-    private const float ComboStepTwoAnimationSpeed = 1.25f;
-    private const float ComboStepThreeAnimationSpeed = 1.0f;
-    private const float HeavyAnimationSpeed = 0.8f;
     private const float PlanarEpsilonSquared = 0.0001f;
 
     [BurstCompile]
@@ -80,7 +72,7 @@ public partial struct PlayerAttackSystem : ISystem
             if (attackHeld && !meleeCombo.ValueRO.charging && attackHeldSeconds >= settings.heavyChargeStartSeconds)
             {
                 meleeCombo.ValueRW.charging = true;
-                ScaleMoveSpeedBaseline(ref state, selfEntity, ChargeMoveSpeedMultiplier);
+                ScaleMoveSpeedBaseline(ref state, selfEntity, ConstGameData.Player.CHARGE_MOVE_SPEED_MULTIPLIER);
             }
             if (meleeCombo.ValueRO.charging && attackHeld)
                 meleeCombo.ValueRW.chargeSeconds = math.max(0f, attackHeldSeconds - settings.heavyChargeStartSeconds);
@@ -168,9 +160,9 @@ public partial struct PlayerAttackSystem : ISystem
         if (hasLiveTarget)
         {
             float targetDistance = math.length(toTarget);
-            if (targetDistance < attackBlob.range * LungeShortenWithinFractionOfRange)
+            if (targetDistance < attackBlob.range * ConstGameData.Player.LUNGE_SHORTEN_WITHIN_FRACTION_OF_RANGE)
                 lungeDistance = math.min(lungeDistance,
-                    math.max(0f, targetDistance - attackBlob.range * LungeKeepGapFractionOfRange));
+                    math.max(0f, targetDistance - attackBlob.range * ConstGameData.Player.LUNGE_KEEP_GAP_FRACTION_OF_RANGE));
         }
         StartLunge(ref state, selfEntity, swingDirection, lungeDistance, settings.lungeSeconds);
 
@@ -185,7 +177,7 @@ public partial struct PlayerAttackSystem : ISystem
                 ref animationCommands,
                 animationCommandPendingLookup.GetEnabledRefRW<AnimationCommandPending>(selfEntity),
                 animationKey,
-                heavy ? HeavyAnimationSpeed : ComboStepAnimationSpeed(nextComboStep));
+                heavy ? ConstGameData.Player.HEAVY_ANIMATION_SPEED : ComboStepAnimationSpeed(nextComboStep));
         }
 
         // Cooldown is game feel, not clip sync. The chain window opens once the swing could repeat.
@@ -284,7 +276,7 @@ public partial struct PlayerAttackSystem : ISystem
         if (!meleeCombo.charging) return;
         meleeCombo.charging = false;
         meleeCombo.chargeSeconds = 0f;
-        ScaleMoveSpeedBaseline(ref state, selfEntity, 1f / ChargeMoveSpeedMultiplier);
+        ScaleMoveSpeedBaseline(ref state, selfEntity, 1f / ConstGameData.Player.CHARGE_MOVE_SPEED_MULTIPLIER);
     }
 
     // While a roll or lunge drives moveSpeed per frame, the walk speed lives in its restore field; scale that instead.
@@ -332,9 +324,9 @@ public partial struct PlayerAttackSystem : ISystem
 
     private static float ComboStepAnimationSpeed(byte comboStep)
     {
-        if (comboStep == 2) return ComboStepTwoAnimationSpeed;
-        if (comboStep == 3) return ComboStepThreeAnimationSpeed;
-        return ComboStepOneAnimationSpeed;
+        if (comboStep == 2) return ConstGameData.Player.COMBO_STEP_TWO_ANIMATION_SPEED;
+        if (comboStep == 3) return ConstGameData.Player.COMBO_STEP_THREE_ANIMATION_SPEED;
+        return ConstGameData.Player.COMBO_STEP_ONE_ANIMATION_SPEED;
     }
 
     [BurstCompile]

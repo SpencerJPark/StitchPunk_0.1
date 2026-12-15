@@ -7,8 +7,7 @@ namespace StitchPunk.Tests.PlayMode
 {
     public sealed class DespawnSystemTests
     {
-        // Mirrors DespawnSystem's private PoolCapPerType const so this fixture can assert the trim boundary.
-        private const int PoolCapPerType = 64;
+        private const int PoolCapPerType = ConstGameData.Population.DESPAWN_POOL_CAP_PER_UNIT_TYPE;
 
         private World testWorld;
 

@@ -68,11 +68,6 @@ public partial struct DrunkAwarenessSystem : ISystem
 [WithDisabled(typeof(CutsceneActor))]
 public partial struct DrunkAwarenessJob : IJobEntity
 {
-    private const float PASS_OUT_LEVEL        = 0.9f;
-    private const float BRAWL_LEVEL           = 0.5f;
-    private const float BRAWL_TEMPER          = 0.6f;
-    private const float BRAWL_RANGE           = 4f;
-    private const float BRAWL_UTILITY         = 0.95f;
 
     public UnitStateLookups unitStateLookups;
     [ReadOnly] public ComponentLookup<CutsceneActor>           cutsceneActorLookup;
@@ -95,7 +90,7 @@ public partial struct DrunkAwarenessJob : IJobEntity
         in DynamicBuffer<PersonalityAttributes> personality,
         ref DynamicBuffer<UtilityActions>      actions)
     {
-        if (intoxication.level >= PASS_OUT_LEVEL)
+        if (intoxication.level >= ConstGameData.CrowdLife.DRUNK_PASS_OUT_LEVEL)
         {
             int passOutDefIndex = BrainBlobUtils.GetActionDefIndex(ref aiConfig.Value, brain.unitType, ActionType.PassOut);
             if (passOutDefIndex < 0) return;
@@ -112,10 +107,10 @@ public partial struct DrunkAwarenessJob : IJobEntity
             return;
         }
 
-        if (intoxication.level <= BRAWL_LEVEL) return;
+        if (intoxication.level <= ConstGameData.CrowdLife.DRUNK_BRAWL_LEVEL) return;
         if (intoxication.brawlCooldown > 0f) return;
         if (stateMachine.action.IsCombatAction()) return;
-        if (PersonalityTraitLookup.Get(in personality, PersonalityTypes.Anger) <= BRAWL_TEMPER) return;
+        if (PersonalityTraitLookup.Get(in personality, PersonalityTypes.Anger) <= ConstGameData.CrowdLife.DRUNK_BRAWL_TEMPER) return;
 
         int brawlDefIndex = BrainBlobUtils.GetActionDefIndex(ref aiConfig.Value, brain.unitType, ActionType.Brawl);
         if (brawlDefIndex < 0) return;
@@ -139,14 +134,14 @@ public partial struct DrunkAwarenessJob : IJobEntity
             actionDefIndex = brawlDefIndex,
             targetEntity   = target,
             priority       = AIPriorityTier.Ambient,
-            totalUtility   = BRAWL_UTILITY,
+            totalUtility   = ConstGameData.CrowdLife.DRUNK_BRAWL_UTILITY,
         });
     }
 
     private Entity FindNearestSameFactionTarget(Entity self, in Faction faction, float3 myPosition)
     {
         Entity nearest           = Entity.Null;
-        float  nearestDistanceSq = BRAWL_RANGE * BRAWL_RANGE;
+        float  nearestDistanceSq = ConstGameData.CrowdLife.DRUNK_BRAWL_RANGE_METRES * ConstGameData.CrowdLife.DRUNK_BRAWL_RANGE_METRES;
 
         byte factionKey = (byte)faction.factionType;
         if (!factionEntities.TryGetFirstValue(factionKey, out Entity candidate,

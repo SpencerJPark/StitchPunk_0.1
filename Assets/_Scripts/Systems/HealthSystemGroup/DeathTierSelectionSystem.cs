@@ -11,7 +11,6 @@ using Unity.Transforms;
 [UpdateBefore(typeof(RagdollLaunchInitSystem))]
 public partial struct DeathTierSelectionSystem : ISystem
 {
-    private const int DEFAULT_MAX_LIVE_RAGDOLLS = 32;
     private const int DIRECTION_COUNT = 8;
     private const int VARIANT_COUNT = 3;
 
@@ -20,7 +19,7 @@ public partial struct DeathTierSelectionSystem : ISystem
         if (!SystemAPI.HasSingleton<DeathTierConfig>())
         {
             Entity configEntity = state.EntityManager.CreateEntity();
-            state.EntityManager.AddComponentData(configEntity, new DeathTierConfig { maxLiveRagdolls = DEFAULT_MAX_LIVE_RAGDOLLS });
+            state.EntityManager.AddComponentData(configEntity, new DeathTierConfig { maxLiveRagdolls = ConstGameData.Combat.DEFAULT_MAX_LIVE_RAGDOLLS });
         }
     }
 

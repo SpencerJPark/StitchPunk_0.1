@@ -7,8 +7,6 @@ using Unity.Mathematics;
 [UpdateAfter(typeof(WeatherBlendSystem))]
 public partial struct WeatherWetnessSystem : ISystem
 {
-    const float DefaultSecondsToSoakInFullRain = 90f;
-    const float DefaultSecondsToDryOut = 300f;
 
     public void OnCreate(ref SystemState state)
     {
@@ -18,8 +16,8 @@ public partial struct WeatherWetnessSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
-        float soakSeconds = DefaultSecondsToSoakInFullRain;
-        float drySeconds = DefaultSecondsToDryOut;
+        float soakSeconds = ConstGameData.Weather.WET_GROUND_DEFAULT_SECONDS_TO_SOAK_IN_FULL_RAIN;
+        float drySeconds = ConstGameData.Weather.WET_GROUND_DEFAULT_SECONDS_TO_DRY_OUT;
         if (SystemAPI.TryGetSingleton<WeatherLibrary>(out WeatherLibrary weatherLibrary) && weatherLibrary.library.IsCreated)
         {
             soakSeconds = weatherLibrary.library.Value.secondsToSoakInFullRain;

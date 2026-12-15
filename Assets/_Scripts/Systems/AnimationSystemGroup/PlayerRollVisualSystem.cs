@@ -13,10 +13,6 @@ using Unity.Transforms;
 [UpdateAfter(typeof(VisualBillboardSystem))]
 public partial struct PlayerRollVisualSystem : ISystem
 {
-    private const float WIND_UP_FRACTION = 0.08f;
-    private const float WIND_UP_SQUASH = 0.2f;
-    private const float MID_ROLL_STRETCH = 0.12f;
-    private const float LANDING_SQUASH = 0.15f;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -68,16 +64,16 @@ public partial struct PlayerRollVisualSystem : ISystem
                 float rollFraction = math.saturate(playerRoll.ValueRO.elapsed / settings.rollDuration);
                 float screenHorizontalness = math.abs(math.dot(playerRoll.ValueRO.direction, flatCameraRight));
 
-                if (rollFraction < WIND_UP_FRACTION)
+                if (rollFraction < ConstGameData.Player.ROLL_WIND_UP_FRACTION)
                 {
-                    squashAmount = WIND_UP_SQUASH * math.smoothstep(0f, 1f, rollFraction / WIND_UP_FRACTION);
+                    squashAmount = ConstGameData.Player.ROLL_WIND_UP_SQUASH * math.smoothstep(0f, 1f, rollFraction / ConstGameData.Player.ROLL_WIND_UP_FRACTION);
                 }
                 else
                 {
-                    float spinFraction = (rollFraction - WIND_UP_FRACTION) / (1f - WIND_UP_FRACTION);
+                    float spinFraction = (rollFraction - ConstGameData.Player.ROLL_WIND_UP_FRACTION) / (1f - ConstGameData.Player.ROLL_WIND_UP_FRACTION);
                     // Stretch along the roll as it reads on screen: wide when rolling sideways, tall toward/away.
-                    float stretchTarget = MID_ROLL_STRETCH * (2f * screenHorizontalness - 1f);
-                    squashAmount = math.lerp(WIND_UP_SQUASH, stretchTarget, math.smoothstep(0f, 0.25f, spinFraction))
+                    float stretchTarget = ConstGameData.Player.ROLL_MID_STRETCH * (2f * screenHorizontalness - 1f);
+                    squashAmount = math.lerp(ConstGameData.Player.ROLL_WIND_UP_SQUASH, stretchTarget, math.smoothstep(0f, 0.25f, spinFraction))
                         * (1f - math.smoothstep(0.75f, 1f, spinFraction));
 
                     float easedSpin = 1f - math.pow(1f - spinFraction, 3f);
@@ -93,7 +89,7 @@ public partial struct PlayerRollVisualSystem : ISystem
                     ? playerRoll.ValueRO.landingSquashRemaining / settings.landingSquashDuration
                     : 0f;
                 // Starts squashed, overshoots slightly tall, settles at rest.
-                squashAmount = LANDING_SQUASH * landingProgressLeft * math.cos((1f - landingProgressLeft) * 2.5f);
+                squashAmount = ConstGameData.Player.ROLL_LANDING_SQUASH * landingProgressLeft * math.cos((1f - landingProgressLeft) * 2.5f);
             }
 
             RefRW<PostTransformMatrix> visualMatrix = SystemAPI.GetComponentRW<PostTransformMatrix>(visualEntity);

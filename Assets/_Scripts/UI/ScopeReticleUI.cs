@@ -7,9 +7,6 @@ using UnityEngine.UIElements;
 // PanelSettings from the first UIDocument it finds (retries each frame until one exists).
 public class ScopeReticleUI : MonoBehaviour
 {
-    private const float ReticleSizePixels = 56f;
-    private const float LineThicknessPixels = 2f;
-    private const float CentreGapPixels = 10f;
     private const float SortingOrderAboveHud = 50f;
 
     private static readonly Color ReticleColor = new Color(1f, 0.95f, 0.75f, 0.95f);
@@ -60,16 +57,16 @@ public class ScopeReticleUI : MonoBehaviour
         reticleRoot = new VisualElement();
         reticleRoot.pickingMode = PickingMode.Ignore;
         reticleRoot.style.position = Position.Absolute;
-        reticleRoot.style.width = ReticleSizePixels;
-        reticleRoot.style.height = ReticleSizePixels;
+        reticleRoot.style.width = ConstGameData.Hud.SCOPE_RETICLE_SIZE_PIXELS;
+        reticleRoot.style.height = ConstGameData.Hud.SCOPE_RETICLE_SIZE_PIXELS;
         reticleRoot.style.display = DisplayStyle.None;
 
-        float armLength = (ReticleSizePixels - CentreGapPixels) * 0.5f;
-        float farOffset = armLength + CentreGapPixels;
-        reticleRoot.Add(BuildBar(0f, (ReticleSizePixels - LineThicknessPixels) * 0.5f, armLength, LineThicknessPixels));
-        reticleRoot.Add(BuildBar(farOffset, (ReticleSizePixels - LineThicknessPixels) * 0.5f, armLength, LineThicknessPixels));
-        reticleRoot.Add(BuildBar((ReticleSizePixels - LineThicknessPixels) * 0.5f, 0f, LineThicknessPixels, armLength));
-        reticleRoot.Add(BuildBar((ReticleSizePixels - LineThicknessPixels) * 0.5f, farOffset, LineThicknessPixels, armLength));
+        float armLength = (ConstGameData.Hud.SCOPE_RETICLE_SIZE_PIXELS - ConstGameData.Hud.SCOPE_CENTRE_GAP_PIXELS) * 0.5f;
+        float farOffset = armLength + ConstGameData.Hud.SCOPE_CENTRE_GAP_PIXELS;
+        reticleRoot.Add(BuildBar(0f, (ConstGameData.Hud.SCOPE_RETICLE_SIZE_PIXELS - ConstGameData.Hud.SCOPE_LINE_THICKNESS_PIXELS) * 0.5f, armLength, ConstGameData.Hud.SCOPE_LINE_THICKNESS_PIXELS));
+        reticleRoot.Add(BuildBar(farOffset, (ConstGameData.Hud.SCOPE_RETICLE_SIZE_PIXELS - ConstGameData.Hud.SCOPE_LINE_THICKNESS_PIXELS) * 0.5f, armLength, ConstGameData.Hud.SCOPE_LINE_THICKNESS_PIXELS));
+        reticleRoot.Add(BuildBar((ConstGameData.Hud.SCOPE_RETICLE_SIZE_PIXELS - ConstGameData.Hud.SCOPE_LINE_THICKNESS_PIXELS) * 0.5f, 0f, ConstGameData.Hud.SCOPE_LINE_THICKNESS_PIXELS, armLength));
+        reticleRoot.Add(BuildBar((ConstGameData.Hud.SCOPE_RETICLE_SIZE_PIXELS - ConstGameData.Hud.SCOPE_LINE_THICKNESS_PIXELS) * 0.5f, farOffset, ConstGameData.Hud.SCOPE_LINE_THICKNESS_PIXELS, armLength));
         root.Add(reticleRoot);
         return true;
     }
@@ -144,8 +141,8 @@ public class ScopeReticleUI : MonoBehaviour
 
         // Screen space is bottom-up, panel space is top-down.
         Vector2 panelPoint = RuntimePanelUtils.ScreenToPanel(reticleRoot.panel, new Vector2(screenPoint.x, Screen.height - screenPoint.y));
-        reticleRoot.style.left = panelPoint.x - ReticleSizePixels * 0.5f;
-        reticleRoot.style.top = panelPoint.y - ReticleSizePixels * 0.5f;
+        reticleRoot.style.left = panelPoint.x - ConstGameData.Hud.SCOPE_RETICLE_SIZE_PIXELS * 0.5f;
+        reticleRoot.style.top = panelPoint.y - ConstGameData.Hud.SCOPE_RETICLE_SIZE_PIXELS * 0.5f;
         SetReticleShown(true);
     }
 

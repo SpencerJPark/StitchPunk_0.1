@@ -76,7 +76,7 @@ public partial struct ScheduleAwarenessJob : IJobEntity
 
         // A body with no role (a mob reinforcement once the mob is gone) is leaving town: it looks further for a gate and prefers it to wandering.
         bool isLeavingTown = citizen.roleIndex == PopulationSlotKeys.NoRoleIndex;
-        int searchCellRange = isLeavingTown ? LeavingTownSearchCellRange : OrdinarySearchCellRange;
+        int searchCellRange = isLeavingTown ? ConstGameData.AI.SCHEDULE_LEAVING_TOWN_SEARCH_CELL_RANGE : ConstGameData.AI.SCHEDULE_ORDINARY_SEARCH_CELL_RANGE;
 
         Entity spot = Entity.Null;
         bool isHeroAtOwnSpotBlock = citizen.kind == PopulationKind.Hero
@@ -112,8 +112,6 @@ public partial struct ScheduleAwarenessJob : IJobEntity
         });
     }
 
-    private const int OrdinarySearchCellRange = 1;
-    private const int LeavingTownSearchCellRange = 4;
 
     private Entity FindNearestFreeSpot(Entity self, float3 position, ScheduleBlock block, int searchCellRange)
     {

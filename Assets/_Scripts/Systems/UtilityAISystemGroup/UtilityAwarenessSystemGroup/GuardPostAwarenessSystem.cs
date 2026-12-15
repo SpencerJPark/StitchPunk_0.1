@@ -16,10 +16,8 @@ public partial struct GuardPostAwarenessSystem : ISystem
 
     // A guard walking home only turns back for a hostile well inside the leash, so an intruder
     // standing on the edge cannot make it flip-flop.
-    public const float REENGAGE_LEASH_FRACTION = 0.8f;
 
     // Idle wander re-rolls its point every this many seconds so guards drift instead of twitching per frame.
-    public const double IDLE_WANDER_BUCKET_SECONDS = 8.0;
 
     private ComponentLookup<CombatTarget>    combatTargetLookup;
     private ComponentLookup<AggressiveState> aggressiveStateLookup;
@@ -53,7 +51,7 @@ public partial struct GuardPostAwarenessSystem : ISystem
             aggressiveStateLookup = aggressiveStateLookup,
             actionInterruptRequestLookup = actionInterruptRequestLookup,
             transformLookup       = transformLookup,
-            idleTimeBucket        = (uint)(SystemAPI.Time.ElapsedTime / IDLE_WANDER_BUCKET_SECONDS),
+            idleTimeBucket        = (uint)(SystemAPI.Time.ElapsedTime / ConstGameData.AI.GUARD_POST_IDLE_WANDER_BUCKET_SECONDS),
         }.ScheduleParallel(state.Dependency);
     }
 }
@@ -95,7 +93,7 @@ public partial struct GuardPostAwarenessJob : IJobEntity
         // The guard gives up only when the hostile is outside the guarded area AND not right next to the guard,
         // so a hostile in its face is never abandoned. Returning guards use a tighter radius to avoid edge flip-flop.
         float engageRadius = alreadyReturningHome
-            ? guardPost.leashRadius * GuardPostAwarenessSystem.REENGAGE_LEASH_FRACTION
+            ? guardPost.leashRadius * ConstGameData.AI.GUARD_POST_REENGAGE_LEASH_FRACTION
             : guardPost.leashRadius;
         float keepFightingRadius = guardPost.keepFightingWithinMeters;
 

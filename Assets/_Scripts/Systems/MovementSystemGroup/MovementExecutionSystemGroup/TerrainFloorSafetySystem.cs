@@ -8,7 +8,7 @@ using Unity.Transforms;
 
 // A physics ray can miss the ground; the terrain height data cannot. The floor is the lowest nearby sample, so the
 // 0.5 m field blurring a wall never lifts a unit onto a ledge it is standing beside.
-// Only corrects a sink deeper than SINK_TOLERANCE_METRES, so normal gravity and resting height are untouched.
+// Only corrects a sink deeper than FLOOR_SAFETY_SINK_TOLERANCE_METRES, so normal gravity and resting height are untouched.
 [BurstCompile]
 [UpdateInGroup(typeof(MovementExecutionSystemGroup))]
 [UpdateAfter(typeof(CaravanDriveSystem))]
@@ -42,14 +42,13 @@ public partial struct TerrainFloorSafetySystem : ISystem
 [WithNone(typeof(Parent))]
 public partial struct CaravanFloorSafetyJob : IJobEntity
 {
-    public const float SINK_TOLERANCE_METRES = 0.5f;
 
     [ReadOnly] public NativeArray<TerrainTileHeightField> loadedTiles;
 
     public void Execute(ref LocalTransform transform)
     {
         if (!TerrainHeightSampler.TrySampleGroundFloorHeight(in loadedTiles, transform.Position, out float groundHeight)) return;
-        if (transform.Position.y >= groundHeight - SINK_TOLERANCE_METRES) return;
+        if (transform.Position.y >= groundHeight - ConstGameData.World.FLOOR_SAFETY_SINK_TOLERANCE_METRES) return;
         transform.Position.y = groundHeight;
     }
 }
@@ -63,7 +62,7 @@ public partial struct UnitFloorSafetyJob : IJobEntity
     public void Execute(ref LocalTransform transform, ref Gravity gravity)
     {
         if (!TerrainHeightSampler.TrySampleGroundFloorHeight(in loadedTiles, transform.Position, out float groundHeight)) return;
-        if (transform.Position.y >= groundHeight - CaravanFloorSafetyJob.SINK_TOLERANCE_METRES) return;
+        if (transform.Position.y >= groundHeight - ConstGameData.World.FLOOR_SAFETY_SINK_TOLERANCE_METRES) return;
         transform.Position.y = groundHeight;
         gravity.verticalVelocity = 0f;
     }

@@ -5,14 +5,6 @@ using Unity.Mathematics;
 // "stick" the player's caravan takes: a world direction whose length is the fraction of top speed.
 public static class CaravanRoadFollowMath
 {
-    private const float FullSpeedBendDegrees = 15f;
-    private const float SlowestBendDegrees = 70f;
-    private const float SlowestBendSpeedFraction = 0.35f;
-    // Aim to be stopped this far short of the end, so the last metre is crept, not overshot.
-    private const float ArrivalMarginMetres = 0.5f;
-    private const float MinimumArrivalSpeedFraction = 0.12f;
-    private const float MinimumRouteLeftAfterTrimMetres = 5f;
-
     // Road points move left of travel by the lane offset; points with isOnRoad false (bay approach, bay) are copied as they are.
     public static void BuildLaneWaypoints(in NativeArray<CaravanRouteWaypoint> centreLineWaypoints, float laneOffsetMetres,
         ref NativeList<CaravanRouteWaypoint> laneWaypoints)
@@ -102,7 +94,7 @@ public static class CaravanRoadFollowMath
     public static void TrimRouteEnd(ref NativeList<float3> points, float trimMetres)
     {
         float metresLeftToTrim = trimMetres;
-        if (TotalLengthMetres(in points) <= trimMetres + MinimumRouteLeftAfterTrimMetres) return;
+        if (TotalLengthMetres(in points) <= trimMetres + ConstGameData.CaravanDriving.ROAD_FOLLOW_MINIMUM_ROUTE_LEFT_AFTER_TRIM_METRES) return;
         while (points.Length >= 2)
         {
             float3 lastPoint = points[points.Length - 1];
@@ -121,7 +113,7 @@ public static class CaravanRoadFollowMath
     public static void TrimRouteStart(ref NativeList<float3> points, float trimMetres)
     {
         float metresLeftToTrim = trimMetres;
-        if (TotalLengthMetres(in points) <= trimMetres + MinimumRouteLeftAfterTrimMetres) return;
+        if (TotalLengthMetres(in points) <= trimMetres + ConstGameData.CaravanDriving.ROAD_FOLLOW_MINIMUM_ROUTE_LEFT_AFTER_TRIM_METRES) return;
         while (points.Length >= 2)
         {
             float3 firstPoint = points[0];
@@ -188,17 +180,17 @@ public static class CaravanRoadFollowMath
         if (math.lengthsq(forwardDirection) < 0.5f || math.lengthsq(aimDirection) < 0.5f) return 1f;
 
         float bendDegrees = math.degrees(math.acos(math.clamp(math.dot(forwardDirection, aimDirection), -1f, 1f)));
-        float bendSharpness = math.saturate((bendDegrees - FullSpeedBendDegrees) / (SlowestBendDegrees - FullSpeedBendDegrees));
-        return math.lerp(1f, SlowestBendSpeedFraction, bendSharpness);
+        float bendSharpness = math.saturate((bendDegrees - ConstGameData.CaravanDriving.ROAD_FOLLOW_FULL_SPEED_BEND_DEGREES) / (ConstGameData.CaravanDriving.ROAD_FOLLOW_SLOWEST_BEND_DEGREES - ConstGameData.CaravanDriving.ROAD_FOLLOW_FULL_SPEED_BEND_DEGREES));
+        return math.lerp(1f, ConstGameData.CaravanDriving.ROAD_FOLLOW_SLOWEST_BEND_SPEED_FRACTION, bendSharpness);
     }
 
     // The fastest it may go and still stop at the end with the vehicle's own braking.
     public static float SpeedFractionForArrival(float remainingMetres, float forwardDeceleration, float moveSpeed)
     {
         if (moveSpeed <= 0f) return 0f;
-        float brakingRoomMetres = math.max(0f, remainingMetres - ArrivalMarginMetres);
+        float brakingRoomMetres = math.max(0f, remainingMetres - ConstGameData.CaravanDriving.ROAD_FOLLOW_ARRIVAL_MARGIN_METRES);
         float speedThatStopsInTime = math.sqrt(2f * math.max(forwardDeceleration, 0.01f) * brakingRoomMetres);
-        return math.clamp(speedThatStopsInTime / moveSpeed, MinimumArrivalSpeedFraction, 1f);
+        return math.clamp(speedThatStopsInTime / moveSpeed, ConstGameData.CaravanDriving.ROAD_FOLLOW_MINIMUM_ARRIVAL_SPEED_FRACTION, 1f);
     }
 
     public static float StoppingDistanceMetres(float forwardSpeed, float forwardDeceleration)

@@ -10,9 +10,6 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(DespawnSystemGroup))]
 public partial struct DeliveredUnitDespawnSystem : ISystem
 {
-    private const float DespawnDistanceFromPlayer = 60f;
-    private const float ViewPaddingMeters = 6f;
-    private const float MinimumSecondsAtClient = 3f;
 
     public void OnCreate(ref SystemState state)
     {
@@ -26,7 +23,7 @@ public partial struct DeliveredUnitDespawnSystem : ISystem
     {
         float3 playerPosition = SystemAPI.GetComponent<LocalTransform>(SystemAPI.GetSingletonEntity<Player>()).Position;
         CameraView cameraView = SystemAPI.GetSingleton<CameraView>();
-        float outOfViewDistance = cameraView.viewRadius + ViewPaddingMeters;
+        float outOfViewDistance = cameraView.viewRadius + ConstGameData.Population.DELIVERED_DESPAWN_VIEW_PADDING_METRES;
         EntityCommandBuffer commandBuffer = SystemAPI
             .GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>()
             .CreateCommandBuffer(state.WorldUnmanaged);
@@ -38,11 +35,11 @@ public partial struct DeliveredUnitDespawnSystem : ISystem
                 .WithPresent<Despawn>()
                 .WithEntityAccess())
         {
-            if (delivered.ValueRO.secondsSinceHandOver < MinimumSecondsAtClient)
+            if (delivered.ValueRO.secondsSinceHandOver < ConstGameData.Population.DELIVERED_MINIMUM_SECONDS_AT_CLIENT)
                 continue;
 
             float3 position = transform.ValueRO.Position;
-            bool farFromPlayer = math.distance(position.xz, playerPosition.xz) > DespawnDistanceFromPlayer;
+            bool farFromPlayer = math.distance(position.xz, playerPosition.xz) > ConstGameData.Population.DELIVERED_DESPAWN_DISTANCE_FROM_PLAYER_METRES;
             bool outsideView = math.distance(position.xz, cameraView.center.xz) > outOfViewDistance;
             if (!farFromPlayer || !outsideView)
                 continue;

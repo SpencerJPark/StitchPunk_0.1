@@ -68,7 +68,7 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(1, CountActionsOfType(actions, ActionType.KeepRange));
             UtilityActions sideStep = FindAction(actions, ActionType.KeepRange);
             Assert.IsTrue(sideStep.hasTargetPosition);
-            Assert.AreEqual(RangedAttackAwarenessSystem.SIDE_STEP_METERS, math.abs(sideStep.targetPosition.z), 0.01f);
+            Assert.AreEqual(ConstGameData.AI.RANGED_SIDE_STEP_METRES, math.abs(sideStep.targetPosition.z), 0.01f);
             Assert.AreEqual(0f, sideStep.targetPosition.x, 0.01f);
         }
 

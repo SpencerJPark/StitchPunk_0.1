@@ -4,7 +4,7 @@ using UnityEngine;
 // so tile (0, 0) is the camp-centred square from -50 to 50. Streaming loads and unloads whole tiles.
 public class TerrainTile : MonoBehaviour
 {
-    public const float TileSizeMetres = 100f;
+    public const float TileSizeMetres = TerrainTileData.TileSizeMetres;
 
     [Tooltip("x = world X cell, y = world Z cell")]
     public Vector2Int tileCoordinate;

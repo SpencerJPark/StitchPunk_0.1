@@ -3,10 +3,6 @@ using UnityEngine;
 
 public class StrategicLodDriver : MonoBehaviour
 {
-    // The target already follows the eased zoom, so this only rounds off kinks; a real-time lock (cutscene) eases in more gently.
-    private const float FollowSmoothingPerSecond = 6f;
-    private const float LockedSmoothingPerSecond = 3f;
-
     public static bool ForceRealTime;
     public static float CurrentHudFade { get; private set; } = 1f;
     public static float CurrentScatterDistanceMultiplier { get; private set; } = 1f;
@@ -21,7 +17,6 @@ public class StrategicLodDriver : MonoBehaviour
     private bool ownsUnityTimeScale;
     private FixedStepSimulationSystemGroup fixedStepGroup;
     private float fixedTimestepAtNormalSpeed;
-    private const float MostFixedStepsAFrame = 2f;
 
     public static void PushRealTimeLock()
     {
@@ -89,7 +84,7 @@ public class StrategicLodDriver : MonoBehaviour
         bool realTimeLocked = ForceRealTime || realTimeLockCount > 0;
         WorldTimeScale worldTimeScale = worldTimeScaleQuery.GetSingleton<WorldTimeScale>();
         worldTimeScale.target = ResolveTimeScaleTarget(zoomProfile.EvaluateTimeScaleTarget(mix01), manualTimeScaleOverride, realTimeLocked);
-        worldTimeScale.smoothingPerSecond = realTimeLocked ? LockedSmoothingPerSecond : FollowSmoothingPerSecond;
+        worldTimeScale.smoothingPerSecond = realTimeLocked ? ConstGameData.CameraView.WORLD_TIME_LOCKED_SMOOTHING_PER_SECOND : ConstGameData.CameraView.WORLD_TIME_FOLLOW_SMOOTHING_PER_SECOND;
         worldTimeScaleQuery.SetSingleton(worldTimeScale);
         MirrorIntoUnityTimeScale(worldTimeScale.current);
     }
@@ -123,7 +118,7 @@ public class StrategicLodDriver : MonoBehaviour
         fixedStepGroup.Timestep = fixedTimestepAtNormalSpeed * Mathf.Max(1f, timeScale);
         // MT-D3: at most two catch-up steps a frame. Below 30 fps the simulation runs slightly slow instead of spiralling.
         // Benchmark proof switch (-benchmark-one-fixed-step): never catch up, so the simulation slows below 60 fps.
-        float mostFixedStepsThisFrame = BenchmarkFeatureSwitches.OnlyOneFixedStepAFrame ? 1.01f : MostFixedStepsAFrame;
+        float mostFixedStepsThisFrame = BenchmarkFeatureSwitches.OnlyOneFixedStepAFrame ? 1.01f : ConstGameData.CameraView.MOST_FIXED_STEPS_PER_FRAME;
         cachedWorld.MaximumDeltaTime = fixedStepGroup.Timestep * mostFixedStepsThisFrame;
     }
 

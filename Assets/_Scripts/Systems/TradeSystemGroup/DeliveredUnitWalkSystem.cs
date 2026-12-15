@@ -8,8 +8,6 @@ using Unity.Entities;
 [UpdateInGroup(typeof(TradeSystemGroup))]
 public partial struct DeliveredUnitWalkSystem : ISystem
 {
-    private const float WalkOrderDelaySeconds = 0.3f;
-    private const float StoppingDistance = 0.3f;
 
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
@@ -20,10 +18,10 @@ public partial struct DeliveredUnitWalkSystem : ISystem
                 .WithOptions(EntityQueryOptions.IgnoreComponentEnabledState))
         {
             delivered.ValueRW.secondsSinceHandOver += deltaTime;
-            if (delivered.ValueRO.walkOrdered || delivered.ValueRO.secondsSinceHandOver < WalkOrderDelaySeconds)
+            if (delivered.ValueRO.walkOrdered || delivered.ValueRO.secondsSinceHandOver < ConstGameData.Population.DELIVERED_WALK_ORDER_DELAY_SECONDS)
                 continue;
 
-            MovementAPI.BeginPathRequest(ref pathRequest.ValueRW, pathRequestEnabled, delivered.ValueRO.standPoint, StoppingDistance);
+            MovementAPI.BeginPathRequest(ref pathRequest.ValueRW, pathRequestEnabled, delivered.ValueRO.standPoint, ConstGameData.Population.DELIVERED_WALK_STOPPING_DISTANCE_METRES);
             delivered.ValueRW.walkOrdered = true;
         }
     }

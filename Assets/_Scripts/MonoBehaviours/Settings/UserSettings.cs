@@ -24,14 +24,15 @@ public static class UserSettings
         public float sfxVolume = 0.9f;
         public float ambientVolume = 0.7f;
 
-        // Video is only forced onto the machine once the player has touched it, so first launch keeps Unity's defaults.
+        // Video is only forced onto the machine once the player has touched it; until then first launch keeps Unity's defaults,
+        // except the frame rate lock, which comes from ConstGameData.Display.
         public bool videoCustomised;
         public int qualityLevel;
         public int displayModeIndex;
         public int resolutionWidth;
         public int resolutionHeight;
         public bool verticalSync;
-        public int targetFrameRate = -1;
+        public int targetFrameRate = ConstGameData.Display.TARGET_FRAME_RATE;
 
         public string bindingOverridesJson = "";
     }
@@ -135,7 +136,10 @@ public static class UserSettings
     private static void ApplyVideo()
     {
         if (!Data.videoCustomised)
+        {
+            Application.targetFrameRate = ConstGameData.Display.TARGET_FRAME_RATE;
             return;
+        }
 
         QualitySettings.SetQualityLevel(Mathf.Clamp(Data.qualityLevel, 0, QualitySettings.names.Length - 1), true);
         QualitySettings.vSyncCount = Data.verticalSync ? 1 : 0;

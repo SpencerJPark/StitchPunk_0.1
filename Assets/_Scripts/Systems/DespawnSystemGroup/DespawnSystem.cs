@@ -7,7 +7,6 @@ using Unity.Entities;
 public partial struct DespawnSystem : ISystem
 {
     // A per-UnitType blob replaces this when two unit types need different caps.
-    private const int PoolCapPerType = 64;
 
     private EntityQuery despawnRequestQuery;
     private EntityQuery dormantPoolQuery;
@@ -59,7 +58,7 @@ public partial struct DespawnSystem : ISystem
             int unitTypeKey = (int)dormantPoolOwners[dormantIndex].unitType;
             int keptCount = keptDormantCountByUnitType.TryGetValue(unitTypeKey, out int existingKeptCount) ? existingKeptCount : 0;
 
-            if (keptCount < PoolCapPerType)
+            if (keptCount < ConstGameData.Population.DESPAWN_POOL_CAP_PER_UNIT_TYPE)
             {
                 keptDormantCountByUnitType[unitTypeKey] = keptCount + 1;
             }
@@ -80,7 +79,7 @@ public partial struct DespawnSystem : ISystem
             int unitTypeKey = (int)poolReturnCandidate.unitType;
             int keptCount = keptDormantCountByUnitType.TryGetValue(unitTypeKey, out int existingKeptCount) ? existingKeptCount : 0;
 
-            if (keptCount < PoolCapPerType)
+            if (keptCount < ConstGameData.Population.DESPAWN_POOL_CAP_PER_UNIT_TYPE)
             {
                 // Parent-only Disabled, matching UnitPoolReturnSystem.
                 entityCommandBuffer.AddComponent<Disabled>(poolReturnCandidate.entity);

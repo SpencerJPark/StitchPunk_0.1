@@ -55,7 +55,7 @@ public partial struct NavigationAwarenessJob : IJobEntity
     {
         float3 unitPos    = transform.Position;
         int2   centerCell = InteractionSpatialHashSystem.GetCell(unitPos);
-        int    cellRange  = (int)math.ceil(awareness.range / InteractionSpatialHashSystem.CELL_SIZE);
+        int    cellRange  = (int)math.ceil(awareness.range / ConstGameData.World.INTERACTION_HASH_CELL_SIZE_METRES);
 
         for (int x = -cellRange; x <= cellRange; x++)
         {

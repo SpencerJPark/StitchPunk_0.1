@@ -6,7 +6,6 @@ using UnityEngine;
 // geometry until real marker art exists. Shows delivery progress ("1/2 Brutes") from the player's minions in range.
 public class TradeOrderMarkerPresenter : MonoBehaviour
 {
-    private const float PoleHeight = 3f;
 
     [SerializeField] private ClientLibrarySO library;
 
@@ -152,15 +151,15 @@ public class TradeOrderMarkerPresenter : MonoBehaviour
         pole.name = "Pole";
         Destroy(pole.GetComponent<Collider>());
         pole.transform.SetParent(root.transform, false);
-        pole.transform.localScale = new Vector3(0.2f, PoleHeight * 0.5f, 0.2f);
-        pole.transform.localPosition = new Vector3(0f, PoleHeight * 0.5f, 0f);
+        pole.transform.localScale = new Vector3(0.2f, ConstGameData.Markers.TRADE_ORDER_POLE_HEIGHT_METRES * 0.5f, 0.2f);
+        pole.transform.localPosition = new Vector3(0f, ConstGameData.Markers.TRADE_ORDER_POLE_HEIGHT_METRES * 0.5f, 0f);
         pole.GetComponent<Renderer>().material.color = new Color(1f, 0.8f, 0.2f);
 
         if (labelFont == null)
             labelFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         GameObject labelObject = new GameObject("Label");
         labelObject.transform.SetParent(root.transform, false);
-        labelObject.transform.localPosition = new Vector3(0f, PoleHeight + 0.6f, 0f);
+        labelObject.transform.localPosition = new Vector3(0f, ConstGameData.Markers.TRADE_ORDER_POLE_HEIGHT_METRES + 0.6f, 0f);
         TextMesh label = labelObject.AddComponent<TextMesh>();
         label.font = labelFont;
         label.fontSize = 48;

@@ -14,7 +14,6 @@ using Unity.Transforms;
 public partial struct PlayerDamageRulesSystem : ISystem
 {
     private const float PlanarDirectionEpsilonSquared = 1e-6f;
-    private const float MELEE_SOURCE_POSITION_TOLERANCE_SQUARED = 0.75f * 0.75f;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -93,7 +92,7 @@ public partial struct PlayerDamageRulesSystem : ISystem
         float3 attackerPosition = SystemAPI.GetComponent<LocalTransform>(attacker).Position;
         // Only melee is parried here (bullets deflect in ProjectileFlightSystem): a projectile or thrown hit's
         // sourcePosition is the impact point, a melee hit's is the attacker itself.
-        if (math.distancesq(damageEvent.sourcePosition, attackerPosition) > MELEE_SOURCE_POSITION_TOLERANCE_SQUARED) return false;
+        if (math.distancesq(damageEvent.sourcePosition, attackerPosition) > ConstGameData.Player.MELEE_SOURCE_POSITION_TOLERANCE_SQUARED) return false;
         float3 playerForward = ResolvePlayerForward(ref state, player, in playerTransform);
         if (!PlayerCombatRules.IsInFrontArc(playerTransform.Position, playerForward, attackerPosition,
                 settings.parryFrontHalfAngleDegrees))

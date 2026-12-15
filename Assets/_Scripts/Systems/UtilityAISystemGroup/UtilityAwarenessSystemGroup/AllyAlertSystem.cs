@@ -15,8 +15,6 @@ using Unity.Transforms;
 [UpdateBefore(typeof(GuardPostAwarenessSystem))]
 public partial struct AllyAlertSystem : ISystem
 {
-    public const float ALERT_COOLDOWN_SECONDS = 5f;
-    public const float ALERT_DURATION_SECONDS = 6f;
     public const int   ALERT_RESPONSE_PRIORITY = AIPriorityTier.Defend;
 
     private UnitStateLookups                unitStateLookups;
@@ -131,7 +129,7 @@ public partial struct RaiseAlarmBroadcastJob : IJobEntity
                 allyAlertLookup[ally] = new AllyAlert
                 {
                     target    = target,
-                    remaining = AllyAlertSystem.ALERT_DURATION_SECONDS,
+                    remaining = ConstGameData.AI.ALLY_ALERT_DURATION_SECONDS,
                 };
 
                 if (alreadyAlertedToTarget) continue;
@@ -147,7 +145,7 @@ public partial struct RaiseAlarmBroadcastJob : IJobEntity
             while (factionEntities.TryGetNextValue(out ally, ref iterator));
         }
 
-        raiseAlarm.cooldownRemaining = AllyAlertSystem.ALERT_COOLDOWN_SECONDS;
+        raiseAlarm.cooldownRemaining = ConstGameData.AI.ALLY_ALERT_COOLDOWN_SECONDS;
     }
 
 }

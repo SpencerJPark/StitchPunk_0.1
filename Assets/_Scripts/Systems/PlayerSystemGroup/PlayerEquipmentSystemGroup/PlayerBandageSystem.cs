@@ -5,7 +5,6 @@ using DotsMovementToolkit;
 [UpdateInGroup(typeof(PlayerEquipmentSystemGroup))]
 public partial struct PlayerBandageSystem : ISystem
 {
-    private const float ChannelMoveSpeedMultiplier = 0.4f;
 
     private bool _mustReleaseBeforeNextChannel;
 
@@ -54,7 +53,7 @@ public partial struct PlayerBandageSystem : ISystem
                 DynamicBuffer<ResourceStack> resourceStack = SystemAPI.GetBuffer<ResourceStack>(ledgerHolder);
                 if (ResourceLedger.Get(in resourceStack, ResourceType.Bandage) < 1) continue;
 
-                ScaleCurrentOrRestoreMoveSpeed(ref state, playerEntity, ChannelMoveSpeedMultiplier);
+                ScaleCurrentOrRestoreMoveSpeed(ref state, playerEntity, ConstGameData.Player.BANDAGE_CHANNEL_MOVE_SPEED_MULTIPLIER);
                 playerBandageChannel.ValueRW.elapsed = 0f;
                 playerBandageChannelEnabled.ValueRW = true;
                 continue;
@@ -66,7 +65,7 @@ public partial struct PlayerBandageSystem : ISystem
                 || SystemAPI.IsComponentEnabled<PlayerDeath>(playerEntity);
             if (cancelled)
             {
-                ScaleCurrentOrRestoreMoveSpeed(ref state, playerEntity, 1f / ChannelMoveSpeedMultiplier);
+                ScaleCurrentOrRestoreMoveSpeed(ref state, playerEntity, 1f / ConstGameData.Player.BANDAGE_CHANNEL_MOVE_SPEED_MULTIPLIER);
                 playerBandageChannelEnabled.ValueRW = false;
                 continue;
             }
@@ -74,7 +73,7 @@ public partial struct PlayerBandageSystem : ISystem
             playerBandageChannel.ValueRW.elapsed += deltaTime;
             if (playerBandageChannel.ValueRO.elapsed < combatSettings.ValueRO.bandageChannelSeconds) continue;
 
-            ScaleCurrentOrRestoreMoveSpeed(ref state, playerEntity, 1f / ChannelMoveSpeedMultiplier);
+            ScaleCurrentOrRestoreMoveSpeed(ref state, playerEntity, 1f / ConstGameData.Player.BANDAGE_CHANNEL_MOVE_SPEED_MULTIPLIER);
             playerBandageChannelEnabled.ValueRW = false;
             _mustReleaseBeforeNextChannel = true;
 

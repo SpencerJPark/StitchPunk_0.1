@@ -12,19 +12,6 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(GameManagerSystemGroup))]
 public partial struct CameraVisibilitySystem : ISystem
 {
-    // Hysteresis: visible inside radius + ENABLE, invisible only outside radius + DISABLE (stops edge flicker).
-    private const float ENABLE_PADDING = 5f;
-    private const float DISABLE_PADDING = 10f;
-    // How far outside the view's side planes a unit still counts as on screen (its body, its shadow, one stale frame).
-    // Measured square to the plane: the close view's top and bottom planes lie shallow to the ground, so 7 m here was
-    // 15 m of ground and kept 990 of 1,000 units "on screen".
-    private const float METRES_OUTSIDE_THE_VIEW_TO_BECOME_VISIBLE = 2f;
-    private const float METRES_OUTSIDE_THE_VIEW_TO_STAY_VISIBLE = 3f;
-
-    // A wagon is 7 m long and drawn up to 2x, so it needs more slack than a unit.
-    private const float METRES_OUTSIDE_THE_VIEW_FOR_A_VEHICLE_TO_BECOME_VISIBLE = 6f;
-    private const float METRES_OUTSIDE_THE_VIEW_FOR_A_VEHICLE_TO_STAY_VISIBLE = 8f;
-
     private ComponentLookup<CameraVisible> partVisibleLookup;
     private ComponentLookup<Prefab> prefabLookup;
 
@@ -45,8 +32,8 @@ public partial struct CameraVisibilitySystem : ISystem
         partVisibleLookup.Update(ref state);
         prefabLookup.Update(ref state);
 
-        float enableRadius = cameraView.viewRadius + ENABLE_PADDING;
-        float disableRadius = cameraView.viewRadius + DISABLE_PADDING;
+        float enableRadius = cameraView.viewRadius + ConstGameData.CameraView.CAMERA_VISIBILITY_ENABLE_PADDING_METRES;
+        float disableRadius = cameraView.viewRadius + ConstGameData.CameraView.CAMERA_VISIBILITY_DISABLE_PADDING_METRES;
         SystemAPI.TryGetSingleton<CameraSidePlanes>(out CameraSidePlanes cameraSidePlanes);
 
         state.Dependency = new CameraVisibilityJob
@@ -57,8 +44,8 @@ public partial struct CameraVisibilitySystem : ISystem
             enableRadiusSq = enableRadius * enableRadius,
             disableRadiusSq = disableRadius * disableRadius,
             cameraSidePlanes = cameraSidePlanes,
-            metresOutsideTheViewToBecomeVisible = METRES_OUTSIDE_THE_VIEW_TO_BECOME_VISIBLE,
-            metresOutsideTheViewToStayVisible = METRES_OUTSIDE_THE_VIEW_TO_STAY_VISIBLE,
+            metresOutsideTheViewToBecomeVisible = ConstGameData.CameraView.METRES_OUTSIDE_THE_VIEW_TO_BECOME_VISIBLE,
+            metresOutsideTheViewToStayVisible = ConstGameData.CameraView.METRES_OUTSIDE_THE_VIEW_TO_STAY_VISIBLE,
         }.ScheduleParallel(state.Dependency);
 
         // Toolkit actors also carry AnimVisible; mirror the root's CameraVisible onto it so there is one authority.
@@ -70,8 +57,8 @@ public partial struct CameraVisibilitySystem : ISystem
             enableRadiusSq = enableRadius * enableRadius,
             disableRadiusSq = disableRadius * disableRadius,
             cameraSidePlanes = cameraSidePlanes,
-            metresOutsideTheViewToBecomeVisible = METRES_OUTSIDE_THE_VIEW_FOR_A_VEHICLE_TO_BECOME_VISIBLE,
-            metresOutsideTheViewToStayVisible = METRES_OUTSIDE_THE_VIEW_FOR_A_VEHICLE_TO_STAY_VISIBLE,
+            metresOutsideTheViewToBecomeVisible = ConstGameData.CameraView.METRES_OUTSIDE_THE_VIEW_FOR_A_VEHICLE_TO_BECOME_VISIBLE,
+            metresOutsideTheViewToStayVisible = ConstGameData.CameraView.METRES_OUTSIDE_THE_VIEW_FOR_A_VEHICLE_TO_STAY_VISIBLE,
         }.ScheduleParallel(state.Dependency);
     }
 }

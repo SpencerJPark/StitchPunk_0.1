@@ -6,10 +6,8 @@ using Unity.Mathematics;
 // what lets a rally point hand out slots one at a time while a move order lays out all of them.
 public static class FormationSlots
 {
-    public const float DefaultSpacing = 1.2f;
 
     // How many slots a rally point fills front-to-back before it starts growing outward.
-    public const int RallyFormationCapacity = 24;
 
     private const float GoldenAngleRadians = 2.39996323f;
 

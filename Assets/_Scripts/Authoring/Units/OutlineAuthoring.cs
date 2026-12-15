@@ -5,14 +5,8 @@ using UnityEngine;
 public class OutlineAuthoring : MonoBehaviour
 {
     public bool outlined = false;
-    
-    [SerializeField] 
-    private Color outlineColor = Color.white;
-    
-    [SerializeField, Range(0f, 10f)] 
-    private float outlineWidth = 2f;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<OutlineAuthoring>
     {
         public override void Bake(OutlineAuthoring authoring)
@@ -22,11 +16,11 @@ public class OutlineAuthoring : MonoBehaviour
             AddComponent(entity, new Outline
             {
                 outlineColor = new float4(
-                    authoring.outlineColor.r, 
-                    authoring.outlineColor.g, 
-                    authoring.outlineColor.b, 
-                    authoring.outlineColor.a),
-                outlineWidth = authoring.outlineWidth,
+                    ConstGameData.Outlines.UNIT_SPRITE_OUTLINE_COLOUR.r,
+                    ConstGameData.Outlines.UNIT_SPRITE_OUTLINE_COLOUR.g,
+                    ConstGameData.Outlines.UNIT_SPRITE_OUTLINE_COLOUR.b,
+                    ConstGameData.Outlines.UNIT_SPRITE_OUTLINE_COLOUR.a),
+                outlineWidth = ConstGameData.Outlines.UNIT_SPRITE_OUTLINE_WIDTH,
             });
             SetComponentEnabled<Outline>(entity, authoring.outlined);
         }

@@ -10,8 +10,6 @@ using Unity.Transforms;
 [BurstCompile]
 public partial struct MobReinforcementSystem : ISystem
 {
-    private const int MaximumBodiesPerDoorPerUpdate = 3;
-    private const float MaximumBankedAllowance = 6f;
 
     private float spawnAllowance;
 
@@ -26,7 +24,7 @@ public partial struct MobReinforcementSystem : ISystem
     public void OnUpdate(ref SystemState state)
     {
         SimulationTierSettings settings = SystemAPI.GetComponent<SimulationTierSettings>(SystemAPI.GetSingletonEntity<SimulationTierSettings>());
-        spawnAllowance = math.min(spawnAllowance + SystemAPI.Time.DeltaTime * settings.mobReinforcementsPerSecond, MaximumBankedAllowance);
+        spawnAllowance = math.min(spawnAllowance + SystemAPI.Time.DeltaTime * settings.mobReinforcementsPerSecond, ConstGameData.Population.MOB_REINFORCEMENT_MAXIMUM_BANKED_ALLOWANCE);
         if (spawnAllowance < 1f)
         {
             return;
@@ -162,7 +160,7 @@ public partial struct MobReinforcementSystem : ISystem
                 continue;
             }
 
-            int bodiesToSpawn = math.min(math.min(wanted, wholeAllowance), MaximumBodiesPerDoorPerUpdate);
+            int bodiesToSpawn = math.min(math.min(wanted, wholeAllowance), ConstGameData.Population.MOB_REINFORCEMENT_MAXIMUM_BODIES_PER_DOOR_PER_UPDATE);
             Entity chosenDoor = closedDoorEntities[chosenDoorIndex];
             UnitSpawner chosenSpawner = SystemAPI.GetComponent<UnitSpawner>(chosenDoor);
             chosenSpawner.spawnCount = bodiesToSpawn;

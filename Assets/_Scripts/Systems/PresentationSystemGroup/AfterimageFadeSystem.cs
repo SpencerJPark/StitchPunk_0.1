@@ -37,10 +37,8 @@ public partial struct AfterimageShrinkJob : IJobEntity
     {
         afterimageGhost.age += deltaTime;
         float lifeFraction = math.saturate(afterimageGhost.age / afterimageGhost.lifetime);
-        ghostPose.Value = math.mul(afterimageGhost.startPose, float4x4.Scale(math.lerp(1f, END_SCALE_FRACTION, lifeFraction)));
+        ghostPose.Value = math.mul(afterimageGhost.startPose, float4x4.Scale(math.lerp(1f, ConstGameData.Combat.AFTERIMAGE_END_SCALE_FRACTION, lifeFraction)));
     }
-
-    private const float END_SCALE_FRACTION = 0.85f;
 }
 
 // Only ghosts copied from a tinted source carry BodyPartTint; its shader is the one that reads _BaseColor.

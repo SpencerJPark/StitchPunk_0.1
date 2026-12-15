@@ -6,8 +6,6 @@ using Unity.Transforms;
 // Spawning and retiring whole wagons, shared by CaravanPopulationSystem and the save sync.
 public static class CaravanPopulation
 {
-    public const float AwayFromPlayerMetres = 60f;
-
     // Template of that kind; falls back to the first template of any kind. False when no templates were taken.
     public static bool TryFindTemplate(EntityManager entityManager, CaravanCrewKind crewKind, out Entity wagonPrefab)
     {

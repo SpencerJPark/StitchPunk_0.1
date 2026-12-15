@@ -11,8 +11,6 @@ using Unity.Transforms;
 [UpdateAfter(typeof(PlayerMoveSystem))]
 public partial struct PlayerLungeMoveSystem : ISystem
 {
-    // Far enough that UnitMoverSystem never "arrives" mid-lunge; the per-frame speed caps the step.
-    private const float LUNGE_TARGET_LOOKAHEAD = 50f;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -68,7 +66,7 @@ public partial struct PlayerLungeMoveSystem : ISystem
             movement.ValueRW.moveSpeed = distanceThisFrame / deltaTime;
             movement.ValueRW.isRunning = false;
             movement.ValueRW.targetPosition = playerTransform.ValueRO.Position
-                + planarDirection * LUNGE_TARGET_LOOKAHEAD;
+                + planarDirection * ConstGameData.Player.LUNGE_TARGET_LOOKAHEAD_METRES;
         }
     }
 }

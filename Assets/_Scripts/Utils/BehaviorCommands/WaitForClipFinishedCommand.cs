@@ -5,12 +5,11 @@ using Unity.Entities;
 // WaitForClipFinished — blocking command that completes on ReservedEventKeys.ClipFinished for
 // layer LayerIndex, or ClipResolveFailed for that layer. Two rails stop a hang: a unit with no
 // AnimEventOutput buffer is skipped (it can never receive the event), and an unauthored Duration
-// falls back to DEFAULT_TIMEOUT_SECONDS so a clip that never reports cannot freeze a unit.
+// falls back to ConstGameData.Minions.WAIT_FOR_CLIP_DEFAULT_TIMEOUT_SECONDS so a clip that never reports cannot freeze a unit.
 [BurstCompile]
 public static class WaitForClipFinishedCommand
 {
     // Used when Duration is not authored, so a clip that never reports cannot freeze a unit.
-    public const float DEFAULT_TIMEOUT_SECONDS = 5f;
 
     public static void Run(
         ref BehaviorCommandContext context,
@@ -49,7 +48,7 @@ public static class WaitForClipFinishedCommand
             }
         }
 
-        float timeout = cmd.Duration > 0f ? cmd.Duration : WaitForClipFinishedCommand.DEFAULT_TIMEOUT_SECONDS;
+        float timeout = cmd.Duration > 0f ? cmd.Duration : ConstGameData.Minions.WAIT_FOR_CLIP_DEFAULT_TIMEOUT_SECONDS;
         bool timedOut = stateMachine.CommandTimer >= timeout;
 
         if (timedOut && !clipFinished && context.loggingEnabled)

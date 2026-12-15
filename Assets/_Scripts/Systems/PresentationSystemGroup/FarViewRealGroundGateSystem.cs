@@ -16,10 +16,6 @@ public partial class FarViewRealGroundGateSystem : SystemBase
 
     // Must match StrategicHandoverSpeed in Assets/Shaders/Terrain/PaintedGround.shader.
     private const float StandInHandoverSpeed = 1.6f;
-    // A tile streaming in changes the shared component count several frames running; one scan covers the burst.
-    private const int FramesBetweenScans = 15;
-    // A material that never loads (a deleted asset) must not keep the scan running forever.
-    private const int RetryScansAfterCountChange = 40;
 
     private const string RealGroundShaderName = "Painted/Ground";
     private const string CliffFaceShaderName = "Painted/CliffFace";
@@ -41,7 +37,7 @@ public partial class FarViewRealGroundGateSystem : SystemBase
     private readonly Dictionary<Material, GatedKind> kindByGatedMaterial = new Dictionary<Material, GatedKind>();
     private int sharedComponentCountAtLastScan = -1;
     // Not int.MinValue: frameCount minus it overflows, and the first scan then never ran.
-    private int frameOfLastScan = -FramesBetweenScans;
+    private int frameOfLastScan = -ConstGameData.CameraView.FAR_VIEW_FRAMES_BETWEEN_SCANS;
     private int retryScansLeftForUnresolvedMaterials;
     private ZoomBand appliedZoomBand = ZoomBand.NothingApplied;
     private bool appliedRealGroundCastsShadowsUpClose;
@@ -59,10 +55,10 @@ public partial class FarViewRealGroundGateSystem : SystemBase
         int sharedComponentCount = EntityManager.GetSharedComponentCount();
         bool newMaterialsArrived = false;
         bool countChanged = sharedComponentCount != sharedComponentCountAtLastScan;
-        if ((countChanged || retryScansLeftForUnresolvedMaterials > 0) && UnityEngine.Time.frameCount - frameOfLastScan >= FramesBetweenScans)
+        if ((countChanged || retryScansLeftForUnresolvedMaterials > 0) && UnityEngine.Time.frameCount - frameOfLastScan >= ConstGameData.CameraView.FAR_VIEW_FRAMES_BETWEEN_SCANS)
         {
             if (countChanged)
-                retryScansLeftForUnresolvedMaterials = RetryScansAfterCountChange;
+                retryScansLeftForUnresolvedMaterials = ConstGameData.CameraView.FAR_VIEW_RETRY_SCANS_AFTER_COUNT_CHANGE;
             sharedComponentCountAtLastScan = sharedComponentCount;
             frameOfLastScan = UnityEngine.Time.frameCount;
             newMaterialsArrived = ClassifyMaterialsNotSeenBefore(out bool someMaterialsUnresolved);

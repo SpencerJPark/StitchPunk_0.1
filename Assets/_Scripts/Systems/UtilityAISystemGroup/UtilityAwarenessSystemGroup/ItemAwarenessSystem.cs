@@ -19,12 +19,7 @@ using Unity.Transforms;
 [UpdateAfter(typeof(AllyAlertSystem))]
 public partial struct ItemAwarenessSystem : ISystem
 {
-    public const float BASE_MID_FIGHT_GRAB_MAX_DISTANCE = 6f;
-    public const float MELEE_REACH_FOR_GRAB        = 2.5f;
     public const int   MID_FIGHT_GRAB_PRIORITY     = AIPriorityTier.Critical;
-    public const float HEAL_IN_COMBAT_HEALTH_RATIO         = 0.35f;
-    public const float HEAL_IN_COMBAT_MAX_ITEM_DISTANCE    = 8f;
-    public const float HEAL_IN_COMBAT_MIN_HOSTILE_DISTANCE = 3f;
     public const int   HEAL_IN_COMBAT_PRIORITY             = AIPriorityTier.Critical;
 
     private ComponentLookup<UnitEquip>     _unitEquipLookup;
@@ -168,7 +163,7 @@ public partial struct ItemAwarenessJob : IJobEntity
         NearestCandidate nearestDrink = NearestCandidate.None;
 
         int2 centerCell = InteractionSpatialHashSystem.GetCell(myPos);
-        int  cellRange  = (int)math.ceil(awareness.range / InteractionSpatialHashSystem.CELL_SIZE);
+        int  cellRange  = (int)math.ceil(awareness.range / ConstGameData.World.INTERACTION_HASH_CELL_SIZE_METRES);
 
         for (int cx = centerCell.x - cellRange; cx <= centerCell.x + cellRange; cx++)
         {
@@ -233,10 +228,10 @@ public partial struct ItemAwarenessJob : IJobEntity
         {
             float weaponDistance = math.sqrt(nearestWeaponSq);
             float resourcefulness = PersonalityTraitLookup.Get(personalityTraits, PersonalityTypes.Resourceful);
-            float maxDetourMeters = ItemAwarenessSystem.BASE_MID_FIGHT_GRAB_MAX_DISTANCE * math.lerp(0.5f, 1.5f, resourcefulness);
+            float maxDetourMeters = ConstGameData.AI.ITEM_GRAB_BASE_MID_FIGHT_MAX_DISTANCE_METRES * math.lerp(0.5f, 1.5f, resourcefulness);
             emitWeapon = weaponDistance <= maxDetourMeters
                 && (weaponDistance < combatTargetDistance
-                    || combatTargetDistance > ItemAwarenessSystem.MELEE_REACH_FOR_GRAB);
+                    || combatTargetDistance > ConstGameData.AI.ITEM_GRAB_MELEE_REACH_METRES);
         }
 
         if (emitWeapon)
@@ -279,9 +274,9 @@ public partial struct ItemAwarenessJob : IJobEntity
 
                 bool inCombatContext = hasThreat || hostileEngaged || inCombat;
                 bool healMidFight = inCombatContext
-                    && healthRatio < ItemAwarenessSystem.HEAL_IN_COMBAT_HEALTH_RATIO
-                    && math.sqrt(nearestHeal.distanceSquared) <= ItemAwarenessSystem.HEAL_IN_COMBAT_MAX_ITEM_DISTANCE
-                    && nearestHostileDistance > ItemAwarenessSystem.HEAL_IN_COMBAT_MIN_HOSTILE_DISTANCE;
+                    && healthRatio < ConstGameData.AI.ITEM_HEAL_IN_COMBAT_HEALTH_RATIO
+                    && math.sqrt(nearestHeal.distanceSquared) <= ConstGameData.AI.ITEM_HEAL_IN_COMBAT_MAX_ITEM_DISTANCE_METRES
+                    && nearestHostileDistance > ConstGameData.AI.ITEM_HEAL_IN_COMBAT_MIN_HOSTILE_DISTANCE_METRES;
 
                 options.Add(new UtilityActions
                 {

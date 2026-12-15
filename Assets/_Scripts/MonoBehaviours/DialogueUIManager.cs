@@ -52,7 +52,6 @@ public class DialogueUIManager : MonoBehaviour
     private bool awaitingChoice;
     private int activeSequenceId = -1;  // -1 means no dialogue is displayed
 
-    private const float UnresolvedGraceSeconds = 5f;
     private float unresolvedSeconds;
     private bool hasReportedUnresolvedEntities;
 
@@ -247,12 +246,12 @@ public class DialogueUIManager : MonoBehaviour
         if (hasReportedUnresolvedEntities) return;
 
         unresolvedSeconds += Time.unscaledDeltaTime;
-        if (unresolvedSeconds < UnresolvedGraceSeconds) return;
+        if (unresolvedSeconds < ConstGameData.Menus.UNRESOLVED_MANAGER_GRACE_SECONDS) return;
 
         hasReportedUnresolvedEntities = true;
         Debug.LogError(
             "DialogueUIManager: still no DialogueManagerAuthoring / Player / GameDataTag entity after "
-            + UnresolvedGraceSeconds + "s. Dialogue will not display in this scene.");
+            + ConstGameData.Menus.UNRESOLVED_MANAGER_GRACE_SECONDS + "s. Dialogue will not display in this scene.");
     }
 
     private void CloseDialoguePanel()

@@ -44,9 +44,6 @@ public class StrategicRigDriver : MonoBehaviour
 
     // Above the camera manager's active priority, for camera types that have no zoom mix of their own (aiming, unit control, map).
     private const int LivePriorityWhileZoomed = 500;
-    private const float TiltShiftBandHalfHeight = 0.18f;
-    private const float TiltShiftFalloff = 0.40f;
-    private const float TiltShiftMaxPixels = 12f;
 
     private World cachedSizeWorld;
     private EntityQuery sizeScalesQuery;
@@ -310,9 +307,9 @@ public class StrategicRigDriver : MonoBehaviour
         if (activeCamera != null && focusTarget != null)
             centerViewportY = Mathf.Clamp01(activeCamera.WorldToViewportPoint(focusTarget.position).y);
         Shader.SetGlobalFloat(TiltShiftCenterYId, centerViewportY);
-        Shader.SetGlobalFloat(TiltShiftBandHalfHeightId, TiltShiftBandHalfHeight);
-        Shader.SetGlobalFloat(TiltShiftFalloffId, TiltShiftFalloff);
-        Shader.SetGlobalFloat(TiltShiftMaxPixelsId, TiltShiftMaxPixels);
+        Shader.SetGlobalFloat(TiltShiftBandHalfHeightId, ConstGameData.CameraView.TILT_SHIFT_BAND_HALF_HEIGHT);
+        Shader.SetGlobalFloat(TiltShiftFalloffId, ConstGameData.CameraView.TILT_SHIFT_FALLOFF);
+        Shader.SetGlobalFloat(TiltShiftMaxPixelsId, ConstGameData.CameraView.TILT_SHIFT_MAX_PIXELS);
     }
 
     private void UpdateShadowRange(bool zoomed)

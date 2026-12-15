@@ -2,20 +2,19 @@ using Unity.Mathematics;
 
 public static class CrowdLifeBudget
 {
-    public const int UncrowdedVisibleHumans = 12;
 
     public static int Budget(int visibleHumans, int poolSize)
     {
         int safePool = math.max(0, poolSize);
-        if (visibleHumans <= UncrowdedVisibleHumans)
+        if (visibleHumans <= ConstGameData.CrowdLife.UNCROWDED_VISIBLE_HUMANS)
             return safePool;
-        int reduced = math.max(6, safePool - (visibleHumans - UncrowdedVisibleHumans) / 2);
+        int reduced = math.max(6, safePool - (visibleHumans - ConstGameData.CrowdLife.UNCROWDED_VISIBLE_HUMANS) / 2);
         return math.min(reduced, safePool);
     }
 
     public static float BeatIntervalScale(int visibleHumans)
     {
-        return 1f + math.max(0, visibleHumans - UncrowdedVisibleHumans) / 24f;
+        return 1f + math.max(0, visibleHumans - ConstGameData.CrowdLife.UNCROWDED_VISIBLE_HUMANS) / 24f;
     }
 }
 

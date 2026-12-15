@@ -21,18 +21,7 @@ public class CachedSunShadowCache
     public static int RingsDrawnSinceStart { get; private set; }
     public static double LastRingDrawMilliseconds { get; private set; }
 
-    private const float InnermostRingWidthMetres = 64f;
-    private const float LowestCasterHeightMetres = -60f;
-    private const float HighestCasterHeightMetres = 260f;
-    private const float RingEdgeFadeFraction = 0.1f;
-    private const float SunAngleToleranceDegrees = 0.25f;
-    // Inner rings sit inside the resident tiles and draw the real ground and walls; outer rings draw the stand-in's hills.
-    private const int RingsThatDrawRealGround = 2;
-    // A tile streams in over several frames; one redraw after it settles covers the burst.
-    private const int FramesStillCastersMustSettle = 8;
-    private const int LongestWaitForSettlingFrames = 40;
     private const uint EveryRenderingLayer = 0xFFFFFFFF;
-    private const int FramesBetweenSunSearches = 30;
 
     private static readonly int[] RingTextureIds =
     {
@@ -96,7 +85,7 @@ public class CachedSunShadowCache
         CachedShadowSignals.CacheIsRunning = true;
 
         // The sun never moves in play; this only catches someone turning it in the Editor.
-        if (Quaternion.Angle(sunLight.transform.rotation, sunRotationWhenRingsWereDrawn) > SunAngleToleranceDegrees)
+        if (Quaternion.Angle(sunLight.transform.rotation, sunRotationWhenRingsWereDrawn) > ConstGameData.Shadows.SUN_ANGLE_TOLERANCE_DEGREES)
         {
             sunRotationWhenRingsWereDrawn = sunLight.transform.rotation;
             lightBasis = CachedShadowRingMath.LightBasis(sunRotationWhenRingsWereDrawn);
@@ -109,7 +98,7 @@ public class CachedSunShadowCache
         float outermostRingWidthMetres = ringStates[ringCount - 1].widthMetres;
         float viewHalfExtentMetres = CachedShadowRingMath.ViewHalfExtentMetres(gameCamera.transform.position, viewCornerDirections,
             focusPoint, lightBasis, outermostRingWidthMetres * 0.5f);
-        int ringCoveringView = CachedShadowRingMath.SmallestRingCoveringView(viewHalfExtentMetres, InnermostRingWidthMetres, ringCount);
+        int ringCoveringView = CachedShadowRingMath.SmallestRingCoveringView(viewHalfExtentMetres, ConstGameData.Shadows.INNERMOST_RING_WIDTH_METRES, ringCount);
 
         TakeInChangedStillCasters(ringCoveringView);
 
@@ -162,7 +151,7 @@ public class CachedSunShadowCache
             Release();
 
         Light candidate = RenderSettings.sun;
-        if (candidate == null && Time.frameCount % FramesBetweenSunSearches == 0)
+        if (candidate == null && Time.frameCount % ConstGameData.Shadows.FRAMES_BETWEEN_SUN_SEARCHES == 0)
             candidate = FindShadowCastingDirectionalLight();
         if (candidate == null || !candidate.isActiveAndEnabled || candidate.type != LightType.Directional || candidate.shadows == LightShadows.None)
             return false;
@@ -207,7 +196,7 @@ public class CachedSunShadowCache
         for (int ringIndex = 0; ringIndex < ringStates.Length; ringIndex++)
         {
             ringStates[ringIndex] = new CachedShadowRingState();
-            ringStates[ringIndex].widthMetres = CachedShadowRingMath.RingWidthMetres(InnermostRingWidthMetres, ringIndex);
+            ringStates[ringIndex].widthMetres = CachedShadowRingMath.RingWidthMetres(ConstGameData.Shadows.INNERMOST_RING_WIDTH_METRES, ringIndex);
             worldToRingMatrices[ringIndex] = Matrix4x4.identity;
         }
     }
@@ -265,8 +254,8 @@ public class CachedSunShadowCache
         }
         if (frameStillCastersFirstChanged >= 0)
         {
-            bool hasSettled = frame - frameStillCastersLastChanged >= FramesStillCastersMustSettle;
-            bool hasWaitedLongEnough = frame - frameStillCastersFirstChanged >= LongestWaitForSettlingFrames;
+            bool hasSettled = frame - frameStillCastersLastChanged >= ConstGameData.Shadows.FRAMES_STILL_CASTERS_MUST_SETTLE;
+            bool hasWaitedLongEnough = frame - frameStillCastersFirstChanged >= ConstGameData.Shadows.LONGEST_WAIT_FOR_SETTLING_FRAMES;
             if (hasSettled || hasWaitedLongEnough)
             {
                 CachedShadowRefreshScheduler.MarkEveryRingChanged(ringStates, ringCount, ringCoveringView);
@@ -290,7 +279,7 @@ public class CachedSunShadowCache
 
         float ringWidthMetres = ringStates[ringIndex].widthMetres;
         Vector2 ringCentreInLightSpace = CachedShadowRingMath.SnapToRingTexels(focusInLightSpaceForWaitingRing, ringWidthMetres, ringResolution);
-        CachedShadowRingMath.RingCaptureBox(ringCentreInLightSpace, lightBasis, ringWidthMetres, LowestCasterHeightMetres, HighestCasterHeightMetres,
+        CachedShadowRingMath.RingCaptureBox(ringCentreInLightSpace, lightBasis, ringWidthMetres, ConstGameData.Shadows.LOWEST_CASTER_HEIGHT_METRES, ConstGameData.Shadows.HIGHEST_CASTER_HEIGHT_METRES,
             out Vector3 eyePosition, out float depthRangeMetres);
         Matrix4x4 viewMatrix = CachedShadowRingMath.RingViewMatrix(eyePosition, lightBasis);
         Matrix4x4 projectionMatrix = CachedShadowRingMath.RingProjectionMatrix(ringWidthMetres, depthRangeMetres);
@@ -307,7 +296,7 @@ public class CachedSunShadowCache
         if (world != null && world.IsCreated)
             realGroundGate = world.GetExistingSystemManaged<FarViewRealGroundGateSystem>();
         if (realGroundGate != null)
-            realGroundGate.ApplyShadowCasterPassesForCachedShadowCapture(ringIndex < RingsThatDrawRealGround);
+            realGroundGate.ApplyShadowCasterPassesForCachedShadowCapture(ringIndex < ConstGameData.Shadows.RINGS_THAT_DRAW_REAL_GROUND);
 
         CullingResults cullingResults = context.Cull(ref cullingParameters);
         SortingSettings sortingSettings = new SortingSettings(captureCamera);
@@ -359,6 +348,6 @@ public class CachedSunShadowCache
         }
         Shader.SetGlobalMatrixArray(WorldToRingId, worldToRingMatrices);
         Shader.SetGlobalVector(RingsDrawnId, ringsDrawn);
-        Shader.SetGlobalVector(ParamsId, new Vector4(ringCount, RingEdgeFadeFraction, Mathf.Clamp01(Strength), ShowRingTint ? 1f : 0f));
+        Shader.SetGlobalVector(ParamsId, new Vector4(ringCount, ConstGameData.Shadows.RING_EDGE_FADE_FRACTION, Mathf.Clamp01(Strength), ShowRingTint ? 1f : 0f));
     }
 }

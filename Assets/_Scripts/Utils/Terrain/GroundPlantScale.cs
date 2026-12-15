@@ -3,9 +3,6 @@ using Unity.Mathematics;
 // Line-for-line mirror of Assets/Shaders/Terrain/Include/StitchPlantScale.hlsl: the one distance and zoom-out rule for every ground plant.
 public static class GroundPlantScale
 {
-    public const float MaxSizeMultiplier = 16f;
-    public const float MinZoomShare = 0.001f;
-    public const float MinimumReferenceDistanceMetres = 40f;
 
     public static float DistanceScale(float cameraDistance, float referenceDistance, float maxScale)
     {
@@ -31,6 +28,6 @@ public static class GroundPlantScale
     // zoomShare is the zoom-out part of the kept share (before the distance part), so that shareKept * size^2 == farViewCoverage.
     public static float SizeOfKept(float distanceScale, float farViewCoverage, float zoomShare)
     {
-        return math.min(distanceScale * math.sqrt(math.max(farViewCoverage, 0f) / math.max(zoomShare, MinZoomShare)), MaxSizeMultiplier);
+        return math.min(distanceScale * math.sqrt(math.max(farViewCoverage, 0f) / math.max(zoomShare, ConstGameData.Grass.GROUND_PLANT_MIN_ZOOM_SHARE)), ConstGameData.Grass.GROUND_PLANT_MAX_SIZE_MULTIPLIER);
     }
 }

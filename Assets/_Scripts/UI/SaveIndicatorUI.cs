@@ -3,9 +3,6 @@ using UnityEngine.UIElements;
 
 public sealed class SaveIndicatorUI : MonoBehaviour
 {
-    private const float SavedToastSeconds = 1.5f;
-    private const float BlockedToastSeconds = 2.5f;
-    private const float GearDegreesPerSecond = 180f;
 
     [SerializeField] private UIDocument document;
 
@@ -42,7 +39,7 @@ public sealed class SaveIndicatorUI : MonoBehaviour
 
         if (saving)
         {
-            gearAngle = (gearAngle + GearDegreesPerSecond * Time.unscaledDeltaTime) % 360f;
+            gearAngle = (gearAngle + ConstGameData.Hud.SAVE_INDICATOR_GEAR_DEGREES_PER_SECOND * Time.unscaledDeltaTime) % 360f;
             gearLabel.style.rotate = new StyleRotate(new Rotate(new Angle(gearAngle, AngleUnit.Degree)));
         }
         else if (toastHideTime >= 0f && Time.unscaledTime >= toastHideTime)
@@ -126,16 +123,16 @@ public sealed class SaveIndicatorUI : MonoBehaviour
     private void OnSaveFinished(string saveId, bool success)
     {
         saving = false;
-        ShowToast(success ? "Saved" : "Save failed", SavedToastSeconds);
+        ShowToast(success ? "Saved" : "Save failed", ConstGameData.Hud.SAVE_INDICATOR_SAVED_TOAST_SECONDS);
     }
 
     private void OnSaveBlocked(string reason)
     {
-        ShowToast(reason, BlockedToastSeconds);
+        ShowToast(reason, ConstGameData.Hud.SAVE_INDICATOR_BLOCKED_TOAST_SECONDS);
     }
 
     private void OnLoadFinished(string saveId)
     {
-        ShowToast("Loaded", SavedToastSeconds);
+        ShowToast("Loaded", ConstGameData.Hud.SAVE_INDICATOR_SAVED_TOAST_SECONDS);
     }
 }

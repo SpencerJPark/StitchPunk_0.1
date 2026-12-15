@@ -12,16 +12,6 @@ using Unity.Transforms;
 [UpdateAfter(typeof(CaravanCrewSystem))]
 public partial struct CaravanItinerarySystem : ISystem
 {
-    private const double RetrySeconds = 30.0;
-    private const float ParkedSpeed = 0.3f;
-    // The wagon lines up with the bay from this far behind it.
-    private const float BayApproachMetres = 10f;
-    // Road left out at each end of a leg, so the wagon pulls out of and into a bay at a shallow angle.
-    private const float PullOutMetres = 12f;
-    private const float PullInMetres = 20f;
-    // A wagon placed this close to a bay at the start of the world is standing in it.
-    private const float StartsInBayWithinMetres = 4f;
-    private const float FirstDepartureStaggerSeconds = 20f;
 
     internal struct StopZoneRow
     {
@@ -82,7 +72,7 @@ public partial struct CaravanItinerarySystem : ISystem
             {
                 wagon.random = Random.CreateFromIndex((uint)caravanEntity.Index);
                 wagon.stayUntilWorldSeconds = nowWorldSeconds + settings.firstDepartureDelaySeconds
-                    + wagon.random.NextFloat(0f, FirstDepartureStaggerSeconds);
+                    + wagon.random.NextFloat(0f, ConstGameData.Caravan.ITINERARY_FIRST_DEPARTURE_STAGGER_SECONDS);
                 ClaimBayUnderWagon(in stopZones, ref bayLookup, ref wagon, caravanEntity, caravanTransform.ValueRO.Position);
             }
 
@@ -114,7 +104,7 @@ public partial struct CaravanItinerarySystem : ISystem
                     if (zoneRowIndex < 0 || !TryPlanLeg(stopZones[zoneRowIndex], ref bayLookup, ref wagon, caravanEntity,
                             caravanPosition, hasRoadGraph, roadGraphSingleton, ref routePoints, out int roadPointCount))
                     {
-                        wagon.stayUntilWorldSeconds = nowWorldSeconds + RetrySeconds;
+                        wagon.stayUntilWorldSeconds = nowWorldSeconds + ConstGameData.Caravan.ITINERARY_RETRY_SECONDS;
                         break;
                     }
 
@@ -153,7 +143,7 @@ public partial struct CaravanItinerarySystem : ISystem
 
                 case TravellingCaravanPhase.Travelling:
                 {
-                    if (routeProgress.ValueRO.reachedEnd && math.abs(driveState.ValueRO.forwardSpeed) < ParkedSpeed)
+                    if (routeProgress.ValueRO.reachedEnd && math.abs(driveState.ValueRO.forwardSpeed) < ConstGameData.Caravan.ITINERARY_PARKED_SPEED)
                     {
                         drivingChanges.Add(new DrivingChange { caravan = caravanEntity, startDriving = false });
                         wagon.occupiedZone = wagon.destinationZone;
@@ -297,7 +287,7 @@ public partial struct CaravanItinerarySystem : ISystem
             for (int bayIndex = 0; bayIndex < bays.Length; bayIndex++)
             {
                 CaravanStopBay bay = bays[bayIndex];
-                if (bay.occupant != Entity.Null || math.distance(bay.position.xz, caravanPosition.xz) > StartsInBayWithinMetres) continue;
+                if (bay.occupant != Entity.Null || math.distance(bay.position.xz, caravanPosition.xz) > ConstGameData.Caravan.ITINERARY_STARTS_IN_BAY_WITHIN_METRES) continue;
                 bay.occupant = caravanEntity;
                 bays[bayIndex] = bay;
                 wagon.occupiedZone = stopZones[rowIndex].zone;
@@ -333,8 +323,8 @@ public partial struct CaravanItinerarySystem : ISystem
         {
             if (!RoadGraphQuery.TryFindRoute(ref roadGraphSingleton.graph.Value, in caravanPosition, in bay.position, ref routePoints))
                 return false;
-            CaravanRoadFollowMath.TrimRouteStart(ref routePoints, PullOutMetres);
-            CaravanRoadFollowMath.TrimRouteEnd(ref routePoints, PullInMetres);
+            CaravanRoadFollowMath.TrimRouteStart(ref routePoints, ConstGameData.Caravan.ITINERARY_PULL_OUT_METRES);
+            CaravanRoadFollowMath.TrimRouteEnd(ref routePoints, ConstGameData.Caravan.ITINERARY_PULL_IN_METRES);
             roadPointCount = routePoints.Length;
         }
         else
@@ -349,7 +339,7 @@ public partial struct CaravanItinerarySystem : ISystem
             ? routePoints[routePoints.Length - 1] - routePoints[routePoints.Length - 2]
             : bay.position - routePoints[routePoints.Length - 1];
         if (math.dot(arrivalDirection.xz, bayForward.xz) < 0f) bayForward = -bayForward;
-        routePoints.Add(bay.position - bayForward * BayApproachMetres);
+        routePoints.Add(bay.position - bayForward * ConstGameData.Caravan.ITINERARY_BAY_APPROACH_METRES);
         routePoints.Add(bay.position);
 
         bay.occupant = caravanEntity;

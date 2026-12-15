@@ -11,7 +11,6 @@ using Unity.Transforms;
 [UpdateAfter(typeof(CaravanThreatSystem))]
 public partial struct CaravanShopSystem : ISystem
 {
-    private const float PanelClosesBeyondMetres = 9f;
 
     private EntityQuery openShopQuery;
 
@@ -45,7 +44,7 @@ public partial struct CaravanShopSystem : ISystem
             NativeArray<CaravanShopRequest> requests = entityManager.GetBuffer<CaravanShopRequest>(caravanEntity, true).ToNativeArray(Allocator.Temp);
             entityManager.GetBuffer<CaravanShopRequest>(caravanEntity).Clear();
 
-            bool closePanel = !crewAreOnTheGround || metresToPlayer > PanelClosesBeyondMetres;
+            bool closePanel = !crewAreOnTheGround || metresToPlayer > ConstGameData.Caravan.SHOP_PANEL_CLOSES_BEYOND_METRES;
             bool tradesNow = wagon.crewKind == CaravanCrewKind.Trader && wagon.phase == TravellingCaravanPhase.Parked;
             for (int requestIndex = 0; requestIndex < requests.Length && !closePanel; requestIndex++)
             {

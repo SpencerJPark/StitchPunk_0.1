@@ -6,12 +6,7 @@ using UnityEngine.UIElements;
 // Placeholder until the Rive HUD exists; heart row built in code. Health is stored in half-hearts.
 public class PlayerVitalsUI : MonoBehaviour
 {
-    private const float HeartSizePixels = 32f;
-    private const float HeartGapPixels = 6f;
-    private const float HudEdgePixels = 16f;
     private const int HalfHeartsPerHeart = 2;
-    private const float HurtBlinkHertz = 8f;
-    private const float HurtBlinkLowOpacity = 0.25f;
 
     private static readonly Color HeartFullColor = new Color(0.78f, 0.18f, 0.16f);
     private static readonly Color HeartEmptyColor = new Color(0.12f, 0.1f, 0.1f, 0.9f);
@@ -86,8 +81,8 @@ public class PlayerVitalsUI : MonoBehaviour
         heartRowRoot = new VisualElement();
         heartRowRoot.pickingMode = PickingMode.Ignore;
         heartRowRoot.style.position = Position.Absolute;
-        heartRowRoot.style.left = HudEdgePixels;
-        heartRowRoot.style.top = HudEdgePixels;
+        heartRowRoot.style.left = ConstGameData.Hud.VITALS_EDGE_PIXELS;
+        heartRowRoot.style.top = ConstGameData.Hud.VITALS_EDGE_PIXELS;
         heartRowRoot.style.flexDirection = FlexDirection.Row;
         heartRowRoot.style.alignItems = Align.Center;
         heartRowRoot.style.display = DisplayStyle.None;
@@ -106,13 +101,13 @@ public class PlayerVitalsUI : MonoBehaviour
         {
             VisualElement heart = new VisualElement();
             heart.pickingMode = PickingMode.Ignore;
-            heart.style.width = HeartSizePixels;
-            heart.style.height = HeartSizePixels;
-            heart.style.marginRight = HeartGapPixels;
-            heart.style.borderTopLeftRadius = HeartSizePixels * 0.5f;
-            heart.style.borderTopRightRadius = HeartSizePixels * 0.5f;
-            heart.style.borderBottomLeftRadius = HeartSizePixels * 0.25f;
-            heart.style.borderBottomRightRadius = HeartSizePixels * 0.25f;
+            heart.style.width = ConstGameData.Hud.VITALS_HEART_SIZE_PIXELS;
+            heart.style.height = ConstGameData.Hud.VITALS_HEART_SIZE_PIXELS;
+            heart.style.marginRight = ConstGameData.Hud.VITALS_HEART_GAP_PIXELS;
+            heart.style.borderTopLeftRadius = ConstGameData.Hud.VITALS_HEART_SIZE_PIXELS * 0.5f;
+            heart.style.borderTopRightRadius = ConstGameData.Hud.VITALS_HEART_SIZE_PIXELS * 0.5f;
+            heart.style.borderBottomLeftRadius = ConstGameData.Hud.VITALS_HEART_SIZE_PIXELS * 0.25f;
+            heart.style.borderBottomRightRadius = ConstGameData.Hud.VITALS_HEART_SIZE_PIXELS * 0.25f;
             heart.style.backgroundColor = HeartEmptyColor;
             heart.style.overflow = Overflow.Hidden;
 
@@ -169,10 +164,10 @@ public class PlayerVitalsUI : MonoBehaviour
         bool isHurtInvulnerable = entityManager.HasComponent<HurtInvulnerable>(playerEntity)
             && entityManager.IsComponentEnabled<HurtInvulnerable>(playerEntity);
         bool blinkLow = isHurtInvulnerable
-            && Mathf.FloorToInt(Time.unscaledTime * HurtBlinkHertz * 2f) % 2 == 1;
+            && Mathf.FloorToInt(Time.unscaledTime * ConstGameData.Hud.VITALS_HURT_BLINK_HERTZ * 2f) % 2 == 1;
         if (blinkLow == lastBlinkLow)
             return;
         lastBlinkLow = blinkLow;
-        heartRowRoot.style.opacity = blinkLow ? HurtBlinkLowOpacity : 1f;
+        heartRowRoot.style.opacity = blinkLow ? ConstGameData.Hud.VITALS_HURT_BLINK_LOW_OPACITY : 1f;
     }
 }

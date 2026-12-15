@@ -15,7 +15,6 @@ public struct CameraAttentionDamageSample
 [UpdateInGroup(typeof(CrowdLifeSystemGroup))]
 public partial struct CameraAttentionSystem : ISystem
 {
-    private const float TalkArrivalDistanceMetres = 3f;
 
     private FixedList512Bytes<CameraAttentionDamageSample> playerDamageWindow;
     private FixedList512Bytes<CameraAttentionDamageSample> caravanDamageWindow;
@@ -121,7 +120,7 @@ public partial struct CameraAttentionSystem : ISystem
                     continue;
                 }
 
-                if (math.distance(unitTransform.ValueRO.Position, focusPosition) > TalkArrivalDistanceMetres)
+                if (math.distance(unitTransform.ValueRO.Position, focusPosition) > ConstGameData.CrowdLife.CAMERA_ATTENTION_TALK_ARRIVAL_DISTANCE_METRES)
                     continue;
 
                 unitTier.ValueRW.lastPromotionReason = TierPromotionReason.None;

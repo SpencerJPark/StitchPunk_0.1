@@ -14,17 +14,7 @@ public class SilhouetteOutlineFeature : ScriptableRendererFeature
         public LayerMask layerMask = -1;
         
         [Header("Outline Settings")]
-        public Color outlineColor = Color.white;
-        [Range(0.5f, 10f)]
-        public float outlineThickness = 1.0f;
-        [Range(0.01f, 1f)]
-        public float edgeThreshold = 0.1f;
-        [Range(0.1f, 0.9f)]
-        [Tooltip("Fraction of thickness occupied by the hard inner line. Remainder fades as a gradient.")]
-        public float innerLineWidth = 0.35f;
-        [Range(0f, 1f)]
-        [Tooltip("Maximum opacity of the outer gradient region.")]
-        public float outerGlowOpacity = 0.6f;
+        // Colour, thickness, edge threshold, inner line and glow are tuned in ConstGameData.Outlines.
         
         [Tooltip("Skip rendering in scene view")]
         public bool disableInSceneView = true;
@@ -250,11 +240,11 @@ public class SilhouetteOutlineFeature : ScriptableRendererFeature
                 passData.silhouetteTexture = outlineData.silhouetteTexture;
                 passData.cameraColorCopy = cameraColorCopy;
                 passData.sceneDepth = resourceData.activeDepthTexture;
-                passData.outlineColor = m_Settings.outlineColor;
-                passData.outlineThickness = m_Settings.outlineThickness;
-                passData.edgeThreshold = m_Settings.edgeThreshold;
-                passData.innerLineWidth = m_Settings.innerLineWidth;
-                passData.outerGlowOpacity = m_Settings.outerGlowOpacity;
+                passData.outlineColor = ConstGameData.Outlines.SILHOUETTE_OUTLINE_COLOUR;
+                passData.outlineThickness = ConstGameData.Outlines.SILHOUETTE_OUTLINE_THICKNESS;
+                passData.edgeThreshold = ConstGameData.Outlines.SILHOUETTE_EDGE_THRESHOLD;
+                passData.innerLineWidth = ConstGameData.Outlines.SILHOUETTE_INNER_LINE_WIDTH;
+                passData.outerGlowOpacity = ConstGameData.Outlines.SILHOUETTE_OUTER_GLOW_OPACITY;
                 passData.debugSilhouette = m_Settings.showSilhouetteBuffer ? 1f : 0f;
                 passData.silhouetteTexelSize = new Vector4(
                     1f / outlineData.scaledWidth,

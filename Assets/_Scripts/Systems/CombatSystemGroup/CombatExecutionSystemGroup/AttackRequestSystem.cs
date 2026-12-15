@@ -102,9 +102,6 @@ public partial struct ClearOrphanedMeleeWindUpJob : IJobEntity
 [BurstCompile]
 public partial struct AttackRequestJob : IJobEntity
 {
-    // Lunge tolerance: absorbs repath jitter after the action system confirmed range; a fled target still whiffs.
-    private const float HIT_RANGE_MULT = 1.5f;
-
     [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
     [ReadOnly] public ComponentLookup<Dead>           deadLookup;
     [ReadOnly] public ComponentLookup<StructureHitRadius> structureHitRadiusLookup;
@@ -233,7 +230,7 @@ public partial struct AttackRequestJob : IJobEntity
         }
 
         float distanceSq = math.distancesq(attackerTransform.Position, victimTransform.Position);
-        float hitRange   = attackBlob.range * HIT_RANGE_MULT + (victimIsStructure ? victimStructure.metres : 0f);
+        float hitRange   = attackBlob.range * ConstGameData.Combat.ATTACK_HIT_RANGE_MULTIPLIER + (victimIsStructure ? victimStructure.metres : 0f);
 
         if (!(distanceSq <= hitRange * hitRange))
         {

@@ -38,8 +38,7 @@ public class TerrainWorldAuthoring : MonoBehaviour
     [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<TerrainWorldAuthoring>
     {
-        // Matches TerrainTileData.TileSizeMetres.
-        const float TileSizeMetres = 100f;
+        const float TileSizeMetres = TerrainTileData.TileSizeMetres;
 
 
         public override void Bake(TerrainWorldAuthoring authoring)

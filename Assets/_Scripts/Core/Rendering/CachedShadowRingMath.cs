@@ -13,15 +13,7 @@ public struct CachedShadowLightBasis
 public static class CachedShadowRingMath
 {
     public const int MaximumRingCount = 4;
-    public const float RingWidthGrowthPerRing = 4f;
 
-    // A receiver standing above the ground plane sits further out in light space than the ground under it.
-    private const float ViewExtentMargin = 1.15f;
-    private const float LargestRecentreFractionOfWidth = 0.25f;
-    private const float SmallestRecentreFractionOfWidth = 1f / 32f;
-    private const float LowestSunDescentPerMetre = 0.05f;
-    private const float DepthBiasTexels = 1.5f;
-    private const float NormalBiasTexels = 1.5f;
 
     public static CachedShadowLightBasis LightBasis(Quaternion sunRotation)
     {
@@ -35,7 +27,7 @@ public static class CachedShadowRingMath
 
     public static float RingWidthMetres(float innermostRingWidthMetres, int ringIndex)
     {
-        return innermostRingWidthMetres * Mathf.Pow(RingWidthGrowthPerRing, ringIndex);
+        return innermostRingWidthMetres * Mathf.Pow(ConstGameData.Shadows.RING_WIDTH_GROWTH_PER_RING, ringIndex);
     }
 
     public static Vector2 LightSpacePoint(Vector3 worldPoint, in CachedShadowLightBasis basis)
@@ -57,7 +49,7 @@ public static class CachedShadowRingMath
     public static void RingCaptureBox(Vector2 ringCentreInLightSpace, in CachedShadowLightBasis basis, float ringWidthMetres,
         float lowestHeightMetres, float highestHeightMetres, out Vector3 eyePosition, out float depthRangeMetres)
     {
-        float sunDescentPerMetre = Mathf.Max(-basis.forward.y, LowestSunDescentPerMetre);
+        float sunDescentPerMetre = Mathf.Max(-basis.forward.y, ConstGameData.Shadows.LOWEST_SUN_DESCENT_PER_METRE);
         Vector3 pointOnCentreLine = basis.right * ringCentreInLightSpace.x + basis.up * ringCentreInLightSpace.y;
         Vector3 centreAtHeightZero = pointOnCentreLine + basis.forward * (pointOnCentreLine.y / sunDescentPerMetre);
 
@@ -106,7 +98,7 @@ public static class CachedShadowRingMath
     public static Vector4 ShadowCasterBias(float ringWidthMetres, int ringResolution)
     {
         float texelMetres = ringWidthMetres / ringResolution;
-        return new Vector4(-DepthBiasTexels * texelMetres, -NormalBiasTexels * texelMetres, 0f, 0f);
+        return new Vector4(-ConstGameData.Shadows.DEPTH_BIAS_TEXELS * texelMetres, -ConstGameData.Shadows.NORMAL_BIAS_TEXELS * texelMetres, 0f, 0f);
     }
 
     // How far the visible ground reaches from the focus point, measured in light space. Rays that miss the ground give the largest extent.
@@ -134,7 +126,7 @@ public static class CachedShadowRingMath
         for (int ringIndex = 0; ringIndex < ringCount; ringIndex++)
         {
             float ringWidthMetres = RingWidthMetres(innermostRingWidthMetres, ringIndex);
-            if (ringWidthMetres * 0.5f >= viewHalfExtentMetres * ViewExtentMargin + ringWidthMetres * LargestRecentreFractionOfWidth)
+            if (ringWidthMetres * 0.5f >= viewHalfExtentMetres * ConstGameData.Shadows.VIEW_EXTENT_MARGIN + ringWidthMetres * ConstGameData.Shadows.LARGEST_RECENTRE_FRACTION_OF_WIDTH)
                 return ringIndex;
         }
         return ringCount - 1;
@@ -143,8 +135,8 @@ public static class CachedShadowRingMath
     // A ring the view nearly fills (the outermost at full zoom-out) recentres sooner so the view still fits.
     public static float RecentreDistanceMetres(float ringWidthMetres, float viewHalfExtentMetres)
     {
-        float roomLeftMetres = ringWidthMetres * 0.5f - viewHalfExtentMetres * ViewExtentMargin;
-        return Mathf.Clamp(roomLeftMetres, ringWidthMetres * SmallestRecentreFractionOfWidth, ringWidthMetres * LargestRecentreFractionOfWidth);
+        float roomLeftMetres = ringWidthMetres * 0.5f - viewHalfExtentMetres * ConstGameData.Shadows.VIEW_EXTENT_MARGIN;
+        return Mathf.Clamp(roomLeftMetres, ringWidthMetres * ConstGameData.Shadows.SMALLEST_RECENTRE_FRACTION_OF_WIDTH, ringWidthMetres * ConstGameData.Shadows.LARGEST_RECENTRE_FRACTION_OF_WIDTH);
     }
 
     public static bool FocusHasLeftRingCentre(Vector2 focusInLightSpace, Vector2 ringCentreInLightSpace, float recentreDistanceMetres)

@@ -8,8 +8,6 @@ public class OnFootCommandRing : MonoBehaviour
     [SerializeField] private Color ringColor = new Color(0.45f, 0.9f, 1f, 0.6f);
 
     private const int SegmentCount = 64;
-    private const float RingWidth = 0.08f;
-    private const float GroundLift = 0.05f;
 
     private LineRenderer lineRenderer;
 
@@ -20,7 +18,7 @@ public class OnFootCommandRing : MonoBehaviour
         lineRenderer.loop = true;
         lineRenderer.useWorldSpace = true;
         lineRenderer.positionCount = SegmentCount;
-        lineRenderer.widthMultiplier = RingWidth;
+        lineRenderer.widthMultiplier = ConstGameData.Hud.COMMAND_RING_WIDTH_METRES;
         lineRenderer.startColor = ringColor;
         lineRenderer.endColor = ringColor;
         if (ringMaterial != null) lineRenderer.sharedMaterial = ringMaterial;
@@ -39,7 +37,7 @@ public class OnFootCommandRing : MonoBehaviour
         {
             float angle = segmentIndex * Mathf.PI * 2f / SegmentCount;
             lineRenderer.SetPosition(segmentIndex, new Vector3(
-                centre.x + Mathf.Cos(angle) * radius, centre.y + GroundLift, centre.z + Mathf.Sin(angle) * radius));
+                centre.x + Mathf.Cos(angle) * radius, centre.y + ConstGameData.Hud.COMMAND_RING_GROUND_LIFT_METRES, centre.z + Mathf.Sin(angle) * radius));
         }
     }
 }

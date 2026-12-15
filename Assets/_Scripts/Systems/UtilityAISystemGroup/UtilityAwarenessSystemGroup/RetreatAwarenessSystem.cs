@@ -15,10 +15,6 @@ using Unity.Transforms;
 public partial struct RetreatAwarenessSystem : ISystem
 {
     public const int   RETREAT_PRIORITY     = AIPriorityTier.Critical;
-    public const float RETREAT_HEALTH_RATIO = 0.3f;
-    public const float OUTNUMBERED_RADIUS   = 10f;
-    public const float SAFER_BY_METERS      = 3f;
-    public const int   RETREAT_SLOT_COUNT   = 6;
 
     private UnitStateLookups unitStateLookups;
     private ComponentLookup<GuardPost>      guardPostLookup;
@@ -81,7 +77,7 @@ public partial struct RetreatAwarenessJob : IJobEntity
         float healthRatio = health.healthAmountMax > 0
             ? (float)health.healthAmount / health.healthAmountMax
             : 1f;
-        if (healthRatio >= RetreatAwarenessSystem.RETREAT_HEALTH_RATIO) return;
+        if (healthRatio >= ConstGameData.AI.RETREAT_HEALTH_RATIO) return;
 
         bool inDanger = threats.Length > 0;
         for (int optionIndex = 0; optionIndex < actions.Length && !inDanger; optionIndex++)
@@ -106,7 +102,7 @@ public partial struct RetreatAwarenessJob : IJobEntity
         if (defIndex < 0) return;
 
         float3 myPos        = transform.Position;
-        float  outnumberedSq = RetreatAwarenessSystem.OUTNUMBERED_RADIUS * RetreatAwarenessSystem.OUTNUMBERED_RADIUS;
+        float  outnumberedSq = ConstGameData.AI.RETREAT_OUTNUMBERED_RADIUS_METRES * ConstGameData.AI.RETREAT_OUTNUMBERED_RADIUS_METRES;
 
         int    hostileCount    = 0;
         float  nearestHostileDistance = float.MaxValue;
@@ -161,7 +157,7 @@ public partial struct RetreatAwarenessJob : IJobEntity
                 if (distanceToSelf > awareness.range || distanceToSelf >= candidateDistanceToSelf) continue;
 
                 float allyDistanceToHostile = math.distance(allyTransform.Position, nearestHostilePosition);
-                if (allyDistanceToHostile < nearestHostileDistance + RetreatAwarenessSystem.SAFER_BY_METERS) continue;
+                if (allyDistanceToHostile < nearestHostileDistance + ConstGameData.AI.RETREAT_SAFER_BY_METRES) continue;
 
                 candidateDistanceToSelf  = distanceToSelf;
                 retreatCandidatePosition = allyTransform.Position;
@@ -174,9 +170,9 @@ public partial struct RetreatAwarenessJob : IJobEntity
         float3 destination;
         if (foundRetreatCandidate)
         {
-            int slotIndex = 1 + (int)((uint)self.Index % (uint)RetreatAwarenessSystem.RETREAT_SLOT_COUNT);
+            int slotIndex = 1 + (int)((uint)self.Index % (uint)ConstGameData.AI.RETREAT_SLOT_COUNT);
             destination = retreatCandidatePosition
-                + FormationSlots.RoundedSlotOffset(slotIndex, FormationSlots.DefaultSpacing);
+                + FormationSlots.RoundedSlotOffset(slotIndex, ConstGameData.Minions.FORMATION_DEFAULT_SPACING_METRES);
         }
         else if (guardPostLookup.TryGetComponent(self, out GuardPost guardPost)
                  && math.distance(guardPost.anchorPosition, nearestHostilePosition) > nearestHostileDistance)

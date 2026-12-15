@@ -12,7 +12,6 @@ using Unity.Transforms;
 [UpdateAfter(typeof(CrowdActivitySystem))]
 public partial struct IndoorsSystem : ISystem
 {
-    public const float DoorReachMetres = 1.5f;
 
     public void OnCreate(ref SystemState state)
     {
@@ -98,7 +97,7 @@ public partial struct IndoorsSystem : ISystem
 
             float3 toDoor = doorTransformLookup[doorEntity].Position - localTransform.Position;
             toDoor.y = 0f;
-            if (math.lengthsq(toDoor) > DoorReachMetres * DoorReachMetres)
+            if (math.lengthsq(toDoor) > ConstGameData.CrowdLife.INDOORS_DOOR_REACH_METRES * ConstGameData.CrowdLife.INDOORS_DOOR_REACH_METRES)
                 return;
 
             ref CitizenRoleLibraryBlob libraryBlob = ref library.Value;

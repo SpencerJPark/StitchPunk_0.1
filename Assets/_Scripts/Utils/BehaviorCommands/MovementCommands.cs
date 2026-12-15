@@ -10,14 +10,13 @@ using Unity.Transforms;
 public static class MovementCommands
 {
     // Inside this range a mob member paths on its own to close the last metres; beyond it the horde's flow field carries it.
-    private const float MobClosesInAloneWithinMetres = 8f;
 
     private static bool HordeCarriesThisUnit(ref BehaviorCommandContext context, Entity unit, float3 unitPosition, float3 approachPoint)
     {
         if (!context.mobMemberLookup.HasComponent(unit) || !context.mobMemberLookup.IsComponentEnabled(unit))
             return false;
         float2 offsetXZ = approachPoint.xz - unitPosition.xz;
-        return math.lengthsq(offsetXZ) > MobClosesInAloneWithinMetres * MobClosesInAloneWithinMetres;
+        return math.lengthsq(offsetXZ) > ConstGameData.Minions.MOB_CLOSES_IN_ALONE_WITHIN_METRES * ConstGameData.Minions.MOB_CLOSES_IN_ALONE_WITHIN_METRES;
     }
 
     public static void RunApproach(
@@ -97,7 +96,6 @@ public static class MovementCommands
 
         // Arrival is measured against the live target, not the pathed point: the stale point can sit just
         // outside stopping range while both units stand close, and then neither arrival nor re-path fires.
-        const float REPATH_THRESHOLD_SQ = 1f;
         float3 arrivalPoint = pathRequest.targetPosition;
         if (!context.waypointLookup.HasComponent(stateMachine.targetEntity)
             && context.transformLookup.TryGetComponent(stateMachine.targetEntity, out LocalTransform livePos))
@@ -105,7 +103,7 @@ public static class MovementCommands
             arrivalPoint = livePos.Position;
 
             if (pathRequestEnabled.ValueRO && !hordeCarriesThisUnit
-                && math.distancesq(livePos.Position, pathRequest.targetPosition) > REPATH_THRESHOLD_SQ)
+                && math.distancesq(livePos.Position, pathRequest.targetPosition) > ConstGameData.Minions.REPATH_THRESHOLD_SQUARED_METRES)
             {
                 MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled, livePos.Position, effectiveStoppingDistance);
             }
@@ -184,8 +182,7 @@ public static class MovementCommands
             MovementAPI.BeginPathRequest(ref pathRequest, pathRequestEnabled, dest.Position, 0.5f);
         }
 
-        const float ARRIVE_SQ = 0.25f;
-        if (math.distancesq(transform.Position, pathRequest.targetPosition) <= ARRIVE_SQ)
+        if (math.distancesq(transform.Position, pathRequest.targetPosition) <= ConstGameData.Minions.ARRIVE_SQUARED_METRES)
         {
             MovementAPI.HaltPathing(ref pathRequest, pathRequestEnabled);
             stateMachine.CurrentCommandIndex++;

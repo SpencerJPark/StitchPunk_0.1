@@ -14,8 +14,6 @@ using Unity.Transforms;
 [UpdateAfter(typeof(PlayerMoveSystem))]
 public partial struct PlayerRollMoveSystem : ISystem
 {
-    // Far enough that UnitMoverSystem never "arrives" mid-roll; the per-frame speed caps the step.
-    private const float ROLL_TARGET_LOOKAHEAD = 50f;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -100,7 +98,7 @@ public partial struct PlayerRollMoveSystem : ISystem
             movement.ValueRW.moveSpeed = distanceThisFrame / deltaTime;
             movement.ValueRW.isRunning = false;
             movement.ValueRW.targetPosition = playerTransform.ValueRO.Position
-                + playerRoll.ValueRO.direction * ROLL_TARGET_LOOKAHEAD;
+                + playerRoll.ValueRO.direction * ConstGameData.Player.ROLL_TARGET_LOOKAHEAD_METRES;
 
             if (currentFraction >= settings.invulnerableUntilFraction)
                 SystemAPI.SetComponentEnabled<DodgeInvulnerable>(playerEntity, false);

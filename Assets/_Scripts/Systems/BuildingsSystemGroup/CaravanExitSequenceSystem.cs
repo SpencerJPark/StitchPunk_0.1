@@ -12,8 +12,6 @@ using Unity.Transforms;
 [UpdateAfter(typeof(WorkstationSummonSystem))]
 public partial struct CaravanExitSequenceSystem : ISystem
 {
-    // Beat after a walk-out unit lands before the next summon may start.
-    private const float WALK_OUT_SETTLE_SECONDS = 0.2f;
 
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
@@ -110,7 +108,7 @@ public partial struct CaravanExitSequenceSystem : ISystem
             }
 
             exitSequence.ValueRW.elapsedSeconds += deltaTime;
-            if (exitSequence.ValueRO.elapsedSeconds >= tuning.walkOutSeconds + tuning.hopSeconds + WALK_OUT_SETTLE_SECONDS)
+            if (exitSequence.ValueRO.elapsedSeconds >= tuning.walkOutSeconds + tuning.hopSeconds + ConstGameData.Caravan.WALK_OUT_SETTLE_SECONDS)
             {
                 OverrideExitDoors(ref state, exitDoors, DoorOverride.None);
                 caravanExitSequenceEnabled.ValueRW = false;

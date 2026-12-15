@@ -6,7 +6,6 @@ using Unity.Entities;
 [UpdateAfter(typeof(HarvestedNodeRecordSystem))]
 public partial struct HarvestedNodeRestoreSystem : ISystem
 {
-    private const double CheckIntervalElapsedSeconds = 1.0;
 
     private double nextCheckElapsedSeconds;
 
@@ -23,7 +22,7 @@ public partial struct HarvestedNodeRestoreSystem : ISystem
         double elapsedSeconds = SystemAPI.Time.ElapsedTime;
         if (elapsedSeconds < nextCheckElapsedSeconds)
             return;
-        nextCheckElapsedSeconds = elapsedSeconds + CheckIntervalElapsedSeconds;
+        nextCheckElapsedSeconds = elapsedSeconds + ConstGameData.World.HARVESTED_NODE_RESTORE_CHECK_INTERVAL_SECONDS;
 
         WorldClock clock = SystemAPI.GetSingleton<WorldClock>();
         state.Dependency = new RestoreNodesJob

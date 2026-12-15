@@ -17,15 +17,7 @@ public class RobertsCrossRenderFeature : ScriptableRendererFeature
         public Material robertsCrossMaterial;
         public Shader normalCaptureShader;
         
-        [Header("Outline Settings")]
-        public float robertsCrossMultiplier = 1.0f;
-        public Color outlineColor = Color.white;
-        [Range(0.01f, 10f)]
-        public float outlineThickness = 1.0f;
-        [Range(0f, 1f)]
-        public float depthThreshold = 0.1f;
-        [Range(0f, 1f)]
-        public float normalThreshold = 0.3f;
+        // Colour, thickness, multiplier and thresholds are tuned in ConstGameData.Outlines.
         
         [Header("Rendering")]
         public RenderPassEvent renderPassEvent = RenderPassEvent.AfterRenderingOpaques;
@@ -246,11 +238,11 @@ public class RobertsCrossRenderFeature : ScriptableRendererFeature
                 {
                     data.material.SetTexture("_NormalsTexture", data.normalsTexture);
                     data.material.SetTexture("_MainTex", data.cameraColorCopy);
-                    data.material.SetFloat("_RobertsCrossMultiplier", data.settings.robertsCrossMultiplier);
-                    data.material.SetColor("_OutlineColor", data.settings.outlineColor);
-                    data.material.SetFloat("_OutlineThickness", data.settings.outlineThickness);
-                    data.material.SetFloat("_DepthThreshold", data.settings.depthThreshold);
-                    data.material.SetFloat("_NormalThreshold", data.settings.normalThreshold);
+                    data.material.SetFloat("_RobertsCrossMultiplier", ConstGameData.Outlines.WORLD_EDGE_OUTLINE_MULTIPLIER);
+                    data.material.SetColor("_OutlineColor", ConstGameData.Outlines.WORLD_EDGE_OUTLINE_COLOUR);
+                    data.material.SetFloat("_OutlineThickness", ConstGameData.Outlines.WORLD_EDGE_OUTLINE_THICKNESS);
+                    data.material.SetFloat("_DepthThreshold", ConstGameData.Outlines.WORLD_EDGE_DEPTH_THRESHOLD);
+                    data.material.SetFloat("_NormalThreshold", ConstGameData.Outlines.WORLD_EDGE_NORMAL_THRESHOLD);
 
                     Blitter.BlitTexture(context.cmd, data.cameraColorCopy, new Vector4(1, 1, 0, 0), data.material, 0);
                 });

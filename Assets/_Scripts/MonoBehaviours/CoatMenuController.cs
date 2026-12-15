@@ -8,8 +8,6 @@ public enum CoatMenuPhase { Closed, Opening, Open, Closing }
 
 public class CoatMenuController : MonoBehaviour
 {
-    private const float MaximumStrategicMixForOpening01 = 0.05f;
-
     [SerializeField] private Transform stageRoot;
     [SerializeField] private CinemachineCamera coatCamera;
     [SerializeField] private float openingSeconds = 0.6f;
@@ -82,7 +80,7 @@ public class CoatMenuController : MonoBehaviour
         if (!TryGetPlayerEntity(out Entity playerEntity)) return false;
         if (IsPlayerBlockingTheCoat(playerEntity)) return false;
         if (!activeDialogueQuery.IsEmpty) return false;
-        if (StrategicZoomState.Mix01 > MaximumStrategicMixForOpening01) return false;
+        if (StrategicZoomState.Mix01 > ConstGameData.CameraView.COAT_MENU_MAXIMUM_STRATEGIC_MIX_FOR_OPENING_01) return false;
         if (!Mathf.Approximately(Time.timeScale, 1f)) return false;
 
         Camera mainCamera = Camera.main;

@@ -9,7 +9,6 @@ using Unity.Transforms;
 [UpdateAfter(typeof(AbstractTransitionSystem))]
 public partial struct AbstractArrivalSystem : ISystem
 {
-    private const double SecondsBetweenScans = 1.0;
 
     private double nextScanElapsedSeconds;
 
@@ -28,7 +27,7 @@ public partial struct AbstractArrivalSystem : ISystem
         double elapsedSeconds = SystemAPI.Time.ElapsedTime;
         if (elapsedSeconds < nextScanElapsedSeconds)
             return;
-        nextScanElapsedSeconds = elapsedSeconds + SecondsBetweenScans;
+        nextScanElapsedSeconds = elapsedSeconds + ConstGameData.World.ABSTRACT_ARRIVAL_SCAN_INTERVAL_SECONDS;
 
         state.Dependency = new AbstractArrivalJob
         {

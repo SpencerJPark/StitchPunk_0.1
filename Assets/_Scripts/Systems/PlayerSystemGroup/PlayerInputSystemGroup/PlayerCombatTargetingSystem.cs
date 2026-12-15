@@ -18,8 +18,6 @@ using Unity.Transforms;
 [UpdateAfter(typeof(PlayerAimSystem))]
 public partial struct PlayerCombatTargetingSystem : ISystem
 {
-    private const float FALLBACK_ASSIST_RANGE = 5f;
-    private const float FALLBACK_ASSIST_HALF_ANGLE_DEGREES = 60f;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -39,8 +37,8 @@ public partial struct PlayerCombatTargetingSystem : ISystem
         Entity playerEntity = playerQuery.GetSingletonEntity();
 
         // Single-threaded so chunks are visited in query order and ties resolve as the old main-thread loop did.
-        float assistRange = FALLBACK_ASSIST_RANGE;
-        float assistHalfAngleDegrees = FALLBACK_ASSIST_HALF_ANGLE_DEGREES;
+        float assistRange = ConstGameData.Player.TARGETING_FALLBACK_ASSIST_RANGE_METRES;
+        float assistHalfAngleDegrees = ConstGameData.Player.TARGETING_FALLBACK_ASSIST_HALF_ANGLE_DEGREES;
         if (SystemAPI.HasComponent<PlayerCombatSettings>(playerEntity))
         {
             PlayerCombatSettings combatSettings = SystemAPI.GetComponent<PlayerCombatSettings>(playerEntity);

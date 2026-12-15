@@ -12,9 +12,9 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
 {
     public float stepsPerSecond = 8f;
     // Named differently from the old single-window fields on purpose: scenes serialized 128/512 there and must not carry over.
-    public float closeWindowSizeMetres = GrassTrampleLayers.CloseWindowSizeMetres;
+    public float closeWindowSizeMetres = ConstGameData.Grass.CLOSE_WINDOW_SIZE_METRES;
     public int closeTexelsPerSide = GrassTrampleLayers.CloseTexelsPerSide;
-    public float farWindowSizeMetres = GrassTrampleLayers.FarWindowSizeMetres;
+    public float farWindowSizeMetres = ConstGameData.Grass.FAR_WINDOW_SIZE_METRES;
     public int farTexelsPerSide = GrassTrampleLayers.FarTexelsPerSide;
     public float grassRecoverySeconds = 1.5f;
     public float wheatRecoverySeconds = 90f;
@@ -40,9 +40,6 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
     public RenderTexture CurrentFieldTexture { get { return closeMask.currentField; } }
 
     const int StampCapacity = 4096;
-    const float FocusRayMaxDistanceMetres = 120f;
-    const float FarViewFocusRayMaxDistanceMetres = 2000f;
-    const float MaxStepDeltaSeconds = 0.5f;
     const int RollingStepTimestampCount = 16;
 
     static readonly int FieldGlobalId = Shader.PropertyToID("_StitchTrampleField");
@@ -139,7 +136,7 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
         accumulatedSeconds += Time.unscaledDeltaTime;
         if (accumulatedSeconds < 1f / math.max(0.01f, stepsPerSecond)) return;
 
-        float stepSeconds = math.min(accumulatedSeconds, MaxStepDeltaSeconds);
+        float stepSeconds = math.min(accumulatedSeconds, ConstGameData.Grass.MAX_STEP_DELTA_SECONDS);
         accumulatedSeconds = 0f;
         RunStep(focusXZ, stepSeconds);
     }
@@ -367,8 +364,8 @@ public class GrassTrampleFieldRenderer : MonoBehaviour
 
         Ray viewRay = activeCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
         // In play the far view looks at the same ground point from hundreds of metres back, so the window stays on that point and keeps taking presses.
-        float rayReachMetres = Application.isPlaying ? FarViewFocusRayMaxDistanceMetres : FocusRayMaxDistanceMetres;
-        float rayDistance = FocusRayMaxDistanceMetres;
+        float rayReachMetres = Application.isPlaying ? ConstGameData.Grass.FAR_VIEW_FOCUS_RAY_MAX_DISTANCE_METRES : ConstGameData.Grass.FOCUS_RAY_MAX_DISTANCE_METRES;
+        float rayDistance = ConstGameData.Grass.FOCUS_RAY_MAX_DISTANCE_METRES;
         focusIsBeyondRayReach = false;
         if (viewRay.direction.y < -0.01f)
         {

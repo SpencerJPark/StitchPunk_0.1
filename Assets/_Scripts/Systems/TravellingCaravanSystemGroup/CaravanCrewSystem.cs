@@ -13,11 +13,6 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(TravellingCaravanSystemGroup), OrderFirst = true)]
 public partial struct CaravanCrewSystem : ISystem
 {
-    private const float BoardReachMetres = 1.6f;
-    // A crew member who cannot reach the wagon in this long is put aboard anyway, so one stuck walker never strands it.
-    private const double BoardTimeoutSeconds = 20.0;
-    private const float DeathCheckIntervalSeconds = 0.5f;
-    private const float CrewSpacingMetres = 1.2f;
 
     private enum CrewWorkKind : byte { Spawn, CallAboard, Seat, StepOut }
 
@@ -44,7 +39,7 @@ public partial struct CaravanCrewSystem : ISystem
         double nowWorldSeconds = SystemAPI.GetSingleton<WorldClock>().totalWorldSeconds;
         secondsUntilDeathCheck -= SystemAPI.Time.DeltaTime;
         bool checkDeathsNow = secondsUntilDeathCheck <= 0f;
-        if (checkDeathsNow) secondsUntilDeathCheck = DeathCheckIntervalSeconds;
+        if (checkDeathsNow) secondsUntilDeathCheck = ConstGameData.Caravan.CREW_DEATH_CHECK_INTERVAL_SECONDS;
 
         // First pass reads only the wagons' own data, so a frame with nothing to do never waits on a job.
         NativeList<CrewWork> crewWork = new NativeList<CrewWork>(8, Allocator.Temp);
@@ -113,7 +108,7 @@ public partial struct CaravanCrewSystem : ISystem
                      .WithEntityAccess())
         {
             if (travellingCaravan.ValueRO.phase != TravellingCaravanPhase.Boarding) continue;
-            bool waitedTooLong = nowWorldSeconds - travellingCaravan.ValueRO.phaseStartedWorldSeconds > BoardTimeoutSeconds;
+            bool waitedTooLong = nowWorldSeconds - travellingCaravan.ValueRO.phaseStartedWorldSeconds > ConstGameData.Caravan.CREW_BOARD_TIMEOUT_SECONDS;
             float3 boardPoint = caravanTransform.ValueRO.TransformPoint(caravan.ValueRO.boardPointLocalOffset * vehicleZoomScale);
 
             for (int slotIndex = 0; slotIndex < crewSlots.Length; slotIndex++)
@@ -121,7 +116,7 @@ public partial struct CaravanCrewSystem : ISystem
                 CaravanCrewSlot crewSlot = crewSlots[slotIndex];
                 if (crewSlot.isDead || !crewSlot.isWalkingToBoard || !SystemAPI.HasComponent<LocalTransform>(crewSlot.unit)) continue;
                 float distanceToBoardPoint = math.distance(SystemAPI.GetComponent<LocalTransform>(crewSlot.unit).Position.xz, boardPoint.xz);
-                if (distanceToBoardPoint <= BoardReachMetres || waitedTooLong)
+                if (distanceToBoardPoint <= ConstGameData.Caravan.CREW_BOARD_REACH_METRES || waitedTooLong)
                     crewWork.Add(new CrewWork { caravan = caravanEntity, slotIndex = slotIndex, kind = CrewWorkKind.Seat });
             }
         }
@@ -317,7 +312,7 @@ public partial struct CaravanCrewSystem : ISystem
     {
         LocalTransform caravanTransform = state.EntityManager.GetComponentData<LocalTransform>(caravanEntity);
         float3 boardPointLocalOffset = state.EntityManager.GetComponentData<Caravan>(caravanEntity).boardPointLocalOffset;
-        float3 standLocalOffset = boardPointLocalOffset * vehicleZoomScale - new float3(0f, 0f, CrewSpacingMetres * slotIndex);
+        float3 standLocalOffset = boardPointLocalOffset * vehicleZoomScale - new float3(0f, 0f, ConstGameData.Caravan.CREW_SPACING_METRES * slotIndex);
         // Yaw only: the wagon body is tilted on a slope, the ground beside it is not the wagon's plane.
         float3 bodyForward = math.rotate(caravanTransform.Rotation, new float3(0f, 0f, 1f));
         quaternion yawRotation = quaternion.RotateY(math.radians(CaravanDriveMath.HeadingDegrees(bodyForward)));

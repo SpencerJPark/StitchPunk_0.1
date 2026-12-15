@@ -13,7 +13,6 @@ public static class UnitInspectorPicker
 {
     public const string ToggleName = "Unit inspector";
 
-    private const uint UNITS_PHYSICS_LAYER = 6;
     private const float RAY_LENGTH = 1000f;
     private const float GROUND_FALLBACK_RADIUS = 1.5f;
 
@@ -116,7 +115,7 @@ public static class UnitInspectorPicker
                 Filter = new CollisionFilter
                 {
                     BelongsTo = ~0u,
-                    CollidesWith = 1u << (int)UNITS_PHYSICS_LAYER,
+                    CollidesWith = 1u << ConstGameData.UNITS_LAYER,
                 },
             };
             if (collisionWorld.CastRay(rayInput, out Unity.Physics.RaycastHit hit)

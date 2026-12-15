@@ -103,12 +103,6 @@ public partial struct MinionGatherSystem : ISystem
 [WithPresent(typeof(Dead))]
 public partial struct MinionGatherJob : IJobEntity
 {
-    private const float NodeReachDistance        = 1.6f;
-    private const float StationReachDistance     = 1.8f;
-    private const float NextNodeSearchRadius     = 15f;
-    private const float CorpseHarvestSeconds     = 1.5f;
-    private const double ReissueIntervalSeconds  = 2.0;
-    private const float GoalMovedDistance        = 1.0f;
 
     public ComponentLookup<Despawn>                         despawnLookup;
     public ComponentLookup<ResourceNode>                    resourceNodeLookup;
@@ -157,7 +151,7 @@ public partial struct MinionGatherJob : IJobEntity
 
         if (gatherOrder.phase == GatherPhase.ToStation)
         {
-            if (PlanarDistance(transform.Position, dropPoint) <= StationReachDistance)
+            if (PlanarDistance(transform.Position, dropPoint) <= ConstGameData.Minions.GATHER_STATION_REACH_METRES)
             {
                 if (gatherOrder.carriedAmount > 0)
                 {
@@ -203,7 +197,7 @@ public partial struct MinionGatherJob : IJobEntity
             else
             {
                 gatherOrder.phase = GatherPhase.None;
-                if (PlanarDistance(transform.Position, dropPoint) > StationReachDistance)
+                if (PlanarDistance(transform.Position, dropPoint) > ConstGameData.Minions.GATHER_STATION_REACH_METRES)
                     IssueMove(ref gatherOrder, ref actions, unitData, dropPoint);
                 return;
             }
@@ -211,7 +205,7 @@ public partial struct MinionGatherJob : IJobEntity
 
         if (gatherOrder.phase == GatherPhase.ToNode)
         {
-            if (PlanarDistance(transform.Position, nodePosition) <= NodeReachDistance)
+            if (PlanarDistance(transform.Position, nodePosition) <= ConstGameData.Minions.GATHER_NODE_REACH_METRES)
             {
                 gatherOrder.phase        = GatherPhase.Harvesting;
                 gatherOrder.harvestTimer = 0f;
@@ -223,7 +217,7 @@ public partial struct MinionGatherJob : IJobEntity
 
         // Harvesting
         gatherOrder.harvestTimer += deltaTime;
-        float harvestSeconds = CorpseHarvestSeconds;
+        float harvestSeconds = ConstGameData.Minions.GATHER_CORPSE_HARVEST_SECONDS;
         ResourceNode resourceNode = default;
         if (!isCorpseJob)
         {
@@ -292,7 +286,7 @@ public partial struct MinionGatherJob : IJobEntity
     private Entity FindReplacementNode(ResourceType resourceType, float3 center, Entity excluded)
     {
         Entity nearest         = Entity.Null;
-        float  nearestDistance = NextNodeSearchRadius;
+        float  nearestDistance = ConstGameData.Minions.GATHER_NEXT_NODE_SEARCH_RADIUS_METRES;
 
         if (resourceType == ResourceType.Corpse)
         {
@@ -326,8 +320,8 @@ public partial struct MinionGatherJob : IJobEntity
     private void IssueMove(
         ref MinionGatherOrder gatherOrder, ref DynamicBuffer<UtilityActions> actions, in UnitData unitData, float3 destination)
     {
-        bool goalMoved  = PlanarDistance(gatherOrder.lastIssuedDestination, destination) > GoalMovedDistance;
-        bool orderStale = elapsedTime - gatherOrder.lastIssuedTime > ReissueIntervalSeconds;
+        bool goalMoved  = PlanarDistance(gatherOrder.lastIssuedDestination, destination) > ConstGameData.Minions.GATHER_GOAL_MOVED_METRES;
+        bool orderStale = elapsedTime - gatherOrder.lastIssuedTime > ConstGameData.Minions.ORDER_REISSUE_INTERVAL_SECONDS;
         if (!goalMoved && !orderStale) return;
 
         int wanderDefIndex = BrainBlobUtils.GetActionDefIndex(ref aiConfig.Value, unitData.unitType, ActionType.Wander);

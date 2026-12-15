@@ -472,7 +472,7 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
         for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
         {
             if (!entityManager.HasComponent<MinionStandingOrder>(minions[minionIndex])) continue;
-            float3 holdAnchor = (float3)worldPos + FormationSlots.RoundedSlotOffset(holdOrdinal, FormationSlots.DefaultSpacing);
+            float3 holdAnchor = (float3)worldPos + FormationSlots.RoundedSlotOffset(holdOrdinal, ConstGameData.Minions.FORMATION_DEFAULT_SPACING_METRES);
             holdOrdinal++;
             SquadCommandManager.EndGather(entityManager, minions[minionIndex]);
             entityManager.SetComponentData(minions[minionIndex], new MinionStandingOrder
@@ -512,7 +512,7 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
                 : 1f;
         }
 
-        FormationSlots.AssignFrontToBackSlots(unitPositions, unitSpeeds, (float3)worldPos, FormationSlots.DefaultSpacing, ref slotDestinations);
+        FormationSlots.AssignFrontToBackSlots(unitPositions, unitSpeeds, (float3)worldPos, ConstGameData.Minions.FORMATION_DEFAULT_SPACING_METRES, ref slotDestinations);
 
         for (int movableIndex = 0; movableIndex < movableMinions.Length; movableIndex++)
         {
