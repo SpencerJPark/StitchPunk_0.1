@@ -502,6 +502,24 @@ public static class ConstGameData
         public const float WAIT_FOR_CLIP_DEFAULT_TIMEOUT_SECONDS = 5f;
     }
 
+    public static class Gathering
+    {
+        // PlayerHarvestSystem (OS-D7): one unit straight to the ledger per hold of this length
+        public const float PLAYER_HARVEST_SECONDS = 2f;
+
+        // PlayerHarvestSystem, smelter tending (OS-D11/12): one collect or one load per tick while E is held
+        public const float SMELTER_TEND_TICK_SECONDS = 0.5f;
+
+        // SmelterSystem (OS-D9): 1 ore + 1 wood -> 1 scrap per cycle
+        public const float SMELTER_CYCLE_SECONDS = 6f;
+        // Each of ore and wood
+        public const int SMELTER_HOPPER_CAP = 10;
+        public const int SMELTER_OUTPUT_CAP = 20;
+
+        // SalvageDropSystem (OS-D2)
+        public const int SALVAGE_SCRAP_PER_RAIDER = 2;
+    }
+
     public static class CrowdLife
     {
         // CameraAttentionSystem
