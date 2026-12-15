@@ -6,6 +6,7 @@ using Unity.Mathematics;
 
 [BurstCompile]
 [UpdateInGroup(typeof(CrowdLifeSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct IntoxicationSystem : ISystem
 {
     [BurstCompile]

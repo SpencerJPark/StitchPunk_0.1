@@ -6,6 +6,7 @@ using Unity.Entities;
 // unit's old behavior down first (it would otherwise halt this path request).
 [BurstCompile]
 [UpdateInGroup(typeof(TradeSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct DeliveredUnitWalkSystem : ISystem
 {
     private const float WalkOrderDelaySeconds = 0.3f;

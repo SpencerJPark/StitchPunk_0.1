@@ -2,6 +2,7 @@ using Unity.Burst;
 using Unity.Entities;
 
 [BurstCompile]
+[RequireMatchingQueriesForUpdate]
 [UpdateInGroup(typeof(CrowdLifeSystemGroup), OrderLast = true)]
 public partial struct EmoteDecaySystem : ISystem
 {

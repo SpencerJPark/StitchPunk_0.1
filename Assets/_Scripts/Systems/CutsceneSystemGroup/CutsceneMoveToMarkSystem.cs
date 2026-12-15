@@ -9,6 +9,7 @@ using Unity.Transforms;
 [BurstCompile]
 [UpdateInGroup(typeof(CutsceneSystemGroup))]
 [UpdateAfter(typeof(CutsceneStartSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct CutsceneMoveToMarkSystem : ISystem
 {
     [BurstCompile]

@@ -6,6 +6,7 @@ using Unity.Mathematics;
 // Each side of a pair runs this and computes the same beat, mood and speaker from the shared start time and seed,
 // so no unit ever writes its partner's EmoteState (LH-D11): parallel-safe, and nothing to sync.
 [BurstCompile]
+[RequireMatchingQueriesForUpdate]
 [UpdateInGroup(typeof(CrowdLifeSystemGroup))]
 public partial struct ConversationSystem : ISystem
 {
