@@ -7,11 +7,11 @@ using Unity.Transforms;
 
 namespace StitchPunk.Tests.PlayMode
 {
-    // Weather_System.md 3.3: rod catches bank electricity, install pays scrap once, ground strikes hurt and stun, corpses may rise.
+    // Weather_System.md 3.3: rod catches bank electricity, install pays scrap once, ground strikes hurt and stun.
     public sealed class LightningHarvestAndDamageTests
     {
         private const int ElectricityPerStrike = 10;
-        private const int ElectricityCap = 15;
+        private const int ElectricityCap = 100;
         private const int ScrapCost = 10;
         private const int StrikeDamage = 25;
         private const float StrikeRadius = 4f;
@@ -46,7 +46,7 @@ namespace StitchPunk.Tests.PlayMode
             createdBuses.Clear();
         }
 
-        private BlobAssetReference<WeatherLibraryBlob> BuildLibraryBlob(float corpseRiseChance)
+        private BlobAssetReference<WeatherLibraryBlob> BuildLibraryBlob()
         {
             BlobBuilder blobBuilder = new BlobBuilder(Allocator.Temp);
             ref WeatherLibraryBlob root = ref blobBuilder.ConstructRoot<WeatherLibraryBlob>();
@@ -60,7 +60,6 @@ namespace StitchPunk.Tests.PlayMode
             root.strikeRagdollForce = 2f;
             root.strikeLaunchForceY = 3f;
             root.strikeLaunchForceX = 4f;
-            root.corpseRiseChance01 = corpseRiseChance;
 
             BlobAssetReference<WeatherLibraryBlob> blob = blobBuilder.CreateBlobAssetReference<WeatherLibraryBlob>(Allocator.Persistent);
             blobBuilder.Dispose();
@@ -68,14 +67,14 @@ namespace StitchPunk.Tests.PlayMode
             return blob;
         }
 
-        private World CreateWorld(string worldName, float corpseRiseChance, bool withDamageBus)
+        private World CreateWorld(string worldName, bool withDamageBus)
         {
             World world = new World(worldName);
             createdWorlds.Add(world);
             EntityManager entityManager = world.EntityManager;
 
             Entity libraryEntity = entityManager.CreateEntity(typeof(WeatherLibrary));
-            entityManager.SetComponentData(libraryEntity, new WeatherLibrary { library = BuildLibraryBlob(corpseRiseChance) });
+            entityManager.SetComponentData(libraryEntity, new WeatherLibrary { library = BuildLibraryBlob() });
 
             if (withDamageBus)
             {
@@ -91,7 +90,7 @@ namespace StitchPunk.Tests.PlayMode
             return world;
         }
 
-        private static Entity CreatePlayerLedger(EntityManager entityManager, int scrap)
+        private static Entity CreatePlayerLedger(EntityManager entityManager, int scrap, bool withElectricityCap = true)
         {
             Entity playerEntity = entityManager.CreateEntity(
                 typeof(Player), typeof(ResourceLedgerLink), typeof(ResourceStack), typeof(StorageCapacity),
@@ -101,6 +100,8 @@ namespace StitchPunk.Tests.PlayMode
             DynamicBuffer<ResourceStack> stacks = entityManager.GetBuffer<ResourceStack>(playerEntity);
             stacks.Add(new ResourceStack { resourceType = ResourceType.Electricity, amount = 0 });
             stacks.Add(new ResourceStack { resourceType = ResourceType.ScrapMetal, amount = scrap });
+            if (!withElectricityCap)
+                return playerEntity;
             DynamicBuffer<StorageCapacity> capacities = entityManager.GetBuffer<StorageCapacity>(playerEntity);
             capacities.Add(new StorageCapacity { resourceType = ResourceType.Electricity, cap = ElectricityCap });
             return playerEntity;
@@ -130,20 +131,12 @@ namespace StitchPunk.Tests.PlayMode
             return strikeEntity;
         }
 
-        private static Entity CreateUnit(EntityManager entityManager, float3 position, bool withPlayer, bool isCorpse)
+        private static Entity CreateUnit(EntityManager entityManager, float3 position, bool withPlayer)
         {
             Entity unitEntity = entityManager.CreateEntity(typeof(UnitData), typeof(LocalTransform), typeof(Dead));
             entityManager.SetComponentData(unitEntity, LocalTransform.FromPosition(position));
-            entityManager.SetComponentEnabled<Dead>(unitEntity, isCorpse);
-            if (isCorpse)
-            {
-                entityManager.AddComponent<ReviveRequest>(unitEntity);
-                entityManager.SetComponentEnabled<ReviveRequest>(unitEntity, false);
-            }
-            else
-            {
-                entityManager.AddComponentData(unitEntity, new Health { healthAmount = 100, healthAmountMax = 100 });
-            }
+            entityManager.SetComponentEnabled<Dead>(unitEntity, false);
+            entityManager.AddComponentData(unitEntity, new Health { healthAmount = 100, healthAmountMax = 100 });
             if (withPlayer)
                 entityManager.AddComponent<Player>(unitEntity);
             return unitEntity;
@@ -182,30 +175,39 @@ namespace StitchPunk.Tests.PlayMode
                 && entityManager.IsComponentEnabled<StunnedState>(unitEntity);
         }
 
+        // Owner 2026-12-15: a catch fills Electricity to the ledger's cap rather than adding a fixed amount.
         [Test]
-        public void RodCatch_AddsElectricity_AndRespectsTheCap()
+        public void RodCatch_FillsElectricityToTheCap()
         {
-            World world = CreateWorld("RodCatchWorld", 0f, false);
+            World world = CreateWorld("RodCatchWorld", false);
             EntityManager entityManager = world.EntityManager;
             Entity playerEntity = CreatePlayerLedger(entityManager, 0);
             Entity workstationEntity = CreateWorkstation(entityManager, playerEntity, true, false);
 
-            Entity firstStrike = CreateStrike(entityManager, float3.zero, 1, workstationEntity, 1);
-            Update<LightningRodSystem>(world);
-            Update<ResourceChangeSystem>(world);
-            Assert.AreEqual(ElectricityPerStrike, ReadAmount(entityManager, playerEntity, ResourceType.Electricity));
-
-            entityManager.DestroyEntity(firstStrike);
-            CreateStrike(entityManager, float3.zero, 1, workstationEntity, 2);
+            CreateStrike(entityManager, float3.zero, 1, workstationEntity, 1);
             Update<LightningRodSystem>(world);
             Update<ResourceChangeSystem>(world);
             Assert.AreEqual(ElectricityCap, ReadAmount(entityManager, playerEntity, ResourceType.Electricity));
         }
 
         [Test]
+        public void RodCatch_WithoutACapRow_AddsTheFallbackAmount()
+        {
+            World world = CreateWorld("RodCatchUncappedWorld", false);
+            EntityManager entityManager = world.EntityManager;
+            Entity playerEntity = CreatePlayerLedger(entityManager, 0, false);
+            Entity workstationEntity = CreateWorkstation(entityManager, playerEntity, true, false);
+
+            CreateStrike(entityManager, float3.zero, 1, workstationEntity, 1);
+            Update<LightningRodSystem>(world);
+            Update<ResourceChangeSystem>(world);
+            Assert.AreEqual(ElectricityPerStrike, ReadAmount(entityManager, playerEntity, ResourceType.Electricity));
+        }
+
+        [Test]
         public void InstallRequest_SpendsScrapOnce_AndEnablesTheRod()
         {
-            World world = CreateWorld("InstallRodWorld", 0f, false);
+            World world = CreateWorld("InstallRodWorld", false);
             EntityManager entityManager = world.EntityManager;
             Entity playerEntity = CreatePlayerLedger(entityManager, 25);
             Entity workstationEntity = CreateWorkstation(entityManager, playerEntity, false, true);
@@ -224,11 +226,11 @@ namespace StitchPunk.Tests.PlayMode
         [Test]
         public void GroundStrike_DamagesUnitsInsideTheRadius_PlayerIncluded()
         {
-            World world = CreateWorld("GroundStrikeWorld", 0f, true);
+            World world = CreateWorld("GroundStrikeWorld", true);
             EntityManager entityManager = world.EntityManager;
-            Entity playerUnit = CreateUnit(entityManager, new float3(2f, 0f, 0f), true, false);
-            Entity plainUnit = CreateUnit(entityManager, new float3(3f, 0f, 1f), false, false);
-            Entity farUnit = CreateUnit(entityManager, new float3(10f, 0f, 0f), false, false);
+            Entity playerUnit = CreateUnit(entityManager, new float3(2f, 0f, 0f), true);
+            Entity plainUnit = CreateUnit(entityManager, new float3(3f, 0f, 1f), false);
+            Entity farUnit = CreateUnit(entityManager, new float3(10f, 0f, 0f), false);
             CreateStrike(entityManager, float3.zero, 0, Entity.Null, 1);
 
             Update<LightningDamageSystem>(world);
@@ -252,11 +254,11 @@ namespace StitchPunk.Tests.PlayMode
         [Test]
         public void RodCatch_DamagesNoOne()
         {
-            World world = CreateWorld("RodCatchNoDamageWorld", 0f, true);
+            World world = CreateWorld("RodCatchNoDamageWorld", true);
             EntityManager entityManager = world.EntityManager;
-            Entity playerUnit = CreateUnit(entityManager, new float3(2f, 0f, 0f), true, false);
-            Entity plainUnit = CreateUnit(entityManager, new float3(3f, 0f, 1f), false, false);
-            Entity farUnit = CreateUnit(entityManager, new float3(10f, 0f, 0f), false, false);
+            Entity playerUnit = CreateUnit(entityManager, new float3(2f, 0f, 0f), true);
+            Entity plainUnit = CreateUnit(entityManager, new float3(3f, 0f, 1f), false);
+            Entity farUnit = CreateUnit(entityManager, new float3(10f, 0f, 0f), false);
             CreateStrike(entityManager, float3.zero, 1, Entity.Null, 1);
 
             Update<LightningDamageSystem>(world);
@@ -265,41 +267,6 @@ namespace StitchPunk.Tests.PlayMode
             Assert.IsFalse(entityManager.HasComponent<StunnedState>(playerUnit));
             Assert.IsFalse(entityManager.HasComponent<StunnedState>(plainUnit));
             Assert.IsFalse(entityManager.HasComponent<StunnedState>(farUnit));
-        }
-
-        private List<int> RunCorpseStrike(string worldName, float chance, int strikeSequence)
-        {
-            World world = CreateWorld(worldName, chance, true);
-            EntityManager entityManager = world.EntityManager;
-            List<Entity> corpses = new List<Entity>();
-            for (int corpseIndex = 0; corpseIndex < 20; corpseIndex++)
-                corpses.Add(CreateUnit(entityManager, new float3(1f + 0.1f * corpseIndex, 0f, 0f), false, true));
-            CreateStrike(entityManager, float3.zero, 0, Entity.Null, strikeSequence);
-
-            Update<LightningDamageSystem>(world);
-
-            List<int> risen = new List<int>();
-            for (int corpseIndex = 0; corpseIndex < corpses.Count; corpseIndex++)
-            {
-                if (!entityManager.IsComponentEnabled<ReviveRequest>(corpses[corpseIndex]))
-                    continue;
-                Assert.IsTrue(entityManager.GetComponentData<ReviveRequest>(corpses[corpseIndex]).risesFeral);
-                risen.Add(corpseIndex);
-            }
-            return risen;
-        }
-
-        [Test]
-        public void StruckCorpse_RisesWithTheSeededChance()
-        {
-            Assert.AreEqual(0, RunCorpseStrike("CorpseChanceZero", 0f, 7).Count);
-            Assert.AreEqual(20, RunCorpseStrike("CorpseChanceOne", 1f, 7).Count);
-
-            List<int> firstRun = RunCorpseStrike("CorpseChancePartialA", 0.35f, 7);
-            List<int> secondRun = RunCorpseStrike("CorpseChancePartialB", 0.35f, 7);
-            CollectionAssert.AreEqual(firstRun, secondRun);
-            Assert.Greater(firstRun.Count, 0);
-            Assert.Less(firstRun.Count, 20);
         }
     }
 }

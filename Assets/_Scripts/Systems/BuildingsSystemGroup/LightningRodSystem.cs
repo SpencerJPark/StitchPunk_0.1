@@ -67,7 +67,25 @@ public partial struct LightningRodSystem : ISystem
             if (!SystemAPI.HasBuffer<ResourceChangeRequest>(ledgerHolder)) continue;
 
             DynamicBuffer<ResourceChangeRequest> resourceChangeRequests = SystemAPI.GetBuffer<ResourceChangeRequest>(ledgerHolder);
-            ResourceLedger.QueueAdd(ref resourceChangeRequests, ResourceType.Electricity, electricityPerStrike);
+            // Owner 2026-12-15: a catch fills Electricity to the ledger's cap; the per-catch amount is only the uncapped fallback.
+            if (TryGetElectricityCap(ledgerHolder, ref state, out int electricityCap))
+                resourceChangeRequests.Add(new ResourceChangeRequest { resourceType = ResourceType.Electricity, changeType = ResourceChangeType.Set, value = electricityCap });
+            else
+                ResourceLedger.QueueAdd(ref resourceChangeRequests, ResourceType.Electricity, electricityPerStrike);
         }
+    }
+
+    private bool TryGetElectricityCap(Entity ledgerHolder, ref SystemState state, out int electricityCap)
+    {
+        electricityCap = 0;
+        if (!SystemAPI.HasBuffer<StorageCapacity>(ledgerHolder)) return false;
+        DynamicBuffer<StorageCapacity> storageCapacities = SystemAPI.GetBuffer<StorageCapacity>(ledgerHolder);
+        for (int rowIndex = 0; rowIndex < storageCapacities.Length; rowIndex++)
+        {
+            if (storageCapacities[rowIndex].resourceType != ResourceType.Electricity) continue;
+            electricityCap = storageCapacities[rowIndex].cap;
+            return true;
+        }
+        return false;
     }
 }

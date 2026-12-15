@@ -29,7 +29,7 @@ public struct WeatherLibraryBlob
     public float strikeRollRadiusMetres;
     public float rodCatchRadiusMetres;
     public float rodCatchChance01;
-    public int electricityPerRodStrike;
+    public int electricityPerRodStrike;          // fallback when the ledger has no Electricity cap row
     public int lightningRodScrapCost;
     public float strikeDamageRadiusMetres;
     public int strikeDamage;
@@ -37,5 +37,4 @@ public struct WeatherLibraryBlob
     public float strikeRagdollForce;
     public float strikeLaunchForceY;
     public float strikeLaunchForceX;
-    public float corpseRiseChance01;
 }

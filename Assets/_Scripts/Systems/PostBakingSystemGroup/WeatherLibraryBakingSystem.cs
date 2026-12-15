@@ -3,7 +3,7 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
-[BakingVersion("stitchpunk", 3)]
+[BakingVersion("stitchpunk", 4)]
 [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
 [UpdateInGroup(typeof(PostBakingSystemGroup))]
 public partial struct WeatherLibraryBakingSystem : ISystem
@@ -70,7 +70,6 @@ public partial struct WeatherLibraryBakingSystem : ISystem
         root.strikeRagdollForce = math.max(librarySO.strikeRagdollForce, 0f);
         root.strikeLaunchForceY = math.max(librarySO.strikeLaunchForceY, 0f);
         root.strikeLaunchForceX = math.max(librarySO.strikeLaunchForceX, 0f);
-        root.corpseRiseChance01 = math.saturate(librarySO.corpseRiseChance01);
 
         BlobAssetReference<WeatherLibraryBlob> blobRef =
             builder.CreateBlobAssetReference<WeatherLibraryBlob>(Allocator.Persistent);

@@ -5,15 +5,13 @@ using Unity.Mathematics;
 using Unity.Transforms;
 
 // Weather_System.md 3.3: a ground strike (wasRodCatch == 0) damages and stuns every alive unit in its radius
-// and may raise corpses in it as feral undead. Runs before AttackRequestSystem for the same reason as
+// (the owner left corpse rising out, 2026-12-15). Runs before AttackRequestSystem for the same reason as
 // HazardZoneSystem: the synchronous DamageBus.raw write must not overlap the parallel melee enqueue job.
 [BurstCompile]
 [UpdateInGroup(typeof(CombatExecutionSystemGroup))]
 [UpdateBefore(typeof(AttackRequestSystem))]
 public partial struct LightningDamageSystem : ISystem
 {
-    private const uint CORPSE_RISE_SEED_SALT = 0x5713u;
-
     private ComponentLookup<Dead> deadLookup;
     private ComponentLookup<StunnedState> stunnedLookup;
 
@@ -72,23 +70,6 @@ public partial struct LightningDamageSystem : ISystem
                 });
 
                 QueueStun(ref commandBuffer, entity, library.Value.strikeStunSeconds);
-            }
-
-            // One seeded stream per strike, drawn once per corpse in query order, keeps the rolls deterministic.
-            Random random = Random.CreateFromIndex(math.hash(new uint2((uint)strike.strikeSequence, CORPSE_RISE_SEED_SALT)));
-            foreach ((RefRO<LocalTransform> transform, Entity corpseEntity) in
-                SystemAPI.Query<RefRO<LocalTransform>>()
-                    .WithAll<Dead, UnitData>()
-                    .WithDisabled<ReviveRequest>()
-                    .WithEntityAccess())
-            {
-                if (!IsWithinStrikeRadius(strike.position, transform.ValueRO.Position, radius))
-                    continue;
-                if (random.NextFloat() >= library.Value.corpseRiseChance01)
-                    continue;
-
-                commandBuffer.SetComponent(corpseEntity, new ReviveRequest { risesFeral = true });
-                commandBuffer.SetComponentEnabled<ReviveRequest>(corpseEntity, true);
             }
         }
 

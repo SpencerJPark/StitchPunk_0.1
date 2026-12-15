@@ -11,7 +11,6 @@ public partial struct ReviveRequestSystem : ISystem
     private ComponentLookup<ActionInterruptRequest>  interruptLookup;
     private ComponentLookup<SwapBrainRequest>        swapBrainLookup;
     private ComponentLookup<Minion>                  minionLookup;
-    private ComponentLookup<UtilityBrain>            utilityBrainLookup;
     private ComponentLookup<PlayerInteractable>      playerInteractableLookup;
     private BufferLookup<AnimationCommand>           animationCommandLookup;
     private ComponentLookup<AnimationCommandPending> animationCommandPendingLookup;
@@ -25,7 +24,6 @@ public partial struct ReviveRequestSystem : ISystem
         interruptLookup               = state.GetComponentLookup<ActionInterruptRequest>(false);
         swapBrainLookup               = state.GetComponentLookup<SwapBrainRequest>(false);
         minionLookup                  = state.GetComponentLookup<Minion>(false);
-        utilityBrainLookup            = state.GetComponentLookup<UtilityBrain>(false);
         playerInteractableLookup      = state.GetComponentLookup<PlayerInteractable>(false);
         animationCommandLookup        = state.GetBufferLookup<AnimationCommand>(false);
         animationCommandPendingLookup = state.GetComponentLookup<AnimationCommandPending>(false);
@@ -38,7 +36,6 @@ public partial struct ReviveRequestSystem : ISystem
         interruptLookup.Update(ref state);
         swapBrainLookup.Update(ref state);
         minionLookup.Update(ref state);
-        utilityBrainLookup.Update(ref state);
         playerInteractableLookup.Update(ref state);
         animationCommandLookup.Update(ref state);
         animationCommandPendingLookup.Update(ref state);
@@ -52,7 +49,6 @@ public partial struct ReviveRequestSystem : ISystem
             interruptLookup   = interruptLookup,
             swapBrainLookup   = swapBrainLookup,
             minionLookup      = minionLookup,
-            utilityBrainLookup = utilityBrainLookup,
             playerInteractableLookup      = playerInteractableLookup,
             animationCommandLookup        = animationCommandLookup,
             animationCommandPendingLookup = animationCommandPendingLookup,
@@ -72,7 +68,6 @@ public partial struct ReviveJob : IJobEntity
     public ComponentLookup<ActionInterruptRequest> interruptLookup;
     public ComponentLookup<SwapBrainRequest>         swapBrainLookup;
     public ComponentLookup<Minion>                   minionLookup;
-    public ComponentLookup<UtilityBrain>             utilityBrainLookup;
     public ComponentLookup<PlayerInteractable>       playerInteractableLookup;
     public BufferLookup<AnimationCommand>            animationCommandLookup;
     public ComponentLookup<AnimationCommandPending>  animationCommandPendingLookup;
@@ -83,7 +78,6 @@ public partial struct ReviveJob : IJobEntity
         ref Health health,
         in UnitData unitData,
         ref UnitAction unitAction,
-        ref ReviveRequest           reviveRequest,
         EnabledRefRW<ReviveRequest> reviveRequestEnabled,
         EnabledRefRW<Undead>        undeadEnabled,
         EnabledRefRW<Dead>          deadEnabled,
@@ -93,8 +87,6 @@ public partial struct ReviveJob : IJobEntity
         // No becomesUnitType means nothing to reanimate into: consume the request and stay dead.
         int srcIdx = unitLibrary.Value.FindByUnitType(unitData.unitType);
         UnitType becomes = srcIdx >= 0 ? unitLibrary.Value.units[srcIdx].becomesUnitType : UnitType.None;
-        bool risesFeral = reviveRequest.risesFeral;
-        reviveRequest.risesFeral = false;
         if (becomes == UnitType.None || !swapBrainLookup.HasComponent(entity))
         {
             reviveRequestEnabled.ValueRW = false;
@@ -147,19 +139,10 @@ public partial struct ReviveJob : IJobEntity
         swapBrainLookup[entity] = new SwapBrainRequest { newUnit = becomes };
         swapBrainLookup.SetComponentEnabled(entity, true);
 
-        // A lightning-raised corpse is AI-driven like a zombified living unit, not the player's minion.
-        if (risesFeral)
-        {
-            if (utilityBrainLookup.HasComponent(entity))
-                utilityBrainLookup.SetComponentEnabled(entity, true);
-        }
-        else
-        {
-            if (minionLookup.HasComponent(entity))
-                minionLookup.SetComponentEnabled(entity, true);
-            if (playerBrainLookup.HasComponent(entity))
-                playerBrainLookup.SetComponentEnabled(entity, true);
-        }
+        if (minionLookup.HasComponent(entity))
+            minionLookup.SetComponentEnabled(entity, true);
+        if (playerBrainLookup.HasComponent(entity))
+            playerBrainLookup.SetComponentEnabled(entity, true);
 
         // Interrupt tears down DeathAction so action selection re-enters next frame.
         if (interruptLookup.HasComponent(entity))

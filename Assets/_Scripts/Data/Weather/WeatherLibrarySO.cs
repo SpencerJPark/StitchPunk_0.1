@@ -44,13 +44,13 @@ public class WeatherLibrarySO : ScriptableObject
     public float strikeRollRadiusMetres = 80f;
 
     [Tooltip("A caravan lightning rod this close to the roll point may catch the strike.")]
-    public float rodCatchRadiusMetres = 25f;
+    public float rodCatchRadiusMetres = 60f;
 
     [Tooltip("Chance a rod in range catches the strike.")]
     [Range(0f, 1f)]
     public float rodCatchChance01 = 0.85f;
 
-    [Tooltip("Electricity gained when a rod catches a strike.")]
+    [Tooltip("Fallback only: Electricity a rod catch adds when the ledger has no Electricity cap row. With a cap row (the caravan bakes one) a catch fills Electricity to the cap.")]
     public int electricityPerRodStrike = 10;
 
     [Tooltip("Scrap to install the caravan lightning rod at the workstation.")]
@@ -74,7 +74,4 @@ public class WeatherLibrarySO : ScriptableObject
     [Tooltip("Sideways launch force on a struck victim.")]
     public float strikeLaunchForceX = 5f;
 
-    [Tooltip("Chance a struck corpse rises.")]
-    [Range(0f, 1f)]
-    public float corpseRiseChance01 = 0.35f;
 }
