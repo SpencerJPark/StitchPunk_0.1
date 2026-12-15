@@ -33,3 +33,39 @@ public struct RivalEngineer : IComponentData
     public Entity rivalStation;
     public RivalEngineerResolve resolve;
 }
+
+// CampLoop CL8 (Q-RW): what destroying a rival station pays and leaves behind. RivalStationPayoffSystem pays once into the
+// player ledger (ScrapMetal = floor(budget), Corpse = corpseReward) and instantiates ruinPrefab once at the station.
+// spawnedRuin lets an in-session load back to before the fall remove the ruin again.
+public struct RivalStationPayoff : IComponentData
+{
+    public Entity ruinPrefab;       // Entity.Null = nothing spawns
+    public int corpseReward;
+    public byte rewardPaid;
+    public byte ruinSpawned;
+    public Entity spawnedRuin;
+}
+
+// One rival station in the save, found again on load by its baked position (stations never move). No bool fields: the save
+// layer copies raw bytes. 32 bytes.
+public struct RivalStationSnapshotEntry
+{
+    public float3 stationPosition;
+    public float budget;
+    public float secondsUntilNextWave;
+    public int wavesLaunched;
+    public int healthAmount;
+    public byte rewardPaid;
+    public RivalEngineerResolve engineerResolve;   // the station's engineer (one per station by scene contract)
+}
+
+// On GameData (CL8-3, Q-SV). GameData was 13,296 of 16,320 bytes in Play on 2026-12-14, so this stays far under 2 KB:
+// 4 + 4 + 4 + 512 = 524 bytes (fixture RaidAndRivalSaveRoundTripTests checks the bound).
+public struct RaidAndRivalSnapshot : IComponentData, IPersist
+{
+    public byte hasData;
+    public byte hasRaid;                 // the scene's single RaidSchedule (one per scene by authoring contract)
+    public float secondsUntilNextRaid;
+    public int raidWavesLaunched;
+    public Unity.Collections.FixedList512Bytes<RivalStationSnapshotEntry> rivalStations;   // fifteen stations
+}

@@ -123,6 +123,7 @@ public static class EnumLogNames
             case UnitType.MaleCitizen:   return "MaleCitizen";
             case UnitType.FemaleCitizen: return "FemaleCitizen";
             case UnitType.MaleRotter:    return "MaleRotter";
+            case UnitType.RivalEngineer: return "RivalEngineer";
             case UnitType.FemaleZombie:  return "FemaleZombie";
             case UnitType.PlayerZombie:  return "PlayerZombie";
             case UnitType.PlayerZombieBrute:  return "PlayerZombieBrute";

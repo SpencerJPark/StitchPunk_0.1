@@ -29,4 +29,5 @@ public enum UnitType {
     PlayerZombieRunner,
     Bandit,         // CampLoop Phase 5 camp guard; revives into PlayerZombie.
     MobMember,      // Simulation Tiers Wave 7b: the small brain a human is swapped to while in an angry mob.
+    RivalEngineer,  // CampLoop Phase 7: the Rottens corpse engineer who keeps the rival station.
 }

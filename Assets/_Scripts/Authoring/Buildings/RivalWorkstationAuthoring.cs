@@ -36,7 +36,13 @@ public class RivalWorkstationAuthoring : MonoBehaviour
     [Tooltip("Its zombies still fight hostiles this close instead of heading for the station.")]
     public float zombieDefendWithinMetres = 4f;
 
-    [BakingVersion("stitchpunk", 1)]
+    [Header("Payoff when destroyed")]
+    [Tooltip("Corpses paid into the player's ledger when the station is destroyed, on top of ScrapMetal equal to its remaining budget (floored).")]
+    public int corpseReward = 2;
+    [Tooltip("Spawned once at the station's position and rotation when it is destroyed. Empty = nothing spawns.")]
+    public GameObject ruinPrefab;
+
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<RivalWorkstationAuthoring>
     {
         public override void Bake(RivalWorkstationAuthoring authoring)
@@ -72,6 +78,14 @@ public class RivalWorkstationAuthoring : MonoBehaviour
             AddComponent(entity, new StructureHitRadius { metres = math.max(0f, authoring.meleeHitRadiusMetres) });
             AddComponent(entity, new Faction { factionType = FactionType.Rottens });
             AddBuffer<PendingRaiderSpawn>(entity);
+            AddComponent(entity, new RivalStationPayoff
+            {
+                ruinPrefab = authoring.ruinPrefab != null ? GetEntity(authoring.ruinPrefab, TransformUsageFlags.Dynamic) : Entity.Null,
+                corpseReward = math.max(0, authoring.corpseReward),
+                rewardPaid = 0,
+                ruinSpawned = 0,
+                spawnedRuin = Entity.Null,
+            });
         }
     }
 }
