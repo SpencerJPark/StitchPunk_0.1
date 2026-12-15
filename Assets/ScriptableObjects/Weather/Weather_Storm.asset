@@ -18,3 +18,8 @@ MonoBehaviour:
   gustiness: 0.9
   cloudCover: 2.5
   cloudSpeed: 3
+  rain01: 1
+  lightningMinSeconds: 4
+  lightningMaxSeconds: 11
+  ambientScale: 0.7
+  saturation: 0.55

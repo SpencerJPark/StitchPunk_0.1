@@ -17,3 +17,19 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e4bb2005bb222f94883bc9fded30c192, type: 2}
   - {fileID: 11400000, guid: c683cce065b370244b65b3f1c929563f, type: 2}
   - {fileID: 11400000, guid: e43c64bc82370274c8bf3687d1dd60b8, type: 2}
+  - {fileID: 11400000, guid: 8936566c9df40aa458503d1f27deb5c2, type: 2}
+  presetWeights:
+  - preset: 0
+    weight: 30
+  - preset: 1
+    weight: 25
+  - preset: 2
+    weight: 20
+  - preset: 4
+    weight: 15
+  - preset: 3
+    weight: 10
+  minutesBetweenChanges: {x: 4, y: 10}
+  blendSeconds: 40
+  secondsToSoakInFullRain: 90
+  secondsToDryOut: 300
