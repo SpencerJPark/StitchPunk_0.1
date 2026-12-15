@@ -181,6 +181,10 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   systems key off being a player minion, so an order cannot silently die on a stray brain bit (Phase 2b gather bug).
   Minion behaviour is only **"this happens → respond, unless an order says otherwise"**. The main case: a zombie that is
   attacked fights back, unless it has other orders.
+- **OS-D27 The furnace burns slower, and the player controls it (owner 2026-12-15).** The caravan furnace has an ON/OFF
+  switch and a separate burn rate: Low / Medium / High = 1 wood per 20 / 10 / 5 s, each 2 electricity. It starts ON at Low
+  (a quarter of the old 5 s burn), so gathered wood visibly piles up. Turning it off keeps the chosen rate. Both are
+  buttons in the station menu at the seat; the per-rate seconds are tuning on `WorkstationAuthoring`.
 - **OS-Q6 Where gathered resources go, and how they move (open; owner 2026-12-15, needs its own design pass).**
   Gatherers deliver to the caravan today. Once a storage area is built it should probably take priority, the player may
   pick the destination, and loading between storage and the caravan needs a system ("how things transfer from one to
