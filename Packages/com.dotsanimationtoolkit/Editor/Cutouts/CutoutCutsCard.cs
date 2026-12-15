@@ -14,6 +14,9 @@ namespace DotsAnimationToolkit.Editor
 
         private readonly VisualElement problemContainer;
         private readonly VisualElement listContainer;
+        private readonly VisualElement missingSliceContainer;
+        private readonly VisualElement missingSliceListContainer;
+        private readonly Button moveToShownSliceButton;
         private readonly VisualElement propertiesContainer;
         private readonly IntegerField vertexBudgetField;
         private readonly VisualElement kindSegmented;
@@ -29,6 +32,9 @@ namespace DotsAnimationToolkit.Editor
         private IReadOnlyList<int> shownSelection = new List<int>();
         private bool isRenameActive;
         private bool areRowsStale;
+        private IReadOnlyList<CutoutCut> shownMissingSliceCuts = new List<CutoutCut>();
+        private IReadOnlyList<int> shownMissingSelection = new List<int>();
+        private string moveTargetSliceName = string.Empty;
 
         public event Action FindIslandsOnSliceRequested;
         public event Action FindIslandsOnAllSlicesRequested;
@@ -42,6 +48,8 @@ namespace DotsAnimationToolkit.Editor
         public event Action DeleteRequested;
         public event Action SaveMeshRequested;
         public event Action SaveAllMeshesRequested;
+        public event Action<int, bool> MissingSliceCutClicked;
+        public event Action MoveToShownSliceRequested;
 
         public CutoutCutsCard()
         {
@@ -68,6 +76,25 @@ namespace DotsAnimationToolkit.Editor
             listContainer.style.flexDirection = FlexDirection.Column;
             listContainer.style.flexShrink = 0f;
             body.Add(listContainer);
+
+            missingSliceContainer = new VisualElement { name = "cutouts-cuts-missing-slice" };
+            missingSliceContainer.style.flexDirection = FlexDirection.Column;
+            missingSliceContainer.style.flexShrink = 0f;
+            missingSliceContainer.style.display = DisplayStyle.None;
+            missingSliceContainer.Add(ToolkitChrome.MakeHeading("Missing slice"));
+            missingSliceContainer.Add(ToolkitChrome.MakeHint("These cuts point at a slice that is gone. Select them, pick a slice in the strip, then Move to this slice."));
+            missingSliceListContainer = new VisualElement { name = "cutouts-cuts-missing-slice-list" };
+            missingSliceListContainer.style.flexDirection = FlexDirection.Column;
+            missingSliceListContainer.style.flexShrink = 0f;
+            missingSliceContainer.Add(missingSliceListContainer);
+            VisualElement missingSliceActionsRow = new VisualElement { name = "cutouts-cuts-missing-slice-actions" };
+            missingSliceActionsRow.AddToClassList("toolkit-action-run");
+            missingSliceActionsRow.style.flexShrink = 0f;
+            moveToShownSliceButton = ToolkitChrome.MakeSecondaryAction(() => MoveToShownSliceRequested?.Invoke(), "d_forward",
+                "Pick a slice in the strip first.", "Move to this slice");
+            missingSliceActionsRow.Add(moveToShownSliceButton);
+            missingSliceContainer.Add(missingSliceActionsRow);
+            body.Add(missingSliceContainer);
 
             propertiesContainer = new VisualElement { name = "cutouts-cuts-properties" };
             propertiesContainer.style.flexDirection = FlexDirection.Column;
@@ -137,6 +164,64 @@ namespace DotsAnimationToolkit.Editor
 
             UpdatePropertyFields();
             UpdateActionStates();
+        }
+
+        public void ShowMissingSliceCuts(IReadOnlyList<CutoutCut> missingSliceCuts, IReadOnlyList<int> selectedMissingIndices, string targetSliceName)
+        {
+            shownMissingSliceCuts = missingSliceCuts ?? new List<CutoutCut>();
+            shownMissingSelection = selectedMissingIndices ?? new List<int>();
+            moveTargetSliceName = targetSliceName ?? string.Empty;
+
+            missingSliceContainer.style.display = shownMissingSliceCuts.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            missingSliceListContainer.Clear();
+            for (int missingIndex = 0; missingIndex < shownMissingSliceCuts.Count; missingIndex++)
+            {
+                missingSliceListContainer.Add(MakeMissingSliceCutRow(missingIndex, shownMissingSliceCuts[missingIndex], IsMissingSelectedIndex(missingIndex)));
+            }
+
+            bool hasTarget = moveTargetSliceName.Length > 0;
+            moveToShownSliceButton.SetEnabled(shownMissingSelection.Count >= 1 && hasTarget);
+            moveToShownSliceButton.tooltip = hasTarget
+                ? "Move the selected cuts to slice " + moveTargetSliceName + ". They keep their outline, pivot and saved mesh."
+                : "Pick a slice in the strip first.";
+        }
+
+        private bool IsMissingSelectedIndex(int missingIndex)
+        {
+            for (int selectionPosition = 0; selectionPosition < shownMissingSelection.Count; selectionPosition++)
+            {
+                if (shownMissingSelection[selectionPosition] == missingIndex)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private VisualElement MakeMissingSliceCutRow(int missingIndex, CutoutCut cut, bool isSelected)
+        {
+            VisualElement slot = ToolkitChrome.MakeListRowSlot("cutouts-missing-cut-row-" + missingIndex.ToString(), out VisualElement row);
+            slot.style.flexShrink = 0f;
+            row.style.flexShrink = 0f;
+            row.EnableInClassList(RowSelectedClassName, isSelected);
+
+            Label titleLabel = new Label(cut.name) { name = "cutouts-missing-cut-row-title" };
+            titleLabel.AddToClassList("toolkit-list-row__title");
+            titleLabel.tooltip = cut.name;
+            row.Add(titleLabel);
+
+            int vertexCount = cut.outlinePixels == null ? 0 : cut.outlinePixels.Count;
+            Label metaLabel = new Label(vertexCount.ToString() + " verts · was " + cut.sliceName);
+            metaLabel.AddToClassList("toolkit-list-row__meta");
+            row.Add(metaLabel);
+
+            row.RegisterCallback<ClickEvent>((ClickEvent clickEvent) =>
+            {
+                bool isAdditive = clickEvent.ctrlKey || clickEvent.commandKey || clickEvent.shiftKey;
+                MissingSliceCutClicked?.Invoke(missingIndex, isAdditive);
+            });
+            return slot;
         }
 
         private void RebuildProblemLines(IReadOnlyList<string> problemMessages)

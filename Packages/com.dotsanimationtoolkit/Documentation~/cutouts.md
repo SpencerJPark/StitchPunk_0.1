@@ -155,7 +155,11 @@ In Cuts mode each slice holds any number of named cuts, addressed
 `slice/cut`, for example `Arm/Hand`. Cuts key by slice **name**, so reordering
 the array keeps every cut on its art. If a cut's slice name is gone, the Cuts
 card and the footer list it as an error. It is never quietly moved to the first
-slice. Rename the slice back, or delete the cut, to clear it.
+slice. Such cuts are listed under **Missing slice** in the Cuts card, whatever
+slice is shown. Select them, pick a slice in the strip, and press **Move to this
+slice**: they keep their outline, pivot and saved mesh, take a unique name on
+that slice, and count as drawn (Find islands will not replace them). Renaming
+the slice back, or deleting the cut, also clears it.
 
 Slice names come from the flipbook's frame names. A bare array has none, so the
 cutout writes `Layer_00`, `Layer_01` and so on, once, and stores them on the
@@ -184,13 +188,21 @@ The **Cuts card** lists the slice's cuts.
 
 - Double-click a name to rename it. Names are unique within the slice and
   cannot contain `/`.
-- Ctrl or Shift-click two cuts, then **Merge**. Cuts that do not touch merge
-  into their convex hull.
+- Ctrl or Shift-click two cuts, then **Merge**. Only cuts that touch or overlap
+  merge, into the traced outline of both. Cuts that do not touch are refused:
+  merging would fill the gap with empty alpha. Keep them as two cuts and group
+  them in an assembly.
 - **Split by islands** makes one cut per separate piece of art inside the cut.
 - **Vertices** re-traces the cut from the art inside it.
 - **Kind** is Outline or Hull. **Pivot** sets the origin. **Delete** removes
   the cut.
 - **Save mesh** and **Save all meshes** write the meshes.
+
+The badges in the asset bar show vertices, triangles and the share of the
+quad the shape covers. In Union mode they count the union shape. In Cuts mode
+they count the selected cut, or, with none or several selected, the total over
+the shown slice's cuts (`5 cuts · 96 verts`). A simple outline of n points
+makes n − 2 triangles; inner edges change which triangles, not how many.
 
 Save mesh writes the cut's own `Mesh` to
 `<Folder>/<Name>_<slice>_<cut>.asset`, using the Output card's Folder and Name.

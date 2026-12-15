@@ -132,6 +132,12 @@ namespace DotsAnimationToolkit.Editor
             return new Vector3(value.x * cosine - value.y * sine, value.x * sine + value.y * cosine, value.z);
         }
 
+        // Ear clipping adds no Steiner points and inner edges only re-pick diagonals, so a simple outline always gives n - 2.
+        public static int TriangleCountOfOutline(int outlinePointCount)
+        {
+            return Mathf.Max(0, outlinePointCount - 2);
+        }
+
         public static float AreaFractionOfQuad(IReadOnlyList<Vector2> outlinePixels, Vector2Int frameSize)
         {
             if (outlinePixels == null || frameSize.x <= 0 || frameSize.y <= 0)

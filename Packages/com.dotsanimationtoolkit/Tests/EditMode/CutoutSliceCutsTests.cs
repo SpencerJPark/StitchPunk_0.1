@@ -157,6 +157,71 @@ namespace DotsAnimationToolkit.Tests.EditMode
         }
 
         [Test]
+        public void Merge_OfTwoSeparatedSquares_IsRefusedAndLeavesBothCutsUnchanged()
+        {
+            Vector2Int frameSize = new Vector2Int(40, 20);
+            CutoutCut left = MakeSquareCut("Arm", "Left", new Rect(5f, 5f, 10f, 10f), frameSize);
+            CutoutCut right = MakeSquareCut("Arm", "Right", new Rect(25f, 5f, 10f, 10f), frameSize);
+            List<Vector2> leftOutlineBefore = new List<Vector2>(left.outlinePixels);
+            List<Vector2> rightOutlineBefore = new List<Vector2>(right.outlinePixels);
+            CutoutCutKind leftKindBefore = left.kind;
+            CutoutCutKind rightKindBefore = right.kind;
+            string leftNameBefore = left.name;
+            string rightNameBefore = right.name;
+
+            bool didMerge = CutoutCutEditing.TryMerge(left, right, frameSize, 0f, out string failureReason);
+
+            Assert.IsFalse(didMerge);
+            Assert.IsNotEmpty(failureReason);
+            CollectionAssert.AreEqual(leftOutlineBefore, left.outlinePixels);
+            CollectionAssert.AreEqual(rightOutlineBefore, right.outlinePixels);
+            Assert.AreEqual(leftKindBefore, left.kind);
+            Assert.AreEqual(rightKindBefore, right.kind);
+            Assert.AreEqual(leftNameBefore, left.name);
+            Assert.AreEqual(rightNameBefore, right.name);
+        }
+
+        [Test]
+        public void MoveCutsToSlice_RehomesAMissingSliceCutWithAUniqueNameAndKeepsItsOutlineAndId()
+        {
+            string[] sliceNames = { "Arm", "Leg" };
+            CutoutCut armResident = MakeCut("Arm", "Hand", false);
+            CutoutCut orphan = MakeCut("OldArm", "Hand", true);
+            CutoutCut legCut = MakeCut("Leg", "Foot", false);
+            List<CutoutCut> allCuts = new List<CutoutCut> { armResident, orphan, legCut };
+
+            List<CutoutCut> missingBefore = CutoutCutEditing.CutsWithMissingSlice(allCuts, sliceNames);
+
+            Assert.AreEqual(1, missingBefore.Count);
+            Assert.AreSame(orphan, missingBefore[0]);
+            string stableIdBefore = orphan.stableId;
+            List<Vector2> outlineBefore = new List<Vector2>(orphan.outlinePixels);
+
+            int movedCount = CutoutCutEditing.MoveCutsToSlice(allCuts, new List<CutoutCut> { orphan }, "Arm");
+
+            Assert.AreEqual(1, movedCount);
+            Assert.AreEqual("Arm", orphan.sliceName);
+            Assert.AreEqual("Hand_2", orphan.name);
+            Assert.AreEqual(stableIdBefore, orphan.stableId);
+            CollectionAssert.AreEqual(outlineBefore, orphan.outlinePixels);
+            Assert.IsFalse(orphan.isFoundByIslandFinder);
+            Assert.AreEqual(0, CutoutCutEditing.CutsWithMissingSlice(allCuts, sliceNames).Count);
+        }
+
+        [Test]
+        public void MoveCutsToSlice_WithNoTargetSlice_ChangesNothing()
+        {
+            CutoutCut orphan = MakeCut("OldArm", "Hand", true);
+            List<CutoutCut> allCuts = new List<CutoutCut> { orphan };
+
+            int movedCount = CutoutCutEditing.MoveCutsToSlice(allCuts, new List<CutoutCut> { orphan }, string.Empty);
+
+            Assert.AreEqual(0, movedCount);
+            Assert.AreEqual("OldArm", orphan.sliceName);
+            Assert.AreEqual("Hand", orphan.name);
+        }
+
+        [Test]
         public void Merge_OfCutsOnDifferentSlices_IsRefusedWithAReason()
         {
             Vector2Int frameSize = new Vector2Int(40, 20);

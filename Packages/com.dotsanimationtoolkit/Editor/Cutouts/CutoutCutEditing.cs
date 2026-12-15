@@ -36,6 +36,44 @@ namespace DotsAnimationToolkit.Editor
             return candidate;
         }
 
+        // Cuts whose sliceName matches no slice of the source (renamed or removed slice). Null cuts skipped, list order kept.
+        public static List<CutoutCut> CutsWithMissingSlice(IReadOnlyList<CutoutCut> allCuts, IReadOnlyList<string> sliceNames)
+        {
+            List<CutoutCut> orphanedCuts = new List<CutoutCut>();
+            for (int cutIndex = 0; cutIndex < allCuts.Count; cutIndex++)
+            {
+                CutoutCut cut = allCuts[cutIndex];
+                if (cut != null && CutoutSliceNameResolver.CountSlicesNamed(sliceNames, cut.sliceName) == 0)
+                {
+                    orphanedCuts.Add(cut);
+                }
+            }
+            return orphanedCuts;
+        }
+
+        public static int MoveCutsToSlice(IReadOnlyList<CutoutCut> allCuts, IReadOnlyList<CutoutCut> cutsToMove, string targetSliceName)
+        {
+            if (string.IsNullOrEmpty(targetSliceName))
+            {
+                return 0;
+            }
+            int movedCount = 0;
+            for (int cutIndex = 0; cutIndex < cutsToMove.Count; cutIndex++)
+            {
+                CutoutCut cut = cutsToMove[cutIndex];
+                if (cut == null || string.Equals(cut.sliceName, targetSliceName, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                cut.name = MakeUniqueCutName(allCuts, targetSliceName, cut.name, cut);
+                cut.sliceName = targetSliceName;
+                // So Find islands on the new slice does not replace a cut the user placed by hand.
+                cut.isFoundByIslandFinder = false;
+                movedCount++;
+            }
+            return movedCount;
+        }
+
         public static bool TryRename(IReadOnlyList<CutoutCut> allCuts, CutoutCut cut, string newName, out string failureReason)
         {
             string trimmedName = (newName ?? string.Empty).Trim();
@@ -268,10 +306,17 @@ namespace DotsAnimationToolkit.Editor
                 return false;
             }
 
+            // Join distance 0: a hull or a bridged trace over a gap would mesh empty alpha, which cuts exist to trim.
+            bool isOnePiece = CutoutIslandFinder.FindIslands(unionMask, frameSize, 0, 1).Count <= 1;
+            if (!isOnePiece)
+            {
+                failureReason = "These cuts don't touch, so merging would fill the gap with empty space. "
+                    + "Keep them as two cuts and group them in an assembly.";
+                return false;
+            }
+
             RectInt unionBounds = new RectInt(minX, minY, maxX - minX + 1, maxY - minY + 1);
-            // A traced outline keeps only the largest piece, so separate shapes merge as a hull.
-            bool isOnePiece = CutoutIslandFinder.FindIslands(unionMask, frameSize, CutoutIslandFinder.DefaultJoinDistancePixels, 1).Count <= 1;
-            CutoutCutKind mergedKind = isOnePiece ? first.kind : CutoutCutKind.Hull;
+            CutoutCutKind mergedKind = first.kind;
             int mergedBudget = Mathf.Max(first.vertexBudget, second.vertexBudget);
             List<Vector2> outline = CutoutSliceIslandBuilder.TraceOutline(unionMask, frameSize, unionBounds, mergedKind, mergedBudget, paddingPixels);
             if (!HasValidPointOrder(outline))
