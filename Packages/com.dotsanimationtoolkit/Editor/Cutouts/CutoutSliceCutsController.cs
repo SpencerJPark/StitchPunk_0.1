@@ -6,6 +6,13 @@ using UnityEngine.UIElements;
 
 namespace DotsAnimationToolkit.Editor
 {
+    public struct CutoutCountBadgeTexts
+    {
+        public string verticesText;
+        public string trianglesText;
+        public string areaText;
+    }
+
     public sealed partial class CutoutSliceCutsController
     {
         private const int MaximumSelectedCuts = 2;
@@ -55,6 +62,8 @@ namespace DotsAnimationToolkit.Editor
             Card.PivotChanged += OnPivotChanged;
             Card.SplitByIslandsRequested += OnSplitByIslandsRequested;
             Card.MergeRequested += OnMergeRequested;
+            Card.MissingSliceCutClicked += OnMissingSliceCutClicked;
+            Card.MoveToShownSliceRequested += OnMoveToShownSliceRequested;
             Card.DeleteRequested += OnDeleteRequested;
             Card.SaveMeshRequested += OnSaveMeshRequested;
             Card.SaveAllMeshesRequested += OnSaveAllMeshesRequested;
@@ -73,6 +82,7 @@ namespace DotsAnimationToolkit.Editor
         public bool IsCutsModeActive => workingCopy != null && workingCopy.IsCutsMode;
         public int SelectedSliceIndex => selectedSliceIndex;
 
+        public event Action CountsChanged;
         public event Action EditStarting;
         public event Action Edited;
         public event Action ModeChanged;
@@ -162,6 +172,7 @@ namespace DotsAnimationToolkit.Editor
         {
             if (!IsCutsModeActive)
             {
+                CountsChanged?.Invoke();
                 return;
             }
 
@@ -170,6 +181,7 @@ namespace DotsAnimationToolkit.Editor
             if (cut == null)
             {
                 workingCopy.artPositionWorld = canvas.ArtPositionWorld;
+                CountsChanged?.Invoke();
                 return;
             }
 
@@ -179,6 +191,7 @@ namespace DotsAnimationToolkit.Editor
             canvas.IsOutlineInvalid = PolygonTriangulator.IsSelfIntersecting(cut.outlinePixels);
             Overlay.Refresh();
             RefreshCard();
+            CountsChanged?.Invoke();
         }
 
         public void OnUndoRedo()
@@ -205,6 +218,7 @@ namespace DotsAnimationToolkit.Editor
                 Card.style.display = DisplayStyle.None;
                 Overlay.style.display = DisplayStyle.None;
                 Overlay.Tool = CutoutCutsDrawTool.None;
+                CountsChanged?.Invoke();
                 return;
             }
 
@@ -224,6 +238,7 @@ namespace DotsAnimationToolkit.Editor
                 RefreshCard();
                 PushOverlayCuts();
             }
+            CountsChanged?.Invoke();
         }
 
         public string ProblemSummary()
@@ -269,9 +284,24 @@ namespace DotsAnimationToolkit.Editor
 
         private void SelectFirstCutOfSelectedSlice()
         {
-            selectedCutStableIds.Clear();
             if (workingCopy == null)
             {
+                selectedCutStableIds.Clear();
+                return;
+            }
+            List<CutoutCut> missingSliceCuts = CutsWithMissingSlice();
+            List<string> keptMissingSliceIds = new List<string>();
+            for (int cutIndex = 0; cutIndex < missingSliceCuts.Count; cutIndex++)
+            {
+                if (selectedCutStableIds.Contains(missingSliceCuts[cutIndex].stableId))
+                {
+                    keptMissingSliceIds.Add(missingSliceCuts[cutIndex].stableId);
+                }
+            }
+            selectedCutStableIds.Clear();
+            if (keptMissingSliceIds.Count > 0)
+            {
+                selectedCutStableIds.AddRange(keptMissingSliceIds);
                 return;
             }
             List<CutoutCut> sliceCuts = CutsOfSelectedSlice();
@@ -347,20 +377,74 @@ namespace DotsAnimationToolkit.Editor
         {
             List<CutoutCut> sliceCuts = CutsOfSelectedSlice();
             HashSet<string> problemIds = ProblemCutIds(CutoutCutValidation.FindProblems(workingCopy));
-            List<IReadOnlyList<Vector2>> outlines = new List<IReadOnlyList<Vector2>>();
+            List<IReadOnlyList<IReadOnlyList<Vector2>>> outlines = new List<IReadOnlyList<IReadOnlyList<Vector2>>>();
             List<bool> problemFlags = new List<bool>();
             int selectedIndex = -1;
             CutoutCut selectedCut = FindSelectedCut();
             for (int cutIndex = 0; cutIndex < sliceCuts.Count; cutIndex++)
             {
-                outlines.Add(sliceCuts[cutIndex].outlinePixels);
+                List<IReadOnlyList<Vector2>> shapes = new List<IReadOnlyList<Vector2>>();
+                for (int shapeIndex = 0; shapeIndex < sliceCuts[cutIndex].ShapeCount; shapeIndex++)
+                {
+                    shapes.Add(sliceCuts[cutIndex].OutlineOfShape(shapeIndex));
+                }
+                outlines.Add(shapes);
                 problemFlags.Add(problemIds.Contains(sliceCuts[cutIndex].stableId));
                 if (selectedCut != null && sliceCuts[cutIndex] == selectedCut)
                 {
                     selectedIndex = cutIndex;
                 }
             }
-            Overlay.SetCuts(outlines, selectedIndex, problemFlags);
+            Overlay.SetCutShapes(outlines, selectedIndex, problemFlags);
+        }
+
+        public CutoutCountBadgeTexts DescribeCounts()
+        {
+            CutoutCountBadgeTexts texts = new CutoutCountBadgeTexts
+            {
+                verticesText = string.Empty,
+                trianglesText = string.Empty,
+                areaText = string.Empty,
+            };
+            if (workingCopy == null)
+            {
+                return texts;
+            }
+
+            Vector2Int frameSize = workingCopy.FrameSize;
+            if (!IsCutsModeActive)
+            {
+                int pointCount = workingCopy.outlinePixels.Count;
+                float unionArea = CutoutMeshBuilder.AreaFractionOfQuad(workingCopy.outlinePixels, frameSize);
+                texts.verticesText = pointCount + " verts";
+                texts.trianglesText = CutoutMeshBuilder.TriangleCountOfOutline(pointCount) + " tris";
+                texts.areaText = Mathf.RoundToInt(unionArea * 100f) + "% of quad";
+                return texts;
+            }
+
+            CutoutCut selectedCut = FindSelectedCut();
+            List<CutoutCut> countedCuts = selectedCut != null
+                ? new List<CutoutCut> { selectedCut }
+                : CutsOfSelectedSlice();
+            int vertexTotal = 0;
+            int triangleTotal = 0;
+            float areaTotal = 0f;
+            for (int cutIndex = 0; cutIndex < countedCuts.Count; cutIndex++)
+            {
+                CutoutCut cut = countedCuts[cutIndex];
+                vertexTotal += cut.TotalPointCount;
+                triangleTotal += cut.TotalTriangleCount;
+                for (int shapeIndex = 0; shapeIndex < cut.ShapeCount; shapeIndex++)
+                {
+                    areaTotal += CutoutMeshBuilder.AreaFractionOfQuad(cut.OutlineOfShape(shapeIndex), frameSize);
+                }
+            }
+            texts.verticesText = selectedCut != null
+                ? vertexTotal + " verts"
+                : countedCuts.Count + (countedCuts.Count == 1 ? " cut" : " cuts") + " · " + vertexTotal + " verts";
+            texts.trianglesText = triangleTotal + " tris";
+            texts.areaText = Mathf.RoundToInt(areaTotal * 100f) + "% of quad";
+            return texts;
         }
 
         private void RefreshCard()
@@ -382,6 +466,17 @@ namespace DotsAnimationToolkit.Editor
                 messages.Add(problems[problemIndex].message);
             }
             Card.ShowSlice(SelectedSliceName, sliceCuts, selectedIndices, messages);
+
+            List<CutoutCut> missingSliceCuts = CutsWithMissingSlice();
+            List<int> selectedMissingIndices = new List<int>();
+            for (int cutIndex = 0; cutIndex < missingSliceCuts.Count; cutIndex++)
+            {
+                if (selectedCutStableIds.Contains(missingSliceCuts[cutIndex].stableId))
+                {
+                    selectedMissingIndices.Add(cutIndex);
+                }
+            }
+            Card.ShowMissingSliceCuts(missingSliceCuts, selectedMissingIndices, SelectedSliceName);
         }
 
         private void RefreshStrip()

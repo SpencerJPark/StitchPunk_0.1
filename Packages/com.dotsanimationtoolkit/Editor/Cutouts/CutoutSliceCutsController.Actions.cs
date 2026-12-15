@@ -160,16 +160,111 @@ namespace DotsAnimationToolkit.Editor
                 selectedCutStableIds.Clear();
                 selectedCutStableIds.Add(stableId);
             }
-            else if (!selectedCutStableIds.Remove(stableId))
+            else
             {
-                selectedCutStableIds.Add(stableId);
-                while (selectedCutStableIds.Count > MaximumSelectedCuts)
+                RemoveMissingSliceCutsFromSelection();
+                if (!selectedCutStableIds.Remove(stableId))
                 {
-                    selectedCutStableIds.RemoveAt(0);
+                    selectedCutStableIds.Add(stableId);
+                    while (selectedCutStableIds.Count > MaximumSelectedCuts)
+                    {
+                        selectedCutStableIds.RemoveAt(0);
+                    }
                 }
             }
             PushSelectedCutIntoCanvas();
             RefreshViews();
+        }
+
+        private List<CutoutCut> CutsWithMissingSlice()
+        {
+            return workingCopy == null
+                ? new List<CutoutCut>()
+                : CutoutCutEditing.CutsWithMissingSlice(workingCopy.cuts, sliceNames);
+        }
+
+        private void RemoveMissingSliceCutsFromSelection()
+        {
+            List<CutoutCut> missingSliceCuts = CutsWithMissingSlice();
+            for (int cutIndex = 0; cutIndex < missingSliceCuts.Count; cutIndex++)
+            {
+                selectedCutStableIds.Remove(missingSliceCuts[cutIndex].stableId);
+            }
+        }
+
+        private void OnMissingSliceCutClicked(int index, bool isAdditive)
+        {
+            if (!IsCutsModeActive)
+            {
+                return;
+            }
+            List<CutoutCut> missingSliceCuts = CutsWithMissingSlice();
+            if (index < 0 || index >= missingSliceCuts.Count)
+            {
+                return;
+            }
+
+            string stableId = missingSliceCuts[index].stableId;
+            if (!isAdditive)
+            {
+                selectedCutStableIds.Clear();
+                selectedCutStableIds.Add(stableId);
+            }
+            else
+            {
+                // Orphans and slice cuts never mix in one selection.
+                for (int selectedIndex = selectedCutStableIds.Count - 1; selectedIndex >= 0; selectedIndex--)
+                {
+                    bool isMissingSliceCut = false;
+                    for (int cutIndex = 0; cutIndex < missingSliceCuts.Count; cutIndex++)
+                    {
+                        if (missingSliceCuts[cutIndex].stableId == selectedCutStableIds[selectedIndex])
+                        {
+                            isMissingSliceCut = true;
+                            break;
+                        }
+                    }
+                    if (!isMissingSliceCut)
+                    {
+                        selectedCutStableIds.RemoveAt(selectedIndex);
+                    }
+                }
+                if (!selectedCutStableIds.Remove(stableId))
+                {
+                    selectedCutStableIds.Add(stableId);
+                }
+            }
+            PushSelectedCutIntoCanvas();
+            RefreshViews();
+        }
+
+        private void OnMoveToShownSliceRequested()
+        {
+            if (!IsCutsModeActive || string.IsNullOrEmpty(SelectedSliceName))
+            {
+                return;
+            }
+            List<CutoutCut> selectedMissingSliceCuts = new List<CutoutCut>();
+            List<CutoutCut> missingSliceCuts = CutsWithMissingSlice();
+            for (int cutIndex = 0; cutIndex < missingSliceCuts.Count; cutIndex++)
+            {
+                if (selectedCutStableIds.Contains(missingSliceCuts[cutIndex].stableId))
+                {
+                    selectedMissingSliceCuts.Add(missingSliceCuts[cutIndex]);
+                }
+            }
+            if (selectedMissingSliceCuts.Count == 0)
+            {
+                return;
+            }
+
+            RaiseEditStarting();
+            int movedCount = CutoutCutEditing.MoveCutsToSlice(workingCopy.cuts, selectedMissingSliceCuts, SelectedSliceName);
+            PushSelectedCutIntoCanvas();
+            RaiseEdited();
+            RaiseStatus(
+                "Moved " + movedCount + (movedCount == 1 ? " cut" : " cuts") + " to " + SelectedSliceName + ".",
+                ToolkitStatusTone.Ok);
         }
 
         private void OnCutRenameRequested(int index, string text)

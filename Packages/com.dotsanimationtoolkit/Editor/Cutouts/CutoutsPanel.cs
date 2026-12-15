@@ -20,6 +20,7 @@ namespace DotsAnimationToolkit.Editor
         private readonly Label cutoutNameLabel;
         private readonly VisualElement badgeRow;
         private readonly Label vertexCountBadge;
+        private readonly Label triangleCountBadge;
         private readonly Label areaBadge;
         private readonly Button saveMeshButton;
         private readonly CatalogSidebarElement sidebar;
@@ -72,9 +73,11 @@ namespace DotsAnimationToolkit.Editor
             assetBar.Add(ToolkitChrome.MakeAssetBarSpacer());
 
             vertexCountBadge = ToolkitChrome.MakeBadge(string.Empty, ToolkitStatusTone.Neutral);
+            triangleCountBadge = ToolkitChrome.MakeBadge(string.Empty, ToolkitStatusTone.Neutral);
             areaBadge = ToolkitChrome.MakeBadge(string.Empty, ToolkitStatusTone.Neutral);
             badgeRow = ToolkitChrome.MakeBadgeRow("cutouts-badge-row");
             badgeRow.Add(vertexCountBadge);
+            badgeRow.Add(triangleCountBadge);
             badgeRow.Add(areaBadge);
             assetBar.Add(badgeRow);
 
@@ -213,6 +216,7 @@ namespace DotsAnimationToolkit.Editor
             cutsController.SliceSelected += OnFrameSetRequested;
             cutsController.StatusRequested += SetStatus;
             cutsController.SaveCutoutRequested += SaveMesh;
+            cutsController.CountsChanged += UpdateCountBadges;
 
             CoverPaneSplitView inspectorSplit =
                 new CoverPaneSplitView("Cutouts.Inspector", 1, 320f, TwoPaneSplitViewOrientation.Horizontal);
@@ -650,15 +654,19 @@ namespace DotsAnimationToolkit.Editor
                 cutoutNameLabel.text = (source != null ? source.name : "Cutout") + " (unsaved)";
             }
 
-            vertexCountBadge.text = workingCopy.outlinePixels.Count + " verts";
-            int areaPercent = Mathf.RoundToInt(
-                CutoutMeshBuilder.AreaFractionOfQuad(workingCopy.outlinePixels, workingCopy.FrameSize) * 100f);
-            areaBadge.text = areaPercent + "% of quad";
-
             RefreshInspector();
             inspector.SetUnionShapeCardsVisible(!cutsController.IsCutsModeActive);
             cutsController.RefreshViews();
             UpdateStatus();
+        }
+
+        // The controller decides what the counts describe: the union shape, the selected cut, or the shown slice's total.
+        private void UpdateCountBadges()
+        {
+            CutoutCountBadgeTexts counts = cutsController.DescribeCounts();
+            vertexCountBadge.text = counts.verticesText;
+            triangleCountBadge.text = counts.trianglesText;
+            areaBadge.text = counts.areaText;
         }
 
         private void RefreshInspector()

@@ -224,6 +224,36 @@ namespace DotsAnimationToolkit.Tests.EditMode
         }
 
         [Test]
+        public void MeshOfATwoShapeCut_HasTheSumOfEachShapesTriangles()
+        {
+            Vector2Int frameSize = new Vector2Int(40, 20);
+            CutoutCut eyes = MakeTwoShapeCut(frameSize);
+            List<IReadOnlyList<Vector2>> outlines = new List<IReadOnlyList<Vector2>>();
+            List<IReadOnlyList<Vector2Int>> innerEdges = new List<IReadOnlyList<Vector2Int>>();
+            int expectedTriangleCount = 0;
+            for (int shapeIndex = 0; shapeIndex < eyes.ShapeCount; shapeIndex++)
+            {
+                outlines.Add(eyes.OutlineOfShape(shapeIndex));
+                innerEdges.Add(eyes.InnerEdgesOfShape(shapeIndex));
+                expectedTriangleCount += eyes.OutlineOfShape(shapeIndex).Count - 2;
+            }
+            Mesh mesh = new Mesh();
+            try
+            {
+                bool isBuilt = CutoutMeshBuilder.TryBuildShapes(outlines, innerEdges, frameSize, eyes.pivotPixels, 100f,
+                    CutoutFacing.NegativeZ, CutoutNormalMode.Flat, 0f, mesh, out string failureReason);
+
+                Assert.IsTrue(isBuilt, failureReason);
+                Assert.AreEqual(expectedTriangleCount, mesh.triangles.Length / 3);
+                Assert.AreEqual(expectedTriangleCount, eyes.TotalTriangleCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
         public void MoveCutsToSlice_RehomesAMissingSliceCutWithAUniqueNameAndKeepsItsOutlineAndId()
         {
             string[] sliceNames = { "Arm", "Leg" };
