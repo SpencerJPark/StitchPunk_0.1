@@ -1,3 +1,4 @@
+using DotsMovementToolkit;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -13,7 +14,7 @@ public partial struct BuildPlacementSystem : ISystem
     {
         EntityCommandBuffer commandBuffer = new EntityCommandBuffer(Allocator.Temp);
 
-        bool hasLibrary = SystemAPI.TryGetSingleton(out BuildingLibrary buildingLibrary);
+        bool hasLibrary = SystemAPI.TryGetSingleton<BuildingLibrary>(out BuildingLibrary buildingLibrary);
         Entity libraryEntity = hasLibrary ? SystemAPI.GetSingletonEntity<BuildingLibrary>() : Entity.Null;
 
         foreach ((EnabledRefRW<OnBuildPlaceInput> onBuildPlaceInputEnabled, EnabledRefRO<PlayerBuildMode> playerBuildModeEnabled, RefRO<BuildPreview> preview, Entity playerEntity)
@@ -94,9 +95,9 @@ public partial struct BuildPlacementSystem : ISystem
         NativeHashSet<int2> occupied = new NativeHashSet<int2>(math.max(16, placed.Length * 4), Allocator.Temp);
         BuildCellValidation.CollectOccupiedCells(placed, ref library, occupied);
 
-        bool hasPhysicsWorld = SystemAPI.TryGetSingleton(out PhysicsWorldSingleton physicsWorldSingleton);
+        bool hasPhysicsWorld = SystemAPI.TryGetSingleton<PhysicsWorldSingleton>(out PhysicsWorldSingleton physicsWorldSingleton);
         CollisionWorld collisionWorld = hasPhysicsWorld ? physicsWorldSingleton.CollisionWorld : default;
-        bool hasNavGridSettings = SystemAPI.TryGetSingleton(out NavGridSettings navGridSettings);
+        bool hasNavGridSettings = SystemAPI.TryGetSingleton<NavGridSettings>(out NavGridSettings navGridSettings);
         uint groundLayerMask = BuildCellValidation.ResolveGroundLayerMask(hasNavGridSettings, hasNavGridSettings ? navGridSettings.groundLayerMask : 0u);
         CollisionFilter groundFilter = BuildCellValidation.GroundFilter(groundLayerMask);
         CollisionFilter obstructionFilter = BuildCellValidation.ObstructionFilter(groundLayerMask);

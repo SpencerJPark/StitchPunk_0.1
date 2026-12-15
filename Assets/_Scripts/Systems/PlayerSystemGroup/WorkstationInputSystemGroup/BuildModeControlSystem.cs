@@ -15,18 +15,15 @@ public partial struct BuildModeControlSystem : ISystem
         }
 
         foreach ((
-            RefRO<LocalTransform> playerTransform,
-            RefRO<PlayerWorkstationLink> workstationLink,
             RefRW<PlayerBuildMode> buildMode,
             EnabledRefRW<PlayerBuildMode> playerBuildModeEnabled,
             EnabledRefRW<OnBuildModeEntryRequest> onBuildModeEntryRequestEnabled,
             EnabledRefRW<OnBuildExitInput> onBuildExitInputEnabled,
             EnabledRefRW<OnBuildRotateInput> onBuildRotateInputEnabled,
             RefRO<OnBuildCycleInput> cycleInput,
-            EnabledRefRW<OnBuildCycleInput> onBuildCycleInputEnabled)
+            EnabledRefRW<OnBuildCycleInput> onBuildCycleInputEnabled,
+            Entity playerEntity)
             in SystemAPI.Query<
-                RefRO<LocalTransform>,
-                RefRO<PlayerWorkstationLink>,
                 RefRW<PlayerBuildMode>,
                 EnabledRefRW<PlayerBuildMode>,
                 EnabledRefRW<OnBuildModeEntryRequest>,
@@ -34,8 +31,9 @@ public partial struct BuildModeControlSystem : ISystem
                 EnabledRefRW<OnBuildRotateInput>,
                 RefRO<OnBuildCycleInput>,
                 EnabledRefRW<OnBuildCycleInput>>()
-                .WithAll<Player>()
-                .WithOptions(EntityQueryOptions.IgnoreComponentEnabledState))
+                .WithAll<Player, LocalTransform, PlayerWorkstationLink>()
+                .WithOptions(EntityQueryOptions.IgnoreComponentEnabledState)
+                .WithEntityAccess())
         {
             bool entryRequested = onBuildModeEntryRequestEnabled.ValueRO;
             bool exitRequested = onBuildExitInputEnabled.ValueRO;
@@ -49,7 +47,7 @@ public partial struct BuildModeControlSystem : ISystem
 
             if (entryRequested && !playerBuildModeEnabled.ValueRO)
             {
-                TryOpenBuildMode(ref state, playerTransform.ValueRO.Position, workstationLink.ValueRO.workstation, libraryDefinitionCount, buildMode, playerBuildModeEnabled);
+                TryOpenBuildMode(ref state, SystemAPI.GetComponent<LocalTransform>(playerEntity).Position, SystemAPI.GetComponent<PlayerWorkstationLink>(playerEntity).workstation, libraryDefinitionCount, buildMode, playerBuildModeEnabled);
             }
 
             if (!playerBuildModeEnabled.ValueRO)
