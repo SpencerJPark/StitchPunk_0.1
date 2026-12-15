@@ -192,6 +192,12 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
 - **OS-D30 Trees topple, then break into logs that zombies carry (owner 2026-12-15).** Chopping no longer shrinks a tree.
   When a tree is chopped through, its top topples over and the stump stays; the fallen top then breaks into 2-3 logs (flat 2D
   cards on the ground). Zombies (and the player) pick up a log and carry it to the caravan; each log is a share of the tree's wood.
+- **OS-D31 Gatherers feed the smelter directly; full output gets hauled away (owner 2026-12-15).** When a built smelter has
+  hopper room, zombies gathering **ore** deliver it straight into the hopper instead of the caravan; **wood** gatherers top up
+  the smelter's wood hopper first too, since it cannot smelt without wood (director default). A full hopper falls back to the
+  caravan. When the smelter's scrap pile runs up (past a threshold below its cap), the next zombie that delivers to the smelter
+  takes a load of scrap away, then goes back to its gather loop: to **storage if a storage building exists** (Phase 3, OS-Q6),
+  otherwise to the caravan. Fixed sequences only (OS-D26). The player's hold-E loading stays as it is.
 - **OS-Q6 Where gathered resources go, and how they move (open; owner 2026-12-15, needs its own design pass).**
   Gatherers deliver to the caravan today. Once a storage area is built it should probably take priority, the player may
   pick the destination, and loading between storage and the caravan needs a system ("how things transfer from one to
