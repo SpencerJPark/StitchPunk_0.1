@@ -108,7 +108,9 @@ public class LightningBoltRenderer : MonoBehaviour
         transform.localScale = Vector3.one;
 
         Unity.Mathematics.Random boltRandom = new Unity.Mathematics.Random((uint)Random.Range(1, int.MaxValue));
-        int polylineCount = LightningStrikeMath.BuildBoltPolylines(groundPoint, cloudHeightMetres, ref boltRandom,
+        Camera boltCamera = Camera.main;
+        Vector3 screenSidewaysAxis = boltCamera != null ? boltCamera.transform.right : Vector3.right;
+        int polylineCount = LightningStrikeMath.BuildBoltPolylines(groundPoint, cloudHeightMetres, screenSidewaysAxis, ref boltRandom,
             polylinePoints, polylineFirstPoint, polylinePointCount);
         polylineStartWidthFactor[0] = MainChannelCloudWidthFactor;
         polylineEndWidthFactor[0] = MainChannelGroundWidthFactor;

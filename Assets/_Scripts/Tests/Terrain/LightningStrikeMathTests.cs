@@ -68,7 +68,7 @@ namespace StitchPunk.Tests
             for (uint seed = 1; seed <= SeedCount; seed++)
             {
                 MathRandom random = new MathRandom(seed);
-                int polylineCount = LightningStrikeMath.BuildBoltPolylines(groundPoint, MidZoomCloudHeightMetres, ref random,
+                int polylineCount = LightningStrikeMath.BuildBoltPolylines(groundPoint, MidZoomCloudHeightMetres, Vector3.right, ref random,
                     points, polylineFirstPoint, polylinePointCount);
                 Assert.GreaterOrEqual(polylineCount, 1 + LightningStrikeMath.MinForkCount);
                 Assert.AreEqual(groundPoint, points[polylinePointCount[0] - 1]);
@@ -91,16 +91,17 @@ namespace StitchPunk.Tests
         }
 
         [Test]
-        public void Bolt_MainChannelHasSixOrMoreKinksInItsLowest100Metres()
+        public void Bolt_MainChannelShowsSharpKinksOnScreenInItsLowest100Metres()
         {
             Vector3 groundPoint = Vector3.zero;
             Vector3[] points = new Vector3[LightningStrikeMath.MaxPointCount];
             int[] polylineFirstPoint = new int[LightningStrikeMath.MaxPolylineCount];
             int[] polylinePointCount = new int[LightningStrikeMath.MaxPolylineCount];
+            int totalKinkCount = 0;
             for (uint seed = 1; seed <= SeedCount; seed++)
             {
                 MathRandom random = new MathRandom(seed);
-                LightningStrikeMath.BuildBoltPolylines(groundPoint, MidZoomCloudHeightMetres, ref random, points, polylineFirstPoint, polylinePointCount);
+                LightningStrikeMath.BuildBoltPolylines(groundPoint, MidZoomCloudHeightMetres, Vector3.right, ref random, points, polylineFirstPoint, polylinePointCount);
                 int mainPointCount = polylinePointCount[0];
                 int kinkCount = 0;
                 for (int pointIndex = 1; pointIndex < mainPointCount - 1; pointIndex++)
@@ -109,15 +110,23 @@ namespace StitchPunk.Tests
                     {
                         continue;
                     }
-                    Vector3 incoming = points[pointIndex] - points[pointIndex - 1];
-                    Vector3 outgoing = points[pointIndex + 1] - points[pointIndex];
-                    if (Vector3.Angle(incoming, outgoing) > 5f)
+                    // Seen by a camera whose sideways axis is +x: only the x-y shape reaches the screen.
+                    Vector2 incoming = ScreenPlane(points[pointIndex] - points[pointIndex - 1]);
+                    Vector2 outgoing = ScreenPlane(points[pointIndex + 1] - points[pointIndex]);
+                    if (Vector2.Angle(incoming, outgoing) > 20f)
                     {
                         kinkCount++;
                     }
                 }
-                Assert.GreaterOrEqual(kinkCount, 6, $"seed {seed}");
+                Assert.GreaterOrEqual(kinkCount, 3, $"seed {seed}");
+                totalKinkCount += kinkCount;
             }
+            Assert.GreaterOrEqual(totalKinkCount / (float)SeedCount, 6f, "average sharp on-screen kinks per bolt");
+        }
+
+        private static Vector2 ScreenPlane(Vector3 worldVector)
+        {
+            return new Vector2(worldVector.x, worldVector.y);
         }
 
         private static bool MainChannelContains(Vector3[] points, int mainPointCount, Vector3 candidatePoint)

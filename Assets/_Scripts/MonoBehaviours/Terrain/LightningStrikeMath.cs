@@ -15,7 +15,9 @@ public static class LightningStrikeMath
     public const int MaxPolylineCount = 1 + MaxForkCount;
     public const int MaxPointCount = MainChannelPointCount + MaxForkCount * ForkPointCount;
     // Sideways kink as a fraction of the segment being split; the same at every level, so the channel is jagged at every zoom.
-    public const float ChannelRoughness = 0.22f;
+    public const float ChannelRoughness = 0.35f;
+    // Kinks, lean and forks go mostly along the camera's sideways axis: an offset toward or away from the camera is invisible on screen.
+    public const float DepthOffsetFraction = 0.25f;
     public const float MaxLeanFractionOfCloudHeight = 0.25f;
     // Forks start low on the main channel so a camera framing the strike point sees them (owner look note 2026-12-15).
     public const float ForkRootsWithinLowestFraction = 0.4f;
@@ -56,13 +58,13 @@ public static class LightningStrikeMath
     }
 
     // Main channel from the cloud (polyline 0, point 0) to groundPoint (its last point), then MinForkCount..MaxForkCount forks; returns the polyline count.
-    public static int BuildBoltPolylines(Vector3 groundPoint, float cloudHeightMetres, ref MathRandom random,
+    public static int BuildBoltPolylines(Vector3 groundPoint, float cloudHeightMetres, Vector3 screenSidewaysAxis, ref MathRandom random,
         Vector3[] points, int[] polylineFirstPoint, int[] polylinePointCount)
     {
-        float leanAngleRadians = random.NextFloat(0f, 2f * Mathf.PI);
+        Vector3 sidewaysAxis = HorizontalUnitOrRight(screenSidewaysAxis);
         float leanMetres = MaxLeanFractionOfCloudHeight * cloudHeightMetres * Mathf.Sqrt(random.NextFloat());
-        Vector3 cloudPoint = groundPoint + new Vector3(Mathf.Cos(leanAngleRadians) * leanMetres, cloudHeightMetres, Mathf.Sin(leanAngleRadians) * leanMetres);
-        FillJaggedPolyline(points, 0, MainChannelSubdivisionLevels, cloudPoint, groundPoint, ChannelRoughness, ref random);
+        Vector3 cloudPoint = groundPoint + Vector3.up * cloudHeightMetres + ScreenFacingOffset(sidewaysAxis, leanMetres, ref random);
+        FillJaggedPolyline(points, 0, MainChannelSubdivisionLevels, cloudPoint, groundPoint, ChannelRoughness, sidewaysAxis, ref random);
         polylineFirstPoint[0] = 0;
         polylinePointCount[0] = MainChannelPointCount;
 
@@ -74,8 +76,8 @@ public static class LightningStrikeMath
             int rootPointIndex = ForkRootPointIndex(MainChannelPointCount, rootWithinLowestFraction, random.NextFloat());
             Vector3 rootPoint = points[rootPointIndex];
             float forkLengthMetres = random.NextFloat(ForkMinLengthFractionOfCloudHeight, ForkMaxLengthFractionOfCloudHeight) * cloudHeightMetres;
-            Vector3 forkEndPoint = ForkEndPoint(rootPoint, groundPoint.y, forkLengthMetres, random.NextFloat(), random.NextFloat());
-            FillJaggedPolyline(points, nextFreePoint, ForkSubdivisionLevels, rootPoint, forkEndPoint, ChannelRoughness, ref random);
+            Vector3 forkEndPoint = ForkEndPoint(rootPoint, groundPoint.y, forkLengthMetres, sidewaysAxis, random.NextFloat(), random.NextFloat());
+            FillJaggedPolyline(points, nextFreePoint, ForkSubdivisionLevels, rootPoint, forkEndPoint, ChannelRoughness, sidewaysAxis, ref random);
             polylineFirstPoint[1 + forkIndex] = nextFreePoint;
             polylinePointCount[1 + forkIndex] = ForkPointCount;
             nextFreePoint += ForkPointCount;
@@ -86,7 +88,7 @@ public static class LightningStrikeMath
     // Midpoint displacement: every level splits each segment and pushes its midpoint sideways by roughness x that segment's length.
     // Offsets are horizontal, so point heights stay evenly spaced from start to end (point i sits i / segments of the way down).
     public static void FillJaggedPolyline(Vector3[] points, int firstIndex, int subdivisionLevels, Vector3 startPoint, Vector3 endPoint,
-        float roughness, ref MathRandom random)
+        float roughness, Vector3 sidewaysAxis, ref MathRandom random)
     {
         int segmentCount = 1 << subdivisionLevels;
         points[firstIndex] = startPoint;
@@ -99,8 +101,7 @@ public static class LightningStrikeMath
                 Vector3 spanStartPoint = points[firstIndex + spanStart];
                 Vector3 spanEndPoint = points[firstIndex + spanStart + spanLength];
                 float offsetMetres = Vector3.Distance(spanStartPoint, spanEndPoint) * roughness * random.NextFloat(0.4f, 1f);
-                float offsetAngleRadians = random.NextFloat(0f, 2f * Mathf.PI);
-                Vector3 horizontalOffset = new Vector3(Mathf.Cos(offsetAngleRadians), 0f, Mathf.Sin(offsetAngleRadians)) * offsetMetres;
+                Vector3 horizontalOffset = ScreenFacingOffset(sidewaysAxis, offsetMetres, ref random);
                 points[firstIndex + spanStart + halfSpanLength] = (spanStartPoint + spanEndPoint) * 0.5f + horizontalOffset;
             }
         }
@@ -117,14 +118,31 @@ public static class LightningStrikeMath
         return lowestAllowedIndex + Mathf.Min(Mathf.FloorToInt(Mathf.Clamp01(random01) * allowedCount), allowedCount - 1);
     }
 
-    public static Vector3 ForkEndPoint(Vector3 rootPoint, float groundHeight, float lengthMetres, float azimuthRandom01, float downAngleRandom01)
+    // sideRandom01 below 0.5 forks to one side of the screen, above it to the other; never straight toward or away from the camera.
+    public static Vector3 ForkEndPoint(Vector3 rootPoint, float groundHeight, float lengthMetres, Vector3 sidewaysAxis, float sideRandom01, float downAngleRandom01)
     {
-        float azimuthRadians = azimuthRandom01 * 2f * Mathf.PI;
+        Vector3 safeSidewaysAxis = HorizontalUnitOrRight(sidewaysAxis);
+        Vector3 depthAxis = Vector3.Cross(safeSidewaysAxis, Vector3.up);
+        float side = sideRandom01 < 0.5f ? -1f : 1f;
+        float depthLean = (Mathf.Abs(sideRandom01 - 0.5f) * 4f - 1f) * DepthOffsetFraction;
+        Vector3 forkDirection = (safeSidewaysAxis * side + depthAxis * depthLean).normalized;
         float downAngleRadians = Mathf.Lerp(ForkMinDownAngleDegrees, ForkMaxDownAngleDegrees, Mathf.Clamp01(downAngleRandom01)) * Mathf.Deg2Rad;
         float horizontalMetres = Mathf.Cos(downAngleRadians) * lengthMetres;
-        Vector3 endPoint = rootPoint + new Vector3(Mathf.Cos(azimuthRadians) * horizontalMetres, -Mathf.Sin(downAngleRadians) * lengthMetres,
-            Mathf.Sin(azimuthRadians) * horizontalMetres);
+        Vector3 endPoint = rootPoint + forkDirection * horizontalMetres + Vector3.down * (Mathf.Sin(downAngleRadians) * lengthMetres);
         endPoint.y = Mathf.Max(endPoint.y, groundHeight);
         return endPoint;
+    }
+
+    static Vector3 ScreenFacingOffset(Vector3 sidewaysAxis, float offsetMetres, ref MathRandom random)
+    {
+        Vector3 depthAxis = Vector3.Cross(sidewaysAxis, Vector3.up);
+        float side = random.NextBool() ? 1f : -1f;
+        return sidewaysAxis * (side * offsetMetres) + depthAxis * (random.NextFloat(-1f, 1f) * DepthOffsetFraction * offsetMetres);
+    }
+
+    static Vector3 HorizontalUnitOrRight(Vector3 axis)
+    {
+        Vector3 horizontal = new Vector3(axis.x, 0f, axis.z);
+        return horizontal.sqrMagnitude > 1e-6f ? horizontal.normalized : Vector3.right;
     }
 }
