@@ -285,6 +285,8 @@ Shader "Painted/Grass"
                 float3 accentTone = _StitchPlantAccentTone[plantId].rgb * _AccentBrightness;
                 float3 toneColour = (sliceIndex >= plantAtlas.w) ? accentTone : patchTone;
                 float3 baseColour = toneColour * IN.color.rgb * lerp(1.0, plantPress.y, pressAmount);
+                // Same wet darkening as the ground tone under the card, so the two stay matched in rain.
+                baseColour = StitchWetAlbedo(baseColour, 0.0);
 
                 float4 rootCS = TransformWorldToHClip(rootWS);
                 OUT.positionCS = TransformWorldToHClip(positionWS);

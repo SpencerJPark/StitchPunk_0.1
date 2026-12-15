@@ -3,7 +3,7 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
-[BakingVersion("stitchpunk", 1)]
+[BakingVersion("stitchpunk", 2)]
 [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
 [UpdateInGroup(typeof(PostBakingSystemGroup))]
 public partial struct WeatherLibraryBakingSystem : ISystem
@@ -32,26 +32,33 @@ public partial struct WeatherLibraryBakingSystem : ISystem
         ref WeatherLibraryBlob root = ref builder.ConstructRoot<WeatherLibraryBlob>();
         BlobBuilderArray<WeatherPresetBlob> presetsBuilder = builder.Allocate(ref root.presets, typeCount);
 
-        for (int i = 0; i < typeCount; i++)
+        for (int typeIndex = 0; typeIndex < typeCount; typeIndex++)
         {
-            if (soByIndex.TryGetValue(i, out WeatherPresetSO so))
-            {
-                float radians = math.radians(so.windDirectionDegrees);
-                presetsBuilder[i].windDirection = new float2(math.cos(radians), math.sin(radians));
-                presetsBuilder[i].windStrength  = so.windStrength;
-                presetsBuilder[i].gustiness     = so.gustiness;
-                presetsBuilder[i].cloudCover    = so.cloudCover;
-                presetsBuilder[i].cloudSpeed    = so.cloudSpeed;
-            }
+            if (soByIndex.TryGetValue(typeIndex, out WeatherPresetSO presetSO))
+                presetsBuilder[typeIndex] = presetSO.ToBlob();
             else
+                presetsBuilder[typeIndex] = WeatherPresetSO.DefaultBlob();
+        }
+
+        BlobBuilderArray<float> weightsBuilder = builder.Allocate(ref root.presetWeights, typeCount);
+        for (int typeIndex = 0; typeIndex < typeCount; typeIndex++)
+            weightsBuilder[typeIndex] = 0f;
+        if (librarySO.presetWeights != null)
+        {
+            foreach (WeatherLibrarySO.WeatherPresetWeight presetWeight in librarySO.presetWeights)
             {
-                presetsBuilder[i].windDirection = new float2(1f, 0f);
-                presetsBuilder[i].windStrength  = 0.3f;
-                presetsBuilder[i].gustiness     = 0.5f;
-                presetsBuilder[i].cloudCover    = 1f;
-                presetsBuilder[i].cloudSpeed    = 1f;
+                int typeIndex = (int)presetWeight.preset;
+                // A weight for a preset the library has no asset for is dropped, so the schedule never asks for a missing preset.
+                if (typeIndex < 0 || typeIndex >= typeCount || !soByIndex.ContainsKey(typeIndex)) continue;
+                weightsBuilder[typeIndex] = math.max(presetWeight.weight, 0f);
             }
         }
+
+        root.minMinutesBetweenChanges = math.max(math.min(librarySO.minutesBetweenChanges.x, librarySO.minutesBetweenChanges.y), 0.05f);
+        root.maxMinutesBetweenChanges = math.max(math.max(librarySO.minutesBetweenChanges.x, librarySO.minutesBetweenChanges.y), root.minMinutesBetweenChanges);
+        root.blendSeconds = math.max(librarySO.blendSeconds, 0f);
+        root.secondsToSoakInFullRain = math.max(librarySO.secondsToSoakInFullRain, 0.01f);
+        root.secondsToDryOut = math.max(librarySO.secondsToDryOut, 0.01f);
 
         BlobAssetReference<WeatherLibraryBlob> blobRef =
             builder.CreateBlobAssetReference<WeatherLibraryBlob>(Allocator.Persistent);

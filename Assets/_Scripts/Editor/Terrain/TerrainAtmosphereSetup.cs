@@ -7,6 +7,7 @@ using UnityEngine;
 public static class TerrainAtmosphereSetup
 {
     private const string RainMaterialPath = "Assets/Terrain/Profiles/M_Rain.mat";
+    private const string WeatherAudioPath = "Assets/ScriptableObjects/Weather/WeatherAudio_Placeholder.asset";
     private const string RainShaderName = "Universal Render Pipeline/Particles/Unlit";
     private const string ObjectName = "Atmosphere";
 
@@ -30,6 +31,9 @@ public static class TerrainAtmosphereSetup
         SerializedObject driverObject = new SerializedObject(driver);
         driverObject.FindProperty("lightingBridge").objectReferenceValue = bridge;
         driverObject.FindProperty("rainMaterial").objectReferenceValue = LoadOrCreateRainMaterial();
+        WeatherAudioSO placeholderWeatherAudio = AssetDatabase.LoadAssetAtPath<WeatherAudioSO>(WeatherAudioPath);
+        if (placeholderWeatherAudio != null)
+            driverObject.FindProperty("weatherAudio").objectReferenceValue = placeholderWeatherAudio;
         driverObject.ApplyModifiedProperties();
         EditorSceneManager.MarkSceneDirty(driver.gameObject.scene);
         Debug.Log("[Atmosphere] Driver wired. Save the scene to keep it.");

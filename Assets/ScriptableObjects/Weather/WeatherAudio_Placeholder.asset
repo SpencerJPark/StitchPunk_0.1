@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4eba23319c2d8004da1226b4ea1291a0, type: 3}
+  m_Name: WeatherAudio_Placeholder
+  m_EditorClassIdentifier: StitchPunk.Data::WeatherAudioSO
+  closeThunderClip: {fileID: 8300000, guid: 13e9421b548ad6e418e1841a11fcaac4, type: 3}
+  distantThunderClip: {fileID: 8300000, guid: 296698e4ccb52754c83f486fe70b2c53, type: 3}
+  closeThunderWithinMetres: 150
+  thunderVolumeRange: {x: 0.15, y: 1}
+  rainLoopClip: {fileID: 8300000, guid: 1933ea428d0f77d43b6fab1006211b41, type: 3}
+  rainVolumeRange: {x: 0, y: 0.6}
+  windLoopClip: {fileID: 8300000, guid: 5bfcb12f3bcad634dabafc2d61b6cab4, type: 3}
+  windVolumeRange: {x: 0, y: 0.45}
+  windStrengthForFullVolume: 1
+  loopVolumeSmoothingSeconds: 1.5

@@ -2,6 +2,7 @@ using Unity.Entities;
 using Unity.Mathematics;
 
 // cloudCover and cloudSpeed are multipliers on the terrain grade's cloud values; 1 = unchanged.
+// The one weather (Weather_System.md 3.1): WorldAtmosphereDriver reads rain, lightning and light from here when the singleton exists.
 public struct WeatherState : IComponentData
 {
     public float2 windDirection;
@@ -9,6 +10,12 @@ public struct WeatherState : IComponentData
     public float gustiness;
     public float cloudCover;
     public float cloudSpeed;
+    public float rain01;                 // 0 dry, 1 downpour (the driver's 6,500 particles a second)
+    public float lightningMinSeconds;    // snaps to the target when a blend starts; max 0 = no lightning
+    public float lightningMaxSeconds;
+    public float ambientScale;           // 1 = unchanged
+    public float saturation;             // 1 = unchanged
+    public float wetness01;              // never blended: WeatherWetnessSystem integrates it from rain01
 }
 
 // One-frame signal entity, consumed and destroyed by WeatherBlendSystem.
@@ -16,6 +23,26 @@ public struct WeatherChangeRequest : IComponentData
 {
     public WeatherPresetType preset;
     public float blendSeconds;
+}
+
+// On the WeatherState entity. WeatherScheduleSystem counts down game time (WorldClock.totalWorldSeconds) and sends WeatherChangeRequest.
+public struct WeatherSchedule : IComponentData
+{
+    public float secondsUntilNextChange;
+    public int changeCounter;                    // mixed with the world seed, so a reload replays the same weather
+    public WeatherPresetType currentPreset;      // also written by WeatherBlendSystem for any accepted request, so a forced preset counts
+    public byte countdownStarted;                // 0 = the first countdown is rolled once a world seed is known
+    public double lastSeenTotalWorldSeconds;     // < 0 = resync on the next update (baked, and after a load)
+}
+
+// On GameData, like RaidAndRivalSnapshot: only GameData and minions are written by PersistentSaveSystem. 16 bytes.
+public struct WeatherSnapshot : IComponentData, IPersist
+{
+    public byte hasData;
+    public byte currentPreset;                   // WeatherPresetType
+    public float secondsUntilNextChange;
+    public int changeCounter;
+    public float wetness01;
 }
 
 // Lives on the WeatherState singleton entity. durationSeconds 0 = idle.

@@ -369,6 +369,7 @@ Shader "Painted/Ground"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Include/PaintedGroundCore.hlsl"
             #include "Include/StitchGrassTones.hlsl"
+            #include "Include/StitchWetness.hlsl"
 
             // The array's own import settings (trilinear, repeat, aniso 4) are the one sampler for every ground, ink-detail, fringe and cliff tap.
             TEXTURE2D_ARRAY(_GroundLayers); SAMPLER(sampler_GroundLayers);
@@ -817,6 +818,8 @@ Shader "Painted/Ground"
                 float  edgeTileBandTopRampAmount = 0.0;
                 // Zero outside the edge-tile path; the foot fringe then falls back to a fixed along-axis.
                 float2 awayFromWallGradient = float2(0.0, 0.0);
+                // Roads are only drawn on the edge-tile path; elsewhere the ground takes the plain wet darkening.
+                float  wetRoadAmount = 0.0;
             #if defined(_GROUND_EDGE_TILES) && defined(_SPLAT_WORLDTEXTURE)
                 // Same corner-tap scheme as the ink look below, on the edge-tile atlas; ink goes through PaintedFinish with the material's _InkColor.
                 float  edgeTileCellMetres = max(_GroundEdgeTileCellMetres, 0.1);
@@ -941,6 +944,7 @@ Shader "Painted/Ground"
                 ink *= 1.0 - roadFill;
                 rim *= 1.0 - roadFill;
                 col = lerp(col, groundColourBesideRoad * 0.7, roadTuftMask);
+                wetRoadAmount = roadFill;
 
                 float3 edgeDebugCornersInsideMax = max(max(step(0.5, edgeCornerTopLeft), step(0.5, edgeCornerTopRight)), max(step(0.5, edgeCornerBottomRight), step(0.5, edgeCornerBottomLeft)));
                 float3 edgeDebugCornersInsideMin = min(min(step(0.5, edgeCornerTopLeft), step(0.5, edgeCornerTopRight)), min(step(0.5, edgeCornerBottomRight), step(0.5, edgeCornerBottomLeft)));
@@ -1498,6 +1502,9 @@ Shader "Painted/Ground"
                                    plantToneLayerWeights[plantToneLayerIndex] * _StitchPlantTonePatch[layerPlantId].w);
                     }
                 }
+
+                // ---- wet ground (WeatherShaderBridge pushes _StitchWetness; dry = unchanged) ----
+                col = StitchWetAlbedo(col, wetRoadAmount);
 
                 // ---- lighting -------------------------------------------------------------
                 float3 lighting;

@@ -1,5 +1,4 @@
 using Unity.Entities;
-using Unity.Mathematics;
 using UnityEngine;
 
 public class WeatherAuthoring : MonoBehaviour
@@ -7,19 +6,12 @@ public class WeatherAuthoring : MonoBehaviour
     public WeatherLibrarySO library;
     public WeatherPresetType startingPreset = WeatherPresetType.Calm;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<WeatherAuthoring>
     {
         public override void Bake(WeatherAuthoring authoring)
         {
-            WeatherState startingState = new WeatherState
-            {
-                windDirection = new float2(1f, 0f),
-                windStrength = 0.3f,
-                gustiness = 0.5f,
-                cloudCover = 1f,
-                cloudSpeed = 1f,
-            };
+            WeatherPresetBlob startingPreset = WeatherPresetSO.DefaultBlob();
 
             if (authoring.library != null)
             {
@@ -31,26 +23,37 @@ public class WeatherAuthoring : MonoBehaviour
                         if (preset == null) continue;
                         DependsOn(preset);
                         if (preset.type != authoring.startingPreset) continue;
-
-                        float windRadians = math.radians(preset.windDirectionDegrees);
-                        startingState = new WeatherState
-                        {
-                            windDirection = new float2(math.cos(windRadians), math.sin(windRadians)),
-                            windStrength = preset.windStrength,
-                            gustiness = preset.gustiness,
-                            cloudCover = preset.cloudCover,
-                            cloudSpeed = preset.cloudSpeed,
-                        };
+                        startingPreset = preset.ToBlob();
                         break;
                     }
                 }
             }
+
+            WeatherState startingState = new WeatherState
+            {
+                windDirection = startingPreset.windDirection,
+                windStrength = startingPreset.windStrength,
+                gustiness = startingPreset.gustiness,
+                cloudCover = startingPreset.cloudCover,
+                cloudSpeed = startingPreset.cloudSpeed,
+                rain01 = startingPreset.rain01,
+                lightningMinSeconds = startingPreset.lightningMinSeconds,
+                lightningMaxSeconds = startingPreset.lightningMaxSeconds,
+                ambientScale = startingPreset.ambientScale,
+                saturation = startingPreset.saturation,
+                wetness01 = 0f,
+            };
 
             Entity entity = GetEntity(TransformUsageFlags.None);
             AddComponent(entity, new WeatherLibraryReference { library = authoring.library });
             AddComponent(entity, new WeatherLibrary());
             AddComponent(entity, new WeatherBlend());
             AddComponent(entity, startingState);
+            AddComponent(entity, new WeatherSchedule
+            {
+                currentPreset = authoring.startingPreset,
+                lastSeenTotalWorldSeconds = -1d,
+            });
         }
     }
 }

@@ -17,6 +17,9 @@
 #ifndef STITCH_WEATHER_INCLUDED
 #define STITCH_WEATHER_INCLUDED
 
+// _StitchWetness and StitchWetAlbedo.
+#include "StitchWetness.hlsl"
+
 // Globals, outside any CBUFFER; set by C# via Shader.SetGlobalVector.
 // xy = wind direction on XZ (zero length -> (1,0)), z = strength 0..1, w = gustiness 0..1.
 float4 _StitchWind;
