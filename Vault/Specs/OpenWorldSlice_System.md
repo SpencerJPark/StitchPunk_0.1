@@ -179,6 +179,8 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   runs fixed sequences ("this happens, then this happens"), with simple reactions such as self-defence; it never makes
   utility-scored decisions. Every path that makes a player minion leaves `UtilityBrain` off for good, and minion order
   systems key off being a player minion, so an order cannot silently die on a stray brain bit (Phase 2b gather bug).
+  Minion behaviour is only **"this happens → respond, unless an order says otherwise"**. The main case: a zombie that is
+  attacked fights back, unless it has other orders.
 - **OS-Q6 Where gathered resources go, and how they move (open; owner 2026-12-15, needs its own design pass).**
   Gatherers deliver to the caravan today. Once a storage area is built it should probably take priority, the player may
   pick the destination, and loading between storage and the caravan needs a system ("how things transfer from one to
