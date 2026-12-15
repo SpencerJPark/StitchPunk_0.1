@@ -87,8 +87,9 @@ public struct Selected : IComponentData, IEnableableComponent
     public CommandType commandType;
 }
 
-// Lives on the selection ring visual entity.
-[MaterialProperty("_SelectionColor")]
+// Lives on the selection ring visual entity. The ring material is URP/Lit, whose per-instance colour is _BaseColor;
+// a name the shader lacks (the old _SelectionColor) is dropped silently and the ring keeps the material's blue.
+[MaterialProperty("_BaseColor")]
 public struct SelectionColor : IComponentData
 {
     public float4 Value; // RGBA
