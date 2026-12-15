@@ -1,9 +1,29 @@
 using UnityEngine;
+using MathRandom = Unity.Mathematics.Random;
 
 // Pure placement and thunder numbers for WorldAtmosphereDriver's lightning; random values come in so tests can pin them.
 public static class LightningStrikeMath
 {
     public const float SpeedOfSoundMetresPerSecond = 343f;
+
+    public const int MainChannelSubdivisionLevels = 5;
+    public const int ForkSubdivisionLevels = 3;
+    public const int MainChannelPointCount = (1 << MainChannelSubdivisionLevels) + 1;
+    public const int ForkPointCount = (1 << ForkSubdivisionLevels) + 1;
+    public const int MinForkCount = 2;
+    public const int MaxForkCount = 3;
+    public const int MaxPolylineCount = 1 + MaxForkCount;
+    public const int MaxPointCount = MainChannelPointCount + MaxForkCount * ForkPointCount;
+    // Sideways kink as a fraction of the segment being split; the same at every level, so the channel is jagged at every zoom.
+    public const float ChannelRoughness = 0.22f;
+    public const float MaxLeanFractionOfCloudHeight = 0.25f;
+    // Forks start low on the main channel so a camera framing the strike point sees them (owner look note 2026-12-15).
+    public const float ForkRootsWithinLowestFraction = 0.4f;
+    public const float FirstForkRootWithinLowestFraction = 0.25f;
+    public const float ForkMinLengthFractionOfCloudHeight = 0.04f;
+    public const float ForkMaxLengthFractionOfCloudHeight = 0.14f;
+    public const float ForkMinDownAngleDegrees = 25f;
+    public const float ForkMaxDownAngleDegrees = 60f;
 
     public static Vector3 StrikePointAroundFocus(Vector3 focusPosition, float radiusMetres, float angleRandom01, float distanceRandom01)
     {
@@ -33,5 +53,78 @@ public static class LightningStrikeMath
         float inverseDistanceVolume = safeFullVolumeMetres / distanceMetres;
         float fadeToSilence = Mathf.Clamp01((silentBeyondMetres - distanceMetres) / Mathf.Max(0.01f, silentBeyondMetres - safeFullVolumeMetres));
         return inverseDistanceVolume * fadeToSilence;
+    }
+
+    // Main channel from the cloud (polyline 0, point 0) to groundPoint (its last point), then MinForkCount..MaxForkCount forks; returns the polyline count.
+    public static int BuildBoltPolylines(Vector3 groundPoint, float cloudHeightMetres, ref MathRandom random,
+        Vector3[] points, int[] polylineFirstPoint, int[] polylinePointCount)
+    {
+        float leanAngleRadians = random.NextFloat(0f, 2f * Mathf.PI);
+        float leanMetres = MaxLeanFractionOfCloudHeight * cloudHeightMetres * Mathf.Sqrt(random.NextFloat());
+        Vector3 cloudPoint = groundPoint + new Vector3(Mathf.Cos(leanAngleRadians) * leanMetres, cloudHeightMetres, Mathf.Sin(leanAngleRadians) * leanMetres);
+        FillJaggedPolyline(points, 0, MainChannelSubdivisionLevels, cloudPoint, groundPoint, ChannelRoughness, ref random);
+        polylineFirstPoint[0] = 0;
+        polylinePointCount[0] = MainChannelPointCount;
+
+        int forkCount = random.NextInt(MinForkCount, MaxForkCount + 1);
+        int nextFreePoint = MainChannelPointCount;
+        for (int forkIndex = 0; forkIndex < forkCount; forkIndex++)
+        {
+            float rootWithinLowestFraction = forkIndex == 0 ? FirstForkRootWithinLowestFraction : ForkRootsWithinLowestFraction;
+            int rootPointIndex = ForkRootPointIndex(MainChannelPointCount, rootWithinLowestFraction, random.NextFloat());
+            Vector3 rootPoint = points[rootPointIndex];
+            float forkLengthMetres = random.NextFloat(ForkMinLengthFractionOfCloudHeight, ForkMaxLengthFractionOfCloudHeight) * cloudHeightMetres;
+            Vector3 forkEndPoint = ForkEndPoint(rootPoint, groundPoint.y, forkLengthMetres, random.NextFloat(), random.NextFloat());
+            FillJaggedPolyline(points, nextFreePoint, ForkSubdivisionLevels, rootPoint, forkEndPoint, ChannelRoughness, ref random);
+            polylineFirstPoint[1 + forkIndex] = nextFreePoint;
+            polylinePointCount[1 + forkIndex] = ForkPointCount;
+            nextFreePoint += ForkPointCount;
+        }
+        return 1 + forkCount;
+    }
+
+    // Midpoint displacement: every level splits each segment and pushes its midpoint sideways by roughness x that segment's length.
+    // Offsets are horizontal, so point heights stay evenly spaced from start to end (point i sits i / segments of the way down).
+    public static void FillJaggedPolyline(Vector3[] points, int firstIndex, int subdivisionLevels, Vector3 startPoint, Vector3 endPoint,
+        float roughness, ref MathRandom random)
+    {
+        int segmentCount = 1 << subdivisionLevels;
+        points[firstIndex] = startPoint;
+        points[firstIndex + segmentCount] = endPoint;
+        for (int spanLength = segmentCount; spanLength > 1; spanLength /= 2)
+        {
+            int halfSpanLength = spanLength / 2;
+            for (int spanStart = 0; spanStart < segmentCount; spanStart += spanLength)
+            {
+                Vector3 spanStartPoint = points[firstIndex + spanStart];
+                Vector3 spanEndPoint = points[firstIndex + spanStart + spanLength];
+                float offsetMetres = Vector3.Distance(spanStartPoint, spanEndPoint) * roughness * random.NextFloat(0.4f, 1f);
+                float offsetAngleRadians = random.NextFloat(0f, 2f * Mathf.PI);
+                Vector3 horizontalOffset = new Vector3(Mathf.Cos(offsetAngleRadians), 0f, Mathf.Sin(offsetAngleRadians)) * offsetMetres;
+                points[firstIndex + spanStart + halfSpanLength] = (spanStartPoint + spanEndPoint) * 0.5f + horizontalOffset;
+            }
+        }
+    }
+
+    // A point of a main channel ordered cloud (0) to ground (last) that lies within its lowest heightFraction; never the ground point or the one above it.
+    public static int ForkRootPointIndex(int mainPointCount, float lowestHeightFraction, float random01)
+    {
+        int groundPointIndex = mainPointCount - 1;
+        int highestAllowedIndex = Mathf.Max(1, groundPointIndex - 2);
+        int lowestAllowedIndex = Mathf.CeilToInt((1f - Mathf.Clamp01(lowestHeightFraction)) * groundPointIndex);
+        lowestAllowedIndex = Mathf.Clamp(lowestAllowedIndex, 1, highestAllowedIndex);
+        int allowedCount = highestAllowedIndex - lowestAllowedIndex + 1;
+        return lowestAllowedIndex + Mathf.Min(Mathf.FloorToInt(Mathf.Clamp01(random01) * allowedCount), allowedCount - 1);
+    }
+
+    public static Vector3 ForkEndPoint(Vector3 rootPoint, float groundHeight, float lengthMetres, float azimuthRandom01, float downAngleRandom01)
+    {
+        float azimuthRadians = azimuthRandom01 * 2f * Mathf.PI;
+        float downAngleRadians = Mathf.Lerp(ForkMinDownAngleDegrees, ForkMaxDownAngleDegrees, Mathf.Clamp01(downAngleRandom01)) * Mathf.Deg2Rad;
+        float horizontalMetres = Mathf.Cos(downAngleRadians) * lengthMetres;
+        Vector3 endPoint = rootPoint + new Vector3(Mathf.Cos(azimuthRadians) * horizontalMetres, -Mathf.Sin(downAngleRadians) * lengthMetres,
+            Mathf.Sin(azimuthRadians) * horizontalMetres);
+        endPoint.y = Mathf.Max(endPoint.y, groundHeight);
+        return endPoint;
     }
 }

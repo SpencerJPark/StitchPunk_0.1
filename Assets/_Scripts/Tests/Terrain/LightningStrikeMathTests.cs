@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using UnityEngine;
+using MathRandom = Unity.Mathematics.Random;
 
 namespace StitchPunk.Tests
 {
@@ -7,6 +8,9 @@ namespace StitchPunk.Tests
     public sealed class LightningStrikeMathTests
     {
         private const float Tolerance = 0.001f;
+        // The director's mid-zoom capture: cloud about 365 m up, camera framing the lowest 100 m.
+        private const float MidZoomCloudHeightMetres = 365f;
+        private const int SeedCount = 200;
 
         [Test]
         public void StrikePoint_StaysOnTheFocusHeightAndInsideTheRadius()
@@ -52,6 +56,80 @@ namespace StitchPunk.Tests
             Assert.Greater(atEighty, atFourHundred);
             Assert.Greater(atFourHundred, 0f);
             Assert.AreEqual(0f, LightningStrikeMath.ThunderVolume01(1300f, 40f, 1200f), Tolerance);
+        }
+
+        [Test]
+        public void Bolt_ForkRootsSitOnTheLowerMainChannelAndOneIsNearTheGround()
+        {
+            Vector3 groundPoint = new Vector3(40f, 12f, -25f);
+            Vector3[] points = new Vector3[LightningStrikeMath.MaxPointCount];
+            int[] polylineFirstPoint = new int[LightningStrikeMath.MaxPolylineCount];
+            int[] polylinePointCount = new int[LightningStrikeMath.MaxPolylineCount];
+            for (uint seed = 1; seed <= SeedCount; seed++)
+            {
+                MathRandom random = new MathRandom(seed);
+                int polylineCount = LightningStrikeMath.BuildBoltPolylines(groundPoint, MidZoomCloudHeightMetres, ref random,
+                    points, polylineFirstPoint, polylinePointCount);
+                Assert.GreaterOrEqual(polylineCount, 1 + LightningStrikeMath.MinForkCount);
+                Assert.AreEqual(groundPoint, points[polylinePointCount[0] - 1]);
+
+                float lowestRootHeightAboveGround = float.MaxValue;
+                for (int forkIndex = 1; forkIndex < polylineCount; forkIndex++)
+                {
+                    Vector3 rootPoint = points[polylineFirstPoint[forkIndex]];
+                    Vector3 tipPoint = points[polylineFirstPoint[forkIndex] + polylinePointCount[forkIndex] - 1];
+                    Assert.IsTrue(MainChannelContains(points, polylinePointCount[0], rootPoint), $"seed {seed}: fork {forkIndex} does not start on the main channel");
+                    float rootHeightAboveGround = rootPoint.y - groundPoint.y;
+                    Assert.LessOrEqual(rootHeightAboveGround, LightningStrikeMath.ForkRootsWithinLowestFraction * MidZoomCloudHeightMetres + Tolerance, $"seed {seed}");
+                    Assert.Less(tipPoint.y, rootPoint.y, $"seed {seed}: fork {forkIndex} does not angle down");
+                    Assert.GreaterOrEqual(tipPoint.y, groundPoint.y - Tolerance, $"seed {seed}");
+                    Assert.LessOrEqual(Vector3.Distance(rootPoint, tipPoint), LightningStrikeMath.ForkMaxLengthFractionOfCloudHeight * MidZoomCloudHeightMetres + Tolerance, $"seed {seed}");
+                    lowestRootHeightAboveGround = Mathf.Min(lowestRootHeightAboveGround, rootHeightAboveGround);
+                }
+                Assert.LessOrEqual(lowestRootHeightAboveGround, 100f, $"seed {seed}: no fork starts in the lowest 100 m");
+            }
+        }
+
+        [Test]
+        public void Bolt_MainChannelHasSixOrMoreKinksInItsLowest100Metres()
+        {
+            Vector3 groundPoint = Vector3.zero;
+            Vector3[] points = new Vector3[LightningStrikeMath.MaxPointCount];
+            int[] polylineFirstPoint = new int[LightningStrikeMath.MaxPolylineCount];
+            int[] polylinePointCount = new int[LightningStrikeMath.MaxPolylineCount];
+            for (uint seed = 1; seed <= SeedCount; seed++)
+            {
+                MathRandom random = new MathRandom(seed);
+                LightningStrikeMath.BuildBoltPolylines(groundPoint, MidZoomCloudHeightMetres, ref random, points, polylineFirstPoint, polylinePointCount);
+                int mainPointCount = polylinePointCount[0];
+                int kinkCount = 0;
+                for (int pointIndex = 1; pointIndex < mainPointCount - 1; pointIndex++)
+                {
+                    if (points[pointIndex].y > 100f)
+                    {
+                        continue;
+                    }
+                    Vector3 incoming = points[pointIndex] - points[pointIndex - 1];
+                    Vector3 outgoing = points[pointIndex + 1] - points[pointIndex];
+                    if (Vector3.Angle(incoming, outgoing) > 5f)
+                    {
+                        kinkCount++;
+                    }
+                }
+                Assert.GreaterOrEqual(kinkCount, 6, $"seed {seed}");
+            }
+        }
+
+        private static bool MainChannelContains(Vector3[] points, int mainPointCount, Vector3 candidatePoint)
+        {
+            for (int pointIndex = 0; pointIndex < mainPointCount; pointIndex++)
+            {
+                if (points[pointIndex] == candidatePoint)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

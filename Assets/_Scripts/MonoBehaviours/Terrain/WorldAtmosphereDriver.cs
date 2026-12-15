@@ -64,7 +64,8 @@ public class WorldAtmosphereDriver : MonoBehaviour
     [Header("Lightning bolt (sizes at ground zoom; scaled with the zoom like the rain box)")]
     public float lightningStrikeRadiusMetres = 60f;
     public float lightningCloudHeightMetres = 80f;
-    public float lightningCoreWidthMetres = 0.25f;
+    [Tooltip("Core width where the bolt meets the ground; it narrows to 0.7 of this at the cloud.")]
+    public float lightningCoreWidthMetres = 0.09f;
     [Tooltip("The bolt stays drawn for this many of the wind's stepped frames (random between x and y, inclusive).")]
     public Vector2Int lightningHoldSteppedFrames = new Vector2Int(2, 3);
 

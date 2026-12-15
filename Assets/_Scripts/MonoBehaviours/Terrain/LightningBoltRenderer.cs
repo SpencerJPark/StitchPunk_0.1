@@ -2,11 +2,12 @@ using UnityEngine;
 
 public class LightningBoltRenderer : MonoBehaviour
 {
-    const int MainPointCount = 16;
-    const int MaxForkCount = 3;
-    const int MaxForkPointCount = 8;
-    const int MaxPolylineCount = 1 + MaxForkCount;
-    const int MaxPointCount = MainPointCount + MaxForkCount * MaxForkPointCount;
+    const int MaxPolylineCount = LightningStrikeMath.MaxPolylineCount;
+    const int MaxPointCount = LightningStrikeMath.MaxPointCount;
+    const float MainChannelCloudWidthFactor = 0.7f;
+    const float MainChannelGroundWidthFactor = 1f;
+    const float ForkRootWidthFactor = 0.6f;
+    const float ForkTipWidthFactor = 0.25f;
     const int MaxVertexCount = MaxPointCount * 2 * 2;
     const int MaxIndexCount = (MaxPointCount - MaxPolylineCount) * 6 * 2;
 
@@ -106,13 +107,15 @@ public class LightningBoltRenderer : MonoBehaviour
         transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
         transform.localScale = Vector3.one;
 
-        BuildMainChannel(groundPoint, cloudHeightMetres);
-        int forkCount = Random.Range(2, MaxForkCount + 1);
-        int polylineCount = 1;
-        for (int forkIndex = 0; forkIndex < forkCount; forkIndex++)
+        Unity.Mathematics.Random boltRandom = new Unity.Mathematics.Random((uint)Random.Range(1, int.MaxValue));
+        int polylineCount = LightningStrikeMath.BuildBoltPolylines(groundPoint, cloudHeightMetres, ref boltRandom,
+            polylinePoints, polylineFirstPoint, polylinePointCount);
+        polylineStartWidthFactor[0] = MainChannelCloudWidthFactor;
+        polylineEndWidthFactor[0] = MainChannelGroundWidthFactor;
+        for (int polylineIndex = 1; polylineIndex < polylineCount; polylineIndex++)
         {
-            BuildFork(polylineCount, groundPoint, cloudHeightMetres);
-            polylineCount++;
+            polylineStartWidthFactor[polylineIndex] = ForkRootWidthFactor;
+            polylineEndWidthFactor[polylineIndex] = ForkTipWidthFactor;
         }
 
         Camera mainCamera = Camera.main;
@@ -143,69 +146,6 @@ public class LightningBoltRenderer : MonoBehaviour
 
         holdSecondsLeft = holdSeconds;
         meshRenderer.enabled = true;
-    }
-
-    void BuildMainChannel(Vector3 groundPoint, float cloudHeightMetres)
-    {
-        Vector2 lean = Random.insideUnitCircle * (0.25f * cloudHeightMetres);
-        Vector3 top = groundPoint + Vector3.up * cloudHeightMetres + new Vector3(lean.x, 0f, lean.y);
-        Vector3 downward = groundPoint - top;
-        Vector3 sideAxis = Vector3.Cross(Vector3.up, downward);
-        sideAxis.y = 0f;
-        sideAxis = sideAxis.sqrMagnitude > 0.0001f ? sideAxis.normalized : Vector3.right;
-
-        polylineFirstPoint[0] = 0;
-        polylinePointCount[0] = MainPointCount;
-        polylineStartWidthFactor[0] = 1f;
-        polylineEndWidthFactor[0] = 0.7f;
-
-        float jitterMagnitude = 0.06f * cloudHeightMetres;
-        float zigSign = Random.value < 0.5f ? -1f : 1f;
-        polylinePoints[0] = top;
-        for (int pointIndex = 1; pointIndex < MainPointCount - 1; pointIndex++)
-        {
-            Vector3 straightPoint = Vector3.Lerp(top, groundPoint, pointIndex / (float)(MainPointCount - 1));
-            zigSign = Random.value < 0.75f ? -zigSign : zigSign;
-            Vector2 randomHorizontal = Random.insideUnitCircle * 0.4f;
-            Vector3 sideways = sideAxis * (zigSign * Random.Range(0.5f, 1f)) + new Vector3(randomHorizontal.x, 0f, randomHorizontal.y);
-            polylinePoints[pointIndex] = straightPoint + sideways * jitterMagnitude;
-        }
-        polylinePoints[MainPointCount - 1] = groundPoint;
-    }
-
-    void BuildFork(int polylineIndex, Vector3 groundPoint, float cloudHeightMetres)
-    {
-        int startIndex = Random.Range(2, 11);
-        Vector3 startPoint = polylinePoints[startIndex];
-        Vector3 mainTangent = (polylinePoints[startIndex + 1] - polylinePoints[startIndex - 1]).normalized;
-        float outwardAngle = Random.Range(0f, Mathf.PI * 2f);
-        Vector3 outward = new Vector3(Mathf.Cos(outwardAngle), 0f, Mathf.Sin(outwardAngle)) * Random.Range(0.8f, 1.4f);
-        Vector3 direction = (mainTangent + outward).normalized;
-
-        int forkPointCount = Random.Range(5, MaxForkPointCount + 1);
-        float forkLength = Random.Range(0.25f, 0.45f) * cloudHeightMetres;
-        float stepLength = forkLength / (forkPointCount - 1);
-        Vector3 sideAxis = Vector3.Cross(Vector3.up, direction);
-        sideAxis.y = 0f;
-        sideAxis = sideAxis.sqrMagnitude > 0.0001f ? sideAxis.normalized : Vector3.right;
-        float jitterMagnitude = 0.035f * cloudHeightMetres;
-
-        int firstPoint = polylineFirstPoint[polylineIndex - 1] + polylinePointCount[polylineIndex - 1];
-        polylineFirstPoint[polylineIndex] = firstPoint;
-        polylinePointCount[polylineIndex] = forkPointCount;
-        polylineStartWidthFactor[polylineIndex] = 0.6f;
-        polylineEndWidthFactor[polylineIndex] = 0.15f;
-
-        float zigSign = Random.value < 0.5f ? -1f : 1f;
-        polylinePoints[firstPoint] = startPoint;
-        for (int pointIndex = 1; pointIndex < forkPointCount; pointIndex++)
-        {
-            zigSign = Random.value < 0.75f ? -zigSign : zigSign;
-            Vector3 point = startPoint + direction * (stepLength * pointIndex)
-                + sideAxis * (zigSign * Random.Range(0.5f, 1f) * jitterMagnitude);
-            point.y = Mathf.Max(point.y, groundPoint.y);
-            polylinePoints[firstPoint + pointIndex] = point;
-        }
     }
 
     void EmitStrip(int polylineIndex, float baseWidthMetres, Color32 colour, bool hasCamera, Vector3 cameraPosition)
