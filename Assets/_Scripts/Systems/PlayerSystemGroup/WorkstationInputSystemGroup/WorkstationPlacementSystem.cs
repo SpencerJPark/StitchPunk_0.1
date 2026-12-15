@@ -6,6 +6,7 @@ using Unity.Transforms;
 using UnityEngine;
 
 [UpdateInGroup(typeof(WorkstationInputSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct WorkstationPlacementSystem : ISystem
 {
     private const float PlacementDistanceInFrontOfPlayer = 3f;

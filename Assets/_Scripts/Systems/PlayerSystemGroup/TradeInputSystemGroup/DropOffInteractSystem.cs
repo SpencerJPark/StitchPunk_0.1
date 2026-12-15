@@ -5,6 +5,7 @@ using Unity.Entities;
 // Lives here, not in TradeSystemGroup, because PlayerPickupJob clears the E press inside Item (Gotchas.md).
 [BurstCompile]
 [UpdateInGroup(typeof(TradeInputSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct DropOffInteractSystem : ISystem
 {
     [BurstCompile]

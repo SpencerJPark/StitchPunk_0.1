@@ -4,6 +4,7 @@ using Unity.Transforms;
 
 [UpdateInGroup(typeof(WorkstationInputSystemGroup))]
 [UpdateAfter(typeof(WorkstationPlacementSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct WorkstationDeploySystem : ISystem
 {
     public void OnUpdate(ref SystemState state)

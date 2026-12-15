@@ -8,6 +8,7 @@ using Unity.Transforms;
 [BurstCompile]
 [UpdateInGroup(typeof(WorkstationInputSystemGroup))]
 [UpdateAfter(typeof(WorkstationDeploySystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct WorkstationMountSystem : ISystem
 {
     [BurstCompile]
