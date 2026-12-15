@@ -26,18 +26,19 @@ public class CaravanAuthoring : MonoBehaviour
     [Tooltip("Electricity the caravan can hold (Weather_System.md 3.3, owner 2026-12-15): a lightning rod catch fills to this.")]
     public int electricityStorageCap = 100;
 
-    [Header("Summon exits")]
-    public float walkOutSeconds = 1.2f;
-    public float hopSeconds = 0.45f;
+    [Header("Summon exits (OS-D24: a unit on the ground within 0.8 s of the click, the player within 0.6 s of E)")]
+    [Tooltip("Inside the back to the tailgate edge. The player's walk out after leaving the seat uses it too.")]
+    public float walkOutSeconds = 0.35f;
+    public float hopSeconds = 0.25f;
     public float hopArcHeight = 0.5f;
-    public float shakeBeforeBurstSeconds = 1.2f;
+    public float shakeBeforeBurstSeconds = 0.3f;
     public float shakeBeforeBurstAmplitude = 0.05f;
     public float burstShakeSeconds = 0.3f;
     public float burstShakeAmplitude = 0.14f;
     public float smokeCoverDelaySeconds = 0.35f;
     public float smokeLingerSeconds = 1.5f;
 
-    [BakingVersion("stitchpunk", 5)]
+    [BakingVersion("stitchpunk", 6)]
     public class Baker : Baker<CaravanAuthoring>
     {
         public override void Bake(CaravanAuthoring authoring)
@@ -94,8 +95,8 @@ public class CaravanAuthoring : MonoBehaviour
                 smokeCoverDelaySeconds = authoring.smokeCoverDelaySeconds,
                 smokeLingerSeconds = authoring.smokeLingerSeconds,
             });
-            AddComponent(entity, new CaravanExitSequence());
-            SetComponentEnabled<CaravanExitSequence>(entity, false);
+            AddComponent(entity, new CaravanExitLine());
+            AddBuffer<CaravanExitLineEntry>(entity);
 
             AddComponent<CaravanChimneySmoking>(entity);
             SetComponentEnabled<CaravanChimneySmoking>(entity, false);

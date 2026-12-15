@@ -59,22 +59,58 @@ public partial struct WorkstationSummonSystem : ISystem
                 continue;
             }
 
+            bool isCaravan = SystemAPI.HasBuffer<CaravanExitLineEntry>(workstationEntity);
+            if (isCaravan)
+            {
+                // A caravan summons only while parked; a request made any other time is refused unpaid.
+                if (!SystemAPI.IsComponentEnabled<CaravanParked>(workstationEntity))
+                {
+                    requests.Clear();
+                    continue;
+                }
+                if (requests.Length == 0) continue;
+
+                // One request per frame: TrySpend reads the live stack, so two in one frame could both pass.
+                UnitType caravanRequestedType = requests[0].unitType;
+                requests.RemoveAt(0);
+
+                // No build timer and no queue (OS-D23); buildSeconds only gates a plain workstation.
+                if (TryPaySummon(
+                        workstation.ValueRO.ownerPlayer, caravanRequestedType, options, unitLibrary, elapsedTime,
+                        out float caravanBuildSeconds))
+                {
+                    int requestedUnitIndex = unitLibrary.Value.FindByUnitType(caravanRequestedType);
+                    CaravanExitStyle exitStyle = requestedUnitIndex >= 0
+                        ? unitLibrary.Value.units[requestedUnitIndex].caravanExitStyle
+                        : CaravanExitStyle.WalkOutAndHop;
+                    SystemAPI.GetBuffer<CaravanExitLineEntry>(workstationEntity).Add(new CaravanExitLineEntry
+                    {
+                        style = exitStyle,
+                        unitType = caravanRequestedType
+                    });
+                }
+                continue;
+            }
+
             // One request per frame: TrySpend reads the live stack, so two in one frame could both pass.
             if (requests.Length > 0)
             {
                 UnitType requestedType = requests[0].unitType;
                 requests.RemoveAt(0);
-                TryQueueSummon(
-                    workstation.ValueRO.ownerPlayer, requestedType, options, queue, unitLibrary, elapsedTime);
+                if (TryPaySummon(
+                        workstation.ValueRO.ownerPlayer, requestedType, options, unitLibrary, elapsedTime,
+                        out float buildSeconds))
+                {
+                    queue.Add(new WorkstationSummonQueueEntry
+                    {
+                        unitType = requestedType,
+                        remainingSeconds = buildSeconds,
+                        totalSeconds = buildSeconds
+                    });
+                }
             }
 
             if (queue.Length == 0) continue;
-
-            // A caravan builds only while parked, and one summon at a time leaves it (Caravan_System.md CV-Q3).
-            bool isCaravan = SystemAPI.HasComponent<CaravanExitSequence>(workstationEntity);
-            if (isCaravan
-                && (!SystemAPI.IsComponentEnabled<CaravanParked>(workstationEntity)
-                    || SystemAPI.IsComponentEnabled<CaravanExitSequence>(workstationEntity))) continue;
 
             WorkstationSummonQueueEntry head = queue[0];
             head.remainingSeconds -= deltaTime;
@@ -87,18 +123,6 @@ public partial struct WorkstationSummonSystem : ISystem
 
             queue.RemoveAt(0);
 
-            if (isCaravan)
-            {
-                // CaravanExitSequenceSystem releases the unit once the doors and smoke are ready for it.
-                int finishedUnitIndex = unitLibrary.Value.FindByUnitType(head.unitType);
-                CaravanExitStyle exitStyle = finishedUnitIndex >= 0
-                    ? unitLibrary.Value.units[finishedUnitIndex].caravanExitStyle
-                    : CaravanExitStyle.WalkOutAndHop;
-                SystemAPI.SetComponent(workstationEntity, new CaravanExitSequence { style = exitStyle, unitType = head.unitType });
-                SystemAPI.SetComponentEnabled<CaravanExitSequence>(workstationEntity, true);
-                continue;
-            }
-
             LocalTransform workstationTransform = SystemAPI.GetComponent<LocalTransform>(workstationEntity);
             float3 spawnPosition = workstationTransform.Position
                 + math.rotate(workstationTransform.Rotation, workstation.ValueRO.summonSpawnLocalOffset);
@@ -106,31 +130,31 @@ public partial struct WorkstationSummonSystem : ISystem
         }
     }
 
-    private void TryQueueSummon(
+    private bool TryPaySummon(
         Entity ownerPlayer,
         UnitType requestedType,
         in DynamicBuffer<WorkstationSummonOption> options,
-        DynamicBuffer<WorkstationSummonQueueEntry> queue,
         BlobAssetReference<UnitLibraryBlob> unitLibrary,
-        double elapsedTime)
+        double elapsedTime,
+        out float buildSeconds)
     {
-        float buildSeconds = -1f;
+        buildSeconds = -1f;
         for (int optionIndex = 0; optionIndex < options.Length; optionIndex++)
         {
             if (options[optionIndex].unitType != requestedType) continue;
             buildSeconds = options[optionIndex].buildSeconds;
             break;
         }
-        if (buildSeconds < 0f) return;
+        if (buildSeconds < 0f) return false;
 
         int unitIndex = unitLibrary.Value.FindByUnitType(requestedType);
-        if (unitIndex < 0) return;
+        if (unitIndex < 0) return false;
 
-        if (ownerPlayer == Entity.Null) return;
+        if (ownerPlayer == Entity.Null) return false;
         Entity ledgerHolder = ResourceLedger.HolderOf(ownerPlayer, in resourceLedgerLinkLookup);
         if (!resourceStackLookup.HasBuffer(ledgerHolder)
             || !resourceChangeRequestLookup.HasBuffer(ledgerHolder)
-            || !resourceShortfallLookup.HasComponent(ledgerHolder)) return;
+            || !resourceShortfallLookup.HasComponent(ledgerHolder)) return false;
 
         SummonCostBlob cost = unitLibrary.Value.units[unitIndex].summonCost;
         DynamicBuffer<ResourceStack> stack = resourceStackLookup[ledgerHolder];
@@ -139,14 +163,7 @@ public partial struct WorkstationSummonSystem : ISystem
             in stack, ref changeRequests, in cost, true, elapsedTime,
             ref resourceShortfallLookup.GetRefRW(ledgerHolder).ValueRW,
             resourceShortfallLookup.GetEnabledRefRW<ResourceShortfall>(ledgerHolder));
-        if (!paid) return;
-
-        queue.Add(new WorkstationSummonQueueEntry
-        {
-            unitType = requestedType,
-            remainingSeconds = buildSeconds,
-            totalSeconds = buildSeconds
-        });
+        return paid;
     }
 
     [BurstCompile]

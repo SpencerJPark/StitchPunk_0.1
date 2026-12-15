@@ -11830,7 +11830,7 @@ MonoBehaviour:
   doorName: BackRight
   animationName: 
   openDegrees: -110
-  openSeconds: 0.6
+  openSeconds: 0.25
   closeSeconds: 0.5
   burstSeconds: 0.35
   owner: {fileID: 0}
@@ -12015,10 +12015,10 @@ MonoBehaviour:
   summonExitDoors:
   - {fileID: 4713847681679801594}
   - {fileID: 6760708315753060213}
-  walkOutSeconds: 1.2
-  hopSeconds: 0.45
+  walkOutSeconds: 0.35
+  hopSeconds: 0.25
   hopArcHeight: 0.5
-  shakeBeforeBurstSeconds: 1.2
+  shakeBeforeBurstSeconds: 0.3
   shakeBeforeBurstAmplitude: 0.05
   burstShakeSeconds: 0.3
   burstShakeAmplitude: 0.14
@@ -17385,7 +17385,7 @@ MonoBehaviour:
   doorName: BackLeft
   animationName: 
   openDegrees: 110
-  openSeconds: 0.6
+  openSeconds: 0.25
   closeSeconds: 0.5
   burstSeconds: 0.35
   owner: {fileID: 0}

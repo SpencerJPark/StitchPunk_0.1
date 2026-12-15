@@ -108,7 +108,8 @@ public partial struct CaravanBoardSystem : ISystem
             }
 
             bool summonInProgress = SystemAPI.GetBuffer<WorkstationSummonQueueEntry>(targetEntity).Length > 0
-                || SystemAPI.IsComponentEnabled<CaravanExitSequence>(targetEntity);
+                || SystemAPI.GetBuffer<CaravanExitLineEntry>(targetEntity).Length > 0
+                || SystemAPI.GetComponent<CaravanExitLine>(targetEntity).ownsExitDoors;
             if (summonInProgress)
             {
                 Debug.Log("Finish summoning before driving off.");

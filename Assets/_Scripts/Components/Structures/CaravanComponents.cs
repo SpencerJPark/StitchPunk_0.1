@@ -42,7 +42,7 @@ public struct CaravanDriving : IComponentData, IEnableableComponent
 
 public struct CaravanParked : IComponentData, IEnableableComponent { }
 
-// The doors a summon leaves through (CV-D20). CaravanExitSequenceSystem overrides their zones while it plays.
+// The doors a summon leaves through (CV-D20). CaravanExitSequenceSystem overrides their zones while the exit line is busy.
 public struct CaravanSummonExitDoor : IBufferElementData
 {
     public Entity door;
@@ -81,13 +81,24 @@ public struct CaravanExitTuning : IComponentData
     public float smokeLingerSeconds;
 }
 
-// Enabled while a finished summon is leaving the caravan; the summon queue holds its next build until it ends (CV-Q3).
-public struct CaravanExitSequence : IComponentData, IEnableableComponent
+// The exit line (OS-D24, supersedes CV-Q3): raised units leave back to back, one every
+// ConstGameData.Caravan.EXIT_SPACING_SECONDS. CaravanExitSequenceSystem owns the back doors while this is busy.
+public struct CaravanExitLine : IComponentData
+{
+    public float secondsUntilNextRelease;     // counts down to 0; the head entry may start once it is there
+    public float doorsHeldOpenSecondsRemaining; // the last walk-out lands (or the smoke clears) when this reaches 0
+    public int nextLandingSlotIndex;          // spreads back-to-back units along the tailgate; back to 0 when idle
+    public bool ownsExitDoors;                // true while the line overrides the doors; CaravanPlayerExitDoorSystem stands aside
+}
+
+// One paid summon waiting in the exit line. WorkstationSummonSystem appends it the frame the cost is paid.
+public struct CaravanExitLineEntry : IBufferElementData
 {
     public CaravanExitStyle style;
     public UnitType unitType;
-    public float elapsedSeconds;
-    public bool unitReleased;
+    public float elapsedSeconds;              // smoke burst only: time since its build-up shake began
+    public bool started;                      // smoke burst only: build-up begun
+    public bool doorsWereShutAtStart;         // smoke burst only: shut doors are held shut, then slammed open
 }
 
 public struct CaravanChimneySmoking : IComponentData, IEnableableComponent { }

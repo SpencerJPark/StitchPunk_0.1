@@ -639,8 +639,13 @@ public static class ConstGameData
     public static class Caravan
     {
         // CaravanExitSequenceSystem
-        // Beat after a walk-out unit lands before the next summon may start.
+        // The back doors stay open this long after the last walk-out unit lands.
         public const float WALK_OUT_SETTLE_SECONDS = 0.2f;
+        // Back-to-back exits (OS-D24): the next unit in the exit line starts this long after the previous one.
+        public const float EXIT_SPACING_SECONDS = 0.3f;
+        // Landing spread: units leaving back to back land on this many points along the tailgate, this far apart.
+        public const int EXIT_LANDING_SLOT_COUNT = 3;
+        public const float EXIT_LANDING_SLOT_SPACING_METRES = 0.8f;
 
         // CaravanCrewSystem
         public const float CREW_BOARD_REACH_METRES = 1.6f;
