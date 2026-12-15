@@ -845,3 +845,19 @@ The new build lost all three pairings, so by the keep rule both changes are reve
 Caveats: the Pass3b build also carries the chunky far-view wheat (e2a10bd5), Pass2e does not. The old build measured 16.1 ms at 1,000 mid zoom in this set against 17.3 in the entry 28 set, so the machine drifts by about a millisecond between sittings; only same-set pairs mean anything.
 
 Standing after Pass 3b: code is back to the entry 28 state. Goal of 16.7 ms mean at 1,000 mid zoom: met in this set by the old build (16.1), missed in the previous set (17.3); call it at the line, not safely under.
+
+## Entry 30 (2026-12-14): Main thread Phase 6, idle-system attribute, measured and reverted
+
+Builds `PBC_Mt6_Main` (main `035e820a`) and `PBC_Mt6_Combo` (`spec/pbc-mt6-combo` `503e61d0`: main of that morning plus `[RequireMatchingQueriesForUpdate]` on 37 game systems, the only ones not already gated by `RequireForUpdate`; see `Gotchas.md`). Both are development builds of the local `_BigWorld` rebuilt the same day (seed 20261206, caravans added), at 6 job workers, run in three alternating pairs with the Phase 6 build first in each pair (`StitchPunkBuilds/progress_mt6.tsv`, compare with `Tools/devloop/benchmark/compare.py`).
+
+| 1,000 mid zoom, mean ms | Phase 6 | main |
+|---|---|---|
+| pair 1 | 23.7 | 23.2 |
+| pair 2 | 21.6 | 21.7 |
+| pair 3 | 22.1 | 23.2 |
+| mean of three | 22.5 | 22.7 |
+| job wait | 10.1 | 10.2 |
+
+Phase 6 did not win all three pairings, so by the keep rule it is reverted (never merged; the branch stays as the record). Mean over all crowd legs: 22.8 against 23.8 ms, but the runs overlap (Phase 6 23.4, 23.2, 21.9 against main 24.3, 23.2, 24.1). The largest leads were 1,250 to 2,000 up close (1.6 to 3.9 ms), and those are also the noisiest legs: main's 1,500 up close spread from 23.8 to 31.9. Zoom held 0 to 0.6 read about 1 ms worse in all three Phase 6 runs (5.6 to 7.0 against 4.5 to 4.8 at zoom 0), and zoom 1.0 2.3 ms better. Neither direction has a mechanism, since a skipped system can only cost less, so both are read as the first-in-pair position. In a live camp scene 31 of the 37 attributed systems kept running (Editor play check), which fits there being no clear gain.
+
+**New baseline, much worse than entry 29.** Both builds read about 22.5 ms at 1,000 mid zoom, against 16.1 to 17.3 in entries 28 and 29. This sitting's world is a fresh rebuild with caravans, and 136 commits landed since entry 29, so the cause is not known. Next step: bisect one build of the entry 29 tree against the same rebuilt world (separates world content from code), before any further frame-time work.

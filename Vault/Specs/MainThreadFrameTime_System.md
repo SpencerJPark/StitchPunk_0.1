@@ -1,6 +1,6 @@
 ---
 title: Main Thread Frame Time
-status: checked against the code 2026-12-14. Phases 0, 1 and 3 built and kept; Phase 2 built then reverted 2026-12-08 (ledger entries 18 and 19); Phase 5 superseded (Frame Time Pass 3 built and reverted all seven wait fixes, ledger entry 29). Phase 4 done by commit dedf0aa8 (the TerrainSpawnSystem early-out, live on main; benchmark confirmation still owed); the GameManagerSystemGroup rebuild-on-change half was dropped by the owner 2026-12-14. Phase 6 (idle-system attribute, zero applied) is still owed and runs alone, after the other Wave 2 tracks of the Partly built cleanup run have merged.
+status: checked against the code 2026-12-14. Phases 0, 1 and 3 built and kept; Phase 2 built then reverted 2026-12-08 (ledger entries 18 and 19); Phase 5 superseded (Frame Time Pass 3 built and reverted all seven wait fixes, ledger entry 29). Phase 4 done by commit dedf0aa8 (the TerrainSpawnSystem early-out, live on main; benchmark confirmation still owed); the GameManagerSystemGroup rebuild-on-change half was dropped by the owner 2026-12-14. Phase 6 (idle-system attribute) built 2026-12-14 on 37 systems (the rest already use `RequireForUpdate`, which makes the attribute inert), benchmarked and reverted: it did not win all three pairings at 1,000 mid zoom (ledger entry 30). Both builds read about 22.5 ms there against 16 to 17 in entry 29; the cause (world rebuild or code) is the next thing to find.
 created: 2026-12-08
 area: Performance, Movement, Physics, Systems
 ---
