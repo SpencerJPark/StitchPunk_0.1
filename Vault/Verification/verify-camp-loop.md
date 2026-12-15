@@ -112,11 +112,11 @@ Every on-screen item below is unverified. The old ticks were for the deleted `Ca
 
 **Rival payoff, ruin and saved raids (pbc-cl8)** (code proven by fixtures `RivalStationPayoffSystemTests` and `RaidAndRivalSaveRoundTripTests`, see the spec's §13; unplayed. Owner first: **rebake**, since `RivalWorkstationAuthoring` went to baker version 2; the director sets a placeholder prefab in the station's new `ruinPrefab` field.)
 - [ ] **Reward:** note your ledger (HUD, or the ledger holder's `ResourceStack` in the Entities window: the caravan once linked, else the Player). Read the rival station's `RivalWorkstation.budget` just before its last hit. When it reaches 0 HP, ScrapMetal goes up by that budget rounded down and Corpse by `corpseReward` (default 2), once. `RivalStationPayoff.rewardPaid` turns 1. Keep hitting the station or wait a minute: nothing more is paid.
-- [ ] **Ruin:** at the same moment one copy of `ruinPrefab` appears at the station's position and facing (`RivalStationPayoff.ruinSpawned` 1, `spawnedRuin` set). Only one, however long you wait. The station's own mesh stays (see Known gaps). With `ruinPrefab` empty nothing appears and the reward is still paid.
+- [ ] **Ruin:** at the same moment one copy of `ruinPrefab` appears at the station's position and facing (`RivalStationPayoff.ruinSpawned` 1, `spawnedRuin` set). Only one, however long you wait. The station's own mesh disappears at the same moment (placeholder for the break animation); with `ruinPrefab` empty it stays. With `ruinPrefab` empty nothing appears and the reward is still paid.
 - [ ] **Raid saved:** with a `RaidScheduleAuthoring` placed and the caravan posted up, wait until the raid countdown is partway (Entities window, `RaidSchedule.secondsUntilNextRaid`, say 40 left), press **F5** (quicksave), wait 20 s, press **F9** (quickload): the countdown is back near 40 and `wavesLaunched` is what it was, and the next wave comes from the side it would have (the side steps with `wavesLaunched`). Raiders already walking are not saved.
 - [ ] **Rival saved:** with the rival standing, note `RivalWorkstation.budget`, `secondsUntilNextWave`, `wavesLaunched` and its `Health.healthAmount` after some damage; F5, wait, F9: all four come back.
 - [ ] **Fallen rival saved:** destroy the rival, note the ledger and the engineer's choice (the AI log line `flee 1` / `flee 0`), F5. Quit to title, Continue: the station is at 0 HP, sends no waves, the ruin is there again (one), the ledger is not paid a second time, and the engineer keeps its choice (flees or fights, does not walk home).
-- [ ] **Load back to before the fall:** F5 with the rival standing, destroy it (ruin appears, reward paid), F9: the station is standing with its saved HP, the ruin is gone, the ledger is back to the saved amounts, and destroying it again pays and lays the ruin again.
+- [ ] **Load back to before the fall:** F5 with the rival standing, destroy it (ruin appears, reward paid), F9: the station is standing and visible again with its saved HP, the ruin is gone, the ledger is back to the saved amounts, and destroying it again pays and lays the ruin again.
 
 ## Feel questions (your call)
 
@@ -127,7 +127,7 @@ Every on-screen item below is unverified. The old ticks were for the deleted `Ca
 ## Known gaps (by design or deferred)
 
 - Raids (Phase 6) and the rival engineer (Phase 7) are built in code but not placed in any scene.
-- Destroying the rival station pays ScrapMetal and Corpse and leaves a ruin (Q-RW, pbc-cl8); the engineer cannot be recruited (owner: no recruit). The station's own mesh is not hidden when the ruin appears; the ruin sits on top of it until art decides otherwise.
+- Destroying the rival station pays ScrapMetal and Corpse and leaves a ruin (Q-RW, pbc-cl8); the engineer cannot be recruited (owner: no recruit). The station's mesh is simply hidden when the ruin appears; the final version is a break animation (owner, 2026-12-14).
 - Saved raid and rival state (pbc-cl8) covers the countdowns, budget, station HP, reward-paid flag and the engineer's choice. Raiders and rival zombies already walking are not saved, the engineer's own death is not saved (a killed engineer is back after quitting to title), and an engineer that broke off does not get its `GuardPost` leash back after a quickload to before the fall.
 - Player knockout is gone, replaced by hearts and death (PC-D4, commit 37f8f4b9).
 - No TerrainWorld camp, scrap pile or caravan placed yet (see Before you start).

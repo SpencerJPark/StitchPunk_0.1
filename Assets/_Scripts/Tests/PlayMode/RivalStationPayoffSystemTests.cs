@@ -2,6 +2,7 @@ using NUnit.Framework;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.Rendering;
 using Unity.Transforms;
 
 namespace StitchPunk.Tests.PlayMode
@@ -124,6 +125,11 @@ namespace StitchPunk.Tests.PlayMode
         [Test]
         public void DestroyedStation_SpawnsOneRuinAtStationTransform()
         {
+            EntityManager entityManager = testWorld.EntityManager;
+            entityManager.AddComponent<MaterialMeshInfo>(rivalStation);
+            Entity stationMeshChild = entityManager.CreateEntity(typeof(MaterialMeshInfo));
+            entityManager.AddBuffer<Child>(rivalStation).Add(new Child { Value = stationMeshChild });
+
             Tick(3);
 
             Assert.AreEqual(1, CountRuins());
@@ -133,6 +139,9 @@ namespace StitchPunk.Tests.PlayMode
             Assert.Less(math.length(stationRotation.value - ruinTransform.Rotation.value), TOLERANCE);
             Assert.AreEqual(2f, ruinTransform.Scale, TOLERANCE);
             Assert.AreEqual(ruin, ReadPayoff().spawnedRuin);
+            // Placeholder for the break animation: the station's own meshes are hidden while the ruin stands.
+            Assert.IsFalse(entityManager.IsComponentEnabled<MaterialMeshInfo>(rivalStation));
+            Assert.IsFalse(entityManager.IsComponentEnabled<MaterialMeshInfo>(stationMeshChild));
         }
 
         [Test]

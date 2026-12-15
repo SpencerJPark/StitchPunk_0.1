@@ -103,6 +103,7 @@ public partial struct RaidAndRivalLoadSyncSystem : ISystem
                     ruinsToDestroy.Add(payoff.spawnedRuin);
                 payoff.spawnedRuin = Entity.Null;
                 payoff.ruinSpawned = 0;
+                RivalStationPayoffSystem.SetStationRendered(entityManager, stationEntity, true);
             }
             entityManager.SetComponentData(stationEntity, payoff);
 

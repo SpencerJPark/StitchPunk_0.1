@@ -2,9 +2,11 @@ using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.Rendering;
 using Unity.Transforms;
 
 // CampLoop CL8 (Q-RW): pays the player once and leaves a ruin once when a rival station's Health reaches 0.
+// Placeholder until the break animation (owner, 2026-12-14): the station's own meshes are hidden while its ruin stands.
 [BurstCompile]
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
 [UpdateAfter(typeof(RivalSummonSystem))]
@@ -60,12 +62,33 @@ public partial struct RivalStationPayoffSystem : ISystem
                         Scale = ruinScale,
                     });
                     payoff.spawnedRuin = ruinEntity;
+                    SetStationRendered(entityManager, stationEntity, false);
                 }
                 payoff.ruinSpawned = 1;
             }
 
             entityManager.SetComponentData(stationEntity, payoff);
         }
+    }
+
+    // A scene object has no LinkedEntityGroup, so the station's rendered children are found through the Child hierarchy.
+    public static void SetStationRendered(EntityManager entityManager, Entity stationEntity, bool isRendered)
+    {
+        NativeList<Entity> pending = new NativeList<Entity>(Allocator.Temp);
+        pending.Add(stationEntity);
+        while (pending.Length > 0)
+        {
+            Entity current = pending[pending.Length - 1];
+            pending.RemoveAt(pending.Length - 1);
+            if (entityManager.HasComponent<MaterialMeshInfo>(current))
+                entityManager.SetComponentEnabled<MaterialMeshInfo>(current, isRendered);
+            if (!entityManager.HasBuffer<Child>(current))
+                continue;
+            DynamicBuffer<Child> children = entityManager.GetBuffer<Child>(current, true);
+            for (int childIndex = 0; childIndex < children.Length; childIndex++)
+                pending.Add(children[childIndex].Value);
+        }
+        pending.Dispose();
     }
 
     private bool TryPayReward(EntityManager entityManager, ref SystemState state, float budget, int corpseReward)

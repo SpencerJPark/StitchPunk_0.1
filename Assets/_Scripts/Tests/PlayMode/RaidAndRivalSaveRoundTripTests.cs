@@ -3,6 +3,7 @@ using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.Rendering;
 using Unity.Transforms;
 
 namespace StitchPunk.Tests.PlayMode
@@ -273,11 +274,13 @@ namespace StitchPunk.Tests.PlayMode
         {
             EntityManager entityManager = testWorld.EntityManager;
             Entity station = CreateStation(new float3(10f, 0f, 0f), 5.5f, 12f, 3, 150);
+            entityManager.AddComponent<MaterialMeshInfo>(station);
 
             Save();
             entityManager.SetComponentData(station, new Health { healthAmount = 0, healthAmountMax = 200 });
             RunPayoff(1);
             Assert.AreEqual(1, CountRuins());
+            Assert.IsFalse(entityManager.IsComponentEnabled<MaterialMeshInfo>(station));
             Assert.AreEqual(1, entityManager.GetComponentData<RivalStationPayoff>(station).rewardPaid);
 
             Load();
@@ -288,6 +291,7 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(0, payoff.rewardPaid);
             Assert.AreEqual(0, payoff.ruinSpawned);
             Assert.AreEqual(Entity.Null, payoff.spawnedRuin);
+            Assert.IsTrue(entityManager.IsComponentEnabled<MaterialMeshInfo>(station));
         }
 
         [Test]
