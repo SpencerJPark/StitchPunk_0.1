@@ -6,12 +6,15 @@ using Unity.Transforms;
 
 // Minion-side twin of SelfDefenceAwarenessSystem (which needs UtilityBrain, off on minions).
 // Player orders run at activePriority int.MaxValue, so this priority-3 option only wins when uncommanded.
+// OS-D26 rule: a gather order (and a move order until it arrives) holds the zombie to its task while it is hit;
+// with no order, or on Follow/Hold, it turns and fights its attacker (Follow/Hold then leash it back to the anchor).
 [BurstCompile]
 [UpdateInGroup(typeof(MinionActionSelectionSystemGroup))]
 public partial struct MinionSelfDefenceAwarenessSystem : ISystem
 {
     private ComponentLookup<Dead>           _deadLookup;
     private ComponentLookup<LocalTransform> _transformLookup;
+    private ComponentLookup<MinionGatherOrder> _gatherOrderLookup;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -21,6 +24,7 @@ public partial struct MinionSelfDefenceAwarenessSystem : ISystem
         state.RequireForUpdate<BrainLibrary>();
         _deadLookup      = state.GetComponentLookup<Dead>(true);
         _transformLookup = state.GetComponentLookup<LocalTransform>(true);
+        _gatherOrderLookup = state.GetComponentLookup<MinionGatherOrder>(true);
     }
 
     [BurstCompile]
@@ -28,6 +32,7 @@ public partial struct MinionSelfDefenceAwarenessSystem : ISystem
     {
         _deadLookup.Update(ref state);
         _transformLookup.Update(ref state);
+        _gatherOrderLookup.Update(ref state);
 
         BlobAssetReference<UnitLibraryBlob> unitLibrary =
             SystemAPI.GetSingleton<UnitDataLibrary>().library;
@@ -45,6 +50,7 @@ public partial struct MinionSelfDefenceAwarenessSystem : ISystem
         {
             deadLookup      = _deadLookup,
             transformLookup = _transformLookup,
+            gatherOrderLookup = _gatherOrderLookup,
             unitLibrary     = unitLibrary,
             aiConfig        = brainLibrary.blob,
             ecb             = ecb,
@@ -56,12 +62,12 @@ public partial struct MinionSelfDefenceAwarenessSystem : ISystem
 
 [BurstCompile]
 [WithAll(typeof(PlayerUnitBrain))]
-[WithDisabled(typeof(UtilityBrain))]
 [WithDisabled(typeof(Dead))]
 public partial struct MinionSelfDefenceAwarenessJob : IJobEntity
 {
     [ReadOnly] public ComponentLookup<Dead>                 deadLookup;
     [ReadOnly] public ComponentLookup<LocalTransform>       transformLookup;
+    [ReadOnly] public ComponentLookup<MinionGatherOrder>    gatherOrderLookup;
     [ReadOnly] public BlobAssetReference<UnitLibraryBlob>   unitLibrary;
     [ReadOnly] public BlobAssetReference<BrainLibraryBlob>  aiConfig;
     public bool   loggingEnabled;
@@ -80,6 +86,10 @@ public partial struct MinionSelfDefenceAwarenessJob : IJobEntity
         ref DynamicBuffer<UtilityActions> actions)
     {
         if (threats.IsEmpty) return;
+
+        // Between gather steps no order option is live, so without this the zombie would drop its load to fight.
+        if (gatherOrderLookup.TryGetComponent(self, out MinionGatherOrder gatherOrder) && gatherOrder.phase != GatherPhase.None)
+            return;
 
         // Already fighting (or on a player attack order): don't re-emit and churn targets.
         if (stateMachine.action.IsCombatAction()) return;

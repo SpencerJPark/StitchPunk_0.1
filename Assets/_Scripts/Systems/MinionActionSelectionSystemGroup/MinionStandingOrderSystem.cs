@@ -49,7 +49,6 @@ public partial struct MinionStandingOrderSystem : ISystem
 
 [BurstCompile]
 [WithAll(typeof(PlayerUnitBrain))]
-[WithDisabled(typeof(UtilityBrain))]
 [WithDisabled(typeof(Dead))]
 public partial struct MinionStandingOrderJob : IJobEntity
 {

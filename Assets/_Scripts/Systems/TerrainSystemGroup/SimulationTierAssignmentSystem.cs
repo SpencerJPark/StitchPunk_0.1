@@ -179,8 +179,9 @@ public partial struct CrowdReleaseJob : IJobEntity
         unitSimulationTier.wanted = SimulationTier.Full;
         thinkRate.interval = unitSimulationTier.bakedThinkIntervalSeconds;
         crowdAgentEnabled.ValueRW = false;
-        // Death and revive own the brain bit; only the cutscene and pinned cases hand the brain back.
-        if (isCutsceneActor || isPinned)
+        // Death and revive own the brain bit; only the cutscene and pinned cases hand the brain back,
+        // and never to a player minion (OS-D26: it has no utility brain).
+        if ((isCutsceneActor || isPinned) && !isMinion)
             utilityBrainEnabled.ValueRW = true;
     }
 }

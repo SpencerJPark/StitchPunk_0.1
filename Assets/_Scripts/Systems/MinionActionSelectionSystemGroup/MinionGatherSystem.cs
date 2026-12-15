@@ -103,7 +103,6 @@ public partial struct MinionGatherSystem : ISystem
 
 [BurstCompile]
 [WithAll(typeof(PlayerUnitBrain))]
-[WithDisabled(typeof(UtilityBrain))]
 [WithPresent(typeof(Dead))]
 public partial struct MinionGatherJob : IJobEntity
 {

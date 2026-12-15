@@ -1,9 +1,10 @@
 using Unity.Entities;
 
 // Sets the bits ReviveJob (ReviveRequestSystem) sets on a revived corpse. Runs after SpawnStateInitSystem,
-// which resets Minion/Undead off on every NewlySpawned entity.
+// which resets Minion/Undead/PlayerUnitBrain off on every NewlySpawned entity.
 [UpdateInGroup(typeof(SpawnInitSystemGroup))]
 [UpdateAfter(typeof(SpawnStateInitSystem))]
+[UpdateAfter(typeof(PopulationSpawnResetSystem))]
 public partial struct PlayerMinionSpawnInitSystem : ISystem
 {
     private ComponentLookup<Undead> _undeadLookup;
@@ -21,6 +22,10 @@ public partial struct PlayerMinionSpawnInitSystem : ISystem
 
     public void OnUpdate(ref SystemState state)
     {
+        // PopulationSpawnResetJob is still writing UtilityBrain here. Without this the first lookup touch threw
+        // every spawn, aborting before UtilityBrain went off and before the tag removal played back.
+        state.CompleteDependency();
+
         _undeadLookup.Update(ref state);
         _minionLookup.Update(ref state);
         _playerUnitBrainLookup.Update(ref state);

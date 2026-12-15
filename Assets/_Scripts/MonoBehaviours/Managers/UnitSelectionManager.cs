@@ -424,17 +424,29 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
 
         Entity target = hit.Entity;
 
+        // A locked or empty node swallows the click so it does not fall through to attack/interact.
+        if (SquadCommandManager.TryGetGatherRefusal(entityManager, target, out string gatherRefusal))
+        {
+            CommandFeedback.Post(gatherRefusal);
+            return true;
+        }
+
         // Resource nodes and hostile corpses start a gather job, checked before attack/interact.
         if (SquadCommandManager.IsGatherTarget(entityManager, target))
         {
             if (!SquadCommandManager.PlayerHasDeployedWorkstation(entityManager, playerEntity))
             {
-                Debug.Log("Deploy your workstation first — gatherers need somewhere to deliver.");
+                CommandFeedback.Post("Deploy your workstation first — gatherers need somewhere to deliver.");
             }
             else
             {
+                int acceptedCount = 0;
                 for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
-                    SquadCommandManager.StartGather(entityManager, minions[minionIndex], playerEntity, target);
+                {
+                    if (SquadCommandManager.StartGather(entityManager, minions[minionIndex], playerEntity, target))
+                        acceptedCount++;
+                }
+                if (acceptedCount == 0) CommandFeedback.Post("These units cannot gather");
             }
             return true;
         }
