@@ -1089,3 +1089,6 @@ Error Pause is on in the owner's Editor, so any `Debug.LogError` pauses Play. Us
 
 ### The offline gate in a source-only worktree: junction the stage's `Library`, age the asmdefs, gate `game` (2026-12-15)
 `devloop gate` prints GATE UNAVAILABLE in a worktree with no `Library`. `mklink /J <worktree>\Library <stage>\Library` fixes that, but every checked-out `.asmdef` is newer than the harvested rsp, so it then says GATE STALE: `touch -d 2020-01-01` the worktree's asmdefs (content unchanged, git ignores mtime). A single-assembly gate compiles against the stage's prebuilt upstream DLLs, so a new field in Components reads as missing in Systems; run `gate game`, which chains fresh ref DLLs in dependency order. Remove the junction with `cmd /c rmdir`, never a recursive delete.
+
+### `StitchPunk.UI` has no UGUI reference: tint a UGUI `Image` through its `CanvasRenderer` (2026-12-15)
+`UnitSelectionCursorUI` cannot name `UnityEngine.UI.Image` (the asmdef does not reference `UnityEngine.UI`), so the squad tint goes through `CanvasRenderer.SetColor`, which multiplies the Graphic's own colour. It only reads as the squad colour on a white sprite: the cursor sprite is `Textures/UI/MusicNotes/CursorNoteTintable.png` (white note, dark baked outline for light ground), not the light-blue `FollowNote1`. Swap it back and yellow multiplies into olive.
