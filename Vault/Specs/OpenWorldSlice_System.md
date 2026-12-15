@@ -131,3 +131,4 @@ the expensive case in ledger entry 31).
   WreckedCart, Grave (headstone + mound), SalvagePile prefabs; raider salvage drops (GatheringPrefabsAuthoring); Smelter.prefab +
   SmelterSystem with hopper tending; graves gatherable by minions. EditMode gate pass; PlayMode fixtures written, not yet run
   (broker refuses PlayMode). Director wires GatheringPrefabsAuthoring and the Smelter catalog entry.
+- 2026-12-15: ows1-build ready on `spec/ows1-build`: data-driven building catalog (`BuildingLibrarySO` -> blob + prefab buffer, placeholder `CampCrate` 1x1 / 1 wood), world-aligned 1 m camp grid with zone/occupancy/slope/obstruction validation, B-in-camp build mode (Build action map, preview, place + charge, R/wheel/B/Esc), ghost, grid overlay and HUD/zoom presenters. PlayMode fixtures written but not gated (broker has no PlayMode support yet); scene wiring left to the director.
