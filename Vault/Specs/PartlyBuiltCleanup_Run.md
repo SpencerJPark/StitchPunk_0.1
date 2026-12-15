@@ -109,6 +109,22 @@ read the director can do through Unity MCP with the Editor unfocused (CLAUDE.md,
       neither phase targets. *If no: mark Phases 2, 4, 5, 6 dead and archive the spec.* **Owner, 2026-12-14: yes, run them.
       Each phase is kept only if the benchmark moves; Phase 6 still runs alone, last.**
 
+### 5b. Wave 2 owner items (asked by the director, answered 2026-12-14)
+
+- [x] **Q-RW** Destroying the rival station: **resource drop and a ruin left behind** (no engineer recruit). Director's numbers (owner may change): ScrapMetal equal to the station's remaining summon budget (floored) plus Corpse = an authoring field, default 2, paid once into the player ledger. Ruin: an authoring prefab field instantiated at the station; null means nothing; placeholder art is the director's.
+- [x] **Q-SV** Raid and rival state: **save them now.** Snapshot size limit: GameData measured 13,296 of 16,320 bytes in Play on 2026-12-14 (after `41c3643f` moved the save mirrors off the Player), so a snapshot on GameData stays under 2 KB (FixedList2048Bytes or smaller); otherwise it gets its own save entity.
+- [x] **Q-SEA** Sea floor: **a nav wall.** In a world that bakes its edge, ground below sea level is deep water in the nav bake, for units, the player and caravans. `CaravanWorldEdgeGuard` stays.
+- [x] **Q-TREE** Trees in the shallow sea: **the builder skips trees and props below sea level** (needs a big world rebuild).
+- [x] **Q-CLIFF** Bare cliff beyond the north ridge: **left for the sea and backdrop art pass.**
+- [x] **Q-VAR** `PartVariant`: **left unread** until character variety work needs it.
+- [x] **Q-SCENE** Scene setup (`RaidScheduleAuthoring`, rival station, Rottens engineer UnitSO and instance, rebakes of PartLibraryBakingSystem v2, WorkstationAuthoring v4, TerrainWorldAuthoring v2): **the director does it** through Unity and sends captures for the owner to check.
+- Order: pbc-cl8 and pbc-sea in parallel, the director's scene setup and big world jobs meanwhile and after pbc-sea merges, then pbc-mt Phase 6 alone, last.
+
+| Track | Lead | Scope | Done when |
+|---|---|---|---|
+| **pbc-cl8** Rival payoff and saved raids | opus | CL8-1 reward and CL8-2 ruin per Q-RW, on the station's destruction, once. CL8-3 save and restore the Phase 6 raid state and the Phase 7 rival state (budget, countdown, engineer's choice) per Q-SV, matched to the baked station on load. | Fixtures: reward paid once with the right amounts; ruin spawned (and not when null); a snapshot round-trips raid and rival state. Each fails on revert. Gate green. |
+| **pbc-sea** Sea as a nav wall | opus | SEA-1 nav cells whose ground is below `TerrainWorldBounds.seaLevelMetres` bake as deep water (Q-SEA). SEA-2 the big world builder skips trees and props below sea level (Q-TREE). | Fixtures: a below-sea cell is blocked and an above-sea cell is not; the planting filter rejects a below-sea point. Each fails on revert. Gate green. |
+
 ## 6. Wave 3: the owner's play pass
 
 Not agent work. When Waves 1 and 2 have merged, these verify files hold everything that needs the owner's eyes, in a suggested order:
