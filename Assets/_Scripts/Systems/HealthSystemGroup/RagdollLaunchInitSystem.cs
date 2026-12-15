@@ -13,6 +13,7 @@ using Unity.Transforms;
 /// </summary>
 [UpdateInGroup(typeof(HealthSystemGroup))]
 [UpdateAfter(typeof(DeathSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct RagdollLaunchInitSystem : ISystem
 {
     private ComponentLookup<RagdollActor> ragdollActorLookup;

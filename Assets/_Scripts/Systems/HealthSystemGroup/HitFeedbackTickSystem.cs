@@ -4,6 +4,7 @@ using Unity.Entities;
 // Counts the hit-feedback timers down and disables them. HitPush is owned by HitPushSystem, not ticked here.
 [BurstCompile]
 [UpdateInGroup(typeof(HealthSystemGroup))]
+[RequireMatchingQueriesForUpdate]
 public partial struct HitFeedbackTickSystem : ISystem
 {
     [BurstCompile]

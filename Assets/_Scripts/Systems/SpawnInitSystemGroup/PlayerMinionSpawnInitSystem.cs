@@ -4,6 +4,7 @@ using Unity.Entities;
 // which resets Minion/Undead off on every NewlySpawned entity.
 [UpdateInGroup(typeof(SpawnInitSystemGroup))]
 [UpdateAfter(typeof(SpawnStateInitSystem))]
+[RequireMatchingQueriesForUpdate]
 public partial struct PlayerMinionSpawnInitSystem : ISystem
 {
     private ComponentLookup<Undead> _undeadLookup;
