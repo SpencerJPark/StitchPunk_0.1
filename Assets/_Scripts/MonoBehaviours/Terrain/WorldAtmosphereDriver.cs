@@ -69,8 +69,8 @@ public class WorldAtmosphereDriver : MonoBehaviour
     [Tooltip("The bolt stays drawn for this many of the wind's stepped frames (random between x and y, inclusive).")]
     public Vector2Int lightningHoldSteppedFrames = new Vector2Int(2, 3);
 
-    [Header("Thunder (optional: with no clip nothing plays)")]
-    public AudioClip thunderClip;
+    [Header("Weather audio (optional: with no asset nothing plays)")]
+    public WeatherAudioSO weatherAudio;
     public float thunderFullVolumeWithinMetres = 40f;
     public float thunderSilentBeyondMetres = 1200f;
 
@@ -86,8 +86,11 @@ public class WorldAtmosphereDriver : MonoBehaviour
     private float lastRainSteppedTimeSeconds = -1f;
     private LightningBoltRenderer lightningBolt;
     private AudioSource thunderSource;
+    private AudioSource rainLoopSource;
+    private AudioSource windLoopSource;
     private readonly float[] pendingThunderSecondsLeft = new float[MaximumPendingThunderClaps];
     private readonly float[] pendingThunderVolumes = new float[MaximumPendingThunderClaps];
+    private readonly AudioClip[] pendingThunderClips = new AudioClip[MaximumPendingThunderClaps];
     private Camera cachedCamera;
     private World cachedWorld;
     private EntityQuery clockQuery;
@@ -117,8 +120,12 @@ public class WorldAtmosphereDriver : MonoBehaviour
         DebugMenuVisibility.PollToggleAction();
         WeatherLook targetLook;
         Vector3 rainWindVelocityAtGround;
+        float ambienceRain01;
+        float ambienceWindStrength;
         if (TryReadWeatherState(out WeatherState weatherState))
         {
+            ambienceRain01 = weatherState.rain01;
+            ambienceWindStrength = weatherState.windStrength;
             targetLook = LookFromWeatherState(weatherState);
             // WeatherBlendSystem already blends the state, so no second ease here.
             blendedLook = targetLook;
@@ -130,10 +137,13 @@ public class WorldAtmosphereDriver : MonoBehaviour
             blendedLook = Lerp(blendedLook, targetLook, 1f - Mathf.Exp(-WeatherEasePerSecond * Time.unscaledDeltaTime * 4f));
             TickAutoWeather();
             rainWindVelocityAtGround = Vector3.zero;
+            ambienceRain01 = Mathf.Clamp01(blendedLook.rainParticlesPerSecond / RainParticlesPerSecondAtFullRain);
+            ambienceWindStrength = 0f;
         }
 
         TickLightning(targetLook);
         TickPendingThunder();
+        TickAmbienceLoops(ambienceRain01, ambienceWindStrength);
         ApplyLighting(ReadTimeOfDay01());
         UpdateRain(rainWindVelocityAtGround);
     }
@@ -311,21 +321,24 @@ public class WorldAtmosphereDriver : MonoBehaviour
     // Heard from the view focus, not the camera: the camera's height is a zoom artefact and would delay even an overhead strike.
     private void QueueThunder(float distanceMetres)
     {
-        if (thunderClip == null)
+        if (weatherAudio == null)
         {
             return;
         }
-        float volume01 = LightningStrikeMath.ThunderVolume01(distanceMetres, thunderFullVolumeWithinMetres, thunderSilentBeyondMetres);
-        if (volume01 <= 0f)
+        AudioClip thunderClip = weatherAudio.ThunderClipForDistance(distanceMetres);
+        float distanceVolume01 = LightningStrikeMath.ThunderVolume01(distanceMetres, thunderFullVolumeWithinMetres, thunderSilentBeyondMetres);
+        if (thunderClip == null || distanceVolume01 <= 0f)
         {
             return;
         }
+        float volume01 = Mathf.Lerp(weatherAudio.thunderVolumeRange.x, weatherAudio.thunderVolumeRange.y, distanceVolume01);
         for (int clapIndex = 0; clapIndex < MaximumPendingThunderClaps; clapIndex++)
         {
             if (pendingThunderSecondsLeft[clapIndex] < 0f)
             {
                 pendingThunderSecondsLeft[clapIndex] = LightningStrikeMath.ThunderDelaySeconds(distanceMetres);
                 pendingThunderVolumes[clapIndex] = volume01;
+                pendingThunderClips[clapIndex] = thunderClip;
                 return;
             }
         }
@@ -341,9 +354,10 @@ public class WorldAtmosphereDriver : MonoBehaviour
                 continue;
             }
             pendingThunderSecondsLeft[clapIndex] -= delta;
-            if (pendingThunderSecondsLeft[clapIndex] < 0f && thunderClip != null)
+            if (pendingThunderSecondsLeft[clapIndex] < 0f && pendingThunderClips[clapIndex] != null)
             {
-                EnsureThunderSource().PlayOneShot(thunderClip, pendingThunderVolumes[clapIndex]);
+                EnsureThunderSource().PlayOneShot(pendingThunderClips[clapIndex], pendingThunderVolumes[clapIndex]);
+                pendingThunderClips[clapIndex] = null;
             }
         }
     }
@@ -359,6 +373,60 @@ public class WorldAtmosphereDriver : MonoBehaviour
             thunderSource.spatialBlend = 0f;
         }
         return thunderSource;
+    }
+
+    // Loops are made on first need and fade to silence (then stop) when the asset or its clip goes away.
+    private void TickAmbienceLoops(float rain01, float windStrength)
+    {
+        float smoothingSeconds = weatherAudio != null ? Mathf.Max(0.01f, weatherAudio.loopVolumeSmoothingSeconds) : 0.5f;
+        float easeFraction = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 3f / smoothingSeconds);
+
+        AudioClip rainClip = weatherAudio != null ? weatherAudio.rainLoopClip : null;
+        float rainTargetVolume = rainClip != null
+            ? Mathf.Lerp(weatherAudio.rainVolumeRange.x, weatherAudio.rainVolumeRange.y, Mathf.Clamp01(rain01))
+            : 0f;
+        TickLoop(ref rainLoopSource, "RainLoop", rainClip, rainTargetVolume, easeFraction);
+
+        AudioClip windClip = weatherAudio != null ? weatherAudio.windLoopClip : null;
+        float windTargetVolume = windClip != null
+            ? Mathf.Lerp(weatherAudio.windVolumeRange.x, weatherAudio.windVolumeRange.y,
+                Mathf.Clamp01(windStrength / Mathf.Max(0.01f, weatherAudio.windStrengthForFullVolume)))
+            : 0f;
+        TickLoop(ref windLoopSource, "WindLoop", windClip, windTargetVolume, easeFraction);
+    }
+
+    private void TickLoop(ref AudioSource loopSource, string objectName, AudioClip clip, float targetVolume, float easeFraction)
+    {
+        if (loopSource == null)
+        {
+            if (clip == null || targetVolume <= 0f)
+            {
+                return;
+            }
+            GameObject loopObject = new GameObject(objectName);
+            loopObject.transform.SetParent(transform, false);
+            loopSource = loopObject.AddComponent<AudioSource>();
+            loopSource.playOnAwake = false;
+            loopSource.loop = true;
+            loopSource.spatialBlend = 0f;
+            loopSource.volume = 0f;
+        }
+
+        if (clip != null && loopSource.clip != clip)
+        {
+            loopSource.clip = clip;
+            loopSource.Play();
+        }
+        loopSource.volume = Mathf.Lerp(loopSource.volume, targetVolume, easeFraction);
+        if (clip == null && loopSource.volume < 0.001f && loopSource.isPlaying)
+        {
+            loopSource.Stop();
+            loopSource.clip = null;
+        }
+        else if (clip != null && !loopSource.isPlaying)
+        {
+            loopSource.Play();
+        }
     }
 
     private static float ReadWindFramesPerSecond()
