@@ -81,6 +81,9 @@ namespace DotsAnimationToolkit.Editor
         private readonly Button sheetCutButton;
 
         private readonly VisualElement scrollContent;
+        private readonly VisualElement sourceCard;
+        private readonly VisualElement shapeCard;
+        private readonly VisualElement originCard;
         private readonly VisualElement noCutoutHint;
 
         private readonly FloatField pixelsPerUnitField;
@@ -134,7 +137,8 @@ namespace DotsAnimationToolkit.Editor
 
             // Flipbook
             VisualElement flipbookBody;
-            scrollContent.Add(ToolkitChrome.MakeCard("cutouts-card-flipbook", "Source", out flipbookBody, out _));
+            sourceCard = ToolkitChrome.MakeCard("cutouts-card-flipbook", "Source", out flipbookBody, out _);
+            scrollContent.Add(sourceCard);
 
             pixelsPerUnitField = new FloatField { name = "cutouts-pixels-per-unit" };
             pixelsPerUnitField.RegisterValueChangedCallback((ChangeEvent<float> changeEvent) =>
@@ -177,7 +181,8 @@ namespace DotsAnimationToolkit.Editor
 
             // Shape
             VisualElement shapeBody;
-            scrollContent.Add(ToolkitChrome.MakeCard("cutouts-card-shape", "Shape", out shapeBody, out VisualElement _));
+            shapeCard = ToolkitChrome.MakeCard("cutouts-card-shape", "Shape", out shapeBody, out VisualElement _);
+            scrollContent.Add(shapeCard);
 
             vertexCountLabel = new Label { name = "cutouts-vertex-count" };
             shapeBody.Add(ToolkitChrome.MakePropertyRow("Vertices", vertexCountLabel, "How many corners the outline has."));
@@ -221,7 +226,8 @@ namespace DotsAnimationToolkit.Editor
             // Origin
             VisualElement originBody;
             VisualElement originHeaderActions;
-            scrollContent.Add(ToolkitChrome.MakeCard("cutouts-card-origin", "Origin", out originBody, out originHeaderActions));
+            originCard = ToolkitChrome.MakeCard("cutouts-card-origin", "Origin", out originBody, out originHeaderActions);
+            scrollContent.Add(originCard);
             originHeaderActions.Add(ToolkitChrome.MakeGhostAction(() => ZeroLocationRequested?.Invoke(), "d_Refresh",
                 "Put the origin back on the grid centre, carrying the art with it.", "Zero"));
 
@@ -399,6 +405,18 @@ namespace DotsAnimationToolkit.Editor
             outputBody.Add(ToolkitChrome.MakePropertyRow("Folder", outputPathRow, "The folder the baked mesh asset is written to."));
 
             ShowCutout(null, 0, 0, string.Empty, true);
+        }
+
+        public void InsertCardAfterSource(VisualElement card)
+        {
+            scrollContent.Insert(scrollContent.IndexOf(sourceCard) + 1, card);
+        }
+
+        public void SetUnionShapeCardsVisible(bool isVisible)
+        {
+            DisplayStyle display = isVisible ? DisplayStyle.Flex : DisplayStyle.None;
+            shapeCard.style.display = display;
+            originCard.style.display = display;
         }
 
         public void ShowCutout(CutoutAsset cutout, int frameIndex, int frameCount, string frameName, bool isAllFramesGhostVisible)

@@ -31,6 +31,7 @@ namespace DotsAnimationToolkit.Editor
         private readonly CutoutShapeManipulator manipulator;
         private readonly CutoutSheetOverlay sheetOverlay;
         private readonly CutoutInspectorColumn inspector;
+        private readonly CutoutSliceCutsController cutsController;
         private readonly Label statusLabel;
         private readonly FlipbookLayerThumbnailCache thumbnailCache = new FlipbookLayerThumbnailCache();
 
@@ -157,8 +158,12 @@ namespace DotsAnimationToolkit.Editor
             manipulator.EditFinished += OnManipulatorEditFinished;
             manipulator.EdgeRejected += OnEdgeRejected;
             canvas.ModeChanged += OnCanvasModeChanged;
+            // After the bones overlay, so the cuts overlay is the canvas's top child.
+            cutsController = new CutoutSliceCutsController(canvas, thumbnailCache);
+            canvasHeaderActions.Insert(canvasHeaderActions.IndexOf(editModeSegmented), cutsController.Toolbar);
             BuildRail();
             viewportFrame.SetEmptyState("cutouts-empty-state", "Nothing picked", "Pick a cutout, a flipbook or an image on the left.");
+            centreColumn.Add(cutsController.SliceStrip);
             centreColumn.Add(viewportFrame);
 
             VisualElement statusRow = ToolkitChrome.MakeStatusRow(out statusLabel, out VisualElement _, true);
@@ -192,6 +197,22 @@ namespace DotsAnimationToolkit.Editor
             inspector.LocationChanged += OnLocationChanged;
             inspector.ZeroLocationRequested += OnZeroLocationRequested;
             inspector.ClearEdgesRequested += OnClearEdgesRequested;
+            inspector.InsertCardAfterSource(cutsController.Card);
+            cutsController.EditStarting += RecordUndo;
+            cutsController.Edited += () =>
+            {
+                MarkEdited();
+                RefreshAll();
+            };
+            cutsController.ModeChanged += () =>
+            {
+                PushWorkingCopyIntoCanvas();
+                RecomputeOverhangs();
+                RefreshAll();
+            };
+            cutsController.SliceSelected += OnFrameSetRequested;
+            cutsController.StatusRequested += SetStatus;
+            cutsController.SaveCutoutRequested += SaveMesh;
 
             CoverPaneSplitView inspectorSplit =
                 new CoverPaneSplitView("Cutouts.Inspector", 1, 320f, TwoPaneSplitViewOrientation.Horizontal);
@@ -435,6 +456,7 @@ namespace DotsAnimationToolkit.Editor
             }
 
             frameIndex = 0;
+            cutsController.Bind(workingCopy);
             PushWorkingCopyIntoCanvas();
             canvas.FrameAll();
             RecomputeOverhangs();
@@ -485,15 +507,27 @@ namespace DotsAnimationToolkit.Editor
 
         private void PushWorkingCopyIntoCanvas()
         {
-            canvas.SetCutout(
-                workingCopy.outlinePixels, workingCopy.innerEdges, workingCopy.originPixels, workingCopy.artPositionWorld,
-                workingCopy.pixelsPerUnit, workingCopy.FrameSize, workingCopy.rotationDegrees);
+            if (cutsController.IsCutsModeActive)
+            {
+                cutsController.PushSelectedCutIntoCanvas();
+            }
+            else
+            {
+                canvas.SetCutout(
+                    workingCopy.outlinePixels, workingCopy.innerEdges, workingCopy.originPixels, workingCopy.artPositionWorld,
+                    workingCopy.pixelsPerUnit, workingCopy.FrameSize, workingCopy.rotationDegrees);
+            }
+
             canvas.SetFrameTexture(FrameTextureAt(frameIndex));
             bonesOverlay.SetFrameTexture(FrameTextureAt(frameIndex), FrameSourceUvRect(frameIndex));
             canvas.SetFrameSourceUvRect(FrameSourceUvRect(frameIndex));
             canvas.SetAllFramesGhost(ghostTexture);
             canvas.SetReference(workingCopy.referenceImage, workingCopy.referenceRectWorld, workingCopy.referenceOpacity);
-            canvas.IsOutlineInvalid = PolygonTriangulator.IsSelfIntersecting(workingCopy.outlinePixels);
+            if (!cutsController.IsCutsModeActive)
+            {
+                canvas.IsOutlineInvalid = PolygonTriangulator.IsSelfIntersecting(workingCopy.outlinePixels);
+            }
+
             bonesOverlay.SetCutout(workingCopy.jointPixels, workingCopy.outlinePixels, workingCopy.innerEdges, workingCopy.FrameSize);
         }
 
@@ -511,6 +545,7 @@ namespace DotsAnimationToolkit.Editor
 
         private void DestroyWorkingState()
         {
+            cutsController.Bind(null);
             if (workingCopy != null)
             {
                 UnityEngine.Object.DestroyImmediate(workingCopy);
@@ -600,6 +635,7 @@ namespace DotsAnimationToolkit.Editor
             {
                 cutoutNameLabel.text = "None";
                 inspector.ShowCutout(null, 0, 0, string.Empty, canvas.IsAllFramesGhostVisible);
+                cutsController.RefreshViews();
                 UpdateStatus();
                 return;
             }
@@ -620,6 +656,8 @@ namespace DotsAnimationToolkit.Editor
             areaBadge.text = areaPercent + "% of quad";
 
             RefreshInspector();
+            inspector.SetUnionShapeCardsVisible(!cutsController.IsCutsModeActive);
+            cutsController.RefreshViews();
             UpdateStatus();
         }
 
@@ -651,6 +689,16 @@ namespace DotsAnimationToolkit.Editor
             {
                 SetStatus("Pick a flipbook or an image on the left.", ToolkitStatusTone.Neutral);
                 return;
+            }
+
+            if (cutsController.IsCutsModeActive)
+            {
+                string problemSummary = cutsController.ProblemSummary();
+                if (!string.IsNullOrEmpty(problemSummary))
+                {
+                    SetStatus(problemSummary, ToolkitStatusTone.Error);
+                    return;
+                }
             }
 
             if (PolygonTriangulator.IsSelfIntersecting(workingCopy.outlinePixels))
@@ -705,6 +753,7 @@ namespace DotsAnimationToolkit.Editor
                 return;
             }
 
+            cutsController.OnUndoRedo();
             PushWorkingCopyIntoCanvas();
             RecomputeOverhangs();
             MarkEdited();
@@ -718,13 +767,22 @@ namespace DotsAnimationToolkit.Editor
                 return;
             }
 
-            workingCopy.originPixels = canvas.OriginPixels;
-            workingCopy.rotationDegrees = canvas.RotationDegrees;
-            workingCopy.artPositionWorld = canvas.ArtPositionWorld;
-            workingCopy.pixelsPerUnit = canvas.PixelsPerUnit;
-            workingCopy.referenceRectWorld = canvas.ReferenceRectWorld;
-            MarkEdited();
-            canvas.IsOutlineInvalid = PolygonTriangulator.IsSelfIntersecting(workingCopy.outlinePixels);
+            if (cutsController.IsCutsModeActive)
+            {
+                cutsController.OnCanvasShapeChanged();
+                MarkEdited();
+            }
+            else
+            {
+                workingCopy.originPixels = canvas.OriginPixels;
+                workingCopy.rotationDegrees = canvas.RotationDegrees;
+                workingCopy.artPositionWorld = canvas.ArtPositionWorld;
+                workingCopy.pixelsPerUnit = canvas.PixelsPerUnit;
+                workingCopy.referenceRectWorld = canvas.ReferenceRectWorld;
+                MarkEdited();
+                canvas.IsOutlineInvalid = PolygonTriangulator.IsSelfIntersecting(workingCopy.outlinePixels);
+            }
+
             sheetOverlay.Refresh();
             RefreshAll();
         }
@@ -831,6 +889,7 @@ namespace DotsAnimationToolkit.Editor
             canvas.SetFrameTexture(FrameTextureAt(frameIndex));
             bonesOverlay.SetFrameTexture(FrameTextureAt(frameIndex), FrameSourceUvRect(frameIndex));
             canvas.SetFrameSourceUvRect(FrameSourceUvRect(frameIndex));
+            cutsController.SetSelectedSlice(frameIndex);
             RefreshInspector();
         }
 
@@ -845,6 +904,7 @@ namespace DotsAnimationToolkit.Editor
             canvas.SetFrameTexture(FrameTextureAt(frameIndex));
             bonesOverlay.SetFrameTexture(FrameTextureAt(frameIndex), FrameSourceUvRect(frameIndex));
             canvas.SetFrameSourceUvRect(FrameSourceUvRect(frameIndex));
+            cutsController.SetSelectedSlice(frameIndex);
             RefreshInspector();
         }
 
