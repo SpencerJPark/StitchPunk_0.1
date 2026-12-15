@@ -163,6 +163,8 @@ public partial struct PersistentLoadSystem : ISystem
             // Mirror UnitSpawnerSystem's spawn setup so parts + AI initialize.
             ecb.SetComponentEnabled<NewlySpawned>(body, true);
             ecb.SetComponentEnabled<ActionRequest>(body, true);
+            // Saved bodies are player minions; PlayerUnitBrain is not persisted, so spawn init sets the minion bits again.
+            ecb.AddComponent<SpawnAsPlayerMinion>(body);
         }
 
         ecb.Playback(entityManager);

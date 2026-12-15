@@ -24,6 +24,7 @@ public partial struct SpawnStateInitSystem : ISystem
     private ComponentLookup<FlowFieldFollower> _flowFieldLookup;
     private ComponentLookup<HordeMembership>   _hordeLookup;
     private ComponentLookup<UtilityBrain>    _utilityBrainV2Lookup;
+    private ComponentLookup<PlayerUnitBrain>   _playerUnitBrainLookup;
     private ComponentLookup<Movement>          _movementLookup;
     private ComponentLookup<Gravity>           _gravityLookup;
     private ComponentLookup<AnimationCommandPending> _animationCommandPendingLookup;
@@ -51,6 +52,7 @@ public partial struct SpawnStateInitSystem : ISystem
         _flowFieldLookup       = state.GetComponentLookup<FlowFieldFollower>(false);
         _hordeLookup           = state.GetComponentLookup<HordeMembership>(false);
         _utilityBrainV2Lookup  = state.GetComponentLookup<UtilityBrain>(false);
+        _playerUnitBrainLookup = state.GetComponentLookup<PlayerUnitBrain>(false);
         _movementLookup        = state.GetComponentLookup<Movement>(false);
         _gravityLookup         = state.GetComponentLookup<Gravity>(false);
         _animationCommandPendingLookup = state.GetComponentLookup<AnimationCommandPending>(false);
@@ -83,6 +85,7 @@ public partial struct SpawnStateInitSystem : ISystem
         _flowFieldLookup.Update(ref state);
         _hordeLookup.Update(ref state);
         _utilityBrainV2Lookup.Update(ref state);
+        _playerUnitBrainLookup.Update(ref state);
         _movementLookup.Update(ref state);
         _gravityLookup.Update(ref state);
         _animationCommandPendingLookup.Update(ref state);
@@ -136,6 +139,10 @@ public partial struct SpawnStateInitSystem : ISystem
 
             if (_utilityBrainV2Lookup.HasComponent(entity))
                 _utilityBrainV2Lookup.SetComponentEnabled(entity, true);
+            // A pooled ex-minion comes back as whatever spawned it; PlayerMinionSpawnInitSystem and
+            // MinionRestoreApplySystem switch it back on for a player minion (PlayerMinionBrainRuleSystem keys off it).
+            if (_playerUnitBrainLookup.HasComponent(entity))
+                _playerUnitBrainLookup.SetComponentEnabled(entity, false);
 
             // Death disables Movement and Gravity; a reclaimed unit must move and fall again.
             if (_movementLookup.HasComponent(entity))
