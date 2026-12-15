@@ -242,6 +242,9 @@ present-but-disabled, keeps `in/ref UtilityBrain` readable): `BehaviorExecutionS
   zombie to its task while it is hit; with no order, or on Follow/Hold, it turns and fights its attacker (Follow/Hold
   then leash it back to the anchor). Move orders hold through `activePriority = int.MaxValue`; gather holds through an
   explicit `MinionGatherOrder.phase != None` skip, because between gather steps no order option is live.
+- **Gather on trees (OS-D30):** `MinionGatherSystem` chops a `TreeFelling` node instead of taking a load, waits by it while it
+  topples, and `FindReplacementNode` prefers any loose log (`LogPiece`) over a tree, so a felled tree is cleared before the
+  loop moves on. A log is taken whole (`MinionGatherOrder.carriedLog`); a cancelled order or death drops it (LogCarrySystem).
 - *Limitation:* `MotivationChangeRequest` is not drained for minions (system stays UtilityBrain-gated);
   benign for zero-decay zombies, cleared on death.
 - **Cutscene = a third gate, `CutsceneActor`** (`CutsceneSystemGroup`, [[Contracts]]): while it is

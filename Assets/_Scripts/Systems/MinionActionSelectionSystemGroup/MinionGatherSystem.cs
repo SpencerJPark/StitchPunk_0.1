@@ -308,12 +308,8 @@ public partial struct MinionGatherJob : IJobEntity
         TreeFelling treeFelling = treeFellingLookup[tree];
         ResourceNode treeNode = resourceNodeLookup[tree];
         float chopWoodPerSecond = math.max(treeNode.loadPerTrip, 1) / math.max(treeNode.harvestSeconds, 0.01f);
-        if (!TreeFellingRules.AddChopAndStartToppleWhenChoppedThrough(
-                ref treeFelling, ref treeNode, chopWoodPerSecond * deltaTime, treePosition, chopperPosition))
-        {
-            treeFellingLookup[tree] = treeFelling;
-            return;
-        }
+        TreeFellingRules.AddChopAndStartToppleWhenChoppedThrough(
+            ref treeFelling, ref treeNode, chopWoodPerSecond * deltaTime, treePosition, chopperPosition);
         treeFellingLookup[tree] = treeFelling;
         resourceNodeLookup[tree] = treeNode;
     }

@@ -456,6 +456,17 @@ Design and as-built notes: [[Caravan_System]] (§12). The caravan **is** a works
   `Gathering.PLAYER_HARVEST_SECONDS` straight to the ledger. Gamepad Y is Tap=Interact, so hold-to-harvest is keyboard E only.
 - **Emptied nodes:** destroyed unless `HarvestableNodeKey` (terrain stump) or `KeepWhenEmptied` (smelter) — same rule in
   `MinionGatherSystem`. A minion job is a body haul only when the node has **no** `ResourceNode`; graves are `ResourceNode` Corpse.
+- **Trees fell into logs (OWS2c, OS-D30):** `TreeFellingAuthoring` (Tree.prefab, needs `ResourceNodeAuthoring`) bakes `TreeFelling`.
+  Chop progress is in wood units at the node's old rate (zombie `loadPerTrip/harvestSeconds`, player `1/PLAYER_HARVEST_SECONDS`),
+  shared through `TreeFellingRules`; reaching `remaining` moves the wood into `woodForLogs`, sets `remaining` 0 (so the stump/ledger
+  path runs as before) and starts the topple away from the chopper. `TreeFellingSystem` (TerrainSystemGroup, after Restore, before
+  StumpPresentation) runs the 0.6 s clock, spawns 2-3 `Log.prefab` (seed = tree position) splitting the wood, settles a ledger-restored
+  stump as Felled (no logs) and resets a regrown tree. `HarvestedNodeStumpPresentationSystem` never step-shrinks a TreeFelling node:
+  its whole part tips about its base (`TreeFellingRules.ToppledMatrix`, written to LocalToWorld like the rest of that system) and
+  the stump shows from the chop. A log is a plain `ResourceNode` + `LogPiece`; picked up, `remaining` goes 0 so nothing else targets
+  it, and `LogCarrySystem` (MinionActionSelection, after Gather) holds it over the carrier or drops it with `woodAmount` restored.
+  ⚠ A delivered log must have `LogPiece.carrier` cleared before its ECB destroy, or LogCarrySystem refunds it that frame.
+  Logs are runtime entities and are not saved; a tree reloaded mid-topple comes back as a stump with no logs.
 - **Smelter:** `Smelter` hopper + the same entity's `ResourceNode` ScrapMetal as the output pile. `SmelterSystem`
   (BuildingsSystemGroup) converts 1 ore + 1 wood → 1 scrap per cycle and never touches the ledger; tending (E held) collects
   first, then loads from the ledger. Prefab pairs `ResourceNodeAuthoring` (amount 0) + `SmelterAuthoring` on one object.
