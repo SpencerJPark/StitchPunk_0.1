@@ -24,6 +24,8 @@ public class WorldAtmosphereDriver : MonoBehaviour
     }
 
     private static readonly int GroundExposureBoostId = Shader.PropertyToID("_TerrainGroundExposureBoost");
+    private static readonly int TerrainFocusPositionId = Shader.PropertyToID("_TerrainFocusPosition");
+    private static readonly int WindNoisePropertyId = Shader.PropertyToID("_StitchWindNoise");
     private const string DebugToggleName = "Atmosphere";
     private const float WeatherEasePerSecond = 0.4f;
     private const float RainBoxMetresAtGround = 70f;
@@ -34,6 +36,9 @@ public class WorldAtmosphereDriver : MonoBehaviour
     private const float RainParticlesPerSecondAtFullRain = 6500f;
     private const float RainWindMetresPerSecond = 12f;
     private const float DebugForcedBlendSeconds = 5f;
+    // Same fallback as StitchSteppedTime in StitchWeather.hlsl when no WeatherShaderBridge pushes _StitchWindNoise.
+    private const float FallbackWindFramesPerSecond = 3f;
+    private const int MaximumPendingThunderClaps = 4;
 
     [SerializeField] private TerrainLightingBridge lightingBridge;
     [SerializeField] private Material rainMaterial;
@@ -56,6 +61,18 @@ public class WorldAtmosphereDriver : MonoBehaviour
     public bool autoWeather = true;
     public Vector2 autoWeatherMinutesRange = new Vector2(5f, 12f);
 
+    [Header("Lightning bolt (sizes at ground zoom; scaled with the zoom like the rain box)")]
+    public float lightningStrikeRadiusMetres = 60f;
+    public float lightningCloudHeightMetres = 80f;
+    public float lightningCoreWidthMetres = 0.25f;
+    [Tooltip("The bolt stays drawn for this many of the wind's stepped frames (random between x and y, inclusive).")]
+    public Vector2Int lightningHoldSteppedFrames = new Vector2Int(2, 3);
+
+    [Header("Thunder (optional: with no clip nothing plays)")]
+    public AudioClip thunderClip;
+    public float thunderFullVolumeWithinMetres = 40f;
+    public float thunderSilentBeyondMetres = 1200f;
+
     [Header("Debug override")]
     public bool useManualTimeOfDay;
     [Range(0f, 1f)] public float manualTimeOfDay01 = 0.7f;
@@ -65,6 +82,11 @@ public class WorldAtmosphereDriver : MonoBehaviour
     private float secondsUntilSecondFlash = -1f;
     private float secondsUntilWeatherChange;
     private ParticleSystem rain;
+    private float lastRainSteppedTimeSeconds = -1f;
+    private LightningBoltRenderer lightningBolt;
+    private AudioSource thunderSource;
+    private readonly float[] pendingThunderSecondsLeft = new float[MaximumPendingThunderClaps];
+    private readonly float[] pendingThunderVolumes = new float[MaximumPendingThunderClaps];
     private Camera cachedCamera;
     private World cachedWorld;
     private EntityQuery clockQuery;
@@ -77,6 +99,11 @@ public class WorldAtmosphereDriver : MonoBehaviour
         blendedLook = LookFor(weather);
         secondsUntilWeatherChange = RollWeatherChangeSeconds();
         CreateRain();
+        CreateLightningBolt();
+        for (int clapIndex = 0; clapIndex < MaximumPendingThunderClaps; clapIndex++)
+        {
+            pendingThunderSecondsLeft[clapIndex] = -1f;
+        }
     }
 
     private void OnDisable()
@@ -105,6 +132,7 @@ public class WorldAtmosphereDriver : MonoBehaviour
         }
 
         TickLightning(targetLook);
+        TickPendingThunder();
         ApplyLighting(ReadTimeOfDay01());
         UpdateRain(rainWindVelocityAtGround);
     }
@@ -241,6 +269,7 @@ public class WorldAtmosphereDriver : MonoBehaviour
         if (secondsUntilLightning <= 0f)
         {
             lightingBridge.TriggerLightning(UnityEngine.Random.Range(1.1f, 1.7f), 0.25f);
+            StrikeBoltAndQueueThunder();
             secondsUntilSecondFlash = UnityEngine.Random.Range(0.12f, 0.25f);
             secondsUntilLightning = UnityEngine.Random.Range(targetLook.lightningMinSeconds, targetLook.lightningMaxSeconds);
         }
@@ -252,6 +281,100 @@ public class WorldAtmosphereDriver : MonoBehaviour
                 lightingBridge.TriggerLightning(UnityEngine.Random.Range(0.6f, 1.1f), 0.2f);
             }
         }
+    }
+
+    private void CreateLightningBolt()
+    {
+        GameObject boltObject = new GameObject("LightningBolt");
+        boltObject.transform.SetParent(transform, false);
+        lightningBolt = boltObject.AddComponent<LightningBoltRenderer>();
+    }
+
+    // Called on the first flash of each strike so the drawn bolt and the flash always coincide.
+    private void StrikeBoltAndQueueThunder()
+    {
+        float zoomScale = RainZoomScale();
+        Vector3 focusPosition = ReadFocusPosition();
+        Vector3 strikePoint = LightningStrikeMath.StrikePointAroundFocus(focusPosition, lightningStrikeRadiusMetres * zoomScale,
+            UnityEngine.Random.value, UnityEngine.Random.value);
+
+        if (lightningBolt != null)
+        {
+            int holdFrames = UnityEngine.Random.Range(lightningHoldSteppedFrames.x, lightningHoldSteppedFrames.y + 1);
+            float holdSeconds = Mathf.Max(1, holdFrames) / ReadWindFramesPerSecond();
+            lightningBolt.Strike(strikePoint, lightningCloudHeightMetres * zoomScale, lightningCoreWidthMetres * zoomScale, holdSeconds);
+        }
+        QueueThunder(Vector3.Distance(focusPosition, strikePoint));
+    }
+
+    // Heard from the view focus, not the camera: the camera's height is a zoom artefact and would delay even an overhead strike.
+    private void QueueThunder(float distanceMetres)
+    {
+        if (thunderClip == null)
+        {
+            return;
+        }
+        float volume01 = LightningStrikeMath.ThunderVolume01(distanceMetres, thunderFullVolumeWithinMetres, thunderSilentBeyondMetres);
+        if (volume01 <= 0f)
+        {
+            return;
+        }
+        for (int clapIndex = 0; clapIndex < MaximumPendingThunderClaps; clapIndex++)
+        {
+            if (pendingThunderSecondsLeft[clapIndex] < 0f)
+            {
+                pendingThunderSecondsLeft[clapIndex] = LightningStrikeMath.ThunderDelaySeconds(distanceMetres);
+                pendingThunderVolumes[clapIndex] = volume01;
+                return;
+            }
+        }
+    }
+
+    private void TickPendingThunder()
+    {
+        float delta = Time.unscaledDeltaTime;
+        for (int clapIndex = 0; clapIndex < MaximumPendingThunderClaps; clapIndex++)
+        {
+            if (pendingThunderSecondsLeft[clapIndex] < 0f)
+            {
+                continue;
+            }
+            pendingThunderSecondsLeft[clapIndex] -= delta;
+            if (pendingThunderSecondsLeft[clapIndex] < 0f && thunderClip != null)
+            {
+                EnsureThunderSource().PlayOneShot(thunderClip, pendingThunderVolumes[clapIndex]);
+            }
+        }
+    }
+
+    private AudioSource EnsureThunderSource()
+    {
+        if (thunderSource == null)
+        {
+            GameObject thunderObject = new GameObject("Thunder");
+            thunderObject.transform.SetParent(transform, false);
+            thunderSource = thunderObject.AddComponent<AudioSource>();
+            thunderSource.playOnAwake = false;
+            thunderSource.spatialBlend = 0f;
+        }
+        return thunderSource;
+    }
+
+    private static float ReadWindFramesPerSecond()
+    {
+        float framesPerSecond = Shader.GetGlobalVector(WindNoisePropertyId).z;
+        return framesPerSecond > 0f ? framesPerSecond : FallbackWindFramesPerSecond;
+    }
+
+    private static float RainZoomScale()
+    {
+        return Mathf.Lerp(RainBoxMetresAtGround, RainBoxMetresZoomedOut, StrategicZoomState.Mix01) / RainBoxMetresAtGround;
+    }
+
+    private Vector3 ReadFocusPosition()
+    {
+        Vector4 focus = Shader.GetGlobalVector(TerrainFocusPositionId);
+        return focus.sqrMagnitude > 0f ? new Vector3(focus.x, focus.y, focus.z) : transform.position;
     }
 
     private void CreateRain()
@@ -296,12 +419,11 @@ public class WorldAtmosphereDriver : MonoBehaviour
             return;
         }
         float zoom = StrategicZoomState.Mix01;
-        float boxMetres = Mathf.Lerp(RainBoxMetresAtGround, RainBoxMetresZoomedOut, zoom);
-        float scale = boxMetres / RainBoxMetresAtGround;
+        float scale = RainZoomScale();
+        float boxMetres = RainBoxMetresAtGround * scale;
         float rate = Mathf.Min(blendedLook.rainParticlesPerSecond * Mathf.Sqrt(scale), RainMaximumPerSecond);
 
-        Vector4 focus = Shader.GetGlobalVector("_TerrainFocusPosition");
-        Vector3 focusPosition = focus.sqrMagnitude > 0f ? new Vector3(focus.x, focus.y, focus.z) : transform.position;
+        Vector3 focusPosition = ReadFocusPosition();
         float fallMetres = RainFallMetresPerSecond * scale * 0.5f;
         Vector3 horizontalVelocity = windVelocityAtGround * scale;
         // Start the drops upwind so the slanted streaks land centred on the focus.
@@ -316,16 +438,36 @@ public class WorldAtmosphereDriver : MonoBehaviour
         ParticleSystem.MainModule main = rain.main;
         main.startSize = Mathf.Lerp(0.03f, 0.16f, zoom);
         ParticleSystem.EmissionModule emission = rain.emission;
-        emission.rateOverTime = rate;
+        // A zero rate replaces StopEmitting: the drops already falling finish on the stepped clock.
+        bool raining = rate > 1f;
+        emission.rateOverTime = raining ? rate : 0f;
+        StepRainOnWindFrames(raining);
+    }
 
-        if (rate > 1f && !rain.isPlaying)
+    // The grass moves on the wind's stepped frames (_StitchWindNoise.z); the rain advances on the same clock instead of every frame.
+    // Simulate pauses the system, so it never also updates on its own between steps.
+    private void StepRainOnWindFrames(bool raining)
+    {
+        float framesPerSecond = ReadWindFramesPerSecond();
+        float steppedTimeSeconds = Mathf.Floor(Time.time * framesPerSecond) / framesPerSecond;
+        float stepSeconds = steppedTimeSeconds - lastRainSteppedTimeSeconds;
+        bool firstStepOrClockWentBack = lastRainSteppedTimeSeconds < 0f || stepSeconds < 0f;
+        if (!firstStepOrClockWentBack && stepSeconds <= 0f)
         {
-            rain.Play();
+            return;
         }
-        else if (rate <= 1f && rain.isPlaying)
+        lastRainSteppedTimeSeconds = steppedTimeSeconds;
+        if (firstStepOrClockWentBack || (!raining && rain.particleCount == 0))
         {
-            rain.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            return;
         }
+        // CreateRain leaves the system stopped; Play right before Simulate (same call, so no smooth frame slips in) starts emission once.
+        if (raining && !rain.isEmitting)
+        {
+            rain.Play(true);
+        }
+        // After a hitch nothing older than one lifetime would still be alive, so a longer step only costs time.
+        rain.Simulate(Mathf.Min(stepSeconds, RainLifetimeSeconds), true, false, false);
     }
 
     private void OnGUI()

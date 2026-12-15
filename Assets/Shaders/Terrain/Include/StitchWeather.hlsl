@@ -17,15 +17,15 @@
 #ifndef STITCH_WEATHER_INCLUDED
 #define STITCH_WEATHER_INCLUDED
 
+// _StitchWetness and StitchWetAlbedo.
+#include "StitchWetness.hlsl"
+
 // Globals, outside any CBUFFER; set by C# via Shader.SetGlobalVector.
 // xy = wind direction on XZ (zero length -> (1,0)), z = strength 0..1, w = gustiness 0..1.
 float4 _StitchWind;
 // x = metres per noise cell (<=0 -> 12), y = scroll speed m/s (<=0 -> 3),
 // z = wind frames per second (<=0 -> 3), w unused.
 float4 _StitchWindNoise;
-// x = ground wetness 0 dry .. 1 soaked (WeatherState.wetness01), yzw unused. Pushed by WeatherShaderBridge;
-// Weather_System.md Phase 2 shaders read it, nothing does yet.
-float4 _StitchWetness;
 // Trample window: xy = window origin (min corner, world XZ), z = window size in metres,
 // w = 1 when a field is bound, else 0.
 float4 _StitchTrampleWindow;

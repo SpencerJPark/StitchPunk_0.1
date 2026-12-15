@@ -147,7 +147,7 @@ Shader "Painted/EdgeTuft"
                 float3 cardNormalWS = normalize(IN.normalWS) * (isFrontFace ? 1 : -1);
                 float3 normalWS = normalize(lerp(cardNormalWS, float3(0, 1, 0), 0.5));
 
-                float3 albedo = texel.rgb * _Tint.rgb;
+                float3 albedo = StitchWetAlbedo(texel.rgb * _Tint.rgb, 0.0);
 
                 float3 lighting;
                 PaintedLighting_float(IN.positionWS, normalWS, GetNormalizedScreenSpaceUV(IN.positionCS), _AmbientTint.rgb,

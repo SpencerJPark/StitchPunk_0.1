@@ -16,6 +16,11 @@ public class WeatherShaderBridge : MonoBehaviour
     public float windNoiseScrollMetresPerSecond = 3f;
     public float windFramesPerSecond = 3f;
 
+    [Header("Wet ground (strength at full wetness; _StitchWetness yzw)")]
+    [Range(0f, 1f)] public float wetGroundDarkening = 0.25f;
+    [Range(0f, 1f)] public float wetRoadDarkening = 0.35f;
+    [Range(0f, 1f)] public float wetDesaturation = 0.15f;
+
     [Header("Fallback when no WeatherState singleton exists")]
     public float defaultWindDirectionDegrees = 20f;
     [Range(0f, 1f)] public float defaultWindStrength = 0.35f;
@@ -84,7 +89,7 @@ public class WeatherShaderBridge : MonoBehaviour
 
         Shader.SetGlobalVector(WindPropertyId, new Vector4(normalisedDirection.x, normalisedDirection.y, windStrength, gustiness));
         Shader.SetGlobalVector(WindNoisePropertyId, new Vector4(windNoiseMetresPerCell, windNoiseScrollMetresPerSecond, windFramesPerSecond, 0f));
-        Shader.SetGlobalVector(WetnessPropertyId, new Vector4(wetness01, 0f, 0f, 0f));
+        Shader.SetGlobalVector(WetnessPropertyId, new Vector4(wetness01, wetGroundDarkening, wetRoadDarkening, wetDesaturation));
         TerrainGradeApplier.WeatherCloudScale = new Vector2(cloudScale.x, cloudScale.y);
     }
 
