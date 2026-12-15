@@ -1,9 +1,10 @@
 using Unity.Entities;
 using UnityEngine;
 
-// Copies the clock and the trade board into the Player snapshot components just before PersistentSaveSystem serializes them
+// Copies the clock and the trade board into the GameData snapshot components just before PersistentSaveSystem serializes them
 // (the ResourceSaveSyncSystem pattern). Only on a save request: the board buffers are not worth copying every frame.
-// Not Burst-compiled: it adds components to the Player and logs a warning on overflow.
+// The snapshots ride on GameData, not the Player: the Player's chunk cannot fit them (Gotchas, "save mirrors").
+// Not Burst-compiled: it adds components to GameData and logs a warning on overflow.
 [UpdateInGroup(typeof(SaveSystemGroup))]
 [UpdateAfter(typeof(AutoSaveTimerSystem))]
 [UpdateBefore(typeof(PersistentSaveSystem))]
@@ -20,15 +21,14 @@ public partial struct TradeSaveSyncSystem : ISystem
     public void OnUpdate(ref SystemState state)
     {
         EntityManager entityManager = state.EntityManager;
-        Entity playerEntity = SystemAPI.GetSingletonEntity<Player>();
-
-        // The load side can only restore into components the Player already has, so they must exist from the first frame.
-        if (!entityManager.HasComponent<WorldClockSnapshot>(playerEntity))
-            entityManager.AddComponent<WorldClockSnapshot>(playerEntity);
-        if (!entityManager.HasComponent<TradeBoardSnapshot>(playerEntity))
-            entityManager.AddComponent<TradeBoardSnapshot>(playerEntity);
-
         Entity gameDataEntity = SystemAPI.GetSingletonEntity<GameDataTag>();
+
+        // The load side can only restore into components GameData already has, so they must exist from the first frame.
+        if (!entityManager.HasComponent<WorldClockSnapshot>(gameDataEntity))
+            entityManager.AddComponent<WorldClockSnapshot>(gameDataEntity);
+        if (!entityManager.HasComponent<TradeBoardSnapshot>(gameDataEntity))
+            entityManager.AddComponent<TradeBoardSnapshot>(gameDataEntity);
+
         if (!entityManager.IsComponentEnabled<SaveRequest>(gameDataEntity))
             return;
 
@@ -36,7 +36,7 @@ public partial struct TradeSaveSyncSystem : ISystem
         Entity boardEntity = SystemAPI.GetSingletonEntity<TradeBoard>();
 
         WorldClock clock = SystemAPI.GetComponent<WorldClock>(clockEntity);
-        entityManager.SetComponentData(playerEntity, new WorldClockSnapshot
+        entityManager.SetComponentData(gameDataEntity, new WorldClockSnapshot
         {
             hasData = 1,
             timeOfDay01 = clock.timeOfDay01,
@@ -71,6 +71,6 @@ public partial struct TradeSaveSyncSystem : ISystem
             boardSnapshot.relationships.Add(relationships[relationshipIndex]);
         }
 
-        entityManager.SetComponentData(playerEntity, boardSnapshot);
+        entityManager.SetComponentData(gameDataEntity, boardSnapshot);
     }
 }

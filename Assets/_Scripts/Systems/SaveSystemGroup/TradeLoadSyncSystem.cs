@@ -1,6 +1,6 @@
 using Unity.Entities;
 
-// After PersistentLoadSystem has patched the Player snapshots from the file, writes them back into the live clock and trade
+// After PersistentLoadSystem has patched the GameData snapshots from the file, writes them back into the live clock and trade
 // board. hasData is the "something to apply" flag: a save sets it (snapshot equals live, so nothing changes) and so does a
 // load (snapshot differs). Not Burst-compiled, like its save twin.
 [UpdateInGroup(typeof(SaveSystemGroup))]
@@ -9,7 +9,7 @@ public partial struct TradeLoadSyncSystem : ISystem
 {
     public void OnCreate(ref SystemState state)
     {
-        state.RequireForUpdate<Player>();
+        state.RequireForUpdate<GameDataTag>();
         state.RequireForUpdate<TradeBoard>();
         state.RequireForUpdate<WorldClock>();
     }
@@ -17,19 +17,19 @@ public partial struct TradeLoadSyncSystem : ISystem
     public void OnUpdate(ref SystemState state)
     {
         EntityManager entityManager = state.EntityManager;
-        Entity playerEntity = SystemAPI.GetSingletonEntity<Player>();
-        if (!entityManager.HasComponent<WorldClockSnapshot>(playerEntity) || !entityManager.HasComponent<TradeBoardSnapshot>(playerEntity))
+        Entity gameDataEntity = SystemAPI.GetSingletonEntity<GameDataTag>();
+        if (!entityManager.HasComponent<WorldClockSnapshot>(gameDataEntity) || !entityManager.HasComponent<TradeBoardSnapshot>(gameDataEntity))
             return;
 
-        WorldClockSnapshot clockSnapshot = entityManager.GetComponentData<WorldClockSnapshot>(playerEntity);
-        TradeBoardSnapshot boardSnapshot = entityManager.GetComponentData<TradeBoardSnapshot>(playerEntity);
+        WorldClockSnapshot clockSnapshot = entityManager.GetComponentData<WorldClockSnapshot>(gameDataEntity);
+        TradeBoardSnapshot boardSnapshot = entityManager.GetComponentData<TradeBoardSnapshot>(gameDataEntity);
         if (clockSnapshot.hasData == 0 && boardSnapshot.hasData == 0)
             return;
 
         clockSnapshot.hasData = 0;
         boardSnapshot.hasData = 0;
-        entityManager.SetComponentData(playerEntity, clockSnapshot);
-        entityManager.SetComponentData(playerEntity, boardSnapshot);
+        entityManager.SetComponentData(gameDataEntity, clockSnapshot);
+        entityManager.SetComponentData(gameDataEntity, boardSnapshot);
 
         Entity clockEntity = SystemAPI.GetSingletonEntity<WorldClock>();
         Entity boardEntity = SystemAPI.GetSingletonEntity<TradeBoard>();

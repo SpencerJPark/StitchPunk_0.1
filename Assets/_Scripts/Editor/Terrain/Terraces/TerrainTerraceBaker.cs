@@ -36,7 +36,7 @@ public static class TerrainTerraceBaker
 
     private static void OnTerraceChanged(Vector2Int tileCoordinate)
     {
-        if (TerrainRebakeGate.SecondsSinceLastLoadEvent < 30.0) Debug.Log("[TerrainRebake] startup event: terrace tile " + tileCoordinate);
+        if (TerrainRebakeGate.ShouldLogStartupEvent) Debug.Log("[TerrainRebake] startup event: terrace tile " + tileCoordinate);
         pendingTiles.Add(tileCoordinate);
         lastEventTime = EditorApplication.timeSinceStartup;
         if (!updateHooked)

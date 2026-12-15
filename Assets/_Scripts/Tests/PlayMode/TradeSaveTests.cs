@@ -8,7 +8,6 @@ namespace StitchPunk.Tests.PlayMode
     {
         private World testWorld;
         private EntityManager entityManager;
-        private Entity playerEntity;
         private Entity gameDataEntity;
         private Entity clockEntity;
         private Entity boardEntity;
@@ -19,7 +18,7 @@ namespace StitchPunk.Tests.PlayMode
             testWorld = new World("TradeSaveTests");
             entityManager = testWorld.EntityManager;
 
-            playerEntity = entityManager.CreateEntity(typeof(Player));
+            entityManager.CreateEntity(typeof(Player));   // TradeSaveSyncSystem requires one
             gameDataEntity = entityManager.CreateEntity(typeof(GameDataTag), typeof(SaveRequest));
             clockEntity = entityManager.CreateEntity(typeof(WorldClock));
             entityManager.SetComponentData(clockEntity, new WorldClock { weekNumber = 2, dayOfWeek = 3, timeOfDay01 = 0.4f });
@@ -64,20 +63,40 @@ namespace StitchPunk.Tests.PlayMode
         public void TheSnapshotsSurviveTheGenericSaveEncoder()
         {
             RunSave();
-            TradeBoardSnapshot saved = entityManager.GetComponentData<TradeBoardSnapshot>(playerEntity);
-            EntityRecord record = SaveSerialization.WriteEntity(entityManager, playerEntity, SaveRoles.Player);
+            TradeBoardSnapshot saved = entityManager.GetComponentData<TradeBoardSnapshot>(gameDataEntity);
+            EntityRecord record = SaveSerialization.WriteEntity(entityManager, gameDataEntity, SaveRoles.GameData);
 
-            Entity freshPlayer = entityManager.CreateEntity(typeof(WorldClockSnapshot), typeof(TradeBoardSnapshot));
-            SaveSerialization.ApplyEntity(entityManager, freshPlayer, record);
+            Entity freshGameData = entityManager.CreateEntity(typeof(WorldClockSnapshot), typeof(TradeBoardSnapshot));
+            SaveSerialization.ApplyEntity(entityManager, freshGameData, record);
 
-            TradeBoardSnapshot restored = entityManager.GetComponentData<TradeBoardSnapshot>(freshPlayer);
+            TradeBoardSnapshot restored = entityManager.GetComponentData<TradeBoardSnapshot>(freshGameData);
             Assert.AreEqual(saved.orders.Length, restored.orders.Length);
             Assert.AreEqual(2, restored.orders.Length);
             Assert.AreEqual(201, restored.orders[0].orderId);
             Assert.AreEqual(TradeOrderState.Accepted, restored.orders[0].state);
             Assert.AreEqual(40, restored.relationships[0].reputation);
             Assert.AreEqual(777u, restored.worldSeed);
-            Assert.AreEqual(2, entityManager.GetComponentData<WorldClockSnapshot>(freshPlayer).weekNumber);
+            Assert.AreEqual(2, entityManager.GetComponentData<WorldClockSnapshot>(freshGameData).weekNumber);
+        }
+
+        [Test]
+        public void ASaveFromBeforeTheMove_RestoresThePlayerHostedSnapshotsOntoGameData()
+        {
+            RunSave();
+            Entity legacyPlayer = entityManager.CreateEntity(typeof(WorldClockSnapshot), typeof(TradeBoardSnapshot));
+            entityManager.SetComponentData(legacyPlayer, entityManager.GetComponentData<WorldClockSnapshot>(gameDataEntity));
+            entityManager.SetComponentData(legacyPlayer, entityManager.GetComponentData<TradeBoardSnapshot>(gameDataEntity));
+            EntityRecord legacyPlayerRecord = SaveSerialization.WriteEntity(entityManager, legacyPlayer, SaveRoles.Player);
+            entityManager.SetComponentData(gameDataEntity, default(WorldClockSnapshot));
+            entityManager.SetComponentData(gameDataEntity, default(TradeBoardSnapshot));
+
+            LegacyPlayerHostedSnapshots.ApplyToGameData(entityManager, gameDataEntity, legacyPlayerRecord);
+
+            TradeBoardSnapshot restored = entityManager.GetComponentData<TradeBoardSnapshot>(gameDataEntity);
+            Assert.AreEqual(1, restored.hasData);
+            Assert.AreEqual(2, restored.orders.Length);
+            Assert.AreEqual(777u, restored.worldSeed);
+            Assert.AreEqual(2, entityManager.GetComponentData<WorldClockSnapshot>(gameDataEntity).weekNumber);
         }
 
         [Test]
@@ -88,12 +107,12 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(0, entityManager.GetBuffer<PendingPigeon>(boardEntity).Length, "A save frame restores nothing, so it sends no pigeon.");
 
             // Now the session is replaced by the file: the live state is something else, the snapshot is what was loaded.
-            WorldClockSnapshot clockSnapshot = entityManager.GetComponentData<WorldClockSnapshot>(playerEntity);
-            TradeBoardSnapshot boardSnapshot = entityManager.GetComponentData<TradeBoardSnapshot>(playerEntity);
+            WorldClockSnapshot clockSnapshot = entityManager.GetComponentData<WorldClockSnapshot>(gameDataEntity);
+            TradeBoardSnapshot boardSnapshot = entityManager.GetComponentData<TradeBoardSnapshot>(gameDataEntity);
             clockSnapshot.hasData = 1;
             boardSnapshot.hasData = 1;
-            entityManager.SetComponentData(playerEntity, clockSnapshot);
-            entityManager.SetComponentData(playerEntity, boardSnapshot);
+            entityManager.SetComponentData(gameDataEntity, clockSnapshot);
+            entityManager.SetComponentData(gameDataEntity, boardSnapshot);
             WipeLiveState();
 
             RunLoad();
@@ -114,7 +133,7 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(1, relationship.ordersFailed);
 
             Assert.AreEqual(1, entityManager.GetBuffer<PendingPigeon>(boardEntity).Length, "Offer #202 is still unanswered, so the letter comes again.");
-            Assert.AreEqual(0, entityManager.GetComponentData<TradeBoardSnapshot>(playerEntity).hasData, "The snapshot is applied once.");
+            Assert.AreEqual(0, entityManager.GetComponentData<TradeBoardSnapshot>(gameDataEntity).hasData, "The snapshot is applied once.");
         }
     }
 }

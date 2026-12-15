@@ -18,6 +18,9 @@ public static class TerrainRebakeGate
     private const int PruneDestroyedKeysAboveCount = 256;
     private const string KillSwitchFilePath = "UserSettings/TerrainAutoRebake.off";
     private const string KillSwitchMenuPath = "Stitch Punk/Terrain/Dev/Auto Rebake On Edit";
+    private const string LogStartupEventsMenuPath = "Stitch Punk/Terrain/Dev/Log Startup Rebake Events";
+    private const string LogStartupEventsPrefKey = "TerrainEditor.LogStartupRebakeEvents";
+    private const double StartupEventWindowSeconds = 30.0;
 
     private static bool sceneOpeningInProgress;
     private static bool domainReloadInProgress;
@@ -47,6 +50,10 @@ public static class TerrainRebakeGate
     public static bool AutoRebakeKillSwitchEngaged => autoRebakeKillSwitchEngaged;
 
     public static double SecondsSinceLastLoadEvent => EditorApplication.timeSinceStartup - lastLoadEventEditorTime;
+
+    // Off by default: each of these logs carried a full stack trace, and a big world wrote thousands of them per scene open.
+    public static bool ShouldLogStartupEvent =>
+        EditorPrefs.GetBool(LogStartupEventsPrefKey, false) && SecondsSinceLastLoadEvent < StartupEventWindowSeconds;
 
     public static bool ShouldRaiseForValidate(MonoBehaviour component)
     {
@@ -197,6 +204,19 @@ public static class TerrainRebakeGate
         return true;
     }
 
+    [MenuItem(LogStartupEventsMenuPath)]
+    private static void ToggleLogStartupEvents()
+    {
+        EditorPrefs.SetBool(LogStartupEventsPrefKey, !EditorPrefs.GetBool(LogStartupEventsPrefKey, false));
+    }
+
+    [MenuItem(LogStartupEventsMenuPath, true)]
+    private static bool ValidateToggleLogStartupEvents()
+    {
+        Menu.SetChecked(LogStartupEventsMenuPath, EditorPrefs.GetBool(LogStartupEventsPrefKey, false));
+        return true;
+    }
+
     private sealed class SuppressionScope : IDisposable
     {
         private bool disposed;
@@ -225,6 +245,8 @@ public static class TerrainRebakeGate
     public static bool AutoRebakeKillSwitchEngaged => false;
 
     public static double SecondsSinceLastLoadEvent => double.MaxValue;
+
+    public static bool ShouldLogStartupEvent => false;
 
     public static bool ShouldRaiseForValidate(UnityEngine.MonoBehaviour component)
     {

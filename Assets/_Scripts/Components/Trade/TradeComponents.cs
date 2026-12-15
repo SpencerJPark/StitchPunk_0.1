@@ -129,7 +129,7 @@ public struct TradeToast : IComponentData
     public int amount;   // refused: units still missing; done: Currency paid
 }
 
-// Save mirrors, on the Player (its save identity), added at runtime by TradeSaveSyncSystem. The generic save copies IPersist
+// Save mirrors, on GameData, added at runtime by TradeSaveSyncSystem (saves before 2026-12-14 kept them on the Player). The generic save copies IPersist
 // components byte for byte, so they are flat unmanaged structs (no Entity), flags are bytes, and the board buffers ride in FixedLists.
 // hasData is 1 while a snapshot is waiting to be applied by TradeLoadSyncSystem.
 public struct WorldClockSnapshot : IComponentData, IPersist

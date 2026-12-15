@@ -1,6 +1,6 @@
 using Unity.Entities;
 
-// After PersistentLoadSystem patches the Player snapshot from the file, replaces the live harvested-node ledger with it.
+// After PersistentLoadSystem patches the GameData snapshot from the file, replaces the live harvested-node ledger with it.
 // A save also sets hasData (snapshot equals live), so an unchanged ledger is left alone. Not Burst-compiled, like its save twin.
 [UpdateInGroup(typeof(SaveSystemGroup))]
 [UpdateAfter(typeof(PersistentLoadSystem))]
@@ -8,22 +8,22 @@ public partial struct HarvestedNodeLoadSyncSystem : ISystem
 {
     public void OnCreate(ref SystemState state)
     {
-        state.RequireForUpdate<Player>();
+        state.RequireForUpdate<GameDataTag>();
         state.RequireForUpdate<HarvestedNodeLedger>();
     }
 
     public void OnUpdate(ref SystemState state)
     {
         EntityManager entityManager = state.EntityManager;
-        Entity playerEntity = SystemAPI.GetSingletonEntity<Player>();
-        if (!entityManager.HasComponent<HarvestedNodeLedgerSnapshot>(playerEntity))
+        Entity gameDataEntity = SystemAPI.GetSingletonEntity<GameDataTag>();
+        if (!entityManager.HasComponent<HarvestedNodeLedgerSnapshot>(gameDataEntity))
             return;
 
-        HarvestedNodeLedgerSnapshot snapshot = entityManager.GetComponentData<HarvestedNodeLedgerSnapshot>(playerEntity);
+        HarvestedNodeLedgerSnapshot snapshot = entityManager.GetComponentData<HarvestedNodeLedgerSnapshot>(gameDataEntity);
         if (snapshot.hasData == 0)
             return;
         snapshot.hasData = 0;
-        entityManager.SetComponentData(playerEntity, snapshot);
+        entityManager.SetComponentData(gameDataEntity, snapshot);
 
         Entity ledgerEntity = SystemAPI.GetSingletonEntity<HarvestedNodeLedger>();
         DynamicBuffer<HarvestedNodeLedgerEntry> ledger = SystemAPI.GetBuffer<HarvestedNodeLedgerEntry>(ledgerEntity);

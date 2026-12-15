@@ -17,6 +17,30 @@ using Unity.Transforms;
 [UpdateInGroup(typeof(PostBakingSystemGroup))]
 public partial struct CharacterRigBakingSystem : ISystem
 {
+    // Built in OnCreate: building a query in OnUpdate made Entities warn on every bake pass ("creates a query during OnUpdate").
+    private EntityQuery actorsWithMergedRigQuery;
+    private EntityQuery groupsWithoutRegionSlotsQuery;
+    private EntityQuery groupsWithoutSlotQuery;
+
+    public void OnCreate(ref SystemState state)
+    {
+        EntityQueryOptions options = EntityQueryOptions.IncludePrefab | EntityQueryOptions.IncludeDisabledEntities;
+        actorsWithMergedRigQuery = new EntityQueryBuilder(Allocator.Temp)
+            .WithAll<MergedRig>()
+            .WithOptions(options)
+            .Build(ref state);
+        groupsWithoutRegionSlotsQuery = new EntityQueryBuilder(Allocator.Temp)
+            .WithAll<MergedGroup, MergedGroupColourRegionAnchor>()
+            .WithNone<MergedGroupRegionDesignSlot>()
+            .WithOptions(options)
+            .Build(ref state);
+        groupsWithoutSlotQuery = new EntityQueryBuilder(Allocator.Temp)
+            .WithAll<MergedGroup, MergedGroupAnchorPiece>()
+            .WithNone<MergedGroupDesignSlot>()
+            .WithOptions(options)
+            .Build(ref state);
+    }
+
     public void OnUpdate(ref SystemState state)
     {
         foreach (DynamicBuffer<BodyPart> buffer in SystemAPI.Query<DynamicBuffer<BodyPart>>())
@@ -57,19 +81,14 @@ public partial struct CharacterRigBakingSystem : ISystem
             state.EntityManager.AddComponentData(groupEntity, new BaseParent { baseParentEntity = groupData[groupIndex].actor });
         }
 
-        StampDesignSlotOnMergedGroups(ref state);
-        StampRegionDesignSlotsOnMergedGroups(ref state);
-        BillboardMergedBodiesThatHangFromTheirActor(ref state);
+        StampDesignSlotOnMergedGroups(ref state, groupsWithoutSlotQuery);
+        StampRegionDesignSlotsOnMergedGroups(ref state, groupsWithoutRegionSlotsQuery);
+        BillboardMergedBodiesThatHangFromTheirActor(ref state, actorsWithMergedRigQuery);
     }
 
     // A body that hangs straight from its actor has no Visual object above it any more, so it faces the camera itself.
-    private static void BillboardMergedBodiesThatHangFromTheirActor(ref SystemState state)
+    private static void BillboardMergedBodiesThatHangFromTheirActor(ref SystemState state, EntityQuery actorsWithMergedRigQuery)
     {
-        EntityQueryOptions options = EntityQueryOptions.IncludePrefab | EntityQueryOptions.IncludeDisabledEntities;
-        EntityQuery actorsWithMergedRigQuery = new EntityQueryBuilder(Allocator.Temp)
-            .WithAll<MergedRig>()
-            .WithOptions(options)
-            .Build(ref state);
         NativeArray<Entity> actorEntities = actorsWithMergedRigQuery.ToEntityArray(Allocator.Temp);
         NativeArray<MergedRig> mergedRigs = actorsWithMergedRigQuery.ToComponentDataArray<MergedRig>(Allocator.Temp);
         for (int actorIndex = 0; actorIndex < actorEntities.Length; actorIndex++)
@@ -92,14 +111,8 @@ public partial struct CharacterRigBakingSystem : ISystem
     }
 
     // One design slot per colour region, read from the stripped piece the package names for that region.
-    private static void StampRegionDesignSlotsOnMergedGroups(ref SystemState state)
+    private static void StampRegionDesignSlotsOnMergedGroups(ref SystemState state, EntityQuery groupsWithoutRegionSlotsQuery)
     {
-        EntityQueryOptions options = EntityQueryOptions.IncludePrefab | EntityQueryOptions.IncludeDisabledEntities;
-        EntityQuery groupsWithoutRegionSlotsQuery = new EntityQueryBuilder(Allocator.Temp)
-            .WithAll<MergedGroup, MergedGroupColourRegionAnchor>()
-            .WithNone<MergedGroupRegionDesignSlot>()
-            .WithOptions(options)
-            .Build(ref state);
         if (groupsWithoutRegionSlotsQuery.IsEmptyIgnoreFilter)
             return;
 
@@ -132,14 +145,8 @@ public partial struct CharacterRigBakingSystem : ISystem
     }
 
     // The package names the stripped piece each group stands for; that piece still carries BodyPartInfo in the baking world.
-    private static void StampDesignSlotOnMergedGroups(ref SystemState state)
+    private static void StampDesignSlotOnMergedGroups(ref SystemState state, EntityQuery groupsWithoutSlotQuery)
     {
-        EntityQueryOptions options = EntityQueryOptions.IncludePrefab | EntityQueryOptions.IncludeDisabledEntities;
-        EntityQuery groupsWithoutSlotQuery = new EntityQueryBuilder(Allocator.Temp)
-            .WithAll<MergedGroup, MergedGroupAnchorPiece>()
-            .WithNone<MergedGroupDesignSlot>()
-            .WithOptions(options)
-            .Build(ref state);
         if (groupsWithoutSlotQuery.IsEmptyIgnoreFilter)
             return;
 

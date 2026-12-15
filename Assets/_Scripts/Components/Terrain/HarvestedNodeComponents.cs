@@ -17,7 +17,7 @@ public struct HarvestedNodeLedgerEntry : IBufferElementData
     public double harvestedAtWorldSeconds;
 }
 
-// The cut-tree ledger rides in the save on the Player, beside WorldClockSnapshot (its times are totalWorldSeconds).
+// The cut-tree ledger rides in the save on GameData, beside WorldClockSnapshot (its times are totalWorldSeconds).
 // hasData is 1 while a snapshot waits for HarvestedNodeLoadSyncSystem. About 250 entries fit; older cuts past that are dropped.
 public struct HarvestedNodeLedgerSnapshot : IComponentData, IPersist
 {

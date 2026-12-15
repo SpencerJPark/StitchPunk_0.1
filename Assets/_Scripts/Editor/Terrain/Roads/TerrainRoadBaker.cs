@@ -40,7 +40,7 @@ public static class TerrainRoadBaker
 
     private static void OnRoadChanged(TerrainRoad road)
     {
-        if (TerrainRebakeGate.SecondsSinceLastLoadEvent < 30.0) Debug.Log("[TerrainRebake] startup event: road " + (road != null ? road.name : "destroyed"));
+        if (TerrainRebakeGate.ShouldLogStartupEvent) Debug.Log("[TerrainRebake] startup event: road " + (road != null ? road.name : "destroyed"));
         Bounds previousBounds;
         if (lastBounds.TryGetValue(road, out previousBounds))
         {
@@ -63,7 +63,7 @@ public static class TerrainRoadBaker
 
     private static void OnRailChanged(TerrainRail rail)
     {
-        if (TerrainRebakeGate.SecondsSinceLastLoadEvent < 30.0) Debug.Log("[TerrainRebake] startup event: rail " + (rail != null ? rail.name : "destroyed"));
+        if (TerrainRebakeGate.ShouldLogStartupEvent) Debug.Log("[TerrainRebake] startup event: rail " + (rail != null ? rail.name : "destroyed"));
         Bounds previousBounds;
         if (lastRailBounds.TryGetValue(rail, out previousBounds))
         {

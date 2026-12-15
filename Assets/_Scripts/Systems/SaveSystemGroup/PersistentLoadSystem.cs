@@ -83,6 +83,7 @@ public partial struct PersistentLoadSystem : ISystem
             {
                 case SaveRoles.Player:
                     SaveSerialization.ApplyEntity(entityManager, playerEntity, record);
+                    LegacyPlayerHostedSnapshots.ApplyToGameData(entityManager, gameDataEntity, record);
                     break;
                 case SaveRoles.GameData:
                     SaveSerialization.ApplyEntity(entityManager, gameDataEntity, record);
@@ -176,4 +177,23 @@ public partial struct PersistentLoadSystem : ISystem
     }
 
     public void OnDestroy(ref SystemState state) { }
+}
+
+// Saves made before 2026-12-14 kept the clock, trade board and harvested-node snapshots on the Player. They now ride on
+// GameData because the Player's chunk could not hold them, so an old Player record is read for them here.
+public static class LegacyPlayerHostedSnapshots
+{
+    public static void ApplyToGameData(EntityManager entityManager, Entity gameDataEntity, EntityRecord playerRecord)
+    {
+        CopyWhenGameDataCarriesIt<WorldClockSnapshot>(entityManager, gameDataEntity, playerRecord);
+        CopyWhenGameDataCarriesIt<TradeBoardSnapshot>(entityManager, gameDataEntity, playerRecord);
+        CopyWhenGameDataCarriesIt<HarvestedNodeLedgerSnapshot>(entityManager, gameDataEntity, playerRecord);
+    }
+
+    private static void CopyWhenGameDataCarriesIt<TSnapshot>(EntityManager entityManager, Entity gameDataEntity, EntityRecord playerRecord)
+        where TSnapshot : unmanaged, IComponentData
+    {
+        if (entityManager.HasComponent<TSnapshot>(gameDataEntity) && SaveSerialization.TryReadComponent(playerRecord, out TSnapshot snapshot))
+            entityManager.SetComponentData(gameDataEntity, snapshot);
+    }
 }

@@ -1,8 +1,8 @@
 using Unity.Entities;
 using UnityEngine;
 
-// Copies the harvested-node ledger into the Player snapshot just before PersistentSaveSystem serializes it (TradeSaveSyncSystem pattern).
-// Not Burst-compiled: it adds a component to the Player and logs a warning on overflow.
+// Copies the harvested-node ledger into the GameData snapshot just before PersistentSaveSystem serializes it (TradeSaveSyncSystem pattern).
+// Not Burst-compiled: it adds a component to GameData and logs a warning on overflow.
 [UpdateInGroup(typeof(SaveSystemGroup))]
 [UpdateAfter(typeof(AutoSaveTimerSystem))]
 [UpdateBefore(typeof(PersistentSaveSystem))]
@@ -10,7 +10,6 @@ public partial struct HarvestedNodeSaveSyncSystem : ISystem
 {
     public void OnCreate(ref SystemState state)
     {
-        state.RequireForUpdate<Player>();
         state.RequireForUpdate<GameDataTag>();
         state.RequireForUpdate<HarvestedNodeLedger>();
     }
@@ -18,13 +17,12 @@ public partial struct HarvestedNodeSaveSyncSystem : ISystem
     public void OnUpdate(ref SystemState state)
     {
         EntityManager entityManager = state.EntityManager;
-        Entity playerEntity = SystemAPI.GetSingletonEntity<Player>();
-
-        // The load side can only restore into a component the Player already has, so it must exist from the first frame.
-        if (!entityManager.HasComponent<HarvestedNodeLedgerSnapshot>(playerEntity))
-            entityManager.AddComponent<HarvestedNodeLedgerSnapshot>(playerEntity);
-
         Entity gameDataEntity = SystemAPI.GetSingletonEntity<GameDataTag>();
+
+        // The load side can only restore into a component GameData already has, so it must exist from the first frame.
+        if (!entityManager.HasComponent<HarvestedNodeLedgerSnapshot>(gameDataEntity))
+            entityManager.AddComponent<HarvestedNodeLedgerSnapshot>(gameDataEntity);
+
         if (!entityManager.IsComponentEnabled<SaveRequest>(gameDataEntity))
             return;
 
@@ -39,6 +37,6 @@ public partial struct HarvestedNodeSaveSyncSystem : ISystem
         for (int entryIndex = firstKeptIndex; entryIndex < ledger.Length; entryIndex++)
             snapshot.entries.Add(ledger[entryIndex]);
 
-        entityManager.SetComponentData(playerEntity, snapshot);
+        entityManager.SetComponentData(gameDataEntity, snapshot);
     }
 }

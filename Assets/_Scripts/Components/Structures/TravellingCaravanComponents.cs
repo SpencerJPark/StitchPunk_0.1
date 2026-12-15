@@ -209,7 +209,8 @@ public struct TravellingCaravanSnapshotEntry
     public FixedList128Bytes<CaravanCargo> cargo;   // seven rows
 }
 
-// On the Player, like TradeBoardSnapshot: IPersist holds no buffers or entities, so the wagons are copied into a fixed list.
+// On the Player (GameData has no room left beside the trade, ledger and population snapshots): IPersist holds no buffers or
+// entities, so the wagons are copied into a fixed list.
 public struct TravellingCaravanSnapshot : IComponentData, IPersist
 {
     public byte hasData;
