@@ -1835,3 +1835,17 @@ User page: `Documentation~/texture-packer.md` "Arrays". Code: `Editor/TexturePac
 - A cut part that no longer resolves is a part problem (blocks Build via `FindFirstProblem`), never drawn as slice 0. A cut with no flipbook warns in the footer.
 - `SheetAssemblyFuseHook.FuseRequested(assembly, facingIndex)` has no subscriber until the shape set tools (AS4); the header button is hidden while it is unregistered. Mirrored facings have no handles.
 - Captures not yet taken (no Unity in this run): code-complete, not done.
+
+## Shape sets: fuse, pad, shape table (AS4, 2026-12-15)
+
+User page: `Documentation~/shape-sets.md`. Code: `Editor/ShapeSets/`, asset `Authoring/Assets/ShapeSetAsset.cs`.
+
+- **Files.** `ShapeSetFuse` (posed pieces to one shape; uses `SheetAssemblyPieceGeometry.BuildPosedPieces`), `ShapeSetTable` (table layout), `ShapeSetBaker` (writes the two assets), `ShapeSetEditing` (add, refuse, undo), `ShapeSetPreviewElement` + `ShapeSetPreview.shader`, `ShapeSetAssetEditor`, `ShapeSetFusePopup` + `[InitializeOnLoad] ShapeSetFuseHookRegistration` (hooks `SheetAssemblyFuseHook`).
+- **Table layout.** RGBAFloat, linear, point, no mips. Texel k of corner c of shape s is VAT element `c*3+k` of frame s, column `e % width`, row `s*rowsPerShape + e/width` (exactly `ToolkitVatTexelUV`). Texel 0 = position + part id, 1 = uv + slice, 2 = normal. width = min(1024, nextPow2(T*9)), rowsPerShape = ceil(T*9/width). `TableTexelParams` = (width, height, rowsPerShape, T*9) is what the AS5 runtime fetch passes as `vatTexelParams`.
+- **Padding.** Every shape is padded to T with zero-area triangles whose three corners sit on the shape's bounds centre. A blend into padding collapses toward the middle of the shape.
+- **Bake rewrites in place** (`EditorUtility.CopySerialized` into the existing asset) so GUIDs and references survive. Stale bake = hash of shapes and T. A hand T under the largest shape refuses the bake.
+- **Cutouts working copy.** `ShapeSetFusePopup.FindSavedCutoutFor` matches the saved `CutoutAsset` by `outputMesh`, so a never-saved cutout cannot be added.
+- **`IStyle` has no `columnGap`** (CS1061). Spacing is a margin.
+- **Preview lifetime.** The preview releases its `PreviewRenderUtility` on `DetachFromPanelEvent`; the inspector disposes it in `OnDisable`. The blend is CPU-side; the texture switches at 0.5 (AS-Q2).
+- Not in this phase: runtime fetch node, shape set shader graphs, `ShapeSetRendererAuthoring`, `_ShapeIndex` (AS5).
+- Captures not taken yet: code-complete, not done.

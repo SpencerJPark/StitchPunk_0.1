@@ -66,6 +66,7 @@ namespace DotsAnimationToolkit.Editor
             Card.MoveToShownSliceRequested += OnMoveToShownSliceRequested;
             Card.DeleteRequested += OnDeleteRequested;
             Card.SaveMeshRequested += OnSaveMeshRequested;
+            Card.AddToShapeSetRequested += OnAddToShapeSetRequested;
             Card.SaveAllMeshesRequested += OnSaveAllMeshesRequested;
             Overlay.CutClicked += OnOverlayCutClicked;
             Overlay.PolygonDrawn += OnPolygonDrawn;
@@ -563,6 +564,34 @@ namespace DotsAnimationToolkit.Editor
         private void RaiseSaveCutoutRequested()
         {
             SaveCutoutRequested?.Invoke();
+        }
+
+        private void OnAddToShapeSetRequested()
+        {
+            CutoutCut cut = IsCutsModeActive ? FindSelectedCut() : null;
+            if (cut == null)
+            {
+                return;
+            }
+
+            HashSet<string> problemIds = ProblemCutIds(CutoutCutValidation.FindProblems(workingCopy));
+            if (problemIds.Contains(cut.stableId))
+            {
+                RaiseStatus("Fix the problem on " + cut.Address + " before adding it to a shape set.", ToolkitStatusTone.Error);
+                return;
+            }
+
+            string cutAddress = cut.Address;
+            // A shape set references the saved asset, so it must hold the cut exactly as shown; saving also re-binds a fresh working copy.
+            RaiseSaveCutoutRequested();
+            CutoutAsset savedCutout = ShapeSetFusePopup.FindSavedCutoutFor(workingCopy);
+            if (savedCutout == null)
+            {
+                RaiseStatus("Save the cutout with a mesh path first: a shape set references the saved cutout.", ToolkitStatusTone.Error);
+                return;
+            }
+
+            ShapeSetFusePopup.ShowForCut(savedCutout, cutAddress);
         }
     }
 }

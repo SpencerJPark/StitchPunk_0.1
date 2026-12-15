@@ -24,6 +24,7 @@ namespace DotsAnimationToolkit.Editor
         private readonly Button splitByIslandsButton;
         private readonly Button mergeButton;
         private readonly Button saveMeshButton;
+        private readonly Button addToShapeSetButton;
         private readonly Button deleteButton;
         private readonly Button saveAllMeshesButton;
 
@@ -47,6 +48,7 @@ namespace DotsAnimationToolkit.Editor
         public event Action MergeRequested;
         public event Action DeleteRequested;
         public event Action SaveMeshRequested;
+        public event Action AddToShapeSetRequested;
         public event Action SaveAllMeshesRequested;
         public event Action<int, bool> MissingSliceCutClicked;
         public event Action MoveToShownSliceRequested;
@@ -125,17 +127,22 @@ namespace DotsAnimationToolkit.Editor
             VisualElement selectionActionsRow = new VisualElement { name = "cutouts-cuts-selection-actions" };
             selectionActionsRow.AddToClassList("toolkit-action-run");
             selectionActionsRow.style.flexShrink = 0f;
+            selectionActionsRow.style.flexWrap = Wrap.Wrap;
             splitByIslandsButton = ToolkitChrome.MakeSecondaryAction(() => SplitByIslandsRequested?.Invoke(), "d_Grid.FillTool",
                 "Split the selected cut into one cut per island of art inside it.", "Split by islands");
             mergeButton = ToolkitChrome.MakeSecondaryAction(() => MergeRequested?.Invoke(), "d_Linked",
                 "Merge the two selected cuts into one.", "Merge");
             saveMeshButton = ToolkitChrome.MakeSecondaryAction(() => SaveMeshRequested?.Invoke(), "d_SaveAs",
                 "Write this cut's mesh asset.", "Save mesh");
+            addToShapeSetButton = ToolkitChrome.MakeSecondaryAction(() => AddToShapeSetRequested?.Invoke(), "d_Prefab Icon",
+                "Fuse the selected cut into a shape set as a one-piece shape (pivot at the cut's pivot).", "Add to shape set…");
+            addToShapeSetButton.style.flexShrink = 0f;
             deleteButton = ToolkitChrome.MakeDestructiveIconSquare(() => DeleteRequested?.Invoke(), "d_TreeEditor.Trash",
                 "Delete the selected cuts");
             selectionActionsRow.Add(splitByIslandsButton);
             selectionActionsRow.Add(mergeButton);
             selectionActionsRow.Add(saveMeshButton);
+            selectionActionsRow.Add(addToShapeSetButton);
             selectionActionsRow.Add(deleteButton);
             body.Add(selectionActionsRow);
 
@@ -402,6 +409,7 @@ namespace DotsAnimationToolkit.Editor
             splitByIslandsButton.SetEnabled(selectedCount == 1);
             mergeButton.SetEnabled(selectedCount == 2);
             saveMeshButton.SetEnabled(selectedCount == 1);
+            addToShapeSetButton.SetEnabled(selectedCount == 1);
             deleteButton.SetEnabled(selectedCount >= 1);
             saveAllMeshesButton.style.display = shownCuts.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
