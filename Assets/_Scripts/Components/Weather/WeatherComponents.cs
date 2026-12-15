@@ -18,6 +18,25 @@ public struct WeatherState : IComponentData
     public float wetness01;              // never blended: WeatherWetnessSystem integrates it from rain01
 }
 
+// One-frame signal entity (Weather_System.md 3.3): LightningStrikeSystem creates it and destroys it on its next update, so every
+// system after it this frame and WorldAtmosphereDriver next frame see it once. strikeSequence lets the driver skip one it already showed.
+public struct LightningStrike : IComponentData
+{
+    public float3 position;
+    public float energy;                 // 1 = an ordinary strike; scales nothing yet
+    public Entity struckEntity;          // the rod's caravan on a rod catch, else Entity.Null
+    public byte wasRodCatch;
+    public int strikeSequence;
+}
+
+// On the WeatherState entity, added by LightningStrikeSystem on its first update. Counts game time like WeatherSchedule.
+public struct LightningStrikeTimer : IComponentData
+{
+    public float secondsUntilNextStrike;         // < 0 = roll a fresh interval on the next update
+    public int strikeCounter;                    // mixed with the world seed for every roll
+    public double lastSeenTotalWorldSeconds;     // < 0 = resync on the next update
+}
+
 // One-frame signal entity, consumed and destroyed by WeatherBlendSystem.
 public struct WeatherChangeRequest : IComponentData
 {

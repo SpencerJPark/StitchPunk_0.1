@@ -38,4 +38,43 @@ public class WeatherLibrarySO : ScriptableObject
 
     [Tooltip("Seconds with no rain to dry the ground from soaked.")]
     public float secondsToDryOut = 300f;
+
+    [Header("Lightning (thunderstorm harvest, Weather_System.md 3.3)")]
+    [Tooltip("Strikes land within this many metres of the player.")]
+    public float strikeRollRadiusMetres = 80f;
+
+    [Tooltip("A caravan lightning rod this close to the roll point may catch the strike.")]
+    public float rodCatchRadiusMetres = 25f;
+
+    [Tooltip("Chance a rod in range catches the strike.")]
+    [Range(0f, 1f)]
+    public float rodCatchChance01 = 0.85f;
+
+    [Tooltip("Electricity gained when a rod catches a strike.")]
+    public int electricityPerRodStrike = 10;
+
+    [Tooltip("Scrap to install the caravan lightning rod at the workstation.")]
+    public int lightningRodScrapCost = 10;
+
+    [Tooltip("Radius of a strike's damage.")]
+    public float strikeDamageRadiusMetres = 4f;
+
+    [Tooltip("Damage a strike deals to each victim in its radius.")]
+    public int strikeDamage = 35;
+
+    [Tooltip("Seconds a struck victim is stunned.")]
+    public float strikeStunSeconds = 2f;
+
+    [Tooltip("Ragdoll force applied to a struck victim.")]
+    public float strikeRagdollForce = 1.5f;
+
+    [Tooltip("Upward launch force on a struck victim.")]
+    public float strikeLaunchForceY = 8f;
+
+    [Tooltip("Sideways launch force on a struck victim.")]
+    public float strikeLaunchForceX = 5f;
+
+    [Tooltip("Chance a struck corpse rises.")]
+    [Range(0f, 1f)]
+    public float corpseRiseChance01 = 0.35f;
 }

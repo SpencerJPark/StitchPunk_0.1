@@ -24,4 +24,18 @@ public struct WeatherLibraryBlob
     public float blendSeconds;
     public float secondsToSoakInFullRain;
     public float secondsToDryOut;
+
+    // Thunderstorm harvest (Weather_System.md 3.3), from WeatherLibrarySO's Lightning header.
+    public float strikeRollRadiusMetres;
+    public float rodCatchRadiusMetres;
+    public float rodCatchChance01;
+    public int electricityPerRodStrike;
+    public int lightningRodScrapCost;
+    public float strikeDamageRadiusMetres;
+    public int strikeDamage;
+    public float strikeStunSeconds;
+    public float strikeRagdollForce;
+    public float strikeLaunchForceY;
+    public float strikeLaunchForceX;
+    public float corpseRiseChance01;
 }

@@ -3,7 +3,7 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
-[BakingVersion("stitchpunk", 2)]
+[BakingVersion("stitchpunk", 3)]
 [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
 [UpdateInGroup(typeof(PostBakingSystemGroup))]
 public partial struct WeatherLibraryBakingSystem : ISystem
@@ -59,6 +59,18 @@ public partial struct WeatherLibraryBakingSystem : ISystem
         root.blendSeconds = math.max(librarySO.blendSeconds, 0f);
         root.secondsToSoakInFullRain = math.max(librarySO.secondsToSoakInFullRain, 0.01f);
         root.secondsToDryOut = math.max(librarySO.secondsToDryOut, 0.01f);
+        root.strikeRollRadiusMetres = math.max(librarySO.strikeRollRadiusMetres, 0f);
+        root.rodCatchRadiusMetres = math.max(librarySO.rodCatchRadiusMetres, 0f);
+        root.rodCatchChance01 = math.saturate(librarySO.rodCatchChance01);
+        root.electricityPerRodStrike = math.max(librarySO.electricityPerRodStrike, 0);
+        root.lightningRodScrapCost = math.max(librarySO.lightningRodScrapCost, 0);
+        root.strikeDamageRadiusMetres = math.max(librarySO.strikeDamageRadiusMetres, 0f);
+        root.strikeDamage = math.max(librarySO.strikeDamage, 0);
+        root.strikeStunSeconds = math.max(librarySO.strikeStunSeconds, 0f);
+        root.strikeRagdollForce = math.max(librarySO.strikeRagdollForce, 0f);
+        root.strikeLaunchForceY = math.max(librarySO.strikeLaunchForceY, 0f);
+        root.strikeLaunchForceX = math.max(librarySO.strikeLaunchForceX, 0f);
+        root.corpseRiseChance01 = math.saturate(librarySO.corpseRiseChance01);
 
         BlobAssetReference<WeatherLibraryBlob> blobRef =
             builder.CreateBlobAssetReference<WeatherLibraryBlob>(Allocator.Persistent);

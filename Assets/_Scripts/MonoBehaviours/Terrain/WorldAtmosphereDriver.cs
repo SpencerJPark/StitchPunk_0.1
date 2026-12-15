@@ -1,4 +1,5 @@
 using System;
+using Unity.Collections;
 using Unity.Entities;
 using UnityEngine;
 
@@ -99,6 +100,8 @@ public class WorldAtmosphereDriver : MonoBehaviour
     private EntityQuery clockQuery;
     private EntityQuery weatherStateQuery;
     private EntityQuery weatherScheduleQuery;
+    private EntityQuery lightningStrikeQuery;
+    private int lastShownLightningStrikeSequence = -1;
 
     private void Awake()
     {
@@ -200,6 +203,7 @@ public class WorldAtmosphereDriver : MonoBehaviour
             clockQuery = defaultWorld.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<WorldClock>());
             weatherStateQuery = defaultWorld.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<WeatherState>());
             weatherScheduleQuery = defaultWorld.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<WeatherSchedule>());
+            lightningStrikeQuery = defaultWorld.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<LightningStrike>());
         }
         return true;
     }
@@ -273,19 +277,25 @@ public class WorldAtmosphereDriver : MonoBehaviour
 
     private void TickLightning(WeatherLook targetLook)
     {
-        if (lightingBridge == null || targetLook.lightningMaxSeconds <= 0f)
+        bool strikesComeFromEcs = EnsureWorldQueries() && !weatherStateQuery.IsEmptyIgnoreFilter;
+        if (lightingBridge == null || (!strikesComeFromEcs && targetLook.lightningMaxSeconds <= 0f))
         {
             secondsUntilSecondFlash = -1f;
             return;
         }
         float delta = Time.unscaledDeltaTime;
-        secondsUntilLightning -= delta;
-        if (secondsUntilLightning <= 0f)
+        if (strikesComeFromEcs)
         {
-            lightingBridge.TriggerLightning(UnityEngine.Random.Range(1.1f, 1.7f), 0.25f);
-            StrikeBoltAndQueueThunder();
-            secondsUntilSecondFlash = UnityEngine.Random.Range(0.12f, 0.25f);
-            secondsUntilLightning = UnityEngine.Random.Range(targetLook.lightningMinSeconds, targetLook.lightningMaxSeconds);
+            ShowNewEcsLightningStrikes();
+        }
+        else
+        {
+            secondsUntilLightning -= delta;
+            if (secondsUntilLightning <= 0f)
+            {
+                FlashAndStrike(PickFallbackStrikePoint());
+                secondsUntilLightning = UnityEngine.Random.Range(targetLook.lightningMinSeconds, targetLook.lightningMaxSeconds);
+            }
         }
         if (secondsUntilSecondFlash >= 0f)
         {
@@ -297,6 +307,49 @@ public class WorldAtmosphereDriver : MonoBehaviour
         }
     }
 
+    private void ShowNewEcsLightningStrikes()
+    {
+        NativeArray<LightningStrike> strikes = lightningStrikeQuery.ToComponentDataArray<LightningStrike>(Allocator.Temp);
+        for (int strikeIndex = 0; strikeIndex < strikes.Length; strikeIndex++)
+        {
+            LightningStrike strike = strikes[strikeIndex];
+            // A strike entity outlives its frame, so Update can see it twice; the sequence stops a repeated flash.
+            if (strike.strikeSequence == lastShownLightningStrikeSequence)
+            {
+                continue;
+            }
+            FlashAndStrike(new Vector3(strike.position.x, strike.position.y, strike.position.z));
+            lastShownLightningStrikeSequence = strike.strikeSequence;
+        }
+        strikes.Dispose();
+    }
+
+    private void FlashAndStrike(Vector3 strikePoint)
+    {
+        lightingBridge.TriggerLightning(UnityEngine.Random.Range(1.1f, 1.7f), 0.25f);
+        StrikeBoltAndQueueThunder(strikePoint);
+        secondsUntilSecondFlash = UnityEngine.Random.Range(0.12f, 0.25f);
+    }
+
+    private Vector3 PickFallbackStrikePoint()
+    {
+        Vector3 focusPosition = ReadFocusPosition();
+        float cameraScale = ReadCameraHeightAboveFocus(focusPosition) / BoltReferenceCameraHeightMetres;
+        return LightningStrikeMath.StrikePointAroundFocus(focusPosition, lightningStrikeRadiusMetres * cameraScale,
+            UnityEngine.Random.value, UnityEngine.Random.value);
+    }
+
+    private float ReadCameraHeightAboveFocus(Vector3 focusPosition)
+    {
+        if (cachedCamera == null)
+        {
+            cachedCamera = Camera.main;
+        }
+        return cachedCamera != null
+            ? Mathf.Max(1f, cachedCamera.transform.position.y - focusPosition.y)
+            : BoltReferenceCameraHeightMetres * RainZoomScale();
+    }
+
     private void CreateLightningBolt()
     {
         GameObject boltObject = new GameObject("LightningBolt");
@@ -305,21 +358,13 @@ public class WorldAtmosphereDriver : MonoBehaviour
     }
 
     // Called on the first flash of each strike so the drawn bolt and the flash always coincide.
-    private void StrikeBoltAndQueueThunder()
+    private void StrikeBoltAndQueueThunder(Vector3 strikePoint)
     {
         // Sized from the camera, not the rain box: the rain-box scale put strikes ~270 m out and the cloud ~4x above the camera at
         // mid zoom, so bolts landed off-screen or showed as a few perspective-stretched segments.
-        if (cachedCamera == null)
-        {
-            cachedCamera = Camera.main;
-        }
         Vector3 focusPosition = ReadFocusPosition();
-        float cameraHeightAboveFocus = cachedCamera != null
-            ? Mathf.Max(1f, cachedCamera.transform.position.y - focusPosition.y)
-            : BoltReferenceCameraHeightMetres * RainZoomScale();
+        float cameraHeightAboveFocus = ReadCameraHeightAboveFocus(focusPosition);
         float cameraScale = cameraHeightAboveFocus / BoltReferenceCameraHeightMetres;
-        Vector3 strikePoint = LightningStrikeMath.StrikePointAroundFocus(focusPosition, lightningStrikeRadiusMetres * cameraScale,
-            UnityEngine.Random.value, UnityEngine.Random.value);
 
         if (lightningBolt != null)
         {
