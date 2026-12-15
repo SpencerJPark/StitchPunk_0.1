@@ -175,6 +175,14 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
     will go to. Switching squad (number keys, Tab) changes it at once.
   - One palette, defined once and read by the HUD, the rings and the cursor.
   - **Later:** a different cursor **shape** per squad too, for colour-blind players. Colour only for now.
+- **OS-D26 Raised minions have no utility brain (owner 2026-12-15).** A player-raised minion does what it is told and
+  runs fixed sequences ("this happens, then this happens"), with simple reactions such as self-defence; it never makes
+  utility-scored decisions. Every path that makes a player minion leaves `UtilityBrain` off for good, and minion order
+  systems key off being a player minion, so an order cannot silently die on a stray brain bit (Phase 2b gather bug).
+- **OS-Q6 Where gathered resources go, and how they move (open; owner 2026-12-15, needs its own design pass).**
+  Gatherers deliver to the caravan today. Once a storage area is built it should probably take priority, the player may
+  pick the destination, and loading between storage and the caravan needs a system ("how things transfer from one to
+  the other"). Ties to OS-D15 (local storage per camp) and the factory direction in OS-D1.
 
 ## 5. Owner playtest notes (2026-12-15)
 

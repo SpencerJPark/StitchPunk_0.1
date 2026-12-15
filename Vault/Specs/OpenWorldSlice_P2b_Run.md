@@ -7,6 +7,8 @@ status: "Ready to run 2026-12-15. Two tracks in parallel: ows2b-orders and ows2b
 
 # Open-world slice Phase 2b (run spec)
 
+**Owner decision during the run (OS-D26): raised minions have no utility brain at all; see the spec.**
+
 Owner, after playing Phase 2: "resource harvesting doesn't work right now if I click on a resource and try to direct
 the zombies to it. When I circle zombies, the circle underneath them is blue when it should match the colour of the
 group they belong to. I also want the cursor itself to change colours depending on the group. The cursor changing
