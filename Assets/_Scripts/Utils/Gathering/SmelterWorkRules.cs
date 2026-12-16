@@ -63,6 +63,14 @@ public static class SmelterWorkRules
         smelter.worker = Unity.Entities.Entity.Null;
     }
 
+    // Beside the smelter on the side facing storage: units walk through buildings, so its middle would put the worker inside it.
+    public static float3 WorkSpot(float3 smelterPosition, float3 storagePosition)
+    {
+        float2 towardStorage = math.normalizesafe(storagePosition.xz - smelterPosition.xz, new float2(0f, -1f));
+        float2 spot = smelterPosition.xz + towardStorage * ConstGameData.Minions.SMELTER_WORK_SPOT_DISTANCE_METRES;
+        return new float3(spot.x, smelterPosition.y, spot.y);
+    }
+
     // Smelters carry no owner, so the caravan's camp stands in for one. A worker waits at its smelter while the caravan is away.
     public static bool IsInStationCamp(float3 stationPosition, float3 smelterPosition)
     {

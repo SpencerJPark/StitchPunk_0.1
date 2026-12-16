@@ -151,7 +151,8 @@ public partial struct MinionSmelterWorkJob : IJobEntity
 
         if (math.distance(transform.Position.xz, smelterTransform.Position.xz) > ConstGameData.Minions.GATHER_SMELTER_REACH_METRES)
         {
-            GatherMoveOrder.Issue(ref gatherOrder, ref actions, ref aiConfig.Value, unitData.unitType, elapsedTime, smelterTransform.Position);
+            GatherMoveOrder.Issue(ref gatherOrder, ref actions, ref aiConfig.Value, unitData.unitType, elapsedTime,
+                SmelterWorkRules.WorkSpot(smelterTransform.Position, storagePosition));
             return;
         }
 

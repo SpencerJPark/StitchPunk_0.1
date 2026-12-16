@@ -476,8 +476,9 @@ public static class ConstGameData
         // MinionGatherSystem
         public const float GATHER_NODE_REACH_METRES = 1.6f;
         public const float GATHER_STATION_REACH_METRES = 1.8f;
-        // From the middle of the 2 x 2 m smelter, so a zombie stops at its side
-        public const float GATHER_SMELTER_REACH_METRES = 2f;
+        // Both from the middle of the 2 x 2 m smelter. The work spot clears its corners (1.41 m); the reach allows for stopping short of the spot.
+        public const float SMELTER_WORK_SPOT_DISTANCE_METRES = 1.6f;
+        public const float GATHER_SMELTER_REACH_METRES = 2.2f;
         public const float GATHER_NEXT_NODE_SEARCH_RADIUS_METRES = 15f;
         public const float GATHER_CORPSE_HARVEST_SECONDS = 1.5f;
         public const float GATHER_GOAL_MOVED_METRES = 1.0f;

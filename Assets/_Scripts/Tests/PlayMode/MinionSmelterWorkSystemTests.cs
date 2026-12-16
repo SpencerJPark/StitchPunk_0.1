@@ -67,7 +67,7 @@ namespace StitchPunk.Tests.PlayMode
             SetStorage(0, 16);
 
             RunWorkSystem();
-            AssertWalksTo(minion, SmelterPosition);
+            AssertWalksTo(minion, SmelterPosition - new float3(ConstGameData.Minions.SMELTER_WORK_SPOT_DISTANCE_METRES, 0f, 0f)); // storage side, not inside it
 
             MoveTo(minion, BesideTheSmelter);
             RunWorkSystem();
