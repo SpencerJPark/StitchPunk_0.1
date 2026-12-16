@@ -4,39 +4,58 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 
-// OS-D21: every placeable building draws in one draw call. That holds only while they all use one shape set, carry the
-// same per-instance data, and have no mesh of their own.
+// OS-D21: every placeable building and ground prop draws in one draw call. That holds only while they all use one shape
+// set, carry the same per-instance data, and have no mesh of their own.
 public sealed class PlaceableBuildingArtTests
 {
     private const string BuildingLibraryPath = "Assets/ScriptableObjects/Buildings/_BuildingLibrary.asset";
+    private const string PropFolder = "Assets/Prefabs/ResourceNodes/";
+
+    // Tree is not here: trees draw with their own foliage cards.
+    private static readonly string[] PropNames =
+    {
+        "Rock", "SalvagePile", "ScrapPile", "WreckedCart", "Grave", "GraveHeadstone", "BanditLootCrate", "BanditStrongbox", "Log",
+    };
 
     [Test]
-    public void EveryPlaceableBuilding_DrawsFromOneShapeSet()
+    public void EveryPlaceableBuildingAndGroundProp_DrawsFromOneShapeSet()
     {
+        List<GameObject> prefabs = new List<GameObject>();
         BuildingLibrarySO library = AssetDatabase.LoadAssetAtPath<BuildingLibrarySO>(BuildingLibraryPath);
+        foreach (BuildingDefinitionSO definition in library.definitions)
+        {
+            prefabs.Add(definition.prefab);
+        }
+
+        foreach (string propName in PropNames)
+        {
+            prefabs.Add(AssetDatabase.LoadAssetAtPath<GameObject>(PropFolder + propName + ".prefab"));
+        }
+
         ShapeSetAsset sharedSet = null;
         List<string> problems = new List<string>();
-        for (int definitionIndex = 0; definitionIndex < library.definitions.Length; definitionIndex++)
+        foreach (GameObject prefab in prefabs)
         {
-            BuildingDefinitionSO definition = library.definitions[definitionIndex];
-            ShapeSetRendererAuthoring[] shapeRenderers = definition.prefab.GetComponentsInChildren<ShapeSetRendererAuthoring>(true);
-            if (shapeRenderers.Length != 1 || definition.prefab.GetComponentInChildren<MeshRenderer>(true) != null)
+            ShapeSetRendererAuthoring[] shapeRenderers = prefab.GetComponentsInChildren<ShapeSetRendererAuthoring>(true);
+            if (shapeRenderers.Length == 0 || prefab.GetComponentInChildren<MeshRenderer>(true) != null)
             {
-                problems.Add(definition.name + ": needs exactly one Shape Set Renderer and no Mesh Renderer.");
+                problems.Add(prefab.name + ": needs a Shape Set Renderer and no Mesh Renderer.");
                 continue;
             }
 
-            ShapeSetRendererAuthoring shapeRenderer = shapeRenderers[0];
-            if (sharedSet == null) sharedSet = shapeRenderer.shapeSet;
-            if (shapeRenderer.shapeSet != sharedSet) problems.Add(definition.name + ": uses another shape set.");
-            if (!shapeRenderer.ownColours || shapeRenderer.partBones.Count > 0 || shapeRenderer.partFramesFromCode)
+            foreach (ShapeSetRendererAuthoring shapeRenderer in shapeRenderers)
             {
-                problems.Add(definition.name + ": carries different per-instance data, so it is a second draw.");
-            }
+                if (sharedSet == null) sharedSet = shapeRenderer.shapeSet;
+                if (shapeRenderer.shapeSet != sharedSet) problems.Add(prefab.name + ": uses another shape set.");
+                if (!shapeRenderer.ownColours || shapeRenderer.partBones.Count > 0 || shapeRenderer.partFramesFromCode)
+                {
+                    problems.Add(prefab.name + ": carries different per-instance data, so it is a second draw.");
+                }
 
-            if (!ShapeSetValidation.TryResolveShape(shapeRenderer.shapeSet, shapeRenderer.shapeName, out int _, out string problem))
-            {
-                problems.Add(definition.name + ": " + problem);
+                if (!ShapeSetValidation.TryResolveShape(shapeRenderer.shapeSet, shapeRenderer.shapeName, out int _, out string problem))
+                {
+                    problems.Add(prefab.name + ": " + problem);
+                }
             }
         }
 

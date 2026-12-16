@@ -166,16 +166,20 @@ URP renderer draws nothing there. Once a head has an assembly, build it from the
 
 Hold the references from a `ScriptableObject` created with `HideFlags.HideAndDontSave`, and find it again after the reload with `Resources.FindObjectsOfTypeAll<T>()`. It survives the reload with its serialized fields intact, and those references keep the assets out of the post-reload unused-asset sweep. `TerrainEditorGroundKeepAlive` holds the terrain ground this way (see `Terrain.md`, Seamless Editor). Draw such held meshes in the Scene view with `Graphics.RenderMesh` from `RenderPipelineManager.beginCameraRendering`, not from `Handles` or `OnGUI`.
 
-## Camp building art: `ContentAuthoring/CampBuildingArtBuilder.cs` (AS7, 2026-12-15)
+## Building and prop art: `ContentAuthoring/WorldCardArtBuilder.cs` + `WorldCardArtLayouts.cs` (AS7-AS8, 2026-12-15)
 
-One packed sheet, `Assets/Art/Buildings/CampBuildings.png` (3 x 3 cells, R/G/B = the three colours, A = shape, black =
-ink, 512 px a metre, 2 m a cell), becomes a distance field array, cuts, one assembly a building, one baked
-`CampBuildingSet`, and an `Art` child on each building prefab. Rules worth keeping:
+One packed sheet, `Assets/Art/WorldCards/WorldCards.png` (4 x 4 cells, two spare; R/G/B = the three colours, A = shape,
+black = ink, 512 px a metre, 2 m a cell), becomes a distance field array, cuts, one assembly an object, one baked
+`WorldCardSet`, and the art on each building and ground prop prefab. The layouts file says which cut goes where; the
+builder file turns that into assets. Rules worth keeping:
 
-- **One scale for every card** (`SliceMetres`), so ink lines match between buildings. Only the pile slopes are stretched.
-- **Rebuild Art keeps existing cuts, poses and colours.** *Reset Poses* is the one that overwrites them. Changing the
-  layout in code shows nothing until a reset.
-- **The `Art` child carries only the Shape Set Renderer.** Another component there changes the archetype and the building
-  becomes a second draw. Colliders stay where they were (the crate's is on its `Cube` child).
+- **One scale for every card** (`SliceMetres`), so ink lines match between objects. Slopes, boulders and the loot crate are stretched.
+- **Rebuild Art keeps existing cuts, poses and colours** and adds the ones that are missing. *Reset Poses* is the one that
+  overwrites them. Changing the layout of an existing object in code shows nothing until a reset.
+- **A draw splits by mesh, material, the set of `[MaterialProperty]` components, layer and shadow settings.** Any other
+  component only makes a new chunk. `BanditLootCrate` is a dollhouse piece, which adds `_DollhouseFade`, so loot crates are
+  a second draw; the shape set shader has no fade, so the crate switches off at the end of the fade instead of dissolving.
+- **The grave's renderers sit on `Mound` and `Hole` themselves**, not on an `Art` child: `HarvestedNodeStumpPresentationSystem`
+  writes those two objects' `LocalToWorld` directly.
 - **Loose cards lie back** against their pile: one that stands up is a spike from its side.
 - Heights stay under the labels: `STORE_PANEL_HEIGHT_METRES` and `SMELTER_PANEL_HEIGHT_METRES`.

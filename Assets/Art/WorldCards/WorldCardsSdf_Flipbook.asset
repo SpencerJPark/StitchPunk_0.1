@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4fffedabc3fb463486f5fc5c3cfed67d, type: 3}
-  m_Name: CampBuildingsSdf_Flipbook
+  m_Name: WorldCardsSdf_Flipbook
   m_EditorClassIdentifier: DotsAnimationToolkit.Authoring::DotsAnimationToolkit.Authoring.FlipbookAsset
   texture: {fileID: 18700000, guid: 45fc20a05e68cc349948dfe1a2421d6c, type: 3}
   layerSize: {x: 512, y: 512}
