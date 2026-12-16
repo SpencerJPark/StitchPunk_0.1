@@ -52,7 +52,7 @@ Leash 5). Never write a raw tier number in a system.
 | `SelfDefenceAwarenessSystem` | fight-back bumped to Defend after the 0.3s flinch (`ThreatEntry.reactionDelay`, ticked by `ThreatDecaySystem` since AF-D9 — readers never tick it) |
 | `FleeAwarenessSystem` | Flee at tier 3; bumped to 4 when health<30% & `(1−hp)×(1−bravery)>0.35` (citizens only) |
 | `InteractionAwarenessSystem` | interact options from the interaction spatial hash (keyed by `satisfiedNeed`) |
-| `SocialAwarenessSystem` | Talk option, tier 1 |
+| `SocialAwarenessSystem` | Talk option, tier 1. A partner needs a `StateMachine` or must be the `Player`: wagons and buildings carry a `Faction` too |
 | `ItemAwarenessSystem` | EquipWeapon (threatened+unarmed), UseHealingItem (hurt), Eat/Drink (idle) — from `ItemLibrary`/`EffectLibrary` blobs |
 | `Schedule`/`Weather`/`Enviroment` AwarenessSystem | stubs — future phases |
 | `GuardPostAwarenessSystem` | leash (fixed 2026-10-19): judges the *target*. A combat option is kept when the target is inside the leash, OR within `GuardPost.keepFightingWithinMeters` (authoring default 6 m) of the guard itself. Owner rule: give up only when the guard is far from camp AND the hostile is far from the guard. A guard walking home (tier 5) turns back only for a hostile within `REENGAGE_LEASH_FRACTION` (0.8) of the leash, by enabling its own `ActionInterruptRequest`, because a tier-3 fight can't preempt the tier-5 return |
