@@ -67,6 +67,12 @@ namespace StitchPunk.Tests
             GrassCoverSettings firstCover = CreateTracked<GrassCoverSettings>();
             GrassCoverSettings secondCover = CreateTracked<GrassCoverSettings>();
             GrassCoverSettings strangerCover = CreateTracked<GrassCoverSettings>();
+            GrassCoverSettings copyOfSecondCover = CreateTracked<GrassCoverSettings>();
+            // Covers also match by name, because a player build loads two copies of each one.
+            firstCover.name = "FirstCover";
+            secondCover.name = "SecondCover";
+            strangerCover.name = "StrangerCover";
+            copyOfSecondCover.name = "SecondCover";
             GroundPlantSet plantSet = CreateTracked<GroundPlantSet>();
             plantSet.covers = new[] { firstCover, secondCover };
             plantSet.rows = new[]
@@ -83,6 +89,8 @@ namespace StitchPunk.Tests
             Assert.AreEqual(2, secondRow.sliceStart);
             Assert.AreEqual(5, secondRow.shapeSliceCount);
             Assert.IsFalse(plantSet.TryGetRow(strangerCover, out GroundPlantSet.PlantRow _));
+            Assert.IsTrue(plantSet.TryGetRow(copyOfSecondCover, out GroundPlantSet.PlantRow copiedRow));
+            Assert.AreEqual(2, copiedRow.sliceStart);
 
             plantSet.builtAtlas = null;
             Assert.IsFalse(plantSet.TryGetRow(secondCover, out GroundPlantSet.PlantRow _));
