@@ -31,6 +31,7 @@ public struct TravellingCaravan : IComponentData
     // The phaseStartedWorldSeconds of the town stop it last restocked at, so a robbed wagon does not refill in the same stop.
     public double cargoRestockedForStopStartedWorldSeconds;
     public Random random;
+    public uint nameSeed;                  // of its crew's names; 0 until CaravanCrewSystem spawns them
 }
 
 // The steer an NPC wagon wants this frame, in the same form as the player's stick: a world direction whose length
@@ -182,4 +183,11 @@ public struct TravellingCaravanSnapshot : IComponentData, IPersist
 {
     public byte hasData;
     public FixedList4096Bytes<TravellingCaravanSnapshotEntry> wagons;   // about seventeen wagons; the band tops out at ten
+}
+
+// On GameData: the nameSeed of each wagon, in the order of TravellingCaravanSnapshot.wagons. Apart from it because a saved
+// struct that changes size is thrown away, and older saves would lose their wagons.
+public struct CaravanNamesSnapshot : IComponentData, IPersist
+{
+    public FixedList128Bytes<uint> nameSeeds;
 }

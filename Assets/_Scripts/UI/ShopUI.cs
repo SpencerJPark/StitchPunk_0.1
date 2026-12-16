@@ -3,9 +3,9 @@ using Unity.Entities;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-// Placeholder panel for a parked travelling caravan (TravellingCaravans_System.md), built in code so a Rive artboard can
-// replace it. Up while ShopOpen is enabled on a wagon. Opened from the wagon: a trader's goods and the two thefts.
-// Opened by talking to one of the crew (InPersonTrade_System.md): a conversation, with a trader's goods one answer away.
+// Placeholder panel for a parked travelling caravan (TravellingCaravans_System.md) or a shop counter (Shops_System.md), built in
+// code so a Rive artboard can replace it. Up while ShopOpen is enabled on one. Opened from the wagon: a trader's goods and the two
+// thefts. Opened by talking to someone (InPersonTrade_System.md): a conversation, with their goods one answer away.
 // Every trade, theft and goodbye is a ShopRequest; ShopTradeSystem does the work.
 public class ShopUI : MonoBehaviour
 {
@@ -25,16 +25,17 @@ public class ShopUI : MonoBehaviour
     private VisualElement theftSection;
     private Button leaveButton;
 
-    private EntityQuery openWagonQuery;
+    private EntityQuery openShopQuery;
     private EntityQuery playerQuery;
     private EntityQuery worldClockQuery;
     private World queryWorld;
 
-    private Entity shownWagon;
+    private Entity shownShop;
     private bool isShown;
     private uint lastRenderedSignature;
     private bool isConversation;
     private bool isShowingGoods;
+    private Entity speaker;
     private string spokenLine;
 
     private void OnEnable()
@@ -62,22 +63,22 @@ public class ShopUI : MonoBehaviour
         if (queryWorld != world)
         {
             queryWorld = world;
-            openWagonQuery = world.EntityManager.CreateEntityQuery(
-                ComponentType.ReadOnly<TravellingCaravan>(), ComponentType.ReadOnly<ShopOpen>(), ComponentType.ReadOnly<TradeGoods>());
+            openShopQuery = world.EntityManager.CreateEntityQuery(
+                ComponentType.ReadOnly<ShopOpen>(), ComponentType.ReadOnly<TradeGoods>());
             playerQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Player>());
             worldClockQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<WorldClock>());
         }
 
         EntityManager entityManager = world.EntityManager;
-        Entity openWagon = Entity.Null;
-        if (!openWagonQuery.IsEmpty)
+        Entity openShop = Entity.Null;
+        if (!openShopQuery.IsEmpty)
         {
-            NativeArray<Entity> openWagons = openWagonQuery.ToEntityArray(Allocator.Temp);
-            openWagon = openWagons[0];
-            openWagons.Dispose();
+            NativeArray<Entity> openShops = openShopQuery.ToEntityArray(Allocator.Temp);
+            openShop = openShops[0];
+            openShops.Dispose();
         }
 
-        bool shouldShow = openWagon != Entity.Null && !playerQuery.IsEmpty;
+        bool shouldShow = openShop != Entity.Null && !playerQuery.IsEmpty;
         if (shouldShow != isShown)
         {
             isShown = shouldShow;
@@ -89,8 +90,8 @@ public class ShopUI : MonoBehaviour
                 else PlayerInputManager.Instance.CloseModalUi();
             }
         }
-        bool justOpened = isShown && shownWagon != openWagon;
-        shownWagon = openWagon;
+        bool justOpened = isShown && shownShop != openShop;
+        shownShop = openShop;
         if (justOpened) StartOnTheFirstPage(entityManager);
 
         bool pauseMenuIsOpen = GameMenuManager.Instance != null && GameMenuManager.Instance.IsOpen;
@@ -108,13 +109,14 @@ public class ShopUI : MonoBehaviour
 
     private void StartOnTheFirstPage(EntityManager entityManager)
     {
-        isConversation = entityManager.GetComponentData<ShopOpen>(shownWagon).speaker != Entity.Null;
+        speaker = entityManager.GetComponentData<ShopOpen>(shownShop).speaker;
+        isConversation = speaker != Entity.Null;
         isShowingGoods = !isConversation;
         lastRenderedSignature = 0u;
-        TravellingCaravan wagon = entityManager.GetComponentData<TravellingCaravan>(shownWagon);
-        spokenLine = worldClockQuery.TryGetSingleton(out WorldClock worldClock)
-            ? ShopTalkLines.Greeting(wagon.crewKind, worldClock.timeOfDay01)
-            : "";
+        float timeOfDay01 = worldClockQuery.TryGetSingleton(out WorldClock worldClock) ? worldClock.timeOfDay01 : 0.5f;
+        spokenLine = entityManager.HasComponent<ShopCounter>(shownShop)
+            ? ShopTalkLines.ShopkeeperGreeting(ShopPeople.NameOf(entityManager, shownShop, speaker), timeOfDay01)
+            : ShopTalkLines.Greeting(entityManager.GetComponentData<TravellingCaravan>(shownShop).crewKind, timeOfDay01);
         // A conversation sits low, so the person being talked to stays in view above it.
         panelRoot.style.justifyContent = isConversation ? Justify.FlexEnd : Justify.Center;
     }
@@ -136,13 +138,19 @@ public class ShopUI : MonoBehaviour
     {
         lastRenderedSignature = 0u;
         if (!worldClockQuery.TryGetSingleton(out WorldClock worldClock)) return;
-        TravellingCaravan wagon = queryWorld.EntityManager.GetComponentData<TravellingCaravan>(shownWagon);
+        TravellingCaravan wagon = queryWorld.EntityManager.GetComponentData<TravellingCaravan>(shownShop);
         spokenLine = ShopTalkLines.Leaving(wagon.stayUntilWorldSeconds, worldClock.totalWorldSeconds, worldClock.secondsPerDay);
+    }
+
+    private void AskWhenTheyClose()
+    {
+        lastRenderedSignature = 0u;
+        spokenLine = ShopTalkLines.ClosingTime(queryWorld.EntityManager.GetComponentData<ShopCounter>(shownShop).closesAtHour);
     }
 
     private bool HasGoodsToSell(EntityManager entityManager)
     {
-        DynamicBuffer<TradeGoods> cargo = entityManager.GetBuffer<TradeGoods>(shownWagon, true);
+        DynamicBuffer<TradeGoods> cargo = entityManager.GetBuffer<TradeGoods>(shownShop, true);
         for (int rowIndex = 0; rowIndex < cargo.Length; rowIndex++)
         {
             if (cargo[rowIndex].resourceType != ResourceType.Currency && cargo[rowIndex].amount > 0 && cargo[rowIndex].priceToBuyOne > 0) return true;
@@ -209,14 +217,15 @@ public class ShopUI : MonoBehaviour
 
     private void Refresh(EntityManager entityManager)
     {
-        if (!entityManager.Exists(shownWagon)) return;
-        TravellingCaravan wagon = entityManager.GetComponentData<TravellingCaravan>(shownWagon);
-        DynamicBuffer<TradeGoods> cargo = entityManager.GetBuffer<TradeGoods>(shownWagon, true);
+        if (!entityManager.Exists(shownShop)) return;
+        bool isCounter = entityManager.HasComponent<ShopCounter>(shownShop);
+        bool tradesNow = ShopPeople.TradesNow(entityManager, shownShop);
+        DynamicBuffer<TradeGoods> cargo = entityManager.GetBuffer<TradeGoods>(shownShop, true);
         Entity playerEntity = playerQuery.GetSingletonEntity();
         Entity ledgerHolder = ResourceLedger.HolderOf(entityManager, playerEntity);
         DynamicBuffer<ResourceStack> playerStock = entityManager.GetBuffer<ResourceStack>(ledgerHolder, true);
 
-        uint signature = 17u + (uint)shownWagon.Index * 131u + (uint)wagon.phase * 7u;
+        uint signature = 17u + (uint)shownShop.Index * 131u + (tradesNow ? 7u : 0u);
         for (int rowIndex = 0; rowIndex < cargo.Length; rowIndex++)
             signature = signature * 31u + (uint)cargo[rowIndex].amount + (uint)cargo[rowIndex].resourceType * 1009u;
         for (int rowIndex = 0; rowIndex < playerStock.Length; rowIndex++)
@@ -224,11 +233,7 @@ public class ShopUI : MonoBehaviour
         if (signature == lastRenderedSignature) return;
         lastRenderedSignature = signature;
 
-        bool tradesNow = wagon.crewKind == CaravanCrewKind.Trader && wagon.phase == TravellingCaravanPhase.Parked;
-        titleLabel.text = isConversation ? ShopTalkLines.SpeakerName(wagon.crewKind)
-            : wagon.crewKind == CaravanCrewKind.Trader ? "Trader's caravan"
-            : wagon.crewKind == CaravanCrewKind.Bandit ? "Bandit wagon"
-            : "Travellers' caravan";
+        titleLabel.text = isConversation ? ShopPeople.NameAndTrade(entityManager, shownShop, speaker) : WagonName(entityManager, shownShop);
 
         SetShown(speechLabel, isConversation);
         SetShown(purseLabel, isShowingGoods);
@@ -244,7 +249,8 @@ public class ShopUI : MonoBehaviour
         if (!isShowingGoods)
         {
             if (tradesNow) answerList.Add(MakeAnswerButton("Let's trade.", ShowGoods));
-            answerList.Add(MakeAnswerButton("When are you moving on?", AskWhenTheyLeave));
+            if (isCounter) answerList.Add(MakeAnswerButton("When do you shut?", AskWhenTheyClose));
+            else answerList.Add(MakeAnswerButton("When are you moving on?", AskWhenTheyLeave));
             FocusAfterRebuild(answerList, focusedButtonName);
             return;
         }
@@ -263,13 +269,21 @@ public class ShopUI : MonoBehaviour
             goodsList.Add(BuildGoodsRow(row, ResourceLedger.Get(in playerStock, row.resourceType), hasRoomForOne, playerCurrency, crewPurse, tradesNow));
         }
         if (goodsList.childCount == 0)
-            goodsList.Add(MakeLabel("Nothing aboard but the crew's purse.", 14, FontStyle.Italic, MutedInkColor));
+            goodsList.Add(MakeLabel(isCounter ? "The shelves are bare." : "Nothing aboard but the crew's purse.", 14, FontStyle.Italic, MutedInkColor));
 
         purseLabel.text = tradesNow
-            ? "You have " + playerCurrency + " Currency · the trader has " + crewPurse
+            ? "You have " + playerCurrency + " Currency · " + (isCounter ? "the till" : "the trader") + " has " + crewPurse
             : "They are not here to trade. Their purse holds " + crewPurse + " Currency.";
 
         FocusAfterRebuild(goodsList, focusedButtonName);
+    }
+
+    private static string WagonName(EntityManager entityManager, Entity wagonEntity)
+    {
+        CaravanCrewKind crewKind = entityManager.GetComponentData<TravellingCaravan>(wagonEntity).crewKind;
+        return crewKind == CaravanCrewKind.Trader ? "Trader's caravan"
+            : crewKind == CaravanCrewKind.Bandit ? "Bandit wagon"
+            : "Travellers' caravan";
     }
 
     // Keyboard and gamepad navigation need something focused: the same button as before, so selling ten is ten presses in
@@ -330,8 +344,8 @@ public class ShopUI : MonoBehaviour
     {
         if (queryWorld == null || !queryWorld.IsCreated) return;
         EntityManager entityManager = queryWorld.EntityManager;
-        if (!entityManager.Exists(shownWagon) || !entityManager.HasBuffer<ShopRequest>(shownWagon)) return;
-        entityManager.GetBuffer<ShopRequest>(shownWagon).Add(new ShopRequest { kind = kind, resourceType = resourceType, quantity = quantity });
+        if (!entityManager.Exists(shownShop) || !entityManager.HasBuffer<ShopRequest>(shownShop)) return;
+        entityManager.GetBuffer<ShopRequest>(shownShop).Add(new ShopRequest { kind = kind, resourceType = resourceType, quantity = quantity });
     }
 
     private Button MakeGoodsButton(string text, ShopRequestKind kind, ResourceType resourceType)

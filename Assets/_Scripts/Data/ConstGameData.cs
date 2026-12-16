@@ -739,6 +739,14 @@ public static class ConstGameData
         public const float ROBBED_THREAT_SECONDS = 25f;
     }
 
+    public static class Shops
+    {
+        // ShopServiceSystem: a keeper this close to their post is serving
+        public const float BEHIND_THE_COUNTER_METRES = 2.5f;
+        // ShopTalkSystem: wider than a wagon crew's, so the keeper is reached from across the counter
+        public const float COUNTER_TALK_REACH_METRES = 3.2f;
+    }
+
     public static class Building
     {
         // BuildGridMath

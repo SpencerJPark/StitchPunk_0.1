@@ -36,6 +36,7 @@ public class InteractPromptPresenter : MonoBehaviour
 
     private World cachedWorld;
     private EntityQuery playerQuery;
+    private EntityQuery worldClockQuery;
 
     private Entity lastTargetEntity;
     private string lastVerb;
@@ -76,6 +77,7 @@ public class InteractPromptPresenter : MonoBehaviour
                 cachedWorld = world;
                 // Player only: a singleton lookup on a query holding an enableable throws every frame.
                 playerQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Player>());
+                worldClockQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<WorldClock>());
                 harvestedNode = Entity.Null;
             }
             showPrompt = TickWorld(world.EntityManager);
@@ -203,19 +205,34 @@ public class InteractPromptPresenter : MonoBehaviour
         if (!entityManager.HasComponent<PlayerTalkTarget>(playerEntity))
             return false;
         PlayerTalkTarget talkTarget = entityManager.GetComponentData<PlayerTalkTarget>(playerEntity);
-        if (talkTarget.person == Entity.Null || !entityManager.HasComponent<TravellingCaravan>(talkTarget.caravan)
-            || !EntityWorldPosition.TryGet(entityManager, talkTarget.person, out float3 position))
+        bool someoneIsThere = talkTarget.person != Entity.Null;
+        Entity shownEntity = someoneIsThere ? talkTarget.person : talkTarget.shop;
+        if (!entityManager.Exists(talkTarget.shop) || !EntityWorldPosition.TryGet(entityManager, shownEntity, out float3 position))
             return false;
 
-        if (talkTarget.person != lastTargetEntity)
+        if (shownEntity != lastTargetEntity)
         {
-            lastTargetEntity = talkTarget.person;
-            verbLabel.text = "[E] Talk";
+            lastTargetEntity = shownEntity;
             detailLabel.style.display = DisplayStyle.Flex;
-            detailLabel.text = ShopTalkLines.SpeakerName(entityManager.GetComponentData<TravellingCaravan>(talkTarget.caravan).crewKind);
+            verbLabel.text = someoneIsThere ? "[E] Talk" : CounterName(entityManager.GetComponentData<ShopCounter>(talkTarget.shop));
+            if (someoneIsThere) detailLabel.text = ShopPeople.NameAndTrade(entityManager, talkTarget.shop, talkTarget.person);
         }
+        // Every frame: the shop can shut while the player stands there.
+        if (!someoneIsThere) detailLabel.text = WhyNobodyServes(entityManager.GetComponentData<ShopCounter>(talkTarget.shop));
         ShowProgress(false, 0f);
         return PlaceBoxAbove(position, PersonHeadHeight);
+    }
+
+    private static string CounterName(ShopCounter counter)
+    {
+        string shopName = counter.shopName.ToString();
+        return shopName.Length == 0 ? "Shop" : char.ToUpperInvariant(shopName[0]) + shopName.Substring(1);
+    }
+
+    private string WhyNobodyServes(ShopCounter counter)
+    {
+        float timeOfDay01 = worldClockQuery.TryGetSingleton(out WorldClock worldClock) ? worldClock.timeOfDay01 : 0f;
+        return ShopTalkLines.WhyNobodyServes(timeOfDay01, counter.opensAtHour, counter.closesAtHour);
     }
 
     // At a store (OS-D37): both amounts, since what fits in the caravan is the choice being made. The bar is how full the caravan is.

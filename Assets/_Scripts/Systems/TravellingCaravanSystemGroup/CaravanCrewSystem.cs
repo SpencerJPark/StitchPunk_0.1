@@ -186,6 +186,12 @@ public partial struct CaravanCrewSystem : ISystem
         }
         if (bodyPrefab == Entity.Null) return;
 
+        if (travellingCaravan.nameSeed == 0u)
+        {
+            travellingCaravan.nameSeed = math.max(1u, math.hash(new int3(work.caravan.Index, work.caravan.Version, (int)SystemAPI.Time.ElapsedTime)));
+            SystemAPI.SetComponent(work.caravan, travellingCaravan);
+        }
+
         float3 standPoint = CrewStandPoint(ref state, work.caravan, work.slotIndex, vehicleZoomScale);
 
         Entity crewBody = state.EntityManager.Instantiate(bodyPrefab);

@@ -20,7 +20,7 @@ namespace StitchPunk.Editor.ContentAuthoring
         const string HousePrefabPath = "Assets/Prefabs/Terrain/Placeholders/HamletHouse_Placeholder.prefab";
         const string BenchPrefabPath = "Assets/Prefabs/Interactions/Bench.prefab";
         const string CampfirePrefabPath = "Assets/Prefabs/Interactions/Campfire.prefab";
-        const string ShopPanelObjectName = "CaravanShopUI";
+        const string ShopPanelObjectName = "ShopUI";
         const int DefaultCaravanCount = 6;
         const int WantedZoneCount = 4;
         // From the road centre line to the middle of a bay: clear of the carriageway, well inside the 30 m road snap.
@@ -485,7 +485,7 @@ namespace StitchPunk.Editor.ContentAuthoring
 
         // The panel is a main-scene object beside the HUD, on the HUD's panel settings. The UI assembly is not referenced
         // from the editor assembly, so the component is found by name.
-        static bool AddShopPanelToMainScene(Scene mainScene)
+        internal static bool AddShopPanelToMainScene(Scene mainScene)
         {
             System.Type shopPanelType = null;
             foreach (System.Type candidateType in TypeCache.GetTypesDerivedFrom<MonoBehaviour>())

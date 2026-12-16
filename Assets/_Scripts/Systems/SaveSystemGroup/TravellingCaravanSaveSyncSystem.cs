@@ -26,6 +26,8 @@ public partial struct TravellingCaravanSaveSyncSystem : ISystem
             entityManager.AddComponent<TravellingCaravanSnapshot>(playerEntity);
 
         Entity gameDataEntity = SystemAPI.GetSingletonEntity<GameDataTag>();
+        if (!entityManager.HasComponent<CaravanNamesSnapshot>(gameDataEntity))
+            entityManager.AddComponent<CaravanNamesSnapshot>(gameDataEntity);
         if (!entityManager.IsComponentEnabled<SaveRequest>(gameDataEntity))
             return;
 
@@ -35,6 +37,7 @@ public partial struct TravellingCaravanSaveSyncSystem : ISystem
 
         TravellingCaravanSnapshot snapshot = default;
         snapshot.hasData = 1;
+        CaravanNamesSnapshot namesSnapshot = default;
 
         foreach ((RefRO<TravellingCaravan> wagon, RefRO<LocalTransform> wagonTransform, DynamicBuffer<CaravanCrewSlot> crewSlots,
             DynamicBuffer<TradeGoods> cargoRows, Entity wagonEntity)
@@ -87,8 +90,10 @@ public partial struct TravellingCaravanSaveSyncSystem : ISystem
                 entry.cargo.Add(cargoRows[cargoIndex]);
 
             snapshot.wagons.Add(entry);
+            namesSnapshot.nameSeeds.Add(wagon.ValueRO.nameSeed);
         }
 
         entityManager.SetComponentData(playerEntity, snapshot);
+        entityManager.SetComponentData(gameDataEntity, namesSnapshot);
     }
 }

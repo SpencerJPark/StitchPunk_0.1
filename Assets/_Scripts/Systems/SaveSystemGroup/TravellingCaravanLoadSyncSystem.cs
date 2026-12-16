@@ -83,6 +83,20 @@ public partial struct TravellingCaravanLoadSyncSystem : ISystem
         // Skipped entries (no template) leave the wagon list shorter than the snapshot, so it bounds the loop.
         for (int wagonIndex = 0; wagonIndex < wagons.Length; wagonIndex++)
             OverwriteWagon(ref state, entityManager, wagons[wagonIndex], snapshot.wagons[wagonIndex], zoneRows, now, hasRoadGraph, roadGraphSingleton, ref routePoints, ref stopBayLookup);
+        RestoreCrewNames(ref state, entityManager, wagons);
+    }
+
+    // A save from before people had names has none of these: their crews are named when they next step out.
+    private void RestoreCrewNames(ref SystemState state, EntityManager entityManager, NativeList<Entity> wagons)
+    {
+        if (!SystemAPI.TryGetSingletonEntity<GameDataTag>(out Entity gameDataEntity) || !entityManager.HasComponent<CaravanNamesSnapshot>(gameDataEntity)) return;
+        CaravanNamesSnapshot namesSnapshot = entityManager.GetComponentData<CaravanNamesSnapshot>(gameDataEntity);
+        for (int wagonIndex = 0; wagonIndex < wagons.Length && wagonIndex < namesSnapshot.nameSeeds.Length; wagonIndex++)
+        {
+            TravellingCaravan wagon = entityManager.GetComponentData<TravellingCaravan>(wagons[wagonIndex]);
+            wagon.nameSeed = namesSnapshot.nameSeeds[wagonIndex];
+            entityManager.SetComponentData(wagons[wagonIndex], wagon);
+        }
     }
 
     private static void OverwriteWagon(

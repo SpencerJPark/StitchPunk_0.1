@@ -1,3 +1,4 @@
+using Unity.Collections;
 using Unity.Entities;
 
 // Anything that trades carries these four: a travelling wagon or a shop counter (Shops_System.md SH-D1).
@@ -37,4 +38,29 @@ public struct ShopRequest : IBufferElementData
     public ShopRequestKind kind;
     public ResourceType resourceType;
     public int quantity;
+}
+
+// A place in a street where someone sells over a counter. On the shopkeeper's work post.
+public struct ShopCounter : IComponentData
+{
+    public int spotId;                   // InteractionAuthoring.SpotIdFor: how the save finds it, and the keeper's workSpotId
+    public FixedString64Bytes shopName;
+    public float opensAtHour;
+    public float closesAtHour;
+    public Entity server;                // who is behind the counter now; Entity.Null = closed or nobody there (ShopServiceSystem)
+    public int restockedOnWorldDay;
+}
+
+// One shop in the save, packed small: GameData has little room left in its chunk.
+public struct ShopSnapshotEntry
+{
+    public int spotId;
+    public int restockedOnWorldDay;
+    public FixedList32Bytes<ushort> amounts;   // in the order of the counter's TradeGoods rows
+}
+
+public struct ShopsSnapshot : IComponentData, IPersist
+{
+    public byte hasData;
+    public FixedList512Bytes<ShopSnapshotEntry> shops;   // a dozen shops
 }

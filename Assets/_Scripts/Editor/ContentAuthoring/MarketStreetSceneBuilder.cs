@@ -19,6 +19,8 @@ namespace StitchPunk.Editor.ContentAuthoring
         const string ObjectPrefix = "MarketStreet";
         const int DistrictIdentifier = 1;
         const float StreetZ = 10f;
+        const int GeneralStoreStallIndex = 2;
+        const int GunsmithStallIndex = 3;
 
         [MenuItem("Stitch Punk/Content/Build Market Street Test Scene")]
         public static void BuildMarketStreetTestScene()
@@ -195,6 +197,36 @@ namespace StitchPunk.Editor.ContentAuthoring
             return spot;
         }
 
+        static void AddShopCounter(GameObject stall, string shopAssetPath)
+        {
+            stall.AddComponent<ShopCounterAuthoring>().shop = AssetDatabase.LoadAssetAtPath<ShopSO>(shopAssetPath);
+        }
+
+        // Puts the two shops and the shop panel into the scene as it is, without rebuilding the street.
+        [MenuItem("Stitch Punk/Content/Add Shops To Market Street")]
+        public static void AddShopsToMarketStreet()
+        {
+            for (int sceneIndex = 0; sceneIndex < SceneManager.sceneCount; sceneIndex++)
+            {
+                if (!SceneManager.GetSceneAt(sceneIndex).isDirty) continue;
+                Debug.LogWarning("[MarketStreet] Aborted: an open scene has unsaved changes. Save or discard them first.");
+                return;
+            }
+
+            Scene mainScene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
+            TravellingCaravanWorldSetup.AddShopPanelToMainScene(mainScene);
+            Scene subScene = EditorSceneManager.OpenScene(SubScenePath, OpenSceneMode.Additive);
+            foreach (HeroPostAuthoring heroPost in Object.FindObjectsByType<HeroPostAuthoring>(FindObjectsInactive.Include))
+            {
+                if (heroPost.gameObject.scene != subScene || heroPost.GetComponent<ShopCounterAuthoring>() != null) continue;
+                if (heroPost.name == "MarketStreet_Stall_" + GeneralStoreStallIndex) AddShopCounter(heroPost.gameObject, "Assets/ScriptableObjects/Trade/Shop_GeneralStore.asset");
+                if (heroPost.name == "MarketStreet_Stall_" + GunsmithStallIndex) AddShopCounter(heroPost.gameObject, "Assets/ScriptableObjects/Trade/Shop_Gunsmith.asset");
+            }
+            EditorSceneManager.MarkSceneDirty(subScene);
+            EditorSceneManager.SaveScene(subScene);
+            EditorSceneManager.CloseScene(subScene, true);
+        }
+
         static bool PlaceStreetSpots(Scene subScene, DistrictAuthoring district, ref int postCount, ref int doorCount, ref int gateCount, ref int benchCount)
         {
             float[] stallXPositions = { -25f, -15f, -5f, 5f, 15f, 25f };
@@ -222,6 +254,8 @@ namespace StitchPunk.Editor.ContentAuthoring
                 heroPost.familyRoleIndex = WorldInteractionSetup.IdlerRoleIndex;
                 heroPost.minimumFamilySize = 1;
                 heroPost.maximumFamilySize = 3;
+                if (stallIndex == GeneralStoreStallIndex) AddShopCounter(stall, "Assets/ScriptableObjects/Trade/Shop_GeneralStore.asset");
+                if (stallIndex == GunsmithStallIndex) AddShopCounter(stall, "Assets/ScriptableObjects/Trade/Shop_Gunsmith.asset");
                 postCount++;
                 doorCount++;
             }
