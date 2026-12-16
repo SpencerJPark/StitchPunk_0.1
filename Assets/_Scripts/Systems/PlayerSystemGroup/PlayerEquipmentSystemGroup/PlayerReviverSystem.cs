@@ -65,11 +65,13 @@ public partial struct PlayerReviverSystem : ISystem
         soundCommandBuffer.Dispose();
     }
 
+    // Only the dead: ReviveRequestSystem skips the living, so the round would be lost and the request left waiting.
     // Field revives are humans only (CL-D4): the corpse must convert into a DIFFERENT unit. No becomesUnitType
     // would no-op in ReviveRequestSystem; becomesUnitType == itself is an undead form (e.g. PlayerZombie).
     private bool IsRevivable(ref SystemState state, Entity corpseEntity)
     {
         if (!SystemAPI.HasComponent<UnitData>(corpseEntity)) return false;
+        if (!SystemAPI.HasComponent<Dead>(corpseEntity) || !SystemAPI.IsComponentEnabled<Dead>(corpseEntity)) return false;
 
         UnitType corpseType = SystemAPI.GetComponent<UnitData>(corpseEntity).unitType;
         BlobAssetReference<UnitLibraryBlob> unitLibrary = SystemAPI.GetSingleton<UnitDataLibrary>().library;
