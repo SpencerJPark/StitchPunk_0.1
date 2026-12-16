@@ -37,3 +37,11 @@ Wolves and the bear rear back for half a second before a bite. Stepping back mak
 - Sounds, proper art, and loot.
 - Animals do not walk round obstacles: a blocked one turns and tries another way.
 - Wolves and bears ignore raiders and rival zombies.
+- Deer and rabbits outrun wolves, so in the open a hunt ends in an escape.
+
+## Played (2026-12-15, `Captures/Wildlife_2026-12-15`)
+
+Flocks, the deer herd, rabbits, squirrels (also with the tree felled), wolves by day and night, the bear, parrying, sword and pistol kills, carcasses clearing, a pack turning up by itself.
+A player who stands still loses 2 of 6 health about every 2.8 seconds to a pack. Two following zombies take a bear from 200 to 48 health before they fall.
+
+Not played: dodging a bite by stepping back, three zombies keeping wolves off, a wolf making a kill (tests cover the first two).
