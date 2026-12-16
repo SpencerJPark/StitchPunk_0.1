@@ -5,7 +5,7 @@ using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-// World-anchored status panel over each smelter near the player. Comes up on its own after scene load and borrows
+// World-anchored status panel over each smelter and camp store near the player. Comes up on its own after scene load and borrows
 // the scene's shared PanelSettings (same bootstrap as BuildModeHudPresenter).
 public class SmelterStatusPresenter : MonoBehaviour
 {
@@ -33,13 +33,25 @@ public class SmelterStatusPresenter : MonoBehaviour
         public bool? shownHasWorker;
     }
 
+    private sealed class StorePanel
+    {
+        public VisualElement root;
+        public Label titleLabel;
+        public Label amountLabel;
+        public ResourceType shownType;
+        public int shownAmount = -1;
+        public int shownCapacity = -1;
+    }
+
     private UIDocument hudDocument;
     private VisualElement layer;
     private readonly List<SmelterPanel> panels = new List<SmelterPanel>();
+    private readonly List<StorePanel> storePanels = new List<StorePanel>();
 
     private World cachedWorld;
     private EntityQuery playerQuery;
     private EntityQuery smelterQuery;
+    private EntityQuery storeQuery;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
@@ -58,6 +70,7 @@ public class SmelterStatusPresenter : MonoBehaviour
             return;
 
         int shownCount = 0;
+        int shownStoreCount = 0;
         World world = World.DefaultGameObjectInjectionWorld;
         Camera mainCamera = Camera.main;
         if (world != null && world.IsCreated && mainCamera != null)
@@ -70,25 +83,101 @@ public class SmelterStatusPresenter : MonoBehaviour
                 smelterQuery = world.EntityManager.CreateEntityQuery(
                     ComponentType.ReadOnly<Smelter>(),
                     ComponentType.ReadOnly<ResourceNode>());
+                storeQuery = world.EntityManager.CreateEntityQuery(
+                    ComponentType.ReadOnly<CampStore>(),
+                    ComponentType.ReadOnly<ResourceStack>(),
+                    ComponentType.ReadOnly<StorageCapacity>());
             }
 
-            shownCount = UpdatePanels(world.EntityManager, mainCamera);
+            if (TryGetPlayerPositionOnFoot(world.EntityManager, out float3 playerPosition))
+            {
+                shownCount = UpdatePanels(world.EntityManager, mainCamera, playerPosition);
+                shownStoreCount = UpdateStorePanels(world.EntityManager, mainCamera, playerPosition);
+            }
         }
 
         for (int hideIndex = shownCount; hideIndex < panels.Count; hideIndex++)
             panels[hideIndex].root.style.display = DisplayStyle.None;
+        for (int hideIndex = shownStoreCount; hideIndex < storePanels.Count; hideIndex++)
+            storePanels[hideIndex].root.style.display = DisplayStyle.None;
     }
 
-    private int UpdatePanels(EntityManager entityManager, Camera mainCamera)
+    private bool TryGetPlayerPositionOnFoot(EntityManager entityManager, out float3 playerPosition)
     {
-        if (!playerQuery.TryGetSingletonEntity<Player>(out Entity playerEntity))
-            return 0;
-        if (!entityManager.HasComponent<PlayerActionMap>(playerEntity)
-            || entityManager.GetComponentData<PlayerActionMap>(playerEntity).activeActionMap != ActionMaps.Player)
-            return 0;
-        if (!EntityWorldPosition.TryGet(entityManager, playerEntity, out float3 playerPosition))
-            return 0;
+        playerPosition = float3.zero;
+        return playerQuery.TryGetSingletonEntity<Player>(out Entity playerEntity)
+            && entityManager.HasComponent<PlayerActionMap>(playerEntity)
+            && entityManager.GetComponentData<PlayerActionMap>(playerEntity).activeActionMap == ActionMaps.Player
+            && EntityWorldPosition.TryGet(entityManager, playerEntity, out playerPosition);
+    }
 
+    private int UpdateStorePanels(EntityManager entityManager, Camera mainCamera, float3 playerPosition)
+    {
+        float rangeSquared = ConstGameData.Feedback.SMELTER_PANEL_RANGE_METRES * ConstGameData.Feedback.SMELTER_PANEL_RANGE_METRES;
+        int shownCount = 0;
+        NativeArray<Entity> storeEntities = storeQuery.ToEntityArray(Allocator.Temp);
+        for (int storeIndex = 0; storeIndex < storeEntities.Length; storeIndex++)
+        {
+            Entity storeEntity = storeEntities[storeIndex];
+            if (!EntityWorldPosition.TryGet(entityManager, storeEntity, out float3 storePosition)
+                || math.distancesq(storePosition, playerPosition) > rangeSquared)
+                continue;
+            Vector3 anchor = (Vector3)storePosition + Vector3.up * ConstGameData.Feedback.STORE_PANEL_HEIGHT_METRES;
+            if (mainCamera.WorldToViewportPoint(anchor).z <= 0f)
+                continue;
+
+            ResourceType storedType = entityManager.GetComponentData<CampStore>(storeEntity).resourceType;
+            DynamicBuffer<ResourceStack> storedRows = entityManager.GetBuffer<ResourceStack>(storeEntity, true);
+            DynamicBuffer<StorageCapacity> capacityRows = entityManager.GetBuffer<StorageCapacity>(storeEntity, true);
+            StorePanel panel = GetStorePanel(shownCount);
+            shownCount++;
+            ApplyStoreContent(panel, storedType, ResourceLedger.GetHeldHere(in storedRows, storedType), capacityRows.Length > 0 ? capacityRows[0].cap : 0);
+            PlacePanel(panel.root, anchor, mainCamera);
+        }
+        storeEntities.Dispose();
+        return shownCount;
+    }
+
+    private static void ApplyStoreContent(StorePanel panel, ResourceType storedType, int amount, int capacity)
+    {
+        if (panel.shownAmount == amount && panel.shownCapacity == capacity && panel.shownType == storedType)
+            return;
+        panel.shownType = storedType;
+        panel.shownAmount = amount;
+        panel.shownCapacity = capacity;
+        bool isFull = amount >= capacity;
+        panel.titleLabel.text = (storedType == ResourceType.ScrapMetal ? "Scrap" : storedType.ToString()) + " store" + (isFull ? " · Full" : "");
+        panel.titleLabel.style.color = isFull ? AlertColor : AmberColor;
+        panel.amountLabel.text = amount + "/" + capacity;
+    }
+
+    private StorePanel GetStorePanel(int index)
+    {
+        while (storePanels.Count <= index)
+        {
+            StorePanel panel = new StorePanel { root = CreatePanelRoot(), titleLabel = CreateLabel(15f, Color.white, true), amountLabel = CreateLabel(13f, SecondaryTextColor, false) };
+            panel.root.Add(panel.titleLabel);
+            panel.root.Add(panel.amountLabel);
+            layer.Add(panel.root);
+            storePanels.Add(panel);
+        }
+        return storePanels[index];
+    }
+
+    private void PlacePanel(VisualElement panelRoot, Vector3 anchor, Camera mainCamera)
+    {
+        panelRoot.style.display = DisplayStyle.Flex;
+        Vector2 panelPoint = RuntimePanelUtils.CameraTransformWorldToPanel(layer.panel, anchor, mainCamera);
+        float panelWidth = panelRoot.resolvedStyle.width;
+        float panelHeight = panelRoot.resolvedStyle.height;
+        if (float.IsNaN(panelWidth)) panelWidth = 0f;
+        if (float.IsNaN(panelHeight)) panelHeight = 0f;
+        panelRoot.style.left = panelPoint.x - panelWidth * 0.5f;
+        panelRoot.style.top = panelPoint.y - panelHeight;
+    }
+
+    private int UpdatePanels(EntityManager entityManager, Camera mainCamera, float3 playerPosition)
+    {
         float rangeSquared = ConstGameData.Feedback.SMELTER_PANEL_RANGE_METRES * ConstGameData.Feedback.SMELTER_PANEL_RANGE_METRES;
 
         int shownCount = 0;
@@ -111,15 +200,7 @@ public class SmelterStatusPresenter : MonoBehaviour
             shownCount++;
 
             ApplyContent(panel, smelter, outputPile.remaining);
-            panel.root.style.display = DisplayStyle.Flex;
-
-            Vector2 panelPoint = RuntimePanelUtils.CameraTransformWorldToPanel(layer.panel, anchor, mainCamera);
-            float panelWidth = panel.root.resolvedStyle.width;
-            float panelHeight = panel.root.resolvedStyle.height;
-            if (float.IsNaN(panelWidth)) panelWidth = 0f;
-            if (float.IsNaN(panelHeight)) panelHeight = 0f;
-            panel.root.style.left = panelPoint.x - panelWidth * 0.5f;
-            panel.root.style.top = panelPoint.y - panelHeight;
+            PlacePanel(panel.root, anchor, mainCamera);
         }
         smelterEntities.Dispose();
         return shownCount;
@@ -175,23 +256,29 @@ public class SmelterStatusPresenter : MonoBehaviour
         return panels[index];
     }
 
+    private static VisualElement CreatePanelRoot()
+    {
+        VisualElement panelRoot = new VisualElement();
+        panelRoot.pickingMode = PickingMode.Ignore;
+        panelRoot.style.position = Position.Absolute;
+        panelRoot.style.display = DisplayStyle.None;
+        panelRoot.style.backgroundColor = new Color(0.05f, 0.05f, 0.07f, 0.8f);
+        panelRoot.style.paddingLeft = 8f;
+        panelRoot.style.paddingRight = 8f;
+        panelRoot.style.paddingTop = 4f;
+        panelRoot.style.paddingBottom = 4f;
+        panelRoot.style.borderTopLeftRadius = 6f;
+        panelRoot.style.borderTopRightRadius = 6f;
+        panelRoot.style.borderBottomLeftRadius = 6f;
+        panelRoot.style.borderBottomRightRadius = 6f;
+        return panelRoot;
+    }
+
     private SmelterPanel CreatePanel()
     {
         SmelterPanel panel = new SmelterPanel();
 
-        panel.root = new VisualElement();
-        panel.root.pickingMode = PickingMode.Ignore;
-        panel.root.style.position = Position.Absolute;
-        panel.root.style.display = DisplayStyle.None;
-        panel.root.style.backgroundColor = new Color(0.05f, 0.05f, 0.07f, 0.8f);
-        panel.root.style.paddingLeft = 8f;
-        panel.root.style.paddingRight = 8f;
-        panel.root.style.paddingTop = 4f;
-        panel.root.style.paddingBottom = 4f;
-        panel.root.style.borderTopLeftRadius = 6f;
-        panel.root.style.borderTopRightRadius = 6f;
-        panel.root.style.borderBottomLeftRadius = 6f;
-        panel.root.style.borderBottomRightRadius = 6f;
+        panel.root = CreatePanelRoot();
 
         panel.titleLabel = CreateLabel(15f, Color.white, true);
         panel.hopperLabel = CreateLabel(13f, SecondaryTextColor, false);

@@ -476,9 +476,9 @@ public static class ConstGameData
         // MinionGatherSystem
         public const float GATHER_NODE_REACH_METRES = 1.6f;
         public const float GATHER_STATION_REACH_METRES = 1.8f;
-        // Both from the middle of the 2 x 2 m smelter. The work spot clears its corners (1.41 m); the reach allows for stopping short of the spot.
-        public const float SMELTER_WORK_SPOT_DISTANCE_METRES = 1.6f;
-        public const float GATHER_SMELTER_REACH_METRES = 2.2f;
+        // Both from the middle of a 2 x 2 m camp building. The stand spot clears its corners (1.41 m); the reach allows for stopping short of the spot.
+        public const float BUILDING_STAND_DISTANCE_METRES = 1.6f;
+        public const float BUILDING_REACH_METRES = 2.2f;
         public const float GATHER_NEXT_NODE_SEARCH_RADIUS_METRES = 15f;
         public const float GATHER_CORPSE_HARVEST_SECONDS = 1.5f;
         public const float GATHER_GOAL_MOVED_METRES = 1.0f;
@@ -525,8 +525,8 @@ public static class ConstGameData
         public const int SMELTER_HOPPER_CAP = 10;
         public const int SMELTER_OUTPUT_CAP = 20;
 
-        // SmelterWorkRules (OS-D33): a worker only makes trips this close to the caravan. Must reach the corners of the build zone.
-        public const float SMELTER_CAMP_RANGE_METRES = 30f;
+        // CampStorage (OS-D33, OS-D35): smelters and stores this close to the caravan are at its camp. Must reach the corners of the build zone.
+        public const float CAMP_RANGE_METRES = 30f;
         // Most ore, wood and scrap a worker carries of each; also the scrap pile that sends it to storage
         public const int SMELTER_WORKER_LOAD = 6;
         // Refill trip starts with this many cycles still burning, so the fire lasts while the worker is away
@@ -553,6 +553,7 @@ public static class ConstGameData
         // InteractPromptPresenter / SmelterStatusPresenter: label anchor above the node's origin
         public const float PROMPT_HEIGHT_METRES = 2.2f;
         public const float SMELTER_PANEL_HEIGHT_METRES = 3.2f;
+        public const float STORE_PANEL_HEIGHT_METRES = 1.8f;
         // SmelterStatusPresenter: panels show for smelters this close to the player
         public const float SMELTER_PANEL_RANGE_METRES = 25f;
 

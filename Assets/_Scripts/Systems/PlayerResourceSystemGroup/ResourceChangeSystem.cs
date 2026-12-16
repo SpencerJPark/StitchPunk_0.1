@@ -56,10 +56,19 @@ public partial struct ResourceChangeJob : IJobEntity
             }
 
             ResourceStack stack = stacks[stackIndex];
+            int requestedChange = request.value;
+            // The stores at camp pay first, so what the caravan carries is still there when it drives off (OS-D35).
+            if (request.changeType == ResourceChangeType.Add && requestedChange < 0)
+            {
+                int paidByCampStores = math.min(stack.inCampStores, -requestedChange);
+                stack.inCampStores     -= paidByCampStores;
+                stack.owedByCampStores += paidByCampStores;
+                requestedChange        += paidByCampStores;
+            }
             // long math so Add near int.MaxValue cannot wrap before the clamp
             long target = request.changeType == ResourceChangeType.Set
-                ? request.value
-                : (long)stack.amount + request.value;
+                ? requestedChange
+                : (long)stack.amount + requestedChange;
             stack.amount = (int)math.clamp(target, 0L, math.max(cap, 0L));
             stacks[stackIndex] = stack;
         }

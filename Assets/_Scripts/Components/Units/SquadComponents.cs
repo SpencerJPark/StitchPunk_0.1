@@ -40,7 +40,8 @@ public struct MinionGatherOrder : IComponentData
     public GatherPhase phase;               // None = not gathering
     public Entity node;                     // ResourceNode entity, or a corpse
     public ResourceType resourceType;
-    public Entity station;                  // the workstation loads are delivered to
+    public Entity station;                  // the caravan it works for; loads go to the stores at its camp, or to it
+    public Entity preferredStore;           // picked by the player (right-click on a store); Entity.Null = the nearest with room
     public float harvestTimer;
     public int carriedAmount;
     public float3 lastIssuedDestination;

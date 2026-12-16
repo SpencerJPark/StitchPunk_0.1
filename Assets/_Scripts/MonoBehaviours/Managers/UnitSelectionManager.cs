@@ -395,6 +395,16 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
 
         Entity target = hit.Entity;
 
+        if (entityManager.HasComponent<CampStore>(target))
+        {
+            int deliveringCount = GatherOrderWriter.PreferStore(entityManager, minions, target);
+            string storedName = entityManager.GetComponentData<CampStore>(target).resourceType.ToString();
+            CommandFeedback.Post(deliveringCount > 0
+                ? deliveringCount + (deliveringCount == 1 ? " zombie delivers here" : " zombies deliver here")
+                : "None of these zombies is gathering " + storedName);
+            return true;
+        }
+
         // A locked or empty node swallows the click so it does not fall through to attack/interact.
         if (SquadCommandManager.TryGetGatherRefusal(entityManager, target, out string gatherRefusal))
         {

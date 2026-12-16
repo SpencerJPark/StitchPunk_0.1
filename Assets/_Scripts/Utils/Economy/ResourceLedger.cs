@@ -25,7 +25,16 @@ public static class ResourceLedger
         return playerEntity;
     }
 
+    // Everything the player can spend: the caravan's own stock plus the stores at its camp (OS-D35).
     public static int Get(in DynamicBuffer<ResourceStack> stack, ResourceType resourceType)
+    {
+        for (int rowIndex = 0; rowIndex < stack.Length; rowIndex++)
+            if (stack[rowIndex].resourceType == resourceType) return stack[rowIndex].amount + stack[rowIndex].inCampStores;
+        return 0;
+    }
+
+    // Only what this one holder physically has, for a zombie that walks there to fetch it.
+    public static int GetHeldHere(in DynamicBuffer<ResourceStack> stack, ResourceType resourceType)
     {
         for (int rowIndex = 0; rowIndex < stack.Length; rowIndex++)
             if (stack[rowIndex].resourceType == resourceType) return stack[rowIndex].amount;
@@ -76,6 +85,12 @@ public static class ResourceLedger
     {
         if (amount == 0) return;
         requests.Add(new ResourceChangeRequest { resourceType = resourceType, changeType = ResourceChangeType.Add, value = amount });
+    }
+
+    public static void QueueTakeFromHolderOnly(ref DynamicBuffer<ResourceChangeRequest> requests, ResourceType resourceType, int amount)
+    {
+        if (amount <= 0) return;
+        requests.Add(new ResourceChangeRequest { resourceType = resourceType, changeType = ResourceChangeType.AddToHolderOnly, value = -amount });
     }
 
     private static void QueueSpend(ref DynamicBuffer<ResourceChangeRequest> requests, ResourceType resourceType, int amount)

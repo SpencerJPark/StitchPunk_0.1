@@ -6,6 +6,10 @@ public struct ResourceStack : IBufferElementData
 {
     public ResourceType resourceType;
     public int amount;
+    // Ledger holder only: what the stores at its camp hold right now, spendable on top of amount (OS-D35). CampStoreSettleSystem refreshes it.
+    public int inCampStores;
+    // Ledger holder only: spent from those stores this frame; CampStoreSettleSystem takes it out of them.
+    public int owedByCampStores;
 }
 
 // On the Player: which entity holds the ledger buffers. Entity.Null = the player holds them; the caravan

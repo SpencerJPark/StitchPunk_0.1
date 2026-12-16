@@ -44,7 +44,7 @@ MovementSystemGroup          — PACKAGE-OWNED (com.dotsmovementtoolkit, ns Dots
   └── MovementExecutionSystemGroup   — writes final position/rotation to transforms (+ game's LocomotionStanceSystem)
 BuildingsSystemGroup         — workstation loop (furnace, craft, repair, summon, pack-up); factory loop still parked in Core/Unused/
 TradeSystemGroup             — weekly orders (Trade_System.md): WeeklyOrderGenerationSystem (WeekStarted/reroll), TradeOrderResponseSystem, PigeonLetterSystem + PigeonFlightSystem, TradeDeliverySystem + DeliveredUnitWalkSystem; TradeOrderExpirySystem (DayStarted: an accepted order past its due day fails, costs reputation); save lives in SaveSystemGroup as TradeSaveSyncSystem / TradeLoadSyncSystem (DeliveredUnitDespawnSystem lives in DespawnSystemGroup)
-PlayerResourceSystemGroup    — ResourceChangeSystem applies ledger deltas (see Camp Loop)
+PlayerResourceSystemGroup    — ResourceChangeSystem applies ledger deltas, CampStoreSettleSystem settles the stores at camp (OS-D35)
 CombatSystemGroup
   ├── CombatExecutionSystemGroup — AttackRequestSystem, HazardZoneSystem (DamageBus producers)
   └── CombatReactionSystemGroup  — DamageResolutionSystem + DamageEventSystem (bus drain + apply)

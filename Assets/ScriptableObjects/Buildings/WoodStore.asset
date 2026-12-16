@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09795ff1f6d04516b39f404813162760, type: 3}
+  m_Name: WoodStore
+  m_EditorClassIdentifier: 
+  buildingId: wood_store
+  displayName: Wood Store
+  footprintCells: {x: 2, y: 2}
+  cost:
+  - resourceType: 1
+    amount: 8
+  prefab: {fileID: 7843717104045958448, guid: 5fa93316aca64ee4ba5eb9126240027f, type: 3}
+  ghost: {fileID: 7675190371438200614, guid: 190e9a6a0e684bb09ad02f11ee2f484f, type: 3}

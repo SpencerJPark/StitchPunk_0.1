@@ -754,6 +754,11 @@ it and hand the layer back.
 
 ## Camp loop — resources, workstations, summons
 
+### `ResourceLedger.Get` includes the stores at camp; `GetHeldHere` does not
+A negative `Add` on the player's ledger is paid by `CampStore`s at camp first (`ResourceStack.inCampStores`, settled by
+`CampStoreSettleSystem`). Code that means "physically in this caravan or store" needs `GetHeldHere` and `AddToHolderOnly`, or it
+checks one place and charges another. Zombies go through `CampStorage`, which already does this.
+
 ### ResourceLedger spends read the LIVE ResourceStack, not pending deltas
 Two spends in one frame can both pass the affordability check. `WorkstationSummonSystem` therefore processes one request per frame, and `WorkstationCraftSystem` computes the affordable count up front rather than checking per craft.
 

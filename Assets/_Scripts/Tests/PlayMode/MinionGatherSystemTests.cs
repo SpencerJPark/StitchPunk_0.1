@@ -142,6 +142,40 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(0, testWorld.EntityManager.GetComponentData<ResourceNode>(smelter).remaining);
         }
 
+        [Test]
+        public void ToStation_FillsTheWoodStore_ThenBringsTheRestToTheCaravan()
+        {
+            Entity player = CreatePlayer();
+            Entity station = CreateStation(player, float3.zero);
+            Entity tree = CreateNode(ResourceType.Wood, new float3(20f, 0f, 0f), 2);
+            CreateStore(ResourceType.Ore, new float3(9f, 0f, 0f), 0, 60);
+            Entity woodStore = CreateStore(ResourceType.Wood, new float3(10f, 0f, 0f), 58, 60);
+            Entity minion = CreateMinion(new float3(11.6f, 0f, 0f), station, tree, GatherPhase.ToStation);
+            MinionGatherOrder seeded = testWorld.EntityManager.GetComponentData<MinionGatherOrder>(minion);
+            seeded.carriedAmount = 5;
+            testWorld.EntityManager.SetComponentData(minion, seeded);
+
+            RunGatherSystem();
+            Assert.AreEqual(2, testWorld.EntityManager.GetBuffer<ResourceChangeRequest>(woodStore)[0].value);
+            Assert.AreEqual(3, testWorld.EntityManager.GetComponentData<MinionGatherOrder>(minion).carriedAmount);
+
+            RunGatherSystem();
+            DynamicBuffer<UtilityActions> actions = testWorld.EntityManager.GetBuffer<UtilityActions>(minion);
+            Assert.Less(math.distance(float3.zero, actions[actions.Length - 1].targetPosition), 0.001f);
+        }
+
+        private Entity CreateStore(ResourceType resourceType, float3 position, int amount, int capacity)
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            Entity store = entityManager.CreateEntity(
+                typeof(CampStore), typeof(LocalTransform), typeof(ResourceStack), typeof(StorageCapacity), typeof(ResourceChangeRequest));
+            entityManager.SetComponentData(store, new CampStore { resourceType = resourceType });
+            entityManager.SetComponentData(store, LocalTransform.FromPosition(position));
+            entityManager.GetBuffer<ResourceStack>(store).Add(new ResourceStack { resourceType = resourceType, amount = amount });
+            entityManager.GetBuffer<StorageCapacity>(store).Add(new StorageCapacity { resourceType = resourceType, cap = capacity });
+            return store;
+        }
+
         private void SetHarvestSeconds(Entity node, float harvestSeconds)
         {
             ResourceNode resourceNode = testWorld.EntityManager.GetComponentData<ResourceNode>(node);

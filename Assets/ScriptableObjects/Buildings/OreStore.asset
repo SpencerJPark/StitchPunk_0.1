@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09795ff1f6d04516b39f404813162760, type: 3}
+  m_Name: OreStore
+  m_EditorClassIdentifier: 
+  buildingId: ore_store
+  displayName: Ore Store
+  footprintCells: {x: 2, y: 2}
+  cost:
+  - resourceType: 1
+    amount: 10
+  prefab: {fileID: 8492324270708172789, guid: 9cc90c9037ef4402808e53f48df2157a, type: 3}
+  ghost: {fileID: 1207815404015951185, guid: 5c3f3fd7a1d142378945eaea044b1049, type: 3}

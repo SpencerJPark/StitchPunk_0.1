@@ -20,8 +20,8 @@ public partial struct MinionSmelterWorkSystem : ISystem
     private ComponentLookup<ResourceNode>       _resourceNodeLookup;
     private ComponentLookup<Smelter>            _smelterLookup;
     private ComponentLookup<Workstation>        _workstationLookup;
-    private BufferLookup<ResourceChangeRequest> _requestLookup;
-    private BufferLookup<ResourceStack>         _stackLookup;
+    private CampStorage                         _campStorage;
+    private EntityQuery                         _campStoreQuery;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -34,8 +34,8 @@ public partial struct MinionSmelterWorkSystem : ISystem
         _resourceNodeLookup       = state.GetComponentLookup<ResourceNode>(false);
         _smelterLookup            = state.GetComponentLookup<Smelter>(false);
         _workstationLookup        = state.GetComponentLookup<Workstation>(true);
-        _requestLookup            = state.GetBufferLookup<ResourceChangeRequest>(false);
-        _stackLookup              = state.GetBufferLookup<ResourceStack>(true);
+        _campStorage.CreateLookups(ref state);
+        _campStoreQuery           = CampStorage.BuildStoreQuery(ref state);
     }
 
     [BurstCompile]
@@ -48,8 +48,7 @@ public partial struct MinionSmelterWorkSystem : ISystem
         _resourceNodeLookup.Update(ref state);
         _smelterLookup.Update(ref state);
         _workstationLookup.Update(ref state);
-        _requestLookup.Update(ref state);
-        _stackLookup.Update(ref state);
+        _campStorage.Refresh(ref state, _campStoreQuery);
 
         // A job of its own: the work job writes MinionGatherOrder, so it cannot also look up another zombie's.
         JobHandle releaseHandle = new ReleaseLostSmelterWorkersJob
@@ -65,8 +64,7 @@ public partial struct MinionSmelterWorkSystem : ISystem
             resourceNodeLookup       = _resourceNodeLookup,
             smelterLookup            = _smelterLookup,
             workstationLookup        = _workstationLookup,
-            requestLookup            = _requestLookup,
-            stackLookup              = _stackLookup,
+            campStorage              = _campStorage,
             aiConfig                 = SystemAPI.GetSingleton<BrainLibrary>().blob,
             elapsedTime              = SystemAPI.Time.ElapsedTime,
         }.Schedule(releaseHandle);
@@ -102,8 +100,7 @@ public partial struct MinionSmelterWorkJob : IJobEntity
 {
     public ComponentLookup<ResourceNode>                   resourceNodeLookup;
     public ComponentLookup<Smelter>                        smelterLookup;
-    public BufferLookup<ResourceChangeRequest>             requestLookup;
-    [ReadOnly] public BufferLookup<ResourceStack>          stackLookup;
+    public CampStorage                                     campStorage;
     [ReadOnly] public ComponentLookup<LocalTransform>      transformLookup;
     [ReadOnly] public ComponentLookup<ResourceLedgerLink>  resourceLedgerLinkLookup;
     [ReadOnly] public ComponentLookup<Workstation>         workstationLookup;
@@ -132,34 +129,33 @@ public partial struct MinionSmelterWorkJob : IJobEntity
             return;
         }
 
-        // Phase 3 storage (OS-Q6) replaces the caravan here: its position, and its stock in place of the ledger.
-        float3 storagePosition = stationTransform.Position + math.rotate(stationTransform.Rotation, workstation.summonSpawnLocalOffset);
-        Entity storageLedger   = ResourceLedger.HolderOf(workstation.ownerPlayer, in resourceLedgerLinkLookup);
+        CampStorage.Home home = new CampStorage.Home
+        {
+            ledger        = ResourceLedger.HolderOf(workstation.ownerPlayer, in resourceLedgerLinkLookup),
+            campCentre    = stationTransform.Position,
+            handOverPoint = stationTransform.Position + math.rotate(stationTransform.Rotation, workstation.summonSpawnLocalOffset),
+        };
 
         if (gatherOrder.phase == GatherPhase.SmelterStorageTrip)
         {
-            if (math.distance(transform.Position.xz, storagePosition.xz) > ConstGameData.Minions.GATHER_STATION_REACH_METRES)
-            {
-                GatherMoveOrder.Issue(ref gatherOrder, ref actions, ref aiConfig.Value, unitData.unitType, elapsedTime, storagePosition);
-                return;
-            }
-            if (!TryUnloadScrapAndPickUpFeed(storageLedger, ref smelter)) return; // keep carrying until the ledger exists
+            bool tripDone = DoErrandsHere(in home, transform.Position, gatherOrder.preferredStore, ref smelter, out float3 nextStop);
             smelterLookup[smelterEntity] = smelter;
-            gatherOrder.phase = GatherPhase.TendingSmelter;
+            if (tripDone) gatherOrder.phase = GatherPhase.TendingSmelter;
+            else GatherMoveOrder.Issue(ref gatherOrder, ref actions, ref aiConfig.Value, unitData.unitType, elapsedTime, nextStop);
             return;
         }
 
-        if (math.distance(transform.Position.xz, smelterTransform.Position.xz) > ConstGameData.Minions.GATHER_SMELTER_REACH_METRES)
+        if (math.distance(transform.Position.xz, smelterTransform.Position.xz) > ConstGameData.Minions.BUILDING_REACH_METRES)
         {
             GatherMoveOrder.Issue(ref gatherOrder, ref actions, ref aiConfig.Value, unitData.unitType, elapsedTime,
-                SmelterWorkRules.WorkSpot(smelterTransform.Position, storagePosition));
+                CampStorage.StandPositionBeside(smelterTransform.Position, transform.Position));
             return;
         }
 
         ResourceNode outputPile = resourceNodeLookup[smelterEntity];
         SmelterWorkRules.PutWorkerFeedInHopper(ref smelter);
-        SmelterWorkRules.FeedLoad feedWaiting = PlanFeedFromLedger(storageLedger, in smelter);
-        if (SmelterWorkRules.IsInStationCamp(stationTransform.Position, smelterTransform.Position)
+        SmelterWorkRules.FeedLoad feedWaiting = PlanFeed(in home, in smelter);
+        if (CampStorage.IsInCamp(home.campCentre, smelterTransform.Position)
             && SmelterWorkRules.ShouldGoToStorage(in smelter, outputPile.remaining, in feedWaiting))
         {
             int scrapTaken = math.clamp(ConstGameData.Gathering.SMELTER_WORKER_LOAD - smelter.scrapWithWorker, 0, outputPile.remaining);
@@ -171,41 +167,46 @@ public partial struct MinionSmelterWorkJob : IJobEntity
         smelterLookup[smelterEntity] = smelter;
     }
 
-    private bool TryUnloadScrapAndPickUpFeed(Entity storageLedger, ref Smelter smelter)
+    // Scrap away first, then ore, then the wood for it. Each may be in a different store, so it does whatever is within reach
+    // and returns the next place to walk to; true when nothing is left to do.
+    private bool DoErrandsHere(
+        in CampStorage.Home home, float3 workerPosition, Entity preferredStore, ref Smelter smelter, out float3 nextStop)
     {
-        if (!requestLookup.TryGetBuffer(storageLedger, out DynamicBuffer<ResourceChangeRequest> requests)) return false;
-
-        ResourceLedger.QueueAdd(ref requests, ResourceType.ScrapMetal, smelter.scrapWithWorker);
-        smelter.scrapWithWorker = 0;
-
-        SmelterWorkRules.FeedLoad feedLoad = PlanFeedFromLedger(storageLedger, in smelter);
-        ResourceLedger.QueueAdd(ref requests, ResourceType.Ore, -feedLoad.ore);
-        ResourceLedger.QueueAdd(ref requests, ResourceType.Wood, -feedLoad.wood);
-        smelter.oreWithWorker  += feedLoad.ore;
-        smelter.woodWithWorker += feedLoad.wood;
-        return true;
-    }
-
-    private SmelterWorkRules.FeedLoad PlanFeedFromLedger(Entity storageLedger, in Smelter smelter)
-    {
-        if (!stackLookup.TryGetBuffer(storageLedger, out DynamicBuffer<ResourceStack> stack)
-            || !requestLookup.TryGetBuffer(storageLedger, out DynamicBuffer<ResourceChangeRequest> requests))
-            return default;
-        return SmelterWorkRules.PlanFeedLoad(
-            in smelter, UnspentAmount(in stack, in requests, ResourceType.Ore), UnspentAmount(in stack, in requests, ResourceType.Wood));
-    }
-
-    // Counts spends already queued this frame, so two workers at the caravan together cannot take the same ore.
-    private static int UnspentAmount(
-        in DynamicBuffer<ResourceStack> stack, in DynamicBuffer<ResourceChangeRequest> requests, ResourceType resourceType)
-    {
-        int amount = ResourceLedger.Get(in stack, resourceType);
-        for (int requestIndex = 0; requestIndex < requests.Length; requestIndex++)
+        nextStop = workerPosition;
+        while (smelter.scrapWithWorker > 0)
         {
-            ResourceChangeRequest request = requests[requestIndex];
-            if (request.resourceType == resourceType && request.changeType == ResourceChangeType.Add && request.value < 0)
-                amount += request.value;
+            CampStorage.Place dropOff = campStorage.FindDropOff(in home, ResourceType.ScrapMetal, workerPosition, preferredStore);
+            nextStop = dropOff.standPosition;
+            if (!dropOff.IsReachedFrom(workerPosition)) return false;
+            if (!campStorage.TryDeliver(in dropOff, ResourceType.ScrapMetal, smelter.scrapWithWorker, out int delivered) || delivered <= 0)
+                return false; // keep carrying until the ledger exists
+            smelter.scrapWithWorker -= delivered;
         }
-        return amount;
+        return FetchFeedHere(in home, ResourceType.Ore, workerPosition, ref smelter, ref nextStop)
+            && FetchFeedHere(in home, ResourceType.Wood, workerPosition, ref smelter, ref nextStop);
+    }
+
+    private bool FetchFeedHere(
+        in CampStorage.Home home, ResourceType resourceType, float3 workerPosition, ref Smelter smelter, ref float3 nextStop)
+    {
+        bool fetchesOre = resourceType == ResourceType.Ore;
+        while (true)
+        {
+            SmelterWorkRules.FeedLoad feedLoad = PlanFeed(in home, in smelter);
+            int wanted = fetchesOre ? feedLoad.ore : feedLoad.wood;
+            if (wanted <= 0 || !campStorage.TryFindSource(in home, resourceType, workerPosition, out CampStorage.Place source)) return true;
+            nextStop = source.standPosition;
+            if (!source.IsReachedFrom(workerPosition)) return false;
+            int taken = campStorage.Take(in source, resourceType, wanted);
+            if (taken <= 0) return true;
+            if (fetchesOre) smelter.oreWithWorker += taken;
+            else smelter.woodWithWorker += taken;
+        }
+    }
+
+    private SmelterWorkRules.FeedLoad PlanFeed(in CampStorage.Home home, in Smelter smelter)
+    {
+        return SmelterWorkRules.PlanFeedLoad(
+            in smelter, campStorage.AmountAtCamp(in home, ResourceType.Ore), campStorage.AmountAtCamp(in home, ResourceType.Wood));
     }
 }

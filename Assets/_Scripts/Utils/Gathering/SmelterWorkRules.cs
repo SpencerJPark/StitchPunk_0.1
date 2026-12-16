@@ -1,7 +1,7 @@
 using Unity.Mathematics;
 
 // What a zombie assigned to a smelter decides (OpenWorldSlice OS-D33): how much to fetch from storage and when to make the trip.
-// Storage is the caravan ledger until Phase 3 storage exists (OS-Q6). Burst-callable: no managed state.
+// Storage is the stores at camp and the caravan (CampStorage). Burst-callable: no managed state.
 public static class SmelterWorkRules
 {
     public struct FeedLoad
@@ -23,8 +23,8 @@ public static class SmelterWorkRules
             ConstGameData.Gathering.SMELTER_HOPPER_CAP);
         return new FeedLoad
         {
-            ore  = math.clamp(smeltableCycles - oreHeld, 0, ConstGameData.Gathering.SMELTER_WORKER_LOAD),
-            wood = math.clamp(smeltableCycles - woodHeld, 0, ConstGameData.Gathering.SMELTER_WORKER_LOAD),
+            ore  = math.clamp(smeltableCycles - oreHeld, 0, math.max(ConstGameData.Gathering.SMELTER_WORKER_LOAD - smelter.oreWithWorker, 0)),
+            wood = math.clamp(smeltableCycles - woodHeld, 0, math.max(ConstGameData.Gathering.SMELTER_WORKER_LOAD - smelter.woodWithWorker, 0)),
         };
     }
 
@@ -61,20 +61,5 @@ public static class SmelterWorkRules
         smelter.woodWithWorker  = 0;
         smelter.scrapWithWorker = 0;
         smelter.worker = Unity.Entities.Entity.Null;
-    }
-
-    // Beside the smelter on the side facing storage: units walk through buildings, so its middle would put the worker inside it.
-    public static float3 WorkSpot(float3 smelterPosition, float3 storagePosition)
-    {
-        float2 towardStorage = math.normalizesafe(storagePosition.xz - smelterPosition.xz, new float2(0f, -1f));
-        float2 spot = smelterPosition.xz + towardStorage * ConstGameData.Minions.SMELTER_WORK_SPOT_DISTANCE_METRES;
-        return new float3(spot.x, smelterPosition.y, spot.y);
-    }
-
-    // Smelters carry no owner, so the caravan's camp stands in for one. A worker waits at its smelter while the caravan is away.
-    public static bool IsInStationCamp(float3 stationPosition, float3 smelterPosition)
-    {
-        return math.distancesq(stationPosition.xz, smelterPosition.xz)
-            <= ConstGameData.Gathering.SMELTER_CAMP_RANGE_METRES * ConstGameData.Gathering.SMELTER_CAMP_RANGE_METRES;
     }
 }

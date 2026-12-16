@@ -49,6 +49,23 @@ public static class GatherOrderWriter
         return true;
     }
 
+    // Returns how many will now deliver to this store: the ones gathering what it holds.
+    public static int PreferStore(EntityManager entityManager, NativeArray<Entity> minions, Entity storeEntity)
+    {
+        ResourceType storedType = entityManager.GetComponentData<CampStore>(storeEntity).resourceType;
+        int changedCount = 0;
+        for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
+        {
+            if (!entityManager.HasComponent<MinionGatherOrder>(minions[minionIndex])) continue;
+            MinionGatherOrder gatherOrder = entityManager.GetComponentData<MinionGatherOrder>(minions[minionIndex]);
+            if (gatherOrder.phase == GatherPhase.None || gatherOrder.resourceType != storedType) continue;
+            gatherOrder.preferredStore = storeEntity;
+            entityManager.SetComponentData(minions[minionIndex], gatherOrder);
+            changedCount++;
+        }
+        return changedCount;
+    }
+
     // One zombie runs a smelter (OpenWorldSlice OS-D33): the nearest of the ordered ones that can. The rest keep what they were doing.
     // A worker already there is sent off the job; its load goes back first.
     public static bool AssignSmelterWorker(EntityManager entityManager, NativeArray<Entity> minions, Entity playerEntity, Entity smelterEntity)

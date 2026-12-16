@@ -204,6 +204,14 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   exists). Right-clicking a smelter assigns the nearest selected zombie; one worker per smelter, a new one replaces the old. The
   worker fetches ore plus only the wood that ore needs, feeds the hopper, carries scrap back on the same trips, and waits by the
   smelter when there is nothing to smelt. Any other order takes it off the job and its load goes back. Player hold-E stays.
+- **OS-D35 Every resource has its own store, and an assigned zombie fetches what its station needs (owner 2026-12-15, answers
+  most of OS-Q6).** Owner: "if it's assigned to a station, it will just pull the resources that it needs ... if there isn't ore,
+  it's not going to be trying to keep the fires going"; "storage will be unique for each resource and it will have different
+  needs to be met, both to make it and maybe to maintain it". First three: **Wood Store, Ore Store, Scrap Store** (60 each, 2 x 2).
+  Later: electricity (batteries), plants, bodies (maybe a cooler that burns electricity); upkeep is not designed yet.
+  Gatherers deliver to the nearest store of that kind with room, else the caravan; right-clicking a store picks it for the
+  selected gatherers. Anything the player pays for at camp comes out of the stores first, so the caravan keeps what it carries.
+  Driving off leaves the stock behind (OS-D15). New stations use `CampStorage` the way the smelter worker does.
 - **OS-D34 Zombies start without a squad; squads are built by hand (owner 2026-12-15).** Replaces "new units join the active
   squad" (OS-D17, OS-D24) and the order point new recruits walked to. Squads are for quick commands: a zombie in none never
   hears the squad wheel. On foot, pointing at one within 4 m makes the wheel command only that zombie ("This zombie", neutral
@@ -215,7 +223,8 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   cell corner follows the terrain height, so small rises bend the grid rather than step it). Only the cells the building
   will occupy are highlighted: valid or blocked. The 15x15 window of tinted free/blocked cells goes. Too-steep cells (the
   existing slope limit) make the footprint blocked; most camp ground is near flat.
-- **OS-Q6 Where gathered resources go, and how they move (open; owner 2026-12-15, needs its own design pass).**
+- **OS-Q6 Where gathered resources go, and how they move (mostly answered by OS-D35; still open: how stock gets from a store back
+  into the caravan before you leave; owner 2026-12-15, needs its own design pass).**
   Gatherers deliver to the caravan today. Once a storage area is built it should probably take priority, the player may
   pick the destination, and loading between storage and the caravan needs a system ("how things transfer from one to
   the other"). Ties to OS-D15 (local storage per camp) and the factory direction in OS-D1.

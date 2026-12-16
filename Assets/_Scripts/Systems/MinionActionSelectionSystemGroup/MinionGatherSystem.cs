@@ -8,6 +8,7 @@ using Unity.Transforms;
 // Drives the harvest -> carry one load -> deposit loop for player minions by emitting Wander options,
 // exactly like MinionStandingOrderSystem. Single-threaded on purpose: nodes, corpses and the player
 // ledger are shared across minions, so parallel writes would race.
+// Loads go to the nearest store at camp for that resource with room, else the caravan (OS-D35, CampStorage).
 // Trees (TreeFelling) are chopped through instead of harvested per trip; once they topple into logs, each trip picks up
 // one whole log, carries it (LogCarrySystem keeps it in the zombie's arms) and delivers its wood (OS-D30).
 [BurstCompile]
@@ -26,10 +27,11 @@ public partial struct MinionGatherSystem : ISystem
     private ComponentLookup<LocalTransform>          _transformLookup;
     private ComponentLookup<ResourceNode>            _resourceNodeLookup;
     private ComponentLookup<Workstation>             _workstationLookup;
-    private BufferLookup<ResourceChangeRequest>      _requestLookup;
+    private CampStorage                              _campStorage;
     private ComponentLookup<ResourceLedgerLink>      _resourceLedgerLinkLookup;
     private EntityQuery                              _resourceNodeQuery;
     private EntityQuery                              _corpseQuery;
+    private EntityQuery                              _campStoreQuery;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -46,7 +48,8 @@ public partial struct MinionGatherSystem : ISystem
         _transformLookup    = state.GetComponentLookup<LocalTransform>(true);
         _resourceNodeLookup = state.GetComponentLookup<ResourceNode>(false);
         _workstationLookup  = state.GetComponentLookup<Workstation>(true);
-        _requestLookup      = state.GetBufferLookup<ResourceChangeRequest>(false);
+        _campStorage.CreateLookups(ref state);
+        _campStoreQuery     = CampStorage.BuildStoreQuery(ref state);
         _resourceLedgerLinkLookup = state.GetComponentLookup<ResourceLedgerLink>(true);
         // No smelters: their scrap belongs to the assigned worker, so a scrap gatherer never wanders onto one.
         _resourceNodeQuery  = SystemAPI.QueryBuilder().WithAll<ResourceNode, LocalTransform>().WithNone<Smelter>().Build();
@@ -67,7 +70,7 @@ public partial struct MinionGatherSystem : ISystem
         _transformLookup.Update(ref state);
         _resourceNodeLookup.Update(ref state);
         _workstationLookup.Update(ref state);
-        _requestLookup.Update(ref state);
+        _campStorage.Refresh(ref state, _campStoreQuery);
         _resourceLedgerLinkLookup.Update(ref state);
 
         NativeArray<Entity>         nodeEntities  = _resourceNodeQuery.ToEntityArray(Allocator.TempJob);
@@ -92,7 +95,7 @@ public partial struct MinionGatherSystem : ISystem
             transformLookup     = _transformLookup,
             resourceNodeLookup  = _resourceNodeLookup,
             workstationLookup   = _workstationLookup,
-            requestLookup       = _requestLookup,
+            campStorage         = _campStorage,
             resourceLedgerLinkLookup = _resourceLedgerLinkLookup,
             nodeEntities        = nodeEntities,
             nodeTransforms      = nodeTransforms,
@@ -122,7 +125,7 @@ public partial struct MinionGatherJob : IJobEntity
     public ComponentLookup<ResourceNode>                    resourceNodeLookup;
     public ComponentLookup<LogPiece>                        logPieceLookup;
     public ComponentLookup<TreeFelling>                     treeFellingLookup;
-    public BufferLookup<ResourceChangeRequest>              requestLookup;
+    public CampStorage                                      campStorage;
     [ReadOnly] public ComponentLookup<ResourceLedgerLink>   resourceLedgerLinkLookup;
     [ReadOnly] public ComponentLookup<CampLootLocked>       campLootLockedLookup;
     [ReadOnly] public ComponentLookup<Dead>                 deadLookup;
@@ -172,22 +175,28 @@ public partial struct MinionGatherJob : IJobEntity
 
         if (gatherOrder.phase == GatherPhase.ToStation)
         {
-            if (PlanarDistance(transform.Position, dropPoint) <= ConstGameData.Minions.GATHER_STATION_REACH_METRES)
+            if (gatherOrder.carriedAmount > 0)
             {
-                if (gatherOrder.carriedAmount > 0)
+                CampStorage.Home home = new CampStorage.Home
                 {
-                    Entity ledgerHolder = ResourceLedger.HolderOf(workstation.ownerPlayer, in resourceLedgerLinkLookup);
-                    if (!requestLookup.TryGetBuffer(ledgerHolder, out DynamicBuffer<ResourceChangeRequest> playerRequests))
-                        return; // keep carrying until the ledger exists
-                    ResourceLedger.QueueAdd(ref playerRequests, gatherOrder.resourceType, gatherOrder.carriedAmount);
-                    gatherOrder.carriedAmount = 0;
-                    DeliverCarriedLog(ref gatherOrder);
+                    ledger        = ResourceLedger.HolderOf(workstation.ownerPlayer, in resourceLedgerLinkLookup),
+                    campCentre    = stationTransform.Position,
+                    handOverPoint = dropPoint,
+                };
+                CampStorage.Place dropOff = campStorage.FindDropOff(in home, gatherOrder.resourceType, transform.Position, gatherOrder.preferredStore);
+                if (!dropOff.IsReachedFrom(transform.Position))
+                {
+                    IssueMove(ref gatherOrder, ref actions, unitData, dropOff.standPosition);
+                    return;
                 }
-                // A null node here means the last one emptied with nothing nearby: the work is finished.
-                gatherOrder.phase = gatherOrder.node == Entity.Null ? GatherPhase.None : GatherPhase.ToNode;
-                return;
+                if (!campStorage.TryDeliver(in dropOff, gatherOrder.resourceType, gatherOrder.carriedAmount, out int delivered))
+                    return; // keep carrying until the ledger exists
+                gatherOrder.carriedAmount -= delivered;
+                if (gatherOrder.carriedAmount > 0) return; // that store is full now: the rest goes to the next one
+                DeliverCarriedLog(ref gatherOrder);
             }
-            IssueMove(ref gatherOrder, ref actions, unitData, dropPoint);
+            // A null node here means the last one emptied with nothing nearby: the work is finished.
+            gatherOrder.phase = gatherOrder.node == Entity.Null ? GatherPhase.None : GatherPhase.ToNode;
             return;
         }
 

@@ -67,7 +67,7 @@ namespace StitchPunk.Tests.PlayMode
             SetStorage(0, 16);
 
             RunWorkSystem();
-            AssertWalksTo(minion, SmelterPosition - new float3(ConstGameData.Minions.SMELTER_WORK_SPOT_DISTANCE_METRES, 0f, 0f)); // storage side, not inside it
+            AssertWalksTo(minion, SmelterPosition - new float3(ConstGameData.Minions.BUILDING_STAND_DISTANCE_METRES, 0f, 0f)); // storage side, not inside it
 
             MoveTo(minion, BesideTheSmelter);
             RunWorkSystem();
@@ -156,6 +156,48 @@ namespace StitchPunk.Tests.PlayMode
             RunWorkSystem();
 
             Assert.AreEqual(-WorkerLoad, QueuedChange(ResourceType.Ore));
+        }
+
+        [Test]
+        public void WithStoresAtCamp_VisitsEachOne_AndLeavesTheCaravanAlone()
+        {
+            SetStorage(0, 0);
+            float3 besideScrap = new float3(1.6f, 0f, 20f);
+            float3 besideOre = new float3(1.6f, 0f, -10f);
+            float3 besideWood = new float3(1.6f, 0f, -20f);
+            Entity scrapStore = CreateStore(ResourceType.ScrapMetal, new float3(0f, 0f, 20f), 0, 60);
+            Entity oreStore = CreateStore(ResourceType.Ore, new float3(0f, 0f, -10f), 3, 60);
+            Entity woodStore = CreateStore(ResourceType.Wood, new float3(0f, 0f, -20f), 50, 60);
+            Entity smelter = CreateSmelter(0, 0, 2);
+            Entity minion = CreateMinion(BesideTheSmelter);
+            Assign(minion, smelter);
+
+            RunWorkSystem();
+            MoveTo(minion, besideScrap);
+            RunWorkSystem();
+            MoveTo(minion, besideOre);
+            RunWorkSystem();
+            Assert.AreEqual(GatherPhase.SmelterStorageTrip, OrderOf(minion).phase, "Still needs the wood");
+            MoveTo(minion, besideWood);
+            RunWorkSystem();
+
+            Assert.AreEqual(GatherPhase.TendingSmelter, OrderOf(minion).phase);
+            Assert.AreEqual(2, testWorld.EntityManager.GetBuffer<ResourceChangeRequest>(scrapStore)[0].value);
+            Assert.AreEqual(-3, testWorld.EntityManager.GetBuffer<ResourceChangeRequest>(oreStore)[0].value);
+            Assert.AreEqual(-3, testWorld.EntityManager.GetBuffer<ResourceChangeRequest>(woodStore)[0].value);
+            Assert.AreEqual(0, testWorld.EntityManager.GetBuffer<ResourceChangeRequest>(player).Length);
+        }
+
+        private Entity CreateStore(ResourceType resourceType, float3 position, int amount, int capacity)
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            Entity store = entityManager.CreateEntity(
+                typeof(CampStore), typeof(LocalTransform), typeof(ResourceStack), typeof(StorageCapacity), typeof(ResourceChangeRequest));
+            entityManager.SetComponentData(store, new CampStore { resourceType = resourceType });
+            entityManager.SetComponentData(store, LocalTransform.FromPosition(position));
+            entityManager.GetBuffer<ResourceStack>(store).Add(new ResourceStack { resourceType = resourceType, amount = amount });
+            entityManager.GetBuffer<StorageCapacity>(store).Add(new StorageCapacity { resourceType = resourceType, cap = capacity });
+            return store;
         }
 
         private void Assign(Entity minion, Entity smelter)
