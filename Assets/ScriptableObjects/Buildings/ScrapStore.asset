@@ -19,4 +19,4 @@ MonoBehaviour:
   - resourceType: 1
     amount: 10
   prefab: {fileID: 3941850754428740504, guid: 424fa3e8c31242889df36afde36a3836, type: 3}
-  ghost: {fileID: 4920686333117670618, guid: c1c3beff157741628182e5c8349b8e64, type: 3}
+  ghost: {fileID: 0}

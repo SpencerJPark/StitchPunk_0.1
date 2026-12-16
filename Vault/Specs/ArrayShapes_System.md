@@ -308,3 +308,11 @@ are settled. Revisit any of them after AS0 or the first fused building if the re
 - 2026-12-15: found only by running Unity, after the offline gate passed: a `bool` in `ClipRegistryBlob` broke every clip
   lookup, and the bake read a `BlobArray.Length` before the blob was finished, so shape clips did nothing. Not covered:
   shapes in the cutscene preview.
+- 2026-12-15: AS6 merged and pushed (`d9155513`). The owner approved starting AS7.
+- 2026-12-15: **AS7 built and play-checked** on `spec/as7-buildings`, toolkit 0.82.0. Crate 10 triangles, smelter 20, wood
+  store 20, ore store 24, scrap store 25, in one set. All five were placed in OpenWorldSlice through build mode; the Frame
+  Debugger shows them as one ForwardLit draw of 5 instances (375 vertices) and one ShadowCaster draw in each of the three
+  cascades they reach. The ghost draws the building's own shape in green or red, so the five `_Ghost` prefabs and the three
+  store materials are gone. EditMode 1826/1827, PlayMode 765/770; the six failures are `GroundPlantSetTests.TryGetRow...`
+  and five `PlayerRollTests`, all failing before AS7. Known look: stores are drawn full at 0/60, and the smelter's fire is
+  drawn lit while idle. A fill level or a lit/unlit smelter is another shape in the set and a component write.

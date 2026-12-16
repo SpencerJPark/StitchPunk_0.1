@@ -1,0 +1,479 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 571debd1ffe39b34aafc4f2fc0d473bf, type: 3}
+  m_Name: CampBuildings_Cutout
+  m_EditorClassIdentifier: DotsAnimationToolkit.Editor::DotsAnimationToolkit.Editor.CutoutAsset
+  flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+  pixelsPerUnit: 256
+  outlinePixels: []
+  originPixels: {x: 0, y: 0}
+  artPositionWorld: {x: 0, y: 0}
+  innerEdges: []
+  facing: 0
+  normalMode: 0
+  roundness: 0.5
+  fitVertexBudget: 8
+  fitPaddingPixels: 2
+  referenceImage: {fileID: 0}
+  referenceRectWorld:
+    serializedVersion: 2
+    x: -0.5
+    y: 0
+    width: 1
+    height: 1
+  referenceOpacity: 0.6
+  outputMesh: {fileID: 0}
+  outputPath: 
+  sourceRectPixels:
+    x: 0
+    y: 0
+    width: 0
+    height: 0
+  rotationDegrees: 0
+  sheetFrameCells: []
+  jointPixels: []
+  arrayMode: 1
+  cuts:
+  - stableId: 21dd294064744bd8ace9f2aad3960bbf
+    name: BinWall
+    sliceName: Boards
+    kind: 0
+    outlinePixels:
+    - {x: 0, y: 320}
+    - {x: 512, y: 320}
+    - {x: 512, y: 499.2}
+    - {x: 0, y: 499.2}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 320}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: e0cd0d5ae191491f8cf580f716553d71
+    name: CrateSide
+    sliceName: Boards
+    kind: 0
+    outlinePixels:
+    - {x: 12.8, y: 25.6}
+    - {x: 243.2, y: 25.6}
+    - {x: 243.2, y: 256}
+    - {x: 12.8, y: 256}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 128, y: 25.6}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: bac31e28183c4185af7b5da9e31b989a
+    name: CrateTop
+    sliceName: Boards
+    kind: 0
+    outlinePixels:
+    - {x: 268.8, y: 25.6}
+    - {x: 499.2, y: 25.6}
+    - {x: 499.2, y: 256}
+    - {x: 268.8, y: 256}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 384, y: 25.6}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 21c25e6699364e8b927aeb812c163d97
+    name: Ends
+    sliceName: Logs
+    kind: 0
+    outlinePixels:
+    - {x: 25.6, y: 258.56}
+    - {x: 486.4, y: 258.56}
+    - {x: 486.4, y: 509.44}
+    - {x: 25.6, y: 509.44}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 258.56}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 742c8dde0db849cc82262dd983b1a15e
+    name: EndsTopRow
+    sliceName: Logs
+    kind: 0
+    outlinePixels:
+    - {x: 117.76, y: 258.56}
+    - {x: 394.24, y: 258.56}
+    - {x: 394.24, y: 341.76}
+    - {x: 117.76, y: 341.76}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 258.56}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 7bc455b1acab4617a4f5cb0b2014513f
+    name: Side
+    sliceName: Logs
+    kind: 0
+    outlinePixels:
+    - {x: 25.6, y: 2.56}
+    - {x: 486.4, y: 2.56}
+    - {x: 486.4, y: 253.44}
+    - {x: 25.6, y: 253.44}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 2.56}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 54f45bf37c0541e4856c00e9f4bafdd0
+    name: SideTopRow
+    sliceName: Logs
+    kind: 0
+    outlinePixels:
+    - {x: 25.6, y: 2.56}
+    - {x: 486.4, y: 2.56}
+    - {x: 486.4, y: 85.76}
+    - {x: 25.6, y: 85.76}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 2.56}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 3d425ca806ac45a7947d15c3d0215696
+    name: Top
+    sliceName: LogTop
+    kind: 0
+    outlinePixels:
+    - {x: 25.6, y: 25.6}
+    - {x: 486.4, y: 25.6}
+    - {x: 486.4, y: 486.4}
+    - {x: 25.6, y: 486.4}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 25.6}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 0fb77cd87f4a452f86e950a26a733b6e
+    name: TopRow
+    sliceName: LogTop
+    kind: 0
+    outlinePixels:
+    - {x: 117.76, y: 25.6}
+    - {x: 394.24, y: 25.6}
+    - {x: 394.24, y: 486.4}
+    - {x: 117.76, y: 486.4}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 25.6}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 80d16f167a12401a8910301a1143bdf5
+    name: SlopeFront
+    sliceName: OreTop
+    kind: 0
+    outlinePixels:
+    - {x: 12.8, y: 12.8}
+    - {x: 499.2, y: 12.8}
+    - {x: 256, y: 256}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 12.8}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 65ba4abe3fda4eb3ba7737843aa2f536
+    name: SlopeRight
+    sliceName: OreTop
+    kind: 0
+    outlinePixels:
+    - {x: 499.2, y: 12.8}
+    - {x: 499.2, y: 499.2}
+    - {x: 256, y: 256}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 499.2, y: 256}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 3becf24da88b482daeefdfcfb63f0d16
+    name: SlopeBack
+    sliceName: OreTop
+    kind: 0
+    outlinePixels:
+    - {x: 499.2, y: 499.2}
+    - {x: 12.8, y: 499.2}
+    - {x: 256, y: 256}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 499.2}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 070923084d0646c2a304bced6c767d38
+    name: SlopeLeft
+    sliceName: OreTop
+    kind: 0
+    outlinePixels:
+    - {x: 12.8, y: 499.2}
+    - {x: 12.8, y: 12.8}
+    - {x: 256, y: 256}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 12.8, y: 256}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: ab60fca7f84e4e068195c11e93751375
+    name: SlopeFront
+    sliceName: ScrapTop
+    kind: 0
+    outlinePixels:
+    - {x: 12.8, y: 12.8}
+    - {x: 499.2, y: 12.8}
+    - {x: 256, y: 256}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 12.8}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 87ed893b077b4022aa84eb0a44a0899d
+    name: SlopeRight
+    sliceName: ScrapTop
+    kind: 0
+    outlinePixels:
+    - {x: 499.2, y: 12.8}
+    - {x: 499.2, y: 499.2}
+    - {x: 256, y: 256}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 499.2, y: 256}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: ae9bc9ee45334bd18f9562f9d8c16208
+    name: SlopeBack
+    sliceName: ScrapTop
+    kind: 0
+    outlinePixels:
+    - {x: 499.2, y: 499.2}
+    - {x: 12.8, y: 499.2}
+    - {x: 256, y: 256}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 499.2}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 07a54f4fdb344f1dabfb8b84fbf9de47
+    name: SlopeLeft
+    sliceName: ScrapTop
+    kind: 0
+    outlinePixels:
+    - {x: 12.8, y: 499.2}
+    - {x: 12.8, y: 12.8}
+    - {x: 256, y: 256}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 12.8, y: 256}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 84780577f77441999ed706dbfc733f02
+    name: BigRock
+    sliceName: Lumps
+    kind: 0
+    outlinePixels:
+    - {x: 15.36, y: 10.24}
+    - {x: 215.04, y: 10.24}
+    - {x: 238.08, y: 76.8}
+    - {x: 189.44, y: 158.72}
+    - {x: 107.52, y: 181.76}
+    - {x: 35.84, y: 133.12}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 125.44, y: 12.8}
+    vertexBudget: 6
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: f5f70708bb1e46aaaa592efdc614cf59
+    name: SmallRock
+    sliceName: Lumps
+    kind: 0
+    outlinePixels:
+    - {x: 271.36, y: 10.24}
+    - {x: 445.44, y: 10.24}
+    - {x: 478.72, y: 66.56}
+    - {x: 430.08, y: 133.12}
+    - {x: 330.24, y: 145.92}
+    - {x: 276.48, y: 87.04}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 373.76, y: 12.8}
+    vertexBudget: 6
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: c71ee779e86a4d92b2f45ba1fb3e8379
+    name: Gear
+    sliceName: Lumps
+    kind: 0
+    outlinePixels:
+    - {x: 239.16118, y: 409.56445}
+    - {x: 174.04446, y: 474.68115}
+    - {x: 81.95552, y: 474.68115}
+    - {x: 16.838806, y: 409.56445}
+    - {x: 16.838821, y: 317.47552}
+    - {x: 81.95557, y: 252.3588}
+    - {x: 174.0445, y: 252.35883}
+    - {x: 239.1612, y: 317.47552}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 128, y: 261.12}
+    vertexBudget: 8
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 690fea8246b24749a147fc6893a403de
+    name: Pipe
+    sliceName: Lumps
+    kind: 0
+    outlinePixels:
+    - {x: 271.36, y: 238.08}
+    - {x: 348.16, y: 238.08}
+    - {x: 348.16, y: 476.16}
+    - {x: 271.36, y: 476.16}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 309.76, y: 238.08}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: fad0e3c664604d00b58c990da94ade20
+    name: Plate
+    sliceName: Lumps
+    kind: 0
+    outlinePixels:
+    - {x: 368.64, y: 238.08}
+    - {x: 501.76, y: 238.08}
+    - {x: 501.76, y: 386.56}
+    - {x: 460.8, y: 419.84}
+    - {x: 368.64, y: 404.48}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 435.2, y: 240.64}
+    vertexBudget: 5
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 21cf7d1b525d44738e80634620731e50
+    name: Wall
+    sliceName: FurnaceFront
+    kind: 0
+    outlinePixels:
+    - {x: 0, y: 0}
+    - {x: 512, y: 0}
+    - {x: 473.6, y: 385.792}
+    - {x: 38.4, y: 385.792}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 30c219e3aaaf4bdeb5a8aff3ab3a11a3
+    name: Wall
+    sliceName: FurnaceSide
+    kind: 0
+    outlinePixels:
+    - {x: 0, y: 0}
+    - {x: 512, y: 0}
+    - {x: 473.6, y: 385.792}
+    - {x: 38.4, y: 385.792}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 9e23752ea68649fbb48549a3cb9dfab1
+    name: Chimney
+    sliceName: FurnaceFront
+    kind: 0
+    outlinePixels:
+    - {x: 12.8, y: 399.36}
+    - {x: 291.84, y: 399.36}
+    - {x: 291.84, y: 501.76}
+    - {x: 12.8, y: 501.76}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 12.8, y: 450.56}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: ffe882001b4849259778d0d32b5cb07f
+    name: ChimneyTop
+    sliceName: FurnaceFront
+    kind: 0
+    outlinePixels:
+    - {x: 332.8, y: 399.36}
+    - {x: 435.2, y: 399.36}
+    - {x: 435.2, y: 501.76}
+    - {x: 332.8, y: 501.76}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 384, y: 450.56}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 7133e806221045e38351b1a96120e58c
+    name: Top
+    sliceName: FurnaceTop
+    kind: 0
+    outlinePixels:
+    - {x: 38.4, y: 38.4}
+    - {x: 473.6, y: 38.4}
+    - {x: 473.6, y: 473.6}
+    - {x: 38.4, y: 473.6}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 38.4}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  generatedSliceNames: []
