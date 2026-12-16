@@ -75,3 +75,7 @@ Played in OpenWorldSlice with input set on the player's components, not with key
 - EditMode 1871/1871, PlayMode 840/840.
 
 Not played: real key presses, right-clicking the carcass to give the order (the order was given in code), a full caravan's effect on food, the 90 seconds before a carcass goes.
+
+### Wolves strike from the side (2026-12-16)
+
+Six charges started straight or nearly straight behind the player in OpenWorldSlice: each tell was 30 to 35 degrees to one side with the wolf in plain sight, and every bite landed. PlayMode 844/844, EditMode 1871/1871.
