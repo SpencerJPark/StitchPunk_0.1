@@ -14,6 +14,7 @@ Owner, 2026-12-16: "Let's do sound for now". Animal sounds are left out on purpo
 ## Play and listen
 
 - [ ] Walk about: footsteps, not louder than the music
+- [ ] Watch people and zombies walk: each step lands with a foot (the player has no walk animation yet, so theirs keep a steady beat)
 - [ ] Chop a tree until it falls; mine a rock; dig a grave; pick through scrap
 - [ ] Punch, get hit, kill someone, roll, shoot each gun, reload
 - [ ] Revive a corpse in the field; raise one at the caravan; stand near your zombies for a minute (a groan now and then)

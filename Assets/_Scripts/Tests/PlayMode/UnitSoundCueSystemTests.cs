@@ -1,3 +1,4 @@
+using DotsAnimationToolkit;
 using DotsMovementToolkit;
 using NUnit.Framework;
 using Unity.Collections;
@@ -6,7 +7,7 @@ using Unity.Entities;
 
 namespace StitchPunk.Tests.PlayMode
 {
-    // Who is heard walking. The player has no CameraVisible, which once left them without footsteps.
+    // Who steps on the timed beat. The player has no CameraVisible, which once left them without footsteps.
     public sealed class UnitSoundCueSystemTests
     {
         private World testWorld;
@@ -26,13 +27,14 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         [Test]
-        public void ThePlayerAndUnitsOnScreen_AreHeardWalking_OthersAreNot()
+        public void ThePlayerAndUnitsOnScreenWithNoAnimation_StepOnTheBeat_OthersDoNot()
         {
             Entity player = CreateWalker(typeof(Player));
             Entity unitOnScreen = CreateWalker(typeof(CameraVisible));
             Entity unitOffScreen = CreateWalker(typeof(CameraVisible));
             entityManager.SetComponentEnabled<CameraVisible>(unitOffScreen, false);
             Entity animalOnScreen = CreateWalker(typeof(CameraVisible), typeof(Animal));
+            Entity animatedUnitOnScreen = CreateWalker(typeof(CameraVisible), typeof(PlaybackLayer));
 
             // Two seconds in one frame: every walker is due a step.
             testWorld.SetTime(new TimeData(10.0, 2f));
@@ -53,6 +55,7 @@ namespace StitchPunk.Tests.PlayMode
             Assert.IsTrue(heardWalking.Contains(unitOnScreen), "unit on screen");
             Assert.IsFalse(heardWalking.Contains(unitOffScreen), "unit off screen");
             Assert.IsFalse(heardWalking.Contains(animalOnScreen), "animal");
+            Assert.IsFalse(heardWalking.Contains(animatedUnitOnScreen), "animated unit: its walk clip plays its steps, so these would double them");
             heardWalking.Dispose();
         }
 

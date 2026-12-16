@@ -80,8 +80,9 @@ See `Vault/Verification/AnimationToolkitMigration_System.md` for the migration h
   `RelativeToRest` slice space retarget to whatever variant a character rolled automatically.
 - **`AnimEventSoundSystem`** (`SoundSystemGroup`) — the first real `AnimEventOutput` consumer: maps
   event keys to `SoundType` via `AnimSoundEventMappingSO` → `AnimSoundEventMappingBlob` and fires
-  `SoundUtil.PlayOn`. Empty table until real clips author event markers — this is the template the
-  animation-event-timing plan's consumers will follow.
+  `SoundUtil.PlayOn`. One `Sound` key (16) covers every sound: the event's int param is the `SoundType`.
+  Footsteps come from the walk clips this way. Keys under 16 are skipped on units: key 1 is the toolkit's
+  clip-finished event, and the mapping holds it only for two old cutscenes.
 - **Visibility** — `CameraVisibilitySystem` (`GameManagerSystemGroup`) is still the one visibility
   authority: it drives its own `CameraVisible` as before, and additionally mirrors that decision onto
   the toolkit's `AnimVisible` for actors that carry it (`AnimVisibleMirrorJob`). The toolkit's own

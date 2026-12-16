@@ -1,10 +1,11 @@
+using DotsAnimationToolkit;
 using DotsMovementToolkit;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
-// Footsteps, gathering strokes and groans. It watches what units are doing instead of being called by movement and gathering,
+// Gathering strokes, groans, and footsteps for units with no walk clip. It watches what units are doing instead of being called by movement and gathering,
 // and keeps no state on them. Presentation only, so CameraVisible may filter it.
 [BurstCompile]
 [UpdateInGroup(typeof(SoundSystemGroup))]
@@ -32,7 +33,7 @@ public partial struct UnitSoundCueSystem : ISystem
         EndSimulationEntityCommandBufferSystem.Singleton commandBufferSingleton =
             SystemAPI.GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>();
 
-        state.Dependency = new FootstepJob
+        state.Dependency = new TimedFootstepJob
         {
             undeadLookup = _undeadLookup,
             elapsedSeconds = elapsedSeconds,
@@ -64,13 +65,14 @@ public partial struct UnitSoundCueSystem : ISystem
         }.Schedule(state.Dependency);
     }
 
+    // Only for units with no animated body, such as the player: an animated walk clip marks its own foot plants (AnimEventSoundSystem).
     // Animals are Units too, and have no sounds yet. The player never carries CameraVisible, so they are let in by name.
     [BurstCompile]
     [WithAll(typeof(Unit))]
     [WithAny(typeof(CameraVisible), typeof(Player))]
-    [WithNone(typeof(Animal))]
+    [WithNone(typeof(Animal), typeof(PlaybackLayer))]
     [WithDisabled(typeof(Dead))]
-    private partial struct FootstepJob : IJobEntity
+    private partial struct TimedFootstepJob : IJobEntity
     {
         [ReadOnly] public ComponentLookup<Undead> undeadLookup;
         public double elapsedSeconds;
@@ -84,7 +86,7 @@ public partial struct UnitSoundCueSystem : ISystem
             if (!SoundMixRules.BeatFallsThisFrame(elapsedSeconds, deltaSeconds, SoundMixRules.FootstepsPerSecond(metresPerSecond), (uint)unitEntity.Index)) return;
 
             bool isUndead = undeadLookup.HasComponent(unitEntity) && undeadLookup.IsComponentEnabled(unitEntity);
-            SoundUtil.PlayOn(ref commandBuffer, sortKey, SoundType.Footstep, unitEntity, 1f, isUndead ? ConstGameData.Sound.UNDEAD_FOOTSTEP_PITCH : 1f);
+            SoundUtil.PlayOn(ref commandBuffer, sortKey, SoundType.Footstep, unitEntity, 1f, SoundMixRules.FootstepPitch(isUndead));
         }
     }
 

@@ -41,6 +41,11 @@ public static class SoundMixRules
             ConstGameData.Sound.SLOWEST_FOOTSTEPS_PER_SECOND, ConstGameData.Sound.FASTEST_FOOTSTEPS_PER_SECOND);
     }
 
+    public static float FootstepPitch(bool isUndead)
+    {
+        return isUndead ? ConstGameData.Sound.UNDEAD_FOOTSTEP_PITCH : 1f;
+    }
+
     // What gathering this resource sounds like. None = silent work.
     public static SoundType GatherStroke(ResourceType resourceType)
     {

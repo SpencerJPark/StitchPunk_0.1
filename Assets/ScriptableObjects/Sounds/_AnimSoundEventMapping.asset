@@ -14,4 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.Data::AnimSoundEventMappingSO
   entries:
   - eventKey: 1
+    soundFromIntParam: 0
     sound: 2
+  - eventKey: 16
+    soundFromIntParam: 1
+    sound: 0

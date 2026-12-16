@@ -1757,6 +1757,7 @@ GameObject:
   - component: {fileID: 795723644}
   - component: {fileID: 795723643}
   - component: {fileID: 795723645}
+  - component: {fileID: 795723655}
   m_Layer: 0
   m_Name: EntityLibraries
   m_TagString: Untagged
@@ -1847,6 +1848,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.Authoring::SoundLibraryAuthoring
   library: {fileID: 11400000, guid: 4f505c160197d164bb9898afe331f479, type: 2}
+--- !u!114 &795723655
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 795723639}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d865d4767577fb641ad2af2d928e49ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.Authoring::AnimSoundEventLibraryAuthoring
+  library: {fileID: 11400000, guid: af213c4d4eecfb6419aab9ed1671068d, type: 2}
 --- !u!1 &878687314
 GameObject:
   m_ObjectHideFlags: 0

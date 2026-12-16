@@ -34,8 +34,11 @@ public partial struct AnimEventSoundSystem : ISystem
 
         state.Dependency = new AnimEventSoundJob
         {
-            library = library,
-            ecb     = parallelEcb,
+            library             = library,
+            undeadLookup        = SystemAPI.GetComponentLookup<Undead>(true),
+            deadLookup          = SystemAPI.GetComponentLookup<Dead>(true),
+            cameraVisibleLookup = SystemAPI.GetComponentLookup<CameraVisible>(true),
+            ecb                 = parallelEcb,
         }.ScheduleParallel(state.Dependency);
 
         // Cutscene events belong to no actor — a second, single-threaded pass plays them
@@ -60,6 +63,9 @@ public partial struct AnimEventSoundSystem : ISystem
 public partial struct AnimEventSoundJob : IJobEntity
 {
     [ReadOnly] public BlobAssetReference<AnimSoundEventMappingBlob> library;
+    [ReadOnly] public ComponentLookup<Undead> undeadLookup;
+    [ReadOnly] public ComponentLookup<Dead> deadLookup;
+    [ReadOnly] public ComponentLookup<CameraVisible> cameraVisibleLookup;
     public EntityCommandBuffer.ParallelWriter ecb;
 
     public void Execute(
@@ -69,9 +75,25 @@ public partial struct AnimEventSoundJob : IJobEntity
     {
         for (int i = 0; i < events.Length; i++)
         {
-            if (library.Value.TryGetSound(events[i].eventKey, events[i].intParam, out SoundType sound))
+            // The toolkit raises its own low keys (clip finished) on every actor; only cutscenes may map those.
+            if (events[i].eventKey < (uint)ReservedEventKeys.FirstUserKey) continue;
+            if (!library.Value.TryGetSound(events[i].eventKey, events[i].intParam, out SoundType sound)) continue;
+
+            if (sound == SoundType.Footstep)
+                PlayFootstep(sortKey, entity);
+            else
                 SoundUtil.PlayOn(ref ecb, sortKey, sound, entity);
         }
+    }
+
+    // Walking is constant, so units off screen are skipped here instead of flooding voice selection.
+    private void PlayFootstep(int sortKey, Entity walker)
+    {
+        if (cameraVisibleLookup.HasComponent(walker) && !cameraVisibleLookup.IsComponentEnabled(walker)) return;
+        if (deadLookup.HasComponent(walker) && deadLookup.IsComponentEnabled(walker)) return;
+
+        bool isUndead = undeadLookup.HasComponent(walker) && undeadLookup.IsComponentEnabled(walker);
+        SoundUtil.PlayOn(ref ecb, sortKey, SoundType.Footstep, walker, 1f, SoundMixRules.FootstepPitch(isUndead));
     }
 }
 
