@@ -1,4 +1,5 @@
 using Unity.Entities;
+using Unity.Mathematics;
 
 // Burst-friendly reads and spends against the player ledger. Spends read the LIVE stack, not
 // pending deltas: two spends in one frame can both pass (accepted, see Gotchas.md).
@@ -39,6 +40,21 @@ public static class ResourceLedger
         for (int rowIndex = 0; rowIndex < stack.Length; rowIndex++)
             if (stack[rowIndex].resourceType == resourceType) return stack[rowIndex].amount;
         return 0;
+    }
+
+    // The ledger only changes when ResourceChangeSystem runs, so two spends in one frame must count each other.
+    public static int AmountAfterPendingChanges(EntityManager entityManager, Entity ledgerHolder, ResourceType resourceType)
+    {
+        DynamicBuffer<ResourceStack> stack = entityManager.GetBuffer<ResourceStack>(ledgerHolder, true);
+        int amount = Get(in stack, resourceType);
+        DynamicBuffer<ResourceChangeRequest> pendingChanges = entityManager.GetBuffer<ResourceChangeRequest>(ledgerHolder, true);
+        for (int changeIndex = 0; changeIndex < pendingChanges.Length; changeIndex++)
+        {
+            ResourceChangeRequest change = pendingChanges[changeIndex];
+            if (change.resourceType != resourceType) continue;
+            amount = change.changeType == ResourceChangeType.Set ? change.value : amount + change.value;
+        }
+        return math.max(0, amount);
     }
 
     public static bool CanAfford(in DynamicBuffer<ResourceStack> stack, ResourceType resourceType, int amount)

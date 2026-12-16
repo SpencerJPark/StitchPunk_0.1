@@ -22,11 +22,15 @@ public partial struct ShopSaveSyncSystem : ISystem
         // The load side can only restore into a component the entity already has, so it must exist from the first frame.
         if (!entityManager.HasComponent<ShopsSnapshot>(gameDataEntity))
             entityManager.AddComponent<ShopsSnapshot>(gameDataEntity);
+        if (!entityManager.HasComponent<PlayerShopsSnapshot>(gameDataEntity))
+            entityManager.AddComponent<PlayerShopsSnapshot>(gameDataEntity);
         if (!entityManager.IsComponentEnabled<SaveRequest>(gameDataEntity))
             return;
 
         ShopsSnapshot snapshot = default;
         snapshot.hasData = 1;
+        PlayerShopsSnapshot playerShops = default;
+        playerShops.hasData = 1;
         foreach ((RefRO<ShopCounter> counter, DynamicBuffer<TradeGoods> goodsRows) in SystemAPI.Query<RefRO<ShopCounter>, DynamicBuffer<TradeGoods>>())
         {
             if (snapshot.shops.Length >= snapshot.shops.Capacity)
@@ -38,7 +42,15 @@ public partial struct ShopSaveSyncSystem : ISystem
             for (int rowIndex = 0; rowIndex < goodsRows.Length && entry.amounts.Length < entry.amounts.Capacity; rowIndex++)
                 entry.amounts.Add((ushort)math.clamp(goodsRows[rowIndex].amount, 0, ushort.MaxValue));
             snapshot.shops.Add(entry);
+            if (counter.ValueRO.owner != ShopOwner.Keeper && playerShops.shops.Length < playerShops.shops.Capacity)
+            {
+                playerShops.shops.Add(new PlayerShopSnapshotEntry
+                {
+                    spotId = counter.ValueRO.spotId, owner = counter.ValueRO.owner, customersDue = counter.ValueRO.customersDue,
+                });
+            }
         }
         entityManager.SetComponentData(gameDataEntity, snapshot);
+        entityManager.SetComponentData(gameDataEntity, playerShops);
     }
 }

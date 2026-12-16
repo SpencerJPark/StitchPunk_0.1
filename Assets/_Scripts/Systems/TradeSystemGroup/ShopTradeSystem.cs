@@ -5,7 +5,7 @@ using Unity.Mathematics;
 using Unity.Transforms;
 
 // Applies what the player presses in a shop's panel (ShopUI): buying and selling with a trader or a shopkeeper, and
-// stealing the cargo or the wagon from any crew. Closes the panel when the player walks off, the wagon moves on or the shop shuts.
+// stealing the cargo or the wagon from any crew. PlayerShopSystem applies the presses at the player's own shop. Closes the panel when the player walks off, the wagon moves on or the shop shuts.
 [BurstCompile]
 [UpdateInGroup(typeof(TradeSystemGroup))]
 public partial struct ShopTradeSystem : ISystem
@@ -83,7 +83,10 @@ public partial struct ShopTradeSystem : ISystem
     private static bool SomeoneIsStillThere(EntityManager entityManager, Entity shopEntity, Entity speaker)
     {
         if (entityManager.HasComponent<ShopCounter>(shopEntity))
-            return speaker != Entity.Null && entityManager.GetComponentData<ShopCounter>(shopEntity).server == speaker;
+        {
+            ShopCounter counter = entityManager.GetComponentData<ShopCounter>(shopEntity);
+            return counter.owner != ShopOwner.Keeper || (speaker != Entity.Null && counter.server == speaker);
+        }
         TravellingCaravanPhase phase = entityManager.GetComponentData<TravellingCaravan>(shopEntity).phase;
         return phase == TravellingCaravanPhase.Parked || phase == TravellingCaravanPhase.Defending;
     }
@@ -111,7 +114,7 @@ public partial struct ShopTradeSystem : ISystem
         int priceForOne = cargo[rowIndex].priceToBuyOne;
         int quantity = math.min(wantedQuantity, cargo[rowIndex].amount);
         quantity = math.min(quantity, PlayerCargo.RoomFor(entityManager, ledgerHolder, resourceType));
-        quantity = math.min(quantity, AmountAfterPendingChanges(entityManager, ledgerHolder, ResourceType.Currency) / priceForOne);
+        quantity = math.min(quantity, ResourceLedger.AmountAfterPendingChanges(entityManager, ledgerHolder, ResourceType.Currency) / priceForOne);
         if (quantity <= 0) return;
 
         DynamicBuffer<ResourceChangeRequest> ledgerRequests = entityManager.GetBuffer<ResourceChangeRequest>(ledgerHolder);
@@ -131,7 +134,7 @@ public partial struct ShopTradeSystem : ISystem
         int pricePaidForOne = cargo[rowIndex].pricePaidForOne;
         int purseRowIndex = RowOf(cargo, ResourceType.Currency);
         int purse = purseRowIndex < 0 ? 0 : cargo[purseRowIndex].amount;
-        int quantity = math.min(wantedQuantity, AmountAfterPendingChanges(entityManager, ledgerHolder, resourceType));
+        int quantity = math.min(wantedQuantity, ResourceLedger.AmountAfterPendingChanges(entityManager, ledgerHolder, resourceType));
         quantity = math.min(quantity, purse / pricePaidForOne);
         if (quantity <= 0) return;
 
@@ -162,20 +165,5 @@ public partial struct ShopTradeSystem : ISystem
         TradeGoods row = cargo[rowIndex];
         row.amount = math.max(0, row.amount + delta);
         cargo[rowIndex] = row;
-    }
-
-    // The ledger only changes when ResourceChangeSystem runs, so two presses in one frame must count each other.
-    private static int AmountAfterPendingChanges(EntityManager entityManager, Entity ledgerHolder, ResourceType resourceType)
-    {
-        DynamicBuffer<ResourceStack> stack = entityManager.GetBuffer<ResourceStack>(ledgerHolder, true);
-        int amount = ResourceLedger.Get(in stack, resourceType);
-        DynamicBuffer<ResourceChangeRequest> pendingChanges = entityManager.GetBuffer<ResourceChangeRequest>(ledgerHolder, true);
-        for (int changeIndex = 0; changeIndex < pendingChanges.Length; changeIndex++)
-        {
-            ResourceChangeRequest change = pendingChanges[changeIndex];
-            if (change.resourceType != resourceType) continue;
-            amount = change.changeType == ResourceChangeType.Set ? change.value : amount + change.value;
-        }
-        return math.max(0, amount);
     }
 }

@@ -1,4 +1,3 @@
-using DotsMovementToolkit;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -6,7 +5,7 @@ using Unity.Transforms;
 
 // Answers a TradeHandOverRequest: finds the player's minions in range that fit each accepted order at this drop-off, takes exactly
 // the ordered quantity (closest first), pays, raises reputation and releases the units to the client (Trade_System.md TR-A5/A6).
-// Not Burst-compiled: it makes structural changes and calls the EntityManager-based HordeUtils.
+// Not Burst-compiled: it makes structural changes and calls the EntityManager-based ArmyMembership.
 [UpdateInGroup(typeof(TradeSystemGroup))]
 public partial struct TradeDeliverySystem : ISystem
 {
@@ -217,19 +216,11 @@ public partial struct TradeDeliverySystem : ISystem
         return closestIndex;
     }
 
-    // The inverse of PlayerMinionSpawnInitSystem, plus leaving the squad. UtilityBrain is already off for player units, so the
-    // delivered unit does not wander; DeliveredUnitWalkSystem sends it to its spot a beat later, after the interrupt has torn down.
+    // DeliveredUnitWalkSystem sends it to its spot a beat later, after the interrupt has torn down.
     private static void ReleaseToClient(
         EntityManager entityManager, Entity unitEntity, in TradeDropOff dropOff, in TradeOrder order, int slotIndex)
     {
-        HordeUtils.LeaveHorde(entityManager, unitEntity);
-        entityManager.SetComponentEnabled<Minion>(unitEntity, false);
-        if (entityManager.HasComponent<PlayerUnitBrain>(unitEntity))
-            entityManager.SetComponentEnabled<PlayerUnitBrain>(unitEntity, false);
-        if (entityManager.HasComponent<Selected>(unitEntity))
-            entityManager.SetComponentEnabled<Selected>(unitEntity, false);
-        if (entityManager.HasComponent<ActionInterruptRequest>(unitEntity))
-            entityManager.SetComponentEnabled<ActionInterruptRequest>(unitEntity, true);
+        ArmyMembership.Leave(entityManager, unitEntity);
 
         // A ring of spots around the stand point so a delivered squad does not stack on one tile.
         float slotAngle = slotIndex * 2.399963f;

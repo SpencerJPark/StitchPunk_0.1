@@ -52,6 +52,7 @@ public partial struct InteractionSpatialHashSystem : ISystem
             interactionWriter  = registryRW.ValueRW.interactionCells.AsParallelWriter(),
             scheduleSpotWriter = registryRW.ValueRW.scheduleSpotCells.AsParallelWriter(),
             heroPostLookup     = SystemAPI.GetComponentLookup<HeroPost>(true),
+            shopCounterLookup  = SystemAPI.GetComponentLookup<ShopCounter>(true),
         }.ScheduleParallel(state.Dependency);
 
         JobHandle itemsHandle = new RegisterItemsJob
@@ -91,6 +92,7 @@ public partial struct RegisterInteractionsJob : IJobEntity
     public NativeParallelMultiHashMap<SpatialInteractionKey, Entity>.ParallelWriter interactionWriter;
     public NativeParallelMultiHashMap<SpatialScheduleKey, Entity>.ParallelWriter scheduleSpotWriter;
     [ReadOnly] public ComponentLookup<HeroPost> heroPostLookup;
+    [ReadOnly] public ComponentLookup<ShopCounter> shopCounterLookup;
 
     public void Execute(Entity entity, in LocalTransform transform, in Interaction interaction)
     {
@@ -100,8 +102,8 @@ public partial struct RegisterInteractionsJob : IJobEntity
         if (blob.satisfiedNeed != NeedType.None)
             interactionWriter.Add(new SpatialInteractionKey(cell, blob.satisfiedNeed), entity);
         // A held post belongs to its holder, who finds it by id. Offered to everyone, a passer-by takes it and the holder, who wants
-        // no other, loses the claim every frame and stands frozen.
-        if (blob.scheduleBlock != ScheduleBlock.None && !heroPostLookup.HasComponent(entity))
+        // no other, loses the claim every frame and stands frozen. Nor does anyone work at the player's shop or an empty one.
+        if (blob.scheduleBlock != ScheduleBlock.None && !heroPostLookup.HasComponent(entity) && !shopCounterLookup.HasComponent(entity))
             scheduleSpotWriter.Add(new SpatialScheduleKey(cell, blob.scheduleBlock), entity);
     }
 }

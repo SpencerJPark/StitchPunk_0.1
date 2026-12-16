@@ -74,7 +74,9 @@ public partial struct ShopTalkSystem : ISystem
             // Only on the frame E is pressed: waits for the two jobs above.
             state.CompleteDependency();
             PlayerTalkTarget talkTarget = nearestPerson.Value.talkTarget;
-            if (talkTarget.person == Entity.Null) continue;
+            bool opensWithoutAPerson = SystemAPI.HasComponent<ShopCounter>(talkTarget.shop)
+                && SystemAPI.GetComponent<ShopCounter>(talkTarget.shop).owner != ShopOwner.Keeper;
+            if (talkTarget.person == Entity.Null && !opensWithoutAPerson) continue;
 
             onInteractPlayerInputEnabled.ValueRW = false;
             SystemAPI.SetComponent(talkTarget.shop, new ShopOpen { speaker = talkTarget.person });
@@ -115,7 +117,8 @@ public partial struct ShopTalkSystem : ISystem
         }
     }
 
-    // With nobody serving, the counter itself is the target, so the prompt can say why; E does nothing there.
+    // With nobody serving, the counter itself is the target, so the prompt can say why; E does nothing there. At an empty shop or the
+    // player's own there is never anyone to talk to: the counter is the target and E opens its panel.
     [BurstCompile]
     private partial struct FindNearerCounterJob : IJobEntity
     {
@@ -126,7 +129,7 @@ public partial struct ShopTalkSystem : ISystem
 
         public void Execute(Entity counterEntity, in ShopCounter counter, in LocalTransform counterTransform)
         {
-            bool isServed = counter.server != Entity.Null;
+            bool isServed = counter.owner == ShopOwner.Keeper && counter.server != Entity.Null;
             // To the counter or the keeper, whichever is nearer: they stand behind it, the customer before it.
             float2 playerPosition = transformLookup[playerEntity].Position.xz;
             float metres = math.distance(playerPosition, counterTransform.Position.xz);
@@ -137,7 +140,7 @@ public partial struct ShopTalkSystem : ISystem
             if (isServed && SeesThePlayerAsAThreat(in threatLookup, counter.server, playerEntity)) return;
             nearestPerson.Value = new NearestPerson
             {
-                talkTarget = new PlayerTalkTarget { person = counter.server, shop = counterEntity },
+                talkTarget = new PlayerTalkTarget { person = isServed ? counter.server : Entity.Null, shop = counterEntity },
                 metres = metres,
             };
         }

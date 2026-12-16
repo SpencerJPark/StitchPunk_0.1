@@ -214,11 +214,11 @@ public class InteractPromptPresenter : MonoBehaviour
         {
             lastTargetEntity = shownEntity;
             detailLabel.style.display = DisplayStyle.Flex;
-            verbLabel.text = someoneIsThere ? "[E] Talk" : CounterName(entityManager.GetComponentData<ShopCounter>(talkTarget.shop));
+            if (someoneIsThere) verbLabel.text = "[E] Talk";
             if (someoneIsThere) detailLabel.text = ShopPeople.NameAndTrade(entityManager, talkTarget.shop, talkTarget.person);
         }
-        // Every frame: the shop can shut while the player stands there.
-        if (!someoneIsThere) detailLabel.text = WhyNobodyServes(entityManager.GetComponentData<ShopCounter>(talkTarget.shop));
+        // Every frame: the shop can shut, or change hands, while the player stands there.
+        if (!someoneIsThere) DescribeCounter(entityManager, playerEntity, talkTarget.shop);
         ShowProgress(false, 0f);
         return PlaceBoxAbove(position, PersonHeadHeight);
     }
@@ -229,10 +229,25 @@ public class InteractPromptPresenter : MonoBehaviour
         return shopName.Length == 0 ? "Shop" : char.ToUpperInvariant(shopName[0]) + shopName.Substring(1);
     }
 
-    private string WhyNobodyServes(ShopCounter counter)
+    private void DescribeCounter(EntityManager entityManager, Entity playerEntity, Entity counterEntity)
     {
+        ShopCounter counter = entityManager.GetComponentData<ShopCounter>(counterEntity);
         float timeOfDay01 = worldClockQuery.TryGetSingleton(out WorldClock worldClock) ? worldClock.timeOfDay01 : 0f;
-        return ShopTalkLines.WhyNobodyServes(timeOfDay01, counter.opensAtHour, counter.closesAtHour);
+        switch (counter.owner)
+        {
+            case ShopOwner.ToLet:
+                verbLabel.text = "[E] Empty shop";
+                detailLabel.text = "To take over for " + counter.priceToTakeOver + " Currency";
+                break;
+            case ShopOwner.Player:
+                verbLabel.text = "[E] Your shop";
+                detailLabel.text = ShopTalkLines.WhoServes(in counter, counter.server == playerEntity, timeOfDay01);
+                break;
+            default:
+                verbLabel.text = CounterName(counter);
+                detailLabel.text = ShopTalkLines.WhyNobodyServes(timeOfDay01, counter.opensAtHour, counter.closesAtHour);
+                break;
+        }
     }
 
     // At a store (OS-D37): both amounts, since what fits in the caravan is the choice being made. The bar is how full the caravan is.

@@ -47,6 +47,8 @@ public partial struct DeliveredUnitDespawnSystem : ISystem
             despawnEnabled.ValueRW = true;
             // A pooled unit is reclaimed as an ordinary one later, so it must not carry the delivered marker back out.
             commandBuffer.RemoveComponent<DeliveredToClient>(unitEntity);
+            // Set while it stood for sale at the player's shop.
+            commandBuffer.RemoveComponent<PinnedActive>(unitEntity);
         }
     }
 }

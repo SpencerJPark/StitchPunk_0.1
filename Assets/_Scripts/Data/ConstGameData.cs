@@ -747,6 +747,21 @@ public static class ConstGameData
         public const float CALL_KEEPER_INTERVAL_SECONDS = 6f;
         // ShopTalkSystem: from the counter or whoever serves, whichever is nearer
         public const float COUNTER_TALK_REACH_METRES = 3f;
+
+        // The player's shop (PlayerShopSystem, ShopSalesSystem, PlayerShopStock)
+        public const int MAXIMUM_ZOMBIES_FOR_SALE = 6;
+        public const float OFFER_ZOMBIES_WITHIN_METRES = 12f;
+        public const float HOURS_BETWEEN_CUSTOMERS_WITH_A_ZOMBIE_IN_CHARGE = 2f;
+        public const float HOURS_BETWEEN_CUSTOMERS_WITH_THE_PLAYER_SERVING = 1f;
+        // From the counter's middle: the nearest place on each side, then one more step for each after it
+        public const float FIRST_SALE_PLACE_METRES = 1.9f;
+        public const float SALE_PLACE_SPACING_METRES = 1.1f;
+        public const float SALE_WALK_STOPPING_METRES = 0.3f;
+        // Together less than BEHIND_THE_COUNTER_METRES, or the zombie in charge would not count as serving
+        public const float MINDER_STANDS_BEHIND_METRES = 1.2f;
+        public const float MINDER_HAS_ARRIVED_WITHIN_METRES = 1.2f;
+        // A sold zombie walks off this far along the street
+        public const float SOLD_ZOMBIE_WALKS_OFF_METRES = 18f;
     }
 
     public static class Building
