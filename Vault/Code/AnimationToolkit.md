@@ -1862,6 +1862,7 @@ User page: `Documentation~/shape-sets.md`, from "Drawing a shape in a scene".
 - **An instantiated copy carries the original's row number.** The `owners[row] == entity` test is what makes it take its own.
 - **`_SlotFramesA-D` are offsets here**, not frames, and a negative does not hide the part.
 - **The set owns its material** (`ShapeSetMaterialBuilder`). A second material on the same set is a second draw.
+- **Own colours (AS7, 0.82.0)** are instanced, so they are part of the batch key: a set where only some objects have them is two draws. The values are linear; a material's colours convert themselves, instanced ones do not. Base alpha is forced to 1 because it feeds the clip.
 - **The graphs are generated text.** uv and slice cross to the fragment stage in custom interpolators `ShapeUV` and `ShapeSlice`; slice is rounded in the fragment.
 - **A newly taken pose row must set `dirty`.** The store starts as identity, so a part at rest changes no value and `shapeRowsChanged` stays 0; the texture row is then uninitialised memory and the copy draws as giant shards. The single-object check passes without it. Spawn many.
 - **Shape tracks (AS6) are not in `TargetPose`.** `ShapeTrackSampler` composites them separately, and `SampleActorPosesJob` runs it only when `ClipRegistryBlob.hasShapeTracks` is set and the part has `ShapeSetLookup`. Keys carry a name hash (`ShapeSetLookupApi.HashShapeName`), resolved against the part's own set at sample time. No driving clip means no write, so a door stays open.

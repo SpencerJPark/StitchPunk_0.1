@@ -165,3 +165,17 @@ URP renderer draws nothing there. Once a head has an assembly, build it from the
 ## Pattern: keeping assets loaded across a domain reload (2026-12-12)
 
 Hold the references from a `ScriptableObject` created with `HideFlags.HideAndDontSave`, and find it again after the reload with `Resources.FindObjectsOfTypeAll<T>()`. It survives the reload with its serialized fields intact, and those references keep the assets out of the post-reload unused-asset sweep. `TerrainEditorGroundKeepAlive` holds the terrain ground this way (see `Terrain.md`, Seamless Editor). Draw such held meshes in the Scene view with `Graphics.RenderMesh` from `RenderPipelineManager.beginCameraRendering`, not from `Handles` or `OnGUI`.
+
+## Camp building art: `ContentAuthoring/CampBuildingArtBuilder.cs` (AS7, 2026-12-15)
+
+One packed sheet, `Assets/Art/Buildings/CampBuildings.png` (3 x 3 cells, R/G/B = the three colours, A = shape, black =
+ink, 512 px a metre, 2 m a cell), becomes a distance field array, cuts, one assembly a building, one baked
+`CampBuildingSet`, and an `Art` child on each building prefab. Rules worth keeping:
+
+- **One scale for every card** (`SliceMetres`), so ink lines match between buildings. Only the pile slopes are stretched.
+- **Rebuild Art keeps existing cuts, poses and colours.** *Reset Poses* is the one that overwrites them. Changing the
+  layout in code shows nothing until a reset.
+- **The `Art` child carries only the Shape Set Renderer.** Another component there changes the archetype and the building
+  becomes a second draw. Colliders stay where they were (the crate's is on its `Cube` child).
+- **Loose cards lie back** against their pile: one that stands up is a spike from its side.
+- Heights stay under the labels: `STORE_PANEL_HEIGHT_METRES` and `SMELTER_PANEL_HEIGHT_METRES`.
