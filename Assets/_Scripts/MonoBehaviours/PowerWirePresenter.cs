@@ -11,8 +11,10 @@ using UnityEngine.Rendering;
 public class PowerWirePresenter : MonoBehaviour
 {
     private const int PiecesPerWire = 14;
+    private const float WidthScaleWhileBuilding = 2.6f; // the build camera is far away
 
     private static readonly Color32 WireColour = new Color32(38, 30, 28, 255);
+    private static readonly Color32 WireColourWhileBuilding = new Color32(235, 190, 90, 255);
     private static readonly Color32 MarkerColour = new Color32(120, 220, 255, 220);
     private static readonly Color32 GoodColour = new Color32(90, 255, 120, 255);
     private static readonly Color32 BadColour = new Color32(255, 80, 60, 255);
@@ -90,7 +92,7 @@ public class PowerWirePresenter : MonoBehaviour
         {
             if (TryGetAttachPoint(entityManager, wires[wireIndex].firstNode, out Vector3 firstPoint)
                 && TryGetAttachPoint(entityManager, wires[wireIndex].secondNode, out Vector3 secondPoint))
-                AppendWire(firstPoint, secondPoint, WireColour, 1f);
+                AppendWire(firstPoint, secondPoint, tool.isActive ? WireColourWhileBuilding : WireColour, tool.isActive ? WidthScaleWhileBuilding : 1f);
         }
         wires.Dispose();
         if (tool.isActive) AppendTool(entityManager, in tool, campCentre);
@@ -124,7 +126,7 @@ public class PowerWirePresenter : MonoBehaviour
             || !TryGetAttachPoint(entityManager, tool.startNode, out Vector3 startPoint)) return;
         if (!TryGetAttachPoint(entityManager, tool.hoveredNode, out Vector3 endPoint)) endPoint = (Vector3)tool.pointerPosition + Vector3.up;
         Color32 colour = tool.problem == WireProblem.TooFar ? BadColour : tool.wouldRemoveWire ? TakeOffColour : GoodColour;
-        AppendWire(startPoint, endPoint, colour, 1.6f);
+        AppendWire(startPoint, endPoint, colour, WidthScaleWhileBuilding);
     }
 
     private static bool TryGetAttachPoint(EntityManager entityManager, Entity nodeEntity, out Vector3 attachPoint)
