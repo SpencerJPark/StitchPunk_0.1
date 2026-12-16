@@ -219,6 +219,7 @@ namespace StitchPunk.Tests.PlayMode
             StartCharging(wolf);
             Animal charging = AnimalOf(wolf);
             charging.activitySecondsLeft = ConstGameData.Wildlife.CHASE_SECONDS;
+            charging.heading = new float3(0f, 0f, -1f);
             entityManager.SetComponentData(wolf, charging);
 
             for (int tickIndex = 0; tickIndex < 60 && AnimalOf(wolf).activity == AnimalActivity.Charging; tickIndex++) Tick(TICK_SECONDS);
