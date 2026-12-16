@@ -2426,6 +2426,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "TakeDown",
+                    "type": "Button",
+                    "id": "b7d3f0a2-6a1e-4a57-9c0d-5e2f81c44d10",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -2536,6 +2545,17 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "DropGhost",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "3f2c9d54-0b7a-4c1e-8d6f-a90e7b1c2254",
+                    "path": "<Keyboard>/x",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "TakeDown",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

@@ -18,3 +18,5 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 40a6fa0a415d4ad0a8bc3c0de3fe9132, type: 2}
   - {fileID: 11400000, guid: cc1c0dca3ce04aa69b6974a549804a0b, type: 2}
   - {fileID: 11400000, guid: 1616ba01a5f349d5b2bbd4364485a132, type: 2}
+  - {fileID: 11400000, guid: e0786a293e4f59499dae9210c54f9684, type: 2}
+  ruinPrefab: {fileID: 6763985242771629744, guid: af8227223cb650b1a692d6f92bdf214c, type: 3}

@@ -204,6 +204,15 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   exists). Right-clicking a smelter assigns the nearest selected zombie; one worker per smelter, a new one replaces the old. The
   worker fetches ore plus only the wood that ore needs, feeds the hopper, carries scrap back on the same trips, and waits by the
   smelter when there is nothing to smelt. Any other order takes it off the job and its load goes back. Player hold-E stays.
+- **OS-D38 Batteries, and taking buildings down (director 2026-12-15, the owner left the choices to us overnight; change freely).**
+  - **Battery:** the electricity store (1 x 1, 8 scrap, holds 100). The furnace fills the caravan first, then the batteries at its camp;
+    with both full the fire waits instead of burning wood for nothing. Like any store it pays for what you spend at camp first, so the
+    caravan stays charged, and it can be loaded by hand or by a zombie. Placeholder block until its art is on the building shape set.
+  - **Taking down:** in build mode, point at a building and hold X (0.7 s). Half its cost comes back plus everything inside it, to the
+    other stores at camp first and then the caravan. Refused while there is no room for all of it: nothing is thrown away (OS-D37).
+  - **OS-D16 as built:** nothing happens within 80 m of you or the caravan. Beyond that a building lasts about 2 game days, down to
+    0.75 at 600 m, and leaves a charred ruin with a label (raided or burnt) for 4 days. A store is robbed of 40% of its stock first,
+    twice, then goes. All numbers are in `ConstGameData.LeftBehind` and `.Building`. Zombies left at a camp do not protect it yet.
 - **OS-D37 The caravan has limited space; you choose what comes along (owner 2026-12-15, closes OS-Q6).** Owner: "I can assign a
   zombie or the player can do it themselves. The idea is caravans will have limited storage and deciding what to take and leave is a
   part of balancing gameplay."

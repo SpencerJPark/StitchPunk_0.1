@@ -5,7 +5,7 @@ public class BuildingLibraryAuthoring : MonoBehaviour
 {
     public BuildingLibrarySO library;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<BuildingLibraryAuthoring>
     {
         public override void Bake(BuildingLibraryAuthoring authoring)
@@ -17,6 +17,9 @@ public class BuildingLibraryAuthoring : MonoBehaviour
             Entity entity = GetEntity(TransformUsageFlags.None);
             AddComponent(entity, new BuildingLibraryReference { library = authoring.library });
             AddComponent(entity, new BuildingLibrary());
+
+            if (authoring.library.ruinPrefab != null)
+                AddComponent(entity, new BuildingRuinPrefab { prefab = GetEntity(authoring.library.ruinPrefab, TransformUsageFlags.Dynamic) });
 
             DynamicBuffer<BuildingPrefabEntry> prefabEntries = AddBuffer<BuildingPrefabEntry>(entity);
             BuildingDefinitionSO[] definitions = authoring.library.definitions;

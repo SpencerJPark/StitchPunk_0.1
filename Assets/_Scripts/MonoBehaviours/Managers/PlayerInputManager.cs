@@ -49,6 +49,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     private InputAction buildExitAction;
     private InputAction buildKeepPlacingAction;
     private InputAction buildDropGhostAction;
+    private InputAction buildTakeDownAction;
 
     // Trade letter open (Player map) and close (UI map) are polled by TradeLetterUI / TradeOrdersHudUI as rebindable actions.
     private InputAction openLetterAction;
@@ -141,6 +142,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         buildExitAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Exit");
         buildKeepPlacingAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/KeepPlacingModifier");
         buildDropGhostAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/DropGhost");
+        buildTakeDownAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/TakeDown");
         buildBarAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/BuildBar");
         seatLeaveAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/SwitchControls");
         seatBuildAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/Build");
@@ -368,6 +370,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
             {
                 rayOrigin = cursorRay.origin,
                 rayDirection = cursorRay.direction,
+                takeDownHeld = buildTakeDownAction != null && buildTakeDownAction.IsPressed(),
                 hasRay = !pointerIsOverUi
             });
         }

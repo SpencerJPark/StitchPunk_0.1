@@ -23,6 +23,7 @@ public struct WorkstationFurnace : IComponentData
     public float highRateSecondsPerWood;
     public int electricityPerWood;
     public float burnTimer;
+    public bool hasNowhereToCharge; // the caravan and the batteries at camp are full, so the fire waits
 }
 
 public struct WorkstationRecipes : IComponentData

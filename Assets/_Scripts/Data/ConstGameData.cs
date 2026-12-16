@@ -720,6 +720,14 @@ public static class ConstGameData
     {
         // BuildGridMath
         public const float CELL_SIZE_METRES = 1f;
+
+        // BuildTakeDownSystem (OS-D38)
+        public const float TAKE_DOWN_HOLD_SECONDS = 0.7f;
+        public const float TAKE_DOWN_REFUND_SHARE01 = 0.5f;
+
+        // WorkstationFurnaceSystem: below this much room in the caravan the furnace also looks for a battery. At least one wood's charge.
+        public const int BATTERY_CHARGES_WHEN_CARAVAN_ROOM_BELOW = 10;
+
         // OS-D32: the camp zone is a square of whole cells centred on the caravan's cell, 2 * 20 + 1 = 41 cells a side.
         public const int CAMP_ZONE_HALF_SIZE_CELLS = 20;
 
@@ -745,6 +753,26 @@ public static class ConstGameData
 
         // BuildGridOverlayPresenter: alpha floor over the serialized colours so the footprint reads at the build camera
         public const float OVERLAY_FOOTPRINT_MINIMUM_ALPHA = 0.85f;
+    }
+
+    // LeftBehindBuildingSystem (OS-D16): what happens to a camp the player has left. Placeholders, tune in Play.
+    public static class LeftBehind
+    {
+        // Closer than this to the player or their caravan and nothing happens. Far enough out that it is never seen happening.
+        public const float NEAR_METRES = 80f;
+        public const float FAR_METRES = 600f;
+        public const float DAYS_WHEN_JUST_AWAY = 2f;
+        public const float DAYS_WHEN_FAR_AWAY = 0.75f;
+        // A store takes this much longer between robberies than another building takes to be lost
+        public const float STORE_LASTS_TIMES = 1.5f;
+        public const int ROBBERIES_BEFORE_A_STORE_GOES = 2;
+        public const float ROBBED_SHARE01 = 0.4f;
+        public const float SHORTEST_LIFE_SHARE = 0.8f;
+        public const float LONGEST_LIFE_SHARE = 1.3f;
+        public const float RUIN_LASTS_DAYS = 4f;
+        public const float CHECK_EVERY_WORLD_SECONDS = 5f;
+        // 1440 world seconds a day, so about two real minutes
+        public const float NEWS_SHOWN_WORLD_SECONDS = 120f;
     }
 
     public static class CaravanDriving

@@ -22,7 +22,7 @@ public partial struct CaravanChimneySystem : ISystem
         {
             bool hasWood = false;
             Entity ownerPlayer = workstation.ValueRO.ownerPlayer;
-            if (furnace.ValueRO.isBurning && ownerPlayer != Entity.Null)
+            if (furnace.ValueRO.isBurning && !furnace.ValueRO.hasNowhereToCharge && ownerPlayer != Entity.Null)
             {
                 Entity ledgerHolder = ResourceLedger.HolderOf(ownerPlayer, in resourceLedgerLinkLookup);
                 hasWood = resourceStackLookup.TryGetBuffer(ledgerHolder, out DynamicBuffer<ResourceStack> resourceStack)

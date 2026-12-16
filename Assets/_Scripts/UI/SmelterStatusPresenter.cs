@@ -5,7 +5,7 @@ using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-// World-anchored status panel over each smelter and camp store near the player. Comes up on its own after scene load and borrows
+// World-anchored status panel over each smelter and camp store near the player, and over what is left of a building lost while away. Comes up on its own after scene load and borrows
 // the scene's shared PanelSettings (same bootstrap as BuildModeHudPresenter).
 public class SmelterStatusPresenter : MonoBehaviour
 {
@@ -38,7 +38,9 @@ public class SmelterStatusPresenter : MonoBehaviour
         public VisualElement root;
         public Label titleLabel;
         public Label amountLabel;
+        public Label newsLabel;
         public ResourceType shownType;
+        public BuildingFate shownNews;
         public int shownAmount = -1;
         public int shownCapacity = -1;
     }
@@ -52,6 +54,9 @@ public class SmelterStatusPresenter : MonoBehaviour
     private EntityQuery playerQuery;
     private EntityQuery smelterQuery;
     private EntityQuery storeQuery;
+    private EntityQuery ruinQuery;
+    private EntityQuery libraryQuery;
+    private readonly List<StorePanel> ruinPanels = new List<StorePanel>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
@@ -71,6 +76,7 @@ public class SmelterStatusPresenter : MonoBehaviour
 
         int shownCount = 0;
         int shownStoreCount = 0;
+        int shownRuinCount = 0;
         World world = World.DefaultGameObjectInjectionWorld;
         Camera mainCamera = Camera.main;
         if (world != null && world.IsCreated && mainCamera != null)
@@ -87,12 +93,15 @@ public class SmelterStatusPresenter : MonoBehaviour
                     ComponentType.ReadOnly<CampStore>(),
                     ComponentType.ReadOnly<ResourceStack>(),
                     ComponentType.ReadOnly<StorageCapacity>());
+                ruinQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<BuildingRuin>());
+                libraryQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<BuildingLibrary>());
             }
 
             if (TryGetPlayerPositionOnFoot(world.EntityManager, out float3 playerPosition))
             {
                 shownCount = UpdatePanels(world.EntityManager, mainCamera, playerPosition);
                 shownStoreCount = UpdateStorePanels(world.EntityManager, mainCamera, playerPosition);
+                shownRuinCount = UpdateRuinPanels(world.EntityManager, mainCamera, playerPosition);
             }
         }
 
@@ -100,6 +109,8 @@ public class SmelterStatusPresenter : MonoBehaviour
             panels[hideIndex].root.style.display = DisplayStyle.None;
         for (int hideIndex = shownStoreCount; hideIndex < storePanels.Count; hideIndex++)
             storePanels[hideIndex].root.style.display = DisplayStyle.None;
+        for (int hideIndex = shownRuinCount; hideIndex < ruinPanels.Count; hideIndex++)
+            ruinPanels[hideIndex].root.style.display = DisplayStyle.None;
     }
 
     private bool TryGetPlayerPositionOnFoot(EntityManager entityManager, out float3 playerPosition)
@@ -129,13 +140,65 @@ public class SmelterStatusPresenter : MonoBehaviour
             ResourceType storedType = entityManager.GetComponentData<CampStore>(storeEntity).resourceType;
             DynamicBuffer<ResourceStack> storedRows = entityManager.GetBuffer<ResourceStack>(storeEntity, true);
             DynamicBuffer<StorageCapacity> capacityRows = entityManager.GetBuffer<StorageCapacity>(storeEntity, true);
-            StorePanel panel = GetStorePanel(shownCount);
+            StorePanel panel = GetStorePanel(storePanels, shownCount);
             shownCount++;
             ApplyStoreContent(panel, storedType, ResourceLedger.GetHeldHere(in storedRows, storedType), capacityRows.Length > 0 ? capacityRows[0].cap : 0);
+            BuildingFate news = entityManager.HasComponent<BuildingNeglect>(storeEntity)
+                ? entityManager.GetComponentData<BuildingNeglect>(storeEntity).news : BuildingFate.None;
+            ApplyNews(panel, news);
             PlacePanel(panel.root, anchor, mainCamera);
         }
         storeEntities.Dispose();
         return shownCount;
+    }
+
+    private int UpdateRuinPanels(EntityManager entityManager, Camera mainCamera, float3 playerPosition)
+    {
+        if (ruinQuery.IsEmptyIgnoreFilter || !libraryQuery.TryGetSingleton(out BuildingLibrary buildingLibrary) || !buildingLibrary.library.IsCreated)
+            return 0;
+
+        float rangeSquared = ConstGameData.Feedback.SMELTER_PANEL_RANGE_METRES * ConstGameData.Feedback.SMELTER_PANEL_RANGE_METRES;
+        int shownCount = 0;
+        NativeArray<Entity> ruinEntities = ruinQuery.ToEntityArray(Allocator.Temp);
+        for (int ruinIndex = 0; ruinIndex < ruinEntities.Length; ruinIndex++)
+        {
+            if (!EntityWorldPosition.TryGet(entityManager, ruinEntities[ruinIndex], out float3 ruinPosition)
+                || math.distancesq(ruinPosition, playerPosition) > rangeSquared)
+                continue;
+            Vector3 anchor = (Vector3)ruinPosition + Vector3.up * ConstGameData.Feedback.STORE_PANEL_HEIGHT_METRES;
+            if (mainCamera.WorldToViewportPoint(anchor).z <= 0f)
+                continue;
+
+            BuildingRuin ruin = entityManager.GetComponentData<BuildingRuin>(ruinEntities[ruinIndex]);
+            StorePanel panel = GetStorePanel(ruinPanels, shownCount);
+            shownCount++;
+            if (panel.shownAmount != ruin.definitionIndex)
+            {
+                panel.shownAmount = ruin.definitionIndex;
+                panel.titleLabel.text = buildingLibrary.library.Value.definitions[ruin.definitionIndex].displayName.ToString();
+                panel.titleLabel.style.color = SecondaryTextColor;
+                panel.amountLabel.style.display = DisplayStyle.None;
+            }
+            ApplyNews(panel, ruin.fate);
+            PlacePanel(panel.root, anchor, mainCamera);
+        }
+        ruinEntities.Dispose();
+        return shownCount;
+    }
+
+    private static void ApplyNews(StorePanel panel, BuildingFate news)
+    {
+        if (panel.shownNews == news)
+            return;
+        panel.shownNews = news;
+        panel.newsLabel.text = news switch
+        {
+            BuildingFate.Robbed => "Robbed while you were away",
+            BuildingFate.Raided => "Raided while you were away",
+            BuildingFate.Burnt  => "Burnt down while you were away",
+            _                   => string.Empty,
+        };
+        panel.newsLabel.style.display = news == BuildingFate.None ? DisplayStyle.None : DisplayStyle.Flex;
     }
 
     private static void ApplyStoreContent(StorePanel panel, ResourceType storedType, int amount, int capacity)
@@ -146,22 +209,32 @@ public class SmelterStatusPresenter : MonoBehaviour
         panel.shownAmount = amount;
         panel.shownCapacity = capacity;
         bool isFull = amount >= capacity;
-        panel.titleLabel.text = (storedType == ResourceType.ScrapMetal ? "Scrap" : storedType.ToString()) + " store" + (isFull ? " · Full" : "");
+        string storeName = storedType == ResourceType.Electricity ? "Battery"
+            : (storedType == ResourceType.ScrapMetal ? "Scrap" : storedType.ToString()) + " store";
+        panel.titleLabel.text = storeName + (isFull ? " · Full" : "");
         panel.titleLabel.style.color = isFull ? AlertColor : AmberColor;
         panel.amountLabel.text = amount + "/" + capacity;
     }
 
-    private StorePanel GetStorePanel(int index)
+    private StorePanel GetStorePanel(List<StorePanel> panelPool, int index)
     {
-        while (storePanels.Count <= index)
+        while (panelPool.Count <= index)
         {
-            StorePanel panel = new StorePanel { root = CreatePanelRoot(), titleLabel = CreateLabel(15f, Color.white, true), amountLabel = CreateLabel(13f, SecondaryTextColor, false) };
+            StorePanel panel = new StorePanel
+            {
+                root = CreatePanelRoot(),
+                titleLabel = CreateLabel(15f, Color.white, true),
+                amountLabel = CreateLabel(13f, SecondaryTextColor, false),
+                newsLabel = CreateLabel(13f, AlertColor, false)
+            };
+            panel.newsLabel.style.display = DisplayStyle.None;
             panel.root.Add(panel.titleLabel);
             panel.root.Add(panel.amountLabel);
+            panel.root.Add(panel.newsLabel);
             layer.Add(panel.root);
-            storePanels.Add(panel);
+            panelPool.Add(panel);
         }
-        return storePanels[index];
+        return panelPool[index];
     }
 
     private void PlacePanel(VisualElement panelRoot, Vector3 anchor, Camera mainCamera)
