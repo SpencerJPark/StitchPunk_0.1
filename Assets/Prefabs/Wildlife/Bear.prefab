@@ -60,7 +60,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.Authoring::AnimalCardAuthoring
   animalName: Bear
   heightMetres: 2.325
-  standingHeightMetres: 2.0646484
+  standingHeightMetres: 2.075893
 --- !u!114 &4708597209366074875
 MonoBehaviour:
   m_ObjectHideFlags: 0

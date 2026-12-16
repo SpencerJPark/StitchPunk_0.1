@@ -107,7 +107,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.Authoring::AnimalCardAuthoring
   animalName: Rabbit
   heightMetres: 0.75
-  standingHeightMetres: 0.6972656
+  standingHeightMetres: 0.70089287
 --- !u!114 &6233870592444468489
 MonoBehaviour:
   m_ObjectHideFlags: 0

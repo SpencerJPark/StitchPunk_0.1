@@ -60,7 +60,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.Authoring::AnimalCardAuthoring
   animalName: Squirrel
   heightMetres: 0.62
-  standingHeightMetres: 0.56671876
+  standingHeightMetres: 0.56464285
 --- !u!114 &4734673440173520939
 MonoBehaviour:
   m_ObjectHideFlags: 0

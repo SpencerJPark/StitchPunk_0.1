@@ -60,7 +60,7 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _SecondaryColor: {r: 1, g: 1, b: 1, a: 1}
-    - _ShapeTableParams: {r: 256, g: 22, b: 1, a: 198}
+    - _ShapeTableParams: {r: 256, g: 88, b: 1, a: 198}
     - _SlotFramesA: {r: 0, g: 0, b: 0, a: 0}
     - _SlotFramesB: {r: 0, g: 0, b: 0, a: 0}
     - _SlotFramesC: {r: 0, g: 0, b: 0, a: 0}

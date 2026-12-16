@@ -107,7 +107,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.Authoring::AnimalCardAuthoring
   animalName: Bird
   heightMetres: 0.7
-  standingHeightMetres: 0.3828125
+  standingHeightMetres: 0.3875
 --- !u!114 &7390615480833954449
 MonoBehaviour:
   m_ObjectHideFlags: 0

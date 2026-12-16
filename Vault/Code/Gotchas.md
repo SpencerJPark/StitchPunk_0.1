@@ -1129,3 +1129,6 @@ are on (the director created the worktree with its final name). Move to a tempor
 
 `SaveSerialization.ApplyEntity` skips a component whose saved size differs, with only a warning. One new `int` on `PlayerResourcesSnapshot` would have emptied every stock in every existing save.
 Mark the struct `IPersistMayGrow` and add fields **at the end only**: the saved part loads and the new fields start at zero.
+
+## A hit queued from outside a frame never lands (2026-12-16)
+`DamageBusSystem` empties both damage queues at the start of every frame, so a `DamageEvent` enqueued by `execute_code` or an editor callback is thrown away without an error. Enqueue it, then update `DamageResolutionSystem`, `PlayerDamageRulesSystem`, `VehicleDamageSystem` and `DamageEventSystem` by hand in the same call. Setting `Health` to 0 does not kill either: only `DamageEventSystem` enables `Dead`.

@@ -6,12 +6,13 @@ using UnityEngine;
 // What the shape set art builders share: a packed sheet (R/G/B = the three colours, A = shape, black = ink) to a distance field array.
 public static class PackedArtSheetBaker
 {
-    private const int SourcePixelsPerOutputPixel = 2;
     private const string LitShaderPath = "Packages/com.dotsanimationtoolkit/Shaders/ToolkitShapeSetLit.shadergraph";
 
     // The flipbook's slices get the names in order, left to right and top to bottom. Null when it fails, with the reason logged.
-    // Compressed takes a quarter of the memory and suits a sheet with many slices.
-    public static FlipbookAsset BakeDistanceFieldSheet(string sourceSheetPath, int sheetColumns, int sheetRows, string[] sliceNames, bool compressed = false)
+    // The array stays uncompressed (block compression breaks a packed distance field), so memory is saved by baking smaller:
+    // 4 source pixels to one is still sharp at twice the size an animal has on screen.
+    public static FlipbookAsset BakeDistanceFieldSheet(string sourceSheetPath, int sheetColumns, int sheetRows, string[] sliceNames,
+        int sourcePixelsPerOutputPixel = 2)
     {
         TextureImporter importer = AssetImporter.GetAtPath(sourceSheetPath) as TextureImporter;
         if (importer == null)
@@ -36,19 +37,11 @@ public static class PackedArtSheetBaker
             importer.SaveAndReimport();
         }
 
-        string bakedPath = FlipbookDistanceFieldBuilder.Bake(sourceSheetPath, SourcePixelsPerOutputPixel, true, out string bakeError);
+        string bakedPath = FlipbookDistanceFieldBuilder.Bake(sourceSheetPath, sourcePixelsPerOutputPixel, true, out string bakeError);
         if (bakedPath == null)
         {
             Debug.LogError("[PackedArtSheet] " + bakeError);
             return null;
-        }
-
-        // The bake always writes an uncompressed texture, so this comes after it.
-        TextureImporter bakedImporter = AssetImporter.GetAtPath(bakedPath) as TextureImporter;
-        if (compressed && bakedImporter != null)
-        {
-            bakedImporter.textureCompression = TextureImporterCompression.CompressedHQ;
-            bakedImporter.SaveAndReimport();
         }
 
         FlipbookAsset flipbook = FlipbookDistanceFieldBuilder.ConfigureFlipbookForBakedGrid(bakedPath, null);

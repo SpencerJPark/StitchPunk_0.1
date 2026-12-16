@@ -196,7 +196,7 @@ builder file turns that into assets. Rules worth keeping:
 
 - **A cell is as tall as the animal's card** (`heightMetres`), not a fixed number of metres, so a rabbit gets as many pixels as a bear.
 - **Every frame's pivot is the bottom centre of its cell**, so swapping frames never slides the body. Keep a new frame lined up on the sheet.
-- **The sheet is full size:** 8064 x 6720 of the importer's 8192, so more frames need smaller cells. The baked array is compressed (`BakeDistanceFieldSheet(..., compressed: true)`).
+- **The sheet is full size:** 8064 x 6720 of the importer's 8192, so more frames need smaller cells. It bakes 4 pixels to 1 (224 x 168 a slice, about 17 MB), the buildings 2 to 1. A distance field can't be block compressed, so this is the way to save memory.
 - **Add frames at the end of the sheet** (after `OtherViews`): a cell's number is its slice, so inserting one moves every outline after it.
 - **Rebuild Art keeps existing outlines**; after changing the sheet use *Retrace Outlines*, or new art is clipped to the old shape.
 - `PackedArtSheetBaker` is the part it shares with the building art: sheet to distance field, and baking a lit shape set.

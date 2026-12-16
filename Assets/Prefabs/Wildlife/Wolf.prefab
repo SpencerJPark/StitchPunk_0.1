@@ -107,7 +107,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.Authoring::AnimalCardAuthoring
   animalName: Wolf
   heightMetres: 1.425
-  standingHeightMetres: 1.3136718
+  standingHeightMetres: 1.3232143
 --- !u!114 &5275307344239029153
 MonoBehaviour:
   m_ObjectHideFlags: 0

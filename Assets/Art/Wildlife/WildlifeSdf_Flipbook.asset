@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: WildlifeSdf_Flipbook
   m_EditorClassIdentifier: DotsAnimationToolkit.Authoring::DotsAnimationToolkit.Authoring.FlipbookAsset
   texture: {fileID: 18700000, guid: 6f6f9e38f76533b43aff1c7ea5e9b2eb, type: 3}
-  layerSize: {x: 512, y: 384}
+  layerSize: {x: 224, y: 168}
   importSettingsSource: {fileID: 0}
   filterMode: 0
   wrapMode: 1
@@ -86,14 +86,209 @@ MonoBehaviour:
   - name: Rabbit Graze
     index: 21
     source: {fileID: 0}
-  - name: 22
+  - name: Bird FrontStand
     index: 22
     source: {fileID: 0}
-  - name: 23
+  - name: Bird FrontStepA
     index: 23
     source: {fileID: 0}
-  - name: 24
+  - name: Bird FrontStepB
     index: 24
+    source: {fileID: 0}
+  - name: Bird FrontWingsUp
+    index: 25
+    source: {fileID: 0}
+  - name: Bird FrontWingsDown
+    index: 26
+    source: {fileID: 0}
+  - name: Rabbit FrontStand
+    index: 27
+    source: {fileID: 0}
+  - name: Rabbit FrontStepA
+    index: 28
+    source: {fileID: 0}
+  - name: Rabbit FrontStepB
+    index: 29
+    source: {fileID: 0}
+  - name: Rabbit FrontGraze
+    index: 30
+    source: {fileID: 0}
+  - name: Squirrel FrontStand
+    index: 31
+    source: {fileID: 0}
+  - name: Squirrel FrontStepA
+    index: 32
+    source: {fileID: 0}
+  - name: Squirrel FrontStepB
+    index: 33
+    source: {fileID: 0}
+  - name: Deer FrontStand
+    index: 34
+    source: {fileID: 0}
+  - name: Deer FrontStepA
+    index: 35
+    source: {fileID: 0}
+  - name: Deer FrontStepB
+    index: 36
+    source: {fileID: 0}
+  - name: Deer FrontGraze
+    index: 37
+    source: {fileID: 0}
+  - name: Wolf FrontStand
+    index: 38
+    source: {fileID: 0}
+  - name: Wolf FrontStepA
+    index: 39
+    source: {fileID: 0}
+  - name: Wolf FrontStepB
+    index: 40
+    source: {fileID: 0}
+  - name: Bear FrontStand
+    index: 41
+    source: {fileID: 0}
+  - name: Bear FrontStepA
+    index: 42
+    source: {fileID: 0}
+  - name: Bear FrontStepB
+    index: 43
+    source: {fileID: 0}
+  - name: Bird AwayStand
+    index: 44
+    source: {fileID: 0}
+  - name: Bird AwayStepA
+    index: 45
+    source: {fileID: 0}
+  - name: Bird AwayStepB
+    index: 46
+    source: {fileID: 0}
+  - name: Bird AwayWingsUp
+    index: 47
+    source: {fileID: 0}
+  - name: Bird AwayWingsDown
+    index: 48
+    source: {fileID: 0}
+  - name: Rabbit AwayStand
+    index: 49
+    source: {fileID: 0}
+  - name: Rabbit AwayStepA
+    index: 50
+    source: {fileID: 0}
+  - name: Rabbit AwayStepB
+    index: 51
+    source: {fileID: 0}
+  - name: Rabbit AwayGraze
+    index: 52
+    source: {fileID: 0}
+  - name: Squirrel AwayStand
+    index: 53
+    source: {fileID: 0}
+  - name: Squirrel AwayStepA
+    index: 54
+    source: {fileID: 0}
+  - name: Squirrel AwayStepB
+    index: 55
+    source: {fileID: 0}
+  - name: Deer AwayStand
+    index: 56
+    source: {fileID: 0}
+  - name: Deer AwayStepA
+    index: 57
+    source: {fileID: 0}
+  - name: Deer AwayStepB
+    index: 58
+    source: {fileID: 0}
+  - name: Deer AwayGraze
+    index: 59
+    source: {fileID: 0}
+  - name: Wolf AwayStand
+    index: 60
+    source: {fileID: 0}
+  - name: Wolf AwayStepA
+    index: 61
+    source: {fileID: 0}
+  - name: Wolf AwayStepB
+    index: 62
+    source: {fileID: 0}
+  - name: Bear AwayStand
+    index: 63
+    source: {fileID: 0}
+  - name: Bear AwayStepA
+    index: 64
+    source: {fileID: 0}
+  - name: Bear AwayStepB
+    index: 65
+    source: {fileID: 0}
+  - name: Bird BackStand
+    index: 66
+    source: {fileID: 0}
+  - name: Bird BackStepA
+    index: 67
+    source: {fileID: 0}
+  - name: Bird BackStepB
+    index: 68
+    source: {fileID: 0}
+  - name: Bird BackWingsUp
+    index: 69
+    source: {fileID: 0}
+  - name: Bird BackWingsDown
+    index: 70
+    source: {fileID: 0}
+  - name: Rabbit BackStand
+    index: 71
+    source: {fileID: 0}
+  - name: Rabbit BackStepA
+    index: 72
+    source: {fileID: 0}
+  - name: Rabbit BackStepB
+    index: 73
+    source: {fileID: 0}
+  - name: Rabbit BackGraze
+    index: 74
+    source: {fileID: 0}
+  - name: Squirrel BackStand
+    index: 75
+    source: {fileID: 0}
+  - name: Squirrel BackStepA
+    index: 76
+    source: {fileID: 0}
+  - name: Squirrel BackStepB
+    index: 77
+    source: {fileID: 0}
+  - name: Deer BackStand
+    index: 78
+    source: {fileID: 0}
+  - name: Deer BackStepA
+    index: 79
+    source: {fileID: 0}
+  - name: Deer BackStepB
+    index: 80
+    source: {fileID: 0}
+  - name: Deer BackGraze
+    index: 81
+    source: {fileID: 0}
+  - name: Wolf BackStand
+    index: 82
+    source: {fileID: 0}
+  - name: Wolf BackStepA
+    index: 83
+    source: {fileID: 0}
+  - name: Wolf BackStepB
+    index: 84
+    source: {fileID: 0}
+  - name: Bear BackStand
+    index: 85
+    source: {fileID: 0}
+  - name: Bear BackStepA
+    index: 86
+    source: {fileID: 0}
+  - name: Bear BackStepB
+    index: 87
+    source: {fileID: 0}
+  - name: 88
+    index: 88
+    source: {fileID: 0}
+  - name: 89
+    index: 89
     source: {fileID: 0}
   outputPath: 
   readMode: 1

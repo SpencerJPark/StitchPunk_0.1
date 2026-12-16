@@ -16,8 +16,9 @@ public static class WildlifeArtBuilder
 
     private const int SheetColumns = 9;
     private const int SheetRows = 10;
+    private const int SourcePixelsPerOutputPixel = 4;
     private const int OutlinePointBudget = 24;
-    private const float OutlinePaddingPixels = 3f;
+    private const float OutlinePaddingPixels = 2f;
 
     private static readonly string[] GroundFrames = { AnimalCardAuthoring.StandFrame, AnimalCardAuthoring.StepAFrame, AnimalCardAuthoring.StepBFrame };
     private static readonly string[] BirdFrames =
@@ -81,7 +82,7 @@ public static class WildlifeArtBuilder
             }
         }
 
-        FlipbookAsset flipbook = PackedArtSheetBaker.BakeDistanceFieldSheet(SourceSheetPath, SheetColumns, SheetRows, sliceNames.ToArray(), true);
+        FlipbookAsset flipbook = PackedArtSheetBaker.BakeDistanceFieldSheet(SourceSheetPath, SheetColumns, SheetRows, sliceNames.ToArray(), SourcePixelsPerOutputPixel);
         if (flipbook == null) return false;
 
         CutoutAsset cutout = LoadOrTraceCutout(flipbook, sliceNames, retraceOutlines);

@@ -39,6 +39,7 @@ Wolves and the bear rear back for half a second before a bite. Stepping back mak
 
 - **WL-Q1** Food takes no caravan space, like bandages and ammunition. Should it count towards the 30 instead?
 - **WL-Q2** Every other bulky resource has its own store. Does food need one?
+- **WL-Q3** A wolf that attacks from straight behind the player is hidden by them while it winds up: head-on it is narrower than the player. From the side it used to stick out. Leave it (bandits behind the player are hidden too), or have predators strike from a little to one side?
 
 ## Not done
 
@@ -59,3 +60,16 @@ Not played: dodging a bite by stepping back, three zombies keeping wolves off, a
 All six animals standing and in both steps, flying birds, dead animals, a fleeing herd, a flock taking off, and wolf and bear attacks in OpenWorldSlice.
 27 animals share one mesh, one material and one archetype: 15 draws over all passes, shadows included, and one set-pass call.
 The bite distances still fit: the muzzle stops short of the player in the wind-up and overlaps them as the bite lands.
+
+### Food and six directions (2026-12-16, `Captures/WildlifeFood_2026-12-16`)
+
+Played in OpenWorldSlice with input set on the player's components, not with keys (injected keys need Unity focused).
+
+- All six animals in all six directions, a herd, rabbits and birds running off, and wolf and bear attacks from the front and back. Dead animals lie side on.
+- A dead deer offers "[E] Butcher, Dead deer, 3 food". Holding E took one food every 2 seconds and the deer was gone after the third. Holding H at 3 of 6 health spent one food for half a heart.
+- A zombie ordered to a dead bear walked over, took all 5 food in one trip and delivered it. Its hands look empty on the way back.
+- A save from before food existed loaded with its 10 wood and 5 electricity, and 0 food.
+- The sheet bakes 4 pixels to 1: 90 slices of 224 x 168, about 17 MB, where the 22 drawings before took 26 MB. Outlines look the same at twice the size they have on screen.
+- EditMode 1871/1871, PlayMode 840/840.
+
+Not played: real key presses, right-clicking the carcass to give the order (the order was given in code), a full caravan's effect on food, the 90 seconds before a carcass goes.
