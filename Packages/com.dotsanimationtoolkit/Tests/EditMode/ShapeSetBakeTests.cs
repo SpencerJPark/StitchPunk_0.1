@@ -146,6 +146,29 @@ namespace DotsAnimationToolkit.Tests.EditMode
         }
 
         [Test]
+        public void MergingASet_KeepsShapeNamesAndIds_AndRefusesANameClash()
+        {
+            Texture2DArray array = MakeArray("Shared");
+            ShapeSetAsset target = MakeSet();
+            AddShape(target, MakeAssembly(array, 1), "Rock");
+            ShapeSetAsset absorbed = MakeSet();
+            AddShape(absorbed, MakeAssembly(array, 5), "Cart");
+            string cartStableId = absorbed.shapes[0].stableId;
+            int cartTriangleCount = absorbed.shapes[0].TriangleCount;
+
+            ShapeSetMergeForecast forecast = ShapeSetMergeEditing.Forecast(target, absorbed);
+            Assert.IsTrue(ShapeSetMergeEditing.TryMergeShapes(target, absorbed, out string refusal), refusal);
+
+            Assert.AreEqual(forecast.triangleBudgetAfter, target.TriangleBudget);
+            Assert.AreEqual(forecast.vertexCountAfter, target.shapes.Count * target.TriangleBudget * 3);
+            Assert.AreEqual(cartTriangleCount, target.FindShapeByStableId(cartStableId).TriangleCount);
+            Assert.AreEqual(1, target.FindShapeIndex("Cart"));
+
+            Assert.IsFalse(ShapeSetMergeEditing.TryMergeShapes(target, absorbed, out refusal));
+            Assert.AreEqual(2, target.shapes.Count);
+        }
+
+        [Test]
         public void UnionBoundsContainEveryShape()
         {
             Texture2DArray array = MakeArray("SharedArray");

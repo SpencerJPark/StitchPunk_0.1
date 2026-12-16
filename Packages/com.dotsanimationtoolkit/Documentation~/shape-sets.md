@@ -43,6 +43,17 @@ Every shape in a set draws from the set's one Texture2DArray. The first shape
 sets it. A piece on a different array is refused, and the message names the
 part.
 
+## Merging two sets
+
+Two sets on the same array can become one draw. Open the set to keep, and pick
+the other one in its **Merge** card. The card shows the vertices before and
+after. Red means most of the merged set would be padding, so keep them apart.
+
+**Merge in** copies the shapes, bakes, and points every prefab and clip at the
+kept set. Scenes are not changed; the card lists the ones that still name the
+old set. Two shapes may not share a name, because clips and code find shapes by
+name.
+
 ## Triangle budget
 
 Every shape is padded to the same triangle count, T.

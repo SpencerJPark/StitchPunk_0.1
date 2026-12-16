@@ -22,6 +22,10 @@ namespace DotsAnimationToolkit.Editor
         private Label shapesCountLabel;
         private VisualElement bakeBody;
         private Label statusLabel;
+        private VisualElement mergeBody;
+        private Button mergeButton;
+        private ShapeSetAsset setToMergeIn;
+        private string mergeResult = string.Empty;
         private ShapeSetPreviewElement preview;
         private string lastMessage = string.Empty;
         private ToolkitStatusTone lastMessageTone = ToolkitStatusTone.Neutral;
@@ -44,6 +48,13 @@ namespace DotsAnimationToolkit.Editor
                 "d_Refresh",
                 "Write the template mesh, the shape table and the material beside this asset (updated in place, GUIDs kept).",
                 "Bake"));
+            VisualElement mergeCard = ToolkitChrome.MakeCard("shape-set-merge-card", "Merge", out mergeBody, out VisualElement mergeActions);
+            mergeButton = ToolkitChrome.MakeSecondaryAction(
+                MergeNow,
+                "d_Toolbar Plus",
+                "Copy the other set's shapes into this one, bake, and point prefabs and clips here.",
+                "Merge in");
+            mergeActions.Add(mergeButton);
             VisualElement previewCard = ToolkitChrome.MakeCard("shape-set-preview-card", "Preview", out VisualElement previewBody, out VisualElement previewActions);
 
             preview = new ShapeSetPreviewElement();
@@ -54,6 +65,7 @@ namespace DotsAnimationToolkit.Editor
             root.Add(shapesCard);
             root.Add(bakeCard);
             root.Add(previewCard);
+            root.Add(mergeCard);
 
             if (!isSubscribedToUndo)
             {
@@ -90,6 +102,7 @@ namespace DotsAnimationToolkit.Editor
             RebuildBudget(set);
             RebuildShapes(set);
             RebuildBake(set);
+            RebuildMerge(set);
             preview.Refresh();
         }
 
@@ -364,6 +377,91 @@ namespace DotsAnimationToolkit.Editor
             bakeBody.Add(BuildReadOnlyObjectRow("Template mesh", typeof(Mesh), set.templateMesh));
             bakeBody.Add(BuildReadOnlyObjectRow("Shape table", typeof(Texture2D), set.shapeTable));
             bakeBody.Add(BuildReadOnlyObjectRow("Material", typeof(Material), set.material));
+        }
+
+        private void RebuildMerge(ShapeSetAsset set)
+        {
+            mergeBody.Clear();
+            ObjectField otherSetField = new ObjectField { objectType = typeof(ShapeSetAsset), value = setToMergeIn, allowSceneObjects = false };
+            otherSetField.RegisterValueChangedCallback(changeEvent =>
+            {
+                setToMergeIn = changeEvent.newValue as ShapeSetAsset;
+                mergeResult = string.Empty;
+                Rebuild();
+            });
+            mergeBody.Add(ToolkitChrome.MakePropertyRow("Other set", otherSetField, "Its objects will draw together with this set's. Both must use the same texture array."));
+
+            bool canMerge = ShapeSetMergeEditing.CanMerge(set, setToMergeIn, out string refusal);
+            mergeButton.SetEnabled(canMerge);
+            if (setToMergeIn == null)
+            {
+                mergeBody.Add(ToolkitChrome.MakeHint(mergeResult.Length > 0
+                    ? mergeResult
+                    : "Two sets on one texture array can become one draw."));
+                return;
+            }
+
+            if (!canMerge)
+            {
+                VisualElement refusalRow = ToolkitChrome.MakeStatusRow(out Label refusalLabel, out VisualElement refusalActions, false);
+                refusalLabel.style.whiteSpace = WhiteSpace.Normal;
+                ToolkitChrome.SetStatus(refusalLabel, refusal, ToolkitStatusTone.Error);
+                mergeBody.Add(refusalRow);
+                return;
+            }
+
+            ShapeSetMergeForecast forecast = ShapeSetMergeEditing.Forecast(set, setToMergeIn);
+            mergeBody.Add(ToolkitChrome.MakeHint("One object of each shape: 2 draws, " + forecast.vertexCountBefore + " vertices now; 1 draw, "
+                + forecast.vertexCountAfter + " after. T " + forecast.triangleBudgetBefore + " to " + forecast.triangleBudgetAfter + "."));
+            VisualElement badgeRow = ToolkitChrome.MakeBadgeRow("shape-set-merge-badges");
+            Label paddingBadge = ToolkitChrome.MakeBadge(
+                Mathf.RoundToInt(forecast.paddingShareAfter * 100f) + "% padding",
+                forecast.WastesMoreThanItDraws ? ToolkitStatusTone.Error : ToolkitStatusTone.Ok);
+            paddingBadge.tooltip = "Red: most of the merged set's vertices would be padding, so keep the sets apart.";
+            badgeRow.Add(paddingBadge);
+            if (set.material != null && setToMergeIn.material != null && set.material.shader != setToMergeIn.material.shader)
+            {
+                Label shaderBadge = ToolkitChrome.MakeBadge("Different shader", ToolkitStatusTone.Warning);
+                shaderBadge.tooltip = "The merged shapes will draw with this set's material.";
+                badgeRow.Add(shaderBadge);
+            }
+
+            mergeBody.Add(badgeRow);
+        }
+
+        private void MergeNow()
+        {
+            ShapeSetAsset set = target as ShapeSetAsset;
+            ShapeSetAsset absorbed = setToMergeIn;
+            if (!ShapeSetMergeEditing.CanMerge(set, absorbed, out string refusal))
+            {
+                return;
+            }
+
+            ShapeSetReferences references = ShapeSetMergeEditing.FindReferences(absorbed);
+            bool confirmed = EditorUtility.DisplayDialog(
+                "Merge '" + absorbed.name + "' into '" + set.name + "'?",
+                references.prefabPaths.Count + " prefabs and " + references.clipPaths.Count + " clips will be changed and saved to use '"
+                    + set.name + "'. This can't be undone.",
+                "Merge",
+                "Cancel");
+            if (!confirmed || !ShapeSetMergeEditing.TryMergeShapes(set, absorbed, out refusal))
+            {
+                return;
+            }
+
+            // Prefabs move over only once the new table exists, or they would draw nothing.
+            BakeNow();
+            if (!ShapeSetBakeBuilder.IsBakeStale(set))
+            {
+                ShapeSetMergeEditing.RepointReferences(references, absorbed, set);
+                setToMergeIn = null;
+                mergeResult = references.scenePaths.Count == 0
+                    ? "Merged. Nothing uses '" + absorbed.name + "' now, so you can delete it."
+                    : "Merged. These scenes still use '" + absorbed.name + "': " + string.Join(", ", references.scenePaths);
+            }
+
+            Rebuild();
         }
 
         private static VisualElement BuildReadOnlyObjectRow(string labelText, System.Type objectType, Object value)
