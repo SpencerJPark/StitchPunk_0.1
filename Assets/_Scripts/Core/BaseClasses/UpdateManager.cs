@@ -35,8 +35,14 @@ public class UpdateManager: MonoBehaviour
 
     public static void UnregisterObserver(IUpdateObserver observer)
     {
-        _observers.Remove(observer);
-        _currentIndex--;
+        // One that enables and disables before the next Update is still only pending. Left there, it would be called after it is destroyed.
+        _pendingObservers.Remove(observer);
+
+        int removedIndex = _observers.IndexOf(observer);
+        if (removedIndex < 0) return;
+        _observers.RemoveAt(removedIndex);
+        // Update walks backwards, so only a removal below the current entry moves the ones it has yet to call.
+        if (removedIndex < _currentIndex) _currentIndex--;
     }
 }
 

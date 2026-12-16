@@ -37,8 +37,13 @@ public class LateUpdateManager : PersistentSingleton<LateUpdateManager>
 
     public static void UnregisterObserver(ILateUpdateObserver observer)
     {
-        _observers.Remove(observer);
-        _currentIndex--;
+        // Same rules as UpdateManager.UnregisterObserver.
+        _pendingObservers.Remove(observer);
+
+        int removedIndex = _observers.IndexOf(observer);
+        if (removedIndex < 0) return;
+        _observers.RemoveAt(removedIndex);
+        if (removedIndex < _currentIndex) _currentIndex--;
     }
 }
 
