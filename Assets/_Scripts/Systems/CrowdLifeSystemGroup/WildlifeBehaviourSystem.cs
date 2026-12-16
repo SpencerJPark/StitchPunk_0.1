@@ -612,7 +612,7 @@ public partial struct AnimalBehaviourJob : IJobEntity
             Begin(ref animal, AnimalActivity.Stalking, animal.random.NextFloat(
                 ConstGameData.Wildlife.WOLF_CIRCLE_SECONDS_MIN, ConstGameData.Wildlife.WOLF_CIRCLE_SECONDS_MAX));
         }
-        else if (isStalking && animal.activitySecondsLeft <= 0f)
+        else if (isStalking && animal.activitySecondsLeft <= 0f && !FriendIsAttacking(entity, in animal))
         {
             Begin(ref animal, AnimalActivity.Charging, ConstGameData.Wildlife.CHASE_SECONDS);
         }
@@ -705,6 +705,18 @@ public partial struct AnimalBehaviourJob : IJobEntity
         {
             AnimalSighting friend = animals[animalIndex];
             if (friend.groupId == animal.groupId && friend.entity != entity && friend.activity == AnimalActivity.Stalking) return true;
+        }
+        return false;
+    }
+
+    // One wolf goes in at a time, or a pack kills the player before they can turn round.
+    private bool FriendIsAttacking(Entity entity, in Animal animal)
+    {
+        for (int animalIndex = 0; animalIndex < animals.Length; animalIndex++)
+        {
+            AnimalSighting friend = animals[animalIndex];
+            if (friend.groupId != animal.groupId || friend.entity == entity) continue;
+            if (friend.activity == AnimalActivity.Charging || friend.activity == AnimalActivity.WindingUp) return true;
         }
         return false;
     }
@@ -850,6 +862,7 @@ public partial struct AnimalBehaviourJob : IJobEntity
         animal.goal = quarryPosition;
         if (math.distance(quarryPosition.xz, position.xz) > traits.biteMetres) return;
         animal.heading = WildlifeRules.FlatDirection(position, quarryPosition, animal.heading);
+        animal.speedNow = 0f;
         Begin(ref animal, AnimalActivity.WindingUp, ConstGameData.Wildlife.BITE_WIND_UP_SECONDS);
     }
 

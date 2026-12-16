@@ -203,6 +203,35 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         [Test]
+        public void OnlyOneWolfOfAPackChargesAtATime()
+        {
+            SetTimeOfDay(0.95f);
+            Entity[] pack = new Entity[4];
+            for (int wolfIndex = 0; wolfIndex < pack.Length; wolfIndex++)
+            {
+                pack[wolfIndex] = CreateAnimal(AnimalKind.Wolf, new float3(wolfIndex, 0f, wolfIndex), 80, 1);
+                Animal wolf = AnimalOf(pack[wolfIndex]);
+                wolf.random = new Unity.Mathematics.Random((uint)(1000 + wolfIndex * 7919));
+                entityManager.SetComponentData(pack[wolfIndex], wolf);
+            }
+            MovePlayer(new float3(12f, 0f, 0f));
+
+            int mostAttackersAtOnce = 0;
+            for (int tickIndex = 0; tickIndex < 300; tickIndex++)
+            {
+                Tick(TICK_SECONDS);
+                int attackerCount = 0;
+                for (int wolfIndex = 0; wolfIndex < pack.Length; wolfIndex++)
+                {
+                    AnimalActivity activity = AnimalOf(pack[wolfIndex]).activity;
+                    if (activity == AnimalActivity.Charging || activity == AnimalActivity.WindingUp) attackerCount++;
+                }
+                mostAttackersAtOnce = math.max(mostAttackersAtOnce, attackerCount);
+            }
+            Assert.AreEqual(1, mostAttackersAtOnce);
+        }
+
+        [Test]
         public void CompanyKeepsWolvesOffAtNight()
         {
             SetTimeOfDay(0.95f);
