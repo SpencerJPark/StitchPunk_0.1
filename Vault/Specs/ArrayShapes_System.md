@@ -298,6 +298,13 @@ are settled. Revisit any of them after AS0 or the first fused building if the re
   drew as shards; the shape set preview grew on every repaint and hung the editor (on main since 0.79.0). The main AS1-AS5
   screens were then captured (not each drawing tool by hand), which also fixed the inspector layout, raw channel colours in the preview, lost 3D handles
   after a 2D selection, and clipped problem lines.
-- Open, for AS9 or sooner: choosing a cut for an existing part moves it, because the part then anchors at the cut's pivot.
-  Blending two separately traced cuts tears halfway, because corner N of one is not corner N of the other; it is clean
+- Open, for AS9 or sooner: blending two separately traced cuts tears halfway, because corner N of one is not corner N of the other; it is clean
   between shapes that share a triangle order.
+- 2026-12-15: owner decided: shapes snap between keys, with morph as a per-key option; choosing a cut keeps the art where
+  it is (done in AS6); fix the old `RigSlotRef` test (done).
+- 2026-12-15: **AS6 built** on `spec/as6-shape-track`, toolkit 0.81.0, clip registry schema 11. EditMode 1047/1047,
+  PlayMode 321/321. In the Clips tab a door was keyed Shut, Ajar, Half, Open with one morph; the same clip, baked as an
+  actor and played in OpenWorldSlice, drew all four shapes with their shadows and stayed open at the end. Not yet merged.
+- 2026-12-15: found only by running Unity, after the offline gate passed: a `bool` in `ClipRegistryBlob` broke every clip
+  lookup, and the bake read a `BlobArray.Length` before the blob was finished, so shape clips did nothing. Not covered:
+  shapes in the cutscene preview.

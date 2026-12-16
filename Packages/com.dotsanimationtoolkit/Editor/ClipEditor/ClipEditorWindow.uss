@@ -1195,6 +1195,11 @@
     border-left-color: rgba(120, 160, 200, 0.5);
 }
 
+/* Unity's default label column leaves no room for the field at the docked pane width. */
+.clip-editor__flipbook-track .unity-base-field__label {
+    min-width: 86px;
+}
+
 /* A key reads left to right as one sentence: what is stored, what it resolves to, how to read it. */
 .clip-editor__flipbook-key {
     flex-direction: row;
