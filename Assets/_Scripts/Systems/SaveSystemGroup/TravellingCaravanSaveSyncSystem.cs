@@ -37,8 +37,8 @@ public partial struct TravellingCaravanSaveSyncSystem : ISystem
         snapshot.hasData = 1;
 
         foreach ((RefRO<TravellingCaravan> wagon, RefRO<LocalTransform> wagonTransform, DynamicBuffer<CaravanCrewSlot> crewSlots,
-            DynamicBuffer<CaravanCargo> cargoRows, Entity wagonEntity)
-            in SystemAPI.Query<RefRO<TravellingCaravan>, RefRO<LocalTransform>, DynamicBuffer<CaravanCrewSlot>, DynamicBuffer<CaravanCargo>>().WithEntityAccess())
+            DynamicBuffer<TradeGoods> cargoRows, Entity wagonEntity)
+            in SystemAPI.Query<RefRO<TravellingCaravan>, RefRO<LocalTransform>, DynamicBuffer<CaravanCrewSlot>, DynamicBuffer<TradeGoods>>().WithEntityAccess())
         {
             if (snapshot.wagons.Length >= snapshot.wagons.Capacity)
             {

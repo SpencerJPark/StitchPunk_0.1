@@ -10,7 +10,7 @@ using Unity.Transforms;
 [BurstCompile]
 [UpdateInGroup(typeof(WorkstationInputSystemGroup))]
 [UpdateBefore(typeof(CaravanTakeoverSystem))]
-public partial struct CaravanTalkSystem : ISystem
+public partial struct ShopTalkSystem : ISystem
 {
     private struct NearestPerson
     {
@@ -66,8 +66,8 @@ public partial struct CaravanTalkSystem : ISystem
             if (talkTarget.person == Entity.Null) continue;
 
             onInteractPlayerInputEnabled.ValueRW = false;
-            SystemAPI.SetComponent(talkTarget.caravan, new CaravanShopOpen { speaker = talkTarget.person });
-            SystemAPI.SetComponentEnabled<CaravanShopOpen>(talkTarget.caravan, true);
+            SystemAPI.SetComponent(talkTarget.caravan, new ShopOpen { speaker = talkTarget.person });
+            SystemAPI.SetComponentEnabled<ShopOpen>(talkTarget.caravan, true);
         }
     }
 

@@ -106,7 +106,7 @@ public class InteractPromptPresenter : MonoBehaviour
             return false;
         if (entityManager.HasComponent<PlayerBuildMode>(playerEntity) && entityManager.IsComponentEnabled<PlayerBuildMode>(playerEntity))
             return false;
-        // Before the target: CaravanTalkSystem takes the press first, so this is what E will do.
+        // Before the target: ShopTalkSystem takes the press first, so this is what E will do.
         if (TryShowTalkPrompt(entityManager, playerEntity))
             return true;
         if (!entityManager.HasComponent<Target>(playerEntity) || !entityManager.IsComponentEnabled<Target>(playerEntity))
@@ -212,7 +212,7 @@ public class InteractPromptPresenter : MonoBehaviour
             lastTargetEntity = talkTarget.person;
             verbLabel.text = "[E] Talk";
             detailLabel.style.display = DisplayStyle.Flex;
-            detailLabel.text = CaravanTalkLines.SpeakerName(entityManager.GetComponentData<TravellingCaravan>(talkTarget.caravan).crewKind);
+            detailLabel.text = ShopTalkLines.SpeakerName(entityManager.GetComponentData<TravellingCaravan>(talkTarget.caravan).crewKind);
         }
         ShowProgress(false, 0f);
         return PlaceBoxAbove(position, PersonHeadHeight);

@@ -70,7 +70,7 @@ namespace StitchPunk.Tests.PlayMode
             Entity zone = entityManager.CreateEntity(typeof(CaravanStopZone));
             entityManager.SetComponentData(zone, new CaravanStopZone { kind = zoneKind });
 
-            Entity wagon = entityManager.CreateEntity(typeof(TravellingCaravan), typeof(CaravanCargo), typeof(CaravanCargoStock));
+            Entity wagon = entityManager.CreateEntity(typeof(TravellingCaravan), typeof(TradeGoods), typeof(TradeGoodsStock));
             entityManager.SetComponentData(wagon, new TravellingCaravan
             {
                 phase = TravellingCaravanPhase.Parked,
@@ -78,18 +78,18 @@ namespace StitchPunk.Tests.PlayMode
                 phaseStartedWorldSeconds = 100.0
             });
 
-            DynamicBuffer<CaravanCargo> cargoRows = entityManager.GetBuffer<CaravanCargo>(wagon);
-            cargoRows.Add(new CaravanCargo { resourceType = ResourceType.Wood, amount = 0, priceToBuyOne = 4, pricePaidForOne = 2 });
+            DynamicBuffer<TradeGoods> cargoRows = entityManager.GetBuffer<TradeGoods>(wagon);
+            cargoRows.Add(new TradeGoods { resourceType = ResourceType.Wood, amount = 0, priceToBuyOne = 4, pricePaidForOne = 2 });
 
-            DynamicBuffer<CaravanCargoStock> stockRows = entityManager.GetBuffer<CaravanCargoStock>(wagon);
-            stockRows.Add(new CaravanCargoStock { resourceType = ResourceType.Wood, amount = 10, priceToBuyOne = 4, pricePaidForOne = 2 });
-            stockRows.Add(new CaravanCargoStock { resourceType = ResourceType.Currency, amount = 40 });
+            DynamicBuffer<TradeGoodsStock> stockRows = entityManager.GetBuffer<TradeGoodsStock>(wagon);
+            stockRows.Add(new TradeGoodsStock { resourceType = ResourceType.Wood, amount = 10, priceToBuyOne = 4, pricePaidForOne = 2 });
+            stockRows.Add(new TradeGoodsStock { resourceType = ResourceType.Currency, amount = 40 });
             return wagon;
         }
 
         private int GetAmount(Entity wagon, ResourceType resourceType)
         {
-            DynamicBuffer<CaravanCargo> cargoRows = testWorld.EntityManager.GetBuffer<CaravanCargo>(wagon);
+            DynamicBuffer<TradeGoods> cargoRows = testWorld.EntityManager.GetBuffer<TradeGoods>(wagon);
             for (int cargoIndex = 0; cargoIndex < cargoRows.Length; cargoIndex++)
             {
                 if (cargoRows[cargoIndex].resourceType == resourceType)
@@ -102,12 +102,12 @@ namespace StitchPunk.Tests.PlayMode
 
         private void SetAmount(Entity wagon, ResourceType resourceType, int amount)
         {
-            DynamicBuffer<CaravanCargo> cargoRows = testWorld.EntityManager.GetBuffer<CaravanCargo>(wagon);
+            DynamicBuffer<TradeGoods> cargoRows = testWorld.EntityManager.GetBuffer<TradeGoods>(wagon);
             for (int cargoIndex = 0; cargoIndex < cargoRows.Length; cargoIndex++)
             {
                 if (cargoRows[cargoIndex].resourceType == resourceType)
                 {
-                    CaravanCargo cargoRow = cargoRows[cargoIndex];
+                    TradeGoods cargoRow = cargoRows[cargoIndex];
                     cargoRow.amount = amount;
                     cargoRows[cargoIndex] = cargoRow;
                 }

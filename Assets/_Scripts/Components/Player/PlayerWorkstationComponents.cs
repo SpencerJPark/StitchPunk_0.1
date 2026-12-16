@@ -39,7 +39,7 @@ public struct DrivingCaravan : IComponentData, IEnableableComponent
     public Entity caravan;
 }
 
-// The wagon crew member close enough to talk to, refreshed every frame by CaravanTalkSystem. person is Entity.Null when nobody is.
+// The wagon crew member close enough to talk to, refreshed every frame by ShopTalkSystem. person is Entity.Null when nobody is.
 public struct PlayerTalkTarget : IComponentData
 {
     public Entity person;

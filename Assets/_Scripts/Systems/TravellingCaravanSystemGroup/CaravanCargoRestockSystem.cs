@@ -18,8 +18,8 @@ public partial struct CaravanCargoRestockSystem : ISystem
     {
         ComponentLookup<CaravanStopZone> stopZoneLookup = SystemAPI.GetComponentLookup<CaravanStopZone>(true);
 
-        foreach ((RefRW<TravellingCaravan> travellingCaravan, DynamicBuffer<CaravanCargo> cargoRows, DynamicBuffer<CaravanCargoStock> stockRows)
-                 in SystemAPI.Query<RefRW<TravellingCaravan>, DynamicBuffer<CaravanCargo>, DynamicBuffer<CaravanCargoStock>>())
+        foreach ((RefRW<TravellingCaravan> travellingCaravan, DynamicBuffer<TradeGoods> cargoRows, DynamicBuffer<TradeGoodsStock> stockRows)
+                 in SystemAPI.Query<RefRW<TravellingCaravan>, DynamicBuffer<TradeGoods>, DynamicBuffer<TradeGoodsStock>>())
         {
             if (travellingCaravan.ValueRO.phase != TravellingCaravanPhase.Parked)
             {
@@ -38,10 +38,10 @@ public partial struct CaravanCargoRestockSystem : ISystem
                 continue;
             }
 
-            DynamicBuffer<CaravanCargo> restockedCargoRows = cargoRows;
+            DynamicBuffer<TradeGoods> restockedCargoRows = cargoRows;
             for (int stockIndex = 0; stockIndex < stockRows.Length; stockIndex++)
             {
-                CaravanCargoStock stockRow = stockRows[stockIndex];
+                TradeGoodsStock stockRow = stockRows[stockIndex];
                 bool foundCargoRow = false;
                 for (int cargoIndex = 0; cargoIndex < restockedCargoRows.Length; cargoIndex++)
                 {
@@ -52,7 +52,7 @@ public partial struct CaravanCargoRestockSystem : ISystem
                     foundCargoRow = true;
                     if (restockedCargoRows[cargoIndex].amount < stockRow.amount)
                     {
-                        CaravanCargo cargoRow = restockedCargoRows[cargoIndex];
+                        TradeGoods cargoRow = restockedCargoRows[cargoIndex];
                         cargoRow.amount = stockRow.amount;
                         restockedCargoRows[cargoIndex] = cargoRow;
                     }
@@ -61,7 +61,7 @@ public partial struct CaravanCargoRestockSystem : ISystem
 
                 if (!foundCargoRow)
                 {
-                    restockedCargoRows.Add(new CaravanCargo
+                    restockedCargoRows.Add(new TradeGoods
                     {
                         resourceType = stockRow.resourceType,
                         amount = stockRow.amount,

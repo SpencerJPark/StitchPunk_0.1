@@ -4,20 +4,18 @@ using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Transforms;
 
-// Applies what the player presses in a parked wagon's panel (CaravanShopUI): buying and selling with a trader, and
+// Applies what the player presses in a parked wagon's panel (ShopUI): buying and selling with a trader, and
 // stealing the cargo or the wagon from any crew. Closes the panel when the player walks off or the wagon moves on.
 [BurstCompile]
-[UpdateInGroup(typeof(TravellingCaravanSystemGroup))]
-[UpdateAfter(typeof(CaravanThreatSystem))]
-public partial struct CaravanShopSystem : ISystem
+[UpdateInGroup(typeof(TradeSystemGroup))]
+public partial struct ShopTradeSystem : ISystem
 {
-
     private EntityQuery openShopQuery;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
-        openShopQuery = SystemAPI.QueryBuilder().WithAll<TravellingCaravan, CaravanShopOpen, CaravanShopRequest, CaravanCargo>().Build();
+        openShopQuery = SystemAPI.QueryBuilder().WithAll<TravellingCaravan, ShopOpen, ShopRequest, TradeGoods>().Build();
         state.RequireForUpdate(openShopQuery);
         state.RequireForUpdate<Player>();
         state.RequireForUpdate<WorldClock>();
@@ -40,37 +38,37 @@ public partial struct CaravanShopSystem : ISystem
             TravellingCaravan wagon = entityManager.GetComponentData<TravellingCaravan>(caravanEntity);
             bool crewAreOnTheGround = wagon.phase == TravellingCaravanPhase.Parked || wagon.phase == TravellingCaravanPhase.Defending;
 
-            NativeArray<CaravanShopRequest> requests = entityManager.GetBuffer<CaravanShopRequest>(caravanEntity, true).ToNativeArray(Allocator.Temp);
-            entityManager.GetBuffer<CaravanShopRequest>(caravanEntity).Clear();
+            NativeArray<ShopRequest> requests = entityManager.GetBuffer<ShopRequest>(caravanEntity, true).ToNativeArray(Allocator.Temp);
+            entityManager.GetBuffer<ShopRequest>(caravanEntity).Clear();
 
-            Entity speaker = entityManager.GetComponentData<CaravanShopOpen>(caravanEntity).speaker;
+            Entity speaker = entityManager.GetComponentData<ShopOpen>(caravanEntity).speaker;
             bool closePanel = !crewAreOnTheGround || (speaker == Entity.Null
                 ? IsFurtherThan(entityManager, caravanEntity, playerPosition, ConstGameData.Caravan.SHOP_PANEL_CLOSES_BEYOND_METRES)
                 : !CanStillTalk(entityManager, speaker, playerPosition));
             bool tradesNow = wagon.crewKind == CaravanCrewKind.Trader && wagon.phase == TravellingCaravanPhase.Parked;
             for (int requestIndex = 0; requestIndex < requests.Length && !closePanel; requestIndex++)
             {
-                CaravanShopRequest request = requests[requestIndex];
+                ShopRequest request = requests[requestIndex];
                 switch (request.kind)
                 {
-                    case CaravanShopRequestKind.Buy:
+                    case ShopRequestKind.Buy:
                         if (tradesNow) Buy(entityManager, caravanEntity, playerEntity, request.resourceType, request.quantity);
                         break;
-                    case CaravanShopRequestKind.Sell:
+                    case ShopRequestKind.Sell:
                         if (tradesNow) Sell(entityManager, caravanEntity, playerEntity, request.resourceType, request.quantity);
                         break;
-                    case CaravanShopRequestKind.StealCargo:
+                    case ShopRequestKind.StealCargo:
                         CaravanTheft.MoveCargoThatFitsToPlayer(entityManager, caravanEntity, playerEntity);
                         CaravanTheft.TurnCrewOnThePlayer(entityManager, caravanEntity, playerEntity);
                         closePanel = true;
                         break;
-                    case CaravanShopRequestKind.StealWagon:
+                    case ShopRequestKind.StealWagon:
                         // The player still has to climb on (E): the crew are after them by then.
                         CaravanTheft.TurnCrewOnThePlayer(entityManager, caravanEntity, playerEntity);
                         CaravanTheft.LeaveWagonToThePlayer(entityManager, caravanEntity, nowWorldSeconds);
                         closePanel = true;
                         break;
-                    case CaravanShopRequestKind.Close:
+                    case ShopRequestKind.Close:
                         closePanel = true;
                         break;
                 }
@@ -79,8 +77,8 @@ public partial struct CaravanShopSystem : ISystem
 
             if (!closePanel) continue;
             // Cleared, or the next panel opened from the wagon itself would start as a conversation.
-            entityManager.SetComponentData(caravanEntity, new CaravanShopOpen());
-            entityManager.SetComponentEnabled<CaravanShopOpen>(caravanEntity, false);
+            entityManager.SetComponentData(caravanEntity, new ShopOpen());
+            entityManager.SetComponentEnabled<ShopOpen>(caravanEntity, false);
         }
         openWagons.Dispose();
     }
@@ -101,7 +99,7 @@ public partial struct CaravanShopSystem : ISystem
     private static void Buy(EntityManager entityManager, Entity caravanEntity, Entity playerEntity, ResourceType resourceType, int wantedQuantity)
     {
         Entity ledgerHolder = ResourceLedger.HolderOf(entityManager, playerEntity);
-        DynamicBuffer<CaravanCargo> cargo = entityManager.GetBuffer<CaravanCargo>(caravanEntity);
+        DynamicBuffer<TradeGoods> cargo = entityManager.GetBuffer<TradeGoods>(caravanEntity);
         int rowIndex = RowOf(cargo, resourceType);
         if (rowIndex < 0 || cargo[rowIndex].priceToBuyOne <= 0 || resourceType == ResourceType.Currency) return;
 
@@ -121,7 +119,7 @@ public partial struct CaravanShopSystem : ISystem
     private static void Sell(EntityManager entityManager, Entity caravanEntity, Entity playerEntity, ResourceType resourceType, int wantedQuantity)
     {
         Entity ledgerHolder = ResourceLedger.HolderOf(entityManager, playerEntity);
-        DynamicBuffer<CaravanCargo> cargo = entityManager.GetBuffer<CaravanCargo>(caravanEntity);
+        DynamicBuffer<TradeGoods> cargo = entityManager.GetBuffer<TradeGoods>(caravanEntity);
         int rowIndex = RowOf(cargo, resourceType);
         if (rowIndex < 0 || cargo[rowIndex].pricePaidForOne <= 0 || resourceType == ResourceType.Currency) return;
 
@@ -139,7 +137,7 @@ public partial struct CaravanShopSystem : ISystem
         ChangeCargo(cargo, ResourceType.Currency, -quantity * pricePaidForOne);
     }
 
-    private static int RowOf(DynamicBuffer<CaravanCargo> cargo, ResourceType resourceType)
+    private static int RowOf(DynamicBuffer<TradeGoods> cargo, ResourceType resourceType)
     {
         for (int rowIndex = 0; rowIndex < cargo.Length; rowIndex++)
         {
@@ -148,15 +146,15 @@ public partial struct CaravanShopSystem : ISystem
         return -1;
     }
 
-    private static void ChangeCargo(DynamicBuffer<CaravanCargo> cargo, ResourceType resourceType, int delta)
+    private static void ChangeCargo(DynamicBuffer<TradeGoods> cargo, ResourceType resourceType, int delta)
     {
         int rowIndex = RowOf(cargo, resourceType);
         if (rowIndex < 0)
         {
-            cargo.Add(new CaravanCargo { resourceType = resourceType, amount = math.max(0, delta) });
+            cargo.Add(new TradeGoods { resourceType = resourceType, amount = math.max(0, delta) });
             return;
         }
-        CaravanCargo row = cargo[rowIndex];
+        TradeGoods row = cargo[rowIndex];
         row.amount = math.max(0, row.amount + delta);
         cargo[rowIndex] = row;
     }

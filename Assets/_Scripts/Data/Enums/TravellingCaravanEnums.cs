@@ -13,6 +13,4 @@ public enum TravellingCaravanPhase : byte
 // Who rides it. Traders buy and sell while parked; bandits chase the player (owner answer 1, 2026-12-10).
 public enum CaravanCrewKind : byte { Traveller, Trader, Bandit }
 
-public enum CaravanShopRequestKind : byte { Buy, Sell, StealCargo, StealWagon, Close }
-
 public enum CaravanStopZoneKind : byte { TownParking, CityParking, Camp }

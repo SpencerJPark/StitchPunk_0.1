@@ -1,7 +1,7 @@
 using Unity.Mathematics;
 
-// What the people of a parked wagon say in CaravanShopUI. Placeholder words until the owner writes their own.
-public static class CaravanTalkLines
+// What the people of a parked wagon say in ShopUI. Placeholder words until the owner writes their own.
+public static class ShopTalkLines
 {
     public static string SpeakerName(CaravanCrewKind crewKind)
     {

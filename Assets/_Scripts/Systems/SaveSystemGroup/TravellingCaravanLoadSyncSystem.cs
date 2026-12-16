@@ -148,7 +148,7 @@ public partial struct TravellingCaravanLoadSyncSystem : ISystem
             entityManager.SetComponentData(wagonEntity, health);
         }
 
-        DynamicBuffer<CaravanCargo> cargoRows = entityManager.GetBuffer<CaravanCargo>(wagonEntity);
+        DynamicBuffer<TradeGoods> cargoRows = entityManager.GetBuffer<TradeGoods>(wagonEntity);
         cargoRows.Clear();
         for (int cargoIndex = 0; cargoIndex < entry.cargo.Length; cargoIndex++)
             cargoRows.Add(entry.cargo[cargoIndex]);

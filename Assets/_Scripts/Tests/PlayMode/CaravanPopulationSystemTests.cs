@@ -125,7 +125,7 @@ namespace StitchPunk.Tests.PlayMode
             float3 bayPosition = bays[bayIndex].position;
 
             Entity wagon = entityManager.CreateEntity(typeof(TravellingCaravan), typeof(LocalTransform), typeof(CaravanDriveState),
-                typeof(CaravanCrewSlot), typeof(CaravanCargo));
+                typeof(CaravanCrewSlot), typeof(TradeGoods));
             entityManager.SetComponentData(wagon, new TravellingCaravan
             {
                 phase = TravellingCaravanPhase.Parked,

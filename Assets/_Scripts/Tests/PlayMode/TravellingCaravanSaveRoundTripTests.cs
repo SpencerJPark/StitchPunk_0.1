@@ -48,7 +48,7 @@ namespace StitchPunk.Tests.PlayMode
             caravanA.stayUntilWorldSeconds = 800.0;
             entityManager.SetComponentData(wagonA, caravanA);
             SetBayOccupant(townZone, 0, wagonA);
-            SetCargo(wagonA, new CaravanCargo { resourceType = ResourceType.Wood, amount = 7 }, new CaravanCargo { resourceType = ResourceType.Currency, amount = 25 });
+            SetCargo(wagonA, new TradeGoods { resourceType = ResourceType.Wood, amount = 7 }, new TradeGoods { resourceType = ResourceType.Currency, amount = 25 });
             entityManager.SetComponentData(wagonA, new Health { healthAmount = 150, healthAmountMax = 200 });
 
             TravellingCaravan caravanB = entityManager.GetComponentData<TravellingCaravan>(wagonB);
@@ -56,7 +56,7 @@ namespace StitchPunk.Tests.PlayMode
             caravanB.destinationBayIndex = 1;
             entityManager.SetComponentData(wagonB, caravanB);
             SetBayOccupant(campZone, 1, wagonB);
-            SetCargo(wagonB, new CaravanCargo { resourceType = ResourceType.ScrapMetal, amount = 3 });
+            SetCargo(wagonB, new TradeGoods { resourceType = ResourceType.ScrapMetal, amount = 3 });
 
             DynamicBuffer<CaravanCrewSlot> slotsC = entityManager.GetBuffer<CaravanCrewSlot>(wagonC);
             CaravanCrewSlot deadSlot = slotsC[0];
@@ -199,7 +199,7 @@ namespace StitchPunk.Tests.PlayMode
         {
             EntityManager entityManager = testWorld.EntityManager;
             Entity wagon = entityManager.CreateEntity(
-                typeof(TravellingCaravan), typeof(LocalTransform), typeof(CaravanCrewSlot), typeof(CaravanCargo), typeof(Health),
+                typeof(TravellingCaravan), typeof(LocalTransform), typeof(CaravanCrewSlot), typeof(TradeGoods), typeof(Health),
                 typeof(CaravanRouteWaypoint), typeof(CaravanRouteProgress), typeof(CaravanAutoSteer), typeof(CaravanDriveState),
                 typeof(CaravanParked), typeof(CaravanDriving), typeof(CaravanSlidingUnseen));
             entityManager.SetComponentData(wagon, LocalTransform.FromPosition(position));
@@ -217,9 +217,9 @@ namespace StitchPunk.Tests.PlayMode
             return wagon;
         }
 
-        private void SetCargo(Entity wagon, params CaravanCargo[] rows)
+        private void SetCargo(Entity wagon, params TradeGoods[] rows)
         {
-            DynamicBuffer<CaravanCargo> cargoRows = testWorld.EntityManager.GetBuffer<CaravanCargo>(wagon);
+            DynamicBuffer<TradeGoods> cargoRows = testWorld.EntityManager.GetBuffer<TradeGoods>(wagon);
             cargoRows.Clear();
             for (int rowIndex = 0; rowIndex < rows.Length; rowIndex++)
             {
@@ -243,7 +243,7 @@ namespace StitchPunk.Tests.PlayMode
             {
                 Entity wagon = wagons[wagonIndex];
                 entityManager.SetComponentData(wagon, LocalTransform.FromPosition(new float3(999f, 0f, 999f)));
-                entityManager.GetBuffer<CaravanCargo>(wagon).Clear();
+                entityManager.GetBuffer<TradeGoods>(wagon).Clear();
                 entityManager.SetComponentData(wagon, new Health { healthAmount = 10, healthAmountMax = 200 });
 
                 TravellingCaravan caravan = entityManager.GetComponentData<TravellingCaravan>(wagon);
@@ -276,7 +276,7 @@ namespace StitchPunk.Tests.PlayMode
 
         private int GetAmount(Entity wagon, ResourceType resourceType)
         {
-            DynamicBuffer<CaravanCargo> cargoRows = testWorld.EntityManager.GetBuffer<CaravanCargo>(wagon);
+            DynamicBuffer<TradeGoods> cargoRows = testWorld.EntityManager.GetBuffer<TradeGoods>(wagon);
             for (int cargoIndex = 0; cargoIndex < cargoRows.Length; cargoIndex++)
             {
                 if (cargoRows[cargoIndex].resourceType == resourceType)
