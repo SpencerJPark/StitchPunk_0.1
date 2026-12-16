@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 public class BuildModeHudPresenter : MonoBehaviour
 {
     private const float SortingOrderBelowToast = 50f;
-    private const string HintText = "LMB place \u00B7 R rotate \u00B7 Wheel cycle \u00B7 B/Esc exit";
+    private const string HintText = "LMB place \u00B7 R rotate \u00B7 Space or mouse low: buildings \u00B7 Wheel next \u00B7 B/Esc exit";
 
     private UIDocument hudDocument;
     private VisualElement panel;

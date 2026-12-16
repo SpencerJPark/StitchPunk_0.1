@@ -6,7 +6,7 @@ using Unity.Mathematics;
 // The game's own pointer: it replaces the OS cursor in every gameplay mode and sits exactly where the OS cursor would
 // be, at the same speed. A gamepad stick (ControlUnits) steers it instead until the mouse moves again. Menus (Menu /
 // MapUI maps) hand back the OS cursor, because a UI Toolkit panel can draw over this overlay canvas.
-// It is tinted the active squad's colour (OS-D25).
+// It is tinted the active squad's colour (OS-D25), except in build mode, where it is an untinted pencil (OS-D36).
 public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
 {
     // Above every other overlay canvas in the HUD.
@@ -14,6 +14,8 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
 
     [Header("References")]
     [SerializeField] private RectTransform cursorImageRectTransform;
+    [Tooltip("Build mode pointer. Its pivot is the pencil tip.")]
+    [SerializeField] private RectTransform buildPencilRectTransform;
     [SerializeField] private Canvas uiCanvas;
 
     [Header("Gamepad")]
@@ -33,6 +35,7 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
     private Entity playerEntity;
     private bool hasPlayer;
 
+    private RectTransform shownPointerRectTransform;
     private CanvasRenderer cursorImageCanvasRenderer;
     private int lastTintedSquadIndex = -1;
 
@@ -49,12 +52,12 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
 
         if (cursorImageRectTransform != null)
         {
-            Canvas cursorCanvas = cursorImageRectTransform.GetComponent<Canvas>();
-            if (cursorCanvas == null) cursorCanvas = cursorImageRectTransform.gameObject.AddComponent<Canvas>();
-            cursorCanvas.overrideSorting = true;
-            cursorCanvas.sortingOrder = CURSOR_CANVAS_SORTING_ORDER;
+            DrawPointerAboveEveryHudCanvas(cursorImageRectTransform);
             cursorImageCanvasRenderer = cursorImageRectTransform.GetComponent<CanvasRenderer>();
         }
+
+        if (buildPencilRectTransform != null)
+            DrawPointerAboveEveryHudCanvas(buildPencilRectTransform);
 
         entityManager = World.DefaultGameObjectInjectionWorld.EntityManager;
         playerQuery = entityManager.CreateEntityQuery(
@@ -64,6 +67,16 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
         SetVisible(false);
         Cursor.visible = true;
         hasPlayer = false;
+    }
+
+    private static void DrawPointerAboveEveryHudCanvas(RectTransform pointerRectTransform)
+    {
+        // Unity ignores overrideSorting set on an inactive canvas, and the pencil starts inactive.
+        pointerRectTransform.gameObject.SetActive(true);
+        Canvas pointerCanvas = pointerRectTransform.GetComponent<Canvas>();
+        if (pointerCanvas == null) pointerCanvas = pointerRectTransform.gameObject.AddComponent<Canvas>();
+        pointerCanvas.overrideSorting = true;
+        pointerCanvas.sortingOrder = CURSOR_CANVAS_SORTING_ORDER;
     }
 
     private void OnEnable()  => UpdateManager.RegisterObserver(this);
@@ -85,7 +98,18 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
         ActionMaps activeActionMap = entityManager.GetComponentData<PlayerActionMap>(playerEntity).activeActionMap;
         bool shouldBeActive = activeActionMap == ActionMaps.Player
             || activeActionMap == ActionMaps.Vehicle
-            || activeActionMap == ActionMaps.ControlUnits;
+            || activeActionMap == ActionMaps.ControlUnits
+            || activeActionMap == ActionMaps.Build;
+
+        RectTransform pointerForMode = activeActionMap == ActionMaps.Build && buildPencilRectTransform != null
+            ? buildPencilRectTransform
+            : cursorImageRectTransform;
+        if (pointerForMode != shownPointerRectTransform)
+        {
+            shownPointerRectTransform = pointerForMode;
+            lastTintedSquadIndex = -1;
+            SetVisible(IsActive);
+        }
 
         if (shouldBeActive && !IsActive)
             Activate();
@@ -152,10 +176,10 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
 
     private bool GamePointerCanDraw()
     {
-        if (cursorImageRectTransform == null || !cursorImageRectTransform.gameObject.activeInHierarchy) return false;
+        if (shownPointerRectTransform == null || !shownPointerRectTransform.gameObject.activeInHierarchy) return false;
 
         // A nested canvas draws nothing while any canvas above it is disabled.
-        cursorImageRectTransform.GetComponentsInParent(true, canvasesAbovePointer);
+        shownPointerRectTransform.GetComponentsInParent(true, canvasesAbovePointer);
         foreach (Canvas canvas in canvasesAbovePointer)
             if (!canvas.enabled) return false;
         return true;
@@ -171,7 +195,9 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
     private void SetVisible(bool visible)
     {
         if (cursorImageRectTransform != null)
-            cursorImageRectTransform.gameObject.SetActive(visible);
+            cursorImageRectTransform.gameObject.SetActive(visible && shownPointerRectTransform == cursorImageRectTransform);
+        if (buildPencilRectTransform != null)
+            buildPencilRectTransform.gameObject.SetActive(visible && shownPointerRectTransform == buildPencilRectTransform);
     }
 
     private void UpdatePosition(ActionMaps activeActionMap)
@@ -207,7 +233,7 @@ public class UnitSelectionCursorUI : MonoBehaviour, IUpdateObserver
             });
 
         // On a Screen Space - Overlay canvas a world position is a screen pixel, whatever the parent rects' anchors.
-        if (cursorImageRectTransform != null)
-            cursorImageRectTransform.position = new Vector3(cursorScreenPosition.x, cursorScreenPosition.y, 0f);
+        if (shownPointerRectTransform != null)
+            shownPointerRectTransform.position = new Vector3(cursorScreenPosition.x, cursorScreenPosition.y, 0f);
     }
 }

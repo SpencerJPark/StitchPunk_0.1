@@ -204,6 +204,13 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   exists). Right-clicking a smelter assigns the nearest selected zombie; one worker per smelter, a new one replaces the old. The
   worker fetches ore plus only the wood that ore needs, feeds the hopper, carries scrap back on the same trips, and waits by the
   smelter when there is nothing to smelt. Any other order takes it off the job and its load goes back. Player hold-E stays.
+- **OS-D36 Build bar: pick buildings the way you pick units (owner 2026-12-15).** Owner: "you hold spacebar and it brings up the
+  buildings, but it should look like a different mode"; "instead of the cursor being a music note, we'll have it be a pencil".
+  In build mode, holding Space raises a blueprint-blue bar of building cards (plan, cost, what is missing); clicking one puts it
+  on the cursor. The pointer is an untinted pencil whose tip is the hot spot.
+  **Experiment:** moving the cursor into the lower half of the screen raises the bar too
+  (`ConstGameData.BuildBar.RAISE_ZONE_SCREEN_HEIGHT01`). A pick lowers it until the cursor has left the lower half once, so the
+  ground behind it can be built on.
 - **OS-D35 Every resource has its own store, and an assigned zombie fetches what its station needs (owner 2026-12-15, answers
   most of OS-Q6).** Owner: "if it's assigned to a station, it will just pull the resources that it needs ... if there isn't ore,
   it's not going to be trying to keep the fires going"; "storage will be unique for each resource and it will have different

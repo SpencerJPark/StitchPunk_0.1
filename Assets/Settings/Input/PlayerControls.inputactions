@@ -2401,6 +2401,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "BuildBar",
+                    "type": "Button",
+                    "id": "e3bde819-1b86-4073-8f70-819777335379",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "KeepPlacingModifier",
                     "type": "Button",
                     "id": "202380a2-eb06-403a-8bd6-278156660ac5",
@@ -2483,6 +2492,17 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "Exit",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "907942c4-9cce-4f54-bc14-78af15a31253",
+                    "path": "<Keyboard>/space",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "BuildBar",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

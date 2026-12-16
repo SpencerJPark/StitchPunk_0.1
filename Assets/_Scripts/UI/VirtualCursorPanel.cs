@@ -9,17 +9,19 @@ using UnityEngine.UIElements;
 // and runs the clicked one, the same way WorkstationMenuUI does. One instance per panel; the router lets several coexist.
 public sealed class VirtualCursorPanel
 {
-    private static readonly Color HoverColor = new Color(0.45f, 0.45f, 0.5f, 1f);
+    private static readonly Color DefaultHoverColor = new Color(0.45f, 0.45f, 0.5f, 1f);
 
     private readonly VisualElement panelRoot;
     private readonly Func<bool> isShown;
+    private readonly Color hoverColor;
     private readonly Dictionary<Button, Action> buttonActions = new Dictionary<Button, Action>();
     private Button hoveredButton;
 
-    public VirtualCursorPanel(VisualElement panelRoot, Func<bool> isShown)
+    public VirtualCursorPanel(VisualElement panelRoot, Func<bool> isShown, Color? hoverColorOverride = null)
     {
         this.panelRoot = panelRoot;
         this.isShown = isShown;
+        hoverColor = hoverColorOverride ?? DefaultHoverColor;
     }
 
     public void Register()
@@ -120,6 +122,6 @@ public sealed class VirtualCursorPanel
             hoveredButton.style.backgroundColor = StyleKeyword.Null;
         hoveredButton = button;
         if (hoveredButton != null)
-            hoveredButton.style.backgroundColor = HoverColor;
+            hoveredButton.style.backgroundColor = hoverColor;
     }
 }

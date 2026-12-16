@@ -30,6 +30,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     private bool seatLeaveKeyArmed;
     private InputAction seatLeaveAction;
     private InputAction seatBuildAction;
+    private InputAction buildBarAction;
     // Lever-booth raise bar: hold Space; Shift = multi-raise modifier; Ctrl lets the wheel zoom instead of notching.
     private InputAction raiseBarAction;
     private InputAction raiseBarMultiRaiseModifierAction;
@@ -141,6 +142,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         buildExitAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Exit");
         buildKeepPlacingAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/KeepPlacingModifier");
         buildDropGhostAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/DropGhost");
+        buildBarAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/BuildBar");
         seatLeaveAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/SwitchControls");
         seatBuildAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/Build");
         raiseBarAction = playerInput.actions.FindAction(CONTROL_UNITS_ACTION_MAP_NAME + "/RaiseBar");
@@ -349,22 +351,31 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
 
     private void PollBuildControls()
     {
+        BuildBarInputState.SetKeyHeld(false);
         if (!entityManager.HasComponent<BuildCursorInput>(playerEntity)) return;
         if (entityManager.GetComponentData<PlayerActionMap>(playerEntity).activeActionMap != ActionMaps.Build) return;
 
+        BuildBarInputState.SetKeyHeld(buildBarAction != null && buildBarAction.IsPressed());
+        Vector2 buildPointerPosition = buildPointAction != null ? buildPointAction.ReadValue<Vector2>() : Vector2.zero;
+        bool pointerIsOverUi = buildPointAction != null && VirtualCursorUiRouter.IsScreenPositionOverUi(buildPointerPosition);
+
         if (buildPointAction != null && Camera.main != null)
         {
-            Vector2 screenPosition = buildPointAction.ReadValue<Vector2>();
-            Ray cursorRay = Camera.main.ScreenPointToRay(new Vector3(screenPosition.x, screenPosition.y, 0f));
+            Ray cursorRay = Camera.main.ScreenPointToRay(new Vector3(buildPointerPosition.x, buildPointerPosition.y, 0f));
             entityManager.SetComponentData(playerEntity, new BuildCursorInput
             {
                 rayOrigin = cursorRay.origin,
                 rayDirection = cursorRay.direction,
-                hasRay = true
+                hasRay = !pointerIsOverUi
             });
         }
 
-        if (buildPlaceAction != null && buildPlaceAction.WasPressedThisFrame()
+        if (pointerIsOverUi)
+        {
+            if (buildPlaceAction != null && buildPlaceAction.WasPressedThisFrame())
+                VirtualCursorUiRouter.TryClickAtScreenPosition(buildPointerPosition);
+        }
+        else if (buildPlaceAction != null && buildPlaceAction.WasPressedThisFrame()
             && entityManager.HasComponent<OnBuildPlaceInput>(playerEntity))
         {
             bool keepPlacing = buildKeepPlacingAction != null && buildKeepPlacingAction.IsPressed();
@@ -387,7 +398,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
             float scroll = buildCycleAction.ReadValue<float>();
             if (scroll != 0f && (buildCycleAction.WasPerformedThisFrame() || math.abs(scroll) > 0.01f))
             {
-                entityManager.SetComponentData(playerEntity, new OnBuildCycleInput { direction = scroll > 0f ? 1 : -1 });
+                entityManager.SetComponentData(playerEntity, new OnBuildCycleInput { direction = scroll > 0f ? -1 : 1 });
                 entityManager.SetComponentEnabled<OnBuildCycleInput>(playerEntity, true);
             }
         }

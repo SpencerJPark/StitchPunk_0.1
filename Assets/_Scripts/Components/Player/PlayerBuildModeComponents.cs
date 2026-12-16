@@ -40,7 +40,7 @@ public struct OnBuildRotateInput : IComponentData, IEnableableComponent { }
 
 public struct OnBuildCycleInput : IComponentData, IEnableableComponent
 {
-    public int direction; // +1 / -1
+    public int direction; // +1 / -1 from the wheel; the build bar sends the whole distance to the picked building
 }
 
 public struct OnBuildExitInput : IComponentData, IEnableableComponent { }

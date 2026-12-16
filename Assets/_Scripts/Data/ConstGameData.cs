@@ -916,6 +916,17 @@ public static class ConstGameData
         public const float BOOTH_HEIGHT_PIXELS = 236f;
     }
 
+    public static class BuildBar
+    {
+        // Experiment (OS-D36): the cursor anywhere below this share of the screen height raises the bar. 0 = Space only.
+        public const float RAISE_ZONE_SCREEN_HEIGHT01 = 0.5f;
+        public const int MINIMUM_CARD_COUNT = 8;
+        public const float SLIDE_SECONDS = 0.15f;
+        public const float CARD_WIDTH_PIXELS = 132f;
+        public const float CARD_HEIGHT_PIXELS = 190f;
+        public const float FOOTPRINT_CELL_PIXELS = 24f;
+    }
+
     public static class Markers
     {
         // CommandTargetMarkerPresenter
