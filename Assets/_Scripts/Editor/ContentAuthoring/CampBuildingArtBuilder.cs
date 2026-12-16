@@ -298,17 +298,18 @@ public static class CampBuildingArtBuilder
         List<CardPlacement> oreStore = new List<CardPlacement>();
         AddFourWalls(oreStore, "Bin", "Boards/BinWall", "Boards/BinWall", 1f, 0f, 0f);
         AddMound(oreStore, "OreTop", 0.5f, 0.5f);
-        AddCard(oreStore, "Rock left", "Lumps/BigRock", new Vector3(-0.35f, 0.62f, -0.2f), new Vector3(20f, 25f, 4f));
-        AddCard(oreStore, "Rock right", "Lumps/SmallRock", new Vector3(0.4f, 0.6f, 0.1f), new Vector3(15f, -35f, -6f));
-        AddCard(oreStore, "Rock back", "Lumps/BigRock", new Vector3(0.1f, 0.65f, 0.4f), new Vector3(-15f, 100f, 0f));
+        // Loose pieces lie back against the pile: a card that stands up is a spike when seen from its side.
+        AddCard(oreStore, "Rock left", "Lumps/BigRock", new Vector3(-0.35f, 0.72f, -0.45f), new Vector3(48f, 15f, 4f));
+        AddCard(oreStore, "Rock right", "Lumps/SmallRock", new Vector3(0.55f, 0.7f, 0.05f), new Vector3(48f, -75f, -6f));
+        AddCard(oreStore, "Rock back", "Lumps/BigRock", new Vector3(-0.1f, 0.72f, 0.55f), new Vector3(48f, 170f, 0f));
 
         List<CardPlacement> scrapStore = new List<CardPlacement>();
         AddFourWalls(scrapStore, "Bin", "Boards/BinWall", "Boards/BinWall", 1f, 0f, 0f);
         AddMound(scrapStore, "ScrapTop", 0.5f, 0.45f);
-        AddCard(scrapStore, "Gear", "Lumps/Gear", new Vector3(-0.35f, 0.6f, -0.15f), new Vector3(18f, 20f, 10f));
-        AddCard(scrapStore, "Pipe", "Lumps/Pipe", new Vector3(0.35f, 0.6f, 0.15f), new Vector3(0f, -20f, -18f));
-        AddCard(scrapStore, "Pipe across", "Lumps/Pipe", new Vector3(0.35f, 0.6f, 0.15f), new Vector3(0f, 70f, 12f));
-        AddCard(scrapStore, "Plate", "Lumps/Plate", new Vector3(-0.1f, 0.65f, 0.45f), new Vector3(-12f, 80f, -8f));
+        AddCard(scrapStore, "Gear", "Lumps/Gear", new Vector3(-0.35f, 0.72f, -0.45f), new Vector3(48f, 20f, 10f));
+        AddCard(scrapStore, "Pipe", "Lumps/Pipe", new Vector3(0.5f, 0.72f, -0.1f), new Vector3(42f, -70f, -18f));
+        AddCard(scrapStore, "Pipe across", "Lumps/Pipe", new Vector3(0.45f, 0.68f, -0.6f), new Vector3(48f, -15f, 35f));
+        AddCard(scrapStore, "Plate", "Lumps/Plate", new Vector3(0f, 0.72f, 0.5f), new Vector3(48f, 165f, -8f));
 
         // The walls lean in 0.15 m over 1.5 m; their cut narrows by the same, so the corners meet.
         float wallLeanDegrees = Mathf.Atan2(0.15f, 1.5f) * Mathf.Rad2Deg;
