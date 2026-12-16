@@ -1,3 +1,4 @@
+using DotsAnimationToolkit;
 using NUnit.Framework;
 using Unity.Core;
 using Unity.Entities;
@@ -203,6 +204,31 @@ namespace StitchPunk.Tests.PlayMode
             MovePlayer(new float3(1.5f, 0f, 0f));
             Tick(0.8f);
             Assert.AreEqual(player, AnimalOf(bear).biteTarget);
+        }
+
+        // The camera looks along +z, so the wolf starts hidden behind the player.
+        [TestCase(0f)]
+        [TestCase(-0.3f)]
+        public void AWolfBehindThePlayerComesRoundIntoSightBeforeItBites(float sidewaysMetres)
+        {
+            SetTimeOfDay(0.95f);
+            Entity toolkitCamera = entityManager.CreateEntity(typeof(AnimationToolkitCameraData));
+            entityManager.SetComponentData(toolkitCamera, new AnimationToolkitCameraData { forward = new float3(0f, -0.5f, 1f) });
+            MovePlayer(float3.zero);
+            Entity wolf = CreateAnimal(AnimalKind.Wolf, new float3(sidewaysMetres, 0f, 4f), 80, 1);
+            StartCharging(wolf);
+            Animal charging = AnimalOf(wolf);
+            charging.activitySecondsLeft = ConstGameData.Wildlife.CHASE_SECONDS;
+            entityManager.SetComponentData(wolf, charging);
+
+            for (int tickIndex = 0; tickIndex < 60 && AnimalOf(wolf).activity == AnimalActivity.Charging; tickIndex++) Tick(TICK_SECONDS);
+
+            Assert.AreEqual(AnimalActivity.WindingUp, AnimalOf(wolf).activity);
+            float3 bitePosition = entityManager.GetComponentData<LocalTransform>(wolf).Position;
+            Assert.Greater(math.abs(bitePosition.x), bitePosition.z * 0.5f);
+            if (sidewaysMetres < 0f) Assert.Less(bitePosition.x, 0f);
+            Tick(ConstGameData.Wildlife.BITE_WIND_UP_SECONDS + TICK_SECONDS * 2f);
+            Assert.AreEqual(player, AnimalOf(wolf).biteTarget);
         }
 
         private void StartCharging(Entity predator)

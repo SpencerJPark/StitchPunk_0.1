@@ -10,7 +10,7 @@ Birds, rabbits, squirrels, deer, wolves and a bear that live in the world outsid
 | Rabbits | 2 groups of 1–3 | Graze and hop. Zigzag when they run. |
 | Squirrels | 2 groups of 1–2 | Live by a tree and run up it when frightened. Come down after a few quiet seconds, or when the tree is felled. |
 | Deer | 1 herd of 2–4 | Look up at 19 m, bolt at 12 m, and the whole herd goes. |
-| Wolves | a pack of 3–4, now and then | By day they keep 10 m away and hunt deer and rabbits. At night a pack circles a lone player, then charges one at a time, the next only once the last has recovered. Three or more zombies near the player keep them off. Hurting one makes the pack fight at any hour. One below 35% health runs. |
+| Wolves | a pack of 3–4, now and then | By day they keep 10 m away and hunt deer and rabbits. At night a pack circles a lone player, then charges one at a time, the next only once the last has recovered. A wolf behind the player comes round to one side before it bites, so its tell is in view. Three or more zombies near the player keep them off. Hurting one makes the pack fight at any hour. One below 35% health runs. |
 | Bear | one, now and then | Ignores you until you are within 7 m, stands and stares for 1.7 seconds, then charges. Gives up beyond 17 m or after 7 seconds without reaching you. |
 
 Wolves and the bear rear back for half a second before a bite. Stepping back makes it miss, and it can be parried.
@@ -28,6 +28,8 @@ Wolves and the bear rear back for half a second before a bite. Stepping back mak
 - **WL-D10 Six directions, like a character** (owner, 2026-12-16: "also give them the 6 directions characters need"). Four drawn views, the side and the away view mirrored: front, side, away (from behind at an angle), back. `WildlifeRules.ChooseView` picks one from the heading, with a little hold at each edge. Dead and climbing animals always show the side.
 - **WL-D7 Drawn frames, one draw.** In each of the four views an animal has three frames (stand, step A stretched out, step B feet gathered), the bird two more (wings up, wings down), and the deer and rabbit a head-down one for grazing: 88 drawings, all in one shape set. Code picks the frame and adds the hops and tilts. Drawn by a script; replace `Wildlife.png` to repaint them.
 
+- **WL-D11 A wolf never bites from straight behind the player** (owner, 2026-12-16: yes to striking from a little to one side). Within 30 degrees of straight behind, seen from the camera, it first runs round to 45 degrees on its nearer side. Wolves only: a bear is wide enough to see.
+
 ## Where it lives
 
 - Numbers: `ConstGameData.Wildlife`. Rules: `Utils/Wildlife/WildlifeRules.cs`.
@@ -35,11 +37,11 @@ Wolves and the bear rear back for half a second before a bite. Stepping back mak
 - Art: `Assets/Art/Wildlife`, built by `WildlifeArtBuilder` (notes in `Vault/Code/Editor.md`).
 - Prefabs: `Assets/Prefabs/Wildlife`. A scene gets animals by having a `WildlifeAuthoring` object; only `OpenWorldSlice_Sub` does.
 
-## Open for the owner
+## Answered by the owner (2026-12-16)
 
-- **WL-Q1** Food takes no caravan space, like bandages and ammunition. Should it count towards the 30 instead?
-- **WL-Q2** Every other bulky resource has its own store. Does food need one?
-- **WL-Q3** A wolf that attacks from straight behind the player is hidden by them while it winds up: head-on it is narrower than the player. From the side it used to stick out. Leave it (bandits behind the player are hidden too), or have predators strike from a little to one side?
+- **WL-Q1** Food takes no caravan space.
+- **WL-Q2** A store for food waits for the body cooler; they are to be done together.
+- **WL-Q3** Wolves strike from a little to one side: WL-D11.
 
 ## Not done
 

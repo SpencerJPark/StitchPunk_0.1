@@ -222,6 +222,20 @@ namespace StitchPunk.Tests.PlayMode
             Assert.IsFalse(testWorld.EntityManager.IsComponentEnabled<PlayerHarvest>(player));
         }
 
+        [TestCase(8, 0)]
+        [TestCase(7, 1)]
+        public void ABodyNeedsThreeSpacesInTheCaravan(int woodAboard, int bodiesStored)
+        {
+            Entity mound = CreateNode(ResourceType.Corpse, 1);
+            Entity player = CreatePlayer(mound);
+            Entity caravan = CreateCaravan(player, woodAboard, 10);
+
+            RunUpdates(4);
+
+            Assert.AreEqual(bodiesStored, ReadRequests(caravan).Length);
+            Assert.AreEqual(bodiesStored == 0, testWorld.EntityManager.Exists(mound));
+        }
+
         private Entity CreateCaravan(Entity player, int woodAboard, int sharedLimit)
         {
             EntityManager entityManager = testWorld.EntityManager;

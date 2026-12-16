@@ -82,7 +82,7 @@ public partial struct PlayerHarvestSystem : ISystem
             // Chopping a tree needs no room: the wood lands on the ground as logs.
             if (!hasRoom && !isSmelter && !SystemAPI.HasComponent<TreeFelling>(nodeEntity))
             {
-                CommandFeedback.Post(PlayerCargo.CARAVAN_FULL_MESSAGE);
+                CommandFeedback.Post(PlayerCargo.NoRoomMessage(node.resourceType));
                 playerHarvestEnabled.ValueRW = false;
                 continue;
             }

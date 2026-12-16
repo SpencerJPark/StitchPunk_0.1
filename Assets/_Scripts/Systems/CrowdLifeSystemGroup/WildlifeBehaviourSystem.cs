@@ -1,3 +1,4 @@
+using DotsAnimationToolkit;
 using DotsMovementToolkit;
 using Unity.Burst;
 using Unity.Collections;
@@ -63,6 +64,10 @@ public partial struct WildlifeBehaviourSystem : ISystem
             staggeredLookup = staggeredLookup,
             treeLookup = treeLookup,
         };
+        if (SystemAPI.TryGetSingleton(out AnimationToolkitCameraData cameraData))
+        {
+            behaviourJob.flatCameraForward = math.normalizesafe(new float3(cameraData.forward.x, 0f, cameraData.forward.z));
+        }
         if (SystemAPI.TryGetSingleton(out NavGridConfig navGridConfig)
             && SystemAPI.TryGetSingleton(out NavGridCostMap navGridCostMap)
             && SystemAPI.TryGetSingleton(out NavGridSettings navGridSettings)
@@ -170,6 +175,7 @@ public partial struct AnimalBehaviourJob : IJobEntity
 {
     public float deltaTime;
     public bool isNight;
+    public float3 flatCameraForward;   // zero without a camera
     public bool hasNavGrid;
     public NavGridConfig navGridConfig;
     public byte wallCost;
@@ -875,6 +881,12 @@ public partial struct AnimalBehaviourJob : IJobEntity
     {
         if (!TryFindQuarry(animal.quarry, out float3 quarryPosition)) return;
         animal.goal = quarryPosition;
+        if (animal.kind == AnimalKind.Wolf && math.any(flatCameraForward != 0f) && TryFindPerson(animal.quarry, out PersonSighting _)
+            && WildlifeRules.TryFindStrikePointInSight(position, quarryPosition, flatCameraForward, traits.biteMetres, out float3 strikePoint))
+        {
+            animal.goal = strikePoint;
+            return;
+        }
         if (math.distance(quarryPosition.xz, position.xz) > traits.biteMetres) return;
         animal.heading = WildlifeRules.FlatDirection(position, quarryPosition, animal.heading);
         animal.speedNow = 0f;
