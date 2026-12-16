@@ -1,0 +1,462 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04879c2eae6216447999333cfb029666, type: 3}
+  m_Name: WaterWheelWheel_Assembly
+  m_EditorClassIdentifier: DotsAnimationToolkit.Editor::DotsAnimationToolkit.Editor.SheetAssemblyAsset
+  parts:
+  - name: Rim front
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Chest/Wheel
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Rim front behind
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Chest/Wheel
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Rim back
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Chest/Wheel
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Rim back behind
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Chest/Wheel
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle 1
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle back 1
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle 2
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle back 2
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle 3
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle back 3
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle 4
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle back 4
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle 5
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle back 5
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle 6
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle back 6
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle 7
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle back 7
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle 8
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Paddle back 8
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  views:
+  - name: Front
+    poses:
+    - centre: {x: 0, y: -1.05}
+      size: {x: 5.121951, y: 5.121951}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: 0.29
+      pitchDegrees: -0
+      yawDegrees: 0
+    - centre: {x: 0, y: -1.05}
+      size: {x: 5.121951, y: 5.121951}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: 0.27
+      pitchDegrees: -0
+      yawDegrees: 180
+    - centre: {x: 0, y: -1.05}
+      size: {x: 5.121951, y: 5.121951}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: -0.27
+      pitchDegrees: -0
+      yawDegrees: 0
+    - centre: {x: 0, y: -1.05}
+      size: {x: 5.121951, y: 5.121951}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: -0.29
+      pitchDegrees: -0
+      yawDegrees: 180
+    - centre: {x: 0, y: 0.6999999}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: -0
+      pitchDegrees: -0
+      yawDegrees: 90
+    - centre: {x: 0, y: 0.6999999}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: -0
+      pitchDegrees: -0
+      yawDegrees: 270
+    - centre: {x: -0.49497473, y: 0.49497467}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: -0
+      pitchDegrees: 315
+      yawDegrees: 90
+    - centre: {x: -0.49497473, y: 0.49497467}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: -0
+      pitchDegrees: 45.000015
+      yawDegrees: 270
+    - centre: {x: -0.69999987, y: 0.000000041723247}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: -0
+      pitchDegrees: 270
+      yawDegrees: 90
+    - centre: {x: -0.69999987, y: 0.000000041723247}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: -0
+      pitchDegrees: 90
+      yawDegrees: 270
+    - centre: {x: -0.4949747, y: -0.49497464}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 180
+      drawing: 0
+      forward: -0
+      pitchDegrees: 315
+      yawDegrees: 270
+    - centre: {x: -0.4949747, y: -0.49497464}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 180
+      drawing: 0
+      forward: -0
+      pitchDegrees: 45.000015
+      yawDegrees: 90
+    - centre: {x: 0.00000006119594, y: -0.6999999}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 180
+      drawing: 0
+      forward: -0
+      pitchDegrees: 0.0000050089584
+      yawDegrees: 270
+    - centre: {x: 0.00000006119594, y: -0.6999999}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 180
+      drawing: 0
+      forward: -0
+      pitchDegrees: -0.0000050089584
+      yawDegrees: 90
+    - centre: {x: 0.49497464, y: -0.49497482}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 180
+      drawing: 0
+      forward: -0
+      pitchDegrees: 45.000008
+      yawDegrees: 270
+    - centre: {x: 0.49497464, y: -0.49497482}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 180
+      drawing: 0
+      forward: -0
+      pitchDegrees: 315
+      yawDegrees: 90
+    - centre: {x: 0.69999987, y: 0.000000041723247}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: -0
+      pitchDegrees: 90
+      yawDegrees: 90
+    - centre: {x: 0.69999987, y: 0.000000041723247}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: -0
+      pitchDegrees: 270
+      yawDegrees: 270
+    - centre: {x: 0.49497473, y: 0.49497464}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: -0
+      pitchDegrees: 45.000008
+      yawDegrees: 90
+    - centre: {x: 0.49497473, y: 0.49497464}
+      size: {x: 1.2, y: 2.2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: -0
+      pitchDegrees: 315
+      yawDegrees: 270
+  facings:
+  - viewIndex: 0
+    mirrored: 0
+  previewOptionValues: 

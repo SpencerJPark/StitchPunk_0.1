@@ -19,4 +19,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: cc1c0dca3ce04aa69b6974a549804a0b, type: 2}
   - {fileID: 11400000, guid: 1616ba01a5f349d5b2bbd4364485a132, type: 2}
   - {fileID: 11400000, guid: e0786a293e4f59499dae9210c54f9684, type: 2}
+  - {fileID: 11400000, guid: 71ba7c664111390468d4b43622ce1c64, type: 2}
+  - {fileID: 11400000, guid: 4c1c8634179e7ed4d8ae9020d503f590, type: 2}
+  - {fileID: 11400000, guid: 3d293da9b0dc32f45a41b9eb3a0ff1ff, type: 2}
+  - {fileID: 11400000, guid: c64cb450aedbe9d4eb41dcb4b0f8f249, type: 2}
+  - {fileID: 11400000, guid: f487b845355b1ed41b2157243ef3d993, type: 2}
+  - {fileID: 11400000, guid: b5ff9df4ceaed8241b0ab80f5edb0f20, type: 2}
   ruinPrefab: {fileID: 6763985242771629744, guid: af8227223cb650b1a692d6f92bdf214c, type: 3}

@@ -842,7 +842,7 @@ public static class ConstGameData
 
         // RiverRules: how far a water wheel's middle may stand from the water's edge, and how often a river is measured
         public const float RIVERSIDE_NEAREST_METRES = 0.5f;
-        public const float RIVERSIDE_FARTHEST_METRES = 2.1f;
+        public const float RIVERSIDE_FARTHEST_METRES = 1.6f;
         public const float RIVER_SAMPLE_METRES = 3f;
 
         // GeneratorSpinSystem

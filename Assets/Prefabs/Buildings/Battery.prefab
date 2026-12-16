@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 7059111949360845234}
   - component: {fileID: 1036786388172121547}
   - component: {fileID: 3479420366315490233}
+  - component: {fileID: 3547382237797571442}
   m_Layer: 6
   m_Name: Battery
   m_TagString: Untagged
@@ -71,6 +72,20 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1.5, z: 1}
   m_Center: {x: 0, y: 0.75, z: 0}
+--- !u!114 &3547382237797571442
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3984211027582422090}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 468e7b5871615241803c2b5645f8cf88, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.Authoring::PowerNodeAuthoring
+  wireAttachOffset: {x: 0, y: 1.45, z: 0}
+  pickRadiusMetres: 0.9
 --- !u!1 &6532206284279763531
 GameObject:
   m_ObjectHideFlags: 0
