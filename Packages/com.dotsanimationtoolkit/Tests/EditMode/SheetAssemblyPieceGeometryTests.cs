@@ -119,5 +119,39 @@ namespace DotsAnimationToolkit.Tests.EditMode
                 Assert.AreEqual(ownPoint.z, mirroredPoint.z, 1e-4f);
             }
         }
+
+        [Test]
+        public void ChoosingACut_LeavesTheArtWhereItWas()
+        {
+            SheetAssemblyPose pose = new SheetAssemblyPose
+            {
+                centre = new Vector2(1f, 2f), size = new Vector2(2f, 4f), rotationDegrees = 30f, pitchDegrees = 20f, yawDegrees = 15f,
+                flipped = true
+            };
+            SheetAssemblyAsset assembly = MakeOneFacingAssemblyWithOnePart(pose);
+            SheetAssemblyPosedPiece wholeSlice = BuildPieces(assembly, 0)[0];
+
+            CutoutAsset cutout = ScriptableObject.CreateInstance<CutoutAsset>();
+            createdObjects.Add(cutout);
+            cutout.flipbook = wholeSlice.array;
+            cutout.generatedSliceNames = new List<string> { "First", "Second" };
+            cutout.arrayMode = CutoutArrayMode.Cuts;
+            cutout.cuts.Add(new CutoutCut
+            {
+                name = "Square",
+                sliceName = "First",
+                outlinePixels = new List<Vector2> { new Vector2(0f, 0f), new Vector2(4f, 0f), new Vector2(4f, 4f), new Vector2(0f, 4f) },
+                pivotPixels = new Vector2(2f, 0f)
+            });
+            SheetAssemblyCutPartEditing.SetPartShapeInPlace(assembly, 0, cutout, "First/Square");
+            SheetAssemblyPosedPiece cut = BuildPieces(assembly, 0)[0];
+
+            Assert.AreEqual(new Vector3(-0.5f, 0f, 0f), cut.piecePositions[0], "the cut turns about its own pivot");
+            for (int pointIndex = 0; pointIndex < 4; pointIndex++)
+            {
+                Assert.AreEqual(wholeSlice.sliceUvs[pointIndex], cut.sliceUvs[pointIndex]);
+                Assert.Less(Vector3.Distance(wholeSlice.AssemblyPosition(pointIndex), cut.AssemblyPosition(pointIndex)), 1e-4f);
+            }
+        }
     }
 }

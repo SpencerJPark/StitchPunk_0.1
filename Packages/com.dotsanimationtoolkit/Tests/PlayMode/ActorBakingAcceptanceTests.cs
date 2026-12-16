@@ -200,7 +200,7 @@ namespace DotsAnimationToolkit.Tests.PlayMode
                     typeof(ClipRegistry), typeof(PlaybackLayer), typeof(AnimationCommand),
                     typeof(AnimationCommandPending), typeof(AnimEventOutput), typeof(AnimEventsPending),
                     typeof(AnimEventMask),
-                    typeof(RigPartRef), typeof(RigBindingUninitialized), typeof(AnimVisible),
+                    typeof(RigPartRef), typeof(RigSlotRef), typeof(RigBindingUninitialized), typeof(AnimVisible),
                     typeof(BoundsDirty), typeof(ActorRestBounds), typeof(SampleSettings),
                     typeof(VatTextureBinding), typeof(AnimSampleState),
                     typeof(ActorProfile), typeof(ActorFacing), typeof(ActorRagdollRequest)

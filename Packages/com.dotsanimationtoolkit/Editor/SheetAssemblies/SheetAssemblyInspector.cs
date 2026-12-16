@@ -291,7 +291,8 @@ namespace DotsAnimationToolkit.Editor
             }
 
             GenericMenu menu = new GenericMenu();
-            SheetAssemblyCutPartEditing.AddCutChoiceItems(menu, part.cutout, part.cutAddress, (string address) => Edit("Change Part Cut", () => part.cutAddress = address));
+            SheetAssemblyCutPartEditing.AddCutChoiceItems(menu, part.cutout, part.cutAddress, (string address) =>
+                Edit("Change Part Cut", () => SheetAssemblyCutPartEditing.SetPartShapeInPlace(assembly, assembly.parts.IndexOf(part), part.cutout, address)));
             menu.DropDown(cutChoiceButton.worldBound);
         }
 
@@ -407,11 +408,9 @@ namespace DotsAnimationToolkit.Editor
 
             Edit("Change Part Shape", () =>
             {
-                part.cutout = newCutout;
-                if (newCutout == null || !CutoutCutLookupApi.ListAddresses(newCutout).Contains(part.cutAddress))
-                {
-                    part.cutAddress = string.Empty;
-                }
+                bool keepsAddress = newCutout != null && CutoutCutLookupApi.ListAddresses(newCutout).Contains(part.cutAddress);
+                SheetAssemblyCutPartEditing.SetPartShapeInPlace(
+                    assembly, assembly.parts.IndexOf(part), newCutout, keepsAddress ? part.cutAddress : string.Empty);
             });
             if (newCutout != null && !part.TryBuildTrimmedShape(new List<Vector2>(), new List<int>()))
             {
