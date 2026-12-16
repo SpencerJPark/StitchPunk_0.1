@@ -139,6 +139,34 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(0, entityManager.GetComponentData<TravellingCaravanSnapshot>(playerEntity).hasData);
         }
 
+        // A load replaces every body: the parked wagon's own crew is gone and a copy that knows no wagon stands beside it.
+        [Test]
+        public void LoadingWhileAWagonStandsWhereItWasSaved_BringsItsCrewBackWithTheirNames()
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            SetNameSeed(wagonA, 77u);
+            RunSaveSync();
+
+            SetNameSeed(wagonA, 5u);
+            entityManager.DestroyEntity(entityManager.GetBuffer<CaravanCrewSlot>(wagonA)[0].unit);
+            Entity strandedCopy = entityManager.CreateEntity(typeof(CaravanCrewMember), typeof(Dead));
+            entityManager.SetComponentEnabled<Dead>(strandedCopy, false);
+            RunLoadSync();
+
+            CaravanCrewSlot restoredSlot = entityManager.GetBuffer<CaravanCrewSlot>(wagonA)[0];
+            Assert.IsFalse(restoredSlot.isDead);
+            Assert.AreEqual(Entity.Null, restoredSlot.unit, "an empty living seat is what makes CaravanCrewSystem spawn them again");
+            Assert.IsFalse(entityManager.Exists(strandedCopy));
+            Assert.AreEqual(77u, entityManager.GetComponentData<TravellingCaravan>(wagonA).nameSeed);
+        }
+
+        private void SetNameSeed(Entity wagonEntity, uint nameSeed)
+        {
+            TravellingCaravan wagon = testWorld.EntityManager.GetComponentData<TravellingCaravan>(wagonEntity);
+            wagon.nameSeed = nameSeed;
+            testWorld.EntityManager.SetComponentData(wagonEntity, wagon);
+        }
+
         [Test]
         public void MissingWagons_AreSpawnedFromTheirTemplate()
         {

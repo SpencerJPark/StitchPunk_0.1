@@ -9,6 +9,7 @@ using UnityEngine;
 // snapshot that already matches the live wagons is skipped.
 [UpdateInGroup(typeof(SaveSystemGroup))]
 [UpdateAfter(typeof(PersistentLoadSystem))]
+[UpdateAfter(typeof(MomentSnapshotCommitSystem))]
 public partial struct TravellingCaravanLoadSyncSystem : ISystem
 {
     private const float MatchDistanceSquared = 0.05f * 0.05f;
@@ -42,7 +43,11 @@ public partial struct TravellingCaravanLoadSyncSystem : ISystem
             wagons.Add(wagonEntity);
 
         if (SnapshotMatchesLive(entityManager, snapshot, wagons))
+        {
+            RestoreCrewNames(ref state, entityManager, wagons);
             return;
+        }
+        RemoveCrewWhoLostTheirWagon(ref state, entityManager);
 
         NativeList<CaravanItinerarySystem.StopZoneRow> zoneRows = new NativeList<CaravanItinerarySystem.StopZoneRow>(Allocator.Temp);
         foreach ((RefRO<CaravanStopZone> zone, RefRO<LocalTransform> zoneTransform, Entity zoneEntity)
@@ -84,6 +89,17 @@ public partial struct TravellingCaravanLoadSyncSystem : ISystem
         for (int wagonIndex = 0; wagonIndex < wagons.Length; wagonIndex++)
             OverwriteWagon(ref state, entityManager, wagons[wagonIndex], snapshot.wagons[wagonIndex], zoneRows, now, hasRoadGraph, roadGraphSingleton, ref routePoints, ref stopBayLookup);
         RestoreCrewNames(ref state, entityManager, wagons);
+    }
+
+    // A load puts back every body in the save, but not its link to a scene object such as the wagon. The wagon spawns its own crew again.
+    private void RemoveCrewWhoLostTheirWagon(ref SystemState state, EntityManager entityManager)
+    {
+        NativeList<Entity> strandedCrew = new NativeList<Entity>(Allocator.Temp);
+        foreach ((RefRO<CaravanCrewMember> crewMember, Entity crewEntity) in SystemAPI.Query<RefRO<CaravanCrewMember>>().WithDisabled<Dead>().WithEntityAccess())
+        {
+            if (!entityManager.HasComponent<TravellingCaravan>(crewMember.ValueRO.caravan)) strandedCrew.Add(crewEntity);
+        }
+        entityManager.DestroyEntity(strandedCrew.AsArray());
     }
 
     // A save from before people had names has none of these: their crews are named when they next step out.
@@ -282,6 +298,16 @@ public partial struct TravellingCaravanLoadSyncSystem : ISystem
                 return false;
         }
 
+        // After a load the bodies are new ones, so even a wagon that has not moved has lost its crew.
+        for (int wagonIndex = 0; wagonIndex < wagons.Length; wagonIndex++)
+        {
+            DynamicBuffer<CaravanCrewSlot> crewSlots = entityManager.GetBuffer<CaravanCrewSlot>(wagons[wagonIndex], true);
+            for (int slotIndex = 0; slotIndex < crewSlots.Length; slotIndex++)
+            {
+                if (crewSlots[slotIndex].unit != Entity.Null && !entityManager.Exists(crewSlots[slotIndex].unit))
+                    return false;
+            }
+        }
         return true;
     }
 }
