@@ -36,6 +36,16 @@ public static class MovementCommands
         // A structure's body blocks its centre, so stop at its edge plus the normal stopping distance.
         float effectiveStoppingDistance = stoppingDist + structureRadius;
 
+        // PlayerBodyBlockSystem holds hostile units off the player: one that had to come closer than that never arrived,
+        // never struck, and walked the player along in front of it.
+        if (stateMachine.targetEntity != Entity.Null
+            && context.playerRollSettingsLookup.TryGetComponent(stateMachine.targetEntity, out PlayerRollSettings targetPlayer)
+            && targetPlayer.bodyBlockRadius > 0f)
+        {
+            effectiveStoppingDistance = math.max(effectiveStoppingDistance,
+                targetPlayer.bodyBlockRadius + ConstGameData.Player.APPROACH_STOPS_OUTSIDE_BODY_BLOCK_METRES);
+        }
+
         float3 approachPoint = stateMachine.targetPosition;
         if (stateMachine.targetEntity != Entity.Null
             && context.transformLookup.TryGetComponent(stateMachine.targetEntity, out LocalTransform approachTargetTransform))
