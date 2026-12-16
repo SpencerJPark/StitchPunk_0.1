@@ -22,10 +22,10 @@ Spec and every number: `Specs/CampPower_System.md`. The choices in it are the di
 
 ## Checked in Play by Claude 2026-12-16 (injected mouse and keys)
 
-- Every building placed and wired by clicks; too far, take-off and cancel; one grid of 9 buildings.
+- Every building placed and wired by clicks; too far and cancel; one grid of 9 buildings. Taking a wire off is only checked by a test.
 - The wheel gave 8 a minute and the turbine 5.3; the generator loaded by hand and by an assigned zombie, burned only when needed, stopped when off.
 - A full caravan let the battery charge; the battery ran the cooler; an unplugged cooler warmed up and counted down; the smelter drew power only while smelting.
 
 ## Known
 
-- Buildings and wires are not saved yet. The stream is shallow: people walk through it.
+- Saving: see `verify-camp-saves.md`. The stream is shallow: people walk through it.

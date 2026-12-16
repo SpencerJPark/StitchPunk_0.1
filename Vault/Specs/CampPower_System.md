@@ -34,7 +34,7 @@ need "like a cooler" that burns electricity.
 | CP-D8 | **Body cooler** (new, holds 12 bodies): 3 a minute while it holds any. Without power it stays cold for 2 minutes, then loses a body a minute. Bodies in the caravan keep. |
 | CP-D9 | **Smelter:** works unwired as before; wired and powered it smelts twice as fast for 4 a minute. |
 | CP-D10 | When there is too little, coolers come first, then smelters. |
-| CP-D11 | Buildings are not saved yet, so neither are wires. |
+| CP-D11 | Buildings and wires are saved (2026-12-16: `CampSaveCapture`, `CampRestoreSystem`). |
 
 Left for later: lamps, a food cooler, electric fences, damage to wires, generator upgrades.
 

@@ -30,9 +30,6 @@ public partial struct CaravanUpgradeLoadSyncSystem : ISystem
         if (snapshot.hasData == 0)
             return;
 
-        snapshot.hasData = 0;
-        entityManager.SetComponentData(gameDataEntity, snapshot);
-
         bool lightningRodInstalled = snapshot.hasLightningRod != 0;
         NativeArray<Entity> candidates = playerCaravanCandidateQuery.ToEntityArray(Allocator.Temp);
         foreach (Entity candidate in candidates)
@@ -41,7 +38,10 @@ public partial struct CaravanUpgradeLoadSyncSystem : ISystem
                 continue;
 
             entityManager.SetComponentEnabled<LightningRod>(candidate, lightningRodInstalled);
+            snapshot.hasData = 0;
         }
+        // Still pending while no caravan is linked: right after a load, CaravanLinkSystem has yet to run.
+        entityManager.SetComponentData(gameDataEntity, snapshot);
         candidates.Dispose();
     }
 }

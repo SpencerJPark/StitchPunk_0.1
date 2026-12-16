@@ -74,7 +74,7 @@ public partial struct CaravanBoardSystem : ISystem
                     continue;
                 }
 
-                ParkAndStepOut(ref state, playerEntity, drivenCaravan);
+                CaravanParking.ParkAndStepOut(state.EntityManager, playerEntity, drivenCaravan);
                 drivingCaravanEnabled.ValueRW = false;
                 continue;
             }
@@ -138,34 +138,5 @@ public partial struct CaravanBoardSystem : ISystem
         int vehicleIndex = (int)SystemAPI.GetComponent<Vehicle>(caravanEntity).vehicleType;
         if (vehicleIndex <= 0 || vehicleIndex >= vehicleLibrary.library.Value.vehicles.Length) return float.MaxValue;
         return vehicleLibrary.library.Value.vehicles[vehicleIndex].parkMaxSpeed;
-    }
-
-    private void ParkAndStepOut(ref SystemState state, Entity playerEntity, Entity caravanEntity)
-    {
-        SystemAPI.SetComponent(caravanEntity, new CaravanDriving { driver = Entity.Null });
-        SystemAPI.SetComponentEnabled<CaravanDriving>(caravanEntity, false);
-        SystemAPI.SetComponentEnabled<CaravanParked>(caravanEntity, true);
-
-        RefRW<CaravanDriveState> driveState = SystemAPI.GetComponentRW<CaravanDriveState>(caravanEntity);
-        driveState.ValueRW.forwardSpeed = 0f;
-        driveState.ValueRW.headingTurnVelocity = 0f;
-        driveState.ValueRW.yawRateDegrees = 0f;
-        driveState.ValueRW.steerInput = 0f;
-
-        LocalTransform caravanTransform = SystemAPI.GetComponent<LocalTransform>(caravanEntity);
-        float3 stepOutPosition = caravanTransform.TransformPoint(SystemAPI.GetComponent<Caravan>(caravanEntity).boardPointLocalOffset);
-        LocalTransform playerTransform = SystemAPI.GetComponent<LocalTransform>(playerEntity);
-        playerTransform.Position = stepOutPosition;
-        // Yaw only: the caravan body is tilted on a slope, the player is not.
-        playerTransform.Rotation = quaternion.RotateY(math.radians(
-            CaravanDriveMath.HeadingDegrees(math.rotate(caravanTransform.Rotation, new float3(0f, 0f, 1f)))));
-        SystemAPI.SetComponent(playerEntity, playerTransform);
-
-        // The mover would otherwise walk the player back to wherever it last aimed before boarding.
-        if (SystemAPI.HasComponent<Movement>(playerEntity))
-            SystemAPI.GetComponentRW<Movement>(playerEntity).ValueRW.targetPosition = stepOutPosition;
-        if (SystemAPI.HasComponent<Gravity>(playerEntity))
-            SystemAPI.GetComponentRW<Gravity>(playerEntity).ValueRW.verticalVelocity = 0f;
-        SystemAPI.SetComponent(playerEntity, new CaravanDriveInput());
     }
 }

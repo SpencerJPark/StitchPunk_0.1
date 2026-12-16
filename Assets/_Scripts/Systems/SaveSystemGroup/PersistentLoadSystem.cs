@@ -116,6 +116,7 @@ public partial struct PersistentLoadSystem : ISystem
                 Debug.Log($"[PersistentLoadSystem] Moment layer unavailable for {header.saveId}: units reset to the progress layer");
         }
 
+        PendingCampRestore.Set(saveFile.camp);
         MomentPreload.Discard();
         SaveNotifications.RaiseLoadFinished(header.saveId);
         Debug.Log($"[PersistentLoadSystem] Loaded {header.saveId}");

@@ -5,6 +5,7 @@ using Unity.Entities;
 [BurstCompile]
 [UpdateInGroup(typeof(SaveSystemGroup))]
 [UpdateAfter(typeof(PersistentLoadSystem))]
+[UpdateAfter(typeof(MomentSnapshotCommitSystem))]
 public partial struct ResourceLoadSyncSystem : ISystem
 {
     public void OnCreate(ref SystemState state)

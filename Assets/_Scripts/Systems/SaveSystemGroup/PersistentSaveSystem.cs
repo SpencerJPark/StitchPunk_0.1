@@ -103,6 +103,7 @@ public partial class PersistentSaveSystem : SystemBase
                 sceneLabel       = locationLabel,
             },
             entities = entities.ToArray(),
+            camp = CampSaveCapture.Capture(entityManager, playerEntity),
         };
 
         byte[] progressBytes = System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(saveFile, false));

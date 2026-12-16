@@ -1167,3 +1167,8 @@ do). With no writer job before it in the frame it works; the day one is added it
 
 ### A river only counts in the main scene
 `RiverCoursePublisher` finds `TerrainRiver` GameObjects. Put one in a subscene and it is baked away: no water wheel can be placed and nothing says why.
+
+## A load left the player without a caravan (2026-12-16)
+
+The player is `MomentPersist`, so a quickload gives them a new body. The caravan is not, and `Workstation.ownerPlayer` went on pointing at the old one: `CaravanLinkSystem` skips a caravan that has an owner, so it could not be boarded and the loaded stock sat on the player while the caravan kept its own. `CampRestoreSystem` now clears the owner and the caravan's ledger, and `CaravanLinkSystem` links them again next frame.
+The same trap waits for anything outside the moment set that points at the player or a zombie. **A snapshot that needs an owned caravan must stay pending until `CaravanLinkSystem` has run**: behind the title screen it has not (the lightning rod was lost that way).
