@@ -493,8 +493,8 @@ public partial struct AnimalBehaviourJob : IJobEntity
         }
         else
         {
-            animal.heading = math.normalizesafe(math.lerp(animal.heading, animal.swerveHeading,
-                math.saturate(ConstGameData.Wildlife.FLIGHT_STEERING_PER_SECOND * deltaTime)), animal.swerveHeading);
+            animal.heading = WildlifeRules.SteerFlat(animal.heading, animal.swerveHeading,
+                ConstGameData.Wildlife.FLIGHT_STEERING_RADIANS_PER_SECOND * deltaTime);
         }
 
         float climbMetres = ConstGameData.Wildlife.FLIGHT_CLIMB_SPEED * deltaTime;
@@ -787,8 +787,8 @@ public partial struct AnimalBehaviourJob : IJobEntity
         {
             wantedHeading = WildlifeRules.TurnFlat(wantedHeading, RabbitZigzag(ref animal));
         }
-        animal.heading = math.normalizesafe(math.lerp(animal.heading, wantedHeading,
-            math.saturate(ConstGameData.Wildlife.STEERING_PER_SECOND * deltaTime)), wantedHeading);
+        animal.heading = WildlifeRules.SteerFlat(animal.heading, wantedHeading,
+            ConstGameData.Wildlife.STEERING_RADIANS_PER_SECOND * deltaTime);
 
         float3 wantedStep = animal.heading * math.min(animal.speedNow * deltaTime, distanceToGoal);
         float3 step = hasNavGrid

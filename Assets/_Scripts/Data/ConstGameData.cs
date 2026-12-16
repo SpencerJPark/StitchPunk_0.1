@@ -808,7 +808,7 @@ public static class ConstGameData
         public const float WATCH_CHANCE_PER_THOUGHT = 0.12f;
         public const float MOVE_RATHER_THAN_REST_CHANCE = 0.65f;
         public const float ARRIVED_METRES = 0.3f;
-        public const float STEERING_PER_SECOND = 7f;
+        public const float STEERING_RADIANS_PER_SECOND = 9f;
         public const float SPEED_CHANGE_PER_SECOND = 9f;
         public const float FLEE_SECONDS = 2.6f;
         public const float FLEE_DISTANCE_METRES = 16f;
@@ -827,7 +827,7 @@ public static class ConstGameData
         public const float FLIGHT_SECONDS_MAX = 8.5f;
         public const float FLIGHT_HEIGHT_METRES = 4.5f;
         public const float FLIGHT_CLIMB_SPEED = 4.5f;
-        public const float FLIGHT_STEERING_PER_SECOND = 3.2f;
+        public const float FLIGHT_STEERING_RADIANS_PER_SECOND = 3.2f;
         public const float FLIGHT_BOB_METRES = 0.9f;
         public const float FLIGHT_SWERVE_SECONDS_MIN = 0.35f;
         public const float FLIGHT_SWERVE_SECONDS_MAX = 1.3f;

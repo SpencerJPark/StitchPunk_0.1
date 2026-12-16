@@ -31,6 +31,13 @@ public static class WildlifeRules
         return math.rotate(quaternion.RotateY(radians), direction);
     }
 
+    // Turns by angle: blending two opposite directions gives back the first one, so the animal would never come round.
+    public static float3 SteerFlat(float3 heading, float3 wantedHeading, float mostRadians)
+    {
+        float signedAngle = math.atan2(heading.z * wantedHeading.x - heading.x * wantedHeading.z, math.dot(heading.xz, wantedHeading.xz));
+        return math.normalizesafe(TurnFlat(heading, math.clamp(signedAngle, -mostRadians, mostRadians)), wantedHeading);
+    }
+
     public static float3 FleeGoal(float3 position, float3 threatPosition, float spreadRadians)
     {
         float3 away = FlatDirection(threatPosition, position, new float3(1f, 0f, 0f));
