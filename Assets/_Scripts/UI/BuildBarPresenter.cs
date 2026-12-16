@@ -32,7 +32,7 @@ public class BuildBarPresenter : MonoBehaviour
     private EntityQuery libraryQuery;
 
     private bool isBarRaised;
-    private bool isLoweredByPick;
+    private BuildBarPickState pickState;
     private BlobAssetReference<BuildingLibraryBlob> builtLibrary;
     private int builtCardCount = -1;
     private int shownSelectedIndex = -1;
@@ -78,17 +78,19 @@ public class BuildBarPresenter : MonoBehaviour
         barRoot.style.display = isBuildModeOpen ? DisplayStyle.Flex : DisplayStyle.None;
         if (!isBuildModeOpen)
         {
-            isLoweredByPick = false;
+            pickState = BuildBarPickState.NotLowered;
             SetRaised(false);
             return;
         }
 
         EnsureCardsBuilt(library);
 
-        bool isCursorInRaiseZone = entityManager.HasComponent<CursorScreenPosition>(playerEntity)
-            && BuildBarRules.IsCursorInRaiseZone(entityManager.GetComponentData<CursorScreenPosition>(playerEntity).Value.y, Screen.height);
-        isLoweredByPick = BuildBarRules.StaysLoweredAfterPick(isLoweredByPick, isCursorInRaiseZone);
-        SetRaised(BuildBarRules.IsRaised(BuildBarInputState.IsKeyHeld, isCursorInRaiseZone, isLoweredByPick));
+        float cursorHeightPixels = entityManager.HasComponent<CursorScreenPosition>(playerEntity)
+            ? entityManager.GetComponentData<CursorScreenPosition>(playerEntity).Value.y
+            : Screen.height;
+        bool isCursorInRaiseZone = BuildBarRules.IsCursorInRaiseZone(cursorHeightPixels, Screen.height);
+        pickState = BuildBarRules.NextPickState(pickState, isCursorInRaiseZone, cursorHeightPixels <= RaisedBarHeightPixels());
+        SetRaised(BuildBarRules.IsRaised(BuildBarInputState.IsKeyHeld, isCursorInRaiseZone, pickState));
         if (!isBarRaised)
             return;
 
@@ -124,6 +126,13 @@ public class BuildBarPresenter : MonoBehaviour
 
         library = buildingLibrary.library;
         return true;
+    }
+
+    private float RaisedBarHeightPixels()
+    {
+        float panelHeight = barDocument.rootVisualElement.resolvedStyle.height;
+        float barHeight = barRoot.resolvedStyle.height;
+        return panelHeight >= 1f && barHeight >= 1f ? Screen.height * barHeight / panelHeight : 0f;
     }
 
     private void SetRaised(bool raised)
@@ -237,7 +246,7 @@ public class BuildBarPresenter : MonoBehaviour
         if (!isBarRaised || !TryGetBuildMode(out EntityManager entityManager, out Entity playerEntity, out _))
             return;
 
-        isLoweredByPick = true;
+        pickState = BuildBarPickState.LoweredUntilCursorLeavesTheBar;
         int selectedIndex = entityManager.GetComponentData<PlayerBuildMode>(playerEntity).selectedDefinitionIndex;
         if (definitionIndex == selectedIndex)
             return;

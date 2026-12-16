@@ -209,8 +209,8 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   In build mode, holding Space raises a blueprint-blue bar of building cards (plan, cost, what is missing); clicking one puts it
   on the cursor. The pointer is an untinted pencil whose tip is the hot spot.
   **Experiment:** moving the cursor into the lower half of the screen raises the bar too
-  (`ConstGameData.BuildBar.RAISE_ZONE_SCREEN_HEIGHT01`). A pick lowers it until the cursor has left the lower half once, so the
-  ground behind it can be built on.
+  (`ConstGameData.BuildBar.RAISE_ZONE_SCREEN_HEIGHT01`). A pick lowers it so the lower half can be built on; moving
+  the cursor back down to where the bar sits (or up past the middle and down again) brings it back.
 - **OS-D35 Every resource has its own store, and an assigned zombie fetches what its station needs (owner 2026-12-15, answers
   most of OS-Q6).** Owner: "if it's assigned to a station, it will just pull the resources that it needs ... if there isn't ore,
   it's not going to be trying to keep the fires going"; "storage will be unique for each resource and it will have different
