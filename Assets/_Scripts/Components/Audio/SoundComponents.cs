@@ -25,7 +25,7 @@ public struct LoopingSound : IComponentData, IEnableableComponent
     public float     pitchMul;
 }
 
-// Listener world position, written by AudioManager each frame from the active AudioListener/camera.
+// Where the player is listening from, written by AudioManager each frame: the point the camera looks at, not the camera itself.
 public struct ListenerPosition : IComponentData
 {
     public float3 value;
@@ -50,6 +50,7 @@ public struct ResolvedVoice
     public float     pitch;
     public bool      loop;
     public SoundBus  bus;
+    public bool      heardEverywhere; // no direction; volume already includes distance for the others
     public int       stableVoiceKey; // stable id so the manager can diff frame-to-frame
 }
 

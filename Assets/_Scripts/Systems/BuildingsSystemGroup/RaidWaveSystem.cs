@@ -1,4 +1,5 @@
 using Unity.Burst;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Transforms;
@@ -37,6 +38,7 @@ public partial struct RaidWaveSystem : ISystem
             return;
 
         float deltaTime = SystemAPI.Time.DeltaTime;
+        bool raidSetOut = false;
         foreach ((RefRW<RaidSchedule> schedule, DynamicBuffer<PendingRaiderSpawn> pendingRaiders) in
                  SystemAPI.Query<RefRW<RaidSchedule>, DynamicBuffer<PendingRaiderSpawn>>())
         {
@@ -62,6 +64,15 @@ public partial struct RaidWaveSystem : ISystem
                 secondsBetweenRaids = float.MaxValue;
             schedule.ValueRW.secondsUntilNextRaid += secondsBetweenRaids;
             schedule.ValueRW.wavesLaunched++;
+            raidSetOut = true;
+        }
+
+        if (raidSetOut)
+        {
+            EntityCommandBuffer soundCommandBuffer = new EntityCommandBuffer(Allocator.Temp);
+            SoundUtil.Play(ref soundCommandBuffer, SoundType.RaidWarning, stationPosition);
+            soundCommandBuffer.Playback(state.EntityManager);
+            soundCommandBuffer.Dispose();
         }
     }
 

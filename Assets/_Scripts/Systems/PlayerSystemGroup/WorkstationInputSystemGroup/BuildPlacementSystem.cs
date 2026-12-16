@@ -88,6 +88,7 @@ public partial struct BuildPlacementSystem : ISystem
         {
             lastCheckedWorldSeconds = SystemAPI.TryGetSingleton<WorldClock>(out WorldClock worldClock) ? worldClock.totalWorldSeconds : 0.0
         });
+        SoundUtil.Play(ref commandBuffer, SoundType.BuildingPlaced, preview.ghostPosition);
         ClearRuinsUnder(ref state, preview.ghostPosition, math.cmax(definition.footprintCells), commandBuffer);
         return true;
     }

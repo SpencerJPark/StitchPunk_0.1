@@ -15,3 +15,29 @@ MonoBehaviour:
   sounds:
   - {fileID: 11400000, guid: 6fbf9b6b11078314caa033b34021d075, type: 2}
   - {fileID: 11400000, guid: 19b1c64eeb6254041a6af1c27f8947f6, type: 2}
+  - {fileID: 11400000, guid: 5cb73354dcbf94f811fbdde1ca2f1265, type: 2}
+  - {fileID: 11400000, guid: 4d7d2ef84d5481ab9af1c73f5e6e219d, type: 2}
+  - {fileID: 11400000, guid: 2e096d1d0cb86982ccb801db466f7af3, type: 2}
+  - {fileID: 11400000, guid: 2490be85583716c95c24abcc158226c0, type: 2}
+  - {fileID: 11400000, guid: ddd6b9887d8fd7dfbdfdaafd643dc014, type: 2}
+  - {fileID: 11400000, guid: fb672bfc28446e44cad9d0086936b542, type: 2}
+  - {fileID: 11400000, guid: 48fa24ca5ea2c384c688e7e22d19b28f, type: 2}
+  - {fileID: 11400000, guid: 0480263044ed60fe0350f2e16e9a088a, type: 2}
+  - {fileID: 11400000, guid: 294ba4c1cbf7f409226cb26be036e6f8, type: 2}
+  - {fileID: 11400000, guid: b2ade08f1df825e5e47e57941b4cf7df, type: 2}
+  - {fileID: 11400000, guid: d1a40678f2ad3a06ff311036c4ae1e05, type: 2}
+  - {fileID: 11400000, guid: 8ca5044a38fb5b3d4074d8dec765567c, type: 2}
+  - {fileID: 11400000, guid: 67ac8616afe1b6ce6defd13e8dfb7353, type: 2}
+  - {fileID: 11400000, guid: 0b418b204ebcdfd164aa0f9f96b879b7, type: 2}
+  - {fileID: 11400000, guid: d3675e7ced2c21b7e325f121cc1e8f2c, type: 2}
+  - {fileID: 11400000, guid: 55673e31742de734a257f72134bcdc1a, type: 2}
+  - {fileID: 11400000, guid: f6d1f69e53bafba8fcb17a78aa653cb9, type: 2}
+  - {fileID: 11400000, guid: 5c52f22674411cf3e9424559b743e2f1, type: 2}
+  - {fileID: 11400000, guid: 4de96a4c823d272c5af8ed4ae03197a2, type: 2}
+  - {fileID: 11400000, guid: ebe14efa74a338f93e954fb7fdbc28f3, type: 2}
+  - {fileID: 11400000, guid: 007845ee5e421227e953b92c57c4efc1, type: 2}
+  - {fileID: 11400000, guid: c139e3227e04f2160e89e96776fd314a, type: 2}
+  - {fileID: 11400000, guid: aac4c27407dc912f84a5deee7272f5d5, type: 2}
+  - {fileID: 11400000, guid: 28474221ec286df5d43ecb4f64cc3a16, type: 2}
+  - {fileID: 11400000, guid: b35948b04fbc3442900569f3d0d8078d, type: 2}
+  - {fileID: 11400000, guid: 9d6a1a12a3c449516926e20db676c000, type: 2}

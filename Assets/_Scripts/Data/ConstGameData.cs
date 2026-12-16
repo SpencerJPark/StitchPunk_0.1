@@ -1143,6 +1143,27 @@ public static class ConstGameData
         public const float TRADE_ORDER_POLE_HEIGHT_METRES = 3f;
     }
 
+    public static class Sound
+    {
+        // SoundMixRules.ListeningPoint: the follow camera sits about 19 m from the player, so this far along its view is about where they
+        // stand. Zoomed out the point hangs in the air, and the ground goes quiet by itself.
+        public const float LISTENING_POINT_IN_FRONT_OF_CAMERA_METRES = 20f;
+        // AudioManager: far enough that Unity never adds its own distance falloff to ours
+        public const float UNITY_ROLLOFF_STARTS_AT_METRES = 10000f;
+
+        // UnitSoundCueSystem
+        public const float FOOTSTEP_STRIDE_METRES = 0.8f;
+        public const float SLOWEST_FOOTSTEPS_PER_SECOND = 1.6f;
+        public const float FASTEST_FOOTSTEPS_PER_SECOND = 3.6f;
+        public const float UNDEAD_FOOTSTEP_PITCH = 0.85f;
+        public const float SECONDS_BETWEEN_GATHER_STROKES = 0.67f; // three strokes to the player's two-second harvest
+        public const float SHORTEST_SECONDS_BETWEEN_GROANS = 12f;
+        public const float LONGEST_SECONDS_BETWEEN_GROANS = 26f;
+
+        // HitFeedbackSystem
+        public const float UNDEAD_DEATH_PITCH = 0.75f;
+    }
+
     public static class Menus
     {
         // PauseMenuController

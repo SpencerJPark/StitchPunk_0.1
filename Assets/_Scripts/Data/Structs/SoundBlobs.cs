@@ -17,6 +17,8 @@ public struct SoundBlob
     public float     maxDistance;
     public int       maxConcurrent;
     public float     dedupWindow;
+    public bool      heardEverywhere;
+    public float     longestVariationSeconds;  // how long a one-shot counts against maxConcurrent
 }
 
 public struct SoundLibraryBlob

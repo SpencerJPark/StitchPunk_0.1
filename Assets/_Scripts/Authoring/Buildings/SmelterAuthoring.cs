@@ -9,7 +9,7 @@ public class SmelterAuthoring : MonoBehaviour
     [Tooltip("Fire colour while it is not smelting. While it smelts, the fire has the art's third colour")]
     public Color coldFireColour = new Color32(58, 46, 44, 255);
 
-    [BakingVersion("stitchpunk", 2)]
+    [BakingVersion("stitchpunk", 3)]
     public class Baker : Baker<SmelterAuthoring>
     {
         public override void Bake(SmelterAuthoring authoring)
@@ -17,6 +17,8 @@ public class SmelterAuthoring : MonoBehaviour
             Entity entity = GetEntity(TransformUsageFlags.Dynamic);
             AddComponent(entity, new Smelter());
             AddComponent<KeepWhenEmptied>(entity);
+            AddComponent(entity, new LoopingSound { type = SoundType.FireCrackle, volumeMul = 1f, pitchMul = 1f });
+            SetComponentEnabled<LoopingSound>(entity, false);
 
             ShapeSetRendererAuthoring art = GetComponentInChildren<ShapeSetRendererAuthoring>();
             if (art == null || !art.ownColours) return;

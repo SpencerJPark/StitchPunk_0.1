@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2785113ef436443088d15b2939ebbb9e, type: 3}
+  m_Name: Hurt
+  m_EditorClassIdentifier: StitchPunk.Data::SoundSO
+  type: 4
+  bus: 0
+  clipVariations:
+  - {fileID: 8300000, guid: 9105fb937f9fd68bf476dddbd0a0c4a7, type: 3}
+  - {fileID: 8300000, guid: 66386dad9338f8078ee7e9727870666a, type: 3}
+  - {fileID: 8300000, guid: 26af6a2a1423a3565c170275f4cb6c59, type: 3}
+  volumeRange: {x: 0.65, y: 0.75}
+  pitchRange: {x: 0.95, y: 1.05}
+  loop: 0
+  priority: 200
+  heardEverywhere: 0
+  minDistance: 15
+  maxDistance: 60
+  maxConcurrent: 1
+  dedupWindow: 0.2

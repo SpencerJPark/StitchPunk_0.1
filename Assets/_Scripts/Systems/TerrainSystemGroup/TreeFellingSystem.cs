@@ -33,6 +33,7 @@ public partial struct TreeFellingSystem : ISystem
     {
         float deltaTime = SystemAPI.Time.DeltaTime;
         NativeList<LogSpawnRequest> logSpawnRequests = new NativeList<LogSpawnRequest>(Allocator.Temp);
+        EntityCommandBuffer soundCommandBuffer = new EntityCommandBuffer(Allocator.Temp);
 
         foreach ((RefRW<TreeFelling> treeFelling, RefRO<ResourceNode> resourceNode, RefRO<LocalToWorld> treeLocalToWorld)
                  in SystemAPI.Query<RefRW<TreeFelling>, RefRO<ResourceNode>, RefRO<LocalToWorld>>())
@@ -50,6 +51,8 @@ public partial struct TreeFellingSystem : ISystem
                     break;
 
                 case TreeFellingPhase.Toppling:
+                    if (felling.toppleElapsedSeconds <= 0f)
+                        SoundUtil.Play(ref soundCommandBuffer, SoundType.TreeFall, treeLocalToWorld.ValueRO.Position);
                     felling.toppleElapsedSeconds += deltaTime;
                     if (felling.toppleElapsedSeconds < ConstGameData.Gathering.TREE_TOPPLE_SECONDS)
                         break;
@@ -77,6 +80,8 @@ public partial struct TreeFellingSystem : ISystem
             }
         }
 
+        soundCommandBuffer.Playback(state.EntityManager);
+        soundCommandBuffer.Dispose();
         for (int requestIndex = 0; requestIndex < logSpawnRequests.Length; requestIndex++)
             SpawnLogs(ref state, logSpawnRequests[requestIndex]);
         logSpawnRequests.Dispose();

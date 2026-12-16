@@ -1,4 +1,5 @@
 ﻿using Unity.Burst;
+using Unity.Collections;
 using Unity.Entities;
 
 [BurstCompile]
@@ -17,6 +18,7 @@ public partial struct PlayerReviverSystem : ISystem
     {
         ComponentLookup<ResourceLedgerLink> resourceLedgerLinkLookup = SystemAPI.GetComponentLookup<ResourceLedgerLink>(true);
         ComponentLookup<ResourceShortfall> resourceShortfallLookup = SystemAPI.GetComponentLookup<ResourceShortfall>();
+        EntityCommandBuffer soundCommandBuffer = new EntityCommandBuffer(Allocator.Temp);
 
         foreach ((EnabledRefRW<OnPlayerReviverEquip> onPlayerReviverEquipEnabled,
                   RefRO<Target> target,
@@ -49,12 +51,18 @@ public partial struct PlayerReviverSystem : ISystem
                         SystemAPI.Time.ElapsedTime, ref resourceShortfallLookup.GetRefRW(ledgerHolder).ValueRW,
                         resourceShortfallLookup.GetEnabledRefRW<ResourceShortfall>(ledgerHolder));
                     if (paid)
+                    {
                         SystemAPI.SetComponentEnabled<ReviveRequest>(targetEntity, true);
+                        SoundUtil.PlayOn(ref soundCommandBuffer, SoundType.ReviveZombie, targetEntity);
+                    }
                 }
             }
 
             onPlayerReviverEquipEnabled.ValueRW = false;
         }
+
+        soundCommandBuffer.Playback(state.EntityManager);
+        soundCommandBuffer.Dispose();
     }
 
     // Field revives are humans only (CL-D4): the corpse must convert into a DIFFERENT unit. No becomesUnitType

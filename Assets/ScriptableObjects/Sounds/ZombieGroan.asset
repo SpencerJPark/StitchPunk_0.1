@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2785113ef436443088d15b2939ebbb9e, type: 3}
+  m_Name: ZombieGroan
+  m_EditorClassIdentifier: StitchPunk.Data::SoundSO
+  type: 24
+  bus: 0
+  clipVariations:
+  - {fileID: 8300000, guid: 622220ff490d87b1dd771f41e28e0add, type: 3}
+  - {fileID: 8300000, guid: 3ed78e46f470d9d1558920187afe0b70, type: 3}
+  - {fileID: 8300000, guid: e00c382f29de1f77e84f7a77a2b3c712, type: 3}
+  - {fileID: 8300000, guid: 54cad000623ae9af560bad66d1666e84, type: 3}
+  - {fileID: 8300000, guid: 9d593f9d9b4d5c475cd19267f88b990f, type: 3}
+  - {fileID: 8300000, guid: ec80e6e6f32e9ad2b361e8fb557f79ac, type: 3}
+  volumeRange: {x: 0.28, y: 0.4}
+  pitchRange: {x: 0.88, y: 1.12}
+  loop: 0
+  priority: 60
+  heardEverywhere: 0
+  minDistance: 6
+  maxDistance: 28
+  maxConcurrent: 2
+  dedupWindow: 1.2

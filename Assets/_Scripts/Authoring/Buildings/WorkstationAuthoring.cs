@@ -51,7 +51,7 @@ public class WorkstationAuthoring : MonoBehaviour
         public float buildSeconds;
     }
 
-    [BakingVersion("stitchpunk", 6)]
+    [BakingVersion("stitchpunk", 7)]
     public class Baker : Baker<WorkstationAuthoring>
     {
         public override void Bake(WorkstationAuthoring authoring)
@@ -85,6 +85,8 @@ public class WorkstationAuthoring : MonoBehaviour
                 electricityPerWood = authoring.electricityPerWood,
                 burnTimer = 0f,
             });
+            AddComponent(entity, new LoopingSound { type = SoundType.FireCrackle, volumeMul = 0.8f, pitchMul = 0.85f });
+            SetComponentEnabled<LoopingSound>(entity, false);
             AddComponent(entity, new WorkstationRecipes
             {
                 revivalRoundScrapCost = authoring.revivalRoundScrapCost,

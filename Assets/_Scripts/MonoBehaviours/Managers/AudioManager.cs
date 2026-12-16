@@ -91,7 +91,11 @@ public class AudioManager : PersistentSingleton<AudioManager>
             AudioSource source = go.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.spatialBlend = 1f; // 3D
+            // VoiceSelectionSystem already put distance into the volume, measured from what the camera looks at. Unity only pans.
             source.rolloffMode = AudioRolloffMode.Linear;
+            source.minDistance = ConstGameData.Sound.UNITY_ROLLOFF_STARTS_AT_METRES;
+            source.maxDistance = ConstGameData.Sound.UNITY_ROLLOFF_STARTS_AT_METRES * 2f;
+            source.dopplerLevel = 0f; // the camera swinging past would bend every pitch
             _pool.Add(source);
         }
     }
@@ -145,7 +149,7 @@ public class AudioManager : PersistentSingleton<AudioManager>
         return true;
     }
 
-    // Publishes the camera's ground point and view radius so ECS culling/WorldMood agree with what the player sees.
+    // Publishes the listening point, and the camera's ground point and view radius so ECS culling/WorldMood agree with what the player sees.
     private void WriteListenerAndView()
     {
         Camera cam = Camera.main;
@@ -155,7 +159,7 @@ public class AudioManager : PersistentSingleton<AudioManager>
         float3 ground = new float3(camPos.x, 0f, camPos.z);
 
         if (_listenerQuery.CalculateEntityCount() == 1)
-            _listenerQuery.SetSingleton(new ListenerPosition { value = ground });
+            _listenerQuery.SetSingleton(new ListenerPosition { value = SoundMixRules.ListeningPoint(camPos, cam.transform.forward) });
 
         if (_cameraViewQuery.CalculateEntityCount() == 1)
             _cameraViewQuery.SetSingleton(new CameraView { center = ground, viewRadius = ComputeGroundViewRadius(cam, ground) });
@@ -295,7 +299,7 @@ public class AudioManager : PersistentSingleton<AudioManager>
 
         source.transform.position = voice.pos;
         source.pitch = voice.pitch;
-        source.spatialBlend = 1f;
+        source.spatialBlend = voice.heardEverywhere ? 0f : 1f;
         source.outputAudioMixerGroup = GroupFor(voice.bus);
         source.PlayOneShot(clip, Mathf.Clamp01(voice.volume));
     }
@@ -317,14 +321,20 @@ public class AudioManager : PersistentSingleton<AudioManager>
         source.transform.position = voice.pos;
         source.pitch = voice.pitch;
         source.volume = Mathf.Clamp01(voice.volume);
-        source.spatialBlend = 1f;
+        source.spatialBlend = voice.heardEverywhere ? 0f : 1f;
         source.outputAudioMixerGroup = GroupFor(voice.bus);
         if (!source.isPlaying) source.Play();
     }
 
-    // Round-robins the pool for a one-shot voice, skipping sources currently held by a loop.
+    // A silent source first: reusing one that still plays would move and re-pitch the sound already on it.
     private AudioSource GetOneShotSource()
     {
+        for (int i = 0; i < _pool.Count; i++)
+        {
+            _oneShotCursor = (_oneShotCursor + 1) % _pool.Count;
+            AudioSource candidate = _pool[_oneShotCursor];
+            if (!candidate.isPlaying && !IsLoopHeld(candidate)) return candidate;
+        }
         for (int i = 0; i < _pool.Count; i++)
         {
             _oneShotCursor = (_oneShotCursor + 1) % _pool.Count;

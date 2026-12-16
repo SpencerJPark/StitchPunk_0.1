@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2785113ef436443088d15b2939ebbb9e, type: 3}
+  m_Name: GunshotRifle
+  m_EditorClassIdentifier: StitchPunk.Data::SoundSO
+  type: 17
+  bus: 0
+  clipVariations:
+  - {fileID: 8300000, guid: fb948c6bb55366e0921ee40dd6be5b01, type: 3}
+  - {fileID: 8300000, guid: d0cf6b4bab5c40bb0092e73a75aef346, type: 3}
+  volumeRange: {x: 0.8, y: 0.9}
+  pitchRange: {x: 0.96, y: 1.05}
+  loop: 0
+  priority: 212
+  heardEverywhere: 0
+  minDistance: 12
+  maxDistance: 110
+  maxConcurrent: 4
+  dedupWindow: 0.05

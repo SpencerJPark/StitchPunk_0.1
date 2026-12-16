@@ -128,6 +128,13 @@ public partial struct HitFeedbackSystem : ISystem
             {
                 SoundUtil.PlayOn(ref entityCommandBuffer, SoundType.Hurt, victim);
             }
+            else if (witnessEvent.wasLethal && state.EntityManager.HasComponent<Unit>(victim) && !state.EntityManager.HasComponent<Animal>(victim))
+            {
+                // The player's own death sound is PlayerDeathSystem's.
+                bool victimIsUndead = state.EntityManager.HasComponent<Undead>(victim) && state.EntityManager.IsComponentEnabled<Undead>(victim);
+                SoundUtil.PlayOn(ref entityCommandBuffer, SoundType.Death, victim, 1f,
+                    victimIsUndead ? ConstGameData.Sound.UNDEAD_DEATH_PITCH : 1f);
+            }
         }
 
         state.EntityManager.SetComponentData(cameraShakeEntity, new CameraShake { trauma = cameraTrauma });

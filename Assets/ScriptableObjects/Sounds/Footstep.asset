@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2785113ef436443088d15b2939ebbb9e, type: 3}
+  m_Name: Footstep
+  m_EditorClassIdentifier: StitchPunk.Data::SoundSO
+  type: 1
+  bus: 0
+  clipVariations:
+  - {fileID: 8300000, guid: a6de25ed6022aa1a07888f712359712b, type: 3}
+  - {fileID: 8300000, guid: eb23d2be73b1402b45dcd5faa957d302, type: 3}
+  - {fileID: 8300000, guid: 1c0074cedb2bb707bbc688b7542de2c8, type: 3}
+  - {fileID: 8300000, guid: 2cde83642443a790ae0693622f4e1bd1, type: 3}
+  - {fileID: 8300000, guid: bc54a627c2bd28d19551b8708f51e86a, type: 3}
+  volumeRange: {x: 0.16, y: 0.24}
+  pitchRange: {x: 0.92, y: 1.1}
+  loop: 0
+  priority: 40
+  heardEverywhere: 0
+  minDistance: 5
+  maxDistance: 24
+  maxConcurrent: 5
+  dedupWindow: 0.07

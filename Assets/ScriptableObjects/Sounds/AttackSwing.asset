@@ -15,12 +15,15 @@ MonoBehaviour:
   type: 2
   bus: 0
   clipVariations:
-  - {fileID: 8300000, guid: 61b5aab3da409f7408057e548e40cf13, type: 3}
-  volumeRange: {x: 1, y: 1}
-  pitchRange: {x: 1, y: 1}
+  - {fileID: 8300000, guid: 7b64c608c9eb5d07fb21d82abb6e1410, type: 3}
+  - {fileID: 8300000, guid: d7e10e97e3e68143f125f2385a2e19e2, type: 3}
+  - {fileID: 8300000, guid: e9f430f807161749eeca29e1e00b6ee8, type: 3}
+  volumeRange: {x: 0.4, y: 0.5}
+  pitchRange: {x: 0.92, y: 1.1}
   loop: 0
-  priority: 128
-  minDistance: 1
-  maxDistance: 200
-  maxConcurrent: 8
+  priority: 110
+  heardEverywhere: 0
+  minDistance: 8
+  maxDistance: 35
+  maxConcurrent: 4
   dedupWindow: 0.05

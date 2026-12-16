@@ -80,6 +80,7 @@ public partial struct WorkstationSummonSpawnSystem : ISystem
 
                 Entity newBody = ecb.Instantiate(bodyPrefab);
                 ecb.SetComponent(newBody, LocalTransform.FromPosition(pendingSpawn.position));
+                SoundUtil.Play(ref ecb, SoundType.SummonReady, pendingSpawn.position);
                 ecb.AddComponent(newBody, new PoolOwner { unitType = pendingSpawn.unitType });
                 ecb.SetComponentEnabled<NewlySpawned>(newBody, true);
                 ecb.SetComponentEnabled<ActionRequest>(newBody, true);

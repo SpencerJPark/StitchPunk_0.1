@@ -107,6 +107,10 @@ public partial struct PlayerGunEquipReloadSystem : ISystem
         {
             SystemAPI.SetComponent(playerEntity, new PlayerReload { gun = equippedGun, remaining = reloadSeconds });
             SystemAPI.SetComponentEnabled<PlayerReload>(playerEntity, true);
+            EntityCommandBuffer reloadSoundCommandBuffer = SystemAPI
+                .GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>()
+                .CreateCommandBuffer(state.WorldUnmanaged);
+            SoundUtil.PlayOn(ref reloadSoundCommandBuffer, SoundType.Reload, playerEntity);
             return;
         }
 

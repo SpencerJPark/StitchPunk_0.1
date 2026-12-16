@@ -5,7 +5,8 @@ using Unity.Mathematics;
 using Unity.Transforms;
 
 // The "mix" step: gathers every one-shot PlaySound + enabled LoopingSound this frame, scores each by
-// priority + distance to the listener, applies a per-type maxConcurrent cap, and writes the top ≤N
+// priority + distance to the listener, applies the per-type dedupWindow and maxConcurrent cap (both remembered across frames,
+// so an army's footsteps stay a patter and not a roar), and writes the top ≤N
 // into the ResolvedVoices singleton the AudioManager reads each LateUpdate. One-shots are destroyed
 // after collection (the LogMessage lifecycle); loops persist as components.
 //
@@ -18,6 +19,8 @@ public partial struct VoiceSelectionSystem : ISystem
     private ComponentLookup<LocalTransform> _transformLookup;
     private EntityQuery _playSoundQuery;
     private Entity _singleton;
+    private NativeArray<double> _lastOneShotStartSeconds; // by SoundType
+    private NativeList<SoundingOneShot> _soundingOneShots;
 
     public void OnCreate(ref SystemState state)
     {
@@ -25,6 +28,11 @@ public partial struct VoiceSelectionSystem : ISystem
 
         _transformLookup = state.GetComponentLookup<LocalTransform>(true);
         _playSoundQuery  = state.GetEntityQuery(ComponentType.ReadOnly<PlaySound>());
+
+        _lastOneShotStartSeconds = new NativeArray<double>(BlobLibraryUtils.EnumCount<SoundType>(), Allocator.Persistent);
+        for (int typeIndex = 0; typeIndex < _lastOneShotStartSeconds.Length; typeIndex++)
+            _lastOneShotStartSeconds[typeIndex] = double.NegativeInfinity;
+        _soundingOneShots = new NativeList<SoundingOneShot>(64, Allocator.Persistent);
 
         _singleton = state.EntityManager.CreateEntity();
         state.EntityManager.AddComponentData(_singleton, new ResolvedVoices
@@ -38,6 +46,8 @@ public partial struct VoiceSelectionSystem : ISystem
 
     public void OnDestroy(ref SystemState state)
     {
+        if (_lastOneShotStartSeconds.IsCreated) _lastOneShotStartSeconds.Dispose();
+        if (_soundingOneShots.IsCreated) _soundingOneShots.Dispose();
         if (SystemAPI.HasComponent<ResolvedVoices>(_singleton))
         {
             ResolvedVoices resolved = state.EntityManager.GetComponentData<ResolvedVoices>(_singleton);
@@ -82,7 +92,7 @@ public partial struct VoiceSelectionSystem : ISystem
             if (ps.followSource && _transformLookup.HasComponent(ps.source))
                 pos = _transformLookup[ps.source].Position;
 
-            float dist = math.distance(pos, listenerPos);
+            float dist = blob.heardEverywhere ? 0f : math.distance(pos, listenerPos);
             if (dist > blob.maxDistance) continue;
 
             candidates.Add(new Candidate
@@ -94,10 +104,12 @@ public partial struct VoiceSelectionSystem : ISystem
                     pos            = pos,
                     source         = ps.source,
                     followSource   = ps.followSource,
-                    volume         = rng.NextFloat(blob.volumeMin, blob.volumeMax) * ps.volumeMul,
+                    volume         = rng.NextFloat(blob.volumeMin, blob.volumeMax) * ps.volumeMul
+                                     * SoundMixRules.DistanceVolume(dist, blob.minDistance, blob.maxDistance),
                     pitch          = rng.NextFloat(blob.pitchMin, blob.pitchMax) * ps.pitchMul,
                     loop           = false,
                     bus            = ps.hasBusOverride ? ps.busOverride : blob.bus,
+                    heardEverywhere = blob.heardEverywhere,
                     stableVoiceKey = 0,
                 },
                 score         = Score(blob.priority, dist, blob.maxDistance, false),
@@ -115,7 +127,7 @@ public partial struct VoiceSelectionSystem : ISystem
             ref readonly SoundBlob blob = ref lib.sounds[index];
 
             float3 pos = xformRO.ValueRO.Position;
-            float dist = math.distance(pos, listenerPos);
+            float dist = blob.heardEverywhere ? 0f : math.distance(pos, listenerPos);
             if (dist > blob.maxDistance) continue; // virtualize out-of-range loops
 
             candidates.Add(new Candidate
@@ -127,10 +139,12 @@ public partial struct VoiceSelectionSystem : ISystem
                     pos            = pos,
                     source         = entity,
                     followSource   = true,
-                    volume         = (blob.volumeMin + blob.volumeMax) * 0.5f * loop.volumeMul,
+                    volume         = (blob.volumeMin + blob.volumeMax) * 0.5f * loop.volumeMul
+                                     * SoundMixRules.DistanceVolume(dist, blob.minDistance, blob.maxDistance),
                     pitch          = (blob.pitchMin + blob.pitchMax) * 0.5f * loop.pitchMul,
                     loop           = true,
                     bus            = blob.bus,
+                    heardEverywhere = blob.heardEverywhere,
                     stableVoiceKey = entity.Index,
                 },
                 score         = Score(blob.priority, dist, blob.maxDistance, true),
@@ -144,7 +158,15 @@ public partial struct VoiceSelectionSystem : ISystem
         ResolvedVoices resolved = SystemAPI.GetSingletonRW<ResolvedVoices>().ValueRW;
         resolved.voices.Clear();
 
-        NativeArray<int> perTypeCount = new NativeArray<int>(lib.sounds.Length, Allocator.Temp);
+        double now = SystemAPI.Time.ElapsedTime;
+        NativeArray<int> perTypeCount = new NativeArray<int>(_lastOneShotStartSeconds.Length, Allocator.Temp);
+        for (int soundingIndex = _soundingOneShots.Length - 1; soundingIndex >= 0; soundingIndex--)
+        {
+            SoundingOneShot sounding = _soundingOneShots[soundingIndex];
+            if (sounding.endsAtSeconds <= now) _soundingOneShots.RemoveAtSwapBack(soundingIndex);
+            else perTypeCount[sounding.typeIndex]++;
+        }
+
         for (int i = 0; i < candidates.Length; i++)
         {
             if (resolved.voices.Length >= ConstGameData.Population.VOICE_POOL_SIZE) break;
@@ -152,6 +174,13 @@ public partial struct VoiceSelectionSystem : ISystem
             Candidate candidate = candidates[i];
             int typeIndex = (int)candidate.voice.type;
             if (perTypeCount[typeIndex] >= candidate.maxConcurrent) continue;
+            if (!candidate.voice.loop)
+            {
+                ref readonly SoundBlob blob = ref lib.sounds[typeIndex];
+                if (now - _lastOneShotStartSeconds[typeIndex] < blob.dedupWindow) continue;
+                _lastOneShotStartSeconds[typeIndex] = now;
+                _soundingOneShots.Add(new SoundingOneShot { typeIndex = typeIndex, endsAtSeconds = now + blob.longestVariationSeconds });
+            }
 
             perTypeCount[typeIndex]++;
             resolved.voices.Add(candidate.voice);
@@ -172,6 +201,12 @@ public partial struct VoiceSelectionSystem : ISystem
         float score = priority - distNorm * 256f;
         if (loop) score += 0.5f;
         return score;
+    }
+
+    private struct SoundingOneShot
+    {
+        public int    typeIndex;
+        public double endsAtSeconds;
     }
 
     private struct Candidate

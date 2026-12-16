@@ -58,6 +58,7 @@ public partial struct AiShootSystem : ISystem
             ? entityManager.GetBuffer<ItemProjectilePrefab>(itemLibraryEntity, true).ToNativeArray(Allocator.Temp)
             : new NativeArray<ItemProjectilePrefab>(0, Allocator.Temp);
 
+        EntityCommandBuffer soundCommandBuffer = new EntityCommandBuffer(Allocator.Temp);
         for (int shotIndex = 0; shotIndex < pendingShots.Length; shotIndex++)
         {
             PendingShot pendingShot = pendingShots[shotIndex];
@@ -100,6 +101,7 @@ public partial struct AiShootSystem : ISystem
             float lifetimeSeconds = ConstGameData.Combat.PROJECTILE_LIFETIME_RANGE_MULTIPLIER * maximumRange / projectileSpeed;
             ProjectileSpawnUtil.SpawnProjectile(entityManager, projectilePrefab, muzzlePosition, flightDirection,
                 projectileSpeed, unitEntity, gunBlob.weaponAttack, lifetimeSeconds);
+            SoundUtil.Play(ref soundCommandBuffer, GunshotOf((ItemType)itemIndex), muzzlePosition);
 
             if (entityManager.HasComponent<TacticsCooldown>(unitEntity))
             {
@@ -109,7 +111,15 @@ public partial struct AiShootSystem : ISystem
             }
         }
 
+        soundCommandBuffer.Playback(entityManager);
+        soundCommandBuffer.Dispose();
         projectilePrefabs.Dispose();
         pendingShots.Dispose();
+    }
+
+    private static SoundType GunshotOf(ItemType gun)
+    {
+        if (gun == ItemType.Rifle) return SoundType.GunshotRifle;
+        return gun == ItemType.Blunderbuss ? SoundType.GunshotBlunderbuss : SoundType.GunshotPistol;
     }
 }

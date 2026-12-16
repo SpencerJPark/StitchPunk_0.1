@@ -21,12 +21,14 @@ public class SoundSO : ScriptableObject
     [Range(0, 255)]
     [Tooltip("Higher = harder to steal when the voice pool is full.")]
     public int priority = 128;
-    [Tooltip("3D rolloff near distance.")]
+    [Tooltip("Plays at full volume wherever it happens, from no direction. For warnings and interface sounds.")]
+    public bool heardEverywhere;
+    [Tooltip("Full volume within this many metres of what the camera looks at.")]
     public float minDistance = 1f;
-    [Tooltip("3D rolloff far distance — widen for god-mode-audible sounds.")]
+    [Tooltip("Silent from this many metres of what the camera looks at.")]
     public float maxDistance = 30f;
-    [Tooltip("Cap on simultaneous instances of this type.")]
+    [Tooltip("Most of this type sounding at once, counting ones still playing from earlier frames.")]
     public int maxConcurrent = 8;
-    [Tooltip("Seconds; same-type emits inside this window collapse into one.")]
+    [Tooltip("Seconds; after one of this type starts, others are dropped until this has passed.")]
     public float dedupWindow = 0.05f;
 }

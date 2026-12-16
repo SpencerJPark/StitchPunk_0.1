@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Entities;
 
-[BakingVersion("stitchpunk", 1)]
+[BakingVersion("stitchpunk", 2)]
 [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
 [UpdateInGroup(typeof(PostBakingSystemGroup))]
 public partial struct SoundLibraryBakingSystem : ISystem
@@ -86,5 +86,18 @@ public partial struct SoundLibraryBakingSystem : ISystem
         maxDistance    = so.maxDistance,
         maxConcurrent  = so.maxConcurrent,
         dedupWindow    = so.dedupWindow,
+        heardEverywhere = so.heardEverywhere,
+        longestVariationSeconds = LongestClipSeconds(so),
     };
+
+    static float LongestClipSeconds(SoundSO so)
+    {
+        float longestSeconds = 0f;
+        if (so.clipVariations == null) return longestSeconds;
+        foreach (UnityEngine.AudioClip clip in so.clipVariations)
+        {
+            if (clip != null) longestSeconds = UnityEngine.Mathf.Max(longestSeconds, clip.length);
+        }
+        return longestSeconds;
+    }
 }
