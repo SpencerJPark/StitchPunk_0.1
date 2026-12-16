@@ -74,9 +74,9 @@ A saved minion in charge carries the counter's spot id, so it is still in charge
 | `ShopServiceSystem` ✅ | `TradeSystemGroup` | who is serving at each counter; a keeper's goods and purse go back to full at opening time; an absent keeper is sent to their post |
 | `PlayerShopSystem` ✅ | `TradeSystemGroup` | take over, put up for sale, take back, empty the till, leave a zombie in charge |
 | `ShopSalesSystem` ✅ | `TradeSystemGroup` | SH-D5 for the player's shops |
-| `ShopCustomerSystem` | `CrowdLifeSystemGroup` | SH-D6 |
+| `ShopSalesSystem` ✅ (no system of its own) | `TradeSystemGroup` | SH-D6 |
 | `ShopTradeSystem` ✅ | `TradeSystemGroup` | buy and sell |
-| `DialogueShopSystem` | `DialogueSystemGroup` | `DialogueIds.Events.OpenShop`: opens the speaker's `ShopLink` counter once the conversation ends |
+| `DialogueShopSystem` ✅ | `DialogueSystemGroup` | `DialogueIds.Events.OpenShop`: opens the speaker's `ShopLink` counter once the conversation ends |
 | `MinionShopWorkSystem` ✅ | `MinionActionSelectionSystemGroup` | walks the assigned minion to its place and keeps it there |
 
 `ShopTalkSystem` also looks at counters. Rules that can be tested alone go in `Utils/Economy/ShopRules.cs` (customers due, what they buy, price check) and `Utils/PersonNames.cs`. Numbers go in `ConstGameData.Shops`.
