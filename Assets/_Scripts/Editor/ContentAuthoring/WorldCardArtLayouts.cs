@@ -44,7 +44,7 @@ public static class WorldCardArtLayouts
     public static readonly string[] SliceNames =
     {
         "Boards", "Logs", "LogTop", "OreTop", "ScrapTop", "Lumps", "FurnaceFront", "FurnaceSide", "FurnaceTop",
-        "Stone", "Cart", "Chest", "Grave", "Battery", "Spare1", "Spare2",
+        "Stone", "Cart", "Chest", "Grave", "Battery", "Sack", "Spare2",
     };
 
     private const string BuildingFolder = "Assets/Prefabs/Buildings/";
@@ -124,6 +124,7 @@ public static class WorldCardArtLayouts
         AddRectangleCut(cuts, "Battery", "Side", 0.02f, 0.02f, 0.92f, 1.22f);
         AddRectangleCut(cuts, "Battery", "Top", 1f, 0.02f, 1.9f, 0.92f);
         AddRectangleCut(cuts, "Battery", "Terminal", 0.99f, 1.01f, 1.21f, 1.33f);
+        AddSackCuts(cuts);
         return cuts;
     }
 
@@ -248,6 +249,8 @@ public static class WorldCardArtLayouts
         List<WorldCardPlacement> log = AddShape(shapes, "Log");
         AddLog(log, 0.25f, 0.825f);
 
+        AddBodySack(AddShape(shapes, "BodySack"));
+
         List<WorldCardPlacement> battery = AddShape(shapes, "Battery");
         AddFourWalls(battery, "Side", "Battery/Side", "Battery/Side", 0.45f, 0.45f, 0f, 0f, Vector2.one, Vector2.one);
         AddLid(battery, "Lid", "Battery/Top", 0.45f, 1.2f, Vector2.one);
@@ -303,6 +306,7 @@ public static class WorldCardArtLayouts
             MakePrefab(PropFolder + "BanditLootCrate", "Art", "BanditLootCrate", new Color32(96, 66, 46, 255), new Color32(150, 52, 44, 255), new Color32(60, 58, 62, 255)),
             MakePrefab(PropFolder + "BanditStrongbox", "Art", "BanditStrongbox", new Color32(92, 98, 110, 255), new Color32(58, 62, 72, 255), new Color32(214, 176, 84, 255)),
             MakePrefab(PropFolder + "Log", "Art", "Log", new Color32(118, 78, 44, 255), new Color32(206, 160, 104, 255), new Color32(84, 56, 36, 255)),
+            MakePrefab(PropFolder + "BodySack", "Art", "BodySack", new Color32(178, 146, 98, 255), new Color32(128, 88, 62, 255), new Color32(220, 200, 156, 255)),
         };
     }
 
@@ -659,5 +663,73 @@ public static class WorldCardArtLayouts
         Vector2 endStretch = Vector2.one * (radius / DrawnRadius);
         AddCard(cards, "End front", "Logs/End", new Vector3(0f, centreHeight, -halfLength), new Vector3(0f, 0f, 30f), endStretch);
         AddCard(cards, "End back", "Logs/End", new Vector3(0f, centreHeight, halfLength), new Vector3(0f, 180f, 30f), endStretch);
+    }
+
+    // The sack from its foot to the frayed end past the rope: how far along z each ring is, and how wide. Drawn by Tools/world_card_art/draw_body_sack.py.
+    private static readonly string[] SackSectionNames = { "Foot", "Body", "Shoulder", "Ruffle" };
+    private static readonly float[] SackRingDepths = { -0.85f, -0.6f, 0.4f, 0.7f, 0.85f };
+    private static readonly float[] SackRingRadii = { 0.17f, 0.29f, 0.29f, 0.07f, 0.16f };
+    private const int SackStripCount = 3;
+    private const float SackStripSpacing = 0.5f;
+    private const float SackStripFoot = 0.05f;
+    // A six-sided ring's flat side is this much closer to the middle than its corners.
+    private const float SixSidedFlatness = 0.8660254f;
+
+    private static float SackSectionLength(int sectionIndex)
+    {
+        return new Vector2(
+            SackRingDepths[sectionIndex + 1] - SackRingDepths[sectionIndex],
+            (SackRingRadii[sectionIndex + 1] - SackRingRadii[sectionIndex]) * SixSidedFlatness).magnitude;
+    }
+
+    private static void AddSackCuts(List<WorldCardCut> cuts)
+    {
+        for (int stripIndex = 0; stripIndex < SackStripCount; stripIndex++)
+        {
+            float centre = (stripIndex + 0.5f) * SackStripSpacing;
+            float foot = SackStripFoot;
+            for (int sectionIndex = 0; sectionIndex < SackSectionNames.Length; sectionIndex++)
+            {
+                float top = foot + SackSectionLength(sectionIndex);
+                float halfFootWidth = SackRingRadii[sectionIndex] * 0.5f;
+                float halfTopWidth = SackRingRadii[sectionIndex + 1] * 0.5f;
+                AddCut(cuts, "Sack", SackSectionNames[sectionIndex] + (stripIndex + 1), new Vector2(centre, foot),
+                    new Vector2(centre - halfFootWidth, foot), new Vector2(centre + halfFootWidth, foot),
+                    new Vector2(centre + halfTopWidth, top), new Vector2(centre - halfTopWidth, top));
+                foot = top;
+            }
+        }
+
+        AddCut(cuts, "Sack", "End", new Vector2(1.71f, 0.3f), RegularPolygon(new Vector2(1.71f, 0.3f), SackRingRadii[0], 6));
+    }
+
+    // Lying along z, flat side down, with the bottom side left out.
+    private static void AddBodySack(List<WorldCardPlacement> cards)
+    {
+        float centreHeight = SackRingRadii[1] * SixSidedFlatness;
+        for (int sideIndex = 1; sideIndex < 6; sideIndex++)
+        {
+            float sideAngle = (-90f + sideIndex * 60f) * Mathf.Deg2Rad;
+            Vector3 outward = new Vector3(Mathf.Cos(sideAngle), Mathf.Sin(sideAngle), 0f);
+            // The patched strip is the middle one, so it lands on both upper sides.
+            string stripName = (sideIndex % SackStripCount + 1).ToString();
+            for (int sectionIndex = 0; sectionIndex < SackSectionNames.Length; sectionIndex++)
+            {
+                Vector3 foot = SackSidePoint(outward, centreHeight, sectionIndex);
+                Vector3 along = (SackSidePoint(outward, centreHeight, sectionIndex + 1) - foot).normalized;
+                Vector3 across = Vector3.Cross(Vector3.forward, outward);
+                Vector3 faceOut = Vector3.Cross(across, along);
+                if (Vector3.Dot(faceOut, outward) < 0f) faceOut = -faceOut;
+                AddCard(cards, SackSectionNames[sectionIndex] + " " + sideIndex, "Sack/" + SackSectionNames[sectionIndex] + stripName,
+                    foot, Quaternion.LookRotation(-faceOut, along).eulerAngles);
+            }
+        }
+
+        AddCard(cards, "End", "Sack/End", new Vector3(0f, centreHeight, SackRingDepths[0]), new Vector3(0f, 0f, 30f));
+    }
+
+    private static Vector3 SackSidePoint(Vector3 outward, float centreHeight, int ringIndex)
+    {
+        return new Vector3(0f, centreHeight, SackRingDepths[ringIndex]) + outward * (SackRingRadii[ringIndex] * SixSidedFlatness);
     }
 }

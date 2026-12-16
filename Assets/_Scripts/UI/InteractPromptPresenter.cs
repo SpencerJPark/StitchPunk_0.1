@@ -37,6 +37,7 @@ public class InteractPromptPresenter : MonoBehaviour
     private World cachedWorld;
     private EntityQuery playerQuery;
     private EntityQuery worldClockQuery;
+    private EntityQuery unitLibraryQuery;
 
     private Entity lastTargetEntity;
     private string lastVerb;
@@ -78,6 +79,7 @@ public class InteractPromptPresenter : MonoBehaviour
                 // Player only: a singleton lookup on a query holding an enableable throws every frame.
                 playerQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Player>());
                 worldClockQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<WorldClock>());
+                unitLibraryQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<UnitDataLibrary>());
                 harvestedNode = Entity.Null;
             }
             showPrompt = TickWorld(world.EntityManager);
@@ -108,6 +110,9 @@ public class InteractPromptPresenter : MonoBehaviour
             return false;
         if (entityManager.HasComponent<PlayerBuildMode>(playerEntity) && entityManager.IsComponentEnabled<PlayerBuildMode>(playerEntity))
             return false;
+        // With a body on the shoulder E only unloads it (PlayerBodyCarrySystem).
+        if (entityManager.HasComponent<PlayerBodyCarry>(playerEntity) && entityManager.IsComponentEnabled<PlayerBodyCarry>(playerEntity))
+            return TryShowCarryPrompt(entityManager, playerEntity);
         // Before the target: ShopTalkSystem takes the press first, so this is what E will do.
         if (TryShowTalkPrompt(entityManager, playerEntity))
             return true;
@@ -119,6 +124,12 @@ public class InteractPromptPresenter : MonoBehaviour
             return false;
         if (entityManager.HasComponent<CampLootLocked>(targetEntity))
             return false;
+
+        if (BodySackRules.CanBeBagged(entityManager, targetEntity))
+        {
+            ShowBodyPrompt(entityManager, playerEntity, targetEntity);
+            return PlaceBoxAbove(position, 0f);
+        }
 
         if (entityManager.HasComponent<CampStore>(targetEntity))
         {
@@ -227,6 +238,62 @@ public class InteractPromptPresenter : MonoBehaviour
         if (!someoneIsThere) DescribeCounter(entityManager, playerEntity, talkTarget.shop);
         ShowProgress(false, 0f);
         return PlaceBoxAbove(position, PersonHeadHeight);
+    }
+
+    private bool TryShowCarryPrompt(EntityManager entityManager, Entity playerEntity)
+    {
+        Entity unloadPlace = entityManager.GetComponentData<PlayerBodyCarry>(playerEntity).unloadPlace;
+        if (!EntityWorldPosition.TryGet(entityManager, playerEntity, out float3 position))
+            return false;
+
+        bool hasRoom = unloadPlace != Entity.Null && entityManager.Exists(unloadPlace)
+            && PlayerCargo.RoomFor(entityManager, BodySackRules.LedgerOf(entityManager, playerEntity, unloadPlace), ResourceType.Corpse) > 0;
+        Vector4 carryNumbers = new Vector4(hasRoom ? 1f : 0f, unloadPlace.Index, 0f, 0f);
+        if (lastTargetEntity != playerEntity || carryNumbers != lastStoreNumbers)
+        {
+            lastTargetEntity = playerEntity;
+            lastStoreNumbers = carryNumbers;
+            bool isStore = unloadPlace != Entity.Null && entityManager.HasComponent<CampStore>(unloadPlace);
+            verbLabel.text = !hasRoom ? "[G] Put down" : (isStore ? "[E] Store body" : "[E] Load body") + " \u00B7 [G] Put down";
+            detailLabel.style.display = DisplayStyle.Flex;
+            detailLabel.text = unloadPlace == Entity.Null || hasRoom ? "Carrying a body"
+                : isStore ? "This store is full" : PlayerCargo.NoRoomMessage(ResourceType.Corpse);
+        }
+        ShowProgress(false, 0f);
+        return PlaceBoxAbove(position, PersonHeadHeight);
+    }
+
+    // The choice over a dead NPC: bag it, or spend a round to raise it on the spot.
+    private void ShowBodyPrompt(EntityManager entityManager, Entity playerEntity, Entity bodyEntity)
+    {
+        int reviverSlot = 0;
+        int revivalRounds = 0;
+        if (entityManager.HasComponent<PlayerEquipmentSlots>(playerEntity)
+            && unitLibraryQuery.TryGetSingleton(out UnitDataLibrary unitLibrary)
+            && BodySackRules.CanBeRevived(entityManager, bodyEntity, in unitLibrary))
+        {
+            reviverSlot = BodySackRules.ReviverSlot(entityManager.GetComponentData<PlayerEquipmentSlots>(playerEntity));
+            DynamicBuffer<ResourceStack> stack = entityManager.GetBuffer<ResourceStack>(ResourceLedger.HolderOf(entityManager, playerEntity), true);
+            revivalRounds = ResourceLedger.Get(in stack, ResourceType.RevivalRound);
+        }
+
+        Vector4 bodyNumbers = new Vector4(reviverSlot, revivalRounds, 0f, 0f);
+        if (bodyEntity != lastTargetEntity || bodyNumbers != lastStoreNumbers)
+        {
+            lastTargetEntity = bodyEntity;
+            lastStoreNumbers = bodyNumbers;
+            verbLabel.text = "[E] Bag up" + (reviverSlot > 0 ? " \u00B7 [" + reviverSlot + "] Revive" : "");
+            detailLabel.style.display = DisplayStyle.Flex;
+            detailLabel.text = reviverSlot == 0 ? "Dead body"
+                : revivalRounds == 0 ? "Dead body \u00B7 no revival rounds"
+                : "Dead body \u00B7 " + revivalRounds + (revivalRounds == 1 ? " revival round" : " revival rounds");
+        }
+
+        bool isBagging = entityManager.HasComponent<PlayerBagging>(playerEntity) && entityManager.IsComponentEnabled<PlayerBagging>(playerEntity);
+        float bagFraction = isBagging
+            ? Mathf.Clamp01(entityManager.GetComponentData<PlayerBagging>(playerEntity).timer / ConstGameData.Gathering.BAG_BODY_SECONDS)
+            : 0f;
+        ShowProgress(isBagging, bagFraction);
     }
 
     private static string CounterName(ShopCounter counter)

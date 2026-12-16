@@ -5,7 +5,7 @@ public class UnitLibraryAuthoring : MonoBehaviour
 {
     public UnitLibrarySO unitLibrary;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class UnitLibraryBaker : Baker<UnitLibraryAuthoring>
     {
         public override void Bake(UnitLibraryAuthoring authoring)
@@ -24,6 +24,10 @@ public class UnitLibraryAuthoring : MonoBehaviour
             // and enables runtime brain-swapping).
             DynamicBuffer<UnitPrefabEntry> buffer = AddBuffer<UnitPrefabEntry>(entity);
             if (authoring.unitLibrary == null) return;
+
+            DependsOn(authoring.unitLibrary);
+            if (authoring.unitLibrary.bodySackPrefab != null)
+                AddComponent(entity, new BodySackPrefab { prefab = GetEntity(authoring.unitLibrary.bodySackPrefab, TransformUsageFlags.Dynamic) });
 
             foreach (UnitSO unitSO in authoring.unitLibrary.units)
             {

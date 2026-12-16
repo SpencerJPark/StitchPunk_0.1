@@ -66,8 +66,6 @@ public partial struct PlayerReviverSystem : ISystem
     }
 
     // Only the dead: ReviveRequestSystem skips the living, so the round would be lost and the request left waiting.
-    // Field revives are humans only (CL-D4): the corpse must convert into a DIFFERENT unit. No becomesUnitType
-    // would no-op in ReviveRequestSystem; becomesUnitType == itself is an undead form (e.g. PlayerZombie).
     private bool IsRevivable(ref SystemState state, Entity corpseEntity)
     {
         if (!SystemAPI.HasComponent<UnitData>(corpseEntity)) return false;
@@ -75,10 +73,7 @@ public partial struct PlayerReviverSystem : ISystem
 
         UnitType corpseType = SystemAPI.GetComponent<UnitData>(corpseEntity).unitType;
         BlobAssetReference<UnitLibraryBlob> unitLibrary = SystemAPI.GetSingleton<UnitDataLibrary>().library;
-        int unitIndex = unitLibrary.Value.FindByUnitType(corpseType);
-        if (unitIndex < 0) return false;
-        UnitType becomesUnitType = unitLibrary.Value.units[unitIndex].becomesUnitType;
-        return becomesUnitType != UnitType.None && becomesUnitType != corpseType;
+        return UnitReviveRules.TurnsIntoAnotherUnit(ref unitLibrary.Value, corpseType);
     }
 
     [BurstCompile]
