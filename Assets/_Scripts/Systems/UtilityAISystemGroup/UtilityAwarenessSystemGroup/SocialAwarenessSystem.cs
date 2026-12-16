@@ -15,6 +15,7 @@ using Unity.Transforms;
 public partial struct SocialAwarenessSystem : ISystem
 {
     private ComponentLookup<StateMachine>   _stateMachineLookup;
+    private ComponentLookup<Player>         _playerLookup;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -24,12 +25,14 @@ public partial struct SocialAwarenessSystem : ISystem
         state.RequireForUpdate<UnitDataLibrary>();
         state.RequireForUpdate<BrainLibrary>();
         _stateMachineLookup = state.GetComponentLookup<StateMachine>(true);
+        _playerLookup = state.GetComponentLookup<Player>(true);
     }
 
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
         _stateMachineLookup.Update(ref state);
+        _playerLookup.Update(ref state);
 
         FactionSpatialIndex spatialIndex = SystemAPI.GetSingleton<FactionSpatialIndex>();
         BlobAssetReference<UnitLibraryBlob> unitLibrary =
@@ -39,6 +42,7 @@ public partial struct SocialAwarenessSystem : ISystem
         state.Dependency = new SocialAwarenessJob
         {
             stateMachineLookup = _stateMachineLookup,
+            playerLookup       = _playerLookup,
             entriesByFactionAndCell = spatialIndex.entriesByFactionAndCell,
             unitLibrary        = unitLibrary,
             aiConfig           = brainLibrary.blob,
@@ -54,6 +58,7 @@ public partial struct SocialAwarenessSystem : ISystem
 public partial struct SocialAwarenessJob : IJobEntity
 {
     [ReadOnly] public ComponentLookup<StateMachine>            stateMachineLookup;
+    [ReadOnly] public ComponentLookup<Player>                  playerLookup;
     [ReadOnly] public NativeParallelMultiHashMap<int, FactionSpatialEntry> entriesByFactionAndCell;
     [ReadOnly] public BlobAssetReference<UnitLibraryBlob>      unitLibrary;
     [ReadOnly] public BlobAssetReference<BrainLibraryBlob>     aiConfig;
@@ -145,9 +150,15 @@ public partial struct SocialAwarenessJob : IJobEntity
             if (distSq > rangeSq || distSq >= nearestDistanceSq)
                 continue;
 
+            bool candidateHasStateMachine = stateMachineLookup.TryGetComponent(candidate.entity, out StateMachine candidateStateMachine);
+
+            // Wagons and buildings carry a faction too: a trader walked under its own wagon to chat with it.
+            if (!candidateHasStateMachine && !playerLookup.HasComponent(candidate.entity))
+                continue;
+
             // Skip partners that are already talking or fighting — SocialResponseSystem would
             // decline anyway; filtering here avoids wasted approaches.
-            if (stateMachineLookup.TryGetComponent(candidate.entity, out StateMachine candidateStateMachine)
+            if (candidateHasStateMachine
                 && (candidateStateMachine.action == ActionType.Talk || candidateStateMachine.action.IsCombatAction()))
                 continue;
 
