@@ -11,6 +11,9 @@ public struct Smelter : IComponentData
     public int oreInHopper;
     public int woodInHopper;
     public float cycleTimer;
+    // The one zombie taking scrap away (OS-D31), Entity.Null when free. scrapWithHauler goes back on the pile if its haul is cut short.
+    public Entity hauler;
+    public int scrapWithHauler;
 }
 
 // Singleton from GatheringPrefabsAuthoring. No singleton in the scene = raiders drop nothing.

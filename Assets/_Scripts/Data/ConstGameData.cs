@@ -470,6 +470,8 @@ public static class ConstGameData
         // MinionGatherSystem
         public const float GATHER_NODE_REACH_METRES = 1.6f;
         public const float GATHER_STATION_REACH_METRES = 1.8f;
+        // From the middle of the 2 x 2 m smelter, so a zombie stops at its side
+        public const float GATHER_SMELTER_REACH_METRES = 2f;
         public const float GATHER_NEXT_NODE_SEARCH_RADIUS_METRES = 15f;
         public const float GATHER_CORPSE_HARVEST_SECONDS = 1.5f;
         public const float GATHER_GOAL_MOVED_METRES = 1.0f;
@@ -515,6 +517,13 @@ public static class ConstGameData
         // Each of ore and wood
         public const int SMELTER_HOPPER_CAP = 10;
         public const int SMELTER_OUTPUT_CAP = 20;
+
+        // GatherDeliveryRules (OS-D31): zombies feed smelters this close to their caravan. Must reach the corners of the build zone.
+        public const float SMELTER_CAMP_RANGE_METRES = 30f;
+        // A delivery that finds this much scrap waiting sends that zombie off with a load of it
+        public const int SMELTER_HAUL_SCRAP_THRESHOLD = 12;
+        // Several cycles' worth, so one hauler at a time keeps ahead of the smelter over a caravan round trip
+        public const int SMELTER_HAUL_SCRAP_PER_LOAD = 6;
 
         // SalvageDropSystem (OS-D2)
         public const int SALVAGE_SCRAP_PER_RAIDER = 2;
