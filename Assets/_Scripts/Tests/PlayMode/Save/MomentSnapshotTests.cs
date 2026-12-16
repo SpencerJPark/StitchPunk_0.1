@@ -83,6 +83,23 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(123.0, liveWorld.Time.ElapsedTime);
         }
 
+        // Seen on a load: a unit asked for a path in the frame the load replaced it, and playback stopped at the destroyed body, which
+        // lives on as a shell while it has cleanup components. Every change queued after it was lost.
+        [Test]
+        public void ChangesQueuedBeforeALoadInTheSameFrame_DoNotHitTheDestroyedBodies()
+        {
+            EndSimulationEntityCommandBufferSystem endOfFrame = liveWorld.CreateSystemManaged<EndSimulationEntityCommandBufferSystem>();
+            Entity unit = entityManager.CreateEntity(typeof(MomentPersist), typeof(LocalTransform), typeof(Minion), typeof(Child));
+            byte[] snapshotBytes = MomentSnapshot.Capture(entityManager, out string layoutHash, out int referencedObjectCount);
+            PendingMomentCommit.Set(MomentSnapshot.DeserializeIntoStagingWorld(snapshotBytes), 123.0);
+            endOfFrame.CreateCommandBuffer().SetComponentEnabled<Minion>(unit, false);
+
+            liveWorld.CreateSystemManaged<MomentSnapshotCommitSystem>().Update();
+
+            Assert.DoesNotThrow(() => endOfFrame.Update());
+            Assert.AreEqual(1, CountMomentEntities());
+        }
+
         [Test]
         public void AlteredManifestTypeHashIsRejected()
         {
