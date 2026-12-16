@@ -399,8 +399,11 @@ namespace DotsAnimationToolkit.Authoring
                         vatTextures,
                         denseTargetIndexById,
                         denseTargetIndexByTagId,
-                        targetBoundsExtents);
-                    if (clipArray[denseClipIndex].shapeTracks.Length > 0)
+                        targetBoundsExtents,
+                        out bool clipKeysShapes);
+
+                    // Not read off the blob: a BlobArray's Length stays 0 until CreateBlobAssetReference.
+                    if (clipKeysShapes)
                     {
                         registryRoot.hasShapeTracks = 1;
                     }
@@ -469,7 +472,8 @@ namespace DotsAnimationToolkit.Authoring
             VatTextureSetAsset vatTextures,
             Dictionary<uint, int> denseTargetIndexById,
             Dictionary<uint, int> denseTargetIndexByTagId,
-            float3[] targetBoundsExtents)
+            float3[] targetBoundsExtents,
+            out bool clipKeysShapes)
         {
             clipBlob.clipId = clip.stableId;
 
@@ -492,12 +496,13 @@ namespace DotsAnimationToolkit.Authoring
                 BuildTransformTrackEntries(clip, rig, denseTargetIndexById, denseTargetIndexByTagId);
             List<SpriteTrackEntry> spriteTrackEntries =
                 BuildSpriteTrackEntries(clip, rig, denseTargetIndexById, denseTargetIndexByTagId);
+            List<ShapeTrackEntry> shapeTrackEntries =
+                BuildShapeTrackEntries(clip, rig, denseTargetIndexById, denseTargetIndexByTagId);
+            clipKeysShapes = shapeTrackEntries.Count > 0;
 
             FillTransformTracks(ref builder, ref clipBlob, transformTrackEntries);
             FillSpriteTracks(ref builder, ref clipBlob, spriteTrackEntries);
-            FillShapeTracks(
-                ref builder, ref clipBlob,
-                BuildShapeTrackEntries(clip, rig, denseTargetIndexById, denseTargetIndexByTagId));
+            FillShapeTracks(ref builder, ref clipBlob, shapeTrackEntries);
             FillEvents(ref builder, ref clipBlob, clip);
 
             // Pre-initialised so the short-circuited null case leaves a defined value behind.
