@@ -13,11 +13,9 @@ public static class WorldCardArtBuilder
     private const string SourceSheetPath = ArtFolder + "/WorldCards.png";
     private const string CutoutPath = ArtFolder + "/WorldCards_Cutout.asset";
     private const string ShapeSetPath = ArtFolder + "/WorldCardSet.asset";
-    private const string LitShaderPath = "Packages/com.dotsanimationtoolkit/Shaders/ToolkitShapeSetLit.shadergraph";
 
     private const int SheetColumns = 4;
     private const int SheetRows = 4;
-    private const int SourcePixelsPerOutputPixel = 2;
 
     [MenuItem("Stitch Punk/Content Authoring/World Cards/Rebuild Art")]
     private static void RebuildFromMenu()
@@ -37,7 +35,7 @@ public static class WorldCardArtBuilder
 
     public static bool Rebuild(bool resetCutsAndPoses)
     {
-        FlipbookAsset flipbook = BakeDistanceFieldSheet();
+        FlipbookAsset flipbook = PackedArtSheetBaker.BakeDistanceFieldSheet(SourceSheetPath, SheetColumns, SheetRows, WorldCardArtLayouts.SliceNames);
         if (flipbook == null) return false;
 
         CutoutAsset cutout = LoadOrBuildCutout(flipbook, resetCutsAndPoses);
@@ -54,19 +52,7 @@ public static class WorldCardArtBuilder
             }
         }
 
-        if (!ShapeSetBakeBuilder.TryBake(shapeSet, out string bakeProblem))
-        {
-            Debug.LogError("[WorldCardArt] " + bakeProblem);
-            return false;
-        }
-
-        Shader litShader = AssetDatabase.LoadAssetAtPath<Shader>(LitShaderPath);
-        if (shapeSet.material.shader != litShader)
-        {
-            shapeSet.material.shader = litShader;
-            ShapeSetMaterialBuilder.WriteBakedProperties(shapeSet);
-            AssetDatabase.SaveAssetIfDirty(shapeSet.material);
-        }
+        if (!PackedArtSheetBaker.BakeLitShapeSet(shapeSet)) return false;
 
         foreach (WorldCardPrefab prefab in WorldCardArtLayouts.DescribePrefabs())
         {
@@ -74,49 +60,6 @@ public static class WorldCardArtBuilder
         }
 
         return true;
-    }
-
-    private static FlipbookAsset BakeDistanceFieldSheet()
-    {
-        TextureImporter importer = AssetImporter.GetAtPath(SourceSheetPath) as TextureImporter;
-        if (importer == null)
-        {
-            Debug.LogError("[WorldCardArt] No sheet at " + SourceSheetPath + ".");
-            return null;
-        }
-
-        TextureImporterSettings settings = new TextureImporterSettings();
-        importer.ReadTextureSettings(settings);
-        if (settings.textureShape != TextureImporterShape.Texture2DArray || settings.flipbookColumns != SheetColumns
-            || settings.flipbookRows != SheetRows || settings.sRGBTexture || settings.npotScale != TextureImporterNPOTScale.None)
-        {
-            settings.textureShape = TextureImporterShape.Texture2DArray;
-            settings.flipbookColumns = SheetColumns;
-            settings.flipbookRows = SheetRows;
-            settings.sRGBTexture = false;
-            settings.mipmapEnabled = true;
-            settings.npotScale = TextureImporterNPOTScale.None;
-            importer.SetTextureSettings(settings);
-            importer.maxTextureSize = 4096;
-            importer.SaveAndReimport();
-        }
-
-        string bakedPath = FlipbookDistanceFieldBuilder.Bake(SourceSheetPath, SourcePixelsPerOutputPixel, true, out string bakeError);
-        if (bakedPath == null)
-        {
-            Debug.LogError("[WorldCardArt] " + bakeError);
-            return null;
-        }
-
-        FlipbookAsset flipbook = FlipbookDistanceFieldBuilder.ConfigureFlipbookForBakedGrid(bakedPath, null);
-        for (int sliceIndex = 0; sliceIndex < WorldCardArtLayouts.SliceNames.Length; sliceIndex++)
-        {
-            flipbook.frames[sliceIndex].name = WorldCardArtLayouts.SliceNames[sliceIndex];
-        }
-
-        EditorUtility.SetDirty(flipbook);
-        AssetDatabase.SaveAssetIfDirty(flipbook);
-        return flipbook;
     }
 
     private static CutoutAsset LoadOrBuildCutout(FlipbookAsset flipbook, bool reset)

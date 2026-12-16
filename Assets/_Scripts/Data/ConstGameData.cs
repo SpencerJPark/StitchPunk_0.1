@@ -881,6 +881,11 @@ public static class ConstGameData
         public const float RUN_TILT_RADIANS = 0.16f;
         public const float WALK_TILT_RADIANS = 0.05f;
         public const float FLAPS_PER_SECOND = 5.5f;
+        public const float FLAP_BOB_METRES = 0.06f;
+        // Which step frame a hop shows, by how high in the hop it is (0 = on the ground, 1 = the top). Half the time each, and a quarter each for the walk.
+        public const float RUN_STRETCHED_ABOVE_01 = 0.707f;
+        public const float WALK_STRETCHED_ABOVE_01 = 0.924f;
+        public const float WALK_GATHERED_BELOW_01 = 0.383f;
         public const float TURN_PER_SECOND = 9f;             // how fast a card swings round to face the other way
         public const float GRAZE_TILT_RADIANS = 0.32f;
     }

@@ -24,15 +24,18 @@ public struct Animal : IComponentData
     public Random random;
 }
 
-// The drawn card, a child of the animal. A bird has two: one for the ground, one for the air.
+// The drawn card, a child of the animal: one shape of the wildlife set, with the frames AnimalPoseSystem swaps between.
 public struct AnimalCard : IComponentData
 {
-    public float2 sizeMetres;
-    public AnimalCardUse use;
-    public float facing;              // 1 = drawn as painted (facing right), -1 = mirrored, between = turning round
+    public float heightMetres;          // of the whole drawing cell; a shape is one unit high
+    public float standingHeightMetres;  // of the animal inside it
+    public float facing;                // 1 = drawn as painted (facing right), -1 = mirrored, between = turning round
+    public int standShapeIndex;
+    public int stepAShapeIndex;         // stretched out
+    public int stepBShapeIndex;         // feet gathered under the body
+    public int wingsUpShapeIndex;       // the same as the steps for anything without wings
+    public int wingsDownShapeIndex;
 }
-
-public enum AnimalCardUse : byte { Always, OnTheGround, InTheAir }
 
 // Singleton from WildlifeAuthoring with its WildlifePrefab buffer. No singleton in the scene = no animals.
 public struct WildlifeSpawner : IComponentData
