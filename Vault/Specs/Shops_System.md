@@ -1,6 +1,6 @@
 # Shops — buy from shopkeepers, then run a shop of your own
 
-> Status: 🔨 2026-12-16: answered by the owner (§6); being built.
+> Status: 🔨 2026-12-16: answered by the owner (§6). SH-1 and SH-2 are built and played on Market Street; next are SH-4 to SH-6, then SH-3 and SH-7.
 
 Owner, 2026-12-15 and 16: "start to build out maybe like the storefront side of things". Both directions: shops that sell to the player, and one the player runs. A story conversation may open a shop. People get names. The player's shop is a fixed shop in a town that they take over, served by them or an assigned minion.
 
@@ -73,15 +73,14 @@ A saved minion in charge is found again by the counter's spot id when the player
 
 | System | Group | Job |
 |---|---|---|
-| `ShopServiceSystem` | `TradeSystemGroup` | who is serving at each counter; open or closed |
-| `ShopRestockSystem` | `TradeSystemGroup` | a keeper's goods and purse go back to full at opening time |
+| `ShopServiceSystem` ✅ | `TradeSystemGroup` | who is serving at each counter; a keeper's goods and purse go back to full at opening time; an absent keeper is sent to their post |
 | `ShopSalesSystem` | `TradeSystemGroup` | SH-D5 for the player's shops |
 | `ShopCustomerSystem` | `CrowdLifeSystemGroup` | SH-D6 |
-| `ShopTradeSystem` | was `CaravanShopSystem` | buy, sell, put on the shelf, take back, empty the till, take over |
+| `ShopTradeSystem` | `TradeSystemGroup` | buy, sell, put on the shelf, take back, empty the till, take over |
 | `DialogueShopSystem` | `DialogueSystemGroup` | `DialogueIds.Events.OpenShop`: opens the speaker's `ShopLink` counter once the conversation ends |
 | `MinionShopWorkSystem` | `MinionActionSelectionSystemGroup` | walks the assigned minion to its place and keeps it there |
 
-`CaravanTalkSystem` also looks at counters with someone serving. Rules that can be tested alone go in `Utils/Economy/ShopRules.cs` (customers due, what they buy, price check) and `Utils/PersonNames.cs`. Numbers go in `ConstGameData.Shops`.
+`ShopTalkSystem` also looks at counters. Rules that can be tested alone go in `Utils/Economy/ShopRules.cs` (customers due, what they buy, price check) and `Utils/PersonNames.cs`. Numbers go in `ConstGameData.Shops`.
 
 With a zombie in charge one customer comes every two hours of the world clock, with the player every hour, over a twelve hour day: a full row of six plain zombies is gone in a day and makes about 120 coins. Digging the bodies is the limit, not the customers.
 
@@ -91,8 +90,8 @@ Each phase ends with a play check and pictures.
 
 | Phase | What | Play check |
 |---|---|---|
-| **SH-1** | Names, on wagon crews and keepers | Two traders have different names, and the same ones after save and load |
-| **SH-2** | The renaming of SH-D1, `ShopCounter`, keepers' shops, hours, restock, save | Buy a bandage in Market Street; come back at night: closed; wagons still trade as before |
+| **SH-1** ✅ | Names, on wagon crews and keepers | Two traders have different names, and the same ones after save and load |
+| **SH-2** ✅ | The renaming of SH-D1, `ShopCounter`, keepers' shops, hours, restock, save | Buy a bandage in Market Street; come back at night: closed; wagons still trade as before |
 | **SH-3** | A conversation opens a shop | A story NPC's answer opens their goods; *Back* ends cleanly |
 | **SH-4** | Take over an empty shop, put zombies up for sale, till, serving it yourself | Pay, put up two zombies, serve, sell one, take one back, empty the till, save and load |
 | **SH-5** | A minion in charge, sales while away | Assign one, drive off for a day, come back to coins; killing the minion stops sales |
