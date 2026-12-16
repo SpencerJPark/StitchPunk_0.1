@@ -22,6 +22,7 @@ namespace StitchPunk.Tests.PlayMode
             testWorld = new World("PowerGridSystemTests");
             entityManager = testWorld.EntityManager;
             elapsedSeconds = 10.0;
+            entityManager.CreateEntity(typeof(Player)); // ResourceChangeSystem waits for one
         }
 
         [TearDown]
@@ -116,7 +117,7 @@ namespace StitchPunk.Tests.PlayMode
 
             SetAmount(battery, ResourceType.Electricity, 50);
             Wire(battery, smelter);
-            Simulate(60f);
+            Simulate(10f); // before its pile is full and it stops asking
             Assert.IsTrue(entityManager.GetComponentData<PowerConsumer>(cooler).isPowered);
             Assert.IsTrue(entityManager.GetComponentData<PowerConsumer>(smelter).isPowered);
             Assert.Less(AmountIn(battery, ResourceType.Electricity), 50);
