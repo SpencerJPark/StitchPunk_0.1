@@ -1172,3 +1172,7 @@ do). With no writer job before it in the frame it works; the day one is added it
 
 The player is `MomentPersist`, so a quickload gives them a new body. The caravan is not, and `Workstation.ownerPlayer` went on pointing at the old one: `CaravanLinkSystem` skips a caravan that has an owner, so it could not be boarded and the loaded stock sat on the player while the caravan kept its own. `CampRestoreSystem` now clears the owner and the caravan's ledger, and `CaravanLinkSystem` links them again next frame.
 The same trap waits for anything outside the moment set that points at the player or a zombie. **A snapshot that needs an owned caravan must stay pending until `CaravanLinkSystem` has run**: behind the title screen it has not (the lightning rod was lost that way).
+
+## F5 and F9 worked in the first Play only (2026-12-16)
+
+Scene reload is off, so a scene `MonoBehaviour` and its private fields outlive Play. An `InputAction` kept in such a field is enabled the next time but has no controls (`action.controls.Count == 0`), and nothing is logged. Make code-built actions in `OnEnable` and dispose of them in `OnDisable`, as `QuicksaveInput` does. The same goes for a cached `EntityQuery` or a "created" flag: it belongs to a world that is gone.

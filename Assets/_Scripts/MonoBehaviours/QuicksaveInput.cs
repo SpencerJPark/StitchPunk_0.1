@@ -16,14 +16,11 @@ public sealed class QuicksaveInput : MonoBehaviour
     public InputAction QuickloadAction => quickloadAction;
 
     // InputRebinding only handles one InputActionAsset, so these two are not rebindable until it can take extra actions.
+    // Made anew every time: with scene reload off this component outlives Play, and an action kept from the last Play has lost its keys.
     private void OnEnable()
     {
-        if (quicksaveAction == null)
-        {
-            quicksaveAction = new InputAction("Quicksave", InputActionType.Button, "<Keyboard>/f5");
-            quickloadAction = new InputAction("Quickload", InputActionType.Button, "<Keyboard>/f9");
-        }
-
+        quicksaveAction = new InputAction("Quicksave", InputActionType.Button, "<Keyboard>/f5");
+        quickloadAction = new InputAction("Quickload", InputActionType.Button, "<Keyboard>/f9");
         quicksaveAction.performed += OnQuicksavePerformed;
         quickloadAction.performed += OnQuickloadPerformed;
         quicksaveAction.Enable();
@@ -32,21 +29,12 @@ public sealed class QuicksaveInput : MonoBehaviour
 
     private void OnDisable()
     {
-        if (quicksaveAction == null)
-            return;
-
-        quicksaveAction.performed -= OnQuicksavePerformed;
-        quickloadAction.performed -= OnQuickloadPerformed;
-        quicksaveAction.Disable();
-        quickloadAction.Disable();
-    }
-
-    private void OnDestroy()
-    {
         quicksaveAction?.Dispose();
         quickloadAction?.Dispose();
         quicksaveAction = null;
         quickloadAction = null;
+        // Belongs to the world of this Play.
+        queryCreated = false;
     }
 
     private void OnQuicksavePerformed(InputAction.CallbackContext context)
