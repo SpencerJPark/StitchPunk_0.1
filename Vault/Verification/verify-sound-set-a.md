@@ -24,6 +24,14 @@ Owner, 2026-12-16: "Let's do sound for now". Animal sounds are left out on purpo
 - [ ] Drive the caravan: you still hear what is on screen
 - [ ] Zoom right out: the ground goes quiet
 
+## Checked in Unity 2026-12-16
+
+- EditMode 1875/1875, PlayMode 880/880.
+- All 27 sounds reach the speakers (measured at the listener, in `OpenWorldSlice`).
+- Set off by the real game systems in play: player and unit footsteps, roll, landing, swing, hit, death, field revive, zombie groan, chopping, a falling tree, coins, the raid bell, the furnace fire.
+- Not set off in play, only played on request: guns, reload, parry, player hurt, mining, digging, scrap, the smelter, placing a building, raising at the caravan, orders.
+- The play check found two bugs no test had: the listening point stopped 15 m short of the player, and the player had no footsteps (no `CameraVisible`).
+
 ## Was wrong before
 
 - 22 sounds were defined and the code asked for 13 of them; only `AttackSwing` had a clip. Nothing logged it.
