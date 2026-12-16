@@ -260,8 +260,21 @@ namespace DotsAnimationToolkit.Editor
             return severityDot;
         }
 
+        private const string WindowStyleSheetPath = "Packages/com.dotsanimationtoolkit/Editor/ClipEditor/ClipEditorWindow.uss";
         public const string ToolkitTokensStyleSheetPath = "Packages/com.dotsanimationtoolkit/Editor/ClipEditor/Shared/ToolkitTokens.uss";
         public const string ToolkitComponentsStyleSheetPath = "Packages/com.dotsanimationtoolkit/Editor/ClipEditor/Shared/ToolkitComponents.uss";
+
+        // Status dots, tone text and icon-and-word buttons are styled in the window's own sheet, so an inspector needs it too.
+        public static void AddInspectorStyleSheets(VisualElement root)
+        {
+            StyleSheet windowStyleSheet = UnityEditor.AssetDatabase.LoadAssetAtPath<StyleSheet>(WindowStyleSheetPath);
+            if (windowStyleSheet != null)
+            {
+                root.styleSheets.Add(windowStyleSheet);
+            }
+
+            AddToolkitStyleSheets(root);
+        }
 
         // Call after the window's own style sheet so the shared layer applies later and wins ties.
         public static void AddToolkitStyleSheets(VisualElement root)

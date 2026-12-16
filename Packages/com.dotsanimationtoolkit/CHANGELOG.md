@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Baking a set also makes its material and keeps the array, table and read mode on it current. A set baked before this
   version reports a stale bake until it is baked again, and needs its shapes fused again before parts can move.
 
+### Fixed
+- Selecting a shape set no longer hangs the editor: its preview grew taller on every repaint.
+- The shape set inspector shows its status colours and button icons again.
+
 ## [0.79.0] — 3D assemblies and shape sets (Array Shapes AS3, AS4)
 
 ### Added

@@ -17,6 +17,7 @@ namespace DotsAnimationToolkit.Editor
         private const float DragDegreesPerPixel = 0.4f;
         private const float MaximumPitchDegrees = 80f;
         private const float MinimumViewportSize = 2f;
+        private const float ViewportHeight = 260f;
 
         private readonly VisualElement controlsColumn;
         private readonly DropdownField shapeADropdown;
@@ -83,8 +84,11 @@ namespace DotsAnimationToolkit.Editor
 
             viewportImage = new Image();
             viewportImage.scaleMode = ScaleMode.StretchToFill;
-            viewportImage.style.flexGrow = 1f;
-            viewportImage.style.minHeight = 260f;
+            // Fixed: an Image sizes itself to its texture, and the texture is rendered at the Image's size. Left to grow,
+            // each repaint makes the next one taller until the editor hangs.
+            viewportImage.style.height = ViewportHeight;
+            viewportImage.style.flexGrow = 0f;
+            viewportImage.style.flexShrink = 0f;
             viewportImage.RegisterCallback<GeometryChangedEvent>(changeEvent => RenderViewport());
             viewportImage.RegisterCallback<PointerDownEvent>(OnViewportPointerDown);
             viewportImage.RegisterCallback<PointerMoveEvent>(OnViewportPointerMove);

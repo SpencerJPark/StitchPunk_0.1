@@ -25,7 +25,7 @@ namespace DotsAnimationToolkit.Editor
         public override VisualElement CreateInspectorGUI()
         {
             VisualElement root = new VisualElement();
-            ToolkitChrome.AddToolkitStyleSheets(root);
+            ToolkitChrome.AddInspectorStyleSheets(root);
 
             VisualElement shapeCard = ToolkitChrome.MakeCard("shape-renderer-shape-card", "Shape", out shapeBody, out VisualElement shapeActions);
             VisualElement drawCard = ToolkitChrome.MakeCard("shape-renderer-draw-card", "Drawing", out VisualElement drawBody, out VisualElement drawActions);
@@ -183,9 +183,12 @@ namespace DotsAnimationToolkit.Editor
 
             fields.Add(partField);
             fields.Add(boneField);
-            fields.Add(ToolkitChrome.MakeDestructiveIconSquare(
+
+            Button removeButton = ToolkitChrome.MakeDestructiveIconSquare(
                 () => Apply("Remove moving part", () => Authoring.partBones.RemoveAt(entryIndex)),
-                "d_TreeEditor.Trash", "Remove this moving part"));
+                "d_TreeEditor.Trash", "Remove this moving part");
+            removeButton.style.marginLeft = 4f;
+            fields.Add(removeButton);
             return fields;
         }
 

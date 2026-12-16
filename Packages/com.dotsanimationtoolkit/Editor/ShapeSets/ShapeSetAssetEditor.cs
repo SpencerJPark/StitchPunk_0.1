@@ -31,7 +31,7 @@ namespace DotsAnimationToolkit.Editor
         public override VisualElement CreateInspectorGUI()
         {
             VisualElement root = new VisualElement();
-            ToolkitChrome.AddToolkitStyleSheets(root);
+            ToolkitChrome.AddInspectorStyleSheets(root);
 
             VisualElement budgetCard = ToolkitChrome.MakeCard("shape-set-budget-card", "Triangle budget", out budgetBody, out VisualElement budgetActions);
             VisualElement shapesCard = ToolkitChrome.MakeCard("shape-set-shapes-card", "Shapes", out shapesBody, out VisualElement shapesActions);

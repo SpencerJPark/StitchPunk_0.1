@@ -1863,3 +1863,6 @@ User page: `Documentation~/shape-sets.md`, from "Drawing a shape in a scene".
 - **`_SlotFramesA-D` are offsets here**, not frames, and a negative does not hide the part.
 - **The set owns its material** (`ShapeSetMaterialBuilder`). A second material on the same set is a second draw.
 - **The graphs are generated text.** uv and slice cross to the fragment stage in custom interpolators `ShapeUV` and `ShapeSlice`; slice is rounded in the fragment.
+- **A newly taken pose row must set `dirty`.** The store starts as identity, so a part at rest changes no value and `shapeRowsChanged` stays 0; the texture row is then uninitialised memory and the copy draws as giant shards. The single-object check passes without it. Spawn many.
+- **Never let an `Image` that shows a render of itself flex-grow.** It measures to its texture, and the texture is rendered at its size: `ShapeSetPreviewElement` reached 6 million pixels tall and hung the editor. Give it a fixed height.
+- **Inspectors call `ToolkitChrome.AddInspectorStyleSheets`.** `AddToolkitStyleSheets` alone leaves out the window sheet, so status dots, tone text and icon-and-word buttons come out unstyled.
