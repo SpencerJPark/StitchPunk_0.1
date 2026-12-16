@@ -12,6 +12,8 @@ public class InteractPromptPresenter : MonoBehaviour
     private const float SortingOrderBelowBuildHud = 45f;
     private const float ProgressBarHeight = 4f;
     private const int PopPoolSize = 6;
+    // Clears the store's own name and amount label (SmelterStatusPresenter).
+    private const float StoreLabelHeight = 58f;
 
     private sealed class Pop
     {
@@ -114,7 +116,7 @@ public class InteractPromptPresenter : MonoBehaviour
         if (entityManager.HasComponent<CampStore>(targetEntity))
         {
             ShowStorePrompt(entityManager, playerEntity, targetEntity, harvesting && harvest.node == targetEntity);
-            return PlaceBoxAbove(position);
+            return PlaceBoxAbove(position, StoreLabelHeight);
         }
 
         bool isSmelter = entityManager.HasComponent<Smelter>(targetEntity);
@@ -188,7 +190,7 @@ public class InteractPromptPresenter : MonoBehaviour
             }
         }
         ShowProgress(showProgress, fraction);
-        return PlaceBoxAbove(position);
+        return PlaceBoxAbove(position, 0f);
     }
 
     // At a store (OS-D37): both amounts, since what fits in the caravan is the choice being made. The bar is how full the caravan is.
@@ -209,7 +211,7 @@ public class InteractPromptPresenter : MonoBehaviour
             lastTargetEntity = storeEntity;
             lastStoreNumbers = storeNumbers;
             string storedName = ResourceNodeFeedbackRules.ResourceUnitName(storedType);
-            verbLabel.text = "[E] Load " + storedName + "     [Shift+E] Put away";
+            verbLabel.text = "[E] Load " + storedName + " · [Shift+E] Put away";
             detailLabel.style.display = DisplayStyle.Flex;
             detailLabel.text = (int)storeNumbers.x + " " + storedName + " here · " + (int)storeNumbers.y + " aboard · caravan "
                 + usedSpace + (cargoLimit > 0 ? "/" + cargoLimit : "");
@@ -223,7 +225,7 @@ public class InteractPromptPresenter : MonoBehaviour
         progressFill.style.width = Length.Percent(fraction * 100f);
     }
 
-    private bool PlaceBoxAbove(float3 position)
+    private bool PlaceBoxAbove(float3 position, float raisedByPixels)
     {
         Camera mainCamera = Camera.main;
         if (mainCamera == null)
@@ -237,7 +239,7 @@ public class InteractPromptPresenter : MonoBehaviour
         float boxWidth = float.IsNaN(box.resolvedStyle.width) ? 0f : box.resolvedStyle.width;
         float boxHeight = float.IsNaN(box.resolvedStyle.height) ? 0f : box.resolvedStyle.height;
         box.style.left = panelPosition.x - boxWidth * 0.5f;
-        box.style.top = panelPosition.y - boxHeight;
+        box.style.top = panelPosition.y - boxHeight - raisedByPixels;
         return true;
     }
 
