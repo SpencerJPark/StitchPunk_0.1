@@ -43,7 +43,6 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
 
     // Build map actions are polled the same way: PlayerBuildMode (ECS) decides when it is open, this follows.
     private bool lastKnownBuildModeState;
-    private InputAction buildPointAction;
     private InputAction buildPlaceAction;
     private InputAction buildRotateAction;
     private InputAction buildCycleAction;
@@ -135,7 +134,6 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         ConfigureUiInputModule();
         vehicleSteerAction = playerInput.actions.FindAction(VEHICLE_ACTION_MAP_NAME + "/Steer");
         exitVehicleAction = playerInput.actions.FindAction(VEHICLE_ACTION_MAP_NAME + "/ExitVehicle");
-        buildPointAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Point");
         buildPlaceAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Place");
         buildRotateAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Rotate");
         buildCycleAction = playerInput.actions.FindAction(BUILD_ACTION_MAP_NAME + "/Cycle");
@@ -352,14 +350,16 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     private void PollBuildControls()
     {
         BuildBarInputState.SetKeyHeld(false);
-        if (!entityManager.HasComponent<BuildCursorInput>(playerEntity)) return;
+        if (!entityManager.HasComponent<BuildCursorInput>(playerEntity) || !entityManager.HasComponent<CursorScreenPosition>(playerEntity)) return;
         if (entityManager.GetComponentData<PlayerActionMap>(playerEntity).activeActionMap != ActionMaps.Build) return;
 
         BuildBarInputState.SetKeyHeld(buildBarAction != null && buildBarAction.IsPressed());
-        Vector2 buildPointerPosition = buildPointAction != null ? buildPointAction.ReadValue<Vector2>() : Vector2.zero;
-        bool pointerIsOverUi = buildPointAction != null && VirtualCursorUiRouter.IsScreenPositionOverUi(buildPointerPosition);
+        // The drawn pencil's own position, so the ghost always sits under its tip.
+        float2 pencilTipPosition = entityManager.GetComponentData<CursorScreenPosition>(playerEntity).Value;
+        Vector2 buildPointerPosition = new Vector2(pencilTipPosition.x, pencilTipPosition.y);
+        bool pointerIsOverUi = VirtualCursorUiRouter.IsScreenPositionOverUi(buildPointerPosition);
 
-        if (buildPointAction != null && Camera.main != null)
+        if (Camera.main != null)
         {
             Ray cursorRay = Camera.main.ScreenPointToRay(new Vector3(buildPointerPosition.x, buildPointerPosition.y, 0f));
             entityManager.SetComponentData(playerEntity, new BuildCursorInput

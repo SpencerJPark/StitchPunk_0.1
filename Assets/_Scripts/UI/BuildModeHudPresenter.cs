@@ -176,7 +176,7 @@ public class BuildModeHudPresenter : MonoBehaviour
         {
             if (costIndex > 0)
                 textBuilder.Append(", ");
-            textBuilder.Append(definition.cost[costIndex].amount).Append(' ').Append(definition.cost[costIndex].resourceType.ToString());
+            textBuilder.Append(definition.cost[costIndex].amount).Append(' ').Append(ResourceNodeFeedbackRules.ResourceUnitName(definition.cost[costIndex].resourceType));
         }
         if (definition.cost.Length == 0)
             textBuilder.Append("Free");
