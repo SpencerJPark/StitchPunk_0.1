@@ -14,7 +14,7 @@ namespace StitchPunk.Editor.ContentAuthoring
 
         const string SourceMainScenePath = "Assets/Scenes/Sandbox/TestArea.unity";
         const string SourceSubScenePath = "Assets/Scenes/SubScenes/DOTSTestScene.unity";
-        const string RoleLibraryPath = "Assets/ScriptableObjects/AI/Roles/_CitizenRoleLibrary.asset";
+        internal const string RoleLibraryPath = "Assets/ScriptableObjects/AI/Roles/_CitizenRoleLibrary.asset";
         const string StoryNpcPrefabPath = "Assets/Prefabs/Units/MaleCitizen.prefab";
         const string ObjectPrefix = "MarketStreet";
         const int DistrictIdentifier = 1;
@@ -135,7 +135,7 @@ namespace StitchPunk.Editor.ContentAuthoring
             }
         }
 
-        static GameObject CreateRootObject(string objectName, Vector3 position, Scene subScene)
+        internal static GameObject CreateRootObject(string objectName, Vector3 position, Scene subScene)
         {
             GameObject createdObject = new GameObject(objectName);
             createdObject.transform.position = position;
@@ -143,7 +143,7 @@ namespace StitchPunk.Editor.ContentAuthoring
             return createdObject;
         }
 
-        static T FindInScene<T>(Scene subScene) where T : Component
+        internal static T FindInScene<T>(Scene subScene) where T : Component
         {
             foreach (GameObject rootObject in subScene.GetRootGameObjects())
             {
@@ -184,7 +184,7 @@ namespace StitchPunk.Editor.ContentAuthoring
             Debug.Log("[MarketStreet] Step 4: scene-wide objects checked");
         }
 
-        static GameObject InstantiateSpot(ActionType actionType, string objectName, Vector3 position, Scene subScene)
+        internal static GameObject InstantiateSpot(ActionType actionType, string objectName, Vector3 position, Scene subScene)
         {
             GameObject prefab = WorldInteractionSetup.LoadSpotPrefab(actionType);
             if (prefab == null)
@@ -198,7 +198,7 @@ namespace StitchPunk.Editor.ContentAuthoring
             return spot;
         }
 
-        static void AddShopCounter(GameObject stall, string shopAssetPath)
+        internal static void AddShopCounter(GameObject stall, string shopAssetPath)
         {
             stall.AddComponent<ShopCounterAuthoring>().shop = AssetDatabase.LoadAssetAtPath<ShopSO>(shopAssetPath);
         }

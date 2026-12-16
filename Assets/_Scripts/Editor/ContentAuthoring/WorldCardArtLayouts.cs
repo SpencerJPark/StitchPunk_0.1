@@ -49,6 +49,7 @@ public static class WorldCardArtLayouts
 
     private const string BuildingFolder = "Assets/Prefabs/Buildings/";
     private const string PropFolder = "Assets/Prefabs/ResourceNodes/";
+    public const string TownFolder = "Assets/Prefabs/Town/";
 
     // The pile cuts cover a square this far out from their peak.
     private const float PileCutHalfWidth = 0.95f;
@@ -57,6 +58,7 @@ public static class WorldCardArtLayouts
     {
         List<WorldCardCut> cuts = new List<WorldCardCut>();
         AddRectangleCut(cuts, "Boards", "BinWall", 0f, 1.25f, 2f, 1.95f);
+        AddCut(cuts, "Boards", "Gable", new Vector2(1f, 1.25f), new Vector2(0f, 1.25f), new Vector2(2f, 1.25f), new Vector2(1f, 1.95f));
         AddRectangleCut(cuts, "Boards", "CrateSide", 0.05f, 0.1f, 0.95f, 1f);
         AddRectangleCut(cuts, "Boards", "CrateTop", 1.05f, 0.1f, 1.95f, 1f);
         AddRectangleCut(cuts, "Logs", "Ends", 0.1f, 1.01f, 1.9f, 1.99f);
@@ -189,6 +191,8 @@ public static class WorldCardArtLayouts
         AddFourWalls(binEmpty, "Bin", "Boards/BinWall", "Boards/BinWall", 1f, 1f, 0f, 0f, Vector2.one, Vector2.one);
         AddLid(binEmpty, "Bin floor", "Cart/WholePlanks", 1f, 0.06f, new Vector2(1f, 3.03f));
 
+        AddTownShapes(shapes);
+
         List<WorldCardPlacement> rock = AddShape(shapes, "Rock");
         AddBoulder(rock, "Big", new Vector3(-0.14f, 0f, 0.05f), 18f, 0.82f, 1.15f);
         AddBoulder(rock, "Small", new Vector3(0.42f, 0f, -0.3f), -28f, 0.46f, 1f);
@@ -272,6 +276,10 @@ public static class WorldCardArtLayouts
             MakePrefab(BuildingFolder + "ScrapStore", "Art", "ScrapStore", new Color32(158, 92, 51, 255), new Color32(186, 98, 48, 255), new Color32(140, 146, 150, 255)),
             MakePrefab(BuildingFolder + "Battery", "Art", "Battery", new Color32(44, 70, 82, 255), new Color32(176, 122, 62, 255), new Color32(120, 220, 255, 255)),
             MakePrefab(BuildingFolder + "BuildingRuin_Placeholder", "Art", "BurntRuin", new Color32(52, 46, 46, 255), new Color32(92, 86, 84, 255), new Color32(128, 62, 38, 255)),
+            MakePrefab(TownFolder + "ShopStall", "Art", "ShopStall", new Color32(138, 102, 66, 255), new Color32(184, 142, 94, 255), new Color32(92, 92, 98, 255)),
+            MakePrefab(TownFolder + "TownHouse", "Art", "TownHouse", new Color32(134, 108, 86, 255), new Color32(172, 144, 114, 255), new Color32(84, 80, 84, 255)),
+            MakePrefab(TownFolder + "TownBench", "Art", "TownBench", new Color32(118, 84, 54, 255), new Color32(160, 120, 80, 255), new Color32(84, 80, 84, 255)),
+            MakePrefab(TownFolder + "TownTable", "Art", "TownTable", new Color32(118, 84, 54, 255), new Color32(160, 120, 80, 255), new Color32(84, 80, 84, 255)),
             MakePrefab(PropFolder + "Rock", "Art", "Rock", new Color32(112, 114, 120, 255), new Color32(142, 144, 150, 255), new Color32(96, 116, 78, 255)),
             MakePrefab(PropFolder + "SalvagePile", "Art", "SalvagePile", new Color32(120, 92, 70, 255), new Color32(150, 112, 72, 255), new Color32(122, 130, 128, 255)),
             MakePrefab(PropFolder + "ScrapPile", "Art", "ScrapPile", new Color32(120, 92, 70, 255), new Color32(168, 92, 52, 255), new Color32(132, 138, 142, 255)),
@@ -419,6 +427,71 @@ public static class WorldCardArtLayouts
         AddFourWalls(cards, partName, "Stone/BoulderSide", "Stone/BoulderSide", 0.7f * size, 0.7f * size, 0f, leanDegrees, faceStretch, faceStretch);
         AddLid(cards, partName + " top", "Stone/BoulderTop", 0.4f * size, height, new Vector2(size, size));
         TurnAndMove(cards, firstCardIndex, new Vector3(0f, yawDegrees, 0f), foot);
+    }
+
+    private static void AddTownShapes(List<WorldCardShape> shapes)
+    {
+        // Whoever serves stands at the middle or 1.2 m behind it, so the counter is in front of them and the sign behind both, over their heads.
+        List<WorldCardPlacement> shopStall = AddShape(shapes, "ShopStall");
+        AddFourWalls(shopStall, "Counter", "Boards/BinWall", "Boards/CrateSide", 1.1f, 0.25f, 0f, 0f, new Vector2(1.1f, 1.357f), new Vector2(0.556f, 1.056f));
+        AddLid(shopStall, "Counter top", "Cart/WholePlanks", 0.32f, 0.95f, new Vector2(1.2f, 0.97f));
+        TurnAndMove(shopStall, 0, Vector3.zero, Vector3.back * 0.75f);
+        int firstCrateCard = shopStall.Count;
+        AddFourWalls(shopStall, "Goods", "Boards/CrateSide", "Boards/CrateSide", 0.18f, 0.18f, 0f, 0f, Vector2.one * 0.4f, Vector2.one * 0.4f);
+        AddLid(shopStall, "Goods top", "Boards/CrateTop", 0.18f, 0.36f, Vector2.one * 0.4f);
+        TurnAndMove(shopStall, firstCrateCard, new Vector3(0f, 18f, 0f), new Vector3(-0.75f, 0.95f, -0.75f));
+        const float SignDepth = 1.6f;
+        const float PostHeight = 2.7f;
+        AddBeam(shopStall, "Post left", new Vector3(-1.15f, PostHeight * 0.5f, SignDepth), new Vector3(0f, 0f, 90f), PostHeight / 1.8f);
+        AddBeam(shopStall, "Post right", new Vector3(1.15f, PostHeight * 0.5f, SignDepth), new Vector3(0f, 0f, -90f), PostHeight / 1.8f);
+        AddCard(shopStall, "Sign front", "Boards/BinWall", new Vector3(0f, 2.05f, SignDepth - 0.16f), Vector3.zero, new Vector2(1.35f, 1f));
+        AddCard(shopStall, "Sign back", "Boards/BinWall", new Vector3(0f, 2.05f, SignDepth + 0.16f), new Vector3(0f, 180f, 0f), new Vector2(1.35f, 1f));
+        AddCard(shopStall, "Sign top", "Logs/Bark", new Vector3(0f, 2.75f, SignDepth - 0.16f), new Vector3(90f, 0f, 0f), new Vector2(1.5f, 1.143f));
+
+        List<WorldCardPlacement> townHouse = AddShape(shapes, "TownHouse");
+        const float HalfWidth = 2f;
+        const float HalfDepth = 1.5f;
+        const float WallHeight = 2.4f;
+        const float GableHeight = 1.3f;
+        const float EavesDepth = 0.35f;
+        AddPlanks(townHouse, "Wall front", "Cart/Floor", 1.1f, new Vector3(0f, 0f, -HalfDepth), Vector3.zero, HalfWidth * 2f, WallHeight);
+        AddPlanks(townHouse, "Wall back", "Cart/Floor", 1.1f, new Vector3(0f, 0f, HalfDepth), new Vector3(0f, 180f, 0f), HalfWidth * 2f, WallHeight);
+        AddPlanks(townHouse, "Wall left", "Cart/Floor", 1.1f, new Vector3(-HalfWidth, 0f, 0f), new Vector3(0f, 90f, 0f), HalfDepth * 2f, WallHeight);
+        AddPlanks(townHouse, "Wall right", "Cart/Floor", 1.1f, new Vector3(HalfWidth, 0f, 0f), new Vector3(0f, -90f, 0f), HalfDepth * 2f, WallHeight);
+        Vector2 gableStretch = new Vector2(HalfDepth, GableHeight / 0.7f);
+        AddCard(townHouse, "Gable left", "Boards/Gable", new Vector3(-HalfWidth, WallHeight, 0f), new Vector3(0f, 90f, 0f), gableStretch);
+        AddCard(townHouse, "Gable right", "Boards/Gable", new Vector3(HalfWidth, WallHeight, 0f), new Vector3(0f, -90f, 0f), gableStretch);
+        float roofRun = HalfDepth + EavesDepth;
+        float roofRise = roofRun * GableHeight / HalfDepth;
+        float roofFootHeight = WallHeight + GableHeight - roofRise;
+        float roofLeanDegrees = Mathf.Atan2(roofRun, roofRise) * Mathf.Rad2Deg;
+        float roofLength = Mathf.Sqrt(roofRun * roofRun + roofRise * roofRise);
+        AddPlanks(townHouse, "Roof front", "Boards/BinWall", 0.7f, new Vector3(0f, roofFootHeight, -roofRun), new Vector3(roofLeanDegrees, 0f, 0f), HalfWidth * 2f + 0.5f, roofLength);
+        AddPlanks(townHouse, "Roof back", "Boards/BinWall", 0.7f, new Vector3(0f, roofFootHeight, roofRun), new Vector3(roofLeanDegrees, 180f, 0f), HalfWidth * 2f + 0.5f, roofLength);
+        AddCard(townHouse, "Door", "Boards/CrateSide", new Vector3(0f, 0f, -HalfDepth - 0.04f), Vector3.zero, new Vector2(1.1f, 2.1f));
+
+        List<WorldCardPlacement> townBench = AddShape(shapes, "TownBench");
+        AddFourWalls(townBench, "Side", "Cart/Side", "Cart/Side", 0.8f, 0.2f, 0f, 0f, new Vector2(0.8f, 1.1f), new Vector2(0.2f, 1.1f));
+        AddLid(townBench, "Seat", "Cart/WholePlanks", 0.24f, 0.44f, new Vector2(0.88f, 0.727f));
+
+        List<WorldCardPlacement> townTable = AddShape(shapes, "TownTable");
+        AddFourWalls(townTable, "Side", "Boards/BinWall", "Boards/BinWall", 0.6f, 0.35f, 0f, 0f, new Vector2(0.6f, 1.1f), new Vector2(0.35f, 1.1f));
+        AddLid(townTable, "Top", "Cart/Floor", 0.55f, 0.77f, new Vector2(0.85f, 1f));
+    }
+
+    // Two cards by two over a flat face that faces -z before it is turned, so the boards are not drawn far bigger than elsewhere.
+    private static void AddPlanks(List<WorldCardPlacement> cards, string partName, string cutAddress, float cutHeight, Vector3 foot, Vector3 eulerDegrees, float width, float height)
+    {
+        const float CutWidth = 2f;
+        int firstCardIndex = cards.Count;
+        Vector2 stretch = new Vector2(width * 0.5f / CutWidth, height * 0.5f / cutHeight);
+        for (int cardIndex = 0; cardIndex < 4; cardIndex++)
+        {
+            float sideways = (cardIndex % 2 == 0 ? -0.25f : 0.25f) * width;
+            float upwards = cardIndex < 2 ? 0f : height * 0.5f;
+            AddCard(cards, partName + " " + (cardIndex + 1), cutAddress, new Vector3(sideways, upwards, 0f), Vector3.zero, stretch);
+        }
+        TurnAndMove(cards, firstCardIndex, eulerDegrees, foot);
     }
 
     // A square beam lying along x, with the ends and the underside left out: AddBeamEnd closes the ends that show.
