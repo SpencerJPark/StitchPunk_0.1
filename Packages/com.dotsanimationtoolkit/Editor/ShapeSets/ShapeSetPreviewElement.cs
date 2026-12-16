@@ -19,6 +19,15 @@ namespace DotsAnimationToolkit.Editor
         private const float MinimumViewportSize = 2f;
         private const float ViewportHeight = 260f;
 
+        private static readonly int SliceReadModeId = Shader.PropertyToID("_SliceReadMode");
+        private static readonly int CutoffId = Shader.PropertyToID("_Cutoff");
+        private static readonly int[] TintColourIds =
+        {
+            Shader.PropertyToID("_BaseColor"),
+            Shader.PropertyToID("_SecondaryColor"),
+            Shader.PropertyToID("_TertiaryColor"),
+        };
+
         private readonly VisualElement controlsColumn;
         private readonly DropdownField shapeADropdown;
         private readonly DropdownField shapeBDropdown;
@@ -53,22 +62,9 @@ namespace DotsAnimationToolkit.Editor
             controlsColumn.style.paddingLeft = 12f;
             controlsColumn.style.paddingRight = 12f;
 
-            VisualElement shapeRow = new VisualElement();
-            shapeRow.style.flexDirection = FlexDirection.Row;
-            shapeRow.style.flexShrink = 0f;
-            shapeRow.style.height = 24f;
-            shapeRow.style.marginBottom = 4f;
-
+            // One row each: side by side, the label column leaves a dropdown two letters wide in an Inspector.
             shapeADropdown = MakeShapeDropdown();
             shapeBDropdown = MakeShapeDropdown();
-            shapeBDropdown.style.marginLeft = 4f;
-            shapeRow.Add(ToolkitChrome.MakePropertyRow("A", shapeADropdown, "Shape on the blend's start"));
-            shapeRow.Add(ToolkitChrome.MakePropertyRow("B", shapeBDropdown, "Shape on the blend's end"));
-            foreach (VisualElement rowChild in shapeRow.Children())
-            {
-                rowChild.style.flexGrow = 1f;
-                rowChild.style.flexBasis = 0f;
-            }
 
             blendSlider = new Slider(0f, 1f) { showInputField = true };
             blendSlider.style.flexGrow = 1f;
@@ -78,7 +74,8 @@ namespace DotsAnimationToolkit.Editor
             blendRow.style.height = 24f;
             blendRow.style.marginBottom = 4f;
 
-            controlsColumn.Add(shapeRow);
+            controlsColumn.Add(ToolkitChrome.MakePropertyRow("Shape A", shapeADropdown, "Shape on the blend's start"));
+            controlsColumn.Add(ToolkitChrome.MakePropertyRow("Shape B", shapeBDropdown, "Shape on the blend's end"));
             controlsColumn.Add(blendRow);
             Add(controlsColumn);
 
@@ -275,6 +272,7 @@ namespace DotsAnimationToolkit.Editor
             BlendPadded(shapeA.corners, shapeB.corners, blendSlider.value, paddedShapeA, paddedShapeB, blendedCorners);
             RebuildMesh();
             EnsureMaterial();
+            CopyBakedMaterialLook();
             EnsureRenderUtility();
 
             Bounds unionBounds = ShapeSetFuseBuilder.MeasureBounds(shapeA.corners);
@@ -367,6 +365,8 @@ namespace DotsAnimationToolkit.Editor
             {
                 material = new Material(previewShader) { hideFlags = HideFlags.HideAndDontSave };
                 material.SetTexture("_MainTexArray", shapeSet.array);
+                FlipbookAsset flipbook = FlipbookAssetUtility.FindFlipbookForArray(shapeSet.array);
+                material.SetFloat(SliceReadModeId, flipbook != null ? (float)flipbook.readMode : 0f);
             }
             else
             {
@@ -379,6 +379,29 @@ namespace DotsAnimationToolkit.Editor
             }
 
             materialArray = shapeSet.array;
+        }
+
+        // Copied on every render, so a tint or cutoff edited on the baked material shows at the next repaint.
+        private void CopyBakedMaterialLook()
+        {
+            Material bakedMaterial = shapeSet.material;
+            if (bakedMaterial == null || material == null)
+            {
+                return;
+            }
+
+            foreach (int colourId in TintColourIds)
+            {
+                if (bakedMaterial.HasProperty(colourId) && material.HasProperty(colourId))
+                {
+                    material.SetColor(colourId, bakedMaterial.GetColor(colourId));
+                }
+            }
+
+            if (bakedMaterial.HasProperty(CutoffId) && material.HasProperty(CutoffId))
+            {
+                material.SetFloat(CutoffId, bakedMaterial.GetFloat(CutoffId));
+            }
         }
 
         private void EnsureRenderUtility()

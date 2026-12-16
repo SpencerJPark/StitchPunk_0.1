@@ -202,7 +202,9 @@ namespace DotsAnimationToolkit.Editor
                 return;
             }
 
-            if (layout.width < 1f || layout.height < 1f)
+            // NaN before the first layout, and NaN fails every "too small" comparison.
+            bool hasLayout = layout.width >= 1f && layout.height >= 1f;
+            if (!hasLayout)
             {
                 needsFrameAllOnLayout = true;
                 return;

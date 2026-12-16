@@ -160,11 +160,9 @@ namespace DotsAnimationToolkit.Editor
             ShapeSetShape shape = set.shapes[shapeIndex];
             VisualElement slot = ToolkitChrome.MakeListRowSlot("shape-set-row-" + shapeIndex, out VisualElement row);
             row.style.minWidth = 0f;
-
-            VisualElement textColumn = new VisualElement();
-            textColumn.style.flexGrow = 1f;
-            textColumn.style.flexShrink = 1f;
-            textColumn.style.minWidth = 0f;
+            row.style.flexDirection = FlexDirection.Column;
+            row.style.alignItems = Align.Stretch;
+            row.style.marginBottom = SmallGap;
 
             VisualElement titleLine = new VisualElement();
             titleLine.style.flexDirection = FlexDirection.Row;
@@ -193,19 +191,27 @@ namespace DotsAnimationToolkit.Editor
                 Rebuild();
             });
 
-            Label metaLabel = new Label(shape.TriangleCount + " / " + budget + " triangles");
+            titleLine.Add(nameField);
+
+            Label metaLabel = new Label(shape.TriangleCount + " / " + budget + " tris")
+            {
+                tooltip = shape.TriangleCount + " triangles of the " + budget + " every shape is padded to",
+            };
             metaLabel.AddToClassList("toolkit-list-row__meta");
             metaLabel.style.flexShrink = 0f;
-            metaLabel.style.marginLeft = SmallGap;
+            metaLabel.style.marginLeft = 0f;
+            metaLabel.style.marginRight = SmallGap;
 
-            titleLine.Add(nameField);
-            titleLine.Add(metaLabel);
-            textColumn.Add(titleLine);
-            textColumn.Add(BuildSourceLabel(shape));
-            row.Add(textColumn);
+            VisualElement detailLine = new VisualElement();
+            detailLine.style.flexDirection = FlexDirection.Row;
+            detailLine.style.alignItems = Align.Center;
+            detailLine.style.minWidth = 0f;
+            detailLine.Add(metaLabel);
+            detailLine.Add(BuildSourceLabel(shape));
 
             VisualElement badgeRow = ToolkitChrome.MakeBadgeRow("shape-set-row-badges-" + shapeIndex);
             badgeRow.style.flexShrink = 0f;
+            badgeRow.style.marginLeft = StyleKeyword.Auto;
             if (shapeIndex == drivingIndex)
             {
                 badgeRow.Add(ToolkitChrome.MakeBadge("Sets T", ToolkitStatusTone.Neutral));
@@ -216,7 +222,7 @@ namespace DotsAnimationToolkit.Editor
                 badgeRow.Add(ToolkitChrome.MakeBadge("Over T", ToolkitStatusTone.Error));
             }
 
-            row.Add(badgeRow);
+            detailLine.Add(badgeRow);
 
             VisualElement buttons = ToolkitChrome.MakeIconSquareRun("shape-set-row-buttons-" + shapeIndex);
             buttons.style.flexShrink = 0f;
@@ -228,8 +234,10 @@ namespace DotsAnimationToolkit.Editor
                 ShapeSetEditing.RemoveShape(set, shapeIndex);
                 Rebuild();
             }, "d_TreeEditor.Trash", "Remove this shape"));
-            row.Add(buttons);
+            titleLine.Add(buttons);
 
+            row.Add(titleLine);
+            row.Add(detailLine);
             return slot;
         }
 
@@ -263,7 +271,6 @@ namespace DotsAnimationToolkit.Editor
             {
                 Label missingBadge = ToolkitChrome.MakeBadge(text, ToolkitStatusTone.Warning);
                 missingBadge.style.flexShrink = 0f;
-                missingBadge.style.alignSelf = Align.FlexStart;
                 return missingBadge;
             }
 
@@ -333,6 +340,8 @@ namespace DotsAnimationToolkit.Editor
             bakeBody.Clear();
 
             VisualElement statusRow = ToolkitChrome.MakeStatusRow(out statusLabel, out VisualElement statusActions, false);
+            // A refusal names the part and the array at fault, so it wraps instead of trailing off.
+            statusLabel.style.whiteSpace = WhiteSpace.Normal;
             if (!string.IsNullOrEmpty(lastMessage))
             {
                 ToolkitChrome.SetStatus(statusLabel, lastMessage, lastMessageTone);
@@ -345,9 +354,10 @@ namespace DotsAnimationToolkit.Editor
             {
                 ToolkitChrome.SetStatus(
                     statusLabel,
-                    "Baked: T " + set.bakedTriangleBudget + ", " + set.bakedShapeCount + " shapes, table "
-                        + set.tableWidth + "×" + set.tableHeight + " (" + set.tableRowsPerShape + " rows per shape).",
+                    "Baked: " + set.bakedShapeCount + " shapes, " + set.bakedTriangleBudget + " triangles each",
                     ToolkitStatusTone.Ok);
+                statusLabel.tooltip = "Shape table " + set.tableWidth + "×" + set.tableHeight + ", "
+                    + set.tableRowsPerShape + " rows per shape";
             }
 
             bakeBody.Add(statusRow);
