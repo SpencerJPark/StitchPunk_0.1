@@ -559,6 +559,8 @@ public static class ConstGameData
         public const float PROMPT_HEIGHT_METRES = 2.2f;
         public const float SMELTER_PANEL_HEIGHT_METRES = 3.2f;
         public const float STORE_PANEL_HEIGHT_METRES = 1.8f;
+        // CampStoreArtSystem: a store holding this much of its limit is drawn full; anything less but not empty is drawn part full
+        public const float STORE_LOOKS_FULL_FROM_FRACTION = 0.6f;
         // SmelterStatusPresenter: panels show for smelters this close to the player
         public const float SMELTER_PANEL_RANGE_METRES = 25f;
 

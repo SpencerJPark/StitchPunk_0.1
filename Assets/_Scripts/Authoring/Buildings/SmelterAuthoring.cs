@@ -1,3 +1,4 @@
+using DotsAnimationToolkit.Authoring;
 using Unity.Entities;
 using UnityEngine;
 
@@ -5,7 +6,10 @@ using UnityEngine;
 [RequireComponent(typeof(ResourceNodeAuthoring))]
 public class SmelterAuthoring : MonoBehaviour
 {
-    [BakingVersion("stitchpunk", 1)]
+    [Tooltip("Fire colour while it is not smelting. While it smelts, the fire has the art's third colour")]
+    public Color coldFireColour = new Color32(58, 46, 44, 255);
+
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<SmelterAuthoring>
     {
         public override void Bake(SmelterAuthoring authoring)
@@ -13,6 +17,16 @@ public class SmelterAuthoring : MonoBehaviour
             Entity entity = GetEntity(TransformUsageFlags.Dynamic);
             AddComponent(entity, new Smelter());
             AddComponent<KeepWhenEmptied>(entity);
+
+            ShapeSetRendererAuthoring art = GetComponentInChildren<ShapeSetRendererAuthoring>();
+            if (art == null || !art.ownColours) return;
+
+            AddComponent(entity, new SmelterArt
+            {
+                artEntity = GetEntity(art, TransformUsageFlags.Renderable),
+                litFireColour = (Vector4)art.thirdColour.linear,
+                coldFireColour = (Vector4)authoring.coldFireColour.linear,
+            });
         }
     }
 }

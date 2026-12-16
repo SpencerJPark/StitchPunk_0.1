@@ -48,6 +48,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.Authoring::CampStoreAuthoring
   resourceType: 2
   capacity: 60
+  emptyShapeName: BinEmpty
+  partFullShapeName: ScrapStorePartFull
 --- !u!65 &2369031114387158481
 BoxCollider:
   m_ObjectHideFlags: 0

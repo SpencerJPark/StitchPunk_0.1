@@ -182,4 +182,7 @@ builder file turns that into assets. Rules worth keeping:
 - **The grave's renderers sit on `Mound` and `Hole` themselves**, not on an `Art` child: `HarvestedNodeStumpPresentationSystem`
   writes those two objects' `LocalToWorld` directly.
 - **Loose cards lie back** against their pile: one that stands up is a spike from its side.
+- **A building's art follows its state by writing the art entity's existing properties**, so it stays in the shared draw:
+  `CampStoreArtSystem` swaps a store's shape (empty, part full, full), `SmelterArtSystem` swaps the fire colour. Their data
+  sits on the building root. A new look is a new shape in the same set plus its name on the prefab.
 - Heights stay under the labels: `STORE_PANEL_HEIGHT_METRES` and `SMELTER_PANEL_HEIGHT_METRES`.
