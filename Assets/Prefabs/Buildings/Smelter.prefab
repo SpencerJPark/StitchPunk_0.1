@@ -68,6 +68,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 33ac01d0f8a6425cb239f078bf51b9e7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.Authoring::SmelterAuthoring
+  coldFireColour: {r: 0.22745098, g: 0.18039216, b: 0.17254902, a: 1}
 --- !u!65 &8243308982386233918
 BoxCollider:
   m_ObjectHideFlags: 0

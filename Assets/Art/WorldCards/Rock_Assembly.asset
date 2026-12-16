@@ -1,0 +1,242 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04879c2eae6216447999333cfb029666, type: 3}
+  m_Name: Rock_Assembly
+  m_EditorClassIdentifier: DotsAnimationToolkit.Editor::DotsAnimationToolkit.Editor.SheetAssemblyAsset
+  parts:
+  - name: Big front
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Stone/BoulderSide
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Big back
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Stone/BoulderSide
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Big left
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Stone/BoulderSide
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Big right
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Stone/BoulderSide
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Big top
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Stone/BoulderTop
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Small front
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Stone/BoulderSide
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Small back
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Stone/BoulderSide
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Small left
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Stone/BoulderSide
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Small right
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Stone/BoulderSide
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Small top
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Stone/BoulderTop
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  views:
+  - name: Front
+    poses:
+    - centre: {x: -0.31737578, y: 0}
+      size: {x: 1.64, y: 1.8859999}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: 0.4959064
+      pitchDegrees: 18.787624
+      yawDegrees: 18.000002
+    - centre: {x: 0.037375778, y: 0}
+      size: {x: 1.64, y: 1.8859999}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0.00000022545596
+      drawing: 0
+      forward: -0.59590644
+      pitchDegrees: 18.787624
+      yawDegrees: 198
+    - centre: {x: -0.6859064, y: 0}
+      size: {x: 1.64, y: 1.8859999}
+      depth: 0
+      flipped: 0
+      rotationDegrees: -0.00000090182374
+      drawing: 0
+      forward: -0.22737578
+      pitchDegrees: 18.787626
+      yawDegrees: 108.00001
+    - centre: {x: 0.40590644, y: 0}
+      size: {x: 1.64, y: 1.8859999}
+      depth: 0
+      flipped: 0
+      rotationDegrees: -0.00000090182374
+      drawing: 0
+      forward: 0.12737578
+      pitchDegrees: 18.787626
+      yawDegrees: 288
+    - centre: {x: -0.2413576, y: 0.72313225}
+      size: {x: 1.64, y: 1.64}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: 0.26194653
+      pitchDegrees: 90
+      yawDegrees: 18
+    - centre: {x: 0.57116985, y: 0}
+      size: {x: 0.92, y: 0.92}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: 0.5843091
+      pitchDegrees: 21.738462
+      yawDegrees: 332
+    - centre: {x: 0.26883012, y: 0}
+      size: {x: 0.92, y: 0.92}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: 0.015690893
+      pitchDegrees: 21.738464
+      yawDegrees: 152
+    - centre: {x: 0.13569087, y: 0}
+      size: {x: 0.92, y: 0.92}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0.000000919139
+      drawing: 0
+      forward: 0.45116985
+      pitchDegrees: 21.738464
+      yawDegrees: 62.000004
+    - centre: {x: 0.7043091, y: 0}
+      size: {x: 0.92, y: 0.92}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0.000000919139
+      drawing: 0
+      forward: 0.14883016
+      pitchDegrees: 21.738464
+      yawDegrees: 242
+    - centre: {x: 0.50638276, y: 0.34610224}
+      size: {x: 0.92, y: 0.92}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: 0.46246237
+      pitchDegrees: 90
+      yawDegrees: 332
+  facings:
+  - viewIndex: 0
+    mirrored: 0
+  previewOptionValues: 

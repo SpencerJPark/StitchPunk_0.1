@@ -476,4 +476,442 @@ MonoBehaviour:
     isFoundByIslandFinder: 0
     outputMesh: {fileID: 0}
     outputPath: 
+  - stableId: 97f70c8be4a14994b5112b71f25cb889
+    name: EndsTwoRows
+    sliceName: Logs
+    kind: 0
+    outlinePixels:
+    - {x: 25.6, y: 258.56}
+    - {x: 486.4, y: 258.56}
+    - {x: 486.4, y: 422.4}
+    - {x: 25.6, y: 422.4}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 258.56}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: aa5c23f5126345efaae810688bd8cf55
+    name: SideTwoRows
+    sliceName: Logs
+    kind: 0
+    outlinePixels:
+    - {x: 25.6, y: 2.56}
+    - {x: 486.4, y: 2.56}
+    - {x: 486.4, y: 166.4}
+    - {x: 25.6, y: 166.4}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 2.56}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 6ef4fa7949f54c71b168383bfe0ae9c2
+    name: Bark
+    sliceName: Logs
+    kind: 0
+    outlinePixels:
+    - {x: 25.6, y: 84.48}
+    - {x: 486.4, y: 84.48}
+    - {x: 486.4, y: 156.16}
+    - {x: 25.6, y: 156.16}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 84.48}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: c26f27b8cdba4018af3478c1f3214cac
+    name: End
+    sliceName: Logs
+    kind: 0
+    outlinePixels:
+    - {x: 112.69496, y: 328.32}
+    - {x: 71.68, y: 352}
+    - {x: 30.66504, y: 328.32}
+    - {x: 30.665043, y: 280.96002}
+    - {x: 71.68, y: 257.28003}
+    - {x: 112.69498, y: 280.96002}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 71.68, y: 304.64}
+    vertexBudget: 6
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 3d219a9ef0a14b7993cba0d71745bfd9
+    name: BeamEnd
+    sliceName: Logs
+    kind: 0
+    outlinePixels:
+    - {x: 46.08, y: 279.04}
+    - {x: 97.28, y: 279.04}
+    - {x: 97.28, y: 330.24}
+    - {x: 46.08, y: 330.24}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 71.68, y: 279.04}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 64a923f407da4935ba79af88a45bc9c6
+    name: BoulderSide
+    sliceName: Stone
+    kind: 0
+    outlinePixels:
+    - {x: 0, y: 0}
+    - {x: 358.4, y: 0}
+    - {x: 281.6, y: 207.36}
+    - {x: 76.8, y: 207.36}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 179.2, y: 0}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: f3f68246a0a642f6ac20a62db30acdbd
+    name: BoulderTop
+    sliceName: Stone
+    kind: 0
+    outlinePixels:
+    - {x: 296.96, y: 294.4}
+    - {x: 501.76, y: 294.4}
+    - {x: 501.76, y: 499.2}
+    - {x: 296.96, y: 499.2}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 399.36, y: 294.4}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 9be690eca24d45c080718a944e98a545
+    name: Headstone
+    sliceName: Stone
+    kind: 0
+    outlinePixels:
+    - {x: 5.12, y: 222.72}
+    - {x: 197.12, y: 222.72}
+    - {x: 197.12, y: 440.32}
+    - {x: 145.92, y: 504.32}
+    - {x: 56.32, y: 504.32}
+    - {x: 5.12, y: 440.32}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 101.12, y: 222.72}
+    vertexBudget: 6
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: b8a20a648bf04f7b97e3570a6dcbfd7f
+    name: HeadstoneEdge
+    sliceName: Stone
+    kind: 0
+    outlinePixels:
+    - {x: 217.6, y: 222.72}
+    - {x: 268.8, y: 222.72}
+    - {x: 268.8, y: 440.32}
+    - {x: 217.6, y: 440.32}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 243.2, y: 222.72}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 9c38bb6be22841ce8e7deac2fd8a4bca
+    name: HeadstoneCorner
+    sliceName: Stone
+    kind: 0
+    outlinePixels:
+    - {x: 217.6, y: 222.72}
+    - {x: 268.8, y: 222.72}
+    - {x: 268.8, y: 304.64}
+    - {x: 217.6, y: 304.64}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 243.2, y: 222.72}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 44564883863f46b6a79c439000a9089f
+    name: Side
+    sliceName: Cart
+    kind: 0
+    outlinePixels:
+    - {x: 0, y: 0}
+    - {x: 512, y: 0}
+    - {x: 512, y: 102.4}
+    - {x: 0, y: 102.4}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 4950633bb74549abb92b54ebd734a31d
+    name: End
+    sliceName: Cart
+    kind: 0
+    outlinePixels:
+    - {x: 5.12, y: 107.52}
+    - {x: 286.72, y: 107.52}
+    - {x: 286.72, y: 209.92}
+    - {x: 5.12, y: 209.92}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 145.92, y: 107.52}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 6607e6edea5346dd8aeed011f6bf2a12
+    name: Floor
+    sliceName: Cart
+    kind: 0
+    outlinePixels:
+    - {x: 0, y: 220.16}
+    - {x: 512, y: 220.16}
+    - {x: 512, y: 501.76}
+    - {x: 0, y: 501.76}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 220.16}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 1e59dfa48e5f4e2bbdc4e81772bb2b37
+    name: WholePlanks
+    sliceName: Cart
+    kind: 0
+    outlinePixels:
+    - {x: 0, y: 220.16}
+    - {x: 512, y: 220.16}
+    - {x: 512, y: 389.12}
+    - {x: 0, y: 389.12}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 220.16}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 532b71f8ad2d4e1cacd5d1a06f621db1
+    name: Pole
+    sliceName: Cart
+    kind: 0
+    outlinePixels:
+    - {x: 317.44, y: 125.44}
+    - {x: 506.88, y: 125.44}
+    - {x: 506.88, y: 161.28}
+    - {x: 317.44, y: 161.28}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 320, y: 143.36}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 5c0a15f949f94a37b616d5977bf40ad2
+    name: Front
+    sliceName: Chest
+    kind: 0
+    outlinePixels:
+    - {x: 5.12, y: 5.12}
+    - {x: 261.12, y: 5.12}
+    - {x: 261.12, y: 184.32}
+    - {x: 5.12, y: 184.32}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 133.12, y: 5.12}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: eede0db6502b497fa9916ec6f2fe1716
+    name: Side
+    sliceName: Chest
+    kind: 0
+    outlinePixels:
+    - {x: 281.6, y: 5.12}
+    - {x: 460.8, y: 5.12}
+    - {x: 460.8, y: 184.32}
+    - {x: 281.6, y: 184.32}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 371.2, y: 5.12}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 44d9d560274f42ea9fe4298305d86a44
+    name: Top
+    sliceName: Chest
+    kind: 0
+    outlinePixels:
+    - {x: 5.12, y: 199.68}
+    - {x: 261.12, y: 199.68}
+    - {x: 261.12, y: 378.88}
+    - {x: 5.12, y: 378.88}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 133.12, y: 199.68}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 463f4bd0acc844f8b4fbf6a2c4f58c1a
+    name: Wheel
+    sliceName: Chest
+    kind: 0
+    outlinePixels:
+    - {x: 493.1858, y: 360.54547}
+    - {x: 432.22546, y: 421.5058}
+    - {x: 346.01453, y: 421.5058}
+    - {x: 285.0542, y: 360.54544}
+    - {x: 285.0542, y: 274.33453}
+    - {x: 346.01456, y: 213.3742}
+    - {x: 432.22546, y: 213.37422}
+    - {x: 493.1858, y: 274.33453}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 389.12, y: 212.48}
+    vertexBudget: 8
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 7b67ab10c727492aa36a567383fbbb4b
+    name: MoundFront
+    sliceName: Grave
+    kind: 0
+    outlinePixels:
+    - {x: 5.12, y: 12.8}
+    - {x: 209.92, y: 12.8}
+    - {x: 107.52, y: 115.2}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 107.52, y: 12.8}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: f2bda7b8fc6d460e9a9800ce9bb179c6
+    name: MoundRight
+    sliceName: Grave
+    kind: 0
+    outlinePixels:
+    - {x: 209.92, y: 12.8}
+    - {x: 209.92, y: 371.2}
+    - {x: 107.52, y: 268.8}
+    - {x: 107.52, y: 115.2}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 209.92, y: 192}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 6b39b18364924e0b8dc476f414f299d6
+    name: MoundBack
+    sliceName: Grave
+    kind: 0
+    outlinePixels:
+    - {x: 209.92, y: 371.2}
+    - {x: 5.12, y: 371.2}
+    - {x: 107.52, y: 268.8}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 107.52, y: 371.2}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 9ad0e78c72394c6393a92dddc81da33d
+    name: MoundLeft
+    sliceName: Grave
+    kind: 0
+    outlinePixels:
+    - {x: 5.12, y: 371.2}
+    - {x: 5.12, y: 12.8}
+    - {x: 107.52, y: 115.2}
+    - {x: 107.52, y: 268.8}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 5.12, y: 192}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 244ffc397708493cb415138ad0b6c31d
+    name: Hole
+    sliceName: Grave
+    kind: 0
+    outlinePixels:
+    - {x: 243.2, y: 7.68}
+    - {x: 483.84, y: 7.68}
+    - {x: 483.84, y: 401.92}
+    - {x: 243.2, y: 401.92}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 363.52, y: 7.68}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: d480f591587d448a80c5cd1b15228994
+    name: Side
+    sliceName: Battery
+    kind: 0
+    outlinePixels:
+    - {x: 5.12, y: 5.12}
+    - {x: 235.52, y: 5.12}
+    - {x: 235.52, y: 312.32}
+    - {x: 5.12, y: 312.32}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 120.32, y: 5.12}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 12d4c146917f452f86b0d93280d89365
+    name: Top
+    sliceName: Battery
+    kind: 0
+    outlinePixels:
+    - {x: 256, y: 5.12}
+    - {x: 486.4, y: 5.12}
+    - {x: 486.4, y: 235.52}
+    - {x: 256, y: 235.52}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 371.2, y: 5.12}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 246d53aa94a54f408d78d03247dc655a
+    name: Terminal
+    sliceName: Battery
+    kind: 0
+    outlinePixels:
+    - {x: 253.44, y: 258.56}
+    - {x: 309.76, y: 258.56}
+    - {x: 309.76, y: 340.48}
+    - {x: 253.44, y: 340.48}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 281.6, y: 258.56}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
   generatedSliceNames: []

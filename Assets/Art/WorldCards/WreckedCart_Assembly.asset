@@ -1,0 +1,198 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04879c2eae6216447999333cfb029666, type: 3}
+  m_Name: WreckedCart_Assembly
+  m_EditorClassIdentifier: DotsAnimationToolkit.Editor::DotsAnimationToolkit.Editor.SheetAssemblyAsset
+  parts:
+  - name: Bed front
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/Side
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Bed back
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/Side
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Bed left
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Bed right
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/End
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Bed floor
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/Floor
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Wheel on the cart
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Chest/Wheel
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Fallen wheel
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Chest/Wheel
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Broken pole
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Cart/Pole
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  views:
+  - name: Front
+    poses:
+    - centre: {x: -0.0020653494, y: 0.25642213}
+      size: {x: 1.9, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 9
+      drawing: 0
+      forward: 0.3753687
+      pitchDegrees: 355
+      yawDegrees: 6.0000005
+    - centre: {x: 0.102065355, y: 0.3435779}
+      size: {x: 1.9, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 351
+      drawing: 0
+      forward: -0.6153687
+      pitchDegrees: 5.0000014
+      yawDegrees: 186
+    - centre: {x: -0.8818099, y: 0.15195279}
+      size: {x: 1.818, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 354.938
+      drawing: 0
+      forward: -0.23096097
+      pitchDegrees: 351.03452
+      yawDegrees: 96.79087
+    - centre: {x: 0.9818099, y: 0.44804722}
+      size: {x: 1.818, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 5.062004
+      drawing: 0
+      forward: -0.0090390295
+      pitchDegrees: 8.96547
+      yawDegrees: 276.79086
+    - centre: {x: -0.018522914, y: 0.35481513}
+      size: {x: 1.9, y: 1.818}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 60.783154
+      drawing: 0
+      forward: 0.38229465
+      pitchDegrees: 79.7144
+      yawDegrees: 67.17692
+    - centre: {x: 0.55, y: 0}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0.000000013372788
+      drawing: 0
+      forward: 0.48
+      pitchDegrees: 4
+      yawDegrees: 6
+    - centre: {x: -0.72, y: 0.03}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0.000006134615
+      drawing: 0
+      forward: 0.92
+      pitchDegrees: 82.000015
+      yawDegrees: 20.000006
+    - centre: {x: -0.85, y: 0.3}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 194.99998
+      drawing: 0
+      forward: 0.1
+      pitchDegrees: 60.000004
+      yawDegrees: 24.999998
+  facings:
+  - viewIndex: 0
+    mirrored: 0
+  previewOptionValues: 

@@ -412,7 +412,10 @@ namespace DotsAnimationToolkit.Editor
 
             ShapeSetMergeForecast forecast = ShapeSetMergeEditing.Forecast(set, setToMergeIn);
             mergeBody.Add(ToolkitChrome.MakeHint("One object of each shape: 2 draws, " + forecast.vertexCountBefore + " vertices now; 1 draw, "
-                + forecast.vertexCountAfter + " after. T " + forecast.triangleBudgetBefore + " to " + forecast.triangleBudgetAfter + "."));
+                + forecast.vertexCountAfter + " after. "
+                + (forecast.triangleBudgetAfter == forecast.triangleBudgetBefore
+                    ? "Every object still costs " + forecast.triangleBudgetAfter + " triangles."
+                    : "Every object grows from " + forecast.triangleBudgetBefore + " to " + forecast.triangleBudgetAfter + " triangles.")));
             VisualElement badgeRow = ToolkitChrome.MakeBadgeRow("shape-set-merge-badges");
             Label paddingBadge = ToolkitChrome.MakeBadge(
                 Mathf.RoundToInt(forecast.paddingShareAfter * 100f) + "% padding",

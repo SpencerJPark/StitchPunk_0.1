@@ -316,3 +316,18 @@ are settled. Revisit any of them after AS0 or the first fused building if the re
   store materials are gone. EditMode 1826/1827, PlayMode 765/770; the six failures are `GroundPlantSetTests.TryGetRow...`
   and five `PlayerRollTests`, all failing before AS7. Known look: stores are drawn full at 0/60, and the smelter's fire is
   drawn lit while idle. A fill level or a lit/unlit smelter is another shape in the set and a component write.
+- 2026-12-15: AS7 merged and pushed (`f9a4bd67`).
+- 2026-12-15: **AS8 built and play-checked** on `spec/as7-buildings`. Nine ground props, the battery and the burnt ruin joined
+  the buildings' set (now `WorldCardSet`, 22 shapes, 25 triangles each). Stores show empty, part full and full; the smelter's
+  fire goes cold when it stops. The merge tool moved two shapes between two throwaway sets and repointed a prefab.
+- AS8 numbers, ten props in view in OpenWorldSlice, all passes, measured by moving them out of view: 16 extra draws, 88
+  instances and 14,408 vertices as cubes and spheres; 8 draws, 40 instances and 2,984 vertices as cards. The 8 are two
+  families in four passes: the shared set, and `BanditLootCrate`, whose dollhouse fade is one more instanced property. The
+  Stats tab agreed (2 draws for 50 objects). These come from `UnityStats`: the Frame Debugger listed no events that session.
+- Trees stay on their own card shader (wind, felling): one draw already for all trees of a kind.
+- **AS-Q4 decided: `PartSheet.shader` characters do not fold in.** A crowd is already two families, the merged body and
+  the head sheet, so folding saves at most one draw per pass at any crowd size, and needs one array for both. The player is
+  the one worth merging: 31 parts, each with its own mesh, so up to 31 draws per pass.
+- EditMode 1827/1828 (`GroundPlantSetTests.TryGetRow...`, known), PlayMode 792/792.
+- Known look: in OpenWorldSlice each headstone stands between the camera and its grave, so the mound and the open hole are
+  mostly hidden. That is where the scene puts them.

@@ -1,0 +1,110 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04879c2eae6216447999333cfb029666, type: 3}
+  m_Name: GraveMound_Assembly
+  m_EditorClassIdentifier: DotsAnimationToolkit.Editor::DotsAnimationToolkit.Editor.SheetAssemblyAsset
+  parts:
+  - name: Front
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Grave/MoundFront
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Right
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Grave/MoundRight
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Back
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Grave/MoundBack
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Left
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Grave/MoundLeft
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  views:
+  - name: Front
+    poses:
+    - centre: {x: 0, y: 0}
+      size: {x: 2, y: 2.4413111}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: 0.7
+      pitchDegrees: 55.00798
+      yawDegrees: 0
+    - centre: {x: 0.4, y: 0}
+      size: {x: 2.4413111, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 270
+      drawing: 0
+      forward: -0
+      pitchDegrees: 55.00798
+      yawDegrees: 270
+    - centre: {x: 0, y: 0}
+      size: {x: 2, y: 2.4413111}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 180
+      drawing: 0
+      forward: -0.7
+      pitchDegrees: 55.00798
+      yawDegrees: 180
+    - centre: {x: -0.4, y: 0}
+      size: {x: 2.4413111, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 90
+      drawing: 0
+      forward: -0
+      pitchDegrees: 55.00798
+      yawDegrees: 90
+  facings:
+  - viewIndex: 0
+    mirrored: 0
+  previewOptionValues: 

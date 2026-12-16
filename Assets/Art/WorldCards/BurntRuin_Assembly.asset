@@ -1,0 +1,330 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04879c2eae6216447999333cfb029666, type: 3}
+  m_Name: BurntRuin_Assembly
+  m_EditorClassIdentifier: DotsAnimationToolkit.Editor::DotsAnimationToolkit.Editor.SheetAssemblyAsset
+  parts:
+  - name: Pile front
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: OreTop/SlopeFront
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Pile right
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: OreTop/SlopeRight
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Pile back
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: OreTop/SlopeBack
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Pile left
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: OreTop/SlopeLeft
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Long beam front
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Logs/Bark
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Long beam back
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Logs/Bark
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Long beam top
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Logs/Bark
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Long beam right end
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Logs/BeamEnd
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Long beam left end
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Logs/BeamEnd
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Short beam front
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Logs/Bark
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Short beam back
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Logs/Bark
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Short beam top
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Logs/Bark
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Short beam left end
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Logs/BeamEnd
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  - name: Burnt planks
+    flipbook: {fileID: 11400000, guid: cafdb5eec170b0c43b49ff267a34da2a, type: 2}
+    cutout: {fileID: 11400000, guid: d05d6947e2e9662468a81f107d08c834, type: 2}
+    cutAddress: Boards/BinWall
+    colourChannel: 0
+    canBeEmpty: 0
+    lookSource: 0
+    previewLook: 0
+    previewState: 0
+    restState: 0
+    animatedByTargetName: 
+    unshaded: 0
+    castsNoShadow: 0
+  views:
+  - name: Front
+    poses:
+    - centre: {x: 0, y: 0}
+      size: {x: 1.8947368, y: 1.7987376}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: 0.8
+      pitchDegrees: 69.44397
+      yawDegrees: 0
+    - centre: {x: 0.9, y: 0}
+      size: {x: 1.9972279, y: 1.6842105}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 270
+      drawing: 0
+      forward: -0
+      pitchDegrees: 71.56504
+      yawDegrees: 270
+    - centre: {x: 0, y: 0}
+      size: {x: 1.8947368, y: 1.7987376}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 180
+      drawing: 0
+      forward: -0.8
+      pitchDegrees: 69.44397
+      yawDegrees: 180
+    - centre: {x: -0.9, y: 0}
+      size: {x: 1.9972279, y: 1.6842105}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 90
+      drawing: 0
+      forward: -0
+      pitchDegrees: 71.56504
+      yawDegrees: 90
+    - centre: {x: -0.10694313, y: 0.2}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 9.000001
+      drawing: 0
+      forward: 0.27789637
+      pitchDegrees: -0
+      yawDegrees: 24
+    - centre: {x: 0.006943129, y: 0.2}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 351
+      drawing: 0
+      forward: 0.022103637
+      pitchDegrees: 0.00000085377366
+      yawDegrees: 204
+    - centre: {x: -0.14695793, y: 0.47655272}
+      size: {x: 2, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 89.99999
+      drawing: 0
+      forward: 0.26008064
+      pitchDegrees: 81.000046
+      yawDegrees: 114
+    - centre: {x: 0.76206833, y: 0.34079105}
+      size: {x: 2.8, y: 2.8}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: 0.51155615
+      pitchDegrees: 9.000001
+      yawDegrees: 294
+    - centre: {x: -0.86206836, y: 0.059208974}
+      size: {x: 2.8, y: 2.8}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0
+      drawing: 0
+      forward: -0.2115561
+      pitchDegrees: 351
+      yawDegrees: 114.00001
+    - centre: {x: 0.30404028, y: 0.16}
+      size: {x: 1.5, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 348
+      drawing: 0
+      forward: -0.20632173
+      pitchDegrees: 0.00000042688683
+      yawDegrees: 312
+    - centre: {x: 0.09595972, y: 0.16}
+      size: {x: 1.5, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 12
+      drawing: 0
+      forward: -0.3936783
+      pitchDegrees: -0.0000012806605
+      yawDegrees: 132
+    - centre: {x: 0.34299392, y: 0.4338813}
+      size: {x: 1.5, y: 2}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 269.99997
+      drawing: 0
+      forward: -0.24958411
+      pitchDegrees: 78.00004
+      yawDegrees: 221.99998
+    - centre: {x: -0.24179323, y: 0.30034038}
+      size: {x: 2.8, y: 2.8}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 0.0000004364237
+      drawing: 0
+      forward: 0.1906611
+      pitchDegrees: 12
+      yawDegrees: 42
+    - centre: {x: -0.3, y: 0.05}
+      size: {x: 1.1, y: 1.6}
+      depth: 0
+      flipped: 0
+      rotationDegrees: 355
+      drawing: 0
+      forward: -0.5
+      pitchDegrees: 38.000004
+      yawDegrees: 14.000001
+  facings:
+  - viewIndex: 0
+    mirrored: 0
+  previewOptionValues: 

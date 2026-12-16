@@ -47,6 +47,27 @@ MonoBehaviour:
   - name: FurnaceTop
     index: 8
     source: {fileID: 0}
+  - name: Stone
+    index: 9
+    source: {fileID: 0}
+  - name: Cart
+    index: 10
+    source: {fileID: 0}
+  - name: Chest
+    index: 11
+    source: {fileID: 0}
+  - name: Grave
+    index: 12
+    source: {fileID: 0}
+  - name: Battery
+    index: 13
+    source: {fileID: 0}
+  - name: Spare1
+    index: 14
+    source: {fileID: 0}
+  - name: Spare2
+    index: 15
+    source: {fileID: 0}
   outputPath: 
   readMode: 1
   drawingsPerLook: 1
