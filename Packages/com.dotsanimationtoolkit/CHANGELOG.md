@@ -27,8 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The shape set inspector shows its status colours and button icons again, and its shape rows and preview controls fit
   an Inspector-width column.
 - The shape set preview draws distance-field arrays with the baked material's tints, not the raw channels.
-- Assemblies: a part selected in 2D keeps its handles when switching to 3D, and a 3D problem line is no longer hidden
-  behind the tool strip.
+- Assemblies: a part selected in 2D keeps its handles when switching to 3D, the handles draw over the art, and a 3D
+  problem line is no longer hidden behind the tool strip.
 - Cutouts: a cut's problem wraps as a status line instead of spilling out of a badge.
 
 ## [0.79.0] — 3D assemblies and shape sets (Array Shapes AS3, AS4)

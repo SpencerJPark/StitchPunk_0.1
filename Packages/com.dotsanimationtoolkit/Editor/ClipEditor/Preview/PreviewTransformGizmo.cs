@@ -26,6 +26,8 @@ namespace DotsAnimationToolkit.Editor
         private readonly List<Color> colorBuffer = new List<Color>();
         private readonly List<int> indexBuffer = new List<int>();
 
+        private static readonly int DepthTestId = Shader.PropertyToID("_ZTest");
+
         private GameObject gizmoObject;
         private Mesh gizmoMesh;
         private Material lineMaterial;
@@ -65,6 +67,16 @@ namespace DotsAnimationToolkit.Editor
             meshRenderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
 
             gizmoObject.SetActive(false);
+        }
+
+        // For flat art, whose own piece would otherwise hide the handles that move it.
+        public void DrawOverScene()
+        {
+            EnsureBuilt();
+            if (lineMaterial != null && lineMaterial.HasProperty(DepthTestId))
+            {
+                lineMaterial.SetFloat(DepthTestId, (float)UnityEngine.Rendering.CompareFunction.Always);
+            }
         }
 
         /// <summary>Hides the gizmo. Idempotent.</summary>

@@ -255,7 +255,7 @@ namespace DotsAnimationToolkit.Editor
         private void RenderViewport(Rect rect)
         {
             furniture.EnsureBuilt();
-            gizmo.EnsureBuilt();
+            gizmo.DrawOverScene();
             renderer.AddSceneObject(furniture.GridObject);
             renderer.AddSceneObject(furniture.ReferenceObject);
             renderer.AddSceneObject(gizmo.GizmoObject);

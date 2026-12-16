@@ -287,4 +287,17 @@ are settled. Revisit any of them after AS0 or the first fused building if the re
   1022/1027, then 1027/1027 after fixes, clean console. No captures taken yet.
 - 2026-12-15: AS5 code-complete on `spec/as5-runtime`, toolkit 0.80.0. Offline gate and lint pass, both graphs pass the
   graph validator. Three per-instance components instead of one, because `[MaterialProperty]` maps one property each.
-  Not yet imported, tested or played in Unity. AS0 is still open.
+- 2026-12-15: AS5 checked in Unity. EditMode 1031/1031. PlayMode 315/316: `BakingAnActor_ProducesTheSection52RootArchetype`
+  fails because `028b6386` (2026-12-09) added `RigSlotRef` to actors without updating the test; not an AS5 fault. In Play,
+  a component write swaps and blends a shape, a bone swings an arm, and shadows follow.
+- 2026-12-15: **AS0 numbers** (no separate probe was built; measured on AS5). +1,000 plain objects mixing two shapes:
+  total draw calls 20 to 26, set-pass 16 unchanged. +1,000 figures with their own bones: batcher draws 8 to 10, set-pass
+  unchanged; CPU with 1,001 boned figures 0.46 ms to write poses, 0.49 ms to upload (mostly waiting on that job).
+  Objects with moving parts are a second draw, because they are a different archetype. Draws per pass were not split out.
+- 2026-12-15: Bugs found in Unity and fixed in AS5: a newly taken pose row at rest was never uploaded, so spawned figures
+  drew as shards; the shape set preview grew on every repaint and hung the editor (on main since 0.79.0). The main AS1-AS5
+  screens were then captured (not each drawing tool by hand), which also fixed the inspector layout, raw channel colours in the preview, lost 3D handles
+  after a 2D selection, and clipped problem lines.
+- Open, for AS9 or sooner: choosing a cut for an existing part moves it, because the part then anchors at the cut's pivot.
+  Blending two separately traced cuts tears halfway, because corner N of one is not corner N of the other; it is clean
+  between shapes that share a triangle order.
