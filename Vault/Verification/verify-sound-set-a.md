@@ -27,7 +27,9 @@ Owner, 2026-12-16: "Let's do sound for now". Animal sounds are left out on purpo
 
 ## Checked in Unity 2026-12-16
 
-- EditMode 1875/1875, PlayMode 880/880.
+- EditMode 1876/1876, PlayMode 886/886.
+- Footsteps from the walk clips: 31 people walking round the player for 20 s made 1,022 steps, every one on a foot plant. Two people near the player: all their steps heard, one frame after the foot lands. Not seen in play: zombies' lower steps (tested only).
+- In that crowd at most one step starts per frame, and steps closer than 0.07 s merge into one, so a crowd patters.
 - All 27 sounds reach the speakers (measured at the listener, in `OpenWorldSlice`).
 - Set off by the real game systems in play: player and unit footsteps, roll, landing, swing, hit, death, field revive, zombie groan, chopping, a falling tree, coins, the raid bell, the furnace fire.
 - Not set off in play, only played on request: guns, reload, parry, player hurt, mining, digging, scrap, the smelter, placing a building, raising at the caravan, orders.
