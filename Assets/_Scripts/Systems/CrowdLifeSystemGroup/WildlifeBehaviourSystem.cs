@@ -717,6 +717,9 @@ public partial struct AnimalBehaviourJob : IJobEntity
             AnimalSighting friend = animals[animalIndex];
             if (friend.groupId != animal.groupId || friend.entity == entity) continue;
             if (friend.activity == AnimalActivity.Charging || friend.activity == AnimalActivity.WindingUp) return true;
+            // Several can be waiting for their turn: the lowest index goes first, or they would all start together.
+            bool isWaitingToo = friend.activity == AnimalActivity.Stalking && friend.activitySecondsLeft <= 0f;
+            if (isWaitingToo && friend.entity.Index < entity.Index) return true;
         }
         return false;
     }

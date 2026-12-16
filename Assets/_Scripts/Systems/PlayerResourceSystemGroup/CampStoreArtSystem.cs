@@ -48,7 +48,7 @@ public partial struct CampStoreArtSystem : ISystem
 
             int wantedShapeIndex = campStoreArt.partFullShapeIndex;
             if (storedAmount <= 0) wantedShapeIndex = campStoreArt.emptyShapeIndex;
-            else if (storedAmount >= capacity * ConstGameData.Feedback.STORE_LOOKS_FULL_FROM_FRACTION) wantedShapeIndex = campStoreArt.fullShapeIndex;
+            else if (storedAmount * 100 >= capacity * ConstGameData.Feedback.STORE_LOOKS_FULL_FROM_PERCENT) wantedShapeIndex = campStoreArt.fullShapeIndex;
 
             // Written only on a change, so an idle store's chunk is not uploaded again every frame.
             if (shownShape.Value != wantedShapeIndex)
