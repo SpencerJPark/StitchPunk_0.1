@@ -125,8 +125,10 @@ switches from A to B at halfway. The preview draws with the editor-only
    subscene.
 3. Pick the set, then pick the shape by name.
 
-Every object using one set is in one draw, whatever shape each shows. Keep it
-that way by changing the set's own material rather than making another.
+Objects using one set share one draw, whatever shape each shows. Keep it that
+way by changing the set's own material rather than making another. Objects with
+moving parts form a second draw beside the ones without, because they carry
+extra data.
 
 A missing shape, or a set that was never baked, is an error that names the
 object. It never falls back to the first shape.
