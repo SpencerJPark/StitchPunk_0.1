@@ -914,4 +914,19 @@ MonoBehaviour:
     isFoundByIslandFinder: 0
     outputMesh: {fileID: 0}
     outputPath: 
+  - stableId: 96eae142869442f1b0122a629bd29f29
+    name: Gable
+    sliceName: Boards
+    kind: 0
+    outlinePixels:
+    - {x: 0, y: 320}
+    - {x: 512, y: 320}
+    - {x: 256, y: 499.2}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 320}
+    vertexBudget: 4
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
   generatedSliceNames: []

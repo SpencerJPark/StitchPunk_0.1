@@ -127,7 +127,11 @@ namespace StitchPunk.Tests.PlayMode
             Entity townsperson = entityManager.CreateEntity(
                 typeof(Citizen), typeof(UtilityBrain), typeof(StateMachine), typeof(LocalTransform), typeof(Dead), typeof(EmoteState));
             entityManager.SetComponentEnabled<Dead>(townsperson, false);
+            entityManager.SetComponentData(townsperson, new Citizen { districtId = 1 });
             entityManager.SetComponentData(townsperson, LocalTransform.FromPosition(0f, 0f, 15f));
+            Entity nearerBandit = entityManager.Instantiate(townsperson);
+            entityManager.SetComponentData(nearerBandit, new Citizen());
+            entityManager.SetComponentData(nearerBandit, LocalTransform.FromPosition(0f, 0f, 5f));
 
             RunHours(10f, 1.3f);
             StateMachine stateMachine = entityManager.GetComponentData<StateMachine>(townsperson);

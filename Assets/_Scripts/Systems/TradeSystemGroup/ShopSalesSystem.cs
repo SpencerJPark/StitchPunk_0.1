@@ -106,7 +106,9 @@ public partial struct ShopSalesSystem : ISystem
         {
             Entity person = townspeople[personIndex];
             // Residents have homes and posts to be at; strangers passing through do the shopping.
-            if (entityManager.GetComponentData<Citizen>(person).kind != PopulationKind.Filler) continue;
+            // Bandits and others placed by hand are fillers of no district.
+            Citizen citizen = entityManager.GetComponentData<Citizen>(person);
+            if (citizen.kind != PopulationKind.Filler || citizen.districtId == 0) continue;
             if (entityManager.HasComponent<Indoors>(person) && entityManager.IsComponentEnabled<Indoors>(person)) continue;
             StateMachine stateMachine = entityManager.GetComponentData<StateMachine>(person);
             if (stateMachine.pendingBehavior != BehaviorType.None || stateMachine.activePriority > AIPriorityTier.Ambient) continue;

@@ -260,6 +260,42 @@ namespace DotsAnimationToolkit.Tests.EditMode
         }
 
         [Test]
+        public void RebakingASavedSetWithABiggerShape_GrowsTheMeshOnTheGraphicsCard()
+        {
+            const string SetPath = "Assets/ShapeSetBakeTestsTemporary.asset";
+            ShapeSetAsset set = ScriptableObject.CreateInstance<ShapeSetAsset>();
+            UnityEditor.AssetDatabase.CreateAsset(set, SetPath);
+            try
+            {
+                Texture2DArray array = MakeArray("SharedArray");
+                AddShape(set, MakeAssembly(array, 1), "Small");
+                Assert.IsTrue(ShapeSetBakeBuilder.TryBake(set, out string firstProblem), firstProblem);
+                int smallCount = VertexBufferCount(set.templateMesh);
+
+                AddShape(set, MakeAssembly(array, 5), "Big");
+                Assert.IsTrue(ShapeSetBakeBuilder.TryBake(set, out string secondProblem), secondProblem);
+
+                Assert.Greater(set.templateMesh.vertexCount, smallCount);
+                Assert.AreEqual(set.templateMesh.vertexCount, VertexBufferCount(set.templateMesh));
+            }
+            finally
+            {
+                foreach (Object bakedAsset in new Object[] { set.templateMesh, set.shapeTable, set.material, set })
+                {
+                    UnityEditor.AssetDatabase.DeleteAsset(UnityEditor.AssetDatabase.GetAssetPath(bakedAsset));
+                }
+            }
+        }
+
+        private static int VertexBufferCount(Mesh mesh)
+        {
+            using (GraphicsBuffer vertexBuffer = mesh.GetVertexBuffer(0))
+            {
+                return vertexBuffer.count;
+            }
+        }
+
+        [Test]
         public void TryBakeMarksTheSetFreshAndAnEditMakesItStale()
         {
             Texture2DArray array = MakeArray("SharedArray");

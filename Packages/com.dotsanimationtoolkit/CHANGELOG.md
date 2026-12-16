@@ -8,6 +8,12 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Baking a saved shape set with a bigger shape than before drew that shape without its last triangles until the Editor
+  restarted. The template mesh's graphics buffers now grow with it.
+
 ## [0.82.0] — Own colours on shape sets (Array Shapes AS7)
 
 ### Added
