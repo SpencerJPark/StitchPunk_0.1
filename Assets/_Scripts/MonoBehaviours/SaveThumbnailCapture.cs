@@ -98,7 +98,9 @@ public sealed class SaveThumbnailCapture : MonoBehaviour
         try
         {
             fullFrame = ScreenCapture.CaptureScreenshotAsTexture();
-            downsampleTarget = RenderTexture.GetTemporary(ThumbnailWidth, ThumbnailHeight, 0, RenderTextureFormat.ARGB32);
+            // The screenshot holds display colours but is not marked sRGB: a default target would brighten them a second time.
+            RenderTextureReadWrite targetColorSpace = fullFrame.isDataSRGB ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear;
+            downsampleTarget = RenderTexture.GetTemporary(ThumbnailWidth, ThumbnailHeight, 0, RenderTextureFormat.ARGB32, targetColorSpace);
             Graphics.Blit(fullFrame, downsampleTarget);
             RenderTexture.active = downsampleTarget;
             thumbnail = new Texture2D(ThumbnailWidth, ThumbnailHeight, TextureFormat.RGB24, false);
