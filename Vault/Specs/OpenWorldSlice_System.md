@@ -221,7 +221,7 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
 - **OS-D37 The caravan has limited space; you choose what comes along (owner 2026-12-15, closes OS-Q6).** Owner: "I can assign a
   zombie or the player can do it themselves. The idea is caravans will have limited storage and deciding what to take and leave is a
   part of balancing gameplay."
-  - Wood, scrap, ore and bodies share one limit (`CaravanAuthoring.sharedCargoLimit`, 60, a placeholder to tune). One shared limit rather
+  - Wood, scrap, ore and bodies share one limit (`CaravanAuthoring.sharedCargoLimit`, 30: owner 2026-12-16, "30 for now"). One shared limit rather
     than one per resource is the director's reading: separate limits would never make you pick. Electricity, rounds, bandages and
     currency take no space.
   - Right-click a store with zombies selected: they load the caravan from it until it is empty or the caravan is full. A zombie already

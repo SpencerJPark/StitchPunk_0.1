@@ -5,7 +5,7 @@ using Unity.Mathematics;
 using Unity.Transforms;
 
 // Player hearts rules (PlayerCombat_System.md §3.3, §3.4): drains DamageBus.resolved like VehicleDamageSystem,
-// rewrites events aimed at the player (parry, hurt i-frames, a hit costs one whole heart) and re-enqueues the rest
+// rewrites events aimed at the player (parry, hurt i-frames, a hit costs hearts, not its damage amount) and re-enqueues the rest
 // in order, so DamageEventSystem stays untouched.
 [BurstCompile]
 [UpdateInGroup(typeof(CombatReactionSystemGroup))]
@@ -64,7 +64,7 @@ public partial struct PlayerDamageRulesSystem : ISystem
             if (SystemAPI.HasComponent<HurtInvulnerable>(target) && SystemAPI.IsComponentEnabled<HurtInvulnerable>(target))
                 continue;
 
-            damageEvent.damageAmount = settings.halfHeartsPerHit;
+            damageEvent.damageAmount = damageEvent.halfHeartsFromPlayer > 0 ? damageEvent.halfHeartsFromPlayer : settings.halfHeartsPerHit;
             if (SystemAPI.HasComponent<HurtInvulnerable>(target))
             {
                 // Enabled now so a second event this same frame is dropped above.

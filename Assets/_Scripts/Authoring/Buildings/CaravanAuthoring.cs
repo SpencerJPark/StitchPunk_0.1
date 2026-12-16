@@ -26,7 +26,7 @@ public class CaravanAuthoring : MonoBehaviour
     [Tooltip("Electricity the caravan can hold (Weather_System.md 3.3, owner 2026-12-15): a lightning rod catch fills to this.")]
     public int electricityStorageCap = 100;
     [Tooltip("Wood, scrap, ore and bodies share this much space (OS-D37), so taking one means leaving another.")]
-    [Min(1)] public int sharedCargoLimit = 60;
+    [Min(1)] public int sharedCargoLimit = 30;
 
     [Header("Summon exits (OS-D24: a unit on the ground within 0.8 s of the click, the player within 0.6 s of E)")]
     [Tooltip("Inside the back to the tailgate edge. The player's walk out after leaving the seat uses it too.")]
@@ -40,7 +40,7 @@ public class CaravanAuthoring : MonoBehaviour
     public float smokeCoverDelaySeconds = 0.35f;
     public float smokeLingerSeconds = 1.5f;
 
-    [BakingVersion("stitchpunk", 7)]
+    [BakingVersion("stitchpunk", 8)]
     public class Baker : Baker<CaravanAuthoring>
     {
         public override void Bake(CaravanAuthoring authoring)

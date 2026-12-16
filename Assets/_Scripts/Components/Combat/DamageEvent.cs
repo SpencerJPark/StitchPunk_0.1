@@ -14,6 +14,7 @@ public struct DamageEvent   // queued value, not a component
     public Entity       sourceEntity;    // was attackerEntity. Entity.Null for environmental / sourceless
     public DamageSource damageSource;    // was attackType — attack OR hazard origin
     public int          damageAmount;
+    public int          halfHeartsFromPlayer; // what the hit costs the player instead of damageAmount. 0 = PlayerCombatSettings.halfHeartsPerHit
     public float        distance;        // for logging/effects
 
     // Death-only knockback — captured into Health.kill* on the lethal event, read by

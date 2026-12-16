@@ -96,6 +96,7 @@ public partial struct AttackLibraryBakingSystem : ISystem
             cooldown        = so.cooldown,
             hitPushDistance = so.hitPushDistance,
             unparryable     = so.unparryable,
+            halfHeartsFromPlayer = so.halfHeartsFromPlayer,
         };
     }
 }

@@ -260,6 +260,7 @@ public partial struct AttackRequestJob : IJobEntity
             sourceEntity    = attackerEntity,
             damageSource    = attackBlob.damageSource,
             damageAmount    = attackBlob.damageAmount,
+            halfHeartsFromPlayer = attackBlob.halfHeartsFromPlayer,
             distance        = distance,
             ragdollForce    = attackBlob.ragdollForce,
             launchForceY    = attackBlob.launchForceY,
