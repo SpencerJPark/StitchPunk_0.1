@@ -37,7 +37,7 @@ Wolves and the bear rear back for half a second before a bite. Stepping back mak
 
 ## Open for the owner
 
-- **WL-Q1** Food takes no caravan space, like bandages and ammunition. Should it count towards the 60 instead?
+- **WL-Q1** Food takes no caravan space, like bandages and ammunition. Should it count towards the 30 instead?
 - **WL-Q2** Every other bulky resource has its own store. Does food need one?
 
 ## Not done
