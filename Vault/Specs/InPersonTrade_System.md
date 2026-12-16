@@ -21,10 +21,10 @@ The shop belonged to the wagon: E anywhere along a parked wagon opened a panel w
 | Piece | Job |
 |---|---|
 | `PlayerTalkTarget` (on the player) | the person in reach and their wagon, or `Entity.Null` |
-| `CaravanTalkSystem` (before `CaravanTakeoverSystem`) | finds them in a job each frame; on E, enables `CaravanShopOpen { speaker }` |
-| `CaravanShopOpen.speaker` | `Entity.Null` = opened from the wagon; otherwise a conversation |
-| `CaravanShopSystem` | ends a conversation 5 m from the *person* (crew wander off from the wagon) or when they die; clears the speaker |
-| `CaravanShopUI`, `CaravanTalkLines` | the pages, and placeholder words |
+| `ShopTalkSystem` (before `CaravanTakeoverSystem`) | finds them in a job each frame; on E, enables `ShopOpen { speaker }` |
+| `ShopOpen.speaker` | `Entity.Null` = opened from the wagon; otherwise a conversation |
+| `ShopTradeSystem` | ends a conversation 5 m from the *person* (crew wander off from the wagon) or when they die; clears the speaker |
+| `ShopUI`, `ShopTalkLines` | the pages, and placeholder words |
 
 **The nearer thing wins E.** A node or a body nearer than the person keeps the press, and the prompt follows the same choice. The wagon is the exception: it is reached from anywhere along its side, so it would always count as nearer. So is a living bystander: every citizen is `PlayerInteractable`, but E does nothing with one who has no dialogue.
 
@@ -39,8 +39,8 @@ The shop belonged to the wagon: E anywhere along a parked wagon opened a panel w
 
 ## 5. Towards storefronts (not built)
 
-- A wagon placed in a scene with no `TravellingCaravanSettings` stays parked for good, which is the cheapest stand-in for a shop. It needs `UnitDataLibrary` and `WorldClock` in the scene for its crew to appear, and a `CaravanShopUI` object. It never restocks (that needs a town or city stop), and its trader says they are not planning to leave.
-- A shopkeeper needs goods that are not on a wagon. `CaravanCargo`, `CaravanShopRequest` and `CaravanShopOpen` are already separate from driving; the ties left are the `TravellingCaravan` phase and crew kind that `CaravanShopSystem` and `CaravanShopUI` read, and the crew slots `CaravanTalkSystem` searches.
+- A wagon placed in a scene with no `TravellingCaravanSettings` stays parked for good, which is the cheapest stand-in for a shop. It needs `UnitDataLibrary` and `WorldClock` in the scene for its crew to appear, and a `ShopUI` object. It never restocks (that needs a town or city stop), and its trader says they are not planning to leave.
+- A shopkeeper needs goods that are not on a wagon. `TradeGoods`, `ShopRequest` and `ShopOpen` are already separate from driving; the ties left are the `TravellingCaravan` phase and crew kind that `ShopTradeSystem` and `ShopUI` read, and the crew slots `ShopTalkSystem` searches.
 
 The shops now have their own spec: [`Shops_System.md`](Shops_System.md).
 

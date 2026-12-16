@@ -58,6 +58,27 @@ namespace StitchPunk.Tests.PlayMode
             Assert.IsFalse(testWorld.EntityManager.HasComponent<CampLootLocked>(loot));
         }
 
+        // What a load does: the same guards as new bodies, without the link to their camp.
+        [Test]
+        public void GuardsWhoLostTheLinkToTheirCamp_AreTakenBackAndTheCampIsNotCleared()
+        {
+            Entity camp = CreateCamp();
+            testWorld.EntityManager.AddComponentData(camp, Unity.Transforms.LocalTransform.FromPosition(5f, 0f, 0f));
+            Entity guard = CreateGuard(camp);
+            Entity loot = CreateLockedLoot(camp);
+            RunCampSystem();
+
+            testWorld.EntityManager.DestroyEntity(guard);
+            Entity restoredGuard = CreateGuard(Entity.Null);
+            RunCampSystem();
+
+            BanditCamp campData = testWorld.EntityManager.GetComponentData<BanditCamp>(camp);
+            Assert.AreEqual(1, campData.aliveGuards);
+            Assert.IsFalse(campData.cleared);
+            Assert.IsTrue(testWorld.EntityManager.HasComponent<CampLootLocked>(loot));
+            Assert.AreEqual(camp, testWorld.EntityManager.GetComponentData<GuardPost>(restoredGuard).camp);
+        }
+
         [Test]
         public void CampThatNeverHadAGuard_IsNotCleared()
         {

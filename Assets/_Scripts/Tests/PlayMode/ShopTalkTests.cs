@@ -6,7 +6,7 @@ using Unity.Transforms;
 
 namespace StitchPunk.Tests.PlayMode
 {
-    public sealed class CaravanTalkTests
+    public sealed class ShopTalkTests
     {
         private World testWorld;
         private EntityManager entityManager;
@@ -18,7 +18,7 @@ namespace StitchPunk.Tests.PlayMode
         [SetUp]
         public void SetUp()
         {
-            testWorld = new World("CaravanTalkTests");
+            testWorld = new World("ShopTalkTests");
             testWorld.SetTime(new TimeData(10.0, 0.5f));
             entityManager = testWorld.EntityManager;
             entityManager.CreateEntity(typeof(WorldClock));
@@ -36,10 +36,10 @@ namespace StitchPunk.Tests.PlayMode
             {
                 phase = TravellingCaravanPhase.Parked, crewKind = CaravanCrewKind.Trader,
             });
-            entityManager.AddComponent<CaravanShopOpen>(wagon);
-            entityManager.SetComponentEnabled<CaravanShopOpen>(wagon, false);
-            entityManager.AddBuffer<CaravanShopRequest>(wagon);
-            entityManager.AddBuffer<CaravanCargo>(wagon);
+            entityManager.AddComponent<ShopOpen>(wagon);
+            entityManager.SetComponentEnabled<ShopOpen>(wagon, false);
+            entityManager.AddBuffer<ShopRequest>(wagon);
+            entityManager.AddBuffer<TradeGoods>(wagon);
             entityManager.AddBuffer<CaravanCrewSlot>(wagon).Add(new CaravanCrewSlot { unit = trader });
         }
 
@@ -55,8 +55,8 @@ namespace StitchPunk.Tests.PlayMode
         {
             UpdateTalkSystem();
 
-            Assert.IsTrue(entityManager.IsComponentEnabled<CaravanShopOpen>(wagon));
-            Assert.AreEqual(trader, entityManager.GetComponentData<CaravanShopOpen>(wagon).speaker);
+            Assert.IsTrue(entityManager.IsComponentEnabled<ShopOpen>(wagon));
+            Assert.AreEqual(trader, entityManager.GetComponentData<ShopOpen>(wagon).speaker);
             Assert.IsFalse(entityManager.IsComponentEnabled<OnInteractPlayerInput>(player), "the press must not also open the wagon");
         }
 
@@ -71,7 +71,7 @@ namespace StitchPunk.Tests.PlayMode
 
             Assert.AreEqual(Entity.Null, entityManager.GetComponentData<PlayerTalkTarget>(player).person);
             Assert.IsTrue(entityManager.IsComponentEnabled<OnInteractPlayerInput>(player));
-            Assert.IsFalse(entityManager.IsComponentEnabled<CaravanShopOpen>(wagon));
+            Assert.IsFalse(entityManager.IsComponentEnabled<ShopOpen>(wagon));
         }
 
         [TestCase(false, true)]
@@ -86,7 +86,7 @@ namespace StitchPunk.Tests.PlayMode
 
             UpdateTalkSystem();
 
-            Assert.AreEqual(talks, entityManager.IsComponentEnabled<CaravanShopOpen>(wagon));
+            Assert.AreEqual(talks, entityManager.IsComponentEnabled<ShopOpen>(wagon));
         }
 
         [Test]
@@ -96,7 +96,7 @@ namespace StitchPunk.Tests.PlayMode
 
             UpdateTalkSystem();
 
-            Assert.IsFalse(entityManager.IsComponentEnabled<CaravanShopOpen>(wagon));
+            Assert.IsFalse(entityManager.IsComponentEnabled<ShopOpen>(wagon));
         }
 
         [Test]
@@ -104,13 +104,13 @@ namespace StitchPunk.Tests.PlayMode
         {
             UpdateTalkSystem();
             UpdateShopSystem();
-            Assert.IsTrue(entityManager.IsComponentEnabled<CaravanShopOpen>(wagon), "the far-off wagon must not end it");
+            Assert.IsTrue(entityManager.IsComponentEnabled<ShopOpen>(wagon), "the far-off wagon must not end it");
 
             entityManager.SetComponentData(player, LocalTransform.FromPosition(-10f, 0f, 0f));
             UpdateShopSystem();
 
-            Assert.IsFalse(entityManager.IsComponentEnabled<CaravanShopOpen>(wagon));
-            Assert.AreEqual(Entity.Null, entityManager.GetComponentData<CaravanShopOpen>(wagon).speaker);
+            Assert.IsFalse(entityManager.IsComponentEnabled<ShopOpen>(wagon));
+            Assert.AreEqual(Entity.Null, entityManager.GetComponentData<ShopOpen>(wagon).speaker);
         }
 
         private Entity CreateAt(float3 position)
@@ -122,13 +122,13 @@ namespace StitchPunk.Tests.PlayMode
 
         private void UpdateTalkSystem()
         {
-            testWorld.GetOrCreateSystem<CaravanTalkSystem>().Update(testWorld.Unmanaged);
+            testWorld.GetOrCreateSystem<ShopTalkSystem>().Update(testWorld.Unmanaged);
             entityManager.CompleteAllTrackedJobs();
         }
 
         private void UpdateShopSystem()
         {
-            testWorld.GetOrCreateSystem<CaravanShopSystem>().Update(testWorld.Unmanaged);
+            testWorld.GetOrCreateSystem<ShopTradeSystem>().Update(testWorld.Unmanaged);
         }
     }
 }

@@ -56,7 +56,7 @@ public partial struct CaravanTakeoverSystem : ISystem
             TravellingCaravanPhase phase = SystemAPI.GetComponent<TravellingCaravan>(targetEntity).phase;
             if (phase == TravellingCaravanPhase.Parked || phase == TravellingCaravanPhase.Defending)
             {
-                SystemAPI.SetComponentEnabled<CaravanShopOpen>(targetEntity, true);
+                SystemAPI.SetComponentEnabled<ShopOpen>(targetEntity, true);
                 continue;
             }
             if (phase != TravellingCaravanPhase.Abandoned)

@@ -1,6 +1,8 @@
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
+using Unity.Transforms;
 using UnityEngine;
 
 [BurstCompile]
@@ -30,6 +32,8 @@ public partial struct BanditCampSystem : ISystem
         {
             livingGuardsPerCamp.TryGetValue(campEntity, out int aliveGuards);
             int previousAliveGuards = camp.ValueRO.aliveGuards;
+            if (aliveGuards == 0 && previousAliveGuards > 0)
+                aliveGuards = TakeBackGuardsWhoLostTheirCamp(ref state, campEntity);
             camp.ValueRW.aliveGuards = aliveGuards;
 
             // Only a camp that has seen a living guard can be cleared, so a camp whose guards have not spawned yet stays locked.
@@ -51,5 +55,21 @@ public partial struct BanditCampSystem : ISystem
                 commandBuffer.RemoveComponent<CampLootLocked>(lootEntity);
         }
         commandBuffer.Playback(state.EntityManager);
+    }
+
+    // A load puts the guards back without their link to the camp, which is a scene object: without this, loading would clear every camp.
+    private int TakeBackGuardsWhoLostTheirCamp(ref SystemState state, Entity campEntity)
+    {
+        if (!SystemAPI.HasComponent<LocalTransform>(campEntity)) return 0;
+        float3 campPosition = SystemAPI.GetComponent<LocalTransform>(campEntity).Position;
+        int guardCount = 0;
+        foreach (RefRW<GuardPost> guardPost in SystemAPI.Query<RefRW<GuardPost>>().WithDisabled<Dead>())
+        {
+            if (SystemAPI.Exists(guardPost.ValueRO.camp)
+                || math.distance(guardPost.ValueRO.anchorPosition.xz, campPosition.xz) > guardPost.ValueRO.leashRadius) continue;
+            guardPost.ValueRW.camp = campEntity;
+            guardCount++;
+        }
+        return guardCount;
     }
 }

@@ -9,8 +9,8 @@ public static class CaravanTheft
 
     public static bool HasCargo(EntityManager entityManager, Entity caravanEntity)
     {
-        if (!entityManager.HasBuffer<CaravanCargo>(caravanEntity)) return false;
-        DynamicBuffer<CaravanCargo> cargo = entityManager.GetBuffer<CaravanCargo>(caravanEntity, true);
+        if (!entityManager.HasBuffer<TradeGoods>(caravanEntity)) return false;
+        DynamicBuffer<TradeGoods> cargo = entityManager.GetBuffer<TradeGoods>(caravanEntity, true);
         for (int rowIndex = 0; rowIndex < cargo.Length; rowIndex++)
         {
             if (cargo[rowIndex].amount > 0) return true;
@@ -21,15 +21,15 @@ public static class CaravanTheft
     // Takes what the player's caravan has room for and leaves the rest in the wagon (OS-D37). Returns how much moved.
     public static int MoveCargoThatFitsToPlayer(EntityManager entityManager, Entity caravanEntity, Entity playerEntity)
     {
-        if (!entityManager.HasBuffer<CaravanCargo>(caravanEntity)) return 0;
+        if (!entityManager.HasBuffer<TradeGoods>(caravanEntity)) return 0;
         Entity ledgerHolder = ResourceLedger.HolderOf(entityManager, playerEntity);
         if (!entityManager.HasBuffer<ResourceChangeRequest>(ledgerHolder)) return 0;
 
         int movedTotal = 0;
-        DynamicBuffer<CaravanCargo> cargo = entityManager.GetBuffer<CaravanCargo>(caravanEntity);
+        DynamicBuffer<TradeGoods> cargo = entityManager.GetBuffer<TradeGoods>(caravanEntity);
         for (int rowIndex = 0; rowIndex < cargo.Length; rowIndex++)
         {
-            CaravanCargo row = cargo[rowIndex];
+            TradeGoods row = cargo[rowIndex];
             int movedAmount = math.min(row.amount, PlayerCargo.RoomFor(entityManager, ledgerHolder, row.resourceType));
             if (movedAmount <= 0) continue;
 

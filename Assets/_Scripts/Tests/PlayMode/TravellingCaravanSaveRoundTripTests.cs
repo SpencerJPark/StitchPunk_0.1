@@ -11,6 +11,9 @@ namespace StitchPunk.Tests.PlayMode
     {
         private const float PositionTolerance = 0.05f;
 
+        // Real bodies carry one: a destroyed body goes on existing until it is cleaned up.
+        private struct LeftBehindAfterDestroy : ICleanupComponentData { }
+
         private World testWorld;
         private Entity playerEntity;
         private Entity townZone;
@@ -48,7 +51,7 @@ namespace StitchPunk.Tests.PlayMode
             caravanA.stayUntilWorldSeconds = 800.0;
             entityManager.SetComponentData(wagonA, caravanA);
             SetBayOccupant(townZone, 0, wagonA);
-            SetCargo(wagonA, new CaravanCargo { resourceType = ResourceType.Wood, amount = 7 }, new CaravanCargo { resourceType = ResourceType.Currency, amount = 25 });
+            SetCargo(wagonA, new TradeGoods { resourceType = ResourceType.Wood, amount = 7 }, new TradeGoods { resourceType = ResourceType.Currency, amount = 25 });
             entityManager.SetComponentData(wagonA, new Health { healthAmount = 150, healthAmountMax = 200 });
 
             TravellingCaravan caravanB = entityManager.GetComponentData<TravellingCaravan>(wagonB);
@@ -56,7 +59,7 @@ namespace StitchPunk.Tests.PlayMode
             caravanB.destinationBayIndex = 1;
             entityManager.SetComponentData(wagonB, caravanB);
             SetBayOccupant(campZone, 1, wagonB);
-            SetCargo(wagonB, new CaravanCargo { resourceType = ResourceType.ScrapMetal, amount = 3 });
+            SetCargo(wagonB, new TradeGoods { resourceType = ResourceType.ScrapMetal, amount = 3 });
 
             DynamicBuffer<CaravanCrewSlot> slotsC = entityManager.GetBuffer<CaravanCrewSlot>(wagonC);
             CaravanCrewSlot deadSlot = slotsC[0];
@@ -139,6 +142,41 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(0, entityManager.GetComponentData<TravellingCaravanSnapshot>(playerEntity).hasData);
         }
 
+        // A load replaces every body: the parked wagon's own crew is gone and a copy that knows no wagon stands beside it.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LoadingWhileAWagonStandsWhereItWasSaved_BringsItsCrewBackWithTheirNames(bool crewWereMarkedDeadAlready)
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            SetNameSeed(wagonA, 77u);
+            RunSaveSync();
+
+            SetNameSeed(wagonA, 5u);
+            entityManager.DestroyEntity(entityManager.GetBuffer<CaravanCrewSlot>(wagonA)[0].unit);
+            if (crewWereMarkedDeadAlready)
+            {
+                DynamicBuffer<CaravanCrewSlot> crewSlots = entityManager.GetBuffer<CaravanCrewSlot>(wagonA);
+                crewSlots[0] = new CaravanCrewSlot { isDead = true };
+            }
+            Entity strandedCopy = entityManager.CreateEntity(typeof(CaravanCrewMember), typeof(Dead));
+            entityManager.SetComponentEnabled<Dead>(strandedCopy, false);
+            entityManager.SetComponentEnabled<CaravanCrewMember>(strandedCopy, false);
+            RunLoadSync();
+
+            CaravanCrewSlot restoredSlot = entityManager.GetBuffer<CaravanCrewSlot>(wagonA)[0];
+            Assert.IsFalse(restoredSlot.isDead);
+            Assert.AreEqual(Entity.Null, restoredSlot.unit, "an empty living seat is what makes CaravanCrewSystem spawn them again");
+            Assert.IsFalse(entityManager.Exists(strandedCopy));
+            Assert.AreEqual(77u, entityManager.GetComponentData<TravellingCaravan>(wagonA).nameSeed);
+        }
+
+        private void SetNameSeed(Entity wagonEntity, uint nameSeed)
+        {
+            TravellingCaravan wagon = testWorld.EntityManager.GetComponentData<TravellingCaravan>(wagonEntity);
+            wagon.nameSeed = nameSeed;
+            testWorld.EntityManager.SetComponentData(wagonEntity, wagon);
+        }
+
         [Test]
         public void MissingWagons_AreSpawnedFromTheirTemplate()
         {
@@ -199,7 +237,7 @@ namespace StitchPunk.Tests.PlayMode
         {
             EntityManager entityManager = testWorld.EntityManager;
             Entity wagon = entityManager.CreateEntity(
-                typeof(TravellingCaravan), typeof(LocalTransform), typeof(CaravanCrewSlot), typeof(CaravanCargo), typeof(Health),
+                typeof(TravellingCaravan), typeof(LocalTransform), typeof(CaravanCrewSlot), typeof(TradeGoods), typeof(Health),
                 typeof(CaravanRouteWaypoint), typeof(CaravanRouteProgress), typeof(CaravanAutoSteer), typeof(CaravanDriveState),
                 typeof(CaravanParked), typeof(CaravanDriving), typeof(CaravanSlidingUnseen));
             entityManager.SetComponentData(wagon, LocalTransform.FromPosition(position));
@@ -211,15 +249,15 @@ namespace StitchPunk.Tests.PlayMode
             });
             entityManager.SetComponentData(wagon, new Health { healthAmount = 100, healthAmountMax = 100 });
 
-            crewDummy = entityManager.CreateEntity();
+            crewDummy = entityManager.CreateEntity(typeof(LocalTransform), typeof(LeftBehindAfterDestroy));
             DynamicBuffer<CaravanCrewSlot> slots = entityManager.GetBuffer<CaravanCrewSlot>(wagon);
             slots.Add(new CaravanCrewSlot { unit = crewDummy, isDriver = true, isDead = false, isAboard = false, isWalkingToBoard = false });
             return wagon;
         }
 
-        private void SetCargo(Entity wagon, params CaravanCargo[] rows)
+        private void SetCargo(Entity wagon, params TradeGoods[] rows)
         {
-            DynamicBuffer<CaravanCargo> cargoRows = testWorld.EntityManager.GetBuffer<CaravanCargo>(wagon);
+            DynamicBuffer<TradeGoods> cargoRows = testWorld.EntityManager.GetBuffer<TradeGoods>(wagon);
             cargoRows.Clear();
             for (int rowIndex = 0; rowIndex < rows.Length; rowIndex++)
             {
@@ -243,7 +281,7 @@ namespace StitchPunk.Tests.PlayMode
             {
                 Entity wagon = wagons[wagonIndex];
                 entityManager.SetComponentData(wagon, LocalTransform.FromPosition(new float3(999f, 0f, 999f)));
-                entityManager.GetBuffer<CaravanCargo>(wagon).Clear();
+                entityManager.GetBuffer<TradeGoods>(wagon).Clear();
                 entityManager.SetComponentData(wagon, new Health { healthAmount = 10, healthAmountMax = 200 });
 
                 TravellingCaravan caravan = entityManager.GetComponentData<TravellingCaravan>(wagon);
@@ -276,7 +314,7 @@ namespace StitchPunk.Tests.PlayMode
 
         private int GetAmount(Entity wagon, ResourceType resourceType)
         {
-            DynamicBuffer<CaravanCargo> cargoRows = testWorld.EntityManager.GetBuffer<CaravanCargo>(wagon);
+            DynamicBuffer<TradeGoods> cargoRows = testWorld.EntityManager.GetBuffer<TradeGoods>(wagon);
             for (int cargoIndex = 0; cargoIndex < cargoRows.Length; cargoIndex++)
             {
                 if (cargoRows[cargoIndex].resourceType == resourceType)

@@ -723,13 +723,13 @@ public static class ConstGameData
         public const float POPULATION_CHECK_INTERVAL_SECONDS = 2f;
         public const float POPULATION_WRECK_DAYS = 2f;
 
-        // CaravanShopSystem
+        // ShopTradeSystem
         public const float SHOP_PANEL_CLOSES_BEYOND_METRES = 9f;
 
-        // CaravanTalkSystem
+        // ShopTalkSystem
         // Closer than the wagon's own reach, so E beside the wagon but away from its crew still means the wagon.
         public const float TALK_REACH_METRES = 2.5f;
-        // CaravanShopSystem: a conversation ends once the person is this far off.
+        // ShopTradeSystem: a conversation ends once the person is this far off.
         public const float TALK_ENDS_BEYOND_METRES = 5f;
 
         // CaravanTheft
@@ -737,6 +737,16 @@ public static class ConstGameData
         public const float ROBBED_REACTION_DELAY_SECONDS = 0.3f;
         // Far longer than a hit's 4 s: a robbed crew does not forget while the thief is still in sight.
         public const float ROBBED_THREAT_SECONDS = 25f;
+    }
+
+    public static class Shops
+    {
+        // ShopServiceSystem: a keeper this close to their post is serving
+        public const float BEHIND_THE_COUNTER_METRES = 2.5f;
+        // ShopServiceSystem: how often a keeper who should be serving is called to their post. Shorter than TIER_PROMOTION_HOLD_SECONDS.
+        public const float CALL_KEEPER_INTERVAL_SECONDS = 6f;
+        // ShopTalkSystem: from the counter or whoever serves, whichever is nearer
+        public const float COUNTER_TALK_REACH_METRES = 3f;
     }
 
     public static class Building

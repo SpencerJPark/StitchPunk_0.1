@@ -31,6 +31,7 @@ public struct TravellingCaravan : IComponentData
     // The phaseStartedWorldSeconds of the town stop it last restocked at, so a robbed wagon does not refill in the same stop.
     public double cargoRestockedForStopStartedWorldSeconds;
     public Random random;
+    public uint nameSeed;                  // of its crew's names; 0 until CaravanCrewSystem spawns them
 }
 
 // The steer an NPC wagon wants this frame, in the same form as the player's stick: a world direction whose length
@@ -80,45 +81,8 @@ public struct CaravanCrewMember : IComponentData, IEnableableComponent
     public bool isDriver;
 }
 
-// What the wagon carries. The Currency row is the crew's purse: a trader pays from it and is paid into it.
-// A price of 0 means that side of the trade is not offered.
-[InternalBufferCapacity(4)]
-public struct CaravanCargo : IBufferElementData
-{
-    public ResourceType resourceType;
-    public int amount;
-    public int priceToBuyOne;
-    public int pricePaidForOne;
-}
-
-// What the wagon set out with. CaravanCargoRestockSystem tops each cargo row back up to this at a town or city stop.
-[InternalBufferCapacity(4)]
-public struct CaravanCargoStock : IBufferElementData
-{
-    public ResourceType resourceType;
-    public int amount;
-    public int priceToBuyOne;
-    public int pricePaidForOne;
-}
-
-// Enabled while the player has this wagon's panel up: CaravanTakeoverSystem opens it from the wagon, CaravanTalkSystem
-// from one of its crew, CaravanShopSystem closes it.
-public struct CaravanShopOpen : IComponentData, IEnableableComponent
-{
-    public Entity speaker;   // the crew member being talked to; Entity.Null = opened from the wagon itself
-}
-
 // Enabled while an unseen NPC wagon slides along its lane in CaravanOffScreenTravelSystem; the real drive skips it, so CaravanDriveSystem and CaravanCrashSystem need not complete dependencies for it.
 public struct CaravanSlidingUnseen : IComponentData, IEnableableComponent { }
-
-// What the player pressed in the panel. CaravanShopSystem applies and clears it.
-[InternalBufferCapacity(0)]
-public struct CaravanShopRequest : IBufferElementData
-{
-    public CaravanShopRequestKind kind;
-    public ResourceType resourceType;
-    public int quantity;
-}
 
 // Enable on a wagon to send it somewhere; CaravanItinerarySystem consumes it at its next stop.
 public struct CaravanItineraryOverride : IComponentData, IEnableableComponent
@@ -210,7 +174,7 @@ public struct TravellingCaravanSnapshotEntry
     public float3 destinationZonePosition;
     public float staySecondsLeft;
     public uint randomState;
-    public FixedList128Bytes<CaravanCargo> cargo;   // seven rows
+    public FixedList128Bytes<TradeGoods> cargo;   // seven rows
 }
 
 // On the Player (GameData has no room left beside the trade, ledger and population snapshots): IPersist holds no buffers or
@@ -219,4 +183,11 @@ public struct TravellingCaravanSnapshot : IComponentData, IPersist
 {
     public byte hasData;
     public FixedList4096Bytes<TravellingCaravanSnapshotEntry> wagons;   // about seventeen wagons; the band tops out at ten
+}
+
+// On GameData: the nameSeed of each wagon, in the order of TravellingCaravanSnapshot.wagons. Apart from it because a saved
+// struct that changes size is thrown away, and older saves would lose their wagons.
+public struct CaravanNamesSnapshot : IComponentData, IPersist
+{
+    public FixedList128Bytes<uint> nameSeeds;
 }

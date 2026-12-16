@@ -4,3 +4,5 @@ public enum ClientKind : byte { Household, Recurring }
 public enum DropOffTag : byte { Household, Military, Noble, Church, Industrial }
 
 public enum ReputationTier : byte { Stranger, Known, Trusted, Partner }
+
+public enum ShopRequestKind : byte { Buy, Sell, StealCargo, StealWagon, Close }

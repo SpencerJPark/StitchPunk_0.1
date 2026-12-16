@@ -70,11 +70,11 @@ public class TravellingCaravanAuthoring : MonoBehaviour
             AddComponent(entity, new CaravanItineraryOverride());
             SetComponentEnabled<CaravanItineraryOverride>(entity, false);
 
-            DynamicBuffer<CaravanCargo> cargoRows = AddBuffer<CaravanCargo>(entity);
+            DynamicBuffer<TradeGoods> cargoRows = AddBuffer<TradeGoods>(entity);
             foreach (CargoRow row in authoring.cargo)
             {
                 if (row.resourceType == ResourceType.None || row.amount <= 0) continue;
-                cargoRows.Add(new CaravanCargo
+                cargoRows.Add(new TradeGoods
                 {
                     resourceType = row.resourceType,
                     amount = row.amount,
@@ -82,11 +82,11 @@ public class TravellingCaravanAuthoring : MonoBehaviour
                     pricePaidForOne = row.pricePaidForOne,
                 });
             }
-            DynamicBuffer<CaravanCargoStock> stockRows = AddBuffer<CaravanCargoStock>(entity);
+            DynamicBuffer<TradeGoodsStock> stockRows = AddBuffer<TradeGoodsStock>(entity);
             foreach (CargoRow row in authoring.cargo)
             {
                 if (row.resourceType == ResourceType.None || row.amount <= 0) continue;
-                stockRows.Add(new CaravanCargoStock
+                stockRows.Add(new TradeGoodsStock
                 {
                     resourceType = row.resourceType,
                     amount = row.amount,
@@ -94,12 +94,12 @@ public class TravellingCaravanAuthoring : MonoBehaviour
                     pricePaidForOne = row.pricePaidForOne,
                 });
             }
-            AddComponent<CaravanShopOpen>(entity);
-            SetComponentEnabled<CaravanShopOpen>(entity, false);
+            AddComponent<ShopOpen>(entity);
+            SetComponentEnabled<ShopOpen>(entity, false);
             AddComponent<CaravanSlidingUnseen>(entity);
             SetComponentEnabled<CaravanSlidingUnseen>(entity, false);
             AddComponent<CameraVisible>(entity);
-            AddBuffer<CaravanShopRequest>(entity);
+            AddBuffer<ShopRequest>(entity);
 
             DynamicBuffer<CaravanCrewSlot> crewSlots = AddBuffer<CaravanCrewSlot>(entity);
             for (int crewIndex = 0; crewIndex < math.max(1, authoring.crewCount); crewIndex++)

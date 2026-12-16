@@ -5,12 +5,13 @@ using Unity.Jobs;
 using Unity.Mathematics;
 using Unity.Transforms;
 
-// Walking up to someone from a parked wagon and talking to them (InPersonTrade_System.md). Keeps PlayerTalkTarget on the
-// nearest crew member in reach, and turns E into a conversation with them before CaravanTakeoverSystem reads it as the wagon.
+// Walking up to someone from a parked wagon, or a shopkeeper at their counter, and talking to them (InPersonTrade_System.md,
+// Shops_System.md). Keeps PlayerTalkTarget on the nearest one in reach, and turns E into a conversation with them before
+// CaravanTakeoverSystem reads it as the wagon.
 [BurstCompile]
 [UpdateInGroup(typeof(WorkstationInputSystemGroup))]
 [UpdateBefore(typeof(CaravanTakeoverSystem))]
-public partial struct CaravanTalkSystem : ISystem
+public partial struct ShopTalkSystem : ISystem
 {
     private struct NearestPerson
     {
@@ -23,7 +24,10 @@ public partial struct CaravanTalkSystem : ISystem
     {
         state.RequireForUpdate<Player>();
         state.RequireForUpdate<PlayerTalkTarget>();
-        state.RequireForUpdate<TravellingCaravan>();
+        NativeArray<EntityQuery> peopleToTalkTo = new NativeArray<EntityQuery>(2, Allocator.Temp);
+        peopleToTalkTo[0] = SystemAPI.QueryBuilder().WithAll<TravellingCaravan>().Build();
+        peopleToTalkTo[1] = SystemAPI.QueryBuilder().WithAll<ShopCounter>().Build();
+        state.RequireAnyForUpdate(peopleToTalkTo);
     }
 
     [BurstCompile]
@@ -41,6 +45,13 @@ public partial struct CaravanTalkSystem : ISystem
             threatLookup = SystemAPI.GetBufferLookup<ThreatEntry>(true),
             nearestPerson = nearestPerson,
         }.Schedule(state.Dependency);
+        findHandle = new FindNearerCounterJob
+        {
+            playerEntity = playerEntity,
+            transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
+            threatLookup = SystemAPI.GetBufferLookup<ThreatEntry>(true),
+            nearestPerson = nearestPerson,
+        }.Schedule(findHandle);
         state.Dependency = new WriteTalkTargetUnlessSomethingIsNearerJob
         {
             playerEntity = playerEntity,
@@ -66,8 +77,8 @@ public partial struct CaravanTalkSystem : ISystem
             if (talkTarget.person == Entity.Null) continue;
 
             onInteractPlayerInputEnabled.ValueRW = false;
-            SystemAPI.SetComponent(talkTarget.caravan, new CaravanShopOpen { speaker = talkTarget.person });
-            SystemAPI.SetComponentEnabled<CaravanShopOpen>(talkTarget.caravan, true);
+            SystemAPI.SetComponent(talkTarget.shop, new ShopOpen { speaker = talkTarget.person });
+            SystemAPI.SetComponentEnabled<ShopOpen>(talkTarget.shop, true);
         }
     }
 
@@ -94,25 +105,53 @@ public partial struct CaravanTalkSystem : ISystem
                 if (deadLookup.HasComponent(crewSlot.unit) && deadLookup.IsComponentEnabled(crewSlot.unit)) continue;
 
                 float metres = math.distance(playerPosition.xz, crewTransform.Position.xz);
-                if (metres >= nearestPerson.Value.metres || SeesThePlayerAsAThreat(crewSlot.unit)) continue;
+                if (metres >= nearestPerson.Value.metres || SeesThePlayerAsAThreat(in threatLookup, crewSlot.unit, playerEntity)) continue;
                 nearestPerson.Value = new NearestPerson
                 {
-                    talkTarget = new PlayerTalkTarget { person = crewSlot.unit, caravan = caravanEntity },
+                    talkTarget = new PlayerTalkTarget { person = crewSlot.unit, shop = caravanEntity },
                     metres = metres,
                 };
             }
         }
+    }
 
-        // Robbed or hit by the player. The wagon can stay Parked through it, so the phase alone does not tell.
-        private bool SeesThePlayerAsAThreat(Entity crewMember)
+    // With nobody serving, the counter itself is the target, so the prompt can say why; E does nothing there.
+    [BurstCompile]
+    private partial struct FindNearerCounterJob : IJobEntity
+    {
+        public Entity playerEntity;
+        [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
+        [ReadOnly] public BufferLookup<ThreatEntry> threatLookup;
+        public NativeReference<NearestPerson> nearestPerson;
+
+        public void Execute(Entity counterEntity, in ShopCounter counter, in LocalTransform counterTransform)
         {
-            if (!threatLookup.TryGetBuffer(crewMember, out DynamicBuffer<ThreatEntry> threats)) return false;
-            for (int threatIndex = 0; threatIndex < threats.Length; threatIndex++)
+            bool isServed = counter.server != Entity.Null;
+            // To the counter or the keeper, whichever is nearer: they stand behind it, the customer before it.
+            float2 playerPosition = transformLookup[playerEntity].Position.xz;
+            float metres = math.distance(playerPosition, counterTransform.Position.xz);
+            if (isServed && transformLookup.TryGetComponent(counter.server, out LocalTransform serverTransform))
+                metres = math.min(metres, math.distance(playerPosition, serverTransform.Position.xz));
+            bool someoneWasFound = nearestPerson.Value.talkTarget.shop != Entity.Null;
+            if (metres >= (someoneWasFound ? nearestPerson.Value.metres : ConstGameData.Shops.COUNTER_TALK_REACH_METRES)) return;
+            if (isServed && SeesThePlayerAsAThreat(in threatLookup, counter.server, playerEntity)) return;
+            nearestPerson.Value = new NearestPerson
             {
-                if (threats[threatIndex].attackerEntity == playerEntity) return true;
-            }
-            return false;
+                talkTarget = new PlayerTalkTarget { person = counter.server, shop = counterEntity },
+                metres = metres,
+            };
         }
+    }
+
+    // Robbed or hit by the player. The wagon can stay Parked through it, so the phase alone does not tell.
+    private static bool SeesThePlayerAsAThreat(in BufferLookup<ThreatEntry> threatLookup, Entity person, Entity playerEntity)
+    {
+        if (!threatLookup.TryGetBuffer(person, out DynamicBuffer<ThreatEntry> threats)) return false;
+        for (int threatIndex = 0; threatIndex < threats.Length; threatIndex++)
+        {
+            if (threats[threatIndex].attackerEntity == playerEntity) return true;
+        }
+        return false;
     }
 
     // A node to work or a body to raise that lies nearer than the person keeps the press. The wagon itself never does: it is

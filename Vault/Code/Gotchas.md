@@ -1133,3 +1133,13 @@ Mark the struct `IPersistMayGrow` and add fields **at the end only**: the saved 
 
 ## A hit queued from outside a frame never lands (2026-12-16)
 `DamageBusSystem` empties both damage queues at the start of every frame, so a `DamageEvent` enqueued by `execute_code` or an editor callback is thrown away without an error. Enqueue it, then update `DamageResolutionSystem`, `PlayerDamageRulesSystem`, `VehicleDamageSystem` and `DamageEventSystem` by hand in the same call. Setting `Health` to 0 does not kill either: only `DamageEventSystem` enables `Dead`.
+
+## A load breaks every link between bodies and scene objects (2026-12-16)
+`MomentSnapshot.Commit` destroys each `MomentPersist` body and brings in a saved copy. Links from the copy to a wagon or a camp come back as `Entity.Null`, and a wagon's or camp's links to its people point at destroyed bodies. Found as a trader dead for good and a bandit camp unlocking its loot after a load. Anything that keeps such a link needs a step that mends it.
+Two traps while mending. **A destroyed body still `Exists` for a frame** with only its cleanup components: ask `HasComponent<LocalTransform>` instead. **`SystemAPI.Query<RefRO<T>>` skips a disabled `T`**: `CaravanCrewMember` is normally off, so add `WithPresent<T>()`.
+
+## A person far away does not decide anything (2026-12-16)
+Outside the Full and Puppet rings `UtilityBrain` is off, so nobody there starts their shift. Raise a `TierPromotionRequest` (held 10 s) for someone who must act, and set their pending action if it matters which: woken and left to choose, they preferred a stroll nearby to a post across town.
+
+## A unit that loses its target claim every frame stands frozen (2026-12-16)
+`TargetReservationSystem` resets a loser to Idle and makes it think again at once. With only one target it will accept (a post holder's own post) it loses again next frame, forever, with nothing in the console. The sign is `StateMachine` Idle with a full `UtilityActions` buffer and `ThinkRate.timeUntilNextThink` at exactly 0. Posts with a `HeroPost` are therefore kept out of `scheduleSpotCells`. Home doors can still do it at night.
