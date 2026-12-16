@@ -1274,6 +1274,16 @@ namespace DotsAnimationToolkit.Editor
                 }
                 targetId = session.SelectedClip.spriteTracks[address.trackIndex].targetId;
             }
+            else if (address.trackKind == TimelineTrackKind.Shape)
+            {
+                if (session.SelectedClip.shapeTracks == null
+                    || address.trackIndex < 0
+                    || address.trackIndex >= session.SelectedClip.shapeTracks.Count)
+                {
+                    return null;
+                }
+                targetId = session.SelectedClip.shapeTracks[address.trackIndex].targetId;
+            }
 
             int itemId;
             if (targetId == 0u || !TryFindRigTargetItemId(targetId, out itemId))

@@ -12,7 +12,9 @@ namespace DotsAnimationToolkit.Editor
 
         // A full 3D local TRS per key bound to a bone by name, separate from Transform since a
         // cutout part needs one rotation axis where a joint needs a quaternion.
-        Bone = 3
+        Bone = 3,
+
+        Shape = 4
     }
 
     /// <summary>

@@ -443,6 +443,20 @@ namespace DotsAnimationToolkit.Editor
                     }
                 }
             }
+            if (clip.shapeTracks != null)
+            {
+                for (int t = 0; t < clip.shapeTracks.Count; t++)
+                {
+                    ShapeTrack track = clip.shapeTracks[t];
+                    if (track == null || track.keys == null) { continue; }
+                    for (int k = 0; k < track.keys.Count; k++)
+                    {
+                        ShapeKey key = track.keys[k];
+                        key.normalizedTime = visitor(key.normalizedTime);
+                        track.keys[k] = key;
+                    }
+                }
+            }
             if (clip.billboardTracks != null)
             {
                 for (int t = 0; t < clip.billboardTracks.Count; t++)

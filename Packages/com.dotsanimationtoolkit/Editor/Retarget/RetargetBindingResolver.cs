@@ -19,7 +19,8 @@ namespace DotsAnimationToolkit.Editor
         Transform,
         Sprite,
         Bone,
-        Billboard
+        Billboard,
+        Shape
     }
 
     public readonly struct TrackBinding
@@ -53,7 +54,7 @@ namespace DotsAnimationToolkit.Editor
         // Only tag-carrying track kinds can be remapped; bones bind by name, billboards by root.
         public bool CanRemapTag
         {
-            get { return kind == RetargetTrackKind.Transform || kind == RetargetTrackKind.Sprite; }
+            get { return kind == RetargetTrackKind.Transform || kind == RetargetTrackKind.Sprite || kind == RetargetTrackKind.Shape; }
         }
     }
 
@@ -117,6 +118,19 @@ namespace DotsAnimationToolkit.Editor
                     {
                         bindings.Add(ResolveTaggedTrack(
                             RetargetTrackKind.Sprite, trackIndex, spriteTrack.targetId, spriteTrack.tagId, rig, registry));
+                    }
+                }
+            }
+
+            if (clip.shapeTracks != null)
+            {
+                for (int trackIndex = 0; trackIndex < clip.shapeTracks.Count; trackIndex++)
+                {
+                    ShapeTrack shapeTrack = clip.shapeTracks[trackIndex];
+                    if (shapeTrack != null)
+                    {
+                        bindings.Add(ResolveTaggedTrack(
+                            RetargetTrackKind.Shape, trackIndex, shapeTrack.targetId, shapeTrack.tagId, rig, registry));
                     }
                 }
             }

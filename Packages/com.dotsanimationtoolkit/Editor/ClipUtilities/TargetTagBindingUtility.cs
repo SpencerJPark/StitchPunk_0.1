@@ -109,6 +109,17 @@ namespace DotsAnimationToolkit.Editor
                         }
                     }
                 }
+                if (clip.shapeTracks != null)
+                {
+                    for (int trackIndex = 0; trackIndex < clip.shapeTracks.Count; trackIndex++)
+                    {
+                        ShapeTrack track = clip.shapeTracks[trackIndex];
+                        if (track != null && track.tagId == tagId)
+                        {
+                            bindingCount++;
+                        }
+                    }
+                }
             }
             return bindingCount;
         }

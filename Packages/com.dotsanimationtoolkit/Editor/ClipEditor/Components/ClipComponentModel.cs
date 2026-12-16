@@ -19,6 +19,7 @@ namespace DotsAnimationToolkit.Editor
             ClipComponentKind.Transform,
             ClipComponentKind.BoneTransform,
             ClipComponentKind.Flipbook,
+            ClipComponentKind.Shape,
             ClipComponentKind.Billboard,
             ClipComponentKind.Socket,
             ClipComponentKind.Ragdoll
@@ -28,6 +29,7 @@ namespace DotsAnimationToolkit.Editor
         private static readonly ClipComponentKind[] addableKinds =
         {
             ClipComponentKind.Flipbook,
+            ClipComponentKind.Shape,
             ClipComponentKind.Billboard,
             ClipComponentKind.Socket,
             ClipComponentKind.Ragdoll
@@ -56,6 +58,7 @@ namespace DotsAnimationToolkit.Editor
                 case ClipComponentKind.Transform: return "Transform";
                 case ClipComponentKind.BoneTransform: return "Bone Transform";
                 case ClipComponentKind.Flipbook: return "Flipbook";
+                case ClipComponentKind.Shape: return "Shape";
                 case ClipComponentKind.Billboard: return "Billboard";
                 case ClipComponentKind.Ragdoll: return "Ragdoll";
                 case ClipComponentKind.VatBinding: return "VAT binding";
@@ -80,6 +83,10 @@ namespace DotsAnimationToolkit.Editor
                     return "Swaps which sprite frame this part shows, keyed as a frame index. A "
                         + "part can carry several — a mouth and a pair of eyes drawn from the same "
                         + "texture array, each with its own base frame.";
+
+                case ClipComponentKind.Shape:
+                    return "Swaps which shape of its shape set this part draws, keyed by name — a door "
+                        + "shut, ajar and open. The part needs a Shape Set Renderer in the prefab.";
 
                 case ClipComponentKind.Billboard:
                     return "Turns this node to face the viewer, and its children with it. Stored on "
@@ -133,7 +140,8 @@ namespace DotsAnimationToolkit.Editor
         // Adding such a component on an undeclared node mints the part instead of refusing — see PromoteToRigTarget.
         public static bool RequiresRigTarget(ClipComponentKind kind)
         {
-            return kind == ClipComponentKind.Transform || kind == ClipComponentKind.Flipbook;
+            return kind == ClipComponentKind.Transform || kind == ClipComponentKind.Flipbook
+                || kind == ClipComponentKind.Shape;
         }
 
         /// <summary>Whether an object can carry more than one of a kind. True for Flipbook and Socket only.</summary>
@@ -289,6 +297,11 @@ namespace DotsAnimationToolkit.Editor
                 case ClipComponentKind.Flipbook:
                 {
                     SpriteTrack track = GetAt(clip == null ? null : clip.spriteTracks, instance.index);
+                    return track == null || track.keys == null ? 0 : track.keys.Count;
+                }
+                case ClipComponentKind.Shape:
+                {
+                    ShapeTrack track = GetAt(clip == null ? null : clip.shapeTracks, instance.index);
                     return track == null || track.keys == null ? 0 : track.keys.Count;
                 }
                 case ClipComponentKind.Billboard:
@@ -603,6 +616,36 @@ namespace DotsAnimationToolkit.Editor
                     firstKey.normalizedTime.CompareTo(secondKey.normalizedTime));
         }
 
+        /// <summary>Shape counterpart of <see cref="MergeTransformTracks"/>. Keys hold names, so any two tracks merge.</summary>
+        public static void MergeShapeTracks(ShapeTrack source, ShapeTrack destination)
+        {
+            if (source == null || destination == null || source == destination
+                || source.keys == null || source.keys.Count == 0)
+            {
+                return;
+            }
+            if (destination.keys == null)
+            {
+                destination.keys = new List<ShapeKey>();
+            }
+            for (int sourceIndex = 0; sourceIndex < source.keys.Count; sourceIndex++)
+            {
+                ShapeKey incomingKey = source.keys[sourceIndex];
+                for (int destinationIndex = destination.keys.Count - 1; destinationIndex >= 0; destinationIndex--)
+                {
+                    if (Math.Abs(destination.keys[destinationIndex].normalizedTime - incomingKey.normalizedTime)
+                        <= ClipTransformEditing.KeyTimeTolerance)
+                    {
+                        destination.keys.RemoveAt(destinationIndex);
+                    }
+                }
+                destination.keys.Add(incomingKey);
+            }
+            destination.keys.Sort(
+                (ShapeKey firstKey, ShapeKey secondKey) =>
+                    firstKey.normalizedTime.CompareTo(secondKey.normalizedTime));
+        }
+
         // What MoveTracksToTag did to one clip, for the caller to report. Counted rather than
         // logged, since the caller sweeps a whole clip set and only the total matters.
         public struct TagMoveOutcome
@@ -687,6 +730,27 @@ namespace DotsAnimationToolkit.Editor
                 outcome.mergedTrackCount++;
             }
 
+            List<ShapeTrack> shapeTracks = clip.shapeTracks;
+            for (int trackIndex = shapeTracks != null ? shapeTracks.Count - 1 : -1;
+                trackIndex >= 0; trackIndex--)
+            {
+                ShapeTrack track = shapeTracks[trackIndex];
+                if (track == null || track.tagId != fromTagId)
+                {
+                    continue;
+                }
+                int destinationIndex = FindShapeTrackIndexByTag(shapeTracks, toTagId, trackIndex);
+                if (destinationIndex < 0)
+                {
+                    track.tagId = toTagId;
+                    outcome.movedTrackCount++;
+                    continue;
+                }
+                MergeShapeTracks(track, shapeTracks[destinationIndex]);
+                shapeTracks.RemoveAt(trackIndex);
+                outcome.mergedTrackCount++;
+            }
+
             return outcome;
         }
 
@@ -699,7 +763,8 @@ namespace DotsAnimationToolkit.Editor
                 return false;
             }
             return FindTransformTrackIndexByTag(clip.transformTracks, tagId, -1) >= 0
-                || FindSpriteTrackIndexByTag(clip.spriteTracks, tagId, -1) >= 0;
+                || FindSpriteTrackIndexByTag(clip.spriteTracks, tagId, -1) >= 0
+                || FindShapeTrackIndexByTag(clip.shapeTracks, tagId, -1) >= 0;
         }
 
         private static int FindTransformTrackIndexByTag(
@@ -718,6 +783,20 @@ namespace DotsAnimationToolkit.Editor
 
         private static int FindSpriteTrackIndexByTag(
             List<SpriteTrack> tracks, uint tagId, int excludedIndex)
+        {
+            for (int trackIndex = 0; tracks != null && trackIndex < tracks.Count; trackIndex++)
+            {
+                if (trackIndex != excludedIndex && tracks[trackIndex] != null
+                    && tracks[trackIndex].tagId == tagId)
+                {
+                    return trackIndex;
+                }
+            }
+            return -1;
+        }
+
+        private static int FindShapeTrackIndexByTag(
+            List<ShapeTrack> tracks, uint tagId, int excludedIndex)
         {
             for (int trackIndex = 0; tracks != null && trackIndex < tracks.Count; trackIndex++)
             {
@@ -784,6 +863,15 @@ namespace DotsAnimationToolkit.Editor
                     track.tagId = ResolveNewTrackTagId(rig, targetId);
                     clip.spriteTracks.Add(track);
                     return new ClipComponentInstance(kind, clip.spriteTracks.Count - 1);
+                }
+                case ClipComponentKind.Shape:
+                {
+                    EnsureList(ref clip.shapeTracks);
+                    ShapeTrack track = new ShapeTrack();
+                    track.targetId = targetId;
+                    track.tagId = ResolveNewTrackTagId(rig, targetId);
+                    clip.shapeTracks.Add(track);
+                    return new ClipComponentInstance(kind, clip.shapeTracks.Count - 1);
                 }
                 case ClipComponentKind.Billboard:
                 {
@@ -855,6 +943,8 @@ namespace DotsAnimationToolkit.Editor
                     return RemoveAt(clip == null ? null : clip.boneTracks, instance.index);
                 case ClipComponentKind.Flipbook:
                     return RemoveAt(clip == null ? null : clip.spriteTracks, instance.index);
+                case ClipComponentKind.Shape:
+                    return RemoveAt(clip == null ? null : clip.shapeTracks, instance.index);
                 case ClipComponentKind.Billboard:
                 {
                     // The tracks go with the root: a track bound to a root the rig no longer
@@ -1039,6 +1129,23 @@ namespace DotsAnimationToolkit.Editor
                     for (int trackIndex = 0; trackIndex < clip.spriteTracks.Count; trackIndex++)
                     {
                         SpriteTrack track = clip.spriteTracks[trackIndex];
+                        if (track != null
+                            && TrackBindsTarget(track.targetId, track.tagId, objectRef.targetId, rig))
+                        {
+                            instances.Add(new ClipComponentInstance(kind, trackIndex));
+                        }
+                    }
+                    return;
+                }
+                case ClipComponentKind.Shape:
+                {
+                    if (clip == null || clip.shapeTracks == null || objectRef.targetId == 0u)
+                    {
+                        return;
+                    }
+                    for (int trackIndex = 0; trackIndex < clip.shapeTracks.Count; trackIndex++)
+                    {
+                        ShapeTrack track = clip.shapeTracks[trackIndex];
                         if (track != null
                             && TrackBindsTarget(track.targetId, track.tagId, objectRef.targetId, rig))
                         {

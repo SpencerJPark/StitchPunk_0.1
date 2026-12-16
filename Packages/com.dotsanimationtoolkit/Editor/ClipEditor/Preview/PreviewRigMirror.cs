@@ -2,6 +2,8 @@
 
 using System.Collections.Generic;
 using DotsAnimationToolkit.Authoring;
+using Unity.Collections;
+using Unity.Entities;
 using UnityEngine;
 
 namespace DotsAnimationToolkit.Editor
@@ -15,6 +17,22 @@ namespace DotsAnimationToolkit.Editor
     public sealed class PreviewRigMirror
     {
         private static readonly int ImageIndexPropertyId = Shader.PropertyToID("_ImageIndex");
+
+        private static readonly int ShapeIndexPropertyId = Shader.PropertyToID("_ShapeIndex");
+        private static readonly int ShapeBlendTargetPropertyId = Shader.PropertyToID("_ShapeIndexB");
+        private static readonly int ShapeBlendPropertyId = Shader.PropertyToID("_ShapeBlend");
+
+        private sealed class ShapePart
+        {
+            public ShapeSetRendererAuthoring shapeRenderer;
+            public BlobAssetReference<ShapeSetLookupBlob> shapeNames;
+            public int startingShapeIndex;
+            public int sliceOffset; // copied, since a prefab reimport destroys the component
+            public ulong shownBakeHash;
+            public bool clipDrivesSlice;
+        }
+
+        private readonly Dictionary<uint, ShapePart> shapePartsByTargetId = new Dictionary<uint, ShapePart>();
 
         private GameObject rootObject;
         private readonly List<Transform> partTransforms = new List<Transform>();
@@ -125,7 +143,9 @@ namespace DotsAnimationToolkit.Editor
                 if (partRenderer != null)
                 {
                     partRenderer.sharedMaterial = neutralSurfaceMaterial;
-                    if (TryBorrowSourceArt(rig, target, partObject, partRenderer))
+                    // A Shape Set Renderer draws no mesh in the static clone, so there is nothing there to hide.
+                    if (!TryBorrowShapeSet(rig, target, partObject, partRenderer)
+                        && TryBorrowSourceArt(rig, target, partObject, partRenderer))
                     {
                         borrowedSourceNodePaths.Add(target.sourceNodePath);
                     }
@@ -137,8 +157,85 @@ namespace DotsAnimationToolkit.Editor
                 targetIdToMirrorIndex[targetId] = partTransforms.Count;
                 partTransforms.Add(partObject.transform);
                 partRenderers.Add(partRenderer);
+                ApplyShape(targetId, default);
             }
 
+        }
+
+        // A shape set part draws its set's baked mesh and material, so the preview shows what the game draws.
+        private bool TryBorrowShapeSet(RigAsset rig, RigTargetDefinition target, GameObject partObject, MeshRenderer partRenderer)
+        {
+            ShapeSetRendererAuthoring shapeRenderer = ClipShapeEditing.FindShapeRendererOfTarget(rig, target.Id.Value);
+            if (shapeRenderer == null)
+            {
+                return false;
+            }
+
+            ShapePart shapePart = new ShapePart
+            {
+                shapeRenderer = shapeRenderer,
+                clipDrivesSlice = target.kind == TargetKind.FlipbookPlane
+            };
+            if (!TryReadBakedShapes(shapePart, partObject.GetComponent<MeshFilter>(), partRenderer))
+            {
+                return false;
+            }
+
+            shapePartsByTargetId[target.Id.Value] = shapePart;
+            return true;
+        }
+
+        private static bool TryReadBakedShapes(ShapePart shapePart, MeshFilter partFilter, MeshRenderer partRenderer)
+        {
+            ShapeSetAsset shapeSet = shapePart.shapeRenderer.shapeSet;
+            if (!ShapeSetValidation.TryResolveShape(
+                    shapeSet, shapePart.shapeRenderer.shapeName, out int startingShapeIndex, out string _))
+            {
+                return false;
+            }
+
+            if (shapePart.shapeNames.IsCreated)
+            {
+                shapePart.shapeNames.Dispose();
+            }
+            shapePart.shapeNames = ShapeSetLookupBuilder.Build(shapeSet, Allocator.Persistent);
+            shapePart.startingShapeIndex = startingShapeIndex;
+            shapePart.sliceOffset = shapePart.shapeRenderer.sliceOffset;
+            shapePart.shownBakeHash = shapeSet.bakedSourceHash;
+            partFilter.sharedMesh = shapeSet.templateMesh;
+            partRenderer.sharedMaterial = shapeSet.material;
+            return true;
+        }
+
+        // A part no key drives shows the shape it starts on, so a scrub never depends on where it was before.
+        public void ApplyShape(uint targetId, in ShapeSample sample)
+        {
+            if (!shapePartsByTargetId.TryGetValue(targetId, out ShapePart shapePart))
+            {
+                return;
+            }
+
+            // Baking the set again renumbers its shapes while this preview is open.
+            MeshRenderer partRenderer = partRenderers[targetIdToMirrorIndex[targetId]];
+            if (shapePart.shapeRenderer != null && shapePart.shapeRenderer.shapeSet != null
+                && shapePart.shapeRenderer.shapeSet.bakedSourceHash != shapePart.shownBakeHash)
+            {
+                TryReadBakedShapes(shapePart, partRenderer.GetComponent<MeshFilter>(), partRenderer);
+            }
+
+            if (!ShapeTrackSampler.TryResolveIndices(
+                    ref shapePart.shapeNames.Value, in sample, out int shapeIndex, out int blendTargetIndex, out float blend))
+            {
+                shapeIndex = shapePart.startingShapeIndex;
+                blendTargetIndex = shapePart.startingShapeIndex;
+                blend = 0f;
+            }
+
+            partRenderer.GetPropertyBlock(propertyBlock);
+            propertyBlock.SetFloat(ShapeIndexPropertyId, shapeIndex);
+            propertyBlock.SetFloat(ShapeBlendTargetPropertyId, blendTargetIndex);
+            propertyBlock.SetFloat(ShapeBlendPropertyId, blend);
+            partRenderer.SetPropertyBlock(propertyBlock);
         }
 
         // Assigns (never edits) the source node's shared mesh and materials, so the animated proxy
@@ -209,7 +306,9 @@ namespace DotsAnimationToolkit.Editor
                 return;
             }
             partRenderer.GetPropertyBlock(propertyBlock);
-            propertyBlock.SetFloat(ImageIndexPropertyId, pose.sliceIndex);
+            bool isFixedShapeSlice = shapePartsByTargetId.TryGetValue(targetId, out ShapePart shapePart) && !shapePart.clipDrivesSlice;
+            propertyBlock.SetFloat(
+                ImageIndexPropertyId, isFixedShapeSlice ? shapePart.sliceOffset : pose.sliceIndex);
             partRenderer.SetPropertyBlock(propertyBlock);
         }
 
@@ -225,6 +324,11 @@ namespace DotsAnimationToolkit.Editor
             partRenderers.Clear();
             targetIdToMirrorIndex.Clear();
             borrowedSourceNodePaths.Clear();
+            foreach (ShapePart shapePart in shapePartsByTargetId.Values)
+            {
+                shapePart.shapeNames.Dispose();
+            }
+            shapePartsByTargetId.Clear();
 
             // The marker GameObjects were children of rootObject, so destroying it took them with
             // it; only the bookkeeping needs clearing here.

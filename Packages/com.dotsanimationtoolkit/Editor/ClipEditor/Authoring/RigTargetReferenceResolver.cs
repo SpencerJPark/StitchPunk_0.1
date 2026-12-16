@@ -110,6 +110,21 @@ namespace DotsAnimationToolkit.Editor
                 }
             }
 
+            List<ShapeTrack> shapeTracks = clip.shapeTracks;
+
+            if (shapeTracks != null)
+            {
+                for (int trackIndex = 0; trackIndex < shapeTracks.Count; trackIndex++)
+                {
+                    ShapeTrack track = shapeTracks[trackIndex];
+
+                    if (track != null && TrackMatchesTarget(track.targetId, track.tagId, targetStableId, tagId))
+                    {
+                        return true;
+                    }
+                }
+            }
+
             return false;
         }
 

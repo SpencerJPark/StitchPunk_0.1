@@ -19,7 +19,7 @@ namespace DotsAnimationToolkit.Editor
     /// minimum the reference grid, whether or not a clip is selected.
     /// </summary>
     public sealed class ClipPreviewController :
-        IDisposable, IActorPosePresenter, IPreviewCameraRig, RegistryTargetPoser.ITargetPoseWriter
+        IDisposable, IActorPosePresenter, IPreviewCameraRig, RegistryTargetPoser.ITargetPoseWriter, RegistryTargetPoser.IShapeWriter
     {
         /// <summary>Used only when there is no geometry to frame, so nothing tells us how far back to be.</summary>
         private const float DefaultOrbitDistance = 6f;
@@ -469,6 +469,11 @@ namespace DotsAnimationToolkit.Editor
         void RegistryTargetPoser.ITargetPoseWriter.WritePose(uint targetId, in TargetPose pose)
         {
             rigMirror.ApplyPose(targetId, in pose);
+        }
+
+        void RegistryTargetPoser.IShapeWriter.WriteShape(uint targetId, in ShapeSample sample)
+        {
+            rigMirror.ApplyShape(targetId, in sample);
         }
 
         // Assigns the rigged prefab whose skeleton authored bone tracks pose. Optional: null
@@ -1156,6 +1161,10 @@ namespace DotsAnimationToolkit.Editor
                 }
 
                 rigMirror.ApplyPose(targetId, in pose);
+
+                ShapeTrackSampler.CompositeLayers(
+                    ref registryBlob, in layers, targetIndex, false, out ShapeSample shapeSample);
+                rigMirror.ApplyShape(targetId, in shapeSample);
             }
 
             // After the whole pose, never inside the loop — same reason SamplePose orders it last.

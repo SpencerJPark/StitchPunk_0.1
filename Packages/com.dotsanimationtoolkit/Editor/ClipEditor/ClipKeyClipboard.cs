@@ -54,7 +54,7 @@ namespace DotsAnimationToolkit.Editor
             public int objectIndex;
             public CopiedOwner owner;
 
-            /// <summary>Transform, BoneTransform or Flipbook — the kinds that hold keys.</summary>
+            /// <summary>Transform, BoneTransform, Flipbook or Shape — the kinds that hold keys.</summary>
             public ClipComponentKind kind;
 
             /// <summary>Which flipbook of its object this was. Always 0 for the transform kinds.</summary>
@@ -65,10 +65,12 @@ namespace DotsAnimationToolkit.Editor
             public SpriteFrameMode spriteMode;
             public SpriteSliceSpace sliceSpace;
             public int baseIndex;
+            public ShapeSetAsset shapeSet;
 
             public readonly List<TransformKey> transformKeys = new List<TransformKey>();
             public readonly List<BoneKey> boneKeys = new List<BoneKey>();
             public readonly List<SpriteKey> spriteKeys = new List<SpriteKey>();
+            public readonly List<ShapeKey> shapeKeys = new List<ShapeKey>();
         }
 
         private static readonly List<CopiedTrack> copiedTracks = new List<CopiedTrack>();
@@ -104,7 +106,7 @@ namespace DotsAnimationToolkit.Editor
                 {
                     CopiedTrack track = copiedTracks[trackIndex];
                     total += track.transformKeys.Count + track.boneKeys.Count
-                        + track.spriteKeys.Count;
+                        + track.spriteKeys.Count + track.shapeKeys.Count;
                 }
                 return total;
             }
@@ -304,6 +306,26 @@ namespace DotsAnimationToolkit.Editor
                     copied.spriteKeys.Add(key);
                     return true;
                 }
+                case TimelineTrackKind.Shape:
+                {
+                    ShapeTrack track = GetAt(clip.shapeTracks, address.trackIndex);
+                    if (track == null || !HasKeyAt(track.keys, address.keyIndex))
+                    {
+                        return false;
+                    }
+                    ShapeKey key = track.keys[address.keyIndex];
+                    keyTime = key.normalizedTime;
+
+                    CopiedOwner owner = new CopiedOwner
+                    {
+                        targetId = track.targetId,
+                        boneName = string.Empty
+                    };
+                    CopiedTrack copied = ResolveCopiedTrack(owner, ClipComponentKind.Shape, 0);
+                    copied.shapeSet = track.shapeSet;
+                    copied.shapeKeys.Add(key);
+                    return true;
+                }
                 default:
                 {
                     int flatIndex = EventLaneAddressing.ResolveFlatIndex(
@@ -391,6 +413,12 @@ namespace DotsAnimationToolkit.Editor
                     key.normalizedTime -= earliestTime;
                     track.spriteKeys[keyIndex] = key;
                 }
+                for (int keyIndex = 0; keyIndex < track.shapeKeys.Count; keyIndex++)
+                {
+                    ShapeKey key = track.shapeKeys[keyIndex];
+                    key.normalizedTime -= earliestTime;
+                    track.shapeKeys[keyIndex] = key;
+                }
             }
             for (int markerIndex = 0; markerIndex < eventMarkers.Count; markerIndex++)
             {
@@ -421,8 +449,8 @@ namespace DotsAnimationToolkit.Editor
             // The destination decides which transform kind the pose lands on, not the source. A
             // part is posed on a transform track and a node by name, and a paste that honoured the
             // source's choice would write a track the bake does not read for this object.
-            ClipComponentKind wantedKind = copied.kind == ClipComponentKind.Flipbook
-                ? ClipComponentKind.Flipbook
+            ClipComponentKind wantedKind = copied.kind == ClipComponentKind.Flipbook || copied.kind == ClipComponentKind.Shape
+                ? copied.kind
                 : ClipComponentModel.TransformKindFor(destination);
 
             int trackIndex = EnsureComponent(
@@ -469,6 +497,18 @@ namespace DotsAnimationToolkit.Editor
                     for (int keyIndex = 0; keyIndex < copied.transformKeys.Count; keyIndex++)
                     {
                         BoneKey key = ClipKeyConversion.ToBoneKey(copied.transformKeys[keyIndex]);
+                        key.normalizedTime += atTime;
+                        keys.Add(key);
+                        result.keyCount++;
+                    }
+                    return;
+                }
+                case ClipComponentKind.Shape:
+                {
+                    List<ShapeKey> keys = clip.shapeTracks[trackIndex].keys;
+                    for (int keyIndex = 0; keyIndex < copied.shapeKeys.Count; keyIndex++)
+                    {
+                        ShapeKey key = copied.shapeKeys[keyIndex];
                         key.normalizedTime += atTime;
                         keys.Add(key);
                         result.keyCount++;
@@ -560,6 +600,16 @@ namespace DotsAnimationToolkit.Editor
                 return;
             }
 
+            if (kind == ClipComponentKind.Shape)
+            {
+                ShapeTrack shapeTrack = GetAt(clip.shapeTracks, trackIndex);
+                if (shapeTrack != null)
+                {
+                    shapeTrack.shapeSet = copied.shapeSet;
+                }
+                return;
+            }
+
             if (kind != ClipComponentKind.Transform)
             {
                 return;
@@ -603,7 +653,7 @@ namespace DotsAnimationToolkit.Editor
 
         private static int KeyCountOf(CopiedTrack track)
         {
-            return track.transformKeys.Count + track.boneKeys.Count + track.spriteKeys.Count;
+            return track.transformKeys.Count + track.boneKeys.Count + track.spriteKeys.Count + track.shapeKeys.Count;
         }
 
         private static TItem GetAt<TItem>(List<TItem> list, int index) where TItem : class

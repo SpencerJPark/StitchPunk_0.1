@@ -38,7 +38,10 @@ namespace DotsAnimationToolkit.Editor
         /// This node's baked VAT source for the clip — a <c>VatTrack</c> row, or the clip's
         /// <c>VatClipSource</c> for the untargeted single-mesh part.
         /// </summary>
-        VatBinding = 6
+        VatBinding = 6,
+
+        /// <summary>Which shape of its shape set this part draws, keyed by name — <c>ShapeTrack</c>.</summary>
+        Shape = 7
     }
 
     /// <summary>

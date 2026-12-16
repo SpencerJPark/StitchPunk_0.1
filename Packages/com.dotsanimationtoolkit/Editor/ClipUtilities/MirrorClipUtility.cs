@@ -76,6 +76,7 @@ namespace DotsAnimationToolkit.Editor
             mirroredClip.defaultBlendOut = source.defaultBlendOut;
             mirroredClip.transformTracks = CopyTransformTracks(source.transformTracks);
             mirroredClip.spriteTracks = CopySpriteTracks(source.spriteTracks);
+            mirroredClip.shapeTracks = CopyShapeTracks(source.shapeTracks);
             mirroredClip.events = CopyEventMarkers(source.events);
             mirroredClip.vatSource = CopyVatSource(source);
             mirroredClip.vatTracks = CopyVatTracks(source);
@@ -255,6 +256,20 @@ namespace DotsAnimationToolkit.Editor
                     // Rebind only — slice indices and atlas rects stay exactly as authored.
                     // Reflecting the art itself is PartFacing.mirrorX's job, at runtime.
                     spriteTrack.targetId = ResolveMirroredTargetId(spriteTrack.targetId, mirroredTargetIds);
+                }
+            }
+
+            if (clip.shapeTracks != null)
+            {
+                for (int shapeTrackIndex = 0; shapeTrackIndex < clip.shapeTracks.Count; shapeTrackIndex++)
+                {
+                    ShapeTrack shapeTrack = clip.shapeTracks[shapeTrackIndex];
+                    if (shapeTrack == null)
+                    {
+                        continue;
+                    }
+
+                    shapeTrack.targetId = ResolveMirroredTargetId(shapeTrack.targetId, mirroredTargetIds);
                 }
             }
 
@@ -442,6 +457,26 @@ namespace DotsAnimationToolkit.Editor
                         : new List<SpriteKey>()
                 };
                 copiedTracks.Add(copiedTrack);
+            }
+            return copiedTracks;
+        }
+
+        private static List<ShapeTrack> CopyShapeTracks(List<ShapeTrack> sourceTracks)
+        {
+            List<ShapeTrack> copiedTracks = new List<ShapeTrack>();
+            for (int trackIndex = 0; sourceTracks != null && trackIndex < sourceTracks.Count; trackIndex++)
+            {
+                ShapeTrack sourceTrack = sourceTracks[trackIndex];
+                if (sourceTrack == null)
+                {
+                    continue;
+                }
+                copiedTracks.Add(new ShapeTrack
+                {
+                    targetId = sourceTrack.targetId,
+                    shapeSet = sourceTrack.shapeSet,
+                    keys = sourceTrack.keys != null ? new List<ShapeKey>(sourceTrack.keys) : new List<ShapeKey>()
+                });
             }
             return copiedTracks;
         }

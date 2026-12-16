@@ -45,7 +45,7 @@ namespace DotsAnimationToolkit.Editor
 
         /// <param name="clip">Null reports nothing.</param>
         /// <returns>
-        /// One warning per <see cref="TransformTrack"/> or <see cref="SpriteTrack"/> that still
+        /// One warning per <see cref="TransformTrack"/>, <see cref="SpriteTrack"/> or <see cref="ShapeTrack"/> that still
         /// binds by target id when the clip is referenced by more than one set; empty otherwise.
         /// </returns>
         public static List<ValidationMessage> ValidateSharedClipBinding(
@@ -65,6 +65,7 @@ namespace DotsAnimationToolkit.Editor
 
             AddNonTaggedTrackWarnings(clip, clip.transformTracks, "Transform track", referencingSetCount, messages);
             AddNonTaggedTrackWarnings(clip, clip.spriteTracks, "Sprite track", referencingSetCount, messages);
+            AddNonTaggedTrackWarnings(clip, clip.shapeTracks, "Shape track", referencingSetCount, messages);
             return messages;
         }
 
@@ -110,6 +111,28 @@ namespace DotsAnimationToolkit.Editor
             for (int trackIndex = 0; trackIndex < tracks.Count; trackIndex++)
             {
                 SpriteTrack track = tracks[trackIndex];
+                if (track == null || track.tagId != 0u || track.targetId == 0u)
+                {
+                    continue;
+                }
+                messages.Add(BuildMessage(clip, trackKindLabel, trackIndex, referencingSetCount));
+            }
+        }
+
+        private static void AddNonTaggedTrackWarnings(
+            ClipAsset clip,
+            List<ShapeTrack> tracks,
+            string trackKindLabel,
+            int referencingSetCount,
+            List<ValidationMessage> messages)
+        {
+            if (tracks == null)
+            {
+                return;
+            }
+            for (int trackIndex = 0; trackIndex < tracks.Count; trackIndex++)
+            {
+                ShapeTrack track = tracks[trackIndex];
                 if (track == null || track.tagId != 0u || track.targetId == 0u)
                 {
                     continue;

@@ -331,6 +331,7 @@ namespace DotsAnimationToolkit.Editor
         private static string DescribeClip(ClipAsset clip)
         {
             int trackCount = CountOrZero(clip.transformTracks) + CountOrZero(clip.spriteTracks)
+                + CountOrZero(clip.shapeTracks)
                 + CountOrZero(clip.boneTracks) + CountOrZero(clip.vatTracks) + CountOrZero(clip.billboardTracks);
             string trackWord = trackCount == 1 ? "track" : "tracks";
             return clip.duration.ToString("0.##") + " s · " + trackCount + " " + trackWord;

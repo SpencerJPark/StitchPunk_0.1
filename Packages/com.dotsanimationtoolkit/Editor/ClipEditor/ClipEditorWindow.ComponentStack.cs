@@ -327,9 +327,10 @@ namespace DotsAnimationToolkit.Editor
                 header.Add(badge);
             }
 
-            // Only Transform and Flipbook tracks can bind a tag: a bone track has no target row to
+            // Only Transform, Flipbook and Shape tracks can bind a tag: a bone track has no target row to
             // look a tag up on, and the intrinsic Transform block waits for a track to exist.
-            if ((instance.kind == ClipComponentKind.Transform || instance.kind == ClipComponentKind.Flipbook)
+            if ((instance.kind == ClipComponentKind.Transform || instance.kind == ClipComponentKind.Flipbook
+                    || instance.kind == ClipComponentKind.Shape)
                 && instance.HasTrack)
             {
                 header.Add(BuildTagBindButton(instance));
@@ -463,6 +464,16 @@ namespace DotsAnimationToolkit.Editor
                     return;
                 }
 
+                case ClipComponentKind.Shape:
+                {
+                    ShapeTrack track = ResolveShapeTrack(instance);
+                    if (track != null)
+                    {
+                        body.Add(clipInspectorPane.BuildShapeTrackBlock(track));
+                    }
+                    return;
+                }
+
                 case ClipComponentKind.Billboard:
                     AddBillboardFields(body, objectRef);
                     return;
@@ -544,6 +555,16 @@ namespace DotsAnimationToolkit.Editor
             return selectedClip.spriteTracks[instance.index];
         }
 
+        private ShapeTrack ResolveShapeTrack(ClipComponentInstance instance)
+        {
+            if (selectedClip == null || selectedClip.shapeTracks == null
+                || instance.index < 0 || instance.index >= selectedClip.shapeTracks.Count)
+            {
+                return null;
+            }
+            return selectedClip.shapeTracks[instance.index];
+        }
+
         private TransformTrack ResolveTransformTrack(ClipComponentInstance instance)
         {
             if (selectedClip == null || selectedClip.transformTracks == null
@@ -589,6 +610,11 @@ namespace DotsAnimationToolkit.Editor
             if (instance.kind == ClipComponentKind.Flipbook)
             {
                 SpriteTrack track = ResolveSpriteTrack(instance);
+                return track != null ? track.tagId : 0u;
+            }
+            if (instance.kind == ClipComponentKind.Shape)
+            {
+                ShapeTrack track = ResolveShapeTrack(instance);
                 return track != null ? track.tagId : 0u;
             }
             return 0u;
@@ -641,6 +667,10 @@ namespace DotsAnimationToolkit.Editor
             else if (instance.kind == ClipComponentKind.Flipbook)
             {
                 RetagTrack(TimelineTrackKind.Sprite, instance.index, chosenTagId);
+            }
+            else if (instance.kind == ClipComponentKind.Shape)
+            {
+                RetagTrack(TimelineTrackKind.Shape, instance.index, chosenTagId);
             }
         }
 
@@ -802,11 +832,16 @@ namespace DotsAnimationToolkit.Editor
             }
 
             RecordClipEdit(operationName);
-            ClipComponentModel.Add(selectedClip, rig, objectRef, kind, string.Empty);
+            ClipComponentInstance addedTrack = ClipComponentModel.Add(selectedClip, rig, objectRef, kind, string.Empty);
+            if (kind == ClipComponentKind.Shape && addedTrack.HasTrack)
+            {
+                ShapeTrack addedShapeTrack = selectedClip.shapeTracks[addedTrack.index];
+                addedShapeTrack.shapeSet = ClipShapeEditing.FindShapeSetOfTarget(rig, addedShapeTrack.targetId);
+            }
 
             // A track kind minted on an untagged part tags the part before the panel ever shows the
             // row, so no keyed row can exist without the tag that names it.
-            if (kind == ClipComponentKind.Transform || kind == ClipComponentKind.Flipbook)
+            if (ClipComponentModel.RequiresRigTarget(kind))
             {
                 EnsureClipTrackTagsAssigned(operationName);
             }

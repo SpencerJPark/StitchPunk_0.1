@@ -116,6 +116,26 @@ namespace DotsAnimationToolkit.Editor
             return trackIndices;
         }
 
+        public static List<int> FindShapeTrackIndices(ClipAsset clip, uint fromTagId)
+        {
+            List<int> trackIndices = new List<int>();
+            if (clip == null || clip.shapeTracks == null)
+            {
+                return trackIndices;
+            }
+
+            for (int trackIndex = 0; trackIndex < clip.shapeTracks.Count; trackIndex++)
+            {
+                ShapeTrack shapeTrack = clip.shapeTracks[trackIndex];
+                if (shapeTrack != null && shapeTrack.tagId != 0u && shapeTrack.tagId == fromTagId)
+                {
+                    trackIndices.Add(trackIndex);
+                }
+            }
+
+            return trackIndices;
+        }
+
         public static List<CutsceneKeyedTrack> FindCutscenePartTracks(CutsceneAsset cutscene, uint fromTagId)
         {
             List<CutsceneKeyedTrack> keyedTracks = new List<CutsceneKeyedTrack>();

@@ -8,6 +8,22 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.81.0] — Shapes on the timeline (Array Shapes AS6)
+
+### Added
+- **Shape track.** Clips key which shape of its shape set a part draws, by name: a door shut, ajar, half and open. A
+  shape holds and then snaps at the next key; **Morph To Next** on a key blends toward the next one instead. Copy and
+  paste, retag, retarget, mirror, undo and the Actors preview all know the new track.
+- The Clips and Actors previews draw a part that has a Shape Set Renderer with its real shape.
+- `ShapeTrackSampler` samples shape tracks; `ShapeSetLookupApi.HashShapeName` and `TryFindShapeByHash` match names
+  without comparing strings.
+- **V43** (Warning): a shape key has no shape, or asks for one its shape set does not have.
+
+### Changed
+- Choosing or clearing a part's cut on the Assemblies tab leaves the art where it is in every view. Only the point it
+  turns about changes.
+- Clip registries bake with schema version 11, so every subscene with clips bakes again once.
+
 ## [0.80.0] — Shape sets draw at runtime (Array Shapes AS5)
 
 ### Added

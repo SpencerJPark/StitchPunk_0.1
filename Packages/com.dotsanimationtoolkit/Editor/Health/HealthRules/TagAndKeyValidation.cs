@@ -179,6 +179,17 @@ namespace DotsAnimationToolkit.Editor
                             }
                         }
 
+                        if (clip.shapeTracks != null)
+                        {
+                            foreach (ShapeTrack shapeTrack in clip.shapeTracks)
+                            {
+                                if (shapeTrack != null && shapeTrack.tagId != 0)
+                                {
+                                    clipTrackTags.Add(shapeTrack.tagId);
+                                }
+                            }
+                        }
+
                         if (clipTrackTags.Count == 0)
                         {
                             continue;

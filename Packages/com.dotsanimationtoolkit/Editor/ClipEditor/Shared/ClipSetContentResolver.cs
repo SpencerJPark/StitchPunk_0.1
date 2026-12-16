@@ -103,6 +103,11 @@ namespace DotsAnimationToolkit.Editor
                         return true;
                     }
 
+                    if (clipAsset.shapeTracks != null && clipAsset.shapeTracks.Count > 0)
+                    {
+                        return true;
+                    }
+
                     if (clipAsset.billboardTracks != null && clipAsset.billboardTracks.Count > 0)
                     {
                         return true;

@@ -138,7 +138,8 @@ namespace DotsAnimationToolkit.Editor
                 {
                     List<int> transformTrackIndices = RefactorTargetResolver.FindTransformTrackIndices(clipAsset, fromTagId);
                     List<int> spriteTrackIndices = RefactorTargetResolver.FindSpriteTrackIndices(clipAsset, fromTagId);
-                    if (transformTrackIndices.Count > 0 || spriteTrackIndices.Count > 0)
+                    List<int> shapeTrackIndices = RefactorTargetResolver.FindShapeTrackIndices(clipAsset, fromTagId);
+                    if (transformTrackIndices.Count > 0 || spriteTrackIndices.Count > 0 || shapeTrackIndices.Count > 0)
                     {
                         Undo.RecordObject(clipAsset, ReplaceTrackTagUndoName);
                         foreach (int transformTrackIndex in transformTrackIndices)
@@ -149,6 +150,11 @@ namespace DotsAnimationToolkit.Editor
                         foreach (int spriteTrackIndex in spriteTrackIndices)
                         {
                             clipAsset.spriteTracks[spriteTrackIndex].tagId = toTagId;
+                        }
+
+                        foreach (int shapeTrackIndex in shapeTrackIndices)
+                        {
+                            clipAsset.shapeTracks[shapeTrackIndex].tagId = toTagId;
                         }
 
                         EditorUtility.SetDirty(clipAsset);

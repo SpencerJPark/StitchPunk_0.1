@@ -4473,6 +4473,16 @@ namespace DotsAnimationToolkit.Editor
             return selectedClip.spriteTracks[trackIndex];
         }
 
+        private ShapeTrack GetShapeTrackAt(int trackIndex)
+        {
+            if (selectedClip == null || selectedClip.shapeTracks == null
+                || trackIndex < 0 || trackIndex >= selectedClip.shapeTracks.Count)
+            {
+                return null;
+            }
+            return selectedClip.shapeTracks[trackIndex];
+        }
+
         private uint GetTimelineTrackTagId(TimelineTrackKind trackKind, int trackIndex)
         {
             if (trackKind == TimelineTrackKind.Transform)
@@ -4483,6 +4493,11 @@ namespace DotsAnimationToolkit.Editor
             if (trackKind == TimelineTrackKind.Sprite)
             {
                 SpriteTrack track = GetSpriteTrackAt(trackIndex);
+                return track != null ? track.tagId : 0u;
+            }
+            if (trackKind == TimelineTrackKind.Shape)
+            {
+                ShapeTrack track = GetShapeTrackAt(trackIndex);
                 return track != null ? track.tagId : 0u;
             }
             return 0u;
@@ -4606,6 +4621,37 @@ namespace DotsAnimationToolkit.Editor
                     ClipComponentModel.MergeSpriteTracks(
                         track, selectedClip.spriteTracks[destinationIndex]);
                     selectedClip.spriteTracks.RemoveAt(trackIndex);
+                    timelinePane.OnTrackListChanged();
+                }
+                else
+                {
+                    track.tagId = chosenTagId;
+                }
+            }
+            else if (trackKind == TimelineTrackKind.Shape)
+            {
+                ShapeTrack track = GetShapeTrackAt(trackIndex);
+                if (track == null || track.tagId == chosenTagId)
+                {
+                    return;
+                }
+                int destinationIndex = -1;
+                for (int otherIndex = 0; otherIndex < selectedClip.shapeTracks.Count; otherIndex++)
+                {
+                    if (otherIndex != trackIndex
+                        && selectedClip.shapeTracks[otherIndex] != null
+                        && selectedClip.shapeTracks[otherIndex].tagId == chosenTagId)
+                    {
+                        destinationIndex = otherIndex;
+                        break;
+                    }
+                }
+                RecordClipEdit("Move Keys To Tag");
+                if (destinationIndex >= 0)
+                {
+                    ClipComponentModel.MergeShapeTracks(
+                        track, selectedClip.shapeTracks[destinationIndex]);
+                    selectedClip.shapeTracks.RemoveAt(trackIndex);
                     timelinePane.OnTrackListChanged();
                 }
                 else
@@ -4823,6 +4869,30 @@ namespace DotsAnimationToolkit.Editor
             for (int trackIndex = 0; spriteTracks != null && trackIndex < spriteTracks.Count; trackIndex++)
             {
                 SpriteTrack track = spriteTracks[trackIndex];
+                if (track == null || track.tagId != 0u || track.targetId == 0u)
+                {
+                    continue;
+                }
+                if (!recordedRig)
+                {
+                    Undo.RecordObject(rig, operationName);
+                    recordedRig = true;
+                }
+                bool createdRegistryEntry;
+                uint assignedTagId = ClipComponentModel.EnsureTargetTagged(
+                    rig, track.targetId, tagRegistry, out createdRegistryEntry);
+                mintedAnyEntry |= createdRegistryEntry;
+                if (assignedTagId != 0u)
+                {
+                    track.tagId = assignedTagId;
+                    changedAnything = true;
+                }
+            }
+
+            List<ShapeTrack> shapeTracks = selectedClip.shapeTracks;
+            for (int trackIndex = 0; shapeTracks != null && trackIndex < shapeTracks.Count; trackIndex++)
+            {
+                ShapeTrack track = shapeTracks[trackIndex];
                 if (track == null || track.tagId != 0u || track.targetId == 0u)
                 {
                     continue;

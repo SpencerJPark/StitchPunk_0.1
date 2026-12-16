@@ -148,6 +148,14 @@ namespace DotsAnimationToolkit.Editor
             public PopupField<string> framePopup;
         }
 
+        private sealed class LiveShapeBinding
+        {
+            public ShapeTrack track;
+            public PopupField<string> shapePopup;
+            public Toggle morphToggle;
+            public Label stateHint;
+        }
+
         /// <summary>One selected object's transform fields, so a scrub can update them in place.</summary>
         private sealed class LiveTransformBinding
         {
@@ -168,6 +176,8 @@ namespace DotsAnimationToolkit.Editor
 
         private readonly List<LiveTransformBinding> liveTransformBindings =
             new List<LiveTransformBinding>();
+        private readonly List<LiveShapeBinding> liveShapeBindings = new List<LiveShapeBinding>();
+
         private readonly List<LiveFlipbookBinding> liveFlipbookBindings =
             new List<LiveFlipbookBinding>();
 
@@ -175,6 +185,7 @@ namespace DotsAnimationToolkit.Editor
         {
             liveTransformBindings.Clear();
             liveFlipbookBindings.Clear();
+            liveShapeBindings.Clear();
         }
 
         // A focused field is skipped, not overwritten: half-typed text is a value the user is
@@ -187,6 +198,10 @@ namespace DotsAnimationToolkit.Editor
                 RefreshLiveTransformBinding(liveTransformBindings[bindingIndex]);
             }
 
+            for (int bindingIndex = 0; bindingIndex < liveShapeBindings.Count; bindingIndex++)
+            {
+                RefreshLiveShapeBinding(liveShapeBindings[bindingIndex]);
+            }
             for (int bindingIndex = 0; bindingIndex < liveFlipbookBindings.Count; bindingIndex++)
             {
                 RefreshLiveFlipbookBinding(liveFlipbookBindings[bindingIndex]);
@@ -369,6 +384,38 @@ namespace DotsAnimationToolkit.Editor
             }
         }
 
+        private void RefreshLiveShapeBinding(LiveShapeBinding binding)
+        {
+            int effectiveKeyIndex = ClipShapeEditing.FindEffectiveKeyIndex(binding.track, session.PlayheadNormalized);
+            if (effectiveKeyIndex < 0)
+            {
+                return;
+            }
+
+            ShapeKey effectiveKey = binding.track.keys[effectiveKeyIndex];
+            if (!IsBeingEdited(binding.shapePopup))
+            {
+                binding.shapePopup.SetValueWithoutNotify(
+                    string.IsNullOrEmpty(effectiveKey.shapeName) ? ShapeTrackFieldBuilder.NoShapeChoice : effectiveKey.shapeName);
+            }
+            if (binding.morphToggle != null)
+            {
+                binding.morphToggle.SetValueWithoutNotify(effectiveKey.morphToNext);
+            }
+            binding.stateHint.text = DescribeShapeKeyState(binding.track);
+        }
+
+        private string DescribeShapeKeyState(ShapeTrack track)
+        {
+            if (track.keys == null || track.keys.Count == 0)
+            {
+                return "Empty — picking a shape below creates the first key.";
+            }
+            return ClipShapeEditing.FindKeyIndexAt(track, session.PlayheadNormalized) >= 0
+                ? "On a key — picking a shape changes this key."
+                : "Held from an earlier key — picking a shape keys it here.";
+        }
+
         private static void SetVectorWithoutDisturbingEdit(Vector3Field field, Vector3 value)
         {
             if (field == null || IsBeingEdited(field))
@@ -496,6 +543,12 @@ namespace DotsAnimationToolkit.Editor
             if (shown.trackKind == TimelineTrackKind.Sprite)
             {
                 AddSelectedFlipbookKeyFields(shown);
+                return true;
+            }
+
+            if (shown.trackKind == TimelineTrackKind.Shape)
+            {
+                AddSelectedShapeKeyFields(shown);
                 return true;
             }
 
@@ -653,6 +706,98 @@ namespace DotsAnimationToolkit.Editor
                 return AnimEventKeyRegistry.DefaultReferenceFrameRate;
             }
             return registry.referenceFrameRate;
+        }
+
+        private void AddSelectedShapeKeyFields(KeyAddress address)
+        {
+            List<ShapeTrack> shapeTracks = session.SelectedClip.shapeTracks;
+            if (address.trackIndex >= shapeTracks.Count || address.keyIndex >= shapeTracks[address.trackIndex].keys.Count)
+            {
+                return;
+            }
+
+            ShapeTrack track = shapeTracks[address.trackIndex];
+            ShapeKey shownKey = track.keys[address.keyIndex];
+            inspectorPane.Add(BuildShapeSetField(track));
+            inspectorPane.Add(ShapeTrackFieldBuilder.BuildShapePopup(track, shownKey.shapeName, pickedShapeName =>
+                EditShapeKey(track, address.keyIndex, "Edit Shape Key", (ref ShapeKey editedKey) => editedKey.shapeName = pickedShapeName)));
+            inspectorPane.Add(ShapeTrackFieldBuilder.BuildMorphToggle(shownKey.morphToNext, morphsToNext =>
+                EditShapeKey(track, address.keyIndex, "Change Shape Morph", (ref ShapeKey editedKey) => editedKey.morphToNext = morphsToNext)));
+        }
+
+        private delegate void ShapeKeyEdit(ref ShapeKey editedKey);
+
+        private void EditShapeKey(ShapeTrack track, int keyIndex, string operationName, ShapeKeyEdit applyEdit)
+        {
+            RecordClipEdit(operationName);
+            ShapeKey editedKey = track.keys[keyIndex];
+            applyEdit(ref editedKey);
+            track.keys[keyIndex] = editedKey;
+            CommitClipEdit();
+            RequestInspectorRebuild();
+        }
+
+        private ObjectField BuildShapeSetField(ShapeTrack track)
+        {
+            return ShapeTrackFieldBuilder.BuildShapeSetField(track, pickedShapeSet =>
+            {
+                RecordClipEdit("Pick Shape Set");
+                track.shapeSet = pickedShapeSet;
+                CommitClipEdit();
+                RequestInspectorRebuild();
+                RequestTimelineRebuild();
+            });
+        }
+
+        /// <summary>A shape track's set and the shape it shows at the playhead, editable in place.</summary>
+        internal VisualElement BuildShapeTrackBlock(ShapeTrack track)
+        {
+            VisualElement trackBlock = new VisualElement();
+            trackBlock.AddToClassList(FlipbookTrackUssClassName);
+
+            Label stateHint = MakeHint(DescribeShapeKeyState(track));
+            trackBlock.Add(stateHint);
+            trackBlock.Add(BuildShapeSetField(track));
+
+            int effectiveKeyIndex = ClipShapeEditing.FindEffectiveKeyIndex(track, session.PlayheadNormalized);
+            LiveShapeBinding binding = new LiveShapeBinding { track = track, stateHint = stateHint };
+            binding.shapePopup = ShapeTrackFieldBuilder.BuildShapePopup(
+                track,
+                effectiveKeyIndex >= 0 ? track.keys[effectiveKeyIndex].shapeName : string.Empty,
+                pickedShapeName => KeyShapeAtPlayhead(track, pickedShapeName));
+            trackBlock.Add(binding.shapePopup);
+
+            if (effectiveKeyIndex >= 0)
+            {
+                // Resolved again on the click: the playhead may have moved since this was built.
+                binding.morphToggle = ShapeTrackFieldBuilder.BuildMorphToggle(
+                    track.keys[effectiveKeyIndex].morphToNext,
+                    morphsToNext => EditShapeKey(
+                        track,
+                        ClipShapeEditing.FindEffectiveKeyIndex(track, session.PlayheadNormalized),
+                        "Change Shape Morph",
+                        (ref ShapeKey editedKey) => editedKey.morphToNext = morphsToNext));
+                trackBlock.Add(binding.morphToggle);
+            }
+
+            if (track.shapeSet == null)
+            {
+                trackBlock.Add(MakeHint("Pick the shape set this part draws from to list its shapes."));
+            }
+            liveShapeBindings.Add(binding);
+            return trackBlock;
+        }
+
+        // Always keys, like a flipbook pick: a shape is discrete, so a held edit would silently disappear.
+        private void KeyShapeAtPlayhead(ShapeTrack track, string pickedShapeName)
+        {
+            RecordClipEdit("Key Shape");
+            ClipShapeEditing.SetShapeAt(track, session.PlayheadNormalized, pickedShapeName);
+            CommitClipEdit();
+            session.SelectedKeys.Clear();
+            session.HasActiveKey = false;
+            RequestTimelineRebuild();
+            RequestInspectorRebuild();
         }
 
         /// <summary>The selected flipbook key: stored value, mode, and what it resolves to.</summary>
@@ -2020,6 +2165,8 @@ namespace DotsAnimationToolkit.Editor
                     return FindTrackKeyProperty("transformTracks", address);
                 case TimelineTrackKind.Sprite:
                     return FindTrackKeyProperty("spriteTracks", address);
+                case TimelineTrackKind.Shape:
+                    return FindTrackKeyProperty("shapeTracks", address);
                 case TimelineTrackKind.Bone:
                     return FindTrackKeyProperty("boneTracks", address);
                 default:

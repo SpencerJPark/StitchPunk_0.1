@@ -98,6 +98,45 @@ namespace DotsAnimationToolkit.Editor
                 return true;
             }
 
+            if (kind == RetargetTrackKind.Shape)
+            {
+                if (clip.shapeTracks == null || trackIndex < 0 || trackIndex >= clip.shapeTracks.Count)
+                {
+                    return false;
+                }
+
+                ShapeTrack shapeTrack = clip.shapeTracks[trackIndex];
+                if (shapeTrack == null || shapeTrack.tagId == newTagId)
+                {
+                    return false;
+                }
+
+                int destinationIndex = -1;
+                for (int otherIndex = 0; otherIndex < clip.shapeTracks.Count; otherIndex++)
+                {
+                    if (otherIndex != trackIndex && clip.shapeTracks[otherIndex] != null
+                        && clip.shapeTracks[otherIndex].tagId == newTagId)
+                    {
+                        destinationIndex = otherIndex;
+                        break;
+                    }
+                }
+
+                RecordClip(clip);
+                if (destinationIndex >= 0)
+                {
+                    ClipComponentModel.MergeShapeTracks(shapeTrack, clip.shapeTracks[destinationIndex]);
+                    clip.shapeTracks.RemoveAt(trackIndex);
+                }
+                else
+                {
+                    shapeTrack.tagId = newTagId;
+                }
+
+                FinishEdit(clip);
+                return true;
+            }
+
             return false;
         }
 

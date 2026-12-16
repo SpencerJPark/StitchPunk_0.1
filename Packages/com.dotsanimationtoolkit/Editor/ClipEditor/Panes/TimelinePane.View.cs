@@ -603,6 +603,22 @@ namespace DotsAnimationToolkit.Editor
                     normalizedTime = track.keys[address.keyIndex].normalizedTime;
                     return true;
                 }
+                case TimelineTrackKind.Shape:
+                {
+                    List<ShapeTrack> tracks = session.SelectedClip.shapeTracks;
+                    if (tracks == null || address.trackIndex < 0 || address.trackIndex >= tracks.Count)
+                    {
+                        return false;
+                    }
+                    ShapeTrack track = tracks[address.trackIndex];
+                    if (track == null || track.keys == null
+                        || address.keyIndex < 0 || address.keyIndex >= track.keys.Count)
+                    {
+                        return false;
+                    }
+                    normalizedTime = track.keys[address.keyIndex].normalizedTime;
+                    return true;
+                }
                 case TimelineTrackKind.Bone:
                 {
                     List<BoneTrack> tracks = session.SelectedClip.boneTracks;

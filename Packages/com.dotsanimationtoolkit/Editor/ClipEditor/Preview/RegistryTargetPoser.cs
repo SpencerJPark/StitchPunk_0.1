@@ -30,6 +30,13 @@ namespace DotsAnimationToolkit.Editor
             void WritePose(uint targetId, in TargetPose pose);
         }
 
+        // Implemented by a host that can draw a shape set. Called for every target, driven or not, so a scrub back
+        // before the first key restores the part's own shape.
+        public interface IShapeWriter
+        {
+            void WriteShape(uint targetId, in ShapeSample sample);
+        }
+
         private BlobAssetReference<ClipRegistryBlob> registry;
 
         public BlobAssetReference<ClipRegistryBlob> Registry
@@ -131,6 +138,7 @@ namespace DotsAnimationToolkit.Editor
 
             ref ClipRegistryBlob registryBlob = ref registry.Value;
             ref ClipBlob clipBlob = ref registryBlob.clips[clipIndex];
+            IShapeWriter shapeWriter = writer as IShapeWriter;
 
             for (int targetIndex = 0; targetIndex < registryBlob.sortedTargetIds.Length; targetIndex++)
             {
@@ -145,6 +153,13 @@ namespace DotsAnimationToolkit.Editor
                 TargetPose pose;
                 ClipSampler.SamplePose(ref clipBlob, targetIndex, normalizedTime, in restPose, out pose);
                 writer.WritePose(targetId, in pose);
+
+                if (shapeWriter != null)
+                {
+                    ShapeSample shapeSample = default;
+                    ShapeTrackSampler.ApplyClipShapes(ref clipBlob, targetIndex, normalizedTime, ref shapeSample);
+                    shapeWriter.WriteShape(targetId, in shapeSample);
+                }
             }
 
             return true;

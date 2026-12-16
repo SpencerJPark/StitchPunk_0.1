@@ -586,6 +586,35 @@ namespace DotsAnimationToolkit.Editor
                     TimelineTrackKind.Sprite, trackIndex, times, true, ref rowIndex);
             }
 
+            List<ShapeTrack> shapeTracks = session.SelectedClip.shapeTracks;
+            for (int trackIndex = 0; shapeTracks != null && trackIndex < shapeTracks.Count; trackIndex++)
+            {
+                ShapeTrack track = shapeTracks[trackIndex];
+                if (track == null)
+                {
+                    continue;
+                }
+                if (track.keys == null || track.keys.Count == 0)
+                {
+                    keylessTrackCount++;
+                    continue;
+                }
+                ClipEditorWindow.TrackBindingLabel binding = DescribeTrackBinding(track.targetId, track.tagId);
+                if (isFocused && !IsTargetSelected(binding.resolvedTargetId))
+                {
+                    hiddenTrackCount++;
+                    continue;
+                }
+                times.Clear();
+                for (int keyIndex = 0; keyIndex < track.keys.Count; keyIndex++)
+                {
+                    times.Add(track.keys[keyIndex].normalizedTime);
+                }
+                AddTrackRow(
+                    binding.tagText, binding.partText, "Shape · " + (track.shapeSet != null ? track.shapeSet.name : "no set"),
+                    TimelineTrackKind.Shape, trackIndex, times, true, ref rowIndex);
+            }
+
             // Bone rows sit between the part rows and the events, so a character's skeleton and its
             // cutout parts read as one stack.
             List<BoneTrack> boneTracks = session.SelectedClip.boneTracks;
@@ -1150,6 +1179,8 @@ namespace DotsAnimationToolkit.Editor
                     return new string[] { "Position", "Rotation", "Scale" };
                 case TimelineTrackKind.Sprite:
                     return new string[] { "Index" };
+                case TimelineTrackKind.Shape:
+                    return new string[] { "Name" };
                 default:
                     return new string[0];
             }
@@ -1858,6 +1889,13 @@ namespace DotsAnimationToolkit.Editor
                             session.SelectedClip.spriteTracks[address.trackIndex].keys.RemoveAt(flatOrLocalIndex);
                         }
                         break;
+                    case TimelineTrackKind.Shape:
+                        if (address.trackIndex < session.SelectedClip.shapeTracks.Count
+                            && flatOrLocalIndex < session.SelectedClip.shapeTracks[address.trackIndex].keys.Count)
+                        {
+                            session.SelectedClip.shapeTracks[address.trackIndex].keys.RemoveAt(flatOrLocalIndex);
+                        }
+                        break;
                     case TimelineTrackKind.Bone:
                         if (session.SelectedClip.boneTracks != null
                             && address.trackIndex < session.SelectedClip.boneTracks.Count
@@ -1898,6 +1936,8 @@ namespace DotsAnimationToolkit.Editor
                     return session.SelectedClip.transformTracks[address.trackIndex].keys[address.keyIndex].normalizedTime;
                 case TimelineTrackKind.Sprite:
                     return session.SelectedClip.spriteTracks[address.trackIndex].keys[address.keyIndex].normalizedTime;
+                case TimelineTrackKind.Shape:
+                    return session.SelectedClip.shapeTracks[address.trackIndex].keys[address.keyIndex].normalizedTime;
                 case TimelineTrackKind.Bone:
                     return session.SelectedClip.boneTracks[address.trackIndex].keys[address.keyIndex].normalizedTime;
                 default:
@@ -1928,6 +1968,14 @@ namespace DotsAnimationToolkit.Editor
                 {
                     SpriteTrack track = session.SelectedClip.spriteTracks[address.trackIndex];
                     SpriteKey key = track.keys[address.keyIndex];
+                    key.normalizedTime = normalizedTime;
+                    track.keys[address.keyIndex] = key;
+                    break;
+                }
+                case TimelineTrackKind.Shape:
+                {
+                    ShapeTrack track = session.SelectedClip.shapeTracks[address.trackIndex];
+                    ShapeKey key = track.keys[address.keyIndex];
                     key.normalizedTime = normalizedTime;
                     track.keys[address.keyIndex] = key;
                     break;
@@ -1994,6 +2042,21 @@ namespace DotsAnimationToolkit.Editor
                 {
                     List<SpriteKey> keys = session.SelectedClip.spriteTracks[trackIndex].keys;
                     SpriteKey inserted = new SpriteKey();
+                    for (int keyIndex = 0; keyIndex < keys.Count; keyIndex++)
+                    {
+                        if (keys[keyIndex].normalizedTime <= normalizedTime)
+                        {
+                            inserted = keys[keyIndex];
+                        }
+                    }
+                    inserted.normalizedTime = normalizedTime;
+                    keys.Add(inserted);
+                    break;
+                }
+                case TimelineTrackKind.Shape:
+                {
+                    List<ShapeKey> keys = session.SelectedClip.shapeTracks[trackIndex].keys;
+                    ShapeKey inserted = new ShapeKey();
                     for (int keyIndex = 0; keyIndex < keys.Count; keyIndex++)
                     {
                         if (keys[keyIndex].normalizedTime <= normalizedTime)
@@ -2250,6 +2313,10 @@ namespace DotsAnimationToolkit.Editor
                     newIndexOfOldIndex = SortKeysTrackingIndices(
                         session.SelectedClip.spriteTracks[trackIndex].keys, SpriteKeyTime);
                     break;
+                case TimelineTrackKind.Shape:
+                    newIndexOfOldIndex = SortKeysTrackingIndices(
+                        session.SelectedClip.shapeTracks[trackIndex].keys, ShapeKeyTime);
+                    break;
                 case TimelineTrackKind.Bone:
                     newIndexOfOldIndex = SortKeysTrackingIndices(
                         session.SelectedClip.boneTracks[trackIndex].keys, BoneKeyTime);
@@ -2394,6 +2461,7 @@ namespace DotsAnimationToolkit.Editor
 
             AddTrackKeysToSelection(TimelineTrackKind.Transform, session.SelectedClip.transformTracks.Count);
             AddTrackKeysToSelection(TimelineTrackKind.Sprite, session.SelectedClip.spriteTracks.Count);
+            AddTrackKeysToSelection(TimelineTrackKind.Shape, session.SelectedClip.shapeTracks.Count);
             AddTrackKeysToSelection(
                 TimelineTrackKind.Bone,
                 session.SelectedClip.boneTracks != null ? session.SelectedClip.boneTracks.Count : 0);
@@ -2466,6 +2534,11 @@ namespace DotsAnimationToolkit.Editor
             return key.normalizedTime;
         }
 
+        private static float ShapeKeyTime(ShapeKey key)
+        {
+            return key.normalizedTime;
+        }
+
         private static float BoneKeyTime(BoneKey key)
         {
             return key.normalizedTime;
@@ -2486,6 +2559,10 @@ namespace DotsAnimationToolkit.Editor
             {
                 session.SelectedClip.spriteTracks[trackIndex].keys.Sort(CompareSpriteKeys);
             }
+            for (int trackIndex = 0; trackIndex < session.SelectedClip.shapeTracks.Count; trackIndex++)
+            {
+                session.SelectedClip.shapeTracks[trackIndex].keys.Sort(CompareShapeKeys);
+            }
             for (int trackIndex = 0;
                 session.SelectedClip.boneTracks != null && trackIndex < session.SelectedClip.boneTracks.Count;
                 trackIndex++)
@@ -2503,6 +2580,11 @@ namespace DotsAnimationToolkit.Editor
         }
 
         private static int CompareSpriteKeys(SpriteKey first, SpriteKey second)
+        {
+            return first.normalizedTime.CompareTo(second.normalizedTime);
+        }
+
+        private static int CompareShapeKeys(ShapeKey first, ShapeKey second)
         {
             return first.normalizedTime.CompareTo(second.normalizedTime);
         }
@@ -2542,6 +2624,9 @@ namespace DotsAnimationToolkit.Editor
                 case TimelineTrackKind.Sprite:
                     return trackIndex >= 0 && trackIndex < session.SelectedClip.spriteTracks.Count
                         ? session.SelectedClip.spriteTracks[trackIndex].keys.Count : 0;
+                case TimelineTrackKind.Shape:
+                    return trackIndex >= 0 && trackIndex < session.SelectedClip.shapeTracks.Count
+                        ? session.SelectedClip.shapeTracks[trackIndex].keys.Count : 0;
                 case TimelineTrackKind.Bone:
                     return session.SelectedClip.boneTracks != null
                         && trackIndex >= 0 && trackIndex < session.SelectedClip.boneTracks.Count

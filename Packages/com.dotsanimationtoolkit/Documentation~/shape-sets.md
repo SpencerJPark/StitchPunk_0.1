@@ -168,6 +168,30 @@ into `ShapeIndexProperty` and put the blend back to 0. Positions and normals
 move smoothly. The texture switches halfway. A blend of 0 skips the second
 read, so a still object pays nothing for it.
 
+## Changing shape from a clip
+
+A **Shape** track keys which shape a part draws, the way a Flipbook track keys
+frames.
+
+1. In the actor's prefab, put a Shape Set Renderer on the object and make that
+   object a part of the rig.
+2. On the Clips tab, select the part and press **Add Component ▸ Shape**. The
+   track finds the part's shape set by itself.
+3. Move the playhead and pick a shape. That adds a key there.
+
+A shape holds until the next key, then snaps to it. Tick **Morph To Next** on a
+key to blend across the gap instead. A morph moves triangle 1 to triangle 1, so
+it is clean between two poses of one assembly. Between two cuts traced
+separately it tears halfway.
+
+- Keys store names. A clip plays on any part whose set has the same names. A
+  name the set does not have changes nothing, and the clip warns about it (V43).
+- A part no playing clip drives keeps the shape it has. A door stays open after
+  its clip ends, and your own code can still set the shape.
+- In a crossfade the shape switches halfway, as frames do.
+- A Flipbook track on the same part drives its slice offset, if the rig part's
+  kind is Flipbook Plane.
+
 ## Moving parts
 
 A fused part can still move on its own: an arm on its shoulder, a door on its

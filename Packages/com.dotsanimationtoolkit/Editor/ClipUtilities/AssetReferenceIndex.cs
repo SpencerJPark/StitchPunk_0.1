@@ -485,6 +485,16 @@ namespace DotsAnimationToolkit.Editor
                         }
                     }
                 }
+                if (clipAsset.shapeTracks != null)
+                {
+                    foreach (ShapeTrack shapeTrack in clipAsset.shapeTracks)
+                    {
+                        if (shapeTrack != null && shapeTrack.tagId == tagId)
+                        {
+                            foundReferences.Add(new AssetReference(clipAsset, AssetReferenceKind.ClipTrackTag, "track " + tagName));
+                        }
+                    }
+                }
             }
 
             foreach (RigAsset rigAsset in cachedRigs)
@@ -570,6 +580,16 @@ namespace DotsAnimationToolkit.Editor
                 foreach (SpriteTrack spriteTrack in clip.spriteTracks)
                 {
                     if (spriteTrack != null && MatchesTargetOrFallsBackToRawId(spriteTrack.targetId, spriteTrack.tagId, matchedTargetDefinition, targetId))
+                    {
+                        boundTrackCount++;
+                    }
+                }
+            }
+            if (clip.shapeTracks != null)
+            {
+                foreach (ShapeTrack shapeTrack in clip.shapeTracks)
+                {
+                    if (shapeTrack != null && MatchesTargetOrFallsBackToRawId(shapeTrack.targetId, shapeTrack.tagId, matchedTargetDefinition, targetId))
                     {
                         boundTrackCount++;
                     }
