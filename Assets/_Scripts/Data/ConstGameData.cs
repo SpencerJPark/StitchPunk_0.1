@@ -568,7 +568,7 @@ public static class ConstGameData
         public const float SMELTER_PANEL_HEIGHT_METRES = 3.2f;
         public const float STORE_PANEL_HEIGHT_METRES = 1.8f;
         // CampStoreArtSystem: a store holding this much of its limit is drawn full; anything less but not empty is drawn part full
-        public const float STORE_LOOKS_FULL_FROM_FRACTION = 0.6f;
+        public const int STORE_LOOKS_FULL_FROM_PERCENT = 60;
         // SmelterStatusPresenter: panels show for smelters this close to the player
         public const float SMELTER_PANEL_RANGE_METRES = 25f;
 
@@ -772,6 +772,119 @@ public static class ConstGameData
     }
 
     // LeftBehindBuildingSystem (OS-D16): what happens to a camp the player has left. Placeholders, tune in Play.
+    // Animals outside the game loop (Wildlife_System.md)
+    public static class Wildlife
+    {
+        public static AnimalTraits TraitsOf(AnimalKind kind)
+        {
+            switch (kind)
+            {
+                case AnimalKind.Bird:
+                    return new AnimalTraits { walkSpeed = 0.8f, runSpeed = 7f, sightMetres = 9f, fleeMetres = 5.5f, wanderMetres = 4f,
+                        restSecondsMin = 0.8f, restSecondsMax = 3f, strideMetres = 0.28f, hopMetres = 0.12f,
+                        groupSizeMin = 3, groupSizeMax = 7, groupsNearPlayer = 3 };
+                case AnimalKind.Rabbit:
+                    return new AnimalTraits { walkSpeed = 1.6f, runSpeed = 7.5f, sightMetres = 11f, fleeMetres = 6f, wanderMetres = 7f,
+                        restSecondsMin = 1.5f, restSecondsMax = 5f, strideMetres = 0.9f, hopMetres = 0.35f,
+                        groupSizeMin = 1, groupSizeMax = 3, groupsNearPlayer = 2 };
+                case AnimalKind.Squirrel:
+                    return new AnimalTraits { walkSpeed = 2.4f, runSpeed = 6.5f, sightMetres = 9f, fleeMetres = 6f, wanderMetres = 5f,
+                        restSecondsMin = 1f, restSecondsMax = 3.5f, strideMetres = 0.5f, hopMetres = 0.14f,
+                        groupSizeMin = 1, groupSizeMax = 2, groupsNearPlayer = 2 };
+                case AnimalKind.Deer:
+                    return new AnimalTraits { walkSpeed = 1.3f, runSpeed = 9f, sightMetres = 19f, fleeMetres = 12f, wanderMetres = 12f,
+                        restSecondsMin = 3f, restSecondsMax = 9f, strideMetres = 2.6f, hopMetres = 0.55f, extraHitRadiusMetres = 0.4f,
+                        groupSizeMin = 2, groupSizeMax = 4, groupsNearPlayer = 1 };
+                case AnimalKind.Wolf:
+                    return new AnimalTraits { walkSpeed = 1.7f, runSpeed = 6.2f, sightMetres = 24f, fleeMetres = 15f, wanderMetres = 14f,
+                        restSecondsMin = 2f, restSecondsMax = 6f, strideMetres = 1.5f, hopMetres = 0.16f, biteMetres = 1.5f, biteDamage = 15, extraHitRadiusMetres = 0.4f,
+                        groupSizeMin = 3, groupSizeMax = 4, groupsNearPlayer = 1 };
+                default:
+                    return new AnimalTraits { walkSpeed = 1.2f, runSpeed = 5.6f, sightMetres = 16f, fleeMetres = 7f, wanderMetres = 14f,
+                        restSecondsMin = 3f, restSecondsMax = 8f, strideMetres = 1.5f, hopMetres = 0.1f, biteMetres = 1.9f, biteDamage = 25, extraHitRadiusMetres = 0.8f,
+                        groupSizeMin = 1, groupSizeMax = 1, groupsNearPlayer = 1 };
+            }
+        }
+
+        // WildlifeBehaviourSystem
+        public const float THINK_SECONDS_MIN = 0.12f;
+        public const float THINK_SECONDS_MAX = 0.3f;
+        public const float GUNSHOT_SCARES_WITHIN_METRES = 30f;
+        public const float WATCH_SECONDS = 1.2f;
+        public const float WATCH_CHANCE_PER_THOUGHT = 0.12f;
+        public const float MOVE_RATHER_THAN_REST_CHANCE = 0.65f;
+        public const float ARRIVED_METRES = 0.3f;
+        public const float STEERING_RADIANS_PER_SECOND = 9f;
+        public const float SPEED_CHANGE_PER_SECOND = 9f;
+        public const float FLEE_SECONDS = 2.6f;
+        public const float FLEE_DISTANCE_METRES = 16f;
+        public const float FLEE_SPREAD_RADIANS = 0.7f;
+        public const float FLEE_NEW_LINE_WITHIN_METRES = 3f;
+        public const float RABBIT_ZIGZAG_SECONDS = 0.45f;
+        public const float RABBIT_ZIGZAG_RADIANS = 0.95f;
+        public const float GROUP_ALARM_SECONDS = 1f;
+        public const float SQUIRREL_CLIMB_SPEED = 3.2f;
+        public const float SQUIRREL_PERCH_HEIGHT_METRES = 3.2f;
+        public const float SQUIRREL_UP_A_TREE_SECONDS = 5f;
+        public const float CARCASS_SECONDS = 30f;
+        public const float FALL_SPEED = 8f;
+
+        // Birds: they climb, swerve at random, then make for a spot the whole flock agreed on
+        public const float FLIGHT_SECONDS_MIN = 4.5f;
+        public const float FLIGHT_SECONDS_MAX = 8.5f;
+        public const float FLIGHT_HEIGHT_METRES = 3f;      // much higher and they leave the top of the screen
+        public const float FLIGHT_CLIMB_SPEED = 4.5f;
+        public const float FLIGHT_STEERING_RADIANS_PER_SECOND = 3.2f;
+        public const float FLIGHT_BOB_METRES = 0.8f;
+        public const float FLIGHT_SWERVE_SECONDS_MIN = 0.35f;
+        public const float FLIGHT_SWERVE_SECONDS_MAX = 1.3f;
+        public const float FLIGHT_SWERVE_RADIANS = 1.5f;
+        public const float FLIGHT_LANDING_METRES = 18f;
+        public const float FLIGHT_LANDING_SPREAD_METRES = 2.5f;
+        public const float BIRDS_LEAVE_FOR_NO_REASON_CHANCE = 0.06f; // each time one finishes resting
+
+        // Predators. Wolves only dare at night, and never against a player with company.
+        public const float NIGHT_STARTS_01 = 0.8f;
+        public const float NIGHT_ENDS_01 = 0.23f;
+        public const float COMPANY_WITHIN_METRES = 10f;
+        public const int COMPANY_THAT_SCARES_WOLVES = 3;
+        public const float WOLF_KEEPS_AWAY_METRES = 10f;
+        public const float WOLF_CIRCLE_METRES = 7f;
+        public const float WOLF_CIRCLE_SECONDS_MIN = 1.5f;
+        public const float WOLF_CIRCLE_SECONDS_MAX = 4f;
+        public const float WOLF_HUNTS_PREY_WITHIN_METRES = 16f;
+        public const float WOLF_GIVES_UP_BELOW_HEALTH_SHARE = 0.35f;
+        public const float BEAR_WARNING_SECONDS = 1.7f;
+        public const float BEAR_GIVES_UP_METRES = 17f;
+        public const float PROWL_METRES = 8f;                // how far a predator's home drifts each time it sets off
+        public const float EATING_SECONDS = 8f;
+        public const float CHASE_SECONDS = 7f;
+        public const float BITE_WIND_UP_SECONDS = 0.5f;
+        public const float BITE_RECOVER_SECONDS = 1.3f;
+        public const float BITE_REACH_EXTRA_METRES = 0.7f;   // stepping back during the tell makes it miss
+
+        // WildlifeSpawnSystem
+        public const double SPAWN_PASS_SECONDS = 2.0;
+        public const float SPAWN_NEAREST_METRES = 30f;
+        public const float SPAWN_RING_METRES = 26f;
+        public const float FIRST_FILL_NEAREST_METRES = 13f;  // the first animals may already be in view
+        public const float OUT_OF_VIEW_MARGIN_METRES = 4f;
+        public const float FORGET_BEYOND_METRES = 85f;
+        public const int SPAWN_TRIES = 8;
+        public const float GROUP_SPREAD_METRES = 2.2f;
+        public const float SQUIRREL_FROM_TREE_METRES = 1.2f;
+        public const float PREDATORS_FIRST_AFTER_SECONDS = 40f;
+        public const float PREDATORS_AGAIN_AFTER_SECONDS = 150f;
+        public const float BEAR_CHANCE = 0.35f;              // otherwise the next predators are a wolf pack
+
+        // AnimalPoseSystem
+        public const float RUN_TILT_RADIANS = 0.16f;
+        public const float WALK_TILT_RADIANS = 0.05f;
+        public const float FLAPS_PER_SECOND = 5.5f;
+        public const float TURN_PER_SECOND = 9f;             // how fast a card swings round to face the other way
+        public const float GRAZE_TILT_RADIANS = 0.32f;
+    }
+
     public static class LeftBehind
     {
         // Closer than this to the player or their caravan and nothing happens. Far enough out that it is never seen happening.

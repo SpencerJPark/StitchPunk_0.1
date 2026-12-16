@@ -99,6 +99,17 @@ namespace StitchPunk.Tests
         }
 
         [Test]
+        public void AWideTargetIsHitWhereAPersonWouldBeMissed()
+        {
+            ProjectileHitCandidate bear = MakeCandidate(FirstOtherEntity, new float3(1.0f, 0f, 7f));
+            bear.extraRadius = 0.8f;
+
+            bool didHit = Sweep(new float3(0f, 0f, 5f), new float3(0f, 0f, 10f), 0.05f, new[] { bear }, out int _, out float _);
+
+            Assert.IsTrue(didHit);
+        }
+
+        [Test]
         public void MissesWhenPathPassesWide()
         {
             ProjectileHitCandidate[] candidates = { MakeCandidate(FirstOtherEntity, new float3(1.0f, 0f, 7f)) };

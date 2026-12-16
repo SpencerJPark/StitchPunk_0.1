@@ -33,7 +33,7 @@ MonoBehaviour:
   socialFactions: 
   actorProfile: {fileID: 0}
   maxHealth: 60
-  attackFactions: 0a05
+  attackFactions: 0a050b
   attacks:
   - action: 17
     attack: 3
