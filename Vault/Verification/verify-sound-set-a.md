@@ -21,10 +21,11 @@ Owner, 2026-12-16: "Let's do sound for now". Animal sounds are left out on purpo
 - [ ] Place a building; buy or sell something (coins)
 - [ ] The bell when a raid sets out
 - [ ] A big fight: still readable, not a roar
+- [ ] Drive the caravan: you still hear what is on screen
 - [ ] Zoom right out: the ground goes quiet
 
 ## Was wrong before
 
 - 22 sounds were defined and the code asked for 13 of them; only `AttackSwing` had a clip. Nothing logged it.
 - A sound's near and far distances never reached the speaker, `dedupWindow` was never read, and `maxConcurrent` only counted one frame.
-- Distance was measured from the ground under the camera, about 16 m behind the player.
+- Distance was measured from the ground under the camera, about 31 m behind the player.

@@ -1176,9 +1176,9 @@ public static class ConstGameData
 
     public static class Sound
     {
-        // SoundMixRules.ListeningPoint: the follow camera sits about 19 m from the player, so this far along its view is about where they
-        // stand. Zoomed out the point hangs in the air, and the ground goes quiet by itself.
-        public const float LISTENING_POINT_IN_FRONT_OF_CAMERA_METRES = 20f;
+        // SoundMixRules.ListeningPoint: measured in play, the camera is 35 m from the player on foot, up to 70 m when commanding and 87 m when
+        // driving the caravan. All of those hear the ground they look at. Further out the point hangs in the air, and the ground goes quiet by itself.
+        public const float LISTENING_POINT_IN_FRONT_OF_CAMERA_METRES = 90f;
         // AudioManager: far enough that Unity never adds its own distance falloff to ours
         public const float UNITY_ROLLOFF_STARTS_AT_METRES = 10000f;
 
