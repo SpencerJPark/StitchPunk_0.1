@@ -67,6 +67,7 @@ public static class WorldCardArtLayouts
         AddRectangleCut(cuts, "Logs", "SideTwoRows", 0.1f, 0.01f, 1.9f, 0.65f);
         AddRectangleCut(cuts, "Logs", "Bark", 0.1f, 0.33f, 1.9f, 0.61f);
         AddCut(cuts, "Logs", "End", new Vector2(0.28f, 1.19f), RegularPolygon(new Vector2(0.28f, 1.19f), 0.185f, 6));
+        AddRectangleCut(cuts, "Logs", "BeamEnd", 0.18f, 1.09f, 0.38f, 1.29f);
         AddRectangleCut(cuts, "LogTop", "Top", 0.1f, 0.1f, 1.9f, 1.9f);
         AddRectangleCut(cuts, "LogTop", "TopRow", 0.46f, 0.1f, 1.54f, 1.9f);
         AddPileCuts(cuts, "OreTop");
@@ -239,6 +240,24 @@ public static class WorldCardArtLayouts
 
         List<WorldCardPlacement> log = AddShape(shapes, "Log");
         AddLog(log, 0.25f, 0.825f);
+
+        List<WorldCardPlacement> battery = AddShape(shapes, "Battery");
+        AddFourWalls(battery, "Side", "Battery/Side", "Battery/Side", 0.45f, 0.45f, 0f, 0f, Vector2.one, Vector2.one);
+        AddLid(battery, "Lid", "Battery/Top", 0.45f, 1.2f, Vector2.one);
+        AddCard(battery, "Left terminal", "Battery/Terminal", new Vector3(-0.22f, 1.2f, 0f), Vector3.zero);
+        AddCard(battery, "Left terminal across", "Battery/Terminal", new Vector3(-0.22f, 1.2f, 0f), new Vector3(0f, 90f, 0f));
+        AddCard(battery, "Right terminal", "Battery/Terminal", new Vector3(0.22f, 1.2f, 0f), Vector3.zero);
+        AddCard(battery, "Right terminal across", "Battery/Terminal", new Vector3(0.22f, 1.2f, 0f), new Vector3(0f, 90f, 0f));
+
+        // Ash and rubble with the burnt beams fallen across it, low enough to walk past and wide enough for a 2 by 2 building.
+        List<WorldCardPlacement> burntRuin = AddShape(shapes, "BurntRuin");
+        AddPile(burntRuin, "OreTop", 0.9f, 0.8f, 0f, 0.3f);
+        AddBeam(burntRuin, "Long beam", new Vector3(-0.05f, 0.2f, -0.15f), new Vector3(0f, 24f, 9f), 1f);
+        AddBeamEnd(burntRuin, "Long beam right end", new Vector3(-0.05f, 0.2f, -0.15f), new Vector3(0f, 24f, 9f), 0.9f, -90f);
+        AddBeamEnd(burntRuin, "Long beam left end", new Vector3(-0.05f, 0.2f, -0.15f), new Vector3(0f, 24f, 9f), -0.9f, 90f);
+        AddBeam(burntRuin, "Short beam", new Vector3(0.2f, 0.16f, 0.3f), new Vector3(0f, -48f, -12f), 0.75f);
+        AddBeamEnd(burntRuin, "Short beam left end", new Vector3(0.2f, 0.16f, 0.3f), new Vector3(0f, -48f, -12f), -0.675f, 90f);
+        AddCard(burntRuin, "Burnt planks", "Boards/BinWall", new Vector3(-0.3f, 0.05f, 0.5f), new Vector3(38f, 14f, -5f), new Vector2(0.55f, 0.8f));
         return shapes;
     }
 
@@ -251,6 +270,8 @@ public static class WorldCardArtLayouts
             MakePrefab(BuildingFolder + "WoodStore", "Art", "WoodStore", new Color32(118, 78, 44, 255), new Color32(206, 160, 104, 255), new Color32(84, 56, 36, 255)),
             MakePrefab(BuildingFolder + "OreStore", "Art", "OreStore", new Color32(84, 94, 115, 255), new Color32(128, 140, 160, 255), new Color32(214, 190, 110, 255)),
             MakePrefab(BuildingFolder + "ScrapStore", "Art", "ScrapStore", new Color32(158, 92, 51, 255), new Color32(186, 98, 48, 255), new Color32(140, 146, 150, 255)),
+            MakePrefab(BuildingFolder + "Battery", "Art", "Battery", new Color32(44, 70, 82, 255), new Color32(176, 122, 62, 255), new Color32(120, 220, 255, 255)),
+            MakePrefab(BuildingFolder + "BuildingRuin_Placeholder", "Art", "BurntRuin", new Color32(52, 46, 46, 255), new Color32(92, 86, 84, 255), new Color32(128, 62, 38, 255)),
             MakePrefab(PropFolder + "Rock", "Art", "Rock", new Color32(112, 114, 120, 255), new Color32(142, 144, 150, 255), new Color32(96, 116, 78, 255)),
             MakePrefab(PropFolder + "SalvagePile", "Art", "SalvagePile", new Color32(120, 92, 70, 255), new Color32(150, 112, 72, 255), new Color32(122, 130, 128, 255)),
             MakePrefab(PropFolder + "ScrapPile", "Art", "ScrapPile", new Color32(120, 92, 70, 255), new Color32(168, 92, 52, 255), new Color32(132, 138, 142, 255)),
@@ -398,6 +419,25 @@ public static class WorldCardArtLayouts
         AddFourWalls(cards, partName, "Stone/BoulderSide", "Stone/BoulderSide", 0.7f * size, 0.7f * size, 0f, leanDegrees, faceStretch, faceStretch);
         AddLid(cards, partName + " top", "Stone/BoulderTop", 0.4f * size, height, new Vector2(size, size));
         TurnAndMove(cards, firstCardIndex, new Vector3(0f, yawDegrees, 0f), foot);
+    }
+
+    // A square beam lying along x, with the ends and the underside left out: AddBeamEnd closes the ends that show.
+    private static void AddBeam(List<WorldCardPlacement> cards, string partName, Vector3 foot, Vector3 eulerDegrees, float lengthStretch)
+    {
+        const float BeamWidth = 0.28f;
+        int firstCardIndex = cards.Count;
+        Vector2 stretch = new Vector2(lengthStretch, 1f);
+        AddCard(cards, partName + " front", "Logs/Bark", new Vector3(0f, 0f, -BeamWidth * 0.5f), Vector3.zero, stretch);
+        AddCard(cards, partName + " back", "Logs/Bark", new Vector3(0f, 0f, BeamWidth * 0.5f), new Vector3(0f, 180f, 0f), stretch);
+        AddLid(cards, partName + " top", "Logs/Bark", BeamWidth * 0.5f, BeamWidth, stretch);
+        TurnAndMove(cards, firstCardIndex, eulerDegrees, foot);
+    }
+
+    private static void AddBeamEnd(List<WorldCardPlacement> cards, string partName, Vector3 foot, Vector3 eulerDegrees, float distanceAlongBeam, float facingDegrees)
+    {
+        int firstCardIndex = cards.Count;
+        AddCard(cards, partName, "Logs/BeamEnd", new Vector3(distanceAlongBeam, 0f, 0f), new Vector3(0f, facingDegrees, 0f), new Vector2(1.4f, 1.4f));
+        TurnAndMove(cards, firstCardIndex, eulerDegrees, foot);
     }
 
     // A six-sided trunk lying along z, flat side down, with the bottom side left out.

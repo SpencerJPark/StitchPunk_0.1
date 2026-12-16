@@ -204,6 +204,20 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   exists). Right-clicking a smelter assigns the nearest selected zombie; one worker per smelter, a new one replaces the old. The
   worker fetches ore plus only the wood that ore needs, feeds the hopper, carries scrap back on the same trips, and waits by the
   smelter when there is nothing to smelt. Any other order takes it off the job and its load goes back. Player hold-E stays.
+- **OS-D39 Order marks, threat arrow, raids with an end (director 2026-12-15; OS-D18 and OS-D19 as built).** A right-click order leaves a
+  ring in the squad's colour and a word (Move, Hold, Gather, Load, Attack) until the units arrive or get another order. While raiders are
+  near but none is on screen, a red arrow at the screen edge points to the closest with its distance. Raids gain one raider every second
+  raid, up to 12, and stop for good once every rival station in the scene has fallen. The fallen station drops its unspent scrap plus 24 from
+  the wreck as piles around it, to be carried off; its two bodies still go straight to the store. Piles left lying are not saved. Words stand in for icons until there is art.
+- **OS-D38 Batteries, and taking buildings down (director 2026-12-15, the owner left the choices to us overnight; change freely).**
+  - **Battery:** the electricity store (1 x 1, 8 scrap, holds 100). The furnace fills the caravan first, then the batteries at its camp;
+    with both full the fire waits instead of burning wood for nothing. Like any store it pays for what you spend at camp first, so the
+    caravan stays charged, and it can be loaded by hand or by a zombie. Placeholder block until its art is on the building shape set.
+  - **Taking down:** in build mode, point at a building and hold X (0.7 s). Half its cost comes back plus everything inside it, to the
+    other stores at camp first and then the caravan. Refused while there is no room for all of it: nothing is thrown away (OS-D37).
+  - **OS-D16 as built:** nothing happens within 80 m of you or the caravan. Beyond that a building lasts about 2 game days, down to
+    0.75 at 600 m, and leaves a charred ruin with a label (raided or burnt) for 4 days. A store is robbed of 40% of its stock first,
+    twice, then goes. All numbers are in `ConstGameData.LeftBehind` and `.Building`. Zombies left at a camp do not protect it yet.
 - **OS-D37 The caravan has limited space; you choose what comes along (owner 2026-12-15, closes OS-Q6).** Owner: "I can assign a
   zombie or the player can do it themselves. The idea is caravans will have limited storage and deciding what to take and leave is a
   part of balancing gameplay."
@@ -288,4 +302,13 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
 - 2026-12-15 ows3-storage (OS-D35 stores, OS-D36 build bar). PlayMode 434/439 and EditMode 777/778; the six failures are old tests outside this work (five `PlayerRollTests`: the test player has no `PlayerParry` since 37f8f4b9; `GroundPlantSetTests.TryGetRowFindsTheRowOfTheMatchingCoverOnly`: `TryGetRow` ignores a null atlas). Played: smelter and three stores placed from the bar; ore, wood and scrap each went to their own store; the worker fetched from the stores, and from the caravan while the wood store was empty; spending emptied the store first; right-click picked a store. Captures `Vault/Captures/OWS3/`. Not played: driving off with stock left behind (tested only), a full store overflowing (tested only).
 - 2026-12-15 ows3b-loading (OS-D37). PlayMode 443/448, EditMode 778/779; the failures are the same six old tests. Played: one zombie emptied a wood store
   into the caravan; two filled it to exactly 60 and left the rest; E and Shift+E moved wood both ways; driving off mid-load kept 18 ore aboard and left 22
-  behind. Tests only: the smelter worker and gatherers at a full caravan. Not checked: trade and stolen cargo at a full caravan.
+  behind. Played later the same day: three zombies waited beside a full caravan and delivered once there was
+  room; at a full caravan a 5-ore purchase was refused at no charge while 2 bandages went through; stealing a wagon's cargo took its coins and bandages and left
+  20 ore that did not fit. Tests only: the smelter worker at a full caravan.
+- 2026-12-15 ows3c-camp (OS-D38, OS-D39, OS-D16). PlayMode 781/786 and EditMode 1865/1867 on the first stage; failures were the old roll tests (the test player had no
+  `PlayerParry`; fixed here), the old ground plant test, and the battery having no shape set art yet (listed as waiting in `PlaceableBuildingArtTests`). Played: the furnace
+  fills the caravan then the battery; a wood store came down for 4 wood; a charged battery was refused with the reason while the caravan was full; a camp left 85 m away
+  lost its crate on day 3 and its empty ore store on day 4, and its filled stores were robbed of 40% once; a move mark showed and cleared on arrival; the sixth raid
+  brought 6 raiders; the fallen station dropped 33 scrap in six piles. Found by playing and fixed: piles and wreck floated 1.5 m up (`GroundProbe`).
+  After the fixes PlayMode is 463/463 in the game assembly and the fixed pieces were played again. Not played: attack and gather marks, the furnace waiting with everything
+  full, X on a gamepad. Captures `Vault/Captures/OWS3c/`.

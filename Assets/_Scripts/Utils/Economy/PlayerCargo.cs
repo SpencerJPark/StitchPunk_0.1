@@ -89,7 +89,7 @@ public static class PlayerCargo
         return CargoSpace.AmountToTakeFrom(in stack, in requests, resourceType);
     }
 
-    private static int AddUpToRoom(EntityManager entityManager, Entity ledger, ResourceType resourceType, int amount)
+    public static int AddUpToRoom(EntityManager entityManager, Entity ledger, ResourceType resourceType, int amount)
     {
         int addedAmount = math.min(amount, RoomFor(entityManager, ledger, resourceType));
         if (addedAmount <= 0) return 0;
@@ -98,7 +98,7 @@ public static class PlayerCargo
         return addedAmount;
     }
 
-    private static bool IsStoreAtCampOf(EntityManager entityManager, Entity caravanLedger, Entity storeEntity)
+    public static bool IsStoreAtCampOf(EntityManager entityManager, Entity caravanLedger, Entity storeEntity)
     {
         return entityManager.HasComponent<LocalTransform>(caravanLedger) && entityManager.HasComponent<LocalTransform>(storeEntity)
             && CampStorage.IsInCamp(

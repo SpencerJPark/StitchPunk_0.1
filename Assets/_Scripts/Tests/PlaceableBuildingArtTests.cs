@@ -27,6 +27,8 @@ public sealed class PlaceableBuildingArtTests
             prefabs.Add(definition.prefab);
         }
 
+        prefabs.Add(library.ruinPrefab);
+
         foreach (string propName in PropNames)
         {
             prefabs.Add(AssetDatabase.LoadAssetAtPath<GameObject>(PropFolder + propName + ".prefab"));

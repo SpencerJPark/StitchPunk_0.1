@@ -1,4 +1,5 @@
 using System.Text;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
@@ -9,12 +10,14 @@ using UnityEngine.UIElements;
 public class BuildModeHudPresenter : MonoBehaviour
 {
     private const float SortingOrderBelowToast = 50f;
-    private const string HintText = "LMB place \u00B7 R rotate \u00B7 Space or mouse low: buildings \u00B7 Wheel next \u00B7 B/Esc exit";
+    private const int TakeDownBarSteps = 12;
+    private const string HintText = "LMB place \u00B7 R rotate \u00B7 Space or mouse low: buildings \u00B7 Wheel next \u00B7 X take down \u00B7 B/Esc exit";
 
     private UIDocument hudDocument;
     private VisualElement panel;
     private Label titleLabel;
     private Label needLabel;
+    private Label takeDownLabel;
 
     private World cachedWorld;
     private EntityQuery playerQuery;
@@ -26,6 +29,9 @@ public class BuildModeHudPresenter : MonoBehaviour
     private int lastShortfallSignature = int.MinValue;
     private string cachedShortfallText = string.Empty;
     private readonly StringBuilder textBuilder = new StringBuilder(64);
+    private Entity lastHoveredBuilding;
+    private int lastTakeDownSignature;
+    private string cachedTakeDownText = string.Empty;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
@@ -44,6 +50,7 @@ public class BuildModeHudPresenter : MonoBehaviour
         int definitionIndex = 0;
         BlobAssetReference<BuildingLibraryBlob> library = default;
         string shortfallText = string.Empty;
+        string takeDownText = string.Empty;
 
         World world = World.DefaultGameObjectInjectionWorld;
         if (world != null && world.IsCreated)
@@ -72,6 +79,7 @@ public class BuildModeHudPresenter : MonoBehaviour
                 if (libraryQuery.TryGetSingleton(out BuildingLibrary buildingLibrary))
                     library = buildingLibrary.library;
                 shortfallText = ShortfallText(entityManager, playerEntity, library, definitionIndex);
+                takeDownText = TakeDownText(entityManager, playerEntity, library);
             }
         }
 
@@ -96,7 +104,12 @@ public class BuildModeHudPresenter : MonoBehaviour
             lastShortfallSignature = int.MinValue;
         }
 
-        bool hasShortfall = isBuildModeOpen && shortfallText.Length > 0;
+        takeDownLabel.style.display = takeDownText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        if (takeDownLabel.text != takeDownText)
+            takeDownLabel.text = takeDownText;
+
+        // Pointing at a building means taking it down, so what the next one costs would only confuse.
+        bool hasShortfall = isBuildModeOpen && shortfallText.Length > 0 && takeDownText.Length == 0;
         needLabel.style.display = hasShortfall ? DisplayStyle.Flex : DisplayStyle.None;
         if (hasShortfall && needLabel.text != shortfallText)
             needLabel.text = shortfallText;
@@ -162,6 +175,43 @@ public class BuildModeHudPresenter : MonoBehaviour
         }
         cachedShortfallText = textBuilder.ToString();
         return cachedShortfallText;
+    }
+
+    // "Hold X: take down Wood Store, get back 4 wood" over one of your buildings, with a bar that fills while X is held. Else empty.
+    private string TakeDownText(EntityManager entityManager, Entity playerEntity, BlobAssetReference<BuildingLibraryBlob> library)
+    {
+        if (!library.IsCreated || !entityManager.HasComponent<BuildPreview>(playerEntity))
+            return string.Empty;
+        BuildPreview preview = entityManager.GetComponentData<BuildPreview>(playerEntity);
+        Entity building = preview.hoveredBuilding;
+        if (!entityManager.Exists(building) || !entityManager.HasComponent<PlacedBuilding>(building))
+            return string.Empty;
+
+        int barSteps = Mathf.Clamp(Mathf.FloorToInt(preview.takeDownHeldSeconds / ConstGameData.Building.TAKE_DOWN_HOLD_SECONDS * TakeDownBarSteps), 0, TakeDownBarSteps);
+        ref BuildingDefinitionBlob definition = ref library.Value.definitions[entityManager.GetComponentData<PlacedBuilding>(building).definitionIndex];
+        NativeList<BuildingTakeDown.Return> returns = new NativeList<BuildingTakeDown.Return>(8, Allocator.Temp);
+        BuildingTakeDown.CollectReturns(entityManager, building, ref definition, returns);
+
+        int signature = barSteps;
+        for (int returnIndex = 0; returnIndex < returns.Length; returnIndex++)
+            signature = (signature * 31 + (int)returns[returnIndex].resourceType) * 31 + returns[returnIndex].amount;
+        if (building != lastHoveredBuilding || signature != lastTakeDownSignature)
+        {
+            lastHoveredBuilding = building;
+            lastTakeDownSignature = signature;
+            textBuilder.Clear();
+            textBuilder.Append("Hold X: take down ").Append(definition.displayName.ToString());
+            for (int returnIndex = 0; returnIndex < returns.Length; returnIndex++)
+            {
+                textBuilder.Append(returnIndex == 0 ? ", get back " : ", ");
+                textBuilder.Append(returns[returnIndex].amount).Append(' ').Append(ResourceNodeFeedbackRules.ResourceUnitName(returns[returnIndex].resourceType));
+            }
+            if (barSteps > 0)
+                textBuilder.Append("  ").Append('|', barSteps);
+            cachedTakeDownText = textBuilder.ToString();
+        }
+        returns.Dispose();
+        return cachedTakeDownText;
     }
 
     private string BuildTitle(BlobAssetReference<BuildingLibraryBlob> library, int definitionIndex)
@@ -245,6 +295,13 @@ public class BuildModeHudPresenter : MonoBehaviour
         needLabel.style.color = new Color(1f, 0.45f, 0.4f, 1f);
         needLabel.style.display = DisplayStyle.None;
         box.Add(needLabel);
+
+        takeDownLabel = new Label();
+        takeDownLabel.pickingMode = PickingMode.Ignore;
+        takeDownLabel.style.fontSize = 15f;
+        takeDownLabel.style.color = new Color(1f, 0.78f, 0.3f, 1f);
+        takeDownLabel.style.display = DisplayStyle.None;
+        box.Add(takeDownLabel);
 
         Label hintLabel = new Label(HintText);
         hintLabel.pickingMode = PickingMode.Ignore;

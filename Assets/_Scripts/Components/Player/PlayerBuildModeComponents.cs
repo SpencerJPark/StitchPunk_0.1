@@ -28,6 +28,7 @@ public struct BuildCursorInput : IComponentData
 {
     public float3 rayOrigin;
     public float3 rayDirection;
+    public bool takeDownHeld; // X
     public bool hasRay;
 }
 
@@ -54,6 +55,9 @@ public struct BuildPreview : IComponentData
     public int rotationQuarterTurns;
     public float3 ghostPosition;
     public quaternion ghostRotation;
+    // The placed building under the pointer, and how long X has been held on it (BuildTakeDownSystem). Below 0 = wait for the key to come up.
+    public Entity hoveredBuilding;
+    public float takeDownHeldSeconds;
 
     // Corner-height cache (OS-D32). Not cleared per frame: BuildPreviewSystem re-samples only when build mode opens, the camp centre changes,
     // or once physics appears after a physics-less sample.

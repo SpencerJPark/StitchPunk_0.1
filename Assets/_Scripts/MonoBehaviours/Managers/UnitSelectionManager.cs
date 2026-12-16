@@ -1,4 +1,5 @@
-﻿using DotsMovementToolkit;
+﻿using System.Collections.Generic;
+using DotsMovementToolkit;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -307,18 +308,21 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
     {
         if (IsControlUnitsActionHeld("FollowModifier"))
         {
+            ForgetOrderMarks(minions);
             IssueFollowCommand(minions);
             return;
         }
 
         if (IsControlUnitsActionHeld("StopModifier"))
         {
+            ForgetOrderMarks(minions);
             IssueStopCommand(minions);
             return;
         }
 
         if (IsControlUnitsActionHeld("ReturnModifier"))
         {
+            ForgetOrderMarks(minions);
             IssueReturnCommand(minions);
             return;
         }
@@ -332,10 +336,35 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
         if (IsControlUnitsActionHeld("HoldModifier"))
         {
             IssueHoldPositionCommand(minions, worldPos);
+            MarkOrder(minions, Entity.Null, worldPos, "Hold");
             return;
         }
 
         IssueMoveCommand(minions, worldPos);
+        MarkOrder(minions, Entity.Null, worldPos, "Move");
+    }
+
+    // Squads share one colour (OS-D25); a mixed or squadless group is marked neutral.
+    private void MarkOrder(NativeArray<Entity> minions, Entity target, Vector3 worldPos, string action)
+    {
+        List<Entity> orderedUnits = new List<Entity>(minions.Length);
+        int sharedSquadIndex = -1;
+        for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
+        {
+            orderedUnits.Add(minions[minionIndex]);
+            int squadIndex = entityManager.HasComponent<SquadMember>(minions[minionIndex])
+                ? entityManager.GetComponentData<SquadMember>(minions[minionIndex]).squadIndex : 0;
+            sharedSquadIndex = sharedSquadIndex == -1 || sharedSquadIndex == squadIndex ? squadIndex : 0;
+        }
+        float4 squadColour = ConstGameData.Squads.GetSquadColour(math.max(sharedSquadIndex, 0));
+        OrderMarks.Add(orderedUnits, target, worldPos, action, new Color(squadColour.x, squadColour.y, squadColour.z, 0.95f), Time.realtimeSinceStartup);
+    }
+
+    private static void ForgetOrderMarks(NativeArray<Entity> minions)
+    {
+        List<Entity> units = new List<Entity>(minions.Length);
+        for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++) units.Add(minions[minionIndex]);
+        OrderMarks.Forget(units);
     }
 
     // F key → follow player regardless of cursor position.
@@ -409,7 +438,10 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
             if (storeOrder.deliveringCount > 0)
                 CommandFeedback.Post(CountedZombies(storeOrder.deliveringCount, "delivers", "deliver") + " here. Right-click again to load the caravan");
             if (storeOrder.loadingCount > 0)
+            {
                 CommandFeedback.Post(CountedZombies(storeOrder.loadingCount, "loads ", "load ") + storedName + " into the caravan");
+                MarkOrder(minions, target, hit.Position, "Load");
+            }
             if (storeOrder.deliveringCount == 0 && storeOrder.loadingCount == 0)
                 CommandFeedback.Post(loadingBlocker ?? "These units cannot load the caravan");
             return true;
@@ -443,6 +475,7 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
                         acceptedCount++;
                 }
                 if (acceptedCount == 0) CommandFeedback.Post("These units cannot gather");
+                else MarkOrder(minions, target, hit.Position, "Gather");
             }
             return true;
         }
@@ -457,6 +490,7 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
         if (isHostile)
         {
             IssueAttackCommand(minions, target);
+            MarkOrder(minions, target, hit.Position, "Attack");
             return true;
         }
 

@@ -229,6 +229,14 @@ public static class ConstGameData
     {
         // RaidWaveSystem
         public const float RAIDER_SPREAD_RADIANS = 0.15f;
+        // One more raider every this many raids, up to the limit (OpenWorldSlice Phase 4)
+        public const int RAIDS_PER_EXTRA_RAIDER = 2;
+        public const int MOST_RAIDERS_PER_WAVE = 12;
+
+        // RivalStationPayoffSystem (OpenWorldSlice OS-D19): scrap from the wreck itself, on top of the rival's unspent budget
+        public const int RIVAL_WRECK_SCRAP = 24;
+        public const int RIVAL_LOOT_SCRAP_PER_PILE = 6;
+        public const float RIVAL_LOOT_RING_METRES = 4.5f; // outside the ruin, so every pile can be reached
 
         // RivalSummonSystem
         public const float RIVAL_ZOMBIE_SPACING_METRES = 1.2f; // a row across the spawn point so they do not stack
@@ -722,6 +730,14 @@ public static class ConstGameData
     {
         // BuildGridMath
         public const float CELL_SIZE_METRES = 1f;
+
+        // BuildTakeDownSystem (OS-D38)
+        public const float TAKE_DOWN_HOLD_SECONDS = 0.7f;
+        public const float TAKE_DOWN_REFUND_SHARE01 = 0.5f;
+
+        // WorkstationFurnaceSystem: below this much room in the caravan the furnace also looks for a battery. At least one wood's charge.
+        public const int BATTERY_CHARGES_WHEN_CARAVAN_ROOM_BELOW = 10;
+
         // OS-D32: the camp zone is a square of whole cells centred on the caravan's cell, 2 * 20 + 1 = 41 cells a side.
         public const int CAMP_ZONE_HALF_SIZE_CELLS = 20;
 
@@ -747,6 +763,26 @@ public static class ConstGameData
 
         // BuildGridOverlayPresenter: alpha floor over the serialized colours so the footprint reads at the build camera
         public const float OVERLAY_FOOTPRINT_MINIMUM_ALPHA = 0.85f;
+    }
+
+    // LeftBehindBuildingSystem (OS-D16): what happens to a camp the player has left. Placeholders, tune in Play.
+    public static class LeftBehind
+    {
+        // Closer than this to the player or their caravan and nothing happens. Far enough out that it is never seen happening.
+        public const float NEAR_METRES = 80f;
+        public const float FAR_METRES = 600f;
+        public const float DAYS_WHEN_JUST_AWAY = 2f;
+        public const float DAYS_WHEN_FAR_AWAY = 0.75f;
+        // A store takes this much longer between robberies than another building takes to be lost
+        public const float STORE_LASTS_TIMES = 1.5f;
+        public const int ROBBERIES_BEFORE_A_STORE_GOES = 2;
+        public const float ROBBED_SHARE01 = 0.4f;
+        public const float SHORTEST_LIFE_SHARE = 0.8f;
+        public const float LONGEST_LIFE_SHARE = 1.3f;
+        public const float RUIN_LASTS_DAYS = 4f;
+        public const float CHECK_EVERY_WORLD_SECONDS = 5f;
+        // 1440 world seconds a day, so about two real minutes
+        public const float NEWS_SHOWN_WORLD_SECONDS = 120f;
     }
 
     public static class CaravanDriving
@@ -944,6 +980,16 @@ public static class ConstGameData
         public const float COMMAND_TARGET_RING_BASE_WIDTH_METRES = 0.12f;
         public const float COMMAND_TARGET_RING_PULSE_WIDTH_METRES = 0.04f;
         public const float COMMAND_TARGET_RING_PULSE_SPEED = 5f;
+
+        // OrderMarks, OrderMarkPresenter (OS-D18)
+        public const float ORDER_MARK_ARRIVED_METRES = 2.5f;
+        public const float ORDER_MARK_ARRIVED_METRES_PER_UNIT = 0.25f; // a big group spreads out around the spot
+        public const float ORDER_MARK_LONGEST_SECONDS = 60f;
+        public const float ORDER_MARK_LABEL_HEIGHT_METRES = 0.9f;
+        public const float THREAT_ARROW_RANGE_METRES = 80f;
+        public const float THREAT_ARROW_SIZE_PIXELS = 48f;
+        public const float THREAT_ARROW_EDGE_PIXELS = 110f; // clear of the resource bar and the squad chips
+        public const float THREAT_LABEL_INSET_PIXELS = 84f; // sideways a label is wider than it is tall, so this is the sideways inset
 
         // RifleAimLinesPresenter
         public const float AIM_LINES_FALLBACK_START_HALF_ANGLE_DEGREES = 25f;

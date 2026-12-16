@@ -84,7 +84,23 @@ public partial struct BuildPlacementSystem : ISystem
             originCell = preview.originCell,
             rotationQuarterTurns = preview.rotationQuarterTurns
         });
+        commandBuffer.AddComponent(building, new BuildingNeglect
+        {
+            lastCheckedWorldSeconds = SystemAPI.TryGetSingleton<WorldClock>(out WorldClock worldClock) ? worldClock.totalWorldSeconds : 0.0
+        });
+        ClearRuinsUnder(ref state, preview.ghostPosition, math.cmax(definition.footprintCells), commandBuffer);
         return true;
+    }
+
+    private void ClearRuinsUnder(ref SystemState state, float3 buildingCentre, int longestSideCells, EntityCommandBuffer commandBuffer)
+    {
+        float clearRadius = longestSideCells * ConstGameData.Building.CELL_SIZE_METRES;
+        foreach ((RefRO<LocalTransform> ruinTransform, Entity ruinEntity)
+            in SystemAPI.Query<RefRO<LocalTransform>>().WithAll<BuildingRuin>().WithEntityAccess())
+        {
+            if (math.distancesq(ruinTransform.ValueRO.Position.xz, buildingCentre.xz) <= clearRadius * clearRadius)
+                commandBuffer.DestroyEntity(ruinEntity);
+        }
     }
 
     private bool IsFootprintFree(

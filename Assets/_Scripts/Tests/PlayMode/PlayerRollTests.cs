@@ -152,7 +152,7 @@ namespace StitchPunk.Tests.PlayMode
             Entity playerEntity = entityManager.CreateEntity(
                 typeof(Player), typeof(PlayerActionMap), typeof(Movement), typeof(LocalTransform),
                 typeof(MovePlayerInput), typeof(OnRollPlayerInput), typeof(PlayerRollSettings),
-                typeof(PlayerRoll), typeof(RollCooldown), typeof(DodgeInvulnerable), typeof(OnAttackPlayerInput));
+                typeof(PlayerRoll), typeof(RollCooldown), typeof(DodgeInvulnerable), typeof(OnAttackPlayerInput), typeof(PlayerParry));
 
             entityManager.SetComponentData(playerEntity, new PlayerActionMap { activeActionMap = ActionMaps.Player });
             entityManager.SetComponentData(playerEntity, new Movement { moveSpeed = WalkSpeed, runSpeed = WalkSpeed * 2f });
@@ -164,6 +164,7 @@ namespace StitchPunk.Tests.PlayMode
             entityManager.SetComponentEnabled<RollCooldown>(playerEntity, false);
             entityManager.SetComponentEnabled<DodgeInvulnerable>(playerEntity, false);
             entityManager.SetComponentEnabled<OnAttackPlayerInput>(playerEntity, false);
+            entityManager.SetComponentEnabled<PlayerParry>(playerEntity, false);
             return playerEntity;
         }
 
