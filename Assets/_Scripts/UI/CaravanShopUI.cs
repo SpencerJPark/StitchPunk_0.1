@@ -137,7 +137,7 @@ public class CaravanShopUI : MonoBehaviour
         lastRenderedSignature = 0u;
         if (!worldClockQuery.TryGetSingleton(out WorldClock worldClock)) return;
         TravellingCaravan wagon = queryWorld.EntityManager.GetComponentData<TravellingCaravan>(shownWagon);
-        spokenLine = CaravanTalkLines.Leaving(wagon.stayUntilWorldSeconds - worldClock.totalWorldSeconds, worldClock.secondsPerDay);
+        spokenLine = CaravanTalkLines.Leaving(wagon.stayUntilWorldSeconds, worldClock.totalWorldSeconds, worldClock.secondsPerDay);
     }
 
     private bool HasGoodsToSell(EntityManager entityManager)

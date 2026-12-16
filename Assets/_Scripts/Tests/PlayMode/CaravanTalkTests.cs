@@ -90,6 +90,16 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         [Test]
+        public void TraderThePlayerHasRobbed_DoesNotTalk()
+        {
+            entityManager.AddBuffer<ThreatEntry>(trader).Add(new ThreatEntry { attackerEntity = player });
+
+            UpdateTalkSystem();
+
+            Assert.IsFalse(entityManager.IsComponentEnabled<CaravanShopOpen>(wagon));
+        }
+
+        [Test]
         public void Conversation_LastsWhileThePersonIsNear_AndForgetsThemWhenItEnds()
         {
             UpdateTalkSystem();

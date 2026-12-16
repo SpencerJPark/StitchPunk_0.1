@@ -38,6 +38,7 @@ public partial struct CaravanTalkSystem : ISystem
             playerEntity = playerEntity,
             transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
             deadLookup = SystemAPI.GetComponentLookup<Dead>(true),
+            threatLookup = SystemAPI.GetBufferLookup<ThreatEntry>(true),
             nearestPerson = nearestPerson,
         }.Schedule(state.Dependency);
         state.Dependency = new WriteTalkTargetUnlessSomethingIsNearerJob
@@ -76,6 +77,7 @@ public partial struct CaravanTalkSystem : ISystem
         public Entity playerEntity;
         [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
         [ReadOnly] public ComponentLookup<Dead> deadLookup;
+        [ReadOnly] public BufferLookup<ThreatEntry> threatLookup;
         public NativeReference<NearestPerson> nearestPerson;
 
         public void Execute(Entity caravanEntity, in TravellingCaravan travellingCaravan, in DynamicBuffer<CaravanCrewSlot> crewSlots)
@@ -92,13 +94,24 @@ public partial struct CaravanTalkSystem : ISystem
                 if (deadLookup.HasComponent(crewSlot.unit) && deadLookup.IsComponentEnabled(crewSlot.unit)) continue;
 
                 float metres = math.distance(playerPosition.xz, crewTransform.Position.xz);
-                if (metres >= nearestPerson.Value.metres) continue;
+                if (metres >= nearestPerson.Value.metres || SeesThePlayerAsAThreat(crewSlot.unit)) continue;
                 nearestPerson.Value = new NearestPerson
                 {
                     talkTarget = new PlayerTalkTarget { person = crewSlot.unit, caravan = caravanEntity },
                     metres = metres,
                 };
             }
+        }
+
+        // Robbed or hit by the player. The wagon can stay Parked through it, so the phase alone does not tell.
+        private bool SeesThePlayerAsAThreat(Entity crewMember)
+        {
+            if (!threatLookup.TryGetBuffer(crewMember, out DynamicBuffer<ThreatEntry> threats)) return false;
+            for (int threatIndex = 0; threatIndex < threats.Length; threatIndex++)
+            {
+                if (threats[threatIndex].attackerEntity == playerEntity) return true;
+            }
+            return false;
         }
     }
 

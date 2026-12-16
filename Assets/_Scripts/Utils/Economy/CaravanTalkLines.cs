@@ -16,9 +16,11 @@ public static class CaravanTalkLines
             : hello + " We've nothing to sell, we're only passing through.";
     }
 
-    public static string Leaving(double worldSecondsLeft, float secondsPerDay)
+    public static string Leaving(double leavesAtWorldSeconds, double nowWorldSeconds, float secondsPerDay)
     {
-        int hoursLeft = (int)math.round(worldSecondsLeft / math.max(1f, secondsPerDay) * 24d);
+        // Never set where no CaravanItinerarySystem runs: the wagon is there for good.
+        if (leavesAtWorldSeconds <= 0d) return "Not planning to. This spot suits us.";
+        int hoursLeft = (int)math.round((leavesAtWorldSeconds - nowWorldSeconds) / math.max(1f, secondsPerDay) * 24d);
         if (hoursLeft < 1) return "Any minute now. Be quick if you want something.";
         return hoursLeft == 1 ? "In about an hour." : "In about " + hoursLeft + " hours.";
     }
