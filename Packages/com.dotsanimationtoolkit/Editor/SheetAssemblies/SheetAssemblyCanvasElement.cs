@@ -734,8 +734,7 @@ namespace DotsAnimationToolkit.Editor
 
         private void SelectPart(int partIndex)
         {
-            selectedPartIndex = partIndex;
-            RequestRefresh();
+            SetSelectedPart(partIndex);
             PartSelected?.Invoke(partIndex);
         }
 

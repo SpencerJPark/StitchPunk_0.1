@@ -157,6 +157,8 @@ namespace DotsAnimationToolkit.Editor
             root.Add(spacer);
 
             VisualElement statusRow = ToolkitChrome.MakeStatusRow(out statusLabel, out VisualElement actions, true);
+            // A refusal names the part and both arrays, longer than one line here.
+            statusLabel.style.whiteSpace = WhiteSpace.Normal;
             primaryButton = ToolkitChrome.MakePrimaryAction(
                 OnPrimaryClicked,
                 "d_Import",

@@ -20,6 +20,7 @@ namespace DotsAnimationToolkit.Editor
         }
 
         private const float ClickTravelThresholdPixels = 3f;
+        private const float ToolStripClearance = 44f;
         private const float HandleLengthPerCameraDistance = 0.18f;
 
         public event Action<int> PartSelected;
@@ -27,6 +28,7 @@ namespace DotsAnimationToolkit.Editor
         public event Action<GizmoMode> GizmoModeChanged;
 
         private readonly Image viewportImage;
+        private readonly VisualElement problemsRow;
         private readonly Label problemsLabel;
         private readonly SheetAssemblyPieceRenderer renderer = new SheetAssemblyPieceRenderer();
         private readonly PreviewOrbitCameraRig cameraRig = new PreviewOrbitCameraRig();
@@ -62,13 +64,17 @@ namespace DotsAnimationToolkit.Editor
             viewportImage.scaleMode = ScaleMode.StretchToFill;
             Add(viewportImage);
 
-            problemsLabel = ToolkitChrome.MakeHint(string.Empty);
-            problemsLabel.style.position = Position.Absolute;
-            problemsLabel.style.left = 8f;
-            problemsLabel.style.top = 40f;
+            problemsRow = ToolkitChrome.MakeStatusRow(out problemsLabel, out VisualElement problemsActions, false);
+            problemsRow.style.position = Position.Absolute;
+            problemsRow.style.left = ToolStripClearance;
+            problemsRow.style.right = 8f;
+            problemsRow.style.top = 40f;
+            problemsRow.style.display = DisplayStyle.None;
+            problemsRow.pickingMode = PickingMode.Ignore;
+            problemsActions.pickingMode = PickingMode.Ignore;
             problemsLabel.pickingMode = PickingMode.Ignore;
-            problemsLabel.style.display = DisplayStyle.None;
-            Add(problemsLabel);
+            problemsLabel.style.whiteSpace = WhiteSpace.Normal;
+            Add(problemsRow);
 
             cameraNavigation.Rig = cameraRig;
             cameraNavigation.CameraChanged += MarkNeedsRender;
@@ -238,12 +244,12 @@ namespace DotsAnimationToolkit.Editor
         {
             if (renderer.Problems.Count == 0)
             {
-                problemsLabel.style.display = DisplayStyle.None;
+                problemsRow.style.display = DisplayStyle.None;
                 return;
             }
             string extra = renderer.Problems.Count > 1 ? " (+" + (renderer.Problems.Count - 1) + " more)" : string.Empty;
-            problemsLabel.text = renderer.Problems[0] + extra;
-            problemsLabel.style.display = DisplayStyle.Flex;
+            ToolkitChrome.SetStatus(problemsLabel, renderer.Problems[0] + extra, ToolkitStatusTone.Error);
+            problemsRow.style.display = DisplayStyle.Flex;
         }
 
         private void RenderViewport(Rect rect)

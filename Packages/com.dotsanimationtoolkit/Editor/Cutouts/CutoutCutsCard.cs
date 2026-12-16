@@ -238,10 +238,10 @@ namespace DotsAnimationToolkit.Editor
             problemContainer.style.display = problemCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             for (int problemIndex = 0; problemIndex < problemCount; problemIndex++)
             {
-                Label badge = ToolkitChrome.MakeBadge(problemMessages[problemIndex], ToolkitStatusTone.Error);
-                badge.style.whiteSpace = WhiteSpace.Normal;
-                badge.style.flexShrink = 0f;
-                problemContainer.Add(badge);
+                VisualElement problemRow = ToolkitChrome.MakeStatusRow(out Label problemLabel, out VisualElement problemActions, false);
+                problemLabel.style.whiteSpace = WhiteSpace.Normal;
+                ToolkitChrome.SetStatus(problemLabel, problemMessages[problemIndex], ToolkitStatusTone.Error);
+                problemContainer.Add(problemRow);
             }
         }
 
