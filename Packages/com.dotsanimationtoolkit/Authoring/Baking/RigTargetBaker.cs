@@ -13,6 +13,7 @@ namespace DotsAnimationToolkit.Authoring
     /// <see cref="TargetKind"/> needs. Also runs the managed material/VAT-texture-set check, since a
     /// Baker can touch managed objects and the Bursted binding system cannot.
     /// </summary>
+    [BakingVersion("dotsanimationtoolkit", 1)]
     public sealed class RigTargetBaker : Baker<RigTargetAuthoring>
     {
         private const string MessagePrefix = "[DOTS Animation Toolkit] ";
@@ -283,7 +284,11 @@ namespace DotsAnimationToolkit.Authoring
                 case TargetKind.FlipbookPlane:
                     // Which row a clip drives is a per-track SpriteFrameMode decision, so one plane
                     // may use either across clips.
-                    AddComponent(partEntity, new SpriteSliceProperty { Value = restPose.restSliceIndex });
+                    // A shape set on the same object already adds its slice offset, which a sprite track then drives.
+                    if (GetComponent<ShapeSetRendererAuthoring>(authoring) == null)
+                    {
+                        AddComponent(partEntity, new SpriteSliceProperty { Value = restPose.restSliceIndex });
+                    }
                     AddComponent(partEntity, new AtlasFrameProperty { Value = ClipSampler.IdentityAtlasRect });
                     break;
 

@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 namespace DotsAnimationToolkit.Authoring
 {
     /// <summary>Bakes a <see cref="ShapeSetRendererAuthoring"/> onto its set's shared mesh and material.</summary>
-    [BakingVersion("dotsanimationtoolkit", 1)]
+    [BakingVersion("dotsanimationtoolkit", 2)]
     public sealed class ShapeSetRendererBaker : Baker<ShapeSetRendererAuthoring>
     {
         private const string MessagePrefix = "[DOTS Animation Toolkit] ";

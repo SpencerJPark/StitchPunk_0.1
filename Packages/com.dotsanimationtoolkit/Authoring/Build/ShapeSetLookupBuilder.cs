@@ -21,6 +21,9 @@ namespace DotsAnimationToolkit.Authoring
                 List<string> partNames = shape != null ? shape.partNames : null;
                 int partCount = partNames != null ? partNames.Count : 0;
                 shapes[bakedIndex].name = ToFixedName(shape != null ? shape.name : string.Empty);
+                shapes[bakedIndex].nameHash = shape != null
+                    ? ShapeSetLookupApi.HashShapeName(shapes[bakedIndex].name)
+                    : ShapeSetLookupApi.NoShapeHash;
                 BlobBuilderArray<FixedString64Bytes> bakedPartNames = builder.Allocate(ref shapes[bakedIndex].partNames, partCount);
                 for (int partId = 0; partId < partCount; partId++)
                 {

@@ -46,6 +46,9 @@ namespace DotsAnimationToolkit.Tests.PlayMode
             /// <summary>Sprite tracks, which the bake sorts by dense target index.</summary>
             internal SpriteTrackSpec[] spriteTracks = Array.Empty<SpriteTrackSpec>();
 
+            /// <summary>Shape tracks, which the bake sorts by dense target index.</summary>
+            internal ShapeTrackSpec[] shapeTracks = Array.Empty<ShapeTrackSpec>();
+
             /// <summary>First global VAT frame of this clip's range; -1 = the clip has no VAT range.</summary>
             internal int vatFrameStart = -1;
 
@@ -60,6 +63,12 @@ namespace DotsAnimationToolkit.Tests.PlayMode
             /// origin-centred by construction (architecture section 4.6, amendment A13).
             /// </summary>
             internal AABB offsetBounds = new AABB { Center = float3.zero, Extents = float3.zero };
+        }
+
+        internal sealed class ShapeTrackSpec
+        {
+            internal int targetIndex;
+            internal ShapeKeyBlob[] keys = Array.Empty<ShapeKeyBlob>();
         }
 
         /// <summary>Authoring-side description of one sprite track.</summary>
@@ -257,6 +266,21 @@ namespace DotsAnimationToolkit.Tests.PlayMode
                                 sliceIndex = spriteKeySpec.sliceIndex,
                                 atlasRect = spriteKeySpec.atlasRect
                             };
+                        }
+                    }
+
+                    registryRoot.hasShapeTracks |= clipSpec.shapeTracks.Length > 0;
+                    BlobBuilderArray<ShapeTrackBlob> shapeTrackArray =
+                        builder.Allocate(ref clip.shapeTracks, clipSpec.shapeTracks.Length);
+                    for (int shapeTrackIndex = 0; shapeTrackIndex < clipSpec.shapeTracks.Length; shapeTrackIndex++)
+                    {
+                        ShapeTrackSpec shapeTrackSpec = clipSpec.shapeTracks[shapeTrackIndex];
+                        shapeTrackArray[shapeTrackIndex].targetIndex = shapeTrackSpec.targetIndex;
+                        BlobBuilderArray<ShapeKeyBlob> shapeKeyArray =
+                            builder.Allocate(ref shapeTrackArray[shapeTrackIndex].keys, shapeTrackSpec.keys.Length);
+                        for (int shapeKeyIndex = 0; shapeKeyIndex < shapeTrackSpec.keys.Length; shapeKeyIndex++)
+                        {
+                            shapeKeyArray[shapeKeyIndex] = shapeTrackSpec.keys[shapeKeyIndex];
                         }
                     }
 

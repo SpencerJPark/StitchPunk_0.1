@@ -223,7 +223,10 @@ namespace DotsAnimationToolkit.Authoring
         V41 = 48,
 
         /// <summary>Warning: an event marker's <c>intParam</c> is outside the named values its registry entry declares.</summary>
-        V42 = 49
+        V42 = 49,
+
+        /// <summary>Warning: a shape key names no shape, or one its track's shape set does not have; the part keeps the shape it was showing.</summary>
+        V43 = 50
     }
 
     /// <summary>Which caller is validating. Only changes the severity of the VAT-staleness check: a stale VAT bake blocks authoring but not entity baking.</summary>

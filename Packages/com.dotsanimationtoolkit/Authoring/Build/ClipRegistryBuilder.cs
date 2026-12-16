@@ -36,7 +36,8 @@ namespace DotsAnimationToolkit.Authoring
         //    the hash stream's clip order is the union across sets. Same struct layout, different meaning.
         // 10: layerCount removed — a registry is per (rig, sets); the layer count now belongs to
         //     ActorProfileBlob, since one registry can serve profiles with different layer counts.
-        public const int SchemaVersion = 10;
+        // 11: ClipBlob gains shapeTracks and the registry gains hasShapeTracks.
+        public const int SchemaVersion = 11;
 
         // A store hit and a store miss both end with every actor referencing the same blob — the
         // only difference is the work done — so if the probe ever stopped matching Build's key,
@@ -399,6 +400,7 @@ namespace DotsAnimationToolkit.Authoring
                         denseTargetIndexById,
                         denseTargetIndexByTagId,
                         targetBoundsExtents);
+                    registryRoot.hasShapeTracks |= clipArray[denseClipIndex].shapeTracks.Length > 0;
                 }
 
                 FillSortedClipIds(ref builder, ref registryRoot, canonicalClips);
@@ -490,6 +492,9 @@ namespace DotsAnimationToolkit.Authoring
 
             FillTransformTracks(ref builder, ref clipBlob, transformTrackEntries);
             FillSpriteTracks(ref builder, ref clipBlob, spriteTrackEntries);
+            FillShapeTracks(
+                ref builder, ref clipBlob,
+                BuildShapeTrackEntries(clip, rig, denseTargetIndexById, denseTargetIndexByTagId));
             FillEvents(ref builder, ref clipBlob, clip);
 
             // Pre-initialised so the short-circuited null case leaves a defined value behind.
@@ -526,6 +531,13 @@ namespace DotsAnimationToolkit.Authoring
             public int denseTargetIndex;
             public int authoringIndex;
             public SpriteTrack track;
+        }
+
+        private struct ShapeTrackEntry
+        {
+            public int denseTargetIndex;
+            public int authoringIndex;
+            public ShapeTrack track;
         }
 
         private struct BillboardTrackEntry
@@ -618,6 +630,44 @@ namespace DotsAnimationToolkit.Authoring
             return entries;
         }
 
+        private static List<ShapeTrackEntry> BuildShapeTrackEntries(
+            ClipAsset clip,
+            RigAsset rig,
+            Dictionary<uint, int> denseTargetIndexById,
+            Dictionary<uint, int> denseTargetIndexByTagId)
+        {
+            List<ShapeTrackEntry> entries = new List<ShapeTrackEntry>();
+            if (clip.shapeTracks == null)
+            {
+                return entries;
+            }
+            for (int authoringIndex = 0; authoringIndex < clip.shapeTracks.Count; authoringIndex++)
+            {
+                ShapeTrack track = clip.shapeTracks[authoringIndex];
+                if (track == null)
+                {
+                    continue;
+                }
+                int denseTargetIndex;
+                if (!TryResolveTrackBinding(
+                    track.targetId, track.tagId, denseTargetIndexById, denseTargetIndexByTagId,
+                    out denseTargetIndex))
+                {
+                    ReportUnresolvedTrackBinding(
+                        clip, rig, track.targetId, track.tagId, "Shape track", authoringIndex);
+                    continue;
+                }
+                entries.Add(new ShapeTrackEntry
+                {
+                    denseTargetIndex = denseTargetIndex,
+                    authoringIndex = authoringIndex,
+                    track = track
+                });
+            }
+            entries.Sort(CompareShapeTrackEntries);
+            return entries;
+        }
+
         /// <summary>Resolves one track's binding to a dense target index: by tag when <paramref name="tagId"/> is non-zero, by <paramref name="targetId"/> otherwise.</summary>
         /// <returns>False when neither id resolves — the caller must report and skip the track rather than add an entry.</returns>
         private static bool TryResolveTrackBinding(
@@ -662,6 +712,12 @@ namespace DotsAnimationToolkit.Authoring
         }
 
         private static int CompareSpriteTrackEntries(SpriteTrackEntry left, SpriteTrackEntry right)
+        {
+            int targetOrder = left.denseTargetIndex.CompareTo(right.denseTargetIndex);
+            return targetOrder != 0 ? targetOrder : left.authoringIndex.CompareTo(right.authoringIndex);
+        }
+
+        private static int CompareShapeTrackEntries(ShapeTrackEntry left, ShapeTrackEntry right)
         {
             int targetOrder = left.denseTargetIndex.CompareTo(right.denseTargetIndex);
             return targetOrder != 0 ? targetOrder : left.authoringIndex.CompareTo(right.authoringIndex);
@@ -751,6 +807,35 @@ namespace DotsAnimationToolkit.Authoring
                         sliceIndex = authoredKey.sliceIndex,
                         indexMode = authoredKey.indexMode,
                         atlasRect = authoredKey.atlasRect
+                    };
+                }
+            }
+        }
+
+        private static void FillShapeTracks(
+            ref BlobBuilder builder, ref ClipBlob clipBlob, List<ShapeTrackEntry> shapeTrackEntries)
+        {
+            BlobBuilderArray<ShapeTrackBlob> trackArray =
+                builder.Allocate(ref clipBlob.shapeTracks, shapeTrackEntries.Count);
+            for (int trackIndex = 0; trackIndex < shapeTrackEntries.Count; trackIndex++)
+            {
+                ShapeTrackEntry entry = shapeTrackEntries[trackIndex];
+                trackArray[trackIndex].targetIndex = entry.denseTargetIndex;
+
+                int keyCount = entry.track.keys == null ? 0 : entry.track.keys.Count;
+                BlobBuilderArray<ShapeKeyBlob> keyArray =
+                    builder.Allocate(ref trackArray[trackIndex].keys, keyCount);
+                for (int keyIndex = 0; keyIndex < keyCount; keyIndex++)
+                {
+                    ShapeKey authoredKey = entry.track.keys[keyIndex];
+                    keyArray[keyIndex] = new ShapeKeyBlob
+                    {
+                        normalizedTime = authoredKey.normalizedTime,
+                        // An empty name is a key that says nothing yet, which the sampler skips.
+                        shapeNameHash = string.IsNullOrEmpty(authoredKey.shapeName)
+                            ? ShapeSetLookupApi.NoShapeHash
+                            : ShapeSetLookupApi.HashShapeName(ShapeSetLookupBuilder.ToFixedName(authoredKey.shapeName)),
+                        morphToNext = authoredKey.morphToNext
                     };
                 }
             }
@@ -1154,6 +1239,21 @@ namespace DotsAnimationToolkit.Authoring
                     hashState.Update(math.asuint(keyBlob.bezierStartHandle.y));
                     hashState.Update(math.asuint(keyBlob.bezierEndHandle.x));
                     hashState.Update(math.asuint(keyBlob.bezierEndHandle.y));
+                }
+            }
+
+            hashState.Update(clipBlob.shapeTracks.Length);
+            for (int trackIndex = 0; trackIndex < clipBlob.shapeTracks.Length; trackIndex++)
+            {
+                ref ShapeTrackBlob trackBlob = ref clipBlob.shapeTracks[trackIndex];
+                hashState.Update(trackBlob.targetIndex);
+                hashState.Update(trackBlob.keys.Length);
+                for (int keyIndex = 0; keyIndex < trackBlob.keys.Length; keyIndex++)
+                {
+                    ref ShapeKeyBlob keyBlob = ref trackBlob.keys[keyIndex];
+                    hashState.Update(math.asuint(keyBlob.normalizedTime));
+                    hashState.Update(keyBlob.shapeNameHash);
+                    hashState.Update((byte)(keyBlob.morphToNext ? 1 : 0));
                 }
             }
 

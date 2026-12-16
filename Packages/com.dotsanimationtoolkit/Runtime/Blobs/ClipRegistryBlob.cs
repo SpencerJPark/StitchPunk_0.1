@@ -28,6 +28,8 @@ namespace DotsAnimationToolkit
         public BlobArray<int> targetFramesPerVariant; // per dense target index; 1 = no variant blocks
 
         public VatTextureInfoBlob vatInfo; // mirrored from the linked texture set
+
+        public bool hasShapeTracks; // any clip keys a shape; false skips shape sampling for the whole actor
     }
 
     /// <summary>
@@ -64,6 +66,8 @@ namespace DotsAnimationToolkit
         public BlobArray<VatTrackRangeBlob> vatTargetRanges;
 
         public BlobArray<BillboardTrackBlob> billboardTracks; // sorted by ascending rootId; empty if the clip doesn't animate billboarding
+
+        public BlobArray<ShapeTrackBlob> shapeTracks; // sorted by dense target index
 
         // Offset-space bounds, NOT actor space: origin-centered, built from rest-pose-relative
         // offsets. Actor-space bounds are assembled at bake/update by combining this with each
@@ -126,6 +130,24 @@ namespace DotsAnimationToolkit
         public SpriteIndexMode indexMode; // how sliceIndex resolves; see SpriteIndexResolver
 
         public float4 atlasRect; // atlas-mode rect: scale.xy, offset.zw
+    }
+
+    /// <summary>One baked shape track: which shape of its shape set one target draws over time.</summary>
+    public struct ShapeTrackBlob
+    {
+        public int targetIndex; // dense target index
+
+        public BlobArray<ShapeKeyBlob> keys; // sorted by time
+    }
+
+    public struct ShapeKeyBlob
+    {
+        public float normalizedTime; // [0, 1]
+
+        // A name, not an index, so one clip can drive any shape set whose shapes share the names.
+        public int shapeNameHash; // ShapeSetLookupApi.HashShapeName
+
+        public bool morphToNext; // false = hold until the next key, then snap
     }
 
     /// <summary>One baked billboard track: keyed billboard channels bound to a single billboard root.</summary>

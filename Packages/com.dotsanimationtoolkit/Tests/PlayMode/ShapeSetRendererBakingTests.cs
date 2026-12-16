@@ -111,6 +111,38 @@ namespace DotsAnimationToolkit.Tests.PlayMode
                 "A name that is not there must never become shape 0.");
         }
 
+        [TestCase(TargetKind.Quad)]
+        [TestCase(TargetKind.FlipbookPlane)]
+        public void AShapeSetOnARigPart_BakesBothSides(TargetKind partKind)
+        {
+            ActorBakeFixture actorFixture = new ActorBakeFixture();
+            try
+            {
+                GameObject actorObject = actorFixture.CreateStandardActor(
+                    "Actor", actorFixture.CreateRig("Rig"), actorFixture.CreateClipSet("Set", 0x99UL), false);
+                GameObject head = ActorBakeFixture.FindPart(actorObject, "Head");
+                RigTargetAuthoring rigTarget = head.GetComponent<RigTargetAuthoring>();
+                rigTarget.useKindOverride = true;
+                rigTarget.kindOverride = partKind;
+                ShapeSetRendererAuthoring shapeRenderer = head.AddComponent<ShapeSetRendererAuthoring>();
+                shapeRenderer.shapeSet = MakeBakedSet();
+                shapeRenderer.shapeName = "Forge";
+
+                bakingWorld.Bake(actorObject);
+                bakingWorld.AssertNoUnexpectedToolkitErrors();
+
+                EntityManager entityManager = bakingWorld.EntityManager;
+                Entity headEntity = bakingWorld.GetPrimaryEntity(head);
+                Assert.IsTrue(entityManager.HasComponent<TargetPose>(headEntity));
+                Assert.IsTrue(entityManager.HasComponent<SpriteSliceProperty>(headEntity));
+                Assert.AreEqual(1f, entityManager.GetComponentData<ShapeIndexProperty>(headEntity).Value);
+            }
+            finally
+            {
+                actorFixture.DestroyAll();
+            }
+        }
+
         [Test]
         public void AMovingPart_BakesItsRestPose_AndRoomToMove()
         {

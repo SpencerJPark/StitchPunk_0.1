@@ -788,6 +788,63 @@ namespace DotsAnimationToolkit.Authoring
             }
         }
 
+        private static void ValidateShapeTracksInto(
+            ClipAsset clip, RigAsset resolutionRig, TargetTagRegistry tagRegistry, List<ValidationMessage> messages)
+        {
+            int trackCount = clip.shapeTracks == null ? 0 : clip.shapeTracks.Count;
+            for (int trackIndex = 0; trackIndex < trackCount; trackIndex++)
+            {
+                ShapeTrack track = clip.shapeTracks[trackIndex];
+                if (track == null)
+                {
+                    continue;
+                }
+
+                ValidateTrackBindingInto(
+                    clip, resolutionRig, track.targetId, track.tagId, tagRegistry, "Shape track", trackIndex, messages);
+
+                int keyCount = track.keys == null ? 0 : track.keys.Count;
+                float previousKeyTime = float.NegativeInfinity;
+                bool reportedUnsortedKeys = false;
+                for (int keyIndex = 0; keyIndex < keyCount; keyIndex++)
+                {
+                    ShapeKey shapeKey = track.keys[keyIndex];
+                    string keyDescription = "Shape track " + trackIndex + " key " + keyIndex;
+                    if (!reportedUnsortedKeys && shapeKey.normalizedTime <= previousKeyTime)
+                    {
+                        reportedUnsortedKeys = true;
+                        messages.Add(new ValidationMessage(
+                            ValidationSeverity.Error,
+                            ValidationCode.V03,
+                            clip,
+                            "Shape track " + trackIndex + " of clip '" + clip.name +
+                            "' is not strictly time-sorted: key " + keyIndex + " is at " +
+                            shapeKey.normalizedTime + " but the previous key is at " + previousKeyTime + "."));
+                    }
+                    previousKeyTime = shapeKey.normalizedTime;
+                    ValidateNormalizedTimeInto(clip, shapeKey.normalizedTime, keyDescription, messages);
+
+                    if (string.IsNullOrEmpty(shapeKey.shapeName))
+                    {
+                        messages.Add(new ValidationMessage(
+                            ValidationSeverity.Warning,
+                            ValidationCode.V43,
+                            clip,
+                            keyDescription + " of clip '" + clip.name + "' has no shape picked, so it changes nothing."));
+                    }
+                    else if (track.shapeSet != null && track.shapeSet.FindShapeIndex(shapeKey.shapeName) < 0)
+                    {
+                        messages.Add(new ValidationMessage(
+                            ValidationSeverity.Warning,
+                            ValidationCode.V43,
+                            clip,
+                            keyDescription + " of clip '" + clip.name + "' asks for shape '" + shapeKey.shapeName +
+                            "', which shape set '" + track.shapeSet.name + "' does not have."));
+                    }
+                }
+            }
+        }
+
         // Checked separately from the transform-track loop, which resolves ids against rig.targets
         // and would report the wrong list for a billboard-root id. Skipped entirely with no rig,
         // since a billboard root id is minted per rig and an unbound clip has nothing to check against.
@@ -960,7 +1017,8 @@ namespace DotsAnimationToolkit.Authoring
             int transformTrackCount = clip.transformTracks == null ? 0 : clip.transformTracks.Count;
             int spriteTrackCount = clip.spriteTracks == null ? 0 : clip.spriteTracks.Count;
             int eventCount = clip.events == null ? 0 : clip.events.Count;
-            if (transformTrackCount == 0 && spriteTrackCount == 0 && eventCount == 0)
+            int shapeTrackCount = clip.shapeTracks == null ? 0 : clip.shapeTracks.Count;
+            if (transformTrackCount == 0 && spriteTrackCount == 0 && shapeTrackCount == 0 && eventCount == 0)
             {
                 messages.Add(new ValidationMessage(
                     ValidationSeverity.Warning,
@@ -1104,6 +1162,7 @@ namespace DotsAnimationToolkit.Authoring
                 }
             }
 
+            ValidateShapeTracksInto(clip, resolutionRig, tagRegistry, messages);
             ValidateBoneTracksInto(clip, messages);
             ValidateBoneBezierHandlesInto(clip, messages);
             ValidateBillboardTracksInto(clip, resolutionRig, messages);

@@ -135,6 +135,20 @@ namespace DotsAnimationToolkit.Tests.EditMode
                 }
             }
 
+            for (int trackIndex = 0; trackIndex < clip.shapeTracks.Length; trackIndex++)
+            {
+                ref ShapeTrackBlob track = ref clip.shapeTracks[trackIndex];
+                signature.Append("  shapeTrack[").Append(trackIndex).Append("] target=").Append(track.targetIndex)
+                    .Append(" keyCount=").Append(track.keys.Length).Append('\n');
+                for (int keyIndex = 0; keyIndex < track.keys.Length; keyIndex++)
+                {
+                    ref ShapeKeyBlob key = ref track.keys[keyIndex];
+                    signature.Append("    key t=").Append(BitsOf(key.normalizedTime))
+                        .Append(" shape=").Append(key.shapeNameHash)
+                        .Append(" morph=").Append(key.morphToNext).Append('\n');
+                }
+            }
+
             for (int eventIndex = 0; eventIndex < clip.events.Length; eventIndex++)
             {
                 ref EventMarkerBlob marker = ref clip.events[eventIndex];

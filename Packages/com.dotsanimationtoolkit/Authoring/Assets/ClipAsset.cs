@@ -87,6 +87,9 @@ namespace DotsAnimationToolkit.Authoring
         /// <summary>Keyed billboard channels, each bound to one billboard root of the clip's rig. Empty for a clip that does not animate billboarding.</summary>
         public List<BillboardTrack> billboardTracks = new List<BillboardTrack>();
 
+        /// <summary>Which shape of a shape set each part draws over time.</summary>
+        public List<ShapeTrack> shapeTracks = new List<ShapeTrack>();
+
         /// <summary>This clip's stable 64-bit identity — the value games pass in <c>AnimationCommand</c> and the key the baked registry binary-searches.</summary>
         public ClipId Id
         {
@@ -318,6 +321,38 @@ namespace DotsAnimationToolkit.Authoring
 
         /// <summary>Atlas-mode rect: scale in xy, offset in zw.</summary>
         public float4 atlasRect;
+    }
+
+    /// <summary>Shapes keyed over time on one rig target that carries a Shape Set Renderer.</summary>
+    [Serializable]
+    public sealed class ShapeTrack
+    {
+        /// <summary>Stable id of the target this track animates. Meaningful only when <see cref="tagId"/> is 0.</summary>
+        public uint targetId;
+
+        /// <summary>The role this track animates, or 0 to bind by <see cref="targetId"/> instead. Same sentinel convention as <see cref="TransformTrack.tagId"/>.</summary>
+        public uint tagId;
+
+        // Authoring-only and never baked: it lists the names to pick and feeds the preview. The baked keys hold names, so
+        // the part may carry a different set with the same shape names.
+        public ShapeSetAsset shapeSet;
+
+        /// <summary>Keys in strictly ascending <c>normalizedTime</c> order.</summary>
+        public List<ShapeKey> keys = new List<ShapeKey>();
+    }
+
+    /// <summary>One shape key. The shape holds until the next key, then snaps.</summary>
+    [Serializable]
+    public struct ShapeKey
+    {
+        /// <summary>Key time as a fraction of the clip's duration, in [0, 1].</summary>
+        public float normalizedTime;
+
+        /// <summary>The name of a shape in the part's shape set.</summary>
+        public string shapeName;
+
+        /// <summary>Blend toward the next key's shape over the whole gap instead of snapping. Clean only between shapes with matching triangles.</summary>
+        public bool morphToNext;
     }
 
     /// <summary>One typed marker on a clip's timeline.</summary>

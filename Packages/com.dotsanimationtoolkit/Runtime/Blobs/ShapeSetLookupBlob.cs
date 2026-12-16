@@ -14,6 +14,7 @@ namespace DotsAnimationToolkit
     public struct ShapeSetLookupShape
     {
         public FixedString64Bytes name;
+        public int nameHash; // ShapeSetLookupApi.HashShapeName, so clips find a shape without comparing strings
         public BlobArray<FixedString64Bytes> partNames; // the index is the part id
     }
 }

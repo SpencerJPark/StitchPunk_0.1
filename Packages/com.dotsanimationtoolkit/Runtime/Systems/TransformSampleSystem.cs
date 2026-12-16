@@ -55,7 +55,11 @@ namespace DotsAnimationToolkit
                 slotFramesALookup = SystemAPI.GetComponentLookup<SlotFramesAProperty>(),
                 slotFramesBLookup = SystemAPI.GetComponentLookup<SlotFramesBProperty>(),
                 slotFramesCLookup = SystemAPI.GetComponentLookup<SlotFramesCProperty>(),
-                slotFramesDLookup = SystemAPI.GetComponentLookup<SlotFramesDProperty>()
+                slotFramesDLookup = SystemAPI.GetComponentLookup<SlotFramesDProperty>(),
+                shapeSetLookupLookup = SystemAPI.GetComponentLookup<ShapeSetLookup>(true),
+                shapeIndexLookup = SystemAPI.GetComponentLookup<ShapeIndexProperty>(),
+                shapeBlendTargetLookup = SystemAPI.GetComponentLookup<ShapeBlendTargetProperty>(),
+                shapeBlendLookup = SystemAPI.GetComponentLookup<ShapeBlendProperty>()
             };
             state.Dependency = sampleJob.ScheduleParallel(state.Dependency);
 
@@ -95,6 +99,13 @@ namespace DotsAnimationToolkit
         [NativeDisableParallelForRestriction] public ComponentLookup<SlotFramesBProperty> slotFramesBLookup;
         [NativeDisableParallelForRestriction] public ComponentLookup<SlotFramesCProperty> slotFramesCLookup;
         [NativeDisableParallelForRestriction] public ComponentLookup<SlotFramesDProperty> slotFramesDLookup;
+
+        [ReadOnly] public ComponentLookup<ShapeSetLookup> shapeSetLookupLookup;
+
+        // Written on a part, safe in parallel for the same reason as the slot frames.
+        [NativeDisableParallelForRestriction] public ComponentLookup<ShapeIndexProperty> shapeIndexLookup;
+        [NativeDisableParallelForRestriction] public ComponentLookup<ShapeBlendTargetProperty> shapeBlendTargetLookup;
+        [NativeDisableParallelForRestriction] public ComponentLookup<ShapeBlendProperty> shapeBlendLookup;
 
         private void Execute(
             Entity actorEntity,
@@ -199,11 +210,49 @@ namespace DotsAnimationToolkit
                 }
 
                 targetPoseLookup[partRef.part] = sampledPose;
+
+                if (registry.hasShapeTracks && shapeSetLookupLookup.HasComponent(partRef.part))
+                {
+                    SamplePartShape(ref registry, in layerArray, in partRef, snapBlendWeights);
+                }
             }
 
             if (slotRefLookup.HasBuffer(actorEntity))
             {
                 SampleSlotFrames(ref registry, in layerArray, slotRefLookup[actorEntity], snapBlendWeights);
+            }
+        }
+
+        // A part no playing clip drives keeps its last shape, so a door stays open after its clip ends and game code can
+        // still set the shape itself.
+        private void SamplePartShape(
+            ref ClipRegistryBlob registry,
+            in NativeArray<PlaybackLayer> layerArray,
+            in RigPartRef partRef,
+            bool snapBlendWeights)
+        {
+            ShapeTrackSampler.CompositeLayers(
+                ref registry, in layerArray, partRef.targetIndex, snapBlendWeights, out ShapeSample shapeSample);
+            BlobAssetReference<ShapeSetLookupBlob> shapeNames = shapeSetLookupLookup[partRef.part].Value;
+            if (!shapeNames.IsCreated
+                || !ShapeTrackSampler.TryResolveIndices(
+                    ref shapeNames.Value, in shapeSample, out int shapeIndex, out int blendTargetIndex, out float blend))
+            {
+                return;
+            }
+
+            // Written only on a change: a write marks the whole chunk for re-upload, and a shape holds for most frames.
+            if (shapeIndexLookup[partRef.part].Value != shapeIndex)
+            {
+                shapeIndexLookup[partRef.part] = new ShapeIndexProperty { Value = shapeIndex };
+            }
+            if (shapeBlendTargetLookup[partRef.part].Value != blendTargetIndex)
+            {
+                shapeBlendTargetLookup[partRef.part] = new ShapeBlendTargetProperty { Value = blendTargetIndex };
+            }
+            if (shapeBlendLookup[partRef.part].Value != blend)
+            {
+                shapeBlendLookup[partRef.part] = new ShapeBlendProperty { Value = blend };
             }
         }
 
