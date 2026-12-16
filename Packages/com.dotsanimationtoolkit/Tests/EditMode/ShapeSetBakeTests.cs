@@ -262,7 +262,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
         [Test]
         public void RebakingASavedSetWithABiggerShape_GrowsTheMeshOnTheGraphicsCard()
         {
-            const string SetPath = "Assets/ShapeSetBakeTestsTemporary.asset";
+            const string SetPath = "Assets" + "/ShapeSetBakeTestsTemporary.asset";
             ShapeSetAsset set = ScriptableObject.CreateInstance<ShapeSetAsset>();
             UnityEditor.AssetDatabase.CreateAsset(set, SetPath);
             try
