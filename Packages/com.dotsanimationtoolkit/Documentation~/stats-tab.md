@@ -63,8 +63,8 @@ One row for each shape set the world is drawing.
 
 - **Objects** — how many objects use the set, on screen or not.
 - **Padding** — the share of vertices spent on filling small shapes up to the
-  set's triangle budget. Red means more padding than art: move the big shapes
-  or the small ones to a set of their own.
+  set's triangle budget. Red means more padding than art, and over 20,000
+  wasted vertices: move the big shapes or the small ones to a set of their own.
 - **Draws** — draws per camera and per pass. It should be 1. Amber means some
   objects carry different data: own colours, moving parts, part frames, a
   layer or shadow settings. Make them match to get back to one.

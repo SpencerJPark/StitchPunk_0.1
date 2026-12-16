@@ -2289,6 +2289,14 @@
     margin: 0 var(--toolkit-inset) 8px var(--toolkit-inset);
 }
 
+.stats-family-text {
+    flex-direction: column;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin: 4px 0;
+}
+
 .toolkit-list-row__meta.unity-label.stats-value--empty {
     color: var(--toolkit-color-muted);
 }

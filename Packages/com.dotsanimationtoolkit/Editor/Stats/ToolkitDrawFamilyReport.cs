@@ -20,6 +20,9 @@ namespace DotsAnimationToolkit.Editor
         public long paddingVertexCount; // vertices spent on filling small shapes up to the set's triangle budget
 
         public float PaddingShare => vertexCount > 0L ? (float)paddingVertexCount / vertexCount : 0f;
+
+        public bool WastesVertices => PaddingShare > ToolkitDrawFamilyReport.WastefulPaddingShare
+            && paddingVertexCount > ToolkitDrawFamilyReport.HarmlessPaddingVertexCount;
     }
 
     // Turns the running world's shape set objects into one row a set for the Stats tab.
@@ -27,6 +30,9 @@ namespace DotsAnimationToolkit.Editor
     {
         // Past this, the set draws more padding than art.
         public const float WastefulPaddingShare = 0.5f;
+
+        // Below this the padding is too cheap to act on: a lone crate is 60% padding and 45 vertices.
+        public const long HarmlessPaddingVertexCount = 20000L;
 
         public readonly List<ToolkitDrawFamilyRow> rows = new List<ToolkitDrawFamilyRow>();
 

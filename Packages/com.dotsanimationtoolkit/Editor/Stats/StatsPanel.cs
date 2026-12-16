@@ -374,16 +374,18 @@ namespace DotsAnimationToolkit.Editor
 
                 Label nameLabel = new Label(familyRow.setName);
                 nameLabel.AddToClassList("toolkit-list-row__title");
-                row.Add(nameLabel);
+                Label countLabel = ToolkitChrome.MakeHint(familyRow.instanceCount + (familyRow.instanceCount == 1 ? " object" : " objects"));
 
-                Label countLabel = new Label(familyRow.instanceCount + (familyRow.instanceCount == 1 ? " object" : " objects"));
-                countLabel.AddToClassList("toolkit-list-row__meta");
-                row.Add(countLabel);
+                VisualElement textColumn = new VisualElement();
+                textColumn.AddToClassList("stats-family-text");
+                textColumn.Add(nameLabel);
+                textColumn.Add(countLabel);
+                row.Add(textColumn);
 
                 Label paddingBadge = ToolkitChrome.MakeBadge(
                     Mathf.RoundToInt(familyRow.PaddingShare * 100f) + "% padding",
-                    familyRow.PaddingShare > ToolkitDrawFamilyReport.WastefulPaddingShare ? ToolkitStatusTone.Error : ToolkitStatusTone.Neutral);
-                paddingBadge.tooltip = "Vertices spent on filling small shapes up to the set's triangle budget. Red: more padding than art, so split the set.";
+                    familyRow.WastesVertices ? ToolkitStatusTone.Error : ToolkitStatusTone.Neutral);
+                paddingBadge.tooltip = "Vertices spent on filling small shapes up to the set's triangle budget. Red: mostly padding, and enough of it to cost, so split the set.";
                 row.Add(paddingBadge);
 
                 Label drawsBadge = ToolkitChrome.MakeBadge(
