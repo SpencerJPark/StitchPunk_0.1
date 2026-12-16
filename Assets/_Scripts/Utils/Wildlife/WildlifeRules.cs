@@ -67,6 +67,20 @@ public static class WildlifeRules
             && math.dot(toGoal, position.xz - threatPosition.xz) > 0f;
     }
 
+    // False when the predator is already in plain sight. The camera looks along flatCameraForward, so further along it is behind the target.
+    public static bool TryFindStrikePointInSight(float3 position, float3 targetPosition, float3 flatCameraForward, float biteMetres, out float3 strikePoint)
+    {
+        strikePoint = targetPosition;
+        float3 outward = FlatDirection(targetPosition, position, flatCameraForward);
+        float3 cameraRight = math.cross(math.up(), flatCameraForward);
+        float degreesToTheRight = math.degrees(math.atan2(math.dot(outward, cameraRight), math.dot(outward, flatCameraForward)));
+        if (math.abs(degreesToTheRight) >= ConstGameData.Wildlife.WOLF_HIDDEN_WITHIN_DEGREES) return false;
+
+        float strikeRadians = math.radians(ConstGameData.Wildlife.WOLF_STRIKES_FROM_DEGREES) * (degreesToTheRight < 0f ? -1f : 1f);
+        strikePoint = targetPosition + TurnFlat(flatCameraForward, strikeRadians) * biteMetres * ConstGameData.Wildlife.WOLF_STRIKE_DISTANCE_SHARE;
+        return true;
+    }
+
     // Each wolf holds its own bearing around the player, so a pack surrounds instead of queueing.
     public static float3 CirclePoint(float3 centre, float3 position, float bearingOffsetRadians)
     {

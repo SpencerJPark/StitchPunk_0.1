@@ -766,7 +766,8 @@ checks one place and charges another. Zombies go through `CampStorage`, which al
 
 The caravan's shared cargo limit (OS-D37) is a `StorageCapacity` row under `CargoSpace.SHARED_LIMIT_ROW`, and `ResourceChangeSystem` does
 **not** enforce it: a plain `QueueAdd` overfills the caravan. That is deliberate for one-off rewards, so they are never lost. Anything
-that moves or gathers goods must ask `CargoSpace.RoomFor` first (`CampStorage` in jobs, `PlayerCargo` on the main thread).
+that moves or gathers goods must ask `CargoSpace.RoomFor` first (`CampStorage` in jobs, `PlayerCargo` on the main thread). It answers in
+units of the resource, not in space: a body takes 3 (`CargoSpace.SpacePerUnit`), so two free spaces are room for 0 bodies and 2 wood.
 
 ### ResourceLedger spends read the LIVE ResourceStack, not pending deltas
 Two spends in one frame can both pass the affordability check. `WorkstationSummonSystem` therefore processes one request per frame, and `WorkstationCraftSystem` computes the affordable count up front rather than checking per craft.

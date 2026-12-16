@@ -9,6 +9,15 @@ public static class PlayerCargo
 {
     public const string CARAVAN_FULL_MESSAGE = "The caravan is full";
 
+    // Something bulky can be refused while the caravan still shows free space, so say why.
+    public static string NoRoomMessage(ResourceType resourceType)
+    {
+        int spacePerUnit = CargoSpace.SpacePerUnit(resourceType);
+        return spacePerUnit > 1
+            ? "No room: a " + ResourceNodeFeedbackRules.ResourceUnitName(resourceType) + " takes " + spacePerUnit + " caravan space"
+            : CARAVAN_FULL_MESSAGE;
+    }
+
     // Null when goods can move. Otherwise what to tell the player.
     public static string WhyBlocked(EntityManager entityManager, Entity playerEntity, Entity storeEntity, bool puttingAway)
     {
@@ -24,7 +33,7 @@ public static class PlayerCargo
             return RoomFor(entityManager, storeEntity, storedType) <= 0 ? "This store is full" : null;
         }
         if (AmountToTakeFrom(entityManager, storeEntity, storedType) <= 0) return "This store is empty";
-        return RoomFor(entityManager, caravanLedger, storedType) <= 0 ? CARAVAN_FULL_MESSAGE : null;
+        return RoomFor(entityManager, caravanLedger, storedType) <= 0 ? NoRoomMessage(storedType) : null;
     }
 
     public static int Move(EntityManager entityManager, Entity fromLedger, Entity toLedger, ResourceType resourceType, int wantedAmount)

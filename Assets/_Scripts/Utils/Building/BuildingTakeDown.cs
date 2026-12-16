@@ -57,7 +57,7 @@ public static class BuildingTakeDown
                     leftForCaravan -= math.min(leftForCaravan, PlayerCargo.RoomFor(entityManager, campStores[storeIndex], returned.resourceType));
 
             if (leftForCaravan > PlayerCargo.RoomFor(entityManager, caravanLedger, returned.resourceType)) return false;
-            if (CargoSpace.TakesSpace(returned.resourceType)) sharedSpaceNeeded += leftForCaravan;
+            sharedSpaceNeeded += leftForCaravan * CargoSpace.SpacePerUnit(returned.resourceType);
         }
         return sharedSpaceNeeded <= sharedSpaceLeft;
     }

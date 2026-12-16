@@ -9,10 +9,20 @@ public static class CargoSpace
     // The StorageCapacity row that holds the shared limit.
     public const ResourceType SHARED_LIMIT_ROW = ResourceType.None;
 
-    public static bool TakesSpace(ResourceType resourceType)
+    // 0 = takes no space at all.
+    public static int SpacePerUnit(ResourceType resourceType)
     {
-        return resourceType == ResourceType.Wood || resourceType == ResourceType.ScrapMetal
-            || resourceType == ResourceType.Corpse || resourceType == ResourceType.Ore;
+        switch (resourceType)
+        {
+            case ResourceType.Wood:
+            case ResourceType.ScrapMetal:
+            case ResourceType.Ore:
+                return 1;
+            case ResourceType.Corpse:
+                return ConstGameData.Gathering.CARAVAN_SPACE_PER_BODY;
+            default:
+                return 0;
+        }
     }
 
     public static bool TryGetSharedLimit(in DynamicBuffer<StorageCapacity> capacities, out int limit)
@@ -31,22 +41,23 @@ public static class CargoSpace
     {
         int usedSpace = 0;
         for (int rowIndex = 0; rowIndex < stack.Length; rowIndex++)
-            if (TakesSpace(stack[rowIndex].resourceType)) usedSpace += stack[rowIndex].amount;
+            usedSpace += stack[rowIndex].amount * SpacePerUnit(stack[rowIndex].resourceType);
         return usedSpace;
     }
 
-    // int.MaxValue when nothing limits it. Counts what is already queued to arrive, so two deliveries never fill the same last space.
+    // In units of that resource, not in space. int.MaxValue when nothing limits it. Counts what is already queued to arrive, so two deliveries never fill the same last space.
     public static int RoomFor(
         in DynamicBuffer<ResourceStack> stack, in DynamicBuffer<StorageCapacity> capacities, in DynamicBuffer<ResourceChangeRequest> requests,
         ResourceType resourceType)
     {
         int room = int.MaxValue;
+        int spacePerUnit = SpacePerUnit(resourceType);
         for (int rowIndex = 0; rowIndex < capacities.Length; rowIndex++)
         {
             StorageCapacity capacity = capacities[rowIndex];
             if (capacity.resourceType == SHARED_LIMIT_ROW)
             {
-                if (TakesSpace(resourceType)) room = math.min(room, capacity.cap - UsedSpace(in stack) - SpaceQueuedToArrive(in requests));
+                if (spacePerUnit > 0) room = math.min(room, (capacity.cap - UsedSpace(in stack) - SpaceQueuedToArrive(in requests)) / spacePerUnit);
             }
             else if (capacity.resourceType == resourceType)
             {
@@ -69,7 +80,7 @@ public static class CargoSpace
         for (int requestIndex = 0; requestIndex < requests.Length; requestIndex++)
         {
             ResourceChangeRequest request = requests[requestIndex];
-            if (TakesSpace(request.resourceType) && request.changeType != ResourceChangeType.Set) queuedSpace += math.max(request.value, 0);
+            if (request.changeType != ResourceChangeType.Set) queuedSpace += math.max(request.value, 0) * SpacePerUnit(request.resourceType);
         }
         return queuedSpace;
     }

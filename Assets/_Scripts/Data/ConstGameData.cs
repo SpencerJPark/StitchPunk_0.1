@@ -544,6 +544,8 @@ public static class ConstGameData
         public const int SMELTER_WORKER_LOAD = 6;
         // MinionCaravanLoadSystem (OS-D37): most a zombie carries from a store to the caravan per trip
         public const int CARAVAN_LOADER_LOAD = 6;
+        // CargoSpace (OS-D37): wood, scrap and ore take 1 each
+        public const int CARAVAN_SPACE_PER_BODY = 3;
         // PlayerHarvestSystem at a store (OS-D37): this much moves per tick while E is held, so a full store takes about 12 s
         public const float STORE_TRANSFER_TICK_SECONDS = 0.4f;
         public const int STORE_TRANSFER_PER_TICK = 2;
@@ -867,6 +869,10 @@ public static class ConstGameData
         public const float BITE_WIND_UP_SECONDS = 0.5f;
         public const float BITE_RECOVER_SECONDS = 1.3f;
         public const float BITE_REACH_EXTRA_METRES = 0.7f;   // stepping back during the tell makes it miss
+        // A wolf straight behind the player, seen from the camera, is hidden by them: within the first angle it comes round to the second before it bites
+        public const float WOLF_HIDDEN_WITHIN_DEGREES = 30f;
+        public const float WOLF_STRIKES_FROM_DEGREES = 45f;
+        public const float WOLF_STRIKE_DISTANCE_SHARE = 0.8f;  // of its bite reach
 
         // WildlifeSpawnSystem
         public const double SPAWN_PASS_SECONDS = 2.0;
