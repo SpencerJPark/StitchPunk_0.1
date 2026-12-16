@@ -206,7 +206,7 @@ public partial struct AnimalBehaviourJob : IJobEntity
             else ThinkAsPrey(entity, ref animal, in traits, position, wasHurt);
         }
 
-        if (animal.activity == AnimalActivity.Flying) position = Fly(ref animal, in traits, position);
+        if (animal.activity == AnimalActivity.Flying) position = Fly(entity, ref animal, in traits, position);
         else if (animal.activity == AnimalActivity.UpATree) position = SitUpATree(ref animal, position);
         else position = Walk(ref animal, in traits, position);
 
@@ -242,7 +242,11 @@ public partial struct AnimalBehaviourJob : IJobEntity
 
     private void ThinkAsPrey(Entity entity, ref Animal animal, in AnimalTraits traits, float3 position, bool wasHurt)
     {
-        if (animal.activity == AnimalActivity.Flying) return;
+        if (animal.activity == AnimalActivity.Flying)
+        {
+            AgreeOnLandingSpot(entity, ref animal);
+            return;
+        }
 
         bool sawThreat = FindNearestThreat(position, out float3 threatPosition, out float threatDistance);
         bool isThreatClose = sawThreat && threatDistance < traits.fleeMetres;
@@ -457,6 +461,21 @@ public partial struct AnimalBehaviourJob : IJobEntity
         BeginFlight(ref animal);
     }
 
+    // Birds that went up in the same instant each picked a spot of their own: the first one's counts.
+    private void AgreeOnLandingSpot(Entity entity, ref Animal animal)
+    {
+        for (int animalIndex = 0; animalIndex < animals.Length; animalIndex++)
+        {
+            AnimalSighting leader = animals[animalIndex];
+            if (leader.groupId != animal.groupId || leader.activity != AnimalActivity.Flying) continue;
+            bool isFarFromLeadersSpot = math.distance(leader.goal.xz, animal.goal.xz) > ConstGameData.Wildlife.FLIGHT_LANDING_SPREAD_METRES * 2f;
+            if (leader.entity == entity || !isFarFromLeadersSpot) return;
+            float2 spread = animal.random.NextFloat2Direction() * animal.random.NextFloat(0.5f, ConstGameData.Wildlife.FLIGHT_LANDING_SPREAD_METRES);
+            animal.goal = leader.goal + new float3(spread.x, 0f, spread.y);
+            return;
+        }
+    }
+
     private static void BeginFlight(ref Animal animal)
     {
         animal.swerveHeading = animal.heading;
@@ -465,7 +484,7 @@ public partial struct AnimalBehaviourJob : IJobEntity
             ConstGameData.Wildlife.FLIGHT_SECONDS_MIN, ConstGameData.Wildlife.FLIGHT_SECONDS_MAX));
     }
 
-    private float3 Fly(ref Animal animal, in AnimalTraits traits, float3 position)
+    private float3 Fly(Entity entity, ref Animal animal, in AnimalTraits traits, float3 position)
     {
         float distanceToGoal = math.distance(animal.goal.xz, position.xz);
         bool isLanding = animal.activitySecondsLeft <= 0f;
@@ -483,9 +502,9 @@ public partial struct AnimalBehaviourJob : IJobEntity
 
         // On the final approach it slows with the distance left, or it would circle the spot for ever.
         bool isOnApproach = isLanding && distanceToGoal < ConstGameData.Wildlife.FLIGHT_HEIGHT_METRES * 1.5f;
-        float speed = traits.runSpeed * (0.8f + 0.25f * math.sin(animal.distanceMoved * 0.6f));
+        float speed = traits.runSpeed * (0.8f + 0.25f * math.sin(animal.distanceMoved * 0.6f + entity.Index));
         float wantedHeight = ConstGameData.Wildlife.FLIGHT_HEIGHT_METRES
-            + math.sin(animal.distanceMoved * 0.45f + animal.groupId) * ConstGameData.Wildlife.FLIGHT_BOB_METRES;
+            + math.sin(animal.distanceMoved * 0.45f + entity.Index * 1.7f) * ConstGameData.Wildlife.FLIGHT_BOB_METRES;
         if (isOnApproach)
         {
             speed = math.clamp(distanceToGoal * 1.6f, 0.8f, speed);

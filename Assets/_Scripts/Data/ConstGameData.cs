@@ -826,10 +826,10 @@ public static class ConstGameData
         // Birds: they climb, swerve at random, then make for a spot the whole flock agreed on
         public const float FLIGHT_SECONDS_MIN = 4.5f;
         public const float FLIGHT_SECONDS_MAX = 8.5f;
-        public const float FLIGHT_HEIGHT_METRES = 4.5f;
+        public const float FLIGHT_HEIGHT_METRES = 3f;      // much higher and they leave the top of the screen
         public const float FLIGHT_CLIMB_SPEED = 4.5f;
         public const float FLIGHT_STEERING_RADIANS_PER_SECOND = 3.2f;
-        public const float FLIGHT_BOB_METRES = 0.9f;
+        public const float FLIGHT_BOB_METRES = 0.8f;
         public const float FLIGHT_SWERVE_SECONDS_MIN = 0.35f;
         public const float FLIGHT_SWERVE_SECONDS_MAX = 1.3f;
         public const float FLIGHT_SWERVE_RADIANS = 1.5f;
