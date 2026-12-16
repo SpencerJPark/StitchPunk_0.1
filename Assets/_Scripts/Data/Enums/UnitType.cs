@@ -11,6 +11,7 @@
     Church,
     Elites,
     Bandits,        // CampLoop Phase 5. Append only: FactionRegistry and assets key by the byte.
+    Predators,      // Wolves and bears. Harmless animals have no faction, so nobody hunts them.
     
     
 }

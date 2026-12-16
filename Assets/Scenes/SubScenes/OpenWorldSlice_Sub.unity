@@ -8183,6 +8183,63 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 7653187856236759799}
   m_SourcePrefab: {fileID: 100100000, guid: c7df5a12f0afc5a4186c4dc99eba6f7f, type: 3}
+--- !u!1 &1683414069
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1812889528}
+  - component: {fileID: 158935317}
+  m_Layer: 0
+  m_Name: Wildlife
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1812889528
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1683414069}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &158935317
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1683414069}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f352b710d015fb8aee77c997dc09cc4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.Authoring::WildlifeAuthoring
+  animals:
+  - kind: 0
+    prefab: {fileID: 48352621081182398, guid: 556ffc18b9455caebe57760ffd7c9a59, type: 3}
+  - kind: 1
+    prefab: {fileID: 2347558127130553806, guid: 85af3a228693510690197c49e99b2d18, type: 3}
+  - kind: 2
+    prefab: {fileID: 3345277370904843715, guid: 0286a49d64ae5f079aef7fc7c5167176, type: 3}
+  - kind: 3
+    prefab: {fileID: 1906416115690479240, guid: bf2b5f499b395577b177c130459ffa4b, type: 3}
+  - kind: 4
+    prefab: {fileID: 3933508241030741, guid: 9b8e70a50e9a5b9599b1a09ff254b69d, type: 3}
+  - kind: 5
+    prefab: {fileID: 2671207701836527001, guid: 89e7060d1f1b541e9a6b6e058a0720dc, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -8262,3 +8319,4 @@ SceneRoots:
   - {fileID: 1499755012}
   - {fileID: 941683399}
   - {fileID: 553852384}
+  - {fileID: 1812889528}

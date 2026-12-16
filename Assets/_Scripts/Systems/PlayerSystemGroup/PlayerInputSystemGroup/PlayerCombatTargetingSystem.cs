@@ -90,7 +90,7 @@ public partial struct PlayerCombatTargetingSystem : ISystem
 
     [BurstCompile]
     [WithAll(typeof(Health))]
-    [WithNone(typeof(Player), typeof(PlayerImmune), typeof(Dead), typeof(Minion), typeof(Workstation), typeof(Caravan))]
+    [WithNone(typeof(Player), typeof(PlayerImmune), typeof(Dead), typeof(Minion), typeof(Workstation), typeof(Caravan), typeof(AimAssistIgnored))]
     private partial struct ScanForNearestCombatTargetJob : IJobEntity
     {
         public Entity playerEntity;

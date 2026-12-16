@@ -245,7 +245,7 @@ public partial struct PlayerGunFireSystem : ISystem
         EntityQuery candidateQuery = SystemAPI.QueryBuilder()
             .WithAll<Health, LocalTransform>()
             .WithNone<Player, PlayerImmune, Dead>()
-            .WithNone<Minion, Workstation, Caravan>()
+            .WithNone<Minion, Workstation, Caravan, AimAssistIgnored>()
             .Build();
         NativeArray<Entity> candidateEntities = candidateQuery.ToEntityArray(Allocator.Temp);
         NativeArray<LocalTransform> candidateTransforms = candidateQuery.ToComponentDataArray<LocalTransform>(Allocator.Temp);

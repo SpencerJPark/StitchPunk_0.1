@@ -1,0 +1,46 @@
+using Unity.Mathematics;
+
+// The decisions animals make, apart from anything that needs a world (Wildlife_System.md). Burst-callable.
+public static class WildlifeRules
+{
+    public static bool IsPredator(AnimalKind kind)
+    {
+        return kind == AnimalKind.Wolf || kind == AnimalKind.Bear;
+    }
+
+    public static bool IsNight(float timeOfDay01)
+    {
+        return timeOfDay01 >= ConstGameData.Wildlife.NIGHT_STARTS_01 || timeOfDay01 < ConstGameData.Wildlife.NIGHT_ENDS_01;
+    }
+
+    // A pack goes for a lone player at night, or for whoever hurt it. Company keeps it off either way.
+    public static bool WolvesDareAttack(bool isNight, bool wasHurt, int companyCount)
+    {
+        return (isNight || wasHurt) && companyCount < ConstGameData.Wildlife.COMPANY_THAT_SCARES_WOLVES;
+    }
+
+    public static float3 FlatDirection(float3 from, float3 to, float3 fallback)
+    {
+        float3 offset = to - from;
+        offset.y = 0f;
+        return math.normalizesafe(offset, fallback);
+    }
+
+    public static float3 TurnFlat(float3 direction, float radians)
+    {
+        return math.rotate(quaternion.RotateY(radians), direction);
+    }
+
+    public static float3 FleeGoal(float3 position, float3 threatPosition, float spreadRadians)
+    {
+        float3 away = FlatDirection(threatPosition, position, new float3(1f, 0f, 0f));
+        return position + TurnFlat(away, spreadRadians) * ConstGameData.Wildlife.FLEE_DISTANCE_METRES;
+    }
+
+    // Each wolf holds its own bearing around the player, so a pack surrounds instead of queueing.
+    public static float3 CirclePoint(float3 centre, float3 position, float bearingOffsetRadians)
+    {
+        float3 outward = FlatDirection(centre, position, new float3(0f, 0f, 1f));
+        return centre + TurnFlat(outward, bearingOffsetRadians) * ConstGameData.Wildlife.WOLF_CIRCLE_METRES;
+    }
+}

@@ -563,3 +563,9 @@ Order: `DollhouseDecisionSystem` → `DollhouseFadeSystem` → `DollhouseApplySy
 - **Fade** moves `DollhouseFade.shown01` on `UnityEngine.Time.unscaledDeltaTime` (the coat stops the world), so its `OnUpdate` is not Burst compiled.
 - **Apply** copies the root's amount to each renderer's `_DollhouseFade` and switches `MaterialMeshInfo` off at exactly 0. It writes only when the root's amount differs from the renderer's, so it does not fight `FarViewSmallThingCullSystem`, emotes or cutscenes on idle frames.
 - `DollhouseRendererBakingSystem` (`PostBakingSystemGroup`) turns the baker's renderer list into runtime components, including the extra entities Entities Graphics makes for a multi-material renderer (`AdditionalEntitiesBakingData`).
+
+## Wildlife (2026-12-15, spec `Specs/Wildlife_System.md`)
+Ambient animals. They are **not units** (no `UnitData`, brain, pathfinding or collider), so the AI, death and corpse systems never see them. Order: `WildlifeSpawnSystem` (Spawn, every 2 s) → `WildlifeBehaviourSystem` (CrowdLife) → `AnimalBiteSystem` (CombatExecution, the `HazardZoneSystem` slot) → `AnimalPoseSystem` (Animation).
+- **Behaviour** first collects living people, living animals and gunshots into lists, then one single-threaded job thinks and moves. It writes `LocalTransform` itself through `NavGridStep.Resolve` and finds the ground with `GroundProbe`.
+- **Pose** writes only the card's `PostTransformMatrix`; `VisualBillboardSystem` owns the card's rotation. `AnimalCardAuthoring` must ask for `TransformUsageFlags.NonUniformScale`, or a square card gets no `PostTransformMatrix` and never moves. Card materials are double-sided because turning round mirrors the card.
+- Leave `Health` off a flying animal: shots ignore height. Anything harmless that has `Health` needs `AimAssistIgnored`, read by `PlayerCombatTargetingSystem` and `PlayerGunFireSystem.ApplyGunAssist`.
