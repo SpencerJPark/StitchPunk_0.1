@@ -302,7 +302,7 @@ public class CaravanShopUI : MonoBehaviour
         goodsRow.style.alignItems = Align.Center;
         goodsRow.style.marginBottom = 4f;
 
-        Label nameLabel = MakeLabel(row.resourceType + "  ×" + row.amount + "   (you: " + playerHas + ")", 15, FontStyle.Normal, InkColor);
+        Label nameLabel = MakeLabel(ResourceNodeFeedbackRules.ResourceDisplayName(row.resourceType) + "  ×" + row.amount + "   (you: " + playerHas + ")", 15, FontStyle.Normal, InkColor);
         nameLabel.style.flexGrow = 1f;
         goodsRow.Add(nameLabel);
         if (!tradesNow) return goodsRow;

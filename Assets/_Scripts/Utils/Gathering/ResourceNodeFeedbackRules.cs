@@ -30,7 +30,7 @@ public static class ResourceNodeFeedbackRules
     private static readonly string[] DisplayNames =
     {
         null, "Wood", "Scrap", "Corpse", null, null,
-        null, null, null, null, null, "Ore",
+        "Revival round", "Pistol rounds", "Blunderbuss shot", "Rifle rounds", null, "Ore",
     };
 
     private static readonly string[] SmelterWords =
