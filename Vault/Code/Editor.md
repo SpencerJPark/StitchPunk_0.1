@@ -185,6 +185,9 @@ builder file turns that into assets. Rules worth keeping:
 - **A building's art follows its state by writing the art entity's existing properties**, so it stays in the shared draw:
   `CampStoreArtSystem` swaps a store's shape (empty, part full, full), `SmelterArtSystem` swaps the fire colour. Their data
   sits on the building root. A new look is a new shape in the same set plus its name on the prefab.
+- **Town pieces** (`ShopStall`, `TownHouse`, `TownBench`, `TownTable`) are shapes in the same set with prefabs in `Assets/Prefabs/Town/`. Rebuild Art makes a
+  prefab that is missing. `OpenWorldSliceTownBuilder` places them and paints each stall. After a rebuild check `git diff` on `WorldCardSet.asset`: once, right
+  after a test run, the set and its material went back to their old contents on disk (cause not found); a second rebuild held.
 - Heights stay under the labels: `STORE_PANEL_HEIGHT_METRES` and `SMELTER_PANEL_HEIGHT_METRES`.
 
 ## Animal art: `ContentAuthoring/WildlifeArtBuilder.cs` (WL-D7, 2026-12-15)

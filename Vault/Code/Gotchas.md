@@ -1155,3 +1155,7 @@ The moment commit runs in `SaveSystemGroup`, before `EndSimulationEntityCommandB
 ## No `GameMenuManager` in a scene: Escape froze the game (2026-12-16)
 
 Escape over an open panel handed time back to a pause menu that was not there (Market Street). `PlayerInputManager.OpenMenu` now does nothing without one.
+
+## A rebaked mesh drew without its last triangles (2026-12-16)
+
+`EditorUtility.CopySerialized` onto a mesh asset changes `vertexCount` but leaves the old graphics buffers, and neither `UploadMeshData` nor reimporting updates them. A shape set that outgrew its old budget lost the cards added last (the stalls had no sign) until the Editor restarted. `ShapeSetBakeBuilder` now sets `mesh.vertices` to itself after the copy, which rebuilds the buffers. Compare `mesh.GetVertexBuffer(0).count` with `vertexCount` to spot it.
