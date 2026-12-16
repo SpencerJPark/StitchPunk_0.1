@@ -44,6 +44,11 @@ public static class ShopRules
         return counterTransform.Position - math.rotate(counterTransform.Rotation, new float3(0f, 0f, ConstGameData.Shops.MINDER_STANDS_BEHIND_METRES));
     }
 
+    public static float3 CustomerPosition(in LocalTransform counterTransform)
+    {
+        return counterTransform.Position + math.rotate(counterTransform.Rotation, new float3(0f, 0f, ConstGameData.Shops.CUSTOMER_STANDS_IN_FRONT_METRES));
+    }
+
     public static float CustomersIn(float hoursServed, bool thePlayerServes)
     {
         return hoursServed / (thePlayerServes

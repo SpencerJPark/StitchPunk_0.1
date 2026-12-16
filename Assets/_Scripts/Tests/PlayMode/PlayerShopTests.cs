@@ -117,6 +117,31 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(20 * expectedSales, Till());
         }
 
+        // Near the shop the sale waits for someone to walk up; if they never get there it goes through anyway (SH-D6).
+        [TestCase(true)]
+        [TestCase(false)]
+        public void WithThePlayerNear_ATownspersonWalksUpBeforeTheSale(bool theyArrive)
+        {
+            AddForSale(UnitType.PlayerZombie, 100, 0);
+            entityManager.SetComponentData(player, LocalTransform.FromPosition(1f, 0f, 0f));
+            Entity townsperson = entityManager.CreateEntity(
+                typeof(Citizen), typeof(UtilityBrain), typeof(StateMachine), typeof(LocalTransform), typeof(Dead), typeof(EmoteState));
+            entityManager.SetComponentEnabled<Dead>(townsperson, false);
+            entityManager.SetComponentData(townsperson, LocalTransform.FromPosition(0f, 0f, 15f));
+
+            RunHours(10f, 1.3f);
+            StateMachine stateMachine = entityManager.GetComponentData<StateMachine>(townsperson);
+            Assert.AreEqual(BehaviorType.Wander, stateMachine.pendingBehavior);
+            Assert.AreEqual(ConstGameData.Shops.CUSTOMER_STANDS_IN_FRONT_METRES, stateMachine.pendingTargetPosition.z, 0.001f);
+            Assert.AreEqual(1, ForSaleCount());
+
+            if (theyArrive) entityManager.SetComponentData(townsperson, LocalTransform.FromPosition(stateMachine.pendingTargetPosition));
+            RunHours(11.3f, theyArrive ? 0.1f : ConstGameData.Shops.SALE_WAITS_AT_MOST_SECONDS / SecondsPerHour);
+
+            Assert.AreEqual(0, ForSaleCount());
+            Assert.AreEqual(theyArrive ? EmoteIcon.Happy : EmoteIcon.None, entityManager.GetComponentData<EmoteState>(townsperson).icon);
+        }
+
         [Test]
         public void NobodyServing_NothingSells()
         {

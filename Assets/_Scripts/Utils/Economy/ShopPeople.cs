@@ -27,12 +27,29 @@ public static class ShopPeople
             : ShopTalkLines.TradeName(entityManager.GetComponentData<TravellingCaravan>(shop).crewKind));
     }
 
+    public static string ShopNameWithACapital(EntityManager entityManager, Entity counter)
+    {
+        string shopName = entityManager.GetComponentData<ShopCounter>(counter).shopName.ToString();
+        return shopName.Length == 0 ? "Shop" : char.ToUpperInvariant(shopName[0]) + shopName.Substring(1);
+    }
+
     public static bool TradesNow(EntityManager entityManager, Entity shop)
     {
         if (entityManager.HasComponent<ShopCounter>(shop))
-            return !IsForThePlayerToRun(entityManager, shop) && entityManager.GetComponentData<ShopCounter>(shop).server != Entity.Null;
+        {
+            return !IsForThePlayerToRun(entityManager, shop)
+                && (entityManager.GetComponentData<ShopCounter>(shop).server != Entity.Null
+                    || SellsForTheShopFromAfar(entityManager, shop, entityManager.GetComponentData<ShopOpen>(shop).speaker));
+        }
         TravellingCaravan wagon = entityManager.GetComponentData<TravellingCaravan>(shop);
         return wagon.crewKind == CaravanCrewKind.Trader && wagon.phase == TravellingCaravanPhase.Parked;
+    }
+
+    // A story character with a ShopLink sells wherever and whenever they are met, so opening hours do not count.
+    public static bool SellsForTheShopFromAfar(EntityManager entityManager, Entity shop, Entity person)
+    {
+        return entityManager.HasComponent<ShopLink>(person)
+            && entityManager.GetComponentData<ShopLink>(person).counterSpotId == entityManager.GetComponentData<ShopCounter>(shop).spotId;
     }
 
     // An empty shop or the player's own: no keeper and no goods on a shelf.
