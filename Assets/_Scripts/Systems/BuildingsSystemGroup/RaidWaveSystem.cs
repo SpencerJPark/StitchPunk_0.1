@@ -3,7 +3,8 @@ using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Transforms;
 
-// CampLoop Phase 6. Counts down to each raid and queues its raiders; RaidSpawnSystem spawns them.
+// CampLoop Phase 6. Counts down to each raid and queues its raiders; RaidSpawnSystem spawns them. Raids grow, and end for good once every
+// rival station in the scene has fallen (OpenWorldSlice OS-D19). A scene without one keeps its raids.
 [BurstCompile]
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
 public partial struct RaidWaveSystem : ISystem
@@ -32,7 +33,7 @@ public partial struct RaidWaveSystem : ISystem
             break;
         }
         // The countdown holds while the player has no standing station (design call CL-A15).
-        if (!foundStation)
+        if (!foundStation || EveryRivalStationHasFallen(ref state))
             return;
 
         float deltaTime = SystemAPI.Time.DeltaTime;
@@ -44,7 +45,7 @@ public partial struct RaidWaveSystem : ISystem
                 continue;
 
             int waveIndex = schedule.ValueRO.wavesLaunched;
-            int raidersPerWave = schedule.ValueRO.raidersPerWave;
+            int raidersPerWave = RaidersInWave(schedule.ValueRO.raidersPerWave, waveIndex);
             for (int raiderIndex = 0; raiderIndex < raidersPerWave; raiderIndex++)
             {
                 pendingRaiders.Add(new PendingRaiderSpawn
@@ -62,6 +63,24 @@ public partial struct RaidWaveSystem : ISystem
             schedule.ValueRW.secondsUntilNextRaid += secondsBetweenRaids;
             schedule.ValueRW.wavesLaunched++;
         }
+    }
+
+    public static int RaidersInWave(int raidersInFirstWave, int waveIndex)
+    {
+        int grownWave = raidersInFirstWave + waveIndex / ConstGameData.World.RAIDS_PER_EXTRA_RAIDER;
+        return math.min(grownWave, math.max(raidersInFirstWave, ConstGameData.World.MOST_RAIDERS_PER_WAVE));
+    }
+
+    private bool EveryRivalStationHasFallen(ref SystemState state)
+    {
+        bool foundRival = false;
+        foreach (RefRO<Health> rivalHealth in SystemAPI.Query<RefRO<Health>>().WithAll<RivalWorkstation>())
+        {
+            if (rivalHealth.ValueRO.healthAmount > 0)
+                return false;
+            foundRival = true;
+        }
+        return foundRival;
     }
 
     public static float3 RaiderSpawnPosition(float3 stationPosition, int waveIndex, int raiderIndex, int raidersPerWave, float spawnDistanceMetres)

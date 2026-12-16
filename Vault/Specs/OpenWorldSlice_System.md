@@ -204,6 +204,10 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   exists). Right-clicking a smelter assigns the nearest selected zombie; one worker per smelter, a new one replaces the old. The
   worker fetches ore plus only the wood that ore needs, feeds the hopper, carries scrap back on the same trips, and waits by the
   smelter when there is nothing to smelt. Any other order takes it off the job and its load goes back. Player hold-E stays.
+- **OS-D39 Order marks, threat arrow, raids with an end (director 2026-12-15; OS-D18 and OS-D19 as built).** A right-click order leaves a
+  ring in the squad's colour and a word (Move, Hold, Gather, Load, Attack) until the units arrive or get another order. While raiders are
+  near but none is on screen, a red arrow at the screen edge points to the closest with its distance. Raids gain one raider every second
+  raid, up to 12, and stop for good once every rival station in the scene has fallen. Words stand in for icons until there is art.
 - **OS-D38 Batteries, and taking buildings down (director 2026-12-15, the owner left the choices to us overnight; change freely).**
   - **Battery:** the electricity store (1 x 1, 8 scrap, holds 100). The furnace fills the caravan first, then the batteries at its camp;
     with both full the fire waits instead of burning wood for nothing. Like any store it pays for what you spend at camp first, so the

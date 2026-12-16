@@ -229,6 +229,9 @@ public static class ConstGameData
     {
         // RaidWaveSystem
         public const float RAIDER_SPREAD_RADIANS = 0.15f;
+        // One more raider every this many raids, up to the limit (OpenWorldSlice Phase 4)
+        public const int RAIDS_PER_EXTRA_RAIDER = 2;
+        public const int MOST_RAIDERS_PER_WAVE = 12;
 
         // RivalSummonSystem
         public const float RIVAL_ZOMBIE_SPACING_METRES = 1.2f; // a row across the spawn point so they do not stack
@@ -970,6 +973,16 @@ public static class ConstGameData
         public const float COMMAND_TARGET_RING_BASE_WIDTH_METRES = 0.12f;
         public const float COMMAND_TARGET_RING_PULSE_WIDTH_METRES = 0.04f;
         public const float COMMAND_TARGET_RING_PULSE_SPEED = 5f;
+
+        // OrderMarks, OrderMarkPresenter (OS-D18)
+        public const float ORDER_MARK_ARRIVED_METRES = 2.5f;
+        public const float ORDER_MARK_ARRIVED_METRES_PER_UNIT = 0.25f; // a big group spreads out around the spot
+        public const float ORDER_MARK_LONGEST_SECONDS = 60f;
+        public const float ORDER_MARK_LABEL_HEIGHT_METRES = 0.9f;
+        public const float THREAT_ARROW_RANGE_METRES = 80f;
+        public const float THREAT_ARROW_SIZE_PIXELS = 34f;
+        public const float THREAT_ARROW_EDGE_PIXELS = 110f; // clear of the resource bar and the squad chips
+        public const float THREAT_LABEL_INSET_PIXELS = 42f;
 
         // RifleAimLinesPresenter
         public const float AIM_LINES_FALLBACK_START_HALF_ANGLE_DEGREES = 25f;

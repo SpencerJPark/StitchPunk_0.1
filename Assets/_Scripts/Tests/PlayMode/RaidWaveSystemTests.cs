@@ -74,6 +74,28 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         [Test]
+        public void RaidsGrowUpToALimit()
+        {
+            Assert.AreEqual(4, RaidWaveSystem.RaidersInWave(4, 0));
+            Assert.AreEqual(5, RaidWaveSystem.RaidersInWave(4, ConstGameData.World.RAIDS_PER_EXTRA_RAIDER));
+            Assert.AreEqual(ConstGameData.World.MOST_RAIDERS_PER_WAVE, RaidWaveSystem.RaidersInWave(4, 1000));
+            Assert.AreEqual(20, RaidWaveSystem.RaidersInWave(20, 1000), "A scene that starts above the limit keeps its own size");
+        }
+
+        [Test]
+        public void RaidsEndOnceTheRivalStationFalls()
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            Entity rivalStation = entityManager.CreateEntity(typeof(RivalWorkstation), typeof(Health));
+            Tick(4);
+            Assert.AreEqual(0, entityManager.GetBuffer<PendingRaiderSpawn>(schedule).Length);
+
+            entityManager.SetComponentData(rivalStation, new Health { healthAmount = 10, healthAmountMax = 200 });
+            Tick(2);
+            Assert.AreEqual(3, entityManager.GetBuffer<PendingRaiderSpawn>(schedule).Length, "A standing rival keeps the raids coming");
+        }
+
+        [Test]
         public void CountdownEndQueuesWaveAtStation()
         {
             EntityManager entityManager = testWorld.EntityManager;
