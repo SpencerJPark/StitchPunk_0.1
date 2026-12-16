@@ -5,13 +5,14 @@ using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-// World-anchored status panel over each smelter and camp store near the player, and over what is left of a building lost while away. Comes up on its own after scene load and borrows
+// World-anchored status panel over each smelter, camp store and generator near the player, and over what is left of a building lost while away. Comes up on its own after scene load and borrows
 // the scene's shared PanelSettings (same bootstrap as BuildModeHudPresenter).
 public class SmelterStatusPresenter : MonoBehaviour
 {
     private const float SortingOrder = 44f;
     private const float ProgressBarHeight = 4f;
     private const float ProgressBarWidth = 120f;
+    private const int NothingShownYet = int.MinValue;
 
     private static readonly Color AmberColor = new Color(1f, 0.78f, 0.3f, 1f);
     private static readonly Color AlertColor = new Color(1f, 0.45f, 0.4f, 1f);
@@ -24,6 +25,7 @@ public class SmelterStatusPresenter : MonoBehaviour
         public Label hopperLabel;
         public Label scrapLabel;
         public Label workerLabel;
+        public Label powerLabel;
         public VisualElement progressTrack;
         public VisualElement progressFill;
         public int shownState = -1;
@@ -31,6 +33,7 @@ public class SmelterStatusPresenter : MonoBehaviour
         public int shownWood = -1;
         public int shownScrap = -1;
         public bool? shownHasWorker;
+        public int shownPower = NothingShownYet;
     }
 
     private sealed class StorePanel
@@ -39,10 +42,12 @@ public class SmelterStatusPresenter : MonoBehaviour
         public Label titleLabel;
         public Label amountLabel;
         public Label newsLabel;
+        public Label powerLabel;
         public ResourceType shownType;
         public BuildingFate shownNews;
         public int shownAmount = -1;
         public int shownCapacity = -1;
+        public int shownPower = NothingShownYet;
     }
 
     private UIDocument hudDocument;
@@ -55,8 +60,10 @@ public class SmelterStatusPresenter : MonoBehaviour
     private EntityQuery smelterQuery;
     private EntityQuery storeQuery;
     private EntityQuery ruinQuery;
+    private EntityQuery generatorQuery;
     private EntityQuery libraryQuery;
     private readonly List<StorePanel> ruinPanels = new List<StorePanel>();
+    private readonly List<StorePanel> generatorPanels = new List<StorePanel>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
@@ -77,6 +84,7 @@ public class SmelterStatusPresenter : MonoBehaviour
         int shownCount = 0;
         int shownStoreCount = 0;
         int shownRuinCount = 0;
+        int shownGeneratorCount = 0;
         World world = World.DefaultGameObjectInjectionWorld;
         Camera mainCamera = Camera.main;
         if (world != null && world.IsCreated && mainCamera != null)
@@ -94,6 +102,7 @@ public class SmelterStatusPresenter : MonoBehaviour
                     ComponentType.ReadOnly<ResourceStack>(),
                     ComponentType.ReadOnly<StorageCapacity>());
                 ruinQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<BuildingRuin>());
+                generatorQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<PowerGenerator>(), ComponentType.ReadOnly<PowerNode>());
                 libraryQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<BuildingLibrary>());
             }
 
@@ -102,6 +111,7 @@ public class SmelterStatusPresenter : MonoBehaviour
                 shownCount = UpdatePanels(world.EntityManager, mainCamera, playerPosition);
                 shownStoreCount = UpdateStorePanels(world.EntityManager, mainCamera, playerPosition);
                 shownRuinCount = UpdateRuinPanels(world.EntityManager, mainCamera, playerPosition);
+                shownGeneratorCount = UpdateGeneratorPanels(world.EntityManager, mainCamera, playerPosition);
             }
         }
 
@@ -111,6 +121,8 @@ public class SmelterStatusPresenter : MonoBehaviour
             storePanels[hideIndex].root.style.display = DisplayStyle.None;
         for (int hideIndex = shownRuinCount; hideIndex < ruinPanels.Count; hideIndex++)
             ruinPanels[hideIndex].root.style.display = DisplayStyle.None;
+        for (int hideIndex = shownGeneratorCount; hideIndex < generatorPanels.Count; hideIndex++)
+            generatorPanels[hideIndex].root.style.display = DisplayStyle.None;
     }
 
     private bool TryGetPlayerPositionOnFoot(EntityManager entityManager, out float3 playerPosition)
@@ -146,10 +158,90 @@ public class SmelterStatusPresenter : MonoBehaviour
             BuildingFate news = entityManager.HasComponent<BuildingNeglect>(storeEntity)
                 ? entityManager.GetComponentData<BuildingNeglect>(storeEntity).news : BuildingFate.None;
             ApplyNews(panel, news);
+            ApplyStorePower(panel, entityManager, storeEntity);
             PlacePanel(panel.root, anchor, mainCamera);
         }
         storeEntities.Dispose();
         return shownCount;
+    }
+
+    private int UpdateGeneratorPanels(EntityManager entityManager, Camera mainCamera, float3 playerPosition)
+    {
+        float rangeSquared = ConstGameData.Feedback.SMELTER_PANEL_RANGE_METRES * ConstGameData.Feedback.SMELTER_PANEL_RANGE_METRES;
+        int shownCount = 0;
+        NativeArray<Entity> generatorEntities = generatorQuery.ToEntityArray(Allocator.Temp);
+        for (int generatorIndex = 0; generatorIndex < generatorEntities.Length; generatorIndex++)
+        {
+            Entity generatorEntity = generatorEntities[generatorIndex];
+            if (!EntityWorldPosition.TryGet(entityManager, generatorEntity, out float3 generatorPosition)
+                || math.distancesq(generatorPosition, playerPosition) > rangeSquared)
+                continue;
+            PowerNode node = entityManager.GetComponentData<PowerNode>(generatorEntity);
+            Vector3 anchor = (Vector3)generatorPosition + Vector3.up * (node.wireAttachOffset.y + 0.3f);
+            if (mainCamera.WorldToViewportPoint(anchor).z <= 0f)
+                continue;
+
+            StorePanel panel = GetStorePanel(generatorPanels, shownCount);
+            shownCount++;
+            ApplyGenerator(panel, entityManager, generatorEntity, in node);
+            PlacePanel(panel.root, anchor, mainCamera);
+        }
+        generatorEntities.Dispose();
+        return shownCount;
+    }
+
+    private static void ApplyGenerator(StorePanel panel, EntityManager entityManager, Entity generatorEntity, in PowerNode node)
+    {
+        PowerGenerator generator = entityManager.GetComponentData<PowerGenerator>(generatorEntity);
+        bool burnsWood = entityManager.HasComponent<GeneratorFuel>(generatorEntity);
+        GeneratorFuel fuel = burnsWood ? entityManager.GetComponentData<GeneratorFuel>(generatorEntity) : default;
+        bool hasWorker = fuel.worker != Entity.Null;
+        int signature = System.HashCode.Combine((int)generator.kind, (int)math.round(generator.currentPerMinute * 2f), fuel.woodInHopper,
+            fuel.burnSecondsLeft > 0f, fuel.isSwitchedOff, hasWorker, node.wireCount, GridSignature(in node));
+        if (panel.shownPower == signature)
+            return;
+        panel.shownPower = signature;
+
+        string state = PowerFeedbackRules.GeneratorState(in generator, in fuel, node.wireCount, out bool isWorking);
+        panel.titleLabel.text = PowerFeedbackRules.GeneratorName(generator.kind) + " \u00B7 " + state;
+        panel.titleLabel.style.color = isWorking ? AmberColor : AlertColor;
+        panel.amountLabel.style.display = burnsWood ? DisplayStyle.Flex : DisplayStyle.None;
+        panel.amountLabel.text = "Wood " + fuel.woodInHopper + "/" + ConstGameData.Power.WOOD_GENERATOR_HOPPER_CAP
+            + (hasWorker ? " \u00B7 Zombie assigned" : " \u00B7 No zombie assigned");
+        ShowPowerLine(panel.powerLabel, node.wireCount > 0 ? PowerFeedbackRules.GridLine(in node) : string.Empty, true);
+    }
+
+    private static int GridSignature(in PowerNode node)
+    {
+        return (int)math.round(node.gridMakesPerMinute) * 1000 + (int)math.round(node.gridWantsPerMinute);
+    }
+
+    // A battery says what its wires do, a cooler whether its bodies keep. Other stores need no electricity.
+    private static void ApplyStorePower(StorePanel panel, EntityManager entityManager, Entity storeEntity)
+    {
+        bool isOnTheGrid = entityManager.HasComponent<PowerNode>(storeEntity);
+        bool isCooler = isOnTheGrid && entityManager.HasComponent<BodyCooler>(storeEntity) && entityManager.HasComponent<PowerConsumer>(storeEntity);
+        PowerNode node = isOnTheGrid ? entityManager.GetComponentData<PowerNode>(storeEntity) : default;
+        PowerConsumer consumer = isCooler ? entityManager.GetComponentData<PowerConsumer>(storeEntity) : default;
+        BodyCooler cooler = isCooler ? entityManager.GetComponentData<BodyCooler>(storeEntity) : default;
+        int signature = System.HashCode.Combine(isOnTheGrid, isCooler, node.wireCount, GridSignature(in node), consumer.isPowered, consumer.wantsPower,
+            (int)cooler.warmSeconds);
+        if (panel.shownPower == signature)
+            return;
+        panel.shownPower = signature;
+
+        bool isFine = true;
+        string line = string.Empty;
+        if (isCooler) line = PowerFeedbackRules.CoolerLine(in consumer, in cooler, node.wireCount, out isFine);
+        else if (isOnTheGrid) line = node.wireCount > 0 ? PowerFeedbackRules.GridLine(in node) : "Not wired";
+        ShowPowerLine(panel.powerLabel, line, isFine);
+    }
+
+    private static void ShowPowerLine(Label powerLabel, string line, bool isFine)
+    {
+        powerLabel.text = line;
+        powerLabel.style.color = isFine ? SecondaryTextColor : AlertColor;
+        powerLabel.style.display = line.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
     }
 
     private int UpdateRuinPanels(EntityManager entityManager, Camera mainCamera, float3 playerPosition)
@@ -210,6 +302,7 @@ public class SmelterStatusPresenter : MonoBehaviour
         panel.shownCapacity = capacity;
         bool isFull = amount >= capacity;
         string storeName = storedType == ResourceType.Electricity ? "Battery"
+            : storedType == ResourceType.Corpse ? "Body cooler"
             : (storedType == ResourceType.ScrapMetal ? "Scrap" : storedType.ToString()) + " store";
         panel.titleLabel.text = storeName + (isFull ? " · Full" : "");
         panel.titleLabel.style.color = isFull ? AlertColor : AmberColor;
@@ -225,11 +318,14 @@ public class SmelterStatusPresenter : MonoBehaviour
                 root = CreatePanelRoot(),
                 titleLabel = CreateLabel(15f, Color.white, true),
                 amountLabel = CreateLabel(13f, SecondaryTextColor, false),
-                newsLabel = CreateLabel(13f, AlertColor, false)
+                newsLabel = CreateLabel(13f, AlertColor, false),
+                powerLabel = CreateLabel(13f, SecondaryTextColor, false)
             };
+            panel.powerLabel.style.display = DisplayStyle.None;
             panel.newsLabel.style.display = DisplayStyle.None;
             panel.root.Add(panel.titleLabel);
             panel.root.Add(panel.amountLabel);
+            panel.root.Add(panel.powerLabel);
             panel.root.Add(panel.newsLabel);
             layer.Add(panel.root);
             panelPool.Add(panel);
@@ -273,6 +369,8 @@ public class SmelterStatusPresenter : MonoBehaviour
             shownCount++;
 
             ApplyContent(panel, smelter, outputPile.remaining);
+            if (entityManager.HasComponent<PowerConsumer>(smelterEntity) && entityManager.HasComponent<PowerNode>(smelterEntity))
+                ApplySmelterPower(panel, entityManager.GetComponentData<PowerConsumer>(smelterEntity), entityManager.GetComponentData<PowerNode>(smelterEntity).wireCount);
             PlacePanel(panel.root, anchor, mainCamera);
         }
         smelterEntities.Dispose();
@@ -322,6 +420,16 @@ public class SmelterStatusPresenter : MonoBehaviour
         }
     }
 
+    private static void ApplySmelterPower(SmelterPanel panel, PowerConsumer consumer, int wireCount)
+    {
+        int signature = System.HashCode.Combine(consumer.isPowered, consumer.wantsPower, wireCount);
+        if (panel.shownPower == signature)
+            return;
+        panel.shownPower = signature;
+        string line = PowerFeedbackRules.SmelterLine(in consumer, wireCount, out bool isFine);
+        ShowPowerLine(panel.powerLabel, line, isFine);
+    }
+
     private SmelterPanel GetPanel(int index)
     {
         while (panels.Count <= index)
@@ -357,6 +465,8 @@ public class SmelterStatusPresenter : MonoBehaviour
         panel.hopperLabel = CreateLabel(13f, SecondaryTextColor, false);
         panel.scrapLabel = CreateLabel(13f, SecondaryTextColor, false);
         panel.workerLabel = CreateLabel(13f, SecondaryTextColor, false);
+        panel.powerLabel = CreateLabel(13f, SecondaryTextColor, false);
+        panel.powerLabel.style.display = DisplayStyle.None;
 
         panel.progressTrack = new VisualElement();
         panel.progressTrack.pickingMode = PickingMode.Ignore;
@@ -376,6 +486,7 @@ public class SmelterStatusPresenter : MonoBehaviour
         panel.root.Add(panel.hopperLabel);
         panel.root.Add(panel.scrapLabel);
         panel.root.Add(panel.workerLabel);
+        panel.root.Add(panel.powerLabel);
         panel.root.Add(panel.progressTrack);
         layer.Add(panel.root);
         return panel;

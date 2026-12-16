@@ -24,6 +24,7 @@ public sealed class PlaceableBuildingArtTests
         BuildingLibrarySO library = AssetDatabase.LoadAssetAtPath<BuildingLibrarySO>(BuildingLibraryPath);
         foreach (BuildingDefinitionSO definition in library.definitions)
         {
+            if (definition.placement == BuildingPlacementRule.Wire) continue; // the wiring tool: nothing stands there
             prefabs.Add(definition.prefab);
         }
 

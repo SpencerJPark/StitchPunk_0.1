@@ -298,6 +298,53 @@ namespace StitchPunk.Tests.PlayMode
             return store;
         }
 
+        // CampPower_System.md CP-D2
+        [Test]
+        public void TheGeneratorsZombie_RefillsItFromStorage_AndLosesNothingWhenPulledOff()
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            Entity generator = entityManager.CreateEntity(typeof(GeneratorFuel), typeof(PowerGenerator), typeof(LocalTransform));
+            entityManager.SetComponentData(generator, LocalTransform.FromPosition(SmelterPosition));
+            entityManager.SetComponentData(generator, new GeneratorFuel { woodInHopper = ConstGameData.Power.GENERATOR_REFILL_AT_WOOD_LEFT + 1 });
+            SetStorage(0, 50);
+            Entity minion = CreateMinion(BesideTheSmelter);
+            NativeArray<Entity> single = new NativeArray<Entity>(new[] { minion }, Allocator.Temp);
+            Assert.IsTrue(GatherOrderWriter.AssignGeneratorWorker(entityManager, single, player, generator));
+            single.Dispose();
+
+            RunGeneratorWorkSystem();
+            Assert.AreEqual(GatherPhase.TendingGenerator, OrderOf(minion).phase, "Still enough wood in it");
+
+            GeneratorFuel fuel = entityManager.GetComponentData<GeneratorFuel>(generator);
+            fuel.woodInHopper = 1;
+            entityManager.SetComponentData(generator, fuel);
+            RunGeneratorWorkSystem();
+            RunGeneratorWorkSystem();
+            AssertWalksTo(minion, float3.zero);
+
+            MoveTo(minion, float3.zero);
+            RunGeneratorWorkSystem();
+            Assert.AreEqual(-ConstGameData.Power.GENERATOR_WORKER_LOAD, QueuedChange(ResourceType.Wood));
+            MoveTo(minion, BesideTheSmelter);
+            RunGeneratorWorkSystem();
+            Assert.AreEqual(1 + ConstGameData.Power.GENERATOR_WORKER_LOAD, entityManager.GetComponentData<GeneratorFuel>(generator).woodInHopper);
+
+            fuel = entityManager.GetComponentData<GeneratorFuel>(generator);
+            fuel.woodWithWorker = 3;
+            entityManager.SetComponentData(generator, fuel);
+            GatherOrderWriter.EndGather(entityManager, minion);
+            RunGeneratorWorkSystem();
+            fuel = entityManager.GetComponentData<GeneratorFuel>(generator);
+            Assert.AreEqual(Entity.Null, fuel.worker);
+            Assert.AreEqual(4 + ConstGameData.Power.GENERATOR_WORKER_LOAD, fuel.woodInHopper);
+        }
+
+        private void RunGeneratorWorkSystem()
+        {
+            testWorld.GetOrCreateSystem<MinionGeneratorWorkSystem>().Update(testWorld.Unmanaged);
+            testWorld.EntityManager.CompleteAllTrackedJobs();
+        }
+
         private void Assign(Entity minion, Entity smelter)
         {
             NativeArray<Entity> single = new NativeArray<Entity>(new[] { minion }, Allocator.Temp);

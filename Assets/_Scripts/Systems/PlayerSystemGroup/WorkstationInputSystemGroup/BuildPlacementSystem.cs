@@ -57,7 +57,7 @@ public partial struct BuildPlacementSystem : ISystem
 
         if (!IsFootprintFree(ref state, playerEntity, preview, ref library, ref definition))
         {
-            CommandFeedback.Post("Can't build there");
+            CommandFeedback.Post(definition.placement == BuildingPlacementRule.BesideRiver ? $"{displayName}: must stand at a river's edge" : "Can't build there");
             return false;
         }
 
@@ -128,19 +128,25 @@ public partial struct BuildPlacementSystem : ISystem
         NativeList<int2> footprint = new NativeList<int2>(16, Allocator.Temp);
         BuildGridMath.FootprintCells(preview.originCell, definition.footprintCells, preview.rotationQuarterTurns, footprint);
 
+        NativeList<RiverSegment> riverSegments = new NativeList<RiverSegment>(64, Allocator.Temp);
+        foreach (DynamicBuffer<RiverSegment> river in SystemAPI.Query<DynamicBuffer<RiverSegment>>()) riverSegments.AddRange(river.AsNativeArray());
+        int2 rotatedSize = BuildGridMath.RotatedFootprintSize(definition.footprintCells, preview.rotationQuarterTurns);
+
         bool allFree = true;
         for (int cellIndex = 0; cellIndex < footprint.Length; cellIndex++)
         {
             BuildCellState cellState = BuildCellValidation.EvaluateCell(
                 footprint[cellIndex], zoneCentre, occupied, hasPhysicsWorld, collisionWorld,
                 groundFilter, obstructionFilter, out float groundHeight);
-            if (cellState != BuildCellState.Free)
+            if (cellState != BuildCellState.Free
+                || !RiverRules.CellFits(riverSegments.AsArray(), footprint[cellIndex], preview.originCell, rotatedSize, definition.placement))
             {
                 allFree = false;
                 break;
             }
         }
 
+        riverSegments.Dispose();
         footprint.Dispose();
         occupied.Dispose();
         placed.Dispose();

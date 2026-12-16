@@ -75,6 +75,13 @@ public partial struct PlayerHarvestSystem : ISystem
                 continue;
             }
 
+            if (SystemAPI.HasComponent<GeneratorFuel>(nodeEntity))
+            {
+                if (!TendGenerator(ref state, playerEntity, holder, nodeEntity, ref timer)) playerHarvestEnabled.ValueRW = false;
+                harvest.ValueRW.timer = timer;
+                continue;
+            }
+
             DynamicBuffer<ResourceChangeRequest> requests = SystemAPI.GetBuffer<ResourceChangeRequest>(holder);
             ResourceNode node = SystemAPI.GetComponent<ResourceNode>(nodeEntity);
             bool isSmelter = SystemAPI.HasComponent<Smelter>(nodeEntity);
@@ -188,11 +195,40 @@ public partial struct PlayerHarvestSystem : ISystem
         nodesToDestroy.Dispose();
     }
 
-    // A smelter or store always is; any other node needs something left (a keyed stump sits at 0 until it regrows).
+    // Loads a wood a tick while E is held; with Sneak held it switches the generator off or on once. False = nothing more to do here.
+    private bool TendGenerator(ref SystemState state, Entity playerEntity, Entity holder, Entity generatorEntity, ref float timer)
+    {
+        GeneratorFuel fuel = SystemAPI.GetComponent<GeneratorFuel>(generatorEntity);
+        if (SystemAPI.GetComponent<InteractHeldPlayerInput>(playerEntity).putAwayHeld)
+        {
+            fuel.isSwitchedOff = !fuel.isSwitchedOff;
+            SystemAPI.SetComponent(generatorEntity, fuel);
+            CommandFeedback.Post(fuel.isSwitchedOff ? "Generator switched off" : "Generator switched on");
+            return false;
+        }
+
+        if (timer < ConstGameData.Gathering.SMELTER_TEND_TICK_SECONDS) return true;
+        timer -= ConstGameData.Gathering.SMELTER_TEND_TICK_SECONDS;
+        DynamicBuffer<ResourceStack> stack = SystemAPI.GetBuffer<ResourceStack>(holder);
+        bool hopperIsFull = fuel.woodInHopper >= ConstGameData.Power.WOOD_GENERATOR_HOPPER_CAP;
+        if (hopperIsFull || ResourceLedger.Get(in stack, ResourceType.Wood) < 1)
+        {
+            CommandFeedback.Post(hopperIsFull ? "Generator is full of wood" : "Need wood");
+            return false;
+        }
+
+        DynamicBuffer<ResourceChangeRequest> requests = SystemAPI.GetBuffer<ResourceChangeRequest>(holder);
+        ResourceLedger.QueueAdd(ref requests, ResourceType.Wood, -1);
+        fuel.woodInHopper += 1;
+        SystemAPI.SetComponent(generatorEntity, fuel);
+        return true;
+    }
+
+    // A smelter, store or wood generator always is; any other node needs something left (a keyed stump sits at 0 until it regrows).
     private bool IsSomethingToHoldInteractOn(ref SystemState state, Entity nodeEntity)
     {
         if (!SystemAPI.Exists(nodeEntity) || SystemAPI.HasComponent<CampLootLocked>(nodeEntity)) return false;
-        if (SystemAPI.HasComponent<CampStore>(nodeEntity)) return true;
+        if (SystemAPI.HasComponent<CampStore>(nodeEntity) || SystemAPI.HasComponent<GeneratorFuel>(nodeEntity)) return true;
         if (!SystemAPI.HasComponent<ResourceNode>(nodeEntity)) return false;
         return SystemAPI.HasComponent<Smelter>(nodeEntity) || SystemAPI.GetComponent<ResourceNode>(nodeEntity).remaining > 0;
     }

@@ -126,6 +126,12 @@ public class InteractPromptPresenter : MonoBehaviour
             return PlaceBoxAbove(position, StoreLabelHeight);
         }
 
+        if (entityManager.HasComponent<GeneratorFuel>(targetEntity))
+        {
+            ShowGeneratorPrompt(entityManager, targetEntity);
+            return PlaceBoxAbove(position, StoreLabelHeight);
+        }
+
         bool isSmelter = entityManager.HasComponent<Smelter>(targetEntity);
         bool isNode = entityManager.HasComponent<ResourceNode>(targetEntity);
         if (!isSmelter && !isNode)
@@ -248,6 +254,21 @@ public class InteractPromptPresenter : MonoBehaviour
                 detailLabel.text = ShopTalkLines.WhyNobodyServes(timeOfDay01, counter.opensAtHour, counter.closesAtHour);
                 break;
         }
+    }
+
+    private void ShowGeneratorPrompt(EntityManager entityManager, Entity generatorEntity)
+    {
+        GeneratorFuel fuel = entityManager.GetComponentData<GeneratorFuel>(generatorEntity);
+        Vector4 generatorNumbers = new Vector4(fuel.woodInHopper, fuel.isSwitchedOff ? 1f : 0f, 0f, 0f);
+        if (generatorEntity != lastTargetEntity || generatorNumbers != lastStoreNumbers)
+        {
+            lastTargetEntity = generatorEntity;
+            lastStoreNumbers = generatorNumbers;
+            verbLabel.text = "[E] Load wood \u00B7 [Shift+E] Switch " + (fuel.isSwitchedOff ? "on" : "off");
+            detailLabel.style.display = DisplayStyle.Flex;
+            detailLabel.text = fuel.woodInHopper + "/" + ConstGameData.Power.WOOD_GENERATOR_HOPPER_CAP + " wood";
+        }
+        ShowProgress(false, 0f);
     }
 
     // At a store (OS-D37): both amounts, since what fits in the caravan is the choice being made. The bar is how full the caravan is.

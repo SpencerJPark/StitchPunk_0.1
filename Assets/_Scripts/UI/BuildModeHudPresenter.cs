@@ -78,8 +78,16 @@ public class BuildModeHudPresenter : MonoBehaviour
                 }
                 if (libraryQuery.TryGetSingleton(out BuildingLibrary buildingLibrary))
                     library = buildingLibrary.library;
+                if (library.IsCreated && library.Value.definitions.Length > 0)
+                    definitionIndex = BuildGridMath.WrapDefinitionIndex(definitionIndex, library.Value.definitions.Length);
                 shortfallText = ShortfallText(entityManager, playerEntity, library, definitionIndex);
                 takeDownText = TakeDownText(entityManager, playerEntity, library);
+                if (entityManager.HasComponent<PlayerWireTool>(playerEntity))
+                {
+                    PlayerWireTool wireTool = entityManager.GetComponentData<PlayerWireTool>(playerEntity);
+                    bool isTakingDown = entityManager.GetComponentData<BuildPreview>(playerEntity).takeDownHeldSeconds > 0f;
+                    if (wireTool.isActive && !isTakingDown) takeDownText = PowerFeedbackRules.WireToolLine(in wireTool);
+                }
             }
         }
 

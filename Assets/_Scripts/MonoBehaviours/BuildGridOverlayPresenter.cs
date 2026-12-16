@@ -42,7 +42,7 @@ public class BuildGridOverlayPresenter : MonoBehaviour
         GetComponent<MeshFilter>().sharedMesh = overlayMesh;
 
         meshRenderer = GetComponent<MeshRenderer>();
-        meshRenderer.sharedMaterial = overlayMaterial != null ? overlayMaterial : CreateFallbackMaterial();
+        meshRenderer.sharedMaterial = overlayMaterial != null ? overlayMaterial : OverlayMaterials.CreateVertexColoured();
         meshRenderer.enabled = false;
     }
 
@@ -310,25 +310,5 @@ public class BuildGridOverlayPresenter : MonoBehaviour
     {
         colour.a = Mathf.Max(colour.a, minimumAlpha);
         return colour;
-    }
-
-    private static Material CreateFallbackMaterial()
-    {
-        Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        if (shader == null)
-            return new Material(Shader.Find("Sprites/Default"));
-
-        Material material = new Material(shader);
-        material.SetFloat("_Surface", 1f);
-        material.SetFloat("_Blend", 0f);
-        // Setting _Surface alone leaves the opaque blend state: the cells drew solid white (2026-12-15 play check).
-        material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-        material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-        material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-        material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
-        material.SetFloat("_ZWrite", 0f);
-        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        material.renderQueue = (int)RenderQueue.Transparent;
-        return material;
     }
 }

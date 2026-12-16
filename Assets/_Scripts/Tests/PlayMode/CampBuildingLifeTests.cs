@@ -203,10 +203,16 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         [Test]
-        public void TheFurnace_ChargesTheBatteryOnceTheCaravanIsFull()
+        public void TheFurnace_ChargesTheBatteryWiredToTheCaravan_OnceTheCaravanIsFull()
         {
             CreateFurnace();
+            Entity looseBattery = CreateStore(new int2(5, 0), ResourceType.Electricity, 0, 100);
             Entity battery = CreateStore(new int2(3, 0), ResourceType.Electricity, 0, 100);
+            entityManager.AddComponentData(looseBattery, new PowerStorage());
+            entityManager.AddComponentData(looseBattery, new PowerNode { gridNumber = 7 });
+            entityManager.AddComponentData(battery, new PowerStorage());
+            entityManager.AddComponentData(battery, new PowerNode { wireCount = 1, gridNumber = 7 });
+            entityManager.AddComponentData(caravan, new PowerNode { wireCount = 1, gridNumber = 7 });
             SetStock(caravan, ResourceType.Wood, 5);
             SetStock(caravan, ResourceType.Electricity, 99);
 
@@ -215,6 +221,7 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(-1, Queued(caravan, ResourceType.Wood));
             Assert.AreEqual(1, Queued(caravan, ResourceType.Electricity));
             Assert.AreEqual(1, Queued(battery, ResourceType.Electricity));
+            Assert.AreEqual(0, Queued(looseBattery, ResourceType.Electricity));
         }
 
         [Test]

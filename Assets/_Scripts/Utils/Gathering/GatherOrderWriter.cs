@@ -94,19 +94,7 @@ public static class GatherOrderWriter
     // A worker already there is sent off the job; its load goes back first.
     public static bool AssignSmelterWorker(EntityManager entityManager, NativeArray<Entity> minions, Entity playerEntity, Entity smelterEntity)
     {
-        float3 smelterPosition = entityManager.GetComponentData<LocalTransform>(smelterEntity).Position;
-        Entity nearestMinion = Entity.Null;
-        float nearestDistanceSquared = float.MaxValue;
-        for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
-        {
-            Entity candidate = minions[minionIndex];
-            if (!entityManager.HasComponent<MinionGatherOrder>(candidate) || !entityManager.HasComponent<LocalTransform>(candidate)) continue;
-            if (entityManager.HasComponent<Dead>(candidate) && entityManager.IsComponentEnabled<Dead>(candidate)) continue;
-            float distanceSquared = math.distancesq(smelterPosition, entityManager.GetComponentData<LocalTransform>(candidate).Position);
-            if (distanceSquared >= nearestDistanceSquared) continue;
-            nearestDistanceSquared = distanceSquared;
-            nearestMinion = candidate;
-        }
+        Entity nearestMinion = FindNearestThatCanWork(entityManager, minions, smelterEntity);
         if (nearestMinion == Entity.Null || !StartGather(entityManager, nearestMinion, playerEntity, smelterEntity)) return false;
 
         MinionGatherOrder workOrder = entityManager.GetComponentData<MinionGatherOrder>(nearestMinion);
@@ -117,10 +105,7 @@ public static class GatherOrderWriter
         if (smelter.worker == nearestMinion) return true;
         if (smelter.worker != Entity.Null)
         {
-            // Only if it is still on this job: it may have had a newer order this frame.
-            if (entityManager.Exists(smelter.worker) && entityManager.HasComponent<MinionGatherOrder>(smelter.worker)
-                && entityManager.GetComponentData<MinionGatherOrder>(smelter.worker).node == smelterEntity)
-                EndGather(entityManager, smelter.worker);
+            SendOffTheJob(entityManager, smelter.worker, smelterEntity);
             ResourceNode outputPile = entityManager.GetComponentData<ResourceNode>(smelterEntity);
             SmelterWorkRules.ReleaseWorker(ref smelter, ref outputPile);
             entityManager.SetComponentData(smelterEntity, outputPile);
@@ -128,5 +113,54 @@ public static class GatherOrderWriter
         smelter.worker = nearestMinion;
         entityManager.SetComponentData(smelterEntity, smelter);
         return true;
+    }
+
+    // One zombie keeps a wood generator fed (CampPower_System.md), chosen and replaced as at a smelter.
+    public static bool AssignGeneratorWorker(EntityManager entityManager, NativeArray<Entity> minions, Entity playerEntity, Entity generatorEntity)
+    {
+        Entity nearestMinion = FindNearestThatCanWork(entityManager, minions, generatorEntity);
+        if (nearestMinion == Entity.Null || !StartGather(entityManager, nearestMinion, playerEntity, generatorEntity)) return false;
+
+        MinionGatherOrder workOrder = entityManager.GetComponentData<MinionGatherOrder>(nearestMinion);
+        workOrder.phase = GatherPhase.TendingGenerator;
+        workOrder.resourceType = ResourceType.Wood;
+        entityManager.SetComponentData(nearestMinion, workOrder);
+
+        GeneratorFuel fuel = entityManager.GetComponentData<GeneratorFuel>(generatorEntity);
+        if (fuel.worker == nearestMinion) return true;
+        if (fuel.worker != Entity.Null)
+        {
+            SendOffTheJob(entityManager, fuel.worker, generatorEntity);
+            PowerRules.ReleaseGeneratorWorker(ref fuel);
+        }
+        fuel.worker = nearestMinion;
+        entityManager.SetComponentData(generatorEntity, fuel);
+        return true;
+    }
+
+    // Only if it is still on this job: it may have had a newer order this frame.
+    private static void SendOffTheJob(EntityManager entityManager, Entity worker, Entity buildingEntity)
+    {
+        if (entityManager.Exists(worker) && entityManager.HasComponent<MinionGatherOrder>(worker)
+            && entityManager.GetComponentData<MinionGatherOrder>(worker).node == buildingEntity)
+            EndGather(entityManager, worker);
+    }
+
+    private static Entity FindNearestThatCanWork(EntityManager entityManager, NativeArray<Entity> minions, Entity buildingEntity)
+    {
+        float3 buildingPosition = entityManager.GetComponentData<LocalTransform>(buildingEntity).Position;
+        Entity nearestMinion = Entity.Null;
+        float nearestDistanceSquared = float.MaxValue;
+        for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
+        {
+            Entity candidate = minions[minionIndex];
+            if (!entityManager.HasComponent<MinionGatherOrder>(candidate) || !entityManager.HasComponent<LocalTransform>(candidate)) continue;
+            if (entityManager.HasComponent<Dead>(candidate) && entityManager.IsComponentEnabled<Dead>(candidate)) continue;
+            float distanceSquared = math.distancesq(buildingPosition, entityManager.GetComponentData<LocalTransform>(candidate).Position);
+            if (distanceSquared >= nearestDistanceSquared) continue;
+            nearestDistanceSquared = distanceSquared;
+            nearestMinion = candidate;
+        }
+        return nearestMinion;
     }
 }

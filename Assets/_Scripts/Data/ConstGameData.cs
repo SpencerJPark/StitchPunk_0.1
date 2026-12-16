@@ -810,7 +810,49 @@ public static class ConstGameData
         public const float OVERLAY_FOOTPRINT_MINIMUM_ALPHA = 0.85f;
     }
 
-    // LeftBehindBuildingSystem (OS-D16): what happens to a camp the player has left. Placeholders, tune in Play.
+    // Camp electricity (CampPower_System.md). Rates are electricity a minute. Placeholders, tune in Play.
+    public static class Power
+    {
+        // PowerRules, generators
+        public const float WOOD_GENERATOR_SECONDS_PER_WOOD = 15f;
+        public const int WOOD_GENERATOR_ELECTRICITY_PER_WOOD = 3; // the caravan's furnace gives 2
+        public const int WOOD_GENERATOR_HOPPER_CAP = 20;
+        public const float WATER_WHEEL_PER_MINUTE = 8f;
+        public const float WIND_TURBINE_PER_MINUTE_IN_A_STORM = 20f;
+        // Weather presets: calm 0.12, overcast 0.3, breezy 0.35, rain 0.45, storm 0.9
+        public const float WIND_TOO_WEAK_BELOW = 0.15f;
+        public const float WIND_FULL_FROM = 0.9f;
+        public const float WIND_WITHOUT_WEATHER = 0.35f;
+
+        // PowerRules, what uses it
+        public const float BODY_COOLER_PER_MINUTE = 3f;
+        public const float SMELTER_PER_MINUTE = 4f;
+        public const float POWERED_SMELTER_SPEED = 2f;
+
+        // BodyCoolerSystem
+        public const float COOLER_STAYS_COLD_SECONDS = 120f;
+        public const float COOLER_SECONDS_PER_SPOILED_BODY = 60f;
+        public const float COOLER_COOLS_DOWN_TIMES_FASTER = 4f;
+
+        // BuildWireSystem, PowerWirePresenter
+        public const float LONGEST_WIRE_METRES = 12f;
+        public const float WIRE_WIDTH_METRES = 0.07f;
+        public const float WIRE_SAG_SHARE_OF_LENGTH = 0.07f;
+        public const float WIRE_MARKER_SIZE_METRES = 0.28f;
+
+        // RiverRules: how far a water wheel's middle may stand from the water's edge, and how often a river is measured
+        public const float RIVERSIDE_NEAREST_METRES = 0.5f;
+        public const float RIVERSIDE_FARTHEST_METRES = 2.1f;
+        public const float RIVER_SAMPLE_METRES = 3f;
+
+        // GeneratorSpinSystem
+        public const float SPIN_TURNS_PER_SECOND_AT_FULL = 0.5f;
+
+        // MinionGeneratorWorkSystem
+        public const int GENERATOR_WORKER_LOAD = 6;
+        public const int GENERATOR_REFILL_AT_WOOD_LEFT = 4;
+    }
+
     // Animals outside the game loop (Wildlife_System.md)
     public static class Wildlife
     {
@@ -943,6 +985,7 @@ public static class ConstGameData
         public const float PREDATOR_REST_TILT_RADIANS = 0.05f;       // small: the hind paws leave the ground by twice the lift
     }
 
+    // LeftBehindBuildingSystem (OS-D16): what happens to a camp the player has left. Placeholders, tune in Play.
     public static class LeftBehind
     {
         // Closer than this to the player or their caravan and nothing happens. Far enough out that it is never seen happening.

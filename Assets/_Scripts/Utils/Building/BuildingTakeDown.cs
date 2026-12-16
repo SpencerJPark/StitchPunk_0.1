@@ -26,6 +26,11 @@ public static class BuildingTakeDown
             for (int rowIndex = 0; rowIndex < storedRows.Length; rowIndex++)
                 Add(returnsOut, storedRows[rowIndex].resourceType, storedRows[rowIndex].amount);
         }
+        if (entityManager.HasComponent<GeneratorFuel>(building))
+        {
+            GeneratorFuel fuel = entityManager.GetComponentData<GeneratorFuel>(building);
+            Add(returnsOut, ResourceType.Wood, fuel.woodInHopper + fuel.woodWithWorker);
+        }
         if (entityManager.HasComponent<Smelter>(building))
         {
             Smelter smelter = entityManager.GetComponentData<Smelter>(building);

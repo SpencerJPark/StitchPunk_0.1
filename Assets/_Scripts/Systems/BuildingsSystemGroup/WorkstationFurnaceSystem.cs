@@ -2,9 +2,8 @@ using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
-using Unity.Transforms;
 
-// Wood in, electricity out: into the caravan, then into the batteries at its camp (OS-D38). With nowhere to put it the fire waits.
+// Wood in, electricity out: into the caravan, then into the batteries wired to it (CampPower_System.md CP-D7). With nowhere to put it the fire waits.
 [BurstCompile]
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
 public partial struct WorkstationFurnaceSystem : ISystem
@@ -13,8 +12,8 @@ public partial struct WorkstationFurnaceSystem : ISystem
     private BufferLookup<ResourceChangeRequest> resourceChangeRequestLookup;
     private ComponentLookup<ResourceLedgerLink> resourceLedgerLinkLookup;
     private BufferLookup<StorageCapacity> storageCapacityLookup;
-    private ComponentLookup<LocalTransform> transformLookup;
-    private EntityQuery campStoreQuery;
+    private ComponentLookup<PowerNode> powerNodeLookup;
+    private EntityQuery batteryQuery;
 
     public void OnCreate(ref SystemState state)
     {
@@ -22,8 +21,8 @@ public partial struct WorkstationFurnaceSystem : ISystem
         resourceChangeRequestLookup = state.GetBufferLookup<ResourceChangeRequest>();
         resourceLedgerLinkLookup = state.GetComponentLookup<ResourceLedgerLink>(true);
         storageCapacityLookup = state.GetBufferLookup<StorageCapacity>(true);
-        transformLookup = state.GetComponentLookup<LocalTransform>(true);
-        campStoreQuery = CampStorage.BuildStoreQuery(ref state);
+        powerNodeLookup = state.GetComponentLookup<PowerNode>(true);
+        batteryQuery = SystemAPI.QueryBuilder().WithAll<PowerStorage, PowerNode>().Build();
     }
 
     [BurstCompile]
@@ -33,7 +32,7 @@ public partial struct WorkstationFurnaceSystem : ISystem
         resourceChangeRequestLookup.Update(ref state);
         resourceLedgerLinkLookup.Update(ref state);
         storageCapacityLookup.Update(ref state);
-        transformLookup.Update(ref state);
+        powerNodeLookup.Update(ref state);
         float deltaTime = SystemAPI.Time.DeltaTime;
 
         // The requests are usually disabled, so the query must ignore enabled state; the bits are checked by hand.
@@ -105,19 +104,18 @@ public partial struct WorkstationFurnaceSystem : ISystem
         batteryRoom = 0;
         caravanRoom = RoomFor(ledgerHolder);
         if (caravanRoom >= ConstGameData.Building.BATTERY_CHARGES_WHEN_CARAVAN_ROOM_BELOW
-            || !transformLookup.TryGetComponent(ledgerHolder, out LocalTransform caravanTransform)) return caravanRoom;
+            || !powerNodeLookup.TryGetComponent(ledgerHolder, out PowerNode caravanNode) || caravanNode.wireCount == 0) return caravanRoom;
 
-        NativeArray<Entity> storeEntities = campStoreQuery.ToEntityArray(Allocator.Temp);
-        NativeArray<CampStore> campStores = campStoreQuery.ToComponentDataArray<CampStore>(Allocator.Temp);
-        for (int storeIndex = 0; storeIndex < storeEntities.Length && batteryRoom <= 0; storeIndex++)
+        NativeArray<Entity> batteryEntities = batteryQuery.ToEntityArray(Allocator.Temp);
+        for (int batteryIndex = 0; batteryIndex < batteryEntities.Length && batteryRoom <= 0; batteryIndex++)
         {
-            if (campStores[storeIndex].resourceType != ResourceType.Electricity) continue;
-            if (!CampStorage.IsInCamp(caravanTransform.Position, transformLookup[storeEntities[storeIndex]].Position)) continue;
-            batteryRoom = RoomFor(storeEntities[storeIndex]);
-            battery     = storeEntities[storeIndex];
+            Entity candidate = batteryEntities[batteryIndex];
+            PowerNode candidateNode = powerNodeLookup[candidate];
+            if (candidate == ledgerHolder || candidateNode.wireCount == 0 || candidateNode.gridNumber != caravanNode.gridNumber) continue;
+            batteryRoom = RoomFor(candidate);
+            battery     = candidate;
         }
-        storeEntities.Dispose();
-        campStores.Dispose();
+        batteryEntities.Dispose();
         return caravanRoom + batteryRoom;
     }
 

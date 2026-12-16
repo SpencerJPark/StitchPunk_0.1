@@ -3,7 +3,7 @@ using Unity.Entities;
 using Unity.Mathematics;
 
 // List-indexed by definitionIndex (slot == position in BuildingLibrarySO.definitions), unlike the enum-indexed libraries.
-[BakingVersion("stitchpunk", 1)]
+[BakingVersion("stitchpunk", 2)]
 [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
 [UpdateInGroup(typeof(PostBakingSystemGroup))]
 public partial struct BuildingLibraryBakingSystem : ISystem
@@ -42,6 +42,8 @@ public partial struct BuildingLibraryBakingSystem : ISystem
                 definitionsBuilder[slot].footprintCells = new int2(
                     math.max(1, definition.footprintCells.x),
                     math.max(1, definition.footprintCells.y));
+
+                definitionsBuilder[slot].placement = definition.placement;
 
                 int costLineCount = definition.cost != null ? definition.cost.Length : 0;
                 BlobBuilderArray<BuildingCostBlob> costBuilder =

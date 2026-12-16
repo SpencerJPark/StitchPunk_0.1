@@ -55,6 +55,13 @@ public partial struct BuildModeControlSystem : ISystem
                 continue;
             }
 
+            // The first press lets go of a wire that is being strung; the next one leaves.
+            if (exitRequested && SystemAPI.HasComponent<PlayerWireTool>(playerEntity) && SystemAPI.GetComponent<PlayerWireTool>(playerEntity).startNode != Entity.Null)
+            {
+                SystemAPI.SetComponent(playerEntity, new PlayerWireTool());
+                exitRequested = false;
+            }
+
             Entity enteredFromSeat = buildMode.ValueRO.enteredFromSeat;
             bool thrownFromSeat = enteredFromSeat != Entity.Null && GetMountedWorkstation(ref state, playerEntity) == Entity.Null;
             if (!IsCaravanParked(ref state, buildMode.ValueRO.campCaravan) || exitRequested || thrownFromSeat)

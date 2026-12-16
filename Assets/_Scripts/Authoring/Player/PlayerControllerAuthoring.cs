@@ -101,7 +101,7 @@ public class PlayerControllerAuthoring : MonoBehaviour
     [Tooltip("Prefab with WorkstationAuthoring, instantiated when the player deploys (CampLoop_System.md §5).")]
     public GameObject workstationPrefab;
 
-    [BakingVersion("stitchpunk", 9)]
+    [BakingVersion("stitchpunk", 10)]
     public class Baker : Baker<PlayerControllerAuthoring> {
 
         public override void Bake(PlayerControllerAuthoring controllerAuthoring) {
@@ -441,6 +441,7 @@ public class PlayerControllerAuthoring : MonoBehaviour
             AddComponent(entity, new OnBuildExitInput());
             SetComponentEnabled<OnBuildExitInput>(entity, false);
             AddComponent(entity, new BuildPreview());
+            AddComponent(entity, new PlayerWireTool());
             AddBuffer<BuildPreviewFootprintCell>(entity);
             AddBuffer<BuildGridCornerHeight>(entity);
 

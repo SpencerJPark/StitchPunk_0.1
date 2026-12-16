@@ -26,6 +26,7 @@ public partial struct CampSoundCueSystem : ISystem
 
         state.Dependency = new FurnaceFireSoundJob().ScheduleParallel(state.Dependency);
         state.Dependency = new SmelterFireSoundJob().ScheduleParallel(state.Dependency);
+        state.Dependency = new GeneratorFireSoundJob().ScheduleParallel(state.Dependency);
 
         if (!HaveCoinsChanged(ref state)) return;
         EntityCommandBuffer soundCommandBuffer = new EntityCommandBuffer(Allocator.Temp);
@@ -67,6 +68,18 @@ public partial struct CampSoundCueSystem : ISystem
         private void Execute(in Smelter smelter, EnabledRefRW<LoopingSound> loopingSoundEnabled)
         {
             bool burns = smelter.cycleTimer > 0f;
+            if (loopingSoundEnabled.ValueRO != burns) loopingSoundEnabled.ValueRW = burns;
+        }
+    }
+
+    [BurstCompile]
+    [WithAll(typeof(GeneratorFuel))]
+    [WithOptions(EntityQueryOptions.IgnoreComponentEnabledState)]
+    private partial struct GeneratorFireSoundJob : IJobEntity
+    {
+        private void Execute(in PowerGenerator generator, EnabledRefRW<LoopingSound> loopingSoundEnabled)
+        {
+            bool burns = generator.currentPerMinute > 0f;
             if (loopingSoundEnabled.ValueRO != burns) loopingSoundEnabled.ValueRW = burns;
         }
     }

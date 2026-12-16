@@ -51,6 +51,9 @@ public static class WorldCardArtLayouts
     private const string PropFolder = "Assets/Prefabs/ResourceNodes/";
     public const string TownFolder = "Assets/Prefabs/Town/";
 
+    // PowerGeneratorAuthoring turns this child about its own z axis, so its shape is drawn round its middle.
+    public const string TurningPartName = "Turning Part";
+
     // The pile cuts cover a square this far out from their peak.
     private const float PileCutHalfWidth = 0.95f;
 
@@ -253,6 +256,8 @@ public static class WorldCardArtLayouts
         AddCard(battery, "Right terminal", "Battery/Terminal", new Vector3(0.22f, 1.2f, 0f), Vector3.zero);
         AddCard(battery, "Right terminal across", "Battery/Terminal", new Vector3(0.22f, 1.2f, 0f), new Vector3(0f, 90f, 0f));
 
+        AddPowerShapes(shapes);
+
         // Ash and rubble with the burnt beams fallen across it, low enough to walk past and wide enough for a 2 by 2 building.
         List<WorldCardPlacement> burntRuin = AddShape(shapes, "BurntRuin");
         AddPile(burntRuin, "OreTop", 0.9f, 0.8f, 0f, 0.3f);
@@ -275,6 +280,14 @@ public static class WorldCardArtLayouts
             MakePrefab(BuildingFolder + "OreStore", "Art", "OreStore", new Color32(84, 94, 115, 255), new Color32(128, 140, 160, 255), new Color32(214, 190, 110, 255)),
             MakePrefab(BuildingFolder + "ScrapStore", "Art", "ScrapStore", new Color32(158, 92, 51, 255), new Color32(186, 98, 48, 255), new Color32(140, 146, 150, 255)),
             MakePrefab(BuildingFolder + "Battery", "Art", "Battery", new Color32(44, 70, 82, 255), new Color32(176, 122, 62, 255), new Color32(120, 220, 255, 255)),
+            MakePrefab(BuildingFolder + "WoodGenerator", "Art", "WoodGenerator", new Color32(96, 88, 86, 255), new Color32(150, 104, 60, 255), new Color32(255, 140, 40, 255)),
+            MakePrefab(BuildingFolder + "WoodGenerator", TurningPartName, "Flywheel", new Color32(150, 104, 60, 255), new Color32(58, 60, 66, 255), new Color32(58, 60, 66, 255)),
+            MakePrefab(BuildingFolder + "WindTurbine", "Art", "WindTurbineMast", new Color32(118, 84, 54, 255), new Color32(160, 120, 80, 255), new Color32(84, 80, 84, 255)),
+            MakePrefab(BuildingFolder + "WindTurbine", TurningPartName, "WindTurbineBlades", new Color32(206, 192, 164, 255), new Color32(150, 104, 60, 255), new Color32(92, 92, 98, 255)),
+            MakePrefab(BuildingFolder + "WaterWheel", "Art", "WaterWheelHouse", new Color32(118, 84, 54, 255), new Color32(160, 120, 80, 255), new Color32(84, 80, 84, 255)),
+            MakePrefab(BuildingFolder + "WaterWheel", TurningPartName, "WaterWheelWheel", new Color32(134, 96, 60, 255), new Color32(96, 68, 46, 255), new Color32(84, 80, 84, 255)),
+            MakePrefab(BuildingFolder + "PowerPole", "Art", "PowerPole", new Color32(110, 78, 50, 255), new Color32(160, 120, 80, 255), new Color32(200, 224, 230, 255)),
+            MakePrefab(BuildingFolder + "BodyCooler", "Art", "BodyCooler", new Color32(150, 186, 200, 255), new Color32(70, 92, 108, 255), new Color32(120, 220, 255, 255)),
             MakePrefab(BuildingFolder + "BuildingRuin_Placeholder", "Art", "BurntRuin", new Color32(52, 46, 46, 255), new Color32(92, 86, 84, 255), new Color32(128, 62, 38, 255)),
             MakePrefab(TownFolder + "ShopStall", "Art", "ShopStall", new Color32(138, 102, 66, 255), new Color32(184, 142, 94, 255), new Color32(92, 92, 98, 255)),
             MakePrefab(TownFolder + "TownHouse", "Art", "TownHouse", new Color32(134, 108, 86, 255), new Color32(172, 144, 114, 255), new Color32(84, 80, 84, 255)),
@@ -427,6 +440,120 @@ public static class WorldCardArtLayouts
         AddFourWalls(cards, partName, "Stone/BoulderSide", "Stone/BoulderSide", 0.7f * size, 0.7f * size, 0f, leanDegrees, faceStretch, faceStretch);
         AddLid(cards, partName + " top", "Stone/BoulderTop", 0.4f * size, height, new Vector2(size, size));
         TurnAndMove(cards, firstCardIndex, new Vector3(0f, yawDegrees, 0f), foot);
+    }
+
+    private static void AddPowerShapes(List<WorldCardShape> shapes)
+    {
+        // A firebox on the left driving a dynamo cabinet on the right; the flywheel turns in front of the cabinet.
+        List<WorldCardPlacement> woodGenerator = AddShape(shapes, "WoodGenerator");
+        float fireboxLeanDegrees = Mathf.Atan2(0.075f, 1.05f) * Mathf.Rad2Deg;
+        Vector2 fireboxStretch = new Vector2(0.5f, 0.7f);
+        AddFourWalls(woodGenerator, "Firebox", "FurnaceFront/Wall", "FurnaceSide/Wall", 0.5f, 0.5f, 0f, fireboxLeanDegrees, fireboxStretch, fireboxStretch);
+        woodGenerator[1] = WithCut(woodGenerator[1], "FurnaceSide/Wall");
+        AddLid(woodGenerator, "Firebox top", "FurnaceTop/Top", 0.425f, 1.05f, new Vector2(0.5f, 0.5f));
+        Vector2 stackStretch = new Vector2(0.9f, 0.55f);
+        Vector3 stackFoot = new Vector3(0.18f, 1.05f, 0.2f);
+        AddCard(woodGenerator, "Stack 1", "FurnaceFront/Chimney", stackFoot + Vector3.back * 0.11f, new Vector3(0f, 0f, 90f), stackStretch);
+        AddCard(woodGenerator, "Stack 2", "FurnaceFront/Chimney", stackFoot + Vector3.left * 0.11f, new Vector3(0f, 90f, 90f), stackStretch);
+        AddCard(woodGenerator, "Stack 3", "FurnaceFront/Chimney", stackFoot + Vector3.forward * 0.11f, new Vector3(0f, 180f, 90f), stackStretch);
+        AddCard(woodGenerator, "Stack 4", "FurnaceFront/Chimney", stackFoot + Vector3.right * 0.11f, new Vector3(0f, 270f, 90f), stackStretch);
+        TurnAndMove(woodGenerator, 0, Vector3.zero, Vector3.left * 0.48f);
+        int firstCabinetCard = woodGenerator.Count;
+        Vector2 cabinetStretch = new Vector2(0.95f, 0.75f);
+        AddFourWalls(woodGenerator, "Cabinet", "Battery/Side", "Battery/Side", 0.4275f, 0.4275f, 0f, 0f, cabinetStretch, cabinetStretch);
+        AddLid(woodGenerator, "Cabinet top", "Battery/Top", 0.4275f, 0.9f, new Vector2(0.95f, 0.95f));
+        TurnAndMove(woodGenerator, firstCabinetCard, Vector3.zero, Vector3.right * 0.5f);
+
+        List<WorldCardPlacement> flywheel = AddShape(shapes, "Flywheel");
+        AddWheel(flywheel, "Wheel", 0.42f, 0f);
+
+        List<WorldCardPlacement> mast = AddShape(shapes, "WindTurbineMast");
+        const float MastHeight = 3.3f;
+        AddPost(mast, "Mast", Vector3.zero, MastHeight, 1f);
+        AddFourWalls(mast, "Gearbox", "Battery/Top", "Battery/Top", 0.2f, 0.3f, MastHeight - 0.2f, 0f, new Vector2(0.444f, 0.444f), new Vector2(0.667f, 0.444f));
+        AddLid(mast, "Gearbox top", "Boards/CrateTop", 0.3f, MastHeight + 0.2f, new Vector2(0.444f, 0.667f));
+        AddFourWalls(mast, "Foot", "Boards/CrateSide", "Boards/CrateSide", 0.3f, 0.3f, 0f, 0f, new Vector2(0.667f, 0.45f), new Vector2(0.667f, 0.45f));
+        AddLid(mast, "Foot top", "Boards/CrateTop", 0.3f, 0.405f, new Vector2(0.667f, 0.667f));
+
+        List<WorldCardPlacement> blades = AddShape(shapes, "WindTurbineBlades");
+        for (int bladeIndex = 0; bladeIndex < 4; bladeIndex++)
+        {
+            float bladeAngle = bladeIndex * 90f;
+            Vector3 bladeFoot = Quaternion.Euler(0f, 0f, bladeAngle) * new Vector3(0.85f, 0f, 0f);
+            AddCard(blades, "Blade " + (bladeIndex + 1), "Cart/End", bladeFoot, new Vector3(0f, 0f, bladeAngle), new Vector2(1.2f, 1.1f));
+            // The same blade seen from behind.
+            Vector3 backFoot = Quaternion.Euler(0f, 0f, bladeAngle) * new Vector3(0.85f, 0.44f, 0.02f);
+            AddCard(blades, "Blade back " + (bladeIndex + 1), "Cart/End", backFoot, new Vector3(0f, 180f, 180f - bladeAngle), new Vector2(1.2f, 1.1f));
+        }
+        AddCard(blades, "Hub", "Lumps/Gear", new Vector3(0f, -0.2f, -0.06f), Vector3.zero, new Vector2(0.5f, 0.5f));
+
+        List<WorldCardPlacement> wheelHouse = AddShape(shapes, "WaterWheelHouse");
+        AddFourWalls(wheelHouse, "House", "Boards/BinWall", "Boards/BinWall", 0.85f, 0.7f, 0f, 0f, new Vector2(0.85f, 1.7f), new Vector2(0.7f, 1.7f));
+        AddLid(wheelHouse, "House top", "Boards/CrateTop", 0.7f, 1.19f, new Vector2(1.889f, 1.556f));
+        AddFourWalls(wheelHouse, "Dynamo", "Battery/Side", "Battery/Side", 0.27f, 0.27f, 1.19f, 0f, new Vector2(0.6f, 0.4f), new Vector2(0.6f, 0.4f));
+        AddLid(wheelHouse, "Dynamo top", "Battery/Top", 0.27f, 1.67f, new Vector2(0.6f, 0.6f));
+        AddBeam(wheelHouse, "Axle", new Vector3(0f, 0.86f, -1.1f), new Vector3(0f, 90f, 0f), 0.5f);
+
+        List<WorldCardPlacement> wheel = AddShape(shapes, "WaterWheelWheel");
+        const float WheelRadius = 1.05f;
+        const float WheelHalfDepth = 0.28f;
+        AddWheel(wheel, "Rim front", WheelRadius, -WheelHalfDepth);
+        AddWheel(wheel, "Rim back", WheelRadius, WheelHalfDepth);
+        for (int paddleIndex = 0; paddleIndex < 8; paddleIndex++)
+        {
+            Quaternion outward = Quaternion.Euler(0f, 0f, paddleIndex * 45f);
+            Vector3 paddleFoot = outward * new Vector3(0f, WheelRadius - 0.35f, 0f);
+            AddCard(wheel, "Paddle " + (paddleIndex + 1), "Cart/End", paddleFoot, (outward * Quaternion.Euler(0f, 90f, 0f)).eulerAngles, new Vector2(0.6f, 1.1f));
+            AddCard(wheel, "Paddle back " + (paddleIndex + 1), "Cart/End", paddleFoot, (outward * Quaternion.Euler(0f, -90f, 0f)).eulerAngles, new Vector2(0.6f, 1.1f));
+        }
+
+        List<WorldCardPlacement> powerPole = AddShape(shapes, "PowerPole");
+        const float PoleHeight = 2.5f;
+        AddPost(powerPole, "Pole", Vector3.zero, PoleHeight, 0.7f);
+        AddBeam(powerPole, "Crossbar", new Vector3(0f, PoleHeight - 0.35f, 0f), Vector3.zero, 0.75f);
+        AddBeamEnd(powerPole, "Crossbar left end", new Vector3(0f, PoleHeight - 0.35f, 0f), Vector3.zero, -0.675f, 90f);
+        AddBeamEnd(powerPole, "Crossbar right end", new Vector3(0f, PoleHeight - 0.35f, 0f), Vector3.zero, 0.675f, -90f);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Vector3 insulatorFoot = new Vector3(side * 0.5f, PoleHeight - 0.07f, 0f);
+            AddCard(powerPole, "Insulator " + (side < 0 ? "left" : "right"), "Battery/Terminal", insulatorFoot, Vector3.zero);
+            AddCard(powerPole, "Insulator across " + (side < 0 ? "left" : "right"), "Battery/Terminal", insulatorFoot, new Vector3(0f, 90f, 0f));
+        }
+
+        // An ice chest big enough to lie down in, with the machine that keeps it cold on its lid.
+        List<WorldCardPlacement> bodyCooler = AddShape(shapes, "BodyCooler");
+        AddFourWalls(bodyCooler, "Side", "Chest/Front", "Chest/Side", 0.95f, 0.45f, 0f, 0f, new Vector2(1.9f, 1.15f), new Vector2(1.286f, 1.15f));
+        AddLid(bodyCooler, "Lid", "Chest/Top", 0.45f, 0.805f, new Vector2(1.9f, 1.286f));
+        int firstMachineCard = bodyCooler.Count;
+        AddFourWalls(bodyCooler, "Machine", "Battery/Side", "Battery/Side", 0.25f, 0.25f, 0f, 0f, new Vector2(0.556f, 0.4f), new Vector2(0.556f, 0.4f));
+        AddLid(bodyCooler, "Machine top", "Battery/Top", 0.25f, 0.48f, new Vector2(0.556f, 0.556f));
+        TurnAndMove(bodyCooler, firstMachineCard, Vector3.zero, new Vector3(0.6f, 0.805f, 0.05f));
+    }
+
+    // Round its own middle, facing both ways.
+    private static void AddWheel(List<WorldCardPlacement> cards, string partName, float radius, float depth)
+    {
+        const float DrawnRadius = 0.41f;
+        Vector2 stretch = Vector2.one * (radius / DrawnRadius);
+        AddCard(cards, partName, "Chest/Wheel", new Vector3(0f, -radius, depth - 0.01f), Vector3.zero, stretch);
+        AddCard(cards, partName + " behind", "Chest/Wheel", new Vector3(0f, -radius, depth + 0.01f), new Vector3(0f, 180f, 0f), stretch);
+    }
+
+    // Four sides of bark standing up.
+    private static void AddPost(List<WorldCardPlacement> cards, string partName, Vector3 foot, float height, float thickness)
+    {
+        const float BarkWidth = 0.28f;
+        const float BarkLength = 1.8f;
+        float halfWidth = BarkWidth * thickness * 0.5f;
+        Vector2 stretch = new Vector2(height / BarkLength, thickness);
+        for (int sideIndex = 0; sideIndex < 4; sideIndex++)
+        {
+            // The bark is drawn lying down and stands on its long edge, so the card starts half a width to the side.
+            Quaternion turn = Quaternion.Euler(0f, sideIndex * 90f, 0f);
+            Vector3 edge = turn * new Vector3(halfWidth, height * 0.5f, -halfWidth);
+            AddCard(cards, partName + " " + (sideIndex + 1), "Logs/Bark", foot + edge, (turn * Quaternion.Euler(0f, 0f, 90f)).eulerAngles, stretch);
+        }
+        AddCard(cards, partName + " top", "Logs/BeamEnd", foot + new Vector3(0f, height, -halfWidth), new Vector3(90f, 0f, 0f), Vector2.one * (BarkWidth * thickness / 0.2f));
     }
 
     private static void AddTownShapes(List<WorldCardShape> shapes)

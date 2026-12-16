@@ -69,6 +69,17 @@ public struct BuildPreview : IComponentData
     public int cornerHeightsVersion;
 }
 
+// The wire tool while it is the chosen building (BuildWireSystem). startNode = the end already clicked.
+public struct PlayerWireTool : IComponentData
+{
+    public bool isActive;
+    public Entity startNode;
+    public Entity hoveredNode;
+    public float3 pointerPosition;
+    public WireProblem problem;
+    public bool wouldRemoveWire;
+}
+
 public struct BuildPreviewFootprintCell : IBufferElementData
 {
     public int2 cell;

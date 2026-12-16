@@ -9,6 +9,10 @@ public class CaravanAuthoring : MonoBehaviour
     [Tooltip("How it drives, crashes and rides, and where the driver and horse sit per facing (CV-D18).")]
     public VehicleProfileSO profile;
 
+    [Header("Electricity (CampPower_System.md)")]
+    [Tooltip("Where a wire meets the caravan while it is parked")] public Vector3 wireAttachOffset = new Vector3(1.1f, 2.6f, 0f);
+    [Tooltip("The wire tool picks the caravan when the pointer is this close to its middle")] public float wirePickRadiusMetres = 2.5f;
+
     [Header("Points (empty = the default measured off Caravan.prefab)")]
     [Tooltip("Stand here and press E to drive. Parking puts the player back here.")]
     public Transform boardPoint;
@@ -40,7 +44,7 @@ public class CaravanAuthoring : MonoBehaviour
     public float smokeCoverDelaySeconds = 0.35f;
     public float smokeLingerSeconds = 1.5f;
 
-    [BakingVersion("stitchpunk", 8)]
+    [BakingVersion("stitchpunk", 9)]
     public class Baker : Baker<CaravanAuthoring>
     {
         public override void Bake(CaravanAuthoring authoring)
@@ -122,6 +126,12 @@ public class CaravanAuthoring : MonoBehaviour
             storageCapacities.Add(new StorageCapacity { resourceType = ResourceType.Electricity, cap = math.max(authoring.electricityStorageCap, 0) });
             storageCapacities.Add(new StorageCapacity { resourceType = CargoSpace.SHARED_LIMIT_ROW, cap = math.max(authoring.sharedCargoLimit, 1) });
             AddBuffer<ResourceChangeRequest>(entity);
+            AddComponent(entity, new PowerStorage { onlyTakes = true });
+            AddComponent(entity, new PowerNode
+            {
+                wireAttachOffset = (float3)authoring.wireAttachOffset,
+                pickRadiusMetres = authoring.wirePickRadiusMetres,
+            });
             AddComponent(entity, new ResourceShortfall());
             SetComponentEnabled<ResourceShortfall>(entity, false);
         }

@@ -447,6 +447,17 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
             return true;
         }
 
+        if (entityManager.HasComponent<GeneratorFuel>(target))
+        {
+            if (!SquadCommandManager.PlayerHasDeployedWorkstation(entityManager, playerEntity))
+                CommandFeedback.Post("Park the caravan first: the wood comes from its camp");
+            else if (GatherOrderWriter.AssignGeneratorWorker(entityManager, minions, playerEntity, target))
+                CommandFeedback.Post("Zombie assigned to the generator");
+            else
+                CommandFeedback.Post("These units cannot feed a generator");
+            return true;
+        }
+
         // A locked or empty node swallows the click so it does not fall through to attack/interact.
         if (SquadCommandManager.TryGetGatherRefusal(entityManager, target, out string gatherRefusal))
         {

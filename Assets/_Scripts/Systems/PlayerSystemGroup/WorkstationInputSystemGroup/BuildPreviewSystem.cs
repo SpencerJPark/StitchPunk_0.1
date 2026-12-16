@@ -33,6 +33,8 @@ public partial struct BuildPreviewSystem : ISystem
             BuildCellValidation.CollectOccupiedCells(placedBuildings, ref buildingLibrary.library.Value, occupiedCells);
             placedBuildings.Dispose();
         }
+        NativeList<RiverSegment> riverSegments = new NativeList<RiverSegment>(64, Allocator.Temp);
+        foreach (DynamicBuffer<RiverSegment> river in SystemAPI.Query<DynamicBuffer<RiverSegment>>()) riverSegments.AddRange(river.AsNativeArray());
 
         foreach ((
             RefRO<PlayerBuildMode> buildMode,
@@ -67,8 +69,13 @@ public partial struct BuildPreviewSystem : ISystem
 
             ref BuildingLibraryBlob library = ref buildingLibrary.library.Value;
             int selectedIndex = BuildGridMath.WrapDefinitionIndex(buildMode.ValueRO.selectedDefinitionIndex, library.definitions.Length);
+            BuildingPlacementRule placementRule = library.definitions[selectedIndex].placement;
+            if (placementRule == BuildingPlacementRule.Wire) continue; // BuildWireSystem draws its own preview
+
             int2 footprintSize = library.definitions[selectedIndex].footprintCells;
-            int quarterTurns = BuildGridMath.NormalizeQuarterTurns(buildMode.ValueRO.rotationQuarterTurns);
+            int quarterTurns = placementRule == BuildingPlacementRule.BesideRiver
+                ? RiverRules.QuarterTurnsFacingWater(riverSegments.AsArray(), groundPoint.xz)
+                : BuildGridMath.NormalizeQuarterTurns(buildMode.ValueRO.rotationQuarterTurns);
             int2 rotatedSize = BuildGridMath.RotatedFootprintSize(footprintSize, quarterTurns);
             int2 originCell = BuildGridMath.OriginCellForCursor(groundPoint, rotatedSize, ConstGameData.Building.CELL_SIZE_METRES);
             BuildGridMath.FootprintCells(originCell, footprintSize, quarterTurns, footprintCells);
@@ -82,7 +89,8 @@ public partial struct BuildPreviewSystem : ISystem
                 float groundHeight;
                 BuildCellState cellState = BuildCellValidation.EvaluateCell(footprintCells[cellIndex], zoneCentre, in occupiedCells,
                     hasPhysicsWorld, in collisionWorld, groundFilter, obstructionFilter, out groundHeight);
-                bool cellValid = cellState == BuildCellState.Free;
+                bool cellValid = cellState == BuildCellState.Free
+                    && RiverRules.CellFits(riverSegments.AsArray(), footprintCells[cellIndex], originCell, rotatedSize, placementRule);
                 isValid &= cellValid;
                 if (cellValid)
                 {
@@ -101,6 +109,7 @@ public partial struct BuildPreviewSystem : ISystem
             preview.ValueRW.hasPreview = true;
         }
 
+        riverSegments.Dispose();
         footprintCells.Dispose();
         occupiedCells.Dispose();
     }

@@ -11,7 +11,7 @@ public class CampStoreAuthoring : MonoBehaviour
     [Tooltip("Shape shown while it holds nothing. Empty: the art never changes")] public string emptyShapeName;
     [Tooltip("Shape shown while it is part full. The art's own shape is the full one")] public string partFullShapeName;
 
-    [BakingVersion("stitchpunk", 3)]
+    [BakingVersion("stitchpunk", 4)]
     public class Baker : Baker<CampStoreAuthoring>
     {
         public override void Bake(CampStoreAuthoring authoring)
@@ -22,6 +22,7 @@ public class CampStoreAuthoring : MonoBehaviour
             AddBuffer<StorageCapacity>(entity).Add(new StorageCapacity { resourceType = authoring.resourceType, cap = math.max(authoring.capacity, 1) });
             AddBuffer<ResourceChangeRequest>(entity);
             AddComponent<PlayerInteractable>(entity); // E loads the caravan from it (OS-D37)
+            if (authoring.resourceType == ResourceType.Electricity) AddComponent(entity, new PowerStorage());
             BakeFillLevels(authoring, entity);
         }
 
