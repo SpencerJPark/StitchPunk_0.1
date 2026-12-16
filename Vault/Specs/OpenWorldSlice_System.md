@@ -310,3 +310,5 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   fills the caravan then the battery; a wood store came down for 4 wood; a charged battery was refused with the reason while the caravan was full; a camp left 85 m away
   lost its crate on day 3 and its empty ore store on day 4, and its filled stores were robbed of 40% once; a move mark showed and cleared on arrival; the sixth raid
   brought 6 raiders; the fallen station dropped 33 scrap in six piles. Found by playing and fixed: piles and wreck floated 1.5 m up (`GroundProbe`).
+  After the fixes PlayMode is 463/463 in the game assembly and the fixed pieces were played again. Not played: attack and gather marks, the furnace waiting with everything
+  full, X on a gamepad. Captures `Vault/Captures/OWS3c/`.
