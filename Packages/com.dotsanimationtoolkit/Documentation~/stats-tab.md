@@ -57,6 +57,21 @@ the latest poll and "peak" is the largest value seen across those 60 polls.
   distinct textures. In the Editor this can include a CPU-readable copy of
   each texture, so the number reads higher than it would in a player build.
 
+## Draw families box
+
+One row for each shape set the world is drawing.
+
+- **Objects** — how many objects use the set, on screen or not.
+- **Padding** — the share of vertices spent on filling small shapes up to the
+  set's triangle budget. Red means more padding than art: move the big shapes
+  or the small ones to a set of their own.
+- **Draws** — draws per camera and per pass. It should be 1. Amber means some
+  objects carry different data: own colours, moving parts, part frames, a
+  layer or shadow settings. Make them match to get back to one.
+
+An object with a negative scale also draws apart from the rest. The box does
+not count that.
+
 ## Timing (ms) box
 
 Shows the toolkit's top-level system group and its four child groups —

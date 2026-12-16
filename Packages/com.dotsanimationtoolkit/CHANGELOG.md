@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Own colours** on the Shape Set Renderer: a base, second and third colour for each object, so one distance field set
   can draw a wood store and an ore store in the same draw.
 - `ShapeBaseColourProperty`, `ShapeSecondColourProperty` and `ShapeThirdColourProperty` change them from code.
+- **Draw families** on the Stats tab: draws, objects and padding for each shape set in the running world, also in the
+  snapshot. `ShapeSetDrawApi` gives the same counts to your own tools.
 
 ## [0.81.0] — Shapes on the timeline (Array Shapes AS6)
 

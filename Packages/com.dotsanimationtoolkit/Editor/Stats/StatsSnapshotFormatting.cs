@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Spencer Park. All rights reserved.
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -13,7 +14,8 @@ namespace DotsAnimationToolkit.Editor
 
         private const string UnavailableTimingText = "unavailable";
 
-        public static string ToMarkdown(in ToolkitStatsSample sample, string packageVersion, DateTime capturedAt)
+        public static string ToMarkdown(in ToolkitStatsSample sample, string packageVersion, DateTime capturedAt,
+            IReadOnlyList<ToolkitDrawFamilyRow> drawFamilies = null)
         {
             string worldDisplayName = string.IsNullOrEmpty(sample.worldName) ? NoWorldText : sample.worldName;
             string capturedAtText = capturedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
@@ -48,6 +50,13 @@ namespace DotsAnimationToolkit.Editor
             AppendRow(markdownBuilder, "Logic group", sample.worldAvailable ? (timingRowsAvailable ? FormatMilliseconds(sample.logicGroupMilliseconds) : UnavailableTimingText) : NoWorldText);
             AppendRow(markdownBuilder, "Presentation group", sample.worldAvailable ? (timingRowsAvailable ? FormatMilliseconds(sample.presentationGroupMilliseconds) : UnavailableTimingText) : NoWorldText);
             AppendRow(markdownBuilder, "Ragdoll group", sample.worldAvailable ? (timingRowsAvailable ? FormatMilliseconds(sample.ragdollGroupMilliseconds) : UnavailableTimingText) : NoWorldText);
+
+            int drawFamilyCount = drawFamilies == null ? 0 : drawFamilies.Count;
+            for (int familyIndex = 0; familyIndex < drawFamilyCount; familyIndex++)
+            {
+                ToolkitDrawFamilyRow familyRow = drawFamilies[familyIndex];
+                AppendRow(markdownBuilder, "Draw family " + familyRow.setName, ToolkitDrawFamilyReport.DescribeRow(in familyRow));
+            }
 
             return markdownBuilder.ToString();
         }

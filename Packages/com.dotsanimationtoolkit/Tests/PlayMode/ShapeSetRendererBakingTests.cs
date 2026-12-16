@@ -117,6 +117,31 @@ namespace DotsAnimationToolkit.Tests.PlayMode
         }
 
         [Test]
+        public void OneSetIsOneDraw_UntilAnObjectCarriesDifferentData()
+        {
+            ShapeSetAsset shapeSet = MakeBakedSet();
+            GameObject hut = MakeRenderer(shapeSet, "Hut").gameObject;
+            GameObject forge = MakeRenderer(shapeSet, "Forge").gameObject;
+            bakingWorld.Bake(hut, forge);
+            bakingWorld.AssertNoUnexpectedToolkitErrors();
+
+            EntityManager entityManager = bakingWorld.EntityManager;
+            List<ShapeSetDrawFamily> families = new List<ShapeSetDrawFamily>();
+            using (EntityQuery shapeQuery = ShapeSetDrawApi.CreateQuery(entityManager))
+            {
+                // Another chunk, but nothing the GPU reads: still one draw.
+                entityManager.AddComponentData(bakingWorld.GetPrimaryEntity(forge), new ActorPoseRow());
+                ShapeSetDrawApi.CollectFamilies(entityManager, shapeQuery, families);
+                Assert.AreEqual(1, families.Count);
+                CollectionAssert.AreEqual(new int[] { 1, 1 }, families[0].instanceCountByShape);
+
+                entityManager.AddComponentData(bakingWorld.GetPrimaryEntity(forge), new ShapeBaseColourProperty());
+                ShapeSetDrawApi.CollectFamilies(entityManager, shapeQuery, families);
+                Assert.AreEqual(2, families.Count);
+            }
+        }
+
+        [Test]
         public void AMissingShapeName_IsAnError_AndDrawsNothing()
         {
             ShapeSetRendererAuthoring authoring = MakeRenderer(MakeBakedSet(), "Tower");

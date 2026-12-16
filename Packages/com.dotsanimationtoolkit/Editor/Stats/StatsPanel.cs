@@ -45,6 +45,9 @@ namespace DotsAnimationToolkit.Editor
         private readonly Label vatTexturesValueLabel;
         private readonly Label vatMemoryValueLabel;
 
+        private readonly VisualElement drawFamiliesBody;
+        private readonly ToolkitDrawFamilyReport drawFamilyReport;
+
         private readonly Label timeToolkitValueLabel;
         private readonly Label timeBindingValueLabel;
         private readonly Label timeLogicValueLabel;
@@ -76,6 +79,7 @@ namespace DotsAnimationToolkit.Editor
             style.flexDirection = FlexDirection.Column;
 
             collector = new ToolkitStatsCollector();
+            drawFamilyReport = new ToolkitDrawFamilyReport();
             pollStopwatch = Stopwatch.StartNew();
             packageVersion = ResolvePackageVersion();
 
@@ -143,6 +147,10 @@ namespace DotsAnimationToolkit.Editor
             vatMemoryValueLabel = MakeValueRow(vatBody, "Texture memory", "stats-vat-memory-value");
             eventsColumn.Add(vatBox);
 
+            VisualElement drawFamiliesBox = ToolkitChrome.MakeCard(
+                "stats-draw-families-card", "Draw families", out drawFamiliesBody, out _);
+            eventsColumn.Add(drawFamiliesBox);
+
             VisualElement timingBox = ToolkitChrome.MakeCard(
                 "stats-timing-card", "Timing (ms)", out VisualElement timingBody, out _);
             timeToolkitValueLabel = MakeValueRow(timingBody, "AnimationToolkit", "stats-time-toolkit-value");
@@ -179,6 +187,7 @@ namespace DotsAnimationToolkit.Editor
             World world = EditorApplication.isPlaying ? World.DefaultGameObjectInjectionWorld : null;
             bool wasAvailable = lastSample.worldAvailable;
             collector.Sample(world, ref lastSample);
+            drawFamilyReport.Collect(world);
 
             if (!wasAvailable && lastSample.worldAvailable)
             {
@@ -194,7 +203,7 @@ namespace DotsAnimationToolkit.Editor
 
         public string BuildSnapshotMarkdown()
         {
-            return StatsSnapshotFormatting.ToMarkdown(lastSample, packageVersion, DateTime.Now);
+            return StatsSnapshotFormatting.ToMarkdown(lastSample, packageVersion, DateTime.Now, drawFamilyReport.rows);
         }
 
         public void CopySnapshotToClipboard()
@@ -213,6 +222,7 @@ namespace DotsAnimationToolkit.Editor
             isDisposed = true;
             EditorApplication.update -= OnEditorUpdate;
             collector.Dispose();
+            drawFamilyReport.Dispose();
         }
 
         private void OnEditorUpdate()
@@ -328,6 +338,8 @@ namespace DotsAnimationToolkit.Editor
                 timeRagdollValueLabel.tooltip = TimingUnavailableTooltip;
             }
 
+            UpdateDrawFamilies(available);
+
             string connectionStatusText = !isPlaying
                 ? "Not playing"
                 : available ? "Playing · " + lastSample.worldName : "Playing · no default world";
@@ -341,6 +353,47 @@ namespace DotsAnimationToolkit.Editor
             {
                 ToolkitChrome.SetStatus(
                     statusLabel, connectionStatusText, isPlaying && available ? ToolkitStatusTone.Ok : ToolkitStatusTone.Neutral);
+            }
+        }
+
+        private void UpdateDrawFamilies(bool available)
+        {
+            drawFamiliesBody.Clear();
+            if (drawFamilyReport.rows.Count == 0)
+            {
+                drawFamiliesBody.Add(ToolkitChrome.MakeHint(
+                    available ? "No shape set objects in this world." : "Each shape set's draws show here in Play mode."));
+                return;
+            }
+
+            foreach (ToolkitDrawFamilyRow familyRow in drawFamilyReport.rows)
+            {
+                VisualElement row = new VisualElement();
+                row.AddToClassList("toolkit-list-row");
+                row.tooltip = ToolkitDrawFamilyReport.DescribeRow(familyRow) + ". Draws are per camera and per pass.";
+
+                Label nameLabel = new Label(familyRow.setName);
+                nameLabel.AddToClassList("toolkit-list-row__title");
+                row.Add(nameLabel);
+
+                Label countLabel = new Label(familyRow.instanceCount + (familyRow.instanceCount == 1 ? " object" : " objects"));
+                countLabel.AddToClassList("toolkit-list-row__meta");
+                row.Add(countLabel);
+
+                Label paddingBadge = ToolkitChrome.MakeBadge(
+                    Mathf.RoundToInt(familyRow.PaddingShare * 100f) + "% padding",
+                    familyRow.PaddingShare > ToolkitDrawFamilyReport.WastefulPaddingShare ? ToolkitStatusTone.Error : ToolkitStatusTone.Neutral);
+                paddingBadge.tooltip = "Vertices spent on filling small shapes up to the set's triangle budget. Red: more padding than art, so split the set.";
+                row.Add(paddingBadge);
+
+                Label drawsBadge = ToolkitChrome.MakeBadge(
+                    familyRow.drawCount + (familyRow.drawCount == 1 ? " draw" : " draws"),
+                    familyRow.drawCount == 1 ? ToolkitStatusTone.Ok : ToolkitStatusTone.Warning);
+                drawsBadge.tooltip = familyRow.drawCount == 1
+                    ? "Every object of this set is in one draw."
+                    : "Some objects carry different data: own colours, moving parts, part frames, layer or shadows.";
+                row.Add(drawsBadge);
+                drawFamiliesBody.Add(row);
             }
         }
 
