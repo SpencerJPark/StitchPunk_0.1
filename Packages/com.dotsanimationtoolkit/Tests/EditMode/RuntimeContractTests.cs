@@ -51,6 +51,9 @@ namespace DotsAnimationToolkit.Tests.EditMode
             Assert.AreEqual("_VatFrameB", ResolveMaterialPropertyName(typeof(VatFrameBProperty)));
             Assert.AreEqual("_VatBlend", ResolveMaterialPropertyName(typeof(VatBlendProperty)));
             Assert.AreEqual("_BillboardParams", ResolveMaterialPropertyName(typeof(BillboardParamsProperty)));
+            Assert.AreEqual("_ShapeIndex", ResolveMaterialPropertyName(typeof(ShapeIndexProperty)));
+            Assert.AreEqual("_ShapeIndexB", ResolveMaterialPropertyName(typeof(ShapeBlendTargetProperty)));
+            Assert.AreEqual("_ShapeBlend", ResolveMaterialPropertyName(typeof(ShapeBlendProperty)));
         }
 
         [Test]

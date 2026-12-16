@@ -38,6 +38,23 @@ namespace DotsAnimationToolkit
             state.Dependency = releaseJob.ScheduleParallel(state.Dependency);
         }
 
+        // A shape instance keeps its row for life. Counted as a ragdoll's, it would defeat the early return below every frame.
+        private int CountRowsHeldByShapeInstances(ref SystemState state, in PoseRowStore poseRowStore)
+        {
+            int heldRowCount = 0;
+            foreach ((RefRO<ShapePoseRow> poseRow, Entity instanceEntity)
+                in SystemAPI.Query<RefRO<ShapePoseRow>>().WithEntityAccess())
+            {
+                int row = poseRow.ValueRO.row;
+                if (row >= 0 && row < poseRowStore.owners.Length && poseRowStore.owners[row] == instanceEntity)
+                {
+                    heldRowCount++;
+                }
+            }
+
+            return heldRowCount;
+        }
+
         // Main thread: PoseRowAllocator is not thread safe.
         private void ReleasePoseRowsOfSwitchedOffActors(ref SystemState state)
         {
@@ -48,7 +65,8 @@ namespace DotsAnimationToolkit
 
             // Every held row belongs to a ragdoll that is still on: nothing to release, so skip walking every standing actor.
             EntityQuery mergedRagdollOnQuery = SystemAPI.QueryBuilder().WithAll<MergedRig, ActorPoseRow, RagdollActor>().Build();
-            int heldRowCount = poseRowStore.allocator.RowCount - poseRowStore.allocator.FreeCount;
+            int heldRowCount = poseRowStore.allocator.RowCount - poseRowStore.allocator.FreeCount
+                - CountRowsHeldByShapeInstances(ref state, in poseRowStore);
             if (heldRowCount <= mergedRagdollOnQuery.CalculateEntityCount())
             {
                 return;

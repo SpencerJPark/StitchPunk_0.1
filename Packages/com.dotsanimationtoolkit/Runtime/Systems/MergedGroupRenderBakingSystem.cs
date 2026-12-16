@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 
 namespace DotsAnimationToolkit
 {
-    /// <summary>Baking only, on a merged group entity: what the post-bake system needs to make it drawable.</summary>
+    /// <summary>Baking only, on a merged group or shape set entity: what the post-bake system needs to make it drawable.</summary>
     [BakingType]
     public struct MergedGroupRenderRequest : IComponentData
     {
@@ -19,10 +19,12 @@ namespace DotsAnimationToolkit
         public ShadowCastingMode shadowCastingMode;
         public bool receiveShadows;
         public LightProbeUsage lightProbeUsage;
+        public float boundsPadding; // units added on every side, for parts that bones move past the mesh's own bounds
     }
 
     // Lives in Runtime because only this assembly references Entities Graphics; the filter keeps it out of every game world.
     [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
+    [BakingVersion("dotsanimationtoolkit", 1)]
     // No group named: a baking system defaults to BakingSystemGroup, and PostBakingSystemGroup is not visible from this assembly.
     public partial class MergedGroupRenderBakingSystem : SystemBase
     {
@@ -49,7 +51,7 @@ namespace DotsAnimationToolkit
                 Material material = request.material.Value;
                 if (mesh == null || material == null)
                 {
-                    Debug.LogError("[DOTS Animation Toolkit] A merged group has no mesh or no material, so it will not draw.");
+                    Debug.LogError("[DOTS Animation Toolkit] A merged group or shape set has no mesh or no material, so it will not draw.");
                     continue;
                 }
 
@@ -67,6 +69,13 @@ namespace DotsAnimationToolkit
                     in description,
                     renderMeshArray,
                     MaterialMeshInfo.FromRenderMeshArrayIndices(0, 0));
+
+                if (request.boundsPadding > 0f)
+                {
+                    RenderBounds renderBounds = EntityManager.GetComponentData<RenderBounds>(entities[requestIndex]);
+                    renderBounds.Value.Extents += request.boundsPadding;
+                    EntityManager.SetComponentData(entities[requestIndex], renderBounds);
+                }
             }
 
             entities.Dispose();

@@ -42,7 +42,7 @@ namespace DotsAnimationToolkit.Editor
             bakeActions.Add(ToolkitChrome.MakePrimaryAction(
                 BakeNow,
                 "d_Refresh",
-                "Write the template mesh and the shape table beside this asset (rewritten in place, GUIDs kept).",
+                "Write the template mesh, the shape table and the material beside this asset (updated in place, GUIDs kept).",
                 "Bake"));
             VisualElement previewCard = ToolkitChrome.MakeCard("shape-set-preview-card", "Preview", out VisualElement previewBody, out VisualElement previewActions);
 
@@ -353,6 +353,7 @@ namespace DotsAnimationToolkit.Editor
             bakeBody.Add(statusRow);
             bakeBody.Add(BuildReadOnlyObjectRow("Template mesh", typeof(Mesh), set.templateMesh));
             bakeBody.Add(BuildReadOnlyObjectRow("Shape table", typeof(Texture2D), set.shapeTable));
+            bakeBody.Add(BuildReadOnlyObjectRow("Material", typeof(Material), set.material));
         }
 
         private static VisualElement BuildReadOnlyObjectRow(string labelText, System.Type objectType, Object value)

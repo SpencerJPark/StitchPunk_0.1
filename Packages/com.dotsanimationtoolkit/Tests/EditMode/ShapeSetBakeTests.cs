@@ -297,5 +297,45 @@ namespace DotsAnimationToolkit.Tests.EditMode
             ShapeSetPreviewElement.BlendCorners(shapeA, twoTriangleShapeB, 0.25f, blended);
             Assert.AreEqual(6, blended.Count);
         }
+
+        [Test]
+        public void ABake_PutsTheSetsTexturesOnItsMaterial()
+        {
+            Texture2DArray array = MakeArray("SharedArray");
+            ShapeSetAsset set = MakeSet();
+            AddShape(set, MakeAssembly(array, 2), "ShapeA");
+            set.material = new Material(UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>(ShapeSetMaterialBuilder.UnlitShaderPath));
+            createdObjects.Add(set.material);
+
+            Assert.IsTrue(ShapeSetBakeBuilder.TryBake(set, out string error), error);
+            createdObjects.Add(set.templateMesh);
+            createdObjects.Add(set.shapeTable);
+
+            Assert.AreSame(array, set.material.GetTexture("_MainTexArray"));
+            Assert.AreSame(set.shapeTable, set.material.GetTexture("_ShapeTable"));
+            Assert.AreEqual(set.TableTexelParams, set.material.GetVector("_ShapeTableParams"));
+        }
+
+        [Test]
+        public void FusedPartsKeepTheirNames_AndAClashingPartOrderIsRefused()
+        {
+            Texture2DArray array = MakeArray("SharedArray");
+            SheetAssemblyAsset assemblyA = MakeAssembly(array, 2);
+            SheetAssemblyAsset assemblyB = MakeAssembly(array, 2);
+            ShapeSetAsset set = MakeSet();
+            AddShape(set, assemblyA, "ShapeA");
+            AddShape(set, assemblyB, "ShapeB");
+            Assert.IsTrue(ShapeSetBakeBuilder.TryBake(set, out string error), error);
+            createdObjects.Add(set.templateMesh);
+            createdObjects.Add(set.shapeTable);
+
+            string secondPartName = assemblyA.parts[1].name;
+            Assert.IsTrue(ShapeSetValidation.TryResolvePart(set, 0, secondPartName, out int partId, out string problem), problem);
+            Assert.AreEqual(1, partId);
+
+            set.shapes[1].partNames.Reverse();
+            Assert.IsFalse(ShapeSetValidation.TryResolvePart(set, 0, secondPartName, out partId, out problem));
+            StringAssert.Contains("ShapeB", problem);
+        }
     }
 }

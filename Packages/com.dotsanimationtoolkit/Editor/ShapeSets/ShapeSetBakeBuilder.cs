@@ -117,15 +117,32 @@ namespace DotsAnimationToolkit.Editor
             set.unionBounds = unionBounds;
             set.bakedTriangleBudget = triangleBudget;
             set.bakedShapeCount = set.shapes.Count;
+            set.bakedShapeStableIds.Clear();
+            foreach (ShapeSetShape shape in set.shapes)
+            {
+                set.bakedShapeStableIds.Add(shape.stableId);
+            }
+
             set.tableWidth = layout.width;
             set.tableHeight = layout.height;
             set.tableRowsPerShape = layout.rowsPerShape;
             set.tableTexelsPerCorner = layout.texelsPerCorner;
             set.bakedSourceHash = ShapeSetTableMath.HashShapes(set.shapes, triangleBudget);
+            if (setIsPersistent && set.material == null)
+            {
+                set.material = ShapeSetMaterialBuilder.CreateMaterialBeside(set);
+            }
+
+            ShapeSetMaterialBuilder.WriteBakedProperties(set);
             EditorUtility.SetDirty(set);
 
             if (setIsPersistent)
             {
+                if (set.material != null)
+                {
+                    AssetDatabase.SaveAssetIfDirty(set.material);
+                }
+
                 AssetDatabase.SaveAssetIfDirty(finalMesh);
                 AssetDatabase.SaveAssetIfDirty(finalTable);
                 AssetDatabase.SaveAssetIfDirty(set);
@@ -137,6 +154,12 @@ namespace DotsAnimationToolkit.Editor
         public static bool IsBakeStale(ShapeSetAsset set)
         {
             if (set == null || set.templateMesh == null || set.shapeTable == null)
+            {
+                return true;
+            }
+
+            // A set saved as an asset always has a material after a bake; one from before materials existed needs baking again.
+            if (EditorUtility.IsPersistent(set) && set.material == null)
             {
                 return true;
             }

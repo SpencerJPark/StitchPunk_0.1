@@ -32,13 +32,17 @@ namespace DotsAnimationToolkit.Tests.EditMode
         private const string SpriteGraphPath = ShaderRoot + "ToolkitSpriteUnlit.shadergraph";
         private const string SpriteArrayGraphPath = ShaderRoot + "ToolkitSpriteUnlitArray.shadergraph";
         private const string VatGraphPath = ShaderRoot + "ToolkitVatCrowdUnlit.shadergraph";
+        private const string ShapeSetUnlitGraphPath = ShaderRoot + "ToolkitShapeSetUnlit.shadergraph";
+        private const string ShapeSetLitGraphPath = ShaderRoot + "ToolkitShapeSetLit.shadergraph";
 
         /// <summary>Every graph the package ships. All must compile; none may ship warnings.</summary>
         private static readonly string[] ShippedGraphPaths =
         {
             SpriteGraphPath,
             SpriteArrayGraphPath,
-            VatGraphPath
+            VatGraphPath,
+            ShapeSetUnlitGraphPath,
+            ShapeSetLitGraphPath
         };
 
         /// <summary>
@@ -176,6 +180,28 @@ namespace DotsAnimationToolkit.Tests.EditMode
                     "Pass '" + pass.Name + "' does not skin, so it renders the bind pose while the "
                     + "colour pass renders the animation.");
             }
+        }
+
+        // The template mesh is a pile of corners at one point: a pass that skips the fetch draws nothing at all.
+        [Test]
+        public void TheShapeSetGraphs_FetchTheShapeInEveryPass(
+            [Values(ShapeSetUnlitGraphPath, ShapeSetLitGraphPath)] string graphPath)
+        {
+            Shader shapeSetShader = AssetDatabase.LoadAssetAtPath<Shader>(graphPath);
+            Assert.IsNotNull(shapeSetShader);
+
+            List<string> seenPassNames = new List<string>();
+            ShaderData.Subshader subshader = ShaderUtil.GetShaderData(shapeSetShader).GetSubshader(0);
+            for (int passIndex = 0; passIndex < subshader.PassCount; passIndex++)
+            {
+                ShaderData.Pass pass = subshader.GetPass(passIndex);
+                seenPassNames.Add(pass.Name);
+                StringAssert.Contains(
+                    "ToolkitShapeSetFetch", pass.SourceCode, "Pass '" + pass.Name + "' does not read the shape table.");
+            }
+
+            CollectionAssert.Contains(seenPassNames, "ShadowCaster");
+            CollectionAssert.Contains(seenPassNames, "DepthOnly");
         }
 
         /// <summary>

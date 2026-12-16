@@ -2,6 +2,7 @@
 
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
 
@@ -23,6 +24,8 @@ namespace DotsAnimationToolkit
         private PoseRowAllocator ownedAllocator;
         private NativeReference<int> ownedDirty;
         private NativeArray<Entity> ownedOwners;
+        private NativeReference<JobHandle> ownedPendingShapeWrites;
+        private NativeReference<int> ownedShapeRowsChanged;
         private int updateCount;
 
         private const int OwnerSweepInterval = 30;
@@ -47,6 +50,15 @@ namespace DotsAnimationToolkit
             if (updateCount % OwnerSweepInterval == 0)
             {
                 SweepRowsOfDestroyedOwners();
+            }
+
+            // Only the shape job is waited for, never every job that reads the store: ragdoll jobs keep running.
+            ownedPendingShapeWrites.Value.Complete();
+            ownedPendingShapeWrites.Value = default;
+            if (ownedShapeRowsChanged.Value != 0)
+            {
+                ownedDirty.Value = 1;
+                ownedShapeRowsChanged.Value = 0;
             }
 
             if (ownedDirty.Value != 0)
@@ -119,6 +131,8 @@ namespace DotsAnimationToolkit
             ownedAllocator = new PoseRowAllocator(rowCount, Allocator.Persistent);
             ownedDirty = new NativeReference<int>(1, Allocator.Persistent);
             ownedOwners = new NativeArray<Entity>(rowCount, Allocator.Persistent, NativeArrayOptions.ClearMemory);
+            ownedPendingShapeWrites = new NativeReference<JobHandle>(Allocator.Persistent);
+            ownedShapeRowsChanged = new NativeReference<int>(Allocator.Persistent);
 
             poseRowTexture = new Texture2D(bonesPerRowTexels, rowCount, TextureFormat.RGBAFloat, false, true);
             poseRowTexture.name = "Toolkit Pose Rows";
@@ -134,11 +148,22 @@ namespace DotsAnimationToolkit
                 allocator = ownedAllocator,
                 owners = ownedOwners,
                 dirty = ownedDirty,
+                pendingShapeWrites = ownedPendingShapeWrites,
+                shapeRowsChanged = ownedShapeRowsChanged,
             });
         }
 
         protected override void OnDestroy()
         {
+            if (ownedPendingShapeWrites.IsCreated)
+            {
+                ownedPendingShapeWrites.Value.Complete();
+                ownedPendingShapeWrites.Dispose();
+            }
+            if (ownedShapeRowsChanged.IsCreated)
+            {
+                ownedShapeRowsChanged.Dispose();
+            }
             if (ownedTexels.IsCreated)
             {
                 ownedTexels.Dispose();

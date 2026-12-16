@@ -51,6 +51,9 @@ namespace DotsAnimationToolkit.Authoring
 
         public List<ShapeSetCorner> corners = new List<ShapeSetCorner>();
 
+        // The index is the part id. Bones and per-part drawings are authored by these names.
+        public List<string> partNames = new List<string>();
+
         public Bounds bounds;
 
         public int TriangleCount => corners.Count / 3;
@@ -84,12 +87,18 @@ namespace DotsAnimationToolkit.Authoring
 
         public Texture2D shapeTable;
 
+        // The one material every instance draws with. Bake makes it once and keeps its textures current.
+        public Material material;
+
         // Union of every shape (AS-D10), so an instance that changes shape is never culled wrongly.
         public Bounds unionBounds;
 
         public int bakedTriangleBudget;
 
         public int bakedShapeCount;
+
+        // Row order of the baked table. Names resolve through this, so reordering the list cannot show the wrong shape.
+        public List<string> bakedShapeStableIds = new List<string>();
 
         // The shape table layout, ToolkitVatTexelUV's (width, height, rowsPerFrame, elementCount) with shape = frame.
         // Texel k of corner c of shape s is element c * texelsPerCorner + k of frame s, row-in-frame 0.
@@ -126,6 +135,19 @@ namespace DotsAnimationToolkit.Authoring
         public int TableElementCount => bakedTriangleBudget * 3 * tableTexelsPerCorner;
 
         public Vector4 TableTexelParams => new Vector4(tableWidth, tableHeight, tableRowsPerShape, TableElementCount);
+
+        public ShapeSetShape FindShapeByStableId(string shapeStableId)
+        {
+            foreach (ShapeSetShape shape in shapes)
+            {
+                if (shape != null && string.Equals(shape.stableId, shapeStableId, StringComparison.Ordinal))
+                {
+                    return shape;
+                }
+            }
+
+            return null;
+        }
 
         public int FindShapeIndex(string shapeName)
         {

@@ -24,7 +24,7 @@ namespace DotsAnimationToolkit.Editor
             int existingIndex = FindShapeIndex(set, ShapeSetShapeSourceKind.AssemblyView, assembly, facingIndex, string.Empty);
             string desiredName = string.IsNullOrWhiteSpace(shapeName) ? DefaultShapeNameForView(assembly, facingIndex) : shapeName;
             shapeIndex = ApplyFusedShape(set, existingIndex, ShapeSetShapeSourceKind.AssemblyView, assembly, facingIndex,
-                string.Empty, desiredName, fusedCorners, usedArray);
+                string.Empty, desiredName, fusedCorners, PartNamesOf(assembly), usedArray);
             return true;
         }
 
@@ -42,7 +42,7 @@ namespace DotsAnimationToolkit.Editor
             int existingIndex = FindShapeIndex(set, ShapeSetShapeSourceKind.StandaloneCut, cutout, 0, cutAddress);
             string desiredName = string.IsNullOrWhiteSpace(shapeName) ? cutAddress : shapeName;
             shapeIndex = ApplyFusedShape(set, existingIndex, ShapeSetShapeSourceKind.StandaloneCut, cutout, 0, cutAddress,
-                desiredName, fusedCorners, usedArray);
+                desiredName, fusedCorners, new List<string> { cutAddress }, usedArray);
             return true;
         }
 
@@ -159,7 +159,7 @@ namespace DotsAnimationToolkit.Editor
 
         private static int ApplyFusedShape(ShapeSetAsset set, int existingIndex, ShapeSetShapeSourceKind sourceKind,
             UnityEngine.Object source, int facingIndex, string cutAddress, string desiredName,
-            List<ShapeSetCorner> fusedCorners, Texture2DArray usedArray)
+            List<ShapeSetCorner> fusedCorners, List<string> partNames, Texture2DArray usedArray)
         {
             Undo.RecordObject(set, "Fuse into shape set");
             if (set.array == null)
@@ -172,6 +172,7 @@ namespace DotsAnimationToolkit.Editor
             {
                 ShapeSetShape existingShape = set.shapes[existingIndex];
                 existingShape.corners = fusedCorners;
+                existingShape.partNames = partNames;
                 existingShape.bounds = ShapeSetFuseBuilder.MeasureBounds(fusedCorners);
             }
             else
@@ -184,6 +185,7 @@ namespace DotsAnimationToolkit.Editor
                 addedShape.facingIndex = facingIndex;
                 addedShape.cutAddress = cutAddress;
                 addedShape.corners = fusedCorners;
+                addedShape.partNames = partNames;
                 addedShape.bounds = ShapeSetFuseBuilder.MeasureBounds(fusedCorners);
                 set.shapes.Add(addedShape);
                 shapeIndex = set.shapes.Count - 1;
@@ -191,6 +193,17 @@ namespace DotsAnimationToolkit.Editor
 
             EditorUtility.SetDirty(set);
             return shapeIndex;
+        }
+
+        private static List<string> PartNamesOf(SheetAssemblyAsset assembly)
+        {
+            List<string> partNames = new List<string>(assembly.parts.Count);
+            for (int partIndex = 0; partIndex < assembly.parts.Count; partIndex++)
+            {
+                partNames.Add(assembly.parts[partIndex].name);
+            }
+
+            return partNames;
         }
 
         private static int FindShapeIndex(ShapeSetAsset set, ShapeSetShapeSourceKind sourceKind, UnityEngine.Object source,

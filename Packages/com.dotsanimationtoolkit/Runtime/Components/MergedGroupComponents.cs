@@ -2,6 +2,7 @@
 
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 using Unity.Rendering;
 
@@ -206,6 +207,10 @@ namespace DotsAnimationToolkit
         public PoseRowAllocator allocator;
         public NativeArray<Entity> owners; // rowCount entries: the actor holding each row, Entity.Null when free; lets a sweep free the row of a destroyed actor
         public NativeReference<int> dirty; // set to 1 by whoever wrote a row this frame (main thread only); the texture system uploads and clears it
+
+        // ShapePartPoseSystem writes rows from a job. The texture system completes it, then reads whether any texel changed.
+        public NativeReference<JobHandle> pendingShapeWrites;
+        public NativeReference<int> shapeRowsChanged;
 
         public static int TexelIndex(int row, int boneColumn, int matrixRow)
         {
