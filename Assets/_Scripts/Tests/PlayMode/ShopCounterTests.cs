@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using Unity.Collections;
 using Unity.Core;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -19,6 +20,7 @@ namespace StitchPunk.Tests.PlayMode
         private Entity player;
         private Entity counter;
         private Entity keeper;
+        private BlobAssetReference<BrainLibraryBlob> brainLibraryBlob;
 
         [SetUp]
         public void SetUp()
@@ -58,6 +60,7 @@ namespace StitchPunk.Tests.PlayMode
         {
             if (testWorld != null && testWorld.IsCreated) testWorld.Dispose();
             testWorld = null;
+            if (brainLibraryBlob.IsCreated) brainLibraryBlob.Dispose();
         }
 
         [TestCase(12f, 0.5f, false, true)]
@@ -78,20 +81,32 @@ namespace StitchPunk.Tests.PlayMode
         [TestCase(12f, AIPriorityTier.Engage, ActionType.Wander, true, false)]
         [TestCase(12f, AIPriorityTier.Ambient, ActionType.WorkAtPost, true, false)]
         [TestCase(20f, AIPriorityTier.Ambient, ActionType.Wander, false, false)]
-        public void AbsentKeeperIsCalledInDuringOpeningHours_UnlessBusyWithSomethingUrgentOrOnTheWay(
-            float hour, int priority, ActionType action, bool wakes, bool interrupts)
+        public void AbsentKeeperIsSentToTheirPostDuringOpeningHours_UnlessBusyWithSomethingUrgentOrOnTheWay(
+            float hour, int priority, ActionType action, bool wakes, bool isSent)
         {
+            BlobBuilder builder = new BlobBuilder(Allocator.Temp);
+            ref BrainLibraryBlob library = ref builder.ConstructRoot<BrainLibraryBlob>();
+            BlobBuilderArray<ActionDefBlob> actionDefs = builder.Allocate(ref library.actionDefs, 1);
+            actionDefs[0].actionType = ActionType.WorkAtPost;
+            actionDefs[0].behavior = BehaviorType.UseSpot;
+            BlobBuilderArray<BrainBlob> brains = builder.Allocate(ref library.brains, 1);
+            builder.Allocate(ref brains[0].actionDefIndices, 1)[0] = 0;
+            brainLibraryBlob = builder.CreateBlobAssetReference<BrainLibraryBlob>(Allocator.Persistent);
+            builder.Dispose();
+            entityManager.AddComponentData(entityManager.CreateEntity(), new BrainLibrary { blob = brainLibraryBlob });
+            entityManager.AddComponentData(keeper, new UtilityBrain { unitType = (UnitType)0 });
+
             entityManager.SetComponentData(keeper, LocalTransform.FromPosition(30f, 0f, 0f));
             entityManager.AddComponentData(keeper, new StateMachine { action = action, activeBehavior = BehaviorType.Wander, activePriority = priority });
             entityManager.AddComponent<TierPromotionRequest>(keeper);
             entityManager.SetComponentEnabled<TierPromotionRequest>(keeper, false);
-            entityManager.AddComponent<ActionInterruptRequest>(keeper);
-            entityManager.SetComponentEnabled<ActionInterruptRequest>(keeper, false);
 
             RunServiceAt(0, hour);
 
             Assert.AreEqual(wakes, entityManager.IsComponentEnabled<TierPromotionRequest>(keeper));
-            Assert.AreEqual(interrupts, entityManager.IsComponentEnabled<ActionInterruptRequest>(keeper));
+            StateMachine stateMachine = entityManager.GetComponentData<StateMachine>(keeper);
+            Assert.AreEqual(isSent ? ActionType.WorkAtPost : ActionType.Idle, stateMachine.pendingAction);
+            Assert.AreEqual(isSent ? counter : Entity.Null, stateMachine.pendingTarget);
         }
 
         [Test]

@@ -6,8 +6,8 @@ using Unity.Mathematics;
 using Unity.Transforms;
 
 // Keeps ShopCounter.server on whoever is behind each counter in opening hours, and fills the shelves again each morning (Shops_System.md SH-D2).
-// A keeper who is elsewhere in opening hours is called in: far from the player their brain is off, so they would never set out, and
-// a stroll or a chat already begun would otherwise run to its end.
+// A keeper who is elsewhere in opening hours is sent to their post: far from the player their brain is off, so they would never set out,
+// and left to choose for themselves they prefer a stroll nearby to a post across town.
 [BurstCompile]
 [UpdateInGroup(typeof(TradeSystemGroup))]
 [UpdateBefore(typeof(ShopTradeSystem))]
@@ -31,14 +31,18 @@ public partial struct ShopServiceSystem : ISystem
     {
         NativeHashMap<int, PersonAtWork> keepersBySpotId = new NativeHashMap<int, PersonAtWork>(16, state.WorldUpdateAllocator);
         JobHandle gatherHandle = new GatherKeepersJob { keepersBySpotId = keepersBySpotId }.Schedule(state.Dependency);
+        bool hasBrainLibrary = SystemAPI.TryGetSingleton(out BrainLibrary brainLibrary) && brainLibrary.blob.IsCreated;
         state.Dependency = new ServeAndRestockJob
         {
             keepersBySpotId = keepersBySpotId,
             worldClock = SystemAPI.GetSingleton<WorldClock>(),
             deltaTime = SystemAPI.Time.DeltaTime,
-            stateMachineLookup = SystemAPI.GetComponentLookup<StateMachine>(true),
+            hasBrainLibrary = hasBrainLibrary,
+            brainLibraryBlob = hasBrainLibrary ? brainLibrary.blob : default,
+            utilityBrainLookup = SystemAPI.GetComponentLookup<UtilityBrain>(true),
+            indoorsLookup = SystemAPI.GetComponentLookup<Indoors>(true),
+            stateMachineLookup = SystemAPI.GetComponentLookup<StateMachine>(false),
             tierPromotionRequestLookup = SystemAPI.GetComponentLookup<TierPromotionRequest>(false),
-            actionInterruptRequestLookup = SystemAPI.GetComponentLookup<ActionInterruptRequest>(false),
         }.Schedule(gatherHandle);
     }
 
@@ -61,12 +65,15 @@ public partial struct ShopServiceSystem : ISystem
         [ReadOnly] public NativeHashMap<int, PersonAtWork> keepersBySpotId;
         public WorldClock worldClock;
         public float deltaTime;
-        [ReadOnly] public ComponentLookup<StateMachine> stateMachineLookup;
+        public bool hasBrainLibrary;
+        public BlobAssetReference<BrainLibraryBlob> brainLibraryBlob;
+        [ReadOnly] public ComponentLookup<UtilityBrain> utilityBrainLookup;
+        [ReadOnly] public ComponentLookup<Indoors> indoorsLookup;
+        public ComponentLookup<StateMachine> stateMachineLookup;
         public ComponentLookup<TierPromotionRequest> tierPromotionRequestLookup;
-        public ComponentLookup<ActionInterruptRequest> actionInterruptRequestLookup;
 
         public void Execute(
-            ref ShopCounter counter, ref DynamicBuffer<TradeGoods> goodsRows, in DynamicBuffer<TradeGoodsStock> stockRows, in LocalTransform transform)
+            Entity counterEntity, ref ShopCounter counter, ref DynamicBuffer<TradeGoods> goodsRows, in DynamicBuffer<TradeGoodsStock> stockRows, in LocalTransform transform)
         {
             bool isOpen = ShopRules.IsOpenAt(worldClock.timeOfDay01, counter.opensAtHour, counter.closesAtHour);
             bool keeperIsHere = keepersBySpotId.TryGetValue(counter.spotId, out PersonAtWork keeper)
@@ -77,7 +84,7 @@ public partial struct ShopServiceSystem : ISystem
             if (isOpen && !keeperIsHere && keeper.person != Entity.Null && counter.secondsUntilKeeperIsCalled <= 0f)
             {
                 counter.secondsUntilKeeperIsCalled = ConstGameData.Shops.CALL_KEEPER_INTERVAL_SECONDS;
-                CallToWork(keeper.person);
+                SendToTheirPost(keeper.person, counterEntity);
             }
 
             int today = ShopRules.WorldDay(in worldClock);
@@ -91,18 +98,29 @@ public partial struct ShopServiceSystem : ISystem
             }
         }
 
-        private void CallToWork(Entity keeper)
+        private void SendToTheirPost(Entity keeper, Entity post)
         {
+            // Still behind their own door: IndoorsSystem lets them out.
+            if (indoorsLookup.HasComponent(keeper) && indoorsLookup.IsComponentEnabled(keeper)) return;
+
             if (tierPromotionRequestLookup.HasComponent(keeper))
             {
                 tierPromotionRequestLookup[keeper] = new TierPromotionRequest { reason = TierPromotionReason.ShopIsOpening };
                 tierPromotionRequestLookup.SetComponentEnabled(keeper, true);
             }
+
             // Fighting and fleeing come first, and someone already on their way is left to walk.
-            if (stateMachineLookup.TryGetComponent(keeper, out StateMachine stateMachine) && actionInterruptRequestLookup.HasComponent(keeper)
-                && stateMachine.activeBehavior != BehaviorType.None && stateMachine.activePriority <= AIPriorityTier.Ambient
-                && stateMachine.action != ActionType.WorkAtPost)
-                actionInterruptRequestLookup.SetComponentEnabled(keeper, true);
+            if (!hasBrainLibrary || !utilityBrainLookup.TryGetComponent(keeper, out UtilityBrain utilityBrain)
+                || !stateMachineLookup.TryGetComponent(keeper, out StateMachine stateMachine)
+                || stateMachine.pendingBehavior != BehaviorType.None || stateMachine.activePriority > AIPriorityTier.Ambient
+                || (stateMachine.action == ActionType.WorkAtPost && stateMachine.activeBehavior != BehaviorType.None))
+                return;
+
+            int actionDefIndex = BrainBlobUtils.GetActionDefIndex(ref brainLibraryBlob.Value, utilityBrain.unitType, ActionType.WorkAtPost);
+            if (actionDefIndex < 0) return;
+            StateMachineTransitions.SetPending(ref stateMachine, ActionType.WorkAtPost, brainLibraryBlob.Value.actionDefs[actionDefIndex].behavior,
+                post, default, false, AIPriorityTier.Ambient);
+            stateMachineLookup[keeper] = stateMachine;
         }
     }
 }
