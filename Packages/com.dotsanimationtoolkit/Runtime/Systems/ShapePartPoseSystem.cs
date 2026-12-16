@@ -74,6 +74,9 @@ namespace DotsAnimationToolkit
                 if (takenRow >= 0)
                 {
                     poseRowStore.owners[takenRow] = instanceEntity;
+
+                    // The texture has never been sent this row, so it must go up even if the part never moves.
+                    poseRowStore.dirty.Value = 1;
                 }
 
                 poseRow.ValueRW = new ShapePoseRow { row = takenRow, needsIdentityFill = 1 };

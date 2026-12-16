@@ -134,6 +134,24 @@ namespace DotsAnimationToolkit.Tests.PlayMode
             Assert.AreEqual(0, shapeRowsChanged.Value, "Nothing moved, so the pose texture must not be sent again.");
         }
 
+        // The store starts as identity, so a part at rest changes no value. Unsent, the texture row is uninitialised memory.
+        [Test]
+        public void ANewlyTakenRow_IsUploaded_EvenWhenThePartNeverMoved()
+        {
+            for (int texelIndex = 0; texelIndex < texels.Length; texelIndex++)
+            {
+                float4 identityRow = float4.zero;
+                identityRow[texelIndex % PoseRowStore.TexelsPerBone] = 1f;
+                texels[texelIndex] = identityRow;
+            }
+
+            CreateInstanceWithArm(new float3(1f, 2f, 0f), out Entity armBone);
+            UpdateSystem();
+
+            Assert.AreEqual(0, shapeRowsChanged.Value, "The case under test: no value changed.");
+            Assert.AreEqual(1, dirty.Value, "A row the texture has never held must be uploaded.");
+        }
+
         [Test]
         public void AnInstantiatedCopy_TakesItsOwnRow()
         {
