@@ -117,7 +117,9 @@ public partial struct SightPeopleJob : IJobEntity
         {
             entity = entity,
             position = transform.Position,
-            isOnPlayerSide = playerLookup.HasComponent(entity) || minionLookup.HasComponent(entity),
+            // Every unit carries Minion; it is switched on only for the player's own.
+            isOnPlayerSide = playerLookup.HasComponent(entity)
+                || (minionLookup.HasComponent(entity) && minionLookup.IsComponentEnabled(entity)),
         });
     }
 }

@@ -231,8 +231,9 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(1, mostAttackersAtOnce);
         }
 
-        [Test]
-        public void CompanyKeepsWolvesOffAtNight()
+        [TestCase(true)]
+        [TestCase(false)]
+        public void OnlyThePlayersOwnCompanyKeepsWolvesOffAtNight(bool companyIsThePlayersOwn)
         {
             SetTimeOfDay(0.95f);
             Entity wolf = CreateAnimal(AnimalKind.Wolf, float3.zero, 80, 1);
@@ -241,9 +242,10 @@ namespace StitchPunk.Tests.PlayMode
             {
                 Entity minion = entityManager.CreateEntity(typeof(UnitData), typeof(Minion), typeof(LocalTransform));
                 entityManager.SetComponentData(minion, LocalTransform.FromPosition(new float3(16f, 0f, minionIndex)));
+                entityManager.SetComponentEnabled<Minion>(minion, companyIsThePlayersOwn);
             }
             Tick(1f);
-            Assert.AreNotEqual(AnimalActivity.Stalking, AnimalOf(wolf).activity);
+            Assert.AreEqual(!companyIsThePlayersOwn, AnimalOf(wolf).activity == AnimalActivity.Stalking);
         }
 
         [Test]
