@@ -14,6 +14,8 @@ namespace StitchPunk.Tests.PlayMode
     public sealed class BehaviorExecutionSystemTests
     {
         private const BehaviorType TestBehaviorType = BehaviorType.Wander;
+        private const BehaviorType MeleeBehaviorType = BehaviorType.MeleeContinuous;
+        private const float MeleeStoppingDistanceMetres = 0.7f;
 
         private World testWorld;
         private BlobAssetReference<BehaviorLibraryBlob> behaviorLibraryBlob;
@@ -101,6 +103,42 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(0, resetStateMachine.CurrentCommandIndex);
         }
 
+        [Test]
+        public void MeleeApproach_ArrivesOutsideThePlayersBodyBlock()
+        {
+            Entity player = CreateMeleeTargetAt(1.05f);
+            testWorld.EntityManager.AddComponentData(player, new PlayerRollSettings { bodyBlockRadius = 1f });
+
+            RunBehaviorExecutionSystem();
+
+            Assert.AreEqual(1, GetStateMachine().CurrentCommandIndex);
+        }
+
+        [Test]
+        public void MeleeApproach_StillClosesInOnAnyoneElse()
+        {
+            CreateMeleeTargetAt(1.05f);
+
+            RunBehaviorExecutionSystem();
+
+            Assert.AreEqual(0, GetStateMachine().CurrentCommandIndex);
+        }
+
+        private Entity CreateMeleeTargetAt(float distanceMetres)
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            Entity target = entityManager.CreateEntity();
+            entityManager.AddComponentData(target, LocalTransform.FromPosition(new float3(distanceMetres, 0f, 0f)));
+            entityManager.SetComponentData(unit, new StateMachine
+            {
+                action         = ActionType.MeleeContinuous,
+                activeBehavior = MeleeBehaviorType,
+                currentPhase   = BehaviorPhase.Execute,
+                targetEntity   = target,
+            });
+            return target;
+        }
+
         private StateMachine GetStateMachine()
         {
             return testWorld.EntityManager.GetComponentData<StateMachine>(unit);
@@ -120,13 +158,27 @@ namespace StitchPunk.Tests.PlayMode
         {
             using BlobBuilder builder = new BlobBuilder(Allocator.Temp);
             ref BehaviorLibraryBlob root = ref builder.ConstructRoot<BehaviorLibraryBlob>();
+            int behaviorCount = math.max((int)TestBehaviorType, (int)MeleeBehaviorType) + 1;
             BlobBuilderArray<BehaviorConfigBlob> behaviorsBuilder =
-                builder.Allocate(ref root.behaviors, (int)TestBehaviorType + 1);
+                builder.Allocate(ref root.behaviors, behaviorCount);
 
-            for (int behaviorIndex = 0; behaviorIndex <= (int)TestBehaviorType; behaviorIndex++)
+            for (int behaviorIndex = 0; behaviorIndex < behaviorCount; behaviorIndex++)
             {
                 behaviorsBuilder[behaviorIndex].behaviorType = (BehaviorType)behaviorIndex;
                 builder.Allocate(ref behaviorsBuilder[behaviorIndex].interruptionCleanup, 0);
+
+                if (behaviorIndex == (int)MeleeBehaviorType)
+                {
+                    BlobBuilderArray<BehaviorCommand> meleeSequence =
+                        builder.Allocate(ref behaviorsBuilder[behaviorIndex].executionSequence, 1);
+                    meleeSequence[0] = new BehaviorCommand
+                    {
+                        type       = BehaviorCommandType.Approach,
+                        IntParam   = (int)StanceType.Running,
+                        FloatParam = MeleeStoppingDistanceMetres,
+                    };
+                    continue;
+                }
 
                 if (behaviorIndex != (int)TestBehaviorType)
                 {

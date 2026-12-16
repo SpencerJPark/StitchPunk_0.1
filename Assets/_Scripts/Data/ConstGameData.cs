@@ -318,6 +318,10 @@ public static class ConstGameData
         // Roughly a unit capsule's mid-height, so the overlap sphere meets the capsule, not the floor.
         public const float BODY_BLOCK_OVERLAP_HEIGHT_METRES = 0.9f;
 
+        // MovementCommands.RunApproach
+        // How far outside the player's body block an attacker stops. A punch lands at 1.2 m and the block ends at 1.0 m.
+        public const float APPROACH_STOPS_OUTSIDE_BODY_BLOCK_METRES = 0.1f;
+
         // PlayerLungeMoveSystem
         // Far enough that UnitMoverSystem never "arrives" mid-lunge; the per-frame speed caps the step.
         public const float LUNGE_TARGET_LOOKAHEAD_METRES = 50f;
