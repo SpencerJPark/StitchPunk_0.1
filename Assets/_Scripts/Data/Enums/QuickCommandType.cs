@@ -7,6 +7,6 @@ public enum SquadKeyAction : byte { None, AssignSelectionToSquad, SwitchToSquad 
 // A minion's persistent order, re-applied every frame until another order replaces it (CampLoop CL-D21).
 public enum StandingOrderType : byte { None, FollowCommander, HoldPosition }
 
-// Where a gathering minion is in its harvest -> carry -> deposit loop (CampLoop Phase 4). ToStation covers a smelter hopper too.
-// The last two are the scrap-haul detour (OS-D31): walking to a stalled smelter, then carrying its scrap away.
-public enum GatherPhase : byte { None, ToNode, Harvesting, ToStation, ToStalledSmelter, HaulingScrap }
+// Where a gathering minion is in its harvest -> carry -> deposit loop (CampLoop Phase 4).
+// The last two are an assigned smelter worker's (OS-D33, MinionSmelterWorkSystem): at or walking to its smelter, and on a storage trip.
+public enum GatherPhase : byte { None, ToNode, Harvesting, ToStation, TendingSmelter, SmelterStorageTrip }

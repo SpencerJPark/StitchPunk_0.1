@@ -23,14 +23,14 @@ public class SmelterStatusPresenter : MonoBehaviour
         public Label titleLabel;
         public Label hopperLabel;
         public Label scrapLabel;
-        public Label feedersLabel;
+        public Label workerLabel;
         public VisualElement progressTrack;
         public VisualElement progressFill;
         public int shownState = -1;
         public int shownOre = -1;
         public int shownWood = -1;
         public int shownScrap = -1;
-        public int shownFeeders = -1;
+        public bool? shownHasWorker;
     }
 
     private UIDocument hudDocument;
@@ -40,7 +40,6 @@ public class SmelterStatusPresenter : MonoBehaviour
     private World cachedWorld;
     private EntityQuery playerQuery;
     private EntityQuery smelterQuery;
-    private EntityQuery gathererQuery;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
@@ -71,10 +70,6 @@ public class SmelterStatusPresenter : MonoBehaviour
                 smelterQuery = world.EntityManager.CreateEntityQuery(
                     ComponentType.ReadOnly<Smelter>(),
                     ComponentType.ReadOnly<ResourceNode>());
-                // PlayerUnitBrain keeps this to raised zombies: every citizen body carries an idle MinionGatherOrder.
-                gathererQuery = world.EntityManager.CreateEntityQuery(
-                    ComponentType.ReadOnly<MinionGatherOrder>(),
-                    ComponentType.ReadOnly<PlayerUnitBrain>());
             }
 
             shownCount = UpdatePanels(world.EntityManager, mainCamera);
@@ -115,7 +110,7 @@ public class SmelterStatusPresenter : MonoBehaviour
             SmelterPanel panel = GetPanel(shownCount);
             shownCount++;
 
-            ApplyContent(panel, smelter, outputPile.remaining, CountFeeders(smelterEntity));
+            ApplyContent(panel, smelter, outputPile.remaining);
             panel.root.style.display = DisplayStyle.Flex;
 
             Vector2 panelPoint = RuntimePanelUtils.CameraTransformWorldToPanel(layer.panel, anchor, mainCamera);
@@ -130,21 +125,7 @@ public class SmelterStatusPresenter : MonoBehaviour
         return shownCount;
     }
 
-    private int CountFeeders(Entity smelterEntity)
-    {
-        NativeArray<MinionGatherOrder> gatherOrders = gathererQuery.ToComponentDataArray<MinionGatherOrder>(Allocator.Temp);
-        int feederCount = 0;
-        for (int orderIndex = 0; orderIndex < gatherOrders.Length; orderIndex++)
-        {
-            MinionGatherOrder gatherOrder = gatherOrders[orderIndex];
-            if (GatherDeliveryRules.IsFeedingSmelter(in gatherOrder, smelterEntity))
-                feederCount++;
-        }
-        gatherOrders.Dispose();
-        return feederCount;
-    }
-
-    private void ApplyContent(SmelterPanel panel, Smelter smelter, int scrapWaiting, int feederCount)
+    private void ApplyContent(SmelterPanel panel, Smelter smelter, int scrapWaiting)
     {
         SmelterDisplayState displayState = ResourceNodeFeedbackRules.ResolveSmelterState(
             smelter.oreInHopper, smelter.woodInHopper, scrapWaiting, ConstGameData.Gathering.SMELTER_OUTPUT_CAP);
@@ -172,11 +153,11 @@ public class SmelterStatusPresenter : MonoBehaviour
             panel.scrapLabel.style.display = scrapWaiting > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
-        if (panel.shownFeeders != feederCount)
+        bool hasWorker = smelter.worker != Entity.Null;
+        if (panel.shownHasWorker != hasWorker)
         {
-            panel.shownFeeders = feederCount;
-            panel.feedersLabel.text = "Fed by " + feederCount;
-            panel.feedersLabel.style.display = feederCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            panel.shownHasWorker = hasWorker;
+            panel.workerLabel.text = hasWorker ? "Zombie assigned" : "No zombie assigned";
         }
 
         if (displayState == SmelterDisplayState.Smelting)
@@ -215,7 +196,7 @@ public class SmelterStatusPresenter : MonoBehaviour
         panel.titleLabel = CreateLabel(15f, Color.white, true);
         panel.hopperLabel = CreateLabel(13f, SecondaryTextColor, false);
         panel.scrapLabel = CreateLabel(13f, SecondaryTextColor, false);
-        panel.feedersLabel = CreateLabel(13f, SecondaryTextColor, false);
+        panel.workerLabel = CreateLabel(13f, SecondaryTextColor, false);
 
         panel.progressTrack = new VisualElement();
         panel.progressTrack.pickingMode = PickingMode.Ignore;
@@ -234,7 +215,7 @@ public class SmelterStatusPresenter : MonoBehaviour
         panel.root.Add(panel.titleLabel);
         panel.root.Add(panel.hopperLabel);
         panel.root.Add(panel.scrapLabel);
-        panel.root.Add(panel.feedersLabel);
+        panel.root.Add(panel.workerLabel);
         panel.root.Add(panel.progressTrack);
         layer.Add(panel.root);
         return panel;

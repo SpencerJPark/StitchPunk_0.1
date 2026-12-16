@@ -8,7 +8,7 @@ public static class MinionOrderWriter
     public static bool TryGiveFollowOrder(EntityManager entityManager, Entity minion, int formationSlotIndex)
     {
         if (!entityManager.HasComponent<MinionStandingOrder>(minion)) return false;
-        SquadCommandManager.EndGather(entityManager, minion);
+        GatherOrderWriter.EndGather(entityManager, minion);
         entityManager.SetComponentData(minion, new MinionStandingOrder
         {
             type = StandingOrderType.FollowCommander,

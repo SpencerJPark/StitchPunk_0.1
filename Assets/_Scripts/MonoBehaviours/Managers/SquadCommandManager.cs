@@ -441,7 +441,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
                 break;
             case QuickCommandType.Hold:
                 if (!entityManager.HasComponent<MinionStandingOrder>(member)) return;
-                EndGather(entityManager, member);
+                GatherOrderWriter.EndGather(entityManager, member);
                 entityManager.SetComponentData(member, new MinionStandingOrder
                 {
                     type = StandingOrderType.HoldPosition,
@@ -459,7 +459,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
                 break;
             case QuickCommandType.Gather:
                 if (!TryGetPlayer(out Entity gatherPlayer)) return;
-                if (!StartGather(entityManager, member, gatherPlayer, targetEntity)) return;
+                if (!GatherOrderWriter.StartGather(entityManager, member, gatherPlayer, targetEntity)) return;
                 break;
             default:
                 return;
@@ -483,7 +483,8 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
             refusal = "Locked until the camp is cleared";
             return true;
         }
-        if (entityManager.GetComponentData<ResourceNode>(target).remaining <= 0)
+        // An empty smelter still takes a worker.
+        if (!entityManager.HasComponent<Smelter>(target) && entityManager.GetComponentData<ResourceNode>(target).remaining <= 0)
         {
             refusal = "Nothing left to gather here";
             return true;
@@ -498,7 +499,7 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         {
             // Bandit loot stays sealed until its camp is cleared (CampLoop Phase 5).
             if (entityManager.HasComponent<CampLootLocked>(target)) return false;
-            return entityManager.GetComponentData<ResourceNode>(target).remaining > 0;
+            return entityManager.HasComponent<Smelter>(target) || entityManager.GetComponentData<ResourceNode>(target).remaining > 0;
         }
         return IsHostileCorpse(entityManager, target);
     }
@@ -512,54 +513,11 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         return entityManager.GetComponentData<Faction>(target).factionType != FactionType.Player;
     }
 
-    public static void EndGather(EntityManager entityManager, Entity minion)
-    {
-        if (!entityManager.HasComponent<MinionGatherOrder>(minion)) return;
-        MinionGatherOrder gatherOrder = entityManager.GetComponentData<MinionGatherOrder>(minion);
-        gatherOrder.phase = GatherPhase.None;
-        gatherOrder.carriedAmount = 0;
-        entityManager.SetComponentData(minion, gatherOrder);
-    }
-
     public static bool PlayerHasDeployedWorkstation(EntityManager entityManager, Entity playerEntity)
     {
         if (!entityManager.HasComponent<PlayerWorkstationLink>(playerEntity)) return false;
         Entity workstation = entityManager.GetComponentData<PlayerWorkstationLink>(playerEntity).workstation;
         return workstation != Entity.Null && entityManager.Exists(workstation);
-    }
-
-    // Callers check PlayerHasDeployedWorkstation first so the warning logs once, not per minion.
-    public static bool StartGather(EntityManager entityManager, Entity minion, Entity playerEntity, Entity target)
-    {
-        if (!entityManager.HasComponent<MinionGatherOrder>(minion)) return false;
-        if (!entityManager.HasComponent<PlayerWorkstationLink>(playerEntity)) return false;
-        Entity station = entityManager.GetComponentData<PlayerWorkstationLink>(playerEntity).workstation;
-        if (station == Entity.Null) return false;
-
-        ResourceType resourceType = entityManager.HasComponent<ResourceNode>(target)
-            ? entityManager.GetComponentData<ResourceNode>(target).resourceType
-            : ResourceType.Corpse;
-
-        entityManager.SetComponentData(minion, new MinionGatherOrder
-        {
-            phase = GatherPhase.ToNode,
-            node = target,
-            resourceType = resourceType,
-            station = station,
-            harvestTimer = 0f,
-            carriedAmount = 0,
-            lastIssuedDestination = new float3(float.MaxValue),
-            lastIssuedTime = -1000,
-        });
-        if (entityManager.HasComponent<MinionStandingOrder>(minion))
-        {
-            MinionStandingOrder standingOrder = entityManager.GetComponentData<MinionStandingOrder>(minion);
-            standingOrder.type = StandingOrderType.None;
-            entityManager.SetComponentData(minion, standingOrder);
-        }
-        if (entityManager.HasComponent<PlayerUnitBrain>(minion))
-            entityManager.SetComponentEnabled<PlayerUnitBrain>(minion, true);
-        return true;
     }
 
     private Entity FindNearestGatherTarget(Entity playerEntity)
@@ -578,8 +536,9 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         Entity nearest = Entity.Null;
         float nearestDistanceSquared = ConstGameData.Minions.SQUAD_GATHER_SEARCH_RADIUS_METRES * ConstGameData.Minions.SQUAD_GATHER_SEARCH_RADIUS_METRES;
 
+        // Smelters take one assigned worker by right-click, never a whole squad's gather command.
         EntityQuery nodeQuery = new EntityQueryBuilder(Allocator.Temp)
-            .WithAll<ResourceNode, LocalTransform>().Build(entityManager);
+            .WithAll<ResourceNode, LocalTransform>().WithNone<Smelter>().Build(entityManager);
         NativeArray<Entity> nodes = nodeQuery.ToEntityArray(Allocator.Temp);
         for (int nodeIndex = 0; nodeIndex < nodes.Length; nodeIndex++)
         {

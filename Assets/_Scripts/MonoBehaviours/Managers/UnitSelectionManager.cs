@@ -438,12 +438,17 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
             {
                 CommandFeedback.Post("Deploy your workstation first — gatherers need somewhere to deliver.");
             }
+            else if (entityManager.HasComponent<Smelter>(target))
+            {
+                bool workerAssigned = GatherOrderWriter.AssignSmelterWorker(entityManager, minions, playerEntity, target);
+                CommandFeedback.Post(workerAssigned ? "Zombie assigned to the smelter" : "These units cannot run a smelter");
+            }
             else
             {
                 int acceptedCount = 0;
                 for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
                 {
-                    if (SquadCommandManager.StartGather(entityManager, minions[minionIndex], playerEntity, target))
+                    if (GatherOrderWriter.StartGather(entityManager, minions[minionIndex], playerEntity, target))
                         acceptedCount++;
                 }
                 if (acceptedCount == 0) CommandFeedback.Post("These units cannot gather");
@@ -516,7 +521,7 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
             if (!entityManager.HasComponent<MinionStandingOrder>(minions[minionIndex])) continue;
             float3 holdAnchor = (float3)worldPos + FormationSlots.RoundedSlotOffset(holdOrdinal, ConstGameData.Minions.FORMATION_DEFAULT_SPACING_METRES);
             holdOrdinal++;
-            SquadCommandManager.EndGather(entityManager, minions[minionIndex]);
+            GatherOrderWriter.EndGather(entityManager, minions[minionIndex]);
             entityManager.SetComponentData(minions[minionIndex], new MinionStandingOrder
             {
                 type = StandingOrderType.HoldPosition,

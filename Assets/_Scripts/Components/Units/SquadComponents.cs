@@ -47,8 +47,4 @@ public struct MinionGatherOrder : IComponentData
     public double lastIssuedTime;
     // The log held while carrying a share of a felled tree (OS-D30); LogCarrySystem drops it if the order ends early.
     public Entity carriedLog;
-    // Where the current (or, until the next pickup, the last) load goes: a smelter or the station. Entity.Null = not decided yet.
-    public Entity deliveryTarget;
-    // The smelter whose scrap this zombie is hauling away (OS-D31); Entity.Null outside the two haul phases.
-    public Entity haulSmelter;
 }

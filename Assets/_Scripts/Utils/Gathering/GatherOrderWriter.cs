@@ -1,0 +1,91 @@
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using Unity.Transforms;
+
+// Main-thread writes of a minion's gather or smelter job. In Utils so the PlayMode tests can give the same orders the player does.
+public static class GatherOrderWriter
+{
+    public static void EndGather(EntityManager entityManager, Entity minion)
+    {
+        if (!entityManager.HasComponent<MinionGatherOrder>(minion)) return;
+        MinionGatherOrder gatherOrder = entityManager.GetComponentData<MinionGatherOrder>(minion);
+        gatherOrder.phase = GatherPhase.None;
+        gatherOrder.carriedAmount = 0;
+        entityManager.SetComponentData(minion, gatherOrder);
+    }
+
+    // Callers check PlayerHasDeployedWorkstation first so the warning logs once, not per minion.
+    public static bool StartGather(EntityManager entityManager, Entity minion, Entity playerEntity, Entity target)
+    {
+        if (!entityManager.HasComponent<MinionGatherOrder>(minion)) return false;
+        if (!entityManager.HasComponent<PlayerWorkstationLink>(playerEntity)) return false;
+        Entity station = entityManager.GetComponentData<PlayerWorkstationLink>(playerEntity).workstation;
+        if (station == Entity.Null) return false;
+
+        ResourceType resourceType = entityManager.HasComponent<ResourceNode>(target)
+            ? entityManager.GetComponentData<ResourceNode>(target).resourceType
+            : ResourceType.Corpse;
+
+        entityManager.SetComponentData(minion, new MinionGatherOrder
+        {
+            phase = GatherPhase.ToNode,
+            node = target,
+            resourceType = resourceType,
+            station = station,
+            harvestTimer = 0f,
+            carriedAmount = 0,
+            lastIssuedDestination = new float3(float.MaxValue),
+            lastIssuedTime = -1000,
+        });
+        if (entityManager.HasComponent<MinionStandingOrder>(minion))
+        {
+            MinionStandingOrder standingOrder = entityManager.GetComponentData<MinionStandingOrder>(minion);
+            standingOrder.type = StandingOrderType.None;
+            entityManager.SetComponentData(minion, standingOrder);
+        }
+        if (entityManager.HasComponent<PlayerUnitBrain>(minion))
+            entityManager.SetComponentEnabled<PlayerUnitBrain>(minion, true);
+        return true;
+    }
+
+    // One zombie runs a smelter (OpenWorldSlice OS-D33): the nearest of the ordered ones that can. The rest keep what they were doing.
+    // A worker already there is sent off the job; its load goes back first.
+    public static bool AssignSmelterWorker(EntityManager entityManager, NativeArray<Entity> minions, Entity playerEntity, Entity smelterEntity)
+    {
+        float3 smelterPosition = entityManager.GetComponentData<LocalTransform>(smelterEntity).Position;
+        Entity nearestMinion = Entity.Null;
+        float nearestDistanceSquared = float.MaxValue;
+        for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
+        {
+            Entity candidate = minions[minionIndex];
+            if (!entityManager.HasComponent<MinionGatherOrder>(candidate) || !entityManager.HasComponent<LocalTransform>(candidate)) continue;
+            if (entityManager.HasComponent<Dead>(candidate) && entityManager.IsComponentEnabled<Dead>(candidate)) continue;
+            float distanceSquared = math.distancesq(smelterPosition, entityManager.GetComponentData<LocalTransform>(candidate).Position);
+            if (distanceSquared >= nearestDistanceSquared) continue;
+            nearestDistanceSquared = distanceSquared;
+            nearestMinion = candidate;
+        }
+        if (nearestMinion == Entity.Null || !StartGather(entityManager, nearestMinion, playerEntity, smelterEntity)) return false;
+
+        MinionGatherOrder workOrder = entityManager.GetComponentData<MinionGatherOrder>(nearestMinion);
+        workOrder.phase = GatherPhase.TendingSmelter;
+        entityManager.SetComponentData(nearestMinion, workOrder);
+
+        Smelter smelter = entityManager.GetComponentData<Smelter>(smelterEntity);
+        if (smelter.worker == nearestMinion) return true;
+        if (smelter.worker != Entity.Null)
+        {
+            // Only if it is still on this job: it may have had a newer order this frame.
+            if (entityManager.Exists(smelter.worker) && entityManager.HasComponent<MinionGatherOrder>(smelter.worker)
+                && entityManager.GetComponentData<MinionGatherOrder>(smelter.worker).node == smelterEntity)
+                EndGather(entityManager, smelter.worker);
+            ResourceNode outputPile = entityManager.GetComponentData<ResourceNode>(smelterEntity);
+            SmelterWorkRules.ReleaseWorker(ref smelter, ref outputPile);
+            entityManager.SetComponentData(smelterEntity, outputPile);
+        }
+        smelter.worker = nearestMinion;
+        entityManager.SetComponentData(smelterEntity, smelter);
+        return true;
+    }
+}

@@ -470,13 +470,9 @@ Design and as-built notes: [[Caravan_System]] (§12). The caravan **is** a works
 - **Smelter:** `Smelter` hopper + the same entity's `ResourceNode` ScrapMetal as the output pile. `SmelterSystem`
   (BuildingsSystemGroup) converts 1 ore + 1 wood → 1 scrap per cycle and never touches the ledger; tending (E held) collects
   first, then loads from the ledger. Prefab pairs `ResourceNodeAuthoring` (amount 0) + `SmelterAuthoring` on one object.
-- **Zombies feed and empty it (OWS2d, OS-D31):** ore and wood loads go into the nearest hopper with room within
-  `SMELTER_CAMP_RANGE_METRES` of the caravan (a smelter has no owner field, so camp range stands in for one), else the caravan. Surplus
-  goes on to the caravan in the same trip; a partly delivered log's `woodAmount` must drop with it, or a drop refunds wood already
-  in the hopper. A full delivery that finds `SMELTER_HAUL_SCRAP_THRESHOLD` scrap takes `SMELTER_HAUL_SCRAP_PER_LOAD` away.
-  `Smelter.hauler` is the one-hauler claim; `ReleaseAbandonedScrapHaulsJob` frees it and returns `scrapWithHauler` to the pile when
-  the hauler dies or is re-ordered. ⚠ Pile at cap + hopper full is a deadlock (nobody delivers there any more), so an ore or wood
-  zombie that delivers to the caravan goes to unblock a pile at `SMELTER_OUTPUT_CAP`.
+- **One assigned zombie runs a smelter (OS-D33):** `MinionSmelterWorkSystem` (MinionActionSelectionSystemGroup) + `SmelterWorkRules`.
+  `Smelter.worker` is the claim and the worker's load lives on the `Smelter` (`oreWithWorker`...), so `ReleaseLostSmelterWorkersJob` can
+  put it back when the worker dies or is re-ordered. Gather nodes exclude smelters, so nobody else collects the pile.
 - **Salvage:** `SalvageDropSystem` (HealthSystemGroup) spawns `GatheringPrefabs.salvagePilePrefab` at each dead `RaidAttacker`
   once (`SalvageDropped`); no `GatheringPrefabsAuthoring` in the scene = no drops.
 - **Ledger rows:** a ResourceType with no `ResourceStack` row is silently ignored by `ResourceChangeSystem` — a new type needs a

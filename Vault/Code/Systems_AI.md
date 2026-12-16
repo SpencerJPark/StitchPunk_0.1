@@ -245,11 +245,9 @@ present-but-disabled, keeps `in/ref UtilityBrain` readable): `BehaviorExecutionS
 - **Gather on trees (OS-D30):** `MinionGatherSystem` chops a `TreeFelling` node instead of taking a load, waits by it while it
   topples, and `FindReplacementNode` prefers any loose log (`LogPiece`) over a tree, so a felled tree is cleared before the
   loop moves on. A log is taken whole (`MinionGatherOrder.carriedLog`); a cancelled order or death drops it (LogCarrySystem).
-- **Gatherers feed the smelter (OS-D31):** `GatherDeliveryRules` (Utils/Gathering) is the only place that picks a load's destination;
-  Phase 3 storage plugs in there (`ScrapHaulDestination`, OS-Q6). `MinionGatherOrder.deliveryTarget` is picked once per load and
-  kept until the smelter fills or goes; re-picking every frame would turn caravan-bound zombies back each time a smelt opens room.
-  `GatherPhase.ToStation` covers the hopper too. The haul detour is `HaulingScrap` (and `ToStalledSmelter`); `resourceType` and `node`
-  keep the gathering job, the scrap is only in `carriedAmount`.
+- **Smelter worker (OS-D33):** reuses `MinionGatherOrder` (`node` = the smelter) with phases `TendingSmelter` / `SmelterStorageTrip`, so every
+  order that ends a gather also ends this job. `MinionGatherSystem` skips those phases; `MinionSmelterWorkSystem` owns them. Both
+  walk through `GatherMoveOrder.Issue`.
 - *Limitation:* `MotivationChangeRequest` is not drained for minions (system stays UtilityBrain-gated);
   benign for zero-decay zombies, cleared on death.
 - **Cutscene = a third gate, `CutsceneActor`** (`CutsceneSystemGroup`, [[Contracts]]): while it is

@@ -518,12 +518,12 @@ public static class ConstGameData
         public const int SMELTER_HOPPER_CAP = 10;
         public const int SMELTER_OUTPUT_CAP = 20;
 
-        // GatherDeliveryRules (OS-D31): zombies feed smelters this close to their caravan. Must reach the corners of the build zone.
+        // SmelterWorkRules (OS-D33): a worker only makes trips this close to the caravan. Must reach the corners of the build zone.
         public const float SMELTER_CAMP_RANGE_METRES = 30f;
-        // A delivery that finds this much scrap waiting sends that zombie off with a load of it
-        public const int SMELTER_HAUL_SCRAP_THRESHOLD = 12;
-        // Several cycles' worth, so one hauler at a time keeps ahead of the smelter over a caravan round trip
-        public const int SMELTER_HAUL_SCRAP_PER_LOAD = 6;
+        // Most ore, wood and scrap a worker carries of each; also the scrap pile that sends it to storage
+        public const int SMELTER_WORKER_LOAD = 6;
+        // Refill trip starts with this many cycles still burning, so the fire lasts while the worker is away
+        public const int SMELTER_REFILL_AT_CYCLES_LEFT = 3;
 
         // SalvageDropSystem (OS-D2)
         public const int SALVAGE_SCRAP_PER_RAIDER = 2;
