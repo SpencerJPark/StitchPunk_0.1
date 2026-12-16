@@ -273,7 +273,8 @@ public partial struct AnimalBehaviourJob : IJobEntity
         if (mustRun)
         {
             // Keep the first escape line while it lasts: a new one every thought looks like dithering.
-            bool needsNewLine = animal.activity != AnimalActivity.Fleeing || wasHurt || animal.activitySecondsLeft <= 0f;
+            bool needsNewLine = animal.activity != AnimalActivity.Fleeing || wasHurt || animal.activitySecondsLeft <= 0f
+                || !WildlifeRules.StillLeadsAway(position, animal.goal, runFrom);
             if (needsNewLine) RunAway(ref animal, position, runFrom);
             else animal.activitySecondsLeft = math.max(animal.activitySecondsLeft, 0.5f);
             return;

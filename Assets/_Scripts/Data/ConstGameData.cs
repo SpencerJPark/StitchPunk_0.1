@@ -813,6 +813,7 @@ public static class ConstGameData
         public const float FLEE_SECONDS = 2.6f;
         public const float FLEE_DISTANCE_METRES = 16f;
         public const float FLEE_SPREAD_RADIANS = 0.7f;
+        public const float FLEE_NEW_LINE_WITHIN_METRES = 3f;
         public const float RABBIT_ZIGZAG_SECONDS = 0.45f;
         public const float RABBIT_ZIGZAG_RADIANS = 0.95f;
         public const float GROUP_ALARM_SECONDS = 1f;

@@ -44,6 +44,14 @@ public static class WildlifeRules
         return position + TurnFlat(away, spreadRadians) * ConstGameData.Wildlife.FLEE_DISTANCE_METRES;
     }
 
+    // False once the goal is nearly reached, or whatever it runs from has got round in front.
+    public static bool StillLeadsAway(float3 position, float3 goal, float3 threatPosition)
+    {
+        float2 toGoal = goal.xz - position.xz;
+        return math.length(toGoal) > ConstGameData.Wildlife.FLEE_NEW_LINE_WITHIN_METRES
+            && math.dot(toGoal, position.xz - threatPosition.xz) > 0f;
+    }
+
     // Each wolf holds its own bearing around the player, so a pack surrounds instead of queueing.
     public static float3 CirclePoint(float3 centre, float3 position, float bearingOffsetRadians)
     {
