@@ -174,7 +174,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
                 Field("targetBoundsExtents", typeof(BlobArray<float3>)),
                 Field("targetFramesPerVariant", typeof(BlobArray<int>)),
                 Field("vatInfo", typeof(VatTextureInfoBlob)),
-                Field("hasShapeTracks", typeof(bool))
+                Field("hasShapeTracks", typeof(byte))
             });
         }
 

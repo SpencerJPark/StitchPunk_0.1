@@ -211,7 +211,7 @@ namespace DotsAnimationToolkit
 
                 targetPoseLookup[partRef.part] = sampledPose;
 
-                if (registry.hasShapeTracks && shapeSetLookupLookup.HasComponent(partRef.part))
+                if (registry.hasShapeTracks != 0 && shapeSetLookupLookup.HasComponent(partRef.part))
                 {
                     SamplePartShape(ref registry, in layerArray, in partRef, snapBlendWeights);
                 }

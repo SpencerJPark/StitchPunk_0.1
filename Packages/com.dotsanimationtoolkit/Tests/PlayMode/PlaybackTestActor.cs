@@ -269,7 +269,10 @@ namespace DotsAnimationToolkit.Tests.PlayMode
                         }
                     }
 
-                    registryRoot.hasShapeTracks |= clipSpec.shapeTracks.Length > 0;
+                    if (clipSpec.shapeTracks.Length > 0)
+                    {
+                        registryRoot.hasShapeTracks = 1;
+                    }
                     BlobBuilderArray<ShapeTrackBlob> shapeTrackArray =
                         builder.Allocate(ref clip.shapeTracks, clipSpec.shapeTracks.Length);
                     for (int shapeTrackIndex = 0; shapeTrackIndex < clipSpec.shapeTracks.Length; shapeTrackIndex++)

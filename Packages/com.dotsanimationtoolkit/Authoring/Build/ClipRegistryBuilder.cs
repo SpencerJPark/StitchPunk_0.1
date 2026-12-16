@@ -400,7 +400,10 @@ namespace DotsAnimationToolkit.Authoring
                         denseTargetIndexById,
                         denseTargetIndexByTagId,
                         targetBoundsExtents);
-                    registryRoot.hasShapeTracks |= clipArray[denseClipIndex].shapeTracks.Length > 0;
+                    if (clipArray[denseClipIndex].shapeTracks.Length > 0)
+                    {
+                        registryRoot.hasShapeTracks = 1;
+                    }
                 }
 
                 FillSortedClipIds(ref builder, ref registryRoot, canonicalClips);

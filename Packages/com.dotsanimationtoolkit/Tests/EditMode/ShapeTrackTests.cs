@@ -70,7 +70,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
 
             ShapeSample sample = SampleFirstClip(normalizedTime);
 
-            Assert.IsTrue(registryScope.Registry.Value.hasShapeTracks);
+            Assert.AreEqual(1, registryScope.Registry.Value.hasShapeTracks);
             Assert.AreEqual(HashOf(expectedShape), sample.shapeNameHash);
             Assert.AreEqual(0f, sample.blend);
         }
