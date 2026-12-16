@@ -39,7 +39,13 @@ shader property name is frozen — it must match **exactly**, character for char
 | `_VatFrameB` | `float` | `VatFrameBProperty` | `Value` (float) | `VatMaterialSystem` (`MaterialPropertyComponents.cs:49-54`) |
 | `_VatBlend` | `float` | `VatBlendProperty` | `Value` (float, 0–1) | `VatMaterialSystem` (`MaterialPropertyComponents.cs:61-66`) |
 | `_BillboardParams` | `float4` | `BillboardParamsProperty` | `Value` (float4: x=mode, y=frozen yaw rad, zw reserved) | host/game, or a baked constant (`MaterialPropertyComponents.cs:73-78`) |
+| `_ShapeIndex` | `float` | `ShapeIndexProperty` | `Value` (float) | host/game; baked by the Shape Set Renderer |
+| `_ShapeIndexB` | `float` | `ShapeBlendTargetProperty` | `Value` (float) | host/game |
+| `_ShapeBlend` | `float` | `ShapeBlendProperty` | `Value` (float, 0–1) | host/game |
 | `_BaseColor` | `float4` | *(none shipped)* | — | Entities Graphics' own `URPMaterialPropertyBaseColor`; a host tint component binds to the same name unchanged (documented in `ToolkitCompositeExample.shader:307-311`) |
+
+The three `_Shape*` rows are declared by the shape set graphs, not by `ToolkitInstancing.hlsl`; see
+`shape-sets.md`.
 
 `_BaseColor` is the one row in the include's instancing block
 (`ToolkitInstancing.hlsl:35-43`) with no dedicated component in

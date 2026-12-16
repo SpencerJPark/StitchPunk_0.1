@@ -4,8 +4,8 @@
 Assemblies and Cutouts tabs, then bake.
 
 A shape set holds several shapes that share one template mesh and one
-material, so the whole set is one draw. This phase builds the set, bakes it,
-and previews it. Drawing a set in a scene comes later (see **Not yet here**).
+material, so the whole set is one draw. You build the set, bake it and preview
+it here, then draw it with a Shape Set Renderer.
 
 ---
 
@@ -56,12 +56,13 @@ marked **Sets T**. Any shape over T is marked too.
 
 ## Bake
 
-Bake writes two assets beside the set:
+Bake writes three assets beside the set:
 
 - `<SetName>_TemplateMesh.asset`
 - `<SetName>_ShapeTable.asset`
+- `<SetName>_Material.mat`, made once; later bakes only update its textures
 
-A re-bake rewrites both in place. Their GUIDs and the references to them
+A re-bake rewrites them in place. Their GUIDs and the references to them
 survive. The inspector tells you when a bake is stale: it hashes the shapes
 and T.
 
@@ -116,7 +117,87 @@ The blend runs on the CPU. Positions and normals interpolate. The texture
 switches from A to B at halfway. The preview draws with the editor-only
 `Hidden/DotsAnimationToolkit/ShapeSetPreview` shader.
 
-## Not yet here
+## Drawing a shape in a scene
 
-These come in the next phase: the runtime fetch node, shape set shader graphs,
-`ShapeSetRendererAuthoring`, and the `_ShapeIndex` component.
+1. Bake the set. The first bake also makes `<SetName>_Material.mat`, and every
+   bake puts the set's array, its table and the array's read mode on it.
+2. Add **DOTS Animation Toolkit ▸ Shape Set Renderer** to an object in a
+   subscene.
+3. Pick the set, then pick the shape by name.
+
+Every object using one set is in one draw, whatever shape each shows. Keep it
+that way by changing the set's own material rather than making another.
+
+A missing shape, or a set that was never baked, is an error that names the
+object. It never falls back to the first shape.
+
+**Slice offset** adds a number to every slice the object samples. Use it for
+another paint of the same shape, such as a rusted variant further down the
+array.
+
+### Unlit or Lit
+
+The material starts on `ToolkitShapeSetUnlit`. Switch its shader to
+`ToolkitShapeSetLit` for a set that should take light and shadow. Both draw
+both faces, and both cast the shadow of the shape they show.
+
+## Changing shape from code
+
+| Component | Shader property | Does |
+| --- | --- | --- |
+| `ShapeIndexProperty` | `_ShapeIndex` | the shape drawn |
+| `ShapeBlendTargetProperty` | `_ShapeIndexB` | the shape a blend moves toward |
+| `ShapeBlendProperty` | `_ShapeBlend` | 0 = the shape, 1 = the target |
+
+They are plain data. Any system may write them.
+
+Look the index up by name, once, and keep it:
+
+```csharp
+ref ShapeSetLookupBlob lookup = ref shapeSetLookup.Value.Value;
+if (ShapeSetLookupApi.TryFindShape(ref lookup, "Forge Lv2", out int shapeIndex))
+{
+    shapeIndexProperty.Value = shapeIndex;
+}
+```
+
+To blend: set the target, move the blend from 0 to 1, then write the target
+into `ShapeIndexProperty` and put the blend back to 0. Positions and normals
+move smoothly. The texture switches halfway. A blend of 0 skips the second
+read, so a still object pays nothing for it.
+
+## Moving parts
+
+A fused part can still move on its own: an arm on its shoulder, a door on its
+hinge.
+
+1. Give the object a child transform where the part should pivot.
+2. Under **Moving parts**, press **Add part**, pick the part, and assign the
+   child.
+3. Move the child with anything: a clip, physics, a system. The part follows,
+   measured from where the child stood when baked.
+
+**Part reach** grows the object's bounds. If it is too small, the object
+vanishes at the edge of the screen while a part is still in view.
+
+- An object with moving parts holds one row of the shared pose texture, the
+  same rows ragdolls use. When they run out, the parts stay at rest.
+- Only the first 64 parts of a shape can move.
+- If two shapes of a set share a part name, it must be the same part number in
+  both. The inspector says so when it is not.
+
+## Swapping one part's drawing
+
+Either add **Rig Slot Tracks** beside the renderer, so clips drive it, or tick
+**Part frames from code** and write `SlotFramesAProperty` to
+`SlotFramesDProperty`. Each holds four parts, 16 in all, by part number.
+
+The value is an offset added to that part's slice. 0 changes nothing. Unlike a
+merge group, a negative number does not hide the part.
+
+## Your own shader
+
+Use the **Shape Set Fetch** node in the vertex stage, fed by UV1. Carry its uv
+and slice to the fragment stage in custom interpolators, and round the slice
+there. **Slice Read Mode** turns the sample into colour and alpha for plain
+colour and distance field arrays alike.

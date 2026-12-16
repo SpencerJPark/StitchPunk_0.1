@@ -283,3 +283,8 @@ are settled. Revisit any of them after AS0 or the first fused building if the re
   session wrote first: 3D pose fields, `cutAddress`, `SheetAssemblyPieceGeometry`, `SheetAssemblyFuseHook`. Offline
   gate and lint green combined; toolkit 0.79.0. Not yet run in Unity: EditMode fixtures `SheetAssemblyPieceGeometry`,
   `SheetAssembly3DMath`, `SheetAssembly3DPose`, `ShapeSetFuse`, `ShapeSetTable`, `ShapeSetBake`, and every capture.
+- 2026-12-15: AS3 and AS4 merged and pushed as toolkit 0.79.0. Director ran DotsAnimationToolkit.Tests.EditMode:
+  1022/1027, then 1027/1027 after fixes, clean console. No captures taken yet.
+- 2026-12-15: AS5 code-complete on `spec/as5-runtime`, toolkit 0.80.0. Offline gate and lint pass, both graphs pass the
+  graph validator. Three per-instance components instead of one, because `[MaterialProperty]` maps one property each.
+  Not yet imported, tested or played in Unity. AS0 is still open.

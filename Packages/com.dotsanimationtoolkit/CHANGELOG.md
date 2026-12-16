@@ -8,6 +8,20 @@ All notable changes to the DOTS Animation Toolkit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.80.0] — Shape sets draw at runtime (Array Shapes AS5)
+
+### Added
+- **Shape Set Renderer.** Puts one shape of a set on an object, picked by name. Every object using the set shares its
+  mesh and material, so all of them are one draw.
+- `ShapeIndexProperty`, `ShapeBlendTargetProperty` and `ShapeBlendProperty` change or blend the shape from code;
+  `ShapeSetLookupApi` finds shapes and parts by name.
+- **Moving parts.** A child transform can move one fused part, through the shared pose-row texture.
+- `ToolkitShapeSetUnlit` and `ToolkitShapeSetLit` graphs, with the Shape Set Fetch and Slice Read Mode nodes.
+
+### Changed
+- Baking a set also makes its material and keeps the array, table and read mode on it current. A set baked before this
+  version reports a stale bake until it is baked again, and needs its shapes fused again before parts can move.
+
 ## [0.79.0] — 3D assemblies and shape sets (Array Shapes AS3, AS4)
 
 ### Added

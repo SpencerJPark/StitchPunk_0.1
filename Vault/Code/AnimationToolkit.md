@@ -1847,5 +1847,19 @@ User page: `Documentation~/shape-sets.md`. Code: `Editor/ShapeSets/`, asset `Aut
 - **Cutouts working copy.** `ShapeSetFusePopup.FindSavedCutoutFor` matches the saved `CutoutAsset` by `outputMesh`, so a never-saved cutout cannot be added.
 - **`IStyle` has no `columnGap`** (CS1061). Spacing is a margin.
 - **Preview lifetime.** The preview releases its `PreviewRenderUtility` on `DetachFromPanelEvent`; the inspector disposes it in `OnDisable`. The blend is CPU-side; the texture switches at 0.5 (AS-Q2).
-- Not in this phase: runtime fetch node, shape set shader graphs, `ShapeSetRendererAuthoring`, `_ShapeIndex` (AS5).
+- The runtime side is the next section.
 - Captures not taken yet: code-complete, not done.
+
+## Shape sets at runtime (AS5, 2026-12-15)
+
+User page: `Documentation~/shape-sets.md`, from "Drawing a shape in a scene".
+
+- **Three components, not one.** `[MaterialProperty]` maps one shader property per component, so shape, target and blend are `ShapeIndexProperty`, `ShapeBlendTargetProperty`, `ShapeBlendProperty`, like VatFrameA/B/Blend.
+- **Names resolve through the bake.** `ShapeSetAsset.bakedShapeStableIds` is the table's row order. Name to stable id to row (`ShapeSetValidation.TryResolveShape`), so reordering the list without a bake cannot show the wrong shape.
+- **Part id = part index = bone column = frame slot.** `ShapeSetShape.partNames` is filled at fuse. A set fused before AS5 has none: fuse again.
+- **Moving parts reuse `PoseRowStore`.** `ShapePartPoseSystem` writes bone-since-rest matrices from a job, and `PoseRowTextureSystem` completes it through `pendingShapeWrites`. `shapeRowsChanged` is set only when a texel really changed, because an upload sends the whole texture.
+- **Shape instances hold a row for life.** `RagdollReleaseSystem` subtracts them from its held count; without that its early return never fires again.
+- **An instantiated copy carries the original's row number.** The `owners[row] == entity` test is what makes it take its own.
+- **`_SlotFramesA-D` are offsets here**, not frames, and a negative does not hide the part.
+- **The set owns its material** (`ShapeSetMaterialBuilder`). A second material on the same set is a second draw.
+- **The graphs are generated text.** uv and slice cross to the fragment stage in custom interpolators `ShapeUV` and `ShapeSlice`; slice is rounded in the fragment.
