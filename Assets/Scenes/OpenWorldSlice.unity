@@ -1394,12 +1394,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.MonoBehaviours::BuildGridOverlayPresenter
   overlayMaterial: {fileID: 0}
-  freeColor: {r: 1, g: 1, b: 1, a: 0.12}
-  blockedColor: {r: 1, g: 0, b: 0, a: 0.35}
-  outsideZoneColor: {r: 0, g: 0, b: 0, a: 0.15}
   footprintValidColor: {r: 0, g: 1, b: 0, a: 0.6}
   footprintBlockedColor: {r: 1, g: 0, b: 0, a: 0.7}
   zoneEdgeColor: {r: 1, g: 0.75, b: 0, a: 0.8}
+  gridLineColor: {r: 1, g: 1, b: 1, a: 0.18}
 --- !u!23 &761039384
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -3208,6 +3206,63 @@ MonoBehaviour:
   m_EditorClassIdentifier: StitchPunk.UI::TradeOrdersHudUI
   hudDocument: {fileID: 1638209200}
   library: {fileID: 11400000, guid: f119b4738280f8d47a3a052cd7985d87, type: 2}
+--- !u!1001 &1657200121
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 7033467027629955033, guid: 6cd30105df7b31b4b9b0e771a5f505e4, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7033467027629955033, guid: 6cd30105df7b31b4b9b0e771a5f505e4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7033467027629955033, guid: 6cd30105df7b31b4b9b0e771a5f505e4, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7033467027629955033, guid: 6cd30105df7b31b4b9b0e771a5f505e4, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7033467027629955033, guid: 6cd30105df7b31b4b9b0e771a5f505e4, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7033467027629955033, guid: 6cd30105df7b31b4b9b0e771a5f505e4, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7033467027629955033, guid: 6cd30105df7b31b4b9b0e771a5f505e4, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7033467027629955033, guid: 6cd30105df7b31b4b9b0e771a5f505e4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7033467027629955033, guid: 6cd30105df7b31b4b9b0e771a5f505e4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7033467027629955033, guid: 6cd30105df7b31b4b9b0e771a5f505e4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7940138652296140445, guid: 6cd30105df7b31b4b9b0e771a5f505e4, type: 3}
+      propertyPath: m_Name
+      value: GameMenus
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6cd30105df7b31b4b9b0e771a5f505e4, type: 3}
 --- !u!1 &1716599629
 GameObject:
   m_ObjectHideFlags: 0
@@ -4830,7 +4885,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3784433980711489709, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: field of view
-      value: 40
+      value: 15
       objectReference: {fileID: 0}
     - target: {fileID: 3784433980711489709, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: m_FOVAxisMode
@@ -4838,15 +4893,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3784433980711489709, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: far clip plane
-      value: 5000
+      value: 1000
       objectReference: {fileID: 0}
     - target: {fileID: 3784433980711489709, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: near clip plane
-      value: 0.1
+      value: 0.01
       objectReference: {fileID: 0}
     - target: {fileID: 3784433980711489709, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: orthographic size
-      value: 10
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 3784433980711489709, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: m_BackGroundColor.b
@@ -4866,31 +4921,31 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6254910006454939351, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -3.64442
+      value: -0.00000071525574
       objectReference: {fileID: 0}
     - target: {fileID: 6254910006454939351, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 5.7146363
+      value: 26.28247
       objectReference: {fileID: 0}
     - target: {fileID: 6254910006454939351, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -14.327595
+      value: -28.721838
       objectReference: {fileID: 0}
     - target: {fileID: 6254910006454939351, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: 0.934715
       objectReference: {fileID: 0}
     - target: {fileID: 6254910006454939351, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: 0.35539827
       objectReference: {fileID: 0}
     - target: {fileID: 6254910006454939351, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: 0.000000027335227
       objectReference: {fileID: 0}
     - target: {fileID: 6254910006454939351, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0.000000010393428
       objectReference: {fileID: 0}
     - target: {fileID: 6254910006454939351, guid: d022bff62d5c4f946afc06c423270bfe, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -5653,3 +5708,4 @@ SceneRoots:
   - {fileID: 453013443}
   - {fileID: 761039386}
   - {fileID: 1997040786}
+  - {fileID: 1657200121}

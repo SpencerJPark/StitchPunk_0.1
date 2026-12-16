@@ -166,6 +166,16 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(9, StockOf(Find<CampStore>()));
         }
 
+        [Test]
+        public void RaidersWhoseLinkTheLoadBroke_GoOnForTheCaravan()
+        {
+            Entity raider = entityManager.CreateEntity(typeof(RaidAttacker));
+
+            Load(Save());
+
+            Assert.AreEqual(caravan, entityManager.GetComponentData<RaidAttacker>(raider).targetWorkstation);
+        }
+
         // From the title screen the load lands before the caravan has an owner; the saved rod used to be thrown away there.
         [Test]
         public void TheLightningRod_WaitsForTheCaravanToBeLinked()

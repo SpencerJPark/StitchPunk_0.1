@@ -64,6 +64,7 @@ public partial class CampRestoreSystem : SystemBase
             bool hasCaravanData = hasCampData && camp.caravan != null && camp.caravan.exists;
             if (hasCaravanData) RestoreCaravan(caravan, camp.caravan);
             RejoinPlayerToCaravan(playerEntity, caravan, hasCaravanData && camp.caravan.playerWasAboard);
+            SendRaidersBackToCaravan(caravan);
         }
         // A save from before camps were saved says nothing about the buildings, so those standing stay.
         if (!hasCampData) return;
@@ -157,6 +158,13 @@ public partial class CampRestoreSystem : SystemBase
         if (CampSaveQueries.IsDriving(EntityManager, playerEntity)) EntityManager.SetComponentEnabled<DrivingCaravan>(playerEntity, false);
         bool isStillRolling = EntityManager.IsComponentEnabled<CaravanDriving>(caravan);
         if (!isSeatedInside && (playerWasAboard || isStillRolling)) CaravanParking.ParkAndStepOut(EntityManager, playerEntity, caravan);
+    }
+
+    // The load broke their link to it; without a target they stand about.
+    private void SendRaidersBackToCaravan(Entity caravan)
+    {
+        foreach (RefRW<RaidAttacker> raider in SystemAPI.Query<RefRW<RaidAttacker>>())
+            if (raider.ValueRO.targetWorkstation == Entity.Null) raider.ValueRW.targetWorkstation = caravan;
     }
 
     private void RemoveCampThatStands()
