@@ -149,6 +149,14 @@ public static class WorldCardArtBuilder
     // Only the picture changes: scripts, colliders and the root stay.
     private static void PutArtOnPrefab(WorldCardPrefab prefab, ShapeSetAsset shapeSet)
     {
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(prefab.prefabPath) == null)
+        {
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(prefab.prefabPath));
+            GameObject emptyRoot = new GameObject(System.IO.Path.GetFileNameWithoutExtension(prefab.prefabPath));
+            PrefabUtility.SaveAsPrefabAsset(emptyRoot, prefab.prefabPath);
+            Object.DestroyImmediate(emptyRoot);
+        }
+
         GameObject prefabRoot = PrefabUtility.LoadPrefabContents(prefab.prefabPath);
         try
         {

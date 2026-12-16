@@ -74,9 +74,9 @@ A saved minion in charge carries the counter's spot id, so it is still in charge
 | `ShopServiceSystem` ✅ | `TradeSystemGroup` | who is serving at each counter; a keeper's goods and purse go back to full at opening time; an absent keeper is sent to their post |
 | `PlayerShopSystem` ✅ | `TradeSystemGroup` | take over, put up for sale, take back, empty the till, leave a zombie in charge |
 | `ShopSalesSystem` ✅ | `TradeSystemGroup` | SH-D5 for the player's shops |
-| `ShopCustomerSystem` | `CrowdLifeSystemGroup` | SH-D6 |
+| `ShopSalesSystem` ✅ (no system of its own) | `TradeSystemGroup` | SH-D6 |
 | `ShopTradeSystem` ✅ | `TradeSystemGroup` | buy and sell |
-| `DialogueShopSystem` | `DialogueSystemGroup` | `DialogueIds.Events.OpenShop`: opens the speaker's `ShopLink` counter once the conversation ends |
+| `DialogueShopSystem` ✅ | `DialogueSystemGroup` | `DialogueIds.Events.OpenShop`: opens the speaker's `ShopLink` counter once the conversation ends |
 | `MinionShopWorkSystem` ✅ | `MinionActionSelectionSystemGroup` | walks the assigned minion to its place and keeps it there |
 
 `ShopTalkSystem` also looks at counters. Rules that can be tested alone go in `Utils/Economy/ShopRules.cs` (customers due, what they buy, price check) and `Utils/PersonNames.cs`. Numbers go in `ConstGameData.Shops`.
@@ -91,11 +91,11 @@ Each phase ends with a play check and pictures.
 |---|---|---|
 | **SH-1** ✅ | Names, on wagon crews and keepers | Two traders have different names, and the same ones after save and load |
 | **SH-2** ✅ | The renaming of SH-D1, `ShopCounter`, keepers' shops, hours, restock, save | Buy a bandage in Market Street; come back at night: closed; wagons still trade as before |
-| **SH-3** | A conversation opens a shop | A story NPC's answer opens their goods; *Back* ends cleanly |
+| **SH-3** ✅ (the event and panel; no story dialogue uses it yet) | A conversation opens a shop | A story NPC's answer opens their goods; *Back* ends cleanly |
 | **SH-4** ✅ | Take over an empty shop, put zombies up for sale, till, serving it yourself | Pay, put up two zombies, serve, sell one, take one back, empty the till, save and load |
 | **SH-5** ✅ | A minion in charge, sales while away | Assign one, drive off for a day, come back to coins; killing the minion stops sales |
-| **SH-6** | Visible customers | Shoppers walk up, buy and leave; none get stuck |
-| **SH-7** | Shops in `OpenWorldSlice`, with drawn counters in the shared building set | The whole loop in the owner's scene |
+| **SH-6** ✅ | Visible customers | Shoppers walk up, buy and leave; none get stuck |
+| **SH-7** ✅ | Shops in `OpenWorldSlice`, with drawn counters in the shared building set | The whole loop in the owner's scene |
 
 Tests worth having: no circular trade (SH-D3); three days in one settle equals three days in small steps; nothing sells when closed, unserved or empty; an older save loads with no shops; a family shares a surname.
 

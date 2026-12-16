@@ -192,6 +192,12 @@ namespace DotsAnimationToolkit.Editor
             }
 
             EditorUtility.CopySerialized(freshObject, target);
+            // CopySerialized leaves a mesh's old graphics buffers: a shape bigger than the old budget would draw without its last triangles.
+            if (target is Mesh targetMesh)
+            {
+                targetMesh.vertices = targetMesh.vertices;
+            }
+
             Object.DestroyImmediate(freshObject);
             EditorUtility.SetDirty(target);
             return target;

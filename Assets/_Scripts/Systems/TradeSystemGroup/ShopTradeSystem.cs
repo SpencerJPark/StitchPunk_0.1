@@ -5,7 +5,8 @@ using Unity.Mathematics;
 using Unity.Transforms;
 
 // Applies what the player presses in a shop's panel (ShopUI): buying and selling with a trader or a shopkeeper, and
-// stealing the cargo or the wagon from any crew. PlayerShopSystem applies the presses at the player's own shop. Closes the panel when the player walks off, the wagon moves on or the shop shuts.
+// stealing the cargo or the wagon from any crew. PlayerShopSystem applies the presses at the player's own shop.
+// Closes the panel when the player walks off, the wagon moves on or the shop shuts.
 [BurstCompile]
 [UpdateInGroup(typeof(TradeSystemGroup))]
 public partial struct ShopTradeSystem : ISystem
@@ -85,7 +86,8 @@ public partial struct ShopTradeSystem : ISystem
         if (entityManager.HasComponent<ShopCounter>(shopEntity))
         {
             ShopCounter counter = entityManager.GetComponentData<ShopCounter>(shopEntity);
-            return counter.owner != ShopOwner.Keeper || (speaker != Entity.Null && counter.server == speaker);
+            return counter.owner != ShopOwner.Keeper
+                || (speaker != Entity.Null && (counter.server == speaker || ShopPeople.SellsForTheShopFromAfar(entityManager, shopEntity, speaker)));
         }
         TravellingCaravanPhase phase = entityManager.GetComponentData<TravellingCaravan>(shopEntity).phase;
         return phase == TravellingCaravanPhase.Parked || phase == TravellingCaravanPhase.Defending;

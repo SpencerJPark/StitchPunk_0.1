@@ -5462,14 +5462,1764 @@ MonoBehaviour:
     bounds:
       m_Center: {x: -0.02951324, y: 0.30867186, z: 0.091317475}
       m_Extent: {x: 0.9295131, y: 0.3086719, z: 0.8913175}
+  - stableId: 3799ad3b950e4974b5f1474d69106786
+    name: ShopStall
+    sourceKind: 0
+    source: {fileID: 11400000, guid: fdfe16c6db89f974fb49a0597184f5a8, type: 2}
+    facingIndex: 0
+    cutAddress: 
+    corners:
+    - position: {x: -1.1, y: 0.94990003, z: -1}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 1.1, y: 0, z: -1}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -1.1, y: 0, z: -1}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 1.1, y: 0, z: -1}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -1.1, y: 0.94990003, z: -1}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 1.1, y: 0.94990003, z: -1}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 1.1, y: 0.94990003, z: -0.5000001}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: -1.1, y: 0, z: -0.4999999}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: 1.1, y: 0, z: -0.5000001}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: -1.1, y: 0, z: -0.4999999}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: 1.1, y: 0.94990003, z: -0.5000001}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: -1.1, y: 0.94990003, z: -0.4999999}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: -1.1, y: 0.9504, z: -0.49980003}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -1.1, y: 0, z: -1.0001999}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -1.1, y: 0, z: -0.49980003}
+      uv: {x: 0.025, y: 0.05}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -1.1, y: 0, z: -1.0001999}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -1.1, y: 0.9504, z: -0.49980003}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -1.1, y: 0.9504, z: -1.0001999}
+      uv: {x: 0.475, y: 0.5}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: 1.1, y: 0.9504, z: -1.0001999}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 1.1, y: 0, z: -0.49980003}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 1.1, y: 0, z: -1.0001999}
+      uv: {x: 0.025, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 1.1, y: 0, z: -0.49980003}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 1.1, y: 0.9504, z: -1.0001999}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 1.1, y: 0.9504, z: -0.49980003}
+      uv: {x: 0.475, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: -1.2, y: 0.95000005, z: -0.42979997}
+      uv: {x: 0, y: 0.76}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: 1.2, y: 0.95, z: -1.0699999}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: -1.2, y: 0.95, z: -1.0699999}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: 1.2, y: 0.95, z: -1.0699999}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: -1.2, y: 0.95000005, z: -0.42979997}
+      uv: {x: 0, y: 0.76}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: 1.2, y: 0.95000005, z: -0.42979997}
+      uv: {x: 1, y: 0.76}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: -0.9768132, y: 1.31, z: -0.8655671}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: -0.30901706, y: 0, z: -0.9510565}
+      partId: 5
+    - position: {x: -0.6344329, y: 0.95, z: -0.9768132}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: -0.30901706, y: 0, z: -0.9510565}
+      partId: 5
+    - position: {x: -0.9768132, y: 0.95, z: -0.8655671}
+      uv: {x: 0.025, y: 0.05}
+      sliceIndex: 0
+      normal: {x: -0.30901706, y: 0, z: -0.9510565}
+      partId: 5
+    - position: {x: -0.6344329, y: 0.95, z: -0.9768132}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: -0.30901706, y: 0, z: -0.9510565}
+      partId: 5
+    - position: {x: -0.9768132, y: 1.31, z: -0.8655671}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: -0.30901706, y: 0, z: -0.9510565}
+      partId: 5
+    - position: {x: -0.6344329, y: 1.31, z: -0.9768132}
+      uv: {x: 0.475, y: 0.5}
+      sliceIndex: 0
+      normal: {x: -0.30901706, y: 0, z: -0.9510565}
+      partId: 5
+    - position: {x: -0.52318674, y: 1.31, z: -0.6344329}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 0.30901697, y: 0, z: 0.95105654}
+      partId: 6
+    - position: {x: -0.86556715, y: 0.95, z: -0.5231868}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 0.30901697, y: 0, z: 0.95105654}
+      partId: 6
+    - position: {x: -0.52318674, y: 0.95, z: -0.6344329}
+      uv: {x: 0.025, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 0.30901697, y: 0, z: 0.95105654}
+      partId: 6
+    - position: {x: -0.86556715, y: 0.95, z: -0.5231868}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 0.30901697, y: 0, z: 0.95105654}
+      partId: 6
+    - position: {x: -0.52318674, y: 1.31, z: -0.6344329}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 0.30901697, y: 0, z: 0.95105654}
+      partId: 6
+    - position: {x: -0.86556715, y: 1.31, z: -0.5231868}
+      uv: {x: 0.475, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 0.30901697, y: 0, z: 0.95105654}
+      partId: 6
+    - position: {x: -0.865567, y: 1.31, z: -0.5231868}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: -0.9510565, y: 0, z: 0.30901718}
+      partId: 7
+    - position: {x: -0.97681326, y: 0.95, z: -0.8655671}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: -0.9510565, y: 0, z: 0.30901718}
+      partId: 7
+    - position: {x: -0.865567, y: 0.95, z: -0.5231868}
+      uv: {x: 0.025, y: 0.05}
+      sliceIndex: 0
+      normal: {x: -0.9510565, y: 0, z: 0.30901718}
+      partId: 7
+    - position: {x: -0.97681326, y: 0.95, z: -0.8655671}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: -0.9510565, y: 0, z: 0.30901718}
+      partId: 7
+    - position: {x: -0.865567, y: 1.31, z: -0.5231868}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: -0.9510565, y: 0, z: 0.30901718}
+      partId: 7
+    - position: {x: -0.97681326, y: 1.31, z: -0.8655671}
+      uv: {x: 0.475, y: 0.5}
+      sliceIndex: 0
+      normal: {x: -0.9510565, y: 0, z: 0.30901718}
+      partId: 7
+    - position: {x: -0.634433, y: 1.31, z: -0.9768132}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 0.9510565, y: 0, z: -0.30901718}
+      partId: 8
+    - position: {x: -0.52318674, y: 0.95, z: -0.6344329}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 0.9510565, y: 0, z: -0.30901718}
+      partId: 8
+    - position: {x: -0.634433, y: 0.95, z: -0.9768132}
+      uv: {x: 0.025, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 0.9510565, y: 0, z: -0.30901718}
+      partId: 8
+    - position: {x: -0.52318674, y: 0.95, z: -0.6344329}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 0.9510565, y: 0, z: -0.30901718}
+      partId: 8
+    - position: {x: -0.634433, y: 1.31, z: -0.9768132}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 0.9510565, y: 0, z: -0.30901718}
+      partId: 8
+    - position: {x: -0.52318674, y: 1.31, z: -0.6344329}
+      uv: {x: 0.475, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 0.9510565, y: 0, z: -0.30901718}
+      partId: 8
+    - position: {x: -0.8655671, y: 1.31, z: -0.5231867}
+      uv: {x: 0.525, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 0.0000000368377, y: 1, z: 0.00000011337476}
+      partId: 9
+    - position: {x: -0.63443285, y: 1.31, z: -0.9768132}
+      uv: {x: 0.975, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 0.0000000368377, y: 1, z: 0.00000011337476}
+      partId: 9
+    - position: {x: -0.97681326, y: 1.31, z: -0.8655671}
+      uv: {x: 0.525, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 0.0000000368377, y: 1, z: 0.00000011337476}
+      partId: 9
+    - position: {x: -0.63443285, y: 1.31, z: -0.9768132}
+      uv: {x: 0.975, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 0.0000000368377, y: 1, z: 0.00000011337476}
+      partId: 9
+    - position: {x: -0.8655671, y: 1.31, z: -0.5231867}
+      uv: {x: 0.525, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 0.0000000368377, y: 1, z: 0.00000011337476}
+      partId: 9
+    - position: {x: -0.52318674, y: 1.31, z: -0.63443285}
+      uv: {x: 0.975, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 0.0000000368377, y: 1, z: 0.00000011337476}
+      partId: 9
+    - position: {x: -1.4300001, y: 0.000000076293944, z: 1.46}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0, y: 0, z: -1}
+      partId: 10
+    - position: {x: -1.1499999, y: 2.7, z: 1.46}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0, y: 0, z: -1}
+      partId: 10
+    - position: {x: -1.1500001, y: 0.000000059604645, z: 1.46}
+      uv: {x: 0.05, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0, y: 0, z: -1}
+      partId: 10
+    - position: {x: -1.1499999, y: 2.7, z: 1.46}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0, y: 0, z: -1}
+      partId: 10
+    - position: {x: -1.4300001, y: 0.000000076293944, z: 1.46}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0, y: 0, z: -1}
+      partId: 10
+    - position: {x: -1.4299998, y: 2.7, z: 1.46}
+      uv: {x: 0.95, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0, y: 0, z: -1}
+      partId: 10
+    - position: {x: -1.4300001, y: 2.7, z: 1.7399999}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0.00000008742279, y: 0.000000087422805, z: 1}
+      partId: 11
+    - position: {x: -1.1499999, y: 0.000000059604645, z: 1.7400001}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0.00000008742279, y: 0.000000087422805, z: 1}
+      partId: 11
+    - position: {x: -1.1500001, y: 2.7, z: 1.7399999}
+      uv: {x: 0.05, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0.00000008742279, y: 0.000000087422805, z: 1}
+      partId: 11
+    - position: {x: -1.1499999, y: 0.000000059604645, z: 1.7400001}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0.00000008742279, y: 0.000000087422805, z: 1}
+      partId: 11
+    - position: {x: -1.4300001, y: 2.7, z: 1.7399999}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0.00000008742279, y: 0.000000087422805, z: 1}
+      partId: 11
+    - position: {x: -1.4299998, y: 0.000000076293944, z: 1.7400001}
+      uv: {x: 0.95, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0.00000008742279, y: 0.000000087422805, z: 1}
+      partId: 11
+    - position: {x: -1.4300001, y: 0.0000002002716, z: 1.74}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: -1, y: 0.0000001192093, z: -1.4210858e-14}
+      partId: 12
+    - position: {x: -1.4299998, y: 2.6999998, z: 1.46}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: -1, y: 0.0000001192093, z: -1.4210858e-14}
+      partId: 12
+    - position: {x: -1.4300001, y: 0.000000166893, z: 1.46}
+      uv: {x: 0.05, y: 0.165}
+      sliceIndex: 1
+      normal: {x: -1, y: 0.0000001192093, z: -1.4210858e-14}
+      partId: 12
+    - position: {x: -1.4299998, y: 2.6999998, z: 1.46}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: -1, y: 0.0000001192093, z: -1.4210858e-14}
+      partId: 12
+    - position: {x: -1.4300001, y: 0.0000002002716, z: 1.74}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: -1, y: 0.0000001192093, z: -1.4210858e-14}
+      partId: 12
+    - position: {x: -1.4299998, y: 2.6999998, z: 1.74}
+      uv: {x: 0.95, y: 0.305}
+      sliceIndex: 1
+      normal: {x: -1, y: 0.0000001192093, z: -1.4210858e-14}
+      partId: 12
+    - position: {x: 1.4299998, y: 2.7, z: 1.46}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0, y: 0, z: -1}
+      partId: 13
+    - position: {x: 1.1500001, y: 0.000000059604645, z: 1.46}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0, y: 0, z: -1}
+      partId: 13
+    - position: {x: 1.1499999, y: 2.7, z: 1.46}
+      uv: {x: 0.05, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0, y: 0, z: -1}
+      partId: 13
+    - position: {x: 1.1500001, y: 0.000000059604645, z: 1.46}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0, y: 0, z: -1}
+      partId: 13
+    - position: {x: 1.4299998, y: 2.7, z: 1.46}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0, y: 0, z: -1}
+      partId: 13
+    - position: {x: 1.4300001, y: 0.000000076293944, z: 1.46}
+      uv: {x: 0.95, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0, y: 0, z: -1}
+      partId: 13
+    - position: {x: 1.4299998, y: 0.000000076293944, z: 1.7399999}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0.00000008742279, y: -0.000000087422805, z: 1}
+      partId: 14
+    - position: {x: 1.1500001, y: 2.7, z: 1.7400001}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0.00000008742279, y: -0.000000087422805, z: 1}
+      partId: 14
+    - position: {x: 1.1499999, y: 0.000000059604645, z: 1.7399999}
+      uv: {x: 0.05, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0.00000008742279, y: -0.000000087422805, z: 1}
+      partId: 14
+    - position: {x: 1.1500001, y: 2.7, z: 1.7400001}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0.00000008742279, y: -0.000000087422805, z: 1}
+      partId: 14
+    - position: {x: 1.4299998, y: 0.000000076293944, z: 1.7399999}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0.00000008742279, y: -0.000000087422805, z: 1}
+      partId: 14
+    - position: {x: 1.4300001, y: 2.7, z: 1.7400001}
+      uv: {x: 0.95, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0.00000008742279, y: -0.000000087422805, z: 1}
+      partId: 14
+    - position: {x: 1.4299998, y: 2.6999998, z: 1.74}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 1, y: 0.0000001192093, z: -1.4210858e-14}
+      partId: 15
+    - position: {x: 1.4300001, y: 0.000000166893, z: 1.46}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 1, y: 0.0000001192093, z: -1.4210858e-14}
+      partId: 15
+    - position: {x: 1.4299998, y: 2.6999998, z: 1.46}
+      uv: {x: 0.05, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 1, y: 0.0000001192093, z: -1.4210858e-14}
+      partId: 15
+    - position: {x: 1.4300001, y: 0.000000166893, z: 1.46}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 1, y: 0.0000001192093, z: -1.4210858e-14}
+      partId: 15
+    - position: {x: 1.4299998, y: 2.6999998, z: 1.74}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 1, y: 0.0000001192093, z: -1.4210858e-14}
+      partId: 15
+    - position: {x: 1.4300001, y: 0.0000002002716, z: 1.74}
+      uv: {x: 0.95, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 1, y: 0.0000001192093, z: -1.4210858e-14}
+      partId: 15
+    - position: {x: -1.35, y: 2.75, z: 1.44}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 16
+    - position: {x: 1.35, y: 2.05, z: 1.44}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 16
+    - position: {x: -1.35, y: 2.05, z: 1.44}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 16
+    - position: {x: 1.35, y: 2.05, z: 1.44}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 16
+    - position: {x: -1.35, y: 2.75, z: 1.44}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 16
+    - position: {x: 1.35, y: 2.75, z: 1.44}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 16
+    - position: {x: 1.35, y: 2.75, z: 1.7599999}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 17
+    - position: {x: -1.35, y: 2.05, z: 1.7600001}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 17
+    - position: {x: 1.35, y: 2.05, z: 1.7599999}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 17
+    - position: {x: -1.35, y: 2.05, z: 1.7600001}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 17
+    - position: {x: 1.35, y: 2.75, z: 1.7599999}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 17
+    - position: {x: -1.35, y: 2.75, z: 1.7600001}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 17
+    - position: {x: -1.3499999, y: 2.75, z: 1.76004}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 18
+    - position: {x: 1.3499999, y: 2.75, z: 1.44}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 18
+    - position: {x: -1.3499999, y: 2.75, z: 1.44}
+      uv: {x: 0.05, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 18
+    - position: {x: 1.3499999, y: 2.75, z: 1.44}
+      uv: {x: 0.95, y: 0.165}
+      sliceIndex: 1
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 18
+    - position: {x: -1.3499999, y: 2.75, z: 1.76004}
+      uv: {x: 0.05, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 18
+    - position: {x: 1.3499999, y: 2.75, z: 1.76004}
+      uv: {x: 0.95, y: 0.305}
+      sliceIndex: 1
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 18
+    partNames:
+    - Counter front
+    - Counter back
+    - Counter left
+    - Counter right
+    - Counter top
+    - Goods front
+    - Goods back
+    - Goods left
+    - Goods right
+    - Goods top
+    - Post left front
+    - Post left back
+    - Post left top
+    - Post right front
+    - Post right back
+    - Post right top
+    - Sign front
+    - Sign back
+    - Sign top
+    bounds:
+      m_Center: {x: 0, y: 1.375, z: 0.34502006}
+      m_Extent: {x: 1.4300001, y: 1.375, z: 1.41502}
+  - stableId: 4c208c2143c247a2b256961ecd18e89c
+    name: TownHouse
+    sourceKind: 0
+    source: {fileID: 11400000, guid: 7c97043a0f2e96040b43e511bc81e292, type: 2}
+    facingIndex: 0
+    cutAddress: 
+    corners:
+    - position: {x: -2, y: 1.2, z: -1.5}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0, y: 0, z: -1.5}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -2, y: 0, z: -1.5}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0, y: 0, z: -1.5}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -2, y: 1.2, z: -1.5}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0, y: 1.2, z: -1.5}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0, y: 1.2, z: -1.5}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 1
+    - position: {x: 2, y: 0, z: -1.5}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 1
+    - position: {x: 0, y: 0, z: -1.5}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 1
+    - position: {x: 2, y: 0, z: -1.5}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 1
+    - position: {x: 0, y: 1.2, z: -1.5}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 1
+    - position: {x: 2, y: 1.2, z: -1.5}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 1
+    - position: {x: -2, y: 2.4, z: -1.5}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 2
+    - position: {x: 0, y: 1.2, z: -1.5}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 2
+    - position: {x: -2, y: 1.2, z: -1.5}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 2
+    - position: {x: 0, y: 1.2, z: -1.5}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 2
+    - position: {x: -2, y: 2.4, z: -1.5}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 2
+    - position: {x: 0, y: 2.4, z: -1.5}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 2
+    - position: {x: 0, y: 2.4, z: -1.5}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 3
+    - position: {x: 2, y: 1.2, z: -1.5}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 3
+    - position: {x: 0, y: 1.2, z: -1.5}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 3
+    - position: {x: 2, y: 1.2, z: -1.5}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 3
+    - position: {x: 0, y: 2.4, z: -1.5}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 3
+    - position: {x: 2, y: 2.4, z: -1.5}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 3
+    - position: {x: 2, y: 1.2, z: 1.4999998}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 4
+    - position: {x: 0, y: 0, z: 1.5}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 4
+    - position: {x: 2, y: 0, z: 1.4999998}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 4
+    - position: {x: 0, y: 0, z: 1.5}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 4
+    - position: {x: 2, y: 1.2, z: 1.4999998}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 4
+    - position: {x: 0, y: 1.2, z: 1.5}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 4
+    - position: {x: 0, y: 1.2, z: 1.5}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 5
+    - position: {x: -2, y: 0, z: 1.5000002}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 5
+    - position: {x: 0, y: 0, z: 1.5}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 5
+    - position: {x: -2, y: 0, z: 1.5000002}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 5
+    - position: {x: 0, y: 1.2, z: 1.5}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 5
+    - position: {x: -2, y: 1.2, z: 1.5000002}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 5
+    - position: {x: 2, y: 2.4, z: 1.4999998}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 6
+    - position: {x: 0, y: 1.2, z: 1.5}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 6
+    - position: {x: 2, y: 1.2, z: 1.4999998}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 6
+    - position: {x: 0, y: 1.2, z: 1.5}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 6
+    - position: {x: 2, y: 2.4, z: 1.4999998}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 6
+    - position: {x: 0, y: 2.4, z: 1.5}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 6
+    - position: {x: 0, y: 2.4, z: 1.5}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 7
+    - position: {x: -2, y: 1.2, z: 1.5000002}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 7
+    - position: {x: 0, y: 1.2, z: 1.5}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 7
+    - position: {x: -2, y: 1.2, z: 1.5000002}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 7
+    - position: {x: 0, y: 2.4, z: 1.5}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 7
+    - position: {x: -2, y: 2.4, z: 1.5000002}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 7
+    - position: {x: -2, y: 1.2, z: 1.4999999}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 8
+    - position: {x: -2, y: 0, z: 0}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 8
+    - position: {x: -2, y: 0, z: 1.4999999}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 8
+    - position: {x: -2, y: 0, z: 0}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 8
+    - position: {x: -2, y: 1.2, z: 1.4999999}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 8
+    - position: {x: -2, y: 1.2, z: 0}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 8
+    - position: {x: -2, y: 1.2, z: 0}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 9
+    - position: {x: -2, y: 0, z: -1.4999999}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 9
+    - position: {x: -2, y: 0, z: 0}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 9
+    - position: {x: -2, y: 0, z: -1.4999999}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 9
+    - position: {x: -2, y: 1.2, z: 0}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 9
+    - position: {x: -2, y: 1.2, z: -1.4999999}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 9
+    - position: {x: -2, y: 2.4, z: 1.4999999}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 10
+    - position: {x: -2, y: 1.2, z: 0}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 10
+    - position: {x: -2, y: 1.2, z: 1.4999999}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 10
+    - position: {x: -2, y: 1.2, z: 0}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 10
+    - position: {x: -2, y: 2.4, z: 1.4999999}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 10
+    - position: {x: -2, y: 2.4, z: 0}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 10
+    - position: {x: -2, y: 2.4, z: 0}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 11
+    - position: {x: -2, y: 1.2, z: -1.4999999}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 11
+    - position: {x: -2, y: 1.2, z: 0}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 11
+    - position: {x: -2, y: 1.2, z: -1.4999999}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 11
+    - position: {x: -2, y: 2.4, z: 0}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 11
+    - position: {x: -2, y: 2.4, z: -1.4999999}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 11
+    - position: {x: 2, y: 1.2, z: -1.4999999}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 12
+    - position: {x: 2, y: 0, z: 0}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 12
+    - position: {x: 2, y: 0, z: -1.4999999}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 12
+    - position: {x: 2, y: 0, z: 0}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 12
+    - position: {x: 2, y: 1.2, z: -1.4999999}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 12
+    - position: {x: 2, y: 1.2, z: 0}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 12
+    - position: {x: 2, y: 1.2, z: 0}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 13
+    - position: {x: 2, y: 0, z: 1.4999999}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 13
+    - position: {x: 2, y: 0, z: 0}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 13
+    - position: {x: 2, y: 0, z: 1.4999999}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 13
+    - position: {x: 2, y: 1.2, z: 0}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 13
+    - position: {x: 2, y: 1.2, z: 1.4999999}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 13
+    - position: {x: 2, y: 2.4, z: -1.4999999}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 14
+    - position: {x: 2, y: 1.2, z: 0}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 14
+    - position: {x: 2, y: 1.2, z: -1.4999999}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 14
+    - position: {x: 2, y: 1.2, z: 0}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 14
+    - position: {x: 2, y: 2.4, z: -1.4999999}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 14
+    - position: {x: 2, y: 2.4, z: 0}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 14
+    - position: {x: 2, y: 2.4, z: 0}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 15
+    - position: {x: 2, y: 1.2, z: 1.4999999}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 15
+    - position: {x: 2, y: 1.2, z: 0}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 15
+    - position: {x: 2, y: 1.2, z: 1.4999999}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 15
+    - position: {x: 2, y: 2.4, z: 0}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 15
+    - position: {x: 2, y: 2.4, z: 1.4999999}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 15
+    - position: {x: -2, y: 2.4, z: 1.4999999}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 16
+    - position: {x: -2, y: 3.7, z: 0}
+      uv: {x: 0.5, y: 0.975}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 16
+    - position: {x: -1.9999999, y: 2.4, z: -1.4999999}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 16
+    - position: {x: 1.9999999, y: 2.4, z: -1.4999999}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 17
+    - position: {x: 2, y: 3.7, z: 0}
+      uv: {x: 0.5, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 17
+    - position: {x: 2, y: 2.4, z: 1.4999999}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 17
+    - position: {x: -2.25, y: 2.8983335, z: -0.925}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 18
+    - position: {x: 0, y: 2.0966668, z: -1.85}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 18
+    - position: {x: -2.25, y: 2.0966668, z: -1.85}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 18
+    - position: {x: 0, y: 2.0966668, z: -1.85}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 18
+    - position: {x: -2.25, y: 2.8983335, z: -0.925}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 18
+    - position: {x: 0, y: 2.8983335, z: -0.925}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 18
+    - position: {x: 0, y: 2.8983335, z: -0.925}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 19
+    - position: {x: 2.25, y: 2.0966668, z: -1.85}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 19
+    - position: {x: 0, y: 2.0966668, z: -1.85}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 19
+    - position: {x: 2.25, y: 2.0966668, z: -1.85}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 19
+    - position: {x: 0, y: 2.8983335, z: -0.925}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 19
+    - position: {x: 2.25, y: 2.8983335, z: -0.925}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 19
+    - position: {x: -2.25, y: 3.7000003, z: 0.000000027247836}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 20
+    - position: {x: 0, y: 2.8983335, z: -0.925}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 20
+    - position: {x: -2.25, y: 2.8983335, z: -0.925}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 20
+    - position: {x: 0, y: 2.8983335, z: -0.925}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 20
+    - position: {x: -2.25, y: 3.7000003, z: 0.000000027247836}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 20
+    - position: {x: 0, y: 3.7000003, z: 0.000000027247836}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 20
+    - position: {x: 0, y: 3.7000003, z: 0.000000027247836}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 21
+    - position: {x: 2.25, y: 2.8983335, z: -0.925}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 21
+    - position: {x: 0, y: 2.8983335, z: -0.925}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 21
+    - position: {x: 2.25, y: 2.8983335, z: -0.925}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 21
+    - position: {x: 0, y: 3.7000003, z: 0.000000027247836}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 21
+    - position: {x: 2.25, y: 3.7000003, z: 0.000000027247836}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0.7556891, z: -0.65493053}
+      partId: 21
+    - position: {x: 2.2499998, y: 2.8983335, z: 0.9249998}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 22
+    - position: {x: -0.00000011920929, y: 2.0966668, z: 1.85}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 22
+    - position: {x: 2.25, y: 2.0966668, z: 1.8499998}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 22
+    - position: {x: -0.00000011920929, y: 2.0966668, z: 1.85}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 22
+    - position: {x: 2.2499998, y: 2.8983335, z: 0.9249998}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 22
+    - position: {x: -0.00000020007536, y: 2.8983335, z: 0.92499995}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 22
+    - position: {x: 0.000000038343217, y: 2.8983335, z: 0.925}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 23
+    - position: {x: -2.25, y: 2.0966668, z: 1.8500003}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 23
+    - position: {x: 0.00000011920929, y: 2.0966668, z: 1.85}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 23
+    - position: {x: -2.25, y: 2.0966668, z: 1.8500003}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 23
+    - position: {x: 0.000000038343217, y: 2.8983335, z: 0.925}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 23
+    - position: {x: -2.25, y: 2.8983335, z: 0.9250002}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 23
+    - position: {x: 2.2499998, y: 3.7000003, z: -0.0000001852031}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 24
+    - position: {x: -0.00000011920929, y: 2.8983335, z: 0.9250001}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 24
+    - position: {x: 2.25, y: 2.8983335, z: 0.92499983}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 24
+    - position: {x: -0.00000011920929, y: 2.8983335, z: 0.9250001}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 24
+    - position: {x: 2.2499998, y: 3.7000003, z: -0.0000001852031}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 24
+    - position: {x: -0.00000020007536, y: 3.7000003, z: 0.0000000114981376}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 24
+    - position: {x: -0.00000008086607, y: 3.7000003, z: -0.0000000063891648}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 25
+    - position: {x: -2.25, y: 2.8983335, z: 0.92500025}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 25
+    - position: {x: 0, y: 2.8983335, z: 0.925}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 25
+    - position: {x: -2.25, y: 2.8983335, z: 0.92500025}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 25
+    - position: {x: -0.00000008086607, y: 3.7000003, z: -0.0000000063891648}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 25
+    - position: {x: -2.25, y: 3.7000003, z: 0.00000019031208}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.000000057255836, y: 0.755689, z: 0.65493053}
+      partId: 25
+    - position: {x: -0.495, y: 1.8899999, z: -1.54}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 26
+    - position: {x: 0.495, y: 0, z: -1.54}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 26
+    - position: {x: -0.495, y: 0, z: -1.54}
+      uv: {x: 0.025, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 26
+    - position: {x: 0.495, y: 0, z: -1.54}
+      uv: {x: 0.475, y: 0.05}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 26
+    - position: {x: -0.495, y: 1.8899999, z: -1.54}
+      uv: {x: 0.025, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 26
+    - position: {x: 0.495, y: 1.8899999, z: -1.54}
+      uv: {x: 0.475, y: 0.5}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 26
+    partNames:
+    - Wall front 1
+    - Wall front 2
+    - Wall front 3
+    - Wall front 4
+    - Wall back 1
+    - Wall back 2
+    - Wall back 3
+    - Wall back 4
+    - Wall left 1
+    - Wall left 2
+    - Wall left 3
+    - Wall left 4
+    - Wall right 1
+    - Wall right 2
+    - Wall right 3
+    - Wall right 4
+    - Gable left
+    - Gable right
+    - Roof front 1
+    - Roof front 2
+    - Roof front 3
+    - Roof front 4
+    - Roof back 1
+    - Roof back 2
+    - Roof back 3
+    - Roof back 4
+    - Door
+    bounds:
+      m_Center: {x: 0, y: 1.8500001, z: 0.00000011920929}
+      m_Extent: {x: 2.25, y: 1.8500001, z: 1.8500001}
+  - stableId: 4d54d6f127d148af8359a8999e33bef3
+    name: TownBench
+    sourceKind: 0
+    source: {fileID: 11400000, guid: 3cceef1b27609a64d9c1ad410fc064d5, type: 2}
+    facingIndex: 0
+    cutAddress: 
+    corners:
+    - position: {x: -0.8, y: 0.44000003, z: -0.2}
+      uv: {x: 0, y: 0.2}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.8, y: 0, z: -0.2}
+      uv: {x: 1, y: 0}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.8, y: 0, z: -0.2}
+      uv: {x: 0, y: 0}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.8, y: 0, z: -0.2}
+      uv: {x: 1, y: 0}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.8, y: 0.44000003, z: -0.2}
+      uv: {x: 0, y: 0.2}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.8, y: 0.44000003, z: -0.2}
+      uv: {x: 1, y: 0.2}
+      sliceIndex: 10
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.8, y: 0.44000003, z: 0.19999993}
+      uv: {x: 0, y: 0.2}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: -0.8, y: 0, z: 0.20000008}
+      uv: {x: 1, y: 0}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: 0.8, y: 0, z: 0.19999993}
+      uv: {x: 0, y: 0}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: -0.8, y: 0, z: 0.20000008}
+      uv: {x: 1, y: 0}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: 0.8, y: 0.44000003, z: 0.19999993}
+      uv: {x: 0, y: 0.2}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: -0.8, y: 0.44000003, z: 0.20000008}
+      uv: {x: 1, y: 0.2}
+      sliceIndex: 10
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: -0.8, y: 0.44000003, z: 0.19999999}
+      uv: {x: 0, y: 0.2}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -0.8, y: 0, z: -0.19999999}
+      uv: {x: 1, y: 0}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -0.8, y: 0, z: 0.19999999}
+      uv: {x: 0, y: 0}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -0.8, y: 0, z: -0.19999999}
+      uv: {x: 1, y: 0}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -0.8, y: 0.44000003, z: 0.19999999}
+      uv: {x: 0, y: 0.2}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -0.8, y: 0.44000003, z: -0.19999999}
+      uv: {x: 1, y: 0.2}
+      sliceIndex: 10
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: 0.8, y: 0.44000003, z: -0.19999999}
+      uv: {x: 0, y: 0.2}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 0.8, y: 0, z: 0.19999999}
+      uv: {x: 1, y: 0}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 0.8, y: 0, z: -0.19999999}
+      uv: {x: 0, y: 0}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 0.8, y: 0, z: 0.19999999}
+      uv: {x: 1, y: 0}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 0.8, y: 0.44000003, z: -0.19999999}
+      uv: {x: 0, y: 0.2}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 0.8, y: 0.44000003, z: 0.19999999}
+      uv: {x: 1, y: 0.2}
+      sliceIndex: 10
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: -0.88, y: 0.44000003, z: 0.23981994}
+      uv: {x: 0, y: 0.76}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: 0.88, y: 0.44, z: -0.24}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: -0.88, y: 0.44, z: -0.24}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: 0.88, y: 0.44, z: -0.24}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: -0.88, y: 0.44000003, z: 0.23981994}
+      uv: {x: 0, y: 0.76}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: 0.88, y: 0.44000003, z: 0.23981994}
+      uv: {x: 1, y: 0.76}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    partNames:
+    - Side front
+    - Side back
+    - Side left
+    - Side right
+    - Seat
+    bounds:
+      m_Center: {x: 0, y: 0.22000001, z: -0.000090017915}
+      m_Extent: {x: 0.88, y: 0.22000001, z: 0.23990998}
+  - stableId: d5f09d8cd0c04f0aa6c6b3adf26bb132
+    name: TownTable
+    sourceKind: 0
+    source: {fileID: 11400000, guid: 1da89d9e7a5af1148ba056d594ae3888, type: 2}
+    facingIndex: 0
+    cutAddress: 
+    corners:
+    - position: {x: -0.6, y: 0.77000004, z: -0.35}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.6, y: 0, z: -0.35}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.6, y: 0, z: -0.35}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.6, y: 0, z: -0.35}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: -0.6, y: 0.77000004, z: -0.35}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.6, y: 0.77000004, z: -0.35}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0, y: 0, z: -1}
+      partId: 0
+    - position: {x: 0.6, y: 0.77000004, z: 0.34999993}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: -0.6, y: 0, z: 0.35000005}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: 0.6, y: 0, z: 0.34999993}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: -0.6, y: 0, z: 0.35000005}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: 0.6, y: 0.77000004, z: 0.34999993}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: -0.6, y: 0.77000004, z: 0.35000005}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 0.00000008742278, y: 0, z: 1}
+      partId: 1
+    - position: {x: -0.6, y: 0.77000004, z: 0.34999996}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -0.6, y: 0, z: -0.34999996}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -0.6, y: 0, z: 0.34999996}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -0.6, y: 0, z: -0.34999996}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -0.6, y: 0.77000004, z: 0.34999996}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: -0.6, y: 0.77000004, z: -0.34999996}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: -1, y: 0, z: -0.00000005960465}
+      partId: 2
+    - position: {x: 0.6, y: 0.77000004, z: -0.34999996}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 0.6, y: 0, z: 0.34999996}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 0.6, y: 0, z: -0.34999996}
+      uv: {x: 0, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 0.6, y: 0, z: 0.34999996}
+      uv: {x: 1, y: 0.625}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 0.6, y: 0.77000004, z: -0.34999996}
+      uv: {x: 0, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: 0.6, y: 0.77000004, z: 0.34999996}
+      uv: {x: 1, y: 0.975}
+      sliceIndex: 0
+      normal: {x: 1, y: 0, z: -0.00000005960465}
+      partId: 3
+    - position: {x: -0.85, y: 0.77000004, z: 0.54999995}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: 0.85, y: 0.77, z: -0.55}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: -0.85, y: 0.77, z: -0.55}
+      uv: {x: 0, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: 0.85, y: 0.77, z: -0.55}
+      uv: {x: 1, y: 0.43}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: -0.85, y: 0.77000004, z: 0.54999995}
+      uv: {x: 0, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    - position: {x: 0.85, y: 0.77000004, z: 0.54999995}
+      uv: {x: 1, y: 0.98}
+      sliceIndex: 10
+      normal: {x: 0, y: 1, z: -0.00000005960465}
+      partId: 4
+    partNames:
+    - Side front
+    - Side back
+    - Side left
+    - Side right
+    - Top
+    bounds:
+      m_Center: {x: 0, y: 0.38500002, z: -0.000000059604645}
+      m_Extent: {x: 0.85, y: 0.38500002, z: 0.54999995}
   templateMesh: {fileID: 4300000, guid: 8a493c7c9a8dece448388c960ab5f2cd, type: 2}
   shapeTable: {fileID: 2800000, guid: 0daadd866a9c7fd48909f98c2febd38c, type: 2}
   material: {fileID: 2100000, guid: c4c547994e05e12409328766989cb7b5, type: 2}
   unionBounds:
-    m_Center: {x: -0.2663319, y: 1.2949997, z: 0}
-    m_Extent: {x: 1.3002071, y: 1.2949998, z: 1}
-  bakedTriangleBudget: 25
-  bakedShapeCount: 22
+    m_Center: {x: 0, y: 1.85, z: 0.00000011920929}
+    m_Extent: {x: 2.25, y: 1.8500001, z: 1.8500001}
+  bakedTriangleBudget: 52
+  bakedShapeCount: 26
   bakedShapeStableIds:
   - fec0f8f9cf8347eeb32da8687d7b2e6f
   - 1640c07d62464c50a08cd982d031a9fa
@@ -5493,8 +7243,12 @@ MonoBehaviour:
   - 51626b531a0442f28417d6e9826b8193
   - a80443a0bc72433a9e1cd8b25a28da3b
   - 4a9f81d9beb846639ba3d3e4ce8abb3f
-  tableWidth: 256
-  tableHeight: 22
+  - 3799ad3b950e4974b5f1474d69106786
+  - 4c208c2143c247a2b256961ecd18e89c
+  - 4d54d6f127d148af8359a8999e33bef3
+  - d5f09d8cd0c04f0aa6c6b3adf26bb132
+  tableWidth: 512
+  tableHeight: 26
   tableRowsPerShape: 1
   tableTexelsPerCorner: 3
-  bakedSourceHash: 15373112648297677801
+  bakedSourceHash: 14798781740887920520

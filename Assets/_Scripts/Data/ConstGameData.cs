@@ -760,6 +760,13 @@ public static class ConstGameData
         // Together less than BEHIND_THE_COUNTER_METRES, or the zombie in charge would not count as serving
         public const float MINDER_STANDS_BEHIND_METRES = 1.2f;
         public const float MINDER_HAS_ARRIVED_WITHIN_METRES = 1.2f;
+        // With the player this near, a customer is a townsperson who walks up, and the sale waits for them, but never longer than this
+        public const float CUSTOMERS_ARE_SEEN_WITHIN_METRES = 40f;
+        public const float CUSTOMER_COMES_FROM_WITHIN_METRES = 25f;
+        public const float SALE_WAITS_AT_MOST_SECONDS = 20f;
+        public const float CUSTOMER_STANDS_IN_FRONT_METRES = 1.5f;
+        public const float CUSTOMER_HAS_ARRIVED_WITHIN_METRES = 1.2f;
+        public const float CUSTOMER_SMILE_SECONDS = 2.5f;
         // A sold zombie walks off this far along the street
         public const float SOLD_ZOMBIE_WALKS_OFF_METRES = 18f;
     }

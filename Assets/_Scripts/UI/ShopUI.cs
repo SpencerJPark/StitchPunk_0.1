@@ -113,7 +113,9 @@ public class ShopUI : MonoBehaviour
     private void StartOnTheFirstPage(EntityManager entityManager)
     {
         speaker = entityManager.GetComponentData<ShopOpen>(shownShop).speaker;
-        isConversation = speaker != Entity.Null;
+        // A story character has had their say by now, so their goods come up at once and Leave ends it.
+        bool talkIsOver = entityManager.HasComponent<ShopCounter>(shownShop) && ShopPeople.SellsForTheShopFromAfar(entityManager, shownShop, speaker);
+        isConversation = speaker != Entity.Null && !talkIsOver;
         isShowingGoods = !isConversation;
         lastRenderedSignature = 0u;
         float timeOfDay01 = worldClockQuery.TryGetSingleton(out WorldClock worldClock) ? worldClock.timeOfDay01 : 0.5f;
@@ -241,13 +243,13 @@ public class ShopUI : MonoBehaviour
         if (signature == lastRenderedSignature) return;
         lastRenderedSignature = signature;
 
-        titleLabel.text = isConversation ? ShopPeople.NameAndTrade(entityManager, shownShop, speaker) : WagonName(entityManager, shownShop);
+        titleLabel.text = isConversation ? ShopPeople.NameAndTrade(entityManager, shownShop, speaker) : isCounter ? ShopPeople.ShopNameWithACapital(entityManager, shownShop) : WagonName(entityManager, shownShop);
 
         SetShown(speechLabel, isConversation);
         SetShown(purseLabel, isShowingGoods);
         SetShown(goodsList, isShowingGoods);
         SetShown(answerList, !isShowingGoods);
-        SetShown(theftSection, !isConversation);
+        SetShown(theftSection, !isConversation && !isCounter);
         speechLabel.text = spokenLine;
         leaveButton.text = !isConversation ? "Leave" : isShowingGoods ? "Back" : "Goodbye";
 

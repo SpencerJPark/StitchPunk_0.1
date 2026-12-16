@@ -10,5 +10,7 @@ public static class DialogueIds
     public static class Events
     {
         public const int None = -1;
+        // Put it on an Event node: the speaker's shop opens when the conversation ends. The speaker needs a ShopLinkAuthoring.
+        public const int OpenShop = 1;
     }
 }

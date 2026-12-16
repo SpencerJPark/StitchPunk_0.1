@@ -55,6 +55,8 @@ public struct ShopCounter : IComponentData
     public int restockedOnWorldDay;
     public float secondsUntilKeeperIsCalled;
     public float customersDue;           // the player's shop: grows with the hours it is served; each whole one buys (ShopSalesSystem)
+    public Entity customerOnTheWay;      // a townsperson walking up; the sale waits for them while the player is near
+    public float secondsCustomerHasWalked;
 }
 
 // What a customer at the player's shop pays for each kind in full health (Shops_System.md SH-D10). The first row also prices any
@@ -75,6 +77,13 @@ public struct ZombieForSale : IComponentData
     public float3 standPoint;
     public float secondsSincePutUp;
     public bool walkOrdered;
+}
+
+// On a story character who sells for a shop without standing behind it: a conversation that raises DialogueIds.Events.OpenShop opens
+// its goods (DialogueShopSystem).
+public struct ShopLink : IComponentData
+{
+    public int counterSpotId;
 }
 
 // On the player's zombie left in charge of their shop. Goes with any other order it is given (MinionShopWorkSystem).
