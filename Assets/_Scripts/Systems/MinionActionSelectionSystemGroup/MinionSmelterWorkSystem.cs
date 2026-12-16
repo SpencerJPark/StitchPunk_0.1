@@ -173,17 +173,25 @@ public partial struct MinionSmelterWorkJob : IJobEntity
         in CampStorage.Home home, float3 workerPosition, Entity preferredStore, ref Smelter smelter, out float3 nextStop)
     {
         nextStop = workerPosition;
-        while (smelter.scrapWithWorker > 0)
+        bool scrapHasNowhereToGo = false;
+        while (smelter.scrapWithWorker > 0 && !scrapHasNowhereToGo)
         {
             CampStorage.Place dropOff = campStorage.FindDropOff(in home, ResourceType.ScrapMetal, workerPosition, preferredStore);
             nextStop = dropOff.standPosition;
             if (!dropOff.IsReachedFrom(workerPosition)) return false;
-            if (!campStorage.TryDeliver(in dropOff, ResourceType.ScrapMetal, smelter.scrapWithWorker, out int delivered) || delivered <= 0)
+            if (!campStorage.TryDeliver(in dropOff, ResourceType.ScrapMetal, smelter.scrapWithWorker, out int delivered))
                 return false; // keep carrying until the ledger exists
             smelter.scrapWithWorker -= delivered;
+            scrapHasNowhereToGo = delivered <= 0;
         }
-        return FetchFeedHere(in home, ResourceType.Ore, workerPosition, ref smelter, ref nextStop)
-            && FetchFeedHere(in home, ResourceType.Wood, workerPosition, ref smelter, ref nextStop);
+        float3 waitingSpot = nextStop;
+        if (!FetchFeedHere(in home, ResourceType.Ore, workerPosition, ref smelter, ref nextStop)
+            || !FetchFeedHere(in home, ResourceType.Wood, workerPosition, ref smelter, ref nextStop)) return false;
+
+        // The caravan is full. Taking ore and wood out of it makes the room, so feed the fire first; with nothing to feed it, wait there.
+        if (!scrapHasNowhereToGo || smelter.oreWithWorker > 0 || smelter.woodWithWorker > 0) return true;
+        nextStop = waitingSpot;
+        return false;
     }
 
     private bool FetchFeedHere(

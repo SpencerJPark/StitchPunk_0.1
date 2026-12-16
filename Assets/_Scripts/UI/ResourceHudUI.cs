@@ -27,7 +27,12 @@ public class ResourceHudUI : MonoBehaviour
 
     private readonly Label[] labels = new Label[LabelCount];
     private readonly int[] lastValues = new int[LabelCount] { -1, -1, -1, -1, -1, -1, -1 };
+    private readonly int[] lastStoredValues = new int[LabelCount];
+    private Label cargoLabel;
+    private int lastCargoUsed = -1;
+    private int lastCargoLimit = -1;
     private static readonly Color CreamColor = new Color(0.94f, 0.9f, 0.78f);
+    private static readonly Color CaravanFullColor = new Color(1f, 0.62f, 0.25f);
 
     private EntityQuery playerQuery;
     private World queryWorld;
@@ -45,6 +50,7 @@ public class ResourceHudUI : MonoBehaviour
         {
             labels[index] = root.Q<Label>(LabelNames[index]);
         }
+        cargoLabel = root.Q<Label>("cargo-label");
     }
 
     private void LateUpdate()
@@ -73,14 +79,42 @@ public class ResourceHudUI : MonoBehaviour
         {
             if (labels[index] == null)
                 continue;
-            int amount = ResourceLedger.Get(in stacks, LabelResourceTypes[index]);
-            if (amount == lastValues[index])
+            // Aboard, then what the stores at camp hold: only the first part comes along when the caravan leaves (OS-D37).
+            int amountAboard = ResourceLedger.GetHeldHere(in stacks, LabelResourceTypes[index]);
+            int amountStored = ResourceLedger.Get(in stacks, LabelResourceTypes[index]) - amountAboard;
+            if (amountAboard == lastValues[index] && amountStored == lastStoredValues[index])
                 continue;
-            lastValues[index] = amount;
-            labels[index].text = LabelPrefixes[index] + amount;
+            lastValues[index] = amountAboard;
+            lastStoredValues[index] = amountStored;
+            labels[index].text = LabelPrefixes[index] + amountAboard + (amountStored > 0 ? " (+" + amountStored + ")" : "");
         }
 
+        UpdateCargoLabel(entityManager, ledgerHolder, in stacks);
+
         UpdateShortfallTint(entityManager, ledgerHolder);
+    }
+
+    private void UpdateCargoLabel(EntityManager entityManager, Entity ledgerHolder, in DynamicBuffer<ResourceStack> stacks)
+    {
+        if (cargoLabel == null || !entityManager.HasBuffer<StorageCapacity>(ledgerHolder))
+            return;
+
+        DynamicBuffer<StorageCapacity> capacities = entityManager.GetBuffer<StorageCapacity>(ledgerHolder, true);
+        if (!CargoSpace.TryGetSharedLimit(in capacities, out int cargoLimit))
+        {
+            cargoLabel.style.display = DisplayStyle.None;
+            lastCargoLimit = -1;
+            return;
+        }
+
+        int cargoUsed = CargoSpace.UsedSpace(in stacks);
+        if (cargoUsed == lastCargoUsed && cargoLimit == lastCargoLimit)
+            return;
+        lastCargoUsed = cargoUsed;
+        lastCargoLimit = cargoLimit;
+        cargoLabel.style.display = DisplayStyle.Flex;
+        cargoLabel.text = "Caravan " + cargoUsed + "/" + cargoLimit;
+        cargoLabel.style.color = cargoUsed >= cargoLimit ? CaravanFullColor : CreamColor;
     }
 
     private void UpdateShortfallTint(EntityManager entityManager, Entity ledgerHolder)

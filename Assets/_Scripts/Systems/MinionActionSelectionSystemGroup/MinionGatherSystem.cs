@@ -152,8 +152,8 @@ public partial struct MinionGatherJob : IJobEntity
         ref DynamicBuffer<UtilityActions> actions)
     {
         if (gatherOrder.phase == GatherPhase.None) return;
-        // An assigned smelter worker is MinionSmelterWorkSystem's.
-        if (gatherOrder.phase == GatherPhase.TendingSmelter || gatherOrder.phase == GatherPhase.SmelterStorageTrip) return;
+        // The other phases are MinionSmelterWorkSystem's and MinionCaravanLoadSystem's.
+        if (gatherOrder.phase != GatherPhase.ToNode && gatherOrder.phase != GatherPhase.Harvesting && gatherOrder.phase != GatherPhase.ToStation) return;
 
         // Dying ends the job, so a revived minion doesn't resume an old trip with a stale load.
         if (deadEnabled.ValueRO)
@@ -192,7 +192,7 @@ public partial struct MinionGatherJob : IJobEntity
                 if (!campStorage.TryDeliver(in dropOff, gatherOrder.resourceType, gatherOrder.carriedAmount, out int delivered))
                     return; // keep carrying until the ledger exists
                 gatherOrder.carriedAmount -= delivered;
-                if (gatherOrder.carriedAmount > 0) return; // that store is full now: the rest goes to the next one
+                if (gatherOrder.carriedAmount > 0) return; // full now: the rest goes to the next store, or waits at the caravan for room
                 DeliverCarriedLog(ref gatherOrder);
             }
             // A null node here means the last one emptied with nothing nearby: the work is finished.

@@ -373,6 +373,11 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
         }
     }
 
+    private static string CountedZombies(int count, string verbForOne, string verbForMany)
+    {
+        return count + (count == 1 ? " zombie " + verbForOne : " zombies " + verbForMany);
+    }
+
     // Returns true when the cursor hit a gather, attack or interact target and the command was issued.
     private bool TryIssueCommandOnRaycastTarget(NativeArray<Entity> minions)
     {
@@ -397,11 +402,16 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
 
         if (entityManager.HasComponent<CampStore>(target))
         {
-            int deliveringCount = GatherOrderWriter.PreferStore(entityManager, minions, target);
-            string storedName = entityManager.GetComponentData<CampStore>(target).resourceType.ToString();
-            CommandFeedback.Post(deliveringCount > 0
-                ? deliveringCount + (deliveringCount == 1 ? " zombie delivers here" : " zombies deliver here")
-                : "None of these zombies is gathering " + storedName);
+            string loadingBlocker = PlayerCargo.WhyBlocked(entityManager, playerEntity, target, false);
+            GatherOrderWriter.StoreOrderResult storeOrder =
+                GatherOrderWriter.OrderToStore(entityManager, minions, playerEntity, target, loadingBlocker == null);
+            string storedName = ResourceNodeFeedbackRules.ResourceUnitName(entityManager.GetComponentData<CampStore>(target).resourceType);
+            if (storeOrder.deliveringCount > 0)
+                CommandFeedback.Post(CountedZombies(storeOrder.deliveringCount, "delivers", "deliver") + " here. Right-click again to load the caravan");
+            if (storeOrder.loadingCount > 0)
+                CommandFeedback.Post(CountedZombies(storeOrder.loadingCount, "loads ", "load ") + storedName + " into the caravan");
+            if (storeOrder.deliveringCount == 0 && storeOrder.loadingCount == 0)
+                CommandFeedback.Post(loadingBlocker ?? "These units cannot load the caravan");
             return true;
         }
 

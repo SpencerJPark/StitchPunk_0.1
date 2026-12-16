@@ -204,6 +204,17 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   exists). Right-clicking a smelter assigns the nearest selected zombie; one worker per smelter, a new one replaces the old. The
   worker fetches ore plus only the wood that ore needs, feeds the hopper, carries scrap back on the same trips, and waits by the
   smelter when there is nothing to smelt. Any other order takes it off the job and its load goes back. Player hold-E stays.
+- **OS-D37 The caravan has limited space; you choose what comes along (owner 2026-12-15, closes OS-Q6).** Owner: "I can assign a
+  zombie or the player can do it themselves. The idea is caravans will have limited storage and deciding what to take and leave is a
+  part of balancing gameplay."
+  - Wood, scrap, ore and bodies share one limit (`CaravanAuthoring.sharedCargoLimit`, 60, a placeholder to tune). One shared limit rather
+    than one per resource is the director's reading: separate limits would never make you pick. Electricity, rounds, bandages and
+    currency take no space.
+  - Right-click a store with zombies selected: they load the caravan from it until it is empty or the caravan is full. A zombie already
+    bringing in that resource is first told to deliver there (OS-D35); right-click again to make it load.
+  - Hold E at a store to load the caravan, Shift+E to put goods away.
+  - Full caravan: gatherers wait beside it with their load, the player's own gathering goes to a store at camp or is refused, trade is
+    refused, and stolen cargo that does not fit stays in the wagon. One-off rewards may overfill it. Nothing is thrown away.
 - **OS-D36 Build bar: pick buildings the way you pick units (owner 2026-12-15).** Owner: "you hold spacebar and it brings up the
   buildings, but it should look like a different mode"; "instead of the cursor being a music note, we'll have it be a pencil".
   In build mode, holding Space raises a blueprint-blue bar of building cards (plan, cost, what is missing); clicking one puts it
@@ -230,8 +241,8 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   cell corner follows the terrain height, so small rises bend the grid rather than step it). Only the cells the building
   will occupy are highlighted: valid or blocked. The 15x15 window of tinted free/blocked cells goes. Too-steep cells (the
   existing slope limit) make the footprint blocked; most camp ground is near flat.
-- **OS-Q6 Where gathered resources go, and how they move (mostly answered by OS-D35; still open: how stock gets from a store back
-  into the caravan before you leave; owner 2026-12-15, needs its own design pass).**
+- **OS-Q6 Where gathered resources go, and how they move (answered by OS-D35 and OS-D37; owner
+  2026-12-15).**
   Gatherers deliver to the caravan today. Once a storage area is built it should probably take priority, the player may
   pick the destination, and loading between storage and the caravan needs a system ("how things transfer from one to
   the other"). Ties to OS-D15 (local storage per camp) and the factory direction in OS-D1.

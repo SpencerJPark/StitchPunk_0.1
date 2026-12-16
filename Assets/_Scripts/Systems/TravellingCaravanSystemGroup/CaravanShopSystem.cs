@@ -58,7 +58,7 @@ public partial struct CaravanShopSystem : ISystem
                         if (tradesNow) Sell(entityManager, caravanEntity, playerEntity, request.resourceType, request.quantity);
                         break;
                     case CaravanShopRequestKind.StealCargo:
-                        CaravanTheft.MoveAllCargoToPlayer(entityManager, caravanEntity, playerEntity);
+                        CaravanTheft.MoveCargoThatFitsToPlayer(entityManager, caravanEntity, playerEntity);
                         CaravanTheft.TurnCrewOnThePlayer(entityManager, caravanEntity, playerEntity);
                         closePanel = true;
                         break;
@@ -89,7 +89,7 @@ public partial struct CaravanShopSystem : ISystem
 
         int priceForOne = cargo[rowIndex].priceToBuyOne;
         int quantity = math.min(wantedQuantity, cargo[rowIndex].amount);
-        quantity = math.min(quantity, FreeSpaceAfterPendingChanges(entityManager, ledgerHolder, resourceType));
+        quantity = math.min(quantity, PlayerCargo.RoomFor(entityManager, ledgerHolder, resourceType));
         quantity = math.min(quantity, AmountAfterPendingChanges(entityManager, ledgerHolder, ResourceType.Currency) / priceForOne);
         if (quantity <= 0) return;
 
@@ -156,17 +156,5 @@ public partial struct CaravanShopSystem : ISystem
             amount = change.changeType == ResourceChangeType.Set ? change.value : amount + change.value;
         }
         return math.max(0, amount);
-    }
-
-    private static int FreeSpaceAfterPendingChanges(EntityManager entityManager, Entity ledgerHolder, ResourceType resourceType)
-    {
-        if (!entityManager.HasBuffer<StorageCapacity>(ledgerHolder)) return int.MaxValue;
-        DynamicBuffer<StorageCapacity> capacities = entityManager.GetBuffer<StorageCapacity>(ledgerHolder, true);
-        for (int capacityIndex = 0; capacityIndex < capacities.Length; capacityIndex++)
-        {
-            if (capacities[capacityIndex].resourceType != resourceType) continue;
-            return math.max(0, capacities[capacityIndex].cap - AmountAfterPendingChanges(entityManager, ledgerHolder, resourceType));
-        }
-        return int.MaxValue;
     }
 }

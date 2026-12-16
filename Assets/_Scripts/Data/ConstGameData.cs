@@ -529,6 +529,11 @@ public static class ConstGameData
         public const float CAMP_RANGE_METRES = 30f;
         // Most ore, wood and scrap a worker carries of each; also the scrap pile that sends it to storage
         public const int SMELTER_WORKER_LOAD = 6;
+        // MinionCaravanLoadSystem (OS-D37): most a zombie carries from a store to the caravan per trip
+        public const int CARAVAN_LOADER_LOAD = 6;
+        // PlayerHarvestSystem at a store (OS-D37): this much moves per tick while E is held, so a full store takes about 12 s
+        public const float STORE_TRANSFER_TICK_SECONDS = 0.4f;
+        public const int STORE_TRANSFER_PER_TICK = 2;
         // Refill trip starts with this many cycles still burning, so the fire lasts while the worker is away
         public const int SMELTER_REFILL_AT_CYCLES_LEFT = 3;
 

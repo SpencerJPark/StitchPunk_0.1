@@ -49,21 +49,45 @@ public static class GatherOrderWriter
         return true;
     }
 
-    // Returns how many will now deliver to this store: the ones gathering what it holds.
-    public static int PreferStore(EntityManager entityManager, NativeArray<Entity> minions, Entity storeEntity)
+    public struct StoreOrderResult
+    {
+        public int deliveringCount;
+        public int loadingCount;
+    }
+
+    // Right-click on a store. A zombie bringing in what it holds delivers here from now on; any other one, or the same one ordered here a
+    // second time, loads the caravan from it (OS-D37). With canLoad false those keep doing what they were.
+    public static StoreOrderResult OrderToStore(
+        EntityManager entityManager, NativeArray<Entity> minions, Entity playerEntity, Entity storeEntity, bool canLoad)
     {
         ResourceType storedType = entityManager.GetComponentData<CampStore>(storeEntity).resourceType;
-        int changedCount = 0;
+        StoreOrderResult result = default;
         for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
         {
-            if (!entityManager.HasComponent<MinionGatherOrder>(minions[minionIndex])) continue;
-            MinionGatherOrder gatherOrder = entityManager.GetComponentData<MinionGatherOrder>(minions[minionIndex]);
-            if (gatherOrder.phase == GatherPhase.None || gatherOrder.resourceType != storedType) continue;
-            gatherOrder.preferredStore = storeEntity;
-            entityManager.SetComponentData(minions[minionIndex], gatherOrder);
-            changedCount++;
+            Entity minion = minions[minionIndex];
+            if (!entityManager.HasComponent<MinionGatherOrder>(minion)) continue;
+            MinionGatherOrder gatherOrder = entityManager.GetComponentData<MinionGatherOrder>(minion);
+            if (BringsIn(in gatherOrder, storedType) && gatherOrder.preferredStore != storeEntity)
+            {
+                gatherOrder.preferredStore = storeEntity;
+                entityManager.SetComponentData(minion, gatherOrder);
+                result.deliveringCount++;
+                continue;
+            }
+            if (!canLoad || !StartGather(entityManager, minion, playerEntity, storeEntity)) continue;
+            MinionGatherOrder loadOrder = entityManager.GetComponentData<MinionGatherOrder>(minion);
+            loadOrder.phase = GatherPhase.LoadingAtStore;
+            loadOrder.resourceType = storedType;
+            entityManager.SetComponentData(minion, loadOrder);
+            result.loadingCount++;
         }
-        return changedCount;
+        return result;
+    }
+
+    private static bool BringsIn(in MinionGatherOrder gatherOrder, ResourceType resourceType)
+    {
+        return gatherOrder.resourceType == resourceType && gatherOrder.phase != GatherPhase.None
+            && gatherOrder.phase != GatherPhase.LoadingAtStore && gatherOrder.phase != GatherPhase.CarryingToCaravan;
     }
 
     // One zombie runs a smelter (OpenWorldSlice OS-D33): the nearest of the ordered ones that can. The rest keep what they were doing.

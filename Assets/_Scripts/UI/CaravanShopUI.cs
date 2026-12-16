@@ -170,7 +170,8 @@ public class CaravanShopUI : MonoBehaviour
                 crewPurse = row.amount;
                 continue;
             }
-            goodsList.Add(BuildGoodsRow(row, ResourceLedger.Get(in playerStock, row.resourceType), tradesNow));
+            bool hasRoomForOne = PlayerCargo.RoomFor(entityManager, ledgerHolder, row.resourceType) > 0;
+            goodsList.Add(BuildGoodsRow(row, ResourceLedger.Get(in playerStock, row.resourceType), hasRoomForOne, tradesNow));
         }
         if (goodsList.childCount == 0)
             goodsList.Add(MakeLabel("Nothing aboard but the crew's purse.", 14, FontStyle.Italic, MutedInkColor));
@@ -185,7 +186,7 @@ public class CaravanShopUI : MonoBehaviour
         (firstGoodsButton != null ? firstGoodsButton : leaveButton).Focus();
     }
 
-    private VisualElement BuildGoodsRow(CaravanCargo row, int playerHas, bool tradesNow)
+    private VisualElement BuildGoodsRow(CaravanCargo row, int playerHas, bool hasRoomForOne, bool tradesNow)
     {
         VisualElement goodsRow = new VisualElement();
         goodsRow.style.flexDirection = FlexDirection.Row;
@@ -200,9 +201,9 @@ public class CaravanShopUI : MonoBehaviour
         ResourceType resourceType = row.resourceType;
         if (row.priceToBuyOne > 0)
         {
-            Button buyButton = MakeButton("Buy · " + row.priceToBuyOne, 34f, () => Request(CaravanShopRequestKind.Buy, resourceType, 1));
+            Button buyButton = MakeButton(hasRoomForOne ? "Buy · " + row.priceToBuyOne : "No room", 34f, () => Request(CaravanShopRequestKind.Buy, resourceType, 1));
             SetFixedWidth(buyButton);
-            buyButton.SetEnabled(row.amount > 0);
+            buyButton.SetEnabled(row.amount > 0 && hasRoomForOne);
             goodsRow.Add(buyButton);
         }
         if (row.pricePaidForOne > 0)

@@ -188,6 +188,104 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(0, testWorld.EntityManager.GetBuffer<ResourceChangeRequest>(player).Length);
         }
 
+        [Test]
+        public void FullCaravan_WorkerStillFetchesOre_AndKeepsItsScrap()
+        {
+            SetStorage(5, 5);
+            LimitCaravanTo(10);
+            Entity smelter = CreateSmelter(0, 0, 2);
+            Entity minion = CreateMinion(BesideTheSmelter);
+            Assign(minion, smelter);
+            RunWorkSystem();
+            MoveTo(minion, float3.zero);
+            RunWorkSystem();
+
+            Assert.AreEqual(GatherPhase.TendingSmelter, OrderOf(minion).phase);
+            Assert.AreEqual(5, SmelterOf(smelter).oreWithWorker);
+            Assert.AreEqual(2, SmelterOf(smelter).scrapWithWorker);
+            Assert.AreEqual(0, QueuedChange(ResourceType.ScrapMetal));
+        }
+
+        [Test]
+        public void Loader_CarriesFromTheStoreToTheCaravan_UntilTheCaravanIsFull()
+        {
+            SetStorage(0, 0);
+            LimitCaravanTo(8);
+            Entity store = CreateStore(ResourceType.Wood, new float3(0f, 0f, 20f), 50, 60);
+            Entity minion = CreateMinion(new float3(0f, 0f, 5f));
+            Assert.AreEqual(1, OrderToStore(minion, store).loadingCount);
+
+            RunLoadSystem();
+            AssertWalksTo(minion, new float3(0f, 0f, 20f - ConstGameData.Minions.BUILDING_STAND_DISTANCE_METRES));
+            MoveTo(minion, new float3(0f, 0f, 18.4f));
+            RunLoadSystem();
+            Assert.AreEqual(0, testWorld.EntityManager.GetBuffer<ResourceChangeRequest>(store).Length, "Still the store's until it arrives");
+            MoveTo(minion, float3.zero);
+            RunLoadSystem();
+            Assert.AreEqual(6, QueuedChange(ResourceType.Wood));
+            Assert.AreEqual(-6, testWorld.EntityManager.GetBuffer<ResourceChangeRequest>(store)[0].value);
+
+            MoveTo(minion, new float3(0f, 0f, 18.4f));
+            RunLoadSystem();
+            MoveTo(minion, float3.zero);
+            RunLoadSystem();
+            Assert.AreEqual(8, QueuedChange(ResourceType.Wood), "Only the last 2 fit");
+            RunLoadSystem();
+            Assert.AreEqual(GatherPhase.None, OrderOf(minion).phase);
+        }
+
+        [Test]
+        public void Loader_WhoseCaravanDroveOff_StandsDown_AndTheGoodsStay()
+        {
+            SetStorage(0, 0);
+            Entity store = CreateStore(ResourceType.Wood, new float3(0f, 0f, 20f), 50, 60);
+            Entity minion = CreateMinion(new float3(0f, 0f, 18.4f));
+            OrderToStore(minion, store);
+            RunLoadSystem();
+            Assert.AreEqual(GatherPhase.CarryingToCaravan, OrderOf(minion).phase);
+
+            testWorld.EntityManager.SetComponentData(station, LocalTransform.FromPosition(new float3(500f, 0f, 0f)));
+            RunLoadSystem();
+
+            Assert.AreEqual(GatherPhase.None, OrderOf(minion).phase);
+            Assert.AreEqual(0, testWorld.EntityManager.GetBuffer<ResourceChangeRequest>(store).Length);
+        }
+
+        [Test]
+        public void OrderingAGathererToAStore_DeliversThereFirst_ThenLoadsOnTheSecondOrder()
+        {
+            Entity store = CreateStore(ResourceType.Wood, new float3(0f, 0f, 20f), 50, 60);
+            Entity gatherer = CreateMinion(float3.zero);
+            testWorld.EntityManager.SetComponentData(gatherer, new MinionGatherOrder { phase = GatherPhase.ToNode, resourceType = ResourceType.Wood });
+
+            Assert.AreEqual(1, OrderToStore(gatherer, store).deliveringCount);
+            Assert.AreEqual(GatherPhase.ToNode, OrderOf(gatherer).phase);
+            Assert.AreEqual(store, OrderOf(gatherer).preferredStore);
+
+            Assert.AreEqual(1, OrderToStore(gatherer, store).loadingCount);
+            Assert.AreEqual(GatherPhase.LoadingAtStore, OrderOf(gatherer).phase);
+        }
+
+        private GatherOrderWriter.StoreOrderResult OrderToStore(Entity minion, Entity store)
+        {
+            NativeArray<Entity> single = new NativeArray<Entity>(new[] { minion }, Allocator.Temp);
+            GatherOrderWriter.StoreOrderResult result = GatherOrderWriter.OrderToStore(testWorld.EntityManager, single, player, store, true);
+            single.Dispose();
+            return result;
+        }
+
+        private void LimitCaravanTo(int sharedLimit)
+        {
+            testWorld.EntityManager.AddBuffer<StorageCapacity>(player)
+                .Add(new StorageCapacity { resourceType = CargoSpace.SHARED_LIMIT_ROW, cap = sharedLimit });
+        }
+
+        private void RunLoadSystem()
+        {
+            testWorld.GetOrCreateSystem<MinionCaravanLoadSystem>().Update(testWorld.Unmanaged);
+            testWorld.EntityManager.CompleteAllTrackedJobs();
+        }
+
         private Entity CreateStore(ResourceType resourceType, float3 position, int amount, int capacity)
         {
             EntityManager entityManager = testWorld.EntityManager;

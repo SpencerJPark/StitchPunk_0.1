@@ -3,13 +3,21 @@ using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Transforms;
 
-// Holding E on a resource node harvests it; on the smelter it tends the hopper (OS-D7, OS-D11).
+// Holding E on a resource node harvests it; on the smelter it tends the hopper (OS-D7, OS-D11); at a store it loads the caravan, or with
+// Sneak held puts goods away (OS-D37). What the player gathers goes to the caravan, then to the stores at its camp once that is full.
 // On a tree (TreeFelling) it chops toward a topple instead, at the same 1 wood per PLAYER_HARVEST_SECONDS pace; on a log it
 // takes the whole log straight into the ledger the moment E goes down (OS-D30, no carrying for the player yet).
 // Main-thread, no [BurstCompile]: it posts toasts through the managed CommandFeedback queue.
 [UpdateInGroup(typeof(GatherInputSystemGroup))]
 public partial struct PlayerHarvestSystem : ISystem
 {
+    private EntityQuery _campStoreQuery;
+
+    public void OnCreate(ref SystemState state)
+    {
+        _campStoreQuery = CampStorage.BuildStoreQuery(ref state);
+    }
+
     public void OnUpdate(ref SystemState state)
     {
         float deltaTime = SystemAPI.Time.DeltaTime;
@@ -29,7 +37,7 @@ public partial struct PlayerHarvestSystem : ISystem
             {
                 if (!onInteractPlayerInputEnabled.ValueRO || !targetEnabled.ValueRO)
                     continue;
-                if (!IsHarvestableOrSmelter(ref state, targetEntity))
+                if (!IsSomethingToHoldInteractOn(ref state, targetEntity))
                     continue;
 
                 onInteractPlayerInputEnabled.ValueRW = false;
@@ -39,28 +47,57 @@ public partial struct PlayerHarvestSystem : ISystem
 
             Entity nodeEntity = harvest.ValueRO.node;
             if (!interactHeldPlayerInputEnabled.ValueRO || !targetEnabled.ValueRO || targetEntity != nodeEntity
-                || !IsHarvestableOrSmelter(ref state, nodeEntity))
+                || !IsSomethingToHoldInteractOn(ref state, nodeEntity))
             {
                 playerHarvestEnabled.ValueRW = false;
                 continue;
             }
 
             Entity holder = ResourceLedger.HolderOf(state.EntityManager, playerEntity);
+            float timer = harvest.ValueRO.timer + deltaTime;
+            if (SystemAPI.HasComponent<CampStore>(nodeEntity))
+            {
+                bool puttingAway = SystemAPI.GetComponent<InteractHeldPlayerInput>(playerEntity).putAwayHeld;
+                string blocker = PlayerCargo.WhyBlocked(state.EntityManager, playerEntity, nodeEntity, puttingAway);
+                if (blocker != null)
+                {
+                    CommandFeedback.Post(blocker);
+                    playerHarvestEnabled.ValueRW = false;
+                    continue;
+                }
+                if (timer >= ConstGameData.Gathering.STORE_TRANSFER_TICK_SECONDS)
+                {
+                    timer -= ConstGameData.Gathering.STORE_TRANSFER_TICK_SECONDS;
+                    PlayerCargo.Move(state.EntityManager, puttingAway ? holder : nodeEntity, puttingAway ? nodeEntity : holder,
+                        SystemAPI.GetComponent<CampStore>(nodeEntity).resourceType, ConstGameData.Gathering.STORE_TRANSFER_PER_TICK);
+                }
+                harvest.ValueRW.timer = timer;
+                continue;
+            }
+
             DynamicBuffer<ResourceChangeRequest> requests = SystemAPI.GetBuffer<ResourceChangeRequest>(holder);
             ResourceNode node = SystemAPI.GetComponent<ResourceNode>(nodeEntity);
-            float timer = harvest.ValueRO.timer + deltaTime;
+            bool isSmelter = SystemAPI.HasComponent<Smelter>(nodeEntity);
+            bool hasRoom = PlayerCargo.HasRoomForGathered(state.EntityManager, holder, _campStoreQuery, node.resourceType);
+            // Chopping a tree needs no room: the wood lands on the ground as logs.
+            if (!hasRoom && !isSmelter && !SystemAPI.HasComponent<TreeFelling>(nodeEntity))
+            {
+                CommandFeedback.Post(PlayerCargo.CARAVAN_FULL_MESSAGE);
+                playerHarvestEnabled.ValueRW = false;
+                continue;
+            }
 
-            if (SystemAPI.HasComponent<Smelter>(nodeEntity))
+            if (isSmelter)
             {
                 if (timer >= ConstGameData.Gathering.SMELTER_TEND_TICK_SECONDS)
                 {
                     timer -= ConstGameData.Gathering.SMELTER_TEND_TICK_SECONDS;
                     Smelter smelter = SystemAPI.GetComponent<Smelter>(nodeEntity);
-                    if (node.remaining > 0)
+                    if (node.remaining > 0 && hasRoom)
                     {
                         node.remaining -= 1;
                         SystemAPI.SetComponent(nodeEntity, node);
-                        ResourceLedger.QueueAdd(ref requests, node.resourceType, 1);
+                        PlayerCargo.StoreGathered(state.EntityManager, holder, _campStoreQuery, node.resourceType, 1);
                         CommandFeedback.Post("+1 " + DisplayName(node.resourceType));
                     }
                     else
@@ -71,12 +108,12 @@ public partial struct PlayerHarvestSystem : ISystem
                         if (smelter.oreInHopper >= ConstGameData.Gathering.SMELTER_HOPPER_CAP
                             || smelter.woodInHopper >= ConstGameData.Gathering.SMELTER_HOPPER_CAP)
                         {
-                            CommandFeedback.Post("Hopper full");
+                            CommandFeedback.Post(node.remaining > 0 ? PlayerCargo.CARAVAN_FULL_MESSAGE : "Hopper full");
                             playerHarvestEnabled.ValueRW = false;
                         }
                         else if (ore < 1)
                         {
-                            CommandFeedback.Post("Need ore");
+                            CommandFeedback.Post(node.remaining > 0 ? PlayerCargo.CARAVAN_FULL_MESSAGE : "Need ore");
                             playerHarvestEnabled.ValueRW = false;
                         }
                         else if (wood < 1)
@@ -98,11 +135,22 @@ public partial struct PlayerHarvestSystem : ISystem
             }
             else if (SystemAPI.HasComponent<LogPiece>(nodeEntity))
             {
-                ResourceLedger.QueueAdd(ref requests, node.resourceType, node.remaining);
-                CommandFeedback.Post("+" + node.remaining + " " + DisplayName(node.resourceType));
-                node.remaining = 0;
+                int storedWood = PlayerCargo.StoreGathered(state.EntityManager, holder, _campStoreQuery, node.resourceType, node.remaining);
+                CommandFeedback.Post("+" + storedWood + " " + DisplayName(node.resourceType));
+                node.remaining -= storedWood;
                 SystemAPI.SetComponent(nodeEntity, node);
-                nodesToDestroy.Add(nodeEntity);
+                if (node.remaining <= 0)
+                {
+                    nodesToDestroy.Add(nodeEntity);
+                }
+                else
+                {
+                    // Only part of it fitted: the rest of the log stays on the ground.
+                    LogPiece log = SystemAPI.GetComponent<LogPiece>(nodeEntity);
+                    log.woodAmount = node.remaining;
+                    SystemAPI.SetComponent(nodeEntity, log);
+                    CommandFeedback.Post(PlayerCargo.CARAVAN_FULL_MESSAGE);
+                }
                 playerHarvestEnabled.ValueRW = false;
             }
             else if (SystemAPI.HasComponent<TreeFelling>(nodeEntity))
@@ -122,7 +170,7 @@ public partial struct PlayerHarvestSystem : ISystem
                 timer -= ConstGameData.Gathering.PLAYER_HARVEST_SECONDS;
                 node.remaining -= 1;
                 SystemAPI.SetComponent(nodeEntity, node);
-                ResourceLedger.QueueAdd(ref requests, node.resourceType, 1);
+                PlayerCargo.StoreGathered(state.EntityManager, holder, _campStoreQuery, node.resourceType, 1);
                 CommandFeedback.Post("+1 " + DisplayName(node.resourceType));
                 if (node.remaining <= 0)
                 {
@@ -140,10 +188,11 @@ public partial struct PlayerHarvestSystem : ISystem
         nodesToDestroy.Dispose();
     }
 
-    // A smelter is always tendable; any other node needs something left (a keyed stump sits at 0 until it regrows).
-    private bool IsHarvestableOrSmelter(ref SystemState state, Entity nodeEntity)
+    // A smelter or store always is; any other node needs something left (a keyed stump sits at 0 until it regrows).
+    private bool IsSomethingToHoldInteractOn(ref SystemState state, Entity nodeEntity)
     {
         if (!SystemAPI.Exists(nodeEntity) || SystemAPI.HasComponent<CampLootLocked>(nodeEntity)) return false;
+        if (SystemAPI.HasComponent<CampStore>(nodeEntity)) return true;
         if (!SystemAPI.HasComponent<ResourceNode>(nodeEntity)) return false;
         return SystemAPI.HasComponent<Smelter>(nodeEntity) || SystemAPI.GetComponent<ResourceNode>(nodeEntity).remaining > 0;
     }

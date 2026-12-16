@@ -19,7 +19,8 @@ public struct ResourceLedgerLink : IComponentData
     public Entity ledgerHolder;
 }
 
-// Missing row = uncapped.
+// Missing row = uncapped. A CargoSpace.SHARED_LIMIT_ROW row is one limit for everything bulky together (OS-D37); whoever moves goods
+// checks it through CargoSpace, ResourceChangeSystem does not.
 public struct StorageCapacity : IBufferElementData
 {
     public ResourceType resourceType;

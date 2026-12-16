@@ -77,7 +77,7 @@ public struct CampStorage
         float nearestDistanceSquared = float.MaxValue;
         for (int storeIndex = 0; storeIndex < storeEntities.Length; storeIndex++)
         {
-            if (!IsStoreAtCamp(storeIndex, in home, resourceType) || RoomIn(storeEntities[storeIndex], resourceType) <= 0) continue;
+            if (!IsStoreAtCamp(storeIndex, in home, resourceType) || RoomInStore(storeEntities[storeIndex], resourceType) <= 0) continue;
             float distanceSquared = math.distancesq(storeTransforms[storeIndex].Position.xz, zombiePosition.xz);
             if (storeEntities[storeIndex] == preferredStore) distanceSquared = -1f;
             if (distanceSquared >= nearestDistanceSquared) continue;
@@ -112,12 +112,12 @@ public struct CampStorage
         return amount;
     }
 
-    // Returns how much was accepted: a store takes only what it has room for. False while the ledger does not exist yet.
+    // Returns how much was accepted: never more than there is room for, so 0 at a full caravan. False while the ledger does not exist yet.
     public bool TryDeliver(in Place place, ResourceType resourceType, int amount, out int delivered)
     {
         delivered = 0;
         if (!requestLookup.TryGetBuffer(place.ledger, out DynamicBuffer<ResourceChangeRequest> requests)) return false;
-        delivered = place.isStore ? math.min(amount, RoomIn(place.ledger, resourceType)) : amount;
+        delivered = math.min(amount, place.isStore ? RoomInStore(place.ledger, resourceType) : RoomInCaravan(place.ledger, resourceType));
         ResourceLedger.QueueAdd(ref requests, resourceType, delivered);
         return true;
     }
@@ -130,39 +130,63 @@ public struct CampStorage
         return taken;
     }
 
+    public bool TryGetStoreAtCamp(in Home home, Entity storeEntity, ResourceType resourceType, float3 zombiePosition, out Place store)
+    {
+        for (int storeIndex = 0; storeIndex < storeEntities.Length; storeIndex++)
+        {
+            if (storeEntities[storeIndex] != storeEntity || !IsStoreAtCamp(storeIndex, in home, resourceType)) continue;
+            store = StorePlace(storeIndex, zombiePosition);
+            return true;
+        }
+        store = default;
+        return false;
+    }
+
+    // What a store holds that the caravan still has room for (OS-D37).
+    public int AmountLoadable(in Place store, in Home home, ResourceType resourceType)
+    {
+        return math.min(AmountToTakeFrom(store.ledger, resourceType), RoomInCaravan(home.ledger, resourceType));
+    }
+
+    public void MoveToCaravan(in Place store, in Home home, ResourceType resourceType, int wanted)
+    {
+        if (!requestLookup.HasBuffer(home.ledger)) return;
+        int moved = Take(in store, resourceType, math.min(wanted, AmountLoadable(in store, in home, resourceType)));
+        DynamicBuffer<ResourceChangeRequest> caravanRequests = requestLookup[home.ledger];
+        ResourceLedger.QueueAdd(ref caravanRequests, resourceType, moved);
+    }
+
     private bool IsStoreAtCamp(int storeIndex, in Home home, ResourceType resourceType)
     {
         return stores[storeIndex].resourceType == resourceType && IsInCamp(home.campCentre, storeTransforms[storeIndex].Position);
     }
 
-    // Both count what is already queued this frame, so two zombies never take the same ore or fill the same last space.
     private int AmountToTakeFrom(Entity ledger, ResourceType resourceType)
     {
-        if (!stackLookup.TryGetBuffer(ledger, out DynamicBuffer<ResourceStack> stack)) return 0;
-        return ResourceLedger.GetHeldHere(in stack, resourceType) - QueuedAmount(ledger, resourceType, -1);
+        if (!stackLookup.TryGetBuffer(ledger, out DynamicBuffer<ResourceStack> stack)
+            || !requestLookup.TryGetBuffer(ledger, out DynamicBuffer<ResourceChangeRequest> requests)) return 0;
+        return CargoSpace.AmountToTakeFrom(in stack, in requests, resourceType);
     }
 
-    private int RoomIn(Entity store, ResourceType resourceType)
+    private int RoomInStore(Entity store, ResourceType resourceType)
     {
-        if (!stackLookup.TryGetBuffer(store, out DynamicBuffer<ResourceStack> stack)
-            || !capacityLookup.TryGetBuffer(store, out DynamicBuffer<StorageCapacity> capacities)) return 0;
-        for (int rowIndex = 0; rowIndex < capacities.Length; rowIndex++)
-            if (capacities[rowIndex].resourceType == resourceType)
-                return capacities[rowIndex].cap - ResourceLedger.GetHeldHere(in stack, resourceType) - QueuedAmount(store, resourceType, 1);
-        return 0;
+        return TryGetRoom(store, resourceType, out int room) ? room : 0;
     }
 
-    private int QueuedAmount(Entity ledger, ResourceType resourceType, int direction)
+    // A ledger without limits (the player before there is a caravan) takes everything.
+    private int RoomInCaravan(Entity caravanLedger, ResourceType resourceType)
     {
-        if (!requestLookup.TryGetBuffer(ledger, out DynamicBuffer<ResourceChangeRequest> requests)) return 0;
-        int queued = 0;
-        for (int requestIndex = 0; requestIndex < requests.Length; requestIndex++)
-        {
-            ResourceChangeRequest request = requests[requestIndex];
-            if (request.resourceType == resourceType && request.changeType != ResourceChangeType.Set)
-                queued += math.max(request.value * direction, 0);
-        }
-        return queued;
+        return TryGetRoom(caravanLedger, resourceType, out int room) ? room : int.MaxValue;
+    }
+
+    private bool TryGetRoom(Entity ledger, ResourceType resourceType, out int room)
+    {
+        room = 0;
+        if (!stackLookup.TryGetBuffer(ledger, out DynamicBuffer<ResourceStack> stack)
+            || !capacityLookup.TryGetBuffer(ledger, out DynamicBuffer<StorageCapacity> capacities)
+            || !requestLookup.TryGetBuffer(ledger, out DynamicBuffer<ResourceChangeRequest> requests)) return false;
+        room = CargoSpace.RoomFor(in stack, in capacities, in requests, resourceType);
+        return true;
     }
 
     private Place StorePlace(int storeIndex, float3 zombiePosition)
@@ -178,7 +202,7 @@ public struct CampStorage
         };
     }
 
-    private static Place CaravanPlace(in Home home)
+    public static Place CaravanPlace(in Home home)
     {
         return new Place
         {

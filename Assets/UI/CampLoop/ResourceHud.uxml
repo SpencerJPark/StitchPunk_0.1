@@ -1,5 +1,6 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:VisualElement name="resource-hud-root" style="position: absolute; top: 12px; right: 12px; flex-direction: row; background-color: rgba(20, 20, 20, 0.7); padding: 6px;">
+        <ui:Label name="cargo-label" text="Caravan 0/0" style="color: rgb(240, 230, 200); font-size: 16px; margin-right: 18px; -unity-font-style: bold; display: none;" />
         <ui:Label name="bodies-label" text="Bodies 0" style="color: rgb(240, 230, 200); font-size: 16px; margin-right: 12px;" />
         <ui:Label name="wood-label" text="Wood 0" style="color: rgb(240, 230, 200); font-size: 16px; margin-right: 12px;" />
         <ui:Label name="scrap-label" text="Scrap 0" style="color: rgb(240, 230, 200); font-size: 16px; margin-right: 12px;" />

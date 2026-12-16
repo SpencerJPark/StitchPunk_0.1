@@ -38,6 +38,7 @@ public class InteractPromptPresenter : MonoBehaviour
     private string lastName;
     private int lastRemaining = int.MinValue;
     private bool lastSmelter;
+    private Vector4 lastStoreNumbers;
 
     private Entity harvestedNode;
     private int harvestedLastRemaining;
@@ -110,6 +111,12 @@ public class InteractPromptPresenter : MonoBehaviour
         if (entityManager.HasComponent<CampLootLocked>(targetEntity))
             return false;
 
+        if (entityManager.HasComponent<CampStore>(targetEntity))
+        {
+            ShowStorePrompt(entityManager, playerEntity, targetEntity, harvesting && harvest.node == targetEntity);
+            return PlaceBoxAbove(position);
+        }
+
         bool isSmelter = entityManager.HasComponent<Smelter>(targetEntity);
         bool isNode = entityManager.HasComponent<ResourceNode>(targetEntity);
         if (!isSmelter && !isNode)
@@ -180,9 +187,44 @@ public class InteractPromptPresenter : MonoBehaviour
                 fraction = Mathf.Clamp01(harvest.timer / duration);
             }
         }
-        progressTrack.style.display = showProgress ? DisplayStyle.Flex : DisplayStyle.None;
-        progressFill.style.width = Length.Percent(fraction * 100f);
+        ShowProgress(showProgress, fraction);
+        return PlaceBoxAbove(position);
+    }
 
+    // At a store (OS-D37): both amounts, since what fits in the caravan is the choice being made. The bar is how full the caravan is.
+    private void ShowStorePrompt(EntityManager entityManager, Entity playerEntity, Entity storeEntity, bool moving)
+    {
+        ResourceType storedType = entityManager.GetComponentData<CampStore>(storeEntity).resourceType;
+        Entity caravanLedger = ResourceLedger.HolderOf(entityManager, playerEntity);
+        DynamicBuffer<ResourceStack> storedRows = entityManager.GetBuffer<ResourceStack>(storeEntity, true);
+        DynamicBuffer<ResourceStack> caravanRows = entityManager.GetBuffer<ResourceStack>(caravanLedger, true);
+        DynamicBuffer<StorageCapacity> caravanCapacities = entityManager.GetBuffer<StorageCapacity>(caravanLedger, true);
+        CargoSpace.TryGetSharedLimit(in caravanCapacities, out int cargoLimit);
+        int usedSpace = CargoSpace.UsedSpace(in caravanRows);
+
+        Vector4 storeNumbers = new Vector4(
+            ResourceLedger.GetHeldHere(in storedRows, storedType), ResourceLedger.GetHeldHere(in caravanRows, storedType), usedSpace, cargoLimit);
+        if (storeEntity != lastTargetEntity || storeNumbers != lastStoreNumbers)
+        {
+            lastTargetEntity = storeEntity;
+            lastStoreNumbers = storeNumbers;
+            string storedName = ResourceNodeFeedbackRules.ResourceUnitName(storedType);
+            verbLabel.text = "[E] Load " + storedName + "     [Shift+E] Put away";
+            detailLabel.style.display = DisplayStyle.Flex;
+            detailLabel.text = (int)storeNumbers.x + " " + storedName + " here · " + (int)storeNumbers.y + " aboard · caravan "
+                + usedSpace + (cargoLimit > 0 ? "/" + cargoLimit : "");
+        }
+        ShowProgress(moving && cargoLimit > 0, cargoLimit > 0 ? Mathf.Clamp01((float)usedSpace / cargoLimit) : 0f);
+    }
+
+    private void ShowProgress(bool visible, float fraction)
+    {
+        progressTrack.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        progressFill.style.width = Length.Percent(fraction * 100f);
+    }
+
+    private bool PlaceBoxAbove(float3 position)
+    {
         Camera mainCamera = Camera.main;
         if (mainCamera == null)
             return false;

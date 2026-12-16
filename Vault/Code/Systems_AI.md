@@ -248,6 +248,8 @@ present-but-disabled, keeps `in/ref UtilityBrain` readable): `BehaviorExecutionS
 - **Smelter worker (OS-D33):** reuses `MinionGatherOrder` (`node` = the smelter) with phases `TendingSmelter` / `SmelterStorageTrip`, so every
   order that ends a gather also ends this job. `MinionGatherSystem` skips those phases; `MinionSmelterWorkSystem` owns them. Both
   walk through `GatherMoveOrder.Issue`.
+- **Loading the caravan (OS-D37):** `LoadingAtStore` / `CarryingToCaravan` belong to `MinionCaravanLoadSystem`. `carriedAmount` is only a
+  claim: the goods stay in the store until they land in the caravan, so cancelling, dying or driving off needs no give-back step.
 - *Limitation:* `MotivationChangeRequest` is not drained for minions (system stays UtilityBrain-gated);
   benign for zero-decay zombies, cleared on death.
 - **Cutscene = a third gate, `CutsceneActor`** (`CutsceneSystemGroup`, [[Contracts]]): while it is

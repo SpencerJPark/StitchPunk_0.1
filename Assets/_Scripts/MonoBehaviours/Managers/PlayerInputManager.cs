@@ -86,6 +86,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
     private InputAction reloadAction;
     private InputAction bandageAction;
     private InputAction interactAction;
+    private InputAction sneakAction;
     private InputAction commandLayerAction;
     private InputAction orderAttackAction;
     private InputAction orderRegroupAction;
@@ -172,6 +173,7 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         reloadAction = FindPlayerMapAction("Reload");
         bandageAction = FindPlayerMapAction("Bandage");
         interactAction = FindPlayerMapAction("Interact");
+        sneakAction = FindPlayerMapAction("Sneak");
         commandLayerAction = FindPlayerMapAction("CommandLayer");
         orderAttackAction = FindPlayerMapAction("OrderAttack");
         orderRegroupAction = FindPlayerMapAction("OrderRegroup");
@@ -601,7 +603,11 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
         {
             interactHeldSeconds = interactHoldActive ? interactHeldSeconds + Time.deltaTime : 0f;
             interactHoldActive = true;
-            RaisePlayerComponentIfPresent(new InteractHeldPlayerInput { heldSeconds = interactHeldSeconds });
+            RaisePlayerComponentIfPresent(new InteractHeldPlayerInput
+            {
+                heldSeconds = interactHeldSeconds,
+                putAwayHeld = sneakAction != null && sneakAction.IsPressed(),
+            });
         }
         else if (interactHoldActive)
         {

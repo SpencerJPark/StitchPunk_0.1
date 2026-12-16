@@ -64,10 +64,11 @@ public partial struct CaravanTakeoverSystem : ISystem
                 Debug.Log("This caravan still has its crew.");
                 continue;
             }
-            if (CaravanTheft.HasCargo(state.EntityManager, targetEntity))
+            // Cargo that does not fit stays aboard, and the next press drives the wagon off with it.
+            if (CaravanTheft.HasCargo(state.EntityManager, targetEntity)
+                && CaravanTheft.MoveCargoThatFitsToPlayer(state.EntityManager, targetEntity, playerEntity) > 0)
             {
-                CaravanTheft.MoveAllCargoToPlayer(state.EntityManager, targetEntity, playerEntity);
-                Debug.Log("You emptied the caravan.");
+                Debug.Log("You took what your caravan has room for.");
                 continue;
             }
             if (SystemAPI.IsComponentEnabled<CaravanBroken>(targetEntity))

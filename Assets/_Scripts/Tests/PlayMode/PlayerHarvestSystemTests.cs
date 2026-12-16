@@ -159,6 +159,91 @@ namespace StitchPunk.Tests.PlayMode
             Assert.IsFalse(testWorld.EntityManager.IsComponentEnabled<PlayerHarvest>(player));
         }
 
+        [Test]
+        public void FullCaravan_RefusesMore_UntilAStoreAtCampHasRoom()
+        {
+            Entity node = CreateNode(ResourceType.Wood, 5);
+            Entity player = CreatePlayer(node);
+            Entity caravan = CreateCaravan(player, 10, 10);
+
+            RunUpdates(4);
+            Assert.AreEqual(0, ReadRequests(caravan).Length);
+            Assert.AreEqual(5, testWorld.EntityManager.GetComponentData<ResourceNode>(node).remaining, "Nothing is dug up and lost");
+
+            Entity store = CreateStore(0, 5);
+            testWorld.EntityManager.SetComponentEnabled<OnInteractPlayerInput>(player, true);
+            RunUpdates(4);
+            Assert.AreEqual(0, ReadRequests(caravan).Length);
+            Assert.AreEqual(1, ReadRequests(store)[0].value);
+        }
+
+        [Test]
+        public void LogThatOnlyPartlyFits_LeavesTheRestOnTheGround()
+        {
+            Entity log = CreateNode(ResourceType.Wood, 4);
+            testWorld.EntityManager.AddComponentData(log, new LogPiece { woodAmount = 4 });
+            Entity player = CreatePlayer(log);
+            Entity caravan = CreateCaravan(player, 7, 10);
+
+            RunUpdates(1);
+
+            Assert.AreEqual(3, ReadRequests(caravan)[0].value);
+            Assert.AreEqual(1, testWorld.EntityManager.GetComponentData<ResourceNode>(log).remaining);
+            Assert.AreEqual(1, testWorld.EntityManager.GetComponentData<LogPiece>(log).woodAmount);
+        }
+
+        [TestCase(false, -2, 2, Description = "E loads the caravan")]
+        [TestCase(true, 2, -2, Description = "Shift+E puts away")]
+        public void HoldingAtAStore_MovesGoodsBetweenItAndTheCaravan(bool putAway, int expectedStoreChange, int expectedCaravanChange)
+        {
+            Entity store = CreateStore(8, 60);
+            Entity player = CreatePlayer(store);
+            Entity caravan = CreateCaravan(player, 5, 60);
+            testWorld.EntityManager.SetComponentData(player, new InteractHeldPlayerInput { putAwayHeld = putAway });
+
+            RunUpdates(1);
+
+            Assert.AreEqual(expectedStoreChange, ReadRequests(store)[0].value);
+            Assert.AreEqual(expectedCaravanChange, ReadRequests(caravan)[0].value);
+        }
+
+        [Test]
+        public void LoadingFromAStore_StopsAtTheCaravansLimit()
+        {
+            Entity store = CreateStore(8, 60);
+            Entity player = CreatePlayer(store);
+            Entity caravan = CreateCaravan(player, 9, 10);
+
+            RunUpdates(3);
+
+            Assert.AreEqual(1, ReadRequests(caravan).Length);
+            Assert.AreEqual(1, ReadRequests(caravan)[0].value);
+            Assert.AreEqual(-1, ReadRequests(store)[0].value);
+            Assert.IsFalse(testWorld.EntityManager.IsComponentEnabled<PlayerHarvest>(player));
+        }
+
+        private Entity CreateCaravan(Entity player, int woodAboard, int sharedLimit)
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            Entity caravan = entityManager.CreateEntity(
+                typeof(LocalTransform), typeof(ResourceStack), typeof(StorageCapacity), typeof(ResourceChangeRequest));
+            entityManager.GetBuffer<ResourceStack>(caravan).Add(new ResourceStack { resourceType = ResourceType.Wood, amount = woodAboard });
+            entityManager.GetBuffer<StorageCapacity>(caravan).Add(new StorageCapacity { resourceType = CargoSpace.SHARED_LIMIT_ROW, cap = sharedLimit });
+            entityManager.AddComponentData(player, new ResourceLedgerLink { ledgerHolder = caravan });
+            return caravan;
+        }
+
+        private Entity CreateStore(int wood, int capacity)
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            Entity store = entityManager.CreateEntity(
+                typeof(CampStore), typeof(LocalTransform), typeof(ResourceStack), typeof(StorageCapacity), typeof(ResourceChangeRequest));
+            entityManager.SetComponentData(store, new CampStore { resourceType = ResourceType.Wood });
+            entityManager.GetBuffer<ResourceStack>(store).Add(new ResourceStack { resourceType = ResourceType.Wood, amount = wood });
+            entityManager.GetBuffer<StorageCapacity>(store).Add(new StorageCapacity { resourceType = ResourceType.Wood, cap = capacity });
+            return store;
+        }
+
         private void RunUpdates(int updateCount)
         {
             for (int updateIndex = 0; updateIndex < updateCount; updateIndex++)
