@@ -64,9 +64,10 @@ public partial struct UnitSoundCueSystem : ISystem
         }.Schedule(state.Dependency);
     }
 
-    // Animals are Units too, and have no sounds yet.
+    // Animals are Units too, and have no sounds yet. The player never carries CameraVisible, so they are let in by name.
     [BurstCompile]
-    [WithAll(typeof(Unit), typeof(CameraVisible))]
+    [WithAll(typeof(Unit))]
+    [WithAny(typeof(CameraVisible), typeof(Player))]
     [WithNone(typeof(Animal))]
     [WithDisabled(typeof(Dead))]
     private partial struct FootstepJob : IJobEntity
