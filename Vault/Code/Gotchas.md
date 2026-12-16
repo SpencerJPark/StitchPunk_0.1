@@ -1159,3 +1159,11 @@ Escape over an open panel handed time back to a pause menu that was not there (M
 ## A rebaked mesh drew without its last triangles (2026-12-16)
 
 `EditorUtility.CopySerialized` onto a mesh asset changes `vertexCount` but leaves the old graphics buffers, and neither `UploadMeshData` nor reimporting updates them. A shape set that outgrew its old budget lost the cards added last (the stalls had no sign) until the Editor restarted. `ShapeSetBakeBuilder` now sets `mesh.vertices` to itself after the copy, which rebuilds the buffers. Compare `mesh.GetVertexBuffer(0).count` with `vertexCount` to spot it.
+
+### A lookup stored on a system does not wait for the job that writes it
+`BufferLookup`/`ComponentLookup` used on the **main thread** does not finish the jobs writing that type (`SystemAPI.Query` and `SystemAPI.GetComponent`
+do). With no writer job before it in the frame it works; the day one is added it throws every frame in Play while single-system tests pass
+(`WorkstationFurnaceSystem` against `PowerGridJob`, 2026-12-16). Call `state.EntityManager.CompleteDependencyBeforeRW<T>()` before using it.
+
+### A river only counts in the main scene
+`RiverCoursePublisher` finds `TerrainRiver` GameObjects. Put one in a subscene and it is baked away: no water wheel can be placed and nothing says why.

@@ -42,7 +42,7 @@ Left for later: lamps, a food cooler, electric fences, damage to wires, generato
 
 - `PowerNode` (anything a wire can go to), `PowerWire` (an entity per wire: two ends), `PowerGenerator`, `GeneratorFuel`, `PowerConsumer`,
   `PowerStorage`, `BodyCooler`: `Components/Structures/PowerComponents.cs`. Numbers: `ConstGameData.Power`.
-- `RiverPoint` buffer, one entity a river: `RiverCoursePublisher` samples every `TerrainRiver` in a loaded scene, so any river works.
+- `RiverSegment` buffer on one entity: `RiverCoursePublisher` samples every `TerrainRiver` in a loaded scene, so any river works.
 - `BuildingDefinitionSO.placement`: Anywhere, BesideRiver, Wire. The wire is a catalog entry, so the bar, wheel and costs need nothing special.
 
 ## 4. Systems
@@ -63,3 +63,5 @@ Left for later: lamps, a food cooler, electric fences, damage to wires, generato
 | **CP-2** | Build mode: wire tool, river rule, art | Place and wire all of it with the mouse |
 | **CP-3** | Cooler, smelter, zombie at the generator | Bodies spoil without power; the zombie keeps it fed |
 | **CP-4** | A stream in `OpenWorldSlice` | The whole loop in the owner's scene |
+
+**All four steps built 2026-12-16.** What was checked and what is left for the owner: `Verification/verify-camp-power.md`.

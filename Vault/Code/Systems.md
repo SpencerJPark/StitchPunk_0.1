@@ -476,6 +476,14 @@ Design and as-built notes: [[Caravan_System]] (§12). The caravan **is** a works
   it, and `LogCarrySystem` (MinionActionSelection, after Gather) holds it over the carrier or drops it with `woodAmount` restored.
   ⚠ A delivered log must have `LogPiece.carrier` cleared before its ECB destroy, or LogCarrySystem refunds it that frame.
   Logs are runtime entities and are not saved; a tree reloaded mid-topple comes back as a stump with no logs.
+- **Electricity (CampPower_System.md):** `PowerSourceSystem` (wind, water) then `PowerGridSystem`: one job that drops dead wires, numbers the
+  grids, burns generator wood only for what is missing or chargeable, powers consumers in `PowerUse` order and charges the caravan, then batteries.
+  `BodyCoolerSystem`, `SmelterSystem` and `GeneratorSpinSystem` read the result. `PowerConsumer.wantsPower` is set by the building,
+  `isPowered` by the grid. The caravan only takes. The grid job needs no positions on purpose: the furnace, crafting and summoning wait for
+  it on the main thread, so a position read would make them wait for every walking unit too.
+- **Wire tool:** `BuildWireSystem` (before `BuildPlacementSystem`, which it takes the click from) while the chosen definition's `placement` is
+  `Wire`. `BuildingPlacementRule.BesideRiver` is checked against `RiverSegment` and turns the building to face the water.
+- **Zombie at a wood generator:** `MinionGeneratorWorkSystem`, the smelter worker's pattern with `GeneratorFuel.worker` as the claim.
 - **Smelter:** `Smelter` hopper + the same entity's `ResourceNode` ScrapMetal as the output pile. `SmelterSystem`
   (BuildingsSystemGroup) converts 1 ore + 1 wood → 1 scrap per cycle and never touches the ledger; tending (E held) collects
   first, then loads from the ledger. Prefab pairs `ResourceNodeAuthoring` (amount 0) + `SmelterAuthoring` on one object.
