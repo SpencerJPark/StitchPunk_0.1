@@ -698,7 +698,8 @@ public static class ConstGameData
     {
         // BuildGridMath
         public const float CELL_SIZE_METRES = 1f;
-        public const float CAMP_ZONE_RADIUS_METRES = 20f;
+        // OS-D32: the camp zone is a square of whole cells centred on the caravan's cell, 2 * 20 + 1 = 41 cells a side.
+        public const int CAMP_ZONE_HALF_SIZE_CELLS = 20;
 
         // BuildCellValidation
         public const float MAXIMUM_SLOPE_NORMAL_Y = Player.WORKSTATION_MINIMUM_SURFACE_NORMAL_Y;
@@ -708,23 +709,20 @@ public static class ConstGameData
         public const float OBSTRUCTION_CELL_INSET_METRES = 0.05f;
 
         // BuildPreviewSystem
-        // Odd, so the window is centred on the hovered origin cell.
-        public const int OVERLAY_WINDOW_CELLS = 15;
         public const float CURSOR_RAY_LENGTH_METRES = 500f;
 
-        // Build mode presentation
-        public const int ZONE_EDGE_SEGMENT_COUNT = 96;
+        // Build mode presentation (BuildGridOverlayPresenter)
         public const float ZONE_EDGE_LINE_WIDTH_METRES = 0.15f;
+        // Wide enough to stay over a pixel from the build camera; 0.04 m broke into patchy dashes there.
+        public const float GRID_LINE_WIDTH_METRES = 0.1f;
         public const float OVERLAY_HEIGHT_OFFSET_METRES = 0.05f;
         // Build camera (P1b §3a item 4): build mode holds the strategic rig at this partial mix, a moderate height where the camp
         // fills the screen; 1 = the full strategic zoom. Placeholder, tune in Play.
         public const bool CAMERA_PULL_UP_ON_ENTER = true;
         public const float BUILD_CAMERA_MIX01 = 0.3f;
 
-        // BuildGridOverlayPresenter: alpha floors over the serialized colours so footprint and blocked cells read at the build camera
+        // BuildGridOverlayPresenter: alpha floor over the serialized colours so the footprint reads at the build camera
         public const float OVERLAY_FOOTPRINT_MINIMUM_ALPHA = 0.85f;
-        public const float OVERLAY_BLOCKED_MINIMUM_ALPHA = 0.55f;
-        public const float OVERLAY_FREE_MINIMUM_ALPHA = 0.18f;
     }
 
     public static class CaravanDriving

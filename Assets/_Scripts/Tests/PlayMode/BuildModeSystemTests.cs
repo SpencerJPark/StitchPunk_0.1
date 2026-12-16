@@ -57,7 +57,7 @@ namespace StitchPunk.Tests.PlayMode
             RunSystem<BuildPreviewSystem>();
             Assert.IsTrue(testWorld.EntityManager.GetComponentData<BuildPreview>(player).isValid, "Centre cell should be buildable");
 
-            int outsideX = (int)ConstGameData.Building.CAMP_ZONE_RADIUS_METRES + 3;
+            int outsideX = ConstGameData.Building.CAMP_ZONE_HALF_SIZE_CELLS + 1;
             SetCursorOverCell(player, new int2(outsideX, 0));
             RunSystem<BuildPreviewSystem>();
 
@@ -205,6 +205,114 @@ namespace StitchPunk.Tests.PlayMode
             Assert.IsFalse(testWorld.EntityManager.IsComponentEnabled<PlayerBuildMode>(player));
         }
 
+        [Test]
+        public void CornerCellOfSquareZone_IsBuildable()
+        {
+            int half = ConstGameData.Building.CAMP_ZONE_HALF_SIZE_CELLS;
+            Entity caravan = CreateCaravan(true);
+            Entity player = CreatePlayer(caravan, 5);
+            OpenBuildMode(player, caravan, new int2(half, half));
+
+            RunSystem<BuildPreviewSystem>();
+
+            BuildPreview preview = testWorld.EntityManager.GetComponentData<BuildPreview>(player);
+            Assert.IsTrue(preview.hasPreview);
+            Assert.IsTrue(preview.isValid, "The corner cell of the square zone lies outside the old circle but must be buildable");
+        }
+
+        [Test]
+        public void EntryOpens_AtSquareZoneCorner()
+        {
+            int half = ConstGameData.Building.CAMP_ZONE_HALF_SIZE_CELLS;
+            Entity caravan = CreateCaravan(true);
+            Entity player = CreatePlayer(caravan, 5);
+            float3 cornerCellCentre = BuildGridMath.CellCentre(new int2(half, half), ConstGameData.Building.CELL_SIZE_METRES, 0f);
+            testWorld.EntityManager.SetComponentData(player, LocalTransform.FromPosition(cornerCellCentre));
+            testWorld.EntityManager.SetComponentEnabled<OnBuildModeEntryRequest>(player, true);
+
+            RunSystem<BuildModeControlSystem>();
+
+            Assert.IsTrue(testWorld.EntityManager.IsComponentEnabled<PlayerBuildMode>(player));
+        }
+
+        [Test]
+        public void EntryRefused_OneCellOutsideSquare()
+        {
+            int half = ConstGameData.Building.CAMP_ZONE_HALF_SIZE_CELLS;
+            Entity caravan = CreateCaravan(true);
+            Entity player = CreatePlayer(caravan, 5);
+            float3 outsideCellCentre = BuildGridMath.CellCentre(new int2(half + 1, 0), ConstGameData.Building.CELL_SIZE_METRES, 0f);
+            testWorld.EntityManager.SetComponentData(player, LocalTransform.FromPosition(outsideCellCentre));
+            testWorld.EntityManager.SetComponentEnabled<OnBuildModeEntryRequest>(player, true);
+
+            RunSystem<BuildModeControlSystem>();
+
+            Assert.IsFalse(testWorld.EntityManager.IsComponentEnabled<PlayerBuildMode>(player));
+        }
+
+        [Test]
+        public void CornerHeights_SampledOnce_ResampledWhenCampCentreMoves()
+        {
+            int half = ConstGameData.Building.CAMP_ZONE_HALF_SIZE_CELLS;
+            int expectedCornerCount = BuildGridMath.ZoneCornersPerSide(half) * BuildGridMath.ZoneCornersPerSide(half);
+            Entity caravan = CreateCaravan(true);
+            Entity player = CreatePlayer(caravan, 5);
+            OpenBuildMode(player, caravan, new int2(2, 3));
+
+            RunSystem<BuildPreviewSystem>();
+            RunSystem<BuildPreviewSystem>();
+
+            BuildPreview preview = testWorld.EntityManager.GetComponentData<BuildPreview>(player);
+            DynamicBuffer<BuildGridCornerHeight> cornerHeights = testWorld.EntityManager.GetBuffer<BuildGridCornerHeight>(player);
+            Assert.AreEqual(expectedCornerCount, cornerHeights.Length);
+            Assert.IsTrue(preview.hasCornerHeights);
+            Assert.AreEqual(1, preview.cornerHeightsVersion, "The second update must not re-sample");
+            Assert.AreEqual(new int2(0, 0), preview.zoneCentreCell);
+            AssertEveryCornerHeight(cornerHeights, 0f);
+
+            PlayerBuildMode buildMode = testWorld.EntityManager.GetComponentData<PlayerBuildMode>(player);
+            buildMode.campCentre = new float3(5f, 2f, 0f);
+            testWorld.EntityManager.SetComponentData(player, buildMode);
+
+            RunSystem<BuildPreviewSystem>();
+
+            preview = testWorld.EntityManager.GetComponentData<BuildPreview>(player);
+            cornerHeights = testWorld.EntityManager.GetBuffer<BuildGridCornerHeight>(player);
+            Assert.AreEqual(2, preview.cornerHeightsVersion);
+            Assert.AreEqual(new int2(5, 0), preview.zoneCentreCell);
+            Assert.AreEqual(expectedCornerCount, cornerHeights.Length);
+            AssertEveryCornerHeight(cornerHeights, 2f);
+            DynamicBuffer<BuildPreviewFootprintCell> footprint = testWorld.EntityManager.GetBuffer<BuildPreviewFootprintCell>(player);
+            Assert.AreEqual(1, footprint.Length);
+            Assert.AreEqual(2f, footprint[0].groundHeight, 0.0001f);
+        }
+
+        [Test]
+        public void CornerHeights_ResampledWhenBuildModeReopensAtTheSameCamp()
+        {
+            Entity caravan = CreateCaravan(true);
+            Entity player = CreatePlayer(caravan, 5);
+            testWorld.EntityManager.SetComponentEnabled<OnBuildModeEntryRequest>(player, true);
+            RunSystem<BuildModeControlSystem>();
+            RunSystem<BuildPreviewSystem>();
+            Assert.AreEqual(1, testWorld.EntityManager.GetComponentData<BuildPreview>(player).cornerHeightsVersion);
+
+            testWorld.EntityManager.SetComponentEnabled<PlayerBuildMode>(player, false);
+            testWorld.EntityManager.SetComponentEnabled<OnBuildModeEntryRequest>(player, true);
+            RunSystem<BuildModeControlSystem>();
+            RunSystem<BuildPreviewSystem>();
+
+            Assert.AreEqual(2, testWorld.EntityManager.GetComponentData<BuildPreview>(player).cornerHeightsVersion);
+        }
+
+        private static void AssertEveryCornerHeight(DynamicBuffer<BuildGridCornerHeight> cornerHeights, float expectedHeight)
+        {
+            for (int cornerIndex = 0; cornerIndex < cornerHeights.Length; cornerIndex++)
+            {
+                Assert.AreEqual(expectedHeight, cornerHeights[cornerIndex].height, 0.0001f, "Corner " + cornerIndex);
+            }
+        }
+
         private void MountPlayer(Entity player, Entity workstation)
         {
             EntityManager entityManager = testWorld.EntityManager;
@@ -279,7 +387,7 @@ namespace StitchPunk.Tests.PlayMode
             entityManager.SetComponentEnabled<OnBuildCycleInput>(player, false);
             entityManager.SetComponentEnabled<OnBuildExitInput>(player, false);
             entityManager.AddBuffer<BuildPreviewFootprintCell>(player);
-            entityManager.AddBuffer<BuildOverlayCell>(player);
+            entityManager.AddBuffer<BuildGridCornerHeight>(player);
             entityManager.AddBuffer<ResourceChangeRequest>(player);
             DynamicBuffer<ResourceStack> stacks = entityManager.AddBuffer<ResourceStack>(player);
             stacks.Add(new ResourceStack { resourceType = ResourceType.Wood, amount = woodAmount });

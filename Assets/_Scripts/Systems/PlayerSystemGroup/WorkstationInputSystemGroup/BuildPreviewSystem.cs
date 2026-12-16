@@ -39,18 +39,20 @@ public partial struct BuildPreviewSystem : ISystem
             RefRO<BuildCursorInput> cursorInput,
             RefRW<BuildPreview> preview,
             DynamicBuffer<BuildPreviewFootprintCell> footprintBuffer,
-            DynamicBuffer<BuildOverlayCell> overlayBuffer)
+            DynamicBuffer<BuildGridCornerHeight> cornerHeights)
             in SystemAPI.Query<
                 RefRO<PlayerBuildMode>,
                 RefRO<BuildCursorInput>,
                 RefRW<BuildPreview>,
                 DynamicBuffer<BuildPreviewFootprintCell>,
-                DynamicBuffer<BuildOverlayCell>>()
+                DynamicBuffer<BuildGridCornerHeight>>()
             .WithAll<Player>())
         {
             footprintBuffer.Clear();
-            overlayBuffer.Clear();
             preview.ValueRW.hasPreview = false;
+
+            RefreshCornerHeightsIfStale(ref preview.ValueRW, cornerHeights, buildMode.ValueRO.campCentre,
+                hasPhysicsWorld, in collisionWorld, groundFilter);
 
             if (!hasLibrary || !cursorInput.ValueRO.hasRay)
             {
@@ -87,13 +89,8 @@ public partial struct BuildPreviewSystem : ISystem
                     ghostHeight = hasValidHeight ? math.max(ghostHeight, groundHeight) : groundHeight;
                     hasValidHeight = true;
                 }
-                footprintBuffer.Add(new BuildPreviewFootprintCell { cell = footprintCells[cellIndex], isValid = cellValid });
+                footprintBuffer.Add(new BuildPreviewFootprintCell { cell = footprintCells[cellIndex], isValid = cellValid, groundHeight = groundHeight });
             }
-
-            int2 overlayOriginCell = BuildGridMath.WorldToCell(groundPoint, ConstGameData.Building.CELL_SIZE_METRES)
-                - ConstGameData.Building.OVERLAY_WINDOW_CELLS / 2;
-            FillOverlay(overlayBuffer, overlayOriginCell, footprintBuffer, zoneCentre, in occupiedCells,
-                hasPhysicsWorld, in collisionWorld, groundFilter, obstructionFilter);
 
             preview.ValueRW.definitionIndex = selectedIndex;
             preview.ValueRW.originCell = originCell;
@@ -101,8 +98,6 @@ public partial struct BuildPreviewSystem : ISystem
             preview.ValueRW.isValid = isValid;
             preview.ValueRW.ghostPosition = BuildGridMath.FootprintCentre(originCell, rotatedSize, ConstGameData.Building.CELL_SIZE_METRES, ghostHeight);
             preview.ValueRW.ghostRotation = BuildGridMath.RotationForQuarterTurns(quarterTurns);
-            preview.ValueRW.overlayOriginCell = overlayOriginCell;
-            preview.ValueRW.overlayWindowCells = ConstGameData.Building.OVERLAY_WINDOW_CELLS;
             preview.ValueRW.hasPreview = true;
         }
 
@@ -146,32 +141,53 @@ public partial struct BuildPreviewSystem : ISystem
         return true;
     }
 
-    private static void FillOverlay(DynamicBuffer<BuildOverlayCell> overlayBuffer, int2 overlayOriginCell,
-        DynamicBuffer<BuildPreviewFootprintCell> footprintBuffer, float3 zoneCentre, in NativeHashSet<int2> occupiedCells,
-        bool hasPhysicsWorld, in CollisionWorld collisionWorld, CollisionFilter groundFilter, CollisionFilter obstructionFilter)
+    // Raycasts every zone corner once per camp centre (1764 rays at half-size 20), never per frame.
+    private static void RefreshCornerHeightsIfStale(ref BuildPreview preview, DynamicBuffer<BuildGridCornerHeight> cornerHeights,
+        float3 campCentre, bool hasPhysicsWorld, in CollisionWorld collisionWorld, CollisionFilter groundFilter)
     {
-        int windowCells = ConstGameData.Building.OVERLAY_WINDOW_CELLS;
-        for (int cellZ = 0; cellZ < windowCells; cellZ++)
+        int halfSizeCells = ConstGameData.Building.CAMP_ZONE_HALF_SIZE_CELLS;
+        int cornersPerSide = BuildGridMath.ZoneCornersPerSide(halfSizeCells);
+        bool cacheIsCurrent = preview.hasCornerHeights
+            && preview.cornerHeightsCampCentre.Equals(campCentre)
+            && (preview.cornerHeightsFromPhysics || !hasPhysicsWorld)
+            && cornerHeights.Length == cornersPerSide * cornersPerSide;
+        if (cacheIsCurrent)
         {
-            for (int cellX = 0; cellX < windowCells; cellX++)
+            return;
+        }
+
+        float cellSize = ConstGameData.Building.CELL_SIZE_METRES;
+        float probeHalfHeight = ConstGameData.Building.GROUND_PROBE_HALF_HEIGHT_METRES;
+        int2 zoneCentreCell = BuildGridMath.WorldToCell(campCentre, cellSize);
+        cornerHeights.ResizeUninitialized(cornersPerSide * cornersPerSide);
+        for (int cornerZ = 0; cornerZ < cornersPerSide; cornerZ++)
+        {
+            for (int cornerX = 0; cornerX < cornersPerSide; cornerX++)
             {
-                float groundHeight;
-                BuildCellState cellState = BuildCellValidation.EvaluateCell(overlayOriginCell + new int2(cellX, cellZ), zoneCentre,
-                    in occupiedCells, hasPhysicsWorld, in collisionWorld, groundFilter, obstructionFilter, out groundHeight);
-                overlayBuffer.Add(new BuildOverlayCell { state = cellState, groundHeight = groundHeight });
+                int2 cornerCoordinate = new int2(cornerX, cornerZ);
+                float cornerHeight = campCentre.y;
+                if (hasPhysicsWorld)
+                {
+                    float3 corner = BuildGridMath.ZoneCornerWorldPosition(cornerCoordinate, zoneCentreCell, halfSizeCells, cellSize, campCentre.y);
+                    RaycastInput groundRay = new RaycastInput
+                    {
+                        Start = corner + new float3(0f, probeHalfHeight, 0f),
+                        End = corner - new float3(0f, probeHalfHeight, 0f),
+                        Filter = groundFilter
+                    };
+                    if (collisionWorld.CastRay(groundRay, out Unity.Physics.RaycastHit groundHit))
+                    {
+                        cornerHeight = groundHit.Position.y;
+                    }
+                }
+                cornerHeights[BuildGridMath.ZoneCornerIndex(cornerCoordinate, halfSizeCells)] = new BuildGridCornerHeight { height = cornerHeight };
             }
         }
 
-        for (int footprintIndex = 0; footprintIndex < footprintBuffer.Length; footprintIndex++)
-        {
-            int2 local = footprintBuffer[footprintIndex].cell - overlayOriginCell;
-            if (local.x < 0 || local.y < 0 || local.x >= windowCells || local.y >= windowCells)
-            {
-                continue;
-            }
-            BuildOverlayCell overlayCell = overlayBuffer[local.y * windowCells + local.x];
-            overlayCell.state = footprintBuffer[footprintIndex].isValid ? BuildCellState.FootprintValid : BuildCellState.FootprintBlocked;
-            overlayBuffer[local.y * windowCells + local.x] = overlayCell;
-        }
+        preview.zoneCentreCell = zoneCentreCell;
+        preview.hasCornerHeights = true;
+        preview.cornerHeightsFromPhysics = hasPhysicsWorld;
+        preview.cornerHeightsCampCentre = campCentre;
+        preview.cornerHeightsVersion++;
     }
 }

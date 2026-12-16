@@ -6,9 +6,7 @@ public enum BuildCellState : byte
 {
     Free,
     Blocked,
-    OutsideZone,
-    FootprintValid,
-    FootprintBlocked
+    OutsideZone
 }
 
 // Enabled = build mode open. PlayerInputManager watches this bit to switch to the Build map.
@@ -56,19 +54,29 @@ public struct BuildPreview : IComponentData
     public int rotationQuarterTurns;
     public float3 ghostPosition;
     public quaternion ghostRotation;
-    public int2 overlayOriginCell;
-    public int overlayWindowCells;
+
+    // Corner-height cache (OS-D32). Not cleared per frame: BuildPreviewSystem re-samples only when build mode opens, the camp centre changes,
+    // or once physics appears after a physics-less sample.
+    public int2 zoneCentreCell;
+    public bool hasCornerHeights;
+    public bool cornerHeightsFromPhysics;
+    public float3 cornerHeightsCampCentre;
+    // Bumped on every re-sample so BuildGridOverlayPresenter knows to rebuild the grid mesh.
+    public int cornerHeightsVersion;
 }
 
 public struct BuildPreviewFootprintCell : IBufferElementData
 {
     public int2 cell;
     public bool isValid;
+    // Fallback height for a footprint cell outside the zone, where no corner heights are cached.
+    public float groundHeight;
 }
 
-// Row-major (index = z * overlayWindowCells + x) window starting at BuildPreview.overlayOriginCell.
-public struct BuildOverlayCell : IBufferElementData
+// Ground height at every grid corner of the camp zone, row-major (BuildGridMath.ZoneCornerIndex), 42 x 42 at half-size 20.
+// Capacity 0 keeps the ~7 KB off the player's chunk.
+[InternalBufferCapacity(0)]
+public struct BuildGridCornerHeight : IBufferElementData
 {
-    public BuildCellState state;
-    public float groundHeight;
+    public float height;
 }

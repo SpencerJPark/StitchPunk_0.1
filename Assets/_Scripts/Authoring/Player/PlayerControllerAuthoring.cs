@@ -440,7 +440,7 @@ public class PlayerControllerAuthoring : MonoBehaviour
             SetComponentEnabled<OnBuildExitInput>(entity, false);
             AddComponent(entity, new BuildPreview());
             AddBuffer<BuildPreviewFootprintCell>(entity);
-            AddBuffer<BuildOverlayCell>(entity);
+            AddBuffer<BuildGridCornerHeight>(entity);
 
             // Health and Dead come from HealthAuthoring on the BaseUnit parent prefab (100 HP there);
             // adding them here is a duplicate-component bake error. PlayerDeathSystem clears Dead.

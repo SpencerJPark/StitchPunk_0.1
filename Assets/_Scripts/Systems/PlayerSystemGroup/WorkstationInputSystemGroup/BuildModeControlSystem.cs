@@ -109,8 +109,12 @@ public partial struct BuildModeControlSystem : ISystem
         }
 
         float3 caravanPosition = SystemAPI.GetComponent<LocalTransform>(caravan).Position;
-        float distanceToCaravan = math.distance(playerPosition.xz, caravanPosition.xz);
-        if (distanceToCaravan > ConstGameData.Building.CAMP_ZONE_RADIUS_METRES)
+        float cellSize = ConstGameData.Building.CELL_SIZE_METRES;
+        bool playerInsideCampZone = BuildGridMath.IsCellInsideZone(
+            BuildGridMath.WorldToCell(playerPosition, cellSize),
+            BuildGridMath.WorldToCell(caravanPosition, cellSize),
+            ConstGameData.Building.CAMP_ZONE_HALF_SIZE_CELLS);
+        if (!playerInsideCampZone)
         {
             CommandFeedback.Post("Walk back into camp to build");
             return;
@@ -122,5 +126,11 @@ public partial struct BuildModeControlSystem : ISystem
         buildMode.ValueRW.selectedDefinitionIndex = BuildGridMath.WrapDefinitionIndex(buildMode.ValueRO.selectedDefinitionIndex, libraryDefinitionCount);
         buildMode.ValueRW.enteredFromSeat = GetMountedWorkstation(ref state, playerEntity);
         playerBuildModeEnabled.ValueRW = true;
+
+        // The ground can change (or stream in) while build mode is closed, so every opening measures it again.
+        if (SystemAPI.HasComponent<BuildPreview>(playerEntity))
+        {
+            SystemAPI.GetComponentRW<BuildPreview>(playerEntity).ValueRW.hasCornerHeights = false;
+        }
     }
 }

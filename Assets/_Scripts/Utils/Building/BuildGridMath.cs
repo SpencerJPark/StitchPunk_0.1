@@ -57,10 +57,54 @@ public static class BuildGridMath
         return quaternion.RotateY(quarterTurns * math.PI * 0.5f);
     }
 
-    public static bool IsCellInsideZone(int2 cell, float3 zoneCentre, float zoneRadius, float cellSize)
+    // OS-D32: the camp zone is a square of whole cells, halfSizeCells either side of the centre cell.
+    public static bool IsCellInsideZone(int2 cell, int2 zoneCentreCell, int halfSizeCells)
     {
-        float2 offsetFromCentre = new float2(cell.x * cellSize - zoneCentre.x, cell.y * cellSize - zoneCentre.z);
-        return math.lengthsq(offsetFromCentre) <= zoneRadius * zoneRadius;
+        return math.all(math.abs(cell - zoneCentreCell) <= halfSizeCells);
+    }
+
+    public static int2 ZoneMinCell(int2 zoneCentreCell, int halfSizeCells)
+    {
+        return zoneCentreCell - halfSizeCells;
+    }
+
+    public static int ZoneCellsPerSide(int halfSizeCells)
+    {
+        return 2 * halfSizeCells + 1;
+    }
+
+    public static int ZoneCornersPerSide(int halfSizeCells)
+    {
+        return ZoneCellsPerSide(halfSizeCells) + 1;
+    }
+
+    // Corner (0, 0) is the min-x, min-z corner of the zone's min cell; corner (x, z) is the min corner of zone cell (x, z).
+    public static int ZoneCornerIndex(int2 cornerCoordinate, int halfSizeCells)
+    {
+        return cornerCoordinate.y * ZoneCornersPerSide(halfSizeCells) + cornerCoordinate.x;
+    }
+
+    public static float3 ZoneCornerWorldPosition(int2 cornerCoordinate, int2 zoneCentreCell, int halfSizeCells, float cellSize, float height)
+    {
+        float2 cornerInCells = (float2)(ZoneMinCell(zoneCentreCell, halfSizeCells) + cornerCoordinate) - 0.5f;
+        return new float3(cornerInCells.x * cellSize, height, cornerInCells.y * cellSize);
+    }
+
+    // Order (min x, min z), (min x, max z), (max x, max z), (max x, min z): the winding that faces +Y.
+    public static bool TryGetCellCornerIndices(int2 cell, int2 zoneCentreCell, int halfSizeCells, out int4 cornerIndices)
+    {
+        cornerIndices = default;
+        if (!IsCellInsideZone(cell, zoneCentreCell, halfSizeCells))
+        {
+            return false;
+        }
+        int2 minCorner = cell - ZoneMinCell(zoneCentreCell, halfSizeCells);
+        cornerIndices = new int4(
+            ZoneCornerIndex(minCorner, halfSizeCells),
+            ZoneCornerIndex(minCorner + new int2(0, 1), halfSizeCells),
+            ZoneCornerIndex(minCorner + new int2(1, 1), halfSizeCells),
+            ZoneCornerIndex(minCorner + new int2(1, 0), halfSizeCells));
+        return true;
     }
 
     public static int WrapDefinitionIndex(int index, int count)

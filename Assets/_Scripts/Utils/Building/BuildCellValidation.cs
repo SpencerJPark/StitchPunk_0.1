@@ -61,7 +61,8 @@ public static class BuildCellValidation
         groundHeight = zoneCentre.y;
         float cellSize = ConstGameData.Building.CELL_SIZE_METRES;
 
-        if (!BuildGridMath.IsCellInsideZone(cell, zoneCentre, ConstGameData.Building.CAMP_ZONE_RADIUS_METRES, cellSize))
+        int2 zoneCentreCell = BuildGridMath.WorldToCell(zoneCentre, cellSize);
+        if (!BuildGridMath.IsCellInsideZone(cell, zoneCentreCell, ConstGameData.Building.CAMP_ZONE_HALF_SIZE_CELLS))
         {
             return BuildCellState.OutsideZone;
         }
