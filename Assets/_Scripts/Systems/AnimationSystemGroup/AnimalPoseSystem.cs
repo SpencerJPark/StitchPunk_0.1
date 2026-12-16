@@ -116,7 +116,9 @@ public partial struct PoseAnimalCardJob : IJobEntity
             // Nose down, up, down: grazing for the big ones, pecking for birds.
             float pace = animal.kind == AnimalKind.Bird ? 7f : 1.6f;
             float nibble = math.saturate(math.sin(elapsedSeconds * pace + entity.Index) * 1.6f);
-            tilt = -nibble * ConstGameData.Wildlife.GRAZE_TILT_RADIANS * (WildlifeRules.IsPredator(animal.kind) ? 0.3f : 1f);
+            bool hasGrazeDrawing = card.grazeShapeIndex != card.standShapeIndex;
+            if (!hasGrazeDrawing) tilt = -nibble * ConstGameData.Wildlife.GRAZE_TILT_RADIANS * (WildlifeRules.IsPredator(animal.kind) ? 0.3f : 1f);
+            else if (nibble > 0.5f) shapeIndex = card.grazeShapeIndex;
         }
 
         shownShape.Value = shapeIndex;

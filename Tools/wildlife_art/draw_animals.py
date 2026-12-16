@@ -47,7 +47,7 @@ def ik(hip,foot,l1,l2,bend):
 def leg(c,hip,foot,l1,l2,bend,r,col,toe,open_top=0,paw=None):
     k,f=ik(hip,foot,l1,l2,bend); a=paw if paw is not None else 0
     t=(f[0]+toe*math.cos(a),f[1]+toe*math.sin(a)); c.limb([(*hip,r[0]),(*k,r[1]),(*f,r[2]),(*t,r[2]*.92)],col,open_top); return f,t
-F={'Stand':0,'StepA':1,'StepB':2}
+F={'Stand':0,'StepA':1,'StepB':2,'Graze':0}   # grazing stands on the standing legs
 def mv(pts,dx,dy,rot=0,piv=(0,0)):
     ca,sa=math.cos(rot),math.sin(rot); return [(piv[0]+(x-piv[0])*ca-(y-piv[1])*sa+dx,piv[1]+(x-piv[0])*sa+(y-piv[1])*ca+dy) for x,y in pts]
 
@@ -112,18 +112,19 @@ def bear(f):
     e=H([(1.06,1.71)])[0]; c.dot(*e,.036,INK); c.line(H([(.99,1.80),(1.07,1.79),(1.13,1.74)]),1)
     return c
 def deer(f):
-    c=Cell(2.1,.024,.97); i=F[f]
+    c=Cell(2.1,.024,.97); i=F[f]; graze=f=='Graze'
     feet=[dict(nF=(.36,.05),fF=(.52,.05),nH=(-.62,.05),fH=(-.44,.05)),
           dict(nF=(.94,.30),fF=(.78,.17),nH=(-1.10,.30),fH=(-.96,.18)),
           dict(nF=(.02,.16),fF=(.18,.05),nH=(-.14,.05),fH=(-.32,.14))][i]
     hx,hy,hr=((0,0,0),(.06,-.04,-.14),(-.03,.02,.06))[i]
+    if graze: hx,hy,hr=.24,-.93,-1.05
     def hoof(hip,key,l1,l2,bend,r,col,op,p):
         k,fo=ik(hip,feet[key],l1,l2,bend); c.limb([(*hip,r[0]),(*k,r[1]),(*fo,r[2])],col,op)
         d=(fo[0]-k[0],fo[1]-k[1]); m=math.hypot(*d); u=(d[0]/m,d[1]/m); c.cap((fo[0],fo[1]+.0,.042),(fo[0]+u[0]*.035+.012,max(.035,fo[1]+u[1]*.035),.046),INK)
     hoof((-.46,.92),'fH',.44,.50,-.9,(.15,.06,.036),G,0,0); hoof((.40,.88),'fF',.42,.44,-.3,(.11,.052,.034),G,0,0)
     up=(0,.05,.03)[i]
     c.blob([(-.60,1.12),(-.70,1.16+up),(-.78,1.10+up*2),(-.76,.98+up*2),(-.68,.92+up),(-.60,.98)],B)
-    c.blob([(-.66,1.02),(-.60,1.16),(-.40,1.20),(-.10,1.16),(.14,1.17),(.28,1.24),(.36,1.40),(.46,1.50),(.62,1.44),(.60,1.22),(.56,1.00),(.44,.82),(.20,.74),(-.10,.74),(-.36,.80),(-.58,.84)],R)
+    c.blob([(-.66,1.02),(-.60,1.16),(-.40,1.20),(-.10,1.16),(.14,1.17),*([(.34,1.16),(.54,1.07),(.74,.86),(.88,.62),(.78,.44),(.64,.52),(.58,.70)] if graze else [(.28,1.24),(.36,1.40),(.46,1.50),(.62,1.44),(.60,1.22),(.56,1.00)]),(.44,.82),(.20,.74),(-.10,.74),(-.36,.80),(-.58,.84)],R)
     c.patch([(-.30,.80),(-.10,.755),(.20,.755),(.40,.82),(.28,.86),(.0,.84),(-.18,.85)],B)
     for x,y in ((-.42,1.08),(-.27,1.02),(-.30,1.12),(-.12,1.08),(-.16,.96),(.02,1.02),(.10,1.10)): c.dot(x,y,.022,B)
     hoof((-.50,.97),'nH',.46,.52,-.9,(.20,.068,.040),R,.86,0); hoof((.38,.93),'nF',.45,.46,-.3,(.14,.058,.038),R,.86,0)
@@ -147,7 +148,7 @@ def rabbit(f):
         c.patch([(.17,.22),(.185,.15),(.13,.09),(.04,.065),(.06,.12),(.12,.17)],B)
         c.blob([(-.25,.09),(-.24,.18),(-.16,.225),(-.06,.19),(-.03,.11),(.03,.075),(.075,.05),(.05,.018),(-.06,.018),(-.20,.02)],R)
         c.limb([(.11,.17,.048),(.12,.08,.034),(.16,.035,.028)],R,.8)
-        hd,hr=(0,0),0; ears=(0,0)
+        hd,hr,ears=((.045,-.165),-.45,(.55,0)) if f=='Graze' else ((0,0),0,(0,0))
     elif i==1:    # stretched out in the air
         c.blob([(-.27,.27),(-.30,.33),(-.36,.32),(-.36,.25),(-.30,.21)],B)
         c.limb([(-.17,.20,.075),(-.29,.13,.036),(-.40,.085,.026),(-.44,.07,.022)],G); c.limb([(.14,.18,.045),(.27,.15,.03),(.36,.13,.024)],G)
@@ -235,7 +236,7 @@ def bird(f):
     e=S([(.155,.038)])[0]; c.dot(*e,.0155,INK); c.dot(e[0]+.005,e[1]+.005,.005,B)
     return c
 QUAD=('Stand','StepA','StepB')
-FRAMES=[('Bird',bird,('Stand','StepA','StepB','WingsUp','WingsDown')),('Rabbit',rabbit,QUAD),('Squirrel',squirrel,QUAD),('Deer',deer,QUAD),('Wolf',wolf,QUAD),('Bear',bear,QUAD)]
+FRAMES=[('Bird',bird,('Stand','StepA','StepB','WingsUp','WingsDown')),('Rabbit',rabbit,QUAD),('Squirrel',squirrel,QUAD),('Deer',deer,QUAD),('Wolf',wolf,QUAD),('Bear',bear,QUAD),('Deer',deer,('Graze',)),('Rabbit',rabbit,('Graze',))]   # new frames go at the end, so the cells before them never move
 PAL=dict(Bird=((72,79,95),(45,50,63),(208,118,70)),Rabbit=((158,130,100),(122,96,74),(228,212,184)),Squirrel=((174,92,48),(130,64,34),(234,212,176)),
  Deer=((164,112,64),(118,78,48),(234,214,178)),Wolf=((117,121,129),(76,79,89),(202,202,198)),Bear=((100,66,46),(68,45,32),(172,132,92)))
 def shade(px,p):
@@ -244,10 +245,10 @@ def shade(px,p):
     return Image.merge('RGBA',(*m,a))
 if __name__=='__main__':
     out=sys.argv[1]; cells=[(n+' '+f,n,fn(f).im.resize((CW,CH),Image.BOX)) for n,fn,fs in FRAMES for f in fs]
-    sheet=Image.new('RGBA',(5*CW,4*CH))
+    sheet=Image.new('RGBA',(5*CW,5*CH))
     for k,(nm,n,im) in enumerate(cells): sheet.paste(im,((k%5)*CW,(k//5)*CH))
     sheet.save(out+'/Wildlife.png',optimize=True)
-    pre=Image.new('RGB',(5*400,4*300),(92,108,56))
+    pre=Image.new('RGB',(5*400,5*300),(92,108,56))
     for k,(nm,n,im) in enumerate(cells):
         t=shade(im,PAL[n]).resize((400,300),Image.LANCZOS); pre.paste(t,((k%5)*400,(k//5)*300),t); ImageDraw.Draw(pre).text(((k%5)*400+6,(k//5)*300+4),nm,fill='white')
         bb=im.getchannel('A').getbbox()

@@ -15,7 +15,7 @@ public static class WildlifeArtBuilder
     private const string PrefabFolder = "Assets/Prefabs/Wildlife";
 
     private const int SheetColumns = 5;
-    private const int SheetRows = 4;
+    private const int SheetRows = 5;
     private const int OutlinePointBudget = 24;
     private const float OutlinePaddingPixels = 3f;
 
@@ -35,6 +35,12 @@ public static class WildlifeArtBuilder
         new AnimalArt("Deer", 2.1f, GroundFrames, new Color32(164, 112, 64, 255), new Color32(118, 78, 48, 255), new Color32(234, 214, 178, 255)),
         new AnimalArt("Wolf", 1.425f, GroundFrames, new Color32(117, 121, 129, 255), new Color32(76, 79, 89, 255), new Color32(202, 202, 198, 255)),
         new AnimalArt("Bear", 2.325f, GroundFrames, new Color32(100, 66, 46, 255), new Color32(68, 45, 32, 255), new Color32(172, 132, 92, 255)),
+    };
+
+    // The cells after those. New frames go here, at the end, so the cells before them never move.
+    private static readonly string[] LaterSliceNames =
+    {
+        "Deer " + AnimalCardAuthoring.GrazeFrame, "Rabbit " + AnimalCardAuthoring.GrazeFrame,
     };
 
     [MenuItem("Stitch Punk/Content Authoring/Wildlife/Rebuild Art")]
@@ -61,6 +67,7 @@ public static class WildlifeArtBuilder
             foreach (string frameName in animal.frameNames) sliceNames.Add(animal.name + " " + frameName);
         }
 
+        sliceNames.AddRange(LaterSliceNames);
         FlipbookAsset flipbook = PackedArtSheetBaker.BakeDistanceFieldSheet(SourceSheetPath, SheetColumns, SheetRows, sliceNames.ToArray());
         if (flipbook == null) return false;
 

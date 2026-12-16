@@ -1,5 +1,6 @@
 using DotsAnimationToolkit;
 using NUnit.Framework;
+using Unity.Core;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Transforms;
@@ -14,6 +15,7 @@ namespace StitchPunk.Tests.PlayMode
         private const int STEP_B = 12;
         private const int WINGS_UP = 13;
         private const int WINGS_DOWN = 14;
+        private const int GRAZE = 15;
 
         private World testWorld;
         private EntityManager entityManager;
@@ -34,7 +36,7 @@ namespace StitchPunk.Tests.PlayMode
             testWorld.Dispose();
         }
 
-        private Entity PoseCardOf(Animal animal)
+        private Entity PoseCardOf(Animal animal, int grazeShapeIndex = STAND)
         {
             animal.heading = new float3(1f, 0f, 0f);
             Entity animalEntity = entityManager.CreateEntity(typeof(Animal));
@@ -44,7 +46,7 @@ namespace StitchPunk.Tests.PlayMode
             {
                 heightMetres = 2f, standingHeightMetres = 1f, facing = 1f,
                 standShapeIndex = STAND, stepAShapeIndex = STEP_A, stepBShapeIndex = STEP_B,
-                wingsUpShapeIndex = WINGS_UP, wingsDownShapeIndex = WINGS_DOWN,
+                wingsUpShapeIndex = WINGS_UP, wingsDownShapeIndex = WINGS_DOWN, grazeShapeIndex = grazeShapeIndex,
             });
             entityManager.SetComponentData(cardEntity, new Parent { Value = animalEntity });
 
@@ -75,6 +77,25 @@ namespace StitchPunk.Tests.PlayMode
             int flyingShape = ShapeShownBy(PoseCardOf(new Animal { kind = AnimalKind.Bird, activity = AnimalActivity.Flying, height = 3f }));
             Assert.That(flyingShape == WINGS_UP || flyingShape == WINGS_DOWN);
             Assert.AreEqual(STAND, ShapeShownBy(PoseCardOf(new Animal { kind = AnimalKind.Bird, activity = AnimalActivity.Resting })));
+        }
+
+        // Tipping the whole card to graze pushes the front hooves into the ground.
+        [Test]
+        public void GrazingDeer_LowersItsHeadWithoutTippingOver()
+        {
+            Entity cardEntity = PoseCardOf(new Animal { kind = AnimalKind.Deer, activity = AnimalActivity.Resting }, GRAZE);
+            bool hasGrazed = false;
+            for (int tick = 0; tick < 50; tick++)
+            {
+                testWorld.SetTime(new TimeData(tick * 0.1, 0.1f));
+                testWorld.GetExistingSystem<AnimalPoseSystem>().Update(testWorld.Unmanaged);
+                entityManager.CompleteAllTrackedJobs();
+                hasGrazed |= ShapeShownBy(cardEntity) == GRAZE;
+                float3 frontHoof = math.transform(entityManager.GetComponentData<PostTransformMatrix>(cardEntity).Value, new float3(0.25f, 0f, 0f));
+                Assert.AreEqual(0f, frontHoof.y, 0.001f);
+            }
+
+            Assert.IsTrue(hasGrazed);
         }
 
         // A bird fills only the lower half of its drawing cell, so turning the whole cell over would leave it hanging in the air.

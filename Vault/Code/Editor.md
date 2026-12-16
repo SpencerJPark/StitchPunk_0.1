@@ -189,11 +189,12 @@ builder file turns that into assets. Rules worth keeping:
 
 ## Animal art: `ContentAuthoring/WildlifeArtBuilder.cs` (WL-D7, 2026-12-15)
 
-`Assets/Art/Wildlife/Wildlife.png` (5 x 4 cells of 1024 x 768, packed like the building sheet, facing right) becomes one
+`Assets/Art/Wildlife/Wildlife.png` (5 x 5 cells of 1024 x 768, three spare, packed like the building sheet, facing right) becomes one
 `WildlifeSet`: one traced cut and one shape a frame, named `Wolf Stand`, `Wolf StepA` and so on, the same names
 `AnimalCardAuthoring` looks up. The sheet is drawn by `Tools/wildlife_art/draw_animals.py`.
 
 - **A cell is as tall as the animal's card** (`heightMetres`), not a fixed number of metres, so a rabbit gets as many pixels as a bear.
 - **Every frame's pivot is the bottom centre of its cell**, so swapping frames never slides the body. Keep a new frame lined up on the sheet.
+- **Add frames at the end of the sheet** (`LaterSliceNames`): a cell's number is its slice, so inserting one moves every outline after it.
 - **Rebuild Art keeps existing outlines**; after changing the sheet use *Retrace Outlines*, or new art is clipped to the old shape.
 - `PackedArtSheetBaker` is the part it shares with the building art: sheet to distance field, and baking a lit shape set.

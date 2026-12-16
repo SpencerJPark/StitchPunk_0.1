@@ -35,6 +35,7 @@ public struct AnimalCard : IComponentData
     public int stepBShapeIndex;         // feet gathered under the body
     public int wingsUpShapeIndex;       // the same as the steps for anything without wings
     public int wingsDownShapeIndex;
+    public int grazeShapeIndex;         // head down; the same as the stand for an animal without that drawing
 }
 
 // Singleton from WildlifeAuthoring with its WildlifePrefab buffer. No singleton in the scene = no animals.

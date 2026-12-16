@@ -11,12 +11,13 @@ public class AnimalCardAuthoring : MonoBehaviour
     public const string StepBFrame = "StepB";
     public const string WingsUpFrame = "WingsUp";
     public const string WingsDownFrame = "WingsDown";
+    public const string GrazeFrame = "Graze";
 
     [Tooltip("First word of this animal's shapes in the set, such as Wolf for 'Wolf Stand'")] public string animalName;
     [Tooltip("Height of the whole drawing cell. It sets the animal's size")] [Min(0.01f)] public float heightMetres = 1f;
     [Tooltip("Height of the standing animal inside its cell. A dead one is turned over about its middle")] [Min(0.01f)] public float standingHeightMetres = 1f;
 
-    [BakingVersion("stitchpunk", 2)]
+    [BakingVersion("stitchpunk", 3)]
     public class Baker : Baker<AnimalCardAuthoring>
     {
         public override void Bake(AnimalCardAuthoring authoring)
@@ -37,6 +38,9 @@ public class AnimalCardAuthoring : MonoBehaviour
             if (!ShapeSetValidation.TryResolveShape(art.shapeSet, authoring.animalName + " " + WingsUpFrame, out int wingsUpShapeIndex, out problem)) wingsUpShapeIndex = stepAShapeIndex;
             if (!ShapeSetValidation.TryResolveShape(art.shapeSet, authoring.animalName + " " + WingsDownFrame, out int wingsDownShapeIndex, out problem)) wingsDownShapeIndex = stepBShapeIndex;
 
+            // Without a head-down frame AnimalPoseSystem tips the standing one.
+            if (!ShapeSetValidation.TryResolveShape(art.shapeSet, authoring.animalName + " " + GrazeFrame, out int grazeShapeIndex, out problem)) grazeShapeIndex = standShapeIndex;
+
             // NonUniformScale: AnimalPoseSystem draws through PostTransformMatrix.
             Entity entity = GetEntity(TransformUsageFlags.Dynamic | TransformUsageFlags.NonUniformScale);
             AddComponent(entity, new AnimalCard
@@ -49,6 +53,7 @@ public class AnimalCardAuthoring : MonoBehaviour
                 stepBShapeIndex = stepBShapeIndex,
                 wingsUpShapeIndex = wingsUpShapeIndex,
                 wingsDownShapeIndex = wingsDownShapeIndex,
+                grazeShapeIndex = grazeShapeIndex,
             });
         }
     }

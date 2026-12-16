@@ -24,7 +24,7 @@ Wolves and the bear rear back for half a second before a bite. Stepping back mak
 - **WL-D5 Predators are their own faction** (`FactionType.Predators`), on the zombies' attack list. Harmless animals have none.
 - **WL-D8 They only start fights with the player.** A bear must not wander into camp and eat zombies the player paid for while they are away. Zombies told to defend still attack predators in reach, and then it is a fair fight.
 - **WL-D6 No loot yet.** A dead animal lies on its back for 30 seconds, then goes. Whether carcasses become bodies, food or hides is the owner's call.
-- **WL-D7 Drawn frames, one draw.** Every animal has three frames (stand, step A stretched out, step B feet gathered) and the bird two more (wings up, wings down), all in one shape set. Code picks the frame and adds the hops and tilts. Drawn by a script; replace `Wildlife.png` to repaint them.
+- **WL-D7 Drawn frames, one draw.** Every animal has three frames (stand, step A stretched out, step B feet gathered) and the bird two more (wings up, wings down), and the deer and rabbit a head-down one for grazing, all in one shape set. Code picks the frame and adds the hops and tilts. Drawn by a script; replace `Wildlife.png` to repaint them.
 
 ## Where it lives
 
@@ -36,7 +36,6 @@ Wolves and the bear rear back for half a second before a bite. Stepping back mak
 ## Not done
 
 - Sounds and loot.
-- A drawn head-down frame. Grazing tips the whole card, so a deer's front hooves dip into the ground and its hind ones lift.
 - Animals do not walk round obstacles: a blocked one turns and tries another way.
 - Wolves and bears ignore raiders and rival zombies.
 - Deer and rabbits outrun wolves, so in the open a hunt ends in an escape.
