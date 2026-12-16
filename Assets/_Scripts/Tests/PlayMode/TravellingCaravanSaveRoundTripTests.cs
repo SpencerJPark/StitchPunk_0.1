@@ -11,6 +11,9 @@ namespace StitchPunk.Tests.PlayMode
     {
         private const float PositionTolerance = 0.05f;
 
+        // Real bodies carry one: a destroyed body goes on existing until it is cleaned up.
+        private struct LeftBehindAfterDestroy : ICleanupComponentData { }
+
         private World testWorld;
         private Entity playerEntity;
         private Entity townZone;
@@ -140,8 +143,9 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         // A load replaces every body: the parked wagon's own crew is gone and a copy that knows no wagon stands beside it.
-        [Test]
-        public void LoadingWhileAWagonStandsWhereItWasSaved_BringsItsCrewBackWithTheirNames()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LoadingWhileAWagonStandsWhereItWasSaved_BringsItsCrewBackWithTheirNames(bool crewWereMarkedDeadAlready)
         {
             EntityManager entityManager = testWorld.EntityManager;
             SetNameSeed(wagonA, 77u);
@@ -149,8 +153,14 @@ namespace StitchPunk.Tests.PlayMode
 
             SetNameSeed(wagonA, 5u);
             entityManager.DestroyEntity(entityManager.GetBuffer<CaravanCrewSlot>(wagonA)[0].unit);
+            if (crewWereMarkedDeadAlready)
+            {
+                DynamicBuffer<CaravanCrewSlot> crewSlots = entityManager.GetBuffer<CaravanCrewSlot>(wagonA);
+                crewSlots[0] = new CaravanCrewSlot { isDead = true };
+            }
             Entity strandedCopy = entityManager.CreateEntity(typeof(CaravanCrewMember), typeof(Dead));
             entityManager.SetComponentEnabled<Dead>(strandedCopy, false);
+            entityManager.SetComponentEnabled<CaravanCrewMember>(strandedCopy, false);
             RunLoadSync();
 
             CaravanCrewSlot restoredSlot = entityManager.GetBuffer<CaravanCrewSlot>(wagonA)[0];
@@ -239,7 +249,7 @@ namespace StitchPunk.Tests.PlayMode
             });
             entityManager.SetComponentData(wagon, new Health { healthAmount = 100, healthAmountMax = 100 });
 
-            crewDummy = entityManager.CreateEntity();
+            crewDummy = entityManager.CreateEntity(typeof(LocalTransform), typeof(LeftBehindAfterDestroy));
             DynamicBuffer<CaravanCrewSlot> slots = entityManager.GetBuffer<CaravanCrewSlot>(wagon);
             slots.Add(new CaravanCrewSlot { unit = crewDummy, isDriver = true, isDead = false, isAboard = false, isWalkingToBoard = false });
             return wagon;

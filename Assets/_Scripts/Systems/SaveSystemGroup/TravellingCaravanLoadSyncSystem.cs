@@ -95,7 +95,8 @@ public partial struct TravellingCaravanLoadSyncSystem : ISystem
     private void RemoveCrewWhoLostTheirWagon(ref SystemState state, EntityManager entityManager)
     {
         NativeList<Entity> strandedCrew = new NativeList<Entity>(Allocator.Temp);
-        foreach ((RefRO<CaravanCrewMember> crewMember, Entity crewEntity) in SystemAPI.Query<RefRO<CaravanCrewMember>>().WithDisabled<Dead>().WithEntityAccess())
+        foreach ((RefRO<CaravanCrewMember> crewMember, Entity crewEntity) in SystemAPI.Query<RefRO<CaravanCrewMember>>()
+                     .WithPresent<CaravanCrewMember>().WithDisabled<Dead>().WithEntityAccess())
         {
             if (!entityManager.HasComponent<TravellingCaravan>(crewMember.ValueRO.caravan)) strandedCrew.Add(crewEntity);
         }
@@ -292,22 +293,27 @@ public partial struct TravellingCaravanLoadSyncSystem : ISystem
             {
                 float3 livePosition = entityManager.GetComponentData<LocalTransform>(wagons[wagonIndex]).Position;
                 TravellingCaravanPhase livePhase = entityManager.GetComponentData<TravellingCaravan>(wagons[wagonIndex]).phase;
-                found = livePhase == entry.phase && math.distancesq(livePosition, entry.position) <= MatchDistanceSquared;
+                found = livePhase == entry.phase && math.distancesq(livePosition, entry.position) <= MatchDistanceSquared
+                    && LivingCrewCount(entityManager, wagons[wagonIndex]) == entry.livingCrewCount;
             }
             if (!found)
                 return false;
         }
 
-        // After a load the bodies are new ones, so even a wagon that has not moved has lost its crew.
-        for (int wagonIndex = 0; wagonIndex < wagons.Length; wagonIndex++)
-        {
-            DynamicBuffer<CaravanCrewSlot> crewSlots = entityManager.GetBuffer<CaravanCrewSlot>(wagons[wagonIndex], true);
-            for (int slotIndex = 0; slotIndex < crewSlots.Length; slotIndex++)
-            {
-                if (crewSlots[slotIndex].unit != Entity.Null && !entityManager.Exists(crewSlots[slotIndex].unit))
-                    return false;
-            }
-        }
         return true;
+    }
+
+    // After a load the bodies are new ones, so even a wagon that has not moved has lost its crew. A destroyed body
+    // still exists for a frame with only its cleanup components, so ask for one that is gone with it.
+    private static int LivingCrewCount(EntityManager entityManager, Entity wagonEntity)
+    {
+        DynamicBuffer<CaravanCrewSlot> crewSlots = entityManager.GetBuffer<CaravanCrewSlot>(wagonEntity, true);
+        int livingCount = 0;
+        for (int slotIndex = 0; slotIndex < crewSlots.Length; slotIndex++)
+        {
+            CaravanCrewSlot crewSlot = crewSlots[slotIndex];
+            if (!crewSlot.isDead && (crewSlot.unit == Entity.Null || entityManager.HasComponent<LocalTransform>(crewSlot.unit))) livingCount++;
+        }
+        return livingCount;
     }
 }
