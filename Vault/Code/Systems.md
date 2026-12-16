@@ -153,7 +153,7 @@ Runs inside `SimulationSystemGroup`, before `MinionActionSelectionSystemGroup`. 
 
 | System | File | Purpose |
 |---|---|---|
-| `PlayerReviverSystem` | `PlayerEquipmentSystemGroup/PlayerReviverSystem.cs` | When `OnPlayerReviverEquipt` is enabled and `Target` is valid: enables `Revive` on the target entity |
+| `PlayerReviverSystem` | `PlayerEquipmentSystemGroup/PlayerReviverSystem.cs` | When `OnPlayerReviverEquip` is enabled and `Target` is a dead, revivable human: spends 1 `RevivalRound` and enables `ReviveRequest` on it. A living target costs nothing |
 
 > `MinionCommandSystem` is **parked** in `Core/Unused/` — minion orders now flow `UnitSelectionManager` (Mono) → `OnMinion*Command` → `MinionActionSelectionSystem`.
 
@@ -431,7 +431,7 @@ Design and phase status: [[CampLoop_System]].
 - `WorkstationInputSystemGroup` (nested in `PlayerSystemGroup`, after `PlayerInputSystemGroup`, before `NarrativeSystemGroup`) — placement preview (B, physics raycast), deploy (E while previewing), mount/dismount (E on own station). Tab, menu, pack-up, or player damage also dismount. Must consume E before Dialogue/ItemEquip or one press does both.
 - `BuildingsSystemGroup/` is live: Workstation Furnace (wood→electricity), Craft (revival rounds), Repair (wood→HP), Summon (pay → queue → `PendingMinionSpawn`), PackUp, Destroyed (→ `CampLoopGameOver` singleton). The PARKED note in the Buildings section above is the old factory loop only.
 - `SpawnSystemGroup/WorkstationSummonSpawnSystem` + `SpawnInitSystemGroup/PlayerMinionSpawnInitSystem` — summons spawn at the station as player minions, setting the same bits `ReviveJob` sets.
-- `PlayerReviverSystem` charges 1 `RevivalRound` and only revives corpses whose `becomesUnitType` is a different unit (humans).
+- `PlayerReviverSystem` charges 1 `RevivalRound` and only revives units that are `Dead` and whose `becomesUnitType` is a different unit (humans).
 - `PlayerInputManager` watches `WorkstationMounted` to switch the ControlUnits map and camera. `requireWorkstationForUnitControl` (default on) blocks the old Tab-anywhere toggle.
 
 - **Raid (Phase 6, 2026-12-14):** `RaidWaveSystem` (Buildings) counts `RaidSchedule` down while the player has a standing station and queues `PendingRaiderSpawn`; `RaidSpawnSystem` (Spawn) instantiates them with `RaidAttacker`; `RaidTargetAwarenessSystem` (UtilityAwareness, after EnemyAwareness/SelfDefence) aims raiders at the station. ⚠ Structures take melee through `StructureHitRadius` (on the workstation), never by baking `Dead`: `AttackRequestSystem` treats it as alive and adds the radius to the hit range, `DamageEventSystem` clamps a Dead-less target at 0 HP, `MovementCommands.RunApproach` stops the radius further out.

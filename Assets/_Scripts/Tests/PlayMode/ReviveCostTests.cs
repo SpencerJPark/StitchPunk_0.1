@@ -76,6 +76,22 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(0, entityManager.GetBuffer<ResourceChangeRequest>(player).Length);
         }
 
+        [Test]
+        public void LivingHuman_WithOneRound_CostsNothingAndLeavesNoRequest()
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            Entity livingHuman = CreateCorpse(UnitType.MaleCitizen);
+            entityManager.SetComponentEnabled<Dead>(livingHuman, false);
+            Entity player = CreatePlayer(livingHuman, 1);
+
+            RunReviverSystem();
+
+            Assert.IsFalse(entityManager.IsComponentEnabled<ReviveRequest>(livingHuman));
+            Assert.AreEqual(0, entityManager.GetBuffer<ResourceChangeRequest>(player).Length);
+            Assert.IsFalse(entityManager.IsComponentEnabled<ResourceShortfall>(player));
+            Assert.IsFalse(entityManager.IsComponentEnabled<OnPlayerReviverEquip>(player));
+        }
+
         private void RunReviverSystem()
         {
             SystemHandle reviverHandle = testWorld.GetOrCreateSystem<PlayerReviverSystem>();
@@ -86,7 +102,7 @@ namespace StitchPunk.Tests.PlayMode
         private Entity CreateCorpse(UnitType unitType)
         {
             EntityManager entityManager = testWorld.EntityManager;
-            Entity corpse = entityManager.CreateEntity(typeof(UnitData), typeof(ReviveRequest));
+            Entity corpse = entityManager.CreateEntity(typeof(UnitData), typeof(ReviveRequest), typeof(Dead));
             entityManager.SetComponentData(corpse, new UnitData { unitType = unitType });
             entityManager.SetComponentEnabled<ReviveRequest>(corpse, false);
             return corpse;
