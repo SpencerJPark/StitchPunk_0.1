@@ -70,6 +70,7 @@ Keep this file current: add a row when you add a request component; delete the r
 | `HealRequest` (bandage, food) | `PlayerBandageSystem`, food use | `HealRequestSystem` (HealthSystemGroup) |
 | `OnOrderPlayerInput` / `OnSquadSelectPlayerInput` (on Player) | `PlayerInputManager` poll (one-frame presses, expired at the top of each poll) | `SquadCommandManager` |
 | `CommandFeedback` (main-thread static bridge, not ECS) | `SquadCommandManager`, `UnitSelectionManager` | `CommandFeedbackToastUI`, `CommandTargetMarkerPresenter` |
+| `OrderMarks` (main-thread static bridge, not ECS) | `UnitSelectionManager` after each right-click order | `OrderMarkPresenter` (ring + word until the units arrive, raider arrow) |
 | `CaravanCargo` buffer on the wagon (the Currency row is the crew purse) | `TravellingCaravanAuthoring`; `CaravanShopSystem` on a trade | `CaravanShopSystem`, `CaravanTheft.MoveAllCargoToPlayer` (queues `ResourceChangeRequest`s on the player ledger) |
 | `CaravanCrewSlot` buffer (on the caravan) + `CaravanCrewMember` (enableable on the unit: enabled = aboard) | `CaravanCrewSystem` only | `CaravanPassengerRideSystem` (hidden passengers ride), `CaravanCrashSystem` and `CaravanYieldSystem` (a wagon never hits or brakes for its own crew), `CaravanDriveSystem` (seat scale) |
 | `CaravanStopZone` + `CaravanStopBay` buffer (`CaravanStopZoneAuthoring`) | Bays' `occupant` is written by `CaravanItinerarySystem` and freed by `CaravanThreatSystem` | `CaravanItinerarySystem` picks destinations from them |
