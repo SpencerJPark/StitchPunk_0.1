@@ -14,6 +14,8 @@ public class InteractPromptPresenter : MonoBehaviour
     private const int PopPoolSize = 6;
     // Clears the store's own name and amount label (SmelterStatusPresenter).
     private const float StoreLabelHeight = 58f;
+    // A person is taller than the things the prompt height was set for.
+    private const float PersonHeadHeight = 16f;
 
     private sealed class Pop
     {
@@ -213,7 +215,7 @@ public class InteractPromptPresenter : MonoBehaviour
             detailLabel.text = CaravanTalkLines.SpeakerName(entityManager.GetComponentData<TravellingCaravan>(talkTarget.caravan).crewKind);
         }
         ShowProgress(false, 0f);
-        return PlaceBoxAbove(position, 0f);
+        return PlaceBoxAbove(position, PersonHeadHeight);
     }
 
     // At a store (OS-D37): both amounts, since what fits in the caravan is the choice being made. The bar is how full the caravan is.

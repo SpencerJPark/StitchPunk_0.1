@@ -47,6 +47,8 @@ public partial struct CaravanTalkSystem : ISystem
             targetLookup = SystemAPI.GetComponentLookup<Target>(true),
             transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
             travellingCaravanLookup = SystemAPI.GetComponentLookup<TravellingCaravan>(true),
+            deadLookup = SystemAPI.GetComponentLookup<Dead>(true),
+            dialogueProviderLookup = SystemAPI.GetComponentLookup<DialogueProvider>(true),
             talkTargetLookup = SystemAPI.GetComponentLookup<PlayerTalkTarget>(false),
         }.Schedule(findHandle);
 
@@ -110,6 +112,8 @@ public partial struct CaravanTalkSystem : ISystem
         [ReadOnly] public ComponentLookup<Target> targetLookup;
         [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
         [ReadOnly] public ComponentLookup<TravellingCaravan> travellingCaravanLookup;
+        [ReadOnly] public ComponentLookup<Dead> deadLookup;
+        [ReadOnly] public ComponentLookup<DialogueProvider> dialogueProviderLookup;
         public ComponentLookup<PlayerTalkTarget> talkTargetLookup;
 
         public void Execute()
@@ -122,9 +126,17 @@ public partial struct CaravanTalkSystem : ISystem
         {
             if (!targetLookup.HasComponent(playerEntity) || !targetLookup.IsComponentEnabled(playerEntity)) return false;
             Entity targetEntity = targetLookup[playerEntity].entity;
-            if (travellingCaravanLookup.HasComponent(targetEntity)) return false;
+            if (travellingCaravanLookup.HasComponent(targetEntity) || IsBystander(targetEntity)) return false;
             if (!transformLookup.TryGetComponent(targetEntity, out LocalTransform targetTransform)) return false;
             return math.distance(transformLookup[playerEntity].Position.xz, targetTransform.Position.xz) < nearestPerson.Value.metres;
+        }
+
+        // Every living citizen is PlayerInteractable, but E does nothing with one who has no dialogue.
+        private bool IsBystander(Entity targetEntity)
+        {
+            bool isAlive = deadLookup.HasComponent(targetEntity) && !deadLookup.IsComponentEnabled(targetEntity);
+            bool hasDialogue = dialogueProviderLookup.HasComponent(targetEntity) && dialogueProviderLookup.IsComponentEnabled(targetEntity);
+            return isAlive && !hasDialogue;
         }
     }
 }

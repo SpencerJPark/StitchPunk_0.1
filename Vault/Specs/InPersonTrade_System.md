@@ -26,7 +26,7 @@ The shop belonged to the wagon: E anywhere along a parked wagon opened a panel w
 | `CaravanShopSystem` | ends a conversation 5 m from the *person* (crew wander off from the wagon) or when they die; clears the speaker |
 | `CaravanShopUI`, `CaravanTalkLines` | the pages, and placeholder words |
 
-**The nearer thing wins E.** A node or a body nearer than the person keeps the press, and the prompt follows the same choice. The wagon is the exception: it is reached from anywhere along its side, so it would always count as nearer.
+**The nearer thing wins E.** A node or a body nearer than the person keeps the press, and the prompt follows the same choice. The wagon is the exception: it is reached from anywhere along its side, so it would always count as nearer. So is a living bystander: every citizen is `PlayerInteractable`, but E does nothing with one who has no dialogue.
 
 ## 4. To check in play
 

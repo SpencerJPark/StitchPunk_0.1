@@ -74,6 +74,21 @@ namespace StitchPunk.Tests.PlayMode
             Assert.IsFalse(entityManager.IsComponentEnabled<CaravanShopOpen>(wagon));
         }
 
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        public void SomeoneNearerThanTheTrader_KeepsThePressOnlyWhenDead(bool isDead, bool talks)
+        {
+            Entity bystander = CreateAt(new float3(-1f, 0f, 0f));
+            entityManager.AddComponent<Dead>(bystander);
+            entityManager.SetComponentEnabled<Dead>(bystander, isDead);
+            entityManager.SetComponentData(player, new Target { entity = bystander });
+            entityManager.SetComponentEnabled<Target>(player, true);
+
+            UpdateTalkSystem();
+
+            Assert.AreEqual(talks, entityManager.IsComponentEnabled<CaravanShopOpen>(wagon));
+        }
+
         [Test]
         public void Conversation_LastsWhileThePersonIsNear_AndForgetsThemWhenItEnds()
         {

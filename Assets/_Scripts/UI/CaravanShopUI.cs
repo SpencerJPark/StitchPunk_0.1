@@ -36,7 +36,6 @@ public class CaravanShopUI : MonoBehaviour
     private bool isConversation;
     private bool isShowingGoods;
     private string spokenLine;
-    private string lastPressedButtonName;
 
     private void OnEnable()
     {
@@ -111,7 +110,6 @@ public class CaravanShopUI : MonoBehaviour
     {
         isConversation = entityManager.GetComponentData<CaravanShopOpen>(shownWagon).speaker != Entity.Null;
         isShowingGoods = !isConversation;
-        lastPressedButtonName = null;
         lastRenderedSignature = 0u;
         TravellingCaravan wagon = entityManager.GetComponentData<TravellingCaravan>(shownWagon);
         spokenLine = worldClockQuery.TryGetSingleton(out WorldClock worldClock)
@@ -124,14 +122,12 @@ public class CaravanShopUI : MonoBehaviour
     private void ShowAnswers()
     {
         isShowingGoods = false;
-        lastPressedButtonName = null;
         lastRenderedSignature = 0u;
     }
 
     private void ShowGoods()
     {
         isShowingGoods = true;
-        lastPressedButtonName = null;
         lastRenderedSignature = 0u;
         spokenLine = CaravanTalkLines.AskedForGoods(HasGoodsToSell(queryWorld.EntityManager));
     }
@@ -242,13 +238,14 @@ public class CaravanShopUI : MonoBehaviour
         speechLabel.text = spokenLine;
         leaveButton.text = !isConversation ? "Leave" : isShowingGoods ? "Back" : "Goodbye";
 
+        string focusedButtonName = (panelRoot.focusController?.focusedElement as Button)?.name;
         goodsList.Clear();
         answerList.Clear();
         if (!isShowingGoods)
         {
             if (tradesNow) answerList.Add(MakeAnswerButton("Let's trade.", ShowGoods));
             answerList.Add(MakeAnswerButton("When are you moving on?", AskWhenTheyLeave));
-            FocusAfterRebuild(answerList);
+            FocusAfterRebuild(answerList, focusedButtonName);
             return;
         }
 
@@ -272,14 +269,14 @@ public class CaravanShopUI : MonoBehaviour
             ? "You have " + playerCurrency + " Currency · the trader has " + crewPurse
             : "They are not here to trade. Their purse holds " + crewPurse + " Currency.";
 
-        FocusAfterRebuild(goodsList);
+        FocusAfterRebuild(goodsList, focusedButtonName);
     }
 
-    // Keyboard and gamepad navigation need something focused: the button just pressed, so selling ten is ten presses in
+    // Keyboard and gamepad navigation need something focused: the same button as before, so selling ten is ten presses in
     // one place, or the first usable one.
-    private void FocusAfterRebuild(VisualElement rebuiltList)
+    private void FocusAfterRebuild(VisualElement rebuiltList, string focusedButtonName)
     {
-        Button buttonToFocus = string.IsNullOrEmpty(lastPressedButtonName) ? null : rebuiltList.Q<Button>(lastPressedButtonName);
+        Button buttonToFocus = string.IsNullOrEmpty(focusedButtonName) ? null : rebuiltList.Q<Button>(focusedButtonName);
         if (buttonToFocus == null || !buttonToFocus.enabledSelf)
             buttonToFocus = rebuiltList.Query<Button>().Where(button => button.enabledSelf).First();
         (buttonToFocus != null ? buttonToFocus : leaveButton).Focus();
@@ -287,11 +284,7 @@ public class CaravanShopUI : MonoBehaviour
 
     private Button MakeAnswerButton(string text, System.Action handler)
     {
-        Button answerButton = MakeButton(text, 38f, () =>
-        {
-            lastPressedButtonName = text;
-            handler();
-        });
+        Button answerButton = MakeButton(text, 38f, handler);
         answerButton.name = text;
         answerButton.style.unityTextAlign = TextAnchor.MiddleLeft;
         return answerButton;
@@ -343,13 +336,8 @@ public class CaravanShopUI : MonoBehaviour
 
     private Button MakeGoodsButton(string text, CaravanShopRequestKind kind, ResourceType resourceType)
     {
-        string buttonName = kind + " " + resourceType;
-        Button button = MakeButton(text, 34f, () =>
-        {
-            lastPressedButtonName = buttonName;
-            Request(kind, resourceType, 1);
-        });
-        button.name = buttonName;
+        Button button = MakeButton(text, 34f, () => Request(kind, resourceType, 1));
+        button.name = kind + " " + resourceType;
         // Goods rows line up in columns whatever the length of the name beside them.
         button.style.flexGrow = 0f;
         button.style.width = 130f;
