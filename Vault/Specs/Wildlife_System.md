@@ -36,6 +36,7 @@ Wolves and the bear rear back for half a second before a bite. Stepping back mak
 ## Not done
 
 - Sounds and loot.
+- A drawn head-down frame. Grazing tips the whole card, so a deer's front hooves dip into the ground and its hind ones lift.
 - Animals do not walk round obstacles: a blocked one turns and tries another way.
 - Wolves and bears ignore raiders and rival zombies.
 - Deer and rabbits outrun wolves, so in the open a hunt ends in an escape.
@@ -46,3 +47,9 @@ Flocks, the deer herd, rabbits, squirrels (also with the tree felled), wolves by
 A player who stands still loses 2 of 6 health about every 2.8 seconds to a pack. Two following zombies take a bear from 200 to 48 health before they fall.
 
 Not played: dodging a bite by stepping back, three zombies keeping wolves off, a wolf making a kill (tests cover the first two).
+
+### The drawn art (2026-12-15, `Captures/WildlifeArt_2026-12-15`)
+
+All six animals standing and in both steps, flying birds, dead animals, a fleeing herd, a flock taking off, and wolf and bear attacks in OpenWorldSlice.
+27 animals share one mesh, one material and one archetype: 15 draws over all passes, shadows included, and one set-pass call.
+The bite distances still fit: the muzzle stops short of the player in the wind-up and overlaps them as the bite lands.

@@ -1,0 +1,762 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 571debd1ffe39b34aafc4f2fc0d473bf, type: 3}
+  m_Name: Wildlife_Cutout
+  m_EditorClassIdentifier: DotsAnimationToolkit.Editor::DotsAnimationToolkit.Editor.CutoutAsset
+  flipbook: {fileID: 11400000, guid: 0a1e8599f88b1d640a51bac96a4a73d0, type: 2}
+  pixelsPerUnit: 384
+  outlinePixels: []
+  originPixels: {x: 0, y: 0}
+  artPositionWorld: {x: 0, y: 0}
+  innerEdges: []
+  facing: 0
+  normalMode: 0
+  roundness: 0.5
+  fitVertexBudget: 8
+  fitPaddingPixels: 2
+  referenceImage: {fileID: 0}
+  referenceRectWorld:
+    serializedVersion: 2
+    x: -0.5
+    y: 0
+    width: 1
+    height: 1
+  referenceOpacity: 0.6
+  outputMesh: {fileID: 0}
+  outputPath: 
+  sourceRectPixels:
+    x: 0
+    y: 0
+    width: 0
+    height: 0
+  rotationDegrees: 0
+  sheetFrameCells: []
+  jointPixels: []
+  arrayMode: 1
+  cuts:
+  - stableId: daa094aa1d9e495d8af32230af8fd2e7
+    name: Body
+    sliceName: Bird Stand
+    kind: 0
+    outlinePixels:
+    - {x: 234, y: 0}
+    - {x: 310, y: 0}
+    - {x: 308, y: 19}
+    - {x: 284, y: 21}
+    - {x: 284, y: 53}
+    - {x: 314, y: 64}
+    - {x: 337, y: 83}
+    - {x: 353, y: 113}
+    - {x: 360, y: 160}
+    - {x: 390, y: 168}
+    - {x: 390, y: 181}
+    - {x: 353, y: 194}
+    - {x: 331, y: 210}
+    - {x: 295, y: 208}
+    - {x: 277, y: 200}
+    - {x: 247, y: 172}
+    - {x: 173, y: 122}
+    - {x: 122, y: 106}
+    - {x: 99, y: 90}
+    - {x: 98, y: 71}
+    - {x: 108, y: 64}
+    - {x: 189, y: 67}
+    - {x: 206, y: 57}
+    - {x: 236, y: 52}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 816af7af617748eea5558b5800e29f70
+    name: Body
+    sliceName: Bird StepA
+    kind: 0
+    outlinePixels:
+    - {x: 203, y: 0}
+    - {x: 250, y: 0}
+    - {x: 250, y: 41}
+    - {x: 281, y: 41}
+    - {x: 289, y: 0}
+    - {x: 337, y: 0}
+    - {x: 335, y: 19}
+    - {x: 308, y: 23}
+    - {x: 307, y: 57}
+    - {x: 347, y: 82}
+    - {x: 364, y: 112}
+    - {x: 373, y: 152}
+    - {x: 404, y: 157}
+    - {x: 405, y: 169}
+    - {x: 347, y: 205}
+    - {x: 310, y: 205}
+    - {x: 183, y: 132}
+    - {x: 109, y: 111}
+    - {x: 103, y: 90}
+    - {x: 112, y: 81}
+    - {x: 190, y: 79}
+    - {x: 213, y: 64}
+    - {x: 213, y: 32}
+    - {x: 201, y: 27}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: d11125234db6421485f61c8b57dc1be3
+    name: Body
+    sliceName: Bird StepB
+    kind: 0
+    outlinePixels:
+    - {x: 228, y: 0}
+    - {x: 305, y: 0}
+    - {x: 303, y: 19}
+    - {x: 278, y: 19}
+    - {x: 276, y: 54}
+    - {x: 305, y: 63}
+    - {x: 334, y: 88}
+    - {x: 348, y: 118}
+    - {x: 352, y: 166}
+    - {x: 382, y: 176}
+    - {x: 382, y: 188}
+    - {x: 342, y: 200}
+    - {x: 321, y: 214}
+    - {x: 286, y: 211}
+    - {x: 168, y: 117}
+    - {x: 128, y: 103}
+    - {x: 97, y: 82}
+    - {x: 95, y: 64}
+    - {x: 104, y: 56}
+    - {x: 191, y: 61}
+    - {x: 239, y: 50}
+    - {x: 239, y: 19}
+    - {x: 229, y: 18}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: bc8c8211f9b94fe59d49ba3e8030d766
+    name: Body
+    sliceName: Bird WingsUp
+    kind: 0
+    outlinePixels:
+    - {x: 262, y: 138}
+    - {x: 334, y: 151}
+    - {x: 381, y: 182}
+    - {x: 414, y: 191}
+    - {x: 412, y: 201}
+    - {x: 357, y: 233}
+    - {x: 313, y: 237}
+    - {x: 309, y: 308}
+    - {x: 279, y: 368}
+    - {x: 279, y: 384}
+    - {x: 247, y: 384}
+    - {x: 241, y: 336}
+    - {x: 210, y: 336}
+    - {x: 180, y: 358}
+    - {x: 165, y: 353}
+    - {x: 174, y: 297}
+    - {x: 199, y: 239}
+    - {x: 199, y: 206}
+    - {x: 151, y: 199}
+    - {x: 82, y: 210}
+    - {x: 74, y: 200}
+    - {x: 78, y: 160}
+    - {x: 88, y: 152}
+    - {x: 186, y: 156}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 493b7a43cbeb42dc8e93baa21e4addaf
+    name: Body
+    sliceName: Bird WingsDown
+    kind: 0
+    outlinePixels:
+    - {x: 184, y: 20}
+    - {x: 205, y: 23}
+    - {x: 228, y: 43}
+    - {x: 251, y: 48}
+    - {x: 270, y: 66}
+    - {x: 291, y: 98}
+    - {x: 304, y: 143}
+    - {x: 357, y: 161}
+    - {x: 383, y: 183}
+    - {x: 413, y: 189}
+    - {x: 414, y: 199}
+    - {x: 377, y: 215}
+    - {x: 361, y: 231}
+    - {x: 340, y: 237}
+    - {x: 304, y: 234}
+    - {x: 268, y: 217}
+    - {x: 212, y: 211}
+    - {x: 183, y: 199}
+    - {x: 99, y: 210}
+    - {x: 77, y: 207}
+    - {x: 77, y: 164}
+    - {x: 85, y: 153}
+    - {x: 180, y: 156}
+    - {x: 176, y: 34}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 48a3ea0f65b0434d87ba5a887c64a73a
+    name: Body
+    sliceName: Rabbit Stand
+    kind: 0
+    outlinePixels:
+    - {x: 146, y: 0}
+    - {x: 384, y: 0}
+    - {x: 384, y: 31}
+    - {x: 365, y: 54}
+    - {x: 360, y: 118}
+    - {x: 428, y: 142}
+    - {x: 443, y: 156}
+    - {x: 447, y: 178}
+    - {x: 411, y: 227}
+    - {x: 368, y: 249}
+    - {x: 364, y: 325}
+    - {x: 347, y: 357}
+    - {x: 290, y: 355}
+    - {x: 273, y: 335}
+    - {x: 277, y: 286}
+    - {x: 297, y: 242}
+    - {x: 291, y: 171}
+    - {x: 173, y: 172}
+    - {x: 137, y: 151}
+    - {x: 116, y: 122}
+    - {x: 79, y: 108}
+    - {x: 83, y: 62}
+    - {x: 121, y: 50}
+    - {x: 146, y: 16}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 1efcbac029cd42ebb98dca0d0bf59c68
+    name: Body
+    sliceName: Rabbit StepA
+    kind: 0
+    outlinePixels:
+    - {x: 37, y: 0}
+    - {x: 111, y: 0}
+    - {x: 111, y: 16}
+    - {x: 182, y: 57}
+    - {x: 325, y: 56}
+    - {x: 426, y: 0}
+    - {x: 446, y: 72}
+    - {x: 415, y: 90}
+    - {x: 415, y: 121}
+    - {x: 452, y: 135}
+    - {x: 469, y: 157}
+    - {x: 439, y: 216}
+    - {x: 439, y: 248}
+    - {x: 465, y: 281}
+    - {x: 467, y: 314}
+    - {x: 440, y: 321}
+    - {x: 428, y: 346}
+    - {x: 394, y: 337}
+    - {x: 361, y: 293}
+    - {x: 313, y: 171}
+    - {x: 82, y: 167}
+    - {x: 74, y: 135}
+    - {x: 87, y: 79}
+    - {x: 32, y: 51}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: b6c72c8dec6842b49b55670f2bc95ce4
+    name: Body
+    sliceName: Rabbit StepB
+    kind: 0
+    outlinePixels:
+    - {x: 250, y: 0}
+    - {x: 370, y: 0}
+    - {x: 366, y: 41}
+    - {x: 343, y: 49}
+    - {x: 359, y: 128}
+    - {x: 418, y: 148}
+    - {x: 446, y: 177}
+    - {x: 432, y: 215}
+    - {x: 390, y: 250}
+    - {x: 398, y: 351}
+    - {x: 361, y: 360}
+    - {x: 356, y: 384}
+    - {x: 331, y: 384}
+    - {x: 331, y: 368}
+    - {x: 313, y: 345}
+    - {x: 306, y: 239}
+    - {x: 293, y: 202}
+    - {x: 195, y: 203}
+    - {x: 163, y: 184}
+    - {x: 141, y: 155}
+    - {x: 112, y: 153}
+    - {x: 97, y: 134}
+    - {x: 110, y: 88}
+    - {x: 247, y: 38}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 345c6cff7df7448ca6622564dd1830f6
+    name: Body
+    sliceName: Squirrel Stand
+    kind: 0
+    outlinePixels:
+    - {x: 183, y: 0}
+    - {x: 341, y: 0}
+    - {x: 344, y: 29}
+    - {x: 321, y: 45}
+    - {x: 324, y: 98}
+    - {x: 367, y: 118}
+    - {x: 378, y: 170}
+    - {x: 403, y: 186}
+    - {x: 410, y: 210}
+    - {x: 336, y: 275}
+    - {x: 306, y: 332}
+    - {x: 269, y: 316}
+    - {x: 261, y: 290}
+    - {x: 230, y: 290}
+    - {x: 227, y: 314}
+    - {x: 207, y: 337}
+    - {x: 176, y: 351}
+    - {x: 143, y: 349}
+    - {x: 89, y: 322}
+    - {x: 48, y: 260}
+    - {x: 39, y: 175}
+    - {x: 53, y: 120}
+    - {x: 107, y: 60}
+    - {x: 180, y: 34}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 7990e74423374366acd4630f9da112b0
+    name: Body
+    sliceName: Squirrel StepA
+    kind: 0
+    outlinePixels:
+    - {x: 79, y: 0}
+    - {x: 141, y: 0}
+    - {x: 141, y: 16}
+    - {x: 238, y: 61}
+    - {x: 322, y: 63}
+    - {x: 352, y: 36}
+    - {x: 409, y: 23}
+    - {x: 419, y: 33}
+    - {x: 421, y: 89}
+    - {x: 450, y: 101}
+    - {x: 461, y: 127}
+    - {x: 396, y: 199}
+    - {x: 388, y: 237}
+    - {x: 369, y: 261}
+    - {x: 328, y: 242}
+    - {x: 322, y: 193}
+    - {x: 306, y: 167}
+    - {x: 200, y: 168}
+    - {x: 76, y: 226}
+    - {x: 0, y: 215}
+    - {x: 0, y: 151}
+    - {x: 123, y: 104}
+    - {x: 123, y: 73}
+    - {x: 85, y: 53}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: f78cf489f49d4c87885efab55ba7cde1
+    name: Body
+    sliceName: Squirrel StepB
+    kind: 0
+    outlinePixels:
+    - {x: 265, y: 0}
+    - {x: 359, y: 0}
+    - {x: 358, y: 30}
+    - {x: 336, y: 45}
+    - {x: 354, y: 111}
+    - {x: 430, y: 129}
+    - {x: 453, y: 165}
+    - {x: 380, y: 231}
+    - {x: 351, y: 289}
+    - {x: 309, y: 267}
+    - {x: 294, y: 190}
+    - {x: 161, y: 185}
+    - {x: 157, y: 225}
+    - {x: 177, y: 250}
+    - {x: 171, y: 290}
+    - {x: 141, y: 304}
+    - {x: 95, y: 298}
+    - {x: 56, y: 243}
+    - {x: 71, y: 159}
+    - {x: 113, y: 114}
+    - {x: 161, y: 92}
+    - {x: 182, y: 62}
+    - {x: 230, y: 57}
+    - {x: 263, y: 38}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 797d0e15cc64438f9d6c5bc53a1d2e5c
+    name: Body
+    sliceName: Deer Stand
+    kind: 0
+    outlinePixels:
+    - {x: 132, y: 0}
+    - {x: 194, y: 0}
+    - {x: 172, y: 71}
+    - {x: 172, y: 103}
+    - {x: 191, y: 132}
+    - {x: 297, y: 128}
+    - {x: 307, y: 0}
+    - {x: 363, y: 0}
+    - {x: 349, y: 124}
+    - {x: 370, y: 230}
+    - {x: 414, y: 232}
+    - {x: 427, y: 246}
+    - {x: 374, y: 303}
+    - {x: 383, y: 352}
+    - {x: 372, y: 384}
+    - {x: 296, y: 348}
+    - {x: 285, y: 298}
+    - {x: 308, y: 272}
+    - {x: 308, y: 239}
+    - {x: 295, y: 222}
+    - {x: 175, y: 222}
+    - {x: 114, y: 206}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: a27896801e45484486d982137ac9b7c3
+    name: Body
+    sliceName: Deer StepA
+    kind: 0
+    outlinePixels:
+    - {x: 395, y: 17}
+    - {x: 441, y: 58}
+    - {x: 378, y: 118}
+    - {x: 363, y: 153}
+    - {x: 366, y: 204}
+    - {x: 430, y: 219}
+    - {x: 437, y: 241}
+    - {x: 394, y: 289}
+    - {x: 406, y: 329}
+    - {x: 397, y: 360}
+    - {x: 341, y: 363}
+    - {x: 321, y: 348}
+    - {x: 320, y: 314}
+    - {x: 304, y: 311}
+    - {x: 312, y: 249}
+    - {x: 295, y: 222}
+    - {x: 113, y: 222}
+    - {x: 112, y: 180}
+    - {x: 80, y: 153}
+    - {x: 48, y: 52}
+    - {x: 91, y: 18}
+    - {x: 127, y: 107}
+    - {x: 180, y: 134}
+    - {x: 316, y: 128}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 8021b915df364e7bb989735d0e0789e4
+    name: Body
+    sliceName: Deer StepB
+    kind: 0
+    outlinePixels:
+    - {x: 195, y: 0}
+    - {x: 301, y: 0}
+    - {x: 320, y: 81}
+    - {x: 363, y: 183}
+    - {x: 371, y: 237}
+    - {x: 408, y: 239}
+    - {x: 420, y: 249}
+    - {x: 420, y: 269}
+    - {x: 365, y: 309}
+    - {x: 372, y: 357}
+    - {x: 360, y: 362}
+    - {x: 360, y: 384}
+    - {x: 302, y: 384}
+    - {x: 299, y: 354}
+    - {x: 286, y: 351}
+    - {x: 277, y: 298}
+    - {x: 308, y: 271}
+    - {x: 308, y: 239}
+    - {x: 295, y: 222}
+    - {x: 112, y: 213}
+    - {x: 115, y: 185}
+    - {x: 134, y: 151}
+    - {x: 131, y: 88}
+    - {x: 195, y: 16}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 32dbed04e90d4ac3958789eca61c17f0
+    name: Body
+    sliceName: Wolf Stand
+    kind: 0
+    outlinePixels:
+    - {x: 111, y: 0}
+    - {x: 209, y: 0}
+    - {x: 207, y: 30}
+    - {x: 168, y: 72}
+    - {x: 168, y: 103}
+    - {x: 205, y: 139}
+    - {x: 296, y: 119}
+    - {x: 313, y: 0}
+    - {x: 399, y: 0}
+    - {x: 362, y: 74}
+    - {x: 370, y: 143}
+    - {x: 396, y: 205}
+    - {x: 480, y: 233}
+    - {x: 492, y: 263}
+    - {x: 432, y: 292}
+    - {x: 378, y: 354}
+    - {x: 352, y: 349}
+    - {x: 352, y: 301}
+    - {x: 298, y: 244}
+    - {x: 166, y: 237}
+    - {x: 88, y: 212}
+    - {x: 50, y: 164}
+    - {x: 42, y: 108}
+    - {x: 92, y: 88}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 2770049777714b2589e50c7c27eb7ba5
+    name: Body
+    sliceName: Wolf StepA
+    kind: 0
+    outlinePixels:
+    - {x: 57, y: 0}
+    - {x: 119, y: 0}
+    - {x: 131, y: 98}
+    - {x: 205, y: 139}
+    - {x: 316, y: 116}
+    - {x: 372, y: 0}
+    - {x: 419, y: 0}
+    - {x: 458, y: 49}
+    - {x: 386, y: 110}
+    - {x: 381, y: 163}
+    - {x: 426, y: 209}
+    - {x: 512, y: 223}
+    - {x: 512, y: 254}
+    - {x: 450, y: 280}
+    - {x: 400, y: 348}
+    - {x: 373, y: 345}
+    - {x: 371, y: 299}
+    - {x: 341, y: 262}
+    - {x: 287, y: 240}
+    - {x: 34, y: 243}
+    - {x: 21, y: 206}
+    - {x: 94, y: 179}
+    - {x: 86, y: 132}
+    - {x: 27, y: 50}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 3ed19847e282423ba6535d41c7b16075
+    name: Body
+    sliceName: Wolf StepB
+    kind: 0
+    outlinePixels:
+    - {x: 192, y: 0}
+    - {x: 351, y: 0}
+    - {x: 350, y: 29}
+    - {x: 334, y: 37}
+    - {x: 334, y: 85}
+    - {x: 381, y: 160}
+    - {x: 392, y: 213}
+    - {x: 481, y: 253}
+    - {x: 486, y: 277}
+    - {x: 423, y: 304}
+    - {x: 377, y: 362}
+    - {x: 341, y: 356}
+    - {x: 342, y: 306}
+    - {x: 319, y: 255}
+    - {x: 275, y: 238}
+    - {x: 92, y: 223}
+    - {x: 28, y: 167}
+    - {x: 23, y: 128}
+    - {x: 53, y: 118}
+    - {x: 69, y: 131}
+    - {x: 101, y: 131}
+    - {x: 103, y: 90}
+    - {x: 170, y: 18}
+    - {x: 192, y: 16}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: d6913a2e83c14920b748e68431f55b7f
+    name: Body
+    sliceName: Bear Stand
+    kind: 0
+    outlinePixels:
+    - {x: 85, y: 0}
+    - {x: 207, y: 0}
+    - {x: 210, y: 40}
+    - {x: 189, y: 56}
+    - {x: 189, y: 87}
+    - {x: 276, y: 87}
+    - {x: 308, y: 0}
+    - {x: 420, y: 0}
+    - {x: 421, y: 46}
+    - {x: 387, y: 70}
+    - {x: 398, y: 177}
+    - {x: 478, y: 215}
+    - {x: 489, y: 231}
+    - {x: 486, y: 258}
+    - {x: 455, y: 271}
+    - {x: 398, y: 341}
+    - {x: 352, y: 334}
+    - {x: 340, y: 307}
+    - {x: 289, y: 304}
+    - {x: 236, y: 277}
+    - {x: 110, y: 261}
+    - {x: 54, y: 191}
+    - {x: 70, y: 156}
+    - {x: 62, y: 89}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 951d74de71cf47a3895b22b704db26f2
+    name: Body
+    sliceName: Bear StepA
+    kind: 0
+    outlinePixels:
+    - {x: 62, y: 0}
+    - {x: 145, y: 0}
+    - {x: 146, y: 82}
+    - {x: 275, y: 89}
+    - {x: 306, y: 89}
+    - {x: 350, y: 0}
+    - {x: 465, y: 0}
+    - {x: 455, y: 61}
+    - {x: 399, y: 103}
+    - {x: 399, y: 167}
+    - {x: 446, y: 194}
+    - {x: 512, y: 212}
+    - {x: 512, y: 245}
+    - {x: 466, y: 261}
+    - {x: 414, y: 333}
+    - {x: 371, y: 329}
+    - {x: 356, y: 307}
+    - {x: 289, y: 304}
+    - {x: 228, y: 275}
+    - {x: 110, y: 261}
+    - {x: 54, y: 191}
+    - {x: 57, y: 140}
+    - {x: 39, y: 38}
+    - {x: 62, y: 16}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  - stableId: 17cb62a615404668b89e50f04ff852b4
+    name: Body
+    sliceName: Bear StepB
+    kind: 0
+    outlinePixels:
+    - {x: 151, y: 0}
+    - {x: 243, y: 0}
+    - {x: 243, y: 16}
+    - {x: 274, y: 16}
+    - {x: 274, y: 0}
+    - {x: 374, y: 0}
+    - {x: 364, y: 86}
+    - {x: 397, y: 121}
+    - {x: 396, y: 185}
+    - {x: 472, y: 225}
+    - {x: 482, y: 268}
+    - {x: 447, y: 283}
+    - {x: 401, y: 342}
+    - {x: 376, y: 349}
+    - {x: 339, y: 337}
+    - {x: 332, y: 307}
+    - {x: 99, y: 253}
+    - {x: 58, y: 202}
+    - {x: 54, y: 175}
+    - {x: 68, y: 166}
+    - {x: 83, y: 90}
+    - {x: 126, y: 26}
+    - {x: 151, y: 16}
+    innerEdges: []
+    extraShapes: []
+    pivotPixels: {x: 256, y: 0}
+    vertexBudget: 24
+    isFoundByIslandFinder: 0
+    outputMesh: {fileID: 0}
+    outputPath: 
+  generatedSliceNames: []

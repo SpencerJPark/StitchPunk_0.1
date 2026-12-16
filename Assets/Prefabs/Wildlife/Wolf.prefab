@@ -56,10 +56,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3112461957717461664}
-  - component: {fileID: 4104587256157831649}
-  - component: {fileID: 549709524690946166}
   - component: {fileID: 2208213171052436126}
   - component: {fileID: 4267405422037221460}
+  - component: {fileID: 5275307344239029153}
   m_Layer: 0
   m_Name: WolfCard
   m_TagString: Untagged
@@ -82,63 +81,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4311122868676936823}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &4104587256157831649
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1563153070675910417}
-  m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
---- !u!23 &549709524690946166
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1563153070675910417}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 0d8bfbe2f5f25e6e885d2633754e1166, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 1
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!114 &2208213171052436126
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -163,5 +105,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bf4fbe74f0325f64862478523a94b32f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StitchPunk.Authoring::AnimalCardAuthoring
-  sizeMetres: {x: 1.9, y: 1.425}
-  use: 0
+  animalName: Wolf
+  heightMetres: 1.425
+  standingHeightMetres: 1.3136718
+--- !u!114 &5275307344239029153
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1563153070675910417}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a0fd6888e344061a3ab775b0134959d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DotsAnimationToolkit.Authoring::DotsAnimationToolkit.Authoring.ShapeSetRendererAuthoring
+  shapeSet: {fileID: 11400000, guid: a86af0b036167524cb9f65720f564a73, type: 2}
+  shapeName: Wolf Stand
+  sliceOffset: 0
+  ownColours: 1
+  baseColour: {r: 0.45882353, g: 0.4745098, b: 0.5058824, a: 1}
+  secondColour: {r: 0.29803923, g: 0.30980393, b: 0.34901962, a: 1}
+  thirdColour: {r: 0.7921569, g: 0.7921569, b: 0.7764706, a: 1}
+  castShadows: 1
+  receiveShadows: 1
+  partBones: []
+  partReach: 0.5
+  partFramesFromCode: 0

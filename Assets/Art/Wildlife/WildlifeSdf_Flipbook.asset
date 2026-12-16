@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4fffedabc3fb463486f5fc5c3cfed67d, type: 3}
+  m_Name: WildlifeSdf_Flipbook
+  m_EditorClassIdentifier: DotsAnimationToolkit.Authoring::DotsAnimationToolkit.Authoring.FlipbookAsset
+  texture: {fileID: 18700000, guid: 6f6f9e38f76533b43aff1c7ea5e9b2eb, type: 3}
+  layerSize: {x: 512, y: 384}
+  importSettingsSource: {fileID: 0}
+  filterMode: 0
+  wrapMode: 1
+  generateMips: 1
+  linear: 0
+  frames:
+  - name: Bird Stand
+    index: 0
+    source: {fileID: 0}
+  - name: Bird StepA
+    index: 1
+    source: {fileID: 0}
+  - name: Bird StepB
+    index: 2
+    source: {fileID: 0}
+  - name: Bird WingsUp
+    index: 3
+    source: {fileID: 0}
+  - name: Bird WingsDown
+    index: 4
+    source: {fileID: 0}
+  - name: Rabbit Stand
+    index: 5
+    source: {fileID: 0}
+  - name: Rabbit StepA
+    index: 6
+    source: {fileID: 0}
+  - name: Rabbit StepB
+    index: 7
+    source: {fileID: 0}
+  - name: Squirrel Stand
+    index: 8
+    source: {fileID: 0}
+  - name: Squirrel StepA
+    index: 9
+    source: {fileID: 0}
+  - name: Squirrel StepB
+    index: 10
+    source: {fileID: 0}
+  - name: Deer Stand
+    index: 11
+    source: {fileID: 0}
+  - name: Deer StepA
+    index: 12
+    source: {fileID: 0}
+  - name: Deer StepB
+    index: 13
+    source: {fileID: 0}
+  - name: Wolf Stand
+    index: 14
+    source: {fileID: 0}
+  - name: Wolf StepA
+    index: 15
+    source: {fileID: 0}
+  - name: Wolf StepB
+    index: 16
+    source: {fileID: 0}
+  - name: Bear Stand
+    index: 17
+    source: {fileID: 0}
+  - name: Bear StepA
+    index: 18
+    source: {fileID: 0}
+  - name: Bear StepB
+    index: 19
+    source: {fileID: 0}
+  outputPath: 
+  readMode: 1
+  drawingsPerLook: 1
+  statesPerLook: 1
+  drawingNames: []

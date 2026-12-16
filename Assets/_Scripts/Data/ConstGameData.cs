@@ -886,6 +886,8 @@ public static class ConstGameData
         public const float WALK_TILT_RADIANS = 0.05f;
         public const float FLAPS_PER_SECOND = 5.5f;
         public const float FLAP_BOB_METRES = 0.06f;
+        public const float LUNGING_FEET_REACH = 0.46f;       // how far the lowest feet stand from the middle of the card, as a share of its height
+        public const float CROUCHED_FEET_REACH = 0.22f;
         // Which step frame a hop shows, by how high in the hop it is (0 = on the ground, 1 = the top). Half the time each, and a quarter each for the walk.
         public const float RUN_STRETCHED_ABOVE_01 = 0.707f;
         public const float WALK_STRETCHED_ABOVE_01 = 0.924f;

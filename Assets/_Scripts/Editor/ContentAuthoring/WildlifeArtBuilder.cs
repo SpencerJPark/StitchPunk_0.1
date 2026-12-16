@@ -161,9 +161,10 @@ public static class WildlifeArtBuilder
             if (placeholderFilter != null) Object.DestroyImmediate(placeholderFilter);
 
             ShapeSetRendererAuthoring shapeRenderer = card.GetComponent<ShapeSetRendererAuthoring>();
-            if (shapeRenderer == null)
+            if (shapeRenderer == null) shapeRenderer = card.gameObject.AddComponent<ShapeSetRendererAuthoring>();
+            // Not a check for the component: RequireComponent adds an empty one.
+            if (shapeRenderer.shapeSet == null)
             {
-                shapeRenderer = card.gameObject.AddComponent<ShapeSetRendererAuthoring>();
                 shapeRenderer.ownColours = true;
                 shapeRenderer.baseColour = animal.baseColour;
                 shapeRenderer.secondColour = animal.secondColour;

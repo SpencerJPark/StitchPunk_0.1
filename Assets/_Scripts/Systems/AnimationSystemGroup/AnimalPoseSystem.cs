@@ -88,6 +88,7 @@ public partial struct PoseAnimalCardJob : IJobEntity
             shapeIndex = card.stepBShapeIndex;
             stretch = new float2(1.12f, 0.82f);
             tilt = ConstGameData.Wildlife.RUN_TILT_RADIANS;
+            offset.y += math.sin(tilt) * ConstGameData.Wildlife.CROUCHED_FEET_REACH * card.heightMetres;
         }
         else if (animal.activity == AnimalActivity.Recovering)
         {
@@ -96,6 +97,8 @@ public partial struct PoseAnimalCardJob : IJobEntity
             if (lunge > 0f) shapeIndex = card.stepAShapeIndex;
             offset.x += card.facing * lunge * 0.6f;
             tilt = -lunge * 0.3f;
+            // The card tips about its middle, which would push the outstretched front feet into the ground.
+            offset.y += -math.sin(tilt) * ConstGameData.Wildlife.LUNGING_FEET_REACH * card.heightMetres;
         }
         else if (animal.speedNow > 0.1f)
         {
