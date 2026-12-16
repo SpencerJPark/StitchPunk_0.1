@@ -233,6 +233,11 @@ public static class ConstGameData
         public const int RAIDS_PER_EXTRA_RAIDER = 2;
         public const int MOST_RAIDERS_PER_WAVE = 12;
 
+        // RivalStationPayoffSystem (OpenWorldSlice OS-D19): scrap from the wreck itself, on top of the rival's unspent budget
+        public const int RIVAL_WRECK_SCRAP = 24;
+        public const int RIVAL_LOOT_SCRAP_PER_PILE = 6;
+        public const float RIVAL_LOOT_RING_METRES = 4.5f; // outside the ruin, so every pile can be reached
+
         // RivalSummonSystem
         public const float RIVAL_ZOMBIE_SPACING_METRES = 1.2f; // a row across the spawn point so they do not stack
 

@@ -172,6 +172,33 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         [Test]
+        public void DestroyedStation_DropsItsScrapAsPilesOnce()
+        {
+            EntityManager entityManager = testWorld.EntityManager;
+            Entity pilePrefab = entityManager.CreateEntity(typeof(Prefab), typeof(LocalTransform), typeof(ResourceNode));
+            entityManager.SetComponentData(pilePrefab, LocalTransform.Identity);
+            entityManager.AddComponentData(entityManager.CreateEntity(), new GatheringPrefabs { salvagePilePrefab = pilePrefab });
+            Tick(3);
+
+            using EntityQuery pileQuery = entityManager.CreateEntityQuery(typeof(ResourceNode), typeof(LocalTransform));
+            using NativeArray<ResourceNode> piles = pileQuery.ToComponentDataArray<ResourceNode>(Allocator.Temp);
+            using NativeArray<LocalTransform> pileTransforms = pileQuery.ToComponentDataArray<LocalTransform>(Allocator.Temp);
+            int totalScrap = 0;
+            for (int pileIndex = 0; pileIndex < piles.Length; pileIndex++)
+            {
+                Assert.AreEqual(ResourceType.ScrapMetal, piles[pileIndex].resourceType);
+                Assert.Greater(piles[pileIndex].remaining, 0);
+                Assert.AreEqual(ConstGameData.World.RIVAL_LOOT_RING_METRES, math.distance(stationPosition, pileTransforms[pileIndex].Position), TOLERANCE);
+                totalScrap += piles[pileIndex].remaining;
+            }
+            Assert.AreEqual(4 + ConstGameData.World.RIVAL_WRECK_SCRAP, totalScrap);
+
+            DynamicBuffer<ResourceChangeRequest> requests = entityManager.GetBuffer<ResourceChangeRequest>(player);
+            Assert.AreEqual(1, requests.Length, "Only the bodies are paid straight to the ledger");
+            Assert.AreEqual(ResourceType.Corpse, requests[0].resourceType);
+        }
+
+        [Test]
         public void RewardPaidToLinkedCaravanLedger()
         {
             EntityManager entityManager = testWorld.EntityManager;

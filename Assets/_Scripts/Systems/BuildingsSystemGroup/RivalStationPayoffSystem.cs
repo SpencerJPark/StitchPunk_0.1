@@ -5,7 +5,8 @@ using Unity.Mathematics;
 using Unity.Rendering;
 using Unity.Transforms;
 
-// CampLoop CL8 (Q-RW): pays the player once and leaves a ruin once when a rival station's Health reaches 0.
+// CampLoop CL8 (Q-RW): pays the player once and leaves a ruin once when a rival station's Health reaches 0. The scrap drops as piles
+// around the wreck, to be carried off like any other (OpenWorldSlice OS-D19); a scene without GatheringPrefabs pays it straight away.
 // Placeholder until the break animation (owner, 2026-12-14): the station's own meshes are hidden while its ruin stands.
 [BurstCompile]
 [UpdateInGroup(typeof(BuildingsSystemGroup))]
@@ -42,8 +43,15 @@ public partial struct RivalStationPayoffSystem : ISystem
             if (payoff.rewardPaid == 0)
             {
                 float budget = entityManager.GetComponentData<RivalWorkstation>(stationEntity).budget;
-                if (TryPayReward(entityManager, ref state, budget, payoff.corpseReward))
+                Entity pilePrefab = SystemAPI.TryGetSingleton(out GatheringPrefabs gatheringPrefabs) ? gatheringPrefabs.salvagePilePrefab : Entity.Null;
+                int scrapReward = (int)math.floor(math.max(0f, budget));
+                if (TryPayReward(entityManager, ref state, pilePrefab == Entity.Null ? scrapReward : 0, payoff.corpseReward))
+                {
                     payoff.rewardPaid = 1;
+                    if (pilePrefab != Entity.Null)
+                        DropScrapPiles(entityManager, pilePrefab, entityManager.GetComponentData<LocalTransform>(stationEntity).Position,
+                            scrapReward + ConstGameData.World.RIVAL_WRECK_SCRAP);
+                }
             }
 
             if (payoff.ruinSpawned == 0)
@@ -71,6 +79,26 @@ public partial struct RivalStationPayoffSystem : ISystem
         }
     }
 
+    private static void DropScrapPiles(EntityManager entityManager, Entity pilePrefab, float3 stationPosition, int scrap)
+    {
+        int pileCount = (scrap + ConstGameData.World.RIVAL_LOOT_SCRAP_PER_PILE - 1) / ConstGameData.World.RIVAL_LOOT_SCRAP_PER_PILE;
+        for (int pileIndex = 0; pileIndex < pileCount; pileIndex++)
+        {
+            float angleRadians = pileIndex * (2f * math.PI / pileCount);
+            Entity pile = entityManager.Instantiate(pilePrefab);
+
+            LocalTransform pileTransform = entityManager.GetComponentData<LocalTransform>(pilePrefab);
+            pileTransform.Position = stationPosition
+                + new float3(math.cos(angleRadians), 0f, math.sin(angleRadians)) * ConstGameData.World.RIVAL_LOOT_RING_METRES;
+            entityManager.SetComponentData(pile, pileTransform);
+
+            ResourceNode pileNode = entityManager.GetComponentData<ResourceNode>(pilePrefab);
+            pileNode.resourceType = ResourceType.ScrapMetal;
+            pileNode.remaining = math.min(ConstGameData.World.RIVAL_LOOT_SCRAP_PER_PILE, scrap - pileIndex * ConstGameData.World.RIVAL_LOOT_SCRAP_PER_PILE);
+            entityManager.SetComponentData(pile, pileNode);
+        }
+    }
+
     // A scene object has no LinkedEntityGroup, so the station's rendered children are found through the Child hierarchy.
     public static void SetStationRendered(EntityManager entityManager, Entity stationEntity, bool isRendered)
     {
@@ -91,7 +119,7 @@ public partial struct RivalStationPayoffSystem : ISystem
         pending.Dispose();
     }
 
-    private bool TryPayReward(EntityManager entityManager, ref SystemState state, float budget, int corpseReward)
+    private bool TryPayReward(EntityManager entityManager, ref SystemState state, int scrapReward, int corpseReward)
     {
         if (!SystemAPI.TryGetSingletonEntity<Player>(out Entity playerEntity))
             return false;
@@ -100,7 +128,6 @@ public partial struct RivalStationPayoffSystem : ISystem
             return false;
 
         DynamicBuffer<ResourceChangeRequest> requests = entityManager.GetBuffer<ResourceChangeRequest>(ledgerHolder);
-        int scrapReward = (int)math.floor(math.max(0f, budget));
         if (scrapReward > 0)
             requests.Add(new ResourceChangeRequest { resourceType = ResourceType.ScrapMetal, changeType = ResourceChangeType.Add, value = scrapReward });
         if (corpseReward > 0)

@@ -207,7 +207,8 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
 - **OS-D39 Order marks, threat arrow, raids with an end (director 2026-12-15; OS-D18 and OS-D19 as built).** A right-click order leaves a
   ring in the squad's colour and a word (Move, Hold, Gather, Load, Attack) until the units arrive or get another order. While raiders are
   near but none is on screen, a red arrow at the screen edge points to the closest with its distance. Raids gain one raider every second
-  raid, up to 12, and stop for good once every rival station in the scene has fallen. Words stand in for icons until there is art.
+  raid, up to 12, and stop for good once every rival station in the scene has fallen. The fallen station drops its unspent scrap plus 24 from
+  the wreck as piles around it, to be carried off; its two bodies still go straight to the store. Piles left lying are not saved. Words stand in for icons until there is art.
 - **OS-D38 Batteries, and taking buildings down (director 2026-12-15, the owner left the choices to us overnight; change freely).**
   - **Battery:** the electricity store (1 x 1, 8 scrap, holds 100). The furnace fills the caravan first, then the batteries at its camp;
     with both full the fire waits instead of burning wood for nothing. Like any store it pays for what you spend at camp first, so the
@@ -301,4 +302,6 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
 - 2026-12-15 ows3-storage (OS-D35 stores, OS-D36 build bar). PlayMode 434/439 and EditMode 777/778; the six failures are old tests outside this work (five `PlayerRollTests`: the test player has no `PlayerParry` since 37f8f4b9; `GroundPlantSetTests.TryGetRowFindsTheRowOfTheMatchingCoverOnly`: `TryGetRow` ignores a null atlas). Played: smelter and three stores placed from the bar; ore, wood and scrap each went to their own store; the worker fetched from the stores, and from the caravan while the wood store was empty; spending emptied the store first; right-click picked a store. Captures `Vault/Captures/OWS3/`. Not played: driving off with stock left behind (tested only), a full store overflowing (tested only).
 - 2026-12-15 ows3b-loading (OS-D37). PlayMode 443/448, EditMode 778/779; the failures are the same six old tests. Played: one zombie emptied a wood store
   into the caravan; two filled it to exactly 60 and left the rest; E and Shift+E moved wood both ways; driving off mid-load kept 18 ore aboard and left 22
-  behind. Tests only: the smelter worker and gatherers at a full caravan. Not checked: trade and stolen cargo at a full caravan.
+  behind. Played later the same day: three zombies waited beside a full caravan and delivered once there was
+  room; at a full caravan a 5-ore purchase was refused at no charge while 2 bandages went through; stealing a wagon's cargo took its coins and bandages and left
+  20 ore that did not fit. Tests only: the smelter worker at a full caravan.
