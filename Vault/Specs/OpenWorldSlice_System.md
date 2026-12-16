@@ -204,6 +204,12 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   exists). Right-clicking a smelter assigns the nearest selected zombie; one worker per smelter, a new one replaces the old. The
   worker fetches ore plus only the wood that ore needs, feeds the hopper, carries scrap back on the same trips, and waits by the
   smelter when there is nothing to smelt. Any other order takes it off the job and its load goes back. Player hold-E stays.
+- **OS-D34 Zombies start without a squad; squads are built by hand (owner 2026-12-15).** Replaces "new units join the active
+  squad" (OS-D17, OS-D24) and the order point new recruits walked to. Squads are for quick commands: a zombie in none never
+  hears the squad wheel. On foot, pointing at one within 4 m makes the wheel command only that zombie ("This zombie", neutral
+  colour), and **Q+1-4** puts it in a squad; **Q+0** takes the squad member pointed at out of its squad. From the seat,
+  **Ctrl+1-4** assigns the selection, **Ctrl+0** takes it out, so 1 then Ctrl+0 breaks up squad 1. Leaving a squad does not
+  cancel an order. Gamepad buttons for leaving a squad are not chosen yet.
 - **OS-D32 Build mode shows a ground-hugging grid and highlights only the footprint (owner 2026-12-15).** The camp zone is a
   square grid of 1 m cells around the caravan instead of a circle. The grid draws as faint lines draped over the ground (each
   cell corner follows the terrain height, so small rises bend the grid rather than step it). Only the cells the building

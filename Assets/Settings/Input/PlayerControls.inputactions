@@ -293,6 +293,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "SquadRemove",
+                    "type": "Button",
+                    "id": "00a71da4-3a92-40f4-89ec-2474ac55dfaa",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -1109,6 +1118,39 @@
                     "action": "SquadPick4",
                     "isComposite": false,
                     "isPartOfComposite": true
+                },
+                {
+                    "name": "ButtonWithOneModifier",
+                    "id": "425888e7-0211-4f45-bf28-0cacc5506de1",
+                    "path": "ButtonWithOneModifier",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "SquadRemove",
+                    "isComposite": true,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "modifier",
+                    "id": "216132ed-359f-469f-9c0b-9ad24d1dd03f",
+                    "path": "<Keyboard>/q",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "SquadRemove",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "button",
+                    "id": "351ee5f6-004a-4f4f-9394-baff49eb7bd9",
+                    "path": "<Keyboard>/0",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "SquadRemove",
+                    "isComposite": false,
+                    "isPartOfComposite": true
                 }
             ]
         },
@@ -1327,6 +1369,15 @@
                     "name": "RaiseBar",
                     "type": "Button",
                     "id": "28723536-796c-464c-ae95-12b25ec7f6b6",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "SquadRemove",
+                    "type": "Button",
+                    "id": "6c0304dd-1e4f-4a42-ae5a-e0c3f2cc1389",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
@@ -1905,6 +1956,39 @@
                     "action": "RaiseBar",
                     "isComposite": false,
                     "isPartOfComposite": false
+                },
+                {
+                    "name": "ButtonWithOneModifier",
+                    "id": "7a27b306-1c5c-463d-b00a-d89dea3e6dbf",
+                    "path": "ButtonWithOneModifier",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "SquadRemove",
+                    "isComposite": true,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "modifier",
+                    "id": "040bab0a-8e72-498d-a80d-91fa8b420282",
+                    "path": "<Keyboard>/leftCtrl",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "SquadRemove",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "button",
+                    "id": "9b2402ed-bfab-4e02-8420-265958747ba3",
+                    "path": "<Keyboard>/0",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "SquadRemove",
+                    "isComposite": false,
+                    "isPartOfComposite": true
                 }
             ]
         },

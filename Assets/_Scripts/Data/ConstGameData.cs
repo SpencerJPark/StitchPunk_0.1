@@ -464,6 +464,12 @@ public static class ConstGameData
         // SquadCommandManager
         public const float SQUAD_DEFAULT_ON_FOOT_COMMAND_RADIUS_METRES = 15f;
         public const float SQUAD_HOLD_DEFEND_RADIUS_METRES = 5f;
+        // SquadCommandManager (OS-D34): on foot, a zombie this close and under the cursor can be commanded or regrouped on its own
+        public const float POINTED_ZOMBIE_REACH_METRES = 4f;
+        public const float POINTED_ZOMBIE_HEIGHT_METRES = 1.8f;
+        // How far off the body the cursor may be, in body heights
+        public const float POINTED_ZOMBIE_CURSOR_BODY_HEIGHTS = 0.4f;
+        public const float POINTED_ZOMBIE_AIM_HALF_ANGLE_DEGREES = 30f;
         public const float SQUAD_ORDER_TARGET_HALF_ANGLE_DEGREES = 35f;
         public const float SQUAD_GATHER_SEARCH_RADIUS_METRES = 20f;
 

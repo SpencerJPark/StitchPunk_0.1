@@ -106,35 +106,20 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         [Test]
-        public void RaisedUnit_WithNoActiveSquad_JoinsSquadOne()
+        public void RaisedUnit_JoinsNoSquad_EvenWithOneActive()
         {
-            CreateRaiseScenario(1, 0, false, float3.zero);
+            CreateRaiseScenario(2, 1);
 
             RunSpawnSystem();
 
             Entity newBody = FindSpawnedBody();
-            Assert.AreEqual(1, testWorld.EntityManager.GetComponentData<SquadMember>(newBody).squadIndex);
+            Assert.AreEqual(0, testWorld.EntityManager.GetComponentData<SquadMember>(newBody).squadIndex);
         }
 
         [Test]
-        public void RaisedUnit_WithSquadOrderPoint_WalksToIt()
+        public void RaisedUnit_GoesToCaravanRally()
         {
-            float3 orderPoint = new float3(40f, 0f, -25f);
-            CreateRaiseScenario(2, 1, true, orderPoint);
-
-            RunSpawnSystem();
-
-            Entity newBody = FindSpawnedBody();
-            EntityManager entityManager = testWorld.EntityManager;
-            Assert.AreEqual(1, entityManager.GetComponentData<SquadMember>(newBody).squadIndex);
-            float3 destination = entityManager.GetComponentData<OnMinionMoveCommand>(newBody).destination;
-            Assert.Less(math.distance(destination, orderPoint), 3f);
-        }
-
-        [Test]
-        public void RaisedUnit_WithoutOrderPoint_GoesToCaravanRally()
-        {
-            Entity station = CreateRaiseScenario(2, 1, false, float3.zero);
+            Entity station = CreateRaiseScenario(2, 1);
 
             RunSpawnSystem();
 
@@ -154,15 +139,13 @@ namespace StitchPunk.Tests.PlayMode
         }
 
         // A station (identity transform, rally centre 10 m ahead) with one finished summon waiting at the rally centre.
-        private Entity CreateRaiseScenario(int unlockedGroupCount, int assignmentGroupIndex, bool setOrderPoint, float3 orderPoint)
+        private Entity CreateRaiseScenario(int unlockedGroupCount, int assignmentGroupIndex)
         {
             EntityManager entityManager = testWorld.EntityManager;
             Entity player = CreatePlayer(0, 0, 0);
             PlayerMinionGroupsData groups = default;
             groups.unlockedGroupCount = unlockedGroupCount;
             groups.assignmentGroupIndex = assignmentGroupIndex;
-            if (setOrderPoint)
-                SquadRules.SetSquadOrderPoint(ref groups, 1, orderPoint);
             entityManager.AddComponentData(player, groups);
 
             Entity station = CreateStation(player);
@@ -177,6 +160,7 @@ namespace StitchPunk.Tests.PlayMode
             Entity bodyPrefab = entityManager.CreateEntity(
                 typeof(LocalTransform), typeof(SquadMember), typeof(OnMinionMoveCommand), typeof(NewlySpawned), typeof(ActionRequest));
             entityManager.SetComponentEnabled<OnMinionMoveCommand>(bodyPrefab, false);
+            entityManager.SetComponentData(bodyPrefab, new SquadMember { squadIndex = 3 });
             Entity libraryEntity = entityManager.CreateEntityQuery(typeof(UnitDataLibrary)).GetSingletonEntity();
             DynamicBuffer<UnitPrefabEntry> prefabs = entityManager.AddBuffer<UnitPrefabEntry>(libraryEntity);
             prefabs.Add(new UnitPrefabEntry { unitType = UnitType.PlayerZombie, bodyPrefab = bodyPrefab });

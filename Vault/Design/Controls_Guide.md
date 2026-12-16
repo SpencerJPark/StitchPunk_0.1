@@ -42,6 +42,8 @@ Hold the **command button** (LB / Q). The squad wheel opens and, while you hold 
 | **Hold** this spot | B | C (no need to hold Q) |
 | Other wheel orders (Return, Gather) | Flick the right stick at the wedge, then release LB | Hold Q, point at the wedge, left-click |
 | Previous / next squad | D-pad left / right | Hold Q + 1–4 picks a squad; Tab = next squad |
+| Put the zombie you point at in a squad (it must be in none) | — | Hold Q + 1–4 |
+| Take the zombie you point at out of its squad | — | Hold Q + 0 |
 
 On foot, only minions inside the ring around you hear an order. Releasing LB closes the wheel and gives you your sword and roll back.
 
@@ -65,6 +67,7 @@ On foot, only minions inside the ring around you hear an order. Releasing LB clo
 | Hold position at the clicked spot | Command while holding the Hold modifier (D-pad down) | Shift + right mouse |
 | Follow me / Stop / Return to me | Squad wheel (R3) | F / X / R + right mouse (now real, rebindable actions instead of hard-coded keys) |
 | Switch to squad 1–4 / assign selection to it | D-pad tap / D-pad hold | 1–4 / Ctrl + 1–4 |
+| Take the selection out of its squads | — | Ctrl + 0 |
 | Cycle formation | L3 | C |
 | Leave the caravan view | B | Tab |
 

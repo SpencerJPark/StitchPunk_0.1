@@ -5,7 +5,8 @@ using Unity.Transforms;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Owns squad switching (N switches, double-tap N jumps the camera, Ctrl+N assigns) and the radial's quick commands (CampLoop Phase 3).
+// Owns squad switching (N switches, double-tap N jumps the camera), squad membership (seat: Ctrl+N / Ctrl+0 on the selection;
+// on foot: Q+N / Q+0 on the zombie pointed at) and the radial's quick commands (CampLoop Phase 3, OpenWorldSlice OS-D34).
 public class SquadCommandManager : MonoBehaviour, IUpdateObserver
 {
     public static SquadCommandManager Instance { get; private set; }
@@ -17,6 +18,9 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
     private EntityQuery selectedMinionQuery;
     private int lastSquadTapNumber;
     private double lastSquadTapTime = double.NegativeInfinity;
+    private InputAction onFootSquadRemoveAction;
+    private InputAction seatSquadRemoveAction;
+    private Entity pointedMinion;
 
     #region Unity Lifecycle
 
@@ -94,6 +98,17 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         }
     }
 
+    // True while the player, on foot, points at a zombie beside them that is in no squad: the wheel then commands just that one.
+    public bool CommandsPointedZombieOnly =>
+        pointedMinion != Entity.Null && !IsCommanderMounted && SquadOf(pointedMinion) == 0;
+
+    // 0 = no squad, gone or not a minion any more.
+    private int SquadOf(Entity minion)
+    {
+        if (!entityManager.Exists(minion) || !entityManager.HasComponent<SquadMember>(minion)) return 0;
+        return entityManager.GetComponentData<SquadMember>(minion).squadIndex;
+    }
+
     public Vector3 CommanderPosition
     {
         get
@@ -117,6 +132,9 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
     public void ObservedUpdate()
     {
         if (!TryGetPlayer(out Entity playerEntity)) return;
+
+        RefreshPointedMinion(playerEntity);
+        HandleSquadRemoveKeys();
 
         if (entityManager.IsComponentEnabled<OnQuickCommandInput>(playerEntity))
         {
@@ -150,9 +168,99 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         }
     }
 
+    // Frozen while the wheel is open: the mouse is picking a wedge then, not pointing at a zombie.
+    private void RefreshPointedMinion(Entity playerEntity)
+    {
+        if (VirtualCursorUiRouter.isRadialOpen)
+        {
+            bool stillCommandable = pointedMinion != Entity.Null && entityManager.Exists(pointedMinion)
+                && entityManager.HasComponent<Minion>(pointedMinion) && entityManager.IsComponentEnabled<Minion>(pointedMinion);
+            if (!stillCommandable) pointedMinion = Entity.Null;
+            return;
+        }
+        pointedMinion = IsCommanderMounted ? Entity.Null : FindPointedMinion(playerEntity);
+    }
+
+    // Mouse: the zombie drawn under the cursor. Gamepad: the one nearest the aim direction.
+    private Entity FindPointedMinion(Entity playerEntity)
+    {
+        bool aimsWithCursor = entityManager.HasComponent<PlayerAimPoint>(playerEntity)
+            && entityManager.GetComponentData<PlayerAimPoint>(playerEntity).hasCursorPoint;
+        Camera mainCamera = Camera.main;
+        if (aimsWithCursor && (mainCamera == null || Mouse.current == null)) return Entity.Null;
+        Vector2 cursorPosition = aimsWithCursor ? Mouse.current.position.ReadValue() : Vector2.zero;
+        float3 aimDirection = entityManager.HasComponent<AimDirection>(playerEntity)
+            ? entityManager.GetComponentData<AimDirection>(playerEntity).direction
+            : float3.zero;
+        float3 playerPosition = CommanderPosition;
+
+        NativeArray<Entity> minions = squadMinionQuery.ToEntityArray(Allocator.Temp);
+        NativeArray<LocalTransform> transforms = squadMinionQuery.ToComponentDataArray<LocalTransform>(Allocator.Temp);
+        Entity bestMinion = Entity.Null;
+        float bestScore = float.MaxValue;
+        for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
+        {
+            float3 feetPosition = transforms[minionIndex].Position;
+            if (math.distance(feetPosition.xz, playerPosition.xz) > ConstGameData.Minions.POINTED_ZOMBIE_REACH_METRES) continue;
+
+            float score;
+            if (aimsWithCursor)
+            {
+                Vector3 feetOnScreen = mainCamera.WorldToScreenPoint(feetPosition);
+                Vector3 headOnScreen = mainCamera.WorldToScreenPoint((Vector3)feetPosition + Vector3.up * ConstGameData.Minions.POINTED_ZOMBIE_HEIGHT_METRES);
+                score = SquadRules.CursorDistanceFromBody(
+                    cursorPosition, new float2(feetOnScreen.x, feetOnScreen.y), new float2(headOnScreen.x, headOnScreen.y));
+                if (score > ConstGameData.Minions.POINTED_ZOMBIE_CURSOR_BODY_HEIGHTS) continue;
+            }
+            else
+            {
+                score = PlayerCombatRules.ScoreAssistTarget(playerPosition, aimDirection, feetPosition,
+                    ConstGameData.Minions.POINTED_ZOMBIE_REACH_METRES, ConstGameData.Minions.POINTED_ZOMBIE_AIM_HALF_ANGLE_DEGREES);
+            }
+            if (score >= bestScore) continue;
+            bestScore = score;
+            bestMinion = minions[minionIndex];
+        }
+        minions.Dispose();
+        transforms.Dispose();
+        return bestMinion;
+    }
+
+    // Seat: Ctrl+0 takes the selection out of its squads. On foot: Q+0 takes out the zombie pointed at.
+    // Polled like AssignSquadModifier; an action whose map is off never reports a press.
+    private void HandleSquadRemoveKeys()
+    {
+        if (PlayerInput.all.Count == 0) return;
+        InputActionAsset actions = PlayerInput.all[0].actions;
+        if (seatSquadRemoveAction == null) seatSquadRemoveAction = actions.FindAction("ControlUnits/SquadRemove");
+        if (onFootSquadRemoveAction == null) onFootSquadRemoveAction = actions.FindAction("Player/SquadRemove");
+
+        if (seatSquadRemoveAction != null && seatSquadRemoveAction.WasPressedThisFrame())
+        {
+            RemoveSelectionFromSquads();
+            return;
+        }
+        if (onFootSquadRemoveAction == null || !onFootSquadRemoveAction.WasPressedThisFrame()) return;
+        int leftSquad = pointedMinion != Entity.Null ? SquadOf(pointedMinion) : 0;
+        if (leftSquad == 0)
+        {
+            CommandFeedback.Post("Point at a squad member beside you to take it out of its squad");
+            return;
+        }
+        entityManager.SetComponentData(pointedMinion, new SquadMember { squadIndex = 0 });
+        CommandFeedback.Post("1 zombie left squad " + leftSquad);
+    }
+
     private void HandleNumberKey(int squadNumber)
     {
         int unlocked = UnlockedSquadCount;
+        if (CommandsPointedZombieOnly && squadNumber >= 1 && squadNumber <= unlocked && TryGetPlayer(out Entity playerEntity))
+        {
+            entityManager.SetComponentData(pointedMinion, new SquadMember { squadIndex = squadNumber });
+            SetActiveSquad(playerEntity, squadNumber);
+            CommandFeedback.Post("1 zombie joined squad " + squadNumber);
+            return;
+        }
         // Unresolved action (asset not updated, no PlayerInput yet) reads as not held.
         InputAction assignSquadModifier = PlayerInput.all.Count == 0
             ? null
@@ -248,15 +356,36 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         if (!TryGetPlayer(out Entity playerEntity)) return;
 
         NativeArray<Entity> selected = selectedMinionQuery.ToEntityArray(Allocator.Temp);
-        for (int selectedIndex = 0; selectedIndex < selected.Length; selectedIndex++)
-        {
-            if (!entityManager.HasComponent<SquadMember>(selected[selectedIndex])) continue;
-            entityManager.SetComponentData(selected[selectedIndex], new SquadMember { squadIndex = squadIndex });
-        }
+        int assignedCount = SetSquadOf(selected, squadIndex);
         selected.Dispose();
 
         SetActiveSquad(playerEntity, squadIndex);
+        CommandFeedback.Post(ZombieCountText(assignedCount) + " joined squad " + squadIndex);
     }
+
+    private void RemoveSelectionFromSquads()
+    {
+        NativeArray<Entity> selected = selectedMinionQuery.ToEntityArray(Allocator.Temp);
+        int removedCount = SetSquadOf(selected, 0);
+        selected.Dispose();
+        CommandFeedback.Post(removedCount == 0 ? "No squad members selected" : ZombieCountText(removedCount) + " left their squad");
+    }
+
+    // Returns how many actually changed squad. Their current orders keep running.
+    private int SetSquadOf(NativeArray<Entity> minions, int squadIndex)
+    {
+        int changedCount = 0;
+        for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
+        {
+            if (!entityManager.HasComponent<SquadMember>(minions[minionIndex])) continue;
+            if (entityManager.GetComponentData<SquadMember>(minions[minionIndex]).squadIndex == squadIndex) continue;
+            entityManager.SetComponentData(minions[minionIndex], new SquadMember { squadIndex = squadIndex });
+            changedCount++;
+        }
+        return changedCount;
+    }
+
+    private static string ZombieCountText(int count) => count == 1 ? "1 zombie" : count + " zombies";
 
     public void IssueQuickCommand(QuickCommandType command)
     {
@@ -264,7 +393,8 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         if (!TryGetPlayer(out Entity playerEntity)) return;
 
         int activeSquad = ActiveSquadIndex;
-        if (activeSquad == 0)
+        Entity onlyCommandedMinion = CommandsPointedZombieOnly ? pointedMinion : Entity.Null;
+        if (activeSquad == 0 && onlyCommandedMinion == Entity.Null)
         {
             CommandFeedback.Post("No active squad to command");
             return;
@@ -320,17 +450,21 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
         NativeArray<LocalTransform> transforms = squadMinionQuery.ToComponentDataArray<LocalTransform>(Allocator.Temp);
 
         int commandedCount = 0;
-        float3 commandedPositionSum = float3.zero;
+        int squadSize = 0;
         Entity firstCommandedMinion = Entity.Null;
         for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
         {
-            if (members[minionIndex].squadIndex != activeSquad) continue;
+            if (onlyCommandedMinion != Entity.Null)
+            {
+                if (minions[minionIndex] != onlyCommandedMinion) continue;
+            }
+            else if (members[minionIndex].squadIndex != activeSquad) continue;
+            squadSize++;
             float3 memberPosition = transforms[minionIndex].Position;
             if (!SquadRules.HearsCommand(commanderMounted, commanderPosition, memberPosition, onFootRadius)) continue;
 
             ApplyCommand(minions[minionIndex], command, memberPosition, targetEntity, commandedCount);
             if (commandedCount == 0) firstCommandedMinion = minions[minionIndex];
-            commandedPositionSum += memberPosition;
             commandedCount++;
         }
 
@@ -340,28 +474,18 @@ public class SquadCommandManager : MonoBehaviour, IUpdateObserver
 
         if (commandedCount == 0)
         {
-            CommandFeedback.Post("No one in squad " + activeSquad + " is in range");
+            CommandFeedback.Post(squadSize == 0
+                ? "Squad " + activeSquad + " is empty"
+                : "No one in squad " + activeSquad + " is in range");
             return;
         }
-        UpdateSquadOrderPoint(playerEntity, command, activeSquad, commandedPositionSum / commandedCount);
-        Debug.Log("[Squad] " + command + " -> " + commandedCount + " members of squad " + activeSquad);
+        Debug.Log("[Squad] " + command + " -> " + (onlyCommandedMinion != Entity.Null
+            ? "one zombie without a squad"
+            : commandedCount + " members of squad " + activeSquad));
 
         if (command == QuickCommandType.AttackTarget && targetEntity != Entity.Null)
             CommandFeedback.MarkOrderedAttackTarget(targetEntity, Time.realtimeSinceStartup);
         PlayOrderAcknowledge(firstCommandedMinion != Entity.Null ? firstCommandedMinion : playerEntity);
-    }
-
-    // Raised units walk to their squad's order point (OS-D17): Hold plants it, every other order clears it.
-    private void UpdateSquadOrderPoint(Entity playerEntity, QuickCommandType command, int squadIndex, float3 commandedCentroid)
-    {
-        if (!entityManager.HasComponent<PlayerMinionGroupsData>(playerEntity)) return;
-        PlayerMinionGroupsData groups = entityManager.GetComponentData<PlayerMinionGroupsData>(playerEntity);
-        if (command == QuickCommandType.Hold) SquadRules.SetSquadOrderPoint(ref groups, squadIndex, commandedCentroid);
-        else if (command == QuickCommandType.Follow || command == QuickCommandType.Return
-            || command == QuickCommandType.AttackTarget || command == QuickCommandType.Gather)
-            SquadRules.ClearSquadOrderPoint(ref groups, squadIndex);
-        else return;
-        entityManager.SetComponentData(playerEntity, groups);
     }
 
     private void PlayOrderAcknowledge(Entity source)

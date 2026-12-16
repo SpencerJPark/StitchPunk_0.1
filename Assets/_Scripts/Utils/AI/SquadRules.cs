@@ -19,14 +19,6 @@ public static class SquadRules
         return math.clamp(unlockedSquadCount + 1, 1, MAX_SQUAD_COUNT);
     }
 
-    // A raised unit joins the active squad, or squad 1 when none is active; 0 when no squad is unlocked.
-    public static int SquadForRaisedUnit(int activeSquadIndex, int unlockedSquadCount)
-    {
-        if (unlockedSquadCount < 1) return 0;
-        if (activeSquadIndex < 1 || activeSquadIndex > unlockedSquadCount) return 1;
-        return activeSquadIndex;
-    }
-
     public static bool IsDoubleTap(int previousTapSquadNumber, double previousTapTime, int squadNumber, double tapTime, float doubleTapWindowSeconds)
     {
         if (previousTapSquadNumber != squadNumber) return false;
@@ -34,39 +26,13 @@ public static class SquadRules
         return elapsed >= 0.0 && elapsed <= doubleTapWindowSeconds;
     }
 
-    // Raised units walk to their squad's order point, else stay at the caravan rally (OS-D17).
-    public static void SetSquadOrderPoint(ref PlayerMinionGroupsData groups, int squadIndex, float3 orderPoint)
+    // How far the cursor is from a body drawn between its feet and head, in body heights, so zoom does not change the feel.
+    public static float CursorDistanceFromBody(float2 cursorPosition, float2 feetOnScreen, float2 headOnScreen)
     {
-        switch (squadIndex)
-        {
-            case 1: groups.squadOneOrderPoint = orderPoint; break;
-            case 2: groups.squadTwoOrderPoint = orderPoint; break;
-            case 3: groups.squadThreeOrderPoint = orderPoint; break;
-            case 4: groups.squadFourOrderPoint = orderPoint; break;
-            default: return;
-        }
-        groups.squadsWithOrderPointMask |= 1 << (squadIndex - 1);
-    }
-
-    public static void ClearSquadOrderPoint(ref PlayerMinionGroupsData groups, int squadIndex)
-    {
-        if (squadIndex < 1 || squadIndex > MAX_SQUAD_COUNT) return;
-        groups.squadsWithOrderPointMask &= ~(1 << (squadIndex - 1));
-    }
-
-    public static bool TryGetSquadOrderPoint(in PlayerMinionGroupsData groups, int squadIndex, out float3 orderPoint)
-    {
-        orderPoint = float3.zero;
-        if (squadIndex < 1 || squadIndex > MAX_SQUAD_COUNT) return false;
-        if ((groups.squadsWithOrderPointMask & (1 << (squadIndex - 1))) == 0) return false;
-        switch (squadIndex)
-        {
-            case 1: orderPoint = groups.squadOneOrderPoint; break;
-            case 2: orderPoint = groups.squadTwoOrderPoint; break;
-            case 3: orderPoint = groups.squadThreeOrderPoint; break;
-            default: orderPoint = groups.squadFourOrderPoint; break;
-        }
-        return true;
+        float2 feetToHead = headOnScreen - feetOnScreen;
+        float bodyHeightSquared = math.max(math.lengthsq(feetToHead), 1f);
+        float alongBody = math.saturate(math.dot(cursorPosition - feetOnScreen, feetToHead) / bodyHeightSquared);
+        return math.distance(cursorPosition, feetOnScreen + feetToHead * alongBody) / math.sqrt(bodyHeightSquared);
     }
 
     // Cycles 1..unlocked and wraps; never lands on 0 (no squad).

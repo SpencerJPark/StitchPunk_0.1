@@ -40,6 +40,7 @@ public class QuickCommandRadialUI : MonoBehaviour
     private bool playerQueryCreated;
 
     private VisualElement circleElement;
+    private Label targetLabel;
     private readonly Label[] wedgeLabels = new Label[WedgeCommands.Length];
     private InputAction activeHoldAction;
     private Vector2 selectionVector;
@@ -230,6 +231,8 @@ public class QuickCommandRadialUI : MonoBehaviour
         Color activeSquadColour = ActiveSquadColour();
         Color hoveredLabelColour = Color.Lerp(activeSquadColour, Color.white, HOVERED_LABEL_WHITE_MIX);
         Color hoveredWedgeBackground = new Color(activeSquadColour.r, activeSquadColour.g, activeSquadColour.b, HOVERED_WEDGE_BACKGROUND_ALPHA);
+        targetLabel.text = CommandTargetText();
+        targetLabel.style.color = hoveredLabelColour;
         for (int wedgeIndex = 0; wedgeIndex < wedgeLabels.Length; wedgeIndex++)
         {
             bool isFlashing = Time.unscaledTime < flashEndTime && WedgeCommands[wedgeIndex] == flashedCommand;
@@ -239,9 +242,19 @@ public class QuickCommandRadialUI : MonoBehaviour
         }
     }
 
+    private static string CommandTargetText()
+    {
+        if (SquadCommandManager.Instance == null) return "";
+        if (SquadCommandManager.Instance.CommandsPointedZombieOnly) return "This zombie";
+        int activeSquadIndex = SquadCommandManager.Instance.ActiveSquadIndex;
+        return activeSquadIndex == 0 ? "No squad" : "Squad " + activeSquadIndex;
+    }
+
+    // Neutral while the wheel commands one zombie without a squad (OS-D34).
     public static Color ActiveSquadColour()
     {
-        int activeSquadIndex = SquadCommandManager.Instance != null ? SquadCommandManager.Instance.ActiveSquadIndex : 0;
+        bool commandsSquad = SquadCommandManager.Instance != null && !SquadCommandManager.Instance.CommandsPointedZombieOnly;
+        int activeSquadIndex = commandsSquad ? SquadCommandManager.Instance.ActiveSquadIndex : 0;
         Unity.Mathematics.float4 squadColour = ConstGameData.Squads.GetSquadColour(activeSquadIndex);
         return new Color(squadColour.x, squadColour.y, squadColour.z, squadColour.w);
     }
@@ -280,6 +293,17 @@ public class QuickCommandRadialUI : MonoBehaviour
             wedgeLabels[wedgeIndex] = label;
             circleElement.Add(label);
         }
+
+        // Who the order goes to, in the middle of the wheel.
+        targetLabel = new Label { pickingMode = PickingMode.Ignore };
+        targetLabel.style.position = Position.Absolute;
+        targetLabel.style.left = halfCircle - ConstGameData.Hud.RADIAL_LABEL_WIDTH_PIXELS * 0.5f;
+        targetLabel.style.top = halfCircle - ConstGameData.Hud.RADIAL_LABEL_HEIGHT_PIXELS * 0.5f;
+        targetLabel.style.width = ConstGameData.Hud.RADIAL_LABEL_WIDTH_PIXELS;
+        targetLabel.style.height = ConstGameData.Hud.RADIAL_LABEL_HEIGHT_PIXELS;
+        targetLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
+        targetLabel.style.fontSize = 13;
+        circleElement.Add(targetLabel);
         radialDocument.rootVisualElement.Add(circleElement);
     }
 }

@@ -338,36 +338,9 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
         IssueMoveCommand(minions, worldPos);
     }
 
-    // A squad's order point is where new recruits for that squad walk to, so every squad in the selection records (or drops) it.
-    private void RecordSquadOrderPoints(NativeArray<Entity> commandedMinions, bool hasOrderPoint, float3 orderPoint)
-    {
-        if (!TryResolvePlayerEntity()) return;
-        if (!entityManager.HasComponent<PlayerMinionGroupsData>(playerEntity)) return;
-
-        PlayerMinionGroupsData groups = entityManager.GetComponentData<PlayerMinionGroupsData>(playerEntity);
-        int recordedSquadMask = 0;
-        for (int minionIndex = 0; minionIndex < commandedMinions.Length; minionIndex++)
-        {
-            Entity minion = commandedMinions[minionIndex];
-            if (!entityManager.HasComponent<SquadMember>(minion)) continue;
-            int squadIndex = entityManager.GetComponentData<SquadMember>(minion).squadIndex;
-            if (squadIndex < 1 || squadIndex > 4) continue;
-            int squadBit = 1 << squadIndex;
-            if ((recordedSquadMask & squadBit) != 0) continue;
-            recordedSquadMask |= squadBit;
-            if (hasOrderPoint)
-                SquadRules.SetSquadOrderPoint(ref groups, squadIndex, orderPoint);
-            else
-                SquadRules.ClearSquadOrderPoint(ref groups, squadIndex);
-        }
-        if (recordedSquadMask != 0)
-            entityManager.SetComponentData(playerEntity, groups);
-    }
-
     // F key → follow player regardless of cursor position.
     private void IssueFollowCommand(NativeArray<Entity> minions)
     {
-        RecordSquadOrderPoints(minions, false, float3.zero);
         // Slot 0 stays the player's own spot, so followers start at slot 1.
         int followOrdinal = 0;
         for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
@@ -382,7 +355,6 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
     // X key → stop: cancel the current behavior and idle.
     private void IssueStopCommand(NativeArray<Entity> minions)
     {
-        RecordSquadOrderPoints(minions, false, float3.zero);
         for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
         {
             if (!entityManager.HasComponent<OnMinionStopCommand>(minions[minionIndex])) continue;
@@ -394,7 +366,6 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
     // R key → return: one-shot move to the player's current position.
     private void IssueReturnCommand(NativeArray<Entity> minions)
     {
-        RecordSquadOrderPoints(minions, false, float3.zero);
         for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
         {
             if (!MinionOrderWriter.TryGiveReturnOrder(entityManager, minions[minionIndex])) continue;
@@ -513,7 +484,6 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
     // Shift + right-click on ground → defend position.
     private void IssueHoldPositionCommand(NativeArray<Entity> minions, Vector3 worldPos)
     {
-        RecordSquadOrderPoints(minions, true, (float3)worldPos);
         // Each unit holds its own slot around the click so a group holds a spread, not one point.
         int holdOrdinal = 0;
         for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
@@ -540,7 +510,6 @@ public class UnitSelectionManager : RegulatorSingleton<UnitSelectionManager>, IU
     // arrivals never walk through units already standing.
     private void IssueMoveCommand(NativeArray<Entity> minions, Vector3 worldPos)
     {
-        RecordSquadOrderPoints(minions, true, (float3)worldPos);
         NativeList<Entity> movableMinions = new NativeList<Entity>(minions.Length, Allocator.Temp);
         for (int minionIndex = 0; minionIndex < minions.Length; minionIndex++)
         {

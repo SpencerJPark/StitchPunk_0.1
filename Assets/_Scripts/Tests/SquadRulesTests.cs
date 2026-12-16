@@ -53,18 +53,6 @@ namespace StitchPunk.Tests
         }
 
         [Test]
-        public void SquadForRaisedUnit_ActiveSquadTwo_JoinsSquadTwo()
-        {
-            Assert.AreEqual(2, SquadRules.SquadForRaisedUnit(2, 2));
-        }
-
-        [Test]
-        public void SquadForRaisedUnit_NoActiveSquad_JoinsSquadOne()
-        {
-            Assert.AreEqual(1, SquadRules.SquadForRaisedUnit(0, 2));
-        }
-
-        [Test]
         public void IsDoubleTap_SameSquadWithinWindow_IsTrue()
         {
             Assert.IsTrue(SquadRules.IsDoubleTap(2, 10.0, 2, 10.2, 0.3f));
@@ -82,39 +70,14 @@ namespace StitchPunk.Tests
             Assert.IsFalse(SquadRules.IsDoubleTap(2, 10.0, 2, 11.0, 0.3f));
         }
 
-        [Test]
-        public void SquadOrderPoint_SetThenGet_ReturnsPoint()
+        [TestCase(100f, 150f, 0f, Description = "On the body")]
+        [TestCase(150f, 150f, 0.5f, Description = "Half a body to the side")]
+        [TestCase(100f, 300f, 1f, Description = "A body above the head")]
+        public void CursorDistanceFromBody_IsMeasuredInBodyHeights(float cursorX, float cursorY, float expected)
         {
-            PlayerMinionGroupsData groups = default;
-            SquadRules.SetSquadOrderPoint(ref groups, 3, new float3(1f, 2f, 3f));
+            float distance = SquadRules.CursorDistanceFromBody(new float2(cursorX, cursorY), new float2(100f, 100f), new float2(100f, 200f));
 
-            bool found = SquadRules.TryGetSquadOrderPoint(groups, 3, out float3 point);
-
-            Assert.IsTrue(found);
-            Assert.AreEqual(new float3(1f, 2f, 3f), point);
-        }
-
-        [Test]
-        public void SquadOrderPoint_ClearThenGet_ReturnsFalse()
-        {
-            PlayerMinionGroupsData groups = default;
-            SquadRules.SetSquadOrderPoint(ref groups, 1, new float3(1f, 0f, 1f));
-            SquadRules.ClearSquadOrderPoint(ref groups, 1);
-
-            bool found = SquadRules.TryGetSquadOrderPoint(groups, 1, out float3 point);
-
-            Assert.IsFalse(found);
-            Assert.AreEqual(float3.zero, point);
-        }
-
-        [Test]
-        public void SquadOrderPoint_SetSquadFive_IsIgnored()
-        {
-            PlayerMinionGroupsData groups = default;
-            SquadRules.SetSquadOrderPoint(ref groups, 5, new float3(1f, 1f, 1f));
-
-            Assert.AreEqual(0, groups.squadsWithOrderPointMask);
-            Assert.IsFalse(SquadRules.TryGetSquadOrderPoint(groups, 5, out float3 _));
+            Assert.AreEqual(expected, distance, 0.001f);
         }
 
         [Test]
