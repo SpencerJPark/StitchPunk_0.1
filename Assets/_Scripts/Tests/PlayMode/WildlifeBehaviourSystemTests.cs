@@ -250,7 +250,8 @@ namespace StitchPunk.Tests.PlayMode
                 for (int wolfIndex = 0; wolfIndex < pack.Length; wolfIndex++)
                 {
                     AnimalActivity activity = AnimalOf(pack[wolfIndex]).activity;
-                    if (activity == AnimalActivity.Charging || activity == AnimalActivity.WindingUp) attackerCount++;
+                    if (activity == AnimalActivity.Charging || activity == AnimalActivity.WindingUp
+                        || activity == AnimalActivity.Recovering) attackerCount++;
                 }
                 mostAttackersAtOnce = math.max(mostAttackersAtOnce, attackerCount);
             }

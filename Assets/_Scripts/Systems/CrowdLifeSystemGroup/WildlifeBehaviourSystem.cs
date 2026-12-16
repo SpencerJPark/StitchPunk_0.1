@@ -720,14 +720,15 @@ public partial struct AnimalBehaviourJob : IJobEntity
         return false;
     }
 
-    // One wolf goes in at a time, or a pack kills the player before they can turn round.
+    // One wolf goes in at a time and the next waits until it has recovered, or a pack kills the player before they can turn round.
     private bool FriendIsAttacking(Entity entity, in Animal animal)
     {
         for (int animalIndex = 0; animalIndex < animals.Length; animalIndex++)
         {
             AnimalSighting friend = animals[animalIndex];
             if (friend.groupId != animal.groupId || friend.entity == entity) continue;
-            if (friend.activity == AnimalActivity.Charging || friend.activity == AnimalActivity.WindingUp) return true;
+            if (friend.activity == AnimalActivity.Charging || friend.activity == AnimalActivity.WindingUp
+                || friend.activity == AnimalActivity.Recovering) return true;
             // Several can be waiting for their turn: the lowest index goes first, or they would all start together.
             bool isWaitingToo = friend.activity == AnimalActivity.Stalking && friend.activitySecondsLeft <= 0f;
             if (isWaitingToo && friend.entity.Index < entity.Index) return true;

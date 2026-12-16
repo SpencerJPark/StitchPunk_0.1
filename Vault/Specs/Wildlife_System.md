@@ -6,11 +6,11 @@ Birds, rabbits, squirrels, deer, wolves and a bear that live in the world outsid
 
 | Animal | Groups | Habits |
 |---|---|---|
-| Birds | 3 flocks of 3–7 | Hop and peck. Come within 5.5 m and the flock goes up together, swerves about for 5–9 seconds, then lands at one shared spot. Sometimes leaves for no reason. |
+| Birds | 3 flocks of 3–7 | Hop and peck. Come within 5.5 m and the flock goes up together, swerves about for 4.5–8.5 seconds, then lands at one shared spot. Sometimes leaves for no reason. |
 | Rabbits | 2 groups of 1–3 | Graze and hop. Zigzag when they run. |
 | Squirrels | 2 groups of 1–2 | Live by a tree and run up it when frightened. Come down after a few quiet seconds, or when the tree is felled. |
 | Deer | 1 herd of 2–4 | Look up at 19 m, bolt at 12 m, and the whole herd goes. |
-| Wolves | a pack of 3–4, now and then | By day they keep 10 m away and hunt deer and rabbits. At night a pack circles a lone player, then charges one at a time. Three or more zombies near the player keep them off. Hurting one makes the pack fight at any hour. One below 35% health runs. |
+| Wolves | a pack of 3–4, now and then | By day they keep 10 m away and hunt deer and rabbits. At night a pack circles a lone player, then charges one at a time, the next only once the last has recovered. Three or more zombies near the player keep them off. Hurting one makes the pack fight at any hour. One below 35% health runs. |
 | Bear | one, now and then | Ignores you until you are within 7 m, stands and stares for 1.7 seconds, then charges. Gives up beyond 17 m or after 7 seconds without reaching you. |
 
 Wolves and the bear rear back for half a second before a bite. Stepping back makes it miss, and it can be parried.
