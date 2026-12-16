@@ -217,6 +217,11 @@ InvalidOperationException: Entity doesn't belong to the current authoring compon
 
 See `CharacterRigBakingSystem` as the reference implementation.
 
+### Changing a field's default in an authoring script can leave the old value in the prefab
+If the prefab's YAML has no line for the field, Unity's imported copy holds the default from when it was last imported, and bumping
+`[BakingVersion]` re-bakes that copy. The caravan still read 60 spaces after `sharedCargoLimit` became 30 (2026-12-16). Write the value into
+the prefab as well, and check the number in Play.
+
 ### Structural changes are not allowed during SystemAPI.Query iteration
 Calling `em.AddComponentData` or `em.AddComponent` inside a `foreach (... in SystemAPI.Query<>())` loop throws:
 ```
