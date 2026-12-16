@@ -20,3 +20,4 @@ MonoBehaviour:
   launchForceY: 1
   launchForceX: 2
   hitTime: 0.3
+  halfHeartsFromPlayer: 1

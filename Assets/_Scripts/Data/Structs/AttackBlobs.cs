@@ -18,6 +18,7 @@ public struct AttackBlob
     public float cooldown;
     public float hitPushDistance;
     public bool unparryable;
+    public int halfHeartsFromPlayer;
 }
 
 public struct AttackLibraryBlob

@@ -50,4 +50,7 @@ public class AttackSO : ScriptableObject
 
     [Tooltip("Parry cannot stop this attack; its wind-up flashes red (PlayerCombat §3.4).")]
     public bool unparryable = false;
+
+    [Tooltip("Half hearts one hit costs the player. 0 = the player's own setting, a whole heart.")]
+    [Min(0)] public int halfHeartsFromPlayer = 0;
 }

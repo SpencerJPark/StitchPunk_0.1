@@ -12024,6 +12024,7 @@ MonoBehaviour:
   burstShakeAmplitude: 0.14
   smokeCoverDelaySeconds: 0.35
   smokeLingerSeconds: 1.5
+  sharedCargoLimit: 30
 --- !u!114 &498359247650478904
 MonoBehaviour:
   m_ObjectHideFlags: 0
