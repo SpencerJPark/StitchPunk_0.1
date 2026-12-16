@@ -7,6 +7,7 @@ public struct ProjectileHitCandidate
 {
     public Entity entity;
     public float3 position;
+    public float extraRadius;
 }
 
 [BurstCompile]
@@ -42,7 +43,7 @@ public static class ProjectileHitUtils
 
             float enterFraction;
             float exitFraction;
-            if (!TryFindCircleOverlapInterval(segmentStart, segmentDelta, candidate.position.xz, combinedRadius, out enterFraction, out exitFraction))
+            if (!TryFindCircleOverlapInterval(segmentStart, segmentDelta, candidate.position.xz, combinedRadius + candidate.extraRadius, out enterFraction, out exitFraction))
                 continue;
 
             float effectiveFraction = math.max(enterFraction, clearFraction);

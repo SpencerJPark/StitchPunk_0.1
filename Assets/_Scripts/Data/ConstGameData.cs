@@ -787,15 +787,15 @@ public static class ConstGameData
                         groupSizeMin = 1, groupSizeMax = 2, groupsNearPlayer = 2 };
                 case AnimalKind.Deer:
                     return new AnimalTraits { walkSpeed = 1.3f, runSpeed = 9f, sightMetres = 19f, fleeMetres = 12f, wanderMetres = 12f,
-                        restSecondsMin = 3f, restSecondsMax = 9f, strideMetres = 2.6f, hopMetres = 0.55f,
+                        restSecondsMin = 3f, restSecondsMax = 9f, strideMetres = 2.6f, hopMetres = 0.55f, extraHitRadiusMetres = 0.4f,
                         groupSizeMin = 2, groupSizeMax = 4, groupsNearPlayer = 1 };
                 case AnimalKind.Wolf:
                     return new AnimalTraits { walkSpeed = 1.7f, runSpeed = 6.2f, sightMetres = 24f, fleeMetres = 15f, wanderMetres = 14f,
-                        restSecondsMin = 2f, restSecondsMax = 6f, strideMetres = 1.5f, hopMetres = 0.16f, biteMetres = 1.5f, biteDamage = 15,
+                        restSecondsMin = 2f, restSecondsMax = 6f, strideMetres = 1.5f, hopMetres = 0.16f, biteMetres = 1.5f, biteDamage = 15, extraHitRadiusMetres = 0.4f,
                         groupSizeMin = 3, groupSizeMax = 4, groupsNearPlayer = 1 };
                 default:
                     return new AnimalTraits { walkSpeed = 1.2f, runSpeed = 5.6f, sightMetres = 16f, fleeMetres = 7f, wanderMetres = 14f,
-                        restSecondsMin = 3f, restSecondsMax = 8f, strideMetres = 1.5f, hopMetres = 0.1f, biteMetres = 1.9f, biteDamage = 25,
+                        restSecondsMin = 3f, restSecondsMax = 8f, strideMetres = 1.5f, hopMetres = 0.1f, biteMetres = 1.9f, biteDamage = 25, extraHitRadiusMetres = 0.8f,
                         groupSizeMin = 1, groupSizeMax = 1, groupsNearPlayer = 1 };
             }
         }

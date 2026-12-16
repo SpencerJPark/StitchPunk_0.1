@@ -52,3 +52,6 @@ public struct WildlifePrefab : IBufferElementData
 
 // The player's aim assist and lock-on skip this entity. On harmless animals, so a deer never pulls a shot meant for a raider.
 public struct AimAssistIgnored : IComponentData { }
+
+// Bullets and thrown things normally have to pass within PROJECTILE_UNIT_HIT_RADIUS_METRES of the root. Added to anything drawn much wider than a person.
+public struct ExtraHitRadius : IComponentData { public float metres; }

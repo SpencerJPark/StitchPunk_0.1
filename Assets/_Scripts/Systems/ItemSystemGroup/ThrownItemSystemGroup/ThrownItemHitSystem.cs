@@ -22,6 +22,7 @@ public partial struct ThrownItemHitSystem : ISystem
     private ComponentLookup<LocalTransform> transformLookup;
     private ComponentLookup<Dead> deadLookup;
     private ComponentLookup<DodgeInvulnerable> dodgeInvulnerableLookup;
+    private ComponentLookup<ExtraHitRadius> extraHitRadiusLookup;
 
     [BurstCompile]
     public void OnCreate(ref SystemState state)
@@ -32,6 +33,7 @@ public partial struct ThrownItemHitSystem : ISystem
         transformLookup = state.GetComponentLookup<LocalTransform>(true);
         deadLookup = state.GetComponentLookup<Dead>(true);
         dodgeInvulnerableLookup = state.GetComponentLookup<DodgeInvulnerable>(true);
+        extraHitRadiusLookup = state.GetComponentLookup<ExtraHitRadius>(true);
     }
 
     [BurstCompile]
@@ -45,6 +47,7 @@ public partial struct ThrownItemHitSystem : ISystem
         transformLookup.Update(ref state);
         deadLookup.Update(ref state);
         dodgeInvulnerableLookup.Update(ref state);
+        extraHitRadiusLookup.Update(ref state);
 
         BlobAssetReference<ItemLibraryBlob> itemLibrary = SystemAPI.GetSingleton<ItemLibrary>().library;
 
@@ -65,10 +68,12 @@ public partial struct ThrownItemHitSystem : ISystem
             if (dodgeInvulnerableLookup.HasComponent(entity) && dodgeInvulnerableLookup.IsComponentEnabled(entity))
                 continue;
 
+            extraHitRadiusLookup.TryGetComponent(entity, out ExtraHitRadius extraHitRadius);
             targets.Add(new ProjectileHitCandidate
             {
                 entity   = entity,
-                position = transform.ValueRO.Position
+                position = transform.ValueRO.Position,
+                extraRadius = extraHitRadius.metres
             });
         }
 

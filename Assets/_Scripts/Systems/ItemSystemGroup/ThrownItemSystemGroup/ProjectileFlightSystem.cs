@@ -13,6 +13,7 @@ public partial struct ProjectileFlightSystem : ISystem
 {
     private ComponentLookup<Dead> deadLookup;
     private ComponentLookup<DodgeInvulnerable> dodgeInvulnerableLookup;
+    private ComponentLookup<ExtraHitRadius> extraHitRadiusLookup;
     private ComponentLookup<HurtInvulnerable> hurtInvulnerableLookup;
 
     private const float PlanarDirectionEpsilonSquared = 1e-6f;
@@ -26,6 +27,7 @@ public partial struct ProjectileFlightSystem : ISystem
         state.RequireForUpdate<Projectile>();
         deadLookup = state.GetComponentLookup<Dead>(true);
         dodgeInvulnerableLookup = state.GetComponentLookup<DodgeInvulnerable>(true);
+        extraHitRadiusLookup = state.GetComponentLookup<ExtraHitRadius>(true);
         hurtInvulnerableLookup = state.GetComponentLookup<HurtInvulnerable>(true);
     }
 
@@ -34,6 +36,7 @@ public partial struct ProjectileFlightSystem : ISystem
     {
         deadLookup.Update(ref state);
         dodgeInvulnerableLookup.Update(ref state);
+        extraHitRadiusLookup.Update(ref state);
         hurtInvulnerableLookup.Update(ref state);
 
         float deltaTime = SystemAPI.Time.DeltaTime;
@@ -49,7 +52,8 @@ public partial struct ProjectileFlightSystem : ISystem
             if (EntityUtils.IsDead(in deadLookup, entity)) continue;
             if (dodgeInvulnerableLookup.HasComponent(entity) && dodgeInvulnerableLookup.IsComponentEnabled(entity)) continue;
             if (hurtInvulnerableLookup.HasComponent(entity) && hurtInvulnerableLookup.IsComponentEnabled(entity)) continue;
-            candidates.Add(new ProjectileHitCandidate { entity = entity, position = transform.ValueRO.Position });
+            extraHitRadiusLookup.TryGetComponent(entity, out ExtraHitRadius extraHitRadius);
+            candidates.Add(new ProjectileHitCandidate { entity = entity, position = transform.ValueRO.Position, extraRadius = extraHitRadius.metres });
         }
         NativeArray<ProjectileHitCandidate> candidateArray = candidates.AsArray();
 

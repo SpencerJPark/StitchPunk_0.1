@@ -8,7 +8,7 @@ public class AnimalAuthoring : MonoBehaviour
     public AnimalKind kind;
     public int health = 30;
 
-    [BakingVersion("stitchpunk", 1)]
+    [BakingVersion("stitchpunk", 2)]
     public class Baker : Baker<AnimalAuthoring>
     {
         public override void Bake(AnimalAuthoring authoring)
@@ -26,6 +26,9 @@ public class AnimalAuthoring : MonoBehaviour
             AddComponent(entity, new Health { healthAmount = authoring.health, healthAmountMax = authoring.health });
             AddComponent<Dead>(entity);
             SetComponentEnabled<Dead>(entity, false);
+
+            float extraHitRadiusMetres = ConstGameData.Wildlife.TraitsOf(authoring.kind).extraHitRadiusMetres;
+            if (extraHitRadiusMetres > 0f) AddComponent(entity, new ExtraHitRadius { metres = extraHitRadiusMetres });
 
             if (!WildlifeRules.IsPredator(authoring.kind))
             {
