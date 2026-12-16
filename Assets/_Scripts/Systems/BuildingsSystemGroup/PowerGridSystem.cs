@@ -3,7 +3,6 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
 using Unity.Mathematics;
-using Unity.Transforms;
 
 // Electricity through wires (CampPower_System.md). Buildings joined by wires are one grid: wind and water feed what is switched on, wood is
 // burned for what is still missing or to charge, the rest charges the caravan and then the batteries. Too little: batteries pay, and when
@@ -20,7 +19,6 @@ public partial struct PowerGridSystem : ISystem
     private ComponentLookup<GeneratorFuel> _fuelLookup;
     private ComponentLookup<PowerConsumer> _consumerLookup;
     private ComponentLookup<PowerStorage> _storageLookup;
-    private ComponentLookup<LocalTransform> _transformLookup;
     private ComponentLookup<CaravanParked> _caravanParkedLookup;
     private BufferLookup<ResourceStack> _stackLookup;
     private BufferLookup<StorageCapacity> _capacityLookup;
@@ -29,14 +27,13 @@ public partial struct PowerGridSystem : ISystem
     [BurstCompile]
     public void OnCreate(ref SystemState state)
     {
-        _nodeQuery = SystemAPI.QueryBuilder().WithAll<PowerNode, LocalTransform>().Build();
+        _nodeQuery = SystemAPI.QueryBuilder().WithAll<PowerNode>().Build();
         _wireQuery = SystemAPI.QueryBuilder().WithAll<PowerWire>().Build();
         _nodeLookup = state.GetComponentLookup<PowerNode>(false);
         _generatorLookup = state.GetComponentLookup<PowerGenerator>(false);
         _fuelLookup = state.GetComponentLookup<GeneratorFuel>(false);
         _consumerLookup = state.GetComponentLookup<PowerConsumer>(false);
         _storageLookup = state.GetComponentLookup<PowerStorage>(false);
-        _transformLookup = state.GetComponentLookup<LocalTransform>(true);
         _caravanParkedLookup = state.GetComponentLookup<CaravanParked>(true);
         _stackLookup = state.GetBufferLookup<ResourceStack>(true);
         _capacityLookup = state.GetBufferLookup<StorageCapacity>(true);
@@ -53,7 +50,6 @@ public partial struct PowerGridSystem : ISystem
         _fuelLookup.Update(ref state);
         _consumerLookup.Update(ref state);
         _storageLookup.Update(ref state);
-        _transformLookup.Update(ref state);
         _caravanParkedLookup.Update(ref state);
         _stackLookup.Update(ref state);
         _capacityLookup.Update(ref state);
@@ -69,7 +65,6 @@ public partial struct PowerGridSystem : ISystem
             fuelLookup = _fuelLookup,
             consumerLookup = _consumerLookup,
             storageLookup = _storageLookup,
-            transformLookup = _transformLookup,
             caravanParkedLookup = _caravanParkedLookup,
             stackLookup = _stackLookup,
             capacityLookup = _capacityLookup,
@@ -93,7 +88,6 @@ public struct PowerGridJob : IJob
     public ComponentLookup<GeneratorFuel> fuelLookup;
     public ComponentLookup<PowerConsumer> consumerLookup;
     public ComponentLookup<PowerStorage> storageLookup;
-    [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
     [ReadOnly] public ComponentLookup<CaravanParked> caravanParkedLookup;
     [ReadOnly] public BufferLookup<ResourceStack> stackLookup;
     [ReadOnly] public BufferLookup<StorageCapacity> capacityLookup;

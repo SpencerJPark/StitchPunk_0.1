@@ -25,6 +25,8 @@ public partial struct WorkstationSummonSystem : ISystem
     [BurstCompile]
     public void OnUpdate(ref SystemState state)
     {
+        // PowerGridJob writes these and may still be running; a main-thread lookup does not wait for it by itself.
+        state.EntityManager.CompleteDependencyBeforeRW<ResourceChangeRequest>();
         resourceStackLookup.Update(ref state);
         resourceChangeRequestLookup.Update(ref state);
         resourceShortfallLookup.Update(ref state);

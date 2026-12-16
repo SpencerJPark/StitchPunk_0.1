@@ -67,6 +67,8 @@ public partial struct WorkstationCraftSystem : ISystem
 
     public void OnUpdate(ref SystemState state)
     {
+        // PowerGridJob writes these and may still be running; a main-thread lookup does not wait for it by itself.
+        state.EntityManager.CompleteDependencyBeforeRW<ResourceChangeRequest>();
         CraftRequestedAmmo(ref state);
 
         NativeList<Entity> requestingWorkstations = new NativeList<Entity>(Allocator.Temp);
