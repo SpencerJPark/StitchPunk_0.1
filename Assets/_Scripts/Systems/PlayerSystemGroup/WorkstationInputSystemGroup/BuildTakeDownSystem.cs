@@ -32,6 +32,12 @@ public partial struct BuildTakeDownSystem : ISystem
         {
             Entity hoveredBuilding = FindHoveredBuilding(
                 ref state, in cursorInput.ValueRO, in preview.ValueRO, buildMode.ValueRO.campCentre, ref buildingLibrary.library.Value);
+            // The wire tool has no footprint preview to fall back on, but it finds thin poles by distance.
+            if (hoveredBuilding == Entity.Null && SystemAPI.HasComponent<PlayerWireTool>(playerEntity))
+            {
+                PlayerWireTool wireTool = SystemAPI.GetComponent<PlayerWireTool>(playerEntity);
+                if (wireTool.isActive && SystemAPI.HasComponent<PlacedBuilding>(wireTool.hoveredNode)) hoveredBuilding = wireTool.hoveredNode;
+            }
             bool sameBuilding = hoveredBuilding != Entity.Null && hoveredBuilding == preview.ValueRO.hoveredBuilding;
             float heldSeconds = NextHeldSeconds(preview.ValueRO.takeDownHeldSeconds, cursorInput.ValueRO.takeDownHeld, sameBuilding, SystemAPI.Time.DeltaTime);
             if (heldSeconds >= ConstGameData.Building.TAKE_DOWN_HOLD_SECONDS)
