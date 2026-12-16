@@ -88,6 +88,21 @@ namespace StitchPunk.Tests.PlayMode
             Assert.AreEqual(0, loaded.food);
         }
 
+        // Every save failed in the Editor while the player owned a living zombie: Minion is a tag and has no value to read.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void SavingAMinion_KeepsItsEnabledBit(bool isEnabled)
+        {
+            Entity source = entityManager.CreateEntity(typeof(LocalTransform), typeof(Minion));
+            entityManager.SetComponentEnabled<Minion>(source, isEnabled);
+            Entity target = entityManager.CreateEntity(typeof(LocalTransform), typeof(Minion));
+            entityManager.SetComponentEnabled<Minion>(target, !isEnabled);
+
+            SaveSerialization.ApplyEntity(entityManager, target, SaveSerialization.WriteEntity(entityManager, source, SaveRoles.Minion));
+
+            Assert.AreEqual(isEnabled, entityManager.IsComponentEnabled<Minion>(target));
+        }
+
         // SM-A1: an older save (component layout changed since) must skip only that component, never the record.
         [Test]
         public void Apply_TruncatedOldLayout_SkipsOnlyTheMismatchedComponent()

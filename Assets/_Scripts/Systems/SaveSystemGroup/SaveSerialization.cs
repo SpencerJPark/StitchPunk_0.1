@@ -48,9 +48,11 @@ public static class SaveSerialization
             if (!recordedTypes.Add(saveable.managedType))
                 continue;
 
-            object boxed = ClosedGet(saveable.managedType).Invoke(entityManager, new object[] { source });
+            // Entities throws on reading or writing the value of a tag such as Minion; only its enabled bit means anything.
             int size = SizeOf(saveable.managedType);
-            byte[] bytes = StructToBytes(boxed, size);
+            byte[] bytes = saveable.componentType.IsZeroSized
+                ? new byte[size]
+                : StructToBytes(ClosedGet(saveable.managedType).Invoke(entityManager, new object[] { source }), size);
 
             bool enabled = !saveable.isEnableable
                 || entityManager.IsComponentEnabled(source, saveable.componentType);
@@ -111,8 +113,8 @@ public static class SaveSerialization
                 continue;
             }
 
-            object boxed = BytesToStruct(type, bytes);
-            ClosedSet(type).Invoke(entityManager, new object[] { target, boxed });
+            if (!componentType.IsZeroSized)
+                ClosedSet(type).Invoke(entityManager, new object[] { target, BytesToStruct(type, bytes) });
 
             if (typeof(IEnableableComponent).IsAssignableFrom(type))
                 entityManager.SetComponentEnabled(target, componentType, component.enabled);

@@ -4101,6 +4101,84 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 2056743451}
   m_SourcePrefab: {fileID: 100100000, guid: c7df5a12f0afc5a4186c4dc99eba6f7f, type: 3}
+--- !u!1001 &1406643380
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1541265270322740028, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      propertyPath: m_Name
+      value: MarketStreet_ShopToLet
+      objectReference: {fileID: 0}
+    - target: {fileID: 6479668460105598837, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 35
+      objectReference: {fileID: 0}
+    - target: {fileID: 6479668460105598837, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6479668460105598837, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 6479668460105598837, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6479668460105598837, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6479668460105598837, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6479668460105598837, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6479668460105598837, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6479668460105598837, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6479668460105598837, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1541265270322740028, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1406643382}
+  m_SourcePrefab: {fileID: 100100000, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+--- !u!1 &1406643381 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1541265270322740028, guid: 863b605e05724cf4fbb72ffc4a62a815, type: 3}
+  m_PrefabInstance: {fileID: 1406643380}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1406643382
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1406643381}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8994611a03bd583b98136dcf0edda43d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StitchPunk.Authoring::ShopCounterAuthoring
+  shop: {fileID: 11400000, guid: 447cd417efda50f7b35ef8d47bf668ce, type: 2}
 --- !u!1 &1551899769
 GameObject:
   m_ObjectHideFlags: 0
@@ -6257,3 +6335,4 @@ SceneRoots:
   - {fileID: 1042623646}
   - {fileID: 425475584}
   - {fileID: 947968483}
+  - {fileID: 1406643380}
