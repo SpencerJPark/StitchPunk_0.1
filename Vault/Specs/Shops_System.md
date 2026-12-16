@@ -1,6 +1,6 @@
 # Shops — buy from shopkeepers, then run a shop of your own
 
-> Status: 🔨 2026-12-16: answered by the owner (§6). SH-1 and SH-2 are built and played on Market Street; next are SH-4 to SH-6, then SH-3 and SH-7.
+> Status: 🔨 2026-12-16: answered by the owner (§6). SH-1, SH-2, SH-4 and SH-5 are built and played on Market Street; next are SH-6, then SH-3 and SH-7.
 
 Owner, 2026-12-15 and 16: "start to build out maybe like the storefront side of things". Both directions: shops that sell to the player, and one the player runs. A story conversation may open a shop. People get names. The player's shop is a fixed shop in a town that they take over, served by them or an assigned minion.
 
@@ -46,7 +46,7 @@ Townspeople and the player's zombies have no quarrel (`attackFactions`), so a zo
 - **SH-D8 First version has no rent, no wages, no price setting and no thieves.**
 - **SH-D9 The player's shop sells zombies and nothing else** (owner, §6). A zombie put up for sale goes through the same release as one handed over for a letter order (`TradeDeliverySystem.ReleaseToClient`), so it leaves the squad, the group and the army count in one place.
 - **SH-D10 A walk-in customer pays less than a letter.** The price is the letter's own formula (`TradeMath.UnitTierWeight` times `currencyPerDifficulty`) times 0.75, scaled by the zombie's health: about 20 for a plain one, 27 for a runner, 36 for a brute. A letter pays the full weight plus extra for deadline, danger and reputation, so it is always the better sale. The shop's use is that it takes whatever you have, whenever.
-- **SH-D11 Stock is a list, with bodies to look at.** What is for sale is a row of kinds and health on the counter, which is what the save holds and what sales use up. Bodies stand in the places while the counter is loaded, and one whose row has been sold walks off.
+- **SH-D11 The bodies are the stock.** A zombie for sale carries `ZombieForSale` with the counter's spot id, and the save already holds every body, so there is no second list to fall out of step. One that is sold walks off. *(Changed while building: it was a list on the counter with bodies as decoration.)*
 
 ## 4. Design
 
@@ -59,26 +59,25 @@ public struct ShopCounter : IComponentData
     public FixedString32Bytes shopName;   // "general store"
     public float opensAtHour, closesAtHour;
     public int priceToTakeOver;
-    public Entity minionInCharge;         // Player shops only; Entity.Null = nobody assigned
-    public int till;
-    public double settledWorldSeconds;
-    public uint customerSeed;
+    public float customersDue;            // the till is the Currency row of TradeGoods
 }
-public struct PlayerServing : IComponentData, IEnableableComponent { public Entity counter; }   // on the player
+public struct ZombieForSale : IComponentData { public int counterSpotId; /* place, stand point */ }
+public struct ShopMinder : IComponentData { public int counterSpotId; }                         // the zombie in charge
 public struct ShopLink : IComponentData { public Entity counter; }                              // on a story NPC
 public struct ShopsSnapshot : IComponentData, IPersistMayGrow { public FixedList512Bytes<ShopSnapshotEntry> shops; }
 ```
 
-A saved minion in charge is found again by the counter's spot id when the player's minions are restored; if it is gone, the shop loads with nobody in charge.
+A saved minion in charge carries the counter's spot id, so it is still in charge after a load.
 
 | System | Group | Job |
 |---|---|---|
 | `ShopServiceSystem` ✅ | `TradeSystemGroup` | who is serving at each counter; a keeper's goods and purse go back to full at opening time; an absent keeper is sent to their post |
-| `ShopSalesSystem` | `TradeSystemGroup` | SH-D5 for the player's shops |
+| `PlayerShopSystem` ✅ | `TradeSystemGroup` | take over, put up for sale, take back, empty the till, leave a zombie in charge |
+| `ShopSalesSystem` ✅ | `TradeSystemGroup` | SH-D5 for the player's shops |
 | `ShopCustomerSystem` | `CrowdLifeSystemGroup` | SH-D6 |
-| `ShopTradeSystem` | `TradeSystemGroup` | buy, sell, put on the shelf, take back, empty the till, take over |
+| `ShopTradeSystem` ✅ | `TradeSystemGroup` | buy and sell |
 | `DialogueShopSystem` | `DialogueSystemGroup` | `DialogueIds.Events.OpenShop`: opens the speaker's `ShopLink` counter once the conversation ends |
-| `MinionShopWorkSystem` | `MinionActionSelectionSystemGroup` | walks the assigned minion to its place and keeps it there |
+| `MinionShopWorkSystem` ✅ | `MinionActionSelectionSystemGroup` | walks the assigned minion to its place and keeps it there |
 
 `ShopTalkSystem` also looks at counters. Rules that can be tested alone go in `Utils/Economy/ShopRules.cs` (customers due, what they buy, price check) and `Utils/PersonNames.cs`. Numbers go in `ConstGameData.Shops`.
 
@@ -93,8 +92,8 @@ Each phase ends with a play check and pictures.
 | **SH-1** ✅ | Names, on wagon crews and keepers | Two traders have different names, and the same ones after save and load |
 | **SH-2** ✅ | The renaming of SH-D1, `ShopCounter`, keepers' shops, hours, restock, save | Buy a bandage in Market Street; come back at night: closed; wagons still trade as before |
 | **SH-3** | A conversation opens a shop | A story NPC's answer opens their goods; *Back* ends cleanly |
-| **SH-4** | Take over an empty shop, put zombies up for sale, till, serving it yourself | Pay, put up two zombies, serve, sell one, take one back, empty the till, save and load |
-| **SH-5** | A minion in charge, sales while away | Assign one, drive off for a day, come back to coins; killing the minion stops sales |
+| **SH-4** ✅ | Take over an empty shop, put zombies up for sale, till, serving it yourself | Pay, put up two zombies, serve, sell one, take one back, empty the till, save and load |
+| **SH-5** ✅ | A minion in charge, sales while away | Assign one, drive off for a day, come back to coins; killing the minion stops sales |
 | **SH-6** | Visible customers | Shoppers walk up, buy and leave; none get stuck |
 | **SH-7** | Shops in `OpenWorldSlice`, with drawn counters in the shared building set | The whole loop in the owner's scene |
 

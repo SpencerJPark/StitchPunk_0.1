@@ -19,6 +19,7 @@ namespace StitchPunk.Editor.ContentAuthoring
         const string ObjectPrefix = "MarketStreet";
         const int DistrictIdentifier = 1;
         const float StreetZ = 10f;
+        const string ShopToLetName = "MarketStreet_ShopToLet";
         const int GeneralStoreStallIndex = 2;
         const int GunsmithStallIndex = 3;
 
@@ -202,7 +203,18 @@ namespace StitchPunk.Editor.ContentAuthoring
             stall.AddComponent<ShopCounterAuthoring>().shop = AssetDatabase.LoadAssetAtPath<ShopSO>(shopAssetPath);
         }
 
-        // Puts the two shops and the shop panel into the scene as it is, without rebuilding the street.
+        // At the east end, with room for zombies in a row on both sides. Nobody's post, so no HeroPostAuthoring.
+        static bool PlaceShopToLet(Scene subScene)
+        {
+            foreach (ShopCounterAuthoring shopCounter in Object.FindObjectsByType<ShopCounterAuthoring>(FindObjectsInactive.Include))
+                if (shopCounter.name == ShopToLetName) return true;
+            GameObject shopToLet = InstantiateSpot(ActionType.WorkAtPost, ShopToLetName, new Vector3(35f, 0f, 6f), subScene);
+            if (shopToLet == null) return false;
+            AddShopCounter(shopToLet, "Assets/ScriptableObjects/Trade/Shop_ToLet.asset");
+            return true;
+        }
+
+        // Puts the two shops, the empty one and the shop panel into the scene as it is, without rebuilding the street.
         [MenuItem("Stitch Punk/Content/Add Shops To Market Street")]
         public static void AddShopsToMarketStreet()
         {
@@ -222,6 +234,7 @@ namespace StitchPunk.Editor.ContentAuthoring
                 if (heroPost.name == "MarketStreet_Stall_" + GeneralStoreStallIndex) AddShopCounter(heroPost.gameObject, "Assets/ScriptableObjects/Trade/Shop_GeneralStore.asset");
                 if (heroPost.name == "MarketStreet_Stall_" + GunsmithStallIndex) AddShopCounter(heroPost.gameObject, "Assets/ScriptableObjects/Trade/Shop_Gunsmith.asset");
             }
+            PlaceShopToLet(subScene);
             EditorSceneManager.MarkSceneDirty(subScene);
             EditorSceneManager.SaveScene(subScene);
             EditorSceneManager.CloseScene(subScene, true);
@@ -290,7 +303,7 @@ namespace StitchPunk.Editor.ContentAuthoring
             }
 
             GameObject tavernTable = InstantiateSpot(ActionType.EatAtTable, "MarketStreet_TavernTable", new Vector3(0f, 0f, 13f), subScene);
-            return tavernTable != null;
+            return tavernTable != null && PlaceShopToLet(subScene);
         }
 
         static void CreateShepherdGroup(Scene subScene)

@@ -788,7 +788,8 @@ public class PlayerInputManager : MonoBehaviour, IUpdateObserver
 
     private void OpenMenu()
     {
-        if (menuOpen || !TryResolvePlayerEntity()) return;
+        // A scene without a pause menu would stay frozen: closing a panel under it leaves unpausing to the menu.
+        if (menuOpen || GameMenuManager.Instance == null || !TryResolvePlayerEntity()) return;
 
         PlayerActionMap actionMap = entityManager.GetComponentData<PlayerActionMap>(playerEntity);
         mapBeforeMenu = actionMap.activeActionMap;

@@ -15,6 +15,8 @@ public partial struct ShopLoadSyncSystem : ISystem
 
     public void OnUpdate(ref SystemState state)
     {
+        RestoreWhoOwnsEachShop(ref state);
+
         Entity gameDataEntity = SystemAPI.GetSingletonEntity<GameDataTag>();
         ShopsSnapshot snapshot = SystemAPI.GetComponent<ShopsSnapshot>(gameDataEntity);
         if (snapshot.hasData == 0) return;
@@ -37,6 +39,27 @@ public partial struct ShopLoadSyncSystem : ISystem
                     goodsRows[rowIndex] = goodsRow;
                 }
                 break;
+            }
+        }
+    }
+
+    private void RestoreWhoOwnsEachShop(ref SystemState state)
+    {
+        Entity gameDataEntity = SystemAPI.GetSingletonEntity<GameDataTag>();
+        if (!SystemAPI.HasComponent<PlayerShopsSnapshot>(gameDataEntity)) return;
+        PlayerShopsSnapshot playerShops = SystemAPI.GetComponent<PlayerShopsSnapshot>(gameDataEntity);
+        if (playerShops.hasData == 0) return;
+        playerShops.hasData = 0;
+        SystemAPI.SetComponent(gameDataEntity, playerShops);
+
+        foreach (RefRW<ShopCounter> counter in SystemAPI.Query<RefRW<ShopCounter>>())
+        {
+            for (int shopIndex = 0; shopIndex < playerShops.shops.Length; shopIndex++)
+            {
+                PlayerShopSnapshotEntry entry = playerShops.shops[shopIndex];
+                if (entry.spotId != counter.ValueRO.spotId || counter.ValueRO.owner == ShopOwner.Keeper) continue;
+                counter.ValueRW.owner = entry.owner;
+                counter.ValueRW.customersDue = entry.customersDue;
             }
         }
     }

@@ -30,9 +30,15 @@ public static class ShopPeople
     public static bool TradesNow(EntityManager entityManager, Entity shop)
     {
         if (entityManager.HasComponent<ShopCounter>(shop))
-            return entityManager.GetComponentData<ShopCounter>(shop).server != Entity.Null;
+            return !IsForThePlayerToRun(entityManager, shop) && entityManager.GetComponentData<ShopCounter>(shop).server != Entity.Null;
         TravellingCaravan wagon = entityManager.GetComponentData<TravellingCaravan>(shop);
         return wagon.crewKind == CaravanCrewKind.Trader && wagon.phase == TravellingCaravanPhase.Parked;
+    }
+
+    // An empty shop or the player's own: no keeper and no goods on a shelf.
+    public static bool IsForThePlayerToRun(EntityManager entityManager, Entity shop)
+    {
+        return entityManager.HasComponent<ShopCounter>(shop) && entityManager.GetComponentData<ShopCounter>(shop).owner != ShopOwner.Keeper;
     }
 
     private static int WorkSpotOf(EntityManager entityManager, Entity person)

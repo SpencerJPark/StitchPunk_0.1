@@ -8,6 +8,7 @@ using Unity.Transforms;
 // Keeps ShopCounter.server on whoever is behind each counter in opening hours, and fills the shelves again each morning (Shops_System.md SH-D2).
 // A keeper who is elsewhere in opening hours is sent to their post: far from the player their brain is off, so they would never set out,
 // and left to choose for themselves they prefer a stroll nearby to a post across town.
+// The player serves at their own shop by standing at it; otherwise the zombie they left in charge does.
 [BurstCompile]
 [UpdateInGroup(typeof(TradeSystemGroup))]
 [UpdateBefore(typeof(ShopTradeSystem))]
@@ -31,12 +32,16 @@ public partial struct ShopServiceSystem : ISystem
     {
         NativeHashMap<int, PersonAtWork> keepersBySpotId = new NativeHashMap<int, PersonAtWork>(16, state.WorldUpdateAllocator);
         JobHandle gatherHandle = new GatherKeepersJob { keepersBySpotId = keepersBySpotId }.Schedule(state.Dependency);
+        gatherHandle = new GatherMindersJob { keepersBySpotId = keepersBySpotId }.Schedule(gatherHandle);
+        SystemAPI.TryGetSingletonEntity<Player>(out Entity playerEntity);
         bool hasBrainLibrary = SystemAPI.TryGetSingleton(out BrainLibrary brainLibrary) && brainLibrary.blob.IsCreated;
         state.Dependency = new ServeAndRestockJob
         {
             keepersBySpotId = keepersBySpotId,
             worldClock = SystemAPI.GetSingleton<WorldClock>(),
             deltaTime = SystemAPI.Time.DeltaTime,
+            playerEntity = playerEntity,
+            transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(true),
             hasBrainLibrary = hasBrainLibrary,
             brainLibraryBlob = hasBrainLibrary ? brainLibrary.blob : default,
             utilityBrainLookup = SystemAPI.GetComponentLookup<UtilityBrain>(true),
@@ -60,11 +65,25 @@ public partial struct ShopServiceSystem : ISystem
     }
 
     [BurstCompile]
+    [WithDisabled(typeof(Dead))]
+    private partial struct GatherMindersJob : IJobEntity
+    {
+        public NativeHashMap<int, PersonAtWork> keepersBySpotId;
+
+        public void Execute(Entity minder, in ShopMinder shopMinder, in LocalTransform transform)
+        {
+            keepersBySpotId[shopMinder.counterSpotId] = new PersonAtWork { person = minder, position = transform.Position };
+        }
+    }
+
+    [BurstCompile]
     private partial struct ServeAndRestockJob : IJobEntity
     {
         [ReadOnly] public NativeHashMap<int, PersonAtWork> keepersBySpotId;
         public WorldClock worldClock;
         public float deltaTime;
+        public Entity playerEntity;
+        [ReadOnly] public ComponentLookup<LocalTransform> transformLookup;
         public bool hasBrainLibrary;
         public BlobAssetReference<BrainLibraryBlob> brainLibraryBlob;
         [ReadOnly] public ComponentLookup<UtilityBrain> utilityBrainLookup;
@@ -79,6 +98,14 @@ public partial struct ShopServiceSystem : ISystem
             bool keeperIsHere = keepersBySpotId.TryGetValue(counter.spotId, out PersonAtWork keeper)
                 && math.distance(keeper.position.xz, transform.Position.xz) <= ConstGameData.Shops.BEHIND_THE_COUNTER_METRES;
             counter.server = isOpen && keeperIsHere ? keeper.person : Entity.Null;
+            if (counter.owner != ShopOwner.Keeper)
+            {
+                bool playerIsHere = transformLookup.TryGetComponent(playerEntity, out LocalTransform playerTransform)
+                    && math.distance(playerTransform.Position.xz, transform.Position.xz) <= ConstGameData.Shops.BEHIND_THE_COUNTER_METRES;
+                if (counter.owner == ShopOwner.ToLet) counter.server = Entity.Null;
+                else if (isOpen && playerIsHere) counter.server = playerEntity;
+                return;
+            }
 
             counter.secondsUntilKeeperIsCalled -= deltaTime;
             if (isOpen && !keeperIsHere && keeper.person != Entity.Null && counter.secondsUntilKeeperIsCalled <= 0f)

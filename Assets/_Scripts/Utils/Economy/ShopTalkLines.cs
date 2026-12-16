@@ -33,6 +33,15 @@ public static class ShopTalkLines
             : "Closed, opens at " + HourOnTheClock(opensAtHour);
     }
 
+    // Over the player's own counter, and at the top of its panel.
+    public static string WhoServes(in ShopCounter counter, bool isThePlayer, float timeOfDay01)
+    {
+        if (!ShopRules.IsOpenAt(timeOfDay01, counter.opensAtHour, counter.closesAtHour))
+            return "Closed, opens at " + HourOnTheClock(counter.opensAtHour);
+        if (counter.server == Unity.Entities.Entity.Null) return "Open, but nobody is serving";
+        return isThePlayer ? "Open, you are serving" : "Open, your zombie is serving";
+    }
+
     private static string HourOnTheClock(float hour)
     {
         int wholeHour = (int)math.round(hour) % 24;

@@ -1143,3 +1143,15 @@ Outside the Full and Puppet rings `UtilityBrain` is off, so nobody there starts 
 
 ## A unit that loses its target claim every frame stands frozen (2026-12-16)
 `TargetReservationSystem` resets a loser to Idle and makes it think again at once. With only one target it will accept (a post holder's own post) it loses again next frame, forever, with nothing in the console. The sign is `StateMachine` Idle with a full `UtilityActions` buffer and `ThinkRate.timeUntilNextThink` at exactly 0. Posts with a `HeroPost` are therefore kept out of `scheduleSpotCells`. Home doors can still do it at night.
+
+## A tag marked `IPersist` made every save fail in the Editor (2026-12-16)
+
+`Minion` has no fields, and reading the value of a zero-sized component throws when the collection checks are on: in the Editor, not in a release build. So `PersistentSaveSystem` threw, and nothing was written, whenever the player owned a living zombie. `SaveSerialization` now saves only the enabled bit of a tag.
+
+## Changes queued in the frame of a load play back on destroyed bodies (2026-12-16)
+
+The moment commit runs in `SaveSystemGroup`, before `EndSimulationEntityCommandBufferSystem`. A destroyed body lives on as a shell while it has cleanup components (`Child` is one), so a queued `SetComponentEnabled` on it throws *"has not been added to the entity"* and every later change in that buffer is lost. It was rare: one load in a dozen. `MomentSnapshotCommitSystem` now plays the buffers back first.
+
+## No `GameMenuManager` in a scene: Escape froze the game (2026-12-16)
+
+Escape over an open panel handed time back to a pause menu that was not there (Market Street). `PlayerInputManager.OpenMenu` now does nothing without one.

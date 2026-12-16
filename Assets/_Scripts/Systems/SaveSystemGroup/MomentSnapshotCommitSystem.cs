@@ -18,6 +18,10 @@ public partial class MomentSnapshotCommitSystem : SystemBase
         PendingMomentCommit.StagingWorld = null;
         PendingMomentCommit.SavedElapsedTime = 0.0;
 
+        // The end-of-frame command buffers play back after this and would stop at the first body the commit destroyed.
+        EntityManager.CompleteAllTrackedJobs();
+        World.GetExistingSystemManaged<EndSimulationEntityCommandBufferSystem>()?.Update();
+
         Stopwatch stopwatch = Stopwatch.StartNew();
         MomentSnapshot.Commit(EntityManager, pendingWorld, savedElapsedTime);
         stopwatch.Stop();

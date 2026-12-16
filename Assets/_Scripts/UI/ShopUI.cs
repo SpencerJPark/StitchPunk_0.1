@@ -6,12 +6,13 @@ using UnityEngine.UIElements;
 // Placeholder panel for a parked travelling caravan (TravellingCaravans_System.md) or a shop counter (Shops_System.md), built in
 // code so a Rive artboard can replace it. Up while ShopOpen is enabled on one. Opened from the wagon: a trader's goods and the two
 // thefts. Opened by talking to someone (InPersonTrade_System.md): a conversation, with their goods one answer away.
-// Every trade, theft and goodbye is a ShopRequest; ShopTradeSystem does the work.
+// Every trade, theft and goodbye is a ShopRequest; ShopTradeSystem does the work. An empty shop and the player's own have their own
+// page (PlayerShopPage).
 public class ShopUI : MonoBehaviour
 {
     private static readonly Color PanelColor = new Color(0.93f, 0.87f, 0.74f, 0.97f);
-    private static readonly Color InkColor = new Color(0.24f, 0.14f, 0.08f);
-    private static readonly Color MutedInkColor = new Color(0.45f, 0.35f, 0.28f);
+    internal static readonly Color InkColor = new Color(0.24f, 0.14f, 0.08f);
+    internal static readonly Color MutedInkColor = new Color(0.45f, 0.35f, 0.28f);
     private static readonly Color TheftInkColor = new Color(0.55f, 0.12f, 0.1f);
 
     [SerializeField] private UIDocument panelDocument;
@@ -37,6 +38,7 @@ public class ShopUI : MonoBehaviour
     private bool isShowingGoods;
     private Entity speaker;
     private string spokenLine;
+    private PlayerShopPage playerShopPage;
 
     private void OnEnable()
     {
@@ -67,6 +69,7 @@ public class ShopUI : MonoBehaviour
                 ComponentType.ReadOnly<ShopOpen>(), ComponentType.ReadOnly<TradeGoods>());
             playerQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Player>());
             worldClockQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<WorldClock>());
+            playerShopPage = new PlayerShopPage(world.EntityManager, goodsList, Request);
         }
 
         EntityManager entityManager = world.EntityManager;
@@ -114,7 +117,7 @@ public class ShopUI : MonoBehaviour
         isShowingGoods = !isConversation;
         lastRenderedSignature = 0u;
         float timeOfDay01 = worldClockQuery.TryGetSingleton(out WorldClock worldClock) ? worldClock.timeOfDay01 : 0.5f;
-        spokenLine = entityManager.HasComponent<ShopCounter>(shownShop)
+        spokenLine = !isConversation ? "" : entityManager.HasComponent<ShopCounter>(shownShop)
             ? ShopTalkLines.ShopkeeperGreeting(ShopPeople.NameOf(entityManager, shownShop, speaker), timeOfDay01)
             : ShopTalkLines.Greeting(entityManager.GetComponentData<TravellingCaravan>(shownShop).crewKind, timeOfDay01);
         // A conversation sits low, so the person being talked to stays in view above it.
@@ -218,6 +221,11 @@ public class ShopUI : MonoBehaviour
     private void Refresh(EntityManager entityManager)
     {
         if (!entityManager.Exists(shownShop)) return;
+        if (ShopPeople.IsForThePlayerToRun(entityManager, shownShop))
+        {
+            RefreshPlayerShopPage(entityManager);
+            return;
+        }
         bool isCounter = entityManager.HasComponent<ShopCounter>(shownShop);
         bool tradesNow = ShopPeople.TradesNow(entityManager, shownShop);
         DynamicBuffer<TradeGoods> cargo = entityManager.GetBuffer<TradeGoods>(shownShop, true);
@@ -275,6 +283,26 @@ public class ShopUI : MonoBehaviour
             ? "You have " + playerCurrency + " Currency · " + (isCounter ? "the till" : "the trader") + " has " + crewPurse
             : "They are not here to trade. Their purse holds " + crewPurse + " Currency.";
 
+        FocusAfterRebuild(goodsList, focusedButtonName);
+    }
+
+    private void RefreshPlayerShopPage(EntityManager entityManager)
+    {
+        float timeOfDay01 = worldClockQuery.TryGetSingleton(out WorldClock worldClock) ? worldClock.timeOfDay01 : 0.5f;
+        Entity playerEntity = playerQuery.GetSingletonEntity();
+        uint signature = playerShopPage.Signature(entityManager, playerEntity, shownShop);
+        if (signature == lastRenderedSignature) return;
+        lastRenderedSignature = signature;
+
+        SetShown(speechLabel, false);
+        SetShown(purseLabel, true);
+        SetShown(goodsList, true);
+        SetShown(answerList, false);
+        SetShown(theftSection, false);
+        leaveButton.text = "Leave";
+        string focusedButtonName = (panelRoot.focusController?.focusedElement as Button)?.name;
+        goodsList.Clear();
+        playerShopPage.Build(entityManager, playerEntity, shownShop, timeOfDay01, titleLabel, purseLabel);
         FocusAfterRebuild(goodsList, focusedButtonName);
     }
 
@@ -342,10 +370,15 @@ public class ShopUI : MonoBehaviour
 
     private void Request(ShopRequestKind kind, ResourceType resourceType, int quantity)
     {
+        Request(new ShopRequest { kind = kind, resourceType = resourceType, quantity = quantity });
+    }
+
+    private void Request(ShopRequest request)
+    {
         if (queryWorld == null || !queryWorld.IsCreated) return;
         EntityManager entityManager = queryWorld.EntityManager;
         if (!entityManager.Exists(shownShop) || !entityManager.HasBuffer<ShopRequest>(shownShop)) return;
-        entityManager.GetBuffer<ShopRequest>(shownShop).Add(new ShopRequest { kind = kind, resourceType = resourceType, quantity = quantity });
+        entityManager.GetBuffer<ShopRequest>(shownShop).Add(request);
     }
 
     private Button MakeGoodsButton(string text, ShopRequestKind kind, ResourceType resourceType)
@@ -358,7 +391,7 @@ public class ShopUI : MonoBehaviour
         return button;
     }
 
-    private static Button MakeButton(string text, float height, System.Action handler)
+    internal static Button MakeButton(string text, float height, System.Action handler)
     {
         Button button = new Button { text = text };
         button.style.minHeight = height;
@@ -369,7 +402,7 @@ public class ShopUI : MonoBehaviour
         return button;
     }
 
-    private static Label MakeLabel(string text, int fontSize, FontStyle fontStyle, Color color)
+    internal static Label MakeLabel(string text, int fontSize, FontStyle fontStyle, Color color)
     {
         Label label = new Label(text);
         label.style.fontSize = fontSize;
