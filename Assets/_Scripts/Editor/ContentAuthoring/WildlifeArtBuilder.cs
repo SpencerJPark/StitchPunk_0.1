@@ -72,8 +72,7 @@ public static class WildlifeArtBuilder
 
         foreach (CutoutCut cut in cutout.cuts)
         {
-            string cutAddress = cut.sliceName + CutoutCut.AddressSeparator + cut.name;
-            if (!ShapeSetEditing.TryAddOrUpdateCutShape(shapeSet, cutout, cutAddress, cut.sliceName, out int shapeIndex, out string refusal))
+            if (!ShapeSetEditing.TryAddOrUpdateCutShape(shapeSet, cutout, cut.Address, cut.sliceName, out int shapeIndex, out string refusal))
             {
                 Debug.LogError("[WildlifeArt] " + cut.sliceName + ": " + refusal);
                 return false;
