@@ -7,30 +7,30 @@ public static class ResourceNodeFeedbackRules
     private const string FallbackVerb = "Gather";
     private const string FallbackNodeName = "Node";
 
-    // Indexed by (int)ResourceType: None, Wood, ScrapMetal, Corpse, Electricity, Currency, RevivalRound, PistolRounds, BlunderbussShot, RifleRounds, Bandage, Ore.
+    // Indexed by (int)ResourceType: None, Wood, ScrapMetal, Corpse, Electricity, Currency, RevivalRound, PistolRounds, BlunderbussShot, RifleRounds, Bandage, Ore, Food.
     private static readonly string[] InteractVerbs =
     {
         FallbackVerb, "Chop", "Salvage", "Dig", FallbackVerb, FallbackVerb,
-        FallbackVerb, FallbackVerb, FallbackVerb, FallbackVerb, FallbackVerb, "Mine",
+        FallbackVerb, FallbackVerb, FallbackVerb, FallbackVerb, FallbackVerb, "Mine", "Butcher",
     };
 
     private static readonly string[] NodeNames =
     {
         FallbackNodeName, "Tree", "Scrap", "Grave", FallbackNodeName, FallbackNodeName,
-        FallbackNodeName, FallbackNodeName, FallbackNodeName, FallbackNodeName, FallbackNodeName, "Rock",
+        FallbackNodeName, FallbackNodeName, FallbackNodeName, FallbackNodeName, FallbackNodeName, "Rock", "Dead animal",
     };
 
     // Null entries fall back to ToString, so only the nouns that differ from the enum name need a row.
     private static readonly string[] UnitNames =
     {
         null, "wood", "scrap", "corpse", "electricity", "coin",
-        null, null, null, null, null, "ore",
+        null, null, null, null, null, "ore", "food",
     };
 
     private static readonly string[] DisplayNames =
     {
         null, "Wood", "Scrap", "Corpse", null, null,
-        "Revival round", "Pistol rounds", "Blunderbuss shot", "Rifle rounds", null, "Ore",
+        "Revival round", "Pistol rounds", "Blunderbuss shot", "Rifle rounds", null, "Ore", "Food",
     };
 
     private static readonly string[] SmelterWords =

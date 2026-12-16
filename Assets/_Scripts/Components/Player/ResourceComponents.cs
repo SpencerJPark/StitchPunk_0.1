@@ -43,8 +43,8 @@ public struct ResourceShortfall : IComponentData, IEnableableComponent
     public double stampedTime;
 }
 
-// Blittable mirror of ResourceStack for IPersist (buffers are not saveable).
-public struct PlayerResourcesSnapshot : IComponentData, IPersist
+// Blittable mirror of ResourceStack for IPersist (buffers are not saveable). Add new amounts at the end only.
+public struct PlayerResourcesSnapshot : IComponentData, IPersistMayGrow
 {
     public int wood;
     public int scrapMetal;
@@ -57,4 +57,5 @@ public struct PlayerResourcesSnapshot : IComponentData, IPersist
     public int rifleRounds;
     public int bandage;
     public int ore;
+    public int food;
 }

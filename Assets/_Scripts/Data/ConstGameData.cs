@@ -331,6 +331,7 @@ public static class ConstGameData
         public const float ROLL_TARGET_LOOKAHEAD_METRES = 50f;
 
         // PlayerBandageSystem
+        public const int FOOD_HEALS_HALF_HEARTS = 1;
         public const float BANDAGE_CHANNEL_MOVE_SPEED_MULTIPLIER = 0.4f;
 
         // PlayerAimSystem
@@ -789,23 +790,23 @@ public static class ConstGameData
                         groupSizeMin = 3, groupSizeMax = 7, groupsNearPlayer = 3 };
                 case AnimalKind.Rabbit:
                     return new AnimalTraits { walkSpeed = 1.6f, runSpeed = 7.5f, sightMetres = 11f, fleeMetres = 6f, wanderMetres = 7f,
-                        restSecondsMin = 1.5f, restSecondsMax = 5f, strideMetres = 0.9f, hopMetres = 0.35f,
+                        restSecondsMin = 1.5f, restSecondsMax = 5f, strideMetres = 0.9f, hopMetres = 0.35f, foodAmount = 1,
                         groupSizeMin = 1, groupSizeMax = 3, groupsNearPlayer = 2 };
                 case AnimalKind.Squirrel:
                     return new AnimalTraits { walkSpeed = 2.4f, runSpeed = 6.5f, sightMetres = 9f, fleeMetres = 6f, wanderMetres = 5f,
-                        restSecondsMin = 1f, restSecondsMax = 3.5f, strideMetres = 0.5f, hopMetres = 0.14f,
+                        restSecondsMin = 1f, restSecondsMax = 3.5f, strideMetres = 0.5f, hopMetres = 0.14f, foodAmount = 1,
                         groupSizeMin = 1, groupSizeMax = 2, groupsNearPlayer = 2 };
                 case AnimalKind.Deer:
                     return new AnimalTraits { walkSpeed = 1.3f, runSpeed = 9f, sightMetres = 19f, fleeMetres = 12f, wanderMetres = 12f,
-                        restSecondsMin = 3f, restSecondsMax = 9f, strideMetres = 2.6f, hopMetres = 0.55f, extraHitRadiusMetres = 0.4f,
+                        restSecondsMin = 3f, restSecondsMax = 9f, strideMetres = 2.6f, hopMetres = 0.55f, extraHitRadiusMetres = 0.4f, foodAmount = 3,
                         groupSizeMin = 2, groupSizeMax = 4, groupsNearPlayer = 1 };
                 case AnimalKind.Wolf:
                     return new AnimalTraits { walkSpeed = 1.7f, runSpeed = 6.2f, sightMetres = 24f, fleeMetres = 15f, wanderMetres = 14f,
-                        restSecondsMin = 2f, restSecondsMax = 6f, strideMetres = 1.5f, hopMetres = 0.16f, biteMetres = 1.5f, biteDamage = 15, extraHitRadiusMetres = 0.4f,
+                        restSecondsMin = 2f, restSecondsMax = 6f, strideMetres = 1.5f, hopMetres = 0.16f, biteMetres = 1.5f, biteDamage = 15, extraHitRadiusMetres = 0.4f, foodAmount = 2,
                         groupSizeMin = 3, groupSizeMax = 4, groupsNearPlayer = 1 };
                 default:
                     return new AnimalTraits { walkSpeed = 1.2f, runSpeed = 5.6f, sightMetres = 16f, fleeMetres = 7f, wanderMetres = 14f,
-                        restSecondsMin = 3f, restSecondsMax = 8f, strideMetres = 1.5f, hopMetres = 0.1f, biteMetres = 1.9f, biteDamage = 25, extraHitRadiusMetres = 0.8f,
+                        restSecondsMin = 3f, restSecondsMax = 8f, strideMetres = 1.5f, hopMetres = 0.1f, biteMetres = 1.9f, biteDamage = 25, extraHitRadiusMetres = 0.8f, foodAmount = 5,
                         groupSizeMin = 1, groupSizeMax = 1, groupsNearPlayer = 1 };
             }
         }
@@ -830,7 +831,7 @@ public static class ConstGameData
         public const float SQUIRREL_CLIMB_SPEED = 3.2f;
         public const float SQUIRREL_PERCH_HEIGHT_METRES = 3.2f;
         public const float SQUIRREL_UP_A_TREE_SECONDS = 5f;
-        public const float CARCASS_SECONDS = 30f;
+        public const float CARCASS_SECONDS = 90f;       // long enough to finish the fight and come back for the food
         public const float FALL_SPEED = 8f;
 
         // Birds: they climb, swerve at random, then make for a spot the whole flock agreed on

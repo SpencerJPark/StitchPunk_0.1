@@ -4,6 +4,10 @@ using Unity.Entities;
 // structs holding an Entity or BlobAssetReference are excluded by PersistRegistry. Buffers are not saved.
 public interface IPersist { }
 
+// Normally a struct whose size changed since the save is dropped whole. This one keeps its saved values and starts the new fields at zero,
+// so only ever add fields at the end.
+public interface IPersistMayGrow : IPersist { }
+
 // Stable cross-session identity, stored as a top-level field on the save record. Generated at save time if absent.
 public struct PersistId : IComponentData
 {

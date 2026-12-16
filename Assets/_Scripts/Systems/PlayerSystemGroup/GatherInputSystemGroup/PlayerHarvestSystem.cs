@@ -171,7 +171,7 @@ public partial struct PlayerHarvestSystem : ISystem
                 node.remaining -= 1;
                 SystemAPI.SetComponent(nodeEntity, node);
                 PlayerCargo.StoreGathered(state.EntityManager, holder, _campStoreQuery, node.resourceType, 1);
-                CommandFeedback.Post("+1 " + DisplayName(node.resourceType));
+                CommandFeedback.Post(node.resourceType == ResourceType.Food ? "+1 Food · hold [H] to eat" : "+1 " + DisplayName(node.resourceType));
                 if (node.remaining <= 0)
                 {
                     playerHarvestEnabled.ValueRW = false;

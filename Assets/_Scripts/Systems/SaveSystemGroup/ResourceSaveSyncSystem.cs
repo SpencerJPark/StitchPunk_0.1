@@ -19,6 +19,7 @@ public static class ResourceSnapshotMapping
             case ResourceType.RifleRounds: return snapshot.rifleRounds;
             case ResourceType.Bandage: return snapshot.bandage;
             case ResourceType.Ore: return snapshot.ore;
+            case ResourceType.Food: return snapshot.food;
             default: return 0;
         }
     }
@@ -38,6 +39,7 @@ public static class ResourceSnapshotMapping
             case ResourceType.RifleRounds: snapshot.rifleRounds = amount; break;
             case ResourceType.Bandage: snapshot.bandage = amount; break;
             case ResourceType.Ore: snapshot.ore = amount; break;
+            case ResourceType.Food: snapshot.food = amount; break;
         }
     }
 }

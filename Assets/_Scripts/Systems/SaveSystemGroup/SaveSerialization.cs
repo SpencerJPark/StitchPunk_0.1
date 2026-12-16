@@ -103,6 +103,7 @@ public static class SaveSerialization
 
             byte[] bytes = Convert.FromBase64String(component.data);
             int size = SizeOf(type);
+            if (bytes.Length < size && typeof(IPersistMayGrow).IsAssignableFrom(type)) Array.Resize(ref bytes, size);
             if (bytes.Length != size)
             {
                 Debug.LogWarning(

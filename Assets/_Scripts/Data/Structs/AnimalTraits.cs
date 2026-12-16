@@ -13,6 +13,7 @@ public struct AnimalTraits
     public float biteMetres;
     public int biteDamage;            // to anyone but the player, who always loses half hearts by their own rules
     public float extraHitRadiusMetres;// for an animal drawn wider than a person, or bullets fly through its body
+    public int foodAmount;           // what the carcass gives
     public int groupSizeMin;
     public int groupSizeMax;
     public int groupsNearPlayer;

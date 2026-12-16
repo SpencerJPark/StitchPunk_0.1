@@ -22,6 +22,7 @@ public class DebugResourceMenu : MonoBehaviour
         ResourceType.BlunderbussShot,
         ResourceType.RifleRounds,
         ResourceType.Bandage,
+        ResourceType.Food,
     };
 
     private const int GrantedAmmoAmount = 30;

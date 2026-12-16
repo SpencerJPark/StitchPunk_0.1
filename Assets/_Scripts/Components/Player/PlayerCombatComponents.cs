@@ -32,7 +32,8 @@ public struct PlayerParry        : IComponentData, IEnableableComponent { public
 public struct ParryLanded        : IComponentData, IEnableableComponent { public Entity attacker; }
 public struct HurtInvulnerable   : IComponentData, IEnableableComponent { public float remaining; }
 public struct PlayerDeath        : IComponentData, IEnableableComponent { public float elapsed; }
-public struct PlayerBandageChannel : IComponentData, IEnableableComponent { public float elapsed; }
+// Also runs while eating: spending says whether a Bandage or Food goes.
+public struct PlayerBandageChannel : IComponentData, IEnableableComponent { public float elapsed; public ResourceType spending; }
 public struct PlayerArsenal      : IComponentData, IPersist { public bool hasPistol, hasBlunderbuss, hasRifle; public ItemType equippedGun; }
 public struct PlayerGunMagazines : IComponentData, IPersist { public int pistolLoaded, blunderbussLoaded, rifleLoaded; }
 public struct PlayerReload       : IComponentData, IEnableableComponent { public ItemType gun; public float remaining; }

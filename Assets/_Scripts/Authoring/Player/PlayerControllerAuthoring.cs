@@ -101,7 +101,7 @@ public class PlayerControllerAuthoring : MonoBehaviour
     [Tooltip("Prefab with WorkstationAuthoring, instantiated when the player deploys (CampLoop_System.md §5).")]
     public GameObject workstationPrefab;
 
-    [BakingVersion("stitchpunk", 8)]
+    [BakingVersion("stitchpunk", 9)]
     public class Baker : Baker<PlayerControllerAuthoring> {
 
         public override void Bake(PlayerControllerAuthoring controllerAuthoring) {
@@ -389,6 +389,7 @@ public class PlayerControllerAuthoring : MonoBehaviour
             resourceStacks.Add(new ResourceStack { resourceType = ResourceType.RifleRounds, amount = controllerAuthoring.debugStartingRifleRounds });
             resourceStacks.Add(new ResourceStack { resourceType = ResourceType.Bandage, amount = controllerAuthoring.debugStartingBandages });
             resourceStacks.Add(new ResourceStack { resourceType = ResourceType.Ore, amount = 0 });
+            resourceStacks.Add(new ResourceStack { resourceType = ResourceType.Food, amount = 0 });
             AddBuffer<StorageCapacity>(entity);
             AddBuffer<ResourceChangeRequest>(entity);
             AddComponent(entity, new ResourceShortfall());

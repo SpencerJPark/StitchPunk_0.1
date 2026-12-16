@@ -69,6 +69,25 @@ namespace StitchPunk.Tests.PlayMode
             component.data = Convert.ToBase64String(resized);
         }
 
+        // A save from before food existed: the amounts it has must load, not be dropped with the rest of the record.
+        [Test]
+        public void Apply_ResourcesSavedBeforeANewOneWasAdded_KeepsTheOldAmounts()
+        {
+            Entity source = entityManager.CreateEntity(typeof(PlayerResourcesSnapshot));
+            entityManager.SetComponentData(source, new PlayerResourcesSnapshot { wood = 42, ore = 9, food = 5 });
+            EntityRecord record = SaveSerialization.WriteEntity(entityManager, source, "Player");
+            byte[] fullPayload = Convert.FromBase64String(record.components[0].data);
+            ResizePayload(record.components[0], fullPayload.Length - sizeof(int));
+            Entity target = entityManager.CreateEntity(typeof(PlayerResourcesSnapshot));
+
+            SaveSerialization.ApplyEntity(entityManager, target, record);
+
+            PlayerResourcesSnapshot loaded = entityManager.GetComponentData<PlayerResourcesSnapshot>(target);
+            Assert.AreEqual(42, loaded.wood);
+            Assert.AreEqual(9, loaded.ore);
+            Assert.AreEqual(0, loaded.food);
+        }
+
         // SM-A1: an older save (component layout changed since) must skip only that component, never the record.
         [Test]
         public void Apply_TruncatedOldLayout_SkipsOnlyTheMismatchedComponent()

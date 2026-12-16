@@ -1,7 +1,7 @@
 using Unity.Entities;
 using DotsMovementToolkit;
 
-// Hold-to-bandage: a short slowed channel that spends one Bandage for one heart. One player, so main thread.
+// Hold-to-heal: a short slowed channel that spends one Bandage for one heart, or eats one Food for half of one. One player, so main thread.
 [UpdateInGroup(typeof(PlayerEquipmentSystemGroup))]
 public partial struct PlayerBandageSystem : ISystem
 {
@@ -51,10 +51,13 @@ public partial struct PlayerBandageSystem : ISystem
                 if (health.healthAmount >= health.healthAmountMax) continue;
 
                 DynamicBuffer<ResourceStack> resourceStack = SystemAPI.GetBuffer<ResourceStack>(ledgerHolder);
-                if (ResourceLedger.Get(in resourceStack, ResourceType.Bandage) < 1) continue;
+                ResourceType healingSupply = HealingSupplyRules.ChooseFor(
+                    health.healthAmountMax - health.healthAmount, ResourceLedger.Get(in resourceStack, ResourceType.Bandage),
+                    ResourceLedger.Get(in resourceStack, ResourceType.Food), combatSettings.ValueRO.halfHeartsPerHeal);
+                if (healingSupply == ResourceType.None) continue;
 
                 ScaleCurrentOrRestoreMoveSpeed(ref state, playerEntity, ConstGameData.Player.BANDAGE_CHANNEL_MOVE_SPEED_MULTIPLIER);
-                playerBandageChannel.ValueRW.elapsed = 0f;
+                playerBandageChannel.ValueRW = new PlayerBandageChannel { elapsed = 0f, spending = healingSupply };
                 playerBandageChannelEnabled.ValueRW = true;
                 continue;
             }
@@ -80,15 +83,19 @@ public partial struct PlayerBandageSystem : ISystem
             if (!SystemAPI.HasBuffer<ResourceStack>(ledgerHolder) || !resourceShortfallLookup.HasComponent(ledgerHolder))
                 continue;
 
+            ResourceType spentSupply = playerBandageChannel.ValueRO.spending;
             DynamicBuffer<ResourceStack> ledgerStack = SystemAPI.GetBuffer<ResourceStack>(ledgerHolder);
             DynamicBuffer<ResourceChangeRequest> requests = SystemAPI.GetBuffer<ResourceChangeRequest>(ledgerHolder);
             bool paid = ResourceLedger.TrySpendSingle(
-                in ledgerStack, ref requests, ResourceType.Bandage, 1,
+                in ledgerStack, ref requests, spentSupply, 1,
                 SystemAPI.Time.ElapsedTime, ref resourceShortfallLookup.GetRefRW(ledgerHolder).ValueRW,
                 resourceShortfallLookup.GetEnabledRefRW<ResourceShortfall>(ledgerHolder));
             if (!paid || !SystemAPI.HasComponent<HealRequest>(playerEntity)) continue;
 
-            SystemAPI.SetComponent(playerEntity, new HealRequest { healAmount = combatSettings.ValueRO.halfHeartsPerHeal });
+            SystemAPI.SetComponent(playerEntity, new HealRequest
+            {
+                healAmount = spentSupply == ResourceType.Food ? ConstGameData.Player.FOOD_HEALS_HALF_HEARTS : combatSettings.ValueRO.halfHeartsPerHeal
+            });
             SystemAPI.SetComponentEnabled<HealRequest>(playerEntity, true);
         }
     }
