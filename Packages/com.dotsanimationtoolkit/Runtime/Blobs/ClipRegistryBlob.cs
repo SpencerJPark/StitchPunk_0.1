@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Spencer Park. All rights reserved.
 
+using System.Runtime.InteropServices;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -29,7 +30,9 @@ namespace DotsAnimationToolkit
 
         public VatTextureInfoBlob vatInfo; // mirrored from the linked texture set
 
-        public bool hasShapeTracks; // any clip keys a shape; false skips shape sampling for the whole actor
+        // Any clip keys a shape; false skips shape sampling for the whole actor. MarshalAs is load-bearing: this struct is
+        // passed by ref to Burst function pointers, which refuse a bare bool (BC1063).
+        [MarshalAs(UnmanagedType.U1)] public bool hasShapeTracks;
     }
 
     /// <summary>

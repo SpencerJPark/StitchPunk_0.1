@@ -157,6 +157,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
                 new ClipComponentKind[]
                 {
                     ClipComponentKind.Flipbook,
+                    ClipComponentKind.Shape,
                     ClipComponentKind.Billboard,
                     ClipComponentKind.Socket,
                     ClipComponentKind.Ragdoll

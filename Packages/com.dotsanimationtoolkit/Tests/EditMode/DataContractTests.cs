@@ -173,7 +173,8 @@ namespace DotsAnimationToolkit.Tests.EditMode
                 Field("sortedTargetIds", typeof(BlobArray<uint>)),
                 Field("targetBoundsExtents", typeof(BlobArray<float3>)),
                 Field("targetFramesPerVariant", typeof(BlobArray<int>)),
-                Field("vatInfo", typeof(VatTextureInfoBlob))
+                Field("vatInfo", typeof(VatTextureInfoBlob)),
+                Field("hasShapeTracks", typeof(bool))
             });
         }
 
@@ -196,6 +197,7 @@ namespace DotsAnimationToolkit.Tests.EditMode
                 Field("vatFps", typeof(float)),
                 Field("vatTargetRanges", typeof(BlobArray<VatTrackRangeBlob>)),
                 Field("billboardTracks", typeof(BlobArray<BillboardTrackBlob>)),
+                Field("shapeTracks", typeof(BlobArray<ShapeTrackBlob>)),
                 Field("offsetBounds", typeof(AABB))
             });
         }

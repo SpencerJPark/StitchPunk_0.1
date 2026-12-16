@@ -62,11 +62,10 @@ namespace DotsAnimationToolkit.Tests.EditMode
         // (rig id XOR every bound set's id) rather than the lone set's id, so the frozen set hashes
         // to a different, equally correct value.
         //
-        // PENDING for schema version 10 (A70-T5): ClipRegistryBlob.layerCount left the struct and
-        // its hash term, so this constant is stale. It could not be re-derived without running the
-        // suite; run TheFrozenSet_HashesToItsRecordedGoldenValue, take the actual value it reports,
-        // and paste it in here in the same commit that lands the schema bump.
-        private const ulong ExpectedContentHash = 0xBA47481010B853F0UL;
+        // Schema version 10 (A70) took ClipRegistryBlob.layerCount out of the struct.
+        // Re-recorded 2026-12-15 for schema version 11 (Array Shapes AS6), which added ClipBlob.shapeTracks and
+        // ClipRegistryBlob.hasShapeTracks. The frozen set authors no shape track, so the stream gains its zero length.
+        private const ulong ExpectedContentHash = 0x5CED0C55C358BD73UL;
 
         private AuthoringTestAssets assets;
         private BlobAssetReferenceScope registryScope;
@@ -190,11 +189,10 @@ namespace DotsAnimationToolkit.Tests.EditMode
             registryScope.Build(frozenSet);
 
             Assert.AreEqual(
-                10,
+                11,
                 registryScope.Registry.Value.schemaVersion,
-                "Schema version 10 (A70: layerCount left the registry). The golden value above was " +
-                "still recorded under schema version 9 pending a real test run to re-derive it; a " +
-                "bump must be paired with a re-recorded constant, never landed on its own.");
+                "The golden value above was recorded under schema version 11 (shape tracks). A bump must be " +
+                "paired with a re-recorded constant, never landed on its own.");
         }
 
         /// <summary>
