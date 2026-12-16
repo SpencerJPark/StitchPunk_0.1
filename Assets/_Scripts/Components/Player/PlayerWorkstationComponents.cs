@@ -39,6 +39,13 @@ public struct DrivingCaravan : IComponentData, IEnableableComponent
     public Entity caravan;
 }
 
+// The wagon crew member close enough to talk to, refreshed every frame by CaravanTalkSystem. person is Entity.Null when nobody is.
+public struct PlayerTalkTarget : IComponentData
+{
+    public Entity person;
+    public Entity caravan;
+}
+
 // The Vehicle map's Steer stick: y = throttle/brake, x = turn. Written by PlayerInputManager.
 public struct CaravanDriveInput : IComponentData
 {

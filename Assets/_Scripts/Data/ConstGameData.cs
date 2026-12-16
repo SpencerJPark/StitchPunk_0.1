@@ -719,6 +719,12 @@ public static class ConstGameData
         // CaravanShopSystem
         public const float SHOP_PANEL_CLOSES_BEYOND_METRES = 9f;
 
+        // CaravanTalkSystem
+        // Closer than the wagon's own reach, so E beside the wagon but away from its crew still means the wagon.
+        public const float TALK_REACH_METRES = 2.5f;
+        // CaravanShopSystem: a conversation ends once the person is this far off.
+        public const float TALK_ENDS_BEYOND_METRES = 5f;
+
         // CaravanTheft
         public const float ROBBED_THREAT_SCORE = 40f;
         public const float ROBBED_REACTION_DELAY_SECONDS = 0.3f;

@@ -39,12 +39,14 @@ public partial struct CaravanShopSystem : ISystem
             Entity caravanEntity = openWagons[wagonIndex];
             TravellingCaravan wagon = entityManager.GetComponentData<TravellingCaravan>(caravanEntity);
             bool crewAreOnTheGround = wagon.phase == TravellingCaravanPhase.Parked || wagon.phase == TravellingCaravanPhase.Defending;
-            float metresToPlayer = math.distance(playerPosition.xz, entityManager.GetComponentData<LocalTransform>(caravanEntity).Position.xz);
 
             NativeArray<CaravanShopRequest> requests = entityManager.GetBuffer<CaravanShopRequest>(caravanEntity, true).ToNativeArray(Allocator.Temp);
             entityManager.GetBuffer<CaravanShopRequest>(caravanEntity).Clear();
 
-            bool closePanel = !crewAreOnTheGround || metresToPlayer > ConstGameData.Caravan.SHOP_PANEL_CLOSES_BEYOND_METRES;
+            Entity speaker = entityManager.GetComponentData<CaravanShopOpen>(caravanEntity).speaker;
+            bool closePanel = !crewAreOnTheGround || (speaker == Entity.Null
+                ? IsFurtherThan(entityManager, caravanEntity, playerPosition, ConstGameData.Caravan.SHOP_PANEL_CLOSES_BEYOND_METRES)
+                : !CanStillTalk(entityManager, speaker, playerPosition));
             bool tradesNow = wagon.crewKind == CaravanCrewKind.Trader && wagon.phase == TravellingCaravanPhase.Parked;
             for (int requestIndex = 0; requestIndex < requests.Length && !closePanel; requestIndex++)
             {
@@ -75,9 +77,25 @@ public partial struct CaravanShopSystem : ISystem
             }
             requests.Dispose();
 
-            if (closePanel) entityManager.SetComponentEnabled<CaravanShopOpen>(caravanEntity, false);
+            if (!closePanel) continue;
+            // Cleared, or the next panel opened from the wagon itself would start as a conversation.
+            entityManager.SetComponentData(caravanEntity, new CaravanShopOpen());
+            entityManager.SetComponentEnabled<CaravanShopOpen>(caravanEntity, false);
         }
         openWagons.Dispose();
+    }
+
+    // Measured from the person, not the wagon: crew wander away from it while it is parked.
+    private static bool CanStillTalk(EntityManager entityManager, Entity speaker, float3 playerPosition)
+    {
+        if (!entityManager.Exists(speaker) || !entityManager.HasComponent<LocalTransform>(speaker)) return false;
+        if (entityManager.HasComponent<Dead>(speaker) && entityManager.IsComponentEnabled<Dead>(speaker)) return false;
+        return !IsFurtherThan(entityManager, speaker, playerPosition, ConstGameData.Caravan.TALK_ENDS_BEYOND_METRES);
+    }
+
+    private static bool IsFurtherThan(EntityManager entityManager, Entity entity, float3 playerPosition, float metres)
+    {
+        return math.distance(playerPosition.xz, entityManager.GetComponentData<LocalTransform>(entity).Position.xz) > metres;
     }
 
     private static void Buy(EntityManager entityManager, Entity caravanEntity, Entity playerEntity, ResourceType resourceType, int wantedQuantity)

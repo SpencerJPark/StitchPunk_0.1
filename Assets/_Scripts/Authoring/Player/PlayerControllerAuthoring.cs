@@ -101,7 +101,7 @@ public class PlayerControllerAuthoring : MonoBehaviour
     [Tooltip("Prefab with WorkstationAuthoring, instantiated when the player deploys (CampLoop_System.md §5).")]
     public GameObject workstationPrefab;
 
-    [BakingVersion("stitchpunk", 7)]
+    [BakingVersion("stitchpunk", 8)]
     public class Baker : Baker<PlayerControllerAuthoring> {
 
         public override void Bake(PlayerControllerAuthoring controllerAuthoring) {
@@ -420,6 +420,7 @@ public class PlayerControllerAuthoring : MonoBehaviour
             SetComponentEnabled<WorkstationDismountRequest>(entity, false);
             AddComponent(entity, new DrivingCaravan { caravan = Entity.Null });
             SetComponentEnabled<DrivingCaravan>(entity, false);
+            AddComponent(entity, new PlayerTalkTarget());
             AddComponent(entity, new CaravanDriveInput());
             AddComponent(entity, new OnExitVehicleInput());
             SetComponentEnabled<OnExitVehicleInput>(entity, false);

@@ -41,7 +41,7 @@ public class TravellingCaravanAuthoring : MonoBehaviour
     [Tooltip("Whose wagon it is. Anyone who attacks this faction attacks the wagon too.")]
     public FactionType faction = FactionType.Citizens;
 
-    [BakingVersion("stitchpunk", 5)]
+    [BakingVersion("stitchpunk", 6)]
     public class Baker : Baker<TravellingCaravanAuthoring>
     {
         public override void Bake(TravellingCaravanAuthoring authoring)
