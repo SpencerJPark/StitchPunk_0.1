@@ -149,7 +149,7 @@ public class OrderMarkPresenter : MonoBehaviour
         string threatText = "Raiders " + Mathf.RoundToInt(nearestDistance) + " m";
         if (threatLabel.text != threatText) threatLabel.text = threatText;
         threatLabel.style.left = arrowX - direction.x * ConstGameData.Markers.THREAT_LABEL_INSET_PIXELS;
-        threatLabel.style.top = arrowY + direction.y * ConstGameData.Markers.THREAT_LABEL_INSET_PIXELS;
+        threatLabel.style.top = arrowY + direction.y * ConstGameData.Markers.THREAT_LABEL_INSET_PIXELS * 0.5f;
     }
 
     private MarkView GetMarkView(int index)
@@ -193,8 +193,15 @@ public class OrderMarkPresenter : MonoBehaviour
         label.style.translate = new Translate(Length.Percent(-50f), Length.Percent(-50f));
         label.style.fontSize = fontSize;
         label.style.unityFontStyleAndWeight = FontStyle.Bold;
-        label.style.unityTextOutlineWidth = 1f;
-        label.style.unityTextOutlineColor = new Color(0f, 0f, 0f, 0.9f);
+        label.style.backgroundColor = new Color(0.08f, 0.07f, 0.06f, 0.8f);
+        label.style.paddingLeft = 8f;
+        label.style.paddingRight = 8f;
+        label.style.paddingTop = 3f;
+        label.style.paddingBottom = 3f;
+        label.style.borderTopLeftRadius = 4f;
+        label.style.borderTopRightRadius = 4f;
+        label.style.borderBottomLeftRadius = 4f;
+        label.style.borderBottomRightRadius = 4f;
         return label;
     }
 

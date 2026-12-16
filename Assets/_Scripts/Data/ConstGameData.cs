@@ -985,9 +985,9 @@ public static class ConstGameData
         public const float ORDER_MARK_LONGEST_SECONDS = 60f;
         public const float ORDER_MARK_LABEL_HEIGHT_METRES = 0.9f;
         public const float THREAT_ARROW_RANGE_METRES = 80f;
-        public const float THREAT_ARROW_SIZE_PIXELS = 34f;
+        public const float THREAT_ARROW_SIZE_PIXELS = 48f;
         public const float THREAT_ARROW_EDGE_PIXELS = 110f; // clear of the resource bar and the squad chips
-        public const float THREAT_LABEL_INSET_PIXELS = 42f;
+        public const float THREAT_LABEL_INSET_PIXELS = 84f; // sideways a label is wider than it is tall, so this is the sideways inset
 
         // RifleAimLinesPresenter
         public const float AIM_LINES_FALLBACK_START_HALF_ANGLE_DEGREES = 25f;

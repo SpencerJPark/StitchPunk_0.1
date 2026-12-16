@@ -305,3 +305,8 @@ The former open questions OS-Q2, OS-Q4, OS-Q5, S-Q1, S-Q4 and S-Q5 are answered 
   behind. Played later the same day: three zombies waited beside a full caravan and delivered once there was
   room; at a full caravan a 5-ore purchase was refused at no charge while 2 bandages went through; stealing a wagon's cargo took its coins and bandages and left
   20 ore that did not fit. Tests only: the smelter worker at a full caravan.
+- 2026-12-15 ows3c-camp (OS-D38, OS-D39, OS-D16). PlayMode 781/786 and EditMode 1865/1867 on the first stage; failures were the old roll tests (the test player had no
+  `PlayerParry`; fixed here), the old ground plant test, and the battery having no shape set art yet (listed as waiting in `PlaceableBuildingArtTests`). Played: the furnace
+  fills the caravan then the battery; a wood store came down for 4 wood; a charged battery was refused with the reason while the caravan was full; a camp left 85 m away
+  lost its crate on day 3 and its empty ore store on day 4, and its filled stores were robbed of 40% once; a move mark showed and cleared on arrival; the sixth raid
+  brought 6 raiders; the fallen station dropped 33 scrap in six piles. Found by playing and fixed: piles and wreck floated 1.5 m up (`GroundProbe`).

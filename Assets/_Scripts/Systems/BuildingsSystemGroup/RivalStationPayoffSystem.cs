@@ -2,6 +2,7 @@ using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.Physics;
 using Unity.Rendering;
 using Unity.Transforms;
 
@@ -39,6 +40,7 @@ public partial struct RivalStationPayoffSystem : ISystem
         {
             Entity stationEntity = destroyedStationsWithWork[stationIndex];
             RivalStationPayoff payoff = entityManager.GetComponentData<RivalStationPayoff>(stationEntity);
+            float3 groundPosition = GroundUnder(ref state, entityManager.GetComponentData<LocalTransform>(stationEntity).Position);
 
             if (payoff.rewardPaid == 0)
             {
@@ -49,8 +51,7 @@ public partial struct RivalStationPayoffSystem : ISystem
                 {
                     payoff.rewardPaid = 1;
                     if (pilePrefab != Entity.Null)
-                        DropScrapPiles(entityManager, pilePrefab, entityManager.GetComponentData<LocalTransform>(stationEntity).Position,
-                            scrapReward + ConstGameData.World.RIVAL_WRECK_SCRAP);
+                        DropScrapPiles(entityManager, pilePrefab, groundPosition, scrapReward + ConstGameData.World.RIVAL_WRECK_SCRAP);
                 }
             }
 
@@ -65,7 +66,7 @@ public partial struct RivalStationPayoffSystem : ISystem
                     Entity ruinEntity = entityManager.Instantiate(payoff.ruinPrefab);
                     entityManager.SetComponentData(ruinEntity, new LocalTransform
                     {
-                        Position = stationTransform.Position,
+                        Position = groundPosition,
                         Rotation = stationTransform.Rotation,
                         Scale = ruinScale,
                     });
@@ -77,6 +78,14 @@ public partial struct RivalStationPayoffSystem : ISystem
 
             entityManager.SetComponentData(stationEntity, payoff);
         }
+    }
+
+    // The station's origin is its middle, so anything left behind has to find the floor.
+    private float3 GroundUnder(ref SystemState state, float3 stationPosition)
+    {
+        if (!SystemAPI.TryGetSingleton(out PhysicsWorldSingleton physicsWorld)) return stationPosition;
+        GroundProbe.TryFindGroundHeight(physicsWorld.CollisionWorld, 1u << ConstGameData.GROUND_LAYER, stationPosition, out float groundHeight);
+        return new float3(stationPosition.x, groundHeight, stationPosition.z);
     }
 
     private static void DropScrapPiles(EntityManager entityManager, Entity pilePrefab, float3 stationPosition, int scrap)
